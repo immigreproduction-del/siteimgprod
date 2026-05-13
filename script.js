@@ -1161,6 +1161,11 @@ document.addEventListener("click", (event) => {
     }
   }
 
+  if (event.target.closest("#gameStart")) {
+    startGame();
+    return;
+  }
+
   const targetButton = event.target.closest("[data-game-target]");
   if (targetButton && gameActive) {
     const targetType = targetButton.dataset.gameTarget;
