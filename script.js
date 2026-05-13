@@ -710,7 +710,8 @@ function placeTarget() {
 
   gameTarget.style.width = `${targetSize}px`;
   gameTarget.style.height = `${targetSize}px`;
-  gameTarget.style.transform = `translate(${x}px, ${y}px)`;
+  gameTarget.style.left = `${x}px`;
+  gameTarget.style.top = `${y}px`;
 }
 
 function stopGame() {

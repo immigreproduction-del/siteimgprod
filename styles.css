@@ -1604,6 +1604,7 @@ body[data-page="clips"] .cart-panel {
 .game-board {
   position: relative;
   overflow: hidden;
+  aspect-ratio: 2048 / 977;
   min-height: min(62vw, 640px);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1942,7 +1943,13 @@ body[data-page="clips"] .cart-panel {
   }
 
   .game-board {
-    min-height: 68svh;
+    aspect-ratio: 2048 / 977;
+    min-height: auto;
+    background: #000;
+  }
+
+  .game-map {
+    object-fit: contain;
   }
 
   .game-hud {
