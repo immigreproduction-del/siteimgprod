@@ -235,6 +235,40 @@ let clipObserver = null;
 let clipTitleTimer = null;
 let clipSoundEnabled = true;
 
+function isCompactClipViewport() {
+  return window.matchMedia("(max-width: 760px)").matches;
+}
+
+function clipSourceForViewport(src) {
+  if (!isCompactClipViewport()) {
+    return src;
+  }
+
+  return src.replace("/video/upload/", "/video/upload/f_auto,q_auto:eco,w_960/");
+}
+
+function loadClipVideo(video) {
+  if (!video?.dataset.clipSrc) {
+    return;
+  }
+
+  const nextSrc = clipSourceForViewport(video.dataset.clipSrc);
+  if (video.getAttribute("src") !== nextSrc) {
+    video.src = nextSrc;
+    video.load();
+  }
+}
+
+function unloadClipVideo(video) {
+  if (!video) {
+    return;
+  }
+
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+}
+
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem("immigre-theme", theme);
@@ -909,8 +943,7 @@ function stopAllClips() {
     const video = slot.querySelector(".clip-player");
     slot.classList.remove("active", "show-copy");
     if (video) {
-      video.pause();
-      video.currentTime = 0;
+      unloadClipVideo(video);
     }
   });
   activeClipSlot = null;
@@ -927,10 +960,7 @@ function activateClip(slot) {
 
     if (active) {
       item.classList.add("active");
-      if (video?.dataset.clipSrc && !video.getAttribute("src")) {
-        video.src = video.dataset.clipSrc;
-        video.load();
-      }
+      loadClipVideo(video);
       if (video) {
         video.muted = !clipSoundEnabled;
         video.play().catch(() => {
@@ -944,8 +974,12 @@ function activateClip(slot) {
     } else {
       item.classList.remove("active", "show-copy");
       if (video) {
-        video.pause();
-        video.currentTime = 0;
+        if (isCompactClipViewport()) {
+          unloadClipVideo(video);
+        } else {
+          video.pause();
+          video.currentTime = 0;
+        }
       }
     }
   });
