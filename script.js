@@ -152,7 +152,9 @@ const defaultProducts = [
   { name: "T-shirt Immigré Prod", kind: "Merch", price: "39,99 EUR", image: "assets/merch/merch-11.png", description: "t-shirt immigré prod" },
 ];
 
-let products = JSON.parse(localStorage.getItem("immigre-products") || "null") || structuredClone(defaultProducts);
+let products = structuredClone(defaultProducts);
+let adminUsername = sessionStorage.getItem("immigre-admin-user") || "";
+let adminPassword = sessionStorage.getItem("immigre-admin-password") || "";
 
 const pages = document.querySelectorAll(".page-view");
 const navButtons = document.querySelectorAll("[data-page]");
@@ -203,6 +205,15 @@ const adminError = document.querySelector("#adminError");
 const adminProductList = document.querySelector("#adminProductList");
 const adminSave = document.querySelector("#adminSave");
 const adminReset = document.querySelector("#adminReset");
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
 
 const paymentFailVideos = [
   "assets/payment-fail/nouveauso.mp4",
@@ -452,12 +463,12 @@ function renderProducts() {
     .map(
       (product, index) => `
         <article class="product-card">
-          <img class="product-art" src="${product.image}" alt="${product.name}" loading="lazy" />
+          <img class="product-art" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy" />
           <div class="product-body">
-            <p class="eyebrow">${product.kind}</p>
-            <h3>${product.name}</h3>
-            <p>${product.description}</p>
-            <strong class="price">${product.price}</strong>
+            <p class="eyebrow">${escapeHtml(product.kind)}</p>
+            <h3>${escapeHtml(product.name)}</h3>
+            <p>${escapeHtml(product.description)}</p>
+            <strong class="price">${escapeHtml(product.price)}</strong>
             <button class="fake-buy" type="button" data-product-index="${index}">Commander</button>
           </div>
         </article>
@@ -471,13 +482,13 @@ function renderAdminProducts() {
     .map(
       (product, index) => `
         <article class="admin-product" data-product-index="${index}">
-          <img src="${product.image}" alt="" />
+          <img src="${escapeHtml(product.image)}" alt="" />
           <div class="admin-fields">
-            <label>Nom<input data-field="name" value="${product.name}" /></label>
-            <label>Catégorie<input data-field="kind" value="${product.kind}" /></label>
-            <label>Prix<input data-field="price" value="${product.price}" /></label>
-            <label>Description<input data-field="description" value="${product.description}" /></label>
-            <label>Image<input data-field="image" value="${product.image}" /></label>
+            <label>Nom<input data-field="name" value="${escapeHtml(product.name)}" /></label>
+            <label>Catégorie<input data-field="kind" value="${escapeHtml(product.kind)}" /></label>
+            <label>Prix<input data-field="price" value="${escapeHtml(product.price)}" /></label>
+            <label>Description<input data-field="description" value="${escapeHtml(product.description)}" /></label>
+            <label>Image<input data-field="image" value="${escapeHtml(product.image)}" /></label>
           </div>
         </article>
       `
@@ -500,6 +511,68 @@ function unlockAdmin() {
   adminLogin.hidden = true;
   adminPanel.hidden = false;
   renderAdminProducts();
+}
+
+async function loadProducts() {
+  try {
+    const response = await fetch("/api/products", {
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error("Products unavailable");
+    }
+
+    const data = await response.json();
+    if (Array.isArray(data.products) && data.products.length) {
+      products = data.products;
+    }
+  } catch {
+    products = structuredClone(defaultProducts);
+  }
+
+  renderProducts();
+  renderAdminProducts();
+  updateCart();
+}
+
+async function saveProducts() {
+  const response = await fetch("/api/products", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      username: adminUsername,
+      password: adminPassword,
+      products,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Save failed");
+  }
+}
+
+async function resetProducts() {
+  const response = await fetch("/api/products", {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      username: adminUsername,
+      password: adminPassword,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Reset failed");
+  }
 }
 
 function updateCart() {
@@ -707,33 +780,82 @@ contactForm.addEventListener("submit", async (event) => {
   }
 });
 
-adminEnter.addEventListener("click", () => {
-  if (adminUser.value.trim().toLowerCase() === "luigi" && adminPass.value === "immigreprod") {
-    sessionStorage.setItem("immigre-admin", "true");
-    adminError.textContent = "";
-    unlockAdmin();
-    return;
+adminEnter.addEventListener("click", async () => {
+  adminEnter.disabled = true;
+  adminEnter.textContent = "Connexion...";
+  adminUsername = adminUser.value.trim();
+  adminPassword = adminPass.value;
+
+  try {
+    const response = await fetch("/api/products", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        username: adminUsername,
+        password: adminPassword,
+        products,
+        dryRun: true,
+      }),
+    });
+
+    if (response.ok) {
+      sessionStorage.setItem("immigre-admin", "true");
+      sessionStorage.setItem("immigre-admin-user", adminUsername);
+      sessionStorage.setItem("immigre-admin-password", adminPassword);
+      adminError.textContent = "";
+      unlockAdmin();
+      return;
+    }
+
+    adminError.textContent = "Identifiant ou mot de passe incorrect.";
+  } catch {
+    adminError.textContent = "Connexion admin impossible pour le moment.";
+  } finally {
+    adminEnter.disabled = false;
+    adminEnter.textContent = "Entrer";
   }
-
-  adminError.textContent = "Identifiant ou mot de passe incorrect.";
 });
 
-adminSave.addEventListener("click", () => {
+adminSave.addEventListener("click", async () => {
   collectAdminProducts();
-  localStorage.setItem("immigre-products", JSON.stringify(products));
-  renderProducts();
-  renderAdminProducts();
-  adminSave.textContent = "Sauvegardé";
-  window.setTimeout(() => {
-    adminSave.textContent = "Sauvegarder";
-  }, 1100);
+  adminSave.disabled = true;
+  adminSave.textContent = "Sauvegarde...";
+
+  try {
+    await saveProducts();
+    renderProducts();
+    renderAdminProducts();
+    adminSave.textContent = "Sauvegardé";
+    window.setTimeout(() => {
+      adminSave.textContent = "Sauvegarder";
+    }, 1100);
+  } catch {
+    adminSave.textContent = "Erreur";
+    adminError.textContent = "Sauvegarde impossible. Vérifie le mot de passe ou la configuration Cloudflare.";
+  } finally {
+    window.setTimeout(() => {
+      adminSave.disabled = false;
+      adminSave.textContent = "Sauvegarder";
+    }, 1200);
+  }
 });
 
-adminReset.addEventListener("click", () => {
+adminReset.addEventListener("click", async () => {
   products = structuredClone(defaultProducts);
-  localStorage.removeItem("immigre-products");
-  renderProducts();
-  renderAdminProducts();
+  adminReset.disabled = true;
+
+  try {
+    await resetProducts();
+    renderProducts();
+    renderAdminProducts();
+  } catch {
+    adminError.textContent = "Reset impossible. Vérifie le mot de passe ou la configuration Cloudflare.";
+  } finally {
+    adminReset.disabled = false;
+  }
 });
 
 document.addEventListener("click", (event) => {
@@ -890,10 +1012,9 @@ renderCatalog();
 renderAlbums();
 renderNewTracks();
 renderRandomTrack();
-renderProducts();
-updateCart();
 updatePaymentMethod();
 updatePaymentChecks();
+loadProducts();
 
 const initialPage = window.location.pathname.replace("/", "") || "home";
 setPage(initialPage);
