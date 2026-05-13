@@ -1,0 +1,10 @@
+*.log
+server-*.log
+server.*.log
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Source image folders copied into assets/ for the live site.
+/kronikesanciennes/
+/merch/

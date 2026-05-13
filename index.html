@@ -1,0 +1,587 @@
+﻿<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Immigré Production</title>
+    <link rel="preconnect" href="https://w.soundcloud.com" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <button class="brand nav-button" type="button" data-page="home" aria-label="Accueil Immigré Production">
+        <img class="brand-logo" src="assets/logos/immigre-production-logo.png" alt="" />
+        <span>Immigré Production</span>
+      </button>
+      <nav class="main-nav" aria-label="Navigation principale">
+        <button class="nav-link active" type="button" data-page="home">Accueil</button>
+        <button class="nav-link" type="button" data-page="music">Musique</button>
+        <button class="nav-link" type="button" data-page="clips">Clips</button>
+        <button class="nav-link" type="button" data-page="store">Store</button>
+        <button class="nav-link" type="button" data-page="cart">Panier</button>
+      </nav>
+      <div class="social-links" aria-label="Liens externes">
+        <a class="social-link" href="https://soundcloud.com/immigreproduction" target="_blank" rel="noreferrer" aria-label="SoundCloud Immigré Production">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11.3 8.2c.5-.2 1-.3 1.6-.3 2.4 0 4.4 1.9 4.5 4.3h.5c1.5 0 2.8 1.2 2.8 2.8s-1.3 2.8-2.8 2.8h-7.1V8.4l.5-.2Zm-2.1.9h.9v8.7h-.9V9.1Zm-1.7 1.4h.9v7.3h-.9v-7.3Zm-1.7-.1h.9v7.4h-.9v-7.4Zm-1.8 1.3h.9v6.1H4v-6.1Zm-1.6 2h.8v4.1h-.8v-4.1Z" />
+          </svg>
+          <span>SoundCloud</span>
+        </a>
+        <a class="social-link" href="https://www.youtube.com/@ImmigreProduction" target="_blank" rel="noreferrer" aria-label="YouTube Immigré Production">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21.6 7.2s-.2-1.5-.8-2.1c-.8-.8-1.7-.8-2.1-.9C15.8 4 12 4 12 4s-3.8 0-6.7.2c-.4 0-1.3.1-2.1.9-.6.6-.8 2.1-.8 2.1S2.2 9 2.2 10.8v1.7c0 1.8.2 3.6.2 3.6s.2 1.5.8 2.1c.8.8 1.8.8 2.3.9 1.7.2 6.5.2 6.5.2s3.8 0 6.7-.2c.4 0 1.3-.1 2.1-.9.6-.6.8-2.1.8-2.1s.2-1.8.2-3.6v-1.7c0-1.8-.2-3.6-.2-3.6ZM9.9 14.6V8.3l5.9 3.2-5.9 3.1Z" />
+          </svg>
+          <span>YouTube</span>
+        </a>
+        <button class="theme-toggle" type="button" id="themeToggle" aria-label="Changer le thème">
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span id="themeLabel">Sombre</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="page-view active" id="homePage" data-view="home">
+        <div class="hero minimal-hero">
+          <div class="hero-copy">
+            <img class="hero-logo" src="assets/logos/immigre-production-gold.png" alt="Immigré Production" />
+            <p>
+              Sons, albums, clips et merch officiel.
+            </p>
+            <div class="hero-actions">
+              <button class="button primary nav-button" type="button" data-page="music">Écouter</button>
+              <button class="button secondary nav-button" type="button" data-page="store">Voir le store</button>
+            </div>
+          </div>
+          <div class="hero-panel" aria-label="Sélection rapide">
+            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="tracks">
+              <strong>82</strong>
+              <span>Titres</span>
+            </button>
+            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="albums">
+              <strong>2</strong>
+              <span>Albums</span>
+            </button>
+            <button class="hero-stat nav-button" type="button" data-page="clips">
+              <strong>5</strong>
+              <span>Clips</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-view" id="musicPage" data-view="music">
+        <div class="page-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Catalogue</p>
+            <h1>Musique</h1>
+          </div>
+
+          <section class="music-feature">
+            <article class="feature-card">
+              <div class="section-title-row">
+                <div>
+                  <p class="eyebrow">Nouveauté</p>
+                  <h2>Dernières sorties</h2>
+                </div>
+              </div>
+              <div class="track-grid compact" id="newTracksGrid"></div>
+            </article>
+
+            <article class="feature-card random-card">
+              <div class="random-header">
+                <p class="eyebrow">Morceau aléatoire</p>
+              </div>
+              <button class="button primary shuffle-button" type="button" id="randomButton">
+                <span>Nouvelle musique aléatoire</span>
+                <strong id="shuffleCount">00</strong>
+              </button>
+              <div class="shuffle-machine">
+                <div class="shuffle-orbit" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+                <button class="shuffle-cover" type="button" id="shuffleCover" aria-label="Lancer un morceau aléatoire">
+                  <span>?</span>
+                  <strong>Clique pour tirer un son au hasard</strong>
+                </button>
+                <div id="randomTrack"></div>
+              </div>
+            </article>
+          </section>
+
+          <section class="catalog-panel">
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">Discographie</p>
+                <h2 id="catalogTitle">Tous les titres</h2>
+              </div>
+              <div class="catalog-controls">
+                <div class="catalog-tabs" aria-label="Sections discographie">
+                  <button class="catalog-tab active" type="button" data-catalog-tab="tracks">Titres</button>
+                  <button class="catalog-tab" type="button" data-catalog-tab="albums">Albums</button>
+                </div>
+                <label>
+                  Trier
+                  <select id="sortSelect">
+                    <option value="newest">Plus récent</option>
+                    <option value="oldest">Plus ancien</option>
+                    <option value="mostPlayed">Plus écouté</option>
+                    <option value="leastPlayed">Moins écouté</option>
+                    <option value="az">A-Z</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="catalog-view active" id="tracksCatalog" data-catalog-view="tracks">
+              <div class="track-grid" id="trackGrid"></div>
+            </div>
+            <div class="catalog-view" id="albumsCatalog" data-catalog-view="albums">
+              <div class="album-grid" id="albumGrid"></div>
+            </div>
+          </section>
+
+          <section class="soundcloud-panel">
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">Lecteurs complets</p>
+                <h2>SoundCloud</h2>
+              </div>
+            </div>
+            <div class="embed-grid">
+              <article class="embed-card">
+                <div class="card-heading">
+                  <span>Immigré Production</span>
+                  <a href="https://soundcloud.com/immigreproduction" target="_blank" rel="noreferrer">ouvrir</a>
+                </div>
+                <iframe
+                  title="Immigré Production SoundCloud"
+                  width="100%"
+                  height="360"
+                  scrolling="no"
+                  frameborder="no"
+                  allow="autoplay"
+                  src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/immigreproduction&color=%23e4572e&auto_play=false&hide_related=false&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=true">
+                </iframe>
+              </article>
+              <article class="embed-card">
+                <div class="card-heading">
+                  <span>Immigré Production 2</span>
+                  <a href="https://soundcloud.com/immigreproduction2" target="_blank" rel="noreferrer">ouvrir</a>
+                </div>
+                <iframe
+                  title="Immigré Production 2 SoundCloud"
+                  width="100%"
+                  height="360"
+                  scrolling="no"
+                  frameborder="no"
+                  allow="autoplay"
+                  src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/immigreproduction2&color=%23e4572e&auto_play=false&hide_related=false&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=true">
+                </iframe>
+              </article>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="page-view" id="clipsPage" data-view="clips">
+        <div class="clip-stage">
+          <div class="page-heading clip-heading">
+            <p class="eyebrow">Clips</p>
+            <h1>Clips</h1>
+            <p>
+              Clips, montages et vidéos d'Immigré Production.
+            </p>
+          </div>
+          <div class="clip-scroll">
+            <article class="clip-slot active" data-clip="1">
+              <video class="clip-player" playsinline loop preload="metadata" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4"></video>
+              <div class="clip-copy">
+                <p class="eyebrow">Clip 01</p>
+                <h2>L'armée est en marche</h2>
+                <span>Montage officiel</span>
+              </div>
+              <div class="clip-controls" aria-label="Contrôles vidéo">
+                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
+                <button class="clip-control" type="button" data-clip-sound>Son</button>
+              </div>
+            </article>
+            <article class="clip-slot" data-clip="2">
+              <video class="clip-player" playsinline loop preload="metadata" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4"></video>
+              <div class="clip-copy">
+                <p class="eyebrow">Clip 02</p>
+                <h2>Le médecin Sky James</h2>
+                <span>Clip officiel</span>
+              </div>
+              <div class="clip-controls" aria-label="Contrôles vidéo">
+                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
+                <button class="clip-control" type="button" data-clip-sound>Son</button>
+              </div>
+            </article>
+            <article class="clip-slot" data-clip="3">
+              <video class="clip-player" playsinline loop preload="metadata" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4"></video>
+              <div class="clip-copy">
+                <p class="eyebrow">Clip 03</p>
+                <h2>Sup_NoNo Outrun</h2>
+                <span>Feat Kavinsky</span>
+              </div>
+              <div class="clip-controls" aria-label="Contrôles vidéo">
+                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
+                <button class="clip-control" type="button" data-clip-sound>Son</button>
+              </div>
+            </article>
+            <article class="clip-slot" data-clip="4">
+              <video class="clip-player" playsinline loop preload="metadata" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4"></video>
+              <div class="clip-copy">
+                <p class="eyebrow">Clip 04</p>
+                <h2>Sky James en folie</h2>
+                <span>mr_skyfalltv</span>
+              </div>
+              <div class="clip-controls" aria-label="Contrôles vidéo">
+                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
+                <button class="clip-control" type="button" data-clip-sound>Son</button>
+              </div>
+            </article>
+            <article class="clip-slot" data-clip="5">
+              <video class="clip-player" playsinline loop preload="metadata" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4"></video>
+              <div class="clip-copy">
+                <p class="eyebrow">Clip 05</p>
+                <h2>Une bière de pression</h2>
+                <span>Clip officiel</span>
+              </div>
+              <div class="clip-controls" aria-label="Contrôles vidéo">
+                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
+                <button class="clip-control" type="button" data-clip-sound>Son</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-view" id="storePage" data-view="store">
+        <div class="page-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Boutique</p>
+            <h1>Store</h1>
+          </div>
+          <div class="product-grid" id="productGrid"></div>
+        </div>
+      </section>
+
+      <section class="page-view" id="cartPage" data-view="cart">
+        <div class="page-shell checkout-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Commande</p>
+            <h1>Panier</h1>
+          </div>
+          <div class="checkout-grid">
+            <form class="checkout-form" id="checkoutForm">
+              <section class="checkout-step">
+                <h2>Informations</h2>
+                <div class="form-grid">
+                  <label>Prénom<input name="firstname" required autocomplete="given-name" /></label>
+                  <label>Nom<input name="lastname" required autocomplete="family-name" /></label>
+                  <label>Email<input name="email" type="email" required autocomplete="email" /></label>
+                  <label>Téléphone<input name="phone" required autocomplete="tel" /></label>
+                </div>
+              </section>
+              <section class="checkout-step">
+                <h2>Adresse postale</h2>
+                <div class="form-grid">
+                  <label class="wide">Adresse<input name="address" required autocomplete="street-address" /></label>
+                  <label>Code postal<input name="zip" required autocomplete="postal-code" /></label>
+                  <label>Ville<input name="city" required autocomplete="address-level2" /></label>
+                  <label>Pays<input name="country" required autocomplete="country-name" value="France" /></label>
+                  <label>Complément<input name="details" autocomplete="address-line2" /></label>
+                </div>
+              </section>
+              <button class="button primary checkout-submit" type="submit">Continuer vers le paiement</button>
+            </form>
+            <aside class="checkout-summary">
+              <p class="eyebrow">Récapitulatif</p>
+              <h2>Immigré Cart</h2>
+              <div id="cartItems"></div>
+              <div class="summary-line"><span>Sous-total</span><strong id="cartSubtotal">0,00 EUR</strong></div>
+              <div class="summary-line"><span>Livraison</span><strong>4,99 EUR</strong></div>
+              <div class="summary-line total"><span>Total</span><strong id="cartTotal">4,99 EUR</strong></div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-view" id="paymentPage" data-view="payment">
+        <div class="page-shell checkout-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Paiement sécurisé</p>
+            <h1>Paiement</h1>
+          </div>
+          <div class="payment-layout">
+            <form class="checkout-form payment-form" id="paymentForm">
+              <section class="checkout-step">
+                <h2>Moyen de paiement</h2>
+                <div class="payment-methods" role="radiogroup" aria-label="Moyen de paiement">
+                  <label class="payment-method active">
+                    <input type="radio" name="paymentMethod" value="card" checked />
+                    <span>Carte bancaire</span>
+                    <small>Visa, Mastercard, carte totalement imaginaire</small>
+                  </label>
+                  <label class="payment-method">
+                    <input type="radio" name="paymentMethod" value="lps" />
+                    <span>LPS Coins</span>
+                    <small>Solde estimé : 0 LPS, confiance estimée : 100%</small>
+                  </label>
+                </div>
+              </section>
+              <section class="checkout-step" id="cardPaymentFields">
+                <h2>Carte bancaire</h2>
+                <div class="payment-warning">Utilisez un numéro de test.</div>
+                <div class="form-grid">
+                  <label class="wide">Numéro de carte<input id="cardNumber" name="card" inputmode="numeric" required placeholder="4242 4242 4242 4242" maxlength="19" /></label>
+                  <label>Expiration<input id="cardExpiry" name="expiry" required placeholder="MM/AA" maxlength="5" /></label>
+                  <label>CVV<input id="cardCvv" name="cvv" inputmode="numeric" required placeholder="123" maxlength="4" /></label>
+                  <label class="wide">Nom sur la carte<input name="cardname" required placeholder="IMMIGRÉ PRODUCTION" /></label>
+                </div>
+                <div class="payment-checks" aria-live="polite">
+                  <span id="checkNumber">Numéro en attente</span>
+                  <span id="checkExpiry">Date en attente</span>
+                  <span id="checkCvv">CVV en attente</span>
+                </div>
+              </section>
+              <section class="checkout-step lps-fields" id="lpsPaymentFields" hidden>
+                <h2>LPS Coins</h2>
+                <p>Paiement instantané en monnaie totalement non réglementée.</p>
+                <label class="wide">Identifiant LPS<input name="lpsId" placeholder="LPS-000-KOM-KANET" /></label>
+              </section>
+              <button class="button primary checkout-submit" type="submit">Payer maintenant</button>
+            </form>
+            <aside class="checkout-summary">
+              <p class="eyebrow">Commande</p>
+              <h2>Résumé</h2>
+              <div id="paymentItems"></div>
+              <div class="summary-line"><span>Total à payer</span><strong id="paymentTotal">0,00 EUR</strong></div>
+            </aside>
+          </div>
+          <div class="checkout-result" id="checkoutResult" hidden>
+            <h2>J'ai pas de merch, t'es con ou quoi ?</h2>
+            <p>Commande refusée avec amour. Aucun paiement n'a été effectué.</p>
+            <button class="button secondary nav-button" type="button" data-page="store">Retour au store</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-view" id="legalPage" data-view="legal">
+        <div class="page-shell legal-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Informations</p>
+            <h1>Mentions légales</h1>
+            <p>Informations relatives à l'édition, aux contenus et à l'utilisation du site.</p>
+          </div>
+          <div class="legal-grid">
+            <article class="legal-card">
+              <h2>Éditeur</h2>
+              <p>Le site est édité par Immigré Production.</p>
+              <p>Adresse de contact : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a></p>
+            </article>
+            <article class="legal-card">
+              <h2>Hébergement</h2>
+              <p>L'hébergeur définitif sera indiqué ici dès la mise en ligne publique du site.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Propriété</h2>
+              <p>Les textes, visuels, pochettes, noms, sons et éléments graphiques présents sur le site sont protégés. Toute réutilisation sans autorisation préalable est interdite.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Boutique</h2>
+              <p>Les produits, prix, paniers et pages de paiement affichés sur le site sont présentés à titre fictif. Aucun achat réel n'est proposé.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Responsabilité</h2>
+              <p>Immigré Production s'efforce de maintenir les informations accessibles et à jour, sans garantir l'absence d'erreur, d'interruption ou de lien externe indisponible.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Signalement</h2>
+              <p>Pour demander une correction, un retrait de contenu ou signaler un problème : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-view" id="privacyPage" data-view="privacy">
+        <div class="page-shell legal-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Données</p>
+            <h1>Confidentialité</h1>
+            <p>Politique de confidentialité applicable au site Immigré Production.</p>
+          </div>
+          <div class="legal-grid">
+            <article class="legal-card">
+              <h2>Données collectées</h2>
+              <p>Le site ne collecte pas automatiquement de données personnelles via un compte utilisateur, une inscription ou un paiement réel.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Préférences locales</h2>
+              <p>Le thème clair/sombre, le panier fictif et les réglages d'interface peuvent être stockés localement dans le navigateur.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Services externes</h2>
+              <p>Les lecteurs SoundCloud, YouTube ou Google Drive intégrés peuvent déposer leurs propres cookies ou mesures techniques selon leurs politiques respectives.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Contact</h2>
+              <p>Les messages envoyés via le formulaire ou par email servent uniquement à traiter la demande. Contact : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Durée</h2>
+              <p>Les messages reçus peuvent être conservés le temps nécessaire au suivi de la demande, puis supprimés lorsqu'ils ne sont plus utiles.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Droits</h2>
+              <p>Vous pouvez demander l'accès, la correction ou la suppression des informations transmises volontairement par email.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-view" id="creditsPage" data-view="credits">
+        <div class="page-shell legal-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Crédits</p>
+            <h1>Crédits</h1>
+            <p>Sources, outils et contributions utilisés pour construire le site.</p>
+          </div>
+          <div class="legal-grid">
+            <article class="legal-card">
+              <h2>Musique</h2>
+              <p>Les lecteurs et informations musicales s'appuient sur les pages publiques SoundCloud d'Immigré Production.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Images</h2>
+              <p>Les pochettes, visuels et logos affichés appartiennent à leurs auteurs ou à Immigré Production selon les éléments concernés.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Site</h2>
+              <p>Site créé par Luigi en HTML, CSS et JavaScript.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Technologies</h2>
+              <p>Le site utilise HTML, CSS et JavaScript, avec une interface pensée pour une publication statique.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Vidéos</h2>
+              <p>Les clips peuvent être hébergés sur une plateforme externe afin d'optimiser le poids du site et la lecture en ligne.</p>
+            </article>
+            <article class="legal-card">
+              <h2>Contact</h2>
+              <p>Pour une correction de crédit ou une demande d'ajout : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-view" id="contactPage" data-view="contact">
+        <div class="page-shell legal-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Contact</p>
+            <h1>Contact</h1>
+            <p>Une question, une correction, un visuel à ajouter ou une demande liée au site.</p>
+          </div>
+          <form class="contact-form" id="contactForm" action="https://splitforms.com/api/submit" method="POST">
+            <input type="hidden" name="access_key" value="788f98bdd18e448d8edab2fafecbbe9f" />
+            <input type="hidden" name="_to" value="immigreproduction@gmail.com" />
+            <input type="text" name="botcheck" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <div class="form-grid">
+              <label>Nom<input id="contactName" name="name" required autocomplete="name" /></label>
+              <label>Email<input id="contactEmail" name="email" type="email" required autocomplete="email" /></label>
+              <label class="wide">Sujet<input id="contactSubject" name="subject" required /></label>
+              <label class="wide">Message<textarea id="contactMessage" name="message" required rows="7"></textarea></label>
+            </div>
+            <button class="button primary checkout-submit" type="submit">Envoyer le message</button>
+            <p class="form-note">Le message est envoyé directement à immigreproduction@gmail.com.</p>
+            <div class="form-result" id="contactResult" hidden></div>
+          </form>
+        </div>
+      </section>
+
+      <section class="page-view" id="adminPage" data-view="admin">
+        <div class="page-shell admin-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Privé</p>
+            <h1>Admin</h1>
+          </div>
+
+          <div class="admin-login" id="adminLogin">
+            <label>
+              Identifiant
+              <input id="adminUser" type="text" autocomplete="username" placeholder="Identifiant" />
+            </label>
+            <label>
+              Mot de passe
+              <input id="adminPass" type="password" autocomplete="current-password" placeholder="Mot de passe" />
+            </label>
+            <button class="button primary" type="button" id="adminEnter">Entrer</button>
+            <p id="adminError" class="admin-error"></p>
+          </div>
+
+          <div class="admin-panel" id="adminPanel" hidden>
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">Store</p>
+                <h2>Merch</h2>
+              </div>
+              <div class="admin-actions">
+                <button class="button secondary" type="button" id="adminReset">Reset</button>
+                <button class="button primary" type="button" id="adminSave">Sauvegarder</button>
+              </div>
+            </div>
+            <div class="admin-list" id="adminProductList"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-view not-found-page" id="notFoundPage" data-view="404">
+        <div class="not-found-shell">
+          <img src="assets/logos/not-found-facepalm.png" alt="" />
+          <div>
+            <p class="eyebrow">Erreur 404</p>
+            <h1>Page introuvable</h1>
+            <p>Cette URL n'existe pas sur Immigré Production.</p>
+            <button class="button primary nav-button" type="button" data-page="home">Retour à l'accueil</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="cart-panel" aria-live="polite">
+      <div>
+        <span class="sr-only">Panier</span>
+        <strong id="cartCount">0 article</strong>
+      </div>
+      <button class="cart-icon-button nav-button" type="button" data-page="cart" aria-label="Voir le panier">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 18.5a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Zm10 0a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4ZM4.2 3l1.5 3.2 2.2 8.2c.2.8.9 1.3 1.7 1.3h7.7c.8 0 1.5-.5 1.7-1.3l1.5-5.5H8.1L7.4 6H21V4.4H6.4L5.7 3H4.2Z" />
+        </svg>
+      </button>
+      <button id="emptyCart" type="button" aria-label="Vider le panier">vider</button>
+    </aside>
+
+    <footer class="site-footer">
+      <div>
+        <span>Immigré Production</span>
+        <p>Souvent imité, jamais égalé.</p>
+      </div>
+      <nav aria-label="Informations légales">
+        <button class="footer-link nav-button" type="button" data-page="legal">Mentions légales</button>
+        <button class="footer-link nav-button" type="button" data-page="privacy">Confidentialité</button>
+        <button class="footer-link nav-button" type="button" data-page="credits">Crédits</button>
+        <button class="footer-link nav-button" type="button" data-page="contact">Contact</button>
+        <button class="footer-link nav-button" type="button" data-page="admin">Admin</button>
+      </nav>
+      <small>© 2026 Immigré Production. Tous droits réservés.</small>
+    </footer>
+
+    <script src="https://w.soundcloud.com/player/api.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
+
