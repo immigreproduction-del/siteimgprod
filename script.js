@@ -254,6 +254,15 @@ let gameRemaining = 30;
 let gamePoints = 0;
 let gameStarting = false;
 
+function updateGameScore(delta) {
+  gamePoints = Math.max(0, gamePoints + delta);
+  gameScore.textContent = String(gamePoints);
+  gameScore.classList.toggle("penalty", delta < 0);
+  if (delta < 0) {
+    window.setTimeout(() => gameScore.classList.remove("penalty"), 180);
+  }
+}
+
 function isCompactClipViewport() {
   return window.matchMedia("(max-width: 760px)").matches;
 }
@@ -779,8 +788,12 @@ function stopGame() {
   }
   gameActive = false;
   gameStarting = false;
+  document.body.classList.remove("game-focus");
   gameTarget?.classList.remove("active");
   hideBonusTargets();
+  if (document.fullscreenElement === gameBoard) {
+    document.exitFullscreen().catch(() => {});
+  }
 }
 
 function endGame() {
@@ -798,6 +811,7 @@ function runGame() {
   gameRemaining = 30;
   gameActive = true;
   gameStarting = false;
+  document.body.classList.add("game-focus");
   gameScore.textContent = "0";
   gameTime.textContent = "30";
   gameOverlay.hidden = true;
@@ -806,6 +820,7 @@ function runGame() {
   scheduleBonusTarget();
 
   playGameSound(gameStartSound);
+  gameBoard.requestFullscreen?.().catch(() => {});
 
   if (gameTimer) {
     window.clearInterval(gameTimer);
@@ -1170,8 +1185,7 @@ document.addEventListener("click", (event) => {
   if (targetButton && gameActive) {
     const targetType = targetButton.dataset.gameTarget;
     const points = targetType === "sniper" ? 3 : targetType === "dunk" ? 2 : 1;
-    gamePoints += points;
-    gameScore.textContent = String(gamePoints);
+    updateGameScore(points);
     if (targetType === "sniper") {
       playGameSound(gameSniperSound);
       targetButton.classList.remove("active");
@@ -1181,6 +1195,11 @@ document.addEventListener("click", (event) => {
     } else {
       placeTarget(gameTarget);
     }
+    return;
+  }
+
+  if (gameActive && event.target.closest("#gameBoard")) {
+    updateGameScore(-1);
   }
 });
 
@@ -1323,6 +1342,12 @@ setupClipObserver();
 window.addEventListener("popstate", () => {
   const page = window.location.pathname.replace("/", "") || "home";
   setPage(page);
+});
+
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && gameActive) {
+    document.body.classList.add("game-focus");
+  }
 });
 
 setTheme(localStorage.getItem("immigre-theme") || "dark");
