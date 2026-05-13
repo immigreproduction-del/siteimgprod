@@ -1090,6 +1090,38 @@ h3 {
   backdrop-filter: blur(10px);
 }
 
+.clip-volume,
+.soundcloud-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.clip-volume {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.52);
+  color: #fff;
+  backdrop-filter: blur(10px);
+}
+
+.clip-volume input,
+.soundcloud-volume input {
+  width: 92px;
+  accent-color: var(--orange);
+}
+
+.soundcloud-volume {
+  margin-top: 12px;
+  color: var(--muted);
+}
+
 .product-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -1532,6 +1564,114 @@ body[data-page="clips"] .cart-panel {
   color: #2c9a62;
 }
 
+.game-shell {
+  max-width: 1280px;
+}
+
+.game-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.game-hud div {
+  min-width: 120px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--panel-strong);
+}
+
+.game-hud span,
+.game-hud strong {
+  display: block;
+}
+
+.game-hud span {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.game-hud strong {
+  font-size: 1.8rem;
+}
+
+.game-board {
+  position: relative;
+  overflow: hidden;
+  min-height: min(62vw, 640px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #050505;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.game-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.game-target {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  background: transparent;
+  cursor: crosshair;
+  filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.45));
+  transition: scale 90ms ease;
+}
+
+.game-target.active {
+  display: block;
+}
+
+.game-target:active {
+  scale: 0.9;
+}
+
+.game-target img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.game-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  text-align: center;
+}
+
+.game-overlay[hidden] {
+  display: none;
+}
+
+.game-overlay h2 {
+  font-size: clamp(2rem, 7vw, 5rem);
+  text-transform: uppercase;
+}
+
 .not-found-page {
   min-height: calc(100vh - 74px);
 }
@@ -1789,10 +1929,29 @@ body[data-page="clips"] .cart-panel {
   .clip-controls {
     right: 12px;
     bottom: 12px;
+    left: 12px;
+    flex-wrap: wrap;
+  }
+
+  .clip-volume input {
+    width: 78px;
   }
 
   .payment-fail-face {
     max-width: 220px;
+  }
+
+  .game-board {
+    min-height: 68svh;
+  }
+
+  .game-hud {
+    align-items: stretch;
+  }
+
+  .game-hud div,
+  .game-hud button {
+    flex: 1 1 120px;
   }
 
   .embed-grid,

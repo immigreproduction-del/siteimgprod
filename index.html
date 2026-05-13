@@ -31,6 +31,7 @@
         <button class="nav-link" type="button" data-page="music">Musique</button>
         <button class="nav-link" type="button" data-page="clips">Clips</button>
         <button class="nav-link" type="button" data-page="store">Store</button>
+        <button class="nav-link" type="button" data-page="game">Mini-jeu</button>
         <button class="nav-link" type="button" data-page="cart">Panier</button>
       </nav>
       <div class="social-links" aria-label="Liens externes">
@@ -71,7 +72,7 @@
               <strong>82</strong>
               <span>Titres</span>
             </button>
-            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="albums">
+            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="albums" data-scroll-target="albumGrid">
               <strong>2</strong>
               <span>Albums</span>
             </button>
@@ -168,6 +169,7 @@
                   <span>Immigré Production</span>
                   <a href="https://soundcloud.com/immigreproduction" target="_blank" rel="noreferrer">ouvrir</a>
                 </div>
+                <label class="soundcloud-volume">Volume<input type="range" min="0" max="100" value="80" data-soundcloud-volume /></label>
                 <iframe
                   title="Immigré Production SoundCloud"
                   width="100%"
@@ -184,6 +186,7 @@
                   <span>Immigré Production 2</span>
                   <a href="https://soundcloud.com/immigreproduction2" target="_blank" rel="noreferrer">ouvrir</a>
                 </div>
+                <label class="soundcloud-volume">Volume<input type="range" min="0" max="100" value="80" data-soundcloud-volume /></label>
                 <iframe
                   title="Immigré Production 2 SoundCloud"
                   width="100%"
@@ -220,6 +223,7 @@
               <div class="clip-controls" aria-label="Contrôles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
+                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
               </div>
             </article>
             <article class="clip-slot" data-clip="2">
@@ -232,6 +236,7 @@
               <div class="clip-controls" aria-label="Contrôles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
+                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
               </div>
             </article>
             <article class="clip-slot" data-clip="3">
@@ -244,6 +249,7 @@
               <div class="clip-controls" aria-label="Contrôles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
+                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
               </div>
             </article>
             <article class="clip-slot" data-clip="4">
@@ -256,6 +262,7 @@
               <div class="clip-controls" aria-label="Contrôles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
+                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
               </div>
             </article>
             <article class="clip-slot" data-clip="5">
@@ -268,9 +275,35 @@
               <div class="clip-controls" aria-label="Contrôles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
+                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
               </div>
             </article>
           </div>
+        </div>
+      </section>
+
+      <section class="page-view" id="gamePage" data-view="game">
+        <div class="page-shell game-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Mini-jeu</p>
+            <h1>Al Marj Target</h1>
+          </div>
+          <div class="game-hud">
+            <div><span>Score</span><strong id="gameScore">0</strong></div>
+            <div><span>Temps</span><strong id="gameTime">30</strong></div>
+            <button class="button primary" type="button" id="gameStart">Lancer la partie</button>
+          </div>
+          <div class="game-board" id="gameBoard" aria-label="Mini-jeu de cible">
+            <img class="game-map" src="assets/minigame/al-marj.jpg" alt="Map Al Marj" draggable="false" />
+            <button class="game-target" type="button" id="gameTarget" aria-label="Cible">
+              <img src="assets/minigame/target-face.png" alt="" draggable="false" />
+            </button>
+            <div class="game-overlay" id="gameOverlay">
+              <h2>Prêt ?</h2>
+              <p>30 secondes pour toucher le plus de cibles possible.</p>
+            </div>
+          </div>
+          <audio id="gameStartSound" src="assets/minigame/ouibiensur.wav" preload="auto"></audio>
         </div>
       </section>
 

@@ -205,6 +205,13 @@ const adminError = document.querySelector("#adminError");
 const adminProductList = document.querySelector("#adminProductList");
 const adminSave = document.querySelector("#adminSave");
 const adminReset = document.querySelector("#adminReset");
+const gameBoard = document.querySelector("#gameBoard");
+const gameTarget = document.querySelector("#gameTarget");
+const gameStart = document.querySelector("#gameStart");
+const gameScore = document.querySelector("#gameScore");
+const gameTime = document.querySelector("#gameTime");
+const gameOverlay = document.querySelector("#gameOverlay");
+const gameStartSound = document.querySelector("#gameStartSound");
 
 function escapeHtml(value) {
   return String(value)
@@ -234,6 +241,12 @@ let activeClipSlot = null;
 let clipObserver = null;
 let clipTitleTimer = null;
 let clipSoundEnabled = true;
+let clipVolume = 0.85;
+let soundCloudVolume = 80;
+let gameActive = false;
+let gameTimer = null;
+let gameRemaining = 30;
+let gamePoints = 0;
 
 function isCompactClipViewport() {
   return window.matchMedia("(max-width: 760px)").matches;
@@ -269,6 +282,15 @@ function unloadClipVideo(video) {
   video.load();
 }
 
+function applyClipVolume(video) {
+  if (!video) {
+    return;
+  }
+
+  video.volume = clipVolume;
+  video.muted = clipVolume === 0 || !clipSoundEnabled;
+}
+
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem("immigre-theme", theme);
@@ -299,6 +321,12 @@ function setPage(pageName) {
 
   if (nextPage === "music") {
     hydrateIframes(".soundcloud-panel iframe");
+  } else {
+    stopAllMusic();
+  }
+
+  if (nextPage !== "game") {
+    stopGame();
   }
 
   const route = nextPage === "home" ? "/" : `/${nextPage}`;
@@ -318,13 +346,34 @@ function hydrateIframe(iframe, onReady) {
   }
 
   if (iframe.dataset.src) {
-    iframe.addEventListener("load", () => onReady?.(), { once: true });
+    iframe.addEventListener("load", () => {
+      setSoundCloudWidgetVolume(iframe);
+      onReady?.();
+    }, { once: true });
     iframe.src = iframe.dataset.src;
   }
 }
 
 function hydrateIframes(selector) {
   document.querySelectorAll(selector).forEach((iframe) => hydrateIframe(iframe));
+}
+
+function setSoundCloudWidgetVolume(iframe) {
+  if (!window.SC?.Widget || !iframe?.getAttribute("src")) {
+    return;
+  }
+
+  window.SC.Widget(iframe).setVolume(soundCloudVolume);
+}
+
+function stopAllMusic() {
+  if (!window.SC?.Widget) {
+    return;
+  }
+
+  document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach((iframe) => {
+    window.SC.Widget(iframe).pause();
+  });
 }
 
 function setCatalogTab(tabName) {
@@ -379,6 +428,7 @@ function trackTemplate(track, mode = "full") {
         <h3>${track.title}</h3>
         <p>${track.note}</p>
         <small>${track.account} / ${formatDate(track.date)}</small>
+        <label class="soundcloud-volume">Volume<input type="range" min="0" max="100" value="${soundCloudVolume}" data-soundcloud-volume /></label>
         <iframe
           class="mini-player"
           data-track-player="${track.id}"
@@ -411,6 +461,7 @@ function albumTemplate(album) {
         <p>${album.description}</p>
         <ol>${list}</ol>
         <span>${album.tracks.length} titres</span>
+        <label class="soundcloud-volume">Volume<input type="range" min="0" max="100" value="${soundCloudVolume}" data-soundcloud-volume /></label>
         <iframe
           class="album-player"
           title="${album.title}"
@@ -444,6 +495,7 @@ function playTrackFromButton(playButton) {
   }
 
   const widget = window.SC.Widget(targetPlayer);
+  widget.setVolume(soundCloudVolume);
   widget.isPaused((isPaused) => {
     if (!isPaused && activePlayer === targetPlayer) {
       widget.pause();
@@ -644,6 +696,69 @@ async function resetProducts() {
   }
 }
 
+function placeTarget() {
+  if (!gameBoard || !gameTarget) {
+    return;
+  }
+
+  const boardRect = gameBoard.getBoundingClientRect();
+  const targetSize = Math.min(Math.max(boardRect.width * 0.08, 54), 96);
+  const maxX = Math.max(boardRect.width - targetSize - 20, 20);
+  const maxY = Math.max(boardRect.height - targetSize - 20, 20);
+  const x = 10 + Math.random() * (maxX - 10);
+  const y = 10 + Math.random() * (maxY - 10);
+
+  gameTarget.style.width = `${targetSize}px`;
+  gameTarget.style.height = `${targetSize}px`;
+  gameTarget.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+function stopGame() {
+  if (gameTimer) {
+    window.clearInterval(gameTimer);
+    gameTimer = null;
+  }
+  gameActive = false;
+  gameTarget?.classList.remove("active");
+}
+
+function endGame() {
+  stopGame();
+  gameOverlay.hidden = false;
+  gameOverlay.innerHTML = `
+    <h2>${gamePoints} cible${gamePoints > 1 ? "s" : ""}</h2>
+    <p>Relance une partie pour faire mieux.</p>
+  `;
+  gameStart.textContent = "Relancer";
+}
+
+function startGame() {
+  gamePoints = 0;
+  gameRemaining = 30;
+  gameActive = true;
+  gameScore.textContent = "0";
+  gameTime.textContent = "30";
+  gameOverlay.hidden = true;
+  gameStart.textContent = "Partie en cours";
+  gameTarget.classList.add("active");
+  placeTarget();
+
+  gameStartSound.currentTime = 0;
+  gameStartSound.play().catch(() => {});
+
+  if (gameTimer) {
+    window.clearInterval(gameTimer);
+  }
+
+  gameTimer = window.setInterval(() => {
+    gameRemaining -= 1;
+    gameTime.textContent = String(gameRemaining);
+    if (gameRemaining <= 0) {
+      endGame();
+    }
+  }, 1000);
+}
+
 function updateCart() {
   cartCount.textContent = `${cart.length} article${cart.length > 1 ? "s" : ""}`;
   renderCart();
@@ -752,6 +867,9 @@ navButtons.forEach((button) => {
     if (button.dataset.catalogJump) {
       window.setTimeout(() => setCatalogTab(button.dataset.catalogJump), 120);
     }
+    if (button.dataset.scrollTarget) {
+      window.setTimeout(() => document.querySelector(`#${button.dataset.scrollTarget}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 180);
+    }
   });
 });
 
@@ -769,6 +887,7 @@ catalogTabs.forEach((tab) => {
 sortSelect.addEventListener("change", renderCatalog);
 randomButton.addEventListener("click", pickRandomTrack);
 shuffleCover.addEventListener("click", pickRandomTrack);
+gameStart.addEventListener("click", startGame);
 
 productGrid.addEventListener("click", (event) => {
   if (!event.target.matches(".fake-buy")) {
@@ -955,6 +1074,37 @@ document.addEventListener("click", (event) => {
       soundButton.textContent = video.muted ? "Son" : "Muet";
     }
   }
+
+  const targetButton = event.target.closest("#gameTarget");
+  if (targetButton && gameActive) {
+    gamePoints += 1;
+    gameScore.textContent = String(gamePoints);
+    placeTarget();
+  }
+});
+
+document.addEventListener("input", (event) => {
+  const clipVolumeInput = event.target.closest("[data-clip-volume]");
+  if (clipVolumeInput) {
+    clipVolume = Number(clipVolumeInput.value) / 100;
+    clipSoundEnabled = clipVolume > 0;
+    document.querySelectorAll("[data-clip-volume]").forEach((input) => {
+      input.value = clipVolumeInput.value;
+    });
+    document.querySelectorAll(".clip-player").forEach(applyClipVolume);
+    document.querySelectorAll("[data-clip-sound]").forEach((button) => {
+      button.textContent = clipSoundEnabled ? "Muet" : "Son";
+    });
+  }
+
+  const soundCloudInput = event.target.closest("[data-soundcloud-volume]");
+  if (soundCloudInput) {
+    soundCloudVolume = Number(soundCloudInput.value);
+    document.querySelectorAll("[data-soundcloud-volume]").forEach((input) => {
+      input.value = soundCloudInput.value;
+    });
+    document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach(setSoundCloudWidgetVolume);
+  }
 });
 
 emptyCart.addEventListener("click", () => {
@@ -997,7 +1147,7 @@ function activateClip(slot) {
       item.classList.add("active");
       loadClipVideo(video);
       if (video) {
-        video.muted = !clipSoundEnabled;
+        applyClipVolume(video);
         video.play().catch(() => {
           video.muted = true;
           video.play().catch(() => {});
@@ -1006,6 +1156,7 @@ function activateClip(slot) {
       }
       item.querySelector("[data-clip-toggle]").textContent = "Pause";
       item.querySelector("[data-clip-sound]").textContent = clipSoundEnabled ? "Muet" : "Son";
+      item.querySelector("[data-clip-volume]").value = Math.round(clipVolume * 100);
     } else {
       item.classList.remove("active", "show-copy");
       if (video) {
