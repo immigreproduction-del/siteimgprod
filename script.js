@@ -297,10 +297,34 @@ function setPage(pageName) {
     stopAllClips();
   }
 
+  if (nextPage === "music") {
+    hydrateIframes(".soundcloud-panel iframe");
+  }
+
   const route = nextPage === "home" ? "/" : `/${nextPage}`;
   if (window.location.pathname !== route && nextPage !== "404") {
     history.pushState({ page: nextPage }, "", route);
   }
+}
+
+function hydrateIframe(iframe, onReady) {
+  if (!iframe) {
+    return;
+  }
+
+  if (iframe.getAttribute("src")) {
+    onReady?.();
+    return;
+  }
+
+  if (iframe.dataset.src) {
+    iframe.addEventListener("load", () => onReady?.(), { once: true });
+    iframe.src = iframe.dataset.src;
+  }
+}
+
+function hydrateIframes(selector) {
+  document.querySelectorAll(selector).forEach((iframe) => hydrateIframe(iframe));
 }
 
 function setCatalogTab(tabName) {
@@ -308,6 +332,10 @@ function setCatalogTab(tabName) {
   catalogViews.forEach((view) => view.classList.toggle("active", view.dataset.catalogView === tabName));
   catalogTitle.textContent = tabName === "albums" ? "Albums" : "Tous les titres";
   sortSelect.disabled = tabName === "albums";
+
+  if (tabName === "albums") {
+    hydrateIframes("#albumsCatalog iframe");
+  }
 }
 
 function formatDate(value) {
@@ -358,7 +386,8 @@ function trackTemplate(track, mode = "full") {
           scrolling="no"
           frameborder="no"
           allow="autoplay"
-          src="${track.src}">
+          loading="lazy"
+          data-src="${track.src}">
         </iframe>
       </div>
     </article>
@@ -388,7 +417,8 @@ function albumTemplate(album) {
           scrolling="no"
           frameborder="no"
           allow="autoplay"
-          src="https://w.soundcloud.com/player/?url=${encodeURIComponent(album.url)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false">
+          loading="lazy"
+          data-src="https://w.soundcloud.com/player/?url=${encodeURIComponent(album.url)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false">
         </iframe>
       </div>
     </article>
@@ -407,8 +437,13 @@ function playTrackFromButton(playButton) {
     return;
   }
 
-  const widget = window.SC.Widget(targetPlayer);
+  hydrateIframe(targetPlayer, () => playTrackFromButton(playButton));
 
+  if (!targetPlayer.getAttribute("src")) {
+    return;
+  }
+
+  const widget = window.SC.Widget(targetPlayer);
   widget.isPaused((isPaused) => {
     if (!isPaused && activePlayer === targetPlayer) {
       widget.pause();
@@ -419,7 +454,7 @@ function playTrackFromButton(playButton) {
       return;
     }
 
-    document.querySelectorAll(".mini-player").forEach((iframe) => {
+    document.querySelectorAll(".mini-player[src]").forEach((iframe) => {
       if (iframe !== targetPlayer) {
         window.SC.Widget(iframe).pause();
       }
