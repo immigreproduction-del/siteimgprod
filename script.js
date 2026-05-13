@@ -212,6 +212,9 @@ const gameScore = document.querySelector("#gameScore");
 const gameTime = document.querySelector("#gameTime");
 const gameOverlay = document.querySelector("#gameOverlay");
 const gameStartSound = document.querySelector("#gameStartSound");
+const gameSniperSound = document.querySelector("#gameSniperSound");
+const gameDunkSound = document.querySelector("#gameDunkSound");
+const bonusTargets = document.querySelectorAll("[data-game-target].bonus");
 
 function escapeHtml(value) {
   return String(value)
@@ -245,8 +248,11 @@ let clipVolume = 0.85;
 let soundCloudVolume = 80;
 let gameActive = false;
 let gameTimer = null;
+let gameBonusTimer = null;
+let gameCountdownTimer = null;
 let gameRemaining = 30;
 let gamePoints = 0;
+let gameStarting = false;
 
 function isCompactClipViewport() {
   return window.matchMedia("(max-width: 760px)").matches;
@@ -696,22 +702,66 @@ async function resetProducts() {
   }
 }
 
-function placeTarget() {
-  if (!gameBoard || !gameTarget) {
+function playGameSound(audio) {
+  if (!audio) {
     return;
   }
 
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
+}
+
+function placeTarget(target = gameTarget) {
+  if (!gameBoard || !target) {
+    return;
+  }
+
+  const isBonus = target.classList.contains("bonus");
   const boardRect = gameBoard.getBoundingClientRect();
-  const targetSize = Math.min(Math.max(boardRect.width * 0.08, 54), 96);
+  const targetSize = isBonus
+    ? Math.min(Math.max(boardRect.width * 0.1, 62), 112)
+    : Math.min(Math.max(boardRect.width * 0.08, 54), 96);
   const maxX = Math.max(boardRect.width - targetSize - 20, 20);
   const maxY = Math.max(boardRect.height - targetSize - 20, 20);
   const x = 10 + Math.random() * (maxX - 10);
   const y = 10 + Math.random() * (maxY - 10);
 
-  gameTarget.style.width = `${targetSize}px`;
-  gameTarget.style.height = `${targetSize}px`;
-  gameTarget.style.left = `${x}px`;
-  gameTarget.style.top = `${y}px`;
+  target.style.width = `${targetSize}px`;
+  target.style.height = `${targetSize}px`;
+  target.style.left = `${x}px`;
+  target.style.top = `${y}px`;
+}
+
+function hideBonusTargets() {
+  bonusTargets.forEach((target) => target.classList.remove("active"));
+}
+
+function scheduleBonusTarget() {
+  if (!gameActive) {
+    return;
+  }
+
+  const nextDelay = 2800 + Math.random() * 4700;
+  gameBonusTimer = window.setTimeout(() => {
+    if (!gameActive || Math.random() > 0.72) {
+      scheduleBonusTarget();
+      return;
+    }
+
+    const target = Math.random() > 0.5
+      ? document.querySelector('[data-game-target="sniper"]')
+      : document.querySelector('[data-game-target="dunk"]');
+
+    hideBonusTargets();
+    placeTarget(target);
+    target.classList.add("active");
+
+    window.setTimeout(() => {
+      target.classList.remove("active");
+    }, 2000);
+
+    scheduleBonusTarget();
+  }, nextDelay);
 }
 
 function stopGame() {
@@ -719,8 +769,18 @@ function stopGame() {
     window.clearInterval(gameTimer);
     gameTimer = null;
   }
+  if (gameBonusTimer) {
+    window.clearTimeout(gameBonusTimer);
+    gameBonusTimer = null;
+  }
+  if (gameCountdownTimer) {
+    window.clearInterval(gameCountdownTimer);
+    gameCountdownTimer = null;
+  }
   gameActive = false;
+  gameStarting = false;
   gameTarget?.classList.remove("active");
+  hideBonusTargets();
 }
 
 function endGame() {
@@ -729,23 +789,23 @@ function endGame() {
   gameOverlay.innerHTML = `
     <h2>${gamePoints} cible${gamePoints > 1 ? "s" : ""}</h2>
     <p>Relance une partie pour faire mieux.</p>
+    <button class="game-start-button" type="button" id="gameStart">Relancer</button>
   `;
-  gameStart.textContent = "Relancer";
 }
 
-function startGame() {
+function runGame() {
   gamePoints = 0;
   gameRemaining = 30;
   gameActive = true;
+  gameStarting = false;
   gameScore.textContent = "0";
   gameTime.textContent = "30";
   gameOverlay.hidden = true;
-  gameStart.textContent = "Partie en cours";
   gameTarget.classList.add("active");
   placeTarget();
+  scheduleBonusTarget();
 
-  gameStartSound.currentTime = 0;
-  gameStartSound.play().catch(() => {});
+  playGameSound(gameStartSound);
 
   if (gameTimer) {
     window.clearInterval(gameTimer);
@@ -757,6 +817,32 @@ function startGame() {
     if (gameRemaining <= 0) {
       endGame();
     }
+  }, 1000);
+}
+
+function startGame() {
+  if (gameStarting || gameActive) {
+    return;
+  }
+
+  gameStarting = true;
+  let countdown = 3;
+  gameOverlay.hidden = false;
+  gameOverlay.innerHTML = `
+    <h2>${countdown}</h2>
+    <p>Prépare ta souris.</p>
+  `;
+
+  gameCountdownTimer = window.setInterval(() => {
+    countdown -= 1;
+    if (countdown > 0) {
+      gameOverlay.querySelector("h2").textContent = String(countdown);
+      return;
+    }
+
+    window.clearInterval(gameCountdownTimer);
+    gameCountdownTimer = null;
+    runGame();
   }, 1000);
 }
 
@@ -888,7 +974,6 @@ catalogTabs.forEach((tab) => {
 sortSelect.addEventListener("change", renderCatalog);
 randomButton.addEventListener("click", pickRandomTrack);
 shuffleCover.addEventListener("click", pickRandomTrack);
-gameStart.addEventListener("click", startGame);
 
 productGrid.addEventListener("click", (event) => {
   if (!event.target.matches(".fake-buy")) {
@@ -1076,11 +1161,21 @@ document.addEventListener("click", (event) => {
     }
   }
 
-  const targetButton = event.target.closest("#gameTarget");
+  const targetButton = event.target.closest("[data-game-target]");
   if (targetButton && gameActive) {
-    gamePoints += 1;
+    const targetType = targetButton.dataset.gameTarget;
+    const points = targetType === "sniper" ? 3 : targetType === "dunk" ? 2 : 1;
+    gamePoints += points;
     gameScore.textContent = String(gamePoints);
-    placeTarget();
+    if (targetType === "sniper") {
+      playGameSound(gameSniperSound);
+      targetButton.classList.remove("active");
+    } else if (targetType === "dunk") {
+      playGameSound(gameDunkSound);
+      targetButton.classList.remove("active");
+    } else {
+      placeTarget(gameTarget);
+    }
   }
 });
 
