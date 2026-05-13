@@ -177,6 +177,7 @@ const themeLabel = document.querySelector("#themeLabel");
 const checkoutForm = document.querySelector("#checkoutForm");
 const paymentForm = document.querySelector("#paymentForm");
 const checkoutResult = document.querySelector("#checkoutResult");
+const paymentFailVideo = document.querySelector("#paymentFailVideo");
 const cartItems = document.querySelector("#cartItems");
 const cartSubtotal = document.querySelector("#cartSubtotal");
 const cartTotal = document.querySelector("#cartTotal");
@@ -202,6 +203,16 @@ const adminError = document.querySelector("#adminError");
 const adminProductList = document.querySelector("#adminProductList");
 const adminSave = document.querySelector("#adminSave");
 const adminReset = document.querySelector("#adminReset");
+
+const paymentFailVideos = [
+  "assets/payment-fail/nouveauso.mp4",
+  "assets/payment-fail/fail-01.mp4",
+  "assets/payment-fail/fail-02.mp4",
+  "assets/payment-fail/fail-03.mp4",
+  "assets/payment-fail/fail-04.mp4",
+  "assets/payment-fail/sokafkalino.mp4",
+  "assets/payment-fail/kafappel.mp4",
+];
 
 let cart = [];
 let currentRandomIndex = 0;
@@ -645,6 +656,10 @@ paymentMethods.forEach((method) => {
 
 paymentForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  const randomFailVideo = paymentFailVideos[Math.floor(Math.random() * paymentFailVideos.length)];
+  paymentFailVideo.src = randomFailVideo;
+  paymentFailVideo.load();
+  paymentFailVideo.play().catch(() => {});
   checkoutResult.hidden = false;
   checkoutResult.scrollIntoView({ behavior: "smooth", block: "center" });
 });
@@ -867,7 +882,7 @@ window.addEventListener("popstate", () => {
   setPage(page);
 });
 
-setTheme(localStorage.getItem("immigre-theme") || "light");
+setTheme(localStorage.getItem("immigre-theme") || "dark");
 if (sessionStorage.getItem("immigre-admin") === "true") {
   unlockAdmin();
 }

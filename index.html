@@ -363,9 +363,16 @@
             </aside>
           </div>
           <div class="checkout-result" id="checkoutResult" hidden>
-            <h2>J'ai pas de merch, t'es con ou quoi ?</h2>
-            <p>Commande refusée avec amour. Aucun paiement n'a été effectué.</p>
-            <button class="button secondary nav-button" type="button" data-page="store">Retour au store</button>
+            <div class="payment-fail-scene">
+              <img src="assets/payment-fail/rire-removebg-preview.png" alt="" class="payment-fail-face" loading="lazy" />
+              <div class="payment-fail-content">
+                <p class="eyebrow">Paiement refusé</p>
+                <h2>Commande refusée</h2>
+                <p>Aucun paiement n'a été effectué.</p>
+                <video id="paymentFailVideo" class="payment-fail-video" playsinline controls></video>
+                <button class="button secondary nav-button" type="button" data-page="store">Retour au store</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
