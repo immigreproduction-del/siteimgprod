@@ -1774,6 +1774,12 @@ body[data-page="clips"] .cart-panel {
 
   .clip-slot {
     min-height: 100svh;
+    background: #000;
+  }
+
+  .clip-player {
+    object-fit: contain;
+    opacity: 1;
   }
 
   .clip-slot h2 {
