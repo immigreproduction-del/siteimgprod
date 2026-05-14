@@ -208,6 +208,7 @@ const adminReset = document.querySelector("#adminReset");
 const gameBoard = document.querySelector("#gameBoard");
 const gameTarget = document.querySelector("#gameTarget");
 const gameStart = document.querySelector("#gameStart");
+const gameFullscreen = document.querySelector("#gameFullscreen");
 const gameScore = document.querySelector("#gameScore");
 const gameTime = document.querySelector("#gameTime");
 const gameOverlay = document.querySelector("#gameOverlay");
@@ -794,6 +795,7 @@ function stopGame() {
   }
   gameActive = false;
   gameStarting = false;
+  gameFullscreen.hidden = false;
   gameTarget?.classList.remove("active");
   hideBonusTargets();
 }
@@ -826,6 +828,7 @@ function runGame() {
   gameScore.textContent = "0";
   gameTime.textContent = "30";
   gameOverlay.hidden = true;
+  gameFullscreen.hidden = true;
   gameTarget.classList.add("active");
   placeTarget();
   scheduleBonusTarget();
@@ -879,6 +882,19 @@ function startGame() {
     gameCountdownTimer = null;
     runGame();
   }, 1000);
+}
+
+function toggleGameFullscreen() {
+  if (!gameBoard || gameActive || gameStarting) {
+    return;
+  }
+
+  if (document.fullscreenElement === gameBoard) {
+    document.exitFullscreen().catch(() => {});
+    return;
+  }
+
+  gameBoard.requestFullscreen?.().catch(() => {});
 }
 
 function refreshGameStartOverlay() {
@@ -1217,6 +1233,11 @@ document.addEventListener("click", (event) => {
 
   if (event.target.closest("#gameStart")) {
     startGame();
+    return;
+  }
+
+  if (event.target.closest("#gameFullscreen")) {
+    toggleGameFullscreen();
     return;
   }
 
