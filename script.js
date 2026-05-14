@@ -808,6 +808,16 @@ function endGame() {
   `;
 }
 
+function cancelGameForPortrait() {
+  stopGame();
+  gameOverlay.hidden = false;
+  gameOverlay.innerHTML = `
+    <h2>Partie annulée</h2>
+    <p>Mets ton téléphone en paysage pour relancer la partie.</p>
+    <button class="game-start-button" type="button" id="gameStart">Je suis prêt</button>
+  `;
+}
+
 function runGame() {
   gamePoints = 0;
   gameRemaining = 30;
@@ -1373,9 +1383,19 @@ window.addEventListener("popstate", () => {
   setPage(page);
 });
 
-window.addEventListener("orientationchange", () => {
-  window.setTimeout(refreshGameStartOverlay, 250);
-});
+function handleGameOrientationChange() {
+  window.setTimeout(() => {
+    if ((gameActive || gameStarting) && isMobilePortraitGame()) {
+      cancelGameForPortrait();
+      return;
+    }
+
+    refreshGameStartOverlay();
+  }, 250);
+}
+
+window.addEventListener("orientationchange", handleGameOrientationChange);
+window.addEventListener("resize", handleGameOrientationChange);
 
 setTheme(localStorage.getItem("immigre-theme") || "dark");
 if (sessionStorage.getItem("immigre-admin") === "true") {

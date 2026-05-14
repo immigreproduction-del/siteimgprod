@@ -1148,6 +1148,7 @@ h3 {
   right: 18px;
   bottom: 18px;
   z-index: 20;
+  display: none;
   gap: 10px;
   padding: 12px 12px 12px 16px;
   border: 1px solid var(--ink);
@@ -1156,8 +1157,8 @@ h3 {
   box-shadow: var(--shadow);
 }
 
-body[data-page="clips"] .cart-panel {
-  display: none;
+body[data-page="store"] .cart-panel {
+  display: flex;
 }
 
 .cart-panel span {
@@ -2121,7 +2122,7 @@ body[data-page="clips"] .cart-panel {
   }
 
   body[data-page="game"] .game-map {
-    object-fit: contain;
+    object-fit: cover;
   }
 
   body[data-page="game"] .game-overlay {
