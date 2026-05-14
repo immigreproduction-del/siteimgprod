@@ -254,6 +254,10 @@ let gameRemaining = 30;
 let gamePoints = 0;
 let gameStarting = false;
 
+function isMobilePortraitGame() {
+  return window.matchMedia("(max-width: 760px) and (orientation: portrait)").matches;
+}
+
 function updateGameScore(delta) {
   gamePoints = Math.max(0, gamePoints + delta);
   gameScore.textContent = String(gamePoints);
@@ -342,6 +346,8 @@ function setPage(pageName) {
 
   if (nextPage !== "game") {
     stopGame();
+  } else {
+    window.setTimeout(refreshGameStartOverlay, 120);
   }
 
   const route = nextPage === "home" ? "/" : `/${nextPage}`;
@@ -788,12 +794,8 @@ function stopGame() {
   }
   gameActive = false;
   gameStarting = false;
-  document.body.classList.remove("game-focus");
   gameTarget?.classList.remove("active");
   hideBonusTargets();
-  if (document.fullscreenElement === gameBoard) {
-    document.exitFullscreen().catch(() => {});
-  }
 }
 
 function endGame() {
@@ -811,7 +813,6 @@ function runGame() {
   gameRemaining = 30;
   gameActive = true;
   gameStarting = false;
-  document.body.classList.add("game-focus");
   gameScore.textContent = "0";
   gameTime.textContent = "30";
   gameOverlay.hidden = true;
@@ -820,7 +821,6 @@ function runGame() {
   scheduleBonusTarget();
 
   playGameSound(gameStartSound);
-  gameBoard.requestFullscreen?.().catch(() => {});
 
   if (gameTimer) {
     window.clearInterval(gameTimer);
@@ -837,6 +837,16 @@ function runGame() {
 
 function startGame() {
   if (gameStarting || gameActive) {
+    return;
+  }
+
+  if (isMobilePortraitGame()) {
+    gameOverlay.hidden = false;
+    gameOverlay.innerHTML = `
+      <h2>Tourne ton téléphone</h2>
+      <p>Mets ton téléphone en paysage pour lancer la partie.</p>
+      <button class="game-start-button" type="button" id="gameStart">Je suis prêt</button>
+    `;
     return;
   }
 
@@ -859,6 +869,25 @@ function startGame() {
     gameCountdownTimer = null;
     runGame();
   }, 1000);
+}
+
+function refreshGameStartOverlay() {
+  if (document.body.dataset.page !== "game" || gameActive || gameStarting) {
+    return;
+  }
+
+  gameOverlay.hidden = false;
+  gameOverlay.innerHTML = isMobilePortraitGame()
+    ? `
+      <h2>Tourne ton téléphone</h2>
+      <p>Mets ton téléphone en paysage pour lancer la partie.</p>
+      <button class="game-start-button" type="button" id="gameStart">Je suis prêt</button>
+    `
+    : `
+      <h2>Prêt ?</h2>
+      <p>30 secondes pour toucher le plus de cibles possible.</p>
+      <button class="game-start-button" type="button" id="gameStart">Lancer la partie</button>
+    `;
 }
 
 function updateCart() {
@@ -1344,10 +1373,8 @@ window.addEventListener("popstate", () => {
   setPage(page);
 });
 
-document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && gameActive) {
-    document.body.classList.add("game-focus");
-  }
+window.addEventListener("orientationchange", () => {
+  window.setTimeout(refreshGameStartOverlay, 250);
 });
 
 setTheme(localStorage.getItem("immigre-theme") || "dark");
