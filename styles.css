@@ -1766,6 +1766,33 @@ body[data-page="store"] .cart-panel {
   margin-top: 18px;
 }
 
+.game-end-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin: 12px 0;
+}
+
+.game-end-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.34);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.game-end-stats strong {
+  color: #fff;
+  font-size: 1rem;
+}
+
 .score-submit-form input,
 .admin-score-reset input {
   min-height: 46px;
@@ -2365,6 +2392,12 @@ body[data-page="store"] .cart-panel {
   }
 
   body[data-page="game"] .public-scoreboard {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+  body[data-page="game"] .game-hud {
     display: none;
   }
 }

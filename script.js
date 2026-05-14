@@ -265,6 +265,10 @@ let gameStarting = false;
 let gameEnded = false;
 let scoreboard = [];
 let lastGameScore = 0;
+let gameBonusHits = 0;
+let gameMalusHits = 0;
+let lastGameBonusHits = 0;
+let lastGameMalusHits = 0;
 
 function isMobilePortraitGame() {
   return window.matchMedia("(max-width: 760px) and (orientation: portrait)").matches;
@@ -842,6 +846,10 @@ function renderGameOver() {
   gameOverlay.hidden = false;
   gameOverlay.innerHTML = `
     <h2>${lastGameScore} cible${lastGameScore > 1 ? "s" : ""}</h2>
+    <div class="game-end-stats">
+      <span>Bonus touchés <strong>${lastGameBonusHits}</strong></span>
+      <span>Malus <strong>${lastGameMalusHits}</strong></span>
+    </div>
     <p>Entre ton pseudo si ce score améliore ton classement.</p>
     <form class="score-submit-form" id="scoreSubmitForm">
       <input id="scorePseudo" type="text" maxlength="24" placeholder="Pseudo" value="${escapeHtml(localStorage.getItem("immigre-score-pseudo") || "")}" required />
@@ -940,6 +948,8 @@ function stopGame() {
 
 function endGame() {
   lastGameScore = gamePoints;
+  lastGameBonusHits = gameBonusHits;
+  lastGameMalusHits = gameMalusHits;
   stopGame();
   gameEnded = true;
   loadScoreboard().then(renderGameOver);
@@ -958,6 +968,8 @@ function cancelGameForPortrait() {
 
 function runGame() {
   gamePoints = 0;
+  gameBonusHits = 0;
+  gameMalusHits = 0;
   gameRemaining = 30;
   gameActive = true;
   gameStarting = false;
@@ -1433,9 +1445,11 @@ document.addEventListener("click", (event) => {
     const points = targetType === "sniper" ? 3 : targetType === "dunk" ? 2 : 1;
     updateGameScore(points);
     if (targetType === "sniper") {
+      gameBonusHits += 1;
       playGameSound(gameSniperSound);
       targetButton.classList.remove("active");
     } else if (targetType === "dunk") {
+      gameBonusHits += 1;
       playGameSound(gameDunkSound);
       targetButton.classList.remove("active");
     } else {
@@ -1445,6 +1459,7 @@ document.addEventListener("click", (event) => {
   }
 
   if (gameActive && event.target.closest("#gameBoard")) {
+    gameMalusHits += 1;
     updateGameScore(-1);
   }
 });
