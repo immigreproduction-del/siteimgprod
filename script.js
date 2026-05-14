@@ -214,6 +214,7 @@ const gameBoard = document.querySelector("#gameBoard");
 const gameTarget = document.querySelector("#gameTarget");
 const gameStart = document.querySelector("#gameStart");
 const gameFullscreen = document.querySelector("#gameFullscreen");
+const gameHud = document.querySelector(".game-hud");
 const gameScore = document.querySelector("#gameScore");
 const gameTime = document.querySelector("#gameTime");
 const gameOverlay = document.querySelector("#gameOverlay");
@@ -860,8 +861,11 @@ function placeTarget(target = gameTarget) {
     : Math.min(Math.max(boardRect.width * 0.08, 54), 96);
   const maxX = Math.max(boardRect.width - targetSize - 20, 20);
   const maxY = Math.max(boardRect.height - targetSize - 20, 20);
+  const hudRect = gameHud.getBoundingClientRect();
+  const safeTop = Math.max(10, hudRect.bottom - boardRect.top + 14);
   const x = 10 + Math.random() * (maxX - 10);
-  const y = 10 + Math.random() * (maxY - 10);
+  const yMin = document.fullscreenElement === gameBoard || window.matchMedia("(max-width: 980px) and (orientation: landscape)").matches ? safeTop : 10;
+  const y = yMin + Math.random() * Math.max(maxY - yMin, 10);
 
   target.style.width = `${targetSize}px`;
   target.style.height = `${targetSize}px`;

@@ -1583,6 +1583,7 @@ body[data-page="store"] .cart-panel {
   align-items: center;
   justify-content: center;
   margin-bottom: 18px;
+  pointer-events: none;
 }
 
 .game-hud div {
@@ -1628,6 +1629,26 @@ body[data-page="store"] .cart-panel {
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+.game-board > .game-hud {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 5;
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.game-board > .game-hud div {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+
+.game-board > .game-hud span {
+  color: rgba(255, 255, 255, 0.68);
 }
 
 .game-map {
@@ -1845,6 +1866,33 @@ body[data-page="store"] .cart-panel {
   border: 0;
   border-radius: 0;
   aspect-ratio: auto;
+}
+
+.game-board:fullscreen .game-hud {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 5;
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.game-board:fullscreen .game-hud div {
+  min-width: 86px;
+  padding: 7px 10px;
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+
+.game-board:fullscreen .game-hud span {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.62rem;
+}
+
+.game-board:fullscreen .game-hud strong {
+  font-size: 1.2rem;
 }
 
 .game-board:fullscreen .game-map {
