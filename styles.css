@@ -1737,6 +1737,107 @@ body[data-page="store"] .cart-panel {
   display: none;
 }
 
+.score-submit-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.score-submit-form input,
+.admin-score-reset input {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+
+.score-submit-note {
+  margin-top: 10px;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.scoreboard-list {
+  width: min(520px, calc(100vw - 32px));
+  max-height: 220px;
+  margin: 18px auto 0;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.scoreboard-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scoreboard-rows li {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+  text-align: left;
+}
+
+.scoreboard-rows li:last-child {
+  border-bottom: 0;
+}
+
+.scoreboard-rows span,
+.scoreboard-rows em {
+  color: rgba(255, 255, 255, 0.68);
+  font-style: normal;
+  font-weight: 900;
+}
+
+.game-restart-button {
+  margin-top: 14px;
+}
+
+.admin-scoreboard-heading {
+  margin-top: 34px;
+}
+
+.admin-score-reset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+
+.admin-score-reset label {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.admin-scoreboard-list {
+  width: 100%;
+  max-height: 360px;
+  border-color: var(--line);
+  background: var(--panel-strong);
+}
+
+.admin-scoreboard-list .scoreboard-rows li,
+.admin-scoreboard-list .scoreboard-rows span,
+.admin-scoreboard-list .scoreboard-rows em {
+  color: var(--ink);
+}
+
 .game-board:fullscreen {
   width: 100vw;
   height: 100vh;

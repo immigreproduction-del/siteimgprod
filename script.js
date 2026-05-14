@@ -205,6 +205,11 @@ const adminError = document.querySelector("#adminError");
 const adminProductList = document.querySelector("#adminProductList");
 const adminSave = document.querySelector("#adminSave");
 const adminReset = document.querySelector("#adminReset");
+const adminScoreboardList = document.querySelector("#adminScoreboardList");
+const adminScoreRefresh = document.querySelector("#adminScoreRefresh");
+const adminScoreResetAll = document.querySelector("#adminScoreResetAll");
+const adminScoreResetOne = document.querySelector("#adminScoreResetOne");
+const adminScorePseudo = document.querySelector("#adminScorePseudo");
 const gameBoard = document.querySelector("#gameBoard");
 const gameTarget = document.querySelector("#gameTarget");
 const gameStart = document.querySelector("#gameStart");
@@ -254,6 +259,8 @@ let gameCountdownTimer = null;
 let gameRemaining = 30;
 let gamePoints = 0;
 let gameStarting = false;
+let scoreboard = [];
+let lastGameScore = 0;
 
 function isMobilePortraitGame() {
   return window.matchMedia("(max-width: 760px) and (orientation: portrait)").matches;
@@ -654,6 +661,7 @@ function unlockAdmin() {
   adminLogin.hidden = true;
   adminPanel.hidden = false;
   renderAdminProducts();
+  loadScoreboard();
 }
 
 async function loadProducts() {
@@ -716,6 +724,118 @@ async function resetProducts() {
   if (!response.ok) {
     throw new Error("Reset failed");
   }
+}
+
+function scoreboardRows(scores) {
+  if (!scores.length) {
+    return `<p class="empty-cart-note">Aucun score pour le moment.</p>`;
+  }
+
+  return `
+    <ol class="scoreboard-rows">
+      ${scores
+        .map(
+          (entry, index) => `
+            <li>
+              <span>${index + 1}</span>
+              <strong>${escapeHtml(entry.pseudo)}</strong>
+              <em>${Number(entry.score).toLocaleString("fr-FR")}</em>
+            </li>
+          `
+        )
+        .join("")}
+    </ol>
+  `;
+}
+
+function renderAdminScoreboard() {
+  if (!adminScoreboardList) {
+    return;
+  }
+
+  adminScoreboardList.innerHTML = scoreboardRows(scoreboard);
+}
+
+async function loadScoreboard() {
+  try {
+    const response = await fetch("/api/scoreboard", {
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error("Scoreboard unavailable");
+    }
+
+    const data = await response.json();
+    scoreboard = Array.isArray(data.scores) ? data.scores : [];
+  } catch {
+    scoreboard = [];
+  }
+
+  renderAdminScoreboard();
+  return scoreboard;
+}
+
+async function submitScore(pseudo, score) {
+  const response = await fetch("/api/scoreboard", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ pseudo, score }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Score submit failed");
+  }
+
+  const data = await response.json();
+  scoreboard = Array.isArray(data.scores) ? data.scores : scoreboard;
+  renderAdminScoreboard();
+  return data;
+}
+
+async function resetScoreboard(pseudo = "") {
+  const response = await fetch("/api/scoreboard", {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      username: adminUsername,
+      password: adminPassword,
+      pseudo,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Score reset failed");
+  }
+
+  const data = await response.json();
+  scoreboard = Array.isArray(data.scores) ? data.scores : [];
+  renderAdminScoreboard();
+  return data;
+}
+
+function renderGameOver() {
+  const previous = scoreboard.find((entry) => entry.pseudo.toLowerCase() === (localStorage.getItem("immigre-score-pseudo") || "").toLowerCase());
+  gameOverlay.hidden = false;
+  gameOverlay.innerHTML = `
+    <h2>${lastGameScore} cible${lastGameScore > 1 ? "s" : ""}</h2>
+    <p>Entre ton pseudo si ce score améliore ton classement.</p>
+    <form class="score-submit-form" id="scoreSubmitForm">
+      <input id="scorePseudo" type="text" maxlength="24" placeholder="Pseudo" value="${escapeHtml(localStorage.getItem("immigre-score-pseudo") || "")}" required />
+      <button class="game-start-button" type="submit">Envoyer le score</button>
+    </form>
+    <p class="score-submit-note">${previous ? `Ton meilleur score actuel : ${previous.score}` : "Premier score avec ce pseudo."}</p>
+    <div class="scoreboard-list">${scoreboardRows(scoreboard)}</div>
+    <button class="button secondary game-restart-button" type="button" id="gameStart">Relancer</button>
+  `;
 }
 
 function playGameSound(audio) {
@@ -801,13 +921,9 @@ function stopGame() {
 }
 
 function endGame() {
+  lastGameScore = gamePoints;
   stopGame();
-  gameOverlay.hidden = false;
-  gameOverlay.innerHTML = `
-    <h2>${gamePoints} cible${gamePoints > 1 ? "s" : ""}</h2>
-    <p>Relance une partie pour faire mieux.</p>
-    <button class="game-start-button" type="button" id="gameStart">Relancer</button>
-  `;
+  loadScoreboard().then(renderGameOver);
 }
 
 function cancelGameForPortrait() {
@@ -1202,6 +1318,39 @@ adminReset.addEventListener("click", async () => {
   }
 });
 
+adminScoreRefresh.addEventListener("click", () => {
+  loadScoreboard();
+});
+
+adminScoreResetAll.addEventListener("click", async () => {
+  adminScoreResetAll.disabled = true;
+  try {
+    await resetScoreboard();
+  } catch {
+    adminError.textContent = "Reset scoreboard impossible.";
+  } finally {
+    adminScoreResetAll.disabled = false;
+  }
+});
+
+adminScoreResetOne.addEventListener("click", async () => {
+  const pseudo = adminScorePseudo.value.trim();
+  if (!pseudo) {
+    adminError.textContent = "Entre un pseudo à reset.";
+    return;
+  }
+
+  adminScoreResetOne.disabled = true;
+  try {
+    await resetScoreboard(pseudo);
+    adminScorePseudo.value = "";
+  } catch {
+    adminError.textContent = "Reset du pseudo impossible.";
+  } finally {
+    adminScoreResetOne.disabled = false;
+  }
+});
+
 document.addEventListener("click", (event) => {
   const playButton = event.target.closest("[data-play-track]");
 
@@ -1284,6 +1433,39 @@ document.addEventListener("input", (event) => {
       input.value = soundCloudInput.value;
     });
     document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach(setSoundCloudWidgetVolume);
+  }
+});
+
+document.addEventListener("submit", async (event) => {
+  if (!event.target.matches("#scoreSubmitForm")) {
+    return;
+  }
+
+  event.preventDefault();
+  const pseudoInput = event.target.querySelector("#scorePseudo");
+  const submitButton = event.target.querySelector("button[type='submit']");
+  const pseudo = pseudoInput.value.trim();
+
+  submitButton.disabled = true;
+  submitButton.textContent = "Envoi...";
+
+  try {
+    const result = await submitScore(pseudo, lastGameScore);
+    localStorage.setItem("immigre-score-pseudo", pseudo);
+    renderGameOver();
+    const note = gameOverlay.querySelector(".score-submit-note");
+    if (note) {
+      note.textContent = result.accepted
+        ? "Score enregistré."
+        : `Score non enregistré : ton meilleur score avec ce pseudo est ${result.previous.score}.`;
+    }
+  } catch {
+    submitButton.disabled = false;
+    submitButton.textContent = "Envoyer le score";
+    const note = gameOverlay.querySelector(".score-submit-note");
+    if (note) {
+      note.textContent = "Impossible d'envoyer le score pour le moment.";
+    }
   }
 });
 
