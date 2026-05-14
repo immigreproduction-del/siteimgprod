@@ -210,6 +210,8 @@ const adminScoreRefresh = document.querySelector("#adminScoreRefresh");
 const adminScoreResetAll = document.querySelector("#adminScoreResetAll");
 const adminScoreResetOne = document.querySelector("#adminScoreResetOne");
 const adminScorePseudo = document.querySelector("#adminScorePseudo");
+const publicScoreboardList = document.querySelector("#publicScoreboardList");
+const scoreboardRefresh = document.querySelector("#scoreboardRefresh");
 const gameBoard = document.querySelector("#gameBoard");
 const gameTarget = document.querySelector("#gameTarget");
 const gameStart = document.querySelector("#gameStart");
@@ -758,6 +760,14 @@ function renderAdminScoreboard() {
   adminScoreboardList.innerHTML = scoreboardRows(scoreboard);
 }
 
+function renderPublicScoreboard() {
+  if (!publicScoreboardList) {
+    return;
+  }
+
+  publicScoreboardList.innerHTML = scoreboardRows(scoreboard.slice(0, 12));
+}
+
 async function loadScoreboard() {
   try {
     const response = await fetch("/api/scoreboard", {
@@ -777,6 +787,7 @@ async function loadScoreboard() {
   }
 
   renderAdminScoreboard();
+  renderPublicScoreboard();
   return scoreboard;
 }
 
@@ -797,6 +808,7 @@ async function submitScore(pseudo, score) {
   const data = await response.json();
   scoreboard = Array.isArray(data.scores) ? data.scores : scoreboard;
   renderAdminScoreboard();
+  renderPublicScoreboard();
   return data;
 }
 
@@ -821,6 +833,7 @@ async function resetScoreboard(pseudo = "") {
   const data = await response.json();
   scoreboard = Array.isArray(data.scores) ? data.scores : [];
   renderAdminScoreboard();
+  renderPublicScoreboard();
   return data;
 }
 
@@ -1012,6 +1025,16 @@ function startGame() {
 
 function toggleGameFullscreen() {
   if (!gameBoard || gameActive || gameStarting) {
+    return;
+  }
+
+  if (!gameBoard.requestFullscreen) {
+    gameOverlay.hidden = false;
+    gameOverlay.innerHTML = `
+      <h2>Safari bloque le plein écran</h2>
+      <p>Sur iPhone Safari, le plein écran n'est pas disponible pour ce type de jeu. Passe en paysage pour jouer.</p>
+      <button class="game-start-button" type="button" id="gameStart">Lancer la partie</button>
+    `;
     return;
   }
 
@@ -1332,6 +1355,10 @@ adminScoreRefresh.addEventListener("click", () => {
   loadScoreboard();
 });
 
+scoreboardRefresh.addEventListener("click", () => {
+  loadScoreboard();
+});
+
 adminScoreResetAll.addEventListener("click", async () => {
   adminScoreResetAll.disabled = true;
   try {
@@ -1625,6 +1652,7 @@ renderRandomTrack();
 updatePaymentMethod();
 updatePaymentChecks();
 loadProducts();
+loadScoreboard();
 
 const initialPage = window.location.pathname.replace("/", "") || "home";
 setPage(initialPage);
