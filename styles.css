@@ -2056,3 +2056,84 @@ body[data-page="clips"] .cart-panel {
     justify-content: flex-start;
   }
 }
+
+@media (max-width: 980px) and (orientation: landscape) {
+  body[data-page="game"] {
+    overflow: hidden;
+    background: #000;
+  }
+
+  body[data-page="game"] .site-header,
+  body[data-page="game"] .site-footer,
+  body[data-page="game"] .cart-panel {
+    display: none;
+  }
+
+  body[data-page="game"] main,
+  body[data-page="game"] #gamePage,
+  body[data-page="game"] .game-shell {
+    width: 100vw;
+    height: 100svh;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  body[data-page="game"] .game-shell .page-heading {
+    display: none;
+  }
+
+  body[data-page="game"] .game-hud {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    z-index: 5;
+    width: auto;
+    margin: 0;
+    transform: translateX(-50%);
+  }
+
+  body[data-page="game"] .game-hud div {
+    min-width: 86px;
+    padding: 7px 10px;
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(0, 0, 0, 0.62);
+    color: #fff;
+    backdrop-filter: blur(8px);
+  }
+
+  body[data-page="game"] .game-hud span {
+    color: rgba(255, 255, 255, 0.68);
+    font-size: 0.62rem;
+  }
+
+  body[data-page="game"] .game-hud strong {
+    font-size: 1.2rem;
+  }
+
+  body[data-page="game"] .game-board {
+    width: 100vw;
+    height: 100svh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    aspect-ratio: auto;
+  }
+
+  body[data-page="game"] .game-map {
+    object-fit: contain;
+  }
+
+  body[data-page="game"] .game-overlay {
+    padding: 12px;
+  }
+
+  body[data-page="game"] .game-overlay h2 {
+    font-size: clamp(2rem, 11vw, 4.2rem);
+  }
+
+  body[data-page="game"] .game-start-button {
+    min-height: 46px;
+    padding: 0 22px;
+  }
+}
