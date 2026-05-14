@@ -259,6 +259,7 @@ let gameCountdownTimer = null;
 let gameRemaining = 30;
 let gamePoints = 0;
 let gameStarting = false;
+let gameEnded = false;
 let scoreboard = [];
 let lastGameScore = 0;
 
@@ -923,11 +924,13 @@ function stopGame() {
 function endGame() {
   lastGameScore = gamePoints;
   stopGame();
+  gameEnded = true;
   loadScoreboard().then(renderGameOver);
 }
 
 function cancelGameForPortrait() {
   stopGame();
+  gameEnded = false;
   gameOverlay.hidden = false;
   gameOverlay.innerHTML = `
     <h2>Partie annulée</h2>
@@ -941,6 +944,7 @@ function runGame() {
   gameRemaining = 30;
   gameActive = true;
   gameStarting = false;
+  gameEnded = false;
   gameScore.textContent = "0";
   gameTime.textContent = "30";
   gameOverlay.hidden = true;
@@ -968,6 +972,8 @@ function startGame() {
   if (gameStarting || gameActive) {
     return;
   }
+
+  gameEnded = false;
 
   if (isMobilePortraitGame()) {
     gameOverlay.hidden = false;
@@ -1014,7 +1020,7 @@ function toggleGameFullscreen() {
 }
 
 function refreshGameStartOverlay() {
-  if (document.body.dataset.page !== "game" || gameActive || gameStarting) {
+  if (document.body.dataset.page !== "game" || gameActive || gameStarting || gameEnded) {
     return;
   }
 
@@ -1588,6 +1594,10 @@ window.addEventListener("popstate", () => {
 
 function handleGameOrientationChange() {
   window.setTimeout(() => {
+    if (gameEnded) {
+      return;
+    }
+
     if ((gameActive || gameStarting) && isMobilePortraitGame()) {
       cancelGameForPortrait();
       return;
