@@ -912,7 +912,7 @@ function scheduleBonusTarget() {
 
     window.setTimeout(() => {
       target.classList.remove("active");
-    }, 2000);
+    }, target.dataset.gameTarget === "sniper" ? 1000 : 2000);
 
     scheduleBonusTarget();
   }, nextDelay);
