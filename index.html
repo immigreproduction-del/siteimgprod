@@ -220,10 +220,14 @@
               <p>Toutes les musiques Immigré Production et Immigré Production 2 en rotation aléatoire.</p>
               <div class="radio-now" id="radioNow"></div>
               <div class="radio-actions">
+                <button class="button secondary" type="button" id="radioRandomPrev">Titre précédent</button>
                 <button class="button primary" type="button" id="radioRandomPlay">Lancer la radio</button>
                 <button class="button secondary" type="button" id="radioRandomNext">Titre suivant</button>
               </div>
-              <iframe class="radio-player" id="radioRandomPlayer" title="Radio Immigré Production" scrolling="no" frameborder="no" allow="autoplay"></iframe>
+              <label class="radio-volume">Volume
+                <input id="radioVolume" type="range" min="0" max="100" value="80" />
+              </label>
+              <iframe class="radio-player radio-hidden-player" id="radioRandomPlayer" title="Radio Immigré Production" scrolling="no" frameborder="no" allow="autoplay"></iframe>
             </article>
 
             <article class="radio-station">

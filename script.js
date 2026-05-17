@@ -172,8 +172,10 @@ const catalogViews = document.querySelectorAll(".catalog-view");
 const sortSelect = document.querySelector("#sortSelect");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
+const radioRandomPrev = document.querySelector("#radioRandomPrev");
 const radioRandomNext = document.querySelector("#radioRandomNext");
 const radioRandomPlayer = document.querySelector("#radioRandomPlayer");
+const radioVolume = document.querySelector("#radioVolume");
 const radioRequestForm = document.querySelector("#radioRequestForm");
 const radioPseudo = document.querySelector("#radioPseudo");
 const radioUrl = document.querySelector("#radioUrl");
@@ -267,6 +269,8 @@ let clipSoundEnabled = true;
 let clipVolume = 0.85;
 let soundCloudVolume = 80;
 let currentRadioTrack = null;
+let radioHistory = [];
+let radioHistoryIndex = -1;
 let currentQueue = [];
 let gameActive = false;
 let gameTimer = null;
@@ -449,7 +453,13 @@ function renderRadioNow() {
   }
 
   if (!currentRadioTrack) {
-    radioNow.innerHTML = `<span>En attente</span><strong>Choisis une station pour lancer la radio.</strong>`;
+    radioNow.innerHTML = `
+      <div class="radio-idle-art">IP</div>
+      <div>
+        <span>En attente</span>
+        <strong>Choisis une station pour lancer la radio.</strong>
+      </div>
+    `;
     return;
   }
 
@@ -462,15 +472,40 @@ function renderRadioNow() {
   `;
 }
 
+function playRadioTrack(track, { recordHistory = true } = {}) {
+  currentRadioTrack = track;
+
+  if (recordHistory) {
+    radioHistory = radioHistory.slice(0, radioHistoryIndex + 1);
+    radioHistory.push(track.id);
+    radioHistoryIndex = radioHistory.length - 1;
+  }
+
+  radioRandomPlayer.addEventListener("load", bindRadioAutoNext, { once: true });
+  radioRandomPlayer.src = track.src.replace("auto_play=false", "auto_play=true");
+  radioRandomPlay.textContent = "Relancer";
+  renderRadioNow();
+}
+
 function playRandomRadioTrack() {
   const nextTrack = tracks[Math.floor(Math.random() * tracks.length)];
-  currentRadioTrack = currentRadioTrack?.id === nextTrack.id
+  const selectedTrack = currentRadioTrack?.id === nextTrack.id
     ? tracks[(tracks.findIndex((track) => track.id === nextTrack.id) + 1) % tracks.length]
     : nextTrack;
 
-  radioRandomPlayer.addEventListener("load", bindRadioAutoNext, { once: true });
-  radioRandomPlayer.src = currentRadioTrack.src.replace("auto_play=false", "auto_play=true");
-  renderRadioNow();
+  playRadioTrack(selectedTrack);
+}
+
+function playPreviousRadioTrack() {
+  if (radioHistoryIndex <= 0) {
+    return;
+  }
+
+  radioHistoryIndex -= 1;
+  const previousTrack = tracks.find((track) => track.id === radioHistory[radioHistoryIndex]);
+  if (previousTrack) {
+    playRadioTrack(previousTrack, { recordHistory: false });
+  }
 }
 
 function bindRadioAutoNext() {
@@ -1403,7 +1438,15 @@ randomButton.addEventListener("click", pickRandomTrack);
 shuffleCover.addEventListener("click", pickRandomTrack);
 
 radioRandomPlay?.addEventListener("click", playRandomRadioTrack);
+radioRandomPrev?.addEventListener("click", playPreviousRadioTrack);
 radioRandomNext?.addEventListener("click", playRandomRadioTrack);
+
+radioVolume?.addEventListener("input", () => {
+  soundCloudVolume = Number(radioVolume.value);
+  if (window.SC?.Widget && radioRandomPlayer?.getAttribute("src")) {
+    window.SC.Widget(radioRandomPlayer).setVolume(soundCloudVolume);
+  }
+});
 
 radioRequestForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
