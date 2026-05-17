@@ -2,6 +2,8 @@
 server-*.log
 server.*.log
 node_modules/
+.env
+twitch-bot/.env
 .DS_Store
 Thumbs.db
 

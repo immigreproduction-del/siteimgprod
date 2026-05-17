@@ -31,6 +31,14 @@ function cleanUrl(value) {
   return parsedUrl.toString().slice(0, 500);
 }
 
+function isBotAuthorized(request, env) {
+  if (!env.RADIO_QUEUE_SECRET) {
+    return true;
+  }
+
+  return request.headers.get("x-radio-secret") === env.RADIO_QUEUE_SECRET;
+}
+
 async function readQueue(env) {
   if (!env.PRODUCTS_KV) {
     return [];
@@ -52,6 +60,10 @@ export async function onRequestPost({ request, env }) {
 
   if (!env.PRODUCTS_KV) {
     return json({ error: "KV binding missing" }, 500);
+  }
+
+  if (!isBotAuthorized(request, env)) {
+    return json({ error: "Unauthorized" }, 401);
   }
 
   let url;

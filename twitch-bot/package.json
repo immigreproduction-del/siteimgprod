@@ -1,0 +1,13 @@
+{
+  "name": "immigre-radio-twitch-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/bot.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "tmi.js": "^1.8.5"
+  }
+}
