@@ -170,6 +170,17 @@ const catalogTitle = document.querySelector("#catalogTitle");
 const catalogTabs = document.querySelectorAll(".catalog-tab");
 const catalogViews = document.querySelectorAll(".catalog-view");
 const sortSelect = document.querySelector("#sortSelect");
+const radioNow = document.querySelector("#radioNow");
+const radioRandomPlay = document.querySelector("#radioRandomPlay");
+const radioRandomNext = document.querySelector("#radioRandomNext");
+const radioRandomPlayer = document.querySelector("#radioRandomPlayer");
+const radioRequestForm = document.querySelector("#radioRequestForm");
+const radioPseudo = document.querySelector("#radioPseudo");
+const radioUrl = document.querySelector("#radioUrl");
+const radioQueueRefresh = document.querySelector("#radioQueueRefresh");
+const radioQueueNext = document.querySelector("#radioQueueNext");
+const radioQueuePlayer = document.querySelector("#radioQueuePlayer");
+const radioQueue = document.querySelector("#radioQueue");
 const productGrid = document.querySelector("#productGrid");
 const cartCount = document.querySelector("#cartCount");
 const emptyCart = document.querySelector("#emptyCart");
@@ -255,6 +266,8 @@ let clipTitleTimer = null;
 let clipSoundEnabled = true;
 let clipVolume = 0.85;
 let soundCloudVolume = 80;
+let currentRadioTrack = null;
+let currentQueue = [];
 let gameActive = false;
 let gameTimer = null;
 let gameBonusTimer = null;
@@ -360,6 +373,13 @@ function setPage(pageName) {
     stopAllMusic();
   }
 
+  if (nextPage === "radio") {
+    loadRadioQueue();
+    renderRadioNow();
+  } else {
+    stopRadio();
+  }
+
   if (nextPage !== "game") {
     stopGame();
   } else {
@@ -411,6 +431,182 @@ function stopAllMusic() {
   document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach((iframe) => {
     window.SC.Widget(iframe).pause();
   });
+}
+
+function stopRadio() {
+  if (window.SC?.Widget && radioRandomPlayer?.getAttribute("src")) {
+    window.SC.Widget(radioRandomPlayer).pause();
+  }
+
+  if (radioQueuePlayer) {
+    radioQueuePlayer.innerHTML = "";
+  }
+}
+
+function renderRadioNow() {
+  if (!radioNow) {
+    return;
+  }
+
+  if (!currentRadioTrack) {
+    radioNow.innerHTML = `<span>En attente</span><strong>Choisis une station pour lancer la radio.</strong>`;
+    return;
+  }
+
+  radioNow.innerHTML = `
+    <img src="${escapeHtml(currentRadioTrack.artwork)}" alt="" />
+    <div>
+      <span>${escapeHtml(currentRadioTrack.account)}</span>
+      <strong>${escapeHtml(currentRadioTrack.title)}</strong>
+    </div>
+  `;
+}
+
+function playRandomRadioTrack() {
+  const nextTrack = tracks[Math.floor(Math.random() * tracks.length)];
+  currentRadioTrack = currentRadioTrack?.id === nextTrack.id
+    ? tracks[(tracks.findIndex((track) => track.id === nextTrack.id) + 1) % tracks.length]
+    : nextTrack;
+
+  radioRandomPlayer.addEventListener("load", bindRadioAutoNext, { once: true });
+  radioRandomPlayer.src = currentRadioTrack.src.replace("auto_play=false", "auto_play=true");
+  renderRadioNow();
+}
+
+function bindRadioAutoNext() {
+  if (!window.SC?.Widget || !radioRandomPlayer?.getAttribute("src")) {
+    return;
+  }
+
+  const widget = window.SC.Widget(radioRandomPlayer);
+  widget.unbind(window.SC.Widget.Events.FINISH);
+  widget.bind(window.SC.Widget.Events.FINISH, playRandomRadioTrack);
+  widget.setVolume(soundCloudVolume);
+}
+
+function embedForUrl(url) {
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    return `<a class="radio-external-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">Ouvrir le lien</a>`;
+  }
+
+  const host = parsedUrl.hostname.replace(/^www\./, "");
+  if (host.includes("soundcloud.com")) {
+    return `
+      <iframe class="radio-player" title="Titre demandé" scrolling="no" frameborder="no" allow="autoplay"
+        src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23e4572e&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false">
+      </iframe>
+    `;
+  }
+
+  if (host.includes("youtube.com") || host.includes("youtu.be")) {
+    const playlistId = parsedUrl.searchParams.get("list");
+    const id = host.includes("youtu.be")
+      ? parsedUrl.pathname.slice(1)
+      : parsedUrl.searchParams.get("v");
+
+    if (id) {
+      return `
+        <iframe class="radio-video-player" title="Vidéo demandée" allow="autoplay; encrypted-media" allowfullscreen
+          src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1${playlistId ? `&list=${encodeURIComponent(playlistId)}` : ""}">
+        </iframe>
+      `;
+    }
+
+    if (playlistId) {
+      return `
+        <iframe class="radio-video-player" title="Playlist demandée" allow="autoplay; encrypted-media" allowfullscreen
+          src="https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&autoplay=1">
+        </iframe>
+      `;
+    }
+  }
+
+  return `<a class="radio-external-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">Ouvrir le lien demandé</a>`;
+}
+
+function renderRadioQueue() {
+  if (!radioQueue || !radioQueuePlayer) {
+    return;
+  }
+
+  const current = currentQueue[0];
+  radioQueuePlayer.innerHTML = current
+    ? embedForUrl(current.url)
+    : `<div class="radio-empty-player">Aucun titre dans la queue.</div>`;
+
+  radioQueue.innerHTML = currentQueue.length
+    ? `
+      <ol>
+        ${currentQueue
+          .map(
+            (item, index) => `
+              <li>
+                <span>${index + 1}</span>
+                <strong>${escapeHtml(item.url)}</strong>
+                <em>${escapeHtml(item.pseudo)}</em>
+              </li>
+            `
+          )
+          .join("")}
+      </ol>
+    `
+    : `<p class="empty-cart-note">La queue est vide.</p>`;
+}
+
+async function loadRadioQueue() {
+  try {
+    const response = await fetch("/api/radio-queue", { headers: { Accept: "application/json" } });
+    if (!response.ok) {
+      throw new Error("Queue unavailable");
+    }
+    const data = await response.json();
+    currentQueue = Array.isArray(data.queue) ? data.queue : [];
+  } catch {
+    currentQueue = [];
+  }
+
+  renderRadioQueue();
+}
+
+async function addRadioRequest(pseudo, url) {
+  const response = await fetch("/api/radio-queue", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ pseudo, url }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Request failed");
+  }
+
+  const data = await response.json();
+  currentQueue = Array.isArray(data.queue) ? data.queue : [];
+  renderRadioQueue();
+}
+
+async function skipRadioRequest() {
+  const response = await fetch("/api/radio-queue", {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ mode: "first" }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Skip failed");
+  }
+
+  const data = await response.json();
+  currentQueue = Array.isArray(data.queue) ? data.queue : [];
+  renderRadioQueue();
 }
 
 function setCatalogTab(tabName) {
@@ -1206,6 +1402,28 @@ sortSelect.addEventListener("change", renderCatalog);
 randomButton.addEventListener("click", pickRandomTrack);
 shuffleCover.addEventListener("click", pickRandomTrack);
 
+radioRandomPlay?.addEventListener("click", playRandomRadioTrack);
+radioRandomNext?.addEventListener("click", playRandomRadioTrack);
+
+radioRequestForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submitButton = radioRequestForm.querySelector("button[type='submit']");
+  submitButton.disabled = true;
+  submitButton.textContent = "Ajout...";
+
+  try {
+    await addRadioRequest(radioPseudo.value.trim(), radioUrl.value.trim());
+    localStorage.setItem("immigre-radio-pseudo", radioPseudo.value.trim());
+    radioUrl.value = "";
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "Ajouter";
+  }
+});
+
+radioQueueRefresh?.addEventListener("click", loadRadioQueue);
+radioQueueNext?.addEventListener("click", skipRadioRequest);
+
 productGrid.addEventListener("click", (event) => {
   if (!event.target.matches(".fake-buy")) {
     return;
@@ -1668,6 +1886,9 @@ updatePaymentMethod();
 updatePaymentChecks();
 loadProducts();
 loadScoreboard();
+if (radioPseudo) {
+  radioPseudo.value = localStorage.getItem("immigre-radio-pseudo") || "";
+}
 
 const initialPage = window.location.pathname.replace("/", "") || "home";
 setPage(initialPage);

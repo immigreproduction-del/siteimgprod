@@ -29,6 +29,7 @@
       <nav class="main-nav" aria-label="Navigation principale">
         <button class="nav-link active" type="button" data-page="home">Accueil</button>
         <button class="nav-link" type="button" data-page="music">Musique</button>
+        <button class="nav-link" type="button" data-page="radio">Radio</button>
         <button class="nav-link" type="button" data-page="clips">Clips</button>
         <button class="nav-link" type="button" data-page="store">Store</button>
         <button class="nav-link" type="button" data-page="game">Mini-jeu</button>
@@ -200,6 +201,51 @@
               </article>
             </div>
           </section>
+        </div>
+      </section>
+
+      <section class="page-view" id="radioPage" data-view="radio">
+        <div class="page-shell radio-shell">
+          <div class="page-heading">
+            <p class="eyebrow">Radio</p>
+            <h1>Immigré Radio</h1>
+          </div>
+          <div class="radio-grid">
+            <article class="radio-station primary-station">
+              <div class="station-topline">
+                <p class="eyebrow">Station 01</p>
+                <span>Aléatoire</span>
+              </div>
+              <h2>Immigré Prod Shuffle</h2>
+              <p>Toutes les musiques Immigré Production et Immigré Production 2 en rotation aléatoire.</p>
+              <div class="radio-now" id="radioNow"></div>
+              <div class="radio-actions">
+                <button class="button primary" type="button" id="radioRandomPlay">Lancer la radio</button>
+                <button class="button secondary" type="button" id="radioRandomNext">Titre suivant</button>
+              </div>
+              <iframe class="radio-player" id="radioRandomPlayer" title="Radio Immigré Production" scrolling="no" frameborder="no" allow="autoplay"></iframe>
+            </article>
+
+            <article class="radio-station">
+              <div class="station-topline">
+                <p class="eyebrow">Station 02</p>
+                <span>Interactive</span>
+              </div>
+              <h2>Twitch Queue</h2>
+              <p>Queue collaborative pour les sons envoyés en live. Commande prévue : <strong>!addmusic [lien]</strong></p>
+              <form class="radio-request-form" id="radioRequestForm">
+                <input id="radioPseudo" maxlength="24" placeholder="Pseudo" required />
+                <input id="radioUrl" type="url" placeholder="Lien SoundCloud / YouTube / playlist" required />
+                <button class="button primary" type="submit">Ajouter</button>
+              </form>
+              <div class="radio-actions">
+                <button class="button secondary" type="button" id="radioQueueRefresh">Rafraîchir</button>
+                <button class="button secondary" type="button" id="radioQueueNext">Passer le titre</button>
+              </div>
+              <div class="radio-queue-player" id="radioQueuePlayer"></div>
+              <div class="radio-queue" id="radioQueue"></div>
+            </article>
+          </div>
         </div>
       </section>
 

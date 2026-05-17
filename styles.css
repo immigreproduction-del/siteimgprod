@@ -781,6 +781,173 @@ h3 {
   transition: opacity 180ms ease, transform 180ms ease;
 }
 
+.radio-shell {
+  max-width: 1320px;
+}
+
+.radio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 18px;
+}
+
+.radio-station {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 22px;
+  background: var(--panel-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.primary-station {
+  background: linear-gradient(135deg, rgba(228, 87, 46, 0.16), rgba(54, 196, 123, 0.1)), var(--panel-strong);
+}
+
+.station-topline,
+.radio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.station-topline span {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 10px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.radio-station h2 {
+  font-size: clamp(2rem, 5vw, 4rem);
+  text-transform: uppercase;
+}
+
+.radio-station p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.radio-now {
+  min-height: 92px;
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 14px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--panel);
+}
+
+.radio-now img {
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.radio-now span,
+.radio-queue em {
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-style: normal;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.radio-now strong {
+  display: block;
+  margin-top: 5px;
+  font-size: 1.1rem;
+}
+
+.radio-player,
+.radio-video-player {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: #000;
+}
+
+.radio-player {
+  height: 166px;
+}
+
+.radio-video-player {
+  aspect-ratio: 16 / 9;
+}
+
+.radio-request-form {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.7fr) minmax(220px, 1.5fr) auto;
+  gap: 10px;
+}
+
+.radio-request-form input {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+
+.radio-queue {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.radio-queue ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.radio-queue li {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.radio-queue li:last-child {
+  border-bottom: 0;
+}
+
+.radio-queue span {
+  color: var(--orange);
+  font-weight: 950;
+}
+
+.radio-queue strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-empty-player,
+.radio-external-link {
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  text-align: center;
+}
+
 .album-cover-link:hover img {
   filter: brightness(0.82);
   transform: scale(1.04);
@@ -2126,6 +2293,7 @@ body[data-page="store"] .cart-panel {
   .hero,
   .music-feature,
   .album-card,
+  .radio-grid,
   .checkout-grid,
   .payment-layout,
   .payment-fail-scene,
@@ -2189,6 +2357,7 @@ body[data-page="store"] .cart-panel {
   .track-grid,
   .track-grid.compact,
   .album-grid,
+  .radio-request-form,
   .legal-grid,
   .form-grid,
   .product-grid {
