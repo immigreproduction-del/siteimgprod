@@ -271,6 +271,7 @@ let soundCloudVolume = 80;
 let currentRadioTrack = null;
 let radioPlaylist = [];
 let radioPlaylistIndex = -1;
+let radioIsPlaying = false;
 let currentQueue = [];
 let gameActive = false;
 let gameTimer = null;
@@ -442,6 +443,9 @@ function stopRadio() {
     window.SC.Widget(radioRandomPlayer).pause();
   }
 
+  radioIsPlaying = false;
+  updateRadioPlayButton();
+
   if (radioQueuePlayer) {
     radioQueuePlayer.innerHTML = "";
   }
@@ -485,10 +489,11 @@ function getRadioTrackAt(index) {
 
 function playRadioTrack(track) {
   currentRadioTrack = track;
+  radioIsPlaying = true;
 
   radioRandomPlayer.addEventListener("load", bindRadioAutoNext, { once: true });
   radioRandomPlayer.src = track.src.replace("auto_play=false", "auto_play=true");
-  radioRandomPlay.textContent = "Relancer";
+  updateRadioPlayButton();
   renderRadioNow();
 }
 
@@ -525,6 +530,43 @@ function startRadioShuffle() {
   playNextRadioTrack();
 }
 
+function updateRadioPlayButton() {
+  if (!radioRandomPlay) {
+    return;
+  }
+
+  radioRandomPlay.textContent = radioIsPlaying ? "⏸" : "▶";
+  radioRandomPlay.setAttribute("aria-label", radioIsPlaying ? "Pause" : "Lecture");
+  radioRandomPlay.title = radioIsPlaying ? "Pause" : "Lecture";
+  radioRandomPlay.classList.toggle("is-playing", radioIsPlaying);
+}
+
+function toggleRadioPlayback() {
+  if (!currentRadioTrack || !radioRandomPlayer?.getAttribute("src")) {
+    startRadioShuffle();
+    return;
+  }
+
+  if (!window.SC?.Widget) {
+    startRadioShuffle();
+    return;
+  }
+
+  const widget = window.SC.Widget(radioRandomPlayer);
+  widget.isPaused((isPaused) => {
+    if (isPaused) {
+      widget.play();
+      widget.setVolume(soundCloudVolume);
+      radioIsPlaying = true;
+    } else {
+      widget.pause();
+      radioIsPlaying = false;
+    }
+
+    updateRadioPlayButton();
+  });
+}
+
 function playPreviousRadioTrack() {
   if (radioPlaylistIndex <= 0) {
     return;
@@ -545,6 +587,14 @@ function bindRadioAutoNext() {
   const widget = window.SC.Widget(radioRandomPlayer);
   widget.unbind(window.SC.Widget.Events.FINISH);
   widget.bind(window.SC.Widget.Events.FINISH, () => playNextRadioTrack());
+  widget.bind(window.SC.Widget.Events.PLAY, () => {
+    radioIsPlaying = true;
+    updateRadioPlayButton();
+  });
+  widget.bind(window.SC.Widget.Events.PAUSE, () => {
+    radioIsPlaying = false;
+    updateRadioPlayButton();
+  });
   widget.bind(window.SC.Widget.Events.READY, () => widget.setVolume(soundCloudVolume));
   widget.setVolume(soundCloudVolume);
   window.setTimeout(() => widget.setVolume(soundCloudVolume), 350);
@@ -1468,7 +1518,7 @@ sortSelect.addEventListener("change", renderCatalog);
 randomButton.addEventListener("click", pickRandomTrack);
 shuffleCover.addEventListener("click", pickRandomTrack);
 
-radioRandomPlay?.addEventListener("click", startRadioShuffle);
+radioRandomPlay?.addEventListener("click", toggleRadioPlayback);
 radioRandomPrev?.addEventListener("click", playPreviousRadioTrack);
 radioRandomNext?.addEventListener("click", () => playNextRadioTrack());
 
