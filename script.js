@@ -277,6 +277,7 @@ let radioPlaylist = [];
 let radioPlaylistIndex = -1;
 let radioIsPlaying = false;
 let radioAdvanceLocked = false;
+let radioEndWatchTimer = null;
 let currentQueue = [];
 let radioQueueSignature = "";
 let radioQueueCurrentId = "";
@@ -474,6 +475,7 @@ function stopRadio() {
     window.SC.Widget(radioRandomPlayer).pause();
   }
 
+  stopRadioEndWatcher();
   queueYouTubePlayer?.destroy?.();
   queueYouTubePlayer = null;
   radioIsPlaying = false;
@@ -549,9 +551,10 @@ function playRadioTrack(track) {
   currentRadioTrack = track;
   radioIsPlaying = true;
   radioAdvanceLocked = false;
+  stopRadioEndWatcher();
 
   radioRandomPlayer.addEventListener("load", bindRadioAutoNext, { once: true });
-  radioRandomPlayer.src = track.src.replace("auto_play=false", "auto_play=true");
+  radioRandomPlayer.src = track.src.replace("auto_play=true", "auto_play=false");
   updateRadioPlayButton();
   renderRadioNow();
 }
@@ -614,8 +617,11 @@ function toggleRadioPlayback() {
   const widget = window.SC.Widget(radioRandomPlayer);
   widget.isPaused((isPaused) => {
     if (isPaused) {
-      widget.play();
       widget.setVolume(soundCloudVolume);
+      window.setTimeout(() => {
+        widget.setVolume(soundCloudVolume);
+        widget.play();
+      }, 80);
       radioIsPlaying = true;
     } else {
       widget.pause();
@@ -669,9 +675,38 @@ function bindRadioAutoNext() {
     radioIsPlaying = false;
     updateRadioPlayButton();
   });
-  widget.bind(window.SC.Widget.Events.READY, () => widget.setVolume(soundCloudVolume));
-  widget.setVolume(soundCloudVolume);
-  window.setTimeout(() => widget.setVolume(soundCloudVolume), 350);
+  widget.bind(window.SC.Widget.Events.READY, () => {
+    widget.setVolume(soundCloudVolume);
+    window.setTimeout(() => {
+      widget.setVolume(soundCloudVolume);
+      widget.play();
+      startRadioEndWatcher(widget, advanceRadio);
+    }, 250);
+  });
+}
+
+function stopRadioEndWatcher() {
+  if (radioEndWatchTimer) {
+    window.clearInterval(radioEndWatchTimer);
+    radioEndWatchTimer = null;
+  }
+}
+
+function startRadioEndWatcher(widget, advanceRadio) {
+  stopRadioEndWatcher();
+  radioEndWatchTimer = window.setInterval(() => {
+    widget.getDuration((duration) => {
+      if (!duration || radioAdvanceLocked) {
+        return;
+      }
+
+      widget.getPosition((position) => {
+        if (duration - position <= 900) {
+          advanceRadio();
+        }
+      });
+    });
+  }, 1000);
 }
 
 function parseYouTubeUrl(url) {
