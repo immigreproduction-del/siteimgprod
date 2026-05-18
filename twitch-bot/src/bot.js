@@ -22,6 +22,16 @@ const config = {
 
 const cooldowns = new Map();
 
+console.log("Config bot Twitch chargee:", {
+  username: config.username,
+  channel: config.channel,
+  commandName: config.commandName,
+  queueApi: config.queueApi,
+  hasToken: Boolean(config.token),
+  tokenFormat: config.token.startsWith("oauth:") ? "oauth" : "missing",
+  hasQueueSecret: Boolean(config.queueSecret),
+});
+
 function requireEnv(name, value) {
   if (!value) {
     throw new Error(`Variable manquante dans .env: ${name}`);
@@ -86,6 +96,7 @@ async function addToRadioQueue(pseudo, url) {
     throw new Error(`API ${response.status}: ${body}`);
   }
 
+  console.log("API radio OK:", { pseudo, url });
   return response.json();
 }
 
@@ -94,12 +105,30 @@ requireEnv("TWITCH_OAUTH_TOKEN", config.token);
 requireEnv("TWITCH_CHANNEL", config.channel);
 
 const client = new tmi.Client({
-  options: { debug: false },
+  options: { debug: false, messagesLogLevel: "info" },
   identity: {
     username: config.username,
     password: config.token,
   },
   channels: [config.channel],
+});
+
+client.on("connected", (address, port) => {
+  console.log(`Connecte a Twitch IRC ${address}:${port}`);
+});
+
+client.on("join", (channel, username, self) => {
+  if (self) {
+    console.log(`Bot present dans ${channel}`);
+  }
+});
+
+client.on("disconnected", (reason) => {
+  console.log("Bot deconnecte:", reason);
+});
+
+client.on("notice", (channel, messageId, message) => {
+  console.log("Notice Twitch:", { channel, messageId, message });
 });
 
 client.on("message", async (channel, tags, message, self) => {
@@ -113,6 +142,7 @@ client.on("message", async (channel, tags, message, self) => {
   }
 
   const displayName = tags["display-name"] || tags.username || "Anonyme";
+  console.log("Commande recue:", { channel, displayName, message });
 
   if (request.error) {
     client.say(channel, `@${displayName} ${request.error}`);
