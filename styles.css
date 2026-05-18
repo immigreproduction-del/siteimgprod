@@ -782,14 +782,16 @@ h3 {
 }
 
 .radio-shell {
-  max-width: 920px;
+  max-width: 1440px;
+  padding-top: 34px;
 }
 
 .radio-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
+  grid-template-columns: minmax(360px, 0.9fr) minmax(420px, 1.1fr);
+  gap: clamp(28px, 7vw, 96px);
   align-items: start;
+  justify-content: space-between;
 }
 
 .radio-station {
@@ -804,8 +806,8 @@ h3 {
 }
 
 .primary-station {
-  max-width: 760px;
-  justify-self: center;
+  max-width: 620px;
+  justify-self: start;
   width: 100%;
   background: linear-gradient(135deg, rgba(228, 87, 46, 0.14), rgba(54, 196, 123, 0.08)), var(--panel-strong);
 }
@@ -968,9 +970,9 @@ h3 {
 }
 
 .radio-queue-station {
-  max-width: 920px;
+  max-width: 720px;
   width: 100%;
-  justify-self: center;
+  justify-self: end;
   gap: 10px;
 }
 

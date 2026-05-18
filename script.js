@@ -277,6 +277,7 @@ let radioPlaylistIndex = -1;
 let radioIsPlaying = false;
 let currentQueue = [];
 let radioQueueSignature = "";
+let radioQueueCurrentId = "";
 let radioQueuePoll = null;
 let radioQueueActive = false;
 let gameActive = false;
@@ -643,7 +644,7 @@ function embedForUrl(url) {
   const host = parsedUrl.hostname.replace(/^www\./, "");
   if (host.includes("soundcloud.com")) {
     return `
-      <iframe class="radio-player" title="Titre demandé" scrolling="no" frameborder="no" allow="autoplay"
+      <iframe class="radio-player" id="radioQueueSoundCloudPlayer" title="Titre demandé" scrolling="no" frameborder="no" allow="autoplay"
         src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23e4572e&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false">
       </iframe>
     `;
@@ -673,6 +674,16 @@ function embedForUrl(url) {
   }
 
   return `<a class="radio-external-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">Ouvrir le lien demandé</a>`;
+}
+
+function bindQueuePlayerAutoNext() {
+  const soundCloudPlayer = document.querySelector("#radioQueueSoundCloudPlayer");
+  if (!window.SC?.Widget || !soundCloudPlayer) {
+    return;
+  }
+
+  const widget = window.SC.Widget(soundCloudPlayer);
+  widget.bind(window.SC.Widget.Events.FINISH, skipRadioRequest);
 }
 
 function renderObsRadio() {
@@ -708,6 +719,8 @@ function renderRadioQueue({ keepPlayer = false } = {}) {
     radioQueuePlayer.innerHTML = current && radioQueueActive
       ? embedForUrl(current.url)
       : `<div class="radio-empty-player">${current ? "Active la station interactive pour lancer la lecture." : "Aucun titre dans la queue."}</div>`;
+
+    window.setTimeout(bindQueuePlayerAutoNext, 250);
   }
 
   radioQueue.innerHTML = currentQueue.length
@@ -733,6 +746,11 @@ function queueSignature(items) {
   return items.map((item) => `${item.id}:${item.url}`).join("|");
 }
 
+function queueCurrentId(items) {
+  const current = items[0];
+  return current ? `${current.id}:${current.url}` : "";
+}
+
 async function loadRadioQueue({ forceRender = false } = {}) {
   try {
     const response = await fetch("/api/radio-queue", { headers: { Accept: "application/json" } });
@@ -742,9 +760,11 @@ async function loadRadioQueue({ forceRender = false } = {}) {
     const data = await response.json();
     const nextQueue = Array.isArray(data.queue) ? data.queue : [];
     const nextSignature = queueSignature(nextQueue);
-    const keepPlayer = !forceRender && nextSignature === radioQueueSignature;
+    const nextCurrentId = queueCurrentId(nextQueue);
+    const keepPlayer = !forceRender && nextCurrentId === radioQueueCurrentId;
     currentQueue = nextQueue;
     radioQueueSignature = nextSignature;
+    radioQueueCurrentId = nextCurrentId;
     renderRadioQueue({ keepPlayer });
     return;
   } catch {
@@ -752,6 +772,7 @@ async function loadRadioQueue({ forceRender = false } = {}) {
   }
 
   radioQueueSignature = "";
+  radioQueueCurrentId = "";
   renderRadioQueue({ keepPlayer: false });
 }
 
@@ -772,6 +793,7 @@ async function addRadioRequest(pseudo, url) {
   const data = await response.json();
   currentQueue = Array.isArray(data.queue) ? data.queue : [];
   radioQueueSignature = queueSignature(currentQueue);
+  radioQueueCurrentId = queueCurrentId(currentQueue);
   renderRadioQueue({ keepPlayer: false });
 }
 
@@ -792,6 +814,7 @@ async function skipRadioRequest() {
   const data = await response.json();
   currentQueue = Array.isArray(data.queue) ? data.queue : [];
   radioQueueSignature = queueSignature(currentQueue);
+  radioQueueCurrentId = queueCurrentId(currentQueue);
   renderRadioQueue({ keepPlayer: false });
 }
 
