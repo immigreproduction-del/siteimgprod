@@ -1123,11 +1123,18 @@ body[data-page="obs-radio"] .cart-panel {
 
 .obs-radio-audio {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  opacity: 0.01;
+  right: -420px;
+  bottom: -260px;
+  width: 360px;
+  height: 220px;
+  opacity: 0.001;
   pointer-events: none;
+}
+
+.obs-radio-audio .radio-player,
+.obs-radio-audio .radio-video-player {
+  width: 360px;
+  height: 220px;
 }
 
 .obs-radio-list span {

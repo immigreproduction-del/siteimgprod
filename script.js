@@ -674,7 +674,7 @@ function embedForUrl(url) {
   if (host.includes("soundcloud.com")) {
     return `
       <iframe class="radio-player" id="radioQueueSoundCloudPlayer" title="Titre demandé" scrolling="no" frameborder="no" allow="autoplay"
-        src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23e4572e&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false">
+        src="https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23e4572e&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=false">
       </iframe>
     `;
   }
@@ -737,12 +737,15 @@ async function bindQueueYouTubeAutoNext() {
     playerVars: {
       autoplay: 1,
       playsinline: 1,
+      controls: 0,
       listType: listId && !videoId ? "playlist" : undefined,
       list: listId || undefined,
     },
     events: {
       onReady: (event) => {
         event.target.playVideo();
+        window.setTimeout(() => event.target.playVideo(), 600);
+        window.setTimeout(() => event.target.playVideo(), 1500);
       },
       onStateChange: (event) => {
         if (event.data === YT.PlayerState.ENDED) {
@@ -758,6 +761,11 @@ function bindQueuePlayerAutoNext() {
   if (window.SC?.Widget && soundCloudPlayer) {
     const widget = window.SC.Widget(soundCloudPlayer);
     widget.bind(window.SC.Widget.Events.FINISH, skipRadioRequest);
+    widget.bind(window.SC.Widget.Events.READY, () => {
+      widget.play();
+      window.setTimeout(() => widget.play(), 650);
+      window.setTimeout(() => widget.play(), 1500);
+    });
   }
 
   bindQueueYouTubeAutoNext();
