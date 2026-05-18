@@ -276,6 +276,7 @@ let currentRadioTrack = null;
 let radioPlaylist = [];
 let radioPlaylistIndex = -1;
 let radioIsPlaying = false;
+let radioAdvanceLocked = false;
 let currentQueue = [];
 let radioQueueSignature = "";
 let radioQueueCurrentId = "";
@@ -444,6 +445,20 @@ function setSoundCloudWidgetVolume(iframe) {
   window.SC.Widget(iframe).setVolume(soundCloudVolume);
 }
 
+function applySoundCloudVolume() {
+  document.querySelectorAll("[data-soundcloud-volume], #radioVolume").forEach((input) => {
+    input.value = String(soundCloudVolume);
+  });
+
+  document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src], #radioRandomPlayer[src]").forEach(setSoundCloudWidgetVolume);
+  localStorage.setItem("immigre-radio-volume", String(soundCloudVolume));
+}
+
+function updateSoundCloudVolumeFromInput(input) {
+  soundCloudVolume = Number(input.value);
+  applySoundCloudVolume();
+}
+
 function stopAllMusic() {
   if (!window.SC?.Widget) {
     return;
@@ -533,6 +548,7 @@ function getRadioTrackAt(index) {
 function playRadioTrack(track) {
   currentRadioTrack = track;
   radioIsPlaying = true;
+  radioAdvanceLocked = false;
 
   radioRandomPlayer.addEventListener("load", bindRadioAutoNext, { once: true });
   radioRandomPlayer.src = track.src.replace("auto_play=false", "auto_play=true");
@@ -628,8 +644,23 @@ function bindRadioAutoNext() {
   }
 
   const widget = window.SC.Widget(radioRandomPlayer);
+  const advanceRadio = () => {
+    if (radioAdvanceLocked) {
+      return;
+    }
+
+    radioAdvanceLocked = true;
+    playNextRadioTrack();
+  };
+
   widget.unbind(window.SC.Widget.Events.FINISH);
-  widget.bind(window.SC.Widget.Events.FINISH, () => playNextRadioTrack());
+  widget.unbind(window.SC.Widget.Events.PLAY_PROGRESS);
+  widget.bind(window.SC.Widget.Events.FINISH, advanceRadio);
+  widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (progress) => {
+    if (progress?.relativePosition >= 0.995) {
+      advanceRadio();
+    }
+  });
   widget.bind(window.SC.Widget.Events.PLAY, () => {
     radioIsPlaying = true;
     updateRadioPlayButton();
@@ -1780,12 +1811,8 @@ radioRandomPlay?.addEventListener("click", toggleRadioPlayback);
 radioRandomPrev?.addEventListener("click", playPreviousRadioTrack);
 radioRandomNext?.addEventListener("click", () => playNextRadioTrack());
 
-radioVolume?.addEventListener("input", () => {
-  soundCloudVolume = Number(radioVolume.value);
-  localStorage.setItem("immigre-radio-volume", String(soundCloudVolume));
-  if (window.SC?.Widget && radioRandomPlayer?.getAttribute("src")) {
-    window.SC.Widget(radioRandomPlayer).setVolume(soundCloudVolume);
-  }
+["input", "change", "pointerup", "touchend"].forEach((eventName) => {
+  radioVolume?.addEventListener(eventName, () => updateSoundCloudVolumeFromInput(radioVolume));
 });
 
 radioRequestForm?.addEventListener("submit", async (event) => {
@@ -2081,11 +2108,7 @@ document.addEventListener("input", (event) => {
 
   const soundCloudInput = event.target.closest("[data-soundcloud-volume]");
   if (soundCloudInput) {
-    soundCloudVolume = Number(soundCloudInput.value);
-    document.querySelectorAll("[data-soundcloud-volume]").forEach((input) => {
-      input.value = soundCloudInput.value;
-    });
-    document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach(setSoundCloudWidgetVolume);
+    updateSoundCloudVolumeFromInput(soundCloudInput);
   }
 });
 
@@ -2271,7 +2294,7 @@ loadProducts();
 loadScoreboard();
 if (radioVolume) {
   soundCloudVolume = Number(localStorage.getItem("immigre-radio-volume") || soundCloudVolume);
-  radioVolume.value = String(soundCloudVolume);
+  applySoundCloudVolume();
 }
 if (radioQueueActivate) {
   radioQueueActive = localStorage.getItem("immigre-radio-queue-active") === "true";
