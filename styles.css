@@ -782,29 +782,32 @@ h3 {
 }
 
 .radio-shell {
-  max-width: 1180px;
+  max-width: 920px;
 }
 
 .radio-grid {
   display: grid;
-  grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: 1fr;
+  gap: 14px;
   align-items: start;
 }
 
 .radio-station {
   display: grid;
   align-content: start;
-  gap: 16px;
+  gap: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 22px;
+  padding: 18px;
   background: var(--panel-strong);
   box-shadow: var(--shadow-soft);
 }
 
 .primary-station {
-  background: linear-gradient(135deg, rgba(228, 87, 46, 0.16), rgba(54, 196, 123, 0.1)), var(--panel-strong);
+  max-width: 760px;
+  justify-self: center;
+  width: 100%;
+  background: linear-gradient(135deg, rgba(228, 87, 46, 0.14), rgba(54, 196, 123, 0.08)), var(--panel-strong);
 }
 
 .primary-station .radio-actions {
@@ -831,7 +834,7 @@ h3 {
 }
 
 .radio-station h2 {
-  font-size: clamp(2rem, 5vw, 4rem);
+  font-size: clamp(1.55rem, 3.5vw, 2.7rem);
   text-transform: uppercase;
 }
 
@@ -841,14 +844,14 @@ h3 {
 }
 
 .radio-now {
-  min-height: 190px;
+  min-height: 148px;
   display: grid;
-  grid-template-columns: 142px 1fr;
-  gap: 18px;
+  grid-template-columns: 112px 1fr;
+  gap: 16px;
   align-items: center;
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 18px;
+  padding: 14px;
   background:
     radial-gradient(circle at 20% 10%, rgba(228, 87, 46, 0.28), transparent 34%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.04), transparent),
@@ -856,16 +859,16 @@ h3 {
 }
 
 .radio-now img {
-  width: 142px;
-  height: 142px;
+  width: 112px;
+  height: 112px;
   object-fit: cover;
   border-radius: 6px;
   box-shadow: 0 18px 34px rgba(0, 0, 0, 0.26);
 }
 
 .radio-idle-art {
-  width: 142px;
-  height: 142px;
+  width: 112px;
+  height: 112px;
   display: grid;
   place-items: center;
   border-radius: 6px;
@@ -887,7 +890,7 @@ h3 {
 .radio-now strong {
   display: block;
   margin-top: 5px;
-  font-size: clamp(1.4rem, 4vw, 2.45rem);
+  font-size: clamp(1.15rem, 3.2vw, 2rem);
   line-height: 1;
   text-transform: uppercase;
 }
@@ -923,6 +926,25 @@ h3 {
 .radio-volume input {
   width: 100%;
   accent-color: var(--orange);
+}
+
+.radio-queue-station {
+  max-width: 920px;
+  width: 100%;
+  justify-self: center;
+  gap: 10px;
+}
+
+.radio-queue-station h2 {
+  font-size: clamp(1.2rem, 3vw, 2rem);
+}
+
+.radio-queue-station p {
+  margin: 0;
+}
+
+.radio-queue-station .radio-player {
+  height: 112px;
 }
 
 .radio-video-player {

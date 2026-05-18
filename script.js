@@ -269,8 +269,8 @@ let clipSoundEnabled = true;
 let clipVolume = 0.85;
 let soundCloudVolume = 80;
 let currentRadioTrack = null;
-let radioHistory = [];
-let radioHistoryIndex = -1;
+let radioPlaylist = [];
+let radioPlaylistIndex = -1;
 let currentQueue = [];
 let gameActive = false;
 let gameTimer = null;
@@ -472,14 +472,19 @@ function renderRadioNow() {
   `;
 }
 
-function playRadioTrack(track, { recordHistory = true } = {}) {
-  currentRadioTrack = track;
+function shuffleRadioPlaylist() {
+  radioPlaylist = [...tracks]
+    .sort(() => Math.random() - 0.5)
+    .map((track) => track.id);
+  radioPlaylistIndex = -1;
+}
 
-  if (recordHistory) {
-    radioHistory = radioHistory.slice(0, radioHistoryIndex + 1);
-    radioHistory.push(track.id);
-    radioHistoryIndex = radioHistory.length - 1;
-  }
+function getRadioTrackAt(index) {
+  return tracks.find((track) => track.id === radioPlaylist[index]);
+}
+
+function playRadioTrack(track) {
+  currentRadioTrack = track;
 
   radioRandomPlayer.addEventListener("load", bindRadioAutoNext, { once: true });
   radioRandomPlayer.src = track.src.replace("auto_play=false", "auto_play=true");
@@ -487,24 +492,48 @@ function playRadioTrack(track, { recordHistory = true } = {}) {
   renderRadioNow();
 }
 
-function playRandomRadioTrack() {
-  const nextTrack = tracks[Math.floor(Math.random() * tracks.length)];
-  const selectedTrack = currentRadioTrack?.id === nextTrack.id
-    ? tracks[(tracks.findIndex((track) => track.id === nextTrack.id) + 1) % tracks.length]
-    : nextTrack;
+function playNextRadioTrack({ reshuffleAtEnd = true } = {}) {
+  if (!radioPlaylist.length) {
+    shuffleRadioPlaylist();
+  }
 
-  playRadioTrack(selectedTrack);
+  radioPlaylistIndex += 1;
+  if (radioPlaylistIndex >= radioPlaylist.length) {
+    if (reshuffleAtEnd) {
+      const previousTrackId = currentRadioTrack?.id;
+      shuffleRadioPlaylist();
+      if (radioPlaylist[0] === previousTrackId && radioPlaylist.length > 1) {
+        radioPlaylist.push(radioPlaylist.shift());
+      }
+      radioPlaylistIndex = 0;
+    } else {
+      radioPlaylistIndex = radioPlaylist.length - 1;
+    }
+  }
+
+  const nextTrack = getRadioTrackAt(radioPlaylistIndex);
+  if (nextTrack) {
+    playRadioTrack(nextTrack);
+  }
+}
+
+function startRadioShuffle() {
+  if (!radioPlaylist.length || radioPlaylistIndex < 0) {
+    shuffleRadioPlaylist();
+  }
+
+  playNextRadioTrack();
 }
 
 function playPreviousRadioTrack() {
-  if (radioHistoryIndex <= 0) {
+  if (radioPlaylistIndex <= 0) {
     return;
   }
 
-  radioHistoryIndex -= 1;
-  const previousTrack = tracks.find((track) => track.id === radioHistory[radioHistoryIndex]);
+  radioPlaylistIndex -= 1;
+  const previousTrack = getRadioTrackAt(radioPlaylistIndex);
   if (previousTrack) {
-    playRadioTrack(previousTrack, { recordHistory: false });
+    playRadioTrack(previousTrack);
   }
 }
 
@@ -515,8 +544,10 @@ function bindRadioAutoNext() {
 
   const widget = window.SC.Widget(radioRandomPlayer);
   widget.unbind(window.SC.Widget.Events.FINISH);
-  widget.bind(window.SC.Widget.Events.FINISH, playRandomRadioTrack);
+  widget.bind(window.SC.Widget.Events.FINISH, () => playNextRadioTrack());
+  widget.bind(window.SC.Widget.Events.READY, () => widget.setVolume(soundCloudVolume));
   widget.setVolume(soundCloudVolume);
+  window.setTimeout(() => widget.setVolume(soundCloudVolume), 350);
 }
 
 function embedForUrl(url) {
@@ -1437,12 +1468,13 @@ sortSelect.addEventListener("change", renderCatalog);
 randomButton.addEventListener("click", pickRandomTrack);
 shuffleCover.addEventListener("click", pickRandomTrack);
 
-radioRandomPlay?.addEventListener("click", playRandomRadioTrack);
+radioRandomPlay?.addEventListener("click", startRadioShuffle);
 radioRandomPrev?.addEventListener("click", playPreviousRadioTrack);
-radioRandomNext?.addEventListener("click", playRandomRadioTrack);
+radioRandomNext?.addEventListener("click", () => playNextRadioTrack());
 
 radioVolume?.addEventListener("input", () => {
   soundCloudVolume = Number(radioVolume.value);
+  localStorage.setItem("immigre-radio-volume", String(soundCloudVolume));
   if (window.SC?.Widget && radioRandomPlayer?.getAttribute("src")) {
     window.SC.Widget(radioRandomPlayer).setVolume(soundCloudVolume);
   }
@@ -1929,6 +1961,10 @@ updatePaymentMethod();
 updatePaymentChecks();
 loadProducts();
 loadScoreboard();
+if (radioVolume) {
+  soundCloudVolume = Number(localStorage.getItem("immigre-radio-volume") || soundCloudVolume);
+  radioVolume.value = String(soundCloudVolume);
+}
 if (radioPseudo) {
   radioPseudo.value = localStorage.getItem("immigre-radio-pseudo") || "";
 }
