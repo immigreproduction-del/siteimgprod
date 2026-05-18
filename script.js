@@ -280,6 +280,9 @@ let radioQueueSignature = "";
 let radioQueueCurrentId = "";
 let radioQueuePoll = null;
 let radioQueueActive = false;
+let queueYouTubePlayer = null;
+let queueYouTubeApiReady = null;
+const queueTitleCache = new Map();
 let gameActive = false;
 let gameTimer = null;
 let gameBonusTimer = null;
@@ -455,6 +458,8 @@ function stopRadio() {
     window.SC.Widget(radioRandomPlayer).pause();
   }
 
+  queueYouTubePlayer?.destroy?.();
+  queueYouTubePlayer = null;
   radioIsPlaying = false;
   updateRadioPlayButton();
 
@@ -633,6 +638,25 @@ function bindRadioAutoNext() {
   window.setTimeout(() => widget.setVolume(soundCloudVolume), 350);
 }
 
+function parseYouTubeUrl(url) {
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    return null;
+  }
+
+  const host = parsedUrl.hostname.replace(/^www\./, "");
+  if (!host.includes("youtube.com") && !host.includes("youtu.be")) {
+    return null;
+  }
+
+  return {
+    id: host.includes("youtu.be") ? parsedUrl.pathname.slice(1) : parsedUrl.searchParams.get("v"),
+    playlistId: parsedUrl.searchParams.get("list"),
+  };
+}
+
 function embedForUrl(url) {
   let parsedUrl;
   try {
@@ -650,47 +674,155 @@ function embedForUrl(url) {
     `;
   }
 
-  if (host.includes("youtube.com") || host.includes("youtu.be")) {
-    const playlistId = parsedUrl.searchParams.get("list");
-    const id = host.includes("youtu.be")
-      ? parsedUrl.pathname.slice(1)
-      : parsedUrl.searchParams.get("v");
+  const youtube = parseYouTubeUrl(url);
+  if (youtube) {
+    const { id, playlistId } = youtube;
 
     if (id) {
-      return `
-        <iframe class="radio-video-player" title="Vidéo demandée" allow="autoplay; encrypted-media" allowfullscreen
-          src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1${playlistId ? `&list=${encodeURIComponent(playlistId)}` : ""}">
-        </iframe>
-      `;
+      return `<div class="radio-video-player" id="radioQueueYouTubePlayer" data-video-id="${escapeHtml(id)}" data-list-id="${escapeHtml(playlistId || "")}"></div>`;
     }
 
     if (playlistId) {
-      return `
-        <iframe class="radio-video-player" title="Playlist demandée" allow="autoplay; encrypted-media" allowfullscreen
-          src="https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&autoplay=1&playsinline=1">
-        </iframe>
-      `;
+      return `<div class="radio-video-player" id="radioQueueYouTubePlayer" data-list-id="${escapeHtml(playlistId)}"></div>`;
     }
   }
 
   return `<a class="radio-external-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">Ouvrir le lien demandé</a>`;
 }
 
-function bindQueuePlayerAutoNext() {
-  const soundCloudPlayer = document.querySelector("#radioQueueSoundCloudPlayer");
-  if (!window.SC?.Widget || !soundCloudPlayer) {
+function loadYouTubeApi() {
+  if (window.YT?.Player) {
+    return Promise.resolve(window.YT);
+  }
+
+  if (queueYouTubeApiReady) {
+    return queueYouTubeApiReady;
+  }
+
+  queueYouTubeApiReady = new Promise((resolve) => {
+    const previousReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      previousReady?.();
+      resolve(window.YT);
+    };
+
+    const script = document.createElement("script");
+    script.src = "https://www.youtube.com/iframe_api";
+    document.head.append(script);
+  });
+
+  return queueYouTubeApiReady;
+}
+
+async function bindQueueYouTubeAutoNext() {
+  const target = document.querySelector("#radioQueueYouTubePlayer");
+  if (!target) {
     return;
   }
 
-  const widget = window.SC.Widget(soundCloudPlayer);
-  widget.bind(window.SC.Widget.Events.FINISH, skipRadioRequest);
+  const videoId = target.dataset.videoId;
+  const listId = target.dataset.listId;
+  const YT = await loadYouTubeApi();
+
+  queueYouTubePlayer?.destroy?.();
+  queueYouTubePlayer = new YT.Player(target, {
+    width: "100%",
+    height: "100%",
+    videoId: videoId || undefined,
+    playerVars: {
+      autoplay: 1,
+      playsinline: 1,
+      listType: listId && !videoId ? "playlist" : undefined,
+      list: listId || undefined,
+    },
+    events: {
+      onReady: (event) => {
+        event.target.playVideo();
+      },
+      onStateChange: (event) => {
+        if (event.data === YT.PlayerState.ENDED) {
+          skipRadioRequest();
+        }
+      },
+    },
+  });
+}
+
+function bindQueuePlayerAutoNext() {
+  const soundCloudPlayer = document.querySelector("#radioQueueSoundCloudPlayer");
+  if (window.SC?.Widget && soundCloudPlayer) {
+    const widget = window.SC.Widget(soundCloudPlayer);
+    widget.bind(window.SC.Widget.Events.FINISH, skipRadioRequest);
+  }
+
+  bindQueueYouTubeAutoNext();
+}
+
+function fallbackTitle(url) {
+  const youtube = parseYouTubeUrl(url);
+  if (youtube?.playlistId && !youtube.id) {
+    return "Playlist YouTube";
+  }
+  if (youtube) {
+    return "Vidéo YouTube";
+  }
+
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (host.includes("soundcloud.com")) {
+      const parts = new URL(url).pathname.split("/").filter(Boolean);
+      return parts.at(-1)?.replaceAll("-", " ") || "Titre SoundCloud";
+    }
+    return host;
+  } catch {
+    return "Lien demandé";
+  }
+}
+
+async function resolveQueueTitle(url) {
+  if (queueTitleCache.has(url)) {
+    return queueTitleCache.get(url);
+  }
+
+  const fallback = fallbackTitle(url);
+  queueTitleCache.set(url, fallback);
+
+  try {
+    const endpoint = `https://noembed.com/embed?url=${encodeURIComponent(url)}`;
+    const response = await fetch(endpoint);
+    if (response.ok) {
+      const data = await response.json();
+      if (data.title) {
+        queueTitleCache.set(url, data.title);
+        return data.title;
+      }
+    }
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
+}
+
+function hydrateQueueTitles() {
+  document.querySelectorAll("[data-queue-title-url]").forEach(async (element) => {
+    const title = await resolveQueueTitle(element.dataset.queueTitleUrl);
+    element.textContent = title;
+  });
 }
 
 function renderObsRadio() {
   const current = currentQueue[0];
 
   if (obsRadioTitle) {
-    obsRadioTitle.textContent = current ? current.url : "Twitch Queue";
+    obsRadioTitle.textContent = current ? fallbackTitle(current.url) : "Twitch Queue";
+    if (current) {
+      resolveQueueTitle(current.url).then((title) => {
+        if (currentQueue[0]?.url === current.url) {
+          obsRadioTitle.textContent = title;
+        }
+      });
+    }
   }
 
   if (obsRadioRequester) {
@@ -701,7 +833,7 @@ function renderObsRadio() {
     obsRadioList.innerHTML = currentQueue.length
       ? currentQueue
         .slice(0, 5)
-        .map((item, index) => `<div><span>${index + 1}</span><strong>${escapeHtml(item.pseudo)}</strong><em>${escapeHtml(item.url)}</em></div>`)
+        .map((item, index) => `<div><span>${index + 1}</span><strong>${escapeHtml(item.pseudo)}</strong><em data-queue-title-url="${escapeHtml(item.url)}">${escapeHtml(fallbackTitle(item.url))}</em></div>`)
         .join("")
       : `<p>Aucun titre en attente.</p>`;
   }
@@ -716,6 +848,8 @@ function renderRadioQueue({ keepPlayer = false } = {}) {
 
   const current = currentQueue[0];
   if (!keepPlayer) {
+    queueYouTubePlayer?.destroy?.();
+    queueYouTubePlayer = null;
     radioQueuePlayer.innerHTML = current && radioQueueActive
       ? embedForUrl(current.url)
       : `<div class="radio-empty-player">${current ? "Active la station interactive pour lancer la lecture." : "Aucun titre dans la queue."}</div>`;
@@ -731,7 +865,7 @@ function renderRadioQueue({ keepPlayer = false } = {}) {
             (item, index) => `
               <li>
                 <span>${index + 1}</span>
-                <strong>${escapeHtml(item.url)}</strong>
+                <strong data-queue-title-url="${escapeHtml(item.url)}">${escapeHtml(fallbackTitle(item.url))}</strong>
                 <em>${escapeHtml(item.pseudo)}</em>
               </li>
             `
@@ -740,6 +874,8 @@ function renderRadioQueue({ keepPlayer = false } = {}) {
       </ol>
     `
     : `<p class="empty-cart-note">La queue est vide.</p>`;
+
+  hydrateQueueTitles();
 }
 
 function queueSignature(items) {
