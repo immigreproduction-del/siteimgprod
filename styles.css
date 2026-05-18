@@ -1053,6 +1053,81 @@ h3 {
   text-align: center;
 }
 
+body[data-page="obs-radio"] {
+  background: transparent;
+}
+
+body[data-page="obs-radio"] .site-header,
+body[data-page="obs-radio"] .site-footer,
+body[data-page="obs-radio"] .cart-panel {
+  display: none;
+}
+
+.obs-radio-page.active {
+  min-height: 100vh;
+  display: grid;
+  place-items: end start;
+  padding: 24px;
+  background: transparent;
+}
+
+.obs-radio-card {
+  width: min(720px, 94vw);
+  display: grid;
+  gap: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  padding: 18px 20px;
+  background: rgba(10, 9, 8, 0.78);
+  color: #fff;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(12px);
+}
+
+.obs-radio-card h1 {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(1.8rem, 5vw, 3.2rem);
+  text-transform: uppercase;
+}
+
+.obs-radio-card p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 800;
+}
+
+.obs-radio-list {
+  display: grid;
+  gap: 6px;
+}
+
+.obs-radio-list div {
+  display: grid;
+  grid-template-columns: 28px 120px 1fr;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 0.9rem;
+}
+
+.obs-radio-list span {
+  color: var(--orange);
+  font-weight: 950;
+}
+
+.obs-radio-list strong,
+.obs-radio-list em {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: normal;
+}
+
 .album-cover-link:hover img {
   filter: brightness(0.82);
   transform: scale(1.04);

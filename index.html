@@ -243,13 +243,22 @@
                 <button class="button primary" type="submit">Ajouter</button>
               </form>
               <div class="radio-actions">
-                <button class="button secondary" type="button" id="radioQueueRefresh">Rafraîchir</button>
+                <button class="button primary" type="button" id="radioQueueActivate">Activer</button>
                 <button class="button secondary" type="button" id="radioQueueNext">Passer le titre</button>
               </div>
               <div class="radio-queue-player" id="radioQueuePlayer"></div>
               <div class="radio-queue" id="radioQueue"></div>
             </article>
           </div>
+        </div>
+      </section>
+
+      <section class="page-view obs-radio-page" id="obsRadioPage" data-view="obs-radio">
+        <div class="obs-radio-card">
+          <p class="eyebrow">Immigré Radio</p>
+          <h1 id="obsRadioTitle">Twitch Queue</h1>
+          <p id="obsRadioRequester">En attente</p>
+          <div class="obs-radio-list" id="obsRadioList"></div>
         </div>
       </section>
 

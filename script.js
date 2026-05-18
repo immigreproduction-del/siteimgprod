@@ -179,10 +179,13 @@ const radioVolume = document.querySelector("#radioVolume");
 const radioRequestForm = document.querySelector("#radioRequestForm");
 const radioPseudo = document.querySelector("#radioPseudo");
 const radioUrl = document.querySelector("#radioUrl");
-const radioQueueRefresh = document.querySelector("#radioQueueRefresh");
+const radioQueueActivate = document.querySelector("#radioQueueActivate");
 const radioQueueNext = document.querySelector("#radioQueueNext");
 const radioQueuePlayer = document.querySelector("#radioQueuePlayer");
 const radioQueue = document.querySelector("#radioQueue");
+const obsRadioTitle = document.querySelector("#obsRadioTitle");
+const obsRadioRequester = document.querySelector("#obsRadioRequester");
+const obsRadioList = document.querySelector("#obsRadioList");
 const productGrid = document.querySelector("#productGrid");
 const cartCount = document.querySelector("#cartCount");
 const emptyCart = document.querySelector("#emptyCart");
@@ -273,6 +276,9 @@ let radioPlaylist = [];
 let radioPlaylistIndex = -1;
 let radioIsPlaying = false;
 let currentQueue = [];
+let radioQueueSignature = "";
+let radioQueuePoll = null;
+let radioQueueActive = false;
 let gameActive = false;
 let gameTimer = null;
 let gameBonusTimer = null;
@@ -378,10 +384,11 @@ function setPage(pageName) {
     stopAllMusic();
   }
 
-  if (nextPage === "radio") {
-    loadRadioQueue();
+  if (nextPage === "radio" || nextPage === "obs-radio") {
+    startRadioQueuePolling();
     renderRadioNow();
   } else {
+    stopRadioQueuePolling();
     stopRadio();
   }
 
@@ -395,6 +402,10 @@ function setPage(pageName) {
   if (window.location.pathname !== route && nextPage !== "404") {
     history.pushState({ page: nextPage }, "", route);
   }
+}
+
+function radioQueuePageActive() {
+  return document.body.dataset.page === "radio" || document.body.dataset.page === "obs-radio";
 }
 
 function hydrateIframe(iframe, onReady) {
@@ -449,6 +460,27 @@ function stopRadio() {
   if (radioQueuePlayer) {
     radioQueuePlayer.innerHTML = "";
   }
+}
+
+function stopRadioQueuePolling() {
+  if (radioQueuePoll) {
+    window.clearInterval(radioQueuePoll);
+    radioQueuePoll = null;
+  }
+}
+
+function startRadioQueuePolling() {
+  loadRadioQueue({ forceRender: true });
+
+  if (radioQueuePoll) {
+    return;
+  }
+
+  radioQueuePoll = window.setInterval(() => {
+    if (radioQueuePageActive()) {
+      loadRadioQueue();
+    }
+  }, 3500);
 }
 
 function renderRadioNow() {
@@ -626,7 +658,7 @@ function embedForUrl(url) {
     if (id) {
       return `
         <iframe class="radio-video-player" title="Vidéo demandée" allow="autoplay; encrypted-media" allowfullscreen
-          src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1${playlistId ? `&list=${encodeURIComponent(playlistId)}` : ""}">
+          src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1${playlistId ? `&list=${encodeURIComponent(playlistId)}` : ""}">
         </iframe>
       `;
     }
@@ -634,7 +666,7 @@ function embedForUrl(url) {
     if (playlistId) {
       return `
         <iframe class="radio-video-player" title="Playlist demandée" allow="autoplay; encrypted-media" allowfullscreen
-          src="https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&autoplay=1">
+          src="https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&autoplay=1&playsinline=1">
         </iframe>
       `;
     }
@@ -643,15 +675,40 @@ function embedForUrl(url) {
   return `<a class="radio-external-link" href="${escapeHtml(url)}" target="_blank" rel="noreferrer">Ouvrir le lien demandé</a>`;
 }
 
-function renderRadioQueue() {
+function renderObsRadio() {
+  const current = currentQueue[0];
+
+  if (obsRadioTitle) {
+    obsRadioTitle.textContent = current ? current.url : "Twitch Queue";
+  }
+
+  if (obsRadioRequester) {
+    obsRadioRequester.textContent = current ? `Demandé par ${current.pseudo}` : "En attente";
+  }
+
+  if (obsRadioList) {
+    obsRadioList.innerHTML = currentQueue.length
+      ? currentQueue
+        .slice(0, 5)
+        .map((item, index) => `<div><span>${index + 1}</span><strong>${escapeHtml(item.pseudo)}</strong><em>${escapeHtml(item.url)}</em></div>`)
+        .join("")
+      : `<p>Aucun titre en attente.</p>`;
+  }
+}
+
+function renderRadioQueue({ keepPlayer = false } = {}) {
+  renderObsRadio();
+
   if (!radioQueue || !radioQueuePlayer) {
     return;
   }
 
   const current = currentQueue[0];
-  radioQueuePlayer.innerHTML = current
-    ? embedForUrl(current.url)
-    : `<div class="radio-empty-player">Aucun titre dans la queue.</div>`;
+  if (!keepPlayer) {
+    radioQueuePlayer.innerHTML = current && radioQueueActive
+      ? embedForUrl(current.url)
+      : `<div class="radio-empty-player">${current ? "Active la station interactive pour lancer la lecture." : "Aucun titre dans la queue."}</div>`;
+  }
 
   radioQueue.innerHTML = currentQueue.length
     ? `
@@ -672,19 +729,30 @@ function renderRadioQueue() {
     : `<p class="empty-cart-note">La queue est vide.</p>`;
 }
 
-async function loadRadioQueue() {
+function queueSignature(items) {
+  return items.map((item) => `${item.id}:${item.url}`).join("|");
+}
+
+async function loadRadioQueue({ forceRender = false } = {}) {
   try {
     const response = await fetch("/api/radio-queue", { headers: { Accept: "application/json" } });
     if (!response.ok) {
       throw new Error("Queue unavailable");
     }
     const data = await response.json();
-    currentQueue = Array.isArray(data.queue) ? data.queue : [];
+    const nextQueue = Array.isArray(data.queue) ? data.queue : [];
+    const nextSignature = queueSignature(nextQueue);
+    const keepPlayer = !forceRender && nextSignature === radioQueueSignature;
+    currentQueue = nextQueue;
+    radioQueueSignature = nextSignature;
+    renderRadioQueue({ keepPlayer });
+    return;
   } catch {
     currentQueue = [];
   }
 
-  renderRadioQueue();
+  radioQueueSignature = "";
+  renderRadioQueue({ keepPlayer: false });
 }
 
 async function addRadioRequest(pseudo, url) {
@@ -703,7 +771,8 @@ async function addRadioRequest(pseudo, url) {
 
   const data = await response.json();
   currentQueue = Array.isArray(data.queue) ? data.queue : [];
-  renderRadioQueue();
+  radioQueueSignature = queueSignature(currentQueue);
+  renderRadioQueue({ keepPlayer: false });
 }
 
 async function skipRadioRequest() {
@@ -722,7 +791,16 @@ async function skipRadioRequest() {
 
   const data = await response.json();
   currentQueue = Array.isArray(data.queue) ? data.queue : [];
-  renderRadioQueue();
+  radioQueueSignature = queueSignature(currentQueue);
+  renderRadioQueue({ keepPlayer: false });
+}
+
+function activateRadioQueue() {
+  radioQueueActive = true;
+  localStorage.setItem("immigre-radio-queue-active", "true");
+  radioQueueActivate.textContent = "Activée";
+  radioQueueActivate.disabled = true;
+  renderRadioQueue({ keepPlayer: false });
 }
 
 function setCatalogTab(tabName) {
@@ -1546,7 +1624,7 @@ radioRequestForm?.addEventListener("submit", async (event) => {
   }
 });
 
-radioQueueRefresh?.addEventListener("click", loadRadioQueue);
+radioQueueActivate?.addEventListener("click", activateRadioQueue);
 radioQueueNext?.addEventListener("click", skipRadioRequest);
 
 productGrid.addEventListener("click", (event) => {
@@ -2014,6 +2092,13 @@ loadScoreboard();
 if (radioVolume) {
   soundCloudVolume = Number(localStorage.getItem("immigre-radio-volume") || soundCloudVolume);
   radioVolume.value = String(soundCloudVolume);
+}
+if (radioQueueActivate) {
+  radioQueueActive = localStorage.getItem("immigre-radio-queue-active") === "true";
+  if (radioQueueActive) {
+    radioQueueActivate.textContent = "Activée";
+    radioQueueActivate.disabled = true;
+  }
 }
 if (radioPseudo) {
   radioPseudo.value = localStorage.getItem("immigre-radio-pseudo") || "";
