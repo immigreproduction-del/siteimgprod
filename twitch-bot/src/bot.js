@@ -1,10 +1,19 @@
 import "dotenv/config";
 import tmi from "tmi.js";
 
+function cleanValue(value) {
+  return String(value || "").trim();
+}
+
+function normalizeOauthToken(value) {
+  const token = cleanValue(value).replace(/^bearer\s+/i, "").replace(/^oauth:/i, "");
+  return token ? `oauth:${token}` : "";
+}
+
 const config = {
-  username: process.env.TWITCH_USERNAME,
-  token: process.env.TWITCH_OAUTH_TOKEN,
-  channel: process.env.TWITCH_CHANNEL,
+  username: cleanValue(process.env.TWITCH_USERNAME).toLowerCase(),
+  token: normalizeOauthToken(process.env.TWITCH_OAUTH_TOKEN),
+  channel: cleanValue(process.env.TWITCH_CHANNEL).replace(/^#/, "").toLowerCase(),
   queueApi: process.env.RADIO_QUEUE_API || "https://siteimgprod.pages.dev/api/radio-queue",
   queueSecret: process.env.RADIO_QUEUE_SECRET || "",
   commandName: (process.env.COMMAND_NAME || "!addmusic").toLowerCase(),
@@ -118,13 +127,21 @@ client.on("message", async (channel, tags, message, self) => {
 
   try {
     await addToRadioQueue(displayName, request.url);
-    client.say(channel, `@${displayName} ajouté dans la radio.`);
+    client.say(channel, `@${displayName} ajoute dans la radio.`);
   } catch (error) {
     console.error(error);
     client.say(channel, `@${displayName} impossible d'ajouter ce lien pour le moment.`);
   }
 });
 
-client.connect().then(() => {
-  console.log(`Bot connecté sur #${config.channel}. Commande: ${config.commandName}`);
-});
+client.connect()
+  .then(() => {
+    console.log(`Bot connecte sur #${config.channel}. Commande: ${config.commandName}`);
+  })
+  .catch((error) => {
+    console.error("Connexion Twitch impossible.");
+    console.error("Verifie que le token appartient bien a TWITCH_USERNAME et possede chat:read + chat:edit.");
+    console.error("Le token peut etre mis avec ou sans oauth:, le bot le corrige automatiquement.");
+    console.error(error);
+    process.exit(1);
+  });
