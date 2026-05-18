@@ -186,6 +186,7 @@ const radioQueue = document.querySelector("#radioQueue");
 const obsRadioTitle = document.querySelector("#obsRadioTitle");
 const obsRadioRequester = document.querySelector("#obsRadioRequester");
 const obsRadioList = document.querySelector("#obsRadioList");
+const obsRadioAudio = document.querySelector("#obsRadioAudio");
 const productGrid = document.querySelector("#productGrid");
 const cartCount = document.querySelector("#cartCount");
 const emptyCart = document.querySelector("#emptyCart");
@@ -465,6 +466,10 @@ function stopRadio() {
 
   if (radioQueuePlayer) {
     radioQueuePlayer.innerHTML = "";
+  }
+
+  if (obsRadioAudio) {
+    obsRadioAudio.innerHTML = "";
   }
 }
 
@@ -841,6 +846,14 @@ function renderObsRadio() {
 
 function renderRadioQueue({ keepPlayer = false } = {}) {
   renderObsRadio();
+
+  if (obsRadioAudio && document.body.dataset.page === "obs-radio" && !keepPlayer) {
+    queueYouTubePlayer?.destroy?.();
+    queueYouTubePlayer = null;
+    const current = currentQueue[0];
+    obsRadioAudio.innerHTML = current ? embedForUrl(current.url) : "";
+    window.setTimeout(bindQueuePlayerAutoNext, 250);
+  }
 
   if (!radioQueue || !radioQueuePlayer) {
     return;
