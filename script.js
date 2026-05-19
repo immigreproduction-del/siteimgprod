@@ -110,7 +110,7 @@ const prod1Tracks = [
   src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(srcUrl)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`,
 }));
 
-const tracks = [...prod2Tracks, ...prod1Tracks];
+let tracks = [...prod2Tracks, ...prod1Tracks];
 
 const albums = [
   {
@@ -166,6 +166,9 @@ const randomTrack = document.querySelector("#randomTrack");
 const randomButton = document.querySelector("#randomButton");
 const shuffleCover = document.querySelector("#shuffleCover");
 const shuffleCount = document.querySelector("#shuffleCount");
+const heroTrackCount = document.querySelector("#heroTrackCount");
+const heroAlbumCount = document.querySelector("#heroAlbumCount");
+const heroClipCount = document.querySelector("#heroClipCount");
 const catalogTitle = document.querySelector("#catalogTitle");
 const catalogTabs = document.querySelectorAll(".catalog-tab");
 const catalogViews = document.querySelectorAll(".catalog-view");
@@ -1206,6 +1209,55 @@ function renderCatalog() {
   trackGrid.innerHTML = sortedTracks.map((track) => trackTemplate(track)).join("");
 }
 
+function updateHeroStats() {
+  if (heroTrackCount) {
+    heroTrackCount.textContent = tracks.length.toLocaleString("fr-FR");
+  }
+  if (heroAlbumCount) {
+    heroAlbumCount.textContent = albums.length.toLocaleString("fr-FR");
+  }
+  if (heroClipCount) {
+    heroClipCount.textContent = String(clipSlots.length || 5);
+  }
+}
+
+function normalizeDynamicTrack(track) {
+  return {
+    ...track,
+    plays: Number(track.plays || 0),
+    date: track.date || new Date().toISOString(),
+    artwork: track.artwork || "assets/logos/logo-gold.png",
+    src: track.src || `https://w.soundcloud.com/player/?url=${encodeURIComponent(track.srcUrl)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`,
+  };
+}
+
+function rerenderMusicSurface() {
+  currentRandomIndex = Math.min(currentRandomIndex, Math.max(tracks.length - 1, 0));
+  radioPlaylist = [];
+  radioPlaylistIndex = -1;
+  renderCatalog();
+  renderNewTracks();
+  renderRandomTrack();
+  updateHeroStats();
+}
+
+async function loadDynamicTracks() {
+  try {
+    const response = await fetch("/api/tracks", { headers: { Accept: "application/json" } });
+    if (!response.ok) {
+      throw new Error("Tracks unavailable");
+    }
+
+    const data = await response.json();
+    if (Array.isArray(data.tracks) && data.tracks.length) {
+      tracks = data.tracks.map(normalizeDynamicTrack);
+      rerenderMusicSurface();
+    }
+  } catch (error) {
+    console.warn("Impossible de charger les titres dynamiques SoundCloud.", error);
+  }
+}
+
 function renderAlbums() {
   albumGrid.innerHTML = albums.map((album) => albumTemplate(album)).join("");
 }
@@ -1229,10 +1281,19 @@ function renderNewTracks() {
 }
 
 function renderRandomTrack() {
+  if (!tracks.length) {
+    randomTrack.innerHTML = "";
+    return;
+  }
+
   randomTrack.innerHTML = trackTemplate(tracks[currentRandomIndex], "small");
 }
 
 function pickRandomTrack() {
+  if (!tracks.length) {
+    return;
+  }
+
   shuffleCover.classList.remove("hidden");
   randomButton.classList.add("spinning");
   shuffleCover.classList.add("revealing");
@@ -2323,6 +2384,8 @@ renderCatalog();
 renderAlbums();
 renderNewTracks();
 renderRandomTrack();
+updateHeroStats();
+loadDynamicTracks();
 updatePaymentMethod();
 updatePaymentChecks();
 loadProducts();
