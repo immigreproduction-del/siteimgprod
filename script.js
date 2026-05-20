@@ -230,8 +230,11 @@ const adminScoreRefresh = document.querySelector("#adminScoreRefresh");
 const adminScoreResetAll = document.querySelector("#adminScoreResetAll");
 const adminScoreResetOne = document.querySelector("#adminScoreResetOne");
 const adminScorePseudo = document.querySelector("#adminScorePseudo");
+const adminScoreGame = document.querySelector("#adminScoreGame");
 const publicScoreboardList = document.querySelector("#publicScoreboardList");
+const publicScoreboardTitle = document.querySelector("#publicScoreboardTitle");
 const scoreboardRefresh = document.querySelector("#scoreboardRefresh");
+const gameModeTabs = document.querySelectorAll("[data-game-mode]");
 const gameBoard = document.querySelector("#gameBoard");
 const gameTarget = document.querySelector("#gameTarget");
 const gameStart = document.querySelector("#gameStart");
@@ -244,6 +247,15 @@ const gameStartSound = document.querySelector("#gameStartSound");
 const gameSniperSound = document.querySelector("#gameSniperSound");
 const gameDunkSound = document.querySelector("#gameDunkSound");
 const bonusTargets = document.querySelectorAll("[data-game-target].bonus");
+const runnerGame = document.querySelector("#runnerGame");
+const runnerCanvas = document.querySelector("#runnerCanvas");
+const runnerScore = document.querySelector("#runnerScore");
+const runnerTime = document.querySelector("#runnerTime");
+const runnerCombo = document.querySelector("#runnerCombo");
+const runnerLivesText = document.querySelector("#runnerLives");
+const runnerOverlay = document.querySelector("#runnerOverlay");
+const runnerStart = document.querySelector("#runnerStart");
+const runnerMusicPlayer = document.querySelector("#runnerMusicPlayer");
 
 function escapeHtml(value) {
   return String(value)
@@ -298,11 +310,28 @@ let gamePoints = 0;
 let gameStarting = false;
 let gameEnded = false;
 let scoreboard = [];
+let currentGameMode = "target";
+let activeScoreboardGame = "";
 let lastGameScore = 0;
 let gameBonusHits = 0;
 let gameMalusHits = 0;
 let lastGameBonusHits = 0;
 let lastGameMalusHits = 0;
+let runnerActive = false;
+let runnerEnded = false;
+let runnerAnimation = null;
+let runnerLastTime = 0;
+let runnerElapsed = 0;
+let runnerScoreValue = 0;
+let runnerComboValue = 1;
+let runnerLives = 3;
+let runnerObjects = [];
+let runnerSpawnTimer = 0;
+let runnerSpeed = 360;
+let runnerGround = 360;
+let runnerPlayer = { x: 120, y: 0, width: 52, height: 72, vy: 0, sliding: false, grounded: true };
+let runnerMusicWidget = null;
+let runnerTrack = null;
 
 function isMobilePortraitGame() {
   return window.matchMedia("(max-width: 760px) and (orientation: portrait)").matches;
@@ -404,6 +433,7 @@ function setPage(pageName) {
 
   if (nextPage !== "game") {
     stopGame();
+    stopRunnerGame();
   } else {
     window.setTimeout(refreshGameStartOverlay, 120);
   }
@@ -1471,7 +1501,8 @@ function renderPublicScoreboard() {
 
 async function loadScoreboard() {
   try {
-    const response = await fetch("/api/scoreboard", {
+    const suffix = activeScoreboardGame ? `?game=${encodeURIComponent(activeScoreboardGame)}` : "";
+    const response = await fetch(`/api/scoreboard${suffix}`, {
       headers: {
         Accept: "application/json",
       },
@@ -1499,7 +1530,7 @@ async function submitScore(pseudo, score) {
       "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: JSON.stringify({ pseudo, score }),
+    body: JSON.stringify({ pseudo, score, game: activeScoreboardGame }),
   });
 
   if (!response.ok) {
@@ -1524,6 +1555,7 @@ async function resetScoreboard(pseudo = "") {
       username: adminUsername,
       password: adminPassword,
       pseudo,
+      game: activeScoreboardGame,
     }),
   });
 
@@ -1556,6 +1588,286 @@ function renderGameOver() {
     <div class="scoreboard-list">${scoreboardRows(scoreboard)}</div>
     <button class="button secondary game-restart-button" type="button" id="gameStart">Relancer</button>
   `;
+}
+
+function setGameMode(mode) {
+  const runnerMode = mode === "runner";
+  stopGame();
+  stopRunnerGame();
+  currentGameMode = runnerMode ? "runner" : "target";
+  if (gameBoard) {
+    gameBoard.hidden = runnerMode;
+  }
+  if (runnerGame) {
+    runnerGame.hidden = !runnerMode;
+  }
+  activeScoreboardGame = runnerMode ? "runner" : "";
+  if (publicScoreboardTitle) {
+    publicScoreboardTitle.textContent = runnerMode ? "Immigré Runner Scoreboard" : "Al Marj Scoreboard";
+  }
+  if (adminScoreGame) {
+    adminScoreGame.value = activeScoreboardGame;
+  }
+  gameModeTabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.gameMode === mode));
+  if (runnerMode) {
+    window.setTimeout(() => {
+      resizeRunnerCanvas();
+      drawRunner();
+    }, 30);
+  }
+  loadScoreboard();
+}
+
+function resizeRunnerCanvas() {
+  if (!runnerCanvas) {
+    return;
+  }
+
+  const ratio = window.devicePixelRatio || 1;
+  const rect = runnerCanvas.getBoundingClientRect();
+  runnerCanvas.width = Math.max(720, Math.floor(rect.width * ratio));
+  runnerCanvas.height = Math.max(320, Math.floor(rect.height * ratio));
+  runnerGround = runnerCanvas.height * 0.78;
+}
+
+function pickRunnerMusic() {
+  if (!tracks.length || !runnerMusicPlayer) {
+    return;
+  }
+
+  runnerTrack = tracks[Math.floor(Math.random() * tracks.length)];
+  runnerMusicPlayer.addEventListener("load", () => {
+    if (!window.SC?.Widget) {
+      return;
+    }
+    runnerMusicWidget = window.SC.Widget(runnerMusicPlayer);
+    runnerMusicWidget.bind(window.SC.Widget.Events.READY, () => {
+      runnerMusicWidget.setVolume(Math.min(soundCloudVolume, 55));
+      runnerMusicWidget.play();
+    });
+  }, { once: true });
+  runnerMusicPlayer.src = runnerTrack.src.replace("auto_play=true", "auto_play=false");
+}
+
+function stopRunnerMusic() {
+  if (runnerMusicWidget) {
+    runnerMusicWidget.pause();
+  }
+  runnerMusicWidget = null;
+}
+
+function drawRunner() {
+  const ctx = runnerCanvas.getContext("2d");
+  const w = runnerCanvas.width;
+  const h = runnerCanvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#11100e";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(228,87,46,0.18)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 56) {
+    ctx.beginPath();
+    ctx.moveTo(x - (runnerElapsed * 80) % 56, 0);
+    ctx.lineTo(x - (runnerElapsed * 80) % 56, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += 56) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#ff6138";
+  ctx.fillRect(0, runnerGround + 6, w, 8);
+  const bodyGradient = ctx.createLinearGradient(runnerPlayer.x, runnerPlayer.y, runnerPlayer.x + runnerPlayer.width, runnerPlayer.y + runnerPlayer.height);
+  bodyGradient.addColorStop(0, "#ff6138");
+  bodyGradient.addColorStop(1, "#f5c66b");
+  ctx.fillStyle = bodyGradient;
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(runnerPlayer.x, runnerPlayer.y, runnerPlayer.width, runnerPlayer.height, 14);
+  } else {
+    ctx.rect(runnerPlayer.x, runnerPlayer.y, runnerPlayer.width, runnerPlayer.height);
+  }
+  ctx.fill();
+  ctx.fillStyle = "#11100e";
+  ctx.font = `900 ${Math.floor(w * 0.021)}px Arial`;
+  ctx.fillText("IP", runnerPlayer.x + runnerPlayer.width * 0.22, runnerPlayer.y + runnerPlayer.height * 0.62);
+
+  runnerObjects.forEach((item) => {
+    const itemGradient = ctx.createLinearGradient(item.x, item.y, item.x + item.width, item.y + item.height);
+    itemGradient.addColorStop(0, item.type === "bonus" ? "#36c47b" : "#e4572e");
+    itemGradient.addColorStop(1, item.type === "bonus" ? "#1c6d49" : "#8f2f1b");
+    ctx.fillStyle = itemGradient;
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(item.x, item.y, item.width, item.height, 10);
+    } else {
+      ctx.rect(item.x, item.y, item.width, item.height);
+    }
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = `800 ${Math.floor(w * 0.018)}px Arial`;
+    ctx.fillText(item.label, item.x + 8, item.y + item.height / 2 + 6);
+  });
+}
+
+function rectsHit(a, b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+function spawnRunnerObject() {
+  const bonus = Math.random() < 0.28;
+  const labels = bonus ? ["Banger", "Cloudinary", "Merch", "Radio"] : ["Quota 100%", "OBS crash", "Copyright", "Lag", "Spam chat"];
+  const height = bonus ? 42 : 58;
+  const width = bonus ? 108 : 138;
+  const low = Math.random() > 0.5;
+  runnerObjects.push({
+    type: bonus ? "bonus" : "obstacle",
+    label: labels[Math.floor(Math.random() * labels.length)],
+    x: runnerCanvas.width + 40,
+    y: low ? runnerGround - height : runnerGround - height - 44,
+    width,
+    height,
+    hit: false,
+  });
+}
+
+function updateRunner(delta) {
+  runnerElapsed += delta;
+  runnerSpawnTimer -= delta;
+  runnerSpeed = 360 + runnerElapsed * 12;
+  runnerPlayer.vy += 1600 * delta;
+  runnerPlayer.y += runnerPlayer.vy * delta;
+  const playerHeight = runnerPlayer.sliding ? 42 : 72;
+  runnerPlayer.height = playerHeight;
+  if (runnerPlayer.y + runnerPlayer.height >= runnerGround) {
+    runnerPlayer.y = runnerGround - runnerPlayer.height;
+    runnerPlayer.vy = 0;
+    runnerPlayer.grounded = true;
+  }
+
+  if (runnerSpawnTimer <= 0) {
+    spawnRunnerObject();
+    runnerSpawnTimer = Math.max(0.55, 1.35 - runnerElapsed * 0.012);
+  }
+
+  runnerObjects.forEach((item) => {
+    item.x -= runnerSpeed * delta;
+    if (!item.hit && rectsHit(runnerPlayer, item)) {
+      item.hit = true;
+      if (item.type === "bonus") {
+        runnerComboValue = Math.min(8, runnerComboValue + 1);
+        runnerScoreValue += 250 * runnerComboValue;
+      } else {
+        runnerLives -= 1;
+        runnerComboValue = 1;
+        if (runnerLives <= 0) {
+          endRunnerGame();
+        }
+      }
+    }
+  });
+  runnerObjects = runnerObjects.filter((item) => item.x + item.width > -20 && !item.hit);
+  runnerScoreValue += Math.floor(delta * 70 * runnerComboValue);
+  runnerScore.textContent = Math.floor(runnerScoreValue).toLocaleString("fr-FR");
+  runnerTime.textContent = String(Math.max(0, 60 - Math.floor(runnerElapsed)));
+  runnerCombo.textContent = `x${runnerComboValue}`;
+  if (runnerLivesText) {
+    runnerLivesText.textContent = String(runnerLives);
+  }
+  if (runnerElapsed >= 60) {
+    endRunnerGame();
+  }
+}
+
+function runnerLoop(time) {
+  if (!runnerActive) {
+    return;
+  }
+  const delta = Math.min(0.033, (time - runnerLastTime) / 1000 || 0.016);
+  runnerLastTime = time;
+  updateRunner(delta);
+  if (!runnerActive) {
+    return;
+  }
+  drawRunner();
+  runnerAnimation = window.requestAnimationFrame(runnerLoop);
+}
+
+function startRunnerGame() {
+  if (isMobilePortraitGame()) {
+    runnerOverlay.hidden = false;
+    runnerOverlay.innerHTML = `
+      <h2>Tourne ton téléphone</h2>
+      <p>Mets ton téléphone en paysage pour lancer la course.</p>
+      <button class="game-start-button" type="button" id="runnerStart">Je suis prêt</button>
+    `;
+    return;
+  }
+
+  resizeRunnerCanvas();
+  runnerActive = true;
+  runnerEnded = false;
+  runnerElapsed = 0;
+  runnerScoreValue = 0;
+  runnerComboValue = 1;
+  runnerLives = 3;
+  runnerObjects = [];
+  runnerSpawnTimer = 0.8;
+  runnerPlayer = { x: runnerCanvas.width * 0.12, y: runnerGround - 72, width: 52, height: 72, vy: 0, sliding: false, grounded: true };
+  runnerOverlay.hidden = true;
+  runnerScore.textContent = "0";
+  runnerTime.textContent = "60";
+  runnerCombo.textContent = "x1";
+  if (runnerLivesText) {
+    runnerLivesText.textContent = "3";
+  }
+  pickRunnerMusic();
+  runnerLastTime = performance.now();
+  runnerAnimation = window.requestAnimationFrame(runnerLoop);
+}
+
+function stopRunnerGame() {
+  runnerActive = false;
+  if (runnerAnimation) {
+    window.cancelAnimationFrame(runnerAnimation);
+    runnerAnimation = null;
+  }
+  stopRunnerMusic();
+}
+
+function endRunnerGame() {
+  if (!runnerActive) {
+    return;
+  }
+  const finalScore = Math.floor(runnerScoreValue);
+  stopRunnerGame();
+  runnerEnded = true;
+  activeScoreboardGame = "runner";
+  loadScoreboard().then(() => {
+    const previous = scoreboard.find((entry) => entry.pseudo.toLowerCase() === (localStorage.getItem("immigre-score-pseudo") || "").toLowerCase());
+    runnerOverlay.hidden = false;
+    runnerOverlay.innerHTML = `
+      <h2>${finalScore.toLocaleString("fr-FR")} points</h2>
+      <p>${runnerTrack ? `Course sur ${escapeHtml(runnerTrack.title)}` : "Course terminée."}</p>
+      <form class="score-submit-form" id="scoreSubmitForm">
+        <input id="scorePseudo" type="text" maxlength="24" placeholder="Pseudo" value="${escapeHtml(localStorage.getItem("immigre-score-pseudo") || "")}" required />
+        <button class="game-start-button" type="submit" data-runner-score="${finalScore}">Envoyer le score</button>
+      </form>
+      <p class="score-submit-note">${previous ? `Ton meilleur score actuel : ${previous.score}` : "Premier score avec ce pseudo."}</p>
+      <button class="button secondary game-restart-button" type="button" id="runnerStart">Relancer</button>
+    `;
+  });
+}
+
+function runnerJump() {
+  if (!runnerActive || !runnerPlayer.grounded) {
+    return;
+  }
+  runnerPlayer.vy = -720;
+  runnerPlayer.grounded = false;
 }
 
 function playGameSound(audio) {
@@ -1756,7 +2068,33 @@ function toggleGameFullscreen() {
 }
 
 function refreshGameStartOverlay() {
-  if (document.body.dataset.page !== "game" || gameActive || gameStarting || gameEnded) {
+  if (document.body.dataset.page !== "game") {
+    return;
+  }
+
+  if (currentGameMode === "runner") {
+    if (runnerActive || runnerEnded) {
+      return;
+    }
+
+    runnerOverlay.hidden = false;
+    runnerOverlay.innerHTML = isMobilePortraitGame()
+      ? `
+        <h2>Tourne ton téléphone</h2>
+        <p>Mets ton téléphone en paysage pour lancer la course.</p>
+        <button class="game-start-button" type="button" id="runnerStart">Je suis prêt</button>
+      `
+      : `
+        <h2>Immigré Runner</h2>
+        <p>Saute les galères, glisse sous les dramas, ramasse la hype.</p>
+        <button class="game-start-button" type="button" id="runnerStart">Lancer la course</button>
+      `;
+    resizeRunnerCanvas();
+    drawRunner();
+    return;
+  }
+
+  if (gameActive || gameStarting || gameEnded) {
     return;
   }
 
@@ -1930,6 +2268,50 @@ radioRequestForm?.addEventListener("submit", async (event) => {
 radioQueueActivate?.addEventListener("click", activateRadioQueue);
 radioQueueNext?.addEventListener("click", skipRadioRequest);
 
+gameModeTabs.forEach((tab) => {
+  tab.addEventListener("click", () => setGameMode(tab.dataset.gameMode));
+});
+
+runnerStart?.addEventListener("click", startRunnerGame);
+
+window.addEventListener("keydown", (event) => {
+  if (!runnerActive || document.body.dataset.page !== "game") {
+    return;
+  }
+
+  if (event.code === "Space" || event.code === "ArrowUp") {
+    event.preventDefault();
+    runnerJump();
+  }
+
+  if (event.code === "ArrowDown") {
+    event.preventDefault();
+    runnerPlayer.sliding = true;
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  if (event.code === "ArrowDown") {
+    runnerPlayer.sliding = false;
+  }
+});
+
+let runnerTouchStartY = 0;
+runnerCanvas?.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  runnerTouchStartY = event.clientY;
+  runnerJump();
+});
+runnerCanvas?.addEventListener("pointerup", (event) => {
+  event.preventDefault();
+  if (event.clientY - runnerTouchStartY > 28) {
+    runnerPlayer.sliding = true;
+    window.setTimeout(() => {
+      runnerPlayer.sliding = false;
+    }, 450);
+  }
+});
+
 productGrid.addEventListener("click", (event) => {
   if (!event.target.matches(".fake-buy")) {
     return;
@@ -2091,6 +2473,11 @@ adminScoreRefresh.addEventListener("click", () => {
   loadScoreboard();
 });
 
+adminScoreGame?.addEventListener("change", () => {
+  activeScoreboardGame = adminScoreGame.value;
+  loadScoreboard();
+});
+
 scoreboardRefresh.addEventListener("click", () => {
   loadScoreboard();
 });
@@ -2158,6 +2545,11 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  if (event.target.closest("#runnerStart")) {
+    startRunnerGame();
+    return;
+  }
+
   if (event.target.closest("#gameFullscreen")) {
     toggleGameFullscreen();
     return;
@@ -2217,15 +2609,18 @@ document.addEventListener("submit", async (event) => {
   const pseudoInput = event.target.querySelector("#scorePseudo");
   const submitButton = event.target.querySelector("button[type='submit']");
   const pseudo = pseudoInput.value.trim();
+  const runnerScoreValue = Number(submitButton.dataset.runnerScore || 0);
+  const scoreToSubmit = runnerScoreValue || lastGameScore;
+  const isRunnerScore = Boolean(runnerScoreValue);
 
   submitButton.disabled = true;
   submitButton.textContent = "Envoi...";
 
   try {
-    const result = await submitScore(pseudo, lastGameScore);
+    activeScoreboardGame = isRunnerScore ? "runner" : "";
+    const result = await submitScore(pseudo, scoreToSubmit);
     localStorage.setItem("immigre-score-pseudo", pseudo);
-    renderGameOver();
-    const note = gameOverlay.querySelector(".score-submit-note");
+    const note = event.target.closest(".game-overlay, .runner-overlay")?.querySelector(".score-submit-note");
     if (note) {
       note.textContent = result.accepted
         ? "Score enregistré."
@@ -2234,11 +2629,14 @@ document.addEventListener("submit", async (event) => {
   } catch {
     submitButton.disabled = false;
     submitButton.textContent = "Envoyer le score";
-    const note = gameOverlay.querySelector(".score-submit-note");
+    const note = event.target.closest(".game-overlay, .runner-overlay")?.querySelector(".score-submit-note");
     if (note) {
       note.textContent = "Impossible d'envoyer le score pour le moment.";
     }
+    return;
   }
+
+  submitButton.textContent = "Score envoyé";
 });
 
 emptyCart.addEventListener("click", () => {
@@ -2360,6 +2758,15 @@ window.addEventListener("popstate", () => {
 
 function handleGameOrientationChange() {
   window.setTimeout(() => {
+    if (currentGameMode === "runner") {
+      if (runnerActive && isMobilePortraitGame()) {
+        stopRunnerGame();
+        runnerEnded = false;
+      }
+      refreshGameStartOverlay();
+      return;
+    }
+
     if (gameEnded) {
       return;
     }

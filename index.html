@@ -342,6 +342,10 @@
             <p class="eyebrow">Mini-jeu</p>
             <h1>Al Marj Target</h1>
           </div>
+          <div class="game-mode-tabs" aria-label="Choix du mini-jeu">
+            <button class="catalog-tab active" type="button" data-game-mode="target">Al Marj Target</button>
+            <button class="catalog-tab" type="button" data-game-mode="runner">Immigré Runner</button>
+          </div>
           <div class="game-board" id="gameBoard" aria-label="Mini-jeu de cible">
             <img class="game-map" src="assets/minigame/al-marj.jpg" alt="Map Al Marj" draggable="false" />
             <div class="game-hud">
@@ -367,11 +371,29 @@
           <audio id="gameStartSound" src="assets/minigame/ouibiensur.wav" preload="auto"></audio>
           <audio id="gameSniperSound" src="assets/minigame/sniper.mp3" preload="auto"></audio>
           <audio id="gameDunkSound" src="assets/minigame/dunkenchun.mp3" preload="auto"></audio>
+          <section class="runner-game" id="runnerGame" hidden>
+            <div class="runner-stage">
+              <canvas id="runnerCanvas" width="1100" height="460" aria-label="Immigré Runner"></canvas>
+              <div class="runner-hud">
+                <div><span>Score</span><strong id="runnerScore">0</strong></div>
+                <div><span>Temps</span><strong id="runnerTime">60</strong></div>
+                <div><span>Combo</span><strong id="runnerCombo">x1</strong></div>
+                <div><span>Vies</span><strong id="runnerLives">3</strong></div>
+              </div>
+              <div class="runner-overlay" id="runnerOverlay">
+                <h2>Immigré Runner</h2>
+                <p>Saute les galères, glisse sous les dramas, ramasse la hype.</p>
+                <button class="game-start-button" type="button" id="runnerStart">Lancer la course</button>
+              </div>
+            </div>
+            <iframe class="radio-player radio-hidden-player" id="runnerMusicPlayer" title="Musique Immigré Runner" scrolling="no" frameborder="no" allow="autoplay"></iframe>
+            <p class="runner-help">PC: espace pour sauter, flèche bas pour glisser. Mobile: tap pour sauter, swipe bas pour glisser.</p>
+          </section>
           <section class="public-scoreboard">
             <div class="section-title-row">
               <div>
                 <p class="eyebrow">Classement</p>
-                <h2>Al Marj Scoreboard</h2>
+                <h2 id="publicScoreboardTitle">Al Marj Scoreboard</h2>
               </div>
               <button class="button secondary" type="button" id="scoreboardRefresh">Rafraîchir</button>
             </div>
@@ -674,6 +696,12 @@
               </div>
             </div>
             <div class="admin-score-reset">
+              <label>Jeu
+                <select id="adminScoreGame">
+                  <option value="">Al Marj Target</option>
+                  <option value="runner">Immigré Runner</option>
+                </select>
+              </label>
               <label>Pseudo à reset<input id="adminScorePseudo" type="text" placeholder="Pseudo" /></label>
               <button class="button secondary" type="button" id="adminScoreResetOne">Reset pseudo</button>
             </div>
