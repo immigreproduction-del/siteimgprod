@@ -1269,7 +1269,7 @@ function renderNewTracks() {
   if (newest.length === 0) {
     newTracksGrid.innerHTML = `
       <article class="empty-state">
-        <p class="eyebrow">Immigré Production 2</p>
+        <p class="eyebrow">Immigré Production 3</p>
         <h3>En attente des prochains uploads</h3>
         <p>Les nouveautés apparaîtront ici dès qu'on ajoute les titres du compte actif.</p>
       </article>
