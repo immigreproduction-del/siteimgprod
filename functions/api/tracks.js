@@ -2,7 +2,7 @@ const TRACKS_KEY = "soundcloud-tracks-cache";
 const CACHE_TTL = 120;
 
 const ACCOUNTS = [
-  { permalink: "immigre-production-3", account: "Immigre Production 3", accountNumber: 3, tag: "prod-3", activeUploadAccount: true },
+  { permalink: "immigreproduction3", account: "Immigre Production 3", accountNumber: 3, tag: "prod-3", activeUploadAccount: true },
   { permalink: "immigreproduction2", account: "Immigré Production 2", accountNumber: 2, tag: "prod-2", activeUploadAccount: false },
   { permalink: "immigreproduction", account: "Immigré Production", accountNumber: 1, tag: "prod-1", activeUploadAccount: false },
 ];
