@@ -288,6 +288,7 @@ let radioQueuePoll = null;
 let radioQueueActive = false;
 let queueYouTubePlayer = null;
 let queueYouTubeApiReady = null;
+let queueSoundCloudEndTimer = null;
 const queueTitleCache = new Map();
 let gameActive = false;
 let gameTimer = null;
@@ -441,12 +442,38 @@ function hydrateIframes(selector) {
   document.querySelectorAll(selector).forEach((iframe) => hydrateIframe(iframe));
 }
 
-function setSoundCloudWidgetVolume(iframe) {
-  if (!window.SC?.Widget || !iframe?.getAttribute("src")) {
+function ensureSoundCloudScript() {
+  if (window.SC?.Widget || document.querySelector("script[src='https://w.soundcloud.com/player/api.js']")) {
     return;
   }
 
-  window.SC.Widget(iframe).setVolume(soundCloudVolume);
+  const script = document.createElement("script");
+  script.src = "https://w.soundcloud.com/player/api.js";
+  document.head.append(script);
+}
+
+function withSoundCloudWidget(callback, attempt = 0) {
+  if (window.SC?.Widget) {
+    callback();
+    return;
+  }
+
+  ensureSoundCloudScript();
+  if (attempt >= 40) {
+    return;
+  }
+
+  window.setTimeout(() => withSoundCloudWidget(callback, attempt + 1), 250);
+}
+
+function setSoundCloudWidgetVolume(iframe) {
+  if (!iframe?.getAttribute("src")) {
+    return;
+  }
+
+  withSoundCloudWidget(() => {
+    window.SC.Widget(iframe).setVolume(soundCloudVolume);
+  });
 }
 
 function applySoundCloudVolume() {
@@ -479,6 +506,10 @@ function stopRadio() {
   }
 
   stopRadioEndWatcher();
+  stopQueueSoundCloudEndWatcher();
+  if (radioRandomPlayer) {
+    radioRandomPlayer.src = "about:blank";
+  }
   queueYouTubePlayer?.destroy?.();
   queueYouTubePlayer = null;
   radioIsPlaying = false;
@@ -612,26 +643,23 @@ function toggleRadioPlayback() {
     return;
   }
 
-  if (!window.SC?.Widget) {
-    startRadioShuffle();
-    return;
-  }
-
-  const widget = window.SC.Widget(radioRandomPlayer);
-  widget.isPaused((isPaused) => {
-    if (isPaused) {
-      widget.setVolume(soundCloudVolume);
-      window.setTimeout(() => {
+  withSoundCloudWidget(() => {
+    const widget = window.SC.Widget(radioRandomPlayer);
+    widget.isPaused((isPaused) => {
+      if (isPaused) {
         widget.setVolume(soundCloudVolume);
-        widget.play();
-      }, 80);
-      radioIsPlaying = true;
-    } else {
-      widget.pause();
-      radioIsPlaying = false;
-    }
+        window.setTimeout(() => {
+          widget.setVolume(soundCloudVolume);
+          widget.play();
+        }, 80);
+        radioIsPlaying = true;
+      } else {
+        widget.pause();
+        radioIsPlaying = false;
+      }
 
-    updateRadioPlayButton();
+      updateRadioPlayButton();
+    });
   });
 }
 
@@ -648,43 +676,114 @@ function playPreviousRadioTrack() {
 }
 
 function bindRadioAutoNext() {
-  if (!window.SC?.Widget || !radioRandomPlayer?.getAttribute("src")) {
+  if (!radioRandomPlayer?.getAttribute("src")) {
     return;
   }
 
-  const widget = window.SC.Widget(radioRandomPlayer);
-  const advanceRadio = () => {
-    if (radioAdvanceLocked) {
-      return;
-    }
+  withSoundCloudWidget(() => {
+    const widget = window.SC.Widget(radioRandomPlayer);
+    const advanceRadio = () => {
+      if (radioAdvanceLocked) {
+        return;
+      }
 
-    radioAdvanceLocked = true;
-    playNextRadioTrack();
-  };
+      radioAdvanceLocked = true;
+      playNextRadioTrack();
+    };
 
-  widget.unbind(window.SC.Widget.Events.FINISH);
-  widget.unbind(window.SC.Widget.Events.PLAY_PROGRESS);
-  widget.bind(window.SC.Widget.Events.FINISH, advanceRadio);
-  widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (progress) => {
-    if (progress?.relativePosition >= 0.995) {
-      advanceRadio();
-    }
-  });
-  widget.bind(window.SC.Widget.Events.PLAY, () => {
-    radioIsPlaying = true;
-    updateRadioPlayButton();
-  });
-  widget.bind(window.SC.Widget.Events.PAUSE, () => {
-    radioIsPlaying = false;
-    updateRadioPlayButton();
-  });
-  widget.bind(window.SC.Widget.Events.READY, () => {
-    widget.setVolume(soundCloudVolume);
-    window.setTimeout(() => {
+    widget.unbind(window.SC.Widget.Events.FINISH);
+    widget.unbind(window.SC.Widget.Events.PLAY_PROGRESS);
+    widget.bind(window.SC.Widget.Events.FINISH, advanceRadio);
+    widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (progress) => {
+      if (progress?.relativePosition >= 0.995) {
+        advanceRadio();
+      }
+    });
+    widget.bind(window.SC.Widget.Events.PLAY, () => {
+      radioIsPlaying = true;
+      updateRadioPlayButton();
+    });
+    widget.bind(window.SC.Widget.Events.PAUSE, () => {
+      radioIsPlaying = false;
+      updateRadioPlayButton();
+    });
+    const startPlaybackAndWatcher = () => {
       widget.setVolume(soundCloudVolume);
-      widget.play();
-      startRadioEndWatcher(widget, advanceRadio);
-    }, 250);
+      window.setTimeout(() => {
+        widget.setVolume(soundCloudVolume);
+        widget.play();
+        startRadioEndWatcher(widget, advanceRadio);
+      }, 250);
+    };
+
+    widget.bind(window.SC.Widget.Events.READY, startPlaybackAndWatcher);
+    window.setTimeout(startPlaybackAndWatcher, 450);
+  });
+}
+
+function stopQueueSoundCloudEndWatcher() {
+  if (queueSoundCloudEndTimer) {
+    window.clearInterval(queueSoundCloudEndTimer);
+    queueSoundCloudEndTimer = null;
+  }
+}
+
+function startQueueSoundCloudEndWatcher(widget, advanceQueue) {
+  stopQueueSoundCloudEndWatcher();
+  queueSoundCloudEndTimer = window.setInterval(() => {
+    widget.getDuration((duration) => {
+      if (!duration) {
+        return;
+      }
+
+      widget.getPosition((position) => {
+        if (duration - position <= 900) {
+          advanceQueue();
+        }
+      });
+    });
+  }, 1000);
+}
+
+function startQueueSoundCloudPlayback(widget, advanceQueue) {
+  widget.setVolume(soundCloudVolume);
+  widget.play();
+  startQueueSoundCloudEndWatcher(widget, advanceQueue);
+  window.setTimeout(() => {
+    widget.setVolume(soundCloudVolume);
+    widget.play();
+    startQueueSoundCloudEndWatcher(widget, advanceQueue);
+  }, 650);
+  window.setTimeout(() => {
+    widget.setVolume(soundCloudVolume);
+    widget.play();
+    startQueueSoundCloudEndWatcher(widget, advanceQueue);
+  }, 1500);
+}
+
+function bindQueueSoundCloudAutoNext(soundCloudPlayer) {
+  if (!soundCloudPlayer) {
+    return;
+  }
+
+  withSoundCloudWidget(() => {
+    const widget = window.SC.Widget(soundCloudPlayer);
+    let queueAdvanceLocked = false;
+    const advanceQueue = () => {
+      if (queueAdvanceLocked) {
+        return;
+      }
+      queueAdvanceLocked = true;
+      stopQueueSoundCloudEndWatcher();
+      skipRadioRequest();
+    };
+
+    widget.unbind(window.SC.Widget.Events.FINISH);
+    widget.bind(window.SC.Widget.Events.FINISH, advanceQueue);
+    widget.bind(window.SC.Widget.Events.READY, () => {
+      startQueueSoundCloudPlayback(widget, advanceQueue);
+    });
+    window.setTimeout(() => startQueueSoundCloudPlayback(widget, advanceQueue), 450);
   });
 }
 
@@ -827,16 +926,7 @@ async function bindQueueYouTubeAutoNext() {
 
 function bindQueuePlayerAutoNext() {
   const soundCloudPlayer = document.querySelector("#radioQueueSoundCloudPlayer");
-  if (window.SC?.Widget && soundCloudPlayer) {
-    const widget = window.SC.Widget(soundCloudPlayer);
-    widget.bind(window.SC.Widget.Events.FINISH, skipRadioRequest);
-    widget.bind(window.SC.Widget.Events.READY, () => {
-      widget.play();
-      window.setTimeout(() => widget.play(), 650);
-      window.setTimeout(() => widget.play(), 1500);
-    });
-  }
-
+  bindQueueSoundCloudAutoNext(soundCloudPlayer);
   bindQueueYouTubeAutoNext();
 }
 
@@ -938,6 +1028,7 @@ function renderRadioQueue({ keepPlayer = false } = {}) {
 
   const current = currentQueue[0];
   if (!keepPlayer) {
+    stopQueueSoundCloudEndWatcher();
     queueYouTubePlayer?.destroy?.();
     queueYouTubePlayer = null;
     radioQueuePlayer.innerHTML = current && radioQueueActive
