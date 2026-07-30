@@ -1209,9 +1209,9 @@ function renderCatalog() {
   trackGrid.innerHTML = sortedTracks.map((track) => trackTemplate(track)).join("");
 }
 
-function updateHeroStats() {
+function updateHeroStats(loading = false) {
   if (heroTrackCount) {
-    heroTrackCount.textContent = tracks.length.toLocaleString("fr-FR");
+    heroTrackCount.textContent = loading ? "..." : tracks.length.toLocaleString("fr-FR");
   }
   if (heroAlbumCount) {
     heroAlbumCount.textContent = albums.length.toLocaleString("fr-FR");
@@ -1241,9 +1241,13 @@ function rerenderMusicSurface() {
   updateHeroStats();
 }
 
-async function loadDynamicTracks() {
+async function loadDynamicTracks({ forceRefresh = false } = {}) {
   try {
-    const response = await fetch("/api/tracks", { headers: { Accept: "application/json" } });
+    const endpoint = forceRefresh ? "/api/tracks?refresh=1" : "/api/tracks";
+    const response = await fetch(endpoint, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
     if (!response.ok) {
       throw new Error("Tracks unavailable");
     }
@@ -2384,8 +2388,10 @@ renderCatalog();
 renderAlbums();
 renderNewTracks();
 renderRandomTrack();
-updateHeroStats();
-loadDynamicTracks();
+updateHeroStats(true);
+loadDynamicTracks({ forceRefresh: true }).catch(() => {
+  updateHeroStats();
+});
 updatePaymentMethod();
 updatePaymentChecks();
 loadProducts();
