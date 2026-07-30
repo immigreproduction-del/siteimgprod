@@ -1418,6 +1418,12 @@ body[data-page="obs-radio"] .cart-panel {
   font-size: 1rem;
 }
 
+.global-player-button.is-active {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 14%, transparent);
+}
+
 .global-player-progress {
   width: 100%;
   gap: 8px;
