@@ -36,6 +36,7 @@
   activeUploadAccount: true,
   date,
   plays,
+  srcUrl,
   artwork,
   src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(srcUrl)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`,
 }));
@@ -104,6 +105,7 @@ const prod1Tracks = [
   activeUploadAccount: false,
   date,
   plays,
+  srcUrl,
   artwork,
   src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(srcUrl)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`,
 }));
@@ -176,6 +178,7 @@ const globalPlayerProgress = document.querySelector("#globalPlayerProgress");
 const globalPlayerCurrentTime = document.querySelector("#globalPlayerCurrentTime");
 const globalPlayerDuration = document.querySelector("#globalPlayerDuration");
 const globalPlayerVolume = document.querySelector("#globalPlayerVolume");
+const globalPlayerIframe = document.querySelector("#globalPlayerIframe");
 const heroTrackCount = document.querySelector("#heroTrackCount");
 const heroAlbumCount = document.querySelector("#heroAlbumCount");
 const heroClipCount = document.querySelector("#heroClipCount");
@@ -285,6 +288,14 @@ let activeTrackWidgetHandlers = null;
 let globalPlayerDurationSeconds = 0;
 let globalPlayerShuffleEnabled = false;
 let globalPlayerRepeatEnabled = false;
+let globalPlayerWidget = null;
+let globalPlayerWidgetReady = false;
+let globalPlayerReadyHandler = null;
+let pendingGlobalTrackRequest = null;
+let globalPlayerRequestId = 0;
+let globalPlayerIsPlaying = false;
+let globalPlayerLoadTimer = null;
+let globalPlayerLoadToken = 0;
 let activeClipSlot = null;
 let clipObserver = null;
 let clipTitleTimer = null;
@@ -496,6 +507,9 @@ function applySoundCloudVolume() {
   });
 
   document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src], #radioRandomPlayer[src]").forEach(setSoundCloudWidgetVolume);
+  if (globalPlayerWidget && globalPlayerWidgetReady) {
+    globalPlayerWidget.setVolume(soundCloudVolume);
+  }
   localStorage.setItem("immigre-radio-volume", String(soundCloudVolume));
 }
 
@@ -516,6 +530,7 @@ function soundCloudTimeToSeconds(value) {
 }
 
 function setGlobalPlayerPlaying(isPlaying) {
+  globalPlayerIsPlaying = isPlaying;
   if (!globalPlayerToggle) {
     return;
   }
@@ -588,11 +603,6 @@ function bindGlobalTrackWidget(widget) {
   widget.bind(events.FINISH, handlers.finish);
   activeTrackWidget = widget;
   activeTrackWidgetHandlers = handlers;
-  widget.getDuration((duration) => {
-    if (activeTrackWidget === widget) {
-      updateGlobalPlayerProgress(0, soundCloudTimeToSeconds(duration));
-    }
-  });
 }
 
 function showGlobalPlayer(track) {
@@ -610,13 +620,19 @@ function showGlobalPlayer(track) {
     globalPlayerCurrentTime.textContent = "0:00";
     globalPlayerDuration.textContent = "0:00";
     globalPlayerDurationSeconds = 0;
+    setGlobalPlayerPlaying(false);
   }
   globalMusicPlayer.hidden = false;
 }
 
 function hideGlobalPlayer() {
+  clearGlobalPlayerLoadTimer();
+  pendingGlobalTrackRequest = null;
+  globalPlayerRequestId += 1;
+  globalPlayerLoadToken += 1;
   unbindActiveTrackWidget();
   activeTrack = null;
+  setGlobalPlayerPlaying(false);
   globalPlayerDurationSeconds = 0;
   if (globalMusicPlayer) {
     globalMusicPlayer.hidden = true;
@@ -658,6 +674,9 @@ function playRandomCatalogTrack() {
 }
 
 function stopAllMusic() {
+  if (globalPlayerWidget && globalPlayerWidgetReady) {
+    globalPlayerWidget.pause();
+  }
   if (window.SC?.Widget) {
     document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach((iframe) => {
       window.SC.Widget(iframe).pause();
@@ -1358,7 +1377,6 @@ function trackTemplate(track, mode = "full") {
   const account = escapeHtml(track.account);
   const tag = escapeHtml(track.tag);
   const artwork = escapeHtml(track.artwork);
-  const playerSrc = escapeHtml(track.src.replace("auto_play=false", "auto_play=true"));
 
   return `
     <article class="track-card ${mode === "small" ? "small-card" : ""}" data-tag="${tag}">
@@ -1373,16 +1391,6 @@ function trackTemplate(track, mode = "full") {
         </div>
         <h3>${title}</h3>
         <small>${account} / ${formatDate(track.date)}</small>
-        <iframe
-          class="mini-player"
-          data-track-player="${escapeHtml(track.id)}"
-          title="${title}"
-          scrolling="no"
-          frameborder="no"
-          allow="autoplay"
-          loading="lazy"
-          data-src="${playerSrc}">
-        </iframe>
       </div>
     </article>
   `;
@@ -1420,86 +1428,225 @@ function albumTemplate(album) {
   `;
 }
 
-function playTrackFromButton(playButton, { restart = false } = {}) {
-  const card = playButton.closest(".track-card");
-  const targetPlayer = card?.querySelector(".mini-player");
-
-  if (!targetPlayer) {
-    return;
+function getTrackSourceUrl(track) {
+  if (track?.srcUrl) {
+    return track.srcUrl;
   }
 
-  const requestId = `${Date.now()}-${Math.random()}`;
-  targetPlayer.dataset.playRequest = requestId;
-
-  if (!targetPlayer.getAttribute("src")) {
-    hydrateIframe(targetPlayer, () => startSoundCloudTrack(targetPlayer, playButton, requestId, restart));
-    return;
+  try {
+    return new URL(track.src).searchParams.get("url") || "";
+  } catch {
+    return "";
   }
-
-  startSoundCloudTrack(targetPlayer, playButton, requestId, restart);
 }
 
-function startSoundCloudTrack(targetPlayer, playButton, requestId, restart = false) {
-  const track = tracks.find((item) => item.id === playButton.dataset.playTrack);
-  showGlobalPlayer(track);
+function globalPlayerIframeSource(track) {
+  try {
+    const source = new URL(track.src);
+    source.searchParams.set("auto_play", "true");
+    source.searchParams.set("volume", String(soundCloudVolume));
+    return source.toString();
+  } catch {
+    return track.src.replace("auto_play=false", "auto_play=true");
+  }
+}
 
-  withSoundCloudWidget(() => {
-    if (targetPlayer.dataset.playRequest !== requestId) {
+function updateTrackButtonState(button, isPlaying) {
+  if (!button) {
+    return;
+  }
+  button.classList.toggle("is-playing", isPlaying);
+  button.querySelector(".play-badge")?.replaceChildren(document.createTextNode(isPlaying ? "Pause" : "Lire"));
+}
+
+function resetTrackButtonStates(except = null) {
+  document.querySelectorAll(".art-button.is-playing").forEach((button) => {
+    if (button !== except) {
+      updateTrackButtonState(button, false);
+    }
+  });
+}
+
+function queueGlobalTrackRequest(track, playButton) {
+  pendingGlobalTrackRequest = {
+    track,
+    playButton,
+    requestId: ++globalPlayerRequestId,
+  };
+  return pendingGlobalTrackRequest;
+}
+
+function clearGlobalPlayerLoadTimer() {
+  if (globalPlayerLoadTimer) {
+    window.clearTimeout(globalPlayerLoadTimer);
+    globalPlayerLoadTimer = null;
+  }
+}
+
+function syncGlobalPlayerTiming(widget, requestId, attempt = 0) {
+  if (requestId !== globalPlayerRequestId || !widget) {
+    return;
+  }
+
+  widget.getDuration((duration) => {
+    const durationSeconds = soundCloudTimeToSeconds(duration);
+    if (durationSeconds > 0) {
+      widget.getPosition((position) => {
+        if (requestId === globalPlayerRequestId) {
+          updateGlobalPlayerProgress(soundCloudTimeToSeconds(position), durationSeconds);
+        }
+      });
       return;
     }
 
-    const widget = window.SC.Widget(targetPlayer);
-    let started = false;
-    const start = () => {
-      if (started || targetPlayer.dataset.playRequest !== requestId) {
-        return;
-      }
-      const readyEvent = window.SC.Widget.Events?.READY;
-      if (readyEvent) {
-        widget.unbind?.(readyEvent, start);
-      }
-      started = true;
+    if (attempt < 12) {
+      window.setTimeout(() => syncGlobalPlayerTiming(widget, requestId, attempt + 1), 250);
+    }
+  });
+}
+
+function resetGlobalPlayerWidgetForFallback(request) {
+  if (request.requestId !== globalPlayerRequestId || !globalPlayerIframe) {
+    return;
+  }
+
+  clearGlobalPlayerLoadTimer();
+  unbindActiveTrackWidget();
+  globalPlayerLoadToken += 1;
+  globalPlayerWidget = null;
+  globalPlayerWidgetReady = false;
+  globalPlayerReadyHandler = null;
+  pendingGlobalTrackRequest = null;
+  globalPlayerIframe.src = globalPlayerIframeSource(request.track);
+  setGlobalPlayerPlaying(true);
+
+  withSoundCloudWidget(() => {
+    const widget = ensureGlobalPlayerWidget(request.track);
+    if (widget && globalPlayerWidgetReady) {
       bindGlobalTrackWidget(widget);
       widget.setVolume(soundCloudVolume);
-      widget.isPaused((isPaused) => {
-        if (!isPaused && activePlayer === targetPlayer) {
-          widget.pause();
-          setGlobalPlayerPlaying(false);
-          playButton.classList.remove("is-playing");
-          playButton.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Lire"));
-          activePlayer = null;
-          activeButton = null;
-          return;
-        }
-
-        document.querySelectorAll(".mini-player[src]").forEach((iframe) => {
-          if (iframe !== targetPlayer) {
-            window.SC.Widget(iframe).pause();
-          }
-        });
-
-        document.querySelectorAll(".art-button.is-playing").forEach((button) => {
-          button.classList.remove("is-playing");
-          button.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Lire"));
-        });
-
-        if (restart) {
-          widget.seekTo(0);
-        }
-        widget.play();
-        setGlobalPlayerPlaying(true);
-        playButton.classList.add("is-playing");
-        playButton.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Pause"));
-        activePlayer = targetPlayer;
-        activeButton = playButton;
-      });
-    };
-
-    const readyEvent = window.SC.Widget.Events?.READY;
-    if (readyEvent) {
-      widget.bind(readyEvent, start);
+      syncGlobalPlayerTiming(widget, request.requestId);
+      widget.play();
+      setGlobalPlayerPlaying(true);
     }
-    window.setTimeout(start, 350);
+  });
+}
+
+function loadGlobalTrackRequest(request) {
+  if (!globalPlayerWidget || !globalPlayerWidgetReady || pendingGlobalTrackRequest?.requestId !== request.requestId) {
+    return;
+  }
+
+  pendingGlobalTrackRequest = null;
+  const sourceUrl = getTrackSourceUrl(request.track);
+  if (!sourceUrl) {
+    setGlobalPlayerPlaying(false);
+    return;
+  }
+
+  const widget = globalPlayerWidget;
+  const loadToken = ++globalPlayerLoadToken;
+  let loadCompleted = false;
+  clearGlobalPlayerLoadTimer();
+  bindGlobalTrackWidget(widget);
+  widget.setVolume(soundCloudVolume);
+  widget.load(sourceUrl, {
+    auto_play: true,
+    hide_related: true,
+    show_comments: false,
+    show_user: true,
+    show_reposts: false,
+    show_teaser: false,
+    visual: false,
+  }, () => {
+    if (loadCompleted || loadToken !== globalPlayerLoadToken || request.requestId !== globalPlayerRequestId) {
+      return;
+    }
+
+    loadCompleted = true;
+    clearGlobalPlayerLoadTimer();
+    widget.setVolume(soundCloudVolume);
+    widget.seekTo(0);
+    syncGlobalPlayerTiming(widget, request.requestId);
+    widget.play();
+    activePlayer = globalPlayerIframe;
+    activeButton = request.playButton;
+    resetTrackButtonStates(request.playButton);
+    updateTrackButtonState(request.playButton, true);
+    setGlobalPlayerPlaying(true);
+  });
+
+  globalPlayerLoadTimer = window.setTimeout(() => {
+    if (!loadCompleted && loadToken === globalPlayerLoadToken) {
+      resetGlobalPlayerWidgetForFallback(request);
+    }
+  }, 2200);
+}
+
+function ensureGlobalPlayerWidget(track) {
+  if (!globalPlayerIframe || !window.SC?.Widget) {
+    return null;
+  }
+
+  if (!globalPlayerIframe.getAttribute("src")) {
+    globalPlayerIframe.src = globalPlayerIframeSource(track);
+  }
+
+  if (globalPlayerWidget) {
+    return globalPlayerWidget;
+  }
+
+  globalPlayerWidget = window.SC.Widget(globalPlayerIframe);
+  globalPlayerWidgetReady = false;
+  const readyEvent = window.SC.Widget.Events?.READY;
+  if (readyEvent) {
+    globalPlayerReadyHandler = () => {
+      globalPlayerWidgetReady = true;
+      globalPlayerWidget.unbind?.(readyEvent, globalPlayerReadyHandler);
+      if (pendingGlobalTrackRequest) {
+        loadGlobalTrackRequest(pendingGlobalTrackRequest);
+      } else {
+        bindGlobalTrackWidget(globalPlayerWidget);
+        globalPlayerWidget.setVolume(soundCloudVolume);
+        if (activeTrack) {
+          syncGlobalPlayerTiming(globalPlayerWidget, globalPlayerRequestId);
+          globalPlayerWidget.play();
+          setGlobalPlayerPlaying(true);
+        }
+      }
+    };
+    globalPlayerWidget.bind(readyEvent, globalPlayerReadyHandler);
+  }
+  return globalPlayerWidget;
+}
+
+function playTrackFromButton(playButton, { restart = false } = {}) {
+  const track = tracks.find((item) => item.id === playButton?.dataset.playTrack);
+  if (!track) {
+    return;
+  }
+
+  if (!restart && activeTrack?.id === track.id && activePlayer === globalPlayerIframe) {
+    toggleActiveTrackPlayback();
+    return;
+  }
+
+  showGlobalPlayer(track);
+  const request = queueGlobalTrackRequest(track, playButton);
+  activePlayer = globalPlayerIframe;
+  activeButton = playButton;
+  resetTrackButtonStates(playButton);
+  setGlobalPlayerPlaying(true);
+
+  if (!globalPlayerWidgetReady && globalPlayerIframe) {
+    globalPlayerIframe.src = globalPlayerIframeSource(track);
+  }
+
+  withSoundCloudWidget(() => {
+    const widget = ensureGlobalPlayerWidget(track);
+    if (widget && globalPlayerWidgetReady) {
+      loadGlobalTrackRequest(request);
+    }
   });
 }
 
@@ -1509,16 +1656,14 @@ function toggleActiveTrackPlayback() {
   }
 
   withSoundCloudWidget(() => {
-    const widget = window.SC.Widget(activePlayer);
-    widget.isPaused((isPaused) => {
-      if (isPaused) {
-        widget.play();
-        setGlobalPlayerPlaying(true);
-      } else {
-        widget.pause();
-        setGlobalPlayerPlaying(false);
-      }
-    });
+    const widget = globalPlayerWidget || window.SC.Widget(activePlayer);
+    if (globalPlayerIsPlaying) {
+      widget.pause();
+      setGlobalPlayerPlaying(false);
+    } else {
+      widget.play();
+      setGlobalPlayerPlaying(true);
+    }
   });
 }
 

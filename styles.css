@@ -1340,6 +1340,15 @@ body[data-page="obs-radio"] .cart-panel {
   display: none;
 }
 
+.global-player-iframe {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .global-player-track,
 .global-player-main,
 .global-player-actions,
