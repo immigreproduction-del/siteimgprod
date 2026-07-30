@@ -36,7 +36,6 @@
   activeUploadAccount: true,
   date,
   plays,
-  note: "Upload Immigré Production 2.",
   artwork,
   src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(srcUrl)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`,
 }));
@@ -105,7 +104,6 @@ const prod1Tracks = [
   activeUploadAccount: false,
   date,
   plays,
-  note: "Upload Immigré Production 1.",
   artwork,
   src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(srcUrl)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`,
 }));
@@ -491,13 +489,18 @@ function updateSoundCloudVolumeFromInput(input) {
 }
 
 function stopAllMusic() {
-  if (!window.SC?.Widget) {
-    return;
+  if (window.SC?.Widget) {
+    document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach((iframe) => {
+      window.SC.Widget(iframe).pause();
+    });
   }
 
-  document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach((iframe) => {
-    window.SC.Widget(iframe).pause();
+  document.querySelectorAll(".art-button.is-playing").forEach((button) => {
+    button.classList.remove("is-playing");
+    button.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Lire"));
   });
+  activePlayer = null;
+  activeButton = null;
 }
 
 function stopRadio() {
@@ -1181,30 +1184,35 @@ function sortTracks(items, sortMode) {
 }
 
 function trackTemplate(track, mode = "full") {
+  const title = escapeHtml(track.title);
+  const account = escapeHtml(track.account);
+  const tag = escapeHtml(track.tag);
+  const artwork = escapeHtml(track.artwork);
+  const playerSrc = escapeHtml(track.src.replace("auto_play=false", "auto_play=true"));
+
   return `
-    <article class="track-card ${mode === "small" ? "small-card" : ""}" data-tag="${track.tag}">
-      <button class="art-button" type="button" data-play-track="${track.id}" aria-label="Lire ${track.title}">
-        <img class="track-art" src="${track.artwork}" alt="Pochette ${track.title}" loading="lazy" />
+    <article class="track-card ${mode === "small" ? "small-card" : ""}" data-tag="${tag}">
+      <button class="art-button" type="button" data-play-track="${escapeHtml(track.id)}" aria-label="Lire ${title}">
+        <img class="track-art" src="${artwork}" alt="Pochette ${title}" loading="lazy" />
         <span class="play-badge">Lire</span>
       </button>
       <div class="track-body">
         <div class="track-meta">
-          <span>${track.tag}</span>
+          <span>${tag}</span>
           <span>${track.plays.toLocaleString("fr-FR")} écoutes</span>
         </div>
-        <h3>${track.title}</h3>
-        <p>${track.note}</p>
-        <small>${track.account} / ${formatDate(track.date)}</small>
+        <h3>${title}</h3>
+        <small>${account} / ${formatDate(track.date)}</small>
         <label class="soundcloud-volume">Volume<input type="range" min="0" max="100" value="${soundCloudVolume}" data-soundcloud-volume /></label>
         <iframe
           class="mini-player"
           data-track-player="${track.id}"
-          title="${track.title}"
+          title="${title}"
           scrolling="no"
           frameborder="no"
           allow="autoplay"
           loading="lazy"
-          data-src="${track.src}">
+          data-src="${playerSrc}">
         </iframe>
       </div>
     </article>
@@ -1244,10 +1252,6 @@ function albumTemplate(album) {
 }
 
 function playTrackFromButton(playButton) {
-  if (!window.SC?.Widget) {
-    return;
-  }
-
   const card = playButton.closest(".track-card");
   const targetPlayer = card?.querySelector(".mini-player");
 
@@ -1255,40 +1259,69 @@ function playTrackFromButton(playButton) {
     return;
   }
 
-  hydrateIframe(targetPlayer, () => playTrackFromButton(playButton));
+  const requestId = `${Date.now()}-${Math.random()}`;
+  targetPlayer.dataset.playRequest = requestId;
 
   if (!targetPlayer.getAttribute("src")) {
+    hydrateIframe(targetPlayer, () => startSoundCloudTrack(targetPlayer, playButton, requestId));
     return;
   }
 
-  const widget = window.SC.Widget(targetPlayer);
-  widget.setVolume(soundCloudVolume);
-  widget.isPaused((isPaused) => {
-    if (!isPaused && activePlayer === targetPlayer) {
-      widget.pause();
-      playButton.classList.remove("is-playing");
-      playButton.querySelector(".play-badge").textContent = "Lire";
-      activePlayer = null;
-      activeButton = null;
+  startSoundCloudTrack(targetPlayer, playButton, requestId);
+}
+
+function startSoundCloudTrack(targetPlayer, playButton, requestId) {
+  withSoundCloudWidget(() => {
+    if (targetPlayer.dataset.playRequest !== requestId) {
       return;
     }
 
-    document.querySelectorAll(".mini-player[src]").forEach((iframe) => {
-      if (iframe !== targetPlayer) {
-        window.SC.Widget(iframe).pause();
+    const widget = window.SC.Widget(targetPlayer);
+    let started = false;
+    const start = () => {
+      if (started || targetPlayer.dataset.playRequest !== requestId) {
+        return;
       }
-    });
+      const readyEvent = window.SC.Widget.Events?.READY;
+      if (readyEvent) {
+        widget.unbind?.(readyEvent, start);
+      }
+      started = true;
+      widget.setVolume(soundCloudVolume);
+      widget.isPaused((isPaused) => {
+        if (!isPaused && activePlayer === targetPlayer) {
+          widget.pause();
+          playButton.classList.remove("is-playing");
+          playButton.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Lire"));
+          activePlayer = null;
+          activeButton = null;
+          return;
+        }
 
-    document.querySelectorAll(".art-button.is-playing").forEach((button) => {
-      button.classList.remove("is-playing");
-      button.querySelector(".play-badge").textContent = "Lire";
-    });
+        document.querySelectorAll(".mini-player[src]").forEach((iframe) => {
+          if (iframe !== targetPlayer) {
+            window.SC.Widget(iframe).pause();
+          }
+        });
 
-    widget.play();
-    playButton.classList.add("is-playing");
-    playButton.querySelector(".play-badge").textContent = "Pause";
-    activePlayer = targetPlayer;
-    activeButton = playButton;
+        document.querySelectorAll(".art-button.is-playing").forEach((button) => {
+          button.classList.remove("is-playing");
+          button.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Lire"));
+        });
+
+        widget.play();
+        playButton.classList.add("is-playing");
+        playButton.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Pause"));
+        activePlayer = targetPlayer;
+        activeButton = playButton;
+      });
+    };
+
+    const readyEvent = window.SC.Widget.Events?.READY;
+    if (readyEvent) {
+      widget.bind(readyEvent, start);
+    }
+    window.setTimeout(start, 350);
   });
 }
 
@@ -1399,8 +1432,13 @@ function pickRandomTrack() {
   shuffleTotal += 1;
   shuffleCount.textContent = String(shuffleTotal).padStart(2, "0");
 
+  renderRandomTrack();
+  const randomPlayButton = randomTrack.querySelector("[data-play-track]");
+  if (randomPlayButton) {
+    playTrackFromButton(randomPlayButton);
+  }
+
   window.setTimeout(() => {
-    renderRandomTrack();
     shuffleCover.classList.add("hidden");
     shuffleCover.classList.remove("revealing");
     randomButton.classList.remove("spinning");

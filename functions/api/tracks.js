@@ -81,7 +81,6 @@ async function fetchAccountTracks(account) {
     activeUploadAccount: account.activeUploadAccount,
     date: track.display_date || track.created_at || new Date().toISOString(),
     plays: Number(track.playback_count || 0),
-    note: `Upload ${account.account}.`,
     artwork: artworkUrl(track.artwork_url || track.user?.avatar_url),
     srcUrl: track.permalink_url,
     src: playerUrl(track.permalink_url),
