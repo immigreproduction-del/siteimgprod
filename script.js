@@ -164,6 +164,16 @@ const randomTrack = document.querySelector("#randomTrack");
 const randomButton = document.querySelector("#randomButton");
 const shuffleCover = document.querySelector("#shuffleCover");
 const shuffleCount = document.querySelector("#shuffleCount");
+const globalMusicPlayer = document.querySelector("#globalMusicPlayer");
+const globalPlayerArtwork = document.querySelector("#globalPlayerArtwork");
+const globalPlayerTitle = document.querySelector("#globalPlayerTitle");
+const globalPlayerToggle = document.querySelector("#globalPlayerToggle");
+const globalPlayerPrevious = document.querySelector("#globalPlayerPrevious");
+const globalPlayerNext = document.querySelector("#globalPlayerNext");
+const globalPlayerProgress = document.querySelector("#globalPlayerProgress");
+const globalPlayerCurrentTime = document.querySelector("#globalPlayerCurrentTime");
+const globalPlayerDuration = document.querySelector("#globalPlayerDuration");
+const globalPlayerVolume = document.querySelector("#globalPlayerVolume");
 const heroTrackCount = document.querySelector("#heroTrackCount");
 const heroAlbumCount = document.querySelector("#heroAlbumCount");
 const heroClipCount = document.querySelector("#heroClipCount");
@@ -267,6 +277,10 @@ let currentRandomIndex = 0;
 let shuffleTotal = 0;
 let activePlayer = null;
 let activeButton = null;
+let activeTrack = null;
+let activeTrackWidget = null;
+let activeTrackWidgetHandlers = null;
+let globalPlayerDurationSeconds = 0;
 let activeClipSlot = null;
 let clipObserver = null;
 let clipTitleTimer = null;
@@ -475,7 +489,7 @@ function setSoundCloudWidgetVolume(iframe) {
 }
 
 function applySoundCloudVolume() {
-  document.querySelectorAll("[data-soundcloud-volume], #radioVolume").forEach((input) => {
+  document.querySelectorAll("[data-soundcloud-volume], #radioVolume, #globalPlayerVolume").forEach((input) => {
     input.value = String(soundCloudVolume);
   });
 
@@ -486,6 +500,117 @@ function applySoundCloudVolume() {
 function updateSoundCloudVolumeFromInput(input) {
   soundCloudVolume = Number(input.value);
   applySoundCloudVolume();
+}
+
+function formatMediaTime(seconds) {
+  const totalSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+  const minutes = Math.floor(totalSeconds / 60);
+  const remainingSeconds = String(totalSeconds % 60).padStart(2, "0");
+  return `${minutes}:${remainingSeconds}`;
+}
+
+function setGlobalPlayerPlaying(isPlaying) {
+  if (!globalPlayerToggle) {
+    return;
+  }
+
+  globalPlayerToggle.textContent = isPlaying ? "Ⅱ" : "▶";
+  globalPlayerToggle.setAttribute("aria-label", isPlaying ? "Pause" : "Lecture");
+  globalPlayerToggle.setAttribute("title", isPlaying ? "Pause" : "Lecture");
+  globalMusicPlayer?.classList.toggle("is-playing", isPlaying);
+}
+
+function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDurationSeconds) {
+  globalPlayerDurationSeconds = Number(duration) || globalPlayerDurationSeconds;
+  if (globalPlayerProgress && globalPlayerDurationSeconds > 0) {
+    globalPlayerProgress.value = String((Number(position) / globalPlayerDurationSeconds) * 100);
+  }
+  if (globalPlayerCurrentTime) {
+    globalPlayerCurrentTime.textContent = formatMediaTime(position);
+  }
+  if (globalPlayerDuration) {
+    globalPlayerDuration.textContent = formatMediaTime(globalPlayerDurationSeconds);
+  }
+}
+
+function unbindActiveTrackWidget() {
+  if (activeTrackWidget && activeTrackWidgetHandlers && window.SC?.Widget?.Events) {
+    activeTrackWidget.unbind(window.SC.Widget.Events.PLAY, activeTrackWidgetHandlers.play);
+    activeTrackWidget.unbind(window.SC.Widget.Events.PAUSE, activeTrackWidgetHandlers.pause);
+    activeTrackWidget.unbind(window.SC.Widget.Events.PLAY_PROGRESS, activeTrackWidgetHandlers.progress);
+    activeTrackWidget.unbind(window.SC.Widget.Events.FINISH, activeTrackWidgetHandlers.finish);
+  }
+  activeTrackWidget = null;
+  activeTrackWidgetHandlers = null;
+}
+
+function bindGlobalTrackWidget(widget) {
+  unbindActiveTrackWidget();
+  const events = window.SC.Widget.Events;
+  const handlers = {
+    play: () => setGlobalPlayerPlaying(true),
+    pause: () => setGlobalPlayerPlaying(false),
+    progress: (data) => updateGlobalPlayerProgress(data?.currentPosition, data?.duration),
+    finish: () => {
+      updateGlobalPlayerProgress(globalPlayerDurationSeconds, globalPlayerDurationSeconds);
+      setGlobalPlayerPlaying(false);
+    },
+  };
+
+  widget.bind(events.PLAY, handlers.play);
+  widget.bind(events.PAUSE, handlers.pause);
+  widget.bind(events.PLAY_PROGRESS, handlers.progress);
+  widget.bind(events.FINISH, handlers.finish);
+  activeTrackWidget = widget;
+  activeTrackWidgetHandlers = handlers;
+  widget.getDuration((duration) => updateGlobalPlayerProgress(0, duration));
+}
+
+function showGlobalPlayer(track) {
+  if (!globalMusicPlayer || !track) {
+    return;
+  }
+
+  activeTrack = track;
+  globalPlayerArtwork.src = track.artwork;
+  globalPlayerArtwork.alt = `Pochette ${track.title}`;
+  globalPlayerTitle.textContent = track.title;
+  globalPlayerProgress.value = "0";
+  globalPlayerCurrentTime.textContent = "0:00";
+  globalPlayerDuration.textContent = "0:00";
+  globalPlayerDurationSeconds = 0;
+  globalMusicPlayer.hidden = false;
+  setGlobalPlayerPlaying(false);
+}
+
+function hideGlobalPlayer() {
+  unbindActiveTrackWidget();
+  activeTrack = null;
+  globalPlayerDurationSeconds = 0;
+  if (globalMusicPlayer) {
+    globalMusicPlayer.hidden = true;
+  }
+}
+
+function findTrackButton(trackId) {
+  return [...document.querySelectorAll("[data-play-track]")].find((button) => button.dataset.playTrack === trackId) || null;
+}
+
+function playAdjacentTrack(direction) {
+  if (!activeTrack || !tracks.length) {
+    return;
+  }
+
+  const currentIndex = tracks.findIndex((track) => track.id === activeTrack.id);
+  if (currentIndex < 0) {
+    return;
+  }
+
+  const nextIndex = (currentIndex + direction + tracks.length) % tracks.length;
+  const nextButton = findTrackButton(tracks[nextIndex].id);
+  if (nextButton) {
+    playTrackFromButton(nextButton);
+  }
 }
 
 function stopAllMusic() {
@@ -501,6 +626,7 @@ function stopAllMusic() {
   });
   activePlayer = null;
   activeButton = null;
+  hideGlobalPlayer();
 }
 
 function stopRadio() {
@@ -1203,10 +1329,9 @@ function trackTemplate(track, mode = "full") {
         </div>
         <h3>${title}</h3>
         <small>${account} / ${formatDate(track.date)}</small>
-        <label class="soundcloud-volume">Volume<input type="range" min="0" max="100" value="${soundCloudVolume}" data-soundcloud-volume /></label>
         <iframe
           class="mini-player"
-          data-track-player="${track.id}"
+          data-track-player="${escapeHtml(track.id)}"
           title="${title}"
           scrolling="no"
           frameborder="no"
@@ -1271,6 +1396,9 @@ function playTrackFromButton(playButton) {
 }
 
 function startSoundCloudTrack(targetPlayer, playButton, requestId) {
+  const track = tracks.find((item) => item.id === playButton.dataset.playTrack);
+  showGlobalPlayer(track);
+
   withSoundCloudWidget(() => {
     if (targetPlayer.dataset.playRequest !== requestId) {
       return;
@@ -1287,10 +1415,12 @@ function startSoundCloudTrack(targetPlayer, playButton, requestId) {
         widget.unbind?.(readyEvent, start);
       }
       started = true;
+      bindGlobalTrackWidget(widget);
       widget.setVolume(soundCloudVolume);
       widget.isPaused((isPaused) => {
         if (!isPaused && activePlayer === targetPlayer) {
           widget.pause();
+          setGlobalPlayerPlaying(false);
           playButton.classList.remove("is-playing");
           playButton.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Lire"));
           activePlayer = null;
@@ -1310,6 +1440,7 @@ function startSoundCloudTrack(targetPlayer, playButton, requestId) {
         });
 
         widget.play();
+        setGlobalPlayerPlaying(true);
         playButton.classList.add("is-playing");
         playButton.querySelector(".play-badge")?.replaceChildren(document.createTextNode("Pause"));
         activePlayer = targetPlayer;
@@ -2035,6 +2166,20 @@ catalogTabs.forEach((tab) => {
 sortSelect.addEventListener("change", renderCatalog);
 randomButton.addEventListener("click", pickRandomTrack);
 shuffleCover.addEventListener("click", pickRandomTrack);
+
+globalPlayerToggle?.addEventListener("click", () => {
+  if (activeButton) {
+    playTrackFromButton(activeButton);
+  }
+});
+globalPlayerPrevious?.addEventListener("click", () => playAdjacentTrack(-1));
+globalPlayerNext?.addEventListener("click", () => playAdjacentTrack(1));
+globalPlayerProgress?.addEventListener("input", () => {
+  if (activeTrackWidget && globalPlayerDurationSeconds > 0) {
+    activeTrackWidget.seekTo((Number(globalPlayerProgress.value) / 100) * globalPlayerDurationSeconds);
+  }
+});
+globalPlayerVolume?.addEventListener("input", () => updateSoundCloudVolumeFromInput(globalPlayerVolume));
 
 radioRandomPlay?.addEventListener("click", toggleRadioPlayback);
 radioRandomPrev?.addEventListener("click", playPreviousRadioTrack);
