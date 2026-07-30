@@ -298,6 +298,7 @@ let globalPlayerLoadTimer = null;
 let globalPlayerLoadToken = 0;
 let globalPlayerFallbackPlayback = false;
 let globalPlayerVolumeTimers = [];
+let globalPlayerProgressTimer = null;
 let activeClipSlot = null;
 let clipObserver = null;
 let clipTitleTimer = null;
@@ -557,6 +558,11 @@ function soundCloudTimeToSeconds(value) {
 
 function setGlobalPlayerPlaying(isPlaying) {
   globalPlayerIsPlaying = isPlaying;
+  if (isPlaying && activeTrackWidget) {
+    startGlobalPlayerProgressWatcher(activeTrackWidget);
+  } else if (!isPlaying) {
+    stopGlobalPlayerProgressWatcher();
+  }
   if (!globalPlayerToggle) {
     return;
   }
@@ -584,7 +590,44 @@ function updateGlobalPlayerProgressFromWidget(position, duration) {
   updateGlobalPlayerProgress(soundCloudTimeToSeconds(position), soundCloudTimeToSeconds(duration));
 }
 
+function stopGlobalPlayerProgressWatcher() {
+  if (globalPlayerProgressTimer) {
+    window.clearInterval(globalPlayerProgressTimer);
+    globalPlayerProgressTimer = null;
+  }
+}
+
+function startGlobalPlayerProgressWatcher(widget) {
+  if (!widget) {
+    return;
+  }
+
+  stopGlobalPlayerProgressWatcher();
+  const requestId = globalPlayerRequestId;
+  const update = () => {
+    if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget || !globalPlayerIsPlaying) {
+      stopGlobalPlayerProgressWatcher();
+      return;
+    }
+
+    widget.getDuration((duration) => {
+      if (!duration || requestId !== globalPlayerRequestId || activeTrackWidget !== widget) {
+        return;
+      }
+      widget.getPosition((position) => {
+        if (requestId === globalPlayerRequestId && activeTrackWidget === widget) {
+          updateGlobalPlayerProgressFromWidget(position, duration);
+        }
+      });
+    });
+  };
+
+  update();
+  globalPlayerProgressTimer = window.setInterval(update, 500);
+}
+
 function unbindActiveTrackWidget() {
+  stopGlobalPlayerProgressWatcher();
   if (activeTrackWidget && activeTrackWidgetHandlers && window.SC?.Widget?.Events) {
     activeTrackWidget.unbind(window.SC.Widget.Events.PLAY, activeTrackWidgetHandlers.play);
     activeTrackWidget.unbind(window.SC.Widget.Events.PAUSE, activeTrackWidgetHandlers.pause);
@@ -604,7 +647,7 @@ function bindGlobalTrackWidget(widget) {
       setGlobalPlayerPlaying(true);
     },
     pause: () => setGlobalPlayerPlaying(false),
-    progress: (data) => updateGlobalPlayerProgressFromWidget(data?.currentPosition, data?.duration),
+    progress: (data) => updateGlobalPlayerProgressFromWidget(data?.currentPosition, data?.duration || globalPlayerDurationSeconds * 1000),
     finish: () => {
       if (activeTrackWidget !== widget) {
         return;
@@ -685,6 +728,11 @@ function playCatalogTrack(track, options = {}) {
 
 function playAdjacentTrack(direction, { restart = true } = {}) {
   if (!activeTrack || !tracks.length) {
+    return;
+  }
+
+  if (direction > 0 && globalPlayerShuffleEnabled) {
+    playRandomCatalogTrack();
     return;
   }
 
