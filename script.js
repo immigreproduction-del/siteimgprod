@@ -290,6 +290,13 @@ const themeToggle = document.querySelector("#themeToggle");
 const themeLabel = document.querySelector("#themeLabel");
 const nightModeToggle = document.querySelector("#nightModeToggle");
 const nightModeLabel = document.querySelector("#nightModeLabel");
+const nightStage = document.querySelector("#nightStage");
+const nightStageClose = document.querySelector("#nightStageClose");
+const nightStageArtwork = document.querySelector("#nightStageArtwork");
+const nightStageAccount = document.querySelector("#nightStageAccount");
+const nightStageTitle = document.querySelector("#nightStageTitle");
+const nightStageHint = document.querySelector("#nightStageHint");
+const nightConfetti = document.querySelector("#nightConfetti");
 const checkoutForm = document.querySelector("#checkoutForm");
 const paymentForm = document.querySelector("#paymentForm");
 const checkoutResult = document.querySelector("#checkoutResult");
@@ -502,12 +509,50 @@ function setNightMode(enabled) {
   const isEnabled = Boolean(enabled);
   document.documentElement.dataset.night = isEnabled ? "true" : "false";
   localStorage.setItem("immigre-night-mode", String(isEnabled));
+  document.body.classList.toggle("night-mode-open", isEnabled);
   nightModeToggle?.classList.toggle("is-active", isEnabled);
   nightModeToggle?.setAttribute("aria-pressed", String(isEnabled));
   nightModeToggle?.setAttribute("aria-label", isEnabled ? "Désactiver le mode soirée" : "Activer le mode soirée");
+  if (nightStage) {
+    nightStage.hidden = !isEnabled;
+    nightStage.setAttribute("aria-hidden", String(!isEnabled));
+  }
   if (nightModeLabel) {
     nightModeLabel.textContent = isEnabled ? "Soirée active" : "Soirée";
   }
+  if (isEnabled) {
+    setupNightConfetti();
+    if (activeTrack && globalMusicPlayer) {
+      globalMusicPlayer.hidden = false;
+      globalMusicPlayer.classList.remove("is-collapsed");
+    }
+  }
+  updateNightStage();
+}
+
+function setupNightConfetti() {
+  if (!nightConfetti || nightConfetti.childElementCount) {
+    return;
+  }
+
+  nightConfetti.innerHTML = Array.from({ length: 38 }, (_, index) => `
+    <span class="night-confetti-piece night-confetti-piece-${index % 4}" style="--confetti-x:${(index * 29) % 103}%;--confetti-delay:${(index % 13) * -0.55}s;--confetti-duration:${7 + (index % 6)}s;--confetti-tilt:${(index * 31) % 360}deg;"></span>
+  `).join("");
+}
+
+function updateNightStage(track = activeTrack) {
+  if (!nightStage) {
+    return;
+  }
+
+  const currentTrack = track || null;
+  nightStageArtwork.src = currentTrack?.artwork || "assets/logos/immigre-production-logo.png";
+  nightStageArtwork.alt = currentTrack ? `Pochette de ${currentTrack.title}` : "Logo Immigré Production";
+  nightStageAccount.textContent = currentTrack?.account || "La radio Immigré Prod";
+  nightStageTitle.textContent = currentTrack?.title || "Choisis un titre pour lancer la soirée";
+  nightStageHint.textContent = currentTrack
+    ? "Le son tourne. Le lecteur reste disponible en bas de l’écran."
+    : "La musique, les lumières et la piste sont prêtes.";
 }
 
 function listeningHistoryStorageKey() {
@@ -988,6 +1033,7 @@ function setGlobalPlayerPlaying(isPlaying) {
   globalPlayerToggle.setAttribute("aria-label", isPlaying ? "Pause" : "Lecture");
   globalPlayerToggle.setAttribute("title", isPlaying ? "Pause" : "Lecture");
   globalMusicPlayer?.classList.toggle("is-playing", isPlaying);
+  nightStage?.classList.toggle("is-playing", isPlaying);
 }
 
 function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDurationSeconds) {
@@ -1120,6 +1166,7 @@ function showGlobalPlayer(track) {
   globalPlayerArtwork.src = track.artwork;
   globalPlayerArtwork.alt = `Pochette ${track.title}`;
   globalPlayerTitle.textContent = track.title;
+  updateNightStage(track);
   if (!sameTrack) {
     globalPlayerProgress.value = "0";
     globalPlayerCurrentTime.textContent = "0:00";
@@ -1220,6 +1267,7 @@ function hideGlobalPlayer() {
   unbindActiveTrackWidget();
   activeTrack = null;
   setGlobalPlayerPlaying(false);
+  updateNightStage();
   globalPlayerDurationSeconds = 0;
   if (globalMusicPlayer) {
     globalMusicPlayer.hidden = true;
@@ -3798,6 +3846,16 @@ themeToggle.addEventListener("click", () => {
 
 nightModeToggle?.addEventListener("click", () => {
   setNightMode(document.documentElement.dataset.night !== "true");
+});
+
+nightStageClose?.addEventListener("click", () => {
+  setNightMode(false);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.documentElement.dataset.night === "true") {
+    setNightMode(false);
+  }
 });
 
 catalogTabs.forEach((tab) => {
