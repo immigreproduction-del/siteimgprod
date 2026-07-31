@@ -153,15 +153,35 @@
             </div>
 
             <section class="account-profile-panel">
-              <div class="account-profile-preview">
-                <img id="communityProfilePreview" src="assets/logos/immigre-production-logo.png" alt="Avatar du profil" />
-                <div>
-                  <p class="eyebrow">Ton profil public</p>
-                  <h2 id="communityProfileHeading">Ton profil</h2>
-                  <p>Ce profil sera visible avec tes playlists publiques.</p>
+              <div class="account-profile-cover" aria-hidden="true">
+                <span>IMMIGRÉ PRODUCTION</span>
+              </div>
+              <div class="account-profile-main">
+                <div class="account-profile-preview">
+                  <div class="account-avatar-wrap">
+                    <img id="communityProfilePreview" src="assets/logos/immigre-production-logo.png" alt="Avatar du profil" />
+                    <span class="account-avatar-status" aria-hidden="true"></span>
+                  </div>
+                  <div>
+                    <p class="eyebrow">Ton profil public</p>
+                    <h2 id="communityProfileHeading">Ton profil</h2>
+                    <p class="account-profile-handle" id="communityProfileHandle">@pseudo</p>
+                    <p id="communityProfileMemberSince">Membre depuis peu</p>
+                  </div>
+                </div>
+                <div class="account-profile-actions">
+                  <button class="button secondary" type="button" data-community-view-own-profile>Voir le profil public</button>
+                  <button class="button secondary" type="button" data-community-edit-profile>Modifier le profil</button>
                 </div>
               </div>
-              <form class="community-profile-form" id="communityProfileForm">
+              <form class="community-profile-form profile-edit-form" id="communityProfileForm" hidden>
+                <div class="profile-edit-heading">
+                  <div>
+                    <p class="eyebrow">Personnalisation</p>
+                    <h3>Modifier ton profil</h3>
+                  </div>
+                  <span>Visible par toute la kommunauté</span>
+                </div>
                 <label>Nom affiché<input id="communityProfileDisplayName" maxlength="40" placeholder="Ton pseudo public" /></label>
                 <label>Présentation<textarea id="communityProfileBio" maxlength="240" rows="3" placeholder="Quelques mots sur toi..."></textarea></label>
                 <label>Avatar<input id="communityProfileAvatar" type="file" accept="image/png,image/jpeg,image/webp" data-community-profile-avatar /></label>
@@ -174,6 +194,7 @@
               <div><strong id="communityProfilePlaylistCount">0</strong><span>Playlists</span></div>
               <div><strong id="communityProfileTrackCount">0</strong><span>Titres rangés</span></div>
               <div><strong id="communityProfileLikeCount">0</strong><span>J’aime reçus</span></div>
+              <div><strong id="communityProfileFavoriteCount">0</strong><span>Favoris</span></div>
             </div>
 
             <form class="community-create-form" id="communityCreateForm" hidden>

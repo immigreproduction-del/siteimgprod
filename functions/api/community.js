@@ -114,7 +114,7 @@ async function currentUser(request, env) {
   const tokenHash = await digest(token);
   try {
     const result = await env.IMMIGRE_DB.prepare(`
-      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url
+      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url, u.created_at
       FROM community_sessions s
       JOIN community_users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?
@@ -125,7 +125,7 @@ async function currentUser(request, env) {
       throw error;
     }
     const result = await env.IMMIGRE_DB.prepare(`
-      SELECT u.id, u.username
+      SELECT u.id, u.username, u.created_at
       FROM community_sessions s
       JOIN community_users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?
@@ -150,6 +150,7 @@ function userPayload(user) {
     displayName: user.display_name || user.username,
     bio: user.bio || "",
     avatarUrl: user.avatar_url || "",
+    createdAt: user.created_at || "",
   } : null;
 }
 
@@ -295,14 +296,14 @@ export async function onRequestGet({ request, env }) {
     const profileId = new URL(request.url).searchParams.get("userId") || "";
     let profile;
     try {
-      profile = await env.IMMIGRE_DB.prepare("SELECT id, username, display_name, bio, avatar_url FROM community_users WHERE id = ?")
+      profile = await env.IMMIGRE_DB.prepare("SELECT id, username, display_name, bio, avatar_url, created_at FROM community_users WHERE id = ?")
         .bind(profileId)
         .first();
     } catch (error) {
       if (!/display_name|no such column/i.test(String(error?.message || error))) {
         throw error;
       }
-      profile = await env.IMMIGRE_DB.prepare("SELECT id, username FROM community_users WHERE id = ?")
+      profile = await env.IMMIGRE_DB.prepare("SELECT id, username, created_at FROM community_users WHERE id = ?")
         .bind(profileId)
         .first();
     }

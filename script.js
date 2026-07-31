@@ -232,10 +232,13 @@ const communityProfileBio = document.querySelector("#communityProfileBio");
 const communityProfileAvatar = document.querySelector("#communityProfileAvatar");
 const communityProfilePreview = document.querySelector("#communityProfilePreview");
 const communityProfileHeading = document.querySelector("#communityProfileHeading");
+const communityProfileHandle = document.querySelector("#communityProfileHandle");
+const communityProfileMemberSince = document.querySelector("#communityProfileMemberSince");
 const communityProfileError = document.querySelector("#communityProfileError");
 const communityProfilePlaylistCount = document.querySelector("#communityProfilePlaylistCount");
 const communityProfileTrackCount = document.querySelector("#communityProfileTrackCount");
 const communityProfileLikeCount = document.querySelector("#communityProfileLikeCount");
+const communityProfileFavoriteCount = document.querySelector("#communityProfileFavoriteCount");
 const accountRecentTracks = document.querySelector("#accountRecentTracks");
 const accountNavButton = document.querySelector("#accountNavButton");
 const accountPageTitle = document.querySelector("#accountPageTitle");
@@ -685,6 +688,19 @@ function navigateToCommunityProfile(profileId) {
   setPage("profile");
 }
 
+async function shareCommunityProfile(profileId) {
+  const url = `${window.location.origin}/profile/${encodeURIComponent(profileId)}`;
+  const status = document.querySelector("#profileShareStatus");
+  try {
+    await navigator.clipboard.writeText(url);
+    if (status) {
+      status.textContent = "Lien du profil copié.";
+    }
+  } catch {
+    window.prompt("Copie ce lien", url);
+  }
+}
+
 function communityActionButtons(playlist) {
   return `
     <button class="community-reaction-button ${playlist.liked ? "is-active" : ""}" type="button" data-community-playlist-like="${escapeHtml(playlist.id)}" aria-label="${playlist.liked ? "Retirer le j'aime" : "Aimer la playlist"}" title="J'aime">♥ <span>${playlist.likeCount || 0}</span></button>
@@ -765,7 +781,7 @@ async function loadProfileDetail() {
     const data = await communityApi(null, `?view=profile&userId=${encodeURIComponent(activeProfileId)}`);
     const profile = data.profile;
     const playlists = Array.isArray(data.playlists) ? data.playlists : [];
-    const profileTrackCount = new Set(playlists.flatMap((playlist) => playlist.trackIds)).size;
+    const profileTrackCount = new Set(playlists.flatMap((playlist) => playlist.trackIds || [])).size;
     const profileLikeCount = playlists.reduce((total, playlist) => total + Number(playlist.likeCount || 0), 0);
     const profileFavoriteCount = playlists.reduce((total, playlist) => total + Number(playlist.favoriteCount || 0), 0);
     profileDetail.innerHTML = `
@@ -773,12 +789,16 @@ async function loadProfileDetail() {
       <section class="profile-detail">
         <div class="profile-detail-heading">
           <img src="${escapeHtml(profile.avatarUrl || communityDefaultCover)}" alt="Avatar de ${escapeHtml(profile.displayName || profile.username)}" />
-          <div><p class="eyebrow">Profil public</p><h1>${escapeHtml(profile.displayName || profile.username)}</h1><p>@${escapeHtml(profile.username)}</p><p>${escapeHtml(profile.bio || "Aucune présentation pour le moment.")}</p>
+          <div><p class="eyebrow">Profil public</p><h1>${escapeHtml(profile.displayName || profile.username)}</h1><p class="profile-detail-handle">@${escapeHtml(profile.username)}</p><p class="profile-detail-member">${profile.createdAt ? `Membre depuis ${escapeHtml(formatCommunityDate(profile.createdAt))}` : "Membre de la kommunauté"}</p><p>${escapeHtml(profile.bio || "Aucune présentation pour le moment.")}</p>
             <div class="profile-stat-grid">
               <div><strong>${playlists.length}</strong><span>Playlists</span></div>
               <div><strong>${profileTrackCount}</strong><span>Titres rangés</span></div>
               <div><strong>${profileLikeCount}</strong><span>J’aime</span></div>
               <div><strong>${profileFavoriteCount}</strong><span>Favoris</span></div>
+            </div>
+            <div class="profile-detail-actions">
+              <button class="button secondary" type="button" data-community-share-profile="${escapeHtml(profile.id)}">Partager le profil</button>
+              <span class="community-share-status" id="profileShareStatus"></span>
             </div>
           </div>
         </div>
@@ -1388,8 +1408,9 @@ function renderCommunityProfileStats() {
     return;
   }
   const ownPlaylists = communityPlaylists.filter((playlist) => playlist.ownerId === communityUser.id);
-  const trackIds = new Set(ownPlaylists.flatMap((playlist) => playlist.trackIds));
+  const trackIds = new Set(ownPlaylists.flatMap((playlist) => playlist.trackIds || []));
   const likes = ownPlaylists.reduce((total, playlist) => total + Number(playlist.likeCount || 0), 0);
+  const favorites = communityPlaylists.filter((playlist) => playlist.favorited).length;
   if (communityProfilePlaylistCount) {
     communityProfilePlaylistCount.textContent = String(ownPlaylists.length);
   }
@@ -1398,6 +1419,9 @@ function renderCommunityProfileStats() {
   }
   if (communityProfileLikeCount) {
     communityProfileLikeCount.textContent = String(likes);
+  }
+  if (communityProfileFavoriteCount) {
+    communityProfileFavoriteCount.textContent = String(favorites);
   }
 }
 
@@ -1422,6 +1446,14 @@ function renderCommunityProfileForm() {
   communityProfileBio.value = communityUser.bio || "";
   communityProfilePreview.src = communityUser.avatarUrl || communityDefaultCover;
   communityProfileHeading.textContent = communityUser.displayName || communityUser.username;
+  if (communityProfileHandle) {
+    communityProfileHandle.textContent = `@${communityUser.username}`;
+  }
+  if (communityProfileMemberSince) {
+    communityProfileMemberSince.textContent = communityUser.createdAt
+      ? `Membre depuis ${formatCommunityDate(communityUser.createdAt)}`
+      : "Membre depuis peu";
+  }
 }
 
 function renderCommunityEditor() {
@@ -1847,6 +1879,8 @@ async function saveCommunityProfile(event) {
     });
     communityUser = data.user;
     renderCommunityProfileForm();
+    communityProfileForm.hidden = true;
+    document.querySelector("[data-community-edit-profile]")?.replaceChildren(document.createTextNode("Modifier le profil"));
     communityProfileAvatar.value = "";
     communityProfileAvatar.dataset.coverValue = "";
     await loadCommunityData();
@@ -4107,6 +4141,31 @@ document.addEventListener("click", (event) => {
 
   if (event.target.closest("[data-community-back-music]")) {
     setPage("music");
+    return;
+  }
+
+  if (event.target.closest("[data-community-view-own-profile]")) {
+    if (communityUser) {
+      navigateToCommunityProfile(communityUser.id);
+    }
+    return;
+  }
+
+  const editProfileButton = event.target.closest("[data-community-edit-profile]");
+  if (editProfileButton) {
+    if (communityProfileForm) {
+      communityProfileForm.hidden = !communityProfileForm.hidden;
+      editProfileButton.textContent = communityProfileForm.hidden ? "Modifier le profil" : "Fermer l’édition";
+      if (!communityProfileForm.hidden) {
+        communityProfileDisplayName?.focus();
+      }
+    }
+    return;
+  }
+
+  const shareProfileButton = event.target.closest("[data-community-share-profile]");
+  if (shareProfileButton) {
+    shareCommunityProfile(shareProfileButton.dataset.communityShareProfile);
     return;
   }
 
