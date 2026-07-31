@@ -34,6 +34,7 @@
         <button class="nav-link" type="button" data-page="store">Store</button>
         <button class="nav-link" type="button" data-page="game">Mini-jeu</button>
         <button class="nav-link" type="button" data-page="cart">Panier</button>
+        <button class="nav-link account-nav-link" type="button" id="accountNavButton" data-page="account">Connexion</button>
       </nav>
       <div class="social-links" aria-label="Liens externes">
         <div class="social-platform">
@@ -89,6 +90,65 @@
               <span>Clips</span>
             </button>
           </div>
+        </div>
+      </section>
+
+      <section class="page-view account-page" id="accountPage" data-view="account">
+        <div class="page-shell account-shell">
+          <div class="page-heading account-page-heading">
+            <p class="eyebrow">Immigré Production</p>
+            <h1 id="accountPageTitle">Espace personnel</h1>
+            <p>Retrouve tes playlists publiques, gère-les facilement et garde ton univers musical à portée de main.</p>
+          </div>
+
+          <section class="account-why-panel">
+            <div class="account-why-mark" aria-hidden="true">IP</div>
+            <div>
+              <p class="eyebrow">Pourquoi créer un compte ?</p>
+              <h2>Ton espace, tes playlists</h2>
+              <p>Pour l’instant, ton compte te permet de créer tes propres playlists publiques. Personne ne peut les modifier à ta place, mais tout le monde peut les écouter. D’autres nouveautés arriveront bientôt.</p>
+            </div>
+          </section>
+
+          <section class="account-guest-view" id="accountGuestView">
+            <div class="account-login-card">
+              <div>
+                <p class="eyebrow">Compte communauté</p>
+                <h2>Entre dans ton espace</h2>
+                <p>Connecte-toi pour créer et organiser tes playlists, ou inscris-toi en quelques secondes.</p>
+              </div>
+              <div class="account-login-actions">
+                <button class="button primary" type="button" id="accountPageLogin">Se connecter</button>
+                <button class="button secondary" type="button" id="accountPageRegister">Créer un compte</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="account-member-view" id="accountMemberView" hidden>
+            <div class="community-user-panel account-user-panel" id="communityUserPanel">
+              <div>
+                <p class="eyebrow">Session active</p>
+                <strong id="communityCurrentUser"></strong>
+              </div>
+              <button class="button secondary" type="button" id="communityCreatePlaylist">Nouvelle playlist</button>
+              <button class="button secondary" type="button" id="communityLogout">Déconnexion</button>
+            </div>
+
+            <form class="community-create-form" id="communityCreateForm" hidden>
+              <label>Nom de la playlist<input id="communityPlaylistName" maxlength="80" placeholder="Zouille company" required /></label>
+              <button class="button primary" type="submit">Créer</button>
+            </form>
+
+            <div class="account-playlist-heading">
+              <div>
+                <p class="eyebrow">Tes playlists</p>
+                <h2>Ton espace musical</h2>
+              </div>
+              <span class="account-private-note">Publiques, mais protégées</span>
+            </div>
+            <div class="community-playlist-grid account-playlist-grid" id="accountPlaylistGrid"></div>
+            <div class="community-playlist-editor" id="communityPlaylistEditor" hidden></div>
+          </section>
         </div>
       </section>
 
@@ -176,41 +236,8 @@
               </div>
             </div>
 
-            <div class="community-auth-panel" id="communityAuthPanel" hidden>
-              <form id="communityAuthForm">
-                <div class="community-auth-heading">
-                  <div>
-                    <p class="eyebrow" id="communityAuthEyebrow">Compte communauté</p>
-                    <h3 id="communityAuthTitle">Créer un compte</h3>
-                  </div>
-                  <button class="icon-button" type="button" id="communityAuthClose" aria-label="Fermer">×</button>
-                </div>
-                <div class="form-grid">
-                  <label>Pseudo<input id="communityUsername" type="text" minlength="3" maxlength="24" autocomplete="username" required /></label>
-                  <label>Mot de passe<input id="communityPassword" type="password" minlength="10" maxlength="200" autocomplete="new-password" required /></label>
-                </div>
-                <p class="community-password-warning" id="communityPasswordWarning">Utilise un mot de passe réservé à Immigré Production. Ne réutilise pas le mot de passe d’un autre site.</p>
-                <div class="community-auth-actions">
-                  <button class="button primary" type="submit" id="communityAuthSubmit">Créer le compte</button>
-                  <button class="button secondary" type="button" id="communityAuthSwitch">J’ai déjà un compte</button>
-                </div>
-                <p class="admin-error" id="communityAuthError"></p>
-              </form>
-            </div>
-
-            <div class="community-user-panel" id="communityUserPanel" hidden>
-              <strong id="communityCurrentUser"></strong>
-              <button class="button secondary" type="button" id="communityCreatePlaylist">Nouvelle playlist</button>
-              <button class="button secondary" type="button" id="communityLogout">Déconnexion</button>
-            </div>
-
-            <form class="community-create-form" id="communityCreateForm" hidden>
-              <label>Nom de la playlist<input id="communityPlaylistName" maxlength="80" placeholder="Zouille company" required /></label>
-              <button class="button primary" type="submit">Créer</button>
-            </form>
-
             <div class="community-playlist-grid" id="communityPlaylistGrid"></div>
-            <div class="community-playlist-editor" id="communityPlaylistEditor" hidden></div>
+            <button class="community-account-link nav-button" type="button" data-page="account">Gérer mes playlists dans mon espace personnel →</button>
           </section>
 
           <section class="soundcloud-panel">
@@ -781,6 +808,45 @@
     </main>
 
     <div class="community-playlist-picker" id="communityPlaylistPicker" hidden></div>
+
+    <div class="account-welcome-modal" id="accountWelcomeModal" hidden>
+      <div class="account-modal-backdrop" data-account-modal-close></div>
+      <section class="account-modal" role="dialog" aria-modal="true" aria-labelledby="accountWelcomeTitle">
+        <button class="icon-button account-modal-close" type="button" data-account-modal-close aria-label="Fermer">×</button>
+        <div class="account-modal-intro" id="accountModalIntro">
+          <div class="account-modal-logo">IP</div>
+          <p class="eyebrow">Bienvenue sur Immigré Production</p>
+          <h2 id="accountWelcomeTitle">Crée ton espace musical</h2>
+          <p>Retrouve tes playlists publiques, construis ta sélection et partage-la avec la communauté.</p>
+          <div class="account-modal-actions">
+            <button class="button primary" type="button" id="welcomeLoginButton">Se connecter</button>
+            <button class="button secondary" type="button" id="welcomeRegisterButton">Créer un compte</button>
+          </div>
+          <p class="account-modal-footnote">Aucun e-mail demandé. Utilise un mot de passe réservé à Immigré Production.</p>
+        </div>
+        <div class="community-auth-panel account-modal-auth" id="communityAuthPanel" hidden>
+          <form id="communityAuthForm">
+            <div class="community-auth-heading">
+              <div>
+                <p class="eyebrow" id="communityAuthEyebrow">Nouveau compte</p>
+                <h3 id="communityAuthTitle">Créer un compte</h3>
+              </div>
+              <button class="icon-button" type="button" id="communityAuthClose" aria-label="Retour">←</button>
+            </div>
+            <div class="form-grid">
+              <label>Pseudo<input id="communityUsername" type="text" minlength="3" maxlength="24" autocomplete="username" required /></label>
+              <label>Mot de passe<input id="communityPassword" type="password" minlength="10" maxlength="200" autocomplete="new-password" required /></label>
+            </div>
+            <p class="community-password-warning" id="communityPasswordWarning">Utilise un mot de passe réservé à Immigré Production. Ne réutilise pas le mot de passe d’un autre site.</p>
+            <div class="community-auth-actions">
+              <button class="button primary" type="submit" id="communityAuthSubmit">Créer le compte</button>
+              <button class="button secondary" type="button" id="communityAuthSwitch">J’ai déjà un compte</button>
+            </div>
+            <p class="admin-error" id="communityAuthError"></p>
+          </form>
+        </div>
+      </section>
+    </div>
 
     <aside class="global-music-player" id="globalMusicPlayer" hidden aria-label="Lecteur musical Immigré Production">
       <div class="global-player-track">

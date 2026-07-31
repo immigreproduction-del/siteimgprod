@@ -212,8 +212,18 @@ const communityLogout = document.querySelector("#communityLogout");
 const communityCreateForm = document.querySelector("#communityCreateForm");
 const communityPlaylistName = document.querySelector("#communityPlaylistName");
 const communityPlaylistGrid = document.querySelector("#communityPlaylistGrid");
+const accountPlaylistGrid = document.querySelector("#accountPlaylistGrid");
 const communityPlaylistEditor = document.querySelector("#communityPlaylistEditor");
 const communityPlaylistPicker = document.querySelector("#communityPlaylistPicker");
+const accountNavButton = document.querySelector("#accountNavButton");
+const accountGuestView = document.querySelector("#accountGuestView");
+const accountMemberView = document.querySelector("#accountMemberView");
+const accountPageLogin = document.querySelector("#accountPageLogin");
+const accountPageRegister = document.querySelector("#accountPageRegister");
+const accountWelcomeModal = document.querySelector("#accountWelcomeModal");
+const accountModalIntro = document.querySelector("#accountModalIntro");
+const welcomeLoginButton = document.querySelector("#welcomeLoginButton");
+const welcomeRegisterButton = document.querySelector("#welcomeRegisterButton");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -934,10 +944,33 @@ function renderCommunityPlaylists() {
       <p>Par ${escapeHtml(playlist.owner)}</p>
       <div class="community-playlist-card-actions">
         <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Ajouter à la file</button>
-        ${communityUser?.id === playlist.ownerId ? `<button class="button secondary" type="button" data-community-playlist-edit="${escapeHtml(playlist.id)}">Modifier</button>` : ""}
       </div>
     </article>
   `).join("");
+}
+
+function renderAccountPlaylists() {
+  if (!accountPlaylistGrid) {
+    return;
+  }
+
+  const ownPlaylists = communityPlaylists.filter((playlist) => playlist.ownerId === communityUser?.id);
+  accountPlaylistGrid.innerHTML = ownPlaylists.length
+    ? ownPlaylists.map((playlist) => `
+      <article class="community-playlist-card">
+        <div class="community-playlist-card-topline">
+          <span>Ta playlist publique</span>
+          <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
+        </div>
+        <h3>${escapeHtml(playlist.name)}</h3>
+        <p>Visible par toute la communauté</p>
+        <div class="community-playlist-card-actions">
+          <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Écouter</button>
+          <button class="button secondary" type="button" data-community-playlist-edit="${escapeHtml(playlist.id)}">Modifier</button>
+        </div>
+      </article>
+    `).join("")
+    : `<div class="community-empty-state">Tu n’as pas encore créé de playlist.</div>`;
 }
 
 function renderCommunityEditor() {
@@ -987,6 +1020,15 @@ function updateCommunityAccountUi() {
   if (communityUserPanel) {
     communityUserPanel.hidden = !communityUser;
   }
+  if (accountGuestView) {
+    accountGuestView.hidden = Boolean(communityUser);
+  }
+  if (accountMemberView) {
+    accountMemberView.hidden = !communityUser;
+  }
+  if (accountNavButton) {
+    accountNavButton.textContent = communityUser ? "Mon espace" : "Connexion";
+  }
   if (communityCurrentUser) {
     communityCurrentUser.textContent = communityUser ? `Connecté : ${communityUser.username}` : "";
   }
@@ -995,6 +1037,7 @@ function updateCommunityAccountUi() {
     communityPlaylistEditorId = "";
     renderCommunityEditor();
   }
+  renderAccountPlaylists();
 }
 
 function showCommunityAuth(mode = "register") {
@@ -1013,7 +1056,35 @@ function showCommunityAuth(mode = "register") {
 
 function closeCommunityAuth() {
   communityAuthPanel.hidden = true;
+  accountModalIntro.hidden = false;
   communityAuthError.textContent = "";
+}
+
+function openAccountAuth(mode = "login") {
+  accountWelcomeModal.hidden = false;
+  accountModalIntro.hidden = true;
+  communityAuthPanel.hidden = false;
+  sessionStorage.setItem("immigre-account-welcome-seen", "true");
+  showCommunityAuth(mode);
+}
+
+function closeAccountWelcomeModal() {
+  accountWelcomeModal.hidden = true;
+  communityAuthPanel.hidden = true;
+  accountModalIntro.hidden = false;
+  communityAuthError.textContent = "";
+}
+
+function maybeOpenAccountWelcome() {
+  if (communityUser || sessionStorage.getItem("immigre-account-welcome-seen") === "true") {
+    return;
+  }
+  window.setTimeout(() => {
+    if (!communityUser) {
+      accountWelcomeModal.hidden = false;
+    }
+  }, 550);
+  sessionStorage.setItem("immigre-account-welcome-seen", "true");
 }
 
 async function loadCommunityData() {
@@ -1024,6 +1095,7 @@ async function loadCommunityData() {
     updateCommunityAccountUi();
     renderCommunityPlaylists();
     renderCommunityEditor();
+    maybeOpenAccountWelcome();
   } catch (error) {
     communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la communauté seront disponibles après la configuration de la base du site.</div>`;
   }
@@ -1053,7 +1125,7 @@ async function submitCommunityAuth(event) {
 async function createCommunityPlaylist(event) {
   event.preventDefault();
   if (!communityUser) {
-    showCommunityAuth("login");
+    openAccountAuth("login");
     return;
   }
 
@@ -1099,7 +1171,7 @@ function queueCommunityPlaylist(playlist) {
 
 function openCommunityPlaylistPicker(track, anchor) {
   if (!communityUser) {
-    showCommunityAuth("login");
+    openAccountAuth("login");
     return;
   }
   const ownPlaylists = communityPlaylists.filter((playlist) => playlist.ownerId === communityUser?.id);
@@ -3100,14 +3172,19 @@ contactForm.addEventListener("submit", async (event) => {
   }
 });
 
-communityLoginButton?.addEventListener("click", () => showCommunityAuth("login"));
-communityRegisterButton?.addEventListener("click", () => showCommunityAuth("register"));
+communityLoginButton?.addEventListener("click", () => openAccountAuth("login"));
+communityRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
 communityAuthClose?.addEventListener("click", closeCommunityAuth);
 communityAuthSwitch?.addEventListener("click", () => showCommunityAuth(communityAuthMode === "register" ? "login" : "register"));
 communityAuthForm?.addEventListener("submit", submitCommunityAuth);
+accountPageLogin?.addEventListener("click", () => openAccountAuth("login"));
+accountPageRegister?.addEventListener("click", () => openAccountAuth("register"));
+welcomeLoginButton?.addEventListener("click", () => openAccountAuth("login"));
+welcomeRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
+document.querySelectorAll("[data-account-modal-close]").forEach((button) => button.addEventListener("click", closeAccountWelcomeModal));
 communityCreatePlaylist?.addEventListener("click", () => {
   if (!communityUser) {
-    showCommunityAuth("login");
+    openAccountAuth("login");
     return;
   }
   communityCreateForm.hidden = !communityCreateForm.hidden;
