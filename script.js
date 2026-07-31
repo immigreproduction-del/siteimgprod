@@ -352,6 +352,33 @@ const gameStartSound = document.querySelector("#gameStartSound");
 const gameSniperSound = document.querySelector("#gameSniperSound");
 const gameDunkSound = document.querySelector("#gameDunkSound");
 const bonusTargets = document.querySelectorAll("[data-game-target].bonus");
+const kartCanvas = document.querySelector("#kartCanvas");
+const kartCanvasWrap = document.querySelector("#kartCanvasWrap");
+const kartCharacterGrid = document.querySelector("#kartCharacterGrid");
+const kartRaceOverlay = document.querySelector("#kartRaceOverlay");
+const kartStart = document.querySelector("#kartStart");
+const kartStartSide = document.querySelector("#kartStartSide");
+const kartMusicToggle = document.querySelector("#kartMusicToggle");
+const kartMusicVolume = document.querySelector("#kartMusicVolume");
+const kartRaceTheme = document.querySelector("#kartRaceTheme");
+const kartEngineSound = document.querySelector("#kartEngineSound");
+const kartBoostSound = document.querySelector("#kartBoostSound");
+const kartCrashSound = document.querySelector("#kartCrashSound");
+const kartVictorySound = document.querySelector("#kartVictorySound");
+const kartSelectedLabel = document.querySelector("#kartSelectedLabel");
+const kartAccountLabel = document.querySelector("#kartAccountLabel");
+const kartLobbyStatus = document.querySelector("#kartLobbyStatus");
+const kartLapLabel = document.querySelector("#kartLapLabel");
+const kartPosition = document.querySelector("#kartPosition");
+const kartSpeed = document.querySelector("#kartSpeed");
+const kartTime = document.querySelector("#kartTime");
+
+const kartCharacters = Array.from({ length: 12 }, (_, index) => ({
+  id: String(index + 1).padStart(2, "0"),
+  label: `Pilote ${String(index + 1).padStart(2, "0")}`,
+  src: `assets/kart/characters/kart-${String(index + 1).padStart(2, "0")}.${index === 11 ? "jpg" : "png"}`,
+  color: ["#ff6846", "#42b5ff", "#ffd166", "#8bdb69", "#c58bff", "#ff9d4d"][index % 6],
+}));
 
 function escapeHtml(value) {
   return String(value)
@@ -444,6 +471,29 @@ let gameBonusHits = 0;
 let gameMalusHits = 0;
 let lastGameBonusHits = 0;
 let lastGameMalusHits = 0;
+let kartContext = null;
+let kartMapImage = null;
+let kartSelectedCharacter = kartCharacters[0];
+let kartAnimationFrame = null;
+let kartRaceStartedAt = 0;
+let kartRaceCountdownTimer = null;
+let kartRaceActive = false;
+let kartRaceMusicEnabled = false;
+let kartKeys = new Set();
+let kartTouchKeys = new Set();
+let kartLastFrameAt = 0;
+let kartPlayer = null;
+let kartOpponents = [];
+let kartRaceElapsed = 0;
+let kartRaceLap = 0;
+let kartWaypointIndex = 0;
+
+const kartWaypoints = [
+  { x: 660, y: 640 }, { x: 930, y: 640 }, { x: 1110, y: 565 }, { x: 1080, y: 390 },
+  { x: 1190, y: 190 }, { x: 880, y: 125 }, { x: 600, y: 150 }, { x: 330, y: 130 },
+  { x: 125, y: 220 }, { x: 175, y: 390 }, { x: 115, y: 540 }, { x: 350, y: 570 },
+  { x: 520, y: 470 }, { x: 700, y: 480 }, { x: 830, y: 555 },
+];
 
 function isMobilePortraitGame() {
   return window.matchMedia("(max-width: 760px) and (orientation: portrait)").matches;
@@ -686,6 +736,13 @@ function setPage(pageName) {
     stopGame();
   } else {
     window.setTimeout(refreshGameStartOverlay, 120);
+  }
+
+  if (nextPage !== "kart") {
+    kartStopRace();
+  } else {
+    kartAccountLabel.textContent = communityUser?.displayName || communityUser?.username || "Invité";
+    kartResetScene();
   }
 
   const route = nextPage === "home"
@@ -3938,7 +3995,317 @@ function refreshGameStartOverlay() {
       <h2>Prêt ?</h2>
       <p>30 secondes pour toucher le plus de cibles possible.</p>
       <button class="game-start-button" type="button" id="gameStart">Lancer la partie</button>
-    `;
+  `;
+}
+
+function kartFormatTime(seconds) {
+  const value = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+}
+
+function kartRenderCharacterGrid() {
+  if (!kartCharacterGrid) {
+    return;
+  }
+  kartCharacterGrid.innerHTML = kartCharacters.map((character) => `
+    <button class="kart-character ${character.id === kartSelectedCharacter.id ? "selected" : ""}" type="button" data-kart-character="${character.id}" aria-label="Choisir le pilote ${character.id}">
+      <span class="kart-character-art"><img src="${character.src}" alt="" loading="lazy" /></span>
+      <span class="kart-character-number">${character.id}</span>
+    </button>
+  `).join("");
+}
+
+function kartSelectCharacter(id) {
+  const character = kartCharacters.find((item) => item.id === id);
+  if (!character || kartRaceActive) {
+    return;
+  }
+  kartSelectedCharacter = character;
+  kartSelectedLabel.textContent = character.label;
+  kartRenderCharacterGrid();
+  kartResetScene();
+}
+
+function kartRoundRect(context, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + width, y, x + width, y + height, r);
+  context.arcTo(x + width, y + height, x, y + height, r);
+  context.arcTo(x, y + height, x, y, r);
+  context.arcTo(x, y, x + width, y, r);
+  context.closePath();
+}
+
+function kartDrawVehicle(context, vehicle, image, scale = 1) {
+  context.save();
+  context.translate(vehicle.x, vehicle.y);
+  context.rotate(vehicle.angle || 0);
+  context.globalAlpha = vehicle.alpha ?? 1;
+  context.shadowColor = "rgba(0, 0, 0, 0.45)";
+  context.shadowBlur = 12;
+  context.shadowOffsetY = 7;
+  context.fillStyle = vehicle.color;
+  kartRoundRect(context, -30 * scale, -16 * scale, 60 * scale, 32 * scale, 9 * scale);
+  context.fill();
+  context.shadowColor = "transparent";
+  context.fillStyle = "#11100f";
+  kartRoundRect(context, -24 * scale, -19 * scale, 13 * scale, 7 * scale, 3 * scale);
+  context.fill();
+  kartRoundRect(context, 11 * scale, -19 * scale, 13 * scale, 7 * scale, 3 * scale);
+  context.fill();
+  kartRoundRect(context, -24 * scale, 12 * scale, 13 * scale, 7 * scale, 3 * scale);
+  context.fill();
+  kartRoundRect(context, 11 * scale, 12 * scale, 13 * scale, 7 * scale, 3 * scale);
+  context.fill();
+  context.fillStyle = "rgba(255, 255, 255, 0.78)";
+  kartRoundRect(context, 4 * scale, -11 * scale, 17 * scale, 22 * scale, 5 * scale);
+  context.fill();
+  if (image?.complete && image.naturalWidth) {
+    context.save();
+    context.beginPath();
+    context.arc(0, -1 * scale, 12 * scale, 0, Math.PI * 2);
+    context.clip();
+    context.drawImage(image, -13 * scale, -15 * scale, 26 * scale, 27 * scale);
+    context.restore();
+  }
+  context.restore();
+}
+
+function kartPointOnRoute(progress) {
+  const count = kartWaypoints.length;
+  const wrapped = ((progress % count) + count) % count;
+  const index = Math.floor(wrapped);
+  const next = kartWaypoints[(index + 1) % count];
+  const current = kartWaypoints[index];
+  const amount = wrapped - index;
+  return {
+    x: current.x + (next.x - current.x) * amount,
+    y: current.y + (next.y - current.y) * amount,
+    angle: Math.atan2(next.y - current.y, next.x - current.x),
+  };
+}
+
+function kartUpdateHud() {
+  if (!kartPosition) {
+    return;
+  }
+  const playerProgress = kartRaceLap * kartWaypoints.length + kartWaypointIndex;
+  const ahead = kartOpponents.filter((opponent) => opponent.progress > playerProgress).length;
+  kartPosition.textContent = `${ahead + 1}${ahead === 0 ? "er" : "e"}`;
+  kartSpeed.textContent = `${Math.round(Math.abs(kartPlayer?.speed || 0) * 190)} km/h`;
+  kartTime.textContent = kartFormatTime(kartRaceElapsed);
+  kartLapLabel.textContent = `Tour ${Math.min(kartRaceLap + 1, 3)} / 3`;
+}
+
+function kartDraw() {
+  if (!kartContext || !kartCanvas) {
+    return;
+  }
+  const context = kartContext;
+  context.clearRect(0, 0, kartCanvas.width, kartCanvas.height);
+  context.fillStyle = "#c87932";
+  context.fillRect(0, 0, kartCanvas.width, kartCanvas.height);
+  if (kartMapImage?.complete && kartMapImage.naturalWidth) {
+    context.drawImage(kartMapImage, 0, 0, kartCanvas.width, kartCanvas.height);
+  }
+  kartOpponents.forEach((opponent) => {
+    const point = kartPointOnRoute(opponent.progress);
+    kartDrawVehicle(context, { ...point, color: opponent.color, alpha: 0.86 }, opponent.image, 0.84);
+  });
+  if (kartPlayer) {
+    kartDrawVehicle(context, { ...kartPlayer, color: kartSelectedCharacter.color }, kartSelectedCharacter.image, 1);
+  }
+}
+
+function kartResetScene() {
+  kartPlayer = { x: 660, y: 640, angle: 0, speed: 0, boostUntil: 0 };
+  kartOpponents = [
+    { progress: 0.6, speed: 0.0028, color: "#3bb7ff", image: kartCharacters[1].image },
+    { progress: 1.4, speed: 0.00265, color: "#ffcf4d", image: kartCharacters[2].image },
+    { progress: 2.2, speed: 0.0025, color: "#a56cff", image: kartCharacters[3].image },
+  ];
+  kartRaceElapsed = 0;
+  kartRaceLap = 0;
+  kartWaypointIndex = 0;
+  kartUpdateHud();
+  kartDraw();
+}
+
+function kartPlaySound(audio) {
+  if (!audio) {
+    return;
+  }
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
+}
+
+function kartUpdate(delta, timestamp) {
+  if (!kartPlayer) {
+    return;
+  }
+  const accelerate = kartKeys.has("ArrowUp") || kartKeys.has("KeyW") || kartTouchKeys.has("accelerate");
+  const brake = kartKeys.has("ArrowDown") || kartKeys.has("KeyS") || kartTouchKeys.has("brake");
+  const left = kartKeys.has("ArrowLeft") || kartKeys.has("KeyA") || kartTouchKeys.has("left");
+  const right = kartKeys.has("ArrowRight") || kartKeys.has("KeyD") || kartTouchKeys.has("right");
+  const boost = kartKeys.has("Space");
+  const acceleration = accelerate ? 0.00062 : brake ? -0.00082 : -0.00016;
+  kartPlayer.speed = Math.max(-0.18, Math.min(boost ? 0.78 : 0.58, kartPlayer.speed + acceleration * delta));
+  const steer = (right ? 1 : 0) - (left ? 1 : 0);
+  kartPlayer.angle += steer * 0.0032 * delta * Math.max(Math.abs(kartPlayer.speed) * 2.2, 0.35) * (kartPlayer.speed >= 0 ? 1 : -1);
+  kartPlayer.x += Math.cos(kartPlayer.angle) * kartPlayer.speed * delta;
+  kartPlayer.y += Math.sin(kartPlayer.angle) * kartPlayer.speed * delta;
+  const hitEdge = kartPlayer.x < 30 || kartPlayer.x > 1250 || kartPlayer.y < 30 || kartPlayer.y > 690;
+  kartPlayer.x = Math.max(30, Math.min(1250, kartPlayer.x));
+  kartPlayer.y = Math.max(30, Math.min(690, kartPlayer.y));
+  if (hitEdge) {
+    kartPlayer.speed *= -0.38;
+    if (timestamp - (kartPlayer.lastCrashAt || 0) > 900) {
+      kartPlayer.lastCrashAt = timestamp;
+      kartPlaySound(kartCrashSound);
+    }
+  }
+  if (boost && kartPlayer.speed > 0.2 && !kartPlayer.boostUntil) {
+    kartPlayer.boostUntil = timestamp + 850;
+    kartPlaySound(kartBoostSound);
+  }
+  if (!boost && kartPlayer.boostUntil && timestamp > kartPlayer.boostUntil) {
+    kartPlayer.boostUntil = 0;
+  }
+  const currentWaypoint = kartWaypoints[kartWaypointIndex];
+  if (Math.hypot(kartPlayer.x - currentWaypoint.x, kartPlayer.y - currentWaypoint.y) < 78) {
+    kartWaypointIndex += 1;
+    if (kartWaypointIndex >= kartWaypoints.length) {
+      kartWaypointIndex = 0;
+      kartRaceLap += 1;
+      if (kartRaceLap >= 3) {
+        kartFinishRace();
+        return;
+      }
+    }
+  }
+  kartOpponents.forEach((opponent) => {
+    opponent.progress += opponent.speed * delta;
+  });
+  kartRaceElapsed = (timestamp - kartRaceStartedAt) / 1000;
+  kartUpdateHud();
+}
+
+function kartFrame(timestamp) {
+  if (!kartRaceActive) {
+    kartDraw();
+    return;
+  }
+  const delta = Math.min(timestamp - (kartLastFrameAt || timestamp), 34);
+  kartLastFrameAt = timestamp;
+  kartUpdate(delta, timestamp);
+  kartDraw();
+  if (kartRaceActive) {
+    kartAnimationFrame = window.requestAnimationFrame(kartFrame);
+  }
+}
+
+function kartFinishRace() {
+  if (!kartRaceActive) {
+    return;
+  }
+  kartRaceActive = false;
+  window.cancelAnimationFrame(kartAnimationFrame);
+  kartRaceAnimationStop();
+  kartPlaySound(kartVictorySound);
+  kartRaceOverlay.hidden = false;
+  kartRaceOverlay.innerHTML = `
+    <span class="eyebrow">Course terminée</span>
+    <h2>${kartPosition.textContent} sur la ligne.</h2>
+    <p>Temps : <strong>${kartFormatTime(kartRaceElapsed)}</strong></p>
+    <button class="game-start-button" type="button" id="kartStart">Rejouer</button>
+  `;
+  kartStartSide.textContent = "Rejouer";
+  kartUpdateHud();
+}
+
+function kartRaceAnimationStop() {
+  if (kartRaceTheme) {
+    kartRaceTheme.pause();
+    kartRaceTheme.currentTime = 0;
+  }
+}
+
+function kartStopRace() {
+  kartRaceActive = false;
+  if (kartRaceCountdownTimer) {
+    window.clearInterval(kartRaceCountdownTimer);
+    kartRaceCountdownTimer = null;
+  }
+  if (kartAnimationFrame) {
+    window.cancelAnimationFrame(kartAnimationFrame);
+    kartAnimationFrame = null;
+  }
+  kartKeys.clear();
+  kartTouchKeys.clear();
+  kartRaceAnimationStop();
+  if (kartRaceOverlay) {
+    kartRaceOverlay.hidden = false;
+  }
+  kartStartSide.textContent = "Lancer la course";
+  kartResetScene();
+}
+
+function kartBeginRace() {
+  if (kartRaceActive || kartRaceCountdownTimer) {
+    return;
+  }
+  kartResetScene();
+  let count = 3;
+  kartRaceOverlay.hidden = false;
+  kartRaceOverlay.innerHTML = `<span class="eyebrow">Départ imminent</span><h2>${count}</h2><p>Utilise les flèches, WASD ou les commandes tactiles.</p>`;
+  kartRaceCountdownTimer = window.setInterval(() => {
+    count -= 1;
+    if (count > 0) {
+      kartRaceOverlay.querySelector("h2").textContent = String(count);
+      return;
+    }
+    window.clearInterval(kartRaceCountdownTimer);
+    kartRaceCountdownTimer = null;
+    kartRaceActive = true;
+    kartRaceStartedAt = performance.now();
+    kartLastFrameAt = 0;
+    kartRaceOverlay.hidden = true;
+    kartStartSide.textContent = "Course en cours";
+    kartPlaySound(kartEngineSound);
+    if (kartRaceMusicEnabled) {
+      kartRaceTheme.play().catch(() => {});
+    }
+    kartAnimationFrame = window.requestAnimationFrame(kartFrame);
+  }, 800);
+}
+
+function kartToggleMusic() {
+  kartRaceMusicEnabled = !kartRaceMusicEnabled;
+  kartMusicToggle.textContent = kartRaceMusicEnabled ? "Musique on" : "Musique off";
+  kartMusicToggle.setAttribute("aria-pressed", String(kartRaceMusicEnabled));
+  if (!kartRaceMusicEnabled) {
+    kartRaceTheme.pause();
+  } else if (kartRaceActive) {
+    kartRaceTheme.play().catch(() => {});
+  }
+}
+
+function kartInit() {
+  if (!kartCanvas || !kartCharacterGrid) {
+    return;
+  }
+  kartContext = kartCanvas.getContext("2d");
+  kartMapImage = new Image();
+  kartMapImage.src = "assets/kart/maps/test-track.png";
+  kartMapImage.addEventListener("load", kartDraw, { once: true });
+  kartCharacters.forEach((character) => {
+    character.image = new Image();
+    character.image.src = character.src;
+  });
+  kartRenderCharacterGrid();
+  kartAccountLabel.textContent = communityUser?.displayName || communityUser?.username || "Invité";
+  kartResetScene();
 }
 
 function updateCart() {
@@ -4071,6 +4438,38 @@ nightStageClose?.addEventListener("click", () => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.documentElement.dataset.night === "true") {
     setNightMode(false);
+  }
+  if (document.body.dataset.page === "kart" && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "Space"].includes(event.code)) {
+    event.preventDefault();
+    kartKeys.add(event.code);
+  }
+});
+
+document.addEventListener("keyup", (event) => {
+  if (document.body.dataset.page === "kart") {
+    kartKeys.delete(event.code);
+  }
+});
+
+document.addEventListener("pointerdown", (event) => {
+  const control = event.target.closest("[data-kart-control]");
+  if (control && document.body.dataset.page === "kart") {
+    event.preventDefault();
+    kartTouchKeys.add(control.dataset.kartControl);
+  }
+});
+
+document.addEventListener("pointerup", (event) => {
+  const control = event.target.closest("[data-kart-control]");
+  if (control) {
+    kartTouchKeys.delete(control.dataset.kartControl);
+  }
+});
+
+document.addEventListener("pointercancel", (event) => {
+  const control = event.target.closest("[data-kart-control]");
+  if (control) {
+    kartTouchKeys.delete(control.dataset.kartControl);
   }
 });
 
@@ -4394,6 +4793,22 @@ adminScoreResetOne.addEventListener("click", async () => {
 });
 
 document.addEventListener("click", (event) => {
+  const kartCharacterButton = event.target.closest("[data-kart-character]");
+  if (kartCharacterButton) {
+    kartSelectCharacter(kartCharacterButton.dataset.kartCharacter);
+    return;
+  }
+
+  if (event.target.closest("#kartStart") || event.target.closest("#kartStartSide")) {
+    kartBeginRace();
+    return;
+  }
+
+  if (event.target.closest("#kartMusicToggle")) {
+    kartToggleMusic();
+    return;
+  }
+
   const featuredButton = event.target.closest("[data-admin-featured-playlist]");
   if (featuredButton) {
     featuredButton.disabled = true;
@@ -4694,6 +5109,10 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("input", (event) => {
+  if (event.target.closest("#kartMusicVolume")) {
+    kartRaceTheme.volume = Number(event.target.value) / 100;
+  }
+
   const clipVolumeInput = event.target.closest("[data-clip-volume]");
   if (clipVolumeInput) {
     clipVolume = Number(clipVolumeInput.value) / 100;
@@ -4989,6 +5408,8 @@ if (radioQueueActivate) {
 if (radioPseudo) {
   radioPseudo.value = localStorage.getItem("immigre-radio-pseudo") || "";
 }
+kartRaceTheme.volume = 0.55;
+kartInit();
 
 function syncPageFromLocation() {
   const parts = window.location.pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part));
