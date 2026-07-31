@@ -310,6 +310,27 @@ export async function onRequestGet({ request, env }) {
     return profile ? json({ profile: userPayload(profile), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id) }) : json({ error: "Profil introuvable." }, 404);
   }
 
+  if (view === "wrapped") {
+    if (!user) {
+      return json({ error: "Authentication required" }, 401);
+    }
+    try {
+      const result = await env.IMMIGRE_DB.prepare(
+        "SELECT track_id, played_at FROM community_listening_events WHERE user_id = ? ORDER BY played_at DESC LIMIT 500"
+      ).bind(user.id).all();
+      return json({
+        events: (result.results || [])
+          .map((event) => ({ id: event.track_id, at: Date.parse(event.played_at) }))
+          .filter((event) => Number.isFinite(event.at)),
+      });
+    } catch (error) {
+      if (/community_listening_events|no such table/i.test(String(error?.message || error))) {
+        return json({ events: [], setupRequired: true });
+      }
+      throw error;
+    }
+  }
+
   return json({ playlists: await playlistRows(env.IMMIGRE_DB, null, user?.id), user: userPayload(user) });
 }
 
@@ -415,6 +436,24 @@ export async function onRequestPost({ request, env }) {
   const user = await currentUser(request, env);
   if (!user) {
     return json({ error: "Konnection requise." }, 401);
+  }
+
+  if (action === "record-listen") {
+    const trackId = String(body.trackId || "").trim().slice(0, 200);
+    if (!trackId) {
+      return json({ error: "Titre invalide." }, 400);
+    }
+    try {
+      await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, played_at) VALUES (?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), user.id, trackId, new Date().toISOString())
+        .run();
+      return json({ ok: true });
+    } catch (error) {
+      if (/community_listening_events|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Wrapped D1 non configuré.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
   }
 
   if (action === "update-profile") {

@@ -580,6 +580,38 @@ function loadListeningHistory() {
   renderWrapped();
 }
 
+async function loadRemoteListeningEvents() {
+  if (!communityUser) {
+    return;
+  }
+  try {
+    const data = await communityApi(null, "?view=wrapped");
+    if (!Array.isArray(data.events) || !data.events.length) {
+      return;
+    }
+    const seen = new Set();
+    listeningEvents = [...data.events, ...listeningEvents]
+      .filter((event) => event?.id && Number.isFinite(event.at))
+      .filter((event) => {
+        const key = `${event.id}:${event.at}`;
+        if (seen.has(key)) {
+          return false;
+        }
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 250);
+    listeningHistory = [...new Set(listeningEvents.map((event) => event.id))].slice(0, 12);
+    localStorage.setItem(listeningEventsStorageKey(), JSON.stringify(listeningEvents));
+    localStorage.setItem(listeningHistoryStorageKey(), JSON.stringify(listeningHistory));
+    renderAccountRecentTracks();
+    renderWrapped();
+  } catch {
+    // The local Wrapped remains available if the D1 upgrade is not installed yet.
+  }
+}
+
 function recordTrackListen(track) {
   if (!track?.id) {
     return;
@@ -591,6 +623,9 @@ function recordTrackListen(track) {
   if (!previousEvent || previousEvent.id !== track.id || now - previousEvent.at > 25000) {
     listeningEvents = [{ id: track.id, at: now }, ...listeningEvents].slice(0, 250);
     localStorage.setItem(listeningEventsStorageKey(), JSON.stringify(listeningEvents));
+    if (communityUser) {
+      void communityApi({ action: "record-listen", trackId: track.id }).catch(() => {});
+    }
   }
   renderAccountRecentTracks();
   renderWrapped();
@@ -1867,6 +1902,7 @@ async function loadCommunityData() {
     const data = await communityApi(null, "?view=playlists");
     communityUser = data.user || null;
     loadListeningHistory();
+    void loadRemoteListeningEvents();
     communityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
     updateCommunityAccountUi();
     renderCommunityPlaylists();
