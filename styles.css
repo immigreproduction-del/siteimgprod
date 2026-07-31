@@ -2675,6 +2675,22 @@ body[data-page="store"] .cart-panel {
   background: linear-gradient(135deg, rgba(54, 196, 123, 0.2), rgba(228, 87, 46, 0.08)), var(--panel-strong);
 }
 
+.music-community-priority {
+  margin-top: 0;
+  margin-bottom: 24px;
+  padding: 18px;
+}
+
+.music-community-priority .community-playlist-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.music-community-priority .community-playlist-card {
+  min-height: 154px;
+  padding: 14px;
+}
+
 .community-account-actions,
 .community-user-panel,
 .community-auth-actions,
@@ -3424,6 +3440,10 @@ body[data-page="store"] .cart-panel {
   .product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .music-community-priority .community-playlist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 620px) {
@@ -3564,6 +3584,10 @@ body[data-page="store"] .cart-panel {
   .form-grid,
   .public-scoreboard-list .scoreboard-rows,
   .product-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .music-community-priority .community-playlist-grid {
     grid-template-columns: 1fr;
   }
 

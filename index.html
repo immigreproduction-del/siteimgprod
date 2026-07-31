@@ -30,11 +30,11 @@
         <button class="nav-link active" type="button" data-page="home">Accueil</button>
         <button class="nav-link" type="button" data-page="music">Musique</button>
         <button class="nav-link" type="button" data-page="radio">Radio</button>
-        <button class="nav-link" type="button" data-page="clips">Clips</button>
+        <button class="nav-link" type="button" data-page="clips">Klips</button>
         <button class="nav-link" type="button" data-page="store">Store</button>
         <button class="nav-link" type="button" data-page="game">Mini-jeu</button>
         <button class="nav-link" type="button" data-page="cart">Panier</button>
-        <button class="nav-link account-nav-link" type="button" id="accountNavButton" data-page="account">Connexion</button>
+        <button class="nav-link account-nav-link" type="button" id="accountNavButton" data-page="account">Konnection</button>
       </nav>
       <div class="social-links" aria-label="Liens externes">
         <div class="social-platform">
@@ -44,7 +44,7 @@
             </svg>
             <span>SoundCloud</span>
           </a>
-          <div class="soundcloud-accounts" aria-label="Comptes SoundCloud">
+          <div class="soundcloud-accounts" aria-label="Komptes SoundCloud">
             <a href="https://soundcloud.com/immigreproduction" target="_blank" rel="noreferrer" aria-label="SoundCloud 1" title="SoundCloud 1">1</a>
             <a href="https://soundcloud.com/immigreproduction2" target="_blank" rel="noreferrer" aria-label="SoundCloud 2" title="SoundCloud 2">2</a>
             <a href="https://soundcloud.com/immigreproduction3" target="_blank" rel="noreferrer" aria-label="SoundCloud 3" title="SoundCloud 3">3</a>
@@ -87,7 +87,7 @@
             </button>
             <button class="hero-stat nav-button" type="button" data-page="clips">
               <strong id="heroClipCount">5</strong>
-              <span>Clips</span>
+              <span>Klips</span>
             </button>
           </div>
         </div>
@@ -103,16 +103,16 @@
 
           <section class="account-guest-view" id="accountGuestView">
             <div class="account-login-card">
-              <img class="account-login-image" src="assets/logos/community-welcome.png" alt="Membre de la communauté Immigré Production" />
+              <img class="account-login-image" src="assets/logos/community-welcome.png" alt="Membre de la kommauté Immigré Production" />
               <div class="account-login-content">
-                <p class="eyebrow">Compte communauté</p>
+                <p class="eyebrow">Kompte kommauté</p>
                 <h2>Krée ton espace baltrink</h2>
-                <p>Pour l’instant, ton compte sert à créer tes propres playlists publiques. Personne ne peut les modifier à ta place, mais tout le monde peut les écouter. Nouvelles fonctions bientôt.</p>
+                <p>Pour l’instant, ton kompte sert à kréer tes propres playlists publiques. Personne ne peut les modifier à ta place, mais tout le monde peut les écouter. Nouvelles fonctions bientôt.</p>
                 <p class="account-login-note">Aucun e-mail demandé. Choisis un mot de passe réservé à Immigré Production.</p>
               </div>
               <div class="account-login-actions">
-                <button class="button primary" type="button" id="accountPageLogin">Se connecter</button>
-                <button class="button secondary" type="button" id="accountPageRegister">Krée un compte</button>
+                <button class="button primary" type="button" id="accountPageLogin">Se konnecter</button>
+                <button class="button secondary" type="button" id="accountPageRegister">Krée un kompte</button>
               </div>
             </div>
           </section>
@@ -124,12 +124,12 @@
                 <strong id="communityCurrentUser"></strong>
               </div>
               <button class="button secondary" type="button" id="communityCreatePlaylist">Nouvelle playlist</button>
-              <button class="button secondary" type="button" id="communityLogout">Déconnexion</button>
+                <button class="button secondary" type="button" id="communityLogout">Dékonnection</button>
             </div>
 
             <form class="community-create-form" id="communityCreateForm" hidden>
               <label>Nom de la playlist<input id="communityPlaylistName" maxlength="80" placeholder="Zouille company" required /></label>
-              <button class="button primary" type="submit">Créer</button>
+              <button class="button primary" type="submit">Krée</button>
             </form>
 
             <div class="account-playlist-heading">
@@ -148,9 +148,24 @@
       <section class="page-view" id="musicPage" data-view="music">
         <div class="page-shell">
           <div class="page-heading">
-            <p class="eyebrow">Catalogue</p>
+            <p class="eyebrow">Katalogue</p>
             <h1>Musique</h1>
           </div>
+
+          <section class="community-playlists-panel music-community-priority">
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">Kommauté</p>
+                <h2>Playlists de la kommauté</h2>
+              </div>
+              <div class="community-account-actions" id="communityAccountActions">
+                <button class="button secondary" type="button" id="communityLoginButton">Se konnecter</button>
+                <button class="button primary" type="button" id="communityRegisterButton">Krée un kompte</button>
+              </div>
+            </div>
+            <div class="community-playlist-grid" id="communityPlaylistGrid"></div>
+            <button class="community-account-link nav-button" type="button" data-page="account">Gérer mes playlists dans mon espace personnel →</button>
+          </section>
 
           <section class="music-feature">
             <article class="feature-card">
@@ -179,7 +194,7 @@
                 </div>
                 <button class="shuffle-cover" type="button" id="shuffleCover" aria-label="Lancer un morceau aléatoire">
                   <span>?</span>
-                  <strong>Clique pour tirer un son au hasard</strong>
+                  <strong>Klike pour tirer un son au hasard</strong>
                 </button>
                 <div id="randomTrack"></div>
               </div>
@@ -215,22 +230,6 @@
             <div class="catalog-view" id="albumsCatalog" data-catalog-view="albums">
               <div class="album-grid" id="albumGrid"></div>
             </div>
-          </section>
-
-          <section class="community-playlists-panel">
-            <div class="section-title-row">
-              <div>
-                <p class="eyebrow">Communauté</p>
-                <h2>Playlists de la communauté</h2>
-              </div>
-              <div class="community-account-actions" id="communityAccountActions">
-                <button class="button secondary" type="button" id="communityLoginButton">Se connecter</button>
-                <button class="button primary" type="button" id="communityRegisterButton">Créer un compte</button>
-              </div>
-            </div>
-
-            <div class="community-playlist-grid" id="communityPlaylistGrid"></div>
-            <button class="community-account-link nav-button" type="button" data-page="account">Gérer mes playlists dans mon espace personnel →</button>
           </section>
 
           <section class="soundcloud-panel">
@@ -353,10 +352,10 @@
       <section class="page-view" id="clipsPage" data-view="clips">
         <div class="clip-stage">
           <div class="page-heading clip-heading">
-            <p class="eyebrow">Clips</p>
-            <h1>Clips</h1>
+            <p class="eyebrow">Klips</p>
+            <h1>Klips</h1>
             <p>
-              Clips, montages et vidéos d'Immigré Production.
+              Klips, montages et vidéos d'Immigré Production.
             </p>
           </div>
           <div class="clip-scroll">
@@ -367,7 +366,7 @@
                 <h2>L'armée est en marche</h2>
                 <span>Montage officiel</span>
               </div>
-              <div class="clip-controls" aria-label="Contrôles vidéo">
+              <div class="clip-controls" aria-label="Kontroles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
                 <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
@@ -380,7 +379,7 @@
                 <h2>Le médecin Sky James</h2>
                 <span>Clip officiel</span>
               </div>
-              <div class="clip-controls" aria-label="Contrôles vidéo">
+              <div class="clip-controls" aria-label="Kontroles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
                 <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
@@ -393,7 +392,7 @@
                 <h2>Sup_NoNo Outrun</h2>
                 <span>Feat Kavinsky</span>
               </div>
-              <div class="clip-controls" aria-label="Contrôles vidéo">
+              <div class="clip-controls" aria-label="Kontroles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
                 <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
@@ -406,7 +405,7 @@
                 <h2>Sky James en folie</h2>
                 <span>mr_skyfalltv</span>
               </div>
-              <div class="clip-controls" aria-label="Contrôles vidéo">
+              <div class="clip-controls" aria-label="Kontroles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
                 <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
@@ -419,7 +418,7 @@
                 <h2>Une bière de pression</h2>
                 <span>Clip officiel</span>
               </div>
-              <div class="clip-controls" aria-label="Contrôles vidéo">
+              <div class="clip-controls" aria-label="Kontroles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
                 <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
@@ -463,7 +462,7 @@
           <section class="public-scoreboard">
             <div class="section-title-row">
               <div>
-                <p class="eyebrow">Classement</p>
+                <p class="eyebrow">Klassement</p>
                 <h2>Al Marj Scoreboard</h2>
               </div>
               <button class="button secondary" type="button" id="scoreboardRefresh">Rafraîchir</button>
@@ -486,7 +485,7 @@
       <section class="page-view" id="cartPage" data-view="cart">
         <div class="page-shell checkout-shell">
           <div class="page-heading">
-            <p class="eyebrow">Commande</p>
+            <p class="eyebrow">Kommande</p>
             <h1>Panier</h1>
           </div>
           <div class="checkout-grid">
@@ -504,7 +503,7 @@
                 <h2>Adresse postale</h2>
                 <div class="form-grid">
                   <label class="wide">Adresse<input name="address" required autocomplete="street-address" /></label>
-                  <label>Code postal<input name="zip" required autocomplete="postal-code" /></label>
+                  <label>Kode postal<input name="zip" required autocomplete="postal-code" /></label>
                   <label>Ville<input name="city" required autocomplete="address-level2" /></label>
                   <label>Pays<input name="country" required autocomplete="country-name" value="France" /></label>
                   <label>Complément<input name="details" autocomplete="address-line2" /></label>
@@ -537,8 +536,8 @@
                 <div class="payment-methods" role="radiogroup" aria-label="Moyen de paiement">
                   <label class="payment-method active">
                     <input type="radio" name="paymentMethod" value="card" checked />
-                    <span>Carte bancaire</span>
-                    <small>Visa, Mastercard, carte totalement imaginaire</small>
+                    <span>Karte bancaire</span>
+                    <small>Visa, Mastercard, karte totalement imaginaire</small>
                   </label>
                   <label class="payment-method">
                     <input type="radio" name="paymentMethod" value="lps" />
@@ -548,13 +547,13 @@
                 </div>
               </section>
               <section class="checkout-step" id="cardPaymentFields">
-                <h2>Carte bancaire</h2>
+                <h2>Karte bancaire</h2>
                 <div class="payment-warning">Utilisez un numéro de test.</div>
                 <div class="form-grid">
-                  <label class="wide">Numéro de carte<input id="cardNumber" name="card" inputmode="numeric" required placeholder="4242 4242 4242 4242" maxlength="19" /></label>
+                  <label class="wide">Numéro de karte<input id="cardNumber" name="card" inputmode="numeric" required placeholder="4242 4242 4242 4242" maxlength="19" /></label>
                   <label>Expiration<input id="cardExpiry" name="expiry" required placeholder="MM/AA" maxlength="5" /></label>
                   <label>CVV<input id="cardCvv" name="cvv" inputmode="numeric" required placeholder="123" maxlength="4" /></label>
-                  <label class="wide">Nom sur la carte<input name="cardname" required placeholder="IMMIGRÉ PRODUCTION" /></label>
+                  <label class="wide">Nom sur la karte<input name="cardname" required placeholder="IMMIGRÉ PRODUCTION" /></label>
                 </div>
                 <div class="payment-checks" aria-live="polite">
                   <span id="checkNumber">Numéro en attente</span>
@@ -570,7 +569,7 @@
               <button class="button primary checkout-submit" type="submit">Payer maintenant</button>
             </form>
             <aside class="checkout-summary">
-              <p class="eyebrow">Commande</p>
+              <p class="eyebrow">Kommande</p>
               <h2>Résumé</h2>
               <div id="paymentItems"></div>
               <div class="summary-line"><span>Total à payer</span><strong id="paymentTotal">0,00 EUR</strong></div>
@@ -581,7 +580,7 @@
               <img src="assets/payment-fail/rire-removebg-preview.png" alt="" class="payment-fail-face" loading="lazy" />
               <div class="payment-fail-content">
                 <p class="eyebrow">Paiement refusé</p>
-                <h2>Commande refusée</h2>
+                <h2>Kommande refusée</h2>
                 <p>Aucun paiement n'a été effectué.</p>
                 <video id="paymentFailVideo" class="payment-fail-video" playsinline controls></video>
                 <button class="button secondary nav-button" type="button" data-page="store">Retour au store</button>
@@ -602,7 +601,7 @@
             <article class="legal-card">
               <h2>Éditeur</h2>
               <p>Le site est édité par Immigré Production.</p>
-              <p>Adresse de contact : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a></p>
+              <p>Adresse de kontact : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a></p>
             </article>
             <article class="legal-card">
               <h2>Hébergement</h2>
@@ -622,7 +621,7 @@
             </article>
             <article class="legal-card">
               <h2>Signalement</h2>
-              <p>Pour demander une correction, un retrait de contenu ou signaler un problème : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
+              <p>Pour demander une korrection, un retrait de kontenu ou signaler un problème : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
             </article>
           </div>
         </div>
@@ -638,19 +637,19 @@
           <div class="legal-grid">
             <article class="legal-card">
               <h2>Données collectées</h2>
-              <p>Le site ne collecte pas automatiquement de données personnelles via un compte utilisateur, une inscription ou un paiement réel.</p>
+              <p>Le site ne kollecte pas automatiquement de données personnelles via un kompte utilisateur, une inscription ou un paiement réel.</p>
             </article>
             <article class="legal-card">
               <h2>Préférences locales</h2>
-              <p>Le thème clair/sombre, le panier fictif et les réglages d'interface peuvent être stockés localement dans le navigateur.</p>
+              <p>Le thème klair/sombre, le panier fictif et les réglages d'interface peuvent être stockés localement dans le navigateur.</p>
             </article>
             <article class="legal-card">
               <h2>Services externes</h2>
               <p>Les lecteurs SoundCloud, YouTube ou Google Drive intégrés peuvent déposer leurs propres cookies ou mesures techniques selon leurs politiques respectives.</p>
             </article>
             <article class="legal-card">
-              <h2>Contact</h2>
-              <p>Les messages envoyés via le formulaire ou par email servent uniquement à traiter la demande. Contact : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
+              <h2>Kontact</h2>
+              <p>Les messages envoyés via le formulaire ou par email servent uniquement à traiter la demande. Kontact : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
             </article>
             <article class="legal-card">
               <h2>Durée</h2>
@@ -658,7 +657,7 @@
             </article>
             <article class="legal-card">
               <h2>Droits</h2>
-              <p>Vous pouvez demander l'accès, la correction ou la suppression des informations transmises volontairement par email.</p>
+              <p>Vous pouvez demander l'accès, la korrection ou la suppression des informations transmises volontairement par email.</p>
             </article>
           </div>
         </div>
@@ -667,8 +666,8 @@
       <section class="page-view" id="creditsPage" data-view="credits">
         <div class="page-shell legal-shell">
           <div class="page-heading">
-            <p class="eyebrow">Crédits</p>
-            <h1>Crédits</h1>
+            <p class="eyebrow">Krédits</p>
+            <h1>Krédits</h1>
             <p>Sources, outils et contributions utilisés pour construire le site.</p>
           </div>
           <div class="legal-grid">
@@ -682,7 +681,7 @@
             </article>
             <article class="legal-card">
               <h2>Site</h2>
-              <p>Site créé par Luigi en HTML, CSS et JavaScript.</p>
+              <p>Site kréé par Luigi en HTML, CSS et JavaScript.</p>
             </article>
             <article class="legal-card">
               <h2>Technologies</h2>
@@ -690,11 +689,11 @@
             </article>
             <article class="legal-card">
               <h2>Vidéos</h2>
-              <p>Les clips peuvent être hébergés sur une plateforme externe afin d'optimiser le poids du site et la lecture en ligne.</p>
+              <p>Les klips peuvent être hébergés sur une plateforme externe afin d'optimiser le poids du site et la lecture en ligne.</p>
             </article>
             <article class="legal-card">
-              <h2>Contact</h2>
-              <p>Pour une correction de crédit ou une demande d'ajout : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
+              <h2>Kontact</h2>
+              <p>Pour une korrection de krédit ou une demande d'ajout : <a href="mailto:immigreproduction@gmail.com">immigreproduction@gmail.com</a>.</p>
             </article>
           </div>
         </div>
@@ -703,9 +702,9 @@
       <section class="page-view" id="contactPage" data-view="contact">
         <div class="page-shell legal-shell">
           <div class="page-heading">
-            <p class="eyebrow">Contact</p>
-            <h1>Contact</h1>
-            <p>Une question, une correction, un visuel à ajouter ou une demande liée au site.</p>
+            <p class="eyebrow">Kontact</p>
+            <h1>Kontact</h1>
+            <p>Une question, une korrection, un visuel à ajouter ou une demande liée au site.</p>
           </div>
           <form class="contact-form" id="contactForm" action="https://splitforms.com/api/submit" method="POST">
             <input type="hidden" name="access_key" value="788f98bdd18e448d8edab2fafecbbe9f" />
@@ -773,7 +772,7 @@
             <div class="scoreboard-list admin-scoreboard-list" id="adminScoreboardList"></div>
             <div class="section-title-row admin-scoreboard-heading">
               <div>
-                <p class="eyebrow">Comptes communauté</p>
+                <p class="eyebrow">Komptes kommauté</p>
                 <h2>Réinitialiser un mot de passe</h2>
               </div>
             </div>
@@ -807,18 +806,18 @@
       <section class="account-modal" role="dialog" aria-modal="true" aria-labelledby="accountWelcomeTitle">
         <button class="icon-button account-modal-close" type="button" data-account-modal-close aria-label="Fermer">×</button>
         <div class="account-modal-intro" id="accountModalIntro">
-          <img class="account-modal-logo" src="assets/logos/community-welcome.png" alt="Membre de la communauté Immigré Production" />
+          <img class="account-modal-logo" src="assets/logos/community-welcome.png" alt="Membre de la kommauté Immigré Production" />
           <p class="eyebrow">Bienvenue sur Immigré Production</p>
           <h2 id="accountWelcomeTitle">Krée ton espace baltrink</h2>
-          <p>Retrouve tes playlists publiques, construis ta sélection et partage-la avec la communauté (On y va c'est kdo c'est pour vous la commu).</p>
+          <p>Retrouve tes playlists publiques, construis ta sélection et partage-la avec la kommauté (On y va c'est kdo c'est pour vous la commu).</p>
           <div class="account-modal-benefits">
-            <span><strong>01</strong> Crée tes playlists publiques</span>
+            <span><strong>01</strong> Krée tes playlists publiques</span>
             <span><strong>02</strong> Toi seul peux les modifier</span>
             <span><strong>03</strong> Nouvelles fonctions bientôt</span>
           </div>
           <div class="account-modal-actions">
-            <button class="button primary" type="button" id="welcomeLoginButton">Se connecter</button>
-            <button class="button secondary" type="button" id="welcomeRegisterButton">Krée un compte</button>
+                <button class="button primary" type="button" id="welcomeLoginButton">Se konnecter</button>
+            <button class="button secondary" type="button" id="welcomeRegisterButton">Krée un kompte</button>
           </div>
           <p class="account-modal-footnote">Aucun e-mail demandé. Utilise un mot de passe réservé à Immigré Production, différent de ceux utilisés sur tes autres sites.</p>
         </div>
@@ -826,8 +825,8 @@
           <form id="communityAuthForm">
             <div class="community-auth-heading">
               <div>
-                <p class="eyebrow" id="communityAuthEyebrow">Nouveau compte</p>
-                <h3 id="communityAuthTitle">Créer un compte</h3>
+                <p class="eyebrow" id="communityAuthEyebrow">Nouveau kompte</p>
+                <h3 id="communityAuthTitle">Krée un kompte</h3>
               </div>
               <button class="icon-button" type="button" id="communityAuthClose" aria-label="Retour">←</button>
             </div>
@@ -837,8 +836,8 @@
             </div>
             <p class="community-password-warning" id="communityPasswordWarning">Utilise un mot de passe réservé à Immigré Production. Ne réutilise pas le mot de passe d’un autre site.</p>
             <div class="community-auth-actions">
-              <button class="button primary" type="submit" id="communityAuthSubmit">Créer le compte</button>
-              <button class="button secondary" type="button" id="communityAuthSwitch">J’ai déjà un compte</button>
+              <button class="button primary" type="submit" id="communityAuthSubmit">Krée le kompte</button>
+              <button class="button secondary" type="button" id="communityAuthSwitch">J’ai déjà un kompte</button>
             </div>
             <p class="admin-error" id="communityAuthError"></p>
           </form>
@@ -904,8 +903,8 @@
       <nav aria-label="Informations légales">
         <button class="footer-link nav-button" type="button" data-page="legal">Mentions légales</button>
         <button class="footer-link nav-button" type="button" data-page="privacy">Confidentialité</button>
-        <button class="footer-link nav-button" type="button" data-page="credits">Crédits</button>
-        <button class="footer-link nav-button" type="button" data-page="contact">Contact</button>
+        <button class="footer-link nav-button" type="button" data-page="credits">Krédits</button>
+        <button class="footer-link nav-button" type="button" data-page="contact">Kontact</button>
         <button class="footer-link nav-button" type="button" data-page="admin">Admin</button>
       </nav>
       <small>© 2026 Immigré Production. Tous droits réservés.</small>

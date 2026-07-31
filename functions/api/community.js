@@ -195,7 +195,7 @@ export async function onRequestPost({ request, env }) {
     const username = normalizePseudo(body.username);
     const password = String(body.password || "");
     if (!isValidPseudo(username)) {
-      return json({ error: "Le pseudo doit contenir 3 à 24 caractères, sans espace." }, 400);
+      return json({ error: "Le pseudo doit contenir 3 à 24 karaktères, sans espace." }, 400);
     }
     if (!isValidPassword(password)) {
       return json({ error: "Le mot de passe doit contenir au moins 10 caractères." }, 400);
@@ -211,7 +211,7 @@ export async function onRequestPost({ request, env }) {
       if (/unique|constraint/i.test(message)) {
         return json({ error: "Ce pseudo est déjà utilisé." }, 409);
       }
-      return json({ error: `Erreur D1 lors de la création du compte. ${message.slice(0, 180) || "Vérifie le binding IMMIGRE_DB et le schéma SQL."}` }, 500);
+      return json({ error: `Erreur D1 lors de la kréation du kompte. ${message.slice(0, 180) || "Vérifie le binding IMMIGRE_DB et le schéma SQL."}` }, 500);
     }
     const token = await createSession(db, id);
     return json({ ok: true, user: { id, username } }, 201, { "Set-Cookie": sessionCookie(token) });
@@ -258,13 +258,13 @@ export async function onRequestPost({ request, env }) {
 
   const user = await currentUser(request, env);
   if (!user) {
-    return json({ error: "Connexion requise." }, 401);
+    return json({ error: "Konnection requise." }, 401);
   }
 
   if (action === "create-playlist") {
     const name = normalizeName(body.name);
     if (name.length < 2) {
-      return json({ error: "Le nom de la playlist est trop court." }, 400);
+      return json({ error: "Le nom de la playlist est trop kourt." }, 400);
     }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -292,7 +292,7 @@ export async function onRequestPost({ request, env }) {
     const name = normalizeName(body.name || playlist.name);
     const trackIds = Array.isArray(body.trackIds) ? [...new Set(body.trackIds.map((id) => String(id).slice(0, 180)))].slice(0, 80) : [];
     if (name.length < 2) {
-      return json({ error: "Le nom de la playlist est trop court." }, 400);
+      return json({ error: "Le nom de la playlist est trop kourt." }, 400);
     }
     const now = new Date().toISOString();
     const statements = [

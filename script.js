@@ -445,7 +445,7 @@ function applyClipVolume(video) {
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem("immigre-theme", theme);
-  themeLabel.textContent = theme === "dark" ? "Clair" : "Sombre";
+  themeLabel.textContent = theme === "dark" ? "Klair" : "Sombre";
 }
 
 function setPage(pageName) {
@@ -931,7 +931,7 @@ function renderCommunityPlaylists() {
   }
 
   if (!communityPlaylists.length) {
-    communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Aucune playlist pour le moment. Crée la première.</div>`;
+    communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Aucune playlist pour le moment. Krée la première.</div>`;
     return;
   }
 
@@ -964,14 +964,14 @@ function renderAccountPlaylists() {
           <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
         </div>
         <h3>${escapeHtml(playlist.name)}</h3>
-        <p>Visible par toute la communauté</p>
+        <p>Visible par toute la kommauté</p>
         <div class="community-playlist-card-actions">
           <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Écouter</button>
           <button class="button secondary" type="button" data-community-playlist-edit="${escapeHtml(playlist.id)}">Modifier</button>
         </div>
       </article>
     `).join("")
-    : `<div class="community-empty-state">Tu n’as pas encore créé de playlist.</div>`;
+    : `<div class="community-empty-state">Tu n’as pas encore kréé de playlist.</div>`;
 }
 
 function renderCommunityEditor() {
@@ -1028,13 +1028,13 @@ function updateCommunityAccountUi() {
     accountMemberView.hidden = !communityUser;
   }
   if (accountNavButton) {
-    accountNavButton.textContent = communityUser ? "Mon espace" : "Connexion";
+    accountNavButton.textContent = communityUser ? "Mon espace" : "Konnection";
   }
   if (accountPageTitle) {
     accountPageTitle.textContent = communityUser ? "Mon espace" : "Espace personnel";
   }
   if (communityCurrentUser) {
-    communityCurrentUser.textContent = communityUser ? `Connecté : ${communityUser.username}` : "";
+    communityCurrentUser.textContent = communityUser ? `Konnekté : ${communityUser.username}` : "";
   }
   if (!communityUser) {
     communityCreateForm.hidden = true;
@@ -1047,10 +1047,10 @@ function updateCommunityAccountUi() {
 function showCommunityAuth(mode = "register") {
   communityAuthMode = mode;
   communityAuthPanel.hidden = false;
-  communityAuthEyebrow.textContent = mode === "register" ? "Nouveau compte" : "Compte communauté";
-  communityAuthTitle.textContent = mode === "register" ? "Créer un compte" : "Se connecter";
-  communityAuthSubmit.textContent = mode === "register" ? "Créer le compte" : "Se connecter";
-  communityAuthSwitch.textContent = mode === "register" ? "J’ai déjà un compte" : "Créer un compte";
+  communityAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommauté";
+  communityAuthTitle.textContent = mode === "register" ? "Krée un kompte" : "Se konnecter";
+  communityAuthSubmit.textContent = mode === "register" ? "Krée le kompte" : "Se konnecter";
+  communityAuthSwitch.textContent = mode === "register" ? "J’ai déjà un kompte" : "Krée un kompte";
   communityPasswordWarning.hidden = mode !== "register";
   communityAuthError.textContent = "";
   communityPassword.value = "";
@@ -1101,7 +1101,7 @@ async function loadCommunityData() {
     renderCommunityEditor();
     maybeOpenAccountWelcome();
   } catch (error) {
-    communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la communauté seront disponibles après la configuration de la base du site.</div>`;
+    communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommauté seront disponibles après la konfiguration de la base du site.</div>`;
   }
 }
 
@@ -2378,7 +2378,7 @@ function renderNewTracks() {
       <article class="empty-state">
         <p class="eyebrow">Immigré Production 3</p>
         <h3>En attente des prochains uploads</h3>
-        <p>Les nouveautés apparaîtront ici dès qu'on ajoute les titres du compte actif.</p>
+        <p>Les nouveautés apparaîtront ici dès qu'on ajoute les titres du kompte actif.</p>
       </article>
     `;
     return;
@@ -2436,7 +2436,7 @@ function renderProducts() {
             <h3>${escapeHtml(product.name)}</h3>
             <p>${escapeHtml(product.description)}</p>
             <strong class="price">${escapeHtml(product.price)}</strong>
-            <button class="fake-buy" type="button" data-product-index="${index}">Commander</button>
+            <button class="fake-buy" type="button" data-product-index="${index}">Kommander</button>
           </div>
         </article>
       `
@@ -3214,7 +3214,7 @@ adminCommunityResetPassword?.addEventListener("click", async () => {
 
 adminEnter.addEventListener("click", async () => {
   adminEnter.disabled = true;
-  adminEnter.textContent = "Connexion...";
+  adminEnter.textContent = "Konnection...";
   adminUsername = adminUser.value.trim();
   adminPassword = adminPass.value;
 
@@ -3244,7 +3244,7 @@ adminEnter.addEventListener("click", async () => {
 
     adminError.textContent = "Identifiant ou mot de passe incorrect.";
   } catch {
-    adminError.textContent = "Connexion admin impossible pour le moment.";
+    adminError.textContent = "Konnection admin impossible pour le moment.";
   } finally {
     adminEnter.disabled = false;
     adminEnter.textContent = "Entrer";
@@ -3266,7 +3266,7 @@ adminSave.addEventListener("click", async () => {
     }, 1100);
   } catch {
     adminSave.textContent = "Erreur";
-    adminError.textContent = "Sauvegarde impossible. Vérifie le mot de passe ou la configuration Cloudflare.";
+    adminError.textContent = "Sauvegarde impossible. Vérifie le mot de passe ou la konfiguration Cloudflare.";
   } finally {
     window.setTimeout(() => {
       adminSave.disabled = false;
@@ -3284,7 +3284,7 @@ adminReset.addEventListener("click", async () => {
     renderProducts();
     renderAdminProducts();
   } catch {
-    adminError.textContent = "Reset impossible. Vérifie le mot de passe ou la configuration Cloudflare.";
+    adminError.textContent = "Reset impossible. Vérifie le mot de passe ou la konfiguration Cloudflare.";
   } finally {
     adminReset.disabled = false;
   }
@@ -3561,7 +3561,7 @@ emptyCart.addEventListener("click", () => {
   cart = [];
   updateCart();
   document.querySelectorAll(".fake-buy").forEach((button) => {
-    button.textContent = "Commander";
+    button.textContent = "Kommander";
   });
 });
 
