@@ -226,6 +226,7 @@ const communityPlaylistEditor = document.querySelector("#communityPlaylistEditor
 const communityPlaylistPicker = document.querySelector("#communityPlaylistPicker");
 const playlistDetail = document.querySelector("#playlistDetail");
 const profileDetail = document.querySelector("#profileDetail");
+const wrappedContent = document.querySelector("#wrappedContent");
 const communityProfileForm = document.querySelector("#communityProfileForm");
 const communityProfileDisplayName = document.querySelector("#communityProfileDisplayName");
 const communityProfileBio = document.querySelector("#communityProfileBio");
@@ -390,6 +391,7 @@ let activePlaylistId = "";
 let activeProfileId = "";
 let adminCommunityPlaylists = [];
 let listeningHistory = [];
+let listeningEvents = [];
 let globalPlayerDurationSeconds = 0;
 let globalPlayerShuffleEnabled = false;
 let globalPlayerRepeatEnabled = false;
@@ -559,22 +561,39 @@ function listeningHistoryStorageKey() {
   return `immigre-listening-history:${communityUser?.id || "guest"}`;
 }
 
+function listeningEventsStorageKey() {
+  return `immigre-listening-events:${communityUser?.id || "guest"}`;
+}
+
 function loadListeningHistory() {
   try {
     const saved = JSON.parse(localStorage.getItem(listeningHistoryStorageKey()) || "[]");
     listeningHistory = Array.isArray(saved) ? saved.filter((id) => typeof id === "string").slice(0, 12) : [];
+    const savedEvents = JSON.parse(localStorage.getItem(listeningEventsStorageKey()) || "[]");
+    listeningEvents = Array.isArray(savedEvents)
+      ? savedEvents.filter((event) => typeof event?.id === "string" && Number.isFinite(event?.at)).slice(0, 250)
+      : [];
   } catch {
     listeningHistory = [];
+    listeningEvents = [];
   }
+  renderWrapped();
 }
 
 function recordTrackListen(track) {
   if (!track?.id) {
     return;
   }
+  const now = Date.now();
+  const previousEvent = listeningEvents[0];
   listeningHistory = [track.id, ...listeningHistory.filter((id) => id !== track.id)].slice(0, 12);
   localStorage.setItem(listeningHistoryStorageKey(), JSON.stringify(listeningHistory));
+  if (!previousEvent || previousEvent.id !== track.id || now - previousEvent.at > 25000) {
+    listeningEvents = [{ id: track.id, at: now }, ...listeningEvents].slice(0, 250);
+    localStorage.setItem(listeningEventsStorageKey(), JSON.stringify(listeningEvents));
+  }
   renderAccountRecentTracks();
+  renderWrapped();
 }
 
 function setPage(pageName) {
@@ -614,6 +633,10 @@ function setPage(pageName) {
 
   if (nextPage === "profile") {
     loadProfileDetail();
+  }
+
+  if (nextPage === "wrapped") {
+    renderWrapped();
   }
 
   if (nextPage === "radio" || nextPage === "obs-radio") {
@@ -740,6 +763,19 @@ async function shareCommunityProfile(profileId) {
     await navigator.clipboard.writeText(url);
     if (status) {
       status.textContent = "Lien du profil copié.";
+    }
+  } catch {
+    window.prompt("Copie ce lien", url);
+  }
+}
+
+async function shareWrapped() {
+  const url = `${window.location.origin}/wrapped`;
+  const status = document.querySelector("#wrappedShareStatus");
+  try {
+    await navigator.clipboard.writeText(url);
+    if (status) {
+      status.textContent = "Lien du Wrapped copié.";
     }
   } catch {
     window.prompt("Copie ce lien", url);
@@ -1486,6 +1522,148 @@ function renderAccountRecentTracks() {
     : `<div class="community-empty-state">Tes écoutes récentes apparaîtront ici.</div>`;
 }
 
+function wrappedDateKey(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("fr-CA");
+}
+
+function wrappedDateLabel(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
+function wrappedStats() {
+  const sourceEvents = listeningEvents.length
+    ? listeningEvents
+    : listeningHistory.map((id, index) => ({ id, at: Date.now() - index * 86400000 }));
+  const eventItems = sourceEvents
+    .map((event) => ({ ...event, track: tracks.find((track) => track.id === event.id) }))
+    .filter((event) => event.track);
+  const counts = new Map();
+  const accountCounts = new Map();
+  eventItems.forEach(({ track }) => {
+    counts.set(track.id, (counts.get(track.id) || 0) + 1);
+    accountCounts.set(track.account, (accountCounts.get(track.account) || 0) + 1);
+  });
+  const topTracks = [...counts.entries()]
+    .map(([id, count]) => ({ track: tracks.find((track) => track.id === id), count }))
+    .filter((entry) => entry.track)
+    .sort((a, b) => b.count - a.count || Date.parse(b.track.date) - Date.parse(a.track.date))
+    .slice(0, 5);
+  const topAccount = [...accountCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const uniqueDays = new Set(eventItems.map((event) => wrappedDateKey(event.at)).filter(Boolean));
+  const hourCounts = new Map();
+  eventItems.forEach((event) => {
+    const hour = new Date(event.at).getHours();
+    hourCounts.set(hour, (hourCounts.get(hour) || 0) + 1);
+  });
+  const topHour = [...hourCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - (6 - index));
+    const key = wrappedDateKey(date);
+    return { key, label: date.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""), count: eventItems.filter((event) => wrappedDateKey(event.at) === key).length };
+  });
+  const maxWeek = Math.max(...week.map((day) => day.count), 1);
+  const ownPlaylists = communityPlaylists.filter((playlist) => playlist.ownerId === communityUser?.id);
+  const trackCount = new Set(ownPlaylists.flatMap((playlist) => playlist.trackIds || [])).size;
+  const topTrack = topTracks[0]?.track || tracks[0];
+  const totalListens = eventItems.length;
+  const badge = totalListens >= 30 ? "Habitué de la maison" : totalListens >= 10 ? "En pleine rotation" : "Première écoute";
+  const signature = topAccount?.[0] === "Immigré Production 2" ? "Prod 2 dans les veines" : topAccount?.[0] === "Immigré Production" ? "Racines de la Prod 1" : "Explorateur du catalogue";
+
+  return { eventItems, topTracks, topTrack, totalListens, uniqueTracks: new Set(eventItems.map((event) => event.track.id)).size, uniqueDays: uniqueDays.size, topAccount, topHour, week, maxWeek, ownPlaylists, trackCount, badge, signature };
+}
+
+function renderWrapped() {
+  if (!wrappedContent) {
+    return;
+  }
+  if (!communityUser) {
+    wrappedContent.innerHTML = `
+      <section class="wrapped-locked">
+        <p class="eyebrow">Immigré Wrapped</p>
+        <h1>Ton année en musique</h1>
+        <p>Konnecte-toi pour découvrir tes titres les plus lancés, tes habitudes et ta signature musicale.</p>
+        <button class="button primary nav-button" type="button" data-page="account">Se konnecter</button>
+      </section>
+    `;
+    return;
+  }
+
+  const stats = wrappedStats();
+  const userName = communityUser.displayName || communityUser.username;
+  const topTracksMarkup = stats.topTracks.length
+    ? stats.topTracks.map(({ track, count }, index) => `
+      <button class="wrapped-track-row" type="button" data-play-track="${escapeHtml(track.id)}">
+        <span class="wrapped-track-rank">0${index + 1}</span>
+        <img src="${escapeHtml(track.artwork)}" alt="" loading="lazy" />
+        <span class="wrapped-track-info"><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account)}</small></span>
+        <strong class="wrapped-track-count">${count} écoute${count > 1 ? "s" : ""}</strong>
+      </button>
+    `).join("")
+    : `<div class="wrapped-empty"><strong>Ton histoire commence ici.</strong><span>Lance quelques titres pour remplir ton Wrapped.</span></div>`;
+  const weekMarkup = stats.week.map((day) => `
+    <div class="wrapped-day"><span>${escapeHtml(day.label)}</span><i style="--bar-size:${Math.max(day.count ? 16 : 4, (day.count / stats.maxWeek) * 100)}%" title="${day.count} écoute${day.count > 1 ? "s" : ""}"></i><strong>${day.count || ""}</strong></div>
+  `).join("");
+  const listeningPeak = stats.topHour ? `${String(stats.topHour[0]).padStart(2, "0")}h` : "--";
+  const topAccountLabel = stats.topAccount?.[0] || "Le catalogue entier";
+
+  wrappedContent.innerHTML = `
+    <button class="back-link" type="button" data-wrapped-back>← Retour à mon espace</button>
+    <section class="wrapped-hero">
+      <div class="wrapped-hero-copy">
+        <p class="eyebrow">Ton bilan personnel</p>
+        <h1>IMMIGRÉ<br /><span>WRAPPED</span></h1>
+        <p class="wrapped-hero-intro">${escapeHtml(userName)}, voilà ce que ta façon d’écouter raconte de toi.</p>
+        <div class="wrapped-hero-actions">
+          <button class="button primary" type="button" data-wrapped-share>Partager mon Wrapped</button>
+          <span class="community-share-status" id="wrappedShareStatus"></span>
+        </div>
+      </div>
+      <div class="wrapped-hero-art">
+        <span class="wrapped-orbit wrapped-orbit-one" aria-hidden="true"></span>
+        <span class="wrapped-orbit wrapped-orbit-two" aria-hidden="true"></span>
+        <div class="wrapped-hero-art-inner">
+          <img src="${escapeHtml(stats.topTrack.artwork)}" alt="Pochette de ${escapeHtml(stats.topTrack.title)}" />
+          <span>Ton titre<br />numéro 01</span>
+        </div>
+      </div>
+      <div class="wrapped-year-mark">2026<br /><span>ÉDITION IP</span></div>
+    </section>
+
+    <section class="wrapped-stat-grid" aria-label="Statistiques Wrapped">
+      <article class="wrapped-stat-card wrapped-stat-orange"><span>Titres lancés</span><strong>${stats.totalListens}</strong><small>dans ton historique</small></article>
+      <article class="wrapped-stat-card wrapped-stat-green"><span>Titres différents</span><strong>${stats.uniqueTracks}</strong><small>qui ont tourné chez toi</small></article>
+      <article class="wrapped-stat-card wrapped-stat-blue"><span>Jours d’écoute</span><strong>${stats.uniqueDays}</strong><small>depuis le début</small></article>
+      <article class="wrapped-stat-card wrapped-stat-cream"><span>Heure de pointe</span><strong>${listeningPeak}</strong><small>ton moment préféré</small></article>
+    </section>
+
+    <section class="wrapped-content-grid">
+      <article class="wrapped-panel wrapped-top-panel">
+        <div class="wrapped-panel-heading"><div><p class="eyebrow">Ton classement</p><h2>Tes titres en boucle</h2></div><span class="wrapped-panel-number">01—05</span></div>
+        <div class="wrapped-track-list">${topTracksMarkup}</div>
+      </article>
+      <aside class="wrapped-panel wrapped-signature-panel">
+        <p class="eyebrow">Ta signature</p>
+        <h2>${escapeHtml(stats.signature)}</h2>
+        <div class="wrapped-signature-rule"></div>
+        <p>Tu as surtout traîné du côté de <strong>${escapeHtml(topAccountLabel)}</strong>.</p>
+        <div class="wrapped-badge"><span>Badge débloqué</span><strong>${escapeHtml(stats.badge)}</strong></div>
+        <div class="wrapped-mini-stats"><div><strong>${stats.ownPlaylists.length}</strong><span>Playlists créées</span></div><div><strong>${stats.trackCount}</strong><span>Titres rangés</span></div></div>
+      </aside>
+    </section>
+
+    <section class="wrapped-panel wrapped-week-panel">
+      <div class="wrapped-panel-heading"><div><p class="eyebrow">Ton rythme</p><h2>Les 7 derniers jours</h2></div><span>activité locale</span></div>
+      <div class="wrapped-week-chart">${weekMarkup}</div>
+    </section>
+
+    <section class="wrapped-bottom-note"><span>Immigré Production</span><strong>Souvent imité, jamais égalé.</strong><span>Ton histoire continue à chaque lecture.</span></section>
+  `;
+}
+
 function renderCommunityProfileForm() {
   if (!communityUser || !communityProfileDisplayName) {
     return;
@@ -1589,6 +1767,7 @@ function updateCommunityAccountUi() {
   renderCommunityProfileForm();
   renderCommunityProfileStats();
   renderAccountRecentTracks();
+  renderWrapped();
 }
 
 function showCommunityAuth(mode = "register") {
@@ -3135,6 +3314,7 @@ function rerenderMusicSurface() {
   renderPlaybackQueue();
   renderCommunityPlaylists();
   renderAccountRecentTracks();
+  renderWrapped();
   if (document.body.dataset.page === "playlist") {
     renderPlaylistDetail();
   }
@@ -4199,6 +4379,16 @@ document.addEventListener("click", (event) => {
 
   if (event.target.closest("[data-community-back-music]")) {
     setPage("music");
+    return;
+  }
+
+  if (event.target.closest("[data-wrapped-back]")) {
+    setPage("account");
+    return;
+  }
+
+  if (event.target.closest("[data-wrapped-share]")) {
+    shareWrapped();
     return;
   }
 
