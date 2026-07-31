@@ -207,10 +207,11 @@ export async function onRequestPost({ request, env }) {
         .run();
     } catch (error) {
       const message = String(error?.message || error || "");
+      console.error("Community account creation failed", message);
       if (/unique|constraint/i.test(message)) {
         return json({ error: "Ce pseudo est déjà utilisé." }, 409);
       }
-      return json({ error: "La base des comptes n’est pas correctement configurée. Vérifie que le fichier community-schema.sql a bien été exécuté dans D1." }, 500);
+      return json({ error: `Erreur D1 lors de la création du compte. ${message.slice(0, 180) || "Vérifie le binding IMMIGRE_DB et le schéma SQL."}` }, 500);
     }
     const token = await createSession(db, id);
     return json({ ok: true, user: { id, username } }, 201, { "Set-Cookie": sessionCookie(token) });
