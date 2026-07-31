@@ -2776,6 +2776,37 @@ function normalizeDynamicTrack(track) {
   };
 }
 
+const BROWSER_TRACKS_CACHE_KEY = "immigre-tracks-browser-cache-v1";
+const BROWSER_TRACKS_CACHE_MAX_AGE = 1000 * 60 * 60 * 24 * 30;
+
+function hydrateTracksFromBrowserCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(BROWSER_TRACKS_CACHE_KEY) || "null");
+    if (!Array.isArray(cached?.tracks) || !cached.tracks.length) {
+      return false;
+    }
+    const cachedAt = Date.parse(cached.updatedAt || "");
+    if (cachedAt && Date.now() - cachedAt > BROWSER_TRACKS_CACHE_MAX_AGE) {
+      return false;
+    }
+    tracks = cached.tracks.map(normalizeDynamicTrack);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function persistTracksInBrowserCache(nextTracks, updatedAt) {
+  try {
+    localStorage.setItem(BROWSER_TRACKS_CACHE_KEY, JSON.stringify({
+      updatedAt: updatedAt || new Date().toISOString(),
+      tracks: nextTracks,
+    }));
+  } catch {
+    // Le cache navigateur reste optionnel si le stockage est plein ou indisponible.
+  }
+}
+
 function rerenderMusicSurface() {
   currentRandomIndex = Math.min(currentRandomIndex, Math.max(tracks.length - 1, 0));
   radioPlaylist = [];
@@ -2805,6 +2836,7 @@ async function loadDynamicTracks({ forceRefresh = false } = {}) {
     const data = await response.json();
     if (Array.isArray(data.tracks) && data.tracks.length) {
       tracks = data.tracks.map(normalizeDynamicTrack);
+      persistTracksInBrowserCache(tracks, data.updatedAt);
       rerenderMusicSurface();
     }
   } catch (error) {
@@ -4336,13 +4368,14 @@ if (sessionStorage.getItem("immigre-admin") === "true") {
   unlockAdmin();
 }
 loadPlaybackQueue();
+hydrateTracksFromBrowserCache();
 renderCatalog();
 renderAlbums();
 renderNewTracks();
 renderRandomTrack();
 renderPlaybackQueue();
 updateHeroStats(true);
-loadDynamicTracks({ forceRefresh: true }).catch(() => {
+loadDynamicTracks().catch(() => {
   updateHeroStats();
 });
 updatePaymentMethod();
