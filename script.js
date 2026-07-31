@@ -306,6 +306,7 @@ let globalPlayerFallbackPlayback = false;
 let globalPlayerVolumeTimers = [];
 let globalPlayerProgressTimer = null;
 let globalPlayerAdvanceRequestId = null;
+let globalPlayerLastAdvanceAt = 0;
 let activeClipSlot = null;
 let clipObserver = null;
 let clipTitleTimer = null;
@@ -601,6 +602,12 @@ function advanceGlobalTrack(widget, requestId = globalPlayerRequestId) {
   if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget || globalPlayerAdvanceRequestId === requestId) {
     return;
   }
+
+  const now = Date.now();
+  if (now - globalPlayerLastAdvanceAt < 1400) {
+    return;
+  }
+  globalPlayerLastAdvanceAt = now;
 
   globalPlayerAdvanceRequestId = requestId;
   updateGlobalPlayerProgress(globalPlayerDurationSeconds, globalPlayerDurationSeconds);
