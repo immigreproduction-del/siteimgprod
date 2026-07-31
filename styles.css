@@ -2883,6 +2883,9 @@ body[data-page="store"] .cart-panel {
 
 .account-page-heading {
   max-width: 780px;
+  margin-right: auto;
+  margin-left: auto;
+  text-align: center;
 }
 
 .account-page-heading > p:last-child {
@@ -2940,9 +2943,37 @@ body[data-page="store"] .cart-panel {
 }
 
 .account-login-card {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  max-width: 720px;
+  margin: 22px auto 0;
   border-color: var(--line);
   background: var(--panel-strong);
+  text-align: center;
+}
+
+.account-login-image {
+  width: 150px;
+  height: 150px;
+  border: 1px solid rgba(54, 196, 123, 0.65);
+  border-radius: 16px;
+  object-fit: cover;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.3);
+}
+
+.account-login-content {
+  max-width: 580px;
+}
+
+.account-login-content p:last-child {
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.account-login-note {
+  color: var(--orange) !important;
+  font-size: 0.76rem;
+  font-weight: 800;
 }
 
 .account-login-actions {

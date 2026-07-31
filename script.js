@@ -216,6 +216,7 @@ const accountPlaylistGrid = document.querySelector("#accountPlaylistGrid");
 const communityPlaylistEditor = document.querySelector("#communityPlaylistEditor");
 const communityPlaylistPicker = document.querySelector("#communityPlaylistPicker");
 const accountNavButton = document.querySelector("#accountNavButton");
+const accountPageTitle = document.querySelector("#accountPageTitle");
 const accountGuestView = document.querySelector("#accountGuestView");
 const accountMemberView = document.querySelector("#accountMemberView");
 const accountPageLogin = document.querySelector("#accountPageLogin");
@@ -1029,6 +1030,9 @@ function updateCommunityAccountUi() {
   if (accountNavButton) {
     accountNavButton.textContent = communityUser ? "Mon espace" : "Connexion";
   }
+  if (accountPageTitle) {
+    accountPageTitle.textContent = communityUser ? "Mon espace" : "Espace personnel";
+  }
   if (communityCurrentUser) {
     communityCurrentUser.textContent = communityUser ? `Connecté : ${communityUser.username}` : "";
   }
@@ -1113,7 +1117,8 @@ async function submitCommunityAuth(event) {
     });
     communityUsername.value = "";
     communityPassword.value = "";
-    closeCommunityAuth();
+    closeAccountWelcomeModal();
+    setPage("account");
     await loadCommunityData();
   } catch (error) {
     communityAuthError.textContent = error.message;
