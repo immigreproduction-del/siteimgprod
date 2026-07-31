@@ -4390,3 +4390,76 @@ body[data-page="store"] .cart-panel {
     display: none;
   }
 }
+
+/* Safari iOS needs a roomier control surface and safe-area spacing. */
+html.is-ios .global-music-player {
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  left: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+}
+
+html.is-ios .global-player-close {
+  top: 7px;
+  right: 7px;
+}
+
+html.is-ios .global-player-track {
+  grid-column: 1;
+  grid-row: 1;
+  padding-right: 26px;
+}
+
+html.is-ios .global-player-main {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  gap: 11px;
+}
+
+html.is-ios .global-player-actions {
+  justify-content: center;
+  gap: 11px;
+}
+
+html.is-ios .global-player-button {
+  width: 38px;
+  min-height: 38px;
+  font-size: 1rem;
+}
+
+html.is-ios .global-player-button.is-primary {
+  width: 50px;
+  min-height: 50px;
+  font-size: 1.15rem;
+}
+
+html.is-ios .global-player-progress {
+  gap: 7px;
+  font-size: 0.7rem;
+}
+
+html.is-ios .global-player-progress input {
+  min-height: 24px;
+}
+
+html.is-ios .global-player-volume {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  justify-content: center;
+  gap: 9px;
+  padding-top: 2px;
+}
+
+html.is-ios .global-player-volume input {
+  width: min(240px, 70vw);
+  min-height: 24px;
+}
+
+html.is-ios .global-player-queue {
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: min(430px, calc(100vw - 16px));
+}

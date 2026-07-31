@@ -110,6 +110,10 @@ const prod1Tracks = [
   src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(srcUrl)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`,
 }));
 
+const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+document.documentElement.classList.toggle("is-ios", isIOSDevice);
+
 let tracks = [...prod2Tracks, ...prod1Tracks];
 
 const albums = [
@@ -2584,7 +2588,9 @@ function resetGlobalPlayerWidgetForFallback(request) {
   globalPlayerFallbackPlayback = true;
   pendingGlobalTrackRequest = null;
   globalPlayerIframe.src = globalPlayerIframeSource(request.track);
-  setGlobalPlayerPlaying(true);
+  if (!isIOSDevice) {
+    setGlobalPlayerPlaying(true);
+  }
 
   withSoundCloudWidget(() => {
     const widget = ensureGlobalPlayerWidget(request.track);
@@ -2598,8 +2604,10 @@ function resetGlobalPlayerWidgetForFallback(request) {
         }
         if (isPaused) {
           widget.play();
+          setGlobalPlayerPlaying(!isIOSDevice);
+        } else {
+          setGlobalPlayerPlaying(true);
         }
-        setGlobalPlayerPlaying(true);
       });
     }
   });
@@ -2648,10 +2656,18 @@ function loadGlobalTrackRequest(request) {
     activeButton = request.playButton;
     resetTrackButtonStates(request.playButton);
     updateTrackButtonState(request.playButton, true);
-    setGlobalPlayerPlaying(true);
+    setGlobalPlayerPlaying(!isIOSDevice);
     widget.isPaused?.((isPaused) => {
-      if (request.requestId === globalPlayerRequestId && isPaused) {
+      if (request.requestId !== globalPlayerRequestId) {
+        return;
+      }
+      if (isPaused) {
         widget.play();
+        if (isIOSDevice) {
+          setGlobalPlayerPlaying(false);
+        }
+      } else {
+        setGlobalPlayerPlaying(true);
       }
     });
   });
