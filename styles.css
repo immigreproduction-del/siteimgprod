@@ -2782,6 +2782,21 @@ body[data-page="store"] .cart-panel {
   background: color-mix(in srgb, var(--panel) 88%, #36c47b 12%);
 }
 
+.community-playlist-cover-wrap {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid rgba(54, 196, 123, 0.28);
+  border-radius: 6px;
+  background: var(--panel-strong);
+}
+
+.community-playlist-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .community-playlist-card h3 {
   margin: 0;
   font-size: 1.3rem;
@@ -2808,6 +2823,114 @@ body[data-page="store"] .cart-panel {
   align-self: end;
 }
 
+.community-comments {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.community-comments summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 900;
+  list-style: none;
+  cursor: pointer;
+}
+
+.community-comments summary::-webkit-details-marker {
+  display: none;
+}
+
+.community-comments summary strong {
+  color: #36c47b;
+}
+
+.community-comments-body {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.community-comment-list {
+  display: grid;
+  max-height: 230px;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.community-comment {
+  position: relative;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel-strong);
+}
+
+.community-comment-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #36c47b;
+  font-size: 0.7rem;
+}
+
+.community-comment-heading time {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.community-comment p {
+  margin-top: 5px;
+  color: var(--ink);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.community-comment-delete,
+.community-comment-login {
+  border: 0;
+  background: transparent;
+  color: var(--orange);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.community-comment-delete {
+  padding: 0;
+}
+
+.community-comment-login {
+  padding: 5px 0;
+  text-align: left;
+}
+
+.community-comment-form {
+  display: grid;
+  gap: 8px;
+}
+
+.community-comment-form textarea {
+  width: 100%;
+  min-height: 58px;
+  resize: vertical;
+}
+
+.community-comment-form .button {
+  justify-self: start;
+  min-height: 32px;
+  padding: 7px 12px;
+  font-size: 0.7rem;
+}
+
 .community-empty-state {
   color: var(--muted);
   font-size: 0.82rem;
@@ -2819,6 +2942,62 @@ body[data-page="store"] .cart-panel {
   margin: 16px 0;
   padding: 0;
   list-style: none;
+}
+
+.community-editor-cover {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.community-editor-cover-preview {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+}
+
+.community-editor-cover-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.community-editor-cover-controls {
+  display: grid;
+  gap: 8px;
+}
+
+.community-editor-file {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.community-editor-file input {
+  padding: 8px 0;
+  border: 0;
+  color: var(--muted);
+}
+
+.community-editor-cover-controls p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.community-editor-cover-controls .button {
+  justify-self: start;
+  min-height: 32px;
+  padding: 7px 12px;
+  font-size: 0.7rem;
 }
 
 .community-editor-track-list li {

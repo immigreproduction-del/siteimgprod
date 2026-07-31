@@ -538,6 +538,82 @@ function hydrateIframes(selector) {
   document.querySelectorAll(selector).forEach((iframe) => hydrateIframe(iframe));
 }
 
+const communityDefaultCover = "assets/logos/immigre-production-logo.png";
+
+function formatCommunityDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function communityCommentsMarkup(playlist) {
+  const comments = Array.isArray(playlist.comments) ? playlist.comments : [];
+  const commentItems = comments.length
+    ? comments.map((comment) => `
+        <li class="community-comment">
+          <div class="community-comment-heading">
+            <strong>${escapeHtml(comment.username)}</strong>
+            <time datetime="${escapeHtml(comment.createdAt)}">${escapeHtml(formatCommunityDate(comment.createdAt))}</time>
+          </div>
+          <p>${escapeHtml(comment.body)}</p>
+          ${communityUser?.id === comment.userId ? `<button class="community-comment-delete" type="button" data-community-comment-delete="${escapeHtml(comment.id)}" data-community-comment-playlist="${escapeHtml(playlist.id)}">Supprimer</button>` : ""}
+        </li>
+      `).join("")
+    : `<li class="community-empty-state">Aucun commentaire pour le moment.</li>`;
+
+  const composer = communityUser
+    ? `<form class="community-comment-form" data-community-comment-form="${escapeHtml(playlist.id)}">
+        <textarea name="body" maxlength="500" rows="2" placeholder="Écrire un commentaire..." required></textarea>
+        <button class="button primary" type="submit">Publier</button>
+      </form>`
+    : `<button class="community-comment-login" type="button" data-community-comment-login>Se konnecter pour commenter</button>`;
+
+  return `
+    <details class="community-comments">
+      <summary><span>Commentaires</span><strong>${comments.length}</strong></summary>
+      <div class="community-comments-body">
+        <ul class="community-comment-list">${commentItems}</ul>
+        ${composer}
+      </div>
+    </details>
+  `;
+}
+
+function resizeCommunityCover(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    return Promise.reject(new Error("Choisis une image valide."));
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    return Promise.reject(new Error("L’image doit faire moins de 8 Mo."));
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Impossible de lire cette image."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Cette image ne peut pas être utilisée."));
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+        const size = 640;
+        const cropSize = Math.min(image.naturalWidth, image.naturalHeight);
+        const cropX = (image.naturalWidth - cropSize) / 2;
+        const cropY = (image.naturalHeight - cropSize) / 2;
+        canvas.width = size;
+        canvas.height = size;
+        canvas.getContext("2d").drawImage(image, cropX, cropY, cropSize, cropSize, 0, 0, size, size);
+        const result = canvas.toDataURL("image/jpeg", 0.82);
+        if (result.length > 900000) {
+          reject(new Error("Cette image reste trop lourde après compression."));
+          return;
+        }
+        resolve(result);
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function ensureSoundCloudScript() {
   if (window.SC?.Widget || document.querySelector("script[src='https://w.soundcloud.com/player/api.js']")) {
     return;
@@ -954,6 +1030,9 @@ function renderCommunityPlaylists() {
 
   communityPlaylistGrid.innerHTML = communityPlaylists.map((playlist) => `
     <article class="community-playlist-card">
+      <div class="community-playlist-cover-wrap">
+        <img class="community-playlist-cover" src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Pochette de ${escapeHtml(playlist.name)}" loading="lazy" />
+      </div>
       <div class="community-playlist-card-topline">
         <span>Playlist publique</span>
         <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
@@ -963,6 +1042,7 @@ function renderCommunityPlaylists() {
       <div class="community-playlist-card-actions">
         <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Ajouter à la file</button>
       </div>
+      ${communityCommentsMarkup(playlist)}
     </article>
   `).join("");
 }
@@ -976,6 +1056,9 @@ function renderAccountPlaylists() {
   accountPlaylistGrid.innerHTML = ownPlaylists.length
     ? ownPlaylists.map((playlist) => `
       <article class="community-playlist-card">
+        <div class="community-playlist-cover-wrap">
+          <img class="community-playlist-cover" src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Pochette de ${escapeHtml(playlist.name)}" loading="lazy" />
+        </div>
         <div class="community-playlist-card-topline">
           <span>Ta playlist publique</span>
           <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
@@ -986,6 +1069,7 @@ function renderAccountPlaylists() {
           <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Écouter</button>
           <button class="button secondary" type="button" data-community-playlist-edit="${escapeHtml(playlist.id)}">Modifier</button>
         </div>
+        ${communityCommentsMarkup(playlist)}
       </article>
     `).join("")
     : `<div class="community-empty-state">Tu n’as pas encore kréé de playlist.</div>`;
@@ -1005,6 +1089,8 @@ function renderCommunityEditor() {
 
   const playlistTracks = communityTrackTitles(playlist.trackIds);
   communityPlaylistEditor.hidden = false;
+  communityPlaylistEditor.dataset.coverCleared = "false";
+  communityPlaylistEditor.dataset.pendingCover = "";
   communityPlaylistEditor.innerHTML = `
     <div class="community-editor-heading">
       <div>
@@ -1014,6 +1100,16 @@ function renderCommunityEditor() {
       <button class="icon-button" type="button" data-community-editor-close aria-label="Fermer">×</button>
     </div>
     <label class="community-editor-name">Nom<input data-community-editor-name value="${escapeHtml(playlist.name)}" maxlength="80" /></label>
+    <div class="community-editor-cover">
+      <div class="community-editor-cover-preview">
+        <img data-community-editor-cover-preview src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Aperçu de la pochette" />
+      </div>
+      <div class="community-editor-cover-controls">
+        <label class="community-editor-file">Pochette de la playlist<input data-community-editor-cover type="file" accept="image/png,image/jpeg,image/webp" /></label>
+        <p>Image carrée recommandée. Elle sera recadrée automatiquement.</p>
+        <button class="button secondary" type="button" data-community-editor-cover-clear>Retirer la pochette</button>
+      </div>
+    </div>
     <ol class="community-editor-track-list">
       ${playlistTracks.length ? playlistTracks.map((track, index) => `
         <li>
@@ -1292,13 +1388,48 @@ async function saveCommunityPlaylist(playlistId) {
   }
 
   const name = communityPlaylistEditor.querySelector("[data-community-editor-name]")?.value.trim() || playlist.name;
+  const coverInput = communityPlaylistEditor.querySelector("[data-community-editor-cover]");
+  let coverUrl = playlist.coverUrl || "";
+  if (communityPlaylistEditor.dataset.coverCleared === "true") {
+    coverUrl = "";
+  } else if (coverInput?.files?.[0]) {
+    coverUrl = await resizeCommunityCover(coverInput.files[0]);
+  }
   await communityApi({
     action: "update-playlist",
     playlistId,
     name,
+    coverUrl,
     trackIds: playlist.trackIds,
   });
   await loadCommunityData();
+}
+
+async function submitCommunityComment(form) {
+  if (!communityUser) {
+    setPage("account");
+    return;
+  }
+  const button = form.querySelector("button[type='submit']");
+  const body = form.elements.body.value.trim();
+  button.disabled = true;
+  try {
+    await communityApi({ action: "add-comment", playlistId: form.dataset.communityCommentForm, body });
+    await loadCommunityData();
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteCommunityComment(commentId, playlistId) {
+  try {
+    await communityApi({ action: "delete-comment", commentId, playlistId });
+    await loadCommunityData();
+  } catch (error) {
+    window.alert(error.message);
+  }
 }
 
 async function deleteCommunityPlaylist(playlistId) {
@@ -3397,6 +3528,40 @@ adminScoreResetOne.addEventListener("click", async () => {
 });
 
 document.addEventListener("click", (event) => {
+  const commentLoginButton = event.target.closest("[data-community-comment-login]");
+  if (commentLoginButton) {
+    setPage("account");
+    window.setTimeout(() => {
+      if (!communityUser) {
+        showAccountPageAuth("login");
+      }
+    }, 80);
+    return;
+  }
+
+  const commentDeleteButton = event.target.closest("[data-community-comment-delete]");
+  if (commentDeleteButton) {
+    commentDeleteButton.disabled = true;
+    deleteCommunityComment(commentDeleteButton.dataset.communityCommentDelete, commentDeleteButton.dataset.communityCommentPlaylist);
+    return;
+  }
+
+  const coverClearButton = event.target.closest("[data-community-editor-cover-clear]");
+  if (coverClearButton) {
+    const editor = coverClearButton.closest(".community-playlist-editor");
+    const preview = editor?.querySelector("[data-community-editor-cover-preview]");
+    const coverInput = editor?.querySelector("[data-community-editor-cover]");
+    if (editor && preview) {
+      editor.dataset.coverCleared = "true";
+      editor.dataset.pendingCover = "";
+      preview.src = communityDefaultCover;
+      if (coverInput) {
+        coverInput.value = "";
+      }
+    }
+    return;
+  }
+
   const playlistAddButton = event.target.closest("[data-community-playlist-add]");
   if (playlistAddButton) {
     const track = tracks.find((item) => item.id === playlistAddButton.dataset.communityPlaylistAdd);
@@ -3593,7 +3758,39 @@ document.addEventListener("input", (event) => {
   }
 });
 
+document.addEventListener("change", async (event) => {
+  const coverInput = event.target.closest("[data-community-editor-cover]");
+  if (!coverInput) {
+    return;
+  }
+  const editor = coverInput.closest(".community-playlist-editor");
+  const preview = editor?.querySelector("[data-community-editor-cover-preview]");
+  const file = coverInput.files?.[0];
+  if (!editor || !preview || !file) {
+    return;
+  }
+  try {
+    const coverUrl = await resizeCommunityCover(file);
+    preview.src = coverUrl;
+    editor.dataset.coverCleared = "false";
+    editor.dataset.pendingCover = coverUrl;
+  } catch (error) {
+    coverInput.value = "";
+    const errorElement = editor.querySelector("#communityEditorError");
+    if (errorElement) {
+      errorElement.textContent = error.message;
+    }
+  }
+});
+
 document.addEventListener("submit", async (event) => {
+  const commentForm = event.target.closest("[data-community-comment-form]");
+  if (commentForm) {
+    event.preventDefault();
+    await submitCommunityComment(commentForm);
+    return;
+  }
+
   if (!event.target.matches("#scoreSubmitForm")) {
     return;
   }

@@ -29,6 +29,14 @@ function normalizeName(value) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, 80);
 }
 
+function normalizeCover(value) {
+  return String(value || "").trim().slice(0, 900000);
+}
+
+function isValidCover(value) {
+  return !value || (/^data:image\/(?:jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(value) && value.length <= 900000);
+}
+
 function pseudoKey(value) {
   return normalizePseudo(value).toLocaleLowerCase("fr-FR");
 }
@@ -124,8 +132,8 @@ async function createSession(db, userId) {
 
 async function playlistRows(db, ownerId = null) {
   const query = ownerId
-    ? `SELECT p.id, p.name, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
-    : `SELECT p.id, p.name, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id ORDER BY p.updated_at DESC`;
+    ? `SELECT p.id, p.name, p.cover_url, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
+    : `SELECT p.id, p.name, p.cover_url, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id ORDER BY p.updated_at DESC`;
   const result = ownerId ? await db.prepare(query).bind(ownerId).all() : await db.prepare(query).all();
   const rows = result.results || [];
   if (!rows.length) {
@@ -141,19 +149,42 @@ async function playlistRows(db, ownerId = null) {
     trackMap.get(track.playlist_id).push(track.track_id);
   }
 
+  const comments = await db.prepare(`
+    SELECT c.id, c.playlist_id, c.user_id, c.body, c.created_at, u.username
+    FROM community_playlist_comments c
+    JOIN community_users u ON u.id = c.user_id
+    ORDER BY c.created_at DESC
+    LIMIT 500
+  `).all();
+  const commentMap = new Map();
+  for (const comment of comments.results || []) {
+    if (!commentMap.has(comment.playlist_id)) {
+      commentMap.set(comment.playlist_id, []);
+    }
+    commentMap.get(comment.playlist_id).push({
+      id: comment.id,
+      userId: comment.user_id,
+      username: comment.username,
+      body: comment.body,
+      createdAt: comment.created_at,
+    });
+  }
+
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
+    coverUrl: row.cover_url || "",
     ownerId: row.owner_id,
     owner: row.username,
     trackIds: trackMap.get(row.id) || [],
+    comments: commentMap.get(row.id) || [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
 }
 
 async function ownedPlaylist(db, playlistId, userId) {
-  return db.prepare("SELECT id, name, owner_id FROM community_playlists WHERE id = ? AND owner_id = ?")
+  return db.prepare("SELECT id, name, cover_url, owner_id FROM community_playlists WHERE id = ? AND owner_id = ?")
     .bind(playlistId, userId)
     .first();
 }
@@ -268,13 +299,40 @@ export async function onRequestPost({ request, env }) {
     }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    await db.prepare("INSERT INTO community_playlists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
-      .bind(id, user.id, name, now, now)
+    await db.prepare("INSERT INTO community_playlists (id, owner_id, name, cover_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(id, user.id, name, "", now, now)
       .run();
     return json({ ok: true, playlists: await playlistRows(db, user.id) }, 201);
   }
 
   const playlistId = String(body.playlistId || "");
+
+  if (action === "add-comment") {
+    const target = await db.prepare("SELECT id FROM community_playlists WHERE id = ?").bind(playlistId).first();
+    const commentBody = String(body.body || "").trim().replace(/\s+/g, " ").slice(0, 500);
+    if (!target) {
+      return json({ error: "Playlist introuvable." }, 404);
+    }
+    if (commentBody.length < 1) {
+      return json({ error: "Le commentaire est vide." }, 400);
+    }
+    await db.prepare("INSERT INTO community_playlist_comments (id, playlist_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), playlistId, user.id, commentBody, new Date().toISOString())
+      .run();
+    return json({ ok: true, playlists: await playlistRows(db) });
+  }
+
+  if (action === "delete-comment") {
+    const commentId = String(body.commentId || "");
+    const result = await db.prepare("DELETE FROM community_playlist_comments WHERE id = ? AND playlist_id = ? AND user_id = ?")
+      .bind(commentId, playlistId, user.id)
+      .run();
+    if (!result.meta?.changes) {
+      return json({ error: "Commentaire introuvable ou non autorisé." }, 404);
+    }
+    return json({ ok: true, playlists: await playlistRows(db) });
+  }
+
   const playlist = await ownedPlaylist(db, playlistId, user.id);
   if (!playlist) {
     return json({ error: "Playlist introuvable ou non autorisée." }, 404);
@@ -291,12 +349,16 @@ export async function onRequestPost({ request, env }) {
   if (action === "update-playlist") {
     const name = normalizeName(body.name || playlist.name);
     const trackIds = Array.isArray(body.trackIds) ? [...new Set(body.trackIds.map((id) => String(id).slice(0, 180)))].slice(0, 80) : [];
+    const coverUrl = normalizeCover(body.coverUrl === undefined ? playlist.cover_url : body.coverUrl);
     if (name.length < 2) {
       return json({ error: "Le nom de la playlist est trop kourt." }, 400);
     }
+    if (!isValidCover(coverUrl)) {
+      return json({ error: "La pochette est invalide ou trop lourde." }, 400);
+    }
     const now = new Date().toISOString();
     const statements = [
-      db.prepare("UPDATE community_playlists SET name = ?, updated_at = ? WHERE id = ?").bind(name, now, playlistId),
+      db.prepare("UPDATE community_playlists SET name = ?, cover_url = ?, updated_at = ? WHERE id = ?").bind(name, coverUrl, now, playlistId),
       db.prepare("DELETE FROM community_playlist_tracks WHERE playlist_id = ?").bind(playlistId),
       ...trackIds.map((trackId, index) => db.prepare("INSERT INTO community_playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, ?)").bind(playlistId, trackId, index)),
     ];
