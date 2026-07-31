@@ -2634,7 +2634,7 @@ function loadGlobalTrackRequest(request) {
   bindGlobalTrackWidget(widget);
   enforceGlobalPlayerVolume(widget, request.requestId);
   widget.load(sourceUrl, {
-    auto_play: true,
+    auto_play: isIOSDevice,
     hide_related: true,
     show_comments: false,
     show_user: true,
@@ -2649,24 +2649,28 @@ function loadGlobalTrackRequest(request) {
     loadCompleted = true;
     clearGlobalPlayerLoadTimer();
     enforceGlobalPlayerVolume(widget, request.requestId);
-    widget.seekTo(0);
     syncGlobalPlayerTiming(widget, request.requestId);
-    widget.play();
     activePlayer = globalPlayerIframe;
     activeButton = request.playButton;
     resetTrackButtonStates(request.playButton);
-    updateTrackButtonState(request.playButton, true);
-    setGlobalPlayerPlaying(!isIOSDevice);
+    if (!isIOSDevice) {
+      widget.seekTo(0);
+      widget.play();
+      updateTrackButtonState(request.playButton, true);
+      setGlobalPlayerPlaying(true);
+      return;
+    }
+
+    setGlobalPlayerPlaying(false);
     widget.isPaused?.((isPaused) => {
       if (request.requestId !== globalPlayerRequestId) {
         return;
       }
       if (isPaused) {
         widget.play();
-        if (isIOSDevice) {
-          setGlobalPlayerPlaying(false);
-        }
+        setGlobalPlayerPlaying(false);
       } else {
+        updateTrackButtonState(request.playButton, true);
         setGlobalPlayerPlaying(true);
       }
     });
