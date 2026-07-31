@@ -8,3 +8,6 @@ CREATE TABLE IF NOT EXISTS community_listening_events (
 
 CREATE INDEX IF NOT EXISTS community_listening_events_user_idx
   ON community_listening_events(user_id, played_at DESC);
+
+CREATE INDEX IF NOT EXISTS community_listening_events_dedupe_idx
+  ON community_listening_events(user_id, track_id, played_at DESC);

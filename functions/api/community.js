@@ -444,6 +444,13 @@ export async function onRequestPost({ request, env }) {
       return json({ error: "Titre invalide." }, 400);
     }
     try {
+      const cutoff = new Date(Date.now() - 25000).toISOString();
+      const recent = await db.prepare(
+        "SELECT id FROM community_listening_events WHERE user_id = ? AND track_id = ? AND played_at > ? ORDER BY played_at DESC LIMIT 1"
+      ).bind(user.id, trackId, cutoff).first();
+      if (recent) {
+        return json({ ok: true, deduplicated: true });
+      }
       await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, played_at) VALUES (?, ?, ?, ?)")
         .bind(crypto.randomUUID(), user.id, trackId, new Date().toISOString())
         .run();

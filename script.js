@@ -589,19 +589,19 @@ async function loadRemoteListeningEvents() {
     if (!Array.isArray(data.events) || !data.events.length) {
       return;
     }
-    const seen = new Set();
-    listeningEvents = [...data.events, ...listeningEvents]
+    const mergedEvents = [...data.events, ...listeningEvents]
       .filter((event) => event?.id && Number.isFinite(event.at))
-      .filter((event) => {
-        const key = `${event.id}:${event.at}`;
-        if (seen.has(key)) {
-          return false;
-        }
-        seen.add(key);
-        return true;
-      })
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 250);
+      .sort((a, b) => b.at - a.at);
+    const deduplicatedEvents = [];
+    mergedEvents.forEach((event) => {
+      const duplicate = deduplicatedEvents.some((savedEvent) => (
+        savedEvent.id === event.id && Math.abs(savedEvent.at - event.at) < 25000
+      ));
+      if (!duplicate) {
+        deduplicatedEvents.push(event);
+      }
+    });
+    listeningEvents = deduplicatedEvents.slice(0, 250);
     listeningHistory = [...new Set(listeningEvents.map((event) => event.id))].slice(0, 12);
     localStorage.setItem(listeningEventsStorageKey(), JSON.stringify(listeningEvents));
     localStorage.setItem(listeningHistoryStorageKey(), JSON.stringify(listeningHistory));
