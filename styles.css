@@ -1373,6 +1373,11 @@ body[data-page="obs-radio"] .cart-panel {
   display: none;
 }
 
+.global-player-close,
+.global-player-reopen {
+  display: none;
+}
+
 .global-player-iframe {
   position: absolute;
   width: 1px;
@@ -4000,12 +4005,65 @@ body[data-page="store"] .cart-panel {
 
 @media (max-width: 620px) {
   .global-music-player {
+    position: fixed;
     right: 10px;
     bottom: 10px;
     left: 10px;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 12px;
     padding: 10px 12px;
+  }
+
+  .global-player-close {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    z-index: 2;
+    display: inline-flex;
+    width: 24px;
+    min-height: 24px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  .global-player-close:active,
+  .global-player-close:hover {
+    color: var(--orange);
+  }
+
+  .global-music-player.is-collapsed {
+    right: 12px;
+    left: auto;
+    width: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .global-music-player.is-collapsed > :not(.global-player-reopen) {
+    display: none;
+  }
+
+  .global-player-reopen {
+    width: 48px;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--orange);
+    font-size: 1.35rem;
+  }
+
+  .global-music-player.is-collapsed .global-player-reopen {
+    display: inline-flex;
   }
 
   .global-player-track img {

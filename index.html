@@ -908,6 +908,8 @@
     </div>
 
     <aside class="global-music-player" id="globalMusicPlayer" hidden aria-label="Lecteur musical Immigré Production">
+      <button class="global-player-close" type="button" id="globalPlayerClose" aria-label="Masquer le lecteur" title="Masquer le lecteur">×</button>
+      <button class="global-player-reopen" type="button" id="globalPlayerReopen" aria-label="Afficher le lecteur" title="Afficher le lecteur">♫</button>
       <div class="global-player-track">
         <img id="globalPlayerArtwork" src="assets/logos/immigre-production-logo.png" alt="" />
         <div>
@@ -941,7 +943,7 @@
         </div>
         <ol id="globalPlayerQueueList"></ol>
       </section>
-      <iframe id="globalPlayerIframe" class="global-player-iframe" title="Lecteur audio SoundCloud" scrolling="no" frameborder="no" allow="autoplay"></iframe>
+      <iframe id="globalPlayerIframe" class="global-player-iframe" title="Lecteur audio SoundCloud" scrolling="no" frameborder="no" allow="autoplay; encrypted-media"></iframe>
     </aside>
 
     <aside class="cart-panel" aria-live="polite">

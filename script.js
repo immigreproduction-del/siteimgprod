@@ -184,6 +184,8 @@ const globalPlayerCurrentTime = document.querySelector("#globalPlayerCurrentTime
 const globalPlayerDuration = document.querySelector("#globalPlayerDuration");
 const globalPlayerVolume = document.querySelector("#globalPlayerVolume");
 const globalPlayerIframe = document.querySelector("#globalPlayerIframe");
+const globalPlayerClose = document.querySelector("#globalPlayerClose");
+const globalPlayerReopen = document.querySelector("#globalPlayerReopen");
 const heroTrackCount = document.querySelector("#heroTrackCount");
 const heroAlbumCount = document.querySelector("#heroAlbumCount");
 const heroClipCount = document.querySelector("#heroClipCount");
@@ -1043,6 +1045,7 @@ function showGlobalPlayer(track) {
     globalPlayerDurationSeconds = 0;
     setGlobalPlayerPlaying(false);
   }
+  globalMusicPlayer.classList.remove("is-collapsed");
   globalMusicPlayer.hidden = false;
 }
 
@@ -2623,7 +2626,7 @@ function loadGlobalTrackRequest(request) {
   bindGlobalTrackWidget(widget);
   enforceGlobalPlayerVolume(widget, request.requestId);
   widget.load(sourceUrl, {
-    auto_play: false,
+    auto_play: true,
     hide_related: true,
     show_comments: false,
     show_user: true,
@@ -2646,6 +2649,11 @@ function loadGlobalTrackRequest(request) {
     resetTrackButtonStates(request.playButton);
     updateTrackButtonState(request.playButton, true);
     setGlobalPlayerPlaying(true);
+    widget.isPaused?.((isPaused) => {
+      if (request.requestId === globalPlayerRequestId && isPaused) {
+        widget.play();
+      }
+    });
   });
 
   globalPlayerLoadTimer = window.setTimeout(() => {
@@ -3537,6 +3545,12 @@ shuffleCover.addEventListener("click", pickRandomTrack);
 
 globalPlayerToggle?.addEventListener("click", () => {
   toggleActiveTrackPlayback();
+});
+globalPlayerClose?.addEventListener("click", () => {
+  globalMusicPlayer?.classList.add("is-collapsed");
+});
+globalPlayerReopen?.addEventListener("click", () => {
+  globalMusicPlayer?.classList.remove("is-collapsed");
 });
 globalPlayerQueueToggle?.addEventListener("click", () => {
   if (!globalPlayerQueue) {
