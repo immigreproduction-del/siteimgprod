@@ -322,18 +322,25 @@ export async function onRequestPost({ request, env }) {
 
   if (action === "create-playlist") {
     const name = normalizeName(body.name);
+    const coverUrl = normalizeCover(body.coverUrl);
     if (name.length < 2) {
       return json({ error: "Le nom de la playlist est trop kourt." }, 400);
+    }
+    if (!isValidCover(coverUrl)) {
+      return json({ error: "La pochette est invalide ou trop lourde." }, 400);
     }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     try {
       await db.prepare("INSERT INTO community_playlists (id, owner_id, name, cover_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(id, user.id, name, "", now, now)
+        .bind(id, user.id, name, coverUrl, now, now)
         .run();
     } catch (error) {
       if (!/cover_url|no such column/i.test(String(error?.message || error))) {
         throw error;
+      }
+      if (coverUrl) {
+        return json({ error: "La colonne des pochettes D1 n’est pas encore activée. Exécute community-playlist-upgrade.sql." }, 503);
       }
       await db.prepare("INSERT INTO community_playlists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
         .bind(id, user.id, name, now, now)
@@ -413,6 +420,9 @@ export async function onRequestPost({ request, env }) {
     } catch (error) {
       if (!/cover_url|no such column/i.test(String(error?.message || error))) {
         throw error;
+      }
+      if (coverUrl) {
+        return json({ error: "La colonne des pochettes D1 n’est pas encore activée. Exécute community-playlist-upgrade.sql." }, 503);
       }
       await db.batch([
         db.prepare("UPDATE community_playlists SET name = ?, updated_at = ? WHERE id = ?").bind(name, now, playlistId),

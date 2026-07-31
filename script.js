@@ -211,6 +211,8 @@ const communityCreatePlaylist = document.querySelector("#communityCreatePlaylist
 const communityLogout = document.querySelector("#communityLogout");
 const communityCreateForm = document.querySelector("#communityCreateForm");
 const communityPlaylistName = document.querySelector("#communityPlaylistName");
+const communityCreateCover = document.querySelector("#communityCreateCover");
+const communityCreateCoverPreview = document.querySelector("#communityCreateCoverPreview");
 const communityPlaylistGrid = document.querySelector("#communityPlaylistGrid");
 const accountPlaylistGrid = document.querySelector("#accountPlaylistGrid");
 const communityPlaylistEditor = document.querySelector("#communityPlaylistEditor");
@@ -1299,8 +1301,18 @@ async function createCommunityPlaylist(event) {
   const submitButton = communityCreateForm.querySelector("button[type='submit']");
   submitButton.disabled = true;
   try {
-    const data = await communityApi({ action: "create-playlist", name: communityPlaylistName.value.trim() });
+    const coverUrl = communityCreateCover?.files?.[0]
+      ? communityCreateCover.dataset.coverValue || await resizeCommunityCover(communityCreateCover.files[0])
+      : "";
+    await communityApi({ action: "create-playlist", name: communityPlaylistName.value.trim(), coverUrl });
     communityPlaylistName.value = "";
+    if (communityCreateCover) {
+      communityCreateCover.value = "";
+      communityCreateCover.dataset.coverValue = "";
+    }
+    if (communityCreateCoverPreview) {
+      communityCreateCoverPreview.src = communityDefaultCover;
+    }
     communityCreateForm.hidden = true;
     await loadCommunityData();
   } catch (error) {
@@ -1393,7 +1405,7 @@ async function saveCommunityPlaylist(playlistId) {
   if (communityPlaylistEditor.dataset.coverCleared === "true") {
     coverUrl = "";
   } else if (coverInput?.files?.[0]) {
-    coverUrl = await resizeCommunityCover(coverInput.files[0]);
+    coverUrl = communityPlaylistEditor.dataset.pendingCover || await resizeCommunityCover(coverInput.files[0]);
   }
   await communityApi({
     action: "update-playlist",
@@ -3758,6 +3770,25 @@ document.addEventListener("input", (event) => {
 });
 
 document.addEventListener("change", async (event) => {
+  const createCoverInput = event.target.closest("[data-community-create-cover]");
+  if (createCoverInput) {
+    const file = createCoverInput.files?.[0];
+    if (!file) {
+      return;
+    }
+    try {
+      createCoverInput.dataset.coverValue = await resizeCommunityCover(file);
+      if (communityCreateCoverPreview) {
+        communityCreateCoverPreview.src = createCoverInput.dataset.coverValue;
+      }
+    } catch (error) {
+      createCoverInput.value = "";
+      createCoverInput.dataset.coverValue = "";
+      window.alert(error.message);
+    }
+    return;
+  }
+
   const coverInput = event.target.closest("[data-community-editor-cover]");
   if (!coverInput) {
     return;

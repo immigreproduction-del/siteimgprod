@@ -2751,7 +2751,7 @@ body[data-page="store"] .cart-panel {
 }
 
 .community-create-form {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
   align-items: end;
   margin-bottom: 20px;
 }
@@ -2764,6 +2764,25 @@ body[data-page="store"] .cart-panel {
   font-size: 0.76rem;
   font-weight: 900;
   text-transform: uppercase;
+}
+
+.community-create-cover {
+  min-width: 0;
+}
+
+.community-create-cover input {
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  color: var(--muted);
+}
+
+.community-create-cover-preview {
+  width: 54px;
+  height: 54px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  object-fit: cover;
 }
 
 .community-playlist-grid {
@@ -3682,6 +3701,7 @@ body[data-page="store"] .cart-panel {
   .track-grid.compact,
   .album-grid,
   .community-playlist-grid,
+  .community-create-form,
   .radio-request-form,
   .legal-grid,
   .form-grid,
@@ -3840,6 +3860,10 @@ body[data-page="store"] .cart-panel {
   }
 
   .music-community-priority .community-playlist-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .community-create-form {
     grid-template-columns: 1fr;
   }
 
