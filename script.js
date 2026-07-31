@@ -981,7 +981,7 @@ function renderAccountPlaylists() {
           <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
         </div>
         <h3>${escapeHtml(playlist.name)}</h3>
-        <p>Visible par toute la kommauté</p>
+        <p>Visible par toute la kommunauté</p>
         <div class="community-playlist-card-actions">
           <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Écouter</button>
           <button class="button secondary" type="button" data-community-playlist-edit="${escapeHtml(playlist.id)}">Modifier</button>
@@ -1051,7 +1051,7 @@ function updateCommunityAccountUi() {
     accountPageTitle.textContent = communityUser ? "Mon espace" : "Espace personnel";
   }
   if (communityCurrentUser) {
-    communityCurrentUser.textContent = communityUser ? `Konnekté : ${communityUser.username}` : "";
+    communityCurrentUser.textContent = communityUser ? `Konnecté : ${communityUser.username}` : "";
   }
   if (!communityUser) {
     communityCreateForm.hidden = true;
@@ -1066,7 +1066,7 @@ function updateCommunityAccountUi() {
 function showCommunityAuth(mode = "register") {
   communityAuthMode = mode;
   communityAuthPanel.hidden = false;
-  communityAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommauté";
+  communityAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommunauté";
   communityAuthTitle.textContent = mode === "register" ? "Krée un kompte" : "Se konnecter";
   communityAuthSubmit.textContent = mode === "register" ? "Krée le kompte" : "Se konnecter";
   communityAuthSwitch.textContent = mode === "register" ? "J’ai déjà un kompte" : "Krée un kompte";
@@ -1080,7 +1080,7 @@ function showCommunityAuth(mode = "register") {
 function showAccountPageAuth(mode = "register") {
   accountGuestCard.hidden = true;
   accountPageAuthPanel.hidden = false;
-  accountPageAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommauté";
+  accountPageAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommunauté";
   accountPageAuthTitle.textContent = mode === "register" ? "Krée un kompte" : "Se konnecter";
   accountPageAuthSubmit.textContent = mode === "register" ? "Krée le kompte" : "Se konnecter";
   accountPageAuthSwitch.textContent = mode === "register" ? "J’ai déjà un kompte" : "Krée un kompte";
@@ -1167,7 +1167,7 @@ async function loadCommunityData() {
     renderCommunityEditor();
     maybeOpenAccountWelcome();
   } catch (error) {
-    communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommauté seront disponibles après la konfiguration de la base du site.</div>`;
+    communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommunauté seront disponibles après la konfiguration de la base du site.</div>`;
   }
 }
 

@@ -195,7 +195,7 @@ export async function onRequestPost({ request, env }) {
     const username = normalizePseudo(body.username);
     const password = String(body.password || "");
     if (!isValidPseudo(username)) {
-      return json({ error: "Le pseudo doit contenir 3 à 24 karaktères, sans espace." }, 400);
+      return json({ error: "Le pseudo doit contenir 3 à 24 karactères, sans espace." }, 400);
     }
     if (!isValidPassword(password)) {
       return json({ error: "Le mot de passe doit contenir au moins 10 caractères." }, 400);
