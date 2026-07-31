@@ -284,6 +284,9 @@ async function dailyVoteSummary(db, day, viewerId = "") {
   const totals = await db.prepare(
     "SELECT choice, COUNT(*) AS count FROM community_daily_votes WHERE vote_day = ? GROUP BY choice"
   ).bind(day).all();
+  const historyRows = await db.prepare(
+    "SELECT vote_day, choice, COUNT(*) AS count FROM community_daily_votes GROUP BY vote_day, choice ORDER BY vote_day DESC"
+  ).all();
   const voters = await db.prepare(`
     SELECT v.user_id, v.choice, v.created_at, u.username, u.display_name
     FROM community_daily_votes v
@@ -297,10 +300,38 @@ async function dailyVoteSummary(db, day, viewerId = "") {
       counts[row.choice] = Number(row.count) || 0;
     }
   }
+  const historyByDay = new Map();
+  for (const row of historyRows.results || []) {
+    if (!historyByDay.has(row.vote_day)) {
+      historyByDay.set(row.vote_day, { day: row.vote_day, counts: { keur: 0, ouin: 0 } });
+    }
+    if (row.choice === "keur" || row.choice === "ouin") {
+      historyByDay.get(row.vote_day).counts[row.choice] = Number(row.count) || 0;
+    }
+  }
+  const standings = { keur: 0, ouin: 0, ties: 0 };
+  const history = [...historyByDay.values()].map((entry) => {
+    const entryTotal = entry.counts.keur + entry.counts.ouin;
+    const winner = entry.day === day
+      ? null
+      : entry.counts.keur > entry.counts.ouin
+        ? "keur"
+        : entry.counts.ouin > entry.counts.keur
+          ? "ouin"
+          : "tie";
+    if (winner === "keur" || winner === "ouin") {
+      standings[winner] += 1;
+    } else if (winner === "tie") {
+      standings.ties += 1;
+    }
+    return { ...entry, total: entryTotal, winner };
+  });
   return {
     day,
     counts,
     total: counts.keur + counts.ouin,
+    history,
+    standings,
     userChoice: viewerId
       ? (voters.results || []).find((vote) => vote.user_id === viewerId)?.choice || null
       : null,

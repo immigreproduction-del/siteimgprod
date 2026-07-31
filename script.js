@@ -278,7 +278,10 @@ const dailyVoteBarOuin = document.querySelector("#dailyVoteBarOuin");
 const dailyVoteYourChoice = document.querySelector("#dailyVoteYourChoice");
 const dailyVoteVoters = document.querySelector("#dailyVoteVoters");
 const dailyVoteGuestNote = document.querySelector("#dailyVoteGuestNote");
-const dailyVoteGuestLogin = document.querySelector("#dailyVoteGuestLogin");
+const dailyVoteRankingKeur = document.querySelector("#dailyVoteRankingKeur");
+const dailyVoteRankingOuin = document.querySelector("#dailyVoteRankingOuin");
+const dailyVoteRankingTie = document.querySelector("#dailyVoteRankingTie");
+const dailyVoteHistory = document.querySelector("#dailyVoteHistory");
 const dailyVoteClose = document.querySelector("#dailyVoteClose");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
@@ -1567,6 +1570,30 @@ function renderDailyVoteSummary(data) {
       ? data.voters.map((voter) => `<span class="daily-vote-voter"><strong>${escapeHtml(voter.displayName || voter.username)}</strong> : ${escapeHtml(dailyVoteChoiceLabel(voter.choice))}</span>`).join("")
       : `<span class="daily-vote-voter">Aucun vote pour le moment.</span>`;
   }
+  if (dailyVoteRankingKeur) {
+    dailyVoteRankingKeur.textContent = String(Number(data?.standings?.keur) || 0);
+  }
+  if (dailyVoteRankingOuin) {
+    dailyVoteRankingOuin.textContent = String(Number(data?.standings?.ouin) || 0);
+  }
+  if (dailyVoteRankingTie) {
+    const ties = Number(data?.standings?.ties) || 0;
+    dailyVoteRankingTie.textContent = `${ties} égalité${ties > 1 ? "s" : ""}`;
+  }
+  if (dailyVoteHistory) {
+    dailyVoteHistory.innerHTML = (data?.history || []).length
+      ? data.history.map((entry) => {
+        const winnerLabel = entry.winner === "keur"
+          ? "Team keur keur gagne"
+          : entry.winner === "ouin"
+            ? "Team ouin ouin gagne"
+            : entry.winner === "tie"
+              ? "Égalité"
+              : "En cours";
+        return `<div class="daily-vote-history-row"><span>${escapeHtml(dailyVoteDateLabel(entry.day))}</span><strong>${entry.counts.keur} - ${entry.counts.ouin}</strong><small>${winnerLabel}</small></div>`;
+      }).join("")
+      : `<p class="daily-vote-history-empty">Aucune journée terminée pour le moment.</p>`;
+  }
 }
 
 function openDailyVoteModal(mode = "prompt") {
@@ -1581,7 +1608,6 @@ function openDailyVoteModal(mode = "prompt") {
     renderDailyVoteSummary(dailyVoteData || { counts: {}, voters: [] });
     const isGuest = mode === "guest";
     dailyVoteGuestNote.hidden = !isGuest;
-    dailyVoteGuestLogin.hidden = !isGuest;
     dailyVoteClose.textContent = isGuest ? "Fermer" : "Continuer";
   }
 }
@@ -4401,10 +4427,6 @@ document.querySelectorAll("[data-daily-vote-choice]").forEach((button) => {
   button.addEventListener("click", () => submitDailyVote(button.dataset.dailyVoteChoice));
 });
 dailyVoteClose?.addEventListener("click", closeDailyVoteModal);
-dailyVoteGuestLogin?.addEventListener("click", () => {
-  closeDailyVoteModal();
-  openAccountAuth("login");
-});
 communityCreatePlaylist?.addEventListener("click", () => {
   if (!communityUser) {
     openAccountAuth("login");

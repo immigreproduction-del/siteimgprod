@@ -970,8 +970,19 @@
           <p class="daily-vote-your-choice" id="dailyVoteYourChoice"></p>
           <div class="daily-vote-voters" id="dailyVoteVoters"></div>
           <p class="daily-vote-guest-note" id="dailyVoteGuestNote" hidden>Crée un kompte pour participer au prochain vote quotidien.</p>
+          <section class="daily-vote-ranking" aria-label="Classement des équipes">
+            <p class="eyebrow">Classement des victoires</p>
+            <div class="daily-vote-ranking-grid">
+              <div><span>Team keur keur</span><strong id="dailyVoteRankingKeur">0</strong></div>
+              <div><span>Team ouin ouin</span><strong id="dailyVoteRankingOuin">0</strong></div>
+            </div>
+            <small id="dailyVoteRankingTie">0 égalité</small>
+          </section>
+          <section class="daily-vote-history" aria-label="Historique des votes">
+            <p class="eyebrow">Historique</p>
+            <div id="dailyVoteHistory"></div>
+          </section>
           <div class="daily-vote-result-actions">
-            <button class="button secondary" type="button" id="dailyVoteGuestLogin" hidden>Se konnecter</button>
             <button class="button primary" type="button" id="dailyVoteClose">Continuer</button>
           </div>
         </div>
