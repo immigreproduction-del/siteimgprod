@@ -3156,6 +3156,11 @@ body[data-page="store"] .cart-panel {
   text-align: center;
 }
 
+.account-modal-intro[hidden],
+.account-modal-auth[hidden] {
+  display: none;
+}
+
 .account-modal-logo {
   width: 118px;
   height: 118px;
