@@ -174,6 +174,11 @@ const globalPlayerShuffle = document.querySelector("#globalPlayerShuffle");
 const globalPlayerPrevious = document.querySelector("#globalPlayerPrevious");
 const globalPlayerNext = document.querySelector("#globalPlayerNext");
 const globalPlayerRepeat = document.querySelector("#globalPlayerRepeat");
+const globalPlayerQueueToggle = document.querySelector("#globalPlayerQueueToggle");
+const globalPlayerQueueCount = document.querySelector("#globalPlayerQueueCount");
+const globalPlayerQueue = document.querySelector("#globalPlayerQueue");
+const globalPlayerQueueList = document.querySelector("#globalPlayerQueueList");
+const globalPlayerQueueClear = document.querySelector("#globalPlayerQueueClear");
 const globalPlayerProgress = document.querySelector("#globalPlayerProgress");
 const globalPlayerCurrentTime = document.querySelector("#globalPlayerCurrentTime");
 const globalPlayerDuration = document.querySelector("#globalPlayerDuration");
@@ -285,6 +290,7 @@ let activeButton = null;
 let activeTrack = null;
 let activeTrackWidget = null;
 let activeTrackWidgetHandlers = null;
+let playbackQueue = [];
 let globalPlayerDurationSeconds = 0;
 let globalPlayerShuffleEnabled = false;
 let globalPlayerRepeatEnabled = false;
@@ -661,11 +667,7 @@ function bindGlobalTrackWidget(widget) {
         return;
       }
       setGlobalPlayerPlaying(false);
-      if (globalPlayerShuffleEnabled) {
-        playRandomCatalogTrack();
-      } else {
-        playAdjacentTrack(1, { restart: true });
-      }
+      playNextTrack();
     },
   };
 
@@ -715,6 +717,128 @@ function hideGlobalPlayer() {
 
 function findTrackButton(trackId) {
   return [...document.querySelectorAll("[data-play-track]")].find((button) => button.dataset.playTrack === trackId) || null;
+}
+
+function loadPlaybackQueue() {
+  try {
+    const savedQueue = JSON.parse(localStorage.getItem("immigre-playback-queue") || "[]");
+    playbackQueue = Array.isArray(savedQueue) ? savedQueue.filter((id) => typeof id === "string") : [];
+  } catch {
+    playbackQueue = [];
+  }
+}
+
+function savePlaybackQueue() {
+  localStorage.setItem("immigre-playback-queue", JSON.stringify(playbackQueue));
+}
+
+function syncPlaybackQueueButtons() {
+  const queuedIds = new Set(playbackQueue);
+  document.querySelectorAll("[data-queue-add]").forEach((button) => {
+    const isQueued = queuedIds.has(button.dataset.queueAdd);
+    const track = tracks.find((item) => item.id === button.dataset.queueAdd);
+    const title = track?.title || "ce titre";
+    button.classList.toggle("is-added", isQueued);
+    button.textContent = isQueued ? "✓" : "+";
+    button.setAttribute("aria-label", `${isQueued ? "Déjà dans" : "Ajouter à"} la file d'écoute : ${title}`);
+    button.title = isQueued ? "Déjà dans la file d'écoute" : "Ajouter à la file d'écoute";
+  });
+}
+
+function renderPlaybackQueue() {
+  if (!globalPlayerQueueList) {
+    return;
+  }
+
+  const queuedTracks = playbackQueue
+    .map((id) => tracks.find((track) => track.id === id))
+    .filter(Boolean);
+
+  playbackQueue = queuedTracks.map((track) => track.id);
+  savePlaybackQueue();
+  if (globalPlayerQueueCount) {
+    globalPlayerQueueCount.textContent = String(queuedTracks.length);
+  }
+
+  globalPlayerQueueList.innerHTML = queuedTracks.length
+    ? queuedTracks.map((track, index) => `
+        <li class="global-player-queue-item">
+          <span>${index + 1}</span>
+          <button class="global-player-queue-track" type="button" data-queue-play-index="${index}" aria-label="Lire ${escapeHtml(track.title)}">
+            <img src="${escapeHtml(track.artwork)}" alt="" loading="lazy" />
+            <span>
+              <strong>${escapeHtml(track.title)}</strong>
+              <small>${escapeHtml(track.account)}</small>
+            </span>
+          </button>
+          <div class="global-player-queue-actions">
+            <button type="button" data-queue-up="${index}" aria-label="Monter ${escapeHtml(track.title)}" title="Monter">↑</button>
+            <button type="button" data-queue-down="${index}" aria-label="Descendre ${escapeHtml(track.title)}" title="Descendre">↓</button>
+            <button type="button" data-queue-remove="${index}" aria-label="Retirer ${escapeHtml(track.title)}" title="Retirer">×</button>
+          </div>
+        </li>
+      `).join("")
+    : `<li class="global-player-queue-empty">Aucun titre en attente.</li>`;
+
+  syncPlaybackQueueButtons();
+}
+
+function addTrackToPlaybackQueue(track) {
+  if (!track || playbackQueue.includes(track.id)) {
+    return;
+  }
+
+  playbackQueue.push(track.id);
+  savePlaybackQueue();
+  if (globalMusicPlayer) {
+    globalMusicPlayer.hidden = false;
+  }
+  renderPlaybackQueue();
+}
+
+function movePlaybackQueueItem(index, direction) {
+  const nextIndex = index + direction;
+  if (index < 0 || nextIndex < 0 || nextIndex >= playbackQueue.length) {
+    return;
+  }
+
+  [playbackQueue[index], playbackQueue[nextIndex]] = [playbackQueue[nextIndex], playbackQueue[index]];
+  savePlaybackQueue();
+  renderPlaybackQueue();
+}
+
+function removePlaybackQueueItem(index) {
+  if (index < 0 || index >= playbackQueue.length) {
+    return;
+  }
+
+  playbackQueue.splice(index, 1);
+  savePlaybackQueue();
+  renderPlaybackQueue();
+}
+
+function playQueuedTrack(index) {
+  const track = tracks.find((item) => item.id === playbackQueue[index]);
+  if (!track) {
+    removePlaybackQueueItem(index);
+    return;
+  }
+
+  playbackQueue.splice(index, 1);
+  savePlaybackQueue();
+  renderPlaybackQueue();
+  playCatalogTrack(track, { restart: true });
+}
+
+function playNextTrack() {
+  if (playbackQueue.length) {
+    playQueuedTrack(0);
+    return;
+  }
+
+  if (activeTrack) {
+    playAdjacentTrack(1, { restart: true });
+  }
 }
 
 function playCatalogTrack(track, options = {}) {
@@ -1459,6 +1583,7 @@ function trackTemplate(track, mode = "full") {
   const account = escapeHtml(track.account);
   const tag = escapeHtml(track.tag);
   const artwork = escapeHtml(track.artwork);
+  const queued = playbackQueue.includes(track.id);
 
   return `
     <article class="track-card ${mode === "small" ? "small-card" : ""}" data-tag="${tag}">
@@ -1473,6 +1598,7 @@ function trackTemplate(track, mode = "full") {
         </div>
         <h3>${title}</h3>
         <small>${account} / ${formatDate(track.date)}</small>
+        <button class="queue-add-button ${queued ? "is-added" : ""}" type="button" data-queue-add="${escapeHtml(track.id)}" aria-label="${queued ? "Déjà dans" : "Ajouter à"} la file d'écoute : ${title}" title="${queued ? "Déjà dans la file d'écoute" : "Ajouter à la file d'écoute"}">${queued ? "✓" : "+"}</button>
       </div>
     </article>
   `;
@@ -1805,6 +1931,7 @@ function rerenderMusicSurface() {
   renderCatalog();
   renderNewTracks();
   renderRandomTrack();
+  renderPlaybackQueue();
   updateHeroStats();
 }
 
@@ -2482,6 +2609,20 @@ shuffleCover.addEventListener("click", pickRandomTrack);
 globalPlayerToggle?.addEventListener("click", () => {
   toggleActiveTrackPlayback();
 });
+globalPlayerQueueToggle?.addEventListener("click", () => {
+  if (!globalPlayerQueue) {
+    return;
+  }
+
+  const isOpening = globalPlayerQueue.hidden;
+  globalPlayerQueue.hidden = !isOpening;
+  globalPlayerQueueToggle.setAttribute("aria-expanded", String(isOpening));
+});
+globalPlayerQueueClear?.addEventListener("click", () => {
+  playbackQueue = [];
+  savePlaybackQueue();
+  renderPlaybackQueue();
+});
 globalPlayerShuffle?.addEventListener("click", () => {
   const wasEnabled = globalPlayerShuffleEnabled;
   globalPlayerShuffleEnabled = !globalPlayerShuffleEnabled;
@@ -2494,7 +2635,7 @@ globalPlayerShuffle?.addEventListener("click", () => {
   }
 });
 globalPlayerPrevious?.addEventListener("click", () => playAdjacentTrack(-1));
-globalPlayerNext?.addEventListener("click", () => playAdjacentTrack(1));
+globalPlayerNext?.addEventListener("click", playNextTrack);
 globalPlayerRepeat?.addEventListener("click", () => {
   globalPlayerRepeatEnabled = !globalPlayerRepeatEnabled;
   globalPlayerRepeat.classList.toggle("is-active", globalPlayerRepeatEnabled);
@@ -2730,6 +2871,37 @@ adminScoreResetOne.addEventListener("click", async () => {
 });
 
 document.addEventListener("click", (event) => {
+  const queueAddButton = event.target.closest("[data-queue-add]");
+  if (queueAddButton) {
+    const track = tracks.find((item) => item.id === queueAddButton.dataset.queueAdd);
+    addTrackToPlaybackQueue(track);
+    return;
+  }
+
+  const queuePlayButton = event.target.closest("[data-queue-play-index]");
+  if (queuePlayButton) {
+    playQueuedTrack(Number(queuePlayButton.dataset.queuePlayIndex));
+    return;
+  }
+
+  const queueUpButton = event.target.closest("[data-queue-up]");
+  if (queueUpButton) {
+    movePlaybackQueueItem(Number(queueUpButton.dataset.queueUp), -1);
+    return;
+  }
+
+  const queueDownButton = event.target.closest("[data-queue-down]");
+  if (queueDownButton) {
+    movePlaybackQueueItem(Number(queueDownButton.dataset.queueDown), 1);
+    return;
+  }
+
+  const queueRemoveButton = event.target.closest("[data-queue-remove]");
+  if (queueRemoveButton) {
+    removePlaybackQueueItem(Number(queueRemoveButton.dataset.queueRemove));
+    return;
+  }
+
   const playButton = event.target.closest("[data-play-track]");
 
   if (playButton) {
@@ -2985,10 +3157,12 @@ setTheme(localStorage.getItem("immigre-theme") || "dark");
 if (sessionStorage.getItem("immigre-admin") === "true") {
   unlockAdmin();
 }
+loadPlaybackQueue();
 renderCatalog();
 renderAlbums();
 renderNewTracks();
 renderRandomTrack();
+renderPlaybackQueue();
 updateHeroStats(true);
 loadDynamicTracks({ forceRefresh: true }).catch(() => {
   updateHeroStats();

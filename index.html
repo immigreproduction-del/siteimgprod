@@ -734,6 +734,7 @@
           <button class="global-player-button is-primary" type="button" id="globalPlayerToggle" aria-label="Lecture" title="Lecture">▶</button>
           <button class="global-player-button" type="button" id="globalPlayerNext" aria-label="Titre suivant" title="Titre suivant">⏭</button>
           <button class="global-player-button" type="button" id="globalPlayerRepeat" aria-label="Répétition désactivée" title="Répétition">↻</button>
+          <button class="global-player-button queue-toggle" type="button" id="globalPlayerQueueToggle" aria-label="Afficher la file d'écoute" aria-expanded="false" title="File d'écoute">☷<span id="globalPlayerQueueCount">0</span></button>
         </div>
         <div class="global-player-progress">
           <span id="globalPlayerCurrentTime">0:00</span>
@@ -745,6 +746,13 @@
         <span aria-hidden="true">🔊</span>
         <input id="globalPlayerVolume" type="range" min="0" max="100" value="80" aria-label="Volume" />
       </label>
+      <section class="global-player-queue" id="globalPlayerQueue" hidden aria-label="File d'écoute">
+        <div class="global-player-queue-heading">
+          <strong>File d'écoute</strong>
+          <button class="queue-clear-button" type="button" id="globalPlayerQueueClear">Vider</button>
+        </div>
+        <ol id="globalPlayerQueueList"></ol>
+      </section>
       <iframe id="globalPlayerIframe" class="global-player-iframe" title="Lecteur audio SoundCloud" scrolling="no" frameborder="no" allow="autoplay"></iframe>
     </aside>
 
