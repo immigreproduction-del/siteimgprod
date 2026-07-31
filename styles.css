@@ -2955,7 +2955,13 @@ body[data-page="store"] .cart-panel {
 
 .account-guest-view,
 .account-member-view {
+  width: 100%;
   margin-top: 22px;
+}
+
+.account-guest-view {
+  display: grid;
+  place-items: center;
 }
 
 .account-login-card {
@@ -2990,6 +2996,44 @@ body[data-page="store"] .cart-panel {
   color: var(--orange) !important;
   font-size: 0.76rem;
   font-weight: 800;
+}
+
+.account-page-auth {
+  width: min(100%, 720px);
+  margin: 22px auto 0;
+  border: 1px solid rgba(54, 196, 123, 0.54);
+  border-radius: 8px;
+  padding: 28px;
+  background: var(--panel-strong);
+  text-align: center;
+  animation: cardIn 220ms ease both;
+}
+
+.account-page-auth form {
+  display: grid;
+  gap: 16px;
+}
+
+.account-page-auth-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+}
+
+.account-page-auth-heading h2 {
+  margin: 0;
+  font-size: clamp(1.7rem, 4vw, 2.8rem);
+  text-transform: uppercase;
+}
+
+.account-page-auth .form-grid {
+  text-align: left;
+}
+
+.account-page-auth .community-auth-actions {
+  justify-content: center;
 }
 
 .account-login-actions {
@@ -3508,6 +3552,10 @@ body[data-page="store"] .cart-panel {
 
   .account-modal {
     padding: 26px 20px;
+  }
+
+  .account-page-auth {
+    padding: 22px 16px;
   }
 
   .brand span {

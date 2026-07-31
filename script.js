@@ -218,6 +218,18 @@ const communityPlaylistPicker = document.querySelector("#communityPlaylistPicker
 const accountNavButton = document.querySelector("#accountNavButton");
 const accountPageTitle = document.querySelector("#accountPageTitle");
 const accountGuestView = document.querySelector("#accountGuestView");
+const accountGuestCard = document.querySelector("#accountGuestCard");
+const accountPageAuthPanel = document.querySelector("#accountPageAuthPanel");
+const accountPageAuthForm = document.querySelector("#accountPageAuthForm");
+const accountPageAuthEyebrow = document.querySelector("#accountPageAuthEyebrow");
+const accountPageAuthTitle = document.querySelector("#accountPageAuthTitle");
+const accountPageAuthClose = document.querySelector("#accountPageAuthClose");
+const accountPageUsername = document.querySelector("#accountPageUsername");
+const accountPagePassword = document.querySelector("#accountPagePassword");
+const accountPagePasswordWarning = document.querySelector("#accountPagePasswordWarning");
+const accountPageAuthSubmit = document.querySelector("#accountPageAuthSubmit");
+const accountPageAuthSwitch = document.querySelector("#accountPageAuthSwitch");
+const accountPageAuthError = document.querySelector("#accountPageAuthError");
 const accountMemberView = document.querySelector("#accountMemberView");
 const accountPageLogin = document.querySelector("#accountPageLogin");
 const accountPageRegister = document.querySelector("#accountPageRegister");
@@ -1040,6 +1052,8 @@ function updateCommunityAccountUi() {
     communityCreateForm.hidden = true;
     communityPlaylistEditorId = "";
     renderCommunityEditor();
+  } else {
+    closeAccountPageAuth();
   }
   renderAccountPlaylists();
 }
@@ -1056,6 +1070,53 @@ function showCommunityAuth(mode = "register") {
   communityPassword.value = "";
   communityPassword.autocomplete = mode === "register" ? "new-password" : "current-password";
   communityUsername.focus();
+}
+
+function showAccountPageAuth(mode = "register") {
+  accountGuestCard.hidden = true;
+  accountPageAuthPanel.hidden = false;
+  accountPageAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommauté";
+  accountPageAuthTitle.textContent = mode === "register" ? "Krée un kompte" : "Se konnecter";
+  accountPageAuthSubmit.textContent = mode === "register" ? "Krée le kompte" : "Se konnecter";
+  accountPageAuthSwitch.textContent = mode === "register" ? "J’ai déjà un kompte" : "Krée un kompte";
+  accountPagePasswordWarning.hidden = mode !== "register";
+  accountPageAuthError.textContent = "";
+  accountPagePassword.value = "";
+  accountPagePassword.autocomplete = mode === "register" ? "new-password" : "current-password";
+  accountPageAuthPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+  accountPageUsername.focus();
+  accountPageAuthPanel.dataset.mode = mode;
+}
+
+function closeAccountPageAuth() {
+  if (!accountPageAuthPanel || !accountGuestCard) {
+    return;
+  }
+  accountPageAuthPanel.hidden = true;
+  accountGuestCard.hidden = false;
+  accountPageAuthError.textContent = "";
+}
+
+async function submitAccountPageAuth(event) {
+  event.preventDefault();
+  accountPageAuthSubmit.disabled = true;
+  accountPageAuthError.textContent = "";
+  try {
+    await communityApi({
+      action: accountPageAuthPanel.dataset.mode || "register",
+      username: accountPageUsername.value.trim(),
+      password: accountPagePassword.value,
+    });
+    accountPageUsername.value = "";
+    accountPagePassword.value = "";
+    closeAccountPageAuth();
+    setPage("account");
+    await loadCommunityData();
+  } catch (error) {
+    accountPageAuthError.textContent = error.message;
+  } finally {
+    accountPageAuthSubmit.disabled = false;
+  }
 }
 
 function closeCommunityAuth() {
@@ -3182,8 +3243,11 @@ communityRegisterButton?.addEventListener("click", () => openAccountAuth("regist
 communityAuthClose?.addEventListener("click", closeCommunityAuth);
 communityAuthSwitch?.addEventListener("click", () => showCommunityAuth(communityAuthMode === "register" ? "login" : "register"));
 communityAuthForm?.addEventListener("submit", submitCommunityAuth);
-accountPageLogin?.addEventListener("click", () => openAccountAuth("login"));
-accountPageRegister?.addEventListener("click", () => openAccountAuth("register"));
+accountPageLogin?.addEventListener("click", () => showAccountPageAuth("login"));
+accountPageRegister?.addEventListener("click", () => showAccountPageAuth("register"));
+accountPageAuthClose?.addEventListener("click", closeAccountPageAuth);
+accountPageAuthSwitch?.addEventListener("click", () => showAccountPageAuth(accountPageAuthPanel.dataset.mode === "register" ? "login" : "register"));
+accountPageAuthForm?.addEventListener("submit", submitAccountPageAuth);
 welcomeLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 welcomeRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
 document.querySelectorAll("[data-account-modal-close]").forEach((button) => button.addEventListener("click", closeAccountWelcomeModal));
