@@ -343,6 +343,7 @@ let playbackQueue = [];
 let communityUser = null;
 let communityPlaylists = [];
 let communityAuthMode = "register";
+let accountWelcomeAttempted = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
 let globalPlayerDurationSeconds = 0;
@@ -1178,7 +1179,6 @@ function showAccountPageAuth(mode = "register") {
   accountPageAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommunauté";
   accountPageAuthTitle.textContent = mode === "register" ? "Krée un kompte" : "Se konnecter";
   accountPageAuthSubmit.textContent = mode === "register" ? "Krée le kompte" : "Se konnecter";
-  accountPageAuthSwitch.textContent = mode === "register" ? "J’ai déjà un kompte" : "Krée un kompte";
   accountPagePasswordWarning.hidden = mode !== "register";
   accountPageAuthError.textContent = "";
   accountPagePassword.value = "";
@@ -1229,7 +1229,6 @@ function openAccountAuth(mode = "login") {
   accountWelcomeModal.hidden = false;
   accountModalIntro.hidden = true;
   communityAuthPanel.hidden = false;
-  sessionStorage.setItem("immigre-account-welcome-seen", "true");
   showCommunityAuth(mode);
 }
 
@@ -1241,15 +1240,15 @@ function closeAccountWelcomeModal() {
 }
 
 function maybeOpenAccountWelcome() {
-  if (communityUser || sessionStorage.getItem("immigre-account-welcome-seen") === "true") {
+  if (communityUser || accountWelcomeAttempted) {
     return;
   }
+  accountWelcomeAttempted = true;
   window.setTimeout(() => {
     if (!communityUser) {
       accountWelcomeModal.hidden = false;
     }
   }, 550);
-  sessionStorage.setItem("immigre-account-welcome-seen", "true");
 }
 
 async function loadCommunityData() {
@@ -1263,6 +1262,8 @@ async function loadCommunityData() {
     maybeOpenAccountWelcome();
   } catch (error) {
     communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommunauté seront disponibles après la konfiguration de la base du site.</div>`;
+    updateCommunityAccountUi();
+    maybeOpenAccountWelcome();
   }
 }
 

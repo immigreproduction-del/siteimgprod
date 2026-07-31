@@ -134,7 +134,18 @@ async function playlistRows(db, ownerId = null) {
   const query = ownerId
     ? `SELECT p.id, p.name, p.cover_url, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
     : `SELECT p.id, p.name, p.cover_url, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id ORDER BY p.updated_at DESC`;
-  const result = ownerId ? await db.prepare(query).bind(ownerId).all() : await db.prepare(query).all();
+  let result;
+  try {
+    result = ownerId ? await db.prepare(query).bind(ownerId).all() : await db.prepare(query).all();
+  } catch (error) {
+    if (!/cover_url|no such column/i.test(String(error?.message || error))) {
+      throw error;
+    }
+    const legacyQuery = ownerId
+      ? `SELECT p.id, p.name, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
+      : `SELECT p.id, p.name, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id ORDER BY p.updated_at DESC`;
+    result = ownerId ? await db.prepare(legacyQuery).bind(ownerId).all() : await db.prepare(legacyQuery).all();
+  }
   const rows = result.results || [];
   if (!rows.length) {
     return [];
@@ -149,13 +160,20 @@ async function playlistRows(db, ownerId = null) {
     trackMap.get(track.playlist_id).push(track.track_id);
   }
 
-  const comments = await db.prepare(`
-    SELECT c.id, c.playlist_id, c.user_id, c.body, c.created_at, u.username
-    FROM community_playlist_comments c
-    JOIN community_users u ON u.id = c.user_id
-    ORDER BY c.created_at DESC
-    LIMIT 500
-  `).all();
+  let comments = { results: [] };
+  try {
+    comments = await db.prepare(`
+      SELECT c.id, c.playlist_id, c.user_id, c.body, c.created_at, u.username
+      FROM community_playlist_comments c
+      JOIN community_users u ON u.id = c.user_id
+      ORDER BY c.created_at DESC
+      LIMIT 500
+    `).all();
+  } catch (error) {
+    if (!/community_playlist_comments|no such table/i.test(String(error?.message || error))) {
+      throw error;
+    }
+  }
   const commentMap = new Map();
   for (const comment of comments.results || []) {
     if (!commentMap.has(comment.playlist_id)) {
@@ -184,9 +202,19 @@ async function playlistRows(db, ownerId = null) {
 }
 
 async function ownedPlaylist(db, playlistId, userId) {
-  return db.prepare("SELECT id, name, cover_url, owner_id FROM community_playlists WHERE id = ? AND owner_id = ?")
-    .bind(playlistId, userId)
-    .first();
+  try {
+    return await db.prepare("SELECT id, name, cover_url, owner_id FROM community_playlists WHERE id = ? AND owner_id = ?")
+      .bind(playlistId, userId)
+      .first();
+  } catch (error) {
+    if (!/cover_url|no such column/i.test(String(error?.message || error))) {
+      throw error;
+    }
+    const playlist = await db.prepare("SELECT id, name, owner_id FROM community_playlists WHERE id = ? AND owner_id = ?")
+      .bind(playlistId, userId)
+      .first();
+    return playlist ? { ...playlist, cover_url: "" } : null;
+  }
 }
 
 function adminAuthorized(env, username, password) {
@@ -299,9 +327,18 @@ export async function onRequestPost({ request, env }) {
     }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    await db.prepare("INSERT INTO community_playlists (id, owner_id, name, cover_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(id, user.id, name, "", now, now)
-      .run();
+    try {
+      await db.prepare("INSERT INTO community_playlists (id, owner_id, name, cover_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(id, user.id, name, "", now, now)
+        .run();
+    } catch (error) {
+      if (!/cover_url|no such column/i.test(String(error?.message || error))) {
+        throw error;
+      }
+      await db.prepare("INSERT INTO community_playlists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(id, user.id, name, now, now)
+        .run();
+    }
     return json({ ok: true, playlists: await playlistRows(db, user.id) }, 201);
   }
 
@@ -316,9 +353,16 @@ export async function onRequestPost({ request, env }) {
     if (commentBody.length < 1) {
       return json({ error: "Le commentaire est vide." }, 400);
     }
-    await db.prepare("INSERT INTO community_playlist_comments (id, playlist_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
-      .bind(crypto.randomUUID(), playlistId, user.id, commentBody, new Date().toISOString())
-      .run();
+    try {
+      await db.prepare("INSERT INTO community_playlist_comments (id, playlist_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), playlistId, user.id, commentBody, new Date().toISOString())
+        .run();
+    } catch (error) {
+      if (/community_playlist_comments|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "La table des commentaires D1 n’est pas encore activée." }, 503);
+      }
+      throw error;
+    }
     return json({ ok: true, playlists: await playlistRows(db) });
   }
 
@@ -357,12 +401,24 @@ export async function onRequestPost({ request, env }) {
       return json({ error: "La pochette est invalide ou trop lourde." }, 400);
     }
     const now = new Date().toISOString();
-    const statements = [
-      db.prepare("UPDATE community_playlists SET name = ?, cover_url = ?, updated_at = ? WHERE id = ?").bind(name, coverUrl, now, playlistId),
+    const trackStatements = [
       db.prepare("DELETE FROM community_playlist_tracks WHERE playlist_id = ?").bind(playlistId),
       ...trackIds.map((trackId, index) => db.prepare("INSERT INTO community_playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, ?)").bind(playlistId, trackId, index)),
     ];
-    await db.batch(statements);
+    try {
+      await db.batch([
+        db.prepare("UPDATE community_playlists SET name = ?, cover_url = ?, updated_at = ? WHERE id = ?").bind(name, coverUrl, now, playlistId),
+        ...trackStatements,
+      ]);
+    } catch (error) {
+      if (!/cover_url|no such column/i.test(String(error?.message || error))) {
+        throw error;
+      }
+      await db.batch([
+        db.prepare("UPDATE community_playlists SET name = ?, updated_at = ? WHERE id = ?").bind(name, now, playlistId),
+        ...trackStatements,
+      ]);
+    }
     return json({ ok: true, playlists: await playlistRows(db, user.id) });
   }
 
