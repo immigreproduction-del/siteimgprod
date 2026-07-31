@@ -305,6 +305,7 @@ let globalPlayerLoadToken = 0;
 let globalPlayerFallbackPlayback = false;
 let globalPlayerVolumeTimers = [];
 let globalPlayerProgressTimer = null;
+let globalPlayerAdvanceRequestId = null;
 let activeClipSlot = null;
 let clipObserver = null;
 let clipTitleTimer = null;
@@ -596,6 +597,30 @@ function updateGlobalPlayerProgressFromWidget(position, duration) {
   updateGlobalPlayerProgress(soundCloudTimeToSeconds(position), soundCloudTimeToSeconds(duration));
 }
 
+function advanceGlobalTrack(widget, requestId = globalPlayerRequestId) {
+  if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget || globalPlayerAdvanceRequestId === requestId) {
+    return;
+  }
+
+  globalPlayerAdvanceRequestId = requestId;
+  updateGlobalPlayerProgress(globalPlayerDurationSeconds, globalPlayerDurationSeconds);
+  if (globalPlayerRepeatEnabled) {
+    widget.seekTo(0);
+    updateGlobalPlayerProgress(0, globalPlayerDurationSeconds);
+    widget.play();
+    setGlobalPlayerPlaying(true);
+    window.setTimeout(() => {
+      if (requestId === globalPlayerRequestId) {
+        globalPlayerAdvanceRequestId = null;
+      }
+    }, 900);
+    return;
+  }
+
+  setGlobalPlayerPlaying(false);
+  playNextTrack();
+}
+
 function stopGlobalPlayerProgressWatcher() {
   if (globalPlayerProgressTimer) {
     window.clearInterval(globalPlayerProgressTimer);
@@ -623,6 +648,9 @@ function startGlobalPlayerProgressWatcher(widget) {
       widget.getPosition((position) => {
         if (requestId === globalPlayerRequestId && activeTrackWidget === widget) {
           updateGlobalPlayerProgressFromWidget(position, duration);
+          if (position > 0 && (duration - position <= 900 || position / duration >= 0.995)) {
+            advanceGlobalTrack(widget, requestId);
+          }
         }
       });
     });
@@ -654,21 +682,7 @@ function bindGlobalTrackWidget(widget) {
     },
     pause: () => setGlobalPlayerPlaying(false),
     progress: (data) => updateGlobalPlayerProgressFromWidget(data?.currentPosition, data?.duration || globalPlayerDurationSeconds * 1000),
-    finish: () => {
-      if (activeTrackWidget !== widget) {
-        return;
-      }
-      updateGlobalPlayerProgress(globalPlayerDurationSeconds, globalPlayerDurationSeconds);
-      if (globalPlayerRepeatEnabled) {
-        widget.seekTo(0);
-        widget.play();
-        updateGlobalPlayerProgress(0, globalPlayerDurationSeconds);
-        setGlobalPlayerPlaying(true);
-        return;
-      }
-      setGlobalPlayerPlaying(false);
-      playNextTrack();
-    },
+    finish: () => advanceGlobalTrack(widget),
   };
 
   widget.bind(events.PLAY, handlers.play);
@@ -1676,6 +1690,7 @@ function resetTrackButtonStates(except = null) {
 }
 
 function queueGlobalTrackRequest(track, playButton) {
+  globalPlayerAdvanceRequestId = null;
   pendingGlobalTrackRequest = {
     track,
     playButton,
