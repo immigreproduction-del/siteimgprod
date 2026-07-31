@@ -2907,6 +2907,7 @@ body[data-page="store"] .cart-panel {
 }
 
 .account-page-heading {
+  width: 100%;
   max-width: 780px;
   margin-right: auto;
   margin-left: auto;
