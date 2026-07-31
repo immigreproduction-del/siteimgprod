@@ -2911,14 +2911,21 @@ body[data-page="store"] .cart-panel {
   max-width: 780px;
   margin-right: auto;
   margin-left: auto;
+  align-items: center;
+  display: flex;
+  flex-direction: column;
   text-align: center;
 }
 
 .account-page-heading > p:last-child {
+  width: 100%;
   max-width: 590px;
+  margin-right: auto;
+  margin-left: auto;
   color: var(--muted);
   font-size: 1rem;
   line-height: 1.6;
+  text-align: center;
 }
 
 .account-why-panel,
