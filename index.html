@@ -96,6 +96,26 @@
             </button>
           </div>
         </div>
+        <section class="daily-vote-card" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
+          <div class="daily-vote-card-heading">
+            <div>
+              <p class="eyebrow">Le vote du jour</p>
+              <h2 id="dailyVoteCardTitle">Keur keur ou ouin ouin ?</h2>
+            </div>
+            <span class="daily-vote-date" id="dailyVoteDate">Aujourd'hui</span>
+          </div>
+          <div class="daily-vote-card-options">
+            <button class="daily-vote-card-option daily-vote-card-option-keur" type="button" data-daily-vote-choice="keur">
+              <img src="assets/daily-vote/keur-keur.png" alt="Team keur keur" loading="lazy" />
+              <span><strong>Team keur keur</strong><small id="dailyVoteCardKeur">0 vote</small></span>
+            </button>
+            <button class="daily-vote-card-option daily-vote-card-option-ouin" type="button" data-daily-vote-choice="ouin">
+              <img src="assets/daily-vote/ouin-ouin.jpg" alt="Team ouin ouin" loading="lazy" />
+              <span><strong>Team ouin ouin</strong><small id="dailyVoteCardOuin">0 vote</small></span>
+            </button>
+          </div>
+          <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
+        </section>
       </section>
 
       <section class="page-view account-page" id="accountPage" data-view="account">
@@ -916,6 +936,49 @@
     </main>
 
     <div class="community-playlist-picker" id="communityPlaylistPicker" hidden></div>
+
+    <section class="daily-vote-modal" id="dailyVoteModal" hidden role="dialog" aria-modal="true" aria-labelledby="dailyVoteModalTitle">
+      <div class="daily-vote-modal-backdrop"></div>
+      <div class="daily-vote-dialog">
+        <div class="daily-vote-prompt" id="dailyVotePrompt">
+          <p class="eyebrow">Le choix de la kommu</p>
+          <h2 id="dailyVoteModalTitle">Aujourd'hui, tu es plutôt team keur keur ou team ouin ouin&nbsp;?</h2>
+          <p class="daily-vote-subtitle">Un seul choix par jour. Fais parler ton humeur.</p>
+          <div class="daily-vote-options">
+            <button class="daily-vote-option daily-vote-option-keur" type="button" data-daily-vote-choice="keur">
+              <img src="assets/daily-vote/keur-keur.png" alt="Team keur keur" />
+              <span>Team keur keur</span>
+            </button>
+            <button class="daily-vote-option daily-vote-option-ouin" type="button" data-daily-vote-choice="ouin">
+              <img src="assets/daily-vote/ouin-ouin.jpg" alt="Team ouin ouin" />
+              <span>Team ouin ouin</span>
+            </button>
+          </div>
+          <p class="daily-vote-hint">Tu ne pourras pas modifier ton choix aujourd'hui.</p>
+        </div>
+        <div class="daily-vote-results" id="dailyVoteResults" hidden>
+          <p class="eyebrow">Résultats du jour</p>
+          <h2 id="dailyVoteResultsTitle">La kommu a voté</h2>
+          <div class="daily-vote-result-bars">
+            <div class="daily-vote-result-row">
+              <span>Team keur keur</span><strong id="dailyVoteResultsKeur">0</strong>
+              <div><i id="dailyVoteBarKeur"></i></div>
+            </div>
+            <div class="daily-vote-result-row">
+              <span>Team ouin ouin</span><strong id="dailyVoteResultsOuin">0</strong>
+              <div><i id="dailyVoteBarOuin"></i></div>
+            </div>
+          </div>
+          <p class="daily-vote-your-choice" id="dailyVoteYourChoice"></p>
+          <div class="daily-vote-voters" id="dailyVoteVoters"></div>
+          <p class="daily-vote-guest-note" id="dailyVoteGuestNote" hidden>Crée un kompte pour participer au prochain vote quotidien.</p>
+          <div class="daily-vote-result-actions">
+            <button class="button secondary" type="button" id="dailyVoteGuestLogin" hidden>Se konnecter</button>
+            <button class="button primary" type="button" id="dailyVoteClose">Continuer</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <div class="account-welcome-modal" id="accountWelcomeModal" hidden>
       <div class="account-modal-backdrop" data-account-modal-close></div>

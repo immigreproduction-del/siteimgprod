@@ -262,6 +262,24 @@ const accountWelcomeModal = document.querySelector("#accountWelcomeModal");
 const accountModalIntro = document.querySelector("#accountModalIntro");
 const welcomeLoginButton = document.querySelector("#welcomeLoginButton");
 const welcomeRegisterButton = document.querySelector("#welcomeRegisterButton");
+const dailyVoteCard = document.querySelector("#dailyVoteCard");
+const dailyVoteDate = document.querySelector("#dailyVoteDate");
+const dailyVoteCardKeur = document.querySelector("#dailyVoteCardKeur");
+const dailyVoteCardOuin = document.querySelector("#dailyVoteCardOuin");
+const dailyVoteCardStatus = document.querySelector("#dailyVoteCardStatus");
+const dailyVoteModal = document.querySelector("#dailyVoteModal");
+const dailyVotePrompt = document.querySelector("#dailyVotePrompt");
+const dailyVoteResults = document.querySelector("#dailyVoteResults");
+const dailyVoteResultsTitle = document.querySelector("#dailyVoteResultsTitle");
+const dailyVoteResultsKeur = document.querySelector("#dailyVoteResultsKeur");
+const dailyVoteResultsOuin = document.querySelector("#dailyVoteResultsOuin");
+const dailyVoteBarKeur = document.querySelector("#dailyVoteBarKeur");
+const dailyVoteBarOuin = document.querySelector("#dailyVoteBarOuin");
+const dailyVoteYourChoice = document.querySelector("#dailyVoteYourChoice");
+const dailyVoteVoters = document.querySelector("#dailyVoteVoters");
+const dailyVoteGuestNote = document.querySelector("#dailyVoteGuestNote");
+const dailyVoteGuestLogin = document.querySelector("#dailyVoteGuestLogin");
+const dailyVoteClose = document.querySelector("#dailyVoteClose");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -385,6 +403,8 @@ let communityUser = null;
 let communityPlaylists = [];
 let communityAuthMode = "register";
 let accountWelcomeAttempted = false;
+let dailyVoteData = null;
+let dailyVoteSubmitting = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
 let activePlaylistId = "";
@@ -1485,6 +1505,143 @@ async function communityApi(body = null, query = "") {
   return data;
 }
 
+function dailyVoteChoiceLabel(choice) {
+  return choice === "keur" ? "team keur keur" : "team ouin ouin";
+}
+
+function dailyVoteDateLabel(day) {
+  if (!day) {
+    return "Aujourd'hui";
+  }
+  const date = new Date(`${day}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? day
+    : date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+}
+
+function renderDailyVoteSummary(data) {
+  dailyVoteData = data;
+  const keur = Number(data?.counts?.keur) || 0;
+  const ouin = Number(data?.counts?.ouin) || 0;
+  const total = keur + ouin;
+  const keurPercent = total ? Math.round((keur / total) * 100) : 0;
+  const ouinPercent = total ? Math.round((ouin / total) * 100) : 0;
+
+  if (dailyVoteDate) {
+    dailyVoteDate.textContent = dailyVoteDateLabel(data?.day);
+  }
+  if (dailyVoteCardKeur) {
+    dailyVoteCardKeur.textContent = `${keur} vote${keur > 1 ? "s" : ""}`;
+  }
+  if (dailyVoteCardOuin) {
+    dailyVoteCardOuin.textContent = `${ouin} vote${ouin > 1 ? "s" : ""}`;
+  }
+  if (dailyVoteCardStatus) {
+    dailyVoteCardStatus.textContent = communityUser?.id && data?.userChoice
+      ? `Tu as choisi ${dailyVoteChoiceLabel(data.userChoice)} aujourd'hui.`
+      : `${total} vote${total > 1 ? "s" : ""} aujourd'hui. Clique sur une équipe pour participer.`;
+  }
+
+  if (dailyVoteResultsKeur) {
+    dailyVoteResultsKeur.textContent = String(keur);
+  }
+  if (dailyVoteResultsOuin) {
+    dailyVoteResultsOuin.textContent = String(ouin);
+  }
+  if (dailyVoteBarKeur) {
+    dailyVoteBarKeur.style.width = `${keurPercent}%`;
+  }
+  if (dailyVoteBarOuin) {
+    dailyVoteBarOuin.style.width = `${ouinPercent}%`;
+  }
+  if (dailyVoteResultsTitle) {
+    dailyVoteResultsTitle.textContent = total ? `${total} vote${total > 1 ? "s" : ""} dans la kommu` : "La kommu n'a pas encore voté";
+  }
+  if (dailyVoteYourChoice) {
+    dailyVoteYourChoice.textContent = data?.userChoice
+      ? `Ton choix : ${dailyVoteChoiceLabel(data.userChoice)}.`
+      : "";
+  }
+  if (dailyVoteVoters) {
+    dailyVoteVoters.innerHTML = (data?.voters || []).length
+      ? data.voters.map((voter) => `<span class="daily-vote-voter"><strong>${escapeHtml(voter.displayName || voter.username)}</strong> : ${escapeHtml(dailyVoteChoiceLabel(voter.choice))}</span>`).join("")
+      : `<span class="daily-vote-voter">Aucun vote pour le moment.</span>`;
+  }
+}
+
+function openDailyVoteModal(mode = "prompt") {
+  if (!dailyVoteModal) {
+    return;
+  }
+  const isPrompt = mode === "prompt";
+  dailyVoteModal.hidden = false;
+  dailyVotePrompt.hidden = !isPrompt;
+  dailyVoteResults.hidden = isPrompt;
+  if (!isPrompt) {
+    renderDailyVoteSummary(dailyVoteData || { counts: {}, voters: [] });
+    const isGuest = mode === "guest";
+    dailyVoteGuestNote.hidden = !isGuest;
+    dailyVoteGuestLogin.hidden = !isGuest;
+    dailyVoteClose.textContent = isGuest ? "Fermer" : "Continuer";
+  }
+}
+
+function closeDailyVoteModal() {
+  if (dailyVoteModal) {
+    dailyVoteModal.hidden = true;
+  }
+}
+
+async function submitDailyVote(choice) {
+  if (!communityUser) {
+    openDailyVoteModal("guest");
+    return;
+  }
+  if (dailyVoteData?.userChoice) {
+    openDailyVoteModal("results");
+    return;
+  }
+  if (dailyVoteSubmitting) {
+    return;
+  }
+
+  dailyVoteSubmitting = true;
+  document.querySelectorAll("[data-daily-vote-choice]").forEach((button) => {
+    button.disabled = true;
+  });
+  try {
+    const data = await communityApi({ action: "daily-vote", choice });
+    renderDailyVoteSummary(data);
+    openDailyVoteModal("results");
+  } catch (error) {
+    if (error.message.includes("pas encore configuré")) {
+      dailyVoteCardStatus.textContent = error.message;
+    } else {
+      dailyVoteCardStatus.textContent = error.message;
+      openDailyVoteModal("results");
+    }
+  } finally {
+    dailyVoteSubmitting = false;
+    document.querySelectorAll("[data-daily-vote-choice]").forEach((button) => {
+      button.disabled = false;
+    });
+  }
+}
+
+async function loadDailyVoteData() {
+  try {
+    const data = await communityApi(null, "?view=daily-votes");
+    renderDailyVoteSummary(data);
+    if (communityUser && !data.userChoice) {
+      openDailyVoteModal("prompt");
+    }
+  } catch (error) {
+    if (dailyVoteCardStatus) {
+      dailyVoteCardStatus.textContent = error.message;
+    }
+  }
+}
+
 function communityTrackTitles(trackIds) {
   return trackIds
     .map((id) => tracks.find((track) => track.id === id))
@@ -1910,6 +2067,7 @@ async function loadCommunityData() {
     if (document.body.dataset.page === "playlist") {
       renderPlaylistDetail();
     }
+    void loadDailyVoteData();
     maybeOpenAccountWelcome();
   } catch (error) {
     communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommunauté seront disponibles après la konfiguration de la base du site.</div>`;
@@ -4239,6 +4397,14 @@ accountPageAuthForm?.addEventListener("submit", submitAccountPageAuth);
 welcomeLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 welcomeRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
 document.querySelectorAll("[data-account-modal-close]").forEach((button) => button.addEventListener("click", closeAccountWelcomeModal));
+document.querySelectorAll("[data-daily-vote-choice]").forEach((button) => {
+  button.addEventListener("click", () => submitDailyVote(button.dataset.dailyVoteChoice));
+});
+dailyVoteClose?.addEventListener("click", closeDailyVoteModal);
+dailyVoteGuestLogin?.addEventListener("click", () => {
+  closeDailyVoteModal();
+  openAccountAuth("login");
+});
 communityCreatePlaylist?.addEventListener("click", () => {
   if (!communityUser) {
     openAccountAuth("login");

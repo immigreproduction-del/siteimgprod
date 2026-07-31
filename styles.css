@@ -4918,6 +4918,323 @@ body[data-page="store"] .cart-panel {
   display: none;
 }
 
+.daily-vote-card {
+  position: relative;
+  max-width: 1120px;
+  margin: 28px auto 0;
+  overflow: hidden;
+  border: 1px solid rgba(228, 87, 46, 0.4);
+  border-radius: 12px;
+  padding: 22px;
+  background:
+    linear-gradient(130deg, rgba(228, 87, 46, 0.13), transparent 52%),
+    var(--panel-strong);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.16);
+}
+
+.daily-vote-card-heading,
+.daily-vote-card-options,
+.daily-vote-result-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.daily-vote-card-heading h2 {
+  margin: 3px 0 0;
+  font-size: clamp(1.45rem, 3vw, 2.4rem);
+  text-transform: uppercase;
+}
+
+.daily-vote-date {
+  color: var(--orange);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.daily-vote-card-options {
+  align-items: stretch;
+  margin-top: 18px;
+}
+
+.daily-vote-card-option {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px;
+  color: var(--ink);
+  background: var(--panel);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
+}
+
+.daily-vote-card-option:hover,
+.daily-vote-card-option:focus-visible {
+  border-color: var(--orange);
+  background: var(--panel-strong);
+  transform: translateY(-2px);
+}
+
+.daily-vote-card-option img {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.daily-vote-card-option span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.daily-vote-card-option strong {
+  font-size: 0.95rem;
+  text-transform: uppercase;
+}
+
+.daily-vote-card-option small,
+.daily-vote-card-status {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.daily-vote-card-status {
+  margin: 14px 0 0;
+}
+
+.daily-vote-modal[hidden] {
+  display: none;
+}
+
+.daily-vote-modal {
+  position: fixed;
+  z-index: 240;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 28px;
+}
+
+.daily-vote-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 7, 8, 0.94);
+  backdrop-filter: blur(12px);
+}
+
+.daily-vote-dialog {
+  position: relative;
+  width: min(100%, 980px);
+  max-height: calc(100vh - 56px);
+  overflow: auto;
+  border: 1px solid rgba(228, 87, 46, 0.65);
+  border-radius: 16px;
+  padding: clamp(26px, 5vw, 66px);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(228, 87, 46, 0.2), transparent 34%),
+    var(--panel-strong);
+  box-shadow: 0 28px 100px rgba(0, 0, 0, 0.5);
+  animation: cardIn 240ms ease both;
+}
+
+.daily-vote-prompt,
+.daily-vote-results {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.daily-vote-prompt[hidden],
+.daily-vote-results[hidden] {
+  display: none;
+}
+
+.daily-vote-dialog h2 {
+  max-width: 760px;
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 5rem);
+  line-height: 0.98;
+  text-transform: uppercase;
+}
+
+.daily-vote-subtitle,
+.daily-vote-hint,
+.daily-vote-your-choice,
+.daily-vote-guest-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.daily-vote-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 700px);
+  gap: 18px;
+  margin-top: 12px;
+}
+
+.daily-vote-option {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 1rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.daily-vote-option:hover,
+.daily-vote-option:focus-visible {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(228, 87, 46, 0.2), 0 16px 38px rgba(0, 0, 0, 0.28);
+  transform: translateY(-4px) rotate(-1deg);
+}
+
+.daily-vote-option-ouin:hover,
+.daily-vote-option-ouin:focus-visible {
+  transform: translateY(-4px) rotate(1deg);
+}
+
+.daily-vote-option img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.daily-vote-results {
+  justify-items: stretch;
+}
+
+.daily-vote-results h2,
+.daily-vote-results .eyebrow,
+.daily-vote-results > p {
+  justify-self: center;
+  text-align: center;
+}
+
+.daily-vote-result-bars {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 680px);
+  margin: 12px auto 0;
+}
+
+.daily-vote-result-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 14px;
+  align-items: center;
+  text-align: left;
+}
+
+.daily-vote-result-row > div {
+  grid-column: 1 / -1;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.daily-vote-result-row i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--orange);
+  transition: width 420ms ease;
+}
+
+.daily-vote-result-row:last-child i {
+  background: #e2ba23;
+}
+
+.daily-vote-voters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: min(100%, 700px);
+  margin: 2px auto 0;
+}
+
+.daily-vote-voter {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 10px;
+  color: var(--muted);
+  background: var(--panel);
+  font-size: 0.78rem;
+}
+
+.daily-vote-voter strong {
+  color: var(--ink);
+}
+
+body:has(.daily-vote-modal:not([hidden])) {
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .daily-vote-card {
+    margin-top: 20px;
+    padding: 16px;
+  }
+
+  .daily-vote-card-heading,
+  .daily-vote-card-options {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .daily-vote-card-heading {
+    gap: 5px;
+  }
+
+  .daily-vote-card-option img {
+    width: 54px;
+    height: 54px;
+    flex-basis: 54px;
+  }
+
+  .daily-vote-modal {
+    padding: 12px;
+  }
+
+  .daily-vote-dialog {
+    max-height: calc(100vh - 24px);
+    padding: 24px 16px;
+    border-radius: 12px;
+  }
+
+  .daily-vote-options {
+    gap: 10px;
+  }
+
+  .daily-vote-option {
+    font-size: 0.75rem;
+  }
+}
+
 .account-welcome-modal {
   position: fixed;
   z-index: 180;

@@ -276,6 +276,43 @@ function adminAuthorized(env, username, password) {
   return Boolean(env.ADMIN_PASSWORD && username === (env.ADMIN_USER || "admin") && password === env.ADMIN_PASSWORD);
 }
 
+function dailyVoteDay() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+}
+
+async function dailyVoteSummary(db, day, viewerId = "") {
+  const totals = await db.prepare(
+    "SELECT choice, COUNT(*) AS count FROM community_daily_votes WHERE vote_day = ? GROUP BY choice"
+  ).bind(day).all();
+  const voters = await db.prepare(`
+    SELECT v.user_id, v.choice, v.created_at, u.username, u.display_name
+    FROM community_daily_votes v
+    JOIN community_users u ON u.id = v.user_id
+    WHERE v.vote_day = ?
+    ORDER BY v.created_at ASC
+  `).bind(day).all();
+  const counts = { keur: 0, ouin: 0 };
+  for (const row of totals.results || []) {
+    if (row.choice === "keur" || row.choice === "ouin") {
+      counts[row.choice] = Number(row.count) || 0;
+    }
+  }
+  return {
+    day,
+    counts,
+    total: counts.keur + counts.ouin,
+    userChoice: viewerId
+      ? (voters.results || []).find((vote) => vote.user_id === viewerId)?.choice || null
+      : null,
+    voters: (voters.results || []).map((vote) => ({
+      username: vote.username,
+      displayName: vote.display_name || vote.username,
+      choice: vote.choice,
+      createdAt: vote.created_at,
+    })),
+  };
+}
+
 export async function onRequestGet({ request, env }) {
   const databaseError = requireDatabase(env);
   if (databaseError) {
@@ -326,6 +363,17 @@ export async function onRequestGet({ request, env }) {
     } catch (error) {
       if (/community_listening_events|no such table/i.test(String(error?.message || error))) {
         return json({ events: [], setupRequired: true });
+      }
+      throw error;
+    }
+  }
+
+  if (view === "daily-votes") {
+    try {
+      return json(await dailyVoteSummary(env.IMMIGRE_DB, dailyVoteDay(), user?.id));
+    } catch (error) {
+      if (/community_daily_votes|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Le vote quotidien D1 n'est pas encore configuré.", setupRequired: true }, 503);
       }
       throw error;
     }
@@ -436,6 +484,36 @@ export async function onRequestPost({ request, env }) {
   const user = await currentUser(request, env);
   if (!user) {
     return json({ error: "Konnection requise." }, 401);
+  }
+
+  if (action === "daily-vote") {
+    const choice = String(body.choice || "").trim();
+    if (!["keur", "ouin"].includes(choice)) {
+      return json({ error: "Choix de vote invalide." }, 400);
+    }
+
+    const day = dailyVoteDay();
+    try {
+      const existing = await db.prepare(
+        "SELECT choice FROM community_daily_votes WHERE vote_day = ? AND user_id = ?"
+      ).bind(day, user.id).first();
+      if (existing) {
+        return json({ ...(await dailyVoteSummary(db, day, user.id)), alreadyVoted: true }, 409);
+      }
+
+      await db.prepare(
+        "INSERT INTO community_daily_votes (vote_day, user_id, choice, created_at) VALUES (?, ?, ?, ?)"
+      ).bind(day, user.id, choice, new Date().toISOString()).run();
+      return json(await dailyVoteSummary(db, day, user.id));
+    } catch (error) {
+      if (/community_daily_votes|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Le vote quotidien D1 n'est pas encore configuré. Exécute community-daily-vote.sql.", setupRequired: true }, 503);
+      }
+      if (/unique|constraint/i.test(String(error?.message || error))) {
+        return json({ ...(await dailyVoteSummary(db, day, user.id)), alreadyVoted: true }, 409);
+      }
+      throw error;
+    }
   }
 
   if (action === "record-listen") {
