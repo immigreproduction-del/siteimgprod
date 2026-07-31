@@ -3048,14 +3048,17 @@ body[data-page="store"] .cart-panel {
 
 .account-modal-intro {
   display: grid;
-  justify-items: start;
+  justify-items: center;
   gap: 14px;
+  text-align: center;
 }
 
 .account-modal-logo {
-  width: 58px;
-  height: 58px;
+  width: 118px;
+  height: 118px;
   margin-bottom: 8px;
+  border-radius: 14px;
+  object-fit: cover;
 }
 
 .account-modal h2 {
@@ -3076,8 +3079,34 @@ body[data-page="store"] .cart-panel {
 .account-modal-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
   margin-top: 8px;
+}
+
+.account-modal-benefits {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  margin: 4px 0;
+  text-align: left;
+}
+
+.account-modal-benefits span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.account-modal-benefits strong {
+  color: #36c47b;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
 }
 
 .account-modal-footnote {
