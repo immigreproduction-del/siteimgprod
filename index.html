@@ -61,6 +61,10 @@
           <span class="theme-icon" aria-hidden="true"></span>
           <span id="themeLabel">Sombre</span>
         </button>
+        <button class="theme-toggle night-toggle" type="button" id="nightModeToggle" aria-label="Activer le mode soirée" aria-pressed="false">
+          <span class="night-icon" aria-hidden="true">☾</span>
+          <span id="nightModeLabel">Soirée</span>
+        </button>
       </div>
     </header>
 
@@ -166,6 +170,12 @@
               </form>
             </section>
 
+            <div class="account-profile-stats" id="communityProfileStats" aria-label="Statistiques du profil">
+              <div><strong id="communityProfilePlaylistCount">0</strong><span>Playlists</span></div>
+              <div><strong id="communityProfileTrackCount">0</strong><span>Titres rangés</span></div>
+              <div><strong id="communityProfileLikeCount">0</strong><span>J’aime reçus</span></div>
+            </div>
+
             <form class="community-create-form" id="communityCreateForm" hidden>
               <label>Nom de la playlist<input id="communityPlaylistName" maxlength="80" placeholder="Zouille company" required /></label>
               <label class="community-create-cover">Pochette<input id="communityCreateCover" type="file" accept="image/png,image/jpeg,image/webp" data-community-create-cover /></label>
@@ -191,6 +201,16 @@
               </div>
             </div>
             <div class="community-playlist-grid account-playlist-grid" id="favoritePlaylistGrid"></div>
+
+            <section class="account-recent-panel">
+              <div class="account-playlist-heading">
+                <div>
+                  <p class="eyebrow">Activité récente</p>
+                  <h2>Tes dernières écoutes</h2>
+                </div>
+              </div>
+              <div class="track-grid compact account-recent-grid" id="accountRecentTracks"></div>
+            </section>
           </section>
         </div>
       </section>
@@ -360,6 +380,14 @@
               </div>
               <h2>La radio Immigré Prod</h2>
               <div class="radio-now" id="radioNow"></div>
+              <div class="radio-context" aria-live="polite">
+                <div class="radio-context-line"><span id="radioStatus">Prête à jouer</span><strong id="radioTrackPosition"></strong></div>
+                <div class="radio-next-track" id="radioNextTrack"></div>
+                <div class="radio-history-panel">
+                  <div class="radio-context-line"><span>Derniers passages</span></div>
+                  <ol id="radioHistory"></ol>
+                </div>
+              </div>
               <div class="radio-actions">
                 <button class="radio-control" type="button" id="radioRandomPrev" aria-label="Titre précédent" title="Titre précédent">⏮</button>
                 <button class="radio-control main-radio-control" type="button" id="radioRandomPlay" aria-label="Lecture" title="Lecture">▶</button>

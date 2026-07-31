@@ -233,6 +233,10 @@ const communityProfileAvatar = document.querySelector("#communityProfileAvatar")
 const communityProfilePreview = document.querySelector("#communityProfilePreview");
 const communityProfileHeading = document.querySelector("#communityProfileHeading");
 const communityProfileError = document.querySelector("#communityProfileError");
+const communityProfilePlaylistCount = document.querySelector("#communityProfilePlaylistCount");
+const communityProfileTrackCount = document.querySelector("#communityProfileTrackCount");
+const communityProfileLikeCount = document.querySelector("#communityProfileLikeCount");
+const accountRecentTracks = document.querySelector("#accountRecentTracks");
 const accountNavButton = document.querySelector("#accountNavButton");
 const accountPageTitle = document.querySelector("#accountPageTitle");
 const accountGuestView = document.querySelector("#accountGuestView");
@@ -260,6 +264,10 @@ const radioRandomPrev = document.querySelector("#radioRandomPrev");
 const radioRandomNext = document.querySelector("#radioRandomNext");
 const radioRandomPlayer = document.querySelector("#radioRandomPlayer");
 const radioVolume = document.querySelector("#radioVolume");
+const radioStatus = document.querySelector("#radioStatus");
+const radioTrackPosition = document.querySelector("#radioTrackPosition");
+const radioNextTrack = document.querySelector("#radioNextTrack");
+const radioHistoryList = document.querySelector("#radioHistory");
 const radioRequestForm = document.querySelector("#radioRequestForm");
 const radioPseudo = document.querySelector("#radioPseudo");
 const radioUrl = document.querySelector("#radioUrl");
@@ -277,6 +285,8 @@ const emptyCart = document.querySelector("#emptyCart");
 const clipSlots = document.querySelectorAll(".clip-slot");
 const themeToggle = document.querySelector("#themeToggle");
 const themeLabel = document.querySelector("#themeLabel");
+const nightModeToggle = document.querySelector("#nightModeToggle");
+const nightModeLabel = document.querySelector("#nightModeLabel");
 const checkoutForm = document.querySelector("#checkoutForm");
 const paymentForm = document.querySelector("#paymentForm");
 const checkoutResult = document.querySelector("#checkoutResult");
@@ -369,6 +379,7 @@ let communityPlaylistEditorId = "";
 let activePlaylistId = "";
 let activeProfileId = "";
 let adminCommunityPlaylists = [];
+let listeningHistory = [];
 let globalPlayerDurationSeconds = 0;
 let globalPlayerShuffleEnabled = false;
 let globalPlayerRepeatEnabled = false;
@@ -394,6 +405,7 @@ let soundCloudVolume = 80;
 let currentRadioTrack = null;
 let radioPlaylist = [];
 let radioPlaylistIndex = -1;
+let radioHistory = [];
 let radioIsPlaying = false;
 let radioAdvanceLocked = false;
 let radioEndWatchTimer = null;
@@ -481,6 +493,40 @@ function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem("immigre-theme", theme);
   themeLabel.textContent = theme === "dark" ? "Klair" : "Sombre";
+}
+
+function setNightMode(enabled) {
+  const isEnabled = Boolean(enabled);
+  document.documentElement.dataset.night = isEnabled ? "true" : "false";
+  localStorage.setItem("immigre-night-mode", String(isEnabled));
+  nightModeToggle?.classList.toggle("is-active", isEnabled);
+  nightModeToggle?.setAttribute("aria-pressed", String(isEnabled));
+  nightModeToggle?.setAttribute("aria-label", isEnabled ? "Désactiver le mode soirée" : "Activer le mode soirée");
+  if (nightModeLabel) {
+    nightModeLabel.textContent = isEnabled ? "Soirée active" : "Soirée";
+  }
+}
+
+function listeningHistoryStorageKey() {
+  return `immigre-listening-history:${communityUser?.id || "guest"}`;
+}
+
+function loadListeningHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(listeningHistoryStorageKey()) || "[]");
+    listeningHistory = Array.isArray(saved) ? saved.filter((id) => typeof id === "string").slice(0, 12) : [];
+  } catch {
+    listeningHistory = [];
+  }
+}
+
+function recordTrackListen(track) {
+  if (!track?.id) {
+    return;
+  }
+  listeningHistory = [track.id, ...listeningHistory.filter((id) => id !== track.id)].slice(0, 12);
+  localStorage.setItem(listeningHistoryStorageKey(), JSON.stringify(listeningHistory));
+  renderAccountRecentTracks();
 }
 
 function setPage(pageName) {
@@ -719,12 +765,22 @@ async function loadProfileDetail() {
     const data = await communityApi(null, `?view=profile&userId=${encodeURIComponent(activeProfileId)}`);
     const profile = data.profile;
     const playlists = Array.isArray(data.playlists) ? data.playlists : [];
+    const profileTrackCount = new Set(playlists.flatMap((playlist) => playlist.trackIds)).size;
+    const profileLikeCount = playlists.reduce((total, playlist) => total + Number(playlist.likeCount || 0), 0);
+    const profileFavoriteCount = playlists.reduce((total, playlist) => total + Number(playlist.favoriteCount || 0), 0);
     profileDetail.innerHTML = `
       <button class="back-link" type="button" data-community-back-music>← Retour à la musique</button>
       <section class="profile-detail">
         <div class="profile-detail-heading">
           <img src="${escapeHtml(profile.avatarUrl || communityDefaultCover)}" alt="Avatar de ${escapeHtml(profile.displayName || profile.username)}" />
-          <div><p class="eyebrow">Profil public</p><h1>${escapeHtml(profile.displayName || profile.username)}</h1><p>@${escapeHtml(profile.username)}</p><p>${escapeHtml(profile.bio || "Aucune présentation pour le moment.")}</p></div>
+          <div><p class="eyebrow">Profil public</p><h1>${escapeHtml(profile.displayName || profile.username)}</h1><p>@${escapeHtml(profile.username)}</p><p>${escapeHtml(profile.bio || "Aucune présentation pour le moment.")}</p>
+            <div class="profile-stat-grid">
+              <div><strong>${playlists.length}</strong><span>Playlists</span></div>
+              <div><strong>${profileTrackCount}</strong><span>Titres rangés</span></div>
+              <div><strong>${profileLikeCount}</strong><span>J’aime</span></div>
+              <div><strong>${profileFavoriteCount}</strong><span>Favoris</span></div>
+            </div>
+          </div>
         </div>
         <div class="section-title-row"><div><p class="eyebrow">Sélection publique</p><h2>Ses playlists</h2></div></div>
         <div class="community-playlist-grid profile-playlist-grid">${playlists.length ? playlists.map(communityPlaylistMiniCard).join("") : `<div class="community-empty-state">Aucune playlist publique.</div>`}</div>
@@ -1327,6 +1383,37 @@ function renderAccountPlaylists() {
   applyCommunityAccents();
 }
 
+function renderCommunityProfileStats() {
+  if (!communityUser) {
+    return;
+  }
+  const ownPlaylists = communityPlaylists.filter((playlist) => playlist.ownerId === communityUser.id);
+  const trackIds = new Set(ownPlaylists.flatMap((playlist) => playlist.trackIds));
+  const likes = ownPlaylists.reduce((total, playlist) => total + Number(playlist.likeCount || 0), 0);
+  if (communityProfilePlaylistCount) {
+    communityProfilePlaylistCount.textContent = String(ownPlaylists.length);
+  }
+  if (communityProfileTrackCount) {
+    communityProfileTrackCount.textContent = String(trackIds.size);
+  }
+  if (communityProfileLikeCount) {
+    communityProfileLikeCount.textContent = String(likes);
+  }
+}
+
+function renderAccountRecentTracks() {
+  if (!accountRecentTracks) {
+    return;
+  }
+  const recentTracks = listeningHistory
+    .map((id) => tracks.find((track) => track.id === id))
+    .filter(Boolean)
+    .slice(0, 6);
+  accountRecentTracks.innerHTML = recentTracks.length
+    ? recentTracks.map((track) => trackTemplate(track, "small")).join("")
+    : `<div class="community-empty-state">Tes écoutes récentes apparaîtront ici.</div>`;
+}
+
 function renderCommunityProfileForm() {
   if (!communityUser || !communityProfileDisplayName) {
     return;
@@ -1420,6 +1507,8 @@ function updateCommunityAccountUi() {
   }
   renderAccountPlaylists();
   renderCommunityProfileForm();
+  renderCommunityProfileStats();
+  renderAccountRecentTracks();
 }
 
 function showCommunityAuth(mode = "register") {
@@ -1518,6 +1607,7 @@ async function loadCommunityData() {
   try {
     const data = await communityApi(null, "?view=playlists");
     communityUser = data.user || null;
+    loadListeningHistory();
     communityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
     updateCommunityAccountUi();
     renderCommunityPlaylists();
@@ -1843,7 +1933,12 @@ function stopRadio() {
   queueYouTubePlayer?.destroy?.();
   queueYouTubePlayer = null;
   radioIsPlaying = false;
+  currentRadioTrack = null;
+  radioPlaylist = [];
+  radioPlaylistIndex = -1;
+  radioHistory = [];
   updateRadioPlayButton();
+  renderRadioNow();
 
   if (radioQueuePlayer) {
     radioQueuePlayer.innerHTML = "";
@@ -1888,6 +1983,7 @@ function renderRadioNow() {
         <strong>Choisis une station pour lancer la radio.</strong>
       </div>
     `;
+    renderRadioContext();
     return;
   }
 
@@ -1898,6 +1994,30 @@ function renderRadioNow() {
       <strong>${escapeHtml(currentRadioTrack.title)}</strong>
     </div>
   `;
+  renderRadioContext();
+}
+
+function renderRadioContext() {
+  if (radioStatus) {
+    radioStatus.textContent = !currentRadioTrack ? "Prête à jouer" : radioIsPlaying ? "En lecture" : "En pause";
+  }
+  if (radioTrackPosition) {
+    radioTrackPosition.textContent = radioPlaylist.length && radioPlaylistIndex >= 0
+      ? `${radioPlaylistIndex + 1} / ${radioPlaylist.length}`
+      : "";
+  }
+  if (radioNextTrack) {
+    const nextIndex = radioPlaylist.length ? (radioPlaylistIndex + 1) % radioPlaylist.length : -1;
+    const nextTrack = nextIndex >= 0 ? getRadioTrackAt(nextIndex) : null;
+    radioNextTrack.innerHTML = nextTrack
+      ? `<span>À suivre</span><strong>${escapeHtml(nextTrack.title)}</strong><small>${escapeHtml(nextTrack.account)}</small>`
+      : `<span>À suivre</span><strong>La radio choisira le prochain titre.</strong>`;
+  }
+  if (radioHistoryList) {
+    radioHistoryList.innerHTML = radioHistory.length
+      ? radioHistory.slice(0, 4).map((track) => `<li><img src="${escapeHtml(track.artwork)}" alt="" /><span>${escapeHtml(track.title)}</span></li>`).join("")
+      : `<li class="radio-history-empty">Aucun passage récent.</li>`;
+  }
 }
 
 function shuffleRadioPlaylist() {
@@ -1912,6 +2032,10 @@ function getRadioTrackAt(index) {
 }
 
 function playRadioTrack(track) {
+  recordTrackListen(track);
+  if (currentRadioTrack && currentRadioTrack.id !== track.id) {
+    radioHistory = [currentRadioTrack, ...radioHistory.filter((item) => item.id !== currentRadioTrack.id)].slice(0, 4);
+  }
   currentRadioTrack = track;
   radioIsPlaying = true;
   radioAdvanceLocked = false;
@@ -1965,6 +2089,7 @@ function updateRadioPlayButton() {
   radioRandomPlay.setAttribute("aria-label", radioIsPlaying ? "Pause" : "Lecture");
   radioRandomPlay.title = radioIsPlaying ? "Pause" : "Lecture";
   radioRandomPlay.classList.toggle("is-playing", radioIsPlaying);
+  renderRadioContext();
 }
 
 function toggleRadioPlayback() {
@@ -2814,6 +2939,8 @@ function playTrackFromButton(playButton, { restart = false } = {}) {
     return;
   }
 
+  recordTrackListen(track);
+
   if (!restart && activeTrack?.id === track.id && activePlayer === globalPlayerIframe) {
     toggleActiveTrackPlayback();
     return;
@@ -2925,6 +3052,7 @@ function rerenderMusicSurface() {
   renderRandomTrack();
   renderPlaybackQueue();
   renderCommunityPlaylists();
+  renderAccountRecentTracks();
   if (document.body.dataset.page === "playlist") {
     renderPlaylistDetail();
   }
@@ -3632,6 +3760,10 @@ navButtons.forEach((button) => {
 themeToggle.addEventListener("click", () => {
   const currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   setTheme(currentTheme === "dark" ? "light" : "dark");
+});
+
+nightModeToggle?.addEventListener("click", () => {
+  setNightMode(document.documentElement.dataset.night !== "true");
 });
 
 catalogTabs.forEach((tab) => {
@@ -4479,10 +4611,12 @@ window.addEventListener("orientationchange", handleGameOrientationChange);
 window.addEventListener("resize", handleGameOrientationChange);
 
 setTheme(localStorage.getItem("immigre-theme") || "dark");
+setNightMode(localStorage.getItem("immigre-night-mode") === "true");
 if (sessionStorage.getItem("immigre-admin") === "true") {
   unlockAdmin();
 }
 loadPlaybackQueue();
+loadListeningHistory();
 hydrateTracksFromBrowserCache();
 renderCatalog();
 renderAlbums();

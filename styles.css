@@ -30,6 +30,37 @@ html[data-theme="dark"] {
   --header-bg: rgba(17, 16, 15, 0.9);
 }
 
+html[data-night="true"] {
+  --ink: #f4eee7;
+  --muted: #a99a8c;
+  --paper: #0b0908;
+  --panel: #15110f;
+  --panel-strong: #1c1613;
+  --line: #3c2c26;
+  --orange: #ff7048;
+  --green: #70b5a5;
+  --blue: #94a9e5;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.48);
+  --grid-orange: rgba(255, 112, 72, 0.045);
+  --grid-blue: rgba(148, 169, 229, 0.035);
+  --header-bg: rgba(11, 9, 8, 0.94);
+}
+
+html[data-night="true"] body {
+  background-color: var(--paper);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+html[data-night="true"] .site-header {
+  border-bottom-color: #4a342b;
+}
+
+html[data-night="true"] .night-toggle {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: #fff;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -969,6 +1000,97 @@ h3 {
   font-size: clamp(1.15rem, 3.2vw, 2rem);
   line-height: 1;
   text-transform: uppercase;
+}
+
+.radio-context {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+}
+
+.radio-context-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.radio-context-line strong {
+  color: var(--orange);
+}
+
+.radio-next-track {
+  display: grid;
+  gap: 3px;
+  padding: 9px 10px;
+  border-left: 3px solid var(--orange);
+  background: color-mix(in srgb, var(--panel-strong) 68%, transparent);
+}
+
+.radio-next-track span {
+  color: var(--orange);
+  font-size: 0.66rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.radio-next-track strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.radio-next-track small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.radio-history-panel {
+  display: grid;
+  gap: 6px;
+}
+
+.radio-history-panel ol {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.radio-history-panel li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.radio-history-panel li img {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.radio-history-panel li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-history-empty {
+  padding: 3px 0;
 }
 
 .radio-player,
@@ -3080,6 +3202,37 @@ body[data-page="store"] .cart-panel {
   line-height: 1.6;
 }
 
+.profile-stat-grid,
+.account-profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.profile-stat-grid div,
+.account-profile-stats div {
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.profile-stat-grid strong,
+.account-profile-stats strong {
+  font-size: 1.3rem;
+}
+
+.profile-stat-grid span,
+.account-profile-stats span {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
 .profile-playlist-grid {
   margin-top: 18px;
 }
@@ -3093,6 +3246,46 @@ body[data-page="store"] .cart-panel {
   border-radius: 8px;
   padding: 20px;
   background: var(--panel);
+}
+
+.account-profile-stats {
+  margin: 0 0 24px;
+}
+
+.account-recent-panel {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.account-recent-grid {
+  margin-top: 4px;
+}
+
+@media (max-width: 620px) {
+  .profile-stat-grid,
+  .account-profile-stats {
+    gap: 6px;
+  }
+
+  .profile-stat-grid div,
+  .account-profile-stats div {
+    padding: 9px 7px;
+  }
+
+  .profile-stat-grid strong,
+  .account-profile-stats strong {
+    font-size: 1.05rem;
+  }
+
+  .profile-stat-grid span,
+  .account-profile-stats span {
+    font-size: 0.58rem;
+  }
+
+  .radio-context {
+    padding: 10px;
+  }
 }
 
 .account-profile-preview {
