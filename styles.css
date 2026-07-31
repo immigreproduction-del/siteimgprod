@@ -2691,6 +2691,12 @@ body[data-page="store"] .cart-panel {
   padding: 14px;
 }
 
+.music-community-priority .community-playlist-cover-wrap {
+  width: 88px;
+  height: 88px;
+  aspect-ratio: auto;
+}
+
 .community-account-actions,
 .community-user-panel,
 .community-auth-actions,
