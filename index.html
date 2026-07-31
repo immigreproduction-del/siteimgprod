@@ -144,8 +144,26 @@
                 <strong id="communityCurrentUser"></strong>
               </div>
               <button class="button secondary" type="button" id="communityCreatePlaylist">Nouvelle playlist</button>
-                <button class="button secondary" type="button" id="communityLogout">Déconnexion</button>
+              <button class="button secondary" type="button" id="communityLogout">Déconnexion</button>
             </div>
+
+            <section class="account-profile-panel">
+              <div class="account-profile-preview">
+                <img id="communityProfilePreview" src="assets/logos/immigre-production-logo.png" alt="Avatar du profil" />
+                <div>
+                  <p class="eyebrow">Ton profil public</p>
+                  <h2 id="communityProfileHeading">Ton profil</h2>
+                  <p>Ce profil sera visible avec tes playlists publiques.</p>
+                </div>
+              </div>
+              <form class="community-profile-form" id="communityProfileForm">
+                <label>Nom affiché<input id="communityProfileDisplayName" maxlength="40" placeholder="Ton pseudo public" /></label>
+                <label>Présentation<textarea id="communityProfileBio" maxlength="240" rows="3" placeholder="Quelques mots sur toi..."></textarea></label>
+                <label>Avatar<input id="communityProfileAvatar" type="file" accept="image/png,image/jpeg,image/webp" data-community-profile-avatar /></label>
+                <button class="button primary" type="submit">Sauvegarder le profil</button>
+                <p class="admin-error" id="communityProfileError"></p>
+              </form>
+            </section>
 
             <form class="community-create-form" id="communityCreateForm" hidden>
               <label>Nom de la playlist<input id="communityPlaylistName" maxlength="80" placeholder="Zouille company" required /></label>
@@ -164,6 +182,14 @@
             </div>
             <div class="community-playlist-grid account-playlist-grid" id="accountPlaylistGrid"></div>
             <div class="community-playlist-editor" id="communityPlaylistEditor" hidden></div>
+
+            <div class="account-playlist-heading account-favorites-heading">
+              <div>
+                <p class="eyebrow">Tes favoris</p>
+                <h2>Playlists enregistrées</h2>
+              </div>
+            </div>
+            <div class="community-playlist-grid account-playlist-grid" id="favoritePlaylistGrid"></div>
           </section>
         </div>
       </section>
@@ -313,6 +339,14 @@
             </div>
           </section>
         </div>
+      </section>
+
+      <section class="page-view" id="playlistPage" data-view="playlist">
+        <div class="page-shell playlist-detail-shell" id="playlistDetail"></div>
+      </section>
+
+      <section class="page-view" id="profilePage" data-view="profile">
+        <div class="page-shell profile-detail-shell" id="profileDetail"></div>
       </section>
 
       <section class="page-view" id="radioPage" data-view="radio">
@@ -774,6 +808,14 @@
               </div>
             </div>
             <div class="admin-list" id="adminProductList"></div>
+            <div class="section-title-row admin-scoreboard-heading">
+              <div>
+                <p class="eyebrow">Kommunauté</p>
+                <h2>Playlists mises en avant</h2>
+              </div>
+              <button class="button secondary" type="button" id="adminCommunityPlaylistRefresh">Rafraîchir</button>
+            </div>
+            <div class="admin-community-playlists" id="adminCommunityPlaylistList"></div>
             <div class="section-title-row admin-scoreboard-heading">
               <div>
                 <p class="eyebrow">Mini-jeu</p>

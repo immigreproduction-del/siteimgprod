@@ -112,13 +112,26 @@ async function currentUser(request, env) {
   }
 
   const tokenHash = await digest(token);
-  const result = await env.IMMIGRE_DB.prepare(`
-    SELECT u.id, u.username
-    FROM community_sessions s
-    JOIN community_users u ON u.id = s.user_id
-    WHERE s.token_hash = ? AND s.expires_at > ?
-  `).bind(tokenHash, Date.now()).first();
-  return result || null;
+  try {
+    const result = await env.IMMIGRE_DB.prepare(`
+      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url
+      FROM community_sessions s
+      JOIN community_users u ON u.id = s.user_id
+      WHERE s.token_hash = ? AND s.expires_at > ?
+    `).bind(tokenHash, Date.now()).first();
+    return result ? { ...result, display_name: result.display_name || "", bio: result.bio || "", avatar_url: result.avatar_url || "" } : null;
+  } catch (error) {
+    if (!/display_name|no such column/i.test(String(error?.message || error))) {
+      throw error;
+    }
+    const result = await env.IMMIGRE_DB.prepare(`
+      SELECT u.id, u.username
+      FROM community_sessions s
+      JOIN community_users u ON u.id = s.user_id
+      WHERE s.token_hash = ? AND s.expires_at > ?
+    `).bind(tokenHash, Date.now()).first();
+    return result ? { ...result, display_name: "", bio: "", avatar_url: "" } : null;
+  }
 }
 
 async function createSession(db, userId) {
@@ -130,10 +143,20 @@ async function createSession(db, userId) {
   return token;
 }
 
-async function playlistRows(db, ownerId = null) {
+function userPayload(user) {
+  return user ? {
+    id: user.id,
+    username: user.username,
+    displayName: user.display_name || user.username,
+    bio: user.bio || "",
+    avatarUrl: user.avatar_url || "",
+  } : null;
+}
+
+async function playlistRows(db, ownerId = null, viewerId = null) {
   const query = ownerId
-    ? `SELECT p.id, p.name, p.cover_url, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
-    : `SELECT p.id, p.name, p.cover_url, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id ORDER BY p.updated_at DESC`;
+    ? `SELECT p.id, p.name, p.cover_url, p.featured, p.owner_id, p.created_at, p.updated_at, u.username, u.display_name, u.bio, u.avatar_url FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
+    : `SELECT p.id, p.name, p.cover_url, p.featured, p.owner_id, p.created_at, p.updated_at, u.username, u.display_name, u.bio, u.avatar_url FROM community_playlists p JOIN community_users u ON u.id = p.owner_id ORDER BY p.featured DESC, p.updated_at DESC`;
   let result;
   try {
     result = ownerId ? await db.prepare(query).bind(ownerId).all() : await db.prepare(query).all();
@@ -142,8 +165,8 @@ async function playlistRows(db, ownerId = null) {
       throw error;
     }
     const legacyQuery = ownerId
-      ? `SELECT p.id, p.name, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
-      : `SELECT p.id, p.name, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id ORDER BY p.updated_at DESC`;
+      ? `SELECT p.id, p.name, p.cover_url, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
+      : `SELECT p.id, p.name, p.cover_url, p.owner_id, p.created_at, p.updated_at, u.username FROM community_playlists p JOIN community_users u ON u.id = p.owner_id ORDER BY p.updated_at DESC`;
     result = ownerId ? await db.prepare(legacyQuery).bind(ownerId).all() : await db.prepare(legacyQuery).all();
   }
   const rows = result.results || [];
@@ -188,14 +211,45 @@ async function playlistRows(db, ownerId = null) {
     });
   }
 
+  let likes = { results: [] };
+  let favorites = { results: [] };
+  try {
+    likes = await db.prepare("SELECT playlist_id, user_id FROM community_playlist_likes").all();
+    favorites = await db.prepare("SELECT playlist_id, user_id FROM community_playlist_favorites").all();
+  } catch (error) {
+    if (!/community_playlist_(likes|favorites)|no such table/i.test(String(error?.message || error))) {
+      throw error;
+    }
+  }
+  const likeCounts = new Map();
+  const favoriteCounts = new Map();
+  const likedBy = new Set();
+  const favoritedBy = new Set();
+  for (const like of likes.results || []) {
+    likeCounts.set(like.playlist_id, (likeCounts.get(like.playlist_id) || 0) + 1);
+    likedBy.add(`${like.playlist_id}:${like.user_id}`);
+  }
+  for (const favorite of favorites.results || []) {
+    favoriteCounts.set(favorite.playlist_id, (favoriteCounts.get(favorite.playlist_id) || 0) + 1);
+    favoritedBy.add(`${favorite.playlist_id}:${favorite.user_id}`);
+  }
+
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
     coverUrl: row.cover_url || "",
+    featured: Boolean(row.featured),
     ownerId: row.owner_id,
     owner: row.username,
+    ownerDisplayName: row.display_name || row.username,
+    ownerBio: row.bio || "",
+    ownerAvatarUrl: row.avatar_url || "",
     trackIds: trackMap.get(row.id) || [],
     comments: commentMap.get(row.id) || [],
+    likeCount: likeCounts.get(row.id) || 0,
+    favoriteCount: favoriteCounts.get(row.id) || 0,
+    liked: Boolean(viewerId && likedBy.has(`${row.id}:${viewerId}`)),
+    favorited: Boolean(viewerId && favoritedBy.has(`${row.id}:${viewerId}`)),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -230,14 +284,32 @@ export async function onRequestGet({ request, env }) {
   const view = new URL(request.url).searchParams.get("view") || "playlists";
   const user = await currentUser(request, env);
   if (view === "session") {
-    return json({ authenticated: Boolean(user), user: user ? { id: user.id, username: user.username } : null });
+    return json({ authenticated: Boolean(user), user: userPayload(user) });
   }
 
   if (view === "mine") {
-    return user ? json({ user: { id: user.id, username: user.username }, playlists: await playlistRows(env.IMMIGRE_DB, user.id) }) : json({ error: "Authentication required" }, 401);
+    return user ? json({ user: userPayload(user), playlists: await playlistRows(env.IMMIGRE_DB, user.id, user.id) }) : json({ error: "Authentication required" }, 401);
   }
 
-  return json({ playlists: await playlistRows(env.IMMIGRE_DB), user: user ? { id: user.id, username: user.username } : null });
+  if (view === "profile") {
+    const profileId = new URL(request.url).searchParams.get("userId") || "";
+    let profile;
+    try {
+      profile = await env.IMMIGRE_DB.prepare("SELECT id, username, display_name, bio, avatar_url FROM community_users WHERE id = ?")
+        .bind(profileId)
+        .first();
+    } catch (error) {
+      if (!/display_name|no such column/i.test(String(error?.message || error))) {
+        throw error;
+      }
+      profile = await env.IMMIGRE_DB.prepare("SELECT id, username FROM community_users WHERE id = ?")
+        .bind(profileId)
+        .first();
+    }
+    return profile ? json({ profile: userPayload(profile), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id) }) : json({ error: "Profil introuvable." }, 404);
+  }
+
+  return json({ playlists: await playlistRows(env.IMMIGRE_DB, null, user?.id), user: userPayload(user) });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -315,9 +387,53 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true });
   }
 
+  if (action === "admin-list-playlists") {
+    if (!adminAuthorized(env, body.adminUsername, body.adminPassword)) {
+      return json({ error: "Accès admin refusé." }, 401);
+    }
+    return json({ playlists: await playlistRows(db) });
+  }
+
+  if (action === "admin-set-featured") {
+    if (!adminAuthorized(env, body.adminUsername, body.adminPassword)) {
+      return json({ error: "Accès admin refusé." }, 401);
+    }
+    const playlistId = String(body.playlistId || "");
+    const featured = body.featured ? 1 : 0;
+    try {
+      await db.prepare("UPDATE community_playlists SET featured = ? WHERE id = ?").bind(featured, playlistId).run();
+    } catch (error) {
+      if (/featured|no such column/i.test(String(error?.message || error))) {
+        return json({ error: "La colonne des playlists mises en avant D1 n’est pas encore activée." }, 503);
+      }
+      throw error;
+    }
+    return json({ ok: true, playlists: await playlistRows(db) });
+  }
+
   const user = await currentUser(request, env);
   if (!user) {
     return json({ error: "Konnection requise." }, 401);
+  }
+
+  if (action === "update-profile") {
+    const displayName = normalizeName(body.displayName || "").slice(0, 40);
+    const bio = String(body.bio || "").trim().replace(/\s+/g, " ").slice(0, 240);
+    const avatarUrl = normalizeCover(body.avatarUrl);
+    if (!isValidCover(avatarUrl)) {
+      return json({ error: "L’avatar est invalide ou trop lourd." }, 400);
+    }
+    try {
+      await db.prepare("UPDATE community_users SET display_name = ?, bio = ?, avatar_url = ? WHERE id = ?")
+        .bind(displayName, bio, avatarUrl, user.id)
+        .run();
+    } catch (error) {
+      if (/display_name|no such column/i.test(String(error?.message || error))) {
+        return json({ error: "Les profils D1 ne sont pas encore activés. Exécute community-social-upgrade.sql." }, 503);
+      }
+      throw error;
+    }
+    return json({ ok: true, user: userPayload({ ...user, display_name: displayName, bio, avatar_url: avatarUrl }) });
   }
 
   if (action === "create-playlist") {
@@ -346,10 +462,33 @@ export async function onRequestPost({ request, env }) {
         .bind(id, user.id, name, now, now)
         .run();
     }
-    return json({ ok: true, playlists: await playlistRows(db, user.id) }, 201);
+    return json({ ok: true, playlists: await playlistRows(db, user.id, user.id) }, 201);
   }
 
   const playlistId = String(body.playlistId || "");
+
+  if (action === "toggle-like" || action === "toggle-favorite") {
+    const table = action === "toggle-like" ? "community_playlist_likes" : "community_playlist_favorites";
+    const existing = await db.prepare(`SELECT playlist_id FROM ${table} WHERE playlist_id = ? AND user_id = ?`).bind(playlistId, user.id).first().catch((error) => {
+      if (/no such table/i.test(String(error?.message || error))) {
+        return null;
+      }
+      throw error;
+    });
+    try {
+      if (existing) {
+        await db.prepare(`DELETE FROM ${table} WHERE playlist_id = ? AND user_id = ?`).bind(playlistId, user.id).run();
+      } else {
+        await db.prepare(`INSERT INTO ${table} (playlist_id, user_id, created_at) VALUES (?, ?, ?)`).bind(playlistId, user.id, new Date().toISOString()).run();
+      }
+    } catch (error) {
+      if (/community_playlist_(likes|favorites)|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Les réactions D1 ne sont pas encore activées. Exécute community-social-upgrade.sql." }, 503);
+      }
+      throw error;
+    }
+    return json({ ok: true, playlists: await playlistRows(db, null, user.id) });
+  }
 
   if (action === "add-comment") {
     const target = await db.prepare("SELECT id FROM community_playlists WHERE id = ?").bind(playlistId).first();
@@ -370,7 +509,7 @@ export async function onRequestPost({ request, env }) {
       }
       throw error;
     }
-    return json({ ok: true, playlists: await playlistRows(db) });
+    return json({ ok: true, playlists: await playlistRows(db, null, user.id) });
   }
 
   if (action === "delete-comment") {
@@ -381,7 +520,7 @@ export async function onRequestPost({ request, env }) {
     if (!result.meta?.changes) {
       return json({ error: "Commentaire introuvable ou non autorisé." }, 404);
     }
-    return json({ ok: true, playlists: await playlistRows(db) });
+    return json({ ok: true, playlists: await playlistRows(db, null, user.id) });
   }
 
   const playlist = await ownedPlaylist(db, playlistId, user.id);
@@ -394,7 +533,7 @@ export async function onRequestPost({ request, env }) {
       db.prepare("DELETE FROM community_playlist_tracks WHERE playlist_id = ?").bind(playlistId),
       db.prepare("DELETE FROM community_playlists WHERE id = ?").bind(playlistId),
     ]);
-    return json({ ok: true, playlists: await playlistRows(db, user.id) });
+    return json({ ok: true, playlists: await playlistRows(db, user.id, user.id) });
   }
 
   if (action === "update-playlist") {
@@ -429,7 +568,7 @@ export async function onRequestPost({ request, env }) {
         ...trackStatements,
       ]);
     }
-    return json({ ok: true, playlists: await playlistRows(db, user.id) });
+    return json({ ok: true, playlists: await playlistRows(db, user.id, user.id) });
   }
 
   return json({ error: "Action inconnue." }, 400);

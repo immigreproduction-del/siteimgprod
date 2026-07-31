@@ -3,6 +3,9 @@ CREATE TABLE IF NOT EXISTS community_users (
   username TEXT NOT NULL,
   username_key TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  display_name TEXT,
+  bio TEXT,
+  avatar_url TEXT,
   created_at TEXT NOT NULL
 );
 
@@ -20,6 +23,7 @@ CREATE TABLE IF NOT EXISTS community_playlists (
   owner_id TEXT NOT NULL,
   name TEXT NOT NULL,
   cover_url TEXT,
+  featured INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (owner_id) REFERENCES community_users(id) ON DELETE CASCADE
@@ -48,3 +52,24 @@ CREATE TABLE IF NOT EXISTS community_playlist_comments (
 );
 
 CREATE INDEX IF NOT EXISTS community_playlist_comments_playlist_idx ON community_playlist_comments(playlist_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS community_playlist_likes (
+  playlist_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (playlist_id, user_id),
+  FOREIGN KEY (playlist_id) REFERENCES community_playlists(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS community_playlist_favorites (
+  playlist_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (playlist_id, user_id),
+  FOREIGN KEY (playlist_id) REFERENCES community_playlists(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS community_playlist_likes_playlist_idx ON community_playlist_likes(playlist_id);
+CREATE INDEX IF NOT EXISTS community_playlist_favorites_playlist_idx ON community_playlist_favorites(playlist_id);

@@ -215,8 +215,18 @@ const communityCreateCover = document.querySelector("#communityCreateCover");
 const communityCreateCoverPreview = document.querySelector("#communityCreateCoverPreview");
 const communityPlaylistGrid = document.querySelector("#communityPlaylistGrid");
 const accountPlaylistGrid = document.querySelector("#accountPlaylistGrid");
+const favoritePlaylistGrid = document.querySelector("#favoritePlaylistGrid");
 const communityPlaylistEditor = document.querySelector("#communityPlaylistEditor");
 const communityPlaylistPicker = document.querySelector("#communityPlaylistPicker");
+const playlistDetail = document.querySelector("#playlistDetail");
+const profileDetail = document.querySelector("#profileDetail");
+const communityProfileForm = document.querySelector("#communityProfileForm");
+const communityProfileDisplayName = document.querySelector("#communityProfileDisplayName");
+const communityProfileBio = document.querySelector("#communityProfileBio");
+const communityProfileAvatar = document.querySelector("#communityProfileAvatar");
+const communityProfilePreview = document.querySelector("#communityProfilePreview");
+const communityProfileHeading = document.querySelector("#communityProfileHeading");
+const communityProfileError = document.querySelector("#communityProfileError");
 const accountNavButton = document.querySelector("#accountNavButton");
 const accountPageTitle = document.querySelector("#accountPageTitle");
 const accountGuestView = document.querySelector("#accountGuestView");
@@ -299,6 +309,8 @@ const adminCommunityUsername = document.querySelector("#adminCommunityUsername")
 const adminCommunityPassword = document.querySelector("#adminCommunityPassword");
 const adminCommunityResetPassword = document.querySelector("#adminCommunityResetPassword");
 const adminCommunityPasswordResult = document.querySelector("#adminCommunityPasswordResult");
+const adminCommunityPlaylistList = document.querySelector("#adminCommunityPlaylistList");
+const adminCommunityPlaylistRefresh = document.querySelector("#adminCommunityPlaylistRefresh");
 const publicScoreboardList = document.querySelector("#publicScoreboardList");
 const scoreboardRefresh = document.querySelector("#scoreboardRefresh");
 const gameBoard = document.querySelector("#gameBoard");
@@ -348,6 +360,9 @@ let communityAuthMode = "register";
 let accountWelcomeAttempted = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
+let activePlaylistId = "";
+let activeProfileId = "";
+let adminCommunityPlaylists = [];
 let globalPlayerDurationSeconds = 0;
 let globalPlayerShuffleEnabled = false;
 let globalPlayerRepeatEnabled = false;
@@ -493,6 +508,14 @@ function setPage(pageName) {
     loadCommunityData();
   }
 
+  if (nextPage === "playlist") {
+    renderPlaylistDetail();
+  }
+
+  if (nextPage === "profile") {
+    loadProfileDetail();
+  }
+
   if (nextPage === "radio" || nextPage === "obs-radio") {
     startRadioQueuePolling();
     renderRadioNow();
@@ -507,7 +530,13 @@ function setPage(pageName) {
     window.setTimeout(refreshGameStartOverlay, 120);
   }
 
-  const route = nextPage === "home" ? "/" : `/${nextPage}`;
+  const route = nextPage === "home"
+    ? "/"
+    : nextPage === "playlist" && activePlaylistId
+      ? `/playlist/${encodeURIComponent(activePlaylistId)}`
+      : nextPage === "profile" && activeProfileId
+        ? `/profile/${encodeURIComponent(activeProfileId)}`
+        : `/${nextPage}`;
   if (window.location.pathname !== route && nextPage !== "404") {
     history.pushState({ page: nextPage }, "", route);
   }
@@ -541,6 +570,165 @@ function hydrateIframes(selector) {
 }
 
 const communityDefaultCover = "assets/logos/immigre-production-logo.png";
+
+function communityPlaylistAccent(playlist) {
+  const value = String(playlist?.id || playlist?.name || "playlist");
+  let hash = 0;
+  for (const character of value) {
+    hash = (hash * 31 + character.charCodeAt(0)) % 360;
+  }
+  return `hsl(${hash} 62% 52%)`;
+}
+
+function extractCommunityAccent(image, fallback) {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 24;
+    canvas.height = 24;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0, 24, 24);
+    const pixels = context.getImageData(0, 0, 24, 24).data;
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    let count = 0;
+    for (let index = 0; index < pixels.length; index += 16) {
+      red += pixels[index];
+      green += pixels[index + 1];
+      blue += pixels[index + 2];
+      count += 1;
+    }
+    return count ? `rgb(${Math.round(red / count)}, ${Math.round(green / count)}, ${Math.round(blue / count)})` : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function applyCommunityAccents(playlists = communityPlaylists) {
+  document.querySelectorAll("[data-community-playlist-card]").forEach((card) => {
+    const playlist = playlists.find((item) => item.id === card.dataset.communityPlaylistCard) || { id: card.dataset.communityPlaylistCard };
+    if (playlist) {
+      const fallback = communityPlaylistAccent(playlist);
+      card.style.setProperty("--playlist-accent", fallback);
+      const image = card.querySelector("img");
+      if (image) {
+        const updateAccent = () => card.style.setProperty("--playlist-accent", extractCommunityAccent(image, fallback));
+        if (image.complete) {
+          updateAccent();
+        } else {
+          image.addEventListener("load", updateAccent, { once: true });
+        }
+      }
+    }
+  });
+}
+
+function navigateToCommunityPlaylist(playlistId) {
+  activePlaylistId = playlistId;
+  setPage("playlist");
+}
+
+function navigateToCommunityProfile(profileId) {
+  activeProfileId = profileId;
+  setPage("profile");
+}
+
+function communityActionButtons(playlist) {
+  return `
+    <button class="community-reaction-button ${playlist.liked ? "is-active" : ""}" type="button" data-community-playlist-like="${escapeHtml(playlist.id)}" aria-label="${playlist.liked ? "Retirer le j'aime" : "Aimer la playlist"}" title="J'aime">♥ <span>${playlist.likeCount || 0}</span></button>
+    <button class="community-reaction-button ${playlist.favorited ? "is-active" : ""}" type="button" data-community-playlist-favorite="${escapeHtml(playlist.id)}" aria-label="${playlist.favorited ? "Retirer des favoris" : "Ajouter aux favoris"}" title="Favori">☆ <span>${playlist.favoriteCount || 0}</span></button>
+  `;
+}
+
+function communityPlaylistMiniCard(playlist, { own = false } = {}) {
+  return `
+    <article class="community-playlist-card" data-community-playlist-card="${escapeHtml(playlist.id)}">
+      <div class="community-playlist-cover-wrap">
+        <img class="community-playlist-cover" src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Pochette de ${escapeHtml(playlist.name)}" loading="lazy" />
+      </div>
+      <div class="community-playlist-card-topline">
+        <span>${playlist.featured ? "Mise en avant" : "Playlist publique"}</span>
+        <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
+      </div>
+      <button class="community-playlist-title" type="button" data-community-playlist-open="${escapeHtml(playlist.id)}">${escapeHtml(playlist.name)}</button>
+      <button class="community-playlist-owner" type="button" data-community-profile-id="${escapeHtml(playlist.ownerId)}">Par ${escapeHtml(playlist.ownerDisplayName || playlist.owner)}</button>
+      <div class="community-playlist-card-actions">
+        <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Ajouter à la file</button>
+        ${own ? `<button class="button secondary" type="button" data-community-playlist-edit="${escapeHtml(playlist.id)}">Modifier</button>` : ""}
+        <span class="community-reactions">${communityActionButtons(playlist)}</span>
+      </div>
+      ${communityCommentsMarkup(playlist)}
+    </article>
+  `;
+}
+
+function renderPlaylistDetail() {
+  if (!playlistDetail) {
+    return;
+  }
+  const playlist = communityPlaylists.find((item) => item.id === activePlaylistId);
+  if (!playlist) {
+    playlistDetail.innerHTML = `<div class="empty-state"><p class="eyebrow">Erreur 404</p><h1>Playlist introuvable</h1><button class="button primary nav-button" type="button" data-page="music">Retour à la musique</button></div>`;
+    return;
+  }
+  const playlistTracks = communityTrackTitles(playlist.trackIds);
+  playlistDetail.innerHTML = `
+    <button class="back-link" type="button" data-community-back-music>← Retour à la musique</button>
+    <article class="playlist-detail" data-community-playlist-card="${escapeHtml(playlist.id)}">
+      <div class="playlist-detail-hero">
+        <img src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Pochette de ${escapeHtml(playlist.name)}" />
+        <div>
+          <p class="eyebrow">${playlist.featured ? "Playlist mise en avant" : "Playlist publique"}</p>
+          <h1>${escapeHtml(playlist.name)}</h1>
+          <button class="community-playlist-owner" type="button" data-community-profile-id="${escapeHtml(playlist.ownerId)}">Par ${escapeHtml(playlist.ownerDisplayName || playlist.owner)}</button>
+          <p>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""} · ${playlist.likeCount || 0} j’aime · ${playlist.favoriteCount || 0} favori${playlist.favoriteCount === 1 ? "" : "s"}</p>
+          <div class="playlist-detail-actions">
+            <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Lire la playlist</button>
+            ${communityActionButtons(playlist)}
+            <button class="button secondary" type="button" data-community-share="${escapeHtml(playlist.id)}">Partager</button>
+          </div>
+          <p class="community-share-status" id="communityShareStatus"></p>
+        </div>
+      </div>
+      <div class="playlist-detail-content">
+        <div>
+          <p class="eyebrow">Titres</p>
+          <ol class="playlist-detail-tracks">
+            ${playlistTracks.length ? playlistTracks.map((track, index) => `<li><span>${index + 1}</span><button type="button" data-play-track="${escapeHtml(track.id)}">▶</button><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account)}</small></li>`).join("") : `<li class="community-empty-state">Aucun titre dans cette playlist.</li>`}
+          </ol>
+        </div>
+        <div>${communityCommentsMarkup(playlist)}</div>
+      </div>
+    </article>
+  `;
+  applyCommunityAccents();
+}
+
+async function loadProfileDetail() {
+  if (!profileDetail || !activeProfileId) {
+    return;
+  }
+  profileDetail.innerHTML = `<div class="empty-state">Chargement du profil...</div>`;
+  try {
+    const data = await communityApi(null, `?view=profile&userId=${encodeURIComponent(activeProfileId)}`);
+    const profile = data.profile;
+    const playlists = Array.isArray(data.playlists) ? data.playlists : [];
+    profileDetail.innerHTML = `
+      <button class="back-link" type="button" data-community-back-music>← Retour à la musique</button>
+      <section class="profile-detail">
+        <div class="profile-detail-heading">
+          <img src="${escapeHtml(profile.avatarUrl || communityDefaultCover)}" alt="Avatar de ${escapeHtml(profile.displayName || profile.username)}" />
+          <div><p class="eyebrow">Profil public</p><h1>${escapeHtml(profile.displayName || profile.username)}</h1><p>@${escapeHtml(profile.username)}</p><p>${escapeHtml(profile.bio || "Aucune présentation pour le moment.")}</p></div>
+        </div>
+        <div class="section-title-row"><div><p class="eyebrow">Sélection publique</p><h2>Ses playlists</h2></div></div>
+        <div class="community-playlist-grid profile-playlist-grid">${playlists.length ? playlists.map(communityPlaylistMiniCard).join("") : `<div class="community-empty-state">Aucune playlist publique.</div>`}</div>
+      </section>
+    `;
+    applyCommunityAccents(playlists);
+  } catch (error) {
+    profileDetail.innerHTML = `<div class="empty-state"><h1>Profil introuvable</h1><p>${escapeHtml(error.message)}</p></div>`;
+  }
+}
 
 function formatCommunityDate(value) {
   const date = new Date(value);
@@ -1030,23 +1218,8 @@ function renderCommunityPlaylists() {
     return;
   }
 
-  communityPlaylistGrid.innerHTML = communityPlaylists.map((playlist) => `
-    <article class="community-playlist-card">
-      <div class="community-playlist-cover-wrap">
-        <img class="community-playlist-cover" src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Pochette de ${escapeHtml(playlist.name)}" loading="lazy" />
-      </div>
-      <div class="community-playlist-card-topline">
-        <span>Playlist publique</span>
-        <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
-      </div>
-      <h3>${escapeHtml(playlist.name)}</h3>
-      <p>Par ${escapeHtml(playlist.owner)}</p>
-      <div class="community-playlist-card-actions">
-        <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Ajouter à la file</button>
-      </div>
-      ${communityCommentsMarkup(playlist)}
-    </article>
-  `).join("");
+  communityPlaylistGrid.innerHTML = communityPlaylists.map(communityPlaylistMiniCard).join("");
+  applyCommunityAccents();
 }
 
 function renderAccountPlaylists() {
@@ -1056,25 +1229,24 @@ function renderAccountPlaylists() {
 
   const ownPlaylists = communityPlaylists.filter((playlist) => playlist.ownerId === communityUser?.id);
   accountPlaylistGrid.innerHTML = ownPlaylists.length
-    ? ownPlaylists.map((playlist) => `
-      <article class="community-playlist-card">
-        <div class="community-playlist-cover-wrap">
-          <img class="community-playlist-cover" src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Pochette de ${escapeHtml(playlist.name)}" loading="lazy" />
-        </div>
-        <div class="community-playlist-card-topline">
-          <span>Ta playlist publique</span>
-          <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
-        </div>
-        <h3>${escapeHtml(playlist.name)}</h3>
-        <p>Visible par toute la kommunauté</p>
-        <div class="community-playlist-card-actions">
-          <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Écouter</button>
-          <button class="button secondary" type="button" data-community-playlist-edit="${escapeHtml(playlist.id)}">Modifier</button>
-        </div>
-        ${communityCommentsMarkup(playlist)}
-      </article>
-    `).join("")
+    ? ownPlaylists.map((playlist) => communityPlaylistMiniCard(playlist, { own: true })).join("")
     : `<div class="community-empty-state">Tu n’as pas encore kréé de playlist.</div>`;
+  if (favoritePlaylistGrid) {
+    const favorites = communityPlaylists.filter((playlist) => playlist.favorited);
+    favoritePlaylistGrid.innerHTML = favorites.length ? favorites.map(communityPlaylistMiniCard).join("") : `<div class="community-empty-state">Aucune playlist dans tes favoris.</div>`;
+    applyCommunityAccents();
+  }
+  applyCommunityAccents();
+}
+
+function renderCommunityProfileForm() {
+  if (!communityUser || !communityProfileDisplayName) {
+    return;
+  }
+  communityProfileDisplayName.value = communityUser.displayName || communityUser.username || "";
+  communityProfileBio.value = communityUser.bio || "";
+  communityProfilePreview.src = communityUser.avatarUrl || communityDefaultCover;
+  communityProfileHeading.textContent = communityUser.displayName || communityUser.username;
 }
 
 function renderCommunityEditor() {
@@ -1159,6 +1331,7 @@ function updateCommunityAccountUi() {
     closeAccountPageAuth();
   }
   renderAccountPlaylists();
+  renderCommunityProfileForm();
 }
 
 function showCommunityAuth(mode = "register") {
@@ -1261,6 +1434,9 @@ async function loadCommunityData() {
     updateCommunityAccountUi();
     renderCommunityPlaylists();
     renderCommunityEditor();
+    if (document.body.dataset.page === "playlist") {
+      renderPlaylistDetail();
+    }
     maybeOpenAccountWelcome();
   } catch (error) {
     communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommunauté seront disponibles après la konfiguration de la base du site.</div>`;
@@ -1441,6 +1617,65 @@ async function deleteCommunityComment(commentId, playlistId) {
     await loadCommunityData();
   } catch (error) {
     window.alert(error.message);
+  }
+}
+
+async function toggleCommunityReaction(playlistId, type, button) {
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  button.disabled = true;
+  try {
+    await communityApi({ action: type === "like" ? "toggle-like" : "toggle-favorite", playlistId });
+    await loadCommunityData();
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function shareCommunityPlaylist(playlistId) {
+  const url = `${window.location.origin}/playlist/${encodeURIComponent(playlistId)}`;
+  const status = document.querySelector("#communityShareStatus");
+  try {
+    await navigator.clipboard.writeText(url);
+    if (status) {
+      status.textContent = "Lien copié.";
+    }
+  } catch {
+    window.prompt("Copie ce lien", url);
+  }
+}
+
+async function saveCommunityProfile(event) {
+  event.preventDefault();
+  if (!communityUser) {
+    return;
+  }
+  const submitButton = communityProfileForm.querySelector("button[type='submit']");
+  submitButton.disabled = true;
+  communityProfileError.textContent = "";
+  try {
+    const avatarUrl = communityProfileAvatar?.files?.[0]
+      ? communityProfileAvatar.dataset.coverValue || await resizeCommunityCover(communityProfileAvatar.files[0])
+      : communityUser.avatarUrl || "";
+    const data = await communityApi({
+      action: "update-profile",
+      displayName: communityProfileDisplayName.value.trim(),
+      bio: communityProfileBio.value.trim(),
+      avatarUrl,
+    });
+    communityUser = data.user;
+    renderCommunityProfileForm();
+    communityProfileAvatar.value = "";
+    communityProfileAvatar.dataset.coverValue = "";
+    await loadCommunityData();
+  } catch (error) {
+    communityProfileError.textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
   }
 }
 
@@ -2550,6 +2785,9 @@ function rerenderMusicSurface() {
   renderRandomTrack();
   renderPlaybackQueue();
   renderCommunityPlaylists();
+  if (document.body.dataset.page === "playlist") {
+    renderPlaylistDetail();
+  }
   updateHeroStats();
 }
 
@@ -2683,11 +2921,39 @@ function collectAdminProducts() {
   });
 }
 
+function renderAdminCommunityPlaylists() {
+  if (!adminCommunityPlaylistList) {
+    return;
+  }
+  adminCommunityPlaylistList.innerHTML = adminCommunityPlaylists.length
+    ? adminCommunityPlaylists.map((playlist) => `
+        <article class="admin-community-playlist">
+          <img src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="" />
+          <div><strong>${escapeHtml(playlist.name)}</strong><span>Par ${escapeHtml(playlist.ownerDisplayName || playlist.owner)}</span></div>
+          <button class="button ${playlist.featured ? "primary" : "secondary"}" type="button" data-admin-featured-playlist="${escapeHtml(playlist.id)}" data-featured="${playlist.featured ? "true" : "false"}">${playlist.featured ? "En avant" : "Mettre en avant"}</button>
+        </article>
+      `).join("")
+    : `<p class="community-empty-state">Aucune playlist publique.</p>`;
+}
+
+async function loadAdminCommunityPlaylists() {
+  try {
+    const data = await communityApi({ action: "admin-list-playlists", adminUsername, adminPassword });
+    adminCommunityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
+    renderAdminCommunityPlaylists();
+  } catch (error) {
+    if (adminCommunityPlaylistList) {
+      adminCommunityPlaylistList.innerHTML = `<p class="admin-error">${escapeHtml(error.message)}</p>`;
+    }
+  }
+}
+
 function unlockAdmin() {
   adminLogin.hidden = true;
   adminPanel.hidden = false;
   renderAdminProducts();
   loadScoreboard();
+  loadAdminCommunityPlaylists();
 }
 
 async function loadProducts() {
@@ -3423,6 +3689,8 @@ adminCommunityResetPassword?.addEventListener("click", async () => {
   }
 });
 
+adminCommunityPlaylistRefresh?.addEventListener("click", loadAdminCommunityPlaylists);
+
 adminEnter.addEventListener("click", async () => {
   adminEnter.disabled = true;
   adminEnter.textContent = "Konnection...";
@@ -3539,6 +3807,60 @@ adminScoreResetOne.addEventListener("click", async () => {
 });
 
 document.addEventListener("click", (event) => {
+  const featuredButton = event.target.closest("[data-admin-featured-playlist]");
+  if (featuredButton) {
+    featuredButton.disabled = true;
+    communityApi({
+      action: "admin-set-featured",
+      adminUsername,
+      adminPassword,
+      playlistId: featuredButton.dataset.adminFeaturedPlaylist,
+      featured: featuredButton.dataset.featured !== "true",
+    }).then((data) => {
+      adminCommunityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
+      renderAdminCommunityPlaylists();
+    }).catch((error) => {
+      window.alert(error.message);
+      featuredButton.disabled = false;
+    });
+    return;
+  }
+
+  if (event.target.closest("[data-community-back-music]")) {
+    setPage("music");
+    return;
+  }
+
+  const openPlaylistButton = event.target.closest("[data-community-playlist-open]");
+  if (openPlaylistButton) {
+    navigateToCommunityPlaylist(openPlaylistButton.dataset.communityPlaylistOpen);
+    return;
+  }
+
+  const profileButton = event.target.closest("[data-community-profile-id]");
+  if (profileButton) {
+    navigateToCommunityProfile(profileButton.dataset.communityProfileId);
+    return;
+  }
+
+  const likeButton = event.target.closest("[data-community-playlist-like]");
+  if (likeButton) {
+    toggleCommunityReaction(likeButton.dataset.communityPlaylistLike, "like", likeButton);
+    return;
+  }
+
+  const favoriteButton = event.target.closest("[data-community-playlist-favorite]");
+  if (favoriteButton) {
+    toggleCommunityReaction(favoriteButton.dataset.communityPlaylistFavorite, "favorite", favoriteButton);
+    return;
+  }
+
+  const shareButton = event.target.closest("[data-community-share]");
+  if (shareButton) {
+    shareCommunityPlaylist(shareButton.dataset.communityShare);
+    return;
+  }
+
   const commentLoginButton = event.target.closest("[data-community-comment-login]");
   if (commentLoginButton) {
     setPage("account");
@@ -3770,6 +4092,23 @@ document.addEventListener("input", (event) => {
 });
 
 document.addEventListener("change", async (event) => {
+  const profileAvatarInput = event.target.closest("[data-community-profile-avatar]");
+  if (profileAvatarInput) {
+    const file = profileAvatarInput.files?.[0];
+    if (!file) {
+      return;
+    }
+    try {
+      profileAvatarInput.dataset.coverValue = await resizeCommunityCover(file);
+      communityProfilePreview.src = profileAvatarInput.dataset.coverValue;
+    } catch (error) {
+      profileAvatarInput.value = "";
+      profileAvatarInput.dataset.coverValue = "";
+      communityProfileError.textContent = error.message;
+    }
+    return;
+  }
+
   const createCoverInput = event.target.closest("[data-community-create-cover]");
   if (createCoverInput) {
     const file = createCoverInput.files?.[0];
@@ -3814,6 +4153,11 @@ document.addEventListener("change", async (event) => {
 });
 
 document.addEventListener("submit", async (event) => {
+  if (event.target.matches("#communityProfileForm")) {
+    await saveCommunityProfile(event);
+    return;
+  }
+
   const commentForm = event.target.closest("[data-community-comment-form]");
   if (commentForm) {
     event.preventDefault();
@@ -3966,8 +4310,7 @@ function setupClipObserver() {
 
 setupClipObserver();
 window.addEventListener("popstate", () => {
-  const page = window.location.pathname.replace("/", "") || "home";
-  setPage(page);
+  syncPageFromLocation();
 });
 
 function handleGameOrientationChange() {
@@ -4022,7 +4365,25 @@ if (radioPseudo) {
   radioPseudo.value = localStorage.getItem("immigre-radio-pseudo") || "";
 }
 
-const initialPage = window.location.pathname.replace("/", "") || "home";
-setPage(initialPage);
+function syncPageFromLocation() {
+  const parts = window.location.pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part));
+  if (parts[0] === "playlist" && parts[1]) {
+    activePlaylistId = parts[1];
+    activeProfileId = "";
+    setPage("playlist");
+    return;
+  }
+  if (parts[0] === "profile" && parts[1]) {
+    activeProfileId = parts[1];
+    activePlaylistId = "";
+    setPage("profile");
+    return;
+  }
+  activePlaylistId = "";
+  activeProfileId = "";
+  setPage(parts[0] || "home");
+}
+
+syncPageFromLocation();
 
 

@@ -2801,7 +2801,7 @@ body[data-page="store"] .cart-panel {
   display: grid;
   gap: 10px;
   min-height: 190px;
-  border: 1px solid rgba(54, 196, 123, 0.42);
+  border: 1px solid color-mix(in srgb, var(--playlist-accent, #36c47b) 52%, transparent);
   border-radius: 7px;
   padding: 18px;
   background: color-mix(in srgb, var(--panel) 88%, #36c47b 12%);
@@ -2828,6 +2828,39 @@ body[data-page="store"] .cart-panel {
   overflow-wrap: anywhere;
 }
 
+.community-playlist-title,
+.community-playlist-owner {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.community-playlist-title {
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font-size: 1.3rem;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.community-playlist-title:hover {
+  color: var(--playlist-accent, #36c47b);
+}
+
+.community-playlist-owner {
+  width: fit-content;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.community-playlist-owner:hover {
+  color: var(--ink);
+}
+
 .community-playlist-card p {
   margin: 0;
   color: var(--muted);
@@ -2846,6 +2879,243 @@ body[data-page="store"] .cart-panel {
 
 .community-playlist-card-actions {
   align-self: end;
+}
+
+.community-reactions {
+  display: inline-flex;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.community-reaction-button {
+  min-width: 34px;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.community-reaction-button.is-active,
+.community-reaction-button:hover {
+  border-color: var(--playlist-accent, #36c47b);
+  color: var(--playlist-accent, #36c47b);
+}
+
+.community-reaction-button span {
+  font-size: 0.66rem;
+}
+
+.playlist-detail-shell,
+.profile-detail-shell {
+  max-width: 1100px;
+}
+
+.back-link {
+  margin-bottom: 20px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.back-link:hover {
+  color: var(--orange);
+}
+
+.playlist-detail,
+.profile-detail {
+  border: 1px solid color-mix(in srgb, var(--playlist-accent, #36c47b) 50%, transparent);
+  border-radius: 8px;
+  padding: 26px;
+  background: var(--panel-strong);
+}
+
+.playlist-detail-hero,
+.profile-detail-heading {
+  display: grid;
+  grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+}
+
+.playlist-detail-hero > img,
+.profile-detail-heading > img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.profile-detail-heading > img {
+  max-width: 180px;
+  justify-self: center;
+}
+
+.playlist-detail h1,
+.profile-detail h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 5.5rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
+.playlist-detail-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.community-share-status {
+  min-height: 1.2em;
+  margin: 8px 0 0;
+  color: #36c47b;
+  font-size: 0.78rem;
+}
+
+.playlist-detail-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+  gap: 28px;
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.playlist-detail-tracks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playlist-detail-tracks li {
+  display: grid;
+  grid-template-columns: 28px 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.playlist-detail-tracks li > span,
+.playlist-detail-tracks li small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.playlist-detail-tracks li button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.profile-detail-heading p {
+  max-width: 600px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.profile-playlist-grid {
+  margin-top: 18px;
+}
+
+.account-profile-panel {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
+  gap: 24px;
+  margin-bottom: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px;
+  background: var(--panel);
+}
+
+.account-profile-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.account-profile-preview img {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.account-profile-preview h2 {
+  margin: 0;
+}
+
+.account-profile-preview p:last-child {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.community-profile-form {
+  display: grid;
+  gap: 10px;
+}
+
+.community-profile-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.community-profile-form textarea {
+  resize: vertical;
+}
+
+.admin-community-playlists {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 26px;
+}
+
+.admin-community-playlist {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--panel-strong);
+}
+
+.admin-community-playlist img {
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.admin-community-playlist div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.admin-community-playlist span {
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
 .community-comments {
@@ -3779,6 +4049,13 @@ body[data-page="store"] .cart-panel {
     padding: 20px;
   }
 
+  .account-profile-panel,
+  .playlist-detail-hero,
+  .profile-detail-heading,
+  .playlist-detail-content {
+    grid-template-columns: 1fr;
+  }
+
   .account-login-actions {
     justify-content: flex-start;
   }
@@ -3897,6 +4174,19 @@ body[data-page="store"] .cart-panel {
 
   .admin-product {
     grid-template-columns: 1fr;
+  }
+
+  .admin-community-playlist {
+    grid-template-columns: 42px minmax(0, 1fr);
+  }
+
+  .admin-community-playlist img {
+    width: 42px;
+    height: 42px;
+  }
+
+  .admin-community-playlist .button {
+    grid-column: 1 / -1;
   }
 
   .section-title-row {
