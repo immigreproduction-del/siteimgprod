@@ -484,6 +484,11 @@ function setPage(pageName) {
 
   if (nextPage === "music") {
     hydrateIframes(".soundcloud-panel iframe");
+    loadCommunityData();
+  }
+
+  if (nextPage === "account") {
+    loadCommunityData();
   }
 
   if (nextPage === "radio" || nextPage === "obs-radio") {
