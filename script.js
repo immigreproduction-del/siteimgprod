@@ -3101,17 +3101,11 @@ function resetGlobalPlayerWidgetForFallback(request) {
       bindGlobalTrackWidget(widget);
       enforceGlobalPlayerVolume(widget, request.requestId);
       syncGlobalPlayerTiming(widget, request.requestId);
-      widget.isPaused?.((isPaused) => {
-        if (request.requestId !== globalPlayerRequestId) {
-          return;
-        }
-        if (isPaused) {
-          widget.play();
-          setGlobalPlayerPlaying(!isIOSDevice);
-        } else {
-          setGlobalPlayerPlaying(true);
-        }
-      });
+      // Do not wait for isPaused on touch devices: the asynchronous callback
+      // loses the user's gesture and Safari can require another tap.
+      widget.play();
+      updateTrackButtonState(request.playButton, true);
+      setGlobalPlayerPlaying(true);
     }
   });
 }
@@ -3156,27 +3150,12 @@ function loadGlobalTrackRequest(request) {
     activePlayer = globalPlayerIframe;
     activeButton = request.playButton;
     resetTrackButtonStates(request.playButton);
-    if (!isIOSDevice) {
-      widget.seekTo(0);
-      widget.play();
-      updateTrackButtonState(request.playButton, true);
-      setGlobalPlayerPlaying(true);
-      return;
-    }
-
-    setGlobalPlayerPlaying(false);
-    widget.isPaused?.((isPaused) => {
-      if (request.requestId !== globalPlayerRequestId) {
-        return;
-      }
-      if (isPaused) {
-        widget.play();
-        setGlobalPlayerPlaying(false);
-      } else {
-        updateTrackButtonState(request.playButton, true);
-        setGlobalPlayerPlaying(true);
-      }
-    });
+    // auto_play is enabled on the iframe and load() is now followed by a
+    // direct play call. Waiting for isPaused here breaks the first tap on iOS.
+    widget.seekTo(0);
+    widget.play();
+    updateTrackButtonState(request.playButton, true);
+    setGlobalPlayerPlaying(true);
   });
 
   globalPlayerLoadTimer = window.setTimeout(() => {
@@ -3215,12 +3194,9 @@ function ensureGlobalPlayerWidget(track) {
           syncGlobalPlayerTiming(globalPlayerWidget, globalPlayerRequestId);
           if (globalPlayerFallbackPlayback) {
             globalPlayerFallbackPlayback = false;
-            globalPlayerWidget.isPaused?.((isPaused) => {
-              if (isPaused) {
-                globalPlayerWidget.play();
-              }
-              setGlobalPlayerPlaying(true);
-            });
+            globalPlayerWidget.play();
+            updateTrackButtonState(activeButton, true);
+            setGlobalPlayerPlaying(true);
           }
         }
       }
@@ -3238,6 +3214,12 @@ function playTrackFromButton(playButton, { restart = false } = {}) {
 
   recordTrackListen(track);
 
+  // A touch can produce both pointerdown and click. While a new SoundCloud
+  // request is still loading, the second event must not toggle it back off.
+  if (!restart && pendingGlobalTrackRequest?.track.id === track.id && activePlayer === globalPlayerIframe) {
+    return;
+  }
+
   if (!restart && activeTrack?.id === track.id && activePlayer === globalPlayerIframe) {
     toggleActiveTrackPlayback();
     return;
@@ -3248,10 +3230,12 @@ function playTrackFromButton(playButton, { restart = false } = {}) {
   activePlayer = globalPlayerIframe;
   activeButton = playButton;
   resetTrackButtonStates(playButton);
-  setGlobalPlayerPlaying(true);
+  setGlobalPlayerPlaying(false);
 
   if (!globalPlayerWidgetReady && globalPlayerIframe) {
-    globalPlayerIframe.src = globalPlayerIframeSource(track, !window.SC?.Widget);
+    // Keep autoplay on the first iframe navigation so the initial touch can
+    // authorize playback on iOS and Android browsers.
+    globalPlayerIframe.src = globalPlayerIframeSource(track, true);
   }
 
   withSoundCloudWidget(() => {
@@ -3273,7 +3257,11 @@ function toggleActiveTrackPlayback() {
       widget.pause();
       setGlobalPlayerPlaying(false);
     } else {
+      if (!globalPlayerWidgetReady && activeTrack && globalPlayerIframe) {
+        globalPlayerIframe.src = globalPlayerIframeSource(activeTrack, true);
+      }
       widget.play();
+      updateTrackButtonState(activeButton, true);
       setGlobalPlayerPlaying(true);
     }
   });
@@ -4393,6 +4381,23 @@ adminScoreResetOne.addEventListener("click", async () => {
   }
 });
 
+// Start track navigation on the first touch. Mobile browsers treat the
+// pointer event as the user's media gesture; waiting for the later click
+// event can make SoundCloud require a second tap.
+document.addEventListener("pointerdown", (event) => {
+  if (event.pointerType !== "touch" && event.pointerType !== "pen") {
+    return;
+  }
+
+  const playButton = event.target.closest("[data-play-track]");
+  if (!playButton) {
+    return;
+  }
+
+  playButton.dataset.pointerHandledAt = String(Date.now());
+  playTrackFromButton(playButton);
+}, { capture: true, passive: true });
+
 document.addEventListener("click", (event) => {
   const featuredButton = event.target.closest("[data-admin-featured-playlist]");
   if (featuredButton) {
@@ -4633,6 +4638,11 @@ document.addEventListener("click", (event) => {
   const playButton = event.target.closest("[data-play-track]");
 
   if (playButton) {
+    const pointerHandledAt = Number(playButton.dataset.pointerHandledAt || 0);
+    if (pointerHandledAt && Date.now() - pointerHandledAt < 1200) {
+      delete playButton.dataset.pointerHandledAt;
+      return;
+    }
     playTrackFromButton(playButton);
   }
 
