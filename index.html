@@ -164,6 +164,55 @@
             </div>
           </section>
 
+          <section class="community-playlists-panel">
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">Communauté</p>
+                <h2>Playlists de la communauté</h2>
+              </div>
+              <div class="community-account-actions" id="communityAccountActions">
+                <button class="button secondary" type="button" id="communityLoginButton">Se connecter</button>
+                <button class="button primary" type="button" id="communityRegisterButton">Créer un compte</button>
+              </div>
+            </div>
+
+            <div class="community-auth-panel" id="communityAuthPanel" hidden>
+              <form id="communityAuthForm">
+                <div class="community-auth-heading">
+                  <div>
+                    <p class="eyebrow" id="communityAuthEyebrow">Compte communauté</p>
+                    <h3 id="communityAuthTitle">Créer un compte</h3>
+                  </div>
+                  <button class="icon-button" type="button" id="communityAuthClose" aria-label="Fermer">×</button>
+                </div>
+                <div class="form-grid">
+                  <label>Pseudo<input id="communityUsername" type="text" minlength="3" maxlength="24" autocomplete="username" required /></label>
+                  <label>Mot de passe<input id="communityPassword" type="password" minlength="10" maxlength="200" autocomplete="new-password" required /></label>
+                </div>
+                <p class="community-password-warning" id="communityPasswordWarning">Utilise un mot de passe réservé à Immigré Production. Ne réutilise pas le mot de passe d’un autre site.</p>
+                <div class="community-auth-actions">
+                  <button class="button primary" type="submit" id="communityAuthSubmit">Créer le compte</button>
+                  <button class="button secondary" type="button" id="communityAuthSwitch">J’ai déjà un compte</button>
+                </div>
+                <p class="admin-error" id="communityAuthError"></p>
+              </form>
+            </div>
+
+            <div class="community-user-panel" id="communityUserPanel" hidden>
+              <strong id="communityCurrentUser"></strong>
+              <button class="button secondary" type="button" id="communityCreatePlaylist">Nouvelle playlist</button>
+              <button class="button secondary" type="button" id="communityLogout">Déconnexion</button>
+            </div>
+
+            <form class="community-create-form" id="communityCreateForm" hidden>
+              <label>Nom de la playlist<input id="communityPlaylistName" maxlength="80" placeholder="Zouille company" required /></label>
+              <button class="button primary" type="submit">Créer</button>
+            </form>
+
+            <div class="community-playlist-grid" id="communityPlaylistGrid"></div>
+            <div class="community-playlist-editor" id="communityPlaylistEditor" hidden></div>
+          </section>
+
           <section class="soundcloud-panel">
             <div class="section-title-row">
               <div>
@@ -702,6 +751,18 @@
               <button class="button secondary" type="button" id="adminScoreResetOne">Reset pseudo</button>
             </div>
             <div class="scoreboard-list admin-scoreboard-list" id="adminScoreboardList"></div>
+            <div class="section-title-row admin-scoreboard-heading">
+              <div>
+                <p class="eyebrow">Comptes communauté</p>
+                <h2>Réinitialiser un mot de passe</h2>
+              </div>
+            </div>
+            <div class="admin-score-reset">
+              <label>Pseudo<input id="adminCommunityUsername" type="text" placeholder="Pseudo" /></label>
+              <label>Nouveau mot de passe<input id="adminCommunityPassword" type="password" placeholder="Mot de passe dédié au site" /></label>
+              <button class="button primary" type="button" id="adminCommunityResetPassword">Réinitialiser</button>
+            </div>
+            <p class="admin-error" id="adminCommunityPasswordResult"></p>
           </div>
         </div>
       </section>
@@ -718,6 +779,8 @@
         </div>
       </section>
     </main>
+
+    <div class="community-playlist-picker" id="communityPlaylistPicker" hidden></div>
 
     <aside class="global-music-player" id="globalMusicPlayer" hidden aria-label="Lecteur musical Immigré Production">
       <div class="global-player-track">

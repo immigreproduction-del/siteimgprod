@@ -191,6 +191,29 @@ const catalogTitle = document.querySelector("#catalogTitle");
 const catalogTabs = document.querySelectorAll(".catalog-tab");
 const catalogViews = document.querySelectorAll(".catalog-view");
 const sortSelect = document.querySelector("#sortSelect");
+const communityAccountActions = document.querySelector("#communityAccountActions");
+const communityLoginButton = document.querySelector("#communityLoginButton");
+const communityRegisterButton = document.querySelector("#communityRegisterButton");
+const communityAuthPanel = document.querySelector("#communityAuthPanel");
+const communityAuthForm = document.querySelector("#communityAuthForm");
+const communityAuthEyebrow = document.querySelector("#communityAuthEyebrow");
+const communityAuthTitle = document.querySelector("#communityAuthTitle");
+const communityAuthClose = document.querySelector("#communityAuthClose");
+const communityUsername = document.querySelector("#communityUsername");
+const communityPassword = document.querySelector("#communityPassword");
+const communityAuthSubmit = document.querySelector("#communityAuthSubmit");
+const communityAuthSwitch = document.querySelector("#communityAuthSwitch");
+const communityAuthError = document.querySelector("#communityAuthError");
+const communityPasswordWarning = document.querySelector("#communityPasswordWarning");
+const communityUserPanel = document.querySelector("#communityUserPanel");
+const communityCurrentUser = document.querySelector("#communityCurrentUser");
+const communityCreatePlaylist = document.querySelector("#communityCreatePlaylist");
+const communityLogout = document.querySelector("#communityLogout");
+const communityCreateForm = document.querySelector("#communityCreateForm");
+const communityPlaylistName = document.querySelector("#communityPlaylistName");
+const communityPlaylistGrid = document.querySelector("#communityPlaylistGrid");
+const communityPlaylistEditor = document.querySelector("#communityPlaylistEditor");
+const communityPlaylistPicker = document.querySelector("#communityPlaylistPicker");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -248,6 +271,10 @@ const adminScoreRefresh = document.querySelector("#adminScoreRefresh");
 const adminScoreResetAll = document.querySelector("#adminScoreResetAll");
 const adminScoreResetOne = document.querySelector("#adminScoreResetOne");
 const adminScorePseudo = document.querySelector("#adminScorePseudo");
+const adminCommunityUsername = document.querySelector("#adminCommunityUsername");
+const adminCommunityPassword = document.querySelector("#adminCommunityPassword");
+const adminCommunityResetPassword = document.querySelector("#adminCommunityResetPassword");
+const adminCommunityPasswordResult = document.querySelector("#adminCommunityPasswordResult");
 const publicScoreboardList = document.querySelector("#publicScoreboardList");
 const scoreboardRefresh = document.querySelector("#scoreboardRefresh");
 const gameBoard = document.querySelector("#gameBoard");
@@ -291,6 +318,11 @@ let activeTrack = null;
 let activeTrackWidget = null;
 let activeTrackWidgetHandlers = null;
 let playbackQueue = [];
+let communityUser = null;
+let communityPlaylists = [];
+let communityAuthMode = "register";
+let communityPlaylistPickerTrackId = "";
+let communityPlaylistEditorId = "";
 let globalPlayerDurationSeconds = 0;
 let globalPlayerShuffleEnabled = false;
 let globalPlayerRepeatEnabled = false;
@@ -860,6 +892,276 @@ function playNextTrack() {
   if (activeTrack) {
     playAdjacentTrack(1, { restart: true });
   }
+}
+
+async function communityApi(body = null, query = "") {
+  const response = await fetch(`/api/community${query}`, {
+    method: body ? "POST" : "GET",
+    headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: "same-origin",
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || "Action impossible.");
+  }
+  return data;
+}
+
+function communityTrackTitles(trackIds) {
+  return trackIds
+    .map((id) => tracks.find((track) => track.id === id))
+    .filter(Boolean);
+}
+
+function renderCommunityPlaylists() {
+  if (!communityPlaylistGrid) {
+    return;
+  }
+
+  if (!communityPlaylists.length) {
+    communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Aucune playlist pour le moment. Crée la première.</div>`;
+    return;
+  }
+
+  communityPlaylistGrid.innerHTML = communityPlaylists.map((playlist) => `
+    <article class="community-playlist-card">
+      <div class="community-playlist-card-topline">
+        <span>Playlist publique</span>
+        <strong>${playlist.trackIds.length} titre${playlist.trackIds.length > 1 ? "s" : ""}</strong>
+      </div>
+      <h3>${escapeHtml(playlist.name)}</h3>
+      <p>Par ${escapeHtml(playlist.owner)}</p>
+      <div class="community-playlist-card-actions">
+        <button class="button primary" type="button" data-community-playlist-play="${escapeHtml(playlist.id)}">Ajouter à la file</button>
+        ${communityUser?.id === playlist.ownerId ? `<button class="button secondary" type="button" data-community-playlist-edit="${escapeHtml(playlist.id)}">Modifier</button>` : ""}
+      </div>
+    </article>
+  `).join("");
+}
+
+function renderCommunityEditor() {
+  if (!communityPlaylistEditor) {
+    return;
+  }
+
+  const playlist = communityPlaylists.find((item) => item.id === communityPlaylistEditorId);
+  if (!playlist || communityUser?.id !== playlist.ownerId) {
+    communityPlaylistEditor.hidden = true;
+    communityPlaylistEditor.innerHTML = "";
+    return;
+  }
+
+  const playlistTracks = communityTrackTitles(playlist.trackIds);
+  communityPlaylistEditor.hidden = false;
+  communityPlaylistEditor.innerHTML = `
+    <div class="community-editor-heading">
+      <div>
+        <p class="eyebrow">Ta playlist</p>
+        <h3>Modifier ${escapeHtml(playlist.name)}</h3>
+      </div>
+      <button class="icon-button" type="button" data-community-editor-close aria-label="Fermer">×</button>
+    </div>
+    <label class="community-editor-name">Nom<input data-community-editor-name value="${escapeHtml(playlist.name)}" maxlength="80" /></label>
+    <ol class="community-editor-track-list">
+      ${playlistTracks.length ? playlistTracks.map((track, index) => `
+        <li>
+          <span>${index + 1}</span>
+          <strong>${escapeHtml(track.title)}</strong>
+          <button class="icon-button" type="button" data-community-editor-remove="${escapeHtml(track.id)}" aria-label="Retirer ${escapeHtml(track.title)}">×</button>
+        </li>
+      `).join("") : `<li class="community-empty-state">Aucun titre dans cette playlist.</li>`}
+    </ol>
+    <div class="community-editor-actions">
+      <button class="button primary" type="button" data-community-editor-save="${escapeHtml(playlist.id)}">Sauvegarder</button>
+      <button class="button secondary" type="button" data-community-editor-delete="${escapeHtml(playlist.id)}">Supprimer la playlist</button>
+    </div>
+    <p class="admin-error" id="communityEditorError"></p>
+  `;
+}
+
+function updateCommunityAccountUi() {
+  if (communityAccountActions) {
+    communityAccountActions.hidden = Boolean(communityUser);
+  }
+  if (communityUserPanel) {
+    communityUserPanel.hidden = !communityUser;
+  }
+  if (communityCurrentUser) {
+    communityCurrentUser.textContent = communityUser ? `Connecté : ${communityUser.username}` : "";
+  }
+  if (!communityUser) {
+    communityCreateForm.hidden = true;
+    communityPlaylistEditorId = "";
+    renderCommunityEditor();
+  }
+}
+
+function showCommunityAuth(mode = "register") {
+  communityAuthMode = mode;
+  communityAuthPanel.hidden = false;
+  communityAuthEyebrow.textContent = mode === "register" ? "Nouveau compte" : "Compte communauté";
+  communityAuthTitle.textContent = mode === "register" ? "Créer un compte" : "Se connecter";
+  communityAuthSubmit.textContent = mode === "register" ? "Créer le compte" : "Se connecter";
+  communityAuthSwitch.textContent = mode === "register" ? "J’ai déjà un compte" : "Créer un compte";
+  communityPasswordWarning.hidden = mode !== "register";
+  communityAuthError.textContent = "";
+  communityPassword.value = "";
+  communityPassword.autocomplete = mode === "register" ? "new-password" : "current-password";
+  communityUsername.focus();
+}
+
+function closeCommunityAuth() {
+  communityAuthPanel.hidden = true;
+  communityAuthError.textContent = "";
+}
+
+async function loadCommunityData() {
+  try {
+    const data = await communityApi(null, "?view=playlists");
+    communityUser = data.user || null;
+    communityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
+    updateCommunityAccountUi();
+    renderCommunityPlaylists();
+    renderCommunityEditor();
+  } catch (error) {
+    communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la communauté seront disponibles après la configuration de la base du site.</div>`;
+  }
+}
+
+async function submitCommunityAuth(event) {
+  event.preventDefault();
+  communityAuthSubmit.disabled = true;
+  communityAuthError.textContent = "";
+  try {
+    await communityApi({
+      action: communityAuthMode,
+      username: communityUsername.value.trim(),
+      password: communityPassword.value,
+    });
+    communityUsername.value = "";
+    communityPassword.value = "";
+    closeCommunityAuth();
+    await loadCommunityData();
+  } catch (error) {
+    communityAuthError.textContent = error.message;
+  } finally {
+    communityAuthSubmit.disabled = false;
+  }
+}
+
+async function createCommunityPlaylist(event) {
+  event.preventDefault();
+  if (!communityUser) {
+    showCommunityAuth("login");
+    return;
+  }
+
+  const submitButton = communityCreateForm.querySelector("button[type='submit']");
+  submitButton.disabled = true;
+  try {
+    const data = await communityApi({ action: "create-playlist", name: communityPlaylistName.value.trim() });
+    communityPlaylistName.value = "";
+    communityCreateForm.hidden = true;
+    await loadCommunityData();
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+async function logoutCommunity() {
+  await communityApi({ action: "logout" }).catch(() => {});
+  communityUser = null;
+  communityPlaylists = [];
+  communityPlaylistPicker.hidden = true;
+  updateCommunityAccountUi();
+  await loadCommunityData();
+}
+
+function queueCommunityPlaylist(playlist) {
+  const playlistTracks = communityTrackTitles(playlist.trackIds);
+  for (const track of playlistTracks) {
+    if (!playbackQueue.includes(track.id) && track.id !== activeTrack?.id) {
+      playbackQueue.push(track.id);
+    }
+  }
+  savePlaybackQueue();
+  if (globalMusicPlayer) {
+    globalMusicPlayer.hidden = false;
+  }
+  renderPlaybackQueue();
+  if (!activeTrack && playbackQueue.length) {
+    playNextTrack();
+  }
+}
+
+function openCommunityPlaylistPicker(track, anchor) {
+  if (!communityUser) {
+    showCommunityAuth("login");
+    return;
+  }
+  const ownPlaylists = communityPlaylists.filter((playlist) => playlist.ownerId === communityUser?.id);
+  if (!ownPlaylists.length) {
+    communityCreateForm.hidden = false;
+    communityPlaylistName.focus();
+    return;
+  }
+
+  communityPlaylistPickerTrackId = track.id;
+  communityPlaylistPicker.innerHTML = `
+    <strong>Ajouter à une playlist</strong>
+    ${ownPlaylists.map((playlist) => `<button type="button" data-community-picker-playlist="${escapeHtml(playlist.id)}">${escapeHtml(playlist.name)}</button>`).join("")}
+  `;
+  const rect = anchor.getBoundingClientRect();
+  communityPlaylistPicker.style.left = `${Math.min(window.innerWidth - 250, Math.max(12, rect.left - 150))}px`;
+  communityPlaylistPicker.style.top = `${Math.min(window.innerHeight - 180, rect.bottom + 8)}px`;
+  communityPlaylistPicker.hidden = false;
+}
+
+async function addTrackToCommunityPlaylist(playlistId) {
+  const playlist = communityPlaylists.find((item) => item.id === playlistId);
+  if (!playlist || !communityPlaylistPickerTrackId || playlist.trackIds.includes(communityPlaylistPickerTrackId)) {
+    communityPlaylistPicker.hidden = true;
+    return;
+  }
+
+  try {
+    await communityApi({
+      action: "update-playlist",
+      playlistId,
+      name: playlist.name,
+      trackIds: [...playlist.trackIds, communityPlaylistPickerTrackId],
+    });
+    await loadCommunityData();
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    communityPlaylistPicker.hidden = true;
+  }
+}
+
+async function saveCommunityPlaylist(playlistId) {
+  const playlist = communityPlaylists.find((item) => item.id === playlistId);
+  if (!playlist || !communityPlaylistEditor) {
+    return;
+  }
+
+  const name = communityPlaylistEditor.querySelector("[data-community-editor-name]")?.value.trim() || playlist.name;
+  await communityApi({
+    action: "update-playlist",
+    playlistId,
+    name,
+    trackIds: playlist.trackIds,
+  });
+  await loadCommunityData();
+}
+
+async function deleteCommunityPlaylist(playlistId) {
+  await communityApi({ action: "delete-playlist", playlistId });
+  communityPlaylistEditorId = "";
+  await loadCommunityData();
 }
 
 function playCatalogTrack(track, options = {}) {
@@ -1619,7 +1921,10 @@ function trackTemplate(track, mode = "full") {
         </div>
         <h3>${title}</h3>
         <small>${account} / ${formatDate(track.date)}</small>
-        <button class="queue-add-button ${queued ? "is-added" : ""}" type="button" data-queue-add="${escapeHtml(track.id)}" aria-label="${queued ? "Déjà dans" : "Ajouter à"} la file d'écoute : ${title}" title="${queued ? "Déjà dans la file d'écoute" : "Ajouter à la file d'écoute"}">${queued ? "✓" : "+"}</button>
+        <div class="track-card-actions">
+          <button class="queue-add-button ${queued ? "is-added" : ""}" type="button" data-queue-add="${escapeHtml(track.id)}" aria-label="${queued ? "Déjà dans" : "Ajouter à"} la file d'écoute : ${title}" title="${queued ? "Déjà dans la file d'écoute" : "Ajouter à la file d'écoute"}">${queued ? "✓" : "+"}</button>
+          <button class="playlist-add-button" type="button" data-community-playlist-add="${escapeHtml(track.id)}" aria-label="Ajouter ${title} à une playlist" title="Ajouter à une playlist">▣</button>
+        </div>
       </div>
     </article>
   `;
@@ -1958,6 +2263,7 @@ function rerenderMusicSurface() {
   renderNewTracks();
   renderRandomTrack();
   renderPlaybackQueue();
+  renderCommunityPlaylists();
   updateHeroStats();
 }
 
@@ -2158,6 +2464,19 @@ async function resetProducts() {
   if (!response.ok) {
     throw new Error("Reset failed");
   }
+}
+
+async function resetCommunityPassword() {
+  const response = await communityApi({
+    action: "reset-password",
+    adminUsername,
+    adminPassword,
+    username: adminCommunityUsername.value.trim(),
+    password: adminCommunityPassword.value,
+  });
+  adminCommunityPassword.value = "";
+  adminCommunityPasswordResult.textContent = "Mot de passe réinitialisé.";
+  return response;
 }
 
 function scoreboardRows(scores) {
@@ -2781,6 +3100,36 @@ contactForm.addEventListener("submit", async (event) => {
   }
 });
 
+communityLoginButton?.addEventListener("click", () => showCommunityAuth("login"));
+communityRegisterButton?.addEventListener("click", () => showCommunityAuth("register"));
+communityAuthClose?.addEventListener("click", closeCommunityAuth);
+communityAuthSwitch?.addEventListener("click", () => showCommunityAuth(communityAuthMode === "register" ? "login" : "register"));
+communityAuthForm?.addEventListener("submit", submitCommunityAuth);
+communityCreatePlaylist?.addEventListener("click", () => {
+  if (!communityUser) {
+    showCommunityAuth("login");
+    return;
+  }
+  communityCreateForm.hidden = !communityCreateForm.hidden;
+  if (!communityCreateForm.hidden) {
+    communityPlaylistName.focus();
+  }
+});
+communityCreateForm?.addEventListener("submit", createCommunityPlaylist);
+communityLogout?.addEventListener("click", logoutCommunity);
+
+adminCommunityResetPassword?.addEventListener("click", async () => {
+  adminCommunityResetPassword.disabled = true;
+  adminCommunityPasswordResult.textContent = "";
+  try {
+    await resetCommunityPassword();
+  } catch (error) {
+    adminCommunityPasswordResult.textContent = error.message;
+  } finally {
+    adminCommunityResetPassword.disabled = false;
+  }
+});
+
 adminEnter.addEventListener("click", async () => {
   adminEnter.disabled = true;
   adminEnter.textContent = "Connexion...";
@@ -2897,6 +3246,88 @@ adminScoreResetOne.addEventListener("click", async () => {
 });
 
 document.addEventListener("click", (event) => {
+  const playlistAddButton = event.target.closest("[data-community-playlist-add]");
+  if (playlistAddButton) {
+    const track = tracks.find((item) => item.id === playlistAddButton.dataset.communityPlaylistAdd);
+    if (track) {
+      openCommunityPlaylistPicker(track, playlistAddButton);
+    }
+    return;
+  }
+
+  const pickerPlaylistButton = event.target.closest("[data-community-picker-playlist]");
+  if (pickerPlaylistButton) {
+    addTrackToCommunityPlaylist(pickerPlaylistButton.dataset.communityPickerPlaylist);
+    return;
+  }
+
+  const publicPlaylistPlayButton = event.target.closest("[data-community-playlist-play]");
+  if (publicPlaylistPlayButton) {
+    const playlist = communityPlaylists.find((item) => item.id === publicPlaylistPlayButton.dataset.communityPlaylistPlay);
+    if (playlist) {
+      queueCommunityPlaylist(playlist);
+    }
+    return;
+  }
+
+  const publicPlaylistEditButton = event.target.closest("[data-community-playlist-edit]");
+  if (publicPlaylistEditButton) {
+    communityPlaylistEditorId = publicPlaylistEditButton.dataset.communityPlaylistEdit;
+    renderCommunityEditor();
+    communityPlaylistEditor.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+
+  if (event.target.closest("[data-community-editor-close]")) {
+    communityPlaylistEditorId = "";
+    renderCommunityEditor();
+    return;
+  }
+
+  const editorRemoveButton = event.target.closest("[data-community-editor-remove]");
+  if (editorRemoveButton) {
+    const playlist = communityPlaylists.find((item) => item.id === communityPlaylistEditorId);
+    if (playlist) {
+      playlist.trackIds = playlist.trackIds.filter((id) => id !== editorRemoveButton.dataset.communityEditorRemove);
+      renderCommunityEditor();
+    }
+    return;
+  }
+
+  const editorSaveButton = event.target.closest("[data-community-editor-save]");
+  if (editorSaveButton) {
+    editorSaveButton.disabled = true;
+    saveCommunityPlaylist(editorSaveButton.dataset.communityEditorSave)
+      .catch((error) => {
+        const errorElement = document.querySelector("#communityEditorError");
+        if (errorElement) {
+          errorElement.textContent = error.message;
+        }
+      })
+      .finally(() => {
+        editorSaveButton.disabled = false;
+      });
+    return;
+  }
+
+  const editorDeleteButton = event.target.closest("[data-community-editor-delete]");
+  if (editorDeleteButton) {
+    if (window.confirm("Supprimer définitivement cette playlist ?")) {
+      editorDeleteButton.disabled = true;
+      deleteCommunityPlaylist(editorDeleteButton.dataset.communityEditorDelete).catch((error) => {
+        const errorElement = document.querySelector("#communityEditorError");
+        if (errorElement) {
+          errorElement.textContent = error.message;
+        }
+      });
+    }
+    return;
+  }
+
+  if (communityPlaylistPicker && !event.target.closest("#communityPlaylistPicker")) {
+    communityPlaylistPicker.hidden = true;
+  }
+
   const queueAddButton = event.target.closest("[data-queue-add]");
   if (queueAddButton) {
     const track = tracks.find((item) => item.id === queueAddButton.dataset.queueAdd);
@@ -3197,6 +3628,7 @@ updatePaymentMethod();
 updatePaymentChecks();
 loadProducts();
 loadScoreboard();
+loadCommunityData();
 if (radioVolume) {
   soundCloudVolume = Number(localStorage.getItem("immigre-radio-volume") || soundCloudVolume);
   applySoundCloudVolume();
