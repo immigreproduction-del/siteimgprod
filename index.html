@@ -34,7 +34,6 @@
         <button class="nav-link" type="button" data-page="clips">Klips</button>
         <button class="nav-link" type="button" data-page="store">Store</button>
         <button class="nav-link" type="button" data-page="game">Mini-jeu</button>
-        <button class="nav-link" type="button" data-page="kart">Kart</button>
         <button class="nav-link" type="button" data-page="cart">Panier</button>
         <button class="nav-link account-nav-link" type="button" id="accountNavButton" data-page="account">Konnection</button>
       </nav>
@@ -579,87 +578,6 @@
             <div class="scoreboard-list public-scoreboard-list" id="publicScoreboardList"></div>
           </section>
         </div>
-      </section>
-
-      <section class="page-view" id="kartPage" data-view="kart">
-        <div class="page-shell kart-shell">
-          <div class="kart-page-heading">
-            <div>
-              <p class="eyebrow">Immigré Kart</p>
-              <h1>La course commence.</h1>
-              <p class="kart-lead">Choisis ton pilote et prends la piste sur la map de test.</p>
-            </div>
-            <div class="kart-online-badge"><span></span><strong id="kartLobbyStatus">Prototype local</strong></div>
-          </div>
-
-          <div class="kart-layout">
-            <section class="kart-stage-panel" aria-label="Course Immigré Kart">
-              <div class="kart-stage-topbar">
-                <span><strong>MAP 01</strong> DESERT LOOP</span>
-                <span id="kartLapLabel">Tour 0 / 3</span>
-              </div>
-              <div class="kart-canvas-wrap" id="kartCanvasWrap">
-                <canvas id="kartCanvas" width="1280" height="720" aria-label="Circuit Immigré Kart"></canvas>
-                <div class="kart-race-overlay" id="kartRaceOverlay">
-                  <span class="eyebrow">Piste d'essai</span>
-                  <h2>Prêt à prendre le volant ?</h2>
-                  <p>Choisis un pilote, puis lance une course de démonstration.</p>
-                  <button class="game-start-button" type="button" id="kartStart">Lancer la course</button>
-                </div>
-                <div class="kart-hud" aria-live="polite">
-                  <div><span>Position</span><strong id="kartPosition">1er</strong></div>
-                  <div><span>Vitesse</span><strong id="kartSpeed">0</strong></div>
-                  <div><span>Temps</span><strong id="kartTime">00:00</strong></div>
-                </div>
-                <div class="kart-touch-controls" aria-label="Commandes tactiles">
-                  <button type="button" data-kart-control="left" aria-label="Tourner à gauche">←</button>
-                  <button type="button" data-kart-control="brake" aria-label="Freiner">↓</button>
-                  <button type="button" data-kart-control="accelerate" aria-label="Accélérer">↑</button>
-                  <button type="button" data-kart-control="right" aria-label="Tourner à droite">→</button>
-                </div>
-              </div>
-              <div class="kart-stage-footer">
-                <span><kbd>W</kbd><kbd>↑</kbd> accélérer</span>
-                <span><kbd>S</kbd><kbd>↓</kbd> freiner</span>
-                <span><kbd>A</kbd><kbd>←</kbd> / <kbd>D</kbd><kbd>→</kbd> tourner</span>
-              </div>
-            </section>
-
-            <aside class="kart-side-panel">
-              <div class="kart-side-heading">
-                <div>
-                  <p class="eyebrow">Sélection</p>
-                  <h2>Ton pilote</h2>
-                </div>
-                <strong id="kartSelectedLabel">Pilote 01</strong>
-              </div>
-              <div class="kart-character-grid" id="kartCharacterGrid"></div>
-              <div class="kart-actions">
-                <button class="button primary" type="button" id="kartStartSide">Lancer la course</button>
-                <button class="button secondary" type="button" id="kartMusicToggle" aria-pressed="false">Musique off</button>
-              </div>
-              <label class="kart-volume-control">Volume course<input id="kartMusicVolume" type="range" min="0" max="100" value="55" /></label>
-              <div class="kart-account-note">
-                <span class="kart-account-dot"></span>
-                <div><strong id="kartAccountLabel">Invité</strong><small>Les salons en ligne seront reliés à ton compte.</small></div>
-              </div>
-            </aside>
-          </div>
-
-          <section class="kart-coming-panel">
-            <div>
-              <p class="eyebrow">Prochaine étape</p>
-              <h2>Salons entre comptes</h2>
-              <p>La course locale sert de base. Les salons privés, les adversaires en direct et le classement seront branchés sur les comptes Immigré Prod ensuite.</p>
-            </div>
-            <span class="kart-coming-number">02</span>
-          </section>
-        </div>
-        <audio id="kartRaceTheme" src="assets/kart/audio/race-theme.mp3" preload="metadata" loop></audio>
-        <audio id="kartEngineSound" src="assets/kart/audio/engine-start.wav" preload="auto"></audio>
-        <audio id="kartBoostSound" src="assets/kart/audio/boost.wav" preload="auto"></audio>
-        <audio id="kartCrashSound" src="assets/kart/audio/crash.ogg" preload="auto"></audio>
-        <audio id="kartVictorySound" src="assets/kart/audio/victory.ogg" preload="auto"></audio>
       </section>
 
       <section class="page-view" id="storePage" data-view="store">
