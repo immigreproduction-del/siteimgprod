@@ -898,6 +898,7 @@ function soundCloudTimeToSeconds(value) {
 
 function setGlobalPlayerPlaying(isPlaying) {
   globalPlayerIsPlaying = isPlaying;
+  updateMediaSessionPlaybackState(isPlaying);
   if (isPlaying && activeTrackWidget) {
     startGlobalPlayerProgressWatcher(activeTrackWidget);
   } else if (!isPlaying) {
@@ -1039,6 +1040,7 @@ function showGlobalPlayer(track) {
 
   const sameTrack = activeTrack?.id === track.id;
   activeTrack = track;
+  updateMediaSessionMetadata(track);
   globalPlayerArtwork.src = track.artwork;
   globalPlayerArtwork.alt = `Pochette ${track.title}`;
   globalPlayerTitle.textContent = track.title;
@@ -1051,6 +1053,85 @@ function showGlobalPlayer(track) {
   }
   globalMusicPlayer.classList.remove("is-collapsed");
   globalMusicPlayer.hidden = false;
+}
+
+function updateMediaSessionMetadata(track) {
+  if (!navigator.mediaSession || typeof MediaMetadata === "undefined" || !track) {
+    return;
+  }
+
+  try {
+    const artwork = track.artwork ? new URL(track.artwork, window.location.href).href : "";
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title || "Immigré Production",
+      artist: track.account || "Immigré Production",
+      album: "Immigré Production",
+      artwork: artwork ? [{ src: artwork, sizes: "500x500" }] : [],
+    });
+  } catch {
+    // Media Session reste optionnel selon le navigateur.
+  }
+}
+
+function updateMediaSessionPlaybackState(isPlaying) {
+  if (!navigator.mediaSession) {
+    return;
+  }
+  try {
+    navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+  } catch {
+    // Certains navigateurs exposent Media Session sans accepter playbackState.
+  }
+}
+
+function setupMediaSession() {
+  if (!navigator.mediaSession?.setActionHandler) {
+    return;
+  }
+
+  const handlers = {
+    play: () => {
+      if (activeTrack && !globalPlayerIsPlaying) {
+        toggleActiveTrackPlayback();
+      }
+    },
+    pause: () => {
+      if (activeTrack && globalPlayerIsPlaying) {
+        toggleActiveTrackPlayback();
+      }
+    },
+    nexttrack: () => playNextTrack(),
+    previoustrack: () => playAdjacentTrack(-1),
+  };
+
+  Object.entries(handlers).forEach(([action, handler]) => {
+    try {
+      navigator.mediaSession.setActionHandler(action, handler);
+    } catch {
+      // L'action peut ne pas être disponible sur cette version du navigateur.
+    }
+  });
+}
+
+function handleMediaKeydown(event) {
+  const actions = {
+    MediaPlayPause: "toggle",
+    MediaTrackNext: "next",
+    MediaTrackPrevious: "previous",
+  };
+  const action = actions[event.key] || actions[event.code];
+  if (!action || !activeTrack) {
+    return;
+  }
+
+  event.preventDefault();
+  if (action === "toggle") {
+    toggleActiveTrackPlayback();
+  } else if (action === "next") {
+    playNextTrack();
+  } else {
+    playAdjacentTrack(-1);
+  }
 }
 
 function hideGlobalPlayer() {
@@ -4452,5 +4533,7 @@ function syncPageFromLocation() {
 }
 
 syncPageFromLocation();
+setupMediaSession();
+window.addEventListener("keydown", handleMediaKeydown);
 
 
