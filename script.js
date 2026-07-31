@@ -1690,6 +1690,10 @@ function resetTrackButtonStates(except = null) {
 }
 
 function queueGlobalTrackRequest(track, playButton) {
+  clearGlobalPlayerLoadTimer();
+  globalPlayerLoadToken += 1;
+  activeTrackWidget?.pause?.();
+  unbindActiveTrackWidget();
   globalPlayerAdvanceRequestId = null;
   pendingGlobalTrackRequest = {
     track,
