@@ -3833,6 +3833,12 @@ body[data-page="store"] .cart-panel {
   margin-top: 22px;
 }
 
+.account-guest-view[hidden],
+.account-member-view[hidden],
+.account-page-auth[hidden] {
+  display: none;
+}
+
 .account-guest-view {
   display: grid;
   justify-items: center;
