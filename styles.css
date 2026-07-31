@@ -3295,6 +3295,14 @@ body[data-page="store"] .cart-panel {
   text-transform: uppercase;
 }
 
+.account-playlist-help {
+  max-width: 560px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
 .account-playlist-grid .community-playlist-card {
   min-height: 210px;
 }
