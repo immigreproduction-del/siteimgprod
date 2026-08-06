@@ -303,6 +303,11 @@ const socialUploadProgressBar = document.querySelector("#socialUploadProgressBar
 const socialUploadProgressLabel = document.querySelector("#socialUploadProgressLabel");
 const socialUploadStatus = document.querySelector("#socialUploadStatus");
 const socialUploadDropzone = document.querySelector(".social-upload-dropzone");
+const socialNotificationsButton = document.querySelector("#socialNotificationsButton");
+const socialNotificationsBadge = document.querySelector("#socialNotificationsBadge");
+const socialNotificationsPanel = document.querySelector("#socialNotificationsPanel");
+const socialNotificationsList = document.querySelector("#socialNotificationsList");
+const socialNotificationsRead = document.querySelector("#socialNotificationsRead");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -434,6 +439,8 @@ let socialSharedTrackId = "";
 let socialCloudinaryConfig = null;
 let socialCloudinaryWidget = null;
 let socialFeedLoading = false;
+let socialNotifications = [];
+let socialNotificationsLoading = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
 let activePlaylistId = "";
@@ -1668,6 +1675,100 @@ function updateSocialComposerUi() {
     socialComposerGuest.hidden = isMember;
     socialComposerGuest.classList.toggle("is-hidden", isMember);
   }
+  if (!isMember && socialNotificationsPanel) {
+    socialNotificationsPanel.hidden = true;
+    socialNotificationsButton?.setAttribute("aria-expanded", "false");
+  }
+}
+
+function socialNotificationText(notification) {
+  const actor = notification.actorDisplayName || notification.actorUsername || "Quelqu'un";
+  if (notification.type === "like") {
+    return `${actor} a aimé ton post.`;
+  }
+  if (notification.type === "comment") {
+    return `${actor} a commenté ton post.`;
+  }
+  if (notification.type === "repost") {
+    return `${actor} a retweeté ton post.`;
+  }
+  return `${actor} a interagi avec ton post.`;
+}
+
+function updateSocialNotificationsBadge(unreadCount = 0) {
+  if (!socialNotificationsBadge) {
+    return;
+  }
+  const count = Number(unreadCount) || 0;
+  socialNotificationsBadge.hidden = count === 0;
+  socialNotificationsBadge.textContent = count > 99 ? "99+" : String(count);
+}
+
+function renderSocialNotifications() {
+  if (!socialNotificationsList) {
+    return;
+  }
+  socialNotificationsList.innerHTML = socialNotifications.length
+    ? socialNotifications.map((notification) => `
+        <button class="social-notification ${notification.readAt ? "" : "is-unread"}" type="button" data-social-notification="${escapeHtml(notification.id)}" data-social-notification-post="${escapeHtml(notification.postId)}">
+          <img src="${socialAuthorAvatar(notification.actorAvatarUrl)}" alt="" loading="lazy" />
+          <span><strong>${escapeHtml(socialNotificationText(notification))}</strong><small>${escapeHtml(socialDateLabel(notification.createdAt))}</small></span>
+          ${notification.postBody ? `<em>${escapeHtml(notification.postBody.slice(0, 60))}</em>` : ""}
+        </button>
+      `).join("")
+    : `<p class="social-notifications-empty">Aucune notification pour le moment.</p>`;
+}
+
+async function loadSocialNotifications() {
+  if (!communityUser || socialNotificationsLoading) {
+    return;
+  }
+  socialNotificationsLoading = true;
+  try {
+    const data = await communityApi(null, "?view=notifications");
+    socialNotifications = Array.isArray(data.notifications) ? data.notifications : [];
+    updateSocialNotificationsBadge(data.unreadCount);
+    renderSocialNotifications();
+  } catch (error) {
+    if (socialNotificationsList) {
+      socialNotificationsList.innerHTML = `<p class="social-notifications-empty">${escapeHtml(error.message)}</p>`;
+    }
+  } finally {
+    socialNotificationsLoading = false;
+  }
+}
+
+async function markSocialNotificationsRead(notificationId = "") {
+  if (!communityUser) {
+    return;
+  }
+  try {
+    const data = await communityApi({ action: "mark-notifications-read", notificationId });
+    socialNotifications = Array.isArray(data.notifications) ? data.notifications : socialNotifications;
+    updateSocialNotificationsBadge(data.unreadCount);
+    renderSocialNotifications();
+  } catch (error) {
+    if (socialNotificationsList) {
+      socialNotificationsList.innerHTML = `<p class="social-notifications-empty">${escapeHtml(error.message)}</p>`;
+    }
+  }
+}
+
+async function toggleSocialNotifications() {
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  const isOpen = !socialNotificationsPanel.hidden;
+  socialNotificationsPanel.hidden = isOpen;
+  socialNotificationsButton.setAttribute("aria-expanded", String(!isOpen));
+  if (isOpen) {
+    return;
+  }
+  await loadSocialNotifications();
+  if (socialNotifications.some((notification) => !notification.readAt)) {
+    await markSocialNotificationsRead();
+  }
 }
 
 function resetSocialComposer() {
@@ -1700,6 +1801,9 @@ async function loadSocialFeed() {
       updateCommunityAccountUi();
     }
     updateSocialComposerUi();
+    if (communityUser) {
+      void loadSocialNotifications();
+    }
     renderSocialFeed();
   } catch (error) {
     socialFeed.innerHTML = `<div class="social-empty-state"><strong>Le fil n'est pas encore disponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
@@ -4854,6 +4958,8 @@ socialMediaRemove?.addEventListener("click", () => {
 socialShareCurrent?.addEventListener("click", shareCurrentTrackToSocial);
 socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
 socialRefresh?.addEventListener("click", loadSocialFeed);
+socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
+socialNotificationsRead?.addEventListener("click", () => markSocialNotificationsRead());
 socialMediaFile?.addEventListener("change", () => uploadSocialMediaFile(socialMediaFile.files?.[0]));
 socialUploadDropzone?.addEventListener("dragenter", (event) => {
   event.preventDefault();
@@ -5051,6 +5157,18 @@ document.addEventListener("pointerdown", (event) => {
 }, { capture: true, passive: true });
 
 document.addEventListener("click", (event) => {
+  const socialNotification = event.target.closest("[data-social-notification]");
+  if (socialNotification) {
+    const notificationId = socialNotification.dataset.socialNotification;
+    const postId = socialNotification.dataset.socialNotificationPost;
+    void markSocialNotificationsRead(notificationId);
+    if (postId) {
+      const post = [...document.querySelectorAll("[data-social-post]")].find((item) => item.dataset.socialPost === postId);
+      post?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    return;
+  }
+
   const socialLikeButton = event.target.closest("[data-social-like]");
   if (socialLikeButton) {
     toggleSocialPostAction("toggle-post-like", socialLikeButton.dataset.socialLike);

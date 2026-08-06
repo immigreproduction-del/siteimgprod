@@ -3,6 +3,7 @@
 ## D1
 
 Dans la base D1 liée au site, exécuter le contenu de `community-social-feed.sql`.
+Puis exécuter `community-notifications.sql` pour activer les alertes de likes, commentaires et retweets.
 
 ## Cloudinary
 

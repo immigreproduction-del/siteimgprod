@@ -463,6 +463,51 @@ async function socialFeed(db, viewerId = "") {
   });
 }
 
+async function notificationRows(db, userId) {
+  const result = await db.prepare(`
+    SELECT n.id, n.type, n.post_id, n.comment_id, n.created_at, n.read_at,
+      u.username AS actor_username, u.display_name AS actor_display_name, u.avatar_url AS actor_avatar_url,
+      p.body AS post_body
+    FROM community_notifications n
+    JOIN community_users u ON u.id = n.actor_user_id
+    LEFT JOIN community_posts p ON p.id = n.post_id
+    WHERE n.recipient_user_id = ?
+    ORDER BY n.created_at DESC
+    LIMIT 80
+  `).bind(userId).all();
+  const unread = await db.prepare(
+    "SELECT COUNT(*) AS count FROM community_notifications WHERE recipient_user_id = ? AND read_at IS NULL"
+  ).bind(userId).first();
+  return {
+    notifications: (result.results || []).map((row) => ({
+      id: row.id,
+      type: row.type,
+      postId: row.post_id || "",
+      commentId: row.comment_id || "",
+      createdAt: row.created_at,
+      readAt: row.read_at || "",
+      actorUsername: row.actor_username,
+      actorDisplayName: row.actor_display_name || row.actor_username,
+      actorAvatarUrl: row.actor_avatar_url || "",
+      postBody: row.post_body || "",
+    })),
+    unreadCount: Number(unread?.count) || 0,
+  };
+}
+
+async function createNotification(db, { recipientId, actorId, type, postId = "", commentId = "" }) {
+  if (!recipientId || !actorId || recipientId === actorId) {
+    return;
+  }
+  await db.prepare(`
+    INSERT INTO community_notifications
+      (id, recipient_user_id, actor_user_id, type, post_id, comment_id, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).bind(
+    crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, new Date().toISOString()
+  ).run();
+}
+
 export async function onRequestGet({ request, env }) {
   const databaseError = requireDatabase(env);
   if (databaseError) {
@@ -524,6 +569,20 @@ export async function onRequestGet({ request, env }) {
     } catch (error) {
       if (/community_posts|community_post_|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le fil social D1 n'est pas encore configuré.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (view === "notifications") {
+    if (!user) {
+      return json({ error: "Konnection requise." }, 401);
+    }
+    try {
+      return json(await notificationRows(env.IMMIGRE_DB, user.id));
+    } catch (error) {
+      if (/community_notifications|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Les notifications D1 ne sont pas encore configurées. Exécute community-notifications.sql.", setupRequired: true }, 503);
       }
       throw error;
     }
@@ -647,6 +706,25 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Konnection requise." }, 401);
   }
 
+  if (action === "mark-notifications-read") {
+    const notificationId = String(body.notificationId || "").trim().slice(0, 100);
+    try {
+      if (notificationId) {
+        await db.prepare("UPDATE community_notifications SET read_at = ? WHERE id = ? AND recipient_user_id = ?")
+          .bind(new Date().toISOString(), notificationId, user.id).run();
+      } else {
+        await db.prepare("UPDATE community_notifications SET read_at = ? WHERE recipient_user_id = ? AND read_at IS NULL")
+          .bind(new Date().toISOString(), user.id).run();
+      }
+      return json(await notificationRows(db, user.id));
+    } catch (error) {
+      if (/community_notifications|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Les notifications D1 ne sont pas encore configurées. Exécute community-notifications.sql.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
   if (action === "create-post") {
     const postBody = normalizePostBody(body.body);
     const mediaUrl = normalizeMediaUrl(body.mediaUrl);
@@ -668,7 +746,7 @@ export async function onRequestPost({ request, env }) {
       `).bind(crypto.randomUUID(), user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, now, now).run();
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) }, 201);
     } catch (error) {
-      if (/community_post|no such table/i.test(String(error?.message || error))) {
+      if (/community_post|community_notifications|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
       }
       throw error;
@@ -678,7 +756,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "toggle-post-like") {
     const postId = String(body.postId || "").trim().slice(0, 100);
     try {
-      const post = await db.prepare("SELECT id FROM community_posts WHERE id = ?").bind(postId).first();
+      const post = await db.prepare("SELECT id, user_id FROM community_posts WHERE id = ?").bind(postId).first();
       if (!post) {
         return json({ error: "Post introuvable." }, 404);
       }
@@ -686,13 +764,16 @@ export async function onRequestPost({ request, env }) {
         .bind(postId, user.id).first();
       if (existing) {
         await db.prepare("DELETE FROM community_post_likes WHERE post_id = ? AND user_id = ?").bind(postId, user.id).run();
+        await db.prepare("DELETE FROM community_notifications WHERE recipient_user_id = ? AND actor_user_id = ? AND type = 'like' AND post_id = ?")
+          .bind(post.user_id, user.id, postId).run();
       } else {
         await db.prepare("INSERT INTO community_post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)")
           .bind(postId, user.id, new Date().toISOString()).run();
+        await createNotification(db, { recipientId: post.user_id, actorId: user.id, type: "like", postId });
       }
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
-      if (/community_post|no such table/i.test(String(error?.message || error))) {
+      if (/community_post|community_notifications|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
       }
       throw error;
@@ -702,23 +783,32 @@ export async function onRequestPost({ request, env }) {
   if (action === "toggle-post-repost") {
     let postId = String(body.postId || "").trim().slice(0, 100);
     try {
-      const post = await db.prepare("SELECT id, repost_of FROM community_posts WHERE id = ?").bind(postId).first();
+      const post = await db.prepare("SELECT id, user_id, repost_of FROM community_posts WHERE id = ?").bind(postId).first();
       if (!post) {
         return json({ error: "Post introuvable." }, 404);
       }
       postId = post.repost_of || post.id;
+      const targetPost = post.repost_of
+        ? await db.prepare("SELECT id, user_id FROM community_posts WHERE id = ?").bind(postId).first()
+        : post;
+      if (!targetPost) {
+        return json({ error: "Post original introuvable." }, 404);
+      }
       const existing = await db.prepare("SELECT id FROM community_posts WHERE user_id = ? AND repost_of = ?")
         .bind(user.id, postId).first();
       if (existing) {
         await db.prepare("DELETE FROM community_posts WHERE id = ?").bind(existing.id).run();
+        await db.prepare("DELETE FROM community_notifications WHERE recipient_user_id = ? AND actor_user_id = ? AND type = 'repost' AND post_id = ?")
+          .bind(targetPost.user_id, user.id, postId).run();
       } else {
         const now = new Date().toISOString();
         await db.prepare("INSERT INTO community_posts (id, user_id, body, created_at, updated_at, repost_of) VALUES (?, ?, '', ?, ?, ?)")
           .bind(crypto.randomUUID(), user.id, now, now, postId).run();
+        await createNotification(db, { recipientId: targetPost.user_id, actorId: user.id, type: "repost", postId });
       }
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
-      if (/community_post|no such table/i.test(String(error?.message || error))) {
+      if (/community_post|community_notifications|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
       }
       throw error;
@@ -732,15 +822,17 @@ export async function onRequestPost({ request, env }) {
       return json({ error: "Le commentaire est vide." }, 400);
     }
     try {
-      const post = await db.prepare("SELECT id FROM community_posts WHERE id = ?").bind(postId).first();
+      const post = await db.prepare("SELECT id, user_id FROM community_posts WHERE id = ?").bind(postId).first();
       if (!post) {
         return json({ error: "Post introuvable." }, 404);
       }
+      const commentId = crypto.randomUUID();
       await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), postId, user.id, commentBody, new Date().toISOString()).run();
+        .bind(commentId, postId, user.id, commentBody, new Date().toISOString()).run();
+      await createNotification(db, { recipientId: post.user_id, actorId: user.id, type: "comment", postId, commentId });
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
-      if (/community_post|no such table/i.test(String(error?.message || error))) {
+      if (/community_post|community_notifications|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
       }
       throw error;
@@ -756,7 +848,7 @@ export async function onRequestPost({ request, env }) {
       }
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
-      if (/community_post|no such table/i.test(String(error?.message || error))) {
+      if (/community_post|community_notifications|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
       }
       throw error;

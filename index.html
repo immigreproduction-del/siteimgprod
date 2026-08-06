@@ -263,8 +263,23 @@
           <div class="social-topbar">
             <strong>Social</strong>
             <span>Le fil de la kommu</span>
-            <button class="icon-button" type="button" id="socialRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
+            <div class="social-topbar-actions">
+              <button class="social-notifications-button" type="button" id="socialNotificationsButton" aria-label="Ouvrir les notifications" aria-expanded="false">
+                <span aria-hidden="true">◈</span>
+                <span>Notifications</span>
+                <b id="socialNotificationsBadge" hidden>0</b>
+              </button>
+              <button class="icon-button" type="button" id="socialRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
+            </div>
           </div>
+
+          <section class="social-notifications-panel" id="socialNotificationsPanel" hidden aria-label="Notifications">
+            <div class="social-notifications-heading">
+              <strong>Notifications</strong>
+              <button class="social-notifications-read" type="button" id="socialNotificationsRead">Tout marquer comme lu</button>
+            </div>
+            <div class="social-notifications-list" id="socialNotificationsList"></div>
+          </section>
 
           <section class="social-composer-card" id="socialComposerCard">
             <div class="social-composer-guest" id="socialComposerGuest" hidden>
