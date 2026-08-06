@@ -5398,10 +5398,11 @@ body:has(.daily-vote-modal:not([hidden])) {
 }
 
 .social-upload-dropzone:hover,
-.social-upload-dropzone:focus-within {
+.social-upload-dropzone:focus-within,
+.social-upload-dropzone.is-dragging {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  transform: translateY(-1px);
+  transform: translateY(-2px) scale(1.01);
 }
 
 .social-upload-dropzone input {

@@ -302,6 +302,7 @@ const socialUploadProgress = document.querySelector("#socialUploadProgress");
 const socialUploadProgressBar = document.querySelector("#socialUploadProgressBar");
 const socialUploadProgressLabel = document.querySelector("#socialUploadProgressLabel");
 const socialUploadStatus = document.querySelector("#socialUploadStatus");
+const socialUploadDropzone = document.querySelector(".social-upload-dropzone");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -4854,6 +4855,25 @@ socialShareCurrent?.addEventListener("click", shareCurrentTrackToSocial);
 socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
 socialRefresh?.addEventListener("click", loadSocialFeed);
 socialMediaFile?.addEventListener("change", () => uploadSocialMediaFile(socialMediaFile.files?.[0]));
+socialUploadDropzone?.addEventListener("dragenter", (event) => {
+  event.preventDefault();
+  socialUploadDropzone.classList.add("is-dragging");
+});
+socialUploadDropzone?.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+  socialUploadDropzone.classList.add("is-dragging");
+});
+socialUploadDropzone?.addEventListener("dragleave", (event) => {
+  if (!socialUploadDropzone.contains(event.relatedTarget)) {
+    socialUploadDropzone.classList.remove("is-dragging");
+  }
+});
+socialUploadDropzone?.addEventListener("drop", (event) => {
+  event.preventDefault();
+  socialUploadDropzone.classList.remove("is-dragging");
+  uploadSocialMediaFile(event.dataTransfer.files?.[0]);
+});
 document.querySelectorAll("[data-social-upload-close]").forEach((button) => {
   button.addEventListener("click", closeSocialMediaUpload);
 });
