@@ -6763,6 +6763,106 @@ html.is-ios .global-player-queue {
   padding: 8px 9px;
 }
 
+.social-mention-link {
+  display: inline;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.social-mention-link:hover,
+.social-mention-link:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: none;
+}
+
+.social-mention-card {
+  position: fixed;
+  z-index: 10000;
+  max-width: calc(100vw - 24px);
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-strong);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.34);
+  color: var(--text);
+}
+
+.social-mention-card[hidden] {
+  display: none;
+}
+
+.social-mention-card-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.social-mention-card-main:hover strong {
+  color: var(--accent);
+}
+
+.social-mention-card-main img {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.social-mention-card-main span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.social-mention-card-main strong,
+.social-mention-card-main small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.social-mention-card-main strong {
+  font-size: 0.88rem;
+}
+
+.social-mention-card-main small,
+.social-mention-card p,
+.social-mention-card-stats,
+.social-mention-card-loading {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.social-mention-card p {
+  margin: 11px 0 7px;
+  line-height: 1.45;
+}
+
+.social-mention-card-stats {
+  display: block;
+}
+
+.social-mention-card-loading {
+  min-width: 190px;
+  padding: 4px 0;
+}
+
 .social-compose-tools {
   display: flex;
   flex-wrap: wrap;

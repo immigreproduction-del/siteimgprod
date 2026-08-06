@@ -603,18 +603,22 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (view === "profile") {
-    const profileId = new URL(request.url).searchParams.get("userId") || "";
+    const profileParams = new URL(request.url).searchParams;
+    const profileId = profileParams.get("userId") || "";
+    const profileUsername = String(profileParams.get("username") || "").trim().slice(0, 24);
+    const profileLookup = profileId || profileUsername;
+    const profileWhere = profileId ? "id = ?" : "LOWER(username) = LOWER(?)";
     let profile;
     try {
-      profile = await env.IMMIGRE_DB.prepare("SELECT id, username, display_name, bio, avatar_url, created_at FROM community_users WHERE id = ?")
-        .bind(profileId)
+      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, display_name, bio, avatar_url, created_at FROM community_users WHERE ${profileWhere}`)
+        .bind(profileLookup)
         .first();
     } catch (error) {
       if (!/display_name|no such column/i.test(String(error?.message || error))) {
         throw error;
       }
-      profile = await env.IMMIGRE_DB.prepare("SELECT id, username, created_at FROM community_users WHERE id = ?")
-        .bind(profileId)
+      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, created_at FROM community_users WHERE ${profileWhere}`)
+        .bind(profileLookup)
         .first();
     }
     return profile ? json({ profile: userPayload(profile), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id) }) : json({ error: "Profil introuvable." }, 404);

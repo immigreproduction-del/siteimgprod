@@ -466,6 +466,10 @@ let socialMentionMembers = [];
 let socialMentionRequestId = 0;
 let socialMentionSelectedIndex = 0;
 let socialMentionDebounceTimer = null;
+let socialMentionProfileCard = null;
+let socialMentionProfileCache = new Map();
+let socialMentionProfileHideTimer = null;
+let socialMentionProfileRequestId = 0;
 let musicSurfaceRendered = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
@@ -1591,6 +1595,138 @@ function socialAuthorAvatar(avatarUrl) {
   return escapeHtml(avatarUrl || communityDefaultCover);
 }
 
+function socialBodyMarkup(text) {
+  const escaped = escapeHtml(text || "");
+  return escaped.replace(/(^|[\s])@([\p{L}\p{N}_.-]{3,24})/gu, (match, prefix, username) => `${prefix}<button class="social-mention-link" type="button" data-social-mention-profile="${escapeHtml(username)}">@${escapeHtml(username)}</button>`);
+}
+
+function clearSocialMentionProfileHide() {
+  if (socialMentionProfileHideTimer) {
+    window.clearTimeout(socialMentionProfileHideTimer);
+    socialMentionProfileHideTimer = null;
+  }
+}
+
+function ensureSocialMentionProfileCard() {
+  if (socialMentionProfileCard) {
+    return socialMentionProfileCard;
+  }
+  socialMentionProfileCard = document.createElement("div");
+  socialMentionProfileCard.className = "social-mention-card";
+  socialMentionProfileCard.hidden = true;
+  socialMentionProfileCard.setAttribute("role", "dialog");
+  socialMentionProfileCard.setAttribute("aria-label", "Aperçu du profil mentionné");
+  socialMentionProfileCard.addEventListener("pointerenter", clearSocialMentionProfileHide);
+  socialMentionProfileCard.addEventListener("pointerleave", scheduleSocialMentionProfileHide);
+  socialMentionProfileCard.addEventListener("click", (event) => {
+    const profileButton = event.target.closest("[data-social-mention-card-profile]");
+    if (profileButton) {
+      openSocialMentionProfileById(profileButton.dataset.socialMentionCardProfile || "");
+    }
+  });
+  document.body.appendChild(socialMentionProfileCard);
+  return socialMentionProfileCard;
+}
+
+function scheduleSocialMentionProfileHide() {
+  clearSocialMentionProfileHide();
+  socialMentionProfileHideTimer = window.setTimeout(() => {
+    if (socialMentionProfileCard) {
+      socialMentionProfileCard.hidden = true;
+    }
+  }, 180);
+}
+
+function positionSocialMentionProfileCard(button) {
+  const card = ensureSocialMentionProfileCard();
+  const bounds = button.getBoundingClientRect();
+  const cardWidth = Math.min(280, window.innerWidth - 24);
+  const left = Math.max(12, Math.min(bounds.left, window.innerWidth - cardWidth - 12));
+  const top = bounds.bottom + 10;
+  card.style.width = `${cardWidth}px`;
+  card.style.left = `${left}px`;
+  card.style.top = `${Math.min(top, window.innerHeight - 210)}px`;
+}
+
+function socialMentionProfileMarkup(profile) {
+  const displayName = profile.displayName || profile.username;
+  const playlistCount = Array.isArray(profile.playlists) ? profile.playlists.length : 0;
+  return `
+    <button class="social-mention-card-main" type="button" data-social-mention-card-profile="${escapeHtml(profile.id)}">
+      <img src="${socialAuthorAvatar(profile.avatarUrl)}" alt="" loading="lazy" />
+      <span><strong>${escapeHtml(displayName)}</strong><small>@${escapeHtml(profile.username)}</small></span>
+    </button>
+    <p>${escapeHtml(profile.bio || "Membre de la kommunauté Immigré Production.")}</p>
+    <span class="social-mention-card-stats">${playlistCount} playlist${playlistCount > 1 ? "s" : ""} publique${playlistCount > 1 ? "s" : ""}</span>
+  `;
+}
+
+async function fetchSocialMentionProfile(username) {
+  const key = String(username || "").toLocaleLowerCase();
+  if (!key) {
+    return null;
+  }
+  if (socialMentionProfileCache.has(key)) {
+    return socialMentionProfileCache.get(key);
+  }
+  const data = await communityApi(null, `?view=profile&username=${encodeURIComponent(username)}`);
+  const profile = data.profile ? { ...data.profile, playlists: data.playlists || [] } : null;
+  if (profile) {
+    socialMentionProfileCache.set(key, profile);
+  }
+  return profile;
+}
+
+async function showSocialMentionProfile(button) {
+  clearSocialMentionProfileHide();
+  const card = ensureSocialMentionProfileCard();
+  const username = button.dataset.socialMentionProfile || "";
+  positionSocialMentionProfileCard(button);
+  card.hidden = false;
+  card.innerHTML = `<div class="social-mention-card-loading">Chargement du profil...</div>`;
+  const requestId = ++socialMentionProfileRequestId;
+  try {
+    const profile = await fetchSocialMentionProfile(username);
+    if (requestId !== socialMentionProfileRequestId || !profile) {
+      return;
+    }
+    card.innerHTML = socialMentionProfileMarkup(profile);
+    positionSocialMentionProfileCard(button);
+  } catch {
+    if (requestId === socialMentionProfileRequestId) {
+      card.innerHTML = `<div class="social-mention-card-loading">Profil indisponible.</div>`;
+    }
+  }
+}
+
+async function openSocialMentionProfileById(profileId) {
+  const identifier = String(profileId || "").trim();
+  if (!identifier) {
+    return;
+  }
+  try {
+    const profile = await communityApi(null, `?view=profile&userId=${encodeURIComponent(identifier)}`).then((data) => data.profile);
+    if (profile?.id) {
+      if (socialMentionProfileCard) {
+        socialMentionProfileCard.hidden = true;
+      }
+      navigateToCommunityProfile(profile.id);
+    }
+  } catch {
+    // The hover card already communicates unavailable profiles.
+  }
+}
+
+async function openSocialMentionProfile(username) {
+  const profile = await fetchSocialMentionProfile(username).catch(() => null);
+  if (profile?.id) {
+    if (socialMentionProfileCard) {
+      socialMentionProfileCard.hidden = true;
+    }
+    navigateToCommunityProfile(profile.id);
+  }
+}
+
 function closeSocialMentionMenu() {
   socialMentionContext = null;
   socialMentionMembers = [];
@@ -1737,7 +1873,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
           <div class="social-comment-content">
             <strong><button class="social-comment-profile" type="button" data-community-profile-id="${escapeHtml(comment.userId)}">${escapeHtml(comment.displayName || comment.username)}</button></strong>
             <small>@${escapeHtml(comment.username)} · ${escapeHtml(socialDateLabel(comment.createdAt))}</small>
-            <p>${escapeHtml(comment.body)}</p>
+            <p>${socialBodyMarkup(comment.body)}</p>
             <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
             ${communityUser ? `<form class="social-comment-form social-reply-form is-hidden" id="${escapeHtml(replyFormId)}" data-social-comment-form="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}">
               <input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." aria-label="Réponse" />
@@ -1813,7 +1949,7 @@ function socialPostMarkup(post) {
         </div>
         ${ownPost ? `<button class="icon-button social-post-delete" type="button" data-social-delete="${escapeHtml(post.id)}" aria-label="Supprimer le post" title="Supprimer">×</button>` : ""}
       </div>
-      ${source.body ? `<p class="social-post-body">${escapeHtml(source.body)}</p>` : ""}
+      ${source.body ? `<p class="social-post-body">${socialBodyMarkup(source.body)}</p>` : ""}
       ${socialMediaMarkup(source)}
       ${socialSharedTrackMarkup(source.sharedTrackId)}
       ${socialPollMarkup(source)}
@@ -5517,6 +5653,12 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  const socialMentionProfileButton = event.target.closest("[data-social-mention-profile]");
+  if (socialMentionProfileButton) {
+    openSocialMentionProfile(socialMentionProfileButton.dataset.socialMentionProfile || "");
+    return;
+  }
+
   const socialNotification = event.target.closest("[data-social-notification]");
   if (socialNotification) {
     const notificationId = socialNotification.dataset.socialNotification;
@@ -5912,6 +6054,34 @@ document.addEventListener("click", (event) => {
   if (gameActive && event.target.closest("#gameBoard")) {
     gameMalusHits += 1;
     updateGameScore(-1);
+  }
+});
+
+document.addEventListener("pointerover", (event) => {
+  const mention = event.target.closest?.("[data-social-mention-profile]");
+  if (mention && !mention.contains(event.relatedTarget)) {
+    void showSocialMentionProfile(mention);
+  }
+});
+
+document.addEventListener("pointerout", (event) => {
+  const mention = event.target.closest?.("[data-social-mention-profile]");
+  if (mention && !mention.contains(event.relatedTarget)) {
+    scheduleSocialMentionProfileHide();
+  }
+});
+
+document.addEventListener("focusin", (event) => {
+  const mention = event.target.closest?.("[data-social-mention-profile]");
+  if (mention) {
+    void showSocialMentionProfile(mention);
+  }
+});
+
+document.addEventListener("focusout", (event) => {
+  const mention = event.target.closest?.("[data-social-mention-profile]");
+  if (mention && !mention.contains(event.relatedTarget)) {
+    scheduleSocialMentionProfileHide();
   }
 });
 
