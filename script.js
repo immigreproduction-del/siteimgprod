@@ -285,6 +285,7 @@ const dailyVoteHistory = document.querySelector("#dailyVoteHistory");
 const dailyVoteClose = document.querySelector("#dailyVoteClose");
 const socialFeed = document.querySelector("#socialFeed");
 const socialComposer = document.querySelector("#socialComposer");
+const socialComposerCard = document.querySelector("#socialComposerCard");
 const socialComposerGuest = document.querySelector("#socialComposerGuest");
 const socialPostBody = document.querySelector("#socialPostBody");
 const socialComposerCount = document.querySelector("#socialComposerCount");
@@ -310,6 +311,9 @@ const socialNotificationsList = document.querySelector("#socialNotificationsList
 const socialNotificationsSummary = document.querySelector("#socialNotificationsSummary");
 const socialNotificationsRead = document.querySelector("#socialNotificationsRead");
 const socialNotificationsClose = document.querySelector("#socialNotificationsClose");
+const socialSidebarNotifications = document.querySelector("#socialSidebarNotifications");
+const socialSidebarBadge = document.querySelector("#socialSidebarBadge");
+const socialSidebarCompose = document.querySelector("#socialSidebarCompose");
 const socialNotificationToast = document.querySelector("#socialNotificationToast");
 const socialNotificationToastOpen = document.querySelector("#socialNotificationToastOpen");
 const socialNotificationToastClose = document.querySelector("#socialNotificationToastClose");
@@ -2089,6 +2093,10 @@ function updateSocialNotificationsBadge(unreadCount = 0) {
   const count = Number(unreadCount) || 0;
   socialNotificationsBadge.hidden = count === 0;
   socialNotificationsBadge.textContent = count > 99 ? "99+" : String(count);
+  if (socialSidebarBadge) {
+    socialSidebarBadge.hidden = count === 0;
+    socialSidebarBadge.textContent = count > 99 ? "99+" : String(count);
+  }
   socialNotificationsButton?.classList.toggle("has-unread", count > 0);
   socialNotificationsButton?.setAttribute("aria-label", count > 0 ? `${count} notification${count > 1 ? "s" : ""} non lue${count > 1 ? "s" : ""}` : "Ouvrir les notifications");
   if (socialNotificationsSummary) {
@@ -5454,8 +5462,17 @@ socialFavoritesToggle?.addEventListener("click", () => {
 socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
 socialRefresh?.addEventListener("click", loadSocialFeed);
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
+socialSidebarNotifications?.addEventListener("click", toggleSocialNotifications);
 socialNotificationsRead?.addEventListener("click", () => markSocialNotificationsRead());
 socialNotificationsClose?.addEventListener("click", closeSocialNotifications);
+socialSidebarCompose?.addEventListener("click", () => {
+  socialComposerCard?.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (communityUser) {
+    window.setTimeout(() => socialPostBody?.focus(), 260);
+  } else {
+    openAccountAuth("login");
+  }
+});
 socialNotificationToastClose?.addEventListener("click", hideSocialNotificationToast);
 socialNotificationToastOpen?.addEventListener("click", () => {
   const postId = socialNotificationToast?.dataset.postId || "";
@@ -5823,6 +5840,8 @@ document.addEventListener("click", (event) => {
   if (event.target.closest("[data-community-view-own-profile]")) {
     if (communityUser) {
       navigateToCommunityProfile(communityUser.id);
+    } else {
+      openAccountAuth("login");
     }
     return;
   }

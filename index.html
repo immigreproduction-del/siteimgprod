@@ -259,6 +259,26 @@
 
       <section class="page-view social-page" id="socialPage" data-view="social">
         <div class="page-shell social-shell">
+          <div class="social-layout">
+            <aside class="social-sidebar" aria-label="Navigation Social">
+              <button class="social-sidebar-brand" type="button" data-page="home" aria-label="Retour à l'accueil">
+                <img src="assets/logos/immigre-production-logo.png" alt="" />
+                <span>IP</span>
+              </button>
+              <nav class="social-sidebar-nav">
+                <button type="button" data-page="home"><span aria-hidden="true">⌂</span><strong>Accueil</strong></button>
+                <button type="button" class="is-current" data-page="social"><span aria-hidden="true">⌕</span><strong>Explorer</strong></button>
+                <button type="button" id="socialSidebarNotifications"><span class="social-sidebar-bell" aria-hidden="true"></span><strong>Notifications</strong><b id="socialSidebarBadge" hidden>0</b></button>
+                <button type="button" data-page="music"><span aria-hidden="true">♫</span><strong>Musique</strong></button>
+                <button type="button" data-page="clips"><span aria-hidden="true">▣</span><strong>Klips</strong></button>
+                <button type="button" data-page="store"><span aria-hidden="true">◇</span><strong>Store</strong></button>
+                <button type="button" data-page="cart"><span aria-hidden="true">□</span><strong>Panier</strong></button>
+                <button type="button" data-community-view-own-profile><span aria-hidden="true">◎</span><strong>Profil</strong></button>
+              </nav>
+              <button class="social-sidebar-post" type="button" id="socialSidebarCompose">Poster</button>
+            </aside>
+
+            <div class="social-main-column">
           <div class="social-topbar">
             <strong>Social</strong>
             <span>Le fil de la kommu</span>
@@ -374,6 +394,22 @@
             </div>
             <div class="social-feed" id="socialFeed"></div>
           </section>
+            </div>
+
+            <aside class="social-right-sidebar" aria-label="À découvrir">
+              <section class="social-side-card">
+                <h3>À découvrir</h3>
+                <button type="button" data-page="music"><span>♫</span><strong>Les dernières sorties</strong><small>Le catalogue Immigré Production</small></button>
+                <button type="button" data-page="clips"><span>▣</span><strong>Les klips</strong><small>Les vidéos de la kommu</small></button>
+                <button type="button" data-page="game"><span>✦</span><strong>Mini-jeu</strong><small>Quelques secondes de chaos</small></button>
+              </section>
+              <section class="social-side-card social-side-note">
+                <span class="eyebrow">Immigré Production</span>
+                <p>Le fil public de la kommu.</p>
+                <small>Posts, réactions, playlists et musique au même endroit.</small>
+              </section>
+            </aside>
+          </div>
         </div>
       </section>
 
