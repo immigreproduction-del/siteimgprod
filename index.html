@@ -295,6 +295,29 @@
             </form>
           </section>
 
+          <div class="social-upload-dialog" id="socialUploadDialog" hidden>
+            <div class="social-upload-backdrop" data-social-upload-close></div>
+            <section class="social-upload-panel" role="dialog" aria-modal="true" aria-labelledby="socialUploadTitle">
+              <div class="social-upload-heading">
+                <div>
+                  <p class="eyebrow">Média du post</p>
+                  <h2 id="socialUploadTitle">Ajouter une photo ou une vidéo</h2>
+                </div>
+                <button class="icon-button" type="button" data-social-upload-close aria-label="Fermer">×</button>
+              </div>
+              <label class="social-upload-dropzone" for="socialMediaFile">
+                <input id="socialMediaFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" />
+                <strong>Choisir un fichier</strong>
+                <span>JPG, PNG, WEBP, MP4 ou WEBM · 50 Mo maximum</span>
+              </label>
+              <div class="social-upload-progress" id="socialUploadProgress" hidden>
+                <div><span>Envoi vers Cloudinary</span><strong id="socialUploadProgressLabel">0 %</strong></div>
+                <progress id="socialUploadProgressBar" value="0" max="100"></progress>
+              </div>
+              <p class="social-upload-status" id="socialUploadStatus"></p>
+            </section>
+          </div>
+
           <section class="social-feed-panel">
             <div class="social-feed-heading">
               <div>
@@ -1177,7 +1200,6 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="https://upload-widget.cloudinary.com/latest/global/all.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

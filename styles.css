@@ -5340,6 +5340,118 @@ body:has(.daily-vote-modal:not([hidden])) {
   margin-left: auto;
 }
 
+.social-upload-dialog[hidden] {
+  display: none !important;
+}
+
+.social-upload-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.social-upload-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(5px);
+}
+
+.social-upload-panel {
+  position: relative;
+  width: min(100%, 520px);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel-strong, var(--panel));
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+}
+
+.social-upload-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.social-upload-heading h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 3vw, 1.7rem);
+}
+
+.social-upload-dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  min-height: 180px;
+  padding: 30px 18px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 70%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.social-upload-dropzone:hover,
+.social-upload-dropzone:focus-within {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  transform: translateY(-1px);
+}
+
+.social-upload-dropzone input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.social-upload-dropzone strong {
+  color: var(--accent);
+  font-size: 1.05rem;
+}
+
+.social-upload-dropzone span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.social-upload-progress {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.social-upload-progress > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.social-upload-progress strong {
+  color: var(--text);
+}
+
+.social-upload-progress progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+
+.social-upload-status {
+  min-height: 1.3em;
+  margin: 13px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
 .social-composer-card,
 .social-feed-panel {
   box-shadow: none;

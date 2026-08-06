@@ -296,6 +296,12 @@ const socialComposerStatus = document.querySelector("#socialComposerStatus");
 const socialPostSubmit = document.querySelector("#socialPostSubmit");
 const socialGuestLogin = document.querySelector("#socialGuestLogin");
 const socialRefresh = document.querySelector("#socialRefresh");
+const socialUploadDialog = document.querySelector("#socialUploadDialog");
+const socialMediaFile = document.querySelector("#socialMediaFile");
+const socialUploadProgress = document.querySelector("#socialUploadProgress");
+const socialUploadProgressBar = document.querySelector("#socialUploadProgressBar");
+const socialUploadProgressLabel = document.querySelector("#socialUploadProgressLabel");
+const socialUploadStatus = document.querySelector("#socialUploadStatus");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -1819,64 +1825,86 @@ async function openSocialMediaUpload() {
       socialComposerStatus.textContent = "Cloudinary n'est pas encore configuré dans Cloudflare.";
       return;
     }
-    if (!window.cloudinary?.createUploadWidget) {
-      socialComposerStatus.textContent = "Le module média n'est pas disponible. Recharge la page.";
-      return;
-    }
-    if (!socialCloudinaryWidget) {
-      const options = {
-        cloudName: config.cloudName,
-        uploadPreset: config.uploadPreset,
-        sources: ["local"],
-        multiple: false,
-        maxFiles: 1,
-        resourceType: "auto",
-        clientAllowedFormats: ["jpg", "jpeg", "png", "webp", "mp4", "webm"],
-        maxFileSize: 50 * 1024 * 1024,
-        folder: "immigre-social",
-        showAdvancedOptions: false,
-        singleUploadAutoClose: true,
-      };
-      if (config.signed) {
-        options.apiKey = config.apiKey;
-        options.uploadSignature = (callback, params) => {
-          fetch("/api/cloudinary-signature", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify(params || {}),
-          }).then(async (response) => {
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-              throw new Error(data.error || "Signature Cloudinary impossible.");
-            }
-            callback(data.signature);
-          }).catch((error) => {
-            socialComposerStatus.textContent = error.message;
-            callback(null);
-          });
-        };
-      }
-      socialCloudinaryWidget = window.cloudinary.createUploadWidget(options, (error, result) => {
-        if (error) {
-          socialComposerStatus.textContent = error.statusText || "Upload impossible.";
-          return;
-        }
-        if (result?.event === "success") {
-          const info = result.info || result;
-          socialMediaAsset = {
-            secureUrl: info.secure_url || info.url || "",
-            resourceType: info.resource_type || "image",
-            publicId: info.public_id || "",
-          };
-          renderSocialMediaPreview();
-          socialComposerStatus.textContent = "Média prêt à être publié.";
-        }
-      });
-    }
-    socialCloudinaryWidget.open();
+    socialUploadStatus.textContent = "";
+    socialUploadProgress.hidden = true;
+    socialMediaFile.value = "";
+    socialUploadDialog.hidden = false;
+    socialMediaFile.focus();
   } catch (error) {
     socialComposerStatus.textContent = error.message;
   }
+}
+
+function closeSocialMediaUpload() {
+  if (socialUploadDialog) {
+    socialUploadDialog.hidden = true;
+  }
+}
+
+function uploadSocialMediaFile(file) {
+  if (!file) {
+    return;
+  }
+  if (file.size > 50 * 1024 * 1024) {
+    socialUploadStatus.textContent = "Ce fichier dépasse la limite de 50 Mo.";
+    return;
+  }
+  const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"]);
+  if (!allowedTypes.has(file.type)) {
+    socialUploadStatus.textContent = "Format non pris en charge.";
+    return;
+  }
+
+  socialUploadProgress.hidden = false;
+  socialUploadProgressBar.value = 0;
+  socialUploadProgressLabel.textContent = "0 %";
+  socialUploadStatus.textContent = "Préparation...";
+
+  loadSocialCloudinaryConfig().then((config) => new Promise((resolve, reject) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", config.uploadPreset);
+    formData.append("folder", "immigre-social");
+    const request = new XMLHttpRequest();
+    request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/auto/upload`);
+    request.upload.addEventListener("progress", (event) => {
+      if (!event.lengthComputable) {
+        return;
+      }
+      const percent = Math.round((event.loaded / event.total) * 100);
+      socialUploadProgressBar.value = percent;
+      socialUploadProgressLabel.textContent = `${percent} %`;
+      socialUploadStatus.textContent = "Envoi en cours...";
+    });
+    request.addEventListener("load", () => {
+      let data = {};
+      try {
+        data = JSON.parse(request.responseText || "{}");
+      } catch {
+        data = {};
+      }
+      if (request.status >= 200 && request.status < 300 && data.secure_url) {
+        resolve(data);
+      } else {
+        reject(new Error(data.error?.message || "Upload impossible."));
+      }
+    });
+    request.addEventListener("error", () => reject(new Error("Connexion Cloudinary impossible.")));
+    request.addEventListener("abort", () => reject(new Error("Upload annulé.")));
+    request.send(formData);
+  })).then((data) => {
+    socialMediaAsset = {
+      secureUrl: data.secure_url,
+      resourceType: data.resource_type || "image",
+      publicId: data.public_id || "",
+    };
+    renderSocialMediaPreview();
+    socialUploadStatus.textContent = "Média prêt à être publié.";
+    socialComposerStatus.textContent = "Média prêt à être publié.";
+    window.setTimeout(closeSocialMediaUpload, 500);
+  }).catch((error) => {
+    socialUploadStatus.textContent = error.message;
+  });
 }
 
 function shareCurrentTrackToSocial() {
@@ -4825,6 +4853,10 @@ socialMediaRemove?.addEventListener("click", () => {
 socialShareCurrent?.addEventListener("click", shareCurrentTrackToSocial);
 socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
 socialRefresh?.addEventListener("click", loadSocialFeed);
+socialMediaFile?.addEventListener("change", () => uploadSocialMediaFile(socialMediaFile.files?.[0]));
+document.querySelectorAll("[data-social-upload-close]").forEach((button) => {
+  button.addEventListener("click", closeSocialMediaUpload);
+});
 communityAuthClose?.addEventListener("click", closeCommunityAuth);
 communityAuthSwitch?.addEventListener("click", () => showCommunityAuth(communityAuthMode === "register" ? "login" : "register"));
 communityAuthForm?.addEventListener("submit", submitCommunityAuth);
