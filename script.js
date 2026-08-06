@@ -460,6 +460,7 @@ let socialNotificationToastTimer = null;
 let socialSearchTerm = "";
 let socialFavoritesOnly = false;
 let socialPollEnabled = false;
+let musicSurfaceRendered = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
 let activePlaylistId = "";
@@ -729,6 +730,7 @@ function setPage(pageName) {
   }
 
   if (nextPage === "music") {
+    ensureMusicSurfaceRendered();
     hydrateIframes(".soundcloud-panel iframe");
     loadCommunityData();
   }
@@ -908,7 +910,7 @@ function communityPlaylistMiniCard(playlist, { own = false } = {}) {
   return `
     <article class="community-playlist-card" data-community-playlist-card="${escapeHtml(playlist.id)}">
       <div class="community-playlist-cover-wrap">
-        <img class="community-playlist-cover" src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Pochette de ${escapeHtml(playlist.name)}" loading="lazy" />
+        <img class="community-playlist-cover" src="${escapeHtml(playlist.coverUrl || communityDefaultCover)}" alt="Pochette de ${escapeHtml(playlist.name)}" loading="lazy" decoding="async" />
       </div>
       <div class="community-playlist-card-topline">
         <span>${playlist.featured ? "Mise en avant" : "Playlist publique"}</span>
@@ -3830,7 +3832,7 @@ function trackTemplate(track, mode = "full") {
   return `
     <article class="track-card ${mode === "small" ? "small-card" : ""}" data-tag="${tag}">
       <button class="art-button" type="button" data-play-track="${escapeHtml(track.id)}" aria-label="Lire ${title}">
-        <img class="track-art" src="${artwork}" alt="Pochette ${title}" loading="lazy" />
+        <img class="track-art" src="${artwork}" alt="Pochette ${title}" loading="lazy" decoding="async" />
         <span class="play-badge">Lire</span>
       </button>
       <div class="track-body">
@@ -3857,7 +3859,7 @@ function albumTemplate(album) {
   return `
     <article class="album-card ${album.accent}">
       <a class="album-cover-link" href="${album.url}" target="_blank" rel="noreferrer" aria-label="Ouvrir ${album.title} sur SoundCloud">
-        <img src="${album.artwork}" alt="Pochette ${album.title}" loading="lazy" />
+        <img src="${album.artwork}" alt="Pochette ${album.title}" loading="lazy" decoding="async" />
         <span>Ouvrir l'album</span>
       </a>
       <div class="album-body">
@@ -4220,9 +4222,11 @@ function rerenderMusicSurface() {
   currentRandomIndex = Math.min(currentRandomIndex, Math.max(tracks.length - 1, 0));
   radioPlaylist = [];
   radioPlaylistIndex = -1;
-  renderCatalog();
-  renderNewTracks();
-  renderRandomTrack();
+  if (musicSurfaceRendered) {
+    renderCatalog();
+    renderNewTracks();
+    renderRandomTrack();
+  }
   renderPlaybackQueue();
   renderCommunityPlaylists();
   renderAccountRecentTracks();
@@ -4231,6 +4235,17 @@ function rerenderMusicSurface() {
     renderPlaylistDetail();
   }
   updateHeroStats();
+}
+
+function ensureMusicSurfaceRendered() {
+  if (musicSurfaceRendered) {
+    return;
+  }
+  musicSurfaceRendered = true;
+  renderCatalog();
+  renderAlbums();
+  renderNewTracks();
+  renderRandomTrack();
 }
 
 async function loadDynamicTracks({ forceRefresh = false } = {}) {
@@ -5169,10 +5184,15 @@ socialNotificationToastOpen?.addEventListener("click", () => {
   }
 });
 window.setInterval(() => {
-  if (communityUser) {
+  if (communityUser && document.visibilityState === "visible") {
     void loadSocialNotifications({ notify: true });
   }
 }, 18000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && communityUser) {
+    void loadSocialNotifications({ notify: true });
+  }
+});
 socialMediaFile?.addEventListener("change", () => uploadSocialMediaFile(socialMediaFile.files?.[0]));
 socialUploadDropzone?.addEventListener("dragenter", (event) => {
   event.preventDefault();
@@ -6043,10 +6063,6 @@ if (sessionStorage.getItem("immigre-admin") === "true") {
 loadPlaybackQueue();
 loadListeningHistory();
 hydrateTracksFromBrowserCache();
-renderCatalog();
-renderAlbums();
-renderNewTracks();
-renderRandomTrack();
 renderPlaybackQueue();
 updateHeroStats(true);
 loadDynamicTracks().catch(() => {

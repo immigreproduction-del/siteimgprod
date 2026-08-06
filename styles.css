@@ -5335,6 +5335,14 @@ body:has(.daily-vote-modal:not([hidden])) {
   }
 }
 
+/* Keep long catalogues inexpensive until their cards approach the viewport. */
+.track-card,
+.album-card,
+.community-playlist-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 420px;
+}
+
 /* Keep Social close to a real timeline: one calm column, no hero block. */
 .social-topbar {
   display: grid;
