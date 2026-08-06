@@ -308,6 +308,12 @@ const socialNotificationsBadge = document.querySelector("#socialNotificationsBad
 const socialNotificationsPanel = document.querySelector("#socialNotificationsPanel");
 const socialNotificationsList = document.querySelector("#socialNotificationsList");
 const socialNotificationsRead = document.querySelector("#socialNotificationsRead");
+const socialNotificationToast = document.querySelector("#socialNotificationToast");
+const socialNotificationToastOpen = document.querySelector("#socialNotificationToastOpen");
+const socialNotificationToastClose = document.querySelector("#socialNotificationToastClose");
+const socialNotificationToastAvatar = document.querySelector("#socialNotificationToastAvatar");
+const socialNotificationToastTitle = document.querySelector("#socialNotificationToastTitle");
+const socialNotificationToastText = document.querySelector("#socialNotificationToastText");
 const socialSearchInput = document.querySelector("#socialSearchInput");
 const socialFavoritesToggle = document.querySelector("#socialFavoritesToggle");
 const socialPollToggle = document.querySelector("#socialPollToggle");
@@ -448,6 +454,9 @@ let socialCloudinaryWidget = null;
 let socialFeedLoading = false;
 let socialNotifications = [];
 let socialNotificationsLoading = false;
+let socialNotificationsInitialized = false;
+let socialNotificationsUserId = "";
+let socialNotificationToastTimer = null;
 let socialSearchTerm = "";
 let socialFavoritesOnly = false;
 let socialPollEnabled = false;
@@ -1770,6 +1779,39 @@ function socialNotificationText(notification) {
   return `${actor} a interagi avec ton post.`;
 }
 
+function hideSocialNotificationToast() {
+  if (socialNotificationToastTimer) {
+    window.clearTimeout(socialNotificationToastTimer);
+    socialNotificationToastTimer = null;
+  }
+  socialNotificationToast?.setAttribute("hidden", "");
+}
+
+function showSocialNotificationToast(notification, extraCount = 0) {
+  if (!socialNotificationToast || !notification) {
+    return;
+  }
+  if (socialNotificationToastAvatar) {
+    socialNotificationToastAvatar.src = notification.actorAvatarUrl || communityDefaultCover;
+  }
+  if (socialNotificationToastTitle) {
+    socialNotificationToastTitle.textContent = extraCount > 0
+      ? `${extraCount + 1} nouvelles notifications`
+      : "Nouvelle notification";
+  }
+  if (socialNotificationToastText) {
+    socialNotificationToastText.textContent = socialNotificationText(notification);
+  }
+  socialNotificationToast.dataset.postId = notification.postId || "";
+  socialNotificationToast.hidden = false;
+  socialNotificationToast.classList.remove("is-visible");
+  window.requestAnimationFrame(() => socialNotificationToast.classList.add("is-visible"));
+  if (socialNotificationToastTimer) {
+    window.clearTimeout(socialNotificationToastTimer);
+  }
+  socialNotificationToastTimer = window.setTimeout(hideSocialNotificationToast, 7000);
+}
+
 function updateSocialNotificationsBadge(unreadCount = 0) {
   if (!socialNotificationsBadge) {
     return;
@@ -1777,6 +1819,7 @@ function updateSocialNotificationsBadge(unreadCount = 0) {
   const count = Number(unreadCount) || 0;
   socialNotificationsBadge.hidden = count === 0;
   socialNotificationsBadge.textContent = count > 99 ? "99+" : String(count);
+  socialNotificationsButton?.classList.toggle("has-unread", count > 0);
 }
 
 function renderSocialNotifications() {
@@ -1794,16 +1837,25 @@ function renderSocialNotifications() {
     : `<p class="social-notifications-empty">Aucune notification pour le moment.</p>`;
 }
 
-async function loadSocialNotifications() {
+async function loadSocialNotifications({ notify = false } = {}) {
   if (!communityUser || socialNotificationsLoading) {
     return;
   }
   socialNotificationsLoading = true;
   try {
     const data = await communityApi(null, "?view=notifications");
-    socialNotifications = Array.isArray(data.notifications) ? data.notifications : [];
+    const nextNotifications = Array.isArray(data.notifications) ? data.notifications : [];
+    const knownIds = new Set(socialNotifications.map((notification) => notification.id));
+    const incoming = socialNotificationsInitialized
+      ? nextNotifications.filter((notification) => !knownIds.has(notification.id))
+      : [];
+    socialNotifications = nextNotifications;
+    socialNotificationsInitialized = true;
     updateSocialNotificationsBadge(data.unreadCount);
     renderSocialNotifications();
+    if (notify && incoming.length) {
+      showSocialNotificationToast(incoming[0], incoming.length - 1);
+    }
   } catch (error) {
     if (socialNotificationsList) {
       socialNotificationsList.innerHTML = `<p class="social-notifications-empty">${escapeHtml(error.message)}</p>`;
@@ -1840,7 +1892,7 @@ async function toggleSocialNotifications() {
   if (isOpen) {
     return;
   }
-  await loadSocialNotifications();
+  await loadSocialNotifications({ notify: false });
   if (socialNotifications.some((notification) => !notification.readAt)) {
     await markSocialNotificationsRead();
   }
@@ -2595,6 +2647,13 @@ function renderCommunityEditor() {
 }
 
 function updateCommunityAccountUi() {
+  const nextUserId = communityUser?.id || "";
+  if (nextUserId !== socialNotificationsUserId) {
+    socialNotificationsUserId = nextUserId;
+    socialNotifications = [];
+    socialNotificationsInitialized = false;
+    socialNotificationToast?.setAttribute("hidden", "");
+  }
   if (communityAccountActions) {
     communityAccountActions.hidden = Boolean(communityUser);
   }
@@ -5093,6 +5152,27 @@ socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
 socialRefresh?.addEventListener("click", loadSocialFeed);
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
 socialNotificationsRead?.addEventListener("click", () => markSocialNotificationsRead());
+socialNotificationToastClose?.addEventListener("click", hideSocialNotificationToast);
+socialNotificationToastOpen?.addEventListener("click", () => {
+  const postId = socialNotificationToast?.dataset.postId || "";
+  hideSocialNotificationToast();
+  setPage("social");
+  if (socialNotificationsPanel) {
+    socialNotificationsPanel.hidden = false;
+    socialNotificationsButton?.setAttribute("aria-expanded", "true");
+  }
+  if (postId) {
+    window.setTimeout(() => {
+      const post = [...document.querySelectorAll("[data-social-post]")].find((item) => item.dataset.socialPost === postId);
+      post?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 260);
+  }
+});
+window.setInterval(() => {
+  if (communityUser) {
+    void loadSocialNotifications({ notify: true });
+  }
+}, 18000);
 socialMediaFile?.addEventListener("change", () => uploadSocialMediaFile(socialMediaFile.files?.[0]));
 socialUploadDropzone?.addEventListener("dragenter", (event) => {
   event.preventDefault();

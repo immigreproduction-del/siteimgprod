@@ -264,8 +264,8 @@
             <span>Le fil de la kommu</span>
             <div class="social-topbar-actions">
               <button class="social-notifications-button" type="button" id="socialNotificationsButton" aria-label="Ouvrir les notifications" aria-expanded="false">
-                <span aria-hidden="true">◈</span>
-                <span>Notifications</span>
+                <span class="social-notifications-icon" aria-hidden="true">◈</span>
+                <span>Nouvelles notifications</span>
                 <b id="socialNotificationsBadge" hidden>0</b>
               </button>
               <button class="icon-button" type="button" id="socialRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
@@ -278,6 +278,17 @@
               <button class="social-notifications-read" type="button" id="socialNotificationsRead">Tout marquer comme lu</button>
             </div>
             <div class="social-notifications-list" id="socialNotificationsList"></div>
+          </section>
+
+          <section class="social-notification-toast" id="socialNotificationToast" hidden role="status" aria-live="polite">
+            <button class="social-notification-toast-open" type="button" id="socialNotificationToastOpen">
+              <img id="socialNotificationToastAvatar" src="assets/logos/immigre-production-logo.png" alt="" />
+              <span>
+                <strong id="socialNotificationToastTitle">Nouvelle notification</strong>
+                <small id="socialNotificationToastText"></small>
+              </span>
+            </button>
+            <button class="social-notification-toast-close" type="button" id="socialNotificationToastClose" aria-label="Fermer la notification">×</button>
           </section>
 
           <section class="social-composer-card" id="socialComposerCard">
