@@ -37,6 +37,20 @@ function isValidCover(value) {
   return !value || (/^data:image\/(?:jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(value) && value.length <= 900000);
 }
 
+function normalizeMediaUrl(value) {
+  const normalized = String(value || "").trim().slice(0, 1200);
+  try {
+    const url = new URL(normalized);
+    return ["https:", "http:"].includes(url.protocol) ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+function normalizePostBody(value) {
+  return String(value || "").trim().replace(/\s+/g, " ").slice(0, 700);
+}
+
 function pseudoKey(value) {
   return normalizePseudo(value).toLocaleLowerCase("fr-FR");
 }
@@ -344,6 +358,111 @@ async function dailyVoteSummary(db, day, viewerId = "") {
   };
 }
 
+async function socialFeed(db, viewerId = "") {
+  const posts = await db.prepare(`
+    SELECT
+      p.id, p.user_id, p.body, p.media_url, p.media_type, p.media_public_id,
+      p.shared_track_id, p.created_at, p.updated_at, p.repost_of,
+      u.username, u.display_name, u.bio, u.avatar_url,
+      o.id AS original_id, o.user_id AS original_user_id, o.body AS original_body,
+      o.media_url AS original_media_url, o.media_type AS original_media_type,
+      o.media_public_id AS original_media_public_id, o.shared_track_id AS original_shared_track_id,
+      o.created_at AS original_created_at,
+      ou.username AS original_username, ou.display_name AS original_display_name,
+      ou.bio AS original_bio, ou.avatar_url AS original_avatar_url
+    FROM community_posts p
+    JOIN community_users u ON u.id = p.user_id
+    LEFT JOIN community_posts o ON o.id = p.repost_of
+    LEFT JOIN community_users ou ON ou.id = o.user_id
+    ORDER BY p.created_at DESC
+    LIMIT 80
+  `).all();
+  const rows = posts.results || [];
+  const [likes, comments, reposts] = await Promise.all([
+    db.prepare("SELECT post_id, user_id FROM community_post_likes").all(),
+    db.prepare(`
+      SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, u.username, u.display_name, u.avatar_url
+      FROM community_post_comments c
+      JOIN community_users u ON u.id = c.user_id
+      ORDER BY c.created_at ASC
+      LIMIT 500
+    `).all(),
+    db.prepare("SELECT id, user_id, repost_of FROM community_posts WHERE repost_of IS NOT NULL").all(),
+  ]);
+
+  const likeCounts = new Map();
+  const likedBy = new Set();
+  for (const like of likes.results || []) {
+    likeCounts.set(like.post_id, (likeCounts.get(like.post_id) || 0) + 1);
+    likedBy.add(`${like.post_id}:${like.user_id}`);
+  }
+  const commentMap = new Map();
+  for (const comment of comments.results || []) {
+    if (!commentMap.has(comment.post_id)) {
+      commentMap.set(comment.post_id, []);
+    }
+    commentMap.get(comment.post_id).push({
+      id: comment.id,
+      userId: comment.user_id,
+      username: comment.username,
+      displayName: comment.display_name || comment.username,
+      avatarUrl: comment.avatar_url || "",
+      body: comment.body,
+      createdAt: comment.created_at,
+    });
+  }
+  const repostCounts = new Map();
+  const repostedBy = new Set();
+  for (const repost of reposts.results || []) {
+    repostCounts.set(repost.repost_of, (repostCounts.get(repost.repost_of) || 0) + 1);
+    repostedBy.add(`${repost.repost_of}:${repost.user_id}`);
+  }
+
+  return rows.map((row) => {
+    const original = row.original_id ? {
+      id: row.original_id,
+      authorId: row.original_user_id,
+      author: row.original_username,
+      displayName: row.original_display_name || row.original_username,
+      bio: row.original_bio || "",
+      avatarUrl: row.original_avatar_url || "",
+      body: row.original_body || "",
+      mediaUrl: row.original_media_url || "",
+      mediaType: row.original_media_type || "",
+      mediaPublicId: row.original_media_public_id || "",
+      sharedTrackId: row.original_shared_track_id || "",
+      createdAt: row.original_created_at,
+      liked: Boolean(viewerId && likedBy.has(`${row.original_id}:${viewerId}`)),
+      likeCount: likeCounts.get(row.original_id) || 0,
+      reposted: Boolean(viewerId && repostedBy.has(`${row.original_id}:${viewerId}`)),
+      repostCount: repostCounts.get(row.original_id) || 0,
+      comments: commentMap.get(row.original_id) || [],
+    } : null;
+    return {
+      id: row.id,
+      authorId: row.user_id,
+      author: row.username,
+      displayName: row.display_name || row.username,
+      bio: row.bio || "",
+      avatarUrl: row.avatar_url || "",
+      body: row.body || "",
+      mediaUrl: row.media_url || "",
+      mediaType: row.media_type || "",
+      mediaPublicId: row.media_public_id || "",
+      sharedTrackId: row.shared_track_id || "",
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      isRepost: Boolean(row.repost_of),
+      original,
+      liked: Boolean(viewerId && likedBy.has(`${row.id}:${viewerId}`)),
+      likeCount: likeCounts.get(row.id) || 0,
+      reposted: Boolean(viewerId && repostedBy.has(`${row.id}:${viewerId}`)),
+      repostCount: repostCounts.get(row.id) || 0,
+      comments: commentMap.get(row.id) || [],
+    };
+  });
+}
+
 export async function onRequestGet({ request, env }) {
   const databaseError = requireDatabase(env);
   if (databaseError) {
@@ -394,6 +513,17 @@ export async function onRequestGet({ request, env }) {
     } catch (error) {
       if (/community_listening_events|no such table/i.test(String(error?.message || error))) {
         return json({ events: [], setupRequired: true });
+      }
+      throw error;
+    }
+  }
+
+  if (view === "social-feed") {
+    try {
+      return json({ posts: await socialFeed(env.IMMIGRE_DB, user?.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_posts|community_post_|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Le fil social D1 n'est pas encore configuré.", setupRequired: true }, 503);
       }
       throw error;
     }
@@ -515,6 +645,122 @@ export async function onRequestPost({ request, env }) {
   const user = await currentUser(request, env);
   if (!user) {
     return json({ error: "Konnection requise." }, 401);
+  }
+
+  if (action === "create-post") {
+    const postBody = normalizePostBody(body.body);
+    const mediaUrl = normalizeMediaUrl(body.mediaUrl);
+    const mediaType = ["image", "video"].includes(body.mediaType) ? body.mediaType : "";
+    const mediaPublicId = String(body.mediaPublicId || "").trim().slice(0, 220);
+    const sharedTrackId = String(body.sharedTrackId || "").trim().slice(0, 220);
+    if (!postBody && !mediaUrl && !sharedTrackId) {
+      return json({ error: "Ajoute un message, un média ou un titre à partager." }, 400);
+    }
+    if (mediaUrl && !/cloudinary\.com/i.test(mediaUrl)) {
+      return json({ error: "Les médias doivent être hébergés sur Cloudinary." }, 400);
+    }
+    try {
+      const now = new Date().toISOString();
+      await db.prepare(`
+        INSERT INTO community_posts
+          (id, user_id, body, media_url, media_type, media_public_id, shared_track_id, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(crypto.randomUUID(), user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, now, now).run();
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) }, 201);
+    } catch (error) {
+      if (/community_post|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "toggle-post-like") {
+    const postId = String(body.postId || "").trim().slice(0, 100);
+    try {
+      const post = await db.prepare("SELECT id FROM community_posts WHERE id = ?").bind(postId).first();
+      if (!post) {
+        return json({ error: "Post introuvable." }, 404);
+      }
+      const existing = await db.prepare("SELECT post_id FROM community_post_likes WHERE post_id = ? AND user_id = ?")
+        .bind(postId, user.id).first();
+      if (existing) {
+        await db.prepare("DELETE FROM community_post_likes WHERE post_id = ? AND user_id = ?").bind(postId, user.id).run();
+      } else {
+        await db.prepare("INSERT INTO community_post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)")
+          .bind(postId, user.id, new Date().toISOString()).run();
+      }
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_post|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "toggle-post-repost") {
+    let postId = String(body.postId || "").trim().slice(0, 100);
+    try {
+      const post = await db.prepare("SELECT id, repost_of FROM community_posts WHERE id = ?").bind(postId).first();
+      if (!post) {
+        return json({ error: "Post introuvable." }, 404);
+      }
+      postId = post.repost_of || post.id;
+      const existing = await db.prepare("SELECT id FROM community_posts WHERE user_id = ? AND repost_of = ?")
+        .bind(user.id, postId).first();
+      if (existing) {
+        await db.prepare("DELETE FROM community_posts WHERE id = ?").bind(existing.id).run();
+      } else {
+        const now = new Date().toISOString();
+        await db.prepare("INSERT INTO community_posts (id, user_id, body, created_at, updated_at, repost_of) VALUES (?, ?, '', ?, ?, ?)")
+          .bind(crypto.randomUUID(), user.id, now, now, postId).run();
+      }
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_post|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "add-post-comment") {
+    const postId = String(body.postId || "").trim().slice(0, 100);
+    const commentBody = normalizePostBody(body.body).slice(0, 500);
+    if (!commentBody) {
+      return json({ error: "Le commentaire est vide." }, 400);
+    }
+    try {
+      const post = await db.prepare("SELECT id FROM community_posts WHERE id = ?").bind(postId).first();
+      if (!post) {
+        return json({ error: "Post introuvable." }, 404);
+      }
+      await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), postId, user.id, commentBody, new Date().toISOString()).run();
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_post|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "delete-post") {
+    const postId = String(body.postId || "").trim().slice(0, 100);
+    try {
+      const result = await db.prepare("DELETE FROM community_posts WHERE id = ? AND user_id = ?").bind(postId, user.id).run();
+      if (!result.meta?.changes) {
+        return json({ error: "Tu ne peux supprimer que tes propres posts." }, 403);
+      }
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_post|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
   }
 
   if (action === "daily-vote") {

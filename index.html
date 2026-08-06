@@ -34,6 +34,7 @@
         <button class="nav-link" type="button" data-page="clips">Klips</button>
         <button class="nav-link" type="button" data-page="store">Store</button>
         <button class="nav-link" type="button" data-page="game">Mini-jeu</button>
+        <button class="nav-link" type="button" data-page="social">Social</button>
         <button class="nav-link" type="button" data-page="cart">Panier</button>
         <button class="nav-link account-nav-link" type="button" id="accountNavButton" data-page="account">Konnection</button>
       </nav>
@@ -253,6 +254,56 @@
               </div>
               <div class="track-grid compact account-recent-grid" id="accountRecentTracks"></div>
             </section>
+          </section>
+        </div>
+      </section>
+
+      <section class="page-view social-page" id="socialPage" data-view="social">
+        <div class="page-shell social-shell">
+          <div class="page-heading social-page-heading">
+            <p class="eyebrow">La kommu</p>
+            <h1>Social</h1>
+            <p>Le fil public d'Immigré Production.</p>
+          </div>
+
+          <section class="social-composer-card" id="socialComposerCard">
+            <div class="social-composer-guest" id="socialComposerGuest" hidden>
+              <p class="eyebrow">Lecture seule</p>
+              <h2>Konnecte-toi pour publier</h2>
+              <p>Les posts sont publics, mais seuls les membres peuvent publier, liker, commenter et retweeter.</p>
+              <button class="button primary" type="button" id="socialGuestLogin">Se konnecter</button>
+            </div>
+            <form class="social-composer" id="socialComposer">
+              <div class="social-composer-heading">
+                <div>
+                  <p class="eyebrow">Nouveau post</p>
+                  <h2>Quoi de neuf dans la kommu&nbsp;?</h2>
+                </div>
+                <span id="socialComposerCount">0 / 700</span>
+              </div>
+              <textarea id="socialPostBody" maxlength="700" rows="4" placeholder="Balance ton message..."></textarea>
+              <div class="social-media-preview" id="socialMediaPreview" hidden></div>
+              <div class="social-composer-footer">
+                <div class="social-compose-tools">
+                  <button class="social-tool-button" type="button" id="socialMediaUpload" title="Ajouter une photo ou une vidéo">＋ Média</button>
+                  <button class="social-tool-button" type="button" id="socialShareCurrent" title="Partager le titre en cours">♫ Titre actuel</button>
+                  <button class="social-tool-button is-hidden" type="button" id="socialMediaRemove" title="Retirer le média">× Retirer</button>
+                </div>
+                <button class="button primary" type="submit" id="socialPostSubmit">Publier</button>
+              </div>
+              <p class="social-composer-status" id="socialComposerStatus"></p>
+            </form>
+          </section>
+
+          <section class="social-feed-panel">
+            <div class="social-feed-heading">
+              <div>
+                <p class="eyebrow">Fil public</p>
+                <h2>Les derniers posts</h2>
+              </div>
+              <button class="icon-button" type="button" id="socialRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
+            </div>
+            <div class="social-feed" id="socialFeed"></div>
           </section>
         </div>
       </section>
@@ -1128,6 +1179,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
+    <script src="https://upload-widget.cloudinary.com/latest/global/all.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

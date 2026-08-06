@@ -283,6 +283,19 @@ const dailyVoteRankingOuin = document.querySelector("#dailyVoteRankingOuin");
 const dailyVoteRankingTie = document.querySelector("#dailyVoteRankingTie");
 const dailyVoteHistory = document.querySelector("#dailyVoteHistory");
 const dailyVoteClose = document.querySelector("#dailyVoteClose");
+const socialFeed = document.querySelector("#socialFeed");
+const socialComposer = document.querySelector("#socialComposer");
+const socialComposerGuest = document.querySelector("#socialComposerGuest");
+const socialPostBody = document.querySelector("#socialPostBody");
+const socialComposerCount = document.querySelector("#socialComposerCount");
+const socialMediaUpload = document.querySelector("#socialMediaUpload");
+const socialMediaPreview = document.querySelector("#socialMediaPreview");
+const socialMediaRemove = document.querySelector("#socialMediaRemove");
+const socialShareCurrent = document.querySelector("#socialShareCurrent");
+const socialComposerStatus = document.querySelector("#socialComposerStatus");
+const socialPostSubmit = document.querySelector("#socialPostSubmit");
+const socialGuestLogin = document.querySelector("#socialGuestLogin");
+const socialRefresh = document.querySelector("#socialRefresh");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -408,6 +421,12 @@ let communityAuthMode = "register";
 let accountWelcomeAttempted = false;
 let dailyVoteData = null;
 let dailyVoteSubmitting = false;
+let socialPosts = [];
+let socialMediaAsset = null;
+let socialSharedTrackId = "";
+let socialCloudinaryConfig = null;
+let socialCloudinaryWidget = null;
+let socialFeedLoading = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
 let activePlaylistId = "";
@@ -683,6 +702,11 @@ function setPage(pageName) {
 
   if (nextPage === "account") {
     loadCommunityData();
+  }
+
+  if (nextPage === "social") {
+    loadCommunityData();
+    loadSocialFeed();
   }
 
   if (nextPage === "playlist") {
@@ -1508,6 +1532,367 @@ async function communityApi(body = null, query = "") {
   return data;
 }
 
+function socialDateLabel(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "À l'instant";
+  }
+  return date.toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function socialAuthorAvatar(avatarUrl) {
+  return escapeHtml(avatarUrl || communityDefaultCover);
+}
+
+function socialMediaMarkup(post) {
+  if (!post?.mediaUrl) {
+    return "";
+  }
+  const mediaUrl = escapeHtml(post.mediaUrl);
+  if (post.mediaType === "video") {
+    return `<div class="social-post-media"><video src="${mediaUrl}" controls preload="metadata" playsinline></video></div>`;
+  }
+  return `<div class="social-post-media"><img src="${mediaUrl}" alt="Média partagé par ${escapeHtml(post.displayName || post.author)}" loading="lazy" /></div>`;
+}
+
+function socialSharedTrackMarkup(trackId) {
+  const track = tracks.find((item) => item.id === trackId);
+  if (!track) {
+    return "";
+  }
+  return `
+    <button class="social-shared-track" type="button" data-play-track="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}">
+      <img src="${escapeHtml(track.artwork)}" alt="" loading="lazy" />
+      <span><small>${escapeHtml(track.account)}</small><strong>${escapeHtml(track.title)}</strong></span>
+      <b aria-hidden="true">▶</b>
+    </button>
+  `;
+}
+
+function socialCommentMarkup(comment) {
+  return `
+    <article class="social-comment">
+      <img src="${socialAuthorAvatar(comment.avatarUrl)}" alt="" loading="lazy" />
+      <div>
+        <strong>${escapeHtml(comment.displayName || comment.username)}</strong>
+        <small>@${escapeHtml(comment.username)} · ${escapeHtml(socialDateLabel(comment.createdAt))}</small>
+        <p>${escapeHtml(comment.body)}</p>
+      </div>
+    </article>
+  `;
+}
+
+function socialPostMarkup(post) {
+  const source = post.isRepost ? post.original : post;
+  if (!source) {
+    return "";
+  }
+  const sourceId = source.id;
+  const sourceLikeCount = Number(source.likeCount || 0);
+  const sourceRepostCount = Number(source.repostCount || 0);
+  const sourceComments = Array.isArray(source.comments) ? source.comments : [];
+  const ownPost = communityUser?.id === post.authorId;
+  const authorName = source.displayName || source.author;
+  const repostLabel = post.isRepost
+    ? `<p class="social-repost-label">↻ ${escapeHtml(post.displayName || post.author)} a retweeté</p>`
+    : "";
+  const comments = sourceComments.length
+    ? sourceComments.map(socialCommentMarkup).join("")
+    : `<p class="social-comments-empty">Aucun commentaire pour le moment.</p>`;
+  const commentComposer = communityUser
+    ? `<form class="social-comment-form" data-social-comment-form="${escapeHtml(sourceId)}">
+        <input name="body" maxlength="500" placeholder="Ajouter un commentaire..." aria-label="Commentaire" />
+        <button class="icon-button" type="submit" aria-label="Publier le commentaire" title="Publier">➜</button>
+      </form>`
+    : `<button class="social-inline-login" type="button" data-social-login-action>Se konnecter pour commenter</button>`;
+
+  return `
+    <article class="social-post" data-social-post="${escapeHtml(post.id)}">
+      ${repostLabel}
+      <div class="social-post-head">
+        <button class="social-post-avatar-button" type="button" data-community-profile-id="${escapeHtml(source.authorId)}" aria-label="Voir le profil de ${escapeHtml(authorName)}">
+          <img class="social-post-avatar" src="${socialAuthorAvatar(source.avatarUrl)}" alt="" loading="lazy" />
+        </button>
+        <div class="social-post-meta">
+          <button type="button" data-community-profile-id="${escapeHtml(source.authorId)}">${escapeHtml(authorName)}</button>
+          <span>@${escapeHtml(source.author)} · ${escapeHtml(socialDateLabel(source.createdAt))}</span>
+        </div>
+        ${ownPost ? `<button class="icon-button social-post-delete" type="button" data-social-delete="${escapeHtml(post.id)}" aria-label="Supprimer le post" title="Supprimer">×</button>` : ""}
+      </div>
+      ${source.body ? `<p class="social-post-body">${escapeHtml(source.body)}</p>` : ""}
+      ${socialMediaMarkup(source)}
+      ${socialSharedTrackMarkup(source.sharedTrackId)}
+      <div class="social-post-actions" aria-label="Actions du post">
+        <button class="social-post-action ${source.liked ? "is-active" : ""}" type="button" data-social-like="${escapeHtml(sourceId)}" aria-label="${source.liked ? "Retirer le like" : "Liker"}">♡ <span>${sourceLikeCount}</span></button>
+        <button class="social-post-action ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}">↻ <span>${sourceRepostCount}</span></button>
+        <button class="social-post-action" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires">▢ <span>${sourceComments.length}</span></button>
+      </div>
+      <details class="social-comments">
+        <summary>Commentaires</summary>
+        <div class="social-comments-list">${comments}</div>
+        ${commentComposer}
+      </details>
+    </article>
+  `;
+}
+
+function renderSocialFeed() {
+  if (!socialFeed) {
+    return;
+  }
+  socialFeed.innerHTML = socialPosts.length
+    ? socialPosts.map(socialPostMarkup).join("")
+    : `<div class="social-empty-state"><strong>Le fil est encore silencieux.</strong><span>Publie le premier message de la kommu.</span></div>`;
+}
+
+function updateSocialComposerUi() {
+  if (socialComposer) {
+    socialComposer.hidden = !communityUser;
+  }
+  if (socialComposerGuest) {
+    socialComposerGuest.hidden = Boolean(communityUser);
+  }
+}
+
+function resetSocialComposer() {
+  socialMediaAsset = null;
+  socialSharedTrackId = "";
+  if (socialComposer) {
+    socialComposer.reset();
+  }
+  if (socialComposerCount) {
+    socialComposerCount.textContent = "0 / 700";
+  }
+  if (socialMediaPreview) {
+    socialMediaPreview.innerHTML = "";
+    socialMediaPreview.hidden = true;
+  }
+  socialMediaRemove?.classList.add("is-hidden");
+}
+
+async function loadSocialFeed() {
+  if (!socialFeed || socialFeedLoading) {
+    return;
+  }
+  socialFeedLoading = true;
+  socialFeed.innerHTML = `<div class="social-loading">Chargement du fil...</div>`;
+  try {
+    const data = await communityApi(null, "?view=social-feed");
+    socialPosts = Array.isArray(data.posts) ? data.posts : [];
+    if (data.user && !communityUser) {
+      communityUser = data.user;
+      updateCommunityAccountUi();
+    }
+    updateSocialComposerUi();
+    renderSocialFeed();
+  } catch (error) {
+    socialFeed.innerHTML = `<div class="social-empty-state"><strong>Le fil n'est pas encore disponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
+  } finally {
+    socialFeedLoading = false;
+  }
+}
+
+async function submitSocialPost(event) {
+  event.preventDefault();
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  const body = socialPostBody?.value.trim() || "";
+  if (!body && !socialMediaAsset && !socialSharedTrackId) {
+    if (socialComposerStatus) {
+      socialComposerStatus.textContent = "Ajoute un message, un média ou un titre.";
+    }
+    return;
+  }
+  socialPostSubmit.disabled = true;
+  if (socialComposerStatus) {
+    socialComposerStatus.textContent = "Publication...";
+  }
+  try {
+    const data = await communityApi({
+      action: "create-post",
+      body,
+      mediaUrl: socialMediaAsset?.secureUrl || "",
+      mediaType: socialMediaAsset?.resourceType || "",
+      mediaPublicId: socialMediaAsset?.publicId || "",
+      sharedTrackId: socialSharedTrackId,
+    });
+    socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
+    resetSocialComposer();
+    if (socialComposerStatus) {
+      socialComposerStatus.textContent = "Post publié.";
+    }
+    renderSocialFeed();
+  } catch (error) {
+    if (socialComposerStatus) {
+      socialComposerStatus.textContent = error.message;
+    }
+  } finally {
+    socialPostSubmit.disabled = false;
+  }
+}
+
+async function toggleSocialPostAction(action, postId) {
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  try {
+    const data = await communityApi({ action, postId });
+    socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
+    renderSocialFeed();
+  } catch (error) {
+    window.alert(error.message);
+  }
+}
+
+async function submitSocialComment(form) {
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  const input = form.querySelector("[name='body']");
+  const body = input?.value.trim() || "";
+  if (!body) {
+    return;
+  }
+  const submitButton = form.querySelector("button[type='submit']");
+  if (submitButton) {
+    submitButton.disabled = true;
+  }
+  try {
+    const data = await communityApi({ action: "add-post-comment", postId: form.dataset.socialCommentForm, body });
+    socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
+    renderSocialFeed();
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    if (submitButton) {
+      submitButton.disabled = false;
+    }
+  }
+}
+
+function renderSocialMediaPreview() {
+  if (!socialMediaPreview || !socialMediaAsset) {
+    return;
+  }
+  const url = escapeHtml(socialMediaAsset.secureUrl);
+  socialMediaPreview.innerHTML = socialMediaAsset.resourceType === "video"
+    ? `<video src="${url}" controls playsinline></video>`
+    : `<img src="${url}" alt="Aperçu du média" />`;
+  socialMediaPreview.hidden = false;
+  socialMediaRemove?.classList.remove("is-hidden");
+}
+
+async function loadSocialCloudinaryConfig() {
+  if (socialCloudinaryConfig) {
+    return socialCloudinaryConfig;
+  }
+  const response = await fetch("/api/cloudinary-config", { headers: { Accept: "application/json" } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || "Configuration Cloudinary indisponible.");
+  }
+  socialCloudinaryConfig = data;
+  return data;
+}
+
+async function openSocialMediaUpload() {
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  try {
+    const config = await loadSocialCloudinaryConfig();
+    if (!config.configured) {
+      socialComposerStatus.textContent = "Cloudinary n'est pas encore configuré dans Cloudflare.";
+      return;
+    }
+    if (!window.cloudinary?.createUploadWidget) {
+      socialComposerStatus.textContent = "Le module média n'est pas disponible. Recharge la page.";
+      return;
+    }
+    if (!socialCloudinaryWidget) {
+      const options = {
+        cloudName: config.cloudName,
+        uploadPreset: config.uploadPreset,
+        sources: ["local"],
+        multiple: false,
+        maxFiles: 1,
+        resourceType: "auto",
+        clientAllowedFormats: ["jpg", "jpeg", "png", "webp", "mp4", "webm"],
+        maxFileSize: 50 * 1024 * 1024,
+        folder: "immigre-social",
+        showAdvancedOptions: false,
+        singleUploadAutoClose: true,
+      };
+      if (config.signed) {
+        options.apiKey = config.apiKey;
+        options.uploadSignature = (callback, params) => {
+          fetch("/api/cloudinary-signature", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(params || {}),
+          }).then(async (response) => {
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              throw new Error(data.error || "Signature Cloudinary impossible.");
+            }
+            callback(data.signature);
+          }).catch((error) => {
+            socialComposerStatus.textContent = error.message;
+            callback(null);
+          });
+        };
+      }
+      socialCloudinaryWidget = window.cloudinary.createUploadWidget(options, (error, result) => {
+        if (error) {
+          socialComposerStatus.textContent = error.statusText || "Upload impossible.";
+          return;
+        }
+        if (result?.event === "success") {
+          const info = result.info || result;
+          socialMediaAsset = {
+            secureUrl: info.secure_url || info.url || "",
+            resourceType: info.resource_type || "image",
+            publicId: info.public_id || "",
+          };
+          renderSocialMediaPreview();
+          socialComposerStatus.textContent = "Média prêt à être publié.";
+        }
+      });
+    }
+    socialCloudinaryWidget.open();
+  } catch (error) {
+    socialComposerStatus.textContent = error.message;
+  }
+}
+
+function shareCurrentTrackToSocial() {
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  if (!activeTrack) {
+    socialComposerStatus.textContent = "Lance un titre avant de le partager.";
+    return;
+  }
+  socialSharedTrackId = activeTrack.id;
+  if (socialPostBody && !socialPostBody.value.trim()) {
+    socialPostBody.value = `J'écoute ${activeTrack.title}`;
+    socialPostBody.dispatchEvent(new Event("input"));
+  }
+  socialComposerStatus.textContent = `${activeTrack.title} est prêt à être partagé.`;
+}
+
 function dailyVoteChoiceLabel(choice) {
   return choice === "keur" ? "team keur keur" : "team ouin ouin";
 }
@@ -1986,6 +2371,7 @@ function updateCommunityAccountUi() {
   renderCommunityProfileStats();
   renderAccountRecentTracks();
   renderWrapped();
+  updateSocialComposerUi();
 }
 
 function showCommunityAuth(mode = "register") {
@@ -4413,6 +4799,27 @@ contactForm.addEventListener("submit", async (event) => {
 
 communityLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 communityRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
+socialComposer?.addEventListener("submit", submitSocialPost);
+socialPostBody?.addEventListener("input", () => {
+  if (socialComposerCount) {
+    socialComposerCount.textContent = `${socialPostBody.value.length} / 700`;
+  }
+});
+socialMediaUpload?.addEventListener("click", openSocialMediaUpload);
+socialMediaRemove?.addEventListener("click", () => {
+  socialMediaAsset = null;
+  if (socialMediaPreview) {
+    socialMediaPreview.innerHTML = "";
+    socialMediaPreview.hidden = true;
+  }
+  socialMediaRemove.classList.add("is-hidden");
+  if (socialComposerStatus) {
+    socialComposerStatus.textContent = "Média retiré.";
+  }
+});
+socialShareCurrent?.addEventListener("click", shareCurrentTrackToSocial);
+socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
+socialRefresh?.addEventListener("click", loadSocialFeed);
 communityAuthClose?.addEventListener("click", closeCommunityAuth);
 communityAuthSwitch?.addEventListener("click", () => showCommunityAuth(communityAuthMode === "register" ? "login" : "register"));
 communityAuthForm?.addEventListener("submit", submitCommunityAuth);
@@ -4587,6 +4994,52 @@ document.addEventListener("pointerdown", (event) => {
 }, { capture: true, passive: true });
 
 document.addEventListener("click", (event) => {
+  const socialLikeButton = event.target.closest("[data-social-like]");
+  if (socialLikeButton) {
+    toggleSocialPostAction("toggle-post-like", socialLikeButton.dataset.socialLike);
+    return;
+  }
+
+  const socialRepostButton = event.target.closest("[data-social-repost]");
+  if (socialRepostButton) {
+    toggleSocialPostAction("toggle-post-repost", socialRepostButton.dataset.socialRepost);
+    return;
+  }
+
+  const socialDeleteButton = event.target.closest("[data-social-delete]");
+  if (socialDeleteButton) {
+    if (!communityUser) {
+      openAccountAuth("login");
+      return;
+    }
+    if (!window.confirm("Supprimer ce post ?")) {
+      return;
+    }
+    socialDeleteButton.disabled = true;
+    communityApi({ action: "delete-post", postId: socialDeleteButton.dataset.socialDelete })
+      .then((data) => {
+        socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
+        renderSocialFeed();
+      })
+      .catch((error) => window.alert(error.message));
+    return;
+  }
+
+  const socialCommentsButton = event.target.closest("[data-social-comments-toggle]");
+  if (socialCommentsButton) {
+    const details = socialCommentsButton.closest(".social-post")?.querySelector(".social-comments");
+    if (details) {
+      details.open = true;
+      details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    return;
+  }
+
+  if (event.target.closest("[data-social-login-action]")) {
+    openAccountAuth("login");
+    return;
+  }
+
   const featuredButton = event.target.closest("[data-admin-featured-playlist]");
   if (featuredButton) {
     featuredButton.disabled = true;
@@ -4973,6 +5426,13 @@ document.addEventListener("change", async (event) => {
 });
 
 document.addEventListener("submit", async (event) => {
+  const socialCommentForm = event.target.closest("[data-social-comment-form]");
+  if (socialCommentForm) {
+    event.preventDefault();
+    await submitSocialComment(socialCommentForm);
+    return;
+  }
+
   if (event.target.matches("#communityProfileForm")) {
     await saveCommunityProfile(event);
     return;
