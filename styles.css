@@ -6600,6 +6600,42 @@ html.is-ios .global-player-queue {
   display: none;
 }
 
+.social-tool-button.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.social-poll-editor {
+  display: grid;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.social-poll-editor[hidden] {
+  display: none;
+}
+
+.social-poll-editor input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.social-poll-options {
+  display: grid;
+  gap: 8px;
+}
+
 .social-composer-status {
   min-height: 1.3em;
   margin: 10px 0 0;
@@ -6636,6 +6672,48 @@ html.is-ios .global-player-queue {
 .social-feed-heading h2 {
   margin: 0;
   font-size: clamp(1.15rem, 2vw, 1.55rem);
+}
+
+.social-feed-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.social-search-field input {
+  width: min(220px, 32vw);
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.social-search-field input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.social-filter-button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.social-filter-button:hover,
+.social-filter-button.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .social-feed {
@@ -6710,6 +6788,15 @@ html.is-ios .global-player-queue {
   overflow: hidden;
   color: var(--muted);
   font-size: 0.76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.social-post-bio {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.74rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -6792,8 +6879,81 @@ html.is-ios .global-player-queue {
   color: var(--accent);
 }
 
+.social-poll {
+  display: grid;
+  gap: 10px;
+  width: calc(100% - 55px);
+  margin: 14px 0 12px 55px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.social-poll > strong {
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.social-poll-votes {
+  display: grid;
+  gap: 8px;
+}
+
+.social-poll-option {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  overflow: hidden;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.social-poll-option:disabled {
+  cursor: default;
+}
+
+.social-poll-option:hover:not(:disabled),
+.social-poll-option.is-selected {
+  border-color: var(--accent);
+}
+
+.social-poll-option > span {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.social-poll-option small,
+.social-poll-total {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.social-poll-option i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  width: 0;
+  background: var(--accent);
+}
+
+.social-poll-total {
+  margin: 0;
+}
+
 .social-post-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 12px 0 0 55px;
 }
@@ -6874,6 +7034,38 @@ html.is-ios .global-player-queue {
   overflow-wrap: anywhere;
 }
 
+.social-comment {
+  margin-left: calc(var(--comment-depth, 0) * 18px);
+}
+
+.social-comment-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.social-comment-reply {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.74rem;
+}
+
+.social-comment-reply:hover {
+  color: var(--accent);
+}
+
+.social-reply-form {
+  margin-top: 8px;
+}
+
+.social-reply-form.is-hidden {
+  display: none;
+}
+
 .social-comments-empty,
 .social-loading,
 .social-empty-state {
@@ -6937,15 +7129,34 @@ html.is-ios .global-player-queue {
     width: 100%;
   }
 
+  .social-feed-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .social-feed-controls {
+    width: 100%;
+  }
+
+  .social-search-field {
+    flex: 1;
+  }
+
+  .social-search-field input {
+    width: 100%;
+  }
+
   .social-post-body,
   .social-post-media,
   .social-shared-track,
   .social-post-actions,
-  .social-comments {
+  .social-comments,
+  .social-poll {
     margin-left: 0;
   }
 
-  .social-shared-track {
+  .social-shared-track,
+  .social-poll {
     width: 100%;
   }
 

@@ -301,9 +301,18 @@
                 <div class="social-compose-tools">
                   <button class="social-tool-button" type="button" id="socialMediaUpload" title="Ajouter une photo ou une vidéo">＋ Média</button>
                   <button class="social-tool-button" type="button" id="socialShareCurrent" title="Partager le titre en cours">♫ Titre actuel</button>
+                  <button class="social-tool-button" type="button" id="socialPollToggle" title="Ajouter un sondage">▣ Sondage</button>
                   <button class="social-tool-button is-hidden" type="button" id="socialMediaRemove" title="Retirer le média">× Retirer</button>
                 </div>
                 <button class="button primary" type="submit" id="socialPostSubmit">Publier</button>
+              </div>
+              <div class="social-poll-editor" id="socialPollEditor" hidden>
+                <input id="socialPollQuestion" maxlength="160" placeholder="Question du sondage..." />
+                <div class="social-poll-options" id="socialPollOptions">
+                  <input class="social-poll-option" maxlength="80" placeholder="Choix 1" />
+                  <input class="social-poll-option" maxlength="80" placeholder="Choix 2" />
+                </div>
+                <button class="social-tool-button" type="button" id="socialPollAddOption">＋ Ajouter un choix</button>
               </div>
               <p class="social-composer-status" id="socialComposerStatus"></p>
             </form>
@@ -336,6 +345,13 @@
             <div class="social-feed-heading">
               <div>
                 <h2>Pour toi</h2>
+              </div>
+              <div class="social-feed-controls">
+                <label class="social-search-field">
+                  <span class="sr-only">Rechercher dans le Social</span>
+                  <input id="socialSearchInput" type="search" placeholder="Rechercher..." autocomplete="off" />
+                </label>
+                <button class="social-filter-button" type="button" id="socialFavoritesToggle" aria-pressed="false">☆ Favoris</button>
               </div>
             </div>
             <div class="social-feed" id="socialFeed"></div>

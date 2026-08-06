@@ -308,6 +308,13 @@ const socialNotificationsBadge = document.querySelector("#socialNotificationsBad
 const socialNotificationsPanel = document.querySelector("#socialNotificationsPanel");
 const socialNotificationsList = document.querySelector("#socialNotificationsList");
 const socialNotificationsRead = document.querySelector("#socialNotificationsRead");
+const socialSearchInput = document.querySelector("#socialSearchInput");
+const socialFavoritesToggle = document.querySelector("#socialFavoritesToggle");
+const socialPollToggle = document.querySelector("#socialPollToggle");
+const socialPollEditor = document.querySelector("#socialPollEditor");
+const socialPollQuestion = document.querySelector("#socialPollQuestion");
+const socialPollOptions = document.querySelector("#socialPollOptions");
+const socialPollAddOption = document.querySelector("#socialPollAddOption");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -441,6 +448,9 @@ let socialCloudinaryWidget = null;
 let socialFeedLoading = false;
 let socialNotifications = [];
 let socialNotificationsLoading = false;
+let socialSearchTerm = "";
+let socialFavoritesOnly = false;
+let socialPollEnabled = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
 let activePlaylistId = "";
@@ -1589,16 +1599,53 @@ function socialSharedTrackMarkup(trackId) {
   `;
 }
 
-function socialCommentMarkup(comment) {
+function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
+  return comments
+    .filter((comment) => (comment.parentId || "") === parentId)
+    .map((comment) => {
+      const replies = socialCommentThreadMarkup(comments, postId, comment.id, Math.min(depth + 1, 4));
+      const replyFormId = `social-reply-${comment.id}`;
+      return `
+        <article class="social-comment" style="--comment-depth:${Math.min(depth, 4)}">
+          <img src="${socialAuthorAvatar(comment.avatarUrl)}" alt="" loading="lazy" />
+          <div class="social-comment-content">
+            <strong>${escapeHtml(comment.displayName || comment.username)}</strong>
+            <small>@${escapeHtml(comment.username)} · ${escapeHtml(socialDateLabel(comment.createdAt))}</small>
+            <p>${escapeHtml(comment.body)}</p>
+            <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
+            ${communityUser ? `<form class="social-comment-form social-reply-form is-hidden" id="${escapeHtml(replyFormId)}" data-social-comment-form="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}">
+              <input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." aria-label="Réponse" />
+              <button class="icon-button" type="submit" aria-label="Publier la réponse" title="Publier">➜</button>
+            </form>` : ""}
+            ${replies ? `<div class="social-comment-replies">${replies}</div>` : ""}
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+function socialPollMarkup(post) {
+  if (!post?.poll) {
+    return "";
+  }
+  const total = post.poll.options.reduce((sum, option) => sum + Number(option.count || 0), 0);
+  const hasVoted = Number.isInteger(post.poll.choice);
   return `
-    <article class="social-comment">
-      <img src="${socialAuthorAvatar(comment.avatarUrl)}" alt="" loading="lazy" />
-      <div>
-        <strong>${escapeHtml(comment.displayName || comment.username)}</strong>
-        <small>@${escapeHtml(comment.username)} · ${escapeHtml(socialDateLabel(comment.createdAt))}</small>
-        <p>${escapeHtml(comment.body)}</p>
+    <section class="social-poll" aria-label="Sondage">
+      <strong>${escapeHtml(post.poll.question)}</strong>
+      <div class="social-poll-votes">
+        ${post.poll.options.map((option, index) => {
+          const count = Number(option.count || 0);
+          const percentage = total ? Math.round((count / total) * 100) : 0;
+          return `<button class="social-poll-option ${post.poll.choice === index ? "is-selected" : ""}" type="button" data-social-poll-vote="${escapeHtml(post.id)}" data-social-poll-option="${index}" ${hasVoted ? "disabled" : ""}>
+            <span><b>${escapeHtml(option.label)}</b><small>${count} · ${percentage}%</small></span>
+            <i style="width:${percentage}%"></i>
+          </button>`;
+        }).join("")}
       </div>
-    </article>
+      <small class="social-poll-total">${total} vote${total > 1 ? "s" : ""}</small>
+    </section>
   `;
 }
 
@@ -1617,10 +1664,10 @@ function socialPostMarkup(post) {
     ? `<p class="social-repost-label">↻ ${escapeHtml(post.displayName || post.author)} a retweeté</p>`
     : "";
   const comments = sourceComments.length
-    ? sourceComments.map(socialCommentMarkup).join("")
+    ? socialCommentThreadMarkup(sourceComments, sourceId)
     : `<p class="social-comments-empty">Aucun commentaire pour le moment.</p>`;
   const commentComposer = communityUser
-    ? `<form class="social-comment-form" data-social-comment-form="${escapeHtml(sourceId)}">
+    ? `<form class="social-comment-form" data-social-comment-form="${escapeHtml(sourceId)}" data-parent-comment-id="">
         <input name="body" maxlength="500" placeholder="Ajouter un commentaire..." aria-label="Commentaire" />
         <button class="icon-button" type="submit" aria-label="Publier le commentaire" title="Publier">➜</button>
       </form>`
@@ -1636,16 +1683,21 @@ function socialPostMarkup(post) {
         <div class="social-post-meta">
           <button type="button" data-community-profile-id="${escapeHtml(source.authorId)}">${escapeHtml(authorName)}</button>
           <span>@${escapeHtml(source.author)} · ${escapeHtml(socialDateLabel(source.createdAt))}</span>
+          ${source.bio ? `<small class="social-post-bio">${escapeHtml(source.bio)}</small>` : ""}
         </div>
         ${ownPost ? `<button class="icon-button social-post-delete" type="button" data-social-delete="${escapeHtml(post.id)}" aria-label="Supprimer le post" title="Supprimer">×</button>` : ""}
       </div>
       ${source.body ? `<p class="social-post-body">${escapeHtml(source.body)}</p>` : ""}
       ${socialMediaMarkup(source)}
       ${socialSharedTrackMarkup(source.sharedTrackId)}
+      ${socialPollMarkup(source)}
       <div class="social-post-actions" aria-label="Actions du post">
         <button class="social-post-action ${source.liked ? "is-active" : ""}" type="button" data-social-like="${escapeHtml(sourceId)}" aria-label="${source.liked ? "Retirer le like" : "Liker"}">♡ <span>${sourceLikeCount}</span></button>
         <button class="social-post-action ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}">↻ <span>${sourceRepostCount}</span></button>
+        <button class="social-post-action social-reaction-keur ${source.reaction === "keur" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="keur" aria-label="Réagir keur keur">♥ <span>${Number(source.reactionKeurCount || 0)}</span></button>
+        <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouinouin">☹ <span>${Number(source.reactionOuinouinCount || 0)}</span></button>
         <button class="social-post-action" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires">▢ <span>${sourceComments.length}</span></button>
+        <button class="social-post-action social-bookmark ${source.bookmarked ? "is-active" : ""}" type="button" data-social-bookmark="${escapeHtml(sourceId)}" aria-label="${source.bookmarked ? "Retirer des favoris" : "Ajouter aux favoris"}">${source.bookmarked ? "★" : "☆"}</button>
       </div>
       <details class="social-comments">
         <summary>Commentaires</summary>
@@ -1660,9 +1712,26 @@ function renderSocialFeed() {
   if (!socialFeed) {
     return;
   }
-  socialFeed.innerHTML = socialPosts.length
-    ? socialPosts.map(socialPostMarkup).join("")
-    : `<div class="social-empty-state"><strong>Le fil est encore silencieux.</strong><span>Publie le premier message de la kommu.</span></div>`;
+  const query = socialSearchTerm.trim().toLocaleLowerCase();
+  const visiblePosts = socialPosts.filter((post) => {
+    const source = post.isRepost ? post.original : post;
+    const searchable = [
+      post.body,
+      post.author,
+      post.displayName,
+      post.bio,
+      source?.body,
+      source?.author,
+      source?.displayName,
+      source?.bio,
+      source?.poll?.question,
+      ...(source?.poll?.options || []).map((option) => option.label),
+    ].filter(Boolean).join(" ").toLocaleLowerCase();
+    return (!query || searchable.includes(query)) && (!socialFavoritesOnly || Boolean(source?.bookmarked));
+  });
+  socialFeed.innerHTML = visiblePosts.length
+    ? visiblePosts.map(socialPostMarkup).join("")
+    : `<div class="social-empty-state"><strong>${socialFavoritesOnly ? "Aucun favori pour le moment." : query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${socialFavoritesOnly ? "Ajoute des posts à tes favoris pour les retrouver ici." : query ? "Essaie un autre pseudo ou mot-clé." : "Publie le premier message de la kommu."}</span></div>`;
 }
 
 function updateSocialComposerUi() {
@@ -1691,6 +1760,12 @@ function socialNotificationText(notification) {
   }
   if (notification.type === "repost") {
     return `${actor} a retweeté ton post.`;
+  }
+  if (notification.type === "reaction-keur") {
+    return `${actor} a réagi keur keur à ton post.`;
+  }
+  if (notification.type === "reaction-ouinouin") {
+    return `${actor} a réagi ouinouin à ton post.`;
   }
   return `${actor} a interagi avec ton post.`;
 }
@@ -1774,6 +1849,7 @@ async function toggleSocialNotifications() {
 function resetSocialComposer() {
   socialMediaAsset = null;
   socialSharedTrackId = "";
+  socialPollEnabled = false;
   if (socialComposer) {
     socialComposer.reset();
   }
@@ -1785,6 +1861,40 @@ function resetSocialComposer() {
     socialMediaPreview.hidden = true;
   }
   socialMediaRemove?.classList.add("is-hidden");
+  socialPollEditor?.setAttribute("hidden", "");
+  socialPollToggle?.classList.remove("is-active");
+  if (socialPollOptions) {
+    socialPollOptions.innerHTML = `
+      <input class="social-poll-option" maxlength="80" placeholder="Choix 1" />
+      <input class="social-poll-option" maxlength="80" placeholder="Choix 2" />
+    `;
+  }
+}
+
+function toggleSocialPollEditor() {
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  socialPollEnabled = !socialPollEnabled;
+  if (socialPollEditor) {
+    socialPollEditor.hidden = !socialPollEnabled;
+  }
+  socialPollToggle?.classList.toggle("is-active", socialPollEnabled);
+  if (socialPollEnabled) {
+    socialPollQuestion?.focus();
+  }
+}
+
+function addSocialPollOption() {
+  if (!socialPollOptions || socialPollOptions.querySelectorAll(".social-poll-option").length >= 4) {
+    return;
+  }
+  const input = document.createElement("input");
+  input.className = "social-poll-option";
+  input.maxLength = 80;
+  input.placeholder = `Choix ${socialPollOptions.children.length + 1}`;
+  socialPollOptions.append(input);
 }
 
 async function loadSocialFeed() {
@@ -1819,7 +1929,7 @@ async function submitSocialPost(event) {
     return;
   }
   const body = socialPostBody?.value.trim() || "";
-  if (!body && !socialMediaAsset && !socialSharedTrackId) {
+  if (!body && !socialMediaAsset && !socialSharedTrackId && !socialPollEnabled) {
     if (socialComposerStatus) {
       socialComposerStatus.textContent = "Ajoute un message, un média ou un titre.";
     }
@@ -1837,6 +1947,12 @@ async function submitSocialPost(event) {
       mediaType: socialMediaAsset?.resourceType || "",
       mediaPublicId: socialMediaAsset?.publicId || "",
       sharedTrackId: socialSharedTrackId,
+      poll: socialPollEnabled ? {
+        question: socialPollQuestion?.value.trim() || "",
+        options: [...(socialPollOptions?.querySelectorAll(".social-poll-option") || [])]
+          .map((input) => input.value.trim())
+          .filter(Boolean),
+      } : null,
     });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
     resetSocialComposer();
@@ -1853,13 +1969,13 @@ async function submitSocialPost(event) {
   }
 }
 
-async function toggleSocialPostAction(action, postId) {
+async function toggleSocialPostAction(action, postId, payload = {}) {
   if (!communityUser) {
     openAccountAuth("login");
     return;
   }
   try {
-    const data = await communityApi({ action, postId });
+    const data = await communityApi({ action, postId, ...payload });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
     renderSocialFeed();
   } catch (error) {
@@ -1882,7 +1998,12 @@ async function submitSocialComment(form) {
     submitButton.disabled = true;
   }
   try {
-    const data = await communityApi({ action: "add-post-comment", postId: form.dataset.socialCommentForm, body });
+    const data = await communityApi({
+      action: "add-post-comment",
+      postId: form.dataset.socialCommentForm,
+      body,
+      parentCommentId: form.dataset.parentCommentId || "",
+    });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
     renderSocialFeed();
   } catch (error) {
@@ -4956,6 +5077,18 @@ socialMediaRemove?.addEventListener("click", () => {
   }
 });
 socialShareCurrent?.addEventListener("click", shareCurrentTrackToSocial);
+socialPollToggle?.addEventListener("click", toggleSocialPollEditor);
+socialPollAddOption?.addEventListener("click", addSocialPollOption);
+socialSearchInput?.addEventListener("input", () => {
+  socialSearchTerm = socialSearchInput.value;
+  renderSocialFeed();
+});
+socialFavoritesToggle?.addEventListener("click", () => {
+  socialFavoritesOnly = !socialFavoritesOnly;
+  socialFavoritesToggle.setAttribute("aria-pressed", String(socialFavoritesOnly));
+  socialFavoritesToggle.classList.toggle("is-active", socialFavoritesOnly);
+  renderSocialFeed();
+});
 socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
 socialRefresh?.addEventListener("click", loadSocialFeed);
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
@@ -5178,6 +5311,42 @@ document.addEventListener("click", (event) => {
   const socialRepostButton = event.target.closest("[data-social-repost]");
   if (socialRepostButton) {
     toggleSocialPostAction("toggle-post-repost", socialRepostButton.dataset.socialRepost);
+    return;
+  }
+
+  const socialReactionButton = event.target.closest("[data-social-reaction]");
+  if (socialReactionButton) {
+    toggleSocialPostAction("toggle-post-reaction", socialReactionButton.dataset.socialReaction, {
+      reaction: socialReactionButton.dataset.socialReactionType,
+    });
+    return;
+  }
+
+  const socialBookmarkButton = event.target.closest("[data-social-bookmark]");
+  if (socialBookmarkButton) {
+    toggleSocialPostAction("toggle-post-bookmark", socialBookmarkButton.dataset.socialBookmark);
+    return;
+  }
+
+  const socialPollButton = event.target.closest("[data-social-poll-vote]");
+  if (socialPollButton) {
+    toggleSocialPostAction("vote-poll", socialPollButton.dataset.socialPollVote, {
+      optionIndex: Number(socialPollButton.dataset.socialPollOption),
+    });
+    return;
+  }
+
+  const socialReplyButton = event.target.closest("[data-social-reply-comment]");
+  if (socialReplyButton) {
+    if (!communityUser) {
+      openAccountAuth("login");
+      return;
+    }
+    const replyForm = document.getElementById(socialReplyButton.dataset.socialReplyForm);
+    replyForm?.classList.toggle("is-hidden");
+    if (!replyForm?.classList.contains("is-hidden")) {
+      replyForm.querySelector("input")?.focus();
+    }
     return;
   }
 

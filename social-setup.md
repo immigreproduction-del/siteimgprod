@@ -4,6 +4,7 @@
 
 Dans la base D1 liée au site, exécuter le contenu de `community-social-feed.sql`.
 Puis exécuter `community-notifications.sql` pour activer les alertes de likes, commentaires et retweets.
+Enfin, exécuter `community-social-v2.sql` pour activer les réactions keur/ouinouin, les favoris, les sondages et les réponses en fil.
 
 ## Cloudinary
 
