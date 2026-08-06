@@ -2351,7 +2351,9 @@ function updateCommunityAccountUi() {
     accountMemberView.hidden = !communityUser;
   }
   if (accountNavButton) {
-    accountNavButton.textContent = communityUser ? "Mon espace" : "Konnection";
+    accountNavButton.textContent = communityUser ? `@${communityUser.username}` : "Konnection";
+    accountNavButton.classList.toggle("is-authenticated", Boolean(communityUser));
+    accountNavButton.setAttribute("aria-label", communityUser ? "Ouvrir mon espace" : "Se konnecter");
   }
   if (accountPageTitle) {
     accountPageTitle.textContent = communityUser ? "Mon espace" : "Espace personnel";

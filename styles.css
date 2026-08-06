@@ -5317,6 +5317,79 @@ body:has(.daily-vote-modal:not([hidden])) {
   }
 }
 
+/* Keep Social close to a real timeline: one calm column, no hero block. */
+.social-topbar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+
+.social-topbar strong {
+  font-size: 1.08rem;
+}
+
+.social-topbar span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.social-topbar .icon-button {
+  margin-left: auto;
+}
+
+.social-composer-card,
+.social-feed-panel {
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.social-composer-card {
+  margin-bottom: 0;
+  padding: 22px 4px;
+  border-top: 0;
+  border-right: 0;
+  border-left: 0;
+}
+
+.social-feed-panel {
+  margin-bottom: 0;
+  padding: 18px 4px 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.social-feed-heading {
+  padding: 0 0 14px;
+}
+
+.social-feed-heading h2 {
+  font-size: 1rem;
+}
+
+.social-post {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+@media (max-width: 640px) {
+  .social-shell {
+    padding-top: 10px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .social-composer-card,
+  .social-feed-panel {
+    padding-right: 0;
+    padding-left: 0;
+  }
+}
+
 .account-welcome-modal {
   position: fixed;
   z-index: 180;
@@ -6126,7 +6199,10 @@ html.is-ios .global-player-queue {
 
 /* Social feed */
 .social-shell {
-  width: min(100%, 980px);
+  width: min(100%, 780px);
+  margin: 0 auto;
+  padding-top: 24px;
+  padding-bottom: 140px;
 }
 
 .social-page-heading {
