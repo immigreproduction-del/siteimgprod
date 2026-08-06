@@ -511,6 +511,7 @@ button:disabled {
   font-size: 0.86rem;
   font-weight: 900;
   min-width: 0;
+  justify-self: center;
   text-transform: uppercase;
 }
 
