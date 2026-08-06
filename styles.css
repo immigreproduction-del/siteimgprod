@@ -6688,6 +6688,81 @@ html.is-ios .global-player-queue {
   outline-offset: 2px;
 }
 
+.social-mention-menu {
+  position: relative;
+  z-index: 8;
+  display: grid;
+  gap: 3px;
+  max-height: 260px;
+  margin: -5px 0 12px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.2);
+}
+
+.social-mention-menu[hidden] {
+  display: none;
+}
+
+.social-mention-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.social-mention-option:hover,
+.social-mention-option.is-selected {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+.social-mention-option img {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.social-mention-option span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.social-mention-option strong,
+.social-mention-option small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.social-mention-option strong {
+  font-size: 0.82rem;
+}
+
+.social-mention-option small,
+.social-mention-empty {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.social-mention-empty {
+  margin: 0;
+  padding: 8px 9px;
+}
+
 .social-compose-tools {
   display: flex;
   flex-wrap: wrap;
@@ -7137,6 +7212,20 @@ html.is-ios .global-player-queue {
 
 .social-comment strong {
   color: var(--text);
+}
+
+.social-comment-profile {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.social-comment-profile:hover {
+  color: var(--accent);
 }
 
 .social-comment small {

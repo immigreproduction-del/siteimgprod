@@ -567,6 +567,25 @@ async function createNotification(db, { recipientId, actorId, type, postId = "",
   ).run();
 }
 
+function mentionedUsernames(text) {
+  const mentions = new Set();
+  for (const match of String(text || "").matchAll(/(?:^|\s)@([\p{L}\p{N}_.-]{3,24})/gu)) {
+    mentions.add(match[1]);
+  }
+  return [...mentions].slice(0, 12);
+}
+
+async function notifyMentionedUsers(db, { text, actorId, postId = "", commentId = "" }) {
+  for (const username of mentionedUsernames(text)) {
+    const member = await db.prepare("SELECT id FROM community_users WHERE LOWER(username) = LOWER(?)")
+      .bind(username)
+      .first();
+    if (member) {
+      await createNotification(db, { recipientId: member.id, actorId, type: "mention", postId, commentId });
+    }
+  }
+}
+
 export async function onRequestGet({ request, env }) {
   const databaseError = requireDatabase(env);
   if (databaseError) {
@@ -599,6 +618,25 @@ export async function onRequestGet({ request, env }) {
         .first();
     }
     return profile ? json({ profile: userPayload(profile), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id) }) : json({ error: "Profil introuvable." }, 404);
+  }
+
+  if (view === "members") {
+    const search = String(new URL(request.url).searchParams.get("search") || "").trim().slice(0, 24);
+    const prefix = `${search}%`;
+    const result = await env.IMMIGRE_DB.prepare(`
+      SELECT id, username, display_name, avatar_url
+      FROM community_users
+      WHERE username LIKE ? COLLATE NOCASE
+         OR COALESCE(display_name, '') LIKE ? COLLATE NOCASE
+      ORDER BY username COLLATE NOCASE ASC
+      LIMIT 8
+    `).bind(prefix, prefix).all();
+    return json({ members: (result.results || []).map((member) => ({
+      id: member.id,
+      username: member.username,
+      displayName: member.display_name || member.username,
+      avatarUrl: member.avatar_url || "",
+    })) });
   }
 
   if (view === "wrapped") {
@@ -904,11 +942,13 @@ export async function onRequestPost({ request, env }) {
     }
     try {
       const now = new Date().toISOString();
+      const postId = crypto.randomUUID();
       await db.prepare(`
         INSERT INTO community_posts
           (id, user_id, body, media_url, media_type, media_public_id, shared_track_id, poll_question, poll_options_json, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).bind(crypto.randomUUID(), user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, hasPoll ? pollQuestion : null, hasPoll ? JSON.stringify(pollOptions) : null, now, now).run();
+      `).bind(postId, user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, hasPoll ? pollQuestion : null, hasPoll ? JSON.stringify(pollOptions) : null, now, now).run();
+      await notifyMentionedUsers(db, { text: postBody, actorId: user.id, postId });
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) }, 201);
     } catch (error) {
       if (/community_post|community_notifications|poll_question|no such column|no such table/i.test(String(error?.message || error))) {
@@ -1003,6 +1043,7 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at, parent_comment_id) VALUES (?, ?, ?, ?, ?, ?)")
         .bind(commentId, postId, user.id, commentBody, new Date().toISOString(), parentCommentId || null).run();
       await createNotification(db, { recipientId: post.user_id, actorId: user.id, type: "comment", postId, commentId });
+      await notifyMentionedUsers(db, { text: commentBody, actorId: user.id, postId, commentId });
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
       if (/community_post|community_notifications|no such table/i.test(String(error?.message || error))) {

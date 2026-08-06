@@ -321,6 +321,7 @@ const socialPollEditor = document.querySelector("#socialPollEditor");
 const socialPollQuestion = document.querySelector("#socialPollQuestion");
 const socialPollOptions = document.querySelector("#socialPollOptions");
 const socialPollAddOption = document.querySelector("#socialPollAddOption");
+const socialMentionMenu = document.querySelector("#socialMentionMenu");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -460,6 +461,11 @@ let socialNotificationToastTimer = null;
 let socialSearchTerm = "";
 let socialFavoritesOnly = false;
 let socialPollEnabled = false;
+let socialMentionContext = null;
+let socialMentionMembers = [];
+let socialMentionRequestId = 0;
+let socialMentionSelectedIndex = 0;
+let socialMentionDebounceTimer = null;
 let musicSurfaceRendered = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
@@ -1585,6 +1591,115 @@ function socialAuthorAvatar(avatarUrl) {
   return escapeHtml(avatarUrl || communityDefaultCover);
 }
 
+function closeSocialMentionMenu() {
+  socialMentionContext = null;
+  socialMentionMembers = [];
+  socialMentionSelectedIndex = 0;
+  if (socialMentionMenu) {
+    socialMentionMenu.hidden = true;
+    socialMentionMenu.innerHTML = "";
+  }
+}
+
+function scheduleSocialMentionSuggestions() {
+  if (socialMentionDebounceTimer) {
+    window.clearTimeout(socialMentionDebounceTimer);
+  }
+  socialMentionDebounceTimer = window.setTimeout(() => {
+    socialMentionDebounceTimer = null;
+    void updateSocialMentionSuggestions();
+  }, 90);
+}
+
+function socialMentionContextFromCaret() {
+  if (!socialPostBody) {
+    return null;
+  }
+  const caret = socialPostBody.selectionStart ?? socialPostBody.value.length;
+  const beforeCaret = socialPostBody.value.slice(0, caret);
+  const match = beforeCaret.match(/(?:^|\s)@([\p{L}\p{N}_.-]*)$/u);
+  if (!match) {
+    return null;
+  }
+  return {
+    start: caret - match[1].length - 1,
+    end: caret,
+    query: match[1],
+  };
+}
+
+function renderSocialMentionMenu() {
+  if (!socialMentionMenu) {
+    return;
+  }
+  socialMentionMenu.innerHTML = socialMentionMembers.length
+    ? socialMentionMembers.map((member, index) => `
+        <button class="social-mention-option ${index === socialMentionSelectedIndex ? "is-selected" : ""}" type="button" role="option" aria-selected="${index === socialMentionSelectedIndex}" data-social-mention-select="${escapeHtml(member.username)}">
+          <img src="${socialAuthorAvatar(member.avatarUrl)}" alt="" loading="lazy" />
+          <span><strong>@${escapeHtml(member.username)}</strong><small>${escapeHtml(member.displayName)}</small></span>
+        </button>
+      `).join("")
+    : `<p class="social-mention-empty">Aucun membre trouvé.</p>`;
+  socialMentionMenu.hidden = false;
+}
+
+async function updateSocialMentionSuggestions() {
+  const context = socialMentionContextFromCaret();
+  if (!context) {
+    closeSocialMentionMenu();
+    return;
+  }
+  socialMentionContext = context;
+  const requestId = ++socialMentionRequestId;
+  try {
+    const data = await communityApi(null, `?view=members&search=${encodeURIComponent(context.query)}`);
+    if (requestId !== socialMentionRequestId || !socialMentionContext) {
+      return;
+    }
+    socialMentionMembers = Array.isArray(data.members) ? data.members : [];
+    socialMentionSelectedIndex = 0;
+    renderSocialMentionMenu();
+  } catch {
+    closeSocialMentionMenu();
+  }
+}
+
+function selectSocialMention(username) {
+  if (!socialPostBody || !socialMentionContext) {
+    return;
+  }
+  const { start, end } = socialMentionContext;
+  const value = socialPostBody.value;
+  const insertion = `@${username} `;
+  socialPostBody.value = `${value.slice(0, start)}${insertion}${value.slice(end)}`;
+  const nextCaret = start + insertion.length;
+  socialPostBody.setSelectionRange(nextCaret, nextCaret);
+  socialPostBody.focus();
+  socialPostBody.dispatchEvent(new Event("input", { bubbles: true }));
+  closeSocialMentionMenu();
+}
+
+function handleSocialMentionKeydown(event) {
+  if (!socialMentionMenu || socialMentionMenu.hidden || !socialMentionMembers.length) {
+    return;
+  }
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    socialMentionSelectedIndex = (socialMentionSelectedIndex + 1) % socialMentionMembers.length;
+    renderSocialMentionMenu();
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    socialMentionSelectedIndex = (socialMentionSelectedIndex - 1 + socialMentionMembers.length) % socialMentionMembers.length;
+    renderSocialMentionMenu();
+  } else if (event.key === "Enter" || event.key === "Tab") {
+    event.preventDefault();
+    selectSocialMention(socialMentionMembers[socialMentionSelectedIndex]?.username || "");
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    closeSocialMentionMenu();
+  }
+}
+
 function socialMediaMarkup(post) {
   if (!post?.mediaUrl) {
     return "";
@@ -1620,7 +1735,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
         <article class="social-comment" style="--comment-depth:${Math.min(depth, 4)}">
           <img src="${socialAuthorAvatar(comment.avatarUrl)}" alt="" loading="lazy" />
           <div class="social-comment-content">
-            <strong>${escapeHtml(comment.displayName || comment.username)}</strong>
+            <strong><button class="social-comment-profile" type="button" data-community-profile-id="${escapeHtml(comment.userId)}">${escapeHtml(comment.displayName || comment.username)}</button></strong>
             <small>@${escapeHtml(comment.username)} · ${escapeHtml(socialDateLabel(comment.createdAt))}</small>
             <p>${escapeHtml(comment.body)}</p>
             <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
@@ -1777,6 +1892,9 @@ function socialNotificationText(notification) {
   }
   if (notification.type === "reaction-ouinouin") {
     return `${actor} a réagi ouinouin à ton post.`;
+  }
+  if (notification.type === "mention") {
+    return `${actor} t'a mentionné dans un post.`;
   }
   return `${actor} a interagi avec ton post.`;
 }
@@ -5137,7 +5255,10 @@ socialPostBody?.addEventListener("input", () => {
   if (socialComposerCount) {
     socialComposerCount.textContent = `${socialPostBody.value.length} / 700`;
   }
+  scheduleSocialMentionSuggestions();
 });
+socialPostBody?.addEventListener("keydown", handleSocialMentionKeydown);
+socialPostBody?.addEventListener("blur", () => window.setTimeout(closeSocialMentionMenu, 160));
 socialMediaUpload?.addEventListener("click", openSocialMediaUpload);
 socialMediaRemove?.addEventListener("click", () => {
   socialMediaAsset = null;
@@ -5390,6 +5511,12 @@ document.addEventListener("pointerdown", (event) => {
 }, { capture: true, passive: true });
 
 document.addEventListener("click", (event) => {
+  const socialMentionButton = event.target.closest("[data-social-mention-select]");
+  if (socialMentionButton) {
+    selectSocialMention(socialMentionButton.dataset.socialMentionSelect || "");
+    return;
+  }
+
   const socialNotification = event.target.closest("[data-social-notification]");
   if (socialNotification) {
     const notificationId = socialNotification.dataset.socialNotification;
