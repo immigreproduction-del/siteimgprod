@@ -264,7 +264,7 @@
             <span>Le fil de la kommu</span>
             <div class="social-topbar-actions">
               <button class="social-notifications-button" type="button" id="socialNotificationsButton" aria-label="Ouvrir les notifications" aria-expanded="false">
-                <span class="social-notifications-icon" aria-hidden="true">◈</span>
+                <span class="social-notifications-icon" aria-hidden="true"></span>
                 <span>Nouvelles notifications</span>
                 <b id="socialNotificationsBadge" hidden>0</b>
               </button>
@@ -274,8 +274,14 @@
 
           <section class="social-notifications-panel" id="socialNotificationsPanel" hidden aria-label="Notifications">
             <div class="social-notifications-heading">
-              <strong>Notifications</strong>
-              <button class="social-notifications-read" type="button" id="socialNotificationsRead">Tout marquer comme lu</button>
+              <div>
+                <strong>Notifications</strong>
+                <small id="socialNotificationsSummary">Tout est lu</small>
+              </div>
+              <div class="social-notifications-heading-actions">
+                <button class="social-notifications-read" type="button" id="socialNotificationsRead">Tout marquer comme lu</button>
+                <button class="social-notifications-close" type="button" id="socialNotificationsClose" aria-label="Fermer les notifications" title="Fermer">×</button>
+              </div>
             </div>
             <div class="social-notifications-list" id="socialNotificationsList"></div>
           </section>

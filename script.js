@@ -307,7 +307,9 @@ const socialNotificationsButton = document.querySelector("#socialNotificationsBu
 const socialNotificationsBadge = document.querySelector("#socialNotificationsBadge");
 const socialNotificationsPanel = document.querySelector("#socialNotificationsPanel");
 const socialNotificationsList = document.querySelector("#socialNotificationsList");
+const socialNotificationsSummary = document.querySelector("#socialNotificationsSummary");
 const socialNotificationsRead = document.querySelector("#socialNotificationsRead");
+const socialNotificationsClose = document.querySelector("#socialNotificationsClose");
 const socialNotificationToast = document.querySelector("#socialNotificationToast");
 const socialNotificationToastOpen = document.querySelector("#socialNotificationToastOpen");
 const socialNotificationToastClose = document.querySelector("#socialNotificationToastClose");
@@ -2008,6 +2010,8 @@ function updateSocialComposerUi() {
   }
   if (!isMember && socialNotificationsPanel) {
     socialNotificationsPanel.hidden = true;
+    socialNotificationsPanel.classList.remove("is-open");
+    socialNotificationsButton?.classList.remove("is-open");
     socialNotificationsButton?.setAttribute("aria-expanded", "false");
   }
 }
@@ -2033,6 +2037,16 @@ function socialNotificationText(notification) {
     return `${actor} t'a mentionné dans un post.`;
   }
   return `${actor} a interagi avec ton post.`;
+}
+
+function socialNotificationIcon(type) {
+  if (type === "like") return "♥";
+  if (type === "comment") return "…";
+  if (type === "repost") return "↻";
+  if (type === "reaction-keur") return "K";
+  if (type === "reaction-ouinouin") return "O";
+  if (type === "mention") return "@";
+  return "·";
 }
 
 function hideSocialNotificationToast() {
@@ -2076,6 +2090,10 @@ function updateSocialNotificationsBadge(unreadCount = 0) {
   socialNotificationsBadge.hidden = count === 0;
   socialNotificationsBadge.textContent = count > 99 ? "99+" : String(count);
   socialNotificationsButton?.classList.toggle("has-unread", count > 0);
+  socialNotificationsButton?.setAttribute("aria-label", count > 0 ? `${count} notification${count > 1 ? "s" : ""} non lue${count > 1 ? "s" : ""}` : "Ouvrir les notifications");
+  if (socialNotificationsSummary) {
+    socialNotificationsSummary.textContent = count > 0 ? `${count} non lue${count > 1 ? "s" : ""}` : "Tout est lu";
+  }
 }
 
 function renderSocialNotifications() {
@@ -2085,12 +2103,13 @@ function renderSocialNotifications() {
   socialNotificationsList.innerHTML = socialNotifications.length
     ? socialNotifications.map((notification) => `
         <button class="social-notification ${notification.readAt ? "" : "is-unread"}" type="button" data-social-notification="${escapeHtml(notification.id)}" data-social-notification-post="${escapeHtml(notification.postId)}">
+          <span class="social-notification-mark" aria-hidden="true">${socialNotificationIcon(notification.type)}</span>
           <img src="${socialAuthorAvatar(notification.actorAvatarUrl)}" alt="" loading="lazy" />
-          <span><strong>${escapeHtml(socialNotificationText(notification))}</strong><small>${escapeHtml(socialDateLabel(notification.createdAt))}</small></span>
-          ${notification.postBody ? `<em>${escapeHtml(notification.postBody.slice(0, 60))}</em>` : ""}
+          <span><strong>${escapeHtml(notification.actorDisplayName || notification.actorUsername || "Quelqu'un")}</strong><small>${escapeHtml(socialNotificationText(notification))}</small><time>${escapeHtml(socialDateLabel(notification.createdAt))}</time></span>
+          ${notification.postBody ? `<em>“${escapeHtml(notification.postBody.slice(0, 60))}${notification.postBody.length > 60 ? "…" : "”"}</em>` : ""}
         </button>
       `).join("")
-    : `<p class="social-notifications-empty">Aucune notification pour le moment.</p>`;
+    : `<div class="social-notifications-empty"><strong>Tout est calme.</strong><span>Les interactions de la kommu apparaitront ici.</span></div>`;
 }
 
 async function loadSocialNotifications({ notify = false } = {}) {
@@ -2144,6 +2163,8 @@ async function toggleSocialNotifications() {
   }
   const isOpen = !socialNotificationsPanel.hidden;
   socialNotificationsPanel.hidden = isOpen;
+  socialNotificationsPanel.classList.toggle("is-open", !isOpen);
+  socialNotificationsButton.classList.toggle("is-open", !isOpen);
   socialNotificationsButton.setAttribute("aria-expanded", String(!isOpen));
   if (isOpen) {
     return;
@@ -2152,6 +2173,16 @@ async function toggleSocialNotifications() {
   if (socialNotifications.some((notification) => !notification.readAt)) {
     await markSocialNotificationsRead();
   }
+}
+
+function closeSocialNotifications() {
+  if (!socialNotificationsPanel || !socialNotificationsButton) {
+    return;
+  }
+  socialNotificationsPanel.hidden = true;
+  socialNotificationsPanel.classList.remove("is-open");
+  socialNotificationsButton.classList.remove("is-open");
+  socialNotificationsButton.setAttribute("aria-expanded", "false");
 }
 
 function resetSocialComposer() {
@@ -5424,6 +5455,7 @@ socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
 socialRefresh?.addEventListener("click", loadSocialFeed);
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
 socialNotificationsRead?.addEventListener("click", () => markSocialNotificationsRead());
+socialNotificationsClose?.addEventListener("click", closeSocialNotifications);
 socialNotificationToastClose?.addEventListener("click", hideSocialNotificationToast);
 socialNotificationToastOpen?.addEventListener("click", () => {
   const postId = socialNotificationToast?.dataset.postId || "";
@@ -5431,6 +5463,7 @@ socialNotificationToastOpen?.addEventListener("click", () => {
   setPage("social");
   if (socialNotificationsPanel) {
     socialNotificationsPanel.hidden = false;
+    socialNotificationsPanel.classList.add("is-open");
     socialNotificationsButton?.setAttribute("aria-expanded", "true");
   }
   if (postId) {
