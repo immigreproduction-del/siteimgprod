@@ -1652,11 +1652,14 @@ function renderSocialFeed() {
 }
 
 function updateSocialComposerUi() {
+  const isMember = Boolean(communityUser?.id);
   if (socialComposer) {
-    socialComposer.hidden = !communityUser;
+    socialComposer.hidden = !isMember;
+    socialComposer.classList.toggle("is-hidden", !isMember);
   }
   if (socialComposerGuest) {
-    socialComposerGuest.hidden = Boolean(communityUser);
+    socialComposerGuest.hidden = isMember;
+    socialComposerGuest.classList.toggle("is-hidden", isMember);
   }
 }
 
@@ -1685,8 +1688,8 @@ async function loadSocialFeed() {
   try {
     const data = await communityApi(null, "?view=social-feed");
     socialPosts = Array.isArray(data.posts) ? data.posts : [];
-    if (data.user && !communityUser) {
-      communityUser = data.user;
+    if (Object.prototype.hasOwnProperty.call(data, "user")) {
+      communityUser = data.user || null;
       updateCommunityAccountUi();
     }
     updateSocialComposerUi();

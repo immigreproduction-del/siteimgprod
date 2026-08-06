@@ -6241,6 +6241,13 @@ html.is-ios .global-player-queue {
   text-align: center;
 }
 
+.social-composer-guest[hidden],
+.social-composer-guest.is-hidden,
+.social-composer[hidden],
+.social-composer.is-hidden {
+  display: none !important;
+}
+
 .social-composer-guest h2,
 .social-composer-heading h2 {
   margin: 0;
