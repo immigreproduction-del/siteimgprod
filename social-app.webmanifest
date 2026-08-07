@@ -2,7 +2,7 @@
   "name": "Immigré Social",
   "short_name": "Immigré Social",
   "description": "Le fil public de la kommunauté Immigré Production.",
-  "start_url": "/social-app/index.html",
+  "start_url": "/social-app/",
   "scope": "/social-app/",
   "display": "standalone",
   "background_color": "#101114",
