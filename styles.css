@@ -6245,6 +6245,22 @@ body[data-page="social"] .site-header {
   letter-spacing: 0.08em;
 }
 
+.account-modal-social-note {
+  max-width: 440px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--orange) 55%, var(--line));
+  border-radius: 8px;
+  padding: 11px 13px;
+  background: color-mix(in srgb, var(--orange) 8%, transparent);
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.account-modal-social-note strong {
+  color: var(--orange);
+}
+
 .account-modal-footnote {
   margin: 0;
   color: var(--orange);
