@@ -1,3 +1,5 @@
+import { pushConfigured, pushPublicKey, sendPushToUser } from "./push.js";
+
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const PASSWORD_ITERATIONS = 100000;
@@ -554,17 +556,22 @@ async function notificationRows(db, userId) {
   };
 }
 
-async function createNotification(db, { recipientId, actorId, type, postId = "", commentId = "" }) {
+async function createNotification(db, env, { recipientId, actorId, type, postId = "", commentId = "" }) {
   if (!recipientId || !actorId || recipientId === actorId) {
     return;
   }
+  const createdAt = new Date().toISOString();
   await db.prepare(`
     INSERT INTO community_notifications
       (id, recipient_user_id, actor_user_id, type, post_id, comment_id, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).bind(
-    crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, new Date().toISOString()
-  ).run();
+  `).bind(crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, createdAt).run();
+  await sendPushToUser(db, env, recipientId, {
+    title: "Immigré Social",
+    body: type === "like" ? "Quelqu’un a aimé ton post." : type === "repost" ? "Quelqu’un a repartagé ton post." : type === "comment" ? "Quelqu’un a répondu à ton post." : type === "reaction-keur" ? "Quelqu’un a réagi keur keur à ton post." : type === "reaction-ouinouin" ? "Quelqu’un a réagi ouin ouin à ton post." : "Quelqu’un t’a mentionné dans Immigré Social.",
+    url: `/social-app/${postId ? `?post=${encodeURIComponent(postId)}` : ""}`,
+    tag: `social-${type}-${postId || commentId || createdAt}`,
+  });
 }
 
 function mentionedUsernames(text) {
@@ -575,13 +582,13 @@ function mentionedUsernames(text) {
   return [...mentions].slice(0, 12);
 }
 
-async function notifyMentionedUsers(db, { text, actorId, postId = "", commentId = "" }) {
+async function notifyMentionedUsers(db, env, { text, actorId, postId = "", commentId = "" }) {
   for (const username of mentionedUsernames(text)) {
     const member = await db.prepare("SELECT id FROM community_users WHERE LOWER(username) = LOWER(?)")
       .bind(username)
       .first();
     if (member) {
-      await createNotification(db, { recipientId: member.id, actorId, type: "mention", postId, commentId });
+      await createNotification(db, env, { recipientId: member.id, actorId, type: "mention", postId, commentId });
     }
   }
 }
@@ -596,6 +603,18 @@ export async function onRequestGet({ request, env }) {
   const user = await currentUser(request, env);
   if (view === "session") {
     return json({ authenticated: Boolean(user), user: userPayload(user) });
+  }
+
+  if (view === "push-config") {
+    let subscribed = false;
+    if (user) {
+      try {
+        subscribed = Boolean(await env.IMMIGRE_DB.prepare("SELECT id FROM community_push_subscriptions WHERE user_id = ? LIMIT 1").bind(user.id).first());
+      } catch (error) {
+        if (!/community_push_subscriptions|no such table/i.test(String(error?.message || error))) throw error;
+      }
+    }
+    return json({ configured: pushConfigured(env), publicKey: pushPublicKey(env), subscribed });
   }
 
   if (view === "mine") {
@@ -807,6 +826,57 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Konnection requise." }, 401);
   }
 
+  if (action === "subscribe-push") {
+    if (!pushConfigured(env)) {
+      return json({ error: "Les notifications push ne sont pas encore configurÃ©es sur le site." }, 503);
+    }
+    const subscription = body.subscription && typeof body.subscription === "object" ? body.subscription : {};
+    const endpoint = String(subscription.endpoint || "").trim().slice(0, 2048);
+    const p256dh = String(subscription.keys?.p256dh || "").trim().slice(0, 200);
+    const auth = String(subscription.keys?.auth || "").trim().slice(0, 100);
+    try {
+      let validKeys = false;
+      try {
+        validKeys = base64UrlToBytes(p256dh).length === 65 && base64UrlToBytes(auth).length === 16;
+      } catch {
+        validKeys = false;
+      }
+      if (!/^https:\/\//i.test(endpoint) || !validKeys) {
+        return json({ error: "Abonnement push invalide." }, 400);
+      }
+      const id = await digest(endpoint);
+      const now = new Date().toISOString();
+      await db.prepare(`
+        INSERT INTO community_push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, user_agent = excluded.user_agent, updated_at = excluded.updated_at
+      `).bind(id, user.id, endpoint, p256dh, auth, String(request.headers.get("User-Agent") || "").slice(0, 300), now, now).run();
+      return json({ ok: true, subscribed: true });
+    } catch (error) {
+      if (/community_push_subscriptions|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "La table des notifications push n'est pas encore configurÃ©e. ExÃ©cute community-push.sql dans D1.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "unsubscribe-push") {
+    const endpoint = String(body.endpoint || "").trim().slice(0, 2048);
+    try {
+      if (endpoint) {
+        await db.prepare("DELETE FROM community_push_subscriptions WHERE user_id = ? AND endpoint = ?").bind(user.id, endpoint).run();
+      } else {
+        await db.prepare("DELETE FROM community_push_subscriptions WHERE user_id = ?").bind(user.id).run();
+      }
+      return json({ ok: true, subscribed: false });
+    } catch (error) {
+      if (/community_push_subscriptions|no such table/i.test(String(error?.message || error))) {
+        return json({ ok: true, subscribed: false });
+      }
+      throw error;
+    }
+  }
+
   if (action === "mark-notifications-read") {
     const notificationId = String(body.notificationId || "").trim().slice(0, 100);
     try {
@@ -853,7 +923,7 @@ export async function onRequestPost({ request, env }) {
         }
         await db.prepare("DELETE FROM community_notifications WHERE recipient_user_id = ? AND actor_user_id = ? AND type LIKE 'reaction-%' AND post_id = ?")
           .bind(post.user_id, user.id, postId).run();
-        await createNotification(db, { recipientId: post.user_id, actorId: user.id, type: `reaction-${reaction}`, postId });
+        await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: `reaction-${reaction}`, postId });
       }
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
@@ -952,7 +1022,7 @@ export async function onRequestPost({ request, env }) {
           (id, user_id, body, media_url, media_type, media_public_id, shared_track_id, poll_question, poll_options_json, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).bind(postId, user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, hasPoll ? pollQuestion : null, hasPoll ? JSON.stringify(pollOptions) : null, now, now).run();
-      await notifyMentionedUsers(db, { text: postBody, actorId: user.id, postId });
+      await notifyMentionedUsers(db, env, { text: postBody, actorId: user.id, postId });
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) }, 201);
     } catch (error) {
       if (/community_post|community_notifications|poll_question|no such column|no such table/i.test(String(error?.message || error))) {
@@ -978,7 +1048,7 @@ export async function onRequestPost({ request, env }) {
       } else {
         await db.prepare("INSERT INTO community_post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)")
           .bind(postId, user.id, new Date().toISOString()).run();
-        await createNotification(db, { recipientId: post.user_id, actorId: user.id, type: "like", postId });
+        await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: "like", postId });
       }
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
@@ -1013,7 +1083,7 @@ export async function onRequestPost({ request, env }) {
         const now = new Date().toISOString();
         await db.prepare("INSERT INTO community_posts (id, user_id, body, created_at, updated_at, repost_of) VALUES (?, ?, '', ?, ?, ?)")
           .bind(crypto.randomUUID(), user.id, now, now, postId).run();
-        await createNotification(db, { recipientId: targetPost.user_id, actorId: user.id, type: "repost", postId });
+        await createNotification(db, env, { recipientId: targetPost.user_id, actorId: user.id, type: "repost", postId });
       }
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
@@ -1046,8 +1116,8 @@ export async function onRequestPost({ request, env }) {
       const commentId = crypto.randomUUID();
       await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at, parent_comment_id) VALUES (?, ?, ?, ?, ?, ?)")
         .bind(commentId, postId, user.id, commentBody, new Date().toISOString(), parentCommentId || null).run();
-      await createNotification(db, { recipientId: post.user_id, actorId: user.id, type: "comment", postId, commentId });
-      await notifyMentionedUsers(db, { text: commentBody, actorId: user.id, postId, commentId });
+      await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: "comment", postId, commentId });
+      await notifyMentionedUsers(db, env, { text: commentBody, actorId: user.id, postId, commentId });
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
       if (/community_post|community_notifications|no such table/i.test(String(error?.message || error))) {

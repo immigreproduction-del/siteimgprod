@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v2";
+const CACHE_NAME = "immigre-social-v3";
 const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
@@ -26,6 +26,36 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
+});
+
+self.addEventListener("push", (event) => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
+    await self.registration.showNotification(payload.title || "Immigré Social", {
+      body: payload.body || "Nouvelle activité dans la kommu.",
+      icon: "/assets/app-icons/social-192.png",
+      badge: "/assets/app-icons/social-192.png",
+      tag: payload.tag || "immigre-social",
+      renotify: true,
+      data: { url: payload.url || "/social-app/" },
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const target = new URL(event.notification.data?.url || "/social-app/", self.location.origin).href;
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = clients.find((client) => client.url.startsWith(self.location.origin + "/social-app"));
+    if (existing) {
+      await existing.focus();
+      if ("navigate" in existing) await existing.navigate(target);
+    } else {
+      await self.clients.openWindow(target);
+    }
+  })());
 });
 
 self.addEventListener("fetch", (event) => {

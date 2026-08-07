@@ -16,6 +16,10 @@
     notificationTimer: null,
     pendingDeletePostId: "",
     profileAvatarData: "",
+    pushSupported: false,
+    pushConfigured: false,
+    pushEnabled: false,
+    vapidPublicKey: "",
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -97,6 +101,86 @@
     } else {
       username.textContent = "@toi";
       composeAvatar.src = avatarUrl();
+    }
+    updatePushButton();
+  }
+
+  function updatePushButton() {
+    const button = $("#appPushToggle");
+    if (!button) return;
+    const visible = Boolean(state.user && state.pushSupported && state.pushConfigured);
+    button.hidden = !visible;
+    button.classList.toggle("is-enabled", state.pushEnabled);
+    button.textContent = "🔔";
+    button.setAttribute("aria-label", state.pushEnabled ? "Désactiver les notifications" : "Activer les notifications");
+    button.title = state.pushEnabled ? "Notifications activées" : "Activer les notifications";
+  }
+
+  function urlBase64ToUint8Array(value) {
+    const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+    return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+  }
+
+  async function loadPushConfig() {
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
+    state.pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && (!isIos || isStandalone);
+    updatePushButton();
+    if (!state.user || !state.pushSupported) return;
+    try {
+      const data = await api(null, "?view=push-config");
+      state.pushConfigured = Boolean(data.configured && data.publicKey);
+      state.vapidPublicKey = data.publicKey || "";
+      if (state.pushConfigured) {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        state.pushEnabled = Boolean(subscription && data.subscribed);
+        if (subscription && !data.subscribed) {
+          await api({ action: "subscribe-push", subscription: subscription.toJSON() });
+          state.pushEnabled = true;
+        }
+      }
+      updatePushButton();
+    } catch {
+      state.pushConfigured = false;
+      state.pushEnabled = false;
+      updatePushButton();
+    }
+  }
+
+  async function togglePushNotifications() {
+    if (!state.user) return openAuth("login");
+    if (!state.pushSupported || !state.pushConfigured) return showToast("Les notifications push ne sont pas encore configurées.", "error");
+    const button = $("#appPushToggle");
+    button.disabled = true;
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (state.pushEnabled && subscription) {
+        await api({ action: "unsubscribe-push", endpoint: subscription.endpoint });
+        await subscription.unsubscribe();
+        state.pushEnabled = false;
+        showToast("Notifications désactivées.");
+      } else {
+        if (Notification.permission === "denied") throw new Error("Les notifications sont bloquées dans les réglages du navigateur.");
+        if (Notification.permission !== "granted") {
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") throw new Error("Permission de notification refusée.");
+        }
+        subscription = subscription || await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey),
+        });
+        await api({ action: "subscribe-push", subscription: subscription.toJSON() });
+        state.pushEnabled = true;
+        showToast("Notifications activées sur cet appareil.");
+      }
+      updatePushButton();
+    } catch (error) {
+      showToast(error.message || "Impossible de modifier les notifications.", "error");
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -311,6 +395,7 @@
     try {
       const data = await api({ action: state.authMode, username, password });
       setUser(data.user);
+      await loadPushConfig();
       closeSheets();
       showToast(state.authMode === "register" ? "Kompte créé." : "Te voilà konnecté.");
       await loadFeed();
@@ -603,6 +688,7 @@
 
   function bindEvents() {
     $("#appRefresh").addEventListener("click", refreshAll);
+    $("#appPushToggle").addEventListener("click", togglePushNotifications);
     $("#appProfileRefresh").addEventListener("click", () => loadProfile());
     $("#appProfileEditForm").addEventListener("submit", submitProfileEdit);
     $("#appProfileEditClose").addEventListener("click", closeProfileEditor);
@@ -674,7 +760,12 @@
     if (!app) return;
     bindEvents();
     initInstallPrompt();
-    loadSession().then(() => Promise.all([loadFeed(), loadNotifications()]));
+    loadSession().then(async () => {
+      await loadPushConfig();
+      await Promise.all([loadFeed(), loadNotifications()]);
+      const postId = new URLSearchParams(window.location.search).get("post");
+      if (postId) setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+    });
     state.notificationTimer = setInterval(() => { if (state.user) loadNotifications(); }, 45_000);
   }
 
