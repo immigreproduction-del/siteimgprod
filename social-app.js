@@ -1,0 +1,564 @@
+(() => {
+  "use strict";
+
+  const state = {
+    user: null,
+    posts: [],
+    notifications: [],
+    unreadCount: 0,
+    screen: "feed",
+    search: "",
+    authMode: "login",
+    media: null,
+    deferredInstallPrompt: null,
+    mentionTimer: null,
+    mentionRequestId: 0,
+    notificationTimer: null,
+  };
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const app = $("#socialApp");
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;",
+    }[character]));
+  }
+
+  function avatarUrl(url) {
+    return url || "assets/logos/immigre-production-logo.png";
+  }
+
+  function avatarMarkup(url, label = "") {
+    return `<img class="app-avatar" src="${escapeHtml(avatarUrl(url))}" alt="${escapeHtml(label)}" loading="lazy" />`;
+  }
+
+  function shortDate(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "maintenant";
+    const elapsed = Date.now() - date.getTime();
+    if (elapsed < 60_000) return "maintenant";
+    if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)} min`;
+    if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)} h`;
+    return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(date);
+  }
+
+  function formatText(text) {
+    const escaped = escapeHtml(text);
+    return escaped.replace(/(^|\s)@([\p{L}\p{N}_.-]{3,24})/gu, (match, prefix, username) =>
+      `${prefix}<button type="button" class="app-mention" data-app-profile-username="${escapeHtml(username)}">@${escapeHtml(username)}</button>`
+    ).replace(/\n/g, "<br />");
+  }
+
+  async function api(body = null, query = "") {
+    const response = await fetch(`/api/community${query}`, {
+      method: body ? "POST" : "GET",
+      credentials: "same-origin",
+      headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Action impossible.");
+    return data;
+  }
+
+  function showToast(message, tone = "") {
+    const toast = $("#appToast");
+    toast.textContent = message;
+    toast.dataset.tone = tone;
+    toast.hidden = false;
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => { toast.hidden = true; }, 3400);
+  }
+
+  function setStatus(selector, message, tone = "") {
+    const element = $(selector);
+    if (!element) return;
+    element.textContent = message;
+    element.dataset.tone = tone;
+  }
+
+  function setUser(user) {
+    state.user = user || null;
+    const guest = $("#appGuestBanner");
+    guest.hidden = Boolean(state.user);
+    const username = $("#appComposeUsername");
+    const composeAvatar = $("#appComposeAvatar");
+    if (state.user) {
+      username.textContent = `@${state.user.username}`;
+      composeAvatar.src = avatarUrl(state.user.avatarUrl);
+    } else {
+      username.textContent = "@toi";
+      composeAvatar.src = avatarUrl();
+    }
+  }
+
+  async function loadSession() {
+    try {
+      const data = await api(null, "?view=session");
+      setUser(data.user);
+    } catch (error) {
+      setUser(null);
+      showToast(error.message, "error");
+    }
+  }
+
+  async function loadFeed() {
+    const feed = $("#appFeed");
+    feed.innerHTML = `<div class="app-loading">Chargement du fil...</div>`;
+    try {
+      const data = await api(null, "?view=social-feed");
+      state.posts = Array.isArray(data.posts) ? data.posts : [];
+      if (data.user) setUser(data.user);
+      renderFeed();
+    } catch (error) {
+      feed.innerHTML = `<div class="app-empty"><strong>Le fil est indisponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
+    }
+  }
+
+  function renderFeed() {
+    const query = state.search.trim().toLocaleLowerCase();
+    const posts = query
+      ? state.posts.filter((post) => `${post.author} ${post.displayName} ${post.body}`.toLocaleLowerCase().includes(query))
+      : state.posts;
+    $("#appFeed").innerHTML = posts.length
+      ? posts.map(renderPost).join("")
+      : `<div class="app-empty"><strong>${query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>Publie quelque chose pour lancer la conversation.</span></div>`;
+  }
+
+  function renderPost(post) {
+    const source = post.isRepost && post.original ? post.original : post;
+    const comments = Array.isArray(post.comments) ? post.comments : [];
+    const poll = source.poll || post.poll;
+    const media = source.mediaUrl
+      ? source.mediaType === "video"
+        ? `<div class="app-post-media"><video src="${escapeHtml(source.mediaUrl)}" controls playsinline preload="metadata"></video></div>`
+        : `<div class="app-post-media"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
+      : "";
+    const pollMarkup = poll ? renderPoll(source.id, poll) : "";
+    const commentsMarkup = comments.length
+      ? comments.map(renderComment).join("")
+      : `<p class="app-comments-empty">Pas encore de réponse.</p>`;
+    return `
+      <article class="app-post" data-app-post="${escapeHtml(post.id)}" style="--post-accent:${post.reaction === "keur" ? "var(--app-pink)" : post.reaction === "ouinouin" ? "#ffc857" : "var(--app-orange)"}">
+        ${post.isRepost ? `<div class="app-repost-label">↻ ${escapeHtml(post.author)} a repartagé</div>` : ""}
+        <div class="app-post-head">
+          <button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(source.authorId)}" aria-label="Ouvrir le profil de ${escapeHtml(source.author)}">${avatarMarkup(source.avatarUrl, source.author)}</button>
+          <div class="app-post-meta">
+            <button type="button" data-app-profile-id="${escapeHtml(source.authorId)}"><strong>${escapeHtml(source.displayName || source.author)}</strong></button>
+            <span>@${escapeHtml(source.author)} · ${escapeHtml(shortDate(source.createdAt))}</span>
+            ${source.bio ? `<small class="app-post-bio">${escapeHtml(source.bio)}</small>` : ""}
+          </div>
+          ${state.user?.id === post.authorId ? `<button type="button" class="app-icon-button app-post-delete" data-action="delete-post" data-post-id="${escapeHtml(post.id)}" aria-label="Supprimer le post">⋯</button>` : ""}
+        </div>
+        ${post.isRepost && post.body ? `<p class="app-post-body">${formatText(post.body)}</p>` : ""}
+        ${post.isRepost ? `<div class="app-embedded-post">` : ""}
+        ${source.body ? `<div class="app-post-body">${formatText(source.body)}</div>` : ""}
+        ${media}
+        ${pollMarkup}
+        ${post.isRepost ? `</div>` : ""}
+        <div class="app-post-actions">
+          ${actionButton("comment", "💬", comments.length, false, post.id)}
+          ${actionButton("like", "♥", post.likeCount, post.liked, post.id)}
+          ${actionButton("repost", "↻", post.repostCount, post.reposted, post.id)}
+          ${actionButton("keur", "♥", post.reactionKeurCount, post.reaction === "keur", post.id, "keur")}
+          ${actionButton("ouin", "☹", post.reactionOuinouinCount, post.reaction === "ouinouin", post.id, "ouinouin")}
+          ${actionButton("bookmark", "▱", "", post.bookmarked, post.id)}
+        </div>
+        <details class="app-comments">
+          <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
+          <div class="app-comment-list">${commentsMarkup}</div>
+          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." required /><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
+        </details>
+      </article>`;
+  }
+
+  function actionButton(kind, icon, count, active, postId, reaction = "") {
+    const label = kind === "comment" ? "Répondre" : kind === "like" ? "J'aime" : kind === "repost" ? "Repartager" : kind === "keur" ? "Réaction keur" : kind === "ouin" ? "Réaction ouin ouin" : "Ajouter aux favoris";
+    const action = kind === "comment" ? "" : kind === "keur" || kind === "ouin" ? "toggle-post-reaction" : `toggle-post-${kind}`;
+    return `<button type="button" class="app-action app-action-${kind}${active ? " is-active" : ""}" ${action ? `data-action="${action}" data-post-id="${escapeHtml(postId)}"${reaction ? ` data-reaction="${reaction}"` : ""}` : `data-scroll-comments="${escapeHtml(postId)}"`} aria-label="${label}" title="${label}"><span>${icon}</span>${count ? `<b>${escapeHtml(count)}</b>` : ""}</button>`;
+  }
+
+  function renderComment(comment) {
+    return `<div class="app-comment"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body">${formatText(comment.body)}</div></div></div>`;
+  }
+
+  function renderPoll(postId, poll) {
+    const total = poll.options.reduce((sum, option) => sum + Number(option.count || 0), 0);
+    return `<div class="app-poll"><strong>${escapeHtml(poll.question)}</strong>${poll.options.map((option, index) => {
+      const percent = total ? Math.round((Number(option.count || 0) / total) * 100) : 0;
+      return `<button type="button" class="app-poll-option${poll.choice === index ? " is-selected" : ""}" data-action="vote-poll" data-post-id="${escapeHtml(postId)}" data-option-index="${index}"><i style="width:${percent}%"></i><span>${escapeHtml(option.label)}</span><small>${percent}%</small></button>`;
+    }).join("")}</div>`;
+  }
+
+  async function performAction(button) {
+    if (!state.user) {
+      openAuth("login");
+      return;
+    }
+    const body = { action: button.dataset.action, postId: button.dataset.postId };
+    if (button.dataset.reaction) body.reaction = button.dataset.reaction;
+    if (button.dataset.optionIndex) body.optionIndex = Number(button.dataset.optionIndex);
+    button.disabled = true;
+    try {
+      const data = await api(body);
+      if (data.user) setUser(data.user);
+      if (Array.isArray(data.posts)) {
+        state.posts = data.posts;
+        renderFeed();
+      }
+      if (body.action === "delete-post") showToast("Post supprimé.");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function submitComment(form) {
+    if (!state.user) return openAuth("login");
+    const input = $("input[name=body]", form);
+    const body = input.value.trim();
+    if (!body) return;
+    const button = $("button", form);
+    button.disabled = true;
+    try {
+      const data = await api({ action: "add-post-comment", postId: form.dataset.postId, body });
+      state.posts = data.posts || state.posts;
+      renderFeed();
+      showToast("Réponse publiée.");
+    } catch (error) {
+      showToast(error.message, "error");
+      button.disabled = false;
+    }
+  }
+
+  function openSheet(element) {
+    $("#appSheetBackdrop").hidden = false;
+    element.hidden = false;
+    document.body.classList.add("app-sheet-open");
+  }
+
+  function closeSheets() {
+    $("#appSheetBackdrop").hidden = true;
+    $("#appComposeSheet").hidden = true;
+    $("#appAuthSheet").hidden = true;
+    document.body.classList.remove("app-sheet-open");
+  }
+
+  function openAuth(mode = "login") {
+    state.authMode = mode;
+    const register = mode === "register";
+    $("#appAuthTitle").textContent = register ? "Krée un kompte" : "Se konnecter";
+    $("#appAuthSubmit").textContent = register ? "Krée mon kompte" : "Se konnecter";
+    $("#appAuthSwitch").textContent = register ? "J'ai déjà un kompte" : "Krée un kompte";
+    $("#appAuthPassword").autocomplete = register ? "new-password" : "current-password";
+    $("#appAuthNote").textContent = register ? "Utilise un mot de passe réservé à Immigré Production, différent de tes autres sites." : "Retrouve ton espace personnel et tes fonctions Social.";
+    setStatus("#appAuthStatus", "");
+    openSheet($("#appAuthSheet"));
+    setTimeout(() => $("#appAuthUsername").focus(), 80);
+  }
+
+  async function submitAuth(event) {
+    event.preventDefault();
+    const username = $("#appAuthUsername").value.trim();
+    const password = $("#appAuthPassword").value;
+    const submit = $("#appAuthSubmit");
+    submit.disabled = true;
+    setStatus("#appAuthStatus", "Connexion en cours...");
+    try {
+      const data = await api({ action: state.authMode, username, password });
+      setUser(data.user);
+      closeSheets();
+      showToast(state.authMode === "register" ? "Kompte créé." : "Te voilà konnecté.");
+      await loadFeed();
+      if (state.screen === "profile") await loadProfile();
+    } catch (error) {
+      setStatus("#appAuthStatus", error.message, "error");
+    } finally {
+      submit.disabled = false;
+    }
+  }
+
+  function openCompose() {
+    if (!state.user) return openAuth("login");
+    setStatus("#appComposeStatus", "");
+    openSheet($("#appComposeSheet"));
+    setTimeout(() => $("#appComposeBody").focus(), 80);
+  }
+
+  async function uploadMedia(file) {
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
+    const configResponse = await fetch("/api/cloudinary-config", { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const config = await configResponse.json().catch(() => ({}));
+    if (!configResponse.ok || !config.cloudName || !config.uploadPreset) throw new Error("Cloudinary n'est pas configuré.");
+    const form = new FormData();
+    form.append("file", file);
+    form.append("upload_preset", config.uploadPreset);
+    form.append("folder", "immigre-social");
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/auto/upload`, { method: "POST", body: form });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
+    state.media = { url: data.secure_url, type: data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" };
+    renderUploadPreview();
+  }
+
+  function renderUploadPreview() {
+    const preview = $("#appUploadPreview");
+    if (!state.media) {
+      preview.hidden = true;
+      preview.innerHTML = "";
+      return;
+    }
+    preview.hidden = false;
+    preview.innerHTML = `${state.media.type === "video" ? `<video src="${escapeHtml(state.media.url)}" controls playsinline></video>` : `<img src="${escapeHtml(state.media.url)}" alt="Aperçu du média" />`}<button type="button" class="app-text-button" id="appRemoveMedia">Retirer le média</button>`;
+  }
+
+  async function submitPost(event) {
+    event.preventDefault();
+    if (!state.user) return openAuth("login");
+    const body = $("#appComposeBody").value.trim();
+    if (!body && !state.media) return setStatus("#appComposeStatus", "Ajoute un message ou un média.", "error");
+    const submit = $("#appComposeSubmit");
+    submit.disabled = true;
+    setStatus("#appComposeStatus", "Publication en cours...");
+    try {
+      const data = await api({ action: "create-post", body, mediaUrl: state.media?.url || "", mediaType: state.media?.type || "", mediaPublicId: state.media?.publicId || "" });
+      state.posts = data.posts || state.posts;
+      setUser(data.user || state.user);
+      $("#appComposeForm").reset();
+      state.media = null;
+      renderUploadPreview();
+      $("#appComposeCount").textContent = "0 / 700";
+      closeSheets();
+      renderFeed();
+      showToast("Post publié.");
+    } catch (error) {
+      setStatus("#appComposeStatus", error.message, "error");
+    } finally {
+      submit.disabled = false;
+    }
+  }
+
+  async function loadNotifications() {
+    if (!state.user) {
+      state.notifications = [];
+      state.unreadCount = 0;
+      renderNotifications();
+      return;
+    }
+    try {
+      const data = await api(null, "?view=notifications");
+      state.notifications = data.notifications || [];
+      state.unreadCount = Number(data.unreadCount) || 0;
+      renderNotifications();
+    } catch (error) {
+      $("#appNotificationList").innerHTML = `<div class="app-empty"><strong>Notifications indisponibles.</strong><span>${escapeHtml(error.message)}</span></div>`;
+    }
+  }
+
+  function renderNotifications() {
+    const badge = $("#appNotificationBadge");
+    badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
+    badge.hidden = !state.unreadCount;
+    const list = $("#appNotificationList");
+    if (!state.user) {
+      list.innerHTML = `<div class="app-empty"><strong>Konnecte-toi pour voir tes alertes.</strong><button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button></div>`;
+      return;
+    }
+    if (!state.notifications.length) {
+      list.innerHTML = `<div class="app-empty"><strong>Rien de nouveau.</strong><span>Les likes, réponses, repartages et mentions apparaîtront ici.</span></div>`;
+      return;
+    }
+    list.innerHTML = state.notifications.map((notification) => {
+      const text = notification.type === "like" ? "a aimé ton post" : notification.type === "repost" ? "a repartagé ton post" : notification.type === "comment" ? "a répondu à ton post" : notification.type.startsWith("reaction-") ? `a réagi ${notification.type.endsWith("keur") ? "avec keur" : "avec ouin ouin"}` : "t'a mentionné";
+      return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong><small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span>${notification.readAt ? "" : `<b class="app-notification-mark">●</b>`}</button>`;
+    }).join("");
+  }
+
+  async function markNotificationsRead(id = "") {
+    if (!state.user) return;
+    try {
+      await api({ action: "mark-notifications-read", notificationId: id });
+      await loadNotifications();
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  }
+
+  async function showProfile(userId = "") {
+    setView("profile");
+    await loadProfile(userId);
+  }
+
+  async function showProfileByUsername(username) {
+    setView("profile");
+    await loadProfile("", username);
+  }
+
+  async function loadProfile(userId = state.user?.id || "", username = "") {
+    const profileView = $("#appProfile");
+    profileView.innerHTML = `<div class="app-loading">Chargement du profil...</div>`;
+    if (!userId && !username) {
+      profileView.innerHTML = `<div class="app-empty"><strong>Ton espace personnel</strong><span>Konnecte-toi pour voir ton profil.</span><button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button></div>`;
+      return;
+    }
+    try {
+      const query = userId ? `?view=profile&userId=${encodeURIComponent(userId)}` : `?view=profile&username=${encodeURIComponent(username)}`;
+      const data = await api(null, query);
+      const profile = data.profile;
+      const playlists = Array.isArray(data.playlists) ? data.playlists : [];
+      profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p><div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${state.posts.filter((post) => post.authorId === profile.id).length}</strong><span>posts visibles</span></div></div>${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
+    } catch (error) {
+      profileView.innerHTML = `<div class="app-empty"><strong>Profil introuvable.</strong><span>${escapeHtml(error.message)}</span></div>`;
+    }
+  }
+
+  function setView(view) {
+    state.screen = view;
+    $$('[data-app-screen]').forEach((section) => section.classList.toggle("is-active", section.dataset.appScreen === view));
+    $$('[data-app-view]').forEach((button) => button.classList.toggle("is-active", button.dataset.appView === view));
+    if (view === "notifications") loadNotifications();
+    if (view === "profile") loadProfile();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function refreshAll() {
+    await loadFeed();
+    if (state.user) await loadNotifications();
+    if (state.screen === "profile") await loadProfile();
+    showToast("Fil actualisé.");
+  }
+
+  function mentionContext(textarea) {
+    const before = textarea.value.slice(0, textarea.selectionStart);
+    const match = before.match(/(?:^|\s)@([\p{L}\p{N}_.-]*)$/u);
+    return match ? { query: match[1], start: before.length - match[1].length - 1 } : null;
+  }
+
+  async function loadMentionSuggestions(textarea) {
+    const context = mentionContext(textarea);
+    const menu = $("#appMentionMenu");
+    if (!context) {
+      menu.hidden = true;
+      return;
+    }
+    const requestId = ++state.mentionRequestId;
+    try {
+      const data = await api(null, `?view=members&search=${encodeURIComponent(context.query)}`);
+      if (requestId !== state.mentionRequestId) return;
+      const members = data.members || [];
+      menu.innerHTML = members.length ? members.map((member) => `<button type="button" class="app-mention-option" data-mention-username="${escapeHtml(member.username)}">${avatarMarkup(member.avatarUrl, member.username)}<span><strong>@${escapeHtml(member.username)}</strong><small>${escapeHtml(member.displayName)}</small></span></button>`).join("") : "";
+      menu.hidden = !members.length;
+    } catch {
+      menu.hidden = true;
+    }
+  }
+
+  function insertMention(username) {
+    const textarea = $("#appComposeBody");
+    const context = mentionContext(textarea);
+    if (!context) return;
+    const before = textarea.value.slice(0, context.start);
+    const after = textarea.value.slice(textarea.selectionStart);
+    textarea.value = `${before}@${username} ${after}`;
+    const cursor = before.length + username.length + 2;
+    textarea.setSelectionRange(cursor, cursor);
+    textarea.focus();
+    $("#appMentionMenu").hidden = true;
+    $("#appComposeCount").textContent = `${textarea.value.length} / 700`;
+  }
+
+  function initInstallPrompt() {
+    const installButton = $("#appInstall");
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      state.deferredInstallPrompt = event;
+      installButton.hidden = false;
+    });
+    installButton.addEventListener("click", async () => {
+      if (!state.deferredInstallPrompt) return;
+      state.deferredInstallPrompt.prompt();
+      await state.deferredInstallPrompt.userChoice;
+      state.deferredInstallPrompt = null;
+      installButton.hidden = true;
+    });
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches;
+    if (isIos && !isStandalone) {
+      installButton.hidden = false;
+      installButton.title = "Ajouter à l'écran d'accueil";
+      installButton.addEventListener("click", () => showToast("Dans Safari : Partager, puis Ajouter à l'écran d'accueil."));
+    }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/social-app-sw.js", { scope: "/social-app" }).catch(() => {});
+  }
+
+  function bindEvents() {
+    $("#appRefresh").addEventListener("click", refreshAll);
+    $("#appProfileRefresh").addEventListener("click", () => loadProfile());
+    $("#appComposeButton").addEventListener("click", openCompose);
+    $("#appAuthForm").addEventListener("submit", submitAuth);
+    $("#appComposeForm").addEventListener("submit", submitPost);
+    $("#appAuthSwitch").addEventListener("click", () => openAuth(state.authMode === "login" ? "register" : "login"));
+    $("#appSheetBackdrop").addEventListener("click", closeSheets);
+    $("#appSearchToggle").addEventListener("click", () => { $("#appSearch").hidden = false; $("#appSearchInput").focus(); });
+    $("#appSearchClose").addEventListener("click", () => { $("#appSearch").hidden = true; state.search = ""; $("#appSearchInput").value = ""; renderFeed(); });
+    $("#appSearchInput").addEventListener("input", (event) => { state.search = event.target.value; renderFeed(); });
+    $("#appMediaInput").addEventListener("change", async (event) => {
+      try { await uploadMedia(event.target.files[0]); } catch (error) { showToast(error.message, "error"); }
+      event.target.value = "";
+    });
+    $("#appComposeBody").addEventListener("input", (event) => {
+      $("#appComposeCount").textContent = `${event.target.value.length} / 700`;
+      clearTimeout(state.mentionTimer);
+      state.mentionTimer = setTimeout(() => loadMentionSuggestions(event.target), 130);
+    });
+    document.addEventListener("click", async (event) => {
+      const close = event.target.closest("[data-close-sheet]");
+      if (close) return closeSheets();
+      const auth = event.target.closest("[data-open-auth]");
+      if (auth) return openAuth(auth.dataset.openAuth);
+      const view = event.target.closest("[data-app-view]");
+      if (view) return setView(view.dataset.appView);
+      const profileId = event.target.closest("[data-app-profile-id]");
+      if (profileId) return showProfile(profileId.dataset.appProfileId);
+      const profileUsername = event.target.closest("[data-app-profile-username]");
+      if (profileUsername) return showProfileByUsername(profileUsername.dataset.appProfileUsername);
+      const mention = event.target.closest("[data-mention-username]");
+      if (mention) return insertMention(mention.dataset.mentionUsername);
+      const removeMedia = event.target.closest("#appRemoveMedia");
+      if (removeMedia) { state.media = null; renderUploadPreview(); return; }
+      const action = event.target.closest("[data-action]");
+      if (action) return performAction(action);
+      const comments = event.target.closest("[data-scroll-comments]");
+      if (comments) { const details = $(`[data-app-post="${CSS.escape(comments.dataset.scrollComments)}"] details`); if (details) details.open = true; }
+      const notification = event.target.closest("[data-app-notification-id]");
+      if (notification) {
+        await markNotificationsRead(notification.dataset.appNotificationId);
+        if (notification.dataset.appNotificationPost) setView("feed");
+        setTimeout(() => { const target = $(`[data-app-post="${CSS.escape(notification.dataset.appNotificationPost)}"]`); target?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
+      }
+    });
+    document.addEventListener("submit", (event) => {
+      const comment = event.target.closest(".app-comment-form");
+      if (comment) { event.preventDefault(); submitComment(comment); }
+    });
+    $("#appReadNotifications").addEventListener("click", () => markNotificationsRead());
+  }
+
+  function init() {
+    if (!app) return;
+    bindEvents();
+    initInstallPrompt();
+    loadSession().then(() => Promise.all([loadFeed(), loadNotifications()]));
+    state.notificationTimer = setInterval(() => { if (state.user) loadNotifications(); }, 45_000);
+  }
+
+  init();
+})();

@@ -6248,6 +6248,117 @@ body[data-page="social"] .site-header {
   background: transparent;
 }
 
+.social-app-announcement {
+  position: fixed;
+  z-index: 185;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+}
+
+.social-app-announcement-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
+}
+
+.social-app-announcement-card {
+  position: relative;
+  width: min(100%, 610px);
+  max-height: min(760px, calc(100vh - 44px));
+  overflow: auto;
+  border: 1px solid rgba(255, 106, 61, 0.7);
+  border-radius: 12px;
+  padding: 34px;
+  background: var(--panel-strong);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.52);
+  text-align: center;
+  animation: cardIn 220ms ease both;
+}
+
+.social-app-announcement-card h2 {
+  max-width: 480px;
+  margin: 0 auto;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 0.98;
+  text-transform: uppercase;
+}
+
+.social-app-announcement-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.social-app-announcement-mark {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 14px;
+  place-items: center;
+  border: 1px solid rgba(255, 106, 61, 0.65);
+  border-radius: 50%;
+  background: rgba(255, 106, 61, 0.13);
+  color: var(--orange);
+  font-size: 1.7rem;
+}
+
+.social-app-announcement-lead {
+  max-width: 470px;
+  margin: 16px auto 22px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.social-app-install-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  text-align: left;
+}
+
+.social-app-install-steps article {
+  display: grid;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.social-app-install-steps strong {
+  color: var(--orange);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.social-app-install-steps span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.social-app-announcement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+@media (max-width: 560px) {
+  .social-app-announcement-card {
+    padding: 30px 18px 22px;
+  }
+
+  .social-app-install-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
 .game-board:fullscreen {
   width: 100vw;
   height: 100vh;

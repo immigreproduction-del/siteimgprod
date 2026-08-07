@@ -4292,6 +4292,29 @@ function resetGlobalPlayerWidgetForFallback(request) {
   });
 }
 
+const socialAppAnnouncement = document.querySelector("#socialAppAnnouncement");
+const SOCIAL_APP_ANNOUNCEMENT_KEY = "immigre-social-app-announcement-seen";
+
+function closeSocialAppAnnouncement() {
+  if (!socialAppAnnouncement) {
+    return;
+  }
+  socialAppAnnouncement.hidden = true;
+  localStorage.setItem(SOCIAL_APP_ANNOUNCEMENT_KEY, "1");
+}
+
+function maybeOpenSocialAppAnnouncement() {
+  if (!socialAppAnnouncement || localStorage.getItem(SOCIAL_APP_ANNOUNCEMENT_KEY) === "1") {
+    return;
+  }
+  window.setTimeout(() => {
+    if (!accountWelcomeModal?.hidden || !dailyVoteModal?.hidden) {
+      return;
+    }
+    socialAppAnnouncement.hidden = false;
+  }, 1800);
+}
+
 function loadGlobalTrackRequest(request) {
   if (!globalPlayerWidget || !globalPlayerWidgetReady || pendingGlobalTrackRequest?.requestId !== request.requestId) {
     return;
@@ -5532,6 +5555,10 @@ accountPageAuthForm?.addEventListener("submit", submitAccountPageAuth);
 welcomeLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 welcomeRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
 document.querySelectorAll("[data-account-modal-close]").forEach((button) => button.addEventListener("click", closeAccountWelcomeModal));
+document.querySelectorAll("[data-social-app-close]").forEach((button) => button.addEventListener("click", closeSocialAppAnnouncement));
+document.querySelector("[data-social-app-open]")?.addEventListener("click", () => {
+  localStorage.setItem(SOCIAL_APP_ANNOUNCEMENT_KEY, "1");
+});
 document.querySelectorAll("[data-daily-vote-choice]").forEach((button) => {
   button.addEventListener("click", () => submitDailyVote(button.dataset.dailyVoteChoice));
 });
@@ -6421,6 +6448,7 @@ updatePaymentChecks();
 loadProducts();
 loadScoreboard();
 loadCommunityData();
+maybeOpenSocialAppAnnouncement();
 if (radioVolume) {
   soundCloudVolume = Number(localStorage.getItem("immigre-radio-volume") || soundCloudVolume);
   applySoundCloudVolume();

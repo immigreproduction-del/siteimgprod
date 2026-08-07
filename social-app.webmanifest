@@ -1,0 +1,25 @@
+{
+  "name": "Immigré Social",
+  "short_name": "Immigré Social",
+  "description": "Le fil public de la kommunauté Immigré Production.",
+  "start_url": "/social-app",
+  "scope": "/social-app",
+  "display": "standalone",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/logos/immigre-production-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/logos/immigre-production-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

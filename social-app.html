@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101114" />
+    <meta name="description" content="Immigré Social, le fil public de la kommunauté." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Immigré Social" />
+    <title>Immigré Social</title>
+    <link rel="manifest" href="social-app.webmanifest" />
+    <link rel="icon" type="image/png" href="assets/logos/immigre-production-logo.png" />
+    <link rel="apple-touch-icon" href="assets/logos/immigre-production-logo.png" />
+    <link rel="stylesheet" href="social-app.css" />
+  </head>
+  <body>
+    <div class="social-app" id="socialApp">
+      <header class="app-header">
+        <button class="app-brand" type="button" data-app-view="feed" aria-label="Retour au fil">
+          <img src="assets/logos/immigre-production-logo.png" alt="" />
+          <span><strong>Immigré Social</strong><small>Le fil de la kommu</small></span>
+        </button>
+        <div class="app-header-actions">
+          <button class="app-icon-button" type="button" id="appInstall" hidden aria-label="Installer l'application" title="Installer">⇩</button>
+          <button class="app-icon-button" type="button" id="appRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
+        </div>
+      </header>
+
+      <main class="app-main">
+        <section class="app-view is-active" id="appFeedView" data-app-screen="feed">
+          <div class="app-view-heading">
+            <div><p class="app-kicker">Fil public</p><h1>Pour toi</h1></div>
+            <button class="app-icon-button" type="button" id="appSearchToggle" aria-label="Rechercher" title="Rechercher">⌕</button>
+          </div>
+          <div class="app-search" id="appSearch" hidden>
+            <label><span class="sr-only">Rechercher dans le Social</span><input id="appSearchInput" type="search" placeholder="Rechercher dans le fil..." autocomplete="off" /></label>
+            <button class="app-icon-button" type="button" id="appSearchClose" aria-label="Fermer la recherche">×</button>
+          </div>
+          <div class="app-guest-banner" id="appGuestBanner" hidden>
+            <span class="app-guest-avatar">👤</span>
+            <div><strong>Rejoins la kommu</strong><small>Konnecte-toi pour publier, réagir et commenter.</small></div>
+            <button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button>
+          </div>
+          <div class="app-feed" id="appFeed"></div>
+        </section>
+
+        <section class="app-view" id="appNotificationsView" data-app-screen="notifications">
+          <div class="app-view-heading">
+            <div><p class="app-kicker">Ton activité</p><h1>Notifications</h1></div>
+            <button class="app-text-button" type="button" id="appReadNotifications">Tout lire</button>
+          </div>
+          <div class="app-notification-list" id="appNotificationList"></div>
+        </section>
+
+        <section class="app-view" id="appProfileView" data-app-screen="profile">
+          <div class="app-view-heading">
+            <div><p class="app-kicker">Espace personnel</p><h1>Profil</h1></div>
+            <button class="app-icon-button" type="button" id="appProfileRefresh" aria-label="Actualiser le profil">↻</button>
+          </div>
+          <div class="app-profile" id="appProfile"></div>
+        </section>
+      </main>
+
+      <nav class="app-bottom-nav" aria-label="Navigation de l'application">
+        <button class="is-active" type="button" data-app-view="feed"><span aria-hidden="true">⌂</span><small>Fil</small></button>
+        <button type="button" data-app-view="notifications"><span class="app-nav-bell" aria-hidden="true">♧</span><small>Alertes</small><b id="appNotificationBadge" hidden>0</b></button>
+        <button class="app-compose-button" type="button" id="appComposeButton" aria-label="Publier"><span aria-hidden="true">＋</span></button>
+        <button type="button" data-app-view="profile"><span aria-hidden="true">👤</span><small>Profil</small></button>
+      </nav>
+
+      <div class="app-sheet-backdrop" id="appSheetBackdrop" hidden></div>
+
+      <section class="app-sheet" id="appComposeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="appComposeTitle">
+        <div class="app-sheet-handle" aria-hidden="true"></div>
+        <div class="app-sheet-heading"><div><p class="app-kicker">Nouveau post</p><h2 id="appComposeTitle">Quoi de neuf&nbsp;?</h2></div><button class="app-icon-button" type="button" data-close-sheet aria-label="Fermer">×</button></div>
+        <form id="appComposeForm">
+          <div class="app-compose-author"><img id="appComposeAvatar" src="assets/logos/immigre-production-logo.png" alt="" /><span id="appComposeUsername">@toi</span></div>
+          <textarea id="appComposeBody" maxlength="700" rows="5" placeholder="Balance ton message..."></textarea>
+          <div class="app-mention-menu" id="appMentionMenu" hidden></div>
+          <div class="app-upload-preview" id="appUploadPreview" hidden></div>
+          <div class="app-compose-footer"><label class="app-media-button" for="appMediaInput">＋ Média<input id="appMediaInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label><span id="appComposeCount">0 / 700</span><button class="app-button" type="submit" id="appComposeSubmit">Publier</button></div>
+          <p class="app-form-status" id="appComposeStatus"></p>
+        </form>
+      </section>
+
+      <section class="app-sheet app-auth-sheet" id="appAuthSheet" hidden role="dialog" aria-modal="true" aria-labelledby="appAuthTitle">
+        <div class="app-sheet-handle" aria-hidden="true"></div>
+        <div class="app-sheet-heading"><div><p class="app-kicker">Immigré Social</p><h2 id="appAuthTitle">Se konnecter</h2></div><button class="app-icon-button" type="button" data-close-sheet aria-label="Fermer">×</button></div>
+        <form id="appAuthForm">
+          <label>Pseudo<input id="appAuthUsername" type="text" minlength="3" maxlength="24" autocomplete="username" required /></label>
+          <label>Mot de passe<input id="appAuthPassword" type="password" minlength="10" maxlength="200" autocomplete="current-password" required /></label>
+          <p class="app-auth-note" id="appAuthNote">Utilise le mot de passe réservé à Immigré Production.</p>
+          <button class="app-button" type="submit" id="appAuthSubmit">Se konnecter</button>
+          <button class="app-text-button app-auth-switch" type="button" id="appAuthSwitch">Krée un kompte</button>
+          <p class="app-form-status" id="appAuthStatus"></p>
+        </form>
+      </section>
+
+      <div class="app-toast" id="appToast" hidden role="status" aria-live="polite"></div>
+    </div>
+    <script src="social-app.js" defer></script>
+  </body>
+</html>
