@@ -496,7 +496,7 @@
       installButton.title = "Ajouter à l'écran d'accueil";
       installButton.addEventListener("click", () => showToast("Dans Safari : Partager, puis Ajouter à l'écran d'accueil."));
     }
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/social-app-sw.js", { scope: "/social-app" }).catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/social-app-sw.js", { scope: "/social-app/" }).catch(() => {});
   }
 
   function bindEvents() {

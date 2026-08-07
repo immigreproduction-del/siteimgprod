@@ -1,6 +1,6 @@
 const CACHE_NAME = "immigre-social-v1";
 const APP_SHELL = [
-  "/social-app.html",
+  "/social-app/index.html",
   "/social-app.css",
   "/social-app.js",
   "/assets/logos/immigre-production-logo.png",

@@ -20,8 +20,8 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
   const requestedPath = url.pathname === "/"
     ? "/index.html"
-    : url.pathname === "/social-app"
-      ? "/social-app.html"
+    : url.pathname === "/social-app" || url.pathname === "/social-app/"
+      ? "/social-app/index.html"
       : url.pathname;
   const filePath = normalize(join(root, requestedPath));
 
