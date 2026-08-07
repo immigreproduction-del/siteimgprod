@@ -6257,6 +6257,10 @@ body[data-page="social"] .site-header {
   padding: 22px;
 }
 
+.social-app-announcement[hidden] {
+  display: none;
+}
+
 .social-app-announcement-backdrop {
   position: absolute;
   inset: 0;
