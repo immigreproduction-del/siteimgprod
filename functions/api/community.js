@@ -929,7 +929,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "create-post") {
     const postBody = normalizePostBody(body.body);
     const mediaUrl = normalizeMediaUrl(body.mediaUrl);
-    const mediaType = ["image", "video"].includes(body.mediaType) ? body.mediaType : "";
+    const mediaType = ["image", "video", "audio"].includes(body.mediaType) ? body.mediaType : "";
     const mediaPublicId = String(body.mediaPublicId || "").trim().slice(0, 220);
     const sharedTrackId = String(body.sharedTrackId || "").trim().slice(0, 220);
     const rawPoll = body.poll && typeof body.poll === "object" ? body.poll : null;

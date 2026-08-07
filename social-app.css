@@ -432,11 +432,16 @@ textarea:focus-visible {
 }
 
 .app-post-media img,
-.app-post-media video {
+.app-post-media video,
+.app-post-media audio {
   display: block;
   width: 100%;
   max-height: 480px;
   object-fit: contain;
+}
+
+.app-post-audio {
+  padding: 12px;
 }
 
 .app-post-actions {

@@ -138,7 +138,9 @@
     const media = source.mediaUrl
       ? source.mediaType === "video"
         ? `<div class="app-post-media"><video src="${escapeHtml(source.mediaUrl)}" controls playsinline preload="metadata"></video></div>`
-        : `<div class="app-post-media"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
+        : source.mediaType === "audio"
+          ? `<div class="app-post-media app-post-audio"><audio src="${escapeHtml(source.mediaUrl)}" controls preload="metadata"></audio></div>`
+          : `<div class="app-post-media"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
       : "";
     const pollMarkup = poll ? renderPoll(source.id, poll) : "";
     const commentsMarkup = comments.length
@@ -305,7 +307,8 @@
     const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/auto/upload`, { method: "POST", body: form });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
-    state.media = { url: data.secure_url, type: data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" };
+    const isAudio = file.type.startsWith("audio/") || /\.(mp3|wav)$/i.test(file.name);
+    state.media = { url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" };
     renderUploadPreview();
   }
 
@@ -317,7 +320,7 @@
       return;
     }
     preview.hidden = false;
-    preview.innerHTML = `${state.media.type === "video" ? `<video src="${escapeHtml(state.media.url)}" controls playsinline></video>` : `<img src="${escapeHtml(state.media.url)}" alt="Aperçu du média" />`}<button type="button" class="app-text-button" id="appRemoveMedia">Retirer le média</button>`;
+    preview.innerHTML = `${state.media.type === "video" ? `<video src="${escapeHtml(state.media.url)}" controls playsinline></video>` : state.media.type === "audio" ? `<audio src="${escapeHtml(state.media.url)}" controls></audio>` : `<img src="${escapeHtml(state.media.url)}" alt="Aperçu du média" />`}<button type="button" class="app-text-button" id="appRemoveMedia">Retirer le média</button>`;
   }
 
   async function submitPost(event) {

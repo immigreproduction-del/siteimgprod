@@ -1849,6 +1849,9 @@ function socialMediaMarkup(post) {
   if (post.mediaType === "video") {
     return `<div class="social-post-media"><video src="${mediaUrl}" controls preload="metadata" playsinline></video></div>`;
   }
+  if (post.mediaType === "audio") {
+    return `<div class="social-post-media social-post-audio"><audio src="${mediaUrl}" controls preload="metadata"></audio></div>`;
+  }
   return `<div class="social-post-media"><img src="${mediaUrl}" alt="Média partagé par ${escapeHtml(post.displayName || post.author)}" loading="lazy" /></div>`;
 }
 
@@ -2290,7 +2293,7 @@ async function submitSocialPost(event) {
       action: "create-post",
       body,
       mediaUrl: socialMediaAsset?.secureUrl || "",
-      mediaType: socialMediaAsset?.resourceType || "",
+      mediaType: socialMediaAsset?.mediaType || socialMediaAsset?.resourceType || "",
       mediaPublicId: socialMediaAsset?.publicId || "",
       sharedTrackId: socialSharedTrackId,
       poll: socialPollEnabled ? {
@@ -2366,9 +2369,11 @@ function renderSocialMediaPreview() {
     return;
   }
   const url = escapeHtml(socialMediaAsset.secureUrl);
-  socialMediaPreview.innerHTML = socialMediaAsset.resourceType === "video"
-    ? `<video src="${url}" controls playsinline></video>`
-    : `<img src="${url}" alt="Aperçu du média" />`;
+  socialMediaPreview.innerHTML = socialMediaAsset.mediaType === "audio"
+    ? `<audio src="${url}" controls></audio>`
+    : socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
+      ? `<video src="${url}" controls playsinline></video>`
+      : `<img src="${url}" alt="Aperçu du média" />`;
   socialMediaPreview.hidden = false;
   socialMediaRemove?.classList.remove("is-hidden");
 }
@@ -2421,8 +2426,9 @@ function uploadSocialMediaFile(file) {
     socialUploadStatus.textContent = "Ce fichier dépasse la limite de 50 Mo.";
     return;
   }
-  const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"]);
-  if (!allowedTypes.has(file.type)) {
+  const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"]);
+  const isAudio = file.type.startsWith("audio/") || /\.(mp3|wav)$/i.test(file.name);
+  if (!allowedTypes.has(file.type) && !isAudio) {
     socialUploadStatus.textContent = "Format non pris en charge.";
     return;
   }
@@ -2468,6 +2474,7 @@ function uploadSocialMediaFile(file) {
     socialMediaAsset = {
       secureUrl: data.secure_url,
       resourceType: data.resource_type || "image",
+      mediaType: isAudio ? "audio" : data.resource_type || "image",
       publicId: data.public_id || "",
     };
     renderSocialMediaPreview();

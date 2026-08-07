@@ -7611,11 +7611,16 @@ html.is-ios .global-player-queue {
 }
 
 .social-post-media img,
-.social-post-media video {
+.social-post-media video,
+.social-post-media audio {
   display: block;
   width: 100%;
   max-height: 520px;
   object-fit: contain;
+}
+
+.social-post-audio {
+  padding: 12px;
 }
 
 .social-shared-track {
