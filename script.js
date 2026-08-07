@@ -999,7 +999,6 @@ async function loadProfileDetail() {
     const profileLikeCount = playlists.reduce((total, playlist) => total + Number(playlist.likeCount || 0), 0);
     const profileFavoriteCount = playlists.reduce((total, playlist) => total + Number(playlist.favoriteCount || 0), 0);
     profileDetail.innerHTML = `
-      <button class="back-link" type="button" data-community-back-music>← Retour à la musique</button>
       <section class="profile-detail">
         <div class="profile-detail-heading">
           <img src="${escapeHtml(profile.avatarUrl || communityDefaultCover)}" alt="Avatar de ${escapeHtml(profile.displayName || profile.username)}" />
@@ -1960,12 +1959,12 @@ function socialPostMarkup(post) {
       ${socialSharedTrackMarkup(source.sharedTrackId)}
       ${socialPollMarkup(source)}
       <div class="social-post-actions" aria-label="Actions du post">
-        <button class="social-post-action ${source.liked ? "is-active" : ""}" type="button" data-social-like="${escapeHtml(sourceId)}" aria-label="${source.liked ? "Retirer le like" : "Liker"}">♡ <span>${sourceLikeCount}</span></button>
-        <button class="social-post-action ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}">↻ <span>${sourceRepostCount}</span></button>
-        <button class="social-post-action social-reaction-keur ${source.reaction === "keur" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="keur" aria-label="Réagir keur keur">♥ <span>${Number(source.reactionKeurCount || 0)}</span></button>
-        <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouinouin">☹ <span>${Number(source.reactionOuinouinCount || 0)}</span></button>
-        <button class="social-post-action" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires">▢ <span>${sourceComments.length}</span></button>
-        <button class="social-post-action social-bookmark ${source.bookmarked ? "is-active" : ""}" type="button" data-social-bookmark="${escapeHtml(sourceId)}" aria-label="${source.bookmarked ? "Retirer des favoris" : "Ajouter aux favoris"}">${source.bookmarked ? "★" : "☆"}</button>
+        <button class="social-post-action social-action-like ${source.liked ? "is-active" : ""}" type="button" data-social-like="${escapeHtml(sourceId)}" aria-label="${source.liked ? "Retirer le like" : "Liker"}">♥ <span>${sourceLikeCount}</span></button>
+        <button class="social-post-action social-action-repost ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}">↻ <span>${sourceRepostCount}</span></button>
+        <button class="social-post-action social-reaction-keur ${source.reaction === "keur" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="keur" aria-label="Réagir keur keur">💖 <span>${Number(source.reactionKeurCount || 0)}</span></button>
+        <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouinouin">🥲 <span>${Number(source.reactionOuinouinCount || 0)}</span></button>
+        <button class="social-post-action social-action-comments" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires">💬 <span>${sourceComments.length}</span></button>
+        <button class="social-post-action social-action-bookmark social-bookmark ${source.bookmarked ? "is-active" : ""}" type="button" data-social-bookmark="${escapeHtml(sourceId)}" aria-label="${source.bookmarked ? "Retirer des favoris" : "Ajouter aux favoris"}">${source.bookmarked ? "🔖" : "🏷️"}</button>
       </div>
       <details class="social-comments">
         <summary>Commentaires</summary>

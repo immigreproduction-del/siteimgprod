@@ -5435,6 +5435,7 @@ body[data-page="social"] .site-header {
   width: 27px;
   place-items: center;
   color: currentColor;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: 1.55rem;
   line-height: 1;
 }
@@ -5493,6 +5494,10 @@ body[data-page="social"] .site-header {
 .social-sidebar-post:hover {
   filter: brightness(1.08);
   transform: translateY(-2px);
+}
+
+.social-sidebar-post:first-letter {
+  font-size: 1.05em;
 }
 
 .social-main-column {
@@ -7409,9 +7414,17 @@ html.is-ios .global-player-queue {
   display: block;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--line);
+  border: 2px solid color-mix(in srgb, var(--accent) 52%, var(--line));
   border-radius: 50%;
   object-fit: cover;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.social-post-avatar-button:hover .social-post-avatar,
+.social-post-avatar-button:focus-visible .social-post-avatar {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+  transform: scale(1.04);
 }
 
 .social-post-meta {
@@ -7618,12 +7631,61 @@ html.is-ios .global-player-queue {
   cursor: pointer;
   font: inherit;
   font-size: 0.86rem;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
 
 .social-post-action:hover,
 .social-post-action.is-active {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.social-post-action span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.social-action-like:hover,
+.social-action-like.is-active {
+  border-color: color-mix(in srgb, #ff5c8a 55%, transparent);
+  background: color-mix(in srgb, #ff5c8a 12%, transparent);
+  color: #ff5c8a;
+}
+
+.social-action-repost:hover,
+.social-action-repost.is-active {
+  border-color: color-mix(in srgb, #4da9ff 55%, transparent);
+  background: color-mix(in srgb, #4da9ff 12%, transparent);
+  color: #4da9ff;
+}
+
+.social-reaction-keur:hover,
+.social-reaction-keur.is-active {
+  border-color: color-mix(in srgb, #ff4f9a 55%, transparent);
+  background: color-mix(in srgb, #ff4f9a 12%, transparent);
+  color: #ff4f9a;
+}
+
+.social-reaction-ouin:hover,
+.social-reaction-ouin.is-active {
+  border-color: color-mix(in srgb, #ffc857 58%, transparent);
+  background: color-mix(in srgb, #ffc857 13%, transparent);
+  color: #d99400;
+}
+
+.social-action-comments:hover,
+.social-action-comments.is-active {
+  border-color: color-mix(in srgb, #8a7dff 55%, transparent);
+  background: color-mix(in srgb, #8a7dff 12%, transparent);
+  color: #8a7dff;
+}
+
+.social-action-bookmark:hover,
+.social-action-bookmark.is-active {
+  border-color: color-mix(in srgb, #48cfa8 55%, transparent);
+  background: color-mix(in srgb, #48cfa8 12%, transparent);
+  color: #269a76;
 }
 
 .social-comments {
