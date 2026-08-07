@@ -1964,8 +1964,8 @@ function socialPostMarkup(post) {
       <div class="social-post-actions" aria-label="Actions du post">
         <button class="social-post-action social-action-like ${source.liked ? "is-active" : ""}" type="button" data-social-like="${escapeHtml(sourceId)}" aria-label="${source.liked ? "Retirer le like" : "Liker"}">♥ <span>${sourceLikeCount}</span></button>
         <button class="social-post-action social-action-repost ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}">↻ <span>${sourceRepostCount}</span></button>
-        <button class="social-post-action social-reaction-keur ${source.reaction === "keur" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="keur" aria-label="Réagir keur keur">💖 <span>${Number(source.reactionKeurCount || 0)}</span></button>
-        <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouinouin">🥲 <span>${Number(source.reactionOuinouinCount || 0)}</span></button>
+        <button class="social-post-action social-reaction-keur ${source.reaction === "keur" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" loading="lazy" /><span>${Number(source.reactionKeurCount || 0)}</span></button>
+        <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" loading="lazy" /><span>${Number(source.reactionOuinouinCount || 0)}</span></button>
         <button class="social-post-action social-action-comments" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires">💬 <span>${sourceComments.length}</span></button>
         <button class="social-post-action social-action-bookmark social-bookmark ${source.bookmarked ? "is-active" : ""}" type="button" data-social-bookmark="${escapeHtml(sourceId)}" aria-label="${source.bookmarked ? "Retirer des favoris" : "Ajouter aux favoris"}">${source.bookmarked ? "🔖" : "🏷️"}</button>
       </div>
@@ -2323,10 +2323,12 @@ async function toggleSocialPostAction(action, postId, payload = {}) {
     openAccountAuth("login");
     return;
   }
+  const scrollTop = window.scrollY;
   try {
     const data = await communityApi({ action, postId, ...payload });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
     renderSocialFeed();
+    window.scrollTo({ top: scrollTop, behavior: "auto" });
   } catch (error) {
     window.alert(error.message);
   }

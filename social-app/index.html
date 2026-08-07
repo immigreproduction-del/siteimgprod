@@ -60,12 +60,21 @@
             <button class="app-icon-button" type="button" id="appProfileRefresh" aria-label="Actualiser le profil">↻</button>
           </div>
           <div class="app-profile" id="appProfile"></div>
+          <form class="app-profile-edit" id="appProfileEditForm" hidden>
+            <div class="app-sheet-heading"><div><p class="app-kicker">Ton profil</p><h2>Modifier</h2></div><button class="app-icon-button" type="button" id="appProfileEditClose" aria-label="Fermer">×</button></div>
+            <label>Nom affiché<input id="appProfileDisplayName" type="text" maxlength="40" required /></label>
+            <label>Bio<textarea id="appProfileBio" maxlength="240" rows="3" placeholder="Quelques mots sur toi..."></textarea></label>
+            <label class="app-media-button app-profile-avatar-input" for="appProfileAvatarInput">＋ Changer l'avatar<input id="appProfileAvatarInput" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+            <div class="app-profile-edit-preview" id="appProfileEditPreview"></div>
+            <button class="app-button" type="submit" id="appProfileEditSubmit">Enregistrer</button>
+            <p class="app-form-status" id="appProfileEditStatus"></p>
+          </form>
         </section>
       </main>
 
       <nav class="app-bottom-nav" aria-label="Navigation de l'application">
         <button class="is-active" type="button" data-app-view="feed"><span aria-hidden="true">⌂</span><small>Fil</small></button>
-        <button type="button" data-app-view="notifications"><span class="app-nav-bell" aria-hidden="true">♧</span><small>Alertes</small><b id="appNotificationBadge" hidden>0</b></button>
+        <button type="button" data-app-view="notifications"><span class="app-nav-bell" aria-hidden="true">&#128276;</span><small>Alertes</small><b id="appNotificationBadge" hidden>0</b></button>
         <button class="app-compose-button" type="button" id="appComposeButton" aria-label="Publier"><span aria-hidden="true">＋</span></button>
         <button type="button" data-app-view="profile"><span aria-hidden="true">👤</span><small>Profil</small></button>
       </nav>
@@ -96,6 +105,13 @@
           <button class="app-text-button app-auth-switch" type="button" id="appAuthSwitch">Krée un kompte</button>
           <p class="app-form-status" id="appAuthStatus"></p>
         </form>
+      </section>
+
+      <section class="app-sheet app-confirm-sheet" id="appDeleteConfirm" hidden role="dialog" aria-modal="true" aria-labelledby="appDeleteConfirmTitle">
+        <div class="app-sheet-handle" aria-hidden="true"></div>
+        <div class="app-sheet-heading"><div><p class="app-kicker">Action irréversible</p><h2 id="appDeleteConfirmTitle">Supprimer ce post&nbsp;?</h2></div></div>
+        <p class="app-confirm-copy">Ce post sera retiré du fil et ne pourra pas être récupéré.</p>
+        <div class="app-confirm-actions"><button class="app-text-button" type="button" id="appDeleteCancel">Non, garder</button><button class="app-button app-danger-button" type="button" id="appDeleteConfirmButton">Oui, supprimer</button></div>
       </section>
 
       <div class="app-toast" id="appToast" hidden role="status" aria-live="polite"></div>

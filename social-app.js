@@ -14,6 +14,8 @@
     mentionTimer: null,
     mentionRequestId: 0,
     notificationTimer: null,
+    pendingDeletePostId: "",
+    profileAvatarData: "",
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -168,8 +170,8 @@
           ${actionButton("comment", "💬", comments.length, false, post.id)}
           ${actionButton("like", "♥", post.likeCount, post.liked, post.id)}
           ${actionButton("repost", "↻", post.repostCount, post.reposted, post.id)}
-          ${actionButton("keur", "♥", post.reactionKeurCount, post.reaction === "keur", post.id, "keur")}
-          ${actionButton("ouin", "☹", post.reactionOuinouinCount, post.reaction === "ouinouin", post.id, "ouinouin")}
+          ${actionButton("keur", `<img src="/assets/daily-vote/keur-keur.png" alt="" />`, post.reactionKeurCount, post.reaction === "keur", post.id, "keur")}
+          ${actionButton("ouin", `<img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />`, post.reactionOuinouinCount, post.reaction === "ouinouin", post.id, "ouinouin")}
           ${actionButton("bookmark", "▱", "", post.bookmarked, post.id)}
         </div>
         <details class="app-comments">
@@ -203,9 +205,14 @@
       openAuth("login");
       return;
     }
+    if (button.dataset.action === "delete-post") {
+      openDeleteConfirm(button.dataset.postId);
+      return;
+    }
     const body = { action: button.dataset.action, postId: button.dataset.postId };
     if (button.dataset.reaction) body.reaction = button.dataset.reaction;
     if (button.dataset.optionIndex) body.optionIndex = Number(button.dataset.optionIndex);
+    const scrollTop = window.scrollY;
     button.disabled = true;
     try {
       const data = await api(body);
@@ -213,12 +220,37 @@
       if (Array.isArray(data.posts)) {
         state.posts = data.posts;
         renderFeed();
+        window.scrollTo({ top: scrollTop, behavior: "auto" });
       }
-      if (body.action === "delete-post") showToast("Post supprimé.");
     } catch (error) {
       showToast(error.message, "error");
     } finally {
       button.disabled = false;
+    }
+  }
+
+  function openDeleteConfirm(postId) {
+    state.pendingDeletePostId = postId || "";
+    openSheet($("#appDeleteConfirm"));
+  }
+
+  async function confirmDeletePost() {
+    if (!state.pendingDeletePostId || !state.user) return;
+    const submit = $("#appDeleteConfirmButton");
+    const scrollTop = window.scrollY;
+    submit.disabled = true;
+    try {
+      const data = await api({ action: "delete-post", postId: state.pendingDeletePostId });
+      state.posts = data.posts || state.posts;
+      closeSheets();
+      state.pendingDeletePostId = "";
+      renderFeed();
+      window.scrollTo({ top: scrollTop, behavior: "auto" });
+      showToast("Post supprimé.");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      submit.disabled = false;
     }
   }
 
@@ -228,11 +260,13 @@
     const body = input.value.trim();
     if (!body) return;
     const button = $("button", form);
+    const scrollTop = window.scrollY;
     button.disabled = true;
     try {
       const data = await api({ action: "add-post-comment", postId: form.dataset.postId, body });
       state.posts = data.posts || state.posts;
       renderFeed();
+      window.scrollTo({ top: scrollTop, behavior: "auto" });
       showToast("Réponse publiée.");
     } catch (error) {
       showToast(error.message, "error");
@@ -250,6 +284,7 @@
     $("#appSheetBackdrop").hidden = true;
     $("#appComposeSheet").hidden = true;
     $("#appAuthSheet").hidden = true;
+    $("#appDeleteConfirm").hidden = true;
     document.body.classList.remove("app-sheet-open");
   }
 
@@ -381,7 +416,7 @@
     }
     list.innerHTML = state.notifications.map((notification) => {
       const text = notification.type === "like" ? "a aimé ton post" : notification.type === "repost" ? "a repartagé ton post" : notification.type === "comment" ? "a répondu à ton post" : notification.type.startsWith("reaction-") ? `a réagi ${notification.type.endsWith("keur") ? "avec keur" : "avec ouin ouin"}` : "t'a mentionné";
-      return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong><small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span>${notification.readAt ? "" : `<b class="app-notification-mark">●</b>`}</button>`;
+      return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong><small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span>${notification.readAt ? "" : `<b class="app-notification-mark" aria-label="Notification non lue"></b>`}</button>`;
     }).join("");
   }
 
@@ -417,9 +452,73 @@
       const data = await api(null, query);
       const profile = data.profile;
       const playlists = Array.isArray(data.playlists) ? data.playlists : [];
-      profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p><div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${state.posts.filter((post) => post.authorId === profile.id).length}</strong><span>posts visibles</span></div></div>${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
+      const ownProfile = state.user?.id === profile.id;
+      profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p>${ownProfile ? `<button class="app-button app-button-small app-profile-edit-button" type="button" id="appProfileEditButton">Modifier le profil</button>` : ""}<div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${state.posts.filter((post) => post.authorId === profile.id).length}</strong><span>posts visibles</span></div></div>${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
     } catch (error) {
       profileView.innerHTML = `<div class="app-empty"><strong>Profil introuvable.</strong><span>${escapeHtml(error.message)}</span></div>`;
+    }
+  }
+
+  function openProfileEditor() {
+    if (!state.user) return openAuth("login");
+    const form = $("#appProfileEditForm");
+    $("#appProfileDisplayName").value = state.user.displayName || state.user.username || "";
+    $("#appProfileBio").value = state.user.bio || "";
+    state.profileAvatarData = state.user.avatarUrl || "";
+    $("#appProfileEditPreview").innerHTML = state.profileAvatarData ? `<img src="${escapeHtml(state.profileAvatarData)}" alt="Aperçu de l'avatar" />` : "";
+    setStatus("#appProfileEditStatus", "");
+    form.hidden = false;
+    form.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function closeProfileEditor() {
+    $("#appProfileEditForm").hidden = true;
+    state.profileAvatarData = "";
+  }
+
+  function readProfileAvatar(file) {
+    if (!file || !file.type.startsWith("image/")) return Promise.reject(new Error("Choisis une image valide."));
+    if (file.size > 8 * 1024 * 1024) return Promise.reject(new Error("L'avatar doit faire moins de 8 Mo."));
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Impossible de lire cette image."));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error("Cette image ne peut pas être utilisée."));
+        image.onload = () => {
+          const canvas = document.createElement("canvas");
+          const size = 640;
+          const cropSize = Math.min(image.naturalWidth, image.naturalHeight);
+          canvas.width = size;
+          canvas.height = size;
+          canvas.getContext("2d").drawImage(image, (image.naturalWidth - cropSize) / 2, (image.naturalHeight - cropSize) / 2, cropSize, cropSize, 0, 0, size, size);
+          const result = canvas.toDataURL("image/jpeg", 0.82);
+          if (result.length > 900000) return reject(new Error("Cette image reste trop lourde après compression."));
+          resolve(result);
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function submitProfileEdit(event) {
+    event.preventDefault();
+    if (!state.user) return openAuth("login");
+    const submit = $("#appProfileEditSubmit");
+    submit.disabled = true;
+    setStatus("#appProfileEditStatus", "Enregistrement...");
+    try {
+      const data = await api({ action: "update-profile", displayName: $("#appProfileDisplayName").value.trim(), bio: $("#appProfileBio").value.trim(), avatarUrl: state.profileAvatarData });
+      setUser(data.user);
+      closeProfileEditor();
+      await loadFeed();
+      await loadProfile();
+      showToast("Profil mis à jour.");
+    } catch (error) {
+      setStatus("#appProfileEditStatus", error.message, "error");
+    } finally {
+      submit.disabled = false;
     }
   }
 
@@ -505,6 +604,18 @@
   function bindEvents() {
     $("#appRefresh").addEventListener("click", refreshAll);
     $("#appProfileRefresh").addEventListener("click", () => loadProfile());
+    $("#appProfileEditForm").addEventListener("submit", submitProfileEdit);
+    $("#appProfileEditClose").addEventListener("click", closeProfileEditor);
+    $("#appProfileAvatarInput").addEventListener("change", async (event) => {
+      try {
+        state.profileAvatarData = await readProfileAvatar(event.target.files[0]);
+        $("#appProfileEditPreview").innerHTML = `<img src="${escapeHtml(state.profileAvatarData)}" alt="Aperçu de l'avatar" />`;
+        setStatus("#appProfileEditStatus", "Avatar prêt.");
+      } catch (error) {
+        setStatus("#appProfileEditStatus", error.message, "error");
+      }
+      event.target.value = "";
+    });
     $("#appComposeButton").addEventListener("click", openCompose);
     $("#appAuthForm").addEventListener("submit", submitAuth);
     $("#appComposeForm").addEventListener("submit", submitPost);
@@ -535,6 +646,8 @@
       if (profileUsername) return showProfileByUsername(profileUsername.dataset.appProfileUsername);
       const mention = event.target.closest("[data-mention-username]");
       if (mention) return insertMention(mention.dataset.mentionUsername);
+      const editProfile = event.target.closest("#appProfileEditButton");
+      if (editProfile) return openProfileEditor();
       const removeMedia = event.target.closest("#appRemoveMedia");
       if (removeMedia) { state.media = null; renderUploadPreview(); return; }
       const action = event.target.closest("[data-action]");
@@ -553,6 +666,8 @@
       if (comment) { event.preventDefault(); submitComment(comment); }
     });
     $("#appReadNotifications").addEventListener("click", () => markNotificationsRead());
+    $("#appDeleteCancel").addEventListener("click", closeSheets);
+    $("#appDeleteConfirmButton").addEventListener("click", confirmDeletePost);
   }
 
   function init() {

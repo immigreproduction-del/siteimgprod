@@ -7778,6 +7778,14 @@ html.is-ios .global-player-queue {
   font-size: 0.78rem;
 }
 
+.social-post-action img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+  vertical-align: middle;
+}
+
 .social-action-like:hover,
 .social-action-like.is-active {
   border-color: color-mix(in srgb, #ff5c8a 55%, transparent);
