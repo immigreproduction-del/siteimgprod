@@ -4,6 +4,8 @@ const APP_SHELL = [
   "/social-app.css",
   "/social-app.js",
   "/assets/logos/immigre-production-logo.png",
+  "/assets/app-icons/social-192.png",
+  "/assets/app-icons/social-512.png",
 ];
 
 self.addEventListener("install", (event) => {
