@@ -1881,6 +1881,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
     .map((comment) => {
       const replies = socialCommentThreadMarkup(comments, postId, comment.id, Math.min(depth + 1, 4));
       const replyFormId = `social-reply-${comment.id}`;
+      const commentReactions = `<div class="social-comment-reactions"><button class="social-comment-reaction${comment.reaction === "keur" ? " is-active" : ""}" type="button" data-social-comment-reaction="${escapeHtml(comment.id)}" data-social-comment-reaction-type="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" loading="lazy" /><span>${Number(comment.reactionKeurCount || 0) || ""}</span></button><button class="social-comment-reaction${comment.reaction === "ouinouin" ? " is-active" : ""}" type="button" data-social-comment-reaction="${escapeHtml(comment.id)}" data-social-comment-reaction-type="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" loading="lazy" /><span>${Number(comment.reactionOuinouinCount || 0) || ""}</span></button></div>`;
       return `
         <article class="social-comment" style="--comment-depth:${Math.min(depth, 4)}">
           <img src="${socialAuthorAvatar(comment.avatarUrl)}" alt="" loading="lazy" />
@@ -1888,6 +1889,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
             <strong><button class="social-comment-profile" type="button" data-community-profile-id="${escapeHtml(comment.userId)}" data-community-profile-username="${escapeHtml(comment.username)}">${escapeHtml(comment.displayName || comment.username)}</button></strong>
             <small>@${escapeHtml(comment.username)} · ${escapeHtml(socialDateLabel(comment.createdAt))}</small>
             <p>${socialBodyMarkup(comment.body)}</p>
+            ${commentReactions}
             <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
             ${communityUser ? `<form class="social-comment-form social-reply-form is-hidden" id="${escapeHtml(replyFormId)}" data-social-comment-form="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}">
               <input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." aria-label="Réponse" />
@@ -2057,6 +2059,12 @@ function socialNotificationText(notification) {
   if (notification.type === "reaction-ouinouin") {
     return `${actor} a réagi ouinouin à ton post.`;
   }
+  if (notification.type === "comment-reaction-keur") {
+    return `${actor} a réagi keur keur à ton commentaire.`;
+  }
+  if (notification.type === "comment-reaction-ouinouin") {
+    return `${actor} a réagi ouin ouin à ton commentaire.`;
+  }
   if (notification.type === "mention") {
     return `${actor} t'a mentionné dans un post.`;
   }
@@ -2069,6 +2077,8 @@ function socialNotificationIcon(type) {
   if (type === "repost") return "↻";
   if (type === "reaction-keur") return "K";
   if (type === "reaction-ouinouin") return "O";
+  if (type === "comment-reaction-keur") return "K";
+  if (type === "comment-reaction-ouinouin") return "O";
   if (type === "mention") return "@";
   return "·";
 }
@@ -5865,6 +5875,15 @@ document.addEventListener("click", (event) => {
       details.open = true;
       details.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
+    return;
+  }
+
+  const socialCommentReactionButton = event.target.closest("[data-social-comment-reaction]");
+  if (socialCommentReactionButton) {
+    toggleSocialPostAction("toggle-comment-reaction", socialCommentReactionButton.dataset.socialCommentReaction, {
+      commentId: socialCommentReactionButton.dataset.socialCommentReaction,
+      reaction: socialCommentReactionButton.dataset.socialCommentReactionType,
+    });
     return;
   }
 

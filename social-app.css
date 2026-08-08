@@ -576,6 +576,40 @@ textarea:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.app-comment-reactions {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.app-comment-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-muted);
+  cursor: pointer;
+  font-size: 0.68rem;
+}
+
+.app-comment-reaction img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.app-comment-reaction:hover,
+.app-comment-reaction.is-active {
+  border-color: color-mix(in srgb, var(--app-pink) 50%, var(--app-line));
+  background: color-mix(in srgb, var(--app-pink) 12%, transparent);
+  color: var(--app-text);
+}
+
 .app-comment-reply {
   margin-top: 7px;
   padding: 0;

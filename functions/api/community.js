@@ -151,6 +151,21 @@ async function ensurePinnedSchema(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS community_post_pins_post_idx ON community_post_pins(post_id)").run();
 }
 
+async function ensureCommentReactionSchema(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS community_comment_reactions (
+      comment_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      reaction TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (comment_id, user_id),
+      FOREIGN KEY (comment_id) REFERENCES community_post_comments(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE
+    )
+  `).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_comment_reactions_comment_idx ON community_comment_reactions(comment_id)").run();
+}
+
 async function currentUser(request, env) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token || !env.IMMIGRE_DB) {
@@ -392,6 +407,7 @@ async function dailyVoteSummary(db, day, viewerId = "") {
 
 async function socialFeed(db, viewerId = "") {
   await ensurePinnedSchema(db);
+  await ensureCommentReactionSchema(db);
   const posts = await db.prepare(`
     SELECT
       p.id, p.user_id, p.body, p.media_url, p.media_type, p.media_public_id,
@@ -413,7 +429,7 @@ async function socialFeed(db, viewerId = "") {
     LIMIT 80
   `).all();
   const rows = posts.results || [];
-  const [likes, comments, reposts, reactions, bookmarks, pollVotes, pins] = await Promise.all([
+  const [likes, comments, reposts, reactions, bookmarks, pollVotes, pins, commentReactions] = await Promise.all([
     db.prepare("SELECT post_id, user_id FROM community_post_likes").all(),
     db.prepare(`
       SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, c.parent_comment_id, u.username, u.display_name, u.avatar_url
@@ -431,6 +447,7 @@ async function socialFeed(db, viewerId = "") {
       JOIN community_users u ON u.id = v.user_id
     `).all(),
     db.prepare("SELECT user_id, post_id FROM community_post_pins").all(),
+    db.prepare("SELECT comment_id, user_id, reaction FROM community_comment_reactions").all(),
   ]);
 
   const likeCounts = new Map();
@@ -440,6 +457,19 @@ async function socialFeed(db, viewerId = "") {
     likedBy.add(`${like.post_id}:${like.user_id}`);
   }
   const commentMap = new Map();
+  const commentReactionCounts = new Map();
+  const commentReactionBy = new Map();
+  for (const reaction of commentReactions.results || []) {
+    if (!commentReactionCounts.has(reaction.comment_id)) {
+      commentReactionCounts.set(reaction.comment_id, { keur: 0, ouinouin: 0 });
+    }
+    if (reaction.reaction === "keur" || reaction.reaction === "ouinouin") {
+      commentReactionCounts.get(reaction.comment_id)[reaction.reaction] += 1;
+    }
+    if (viewerId && reaction.user_id === viewerId) {
+      commentReactionBy.set(reaction.comment_id, reaction.reaction);
+    }
+  }
   for (const comment of comments.results || []) {
     if (!commentMap.has(comment.post_id)) {
       commentMap.set(comment.post_id, []);
@@ -453,6 +483,9 @@ async function socialFeed(db, viewerId = "") {
       body: comment.body,
       createdAt: comment.created_at,
       parentId: comment.parent_comment_id || "",
+      reactionKeurCount: commentReactionCounts.get(comment.id)?.keur || 0,
+      reactionOuinouinCount: commentReactionCounts.get(comment.id)?.ouinouin || 0,
+      reaction: commentReactionBy.get(comment.id) || "",
     });
   }
   const repostCounts = new Map();
@@ -626,7 +659,7 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
   `).bind(crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, createdAt).run();
   await sendPushToUser(db, env, recipientId, {
     title: "Immigré Social",
-    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire${previewSuffix}.` : type === "comment" ? `@${actorName} a répondu à ton post${previewSuffix}.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : `@${actorName} t’a mentionné dans un post.`,
+    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire${previewSuffix}.` : type === "comment" ? `@${actorName} a répondu à ton post${previewSuffix}.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : type === "comment-reaction-keur" ? `@${actorName} a réagi keur keur à ton commentaire.` : type === "comment-reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton commentaire.` : `@${actorName} t’a mentionné dans un post.`,
     url: `/social-app/${postId ? `?post=${encodeURIComponent(postId)}` : ""}`,
     tag: `social-${type}-${postId || commentId || createdAt}`,
   });
@@ -994,6 +1027,53 @@ export async function onRequestPost({ request, env }) {
     } catch (error) {
       if (/community_post_reactions|community_notifications|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Les réactions D1 ne sont pas encore configurées. Exécute community-social-v2.sql.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "toggle-comment-reaction") {
+    const commentId = String(body.commentId || "").trim().slice(0, 100);
+    const reaction = String(body.reaction || "").trim();
+    if (!["keur", "ouinouin"].includes(reaction)) {
+      return json({ error: "RÃ©action invalide." }, 400);
+    }
+    try {
+      await ensureCommentReactionSchema(db);
+      const comment = await db.prepare("SELECT id, post_id, user_id FROM community_post_comments WHERE id = ?").bind(commentId).first();
+      if (!comment) {
+        return json({ error: "Commentaire introuvable." }, 404);
+      }
+      const existing = await db.prepare("SELECT reaction FROM community_comment_reactions WHERE comment_id = ? AND user_id = ?")
+        .bind(commentId, user.id).first();
+      if (existing?.reaction === reaction) {
+        await db.prepare("DELETE FROM community_comment_reactions WHERE comment_id = ? AND user_id = ?")
+          .bind(commentId, user.id).run();
+        await db.prepare("DELETE FROM community_notifications WHERE recipient_user_id = ? AND actor_user_id = ? AND type = ? AND comment_id = ?")
+          .bind(comment.user_id, user.id, `comment-reaction-${reaction}`, commentId).run();
+      } else {
+        if (existing) {
+          await db.prepare("UPDATE community_comment_reactions SET reaction = ?, created_at = ? WHERE comment_id = ? AND user_id = ?")
+            .bind(reaction, new Date().toISOString(), commentId, user.id).run();
+        } else {
+          await db.prepare("INSERT INTO community_comment_reactions (comment_id, user_id, reaction, created_at) VALUES (?, ?, ?, ?)")
+            .bind(commentId, user.id, reaction, new Date().toISOString()).run();
+        }
+        await db.prepare("DELETE FROM community_notifications WHERE recipient_user_id = ? AND actor_user_id = ? AND type LIKE 'comment-reaction-%' AND comment_id = ?")
+          .bind(comment.user_id, user.id, commentId).run();
+        await createNotification(db, env, {
+          recipientId: comment.user_id,
+          actorId: user.id,
+          type: `comment-reaction-${reaction}`,
+          postId: comment.post_id,
+          commentId,
+          preview: "",
+        });
+      }
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_comment_reactions|community_post_comments|community_notifications|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Les rÃ©actions de commentaires D1 ne sont pas encore configurÃ©es.", setupRequired: true }, 503);
       }
       throw error;
     }
