@@ -111,9 +111,32 @@
     const visible = Boolean(state.user && state.pushSupported && state.pushConfigured);
     button.hidden = !visible;
     button.classList.toggle("is-enabled", state.pushEnabled);
+    button.classList.toggle("is-disabled", visible && !state.pushEnabled);
     button.textContent = "🔔";
     button.setAttribute("aria-label", state.pushEnabled ? "Désactiver les notifications" : "Activer les notifications");
     button.title = state.pushEnabled ? "Notifications activées" : "Activer les notifications";
+    updatePushWelcome();
+  }
+
+  function updatePushWelcome() {
+    const welcome = $("#appPushWelcome");
+    if (!welcome) return;
+    const shouldShow = Boolean(
+      state.user &&
+      state.pushSupported &&
+      state.pushConfigured &&
+      !state.pushEnabled &&
+      localStorage.getItem("immigre-social-push-prompt-dismissed") !== "1"
+    );
+    welcome.hidden = !shouldShow;
+    document.body.classList.toggle("app-push-welcome-open", shouldShow);
+  }
+
+  function dismissPushWelcome() {
+    localStorage.setItem("immigre-social-push-prompt-dismissed", "1");
+    const welcome = $("#appPushWelcome");
+    if (welcome) welcome.hidden = true;
+    document.body.classList.remove("app-push-welcome-open");
   }
 
   function urlBase64ToUint8Array(value) {
@@ -174,9 +197,11 @@
         });
         await api({ action: "subscribe-push", subscription: subscription.toJSON() });
         state.pushEnabled = true;
+        localStorage.setItem("immigre-social-push-prompt-dismissed", "1");
         showToast("Notifications activées sur cet appareil.");
       }
       updatePushButton();
+      if (state.pushEnabled) dismissPushWelcome();
     } catch (error) {
       showToast(error.message || "Impossible de modifier les notifications.", "error");
     } finally {
@@ -296,7 +321,7 @@
     const body = { action: button.dataset.action, postId: button.dataset.postId };
     if (button.dataset.reaction) body.reaction = button.dataset.reaction;
     if (button.dataset.optionIndex) body.optionIndex = Number(button.dataset.optionIndex);
-    const scrollTop = window.scrollY;
+    const feedAnchor = captureFeedAnchor(button);
     button.disabled = true;
     try {
       const data = await api(body);
@@ -304,13 +329,38 @@
       if (Array.isArray(data.posts)) {
         state.posts = data.posts;
         renderFeed();
-        window.scrollTo({ top: scrollTop, behavior: "auto" });
+        restoreFeedAnchor(feedAnchor);
       }
     } catch (error) {
       showToast(error.message, "error");
     } finally {
       button.disabled = false;
     }
+  }
+
+  function captureFeedAnchor(element) {
+    const post = element?.closest?.("[data-app-post]");
+    const scrollRoot = document.scrollingElement || document.documentElement;
+    return {
+      postId: post?.dataset.appPost || "",
+      postTop: post?.getBoundingClientRect().top || 0,
+      scrollTop: scrollRoot.scrollTop || window.scrollY || 0,
+    };
+  }
+
+  function restoreFeedAnchor(anchor) {
+    if (!anchor) return;
+    const restore = () => {
+      const scrollRoot = document.scrollingElement || document.documentElement;
+      const post = anchor.postId ? $(`[data-app-post="${CSS.escape(anchor.postId)}"]`) : null;
+      const currentTop = post?.getBoundingClientRect().top;
+      const target = Number.isFinite(currentTop)
+        ? scrollRoot.scrollTop + currentTop - anchor.postTop
+        : anchor.scrollTop;
+      scrollRoot.scrollTop = Math.max(0, target);
+      window.scrollTo(0, Math.max(0, target));
+    };
+    requestAnimationFrame(() => requestAnimationFrame(restore));
   }
 
   function openDeleteConfirm(postId) {
@@ -321,7 +371,8 @@
   async function confirmDeletePost() {
     if (!state.pendingDeletePostId || !state.user) return;
     const submit = $("#appDeleteConfirmButton");
-    const scrollTop = window.scrollY;
+    const post = $(`[data-app-post="${CSS.escape(state.pendingDeletePostId)}"]`);
+    const feedAnchor = captureFeedAnchor(post);
     submit.disabled = true;
     try {
       const data = await api({ action: "delete-post", postId: state.pendingDeletePostId });
@@ -329,7 +380,7 @@
       closeSheets();
       state.pendingDeletePostId = "";
       renderFeed();
-      window.scrollTo({ top: scrollTop, behavior: "auto" });
+      restoreFeedAnchor(feedAnchor);
       showToast("Post supprimé.");
     } catch (error) {
       showToast(error.message, "error");
@@ -344,13 +395,13 @@
     const body = input.value.trim();
     if (!body) return;
     const button = $("button", form);
-    const scrollTop = window.scrollY;
+    const feedAnchor = captureFeedAnchor(form);
     button.disabled = true;
     try {
       const data = await api({ action: "add-post-comment", postId: form.dataset.postId, body });
       state.posts = data.posts || state.posts;
       renderFeed();
-      window.scrollTo({ top: scrollTop, behavior: "auto" });
+      restoreFeedAnchor(feedAnchor);
       showToast("Réponse publiée.");
     } catch (error) {
       showToast(error.message, "error");
@@ -501,7 +552,7 @@
     }
     list.innerHTML = state.notifications.map((notification) => {
       const text = notification.type === "like" ? "a aimé ton post" : notification.type === "repost" ? "a repartagé ton post" : notification.type === "comment" ? "a répondu à ton post" : notification.type.startsWith("reaction-") ? `a réagi ${notification.type.endsWith("keur") ? "avec keur" : "avec ouin ouin"}` : "t'a mentionné";
-      return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong><small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span>${notification.readAt ? "" : `<b class="app-notification-mark" aria-label="Notification non lue"></b>`}</button>`;
+      return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong><small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span></button>`;
     }).join("");
   }
 
@@ -689,6 +740,8 @@
   function bindEvents() {
     $("#appRefresh").addEventListener("click", refreshAll);
     $("#appPushToggle").addEventListener("click", togglePushNotifications);
+    $("#appPushWelcomeEnable").addEventListener("click", togglePushNotifications);
+    $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
     $("#appProfileRefresh").addEventListener("click", () => loadProfile());
     $("#appProfileEditForm").addEventListener("submit", submitProfileEdit);
     $("#appProfileEditClose").addEventListener("click", closeProfileEditor);

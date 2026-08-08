@@ -577,6 +577,10 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
   if (!recipientId || !actorId || recipientId === actorId) {
     return;
   }
+  const actor = await db.prepare("SELECT username FROM community_users WHERE id = ?")
+    .bind(actorId)
+    .first();
+  const actorName = actor?.username || "Quelqu’un";
   const createdAt = new Date().toISOString();
   await db.prepare(`
     INSERT INTO community_notifications
@@ -585,7 +589,7 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
   `).bind(crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, createdAt).run();
   await sendPushToUser(db, env, recipientId, {
     title: "Immigré Social",
-    body: type === "like" ? "Quelqu’un a aimé ton post." : type === "repost" ? "Quelqu’un a repartagé ton post." : type === "comment" ? "Quelqu’un a répondu à ton post." : type === "reaction-keur" ? "Quelqu’un a réagi keur keur à ton post." : type === "reaction-ouinouin" ? "Quelqu’un a réagi ouin ouin à ton post." : "Quelqu’un t’a mentionné dans Immigré Social.",
+    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "comment" ? `@${actorName} a répondu à ton post.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : `@${actorName} t’a mentionné dans un post.`,
     url: `/social-app/${postId ? `?post=${encodeURIComponent(postId)}` : ""}`,
     tag: `social-${type}-${postId || commentId || createdAt}`,
   });

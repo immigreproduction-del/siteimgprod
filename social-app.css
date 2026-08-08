@@ -156,6 +156,18 @@ textarea:focus-visible {
   color: var(--app-text);
 }
 
+.app-push-button.is-enabled {
+  border-color: color-mix(in srgb, var(--app-green) 65%, var(--app-line));
+  background: color-mix(in srgb, var(--app-green) 12%, transparent);
+  color: var(--app-green);
+}
+
+.app-push-button.is-disabled {
+  border-color: #ff5b67;
+  background: rgba(255, 91, 103, 0.12);
+  color: #ff5b67;
+}
+
 .app-main {
   min-height: calc(100dvh - 66px);
 }
@@ -620,8 +632,9 @@ textarea:focus-visible {
 }
 
 .app-notification {
+  position: relative;
   display: grid;
-  grid-template-columns: 28px 38px minmax(0, 1fr);
+  grid-template-columns: 38px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -632,21 +645,29 @@ textarea:focus-visible {
   color: var(--app-text);
   cursor: pointer;
   text-align: left;
+  transition: background 180ms ease, transform 180ms ease;
 }
 
-.app-notification:hover,
+.app-notification::before {
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: transparent;
+  content: "";
+}
+
+.app-notification:hover {
+  transform: translateX(2px);
+  background: color-mix(in srgb, var(--app-blue) 9%, transparent);
+}
+
 .app-notification.is-unread {
   background: color-mix(in srgb, var(--app-orange) 9%, transparent);
 }
 
-.app-notification-mark {
-  display: inline-grid;
-  width: 8px;
-  height: 8px;
-  place-items: center;
-  border-radius: 50%;
+.app-notification.is-unread::before {
   background: var(--app-orange);
-  color: transparent;
 }
 
 .app-notification img {
@@ -860,6 +881,66 @@ textarea:focus-visible {
   inset: 0;
   background: rgba(0, 0, 0, 0.66);
   backdrop-filter: blur(5px);
+}
+
+.app-push-welcome {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background: rgba(5, 6, 8, 0.82);
+  backdrop-filter: blur(18px);
+}
+
+.app-push-welcome-card {
+  width: min(100%, 470px);
+  padding: 32px 26px 25px;
+  border: 1px solid color-mix(in srgb, var(--app-green) 45%, var(--app-line));
+  border-radius: 24px;
+  background: linear-gradient(145deg, #22272b, #15181c 70%);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5), 0 0 50px rgba(80, 210, 160, 0.1);
+  text-align: center;
+  animation: app-push-welcome-in 260ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.app-push-welcome-icon {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  margin: 0 auto 18px;
+  border: 1px solid color-mix(in srgb, var(--app-green) 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--app-green) 14%, transparent);
+  color: var(--app-green);
+  font-size: 2rem;
+}
+
+.app-push-welcome-card h2 {
+  margin: 8px 0 12px;
+  font-size: clamp(1.5rem, 6vw, 2.2rem);
+}
+
+.app-push-welcome-card > p:not(.app-kicker) {
+  margin: 0 auto 22px;
+  max-width: 34rem;
+  color: var(--app-muted);
+  line-height: 1.55;
+}
+
+.app-push-welcome-card .app-button {
+  width: 100%;
+}
+
+.app-push-welcome-card .app-text-button {
+  margin-top: 13px;
+}
+
+@keyframes app-push-welcome-in {
+  from { opacity: 0; transform: translateY(18px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .app-sheet {
