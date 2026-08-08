@@ -481,6 +481,7 @@ let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
 let activePlaylistId = "";
 let activeProfileId = "";
+let activeProfileUsername = "";
 let adminCommunityPlaylists = [];
 let listeningHistory = [];
 let listeningEvents = [];
@@ -881,11 +882,13 @@ function applyCommunityAccents(playlists = communityPlaylists) {
 
 function navigateToCommunityPlaylist(playlistId) {
   activePlaylistId = playlistId;
+  activeProfileUsername = "";
   setPage("playlist");
 }
 
-function navigateToCommunityProfile(profileId) {
-  activeProfileId = profileId;
+function navigateToCommunityProfile(profileId, username = "") {
+  activeProfileId = String(profileId || "").trim();
+  activeProfileUsername = String(username || "").trim();
   setPage("profile");
 }
 
@@ -992,7 +995,10 @@ async function loadProfileDetail() {
   }
   profileDetail.innerHTML = `<div class="empty-state">Chargement du profil...</div>`;
   try {
-    const data = await communityApi(null, `?view=profile&userId=${encodeURIComponent(activeProfileId)}`);
+    const profileQuery = activeProfileUsername
+      ? `?view=profile&username=${encodeURIComponent(activeProfileUsername)}`
+      : `?view=profile&userId=${encodeURIComponent(activeProfileId)}`;
+    const data = await communityApi(null, profileQuery);
     const profile = data.profile;
     const playlists = Array.isArray(data.playlists) ? data.playlists : [];
     const profileTrackCount = new Set(playlists.flatMap((playlist) => playlist.trackIds || [])).size;
@@ -1879,7 +1885,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
         <article class="social-comment" style="--comment-depth:${Math.min(depth, 4)}">
           <img src="${socialAuthorAvatar(comment.avatarUrl)}" alt="" loading="lazy" />
           <div class="social-comment-content">
-            <strong><button class="social-comment-profile" type="button" data-community-profile-id="${escapeHtml(comment.userId)}">${escapeHtml(comment.displayName || comment.username)}</button></strong>
+            <strong><button class="social-comment-profile" type="button" data-community-profile-id="${escapeHtml(comment.userId)}" data-community-profile-username="${escapeHtml(comment.username)}">${escapeHtml(comment.displayName || comment.username)}</button></strong>
             <small>@${escapeHtml(comment.username)} · ${escapeHtml(socialDateLabel(comment.createdAt))}</small>
             <p>${socialBodyMarkup(comment.body)}</p>
             <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
@@ -1955,11 +1961,11 @@ function socialPostMarkup(post) {
     <article class="social-post" data-social-post="${escapeHtml(post.id)}">
       ${repostLabel}
       <div class="social-post-head">
-        <button class="social-post-avatar-button" type="button" data-community-profile-id="${escapeHtml(source.authorId)}" aria-label="Voir le profil de ${escapeHtml(authorName)}">
+        <button class="social-post-avatar-button" type="button" data-community-profile-id="${escapeHtml(source.authorId)}" data-community-profile-username="${escapeHtml(source.author)}" aria-label="Voir le profil de ${escapeHtml(authorName)}">
           <img class="social-post-avatar" src="${socialAuthorAvatar(source.avatarUrl)}" alt="" loading="lazy" />
         </button>
         <div class="social-post-meta">
-          <button type="button" data-community-profile-id="${escapeHtml(source.authorId)}">${escapeHtml(authorName)}</button>
+          <button type="button" data-community-profile-id="${escapeHtml(source.authorId)}" data-community-profile-username="${escapeHtml(source.author)}">${escapeHtml(authorName)}</button>
           <span>@${escapeHtml(source.author)} · ${escapeHtml(socialDateLabel(source.createdAt))}</span>
           ${source.bio ? `<small class="social-post-bio">${escapeHtml(source.bio)}</small>` : ""}
         </div>
@@ -5936,7 +5942,7 @@ document.addEventListener("click", (event) => {
 
   const profileButton = event.target.closest("[data-community-profile-id]");
   if (profileButton) {
-    navigateToCommunityProfile(profileButton.dataset.communityProfileId);
+    navigateToCommunityProfile(profileButton.dataset.communityProfileId, profileButton.dataset.communityProfileUsername);
     return;
   }
 
@@ -6507,17 +6513,20 @@ function syncPageFromLocation() {
   if (parts[0] === "playlist" && parts[1]) {
     activePlaylistId = parts[1];
     activeProfileId = "";
+    activeProfileUsername = "";
     setPage("playlist");
     return;
   }
   if (parts[0] === "profile" && parts[1]) {
     activeProfileId = parts[1];
+    activeProfileUsername = "";
     activePlaylistId = "";
     setPage("profile");
     return;
   }
   activePlaylistId = "";
   activeProfileId = "";
+  activeProfileUsername = "";
   setPage(parts[0] || "home");
 }
 

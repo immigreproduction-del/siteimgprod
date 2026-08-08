@@ -24,6 +24,8 @@
     dailyVote: null,
     dailyVoteSubmitting: false,
     appReloading: false,
+    profileId: "",
+    profileUsername: "",
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -310,9 +312,9 @@
       <article class="app-post" data-app-post="${escapeHtml(post.id)}" style="--post-accent:${post.reaction === "keur" ? "var(--app-pink)" : post.reaction === "ouinouin" ? "#ffc857" : "var(--app-orange)"}">
         ${post.isRepost ? `<div class="app-repost-label">↻ ${escapeHtml(post.author)} a repartagé</div>` : ""}
         <div class="app-post-head">
-          <button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(source.authorId)}" aria-label="Ouvrir le profil de ${escapeHtml(source.author)}">${avatarMarkup(source.avatarUrl, source.author)}</button>
+          <button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(source.authorId)}" data-app-profile-username="${escapeHtml(source.author)}" aria-label="Ouvrir le profil de ${escapeHtml(source.author)}">${avatarMarkup(source.avatarUrl, source.author)}</button>
           <div class="app-post-meta">
-            <button type="button" data-app-profile-id="${escapeHtml(source.authorId)}"><strong>${escapeHtml(source.displayName || source.author)}</strong></button>
+            <button type="button" data-app-profile-id="${escapeHtml(source.authorId)}" data-app-profile-username="${escapeHtml(source.author)}"><strong>${escapeHtml(source.displayName || source.author)}</strong></button>
             <span>@${escapeHtml(source.author)} · ${escapeHtml(shortDate(source.createdAt))}</span>
             ${source.bio ? `<small class="app-post-bio">${escapeHtml(source.bio)}</small>` : ""}
           </div>
@@ -358,7 +360,7 @@
     const ownerTools = state.user?.id === comment.userId
       ? `<div class="app-comment-owner-tools"><button type="button" data-app-edit-comment="${escapeHtml(comment.id)}">Modifier</button><button type="button" data-app-delete-comment="${escapeHtml(comment.id)}">Supprimer</button></div><form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></form>`
       : "";
-    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." required /><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
+    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." required /><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
   }
 
   function renderPoll(postId, poll) {
@@ -736,24 +738,30 @@
   }
 
   async function showProfile(userId = "") {
+    state.profileId = String(userId || state.user?.id || "").trim();
+    state.profileUsername = "";
     setView("profile");
-    await loadProfile(userId);
+    await loadProfile(state.profileId);
   }
 
   async function showProfileByUsername(username) {
+    state.profileId = "";
+    state.profileUsername = String(username || "").trim();
     setView("profile");
-    await loadProfile("", username);
+    await loadProfile("", state.profileUsername);
   }
 
-  async function loadProfile(userId = state.user?.id || "", username = "") {
+  async function loadProfile(userId = "", username = "") {
     const profileView = $("#appProfile");
     profileView.innerHTML = `<div class="app-loading">Chargement du profil...</div>`;
-    if (!userId && !username) {
+    const targetId = String(userId || state.profileId || (!username && !state.profileUsername ? state.user?.id : "") || "").trim();
+    const targetUsername = String(username || state.profileUsername || "").trim();
+    if (!targetId && !targetUsername) {
       profileView.innerHTML = `<div class="app-empty"><strong>Ton espace personnel</strong><span>Konnecte-toi pour voir ton profil.</span><button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button></div>`;
       return;
     }
     try {
-      const query = userId ? `?view=profile&userId=${encodeURIComponent(userId)}` : `?view=profile&username=${encodeURIComponent(username)}`;
+      const query = targetId ? `?view=profile&userId=${encodeURIComponent(targetId)}` : `?view=profile&username=${encodeURIComponent(targetUsername)}`;
       const data = await api(null, query);
       const profile = data.profile;
       const playlists = Array.isArray(data.playlists) ? data.playlists : [];
@@ -1022,7 +1030,10 @@
       const view = event.target.closest("[data-app-view]");
       if (view) return setView(view.dataset.appView);
       const profileId = event.target.closest("[data-app-profile-id]");
-      if (profileId) return showProfile(profileId.dataset.appProfileId);
+      if (profileId) {
+        const targetId = String(profileId.dataset.appProfileId || "").trim();
+        return targetId ? showProfile(targetId) : showProfileByUsername(profileId.dataset.appProfileUsername || "");
+      }
       const profileUsername = event.target.closest("[data-app-profile-username]");
       if (profileUsername) return showProfileByUsername(profileUsername.dataset.appProfileUsername);
       const pollVotersToggle = event.target.closest("[data-poll-voters]");
