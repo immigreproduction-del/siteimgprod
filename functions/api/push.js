@@ -125,8 +125,7 @@ async function encryptPayload(subscription, payload) {
   const authInfo = concatBytes(
     textEncoder.encode("WebPush: info\0"),
     receiverPublic,
-    senderPublic,
-    Uint8Array.of(0)
+    senderPublic
   );
   const prkKey = await hkdfExtract(authSecret, sharedSecret);
   const ikm = await hkdfExpand(prkKey, authInfo, 32);

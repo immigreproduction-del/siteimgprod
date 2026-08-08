@@ -121,6 +121,23 @@ function requireDatabase(env) {
   return env.IMMIGRE_DB ? null : json({ error: "Community database not configured" }, 503);
 }
 
+async function ensurePushSchema(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS community_push_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      endpoint TEXT NOT NULL UNIQUE,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      user_agent TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE
+    )
+  `).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_push_subscriptions_user_idx ON community_push_subscriptions(user_id, updated_at DESC)").run();
+}
+
 async function currentUser(request, env) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token || !env.IMMIGRE_DB) {
@@ -835,6 +852,7 @@ export async function onRequestPost({ request, env }) {
     const p256dh = String(subscription.keys?.p256dh || "").trim().slice(0, 200);
     const auth = String(subscription.keys?.auth || "").trim().slice(0, 100);
     try {
+      await ensurePushSchema(db);
       let validKeys = false;
       try {
         validKeys = base64UrlToBytes(p256dh).length === 65 && base64UrlToBytes(auth).length === 16;
