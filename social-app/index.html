@@ -109,6 +109,29 @@
         <div class="app-media-lightbox-content"><button class="app-icon-button" type="button" data-app-media-close aria-label="Fermer">×</button><div id="appMediaLightboxBody"></div></div>
       </section>
 
+      <section class="app-install-guide" id="appInstallGuide" hidden role="dialog" aria-modal="true" aria-labelledby="appInstallGuideTitle">
+        <div class="app-install-guide-card">
+          <div class="app-intro-logo"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div>
+          <p class="app-kicker">Immigr&#233; Social</p>
+          <h2 id="appInstallGuideTitle">Installe Social sur ton t&#233;l&#233;phone</h2>
+          <p>Ajoute l&#39;application &#224; ton &#233;cran d&#39;accueil pour la retrouver comme une vraie application.</p>
+          <div class="app-install-steps" id="appInstallGuideAndroid" hidden>
+            <strong>Android</strong>
+            <span>Dans Chrome, ouvre le menu &#8942;, puis choisis <b>Installer l&#39;application</b> ou <b>Ajouter &#224; l&#39;&#233;cran d&#39;accueil</b>.</span>
+          </div>
+          <div class="app-install-steps" id="appInstallGuideIos" hidden>
+            <strong>iPhone / iPad</strong>
+            <span>Dans Safari, appuie sur <b>Partager</b>, puis <b>Sur l&#39;&#233;cran d&#39;accueil</b> et enfin <b>Ajouter</b>.</span>
+          </div>
+          <div class="app-install-steps" id="appInstallGuideOther" hidden>
+            <strong>Installation</strong>
+            <span>Utilise le menu de ton navigateur pour ajouter cette page &#224; ton &#233;cran d&#39;accueil.</span>
+          </div>
+          <button class="app-button" type="button" id="appInstallGuideNative" hidden>Installer maintenant</button>
+          <button class="app-text-button" type="button" id="appInstallGuideClose">Plus tard</button>
+        </div>
+      </section>
+
       <section class="app-daily-vote" id="appDailyVote" hidden role="dialog" aria-modal="true" aria-labelledby="appDailyVoteTitle">
         <div class="app-daily-vote-card">
           <p class="app-kicker">(Pour faire vivre le site immigreprod)</p>

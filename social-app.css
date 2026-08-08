@@ -39,7 +39,8 @@ body.app-sheet-open {
 body.app-push-welcome-open,
 body.app-daily-vote-open,
 body.app-intro-welcome-open,
-body.app-media-lightbox-open {
+body.app-media-lightbox-open,
+body.app-install-guide-open {
   overflow: hidden;
 }
 
@@ -1171,6 +1172,68 @@ textarea:focus-visible {
 .app-intro-welcome-card .app-button {
   width: 100%;
   margin-top: 8px;
+}
+
+.app-install-guide {
+  position: fixed;
+  z-index: 75;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background: rgba(5, 6, 8, 0.94);
+}
+
+.app-install-guide-card {
+  width: min(100%, 520px);
+  padding: 30px 26px 24px;
+  border: 1px solid color-mix(in srgb, var(--app-green) 55%, var(--app-line));
+  border-radius: 24px;
+  background: linear-gradient(145deg, #202c2b, #15181c 72%);
+  box-shadow: 0 25px 100px rgba(0, 0, 0, 0.62), 0 0 55px rgba(80, 210, 160, 0.12);
+  text-align: center;
+  animation: app-intro-android-in 180ms ease-out both;
+}
+
+.app-install-guide-card h2 {
+  margin: 8px 0 14px;
+  font-size: clamp(1.55rem, 6vw, 2.25rem);
+}
+
+.app-install-guide-card > p:not(.app-kicker) {
+  max-width: 34rem;
+  margin: 0 auto 20px;
+  color: var(--app-muted);
+  line-height: 1.55;
+}
+
+.app-install-steps {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0;
+  padding: 15px 16px;
+  border: 1px solid var(--app-line);
+  border-radius: 15px;
+  background: rgba(0, 0, 0, 0.2);
+  text-align: left;
+}
+
+.app-install-steps strong {
+  color: var(--app-green);
+}
+
+.app-install-steps span {
+  color: var(--app-muted);
+  line-height: 1.45;
+}
+
+.app-install-guide-card .app-button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.app-install-guide-card .app-text-button {
+  margin-top: 12px;
 }
 
 /* Android can paint fixed blurred layers as black tiles during popup animations. */

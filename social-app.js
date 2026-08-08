@@ -182,6 +182,37 @@
     document.body.classList.remove("app-intro-welcome-open");
   }
 
+  function showInstallGuide() {
+    const guide = $("#appInstallGuide");
+    if (!guide) return;
+    const isAndroid = /android/i.test(navigator.userAgent);
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
+    if (isStandalone) return;
+    $("#appInstallGuideAndroid").hidden = !isAndroid;
+    $("#appInstallGuideIos").hidden = !isIos;
+    $("#appInstallGuideOther").hidden = isAndroid || isIos;
+    $("#appInstallGuideNative").hidden = !state.deferredInstallPrompt;
+    guide.hidden = false;
+    document.body.classList.add("app-install-guide-open");
+  }
+
+  function dismissInstallGuide() {
+    sessionStorage.setItem("immigre-social-install-guide-seen", "1");
+    const guide = $("#appInstallGuide");
+    if (guide) guide.hidden = true;
+    document.body.classList.remove("app-install-guide-open");
+  }
+
+  async function installFromGuide() {
+    if (!state.deferredInstallPrompt) return showToast("Utilise les étapes affichées pour ajouter Social à ton écran d'accueil.");
+    state.deferredInstallPrompt.prompt();
+    await state.deferredInstallPrompt.userChoice;
+    state.deferredInstallPrompt = null;
+    $("#appInstall").hidden = true;
+    dismissInstallGuide();
+  }
+
   function urlBase64ToUint8Array(value) {
     const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
     const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
@@ -957,13 +988,7 @@
       state.deferredInstallPrompt = event;
       installButton.hidden = false;
     });
-    installButton.addEventListener("click", async () => {
-      if (!state.deferredInstallPrompt) return;
-      state.deferredInstallPrompt.prompt();
-      await state.deferredInstallPrompt.userChoice;
-      state.deferredInstallPrompt = null;
-      installButton.hidden = true;
-    });
+    installButton.addEventListener("click", showInstallGuide);
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const isStandalone = window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches;
     if (isIos && !isStandalone) {
@@ -971,6 +996,13 @@
       installButton.title = "Ajouter à l'écran d'accueil";
       installButton.addEventListener("click", () => showToast("Dans Safari : Partager, puis Ajouter à l'écran d'accueil."));
     }
+    if (isIos && !isStandalone) {
+      installButton.addEventListener("click", (event) => {
+        event.stopImmediatePropagation();
+        showInstallGuide();
+      }, true);
+    }
+    window.addEventListener("appinstalled", dismissInstallGuide);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/social-app-sw.js?v=5", { scope: "/social-app/" }).catch(() => {});
     }
@@ -982,6 +1014,8 @@
     $("#appPushWelcomeEnable").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
     $("#appIntroWelcomeConfirm").addEventListener("click", dismissIntroWelcome);
+    $("#appInstallGuideClose").addEventListener("click", dismissInstallGuide);
+    $("#appInstallGuideNative").addEventListener("click", installFromGuide);
     $$(`[data-app-daily-vote-choice]`).forEach((button) => {
       button.addEventListener("click", () => submitDailyVote(button.dataset.appDailyVoteChoice));
     });
@@ -1118,6 +1152,11 @@
     setupAppUpdates();
     showIntroWelcome();
     initInstallPrompt();
+    const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
+    if (isMobile && !isStandalone && sessionStorage.getItem("immigre-social-install-guide-seen") !== "1") {
+      window.setTimeout(showInstallGuide, 420);
+    }
     loadSession().then(async () => {
       await loadPushConfig();
       await Promise.all([loadFeed(), loadNotifications()]);
