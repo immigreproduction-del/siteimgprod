@@ -299,7 +299,7 @@
     const poll = source.poll || post.poll;
     const media = source.mediaUrl
       ? source.mediaType === "video"
-        ? `<div class="app-post-media app-media-open" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="video"><video src="${escapeHtml(source.mediaUrl)}" controls playsinline preload="metadata"></video></div>`
+        ? `<div class="app-post-media app-post-video"><video src="${escapeHtml(source.mediaUrl)}" controls playsinline preload="metadata"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`
         : source.mediaType === "audio"
           ? `<div class="app-post-media app-post-audio"><audio src="${escapeHtml(source.mediaUrl)}" controls preload="metadata"></audio></div>`
           : `<div class="app-post-media app-media-open" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="image"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
