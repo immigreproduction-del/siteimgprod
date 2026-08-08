@@ -7762,6 +7762,46 @@ html.is-ios .global-player-queue {
   margin: 0;
 }
 
+.social-poll-voters-toggle {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.social-poll-voters-toggle:hover {
+  text-decoration: underline;
+}
+
+.social-poll-voters {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 0.74rem;
+}
+
+.social-poll-voter-group {
+  display: grid;
+  gap: 2px;
+}
+
+.social-poll-voter-group strong {
+  color: var(--text);
+}
+
+.social-poll-voter-group span,
+.social-poll-no-voters {
+  color: var(--muted);
+}
+
 .social-post-actions {
   display: flex;
   flex-wrap: wrap;

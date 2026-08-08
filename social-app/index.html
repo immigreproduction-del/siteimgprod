@@ -93,6 +93,27 @@
         </div>
       </section>
 
+      <section class="app-daily-vote" id="appDailyVote" hidden role="dialog" aria-modal="true" aria-labelledby="appDailyVoteTitle">
+        <div class="app-daily-vote-card">
+          <p class="app-kicker">(Pour faire vivre le site immigreprod)</p>
+          <div class="app-daily-vote-prompt" id="appDailyVotePrompt">
+            <h2 id="appDailyVoteTitle">Aujourd&#39;hui, tu es plut&#244;t team keur keur ou team ouin ouin&nbsp;?</h2>
+            <div class="app-daily-vote-options">
+              <button type="button" class="app-daily-vote-option app-daily-vote-keur" data-app-daily-vote-choice="keur"><img src="/assets/daily-vote/keur-keur.png" alt="Team keur keur" /><span>Team keur keur</span></button>
+              <button type="button" class="app-daily-vote-option app-daily-vote-ouin" data-app-daily-vote-choice="ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="Team ouin ouin" /><span>Team ouin ouin</span></button>
+            </div>
+          </div>
+          <div class="app-daily-vote-results" id="appDailyVoteResults" hidden>
+            <h2>Résultats du jour</h2>
+            <div class="app-daily-vote-result-row"><span>Team keur keur</span><strong id="appDailyVoteKeur">0</strong></div>
+            <div class="app-daily-vote-result-row"><span>Team ouin ouin</span><strong id="appDailyVoteOuin">0</strong></div>
+            <p id="appDailyVoteChoice"></p>
+            <div class="app-daily-vote-voters" id="appDailyVoteVoters"></div>
+            <button class="app-button" type="button" id="appDailyVoteClose">Continuer</button>
+          </div>
+        </div>
+      </section>
+
       <section class="app-sheet" id="appComposeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="appComposeTitle">
         <div class="app-sheet-handle" aria-hidden="true"></div>
         <div class="app-sheet-heading"><div><p class="app-kicker">Nouveau post</p><h2 id="appComposeTitle">Quoi de neuf&nbsp;?</h2></div><button class="app-icon-button" type="button" data-close-sheet aria-label="Fermer">×</button></div>

@@ -36,6 +36,11 @@ body.app-sheet-open {
   overflow: hidden;
 }
 
+body.app-push-welcome-open,
+body.app-daily-vote-open {
+  overflow: hidden;
+}
+
 button,
 input,
 textarea {
@@ -614,6 +619,46 @@ textarea:focus-visible {
   color: var(--app-muted);
 }
 
+.app-poll-voters-toggle {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-blue);
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.app-poll-voters-toggle:hover {
+  text-decoration: underline;
+}
+
+.app-poll-voters {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  background: var(--app-surface-2);
+  font-size: 0.72rem;
+}
+
+.app-poll-voter-group {
+  display: grid;
+  gap: 2px;
+}
+
+.app-poll-voter-group strong {
+  color: var(--app-text);
+  font-size: 0.72rem;
+}
+
+.app-poll-voter-group span,
+.app-poll-no-voters {
+  color: var(--app-muted);
+}
+
 .app-empty,
 .app-loading {
   display: grid;
@@ -936,6 +981,125 @@ textarea:focus-visible {
 
 .app-push-welcome-card .app-text-button {
   margin-top: 13px;
+}
+
+.app-daily-vote {
+  position: fixed;
+  z-index: 49;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background: rgba(5, 6, 8, 0.86);
+  backdrop-filter: blur(18px);
+}
+
+.app-daily-vote-card {
+  width: min(100%, 560px);
+  padding: 30px 24px 24px;
+  border: 1px solid color-mix(in srgb, var(--app-pink) 45%, var(--app-line));
+  border-radius: 24px;
+  background: linear-gradient(145deg, #28202a, #17181d 75%);
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.55), 0 0 55px rgba(255, 92, 138, 0.1);
+  text-align: center;
+  animation: app-push-welcome-in 260ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.app-daily-vote-card h2 {
+  margin: 8px auto 22px;
+  max-width: 30rem;
+  font-size: clamp(1.5rem, 6vw, 2.25rem);
+  line-height: 1.08;
+}
+
+.app-daily-vote-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.app-daily-vote-option {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--app-line);
+  border-radius: 16px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  cursor: pointer;
+  font-weight: 850;
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.app-daily-vote-option:hover {
+  transform: translateY(-3px);
+  border-color: var(--app-pink);
+  background: color-mix(in srgb, var(--app-pink) 11%, var(--app-surface));
+}
+
+.app-daily-vote-option img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 11px;
+  object-fit: cover;
+}
+
+.app-daily-vote-results {
+  display: grid;
+  gap: 10px;
+}
+
+.app-daily-vote-results h2 {
+  margin-bottom: 8px;
+}
+
+.app-daily-vote-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--app-line);
+  border-radius: 12px;
+  background: var(--app-surface);
+  text-align: left;
+}
+
+.app-daily-vote-result-row strong {
+  color: var(--app-pink);
+  font-size: 1.25rem;
+}
+
+.app-daily-vote-results > p {
+  margin: 4px 0;
+  color: var(--app-muted);
+}
+
+.app-daily-vote-voters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.app-daily-vote-voter {
+  padding: 6px 9px;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--app-muted);
+  font-size: 0.72rem;
+}
+
+.app-daily-vote-voter strong {
+  color: var(--app-text);
+}
+
+.app-daily-vote-results .app-button {
+  width: 100%;
+  margin-top: 8px;
 }
 
 @keyframes app-push-welcome-in {

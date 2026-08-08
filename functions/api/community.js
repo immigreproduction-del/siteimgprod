@@ -411,7 +411,11 @@ async function socialFeed(db, viewerId = "") {
     db.prepare("SELECT id, user_id, repost_of FROM community_posts WHERE repost_of IS NOT NULL").all(),
     db.prepare("SELECT post_id, user_id, reaction FROM community_post_reactions").all(),
     db.prepare("SELECT post_id, user_id FROM community_post_bookmarks").all(),
-    db.prepare("SELECT post_id, user_id, option_index FROM community_poll_votes").all(),
+    db.prepare(`
+      SELECT v.post_id, v.user_id, v.option_index, u.username, u.display_name, u.avatar_url
+      FROM community_poll_votes v
+      JOIN community_users u ON u.id = v.user_id
+    `).all(),
   ]);
 
   const likeCounts = new Map();
@@ -459,11 +463,21 @@ async function socialFeed(db, viewerId = "") {
   const bookmarkedBy = new Set((bookmarks.results || []).map((bookmark) => `${bookmark.post_id}:${bookmark.user_id}`));
   const pollCounts = new Map();
   const pollChoices = new Map();
+  const pollVoters = new Map();
   for (const vote of pollVotes.results || []) {
     if (!pollCounts.has(vote.post_id)) {
       pollCounts.set(vote.post_id, {});
     }
     pollCounts.get(vote.post_id)[vote.option_index] = (pollCounts.get(vote.post_id)[vote.option_index] || 0) + 1;
+    if (!pollVoters.has(vote.post_id)) {
+      pollVoters.set(vote.post_id, []);
+    }
+    pollVoters.get(vote.post_id).push({
+      username: vote.username,
+      displayName: vote.display_name || vote.username,
+      avatarUrl: vote.avatar_url || "",
+      optionIndex: Number(vote.option_index),
+    });
     if (viewerId && vote.user_id === viewerId) {
       pollChoices.set(vote.post_id, Number(vote.option_index));
     }
@@ -483,6 +497,7 @@ async function socialFeed(db, viewerId = "") {
       question,
       options: options.map((label, index) => ({ label: String(label), count: Number(counts[index]) || 0 })),
       choice: pollChoices.has(postId) ? pollChoices.get(postId) : null,
+      voters: pollVoters.get(postId) || [],
     } : null;
   };
 

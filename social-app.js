@@ -20,6 +20,8 @@
     pushConfigured: false,
     pushEnabled: false,
     vapidPublicKey: "",
+    dailyVote: null,
+    dailyVoteSubmitting: false,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -277,8 +279,7 @@
         ${post.isRepost ? `</div>` : ""}
         <div class="app-post-actions">
           ${actionButton("comment", "💬", comments.length, false, post.id)}
-          ${actionButton("like", "♥", post.likeCount, post.liked, post.id)}
-          ${actionButton("repost", "↻", post.repostCount, post.reposted, post.id)}
+          ${actionButton("repost", "🔁", post.repostCount, post.reposted, post.id)}
           ${actionButton("keur", `<img src="/assets/daily-vote/keur-keur.png" alt="" />`, post.reactionKeurCount, post.reaction === "keur", post.id, "keur")}
           ${actionButton("ouin", `<img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />`, post.reactionOuinouinCount, post.reaction === "ouinouin", post.id, "ouinouin")}
           ${actionButton("bookmark", "▱", "", post.bookmarked, post.id)}
@@ -292,7 +293,7 @@
   }
 
   function actionButton(kind, icon, count, active, postId, reaction = "") {
-    const label = kind === "comment" ? "Répondre" : kind === "like" ? "J'aime" : kind === "repost" ? "Repartager" : kind === "keur" ? "Réaction keur" : kind === "ouin" ? "Réaction ouin ouin" : "Ajouter aux favoris";
+    const label = kind === "comment" ? "Répondre" : kind === "repost" ? "Retweeter" : kind === "keur" ? "Réaction keur" : kind === "ouin" ? "Réaction ouin ouin" : "Ajouter aux favoris";
     const action = kind === "comment" ? "" : kind === "keur" || kind === "ouin" ? "toggle-post-reaction" : `toggle-post-${kind}`;
     return `<button type="button" class="app-action app-action-${kind}${active ? " is-active" : ""}" ${action ? `data-action="${action}" data-post-id="${escapeHtml(postId)}"${reaction ? ` data-reaction="${reaction}"` : ""}` : `data-scroll-comments="${escapeHtml(postId)}"`} aria-label="${label}" title="${label}"><span>${icon}</span>${count ? `<b>${escapeHtml(count)}</b>` : ""}</button>`;
   }
@@ -303,10 +304,82 @@
 
   function renderPoll(postId, poll) {
     const total = poll.options.reduce((sum, option) => sum + Number(option.count || 0), 0);
+    const voters = Array.isArray(poll.voters) ? poll.voters : [];
+    const voterMarkup = voters.length
+      ? poll.options.map((option, optionIndex) => {
+        const names = voters.filter((voter) => voter.optionIndex === optionIndex).map((voter) => `@${escapeHtml(voter.username)}`);
+        return `<div class="app-poll-voter-group"><strong>${escapeHtml(option.label)}</strong><span>${names.length ? names.join(", ") : "Aucun vote"}</span></div>`;
+      }).join("")
+      : `<span class="app-poll-no-voters">Aucun vote pour le moment.</span>`;
     return `<div class="app-poll"><strong>${escapeHtml(poll.question)}</strong>${poll.options.map((option, index) => {
       const percent = total ? Math.round((Number(option.count || 0) / total) * 100) : 0;
       return `<button type="button" class="app-poll-option${poll.choice === index ? " is-selected" : ""}" data-action="vote-poll" data-post-id="${escapeHtml(postId)}" data-option-index="${index}"><i style="width:${percent}%"></i><span>${escapeHtml(option.label)}</span><small>${percent}%</small></button>`;
-    }).join("")}</div>`;
+    }).join("")}<button type="button" class="app-poll-voters-toggle" data-poll-voters="${escapeHtml(postId)}">Voir qui a voté</button><div class="app-poll-voters" data-poll-voters-panel="${escapeHtml(postId)}" hidden>${voterMarkup}</div></div>`;
+  }
+
+  function dailyVoteChoiceLabel(choice) {
+    return choice === "keur" ? "team keur keur" : "team ouin ouin";
+  }
+
+  function renderDailyVoteSummary(data) {
+    const counts = data?.counts || {};
+    $("#appDailyVoteKeur").textContent = String(Number(counts.keur) || 0);
+    $("#appDailyVoteOuin").textContent = String(Number(counts.ouin) || 0);
+    $("#appDailyVoteChoice").textContent = data?.userChoice
+      ? `Ton choix : ${dailyVoteChoiceLabel(data.userChoice)}.`
+      : "";
+    const voters = Array.isArray(data?.voters) ? data.voters : [];
+    $("#appDailyVoteVoters").innerHTML = voters.length
+      ? voters.map((voter) => `<span class="app-daily-vote-voter"><strong>@${escapeHtml(voter.username)}</strong> : ${escapeHtml(dailyVoteChoiceLabel(voter.choice))}</span>`).join("")
+      : `<span class="app-daily-vote-voter">Aucun vote pour le moment.</span>`;
+  }
+
+  function openDailyVotePopup(mode = "prompt") {
+    const modal = $("#appDailyVote");
+    if (!modal) return;
+    const isPrompt = mode === "prompt";
+    modal.hidden = false;
+    $("#appDailyVotePrompt").hidden = !isPrompt;
+    $("#appDailyVoteResults").hidden = isPrompt;
+    if (!isPrompt) renderDailyVoteSummary(state.dailyVote || { counts: {}, voters: [] });
+    document.body.classList.add("app-daily-vote-open");
+  }
+
+  function closeDailyVotePopup() {
+    const modal = $("#appDailyVote");
+    if (modal) modal.hidden = true;
+    document.body.classList.remove("app-daily-vote-open");
+  }
+
+  async function loadDailyVoteData() {
+    if (!state.user) {
+      closeDailyVotePopup();
+      return;
+    }
+    try {
+      state.dailyVote = await api(null, "?view=daily-votes");
+      if (!state.dailyVote.userChoice) openDailyVotePopup("prompt");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  }
+
+  async function submitDailyVote(choice) {
+    if (!state.user) return openAuth("login");
+    if (state.dailyVote?.userChoice) return openDailyVotePopup("results");
+    if (state.dailyVoteSubmitting) return;
+    state.dailyVoteSubmitting = true;
+    $$(`[data-app-daily-vote-choice]`).forEach((button) => { button.disabled = true; });
+    try {
+      state.dailyVote = await api({ action: "daily-vote", choice });
+      renderDailyVoteSummary(state.dailyVote);
+      openDailyVotePopup("results");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      state.dailyVoteSubmitting = false;
+      $$(`[data-app-daily-vote-choice]`).forEach((button) => { button.disabled = false; });
+    }
   }
 
   async function performAction(button) {
@@ -450,6 +523,7 @@
       closeSheets();
       showToast(state.authMode === "register" ? "Kompte créé." : "Te voilà konnecté.");
       await loadFeed();
+      await loadDailyVoteData();
       if (state.screen === "profile") await loadProfile();
     } catch (error) {
       setStatus("#appAuthStatus", error.message, "error");
@@ -742,6 +816,10 @@
     $("#appPushToggle").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeEnable").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
+    $$(`[data-app-daily-vote-choice]`).forEach((button) => {
+      button.addEventListener("click", () => submitDailyVote(button.dataset.appDailyVoteChoice));
+    });
+    $("#appDailyVoteClose").addEventListener("click", closeDailyVotePopup);
     $("#appProfileRefresh").addEventListener("click", () => loadProfile());
     $("#appProfileEditForm").addEventListener("submit", submitProfileEdit);
     $("#appProfileEditClose").addEventListener("click", closeProfileEditor);
@@ -783,6 +861,16 @@
       if (profileId) return showProfile(profileId.dataset.appProfileId);
       const profileUsername = event.target.closest("[data-app-profile-username]");
       if (profileUsername) return showProfileByUsername(profileUsername.dataset.appProfileUsername);
+      const pollVotersToggle = event.target.closest("[data-poll-voters]");
+      if (pollVotersToggle) {
+        const poll = pollVotersToggle.closest(".app-poll");
+        const panel = $("[data-poll-voters-panel]", poll);
+        if (panel) {
+          panel.hidden = !panel.hidden;
+          pollVotersToggle.textContent = panel.hidden ? "Voir qui a voté" : "Masquer les votants";
+        }
+        return;
+      }
       const mention = event.target.closest("[data-mention-username]");
       if (mention) return insertMention(mention.dataset.mentionUsername);
       const editProfile = event.target.closest("#appProfileEditButton");
@@ -816,6 +904,7 @@
     loadSession().then(async () => {
       await loadPushConfig();
       await Promise.all([loadFeed(), loadNotifications()]);
+      await loadDailyVoteData();
       const postId = new URLSearchParams(window.location.search).get("post");
       if (postId) setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
     });

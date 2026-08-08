@@ -1901,6 +1901,13 @@ function socialPollMarkup(post) {
   }
   const total = post.poll.options.reduce((sum, option) => sum + Number(option.count || 0), 0);
   const hasVoted = Number.isInteger(post.poll.choice);
+  const voters = Array.isArray(post.poll.voters) ? post.poll.voters : [];
+  const voterMarkup = voters.length
+    ? post.poll.options.map((option, optionIndex) => {
+      const names = voters.filter((voter) => Number(voter.optionIndex) === optionIndex).map((voter) => `@${escapeHtml(voter.username)}`);
+      return `<div class="social-poll-voter-group"><strong>${escapeHtml(option.label)}</strong><span>${names.length ? names.join(", ") : "Aucun vote"}</span></div>`;
+    }).join("")
+    : `<span class="social-poll-no-voters">Aucun vote pour le moment.</span>`;
   return `
     <section class="social-poll" aria-label="Sondage">
       <strong>${escapeHtml(post.poll.question)}</strong>
@@ -1915,6 +1922,8 @@ function socialPollMarkup(post) {
         }).join("")}
       </div>
       <small class="social-poll-total">${total} vote${total > 1 ? "s" : ""}</small>
+      <button class="social-poll-voters-toggle" type="button" data-social-poll-voters="${escapeHtml(post.id)}">Voir qui a voté</button>
+      <div class="social-poll-voters" data-social-poll-voters-panel="${escapeHtml(post.id)}" hidden>${voterMarkup}</div>
     </section>
   `;
 }
@@ -1925,13 +1934,12 @@ function socialPostMarkup(post) {
     return "";
   }
   const sourceId = source.id;
-  const sourceLikeCount = Number(source.likeCount || 0);
   const sourceRepostCount = Number(source.repostCount || 0);
   const sourceComments = Array.isArray(source.comments) ? source.comments : [];
   const ownPost = communityUser?.id === post.authorId;
   const authorName = source.displayName || source.author;
   const repostLabel = post.isRepost
-    ? `<p class="social-repost-label">↻ ${escapeHtml(post.displayName || post.author)} a retweeté</p>`
+    ? `<p class="social-repost-label">🔁 ${escapeHtml(post.displayName || post.author)} a retweeté</p>`
     : "";
   const comments = sourceComments.length
     ? socialCommentThreadMarkup(sourceComments, sourceId)
@@ -1962,8 +1970,7 @@ function socialPostMarkup(post) {
       ${socialSharedTrackMarkup(source.sharedTrackId)}
       ${socialPollMarkup(source)}
       <div class="social-post-actions" aria-label="Actions du post">
-        <button class="social-post-action social-action-like ${source.liked ? "is-active" : ""}" type="button" data-social-like="${escapeHtml(sourceId)}" aria-label="${source.liked ? "Retirer le like" : "Liker"}">♥ <span>${sourceLikeCount}</span></button>
-        <button class="social-post-action social-action-repost ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}">↻ <span>${sourceRepostCount}</span></button>
+        <button class="social-post-action social-action-repost ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}">🔁 <span>${sourceRepostCount}</span></button>
         <button class="social-post-action social-reaction-keur ${source.reaction === "keur" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" loading="lazy" /><span>${Number(source.reactionKeurCount || 0)}</span></button>
         <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" loading="lazy" /><span>${Number(source.reactionOuinouinCount || 0)}</span></button>
         <button class="social-post-action social-action-comments" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires">💬 <span>${sourceComments.length}</span></button>
@@ -5759,6 +5766,17 @@ document.addEventListener("click", (event) => {
   const socialLikeButton = event.target.closest("[data-social-like]");
   if (socialLikeButton) {
     toggleSocialPostAction("toggle-post-like", socialLikeButton.dataset.socialLike);
+    return;
+  }
+
+  const socialPollVotersButton = event.target.closest("[data-social-poll-voters]");
+  if (socialPollVotersButton) {
+    const poll = socialPollVotersButton.closest(".social-poll");
+    const panel = poll?.querySelector("[data-social-poll-voters-panel]");
+    if (panel) {
+      panel.hidden = !panel.hidden;
+      socialPollVotersButton.textContent = panel.hidden ? "Voir qui a voté" : "Masquer les votants";
+    }
     return;
   }
 
