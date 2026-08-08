@@ -192,7 +192,9 @@
     $("#appInstallGuideAndroid").hidden = !isAndroid;
     $("#appInstallGuideIos").hidden = !isIos;
     $("#appInstallGuideOther").hidden = isAndroid || isIos;
-    $("#appInstallGuideNative").hidden = !state.deferredInstallPrompt;
+    const nativeButton = $("#appInstallGuideNative");
+    nativeButton.hidden = !isAndroid && !state.deferredInstallPrompt;
+    nativeButton.textContent = isAndroid ? "Installer sur Android" : "Installer maintenant";
     guide.hidden = false;
     document.body.classList.add("app-install-guide-open");
   }
