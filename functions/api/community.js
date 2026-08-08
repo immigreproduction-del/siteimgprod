@@ -138,6 +138,19 @@ async function ensurePushSchema(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS community_push_subscriptions_user_idx ON community_push_subscriptions(user_id, updated_at DESC)").run();
 }
 
+async function ensurePinnedSchema(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS community_post_pins (
+      user_id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL,
+      pinned_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE,
+      FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE
+    )
+  `).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_post_pins_post_idx ON community_post_pins(post_id)").run();
+}
+
 async function currentUser(request, env) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token || !env.IMMIGRE_DB) {
@@ -378,6 +391,7 @@ async function dailyVoteSummary(db, day, viewerId = "") {
 }
 
 async function socialFeed(db, viewerId = "") {
+  await ensurePinnedSchema(db);
   const posts = await db.prepare(`
     SELECT
       p.id, p.user_id, p.body, p.media_url, p.media_type, p.media_public_id,
@@ -399,7 +413,7 @@ async function socialFeed(db, viewerId = "") {
     LIMIT 80
   `).all();
   const rows = posts.results || [];
-  const [likes, comments, reposts, reactions, bookmarks, pollVotes] = await Promise.all([
+  const [likes, comments, reposts, reactions, bookmarks, pollVotes, pins] = await Promise.all([
     db.prepare("SELECT post_id, user_id FROM community_post_likes").all(),
     db.prepare(`
       SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, c.parent_comment_id, u.username, u.display_name, u.avatar_url
@@ -416,6 +430,7 @@ async function socialFeed(db, viewerId = "") {
       FROM community_poll_votes v
       JOIN community_users u ON u.id = v.user_id
     `).all(),
+    db.prepare("SELECT user_id, post_id FROM community_post_pins").all(),
   ]);
 
   const likeCounts = new Map();
@@ -461,6 +476,7 @@ async function socialFeed(db, viewerId = "") {
     }
   }
   const bookmarkedBy = new Set((bookmarks.results || []).map((bookmark) => `${bookmark.post_id}:${bookmark.user_id}`));
+  const pinnedByUser = new Map((pins.results || []).map((pin) => [pin.user_id, pin.post_id]));
   const pollCounts = new Map();
   const pollChoices = new Map();
   const pollVoters = new Map();
@@ -525,6 +541,7 @@ async function socialFeed(db, viewerId = "") {
       reactionOuinouinCount: reactionCounts.get(row.original_id)?.ouinouin || 0,
       reaction: reactionBy.get(row.original_id) || "",
       bookmarked: Boolean(viewerId && bookmarkedBy.has(`${row.original_id}:${viewerId}`)),
+      pinned: pinnedByUser.get(row.original_user_id) === row.original_id,
     } : null;
     return {
       id: row.id,
@@ -552,6 +569,7 @@ async function socialFeed(db, viewerId = "") {
       reactionOuinouinCount: reactionCounts.get(row.id)?.ouinouin || 0,
       reaction: reactionBy.get(row.id) || "",
       bookmarked: Boolean(viewerId && bookmarkedBy.has(`${row.id}:${viewerId}`)),
+      pinned: pinnedByUser.get(row.user_id) === row.id,
     };
   });
 }
@@ -560,10 +578,11 @@ async function notificationRows(db, userId) {
   const result = await db.prepare(`
     SELECT n.id, n.type, n.post_id, n.comment_id, n.created_at, n.read_at,
       u.username AS actor_username, u.display_name AS actor_display_name, u.avatar_url AS actor_avatar_url,
-      p.body AS post_body
+      p.body AS post_body, c.body AS comment_body
     FROM community_notifications n
     JOIN community_users u ON u.id = n.actor_user_id
     LEFT JOIN community_posts p ON p.id = n.post_id
+    LEFT JOIN community_post_comments c ON c.id = n.comment_id
     WHERE n.recipient_user_id = ?
     ORDER BY n.created_at DESC
     LIMIT 80
@@ -583,12 +602,13 @@ async function notificationRows(db, userId) {
       actorDisplayName: row.actor_display_name || row.actor_username,
       actorAvatarUrl: row.actor_avatar_url || "",
       postBody: row.post_body || "",
+      preview: row.comment_body || "",
     })),
     unreadCount: Number(unread?.count) || 0,
   };
 }
 
-async function createNotification(db, env, { recipientId, actorId, type, postId = "", commentId = "" }) {
+async function createNotification(db, env, { recipientId, actorId, type, postId = "", commentId = "", preview = "" }) {
   if (!recipientId || !actorId || recipientId === actorId) {
     return;
   }
@@ -596,6 +616,8 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
     .bind(actorId)
     .first();
   const actorName = actor?.username || "Quelqu’un";
+  const previewText = String(preview || "").trim().replace(/\s+/g, " ").slice(0, 120);
+  const previewSuffix = previewText ? ` : \"${previewText}${previewText.length >= 120 ? "…" : ""}\"` : "";
   const createdAt = new Date().toISOString();
   await db.prepare(`
     INSERT INTO community_notifications
@@ -604,7 +626,7 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
   `).bind(crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, createdAt).run();
   await sendPushToUser(db, env, recipientId, {
     title: "Immigré Social",
-    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire.` : type === "comment" ? `@${actorName} a répondu à ton post.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : `@${actorName} t’a mentionné dans un post.`,
+    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire${previewSuffix}.` : type === "comment" ? `@${actorName} a répondu à ton post${previewSuffix}.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : `@${actorName} t’a mentionné dans un post.`,
     url: `/social-app/${postId ? `?post=${encodeURIComponent(postId)}` : ""}`,
     tag: `social-${type}-${postId || commentId || createdAt}`,
   });
@@ -676,7 +698,13 @@ export async function onRequestGet({ request, env }) {
         .bind(profileLookup)
         .first();
     }
-    return profile ? json({ profile: userPayload(profile), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id) }) : json({ error: "Profil introuvable." }, 404);
+    if (!profile) {
+      return json({ error: "Profil introuvable." }, 404);
+    }
+    const posts = (await socialFeed(env.IMMIGRE_DB, user?.id))
+      .filter((post) => post.authorId === profile.id)
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.createdAt) - new Date(a.createdAt));
+    return json({ profile: userPayload(profile), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id), posts });
   }
 
   if (view === "members") {
@@ -1154,15 +1182,84 @@ export async function onRequestPost({ request, env }) {
       const commentId = crypto.randomUUID();
       await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at, parent_comment_id) VALUES (?, ?, ?, ?, ?, ?)")
         .bind(commentId, postId, user.id, commentBody, new Date().toISOString(), parentCommentId || null).run();
-      await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: parent ? "comment-reply" : "comment", postId, commentId });
+      await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: parent ? "comment-reply" : "comment", postId, commentId, preview: commentBody });
       if (parent && parent.user_id !== post.user_id) {
-        await createNotification(db, env, { recipientId: parent.user_id, actorId: user.id, type: "comment-reply", postId, commentId });
+        await createNotification(db, env, { recipientId: parent.user_id, actorId: user.id, type: "comment-reply", postId, commentId, preview: commentBody });
       }
       await notifyMentionedUsers(db, env, { text: commentBody, actorId: user.id, postId, commentId });
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
       if (/community_post|community_notifications|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le fil social D1 n'est pas encore configuré. Exécute community-social-feed.sql.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "update-post-comment") {
+    const commentId = String(body.commentId || "").trim().slice(0, 100);
+    const commentBody = normalizePostBody(body.body).slice(0, 500);
+    if (!commentBody) {
+      return json({ error: "Le commentaire est vide." }, 400);
+    }
+    try {
+      const result = await db.prepare("UPDATE community_post_comments SET body = ? WHERE id = ? AND user_id = ?")
+        .bind(commentBody, commentId, user.id).run();
+      if (!result.meta?.changes) {
+        return json({ error: "Commentaire introuvable ou non autorisé." }, 404);
+      }
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_post_comments|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Les commentaires D1 ne sont pas encore configurés." }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "delete-post-comment") {
+    const commentId = String(body.commentId || "").trim().slice(0, 100);
+    try {
+      const comment = await db.prepare("SELECT id, post_id, parent_comment_id FROM community_post_comments WHERE id = ? AND user_id = ?")
+        .bind(commentId, user.id).first();
+      if (!comment) {
+        return json({ error: "Commentaire introuvable ou non autorisé." }, 404);
+      }
+      await db.batch([
+        db.prepare("UPDATE community_post_comments SET parent_comment_id = ? WHERE post_id = ? AND parent_comment_id = ?")
+          .bind(comment.parent_comment_id || null, comment.post_id, comment.id),
+        db.prepare("DELETE FROM community_post_comments WHERE id = ? AND user_id = ?").bind(comment.id, user.id),
+      ]);
+      await db.prepare("DELETE FROM community_notifications WHERE comment_id = ?").bind(comment.id).run();
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_post_comments|community_notifications|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Les commentaires D1 ne sont pas encore configurés." }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "toggle-pin-post") {
+    const postId = String(body.postId || "").trim().slice(0, 100);
+    try {
+      const post = await db.prepare("SELECT id FROM community_posts WHERE id = ? AND user_id = ?").bind(postId, user.id).first();
+      if (!post) {
+        return json({ error: "Tu ne peux épingler que tes propres posts." }, 403);
+      }
+      const existing = await db.prepare("SELECT post_id FROM community_post_pins WHERE user_id = ?").bind(user.id).first();
+      if (existing?.post_id === postId) {
+        await db.prepare("DELETE FROM community_post_pins WHERE user_id = ?").bind(user.id).run();
+      } else {
+        await db.prepare(`
+          INSERT INTO community_post_pins (user_id, post_id, pinned_at) VALUES (?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET post_id = excluded.post_id, pinned_at = excluded.pinned_at
+        `).bind(user.id, postId, new Date().toISOString()).run();
+      }
+      return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
+    } catch (error) {
+      if (/community_post_pins|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Les posts épinglés D1 ne sont pas encore configurés." }, 503);
       }
       throw error;
     }

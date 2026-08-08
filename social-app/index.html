@@ -86,11 +86,27 @@
         <div class="app-push-welcome-card">
           <div class="app-push-welcome-icon" aria-hidden="true">&#128276;</div>
           <p class="app-kicker">Immigr&#233; Social</p>
-          <h2 id="appPushWelcomeTitle">Active les notifications</h2>
-          <p>Re&#231;ois directement les likes, commentaires, repartages et mentions, m&#234;me quand tu n&#39;es plus sur l&#39;application.</p>
+          <h2 id="appPushWelcomeTitle">Pour profiter pleinement de l&#39;exp&#233;rience</h2>
+          <p>Active les notifications pour recevoir directement les likes, commentaires, repartages et mentions, m&#234;me quand tu n&#39;es plus sur l&#39;application.</p>
           <button class="app-button" type="button" id="appPushWelcomeEnable">Activer les notifications</button>
           <button class="app-text-button" type="button" id="appPushWelcomeLater">Plus tard</button>
         </div>
+      </section>
+
+      <section class="app-intro-welcome" id="appIntroWelcome" hidden role="dialog" aria-modal="true" aria-labelledby="appIntroWelcomeTitle">
+        <div class="app-intro-welcome-card">
+          <div class="app-intro-logo"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div>
+          <p class="app-kicker">Bienvenue sur Immigr&#233; Social</p>
+          <h2 id="appIntroWelcomeTitle">Le fil de la kommu</h2>
+          <p>Publie tes messages, partage des photos, vid&#233;os ou sons, r&#233;agis avec les images keur keur et ouin ouin, retweete les posts, r&#233;ponds aux commentaires et cr&#233;e ton espace personnel.</p>
+          <p>Tu peux aussi participer au vote quotidien et retrouver les notifications de toute ton activit&#233; au m&#234;me endroit.</p>
+          <button class="app-button" type="button" id="appIntroWelcomeConfirm">J&#39;ai compris le kaftuto</button>
+        </div>
+      </section>
+
+      <section class="app-media-lightbox" id="appMediaLightbox" hidden role="dialog" aria-modal="true" aria-label="Média en plein écran">
+        <button class="app-media-lightbox-backdrop" type="button" data-app-media-close aria-label="Fermer le média"></button>
+        <div class="app-media-lightbox-content"><button class="app-icon-button" type="button" data-app-media-close aria-label="Fermer">×</button><div id="appMediaLightboxBody"></div></div>
       </section>
 
       <section class="app-daily-vote" id="appDailyVote" hidden role="dialog" aria-modal="true" aria-labelledby="appDailyVoteTitle">

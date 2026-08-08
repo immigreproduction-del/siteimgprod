@@ -7535,6 +7535,17 @@ html.is-ios .global-player-queue {
   font-weight: 700;
 }
 
+.social-pinned-label {
+  margin: 0 0 8px 55px;
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.social-action-pin {
+  color: var(--accent);
+}
+
 .social-post-head {
   display: flex;
   align-items: center;

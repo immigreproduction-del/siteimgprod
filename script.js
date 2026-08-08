@@ -1966,6 +1966,7 @@ function socialPostMarkup(post) {
         ${ownPost ? `<button class="icon-button social-post-delete" type="button" data-social-delete="${escapeHtml(post.id)}" aria-label="Supprimer le post" title="Supprimer">×</button>` : ""}
       </div>
       ${source.body ? `<p class="social-post-body">${socialBodyMarkup(source.body)}</p>` : ""}
+      ${post.pinned ? `<p class="social-pinned-label">📌 Épinglé sur le profil</p>` : ""}
       ${socialMediaMarkup(source)}
       ${socialSharedTrackMarkup(source.sharedTrackId)}
       ${socialPollMarkup(source)}
@@ -1975,6 +1976,7 @@ function socialPostMarkup(post) {
         <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" loading="lazy" /><span>${Number(source.reactionOuinouinCount || 0)}</span></button>
         <button class="social-post-action social-action-comments" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires">💬 <span>${sourceComments.length}</span></button>
         <button class="social-post-action social-action-bookmark social-bookmark ${source.bookmarked ? "is-active" : ""}" type="button" data-social-bookmark="${escapeHtml(sourceId)}" aria-label="${source.bookmarked ? "Retirer des favoris" : "Ajouter aux favoris"}">${source.bookmarked ? "🔖" : "🏷️"}</button>
+        ${communityUser?.id === post.authorId ? `<button class="social-post-action social-action-pin ${post.pinned ? "is-active" : ""}" type="button" data-social-pin="${escapeHtml(post.id)}" aria-label="${post.pinned ? "Désépingler le post" : "Épingler sur le profil"}">${post.pinned ? "📌" : "📍"}</button>` : ""}
       </div>
       <details class="social-comments">
         <summary>Commentaires</summary>
@@ -2126,7 +2128,7 @@ function renderSocialNotifications() {
           <span class="social-notification-mark" aria-hidden="true">${socialNotificationIcon(notification.type)}</span>
           <img src="${socialAuthorAvatar(notification.actorAvatarUrl)}" alt="" loading="lazy" />
           <span><strong>${escapeHtml(notification.actorDisplayName || notification.actorUsername || "Quelqu'un")}</strong><small>${escapeHtml(socialNotificationText(notification))}</small><time>${escapeHtml(socialDateLabel(notification.createdAt))}</time></span>
-          ${notification.postBody ? `<em>“${escapeHtml(notification.postBody.slice(0, 60))}${notification.postBody.length > 60 ? "…" : "”"}</em>` : ""}
+          ${(notification.preview || notification.postBody) ? `<em>“${escapeHtml((notification.preview || notification.postBody).slice(0, 120))}${(notification.preview || notification.postBody).length > 120 ? "…" : "”"}</em>` : ""}
         </button>
       `).join("")
     : `<div class="social-notifications-empty"><strong>Tout est calme.</strong><span>Les interactions de la kommu apparaitront ici.</span></div>`;
@@ -5800,6 +5802,12 @@ document.addEventListener("click", (event) => {
   const socialBookmarkButton = event.target.closest("[data-social-bookmark]");
   if (socialBookmarkButton) {
     toggleSocialPostAction("toggle-post-bookmark", socialBookmarkButton.dataset.socialBookmark);
+    return;
+  }
+
+  const socialPinButton = event.target.closest("[data-social-pin]");
+  if (socialPinButton) {
+    toggleSocialPostAction("toggle-pin-post", socialPinButton.dataset.socialPin);
     return;
   }
 

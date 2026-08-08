@@ -14,6 +14,7 @@
     mentionTimer: null,
     mentionRequestId: 0,
     notificationTimer: null,
+    feedTimer: null,
     pendingDeletePostId: "",
     profileAvatarData: "",
     pushSupported: false,
@@ -84,6 +85,25 @@
     showToast.timer = setTimeout(() => { toast.hidden = true; }, 3400);
   }
 
+  function openMediaLightbox(url, type = "image") {
+    const lightbox = $("#appMediaLightbox");
+    const body = $("#appMediaLightboxBody");
+    if (!lightbox || !body || !url) return;
+    body.innerHTML = type === "video"
+      ? `<video src="${escapeHtml(url)}" controls autoplay playsinline></video>`
+      : `<img src="${escapeHtml(url)}" alt="Média en plein écran" />`;
+    lightbox.hidden = false;
+    document.body.classList.add("app-media-lightbox-open");
+  }
+
+  function closeMediaLightbox() {
+    const lightbox = $("#appMediaLightbox");
+    if (!lightbox) return;
+    lightbox.hidden = true;
+    $("#appMediaLightboxBody").innerHTML = "";
+    document.body.classList.remove("app-media-lightbox-open");
+  }
+
   function setStatus(selector, message, tone = "") {
     const element = $(selector);
     if (!element) return;
@@ -139,6 +159,20 @@
     const welcome = $("#appPushWelcome");
     if (welcome) welcome.hidden = true;
     document.body.classList.remove("app-push-welcome-open");
+  }
+
+  function showIntroWelcome() {
+    const welcome = $("#appIntroWelcome");
+    if (!welcome || localStorage.getItem("immigre-social-intro-seen") === "1") return;
+    welcome.hidden = false;
+    document.body.classList.add("app-intro-welcome-open");
+  }
+
+  function dismissIntroWelcome() {
+    localStorage.setItem("immigre-social-intro-seen", "1");
+    const welcome = $("#appIntroWelcome");
+    if (welcome) welcome.hidden = true;
+    document.body.classList.remove("app-intro-welcome-open");
   }
 
   function urlBase64ToUint8Array(value) {
@@ -221,14 +255,22 @@
     }
   }
 
-  async function loadFeed() {
+  async function loadFeed({ silent = false } = {}) {
     const feed = $("#appFeed");
-    feed.innerHTML = `<div class="app-loading">Chargement du fil...</div>`;
+    const scrollRoot = document.scrollingElement || document.documentElement;
+    const scrollTop = scrollRoot.scrollTop || window.scrollY || 0;
+    if (!silent) feed.innerHTML = `<div class="app-loading">Chargement du fil...</div>`;
     try {
       const data = await api(null, "?view=social-feed");
       state.posts = Array.isArray(data.posts) ? data.posts : [];
       if (data.user) setUser(data.user);
       renderFeed();
+      if (silent) {
+        requestAnimationFrame(() => {
+          scrollRoot.scrollTop = scrollTop;
+          window.scrollTo(0, scrollTop);
+        });
+      }
     } catch (error) {
       feed.innerHTML = `<div class="app-empty"><strong>Le fil est indisponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
     }
@@ -250,10 +292,10 @@
     const poll = source.poll || post.poll;
     const media = source.mediaUrl
       ? source.mediaType === "video"
-        ? `<div class="app-post-media"><video src="${escapeHtml(source.mediaUrl)}" controls playsinline preload="metadata"></video></div>`
+        ? `<div class="app-post-media app-media-open" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="video"><video src="${escapeHtml(source.mediaUrl)}" controls playsinline preload="metadata"></video></div>`
         : source.mediaType === "audio"
           ? `<div class="app-post-media app-post-audio"><audio src="${escapeHtml(source.mediaUrl)}" controls preload="metadata"></audio></div>`
-          : `<div class="app-post-media"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
+          : `<div class="app-post-media app-media-open" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="image"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
       : "";
     const pollMarkup = poll ? renderPoll(source.id, poll) : "";
     const commentsMarkup = comments.length
@@ -273,6 +315,7 @@
         </div>
         ${post.isRepost && post.body ? `<p class="app-post-body">${formatText(post.body)}</p>` : ""}
         ${post.isRepost ? `<div class="app-embedded-post">` : ""}
+        ${post.pinned ? `<div class="app-pinned-label">📌 Épinglé sur le profil</div>` : ""}
         ${source.body ? `<div class="app-post-body">${formatText(source.body)}</div>` : ""}
         ${media}
         ${pollMarkup}
@@ -283,6 +326,7 @@
           ${actionButton("keur", `<img src="/assets/daily-vote/keur-keur.png" alt="" />`, post.reactionKeurCount, post.reaction === "keur", post.id, "keur")}
           ${actionButton("ouin", `<img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />`, post.reactionOuinouinCount, post.reaction === "ouinouin", post.id, "ouinouin")}
           ${actionButton("bookmark", "▱", "", post.bookmarked, post.id)}
+          ${state.user?.id === post.authorId ? actionButton("pin", post.pinned ? "📌" : "📍", "", post.pinned, post.id) : ""}
         </div>
         <details class="app-comments">
           <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
@@ -293,8 +337,8 @@
   }
 
   function actionButton(kind, icon, count, active, postId, reaction = "") {
-    const label = kind === "comment" ? "Répondre" : kind === "repost" ? "Retweeter" : kind === "keur" ? "Réaction keur" : kind === "ouin" ? "Réaction ouin ouin" : "Ajouter aux favoris";
-    const action = kind === "comment" ? "" : kind === "keur" || kind === "ouin" ? "toggle-post-reaction" : `toggle-post-${kind}`;
+    const label = kind === "comment" ? "Répondre" : kind === "repost" ? "Retweeter" : kind === "keur" ? "Réaction keur" : kind === "ouin" ? "Réaction ouin ouin" : kind === "pin" ? (active ? "Désépingler le post" : "Épingler sur le profil") : "Ajouter aux favoris";
+    const action = kind === "comment" ? "" : kind === "keur" || kind === "ouin" ? "toggle-post-reaction" : kind === "pin" ? "toggle-pin-post" : `toggle-post-${kind}`;
     return `<button type="button" class="app-action app-action-${kind}${active ? " is-active" : ""}" ${action ? `data-action="${action}" data-post-id="${escapeHtml(postId)}"${reaction ? ` data-reaction="${reaction}"` : ""}` : `data-scroll-comments="${escapeHtml(postId)}"`} aria-label="${label}" title="${label}"><span>${icon}</span>${count ? `<b>${escapeHtml(count)}</b>` : ""}</button>`;
   }
 
@@ -306,7 +350,10 @@
   }
 
   function renderComment(comment, postId, depth = 0) {
-    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body">${formatText(comment.body)}</div><button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." required /><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
+    const ownerTools = state.user?.id === comment.userId
+      ? `<div class="app-comment-owner-tools"><button type="button" data-app-edit-comment="${escapeHtml(comment.id)}">Modifier</button><button type="button" data-app-delete-comment="${escapeHtml(comment.id)}">Supprimer</button></div><form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></form>`
+      : "";
+    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." required /><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
   }
 
   function renderPoll(postId, poll) {
@@ -489,6 +536,41 @@
     }
   }
 
+  async function submitCommentEdit(form) {
+    if (!state.user) return openAuth("login");
+    const body = $("input[name=body]", form).value.trim();
+    if (!body) return;
+    const button = $("button[type=submit]", form);
+    const feedAnchor = captureFeedAnchor(form);
+    button.disabled = true;
+    try {
+      const data = await api({ action: "update-post-comment", commentId: form.dataset.commentId, body });
+      state.posts = data.posts || state.posts;
+      renderFeed();
+      restoreFeedAnchor(feedAnchor);
+      showToast("Commentaire modifié.");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function deleteComment(commentId, element) {
+    if (!state.user || !commentId) return;
+    if (!window.confirm("Supprimer ce commentaire ?")) return;
+    const feedAnchor = captureFeedAnchor(element);
+    try {
+      const data = await api({ action: "delete-post-comment", commentId });
+      state.posts = data.posts || state.posts;
+      renderFeed();
+      restoreFeedAnchor(feedAnchor);
+      showToast("Commentaire supprimé.");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  }
+
   function openSheet(element) {
     $("#appSheetBackdrop").hidden = false;
     element.hidden = false;
@@ -633,7 +715,8 @@
     }
     list.innerHTML = state.notifications.map((notification) => {
       const text = notification.type === "like" ? "a aimé ton post" : notification.type === "repost" ? "a repartagé ton post" : notification.type === "comment-reply" ? "a répondu à ton commentaire" : notification.type === "comment" ? "a répondu à ton post" : notification.type.startsWith("reaction-") ? `a réagi ${notification.type.endsWith("keur") ? "avec keur" : "avec ouin ouin"}` : "t'a mentionné";
-      return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong><small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span></button>`;
+      const preview = notification.preview || notification.postBody || "";
+      return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong>${preview ? `<em class="app-notification-preview">“${escapeHtml(preview.slice(0, 120))}${preview.length > 120 ? "…" : "”"}</em>` : ""}<small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span></button>`;
     }).join("");
   }
 
@@ -669,8 +752,15 @@
       const data = await api(null, query);
       const profile = data.profile;
       const playlists = Array.isArray(data.playlists) ? data.playlists : [];
+      const profilePosts = Array.isArray(data.posts) ? data.posts : [];
       const ownProfile = state.user?.id === profile.id;
-      profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p>${ownProfile ? `<button class="app-button app-button-small app-profile-edit-button" type="button" id="appProfileEditButton">Modifier le profil</button>` : ""}<div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${state.posts.filter((post) => post.authorId === profile.id).length}</strong><span>posts visibles</span></div></div>${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
+      profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p>${ownProfile ? `<button class="app-button app-button-small app-profile-edit-button" type="button" id="appProfileEditButton">Modifier le profil</button>` : ""}<div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${profilePosts.length}</strong><span>posts visibles</span></div></div>${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
+      if (profilePosts.length) {
+        const postsSection = document.createElement("section");
+        postsSection.className = "app-profile-posts";
+        postsSection.innerHTML = `<h3>Posts</h3><div>${profilePosts.map(renderPost).join("")}</div>`;
+        profileView.querySelector(".app-profile-main")?.append(postsSection);
+      }
     } catch (error) {
       profileView.innerHTML = `<div class="app-empty"><strong>Profil introuvable.</strong><span>${escapeHtml(error.message)}</span></div>`;
     }
@@ -749,7 +839,7 @@
   }
 
   async function refreshAll() {
-    await loadFeed();
+    await loadFeed({ silent: true });
     if (state.user) await loadNotifications();
     if (state.screen === "profile") await loadProfile();
     showToast("Fil actualisé.");
@@ -823,6 +913,7 @@
     $("#appPushToggle").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeEnable").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
+    $("#appIntroWelcomeConfirm").addEventListener("click", dismissIntroWelcome);
     $$(`[data-app-daily-vote-choice]`).forEach((button) => {
       button.addEventListener("click", () => submitDailyVote(button.dataset.appDailyVoteChoice));
     });
@@ -860,6 +951,12 @@
     document.addEventListener("click", async (event) => {
       const close = event.target.closest("[data-close-sheet]");
       if (close) return closeSheets();
+      const mediaClose = event.target.closest("[data-app-media-close]");
+      if (mediaClose) return closeMediaLightbox();
+      const mediaOpen = event.target.closest("[data-app-media-open]");
+      if (mediaOpen) {
+        return openMediaLightbox(mediaOpen.dataset.appMediaOpen, mediaOpen.dataset.appMediaType);
+      }
       const auth = event.target.closest("[data-open-auth]");
       if (auth) return openAuth(auth.dataset.openAuth);
       const view = event.target.closest("[data-app-view]");
@@ -888,6 +985,34 @@
         }
         return;
       }
+      const editButton = event.target.closest("[data-app-edit-comment]");
+      if (editButton) {
+        const comment = editButton.closest(".app-comment");
+        const body = $("[data-app-comment-body]", comment);
+        const form = $(".app-comment-edit-form", comment);
+        if (body && form) {
+          body.hidden = true;
+          form.hidden = false;
+          $("input", form)?.focus();
+        }
+        return;
+      }
+      const cancelEdit = event.target.closest("[data-app-cancel-edit]");
+      if (cancelEdit) {
+        const comment = cancelEdit.closest(".app-comment");
+        const body = $("[data-app-comment-body]", comment);
+        const form = $(".app-comment-edit-form", comment);
+        if (body && form) {
+          body.hidden = false;
+          form.hidden = true;
+        }
+        return;
+      }
+      const deleteCommentButton = event.target.closest("[data-app-delete-comment]");
+      if (deleteCommentButton) {
+        deleteComment(deleteCommentButton.dataset.appDeleteComment, deleteCommentButton.closest(".app-comment"));
+        return;
+      }
       const mention = event.target.closest("[data-mention-username]");
       if (mention) return insertMention(mention.dataset.mentionUsername);
       const editProfile = event.target.closest("#appProfileEditButton");
@@ -906,6 +1031,8 @@
       }
     });
     document.addEventListener("submit", (event) => {
+      const editComment = event.target.closest(".app-comment-edit-form");
+      if (editComment) { event.preventDefault(); submitCommentEdit(editComment); return; }
       const comment = event.target.closest(".app-comment-form");
       if (comment) { event.preventDefault(); submitComment(comment); }
     });
@@ -917,6 +1044,7 @@
   function init() {
     if (!app) return;
     bindEvents();
+    showIntroWelcome();
     initInstallPrompt();
     loadSession().then(async () => {
       await loadPushConfig();
@@ -926,6 +1054,9 @@
       if (postId) setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
     });
     state.notificationTimer = setInterval(() => { if (state.user) loadNotifications(); }, 45_000);
+    state.feedTimer = setInterval(() => {
+      if (state.user && document.visibilityState === "visible") loadFeed({ silent: true });
+    }, 60_000);
   }
 
   init();
