@@ -989,6 +989,11 @@
       event.preventDefault();
       state.deferredInstallPrompt = event;
       installButton.hidden = false;
+      const guideButton = $("#appInstallGuideNative");
+      if (guideButton && /android/i.test(navigator.userAgent)) {
+        guideButton.hidden = false;
+        guideButton.textContent = "Installer sur Android";
+      }
     });
     installButton.addEventListener("click", showInstallGuide);
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -1004,7 +1009,10 @@
         showInstallGuide();
       }, true);
     }
-    window.addEventListener("appinstalled", dismissInstallGuide);
+    window.addEventListener("appinstalled", () => {
+      dismissInstallGuide();
+      installButton.hidden = true;
+    });
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/social-app-sw.js?v=5", { scope: "/social-app/" }).catch(() => {});
     }
