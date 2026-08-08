@@ -23,11 +23,16 @@
     vapidPublicKey: "",
     dailyVote: null,
     dailyVoteSubmitting: false,
+    appReloading: false,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const app = $("#socialApp");
+
+  if (/android/i.test(navigator.userAgent)) {
+    document.documentElement.classList.add("app-android");
+  }
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -845,6 +850,59 @@
     showToast("Fil actualisé.");
   }
 
+  async function refreshAfterResume() {
+    if (!state.user || document.visibilityState !== "visible") return;
+    await Promise.allSettled([
+      loadFeed({ silent: true }),
+      loadNotifications(),
+      loadDailyVoteData(),
+    ]);
+  }
+
+  function setupAppUpdates() {
+    if (!("serviceWorker" in navigator)) return;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener("message", (event) => {
+      if (event.data?.type === "social-refresh") refreshAfterResume();
+    });
+
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || state.appReloading) return;
+      state.appReloading = true;
+      if (document.visibilityState === "visible") {
+        window.location.reload();
+      } else {
+        sessionStorage.setItem("immigre-social-update-pending", "1");
+      }
+    });
+
+    const check = async () => {
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.update();
+      } catch {
+        // Le navigateur réessaiera lors du prochain retour au premier plan.
+      }
+      if (document.visibilityState === "visible" && sessionStorage.getItem("immigre-social-update-pending") === "1") {
+        sessionStorage.removeItem("immigre-social-update-pending");
+        window.location.reload();
+      }
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        check();
+        refreshAfterResume();
+      }
+    });
+    window.addEventListener("pageshow", () => {
+      check();
+      refreshAfterResume();
+    });
+    window.setTimeout(check, 2500);
+  }
+
   function mentionContext(textarea) {
     const before = textarea.value.slice(0, textarea.selectionStart);
     const match = before.match(/(?:^|\s)@([\p{L}\p{N}_.-]*)$/u);
@@ -905,7 +963,9 @@
       installButton.title = "Ajouter à l'écran d'accueil";
       installButton.addEventListener("click", () => showToast("Dans Safari : Partager, puis Ajouter à l'écran d'accueil."));
     }
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/social-app-sw.js", { scope: "/social-app/" }).catch(() => {});
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/social-app-sw.js?v=5", { scope: "/social-app/" }).catch(() => {});
+    }
   }
 
   function bindEvents() {
@@ -1044,6 +1104,7 @@
   function init() {
     if (!app) return;
     bindEvents();
+    setupAppUpdates();
     showIntroWelcome();
     initInstallPrompt();
     loadSession().then(async () => {

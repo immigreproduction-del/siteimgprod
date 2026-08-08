@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v4";
+const CACHE_NAME = "immigre-social-v5";
 const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
@@ -32,6 +32,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     let payload = {};
     try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    clients.forEach((client) => client.postMessage({ type: "social-refresh" }));
     await self.registration.showNotification(payload.title || "Immigré Social", {
       body: payload.body || "Nouvelle activité dans la kommu.",
       icon: "/assets/app-icons/social-192.png",
@@ -63,10 +65,14 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   event.respondWith(
     (async () => {
-      const cached = await caches.match(event.request);
-      if (cached) return cached;
-
-      let response = await fetch(event.request);
+      let response;
+      try {
+        response = await fetch(event.request, { cache: "no-store" });
+      } catch {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        throw new Error("Ressource indisponible");
+      }
       if (response.redirected) {
         response = await fetch(response.url, { cache: "no-store" });
       }
