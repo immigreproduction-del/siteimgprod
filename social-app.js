@@ -257,7 +257,7 @@
       : "";
     const pollMarkup = poll ? renderPoll(source.id, poll) : "";
     const commentsMarkup = comments.length
-      ? comments.map(renderComment).join("")
+      ? renderCommentTree(comments, post.id)
       : `<p class="app-comments-empty">Pas encore de réponse.</p>`;
     return `
       <article class="app-post" data-app-post="${escapeHtml(post.id)}" style="--post-accent:${post.reaction === "keur" ? "var(--app-pink)" : post.reaction === "ouinouin" ? "#ffc857" : "var(--app-orange)"}">
@@ -298,8 +298,15 @@
     return `<button type="button" class="app-action app-action-${kind}${active ? " is-active" : ""}" ${action ? `data-action="${action}" data-post-id="${escapeHtml(postId)}"${reaction ? ` data-reaction="${reaction}"` : ""}` : `data-scroll-comments="${escapeHtml(postId)}"`} aria-label="${label}" title="${label}"><span>${icon}</span>${count ? `<b>${escapeHtml(count)}</b>` : ""}</button>`;
   }
 
-  function renderComment(comment) {
-    return `<div class="app-comment"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body">${formatText(comment.body)}</div></div></div>`;
+  function renderCommentTree(comments, postId, parentId = "", depth = 0) {
+    return comments
+      .filter((comment) => (comment.parentId || "") === parentId)
+      .map((comment) => `${renderComment(comment, postId, depth)}${renderCommentTree(comments, postId, comment.id, Math.min(depth + 1, 4))}`)
+      .join("");
+  }
+
+  function renderComment(comment, postId, depth = 0) {
+    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body">${formatText(comment.body)}</div><button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." required /><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
   }
 
   function renderPoll(postId, poll) {
@@ -471,7 +478,7 @@
     const feedAnchor = captureFeedAnchor(form);
     button.disabled = true;
     try {
-      const data = await api({ action: "add-post-comment", postId: form.dataset.postId, body });
+      const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body });
       state.posts = data.posts || state.posts;
       renderFeed();
       restoreFeedAnchor(feedAnchor);
@@ -625,7 +632,7 @@
       return;
     }
     list.innerHTML = state.notifications.map((notification) => {
-      const text = notification.type === "like" ? "a aimé ton post" : notification.type === "repost" ? "a repartagé ton post" : notification.type === "comment" ? "a répondu à ton post" : notification.type.startsWith("reaction-") ? `a réagi ${notification.type.endsWith("keur") ? "avec keur" : "avec ouin ouin"}` : "t'a mentionné";
+      const text = notification.type === "like" ? "a aimé ton post" : notification.type === "repost" ? "a repartagé ton post" : notification.type === "comment-reply" ? "a répondu à ton commentaire" : notification.type === "comment" ? "a répondu à ton post" : notification.type.startsWith("reaction-") ? `a réagi ${notification.type.endsWith("keur") ? "avec keur" : "avec ouin ouin"}` : "t'a mentionné";
       return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong><small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span></button>`;
     }).join("");
   }
@@ -868,6 +875,16 @@
         if (panel) {
           panel.hidden = !panel.hidden;
           pollVotersToggle.textContent = panel.hidden ? "Voir qui a voté" : "Masquer les votants";
+        }
+        return;
+      }
+      const replyButton = event.target.closest("[data-app-reply-comment]");
+      if (replyButton) {
+        if (!state.user) return openAuth("login");
+        const form = replyButton.closest(".app-comment")?.querySelector(".app-comment-reply-form");
+        if (form) {
+          form.hidden = !form.hidden;
+          if (!form.hidden) $("input", form)?.focus();
         }
         return;
       }

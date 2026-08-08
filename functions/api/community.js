@@ -604,7 +604,7 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
   `).bind(crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, createdAt).run();
   await sendPushToUser(db, env, recipientId, {
     title: "Immigré Social",
-    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "comment" ? `@${actorName} a répondu à ton post.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : `@${actorName} t’a mentionné dans un post.`,
+    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire.` : type === "comment" ? `@${actorName} a répondu à ton post.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : `@${actorName} t’a mentionné dans un post.`,
     url: `/social-app/${postId ? `?post=${encodeURIComponent(postId)}` : ""}`,
     tag: `social-${type}-${postId || commentId || createdAt}`,
   });
@@ -1143,8 +1143,9 @@ export async function onRequestPost({ request, env }) {
       if (!post) {
         return json({ error: "Post introuvable." }, 404);
       }
+      let parent = null;
       if (parentCommentId) {
-        const parent = await db.prepare("SELECT id FROM community_post_comments WHERE id = ? AND post_id = ?")
+        parent = await db.prepare("SELECT id, user_id FROM community_post_comments WHERE id = ? AND post_id = ?")
           .bind(parentCommentId, postId).first();
         if (!parent) {
           return json({ error: "Réponse parente introuvable." }, 404);
@@ -1153,7 +1154,10 @@ export async function onRequestPost({ request, env }) {
       const commentId = crypto.randomUUID();
       await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at, parent_comment_id) VALUES (?, ?, ?, ?, ?, ?)")
         .bind(commentId, postId, user.id, commentBody, new Date().toISOString(), parentCommentId || null).run();
-      await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: "comment", postId, commentId });
+      await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: parent ? "comment-reply" : "comment", postId, commentId });
+      if (parent && parent.user_id !== post.user_id) {
+        await createNotification(db, env, { recipientId: parent.user_id, actorId: user.id, type: "comment-reply", postId, commentId });
+      }
       await notifyMentionedUsers(db, env, { text: commentBody, actorId: user.id, postId, commentId });
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {

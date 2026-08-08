@@ -530,6 +530,7 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 8px;
+  margin-left: calc(var(--comment-depth, 0) * 18px);
 }
 
 .app-comment .app-avatar {
@@ -543,6 +544,25 @@ textarea:focus-visible {
   font-size: 0.82rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+
+.app-comment-reply {
+  margin-top: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-blue);
+  cursor: pointer;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.app-comment-reply:hover {
+  text-decoration: underline;
+}
+
+.app-comment-reply-form {
+  margin-top: 8px;
 }
 
 .app-comment-form {

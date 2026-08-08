@@ -2037,6 +2037,9 @@ function socialNotificationText(notification) {
   if (notification.type === "comment") {
     return `${actor} a commenté ton post.`;
   }
+  if (notification.type === "comment-reply") {
+    return `${actor} a répondu à ton commentaire.`;
+  }
   if (notification.type === "repost") {
     return `${actor} a retweeté ton post.`;
   }
