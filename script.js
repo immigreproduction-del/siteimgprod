@@ -240,6 +240,15 @@ const communityProfilePlaylistCount = document.querySelector("#communityProfileP
 const communityProfileTrackCount = document.querySelector("#communityProfileTrackCount");
 const communityProfileLikeCount = document.querySelector("#communityProfileLikeCount");
 const communityProfileFavoriteCount = document.querySelector("#communityProfileFavoriteCount");
+const communityPasswordForm = document.querySelector("#communityPasswordForm");
+const communityCurrentPassword = document.querySelector("#communityCurrentPassword");
+const communityNewPassword = document.querySelector("#communityNewPassword");
+const communityConfirmPassword = document.querySelector("#communityConfirmPassword");
+const communityPasswordSubmit = document.querySelector("#communityPasswordSubmit");
+const communityPasswordStatus = document.querySelector("#communityPasswordStatus");
+const communityCloseSessions = document.querySelector("#communityCloseSessions");
+const communityExportAccount = document.querySelector("#communityExportAccount");
+const communityDeleteAccount = document.querySelector("#communityDeleteAccount");
 const accountRecentTracks = document.querySelector("#accountRecentTracks");
 const accountNavButton = document.querySelector("#accountNavButton");
 const accountPageTitle = document.querySelector("#accountPageTitle");
@@ -3303,6 +3312,73 @@ async function logoutCommunity() {
   await loadCommunityData();
 }
 
+async function submitCommunityPasswordChange(event) {
+  event.preventDefault();
+  if (!communityUser) return openAccountAuth("login");
+  if (communityNewPassword.value !== communityConfirmPassword.value) {
+    communityPasswordStatus.textContent = "Les deux nouveaux mots de passe ne correspondent pas.";
+    return;
+  }
+  communityPasswordSubmit.disabled = true;
+  communityPasswordStatus.textContent = "Modification en cours...";
+  try {
+    const data = await communityApi({
+      action: "change-password",
+      currentPassword: communityCurrentPassword.value,
+      newPassword: communityNewPassword.value,
+    });
+    communityPasswordForm.reset();
+    communityUser = data.user || communityUser;
+    communityPasswordStatus.textContent = "Mot de passe modifié.";
+  } catch (error) {
+    communityPasswordStatus.textContent = error.message;
+  } finally {
+    communityPasswordSubmit.disabled = false;
+  }
+}
+
+async function closeCommunityOtherSessions() {
+  if (!communityUser) return openAccountAuth("login");
+  try {
+    await communityApi({ action: "close-other-sessions" });
+    window.alert("Les autres sessions ont été fermées.");
+  } catch (error) {
+    window.alert(error.message);
+  }
+}
+
+async function exportCommunityAccount() {
+  if (!communityUser) return openAccountAuth("login");
+  try {
+    const data = await communityApi({ action: "export-account" });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `immigre-production-${communityUser.username}-donnees.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    window.alert(error.message);
+  }
+}
+
+async function deleteCommunityAccount() {
+  if (!communityUser) return openAccountAuth("login");
+  if (!window.confirm("Supprimer définitivement ton compte, tes posts et tes playlists ?")) return;
+  const confirmation = window.prompt(`Tape ${communityUser.username} pour confirmer la suppression.`);
+  if (confirmation !== communityUser.username) return;
+  try {
+    await communityApi({ action: "delete-account" });
+    communityUser = null;
+    communityPlaylists = [];
+    updateCommunityAccountUi();
+    await loadCommunityData();
+    setPage("home");
+  } catch (error) {
+    window.alert(error.message);
+  }
+}
+
 function queueCommunityPlaylist(playlist) {
   const playlistTracks = communityTrackTitles(playlist.trackIds);
   for (const track of playlistTracks) {
@@ -5723,6 +5799,10 @@ communityCreatePlaylist?.addEventListener("click", () => {
 });
 communityCreateForm?.addEventListener("submit", createCommunityPlaylist);
 communityLogout?.addEventListener("click", logoutCommunity);
+communityPasswordForm?.addEventListener("submit", submitCommunityPasswordChange);
+communityCloseSessions?.addEventListener("click", closeCommunityOtherSessions);
+communityExportAccount?.addEventListener("click", exportCommunityAccount);
+communityDeleteAccount?.addEventListener("click", deleteCommunityAccount);
 
 adminCommunityResetPassword?.addEventListener("click", async () => {
   adminCommunityResetPassword.disabled = true;

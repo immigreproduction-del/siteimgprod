@@ -220,6 +220,30 @@
               <div><strong id="communityProfileFavoriteCount">0</strong><span>Favoris</span></div>
             </div>
 
+            <section class="account-security-panel" aria-labelledby="accountSecurityTitle">
+              <div class="account-security-heading"><p class="eyebrow">Sécurité</p><h2 id="accountSecurityTitle">Sécurité du compte</h2></div>
+              <form id="communityPasswordForm" class="account-security-form">
+                <label>Ancien mot de passe<input id="communityCurrentPassword" type="password" minlength="10" autocomplete="current-password" required /></label>
+                <label>Nouveau mot de passe<input id="communityNewPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
+                <label>Confirmer le nouveau mot de passe<input id="communityConfirmPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
+                <button class="button primary" type="submit" id="communityPasswordSubmit">Modifier le mot de passe</button>
+                <p class="admin-error" id="communityPasswordStatus"></p>
+              </form>
+              <div class="account-security-actions">
+                <button class="button secondary" type="button" id="communityCloseSessions">Fermer les autres sessions</button>
+              </div>
+              <p class="account-security-note">Ces actions sont synchronisées avec l’app Immigré Social.</p>
+            </section>
+
+            <section class="account-security-panel account-danger-panel" aria-labelledby="accountDataTitle">
+              <div class="account-security-heading"><p class="eyebrow">Données</p><h2 id="accountDataTitle">Gestion du compte</h2></div>
+              <div class="account-security-actions">
+                <button class="button secondary" type="button" id="communityExportAccount">Télécharger mes données</button>
+                <button class="button secondary account-danger-button" type="button" id="communityDeleteAccount">Supprimer mon compte</button>
+              </div>
+              <p class="account-security-note">La suppression est définitive et supprime tes publications, playlists et données associées.</p>
+            </section>
+
             <form class="community-create-form" id="communityCreateForm" hidden>
               <label>Nom de la playlist<input id="communityPlaylistName" maxlength="80" placeholder="Zouille company" required /></label>
               <label class="community-create-cover">Pochette<input id="communityCreateCover" type="file" accept="image/png,image/jpeg,image/webp" data-community-create-cover /></label>

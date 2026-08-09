@@ -3550,6 +3550,74 @@ body[data-page="store"] .cart-panel {
   margin-top: 18px;
 }
 
+.account-security-panel {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px;
+  background: var(--panel);
+}
+
+.account-security-heading h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  text-transform: uppercase;
+}
+
+.account-security-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.account-security-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.account-security-form input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-strong);
+  color: var(--ink);
+  font: inherit;
+}
+
+.account-security-form button {
+  justify-self: start;
+}
+
+.account-security-form .admin-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.account-security-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.account-security-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.account-danger-button {
+  color: #f1737d;
+}
+
 .account-profile-panel {
   display: grid;
   gap: 0;
@@ -6681,6 +6749,10 @@ body[data-page="social"] .site-header {
 }
 
 @media (max-width: 620px) {
+  .account-security-form {
+    grid-template-columns: 1fr;
+  }
+
   .global-music-player {
     position: fixed;
     right: 10px;

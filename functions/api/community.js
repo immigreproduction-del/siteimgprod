@@ -927,6 +927,100 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Konnection requise." }, 401);
   }
 
+  if (action === "change-password") {
+    const currentPassword = String(body.currentPassword || "");
+    const newPassword = String(body.newPassword || "");
+    if (!isValidPassword(currentPassword) || !isValidPassword(newPassword)) {
+      return json({ error: "Les mots de passe doivent contenir au moins 10 caractères." }, 400);
+    }
+    if (currentPassword === newPassword) {
+      return json({ error: "Le nouveau mot de passe doit être différent de l’ancien." }, 400);
+    }
+    const account = await db.prepare("SELECT password_hash FROM community_users WHERE id = ?").bind(user.id).first();
+    if (!account || !(await verifyPassword(currentPassword, account.password_hash))) {
+      return json({ error: "L’ancien mot de passe est incorrect." }, 401);
+    }
+    await db.prepare("UPDATE community_users SET password_hash = ? WHERE id = ?")
+      .bind(await hashPassword(newPassword), user.id)
+      .run();
+    await db.prepare("DELETE FROM community_sessions WHERE user_id = ?").bind(user.id).run();
+    const token = await createSession(db, user.id);
+    return json({ ok: true, user: userPayload(user) }, 200, { "Set-Cookie": sessionCookie(token) });
+  }
+
+  if (action === "close-other-sessions") {
+    const token = readCookie(request, SESSION_COOKIE);
+    if (!token) {
+      return json({ error: "Session introuvable." }, 401);
+    }
+    await db.prepare("DELETE FROM community_sessions WHERE user_id = ? AND token_hash != ?")
+      .bind(user.id, await digest(token))
+      .run();
+    return json({ ok: true });
+  }
+
+  if (action === "export-account") {
+    const readRows = async (query, ...bindings) => {
+      try {
+        const result = await db.prepare(query).bind(...bindings).all();
+        return result.results || [];
+      } catch (error) {
+        if (/no such table|no such column/i.test(String(error?.message || error))) return [];
+        throw error;
+      }
+    };
+    const [playlists, playlistTracks, posts, comments, reactions, bookmarks, dailyVotes, listeningEvents] = await Promise.all([
+      readRows("SELECT id, name, cover_url, featured, created_at, updated_at FROM community_playlists WHERE owner_id = ? ORDER BY updated_at DESC", user.id),
+      readRows("SELECT t.playlist_id, t.track_id, t.position FROM community_playlist_tracks t JOIN community_playlists p ON p.id = t.playlist_id WHERE p.owner_id = ? ORDER BY t.playlist_id, t.position", user.id),
+      readRows("SELECT id, body, media_url, media_type, shared_track_id, created_at, updated_at, repost_of FROM community_posts WHERE user_id = ? ORDER BY created_at DESC", user.id),
+      readRows("SELECT id, post_id, body, created_at, parent_comment_id FROM community_post_comments WHERE user_id = ? ORDER BY created_at DESC", user.id),
+      readRows("SELECT post_id, reaction, created_at FROM community_post_reactions WHERE user_id = ?", user.id),
+      readRows("SELECT post_id, created_at FROM community_post_bookmarks WHERE user_id = ?", user.id),
+      readRows("SELECT vote_day, choice, created_at FROM community_daily_votes WHERE user_id = ? ORDER BY vote_day DESC", user.id),
+      readRows("SELECT track_id, played_at FROM community_listening_events WHERE user_id = ? ORDER BY played_at DESC", user.id),
+    ]);
+    return json({
+      exportedAt: new Date().toISOString(),
+      profile: userPayload(user),
+      playlists: { items: playlists, tracks: playlistTracks },
+      posts,
+      comments,
+      reactions,
+      bookmarks,
+      dailyVotes,
+      listeningEvents,
+    });
+  }
+
+  if (action === "delete-account") {
+    const readToken = readCookie(request, SESSION_COOKIE);
+    const optionalDelete = async (query, ...bindings) => {
+      try {
+        await db.prepare(query).bind(...bindings).run();
+      } catch (error) {
+        if (!/no such table|no such column/i.test(String(error?.message || error))) throw error;
+      }
+    };
+    await optionalDelete("DELETE FROM community_notifications WHERE recipient_user_id = ? OR actor_user_id = ?", user.id, user.id);
+    await optionalDelete("DELETE FROM community_push_subscriptions WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_daily_votes WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_listening_events WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_poll_votes WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_post_reactions WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_post_bookmarks WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_post_likes WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_post_comments WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_playlist_comments WHERE user_id = ? OR playlist_id IN (SELECT id FROM community_playlists WHERE owner_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_playlist_likes WHERE user_id = ? OR playlist_id IN (SELECT id FROM community_playlists WHERE owner_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_playlist_favorites WHERE user_id = ? OR playlist_id IN (SELECT id FROM community_playlists WHERE owner_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_playlist_tracks WHERE playlist_id IN (SELECT id FROM community_playlists WHERE owner_id = ?)", user.id);
+    await optionalDelete("DELETE FROM community_playlists WHERE owner_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_posts WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_sessions WHERE user_id = ?", user.id);
+    await db.prepare("DELETE FROM community_users WHERE id = ?").bind(user.id).run();
+    return json({ ok: true }, 200, { "Set-Cookie": clearSessionCookie() });
+  }
+
   if (action === "subscribe-push") {
     if (!pushConfigured(env)) {
       return json({ error: "Les notifications push ne sont pas encore configurÃ©es sur le site." }, 503);

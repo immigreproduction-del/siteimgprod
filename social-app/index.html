@@ -83,6 +83,7 @@
               <div><strong>Notifications</strong><small>J’aime, commentaires, mentions et repartages.</small></div>
               <button class="app-button app-button-small" type="button" id="appSettingsPush">Activer</button>
             </div>
+            <label class="app-settings-row app-settings-toggle"><span><strong>Son des notifications</strong><small>Joue un signal discret quand une notification arrive dans l’app ouverte.</small></span><input id="appNotificationSound" type="checkbox" /><i aria-hidden="true"></i></label>
             <label class="app-settings-row app-settings-toggle"><span><strong>Animations réduites</strong><small>Réduit les effets pour une interface plus légère.</small></span><input id="appReducedMotion" type="checkbox" /><i aria-hidden="true"></i></label>
             <div class="app-settings-row">
               <div><strong>Cache des images</strong><small>Les images déjà vues sont conservées sur cet appareil.</small></div>
@@ -94,6 +95,28 @@
             </div>
             <p class="app-form-status" id="appSettingsStatus" role="status"></p>
           </div>
+          <section class="app-settings-card app-settings-account-card">
+            <div class="app-settings-heading"><p class="app-kicker">Compte</p><h2>Sécurité du compte</h2></div>
+            <form id="appPasswordForm" class="app-settings-form">
+              <label>Ancien mot de passe<input id="appCurrentPassword" type="password" minlength="10" autocomplete="current-password" required /></label>
+              <label>Nouveau mot de passe<input id="appNewPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
+              <label>Confirmer le nouveau mot de passe<input id="appConfirmPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
+              <button class="app-button app-button-small" type="submit" id="appPasswordSubmit">Modifier le mot de passe</button>
+              <p class="app-form-status" id="appPasswordStatus" role="status"></p>
+            </form>
+            <div class="app-settings-account-actions">
+              <button class="app-text-button" type="button" id="appCloseSessions">Fermer les autres sessions</button>
+            </div>
+            <p class="app-settings-note">Le changement est valable sur le site Immigré Production et dans l’app Social.</p>
+          </section>
+          <section class="app-settings-card app-settings-account-card">
+            <div class="app-settings-heading"><p class="app-kicker">Données</p><h2>Gestion du compte</h2></div>
+            <div class="app-settings-account-actions">
+              <button class="app-text-button" type="button" id="appExportAccount">Télécharger mes données</button>
+              <button class="app-text-button app-danger-text-button" type="button" id="appDeleteAccount">Supprimer mon compte</button>
+            </div>
+            <p class="app-settings-note">La suppression est définitive et supprime tes publications, playlists et données associées.</p>
+          </section>
         </section>
       </main>
 

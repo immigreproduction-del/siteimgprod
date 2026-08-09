@@ -27,6 +27,8 @@
     profileId: "",
     profileUsername: "",
     reducedMotion: localStorage.getItem("immigre-social-reduced-motion") === "1",
+    notificationSound: localStorage.getItem("immigre-social-notification-sound") !== "0",
+    notificationAudioContext: null,
     pullTracking: false,
     pullStartY: 0,
     pullDistance: 0,
@@ -97,6 +99,38 @@
     showToast.timer = setTimeout(() => { toast.hidden = true; }, 3400);
   }
 
+  function playNotificationSound() {
+    if (!state.notificationSound) return;
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      state.notificationAudioContext ||= new AudioContext();
+      const context = state.notificationAudioContext;
+      const play = () => {
+        const now = context.currentTime;
+        [0, 0.13].forEach((offset, index) => {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.value = index ? 880 : 660;
+          gain.gain.setValueAtTime(0.0001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.045, now + offset + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.11);
+          oscillator.connect(gain).connect(context.destination);
+          oscillator.start(now + offset);
+          oscillator.stop(now + offset + 0.12);
+        });
+      };
+      if (context.state === "suspended") {
+        void context.resume().then(play).catch(() => {});
+      } else {
+        play();
+      }
+    } catch {
+      // Le navigateur peut refuser l'audio tant qu'aucune interaction n'a eu lieu.
+    }
+  }
+
   function openMediaLightbox(url, type = "image") {
     const lightbox = $("#appMediaLightbox");
     const body = $("#appMediaLightboxBody");
@@ -161,6 +195,8 @@
   function updateSettingsUi() {
     const reducedMotion = $("#appReducedMotion");
     if (reducedMotion) reducedMotion.checked = state.reducedMotion;
+    const notificationSound = $("#appNotificationSound");
+    if (notificationSound) notificationSound.checked = state.notificationSound;
     document.documentElement.classList.toggle("app-reduced-motion", state.reducedMotion);
   }
 
@@ -907,7 +943,7 @@
     }
   }
 
-  async function loadNotifications() {
+  async function loadNotifications({ notify = false } = {}) {
     if (!state.user) {
       state.notifications = [];
       state.unreadCount = 0;
@@ -915,10 +951,16 @@
       return;
     }
     try {
+      const previousIds = new Set(state.notifications.map((notification) => notification.id));
       const data = await api(null, "?view=notifications");
       state.notifications = data.notifications || [];
       state.unreadCount = Number(data.unreadCount) || 0;
       renderNotifications();
+      const fresh = notify && state.notifications.find((notification) => !previousIds.has(notification.id) && !notification.readAt);
+      if (fresh) {
+        playNotificationSound();
+        showToast(`${fresh.actorDisplayName || fresh.actorUsername || "Quelqu’un"} a une nouvelle notification.`);
+      }
     } catch (error) {
       $("#appNotificationList").innerHTML = `<div class="app-empty"><strong>Notifications indisponibles.</strong><span>${escapeHtml(error.message)}</span></div>`;
     }
@@ -1056,6 +1098,77 @@
       setStatus("#appProfileEditStatus", error.message, "error");
     } finally {
       submit.disabled = false;
+    }
+  }
+
+  async function submitPasswordChange(event) {
+    event.preventDefault();
+    if (!state.user) return openAuth("login");
+    const currentPassword = $("#appCurrentPassword").value;
+    const newPassword = $("#appNewPassword").value;
+    const confirmPassword = $("#appConfirmPassword").value;
+    if (newPassword !== confirmPassword) {
+      return setStatus("#appPasswordStatus", "Les deux nouveaux mots de passe ne correspondent pas.", "error");
+    }
+    const submit = $("#appPasswordSubmit");
+    submit.disabled = true;
+    setStatus("#appPasswordStatus", "Modification en cours...");
+    try {
+      const data = await api({ action: "change-password", currentPassword, newPassword });
+      setUser(data.user || state.user);
+      $("#appPasswordForm").reset();
+      setStatus("#appPasswordStatus", "Mot de passe modifié.");
+      showToast("Mot de passe modifié.");
+    } catch (error) {
+      setStatus("#appPasswordStatus", error.message, "error");
+    } finally {
+      submit.disabled = false;
+    }
+  }
+
+  async function closeOtherSessions() {
+    if (!state.user) return openAuth("login");
+    try {
+      await api({ action: "close-other-sessions" });
+      showToast("Les autres sessions ont été fermées.");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  }
+
+  async function exportAccountData() {
+    if (!state.user) return openAuth("login");
+    try {
+      const data = await api({ action: "export-account" });
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `immigre-social-${state.user.username}-donnees.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast("Tes données ont été téléchargées.");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
+  }
+
+  async function deleteAccount() {
+    if (!state.user) return openAuth("login");
+    if (!window.confirm("Supprimer définitivement ton compte, tes posts et tes playlists ?")) return;
+    const confirmation = window.prompt(`Tape ${state.user.username} pour confirmer la suppression.`);
+    if (confirmation !== state.user.username) return showToast("Suppression annulée.");
+    try {
+      await api({ action: "delete-account" });
+      state.user = null;
+      state.posts = [];
+      state.notifications = [];
+      setUser(null);
+      renderFeed();
+      renderNotifications();
+      setView("feed");
+      showToast("Compte supprimé.");
+    } catch (error) {
+      showToast(error.message, "error");
     }
   }
 
@@ -1283,6 +1396,11 @@
     $("#appSettingsPush").addEventListener("click", togglePushNotifications);
     $("#appSettingsClearCache").addEventListener("click", clearImageCache);
     $("#appSettingsRefreshFeed").addEventListener("click", refreshAll);
+    $("#appNotificationSound").addEventListener("change", (event) => {
+      state.notificationSound = event.target.checked;
+      localStorage.setItem("immigre-social-notification-sound", state.notificationSound ? "1" : "0");
+      if (state.notificationSound) playNotificationSound();
+    });
     $("#appReducedMotion").addEventListener("change", (event) => {
       state.reducedMotion = event.target.checked;
       localStorage.setItem("immigre-social-reduced-motion", state.reducedMotion ? "1" : "0");
@@ -1299,6 +1417,10 @@
     $("#appDailyVoteClose").addEventListener("click", closeDailyVotePopup);
     $("#appProfileRefresh").addEventListener("click", () => loadProfile());
     $("#appProfileEditForm").addEventListener("submit", submitProfileEdit);
+    $("#appPasswordForm").addEventListener("submit", submitPasswordChange);
+    $("#appCloseSessions").addEventListener("click", closeOtherSessions);
+    $("#appExportAccount").addEventListener("click", exportAccountData);
+    $("#appDeleteAccount").addEventListener("click", deleteAccount);
     $("#appProfileEditClose").addEventListener("click", closeProfileEditor);
     $("#appProfileAvatarInput").addEventListener("change", async (event) => {
       try {
@@ -1444,7 +1566,7 @@
       const postId = new URLSearchParams(window.location.search).get("post");
       if (postId) setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
     });
-    state.notificationTimer = setInterval(() => { if (state.user) loadNotifications(); }, 45_000);
+    state.notificationTimer = setInterval(() => { if (state.user) loadNotifications({ notify: true }); }, 45_000);
     state.feedTimer = setInterval(() => {
       if (state.user && document.visibilityState === "visible") loadFeed({ silent: true });
     }, 60_000);
