@@ -152,7 +152,7 @@
     const settingsButton = $("#appSettingsPush");
     if (settingsButton) {
       settingsButton.disabled = !visible;
-      settingsButton.textContent = state.pushEnabled ? "Desactiver" : "Activer";
+      settingsButton.textContent = state.pushEnabled ? "Désactiver" : "Activer";
       settingsButton.title = visible ? settingsButton.textContent : "Notifications indisponibles";
     }
     updatePushWelcome();
@@ -168,11 +168,11 @@
     const status = $("#appSettingsStatus");
     try {
       const deleted = await caches.delete("immigre-social-images-v1");
-      const message = deleted ? "Cache image vide." : "Le cache image etait deja vide.";
+      const message = deleted ? "Cache des images vidé." : "Le cache des images était déjà vide.";
       if (status) status.textContent = message;
       showToast(message);
     } catch {
-      if (status) status.textContent = "Le cache ne peut pas etre vide ici.";
+      if (status) status.textContent = "Le cache ne peut pas être vidé ici.";
       showToast("Impossible de vider le cache.", "error");
     }
   }
