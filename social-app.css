@@ -177,7 +177,48 @@ textarea:focus-visible {
 }
 
 .app-main {
+  position: relative;
   min-height: calc(100dvh - 66px);
+}
+
+.app-pull-refresh {
+  position: fixed;
+  top: calc(66px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  width: 112px;
+  padding: 8px 10px;
+  border: 1px solid var(--app-line);
+  border-radius: 999px;
+  background: var(--app-surface-2);
+  box-shadow: var(--app-shadow);
+  color: var(--app-muted);
+  opacity: min(1, calc(var(--pull-distance, 0px) / 58px));
+  pointer-events: none;
+  transform: translate(-50%, calc(-48px + var(--pull-distance, 0px)));
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.app-pull-refresh span {
+  color: var(--app-orange);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.app-pull-refresh small {
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+
+.app-pull-refresh.is-ready {
+  color: var(--app-text);
+}
+
+.app-pull-refresh.is-refreshing span {
+  animation: app-refresh-spin 650ms linear infinite;
 }
 
 .app-view {
@@ -217,6 +258,90 @@ textarea:focus-visible {
   margin: 0;
   font-size: clamp(1.45rem, 6vw, 2rem);
   letter-spacing: -0.02em;
+}
+
+.app-settings-card {
+  display: grid;
+  gap: 0;
+  margin: 0 18px 30px;
+  overflow: hidden;
+  border: 1px solid var(--app-line);
+  border-radius: 18px;
+  background: var(--app-surface);
+}
+
+.app-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 72px;
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.app-settings-row:last-of-type {
+  border-bottom: 0;
+}
+
+.app-settings-row > div,
+.app-settings-row > span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.app-settings-row strong {
+  font-size: 0.88rem;
+}
+
+.app-settings-row small {
+  color: var(--app-muted);
+  font-size: 0.73rem;
+  line-height: 1.35;
+}
+
+.app-settings-toggle {
+  position: relative;
+  cursor: pointer;
+}
+
+.app-settings-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.app-settings-toggle i {
+  position: relative;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--app-line);
+  transition: background 160ms ease;
+}
+
+.app-settings-toggle i::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--app-muted);
+  content: "";
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.app-settings-toggle input:checked + i {
+  background: color-mix(in srgb, var(--app-orange) 40%, var(--app-line));
+}
+
+.app-settings-toggle input:checked + i::after {
+  background: var(--app-orange);
+  transform: translateX(18px);
 }
 
 .app-search {
@@ -1326,6 +1451,10 @@ html.app-android .app-intro-welcome-card {
   box-shadow: var(--app-shadow);
 }
 
+.app-media-lightbox-content img {
+  cursor: zoom-out;
+}
+
 .app-daily-vote {
   position: fixed;
   z-index: 49;
@@ -1652,6 +1781,15 @@ html.app-android .app-intro-welcome-card {
 @media (prefers-reduced-motion: reduce) {
   .app-interaction-pulse,
   .app-icon-button.is-refreshing { animation: none; }
+}
+
+html.app-reduced-motion *,
+html.app-reduced-motion *::before,
+html.app-reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.001ms !important;
 }
 
 @keyframes app-toast-in {

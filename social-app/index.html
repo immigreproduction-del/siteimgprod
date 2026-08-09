@@ -13,7 +13,7 @@
     <link rel="manifest" href="/social-app.webmanifest" />
     <link rel="icon" type="image/png" href="/assets/logos/immigre-production-logo.png" />
     <link rel="apple-touch-icon" href="/assets/logos/immigre-production-logo.png" />
-    <link rel="stylesheet" href="/social-app.css?v=5" />
+    <link rel="stylesheet" href="/social-app.css?v=6" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -24,12 +24,14 @@
         </button>
         <div class="app-header-actions">
           <button class="app-icon-button app-push-button" type="button" id="appPushToggle" hidden aria-label="Activer les notifications" title="Notifications">&#128276;</button>
+          <button class="app-icon-button" type="button" data-app-view="settings" aria-label="Ouvrir les reglages" title="Reglages">&#9881;</button>
           <button class="app-icon-button" type="button" id="appInstall" hidden aria-label="Installer l'application" title="Installer">⇩</button>
           <button class="app-icon-button" type="button" id="appRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
         </div>
       </header>
 
       <main class="app-main">
+        <div class="app-pull-refresh" id="appPullRefresh" aria-live="polite"><span aria-hidden="true">&#8635;</span><small>Tirer pour actualiser</small></div>
         <section class="app-view is-active" id="appFeedView" data-app-screen="feed">
           <div class="app-view-heading">
             <div><p class="app-kicker">Fil public</p><h1>Pour toi</h1></div>
@@ -70,6 +72,28 @@
             <button class="app-button" type="submit" id="appProfileEditSubmit">Enregistrer</button>
             <p class="app-form-status" id="appProfileEditStatus"></p>
           </form>
+        </section>
+
+        <section class="app-view" id="appSettingsView" data-app-screen="settings">
+          <div class="app-view-heading">
+            <div><p class="app-kicker">Application</p><h1>Reglages</h1></div>
+          </div>
+          <div class="app-settings-card">
+            <div class="app-settings-row">
+              <div><strong>Notifications</strong><small>Likes, commentaires, mentions et retweets.</small></div>
+              <button class="app-button app-button-small" type="button" id="appSettingsPush">Activer</button>
+            </div>
+            <label class="app-settings-row app-settings-toggle"><span><strong>Animations reduites</strong><small>Reduit les effets pour une interface plus legere.</small></span><input id="appReducedMotion" type="checkbox" /><i aria-hidden="true"></i></label>
+            <div class="app-settings-row">
+              <div><strong>Cache des images</strong><small>Les images deja vues sont conservees sur cet appareil.</small></div>
+              <button class="app-text-button" type="button" id="appSettingsClearCache">Vider</button>
+            </div>
+            <div class="app-settings-row">
+              <div><strong>Fil</strong><small>Recupere les derniers posts sans perdre ta position.</small></div>
+              <button class="app-text-button" type="button" id="appSettingsRefreshFeed">Actualiser</button>
+            </div>
+            <p class="app-form-status" id="appSettingsStatus" role="status"></p>
+          </div>
         </section>
       </main>
 
@@ -188,6 +212,6 @@
 
       <div class="app-toast" id="appToast" hidden role="status" aria-live="polite"></div>
     </div>
-    <script src="/social-app.js?v=5" defer></script>
+    <script src="/social-app.js?v=6" defer></script>
   </body>
 </html>

@@ -26,6 +26,11 @@
     appReloading: false,
     profileId: "",
     profileUsername: "",
+    reducedMotion: localStorage.getItem("immigre-social-reduced-motion") === "1",
+    pullTracking: false,
+    pullStartY: 0,
+    pullDistance: 0,
+    pullRefreshing: false,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -51,7 +56,7 @@
   }
 
   function avatarMarkup(url, label = "") {
-    return `<img class="app-avatar" src="${escapeHtml(avatarUrl(url))}" alt="${escapeHtml(label)}" loading="lazy" />`;
+    return `<img class="app-avatar" src="${escapeHtml(avatarUrl(url))}" alt="${escapeHtml(label)}" loading="lazy" decoding="async" />`;
   }
 
   function shortDate(value) {
@@ -144,7 +149,32 @@
     button.textContent = "🔔";
     button.setAttribute("aria-label", state.pushEnabled ? "Désactiver les notifications" : "Activer les notifications");
     button.title = state.pushEnabled ? "Notifications activées" : "Activer les notifications";
+    const settingsButton = $("#appSettingsPush");
+    if (settingsButton) {
+      settingsButton.disabled = !visible;
+      settingsButton.textContent = state.pushEnabled ? "Desactiver" : "Activer";
+      settingsButton.title = visible ? settingsButton.textContent : "Notifications indisponibles";
+    }
     updatePushWelcome();
+  }
+
+  function updateSettingsUi() {
+    const reducedMotion = $("#appReducedMotion");
+    if (reducedMotion) reducedMotion.checked = state.reducedMotion;
+    document.documentElement.classList.toggle("app-reduced-motion", state.reducedMotion);
+  }
+
+  async function clearImageCache() {
+    const status = $("#appSettingsStatus");
+    try {
+      const deleted = await caches.delete("immigre-social-images-v1");
+      const message = deleted ? "Cache image vide." : "Le cache image etait deja vide.";
+      if (status) status.textContent = message;
+      showToast(message);
+    } catch {
+      if (status) status.textContent = "Le cache ne peut pas etre vide ici.";
+      showToast("Impossible de vider le cache.", "error");
+    }
   }
 
   function updatePushWelcome() {
@@ -324,6 +354,15 @@
     $("#appFeed").innerHTML = posts.length
       ? posts.map(renderPost).join("")
       : `<div class="app-empty"><strong>${query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>Publie quelque chose pour lancer la conversation.</span></div>`;
+    prioritizeFeedImages();
+  }
+
+  function prioritizeFeedImages() {
+    $$("#appFeed img").slice(0, 6).forEach((image, index) => {
+      image.loading = "eager";
+      image.decoding = "async";
+      if (index < 2) image.fetchPriority = "high";
+    });
   }
 
   function renderPost(post) {
@@ -542,6 +581,53 @@
     }
   }
 
+  function applyOptimisticReaction(button, body) {
+    if (!["toggle-post-reaction", "toggle-comment-reaction"].includes(body.action)) return null;
+    const post = button.closest("[data-app-post]");
+    if (!post) return null;
+    const isComment = body.action === "toggle-comment-reaction";
+    const idAttribute = isComment ? "data-comment-id" : "data-post-id";
+    const id = isComment ? body.commentId : body.postId;
+    const selector = '[data-action="' + body.action + '"][' + idAttribute + '="' + CSS.escape(String(id || "")) + '"]';
+    const buttons = $$(selector, post);
+    if (buttons.length < 2) return null;
+    const snapshot = buttons.map((item) => ({ item, className: item.className, innerHTML: item.innerHTML }));
+    const clicked = buttons.find((item) => item.dataset.reaction === body.reaction);
+    const other = buttons.find((item) => item !== clicked);
+    if (!clicked || !other) return null;
+    const countValue = (item) => Number(item.querySelector("b")?.textContent || 0);
+    const setCount = (item, value) => {
+      const next = Math.max(0, value);
+      let count = item.querySelector("b");
+      if (!count && next > 0) {
+        count = document.createElement("b");
+        item.append(count);
+      }
+      if (count) count.textContent = next ? String(next) : "";
+    };
+    const wasActive = clicked.classList.contains("is-active");
+    const otherWasActive = other.classList.contains("is-active");
+    if (wasActive) {
+      clicked.classList.remove("is-active");
+      setCount(clicked, countValue(clicked) - 1);
+    } else {
+      clicked.classList.add("is-active");
+      setCount(clicked, countValue(clicked) + 1);
+      if (otherWasActive) {
+        other.classList.remove("is-active");
+        setCount(other, countValue(other) - 1);
+      }
+    }
+    buttons.forEach((item) => {
+      item.classList.add("app-interaction-pulse");
+      window.setTimeout(() => item.classList.remove("app-interaction-pulse"), 700);
+    });
+    return () => snapshot.forEach(({ item, className, innerHTML }) => {
+      item.className = className;
+      item.innerHTML = innerHTML;
+    });
+  }
+
   async function performAction(button) {
     if (!state.user) {
       openAuth("login");
@@ -556,6 +642,7 @@
     if (button.dataset.reaction) body.reaction = button.dataset.reaction;
     if (button.dataset.optionIndex) body.optionIndex = Number(button.dataset.optionIndex);
     const feedAnchor = captureFeedAnchor(button);
+    const rollbackReaction = applyOptimisticReaction(button, body);
     button.disabled = true;
     try {
       const data = await api(body);
@@ -578,6 +665,7 @@
         }
       }
     } catch (error) {
+      rollbackReaction?.();
       showToast(error.message, "error");
     } finally {
       button.disabled = false;
@@ -967,6 +1055,72 @@
     showToast("Fil actualisé.");
   }
 
+  function setPullDistance(distance) {
+    state.pullDistance = distance;
+    const indicator = $("#appPullRefresh");
+    if (!indicator) return;
+    indicator.style.setProperty("--pull-distance", distance + "px");
+    indicator.classList.toggle("is-ready", distance >= 64);
+  }
+
+  async function triggerPullRefresh() {
+    if (state.pullRefreshing) return;
+    state.pullRefreshing = true;
+    const indicator = $("#appPullRefresh");
+    indicator?.classList.add("is-refreshing");
+    setPullDistance(76);
+    try {
+      await refreshAll();
+    } finally {
+      state.pullRefreshing = false;
+      indicator?.classList.remove("is-refreshing");
+      setPullDistance(0);
+    }
+  }
+
+  function bindPullToRefresh() {
+    document.addEventListener("touchstart", (event) => {
+      const scrollTop = document.scrollingElement?.scrollTop || window.scrollY || 0;
+      const blocked = state.screen !== "feed"
+        || state.pullRefreshing
+        || document.body.classList.contains("app-sheet-open")
+        || document.body.classList.contains("app-media-lightbox-open")
+        || scrollTop > 2;
+      if (blocked || !event.target.closest("#appFeedView")) {
+        state.pullTracking = false;
+        return;
+      }
+      state.pullTracking = true;
+      state.pullStartY = event.touches[0]?.clientY || 0;
+      setPullDistance(0);
+    }, { passive: true });
+
+    document.addEventListener("touchmove", (event) => {
+      if (!state.pullTracking) return;
+      const distance = (event.touches[0]?.clientY || 0) - state.pullStartY;
+      if (distance <= 0) {
+        state.pullTracking = false;
+        setPullDistance(0);
+        return;
+      }
+      event.preventDefault();
+      setPullDistance(Math.min(92, distance * 0.55));
+    }, { passive: false });
+
+    const finishPull = () => {
+      if (!state.pullTracking) return;
+      const shouldRefresh = state.pullDistance >= 64;
+      state.pullTracking = false;
+      if (shouldRefresh) {
+        void triggerPullRefresh();
+      } else {
+        setPullDistance(0);
+      }
+    };
+    document.addEventListener("touchend", finishPull, { passive: true });
+    document.addEventListener("touchcancel", finishPull, { passive: true });
+  }
+
   async function refreshAfterResume() {
     if (!state.user || document.visibilityState !== "visible") return;
     await Promise.allSettled([
@@ -1095,6 +1249,7 @@
   }
 
   function bindEvents() {
+    bindPullToRefresh();
     $("#appRefresh").addEventListener("click", async () => {
       const button = $("#appRefresh");
       button.classList.add("is-refreshing");
@@ -1105,6 +1260,14 @@
       }
     });
     $("#appPushToggle").addEventListener("click", togglePushNotifications);
+    $("#appSettingsPush").addEventListener("click", togglePushNotifications);
+    $("#appSettingsClearCache").addEventListener("click", clearImageCache);
+    $("#appSettingsRefreshFeed").addEventListener("click", refreshAll);
+    $("#appReducedMotion").addEventListener("change", (event) => {
+      state.reducedMotion = event.target.checked;
+      localStorage.setItem("immigre-social-reduced-motion", state.reducedMotion ? "1" : "0");
+      updateSettingsUi();
+    });
     $("#appPushWelcomeEnable").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
     $("#appIntroWelcomeConfirm").addEventListener("click", dismissIntroWelcome);
@@ -1149,6 +1312,8 @@
       if (close) return closeSheets();
       const mediaClose = event.target.closest("[data-app-media-close]");
       if (mediaClose) return closeMediaLightbox();
+      const mediaImage = event.target.closest("#appMediaLightboxBody img");
+      if (mediaImage) return closeMediaLightbox();
       const mediaOpen = event.target.closest("[data-app-media-open]");
       if (mediaOpen) {
         return openMediaLightbox(mediaOpen.dataset.appMediaOpen, mediaOpen.dataset.appMediaType);
@@ -1243,6 +1408,7 @@
   function init() {
     if (!app) return;
     bindEvents();
+    updateSettingsUi();
     setupAppUpdates();
     showIntroWelcome();
     initInstallPrompt();
