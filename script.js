@@ -565,11 +565,18 @@ function isCompactClipViewport() {
 }
 
 function clipSourceForViewport(src) {
-  if (!isCompactClipViewport()) {
-    return src;
-  }
+  const transformation = isCompactClipViewport()
+    ? "f_mp4,vc_h264,ac_aac,fl_progressive,q_auto,w_960"
+    : "f_mp4,vc_h264,ac_aac,fl_progressive,q_auto";
+  return compatibleCloudinaryVideoUrl(src, transformation);
+}
 
-  return src.replace("/video/upload/", "/video/upload/f_auto,q_auto:eco,w_960/");
+function compatibleCloudinaryVideoUrl(src, transformation = "f_mp4,vc_h264,ac_aac,fl_progressive,q_auto") {
+  const value = String(src || "");
+  if (!value.includes("/video/upload/") || /\/video\/upload\/[^/]*(?:f_mp4|vc_h264|ac_aac)/i.test(value)) {
+    return value;
+  }
+  return value.replace("/video/upload/", `/video/upload/${transformation}/`);
 }
 
 function loadClipVideo(video) {
@@ -1860,9 +1867,9 @@ function socialMediaMarkup(post) {
   if (!post?.mediaUrl) {
     return "";
   }
-  const mediaUrl = escapeHtml(post.mediaUrl);
+  const mediaUrl = escapeHtml(post.mediaType === "video" ? compatibleCloudinaryVideoUrl(post.mediaUrl) : post.mediaUrl);
   if (post.mediaType === "video") {
-    return `<div class="social-post-media"><video src="${mediaUrl}" controls preload="metadata" playsinline></video></div>`;
+    return `<div class="social-post-media"><video src="${mediaUrl}" controls preload="metadata" playsinline webkit-playsinline></video></div>`;
   }
   if (post.mediaType === "audio") {
     return `<div class="social-post-media social-post-audio"><audio src="${mediaUrl}" controls preload="metadata"></audio></div>`;
@@ -2511,11 +2518,13 @@ function renderSocialMediaPreview() {
   if (!socialMediaPreview || !socialMediaAsset) {
     return;
   }
-  const url = escapeHtml(socialMediaAsset.secureUrl);
+  const url = escapeHtml(socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
+    ? compatibleCloudinaryVideoUrl(socialMediaAsset.secureUrl)
+    : socialMediaAsset.secureUrl);
   socialMediaPreview.innerHTML = socialMediaAsset.mediaType === "audio"
     ? `<audio src="${url}" controls></audio>`
     : socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
-      ? `<video src="${url}" controls playsinline></video>`
+      ? `<video src="${url}" controls playsinline webkit-playsinline></video>`
       : `<img src="${url}" alt="Aperçu du média" />`;
   socialMediaPreview.hidden = false;
   socialMediaRemove?.classList.remove("is-hidden");

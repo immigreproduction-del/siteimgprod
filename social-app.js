@@ -61,6 +61,14 @@
     return `<img class="app-avatar" src="${escapeHtml(avatarUrl(url))}" alt="${escapeHtml(label)}" loading="lazy" decoding="async" />`;
   }
 
+  function compatibleCloudinaryVideoUrl(url) {
+    const value = String(url || "");
+    if (!value.includes("/video/upload/") || /\/video\/upload\/[^/]*(?:f_mp4|vc_h264|ac_aac)/i.test(value)) {
+      return value;
+    }
+    return value.replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/");
+  }
+
   function shortDate(value) {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return "maintenant";
@@ -135,8 +143,9 @@
     const lightbox = $("#appMediaLightbox");
     const body = $("#appMediaLightboxBody");
     if (!lightbox || !body || !url) return;
+    const videoUrl = type === "video" ? compatibleCloudinaryVideoUrl(url) : url;
     body.innerHTML = type === "video"
-      ? `<video src="${escapeHtml(url)}" controls autoplay playsinline></video>`
+      ? `<video src="${escapeHtml(videoUrl)}" controls autoplay playsinline webkit-playsinline preload="metadata"></video>`
       : `<img src="${escapeHtml(url)}" alt="Média en plein écran" />`;
     lightbox.hidden = false;
     document.body.classList.add("app-media-lightbox-open");
@@ -407,7 +416,7 @@
     const poll = source.poll || post.poll;
     const media = source.mediaUrl
       ? source.mediaType === "video"
-        ? `<div class="app-post-media app-post-video"><video src="${escapeHtml(source.mediaUrl)}" controls playsinline preload="metadata"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`
+        ? `<div class="app-post-media app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(source.mediaUrl))}" controls playsinline webkit-playsinline preload="metadata"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`
         : source.mediaType === "audio"
           ? `<div class="app-post-media app-post-audio"><audio src="${escapeHtml(source.mediaUrl)}" controls preload="metadata"></audio></div>`
           : `<div class="app-post-media app-media-open" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="image"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
@@ -914,7 +923,7 @@
       return;
     }
     preview.hidden = false;
-    preview.innerHTML = `${state.media.type === "video" ? `<video src="${escapeHtml(state.media.url)}" controls playsinline></video>` : state.media.type === "audio" ? `<audio src="${escapeHtml(state.media.url)}" controls></audio>` : `<img src="${escapeHtml(state.media.url)}" alt="Aperçu du média" />`}<button type="button" class="app-text-button" id="appRemoveMedia">Retirer le média</button>`;
+    preview.innerHTML = `${state.media.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(state.media.url))}" controls playsinline webkit-playsinline preload="metadata"></video>` : state.media.type === "audio" ? `<audio src="${escapeHtml(state.media.url)}" controls></audio>` : `<img src="${escapeHtml(state.media.url)}" alt="Aperçu du média" />`}<button type="button" class="app-text-button" id="appRemoveMedia">Retirer le média</button>`;
   }
 
   async function submitPost(event) {
