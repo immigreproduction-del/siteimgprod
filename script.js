@@ -6587,6 +6587,11 @@ window.addEventListener("resize", handleGameOrientationChange);
 
 setTheme(localStorage.getItem("immigre-theme") || "dark");
 setNightMode(localStorage.getItem("immigre-night-mode") === "true");
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/site-sw.js?v=1", { scope: "/" }).catch(() => {});
+  }, { once: true });
+}
 if (sessionStorage.getItem("immigre-admin") === "true") {
   unlockAdmin();
 }

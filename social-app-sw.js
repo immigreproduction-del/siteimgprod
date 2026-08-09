@@ -1,4 +1,6 @@
-const CACHE_NAME = "immigre-social-v5";
+const CACHE_NAME = "immigre-social-v6";
+const IMAGE_CACHE = "immigre-social-images-v1";
+const IMAGE_HOSTS = new Set(["i1.sndcdn.com", "res.cloudinary.com"]);
 const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
@@ -23,10 +25,21 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => ![CACHE_NAME, IMAGE_CACHE].includes(key)).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
+
+async function cacheImage(request) {
+  const cached = await caches.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok || response.type === "opaque") {
+    const cache = await caches.open(IMAGE_CACHE);
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
 
 self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
@@ -62,7 +75,14 @@ self.addEventListener("notificationclick", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (event.request.method !== "GET") return;
+  if (url.origin !== self.location.origin) {
+    if (event.request.destination === "image" && IMAGE_HOSTS.has(url.hostname)) {
+      event.respondWith(cacheImage(event.request));
+    }
+    return;
+  }
+  if (url.pathname.startsWith("/api/")) return;
   event.respondWith(
     (async () => {
       let response;
