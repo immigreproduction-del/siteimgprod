@@ -501,18 +501,38 @@
     return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>${reactionMarkup}${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." required /><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
   }
 
+  function pollResults(poll) {
+    const options = Array.isArray(poll?.options) ? poll.options : [];
+    const voterCounts = Array.from({ length: options.length }, () => 0);
+    (Array.isArray(poll?.voters) ? poll.voters : []).forEach((voter) => {
+      const optionIndex = Number(voter.optionIndex);
+      if (Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex < voterCounts.length) {
+        voterCounts[optionIndex] += 1;
+      }
+    });
+    const counts = options.map((option, index) => {
+      const declaredCount = Number(option?.count);
+      const count = Number.isFinite(declaredCount) && declaredCount > 0 ? declaredCount : 0;
+      return Math.max(count, voterCounts[index]);
+    });
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    const percentages = counts.map((count) => total ? Math.round((count / total) * 100) : 0);
+    return { counts, percentages, total };
+  }
+
   function renderPoll(postId, poll) {
-    const total = poll.options.reduce((sum, option) => sum + Number(option.count || 0), 0);
+    const { counts, percentages, total } = pollResults(poll);
     const voters = Array.isArray(poll.voters) ? poll.voters : [];
     const voterMarkup = voters.length
       ? poll.options.map((option, optionIndex) => {
-        const names = voters.filter((voter) => voter.optionIndex === optionIndex).map((voter) => `@${escapeHtml(voter.username)}`);
+        const names = voters.filter((voter) => Number(voter.optionIndex) === optionIndex).map((voter) => `@${escapeHtml(voter.username)}`);
         return `<div class="app-poll-voter-group"><strong>${escapeHtml(option.label)}</strong><span>${names.length ? names.join(", ") : "Aucun vote"}</span></div>`;
       }).join("")
       : `<span class="app-poll-no-voters">Aucun vote pour le moment.</span>`;
     return `<div class="app-poll"><strong>${escapeHtml(poll.question)}</strong>${poll.options.map((option, index) => {
-      const percent = total ? Math.round((Number(option.count || 0) / total) * 100) : 0;
-      return `<button type="button" class="app-poll-option${poll.choice === index ? " is-selected" : ""}" data-action="vote-poll" data-post-id="${escapeHtml(postId)}" data-option-index="${index}"><i style="width:${percent}%"></i><span>${escapeHtml(option.label)}</span><small>${percent}%</small></button>`;
+      const percent = percentages[index];
+      const count = counts[index];
+      return `<button type="button" class="app-poll-option${poll.choice === index ? " is-selected" : ""}" data-action="vote-poll" data-post-id="${escapeHtml(postId)}" data-option-index="${index}" ${Number.isInteger(poll.choice) ? "disabled" : ""}><i style="width:${percent}%"></i><span>${escapeHtml(option.label)}</span><small>${count} vote${count > 1 ? "s" : ""} · ${percent}%</small></button>`;
     }).join("")}<button type="button" class="app-poll-voters-toggle" data-poll-voters="${escapeHtml(postId)}">Voir qui a voté</button><div class="app-poll-voters" data-poll-voters-panel="${escapeHtml(postId)}" hidden>${voterMarkup}</div></div>`;
   }
 
@@ -1244,7 +1264,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=6", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=7", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

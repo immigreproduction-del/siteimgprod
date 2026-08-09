@@ -514,10 +514,14 @@ async function socialFeed(db, viewerId = "") {
   const pollChoices = new Map();
   const pollVoters = new Map();
   for (const vote of pollVotes.results || []) {
+    const optionIndex = Number(vote.option_index);
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) {
+      continue;
+    }
     if (!pollCounts.has(vote.post_id)) {
       pollCounts.set(vote.post_id, {});
     }
-    pollCounts.get(vote.post_id)[vote.option_index] = (pollCounts.get(vote.post_id)[vote.option_index] || 0) + 1;
+    pollCounts.get(vote.post_id)[optionIndex] = (pollCounts.get(vote.post_id)[optionIndex] || 0) + 1;
     if (!pollVoters.has(vote.post_id)) {
       pollVoters.set(vote.post_id, []);
     }
@@ -525,10 +529,10 @@ async function socialFeed(db, viewerId = "") {
       username: vote.username,
       displayName: vote.display_name || vote.username,
       avatarUrl: vote.avatar_url || "",
-      optionIndex: Number(vote.option_index),
+      optionIndex,
     });
     if (viewerId && vote.user_id === viewerId) {
-      pollChoices.set(vote.post_id, Number(vote.option_index));
+      pollChoices.set(vote.post_id, optionIndex);
     }
   }
   const pollPayload = (postId, question, optionsJson) => {

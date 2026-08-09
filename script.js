@@ -1903,11 +1903,30 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
     .join("");
 }
 
+function socialPollResults(poll) {
+  const options = Array.isArray(poll?.options) ? poll.options : [];
+  const voterCounts = Array.from({ length: options.length }, () => 0);
+  (Array.isArray(poll?.voters) ? poll.voters : []).forEach((voter) => {
+    const optionIndex = Number(voter.optionIndex);
+    if (Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex < voterCounts.length) {
+      voterCounts[optionIndex] += 1;
+    }
+  });
+  const counts = options.map((option, index) => {
+    const declaredCount = Number(option?.count);
+    const count = Number.isFinite(declaredCount) && declaredCount > 0 ? declaredCount : 0;
+    return Math.max(count, voterCounts[index]);
+  });
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const percentages = counts.map((count) => total ? Math.round((count / total) * 100) : 0);
+  return { counts, percentages, total };
+}
+
 function socialPollMarkup(post) {
   if (!post?.poll) {
     return "";
   }
-  const total = post.poll.options.reduce((sum, option) => sum + Number(option.count || 0), 0);
+  const { counts, percentages, total } = socialPollResults(post.poll);
   const hasVoted = Number.isInteger(post.poll.choice);
   const voters = Array.isArray(post.poll.voters) ? post.poll.voters : [];
   const voterMarkup = voters.length
@@ -1921,8 +1940,8 @@ function socialPollMarkup(post) {
       <strong>${escapeHtml(post.poll.question)}</strong>
       <div class="social-poll-votes">
         ${post.poll.options.map((option, index) => {
-          const count = Number(option.count || 0);
-          const percentage = total ? Math.round((count / total) * 100) : 0;
+          const count = counts[index];
+          const percentage = percentages[index];
           return `<button class="social-poll-option ${post.poll.choice === index ? "is-selected" : ""}" type="button" data-social-poll-vote="${escapeHtml(post.id)}" data-social-poll-option="${index}" ${hasVoted ? "disabled" : ""}>
             <span><b>${escapeHtml(option.label)}</b><small>${count} · ${percentage}%</small></span>
             <i style="width:${percentage}%"></i>
