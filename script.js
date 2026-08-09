@@ -2021,24 +2021,75 @@ function renderSocialFeed() {
     : `<div class="social-empty-state"><strong>${socialFavoritesOnly ? "Aucun favori pour le moment." : query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${socialFavoritesOnly ? "Ajoute des posts à tes favoris pour les retrouver ici." : query ? "Essaie un autre pseudo ou mot-clé." : "Publie le premier message de la kommu."}</span></div>`;
 }
 
-function replaceSocialPostInDom(postId, posts) {
-  const nextPost = posts.find((post) => post.id === postId)
-    || posts.find((post) => post.comments?.some((comment) => comment.id === postId));
+function replaceSocialPostInDom(postId, posts, action = "", commentId = "") {
+  const wantedId = String(postId || "");
+  const nextPost = posts.find((post) => String(post.id) === wantedId)
+    || posts.find((post) => post.comments?.some((comment) => String(comment.id) === wantedId));
   const currentPost = nextPost
     ? document.querySelector(`[data-social-post="${CSS.escape(nextPost.id)}"]`)
     : null;
   if (!nextPost || !currentPost) {
     return false;
   }
-  const commentsOpen = currentPost.querySelector("details.social-comments")?.open;
-  currentPost.outerHTML = socialPostMarkup(nextPost);
-  const replacement = document.querySelector(`[data-social-post="${CSS.escape(nextPost.id)}"]`);
-  const replacementComments = replacement?.querySelector("details.social-comments");
-  if (commentsOpen && replacementComments) {
-    replacementComments.open = true;
+  const template = document.createElement("template");
+  template.innerHTML = socialPostMarkup(nextPost);
+  const nextMarkup = template.content.firstElementChild;
+  const source = nextPost.isRepost ? nextPost.original : nextPost;
+  const sourceId = source?.id || nextPost.id;
+  const pulse = (element) => {
+    element?.classList.add("social-interaction-pulse");
+    window.setTimeout(() => element?.classList.remove("social-interaction-pulse"), 700);
+  };
+  const copyButton = (currentButton, nextButton) => {
+    if (!currentButton || !nextButton) return;
+    currentButton.className = nextButton.className;
+    currentButton.innerHTML = nextButton.innerHTML;
+    [...nextButton.attributes].forEach((attribute) => {
+      if (attribute.name !== "class" && attribute.name !== "data-social-reaction" && attribute.name !== "data-social-reaction-type") {
+        currentButton.setAttribute(attribute.name, attribute.value);
+      }
+    });
+    pulse(currentButton);
+  };
+
+  if (action === "toggle-post-reaction") {
+    ["keur", "ouinouin"].forEach((reaction) => {
+      copyButton(
+        currentPost.querySelector(`[data-social-reaction="${CSS.escape(sourceId)}"][data-social-reaction-type="${reaction}"]`),
+        nextMarkup?.querySelector(`[data-social-reaction="${CSS.escape(sourceId)}"][data-social-reaction-type="${reaction}"]`),
+      );
+    });
+    return true;
   }
-  replacement?.classList.add("social-interaction-pulse");
-  window.setTimeout(() => replacement?.classList.remove("social-interaction-pulse"), 700);
+
+  if (action === "toggle-comment-reaction") {
+    ["keur", "ouinouin"].forEach((reaction) => {
+      copyButton(
+        currentPost.querySelector(`[data-social-comment-reaction="${CSS.escape(commentId)}"][data-social-comment-reaction-type="${reaction}"]`),
+        nextMarkup?.querySelector(`[data-social-comment-reaction="${CSS.escape(commentId)}"][data-social-comment-reaction-type="${reaction}"]`),
+      );
+    });
+    return true;
+  }
+
+  if (["add-post-comment", "update-post-comment", "delete-post-comment"].includes(action)) {
+    const currentComments = currentPost.querySelector(".social-comments-list");
+    const nextComments = nextMarkup?.querySelector(".social-comments-list");
+    const currentSummary = currentPost.querySelector(".social-comments > summary");
+    const nextSummary = nextMarkup?.querySelector(".social-comments > summary");
+    if (currentComments && nextComments) currentComments.innerHTML = nextComments.innerHTML;
+    if (currentSummary && nextSummary) currentSummary.textContent = nextSummary.textContent;
+    pulse(currentComments || currentPost);
+    return true;
+  }
+
+  const currentActions = currentPost.querySelector(".social-post-actions");
+  const nextActions = nextMarkup?.querySelector(".social-post-actions");
+  if (currentActions && nextActions) {
+    currentActions.innerHTML = nextActions.innerHTML;
+    pulse(currentActions);
+    return true;
+  }
   return true;
 }
 
@@ -2377,7 +2428,17 @@ async function toggleSocialPostAction(action, postId, payload = {}) {
     const data = await communityApi({ action, postId, ...payload });
     const nextPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
     socialPosts = nextPosts;
-    if (!replaceSocialPostInDom(payload.commentId || postId, nextPosts)) {
+    const changedInPlace = replaceSocialPostInDom(payload.commentId || postId, nextPosts, action, payload.commentId || "");
+    const localOnlyAction = [
+      "toggle-post-like",
+      "toggle-post-reaction",
+      "toggle-comment-reaction",
+      "toggle-post-repost",
+      "toggle-post-bookmark",
+      "toggle-pin-post",
+      "vote-poll",
+    ].includes(action);
+    if (!changedInPlace && !localOnlyAction) {
       renderSocialFeed();
       window.scrollTo({ top: scrollTop, behavior: "auto" });
     }
@@ -2408,9 +2469,7 @@ async function submitSocialComment(form) {
       parentCommentId: form.dataset.parentCommentId || "",
     });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
-    if (!replaceSocialPostInDom(form.dataset.socialCommentForm, socialPosts)) {
-      renderSocialFeed();
-    }
+    replaceSocialPostInDom(form.dataset.socialCommentForm, socialPosts, "add-post-comment", form.dataset.parentCommentId || "");
   } catch (error) {
     window.alert(error.message);
   } finally {

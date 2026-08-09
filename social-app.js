@@ -376,21 +376,68 @@
       </article>`;
   }
 
-  function replaceAppPost(postId, posts, pulseSelector = "") {
-    const nextPost = posts.find((post) => post.id === postId)
-      || posts.find((post) => post.comments?.some((comment) => comment.id === postId));
+  function replaceAppPost(postId, posts, pulseSelector = "", action = "") {
+    const wantedId = String(postId || "");
+    const nextPost = posts.find((post) => String(post.id) === wantedId)
+      || posts.find((post) => post.comments?.some((comment) => String(comment.id) === wantedId));
     const currentPost = nextPost ? $(`[data-app-post="${CSS.escape(nextPost.id)}"]`) : null;
     if (!nextPost || !currentPost) return false;
-    const commentsOpen = $("details.app-comments", currentPost)?.open;
-    currentPost.outerHTML = renderPost(nextPost);
-    const replacement = $(`[data-app-post="${CSS.escape(nextPost.id)}"]`);
-    const replacementComments = $("details.app-comments", replacement);
-    if (commentsOpen && replacementComments) replacementComments.open = true;
-    const pulse = pulseSelector
-      ? replacement && $(`[data-action][data-comment-id="${CSS.escape(pulseSelector)}"]`, replacement)
-      : replacement;
-    pulse?.classList.add("app-interaction-pulse");
-    window.setTimeout(() => pulse?.classList.remove("app-interaction-pulse"), 700);
+    const template = document.createElement("template");
+    template.innerHTML = renderPost(nextPost);
+    const nextMarkup = template.content.firstElementChild;
+    const source = nextPost.isRepost ? nextPost.original : nextPost;
+    const sourceId = source?.id || nextPost.id;
+    const pulse = (element) => {
+      element?.classList.add("app-interaction-pulse");
+      window.setTimeout(() => element?.classList.remove("app-interaction-pulse"), 700);
+    };
+    const copyButton = (currentButton, nextButton) => {
+      if (!currentButton || !nextButton) return;
+      currentButton.className = nextButton.className;
+      currentButton.innerHTML = nextButton.innerHTML;
+      currentButton.setAttribute("aria-label", nextButton.getAttribute("aria-label") || "");
+      currentButton.setAttribute("title", nextButton.getAttribute("title") || "");
+      pulse(currentButton);
+    };
+
+    if (action === "toggle-post-reaction") {
+      ["keur", "ouinouin"].forEach((reaction) => {
+        copyButton(
+          currentPost.querySelector(`[data-action="toggle-post-reaction"][data-post-id="${CSS.escape(sourceId)}"][data-reaction="${reaction}"]`),
+          nextMarkup?.querySelector(`[data-action="toggle-post-reaction"][data-post-id="${CSS.escape(sourceId)}"][data-reaction="${reaction}"]`),
+        );
+      });
+      return true;
+    }
+
+    if (action === "toggle-comment-reaction") {
+      ["keur", "ouinouin"].forEach((reaction) => {
+        copyButton(
+          currentPost.querySelector(`[data-action="toggle-comment-reaction"][data-comment-id="${CSS.escape(pulseSelector)}"][data-reaction="${reaction}"]`),
+          nextMarkup?.querySelector(`[data-action="toggle-comment-reaction"][data-comment-id="${CSS.escape(pulseSelector)}"][data-reaction="${reaction}"]`),
+        );
+      });
+      return true;
+    }
+
+    if (["add-post-comment", "update-post-comment", "delete-post-comment"].includes(action)) {
+      const currentComments = $(".app-comment-list", currentPost);
+      const nextComments = nextMarkup?.querySelector(".app-comment-list");
+      const currentSummary = $("details.app-comments > summary", currentPost);
+      const nextSummary = nextMarkup?.querySelector("details.app-comments > summary");
+      if (currentComments && nextComments) currentComments.innerHTML = nextComments.innerHTML;
+      if (currentSummary && nextSummary) currentSummary.textContent = nextSummary.textContent;
+      pulse(currentComments || currentPost);
+      return true;
+    }
+
+    const currentActions = $(".app-post-actions", currentPost);
+    const nextActions = nextMarkup?.querySelector(".app-post-actions");
+    if (currentActions && nextActions) {
+      currentActions.innerHTML = nextActions.innerHTML;
+      pulse(currentActions);
+      return true;
+    }
     return true;
   }
 
@@ -515,7 +562,17 @@
       if (data.user) setUser(data.user);
       if (Array.isArray(data.posts)) {
         state.posts = data.posts;
-        if (!replaceAppPost(body.commentId || body.postId, data.posts, body.commentId || "")) {
+        const changedInPlace = replaceAppPost(body.commentId || body.postId, data.posts, body.commentId || "", body.action);
+        const localOnlyAction = [
+          "toggle-post-like",
+          "toggle-post-reaction",
+          "toggle-comment-reaction",
+          "toggle-post-repost",
+          "toggle-post-bookmark",
+          "toggle-pin-post",
+          "vote-poll",
+        ].includes(body.action);
+        if (!changedInPlace && !localOnlyAction) {
           renderFeed();
           restoreFeedAnchor(feedAnchor);
         }
@@ -589,10 +646,7 @@
     try {
       const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body });
       state.posts = data.posts || state.posts;
-      if (!replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "")) {
-        renderFeed();
-        restoreFeedAnchor(feedAnchor);
-      }
+      replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
       showToast("Réponse publiée.");
     } catch (error) {
       showToast(error.message, "error");
@@ -610,10 +664,7 @@
     try {
       const data = await api({ action: "update-post-comment", commentId: form.dataset.commentId, body });
       state.posts = data.posts || state.posts;
-      if (!replaceAppPost(form.dataset.commentId, state.posts, form.dataset.commentId)) {
-        renderFeed();
-        restoreFeedAnchor(feedAnchor);
-      }
+      replaceAppPost(form.dataset.commentId, state.posts, form.dataset.commentId, "update-post-comment");
       showToast("Commentaire modifié.");
     } catch (error) {
       showToast(error.message, "error");
@@ -629,10 +680,7 @@
     try {
       const data = await api({ action: "delete-post-comment", commentId });
       state.posts = data.posts || state.posts;
-      if (!replaceAppPost(commentId, state.posts, commentId)) {
-        renderFeed();
-        restoreFeedAnchor(feedAnchor);
-      }
+      replaceAppPost(commentId, state.posts, commentId, "delete-post-comment");
       showToast("Commentaire supprimé.");
     } catch (error) {
       showToast(error.message, "error");
