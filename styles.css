@@ -7820,6 +7820,29 @@ html.is-ios .global-player-queue {
   margin: 12px 0 0 55px;
 }
 
+.social-interaction-pulse {
+  animation: social-interaction-pulse 650ms ease both;
+}
+
+@keyframes social-interaction-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--orange) 0%, transparent); }
+  45% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--orange) 18%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--orange) 0%, transparent); }
+}
+
+#socialRefresh.is-refreshing {
+  animation: social-refresh-spin 650ms linear infinite;
+}
+
+@keyframes social-refresh-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .social-interaction-pulse,
+  #socialRefresh.is-refreshing { animation: none; }
+}
+
 .social-post-action {
   min-width: 64px;
   padding: 7px 10px;

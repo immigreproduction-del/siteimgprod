@@ -376,6 +376,24 @@
       </article>`;
   }
 
+  function replaceAppPost(postId, posts, pulseSelector = "") {
+    const nextPost = posts.find((post) => post.id === postId)
+      || posts.find((post) => post.comments?.some((comment) => comment.id === postId));
+    const currentPost = nextPost ? $(`[data-app-post="${CSS.escape(nextPost.id)}"]`) : null;
+    if (!nextPost || !currentPost) return false;
+    const commentsOpen = $("details.app-comments", currentPost)?.open;
+    currentPost.outerHTML = renderPost(nextPost);
+    const replacement = $(`[data-app-post="${CSS.escape(nextPost.id)}"]`);
+    const replacementComments = $("details.app-comments", replacement);
+    if (commentsOpen && replacementComments) replacementComments.open = true;
+    const pulse = pulseSelector
+      ? replacement && $(`[data-action][data-comment-id="${CSS.escape(pulseSelector)}"]`, replacement)
+      : replacement;
+    pulse?.classList.add("app-interaction-pulse");
+    window.setTimeout(() => pulse?.classList.remove("app-interaction-pulse"), 700);
+    return true;
+  }
+
   function actionButton(kind, icon, count, active, postId, reaction = "") {
     const label = kind === "comment" ? "Répondre" : kind === "repost" ? "Retweeter" : kind === "keur" ? "Réaction keur" : kind === "ouin" ? "Réaction ouin ouin" : kind === "pin" ? (active ? "Désépingler le post" : "Épingler sur le profil") : "Ajouter aux favoris";
     const action = kind === "comment" ? "" : kind === "keur" || kind === "ouin" ? "toggle-post-reaction" : kind === "pin" ? "toggle-pin-post" : `toggle-post-${kind}`;
@@ -497,8 +515,10 @@
       if (data.user) setUser(data.user);
       if (Array.isArray(data.posts)) {
         state.posts = data.posts;
-        renderFeed();
-        restoreFeedAnchor(feedAnchor);
+        if (!replaceAppPost(body.commentId || body.postId, data.posts, body.commentId || "")) {
+          renderFeed();
+          restoreFeedAnchor(feedAnchor);
+        }
       }
     } catch (error) {
       showToast(error.message, "error");
@@ -569,8 +589,10 @@
     try {
       const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body });
       state.posts = data.posts || state.posts;
-      renderFeed();
-      restoreFeedAnchor(feedAnchor);
+      if (!replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "")) {
+        renderFeed();
+        restoreFeedAnchor(feedAnchor);
+      }
       showToast("Réponse publiée.");
     } catch (error) {
       showToast(error.message, "error");
@@ -588,8 +610,10 @@
     try {
       const data = await api({ action: "update-post-comment", commentId: form.dataset.commentId, body });
       state.posts = data.posts || state.posts;
-      renderFeed();
-      restoreFeedAnchor(feedAnchor);
+      if (!replaceAppPost(form.dataset.commentId, state.posts, form.dataset.commentId)) {
+        renderFeed();
+        restoreFeedAnchor(feedAnchor);
+      }
       showToast("Commentaire modifié.");
     } catch (error) {
       showToast(error.message, "error");
@@ -605,8 +629,10 @@
     try {
       const data = await api({ action: "delete-post-comment", commentId });
       state.posts = data.posts || state.posts;
-      renderFeed();
-      restoreFeedAnchor(feedAnchor);
+      if (!replaceAppPost(commentId, state.posts, commentId)) {
+        renderFeed();
+        restoreFeedAnchor(feedAnchor);
+      }
       showToast("Commentaire supprimé.");
     } catch (error) {
       showToast(error.message, "error");
@@ -1021,7 +1047,15 @@
   }
 
   function bindEvents() {
-    $("#appRefresh").addEventListener("click", refreshAll);
+    $("#appRefresh").addEventListener("click", async () => {
+      const button = $("#appRefresh");
+      button.classList.add("is-refreshing");
+      try {
+        await refreshAll();
+      } finally {
+        button.classList.remove("is-refreshing");
+      }
+    });
     $("#appPushToggle").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeEnable").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);

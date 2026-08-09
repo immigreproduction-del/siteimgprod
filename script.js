@@ -2021,6 +2021,27 @@ function renderSocialFeed() {
     : `<div class="social-empty-state"><strong>${socialFavoritesOnly ? "Aucun favori pour le moment." : query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${socialFavoritesOnly ? "Ajoute des posts à tes favoris pour les retrouver ici." : query ? "Essaie un autre pseudo ou mot-clé." : "Publie le premier message de la kommu."}</span></div>`;
 }
 
+function replaceSocialPostInDom(postId, posts) {
+  const nextPost = posts.find((post) => post.id === postId)
+    || posts.find((post) => post.comments?.some((comment) => comment.id === postId));
+  const currentPost = nextPost
+    ? document.querySelector(`[data-social-post="${CSS.escape(nextPost.id)}"]`)
+    : null;
+  if (!nextPost || !currentPost) {
+    return false;
+  }
+  const commentsOpen = currentPost.querySelector("details.social-comments")?.open;
+  currentPost.outerHTML = socialPostMarkup(nextPost);
+  const replacement = document.querySelector(`[data-social-post="${CSS.escape(nextPost.id)}"]`);
+  const replacementComments = replacement?.querySelector("details.social-comments");
+  if (commentsOpen && replacementComments) {
+    replacementComments.open = true;
+  }
+  replacement?.classList.add("social-interaction-pulse");
+  window.setTimeout(() => replacement?.classList.remove("social-interaction-pulse"), 700);
+  return true;
+}
+
 function updateSocialComposerUi() {
   const isMember = Boolean(communityUser?.id);
   if (socialComposer) {
@@ -2354,9 +2375,12 @@ async function toggleSocialPostAction(action, postId, payload = {}) {
   const scrollTop = window.scrollY;
   try {
     const data = await communityApi({ action, postId, ...payload });
-    socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
-    renderSocialFeed();
-    window.scrollTo({ top: scrollTop, behavior: "auto" });
+    const nextPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
+    socialPosts = nextPosts;
+    if (!replaceSocialPostInDom(payload.commentId || postId, nextPosts)) {
+      renderSocialFeed();
+      window.scrollTo({ top: scrollTop, behavior: "auto" });
+    }
   } catch (error) {
     window.alert(error.message);
   }
@@ -2384,7 +2408,9 @@ async function submitSocialComment(form) {
       parentCommentId: form.dataset.parentCommentId || "",
     });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
-    renderSocialFeed();
+    if (!replaceSocialPostInDom(form.dataset.socialCommentForm, socialPosts)) {
+      renderSocialFeed();
+    }
   } catch (error) {
     window.alert(error.message);
   } finally {
@@ -5519,7 +5545,14 @@ socialFavoritesToggle?.addEventListener("click", () => {
   renderSocialFeed();
 });
 socialGuestLogin?.addEventListener("click", () => openAccountAuth("login"));
-socialRefresh?.addEventListener("click", loadSocialFeed);
+socialRefresh?.addEventListener("click", async () => {
+  socialRefresh.classList.add("is-refreshing");
+  try {
+    await loadSocialFeed();
+  } finally {
+    socialRefresh.classList.remove("is-refreshing");
+  }
+});
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
 socialSidebarNotifications?.addEventListener("click", toggleSocialNotifications);
 socialNotificationsRead?.addEventListener("click", () => markSocialNotificationsRead());
