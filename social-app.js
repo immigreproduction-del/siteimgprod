@@ -69,6 +69,13 @@
     return value.replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/");
   }
 
+  function videoPosterUrl(url) {
+    const value = String(url || "");
+    if (!value.includes("/video/upload/")) return "";
+    const transformed = value.replace("/video/upload/", "/video/upload/so_0,f_jpg,q_auto/");
+    return transformed.replace(/\.(mp4|webm|mov|m4v)(\?.*)?$/i, ".jpg$2");
+  }
+
   function shortDate(value) {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return "maintenant";
@@ -144,8 +151,9 @@
     const body = $("#appMediaLightboxBody");
     if (!lightbox || !body || !url) return;
     const videoUrl = type === "video" ? compatibleCloudinaryVideoUrl(url) : url;
+    const poster = type === "video" ? videoPosterUrl(url) : "";
     body.innerHTML = type === "video"
-      ? `<video src="${escapeHtml(videoUrl)}" controls autoplay playsinline webkit-playsinline preload="metadata"></video>`
+      ? `<video src="${escapeHtml(videoUrl)}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls autoplay playsinline webkit-playsinline preload="metadata"></video>`
       : `<img src="${escapeHtml(url)}" alt="Média en plein écran" />`;
     lightbox.hidden = false;
     document.body.classList.add("app-media-lightbox-open");
@@ -455,7 +463,7 @@
     const poll = source.poll || post.poll;
     const media = source.mediaUrl
       ? source.mediaType === "video"
-        ? `<div class="app-post-media app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(source.mediaUrl))}" controls playsinline webkit-playsinline preload="metadata"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`
+        ? `<div class="app-post-media app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(source.mediaUrl))}"${videoPosterUrl(source.mediaUrl) ? ` poster="${escapeHtml(videoPosterUrl(source.mediaUrl))}"` : ""} controls playsinline webkit-playsinline preload="metadata"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`
         : source.mediaType === "audio"
           ? `<div class="app-post-media app-post-audio"><audio src="${escapeHtml(source.mediaUrl)}" controls preload="metadata"></audio></div>`
           : `<div class="app-post-media app-media-open" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="image"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
@@ -962,7 +970,7 @@
       return;
     }
     preview.hidden = false;
-    preview.innerHTML = `${state.media.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(state.media.url))}" controls playsinline webkit-playsinline preload="metadata"></video>` : state.media.type === "audio" ? `<audio src="${escapeHtml(state.media.url)}" controls></audio>` : `<img src="${escapeHtml(state.media.url)}" alt="Aperçu du média" />`}<button type="button" class="app-text-button" id="appRemoveMedia">Retirer le média</button>`;
+    preview.innerHTML = `${state.media.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(state.media.url))}"${videoPosterUrl(state.media.url) ? ` poster="${escapeHtml(videoPosterUrl(state.media.url))}"` : ""} controls playsinline webkit-playsinline preload="metadata"></video>` : state.media.type === "audio" ? `<audio src="${escapeHtml(state.media.url)}" controls></audio>` : `<img src="${escapeHtml(state.media.url)}" alt="Aperçu du média" />`}<button type="button" class="app-text-button" id="appRemoveMedia">Retirer le média</button>`;
   }
 
   async function submitPost(event) {
@@ -1047,14 +1055,14 @@
   async function showProfile(userId = "") {
     state.profileId = String(userId || state.user?.id || "").trim();
     state.profileUsername = "";
-    setView("profile");
+    setView("profile", { preserveProfile: true, loadProfile: false });
     await loadProfile(state.profileId);
   }
 
   async function showProfileByUsername(username) {
     state.profileId = "";
     state.profileUsername = String(username || "").trim();
-    setView("profile");
+    setView("profile", { preserveProfile: true, loadProfile: false });
     await loadProfile("", state.profileUsername);
   }
 
@@ -1263,12 +1271,16 @@
     }
   }
 
-  function setView(view) {
+  function setView(view, { preserveProfile = false, loadProfile: shouldLoadProfile = true } = {}) {
+    if (view === "profile" && !preserveProfile) {
+      state.profileId = "";
+      state.profileUsername = "";
+    }
     state.screen = view;
     $$('[data-app-screen]').forEach((section) => section.classList.toggle("is-active", section.dataset.appScreen === view));
     $$('[data-app-view]').forEach((button) => button.classList.toggle("is-active", button.dataset.appView === view));
     if (view === "notifications") loadNotifications();
-    if (view === "profile") loadProfile();
+    if (view === "profile" && shouldLoadProfile) loadProfile();
     window.scrollTo({ top: 0, behavior: state.reducedMotion ? "auto" : "smooth" });
   }
 
@@ -1468,7 +1480,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=8", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=9", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

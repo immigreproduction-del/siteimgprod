@@ -583,6 +583,13 @@ function compatibleCloudinaryVideoUrl(src, transformation = "f_mp4,vc_h264,ac_aa
   return value.replace("/video/upload/", `/video/upload/${transformation}/`);
 }
 
+function videoPosterUrl(src) {
+  const value = String(src || "");
+  if (!value.includes("/video/upload/")) return "";
+  const transformed = value.replace("/video/upload/", "/video/upload/so_0,f_jpg,q_auto/");
+  return transformed.replace(/\.(mp4|webm|mov|m4v)(\?.*)?$/i, ".jpg$2");
+}
+
 function loadClipVideo(video) {
   if (!video?.dataset.clipSrc) {
     return;
@@ -1880,7 +1887,8 @@ function socialMediaMarkup(post) {
   }
   const mediaUrl = escapeHtml(post.mediaType === "video" ? compatibleCloudinaryVideoUrl(post.mediaUrl) : post.mediaUrl);
   if (post.mediaType === "video") {
-    return `<div class="social-post-media"><video src="${mediaUrl}" controls preload="metadata" playsinline webkit-playsinline></video></div>`;
+    const poster = videoPosterUrl(post.mediaUrl);
+    return `<div class="social-post-media"><video src="${mediaUrl}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls preload="metadata" playsinline webkit-playsinline></video></div>`;
   }
   if (post.mediaType === "audio") {
     return `<div class="social-post-media social-post-audio"><audio src="${mediaUrl}" controls preload="metadata"></audio></div>`;
@@ -2535,7 +2543,7 @@ function renderSocialMediaPreview() {
   socialMediaPreview.innerHTML = socialMediaAsset.mediaType === "audio"
     ? `<audio src="${url}" controls></audio>`
     : socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
-      ? `<video src="${url}" controls playsinline webkit-playsinline></video>`
+      ? `<video src="${url}"${socialMediaAsset?.secureUrl && videoPosterUrl(socialMediaAsset.secureUrl) ? ` poster="${escapeHtml(videoPosterUrl(socialMediaAsset.secureUrl))}"` : ""} controls playsinline webkit-playsinline></video>`
       : `<img src="${url}" alt="Aperçu du média" />`;
   socialMediaPreview.hidden = false;
   socialMediaRemove?.classList.remove("is-hidden");

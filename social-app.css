@@ -636,7 +636,7 @@ textarea:focus-visible {
   overflow: hidden;
   border: 1px solid var(--app-line);
   border-radius: 14px;
-  background: #090a0c;
+  background: linear-gradient(145deg, #2c2420, #151719);
 }
 
 .app-post-media img,

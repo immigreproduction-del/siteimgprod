@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v8";
+const CACHE_NAME = "immigre-social-v9";
 const IMAGE_CACHE = "immigre-social-images-v1";
 const IMAGE_HOSTS = new Set(["i1.sndcdn.com", "res.cloudinary.com"]);
 const APP_SHELL = [
