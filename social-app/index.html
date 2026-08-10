@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=13" />
-    <link rel="stylesheet" href="/social-hub.css?v=1" />
+    <link rel="stylesheet" href="/social-hub.css?v=2" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -40,17 +40,12 @@
           <div class="hub-home-hero">
             <span class="hub-live-pill"><i></i> IMMIGRÉ APP</span>
             <h1>Tout l'univers.<br /><em>Une seule app.</em></h1>
-            <p id="hubHomeNews">Musique, kommu, radio, klips et merch réunis.</p>
+            <p id="hubHomeNews">Bienvenue sur la V1 de l'App Immigré Prod, si vous avez des suggestions/améliorations ou rencontrez un bug, merci d'envoyer un message directement sur le Discord LPS. Si vous ne l'avez pas, utilisez la fonction "Kontact" de l'application.</p>
             <div class="hub-hero-actions"><button class="hub-primary-button" type="button" data-app-view="music">Écouter</button><button class="hub-secondary-button" type="button" data-app-view="feed">Ouvrir le Social</button></div>
           </div>
-          <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><button type="button" data-app-view="music">Tout voir</button></div>
+          <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><div class="hub-home-heading-actions"><button type="button" id="hubCustomizeHome">Personnaliser</button><button type="button" data-app-view="music">Tout voir</button></div></div>
           <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>
-          <div class="hub-home-grid">
-            <button type="button" data-app-view="music"><span>♫</span><strong id="hubTrackCount">—</strong><small>Titres</small></button>
-            <button type="button" data-app-view="feed"><span>◎</span><strong>Social</strong><small>La kommu</small></button>
-            <button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button>
-            <button type="button" data-app-view="clips"><span>▻</span><strong>5</strong><small>Klips</small></button>
-          </div>
+          <div class="hub-home-grid" id="hubHomeGrid"></div>
         </section>
 
         <section class="app-view hub-view" id="hubMusicView" data-app-screen="music">
@@ -209,19 +204,28 @@
 
       <section class="hub-mini-player" id="hubMiniPlayer" hidden aria-label="Lecteur en cours">
         <button class="hub-mini-open" id="hubMiniOpen" type="button"><img id="hubMiniArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><strong id="hubMiniTitle">Aucun titre</strong><small id="hubMiniAccount">Immigré Production</small></span></button>
-        <button id="hubMiniToggle" type="button" aria-label="Lecture">▶</button><button id="hubMiniNext" type="button" aria-label="Titre suivant">›</button>
+        <button id="hubMiniToggle" type="button" aria-label="Lecture"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button><button id="hubMiniNext" type="button" aria-label="Titre suivant"><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button>
         <i><span id="hubMiniProgress"></span></i>
       </section>
 
       <section class="hub-player-screen" id="hubPlayerScreen" hidden aria-modal="true" role="dialog" aria-label="Lecteur musique">
         <div class="hub-player-background" id="hubPlayerBackground"></div><div class="hub-party-layer" aria-hidden="true"><div class="hub-disco-ball"></div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="hub-full-player" id="hubFullPlayer">
-          <header><button type="button" id="hubPlayerClose" aria-label="Réduire le lecteur">⌄</button><span>EN LECTURE</span><button type="button" id="hubPartyMode" aria-label="Mode soirée" aria-pressed="false">✦</button></header>
+          <header><button type="button" id="hubPlayerClose" aria-label="Réduire le lecteur"><span class="hub-icon hub-icon-chevron" aria-hidden="true"></span></button><span>EN LECTURE</span><button type="button" id="hubPartyMode" aria-label="Mode soirée" aria-pressed="false"><span class="hub-icon hub-icon-party" aria-hidden="true"></span></button></header>
           <div class="hub-player-art" id="hubPlayerArt"><img id="hubPlayerArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /></div>
           <div class="hub-player-copy"><small id="hubPlayerAccount">Immigré Production</small><h1 id="hubPlayerTitle">Aucun titre</h1><p id="hubPlayerStatus">Prêt à écouter</p></div>
           <div class="hub-player-timeline"><input id="hubPlayerSeek" type="range" min="0" max="1000" value="0" aria-label="Position dans le titre" /><div><span id="hubPlayerElapsed">0:00</span><span id="hubPlayerDuration">--:--</span></div></div>
-          <div class="hub-player-controls"><button type="button" id="hubShuffle" aria-label="Lecture aléatoire" aria-pressed="false">🔀</button><button type="button" id="hubPrevious" aria-label="Titre précédent"><span class="hub-skip hub-skip-back"></span></button><button class="hub-main-play" type="button" id="hubPlayerToggle" aria-label="Lire">▶</button><button type="button" id="hubNext" aria-label="Titre suivant"><span class="hub-skip hub-skip-next"></span></button><button type="button" id="hubRepeat" aria-label="Répétition" data-mode="off">↻</button></div>
-          <div class="hub-player-volume"><button type="button" id="hubMute" aria-label="Couper le son">◖</button><input id="hubVolume" type="range" min="0" max="100" value="72" aria-label="Volume" /><span id="hubVolumeValue">72</span></div>
+          <div class="hub-player-controls"><button type="button" id="hubShuffle" aria-label="Lecture aléatoire" aria-pressed="false"><span class="hub-icon hub-icon-shuffle" aria-hidden="true"></span></button><button type="button" id="hubPrevious" aria-label="Titre précédent"><span class="hub-skip hub-skip-back" aria-hidden="true"></span></button><button class="hub-main-play" type="button" id="hubPlayerToggle" aria-label="Lire"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button><button type="button" id="hubNext" aria-label="Titre suivant"><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button><button type="button" id="hubRepeat" aria-label="Répétition" data-mode="off"><span class="hub-icon hub-icon-repeat" aria-hidden="true"></span></button></div>
+        </div>
+      </section>
+
+      <section class="hub-home-customize" id="hubHomeCustomize" hidden role="dialog" aria-modal="true" aria-labelledby="hubHomeCustomizeTitle">
+        <button class="hub-home-customize-backdrop" type="button" id="hubHomeCustomizeBackdrop" aria-label="Fermer"></button>
+        <div class="hub-home-customize-panel">
+          <header><div><small>TON ACCUEIL</small><h2 id="hubHomeCustomizeTitle">Personnaliser l'accueil</h2></div><button type="button" id="hubHomeCustomizeClose" aria-label="Fermer">×</button></header>
+          <p>Choisis les espaces à mettre en avant. Ce réglage reste uniquement sur ton appareil.</p>
+          <div id="hubHomeModuleList"></div>
+          <button class="hub-home-reset" type="button" id="hubHomeCustomizeReset">Réinitialiser l'accueil</button>
         </div>
       </section>
 
@@ -352,6 +356,6 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=13" defer></script>
-    <script src="/social-hub.js?v=1" defer></script>
+    <script src="/social-hub.js?v=2" defer></script>
   </body>
 </html>

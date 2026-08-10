@@ -29,10 +29,22 @@
     { title: "Sky James en folie", tag: "KLIP 04", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
     { title: "Une bière de pression", tag: "KLIP 05", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
   ];
+  const homeModuleCatalog = [
+    { id: "music", label: "Titres", description: "Musique", view: "music", icon: "music" },
+    { id: "social", label: "Social", description: "La kommu", view: "feed", icon: "social" },
+    { id: "radio", label: "Radio", description: "Deux stations", view: "radio", icon: "radio" },
+    { id: "clips", label: "5", description: "Klips", view: "clips", icon: "clips" },
+    { id: "albums", label: "Albums", description: "À écouter", view: "music", target: "albums", icon: "albums" },
+    { id: "store", label: "Store", description: "Merch fictif", view: "store", icon: "store" },
+  ];
+  const defaultHomeLayout = ["music", "social", "radio", "clips", "albums", "store"];
 
   const state = {
     tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
+    shuffleHistory: [], shuffleHistoryIndex: -1,
     queue: readJson("immigre-app-hub-queue", []), cart: readJson("immigre-app-hub-cart", []),
+    homeLayout: normalizeHomeLayout(readJson("immigre-app-home-layout", defaultHomeLayout)),
+    homeVisible: readHomeVisibility(),
     volume: clamp(Number(localStorage.getItem("immigre-app-volume") || 72), 0, 100),
     muted: localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
@@ -40,6 +52,14 @@
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
+  function normalizeHomeLayout(value) {
+    const valid = new Set(homeModuleCatalog.map((module) => module.id));
+    return [...new Set([...(Array.isArray(value) ? value : []), ...defaultHomeLayout])].filter((id) => valid.has(id));
+  }
+  function readHomeVisibility() {
+    const defaults = Object.fromEntries(homeModuleCatalog.map((module, index) => [module.id, index < 4]));
+    try { const stored = JSON.parse(localStorage.getItem("immigre-app-home-visible") || "null"); return stored && typeof stored === "object" ? { ...defaults, ...stored } : defaults; } catch { return defaults; }
+  }
   function clamp(value, min, max) { return Math.max(min, Math.min(max, Number.isFinite(value) ? value : min)); }
   function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char])); }
   function formatDate(value) { const date = new Date(value); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(date) : "—"; }
@@ -57,13 +77,47 @@
 
   function renderHome() {
     const latest = state.tracks[0];
-    $("#hubTrackCount").textContent = state.tracks.length || "0";
     $("#hubFeaturedArtwork").src = latest?.artwork || fallbackArtwork;
     $("#hubFeaturedTitle").textContent = latest?.title || "Le catalogue arrive";
     $("#hubFeaturedAccount").textContent = latest?.account || "Immigré Production";
     $("#hubFeaturedDate").textContent = latest ? formatDate(latest.date) : "—";
     $("#hubFeaturedTrack").onclick = () => latest && playTrack(latest, state.tracks, 0, { open: true });
+    const grid = $("#hubHomeGrid");
+    grid.innerHTML = state.homeLayout.filter((id) => state.homeVisible[id] !== false).map((id) => homeModuleCatalog.find((module) => module.id === id)).filter(Boolean).map((module) => `
+      <button type="button" data-hub-home-module="${module.id}" data-hub-home-view="${module.view}"${module.target ? ` data-hub-home-target="${module.target}"` : ""}>
+        <span class="hub-home-icon hub-home-icon-${module.icon}" aria-hidden="true"></span><strong>${escapeHtml(module.label === "Titres" ? (state.tracks.length || "0") : module.label)}</strong><small>${escapeHtml(module.description)}</small>
+      </button>`).join("");
+    $$('[data-hub-home-module]', grid).forEach((button) => button.addEventListener("click", () => {
+      openHomeModule(button.dataset.hubHomeModule, button.dataset.hubHomeView, button.dataset.hubHomeTarget);
+    }));
+    renderHomeCustomizer();
   }
+
+  function openHomeModule(moduleId, view, target) {
+    socialView(view);
+    if (moduleId === "albums" || target === "albums") {
+      window.setTimeout(() => $("[data-hub-music-tab='albums']")?.click(), 0);
+    }
+  }
+
+  function renderHomeCustomizer() {
+    const list = $("#hubHomeModuleList");
+    if (!list) return;
+    list.innerHTML = state.homeLayout.map((id, index) => {
+      const module = homeModuleCatalog.find((item) => item.id === id);
+      if (!module) return "";
+      return `<div class="hub-home-module-row" data-home-module-row="${module.id}"><span class="hub-home-module-icon hub-home-icon-${module.icon}" aria-hidden="true"></span><span><strong>${escapeHtml(module.label === "Titres" ? "Musique" : module.label)}</strong><small>${escapeHtml(module.description)}</small></span><label><input type="checkbox" data-home-module-toggle="${module.id}" ${state.homeVisible[module.id] !== false ? "checked" : ""} /><span>Afficher</span></label><button type="button" data-home-move="up" data-home-module="${module.id}" aria-label="Mettre plus haut" ${index === 0 ? "disabled" : ""}>↑</button><button type="button" data-home-move="down" data-home-module="${module.id}" aria-label="Mettre plus bas" ${index === state.homeLayout.length - 1 ? "disabled" : ""}>↓</button></div>`;
+    }).join("");
+  }
+
+  function saveHomeLayout() {
+    localStorage.setItem("immigre-app-home-layout", JSON.stringify(state.homeLayout));
+    localStorage.setItem("immigre-app-home-visible", JSON.stringify(state.homeVisible));
+    renderHome();
+  }
+
+  function openHomeCustomize() { renderHomeCustomizer(); $("#hubHomeCustomize").hidden = false; document.body.classList.add("hub-home-customize-open"); }
+  function closeHomeCustomize() { $("#hubHomeCustomize").hidden = true; document.body.classList.remove("hub-home-customize-open"); }
 
   function renderMusic() {
     const query = $("#hubMusicSearch").value.trim().toLocaleLowerCase("fr");
@@ -160,12 +214,16 @@
     $("#hubPlayerArtwork").src = artwork; $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerBackground").style.backgroundImage = `url("${artwork}")`;
     $("#hubPlayerStatus").textContent = state.isPlaying ? "Lecture en cours" : state.playRequested ? "Chargement..." : "En pause";
-    $("#hubMiniToggle").textContent = state.isPlaying ? "Ⅱ" : "▶"; $("#hubMiniToggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Lecture");
-    $("#hubPlayerToggle").textContent = state.isPlaying ? "Ⅱ" : "▶"; $("#hubPlayerToggle").setAttribute("aria-label", state.isPlaying ? "Mettre en pause" : "Lire");
+    setPlayIcon($("#hubMiniToggle"), state.isPlaying); $("#hubMiniToggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Lecture");
+    setPlayIcon($("#hubPlayerToggle"), state.isPlaying); $("#hubPlayerToggle").setAttribute("aria-label", state.isPlaying ? "Mettre en pause" : "Lire");
     $("#hubShuffle").setAttribute("aria-pressed", String(state.shuffle)); $("#hubRepeat").dataset.mode = state.repeat; $("#hubRepeat").setAttribute("aria-pressed", String(state.repeat !== "off"));
-    $("#hubRepeat").textContent = state.repeat === "one" ? "↻¹" : "↻";
-    $("#hubVolume").value = state.volume; $("#hubVolumeValue").textContent = state.volume; $("#hubMute").textContent = state.muted ? "×" : "◖";
     updateMediaSession();
+  }
+
+  function setPlayIcon(button, isPlaying) {
+    const icon = $(".hub-icon-play", button);
+    if (icon) icon.classList.toggle("is-pause", isPlaying);
+    else button.textContent = isPlaying ? "Ⅱ" : "▶";
   }
 
   function updateMediaSession() {
@@ -191,11 +249,22 @@
   }
 
   function stopWidget() { try { state.widget?.pause(); } catch {} state.widget = null; state.widgetReady = false; state.widgetDuration = 0; $("#hubSoundCloud").removeAttribute("src"); }
+  function recordShuffleTrack(track) {
+    if (!state.shuffle || !track?.id) return;
+    const current = state.shuffleHistory[state.shuffleHistoryIndex];
+    if (current?.id === track.id) return;
+    if (state.shuffleHistoryIndex < state.shuffleHistory.length - 1) state.shuffleHistory = state.shuffleHistory.slice(0, state.shuffleHistoryIndex + 1);
+    state.shuffleHistory.push(track);
+    state.shuffleHistoryIndex = state.shuffleHistory.length - 1;
+  }
+
   function playTrack(track, list = state.tracks, index = list.indexOf(track), options = {}) {
     if (!track?.srcUrl) return;
     const direction = options.direction || "next";
     if (state.currentTrack) animateTrackChange(direction);
-    state.switching = true; state.token += 1; state.currentTrack = track; state.contextList = list.length ? [...list] : [track]; state.contextIndex = index >= 0 ? index : Math.max(0, state.contextList.findIndex((item) => item.id === track.id)); state.playRequested = true; state.isPlaying = false;
+    state.switching = true; state.token += 1; state.currentTrack = track; state.contextList = list.length ? [...list] : [track]; state.contextIndex = index >= 0 ? index : Math.max(0, state.contextList.findIndex((item) => item.id === track.id));
+    if (state.shuffle && !options.historyNavigation) recordShuffleTrack(track);
+    state.playRequested = true; state.isPlaying = false;
     setProgress(0, 0);
     updatePlayerUi();
     if (options.open !== false) openPlayer();
@@ -242,6 +311,13 @@
       const queued = state.queue.shift(); localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue)); renderQueue();
       const index = state.tracks.findIndex((item) => item.id === queued.id); return playTrack(queued, state.tracks, index, { open: !$("#hubPlayerScreen").hidden, direction: "next" });
     }
+    if (state.shuffle && state.shuffleHistoryIndex < state.shuffleHistory.length - 1) {
+      const historyIndex = state.shuffleHistoryIndex + 1;
+      const historyTrack = state.shuffleHistory[historyIndex];
+      const contextIndex = state.contextList.findIndex((item) => item.id === historyTrack?.id);
+      state.shuffleHistoryIndex = historyIndex;
+      return playTrack(historyTrack, state.contextList.length ? state.contextList : [historyTrack], contextIndex >= 0 ? contextIndex : 0, { open: !$("#hubPlayerScreen").hidden, direction: "next", historyNavigation: true });
+    }
     const index = nextContextIndex();
     if (index < 0) { if (automatic) { state.isPlaying = false; state.playRequested = false; updatePlayerUi(); } return; }
     playTrack(state.contextList[index], state.contextList, index, { open: !$("#hubPlayerScreen").hidden, direction: "next" });
@@ -249,6 +325,13 @@
   function playPrevious() {
     const audio = $("#hubAudio");
     if (state.nativeAudio && audio.currentTime > 5) { audio.currentTime = 0; return; }
+    if (state.shuffle && state.shuffleHistoryIndex > 0) {
+      const historyIndex = state.shuffleHistoryIndex - 1;
+      const historyTrack = state.shuffleHistory[historyIndex];
+      const contextIndex = state.contextList.findIndex((item) => item.id === historyTrack?.id);
+      state.shuffleHistoryIndex = historyIndex;
+      return playTrack(historyTrack, state.contextList.length ? state.contextList : [historyTrack], contextIndex >= 0 ? contextIndex : 0, { open: true, direction: "previous", historyNavigation: true });
+    }
     if (!state.contextList.length) return;
     const index = (state.contextIndex - 1 + state.contextList.length) % state.contextList.length;
     playTrack(state.contextList[index], state.contextList, index, { open: true, direction: "previous" });
@@ -324,17 +407,29 @@
 
   function closeMore() { $("#hubMoreSheet").hidden = true; }
   function onViewChange(view) {
-    state.activeView = view; document.body.dataset.appScreen = view; closeMore();
+    state.activeView = view; document.body.dataset.appScreen = view; closeMore(); closeHomeCustomize();
     if (view !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
     if (view === "radio") loadRadioQueue();
     if (view === "cart") renderCart();
   }
 
   function bindSwipe() {
-    const player = $("#hubFullPlayer"); let startX = 0; let startY = 0; let tracking = false;
-    player.addEventListener("pointerdown", (event) => { if (event.target.closest("button,input")) return; startX = event.clientX; startY = event.clientY; tracking = true; });
-    player.addEventListener("pointerup", (event) => { if (!tracking) return; tracking = false; const dx = event.clientX - startX; const dy = event.clientY - startY; if (Math.abs(dx) > 78 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? playNext() : playPrevious(); else if (dy > 95 && Math.abs(dy) > Math.abs(dx)) closePlayer(); });
-    player.addEventListener("pointercancel", () => { tracking = false; });
+    const player = $("#hubFullPlayer"); const art = $("#hubPlayerArt"); let startX = 0; let startY = 0; let tracking = false; let trackingArea = "";
+    const start = (event, area) => { if (event.target.closest("button,input")) return; startX = event.clientX; startY = event.clientY; trackingArea = area; tracking = true; };
+    const finish = (event) => {
+      if (!tracking) return;
+      tracking = false;
+      const dx = event.clientX - startX; const dy = event.clientY - startY;
+      if (trackingArea === "art" && Math.abs(dx) > 78 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? playNext() : playPrevious();
+      if (trackingArea === "art" && Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx)) {
+        const delta = Math.round(-dy / 2.5);
+        if (Math.abs(delta) >= 4) { applyVolume(state.volume + delta); showToast(`Volume : ${state.volume}%`); }
+        return;
+      }
+      if (trackingArea === "player" && dy > 95 && Math.abs(dy) > Math.abs(dx)) closePlayer();
+    };
+    art.addEventListener("pointerdown", (event) => start(event, "art")); art.addEventListener("pointerup", finish); art.addEventListener("pointercancel", () => { tracking = false; });
+    player.addEventListener("pointerdown", (event) => { if (art.contains(event.target)) return; start(event, "player"); }); player.addEventListener("pointerup", finish); player.addEventListener("pointercancel", () => { tracking = false; });
   }
 
   function showUpgrade() {
@@ -352,6 +447,10 @@
     $("#hubMoreButton").addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
     $$("#hubMoreSheet [data-app-view]").forEach((button) => button.addEventListener("click", closeMore));
     $("#hubMusicSearch").addEventListener("input", renderMusic);
+    $("#hubCustomizeHome").addEventListener("click", openHomeCustomize); $("#hubHomeCustomizeClose").addEventListener("click", closeHomeCustomize); $("#hubHomeCustomizeBackdrop").addEventListener("click", closeHomeCustomize);
+    $("#hubHomeCustomizeReset").addEventListener("click", () => { state.homeLayout = [...defaultHomeLayout]; state.homeVisible = Object.fromEntries(homeModuleCatalog.map((module, index) => [module.id, index < 4])); saveHomeLayout(); showToast("Accueil réinitialisé."); });
+    $("#hubHomeModuleList").addEventListener("change", (event) => { const id = event.target.dataset.homeModuleToggle; if (!id) return; state.homeVisible[id] = event.target.checked; saveHomeLayout(); });
+    $("#hubHomeModuleList").addEventListener("click", (event) => { const button = event.target.closest("[data-home-move]"); if (!button) return; const index = state.homeLayout.indexOf(button.dataset.homeModule); const nextIndex = button.dataset.homeMove === "up" ? index - 1 : index + 1; if (index < 0 || nextIndex < 0 || nextIndex >= state.homeLayout.length) return; [state.homeLayout[index], state.homeLayout[nextIndex]] = [state.homeLayout[nextIndex], state.homeLayout[index]]; saveHomeLayout(); });
     $$('[data-hub-music-tab]').forEach((button) => button.addEventListener("click", () => { $$('[data-hub-music-tab]').forEach((item) => item.classList.toggle("is-active", item === button)); $("#hubTrackGrid").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubQueuePanel").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubAlbumGrid").hidden = button.dataset.hubMusicTab !== "albums"; }));
     $("#hubRandomTrack").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
     $("#hubClearQueue").addEventListener("click", () => { state.queue = []; localStorage.removeItem("immigre-app-hub-queue"); renderQueue(); });
@@ -361,9 +460,8 @@
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext());
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious);
-    $("#hubShuffle").addEventListener("click", () => { state.shuffle = !state.shuffle; localStorage.setItem("immigre-app-shuffle", state.shuffle); updatePlayerUi(); });
+    $("#hubShuffle").addEventListener("click", () => { state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); updatePlayerUi(); });
     $("#hubRepeat").addEventListener("click", () => { state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });
-    $("#hubVolume").addEventListener("input", (event) => applyVolume(event.target.value)); $("#hubMute").addEventListener("click", toggleMute);
     $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; if (state.nativeAudio) { const audio = $("#hubAudio"); if (Number.isFinite(audio.duration)) audio.currentTime = ratio * audio.duration; } else state.widget?.getDuration((duration) => state.widget.seekTo(ratio * duration)); });
     $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); });
     window.addEventListener("immigre:viewchange", (event) => onViewChange(event.detail?.view || "home"));
