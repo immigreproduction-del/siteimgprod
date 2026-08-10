@@ -50,6 +50,7 @@
     muted: localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
     playRequested: false, switching: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
+    communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
@@ -138,6 +139,114 @@
       const track = state.tracks.find((item) => item.id === button.dataset.hubQueue);
       if (track) addToQueue(track);
     }));
+  }
+
+  function communityPlaylistTracks(playlist) {
+    return (playlist?.trackIds || []).map((id) => state.tracks.find((track) => track.id === id)).filter(Boolean);
+  }
+
+  function renderCommunityPlaylists() {
+    const grid = $("#hubCommunityPlaylistGrid");
+    if (!grid) return;
+    if (!state.communityPlaylists.length) {
+      grid.innerHTML = `<p class="hub-community-empty">Aucune playlist publique pour le moment.</p>`;
+      return;
+    }
+    grid.innerHTML = state.communityPlaylists.map((playlist) => {
+      const own = Boolean(state.communityUser?.id && state.communityUser.id === playlist.ownerId);
+      return `<article class="hub-community-playlist-card"><button class="hub-community-playlist-cover" type="button" data-hub-play-playlist="${escapeHtml(playlist.id)}" aria-label="Lire ${escapeHtml(playlist.name)}"><img loading="lazy" decoding="async" src="${escapeHtml(playlist.coverUrl || fallbackArtwork)}" alt="Pochette de ${escapeHtml(playlist.name)}" /></button><div class="hub-community-playlist-copy"><small>Playlist publique</small><h3>${escapeHtml(playlist.name)}</h3><p>Par ${escapeHtml(playlist.ownerDisplayName || playlist.owner || "Membre de la kommu")}</p><span>${playlist.trackIds?.length || 0} titre${playlist.trackIds?.length === 1 ? "" : "s"}</span><div class="hub-community-playlist-actions"><button class="hub-primary-button" type="button" data-hub-play-playlist="${escapeHtml(playlist.id)}">Lire</button>${own ? `<button class="app-text-button" type="button" data-hub-edit-playlist="${escapeHtml(playlist.id)}">Modifier</button>` : ""}</div></div></article>`;
+    }).join("");
+  }
+
+  async function loadCommunityPlaylists() {
+    const grid = $("#hubCommunityPlaylistGrid");
+    if (!grid) return;
+    try {
+      const response = await fetch("/api/community?view=playlists", { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Playlists indisponibles.");
+      state.communityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
+      state.communityUser = data.user || null;
+      renderCommunityPlaylists();
+    } catch (error) {
+      grid.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message || "Playlists indisponibles.")}</p>`;
+    }
+  }
+
+  async function communityPlaylistAction(body) {
+    const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Action impossible.");
+    return data;
+  }
+
+  function resizeHubPlaylistCover(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return resolve("");
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Image impossible à lire."));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error("Image invalide."));
+        image.onload = () => {
+          const size = 640; const canvas = document.createElement("canvas"); canvas.width = size; canvas.height = size;
+          const context = canvas.getContext("2d"); const scale = Math.max(size / image.width, size / image.height); const width = image.width * scale; const height = image.height * scale;
+          context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+          resolve(canvas.toDataURL("image/jpeg", 0.82));
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderCommunityPlaylistEditor() {
+    const editor = $("#hubPlaylistEditor");
+    const playlist = state.communityPlaylists.find((item) => item.id === state.communityPlaylistEditorId);
+    if (!editor || !playlist || state.communityUser?.id !== playlist.ownerId) {
+      if (editor) { editor.hidden = true; editor.innerHTML = ""; }
+      return;
+    }
+    const ids = JSON.parse(editor.dataset.trackIds || JSON.stringify(playlist.trackIds || []));
+    const tracks = ids.map((id) => state.tracks.find((track) => track.id === id)).filter(Boolean);
+    editor.hidden = false;
+    editor.dataset.coverUrl = editor.dataset.coverUrl ?? playlist.coverUrl ?? "";
+    editor.innerHTML = `<div class="hub-playlist-editor-heading"><div><small>TA PLAYLIST</small><h3>Modifier ${escapeHtml(playlist.name)}</h3></div><button class="app-icon-button" type="button" data-hub-close-playlist-editor aria-label="Fermer">×</button></div><label>Nom<input data-hub-playlist-name maxlength="80" value="${escapeHtml(playlist.name)}" /></label><div class="hub-playlist-cover-editor"><img data-hub-playlist-cover-preview src="${escapeHtml(editor.dataset.coverUrl || fallbackArtwork)}" alt="Aperçu de la pochette" /><label>Changer la pochette<input data-hub-playlist-cover type="file" accept="image/png,image/jpeg,image/webp" /></label></div><ol class="hub-playlist-track-list">${tracks.length ? tracks.map((track, index) => `<li><span>${index + 1}</span><strong>${escapeHtml(track.title)}</strong><button type="button" data-hub-remove-playlist-track="${escapeHtml(track.id)}" aria-label="Retirer ${escapeHtml(track.title)}">×</button></li>`).join("") : `<li>Aucun titre dans cette playlist.</li>`}</ol><div class="hub-playlist-editor-actions"><button class="hub-primary-button" type="button" data-hub-save-playlist="${escapeHtml(playlist.id)}">Sauvegarder</button><button class="app-text-button" type="button" data-hub-delete-playlist="${escapeHtml(playlist.id)}">Supprimer</button></div><p class="hub-playlist-editor-status" data-hub-playlist-status role="status"></p>`;
+    const coverEditor = $(".hub-playlist-cover-editor", editor);
+    coverEditor?.insertAdjacentHTML("beforebegin", `<div class="hub-playlist-add-track"><select data-hub-playlist-add-select><option value="">Ajouter un titre...</option>${state.tracks.filter((track) => !ids.includes(track.id)).map((track) => `<option value="${escapeHtml(track.id)}">${escapeHtml(track.title)}</option>`).join("")}</select><button class="app-text-button" type="button" data-hub-add-playlist-track>Ajouter</button></div>`);
+  }
+
+  function openCommunityPlaylistEditor(id) {
+    const playlist = state.communityPlaylists.find((item) => item.id === id);
+    if (!playlist) return;
+    if (!state.communityUser || state.communityUser.id !== playlist.ownerId) return showToast("Seul le propriétaire peut modifier cette playlist.", "error");
+    const editor = $("#hubPlaylistEditor"); state.communityPlaylistEditorId = id; editor.dataset.trackIds = JSON.stringify(playlist.trackIds || []); editor.dataset.coverUrl = playlist.coverUrl || ""; renderCommunityPlaylistEditor(); editor.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function playCommunityPlaylist(id) {
+    const playlist = state.communityPlaylists.find((item) => item.id === id); const tracks = communityPlaylistTracks(playlist);
+    if (!tracks.length) return showToast("Cette playlist ne contient aucun titre.", "error");
+    state.queue.push(...tracks.slice(1)); localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue)); renderQueue(); playTrack(tracks[0], tracks, 0, { open: true });
+  }
+
+  async function saveCommunityPlaylist(id) {
+    const playlist = state.communityPlaylists.find((item) => item.id === id); const editor = $("#hubPlaylistEditor");
+    if (!playlist || !editor || state.communityUser?.id !== playlist.ownerId) return;
+    const status = $("[data-hub-playlist-status]", editor); const button = $("[data-hub-save-playlist]", editor); button.disabled = true; status.textContent = "Sauvegarde...";
+    try {
+      const file = $("[data-hub-playlist-cover]", editor)?.files?.[0]; const coverUrl = file ? await resizeHubPlaylistCover(file) : (editor.dataset.coverUrl || "");
+      const trackIds = JSON.parse(editor.dataset.trackIds || "[]");
+      await communityPlaylistAction({ action: "update-playlist", playlistId: id, name: $("[data-hub-playlist-name]", editor).value.trim(), coverUrl, trackIds });
+      await loadCommunityPlaylists(); state.communityPlaylistEditorId = ""; renderCommunityPlaylistEditor(); showToast("Playlist mise à jour.");
+    } catch (error) { status.textContent = error.message; } finally { button.disabled = false; }
+  }
+
+  async function createCommunityPlaylist() {
+    if (!state.communityUser) return showToast("Konnecte-toi pour kréer une playlist.", "error");
+    const name = window.prompt("Nom de la nouvelle playlist");
+    if (!name?.trim()) return;
+    try { await communityPlaylistAction({ action: "create-playlist", name: name.trim() }); await loadCommunityPlaylists(); showToast("Playlist kréée."); }
+    catch (error) { showToast(error.message, "error"); }
   }
 
   function renderAlbums() {
@@ -423,6 +532,7 @@
     state.tracks = tracksResult.status === "fulfilled" && tracksResult.value.tracks?.length ? tracksResult.value.tracks : fallbackTracks;
     state.products = productsResult.status === "fulfilled" && productsResult.value.products?.length ? productsResult.value.products : fallbackProducts;
     renderHome(); renderMusic(); renderStore(); renderCart();
+    await loadCommunityPlaylists();
   }
 
   async function submitContact(event) {
@@ -469,6 +579,40 @@
     $("#hubMoreButton").addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
     $$("#hubMoreSheet [data-app-view]").forEach((button) => button.addEventListener("click", closeMore));
     $("#hubMusicSearch").addEventListener("input", renderMusic);
+    $("#hubPlaylistRefresh").addEventListener("click", loadCommunityPlaylists);
+    $("#hubCreatePlaylist").addEventListener("click", createCommunityPlaylist);
+    $("#hubCommunityPlaylistGrid").addEventListener("click", (event) => {
+      const play = event.target.closest("[data-hub-play-playlist]");
+      if (play) return playCommunityPlaylist(play.dataset.hubPlayPlaylist);
+      const edit = event.target.closest("[data-hub-edit-playlist]");
+      if (edit) return openCommunityPlaylistEditor(edit.dataset.hubEditPlaylist);
+    });
+    $("#hubPlaylistEditor").addEventListener("click", async (event) => {
+      const close = event.target.closest("[data-hub-close-playlist-editor]");
+      if (close) { state.communityPlaylistEditorId = ""; return renderCommunityPlaylistEditor(); }
+      const add = event.target.closest("[data-hub-add-playlist-track]");
+      if (add) {
+        const editor = $("#hubPlaylistEditor"); const select = $("[data-hub-playlist-add-select]", editor); const trackId = select.value; const ids = JSON.parse(editor.dataset.trackIds || "[]");
+        if (trackId && !ids.includes(trackId)) { ids.push(trackId); editor.dataset.trackIds = JSON.stringify(ids); renderCommunityPlaylistEditor(); }
+        return;
+      }
+      const remove = event.target.closest("[data-hub-remove-playlist-track]");
+      if (remove) {
+        const editor = $("#hubPlaylistEditor"); const ids = JSON.parse(editor.dataset.trackIds || "[]").filter((id) => id !== remove.dataset.hubRemovePlaylistTrack); editor.dataset.trackIds = JSON.stringify(ids); return renderCommunityPlaylistEditor();
+      }
+      const save = event.target.closest("[data-hub-save-playlist]");
+      if (save) return saveCommunityPlaylist(save.dataset.hubSavePlaylist);
+      const del = event.target.closest("[data-hub-delete-playlist]");
+      if (del && window.confirm("Supprimer cette playlist ?")) {
+        try { await communityPlaylistAction({ action: "delete-playlist", playlistId: del.dataset.hubDeletePlaylist }); await loadCommunityPlaylists(); state.communityPlaylistEditorId = ""; renderCommunityPlaylistEditor(); showToast("Playlist supprimee."); }
+        catch (error) { showToast(error.message, "error"); }
+      }
+    });
+    $("#hubPlaylistEditor").addEventListener("change", (event) => {
+      if (!event.target.matches("[data-hub-playlist-cover]")) return;
+      const file = event.target.files?.[0]; if (file) $("[data-hub-playlist-cover-preview]", $("#hubPlaylistEditor")).src = URL.createObjectURL(file);
+    });
+    window.addEventListener("immigre:authchange", () => loadCommunityPlaylists());
     $("#hubCustomizeHome").addEventListener("click", openHomeCustomize); $("#hubHomeCustomizeClose").addEventListener("click", closeHomeCustomize); $("#hubHomeCustomizeBackdrop").addEventListener("click", closeHomeCustomize);
     $("#hubHomeCustomizeReset").addEventListener("click", () => { state.homeLayout = [...defaultHomeLayout]; state.homeVisible = Object.fromEntries(homeModuleCatalog.map((module, index) => [module.id, index < 4])); saveHomeLayout(); showToast("Accueil réinitialisé."); });
     $("#hubHomeModuleList").addEventListener("change", (event) => { const id = event.target.dataset.homeModuleToggle; if (!id) return; state.homeVisible[id] = event.target.checked; saveHomeLayout(); });
@@ -497,6 +641,6 @@
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
   }
 
-  window.ImmigreHub = { handlesView: (view) => ["home", "music", "radio", "clips", "store", "cart", "contact"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue()]); showToast("Immigré App actualisée."); }, onViewChange };
+  window.ImmigreHub = { handlesView: (view) => ["home", "music", "radio", "clips", "store", "cart", "contact"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists()]); showToast("Immigré App actualisée."); }, onViewChange };
   init();
 })();

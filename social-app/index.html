@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=13" />
-    <link rel="stylesheet" href="/social-hub.css?v=5" />
+    <link rel="stylesheet" href="/social-hub.css?v=6" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -51,6 +51,11 @@
         <section class="app-view hub-view" id="hubMusicView" data-app-screen="music">
           <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Catalogue</p><h1>Musique</h1></div><button class="app-icon-button" id="hubRandomTrack" type="button" aria-label="Musique aléatoire" title="Musique aléatoire">✦</button></div>
           <div class="hub-music-toolbar"><label><span>⌕</span><input id="hubMusicSearch" type="search" placeholder="Rechercher un titre" /></label><div><button class="is-active" type="button" data-hub-music-tab="tracks">Titres</button><button type="button" data-hub-music-tab="albums">Albums</button></div></div>
+          <section class="hub-community-playlists" id="hubCommunityPlaylists">
+            <div class="hub-community-heading"><div><p class="app-kicker">La kommu</p><h2>Playlists publiques</h2></div><div><button class="app-text-button" type="button" id="hubCreatePlaylist">Nouvelle playlist</button><button class="app-icon-button" type="button" id="hubPlaylistRefresh" aria-label="Actualiser les playlists" title="Actualiser">↻</button></div></div>
+            <div class="hub-community-playlist-grid" id="hubCommunityPlaylistGrid"><p class="app-loading">Chargement des playlists...</p></div>
+            <section class="hub-playlist-editor" id="hubPlaylistEditor" hidden></section>
+          </section>
           <div class="hub-track-grid" id="hubTrackGrid"></div>
           <div class="hub-album-grid" id="hubAlbumGrid" hidden></div>
           <section class="hub-queue-panel" id="hubQueuePanel"><div><small>FILE D'ATTENTE</small><button type="button" id="hubClearQueue">Vider</button></div><div id="hubQueueList"><span>Aucun titre en attente.</span></div></section>
@@ -211,7 +216,7 @@
       <section class="hub-player-screen" id="hubPlayerScreen" hidden aria-modal="true" role="dialog" aria-label="Lecteur musique">
         <div class="hub-player-background" id="hubPlayerBackground"></div><div class="hub-party-layer" aria-hidden="true"><div class="hub-disco-ball"></div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="hub-full-player" id="hubFullPlayer">
-          <header><button type="button" id="hubPlayerClose" aria-label="Réduire le lecteur"><span class="hub-icon hub-icon-chevron" aria-hidden="true"></span></button><span>EN LECTURE</span><button type="button" id="hubPartyMode" aria-label="Mode soirée" aria-pressed="false"><span class="hub-icon hub-icon-party" aria-hidden="true"></span></button></header>
+          <header><button type="button" id="hubPlayerClose" aria-label="Fermer le lecteur" title="Fermer le lecteur"><span class="hub-reader-close" aria-hidden="true">×</span></button><span>EN LECTURE</span><button type="button" id="hubPartyMode" aria-label="Mode soirée" aria-pressed="false"><span class="hub-icon hub-icon-party" aria-hidden="true"></span></button></header>
           <div class="hub-player-art" id="hubPlayerArt"><img id="hubPlayerArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /></div>
           <div class="hub-player-copy"><small id="hubPlayerAccount">Immigré Production</small><h1 id="hubPlayerTitle">Aucun titre</h1><p id="hubPlayerStatus">Prêt à écouter</p></div>
           <div class="hub-player-timeline"><input id="hubPlayerSeek" type="range" min="0" max="1000" value="0" aria-label="Position dans le titre" /><div><span id="hubPlayerElapsed">0:00</span><span id="hubPlayerDuration">--:--</span></div></div>
@@ -355,7 +360,7 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=13" defer></script>
-    <script src="/social-hub.js?v=5" defer></script>
+    <script src="/social-app.js?v=14" defer></script>
+    <script src="/social-hub.js?v=6" defer></script>
   </body>
 </html>

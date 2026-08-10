@@ -190,6 +190,7 @@
     updatePushButton();
     updateActivityConsentSettings();
     updateActivityConsentPrompt();
+    window.dispatchEvent(new CustomEvent("immigre:authchange", { detail: { user: state.user } }));
   }
 
   function updateActivityConsentSettings() {
