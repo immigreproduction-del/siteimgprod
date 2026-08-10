@@ -235,6 +235,12 @@
               <p class="account-security-note">Ces actions sont synchronisées avec l’app Immigré Social.</p>
             </section>
 
+            <section class="account-security-panel" aria-labelledby="accountActivityTitle">
+              <div class="account-security-heading"><p class="eyebrow">Présence</p><h2 id="accountActivityTitle">Activité du profil</h2></div>
+              <p class="account-security-note">Choisis si les autres membres peuvent voir “Actif maintenant” ou ta dernière connexion avec la date et l’heure.</p>
+              <button class="button secondary" type="button" id="communityActivityToggle">Choisir</button>
+            </section>
+
             <section class="account-security-panel account-danger-panel" aria-labelledby="accountDataTitle">
               <div class="account-security-heading"><p class="eyebrow">Données</p><h2 id="accountDataTitle">Gestion du compte</h2></div>
               <div class="account-security-actions">
@@ -1209,6 +1215,19 @@
             <p class="admin-error" id="communityAuthError"></p>
           </form>
         </div>
+      </section>
+    </div>
+
+    <div class="activity-consent-modal" id="activityConsentModal" hidden>
+      <div class="activity-consent-backdrop"></div>
+      <section class="activity-consent-card" role="dialog" aria-modal="true" aria-labelledby="activityConsentTitle">
+        <img src="assets/logos/immigre-production-logo.png" alt="" class="activity-consent-logo" />
+        <p class="eyebrow">Vie privée de la kommu</p>
+        <h2 id="activityConsentTitle">Un nouveau détail sur les profils</h2>
+        <p>Pour rendre les profils plus vivants, Immigré Production peut afficher publiquement si tu es <strong>actif maintenant</strong> ou ta <strong>dernière connexion</strong>, avec la date et l’heure.</p>
+        <p>Tu peux changer ton choix à tout moment dans les réglages. Aucun autre détail de ton activité n’est partagé.</p>
+        <button class="button primary" type="button" id="activityConsentAccept">J’accepte</button>
+        <button class="button secondary" type="button" id="activityConsentDecline">Je refuse</button>
       </section>
     </div>
 

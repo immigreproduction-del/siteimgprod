@@ -180,6 +180,45 @@
       composeAvatar.src = avatarUrl();
     }
     updatePushButton();
+    updateActivityConsentSettings();
+    updateActivityConsentPrompt();
+  }
+
+  function updateActivityConsentSettings() {
+    const button = $("#appActivityConsentSettings");
+    if (!button) return;
+    if (!state.user || state.user.activityConsent === null || typeof state.user.activityConsent === "undefined") {
+      button.textContent = "Choisir";
+      button.classList.remove("is-active");
+      return;
+    }
+    button.textContent = state.user.activityConsent ? "Activité visible" : "Activité masquée";
+    button.classList.toggle("is-active", Boolean(state.user.activityConsent));
+  }
+
+  function updateActivityConsentPrompt() {
+    const popup = $("#appActivityConsent");
+    if (!popup) return;
+    const pending = Boolean(state.user) && (state.user.activityConsent === null || typeof state.user.activityConsent === "undefined");
+    popup.hidden = !pending;
+    document.body.classList.toggle("app-activity-consent-open", pending);
+  }
+
+  async function submitActivityConsent(consent) {
+    const accept = $("#appActivityConsentAccept");
+    const decline = $("#appActivityConsentDecline");
+    accept.disabled = true;
+    decline.disabled = true;
+    try {
+      const data = await api({ action: "set-activity-consent", consent });
+      setUser(data.user || { ...state.user, activityConsent: consent });
+      showToast(consent ? "Activité publique activée." : "Activité publique masquée.");
+    } catch (error) {
+      showToast(error.message, "error");
+    } finally {
+      accept.disabled = false;
+      decline.disabled = false;
+    }
   }
 
   function updatePushButton() {
@@ -1026,6 +1065,22 @@
     return Date.now() - date.getTime() < 5 * 60 * 1000 ? `Actif maintenant · ${label}` : `Dernière ouverture : ${label}`;
   }
 
+  function profileActivityLabel(profile, ownProfile) {
+    if (!profile.lastSeenAt) {
+      if (ownProfile && profile.activityConsent === false) return "Activité masquée · modifiable dans les réglages";
+      if (!ownProfile) return "Activité masquée par ce membre";
+      return "Choisis si ton activité peut être affichée";
+    }
+    const date = new Date(profile.lastSeenAt);
+    if (!Number.isFinite(date.getTime())) return "Activité indisponible";
+    const label = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(date);
+    return Date.now() - date.getTime() < 5 * 60 * 1000 ? `Actif maintenant · ${label}` : `Dernière connexion · ${label}`;
+  }
+
+  function profileMemberPanel(profile, ownProfile) {
+    return `<button class="app-member-tab" type="button" data-app-member-toggle aria-expanded="false"><span class="app-member-tab-icon" aria-hidden="true">👤</span><span><strong>Membre de la kommu</strong><small>Voir les informations du profil</small></span><b aria-hidden="true">›</b></button><aside class="app-member-panel" data-app-member-panel hidden><div><span>Inscription</span><strong>${escapeHtml(new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(profile.createdAt)))}</strong></div><div><span>Activité</span><strong>${escapeHtml(profileActivityLabel(profile, ownProfile))}</strong></div></aside>`;
+  }
+
   async function loadCommunityDashboard() {
     const list = $("#appMemberList");
     if (!list || !state.user) return;
@@ -1045,7 +1100,7 @@
     const profileView = $("#appProfile");
     const dashboard = $("#appCommunityDashboard");
     if (dashboard) dashboard.hidden = true;
-    profileView.innerHTML = `<div class="app-loading">Chargement du profil...</div>`;
+    profileView.innerHTML = `<div class="app-profile-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i></div><section><b></b><b></b><b></b></section></div>`;
     const targetId = String(userId || state.profileId || (!username && !state.profileUsername ? state.user?.id : "") || "").trim();
     const targetUsername = String(username || state.profileUsername || "").trim();
     if (!targetId && !targetUsername) {
@@ -1060,7 +1115,7 @@
       const profilePosts = Array.isArray(data.posts) ? data.posts : [];
       const ownProfile = state.user?.id === profile.id;
       if (dashboard) dashboard.hidden = !ownProfile;
-      profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p>${ownProfile ? `<button class="app-button app-button-small app-profile-edit-button" type="button" id="appProfileEditButton">Modifier le profil</button>` : ""}<div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${profilePosts.length}</strong><span>posts visibles</span></div></div>${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
+      profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p>${ownProfile ? `<button class="app-button app-button-small app-profile-edit-button" type="button" id="appProfileEditButton">Modifier le profil</button>` : ""}<div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${profilePosts.length}</strong><span>posts visibles</span></div></div>${profileMemberPanel(profile, ownProfile)}${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
       if (ownProfile) void loadCommunityDashboard();
       if (profilePosts.length) {
         const postsSection = document.createElement("section");
@@ -1214,7 +1269,7 @@
     $$('[data-app-view]').forEach((button) => button.classList.toggle("is-active", button.dataset.appView === view));
     if (view === "notifications") loadNotifications();
     if (view === "profile") loadProfile();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: state.reducedMotion ? "auto" : "smooth" });
   }
 
   async function refreshAll() {
@@ -1413,7 +1468,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=7", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=8", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1432,6 +1487,10 @@
     $("#appSettingsPush").addEventListener("click", togglePushNotifications);
     $("#appSettingsClearCache").addEventListener("click", clearImageCache);
     $("#appSettingsRefreshFeed").addEventListener("click", refreshAll);
+    $("#appActivityConsentSettings").addEventListener("click", () => {
+      if (!state.user) return openAuth("login");
+      submitActivityConsent(!Boolean(state.user.activityConsent));
+    });
     $("#appNotificationSound").addEventListener("change", (event) => {
       state.notificationSound = event.target.checked;
       localStorage.setItem("immigre-social-notification-sound", state.notificationSound ? "1" : "0");
@@ -1445,6 +1504,8 @@
     $("#appPushWelcomeEnable").addEventListener("click", togglePushNotifications);
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
     $("#appIntroWelcomeConfirm").addEventListener("click", dismissIntroWelcome);
+    $("#appActivityConsentAccept").addEventListener("click", () => submitActivityConsent(true));
+    $("#appActivityConsentDecline").addEventListener("click", () => submitActivityConsent(false));
     $("#appInstallGuideClose").addEventListener("click", dismissInstallGuide);
     $("#appInstallGuideNative").addEventListener("click", installFromGuide);
     $$(`[data-app-daily-vote-choice]`).forEach((button) => {
@@ -1501,6 +1562,15 @@
       if (auth) return openAuth(auth.dataset.openAuth);
       const view = event.target.closest("[data-app-view]");
       if (view) return setView(view.dataset.appView);
+      const memberToggle = event.target.closest("[data-app-member-toggle]");
+      if (memberToggle) {
+        const panel = memberToggle.parentElement?.querySelector("[data-app-member-panel]");
+        if (panel) {
+          panel.hidden = !panel.hidden;
+          memberToggle.setAttribute("aria-expanded", String(!panel.hidden));
+        }
+        return;
+      }
       const profileId = event.target.closest("[data-app-profile-id]");
       if (profileId) {
         const targetId = String(profileId.dataset.appProfileId || "").trim();

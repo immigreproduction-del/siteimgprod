@@ -3693,6 +3693,13 @@ body[data-page="store"] .cart-panel {
   font-size: 0.75rem;
 }
 
+.profile-detail-activity {
+  margin: 4px 0 0;
+  color: var(--green);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
 .wrapped-shell {
   max-width: 1280px;
   padding-bottom: 90px;
@@ -6342,6 +6349,79 @@ body[data-page="social"] .site-header {
   border: 0;
   padding: 0;
   background: transparent;
+}
+
+.activity-consent-modal {
+  position: fixed;
+  z-index: 300;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  background: rgba(7, 7, 8, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.activity-consent-modal[hidden] {
+  display: none;
+}
+
+.activity-consent-backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.activity-consent-card {
+  position: relative;
+  width: min(100%, 560px);
+  padding: 34px 30px 28px;
+  border: 1px solid color-mix(in srgb, var(--orange) 48%, var(--line));
+  border-radius: 24px;
+  background: linear-gradient(145deg, #28231f, #151515 74%);
+  box-shadow: 0 28px 100px rgba(0, 0, 0, 0.6), 0 0 60px rgba(255, 99, 63, 0.1);
+  text-align: center;
+  animation: activity-consent-in 260ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.activity-consent-logo {
+  display: block;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 18px;
+  border: 1px solid #c9a967;
+  border-radius: 17px;
+  object-fit: cover;
+}
+
+.activity-consent-card h2 {
+  margin: 8px 0 14px;
+  font-size: clamp(1.6rem, 5vw, 2.35rem);
+}
+
+.activity-consent-card p:not(.eyebrow) {
+  max-width: 35rem;
+  margin: 0 auto 14px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+body.activity-consent-open {
+  overflow: hidden;
+}
+
+.activity-consent-card .button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.activity-consent-card .button.secondary {
+  margin-top: 8px;
+}
+
+@keyframes activity-consent-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .social-app-announcement {

@@ -247,6 +247,7 @@ const communityConfirmPassword = document.querySelector("#communityConfirmPasswo
 const communityPasswordSubmit = document.querySelector("#communityPasswordSubmit");
 const communityPasswordStatus = document.querySelector("#communityPasswordStatus");
 const communityCloseSessions = document.querySelector("#communityCloseSessions");
+const communityActivityToggle = document.querySelector("#communityActivityToggle");
 const communityExportAccount = document.querySelector("#communityExportAccount");
 const communityDeleteAccount = document.querySelector("#communityDeleteAccount");
 const accountRecentTracks = document.querySelector("#accountRecentTracks");
@@ -271,6 +272,9 @@ const accountWelcomeModal = document.querySelector("#accountWelcomeModal");
 const accountModalIntro = document.querySelector("#accountModalIntro");
 const welcomeLoginButton = document.querySelector("#welcomeLoginButton");
 const welcomeRegisterButton = document.querySelector("#welcomeRegisterButton");
+const activityConsentModal = document.querySelector("#activityConsentModal");
+const activityConsentAccept = document.querySelector("#activityConsentAccept");
+const activityConsentDecline = document.querySelector("#activityConsentDecline");
 const dailyVoteCard = document.querySelector("#dailyVoteCard");
 const dailyVoteDate = document.querySelector("#dailyVoteDate");
 const dailyVoteCardKeur = document.querySelector("#dailyVoteCardKeur");
@@ -1024,7 +1028,7 @@ async function loadProfileDetail() {
       <section class="profile-detail">
         <div class="profile-detail-heading">
           <img src="${escapeHtml(profile.avatarUrl || communityDefaultCover)}" alt="Avatar de ${escapeHtml(profile.displayName || profile.username)}" />
-          <div><p class="eyebrow">Profil public</p><h1>${escapeHtml(profile.displayName || profile.username)}</h1><p class="profile-detail-handle">@${escapeHtml(profile.username)}</p><p class="profile-detail-member">${profile.createdAt ? `Membre depuis ${escapeHtml(formatCommunityDate(profile.createdAt))}` : "Membre de la kommunauté"}</p><p>${escapeHtml(profile.bio || "Aucune présentation pour le moment.")}</p>
+          <div><p class="eyebrow">Profil public</p><h1>${escapeHtml(profile.displayName || profile.username)}</h1><p class="profile-detail-handle">@${escapeHtml(profile.username)}</p><p class="profile-detail-member">${profile.createdAt ? `Membre depuis ${escapeHtml(formatCommunityDate(profile.createdAt))}` : "Membre de la kommunauté"}</p><p class="profile-detail-activity">${escapeHtml(formatCommunityActivity(profile.lastSeenAt))}</p><p>${escapeHtml(profile.bio || "Aucune présentation pour le moment.")}</p>
             <div class="profile-stat-grid">
               <div><strong>${playlists.length}</strong><span>Playlists</span></div>
               <div><strong>${profileTrackCount}</strong><span>Titres rangés</span></div>
@@ -1050,6 +1054,13 @@ async function loadProfileDetail() {
 function formatCommunityDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function formatCommunityActivity(value) {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return "Activité masquée";
+  const label = date.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return Date.now() - date.getTime() < 5 * 60 * 1000 ? `Actif maintenant · ${label}` : `Dernière connexion · ${label}`;
 }
 
 function communityCommentsMarkup(playlist) {
@@ -3143,6 +3154,41 @@ function updateCommunityAccountUi() {
   renderAccountRecentTracks();
   renderWrapped();
   updateSocialComposerUi();
+  updateActivityConsentModal();
+  updateActivityConsentSettings();
+}
+
+function updateActivityConsentSettings() {
+  if (!communityActivityToggle) return;
+  if (!communityUser || communityUser.activityConsent === null || typeof communityUser.activityConsent === "undefined") {
+    communityActivityToggle.textContent = "Choisir";
+    return;
+  }
+  communityActivityToggle.textContent = communityUser.activityConsent ? "Activité visible" : "Activité masquée";
+  communityActivityToggle.classList.toggle("is-active", Boolean(communityUser.activityConsent));
+}
+
+function updateActivityConsentModal() {
+  if (!activityConsentModal) return;
+  const pending = Boolean(communityUser) && (communityUser.activityConsent === null || typeof communityUser.activityConsent === "undefined");
+  activityConsentModal.hidden = !pending;
+  document.body.classList.toggle("activity-consent-open", pending);
+}
+
+async function submitActivityConsent(consent) {
+  if (!communityUser) return openAccountAuth("login");
+  activityConsentAccept.disabled = true;
+  activityConsentDecline.disabled = true;
+  try {
+    const data = await communityApi({ action: "set-activity-consent", consent });
+    communityUser = data.user || { ...communityUser, activityConsent: consent };
+    updateCommunityAccountUi();
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    activityConsentAccept.disabled = false;
+    activityConsentDecline.disabled = false;
+  }
 }
 
 function showCommunityAuth(mode = "register") {
@@ -5787,6 +5833,8 @@ accountPageAuthClose?.addEventListener("click", closeAccountPageAuth);
 accountPageAuthForm?.addEventListener("submit", submitAccountPageAuth);
 welcomeLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 welcomeRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
+activityConsentAccept?.addEventListener("click", () => submitActivityConsent(true));
+activityConsentDecline?.addEventListener("click", () => submitActivityConsent(false));
 document.querySelectorAll("[data-account-modal-close]").forEach((button) => button.addEventListener("click", closeAccountWelcomeModal));
 document.querySelectorAll("[data-social-app-close]").forEach((button) => button.addEventListener("click", closeSocialAppAnnouncement));
 document.querySelector("[data-social-app-open]")?.addEventListener("click", () => {
@@ -5810,6 +5858,10 @@ communityCreateForm?.addEventListener("submit", createCommunityPlaylist);
 communityLogout?.addEventListener("click", logoutCommunity);
 communityPasswordForm?.addEventListener("submit", submitCommunityPasswordChange);
 communityCloseSessions?.addEventListener("click", closeCommunityOtherSessions);
+communityActivityToggle?.addEventListener("click", () => {
+  if (!communityUser) return openAccountAuth("login");
+  submitActivityConsent(!Boolean(communityUser.activityConsent));
+});
 communityExportAccount?.addEventListener("click", exportCommunityAccount);
 communityDeleteAccount?.addEventListener("click", deleteCommunityAccount);
 

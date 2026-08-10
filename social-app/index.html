@@ -13,7 +13,7 @@
     <link rel="manifest" href="/social-app.webmanifest" />
     <link rel="icon" type="image/png" href="/assets/logos/immigre-production-logo.png" />
     <link rel="apple-touch-icon" href="/assets/logos/immigre-production-logo.png" />
-    <link rel="stylesheet" href="/social-app.css?v=7" />
+    <link rel="stylesheet" href="/social-app.css?v=8" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -97,6 +97,10 @@
               <div><strong>Fil</strong><small>Récupère les dernières publications sans perdre ta position.</small></div>
               <button class="app-text-button" type="button" id="appSettingsRefreshFeed">Actualiser</button>
             </div>
+            <div class="app-settings-row">
+              <div><strong>Activité du profil</strong><small>Affiche ou masque ton statut actif et ta dernière connexion.</small></div>
+              <button class="app-button app-button-small" type="button" id="appActivityConsentSettings">Choisir</button>
+            </div>
             <p class="app-form-status" id="appSettingsStatus" role="status"></p>
           </div>
           <section class="app-settings-card app-settings-account-card">
@@ -152,6 +156,18 @@
           <p>Publie tes messages, partage des photos, vid&#233;os ou sons, r&#233;agis avec les images keur keur et ouin ouin, retweete les posts, r&#233;ponds aux commentaires et cr&#233;e ton espace personnel.</p>
           <p>Tu peux aussi participer au vote quotidien et retrouver les notifications de toute ton activit&#233; au m&#234;me endroit.</p>
           <button class="app-button" type="button" id="appIntroWelcomeConfirm">J&#39;ai compris le kaftuto</button>
+        </div>
+      </section>
+
+      <section class="app-activity-consent" id="appActivityConsent" hidden role="dialog" aria-modal="true" aria-labelledby="appActivityConsentTitle">
+        <div class="app-activity-consent-card">
+          <div class="app-intro-logo"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div>
+          <p class="app-kicker">Vie privée de la kommu</p>
+          <h2 id="appActivityConsentTitle">Un nouveau détail sur les profils</h2>
+          <p>Pour rendre les profils plus vivants, Immigré Production peut afficher publiquement si tu es <strong>actif maintenant</strong> ou ta <strong>dernière connexion</strong>, avec la date et l’heure.</p>
+          <p>Ton choix peut être modifié à tout moment dans les réglages. Aucun autre détail de ton activité n’est partagé.</p>
+          <button class="app-button" type="button" id="appActivityConsentAccept">J’accepte</button>
+          <button class="app-text-button" type="button" id="appActivityConsentDecline">Je refuse</button>
         </div>
       </section>
 
@@ -239,6 +255,6 @@
 
       <div class="app-toast" id="appToast" hidden role="status" aria-live="polite"></div>
     </div>
-    <script src="/social-app.js?v=7" defer></script>
+    <script src="/social-app.js?v=8" defer></script>
   </body>
 </html>

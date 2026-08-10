@@ -169,10 +169,15 @@ async function ensureCommentReactionSchema(db) {
 
 async function ensureUserActivitySchema(db) {
   if (userActivitySchemaReady) return;
-  try {
-    await db.prepare("ALTER TABLE community_users ADD COLUMN last_seen_at TEXT").run();
-  } catch (error) {
-    if (!/duplicate column|already exists/i.test(String(error?.message || error))) throw error;
+  for (const statement of [
+    "ALTER TABLE community_users ADD COLUMN last_seen_at TEXT",
+    "ALTER TABLE community_users ADD COLUMN activity_consent INTEGER",
+  ]) {
+    try {
+      await db.prepare(statement).run();
+    } catch (error) {
+      if (!/duplicate column|already exists/i.test(String(error?.message || error))) throw error;
+    }
   }
   userActivitySchemaReady = true;
 }
@@ -194,7 +199,7 @@ async function currentUser(request, env) {
   const tokenHash = await digest(token);
   try {
     const result = await env.IMMIGRE_DB.prepare(`
-      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url, u.created_at, u.last_seen_at
+      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url, u.created_at, u.last_seen_at, u.activity_consent
       FROM community_sessions s
       JOIN community_users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?
@@ -205,12 +210,12 @@ async function currentUser(request, env) {
       throw error;
     }
     const result = await env.IMMIGRE_DB.prepare(`
-      SELECT u.id, u.username, u.created_at
+      SELECT u.id, u.username, u.created_at, u.last_seen_at
       FROM community_sessions s
       JOIN community_users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?
     `).bind(tokenHash, Date.now()).first();
-    return result ? { ...result, display_name: "", bio: "", avatar_url: "" } : null;
+    return result ? { ...result, display_name: "", bio: "", avatar_url: "", activity_consent: null } : null;
   }
 }
 
@@ -223,16 +228,22 @@ async function createSession(db, userId) {
   return token;
 }
 
-function userPayload(user) {
-  return user ? {
+function userPayload(user, viewerId = user?.id || "") {
+  if (!user) return null;
+  const isOwner = String(user.id || "") === String(viewerId || "");
+  const consent = user.activity_consent === null || typeof user.activity_consent === "undefined"
+    ? null
+    : Number(user.activity_consent) === 1;
+  return {
     id: user.id,
     username: user.username,
     displayName: user.display_name || user.username,
     bio: user.bio || "",
     avatarUrl: user.avatar_url || "",
     createdAt: user.created_at || "",
-    lastSeenAt: user.last_seen_at || "",
-  } : null;
+    lastSeenAt: isOwner || consent === true ? user.last_seen_at || "" : "",
+    ...(isOwner ? { activityConsent: consent } : {}),
+  };
 }
 
 async function playlistRows(db, ownerId = null, viewerId = null) {
@@ -747,14 +758,14 @@ export async function onRequestGet({ request, env }) {
     const profileWhere = profileId ? "id = ?" : "LOWER(username) = LOWER(?)";
     let profile;
     try {
-      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, display_name, bio, avatar_url, created_at FROM community_users WHERE ${profileWhere}`)
+      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, display_name, bio, avatar_url, created_at, last_seen_at, activity_consent FROM community_users WHERE ${profileWhere}`)
         .bind(profileLookup)
         .first();
     } catch (error) {
       if (!/display_name|no such column/i.test(String(error?.message || error))) {
         throw error;
       }
-      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, created_at FROM community_users WHERE ${profileWhere}`)
+      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, created_at, last_seen_at, activity_consent FROM community_users WHERE ${profileWhere}`)
         .bind(profileLookup)
         .first();
     }
@@ -764,7 +775,7 @@ export async function onRequestGet({ request, env }) {
     const posts = (await socialFeed(env.IMMIGRE_DB, user?.id))
       .filter((post) => post.authorId === profile.id)
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.createdAt) - new Date(a.createdAt));
-    return json({ profile: userPayload(profile), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id), posts });
+    return json({ profile: userPayload(profile, user?.id), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id), posts });
   }
 
   if (view === "members") {
@@ -787,8 +798,11 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (view === "community-dashboard") {
+    if (!user) {
+      return json({ error: "Konnection requise." }, 401);
+    }
     const members = await env.IMMIGRE_DB.prepare(`
-      SELECT id, username, display_name, avatar_url, created_at, last_seen_at
+      SELECT id, username, display_name, avatar_url, created_at, last_seen_at, activity_consent
       FROM community_users
       ORDER BY CASE WHEN last_seen_at IS NULL THEN 1 ELSE 0 END, last_seen_at DESC, username COLLATE NOCASE ASC
     `).all();
@@ -798,7 +812,7 @@ export async function onRequestGet({ request, env }) {
       displayName: member.display_name || member.username,
       avatarUrl: member.avatar_url || "",
       createdAt: member.created_at,
-      lastSeenAt: member.last_seen_at || "",
+      lastSeenAt: member.id === user.id || Number(member.activity_consent) === 1 ? member.last_seen_at || "" : "",
     })) });
   }
 
@@ -968,6 +982,14 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Konnection requise." }, 401);
   }
   await touchUserSeen(db, user.id);
+
+  if (action === "set-activity-consent") {
+    const consent = body.consent === true || body.consent === 1 || body.consent === "1";
+    await db.prepare("UPDATE community_users SET activity_consent = ? WHERE id = ?")
+      .bind(consent ? 1 : 0, user.id)
+      .run();
+    return json({ ok: true, user: userPayload({ ...user, activity_consent: consent ? 1 : 0 }, user.id) });
+  }
 
   if (action === "change-password") {
     const currentPassword = String(body.currentPassword || "");
