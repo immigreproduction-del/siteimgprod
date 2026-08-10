@@ -34,6 +34,11 @@ function progressiveStreamUrl(track, clientId) {
   return `${progressive.url}${separator}client_id=${encodeURIComponent(clientId)}`;
 }
 
+function nativeStreamUrl(track, clientId) {
+  const source = progressiveStreamUrl(track, clientId);
+  return source ? `/api/audio?source=${encodeURIComponent(source)}` : null;
+}
+
 function hydrationFromHtml(html) {
   const match = html.match(/window\.__sc_hydration\s*=\s*(\[.*?\]);<\/script>/s);
   if (!match) {
@@ -92,7 +97,7 @@ async function fetchAccountTracks(account) {
     plays: Number(track.playback_count || 0),
     artwork: artworkUrl(track.artwork_url || track.user?.avatar_url),
     srcUrl: track.permalink_url,
-    streamUrl: progressiveStreamUrl(track, clientId),
+    streamUrl: nativeStreamUrl(track, clientId),
     src: playerUrl(track.permalink_url),
   }));
 }
@@ -114,7 +119,7 @@ export async function onRequestGet({ request, env }) {
   const cached = env.PRODUCTS_KV ? await env.PRODUCTS_KV.get(TRACKS_KEY, "json") : null;
   const cacheAge = cached?.updatedAt ? (Date.now() - Date.parse(cached.updatedAt)) / 1000 : Number.POSITIVE_INFINITY;
 
-  const cachedHasNativeStreams = cached?.tracks?.some((track) => Object.prototype.hasOwnProperty.call(track, "streamUrl"));
+  const cachedHasNativeStreams = cached?.tracks?.some((track) => typeof track.streamUrl === "string" && track.streamUrl.startsWith("/api/audio"));
   if (cached?.tracks?.length && cachedHasNativeStreams && !forceRefresh && cacheAge < CACHE_TTL) {
     return json({ ...cached, source: "cache" });
   }
