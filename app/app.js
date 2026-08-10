@@ -42,6 +42,7 @@ const state = {
   currentTrack: null,
   widget: null,
   widgetReady: false,
+  isPlaying: false,
   volume: Number(localStorage.getItem("immigre-app-volume") || 72),
   cart: JSON.parse(localStorage.getItem("immigre-app-cart") || "[]"),
   game: { active: false, score: 0, time: 30, timer: null },
@@ -66,8 +67,17 @@ function toast(message) {
 function setRoute(route) {
   const target = $("#view-" + route) ? route : "home";
   state.route = target;
+  document.body.classList.toggle("player-open", target === "player");
   $$(".app-view").forEach((view) => view.classList.toggle("is-active", view.dataset.view === target));
-  $$("[data-route]").forEach((button) => button.classList.toggle("is-active", button.dataset.route === target && button.classList.contains("bottom-nav-button")));
+  const musicNavButton = $("#musicNavButton");
+  if (musicNavButton) {
+    musicNavButton.querySelector("small").textContent = state.currentTrack ? "Lecteur" : "Musique";
+    musicNavButton.classList.toggle("is-active", state.currentTrack ? ["music", "player"].includes(target) : target === "music");
+  }
+  $$("[data-route]").forEach((button) => {
+    if (button === musicNavButton) return;
+    button.classList.toggle("is-active", button.dataset.route === target && button.classList.contains("bottom-nav-button"));
+  });
   $("#moreSheet").hidden = true;
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (target === "cart") renderCart();
@@ -94,6 +104,11 @@ function renderMusic() {
       <div class="track-card-body"><small>${escapeHtml(track.account || "Immigré Production")}</small><strong>${escapeHtml(track.title)}</strong><span>${formatDate(track.date)} · ${Number(track.plays || 0).toLocaleString("fr-FR")} écoutes</span><button class="track-add" type="button" data-add-track="${escapeHtml(track.id)}">＋ Ajouter à la file</button></div>
     </article>`).join("") : `<div class="empty-state">Aucun titre trouvé.</div>`;
   $$("[data-play-track]").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); const track = state.tracks.find((item) => item.id === button.dataset.playTrack); if (track) playTrack(track, state.filteredTracks, state.filteredTracks.indexOf(track)); }));
+  $$(".track-card-art").forEach((art) => art.addEventListener("click", (event) => {
+    if (event.target.closest("button")) return;
+    const track = state.tracks.find((item) => item.id === art.querySelector("[data-play-track]")?.dataset.playTrack);
+    if (track) playTrack(track, state.filteredTracks, state.filteredTracks.indexOf(track));
+  }));
   $$("[data-add-track]").forEach((button) => button.addEventListener("click", () => { const track = state.tracks.find((item) => item.id === button.dataset.addTrack); if (track) { state.playerList.push(track); toast(`${track.title} ajouté à la file`); } }));
   renderAlbums();
 }
@@ -124,26 +139,51 @@ function renderCart() {
   $$("[data-remove-cart]").forEach((button) => button.addEventListener("click", () => { state.cart = state.cart.filter((product) => product.cartId !== button.dataset.removeCart); saveCart(); renderCart(); }));
 }
 
-function showPlayer() { $("#appPlayer").hidden = false; }
+function showPlayer() { setRoute("player"); }
+
+function formatTime(milliseconds) {
+  const seconds = Math.max(0, Math.floor(Number(milliseconds || 0) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 function updatePlayerUi() {
   const track = state.currentTrack;
   if (!track) return;
-  $("#playerArtwork").src = track.artwork || "../assets/logos/immigre-production-logo-poster.png";
+  const artwork = track.artwork || "../assets/logos/immigre-production-logo-poster.png";
+  $("#playerArtwork").src = artwork;
+  $("#playerScreenBg").style.backgroundImage = `url("${artwork}")`;
   $("#playerTitle").textContent = track.title;
   $("#playerAccount").textContent = track.account || "Immigré Production";
-  $("#playerState").textContent = state.widgetReady ? "Lecture en cours" : "Connexion au lecteur...";
-  $("#playerToggle").textContent = state.widgetReady ? "Ⅱ" : "▶";
-  $("#playerToggle").setAttribute("aria-label", state.widgetReady ? "Mettre en pause" : "Lire");
+  $("#playerState").textContent = !state.widgetReady ? "Connexion au lecteur..." : state.isPlaying ? "Lecture en cours" : "Prêt à lire";
+  $("#playerToggle").textContent = state.isPlaying ? "Ⅱ" : "▶";
+  $("#playerToggle").setAttribute("aria-label", state.isPlaying ? "Mettre en pause" : "Lire");
+  $("#playerVolume").value = state.volume;
+  $("#playerVolumeValue").textContent = state.volume;
+}
+
+function setPlayerProgress(currentPosition, duration) {
+  const current = Number(currentPosition || 0);
+  const total = Number(duration || 0);
+  $("#playerProgressRange").value = total ? Math.min(100, (current / total) * 100) : 0;
+  $("#playerElapsed").textContent = formatTime(current);
+  $("#playerDuration").textContent = total ? formatTime(total) : "--:--";
 }
 
 function bindWidget() {
-  if (!window.SC || !window.SC.Widget || !$("#soundcloudEngine").src) return;
-  state.widget = window.SC.Widget($("#soundcloudEngine"));
-  state.widget.bind(window.SC.Widget.Events.READY, () => { state.widgetReady = true; state.widget.setVolume(state.volume); state.widget.play(); updatePlayerUi(); });
-  state.widget.bind(window.SC.Widget.Events.PLAY, () => { state.widgetReady = true; $("#playerState").textContent = "Lecture en cours"; $("#playerToggle").textContent = "Ⅱ"; });
-  state.widget.bind(window.SC.Widget.Events.PAUSE, () => { $("#playerState").textContent = "En pause"; $("#playerToggle").textContent = "▶"; });
-  state.widget.bind(window.SC.Widget.Events.FINISH, () => playNextTrack());
-  state.widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (!event?.duration) return; $("#playerProgressBar").style.width = `${Math.min(100, (event.currentPosition / event.duration) * 100)}%`; });
+  if (!window.SC || !window.SC.Widget || !$("#soundcloudEngine").src || state.widget) return;
+  const widget = window.SC.Widget($("#soundcloudEngine"));
+  state.widget = widget;
+  widget.bind(window.SC.Widget.Events.READY, () => {
+    state.widgetReady = true;
+    state.isPlaying = false;
+    widget.setVolume(state.volume);
+    updatePlayerUi();
+    widget.play();
+  });
+  widget.bind(window.SC.Widget.Events.PLAY, () => { state.widgetReady = true; state.isPlaying = true; $("#playerState").textContent = "Lecture en cours"; $("#playerToggle").textContent = "Ⅱ"; });
+  widget.bind(window.SC.Widget.Events.PAUSE, () => { state.isPlaying = false; $("#playerState").textContent = "En pause"; $("#playerToggle").textContent = "▶"; });
+  widget.bind(window.SC.Widget.Events.FINISH, () => playNextTrack());
+  widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => setPlayerProgress(event?.currentPosition, event?.duration));
 }
 
 function playTrack(track, list = state.tracks, index = list.indexOf(track)) {
@@ -153,7 +193,8 @@ function playTrack(track, list = state.tracks, index = list.indexOf(track)) {
   state.playerIndex = index >= 0 ? index : 0;
   state.widget = null;
   state.widgetReady = false;
-  showPlayer();
+  state.isPlaying = false;
+  setRoute("player");
   updatePlayerUi();
   const engine = $("#soundcloudEngine");
   engine.onload = bindWidget;
@@ -166,9 +207,14 @@ function playNextTrack() {
   if (nextIndex >= state.playerList.length) { toast("La file est terminée"); return; }
   playTrack(state.playerList[nextIndex], state.playerList, nextIndex);
 }
+
 function playPreviousTrack() {
   if (!state.currentTrack || !state.widget) return;
-  state.widget.getPosition((position) => { if (position > 5000) { state.widget.seekTo(0); return; } const previousIndex = Math.max(0, state.playerIndex - 1); playTrack(state.playerList[previousIndex], state.playerList, previousIndex); });
+  state.widget.getPosition((position) => {
+    if (position > 5000) { state.widget.seekTo(0); return; }
+    const previousIndex = Math.max(0, state.playerIndex - 1);
+    playTrack(state.playerList[previousIndex], state.playerList, previousIndex);
+  });
 }
 
 async function loadData() {
@@ -214,7 +260,13 @@ function finishGame() { clearInterval(state.game.timer); state.game.active = fal
 function startGame() { state.game = { active: true, score: 0, time: 30, timer: null }; $("#appGameScore").textContent = "0"; $("#appGameTime").textContent = "30"; $("#appGameStart").hidden = true; $("#appGameFinished").hidden = true; moveGameTarget(); state.game.timer = setInterval(() => { state.game.time -= 1; $("#appGameTime").textContent = state.game.time; if (state.game.time <= 0) finishGame(); }, 1000); }
 
 function bindEvents() {
-  $$("[data-route]").forEach((button) => button.addEventListener("click", () => setRoute(button.dataset.route)));
+  $$("[data-route]").forEach((button) => button.addEventListener("click", () => {
+    if (button.id === "musicNavButton" && state.currentTrack) {
+      setRoute(state.route === "player" ? "music" : "player");
+      return;
+    }
+    setRoute(button.dataset.route);
+  }));
   $("#openSocialButton").addEventListener("click", () => { window.location.href = "../social-app/"; });
   $("#moreSocialButton").addEventListener("click", () => { window.location.href = "../social-app/"; });
   $("#moreButton").addEventListener("click", () => { $("#moreSheet").hidden = false; });
@@ -225,13 +277,22 @@ function bindEvents() {
   $("#randomTrackButton").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index); });
   $("#startLabelRadio").addEventListener("click", startRadio);
   $("#refreshRadioQueue").addEventListener("click", loadRadioQueue);
-  $("#playerToggle").addEventListener("click", () => { if (!state.widget) { if (state.currentTrack) playTrack(state.currentTrack, state.playerList, state.playerIndex); return; } state.widget.isPaused((paused) => paused ? state.widget.play() : state.widget.pause()); });
+  $("#playerToggle").addEventListener("click", () => {
+    if (!state.widget) {
+      if (state.currentTrack && $("#soundcloudEngine").src) bindWidget();
+      return;
+    }
+    state.widget.isPaused((paused) => paused ? state.widget.play() : state.widget.pause());
+  });
   $("#playerNext").addEventListener("click", playNextTrack);
   $("#playerPrevious").addEventListener("click", playPreviousTrack);
   $("#playerVolume").value = state.volume;
-  $("#playerVolume").addEventListener("input", (event) => { state.volume = Number(event.target.value); localStorage.setItem("immigre-app-volume", String(state.volume)); if (state.widget) state.widget.setVolume(state.volume); });
-  $("#playerClose").addEventListener("click", () => { if (state.widget) state.widget.pause(); $("#soundcloudEngine").src = ""; $("#appPlayer").hidden = true; state.currentTrack = null; });
-  $("#playerArtButton").addEventListener("click", () => state.currentTrack?.srcUrl && window.open(state.currentTrack.srcUrl, "_blank", "noopener,noreferrer"));
+  $("#playerVolumeValue").textContent = state.volume;
+  $("#playerVolume").addEventListener("input", (event) => { state.volume = Number(event.target.value); $("#playerVolumeValue").textContent = state.volume; localStorage.setItem("immigre-app-volume", String(state.volume)); if (state.widget) state.widget.setVolume(state.volume); });
+  $("#playerProgressRange").addEventListener("input", (event) => { if (!state.widget) return; state.widget.getDuration((duration) => state.widget.seekTo((Number(event.target.value) / 100) * duration)); });
+  $("#playerClose").addEventListener("click", () => setRoute("music"));
+  $("#playerBrowseMusic").addEventListener("click", () => setRoute("music"));
+  $("#playerBrowseMusicSecondary").addEventListener("click", () => setRoute("music"));
   $("#clearCartButton").addEventListener("click", () => { state.cart = []; saveCart(); renderCart(); });
   $("#fakeCheckoutButton").addEventListener("click", () => toast("Commande fictive : aucun paiement ne sera effectué."));
   $("#appGameStartButton").addEventListener("click", startGame); $("#appGameRestart").addEventListener("click", startGame);

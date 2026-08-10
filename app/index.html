@@ -80,6 +80,19 @@
           <div id="musicAlbumsView" hidden><div class="album-grid" id="appAlbumGrid"></div></div>
         </section>
 
+        <section class="app-view player-view" id="view-player" data-view="player">
+          <div class="player-screen-bg" id="playerScreenBg"></div>
+          <div class="full-player">
+            <div class="full-player-top"><button class="player-top-button" id="playerClose" type="button" aria-label="Revenir à la musique">⌄</button><span>LECTEUR</span><button class="player-top-button" id="playerBrowseMusic" type="button" aria-label="Parcourir les titres">☷</button></div>
+            <button class="full-player-art" id="playerArtButton" type="button" aria-label="Pochette du titre"><img id="playerArtwork" src="../assets/logos/immigre-production-logo-poster.png" alt="" /></button>
+            <div class="full-player-copy"><small id="playerAccount">Immigré Production</small><h1 id="playerTitle">Aucune musique</h1><p id="playerState">Prêt à écouter</p></div>
+            <div class="full-player-progress"><input id="playerProgressRange" type="range" min="0" max="100" value="0" aria-label="Position dans le titre" /><div><span id="playerElapsed">0:00</span><span id="playerDuration">--:--</span></div></div>
+            <div class="full-player-controls"><button type="button" id="playerPrevious" aria-label="Titre précédent">⏮</button><button class="player-play" type="button" id="playerToggle" aria-label="Lire">▶</button><button type="button" id="playerNext" aria-label="Titre suivant">⏭</button></div>
+            <div class="full-player-tools"><span>VOLUME</span><input class="full-player-volume" id="playerVolume" type="range" min="0" max="100" value="72" aria-label="Volume" /><span id="playerVolumeValue">72</span></div>
+            <button class="browse-music-button" id="playerBrowseMusicSecondary" type="button">Parcourir tous les titres <span>→</span></button>
+          </div>
+        </section>
+
         <section class="app-view" id="view-radio" data-view="radio">
           <div class="view-intro radio-intro"><div><span class="section-label">EN DIRECT</span><h1>Radio</h1><p>Deux façons de laisser Immigré Production choisir la suite.</p></div><span class="radio-status"><i></i> En ligne</span></div>
           <div class="radio-stations">
@@ -115,14 +128,13 @@
 
       <nav class="app-bottom-nav" aria-label="Navigation de l'application">
         <button type="button" class="bottom-nav-button is-active" data-route="home"><span>⌂</span><small>Accueil</small></button>
-        <button type="button" class="bottom-nav-button" data-route="music"><span>♫</span><small>Musique</small></button>
-        <button type="button" class="bottom-nav-button" data-route="radio"><span>◉</span><small>Radio</small></button>
+        <button type="button" class="bottom-nav-button" id="musicNavButton" data-route="music"><span>♫</span><small>Musique</small></button>
+        <button type="button" class="bottom-nav-button" data-route="clips"><span>▻</span><small>Klips</small></button>
         <button type="button" class="bottom-nav-button" id="moreButton"><span>＋</span><small>Plus</small></button>
       </nav>
 
-      <div class="more-sheet" id="moreSheet" hidden><div class="sheet-backdrop" id="sheetBackdrop"></div><section class="sheet-content" role="dialog" aria-modal="true" aria-labelledby="moreTitle"><div class="sheet-handle"></div><div class="sheet-heading"><div><span class="section-label">EXPLORER</span><h2 id="moreTitle">Le reste de l'app</h2></div><button class="icon-button" id="closeMoreButton" type="button" aria-label="Fermer">×</button></div><div class="more-grid"><button type="button" data-route="clips"><span>▻</span><strong>Klips</strong><small>Regarder les vidéos</small></button><button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Les objets fictifs</small></button><button type="button" data-route="game"><span>✦</span><strong>Mini-jeu</strong><small>Al Marj Target</small></button><button type="button" data-route="cart"><span>🛒</span><strong>Panier</strong><small>Ta sélection</small></button><button type="button" id="moreSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small></button></div></section></div>
+      <div class="more-sheet" id="moreSheet" hidden><div class="sheet-backdrop" id="sheetBackdrop"></div><section class="sheet-content" role="dialog" aria-modal="true" aria-labelledby="moreTitle"><div class="sheet-handle"></div><div class="sheet-heading"><div><span class="section-label">EXPLORER</span><h2 id="moreTitle">Le reste de l'app</h2></div><button class="icon-button" id="closeMoreButton" type="button" aria-label="Fermer">×</button></div><div class="more-grid"><button type="button" data-route="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Les objets fictifs</small></button><button type="button" data-route="game"><span>✦</span><strong>Mini-jeu</strong><small>Al Marj Target</small></button><button type="button" data-route="cart"><span>🛒</span><strong>Panier</strong><small>Ta sélection</small></button><button type="button" id="moreSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small></button></div></section></div>
 
-      <aside class="app-player" id="appPlayer" aria-label="Lecteur audio" hidden><div class="player-progress"><span id="playerProgressBar"></span></div><div class="player-main"><button class="player-art-button" id="playerArtButton" type="button" aria-label="Ouvrir la musique"><img id="playerArtwork" src="../assets/logos/immigre-production-logo-poster.png" alt="" /></button><div class="player-info"><small id="playerAccount">Immigré Production</small><strong id="playerTitle">Aucune musique</strong><span id="playerState">Prêt à écouter</span></div><div class="player-controls"><button type="button" id="playerPrevious" aria-label="Titre précédent">⏮</button><button class="player-play" type="button" id="playerToggle" aria-label="Lire">▶</button><button type="button" id="playerNext" aria-label="Titre suivant">⏭</button></div><label class="player-volume" aria-label="Volume"><span>⌁</span><input id="playerVolume" type="range" min="0" max="100" value="72" /></label><button class="player-close" type="button" id="playerClose" aria-label="Fermer le lecteur">×</button></div></aside>
       <iframe class="soundcloud-engine" id="soundcloudEngine" title="Lecteur audio" allow="autoplay" loading="eager"></iframe>
       <div class="app-toast" id="appToast" role="status" aria-live="polite"></div>
     </div>
