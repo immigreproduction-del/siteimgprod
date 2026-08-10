@@ -25,6 +25,15 @@ function artworkUrl(url) {
   return String(url || "").replace("-large.", "-t500x500.");
 }
 
+function progressiveStreamUrl(track, clientId) {
+  const transcodings = Array.isArray(track.media?.transcodings) ? track.media.transcodings : [];
+  const progressive = transcodings.find((item) => item.format?.protocol === "progressive" && item.format?.mime_type === "audio/mpeg")
+    || transcodings.find((item) => item.format?.protocol === "progressive");
+  if (!progressive?.url) return null;
+  const separator = progressive.url.includes("?") ? "&" : "?";
+  return `${progressive.url}${separator}client_id=${encodeURIComponent(clientId)}`;
+}
+
 function hydrationFromHtml(html) {
   const match = html.match(/window\.__sc_hydration\s*=\s*(\[.*?\]);<\/script>/s);
   if (!match) {
@@ -83,6 +92,7 @@ async function fetchAccountTracks(account) {
     plays: Number(track.playback_count || 0),
     artwork: artworkUrl(track.artwork_url || track.user?.avatar_url),
     srcUrl: track.permalink_url,
+    streamUrl: progressiveStreamUrl(track, clientId),
     src: playerUrl(track.permalink_url),
   }));
 }
@@ -104,7 +114,8 @@ export async function onRequestGet({ request, env }) {
   const cached = env.PRODUCTS_KV ? await env.PRODUCTS_KV.get(TRACKS_KEY, "json") : null;
   const cacheAge = cached?.updatedAt ? (Date.now() - Date.parse(cached.updatedAt)) / 1000 : Number.POSITIVE_INFINITY;
 
-  if (cached?.tracks?.length && !forceRefresh && cacheAge < CACHE_TTL) {
+  const cachedHasNativeStreams = cached?.tracks?.some((track) => Object.prototype.hasOwnProperty.call(track, "streamUrl"));
+  if (cached?.tracks?.length && cachedHasNativeStreams && !forceRefresh && cacheAge < CACHE_TTL) {
     return json({ ...cached, source: "cache" });
   }
 

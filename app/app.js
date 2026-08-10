@@ -43,6 +43,7 @@ const state = {
   widget: null,
   widgetReady: false,
   isPlaying: false,
+  nativeAudio: false,
   volume: Number(localStorage.getItem("immigre-app-volume") || 72),
   cart: JSON.parse(localStorage.getItem("immigre-app-cart") || "[]"),
   game: { active: false, score: 0, time: 30, timer: null },
@@ -55,6 +56,8 @@ const formatDate = (value) => new Intl.DateTimeFormat("fr-FR", { day: "2-digit",
 const formatPrice = (value) => String(value || "0,00 EUR");
 const trackPlayerUrl = (url) => `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ff6843&auto_play=true&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false`;
 const compatibleVideoUrl = (url) => String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/");
+const clipPosterUrl = (url) => compatibleVideoUrl(url).replace(".mp4", ".jpg").replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto");
+const assetUrl = (value) => { const source = String(value || ""); if (/^(?:https?:|data:|\/)/i.test(source)) return source; return source.startsWith("assets/") ? `../${source}` : source; };
 
 function toast(message) {
   const element = $("#appToast");
@@ -118,11 +121,11 @@ function renderAlbums() {
 }
 
 function renderClips() {
-  $("#appClipGrid").innerHTML = clips.map((clip, index) => `<article class="app-clip-card"><video controls playsinline webkit-playsinline preload="metadata" ${index > 1 ? "loading=lazy" : ""}><source src="${compatibleVideoUrl(clip.src)}" type="video/mp4" /></video><div class="clip-card-copy"><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div><span>${escapeHtml(clip.creator)}</span></div></article>`).join("");
+  $("#appClipGrid").innerHTML = clips.map((clip) => `<article class="app-clip-card"><video controls playsinline webkit-playsinline preload="metadata" poster="${clipPosterUrl(clip.src)}"><source src="${compatibleVideoUrl(clip.src)}" type="video/mp4" /></video><div class="clip-card-copy"><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div><span>${escapeHtml(clip.creator)}</span></div></article>`).join("");
 }
 
 function renderStore() {
-  $("#appStoreGrid").innerHTML = state.products.map((product, index) => `<article class="store-card"><img loading="lazy" decoding="async" src="${escapeHtml(product.image || "../assets/logos/immigre-production-logo-poster.png")}" alt="${escapeHtml(product.name)}" /><div class="store-card-copy"><small>${escapeHtml(product.kind || "Merch")}</small><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(product.description || "t-shirt immigré prod")}</span><span>${escapeHtml(product.price)}</span><button type="button" data-add-product="${index}">Ajouter au panier</button></div></article>`).join("");
+  $("#appStoreGrid").innerHTML = state.products.map((product, index) => `<article class="store-card"><img loading="lazy" decoding="async" src="${escapeHtml(assetUrl(product.image || "../assets/logos/immigre-production-logo-poster.png"))}" alt="${escapeHtml(product.name)}" /><div class="store-card-copy"><small>${escapeHtml(product.kind || "Merch")}</small><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(product.description || "t-shirt immigré prod")}</span><span>${escapeHtml(product.price)}</span><button type="button" data-add-product="${index}">Ajouter au panier</button></div></article>`).join("");
   $$("[data-add-product]").forEach((button) => button.addEventListener("click", () => addToCart(state.products[Number(button.dataset.addProduct)])));
   updateCartCount();
 }
@@ -133,7 +136,7 @@ function updateCartCount() { $("#storeCartCount").textContent = state.cart.lengt
 function productNumber(price) { return Number.parseFloat(String(price).replace("EUR", "").replace(",", ".").replace(/[^0-9.]/g, "")) || 0; }
 function renderCart() {
   const container = $("#appCartItems");
-  container.innerHTML = state.cart.length ? state.cart.map((product) => `<div class="cart-line"><img src="${escapeHtml(product.image)}" alt="" /><div><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.kind || "Merch")}</small></div><span>${escapeHtml(product.price)}</span><button type="button" data-remove-cart="${escapeHtml(product.cartId)}" aria-label="Retirer ${escapeHtml(product.name)}">×</button></div>`).join("") : `<div class="empty-state">Ton panier est vide pour le moment.</div>`;
+  container.innerHTML = state.cart.length ? state.cart.map((product) => `<div class="cart-line"><img src="${escapeHtml(assetUrl(product.image))}" alt="" /><div><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.kind || "Merch")}</small></div><span>${escapeHtml(product.price)}</span><button type="button" data-remove-cart="${escapeHtml(product.cartId)}" aria-label="Retirer ${escapeHtml(product.name)}">×</button></div>`).join("") : `<div class="empty-state">Ton panier est vide pour le moment.</div>`;
   const total = state.cart.reduce((sum, product) => sum + productNumber(product.price), 0);
   $("#appCartTotal").textContent = `${total.toFixed(2).replace(".", ",")} EUR`;
   $$("[data-remove-cart]").forEach((button) => button.addEventListener("click", () => { state.cart = state.cart.filter((product) => product.cartId !== button.dataset.removeCart); saveCart(); renderCart(); }));
@@ -169,6 +172,25 @@ function setPlayerProgress(currentPosition, duration) {
   $("#playerDuration").textContent = total ? formatTime(total) : "--:--";
 }
 
+function bindNativeAudio() {
+  const audio = $("#audioEngine");
+  audio.addEventListener("loadedmetadata", () => { state.widgetReady = true; setPlayerProgress(0, audio.duration * 1000); updatePlayerUi(); });
+  audio.addEventListener("play", () => { state.widgetReady = true; state.isPlaying = true; $("#playerState").textContent = "Lecture en cours"; $("#playerToggle").textContent = "Ⅱ"; });
+  audio.addEventListener("pause", () => { state.isPlaying = false; $("#playerState").textContent = "En pause"; $("#playerToggle").textContent = "▶"; });
+  audio.addEventListener("timeupdate", () => setPlayerProgress(audio.currentTime * 1000, audio.duration * 1000));
+  audio.addEventListener("ended", playNextTrack);
+  audio.addEventListener("error", () => {
+    if (!state.currentTrack?.srcUrl || !state.nativeAudio) return;
+    state.nativeAudio = false;
+    state.widgetReady = false;
+    state.isPlaying = false;
+    toast("Le flux natif est indisponible, lecteur de secours activé");
+    const engine = $("#soundcloudEngine");
+    engine.onload = bindWidget;
+    engine.src = trackPlayerUrl(state.currentTrack.srcUrl);
+  });
+}
+
 function bindWidget() {
   if (!window.SC || !window.SC.Widget || !$("#soundcloudEngine").src || state.widget) return;
   const widget = window.SC.Widget($("#soundcloudEngine"));
@@ -194,9 +216,23 @@ function playTrack(track, list = state.tracks, index = list.indexOf(track)) {
   state.widget = null;
   state.widgetReady = false;
   state.isPlaying = false;
+  state.nativeAudio = Boolean(track.streamUrl);
   setRoute("player");
   updatePlayerUi();
+  const audio = $("#audioEngine");
   const engine = $("#soundcloudEngine");
+  if (track.streamUrl) {
+    engine.src = "";
+    audio.pause();
+    audio.src = track.streamUrl;
+    audio.volume = state.volume / 100;
+    audio.load();
+    audio.play().catch(() => { $("#playerState").textContent = "Appuie sur lecture"; });
+    return;
+  }
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
   engine.onload = bindWidget;
   engine.src = trackPlayerUrl(track.srcUrl);
 }
@@ -209,7 +245,15 @@ function playNextTrack() {
 }
 
 function playPreviousTrack() {
-  if (!state.currentTrack || !state.widget) return;
+  if (!state.currentTrack) return;
+  const audio = $("#audioEngine");
+  if (state.nativeAudio) {
+    if (audio.currentTime > 5) { audio.currentTime = 0; return; }
+    const previousIndex = Math.max(0, state.playerIndex - 1);
+    playTrack(state.playerList[previousIndex], state.playerList, previousIndex);
+    return;
+  }
+  if (!state.widget) return;
   state.widget.getPosition((position) => {
     if (position > 5000) { state.widget.seekTo(0); return; }
     const previousIndex = Math.max(0, state.playerIndex - 1);
@@ -257,7 +301,15 @@ function moveGameTarget() {
   stage.dataset.target = "ready";
 }
 function finishGame() { clearInterval(state.game.timer); state.game.active = false; $("#appGameTarget").hidden = true; $("#appGameFinished").hidden = false; $("#appGameFinalScore").textContent = state.game.score; }
-function startGame() { state.game = { active: true, score: 0, time: 30, timer: null }; $("#appGameScore").textContent = "0"; $("#appGameTime").textContent = "30"; $("#appGameStart").hidden = true; $("#appGameFinished").hidden = true; moveGameTarget(); state.game.timer = setInterval(() => { state.game.time -= 1; $("#appGameTime").textContent = state.game.time; if (state.game.time <= 0) finishGame(); }, 1000); }
+function playGameSound(id) { const audio = $(id); if (!audio) return; audio.currentTime = 0; audio.play().catch(() => {}); }
+function startGame() { state.game = { active: true, score: 0, time: 30, timer: null }; $("#appGameScore").textContent = "0"; $("#appGameTime").textContent = "30"; $("#appGameStart").hidden = true; $("#appGameFinished").hidden = true; playGameSound("#gameStartAudio"); moveGameTarget(); state.game.timer = setInterval(() => { state.game.time -= 1; $("#appGameTime").textContent = state.game.time; if (state.game.time <= 0) finishGame(); }, 1000); }
+
+function closePlayerView() {
+  const view = $("#view-player");
+  const player = $(".full-player", view);
+  view.classList.add("is-closing");
+  setTimeout(() => { view.classList.remove("is-closing", "is-swiping"); player.style.transform = ""; setRoute("music"); }, 280);
+}
 
 function bindEvents() {
   $$("[data-route]").forEach((button) => button.addEventListener("click", () => {
@@ -278,6 +330,12 @@ function bindEvents() {
   $("#startLabelRadio").addEventListener("click", startRadio);
   $("#refreshRadioQueue").addEventListener("click", loadRadioQueue);
   $("#playerToggle").addEventListener("click", () => {
+    if (state.nativeAudio) {
+      const audio = $("#audioEngine");
+      const playback = audio.paused ? audio.play() : Promise.resolve(audio.pause());
+      playback?.catch?.(() => { $("#playerState").textContent = "Appuie sur lecture"; });
+      return;
+    }
     if (!state.widget) {
       if (state.currentTrack && $("#soundcloudEngine").src) bindWidget();
       return;
@@ -288,16 +346,44 @@ function bindEvents() {
   $("#playerPrevious").addEventListener("click", playPreviousTrack);
   $("#playerVolume").value = state.volume;
   $("#playerVolumeValue").textContent = state.volume;
-  $("#playerVolume").addEventListener("input", (event) => { state.volume = Number(event.target.value); $("#playerVolumeValue").textContent = state.volume; localStorage.setItem("immigre-app-volume", String(state.volume)); if (state.widget) state.widget.setVolume(state.volume); });
-  $("#playerProgressRange").addEventListener("input", (event) => { if (!state.widget) return; state.widget.getDuration((duration) => state.widget.seekTo((Number(event.target.value) / 100) * duration)); });
-  $("#playerClose").addEventListener("click", () => setRoute("music"));
+  $("#playerVolume").addEventListener("input", (event) => { state.volume = Number(event.target.value); $("#playerVolumeValue").textContent = state.volume; localStorage.setItem("immigre-app-volume", String(state.volume)); $("#audioEngine").volume = state.volume / 100; if (state.widget) state.widget.setVolume(state.volume); });
+  $("#playerProgressRange").addEventListener("input", (event) => {
+    if (state.nativeAudio) {
+      const audio = $("#audioEngine");
+      if (Number.isFinite(audio.duration)) audio.currentTime = (Number(event.target.value) / 100) * audio.duration;
+      return;
+    }
+    if (state.widget) state.widget.getDuration((duration) => state.widget.seekTo((Number(event.target.value) / 100) * duration));
+  });
+  $("#playerClose").addEventListener("click", closePlayerView);
   $("#playerBrowseMusic").addEventListener("click", () => setRoute("music"));
   $("#playerBrowseMusicSecondary").addEventListener("click", () => setRoute("music"));
+  $("#playerNightMode").addEventListener("click", () => {
+    const active = document.body.classList.toggle("player-night");
+    $("#playerNightMode").setAttribute("aria-pressed", String(active));
+  });
   $("#clearCartButton").addEventListener("click", () => { state.cart = []; saveCart(); renderCart(); });
   $("#fakeCheckoutButton").addEventListener("click", () => toast("Commande fictive : aucun paiement ne sera effectué."));
   $("#appGameStartButton").addEventListener("click", startGame); $("#appGameRestart").addEventListener("click", startGame);
-  $("#appGameTarget").addEventListener("click", (event) => { event.stopPropagation(); if (!state.game.active) return; state.game.score += 1; $("#appGameScore").textContent = state.game.score; moveGameTarget(); });
+  $("#appGameTarget").addEventListener("click", (event) => { event.stopPropagation(); if (!state.game.active) return; state.game.score += 1; $("#appGameScore").textContent = state.game.score; playGameSound("#gameHitAudio"); moveGameTarget(); });
   $("#appGameStage").addEventListener("click", (event) => { if (!state.game.active || event.target.closest("button")) return; state.game.score = Math.max(0, state.game.score - 1); $("#appGameScore").textContent = state.game.score; });
+  bindNativeAudio();
+  let playerTouchStart = 0;
+  let playerTouchCurrent = 0;
+  const playerView = $("#view-player");
+  playerView.addEventListener("touchstart", (event) => { if (event.target.closest("button, input")) { playerTouchStart = null; return; } playerTouchStart = event.touches[0]?.clientY || 0; playerTouchCurrent = playerTouchStart; }, { passive: true });
+  playerView.addEventListener("touchmove", (event) => {
+    if (playerTouchStart === null) return;
+    playerTouchCurrent = event.touches[0]?.clientY || playerTouchStart;
+    if (playerTouchStart === null) return;
+    const distance = playerTouchCurrent - playerTouchStart;
+    if (distance > 0) { playerView.classList.add("is-swiping"); $(".full-player", playerView).style.transform = `translateY(${Math.min(distance, window.innerHeight)}px)`; }
+  }, { passive: true });
+  playerView.addEventListener("touchend", () => {
+    const distance = playerTouchCurrent - playerTouchStart;
+    if (distance > 90) closePlayerView();
+    else { playerView.classList.remove("is-swiping"); $(".full-player", playerView).style.transform = ""; }
+  }, { passive: true });
   $("#appThemeToggle").addEventListener("click", () => { document.documentElement.classList.toggle("light-app"); });
   window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); deferredInstallPrompt = event; $("#installButton").hidden = false; });
   $("#installButton").addEventListener("click", async () => { if (!deferredInstallPrompt) return toast("Dans Safari, ajoute l'app depuis le menu Partager."); deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; $("#installButton").hidden = true; });
