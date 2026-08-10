@@ -49,7 +49,7 @@
     volume: clamp(Number(localStorage.getItem("immigre-app-volume") || 72), 0, 100),
     muted: localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
-    playRequested: false, switching: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
+    playRequested: false, switching: false, miniDismissed: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
   };
 
@@ -324,8 +324,8 @@
     const track = state.currentTrack;
     if (!track) return;
     const artwork = track.artwork || fallbackArtwork;
-    $("#hubMiniPlayer").hidden = false;
-    document.body.classList.add("hub-has-player");
+    $("#hubMiniPlayer").hidden = state.miniDismissed;
+    document.body.classList.toggle("hub-has-player", !state.miniDismissed);
     $("#hubMiniArtwork").src = artwork; $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerArtwork").src = artwork; $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerBackground").style.backgroundImage = `url("${artwork}")`;
@@ -378,7 +378,7 @@
     if (!track?.srcUrl) return;
     const direction = options.direction || "next";
     if (state.currentTrack) animateTrackChange(direction);
-    state.switching = true; state.token += 1; state.currentTrack = track; state.contextList = list.length ? [...list] : [track]; state.contextIndex = index >= 0 ? index : Math.max(0, state.contextList.findIndex((item) => item.id === track.id));
+    state.miniDismissed = false; state.switching = true; state.token += 1; state.currentTrack = track; state.contextList = list.length ? [...list] : [track]; state.contextIndex = index >= 0 ? index : Math.max(0, state.contextList.findIndex((item) => item.id === track.id));
     if (state.shuffle && !options.historyNavigation) recordShuffleTrack(track);
     state.playRequested = true; state.isPlaying = false;
     setProgress(0, 0);
@@ -624,7 +624,7 @@
     $("#hubRadioRefresh").addEventListener("click", loadRadioQueue);
     $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
     $("#hubContactForm").addEventListener("submit", submitContact);
-    $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext());
+    $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; $("#hubMiniPlayer").hidden = true; document.body.classList.remove("hub-has-player"); });
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious);
     $("#hubShuffle").addEventListener("click", () => { state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); updatePlayerUi(); });
     $("#hubRepeat").addEventListener("click", () => { state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });
