@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://w.soundcloud.com" />
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="app.css?v=3" />
   </head>
   <body>
     <div class="app-shell">
@@ -118,7 +118,7 @@
           <div class="view-intro game-intro"><div><span class="section-label">MINI-JEU</span><h1>Al Marj Target</h1><p>Mini-jeu en pause pour le moment. Il reviendra dans une prochaine mise à jour.</p></div><span class="game-badge">EN PAUSE</span></div>
           <div class="game-app-stage" id="appGameStage">
             <img class="game-map" src="../assets/minigame/al-marj.jpg" alt="Carte Al Marj" />
-            <div class="game-overlay"><div class="game-hud"><span>Score <b id="appGameScore">0</b></span><span>Temps <b id="appGameTime">30</b></span></div><div class="game-start-panel" id="appGameStart"><span class="game-kicker">PRÊT ?</span><h2>Al Marj Target</h2><p>Touche les visages, évite les clics à côté.</p><button class="action-button action-primary" id="appGameStartButton" type="button">Lancer la partie</button></div><button class="game-target" id="appGameTarget" type="button" hidden><img src="../assets/minigame/target-face.png" alt="Cible" /></button><div class="game-finished" id="appGameFinished" hidden><strong id="appGameFinalScore">0</strong><span>points</span><button class="action-button action-primary" id="appGameRestart" type="button">Rejouer</button></div></div>
+            <div class="game-overlay"><div class="game-hud"><span>Score <b id="appGameScore">0</b></span><span>Temps <b id="appGameTime">30</b></span></div><div class="game-start-panel" id="appGameStart"><span class="game-kicker">PRÊT ?</span><h2>Al Marj Target</h2><p>Touche les visages, évite les clics à côté.</p><button class="action-button action-primary" id="appGameStartButton" type="button">Lancer la partie</button></div><button class="game-target" id="appGameTarget" type="button" aria-label="Toucher la cible" hidden><img src="../assets/minigame/target-face.png" alt="Cible" /></button><div class="game-finished" id="appGameFinished" hidden><strong id="appGameFinalScore">0</strong><span>points</span><button class="action-button action-primary" id="appGameRestart" type="button">Rejouer</button></div></div>
           </div>
         </section>
 
@@ -144,6 +144,6 @@
       <div class="app-toast" id="appToast" role="status" aria-live="polite"></div>
     </div>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="app.js" defer></script>
+    <script src="app.js?v=3" defer></script>
   </body>
 </html>

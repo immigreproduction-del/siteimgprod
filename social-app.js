@@ -1351,10 +1351,10 @@
   }
 
   async function refreshAfterResume() {
-    if (!state.user || document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") return;
     await Promise.allSettled([
       loadFeed({ silent: true }),
-      loadNotifications(),
+      state.user ? loadNotifications() : Promise.resolve(),
       loadDailyVoteData(),
     ]);
   }
@@ -1370,11 +1370,8 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || state.appReloading) return;
       state.appReloading = true;
-      if (document.visibilityState === "visible") {
-        window.location.reload();
-      } else {
-        sessionStorage.setItem("immigre-social-update-pending", "1");
-      }
+      showToast("Mise à jour prête. Elle sera appliquée au prochain lancement.");
+      refreshAfterResume();
     });
 
     const check = async () => {
@@ -1383,10 +1380,6 @@
         await registration.update();
       } catch {
         // Le navigateur réessaiera lors du prochain retour au premier plan.
-      }
-      if (document.visibilityState === "visible" && sessionStorage.getItem("immigre-social-update-pending") === "1") {
-        sessionStorage.removeItem("immigre-social-update-pending");
-        window.location.reload();
       }
     };
 
@@ -1473,7 +1466,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=11", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=12", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1669,9 +1662,11 @@
       const postId = new URLSearchParams(window.location.search).get("post");
       if (postId) setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
     });
-    state.notificationTimer = setInterval(() => { if (state.user) loadNotifications({ notify: true }); }, 45_000);
+    state.notificationTimer = setInterval(() => {
+      if (state.user && document.visibilityState === "visible") loadNotifications({ notify: true });
+    }, 45_000);
     state.feedTimer = setInterval(() => {
-      if (state.user && document.visibilityState === "visible") loadFeed({ silent: true });
+      if (document.visibilityState === "visible") loadFeed({ silent: true });
     }, 60_000);
   }
 

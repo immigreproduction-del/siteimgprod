@@ -1255,6 +1255,17 @@ function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDuratio
   if (globalPlayerDuration) {
     globalPlayerDuration.textContent = formatMediaTime(globalPlayerDurationSeconds);
   }
+  if (navigator.mediaSession?.setPositionState && globalPlayerDurationSeconds > 0) {
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: globalPlayerDurationSeconds,
+        playbackRate: 1,
+        position: Math.max(0, Math.min(Number(position) || 0, globalPlayerDurationSeconds)),
+      });
+    } catch {
+      // Le suivi sur l'écran verrouillé reste optionnel selon le navigateur.
+    }
+  }
 }
 
 function updateGlobalPlayerProgressFromWidget(position, duration) {
@@ -4784,6 +4795,7 @@ function normalizeDynamicTrack(track) {
 
 const BROWSER_TRACKS_CACHE_KEY = "immigre-tracks-browser-cache-v1";
 const BROWSER_TRACKS_CACHE_MAX_AGE = 1000 * 60 * 60 * 24 * 30;
+let lastDynamicTrackSyncAt = 0;
 
 function hydrateTracksFromBrowserCache() {
   try {
@@ -4859,6 +4871,7 @@ async function loadDynamicTracks({ forceRefresh = false } = {}) {
       tracks = data.tracks.map(normalizeDynamicTrack);
       persistTracksInBrowserCache(tracks, data.updatedAt);
       rerenderMusicSurface();
+      lastDynamicTrackSyncAt = Date.now();
     }
   } catch (error) {
     console.warn("Impossible de charger les titres dynamiques SoundCloud.", error);
@@ -5807,6 +5820,9 @@ window.setInterval(() => {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && communityUser) {
     void loadSocialNotifications({ notify: true });
+  }
+  if (document.visibilityState === "visible" && Date.now() - lastDynamicTrackSyncAt > 300_000) {
+    void loadDynamicTracks();
   }
 });
 socialMediaFile?.addEventListener("change", () => uploadSocialMediaFile(socialMediaFile.files?.[0]));
@@ -6757,7 +6773,7 @@ setTheme(localStorage.getItem("immigre-theme") || "dark");
 setNightMode(localStorage.getItem("immigre-night-mode") === "true");
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/site-sw.js?v=1", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=2", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 if (sessionStorage.getItem("immigre-admin") === "true") {

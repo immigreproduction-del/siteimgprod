@@ -2142,3 +2142,37 @@ html.app-reduced-motion *::after {
   .app-guest-banner { margin-right: 8px; margin-left: 8px; }
   .app-guest-banner .app-button-small { padding: 0 9px; }
 }
+
+button {
+  touch-action: manipulation;
+}
+
+.app-loading {
+  position: relative;
+  min-height: 220px;
+  overflow: hidden;
+  color: transparent;
+}
+
+.app-loading::before,
+.app-loading::after {
+  position: absolute;
+  right: 18px;
+  left: 18px;
+  content: "";
+  border-radius: 14px;
+  background: linear-gradient(100deg, var(--app-surface) 20%, var(--app-surface-2) 42%, var(--app-surface) 64%);
+  background-size: 240% 100%;
+  animation: app-skeleton-shimmer 1.25s linear infinite;
+}
+
+.app-loading::before { top: 24px; height: 78px; }
+.app-loading::after { top: 116px; height: 88px; }
+
+@media (hover: none) {
+  .app-action:active,
+  .app-icon-button:active,
+  .app-bottom-nav button:active {
+    transform: scale(0.94);
+  }
+}

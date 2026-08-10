@@ -8404,3 +8404,111 @@ html.is-ios .global-player-queue {
     justify-content: space-between;
   }
 }
+
+/* Final responsive pass: keep the dense header readable without hiding navigation. */
+button,
+a,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+.button,
+.nav-link,
+.social-link {
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+
+@media (min-width: 981px) and (max-width: 1480px) {
+  .site-header {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 8px 18px;
+    min-height: 0;
+    padding: 10px 22px 8px;
+  }
+
+  .brand { grid-column: 1; grid-row: 1; }
+  .account-nav-link { grid-column: 2; grid-row: 1; }
+  .social-links { grid-column: 3; grid-row: 1; }
+
+  .main-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    justify-content: center;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .main-nav::-webkit-scrollbar { display: none; }
+}
+
+@media (max-width: 980px) {
+  .site-header {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 14px 9px;
+  }
+
+  .brand { grid-column: 1; grid-row: 1; }
+  .account-nav-link { grid-column: 2; grid-row: 1; justify-self: end; }
+
+  .main-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-height: 42px;
+    padding: 2px 0;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+  }
+
+  .main-nav button {
+    flex: 0 0 auto;
+    scroll-snap-align: center;
+  }
+
+  .social-links {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    min-height: 38px;
+    justify-content: center;
+    flex-wrap: nowrap;
+  }
+}
+
+@media (max-width: 620px) {
+  .social-platform {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .soundcloud-accounts {
+    display: flex;
+    gap: 4px;
+  }
+
+  .site-header .theme-toggle {
+    min-height: 36px;
+    padding: 0 10px;
+  }
+
+  .main-nav button {
+    min-height: 38px;
+    padding: 0 12px;
+  }
+}

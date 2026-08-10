@@ -1,5 +1,7 @@
-const CACHE_NAME = "immigre-social-v11";
-const IMAGE_CACHE = "immigre-social-images-v1";
+const CACHE_NAME = "immigre-social-v12";
+const IMAGE_CACHE = "immigre-social-images-v2";
+const CACHE_PREFIX = "immigre-social-";
+const MAX_IMAGE_ENTRIES = 140;
 const IMAGE_HOSTS = new Set(["i1.sndcdn.com", "res.cloudinary.com"]);
 const APP_SHELL = [
   "/social-app/",
@@ -14,9 +16,11 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     for (const asset of APP_SHELL) {
-      const response = await fetch(asset, { cache: "no-store" });
-      if (response.ok && !response.redirected) {
-        await cache.put(asset, response);
+      try {
+        const response = await fetch(asset, { cache: "no-store" });
+        if (response.ok && !response.redirected) await cache.put(asset, response);
+      } catch {
+        // L'app reste installable même si une ressource est momentanément indisponible.
       }
     }
     await self.skipWaiting();
@@ -24,21 +28,37 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => ![CACHE_NAME, IMAGE_CACHE].includes(key)).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter((key) => key.startsWith(CACHE_PREFIX))
+      .filter((key) => ![CACHE_NAME, IMAGE_CACHE].includes(key))
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
-async function cacheImage(request) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok || response.type === "opaque") {
-    const cache = await caches.open(IMAGE_CACHE);
-    await cache.put(request, response.clone());
+async function trimImageCache() {
+  const cache = await caches.open(IMAGE_CACHE);
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_IMAGE_ENTRIES)).map((key) => cache.delete(key)));
+}
+
+async function cacheImage(request, event = null) {
+  const cache = await caches.open(IMAGE_CACHE);
+  const cached = await cache.match(request);
+  const network = fetch(request).then(async (response) => {
+    if (response.ok || response.type === "opaque") {
+      await cache.put(request, response.clone());
+      await trimImageCache();
+    }
+    return response;
+  }).catch(() => null);
+  if (cached) {
+    event?.waitUntil(network);
+    return cached;
   }
-  return response;
+  return (await network) || Response.error();
 }
 
 self.addEventListener("push", (event) => {
@@ -66,7 +86,7 @@ self.addEventListener("notificationclick", (event) => {
     const existing = clients.find((client) => client.url.startsWith(self.location.origin + "/social-app"));
     if (existing) {
       await existing.focus();
-      if ("navigate" in existing) await existing.navigate(target);
+      if ("navigate" in existing && existing.url !== target) await existing.navigate(target);
     } else {
       await self.clients.openWindow(target);
     }
@@ -74,33 +94,27 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== "GET") return;
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || request.headers.has("range")) return;
+
   if (url.origin !== self.location.origin) {
-    if (event.request.destination === "image" && IMAGE_HOSTS.has(url.hostname)) {
-      event.respondWith(cacheImage(event.request));
-    }
+    if (request.destination === "image" && IMAGE_HOSTS.has(url.hostname)) event.respondWith(cacheImage(request, event));
     return;
   }
-  if (url.pathname.startsWith("/api/")) return;
-  event.respondWith(
-    (async () => {
-      let response;
-      try {
-        response = await fetch(event.request, { cache: "no-store" });
-      } catch {
-        const cached = await caches.match(event.request);
-        if (cached) return cached;
-        throw new Error("Ressource indisponible");
-      }
-      if (response.redirected) {
-        response = await fetch(response.url, { cache: "no-store" });
-      }
+  if (url.pathname.startsWith("/api/") || ["audio", "video"].includes(request.destination)) return;
+
+  event.respondWith((async () => {
+    try {
+      let response = await fetch(request, { cache: "no-store" });
+      if (response.redirected) response = await fetch(response.url, { cache: "no-store" });
       if (response.ok && !response.redirected) {
         const copy = response.clone();
-        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
+        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
       }
       return response;
-    })().catch(async () => caches.match(event.request))
-  );
+    } catch {
+      return (await caches.match(request)) || (await caches.match("/social-app/")) || Response.error();
+    }
+  })());
 });
