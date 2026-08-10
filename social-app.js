@@ -1019,8 +1019,32 @@
     await loadProfile("", state.profileUsername);
   }
 
+  function dashboardLastSeen(value) {
+    const date = new Date(value);
+    if (!value || !Number.isFinite(date.getTime())) return "Jamais ouvert";
+    const label = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(date);
+    return Date.now() - date.getTime() < 5 * 60 * 1000 ? `Actif maintenant · ${label}` : `Dernière ouverture : ${label}`;
+  }
+
+  async function loadCommunityDashboard() {
+    const list = $("#appMemberList");
+    if (!list || !state.user) return;
+    list.innerHTML = `<div class="app-loading">Chargement des membres...</div>`;
+    try {
+      const data = await api(null, "?view=community-dashboard");
+      const members = Array.isArray(data.members) ? data.members : [];
+      list.innerHTML = members.length
+        ? members.map((member) => `<button type="button" class="app-member-row" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}"><span class="app-member-avatar">${avatarMarkup(member.avatarUrl, member.username)}</span><span class="app-member-copy"><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></span><span class="app-member-seen${member.lastSeenAt && Date.now() - new Date(member.lastSeenAt).getTime() < 5 * 60 * 1000 ? " is-online" : ""}">${escapeHtml(dashboardLastSeen(member.lastSeenAt))}</span></button>`).join("")
+        : `<div class="app-empty"><strong>Aucun membre pour le moment.</strong></div>`;
+    } catch (error) {
+      list.innerHTML = `<div class="app-empty"><strong>Tableau de bord indisponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
+    }
+  }
+
   async function loadProfile(userId = "", username = "") {
     const profileView = $("#appProfile");
+    const dashboard = $("#appCommunityDashboard");
+    if (dashboard) dashboard.hidden = true;
     profileView.innerHTML = `<div class="app-loading">Chargement du profil...</div>`;
     const targetId = String(userId || state.profileId || (!username && !state.profileUsername ? state.user?.id : "") || "").trim();
     const targetUsername = String(username || state.profileUsername || "").trim();
@@ -1035,7 +1059,9 @@
       const playlists = Array.isArray(data.playlists) ? data.playlists : [];
       const profilePosts = Array.isArray(data.posts) ? data.posts : [];
       const ownProfile = state.user?.id === profile.id;
+      if (dashboard) dashboard.hidden = !ownProfile;
       profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p>${ownProfile ? `<button class="app-button app-button-small app-profile-edit-button" type="button" id="appProfileEditButton">Modifier le profil</button>` : ""}<div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${profilePosts.length}</strong><span>posts visibles</span></div></div>${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
+      if (ownProfile) void loadCommunityDashboard();
       if (profilePosts.length) {
         const postsSection = document.createElement("section");
         postsSection.className = "app-profile-posts";
@@ -1043,6 +1069,7 @@
         profileView.querySelector(".app-profile-main")?.append(postsSection);
       }
     } catch (error) {
+      if (dashboard) dashboard.hidden = true;
       profileView.innerHTML = `<div class="app-empty"><strong>Profil introuvable.</strong><span>${escapeHtml(error.message)}</span></div>`;
     }
   }
@@ -1425,6 +1452,7 @@
     });
     $("#appDailyVoteClose").addEventListener("click", closeDailyVotePopup);
     $("#appProfileRefresh").addEventListener("click", () => loadProfile());
+    $("#appDashboardRefresh").addEventListener("click", loadCommunityDashboard);
     $("#appProfileEditForm").addEventListener("submit", submitProfileEdit);
     $("#appPasswordForm").addEventListener("submit", submitPasswordChange);
     $("#appCloseSessions").addEventListener("click", closeOtherSessions);

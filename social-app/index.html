@@ -63,6 +63,10 @@
             <button class="app-icon-button" type="button" id="appProfileRefresh" aria-label="Actualiser le profil">↻</button>
           </div>
           <div class="app-profile" id="appProfile"></div>
+          <section class="app-community-dashboard" id="appCommunityDashboard" hidden>
+            <div class="app-dashboard-heading"><div><p class="app-kicker">La kommu</p><h2>Tableau de bord</h2><small>Dernière activité de chaque membre.</small></div><button class="app-icon-button" type="button" id="appDashboardRefresh" aria-label="Actualiser le tableau de bord" title="Actualiser">↻</button></div>
+            <div class="app-member-list" id="appMemberList"></div>
+          </section>
           <form class="app-profile-edit" id="appProfileEditForm" hidden>
             <div class="app-sheet-heading"><div><p class="app-kicker">Ton profil</p><h2>Modifier</h2></div><button class="app-icon-button" type="button" id="appProfileEditClose" aria-label="Fermer">×</button></div>
             <label>Nom affiché<input id="appProfileDisplayName" type="text" maxlength="40" required /></label>

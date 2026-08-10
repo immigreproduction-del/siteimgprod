@@ -3,6 +3,7 @@ import { pushConfigured, pushPublicKey, sendPushToUser } from "./push.js";
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const PASSWORD_ITERATIONS = 100000;
+let userActivitySchemaReady = false;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -166,16 +167,34 @@ async function ensureCommentReactionSchema(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS community_comment_reactions_comment_idx ON community_comment_reactions(comment_id)").run();
 }
 
+async function ensureUserActivitySchema(db) {
+  if (userActivitySchemaReady) return;
+  try {
+    await db.prepare("ALTER TABLE community_users ADD COLUMN last_seen_at TEXT").run();
+  } catch (error) {
+    if (!/duplicate column|already exists/i.test(String(error?.message || error))) throw error;
+  }
+  userActivitySchemaReady = true;
+}
+
+async function touchUserSeen(db, userId) {
+  if (!userId) return;
+  await db.prepare("UPDATE community_users SET last_seen_at = ? WHERE id = ?")
+    .bind(new Date().toISOString(), userId)
+    .run();
+}
+
 async function currentUser(request, env) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token || !env.IMMIGRE_DB) {
     return null;
   }
 
+  await ensureUserActivitySchema(env.IMMIGRE_DB);
   const tokenHash = await digest(token);
   try {
     const result = await env.IMMIGRE_DB.prepare(`
-      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url, u.created_at
+      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url, u.created_at, u.last_seen_at
       FROM community_sessions s
       JOIN community_users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?
@@ -212,6 +231,7 @@ function userPayload(user) {
     bio: user.bio || "",
     avatarUrl: user.avatar_url || "",
     createdAt: user.created_at || "",
+    lastSeenAt: user.last_seen_at || "",
   } : null;
 }
 
@@ -694,8 +714,11 @@ export async function onRequestGet({ request, env }) {
     return databaseError;
   }
 
+  await ensureUserActivitySchema(env.IMMIGRE_DB);
+
   const view = new URL(request.url).searchParams.get("view") || "playlists";
   const user = await currentUser(request, env);
+  if (user) await touchUserSeen(env.IMMIGRE_DB, user.id);
   if (view === "session") {
     return json({ authenticated: Boolean(user), user: userPayload(user) });
   }
@@ -760,6 +783,22 @@ export async function onRequestGet({ request, env }) {
       username: member.username,
       displayName: member.display_name || member.username,
       avatarUrl: member.avatar_url || "",
+    })) });
+  }
+
+  if (view === "community-dashboard") {
+    const members = await env.IMMIGRE_DB.prepare(`
+      SELECT id, username, display_name, avatar_url, created_at, last_seen_at
+      FROM community_users
+      ORDER BY CASE WHEN last_seen_at IS NULL THEN 1 ELSE 0 END, last_seen_at DESC, username COLLATE NOCASE ASC
+    `).all();
+    return json({ members: (members.results || []).map((member) => ({
+      id: member.id,
+      username: member.username,
+      displayName: member.display_name || member.username,
+      avatarUrl: member.avatar_url || "",
+      createdAt: member.created_at,
+      lastSeenAt: member.last_seen_at || "",
     })) });
   }
 
@@ -828,6 +867,8 @@ export async function onRequestPost({ request, env }) {
   if (databaseError) {
     return databaseError;
   }
+
+  await ensureUserActivitySchema(env.IMMIGRE_DB);
 
   const body = await readJson(request);
   const action = String(body.action || "");
@@ -926,6 +967,7 @@ export async function onRequestPost({ request, env }) {
   if (!user) {
     return json({ error: "Konnection requise." }, 401);
   }
+  await touchUserSeen(db, user.id);
 
   if (action === "change-password") {
     const currentPassword = String(body.currentPassword || "");
