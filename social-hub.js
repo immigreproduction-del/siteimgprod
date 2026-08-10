@@ -36,8 +36,9 @@
     { id: "clips", label: "5", description: "Klips", view: "clips", icon: "clips", glyph: "▻" },
     { id: "albums", label: "Albums", description: "À écouter", view: "music", target: "albums", icon: "albums", glyph: "▣" },
     { id: "store", label: "Store", description: "Merch fictif", view: "store", icon: "store", glyph: "◇" },
+    { id: "members", label: "Kommu", description: "Les membres", view: "members", icon: "members", glyph: "" },
   ];
-  const defaultHomeLayout = ["music", "social", "radio", "clips", "albums", "store"];
+  const defaultHomeLayout = ["music", "social", "radio", "clips", "albums", "store", "members"];
 
   const state = {
     tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
