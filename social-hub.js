@@ -1,0 +1,382 @@
+(() => {
+  "use strict";
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const fallbackArtwork = "/assets/logos/immigre-production-logo-poster.png";
+  const fallbackTracks = [
+    { id: "fallback-1", title: "brrrougasexe", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe" },
+    { id: "fallback-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/namnp" },
+  ];
+  const albums = [
+    { title: "Kronikes Anciennes", year: "Album", url: "https://soundcloud.com/immigreproduction2/sets/kronikes-anciennes", artwork: "https://i1.sndcdn.com/artworks-x9qr1g0F4mI48ntj-m3lAGg-t500x500.jpg" },
+    { title: "Summer Mix 2026", year: "2026", url: "https://soundcloud.com/immigreproduction2/sets/summer-mix-2026", artwork: "https://i1.sndcdn.com/artworks-KQD4rcbmOMr50N8X-nfZByg-t500x500.jpg" },
+  ];
+  const fallbackProducts = [
+    { name: "Kronikes Anciennes album", kind: "Kronikes Anciennes", price: "24,99 EUR", image: "assets/kronikesanciennes/kronikes-1.png" },
+    { name: "Kronikes Anciennes t-shirt", kind: "Kronikes Anciennes", price: "39,99 EUR", image: "assets/kronikesanciennes/kronikes-2.png" },
+    { name: "Kronikes Anciennes hoodie", kind: "Kronikes Anciennes", price: "79,99 EUR", image: "assets/kronikesanciennes/kronikes-3.png" },
+    { name: "Kronikes Anciennes mug", kind: "Kronikes Anciennes", price: "19,99 EUR", image: "assets/kronikesanciennes/kronikes-4.png" },
+    { name: "Summer Mix 2026 album", kind: "Album", price: "24,99 EUR", image: "assets/merch/merch-1.png" },
+    { name: "T-shirt Immigré Prod", kind: "Merch", price: "39,99 EUR", image: "assets/merch/merch-2.png" },
+    { name: "Hoodie Immigré Prod", kind: "Merch", price: "79,99 EUR", image: "assets/merch/merch-3.png" },
+    { name: "Mug Immigré Prod", kind: "Merch", price: "14,99 EUR", image: "assets/merch/merch-4.png" },
+  ];
+  const clips = [
+    { title: "L'armée est en marche", tag: "KLIP 01", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4" },
+    { title: "Le médecin Sky James", tag: "KLIP 02", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4" },
+    { title: "Sup_NoNo Outrun", tag: "KLIP 03", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4" },
+    { title: "Sky James en folie", tag: "KLIP 04", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
+    { title: "Une bière de pression", tag: "KLIP 05", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
+  ];
+
+  const state = {
+    tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
+    queue: readJson("immigre-app-hub-queue", []), cart: readJson("immigre-app-hub-cart", []),
+    volume: clamp(Number(localStorage.getItem("immigre-app-volume") || 72), 0, 100),
+    muted: localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
+    repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
+    playRequested: false, switching: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
+  };
+
+  function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
+  function clamp(value, min, max) { return Math.max(min, Math.min(max, Number.isFinite(value) ? value : min)); }
+  function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char])); }
+  function formatDate(value) { const date = new Date(value); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(date) : "—"; }
+  function formatTime(seconds) { const value = Number(seconds); if (!Number.isFinite(value) || value < 0) return "0:00"; return `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, "0")}`; }
+  function assetUrl(value) { const source = String(value || ""); if (/^(?:https?:|data:|\/)/i.test(source)) return source; return `/${source.replace(/^\.\//, "")}`; }
+  function compatibleVideoUrl(url) { return String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/"); }
+  function videoPosterUrl(url) { return compatibleVideoUrl(url).replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto").replace(/\.mp4(?:\?.*)?$/i, ".jpg"); }
+  function soundCloudPlayerUrl(url, autoPlay = true) { return `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ff6a3d&auto_play=${autoPlay}&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false`; }
+  function showToast(message, tone = "") { const toast = $("#appToast"); if (!toast) return; toast.textContent = message; toast.dataset.tone = tone; toast.hidden = false; clearTimeout(showToast.timer); showToast.timer = setTimeout(() => { toast.hidden = true; }, 3000); }
+
+  function socialView(view) {
+    const button = $(`[data-app-view="${CSS.escape(view)}"]`);
+    button?.click();
+  }
+
+  function renderHome() {
+    const latest = state.tracks[0];
+    $("#hubTrackCount").textContent = state.tracks.length || "0";
+    $("#hubFeaturedArtwork").src = latest?.artwork || fallbackArtwork;
+    $("#hubFeaturedTitle").textContent = latest?.title || "Le catalogue arrive";
+    $("#hubFeaturedAccount").textContent = latest?.account || "Immigré Production";
+    $("#hubFeaturedDate").textContent = latest ? formatDate(latest.date) : "—";
+    $("#hubFeaturedTrack").onclick = () => latest && playTrack(latest, state.tracks, 0, { open: true });
+  }
+
+  function renderMusic() {
+    const query = $("#hubMusicSearch").value.trim().toLocaleLowerCase("fr");
+    state.filteredTracks = state.tracks.filter((track) => !query || `${track.title} ${track.account}`.toLocaleLowerCase("fr").includes(query));
+    $("#hubTrackGrid").innerHTML = state.filteredTracks.length ? state.filteredTracks.map((track) => `
+      <article class="hub-track-card">
+        <button class="hub-track-art" type="button" data-hub-play="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}"><img loading="lazy" decoding="async" src="${escapeHtml(track.artwork || fallbackArtwork)}" alt="Pochette de ${escapeHtml(track.title)}" /><span>▶</span></button>
+        <div class="hub-track-copy"><small>${escapeHtml(track.account || "Immigré Production")}</small><strong>${escapeHtml(track.title)}</strong><em>${formatDate(track.date)} · ${Number(track.plays || 0).toLocaleString("fr-FR")} écoutes</em><div class="hub-track-actions"><button type="button" data-hub-play="${escapeHtml(track.id)}">Lire</button><button type="button" data-hub-queue="${escapeHtml(track.id)}">＋ File</button></div></div>
+      </article>`).join("") : `<p class="app-empty-state">Aucun titre trouvé.</p>`;
+    $$('[data-hub-play]').forEach((button) => button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const track = state.tracks.find((item) => item.id === button.dataset.hubPlay);
+      if (track) playTrack(track, state.filteredTracks, state.filteredTracks.indexOf(track), { open: true });
+    }));
+    $$('[data-hub-queue]').forEach((button) => button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const track = state.tracks.find((item) => item.id === button.dataset.hubQueue);
+      if (track) addToQueue(track);
+    }));
+  }
+
+  function renderAlbums() {
+    $("#hubAlbumGrid").innerHTML = albums.map((album) => `<button class="hub-album-card" type="button" data-hub-album="${escapeHtml(album.url)}"><img loading="lazy" src="${escapeHtml(album.artwork)}" alt="${escapeHtml(album.title)}" /><span><small>${escapeHtml(album.year)}</small><strong>${escapeHtml(album.title)}</strong><em>Écouter dans l'app</em></span></button>`).join("");
+    $$('[data-hub-album]').forEach((button) => button.addEventListener("click", () => {
+      const album = albums.find((item) => item.url === button.dataset.hubAlbum);
+      if (!album) return;
+      const existing = $("#hubAlbumPlayer");
+      existing?.remove();
+      const player = document.createElement("div");
+      player.className = "hub-album-player";
+      player.id = "hubAlbumPlayer";
+      player.innerHTML = `<div><strong>${escapeHtml(album.title)}</strong><button type="button" aria-label="Fermer">×</button></div><iframe title="${escapeHtml(album.title)}" allow="autoplay" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(album.url)}&color=%23ff6a3d&auto_play=true&show_artwork=true&show_comments=false&show_teaser=false"></iframe>`;
+      $("#hubAlbumGrid").prepend(player);
+      $("button", player).addEventListener("click", () => player.remove());
+      player.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+  }
+
+  function addToQueue(track) {
+    state.queue.push(track);
+    localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue));
+    renderQueue();
+    showToast(`${track.title} ajouté à la file.`);
+  }
+
+  function renderQueue() {
+    const list = $("#hubQueueList");
+    list.innerHTML = state.queue.length ? state.queue.map((track, index) => `<div class="hub-queue-item"><span>${String(index + 1).padStart(2, "0")}</span><strong>${escapeHtml(track.title)}</strong><button type="button" data-hub-remove-queue="${index}" aria-label="Retirer">×</button></div>`).join("") : `<span>Aucun titre en attente.</span>`;
+    $$('[data-hub-remove-queue]').forEach((button) => button.addEventListener("click", () => {
+      state.queue.splice(Number(button.dataset.hubRemoveQueue), 1);
+      localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue));
+      renderQueue();
+    }));
+  }
+
+  function renderClips() {
+    $("#hubClipGrid").innerHTML = clips.map((clip) => `<article class="hub-clip-card"><video controls playsinline webkit-playsinline preload="none" poster="${escapeHtml(videoPosterUrl(clip.src))}" src="${escapeHtml(compatibleVideoUrl(clip.src))}"></video><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div></article>`).join("");
+    $$("#hubClipGrid video").forEach((video) => video.addEventListener("play", () => {
+      pausePlayback();
+      $$("#hubClipGrid video").forEach((other) => { if (other !== video) other.pause(); });
+    }));
+  }
+
+  function productPrice(product) { return String(product.price || "0,00 EUR"); }
+  function renderStore() {
+    $("#hubStoreGrid").innerHTML = state.products.map((product, index) => `<article class="hub-store-card"><img loading="lazy" decoding="async" src="${escapeHtml(assetUrl(product.image))}" alt="${escapeHtml(product.name)}" /><div><small>${escapeHtml(product.kind || "MERCH")}</small><strong>${escapeHtml(product.name)}</strong><em>${escapeHtml(productPrice(product))}</em><button type="button" data-hub-add-cart="${index}">Ajouter au panier</button></div></article>`).join("");
+    $$('[data-hub-add-cart]').forEach((button) => button.addEventListener("click", () => {
+      state.cart.push(state.products[Number(button.dataset.hubAddCart)]);
+      saveCart();
+      showToast("Ajouté au panier.");
+    }));
+    updateCartCount();
+  }
+
+  function saveCart() { localStorage.setItem("immigre-app-hub-cart", JSON.stringify(state.cart)); renderCart(); updateCartCount(); }
+  function updateCartCount() {
+    $("#hubStoreCartCount").textContent = state.cart.length;
+    $("#hubMenuCartCount").textContent = `${state.cart.length} article${state.cart.length > 1 ? "s" : ""}`;
+  }
+  function priceNumber(value) { return Number(String(value || "0").replace(/[^\d,.-]/g, "").replace(",", ".")) || 0; }
+  function renderCart() {
+    $("#hubCartList").innerHTML = state.cart.length ? state.cart.map((product, index) => `<article class="hub-cart-line"><img src="${escapeHtml(assetUrl(product.image))}" alt="" /><span><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(productPrice(product))}</small></span><button type="button" data-hub-remove-cart="${index}" aria-label="Retirer">×</button></article>`).join("") : `<p class="app-empty-state">Ton panier est vide.</p>`;
+    $("#hubCartTotal").textContent = `${state.cart.reduce((sum, item) => sum + priceNumber(item.price), 0).toFixed(2).replace(".", ",")} EUR`;
+    $$('[data-hub-remove-cart]').forEach((button) => button.addEventListener("click", () => { state.cart.splice(Number(button.dataset.hubRemoveCart), 1); saveCart(); }));
+  }
+
+  function updatePlayerUi() {
+    const track = state.currentTrack;
+    if (!track) return;
+    const artwork = track.artwork || fallbackArtwork;
+    $("#hubMiniPlayer").hidden = false;
+    document.body.classList.add("hub-has-player");
+    $("#hubMiniArtwork").src = artwork; $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
+    $("#hubPlayerArtwork").src = artwork; $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
+    $("#hubPlayerBackground").style.backgroundImage = `url("${artwork}")`;
+    $("#hubPlayerStatus").textContent = state.isPlaying ? "Lecture en cours" : state.playRequested ? "Chargement..." : "En pause";
+    $("#hubMiniToggle").textContent = state.isPlaying ? "Ⅱ" : "▶"; $("#hubMiniToggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Lecture");
+    $("#hubPlayerToggle").textContent = state.isPlaying ? "Ⅱ" : "▶"; $("#hubPlayerToggle").setAttribute("aria-label", state.isPlaying ? "Mettre en pause" : "Lire");
+    $("#hubShuffle").setAttribute("aria-pressed", String(state.shuffle)); $("#hubRepeat").dataset.mode = state.repeat; $("#hubRepeat").setAttribute("aria-pressed", String(state.repeat !== "off"));
+    $("#hubRepeat").textContent = state.repeat === "one" ? "↻¹" : "↻";
+    $("#hubVolume").value = state.volume; $("#hubVolumeValue").textContent = state.volume; $("#hubMute").textContent = state.muted ? "×" : "◖";
+    updateMediaSession();
+  }
+
+  function updateMediaSession() {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = state.currentTrack ? new MediaMetadata({ title: state.currentTrack.title, artist: state.currentTrack.account || "Immigré Production", album: "Immigré App", artwork: state.currentTrack.artwork ? [{ src: new URL(state.currentTrack.artwork, location.href).href }] : [] }) : null;
+      navigator.mediaSession.playbackState = state.isPlaying ? "playing" : "paused";
+    } catch {}
+  }
+
+  function setProgress(currentSeconds, durationSeconds) {
+    const current = Number(currentSeconds || 0); const duration = Number(durationSeconds || 0); const hasDuration = Number.isFinite(duration) && duration > 0;
+    const ratio = hasDuration ? clamp(current / duration, 0, 1) : 0;
+    $("#hubPlayerSeek").value = Math.round(ratio * 1000); $("#hubPlayerElapsed").textContent = formatTime(current); $("#hubPlayerDuration").textContent = hasDuration ? formatTime(duration) : "--:--"; $("#hubMiniProgress").style.width = `${ratio * 100}%`;
+    if (navigator.mediaSession?.setPositionState && hasDuration && current <= duration) { try { navigator.mediaSession.setPositionState({ duration, playbackRate: 1, position: clamp(current, 0, duration) }); } catch {} }
+  }
+
+  function animateTrackChange(direction) {
+    const player = $("#hubPlayerScreen");
+    player.dataset.direction = direction;
+    player.classList.remove("is-changing"); void player.offsetWidth; player.classList.add("is-changing");
+    clearTimeout(animateTrackChange.timer); animateTrackChange.timer = setTimeout(() => player.classList.remove("is-changing"), 440);
+  }
+
+  function stopWidget() { try { state.widget?.pause(); } catch {} state.widget = null; state.widgetReady = false; state.widgetDuration = 0; $("#hubSoundCloud").removeAttribute("src"); }
+  function playTrack(track, list = state.tracks, index = list.indexOf(track), options = {}) {
+    if (!track?.srcUrl) return;
+    const direction = options.direction || "next";
+    if (state.currentTrack) animateTrackChange(direction);
+    state.switching = true; state.token += 1; state.currentTrack = track; state.contextList = list.length ? [...list] : [track]; state.contextIndex = index >= 0 ? index : Math.max(0, state.contextList.findIndex((item) => item.id === track.id)); state.playRequested = true; state.isPlaying = false;
+    setProgress(0, 0);
+    updatePlayerUi();
+    if (options.open !== false) openPlayer();
+    const audio = $("#hubAudio");
+    if (track.streamUrl) {
+      stopWidget(); state.nativeAudio = true; audio.pause(); audio.src = track.streamUrl; audio.volume = state.volume / 100; audio.muted = state.muted; audio.load(); state.switching = false;
+      audio.play().catch(() => { state.playRequested = false; state.isPlaying = false; updatePlayerUi(); showToast("Appuie sur lecture pour lancer le titre."); });
+      return;
+    }
+    stopWidget(); state.nativeAudio = false; audio.pause(); audio.removeAttribute("src"); audio.load(); state.switching = false; loadSoundCloudFallback(track);
+  }
+
+  function loadSoundCloudFallback(track) {
+    const previousFrame = $("#hubSoundCloud"); const frame = previousFrame.cloneNode(false); const token = state.token;
+    frame.hidden = false; previousFrame.replaceWith(frame);
+    frame.src = soundCloudPlayerUrl(track.srcUrl, true);
+    if (!window.SC?.Widget) return;
+    const widget = window.SC.Widget(frame); state.widget = widget;
+    widget.bind(window.SC.Widget.Events.READY, () => { if (token !== state.token) return; state.widgetReady = true; widget.getDuration((duration) => { if (token === state.token) state.widgetDuration = Number(duration || 0) / 1000; }); widget.setVolume(state.muted ? 0 : state.volume); if (state.playRequested) widget.play(); });
+    widget.bind(window.SC.Widget.Events.PLAY, () => { if (token !== state.token) return; state.isPlaying = true; state.playRequested = true; widget.setVolume(state.muted ? 0 : state.volume); updatePlayerUi(); });
+    widget.bind(window.SC.Widget.Events.PAUSE, () => { if (token !== state.token || state.switching) return; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
+    widget.bind(window.SC.Widget.Events.FINISH, () => { if (token === state.token) handleEnded(); });
+    widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (token === state.token) setProgress((event.currentPosition || 0) / 1000, state.widgetDuration); });
+  }
+
+  function pausePlayback() { if (state.nativeAudio) $("#hubAudio").pause(); else state.widget?.pause(); }
+  function togglePlayback() {
+    if (!state.currentTrack) return state.tracks[0] && playTrack(state.tracks[0], state.tracks, 0, { open: false });
+    state.playRequested = !state.isPlaying;
+    if (state.nativeAudio) { const audio = $("#hubAudio"); if (audio.paused) audio.play().catch(() => showToast("Lecture bloquée, réessaie.")); else audio.pause(); }
+    else if (state.widget) { state.isPlaying ? state.widget.pause() : state.widget.play(); }
+    updatePlayerUi();
+  }
+
+  function nextContextIndex() {
+    if (!state.contextList.length) return -1;
+    if (state.shuffle && state.contextList.length > 1) { let next = state.contextIndex; while (next === state.contextIndex) next = Math.floor(Math.random() * state.contextList.length); return next; }
+    const next = state.contextIndex + 1;
+    if (next < state.contextList.length) return next;
+    return state.repeat === "all" ? 0 : -1;
+  }
+  function playNext({ automatic = false } = {}) {
+    if (state.queue.length) {
+      const queued = state.queue.shift(); localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue)); renderQueue();
+      const index = state.tracks.findIndex((item) => item.id === queued.id); return playTrack(queued, state.tracks, index, { open: !$("#hubPlayerScreen").hidden, direction: "next" });
+    }
+    const index = nextContextIndex();
+    if (index < 0) { if (automatic) { state.isPlaying = false; state.playRequested = false; updatePlayerUi(); } return; }
+    playTrack(state.contextList[index], state.contextList, index, { open: !$("#hubPlayerScreen").hidden, direction: "next" });
+  }
+  function playPrevious() {
+    const audio = $("#hubAudio");
+    if (state.nativeAudio && audio.currentTime > 5) { audio.currentTime = 0; return; }
+    if (!state.contextList.length) return;
+    const index = (state.contextIndex - 1 + state.contextList.length) % state.contextList.length;
+    playTrack(state.contextList[index], state.contextList, index, { open: true, direction: "previous" });
+  }
+  function handleEnded() {
+    if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else { state.widget?.seekTo(0); state.widget?.play(); } return; }
+    playNext({ automatic: true });
+  }
+
+  function openPlayer() { if (!state.currentTrack) return; $("#hubPlayerScreen").hidden = false; document.body.classList.add("hub-player-open"); }
+  function closePlayer() { $("#hubPlayerScreen").hidden = true; document.body.classList.remove("hub-player-open"); }
+  function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
+  function toggleMute() { state.muted = !state.muted; $("#hubAudio").muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
+
+  function bindNativeAudio() {
+    const audio = $("#hubAudio");
+    audio.addEventListener("play", () => { if (!state.nativeAudio) return; state.isPlaying = true; state.playRequested = true; state.switching = false; updatePlayerUi(); });
+    audio.addEventListener("pause", () => { if (!state.nativeAudio || state.switching) return; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
+    audio.addEventListener("timeupdate", () => { if (state.nativeAudio) setProgress(audio.currentTime, audio.duration); });
+    audio.addEventListener("loadedmetadata", () => setProgress(audio.currentTime, audio.duration));
+    audio.addEventListener("ended", () => { if (state.nativeAudio) handleEnded(); });
+    audio.addEventListener("error", () => { if (!state.nativeAudio || !state.currentTrack?.srcUrl || state.switching) return; state.nativeAudio = false; showToast("Lecteur de secours activé."); loadSoundCloudFallback(state.currentTrack); });
+  }
+
+  function setupMediaSession() {
+    if (!navigator.mediaSession?.setActionHandler) return;
+    const handlers = {
+      play: () => togglePlayback(), pause: () => pausePlayback(), nexttrack: () => playNext(), previoustrack: () => playPrevious(),
+      seekbackward: (details) => { if (state.nativeAudio) $("#hubAudio").currentTime = Math.max(0, $("#hubAudio").currentTime - (details.seekOffset || 10)); },
+      seekforward: (details) => { if (state.nativeAudio) $("#hubAudio").currentTime = Math.min($("#hubAudio").duration || Infinity, $("#hubAudio").currentTime + (details.seekOffset || 10)); },
+      seekto: (details) => { if (state.nativeAudio && Number.isFinite(details.seekTime)) $("#hubAudio").currentTime = details.seekTime; },
+    };
+    Object.entries(handlers).forEach(([action, handler]) => { try { navigator.mediaSession.setActionHandler(action, handler); } catch {} });
+  }
+
+  async function loadRadioQueue() {
+    const container = $("#hubRadioQueue");
+    try {
+      const response = await fetch("/api/radio-queue", { cache: "no-store" }); const data = await response.json(); const queue = Array.isArray(data.queue) ? data.queue : [];
+      container.innerHTML = queue.length ? queue.map((item) => `<button type="button" data-hub-radio-url="${escapeHtml(item.url)}"><strong>${escapeHtml(item.title || "Demande Twitch")}</strong><small>${escapeHtml(item.pseudo || "Anonyme")}</small></button>`).join("") : `<small>Aucune demande en attente.</small>`;
+      $$('[data-hub-radio-url]').forEach((button) => button.addEventListener("click", () => playRadioRequest(queue.find((item) => item.url === button.dataset.hubRadioUrl))));
+    } catch { container.innerHTML = `<small>La file est momentanément indisponible.</small>`; }
+  }
+
+  function playRadioRequest(item) {
+    if (!item?.url) return;
+    const youtube = item.url.match(/(?:youtu\.be\/|[?&]v=|embed\/)([\w-]{11})/);
+    if (youtube) {
+      pausePlayback();
+      const card = $("#hubRadioQueue").closest(".hub-radio-card");
+      $(".hub-queue-embed", card)?.remove();
+      const frame = document.createElement("iframe"); frame.className = "hub-queue-embed"; frame.title = item.title || "Twitch Queue"; frame.allow = "autoplay; encrypted-media; picture-in-picture"; frame.src = `https://www.youtube.com/embed/${youtube[1]}?autoplay=1&playsinline=1`; card.insertBefore(frame, $("#hubRadioQueue")); return;
+    }
+    playTrack({ id: `radio-${item.url}`, title: item.title || "Demande Twitch", account: item.pseudo || "Twitch Queue", artwork: fallbackArtwork, srcUrl: item.url }, [], 0, { open: true });
+  }
+
+  async function loadData() {
+    const [tracksResult, productsResult] = await Promise.allSettled([
+      fetch("/api/tracks", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
+      fetch("/api/products", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
+    ]);
+    state.tracks = tracksResult.status === "fulfilled" && tracksResult.value.tracks?.length ? tracksResult.value.tracks : fallbackTracks;
+    state.products = productsResult.status === "fulfilled" && productsResult.value.products?.length ? productsResult.value.products : fallbackProducts;
+    renderHome(); renderMusic(); renderStore(); renderCart();
+  }
+
+  async function submitContact(event) {
+    event.preventDefault(); const form = event.currentTarget; const button = $("button[type='submit']", form); const result = $("#hubContactResult"); button.disabled = true; button.textContent = "Envoi en cours..."; result.hidden = true;
+    try { const response = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } }); if (!response.ok) throw new Error(); form.reset(); result.textContent = "Message envoyé à Immigré Production."; result.hidden = false; }
+    catch { result.textContent = "Envoi impossible. Réessaie dans un instant."; result.hidden = false; }
+    finally { button.disabled = false; button.textContent = "Envoyer le message"; }
+  }
+
+  function closeMore() { $("#hubMoreSheet").hidden = true; }
+  function onViewChange(view) {
+    state.activeView = view; document.body.dataset.appScreen = view; closeMore();
+    if (view !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
+    if (view === "radio") loadRadioQueue();
+    if (view === "cart") renderCart();
+  }
+
+  function bindSwipe() {
+    const player = $("#hubFullPlayer"); let startX = 0; let startY = 0; let tracking = false;
+    player.addEventListener("pointerdown", (event) => { if (event.target.closest("button,input")) return; startX = event.clientX; startY = event.clientY; tracking = true; });
+    player.addEventListener("pointerup", (event) => { if (!tracking) return; tracking = false; const dx = event.clientX - startX; const dy = event.clientY - startY; if (Math.abs(dx) > 78 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? playNext() : playPrevious(); else if (dy > 95 && Math.abs(dy) > Math.abs(dx)) closePlayer(); });
+    player.addEventListener("pointercancel", () => { tracking = false; });
+  }
+
+  function showUpgrade() {
+    const key = "immigre-app-merged-upgrade-v1";
+    if (localStorage.getItem(key) === "1") return;
+    localStorage.setItem("immigre-social-intro-seen", "1");
+    $("#appIntroWelcome").hidden = true;
+    document.body.classList.remove("app-intro-welcome-open");
+    document.body.classList.add("hub-upgrade-open");
+    $("#hubUpgrade").hidden = false;
+    $("#hubUpgradeClose").addEventListener("click", () => { localStorage.setItem(key, "1"); $("#hubUpgrade").hidden = true; document.body.classList.remove("hub-upgrade-open"); socialView("home"); }, { once: true });
+  }
+
+  function bindEvents() {
+    $("#hubMoreButton").addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
+    $$("#hubMoreSheet [data-app-view]").forEach((button) => button.addEventListener("click", closeMore));
+    $("#hubMusicSearch").addEventListener("input", renderMusic);
+    $$('[data-hub-music-tab]').forEach((button) => button.addEventListener("click", () => { $$('[data-hub-music-tab]').forEach((item) => item.classList.toggle("is-active", item === button)); $("#hubTrackGrid").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubQueuePanel").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubAlbumGrid").hidden = button.dataset.hubMusicTab !== "albums"; }));
+    $("#hubRandomTrack").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
+    $("#hubClearQueue").addEventListener("click", () => { state.queue = []; localStorage.removeItem("immigre-app-hub-queue"); renderQueue(); });
+    $("#hubStartRadio").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); state.shuffle = true; localStorage.setItem("immigre-app-shuffle", "true"); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
+    $("#hubRadioRefresh").addEventListener("click", loadRadioQueue);
+    $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
+    $("#hubContactForm").addEventListener("submit", submitContact);
+    $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext());
+    $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious);
+    $("#hubShuffle").addEventListener("click", () => { state.shuffle = !state.shuffle; localStorage.setItem("immigre-app-shuffle", state.shuffle); updatePlayerUi(); });
+    $("#hubRepeat").addEventListener("click", () => { state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });
+    $("#hubVolume").addEventListener("input", (event) => applyVolume(event.target.value)); $("#hubMute").addEventListener("click", toggleMute);
+    $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; if (state.nativeAudio) { const audio = $("#hubAudio"); if (Number.isFinite(audio.duration)) audio.currentTime = ratio * audio.duration; } else state.widget?.getDuration((duration) => state.widget.seekTo(ratio * duration)); });
+    $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); });
+    window.addEventListener("immigre:viewchange", (event) => onViewChange(event.detail?.view || "home"));
+    bindSwipe();
+  }
+
+  function init() {
+    if (!$("#hubHomeView")) return;
+    bindEvents(); bindNativeAudio(); setupMediaSession(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); loadRadioQueue(); onViewChange("home");
+    window.setTimeout(showUpgrade, 380);
+    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
+  }
+
+  window.ImmigreHub = { handlesView: (view) => ["home", "music", "radio", "clips", "store", "cart", "contact"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue()]); showToast("Immigré App actualisée."); }, onViewChange };
+  init();
+})();

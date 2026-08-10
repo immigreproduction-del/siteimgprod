@@ -4,35 +4,64 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#101114" />
-    <meta name="description" content="Immigré Social, le fil public de la kommunauté." />
+    <meta name="description" content="Immigré App : musique, Social, radio, klips et tout l'univers Immigré Production." />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Immigré Social" />
-    <title>Immigré Social</title>
+    <meta name="apple-mobile-web-app-title" content="Immigré App" />
+    <title>Immigré App</title>
     <link rel="manifest" href="/social-app.webmanifest" />
     <link rel="icon" type="image/png" href="/assets/logos/immigre-production-logo.png" />
     <link rel="apple-touch-icon" href="/assets/logos/immigre-production-logo.png" />
-    <link rel="stylesheet" href="/social-app.css?v=12" />
+    <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
+    <link rel="stylesheet" href="/social-app.css?v=13" />
+    <link rel="stylesheet" href="/social-hub.css?v=1" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
       <header class="app-header">
-        <button class="app-brand" type="button" data-app-view="feed" aria-label="Retour au fil">
+        <button class="app-brand" type="button" data-app-view="home" aria-label="Accueil Immigré App">
           <img src="/assets/logos/immigre-production-logo.png" alt="" />
-          <span><strong>Immigré Social</strong><small>Le fil de la kommu</small></span>
+          <span><strong>Immigré App</strong><small>Tout l'univers Immigré Prod</small></span>
         </button>
         <div class="app-header-actions">
           <button class="app-icon-button app-push-button" type="button" id="appPushToggle" hidden aria-label="Activer les notifications" title="Notifications">&#128276;</button>
-          <button class="app-icon-button" type="button" data-app-view="settings" aria-label="Ouvrir les réglages" title="Réglages">&#9881;</button>
           <button class="app-icon-button" type="button" id="appInstall" hidden aria-label="Installer l'application" title="Installer">⇩</button>
-          <button class="app-icon-button" type="button" id="appRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
+          <button class="app-icon-button" type="button" id="appRefresh" aria-label="Actualiser la vue" title="Actualiser">↻</button>
+          <button class="app-icon-button" type="button" id="hubMoreButton" aria-label="Ouvrir le menu" title="Plus">＋</button>
         </div>
       </header>
 
       <main class="app-main">
         <div class="app-pull-refresh" id="appPullRefresh" aria-live="polite"><span aria-hidden="true">&#8635;</span><small>Tirer pour actualiser</small></div>
-        <section class="app-view is-active" id="appFeedView" data-app-screen="feed">
+
+        <section class="app-view is-active hub-view" id="hubHomeView" data-app-screen="home">
+          <div class="hub-home-hero">
+            <span class="hub-live-pill"><i></i> IMMIGRÉ APP</span>
+            <h1>Tout l'univers.<br /><em>Une seule app.</em></h1>
+            <p id="hubHomeNews">Musique, kommu, radio, klips et merch réunis.</p>
+            <div class="hub-hero-actions"><button class="hub-primary-button" type="button" data-app-view="music">Écouter</button><button class="hub-secondary-button" type="button" data-app-view="feed">Ouvrir le Social</button></div>
+          </div>
+          <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><button type="button" data-app-view="music">Tout voir</button></div>
+          <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>
+          <div class="hub-home-grid">
+            <button type="button" data-app-view="music"><span>♫</span><strong id="hubTrackCount">—</strong><small>Titres</small></button>
+            <button type="button" data-app-view="feed"><span>◎</span><strong>Social</strong><small>La kommu</small></button>
+            <button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button>
+            <button type="button" data-app-view="clips"><span>▻</span><strong>5</strong><small>Klips</small></button>
+          </div>
+        </section>
+
+        <section class="app-view hub-view" id="hubMusicView" data-app-screen="music">
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Catalogue</p><h1>Musique</h1></div><button class="app-icon-button" id="hubRandomTrack" type="button" aria-label="Musique aléatoire" title="Musique aléatoire">✦</button></div>
+          <div class="hub-music-toolbar"><label><span>⌕</span><input id="hubMusicSearch" type="search" placeholder="Rechercher un titre" /></label><div><button class="is-active" type="button" data-hub-music-tab="tracks">Titres</button><button type="button" data-hub-music-tab="albums">Albums</button></div></div>
+          <div class="hub-track-grid" id="hubTrackGrid"></div>
+          <div class="hub-album-grid" id="hubAlbumGrid" hidden></div>
+          <section class="hub-queue-panel" id="hubQueuePanel"><div><small>FILE D'ATTENTE</small><button type="button" id="hubClearQueue">Vider</button></div><div id="hubQueueList"><span>Aucun titre en attente.</span></div></section>
+        </section>
+
+        <section class="app-view" id="appFeedView" data-app-screen="feed">
           <div class="app-view-heading">
             <div><p class="app-kicker">Fil public</p><h1>Pour toi</h1></div>
             <button class="app-icon-button" type="button" id="appSearchToggle" aria-label="Rechercher" title="Rechercher">⌕</button>
@@ -47,6 +76,40 @@
             <button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button>
           </div>
           <div class="app-feed" id="appFeed"></div>
+        </section>
+
+        <section class="app-view hub-view" id="hubRadioView" data-app-screen="radio">
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Deux stations</p><h1>Radio</h1></div><button class="app-icon-button" type="button" id="hubRadioRefresh" aria-label="Actualiser la file">↻</button></div>
+          <div class="hub-radio-grid">
+            <article class="hub-radio-card hub-radio-main"><span>STATION 01</span><div class="hub-radio-art">♫</div><h2>La radio Immigré Prod</h2><button class="hub-primary-button" id="hubStartRadio" type="button">Lancer la station</button></article>
+            <article class="hub-radio-card"><span>STATION 02</span><div class="hub-radio-art hub-radio-art-green">∞</div><h2>Twitch Queue</h2><div class="hub-radio-queue" id="hubRadioQueue"><small>Chargement...</small></div></article>
+          </div>
+        </section>
+
+        <section class="app-view hub-view" id="hubClipsView" data-app-screen="clips">
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Immigré Production</p><h1>Klips</h1></div></div>
+          <div class="hub-clips" id="hubClipGrid"></div>
+        </section>
+
+        <section class="app-view hub-view" id="hubStoreView" data-app-screen="store">
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Objets fictifs</p><h1>Store</h1></div><button class="hub-cart-shortcut" type="button" data-app-view="cart">Panier <b id="hubStoreCartCount">0</b></button></div>
+          <div class="hub-store-grid" id="hubStoreGrid"></div>
+        </section>
+
+        <section class="app-view hub-view" id="hubCartView" data-app-screen="cart">
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Ta sélection</p><h1>Panier</h1></div><button class="app-text-button" id="hubClearCart" type="button">Vider</button></div>
+          <div class="hub-cart-list" id="hubCartList"></div>
+          <aside class="hub-cart-total"><span>Total</span><strong id="hubCartTotal">0,00 EUR</strong><button class="hub-primary-button" id="hubFakeCheckout" type="button">Passer la commande</button><small>Aucun paiement réel ne sera effectué.</small></aside>
+        </section>
+
+        <section class="app-view hub-view" id="hubContactView" data-app-screen="contact">
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Écrire à Immigré Prod</p><h1>Kontact</h1></div></div>
+          <form class="hub-contact-form" id="hubContactForm" action="https://splitforms.com/api/submit" method="POST">
+            <input type="hidden" name="access_key" value="788f98bdd18e448d8edab2fafecbbe9f" /><input type="hidden" name="_to" value="immigreproduction@gmail.com" /><input class="hub-honeypot" type="text" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <div class="hub-contact-address"><span>✉</span><div><strong>immigreproduction@gmail.com</strong><small>Le message part directement depuis l'app.</small></div></div>
+            <label>Nom<input name="name" required autocomplete="name" placeholder="Ton nom" /></label><label>E-mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="ton@email.fr" /></label><label>Sujet<input name="subject" required placeholder="De quoi veux-tu parler ?" /></label><label>Message<textarea name="message" required rows="6" placeholder="Ton message..."></textarea></label>
+            <button class="hub-primary-button" type="submit">Envoyer le message</button><p class="hub-contact-result" id="hubContactResult" role="status" hidden></p>
+          </form>
         </section>
 
         <section class="app-view" id="appNotificationsView" data-app-screen="notifications">
@@ -121,7 +184,7 @@
             <div class="app-settings-account-actions">
               <button class="app-text-button" type="button" id="appCloseSessions">Fermer les autres sessions</button>
             </div>
-            <p class="app-settings-note">Le changement est valable sur le site Immigré Production et dans l’app Social.</p>
+            <p class="app-settings-note">Le changement est valable sur le site Immigré Production et dans Immigré App.</p>
           </section>
           <section class="app-settings-card app-settings-account-card">
             <div class="app-settings-heading"><p class="app-kicker">Données</p><h2>Gestion du compte</h2></div>
@@ -135,19 +198,43 @@
       </main>
 
       <nav class="app-bottom-nav" aria-label="Navigation de l'application">
-        <button class="is-active" type="button" data-app-view="feed"><span aria-hidden="true">⌂</span><small>Fil</small></button>
+        <button class="is-active" type="button" data-app-view="home"><span aria-hidden="true">⌂</span><small>Accueil</small></button>
+        <button type="button" data-app-view="music"><span aria-hidden="true">♫</span><small>Musique</small></button>
+        <button type="button" data-app-view="feed"><span aria-hidden="true">◎</span><small>Social</small></button>
         <button type="button" data-app-view="notifications"><span class="app-nav-bell" aria-hidden="true">&#128276;</span><small>Alertes</small><b id="appNotificationBadge" hidden>0</b></button>
-        <button class="app-compose-button" type="button" id="appComposeButton" aria-label="Publier"><span aria-hidden="true">＋</span></button>
-        <button type="button" data-app-view="members"><img class="app-bottom-nav-image" src="/assets/logos/kommu-icon.png" alt="" /><small>Kommu</small></button>
         <button type="button" data-app-view="profile"><span aria-hidden="true">👤</span><small>Profil</small></button>
       </nav>
+
+      <button class="app-compose-button app-floating-compose" type="button" id="appComposeButton" aria-label="Publier"><span aria-hidden="true">＋</span></button>
+
+      <section class="hub-mini-player" id="hubMiniPlayer" hidden aria-label="Lecteur en cours">
+        <button class="hub-mini-open" id="hubMiniOpen" type="button"><img id="hubMiniArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><strong id="hubMiniTitle">Aucun titre</strong><small id="hubMiniAccount">Immigré Production</small></span></button>
+        <button id="hubMiniToggle" type="button" aria-label="Lecture">▶</button><button id="hubMiniNext" type="button" aria-label="Titre suivant">›</button>
+        <i><span id="hubMiniProgress"></span></i>
+      </section>
+
+      <section class="hub-player-screen" id="hubPlayerScreen" hidden aria-modal="true" role="dialog" aria-label="Lecteur musique">
+        <div class="hub-player-background" id="hubPlayerBackground"></div><div class="hub-party-layer" aria-hidden="true"><div class="hub-disco-ball"></div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="hub-full-player" id="hubFullPlayer">
+          <header><button type="button" id="hubPlayerClose" aria-label="Réduire le lecteur">⌄</button><span>EN LECTURE</span><button type="button" id="hubPartyMode" aria-label="Mode soirée" aria-pressed="false">✦</button></header>
+          <div class="hub-player-art" id="hubPlayerArt"><img id="hubPlayerArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /></div>
+          <div class="hub-player-copy"><small id="hubPlayerAccount">Immigré Production</small><h1 id="hubPlayerTitle">Aucun titre</h1><p id="hubPlayerStatus">Prêt à écouter</p></div>
+          <div class="hub-player-timeline"><input id="hubPlayerSeek" type="range" min="0" max="1000" value="0" aria-label="Position dans le titre" /><div><span id="hubPlayerElapsed">0:00</span><span id="hubPlayerDuration">--:--</span></div></div>
+          <div class="hub-player-controls"><button type="button" id="hubShuffle" aria-label="Lecture aléatoire" aria-pressed="false">🔀</button><button type="button" id="hubPrevious" aria-label="Titre précédent"><span class="hub-skip hub-skip-back"></span></button><button class="hub-main-play" type="button" id="hubPlayerToggle" aria-label="Lire">▶</button><button type="button" id="hubNext" aria-label="Titre suivant"><span class="hub-skip hub-skip-next"></span></button><button type="button" id="hubRepeat" aria-label="Répétition" data-mode="off">↻</button></div>
+          <div class="hub-player-volume"><button type="button" id="hubMute" aria-label="Couper le son">◖</button><input id="hubVolume" type="range" min="0" max="100" value="72" aria-label="Volume" /><span id="hubVolumeValue">72</span></div>
+        </div>
+      </section>
+
+      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>5 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Kommu</strong><small>Les membres</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button><button class="hub-more-standby" type="button" disabled><span>✦</span><strong>Mini-jeu</strong><small>En pause</small></button></div></div></section>
+
+      <section class="hub-upgrade" id="hubUpgrade" hidden role="dialog" aria-modal="true" aria-labelledby="hubUpgradeTitle"><div class="hub-upgrade-card"><img src="/assets/logos/immigre-production-logo.png" alt="" /><small>GIGA MAJ DE MALADE</small><h2 id="hubUpgradeTitle">Immigré Social devient Immigré App</h2><p>Désormais, l'application regroupe tout l'univers d'Immigré Production : Social, musique, lecteur, radio, klips, store et Kontact.</p><p>Pense à renommer l'application en <strong>Immigré App</strong>, ou retélécharge la nouvelle version depuis la page d'accueil du site.</p><button class="app-button" type="button" id="hubUpgradeClose">Découvrir Immigré App</button></div></section>
 
       <div class="app-sheet-backdrop" id="appSheetBackdrop" hidden></div>
 
       <section class="app-push-welcome" id="appPushWelcome" hidden role="dialog" aria-modal="true" aria-labelledby="appPushWelcomeTitle">
         <div class="app-push-welcome-card">
           <div class="app-push-welcome-icon" aria-hidden="true">&#128276;</div>
-          <p class="app-kicker">Immigr&#233; Social</p>
+          <p class="app-kicker">Immigr&#233; App</p>
           <h2 id="appPushWelcomeTitle">Pour profiter pleinement de l&#39;exp&#233;rience</h2>
           <p>Active les notifications pour recevoir directement les likes, commentaires, repartages et mentions, m&#234;me quand tu n&#39;es plus sur l&#39;application.</p>
           <button class="app-button" type="button" id="appPushWelcomeEnable">Activer les notifications</button>
@@ -158,10 +245,10 @@
       <section class="app-intro-welcome" id="appIntroWelcome" hidden role="dialog" aria-modal="true" aria-labelledby="appIntroWelcomeTitle">
         <div class="app-intro-welcome-card">
           <div class="app-intro-logo"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div>
-          <p class="app-kicker">Bienvenue sur Immigr&#233; Social</p>
-          <h2 id="appIntroWelcomeTitle">Le fil de la kommu</h2>
-          <p>Publie tes messages, partage des photos, vid&#233;os ou sons, r&#233;agis avec les images keur keur et ouin ouin, retweete les posts, r&#233;ponds aux commentaires et cr&#233;e ton espace personnel.</p>
-          <p>Tu peux aussi participer au vote quotidien et retrouver les notifications de toute ton activit&#233; au m&#234;me endroit.</p>
+          <p class="app-kicker">Bienvenue sur Immigr&#233; App</p>
+          <h2 id="appIntroWelcomeTitle">Tout Immigr&#233; Production</h2>
+          <p>&#201;coute les titres, ouvre le lecteur complet, profite de la radio et des klips, puis retrouve le Social, les profils et toute la kommu.</p>
+          <p>Une seule application regroupe désormais tout l'univers Immigré Production.</p>
           <button class="app-button" type="button" id="appIntroWelcomeConfirm">J&#39;ai compris le kaftuto</button>
         </div>
       </section>
@@ -186,8 +273,8 @@
       <section class="app-install-guide" id="appInstallGuide" hidden role="dialog" aria-modal="true" aria-labelledby="appInstallGuideTitle">
         <div class="app-install-guide-card">
           <div class="app-intro-logo"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div>
-          <p class="app-kicker">Immigr&#233; Social</p>
-          <h2 id="appInstallGuideTitle">Installe Social sur ton t&#233;l&#233;phone</h2>
+          <p class="app-kicker">Immigr&#233; App</p>
+          <h2 id="appInstallGuideTitle">Installe Immigr&#233; App sur ton t&#233;l&#233;phone</h2>
           <p>Ajoute l&#39;application &#224; ton &#233;cran d&#39;accueil pour la retrouver comme une vraie application.</p>
           <div class="app-install-steps" id="appInstallGuideAndroid" hidden>
             <strong>Android</strong>
@@ -242,7 +329,7 @@
 
       <section class="app-sheet app-auth-sheet" id="appAuthSheet" hidden role="dialog" aria-modal="true" aria-labelledby="appAuthTitle">
         <div class="app-sheet-handle" aria-hidden="true"></div>
-        <div class="app-sheet-heading"><div><p class="app-kicker">Immigré Social</p><h2 id="appAuthTitle">Se konnecter</h2></div><button class="app-icon-button" type="button" data-close-sheet aria-label="Fermer">×</button></div>
+        <div class="app-sheet-heading"><div><p class="app-kicker">Immigré App</p><h2 id="appAuthTitle">Se konnecter</h2></div><button class="app-icon-button" type="button" data-close-sheet aria-label="Fermer">×</button></div>
         <form id="appAuthForm">
           <label>Pseudo<input id="appAuthUsername" type="text" minlength="3" maxlength="24" autocomplete="username" required /></label>
           <label>Mot de passe<input id="appAuthPassword" type="password" minlength="10" maxlength="200" autocomplete="current-password" required /></label>
@@ -262,6 +349,9 @@
 
       <div class="app-toast" id="appToast" hidden role="status" aria-live="polite"></div>
     </div>
-    <script src="/social-app.js?v=12" defer></script>
+    <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
+    <script src="https://w.soundcloud.com/player/api.js"></script>
+    <script src="/social-app.js?v=13" defer></script>
+    <script src="/social-hub.js?v=1" defer></script>
   </body>
 </html>

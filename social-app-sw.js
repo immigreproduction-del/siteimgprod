@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v12";
+const CACHE_NAME = "immigre-social-v13";
 const IMAGE_CACHE = "immigre-social-images-v2";
 const CACHE_PREFIX = "immigre-social-";
 const MAX_IMAGE_ENTRIES = 140;
@@ -7,6 +7,8 @@ const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
   "/social-app.js",
+  "/social-hub.css",
+  "/social-hub.js",
   "/assets/logos/immigre-production-logo.png",
   "/assets/app-icons/social-192.png",
   "/assets/app-icons/social-512.png",
@@ -67,11 +69,11 @@ self.addEventListener("push", (event) => {
     try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     clients.forEach((client) => client.postMessage({ type: "social-refresh" }));
-    await self.registration.showNotification(payload.title || "Immigré Social", {
+    await self.registration.showNotification(payload.title || "Immigré App", {
       body: payload.body || "Nouvelle activité dans la kommu.",
       icon: "/assets/app-icons/social-192.png",
       badge: "/assets/app-icons/social-192.png",
-      tag: payload.tag || "immigre-social",
+      tag: payload.tag || "immigre-app",
       renotify: true,
       data: { url: payload.url || "/social-app/" },
     });

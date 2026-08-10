@@ -257,8 +257,8 @@ textarea:focus-visible {
 .app-view-heading h1,
 .app-sheet-heading h2 {
   margin: 0;
-  font-size: clamp(1.45rem, 6vw, 2rem);
-  letter-spacing: -0.02em;
+  font-size: 1.85rem;
+  letter-spacing: 0;
 }
 
 .app-settings-card {
@@ -1531,7 +1531,7 @@ textarea:focus-visible {
 
 .app-push-welcome-card h2 {
   margin: 8px 0 12px;
-  font-size: clamp(1.5rem, 6vw, 2.2rem);
+  font-size: 2rem;
 }
 
 .app-push-welcome-card > p:not(.app-kicker) {
@@ -1574,7 +1574,7 @@ textarea:focus-visible {
 
 .app-activity-consent-card h2 {
   margin: 8px 0 14px;
-  font-size: clamp(1.6rem, 6vw, 2.35rem);
+  font-size: 2.1rem;
 }
 
 .app-activity-consent-card p:not(.app-kicker) {
@@ -1637,7 +1637,7 @@ textarea:focus-visible {
 
 .app-intro-welcome-card h2 {
   margin: 8px 0 14px;
-  font-size: clamp(1.6rem, 6vw, 2.4rem);
+  font-size: 2.1rem;
 }
 
 .app-intro-welcome-card p:not(.app-kicker) {
@@ -1675,7 +1675,7 @@ textarea:focus-visible {
 
 .app-install-guide-card h2 {
   margin: 8px 0 14px;
-  font-size: clamp(1.55rem, 6vw, 2.25rem);
+  font-size: 2rem;
 }
 
 .app-install-guide-card > p:not(.app-kicker) {
@@ -1799,7 +1799,7 @@ html.app-android .app-intro-welcome-card {
 .app-daily-vote-card h2 {
   margin: 8px auto 22px;
   max-width: 30rem;
-  font-size: clamp(1.5rem, 6vw, 2.25rem);
+  font-size: 2rem;
   line-height: 1.08;
 }
 

@@ -734,7 +734,7 @@ function bindEvents() {
   window.addEventListener("popstate", () => setRoute(location.hash.slice(1) || "home"));
 }
 
-function registerApp() { if ("serviceWorker" in navigator) navigator.serviceWorker.register("app-sw.js?v=4", { scope: "./" }).catch(() => {}); }
+function registerApp() { if ("serviceWorker" in navigator) navigator.serviceWorker.register("app-sw.js?v=5", { scope: "./" }).catch(() => {}); }
 
 bindEvents(); setupMediaSession(); renderAlbums(); loadData(); loadRadioQueue(); registerApp();
 window.setInterval(() => {

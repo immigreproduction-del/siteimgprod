@@ -1,7 +1,7 @@
 {
-  "name": "Immigré Social",
-  "short_name": "Immigré Social",
-  "description": "Le fil public de la kommunauté Immigré Production.",
+  "name": "Immigré App",
+  "short_name": "Immigré App",
+  "description": "Tout l'univers Immigré Production : musique, Social, radio, klips, store et kommu.",
   "id": "/social-app/",
   "start_url": "/social-app/",
   "scope": "/social-app/",
@@ -10,7 +10,6 @@
   "prefer_related_applications": false,
   "background_color": "#101114",
   "theme_color": "#101114",
-  "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/assets/app-icons/social-192.png",

@@ -4584,7 +4584,7 @@ function resetGlobalPlayerWidgetForFallback(request) {
 }
 
 const socialAppAnnouncement = document.querySelector("#socialAppAnnouncement");
-const SOCIAL_APP_ANNOUNCEMENT_KEY = "immigre-social-app-announcement-seen";
+const SOCIAL_APP_ANNOUNCEMENT_KEY = "immigre-app-merged-announcement-v1";
 
 function closeSocialAppAnnouncement() {
   if (!socialAppAnnouncement) {
@@ -4598,12 +4598,17 @@ function maybeOpenSocialAppAnnouncement() {
   if (!socialAppAnnouncement || localStorage.getItem(SOCIAL_APP_ANNOUNCEMENT_KEY) === "1") {
     return;
   }
-  window.setTimeout(() => {
+  const tryOpenAnnouncement = () => {
+    if (localStorage.getItem(SOCIAL_APP_ANNOUNCEMENT_KEY) === "1") {
+      return;
+    }
     if (!accountWelcomeModal?.hidden || !dailyVoteModal?.hidden) {
+      window.setTimeout(tryOpenAnnouncement, 900);
       return;
     }
     socialAppAnnouncement.hidden = false;
-  }, 1800);
+  };
+  window.setTimeout(tryOpenAnnouncement, 1800);
 }
 
 function loadGlobalTrackRequest(request) {

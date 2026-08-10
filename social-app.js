@@ -6,7 +6,7 @@
     posts: [],
     notifications: [],
     unreadCount: 0,
-    screen: "feed",
+    screen: "home",
     search: "",
     authMode: "login",
     media: null,
@@ -292,7 +292,7 @@
 
   function showIntroWelcome() {
     const welcome = $("#appIntroWelcome");
-    if (!welcome || localStorage.getItem("immigre-social-intro-seen") === "1") return;
+    if (!welcome || localStorage.getItem("immigre-app-merged-upgrade-v1") !== "1" || localStorage.getItem("immigre-social-intro-seen") === "1") return;
     welcome.hidden = false;
     document.body.classList.add("app-intro-welcome-open");
   }
@@ -329,7 +329,7 @@
   }
 
   async function installFromGuide() {
-    if (!state.deferredInstallPrompt) return showToast("Utilise les étapes affichées pour ajouter Social à ton écran d'accueil.");
+    if (!state.deferredInstallPrompt) return showToast("Utilise les étapes affichées pour ajouter Immigré App à ton écran d'accueil.");
     state.deferredInstallPrompt.prompt();
     await state.deferredInstallPrompt.userChoice;
     state.deferredInstallPrompt = null;
@@ -1234,7 +1234,7 @@
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = `immigre-social-${state.user.username}-donnees.json`;
+      link.download = `immigre-app-${state.user.username}-donnees.json`;
       link.click();
       URL.revokeObjectURL(url);
       showToast("Tes données ont été téléchargées.");
@@ -1269,11 +1269,13 @@
       state.profileUsername = "";
     }
     state.screen = view;
+    document.body.dataset.appScreen = view;
     $$('[data-app-screen]').forEach((section) => section.classList.toggle("is-active", section.dataset.appScreen === view));
     $$('[data-app-view]').forEach((button) => button.classList.toggle("is-active", button.dataset.appView === view));
     if (view === "notifications") loadNotifications();
     if (view === "members") loadCommunityDashboard();
     if (view === "profile" && shouldLoadProfile) loadProfile();
+    window.dispatchEvent(new CustomEvent("immigre:viewchange", { detail: { view } }));
     window.scrollTo({ top: 0, behavior: state.reducedMotion ? "auto" : "smooth" });
   }
 
@@ -1466,7 +1468,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=12", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=13", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1476,7 +1478,8 @@
       const button = $("#appRefresh");
       button.classList.add("is-refreshing");
       try {
-        await refreshAll();
+        if (window.ImmigreHub?.handlesView(state.screen)) await window.ImmigreHub.refresh();
+        else await refreshAll();
       } finally {
         button.classList.remove("is-refreshing");
       }
@@ -1646,6 +1649,7 @@
   function init() {
     if (!app) return;
     bindEvents();
+    setView("home", { loadProfile: false });
     updateSettingsUi();
     setupAppUpdates();
     showIntroWelcome();
@@ -1660,7 +1664,10 @@
       await Promise.all([loadFeed(), loadNotifications()]);
       await loadDailyVoteData();
       const postId = new URLSearchParams(window.location.search).get("post");
-      if (postId) setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+      if (postId) {
+        setView("feed");
+        setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+      }
     });
     state.notificationTimer = setInterval(() => {
       if (state.user && document.visibilityState === "visible") loadNotifications({ notify: true });
