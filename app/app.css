@@ -136,3 +136,45 @@ body.player-open .full-player { animation: player-enter .42s cubic-bezier(.22, .
 @keyframes player-enter { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .player-view.is-swiping .full-player { transition: none; }
 .player-view.is-closing .full-player { transform: translateY(100%); opacity: 0; transition: transform .28s ease, opacity .2s ease; }
+
+/* Stable controls across iOS and Android. */
+.full-player-controls button,
+.full-player-controls .player-play {
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+.full-player-controls .player-play { flex: 0 0 66px; }
+.play-icon { display: block; line-height: 1; transform: translateX(1px); }
+.skip-icon { position: relative; display: block; width: 28px; height: 24px; }
+.skip-icon::before, .skip-icon::after { position: absolute; top: 3px; width: 0; height: 0; content: ""; border-top: 9px solid transparent; border-bottom: 9px solid transparent; }
+.skip-back::before, .skip-back::after { border-right: 12px solid currentColor; }
+.skip-back::before { left: 1px; }.skip-back::after { left: 10px; }
+.skip-next::before, .skip-next::after { border-left: 12px solid currentColor; }
+.skip-next::before { left: 1px; }.skip-next::after { left: 10px; }
+.skip-back { border-left: 3px solid currentColor; }.skip-next { border-right: 3px solid currentColor; }
+.full-player-controls button:hover .skip-icon { color: var(--orange); }
+.full-player-tools { grid-template-columns: 34px 1fr auto; }
+.volume-toggle { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: rgba(255, 255, 255, .05); color: var(--ink); font-size: 1rem; }
+.volume-toggle[aria-pressed="true"] { color: var(--orange); border-color: rgba(255, 104, 67, .55); }
+.volume-icon { position: relative; display: block; width: 14px; height: 14px; }
+.volume-icon::before { position: absolute; top: 4px; left: 1px; width: 6px; height: 7px; content: ""; background: currentColor; clip-path: polygon(0 25%, 45% 25%, 100% 0, 100% 100%, 45% 75%, 0 75%); }
+.volume-icon::after { position: absolute; top: 1px; right: -1px; content: "))"; font-size: .7rem; font-weight: 900; letter-spacing: -.18em; }
+.volume-toggle.is-muted .volume-icon::after { top: -2px; right: -3px; content: "×"; font-size: 1.2rem; letter-spacing: 0; }
+.player-view.is-changing .full-player { animation: player-track-swap .46s cubic-bezier(.22, .8, .24, 1) both; }
+@keyframes player-track-swap { 0% { opacity: .35; transform: translateX(16px); } 100% { opacity: 1; transform: translateX(0); } }
+.player-view.is-swiping-horizontal .full-player { transition: none; }
+.more-grid button.is-standby, .quick-links button.is-standby { cursor: not-allowed; opacity: .5; }
+.game-standby .game-app-stage { opacity: .45; filter: grayscale(.8); pointer-events: none; }
+
+@media (max-width: 640px) {
+  .welcome-hero { min-height: auto; padding: 32px 20px 28px; }
+  .welcome-hero h1 { max-width: 100%; margin: 16px 0 14px; font-size: clamp(2.55rem, 12.5vw, 4.2rem); line-height: .96; letter-spacing: -.045em; overflow-wrap: normal; }
+  .welcome-hero p { font-size: .98rem; }
+  .hero-actions { gap: 8px; }
+  .stats-grid { gap: 8px; }
+  .stat-card { min-height: 126px; }
+  .home-columns { gap: 10px; }
+  .full-player-tools { grid-template-columns: 34px 1fr auto; }
+  .full-player-controls .player-play { flex-basis: 62px; width: 62px; height: 62px; }
+}

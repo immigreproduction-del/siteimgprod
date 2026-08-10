@@ -44,12 +44,15 @@ const state = {
   widgetReady: false,
   isPlaying: false,
   nativeAudio: false,
+  muted: localStorage.getItem("immigre-app-muted") === "true",
+  playbackToken: 0,
   volume: Number(localStorage.getItem("immigre-app-volume") || 72),
   cart: JSON.parse(localStorage.getItem("immigre-app-cart") || "[]"),
   game: { active: false, score: 0, time: 30, timer: null },
 };
 
 let deferredInstallPrompt = null;
+let nativeAudioGraph = null;
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
 const formatDate = (value) => new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
@@ -69,6 +72,7 @@ function toast(message) {
 
 function setRoute(route) {
   const target = $("#view-" + route) ? route : "home";
+  const previousRoute = state.route;
   state.route = target;
   document.body.classList.toggle("player-open", target === "player");
   $$(".app-view").forEach((view) => view.classList.toggle("is-active", view.dataset.view === target));
@@ -82,7 +86,7 @@ function setRoute(route) {
     button.classList.toggle("is-active", button.dataset.route === target && button.classList.contains("bottom-nav-button"));
   });
   $("#moreSheet").hidden = true;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (previousRoute !== target) window.scrollTo({ top: 0, behavior: "smooth" });
   if (target === "cart") renderCart();
 }
 
@@ -106,12 +110,25 @@ function renderMusic() {
       <div class="track-card-art"><img loading="lazy" decoding="async" src="${escapeHtml(track.artwork || "../assets/logos/immigre-production-logo-poster.png")}" alt="Pochette de ${escapeHtml(track.title)}" /><button class="track-play" type="button" data-play-track="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}">▶</button></div>
       <div class="track-card-body"><small>${escapeHtml(track.account || "Immigré Production")}</small><strong>${escapeHtml(track.title)}</strong><span>${formatDate(track.date)} · ${Number(track.plays || 0).toLocaleString("fr-FR")} écoutes</span><button class="track-add" type="button" data-add-track="${escapeHtml(track.id)}">＋ Ajouter à la file</button></div>
     </article>`).join("") : `<div class="empty-state">Aucun titre trouvé.</div>`;
-  $$("[data-play-track]").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); const track = state.tracks.find((item) => item.id === button.dataset.playTrack); if (track) playTrack(track, state.filteredTracks, state.filteredTracks.indexOf(track)); }));
-  $$(".track-card-art").forEach((art) => art.addEventListener("click", (event) => {
-    if (event.target.closest("button")) return;
-    const track = state.tracks.find((item) => item.id === art.querySelector("[data-play-track]")?.dataset.playTrack);
+  const activateTrack = (element, event) => {
+    if (event.type === "click" && Number(element.dataset.activatedAt || 0) > Date.now() - 700) return;
+    if (event.type === "pointerdown") {
+      element.dataset.activatedAt = String(Date.now());
+      event.preventDefault();
+    }
+    event.stopPropagation();
+    const id = element.dataset.playTrack || element.querySelector("[data-play-track]")?.dataset.playTrack;
+    const track = state.tracks.find((item) => item.id === id);
     if (track) playTrack(track, state.filteredTracks, state.filteredTracks.indexOf(track));
-  }));
+  };
+  $$('[data-play-track]').forEach((button) => {
+    button.addEventListener("pointerdown", (event) => activateTrack(button, event));
+    button.addEventListener("click", (event) => activateTrack(button, event));
+  });
+  $$(".track-card-art").forEach((art) => {
+    art.addEventListener("pointerdown", (event) => { if (!event.target.closest("button")) activateTrack(art, event); });
+    art.addEventListener("click", (event) => { if (!event.target.closest("button")) activateTrack(art, event); });
+  });
   $$("[data-add-track]").forEach((button) => button.addEventListener("click", () => { const track = state.tracks.find((item) => item.id === button.dataset.addTrack); if (track) { state.playerList.push(track); toast(`${track.title} ajouté à la file`); } }));
   renderAlbums();
 }
@@ -157,11 +174,74 @@ function updatePlayerUi() {
   $("#playerScreenBg").style.backgroundImage = `url("${artwork}")`;
   $("#playerTitle").textContent = track.title;
   $("#playerAccount").textContent = track.account || "Immigré Production";
-  $("#playerState").textContent = !state.widgetReady ? "Connexion au lecteur..." : state.isPlaying ? "Lecture en cours" : "Prêt à lire";
-  $("#playerToggle").textContent = state.isPlaying ? "Ⅱ" : "▶";
+  $("#playerState").textContent = !state.widgetReady ? "Connexion au lecteur..." : state.isPlaying ? "Lecture en cours" : "En pause";
+  const playIcon = $("#playerToggle .play-icon");
+  if (playIcon) playIcon.textContent = state.isPlaying ? "Ⅱ" : "▶";
+  $("#playerToggle").classList.toggle("is-playing", state.isPlaying);
   $("#playerToggle").setAttribute("aria-label", state.isPlaying ? "Mettre en pause" : "Lire");
   $("#playerVolume").value = state.volume;
   $("#playerVolumeValue").textContent = state.volume;
+  const muteButton = $("#playerMuteToggle");
+  if (muteButton) {
+    muteButton.setAttribute("aria-pressed", String(state.muted));
+    muteButton.setAttribute("aria-label", state.muted ? "Rétablir le son" : "Couper le son");
+    muteButton.classList.toggle("is-muted", state.muted);
+  }
+}
+
+function animatePlayerTrackChange() {
+  const view = $("#view-player");
+  view.classList.remove("is-changing");
+  void view.offsetWidth;
+  view.classList.add("is-changing");
+  clearTimeout(animatePlayerTrackChange.timer);
+  animatePlayerTrackChange.timer = setTimeout(() => view.classList.remove("is-changing"), 460);
+}
+
+function applyVolume(value) {
+  state.volume = Math.max(0, Math.min(100, Number(value) || 0));
+  state.muted = state.volume === 0;
+  const audio = $("#audioEngine");
+  if (nativeAudioGraph) nativeAudioGraph.gain.gain.value = state.muted ? 0 : state.volume / 100;
+  audio.volume = nativeAudioGraph ? 1 : state.volume / 100;
+  audio.muted = state.muted;
+  if (state.widget) state.widget.setVolume(state.muted ? 0 : state.volume);
+  localStorage.setItem("immigre-app-volume", String(state.volume));
+  localStorage.setItem("immigre-app-muted", String(state.muted));
+  updatePlayerUi();
+}
+
+function toggleMute() {
+  state.muted = !state.muted;
+  const audio = $("#audioEngine");
+  audio.muted = state.muted;
+  if (nativeAudioGraph) nativeAudioGraph.gain.gain.value = state.muted ? 0 : state.volume / 100;
+  if (state.widget) state.widget.setVolume(state.muted ? 0 : state.volume);
+  localStorage.setItem("immigre-app-muted", String(state.muted));
+  updatePlayerUi();
+}
+
+function ensureNativeAudioGraph() {
+  const audio = $("#audioEngine");
+  if (!audio) return;
+  try {
+    if (!nativeAudioGraph) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = new AudioContextClass();
+      const source = context.createMediaElementSource(audio);
+      const gain = context.createGain();
+      source.connect(gain);
+      gain.connect(context.destination);
+      nativeAudioGraph = { context, gain };
+    }
+    nativeAudioGraph.context.resume?.();
+    nativeAudioGraph.gain.gain.value = state.muted ? 0 : state.volume / 100;
+    audio.volume = 1;
+  } catch {
+    nativeAudioGraph = null;
+    audio.volume = state.volume / 100;
+  }
 }
 
 function setPlayerProgress(currentPosition, duration) {
@@ -175,10 +255,10 @@ function setPlayerProgress(currentPosition, duration) {
 function bindNativeAudio() {
   const audio = $("#audioEngine");
   audio.addEventListener("loadedmetadata", () => { state.widgetReady = true; setPlayerProgress(0, audio.duration * 1000); updatePlayerUi(); });
-  audio.addEventListener("play", () => { state.widgetReady = true; state.isPlaying = true; $("#playerState").textContent = "Lecture en cours"; $("#playerToggle").textContent = "Ⅱ"; });
-  audio.addEventListener("pause", () => { state.isPlaying = false; $("#playerState").textContent = "En pause"; $("#playerToggle").textContent = "▶"; });
+  audio.addEventListener("play", () => { state.widgetReady = true; state.isPlaying = true; updatePlayerUi(); });
+  audio.addEventListener("pause", () => { state.isPlaying = false; updatePlayerUi(); });
   audio.addEventListener("timeupdate", () => setPlayerProgress(audio.currentTime * 1000, audio.duration * 1000));
-  audio.addEventListener("ended", playNextTrack);
+  audio.addEventListener("ended", () => { if (state.nativeAudio) playNextTrack(); });
   audio.addEventListener("error", () => {
     if (!state.currentTrack?.srcUrl || !state.nativeAudio) return;
     state.nativeAudio = false;
@@ -196,20 +276,25 @@ function bindWidget() {
   const widget = window.SC.Widget($("#soundcloudEngine"));
   state.widget = widget;
   widget.bind(window.SC.Widget.Events.READY, () => {
+    if (state.widget !== widget) return;
     state.widgetReady = true;
     state.isPlaying = false;
-    widget.setVolume(state.volume);
+    widget.setVolume(state.muted ? 0 : state.volume);
     updatePlayerUi();
     widget.play();
   });
-  widget.bind(window.SC.Widget.Events.PLAY, () => { state.widgetReady = true; state.isPlaying = true; $("#playerState").textContent = "Lecture en cours"; $("#playerToggle").textContent = "Ⅱ"; });
-  widget.bind(window.SC.Widget.Events.PAUSE, () => { state.isPlaying = false; $("#playerState").textContent = "En pause"; $("#playerToggle").textContent = "▶"; });
-  widget.bind(window.SC.Widget.Events.FINISH, () => playNextTrack());
-  widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => setPlayerProgress(event?.currentPosition, event?.duration));
+  widget.bind(window.SC.Widget.Events.PLAY, () => { if (state.widget !== widget) return; state.widgetReady = true; state.isPlaying = true; updatePlayerUi(); });
+  widget.bind(window.SC.Widget.Events.PAUSE, () => { if (state.widget !== widget) return; state.isPlaying = false; updatePlayerUi(); });
+  widget.bind(window.SC.Widget.Events.FINISH, () => { if (state.widget === widget) playNextTrack(); });
+  widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (state.widget === widget) setPlayerProgress(event?.currentPosition, event?.duration); });
 }
 
 function playTrack(track, list = state.tracks, index = list.indexOf(track)) {
   if (!track?.srcUrl) return;
+  if (state.currentTrack && state.route === "player") animatePlayerTrackChange();
+  const oldWidget = state.widget;
+  if (oldWidget) oldWidget.pause?.();
+  state.playbackToken += 1;
   state.currentTrack = track;
   state.playerList = list.length ? [...list] : [track];
   state.playerIndex = index >= 0 ? index : 0;
@@ -224,13 +309,19 @@ function playTrack(track, list = state.tracks, index = list.indexOf(track)) {
   if (track.streamUrl) {
     engine.src = "";
     audio.pause();
+    audio.dataset.trackId = track.id;
     audio.src = track.streamUrl;
-    audio.volume = state.volume / 100;
+    ensureNativeAudioGraph();
+    audio.volume = nativeAudioGraph ? 1 : state.volume / 100;
+    audio.muted = state.muted;
+    audio.autoplay = true;
     audio.load();
-    audio.play().catch(() => { $("#playerState").textContent = "Appuie sur lecture"; });
+    audio.play().catch(() => { state.isPlaying = false; updatePlayerUi(); });
     return;
   }
   audio.pause();
+  audio.dataset.trackId = track.id;
+  audio.autoplay = false;
   audio.removeAttribute("src");
   audio.load();
   engine.onload = bindWidget;
@@ -308,7 +399,7 @@ function closePlayerView() {
   const view = $("#view-player");
   const player = $(".full-player", view);
   view.classList.add("is-closing");
-  setTimeout(() => { view.classList.remove("is-closing", "is-swiping"); player.style.transform = ""; setRoute("music"); }, 280);
+  setTimeout(() => { view.classList.remove("is-closing", "is-swiping", "is-changing"); player.style.transform = ""; setRoute("music"); }, 280);
 }
 
 function bindEvents() {
@@ -346,7 +437,8 @@ function bindEvents() {
   $("#playerPrevious").addEventListener("click", playPreviousTrack);
   $("#playerVolume").value = state.volume;
   $("#playerVolumeValue").textContent = state.volume;
-  $("#playerVolume").addEventListener("input", (event) => { state.volume = Number(event.target.value); $("#playerVolumeValue").textContent = state.volume; localStorage.setItem("immigre-app-volume", String(state.volume)); $("#audioEngine").volume = state.volume / 100; if (state.widget) state.widget.setVolume(state.volume); });
+  $("#playerVolume").addEventListener("input", (event) => applyVolume(event.target.value));
+  $("#playerMuteToggle").addEventListener("click", toggleMute);
   $("#playerProgressRange").addEventListener("input", (event) => {
     if (state.nativeAudio) {
       const audio = $("#audioEngine");
@@ -368,21 +460,53 @@ function bindEvents() {
   $("#appGameTarget").addEventListener("click", (event) => { event.stopPropagation(); if (!state.game.active) return; state.game.score += 1; $("#appGameScore").textContent = state.game.score; playGameSound("#gameHitAudio"); moveGameTarget(); });
   $("#appGameStage").addEventListener("click", (event) => { if (!state.game.active || event.target.closest("button")) return; state.game.score = Math.max(0, state.game.score - 1); $("#appGameScore").textContent = state.game.score; });
   bindNativeAudio();
-  let playerTouchStart = 0;
-  let playerTouchCurrent = 0;
+  let playerTouchStartX = null;
+  let playerTouchStartY = null;
+  let playerTouchCurrentX = null;
+  let playerTouchCurrentY = null;
+  let playerSwipeAxis = null;
   const playerView = $("#view-player");
-  playerView.addEventListener("touchstart", (event) => { if (event.target.closest("button, input")) { playerTouchStart = null; return; } playerTouchStart = event.touches[0]?.clientY || 0; playerTouchCurrent = playerTouchStart; }, { passive: true });
-  playerView.addEventListener("touchmove", (event) => {
-    if (playerTouchStart === null) return;
-    playerTouchCurrent = event.touches[0]?.clientY || playerTouchStart;
-    if (playerTouchStart === null) return;
-    const distance = playerTouchCurrent - playerTouchStart;
-    if (distance > 0) { playerView.classList.add("is-swiping"); $(".full-player", playerView).style.transform = `translateY(${Math.min(distance, window.innerHeight)}px)`; }
+  playerView.addEventListener("touchstart", (event) => {
+    if (event.target.closest("input, #playerToggle, #playerPrevious, #playerNext, #playerMuteToggle, #playerClose, #playerBrowseMusic, #playerBrowseMusicSecondary, #playerNightMode")) { playerTouchStartX = null; playerTouchStartY = null; return; }
+    const touch = event.touches[0];
+    playerTouchStartX = playerTouchCurrentX = touch?.clientX ?? null;
+    playerTouchStartY = playerTouchCurrentY = touch?.clientY ?? null;
+    playerSwipeAxis = null;
   }, { passive: true });
+  playerView.addEventListener("touchmove", (event) => {
+    if (playerTouchStartX === null || playerTouchStartY === null) return;
+    const touch = event.touches[0];
+    playerTouchCurrentX = touch?.clientX ?? playerTouchStartX;
+    playerTouchCurrentY = touch?.clientY ?? playerTouchStartY;
+    const dx = playerTouchCurrentX - playerTouchStartX;
+    const dy = playerTouchCurrentY - playerTouchStartY;
+    if (!playerSwipeAxis && Math.max(Math.abs(dx), Math.abs(dy)) > 10) playerSwipeAxis = Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
+    if (playerSwipeAxis === "horizontal") {
+      event.preventDefault();
+      playerView.classList.add("is-swiping", "is-swiping-horizontal");
+      $(".full-player", playerView).style.transform = "translateX(" + dx + "px)";
+    } else if (playerSwipeAxis === "vertical" && dy > 0) {
+      event.preventDefault();
+      playerView.classList.add("is-swiping");
+      $(".full-player", playerView).style.transform = "translateY(" + Math.min(dy, window.innerHeight) + "px)";
+    }
+  }, { passive: false });
   playerView.addEventListener("touchend", () => {
-    const distance = playerTouchCurrent - playerTouchStart;
-    if (distance > 90) closePlayerView();
-    else { playerView.classList.remove("is-swiping"); $(".full-player", playerView).style.transform = ""; }
+    if (playerTouchStartX === null || playerTouchStartY === null) return;
+    const dx = (playerTouchCurrentX ?? playerTouchStartX) - playerTouchStartX;
+    const dy = (playerTouchCurrentY ?? playerTouchStartY) - playerTouchStartY;
+    if (playerSwipeAxis === "horizontal" && Math.abs(dx) > 80) {
+      playerView.classList.remove("is-swiping", "is-swiping-horizontal");
+      $(".full-player", playerView).style.transform = "";
+      dx < 0 ? playNextTrack() : playPreviousTrack();
+    } else if (playerSwipeAxis === "vertical" && dy > 90) {
+      closePlayerView();
+    } else {
+      playerView.classList.remove("is-swiping", "is-swiping-horizontal");
+      $(".full-player", playerView).style.transform = "";
+    }
+    playerTouchStartX = playerTouchStartY = playerTouchCurrentX = playerTouchCurrentY = null;
+    playerSwipeAxis = null;
   }, { passive: true });
   $("#appThemeToggle").addEventListener("click", () => { document.documentElement.classList.toggle("light-app"); });
   window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); deferredInstallPrompt = event; $("#installButton").hidden = false; });

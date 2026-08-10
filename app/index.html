@@ -40,7 +40,7 @@
         <section class="app-view is-active" id="view-home" data-view="home">
           <div class="welcome-hero">
             <div class="hero-kicker"><span class="live-dot"></span> LE HUB IMMIGRÉ PRODUCTION</div>
-            <h1>Le Hub d'Immigré<br /><em>Production</em></h1>
+            <h1>Bienvenue dans l'univers<br /><em>d'Immigré Prod</em></h1>
             <p class="hero-news"><strong>NEWS :</strong> nouvelles sorties, klips et surprises à venir.</p>
             <div class="hero-actions">
               <button class="action-button action-primary" type="button" data-route="music"><span>▶</span> Écouter maintenant</button>
@@ -65,7 +65,7 @@
             <section class="quick-panel">
               <div class="section-heading"><div><span class="section-label">ACCÈS RAPIDE</span><h2>À portée de main</h2></div></div>
               <div class="quick-links">
-                <button type="button" data-route="game"><span>✦</span><strong>Mini-jeu</strong><small>Al Marj Target</small><b>→</b></button>
+                <button type="button" class="is-standby" disabled aria-disabled="true"><span>✦</span><strong>Mini-jeu</strong><small>En pause pour le moment</small><b>—</b></button>
                 <button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Objets fictifs du label</small><b>→</b></button>
                 <button type="button" id="openSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small><b>↗</b></button>
               </div>
@@ -87,8 +87,8 @@
             <button class="full-player-art" id="playerArtButton" type="button" aria-label="Pochette du titre"><img id="playerArtwork" src="../assets/logos/immigre-production-logo-poster.png" alt="" /></button>
             <div class="full-player-copy"><small id="playerAccount">Immigré Production</small><h1 id="playerTitle">Aucune musique</h1><p id="playerState">Prêt à écouter</p></div>
             <div class="full-player-progress"><input id="playerProgressRange" type="range" min="0" max="100" value="0" aria-label="Position dans le titre" /><div><span id="playerElapsed">0:00</span><span id="playerDuration">--:--</span></div></div>
-            <div class="full-player-controls"><button type="button" id="playerPrevious" aria-label="Titre précédent">⏮</button><button class="player-play" type="button" id="playerToggle" aria-label="Lire">▶</button><button type="button" id="playerNext" aria-label="Titre suivant">⏭</button></div>
-            <div class="full-player-tools"><span>VOLUME</span><input class="full-player-volume" id="playerVolume" type="range" min="0" max="100" value="72" aria-label="Volume" /><span id="playerVolumeValue">72</span></div>
+            <div class="full-player-controls"><button type="button" id="playerPrevious" aria-label="Titre précédent"><span class="skip-icon skip-back" aria-hidden="true"></span></button><button class="player-play" type="button" id="playerToggle" aria-label="Lire"><span class="play-icon" aria-hidden="true">▶</span></button><button type="button" id="playerNext" aria-label="Titre suivant"><span class="skip-icon skip-next" aria-hidden="true"></span></button></div>
+            <div class="full-player-tools"><button class="volume-toggle" id="playerMuteToggle" type="button" aria-label="Couper le son" aria-pressed="false"><span class="volume-icon" aria-hidden="true"></span></button><input class="full-player-volume" id="playerVolume" type="range" min="0" max="100" value="72" aria-label="Volume" /><span id="playerVolumeValue">72</span></div>
             <button class="night-mode-button" id="playerNightMode" type="button" aria-pressed="false"><span>☾</span> Mode soirée</button>
             <button class="browse-music-button" id="playerBrowseMusicSecondary" type="button">Parcourir tous les titres <span>→</span></button>
           </div>
@@ -113,8 +113,8 @@
           <div class="store-grid" id="appStoreGrid"></div>
         </section>
 
-        <section class="app-view" id="view-game" data-view="game">
-          <div class="view-intro game-intro"><div><span class="section-label">MINI-JEU</span><h1>Al Marj Target</h1><p>30 secondes pour toucher le plus de cibles. Les bonus sont actifs.</p></div><span class="game-badge">30 SEC</span></div>
+        <section class="app-view game-standby" id="view-game" data-view="game">
+          <div class="view-intro game-intro"><div><span class="section-label">MINI-JEU</span><h1>Al Marj Target</h1><p>Mini-jeu en pause pour le moment. Il reviendra dans une prochaine mise à jour.</p></div><span class="game-badge">EN PAUSE</span></div>
           <div class="game-app-stage" id="appGameStage">
             <img class="game-map" src="../assets/minigame/al-marj.jpg" alt="Carte Al Marj" />
             <div class="game-overlay"><div class="game-hud"><span>Score <b id="appGameScore">0</b></span><span>Temps <b id="appGameTime">30</b></span></div><div class="game-start-panel" id="appGameStart"><span class="game-kicker">PRÊT ?</span><h2>Al Marj Target</h2><p>Touche les visages, évite les clics à côté.</p><button class="action-button action-primary" id="appGameStartButton" type="button">Lancer la partie</button></div><button class="game-target" id="appGameTarget" type="button" hidden><img src="../assets/minigame/target-face.png" alt="Cible" /></button><div class="game-finished" id="appGameFinished" hidden><strong id="appGameFinalScore">0</strong><span>points</span><button class="action-button action-primary" id="appGameRestart" type="button">Rejouer</button></div></div>
@@ -134,7 +134,7 @@
         <button type="button" class="bottom-nav-button" id="moreButton"><span>＋</span><small>Plus</small></button>
       </nav>
 
-      <div class="more-sheet" id="moreSheet" hidden><div class="sheet-backdrop" id="sheetBackdrop"></div><section class="sheet-content" role="dialog" aria-modal="true" aria-labelledby="moreTitle"><div class="sheet-handle"></div><div class="sheet-heading"><div><span class="section-label">EXPLORER</span><h2 id="moreTitle">Le reste de l'app</h2></div><button class="icon-button" id="closeMoreButton" type="button" aria-label="Fermer">×</button></div><div class="more-grid"><button type="button" data-route="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Les objets fictifs</small></button><button type="button" data-route="game"><span>✦</span><strong>Mini-jeu</strong><small>Al Marj Target</small></button><button type="button" data-route="cart"><span>🛒</span><strong>Panier</strong><small>Ta sélection</small></button><button type="button" id="moreSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small></button></div></section></div>
+      <div class="more-sheet" id="moreSheet" hidden><div class="sheet-backdrop" id="sheetBackdrop"></div><section class="sheet-content" role="dialog" aria-modal="true" aria-labelledby="moreTitle"><div class="sheet-handle"></div><div class="sheet-heading"><div><span class="section-label">EXPLORER</span><h2 id="moreTitle">Le reste de l'app</h2></div><button class="icon-button" id="closeMoreButton" type="button" aria-label="Fermer">×</button></div><div class="more-grid"><button type="button" data-route="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Les objets fictifs</small></button><button type="button" class="is-standby" disabled aria-disabled="true"><span>✦</span><strong>Mini-jeu</strong><small>En pause pour le moment</small></button><button type="button" data-route="cart"><span>🛒</span><strong>Panier</strong><small>Ta sélection</small></button><button type="button" id="moreSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small></button></div></section></div>
 
       <audio class="audio-engine" id="audioEngine" preload="metadata" playsinline crossorigin="anonymous"></audio>
       <iframe class="soundcloud-engine" id="soundcloudEngine" title="Lecteur audio de secours" allow="autoplay" loading="eager"></iframe>
