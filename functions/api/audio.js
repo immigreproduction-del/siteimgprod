@@ -27,21 +27,14 @@ export async function onRequestGet({ request }) {
       return response(JSON.stringify({ error: "Invalid signed audio URL" }), 502);
     }
 
-    const headers = {};
-    const range = request.headers.get("Range");
-    if (range) headers.Range = range;
-    const stream = await fetch(signedUrl, { headers });
-    if (!stream.ok && stream.status !== 206) return response(JSON.stringify({ error: "Audio fetch failed" }), 502);
-
-    return new Response(stream.body, {
-      status: stream.status,
+    // The native media element streams from SoundCloud's CDN directly. This
+    // keeps Cloudflare out of the audio body and lets installed mobile apps
+    // retain playback when they move to the background.
+    return new Response(null, {
+      status: 307,
       headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Accept-Ranges": stream.headers.get("Accept-Ranges") || "bytes",
+        Location: signedUrl.href,
         "Cache-Control": "no-store",
-        "Content-Length": stream.headers.get("Content-Length") || "",
-        "Content-Range": stream.headers.get("Content-Range") || "",
-        "Content-Type": stream.headers.get("Content-Type") || "audio/mpeg",
       },
     });
   } catch (error) {

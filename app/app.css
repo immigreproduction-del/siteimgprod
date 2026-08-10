@@ -24,9 +24,9 @@ html.light-app .soundcloud-engine { opacity: 0; }
 * { box-sizing: border-box; }
 html { min-height: 100%; background: var(--canvas); }
 body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 0; }
-button, input { font: inherit; }
+button, input, textarea { font: inherit; }
 button { color: inherit; cursor: pointer; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
 button:disabled { cursor: default; opacity: .5; }
 img, video { display: block; max-width: 100%; }
 [hidden] { display: none !important; }
@@ -258,4 +258,36 @@ button {
   .full-player-controls button:active {
     transform: scale(.94);
   }
+}
+
+/* Kontact stays inside the installed app. */
+.contact-intro { margin-bottom: 24px; }
+.app-contact-form { width: min(760px, 100%); margin: 0 auto; padding: clamp(20px, 4vw, 34px); border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); }
+.contact-form-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.contact-form-heading > div { display: grid; gap: 4px; min-width: 0; }
+.contact-form-heading strong { overflow: hidden; font-size: clamp(.86rem, 2vw, 1rem); text-overflow: ellipsis; white-space: nowrap; }
+.contact-form-heading small { color: var(--muted); font-size: .72rem; }
+.contact-form-icon { display: grid; flex: 0 0 46px; width: 46px; height: 46px; place-items: center; border-radius: 50%; background: var(--orange); color: #1b100c; font-size: 1.15rem; }
+.app-contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.app-contact-grid label { display: grid; gap: 8px; }
+.app-contact-grid label > span { color: var(--muted); font-size: .68rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.app-contact-grid input, .app-contact-grid textarea { width: 100%; border: 1px solid var(--line); border-radius: 0; background: var(--panel-soft); color: var(--ink); }
+.app-contact-grid input { min-height: 48px; padding: 0 14px; }
+.app-contact-grid textarea { min-height: 150px; padding: 14px; resize: vertical; }
+.app-contact-grid input::placeholder, .app-contact-grid textarea::placeholder { color: var(--subtle); }
+.contact-wide { grid-column: 1 / -1; }
+.contact-submit { width: 100%; margin-top: 20px; }
+.contact-result { display: grid; gap: 4px; margin-top: 14px; padding: 14px; border: 1px solid var(--line); background: var(--panel-soft); }
+.contact-result strong { font-size: .82rem; }
+.contact-result span { color: var(--muted); font-size: .72rem; }
+.contact-result.is-success { border-color: rgba(181, 242, 201, .38); }
+.contact-result.is-success strong { color: var(--green); }
+.contact-result.is-error { border-color: rgba(255, 104, 67, .45); }
+.contact-result.is-error strong { color: var(--orange); }
+.contact-honeypot { position: absolute !important; left: -10000px !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; }
+
+@media (max-width: 640px) {
+  .app-contact-grid { grid-template-columns: 1fr; gap: 13px; }
+  .contact-wide { grid-column: auto; }
+  .app-contact-form { padding: 20px 16px; }
 }

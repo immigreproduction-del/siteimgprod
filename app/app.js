@@ -54,7 +54,6 @@ const state = {
 };
 
 let deferredInstallPrompt = null;
-let nativeAudioGraph = null;
 let lastDataLoadedAt = 0;
 let dataRefreshPromise = null;
 
@@ -284,8 +283,7 @@ function applyVolume(value) {
   state.volume = Math.max(0, Math.min(100, Number(value) || 0));
   state.muted = state.volume === 0;
   const audio = $("#audioEngine");
-  if (nativeAudioGraph) nativeAudioGraph.gain.gain.value = state.muted ? 0 : state.volume / 100;
-  audio.volume = nativeAudioGraph ? 1 : state.volume / 100;
+  audio.volume = state.volume / 100;
   audio.muted = state.muted;
   if (state.widget) state.widget.setVolume(state.muted ? 0 : state.volume);
   localStorage.setItem("immigre-app-volume", String(state.volume));
@@ -297,33 +295,9 @@ function toggleMute() {
   state.muted = !state.muted;
   const audio = $("#audioEngine");
   audio.muted = state.muted;
-  if (nativeAudioGraph) nativeAudioGraph.gain.gain.value = state.muted ? 0 : state.volume / 100;
   if (state.widget) state.widget.setVolume(state.muted ? 0 : state.volume);
   localStorage.setItem("immigre-app-muted", String(state.muted));
   updatePlayerUi();
-}
-
-function ensureNativeAudioGraph() {
-  const audio = $("#audioEngine");
-  if (!audio) return;
-  try {
-    if (!nativeAudioGraph) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      const context = new AudioContextClass();
-      const source = context.createMediaElementSource(audio);
-      const gain = context.createGain();
-      source.connect(gain);
-      gain.connect(context.destination);
-      nativeAudioGraph = { context, gain };
-    }
-    nativeAudioGraph.context.resume?.();
-    nativeAudioGraph.gain.gain.value = state.muted ? 0 : state.volume / 100;
-    audio.volume = 1;
-  } catch {
-    nativeAudioGraph = null;
-    audio.volume = state.volume / 100;
-  }
 }
 
 function setPlayerProgress(currentPosition, duration) {
@@ -497,8 +471,7 @@ function playTrack(track, list = state.tracks, index = list.indexOf(track)) {
     audio.pause();
     audio.dataset.trackId = track.id;
     audio.src = track.streamUrl;
-    ensureNativeAudioGraph();
-    audio.volume = nativeAudioGraph ? 1 : state.volume / 100;
+    audio.volume = state.volume / 100;
     audio.muted = state.muted;
     audio.autoplay = true;
     audio.load();
@@ -611,7 +584,7 @@ function bindEvents() {
   }));
   $("#openSocialButton").addEventListener("click", () => { window.location.href = "../social-app/"; });
   $("#moreSocialButton").addEventListener("click", () => { window.location.href = "../social-app/"; });
-  $("#openContactButton").addEventListener("click", () => { window.location.href = "../contact"; });
+  $("#openContactButton").addEventListener("click", () => setRoute("contact"));
   $("#moreButton").addEventListener("click", () => { $("#moreSheet").hidden = false; });
   $("#closeMoreButton").addEventListener("click", () => { $("#moreSheet").hidden = true; });
   $("#sheetBackdrop").addEventListener("click", () => { $("#moreSheet").hidden = true; });
@@ -669,6 +642,33 @@ function bindEvents() {
   });
   $("#clearCartButton").addEventListener("click", () => { state.cart = []; saveCart(); renderCart(); });
   $("#fakeCheckoutButton").addEventListener("click", () => toast("Commande fictive : aucun paiement ne sera effectué."));
+  $("#appContactForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submitButton = form.querySelector("button[type='submit']");
+    const result = $("#appContactResult");
+    result.hidden = true;
+    submitButton.disabled = true;
+    submitButton.textContent = "Envoi en cours...";
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Envoi impossible");
+      form.reset();
+      result.className = "contact-result is-success";
+      result.innerHTML = "<strong>Message envoyé</strong><span>Ton message a bien été transmis à Immigré Production.</span>";
+    } catch {
+      result.className = "contact-result is-error";
+      result.innerHTML = "<strong>Envoi impossible</strong><span>Réessaie dans un instant.</span>";
+    } finally {
+      result.hidden = false;
+      submitButton.disabled = false;
+      submitButton.textContent = "Envoyer le message";
+    }
+  });
   $("#appGameStartButton").addEventListener("click", startGame); $("#appGameRestart").addEventListener("click", startGame);
   $("#appGameTarget").addEventListener("click", (event) => { event.stopPropagation(); if (!state.game.active) return; state.game.score += 1; $("#appGameScore").textContent = state.game.score; playGameSound("#gameHitAudio"); moveGameTarget(); });
   $("#appGameStage").addEventListener("click", (event) => { if (!state.game.active || event.target.closest("button")) return; state.game.score = Math.max(0, state.game.score - 1); $("#appGameScore").textContent = state.game.score; });
@@ -734,7 +734,7 @@ function bindEvents() {
   window.addEventListener("popstate", () => setRoute(location.hash.slice(1) || "home"));
 }
 
-function registerApp() { if ("serviceWorker" in navigator) navigator.serviceWorker.register("app-sw.js?v=3", { scope: "./" }).catch(() => {}); }
+function registerApp() { if ("serviceWorker" in navigator) navigator.serviceWorker.register("app-sw.js?v=4", { scope: "./" }).catch(() => {}); }
 
 bindEvents(); setupMediaSession(); renderAlbums(); loadData(); loadRadioQueue(); registerApp();
 window.setInterval(() => {

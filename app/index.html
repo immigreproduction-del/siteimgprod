@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://w.soundcloud.com" />
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="app.css?v=3" />
+    <link rel="stylesheet" href="app.css?v=4" />
   </head>
   <body>
     <div class="app-shell">
@@ -122,6 +122,27 @@
           </div>
         </section>
 
+        <section class="app-view" id="view-contact" data-view="contact">
+          <div class="view-intro contact-intro">
+            <div><span class="section-label">ÉCRIRE À IMMIGRÉ PROD</span><h1>Kontact</h1><p>Une idée, un bug ou juste un message à faire passer.</p></div>
+            <button class="action-button action-ghost compact" type="button" data-route="home">Retour</button>
+          </div>
+          <form class="app-contact-form" id="appContactForm" action="https://splitforms.com/api/submit" method="POST">
+            <input type="hidden" name="access_key" value="788f98bdd18e448d8edab2fafecbbe9f" />
+            <input type="hidden" name="_to" value="immigreproduction@gmail.com" />
+            <input class="contact-honeypot" type="text" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <div class="contact-form-heading"><span class="contact-form-icon" aria-hidden="true">✉</span><div><strong>immigreproduction@gmail.com</strong><small>Réponse directement par e-mail</small></div></div>
+            <div class="app-contact-grid">
+              <label><span>Nom</span><input name="name" required autocomplete="name" placeholder="Ton nom" /></label>
+              <label><span>E-mail</span><input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="ton@email.fr" /></label>
+              <label class="contact-wide"><span>Sujet</span><input name="subject" required placeholder="De quoi veux-tu parler ?" /></label>
+              <label class="contact-wide"><span>Message</span><textarea name="message" required rows="6" placeholder="Écris ton message ici..."></textarea></label>
+            </div>
+            <button class="action-button action-primary contact-submit" type="submit">Envoyer le message</button>
+            <div class="contact-result" id="appContactResult" role="status" aria-live="polite" hidden></div>
+          </form>
+        </section>
+
         <section class="app-view" id="view-cart" data-view="cart">
           <div class="view-intro"><div><span class="section-label">SÉLECTION</span><h1>Panier</h1><p>Une commande fictive, une vraie petite mise en scène.</p></div></div>
           <div class="cart-layout"><div class="cart-items" id="appCartItems"></div><aside class="cart-summary"><span class="section-label">TOTAL</span><strong id="appCartTotal">0,00 EUR</strong><p>Aucun paiement réel ne sera effectué.</p><button class="action-button action-primary" id="fakeCheckoutButton" type="button">Passer à la commande</button><button class="text-button" id="clearCartButton" type="button">Vider le panier</button></aside></div>
@@ -137,13 +158,13 @@
 
       <div class="more-sheet" id="moreSheet" hidden><div class="sheet-backdrop" id="sheetBackdrop"></div><section class="sheet-content" role="dialog" aria-modal="true" aria-labelledby="moreTitle"><div class="sheet-handle"></div><div class="sheet-heading"><div><span class="section-label">EXPLORER</span><h2 id="moreTitle">Le reste de l'app</h2></div><button class="icon-button" id="closeMoreButton" type="button" aria-label="Fermer">×</button></div><div class="more-grid"><button type="button" data-route="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Les objets fictifs</small></button><button type="button" class="is-standby" disabled aria-disabled="true"><span>✦</span><strong>Mini-jeu</strong><small>En pause pour le moment</small></button><button type="button" data-route="cart"><span>🛒</span><strong>Panier</strong><small>Ta sélection</small></button><button type="button" id="openContactButton"><span>✉</span><strong>Kontact</strong><small>Écrire à Immigré Prod</small></button><button type="button" id="moreSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small></button></div></section></div>
 
-      <audio class="audio-engine" id="audioEngine" preload="metadata" playsinline crossorigin="anonymous"></audio>
+      <audio class="audio-engine" id="audioEngine" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio>
       <iframe class="soundcloud-engine" id="soundcloudEngine" title="Lecteur audio de secours" allow="autoplay" loading="eager"></iframe>
       <audio id="gameStartAudio" preload="auto" src="../assets/minigame/ouibiensur.wav"></audio>
       <audio id="gameHitAudio" preload="auto" src="../assets/minigame/sniper.mp3"></audio>
       <div class="app-toast" id="appToast" role="status" aria-live="polite"></div>
     </div>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="app.js?v=3" defer></script>
+    <script src="app.js?v=4" defer></script>
   </body>
 </html>
