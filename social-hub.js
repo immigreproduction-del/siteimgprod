@@ -30,12 +30,12 @@
     { title: "Une bière de pression", tag: "KLIP 05", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
   ];
   const homeModuleCatalog = [
-    { id: "music", label: "Titres", description: "Musique", view: "music", icon: "music" },
-    { id: "social", label: "Social", description: "La kommu", view: "feed", icon: "social" },
-    { id: "radio", label: "Radio", description: "Deux stations", view: "radio", icon: "radio" },
-    { id: "clips", label: "5", description: "Klips", view: "clips", icon: "clips" },
-    { id: "albums", label: "Albums", description: "À écouter", view: "music", target: "albums", icon: "albums" },
-    { id: "store", label: "Store", description: "Merch fictif", view: "store", icon: "store" },
+    { id: "music", label: "Titres", description: "Musique", view: "music", icon: "music", glyph: "♫" },
+    { id: "social", label: "Social", description: "La kommu", view: "feed", icon: "social", glyph: "◎" },
+    { id: "radio", label: "Radio", description: "Deux stations", view: "radio", icon: "radio", glyph: "◉" },
+    { id: "clips", label: "5", description: "Klips", view: "clips", icon: "clips", glyph: "▻" },
+    { id: "albums", label: "Albums", description: "À écouter", view: "music", target: "albums", icon: "albums", glyph: "▣" },
+    { id: "store", label: "Store", description: "Merch fictif", view: "store", icon: "store", glyph: "◇" },
   ];
   const defaultHomeLayout = ["music", "social", "radio", "clips", "albums", "store"];
 
@@ -85,7 +85,7 @@
     const grid = $("#hubHomeGrid");
     grid.innerHTML = state.homeLayout.filter((id) => state.homeVisible[id] !== false).map((id) => homeModuleCatalog.find((module) => module.id === id)).filter(Boolean).map((module) => `
       <button type="button" data-hub-home-module="${module.id}" data-hub-home-view="${module.view}"${module.target ? ` data-hub-home-target="${module.target}"` : ""}>
-        <span class="hub-home-icon hub-home-icon-${module.icon}" aria-hidden="true"></span><strong>${escapeHtml(module.label === "Titres" ? (state.tracks.length || "0") : module.label)}</strong><small>${escapeHtml(module.description)}</small>
+        <span class="hub-home-icon hub-home-icon-${module.icon}" aria-hidden="true">${module.glyph || ""}</span><strong>${escapeHtml(module.label === "Titres" ? (state.tracks.length || "0") : module.label)}</strong><small>${escapeHtml(module.description)}</small>
       </button>`).join("");
     $$('[data-hub-home-module]', grid).forEach((button) => button.addEventListener("click", () => {
       openHomeModule(button.dataset.hubHomeModule, button.dataset.hubHomeView, button.dataset.hubHomeTarget);
@@ -174,7 +174,13 @@
   }
 
   function renderClips() {
-    $("#hubClipGrid").innerHTML = clips.map((clip) => `<article class="hub-clip-card"><video controls playsinline webkit-playsinline preload="none" poster="${escapeHtml(videoPosterUrl(clip.src))}" src="${escapeHtml(compatibleVideoUrl(clip.src))}"></video><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div></article>`).join("");
+    $("#hubClipGrid").innerHTML = clips.map((clip) => `<article class="hub-clip-card"><video controls playsinline webkit-playsinline preload="metadata" poster="${escapeHtml(videoPosterUrl(clip.src))}" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}" data-fallback-src="${escapeHtml(compatibleVideoUrl(clip.src))}"></video><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div></article>`).join("");
+    $$("#hubClipGrid video").forEach((video) => video.addEventListener("error", () => {
+      if (video.dataset.fallbackUsed === "true" || !video.dataset.fallbackSrc || video.src === video.dataset.fallbackSrc) return;
+      video.dataset.fallbackUsed = "true";
+      video.src = video.dataset.fallbackSrc;
+      video.load();
+    }));
     $$("#hubClipGrid video").forEach((video) => video.addEventListener("play", () => {
       pausePlayback();
       $$("#hubClipGrid video").forEach((other) => { if (other !== video) other.pause(); });
@@ -270,11 +276,31 @@
     if (options.open !== false) openPlayer();
     const audio = $("#hubAudio");
     if (track.streamUrl) {
-      stopWidget(); state.nativeAudio = true; audio.pause(); audio.src = track.streamUrl; audio.volume = state.volume / 100; audio.muted = state.muted; audio.load(); state.switching = false;
-      audio.play().catch(() => { state.playRequested = false; state.isPlaying = false; updatePlayerUi(); showToast("Appuie sur lecture pour lancer le titre."); });
+      stopWidget(); state.nativeAudio = true; audio.pause(); audio.src = track.streamUrl; audio.volume = state.volume / 100; audio.muted = state.muted; audio.autoplay = true; audio.load();
+      requestNativePlay(audio, state.token);
       return;
     }
     stopWidget(); state.nativeAudio = false; audio.pause(); audio.removeAttribute("src"); audio.load(); state.switching = false; loadSoundCloudFallback(track);
+  }
+
+  function requestNativePlay(audio, token) {
+    let attempted = false; let attempts = 0;
+    const attempt = () => {
+      if (attempted || attempts >= 12 || token !== state.token || !state.playRequested) return;
+      attempts += 1;
+      attempted = true;
+      const promise = audio.play();
+      promise?.catch(() => {
+        attempted = false;
+        if (token !== state.token || !state.playRequested) return;
+        window.setTimeout(() => {
+          if (attempts >= 12) { state.playRequested = false; state.isPlaying = false; updatePlayerUi(); return; }
+          attempt();
+        }, 180);
+      });
+    };
+    audio.addEventListener("canplay", attempt, { once: true });
+    attempt();
   }
 
   function loadSoundCloudFallback(track) {
@@ -360,11 +386,11 @@
     if (!navigator.mediaSession?.setActionHandler) return;
     const handlers = {
       play: () => togglePlayback(), pause: () => pausePlayback(), nexttrack: () => playNext(), previoustrack: () => playPrevious(),
-      seekbackward: (details) => { if (state.nativeAudio) $("#hubAudio").currentTime = Math.max(0, $("#hubAudio").currentTime - (details.seekOffset || 10)); },
-      seekforward: (details) => { if (state.nativeAudio) $("#hubAudio").currentTime = Math.min($("#hubAudio").duration || Infinity, $("#hubAudio").currentTime + (details.seekOffset || 10)); },
-      seekto: (details) => { if (state.nativeAudio && Number.isFinite(details.seekTime)) $("#hubAudio").currentTime = details.seekTime; },
     };
     Object.entries(handlers).forEach(([action, handler]) => { try { navigator.mediaSession.setActionHandler(action, handler); } catch {} });
+    ["seekbackward", "seekforward", "seekto"].forEach((action) => {
+      try { navigator.mediaSession.setActionHandler(action, null); } catch {}
+    });
   }
 
   async function loadRadioQueue() {
@@ -421,11 +447,6 @@
       tracking = false;
       const dx = event.clientX - startX; const dy = event.clientY - startY;
       if (trackingArea === "art" && Math.abs(dx) > 78 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? playNext() : playPrevious();
-      if (trackingArea === "art" && Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx)) {
-        const delta = Math.round(-dy / 2.5);
-        if (Math.abs(delta) >= 4) { applyVolume(state.volume + delta); showToast(`Volume : ${state.volume}%`); }
-        return;
-      }
       if (trackingArea === "player" && dy > 95 && Math.abs(dy) > Math.abs(dx)) closePlayer();
     };
     art.addEventListener("pointerdown", (event) => start(event, "art")); art.addEventListener("pointerup", finish); art.addEventListener("pointercancel", () => { tracking = false; });

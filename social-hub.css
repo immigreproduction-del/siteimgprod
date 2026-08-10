@@ -71,6 +71,8 @@ body.hub-has-player .app-main { padding-bottom: 78px; }
 .hub-home-icon-clips::after, .hub-home-module-icon-clips::after { position: absolute; top: 6px; left: 8px; content: ""; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 8px solid currentColor; }
 .hub-home-icon-albums::before, .hub-home-module-icon-albums::before { border-radius: 3px; box-shadow: 4px -4px 0 -1px var(--app-surface), 4px -4px 0 1px currentColor; }
 .hub-home-icon-store::before, .hub-home-module-icon-store::before { border-radius: 2px 2px 6px 6px; }
+.hub-home-grid .hub-home-icon { display: grid; place-items: center; width: 22px; height: 22px; border: 0; font-size: 1.5rem; line-height: 1; }
+.hub-home-grid .hub-home-icon::before, .hub-home-grid .hub-home-icon::after { display: none; }
 
 .hub-music-toolbar { display: grid; gap: 9px; padding: 0 12px 14px; }
 .hub-music-toolbar > label { display: grid; grid-template-columns: 28px 1fr; align-items: center; min-height: 45px; padding: 0 10px; border: 1px solid var(--app-line); border-radius: 9px; background: var(--app-surface); color: var(--app-muted); }
@@ -202,10 +204,11 @@ body.hub-has-player .app-main { padding-bottom: 78px; }
 .hub-icon-play { width: 0; height: 0; margin-left: 3px; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 12px solid currentColor; }
 .hub-icon-play.is-pause { width: 13px; height: 16px; margin-left: 0; border: 0; background: linear-gradient(90deg, currentColor 0 4px, transparent 4px 9px, currentColor 9px 13px); }
 .hub-icon-chevron { width: 12px; height: 12px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px,-2px); }
-.hub-icon-party::before { position: absolute; inset: 0; content: "✦"; font-size: 1.35rem; line-height: 20px; text-align: center; }
-.hub-icon-shuffle::before, .hub-icon-shuffle::after { position: absolute; left: 1px; width: 16px; height: 7px; content: ""; border-top: 2px solid currentColor; border-right: 2px solid currentColor; }
-.hub-icon-shuffle::before { top: 2px; transform: skewY(28deg); }
-.hub-icon-shuffle::after { bottom: 2px; transform: skewY(-28deg); }
+.hub-icon-party::before { position: absolute; top: 5px; left: 5px; width: 10px; height: 10px; content: ""; border: 2px solid currentColor; transform: rotate(45deg); }
+.hub-icon-party::after { position: absolute; top: 8px; left: 8px; width: 4px; height: 4px; content: ""; border-radius: 50%; background: currentColor; }
+.hub-icon-shuffle::before, .hub-icon-shuffle::after { position: absolute; left: 1px; width: 18px; height: 7px; content: ""; background: linear-gradient(28deg, transparent 42%, currentColor 44% 56%, transparent 58%); }
+.hub-icon-shuffle::before { top: 1px; }
+.hub-icon-shuffle::after { bottom: 1px; transform: scaleY(-1); }
 .hub-icon-repeat { width: 17px; height: 17px; border: 2px solid currentColor; border-left-color: transparent; border-radius: 50%; transform: rotate(-30deg); }
 .hub-icon-repeat::after { position: absolute; right: -4px; bottom: -2px; content: ""; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 6px solid currentColor; transform: rotate(30deg); }
 .hub-player-controls button[data-mode="one"] .hub-icon-repeat::before { position: absolute; right: -6px; top: -8px; content: "1"; color: currentColor; font-size: .58rem; font-weight: 900; transform: rotate(30deg); }
@@ -213,6 +216,7 @@ body.hub-has-player .app-main { padding-bottom: 78px; }
 .hub-skip::before, .hub-skip::after { position: absolute; top: 3px; width: 0; height: 0; content: ""; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
 .hub-skip-back::before, .hub-skip-back::after { border-right: 10px solid currentColor; }.hub-skip-back::before { left: 0; }.hub-skip-back::after { left: 8px; }
 .hub-skip-next::before, .hub-skip-next::after { border-left: 10px solid currentColor; }.hub-skip-next::before { left: 0; }.hub-skip-next::after { left: 8px; }
+.hub-skip-back { border-left: 2px solid currentColor; }.hub-skip-next { border-right: 2px solid currentColor; }
 .hub-party-layer { position: absolute; z-index: 1; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; transition: opacity 300ms ease; }
 .hub-player-screen.is-party .hub-party-layer { opacity: 1; }
 .hub-disco-ball { position: absolute; top: 5%; left: 50%; width: 82px; height: 82px; transform: translateX(-50%); border: 3px solid #fff; border-radius: 50%; background: repeating-linear-gradient(45deg,#fff 0 7px,#71818b 7px 14px); box-shadow: 0 0 34px rgba(255,255,255,.5); animation: hub-disco 3s ease-in-out infinite; }
