@@ -1,0 +1,15 @@
+{
+  "name": "Immigré Production",
+  "short_name": "Immigré Prod",
+  "description": "Musique, radio, klips, store et mini-jeu Immigré Production.",
+  "lang": "fr-FR",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#0d1012",
+  "theme_color": "#0d1012",
+  "icons": [
+    { "src": "/assets/logos/immigre-production-logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/logos/immigre-production-gold.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

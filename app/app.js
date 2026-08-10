@@ -1,0 +1,249 @@
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+const fallbackTracks = [
+  { id: "prod2-cykablyat", title: "СУКА БЛЯТЬ", account: "Immigré Production 2", accountNumber: 2, date: "2026-05-10T14:11:19Z", plays: 16, artwork: "https://i1.sndcdn.com/artworks-z82aoXQv6EEEbKRy-w0cMWw-t500x500.jpg", srcUrl: "https://soundcloud.com/immigreproduction2/cykablyat" },
+  { id: "prod2-fxximmigreprod", title: "FXXK IMMIGRE PROD", account: "Immigré Production 2", accountNumber: 2, date: "2026-05-10T02:05:38Z", plays: 20, artwork: "https://i1.sndcdn.com/artworks-yvqDPpD6EMyWFLMF-peJw0w-t500x500.png", srcUrl: "https://soundcloud.com/immigreproduction2/fxximmigreprod" },
+  { id: "prod1-alerte-k", title: "Alerte K", account: "Immigré Production", accountNumber: 1, date: "2025-02-28T15:13:41Z", plays: 16, artwork: "https://i1.sndcdn.com/artworks-2zVetFPNUMd5DPSV-1mqSTw-t500x500.png", srcUrl: "https://soundcloud.com/immigreproduction/alerte-k" },
+  { id: "prod1-team-sexe", title: "TEAM SEXE (speed lo-fi beats)", account: "Immigré Production", accountNumber: 1, date: "2025-02-28T15:12:28Z", plays: 12, artwork: "https://i1.sndcdn.com/artworks-TjzmLonko8DUxXYc-yuNxHQ-t500x500.jpg", srcUrl: "https://soundcloud.com/immigreproduction/team-sexe-speed-lo-fi-beats" },
+];
+
+const albums = [
+  { title: "Kronikes Anciennes", year: "Album", url: "https://soundcloud.com/immigreproduction2/sets/kronikes-anciennes", artwork: "https://i1.sndcdn.com/artworks-x9qr1g0F4mI48ntj-m3lAGg-t500x500.jpg", description: "Les archives qui ont forgé l'univers.", accent: "green" },
+  { title: "Summer Mix 2026", year: "2026", url: "https://soundcloud.com/immigreproduction2/sets/summer-mix-2026", artwork: "https://i1.sndcdn.com/artworks-KQD4rcbmOMr50N8X-nfZByg-t500x500.jpg", description: "Les remixes et les sorties de l'été.", accent: "orange" },
+];
+
+const fallbackProducts = [
+  { name: "Kronikes Anciennes album", kind: "Kronikes Anciennes", price: "24,99 EUR", image: "../assets/kronikesanciennes/kronikes-1.png", description: "Merch Kronikes Anciennes, quantité limitée exclusive." },
+  { name: "Kronikes Anciennes t-shirt", kind: "Kronikes Anciennes", price: "39,99 EUR", image: "../assets/kronikesanciennes/kronikes-2.png", description: "Merch Kronikes Anciennes, quantité limitée exclusive." },
+  { name: "Kronikes Anciennes hoodie", kind: "Kronikes Anciennes", price: "79,99 EUR", image: "../assets/kronikesanciennes/kronikes-3.png", description: "Merch Kronikes Anciennes, quantité limitée exclusive." },
+  { name: "Kronikes Anciennes mug", kind: "Kronikes Anciennes", price: "19,99 EUR", image: "../assets/kronikesanciennes/kronikes-4.png", description: "Merch Kronikes Anciennes, quantité limitée exclusive." },
+  { name: "Summer Mix 2026 album", kind: "Album", price: "24,99 EUR", image: "../assets/merch/merch-1.png", description: "album immigré prod" },
+  { name: "T-shirt Immigré Prod", kind: "Merch", price: "39,99 EUR", image: "../assets/merch/merch-2.png", description: "t-shirt immigré prod" },
+  { name: "Hoodie Immigré Prod", kind: "Merch", price: "79,99 EUR", image: "../assets/merch/merch-3.png", description: "hoodie immigré prod" },
+  { name: "Mug Immigré Prod", kind: "Merch", price: "14,99 EUR", image: "../assets/merch/merch-4.png", description: "mug immigré prod" },
+];
+
+const clips = [
+  { title: "L'armée est en marche", tag: "Clip 01", creator: "Montage officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4" },
+  { title: "Le médecin Sky James", tag: "Clip 02", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4" },
+  { title: "Sup_NoNo Outrun", tag: "Clip 03", creator: "Feat Kavinsky", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4" },
+  { title: "Sky James en folie", tag: "Clip 04", creator: "mr_skyfalltv", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
+  { title: "Une bière de pression", tag: "Clip 05", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
+];
+
+const state = {
+  route: "home",
+  tracks: [],
+  products: [],
+  filteredTracks: [],
+  playerList: [],
+  playerIndex: -1,
+  currentTrack: null,
+  widget: null,
+  widgetReady: false,
+  volume: Number(localStorage.getItem("immigre-app-volume") || 72),
+  cart: JSON.parse(localStorage.getItem("immigre-app-cart") || "[]"),
+  game: { active: false, score: 0, time: 30, timer: null },
+};
+
+let deferredInstallPrompt = null;
+
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
+const formatDate = (value) => new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
+const formatPrice = (value) => String(value || "0,00 EUR");
+const trackPlayerUrl = (url) => `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ff6843&auto_play=true&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false`;
+const compatibleVideoUrl = (url) => String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/");
+
+function toast(message) {
+  const element = $("#appToast");
+  element.textContent = message;
+  element.classList.add("is-visible");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => element.classList.remove("is-visible"), 2800);
+}
+
+function setRoute(route) {
+  const target = $("#view-" + route) ? route : "home";
+  state.route = target;
+  $$(".app-view").forEach((view) => view.classList.toggle("is-active", view.dataset.view === target));
+  $$("[data-route]").forEach((button) => button.classList.toggle("is-active", button.dataset.route === target && button.classList.contains("bottom-nav-button")));
+  $("#moreSheet").hidden = true;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (target === "cart") renderCart();
+}
+
+function renderHome() {
+  const first = state.tracks[0];
+  $("#homeTrackCount").textContent = state.tracks.length || "0";
+  $("#homeFeaturedTitle").textContent = first?.title || "Les dernières sorties";
+  $("#homeFeaturedName").textContent = first?.title || "Le catalogue se prépare";
+  $("#homeFeaturedAccount").textContent = first?.account || "Immigré Production";
+  $("#homeFeaturedDate").textContent = first?.date ? formatDate(first.date) : "Catalogue dynamique";
+  $("#homeFeaturedArtwork").src = first?.artwork || "../assets/logos/immigre-production-logo-poster.png";
+  $("#homeFeaturedTrack").onclick = () => first && playTrack(first, state.tracks, 0);
+  $("#syncState").textContent = `${state.tracks.length} titres synchronisés`;
+}
+
+function renderMusic() {
+  const search = $("#musicSearch").value.trim().toLocaleLowerCase("fr");
+  state.filteredTracks = state.tracks.filter((track) => !search || `${track.title} ${track.account}`.toLocaleLowerCase("fr").includes(search));
+  $("#appTrackGrid").innerHTML = state.filteredTracks.length ? state.filteredTracks.map((track, index) => `
+    <article class="track-card">
+      <div class="track-card-art"><img loading="lazy" decoding="async" src="${escapeHtml(track.artwork || "../assets/logos/immigre-production-logo-poster.png")}" alt="Pochette de ${escapeHtml(track.title)}" /><button class="track-play" type="button" data-play-track="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}">▶</button></div>
+      <div class="track-card-body"><small>${escapeHtml(track.account || "Immigré Production")}</small><strong>${escapeHtml(track.title)}</strong><span>${formatDate(track.date)} · ${Number(track.plays || 0).toLocaleString("fr-FR")} écoutes</span><button class="track-add" type="button" data-add-track="${escapeHtml(track.id)}">＋ Ajouter à la file</button></div>
+    </article>`).join("") : `<div class="empty-state">Aucun titre trouvé.</div>`;
+  $$("[data-play-track]").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); const track = state.tracks.find((item) => item.id === button.dataset.playTrack); if (track) playTrack(track, state.filteredTracks, state.filteredTracks.indexOf(track)); }));
+  $$("[data-add-track]").forEach((button) => button.addEventListener("click", () => { const track = state.tracks.find((item) => item.id === button.dataset.addTrack); if (track) { state.playerList.push(track); toast(`${track.title} ajouté à la file`); } }));
+  renderAlbums();
+}
+
+function renderAlbums() {
+  $("#appAlbumGrid").innerHTML = albums.map((album) => `<article class="album-card"><img loading="lazy" src="${escapeHtml(album.artwork)}" alt="Pochette ${escapeHtml(album.title)}" /><div><small>${escapeHtml(album.year)}</small><h2>${escapeHtml(album.title)}</h2><p>${escapeHtml(album.description)}</p><a class="action-button action-ghost compact" href="${escapeHtml(album.url)}" target="_blank" rel="noreferrer">Ouvrir l'album ↗</a></div></article>`).join("");
+}
+
+function renderClips() {
+  $("#appClipGrid").innerHTML = clips.map((clip, index) => `<article class="app-clip-card"><video controls playsinline webkit-playsinline preload="metadata" ${index > 1 ? "loading=lazy" : ""}><source src="${compatibleVideoUrl(clip.src)}" type="video/mp4" /></video><div class="clip-card-copy"><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div><span>${escapeHtml(clip.creator)}</span></div></article>`).join("");
+}
+
+function renderStore() {
+  $("#appStoreGrid").innerHTML = state.products.map((product, index) => `<article class="store-card"><img loading="lazy" decoding="async" src="${escapeHtml(product.image || "../assets/logos/immigre-production-logo-poster.png")}" alt="${escapeHtml(product.name)}" /><div class="store-card-copy"><small>${escapeHtml(product.kind || "Merch")}</small><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(product.description || "t-shirt immigré prod")}</span><span>${escapeHtml(product.price)}</span><button type="button" data-add-product="${index}">Ajouter au panier</button></div></article>`).join("");
+  $$("[data-add-product]").forEach((button) => button.addEventListener("click", () => addToCart(state.products[Number(button.dataset.addProduct)])));
+  updateCartCount();
+}
+
+function addToCart(product) { state.cart.push({ ...product, cartId: `${Date.now()}-${Math.random()}` }); saveCart(); toast(`${product.name} ajouté au panier`); }
+function saveCart() { localStorage.setItem("immigre-app-cart", JSON.stringify(state.cart)); updateCartCount(); }
+function updateCartCount() { $("#storeCartCount").textContent = state.cart.length; }
+function productNumber(price) { return Number.parseFloat(String(price).replace("EUR", "").replace(",", ".").replace(/[^0-9.]/g, "")) || 0; }
+function renderCart() {
+  const container = $("#appCartItems");
+  container.innerHTML = state.cart.length ? state.cart.map((product) => `<div class="cart-line"><img src="${escapeHtml(product.image)}" alt="" /><div><strong>${escapeHtml(product.name)}</strong><small>${escapeHtml(product.kind || "Merch")}</small></div><span>${escapeHtml(product.price)}</span><button type="button" data-remove-cart="${escapeHtml(product.cartId)}" aria-label="Retirer ${escapeHtml(product.name)}">×</button></div>`).join("") : `<div class="empty-state">Ton panier est vide pour le moment.</div>`;
+  const total = state.cart.reduce((sum, product) => sum + productNumber(product.price), 0);
+  $("#appCartTotal").textContent = `${total.toFixed(2).replace(".", ",")} EUR`;
+  $$("[data-remove-cart]").forEach((button) => button.addEventListener("click", () => { state.cart = state.cart.filter((product) => product.cartId !== button.dataset.removeCart); saveCart(); renderCart(); }));
+}
+
+function showPlayer() { $("#appPlayer").hidden = false; }
+function updatePlayerUi() {
+  const track = state.currentTrack;
+  if (!track) return;
+  $("#playerArtwork").src = track.artwork || "../assets/logos/immigre-production-logo-poster.png";
+  $("#playerTitle").textContent = track.title;
+  $("#playerAccount").textContent = track.account || "Immigré Production";
+  $("#playerState").textContent = state.widgetReady ? "Lecture en cours" : "Connexion au lecteur...";
+  $("#playerToggle").textContent = state.widgetReady ? "Ⅱ" : "▶";
+  $("#playerToggle").setAttribute("aria-label", state.widgetReady ? "Mettre en pause" : "Lire");
+}
+
+function bindWidget() {
+  if (!window.SC || !window.SC.Widget || !$("#soundcloudEngine").src) return;
+  state.widget = window.SC.Widget($("#soundcloudEngine"));
+  state.widget.bind(window.SC.Widget.Events.READY, () => { state.widgetReady = true; state.widget.setVolume(state.volume); state.widget.play(); updatePlayerUi(); });
+  state.widget.bind(window.SC.Widget.Events.PLAY, () => { state.widgetReady = true; $("#playerState").textContent = "Lecture en cours"; $("#playerToggle").textContent = "Ⅱ"; });
+  state.widget.bind(window.SC.Widget.Events.PAUSE, () => { $("#playerState").textContent = "En pause"; $("#playerToggle").textContent = "▶"; });
+  state.widget.bind(window.SC.Widget.Events.FINISH, () => playNextTrack());
+  state.widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (!event?.duration) return; $("#playerProgressBar").style.width = `${Math.min(100, (event.currentPosition / event.duration) * 100)}%`; });
+}
+
+function playTrack(track, list = state.tracks, index = list.indexOf(track)) {
+  if (!track?.srcUrl) return;
+  state.currentTrack = track;
+  state.playerList = list.length ? [...list] : [track];
+  state.playerIndex = index >= 0 ? index : 0;
+  state.widget = null;
+  state.widgetReady = false;
+  showPlayer();
+  updatePlayerUi();
+  const engine = $("#soundcloudEngine");
+  engine.onload = bindWidget;
+  engine.src = trackPlayerUrl(track.srcUrl);
+}
+
+function playNextTrack() {
+  if (!state.playerList.length) return;
+  const nextIndex = state.playerIndex + 1;
+  if (nextIndex >= state.playerList.length) { toast("La file est terminée"); return; }
+  playTrack(state.playerList[nextIndex], state.playerList, nextIndex);
+}
+function playPreviousTrack() {
+  if (!state.currentTrack || !state.widget) return;
+  state.widget.getPosition((position) => { if (position > 5000) { state.widget.seekTo(0); return; } const previousIndex = Math.max(0, state.playerIndex - 1); playTrack(state.playerList[previousIndex], state.playerList, previousIndex); });
+}
+
+async function loadData() {
+  const [tracksResponse, productsResponse] = await Promise.allSettled([fetch("../api/tracks", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()), fetch("../api/products", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject())]);
+  state.tracks = tracksResponse.status === "fulfilled" && Array.isArray(tracksResponse.value.tracks) && tracksResponse.value.tracks.length ? tracksResponse.value.tracks : fallbackTracks;
+  state.products = productsResponse.status === "fulfilled" && Array.isArray(productsResponse.value.products) && productsResponse.value.products.length ? productsResponse.value.products : fallbackProducts;
+  renderHome(); renderMusic(); renderStore(); renderClips();
+}
+
+async function loadRadioQueue() {
+  const list = $("#appRadioQueue");
+  try {
+    const response = await fetch("../api/radio-queue", { cache: "no-store" });
+    const data = await response.json();
+    const queue = Array.isArray(data.queue) ? data.queue : [];
+    list.innerHTML = queue.length ? queue.map((item, index) => `<div class="queue-item"><small>${String(index + 1).padStart(2, "0")}</small><button type="button" data-queue-url="${escapeHtml(item.url)}" data-queue-title="${escapeHtml(item.title || getUrlTitle(item.url))}">${escapeHtml(item.title || getUrlTitle(item.url))}</button><small>${escapeHtml(item.pseudo || "Anonyme")}</small></div>`).join("") : `<span class="empty-state">Aucune demande en attente.</span>`;
+    $$("[data-queue-url]").forEach((button) => button.addEventListener("click", () => {
+      const queuedTrack = {
+        id: `queue-${button.dataset.queueUrl}`,
+        title: button.dataset.queueTitle,
+        account: "Twitch Queue",
+        artwork: "../assets/logos/immigre-production-logo-poster.png",
+        srcUrl: button.dataset.queueUrl,
+      };
+      playTrack(queuedTrack, [queuedTrack], 0);
+    }));
+  } catch { list.innerHTML = `<span class="empty-state">La file interactive est indisponible.</span>`; }
+}
+function getUrlTitle(url) { try { return decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() || "Demande Twitch").replace(/[-_]+/g, " "); } catch { return "Demande Twitch"; } }
+
+function startRadio() { if (!state.tracks.length) return; playTrack(state.tracks[0], state.tracks, 0); toast("La radio Immigré Prod est lancée"); }
+
+function moveGameTarget() {
+  const target = $("#appGameTarget");
+  const stage = $("#appGameStage");
+  const x = 9 + Math.random() * 82;
+  const y = 12 + Math.random() * 76;
+  target.style.left = `${x}%`; target.style.top = `${y}%`;
+  target.hidden = false;
+  stage.dataset.target = "ready";
+}
+function finishGame() { clearInterval(state.game.timer); state.game.active = false; $("#appGameTarget").hidden = true; $("#appGameFinished").hidden = false; $("#appGameFinalScore").textContent = state.game.score; }
+function startGame() { state.game = { active: true, score: 0, time: 30, timer: null }; $("#appGameScore").textContent = "0"; $("#appGameTime").textContent = "30"; $("#appGameStart").hidden = true; $("#appGameFinished").hidden = true; moveGameTarget(); state.game.timer = setInterval(() => { state.game.time -= 1; $("#appGameTime").textContent = state.game.time; if (state.game.time <= 0) finishGame(); }, 1000); }
+
+function bindEvents() {
+  $$("[data-route]").forEach((button) => button.addEventListener("click", () => setRoute(button.dataset.route)));
+  $("#openSocialButton").addEventListener("click", () => { window.location.href = "../social-app/"; });
+  $("#moreSocialButton").addEventListener("click", () => { window.location.href = "../social-app/"; });
+  $("#moreButton").addEventListener("click", () => { $("#moreSheet").hidden = false; });
+  $("#closeMoreButton").addEventListener("click", () => { $("#moreSheet").hidden = true; });
+  $("#sheetBackdrop").addEventListener("click", () => { $("#moreSheet").hidden = true; });
+  $("#musicSearch").addEventListener("input", renderMusic);
+  $$('[data-music-tab]').forEach((button) => button.addEventListener("click", () => { $$('[data-music-tab]').forEach((tab) => tab.classList.toggle("is-active", tab === button)); $("#musicTracksView").hidden = button.dataset.musicTab !== "tracks"; $("#musicAlbumsView").hidden = button.dataset.musicTab !== "albums"; }));
+  $("#randomTrackButton").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index); });
+  $("#startLabelRadio").addEventListener("click", startRadio);
+  $("#refreshRadioQueue").addEventListener("click", loadRadioQueue);
+  $("#playerToggle").addEventListener("click", () => { if (!state.widget) { if (state.currentTrack) playTrack(state.currentTrack, state.playerList, state.playerIndex); return; } state.widget.isPaused((paused) => paused ? state.widget.play() : state.widget.pause()); });
+  $("#playerNext").addEventListener("click", playNextTrack);
+  $("#playerPrevious").addEventListener("click", playPreviousTrack);
+  $("#playerVolume").value = state.volume;
+  $("#playerVolume").addEventListener("input", (event) => { state.volume = Number(event.target.value); localStorage.setItem("immigre-app-volume", String(state.volume)); if (state.widget) state.widget.setVolume(state.volume); });
+  $("#playerClose").addEventListener("click", () => { if (state.widget) state.widget.pause(); $("#soundcloudEngine").src = ""; $("#appPlayer").hidden = true; state.currentTrack = null; });
+  $("#playerArtButton").addEventListener("click", () => state.currentTrack?.srcUrl && window.open(state.currentTrack.srcUrl, "_blank", "noopener,noreferrer"));
+  $("#clearCartButton").addEventListener("click", () => { state.cart = []; saveCart(); renderCart(); });
+  $("#fakeCheckoutButton").addEventListener("click", () => toast("Commande fictive : aucun paiement ne sera effectué."));
+  $("#appGameStartButton").addEventListener("click", startGame); $("#appGameRestart").addEventListener("click", startGame);
+  $("#appGameTarget").addEventListener("click", (event) => { event.stopPropagation(); if (!state.game.active) return; state.game.score += 1; $("#appGameScore").textContent = state.game.score; moveGameTarget(); });
+  $("#appGameStage").addEventListener("click", (event) => { if (!state.game.active || event.target.closest("button")) return; state.game.score = Math.max(0, state.game.score - 1); $("#appGameScore").textContent = state.game.score; });
+  $("#appThemeToggle").addEventListener("click", () => { document.documentElement.classList.toggle("light-app"); });
+  window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); deferredInstallPrompt = event; $("#installButton").hidden = false; });
+  $("#installButton").addEventListener("click", async () => { if (!deferredInstallPrompt) return toast("Dans Safari, ajoute l'app depuis le menu Partager."); deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; $("#installButton").hidden = true; });
+  window.addEventListener("pagehide", () => { if (state.widget) state.widget.pause(); });
+  window.addEventListener("popstate", () => setRoute(location.hash.slice(1) || "home"));
+}
+
+function registerApp() { if ("serviceWorker" in navigator) navigator.serviceWorker.register("app-sw.js", { scope: "./" }).catch(() => {}); }
+
+bindEvents(); renderAlbums(); loadData(); loadRadioQueue(); registerApp();

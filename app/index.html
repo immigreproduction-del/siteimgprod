@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1012" />
+    <meta name="description" content="L'application Immigré Production : musique, radio, clips, store et mini-jeu." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Immigré Production" />
+    <meta property="og:title" content="Immigré Production — App" />
+    <meta property="og:description" content="Tout Immigré Production dans une application fluide." />
+    <meta property="og:image" content="https://immigreprod.pages.dev/assets/logos/immigre-production-gold.png" />
+    <title>Immigré Production — App</title>
+    <link rel="icon" type="image/png" href="../assets/logos/immigre-production-logo.png" />
+    <link rel="apple-touch-icon" href="../assets/logos/immigre-production-logo.png" />
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="preconnect" href="https://w.soundcloud.com" />
+    <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-topbar">
+        <button class="app-brand" type="button" data-route="home" aria-label="Accueil Immigré Production">
+          <img src="../assets/logos/immigre-production-gold.png" alt="" />
+          <span class="app-brand-copy"><strong>IMMIGRÉ PRODUCTION</strong><small>APP / V1</small></span>
+        </button>
+        <div class="top-actions">
+          <button class="icon-button" id="installButton" type="button" aria-label="Installer l'application" title="Installer l'application" hidden>
+            <span aria-hidden="true">⇩</span>
+          </button>
+          <button class="icon-button" id="appThemeToggle" type="button" aria-label="Changer le thème" title="Changer le thème">
+            <span aria-hidden="true">◐</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="app-main" id="appMain">
+        <section class="app-view is-active" id="view-home" data-view="home">
+          <div class="welcome-hero">
+            <div class="hero-kicker"><span class="live-dot"></span> LE HUB IMMIGRÉ PRODUCTION</div>
+            <h1>Tout au même endroit.<br /><em>À ta façon.</em></h1>
+            <p>Écoute les titres, lance la radio, regarde les klips et retrouve le store dans une app pensée pour rester fluide.</p>
+            <div class="hero-actions">
+              <button class="action-button action-primary" type="button" data-route="music"><span>▶</span> Écouter maintenant</button>
+              <button class="action-button action-ghost" type="button" data-route="radio"><span>◉</span> Ouvrir la radio</button>
+            </div>
+          </div>
+          <div class="section-heading home-heading"><div><span class="section-label">APERÇU</span><h2>Ton espace Immigré</h2></div><span class="sync-state" id="syncState">Synchronisation...</span></div>
+          <div class="stats-grid">
+            <button class="stat-card stat-card-orange" type="button" data-route="music"><span class="stat-icon">♫</span><strong id="homeTrackCount">—</strong><small>Titres disponibles</small><b>Explorer <span>→</span></b></button>
+            <button class="stat-card stat-card-green" type="button" data-route="music" data-target="albums"><span class="stat-icon">▣</span><strong id="homeAlbumCount">2</strong><small>Albums à parcourir</small><b>Voir les albums <span>→</span></b></button>
+            <button class="stat-card stat-card-blue" type="button" data-route="clips"><span class="stat-icon">▻</span><strong>5</strong><small>Klips disponibles</small><b>Regarder <span>→</span></b></button>
+          </div>
+          <div class="home-columns">
+            <section class="feature-panel">
+              <div class="section-heading"><div><span class="section-label">À L'ÉCOUTE</span><h2 id="homeFeaturedTitle">Chargement...</h2></div><button class="text-button" type="button" data-route="music">Tout voir →</button></div>
+              <button class="featured-track" id="homeFeaturedTrack" type="button">
+                <img id="homeFeaturedArtwork" src="../assets/logos/immigre-production-logo-poster.png" alt="" />
+                <span class="featured-track-copy"><small id="homeFeaturedAccount">Immigré Production</small><strong id="homeFeaturedName">Les dernières sorties arrivent...</strong><em id="homeFeaturedDate">—</em></span>
+                <span class="play-orb" aria-hidden="true">▶</span>
+              </button>
+            </section>
+            <section class="quick-panel">
+              <div class="section-heading"><div><span class="section-label">ACCÈS RAPIDE</span><h2>À portée de main</h2></div></div>
+              <div class="quick-links">
+                <button type="button" data-route="game"><span>✦</span><strong>Mini-jeu</strong><small>Al Marj Target</small><b>→</b></button>
+                <button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Objets fictifs du label</small><b>→</b></button>
+                <button type="button" id="openSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small><b>↗</b></button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="app-view" id="view-music" data-view="music">
+          <div class="view-intro"><div><span class="section-label">CATALOGUE</span><h1>Musique</h1><p>Les sons d'Immigré Production, classés par sortie.</p></div><button class="action-button action-primary compact" id="randomTrackButton" type="button">✦ Tirer un son</button></div>
+          <div class="music-toolbar"><label class="search-box"><span>⌕</span><input id="musicSearch" type="search" placeholder="Rechercher un titre" /></label><div class="segmented-control"><button type="button" class="is-active" data-music-tab="tracks">Titres</button><button type="button" data-music-tab="albums">Albums</button></div></div>
+          <div id="musicTracksView"><div class="catalog-grid" id="appTrackGrid"></div></div>
+          <div id="musicAlbumsView" hidden><div class="album-grid" id="appAlbumGrid"></div></div>
+        </section>
+
+        <section class="app-view" id="view-radio" data-view="radio">
+          <div class="view-intro radio-intro"><div><span class="section-label">EN DIRECT</span><h1>Radio</h1><p>Deux façons de laisser Immigré Production choisir la suite.</p></div><span class="radio-status"><i></i> En ligne</span></div>
+          <div class="radio-stations">
+            <article class="station-card station-main"><div class="station-top"><span class="station-number">01</span><span class="station-tag">MIX CONTINU</span></div><div class="station-art station-art-orange"><span>♫</span></div><h2>La radio Immigré Prod</h2><p>Tous les titres du catalogue, dans un mix fluide.</p><button class="action-button action-primary" id="startLabelRadio" type="button">Lancer la station</button></article>
+            <article class="station-card station-queue"><div class="station-top"><span class="station-number">02</span><span class="station-tag">TWITCH QUEUE</span></div><div class="station-art station-art-green"><span>∞</span></div><h2>La file interactive</h2><p>Les demandes envoyées depuis le tchat Twitch arrivent ici.</p><div class="queue-list" id="appRadioQueue"><span class="empty-state">Lecture de la file...</span></div><button class="action-button action-ghost" id="refreshRadioQueue" type="button">Actualiser la file</button></article>
+          </div>
+        </section>
+
+        <section class="app-view" id="view-clips" data-view="clips">
+          <div class="view-intro"><div><span class="section-label">IMAGES EN MOUVEMENT</span><h1>Klips</h1><p>Les montages et vidéos d'Immigré Production.</p></div></div>
+          <div class="clip-app-grid" id="appClipGrid"></div>
+        </section>
+
+        <section class="app-view" id="view-store" data-view="store">
+          <div class="view-intro"><div><span class="section-label">OBJETS FICTIFS</span><h1>Store</h1><p>Des pièces imaginaires pour prolonger l'univers du label.</p></div><button class="action-button action-primary compact" type="button" data-route="cart">🛒 Panier <span id="storeCartCount">0</span></button></div>
+          <div class="store-banner"><div><span class="section-label">ÉDITION LIMITÉE</span><h2>Kronikes Anciennes</h2><p>Une collection exclusive, comme si elle existait vraiment.</p></div><img src="../assets/kronikesanciennes/kronikes-1.png" alt="Collection Kronikes Anciennes" /></div>
+          <div class="store-grid" id="appStoreGrid"></div>
+        </section>
+
+        <section class="app-view" id="view-game" data-view="game">
+          <div class="view-intro game-intro"><div><span class="section-label">MINI-JEU</span><h1>Al Marj Target</h1><p>30 secondes pour toucher le plus de cibles. Les bonus sont actifs.</p></div><span class="game-badge">30 SEC</span></div>
+          <div class="game-app-stage" id="appGameStage">
+            <img class="game-map" src="../assets/minigame/al-marj.jpg" alt="Carte Al Marj" />
+            <div class="game-overlay"><div class="game-hud"><span>Score <b id="appGameScore">0</b></span><span>Temps <b id="appGameTime">30</b></span></div><div class="game-start-panel" id="appGameStart"><span class="game-kicker">PRÊT ?</span><h2>Al Marj Target</h2><p>Touche les visages, évite les clics à côté.</p><button class="action-button action-primary" id="appGameStartButton" type="button">Lancer la partie</button></div><button class="game-target" id="appGameTarget" type="button" hidden><img src="../assets/minigame/target-face.png" alt="Cible" /></button><div class="game-finished" id="appGameFinished" hidden><strong id="appGameFinalScore">0</strong><span>points</span><button class="action-button action-primary" id="appGameRestart" type="button">Rejouer</button></div></div>
+          </div>
+        </section>
+
+        <section class="app-view" id="view-cart" data-view="cart">
+          <div class="view-intro"><div><span class="section-label">SÉLECTION</span><h1>Panier</h1><p>Une commande fictive, une vraie petite mise en scène.</p></div></div>
+          <div class="cart-layout"><div class="cart-items" id="appCartItems"></div><aside class="cart-summary"><span class="section-label">TOTAL</span><strong id="appCartTotal">0,00 EUR</strong><p>Aucun paiement réel ne sera effectué.</p><button class="action-button action-primary" id="fakeCheckoutButton" type="button">Passer à la commande</button><button class="text-button" id="clearCartButton" type="button">Vider le panier</button></aside></div>
+        </section>
+      </main>
+
+      <nav class="app-bottom-nav" aria-label="Navigation de l'application">
+        <button type="button" class="bottom-nav-button is-active" data-route="home"><span>⌂</span><small>Accueil</small></button>
+        <button type="button" class="bottom-nav-button" data-route="music"><span>♫</span><small>Musique</small></button>
+        <button type="button" class="bottom-nav-button" data-route="radio"><span>◉</span><small>Radio</small></button>
+        <button type="button" class="bottom-nav-button" id="moreButton"><span>＋</span><small>Plus</small></button>
+      </nav>
+
+      <div class="more-sheet" id="moreSheet" hidden><div class="sheet-backdrop" id="sheetBackdrop"></div><section class="sheet-content" role="dialog" aria-modal="true" aria-labelledby="moreTitle"><div class="sheet-handle"></div><div class="sheet-heading"><div><span class="section-label">EXPLORER</span><h2 id="moreTitle">Le reste de l'app</h2></div><button class="icon-button" id="closeMoreButton" type="button" aria-label="Fermer">×</button></div><div class="more-grid"><button type="button" data-route="clips"><span>▻</span><strong>Klips</strong><small>Regarder les vidéos</small></button><button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Les objets fictifs</small></button><button type="button" data-route="game"><span>✦</span><strong>Mini-jeu</strong><small>Al Marj Target</small></button><button type="button" data-route="cart"><span>🛒</span><strong>Panier</strong><small>Ta sélection</small></button><button type="button" id="moreSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small></button></div></section></div>
+
+      <aside class="app-player" id="appPlayer" aria-label="Lecteur audio" hidden><div class="player-progress"><span id="playerProgressBar"></span></div><div class="player-main"><button class="player-art-button" id="playerArtButton" type="button" aria-label="Ouvrir la musique"><img id="playerArtwork" src="../assets/logos/immigre-production-logo-poster.png" alt="" /></button><div class="player-info"><small id="playerAccount">Immigré Production</small><strong id="playerTitle">Aucune musique</strong><span id="playerState">Prêt à écouter</span></div><div class="player-controls"><button type="button" id="playerPrevious" aria-label="Titre précédent">⏮</button><button class="player-play" type="button" id="playerToggle" aria-label="Lire">▶</button><button type="button" id="playerNext" aria-label="Titre suivant">⏭</button></div><label class="player-volume" aria-label="Volume"><span>⌁</span><input id="playerVolume" type="range" min="0" max="100" value="72" /></label><button class="player-close" type="button" id="playerClose" aria-label="Fermer le lecteur">×</button></div></aside>
+      <iframe class="soundcloud-engine" id="soundcloudEngine" title="Lecteur audio" allow="autoplay" loading="eager"></iframe>
+      <div class="app-toast" id="appToast" role="status" aria-live="polite"></div>
+    </div>
+    <script src="https://w.soundcloud.com/player/api.js"></script>
+    <script src="app.js" defer></script>
+  </body>
+</html>
