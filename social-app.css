@@ -1154,9 +1154,14 @@ textarea:focus-visible {
 
 .app-profile-handle,
 .app-profile-bio,
-.app-profile-member {
+.app-profile-member,
+.app-profile-activity {
   color: var(--app-muted);
   font-size: 0.8rem;
+}
+
+.app-profile-activity {
+  margin: 4px 0 0;
 }
 
 .app-profile-bio {
@@ -1402,7 +1407,7 @@ textarea:focus-visible {
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   align-items: center;
   min-height: 70px;
   padding: 8px 10px max(8px, env(safe-area-inset-bottom));

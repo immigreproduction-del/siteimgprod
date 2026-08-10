@@ -798,9 +798,6 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (view === "community-dashboard") {
-    if (!user) {
-      return json({ error: "Konnection requise." }, 401);
-    }
     const members = await env.IMMIGRE_DB.prepare(`
       SELECT id, username, display_name, avatar_url, created_at, last_seen_at, activity_consent
       FROM community_users
@@ -812,7 +809,7 @@ export async function onRequestGet({ request, env }) {
       displayName: member.display_name || member.username,
       avatarUrl: member.avatar_url || "",
       createdAt: member.created_at,
-      lastSeenAt: member.id === user.id || Number(member.activity_consent) === 1 ? member.last_seen_at || "" : "",
+      lastSeenAt: member.id === user?.id || Number(member.activity_consent) === 1 ? member.last_seen_at || "" : "",
     })) });
   }
 
