@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=13" />
-    <link rel="stylesheet" href="/social-hub.css?v=3" />
+    <link rel="stylesheet" href="/social-hub.css?v=4" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -215,7 +215,7 @@
           <div class="hub-player-art" id="hubPlayerArt"><img id="hubPlayerArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /></div>
           <div class="hub-player-copy"><small id="hubPlayerAccount">Immigré Production</small><h1 id="hubPlayerTitle">Aucun titre</h1><p id="hubPlayerStatus">Prêt à écouter</p></div>
           <div class="hub-player-timeline"><input id="hubPlayerSeek" type="range" min="0" max="1000" value="0" aria-label="Position dans le titre" /><div><span id="hubPlayerElapsed">0:00</span><span id="hubPlayerDuration">--:--</span></div></div>
-          <div class="hub-player-controls"><button type="button" id="hubShuffle" aria-label="Lecture aléatoire" aria-pressed="false"><span class="hub-icon hub-icon-shuffle" aria-hidden="true"></span></button><button type="button" id="hubPrevious" aria-label="Titre précédent"><span class="hub-skip hub-skip-back" aria-hidden="true"></span></button><button class="hub-main-play" type="button" id="hubPlayerToggle" aria-label="Lire"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button><button type="button" id="hubNext" aria-label="Titre suivant"><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button><button type="button" id="hubRepeat" aria-label="Répétition" data-mode="off"><span class="hub-icon hub-icon-repeat" aria-hidden="true"></span></button></div>
+          <div class="hub-player-controls"><button type="button" id="hubShuffle" aria-label="Lecture aléatoire" aria-pressed="false"><span class="hub-reader-glyph" aria-hidden="true"><img src="/assets/app-icons/reader-shuffle.png" alt="" /></span></button><button type="button" id="hubPrevious" aria-label="Titre précédent"><span class="hub-skip hub-skip-back" aria-hidden="true"></span></button><button class="hub-main-play" type="button" id="hubPlayerToggle" aria-label="Lire"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button><button type="button" id="hubNext" aria-label="Titre suivant"><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button><button type="button" id="hubRepeat" aria-label="Répétition" data-mode="off"><span class="hub-reader-glyph" aria-hidden="true"><img src="/assets/app-icons/reader-repeat.png" alt="" /></span></button></div>
         </div>
       </section>
 
@@ -356,6 +356,6 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=13" defer></script>
-    <script src="/social-hub.js?v=3" defer></script>
+    <script src="/social-hub.js?v=4" defer></script>
   </body>
 </html>

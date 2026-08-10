@@ -446,8 +446,8 @@
       if (!tracking) return;
       tracking = false;
       const dx = event.clientX - startX; const dy = event.clientY - startY;
+      if (dy > 95 && Math.abs(dy) > Math.abs(dx)) return closePlayer();
       if (trackingArea === "art" && Math.abs(dx) > 78 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? playNext() : playPrevious();
-      if (trackingArea === "player" && dy > 95 && Math.abs(dy) > Math.abs(dx)) closePlayer();
     };
     art.addEventListener("pointerdown", (event) => start(event, "art")); art.addEventListener("pointerup", finish); art.addEventListener("pointercancel", () => { tracking = false; });
     player.addEventListener("pointerdown", (event) => { if (art.contains(event.target)) return; start(event, "player"); }); player.addEventListener("pointerup", finish); player.addEventListener("pointercancel", () => { tracking = false; });

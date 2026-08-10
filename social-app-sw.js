@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v14";
+const CACHE_NAME = "immigre-social-v15";
 const IMAGE_CACHE = "immigre-social-images-v2";
 const CACHE_PREFIX = "immigre-social-";
 const MAX_IMAGE_ENTRIES = 140;
@@ -12,6 +12,8 @@ const APP_SHELL = [
   "/assets/logos/immigre-production-logo.png",
   "/assets/app-icons/social-192.png",
   "/assets/app-icons/social-512.png",
+  "/assets/app-icons/reader-shuffle.png",
+  "/assets/app-icons/reader-repeat.png",
 ];
 
 self.addEventListener("install", (event) => {
