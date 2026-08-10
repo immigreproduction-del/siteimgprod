@@ -41,7 +41,7 @@
           <div class="welcome-hero">
             <div class="hero-kicker"><span class="live-dot"></span> LE HUB IMMIGRÉ PRODUCTION</div>
             <h1>Bienvenue dans l'univers<br /><em>d'Immigré Prod</em></h1>
-            <p class="hero-news"><strong>NEWS :</strong> nouvelles sorties, klips et surprises à venir.</p>
+            <p class="hero-news"><strong>NEWS :</strong> Bienvenue sur la V1 de l'App Immigré Prod. Si vous avez des suggestions, des améliorations ou rencontrez un bug, envoyez un message directement sur le Discord LPS. Si vous ne l'avez pas, utilisez la fonction « Kontact » de l'application.</p>
             <div class="hero-actions">
               <button class="action-button action-primary" type="button" data-route="music"><span>▶</span> Écouter maintenant</button>
               <button class="action-button action-ghost" type="button" data-route="radio"><span>◉</span> Ouvrir la radio</button>
@@ -82,6 +82,7 @@
 
         <section class="app-view player-view" id="view-player" data-view="player">
           <div class="player-screen-bg" id="playerScreenBg"></div>
+          <div class="party-layer" aria-hidden="true"><div class="disco-ball"><span></span></div><i class="party-confetti confetti-1"></i><i class="party-confetti confetti-2"></i><i class="party-confetti confetti-3"></i><i class="party-confetti confetti-4"></i><i class="party-confetti confetti-5"></i><i class="party-confetti confetti-6"></i><i class="party-confetti confetti-7"></i><i class="party-confetti confetti-8"></i><i class="party-confetti confetti-9"></i><i class="party-confetti confetti-10"></i></div>
           <div class="full-player">
             <div class="full-player-top"><button class="player-top-button" id="playerClose" type="button" aria-label="Revenir à la musique">⌄</button><span>LECTEUR</span><button class="player-top-button" id="playerBrowseMusic" type="button" aria-label="Parcourir les titres">☷</button></div>
             <button class="full-player-art" id="playerArtButton" type="button" aria-label="Pochette du titre"><img id="playerArtwork" src="../assets/logos/immigre-production-logo-poster.png" alt="" /></button>
@@ -134,7 +135,7 @@
         <button type="button" class="bottom-nav-button" id="moreButton"><span>＋</span><small>Plus</small></button>
       </nav>
 
-      <div class="more-sheet" id="moreSheet" hidden><div class="sheet-backdrop" id="sheetBackdrop"></div><section class="sheet-content" role="dialog" aria-modal="true" aria-labelledby="moreTitle"><div class="sheet-handle"></div><div class="sheet-heading"><div><span class="section-label">EXPLORER</span><h2 id="moreTitle">Le reste de l'app</h2></div><button class="icon-button" id="closeMoreButton" type="button" aria-label="Fermer">×</button></div><div class="more-grid"><button type="button" data-route="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Les objets fictifs</small></button><button type="button" class="is-standby" disabled aria-disabled="true"><span>✦</span><strong>Mini-jeu</strong><small>En pause pour le moment</small></button><button type="button" data-route="cart"><span>🛒</span><strong>Panier</strong><small>Ta sélection</small></button><button type="button" id="moreSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small></button></div></section></div>
+      <div class="more-sheet" id="moreSheet" hidden><div class="sheet-backdrop" id="sheetBackdrop"></div><section class="sheet-content" role="dialog" aria-modal="true" aria-labelledby="moreTitle"><div class="sheet-handle"></div><div class="sheet-heading"><div><span class="section-label">EXPLORER</span><h2 id="moreTitle">Le reste de l'app</h2></div><button class="icon-button" id="closeMoreButton" type="button" aria-label="Fermer">×</button></div><div class="more-grid"><button type="button" data-route="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-route="store"><span>◇</span><strong>Store</strong><small>Les objets fictifs</small></button><button type="button" class="is-standby" disabled aria-disabled="true"><span>✦</span><strong>Mini-jeu</strong><small>En pause pour le moment</small></button><button type="button" data-route="cart"><span>🛒</span><strong>Panier</strong><small>Ta sélection</small></button><button type="button" id="openContactButton"><span>✉</span><strong>Kontact</strong><small>Écrire à Immigré Prod</small></button><button type="button" id="moreSocialButton"><span>◎</span><strong>Kommu</strong><small>Ouvrir l'app Social</small></button></div></section></div>
 
       <audio class="audio-engine" id="audioEngine" preload="metadata" playsinline crossorigin="anonymous"></audio>
       <iframe class="soundcloud-engine" id="soundcloudEngine" title="Lecteur audio de secours" allow="autoplay" loading="eager"></iframe>

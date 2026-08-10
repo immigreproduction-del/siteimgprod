@@ -111,23 +111,46 @@ function renderMusic() {
       <div class="track-card-body"><small>${escapeHtml(track.account || "Immigré Production")}</small><strong>${escapeHtml(track.title)}</strong><span>${formatDate(track.date)} · ${Number(track.plays || 0).toLocaleString("fr-FR")} écoutes</span><button class="track-add" type="button" data-add-track="${escapeHtml(track.id)}">＋ Ajouter à la file</button></div>
     </article>`).join("") : `<div class="empty-state">Aucun titre trouvé.</div>`;
   const activateTrack = (element, event) => {
-    if (event.type === "click" && Number(element.dataset.activatedAt || 0) > Date.now() - 700) return;
-    if (event.type === "pointerdown") {
-      element.dataset.activatedAt = String(Date.now());
-      event.preventDefault();
-    }
     event.stopPropagation();
     const id = element.dataset.playTrack || element.querySelector("[data-play-track]")?.dataset.playTrack;
     const track = state.tracks.find((item) => item.id === id);
     if (track) playTrack(track, state.filteredTracks, state.filteredTracks.indexOf(track));
   };
+  const trackGestures = new WeakMap();
+  const beginTrackGesture = (element, event) => {
+    trackGestures.set(element, { x: event.clientX, y: event.clientY, moved: false });
+  };
+  const moveTrackGesture = (element, event) => {
+    const gesture = trackGestures.get(element);
+    if (!gesture) return;
+    if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 12) gesture.moved = true;
+  };
+  const endTrackGesture = (element, event) => {
+    const gesture = trackGestures.get(element);
+    trackGestures.delete(element);
+    if (!gesture || gesture.moved) return;
+    element.dataset.activatedAt = String(Date.now());
+    event.preventDefault();
+    activateTrack(element, event);
+  };
+  const cancelTrackGesture = (element) => trackGestures.delete(element);
+  const handleTrackClick = (element, event) => {
+    if (Number(element.dataset.activatedAt || 0) > Date.now() - 700) return;
+    activateTrack(element, event);
+  };
   $$('[data-play-track]').forEach((button) => {
-    button.addEventListener("pointerdown", (event) => activateTrack(button, event));
-    button.addEventListener("click", (event) => activateTrack(button, event));
+    button.addEventListener("pointerdown", (event) => beginTrackGesture(button, event));
+    button.addEventListener("pointermove", (event) => moveTrackGesture(button, event));
+    button.addEventListener("pointerup", (event) => endTrackGesture(button, event));
+    button.addEventListener("pointercancel", () => cancelTrackGesture(button));
+    button.addEventListener("click", (event) => handleTrackClick(button, event));
   });
   $$(".track-card-art").forEach((art) => {
-    art.addEventListener("pointerdown", (event) => { if (!event.target.closest("button")) activateTrack(art, event); });
-    art.addEventListener("click", (event) => { if (!event.target.closest("button")) activateTrack(art, event); });
+    art.addEventListener("pointerdown", (event) => { if (!event.target.closest("button")) beginTrackGesture(art, event); });
+    art.addEventListener("pointermove", (event) => { if (!event.target.closest("button")) moveTrackGesture(art, event); });
+    art.addEventListener("pointerup", (event) => { if (!event.target.closest("button")) endTrackGesture(art, event); });
+    art.addEventListener("pointercancel", () => cancelTrackGesture(art));
+    art.addEventListener("click", (event) => { if (!event.target.closest("button")) handleTrackClick(art, event); });
   });
   $$("[data-add-track]").forEach((button) => button.addEventListener("click", () => { const track = state.tracks.find((item) => item.id === button.dataset.addTrack); if (track) { state.playerList.push(track); toast(`${track.title} ajouté à la file`); } }));
   renderAlbums();
@@ -138,7 +161,13 @@ function renderAlbums() {
 }
 
 function renderClips() {
-  $("#appClipGrid").innerHTML = clips.map((clip) => `<article class="app-clip-card"><video controls playsinline webkit-playsinline preload="metadata" poster="${clipPosterUrl(clip.src)}"><source src="${compatibleVideoUrl(clip.src)}" type="video/mp4" /></video><div class="clip-card-copy"><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div><span>${escapeHtml(clip.creator)}</span></div></article>`).join("");
+  $("#appClipGrid").innerHTML = clips.map((clip) => `<article class="app-clip-card"><video controls playsinline webkit-playsinline preload="metadata" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}" data-fallback-src="${escapeHtml(compatibleVideoUrl(clip.src))}" poster="${clipPosterUrl(clip.src)}"></video><div class="clip-card-copy"><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div><span>${escapeHtml(clip.creator)}</span></div></article>`).join("");
+  $$("#appClipGrid video").forEach((video) => video.addEventListener("error", () => {
+    if (video.dataset.fallbackUsed === "true" || !video.dataset.fallbackSrc || video.src === video.dataset.fallbackSrc) return;
+    video.dataset.fallbackUsed = "true";
+    video.src = video.dataset.fallbackSrc;
+    video.load();
+  }));
 }
 
 function renderStore() {
@@ -187,6 +216,52 @@ function updatePlayerUi() {
     muteButton.setAttribute("aria-label", state.muted ? "Rétablir le son" : "Couper le son");
     muteButton.classList.toggle("is-muted", state.muted);
   }
+  updateMediaSession();
+}
+
+function updateMediaSession() {
+  if (!("mediaSession" in navigator)) return;
+  const track = state.currentTrack;
+  try {
+    navigator.mediaSession.metadata = track ? new MediaMetadata({
+      title: track.title,
+      artist: track.account || "Immigré Production",
+      album: "Immigré Production",
+      artwork: track.artwork ? [{ src: new URL(track.artwork, location.href).href, sizes: "500x500", type: "image/jpeg" }] : [],
+    }) : null;
+    navigator.mediaSession.playbackState = state.isPlaying ? "playing" : "paused";
+  } catch {}
+}
+
+function setupMediaSession() {
+  if (!("mediaSession" in navigator) || !navigator.mediaSession.setActionHandler) return;
+  const handlers = {
+    play: () => {
+      if (state.nativeAudio) $("#audioEngine").play().catch(() => {});
+      else if (state.widget) state.widget.play();
+    },
+    pause: () => {
+      if (state.nativeAudio) $("#audioEngine").pause();
+      else state.widget?.pause();
+    },
+    nexttrack: () => playNextTrack(),
+    previoustrack: () => playPreviousTrack(),
+    seekbackward: (details) => {
+      const audio = $("#audioEngine");
+      if (state.nativeAudio) audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10));
+    },
+    seekforward: (details) => {
+      const audio = $("#audioEngine");
+      if (state.nativeAudio) audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + (details.seekOffset || 10));
+    },
+    seekto: (details) => {
+      const audio = $("#audioEngine");
+      if (state.nativeAudio && Number.isFinite(details.seekTime)) audio.currentTime = details.seekTime;
+    },
+  };
+  Object.entries(handlers).forEach(([action, handler]) => {
+    try { navigator.mediaSession.setActionHandler(action, handler); } catch {}
+  });
 }
 
 function animatePlayerTrackChange() {
@@ -412,6 +487,7 @@ function bindEvents() {
   }));
   $("#openSocialButton").addEventListener("click", () => { window.location.href = "../social-app/"; });
   $("#moreSocialButton").addEventListener("click", () => { window.location.href = "../social-app/"; });
+  $("#openContactButton").addEventListener("click", () => { window.location.href = "../contact"; });
   $("#moreButton").addEventListener("click", () => { $("#moreSheet").hidden = false; });
   $("#closeMoreButton").addEventListener("click", () => { $("#moreSheet").hidden = true; });
   $("#sheetBackdrop").addEventListener("click", () => { $("#moreSheet").hidden = true; });
@@ -511,10 +587,12 @@ function bindEvents() {
   $("#appThemeToggle").addEventListener("click", () => { document.documentElement.classList.toggle("light-app"); });
   window.addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); deferredInstallPrompt = event; $("#installButton").hidden = false; });
   $("#installButton").addEventListener("click", async () => { if (!deferredInstallPrompt) return toast("Dans Safari, ajoute l'app depuis le menu Partager."); deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; $("#installButton").hidden = true; });
-  window.addEventListener("pagehide", () => { if (state.widget) state.widget.pause(); });
+  window.addEventListener("pagehide", () => { $("#audioEngine").pause(); if (state.widget) state.widget.pause(); });
+  document.addEventListener("contextmenu", (event) => { if (event.target.closest(".app-shell")) event.preventDefault(); });
+  document.addEventListener("dragstart", (event) => { if (event.target.closest(".app-shell img")) event.preventDefault(); });
   window.addEventListener("popstate", () => setRoute(location.hash.slice(1) || "home"));
 }
 
 function registerApp() { if ("serviceWorker" in navigator) navigator.serviceWorker.register("app-sw.js", { scope: "./" }).catch(() => {}); }
 
-bindEvents(); renderAlbums(); loadData(); loadRadioQueue(); registerApp();
+bindEvents(); setupMediaSession(); renderAlbums(); loadData(); loadRadioQueue(); registerApp();

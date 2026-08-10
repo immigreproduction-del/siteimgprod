@@ -128,6 +128,15 @@ body.player-open .app-main { width: 100%; max-width: none; min-height: 100dvh; p
 .player-night .player-screen-bg { opacity: .5; filter: blur(18px) saturate(1.5); }
 .player-night .player-screen-bg::after { background: radial-gradient(circle at 50% 42%, rgba(255, 104, 67, .18), transparent 42%), linear-gradient(180deg, rgba(8, 10, 11, .28), rgba(8, 10, 11, .9) 82%); }
 .player-night .full-player-art { box-shadow: 0 0 70px rgba(255, 104, 67, .26), 0 28px 80px rgba(0, 0, 0, .45); }
+.party-layer { position: absolute; z-index: 0; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; transition: opacity .45s ease; }
+.player-night .party-layer { opacity: 1; }
+.disco-ball { position: absolute; top: 6%; left: 50%; width: clamp(74px, 13vw, 116px); aspect-ratio: 1; transform: translateX(-50%); border: 4px solid rgba(255, 255, 255, .72); border-radius: 50%; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .62) 0 8px, rgba(138, 168, 180, .18) 8px 16px), repeating-linear-gradient(-45deg, transparent 0 10px, rgba(255, 255, 255, .34) 10px 13px); box-shadow: 0 0 28px rgba(255, 255, 255, .38), 0 0 90px rgba(255, 104, 67, .3); animation: disco-bob 3.5s ease-in-out infinite; }
+.disco-ball::before { position: absolute; bottom: 100%; left: 50%; width: 2px; height: 10vh; content: ""; background: rgba(255, 255, 255, .55); }
+.disco-ball span { position: absolute; inset: 20%; border: 1px solid rgba(255, 255, 255, .6); border-radius: 50%; }
+.party-confetti { position: absolute; top: -8%; width: 9px; height: 18px; background: var(--orange); box-shadow: 0 0 12px currentColor; animation: party-confetti-fall 5.2s linear infinite; }
+.confetti-1 { left: 7%; color: #ff6843; transform: rotate(18deg); animation-delay: -.4s; }.confetti-2 { left: 17%; color: #b5f2c9; transform: rotate(61deg); animation-delay: -2s; }.confetti-3 { left: 28%; color: #8bc7ff; transform: rotate(33deg); animation-delay: -3.2s; }.confetti-4 { left: 40%; color: #fff0c9; transform: rotate(72deg); animation-delay: -1.3s; }.confetti-5 { left: 52%; color: #ff6843; transform: rotate(14deg); animation-delay: -4.1s; }.confetti-6 { left: 64%; color: #b5f2c9; transform: rotate(84deg); animation-delay: -2.7s; }.confetti-7 { left: 75%; color: #8bc7ff; transform: rotate(46deg); animation-delay: -1.8s; }.confetti-8 { left: 86%; color: #fff0c9; transform: rotate(23deg); animation-delay: -3.7s; }.confetti-9 { left: 94%; color: #ff6843; transform: rotate(58deg); animation-delay: -.8s; }.confetti-10 { left: 34%; color: #ff6843; transform: rotate(90deg); animation-delay: -4.7s; }
+@keyframes disco-bob { 0%, 100% { transform: translateX(-50%) rotate(-3deg); } 50% { transform: translateX(-50%) translateY(9px) rotate(3deg); } }
+@keyframes party-confetti-fall { 0% { opacity: 0; transform: translate3d(0, -12vh, 0) rotate(0); } 12%, 82% { opacity: .95; } 100% { opacity: 0; transform: translate3d(10vw, 118vh, 0) rotate(660deg); } }
 .game-app-stage { aspect-ratio: 2 / 1; touch-action: none; }
 .game-map { width: 100%; height: 100%; min-height: 0; max-height: none; object-fit: cover; }
 .app-clip-card video { object-fit: contain; }
@@ -166,6 +175,9 @@ body.player-open .full-player { animation: player-enter .42s cubic-bezier(.22, .
 .player-view.is-swiping-horizontal .full-player { transition: none; }
 .more-grid button.is-standby, .quick-links button.is-standby { cursor: not-allowed; opacity: .5; }
 .game-standby .game-app-stage { opacity: .45; filter: grayscale(.8); pointer-events: none; }
+.app-shell, .app-shell img, .app-shell video, .app-shell button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.app-shell img { -webkit-user-drag: none; user-drag: none; }
+.app-shell input, .app-shell textarea { -webkit-user-select: text; user-select: text; }
 
 @media (max-width: 640px) {
   .welcome-hero { min-height: auto; padding: 32px 20px 28px; }
