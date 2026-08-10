@@ -13,7 +13,7 @@
     <link rel="manifest" href="/social-app.webmanifest" />
     <link rel="icon" type="image/png" href="/assets/logos/immigre-production-logo.png" />
     <link rel="apple-touch-icon" href="/assets/logos/immigre-production-logo.png" />
-    <link rel="stylesheet" href="/social-app.css?v=10" />
+    <link rel="stylesheet" href="/social-app.css?v=11" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -137,8 +137,8 @@
       <nav class="app-bottom-nav" aria-label="Navigation de l'application">
         <button class="is-active" type="button" data-app-view="feed"><span aria-hidden="true">⌂</span><small>Fil</small></button>
         <button type="button" data-app-view="notifications"><span class="app-nav-bell" aria-hidden="true">&#128276;</span><small>Alertes</small><b id="appNotificationBadge" hidden>0</b></button>
-        <button type="button" data-app-view="members"><span aria-hidden="true">👥</span><small>Kommu</small></button>
         <button class="app-compose-button" type="button" id="appComposeButton" aria-label="Publier"><span aria-hidden="true">＋</span></button>
+        <button type="button" data-app-view="members"><img class="app-bottom-nav-image" src="/assets/logos/kommu-icon.png" alt="" /><small>Kommu</small></button>
         <button type="button" data-app-view="profile"><span aria-hidden="true">👤</span><small>Profil</small></button>
       </nav>
 
@@ -262,6 +262,6 @@
 
       <div class="app-toast" id="appToast" hidden role="status" aria-live="polite"></div>
     </div>
-    <script src="/social-app.js?v=10" defer></script>
+    <script src="/social-app.js?v=11" defer></script>
   </body>
 </html>

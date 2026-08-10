@@ -1293,7 +1293,7 @@ textarea:focus-visible {
 
 .app-member-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -1331,7 +1331,15 @@ textarea:focus-visible {
 .app-member-copy strong { font-size: 0.82rem; }
 .app-member-copy small,
 .app-member-seen { color: var(--app-muted); font-size: 0.7rem; }
-.app-member-seen { max-width: 180px; text-align: right; }
+.app-member-seen {
+  grid-column: 2;
+  max-width: none;
+  overflow: visible;
+  text-align: left;
+  text-overflow: clip;
+  white-space: normal;
+  line-height: 1.3;
+}
 .app-member-seen.is-online { color: #49d58b; font-weight: 800; }
 
 .app-profile-posts {
@@ -1435,6 +1443,11 @@ textarea:focus-visible {
 
 .app-bottom-nav small { font-size: 0.66rem; font-weight: 750; }
 .app-bottom-nav span { font-size: 1.25rem; line-height: 1; }
+.app-bottom-nav-image {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+}
 
 .app-bottom-nav b {
   position: absolute;
