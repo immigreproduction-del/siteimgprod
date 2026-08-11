@@ -367,6 +367,25 @@
   function setupAndroidShell() {
     if (!isAndroidNative) return;
     document.documentElement.classList.add("app-android-apk");
+    androidUpdater?.addListener?.("updateState", (event) => {
+      const status = $("#hubNativeUpdateStatus");
+      const button = $("#hubNativeUpdateInstall");
+      if (!status || !button || $("#hubNativeUpdate")?.hidden) return;
+      if (event?.status === "downloading") {
+        const total = Number(event.total || 0);
+        const downloaded = Number(event.downloaded || 0);
+        const progress = total > 0 ? Math.min(100, Math.round(downloaded / total * 100)) : 0;
+        status.textContent = progress ? `Téléchargement de la mise à jour : ${progress} %` : "Téléchargement de la mise à jour...";
+        button.textContent = progress ? `${progress} %` : "Téléchargement en cours...";
+      } else if (event?.status === "installing") {
+        status.textContent = "Téléchargement terminé. Ouverture de l’installateur Android...";
+        button.textContent = "Ouverture de l’installateur...";
+      } else if (event?.status === "failed") {
+        status.textContent = "Le téléchargement a échoué. Vérifie ta connexion puis réessaie.";
+        button.disabled = false;
+        button.textContent = "Réessayer";
+      }
+    });
     window.Capacitor?.Plugins?.App?.addListener?.("backButton", () => {
       if (!$("#hubNativeUpdate")?.hidden) return;
       if (!$("#hubPlayerScreen").hidden) return closePlayer();
@@ -890,7 +909,14 @@
   }
 
   function openAndroidUpdateDownload(url) {
-    window.location.assign(url);
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener external";
+    link.download = "";
+    document.body.append(link);
+    link.click();
+    link.remove();
   }
 
   async function installAndroidUpdate(config) {
@@ -899,6 +925,14 @@
     button.disabled = true;
     button.textContent = "Préparation de la mise à jour...";
     status.textContent = "L’APK va être téléchargé directement.";
+    if (isAndroidNative && Number(config.currentVersionCode || 0) <= 7) {
+      const legacyDownloadUrl = config.legacyApkUrl || new URL(config.apkUrl, productionOrigin).href;
+      openAndroidUpdateDownload(new URL(legacyDownloadUrl, productionOrigin).href);
+      status.textContent = "Téléchargement ouvert. Installe l’APK téléchargé pour appliquer ce correctif.";
+      button.disabled = false;
+      button.textContent = "Relancer le téléchargement";
+      return;
+    }
     try {
       if (androidUpdater?.installUpdate) {
         const result = await androidUpdater.installUpdate({
@@ -933,6 +967,7 @@
       const config = await response.json();
       const currentCode = await currentAndroidVersionCode();
       if (!Number(config.versionCode) || Number(config.versionCode) <= currentCode) return;
+      config.currentVersionCode = currentCode;
       const modal = $("#hubNativeUpdate");
       $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
       $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";

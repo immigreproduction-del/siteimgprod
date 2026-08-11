@@ -1,8 +1,8 @@
 {
-  "versionCode": 7,
-  "versionName": "1.2.1",
+  "versionCode": 8,
+  "versionName": "1.2.2",
   "mandatory": true,
-  "apkUrl": "/assets/downloads/Immigre-App-v1.2.1.apk",
-  "legacyApkUrl": "https://tinyurl.com/28eg6rx4",
-  "message": "Immigré Player 1.2.1 : navigation Android plus fluide, chargement audio visible et lecteur iOS entièrement peaufiné."
+  "apkUrl": "/assets/downloads/Immigre-App-v1.2.2.apk",
+  "legacyApkUrl": "https://tinyurl.com/29ueotmb",
+  "message": "Correctif 1.2.2 : téléchargement suivi en direct et ouverture fiable de l’installateur Android."
 }
