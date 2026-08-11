@@ -324,8 +324,7 @@
     const track = state.currentTrack;
     if (!track) return;
     const artwork = track.artwork || fallbackArtwork;
-    $("#hubMiniPlayer").hidden = state.miniDismissed;
-    document.body.classList.toggle("hub-has-player", !state.miniDismissed);
+    syncMiniPlayerVisibility();
     $("#hubMiniArtwork").src = artwork; $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerArtwork").src = artwork; $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerBackground").style.backgroundImage = `url("${artwork}")`;
@@ -477,8 +476,13 @@
     playNext({ automatic: true });
   }
 
-  function openPlayer() { if (!state.currentTrack) return; $("#hubPlayerScreen").hidden = false; document.body.classList.add("hub-player-open"); }
-  function closePlayer() { $("#hubPlayerScreen").hidden = true; document.body.classList.remove("hub-player-open"); }
+  function openPlayer() { if (!state.currentTrack) return; state.miniDismissed = false; $("#hubPlayerScreen").hidden = false; document.body.classList.add("hub-player-open"); syncMiniPlayerVisibility(); }
+  function closePlayer() { $("#hubPlayerScreen").hidden = true; document.body.classList.remove("hub-player-open"); syncMiniPlayerVisibility(); }
+  function syncMiniPlayerVisibility() {
+    const hasTrack = Boolean(state.currentTrack); const onSocial = state.activeView === "feed"; const mini = $("#hubMiniPlayer"); const shortcut = $("#hubSocialMusicButton");
+    mini.hidden = !hasTrack || onSocial || state.miniDismissed; shortcut.hidden = !hasTrack || !onSocial;
+    document.body.classList.toggle("hub-has-player", !mini.hidden);
+  }
   function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
   function toggleMute() { state.muted = !state.muted; $("#hubAudio").muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
 
@@ -548,6 +552,7 @@
     if (view !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
     if (view === "radio") loadRadioQueue();
     if (view === "cart") renderCart();
+    syncMiniPlayerVisibility();
   }
 
   function bindSwipe() {
@@ -624,7 +629,7 @@
     $("#hubRadioRefresh").addEventListener("click", loadRadioQueue);
     $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
     $("#hubContactForm").addEventListener("submit", submitContact);
-    $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; $("#hubMiniPlayer").hidden = true; document.body.classList.remove("hub-has-player"); });
+    $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer);
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious);
     $("#hubShuffle").addEventListener("click", () => { state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); updatePlayerUi(); });
     $("#hubRepeat").addEventListener("click", () => { state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });

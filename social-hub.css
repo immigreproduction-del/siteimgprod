@@ -178,6 +178,9 @@ body.hub-has-player .app-main { padding-bottom: 78px; }
 .hub-mini-player > i { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: rgba(255,255,255,.08); }
 .hub-mini-player > i span { display: block; width: 0; height: 100%; background: var(--app-orange); transition: width 250ms linear; }
 @keyframes hub-mini-in { from { opacity: 0; transform: translate(50%, 12px); } to { opacity: 1; transform: translate(50%, 0); } }
+.hub-social-music-button { position: fixed; z-index: 30; left: max(16px, calc(50% - 342px)); bottom: calc(82px + env(safe-area-inset-bottom)); display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; background: var(--app-orange); color: #160c09; box-shadow: 0 12px 28px rgba(0,0,0,.38); font-size: 1.45rem; line-height: 1; transition: transform 180ms ease, opacity 180ms ease; }
+.hub-social-music-button:hover { transform: translateY(-2px) scale(1.04); }
+body.hub-player-open .hub-social-music-button { visibility: hidden; }
 
 .hub-player-screen { position: fixed; z-index: 80; inset: 0; overflow: hidden; background: #0c0e11; }
 .hub-player-background { position: absolute; inset: -30px; opacity: .2; background-position: center; background-size: cover; filter: blur(30px) saturate(1.35); transform: scale(1.1); transition: background-image 300ms ease; }

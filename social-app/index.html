@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=13" />
-    <link rel="stylesheet" href="/social-hub.css?v=7" />
+    <link rel="stylesheet" href="/social-hub.css?v=8" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -212,6 +212,7 @@
         <button id="hubMiniToggle" type="button" aria-label="Lecture"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button><button id="hubMiniNext" type="button" aria-label="Titre suivant"><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button><button class="hub-mini-close" id="hubMiniClose" type="button" aria-label="Masquer le mini-lecteur" title="Masquer le mini-lecteur">×</button>
         <i><span id="hubMiniProgress"></span></i>
       </section>
+      <button class="hub-social-music-button" id="hubSocialMusicButton" type="button" hidden aria-label="Ouvrir le lecteur musique" title="Ouvrir le lecteur musique"><span aria-hidden="true">♫</span></button>
 
       <section class="hub-player-screen" id="hubPlayerScreen" hidden aria-modal="true" role="dialog" aria-label="Lecteur musique">
         <div class="hub-player-background" id="hubPlayerBackground"></div><div class="hub-party-layer" aria-hidden="true"><div class="hub-disco-ball"></div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -361,6 +362,6 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=15" defer></script>
-    <script src="/social-hub.js?v=7" defer></script>
+    <script src="/social-hub.js?v=8" defer></script>
   </body>
 </html>
