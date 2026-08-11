@@ -4,7 +4,8 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const isAndroidNative = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
-  const androidAudio = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreAudio : null;
+  const nativeAudioEnabled = false;
+  const androidAudio = isAndroidNative && nativeAudioEnabled ? window.Capacitor?.Plugins?.ImmigreAudio : null;
   const productionOrigin = "https://immigreprod.pages.dev";
   const fallbackArtwork = "/assets/logos/immigre-production-logo-poster.png";
   const fallbackTracks = [
@@ -303,7 +304,7 @@
   function renderClips() {
     $("#hubClipGrid").innerHTML = clips.map((clip) => {
       const fallback = clipFallbackUrl(clip.src);
-      return `<article class="hub-clip-card"><video controls playsinline webkit-playsinline preload="metadata" poster="${escapeHtml(videoPosterUrl(clip.src))}" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}"${fallback ? ` data-fallback-src="${escapeHtml(fallback)}"` : ""}></video><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div></article>`;
+      return `<article class="hub-clip-card"><video controls playsinline webkit-playsinline preload="none" poster="${escapeHtml(videoPosterUrl(clip.src))}" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}"${fallback ? ` data-fallback-src="${escapeHtml(fallback)}"` : ""}></video><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div></article>`;
     }).join("");
     $$("#hubClipGrid video").forEach((video) => video.addEventListener("error", () => {
       if (video.dataset.fallbackUsed === "true" || !video.dataset.fallbackSrc || video.src === video.dataset.fallbackSrc) return;
@@ -737,6 +738,13 @@
 
   function showUpgrade() {
     const key = "immigre-app-merged-upgrade-v1";
+    if (isAndroidNative) {
+      localStorage.setItem(key, "1");
+      localStorage.setItem("immigre-social-intro-seen", "1");
+      $("#hubUpgrade").hidden = true;
+      document.body.classList.remove("hub-upgrade-open", "app-intro-welcome-open");
+      return;
+    }
     if (localStorage.getItem(key) === "1") return;
     localStorage.setItem("immigre-social-intro-seen", "1");
     $("#appIntroWelcome").hidden = true;

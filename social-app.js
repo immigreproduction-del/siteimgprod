@@ -43,11 +43,13 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const app = $("#socialApp");
   const userAgent = navigator.userAgent || "";
+  const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
   const platform = {
     isAndroid: /android/i.test(userAgent),
     isIos: /iphone|ipad|ipod/i.test(userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
     isIosSafari: /safari/i.test(userAgent) && !/(crios|fxios|edgios|opios)/i.test(userAgent),
-    isStandalone: Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches),
+    isNativeApp,
+    isStandalone: Boolean(isNativeApp || window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches),
   };
 
   document.documentElement.classList.toggle("app-android", platform.isAndroid);
@@ -373,7 +375,7 @@
   function showInstallGuide() {
     const guide = $("#appInstallGuide");
     if (!guide) return;
-    if (platform.isStandalone) return;
+    if (platform.isNativeApp || platform.isStandalone) return;
     const iosSafari = platform.isIos && platform.isIosSafari;
     $("#appInstallGuideAndroid").hidden = !platform.isAndroid;
     $("#appInstallGuideIos").hidden = !iosSafari;
@@ -1643,6 +1645,14 @@
 
   function initInstallPrompt() {
     const installButton = $("#appInstall");
+    if (platform.isNativeApp) {
+      installButton.hidden = true;
+      dismissInstallGuide();
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/social-app-sw.js?v=15", { scope: "/social-app/" }).catch(() => {});
+      }
+      return;
+    }
     window.addEventListener("beforeinstallprompt", (event) => {
       event.preventDefault();
       state.deferredInstallPrompt = event;
@@ -1667,7 +1677,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=14", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=15", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
