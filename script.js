@@ -568,7 +568,21 @@ function isCompactClipViewport() {
   return window.matchMedia("(max-width: 760px)").matches;
 }
 
+const directOnlyClipIds = new Set([
+  "larmee-est-en-marche_ju4a7i",
+  "skyjamesenfolie_nev0pg",
+  "bieredepression_aepzvx",
+]);
+
+function requiresOriginalClipSource(src) {
+  const value = String(src || "");
+  return [...directOnlyClipIds].some((id) => value.includes(id));
+}
+
 function clipSourceForViewport(src) {
+  if (requiresOriginalClipSource(src)) {
+    return String(src || "");
+  }
   const transformation = isCompactClipViewport()
     ? "f_mp4,vc_h264,ac_aac,fl_progressive,q_auto,w_960"
     : "f_mp4,vc_h264,ac_aac,fl_progressive,q_auto";

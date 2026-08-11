@@ -29,6 +29,11 @@
     { title: "Sky James en folie", tag: "KLIP 04", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
     { title: "Une bière de pression", tag: "KLIP 05", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
   ];
+  const directOnlyClipIds = new Set([
+    "larmee-est-en-marche_ju4a7i",
+    "skyjamesenfolie_nev0pg",
+    "bieredepression_aepzvx",
+  ]);
   const homeModuleCatalog = [
     { id: "music", label: "Titres", description: "Musique", view: "music", icon: "music", glyph: "♫" },
     { id: "social", label: "Social", description: "La kommu", view: "feed", icon: "social", glyph: "◎" },
@@ -69,6 +74,10 @@
   function assetUrl(value) { const source = String(value || ""); if (/^(?:https?:|data:|\/)/i.test(source)) return source; return `/${source.replace(/^\.\//, "")}`; }
   function compatibleVideoUrl(url) { return String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/"); }
   function videoPosterUrl(url) { return compatibleVideoUrl(url).replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto").replace(/\.mp4(?:\?.*)?$/i, ".jpg"); }
+  function clipFallbackUrl(url) {
+    const value = String(url || "");
+    return [...directOnlyClipIds].some((id) => value.includes(id)) ? "" : compatibleVideoUrl(value);
+  }
   function soundCloudPlayerUrl(url, autoPlay = true) { return `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ff6a3d&auto_play=${autoPlay}&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false`; }
   function showToast(message, tone = "") { const toast = $("#appToast"); if (!toast) return; toast.textContent = message; toast.dataset.tone = tone; toast.hidden = false; clearTimeout(showToast.timer); showToast.timer = setTimeout(() => { toast.hidden = true; }, 3000); }
 
@@ -284,7 +293,10 @@
   }
 
   function renderClips() {
-    $("#hubClipGrid").innerHTML = clips.map((clip) => `<article class="hub-clip-card"><video controls playsinline webkit-playsinline preload="metadata" poster="${escapeHtml(videoPosterUrl(clip.src))}" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}" data-fallback-src="${escapeHtml(compatibleVideoUrl(clip.src))}"></video><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div></article>`).join("");
+    $("#hubClipGrid").innerHTML = clips.map((clip) => {
+      const fallback = clipFallbackUrl(clip.src);
+      return `<article class="hub-clip-card"><video controls playsinline webkit-playsinline preload="metadata" poster="${escapeHtml(videoPosterUrl(clip.src))}" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}"${fallback ? ` data-fallback-src="${escapeHtml(fallback)}"` : ""}></video><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div></article>`;
+    }).join("");
     $$("#hubClipGrid video").forEach((video) => video.addEventListener("error", () => {
       if (video.dataset.fallbackUsed === "true" || !video.dataset.fallbackSrc || video.src === video.dataset.fallbackSrc) return;
       video.dataset.fallbackUsed = "true";

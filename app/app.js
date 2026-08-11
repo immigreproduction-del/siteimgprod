@@ -31,6 +31,11 @@ const clips = [
   { title: "Sky James en folie", tag: "Clip 04", creator: "mr_skyfalltv", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
   { title: "Une bière de pression", tag: "Clip 05", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
 ];
+const directOnlyClipIds = new Set([
+  "larmee-est-en-marche_ju4a7i",
+  "skyjamesenfolie_nev0pg",
+  "bieredepression_aepzvx",
+]);
 
 const state = {
   route: "home",
@@ -63,6 +68,10 @@ const formatPrice = (value) => String(value || "0,00 EUR");
 const trackPlayerUrl = (url) => `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ff6843&auto_play=true&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false`;
 const compatibleVideoUrl = (url) => String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/");
 const clipPosterUrl = (url) => compatibleVideoUrl(url).replace(".mp4", ".jpg").replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto");
+const clipFallbackUrl = (url) => {
+  const value = String(url || "");
+  return [...directOnlyClipIds].some((id) => value.includes(id)) ? "" : compatibleVideoUrl(value);
+};
 const assetUrl = (value) => { const source = String(value || ""); if (/^(?:https?:|data:|\/)/i.test(source)) return source; return source.startsWith("assets/") ? `../${source}` : source; };
 
 function toast(message) {
@@ -164,7 +173,10 @@ function renderAlbums() {
 }
 
 function renderClips() {
-  $("#appClipGrid").innerHTML = clips.map((clip) => `<article class="app-clip-card"><video controls playsinline webkit-playsinline preload="metadata" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}" data-fallback-src="${escapeHtml(compatibleVideoUrl(clip.src))}" poster="${clipPosterUrl(clip.src)}"></video><div class="clip-card-copy"><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div><span>${escapeHtml(clip.creator)}</span></div></article>`).join("");
+  $("#appClipGrid").innerHTML = clips.map((clip) => {
+    const fallback = clipFallbackUrl(clip.src);
+    return `<article class="app-clip-card"><video controls playsinline webkit-playsinline preload="metadata" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}"${fallback ? ` data-fallback-src="${escapeHtml(fallback)}"` : ""} poster="${clipPosterUrl(clip.src)}"></video><div class="clip-card-copy"><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div><span>${escapeHtml(clip.creator)}</span></div></article>`;
+  }).join("");
   $$("#appClipGrid video").forEach((video) => video.addEventListener("error", () => {
     if (video.dataset.fallbackUsed === "true" || !video.dataset.fallbackSrc || video.src === video.dataset.fallbackSrc) return;
     video.dataset.fallbackUsed = "true";
