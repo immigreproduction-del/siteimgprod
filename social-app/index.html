@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=19" />
-    <link rel="stylesheet" href="/social-hub.css?v=12" />
+    <link rel="stylesheet" href="/social-hub.css?v=13" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -237,11 +237,12 @@
         <div class="hub-player-background" id="hubPlayerBackground"></div><div class="hub-party-layer" aria-hidden="true"><div class="hub-disco-ball"></div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="hub-full-player" id="hubFullPlayer">
           <div class="hub-player-grabber" aria-hidden="true"></div>
-          <header><button type="button" id="hubPlayerClose" aria-label="Réduire le lecteur" title="Réduire le lecteur"><span class="hub-icon hub-icon-chevron" aria-hidden="true"></span></button><span>EN LECTURE</span><button type="button" id="hubPartyMode" aria-label="Mode soirée" aria-pressed="false"><span class="hub-icon hub-icon-party" aria-hidden="true"></span></button></header>
-          <div class="hub-player-art" id="hubPlayerArt"><img id="hubPlayerArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /></div>
-          <div class="hub-player-copy"><div class="hub-player-meta"><small id="hubPlayerAccount">Immigré Production</small><span class="hub-native-badge" id="hubNativeBadge" hidden>ANDROID AUDIO</span></div><h1 id="hubPlayerTitle">Aucun titre</h1><p id="hubPlayerStatus">Prêt à écouter</p></div>
+          <header><button type="button" id="hubPlayerClose" aria-label="Réduire le lecteur" title="Réduire le lecteur"><span class="hub-icon hub-icon-chevron" aria-hidden="true"></span></button><span class="hub-player-heading"><small>IMMIGRÉ APP</small><strong>EN LECTURE</strong></span><button type="button" id="hubPartyMode" aria-label="Mode soirée" aria-pressed="false"><span class="hub-icon hub-icon-party" aria-hidden="true"></span></button></header>
+          <div class="hub-player-art-stage"><div class="hub-player-art" id="hubPlayerArt"><img id="hubPlayerArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /></div><div class="hub-player-pulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="hub-player-copy"><div class="hub-player-meta"><small id="hubPlayerAccount">Immigré Production</small><span class="hub-apk-badge">IMMIGRÉ PLAYER</span><span class="hub-native-badge" id="hubNativeBadge" hidden>ANDROID AUDIO</span></div><h1 id="hubPlayerTitle">Aucun titre</h1><p id="hubPlayerStatus">Prêt à écouter</p></div>
           <div class="hub-player-timeline"><input id="hubPlayerSeek" type="range" min="0" max="1000" value="0" aria-label="Position dans le titre" /><div><span id="hubPlayerElapsed">0:00</span><span id="hubPlayerDuration">--:--</span></div></div>
           <div class="hub-player-controls"><button type="button" id="hubShuffle" aria-label="Lecture aléatoire" aria-pressed="false"><span class="hub-reader-glyph" aria-hidden="true"><img src="/assets/app-icons/reader-shuffle.png" alt="" /></span></button><button type="button" id="hubPrevious" aria-label="Titre précédent"><span class="hub-skip hub-skip-back" aria-hidden="true"></span></button><button class="hub-main-play" type="button" id="hubPlayerToggle" aria-label="Lire"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button><button type="button" id="hubNext" aria-label="Titre suivant"><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button><button type="button" id="hubRepeat" aria-label="Répétition" data-mode="off"><span class="hub-reader-glyph" aria-hidden="true"><img src="/assets/app-icons/reader-repeat.png" alt="" /></span></button></div>
+          <button class="hub-player-next-up" type="button" id="hubPlayerNextUp"><span><small>À SUIVRE</small><strong id="hubPlayerNextTitle">Fin de la liste</strong><em id="hubPlayerNextAccount">Immigré Production</em></span><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button>
         </div>
       </section>
 
@@ -403,6 +404,6 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=20" defer></script>
-    <script src="/social-hub.js?v=15" defer></script>
+    <script src="/social-hub.js?v=16" defer></script>
   </body>
 </html>

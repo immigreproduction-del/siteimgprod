@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "1.1.1",
+  "versionCode": 6,
+  "versionName": "1.2.0",
   "mandatory": true,
-  "apkUrl": "/assets/downloads/Immigre-App-v1.1.1.apk",
-  "legacyApkUrl": "https://tinyurl.com/26ljnc7j",
-  "message": "Correction urgente du lecteur Android et ajout des mises à jour directement depuis l’application."
+  "apkUrl": "/assets/downloads/Immigre-App-v1.2.0.apk",
+  "legacyApkUrl": "https://tinyurl.com/27cszgh9",
+  "message": "Nouveau lecteur Android Immigré Player : interface immersive, animations fluides, contrôles tactiles et aperçu du prochain titre."
 }

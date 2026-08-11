@@ -197,9 +197,14 @@ body.hub-player-open .hub-social-music-button { visibility: hidden; }
 .hub-player-grabber { width: 38px; height: 4px; margin: 2px auto 9px; border-radius: 99px; background: rgba(255,255,255,.32); }
 .hub-full-player > header { display: grid; grid-template-columns: 42px 1fr 42px; align-items: center; text-align: center; }
 .hub-full-player > header span { color: var(--app-muted); font-size: .64rem; font-weight: 900; letter-spacing: .16em; }
+.hub-player-heading { display: grid; gap: 2px; }
+.hub-player-heading small { display: none; }
+.hub-player-heading strong { font: inherit; }
 .hub-full-player > header button { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; background: rgba(255,255,255,.05); color: var(--app-text); font-size: 1.2rem; }
+.hub-player-art-stage { position: relative; }
 .hub-player-art { width: min(52dvh, calc(100vw - 52px), 470px); aspect-ratio: 1; margin: clamp(22px, 6dvh, 64px) auto 28px; overflow: hidden; border-radius: 14px; background: #111; box-shadow: 0 25px 70px rgba(0,0,0,.48); touch-action: none; user-select: none; }
 .hub-player-art img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.hub-player-pulse, .hub-apk-badge, .hub-player-next-up { display: none; }
 .hub-player-screen.is-changing .hub-player-art img { animation: hub-track-fade 420ms cubic-bezier(.2,.8,.2,1) both; }
 .hub-player-screen[data-direction="previous"].is-changing .hub-player-art img { animation-name: hub-track-fade-back; }
 @keyframes hub-track-fade { 0% { opacity: .15; transform: translateX(22px) scale(.98); } 100% { opacity: 1; transform: none; } }
@@ -379,39 +384,68 @@ html.app-ios .hub-featured-track {
   user-select: none;
 }
 
-/* APK Android uniquement : lecteur plus ample et contrôles tactiles natifs. */
-html.app-android-native body {
-  overscroll-behavior-y: none;
-  -webkit-tap-highlight-color: transparent;
+/* APK Android uniquement : interface premium, moteur web stable en dessous. */
+html.app-android-apk body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+html.app-android-apk .hub-player-screen {
+  --hub-player-drag: 0px;
+  background: #08090c;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 240ms ease, visibility 240ms ease;
 }
-html.app-android-native .hub-player-screen {
-  background: #090a0c;
+html.app-android-apk .hub-player-screen.is-visible,
+html.app-android-apk .hub-player-screen.is-dragging { opacity: 1; visibility: visible; }
+html.app-android-apk .hub-player-screen.is-closing { opacity: 0; visibility: visible; }
+html.app-android-apk .hub-player-background {
+  inset: -64px;
+  opacity: .42;
+  filter: blur(54px) saturate(1.6) contrast(1.05);
+  transform: scale(1.16);
 }
-html.app-android-native .hub-player-background {
-  inset: -56px;
-  opacity: .32;
-  filter: blur(42px) saturate(1.55);
+html.app-android-apk .hub-player-background::after {
+  background: linear-gradient(180deg, rgba(7,8,11,.36), rgba(8,9,12,.74) 48%, #08090c 92%);
 }
-html.app-android-native .hub-player-background::after {
-  background: linear-gradient(180deg, rgba(8,9,11,.48), rgba(8,9,11,.9) 72%);
+html.app-android-apk .hub-full-player {
+  width: min(100% - 34px, 600px);
+  padding: max(10px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom));
+  opacity: 1;
+  transform: translate3d(0,var(--hub-player-drag),0);
+  transform-origin: center bottom;
+  transition: transform 320ms cubic-bezier(.2,.8,.2,1), opacity 240ms ease;
 }
-html.app-android-native .hub-full-player {
-  width: min(100% - 40px, 580px);
-  padding-top: max(10px, env(safe-area-inset-top));
+html.app-android-apk .hub-player-screen:not(.is-visible):not(.is-dragging) .hub-full-player { transform: translate3d(0,28px,0) scale(.985); opacity: .72; }
+html.app-android-apk .hub-player-screen.is-dragging .hub-full-player { opacity: .94; transition: none; }
+html.app-android-apk .hub-player-grabber { width: 44px; height: 5px; margin-top: 3px; background: rgba(255,255,255,.42); }
+html.app-android-apk .hub-full-player > header { min-height: 48px; }
+html.app-android-apk .hub-full-player > header button {
+  width: 42px; height: 42px; border-color: rgba(255,255,255,.14); background: rgba(17,19,24,.46); backdrop-filter: blur(14px);
+  transition: transform 120ms ease, background-color 180ms ease;
 }
-html.app-android-native .hub-player-art {
-  width: min(57dvh, calc(100vw - 44px), 520px);
-  margin-top: clamp(18px, 4dvh, 54px);
-  border: 1px solid rgba(255,255,255,.12);
-  border-radius: 22px;
-  box-shadow: 0 34px 88px rgba(0,0,0,.58), 0 0 0 1px rgba(255,106,61,.08);
+html.app-android-apk .hub-full-player > header button:active { transform: scale(.88); background: rgba(255,255,255,.14); }
+html.app-android-apk .hub-player-heading { gap: 1px; line-height: 1; }
+html.app-android-apk .hub-player-heading small { display: block; color: var(--app-orange); font-size: .5rem; font-weight: 950; letter-spacing: .18em; }
+html.app-android-apk .hub-player-heading strong { color: #f8f6f1; font-size: .67rem; letter-spacing: .13em; }
+html.app-android-apk .hub-player-art-stage { margin: clamp(14px,3dvh,34px) 0 24px; }
+html.app-android-apk .hub-player-art {
+  position: relative;
+  width: min(50dvh, calc(100vw - 48px), 500px);
+  margin: 0 auto;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 18px;
+  box-shadow: 0 34px 90px rgba(0,0,0,.64), 0 0 0 1px rgba(255,106,61,.08);
+  transform: translate3d(var(--hub-art-drag,0),0,0);
+  transition: transform 300ms cubic-bezier(.2,.8,.2,1), box-shadow 300ms ease;
 }
-html.app-android-native .hub-player-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+html.app-android-apk .hub-player-screen.is-playing .hub-player-art { box-shadow: 0 38px 96px rgba(0,0,0,.68), 0 0 42px rgba(255,106,61,.12); }
+html.app-android-apk .hub-player-pulse {
+  position: absolute; right: max(4px,calc(50% - min(25dvh,250px))); bottom: -11px; display: flex; align-items: flex-end; gap: 3px;
+  height: 26px; padding: 6px 8px; border: 1px solid rgba(255,255,255,.13); border-radius: 9px; background: rgba(10,11,14,.86); box-shadow: 0 9px 28px rgba(0,0,0,.38);
 }
+html.app-android-apk .hub-player-pulse i { width: 3px; height: 7px; border-radius: 3px; background: var(--app-orange); transform-origin: bottom; }
+html.app-android-apk .hub-player-screen.is-playing .hub-player-pulse i { animation: hub-player-bar .8s ease-in-out infinite alternate; }
+html.app-android-apk .hub-player-pulse i:nth-child(2) { animation-delay: -.25s; } html.app-android-apk .hub-player-pulse i:nth-child(3) { animation-delay: -.55s; } html.app-android-apk .hub-player-pulse i:nth-child(4) { animation-delay: -.14s; } html.app-android-apk .hub-player-pulse i:nth-child(5) { animation-delay: -.42s; }
+@keyframes hub-player-bar { to { height: 18px; background: #74dbad; } }
+html.app-android-apk .hub-player-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hub-native-badge {
   padding: 5px 8px;
   border: 1px solid rgba(116,219,173,.32);
@@ -422,52 +456,39 @@ html.app-android-native .hub-player-meta {
   font-weight: 900;
   letter-spacing: .08em;
 }
-html.app-android-native .hub-player-copy h1 {
-  margin-top: 10px;
-  font-size: clamp(1.7rem, 6vw, 2.35rem);
+.hub-apk-badge { padding: 4px 7px; border: 1px solid rgba(255,106,61,.32); border-radius: 999px; background: rgba(255,106,61,.09); color: #ff8a66; font-size: .5rem; font-weight: 950; letter-spacing: .08em; }
+html.app-android-apk .hub-apk-badge { display: inline-flex; }
+html.app-android-apk .hub-player-copy { padding: 0 4px; }
+html.app-android-apk .hub-player-copy h1 { margin-top: 10px; font-size: clamp(1.72rem,6vw,2.4rem); letter-spacing: 0; }
+html.app-android-apk .hub-player-copy p { font-size: .72rem; }
+html.app-android-apk .hub-player-timeline { margin-top: 20px; }
+html.app-android-apk .hub-player-timeline input {
+  width: 100%; height: 26px; margin: 0; appearance: none; background: transparent; touch-action: pan-x;
 }
-html.app-android-native .hub-player-copy { padding: 0 4px; }
-html.app-android-native .hub-player-copy p { font-size: .74rem; }
-html.app-android-native .hub-player-timeline {
-  margin-top: 24px;
+html.app-android-apk .hub-player-timeline input::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg,var(--app-orange) 0 var(--hub-progress,0%),rgba(255,255,255,.18) var(--hub-progress,0%) 100%); }
+html.app-android-apk .hub-player-timeline input::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5.5px; appearance: none; border: 3px solid #f7f4ee; border-radius: 50%; background: var(--app-orange); box-shadow: 0 4px 14px rgba(0,0,0,.42); }
+html.app-android-apk .hub-player-timeline div { margin-top: 0; font-variant-numeric: tabular-nums; }
+html.app-android-apk .hub-player-controls { grid-template-columns: 46px 58px 78px 58px 46px; gap: 8px; margin-top: 14px; }
+html.app-android-apk .hub-player-controls button { width: 46px; height: 46px; transition: transform 120ms ease, background-color 180ms ease, color 180ms ease; }
+html.app-android-apk .hub-player-controls button:active { transform: scale(.84); }
+html.app-android-apk .hub-player-controls .hub-main-play { width: 76px; height: 76px; background: #f6f3ec; color: #101115; box-shadow: 0 14px 36px rgba(0,0,0,.4), 0 0 0 6px rgba(255,255,255,.06); }
+html.app-android-apk .hub-player-controls .hub-main-play:active { transform: scale(.9); }
+html.app-android-apk .hub-player-next-up {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 58px; margin-top: auto; padding: 10px 4px 4px;
+  border: 0; border-top: 1px solid rgba(255,255,255,.1); background: transparent; color: var(--app-text); text-align: left;
 }
-html.app-android-native .hub-player-timeline input {
-  height: 24px;
-  touch-action: pan-x;
-}
-html.app-android-native .hub-player-controls {
-  grid-template-columns: 44px 56px 76px 56px 44px;
-  gap: 10px;
-  margin-top: 22px;
-}
-html.app-android-native .hub-player-controls button {
-  width: 44px;
-  height: 44px;
-  transition: transform 120ms ease, background-color 180ms ease, color 180ms ease;
-}
-html.app-android-native .hub-player-controls button:active {
-  transform: scale(.88);
-}
-html.app-android-native .hub-player-controls .hub-main-play {
-  width: 74px;
-  height: 74px;
-  box-shadow: 0 12px 34px rgba(255,106,61,.32);
-}
-html.app-android-native .hub-mini-player {
-  z-index: 38;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  min-height: 68px;
-  border-color: rgba(255,255,255,.14);
-  border-radius: 15px;
-  background: rgba(20,22,26,.97);
-  box-shadow: 0 18px 54px rgba(0,0,0,.54);
-}
-html.app-android-native .hub-mini-open img {
-  width: 49px;
-  height: 49px;
-  border-radius: 10px;
-}
-html.app-android-native .hub-player-screen.is-buffering .hub-player-art::after {
+html.app-android-apk .hub-player-next-up > span:first-child { display: grid; min-width: 0; gap: 2px; }
+html.app-android-apk .hub-player-next-up small { color: var(--app-orange); font-size: .5rem; font-weight: 950; letter-spacing: .12em; }
+html.app-android-apk .hub-player-next-up strong, html.app-android-apk .hub-player-next-up em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.app-android-apk .hub-player-next-up strong { font-size: .72rem; }
+html.app-android-apk .hub-player-next-up em { color: var(--app-muted); font-size: .58rem; font-style: normal; }
+html.app-android-apk .hub-player-next-up > .hub-skip { flex: 0 0 auto; margin-right: 7px; color: var(--app-muted); transform: scale(.72); }
+html.app-android-apk .hub-player-next-up:disabled { opacity: .45; }
+html.app-android-apk .hub-mini-player { z-index: 38; bottom: calc(80px + env(safe-area-inset-bottom)); min-height: 70px; border-color: rgba(255,255,255,.15); border-radius: 16px; background: rgba(17,19,23,.96); box-shadow: 0 18px 58px rgba(0,0,0,.58); }
+html.app-android-apk .hub-mini-open img { width: 50px; height: 50px; border-radius: 11px; }
+html.app-android-apk .hub-mini-player.is-playing .hub-mini-art img { animation: hub-mini-cover 3.2s ease-in-out infinite alternate; }
+@keyframes hub-mini-cover { to { transform: scale(1.045); } }
+html.app-android-apk .hub-player-screen.is-buffering .hub-player-art::after {
   position: absolute;
   inset: 50% auto auto 50%;
   width: 38px;
@@ -479,25 +500,16 @@ html.app-android-native .hub-player-screen.is-buffering .hub-player-art::after {
   transform: translate(-50%,-50%);
   animation: hub-native-spin .8s linear infinite;
 }
-html.app-android-native .hub-player-art {
-  position: relative;
-}
 @keyframes hub-native-spin {
   to { transform: translate(-50%,-50%) rotate(360deg); }
 }
 
 @media (max-height: 720px) and (max-width: 620px) {
-  html.app-android-native .hub-player-art {
-    width: min(42dvh, calc(100vw - 76px), 320px);
-    margin-top: 10px;
-    margin-bottom: 14px;
-  }
-  html.app-android-native .hub-player-timeline,
-  html.app-android-native .hub-player-controls {
-    margin-top: 11px;
-  }
-  html.app-android-native .hub-player-controls .hub-main-play {
-    width: 62px;
-    height: 62px;
-  }
+  html.app-android-apk .hub-player-art-stage { margin-top: 6px; margin-bottom: 13px; }
+  html.app-android-apk .hub-player-art { width: min(39dvh,calc(100vw - 86px),300px); }
+  html.app-android-apk .hub-player-copy h1 { margin: 5px 0 3px; font-size: 1.45rem; }
+  html.app-android-apk .hub-player-timeline, html.app-android-apk .hub-player-controls { margin-top: 8px; }
+  html.app-android-apk .hub-player-controls .hub-main-play { width: 62px; height: 62px; }
+  html.app-android-apk .hub-player-controls { grid-template-columns: 42px 52px 64px 52px 42px; }
+  html.app-android-apk .hub-player-next-up { min-height: 46px; padding-top: 6px; }
 }
