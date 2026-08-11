@@ -30,7 +30,7 @@
     </script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=18" />
+    <link rel="stylesheet" href="/social-app.css?v=19" />
     <link rel="stylesheet" href="/social-hub.css?v=9" />
   </head>
   <body>
@@ -128,9 +128,13 @@
         </section>
 
         <section class="app-view" id="appNotificationsView" data-app-screen="notifications">
-          <div class="app-view-heading">
-            <div><p class="app-kicker">Ton activité</p><h1>Notifications</h1></div>
-            <button class="app-text-button" type="button" id="appReadNotifications">Tout lire</button>
+          <div class="app-screen-heading app-notification-heading">
+            <div><h1>Notifications</h1><p>Ce qui se passe autour de tes publications.</p></div>
+            <button class="app-icon-button app-read-all-button" type="button" id="appReadNotifications" aria-label="Tout marquer comme lu" title="Tout marquer comme lu">✓</button>
+          </div>
+          <div class="app-notification-filters" role="tablist" aria-label="Filtrer les notifications">
+            <button class="is-active" type="button" role="tab" aria-selected="true" data-notification-filter="all">Toutes <span id="appNotificationTotal">0</span></button>
+            <button type="button" role="tab" aria-selected="false" data-notification-filter="unread">Non lues <span id="appNotificationUnread">0</span></button>
           </div>
           <div class="app-notification-list" id="appNotificationList"></div>
         </section>
@@ -146,12 +150,12 @@
         </section>
 
         <section class="app-view" id="appProfileView" data-app-screen="profile">
-          <div class="app-view-heading">
-            <div><p class="app-kicker">Espace personnel</p><h1>Profil</h1></div>
-            <button class="app-icon-button" type="button" id="appProfileRefresh" aria-label="Actualiser le profil">↻</button>
+          <div class="app-screen-heading app-profile-heading">
+            <div><h1>Profil</h1></div>
+            <button class="app-icon-button" type="button" id="appProfileRefresh" aria-label="Actualiser le profil" title="Actualiser">↻</button>
           </div>
           <div class="app-profile" id="appProfile"></div>
-          <form class="app-profile-edit" id="appProfileEditForm" hidden>
+          <form class="app-sheet app-profile-edit" id="appProfileEditForm" hidden>
             <div class="app-sheet-heading"><div><p class="app-kicker">Ton profil</p><h2>Modifier</h2></div><button class="app-icon-button" type="button" id="appProfileEditClose" aria-label="Fermer">×</button></div>
             <label>Nom affiché<input id="appProfileDisplayName" type="text" maxlength="40" required /></label>
             <label>Bio<textarea id="appProfileBio" maxlength="240" rows="3" placeholder="Quelques mots sur toi..."></textarea></label>
@@ -386,7 +390,7 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=17" defer></script>
+    <script src="/social-app.js?v=18" defer></script>
     <script src="/social-hub.js?v=8" defer></script>
   </body>
 </html>

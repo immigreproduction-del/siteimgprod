@@ -34,6 +34,9 @@
     pullDistance: 0,
     pullRefreshing: false,
     viewScroll: Object.create(null),
+    notificationFilter: "all",
+    profileTab: "posts",
+    profilePayload: null,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -973,6 +976,7 @@
     $("#appComposeSheet").hidden = true;
     $("#appAuthSheet").hidden = true;
     $("#appDeleteConfirm").hidden = true;
+    $("#appProfileEditForm").hidden = true;
     document.body.classList.remove("app-sheet-open");
   }
 
@@ -1101,6 +1105,14 @@
     const badge = $("#appNotificationBadge");
     badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
     badge.hidden = !state.unreadCount;
+    $("#appNotificationTotal").textContent = String(state.notifications.length);
+    $("#appNotificationUnread").textContent = String(state.unreadCount);
+    $("#appReadNotifications").disabled = !state.unreadCount;
+    $$('[data-notification-filter]').forEach((button) => {
+      const active = button.dataset.notificationFilter === state.notificationFilter;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
     const list = $("#appNotificationList");
     if (!state.user) {
       list.innerHTML = `<div class="app-empty"><strong>Konnecte-toi pour voir tes alertes.</strong><button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button></div>`;
@@ -1110,11 +1122,61 @@
       list.innerHTML = `<div class="app-empty"><strong>Rien de nouveau.</strong><span>Les likes, réponses, repartages et mentions apparaîtront ici.</span></div>`;
       return;
     }
-    list.innerHTML = state.notifications.map((notification) => {
-      const text = notification.type === "like" ? "a aimé ton post" : notification.type === "repost" ? "a repartagé ton post" : notification.type === "comment-reply" ? "a répondu à ton commentaire" : notification.type === "comment" ? "a répondu à ton post" : notification.type === "comment-reaction-keur" ? "a réagi keur keur à ton commentaire" : notification.type === "comment-reaction-ouinouin" ? "a réagi ouin ouin à ton commentaire" : notification.type.startsWith("reaction-") ? `a réagi ${notification.type.endsWith("keur") ? "avec keur" : "avec ouin ouin"}` : "t'a mentionné";
-      const preview = notification.preview || notification.postBody || "";
-      return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<span><strong>${escapeHtml(notification.actorDisplayName)} ${escapeHtml(text)}</strong>${preview ? `<em class="app-notification-preview">“${escapeHtml(preview.slice(0, 120))}${preview.length > 120 ? "…" : "”"}</em>` : ""}<small>@${escapeHtml(notification.actorUsername)} · ${escapeHtml(shortDate(notification.createdAt))}</small></span></button>`;
-    }).join("");
+    const visible = state.notificationFilter === "unread"
+      ? state.notifications.filter((notification) => !notification.readAt)
+      : state.notifications;
+    if (!visible.length) {
+      list.innerHTML = `<div class="app-empty app-notification-empty"><strong>Tout est lu.</strong><span>Aucune notification ne t'attend.</span></div>`;
+      return;
+    }
+    const groups = new Map();
+    visible.forEach((notification) => {
+      const label = notificationGroupLabel(notification.createdAt);
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(notification);
+    });
+    list.innerHTML = [...groups.entries()].map(([label, notifications]) => `
+      <section class="app-notification-group">
+        <h2>${escapeHtml(label)}</h2>
+        <div>${notifications.map(notificationMarkup).join("")}</div>
+      </section>`).join("");
+  }
+
+  function notificationGroupLabel(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "Plus tôt";
+    const today = new Date();
+    const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const startDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const days = Math.floor((startToday - startDate) / 86_400_000);
+    if (days <= 0) return "Aujourd'hui";
+    if (days === 1) return "Hier";
+    if (days < 7) return "Cette semaine";
+    return "Plus tôt";
+  }
+
+  function notificationPresentation(type = "") {
+    type = String(type || "");
+    if (type === "repost") return { text: "a repartagé ton post", icon: "↻", tone: "repost" };
+    if (type === "comment-reply") return { text: "a répondu à ton commentaire", icon: "↩", tone: "comment" };
+    if (type === "comment") return { text: "a commenté ton post", icon: "💬", tone: "comment" };
+    if (type === "comment-reaction-keur") return { text: "a réagi à ton commentaire", image: "/assets/daily-vote/keur-keur.png", tone: "keur" };
+    if (type === "comment-reaction-ouinouin") return { text: "a réagi à ton commentaire", image: "/assets/daily-vote/ouin-ouin.jpg", tone: "ouin" };
+    if (type.startsWith("reaction-")) {
+      const keur = type.endsWith("keur");
+      return { text: "a réagi à ton post", image: keur ? "/assets/daily-vote/keur-keur.png" : "/assets/daily-vote/ouin-ouin.jpg", tone: keur ? "keur" : "ouin" };
+    }
+    if (type === "like") return { text: "a aimé ton post", icon: "♥", tone: "like" };
+    return { text: "t'a mentionné dans un post", icon: "@", tone: "mention" };
+  }
+
+  function notificationMarkup(notification) {
+    const presentation = notificationPresentation(notification.type);
+    const preview = String(notification.preview || notification.postBody || "").trim();
+    const icon = presentation.image
+      ? `<img src="${presentation.image}" alt="" />`
+      : `<span aria-hidden="true">${presentation.icon}</span>`;
+    return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}"><span class="app-notification-avatar">${avatarMarkup(notification.actorAvatarUrl, notification.actorUsername)}<i class="is-${presentation.tone}">${icon}</i></span><span class="app-notification-copy"><span><strong>${escapeHtml(notification.actorDisplayName || notification.actorUsername)}</strong> ${escapeHtml(presentation.text)}</span>${preview ? `<em class="app-notification-preview">${escapeHtml(preview.slice(0, 150))}${preview.length > 150 ? "…" : ""}</em>` : ""}<small>${escapeHtml(shortDate(notification.createdAt))}</small></span>${notification.readAt ? "" : `<b class="app-notification-dot" aria-label="Non lue"></b>`}</button>`;
   }
 
   async function markNotificationsRead(id = "") {
@@ -1181,6 +1243,7 @@
     const targetId = String(userId || state.profileId || (!username && !state.profileUsername ? state.user?.id : "") || "").trim();
     const targetUsername = String(username || state.profileUsername || "").trim();
     if (!targetId && !targetUsername) {
+      state.profilePayload = null;
       profileView.innerHTML = `<div class="app-empty"><strong>Ton espace personnel</strong><span>Konnecte-toi pour voir ton profil.</span><button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button></div>`;
       return;
     }
@@ -1191,17 +1254,65 @@
       const playlists = Array.isArray(data.playlists) ? data.playlists : [];
       const profilePosts = Array.isArray(data.posts) ? data.posts : [];
       const ownProfile = state.user?.id === profile.id;
-      profileView.innerHTML = `<div class="app-profile-cover"></div><div class="app-profile-main">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}<h2>${escapeHtml(profile.displayName || profile.username)}</h2><p class="app-profile-handle">@${escapeHtml(profile.username)}</p>${profile.bio ? `<p class="app-profile-bio">${escapeHtml(profile.bio)}</p>` : ""}<p class="app-profile-member">Membre depuis ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(new Date(profile.createdAt)))}</p>${ownProfile ? `<button class="app-button app-button-small app-profile-edit-button" type="button" id="appProfileEditButton">Modifier le profil</button>` : ""}<div class="app-profile-stats"><div><strong>${playlists.length}</strong><span>playlists</span></div><div><strong>${profilePosts.length}</strong><span>posts visibles</span></div></div><p class="app-profile-activity">${escapeHtml(profileActivityLabel(profile, ownProfile))}</p>${playlists.length ? `<div class="app-profile-playlists"><h3>Playlists publiques</h3>${playlists.map((playlist) => `<div><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titres</small></div>`).join("")}</div>` : ""}</div>`;
-      if (ownProfile) void loadCommunityDashboard();
-      if (profilePosts.length) {
-        const postsSection = document.createElement("section");
-        postsSection.className = "app-profile-posts";
-        postsSection.innerHTML = `<h3>Posts</h3><div>${profilePosts.map(renderPost).join("")}</div>`;
-        profileView.querySelector(".app-profile-main")?.append(postsSection);
-      }
+      if (state.profilePayload?.profile?.id !== profile.id) state.profileTab = "posts";
+      state.profilePayload = { profile, playlists, posts: profilePosts, ownProfile };
+      renderProfileView();
     } catch (error) {
+      state.profilePayload = null;
       profileView.innerHTML = `<div class="app-empty"><strong>Profil introuvable.</strong><span>${escapeHtml(error.message)}</span></div>`;
     }
+  }
+
+  function renderProfileView() {
+    const payload = state.profilePayload;
+    const profileView = $("#appProfile");
+    if (!payload || !profileView) return;
+    const { profile, playlists, posts, ownProfile } = payload;
+    const activity = profileActivityLabel(profile, ownProfile);
+    const online = activity.startsWith("Actif maintenant");
+    const memberDate = new Date(profile.createdAt);
+    const memberLabel = Number.isFinite(memberDate.getTime())
+      ? new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(memberDate)
+      : "date inconnue";
+    const tabs = [
+      { id: "posts", label: "Posts", count: posts.length },
+      { id: "playlists", label: "Playlists", count: playlists.length },
+      { id: "about", label: "Infos", count: "" },
+    ];
+    const panel = state.profileTab === "playlists"
+      ? profilePlaylistsMarkup(playlists)
+      : state.profileTab === "about"
+        ? profileAboutMarkup(profile, activity, memberLabel)
+        : profilePostsMarkup(posts);
+    profileView.innerHTML = `
+      <section class="app-profile-summary">
+        <div class="app-profile-identity">
+          <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
+          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small><em class="${online ? "is-online" : ""}">${online ? "Actif maintenant" : "Hors ligne"}</em></span>
+          ${ownProfile ? `<button class="app-profile-edit-button" type="button" id="appProfileEditButton"><span aria-hidden="true">✎</span> Modifier</button>` : ""}
+        </div>
+        <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>
+      </section>
+      <nav class="app-profile-tabs" aria-label="Contenu du profil">${tabs.map((tab) => `<button class="${state.profileTab === tab.id ? "is-active" : ""}" type="button" data-profile-tab="${tab.id}" aria-pressed="${state.profileTab === tab.id}">${tab.label}${tab.count === "" ? "" : `<span>${tab.count}</span>`}</button>`).join("")}</nav>
+      <section class="app-profile-panel" data-profile-panel="${state.profileTab}">${panel}</section>`;
+  }
+
+  function profilePostsMarkup(posts) {
+    return posts.length
+      ? `<div class="app-profile-feed">${posts.map(renderPost).join("")}</div>`
+      : `<div class="app-profile-panel-empty"><span aria-hidden="true">◎</span><strong>Aucun post</strong><small>Les publications apparaîtront ici.</small></div>`;
+  }
+
+  function profilePlaylistsMarkup(playlists) {
+    if (!playlists.length) return `<div class="app-profile-panel-empty"><span aria-hidden="true">♫</span><strong>Aucune playlist</strong><small>Les playlists publiques apparaîtront ici.</small></div>`;
+    return `<div class="app-profile-playlist-list">${playlists.map((playlist) => {
+      const cover = playlist.coverUrl || "/assets/logos/immigre-production-logo.png";
+      return `<article><img src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async" /><span><strong>${escapeHtml(playlist.name)}</strong><small>${playlist.trackIds?.length || 0} titre${playlist.trackIds?.length === 1 ? "" : "s"}</small></span></article>`;
+    }).join("")}</div>`;
+  }
+
+  function profileAboutMarkup(profile, activity, memberLabel) {
+    return `<div class="app-profile-about">${profile.bio ? `<p>${escapeHtml(profile.bio)}</p>` : `<p class="is-empty">Aucune bio pour le moment.</p>`}<dl><div><dt>Pseudo</dt><dd>@${escapeHtml(profile.username)}</dd></div><div><dt>Membre depuis</dt><dd>${escapeHtml(memberLabel)}</dd></div><div><dt>Activité</dt><dd>${escapeHtml(activity)}</dd></div></dl></div>`;
   }
 
   function openProfileEditor() {
@@ -1212,12 +1323,13 @@
     state.profileAvatarData = state.user.avatarUrl || "";
     $("#appProfileEditPreview").innerHTML = state.profileAvatarData ? `<img src="${escapeHtml(state.profileAvatarData)}" alt="Aperçu de l'avatar" />` : "";
     setStatus("#appProfileEditStatus", "");
-    form.hidden = false;
-    form.scrollIntoView({ behavior: "smooth", block: "center" });
+    openSheet(form);
   }
 
   function closeProfileEditor() {
     $("#appProfileEditForm").hidden = true;
+    $("#appSheetBackdrop").hidden = true;
+    document.body.classList.remove("app-sheet-open");
     state.profileAvatarData = "";
   }
 
@@ -1704,6 +1816,18 @@
       }
       const mention = event.target.closest("[data-mention-username]");
       if (mention) return insertMention(mention.dataset.mentionUsername);
+      const notificationFilter = event.target.closest("[data-notification-filter]");
+      if (notificationFilter) {
+        state.notificationFilter = notificationFilter.dataset.notificationFilter === "unread" ? "unread" : "all";
+        renderNotifications();
+        return;
+      }
+      const profileTab = event.target.closest("[data-profile-tab]");
+      if (profileTab) {
+        state.profileTab = ["posts", "playlists", "about"].includes(profileTab.dataset.profileTab) ? profileTab.dataset.profileTab : "posts";
+        renderProfileView();
+        return;
+      }
       const editProfile = event.target.closest("#appProfileEditButton");
       if (editProfile) return openProfileEditor();
       const removeMedia = event.target.closest("#appRemoveMedia");
