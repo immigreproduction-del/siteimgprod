@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://w.soundcloud.com" />
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=2" />
+    <link rel="stylesheet" href="styles.css?v=3" />
   </head>
   <body>
     <header class="site-header">
@@ -32,7 +32,7 @@
       <nav class="main-nav" aria-label="Navigation principale">
         <button class="nav-link active" type="button" data-page="home">Accueil</button>
         <button class="nav-link" type="button" data-page="music">Musique</button>
-        <button class="nav-link" type="button" data-page="social">Kommu</button>
+        <button class="nav-link" type="button" data-page="social">Social</button>
         <button class="nav-link" type="button" data-page="clips">Klips</button>
         <button class="nav-link" type="button" data-page="game">Mini-jeu</button>
         <button class="nav-link" type="button" data-page="store">Store</button>
@@ -294,25 +294,31 @@
             <aside class="social-sidebar" aria-label="Navigation Social">
               <button class="social-sidebar-brand" type="button" data-page="home" aria-label="Retour à l'accueil">
                 <img src="assets/logos/immigre-production-logo.png" alt="" />
-                <span>IP</span>
+                <span class="social-sidebar-brand-copy"><strong>Immigré</strong><small>Social</small></span>
               </button>
               <nav class="social-sidebar-nav">
-                <button type="button" data-page="home"><span aria-hidden="true">🏠</span><strong>Accueil</strong></button>
-                <button type="button" class="is-current" data-page="social"><span aria-hidden="true">🔎</span><strong>Explorer</strong></button>
-                <button type="button" id="socialSidebarNotifications"><span aria-hidden="true">🔔</span><strong>Notifications</strong><b id="socialSidebarBadge" hidden>0</b></button>
-                <button type="button" data-community-view-own-profile><span aria-hidden="true">👤</span><strong>Profil</strong></button>
+                <button type="button" data-page="home"><span class="social-nav-glyph" aria-hidden="true">⌂</span><strong>Accueil</strong></button>
+                <button type="button" class="is-current" data-page="social"><span class="social-nav-glyph social-nav-feed" aria-hidden="true"></span><strong>Fil social</strong></button>
+                <button type="button" id="socialSidebarNotifications"><span class="social-sidebar-bell" aria-hidden="true"></span><strong>Notifications</strong><b id="socialSidebarBadge" hidden>0</b></button>
+                <button type="button" data-community-view-own-profile><span class="social-nav-glyph social-nav-profile" aria-hidden="true"></span><strong>Profil</strong></button>
               </nav>
-              <button class="social-sidebar-post" type="button" id="socialSidebarCompose">✍️ Poster</button>
+              <button class="social-sidebar-post" type="button" id="socialSidebarCompose"><span aria-hidden="true">＋</span><strong>Publier</strong></button>
             </aside>
 
             <div class="social-main-column">
           <div class="social-topbar">
-            <strong>Social</strong>
-            <span>Le fil de la kommu</span>
+            <div class="social-topbar-title">
+              <span class="social-live-mark" aria-hidden="true"></span>
+              <div>
+                <strong>Social</strong>
+                <span>Le fil d'Immigré Production</span>
+              </div>
+            </div>
             <div class="social-topbar-actions">
+              <button class="icon-button" type="button" id="socialThemeToggle" aria-label="Changer le thème" title="Changer le thème">◐</button>
               <button class="social-notifications-button" type="button" id="socialNotificationsButton" aria-label="Ouvrir les notifications" aria-expanded="false">
                 <span class="social-notifications-icon" aria-hidden="true"></span>
-                <span>Nouvelles notifications</span>
+                <span class="social-notifications-label">Notifications</span>
                 <b id="socialNotificationsBadge" hidden>0</b>
               </button>
               <button class="icon-button" type="button" id="socialRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
@@ -355,7 +361,7 @@
               <div class="social-composer-heading">
                 <div>
                   <p class="eyebrow">Nouveau post</p>
-                  <h2>Quoi de neuf dans la kommu&nbsp;?</h2>
+                  <h2>Quoi de neuf&nbsp;?</h2>
                 </div>
                 <span id="socialComposerCount">0 / 700</span>
               </div>
@@ -409,6 +415,7 @@
           <section class="social-feed-panel">
             <div class="social-feed-heading">
               <div>
+                <span class="social-feed-kicker">Fil public</span>
                 <h2>Pour toi</h2>
               </div>
               <div class="social-feed-controls">
@@ -425,15 +432,15 @@
 
             <aside class="social-right-sidebar" aria-label="À découvrir">
               <section class="social-side-card">
-                <h3>À découvrir</h3>
+                <h3>Explorer</h3>
                 <button type="button" data-page="music"><span>♫</span><strong>Les dernières sorties</strong><small>Le catalogue Immigré Production</small></button>
-                <button type="button" data-page="clips"><span>▣</span><strong>Les klips</strong><small>Les vidéos de la kommu</small></button>
+                <button type="button" data-page="clips"><span>▣</span><strong>Les klips</strong><small>Les vidéos du collectif</small></button>
                 <button type="button" data-page="game"><span>✦</span><strong>Mini-jeu</strong><small>Quelques secondes de chaos</small></button>
               </section>
               <section class="social-side-card social-side-note">
-                <span class="eyebrow">Immigré Production</span>
-                <p>Le fil public de la kommu.</p>
-                <small>Posts, réactions, playlists et musique au même endroit.</small>
+                <span class="eyebrow">Immigré Social</span>
+                <p>Le coin vivant du collectif.</p>
+                <small>Publications, réactions, sondages et musique au même endroit.</small>
               </section>
             </aside>
           </div>
@@ -1364,7 +1371,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=3"></script>
+    <script src="script.js?v=4"></script>
   </body>
 </html>
 

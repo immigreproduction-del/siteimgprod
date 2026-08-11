@@ -353,6 +353,7 @@ const socialNotificationsClose = document.querySelector("#socialNotificationsClo
 const socialSidebarNotifications = document.querySelector("#socialSidebarNotifications");
 const socialSidebarBadge = document.querySelector("#socialSidebarBadge");
 const socialSidebarCompose = document.querySelector("#socialSidebarCompose");
+const socialThemeToggle = document.querySelector("#socialThemeToggle");
 const socialNotificationToast = document.querySelector("#socialNotificationToast");
 const socialNotificationToastOpen = document.querySelector("#socialNotificationToastOpen");
 const socialNotificationToastClose = document.querySelector("#socialNotificationToastClose");
@@ -2052,7 +2053,7 @@ function socialPostMarkup(post) {
   const ownPost = communityUser?.id === post.authorId;
   const authorName = source.displayName || source.author;
   const repostLabel = post.isRepost
-    ? `<p class="social-repost-label">🔁 ${escapeHtml(post.displayName || post.author)} a retweeté</p>`
+    ? `<p class="social-repost-label"><span aria-hidden="true">↻</span> ${escapeHtml(post.displayName || post.author)} a retweeté</p>`
     : "";
   const comments = sourceComments.length
     ? socialCommentThreadMarkup(sourceComments, sourceId)
@@ -2084,12 +2085,12 @@ function socialPostMarkup(post) {
       ${socialSharedTrackMarkup(source.sharedTrackId)}
       ${socialPollMarkup(source)}
       <div class="social-post-actions" aria-label="Actions du post">
-        <button class="social-post-action social-action-repost ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}">🔁 <span>${sourceRepostCount}</span></button>
+        <button class="social-post-action social-action-repost ${source.reposted ? "is-active" : ""}" type="button" data-social-repost="${escapeHtml(sourceId)}" aria-label="${source.reposted ? "Annuler le retweet" : "Retweeter"}"><b aria-hidden="true">↻</b><span>${sourceRepostCount}</span></button>
         <button class="social-post-action social-reaction-keur ${source.reaction === "keur" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" loading="lazy" /><span>${Number(source.reactionKeurCount || 0)}</span></button>
         <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" loading="lazy" /><span>${Number(source.reactionOuinouinCount || 0)}</span></button>
-        <button class="social-post-action social-action-comments" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires">💬 <span>${sourceComments.length}</span></button>
-        <button class="social-post-action social-action-bookmark social-bookmark ${source.bookmarked ? "is-active" : ""}" type="button" data-social-bookmark="${escapeHtml(sourceId)}" aria-label="${source.bookmarked ? "Retirer des favoris" : "Ajouter aux favoris"}">${source.bookmarked ? "🔖" : "🏷️"}</button>
-        ${communityUser?.id === post.authorId ? `<button class="social-post-action social-action-pin ${post.pinned ? "is-active" : ""}" type="button" data-social-pin="${escapeHtml(post.id)}" aria-label="${post.pinned ? "Désépingler le post" : "Épingler sur le profil"}">${post.pinned ? "📌" : "📍"}</button>` : ""}
+        <button class="social-post-action social-action-comments" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires"><b aria-hidden="true">◯</b><span>${sourceComments.length}</span></button>
+        <button class="social-post-action social-action-bookmark social-bookmark ${source.bookmarked ? "is-active" : ""}" type="button" data-social-bookmark="${escapeHtml(sourceId)}" aria-label="${source.bookmarked ? "Retirer des favoris" : "Ajouter aux favoris"}"><b aria-hidden="true">${source.bookmarked ? "★" : "☆"}</b></button>
+        ${communityUser?.id === post.authorId ? `<button class="social-post-action social-action-pin ${post.pinned ? "is-active" : ""}" type="button" data-social-pin="${escapeHtml(post.id)}" aria-label="${post.pinned ? "Désépingler le post" : "Épingler sur le profil"}"><b aria-hidden="true">${post.pinned ? "◆" : "◇"}</b></button>` : ""}
       </div>
       <details class="social-comments">
         <summary>Commentaires</summary>
@@ -2123,7 +2124,7 @@ function renderSocialFeed() {
   });
   socialFeed.innerHTML = visiblePosts.length
     ? visiblePosts.map(socialPostMarkup).join("")
-    : `<div class="social-empty-state"><strong>${socialFavoritesOnly ? "Aucun favori pour le moment." : query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${socialFavoritesOnly ? "Ajoute des posts à tes favoris pour les retrouver ici." : query ? "Essaie un autre pseudo ou mot-clé." : "Publie le premier message de la kommu."}</span></div>`;
+    : `<div class="social-empty-state"><strong>${socialFavoritesOnly ? "Aucun favori pour le moment." : query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${socialFavoritesOnly ? "Ajoute des posts à tes favoris pour les retrouver ici." : query ? "Essaie un autre pseudo ou mot-clé." : "Publie le premier message du fil."}</span></div>`;
 }
 
 function replaceSocialPostInDom(postId, posts, action = "", commentId = "") {
@@ -2324,7 +2325,7 @@ function renderSocialNotifications() {
           ${(notification.preview || notification.postBody) ? `<em>“${escapeHtml((notification.preview || notification.postBody).slice(0, 120))}${(notification.preview || notification.postBody).length > 120 ? "…" : "”"}</em>` : ""}
         </button>
       `).join("")
-    : `<div class="social-notifications-empty"><strong>Tout est calme.</strong><span>Les interactions de la kommu apparaitront ici.</span></div>`;
+    : `<div class="social-notifications-empty"><strong>Tout est calme.</strong><span>Les interactions du fil social apparaîtront ici.</span></div>`;
 }
 
 async function loadSocialNotifications({ notify = false } = {}) {
@@ -5794,6 +5795,8 @@ socialPostBody?.addEventListener("input", () => {
   }
   scheduleSocialMentionSuggestions();
 });
+
+socialThemeToggle?.addEventListener("click", () => themeToggle.click());
 socialPostBody?.addEventListener("keydown", handleSocialMentionKeydown);
 socialPostBody?.addEventListener("blur", () => window.setTimeout(closeSocialMentionMenu, 160));
 socialMediaUpload?.addEventListener("click", openSocialMediaUpload);
