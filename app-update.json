@@ -4,5 +4,13 @@
   "mandatory": true,
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.5.apk",
   "legacyApkUrl": "https://tinyurl.com/29ueotmb",
-  "message": "Correctif 1.2.5 : lecteur Android stabilisé et commandes multimédias sur l’écran verrouillé sans crash."
+  "message": "Correctif 1.2.5 : lecteur Android stabilisé et commandes multimédias sur l’écran verrouillé sans crash.",
+  "contentVersion": "2026.08.11.1",
+  "contentTitle": "Les mises à jour deviennent plus simples",
+  "contentMessage": "Cette mise à jour est déjà appliquée. Aucune réinstallation n’est nécessaire.",
+  "contentNotes": [
+    "Les nouveautés ordinaires arrivent désormais automatiquement dans l’application.",
+    "La fenêtre de mise à jour reste présente pour expliquer les changements.",
+    "L’installateur APK ne sera utilisé que pour une modification Android indispensable."
+  ]
 }

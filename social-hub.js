@@ -982,22 +982,32 @@
     fullPlayer.addEventListener("pointercancel", reset);
   }
 
-  function showUpgrade() {
-    const key = "immigre-app-merged-upgrade-v1";
-    if (isAndroidNative) {
-      localStorage.setItem(key, "1");
-      localStorage.setItem("immigre-social-intro-seen", "1");
-      $("#hubUpgrade").hidden = true;
-      document.body.classList.remove("hub-upgrade-open", "app-intro-welcome-open");
-      return;
-    }
+  function showContentUpdate(config) {
+    if (!isAppPlayer || !config?.contentVersion) return;
+    const version = String(config.contentVersion);
+    const key = `immigre-app-content-update-${version}`;
     if (localStorage.getItem(key) === "1") return;
     localStorage.setItem("immigre-social-intro-seen", "1");
     $("#appIntroWelcome").hidden = true;
+    $("#hubUpgradeVersion").textContent = `MISE À JOUR ${version}`;
+    $("#hubUpgradeTitle").textContent = config.contentTitle || "Immigré App évolue";
+    $("#hubUpgradeMessage").textContent = config.contentMessage || "Les nouveautés sont déjà installées.";
+    const notes = Array.isArray(config.contentNotes) ? config.contentNotes.filter(Boolean) : [];
+    const noteList = $("#hubUpgradeNotes");
+    noteList.replaceChildren(...notes.map((note) => {
+      const item = document.createElement("li");
+      item.textContent = String(note);
+      return item;
+    }));
     document.body.classList.remove("app-intro-welcome-open");
     document.body.classList.add("hub-upgrade-open");
     $("#hubUpgrade").hidden = false;
-    $("#hubUpgradeClose").addEventListener("click", () => { localStorage.setItem(key, "1"); $("#hubUpgrade").hidden = true; document.body.classList.remove("hub-upgrade-open"); socialView("home"); }, { once: true });
+    $("#hubUpgradeClose").onclick = () => {
+      localStorage.setItem(key, "1");
+      $("#hubUpgrade").hidden = true;
+      document.body.classList.remove("hub-upgrade-open");
+      socialView("home");
+    };
   }
 
   async function currentAndroidVersionCode() {
@@ -1074,21 +1084,30 @@
     button.textContent = "Relancer le téléchargement";
   }
 
-  async function checkAndroidUpdate() {
-    if (!isAndroidNative && !androidUpdatePreview) return;
+  let appUpdateCheckAt = 0;
+  async function checkAppUpdates(force = false) {
+    if (!isAppPlayer && !androidUpdatePreview) return;
+    const now = Date.now();
+    if (!force && now - appUpdateCheckAt < 60_000) return;
+    appUpdateCheckAt = now;
     try {
       const response = await fetch(`/app-update.json?t=${Date.now()}`, { cache: "no-store" });
       if (!response.ok) return;
       const config = await response.json();
-      const currentCode = await currentAndroidVersionCode();
-      if (!Number(config.versionCode) || Number(config.versionCode) <= currentCode) return;
-      config.currentVersionCode = currentCode;
-      const modal = $("#hubNativeUpdate");
-      $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
-      $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";
-      $("#hubNativeUpdateInstall").addEventListener("click", () => installAndroidUpdate(config));
-      modal.hidden = false;
-      document.body.classList.add("hub-native-update-open");
+      if (isAndroidNative || androidUpdatePreview) {
+        const currentCode = await currentAndroidVersionCode();
+        if (Number(config.versionCode) > currentCode) {
+          config.currentVersionCode = currentCode;
+          const modal = $("#hubNativeUpdate");
+          $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
+          $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";
+          $("#hubNativeUpdateInstall").onclick = () => installAndroidUpdate(config);
+          modal.hidden = false;
+          document.body.classList.add("hub-native-update-open");
+          return;
+        }
+      }
+      showContentUpdate(config);
     } catch (error) {
       console.warn("Vérification de mise à jour impossible", error);
     }
@@ -1156,8 +1175,10 @@
   function init() {
     if (!$("#hubHomeView")) return;
     setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); loadRadioQueue(); onViewChange("home");
-    window.setTimeout(showUpgrade, 380);
-    window.setTimeout(checkAndroidUpdate, 650);
+    window.setTimeout(() => checkAppUpdates(true), 650);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkAppUpdates();
+    });
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
   }
 

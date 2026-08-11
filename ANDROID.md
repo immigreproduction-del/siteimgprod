@@ -1,6 +1,12 @@
 # Immigré App pour Android
 
-L'application Android utilise Capacitor pour l'interface et un lecteur audio natif basé sur Android Media3. La musique continue lorsque l'application est réduite ou que le téléphone est verrouillé. Les commandes Android, Bluetooth et écran verrouillé pilotent le même lecteur.
+L'application Android utilise Capacitor pour l'interface. Le lecteur web stable assure la lecture audio et une session multimédia Android séparée fournit les commandes système, Bluetooth et écran verrouillé.
+
+## Choisir le bon type de mise à jour
+
+Les évolutions HTML, CSS, JavaScript, Social, musique et API sont publiées directement sur Cloudflare. Elles ne doivent pas déclencher de nouvelle APK. Pour informer les utilisateurs, modifier uniquement les champs `contentVersion`, `contentTitle`, `contentMessage` et `contentNotes` dans `app-update.json`. Une nouvelle `contentVersion` affiche les notes une seule fois dans l'application.
+
+Une nouvelle APK est réservée aux changements indispensables du code Java Android, des permissions, du manifeste ou des plugins Capacitor. Dans ce cas seulement, augmenter `versionCode` et `versionName`, construire l'APK puis modifier les champs Android de `app-update.json`.
 
 ## Construire l'APK
 
