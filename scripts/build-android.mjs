@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 const mode = process.argv[2] || "apk";
 const tasks = {
   debug: { gradle: "assembleDebug", source: "android/app/build/outputs/apk/debug/app-debug.apk", output: "releases/Immigre-App-debug.apk" },
-  apk: { gradle: "assembleRelease", source: "android/app/build/outputs/apk/release/app-release.apk", output: "releases/Immigre-App-v1.2.3.apk", webOutput: "assets/downloads/Immigre-App-v1.2.3.apk", signed: true },
-  bundle: { gradle: "bundleRelease", source: "android/app/build/outputs/bundle/release/app-release.aab", output: "releases/Immigre-App-v1.2.3.aab", signed: true },
+  apk: { gradle: "assembleRelease", source: "android/app/build/outputs/apk/release/app-release.apk", output: "releases/Immigre-App-v1.2.4.apk", webOutput: "assets/downloads/Immigre-App-v1.2.4.apk", signed: true },
+  bundle: { gradle: "bundleRelease", source: "android/app/build/outputs/bundle/release/app-release.aab", output: "releases/Immigre-App-v1.2.4.aab", signed: true },
 };
 
 const task = tasks[mode];

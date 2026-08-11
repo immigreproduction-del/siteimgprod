@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "1.2.3",
+  "versionCode": 10,
+  "versionName": "1.2.4",
   "mandatory": true,
-  "apkUrl": "/assets/downloads/Immigre-App-v1.2.3.apk",
+  "apkUrl": "/assets/downloads/Immigre-App-v1.2.4.apk",
   "legacyApkUrl": "https://tinyurl.com/29ueotmb",
-  "message": "Mise à jour 1.2.3 : téléchargement entièrement intégré à l’application avec barre de progression."
+  "message": "Mise à jour 1.2.4 : vrai lecteur Android avec commandes sur l’écran verrouillé et lecture en arrière-plan."
 }

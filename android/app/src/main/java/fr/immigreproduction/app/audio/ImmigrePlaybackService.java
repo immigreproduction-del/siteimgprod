@@ -31,6 +31,7 @@ public final class ImmigrePlaybackService extends MediaSessionService {
             player = new ExoPlayer.Builder(getApplicationContext())
                 .setAudioAttributes(audioAttributes, true)
                 .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build();
 
             Intent activityIntent = new Intent(this, MainActivity.class)
@@ -63,7 +64,7 @@ public final class ImmigrePlaybackService extends MediaSessionService {
 
     @Override
     public void onTaskRemoved(@Nullable Intent rootIntent) {
-        if (player == null || !player.isPlaying()) {
+        if (player == null || !isPlaybackOngoing()) {
             pauseAllPlayersAndStopSelf();
         }
     }

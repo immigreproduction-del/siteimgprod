@@ -17,10 +17,7 @@
   const isAppPlayer = isAndroidApp || isIosApp;
   const androidAudioBridge = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreAudio : null;
   const androidUpdater = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreUpdate : null;
-  // Media3 reste désactivé tant que son crash spécifique à certains appareils
-  // n'est pas reproduit avec un journal ADB. Le lecteur web est stable dans l'APK.
-  const nativeAudioEnabled = false;
-  const androidAudio = nativeAudioEnabled ? androidAudioBridge : null;
+  const androidAudio = androidAudioBridge;
   document.documentElement.classList.toggle("app-android-apk", isAndroidApp);
   document.documentElement.classList.toggle("app-ios-player", isIosApp);
   const productionOrigin = "https://immigreprod.pages.dev";
@@ -506,7 +503,10 @@
     if (!androidAudio) return;
     try {
       const capabilities = await androidAudio.getCapabilities();
-      if (Number(capabilities?.engineVersion || 0) < 2) return;
+      const stableNativePlayer = capabilities?.nativeAudioStable === true
+        && Number(capabilities?.engineVersion || 0) >= 3
+        && Number(capabilities?.appVersionCode || 0) >= 10;
+      if (!stableNativePlayer) return;
       state.androidNative = true;
       document.documentElement.classList.add("app-android-native");
       $("#hubNativeBadge").hidden = false;
