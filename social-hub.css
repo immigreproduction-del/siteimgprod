@@ -17,7 +17,7 @@ body.hub-player-open .app-header,
 body.hub-player-open .app-bottom-nav,
 body.hub-player-open .hub-mini-player,
 body.hub-player-open .app-floating-compose { visibility: hidden; }
-body.hub-has-player .app-main { padding-bottom: 78px; }
+body.hub-has-player .app-main { padding-bottom: 154px; }
 
 .hub-view { padding-bottom: 24px; }
 .hub-view-heading { border-bottom: 0; }
@@ -167,9 +167,16 @@ body.hub-has-player .app-main { padding-bottom: 78px; }
 .hub-honeypot { position: absolute !important; left: -10000px !important; width: 1px !important; height: 1px !important; opacity: 0 !important; }
 
 .app-floating-compose { position: fixed; z-index: 32; right: max(18px, calc(50% - 342px)); bottom: calc(82px + env(safe-area-inset-bottom)); transition: opacity 180ms ease, transform 180ms ease; }
-.hub-mini-player { position: fixed; z-index: 29; right: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr) 42px 34px 30px; align-items: center; width: min(704px, calc(100% - 16px)); min-height: 62px; transform: translateX(50%); overflow: hidden; border: 1px solid var(--app-line); border-radius: 11px; background: rgba(25, 27, 32, .96); box-shadow: 0 16px 42px rgba(0, 0, 0, .45); backdrop-filter: blur(18px); animation: hub-mini-in 240ms ease both; }
+.hub-mini-player { position: fixed; z-index: 38; right: 50%; bottom: calc(78px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr) 42px 34px 30px; align-items: center; width: min(704px, calc(100% - 16px)); min-height: 64px; transform: translateX(50%); overflow: hidden; border: 1px solid rgba(255,255,255,.13); border-radius: 14px; background: linear-gradient(120deg, rgba(31,33,39,.98), rgba(20,22,27,.98)); box-shadow: 0 18px 48px rgba(0, 0, 0, .55); backdrop-filter: blur(22px); animation: hub-mini-in 240ms ease both; }
 .hub-mini-open { display: grid; grid-template-columns: 45px minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; padding: 8px; border: 0; background: transparent; color: var(--app-text); text-align: left; }
-.hub-mini-open img { width: 45px; height: 45px; border-radius: 7px; object-fit: cover; }
+.hub-mini-art { position: relative; display: block; width: 45px; height: 45px; }
+.hub-mini-open img { width: 45px; height: 45px; border-radius: 9px; object-fit: cover; }
+.hub-mini-art > i { position: absolute; right: 4px; bottom: 4px; display: none; height: 13px; align-items: end; gap: 2px; padding: 3px; border-radius: 5px; background: rgba(8,9,12,.72); backdrop-filter: blur(4px); }
+.hub-mini-player.is-playing .hub-mini-art > i { display: flex; }
+.hub-mini-art b { display: block; width: 2px; height: 5px; border-radius: 2px; background: var(--app-orange); animation: hub-eq .72s ease-in-out infinite alternate; }
+.hub-mini-art b:nth-child(2) { height: 9px; animation-delay: -.28s; }
+.hub-mini-art b:nth-child(3) { height: 7px; animation-delay: -.5s; }
+@keyframes hub-eq { to { height: 11px; } }
 .hub-mini-open span { display: grid; min-width: 0; gap: 3px; }
 .hub-mini-open strong, .hub-mini-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-mini-open strong { font-size: .75rem; }.hub-mini-open small { color: var(--app-muted); font-size: .62rem; }
@@ -186,6 +193,7 @@ body.hub-player-open .hub-social-music-button { visibility: hidden; }
 .hub-player-background { position: absolute; inset: -30px; opacity: .2; background-position: center; background-size: cover; filter: blur(30px) saturate(1.35); transform: scale(1.1); transition: background-image 300ms ease; }
 .hub-player-background::after { position: absolute; inset: 0; content: ""; background: rgba(9, 11, 14, .66); }
 .hub-full-player { position: relative; z-index: 2; display: flex; flex-direction: column; width: min(100% - 34px, 520px); height: 100dvh; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)); }
+.hub-player-grabber { width: 38px; height: 4px; margin: 2px auto 9px; border-radius: 99px; background: rgba(255,255,255,.32); }
 .hub-full-player > header { display: grid; grid-template-columns: 42px 1fr 42px; align-items: center; text-align: center; }
 .hub-full-player > header span { color: var(--app-muted); font-size: .64rem; font-weight: 900; letter-spacing: .16em; }
 .hub-full-player > header button { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; background: rgba(255,255,255,.05); color: var(--app-text); font-size: 1.2rem; }
@@ -210,8 +218,10 @@ body.hub-player-open .hub-social-music-button { visibility: hidden; }
 .hub-icon-play { width: 0; height: 0; margin-left: 3px; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-left: 12px solid currentColor; }
 .hub-icon-play.is-pause { width: 13px; height: 16px; margin-left: 0; border: 0; background: linear-gradient(90deg, currentColor 0 4px, transparent 4px 9px, currentColor 9px 13px); }
 .hub-icon-chevron { width: 12px; height: 12px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px,-2px); }
-.hub-icon-party::before { position: absolute; top: 5px; left: 5px; width: 10px; height: 10px; content: ""; border: 2px solid currentColor; transform: rotate(45deg); }
-.hub-icon-party::after { position: absolute; top: 8px; left: 8px; width: 4px; height: 4px; content: ""; border-radius: 50%; background: currentColor; }
+.hub-icon-party { width: 21px; height: 21px; overflow: visible; border: 1.5px solid currentColor; border-radius: 50%; background: linear-gradient(90deg, transparent 30%, currentColor 31% 35%, transparent 36% 64%, currentColor 65% 69%, transparent 70%), linear-gradient(transparent 30%, currentColor 31% 35%, transparent 36% 64%, currentColor 65% 69%, transparent 70%); opacity: .92; }
+.hub-icon-party::before { position: absolute; top: -5px; left: 9px; width: 2px; height: 5px; content: ""; border-radius: 2px 2px 0 0; background: currentColor; }
+.hub-icon-party::after { position: absolute; top: 3px; left: 4px; width: 4px; height: 4px; content: ""; border-radius: 50%; background: #fff; box-shadow: 8px 7px 0 -1px currentColor; }
+#hubPartyMode[aria-pressed="true"] { border-color: rgba(255,214,111,.5); background: rgba(255,214,111,.13); color: #ffd66f; box-shadow: 0 0 24px rgba(255,214,111,.18); }
 .hub-reader-glyph { position: relative; display: grid; width: 25px; height: 25px; place-items: center; }
 .hub-reader-glyph img { display: block; width: 25px; height: 25px; object-fit: contain; filter: invert(1); mix-blend-mode: screen; }
 .hub-player-controls button[data-mode="one"] .hub-reader-glyph::after { position: absolute; right: -5px; top: -5px; display: grid; width: 12px; height: 12px; place-items: center; content: "1"; border: 1px solid currentColor; border-radius: 50%; background: #15171b; color: currentColor; font-size: .52rem; font-weight: 900; }
@@ -377,11 +387,11 @@ html.app-android-native .hub-player-background::after {
 }
 html.app-android-native .hub-full-player {
   width: min(100% - 40px, 580px);
-  padding-top: max(20px, env(safe-area-inset-top));
+  padding-top: max(10px, env(safe-area-inset-top));
 }
 html.app-android-native .hub-player-art {
-  width: min(55dvh, calc(100vw - 50px), 510px);
-  margin-top: clamp(24px, 5.5dvh, 68px);
+  width: min(57dvh, calc(100vw - 44px), 520px);
+  margin-top: clamp(18px, 4dvh, 54px);
   border: 1px solid rgba(255,255,255,.12);
   border-radius: 22px;
   box-shadow: 0 34px 88px rgba(0,0,0,.58), 0 0 0 1px rgba(255,106,61,.08);
@@ -406,6 +416,8 @@ html.app-android-native .hub-player-copy h1 {
   margin-top: 10px;
   font-size: clamp(1.7rem, 6vw, 2.35rem);
 }
+html.app-android-native .hub-player-copy { padding: 0 4px; }
+html.app-android-native .hub-player-copy p { font-size: .74rem; }
 html.app-android-native .hub-player-timeline {
   margin-top: 24px;
 }
@@ -432,6 +444,8 @@ html.app-android-native .hub-player-controls .hub-main-play {
   box-shadow: 0 12px 34px rgba(255,106,61,.32);
 }
 html.app-android-native .hub-mini-player {
+  z-index: 38;
+  bottom: calc(80px + env(safe-area-inset-bottom));
   min-height: 68px;
   border-color: rgba(255,255,255,.14);
   border-radius: 15px;

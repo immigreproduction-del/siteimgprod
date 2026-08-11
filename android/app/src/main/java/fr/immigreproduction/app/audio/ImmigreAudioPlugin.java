@@ -26,7 +26,6 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executor;
 
 @CapacitorPlugin(name = "ImmigreAudio")
 public final class ImmigreAudioPlugin extends Plugin {
@@ -38,6 +37,17 @@ public final class ImmigreAudioPlugin extends Plugin {
     private ListenableFuture<MediaController> controllerFuture;
     private MediaController controller;
     private boolean listenerAttached;
+
+    private ListenableFuture<MediaController> ensureControllerFuture() {
+        if (controllerFuture == null) {
+            SessionToken token = new SessionToken(
+                getContext(),
+                new android.content.ComponentName(getContext(), ImmigrePlaybackService.class)
+            );
+            controllerFuture = new MediaController.Builder(getContext(), token).buildAsync();
+        }
+        return controllerFuture;
+    }
 
     private final Runnable progressTicker = new Runnable() {
         @Override
@@ -74,33 +84,21 @@ public final class ImmigreAudioPlugin extends Plugin {
             if (call != null) call.resolve(statePayload());
             return;
         }
-        if (controllerFuture == null) {
-            SessionToken token = new SessionToken(
-                getContext(),
-                new android.content.ComponentName(getContext(), ImmigrePlaybackService.class)
-            );
-            controllerFuture = new MediaController.Builder(getContext(), token).buildAsync();
-            Executor executor = ContextCompat.getMainExecutor(getContext());
-            controllerFuture.addListener(() -> {
+        try {
+            ListenableFuture<MediaController> future = ensureControllerFuture();
+            if (call == null) return;
+            future.addListener(() -> {
                 try {
-                    controller = controllerFuture.get();
+                    controller = future.get();
                     attachListener();
                     emitState();
-                    if (call != null) call.resolve(statePayload());
-                } catch (Exception error) {
-                    if (call != null) call.reject("Lecteur Android indisponible", error);
-                }
-            }, executor);
-        } else if (call != null) {
-            controllerFuture.addListener(() -> {
-                try {
-                    controller = controllerFuture.get();
-                    attachListener();
                     call.resolve(statePayload());
                 } catch (Exception error) {
                     call.reject("Lecteur Android indisponible", error);
                 }
             }, ContextCompat.getMainExecutor(getContext()));
+        } catch (Throwable error) {
+            if (call != null) call.reject("Lecteur Android indisponible", new Exception(error));
         }
     }
 
@@ -121,17 +119,30 @@ public final class ImmigreAudioPlugin extends Plugin {
             }
             return;
         }
-        connectController(null);
-        controllerFuture.addListener(() -> {
-            try {
-                controller = controllerFuture.get();
-                attachListener();
-                action.run(controller);
-                call.resolve(statePayload());
-            } catch (Exception error) {
-                call.reject("Commande audio impossible", error);
-            }
-        }, ContextCompat.getMainExecutor(getContext()));
+        try {
+            ListenableFuture<MediaController> future = ensureControllerFuture();
+            future.addListener(() -> {
+                try {
+                    controller = future.get();
+                    attachListener();
+                    action.run(controller);
+                    call.resolve(statePayload());
+                } catch (Exception error) {
+                    call.reject("Commande audio impossible", error);
+                }
+            }, ContextCompat.getMainExecutor(getContext()));
+        } catch (Throwable error) {
+            call.reject("Commande audio impossible", new Exception(error));
+        }
+    }
+
+    @PluginMethod
+    public void getCapabilities(PluginCall call) {
+        JSObject capabilities = new JSObject();
+        capabilities.put("engineVersion", 2);
+        capabilities.put("backgroundPlayback", true);
+        capabilities.put("systemControls", true);
+        call.resolve(capabilities);
     }
 
     @PluginMethod

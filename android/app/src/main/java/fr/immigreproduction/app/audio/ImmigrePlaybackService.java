@@ -2,6 +2,7 @@ package fr.immigreproduction.app.audio;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
@@ -14,36 +15,44 @@ import androidx.media3.session.MediaSessionService;
 import fr.immigreproduction.app.MainActivity;
 
 public final class ImmigrePlaybackService extends MediaSessionService {
+    private static final String TAG = "ImmigrePlayback";
     private ExoPlayer player;
     private MediaSession mediaSession;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        try {
+            AudioAttributes audioAttributes = new AudioAttributes.Builder()
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                .setUsage(C.USAGE_MEDIA)
+                .build();
 
-        AudioAttributes audioAttributes = new AudioAttributes.Builder()
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .setUsage(C.USAGE_MEDIA)
-            .build();
+            player = new ExoPlayer.Builder(getApplicationContext())
+                .setAudioAttributes(audioAttributes, true)
+                .setHandleAudioBecomingNoisy(true)
+                .build();
 
-        player = new ExoPlayer.Builder(this)
-            .setAudioAttributes(audioAttributes, true)
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build();
+            Intent activityIntent = new Intent(this, MainActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent sessionActivity = PendingIntent.getActivity(
+                this,
+                0,
+                activityIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
 
-        Intent activityIntent = new Intent(this, MainActivity.class)
-            .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent sessionActivity = PendingIntent.getActivity(
-            this,
-            0,
-            activityIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        mediaSession = new MediaSession.Builder(this, player)
-            .setSessionActivity(sessionActivity)
-            .build();
+            mediaSession = new MediaSession.Builder(this, player)
+                .setSessionActivity(sessionActivity)
+                .build();
+        } catch (Throwable error) {
+            Log.e(TAG, "Impossible d'initialiser le lecteur Android", error);
+            if (player != null) {
+                player.release();
+                player = null;
+            }
+            mediaSession = null;
+        }
     }
 
     @Nullable
