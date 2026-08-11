@@ -1,0 +1,29 @@
+{
+  "appId": "fr.immigreproduction.app",
+  "appName": "Immigré App",
+  "webDir": "android-shell",
+  "server": {
+    "url": "https://immigreprod.pages.dev/social-app/",
+    "allowNavigation": [
+      "immigreprod.pages.dev"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#101114",
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#101114",
+      "overlaysWebView": true
+    },
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "backgroundColor": "#101114",
+      "showSpinner": false
+    }
+  }
+}

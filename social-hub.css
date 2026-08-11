@@ -358,3 +358,122 @@ html.app-ios .hub-featured-track {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* APK Android uniquement : lecteur plus ample et contrôles tactiles natifs. */
+html.app-android-native body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html.app-android-native .hub-player-screen {
+  background: #090a0c;
+}
+html.app-android-native .hub-player-background {
+  inset: -56px;
+  opacity: .32;
+  filter: blur(42px) saturate(1.55);
+}
+html.app-android-native .hub-player-background::after {
+  background: linear-gradient(180deg, rgba(8,9,11,.48), rgba(8,9,11,.9) 72%);
+}
+html.app-android-native .hub-full-player {
+  width: min(100% - 40px, 580px);
+  padding-top: max(20px, env(safe-area-inset-top));
+}
+html.app-android-native .hub-player-art {
+  width: min(55dvh, calc(100vw - 50px), 510px);
+  margin-top: clamp(24px, 5.5dvh, 68px);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 22px;
+  box-shadow: 0 34px 88px rgba(0,0,0,.58), 0 0 0 1px rgba(255,106,61,.08);
+}
+html.app-android-native .hub-player-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hub-native-badge {
+  padding: 5px 8px;
+  border: 1px solid rgba(116,219,173,.32);
+  border-radius: 999px;
+  background: rgba(116,219,173,.09);
+  color: #74dbad;
+  font-size: .54rem;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+html.app-android-native .hub-player-copy h1 {
+  margin-top: 10px;
+  font-size: clamp(1.7rem, 6vw, 2.35rem);
+}
+html.app-android-native .hub-player-timeline {
+  margin-top: 24px;
+}
+html.app-android-native .hub-player-timeline input {
+  height: 24px;
+  touch-action: pan-x;
+}
+html.app-android-native .hub-player-controls {
+  grid-template-columns: 44px 56px 76px 56px 44px;
+  gap: 10px;
+  margin-top: 22px;
+}
+html.app-android-native .hub-player-controls button {
+  width: 44px;
+  height: 44px;
+  transition: transform 120ms ease, background-color 180ms ease, color 180ms ease;
+}
+html.app-android-native .hub-player-controls button:active {
+  transform: scale(.88);
+}
+html.app-android-native .hub-player-controls .hub-main-play {
+  width: 74px;
+  height: 74px;
+  box-shadow: 0 12px 34px rgba(255,106,61,.32);
+}
+html.app-android-native .hub-mini-player {
+  min-height: 68px;
+  border-color: rgba(255,255,255,.14);
+  border-radius: 15px;
+  background: rgba(20,22,26,.97);
+  box-shadow: 0 18px 54px rgba(0,0,0,.54);
+}
+html.app-android-native .hub-mini-open img {
+  width: 49px;
+  height: 49px;
+  border-radius: 10px;
+}
+html.app-android-native .hub-player-screen.is-buffering .hub-player-art::after {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 38px;
+  height: 38px;
+  content: "";
+  border: 3px solid rgba(255,255,255,.24);
+  border-top-color: var(--app-orange);
+  border-radius: 50%;
+  transform: translate(-50%,-50%);
+  animation: hub-native-spin .8s linear infinite;
+}
+html.app-android-native .hub-player-art {
+  position: relative;
+}
+@keyframes hub-native-spin {
+  to { transform: translate(-50%,-50%) rotate(360deg); }
+}
+
+@media (max-height: 720px) and (max-width: 620px) {
+  html.app-android-native .hub-player-art {
+    width: min(42dvh, calc(100vw - 76px), 320px);
+    margin-top: 10px;
+    margin-bottom: 14px;
+  }
+  html.app-android-native .hub-player-timeline,
+  html.app-android-native .hub-player-controls {
+    margin-top: 11px;
+  }
+  html.app-android-native .hub-player-controls .hub-main-play {
+    width: 62px;
+    height: 62px;
+  }
+}

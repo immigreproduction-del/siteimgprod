@@ -2,6 +2,17 @@
 server-*.log
 server.*.log
 node_modules/
+android-shell/assets/
+android/.gradle/
+android/app/build/
+android/build/
+*.jks
+*.keystore
+keystore.properties
+.android-tools/
+android-assets/
+releases/*.apk
+releases/*.aab
 .env
 twitch-bot/.env
 .DS_Store

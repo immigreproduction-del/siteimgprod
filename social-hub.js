@@ -3,6 +3,9 @@
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const isAndroidNative = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
+  const androidAudio = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreAudio : null;
+  const productionOrigin = "https://immigreprod.pages.dev";
   const fallbackArtwork = "/assets/logos/immigre-production-logo-poster.png";
   const fallbackTracks = [
     { id: "fallback-1", title: "brrrougasexe", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe" },
@@ -56,6 +59,7 @@
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
     playRequested: false, switching: false, miniDismissed: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
+    androidNative: Boolean(androidAudio), androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
@@ -72,6 +76,10 @@
   function formatDate(value) { const date = new Date(value); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).format(date) : "—"; }
   function formatTime(seconds) { const value = Number(seconds); if (!Number.isFinite(value) || value < 0) return "0:00"; return `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, "0")}`; }
   function assetUrl(value) { const source = String(value || ""); if (/^(?:https?:|data:|\/)/i.test(source)) return source; return `/${source.replace(/^\.\//, "")}`; }
+  function absoluteProductionUrl(value) {
+    try { return new URL(String(value || ""), productionOrigin).href; }
+    catch { return ""; }
+  }
   function compatibleVideoUrl(url) { return String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/"); }
   function videoPosterUrl(url) { return compatibleVideoUrl(url).replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto").replace(/\.mp4(?:\?.*)?$/i, ".jpg"); }
   function clipFallbackUrl(url) {
@@ -332,6 +340,131 @@
     $$('[data-hub-remove-cart]').forEach((button) => button.addEventListener("click", () => { state.cart.splice(Number(button.dataset.hubRemoveCart), 1); saveCart(); }));
   }
 
+  function nativeHaptic(style = "LIGHT") {
+    if (!state.androidNative) return;
+    window.Capacitor?.Plugins?.Haptics?.impact?.({ style }).catch?.(() => {});
+  }
+
+  function buildAndroidQueue(track, list, index) {
+    const context = (list?.length ? list : [track]).filter((item) => item?.streamUrl);
+    let currentIndex = context.findIndex((item) => item.id === track.id);
+    if (currentIndex < 0) { context.unshift(track); currentIndex = 0; }
+    const queued = state.queue.filter((item) => item?.streamUrl);
+    const ordered = [...context.slice(0, currentIndex + 1), ...queued, ...context.slice(currentIndex + 1)];
+    state.androidQueueMap = new Map();
+    state.androidQueue = ordered.map((item, queueIndex) => {
+      const nativeId = `native-${state.token}-${queueIndex}-${item.id}`;
+      const isQueued = queueIndex > currentIndex && queueIndex <= currentIndex + queued.length;
+      state.androidQueueMap.set(nativeId, { track: item, queued: isQueued, index: queueIndex });
+      return {
+        id: nativeId,
+        url: absoluteProductionUrl(item.streamUrl),
+        title: item.title || "Titre Immigré Production",
+        artist: item.account || "Immigré Production",
+        artwork: absoluteProductionUrl(item.artwork || fallbackArtwork),
+      };
+    });
+    return { tracks: state.androidQueue, startIndex: currentIndex };
+  }
+
+  async function startAndroidPlayback(track, list, index) {
+    const nativeQueue = buildAndroidQueue(track, list, index);
+    if (!nativeQueue.tracks.length) throw new Error("Aucun flux Android disponible");
+    stopWidget();
+    const audio = $("#hubAudio");
+    audio.pause(); audio.removeAttribute("src"); audio.load();
+    state.nativeAudio = false;
+    state.androidCurrentNativeId = nativeQueue.tracks[nativeQueue.startIndex]?.id || "";
+    document.documentElement.classList.add("app-android-native");
+    $("#hubNativeBadge").hidden = false;
+    nativeHaptic("MEDIUM");
+    await androidAudio.setQueue({
+      ...nativeQueue,
+      autoplay: true,
+      shuffle: state.shuffle,
+      repeat: state.repeat,
+      volume: state.muted ? 0 : state.volume / 100,
+    });
+  }
+
+  function trackFromAndroidState(value) {
+    const mapped = state.androidQueueMap.get(value.mediaId);
+    if (mapped?.track) return mapped.track;
+    const originalId = String(value.mediaId || "").replace(/^native-\d+-\d+-/, "");
+    return state.tracks.find((track) => track.id === originalId) || {
+      id: originalId || "android-current",
+      title: value.title || "Titre Immigré Production",
+      account: value.artist || "Immigré Production",
+      artwork: value.artwork || fallbackArtwork,
+      srcUrl: "android://current",
+      streamUrl: "android://current",
+    };
+  }
+
+  function applyAndroidPlaybackState(value = {}) {
+    if (!state.androidNative || !value.ready) return;
+    const previousNativeId = state.androidCurrentNativeId;
+    const trackChanged = Boolean(value.mediaId && value.mediaId !== previousNativeId);
+    if (trackChanged) {
+      const mapped = state.androidQueueMap.get(value.mediaId);
+      const nextTrack = trackFromAndroidState(value);
+      if (state.currentTrack) animateTrackChange(Number(value.index) < Number(state.androidQueueMap.get(previousNativeId)?.index ?? value.index) ? "previous" : "next");
+      state.currentTrack = nextTrack;
+      state.androidCurrentNativeId = value.mediaId;
+      state.contextIndex = state.contextList.findIndex((item) => item.id === nextTrack.id);
+      if (mapped?.queued) {
+        const queuedIndex = state.queue.findIndex((item) => item.id === nextTrack.id);
+        if (queuedIndex >= 0) {
+          state.queue.splice(queuedIndex, 1);
+          localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue));
+          renderQueue();
+        }
+      }
+    }
+    const buffering = Number(value.playbackState) === 2;
+    const playingChanged = state.isPlaying !== Boolean(value.playing);
+    state.androidReady = true;
+    state.androidDuration = Math.max(0, Number(value.duration || 0));
+    state.isPlaying = Boolean(value.playing);
+    state.playRequested = state.isPlaying || buffering;
+    state.switching = buffering;
+    $("#hubPlayerScreen").classList.toggle("is-buffering", buffering);
+    setProgress(Number(value.position || 0) / 1000, Number(value.duration || 0) / 1000);
+    if (trackChanged || playingChanged) updatePlayerUi();
+  }
+
+  async function setupAndroidAudio() {
+    if (!state.androidNative) return;
+    document.documentElement.classList.add("app-android-native");
+    $("#hubNativeBadge").hidden = false;
+    try {
+      await androidAudio.addListener("stateChange", applyAndroidPlaybackState);
+      await androidAudio.addListener("playbackError", (error) => {
+        console.warn("Flux audio Android indisponible", error?.message || error);
+        state.switching = false;
+        state.playRequested = false;
+        updatePlayerUi();
+        showToast("Titre indisponible, passage au suivant.");
+        androidAudio.next().then(() => androidAudio.play()).catch(() => {});
+      });
+      const initial = await androidAudio.initialize();
+      applyAndroidPlaybackState(initial);
+      window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => {
+        if (isActive) androidAudio.getState().then(applyAndroidPlaybackState).catch(() => {});
+      });
+      window.Capacitor?.Plugins?.App?.addListener?.("backButton", () => {
+        if (!$("#hubPlayerScreen").hidden) return closePlayer();
+        if (!$("#hubMoreSheet").hidden) return closeMore();
+        window.Capacitor?.Plugins?.App?.minimizeApp?.();
+      });
+    } catch (error) {
+      state.androidNative = false;
+      document.documentElement.classList.remove("app-android-native");
+      $("#hubNativeBadge").hidden = true;
+      console.warn("Lecteur Android indisponible", error);
+    }
+  }
+
   function updatePlayerUi() {
     const track = state.currentTrack;
     if (!track) return;
@@ -340,7 +473,7 @@
     $("#hubMiniArtwork").src = artwork; $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerArtwork").src = artwork; $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerBackground").style.backgroundImage = `url("${artwork}")`;
-    $("#hubPlayerStatus").textContent = state.isPlaying ? "Lecture en cours" : state.playRequested ? "Chargement..." : "En pause";
+    $("#hubPlayerStatus").textContent = state.isPlaying ? (state.androidNative ? "Lecture Android haute fidélité" : "Lecture en cours") : state.playRequested ? "Chargement..." : "En pause";
     setPlayIcon($("#hubMiniToggle"), state.isPlaying); $("#hubMiniToggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Lecture");
     setPlayIcon($("#hubPlayerToggle"), state.isPlaying); $("#hubPlayerToggle").setAttribute("aria-label", state.isPlaying ? "Mettre en pause" : "Lire");
     $("#hubShuffle").setAttribute("aria-pressed", String(state.shuffle)); $("#hubRepeat").dataset.mode = state.repeat; $("#hubRepeat").setAttribute("aria-pressed", String(state.repeat !== "off"));
@@ -354,6 +487,7 @@
   }
 
   function updateMediaSession() {
+    if (state.androidNative) return;
     if (!("mediaSession" in navigator)) return;
     try {
       navigator.mediaSession.metadata = state.currentTrack ? new MediaMetadata({ title: state.currentTrack.title, artist: state.currentTrack.account || "Immigré Production", album: "Immigré App", artwork: state.currentTrack.artwork ? [{ src: new URL(state.currentTrack.artwork, location.href).href }] : [] }) : null;
@@ -395,6 +529,21 @@
     setProgress(0, 0);
     updatePlayerUi();
     if (options.open !== false) openPlayer();
+    if (state.androidNative && track.streamUrl) {
+      startAndroidPlayback(track, state.contextList, state.contextIndex).catch((error) => {
+        console.warn("Lecture Android impossible, retour au lecteur web", error);
+        showToast("Lecteur Android indisponible, lecteur de secours activé.");
+        state.androidNative = false;
+        document.documentElement.classList.remove("app-android-native");
+        $("#hubNativeBadge").hidden = true;
+        startWebPlayback(track);
+      });
+      return;
+    }
+    startWebPlayback(track);
+  }
+
+  function startWebPlayback(track) {
     const audio = $("#hubAudio");
     if (track.streamUrl) {
       stopWidget(); state.nativeAudio = true; audio.pause(); audio.src = track.streamUrl; audio.volume = state.volume / 100; audio.muted = state.muted; audio.autoplay = true; audio.load();
@@ -437,9 +586,13 @@
     widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (token === state.token) setProgress((event.currentPosition || 0) / 1000, state.widgetDuration); });
   }
 
-  function pausePlayback() { if (state.nativeAudio) $("#hubAudio").pause(); else state.widget?.pause(); }
+  function pausePlayback() {
+    if (state.androidNative) { androidAudio.pause().catch(() => {}); return; }
+    if (state.nativeAudio) $("#hubAudio").pause(); else state.widget?.pause();
+  }
   function togglePlayback() {
     if (!state.currentTrack) return state.tracks[0] && playTrack(state.tracks[0], state.tracks, 0, { open: false });
+    if (state.androidNative) { nativeHaptic(); androidAudio.toggle().catch(() => showToast("Commande audio indisponible.")); return; }
     state.playRequested = !state.isPlaying;
     if (state.nativeAudio) { const audio = $("#hubAudio"); if (audio.paused) audio.play().catch(() => showToast("Lecture bloquée, réessaie.")); else audio.pause(); }
     else if (state.widget) { state.isPlaying ? state.widget.pause() : state.widget.play(); }
@@ -454,6 +607,7 @@
     return state.repeat === "all" ? 0 : -1;
   }
   function playNext({ automatic = false } = {}) {
+    if (state.androidNative) { nativeHaptic(); androidAudio.next().catch(() => showToast("Aucun titre suivant.")); return; }
     if (state.queue.length) {
       const queued = state.queue.shift(); localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue)); renderQueue();
       const index = state.tracks.findIndex((item) => item.id === queued.id); return playTrack(queued, state.tracks, index, { open: !$("#hubPlayerScreen").hidden, direction: "next" });
@@ -470,6 +624,7 @@
     playTrack(state.contextList[index], state.contextList, index, { open: !$("#hubPlayerScreen").hidden, direction: "next" });
   }
   function playPrevious() {
+    if (state.androidNative) { nativeHaptic(); androidAudio.previous().catch(() => showToast("Aucun titre précédent.")); return; }
     const audio = $("#hubAudio");
     if (state.nativeAudio && audio.currentTime > 5) { audio.currentTime = 0; return; }
     if (state.shuffle && state.shuffleHistoryIndex > 0) {
@@ -484,6 +639,7 @@
     playTrack(state.contextList[index], state.contextList, index, { open: true, direction: "previous" });
   }
   function handleEnded() {
+    if (state.androidNative) return;
     if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else { state.widget?.seekTo(0); state.widget?.play(); } return; }
     playNext({ automatic: true });
   }
@@ -495,8 +651,8 @@
     mini.hidden = !hasTrack || onSocial || state.miniDismissed; shortcut.hidden = !hasTrack || !onSocial;
     document.body.classList.toggle("hub-has-player", !mini.hidden);
   }
-  function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
-  function toggleMute() { state.muted = !state.muted; $("#hubAudio").muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
+  function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative) androidAudio.setVolume({ volume: state.muted ? 0 : state.volume / 100 }).catch(() => {}); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
+  function toggleMute() { state.muted = !state.muted; $("#hubAudio").muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative) androidAudio.setVolume({ volume: state.muted ? 0 : state.volume / 100 }).catch(() => {}); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
 
   function bindNativeAudio() {
     const audio = $("#hubAudio");
@@ -643,9 +799,9 @@
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer);
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious);
-    $("#hubShuffle").addEventListener("click", () => { state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); updatePlayerUi(); });
-    $("#hubRepeat").addEventListener("click", () => { state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });
-    $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; if (state.nativeAudio) { const audio = $("#hubAudio"); if (Number.isFinite(audio.duration)) audio.currentTime = ratio * audio.duration; } else state.widget?.getDuration((duration) => state.widget.seekTo(ratio * duration)); });
+    $("#hubShuffle").addEventListener("click", () => { state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); if (state.androidNative) { nativeHaptic(); androidAudio.setShuffle({ enabled: state.shuffle }).catch(() => {}); } updatePlayerUi(); });
+    $("#hubRepeat").addEventListener("click", () => { state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); if (state.androidNative) { nativeHaptic(); androidAudio.setRepeat({ mode: state.repeat }).catch(() => {}); } updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });
+    $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; if (state.androidNative) { if (state.androidDuration > 0) androidAudio.seek({ position: Math.round(ratio * state.androidDuration) }).catch(() => {}); } else if (state.nativeAudio) { const audio = $("#hubAudio"); if (Number.isFinite(audio.duration)) audio.currentTime = ratio * audio.duration; } else state.widget?.getDuration((duration) => state.widget.seekTo(ratio * duration)); });
     $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); });
     window.addEventListener("immigre:viewchange", (event) => onViewChange(event.detail?.view || "home"));
     bindSwipe();
@@ -653,7 +809,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    bindEvents(); bindNativeAudio(); setupMediaSession(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); loadRadioQueue(); onViewChange("home");
+    bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); loadRadioQueue(); onViewChange("home");
     window.setTimeout(showUpgrade, 380);
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
   }

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Immigré App</string>
+    <string name="title_activity_main">Immigré App</string>
+    <string name="package_name">fr.immigreproduction.app</string>
+    <string name="custom_url_scheme">fr.immigreproduction.app</string>
+</resources>

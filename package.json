@@ -1,0 +1,25 @@
+{
+  "name": "immigre-app-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Application Android native Immigre Production",
+  "scripts": {
+    "android:sync": "node scripts/prepare-android.mjs && cap sync android",
+    "android:open": "cap open android",
+    "android:debug": "node scripts/build-android.mjs debug",
+    "android:keystore": "node scripts/generate-android-keystore.mjs",
+    "android:apk": "node scripts/build-android.mjs apk",
+    "android:release": "node scripts/build-android.mjs bundle"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.8",
+    "@capacitor/app": "7.1.0",
+    "@capacitor/core": "7.6.8",
+    "@capacitor/haptics": "7.0.2",
+    "@capacitor/status-bar": "7.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "7.6.8"
+  }
+}
