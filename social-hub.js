@@ -8,7 +8,12 @@
   const previewParams = new URLSearchParams(location.search);
   const androidUpdatePreview = isLocalPreview && previewParams.has("previewAndroidUpdate");
   const androidUiPreview = isLocalPreview && previewParams.has("previewAndroidUi");
+  const iosUiPreview = isLocalPreview && previewParams.has("previewIosUi");
+  const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandaloneDisplay = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
   const isAndroidApp = isAndroidNative || androidUiPreview;
+  const isIosApp = iosUiPreview || (isIosDevice && isStandaloneDisplay);
+  const isAppPlayer = isAndroidApp || isIosApp;
   const androidAudioBridge = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreAudio : null;
   const androidUpdater = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreUpdate : null;
   // Media3 reste désactivé tant que son crash spécifique à certains appareils
@@ -16,6 +21,7 @@
   const nativeAudioEnabled = false;
   const androidAudio = nativeAudioEnabled ? androidAudioBridge : null;
   document.documentElement.classList.toggle("app-android-apk", isAndroidApp);
+  document.documentElement.classList.toggle("app-ios-player", isIosApp);
   const productionOrigin = "https://immigreprod.pages.dev";
   const fallbackArtwork = "/assets/logos/immigre-production-logo-poster.png";
   const fallbackTracks = [
@@ -69,7 +75,7 @@
     volume: isAndroidNative ? 100 : clamp(Number(localStorage.getItem("immigre-app-volume") || 72), 0, 100),
     muted: isAndroidNative ? false : localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
-    playRequested: false, switching: false, miniDismissed: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
+    playRequested: false, buffering: false, switching: false, miniDismissed: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
     androidNative: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
   };
@@ -523,9 +529,11 @@
     $("#hubMiniArtwork").src = artwork; $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerArtwork").src = artwork; $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerBackground").style.backgroundImage = `url("${artwork}")`;
-    $("#hubPlayerStatus").textContent = state.isPlaying ? (state.androidNative ? "Lecture Android haute fidélité" : "Lecture en cours") : state.playRequested ? "Chargement..." : "En pause";
+    $("#hubPlayerStatus").textContent = state.buffering ? "Chargement..." : state.isPlaying ? (state.androidNative ? "Lecture Android haute fidélité" : "Lecture en cours") : "En pause";
     $("#hubPlayerScreen").classList.toggle("is-playing", state.isPlaying);
+    $("#hubPlayerScreen").classList.toggle("is-buffering", state.buffering);
     $("#hubMiniPlayer").classList.toggle("is-playing", state.isPlaying);
+    $("#hubMiniPlayer").classList.toggle("is-buffering", state.buffering);
     setPlayIcon($("#hubMiniToggle"), state.isPlaying); $("#hubMiniToggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Lecture");
     setPlayIcon($("#hubPlayerToggle"), state.isPlaying); $("#hubPlayerToggle").setAttribute("aria-label", state.isPlaying ? "Mettre en pause" : "Lire");
     $("#hubShuffle").setAttribute("aria-pressed", String(state.shuffle)); $("#hubRepeat").dataset.mode = state.repeat; $("#hubRepeat").setAttribute("aria-pressed", String(state.repeat !== "off"));
@@ -578,7 +586,7 @@
     if (state.currentTrack) animateTrackChange(direction);
     state.miniDismissed = false; state.switching = true; state.token += 1; state.currentTrack = track; state.contextList = list.length ? [...list] : [track]; state.contextIndex = index >= 0 ? index : Math.max(0, state.contextList.findIndex((item) => item.id === track.id));
     if (state.shuffle && !options.historyNavigation) recordShuffleTrack(track);
-    state.playRequested = true; state.isPlaying = false;
+    state.playRequested = true; state.buffering = true; state.isPlaying = false;
     setProgress(0, 0);
     updatePlayerUi();
     if (options.open !== false) openPlayer();
@@ -599,11 +607,11 @@
   function startWebPlayback(track) {
     const audio = $("#hubAudio");
     if (track.streamUrl) {
-      stopWidget(); state.nativeAudio = true; audio.pause(); audio.src = track.streamUrl; audio.volume = state.volume / 100; audio.muted = state.muted; audio.autoplay = true; audio.load();
+      stopWidget(); state.nativeAudio = true; state.buffering = true; audio.pause(); audio.src = track.streamUrl; audio.volume = state.volume / 100; audio.muted = state.muted; audio.autoplay = true; audio.load();
       requestNativePlay(audio, state.token);
       return;
     }
-    stopWidget(); state.nativeAudio = false; audio.pause(); audio.removeAttribute("src"); audio.load(); state.switching = false; loadSoundCloudFallback(track);
+    stopWidget(); state.nativeAudio = false; state.buffering = true; audio.pause(); audio.removeAttribute("src"); audio.load(); state.switching = false; loadSoundCloudFallback(track);
   }
 
   function requestNativePlay(audio, token) {
@@ -617,7 +625,7 @@
         attempted = false;
         if (token !== state.token || !state.playRequested) return;
         window.setTimeout(() => {
-          if (attempts >= 12) { state.playRequested = false; state.isPlaying = false; updatePlayerUi(); return; }
+          if (attempts >= 12) { state.playRequested = false; state.buffering = false; state.isPlaying = false; updatePlayerUi(); return; }
           attempt();
         }, 180);
       });
@@ -632,9 +640,9 @@
     frame.src = soundCloudPlayerUrl(track.srcUrl, true);
     if (!window.SC?.Widget) return;
     const widget = window.SC.Widget(frame); state.widget = widget;
-    widget.bind(window.SC.Widget.Events.READY, () => { if (token !== state.token) return; state.widgetReady = true; widget.getDuration((duration) => { if (token === state.token) state.widgetDuration = Number(duration || 0) / 1000; }); widget.setVolume(state.muted ? 0 : state.volume); if (state.playRequested) widget.play(); });
-    widget.bind(window.SC.Widget.Events.PLAY, () => { if (token !== state.token) return; state.isPlaying = true; state.playRequested = true; widget.setVolume(state.muted ? 0 : state.volume); updatePlayerUi(); });
-    widget.bind(window.SC.Widget.Events.PAUSE, () => { if (token !== state.token || state.switching) return; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
+    widget.bind(window.SC.Widget.Events.READY, () => { if (token !== state.token) return; state.widgetReady = true; widget.getDuration((duration) => { if (token === state.token) state.widgetDuration = Number(duration || 0) / 1000; }); widget.setVolume(state.muted ? 0 : state.volume); if (state.playRequested) widget.play(); else { state.buffering = false; updatePlayerUi(); } });
+    widget.bind(window.SC.Widget.Events.PLAY, () => { if (token !== state.token) return; state.buffering = false; state.switching = false; state.isPlaying = true; state.playRequested = true; widget.setVolume(state.muted ? 0 : state.volume); updatePlayerUi(); });
+    widget.bind(window.SC.Widget.Events.PAUSE, () => { if (token !== state.token || state.switching) return; state.buffering = false; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
     widget.bind(window.SC.Widget.Events.FINISH, () => { if (token === state.token) handleEnded(); });
     widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (token === state.token) setProgress((event.currentPosition || 0) / 1000, state.widgetDuration); });
   }
@@ -648,7 +656,8 @@
     nativeHaptic();
     if (state.androidNative && state.androidCurrentNativeId) { androidAudio.toggle().catch(() => showToast("Commande audio indisponible.")); return; }
     state.playRequested = !state.isPlaying;
-    if (state.nativeAudio) { const audio = $("#hubAudio"); if (audio.paused) audio.play().catch(() => showToast("Lecture bloquée, réessaie.")); else audio.pause(); }
+    state.buffering = state.playRequested;
+    if (state.nativeAudio) { const audio = $("#hubAudio"); if (audio.paused) audio.play().catch(() => { state.playRequested = false; state.buffering = false; updatePlayerUi(); showToast("Lecture bloquée, réessaie."); }); else audio.pause(); }
     else if (state.widget) { state.isPlaying ? state.widget.pause() : state.widget.play(); }
     updatePlayerUi();
   }
@@ -675,7 +684,7 @@
       return playTrack(historyTrack, state.contextList.length ? state.contextList : [historyTrack], contextIndex >= 0 ? contextIndex : 0, { open: !$("#hubPlayerScreen").hidden, direction: "next", historyNavigation: true });
     }
     const index = nextContextIndex();
-    if (index < 0) { if (automatic) { state.isPlaying = false; state.playRequested = false; updatePlayerUi(); } return; }
+    if (index < 0) { if (automatic) { state.isPlaying = false; state.playRequested = false; state.buffering = false; updatePlayerUi(); } return; }
     playTrack(state.contextList[index], state.contextList, index, { open: !$("#hubPlayerScreen").hidden, direction: "next" });
   }
   function playPrevious() {
@@ -722,7 +731,7 @@
       document.body.classList.remove("hub-player-open");
       syncMiniPlayerVisibility();
     };
-    if (!isAndroidApp || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    if (!isAppPlayer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
     player.classList.remove("is-visible", "is-dragging");
     player.classList.add("is-closing");
     closePlayer.timer = window.setTimeout(finish, 260);
@@ -737,12 +746,22 @@
 
   function bindNativeAudio() {
     const audio = $("#hubAudio");
-    audio.addEventListener("play", () => { if (!state.nativeAudio) return; state.isPlaying = true; state.playRequested = true; state.switching = false; updatePlayerUi(); });
-    audio.addEventListener("pause", () => { if (!state.nativeAudio || state.switching) return; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
+    const setBuffering = (value) => {
+      if (!state.nativeAudio || state.buffering === value) return;
+      state.buffering = value;
+      updatePlayerUi();
+    };
+    audio.addEventListener("loadstart", () => { if (state.nativeAudio && state.playRequested) setBuffering(true); });
+    audio.addEventListener("waiting", () => { if (state.nativeAudio && state.playRequested) setBuffering(true); });
+    audio.addEventListener("stalled", () => { if (state.nativeAudio && state.playRequested) setBuffering(true); });
+    audio.addEventListener("canplay", () => { if (state.nativeAudio) setBuffering(false); });
+    audio.addEventListener("play", () => { if (!state.nativeAudio) return; state.playRequested = true; state.buffering = true; updatePlayerUi(); });
+    audio.addEventListener("playing", () => { if (!state.nativeAudio) return; state.buffering = false; state.isPlaying = true; state.playRequested = true; state.switching = false; updatePlayerUi(); });
+    audio.addEventListener("pause", () => { if (!state.nativeAudio || state.switching) return; state.buffering = false; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
     audio.addEventListener("timeupdate", () => { if (state.nativeAudio) setProgress(audio.currentTime, audio.duration); });
     audio.addEventListener("loadedmetadata", () => setProgress(audio.currentTime, audio.duration));
     audio.addEventListener("ended", () => { if (state.nativeAudio) handleEnded(); });
-    audio.addEventListener("error", () => { if (!state.nativeAudio || !state.currentTrack?.srcUrl || state.switching) return; state.nativeAudio = false; showToast("Lecteur de secours activé."); loadSoundCloudFallback(state.currentTrack); });
+    audio.addEventListener("error", () => { if (!state.nativeAudio || !state.currentTrack?.srcUrl || state.switching) return; state.buffering = true; state.nativeAudio = false; showToast("Lecteur de secours activé."); loadSoundCloudFallback(state.currentTrack); });
   }
 
   function setupMediaSession() {
@@ -819,7 +838,7 @@
       try { fullPlayer.setPointerCapture(event.pointerId); } catch {}
     });
     fullPlayer.addEventListener("pointermove", (event) => {
-      if (!tracking || !isAndroidApp) return;
+      if (!tracking || !isAppPlayer) return;
       const dx = event.clientX - startX; const dy = event.clientY - startY;
       if (dy > 0 && Math.abs(dy) > Math.abs(dx) + 8) {
         screen.classList.add("is-dragging");

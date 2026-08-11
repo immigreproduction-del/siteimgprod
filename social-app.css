@@ -525,8 +525,10 @@ textarea:focus-visible {
   transition: background 160ms ease;
 }
 
-.app-post:hover {
-  background: color-mix(in srgb, var(--app-surface) 42%, transparent);
+@media (hover: hover) {
+  .app-post:hover {
+    background: color-mix(in srgb, var(--app-surface) 42%, transparent);
+  }
 }
 
 .app-post::before {
@@ -2863,6 +2865,71 @@ html.app-ios.app-keyboard-open .hub-mini-player,
 html.app-ios.app-keyboard-open .hub-social-music-button,
 html.app-ios.app-keyboard-open .app-floating-compose {
   display: none !important;
+}
+
+html.app-android.app-standalone,
+html.app-android.app-standalone body {
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+html.app-android.app-standalone body {
+  padding-bottom: 0;
+  overscroll-behavior: none;
+}
+
+html.app-android.app-standalone .social-app {
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html.app-android.app-standalone .app-header,
+html.app-android.app-standalone .app-bottom-nav {
+  position: relative;
+  right: 0;
+  left: 0;
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+html.app-android.app-standalone .app-main {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  scroll-padding-bottom: 92px;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.app-android.app-standalone .app-main::-webkit-scrollbar {
+  display: none;
+}
+
+html.app-android.app-standalone .app-bottom-nav {
+  margin-top: auto;
+  background: rgba(16,17,20,.96);
+  box-shadow: 0 -10px 30px rgba(0,0,0,.24);
+  transform: translateZ(0);
+}
+
+html.app-android.app-keyboard-open .app-bottom-nav,
+html.app-android.app-keyboard-open .hub-mini-player,
+html.app-android.app-keyboard-open .hub-social-music-button,
+html.app-android.app-keyboard-open .app-floating-compose {
+  display: none !important;
+}
+
+html:is(.app-ios,.app-android) button,
+html:is(.app-ios,.app-android) [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html.app-ios.app-browser .app-install-guide {

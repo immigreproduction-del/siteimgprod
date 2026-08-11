@@ -23,15 +23,18 @@
       (() => {
         const ua = navigator.userAgent || "";
         const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-        const isStandalone = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
+        const isAndroid = /android/i.test(ua);
+        const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+        const isStandalone = Boolean(isNativeApp || window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
         if (isIos) document.documentElement.classList.add("app-ios");
+        if (isAndroid) document.documentElement.classList.add("app-android");
         document.documentElement.classList.add(isStandalone ? "app-standalone" : "app-browser");
       })();
     </script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=19" />
-    <link rel="stylesheet" href="/social-hub.css?v=13" />
+    <link rel="stylesheet" href="/social-app.css?v=20" />
+    <link rel="stylesheet" href="/social-hub.css?v=14" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -403,7 +406,7 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=20" defer></script>
-    <script src="/social-hub.js?v=16" defer></script>
+    <script src="/social-app.js?v=21" defer></script>
+    <script src="/social-hub.js?v=17" defer></script>
   </body>
 </html>

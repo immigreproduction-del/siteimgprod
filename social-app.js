@@ -43,13 +43,17 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const app = $("#socialApp");
   const userAgent = navigator.userAgent || "";
-  const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
+  const previewParams = new URLSearchParams(window.location.search);
+  const isLocalPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const previewIosApp = isLocalPreview && previewParams.has("previewIosUi");
+  const previewAndroidApp = isLocalPreview && previewParams.has("previewAndroidUi");
+  const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.() || previewAndroidApp);
   const platform = {
-    isAndroid: /android/i.test(userAgent),
-    isIos: /iphone|ipad|ipod/i.test(userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
+    isAndroid: previewAndroidApp || /android/i.test(userAgent),
+    isIos: previewIosApp || /iphone|ipad|ipod/i.test(userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
     isIosSafari: /safari/i.test(userAgent) && !/(crios|fxios|edgios|opios)/i.test(userAgent),
     isNativeApp,
-    isStandalone: Boolean(isNativeApp || window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches),
+    isStandalone: Boolean(isNativeApp || previewIosApp || window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches),
   };
 
   document.documentElement.classList.toggle("app-android", platform.isAndroid);
@@ -58,7 +62,7 @@
   document.documentElement.classList.toggle("app-browser", !platform.isStandalone);
 
   function appScrollRoot() {
-    if (platform.isIos && platform.isStandalone) return $(".app-main") || document.scrollingElement || document.documentElement;
+    if ((platform.isIos || platform.isAndroid) && platform.isStandalone) return $(".app-main") || document.scrollingElement || document.documentElement;
     return document.scrollingElement || document.documentElement;
   }
 
@@ -105,6 +109,21 @@
       if (!event.target.matches?.("input, textarea, select, [contenteditable='true']")) return;
       window.setTimeout(() => event.target.scrollIntoView({ block: "center", behavior: "smooth" }), 260);
     });
+    document.addEventListener("dragstart", (event) => {
+      if (event.target.closest?.("img, video")) event.preventDefault();
+    });
+  }
+
+  function setupAndroidExperience() {
+    if (!platform.isAndroid || !platform.isStandalone) return;
+    const root = document.documentElement;
+    const syncKeyboard = () => {
+      const active = document.activeElement;
+      const keyboardOpen = Boolean(active?.matches?.("input, textarea, select, [contenteditable='true']"));
+      root.classList.toggle("app-keyboard-open", keyboardOpen);
+    };
+    document.addEventListener("focusin", syncKeyboard);
+    document.addEventListener("focusout", () => window.setTimeout(syncKeyboard, 120));
     document.addEventListener("dragstart", (event) => {
       if (event.target.closest?.("img, video")) event.preventDefault();
     });
@@ -1649,7 +1668,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=17", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=18", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1677,7 +1696,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=17", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=18", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1871,6 +1890,7 @@
   function init() {
     if (!app) return;
     setupIosExperience();
+    setupAndroidExperience();
     bindEvents();
     setView("home", { loadProfile: false });
     updateSettingsUi();
