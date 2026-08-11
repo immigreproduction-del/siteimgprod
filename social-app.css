@@ -2267,6 +2267,7 @@ html.app-ios {
 }
 
 html.app-ios body {
+  padding-bottom: 0;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2331,11 +2332,15 @@ html.app-ios.app-standalone .app-header {
 html.app-ios.app-standalone .app-bottom-nav {
   margin-top: auto;
   padding-right: max(10px, env(safe-area-inset-right));
-  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-bottom: clamp(7px, env(safe-area-inset-bottom), 14px);
   padding-left: max(10px, env(safe-area-inset-left));
   background: var(--app-bg);
   box-shadow: 0 -10px 30px rgba(0, 0, 0, .2);
   transform: translateZ(0);
+}
+
+html.app-ios.app-browser .app-bottom-nav {
+  padding-bottom: 7px;
 }
 
 html.app-ios.app-standalone .app-main {
