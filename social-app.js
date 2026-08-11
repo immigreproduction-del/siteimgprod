@@ -1107,7 +1107,9 @@
     badge.hidden = !state.unreadCount;
     $("#appNotificationTotal").textContent = String(state.notifications.length);
     $("#appNotificationUnread").textContent = String(state.unreadCount);
+    $("#appReadNotifications").hidden = !state.user;
     $("#appReadNotifications").disabled = !state.unreadCount;
+    $(".app-notification-filters").hidden = !state.user;
     $$('[data-notification-filter]').forEach((button) => {
       const active = button.dataset.notificationFilter === state.notificationFilter;
       button.classList.toggle("is-active", active);
@@ -1270,6 +1272,8 @@
     const { profile, playlists, posts, ownProfile } = payload;
     const activity = profileActivityLabel(profile, ownProfile);
     const online = activity.startsWith("Actif maintenant");
+    const activityHidden = /masquée|Choisis/i.test(activity);
+    const summaryActivity = activityHidden ? "Activité masquée" : online ? "Actif maintenant" : "Hors ligne";
     const memberDate = new Date(profile.createdAt);
     const memberLabel = Number.isFinite(memberDate.getTime())
       ? new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(memberDate)
@@ -1288,7 +1292,7 @@
       <section class="app-profile-summary">
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
-          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small><em class="${online ? "is-online" : ""}">${online ? "Actif maintenant" : "Hors ligne"}</em></span>
+          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small><em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
           ${ownProfile ? `<button class="app-profile-edit-button" type="button" id="appProfileEditButton"><span aria-hidden="true">✎</span> Modifier</button>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>
