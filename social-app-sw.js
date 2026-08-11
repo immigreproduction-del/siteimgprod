@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v38";
+const CACHE_NAME = "immigre-social-v39";
 const IMAGE_CACHE = "immigre-social-images-v2";
 const CACHE_PREFIX = "immigre-social-";
 const MAX_IMAGE_ENTRIES = 140;
@@ -7,6 +7,7 @@ const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
   "/social-app.js",
+  "/social-app-bootstrap.js",
   "/social-hub.css",
   "/social-hub.js",
   "/assets/logos/immigre-production-logo.png",
@@ -85,7 +86,10 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil((async () => {
-    const target = new URL(event.notification.data?.url || "/social-app/", self.location.origin).href;
+    const requested = new URL(event.notification.data?.url || "/social-app/", self.location.origin);
+    const target = requested.origin === self.location.origin
+      ? requested.href
+      : new URL("/social-app/", self.location.origin).href;
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = clients.find((client) => client.url.startsWith(self.location.origin + "/social-app"));
     if (existing) {

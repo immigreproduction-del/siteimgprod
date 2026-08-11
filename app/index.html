@@ -3,9 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <script>
-      if (location.pathname.startsWith("/app")) location.replace("/social-app/");
-    </script>
+    <script src="/app-redirect.js"></script>
     <meta name="theme-color" content="#0d1012" />
     <meta name="description" content="L'application Immigré Production : musique, radio, clips, store et mini-jeu." />
     <meta property="og:type" content="website" />
@@ -130,9 +128,7 @@
             <div><span class="section-label">ÉCRIRE À IMMIGRÉ PROD</span><h1>Kontact</h1><p>Une idée, un bug ou juste un message à faire passer.</p></div>
             <button class="action-button action-ghost compact" type="button" data-route="home">Retour</button>
           </div>
-          <form class="app-contact-form" id="appContactForm" action="https://splitforms.com/api/submit" method="POST">
-            <input type="hidden" name="access_key" value="788f98bdd18e448d8edab2fafecbbe9f" />
-            <input type="hidden" name="_to" value="immigreproduction@gmail.com" />
+          <form class="app-contact-form" id="appContactForm" action="/api/contact" method="POST">
             <input class="contact-honeypot" type="text" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <div class="contact-form-heading"><span class="contact-form-icon" aria-hidden="true">✉</span><div><strong>immigreproduction@gmail.com</strong><small>Réponse directement par e-mail</small></div></div>
             <div class="app-contact-grid">

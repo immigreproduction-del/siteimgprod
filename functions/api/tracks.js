@@ -1,3 +1,5 @@
+import { rateLimit } from "./_security.js";
+
 const TRACKS_KEY = "soundcloud-tracks-cache";
 const CACHE_TTL = 120;
 
@@ -116,6 +118,10 @@ async function refreshTracks(env) {
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const forceRefresh = url.searchParams.get("refresh") === "1";
+  if (forceRefresh) {
+    const limited = await rateLimit(request, env, { scope: "tracks-refresh", limit: 3, windowSeconds: 600 });
+    if (limited) return limited;
+  }
   const cached = env.PRODUCTS_KV ? await env.PRODUCTS_KV.get(TRACKS_KEY, "json") : null;
   const cacheAge = cached?.updatedAt ? (Date.now() - Date.parse(cached.updatedAt)) / 1000 : Number.POSITIVE_INFINITY;
 
@@ -128,9 +134,10 @@ export async function onRequestGet({ request, env }) {
     const payload = await refreshTracks(env);
     return json({ ...payload, source: "soundcloud" });
   } catch (error) {
+    console.error("SoundCloud refresh failed", error?.message || error);
     if (cached?.tracks?.length) {
-      return json({ ...cached, source: "stale-cache", warning: String(error?.message || error) });
+      return json({ ...cached, source: "stale-cache", warning: "Actualisation momentanément indisponible." });
     }
-    return json({ tracks: [], updatedAt: null, source: "fallback", error: String(error?.message || error) }, 502);
+    return json({ tracks: [], updatedAt: null, source: "fallback", error: "Catalogue momentanément indisponible." }, 502);
   }
 }

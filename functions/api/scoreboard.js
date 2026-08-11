@@ -1,3 +1,5 @@
+import { adminAuthorized, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+
 const SCOREBOARD_KEY = "minigame-scoreboard";
 
 function json(data, status = 200) {
@@ -8,19 +10,6 @@ function json(data, status = 200) {
       "Cache-Control": "no-store",
     },
   });
-}
-
-async function readJson(request) {
-  try {
-    return await request.json();
-  } catch {
-    return {};
-  }
-}
-
-function isAuthorized(env, username, password) {
-  const expectedUser = env.ADMIN_USER || "admin";
-  return Boolean(env.ADMIN_PASSWORD && username === expectedUser && password === env.ADMIN_PASSWORD);
 }
 
 function normalizePseudo(value) {
@@ -51,18 +40,23 @@ export async function onRequestGet({ env }) {
 }
 
 export async function onRequestPost({ request, env }) {
-  const body = await readJson(request);
+  const originError = sameOriginError(request);
+  if (originError) return originError;
+  const limited = await rateLimit(request, env, { scope: "scoreboard-post", limit: 20, windowSeconds: 60 });
+  if (limited) return limited;
+  const body = await readLimitedJson(request, 4096);
 
   if (!env.PRODUCTS_KV) {
     return json({ error: "KV binding missing" }, 500);
   }
 
   const pseudo = normalizePseudo(body.pseudo);
-  const score = Math.max(0, Number.parseInt(body.score, 10) || 0);
+  const score = Number.parseInt(body.score, 10);
 
-  if (!pseudo) {
+  if (!/^[\p{L}\p{N}_. -]{3,24}$/u.test(pseudo)) {
     return json({ error: "Pseudo required" }, 400);
   }
+  if (!Number.isInteger(score) || score < 0 || score > 10000) return json({ error: "Invalid score" }, 400);
 
   const scores = await readScores(env);
   const existingIndex = scores.findIndex((entry) => entry.pseudo.toLowerCase() === pseudo.toLowerCase());
@@ -91,13 +85,17 @@ export async function onRequestPost({ request, env }) {
 }
 
 export async function onRequestDelete({ request, env }) {
-  const body = await readJson(request);
+  const originError = sameOriginError(request);
+  if (originError) return originError;
+  const limited = await rateLimit(request, env, { scope: "scoreboard-admin", limit: 8, windowSeconds: 900 });
+  if (limited) return limited;
+  const body = await readLimitedJson(request, 4096);
 
   if (!env.PRODUCTS_KV) {
     return json({ error: "KV binding missing" }, 500);
   }
 
-  if (!isAuthorized(env, body.username, body.password)) {
+  if (!(await adminAuthorized(env, body.username, body.password))) {
     return json({ error: "Unauthorized" }, 401);
   }
 

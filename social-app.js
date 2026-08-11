@@ -1047,13 +1047,28 @@
   async function uploadMedia(file) {
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"]);
+    const namedAudio = /\.(mp3|wav)$/i.test(file.name);
+    if (!allowedTypes.has(file.type) && !namedAudio) throw new Error("Format de média non pris en charge.");
     const configResponse = await fetch("/api/cloudinary-config", { credentials: "same-origin", headers: { Accept: "application/json" } });
     const config = await configResponse.json().catch(() => ({}));
-    if (!configResponse.ok || !config.cloudName || !config.uploadPreset) throw new Error("Cloudinary n'est pas configuré.");
+    if (!configResponse.ok || !config.configured || !config.signed || !config.cloudName || !config.uploadPreset) throw new Error("L'upload sécurisé Cloudinary n'est pas configuré.");
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signatureResponse = await fetch("/api/cloudinary-signature", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset }),
+    });
+    const signed = await signatureResponse.json().catch(() => ({}));
+    if (!signatureResponse.ok || !signed.signature || !signed.apiKey) throw new Error(signed.error || "Signature Cloudinary indisponible.");
     const form = new FormData();
     form.append("file", file);
-    form.append("upload_preset", config.uploadPreset);
-    form.append("folder", "immigre-social");
+    form.append("upload_preset", signed.uploadPreset);
+    form.append("folder", signed.folder);
+    form.append("api_key", signed.apiKey);
+    form.append("timestamp", String(signed.timestamp));
+    form.append("signature", signed.signature);
     const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/auto/upload`, { method: "POST", body: form });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
@@ -1668,7 +1683,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=24", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=25", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1696,7 +1711,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=24", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=25", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

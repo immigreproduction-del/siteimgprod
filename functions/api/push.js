@@ -1,5 +1,19 @@
 const textEncoder = new TextEncoder();
 
+export function isTrustedPushEndpoint(value) {
+  try {
+    const url = new URL(String(value || ""));
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
+    const host = url.hostname.toLowerCase();
+    return host === "fcm.googleapis.com"
+      || host === "updates.push.services.mozilla.com"
+      || host === "push.services.mozilla.com"
+      || host.endsWith(".push.apple.com");
+  } catch {
+    return false;
+  }
+}
+
 function concatBytes(...parts) {
   const length = parts.reduce((total, part) => total + part.length, 0);
   const result = new Uint8Array(length);
@@ -159,6 +173,7 @@ export function pushPublicKey(env) {
 
 export async function sendWebPush(env, subscription, payload) {
   if (!pushConfigured(env)) return false;
+  if (!isTrustedPushEndpoint(subscription.endpoint)) throw new Error("Destination push non autorisée.");
   const encrypted = await encryptPayload(subscription, payload);
   const vapid = await createVapidAuthorization(env, subscription.endpoint);
   const response = await fetch(subscription.endpoint, {
@@ -195,7 +210,7 @@ export async function sendPushToUser(db, env, userId, payload) {
     try {
       await sendWebPush(env, { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload);
     } catch (error) {
-      console.error("Web push failed", row.endpoint, error?.message || error);
+      console.error("Web push failed", row.id, error?.status || error?.message || "unknown");
       if ([404, 410].includes(Number(error?.status))) {
         await db.prepare("DELETE FROM community_push_subscriptions WHERE id = ?").bind(row.id).run();
       }

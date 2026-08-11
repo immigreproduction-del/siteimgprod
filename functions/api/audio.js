@@ -38,6 +38,7 @@ export async function onRequestGet({ request }) {
       },
     });
   } catch (error) {
-    return response(JSON.stringify({ error: String(error?.message || error) }), 502);
+    console.error("SoundCloud audio resolution failed", error?.message || error);
+    return response(JSON.stringify({ error: "Audio momentanément indisponible." }), 502);
   }
 }

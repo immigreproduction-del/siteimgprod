@@ -1,3 +1,5 @@
+import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -8,48 +10,40 @@ function json(data, status = 200) {
   });
 }
 
-async function readJson(request) {
-  try {
-    return await request.json();
-  } catch {
-    return {};
-  }
-}
-
-function parameterValue(value) {
-  if (Array.isArray(value)) {
-    return value.join(",");
-  }
-  if (value && typeof value === "object") {
-    return JSON.stringify(value);
-  }
-  return String(value);
-}
-
-async function sha256Hex(value) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+async function sha1Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function onRequestPost({ request, env }) {
+  const originError = sameOriginError(request);
+  if (originError) return originError;
+  const user = await authenticatedCommunityUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+  const limited = await rateLimit(request, env, { scope: "cloudinary-sign", limit: 8, windowSeconds: 600, subject: user.id });
+  if (limited) return limited;
+  const dailyLimited = await rateLimit(request, env, { scope: "cloudinary-sign-daily", limit: 40, windowSeconds: 86400, subject: user.id });
+  if (dailyLimited) return dailyLimited;
+
   const secret = String(env.CLOUDINARY_API_SECRET || "").trim();
   const apiKey = String(env.CLOUDINARY_API_KEY || "").trim();
-  if (!secret || !apiKey) {
+  const uploadPreset = String(env.CLOUDINARY_UPLOAD_PRESET || "").trim();
+  if (!secret || !apiKey || !uploadPreset) {
     return json({ error: "La signature Cloudinary n'est pas configurée." }, 503);
   }
 
-  const body = await readJson(request);
+  const body = await readLimitedJson(request, 4096);
   const timestamp = Number(body.timestamp || Math.floor(Date.now() / 1000));
-  if (!Number.isInteger(timestamp) || Math.abs(Math.floor(Date.now() / 1000) - timestamp) > 3600) {
+  if (!Number.isInteger(timestamp) || Math.abs(Math.floor(Date.now() / 1000) - timestamp) > 300) {
     return json({ error: "Timestamp Cloudinary invalide." }, 400);
   }
+  if (body.folder && body.folder !== "immigre-social") return json({ error: "Dossier Cloudinary invalide." }, 400);
+  if (body.upload_preset && body.upload_preset !== uploadPreset) return json({ error: "Preset Cloudinary invalide." }, 400);
 
-  const excluded = new Set(["file", "cloud_name", "resource_type", "api_key", "signature"]);
-  const params = Object.entries({ ...body, timestamp })
-    .filter(([key, value]) => !excluded.has(key) && value !== "" && value !== null && value !== undefined)
-    .map(([key, value]) => [key, parameterValue(value)])
+  const params = Object.entries({ folder: "immigre-social", timestamp, upload_preset: uploadPreset })
+    .map(([key, value]) => [key, String(value)])
     .sort(([left], [right]) => left.localeCompare(right));
   const serialized = params.map(([key, value]) => `${key}=${value}`).join("&");
-  const signature = await sha256Hex(`${serialized}${secret}`);
-  return json({ signature, timestamp, apiKey });
+  const signature = await sha1Hex(`${serialized}${secret}`);
+  return json({ signature, timestamp, apiKey, folder: "immigre-social", uploadPreset });
 }

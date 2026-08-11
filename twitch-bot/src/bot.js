@@ -14,7 +14,7 @@ const config = {
   username: cleanValue(process.env.TWITCH_USERNAME).toLowerCase(),
   token: normalizeOauthToken(process.env.TWITCH_OAUTH_TOKEN),
   channel: cleanValue(process.env.TWITCH_CHANNEL).replace(/^#/, "").toLowerCase(),
-  queueApi: process.env.RADIO_QUEUE_API || "https://siteimgprod.pages.dev/api/radio-queue",
+  queueApi: process.env.RADIO_QUEUE_API || "https://immigreprod.pages.dev/api/radio-queue",
   queueSecret: process.env.RADIO_QUEUE_SECRET || "",
   commandName: (process.env.COMMAND_NAME || "!addmusic").toLowerCase(),
   cooldownSeconds: Number(process.env.COMMAND_COOLDOWN_SECONDS || 8),
@@ -53,7 +53,13 @@ function parseMusicRequest(message) {
 
   try {
     const parsedUrl = new URL(url);
-    if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+    const host = parsedUrl.hostname.toLowerCase();
+    const trustedHost = host === "youtube.com"
+      || host.endsWith(".youtube.com")
+      || host === "youtu.be"
+      || host === "soundcloud.com"
+      || host.endsWith(".soundcloud.com");
+    if (parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password || parsedUrl.port || !trustedHost) {
       return { error: "Lien invalide." };
     }
 
@@ -103,6 +109,11 @@ async function addToRadioQueue(pseudo, url) {
 requireEnv("TWITCH_USERNAME", config.username);
 requireEnv("TWITCH_OAUTH_TOKEN", config.token);
 requireEnv("TWITCH_CHANNEL", config.channel);
+requireEnv("RADIO_QUEUE_SECRET", config.queueSecret);
+if (config.queueSecret.length < 32) {
+  console.error("RADIO_QUEUE_SECRET doit contenir au moins 32 caractères aléatoires.");
+  process.exit(1);
+}
 
 const client = new tmi.Client({
   options: { debug: false, messagesLogLevel: "info" },

@@ -2,6 +2,7 @@
 server-*.log
 server.*.log
 node_modules/
+.wrangler/
 android-shell/assets/
 android/.gradle/
 android/app/build/

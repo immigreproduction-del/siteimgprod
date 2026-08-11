@@ -19,18 +19,7 @@
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" />
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" />
-    <script>
-      (() => {
-        const ua = navigator.userAgent || "";
-        const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-        const isAndroid = /android/i.test(ua);
-        const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.());
-        const isStandalone = Boolean(isNativeApp || window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
-        if (isIos) document.documentElement.classList.add("app-ios");
-        if (isAndroid) document.documentElement.classList.add("app-android");
-        document.documentElement.classList.add(isStandalone ? "app-standalone" : "app-browser");
-      })();
-    </script>
+    <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=20" />
@@ -122,8 +111,8 @@
 
         <section class="app-view hub-view" id="hubContactView" data-app-screen="contact">
           <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Écrire à Immigré Prod</p><h1>Kontact</h1></div></div>
-          <form class="hub-contact-form" id="hubContactForm" action="https://splitforms.com/api/submit" method="POST">
-            <input type="hidden" name="access_key" value="788f98bdd18e448d8edab2fafecbbe9f" /><input type="hidden" name="_to" value="immigreproduction@gmail.com" /><input class="hub-honeypot" type="text" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <form class="hub-contact-form" id="hubContactForm" action="/api/contact" method="POST">
+            <input class="hub-honeypot" type="text" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <div class="hub-contact-address"><span>✉</span><div><strong>immigreproduction@gmail.com</strong><small>Le message part directement depuis l'app.</small></div></div>
             <label>Nom<input name="name" required autocomplete="name" placeholder="Ton nom" /></label><label>E-mail<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="ton@email.fr" /></label><label>Sujet<input name="subject" required placeholder="De quoi veux-tu parler ?" /></label><label>Message<textarea name="message" required rows="6" placeholder="Ton message..."></textarea></label>
             <button class="hub-primary-button" type="submit">Envoyer le message</button><p class="hub-contact-result" id="hubContactResult" role="status" hidden></p>

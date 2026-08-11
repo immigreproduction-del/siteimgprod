@@ -1,16 +1,16 @@
 {
-  "versionCode": 11,
-  "versionName": "1.2.5",
+  "versionCode": 12,
+  "versionName": "1.2.6",
   "mandatory": true,
-  "apkUrl": "/assets/downloads/Immigre-App-v1.2.5.apk",
-  "legacyApkUrl": "https://tinyurl.com/29ueotmb",
-  "message": "Correctif 1.2.5 : lecteur Android stabilisé et commandes multimédias sur l’écran verrouillé sans crash.",
-  "contentVersion": "2026.08.11.1",
-  "contentTitle": "Les mises à jour deviennent plus simples",
-  "contentMessage": "Cette mise à jour est déjà appliquée. Aucune réinstallation n’est nécessaire.",
+  "apkUrl": "/assets/downloads/Immigre-App-v1.2.6.apk",
+  "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.6.apk",
+  "message": "Correctif de sécurité 1.2.6 : connexions HTTPS strictes, sauvegardes sensibles désactivées et mises à jour limitées au domaine officiel.",
+  "contentVersion": "2026.08.12.1",
+  "contentTitle": "Sécurité renforcée",
+  "contentMessage": "Les comptes, uploads, notifications et mises à jour de l’application sont désormais mieux protégés.",
   "contentNotes": [
-    "Les nouveautés ordinaires arrivent désormais automatiquement dans l’application.",
-    "La fenêtre de mise à jour reste présente pour expliquer les changements.",
-    "L’installateur APK ne sera utilisé que pour une modification Android indispensable."
+    "Protection contre les tentatives de connexion et les abus d’API.",
+    "Uploads médias signés et limités aux membres connectés.",
+    "Mise à jour Android acceptée uniquement depuis immigreprod.pages.dev."
   ]
 }

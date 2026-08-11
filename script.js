@@ -183,8 +183,8 @@ const defaultProducts = [
 ];
 
 let products = structuredClone(defaultProducts);
-let adminUsername = sessionStorage.getItem("immigre-admin-user") || "";
-let adminPassword = sessionStorage.getItem("immigre-admin-password") || "";
+let adminUsername = "";
+let adminPassword = "";
 
 const pages = document.querySelectorAll(".page-view");
 const navButtons = document.querySelectorAll("[data-page]");
@@ -2615,6 +2615,20 @@ async function loadSocialCloudinaryConfig() {
   return data;
 }
 
+async function loadSocialCloudinarySignature(config) {
+  if (!config?.configured || !config?.signed) throw new Error("L'upload sécurisé Cloudinary n'est pas configuré.");
+  const timestamp = Math.floor(Date.now() / 1000);
+  const response = await fetch("/api/cloudinary-signature", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.signature || !data.apiKey) throw new Error(data.error || "Signature Cloudinary indisponible.");
+  return data;
+}
+
 async function openSocialMediaUpload() {
   if (!communityUser) {
     openAccountAuth("login");
@@ -2662,11 +2676,16 @@ function uploadSocialMediaFile(file) {
   socialUploadProgressLabel.textContent = "0 %";
   socialUploadStatus.textContent = "Préparation...";
 
-  loadSocialCloudinaryConfig().then((config) => new Promise((resolve, reject) => {
+  loadSocialCloudinaryConfig().then(async (config) => {
+    const signed = await loadSocialCloudinarySignature(config);
+    return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("upload_preset", config.uploadPreset);
-    formData.append("folder", "immigre-social");
+    formData.append("upload_preset", signed.uploadPreset);
+    formData.append("folder", signed.folder);
+    formData.append("api_key", signed.apiKey);
+    formData.append("timestamp", String(signed.timestamp));
+    formData.append("signature", signed.signature);
     const request = new XMLHttpRequest();
     request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/auto/upload`);
     request.upload.addEventListener("progress", (event) => {
@@ -2694,7 +2713,8 @@ function uploadSocialMediaFile(file) {
     request.addEventListener("error", () => reject(new Error("Connexion Cloudinary impossible.")));
     request.addEventListener("abort", () => reject(new Error("Upload annulé.")));
     request.send(formData);
-  })).then((data) => {
+    });
+  }).then((data) => {
     socialMediaAsset = {
       secureUrl: data.secure_url,
       resourceType: data.resource_type || "image",
@@ -5975,9 +5995,7 @@ adminEnter.addEventListener("click", async () => {
     });
 
     if (response.ok) {
-      sessionStorage.setItem("immigre-admin", "true");
-      sessionStorage.setItem("immigre-admin-user", adminUsername);
-      sessionStorage.setItem("immigre-admin-password", adminPassword);
+      adminPass.value = "";
       adminError.textContent = "";
       unlockAdmin();
       return;
@@ -6825,9 +6843,6 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/site-sw.js?v=2", { scope: "/" }).catch(() => {});
   }, { once: true });
-}
-if (sessionStorage.getItem("immigre-admin") === "true") {
-  unlockAdmin();
 }
 loadPlaybackQueue();
 loadListeningHistory();

@@ -17,8 +17,8 @@ Remplis ensuite `.env`.
 - `TWITCH_USERNAME` : compte Twitch du bot.
 - `TWITCH_OAUTH_TOKEN` : token OAuth du compte bot, au format `oauth:...`.
 - `TWITCH_CHANNEL` : chaîne Twitch à écouter.
-- `RADIO_QUEUE_API` : URL de l'API du site, par défaut `https://siteimgprod.pages.dev/api/radio-queue`.
-- `RADIO_QUEUE_SECRET` : clé optionnelle si tu l'ajoutes dans Cloudflare Pages.
+- `RADIO_QUEUE_API` : URL de l'API du site, par défaut `https://immigreprod.pages.dev/api/radio-queue`.
+- `RADIO_QUEUE_SECRET` : clé obligatoire, identique dans Railway et Cloudflare Pages.
 - `COMMAND_NAME` : commande du chat, par défaut `!addmusic`.
 - `COMMAND_COOLDOWN_SECONDS` : anti-spam par utilisateur.
 

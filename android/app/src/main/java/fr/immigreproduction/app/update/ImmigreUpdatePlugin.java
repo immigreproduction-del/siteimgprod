@@ -136,7 +136,23 @@ public final class ImmigreUpdatePlugin extends Plugin {
         String url = call.getString("url", "");
         String filename = call.getString("filename", "Immigre-App-update.apk")
             .replaceAll("[^A-Za-z0-9._-]", "-");
-        if (!url.startsWith("https://")) {
+        Uri updateUri;
+        try {
+            updateUri = Uri.parse(url);
+        } catch (RuntimeException error) {
+            call.reject("Lien de mise à jour invalide");
+            return;
+        }
+        String updateHost = updateUri.getHost();
+        String updatePath = updateUri.getPath();
+        boolean trustedUpdate = "https".equalsIgnoreCase(updateUri.getScheme())
+            && "immigreprod.pages.dev".equalsIgnoreCase(updateHost)
+            && updateUri.getPort() == -1
+            && updateUri.getUserInfo() == null
+            && updatePath != null
+            && updatePath.startsWith("/assets/downloads/")
+            && updatePath.endsWith(".apk");
+        if (!trustedUpdate) {
             call.reject("Lien de mise à jour invalide");
             return;
         }
@@ -183,7 +199,7 @@ public final class ImmigreUpdatePlugin extends Plugin {
             return;
         }
 
-        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url))
+        DownloadManager.Request request = new DownloadManager.Request(updateUri)
             .setTitle("Mise à jour Immigré App")
             .setDescription("Téléchargement de " + filename)
             .setMimeType("application/vnd.android.package-archive")

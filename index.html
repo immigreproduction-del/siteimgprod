@@ -79,7 +79,7 @@
             </p>
             <div class="hero-actions">
               <a class="button primary app-install-home-button" data-home-ios-install href="https://immigreprod.pages.dev/social-app/?install=1">Installer la version iOS</a>
-              <a class="button secondary apk-download-button" data-home-android-install href="/assets/downloads/Immigre-App-v1.2.5.apk" download>Installer l’APK Android</a>
+              <a class="button secondary apk-download-button" data-home-android-install href="/assets/downloads/Immigre-App-v1.2.6.apk" download>Installer l’APK Android</a>
             </div>
           </div>
           <div class="hero-panel" aria-label="Sélection rapide">
@@ -1037,9 +1037,7 @@
             <h1>Kontact</h1>
             <p>Une question, une korrection, un visuel à ajouter ou une demande liée au site.</p>
           </div>
-          <form class="contact-form" id="contactForm" action="https://splitforms.com/api/submit" method="POST">
-            <input type="hidden" name="access_key" value="788f98bdd18e448d8edab2fafecbbe9f" />
-            <input type="hidden" name="_to" value="immigreproduction@gmail.com" />
+          <form class="contact-form" id="contactForm" action="/api/contact" method="POST">
             <input type="text" name="botcheck" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <div class="form-grid">
               <label>Nom<input id="contactName" name="name" required autocomplete="name" /></label>
@@ -1270,7 +1268,7 @@
         </div>
         <div class="social-app-announcement-actions">
           <a class="button primary" href="https://immigreprod.pages.dev/social-app/" data-social-app-open>Ouvrir Immigré App</a>
-          <a class="button secondary apk-download-button" href="/assets/downloads/Immigre-App-v1.2.5.apk" download>Télécharger l’APK</a>
+          <a class="button secondary apk-download-button" href="/assets/downloads/Immigre-App-v1.2.6.apk" download>Télécharger l’APK</a>
           <button class="button secondary" type="button" data-social-app-close>Plus tard</button>
         </div>
       </section>

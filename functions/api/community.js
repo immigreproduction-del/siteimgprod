@@ -1,4 +1,5 @@
-import { pushConfigured, pushPublicKey, sendPushToUser } from "./push.js";
+import { isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendPushToUser } from "./push.js";
+import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -14,14 +15,6 @@ function json(data, status = 200, headers = {}) {
       ...headers,
     },
   });
-}
-
-async function readJson(request) {
-  try {
-    return await request.json();
-  } catch {
-    return {};
-  }
 }
 
 function normalizePseudo(value) {
@@ -44,7 +37,7 @@ function normalizeMediaUrl(value) {
   const normalized = String(value || "").trim().slice(0, 1200);
   try {
     const url = new URL(normalized);
-    return ["https:", "http:"].includes(url.protocol) ? url.toString() : "";
+    return url.protocol === "https:" && url.hostname === "res.cloudinary.com" ? url.toString() : "";
   } catch {
     return "";
   }
@@ -98,7 +91,7 @@ async function verifyPassword(password, storedHash) {
       return false;
     }
     const actual = await hashPassword(password, base64UrlToBytes(saltValue));
-    return actual === `${saltValue}.${expected}`;
+    return constantTimeEqual(actual, `${saltValue}.${expected}`);
   } catch {
     return false;
   }
@@ -362,10 +355,6 @@ async function ownedPlaylist(db, playlistId, userId) {
       .first();
     return playlist ? { ...playlist, cover_url: "" } : null;
   }
-}
-
-function adminAuthorized(env, username, password) {
-  return Boolean(env.ADMIN_PASSWORD && username === (env.ADMIN_USER || "admin") && password === env.ADMIN_PASSWORD);
 }
 
 function dailyVoteDay() {
@@ -779,6 +768,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (view === "members") {
+    if (!user) return json({ error: "Authentication required" }, 401);
     const search = String(new URL(request.url).searchParams.get("search") || "").trim().slice(0, 24);
     const prefix = `${search}%`;
     const result = await env.IMMIGRE_DB.prepare(`
@@ -798,6 +788,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (view === "community-dashboard") {
+    if (!user) return json({ error: "Authentication required" }, 401);
     const members = await env.IMMIGRE_DB.prepare(`
       SELECT id, username, display_name, avatar_url, created_at, last_seen_at, activity_consent
       FROM community_users
@@ -881,11 +872,19 @@ export async function onRequestPost({ request, env }) {
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
 
-  const body = await readJson(request);
+  const originError = sameOriginError(request);
+  if (originError) return originError;
+
+  const body = await readLimitedJson(request, 1100000);
   const action = String(body.action || "");
   const db = env.IMMIGRE_DB;
 
+  const generalLimit = await rateLimit(request, env, { scope: "community-write", limit: 120, windowSeconds: 60 });
+  if (generalLimit) return generalLimit;
+
   if (action === "register") {
+    const limited = await rateLimit(request, env, { scope: "community-register", limit: 5, windowSeconds: 3600 });
+    if (limited) return limited;
     const username = normalizePseudo(body.username);
     const password = String(body.password || "");
     if (!isValidPseudo(username)) {
@@ -905,14 +904,18 @@ export async function onRequestPost({ request, env }) {
       if (/unique|constraint/i.test(message)) {
         return json({ error: "Ce pseudo est déjà utilisé." }, 409);
       }
-      return json({ error: `Erreur D1 lors de la kréation du kompte. ${message.slice(0, 180) || "Vérifie le binding IMMIGRE_DB et le schéma SQL."}` }, 500);
+      return json({ error: "La kréation du kompte est momentanément indisponible." }, 500);
     }
     const token = await createSession(db, id);
     return json({ ok: true, user: { id, username } }, 201, { "Set-Cookie": sessionCookie(token) });
   }
 
   if (action === "login") {
+    const limited = await rateLimit(request, env, { scope: "community-login", limit: 10, windowSeconds: 600 });
+    if (limited) return limited;
     const username = normalizePseudo(body.username);
+    const accountLimited = await rateLimit(request, env, { scope: "community-login-account", limit: 10, windowSeconds: 600, subject: pseudoKey(username) || "invalid" });
+    if (accountLimited) return accountLimited;
     const password = String(body.password || "");
     const user = await db.prepare("SELECT id, username, password_hash FROM community_users WHERE username_key = ?")
       .bind(pseudoKey(username))
@@ -933,7 +936,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "reset-password") {
-    if (!adminAuthorized(env, body.adminUsername, body.adminPassword)) {
+    const limited = await rateLimit(request, env, { scope: "community-admin", limit: 8, windowSeconds: 900 });
+    if (limited) return limited;
+    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
       return json({ error: "Accès admin refusé." }, 401);
     }
     const username = normalizePseudo(body.username);
@@ -951,14 +956,18 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "admin-list-playlists") {
-    if (!adminAuthorized(env, body.adminUsername, body.adminPassword)) {
+    const limited = await rateLimit(request, env, { scope: "community-admin", limit: 8, windowSeconds: 900 });
+    if (limited) return limited;
+    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
       return json({ error: "Accès admin refusé." }, 401);
     }
     return json({ playlists: await playlistRows(db) });
   }
 
   if (action === "admin-set-featured") {
-    if (!adminAuthorized(env, body.adminUsername, body.adminPassword)) {
+    const limited = await rateLimit(request, env, { scope: "community-admin", limit: 8, windowSeconds: 900 });
+    if (limited) return limited;
+    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
       return json({ error: "Accès admin refusé." }, 401);
     }
     const playlistId = String(body.playlistId || "");
@@ -979,6 +988,8 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Konnection requise." }, 401);
   }
   await touchUserSeen(db, user.id);
+  const userLimit = await rateLimit(request, env, { scope: "community-user-write", limit: 90, windowSeconds: 60, subject: user.id });
+  if (userLimit) return userLimit;
 
   if (action === "set-activity-consent") {
     const consent = body.consent === true || body.consent === 1 || body.consent === "1";
@@ -989,6 +1000,8 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "change-password") {
+    const limited = await rateLimit(request, env, { scope: "community-password", limit: 5, windowSeconds: 3600, subject: user.id });
+    if (limited) return limited;
     const currentPassword = String(body.currentPassword || "");
     const newPassword = String(body.newPassword || "");
     if (!isValidPassword(currentPassword) || !isValidPassword(newPassword)) {
@@ -1098,7 +1111,7 @@ export async function onRequestPost({ request, env }) {
       } catch {
         validKeys = false;
       }
-      if (!/^https:\/\//i.test(endpoint) || !validKeys) {
+      if (!isTrustedPushEndpoint(endpoint) || !validKeys) {
         return json({ error: "Abonnement push invalide." }, 400);
       }
       const id = await digest(endpoint);
@@ -1301,6 +1314,8 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "create-post") {
+    const limited = await rateLimit(request, env, { scope: "community-create-post", limit: 12, windowSeconds: 60, subject: user.id });
+    if (limited) return limited;
     const postBody = normalizePostBody(body.body);
     const mediaUrl = normalizeMediaUrl(body.mediaUrl);
     const mediaType = ["image", "video", "audio"].includes(body.mediaType) ? body.mediaType : "";
@@ -1399,6 +1414,8 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "add-post-comment") {
+    const limited = await rateLimit(request, env, { scope: "community-post-comment", limit: 30, windowSeconds: 60, subject: user.id });
+    if (limited) return limited;
     const postId = String(body.postId || "").trim().slice(0, 100);
     const commentBody = normalizePostBody(body.body).slice(0, 500);
     const parentCommentId = String(body.parentCommentId || "").trim().slice(0, 100);
@@ -1576,6 +1593,8 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "update-profile") {
+    const limited = await rateLimit(request, env, { scope: "community-profile", limit: 10, windowSeconds: 600, subject: user.id });
+    if (limited) return limited;
     const displayName = normalizeName(body.displayName || "").slice(0, 40);
     const bio = String(body.bio || "").trim().replace(/\s+/g, " ").slice(0, 240);
     const avatarUrl = normalizeCover(body.avatarUrl);
@@ -1596,6 +1615,10 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "create-playlist") {
+    const limited = await rateLimit(request, env, { scope: "community-playlist-create", limit: 10, windowSeconds: 3600, subject: user.id });
+    if (limited) return limited;
+    const playlistCount = await db.prepare("SELECT COUNT(*) AS count FROM community_playlists WHERE owner_id = ?").bind(user.id).first();
+    if (Number(playlistCount?.count || 0) >= 30) return json({ error: "Limite de 30 playlists atteinte." }, 409);
     const name = normalizeName(body.name);
     const coverUrl = normalizeCover(body.coverUrl);
     if (name.length < 2) {

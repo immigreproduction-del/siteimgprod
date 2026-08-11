@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const moduleCache = new Map();
+
+async function loadModule(relativePath) {
+  const filename = path.resolve(root, relativePath);
+  const identifier = pathToFileURL(filename).href;
+  if (moduleCache.has(identifier)) return moduleCache.get(identifier);
+  const source = await fs.readFile(filename, "utf8");
+  const module = new vm.SourceTextModule(source, { identifier });
+  moduleCache.set(identifier, module);
+  await module.link((specifier, referencingModule) => {
+    const target = fileURLToPath(new URL(specifier, referencingModule.identifier));
+    return loadModule(path.relative(root, target));
+  });
+  await module.evaluate();
+  return module;
+}
+
+function request(url, { method = "GET", headers = {}, body } = {}) {
+  return new Request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+function fakeKv() {
+  const values = new Map();
+  return {
+    async get(key, type) {
+      const value = values.get(key);
+      return type === "json" && typeof value === "string" ? JSON.parse(value) : value ?? null;
+    },
+    async put(key, value) { values.set(key, value); },
+    async delete(key) { values.delete(key); },
+  };
+}
+
+function fakeDb(user = { id: "user-1", username: "Luigi" }) {
+  const counts = new Map();
+  return {
+    prepare(sql) {
+      return {
+        bind(...bindings) {
+          return {
+            async run() {
+              if (/INSERT INTO security_rate_limits/i.test(sql)) {
+                const key = bindings[0];
+                counts.set(key, (counts.get(key) || 0) + 1);
+              }
+              return { success: true };
+            },
+            async first() {
+              if (/FROM community_sessions/i.test(sql)) return user;
+              if (/SELECT count FROM security_rate_limits/i.test(sql)) return { count: counts.get(bindings[0]) || 1 };
+              return null;
+            },
+          };
+        },
+        async run() { return { success: true }; },
+      };
+    },
+  };
+}
+
+const security = (await loadModule("functions/api/_security.js")).namespace;
+const radio = (await loadModule("functions/api/radio-queue.js")).namespace;
+const scoreboard = (await loadModule("functions/api/scoreboard.js")).namespace;
+const cloudinary = (await loadModule("functions/api/cloudinary-signature.js")).namespace;
+const cloudinaryConfig = (await loadModule("functions/api/cloudinary-config.js")).namespace;
+const push = (await loadModule("functions/api/push.js")).namespace;
+
+assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://evil.example" } }))?.status, 403);
+assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://immigreprod.pages.dev" } })), null);
+
+const radioSecret = "radio-secret-with-at-least-32-chars";
+const radioEnv = { PRODUCTS_KV: fakeKv(), RADIO_QUEUE_SECRET: radioSecret };
+let response = await radio.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/radio-queue", { method: "POST", headers: { "Content-Type": "application/json" }, body: { pseudo: "Test", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" } }),
+  env: radioEnv,
+});
+assert.equal(response.status, 401, "A server-side radio writer without a secret must be rejected");
+
+response = await radio.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/radio-queue", { method: "POST", headers: { "Content-Type": "application/json", "x-radio-secret": radioSecret }, body: { pseudo: "Test", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" } }),
+  env: radioEnv,
+});
+assert.equal(response.status, 200);
+
+response = await radio.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/radio-queue", { method: "POST", headers: { "Content-Type": "application/json", "x-radio-secret": radioSecret }, body: { pseudo: "Test", url: "https://evil.example/music" } }),
+  env: radioEnv,
+});
+assert.equal(response.status, 400, "Only supported music providers may enter the queue");
+
+response = await scoreboard.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/scoreboard", { method: "POST", headers: { Origin: "https://evil.example", "Content-Type": "application/json" }, body: { pseudo: "Test", score: 10 } }),
+  env: { PRODUCTS_KV: fakeKv() },
+});
+assert.equal(response.status, 403);
+
+const cloudEnv = {
+  IMMIGRE_DB: fakeDb(),
+  CLOUDINARY_API_KEY: "12345",
+  CLOUDINARY_API_SECRET: "cloudinary-secret",
+  CLOUDINARY_UPLOAD_PRESET: "signed_social",
+};
+response = await cloudinaryConfig.onRequestGet({ request: request("https://immigreprod.pages.dev/api/cloudinary-config"), env: cloudEnv });
+assert.equal(response.status, 401, "Cloudinary configuration must not be public");
+
+response = await cloudinary.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "signed_social" },
+  }),
+  env: cloudEnv,
+});
+assert.equal(response.status, 200);
+const signature = await response.json();
+assert.match(signature.signature, /^[a-f0-9]{40}$/);
+
+assert.equal(push.isTrustedPushEndpoint("https://fcm.googleapis.com/fcm/send/test"), true);
+assert.equal(push.isTrustedPushEndpoint("https://web.push.apple.com/QWERTY"), true);
+assert.equal(push.isTrustedPushEndpoint("https://127.0.0.1/internal"), false);
+assert.equal(push.isTrustedPushEndpoint("https://evil.example/push"), false);
+
+console.log("Security tests passed.");
