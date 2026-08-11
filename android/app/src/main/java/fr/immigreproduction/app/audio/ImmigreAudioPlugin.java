@@ -27,6 +27,8 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
+import fr.immigreproduction.app.BuildConfig;
+
 @CapacitorPlugin(name = "ImmigreAudio")
 public final class ImmigreAudioPlugin extends Plugin {
     private interface ControllerAction {
@@ -140,8 +142,11 @@ public final class ImmigreAudioPlugin extends Plugin {
     public void getCapabilities(PluginCall call) {
         JSObject capabilities = new JSObject();
         capabilities.put("engineVersion", 2);
+        capabilities.put("appVersionCode", BuildConfig.VERSION_CODE);
+        capabilities.put("appVersionName", BuildConfig.VERSION_NAME);
         capabilities.put("backgroundPlayback", true);
         capabilities.put("systemControls", true);
+        capabilities.put("nativeAudioStable", false);
         call.resolve(capabilities);
     }
 

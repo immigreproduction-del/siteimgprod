@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=19" />
-    <link rel="stylesheet" href="/social-hub.css?v=11" />
+    <link rel="stylesheet" href="/social-hub.css?v=12" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -255,9 +255,20 @@
         </div>
       </section>
 
-      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>5 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Kommu</strong><small>Les membres</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button><button class="hub-more-standby" type="button" disabled><span>✦</span><strong>Mini-jeu</strong><small>En pause</small></button></div></div></section>
+      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Kommu</strong><small>Les membres</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button><button class="hub-more-standby" type="button" disabled><span>✦</span><strong>Mini-jeu</strong><small>En pause</small></button></div></div></section>
 
       <section class="hub-upgrade" id="hubUpgrade" hidden role="dialog" aria-modal="true" aria-labelledby="hubUpgradeTitle"><div class="hub-upgrade-card"><img src="/assets/logos/immigre-production-logo.png" alt="" /><small>GIGA MAJ DE MALADE</small><h2 id="hubUpgradeTitle">Immigré Social devient Immigré App</h2><p>Désormais, l'application regroupe tout l'univers d'Immigré Production : Social, musique, lecteur, radio, klips, store et Kontact.</p><p>Pense à renommer l'application en <strong>Immigré App</strong>, ou retélécharge la nouvelle version depuis la page d'accueil du site.</p><button class="app-button" type="button" id="hubUpgradeClose">Découvrir Immigré App</button></div></section>
+
+      <section class="hub-native-update" id="hubNativeUpdate" hidden role="alertdialog" aria-modal="true" aria-labelledby="hubNativeUpdateTitle">
+        <div class="hub-native-update-card">
+          <img src="/assets/logos/immigre-production-logo.png" alt="" />
+          <small id="hubNativeUpdateVersion">Nouvelle version</small>
+          <h2 id="hubNativeUpdateTitle">Immigré App doit être mise à jour</h2>
+          <p id="hubNativeUpdateNotes">Cette mise à jour est nécessaire pour continuer à utiliser l’application.</p>
+          <button class="app-button" type="button" id="hubNativeUpdateInstall">Installer la mise à jour</button>
+          <span id="hubNativeUpdateStatus">Tu restes dans l’application : aucun détour par le site.</span>
+        </div>
+      </section>
 
       <div class="app-sheet-backdrop" id="appSheetBackdrop" hidden></div>
 
@@ -392,6 +403,6 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=20" defer></script>
-    <script src="/social-hub.js?v=14" defer></script>
+    <script src="/social-hub.js?v=15" defer></script>
   </body>
 </html>

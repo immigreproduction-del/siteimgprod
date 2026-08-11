@@ -4,7 +4,13 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const isAndroidNative = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
-  const androidAudio = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreAudio : null;
+  const androidUpdatePreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewAndroidUpdate");
+  const androidAudioBridge = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreAudio : null;
+  const androidUpdater = isAndroidNative ? window.Capacitor?.Plugins?.ImmigreUpdate : null;
+  // Media3 reste désactivé tant que son crash spécifique à certains appareils
+  // n'est pas reproduit avec un journal ADB. Le lecteur web est stable dans l'APK.
+  const nativeAudioEnabled = false;
+  const androidAudio = nativeAudioEnabled ? androidAudioBridge : null;
   const productionOrigin = "https://immigreprod.pages.dev";
   const fallbackArtwork = "/assets/logos/immigre-production-logo-poster.png";
   const fallbackTracks = [
@@ -767,6 +773,74 @@
     $("#hubUpgradeClose").addEventListener("click", () => { localStorage.setItem(key, "1"); $("#hubUpgrade").hidden = true; document.body.classList.remove("hub-upgrade-open"); socialView("home"); }, { once: true });
   }
 
+  async function currentAndroidVersionCode() {
+    try {
+      const version = await androidUpdater?.getVersion?.();
+      if (Number(version?.versionCode) > 0) return Number(version.versionCode);
+    } catch {}
+    try {
+      const capabilities = await androidAudioBridge?.getCapabilities?.();
+      if (Number(capabilities?.appVersionCode) > 0) return Number(capabilities.appVersionCode);
+      if (Number(capabilities?.engineVersion) >= 2) return 4;
+    } catch {}
+    return 1;
+  }
+
+  function openAndroidUpdateDownload(url) {
+    window.location.assign(url);
+  }
+
+  async function installAndroidUpdate(config) {
+    const button = $("#hubNativeUpdateInstall");
+    const status = $("#hubNativeUpdateStatus");
+    button.disabled = true;
+    button.textContent = "Préparation de la mise à jour...";
+    status.textContent = "L’APK va être téléchargé directement.";
+    try {
+      if (androidUpdater?.installUpdate) {
+        const result = await androidUpdater.installUpdate({
+          url: new URL(config.apkUrl, productionOrigin).href,
+          filename: `Immigre-App-v${config.versionName || "latest"}.apk`,
+        });
+        if (result?.requiresPermission) {
+          status.textContent = "Autorise Immigré App à installer la mise à jour, reviens ici puis rappuie sur le bouton.";
+          button.disabled = false;
+          button.textContent = "Continuer l’installation";
+          return;
+        }
+        status.textContent = "Téléchargement lancé. Android ouvrira automatiquement l’installateur.";
+        button.textContent = "Téléchargement en cours...";
+        return;
+      }
+    } catch (error) {
+      console.warn("Mise à jour native indisponible, téléchargement direct", error);
+    }
+    const legacyDownloadUrl = config.legacyApkUrl || new URL(config.apkUrl, productionOrigin).href;
+    openAndroidUpdateDownload(new URL(legacyDownloadUrl, productionOrigin).href);
+    status.textContent = "Téléchargement lancé. Ouvre l’APK téléchargé pour confirmer la mise à jour Android.";
+    button.disabled = false;
+    button.textContent = "Relancer le téléchargement";
+  }
+
+  async function checkAndroidUpdate() {
+    if (!isAndroidNative && !androidUpdatePreview) return;
+    try {
+      const response = await fetch(`/app-update.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!response.ok) return;
+      const config = await response.json();
+      const currentCode = await currentAndroidVersionCode();
+      if (!Number(config.versionCode) || Number(config.versionCode) <= currentCode) return;
+      const modal = $("#hubNativeUpdate");
+      $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
+      $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";
+      $("#hubNativeUpdateInstall").addEventListener("click", () => installAndroidUpdate(config));
+      modal.hidden = false;
+      document.body.classList.add("hub-native-update-open");
+    } catch (error) {
+      console.warn("Vérification de mise à jour impossible", error);
+    }
+  }
+
   function bindEvents() {
     $("#hubMoreButton").addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
     $$("#hubMoreSheet [data-app-view]").forEach((button) => button.addEventListener("click", closeMore));
@@ -830,6 +904,7 @@
     if (!$("#hubHomeView")) return;
     bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); loadRadioQueue(); onViewChange("home");
     window.setTimeout(showUpgrade, 380);
+    window.setTimeout(checkAndroidUpdate, 650);
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
   }
 

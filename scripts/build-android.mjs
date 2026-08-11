@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 const mode = process.argv[2] || "apk";
 const tasks = {
   debug: { gradle: "assembleDebug", source: "android/app/build/outputs/apk/debug/app-debug.apk", output: "releases/Immigre-App-debug.apk" },
-  apk: { gradle: "assembleRelease", source: "android/app/build/outputs/apk/release/app-release.apk", output: "releases/Immigre-App-v1.1.0.apk", signed: true },
-  bundle: { gradle: "bundleRelease", source: "android/app/build/outputs/bundle/release/app-release.aab", output: "releases/Immigre-App-v1.1.0.aab", signed: true },
+  apk: { gradle: "assembleRelease", source: "android/app/build/outputs/apk/release/app-release.apk", output: "releases/Immigre-App-v1.1.1.apk", webOutput: "assets/downloads/Immigre-App-v1.1.1.apk", signed: true },
+  bundle: { gradle: "bundleRelease", source: "android/app/build/outputs/bundle/release/app-release.aab", output: "releases/Immigre-App-v1.1.1.aab", signed: true },
 };
 
 const task = tasks[mode];
@@ -49,4 +49,8 @@ if (process.platform === "win32") {
 
 mkdirSync(resolve("releases"), { recursive: true });
 copyFileSync(resolve(task.source), resolve(task.output));
+if (task.webOutput) {
+  mkdirSync(resolve("assets", "downloads"), { recursive: true });
+  copyFileSync(resolve(task.source), resolve(task.webOutput));
+}
 console.log(`\nBuild Android prêt : ${resolve(task.output)}`);
