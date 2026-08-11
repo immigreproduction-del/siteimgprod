@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "1.2.2",
+  "versionCode": 9,
+  "versionName": "1.2.3",
   "mandatory": true,
-  "apkUrl": "/assets/downloads/Immigre-App-v1.2.2.apk",
+  "apkUrl": "/assets/downloads/Immigre-App-v1.2.3.apk",
   "legacyApkUrl": "https://tinyurl.com/29ueotmb",
-  "message": "Correctif 1.2.2 : téléchargement suivi en direct et ouverture fiable de l’installateur Android."
+  "message": "Mise à jour 1.2.3 : téléchargement entièrement intégré à l’application avec barre de progression."
 }

@@ -370,17 +370,28 @@
     androidUpdater?.addListener?.("updateState", (event) => {
       const status = $("#hubNativeUpdateStatus");
       const button = $("#hubNativeUpdateInstall");
-      if (!status || !button || $("#hubNativeUpdate")?.hidden) return;
+      const progressElement = $("#hubNativeUpdateProgress");
+      const progressBar = $("#hubNativeUpdateProgressBar");
+      if (!status || !button || !progressElement || !progressBar || $("#hubNativeUpdate")?.hidden) return;
       if (event?.status === "downloading") {
         const total = Number(event.total || 0);
         const downloaded = Number(event.downloaded || 0);
         const progress = total > 0 ? Math.min(100, Math.round(downloaded / total * 100)) : 0;
+        progressElement.hidden = false;
+        progressElement.classList.toggle("is-indeterminate", total <= 0);
+        progressBar.style.width = total > 0 ? `${progress}%` : "";
         status.textContent = progress ? `Téléchargement de la mise à jour : ${progress} %` : "Téléchargement de la mise à jour...";
-        button.textContent = progress ? `${progress} %` : "Téléchargement en cours...";
+        button.textContent = "Téléchargement en cours...";
       } else if (event?.status === "installing") {
+        progressElement.hidden = false;
+        progressElement.classList.remove("is-indeterminate");
+        progressBar.style.width = "100%";
         status.textContent = "Téléchargement terminé. Ouverture de l’installateur Android...";
         button.textContent = "Ouverture de l’installateur...";
       } else if (event?.status === "failed") {
+        progressElement.hidden = true;
+        progressElement.classList.remove("is-indeterminate");
+        progressBar.style.width = "0";
         status.textContent = "Le téléchargement a échoué. Vérifie ta connexion puis réessaie.";
         button.disabled = false;
         button.textContent = "Réessayer";
@@ -925,10 +936,16 @@
     button.disabled = true;
     button.textContent = "Préparation de la mise à jour...";
     status.textContent = "L’APK va être téléchargé directement.";
+    const progressElement = $("#hubNativeUpdateProgress");
+    const progressBar = $("#hubNativeUpdateProgressBar");
+    progressElement.hidden = false;
+    progressElement.classList.add("is-indeterminate");
+    progressBar.style.width = "";
     if (isAndroidNative && Number(config.currentVersionCode || 0) <= 7) {
       const legacyDownloadUrl = config.legacyApkUrl || new URL(config.apkUrl, productionOrigin).href;
       openAndroidUpdateDownload(new URL(legacyDownloadUrl, productionOrigin).href);
       status.textContent = "Téléchargement ouvert. Installe l’APK téléchargé pour appliquer ce correctif.";
+      progressElement.hidden = true;
       button.disabled = false;
       button.textContent = "Relancer le téléchargement";
       return;
@@ -940,6 +957,8 @@
           filename: `Immigre-App-v${config.versionName || "latest"}.apk`,
         });
         if (result?.requiresPermission) {
+          progressElement.hidden = true;
+          progressElement.classList.remove("is-indeterminate");
           status.textContent = "Autorise Immigré App à installer la mise à jour, reviens ici puis rappuie sur le bouton.";
           button.disabled = false;
           button.textContent = "Continuer l’installation";
@@ -953,6 +972,8 @@
       console.warn("Mise à jour native indisponible, téléchargement direct", error);
     }
     const legacyDownloadUrl = config.legacyApkUrl || new URL(config.apkUrl, productionOrigin).href;
+    progressElement.hidden = true;
+    progressElement.classList.remove("is-indeterminate");
     openAndroidUpdateDownload(new URL(legacyDownloadUrl, productionOrigin).href);
     status.textContent = "Téléchargement lancé. Ouvre l’APK téléchargé pour confirmer la mise à jour Android.";
     button.disabled = false;
