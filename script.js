@@ -112,7 +112,33 @@ const prod1Tracks = [
 
 const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent)
   || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroidDevice = /Android/i.test(navigator.userAgent);
 document.documentElement.classList.toggle("is-ios", isIOSDevice);
+
+function setupHomeInstallChoices() {
+  const iosLinks = [...document.querySelectorAll("[data-home-ios-install]")];
+  const androidLinks = [...document.querySelectorAll("[data-home-android-install]")];
+  if (!iosLinks.length || !androidLinks.length) {
+    return;
+  }
+
+  if (isAndroidDevice) {
+    iosLinks.forEach((link) => {
+      link.hidden = true;
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        androidLinks[0]?.click();
+      });
+    });
+    androidLinks.forEach((link) => { link.hidden = false; });
+    return;
+  }
+
+  if (isIOSDevice) {
+    androidLinks.forEach((link) => { link.hidden = true; });
+    iosLinks.forEach((link) => { link.hidden = false; });
+  }
+}
 
 let tracks = [...prod2Tracks, ...prod1Tracks];
 
@@ -4800,7 +4826,7 @@ function updateHeroStats(loading = false) {
     heroAlbumCount.textContent = albums.length.toLocaleString("fr-FR");
   }
   if (heroClipCount) {
-    heroClipCount.textContent = String(clipSlots.length || 5);
+    heroClipCount.textContent = String(clipSlots.length || 6);
   }
 }
 
@@ -6813,6 +6839,7 @@ updatePaymentChecks();
 loadProducts();
 loadScoreboard();
 loadCommunityData();
+setupHomeInstallChoices();
 maybeOpenSocialAppAnnouncement();
 if (radioVolume) {
   soundCloudVolume = Number(localStorage.getItem("immigre-radio-volume") || soundCloudVolume);

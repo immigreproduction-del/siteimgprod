@@ -26,11 +26,12 @@
     { name: "Mug Immigré Prod", kind: "Merch", price: "14,99 EUR", image: "assets/merch/merch-4.png" },
   ];
   const clips = [
-    { title: "L'armée est en marche", tag: "KLIP 01", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4" },
-    { title: "Le médecin Sky James", tag: "KLIP 02", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4" },
-    { title: "Sup_NoNo Outrun", tag: "KLIP 03", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4" },
-    { title: "Sky James en folie", tag: "KLIP 04", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
-    { title: "Une bière de pression", tag: "KLIP 05", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
+    { title: "No Al Marj No Party (Official Lyrics)", tag: "KLIP 01", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1786465204/Immigr%C3%A9_Prod_-_No_Al_Marj_No_Party_Official_Lyric_Video__1_dcbti0.mp4" },
+    { title: "L'armée est en marche", tag: "KLIP 02", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4" },
+    { title: "Le médecin Sky James", tag: "KLIP 03", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4" },
+    { title: "Sup_NoNo Outrun", tag: "KLIP 04", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4" },
+    { title: "Sky James en folie", tag: "KLIP 05", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
+    { title: "Une bière de pression", tag: "KLIP 06", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
   ];
   const directOnlyClipIds = new Set([
     "larmee-est-en-marche_ju4a7i",
@@ -41,7 +42,7 @@
     { id: "music", label: "Titres", description: "Musique", view: "music", icon: "music", glyph: "♫" },
     { id: "social", label: "Social", description: "La kommu", view: "feed", icon: "social", glyph: "◎" },
     { id: "radio", label: "Radio", description: "Deux stations", view: "radio", icon: "radio", glyph: "◉" },
-    { id: "clips", label: "5", description: "Klips", view: "clips", icon: "clips", glyph: "▻" },
+    { id: "clips", label: "6", description: "Klips", view: "clips", icon: "clips", glyph: "▻" },
     { id: "albums", label: "Albums", description: "À écouter", view: "music", target: "albums", icon: "albums", glyph: "▣" },
     { id: "store", label: "Store", description: "Merch fictif", view: "store", icon: "store", glyph: "◇" },
     { id: "members", label: "Kommu", description: "Les membres", view: "members", icon: "members", glyph: "" },
