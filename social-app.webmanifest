@@ -8,6 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone"],
   "prefer_related_applications": false,
+  "lang": "fr-FR",
+  "categories": ["music", "social"],
   "background_color": "#101114",
   "theme_color": "#101114",
   "icons": [

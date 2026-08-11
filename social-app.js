@@ -33,14 +33,66 @@
     pullStartY: 0,
     pullDistance: 0,
     pullRefreshing: false,
+    viewScroll: Object.create(null),
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const app = $("#socialApp");
+  const userAgent = navigator.userAgent || "";
+  const platform = {
+    isAndroid: /android/i.test(userAgent),
+    isIos: /iphone|ipad|ipod/i.test(userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
+    isIosSafari: /safari/i.test(userAgent) && !/(crios|fxios|edgios|opios)/i.test(userAgent),
+    isStandalone: Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches),
+  };
 
-  if (/android/i.test(navigator.userAgent)) {
-    document.documentElement.classList.add("app-android");
+  document.documentElement.classList.toggle("app-android", platform.isAndroid);
+  document.documentElement.classList.toggle("app-ios", platform.isIos);
+  document.documentElement.classList.toggle("app-standalone", platform.isStandalone);
+  document.documentElement.classList.toggle("app-browser", !platform.isStandalone);
+
+  function appScrollRoot() {
+    if (platform.isIos && platform.isStandalone) return $(".app-main") || document.scrollingElement || document.documentElement;
+    return document.scrollingElement || document.documentElement;
+  }
+
+  function appScrollTop() {
+    const root = appScrollRoot();
+    return root?.scrollTop || (!platform.isStandalone ? window.scrollY : 0) || 0;
+  }
+
+  function scrollAppTo(top, behavior = "auto") {
+    const target = Math.max(0, Number(top) || 0);
+    const root = appScrollRoot();
+    if (root?.scrollTo) root.scrollTo({ top: target, behavior });
+    else if (root) root.scrollTop = target;
+    if (!platform.isStandalone) window.scrollTo({ top: target, behavior });
+  }
+
+  function setupIosExperience() {
+    if (!platform.isIos) return;
+    const root = document.documentElement;
+    const syncViewport = () => {
+      const viewport = window.visualViewport;
+      const height = Math.round(viewport?.height || window.innerHeight);
+      const keyboardInset = Math.max(0, Math.round(window.innerHeight - height - (viewport?.offsetTop || 0)));
+      root.style.setProperty("--app-height", `${height}px`);
+      root.style.setProperty("--app-keyboard-inset", `${keyboardInset}px`);
+      root.classList.toggle("app-keyboard-open", keyboardInset > 120);
+    };
+    syncViewport();
+    window.visualViewport?.addEventListener("resize", syncViewport, { passive: true });
+    window.visualViewport?.addEventListener("scroll", syncViewport, { passive: true });
+    window.addEventListener("orientationchange", () => window.setTimeout(syncViewport, 180), { passive: true });
+    window.addEventListener("pageshow", syncViewport, { passive: true });
+    document.addEventListener("focusin", (event) => {
+      if (!event.target.matches?.("input, textarea, select, [contenteditable='true']")) return;
+      window.setTimeout(() => event.target.scrollIntoView({ block: "center", behavior: "smooth" }), 260);
+    });
+    document.addEventListener("dragstart", (event) => {
+      if (event.target.closest?.("img, video")) event.preventDefault();
+    });
   }
 
   function escapeHtml(value) {
@@ -308,25 +360,42 @@
   function showInstallGuide() {
     const guide = $("#appInstallGuide");
     if (!guide) return;
-    const isAndroid = /android/i.test(navigator.userAgent);
-    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const isStandalone = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
-    if (isStandalone) return;
-    $("#appInstallGuideAndroid").hidden = !isAndroid;
-    $("#appInstallGuideIos").hidden = !isIos;
-    $("#appInstallGuideOther").hidden = isAndroid || isIos;
+    if (platform.isStandalone) return;
+    const iosSafari = platform.isIos && platform.isIosSafari;
+    $("#appInstallGuideAndroid").hidden = !platform.isAndroid;
+    $("#appInstallGuideIos").hidden = !iosSafari;
+    $("#appInstallGuideIosBrowser").hidden = !platform.isIos || iosSafari;
+    $("#appInstallGuideOther").hidden = platform.isAndroid || platform.isIos;
+    $("#appInstallGuideTitle").textContent = platform.isIos
+      ? "Ajoute Immigré App à ton iPhone"
+      : "Installe Immigré App sur ton téléphone";
     const nativeButton = $("#appInstallGuideNative");
-    nativeButton.hidden = !isAndroid && !state.deferredInstallPrompt;
-    nativeButton.textContent = isAndroid ? "Installer sur Android" : "Installer maintenant";
+    nativeButton.hidden = !platform.isAndroid && !state.deferredInstallPrompt;
+    nativeButton.textContent = platform.isAndroid ? "Installer sur Android" : "Installer maintenant";
     guide.hidden = false;
     document.body.classList.add("app-install-guide-open");
   }
 
   function dismissInstallGuide() {
     sessionStorage.setItem("immigre-social-install-guide-seen", "1");
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("install")) {
+      url.searchParams.delete("install");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    }
     const guide = $("#appInstallGuide");
     if (guide) guide.hidden = true;
     document.body.classList.remove("app-install-guide-open");
+  }
+
+  async function copyInstallLink() {
+    const installUrl = `${window.location.origin}/social-app/?install=1`;
+    try {
+      await navigator.clipboard.writeText(installUrl);
+      showToast("Lien copié. Ouvre-le dans Safari.");
+    } catch {
+      window.prompt("Copie ce lien puis ouvre-le dans Safari :", installUrl);
+    }
   }
 
   async function installFromGuide() {
@@ -420,8 +489,7 @@
 
   async function loadFeed({ silent = false } = {}) {
     const feed = $("#appFeed");
-    const scrollRoot = document.scrollingElement || document.documentElement;
-    const scrollTop = scrollRoot.scrollTop || window.scrollY || 0;
+    const scrollTop = appScrollTop();
     if (!silent) feed.innerHTML = `<div class="app-loading">Chargement du fil...</div>`;
     try {
       const data = await api(null, "?view=social-feed");
@@ -429,10 +497,7 @@
       if (data.user) setUser(data.user);
       renderFeed();
       if (silent) {
-        requestAnimationFrame(() => {
-          scrollRoot.scrollTop = scrollTop;
-          window.scrollTo(0, scrollTop);
-        });
+        requestAnimationFrame(() => scrollAppTo(scrollTop));
       }
     } catch (error) {
       feed.innerHTML = `<div class="app-empty"><strong>Le fil est indisponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
@@ -787,25 +852,22 @@
 
   function captureFeedAnchor(element) {
     const post = element?.closest?.("[data-app-post]");
-    const scrollRoot = document.scrollingElement || document.documentElement;
     return {
       postId: post?.dataset.appPost || "",
       postTop: post?.getBoundingClientRect().top || 0,
-      scrollTop: scrollRoot.scrollTop || window.scrollY || 0,
+      scrollTop: appScrollTop(),
     };
   }
 
   function restoreFeedAnchor(anchor) {
     if (!anchor) return;
     const restore = () => {
-      const scrollRoot = document.scrollingElement || document.documentElement;
       const post = anchor.postId ? $(`[data-app-post="${CSS.escape(anchor.postId)}"]`) : null;
       const currentTop = post?.getBoundingClientRect().top;
       const target = Number.isFinite(currentTop)
-        ? scrollRoot.scrollTop + currentTop - anchor.postTop
+        ? appScrollTop() + currentTop - anchor.postTop
         : anchor.scrollTop;
-      scrollRoot.scrollTop = Math.max(0, target);
-      window.scrollTo(0, Math.max(0, target));
+      scrollAppTo(target);
     };
     requestAnimationFrame(() => requestAnimationFrame(restore));
   }
@@ -1267,6 +1329,19 @@
   }
 
   function setView(view, { preserveProfile = false, loadProfile: shouldLoadProfile = true } = {}) {
+    const previousView = state.screen;
+    const initialized = Boolean(document.body.dataset.appScreen);
+    if (initialized && previousView === view) {
+      if (view === "profile" && !preserveProfile) {
+        state.profileId = "";
+        state.profileUsername = "";
+        if (shouldLoadProfile) loadProfile();
+      }
+      if (view === "notifications") loadNotifications();
+      scrollAppTo(0, state.reducedMotion ? "auto" : "smooth");
+      return;
+    }
+    if (initialized && previousView) state.viewScroll[previousView] = appScrollTop();
     if (view === "profile" && !preserveProfile) {
       state.profileId = "";
       state.profileUsername = "";
@@ -1279,7 +1354,7 @@
     if (view === "members") loadCommunityDashboard();
     if (view === "profile" && shouldLoadProfile) loadProfile();
     window.dispatchEvent(new CustomEvent("immigre:viewchange", { detail: { view } }));
-    window.scrollTo({ top: 0, behavior: state.reducedMotion ? "auto" : "smooth" });
+    requestAnimationFrame(() => scrollAppTo(state.viewScroll[view] || 0));
   }
 
   async function refreshAll() {
@@ -1314,7 +1389,7 @@
 
   function bindPullToRefresh() {
     document.addEventListener("touchstart", (event) => {
-      const scrollTop = document.scrollingElement?.scrollTop || window.scrollY || 0;
+      const scrollTop = appScrollTop();
       const blocked = state.screen !== "feed"
         || state.pullRefreshing
         || document.body.classList.contains("app-sheet-open")
@@ -1447,20 +1522,15 @@
       state.deferredInstallPrompt = event;
       installButton.hidden = false;
       const guideButton = $("#appInstallGuideNative");
-      if (guideButton && /android/i.test(navigator.userAgent)) {
+      if (guideButton && platform.isAndroid) {
         guideButton.hidden = false;
         guideButton.textContent = "Installer sur Android";
       }
     });
     installButton.addEventListener("click", showInstallGuide);
-    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const isStandalone = window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches;
-    if (isIos && !isStandalone) {
+    if (platform.isIos && !platform.isStandalone) {
       installButton.hidden = false;
       installButton.title = "Ajouter à l'écran d'accueil";
-      installButton.addEventListener("click", () => showToast("Dans Safari : Partager, puis Ajouter à l'écran d'accueil."));
-    }
-    if (isIos && !isStandalone) {
       installButton.addEventListener("click", (event) => {
         event.stopImmediatePropagation();
         showInstallGuide();
@@ -1471,7 +1541,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=13", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=14", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1512,6 +1582,7 @@
     $("#appActivityConsentDecline").addEventListener("click", () => submitActivityConsent(false));
     $("#appInstallGuideClose").addEventListener("click", dismissInstallGuide);
     $("#appInstallGuideNative").addEventListener("click", installFromGuide);
+    $("#appInstallCopyLink")?.addEventListener("click", copyInstallLink);
     $$(`[data-app-daily-vote-choice]`).forEach((button) => {
       button.addEventListener("click", () => submitDailyVote(button.dataset.appDailyVoteChoice));
     });
@@ -1651,16 +1722,21 @@
 
   function init() {
     if (!app) return;
+    setupIosExperience();
     bindEvents();
     setView("home", { loadProfile: false });
     updateSettingsUi();
     setupAppUpdates();
     showIntroWelcome();
     initInstallPrompt();
-    const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
-    const isStandalone = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
-    if (isMobile && !isStandalone && sessionStorage.getItem("immigre-social-install-guide-seen") !== "1") {
-      window.setTimeout(showInstallGuide, 420);
+    const forceInstallGuide = new URLSearchParams(window.location.search).get("install") === "1";
+    const isMobile = platform.isAndroid || platform.isIos;
+    if (!platform.isStandalone && ((forceInstallGuide && platform.isIos) || (isMobile && sessionStorage.getItem("immigre-social-install-guide-seen") !== "1"))) {
+      window.setTimeout(showInstallGuide, forceInstallGuide ? 40 : 420);
+    } else if (platform.isStandalone && forceInstallGuide) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("install");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     }
     loadSession().then(async () => {
       await loadPushConfig();

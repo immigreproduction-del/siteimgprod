@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v20";
+const CACHE_NAME = "immigre-social-v21";
 const IMAGE_CACHE = "immigre-social-images-v2";
 const CACHE_PREFIX = "immigre-social-";
 const MAX_IMAGE_ENTRIES = 140;

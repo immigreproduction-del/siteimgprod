@@ -9,14 +9,29 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Immigré App" />
+    <meta name="format-detection" content="telephone=no" />
     <title>Immigré App</title>
     <link rel="manifest" href="/social-app.webmanifest" />
     <link rel="icon" type="image/png" href="/assets/logos/immigre-production-logo.png" />
     <link rel="apple-touch-icon" href="/assets/logos/immigre-production-logo.png" />
+    <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" />
+    <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" />
+    <script>
+      (() => {
+        const ua = navigator.userAgent || "";
+        const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const isStandalone = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
+        if (isIos) document.documentElement.classList.add("app-ios");
+        document.documentElement.classList.add(isStandalone ? "app-standalone" : "app-browser");
+      })();
+    </script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=13" />
-    <link rel="stylesheet" href="/social-hub.css?v=8" />
+    <link rel="stylesheet" href="/social-app.css?v=14" />
+    <link rel="stylesheet" href="/social-hub.css?v=9" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -290,9 +305,19 @@
             <strong>Android</strong>
             <span>Dans Chrome, ouvre le menu &#8942;, puis choisis <b>Installer l&#39;application</b> ou <b>Ajouter &#224; l&#39;&#233;cran d&#39;accueil</b>.</span>
           </div>
-          <div class="app-install-steps" id="appInstallGuideIos" hidden>
-            <strong>iPhone / iPad</strong>
-            <span>Dans Safari, appuie sur <b>Partager</b>, puis <b>Sur l&#39;&#233;cran d&#39;accueil</b> et enfin <b>Ajouter</b>.</span>
+          <div class="app-install-steps app-install-ios-steps" id="appInstallGuideIos" hidden>
+            <strong>Sur Safari, c&#39;est presque automatique</strong>
+            <ol>
+              <li><b>1</b><span>Appuie sur l&#39;ic&#244;ne <em class="app-share-symbol" aria-label="Partager">&#8593;</em> <strong>Partager</strong> dans la barre Safari.</span></li>
+              <li><b>2</b><span>Choisis <strong>Sur l&#39;&#233;cran d&#39;accueil</strong>.</span></li>
+              <li><b>3</b><span>Appuie sur <strong>Ajouter</strong>. L&#39;app s&#39;ouvrira ensuite sans l&#39;interface Safari.</span></li>
+            </ol>
+            <div class="app-ios-share-hint"><span aria-hidden="true">&#8595;</span> Le bouton Partager est dans la barre Safari</div>
+          </div>
+          <div class="app-install-steps app-install-ios-browser" id="appInstallGuideIosBrowser" hidden>
+            <strong>Ouvre d&#39;abord cette page dans Safari</strong>
+            <span>Sur iPhone, seule l&#39;installation depuis Safari cr&#233;e l&#39;application compl&#232;te sur l&#39;&#233;cran d&#39;accueil.</span>
+            <button class="app-text-button" type="button" id="appInstallCopyLink">Copier le lien de l&#39;app</button>
           </div>
           <div class="app-install-steps" id="appInstallGuideOther" hidden>
             <strong>Installation</strong>
@@ -361,7 +386,7 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=15" defer></script>
+    <script src="/social-app.js?v=16" defer></script>
     <script src="/social-hub.js?v=8" defer></script>
   </body>
 </html>

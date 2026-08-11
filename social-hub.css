@@ -341,3 +341,20 @@ body.hub-player-open .hub-social-music-button { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .hub-player-screen *, .hub-mini-player, .hub-more-panel, .hub-upgrade-card { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+html.app-ios .hub-player-screen {
+  height: var(--app-height, 100dvh);
+  overscroll-behavior: none;
+}
+
+html.app-ios .hub-full-player {
+  height: var(--app-height, 100dvh);
+}
+
+html.app-ios .hub-player-art,
+html.app-ios .hub-track-art,
+html.app-ios .hub-featured-track {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

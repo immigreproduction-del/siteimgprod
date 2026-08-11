@@ -11,6 +11,8 @@
   --app-blue: #58a6ff;
   --app-green: #50d2a0;
   --app-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
+  --app-height: 100dvh;
+  --app-keyboard-inset: 0px;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -96,6 +98,7 @@ textarea:focus-visible {
   border-bottom: 1px solid var(--app-line);
   background: color-mix(in srgb, var(--app-bg) 92%, transparent);
   backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .app-brand {
@@ -1422,6 +1425,7 @@ textarea:focus-visible {
   border-top: 1px solid var(--app-line);
   background: color-mix(in srgb, var(--app-bg) 93%, transparent);
   backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .app-bottom-nav > button:not(.app-compose-button) {
@@ -1712,6 +1716,84 @@ textarea:focus-visible {
 
 .app-install-guide-card .app-text-button {
   margin-top: 12px;
+}
+
+.app-install-ios-steps {
+  gap: 12px;
+  text-align: center;
+}
+
+.app-install-ios-steps ol {
+  display: grid;
+  gap: 10px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.app-install-ios-steps li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--app-muted);
+  line-height: 1.42;
+}
+
+.app-install-ios-steps li > b {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--app-green) 18%, var(--app-surface));
+  color: var(--app-green);
+}
+
+.app-install-ios-steps li strong {
+  color: var(--app-text);
+}
+
+.app-share-symbol {
+  display: inline-grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  margin: 0 2px;
+  border: 1.5px solid currentColor;
+  border-top: 0;
+  border-radius: 4px;
+  color: var(--app-blue);
+  font-size: 1rem;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.app-ios-share-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 4px;
+  color: var(--app-blue);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.app-ios-share-hint span {
+  animation: app-ios-share-point 1.3s ease-in-out infinite;
+  font-size: 1.25rem;
+}
+
+.app-install-ios-browser .app-text-button {
+  justify-self: center;
+  margin-top: 4px;
+}
+
+@keyframes app-ios-share-point {
+  50% { transform: translateY(4px); }
 }
 
 /* Android can paint fixed blurred layers as black tiles during popup animations. */
@@ -2174,5 +2256,137 @@ button {
   .app-icon-button:active,
   .app-bottom-nav button:active {
     transform: scale(0.94);
+  }
+}
+
+/* iOS PWA: viewport stable, scroll interne et interactions proches d'une app native. */
+html.app-ios {
+  height: 100%;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+html.app-ios body {
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.app-ios .social-app {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.app-ios input,
+html.app-ios textarea,
+html.app-ios select,
+html.app-ios [contenteditable="true"] {
+  font-size: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+html.app-ios img,
+html.app-ios video {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+html.app-ios.app-standalone,
+html.app-ios.app-standalone body {
+  width: 100%;
+  height: var(--app-height, 100dvh);
+  overflow: hidden;
+}
+
+html.app-ios.app-standalone body {
+  padding-bottom: 0;
+  overscroll-behavior: none;
+}
+
+html.app-ios.app-standalone .social-app {
+  display: flex;
+  height: var(--app-height, 100dvh);
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html.app-ios.app-standalone .app-header,
+html.app-ios.app-standalone .app-bottom-nav {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+html.app-ios.app-standalone .app-main {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.app-ios.app-standalone .app-main::-webkit-scrollbar {
+  display: none;
+}
+
+html.app-ios .app-view.is-active {
+  animation: app-ios-view-in 240ms cubic-bezier(.22, .8, .25, 1) both;
+}
+
+html.app-ios button:active,
+html.app-ios [role="button"]:active {
+  filter: brightness(1.08);
+  transform: scale(.97);
+}
+
+html.app-ios .app-sheet {
+  max-height: min(calc(var(--app-height, 100dvh) - 12px), 720px);
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.app-ios.app-keyboard-open .app-bottom-nav,
+html.app-ios.app-keyboard-open .hub-mini-player,
+html.app-ios.app-keyboard-open .hub-social-music-button,
+html.app-ios.app-keyboard-open .app-floating-compose {
+  display: none !important;
+}
+
+html.app-ios.app-browser .app-install-guide {
+  place-items: end center;
+  padding: max(16px, env(safe-area-inset-top)) 0 0;
+}
+
+html.app-ios.app-browser .app-install-guide-card {
+  width: 100%;
+  max-height: calc(var(--app-height, 100dvh) - 10px);
+  overflow-y: auto;
+  padding: 24px 20px max(18px, env(safe-area-inset-bottom));
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  border-radius: 26px 26px 0 0;
+  animation: app-ios-install-in 300ms cubic-bezier(.2, .85, .2, 1) both;
+  -webkit-overflow-scrolling: touch;
+}
+
+@keyframes app-ios-view-in {
+  from { opacity: 0; transform: translate3d(10px, 0, 0) scale(.995); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes app-ios-install-in {
+  from { opacity: .35; transform: translate3d(0, 100%, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-ios-share-hint span,
+  html.app-ios .app-view.is-active,
+  html.app-ios.app-browser .app-install-guide-card {
+    animation: none;
   }
 }
