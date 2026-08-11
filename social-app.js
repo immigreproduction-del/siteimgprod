@@ -847,10 +847,12 @@
     try {
       const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body });
       state.posts = data.posts || state.posts;
+      input.value = "";
       replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
       showToast("Réponse publiée.");
     } catch (error) {
       showToast(error.message, "error");
+    } finally {
       button.disabled = false;
     }
   }

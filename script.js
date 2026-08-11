@@ -2548,6 +2548,7 @@ async function submitSocialComment(form) {
       parentCommentId: form.dataset.parentCommentId || "",
     });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
+    input.value = "";
     replaceSocialPostInDom(form.dataset.socialCommentForm, socialPosts, "add-post-comment", form.dataset.parentCommentId || "");
   } catch (error) {
     window.alert(error.message);
@@ -3563,6 +3564,7 @@ async function submitCommunityComment(form) {
   button.disabled = true;
   try {
     await communityApi({ action: "add-comment", playlistId: form.dataset.communityCommentForm, body });
+    form.elements.body.value = "";
     await loadCommunityData();
   } catch (error) {
     window.alert(error.message);
