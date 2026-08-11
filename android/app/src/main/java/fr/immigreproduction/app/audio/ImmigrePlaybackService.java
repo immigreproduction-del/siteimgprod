@@ -1,83 +1,207 @@
 package fr.immigreproduction.app.audio;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.Service;
 import android.content.Intent;
-import android.util.Log;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
-import androidx.media3.common.AudioAttributes;
-import androidx.media3.common.C;
-import androidx.media3.common.Player;
-import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.session.MediaSession;
-import androidx.media3.session.MediaSessionService;
 
 import fr.immigreproduction.app.MainActivity;
 
-public final class ImmigrePlaybackService extends MediaSessionService {
-    private static final String TAG = "ImmigrePlayback";
-    private ExoPlayer player;
+public final class ImmigrePlaybackService extends Service {
+    public static final String ACTION_UPDATE = "fr.immigreproduction.app.audio.UPDATE";
+    public static final String ACTION_STOP = "fr.immigreproduction.app.audio.STOP";
+    public static final String ACTION_PLAY = "fr.immigreproduction.app.audio.PLAY";
+    public static final String ACTION_PAUSE = "fr.immigreproduction.app.audio.PAUSE";
+    public static final String ACTION_TOGGLE = "fr.immigreproduction.app.audio.TOGGLE";
+    public static final String ACTION_NEXT = "fr.immigreproduction.app.audio.NEXT";
+    public static final String ACTION_PREVIOUS = "fr.immigreproduction.app.audio.PREVIOUS";
+    public static final String ACTION_MEDIA_COMMAND = "fr.immigreproduction.app.audio.MEDIA_COMMAND";
+
+    public static final String EXTRA_TITLE = "title";
+    public static final String EXTRA_ARTIST = "artist";
+    public static final String EXTRA_ARTWORK = "artwork";
+    public static final String EXTRA_PLAYING = "playing";
+    public static final String EXTRA_POSITION = "position";
+    public static final String EXTRA_DURATION = "duration";
+    public static final String EXTRA_COMMAND = "command";
+
+    private static final String CHANNEL_ID = "immigre_playback";
+    private static final int NOTIFICATION_ID = 487;
     private MediaSession mediaSession;
+    private String title = "Immigre Production";
+    private String artist = "Immigre App";
+    private String artwork = "";
+    private boolean playing;
+    private long position;
+    private long duration;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        try {
-            AudioAttributes audioAttributes = new AudioAttributes.Builder()
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                .setUsage(C.USAGE_MEDIA)
-                .build();
+        createNotificationChannel();
+        mediaSession = new MediaSession(this, "ImmigrePlayback");
+        mediaSession.setCallback(new MediaSession.Callback() {
+            @Override public void onPlay() { dispatchCommand("play"); }
+            @Override public void onPause() { dispatchCommand("pause"); }
+            @Override public void onSkipToNext() { dispatchCommand("next"); }
+            @Override public void onSkipToPrevious() { dispatchCommand("previous"); }
+        });
+        mediaSession.setActive(true);
+        updateSessionState();
+    }
 
-            player = new ExoPlayer.Builder(getApplicationContext())
-                .setAudioAttributes(audioAttributes, true)
-                .setHandleAudioBecomingNoisy(true)
-                .setWakeMode(C.WAKE_MODE_NETWORK)
-                .build();
-
-            Intent activityIntent = new Intent(this, MainActivity.class)
-                .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent sessionActivity = PendingIntent.getActivity(
-                this,
-                0,
-                activityIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-
-            mediaSession = new MediaSession.Builder(this, player)
-                .setSessionActivity(sessionActivity)
-                .build();
-        } catch (Throwable error) {
-            Log.e(TAG, "Impossible d'initialiser le lecteur Android", error);
-            if (player != null) {
-                player.release();
-                player = null;
-            }
-            mediaSession = null;
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent == null ? ACTION_UPDATE : intent.getAction();
+        if (ACTION_STOP.equals(action)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
+            else stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
         }
+        if (ACTION_PLAY.equals(action)) dispatchCommand("play");
+        else if (ACTION_PAUSE.equals(action)) dispatchCommand("pause");
+        else if (ACTION_TOGGLE.equals(action)) dispatchCommand(playing ? "pause" : "play");
+        else if (ACTION_NEXT.equals(action)) dispatchCommand("next");
+        else if (ACTION_PREVIOUS.equals(action)) dispatchCommand("previous");
+        else if (intent != null) {
+            title = intent.getStringExtra(EXTRA_TITLE) == null ? title : intent.getStringExtra(EXTRA_TITLE);
+            artist = intent.getStringExtra(EXTRA_ARTIST) == null ? artist : intent.getStringExtra(EXTRA_ARTIST);
+            artwork = intent.getStringExtra(EXTRA_ARTWORK) == null ? artwork : intent.getStringExtra(EXTRA_ARTWORK);
+            playing = intent.getBooleanExtra(EXTRA_PLAYING, playing);
+            position = Math.max(0L, intent.getLongExtra(EXTRA_POSITION, position));
+            duration = Math.max(0L, intent.getLongExtra(EXTRA_DURATION, duration));
+        }
+        updateSessionState();
+        startForeground(NOTIFICATION_ID, buildNotification());
+        return START_STICKY;
+    }
+
+    private void dispatchCommand(String command) {
+        if ("play".equals(command)) playing = true;
+        if ("pause".equals(command)) playing = false;
+        Intent broadcast = new Intent(ACTION_MEDIA_COMMAND)
+            .setPackage(getPackageName())
+            .putExtra(EXTRA_COMMAND, command);
+        sendBroadcast(broadcast);
+        updateSessionState();
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+    }
+
+    private void updateSessionState() {
+        if (mediaSession == null) return;
+        long actions = PlaybackState.ACTION_PLAY
+            | PlaybackState.ACTION_PAUSE
+            | PlaybackState.ACTION_PLAY_PAUSE
+            | PlaybackState.ACTION_SKIP_TO_NEXT
+            | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
+        mediaSession.setPlaybackState(new PlaybackState.Builder()
+            .setActions(actions)
+            .setState(
+                playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                position,
+                playing ? 1f : 0f,
+                SystemClock.elapsedRealtime()
+            )
+            .build());
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, "Immigre App")
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, duration);
+        if (!artwork.isEmpty()) metadata.putString(MediaMetadata.METADATA_KEY_ART_URI, artwork);
+        mediaSession.setMetadata(metadata.build());
+    }
+
+    private Notification buildNotification() {
+        PendingIntent contentIntent = PendingIntent.getActivity(
+            this,
+            0,
+            new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        Notification.Action previous = new Notification.Action.Builder(
+            android.R.drawable.ic_media_previous,
+            "Precedent",
+            serviceIntent(ACTION_PREVIOUS, 1)
+        ).build();
+        Notification.Action toggle = new Notification.Action.Builder(
+            playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+            playing ? "Pause" : "Lecture",
+            serviceIntent(ACTION_TOGGLE, 2)
+        ).build();
+        Notification.Action next = new Notification.Action.Builder(
+            android.R.drawable.ic_media_next,
+            "Suivant",
+            serviceIntent(ACTION_NEXT, 3)
+        ).build();
+
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Notification.Builder(this, CHANNEL_ID)
+            : new Notification.Builder(this);
+        return builder
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(title)
+            .setContentText(artist)
+            .setContentIntent(contentIntent)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
+            .setOngoing(playing)
+            .addAction(previous)
+            .addAction(toggle)
+            .addAction(next)
+            .setStyle(new Notification.MediaStyle()
+                .setMediaSession(mediaSession.getSessionToken())
+                .setShowActionsInCompactView(0, 1, 2))
+            .build();
+    }
+
+    private PendingIntent serviceIntent(String action, int requestCode) {
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            new Intent(this, ImmigrePlaybackService.class).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationChannel channel = new NotificationChannel(
+            CHANNEL_ID,
+            "Lecture audio",
+            NotificationManager.IMPORTANCE_LOW
+        );
+        channel.setDescription("Commandes audio Immigre App");
+        channel.setSound(null, null);
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null) manager.createNotificationChannel(channel);
     }
 
     @Nullable
     @Override
-    public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
-        return mediaSession;
-    }
-
-    @Override
-    public void onTaskRemoved(@Nullable Intent rootIntent) {
-        if (player == null || !isPlaybackOngoing()) {
-            pauseAllPlayersAndStopSelf();
-        }
+    public IBinder onBind(Intent intent) {
+        return null;
     }
 
     @Override
     public void onDestroy() {
         if (mediaSession != null) {
+            mediaSession.setActive(false);
             mediaSession.release();
             mediaSession = null;
-        }
-        if (player != null) {
-            player.release();
-            player = null;
         }
         super.onDestroy();
     }
