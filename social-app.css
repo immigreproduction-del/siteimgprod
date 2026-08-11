@@ -2330,12 +2330,9 @@ html.app-ios.app-standalone .app-header {
 }
 
 html.app-ios.app-standalone .app-bottom-nav {
-  align-items: end;
-  min-height: 60px;
   margin-top: auto;
-  padding-top: 4px;
   padding-right: max(10px, env(safe-area-inset-right));
-  padding-bottom: 0;
+  padding-bottom: clamp(7px, env(safe-area-inset-bottom), 14px);
   padding-left: max(10px, env(safe-area-inset-left));
   background: var(--app-bg);
   box-shadow: 0 -10px 30px rgba(0, 0, 0, .2);
@@ -2343,10 +2340,7 @@ html.app-ios.app-standalone .app-bottom-nav {
 }
 
 html.app-ios.app-browser .app-bottom-nav {
-  align-items: end;
-  min-height: 60px;
-  padding-top: 4px;
-  padding-bottom: 0;
+  padding-bottom: 7px;
 }
 
 html.app-ios.app-standalone .app-main {
