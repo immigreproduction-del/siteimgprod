@@ -2306,7 +2306,9 @@ html.app-ios.app-standalone body {
 
 html.app-ios.app-standalone .social-app {
   display: flex;
+  width: 100%;
   height: var(--app-height, 100dvh);
+  max-height: var(--app-height, 100dvh);
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
@@ -2315,7 +2317,25 @@ html.app-ios.app-standalone .social-app {
 html.app-ios.app-standalone .app-header,
 html.app-ios.app-standalone .app-bottom-nav {
   position: relative;
+  right: 0;
+  left: 0;
+  width: 100%;
   flex: 0 0 auto;
+}
+
+html.app-ios.app-standalone .app-header {
+  padding-right: max(18px, env(safe-area-inset-right));
+  padding-left: max(18px, env(safe-area-inset-left));
+}
+
+html.app-ios.app-standalone .app-bottom-nav {
+  margin-top: auto;
+  padding-right: max(10px, env(safe-area-inset-right));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  padding-left: max(10px, env(safe-area-inset-left));
+  background: var(--app-bg);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, .2);
+  transform: translateZ(0);
 }
 
 html.app-ios.app-standalone .app-main {
@@ -2325,6 +2345,8 @@ html.app-ios.app-standalone .app-main {
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
+  scroll-padding-top: 12px;
+  scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom));
   -webkit-overflow-scrolling: touch;
 }
 

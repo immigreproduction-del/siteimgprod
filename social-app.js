@@ -75,11 +75,21 @@
     const root = document.documentElement;
     const syncViewport = () => {
       const viewport = window.visualViewport;
-      const height = Math.round(viewport?.height || window.innerHeight);
-      const keyboardInset = Math.max(0, Math.round(window.innerHeight - height - (viewport?.offsetTop || 0)));
-      root.style.setProperty("--app-height", `${height}px`);
+      const layoutHeight = Math.max(
+        window.innerHeight || 0,
+        document.documentElement.clientHeight || 0,
+        Math.round((viewport?.height || 0) + (viewport?.offsetTop || 0)),
+      );
+      const visibleHeight = Math.round(viewport?.height || layoutHeight);
+      const viewportTop = Math.max(0, Math.round(viewport?.offsetTop || 0));
+      const keyboardInset = Math.max(0, layoutHeight - visibleHeight - viewportTop);
+      const keyboardOpen = keyboardInset > 120;
+      const appHeight = platform.isStandalone && !keyboardOpen
+        ? layoutHeight
+        : Math.max(320, visibleHeight + viewportTop);
+      root.style.setProperty("--app-height", `${appHeight}px`);
       root.style.setProperty("--app-keyboard-inset", `${keyboardInset}px`);
-      root.classList.toggle("app-keyboard-open", keyboardInset > 120);
+      root.classList.toggle("app-keyboard-open", keyboardOpen);
     };
     syncViewport();
     window.visualViewport?.addEventListener("resize", syncViewport, { passive: true });
