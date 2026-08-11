@@ -743,6 +743,25 @@ h3 {
   font-size: 1.1em;
 }
 
+.apk-download-button {
+  border-color: rgba(98, 212, 185, 0.58);
+  background: rgba(98, 212, 185, 0.08);
+  color: #fff;
+}
+
+.apk-download-button::before {
+  content: "↓";
+  margin-right: 8px;
+  color: #62d4b9;
+  font-size: 1.1em;
+  font-weight: 900;
+}
+
+.apk-download-button:hover {
+  border-color: #62d4b9;
+  background: rgba(98, 212, 185, 0.14);
+}
+
 .primary {
   border-color: var(--orange);
   background: var(--orange);

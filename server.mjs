@@ -14,6 +14,7 @@ const types = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".mp4": "video/mp4",
+  ".apk": "application/vnd.android.package-archive",
 };
 
 const server = createServer(async (request, response) => {
