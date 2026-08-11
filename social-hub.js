@@ -447,10 +447,8 @@
         showToast("Titre indisponible, passage au suivant.");
         androidAudio.next().then(() => androidAudio.play()).catch(() => {});
       });
-      const initial = await androidAudio.initialize();
-      applyAndroidPlaybackState(initial);
       window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => {
-        if (isActive) androidAudio.getState().then(applyAndroidPlaybackState).catch(() => {});
+        if (isActive && state.androidCurrentNativeId) androidAudio.getState().then(applyAndroidPlaybackState).catch(() => {});
       });
       window.Capacitor?.Plugins?.App?.addListener?.("backButton", () => {
         if (!$("#hubPlayerScreen").hidden) return closePlayer();
@@ -651,8 +649,8 @@
     mini.hidden = !hasTrack || onSocial || state.miniDismissed; shortcut.hidden = !hasTrack || !onSocial;
     document.body.classList.toggle("hub-has-player", !mini.hidden);
   }
-  function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative) androidAudio.setVolume({ volume: state.muted ? 0 : 1 }).catch(() => {}); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
-  function toggleMute() { state.muted = !state.muted; $("#hubAudio").muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative) androidAudio.setVolume({ volume: state.muted ? 0 : 1 }).catch(() => {}); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
+  function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setVolume({ volume: state.muted ? 0 : 1 }).catch(() => {}); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
+  function toggleMute() { state.muted = !state.muted; $("#hubAudio").muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setVolume({ volume: state.muted ? 0 : 1 }).catch(() => {}); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
 
   function bindNativeAudio() {
     const audio = $("#hubAudio");

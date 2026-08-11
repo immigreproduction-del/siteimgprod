@@ -27,10 +27,13 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
-import java.util.function.Consumer;
 
 @CapacitorPlugin(name = "ImmigreAudio")
 public final class ImmigreAudioPlugin extends Plugin {
+    private interface ControllerAction {
+        void run(MediaController controller);
+    }
+
     private final Handler progressHandler = new Handler(Looper.getMainLooper());
     private ListenableFuture<MediaController> controllerFuture;
     private MediaController controller;
@@ -62,7 +65,6 @@ public final class ImmigreAudioPlugin extends Plugin {
 
     @Override
     public void load() {
-        connectController(null);
         progressHandler.removeCallbacks(progressTicker);
         progressHandler.post(progressTicker);
     }
@@ -109,10 +111,10 @@ public final class ImmigreAudioPlugin extends Plugin {
         }
     }
 
-    private void withController(PluginCall call, Consumer<MediaController> action) {
+    private void withController(PluginCall call, ControllerAction action) {
         if (controller != null) {
             try {
-                action.accept(controller);
+                action.run(controller);
                 call.resolve(statePayload());
             } catch (Exception error) {
                 call.reject("Commande audio impossible", error);
@@ -124,7 +126,7 @@ public final class ImmigreAudioPlugin extends Plugin {
             try {
                 controller = controllerFuture.get();
                 attachListener();
-                action.accept(controller);
+                action.run(controller);
                 call.resolve(statePayload());
             } catch (Exception error) {
                 call.reject("Commande audio impossible", error);

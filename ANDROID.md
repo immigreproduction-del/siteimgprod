@@ -11,7 +11,7 @@ npm install
 npm run android:apk
 ```
 
-L'APK signé est copié dans `releases/Immigre-App-v1.0.0.apk`.
+L'APK signé est copié dans `releases/Immigre-App-v1.0.1.apk`.
 
 Pour Android Studio :
 
