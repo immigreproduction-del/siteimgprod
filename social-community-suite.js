@@ -35,6 +35,8 @@
       current: null,
       options: [],
       timer: null,
+      countdownTimer: null,
+      countdownToken: 0,
       deadline: 0,
       pool: [],
       immersiveParent: null,
@@ -472,8 +474,56 @@
     state.blind.roundStartedAt = 0;
     state.blind.pool = shuffled(uniqueTracks(state.tracks)).slice(0, 10);
     $("#hubBlindtestStart").hidden = true;
-    $("#hubBlindtestGame").classList.add("is-playing");
-    nextBlindtestRound();
+    primeBlindtestAudio();
+    startBlindtestCountdown();
+  }
+
+  function primeBlindtestAudio() {
+    const audio = $("#hubBlindtestAudio");
+    const firstTrack = state.blind.pool[0];
+    if (!audio || !firstTrack?.streamUrl) return;
+    audio.pause();
+    audio.src = new URL(firstTrack.streamUrl, location.href).href;
+    audio.muted = true;
+    audio.volume = .78;
+    const unlock = audio.play();
+    if (unlock?.then) unlock.then(() => {
+      if (state.blind.active && $("#hubBlindtestGame")?.classList.contains("is-countdown")) audio.pause();
+    }).catch(() => {});
+  }
+
+  function startBlindtestCountdown() {
+    clearTimeout(state.blind.countdownTimer);
+    const token = ++state.blind.countdownToken;
+    const game = $("#hubBlindtestGame");
+    const countdown = $("#hubBlindtestCountdown");
+    const number = countdown?.querySelector("strong");
+    game?.classList.remove("is-playing", "is-revealed", "is-correct", "is-wrong");
+    game?.classList.add("is-countdown");
+    if (countdown) countdown.hidden = false;
+    let value = 3;
+    const render = () => {
+      if (!state.blind.active || token !== state.blind.countdownToken) return;
+      if (number) {
+        number.textContent = String(value);
+        number.classList.remove("is-popping");
+        void number.offsetWidth;
+        number.classList.add("is-popping");
+      }
+      if (value === 1) {
+        state.blind.countdownTimer = setTimeout(() => {
+          if (!state.blind.active || token !== state.blind.countdownToken) return;
+          game?.classList.remove("is-countdown");
+          game?.classList.add("is-playing");
+          if (countdown) countdown.hidden = true;
+          nextBlindtestRound();
+        }, 1000);
+        return;
+      }
+      value -= 1;
+      state.blind.countdownTimer = setTimeout(render, 1000);
+    };
+    render();
   }
 
   function nextBlindtestRound() {
@@ -605,8 +655,13 @@
 
   function stopBlindtest(reset = false) {
     clearInterval(state.blind.timer);
+    clearTimeout(state.blind.countdownTimer);
+    state.blind.countdownToken += 1;
     state.blind.audioToken += 1;
     $("#hubBlindtestAudio")?.pause();
+    const countdown = $("#hubBlindtestCountdown");
+    if (countdown) countdown.hidden = true;
+    $("#hubBlindtestGame")?.classList.remove("is-countdown");
     if (reset) state.blind.active = false;
   }
 
