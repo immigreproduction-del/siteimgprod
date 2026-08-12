@@ -558,12 +558,13 @@
       return;
     }
     try {
-      const data = await api(null, "?view=push-config");
+      const registration = await pushRegistration();
+      const subscription = await registration.pushManager.getSubscription();
+      const endpoint = subscription?.endpoint ? `&endpoint=${encodeURIComponent(subscription.endpoint)}` : "";
+      const data = await api(null, `?view=push-config${endpoint}`);
       state.pushConfigured = Boolean(data.configured && data.publicKey);
       state.vapidPublicKey = data.publicKey || "";
       if (state.pushConfigured) {
-        const registration = await pushRegistration();
-        const subscription = await registration.pushManager.getSubscription();
         state.pushEnabled = Boolean(subscription && data.subscribed);
         if (subscription && !data.subscribed) {
           await api({ action: "subscribe-push", subscription: subscription.toJSON() });
@@ -1843,7 +1844,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=39", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=40", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1871,7 +1872,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=39", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=40", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

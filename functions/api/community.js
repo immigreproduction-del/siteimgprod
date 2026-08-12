@@ -753,7 +753,10 @@ export async function onRequestGet({ request, env }) {
     let subscribed = false;
     if (user) {
       try {
-        subscribed = Boolean(await env.IMMIGRE_DB.prepare("SELECT id FROM community_push_subscriptions WHERE user_id = ? LIMIT 1").bind(user.id).first());
+        const endpoint = String(new URL(request.url).searchParams.get("endpoint") || "").trim().slice(0, 2048);
+        subscribed = endpoint
+          ? Boolean(await env.IMMIGRE_DB.prepare("SELECT id FROM community_push_subscriptions WHERE user_id = ? AND endpoint = ? LIMIT 1").bind(user.id, endpoint).first())
+          : false;
       } catch (error) {
         if (!/community_push_subscriptions|no such table/i.test(String(error?.message || error))) throw error;
       }
