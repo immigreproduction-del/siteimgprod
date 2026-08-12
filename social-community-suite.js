@@ -37,6 +37,9 @@
       timer: null,
       deadline: 0,
       pool: [],
+      immersiveParent: null,
+      immersiveNextSibling: null,
+      leavingImmersive: false,
     },
   };
 
@@ -406,6 +409,11 @@
     const game = $("#hubBlindtestGame");
     const exit = $("#hubBlindtestExit");
     if (!game) return;
+    if (!state.blind.immersiveParent) {
+      state.blind.immersiveParent = game.parentNode;
+      state.blind.immersiveNextSibling = game.nextSibling;
+      document.body.appendChild(game);
+    }
     game.classList.add("is-immersive");
     document.body.classList.add("hub-blindtest-immersive");
     if (exit) exit.hidden = false;
@@ -421,7 +429,8 @@
   async function leaveBlindtestImmersive({ cancelGame = false, exitNative = true } = {}) {
     const game = $("#hubBlindtestGame");
     const exit = $("#hubBlindtestExit");
-    if (!game) return;
+    if (!game || state.blind.leavingImmersive) return;
+    state.blind.leavingImmersive = true;
     if (cancelGame && state.blind.active) {
       stopBlindtest(true);
       game.classList.remove("is-playing", "is-revealed", "is-correct", "is-wrong");
@@ -433,12 +442,21 @@
       start.hidden = false;
       start.textContent = "Relancer";
     }
-    game.classList.remove("is-immersive");
-    document.body.classList.remove("hub-blindtest-immersive");
-    if (exit) exit.hidden = true;
     if (exitNative && document.fullscreenElement === game && typeof document.exitFullscreen === "function") {
       try { await document.exitFullscreen(); } catch {}
     }
+    game.classList.remove("is-immersive");
+    document.body.classList.remove("hub-blindtest-immersive");
+    if (exit) exit.hidden = true;
+    const parent = state.blind.immersiveParent;
+    const nextSibling = state.blind.immersiveNextSibling;
+    if (parent) {
+      if (nextSibling?.parentNode === parent) parent.insertBefore(game, nextSibling);
+      else parent.appendChild(game);
+    }
+    state.blind.immersiveParent = null;
+    state.blind.immersiveNextSibling = null;
+    state.blind.leavingImmersive = false;
   }
 
   async function startBlindtest() {

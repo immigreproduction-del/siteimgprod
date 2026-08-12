@@ -195,13 +195,19 @@ body.hub-has-player .app-main { padding-bottom: 154px; }
 .hub-blindtest-options button.is-wrong-answer { border-color: #ef5350; opacity: .65; }
 .hub-blindtest-start { min-width: 210px; margin-top: auto; }
 
-body.hub-blindtest-immersive { overflow: hidden; overscroll-behavior: none; }
+body.hub-blindtest-immersive { overflow: hidden !important; overscroll-behavior: none; touch-action: none; }
+body.hub-blindtest-immersive > .social-app,
+body.hub-blindtest-immersive > .app-header,
+body.hub-blindtest-immersive > .app-bottom-nav,
+body.hub-blindtest-immersive > .app-floating-compose,
+body.hub-blindtest-immersive > .hub-mini-player,
+body.hub-blindtest-immersive > .hub-social-music-button { visibility: hidden !important; pointer-events: none !important; }
 .hub-blindtest-game.is-immersive {
   position: fixed;
-  z-index: 220;
+  z-index: 10000;
   inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(92px,1fr) 4px auto auto minmax(110px,auto) auto;
+  grid-template-rows: auto minmax(92px,1fr) 4px auto auto minmax(190px,auto) auto;
   justify-items: center;
   gap: clamp(5px,1.2dvh,12px);
   width: 100%;
@@ -213,15 +219,17 @@ body.hub-blindtest-immersive { overflow: hidden; overscroll-behavior: none; }
   border-radius: 0;
   background: radial-gradient(circle at 50% 32%, color-mix(in srgb,var(--app-orange) 9%,var(--app-bg)), var(--app-bg) 55%);
   overscroll-behavior: none;
+  visibility: visible !important;
+  pointer-events: auto !important;
   touch-action: manipulation;
 }
 .hub-blindtest-game.is-immersive .hub-blindtest-topline { align-self: start; min-height: 40px; padding: 0 48px 0 4px; }
-.hub-blindtest-game.is-immersive .hub-blindtest-stage { align-self: center; width: min(28dvh,230px,48vw); max-width: 100%; max-height: 100%; margin: 0; }
+.hub-blindtest-game.is-immersive .hub-blindtest-stage { align-self: center; width: min(23dvh,190px,48vw); max-width: 100%; max-height: 100%; margin: 0; }
 .hub-blindtest-game.is-immersive .hub-blindtest-timer { align-self: center; width: min(560px,92vw); }
 .hub-blindtest-game.is-immersive h2 { min-height: 0; margin: 0; font-size: clamp(1rem,2.5dvh,1.35rem); }
 .hub-blindtest-game.is-immersive > p { min-height: 0; margin: 0; font-size: clamp(.62rem,1.7dvh,.76rem); }
-.hub-blindtest-game.is-immersive .hub-blindtest-options { align-self: center; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(5px,1dvh,8px); width: min(620px,94vw); min-height: 0; margin: 0; }
-.hub-blindtest-game.is-immersive .hub-blindtest-options button { min-height: clamp(40px,6.4dvh,54px); }
+.hub-blindtest-game.is-immersive .hub-blindtest-options { align-self: center; grid-template-columns: minmax(0,1fr); gap: clamp(4px,.7dvh,7px); width: min(620px,94vw); min-height: 0; margin: 0; }
+.hub-blindtest-game.is-immersive .hub-blindtest-options button { min-height: clamp(36px,5.5dvh,48px); }
 .hub-blindtest-game.is-immersive .hub-blindtest-start { align-self: center; margin: 2px auto 0; }
 .hub-blindtest-ranking { padding: 16px; }
 .hub-blindtest-ranking > div:first-child { padding-bottom: 12px; border-bottom: 1px solid var(--app-line); }
@@ -296,19 +304,19 @@ body.hub-calendar-prompt-open { overflow: hidden; }
   .hub-calendar-grid button { min-height: 45px; border-radius: 5px; }
   .hub-blindtest-options { grid-template-columns: 1fr; min-height: 230px; }
   .hub-blindtest-options button { min-height: 48px; }
-  .hub-blindtest-game.is-immersive .hub-blindtest-options { grid-template-columns: repeat(2,minmax(0,1fr)); min-height: 0; }
-  .hub-blindtest-game.is-immersive .hub-blindtest-options button { grid-template-columns: 23px minmax(0,1fr); min-height: clamp(40px,6.4dvh,50px); padding: 6px; }
+  .hub-blindtest-game.is-immersive .hub-blindtest-options { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  .hub-blindtest-game.is-immersive .hub-blindtest-options button { grid-template-columns: 23px minmax(0,1fr); min-height: clamp(36px,5.5dvh,46px); padding: 6px; }
   .hub-blindtest-game.is-immersive .hub-blindtest-options button > span { width: 22px; height: 22px; }
   .hub-idea-card { grid-template-columns: 52px minmax(0,1fr); padding-left: 10px; }
   .hub-idea-vote { width: 48px; }
 }
 
 @media (max-height: 520px) {
-  .hub-blindtest-game.is-immersive { grid-template-rows: auto minmax(66px,.8fr) 3px auto auto minmax(92px,1.25fr) auto; gap: 4px; padding-top: max(7px,env(safe-area-inset-top)); padding-bottom: max(7px,env(safe-area-inset-bottom)); }
+  .hub-blindtest-game.is-immersive { grid-template-rows: auto minmax(48px,.6fr) 3px auto auto minmax(210px,1.8fr) auto; gap: 3px; padding-top: max(7px,env(safe-area-inset-top)); padding-bottom: max(7px,env(safe-area-inset-bottom)); }
   .hub-blindtest-game.is-immersive .hub-blindtest-topline { min-height: 30px; }
-  .hub-blindtest-game.is-immersive .hub-blindtest-stage { width: min(22dvh,112px); }
+  .hub-blindtest-game.is-immersive .hub-blindtest-stage { width: min(17dvh,82px); }
   .hub-blindtest-game.is-immersive .hub-blindtest-options { width: min(720px,88vw); }
-  .hub-blindtest-game.is-immersive .hub-blindtest-options button { min-height: 38px; }
+  .hub-blindtest-game.is-immersive .hub-blindtest-options button { min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
   .hub-blindtest-game.is-immersive .hub-blindtest-start { min-height: 38px; }
 }
 
