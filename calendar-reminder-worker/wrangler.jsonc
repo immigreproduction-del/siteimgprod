@@ -1,0 +1,12 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "immigre-kalendar-reminders",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-12",
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "vars": {
+    "CALENDAR_REMINDER_URL": "https://immigreprod.pages.dev/api/calendar-reminders"
+  }
+}

@@ -72,6 +72,7 @@ const cloudinary = (await loadModule("functions/api/cloudinary-signature.js")).n
 const cloudinaryConfig = (await loadModule("functions/api/cloudinary-config.js")).namespace;
 const community = (await loadModule("functions/api/community.js")).namespace;
 const push = (await loadModule("functions/api/push.js")).namespace;
+const calendarReminders = (await loadModule("functions/api/calendar-reminders.js")).namespace;
 
 const galleryItems = community.normalizeMediaItems([
   { url: "https://res.cloudinary.com/demo/image/upload/one.webp", type: "image", publicId: "one" },
@@ -202,5 +203,14 @@ assert.equal(push.isTrustedPushEndpoint("https://fcm.googleapis.com/fcm/send/tes
 assert.equal(push.isTrustedPushEndpoint("https://web.push.apple.com/QWERTY"), true);
 assert.equal(push.isTrustedPushEndpoint("https://127.0.0.1/internal"), false);
 assert.equal(push.isTrustedPushEndpoint("https://evil.example/push"), false);
+
+response = await calendarReminders.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/calendar-reminders", {
+    method: "POST",
+    headers: { Authorization: "Bearer incorrect" },
+  }),
+  env: { IMMIGRE_DB: fakeDb(), CALENDAR_CRON_SECRET: "a-long-calendar-secret-for-tests" },
+});
+assert.equal(response.status, 401, "The calendar reminder endpoint must reject an invalid cron secret");
 
 console.log("Security tests passed.");

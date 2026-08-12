@@ -528,15 +528,16 @@
     }
   }
 
-  async function togglePushNotifications() {
-    if (!state.user) return openAuth("login");
-    if (!state.pushSupported || !state.pushConfigured) return showToast("Les notifications push ne sont pas encore configurées.", "error");
+  async function togglePushNotifications(forceEnable = false) {
+    if (!state.user) { openAuth("login"); return false; }
+    if (!state.pushSupported || !state.pushConfigured) { showToast("Les notifications push ne sont pas encore configurées.", "error"); return false; }
+    if (forceEnable && state.pushEnabled) return true;
     const button = $("#appPushToggle");
     button.disabled = true;
     try {
       const registration = await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
-      if (state.pushEnabled && subscription) {
+      if (state.pushEnabled && subscription && !forceEnable) {
         await api({ action: "unsubscribe-push", endpoint: subscription.endpoint });
         await subscription.unsubscribe();
         state.pushEnabled = false;
@@ -558,8 +559,10 @@
       }
       updatePushButton();
       if (state.pushEnabled) dismissPushWelcome();
+      return state.pushEnabled;
     } catch (error) {
       showToast(error.message || "Impossible de modifier les notifications.", "error");
+      return false;
     } finally {
       button.disabled = false;
     }
@@ -1765,7 +1768,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=31", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=32", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1793,7 +1796,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=31", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=32", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1809,8 +1812,8 @@
         button.classList.remove("is-refreshing");
       }
     });
-    $("#appPushToggle").addEventListener("click", togglePushNotifications);
-    $("#appSettingsPush").addEventListener("click", togglePushNotifications);
+    $("#appPushToggle").addEventListener("click", () => togglePushNotifications());
+    $("#appSettingsPush").addEventListener("click", () => togglePushNotifications());
     $("#appSettingsClearCache").addEventListener("click", clearImageCache);
     $("#appSettingsRefreshFeed").addEventListener("click", refreshAll);
     $("#appActivityConsentSettings").addEventListener("click", () => {
@@ -1827,7 +1830,7 @@
       localStorage.setItem("immigre-social-reduced-motion", state.reducedMotion ? "1" : "0");
       updateSettingsUi();
     });
-    $("#appPushWelcomeEnable").addEventListener("click", togglePushNotifications);
+    $("#appPushWelcomeEnable").addEventListener("click", () => togglePushNotifications());
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
     $("#appIntroWelcomeConfirm").addEventListener("click", dismissIntroWelcome);
     $("#appActivityConsentAccept").addEventListener("click", () => submitActivityConsent(true));
@@ -2019,10 +2022,14 @@
       await loadPushConfig();
       await Promise.all([loadFeed(), loadNotifications()]);
       await loadDailyVoteData();
-      const postId = new URLSearchParams(window.location.search).get("post");
+      const params = new URLSearchParams(window.location.search);
+      const postId = params.get("post");
+      const requestedView = params.get("view");
       if (postId) {
         setView("feed");
         setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+      } else if (["calendar", "blindtest", "ideas"].includes(requestedView)) {
+        setView(requestedView);
       }
     });
     state.notificationTimer = setInterval(() => {
@@ -2034,4 +2041,8 @@
   }
 
   init();
+  window.ImmigrePush = {
+    ensureEnabled: () => togglePushNotifications(true),
+    isEnabled: () => Boolean(state.pushEnabled),
+  };
 })();

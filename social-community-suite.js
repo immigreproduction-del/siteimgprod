@@ -17,6 +17,7 @@
     calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     selectedDate: localDateKey(new Date()),
     events: [],
+    calendarReminders: null,
     ideas: [],
     ideaSort: "top",
     tracks: [],
@@ -27,7 +28,10 @@
       sound: true,
       round: 0,
       score: 0,
-      startedAt: 0,
+      correctTimeMs: 0,
+      roundStartedAt: 0,
+      roundDurationMs: 9000,
+      audioToken: 0,
       current: null,
       options: [],
       timer: null,
@@ -68,6 +72,10 @@
   function formatDuration(milliseconds) {
     const seconds = Math.max(0, Math.round(Number(milliseconds || 0) / 1000));
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
+  function formatBlindTime(milliseconds) {
+    return `${(Math.max(0, Number(milliseconds || 0)) / 1000).toFixed(2)} s`;
   }
 
   function showToast(message, tone = "") {
@@ -112,11 +120,106 @@
       const data = await api(`?view=calendar&month=${encodeURIComponent(monthKey(state.calendarMonth))}`);
       state.user = data.user || null;
       state.events = data.events || [];
+      state.calendarReminders = data.reminders || null;
       const selectedMonth = state.selectedDate.slice(0, 7);
       if (selectedMonth !== monthKey(state.calendarMonth)) state.selectedDate = `${monthKey(state.calendarMonth)}-01`;
       renderCalendar();
+      renderCalendarReminderControls();
+      renderHomeEvents();
+      maybePromptCalendarReminders();
     } catch (error) {
       if (container) container.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message)}</p>`;
+    }
+  }
+
+  async function loadHomeEvents() {
+    try {
+      const data = await api(`?view=calendar&month=${encodeURIComponent(monthKey(new Date()))}`);
+      state.user = data.user || state.user;
+      state.events = data.events || [];
+      state.calendarReminders = data.reminders || null;
+      renderHomeEvents();
+      renderCalendarReminderControls();
+      maybePromptCalendarReminders();
+    } catch {
+      const section = $("#hubHomeToday");
+      if (section) section.hidden = true;
+    }
+  }
+
+  function todaysUpcomingEvents() {
+    const now = new Date();
+    const today = localDateKey(now);
+    const currentMinute = now.getHours() * 60 + now.getMinutes();
+    return state.events.filter((event) => {
+      if (event.date !== today) return false;
+      if (!event.time) return true;
+      const [hour, minute] = event.time.split(":").map(Number);
+      return hour * 60 + minute >= currentMinute;
+    }).sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
+  }
+
+  function renderHomeEvents() {
+    const section = $("#hubHomeToday");
+    const list = $("#hubHomeTodayList");
+    if (!section || !list) return;
+    const events = todaysUpcomingEvents();
+    section.hidden = !events.length;
+    if (!events.length) return;
+    list.innerHTML = events.slice(0, 3).map((event) => {
+      const meta = categoryMeta[event.category] || categoryMeta.event;
+      return `<button type="button" data-app-view="calendar" data-home-event-date="${escapeHtml(event.date)}"><span>${meta.icon}</span><span><small>${event.time ? escapeHtml(event.time) : "Aujourd'hui"} · ${escapeHtml(meta.label)}</small><strong>${escapeHtml(event.title)}</strong></span><b>›</b></button>`;
+    }).join("");
+  }
+
+  function renderCalendarReminderControls() {
+    const button = $("#hubCalendarReminderToggle");
+    if (!button) return;
+    button.hidden = !state.user;
+    const enabled = Boolean(state.calendarReminders?.enabled);
+    button.classList.toggle("is-active", enabled);
+    button.textContent = enabled ? "🔔" : "🔕";
+    button.title = enabled ? "Rappels Kalendar activés" : "Activer les rappels Kalendar";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", String(enabled));
+  }
+
+  function maybePromptCalendarReminders() {
+    const prompt = $("#hubCalendarPushPrompt");
+    if (!prompt || !state.user || !state.calendarReminders || state.calendarReminders.asked) return;
+    const blockingPrompt = $("#appIntroWelcome:not([hidden]), #appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden])");
+    if (blockingPrompt) {
+      clearTimeout(maybePromptCalendarReminders.timer);
+      maybePromptCalendarReminders.timer = setTimeout(maybePromptCalendarReminders, 1200);
+      return;
+    }
+    prompt.hidden = false;
+    document.body.classList.add("hub-calendar-prompt-open");
+  }
+
+  function closeCalendarReminderPrompt() {
+    const prompt = $("#hubCalendarPushPrompt");
+    if (prompt) prompt.hidden = true;
+    document.body.classList.remove("hub-calendar-prompt-open");
+  }
+
+  async function setCalendarReminders(enabled, { requestPush = false } = {}) {
+    if (!state.user) return requestLogin();
+    const previous = Boolean(state.calendarReminders?.enabled);
+    try {
+      if (enabled && requestPush) {
+        const pushEnabled = await window.ImmigrePush?.ensureEnabled?.();
+        if (pushEnabled === false) throw new Error("Active d'abord les notifications de l'application.");
+      }
+      await api("", { action: "set-calendar-reminders", enabled });
+      state.calendarReminders = { enabled, asked: true };
+      renderCalendarReminderControls();
+      closeCalendarReminderPrompt();
+      showToast(enabled ? "Rappels du Kalendar activés." : "Rappels du Kalendar désactivés.");
+    } catch (error) {
+      state.calendarReminders = { enabled: previous, asked: Boolean(state.calendarReminders?.asked) };
+      renderCalendarReminderControls();
+      showToast(error.message, "error");
     }
   }
 
@@ -215,7 +318,7 @@
   function renderIdeas() {
     const list = $("#hubIdeasList");
     if (!state.ideas.length) {
-      list.innerHTML = `<div class="hub-ideas-empty"><span>✦</span><strong>La boîte attend sa première Kafidée</strong><small>Quelqu'un doit bien lancer le prochain délire.</small></div>`;
+      list.innerHTML = `<div class="hub-ideas-empty"><span>✦</span><strong>La boîte attend sa première Kafidée</strong></div>`;
       return;
     }
     list.innerHTML = state.ideas.map((idea, index) => `<article class="hub-idea-card ${idea.viewerVoted ? "is-voted" : ""}">
@@ -275,7 +378,7 @@
       list.innerHTML = `<div class="hub-blindtest-empty"><span>?</span><strong>Aucun Kafchampion</strong><small>Le premier score t'attend.</small></div>`;
       return;
     }
-    list.innerHTML = state.scores.slice(0, 10).map((score) => `<article class="${score.userId === state.user?.id ? "is-me" : ""}"><b>${score.rank}</b><span class="hub-suite-avatar">${avatarMarkup(score)}</span><div><strong>${escapeHtml(score.displayName)}</strong><small>${score.gamesPlayed} partie${score.gamesPlayed > 1 ? "s" : ""}</small></div><em>${score.bestScore}<small>/10</small></em></article>`).join("");
+    list.innerHTML = state.scores.slice(0, 10).map((score) => `<article class="${score.userId === state.user?.id ? "is-me" : ""}"><b>${score.rank}</b><span class="hub-suite-avatar">${avatarMarkup(score)}</span><div><strong>${escapeHtml(score.displayName)}</strong><small>${score.gamesPlayed} partie${score.gamesPlayed > 1 ? "s" : ""}${score.bestTimeMs ? ` · ${formatBlindTime(score.bestTimeMs)}` : ""}</small></div><em>${score.bestScore}<small>/10</small></em></article>`).join("");
   }
 
   function shuffled(items) {
@@ -303,7 +406,8 @@
     state.blind.answered = false;
     state.blind.round = 0;
     state.blind.score = 0;
-    state.blind.startedAt = Date.now();
+    state.blind.correctTimeMs = 0;
+    state.blind.roundStartedAt = 0;
     state.blind.pool = shuffled(uniqueTracks(state.tracks)).slice(0, 10);
     $("#hubBlindtestStart").hidden = true;
     $("#hubBlindtestGame").classList.add("is-playing");
@@ -315,36 +419,74 @@
     if (state.blind.round >= state.blind.pool.length) return finishBlindtest();
     state.blind.answered = false;
     state.blind.current = state.blind.pool[state.blind.round];
-    const decoys = shuffled(state.tracks.filter((track) => track.id !== state.blind.current.id && track.title !== state.blind.current.title)).slice(0, 3);
+    const optionCount = state.blind.round < 3 ? 4 : state.blind.round < 7 ? 5 : 6;
+    const decoys = shuffled(state.tracks.filter((track) => track.id !== state.blind.current.id && track.title !== state.blind.current.title)).slice(0, optionCount - 1);
     state.blind.options = shuffled([state.blind.current, ...decoys]);
     state.blind.round += 1;
     $("#hubBlindtestRound").textContent = `Manche ${state.blind.round} / ${state.blind.pool.length}`;
     $("#hubBlindtestScore").textContent = `${state.blind.score} point${state.blind.score > 1 ? "s" : ""}`;
     $("#hubBlindtestPrompt").textContent = "Quel est ce titre ?";
-    $("#hubBlindtestFeedback").textContent = "Écoute bien, tu as 10 secondes.";
+    state.blind.roundDurationMs = Math.max(5000, 9500 - state.blind.round * 450);
+    state.blind.roundStartedAt = 0;
+    $("#hubBlindtestFeedback").textContent = "Chargement de l'extrait surprise...";
     $("#hubBlindtestArtwork").src = state.blind.current.artwork || fallbackArtwork;
     $("#hubBlindtestGame").classList.remove("is-revealed", "is-correct", "is-wrong");
-    $("#hubBlindtestOptions").innerHTML = state.blind.options.map((track, index) => `<button type="button" data-blind-answer="${escapeHtml(track.id)}"><span>${String.fromCharCode(65 + index)}</span><strong>${escapeHtml(track.title)}</strong></button>`).join("");
+    $("#hubBlindtestOptions").innerHTML = state.blind.options.map((track, index) => `<button type="button" data-blind-answer="${escapeHtml(track.id)}" disabled><span>${String.fromCharCode(65 + index)}</span><strong>${escapeHtml(track.title)}</strong></button>`).join("");
     playBlindtestAudio(state.blind.current);
-    startBlindtestTimer();
   }
 
   function playBlindtestAudio(track) {
     const audio = $("#hubBlindtestAudio");
+    const token = ++state.blind.audioToken;
     audio.pause();
-    audio.src = new URL(track.streamUrl, location.href).href;
-    audio.muted = !state.blind.sound;
-    audio.volume = .78;
+    audio.removeAttribute("src");
     audio.load();
-    audio.play().catch(() => showToast("Appuie sur une réponse puis relance le Kafblindtest.", "error"));
+    audio.src = new URL(track.streamUrl, location.href).href;
+    audio.muted = true;
+    audio.volume = .78;
+    let started = false;
+    const begin = async () => {
+      if (started) return;
+      if (token !== state.blind.audioToken || !state.blind.active || state.blind.answered) return;
+      started = true;
+      const duration = Number(audio.duration);
+      let seekPromise = Promise.resolve();
+      if (Number.isFinite(duration) && duration > 24) {
+        const earliest = Math.min(10, duration * .18);
+        const latest = Math.max(earliest, duration - Math.max(12, state.blind.roundDurationMs / 1000 + 3));
+        seekPromise = new Promise((resolve) => {
+          const timeout = setTimeout(resolve, 900);
+          audio.addEventListener("seeked", () => { clearTimeout(timeout); resolve(); }, { once: true });
+        });
+        audio.currentTime = earliest + Math.random() * Math.max(0, latest - earliest);
+      }
+      try {
+        await playPromise;
+        await seekPromise;
+        if (token === state.blind.audioToken) {
+          audio.muted = !state.blind.sound;
+          startBlindtestTimer();
+        }
+      } catch {
+        showToast("Le navigateur a bloqué l'extrait. Relance la partie.", "error");
+        state.blind.active = false;
+        $("#hubBlindtestStart").hidden = false;
+      }
+    };
+    audio.addEventListener("loadedmetadata", begin, { once: true });
+    audio.load();
+    const playPromise = audio.play();
   }
 
   function startBlindtestTimer() {
     clearInterval(state.blind.timer);
-    state.blind.deadline = performance.now() + 10_000;
+    state.blind.roundStartedAt = performance.now();
+    state.blind.deadline = state.blind.roundStartedAt + state.blind.roundDurationMs;
+    $("#hubBlindtestFeedback").textContent = `${state.blind.options.length} choix · ${(state.blind.roundDurationMs / 1000).toFixed(1).replace(".0", "")} secondes.`;
+    $$('[data-blind-answer]', $("#hubBlindtestOptions")).forEach((button) => { button.disabled = false; });
     const update = () => {
       const remaining = Math.max(0, state.blind.deadline - performance.now());
-      $("#hubBlindtestTimer").style.width = `${remaining / 100}%`;
+      $("#hubBlindtestTimer").style.width = `${(remaining / state.blind.roundDurationMs) * 100}%`;
       if (remaining <= 0) answerBlindtest("");
     };
     update();
@@ -352,16 +494,20 @@
   }
 
   function answerBlindtest(trackId) {
-    if (!state.blind.active || state.blind.answered) return;
+    if (!state.blind.active || state.blind.answered || !state.blind.roundStartedAt) return;
     state.blind.answered = true;
     clearInterval(state.blind.timer);
     $("#hubBlindtestAudio").pause();
     const correct = trackId === state.blind.current.id;
-    if (correct) state.blind.score += 1;
+    const answerTime = Math.max(0, Math.min(state.blind.roundDurationMs, performance.now() - state.blind.roundStartedAt));
+    if (correct) {
+      state.blind.score += 1;
+      state.blind.correctTimeMs += answerTime;
+    }
     $("#hubBlindtestScore").textContent = `${state.blind.score} point${state.blind.score > 1 ? "s" : ""}`;
     $("#hubBlindtestGame").classList.add("is-revealed", correct ? "is-correct" : "is-wrong");
     $("#hubBlindtestPrompt").textContent = state.blind.current.title;
-    $("#hubBlindtestFeedback").textContent = correct ? "Bonne réponse !" : "Raté. Voilà le titre qu'il fallait trouver.";
+    $("#hubBlindtestFeedback").textContent = correct ? `Bonne réponse en ${(answerTime / 1000).toFixed(2)} s !` : "Raté. Voilà le titre qu'il fallait trouver.";
     $$('[data-blind-answer]', $("#hubBlindtestOptions")).forEach((button) => {
       button.disabled = true;
       if (button.dataset.blindAnswer === state.blind.current.id) button.classList.add("is-answer");
@@ -388,7 +534,7 @@
       return;
     }
     try {
-      const data = await api("", { action: "submit-blindtest-score", score: state.blind.score, timeMs: Date.now() - state.blind.startedAt });
+      const data = await api("", { action: "submit-blindtest-score", score: state.blind.score, timeMs: Math.round(state.blind.correctTimeMs) });
       state.scores = data.scores || state.scores;
       renderBlindtestLeaderboard();
       showToast("Score enregistré dans le classement.");
@@ -397,6 +543,7 @@
 
   function stopBlindtest(reset = false) {
     clearInterval(state.blind.timer);
+    state.blind.audioToken += 1;
     $("#hubBlindtestAudio")?.pause();
     if (reset) state.blind.active = false;
   }
@@ -405,6 +552,9 @@
     $("#hubCalendarAdd")?.addEventListener("click", openCalendarForm);
     $("#hubCalendarCancel")?.addEventListener("click", () => { $("#hubCalendarForm").hidden = true; });
     $("#hubCalendarForm")?.addEventListener("submit", submitCalendar);
+    $("#hubCalendarReminderToggle")?.addEventListener("click", () => setCalendarReminders(!Boolean(state.calendarReminders?.enabled), { requestPush: !state.calendarReminders?.enabled }));
+    $("#hubCalendarPushEnable")?.addEventListener("click", () => setCalendarReminders(true, { requestPush: true }));
+    $("#hubCalendarPushDecline")?.addEventListener("click", () => setCalendarReminders(false));
     $("#hubCalendarPrevious")?.addEventListener("click", () => { state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1); state.selectedDate = `${monthKey(state.calendarMonth)}-01`; loadCalendar(); });
     $("#hubCalendarNext")?.addEventListener("click", () => { state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + 1, 1); state.selectedDate = `${monthKey(state.calendarMonth)}-01`; loadCalendar(); });
     $("#hubCalendarGrid")?.addEventListener("click", (event) => { const day = event.target.closest("[data-calendar-date]"); if (!day) return; const key = day.dataset.calendarDate; if (key.slice(0, 7) !== monthKey(state.calendarMonth)) { state.calendarMonth = new Date(`${key.slice(0, 7)}-01T12:00:00`); state.selectedDate = key; loadCalendar(); } else { state.selectedDate = key; renderCalendar(); } });
@@ -436,10 +586,11 @@
     $("#hubBlindtestStart")?.addEventListener("click", startBlindtest);
     $("#hubBlindtestOptions")?.addEventListener("click", (event) => { const answer = event.target.closest("[data-blind-answer]"); if (answer) answerBlindtest(answer.dataset.blindAnswer); });
     $("#hubBlindtestSound")?.addEventListener("click", (event) => { state.blind.sound = !state.blind.sound; event.currentTarget.setAttribute("aria-pressed", state.blind.sound); event.currentTarget.textContent = state.blind.sound ? "♪" : "×"; $("#hubBlindtestAudio").muted = !state.blind.sound; });
-    window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; const view = document.body.dataset.appScreen; if (view === "calendar") loadCalendar(); if (view === "ideas") loadIdeas(); if (view === "blindtest") loadBlindtestData(); });
+    window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; const view = document.body.dataset.appScreen; loadHomeEvents(); if (view === "calendar") loadCalendar(); if (view === "ideas") loadIdeas(); if (view === "blindtest") loadBlindtestData(); });
     window.addEventListener("immigre:viewchange", (event) => {
       const view = event.detail?.view;
       if (view !== "blindtest") stopBlindtest(true);
+      if (view === "home") loadHomeEvents();
       if (view === "calendar") loadCalendar();
       if (view === "ideas") loadIdeas();
       if (view === "blindtest") loadBlindtestData();
@@ -449,6 +600,7 @@
   function init() {
     if (!$("#hubCalendarView")) return;
     bindEvents();
+    loadHomeEvents();
   }
 
   init();

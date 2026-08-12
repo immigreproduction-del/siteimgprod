@@ -39,3 +39,20 @@ CREATE TABLE IF NOT EXISTS community_blindtest_scores (
   total_score INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS community_calendar_preferences (
+  user_id TEXT PRIMARY KEY,
+  reminders_enabled INTEGER NOT NULL DEFAULT 0,
+  asked_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS community_calendar_preferences_enabled_idx ON community_calendar_preferences(reminders_enabled);
+
+CREATE TABLE IF NOT EXISTS community_calendar_reminder_deliveries (
+  event_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  occurrence_date TEXT NOT NULL,
+  reminder_kind TEXT NOT NULL,
+  sent_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, user_id, occurrence_date, reminder_kind)
+);

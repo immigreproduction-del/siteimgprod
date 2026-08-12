@@ -1,4 +1,5 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { sendPushToUser } from "./push.js";
 
 let schemaReady = false;
 
@@ -26,7 +27,7 @@ function validDate(value) {
     && date.getUTCDate() === day;
 }
 
-async function ensureSchema(db) {
+export async function ensureCommunitySuiteSchema(db) {
   if (schemaReady) return;
   const statements = [
     `CREATE TABLE IF NOT EXISTS community_calendar_events (
@@ -67,6 +68,21 @@ async function ensureSchema(db) {
       total_score INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS community_calendar_preferences (
+      user_id TEXT PRIMARY KEY,
+      reminders_enabled INTEGER NOT NULL DEFAULT 0,
+      asked_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS community_calendar_reminder_deliveries (
+      event_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      occurrence_date TEXT NOT NULL,
+      reminder_kind TEXT NOT NULL,
+      sent_at TEXT NOT NULL,
+      PRIMARY KEY (event_id, user_id, occurrence_date, reminder_kind)
+    )`,
+    "CREATE INDEX IF NOT EXISTS community_calendar_preferences_enabled_idx ON community_calendar_preferences(reminders_enabled)",
   ];
   for (const statement of statements) await db.prepare(statement).run();
   schemaReady = true;
@@ -129,7 +145,107 @@ async function calendarPayload(db, user, month) {
       canDelete: event.user_id === user?.id,
     };
   }).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  return { month: safeMonth, events, user: await profileFor(db, user) };
+  let reminderPreference = null;
+  if (user) {
+    reminderPreference = await db.prepare("SELECT reminders_enabled, asked_at FROM community_calendar_preferences WHERE user_id = ? LIMIT 1")
+      .bind(user.id)
+      .first();
+  }
+  return {
+    month: safeMonth,
+    events,
+    user: await profileFor(db, user),
+    reminders: user ? {
+      enabled: Boolean(Number(reminderPreference?.reminders_enabled || 0)),
+      asked: Boolean(reminderPreference?.asked_at),
+    } : null,
+  };
+}
+
+function parisClock(date = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date).filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    minute: Number(parts.hour) * 60 + Number(parts.minute),
+  };
+}
+
+function localShift(date, time, minutes) {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day, hour, minute) + minutes * 60_000);
+  return {
+    date: shifted.toISOString().slice(0, 10),
+    minute: shifted.getUTCHours() * 60 + shifted.getUTCMinutes(),
+  };
+}
+
+function deterministicReminderMinute(eventId, userId, occurrenceDate) {
+  const source = `${eventId}:${userId}:${occurrenceDate}`;
+  let hash = 2166136261;
+  for (let index = 0; index < source.length; index += 1) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return 10 * 60 + (Math.abs(hash) % (8 * 60));
+}
+
+function occurrenceFor(event, clockDate) {
+  if (!Number(event.repeats_yearly)) return event.event_date;
+  const [year] = clockDate.split("-");
+  const candidate = `${year}-${event.event_date.slice(5)}`;
+  return validDate(candidate) ? candidate : `${year}-02-28`;
+}
+
+export async function dispatchCalendarReminders(db, env, now = new Date()) {
+  await ensureCommunitySuiteSchema(db);
+  const clock = parisClock(now);
+  const tomorrow = localShift(clock.date, "12:00", 24 * 60).date;
+  const [eventsResult, usersResult] = await Promise.all([
+    db.prepare(`SELECT id, title, event_date, event_time, category, repeats_yearly FROM community_calendar_events
+      WHERE event_date IN (?, ?) OR repeats_yearly = 1`).bind(clock.date, tomorrow).all(),
+    db.prepare("SELECT user_id FROM community_calendar_preferences WHERE reminders_enabled = 1").all(),
+  ]);
+  const users = usersResult.results || [];
+  let sent = 0;
+  for (const event of eventsResult.results || []) {
+    const occurrenceDate = occurrenceFor(event, clock.date);
+    if (![clock.date, tomorrow].includes(occurrenceDate)) continue;
+    for (const preference of users) {
+      const timed = /^\d{2}:\d{2}$/.test(event.event_time || "");
+      const schedule = timed
+        ? localShift(occurrenceDate, event.event_time, -60)
+        : { date: occurrenceDate, minute: deterministicReminderMinute(event.id, preference.user_id, occurrenceDate) };
+      if (schedule.date !== clock.date || clock.minute < schedule.minute || clock.minute > schedule.minute + 20) continue;
+      const reminderKind = timed ? "one-hour" : "daily-random";
+      const existing = await db.prepare(`SELECT event_id FROM community_calendar_reminder_deliveries
+        WHERE event_id = ? AND user_id = ? AND occurrence_date = ? AND reminder_kind = ? LIMIT 1`)
+        .bind(event.id, preference.user_id, occurrenceDate, reminderKind)
+        .first();
+      if (existing) continue;
+      const delivered = await sendPushToUser(db, env, preference.user_id, {
+        title: "K kom Kalendar",
+        body: timed ? `${event.title} commence dans 1 heure.` : `Aujourd'hui dans la kommu : ${event.title}.`,
+        url: "/social-app/?view=calendar",
+        tag: `calendar-${event.id}-${occurrenceDate}`,
+      });
+      if (!delivered) continue;
+      await db.prepare(`INSERT INTO community_calendar_reminder_deliveries
+        (event_id, user_id, occurrence_date, reminder_kind, sent_at) VALUES (?, ?, ?, ?, ?)`)
+        .bind(event.id, preference.user_id, occurrenceDate, reminderKind, now.toISOString())
+        .run();
+      sent += delivered;
+    }
+  }
+  return { ok: true, sent, checkedAt: now.toISOString() };
 }
 
 async function ideasPayload(db, user, sort) {
@@ -192,7 +308,7 @@ async function scoresPayload(db, user) {
 
 export async function onRequestGet({ request, env }) {
   if (!env.IMMIGRE_DB) return json({ error: "Base communautaire indisponible." }, 503);
-  await ensureSchema(env.IMMIGRE_DB);
+  await ensureCommunitySuiteSchema(env.IMMIGRE_DB);
   const user = await authenticatedCommunityUser(request, env);
   const url = new URL(request.url);
   const view = url.searchParams.get("view") || "calendar";
@@ -206,7 +322,7 @@ export async function onRequestPost({ request, env }) {
   if (!env.IMMIGRE_DB) return json({ error: "Base communautaire indisponible." }, 503);
   const originError = sameOriginError(request);
   if (originError) return originError;
-  await ensureSchema(env.IMMIGRE_DB);
+  await ensureCommunitySuiteSchema(env.IMMIGRE_DB);
   const user = await authenticatedCommunityUser(request, env);
   if (!user) return json({ error: "Konnecte-toi pour participer." }, 401);
   const limited = await rateLimit(request, env, { scope: "community-suite-write", limit: 30, windowSeconds: 60, subject: user.id });
@@ -215,6 +331,16 @@ export async function onRequestPost({ request, env }) {
   const action = String(body.action || "");
   const db = env.IMMIGRE_DB;
   const now = new Date().toISOString();
+
+  if (action === "set-calendar-reminders") {
+    const enabled = Boolean(body.enabled);
+    await db.prepare(`INSERT INTO community_calendar_preferences (user_id, reminders_enabled, asked_at, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET reminders_enabled = excluded.reminders_enabled, asked_at = excluded.asked_at, updated_at = excluded.updated_at`)
+      .bind(user.id, enabled ? 1 : 0, now, now)
+      .run();
+    return json({ ok: true, enabled });
+  }
 
   if (action === "create-event") {
     const title = cleanText(body.title, 80);
@@ -272,7 +398,10 @@ export async function onRequestPost({ request, env }) {
 
   if (action === "submit-blindtest-score") {
     const score = Math.max(0, Math.min(10, Math.trunc(Number(body.score) || 0)));
-    const timeMs = Math.max(1, Math.min(10 * 60 * 1000, Math.trunc(Number(body.timeMs) || 1)));
+    const submittedTime = Math.trunc(Number(body.timeMs) || 0);
+    const timeMs = score > 0
+      ? Math.max(score * 250, Math.min(10 * 60 * 1000, submittedTime || score * 9500))
+      : 0;
     await db.prepare(`
       INSERT INTO community_blindtest_scores (user_id, best_score, best_time_ms, games_played, total_score, updated_at)
       VALUES (?, ?, ?, 1, ?, ?)

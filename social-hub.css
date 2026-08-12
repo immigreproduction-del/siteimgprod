@@ -49,6 +49,21 @@ body.hub-has-player .app-main { padding-bottom: 154px; }
 .hub-section-heading small { color: var(--app-orange); font-size: .65rem; font-weight: 900; letter-spacing: .11em; }
 .hub-section-heading h2 { margin: 4px 0 0; font-size: 1.18rem; }
 .hub-section-heading button { border: 0; background: transparent; color: var(--app-muted); font-size: .73rem; cursor: pointer; }
+.hub-home-today { margin: 14px 12px 2px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--app-orange) 34%, var(--app-line)); border-radius: 11px; background: color-mix(in srgb, var(--app-surface) 94%, var(--app-orange)); }
+.hub-home-today[hidden] { display: none; }
+.hub-home-today > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 13px 10px; border-bottom: 1px solid var(--app-line); }
+.hub-home-today > header small { color: var(--app-orange); font-size: .56rem; font-weight: 950; letter-spacing: .1em; }
+.hub-home-today > header h2 { margin: 2px 0 0; font-size: .88rem; }
+.hub-home-today > header button { border: 0; background: transparent; color: var(--app-muted); font-size: .65rem; font-weight: 800; }
+#hubHomeTodayList { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+#hubHomeTodayList > button { display: grid; grid-template-columns: 34px minmax(0,1fr) 14px; align-items: center; gap: 8px; min-width: 0; min-height: 64px; padding: 10px 12px; border: 0; border-right: 1px solid var(--app-line); background: transparent; color: var(--app-text); text-align: left; }
+#hubHomeTodayList > button:last-child { border-right: 0; }
+#hubHomeTodayList > button > span:first-child { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--app-orange) 12%, var(--app-bg)); }
+#hubHomeTodayList > button > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+#hubHomeTodayList small, #hubHomeTodayList strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hubHomeTodayList small { color: var(--app-orange); font-size: .53rem; font-weight: 900; text-transform: uppercase; }
+#hubHomeTodayList strong { font-size: .71rem; }
+#hubHomeTodayList b { color: var(--app-muted); font-size: 1rem; }
 .hub-home-heading-actions { display: flex; align-items: center; gap: 10px; }
 .hub-home-heading-actions button:first-child { color: var(--app-orange); }
 .hub-featured-track { display: grid; grid-template-columns: 78px minmax(0, 1fr) 40px; align-items: center; gap: 12px; width: calc(100% - 24px); margin: 0 12px; padding: 10px; border: 1px solid var(--app-line); border-radius: 12px; background: var(--app-surface); color: var(--app-text); text-align: left; cursor: pointer; }
@@ -91,6 +106,8 @@ body.hub-has-player .app-main { padding-bottom: 154px; }
 .hub-suite-view > .app-view-heading { position: sticky; z-index: 5; top: 0; background: color-mix(in srgb, var(--app-bg) 92%, transparent); backdrop-filter: blur(18px); }
 .hub-suite-add { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 13px; border: 1px solid color-mix(in srgb, var(--app-orange) 55%, var(--app-line)); border-radius: 8px; background: color-mix(in srgb, var(--app-orange) 12%, transparent); color: var(--app-text); font-size: .72rem; font-weight: 900; cursor: pointer; }
 .hub-suite-add span { color: var(--app-orange); font-size: 1.1rem; line-height: 1; }
+.hub-calendar-heading-actions { display: flex; align-items: center; gap: 8px; }
+.hub-calendar-reminder-toggle.is-active { border-color: color-mix(in srgb, #3ecf8e 52%, var(--app-line)); background: color-mix(in srgb, #3ecf8e 12%, var(--app-surface)); }
 .hub-community-form { margin: 14px 12px 18px; padding: 16px; border: 1px solid color-mix(in srgb, var(--app-orange) 40%, var(--app-line)); border-radius: 12px; background: var(--app-surface); box-shadow: 0 18px 55px rgba(0,0,0,.16); animation: hub-suite-form-in 220ms ease both; }
 .hub-community-form-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .hub-community-form-heading > div { display: grid; gap: 2px; }
@@ -189,6 +206,16 @@ body.hub-has-player .app-main { padding-bottom: 154px; }
 #hubBlindtestLeaderboard article > em { color: var(--app-orange); font-size: 1rem; font-style: normal; font-weight: 950; }
 #hubBlindtestLeaderboard article > em small { font-size: .55rem; }
 
+body.hub-calendar-prompt-open { overflow: hidden; }
+.hub-calendar-prompt { position: fixed; z-index: 175; inset: 0; display: grid; place-items: center; padding: max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom)); background: rgba(4,5,7,.9); backdrop-filter: blur(16px); }
+.hub-calendar-prompt[hidden] { display: none; }
+.hub-calendar-prompt-card { width: min(100%,430px); padding: 28px 24px 22px; border: 1px solid color-mix(in srgb, var(--app-orange) 46%, var(--app-line)); border-radius: 16px; background: var(--app-surface); box-shadow: 0 28px 90px rgba(0,0,0,.58); text-align: center; animation: hub-suite-form-in 240ms ease both; }
+.hub-calendar-prompt-icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 17px; background: var(--app-orange); color: #fff; font-size: 1.45rem; font-weight: 950; box-shadow: 0 12px 32px color-mix(in srgb, var(--app-orange) 34%, transparent); }
+.hub-calendar-prompt-card h2 { margin: 7px 0 10px; font-size: 1.6rem; }
+.hub-calendar-prompt-card > p:not(.app-kicker) { margin: 0 0 19px; color: var(--app-muted); font-size: .78rem; line-height: 1.55; }
+.hub-calendar-prompt-card .hub-primary-button { width: 100%; }
+.hub-calendar-prompt-card .app-text-button { margin-top: 8px; }
+
 .hub-ideas-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; }
 .hub-ideas-toolbar > div { display: inline-flex; padding: 3px; border: 1px solid var(--app-line); border-radius: 8px; background: var(--app-surface); }
 .hub-ideas-toolbar > div button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--app-muted); font-size: .65rem; font-weight: 850; }
@@ -214,6 +241,9 @@ body.hub-has-player .app-main { padding-bottom: 154px; }
 .hub-ideas-empty { border: 1px dashed var(--app-line); border-radius: 11px; }
 
 @media (max-width: 720px) {
+  #hubHomeTodayList { grid-template-columns: 1fr; }
+  #hubHomeTodayList > button { border-right: 0; border-bottom: 1px solid var(--app-line); }
+  #hubHomeTodayList > button:last-child { border-bottom: 0; }
   .hub-community-suite-grid { grid-template-columns: 1fr; }
   .hub-community-suite-grid button { min-height: 70px; }
   .hub-calendar-layout, .hub-blindtest-layout { grid-template-columns: 1fr; }

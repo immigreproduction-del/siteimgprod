@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=21" />
-    <link rel="stylesheet" href="/social-hub.css?v=17" />
+    <link rel="stylesheet" href="/social-hub.css?v=18" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -50,6 +50,10 @@
             <p id="hubHomeNews">Bienvenue sur la V1 de l'App Immigré Prod, si vous avez des suggestions/améliorations ou rencontrez un bug, merci d'envoyer un message directement sur le Discord LPS. Si vous ne l'avez pas, utilisez la fonction "Kontact" de l'application.</p>
             <div class="hub-hero-actions"><button class="hub-primary-button" type="button" data-app-view="music">Écouter</button><button class="hub-secondary-button" type="button" data-app-view="feed">Ouvrir le Social</button></div>
           </div>
+          <section class="hub-home-today" id="hubHomeToday" hidden aria-labelledby="hubHomeTodayTitle">
+            <header><div><small>AUJOURD'HUI</small><h2 id="hubHomeTodayTitle">À venir dans le Kalendar</h2></div><button type="button" data-app-view="calendar">Tout voir</button></header>
+            <div id="hubHomeTodayList"></div>
+          </section>
           <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><div class="hub-home-heading-actions"><button type="button" id="hubCustomizeHome">Personnaliser</button><button type="button" data-app-view="music">Tout voir</button></div></div>
           <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>
           <div class="hub-home-grid" id="hubHomeGrid"></div>
@@ -128,7 +132,7 @@
         </section>
 
         <section class="app-view hub-view hub-suite-view" id="hubCalendarView" data-app-screen="calendar">
-          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Les dates de la kommu</p><h1>K kom Kalendar</h1></div><button class="hub-suite-add" id="hubCalendarAdd" type="button"><span>＋</span> Ajouter</button></div>
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Les dates de la kommu</p><h1>K kom Kalendar</h1></div><div class="hub-calendar-heading-actions"><button class="app-icon-button hub-calendar-reminder-toggle" id="hubCalendarReminderToggle" type="button" hidden aria-label="Activer les rappels Kalendar" aria-pressed="false">🔕</button><button class="hub-suite-add" id="hubCalendarAdd" type="button"><span>＋</span> Ajouter</button></div></div>
           <form class="hub-community-form" id="hubCalendarForm" hidden>
             <div class="hub-community-form-heading"><div><small>NOUVELLE DATE</small><strong>Ajouter au Kalendar</strong></div><button type="button" id="hubCalendarCancel" aria-label="Fermer">×</button></div>
             <div class="hub-community-form-grid"><label>Titre<input name="title" maxlength="80" required placeholder="Anniversaire de Luigi" /></label><label>Date<input name="date" type="date" required /></label><label>Heure <small>(facultatif)</small><input name="time" type="time" /></label><label>Type<select name="category"><option value="event">Événement</option><option value="birthday">Anniversaire</option><option value="stream">Stream</option><option value="release">Sortie musicale</option><option value="other">Autre</option></select></label></div>
@@ -154,7 +158,7 @@
               <div class="hub-blindtest-stage" id="hubBlindtestStage"><div class="hub-blindtest-disc"><i></i><span>?</span></div><div class="hub-blindtest-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><img id="hubBlindtestArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /></div>
               <div class="hub-blindtest-timer"><span id="hubBlindtestTimer"></span></div>
               <h2 id="hubBlindtestPrompt">Prêt à reconnaître 10 titres ?</h2>
-              <p id="hubBlindtestFeedback">Chaque bonne réponse rapporte un point. Le meilleur score entre au classement.</p>
+              <p id="hubBlindtestFeedback">Le nombre de choix augmente, le chrono accélère et chaque extrait commence ailleurs.</p>
               <div class="hub-blindtest-options" id="hubBlindtestOptions"></div>
               <button class="hub-primary-button hub-blindtest-start" id="hubBlindtestStart" type="button" disabled>Préparation des titres...</button>
             </section>
@@ -166,7 +170,7 @@
           <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Propose, vote, améliore</p><h1>Boîtes à Kafidées</h1></div><button class="hub-suite-add" id="hubIdeaAdd" type="button"><span>＋</span> Proposer</button></div>
           <form class="hub-community-form" id="hubIdeaForm" hidden>
             <div class="hub-community-form-heading"><div><small>NOUVELLE IDÉE</small><strong>Balance ta Kafidée</strong></div><button type="button" id="hubIdeaCancel" aria-label="Fermer">×</button></div>
-            <label>Titre<input name="title" maxlength="100" required placeholder="Un nouveau délire pour Immigré Prod" /></label><label>Explique ton idée <small>(facultatif)</small><textarea name="description" maxlength="600" rows="4" placeholder="Pourquoi ça serait bien ?"></textarea></label>
+            <label>Titre<input name="title" maxlength="100" required placeholder="Une nouvelle idée pour Immigré Prod" /></label><label>Explique ton idée <small>(facultatif)</small><textarea name="description" maxlength="600" rows="4" placeholder="Pourquoi ça serait bien ?"></textarea></label>
             <button class="hub-primary-button" type="submit">Publier la Kafidée</button><p class="hub-community-form-status" role="status"></p>
           </form>
           <div class="hub-ideas-toolbar"><div><button class="is-active" type="button" data-hub-idea-sort="top">Les plus votées</button><button type="button" data-hub-idea-sort="new">Les nouvelles</button></div><button class="app-icon-button" id="hubIdeasRefresh" type="button" aria-label="Actualiser">↻</button></div>
@@ -451,6 +455,17 @@
         </div>
       </section>
 
+      <section class="hub-calendar-prompt" id="hubCalendarPushPrompt" hidden role="dialog" aria-modal="true" aria-labelledby="hubCalendarPushTitle">
+        <div class="hub-calendar-prompt-card">
+          <span class="hub-calendar-prompt-icon" aria-hidden="true">17</span>
+          <p class="app-kicker">K KOM KALENDAR</p>
+          <h2 id="hubCalendarPushTitle">Tu veux les rappels&nbsp;?</h2>
+          <p>Une notification sera envoyée une heure avant un événement programmé. Sans horaire, le rappel arrivera à un moment aléatoire dans la journée.</p>
+          <button class="hub-primary-button" id="hubCalendarPushEnable" type="button">Oui, activer les rappels</button>
+          <button class="app-text-button" id="hubCalendarPushDecline" type="button">Non merci</button>
+        </div>
+      </section>
+
       <section class="app-sheet" id="appComposeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="appComposeTitle">
         <div class="app-sheet-handle" aria-hidden="true"></div>
         <div class="app-sheet-heading"><div><p class="app-kicker">Nouveau post</p><h2 id="appComposeTitle">Quoi de neuf&nbsp;?</h2></div><button class="app-icon-button" type="button" data-close-sheet aria-label="Fermer">×</button></div>
@@ -488,8 +503,8 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=32" defer></script>
+    <script src="/social-app.js?v=33" defer></script>
     <script src="/social-hub.js?v=24" defer></script>
-    <script src="/social-community-suite.js?v=1" defer></script>
+    <script src="/social-community-suite.js?v=2" defer></script>
   </body>
 </html>

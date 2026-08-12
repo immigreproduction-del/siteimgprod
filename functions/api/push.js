@@ -196,19 +196,21 @@ export async function sendWebPush(env, subscription, payload) {
 }
 
 export async function sendPushToUser(db, env, userId, payload) {
-  if (!userId || !pushConfigured(env)) return;
+  if (!userId || !pushConfigured(env)) return 0;
   let result;
   try {
     result = await db.prepare("SELECT id, endpoint, p256dh, auth FROM community_push_subscriptions WHERE user_id = ?")
       .bind(userId)
       .all();
   } catch (error) {
-    if (/community_push_subscriptions|no such table/i.test(String(error?.message || error))) return;
+    if (/community_push_subscriptions|no such table/i.test(String(error?.message || error))) return 0;
     throw error;
   }
+  let sent = 0;
   for (const row of result.results || []) {
     try {
       await sendWebPush(env, { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload);
+      sent += 1;
     } catch (error) {
       console.error("Web push failed", row.id, error?.status || error?.message || "unknown");
       if ([404, 410].includes(Number(error?.status))) {
@@ -216,4 +218,5 @@ export async function sendPushToUser(db, env, userId, payload) {
       }
     }
   }
+  return sent;
 }
