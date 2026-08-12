@@ -343,6 +343,34 @@
     document.documentElement.classList.toggle("app-reduced-motion", state.reducedMotion);
   }
 
+  async function updateAppVersionUi() {
+    const versionElement = $("#appCurrentVersion");
+    const platformElement = $("#appVersionPlatform");
+    if (!versionElement || !platformElement) return;
+
+    if (platform.isNativeApp && platform.isAndroid) {
+      platformElement.textContent = "Android · APK installée";
+      try {
+        const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
+        const installed = await updater?.getVersion?.();
+        const versionName = String(installed?.versionName || "").trim();
+        versionElement.textContent = versionName || "1.2.6";
+      } catch {
+        versionElement.textContent = "1.2.6";
+      }
+      return;
+    }
+
+    if (platform.isIos) {
+      platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
+      versionElement.textContent = "1.2.6";
+      return;
+    }
+
+    platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
+    versionElement.textContent = "1.2.6";
+  }
+
   async function clearImageCache() {
     const status = $("#appSettingsStatus");
     try {
@@ -1685,7 +1713,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=25", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=26", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1713,7 +1741,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=25", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=26", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1911,6 +1939,7 @@
     bindEvents();
     setView("home", { loadProfile: false });
     updateSettingsUi();
+    updateAppVersionUi();
     setupAppUpdates();
     showIntroWelcome();
     initInstallPrompt();
