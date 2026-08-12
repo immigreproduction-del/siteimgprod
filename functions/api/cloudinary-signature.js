@@ -16,6 +16,25 @@ async function sha1Hex(value) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function incomingOptimization(mediaKind) {
+  if (mediaKind === "audio") {
+    return {
+      format: "mp3",
+      transformation: "af_44100,br_192k",
+    };
+  }
+  if (mediaKind === "video") {
+    return {
+      format: "mp4",
+      transformation: "c_limit,h_1280,w_1280,vc_h264:main,br_av:video(value_2500k);audio_(value_160k),ac_aac,af_44100",
+    };
+  }
+  return {
+    format: "webp",
+    transformation: "c_limit,h_2048,w_2048,q_auto:good",
+  };
+}
+
 export async function onRequestPost({ request, env }) {
   const originError = sameOriginError(request);
   if (originError) return originError;
@@ -28,6 +47,11 @@ export async function onRequestPost({ request, env }) {
 
   const body = await readLimitedJson(request, 4096);
   const requestedProvider = body.provider === "rich-media" ? "rich-media" : "image";
+  const defaultMediaKind = requestedProvider === "rich-media" ? "video" : "image";
+  const mediaKind = ["image", "video", "audio"].includes(body.media_kind) ? body.media_kind : defaultMediaKind;
+  if ((requestedProvider === "image") !== (mediaKind === "image")) {
+    return json({ error: "Type de média Cloudinary invalide." }, 400);
+  }
   const provider = selectCloudinaryProvider(env, requestedProvider);
   const { apiSecret: secret, apiKey, uploadPreset, cloudName } = provider;
   if (!secret || !apiKey || !uploadPreset || !cloudName) {
@@ -41,7 +65,16 @@ export async function onRequestPost({ request, env }) {
   if (body.folder && body.folder !== "immigre-social") return json({ error: "Dossier Cloudinary invalide." }, 400);
   if (body.upload_preset && body.upload_preset !== uploadPreset) return json({ error: "Preset Cloudinary invalide." }, 400);
 
-  const params = Object.entries({ folder: "immigre-social", timestamp, upload_preset: uploadPreset })
+  const optimization = incomingOptimization(mediaKind);
+  const uploadParams = {
+    backup: "false",
+    folder: "immigre-social",
+    format: optimization.format,
+    timestamp,
+    transformation: optimization.transformation,
+    upload_preset: uploadPreset,
+  };
+  const params = Object.entries(uploadParams)
     .map(([key, value]) => [key, String(value)])
     .sort(([left], [right]) => left.localeCompare(right));
   const serialized = params.map(([key, value]) => `${key}=${value}`).join("&");
@@ -55,5 +88,9 @@ export async function onRequestPost({ request, env }) {
     uploadPreset,
     provider: provider.id,
     fallback: provider.fallback,
+    mediaKind,
+    backup: uploadParams.backup,
+    format: uploadParams.format,
+    transformation: uploadParams.transformation,
   });
 }

@@ -127,7 +127,7 @@ response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
     method: "POST",
     headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
-    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "signed_social" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "signed_social", media_kind: "image" },
   }),
   env: cloudEnv,
 });
@@ -135,12 +135,15 @@ assert.equal(response.status, 200);
 const signature = await response.json();
 assert.match(signature.signature, /^[a-f0-9]{40}$/);
 assert.equal(signature.cloudName, "social-images");
+assert.equal(signature.format, "webp");
+assert.equal(signature.transformation, "c_limit,h_2048,w_2048,q_auto:good");
+assert.equal(signature.backup, "false");
 
 response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
     method: "POST",
     headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
-    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "immigre_social2", provider: "rich-media" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "immigre_social2", provider: "rich-media", media_kind: "video" },
   }),
   env: cloudEnv,
 });
@@ -149,13 +152,29 @@ const richMediaSignature = await response.json();
 assert.equal(richMediaSignature.cloudName, "x19ynm6a");
 assert.equal(richMediaSignature.provider, "rich-media");
 assert.equal(richMediaSignature.uploadPreset, "immigre_social2");
+assert.equal(richMediaSignature.format, "mp4");
+assert.match(richMediaSignature.transformation, /vc_h264:main/);
+assert.match(richMediaSignature.transformation, /audio_\(value_160k\)/);
+
+response = await cloudinary.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "immigre_social2", provider: "rich-media", media_kind: "audio" },
+  }),
+  env: cloudEnv,
+});
+assert.equal(response.status, 200);
+const audioSignature = await response.json();
+assert.equal(audioSignature.format, "mp3");
+assert.equal(audioSignature.transformation, "af_44100,br_192k");
 
 const fallbackCloudEnv = { ...cloudEnv, CLOUDINARY_SOCIAL2_API_KEY: "", CLOUDINARY_SOCIAL2_API_SECRET: "" };
 response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
     method: "POST",
     headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
-    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "signed_social", provider: "rich-media" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "signed_social", provider: "rich-media", media_kind: "video" },
   }),
   env: fallbackCloudEnv,
 });

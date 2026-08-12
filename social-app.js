@@ -1096,6 +1096,7 @@
     const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"]);
     const namedAudio = /\.(mp3|wav)$/i.test(file.name);
     const isAudio = file.type.startsWith("audio/") || namedAudio;
+    const mediaKind = isAudio ? "audio" : file.type.startsWith("video/") ? "video" : "image";
     const provider = isAudio || file.type.startsWith("video/") ? "rich-media" : "image";
     if (!allowedTypes.has(file.type) && !namedAudio) throw new Error("Format de média non pris en charge.");
     const configResponse = await fetch("/api/cloudinary-config", { credentials: "same-origin", headers: { Accept: "application/json" } });
@@ -1107,7 +1108,7 @@
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset, provider }),
+      body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset, provider, media_kind: mediaKind }),
     });
     const signed = await signatureResponse.json().catch(() => ({}));
     if (!signatureResponse.ok || !signed.signature || !signed.apiKey) throw new Error(signed.error || "Signature Cloudinary indisponible.");
@@ -1117,12 +1118,20 @@
     form.append("folder", signed.folder);
     form.append("api_key", signed.apiKey);
     form.append("timestamp", String(signed.timestamp));
+    form.append("backup", signed.backup);
+    form.append("format", signed.format);
+    form.append("transformation", signed.transformation);
     form.append("signature", signed.signature);
+    showToast("Optimisation du média en cours...");
     const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`, { method: "POST", body: form });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
     state.media = { url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" };
     renderUploadPreview();
+    const savedPercent = file.size > 0 && Number(data.bytes) > 0
+      ? Math.max(0, Math.round((1 - Number(data.bytes) / file.size) * 100))
+      : 0;
+    showToast(savedPercent >= 5 ? `Média optimisé · ${savedPercent} % plus léger` : "Média optimisé et prêt.");
   }
 
   function renderUploadPreview() {
@@ -1731,7 +1740,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=27", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=28", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1759,7 +1768,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=27", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=28", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
