@@ -1,8 +1,5 @@
-const CACHE_NAME = "immigre-social-v44";
-const IMAGE_CACHE = "immigre-social-images-v3";
+const CACHE_NAME = "immigre-social-v45";
 const CACHE_PREFIX = "immigre-social-";
-const MAX_IMAGE_ENTRIES = 140;
-const IMAGE_HOSTS = new Set(["i1.sndcdn.com", "res.cloudinary.com"]);
 const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
@@ -37,34 +34,11 @@ self.addEventListener("activate", (event) => {
     const keys = await caches.keys();
     await Promise.all(keys
       .filter((key) => key.startsWith(CACHE_PREFIX))
-      .filter((key) => ![CACHE_NAME, IMAGE_CACHE].includes(key))
+      .filter((key) => key !== CACHE_NAME)
       .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
-
-async function trimImageCache() {
-  const cache = await caches.open(IMAGE_CACHE);
-  const keys = await cache.keys();
-  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_IMAGE_ENTRIES)).map((key) => cache.delete(key)));
-}
-
-async function cacheImage(request, event = null) {
-  const cache = await caches.open(IMAGE_CACHE);
-  const cached = await cache.match(request);
-  const network = fetch(request).then(async (response) => {
-    if (response.ok || response.type === "opaque") {
-      await cache.put(request, response.clone());
-      await trimImageCache();
-    }
-    return response;
-  }).catch(() => null);
-  if (cached) {
-    event?.waitUntil(network);
-    return cached;
-  }
-  return (await network) || Response.error();
-}
 
 self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
@@ -106,10 +80,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || request.headers.has("range")) return;
 
-  if (url.origin !== self.location.origin) {
-    if (request.destination === "image" && IMAGE_HOSTS.has(url.hostname)) event.respondWith(cacheImage(request, event));
-    return;
-  }
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || ["audio", "video"].includes(request.destination)) return;
 
   event.respondWith((async () => {
