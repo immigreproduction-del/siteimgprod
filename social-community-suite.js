@@ -118,6 +118,34 @@
     return `<span>${escapeHtml((item.displayName || item.author || item.username || "K").slice(0, 1).toUpperCase())}</span>`;
   }
 
+  function calendarReminderStorageKey(user = state.user) {
+    return user?.id ? `immigre-kalendar-reminders:${user.id}` : "";
+  }
+
+  function readLocalCalendarReminderDecision(user = state.user) {
+    const key = calendarReminderStorageKey(user);
+    if (!key) return null;
+    try {
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      return value?.asked === true ? { enabled: Boolean(value.enabled), asked: true } : null;
+    } catch { return null; }
+  }
+
+  function saveLocalCalendarReminderDecision(enabled, user = state.user) {
+    const key = calendarReminderStorageKey(user);
+    if (!key) return;
+    try { localStorage.setItem(key, JSON.stringify({ enabled: Boolean(enabled), asked: true })); } catch {}
+  }
+
+  function resolveCalendarReminderDecision(serverValue, user = state.user) {
+    const server = serverValue || null;
+    if (server?.asked) {
+      saveLocalCalendarReminderDecision(server.enabled, user);
+      return { enabled: Boolean(server.enabled), asked: true };
+    }
+    return readLocalCalendarReminderDecision(user) || server;
+  }
+
   async function loadCalendar() {
     const container = $("#hubCalendarEvents");
     if (container) container.innerHTML = `<p class="app-loading">Chargement...</p>`;
@@ -125,7 +153,7 @@
       const data = await api(`?view=calendar&month=${encodeURIComponent(monthKey(state.calendarMonth))}`);
       state.user = data.user || null;
       state.events = data.events || [];
-      state.calendarReminders = data.reminders || null;
+      state.calendarReminders = resolveCalendarReminderDecision(data.reminders, state.user);
       const selectedMonth = state.selectedDate.slice(0, 7);
       if (selectedMonth !== monthKey(state.calendarMonth)) state.selectedDate = `${monthKey(state.calendarMonth)}-01`;
       renderCalendar();
@@ -142,7 +170,7 @@
       const data = await api(`?view=calendar&month=${encodeURIComponent(monthKey(new Date()))}`);
       state.user = data.user || state.user;
       state.events = data.events || [];
-      state.calendarReminders = data.reminders || null;
+      state.calendarReminders = resolveCalendarReminderDecision(data.reminders, state.user);
       renderHomeEvents();
       renderCalendarReminderControls();
       maybePromptCalendarReminders();
@@ -203,6 +231,7 @@
   }
 
   function closeCalendarReminderPrompt() {
+    clearTimeout(maybePromptCalendarReminders.timer);
     const prompt = $("#hubCalendarPushPrompt");
     if (prompt) prompt.hidden = true;
     document.body.classList.remove("hub-calendar-prompt-open");
@@ -213,19 +242,24 @@
     const previous = Boolean(state.calendarReminders?.enabled);
     // Ferme immédiatement la pop-up : la demande de permission navigateur peut être lente.
     state.calendarReminders = { enabled, asked: true };
+    saveLocalCalendarReminderDecision(enabled);
     renderCalendarReminderControls();
     closeCalendarReminderPrompt();
     try {
+      // D1 est mis à jour avant l'autorisation Android, qui peut recharger l'application.
+      await api("", { action: "set-calendar-reminders", enabled });
       if (enabled && requestPush) {
         const pushEnabled = await window.ImmigrePush?.ensureEnabled?.();
         if (pushEnabled === false) throw new Error("Active d'abord les notifications de l'application.");
       }
-      await api("", { action: "set-calendar-reminders", enabled });
       state.calendarReminders = { enabled, asked: true };
+      saveLocalCalendarReminderDecision(enabled);
       renderCalendarReminderControls();
       showToast(enabled ? "Rappels du Kalendar activés." : "Rappels du Kalendar désactivés.");
     } catch (error) {
       state.calendarReminders = { enabled: previous, asked: true };
+      saveLocalCalendarReminderDecision(previous);
+      if (enabled !== previous) api("", { action: "set-calendar-reminders", enabled: previous }).catch(() => {});
       renderCalendarReminderControls();
       showToast(error.message, "error");
     }
