@@ -438,6 +438,8 @@ const adminScoreRefresh = document.querySelector("#adminScoreRefresh");
 const adminScoreResetAll = document.querySelector("#adminScoreResetAll");
 const adminScoreResetOne = document.querySelector("#adminScoreResetOne");
 const adminScorePseudo = document.querySelector("#adminScorePseudo");
+const adminKafblindtestReset = document.querySelector("#adminKafblindtestReset");
+const adminKafblindtestStatus = document.querySelector("#adminKafblindtestStatus");
 const adminCommunityUsername = document.querySelector("#adminCommunityUsername");
 const adminCommunityPassword = document.querySelector("#adminCommunityPassword");
 const adminCommunityResetPassword = document.querySelector("#adminCommunityResetPassword");
@@ -6085,6 +6087,20 @@ adminScoreResetOne.addEventListener("click", async () => {
     adminError.textContent = "Reset du pseudo impossible.";
   } finally {
     adminScoreResetOne.disabled = false;
+  }
+});
+
+adminKafblindtestReset?.addEventListener("click", async () => {
+  if (!window.confirm("Remettre à zéro uniquement le classement du Kafblindtest ?")) return;
+  adminKafblindtestReset.disabled = true;
+  if (adminKafblindtestStatus) adminKafblindtestStatus.textContent = "Reset en cours...";
+  try {
+    await communityApi({ action: "admin-reset-blindtest", adminUsername, adminPassword });
+    if (adminKafblindtestStatus) adminKafblindtestStatus.textContent = "Classement Kafblindtest remis à zéro.";
+  } catch (error) {
+    if (adminKafblindtestStatus) adminKafblindtestStatus.textContent = error.message || "Reset impossible.";
+  } finally {
+    adminKafblindtestReset.disabled = false;
   }
 });
 

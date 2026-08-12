@@ -1009,6 +1009,16 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true, playlists: await playlistRows(db) });
   }
 
+  if (action === "admin-reset-blindtest") {
+    const limited = await rateLimit(request, env, { scope: "community-admin", limit: 8, windowSeconds: 900 });
+    if (limited) return limited;
+    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
+      return json({ error: "Accès admin refusé." }, 401);
+    }
+    await db.prepare("DELETE FROM community_blindtest_scores").run();
+    return json({ ok: true, scores: [] });
+  }
+
   const user = await currentUser(request, env);
   if (!user) {
     return json({ error: "Konnection requise." }, 401);
