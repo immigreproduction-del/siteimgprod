@@ -78,6 +78,7 @@
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
     playRequested: false, buffering: false, switching: false, miniDismissed: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
+    communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0,
   };
@@ -198,16 +199,25 @@
   async function loadCommunityPlaylists() {
     const grid = $("#hubCommunityPlaylistGrid");
     if (!grid) return;
-    try {
+    if (state.communityRequest) return state.communityRequest;
+    state.communityRequest = (async () => { try {
       const response = await fetch("/api/community?view=playlists", { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Playlists indisponibles.");
-      state.communityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
+      const playlists = Array.isArray(data.playlists) ? data.playlists : [];
+      const fingerprint = JSON.stringify([playlists, data.user?.id || ""]);
+      const changed = fingerprint !== state.communityFingerprint;
+      state.communityPlaylists = playlists;
       state.communityUser = data.user || null;
-      renderCommunityPlaylists();
+      state.communityFingerprint = fingerprint;
+      state.communityLoaded = true;
+      if (changed || !grid.children.length) renderCommunityPlaylists();
     } catch (error) {
-      grid.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message || "Playlists indisponibles.")}</p>`;
-    }
+      if (!state.communityPlaylists.length && state.activeView === "music") grid.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message || "Playlists indisponibles.")}</p>`;
+    } finally {
+      state.communityRequest = null;
+    } })();
+    return state.communityRequest;
   }
 
   async function communityPlaylistAction(body) {
@@ -924,14 +934,22 @@
   }
 
   async function loadData() {
-    const [tracksResult, productsResult] = await Promise.allSettled([
+    if (state.dataRequest) return state.dataRequest;
+    state.dataRequest = (async () => { const [tracksResult, productsResult] = await Promise.allSettled([
       fetch("/api/tracks", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
       fetch("/api/products", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
     ]);
-    state.tracks = tracksResult.status === "fulfilled" && tracksResult.value.tracks?.length ? tracksResult.value.tracks : fallbackTracks;
-    state.products = productsResult.status === "fulfilled" && productsResult.value.products?.length ? productsResult.value.products : fallbackProducts;
-    renderHome(); renderMusic(); renderStore(); renderCart();
-    await loadCommunityPlaylists();
+    const tracks = tracksResult.status === "fulfilled" && tracksResult.value.tracks?.length ? tracksResult.value.tracks : fallbackTracks;
+    const products = productsResult.status === "fulfilled" && productsResult.value.products?.length ? productsResult.value.products : fallbackProducts;
+    const fingerprint = JSON.stringify([tracks, products]);
+    if (fingerprint !== state.dataFingerprint) {
+      state.tracks = tracks;
+      state.products = products;
+      state.dataFingerprint = fingerprint;
+      renderHome(); renderMusic(); renderStore(); renderCart();
+    }
+    })().finally(() => { state.dataRequest = null; });
+    return state.dataRequest;
   }
 
   async function submitContact(event) {
@@ -946,27 +964,18 @@
     state.activeView = view; document.body.dataset.appScreen = view; closeMore(); closeHomeCustomize();
     if (view !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
     if (view === "radio") loadRadioQueue();
+    if (view === "music" && !state.communityLoaded) loadCommunityPlaylists();
     if (view === "cart") renderCart();
     syncMiniPlayerVisibility();
   }
 
   function bindSwipe() {
     const fullPlayer = $("#hubFullPlayer"); const screen = $("#hubPlayerScreen"); const art = $("#hubPlayerArt");
-    let startX = 0; let startY = 0; let tracking = false; let trackingArea = "";
-    const reset = () => {
-      tracking = false;
-      screen.classList.remove("is-dragging");
-      screen.style.removeProperty("--hub-player-drag");
-      art.style.removeProperty("--hub-art-drag");
-    };
-    fullPlayer.addEventListener("pointerdown", (event) => {
-      if (event.target.closest("button,input")) return;
-      startX = event.clientX; startY = event.clientY; trackingArea = art.contains(event.target) ? "art" : "player"; tracking = true;
-      try { fullPlayer.setPointerCapture(event.pointerId); } catch {}
-    });
-    fullPlayer.addEventListener("pointermove", (event) => {
+    let startX = 0; let startY = 0; let currentX = 0; let currentY = 0; let tracking = false; let trackingArea = ""; let dragFrame = 0;
+    const paintDrag = () => {
+      dragFrame = 0;
       if (!tracking || !isAppPlayer) return;
-      const dx = event.clientX - startX; const dy = event.clientY - startY;
+      const dx = currentX - startX; const dy = currentY - startY;
       if (dy > 0 && Math.abs(dy) > Math.abs(dx) + 8) {
         screen.classList.add("is-dragging");
         screen.style.setProperty("--hub-player-drag", `${Math.min(dy, 220)}px`);
@@ -974,6 +983,24 @@
       } else if (trackingArea === "art" && Math.abs(dx) > Math.abs(dy) + 8) {
         art.style.setProperty("--hub-art-drag", `${Math.max(-72, Math.min(72, dx * .42))}px`);
       }
+    };
+    const reset = () => {
+      tracking = false;
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
+      screen.classList.remove("is-dragging");
+      screen.style.removeProperty("--hub-player-drag");
+      art.style.removeProperty("--hub-art-drag");
+    };
+    fullPlayer.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("button,input")) return;
+      startX = currentX = event.clientX; startY = currentY = event.clientY; trackingArea = art.contains(event.target) ? "art" : "player"; tracking = true;
+      try { fullPlayer.setPointerCapture(event.pointerId); } catch {}
+    });
+    fullPlayer.addEventListener("pointermove", (event) => {
+      if (!tracking || !isAppPlayer) return;
+      currentX = event.clientX; currentY = event.clientY;
+      if (!dragFrame) dragFrame = requestAnimationFrame(paintDrag);
     });
     fullPlayer.addEventListener("pointerup", (event) => {
       if (!tracking) return;
@@ -1153,7 +1180,11 @@
       if (!event.target.matches("[data-hub-playlist-cover]")) return;
       const file = event.target.files?.[0]; if (file) $("[data-hub-playlist-cover-preview]", $("#hubPlaylistEditor")).src = URL.createObjectURL(file);
     });
-    window.addEventListener("immigre:authchange", () => loadCommunityPlaylists());
+    window.addEventListener("immigre:authchange", () => {
+      state.communityLoaded = false;
+      state.communityFingerprint = "";
+      if (state.activeView === "music") loadCommunityPlaylists();
+    });
     $("#hubCustomizeHome").addEventListener("click", openHomeCustomize); $("#hubHomeCustomizeClose").addEventListener("click", closeHomeCustomize); $("#hubHomeCustomizeBackdrop").addEventListener("click", closeHomeCustomize);
     $("#hubHomeCustomizeReset").addEventListener("click", () => { state.homeLayout = [...defaultHomeLayout]; state.homeVisible = Object.fromEntries(homeModuleCatalog.map((module, index) => [module.id, index < 4])); saveHomeLayout(); showToast("Accueil réinitialisé."); });
     $("#hubHomeModuleList").addEventListener("change", (event) => { const id = event.target.dataset.homeModuleToggle; if (!id) return; state.homeVisible[id] = event.target.checked; saveHomeLayout(); });
@@ -1177,7 +1208,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); loadRadioQueue(); onViewChange("home");
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); onViewChange("home");
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") checkAppUpdates();

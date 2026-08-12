@@ -39,6 +39,13 @@
     notificationFilter: "all",
     profileTab: "posts",
     profilePayload: null,
+    feedFingerprint: "",
+    notificationFingerprint: "",
+    feedRequest: null,
+    notificationRequest: null,
+    resumeRequest: null,
+    lastResumeRefreshAt: 0,
+    searchRenderFrame: 0,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -271,7 +278,16 @@
   }
 
   function setUser(user) {
-    state.user = user || null;
+    const userSignature = (value) => JSON.stringify([
+      value?.id || "",
+      value?.username || "",
+      value?.displayName || "",
+      value?.avatarUrl || "",
+      Boolean(value?.activityConsent),
+    ]);
+    const previousSignature = userSignature(state.user);
+    const nextUser = user || null;
+    state.user = nextUser;
     const guest = $("#appGuestBanner");
     guest.hidden = Boolean(state.user);
     const username = $("#appComposeUsername");
@@ -286,7 +302,9 @@
     updatePushButton();
     updateActivityConsentSettings();
     updateActivityConsentPrompt();
-    window.dispatchEvent(new CustomEvent("immigre:authchange", { detail: { user: state.user } }));
+    if (previousSignature !== userSignature(state.user)) {
+      window.dispatchEvent(new CustomEvent("immigre:authchange", { detail: { user: state.user } }));
+    }
   }
 
   function updateActivityConsentSettings() {
@@ -654,20 +672,34 @@
   }
 
   async function loadFeed({ silent = false } = {}) {
+    if (state.feedRequest) return state.feedRequest;
     const feed = $("#appFeed");
     const scrollTop = appScrollTop();
     if (!silent) feed.innerHTML = `<div class="app-loading">Chargement du fil...</div>`;
-    try {
+    state.feedRequest = (async () => { try {
       const data = await api(null, "?view=social-feed");
-      state.posts = Array.isArray(data.posts) ? data.posts : [];
+      const posts = Array.isArray(data.posts) ? data.posts : [];
+      const changed = syncPosts(posts);
       if (data.user) setUser(data.user);
-      renderFeed();
-      if (silent) {
+      if (changed || !feed.children.length) renderFeed();
+      if (silent && changed && state.screen === "feed") {
         requestAnimationFrame(() => scrollAppTo(scrollTop));
       }
     } catch (error) {
-      feed.innerHTML = `<div class="app-empty"><strong>Le fil est indisponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
-    }
+      if (!silent || !state.posts.length) feed.innerHTML = `<div class="app-empty"><strong>Le fil est indisponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
+    } finally {
+      state.feedRequest = null;
+    } })();
+    return state.feedRequest;
+  }
+
+  function syncPosts(posts) {
+    const nextPosts = Array.isArray(posts) ? posts : state.posts;
+    const fingerprint = JSON.stringify(nextPosts);
+    const changed = fingerprint !== state.feedFingerprint;
+    state.posts = nextPosts;
+    state.feedFingerprint = fingerprint;
+    return changed;
   }
 
   function renderFeed() {
@@ -696,10 +728,10 @@
 
   function renderPostMediaItem(item, author) {
     if (item.type === "video") {
-      return `<div class="app-post-media-item app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} controls playsinline webkit-playsinline preload="metadata"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`;
+      return `<div class="app-post-media-item app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} controls playsinline webkit-playsinline preload="none"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`;
     }
     if (item.type === "audio") {
-      return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="metadata"></audio></div>`;
+      return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="none"></audio></div>`;
     }
     return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
   }
@@ -1007,7 +1039,7 @@
       const data = await api(body);
       if (data.user) setUser(data.user);
       if (Array.isArray(data.posts)) {
-        state.posts = data.posts;
+        syncPosts(data.posts);
         const changedInPlace = replaceAppPost(body.commentId || body.postId, data.posts, body.commentId || "", body.action);
         const localOnlyAction = [
           "toggle-post-like",
@@ -1066,7 +1098,7 @@
     submit.disabled = true;
     try {
       const data = await api({ action: "delete-post", postId: state.pendingDeletePostId });
-      state.posts = data.posts || state.posts;
+      syncPosts(data.posts);
       closeSheets();
       state.pendingDeletePostId = "";
       renderFeed();
@@ -1089,7 +1121,7 @@
     button.disabled = true;
     try {
       const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body });
-      state.posts = data.posts || state.posts;
+      syncPosts(data.posts);
       input.value = "";
       replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
       showToast("Réponse publiée.");
@@ -1109,7 +1141,7 @@
     button.disabled = true;
     try {
       const data = await api({ action: "update-post-comment", commentId: form.dataset.commentId, body });
-      state.posts = data.posts || state.posts;
+      syncPosts(data.posts);
       replaceAppPost(form.dataset.commentId, state.posts, form.dataset.commentId, "update-post-comment");
       showToast("Commentaire modifié.");
     } catch (error) {
@@ -1125,7 +1157,7 @@
     const feedAnchor = captureFeedAnchor(element);
     try {
       const data = await api({ action: "delete-post-comment", commentId });
-      state.posts = data.posts || state.posts;
+      syncPosts(data.posts);
       replaceAppPost(commentId, state.posts, commentId, "delete-post-comment");
       showToast("Commentaire supprimé.");
     } catch (error) {
@@ -1258,7 +1290,7 @@
     setStatus("#appComposeStatus", "Publication en cours...");
     try {
       const data = await api({ action: "create-post", body, media: state.media });
-      state.posts = data.posts || state.posts;
+      syncPosts(data.posts);
       setUser(data.user || state.user);
       $("#appComposeForm").reset();
       state.media = [];
@@ -1275,26 +1307,35 @@
   }
 
   async function loadNotifications({ notify = false } = {}) {
+    if (state.notificationRequest) return state.notificationRequest;
     if (!state.user) {
       state.notifications = [];
       state.unreadCount = 0;
       renderNotifications();
       return;
     }
-    try {
+    state.notificationRequest = (async () => { try {
       const previousIds = new Set(state.notifications.map((notification) => notification.id));
       const data = await api(null, "?view=notifications");
-      state.notifications = data.notifications || [];
-      state.unreadCount = Number(data.unreadCount) || 0;
-      renderNotifications();
+      const notifications = data.notifications || [];
+      const unreadCount = Number(data.unreadCount) || 0;
+      const fingerprint = JSON.stringify([unreadCount, notifications]);
+      const changed = fingerprint !== state.notificationFingerprint;
+      state.notifications = notifications;
+      state.unreadCount = unreadCount;
+      state.notificationFingerprint = fingerprint;
+      if (changed) renderNotifications();
       const fresh = notify && state.notifications.find((notification) => !previousIds.has(notification.id) && !notification.readAt);
       if (fresh) {
         playNotificationSound();
         showToast(`${fresh.actorDisplayName || fresh.actorUsername || "Quelqu’un"} a une nouvelle notification.`);
       }
     } catch (error) {
-      $("#appNotificationList").innerHTML = `<div class="app-empty"><strong>Notifications indisponibles.</strong><span>${escapeHtml(error.message)}</span></div>`;
-    }
+      if (!state.notifications.length) $("#appNotificationList").innerHTML = `<div class="app-empty"><strong>Notifications indisponibles.</strong><span>${escapeHtml(error.message)}</span></div>`;
+    } finally {
+      state.notificationRequest = null;
+    } })();
+    return state.notificationRequest;
   }
 
   function renderNotifications() {
@@ -1637,9 +1678,10 @@
     if (confirmation !== state.user.username) return showToast("Suppression annulée.");
     try {
       await api({ action: "delete-account" });
-      state.user = null;
       state.posts = [];
+      state.feedFingerprint = "[]";
       state.notifications = [];
+      state.notificationFingerprint = "";
       setUser(null);
       renderFeed();
       renderNotifications();
@@ -1664,6 +1706,9 @@
       return;
     }
     if (initialized && previousView) state.viewScroll[previousView] = appScrollTop();
+    if (previousView === "feed" && view !== "feed") {
+      $$("#appFeed video, #appFeed audio").forEach((media) => media.pause());
+    }
     if (view === "profile" && !preserveProfile) {
       state.profileId = "";
       state.profileUsername = "";
@@ -1754,12 +1799,17 @@
 
   async function refreshAfterResume() {
     if (document.visibilityState !== "visible") return;
-    await Promise.allSettled([
-      loadFeed({ silent: true }),
+    if (state.resumeRequest) return state.resumeRequest;
+    const now = Date.now();
+    if (now - state.lastResumeRefreshAt < 1800) return;
+    state.lastResumeRefreshAt = now;
+    state.resumeRequest = Promise.allSettled([
+      state.screen === "feed" ? loadFeed({ silent: true }) : Promise.resolve(),
       state.user ? loadNotifications() : Promise.resolve(),
       state.user ? loadPushConfig() : Promise.resolve(),
       loadDailyVoteData(),
-    ]);
+    ]).finally(() => { state.resumeRequest = null; });
+    return state.resumeRequest;
   }
 
   function setupAppUpdates() {
@@ -1844,7 +1894,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=40", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=41", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1872,7 +1922,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=40", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=41", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1945,7 +1995,11 @@
     $("#appSheetBackdrop").addEventListener("click", closeSheets);
     $("#appSearchToggle").addEventListener("click", () => { $("#appSearch").hidden = false; $("#appSearchInput").focus(); });
     $("#appSearchClose").addEventListener("click", () => { $("#appSearch").hidden = true; state.search = ""; $("#appSearchInput").value = ""; renderFeed(); });
-    $("#appSearchInput").addEventListener("input", (event) => { state.search = event.target.value; renderFeed(); });
+    $("#appSearchInput").addEventListener("input", (event) => {
+      state.search = event.target.value;
+      cancelAnimationFrame(state.searchRenderFrame);
+      state.searchRenderFrame = requestAnimationFrame(renderFeed);
+    });
     $("#appMediaInput").addEventListener("change", async (event) => {
       const files = [...event.target.files];
       const available = 4 - state.media.length;
@@ -2084,6 +2138,11 @@
     updateSettingsUi();
     updateAppVersionUi();
     setupAppUpdates();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        $$("#appFeed video, #appFeed audio").forEach((media) => media.pause());
+      }
+    });
     showIntroWelcome();
     initInstallPrompt();
     const forceInstallGuide = new URLSearchParams(window.location.search).get("install") === "1";
@@ -2096,9 +2155,13 @@
       window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
     }
     loadSession().then(async () => {
-      await loadPushConfig();
-      await Promise.all([loadFeed(), loadNotifications()]);
-      await loadDailyVoteData();
+      const feedRequest = loadFeed();
+      const secondaryRequests = Promise.allSettled([
+        loadPushConfig(),
+        loadNotifications(),
+        loadDailyVoteData(),
+      ]);
+      await feedRequest;
       const params = new URLSearchParams(window.location.search);
       const postId = params.get("post");
       const requestedView = params.get("view");
@@ -2108,12 +2171,13 @@
       } else if (["calendar", "blindtest", "ideas"].includes(requestedView)) {
         setView(requestedView);
       }
+      await secondaryRequests;
     });
     state.notificationTimer = setInterval(() => {
       if (state.user && document.visibilityState === "visible") loadNotifications({ notify: true });
     }, 45_000);
     state.feedTimer = setInterval(() => {
-      if (document.visibilityState === "visible") loadFeed({ silent: true });
+      if (document.visibilityState === "visible" && state.screen === "feed") loadFeed({ silent: true });
     }, 60_000);
   }
 

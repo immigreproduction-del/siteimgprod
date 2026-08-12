@@ -5,12 +5,12 @@
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.6.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.6.apk",
   "message": "Correctif de sécurité 1.2.6 : connexions HTTPS strictes, sauvegardes sensibles désactivées et mises à jour limitées au domaine officiel.",
-  "contentVersion": "2026.08.12.4",
-  "contentTitle": "Plus fluide, plus fiable",
-  "contentMessage": "Les notifications et les nouveautés de la kommu ont reçu une nouvelle passe de finition.",
+  "contentVersion": "2026.08.12.5",
+  "contentTitle": "Toujours plus fluide",
+  "contentMessage": "Immigré App travaille moins en arrière-plan et répond plus vite dans les écrans les plus chargés.",
   "contentNotes": [
-    "L’activation des notifications est plus fiable et son état apparaît dans les réglages.",
-    "Le choix des rappels du K kom Kalendar reste mémorisé sur chaque appareil.",
-    "Le Kafblindtest démarre avec un compte à rebours et un bouton mieux placé."
+    "Le fil social ne se reconstruit plus quand aucune donnée n’a changé.",
+    "Les médias hors écran et les sections inutilisées consomment moins de ressources.",
+    "Le lecteur et le Kafblindtest profitent d’animations mieux synchronisées à l’écran."
   ]
 }

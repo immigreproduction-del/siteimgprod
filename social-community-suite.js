@@ -625,7 +625,7 @@
   }
 
   function startBlindtestTimer() {
-    clearInterval(state.blind.timer);
+    cancelAnimationFrame(state.blind.timer);
     state.blind.roundStartedAt = performance.now();
     state.blind.deadline = state.blind.roundStartedAt + state.blind.roundDurationMs;
     $("#hubBlindtestFeedback").textContent = `${state.blind.options.length} choix · ${(state.blind.roundDurationMs / 1000).toFixed(1).replace(".0", "")} secondes.`;
@@ -633,16 +633,16 @@
     const update = () => {
       const remaining = Math.max(0, state.blind.deadline - performance.now());
       $("#hubBlindtestTimer").style.width = `${(remaining / state.blind.roundDurationMs) * 100}%`;
-      if (remaining <= 0) answerBlindtest("");
+      if (remaining <= 0) return answerBlindtest("");
+      state.blind.timer = requestAnimationFrame(update);
     };
     update();
-    state.blind.timer = setInterval(update, 80);
   }
 
   function answerBlindtest(trackId) {
     if (!state.blind.active || state.blind.answered || !state.blind.roundStartedAt) return;
     state.blind.answered = true;
-    clearInterval(state.blind.timer);
+    cancelAnimationFrame(state.blind.timer);
     $("#hubBlindtestAudio").pause();
     const correct = trackId === state.blind.current.id;
     const answerTime = Math.max(0, Math.min(state.blind.roundDurationMs, performance.now() - state.blind.roundStartedAt));
@@ -663,7 +663,7 @@
   }
 
   async function finishBlindtest() {
-    clearInterval(state.blind.timer);
+    cancelAnimationFrame(state.blind.timer);
     $("#hubBlindtestAudio").pause();
     state.blind.active = false;
     $("#hubBlindtestGame").classList.remove("is-playing");
@@ -688,7 +688,7 @@
   }
 
   function stopBlindtest(reset = false) {
-    clearInterval(state.blind.timer);
+    cancelAnimationFrame(state.blind.timer);
     clearTimeout(state.blind.countdownTimer);
     state.blind.countdownToken += 1;
     state.blind.audioToken += 1;

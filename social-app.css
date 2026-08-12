@@ -693,6 +693,8 @@ textarea:focus-visible {
   position: relative;
   padding: 17px 18px 14px;
   border-bottom: 1px solid var(--app-line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
   transition: background 160ms ease;
 }
 
@@ -3044,6 +3046,8 @@ html.app-ios.app-standalone .app-bottom-nav {
   left: 0;
   width: 100%;
   flex: 0 0 auto;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html.app-ios.app-standalone .app-header {
@@ -3132,6 +3136,8 @@ html.app-android.app-standalone .app-bottom-nav {
   left: 0;
   width: 100%;
   flex: 0 0 auto;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html.app-android.app-standalone .app-main {
