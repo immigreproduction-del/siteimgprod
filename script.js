@@ -2615,14 +2615,14 @@ async function loadSocialCloudinaryConfig() {
   return data;
 }
 
-async function loadSocialCloudinarySignature(config) {
+async function loadSocialCloudinarySignature(config, provider = "image") {
   if (!config?.configured || !config?.signed) throw new Error("L'upload sécurisé Cloudinary n'est pas configuré.");
   const timestamp = Math.floor(Date.now() / 1000);
   const response = await fetch("/api/cloudinary-signature", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset }),
+    body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset, provider }),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.signature || !data.apiKey) throw new Error(data.error || "Signature Cloudinary indisponible.");
@@ -2666,6 +2666,7 @@ function uploadSocialMediaFile(file) {
   }
   const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"]);
   const isAudio = file.type.startsWith("audio/") || /\.(mp3|wav)$/i.test(file.name);
+  const provider = isAudio || file.type.startsWith("video/") ? "rich-media" : "image";
   if (!allowedTypes.has(file.type) && !isAudio) {
     socialUploadStatus.textContent = "Format non pris en charge.";
     return;
@@ -2676,8 +2677,9 @@ function uploadSocialMediaFile(file) {
   socialUploadProgressLabel.textContent = "0 %";
   socialUploadStatus.textContent = "Préparation...";
 
-  loadSocialCloudinaryConfig().then(async (config) => {
-    const signed = await loadSocialCloudinarySignature(config);
+  loadSocialCloudinaryConfig().then(async (configRoot) => {
+    const config = configRoot.providers?.[provider] || configRoot;
+    const signed = await loadSocialCloudinarySignature(config, provider);
     return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -2687,7 +2689,7 @@ function uploadSocialMediaFile(file) {
     formData.append("timestamp", String(signed.timestamp));
     formData.append("signature", signed.signature);
     const request = new XMLHttpRequest();
-    request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/auto/upload`);
+    request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`);
     request.upload.addEventListener("progress", (event) => {
       if (!event.lengthComputable) {
         return;

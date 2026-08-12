@@ -103,12 +103,25 @@ assert.equal(response.status, 403);
 
 const cloudEnv = {
   IMMIGRE_DB: fakeDb(),
+  CLOUDINARY_CLOUD_NAME: "social-images",
   CLOUDINARY_API_KEY: "12345",
   CLOUDINARY_API_SECRET: "cloudinary-secret",
   CLOUDINARY_UPLOAD_PRESET: "signed_social",
+  CLOUDINARY_SOCIAL2_API_KEY: "67890",
+  CLOUDINARY_SOCIAL2_API_SECRET: "cloudinary-social2-secret",
 };
 response = await cloudinaryConfig.onRequestGet({ request: request("https://immigreprod.pages.dev/api/cloudinary-config"), env: cloudEnv });
 assert.equal(response.status, 401, "Cloudinary configuration must not be public");
+
+response = await cloudinaryConfig.onRequestGet({
+  request: request("https://immigreprod.pages.dev/api/cloudinary-config", { headers: { Cookie: "immigre_session=test-session" } }),
+  env: cloudEnv,
+});
+assert.equal(response.status, 200);
+const cloudinaryConfiguration = await response.json();
+assert.equal(cloudinaryConfiguration.providers.image.cloudName, "social-images");
+assert.equal(cloudinaryConfiguration.providers.richMedia.cloudName, "x19ynm6a");
+assert.equal(cloudinaryConfiguration.social2Configured, true);
 
 response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
@@ -121,6 +134,35 @@ response = await cloudinary.onRequestPost({
 assert.equal(response.status, 200);
 const signature = await response.json();
 assert.match(signature.signature, /^[a-f0-9]{40}$/);
+assert.equal(signature.cloudName, "social-images");
+
+response = await cloudinary.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "immigre_social2", provider: "rich-media" },
+  }),
+  env: cloudEnv,
+});
+assert.equal(response.status, 200);
+const richMediaSignature = await response.json();
+assert.equal(richMediaSignature.cloudName, "x19ynm6a");
+assert.equal(richMediaSignature.provider, "rich-media");
+assert.equal(richMediaSignature.uploadPreset, "immigre_social2");
+
+const fallbackCloudEnv = { ...cloudEnv, CLOUDINARY_SOCIAL2_API_KEY: "", CLOUDINARY_SOCIAL2_API_SECRET: "" };
+response = await cloudinary.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "signed_social", provider: "rich-media" },
+  }),
+  env: fallbackCloudEnv,
+});
+assert.equal(response.status, 200);
+const fallbackSignature = await response.json();
+assert.equal(fallbackSignature.cloudName, "social-images");
+assert.equal(fallbackSignature.fallback, true);
 
 assert.equal(push.isTrustedPushEndpoint("https://fcm.googleapis.com/fcm/send/test"), true);
 assert.equal(push.isTrustedPushEndpoint("https://web.push.apple.com/QWERTY"), true);

@@ -1,4 +1,5 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { selectCloudinaryProvider } from "./_cloudinary.js";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -25,14 +26,14 @@ export async function onRequestPost({ request, env }) {
   const dailyLimited = await rateLimit(request, env, { scope: "cloudinary-sign-daily", limit: 40, windowSeconds: 86400, subject: user.id });
   if (dailyLimited) return dailyLimited;
 
-  const secret = String(env.CLOUDINARY_API_SECRET || "").trim();
-  const apiKey = String(env.CLOUDINARY_API_KEY || "").trim();
-  const uploadPreset = String(env.CLOUDINARY_UPLOAD_PRESET || "").trim();
-  if (!secret || !apiKey || !uploadPreset) {
+  const body = await readLimitedJson(request, 4096);
+  const requestedProvider = body.provider === "rich-media" ? "rich-media" : "image";
+  const provider = selectCloudinaryProvider(env, requestedProvider);
+  const { apiSecret: secret, apiKey, uploadPreset, cloudName } = provider;
+  if (!secret || !apiKey || !uploadPreset || !cloudName) {
     return json({ error: "La signature Cloudinary n'est pas configurée." }, 503);
   }
 
-  const body = await readLimitedJson(request, 4096);
   const timestamp = Number(body.timestamp || Math.floor(Date.now() / 1000));
   if (!Number.isInteger(timestamp) || Math.abs(Math.floor(Date.now() / 1000) - timestamp) > 300) {
     return json({ error: "Timestamp Cloudinary invalide." }, 400);
@@ -45,5 +46,14 @@ export async function onRequestPost({ request, env }) {
     .sort(([left], [right]) => left.localeCompare(right));
   const serialized = params.map(([key, value]) => `${key}=${value}`).join("&");
   const signature = await sha1Hex(`${serialized}${secret}`);
-  return json({ signature, timestamp, apiKey, folder: "immigre-social", uploadPreset });
+  return json({
+    signature,
+    timestamp,
+    apiKey,
+    cloudName,
+    folder: "immigre-social",
+    uploadPreset,
+    provider: provider.id,
+    fallback: provider.fallback,
+  });
 }

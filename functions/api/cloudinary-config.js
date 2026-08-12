@@ -1,4 +1,5 @@
 import { authenticatedCommunityUser, rateLimit } from "./_security.js";
+import { cloudinaryProviders, publicCloudinaryProvider, selectCloudinaryProvider } from "./_cloudinary.js";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -15,14 +16,15 @@ export async function onRequestGet({ request, env }) {
   if (!user) return json({ error: "Authentication required" }, 401);
   const limited = await rateLimit(request, env, { scope: "cloudinary-config", limit: 30, windowSeconds: 60, subject: user.id });
   if (limited) return limited;
-  const cloudName = String(env.CLOUDINARY_CLOUD_NAME || "").trim();
-  const apiKey = String(env.CLOUDINARY_API_KEY || "").trim();
-  const uploadPreset = String(env.CLOUDINARY_UPLOAD_PRESET || "").trim();
+  const providers = cloudinaryProviders(env);
+  const primary = selectCloudinaryProvider(env, "image");
+  const richMedia = selectCloudinaryProvider(env, "rich-media");
   return json({
-    configured: Boolean(cloudName && apiKey && env.CLOUDINARY_API_SECRET && uploadPreset),
-    signed: Boolean(cloudName && apiKey && env.CLOUDINARY_API_SECRET),
-    cloudName,
-    apiKey,
-    uploadPreset,
+    ...publicCloudinaryProvider(primary),
+    providers: {
+      image: publicCloudinaryProvider(primary),
+      richMedia: publicCloudinaryProvider(richMedia),
+    },
+    social2Configured: providers.richMedia.configured,
   });
 }
