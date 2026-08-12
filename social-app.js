@@ -20,6 +20,8 @@
     pushSupported: false,
     pushConfigured: false,
     pushEnabled: false,
+    pushBusy: false,
+    pushStatus: "loading",
     vapidPublicKey: "",
     dailyVote: null,
     dailyVoteSubmitting: false,
@@ -328,17 +330,44 @@
     const button = $("#appPushToggle");
     if (!button) return;
     const visible = Boolean(state.user && state.pushSupported && state.pushConfigured);
+    const permission = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
     button.hidden = !visible;
+    button.disabled = state.pushBusy;
     button.classList.toggle("is-enabled", state.pushEnabled);
     button.classList.toggle("is-disabled", visible && !state.pushEnabled);
     button.textContent = "🔔";
     button.setAttribute("aria-label", state.pushEnabled ? "Désactiver les notifications" : "Activer les notifications");
     button.title = state.pushEnabled ? "Notifications activées" : "Activer les notifications";
     const settingsButton = $("#appSettingsPush");
+    const testButton = $("#appSettingsPushTest");
+    const settingsStatus = $("#appSettingsPushStatus");
     if (settingsButton) {
-      settingsButton.disabled = !visible;
-      settingsButton.textContent = state.pushEnabled ? "Désactiver" : "Activer";
+      settingsButton.disabled = !visible || state.pushBusy;
+      settingsButton.textContent = state.pushBusy ? "Patiente..." : state.pushEnabled ? "Désactiver" : "Activer";
       settingsButton.title = visible ? settingsButton.textContent : "Notifications indisponibles";
+    }
+    if (testButton) {
+      testButton.hidden = !visible || !state.pushEnabled;
+      testButton.disabled = state.pushBusy;
+    }
+    if (settingsStatus) {
+      const loading = state.pushStatus === "loading";
+      settingsStatus.dataset.state = state.pushEnabled ? "enabled" : permission === "denied" ? "blocked" : visible ? "ready" : loading ? "loading" : "unavailable";
+      settingsStatus.textContent = state.pushEnabled
+        ? "Activées sur cet appareil"
+        : permission === "denied"
+          ? "Bloquées dans les réglages de l’appareil"
+          : loading
+            ? "Vérification de cet appareil..."
+            : visible
+              ? "Prêtes à être activées"
+              : state.pushSupported
+                ? "Service temporairement indisponible"
+                : platform.isNativeApp
+                  ? "Non prises en charge par cette version Android"
+                  : platform.isIos && !platform.isStandalone
+                    ? "Installe l’app sur l’écran d’accueil pour les activer"
+                    : "Non disponibles sur ce navigateur";
     }
     updatePushWelcome();
   }
@@ -363,14 +392,17 @@
     };
 
     if (platform.isNativeApp && platform.isAndroid) {
-      platformElement.textContent = "Android · APK installée";
+      platformElement.textContent = "Android · contenu web 1.2.7";
       try {
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        setVersion("1.2.7");
+        const apkVersion = versionName || "1.2.6";
+        versionElement.textContent = apkVersion;
+        if (headerElement) headerElement.textContent = `APK ${apkVersion} · contenu 1.2.7`;
       } catch {
-        setVersion("1.2.7");
+        versionElement.textContent = "1.2.6";
+        if (headerElement) headerElement.textContent = "APK 1.2.6 · contenu 1.2.7";
       }
       return;
     }
@@ -501,18 +533,36 @@
     return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
   }
 
+  function withTimeout(promise, milliseconds, message) {
+    let timeoutId = 0;
+    return Promise.race([
+      Promise.resolve(promise).finally(() => window.clearTimeout(timeoutId)),
+      new Promise((_, reject) => { timeoutId = window.setTimeout(() => reject(new Error(message)), milliseconds); }),
+    ]);
+  }
+
+  async function pushRegistration() {
+    if (!("serviceWorker" in navigator)) throw new Error("Service de notifications indisponible.");
+    return withTimeout(navigator.serviceWorker.ready, 8000, "Le service de notifications ne répond pas. Relance l’application.");
+  }
+
   async function loadPushConfig() {
-    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const isStandalone = Boolean(window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches);
-    state.pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && (!isIos || isStandalone);
+    const hasPushApis = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    state.pushSupported = hasPushApis && (!platform.isIos || platform.isStandalone);
+    state.pushStatus = state.pushSupported ? "loading" : "unsupported";
     updatePushButton();
-    if (!state.user || !state.pushSupported) return;
+    if (!state.user || !state.pushSupported) {
+      state.pushConfigured = false;
+      state.pushEnabled = false;
+      updatePushButton();
+      return;
+    }
     try {
       const data = await api(null, "?view=push-config");
       state.pushConfigured = Boolean(data.configured && data.publicKey);
       state.vapidPublicKey = data.publicKey || "";
       if (state.pushConfigured) {
-        const registration = await navigator.serviceWorker.ready;
+        const registration = await pushRegistration();
         const subscription = await registration.pushManager.getSubscription();
         state.pushEnabled = Boolean(subscription && data.subscribed);
         if (subscription && !data.subscribed) {
@@ -520,38 +570,46 @@
           state.pushEnabled = true;
         }
       }
+      state.pushStatus = state.pushEnabled ? "enabled" : "ready";
       updatePushButton();
     } catch {
       state.pushConfigured = false;
       state.pushEnabled = false;
+      state.pushStatus = "error";
       updatePushButton();
     }
   }
 
   async function togglePushNotifications(forceEnable = false) {
     if (!state.user) { openAuth("login"); return false; }
-    if (!state.pushSupported || !state.pushConfigured) { showToast("Les notifications push ne sont pas encore configurées.", "error"); return false; }
+    if (!state.pushSupported || !state.pushConfigured) { showToast("Les notifications push ne sont pas disponibles sur cet appareil.", "error"); return false; }
     if (forceEnable && state.pushEnabled) return true;
+    if (state.pushBusy) return false;
     const button = $("#appPushToggle");
-    button.disabled = true;
+    state.pushBusy = true;
+    updatePushButton();
     try {
-      const registration = await navigator.serviceWorker.ready;
-      let subscription = await registration.pushManager.getSubscription();
+      let subscription = null;
+      let registration = null;
+      if (!state.pushEnabled) {
+        if (Notification.permission === "denied") throw new Error("Les notifications sont bloquées dans les réglages du navigateur.");
+        if (Notification.permission !== "granted") {
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") throw new Error("Permission de notification refusée.");
+        }
+      }
+      registration = await pushRegistration();
+      subscription = await withTimeout(registration.pushManager.getSubscription(), 5000, "Impossible de vérifier les notifications.");
       if (state.pushEnabled && subscription && !forceEnable) {
         await api({ action: "unsubscribe-push", endpoint: subscription.endpoint });
         await subscription.unsubscribe();
         state.pushEnabled = false;
         showToast("Notifications désactivées.");
       } else {
-        if (Notification.permission === "denied") throw new Error("Les notifications sont bloquées dans les réglages du navigateur.");
-        if (Notification.permission !== "granted") {
-          const permission = await Notification.requestPermission();
-          if (permission !== "granted") throw new Error("Permission de notification refusée.");
-        }
-        subscription = subscription || await registration.pushManager.subscribe({
+        subscription = subscription || await withTimeout(registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey),
-        });
+        }), 8000, "L’abonnement aux notifications a expiré. Réessaie.");
         await api({ action: "subscribe-push", subscription: subscription.toJSON() });
         state.pushEnabled = true;
         localStorage.setItem("immigre-social-push-prompt-dismissed", "1");
@@ -563,6 +621,22 @@
     } catch (error) {
       showToast(error.message || "Impossible de modifier les notifications.", "error");
       return false;
+    } finally {
+      state.pushBusy = false;
+      updatePushButton();
+    }
+  }
+
+  async function sendPushTest() {
+    if (!state.pushEnabled || state.pushBusy) return;
+    const button = $("#appSettingsPushTest");
+    button.disabled = true;
+    try {
+      const data = await api({ action: "test-push" });
+      if (!data.delivered) throw new Error("La notification n’a pas pu être livrée à cet appareil.");
+      showToast("Notification de test envoyée.");
+    } catch (error) {
+      showToast(error.message || "Test de notification impossible.", "error");
     } finally {
       button.disabled = false;
     }
@@ -1682,6 +1756,7 @@
     await Promise.allSettled([
       loadFeed({ silent: true }),
       state.user ? loadNotifications() : Promise.resolve(),
+      state.user ? loadPushConfig() : Promise.resolve(),
       loadDailyVoteData(),
     ]);
   }
@@ -1768,7 +1843,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=37", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=39", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1796,7 +1871,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=37", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=39", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1814,6 +1889,7 @@
     });
     $("#appPushToggle").addEventListener("click", () => togglePushNotifications());
     $("#appSettingsPush").addEventListener("click", () => togglePushNotifications());
+    $("#appSettingsPushTest").addEventListener("click", sendPushTest);
     $("#appSettingsClearCache").addEventListener("click", clearImageCache);
     $("#appSettingsRefreshFeed").addEventListener("click", refreshAll);
     $("#appActivityConsentSettings").addEventListener("click", () => {

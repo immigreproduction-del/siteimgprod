@@ -305,6 +305,15 @@ textarea:focus-visible {
   line-height: 1.35;
 }
 
+.app-settings-device-status { color: var(--app-muted); font-size: .66rem; font-style: normal; font-weight: 800; }
+.app-settings-device-status[data-state="enabled"] { color: var(--app-green); }
+.app-settings-device-status[data-state="blocked"] { color: #ff6b74; }
+.app-settings-device-status[data-state="ready"] { color: var(--app-orange); }
+
+.app-settings-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 8px; }
+.app-settings-actions .app-text-button { min-height: 34px; padding: 0 4px; }
+.app-settings-actions button:disabled { opacity: .46; pointer-events: none; }
+
 .app-settings-toggle {
   position: relative;
   cursor: pointer;

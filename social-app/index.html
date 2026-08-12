@@ -22,7 +22,7 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=21" />
+    <link rel="stylesheet" href="/social-app.css?v=23" />
     <link rel="stylesheet" href="/social-hub.css?v=22" />
   </head>
   <body>
@@ -224,8 +224,8 @@
           </div>
           <div class="app-settings-card">
             <div class="app-settings-row">
-              <div><strong>Notifications</strong><small>J’aime, commentaires, mentions et repartages.</small></div>
-              <button class="app-button app-button-small" type="button" id="appSettingsPush">Activer</button>
+              <div><strong>Notifications</strong><small>Réactions, commentaires, mentions et repartages.</small><em class="app-settings-device-status" id="appSettingsPushStatus">Vérification...</em></div>
+              <div class="app-settings-actions"><button class="app-text-button" type="button" id="appSettingsPushTest" hidden>Tester</button><button class="app-button app-button-small" type="button" id="appSettingsPush">Activer</button></div>
             </div>
             <label class="app-settings-row app-settings-toggle"><span><strong>Son des notifications</strong><small>Joue un signal discret quand une notification arrive dans l’app ouverte.</small></span><input id="appNotificationSound" type="checkbox" /><i aria-hidden="true"></i></label>
             <label class="app-settings-row app-settings-toggle"><span><strong>Animations réduites</strong><small>Réduit les effets pour une interface plus légère.</small></span><input id="appReducedMotion" type="checkbox" /><i aria-hidden="true"></i></label>
@@ -505,7 +505,7 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=33" defer></script>
+    <script src="/social-app.js?v=35" defer></script>
     <script src="/social-hub.js?v=24" defer></script>
     <script src="/social-community-suite.js?v=7" defer></script>
   </body>

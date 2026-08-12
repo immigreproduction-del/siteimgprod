@@ -1195,6 +1195,18 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
+  if (action === "test-push") {
+    const limited = await rateLimit(request, env, { scope: "community-push-test", limit: 3, windowSeconds: 300, subject: user.id });
+    if (limited) return limited;
+    const delivered = await sendPushToUser(db, env, user.id, {
+      title: "Immigré App",
+      body: "Tout fonctionne : les notifications sont bien activées sur cet appareil.",
+      url: "/social-app/?view=settings",
+      tag: `push-test-${user.id}`,
+    });
+    return json({ ok: true, delivered });
+  }
+
   if (action === "mark-notifications-read") {
     const notificationId = String(body.notificationId || "").trim().slice(0, 100);
     try {
