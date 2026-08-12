@@ -1,16 +1,16 @@
 {
-  "versionCode": 12,
-  "versionName": "1.2.6",
+  "versionCode": 13,
+  "versionName": "1.2.7",
   "mandatory": true,
-  "apkUrl": "/assets/downloads/Immigre-App-v1.2.6.apk",
-  "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.6.apk",
-  "message": "Correctif de sécurité 1.2.6 : connexions HTTPS strictes, sauvegardes sensibles désactivées et mises à jour limitées au domaine officiel.",
-  "contentVersion": "2026.08.12.5",
-  "contentTitle": "Toujours plus fluide",
-  "contentMessage": "Immigré App travaille moins en arrière-plan et répond plus vite dans les écrans les plus chargés.",
+  "apkUrl": "/assets/downloads/Immigre-App-v1.2.7.apk",
+  "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.7.apk",
+  "message": "Version 1.2.7 : correction de l'autorisation des notifications Android et retour de la cloche dans l'application.",
+  "contentVersion": "2026.08.13.1",
+  "contentTitle": "Notifications Android corrigées",
+  "contentMessage": "La demande d'autorisation est maintenant gérée directement par Android et la cloche indique clairement son état.",
   "contentNotes": [
-    "Le fil social ne se reconstruit plus quand aucune donnée n’a changé.",
-    "Les médias hors écran et les sections inutilisées consomment moins de ressources.",
-    "Le lecteur et le Kafblindtest profitent d’animations mieux synchronisées à l’écran."
+    "Le réglage Android des notifications n'est plus grisé.",
+    "La cloche reste visible et ouvre les réglages une fois l'autorisation accordée.",
+    "L'en-tête affiche uniquement le bon numéro de version."
   ]
 }

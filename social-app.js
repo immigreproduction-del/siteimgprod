@@ -22,6 +22,10 @@
     pushEnabled: false,
     pushBusy: false,
     pushStatus: "loading",
+    nativePushSupported: false,
+    nativePushEnabled: false,
+    nativePushPermission: "prompt",
+    webPushSupported: false,
     vapidPublicKey: "",
     dailyVote: null,
     dailyVoteSubmitting: false,
@@ -64,6 +68,17 @@
     isNativeApp,
     isStandalone: Boolean(isNativeApp || previewIosApp || window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches),
   };
+
+  function nativeNotificationsPlugin() {
+    if (!platform.isNativeApp || !platform.isAndroid) return null;
+    return window.Capacitor?.Plugins?.ImmigreNotifications || null;
+  }
+
+  function pushPromptStorageKey() {
+    return nativeNotificationsPlugin()
+      ? "immigre-android-push-prompt-v1.2.7"
+      : "immigre-social-push-prompt-dismissed";
+  }
 
   document.documentElement.classList.toggle("app-android", platform.isAndroid);
   document.documentElement.classList.toggle("app-ios", platform.isIos);
@@ -348,7 +363,9 @@
     const button = $("#appPushToggle");
     if (!button) return;
     const visible = Boolean(state.user && state.pushSupported && state.pushConfigured);
-    const permission = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+    const permission = state.nativePushSupported
+      ? state.nativePushPermission
+      : typeof Notification === "undefined" ? "unsupported" : Notification.permission;
     button.hidden = !visible;
     button.disabled = state.pushBusy;
     button.classList.toggle("is-enabled", state.pushEnabled);
@@ -361,7 +378,11 @@
     const settingsStatus = $("#appSettingsPushStatus");
     if (settingsButton) {
       settingsButton.disabled = !visible || state.pushBusy;
-      settingsButton.textContent = state.pushBusy ? "Patiente..." : state.pushEnabled ? "Désactiver" : "Activer";
+      settingsButton.textContent = state.pushBusy
+        ? "Patiente..."
+        : state.nativePushSupported && state.pushEnabled
+          ? "Réglages"
+          : state.pushEnabled ? "Désactiver" : "Activer";
       settingsButton.title = visible ? settingsButton.textContent : "Notifications indisponibles";
     }
     if (testButton) {
@@ -382,7 +403,7 @@
               : state.pushSupported
                 ? "Service temporairement indisponible"
                 : platform.isNativeApp
-                  ? "Non prises en charge par cette version Android"
+                  ? "Mets l'application à jour pour les activer"
                   : platform.isIos && !platform.isStandalone
                     ? "Installe l’app sur l’écran d’accueil pour les activer"
                     : "Non disponibles sur ce navigateur";
@@ -410,17 +431,15 @@
     };
 
     if (platform.isNativeApp && platform.isAndroid) {
-      platformElement.textContent = "Android · contenu web 1.2.7";
+      platformElement.textContent = "Android";
       try {
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        const apkVersion = versionName || "1.2.6";
-        versionElement.textContent = apkVersion;
-        if (headerElement) headerElement.textContent = `APK ${apkVersion} · contenu 1.2.7`;
+        const apkVersion = versionName || "1.2.7";
+        setVersion(apkVersion);
       } catch {
-        versionElement.textContent = "1.2.6";
-        if (headerElement) headerElement.textContent = "APK 1.2.6 · contenu 1.2.7";
+        setVersion("1.2.7");
       }
       return;
     }
@@ -468,14 +487,14 @@
       state.pushSupported &&
       state.pushConfigured &&
       !state.pushEnabled &&
-      localStorage.getItem("immigre-social-push-prompt-dismissed") !== "1"
+      localStorage.getItem(pushPromptStorageKey()) !== "1"
     );
     welcome.hidden = !shouldShow;
     document.body.classList.toggle("app-push-welcome-open", shouldShow);
   }
 
   function dismissPushWelcome() {
-    localStorage.setItem("immigre-social-push-prompt-dismissed", "1");
+    localStorage.setItem(pushPromptStorageKey(), "1");
     const welcome = $("#appPushWelcome");
     if (welcome) welcome.hidden = true;
     document.body.classList.remove("app-push-welcome-open");
@@ -566,7 +585,22 @@
 
   async function loadPushConfig() {
     const hasPushApis = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-    state.pushSupported = hasPushApis && (!platform.isIos || platform.isStandalone);
+    const nativePlugin = nativeNotificationsPlugin();
+    state.nativePushSupported = false;
+    state.nativePushEnabled = false;
+    state.nativePushPermission = "prompt";
+    if (nativePlugin) {
+      try {
+        const nativeStatus = await nativePlugin.getStatus();
+        state.nativePushSupported = nativeStatus?.supported !== false;
+        state.nativePushEnabled = Boolean(nativeStatus?.granted);
+        state.nativePushPermission = String(nativeStatus?.permission || (nativeStatus?.granted ? "granted" : "prompt"));
+      } catch {
+        state.nativePushSupported = false;
+      }
+    }
+    state.webPushSupported = hasPushApis && (!platform.isIos || platform.isStandalone);
+    state.pushSupported = state.nativePushSupported || state.webPushSupported;
     state.pushStatus = state.pushSupported ? "loading" : "unsupported";
     updatePushButton();
     if (!state.user || !state.pushSupported) {
@@ -575,26 +609,35 @@
       updatePushButton();
       return;
     }
+    if (state.nativePushSupported) {
+      state.pushConfigured = true;
+      state.pushEnabled = state.nativePushEnabled;
+      state.pushStatus = state.pushEnabled ? "enabled" : "ready";
+      updatePushButton();
+    }
+    if (!state.webPushSupported) return;
     try {
       const registration = await pushRegistration();
       const subscription = await registration.pushManager.getSubscription();
       const endpoint = subscription?.endpoint ? `&endpoint=${encodeURIComponent(subscription.endpoint)}` : "";
       const data = await api(null, `?view=push-config${endpoint}`);
-      state.pushConfigured = Boolean(data.configured && data.publicKey);
+      const webConfigured = Boolean(data.configured && data.publicKey);
+      state.pushConfigured = state.nativePushSupported || webConfigured;
       state.vapidPublicKey = data.publicKey || "";
-      if (state.pushConfigured) {
-        state.pushEnabled = Boolean(subscription && data.subscribed);
+      if (webConfigured) {
+        const webEnabled = Boolean(subscription && data.subscribed);
+        if (!state.nativePushSupported) state.pushEnabled = webEnabled;
         if (subscription && !data.subscribed) {
           await api({ action: "subscribe-push", subscription: subscription.toJSON() });
-          state.pushEnabled = true;
+          if (!state.nativePushSupported) state.pushEnabled = true;
         }
       }
       state.pushStatus = state.pushEnabled ? "enabled" : "ready";
       updatePushButton();
     } catch {
-      state.pushConfigured = false;
-      state.pushEnabled = false;
-      state.pushStatus = "error";
+      state.pushConfigured = state.nativePushSupported;
+      state.pushEnabled = state.nativePushEnabled;
+      state.pushStatus = state.nativePushSupported ? (state.pushEnabled ? "enabled" : "ready") : "error";
       updatePushButton();
     }
   }
@@ -608,6 +651,44 @@
     state.pushBusy = true;
     updatePushButton();
     try {
+      const nativePlugin = nativeNotificationsPlugin();
+      if (nativePlugin) {
+        let nativeStatus = await nativePlugin.getStatus();
+        if (nativeStatus?.granted && !forceEnable) {
+          await nativePlugin.openSettings();
+          showToast("Règle les notifications dans Android.");
+          return true;
+        }
+        dismissPushWelcome();
+        if (!nativeStatus?.granted && nativeStatus?.permission === "denied") {
+          await nativePlugin.openSettings();
+          throw new Error("Autorise Immigré App dans les réglages Android.");
+        }
+        if (!nativeStatus?.granted) nativeStatus = await nativePlugin.requestPermission();
+        state.nativePushSupported = nativeStatus?.supported !== false;
+        state.nativePushEnabled = Boolean(nativeStatus?.granted);
+        state.nativePushPermission = String(nativeStatus?.permission || (nativeStatus?.granted ? "granted" : "denied"));
+        state.pushConfigured = state.nativePushSupported;
+        state.pushEnabled = state.nativePushEnabled;
+        state.pushStatus = state.pushEnabled ? "enabled" : "ready";
+        if (!state.pushEnabled) throw new Error("Permission de notification refusée.");
+
+        if (state.webPushSupported && state.vapidPublicKey) {
+          try {
+            const registration = await pushRegistration();
+            let subscription = await registration.pushManager.getSubscription();
+            subscription = subscription || await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey),
+            });
+            await api({ action: "subscribe-push", subscription: subscription.toJSON() });
+          } catch {
+            // Android conserve l'autorisation native si Web Push n'est pas exposé par la WebView.
+          }
+        }
+        showToast("Notifications Android activées.");
+        return true;
+      }
       let subscription = null;
       let registration = null;
       if (!state.pushEnabled) {
@@ -631,7 +712,7 @@
         }), 8000, "L’abonnement aux notifications a expiré. Réessaie.");
         await api({ action: "subscribe-push", subscription: subscription.toJSON() });
         state.pushEnabled = true;
-        localStorage.setItem("immigre-social-push-prompt-dismissed", "1");
+        localStorage.setItem(pushPromptStorageKey(), "1");
         showToast("Notifications activées sur cet appareil.");
       }
       updatePushButton();
@@ -651,6 +732,12 @@
     const button = $("#appSettingsPushTest");
     button.disabled = true;
     try {
+      const nativePlugin = nativeNotificationsPlugin();
+      if (nativePlugin) {
+        await nativePlugin.testNotification();
+        showToast("Notification de test affichée.");
+        return;
+      }
       const data = await api({ action: "test-push" });
       if (!data.delivered) throw new Error("La notification n’a pas pu être livrée à cet appareil.");
       showToast("Notification de test envoyée.");
@@ -1894,7 +1981,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=41", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=42", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1922,7 +2009,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=41", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=42", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
