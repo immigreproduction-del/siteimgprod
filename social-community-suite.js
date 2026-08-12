@@ -402,8 +402,49 @@
     });
   }
 
+  async function enterBlindtestImmersive() {
+    const game = $("#hubBlindtestGame");
+    const exit = $("#hubBlindtestExit");
+    if (!game) return;
+    game.classList.add("is-immersive");
+    document.body.classList.add("hub-blindtest-immersive");
+    if (exit) exit.hidden = false;
+    try {
+      if (!document.fullscreenElement && typeof game.requestFullscreen === "function") {
+        await game.requestFullscreen({ navigationUI: "hide" });
+      }
+    } catch {
+      // iOS utilise la vue immersive CSS, identique visuellement au plein écran natif.
+    }
+  }
+
+  async function leaveBlindtestImmersive({ cancelGame = false, exitNative = true } = {}) {
+    const game = $("#hubBlindtestGame");
+    const exit = $("#hubBlindtestExit");
+    if (!game) return;
+    if (cancelGame && state.blind.active) {
+      stopBlindtest(true);
+      game.classList.remove("is-playing", "is-revealed", "is-correct", "is-wrong");
+      $("#hubBlindtestRound").textContent = "Partie interrompue";
+      $("#hubBlindtestPrompt").textContent = "Prêt pour une nouvelle partie ?";
+      $("#hubBlindtestFeedback").textContent = "Relance quand tu veux.";
+      $("#hubBlindtestOptions").innerHTML = "";
+      const start = $("#hubBlindtestStart");
+      start.hidden = false;
+      start.textContent = "Relancer";
+    }
+    game.classList.remove("is-immersive");
+    document.body.classList.remove("hub-blindtest-immersive");
+    if (exit) exit.hidden = true;
+    if (exitNative && document.fullscreenElement === game && typeof document.exitFullscreen === "function") {
+      try { await document.exitFullscreen(); } catch {}
+    }
+  }
+
   async function startBlindtest() {
     if (state.tracks.length < 4) return showToast("Les titres sont encore en préparation.", "error");
+    // La demande part dans le geste utilisateur, sans retarder le premier audio.
+    enterBlindtestImmersive();
     window.ImmigreHub?.pause?.();
     state.blind.active = true;
     state.blind.answered = false;
@@ -587,16 +628,26 @@
     });
 
     $("#hubBlindtestStart")?.addEventListener("click", startBlindtest);
+    $("#hubBlindtestExit")?.addEventListener("click", () => leaveBlindtestImmersive({ cancelGame: true }));
     $("#hubBlindtestOptions")?.addEventListener("click", (event) => { const answer = event.target.closest("[data-blind-answer]"); if (answer) answerBlindtest(answer.dataset.blindAnswer); });
     $("#hubBlindtestSound")?.addEventListener("click", (event) => { state.blind.sound = !state.blind.sound; event.currentTarget.setAttribute("aria-pressed", state.blind.sound); event.currentTarget.textContent = state.blind.sound ? "♪" : "×"; $("#hubBlindtestAudio").muted = !state.blind.sound; });
     window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; const view = document.body.dataset.appScreen; loadHomeEvents(); if (view === "calendar") loadCalendar(); if (view === "ideas") loadIdeas(); if (view === "blindtest") loadBlindtestData(); });
     window.addEventListener("immigre:viewchange", (event) => {
       const view = event.detail?.view;
-      if (view !== "blindtest") stopBlindtest(true);
+      if (view !== "blindtest") {
+        stopBlindtest(true);
+        leaveBlindtestImmersive({ exitNative: true });
+      }
       if (view === "home") loadHomeEvents();
       if (view === "calendar") loadCalendar();
       if (view === "ideas") loadIdeas();
       if (view === "blindtest") loadBlindtestData();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      const game = $("#hubBlindtestGame");
+      if (!document.fullscreenElement && game?.classList.contains("is-immersive")) {
+        leaveBlindtestImmersive({ cancelGame: true, exitNative: false });
+      }
     });
   }
 
