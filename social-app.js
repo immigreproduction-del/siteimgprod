@@ -9,7 +9,7 @@
     screen: "home",
     search: "",
     authMode: "login",
-    media: null,
+    media: [],
     deferredInstallPrompt: null,
     mentionTimer: null,
     mentionRequestId: 0,
@@ -603,17 +603,32 @@
     });
   }
 
+  function postMediaItems(source) {
+    if (Array.isArray(source.media)) return source.media.slice(0, 4);
+    return source.mediaUrl ? [{ url: source.mediaUrl, type: source.mediaType || "image", publicId: source.mediaPublicId || "" }] : [];
+  }
+
+  function renderPostMediaItem(item, author) {
+    if (item.type === "video") {
+      return `<div class="app-post-media-item app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} controls playsinline webkit-playsinline preload="metadata"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`;
+    }
+    if (item.type === "audio") {
+      return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="metadata"></audio></div>`;
+    }
+    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img src="${escapeHtml(item.url)}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
+  }
+
+  function renderPostMedia(source) {
+    const items = postMediaItems(source);
+    if (!items.length) return "";
+    return `<div class="app-post-media${items.length > 1 ? " app-post-gallery" : ""}" data-media-count="${items.length}">${items.map((item) => renderPostMediaItem(item, source.author)).join("")}</div>`;
+  }
+
   function renderPost(post) {
     const source = post.isRepost && post.original ? post.original : post;
     const comments = Array.isArray(post.comments) ? post.comments : [];
     const poll = source.poll || post.poll;
-    const media = source.mediaUrl
-      ? source.mediaType === "video"
-        ? `<div class="app-post-media app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(source.mediaUrl))}"${videoPosterUrl(source.mediaUrl) ? ` poster="${escapeHtml(videoPosterUrl(source.mediaUrl))}"` : ""} controls playsinline webkit-playsinline preload="metadata"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`
-        : source.mediaType === "audio"
-          ? `<div class="app-post-media app-post-audio"><audio src="${escapeHtml(source.mediaUrl)}" controls preload="metadata"></audio></div>`
-          : `<div class="app-post-media app-media-open" data-app-media-open="${escapeHtml(source.mediaUrl)}" data-app-media-type="image"><img src="${escapeHtml(source.mediaUrl)}" alt="Média publié par ${escapeHtml(source.author)}" loading="lazy" /></div>`
-      : "";
+    const media = renderPostMedia(source);
     const pollMarkup = poll ? renderPoll(source.id, poll) : "";
     const commentsMarkup = comments.length
       ? renderCommentTree(comments, post.id)
@@ -1126,7 +1141,7 @@
     const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`, { method: "POST", body: form });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
-    state.media = { url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" };
+    state.media.push({ url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" });
     renderUploadPreview();
     const savedPercent = file.size > 0 && Number(data.bytes) > 0
       ? Math.max(0, Math.round((1 - Number(data.bytes) / file.size) * 100))
@@ -1136,29 +1151,31 @@
 
   function renderUploadPreview() {
     const preview = $("#appUploadPreview");
-    if (!state.media) {
+    const mediaLabel = $("#appMediaButtonLabel");
+    if (mediaLabel) mediaLabel.textContent = state.media.length ? `＋ Médias (${state.media.length}/4)` : "＋ Médias";
+    if (!state.media.length) {
       preview.hidden = true;
       preview.innerHTML = "";
       return;
     }
     preview.hidden = false;
-    preview.innerHTML = `${state.media.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(state.media.url))}"${videoPosterUrl(state.media.url) ? ` poster="${escapeHtml(videoPosterUrl(state.media.url))}"` : ""} controls playsinline webkit-playsinline preload="metadata"></video>` : state.media.type === "audio" ? `<audio src="${escapeHtml(state.media.url)}" controls></audio>` : `<img src="${escapeHtml(state.media.url)}" alt="Aperçu du média" />`}<button type="button" class="app-text-button" id="appRemoveMedia">Retirer le média</button>`;
+    preview.innerHTML = state.media.map((item, index) => `<div class="app-upload-preview-item">${item.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} playsinline webkit-playsinline preload="metadata"></video>` : item.type === "audio" ? `<div class="app-upload-audio"><span>♫</span><small>Audio ${index + 1}</small></div>` : `<img src="${escapeHtml(item.url)}" alt="Aperçu du média ${index + 1}" />`}<button type="button" data-remove-media="${index}" aria-label="Retirer ce média">×</button></div>`).join("");
   }
 
   async function submitPost(event) {
     event.preventDefault();
     if (!state.user) return openAuth("login");
     const body = $("#appComposeBody").value.trim();
-    if (!body && !state.media) return setStatus("#appComposeStatus", "Ajoute un message ou un média.", "error");
+    if (!body && !state.media.length) return setStatus("#appComposeStatus", "Ajoute un message ou un média.", "error");
     const submit = $("#appComposeSubmit");
     submit.disabled = true;
     setStatus("#appComposeStatus", "Publication en cours...");
     try {
-      const data = await api({ action: "create-post", body, mediaUrl: state.media?.url || "", mediaType: state.media?.type || "", mediaPublicId: state.media?.publicId || "" });
+      const data = await api({ action: "create-post", body, media: state.media });
       state.posts = data.posts || state.posts;
       setUser(data.user || state.user);
       $("#appComposeForm").reset();
-      state.media = null;
+      state.media = [];
       renderUploadPreview();
       $("#appComposeCount").textContent = "0 / 700";
       closeSheets();
@@ -1740,7 +1757,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=28", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=29", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1768,7 +1785,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=28", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=29", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1842,7 +1859,17 @@
     $("#appSearchClose").addEventListener("click", () => { $("#appSearch").hidden = true; state.search = ""; $("#appSearchInput").value = ""; renderFeed(); });
     $("#appSearchInput").addEventListener("input", (event) => { state.search = event.target.value; renderFeed(); });
     $("#appMediaInput").addEventListener("change", async (event) => {
-      try { await uploadMedia(event.target.files[0]); } catch (error) { showToast(error.message, "error"); }
+      const files = [...event.target.files];
+      const available = 4 - state.media.length;
+      if (available <= 0) {
+        showToast("Maximum 4 médias par post.", "error");
+        event.target.value = "";
+        return;
+      }
+      if (files.length > available) showToast(`Seulement ${available} média${available > 1 ? "s" : ""} ajouté${available > 1 ? "s" : ""}.`, "error");
+      for (const file of files.slice(0, available)) {
+        try { await uploadMedia(file); } catch (error) { showToast(error.message, "error"); }
+      }
       event.target.value = "";
     });
     $("#appComposeBody").addEventListener("input", (event) => {
@@ -1936,8 +1963,8 @@
       }
       const editProfile = event.target.closest("#appProfileEditButton");
       if (editProfile) return openProfileEditor();
-      const removeMedia = event.target.closest("#appRemoveMedia");
-      if (removeMedia) { state.media = null; renderUploadPreview(); return; }
+      const removeMedia = event.target.closest("[data-remove-media]");
+      if (removeMedia) { state.media.splice(Number(removeMedia.dataset.removeMedia), 1); renderUploadPreview(); return; }
       const action = event.target.closest("[data-action]");
       if (action) return performAction(action);
       const comments = event.target.closest("[data-scroll-comments]");

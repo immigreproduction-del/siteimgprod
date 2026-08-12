@@ -70,7 +70,22 @@ const radio = (await loadModule("functions/api/radio-queue.js")).namespace;
 const scoreboard = (await loadModule("functions/api/scoreboard.js")).namespace;
 const cloudinary = (await loadModule("functions/api/cloudinary-signature.js")).namespace;
 const cloudinaryConfig = (await loadModule("functions/api/cloudinary-config.js")).namespace;
+const community = (await loadModule("functions/api/community.js")).namespace;
 const push = (await loadModule("functions/api/push.js")).namespace;
+
+const galleryItems = community.normalizeMediaItems([
+  { url: "https://res.cloudinary.com/demo/image/upload/one.webp", type: "image", publicId: "one" },
+  { url: "https://res.cloudinary.com/demo/video/upload/two.mp4", type: "video", publicId: "two" },
+]);
+assert.equal(galleryItems.length, 2);
+assert.equal(community.normalizeMediaItems([
+  { url: "https://evil.example/image.webp", type: "image", publicId: "bad" },
+]).length, 0, "A gallery must reject media outside Cloudinary");
+assert.equal(community.normalizeMediaItems(Array.from({ length: 6 }, (_, index) => ({
+  url: `https://res.cloudinary.com/demo/image/upload/${index}.webp`, type: "image", publicId: String(index),
+}))).length, 4, "A gallery must be capped at four media items");
+assert.equal(community.storedMediaItems(JSON.stringify(galleryItems), "gallery", "").length, 2);
+assert.equal(community.storedMediaItems("https://res.cloudinary.com/demo/image/upload/legacy.webp", "image", "legacy").length, 1);
 
 assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://evil.example" } }))?.status, 403);
 assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://immigreprod.pages.dev" } })), null);

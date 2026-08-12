@@ -43,6 +43,28 @@ function normalizeMediaUrl(value) {
   }
 }
 
+export function normalizeMediaItems(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 4).map((item) => {
+    const url = normalizeMediaUrl(item?.url);
+    const type = ["image", "video", "audio"].includes(item?.type) ? item.type : "";
+    const publicId = String(item?.publicId || "").trim().slice(0, 220);
+    return url && type ? { url, type, publicId } : null;
+  }).filter(Boolean);
+}
+
+export function storedMediaItems(mediaUrl, mediaType, mediaPublicId) {
+  if (mediaType === "gallery") {
+    try {
+      return normalizeMediaItems(JSON.parse(mediaUrl || "[]"));
+    } catch {
+      return [];
+    }
+  }
+  const url = normalizeMediaUrl(mediaUrl);
+  return url ? [{ url, type: ["image", "video", "audio"].includes(mediaType) ? mediaType : "image", publicId: mediaPublicId || "" }] : [];
+}
+
 function normalizePostBody(value) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, 700);
 }
@@ -575,6 +597,8 @@ async function socialFeed(db, viewerId = "") {
   };
 
   return rows.map((row) => {
+    const originalMedia = storedMediaItems(row.original_media_url, row.original_media_type, row.original_media_public_id);
+    const postMedia = storedMediaItems(row.media_url, row.media_type, row.media_public_id);
     const original = row.original_id ? {
       id: row.original_id,
       authorId: row.original_user_id,
@@ -586,6 +610,7 @@ async function socialFeed(db, viewerId = "") {
       mediaUrl: row.original_media_url || "",
       mediaType: row.original_media_type || "",
       mediaPublicId: row.original_media_public_id || "",
+      media: originalMedia,
       sharedTrackId: row.original_shared_track_id || "",
       createdAt: row.original_created_at,
       poll: pollPayload(row.original_id, row.original_poll_question, row.original_poll_options_json),
@@ -611,6 +636,7 @@ async function socialFeed(db, viewerId = "") {
       mediaUrl: row.media_url || "",
       mediaType: row.media_type || "",
       mediaPublicId: row.media_public_id || "",
+      media: postMedia,
       sharedTrackId: row.shared_track_id || "",
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -1317,9 +1343,15 @@ export async function onRequestPost({ request, env }) {
     const limited = await rateLimit(request, env, { scope: "community-create-post", limit: 12, windowSeconds: 60, subject: user.id });
     if (limited) return limited;
     const postBody = normalizePostBody(body.body);
-    const mediaUrl = normalizeMediaUrl(body.mediaUrl);
-    const mediaType = ["image", "video", "audio"].includes(body.mediaType) ? body.mediaType : "";
-    const mediaPublicId = String(body.mediaPublicId || "").trim().slice(0, 220);
+    const legacyMedia = normalizeMediaUrl(body.mediaUrl)
+      ? [{ url: normalizeMediaUrl(body.mediaUrl), type: ["image", "video", "audio"].includes(body.mediaType) ? body.mediaType : "image", publicId: String(body.mediaPublicId || "").trim().slice(0, 220) }]
+      : [];
+    const mediaItems = Array.isArray(body.media) ? normalizeMediaItems(body.media) : legacyMedia;
+    if (Array.isArray(body.media) && body.media.length > 4) return json({ error: "Maximum 4 médias par post." }, 400);
+    if (Array.isArray(body.media) && mediaItems.length !== body.media.length) return json({ error: "Un média du post est invalide." }, 400);
+    const mediaUrl = mediaItems.length > 1 ? JSON.stringify(mediaItems) : mediaItems[0]?.url || "";
+    const mediaType = mediaItems.length > 1 ? "gallery" : mediaItems[0]?.type || "";
+    const mediaPublicId = mediaItems.length > 1 ? JSON.stringify(mediaItems.map((item) => item.publicId)) : mediaItems[0]?.publicId || "";
     const sharedTrackId = String(body.sharedTrackId || "").trim().slice(0, 220);
     const rawPoll = body.poll && typeof body.poll === "object" ? body.poll : null;
     const pollQuestion = normalizePostBody(rawPoll?.question || "").slice(0, 160);
@@ -1329,9 +1361,6 @@ export async function onRequestPost({ request, env }) {
     const hasPoll = pollQuestion && pollOptions.length >= 2;
     if (!postBody && !mediaUrl && !sharedTrackId && !hasPoll) {
       return json({ error: "Ajoute un message, un média ou un titre à partager." }, 400);
-    }
-    if (mediaUrl && !/cloudinary\.com/i.test(mediaUrl)) {
-      return json({ error: "Les médias doivent être hébergés sur Cloudinary." }, 400);
     }
     try {
       const now = new Date().toISOString();
