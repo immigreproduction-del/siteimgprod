@@ -206,6 +206,10 @@
   async function setCalendarReminders(enabled, { requestPush = false } = {}) {
     if (!state.user) return requestLogin();
     const previous = Boolean(state.calendarReminders?.enabled);
+    // Ferme immédiatement la pop-up : la demande de permission navigateur peut être lente.
+    state.calendarReminders = { enabled, asked: true };
+    renderCalendarReminderControls();
+    closeCalendarReminderPrompt();
     try {
       if (enabled && requestPush) {
         const pushEnabled = await window.ImmigrePush?.ensureEnabled?.();
@@ -214,10 +218,9 @@
       await api("", { action: "set-calendar-reminders", enabled });
       state.calendarReminders = { enabled, asked: true };
       renderCalendarReminderControls();
-      closeCalendarReminderPrompt();
       showToast(enabled ? "Rappels du Kalendar activés." : "Rappels du Kalendar désactivés.");
     } catch (error) {
-      state.calendarReminders = { enabled: previous, asked: Boolean(state.calendarReminders?.asked) };
+      state.calendarReminders = { enabled: previous, asked: true };
       renderCalendarReminderControls();
       showToast(error.message, "error");
     }
