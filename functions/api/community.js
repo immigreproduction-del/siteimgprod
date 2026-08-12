@@ -1097,7 +1097,7 @@ export async function onRequestPost({ request, env }) {
 
   if (action === "subscribe-push") {
     if (!pushConfigured(env)) {
-      return json({ error: "Les notifications push ne sont pas encore configurÃ©es sur le site." }, 503);
+      return json({ error: "Les notifications push ne sont pas encore configurées sur le site." }, 503);
     }
     const subscription = body.subscription && typeof body.subscription === "object" ? body.subscription : {};
     const endpoint = String(subscription.endpoint || "").trim().slice(0, 2048);
@@ -1124,7 +1124,7 @@ export async function onRequestPost({ request, env }) {
       return json({ ok: true, subscribed: true });
     } catch (error) {
       if (/community_push_subscriptions|no such table/i.test(String(error?.message || error))) {
-        return json({ error: "La table des notifications push n'est pas encore configurÃ©e. ExÃ©cute community-push.sql dans D1.", setupRequired: true }, 503);
+        return json({ error: "La table des notifications push n'est pas encore configurée. Exécute community-push.sql dans D1.", setupRequired: true }, 503);
       }
       throw error;
     }
@@ -1208,7 +1208,7 @@ export async function onRequestPost({ request, env }) {
     const commentId = String(body.commentId || "").trim().slice(0, 100);
     const reaction = String(body.reaction || "").trim();
     if (!["keur", "ouinouin"].includes(reaction)) {
-      return json({ error: "RÃ©action invalide." }, 400);
+      return json({ error: "Réaction invalide." }, 400);
     }
     try {
       await ensureCommentReactionSchema(db);
@@ -1245,7 +1245,7 @@ export async function onRequestPost({ request, env }) {
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
       if (/community_comment_reactions|community_post_comments|community_notifications|no such table/i.test(String(error?.message || error))) {
-        return json({ error: "Les rÃ©actions de commentaires D1 ne sont pas encore configurÃ©es.", setupRequired: true }, 503);
+        return json({ error: "Les réactions de commentaires D1 ne sont pas encore configurées.", setupRequired: true }, 503);
       }
       throw error;
     }
