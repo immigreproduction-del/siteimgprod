@@ -28,9 +28,9 @@
   <body>
     <div class="social-app" id="socialApp">
       <header class="app-header">
-        <button class="app-brand" type="button" data-app-view="home" aria-label="Accueil Immigré App">
+        <button class="app-brand" type="button" id="appVersionShortcut" aria-label="Voir la version et l'historique des mises à jour">
           <img src="/assets/logos/immigre-production-logo.png" alt="" />
-          <span><strong>Immigré App</strong><small>Tout l'univers Immigré Prod</small></span>
+          <span><strong>Immigré App</strong><small id="appHeaderVersion">Version 1.2.6</small></span>
         </button>
         <div class="app-header-actions">
           <button class="app-icon-button app-push-button" type="button" id="appPushToggle" hidden aria-label="Activer les notifications" title="Notifications">&#128276;</button>
@@ -433,7 +433,7 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=27" defer></script>
+    <script src="/social-app.js?v=28" defer></script>
     <script src="/social-hub.js?v=23" defer></script>
   </body>
 </html>

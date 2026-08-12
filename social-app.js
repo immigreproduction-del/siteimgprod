@@ -346,7 +346,13 @@
   async function updateAppVersionUi() {
     const versionElement = $("#appCurrentVersion");
     const platformElement = $("#appVersionPlatform");
+    const headerElement = $("#appHeaderVersion");
     if (!versionElement || !platformElement) return;
+
+    const setVersion = (version) => {
+      versionElement.textContent = version;
+      if (headerElement) headerElement.textContent = `Version ${version}`;
+    };
 
     if (platform.isNativeApp && platform.isAndroid) {
       platformElement.textContent = "Android · APK installée";
@@ -354,21 +360,33 @@
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        versionElement.textContent = versionName || "1.2.6";
+        setVersion(versionName || "1.2.6");
       } catch {
-        versionElement.textContent = "1.2.6";
+        setVersion("1.2.6");
       }
       return;
     }
 
     if (platform.isIos) {
       platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
-      versionElement.textContent = "1.2.6";
+      setVersion("1.2.6");
       return;
     }
 
     platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
-    versionElement.textContent = "1.2.6";
+    setVersion("1.2.6");
+  }
+
+  function openVersionHistory() {
+    setView("settings");
+    const history = $(".app-version-history");
+    if (history) history.open = true;
+    window.setTimeout(() => {
+      $(".app-settings-version-card")?.scrollIntoView({
+        behavior: state.reducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    }, 80);
   }
 
   async function clearImageCache() {
@@ -1713,7 +1731,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=26", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=27", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1741,7 +1759,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=26", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=27", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -1806,6 +1824,7 @@
       event.target.value = "";
     });
     $("#appComposeButton").addEventListener("click", openCompose);
+    $("#appVersionShortcut")?.addEventListener("click", openVersionHistory);
     $("#appAuthForm").addEventListener("submit", submitAuth);
     $("#appComposeForm").addEventListener("submit", submitPost);
     $("#appAuthSwitch").addEventListener("click", () => openAuth(state.authMode === "login" ? "register" : "login"));
