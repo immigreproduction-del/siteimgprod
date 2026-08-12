@@ -150,7 +150,7 @@ assert.equal(response.status, 200);
 const signature = await response.json();
 assert.match(signature.signature, /^[a-f0-9]{40}$/);
 assert.equal(signature.cloudName, "social-images");
-assert.equal(signature.format, "webp");
+assert.equal(signature.format, "jpg");
 assert.equal(signature.transformation, "c_limit,h_2048,w_2048,q_auto:good");
 assert.equal(signature.backup, "false");
 

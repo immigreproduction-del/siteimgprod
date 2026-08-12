@@ -30,7 +30,7 @@ function incomingOptimization(mediaKind) {
     };
   }
   return {
-    format: "webp",
+    format: "jpg",
     transformation: "c_limit,h_2048,w_2048,q_auto:good",
   };
 }
