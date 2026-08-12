@@ -1069,7 +1069,7 @@ export async function onRequestPost({ request, env }) {
         throw error;
       }
     };
-    const [playlists, playlistTracks, posts, comments, reactions, bookmarks, dailyVotes, listeningEvents] = await Promise.all([
+    const [playlists, playlistTracks, posts, comments, reactions, bookmarks, dailyVotes, listeningEvents, calendarEvents, ideas, ideaVotes, blindtestScores] = await Promise.all([
       readRows("SELECT id, name, cover_url, featured, created_at, updated_at FROM community_playlists WHERE owner_id = ? ORDER BY updated_at DESC", user.id),
       readRows("SELECT t.playlist_id, t.track_id, t.position FROM community_playlist_tracks t JOIN community_playlists p ON p.id = t.playlist_id WHERE p.owner_id = ? ORDER BY t.playlist_id, t.position", user.id),
       readRows("SELECT id, body, media_url, media_type, shared_track_id, created_at, updated_at, repost_of FROM community_posts WHERE user_id = ? ORDER BY created_at DESC", user.id),
@@ -1078,6 +1078,10 @@ export async function onRequestPost({ request, env }) {
       readRows("SELECT post_id, created_at FROM community_post_bookmarks WHERE user_id = ?", user.id),
       readRows("SELECT vote_day, choice, created_at FROM community_daily_votes WHERE user_id = ? ORDER BY vote_day DESC", user.id),
       readRows("SELECT track_id, played_at FROM community_listening_events WHERE user_id = ? ORDER BY played_at DESC", user.id),
+      readRows("SELECT id, title, description, event_date, event_time, category, repeats_yearly, created_at FROM community_calendar_events WHERE user_id = ? ORDER BY event_date DESC", user.id),
+      readRows("SELECT id, title, description, status, created_at, updated_at FROM community_ideas WHERE user_id = ? ORDER BY created_at DESC", user.id),
+      readRows("SELECT idea_id, created_at FROM community_idea_votes WHERE user_id = ?", user.id),
+      readRows("SELECT best_score, best_time_ms, games_played, total_score, updated_at FROM community_blindtest_scores WHERE user_id = ?", user.id),
     ]);
     return json({
       exportedAt: new Date().toISOString(),
@@ -1089,6 +1093,7 @@ export async function onRequestPost({ request, env }) {
       bookmarks,
       dailyVotes,
       listeningEvents,
+      communitySuite: { calendarEvents, ideas, ideaVotes, blindtestScores },
     });
   }
 
@@ -1105,6 +1110,10 @@ export async function onRequestPost({ request, env }) {
     await optionalDelete("DELETE FROM community_push_subscriptions WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_daily_votes WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_listening_events WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_idea_votes WHERE user_id = ? OR idea_id IN (SELECT id FROM community_ideas WHERE user_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_ideas WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_calendar_events WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_blindtest_scores WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_poll_votes WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_post_reactions WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_post_bookmarks WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);

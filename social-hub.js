@@ -61,8 +61,11 @@
     { id: "albums", label: "Albums", description: "À écouter", view: "music", target: "albums", icon: "albums", glyph: "▣" },
     { id: "store", label: "Store", description: "Merch fictif", view: "store", icon: "store", glyph: "◇" },
     { id: "members", label: "Kommu", description: "Les membres", view: "members", icon: "members", glyph: "" },
+    { id: "calendar", label: "Kalendar", description: "Dates de la kommu", view: "calendar", icon: "calendar", glyph: "17" },
+    { id: "blindtest", label: "Kafblindtest", description: "Teste tes oreilles", view: "blindtest", icon: "blindtest", glyph: "?" },
+    { id: "ideas", label: "Kafidées", description: "Propose et vote", view: "ideas", icon: "ideas", glyph: "✦" },
   ];
-  const defaultHomeLayout = ["music", "social", "radio", "clips", "albums", "store", "members"];
+  const defaultHomeLayout = ["music", "social", "radio", "clips", "albums", "store", "members", "calendar", "blindtest", "ideas"];
 
   const state = {
     tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
@@ -1182,6 +1185,6 @@
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
   }
 
-  window.ImmigreHub = { handlesView: (view) => ["home", "music", "radio", "clips", "store", "cart", "contact"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists()]); showToast("Immigré App actualisée."); }, onViewChange };
+  window.ImmigreHub = { handlesView: (view) => ["home", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, pause: pausePlayback };
   init();
 })();

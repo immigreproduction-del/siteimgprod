@@ -1,0 +1,463 @@
+(() => {
+  "use strict";
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const API = "/api/community-suite";
+  const fallbackArtwork = "/assets/logos/immigre-production-logo-poster.png";
+  const categoryMeta = {
+    birthday: { label: "Anniversaire", icon: "🎂" },
+    stream: { label: "Stream", icon: "◉" },
+    release: { label: "Sortie", icon: "♫" },
+    other: { label: "Autre", icon: "✦" },
+    event: { label: "Événement", icon: "◆" },
+  };
+  const state = {
+    user: null,
+    calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    selectedDate: localDateKey(new Date()),
+    events: [],
+    ideas: [],
+    ideaSort: "top",
+    tracks: [],
+    scores: [],
+    blind: {
+      active: false,
+      answered: false,
+      sound: true,
+      round: 0,
+      score: 0,
+      startedAt: 0,
+      current: null,
+      options: [],
+      timer: null,
+      deadline: 0,
+      pool: [],
+    },
+  };
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
+  }
+
+  function localDateKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function monthKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function parseDateKey(value) {
+    const [year, month, day] = String(value).split("-").map(Number);
+    return new Date(year, month - 1, day, 12);
+  }
+
+  function formatDay(value) {
+    const date = parseDateKey(value);
+    return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(date);
+  }
+
+  function formatShortDate(value) {
+    return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(parseDateKey(value));
+  }
+
+  function formatDuration(milliseconds) {
+    const seconds = Math.max(0, Math.round(Number(milliseconds || 0) / 1000));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
+  function showToast(message, tone = "") {
+    const toast = $("#appToast");
+    if (!toast) return;
+    toast.textContent = message;
+    toast.dataset.tone = tone;
+    toast.hidden = false;
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => { toast.hidden = true; }, 3000);
+  }
+
+  function requestLogin() {
+    const login = $("[data-open-auth='login']");
+    if (login) login.click();
+    else showToast("Konnecte-toi pour participer.", "error");
+  }
+
+  async function api(query = "", body = null) {
+    const response = await fetch(`${API}${query}`, {
+      method: body ? "POST" : "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if (!response.ok) throw new Error(data.error || "Une erreur est survenue.");
+    return data;
+  }
+
+  function avatarMarkup(item) {
+    if (item.avatarUrl) return `<img src="${escapeHtml(item.avatarUrl)}" alt="" loading="lazy" decoding="async" />`;
+    return `<span>${escapeHtml((item.displayName || item.author || item.username || "K").slice(0, 1).toUpperCase())}</span>`;
+  }
+
+  async function loadCalendar() {
+    const container = $("#hubCalendarEvents");
+    if (container) container.innerHTML = `<p class="app-loading">Chargement...</p>`;
+    try {
+      const data = await api(`?view=calendar&month=${encodeURIComponent(monthKey(state.calendarMonth))}`);
+      state.user = data.user || null;
+      state.events = data.events || [];
+      const selectedMonth = state.selectedDate.slice(0, 7);
+      if (selectedMonth !== monthKey(state.calendarMonth)) state.selectedDate = `${monthKey(state.calendarMonth)}-01`;
+      renderCalendar();
+    } catch (error) {
+      if (container) container.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message)}</p>`;
+    }
+  }
+
+  function renderCalendar() {
+    const year = state.calendarMonth.getFullYear();
+    const month = state.calendarMonth.getMonth();
+    $("#hubCalendarMonth").textContent = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(state.calendarMonth);
+    const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+    const days = new Date(year, month + 1, 0).getDate();
+    const previousDays = new Date(year, month, 0).getDate();
+    const today = localDateKey(new Date());
+    const cells = [];
+    for (let index = 0; index < 42; index += 1) {
+      const dayNumber = index - firstOffset + 1;
+      let cellDate;
+      let outside = false;
+      let label = dayNumber;
+      if (dayNumber < 1) {
+        cellDate = new Date(year, month - 1, previousDays + dayNumber);
+        label = previousDays + dayNumber;
+        outside = true;
+      } else if (dayNumber > days) {
+        cellDate = new Date(year, month + 1, dayNumber - days);
+        label = dayNumber - days;
+        outside = true;
+      } else cellDate = new Date(year, month, dayNumber);
+      const key = localDateKey(cellDate);
+      const dayEvents = state.events.filter((event) => event.date === key);
+      cells.push(`<button type="button" class="${outside ? "is-outside " : ""}${key === today ? "is-today " : ""}${key === state.selectedDate ? "is-selected" : ""}" data-calendar-date="${key}" aria-label="${escapeHtml(formatDay(key))}, ${dayEvents.length} événement${dayEvents.length > 1 ? "s" : ""}"><span>${label}</span>${dayEvents.length ? `<i>${dayEvents.slice(0, 3).map((event) => `<b data-category="${escapeHtml(event.category)}"></b>`).join("")}</i>` : ""}</button>`);
+    }
+    $("#hubCalendarGrid").innerHTML = cells.join("");
+    $("#hubCalendarSelectedTitle").textContent = formatDay(state.selectedDate);
+    renderCalendarEvents();
+  }
+
+  function renderCalendarEvents() {
+    const events = state.events.filter((event) => event.date === state.selectedDate);
+    const container = $("#hubCalendarEvents");
+    if (!events.length) {
+      container.innerHTML = `<div class="hub-calendar-empty"><span>○</span><strong>Rien de prévu</strong><small>Une belle journée pour ajouter un événement.</small></div>`;
+      return;
+    }
+    container.innerHTML = events.map((event) => {
+      const meta = categoryMeta[event.category] || categoryMeta.event;
+      return `<article class="hub-calendar-event" data-category="${escapeHtml(event.category)}"><span class="hub-calendar-event-icon">${meta.icon}</span><div><small>${escapeHtml(meta.label)}${event.time ? ` · ${escapeHtml(event.time)}` : ""}${event.repeatsYearly ? " · Chaque année" : ""}</small><strong>${escapeHtml(event.title)}</strong>${event.description ? `<p>${escapeHtml(event.description)}</p>` : ""}<em>Ajouté par @${escapeHtml(event.author)}</em></div>${event.canDelete ? `<button type="button" data-delete-event="${escapeHtml(event.id)}" aria-label="Supprimer">×</button>` : ""}</article>`;
+    }).join("");
+  }
+
+  function openCalendarForm() {
+    if (!state.user) return requestLogin();
+    const form = $("#hubCalendarForm");
+    form.hidden = false;
+    form.elements.date.value = state.selectedDate;
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function submitCalendar(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = $(".hub-community-form-status", form);
+    const button = $("button[type='submit']", form);
+    button.disabled = true;
+    status.textContent = "Ajout en cours...";
+    try {
+      await api("", {
+        action: "create-event",
+        title: form.elements.title.value,
+        description: form.elements.description.value,
+        date: form.elements.date.value,
+        time: form.elements.time.value,
+        category: form.elements.category.value,
+        repeatsYearly: form.elements.repeatsYearly.checked,
+      });
+      const addedDate = form.elements.date.value;
+      form.reset();
+      form.hidden = true;
+      state.calendarMonth = new Date(`${addedDate.slice(0, 7)}-01T12:00:00`);
+      state.selectedDate = addedDate;
+      await loadCalendar();
+      showToast("Date ajoutée au Kalendar.");
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+
+  async function loadIdeas() {
+    const list = $("#hubIdeasList");
+    list.innerHTML = `<p class="app-loading">Chargement des Kafidées...</p>`;
+    try {
+      const data = await api(`?view=ideas&sort=${state.ideaSort}`);
+      state.user = data.user || null;
+      state.ideas = data.ideas || [];
+      renderIdeas();
+    } catch (error) { list.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message)}</p>`; }
+  }
+
+  function renderIdeas() {
+    const list = $("#hubIdeasList");
+    if (!state.ideas.length) {
+      list.innerHTML = `<div class="hub-ideas-empty"><span>✦</span><strong>La boîte attend sa première Kafidée</strong><small>Quelqu'un doit bien lancer le prochain délire.</small></div>`;
+      return;
+    }
+    list.innerHTML = state.ideas.map((idea, index) => `<article class="hub-idea-card ${idea.viewerVoted ? "is-voted" : ""}">
+      <button class="hub-idea-vote" type="button" data-vote-idea="${escapeHtml(idea.id)}" aria-pressed="${idea.viewerVoted}"><span>▲</span><strong>${idea.votes}</strong><small>vote${idea.votes > 1 ? "s" : ""}</small></button>
+      <div class="hub-idea-content"><div class="hub-idea-meta"><span class="hub-suite-avatar">${avatarMarkup(idea)}</span><span><strong>${escapeHtml(idea.displayName)}</strong><small>@${escapeHtml(idea.author)} · ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(idea.createdAt)))}</small></span>${state.ideaSort === "top" && index === 0 ? `<b>TOP KAFIDÉE</b>` : ""}</div><h2>${escapeHtml(idea.title)}</h2>${idea.description ? `<p>${escapeHtml(idea.description)}</p>` : ""}</div>
+      ${idea.canDelete ? `<button class="hub-idea-delete" type="button" data-delete-idea="${escapeHtml(idea.id)}" aria-label="Supprimer l'idée">×</button>` : ""}
+    </article>`).join("");
+  }
+
+  function openIdeaForm() {
+    if (!state.user) return requestLogin();
+    const form = $("#hubIdeaForm");
+    form.hidden = false;
+    form.elements.title.focus();
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function submitIdea(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = $(".hub-community-form-status", form);
+    const button = $("button[type='submit']", form);
+    button.disabled = true;
+    status.textContent = "Publication...";
+    try {
+      await api("", { action: "create-idea", title: form.elements.title.value, description: form.elements.description.value });
+      form.reset(); form.hidden = true; await loadIdeas(); showToast("Kafidée publiée.");
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+
+  async function loadBlindtestData() {
+    const start = $("#hubBlindtestStart");
+    if (!state.blind.active) { start.disabled = true; start.textContent = "Préparation des titres..."; }
+    try {
+      const [scores, catalog] = await Promise.all([
+        api("?view=blindtest-scores"),
+        state.tracks.length ? Promise.resolve({ tracks: state.tracks }) : fetch("/api/tracks", { cache: "no-store" }).then((response) => response.json()),
+      ]);
+      state.user = scores.user || null;
+      state.scores = scores.scores || [];
+      state.tracks = (catalog.tracks || []).filter((track) => track.streamUrl && track.title);
+      renderBlindtestLeaderboard();
+      if (!state.blind.active) {
+        start.disabled = state.tracks.length < 4;
+        start.textContent = state.tracks.length >= 4 ? "Lancer le Kafblindtest" : "Catalogue indisponible";
+      }
+    } catch (error) {
+      $("#hubBlindtestLeaderboard").innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message)}</p>`;
+      if (!state.blind.active) { start.disabled = true; start.textContent = "Catalogue indisponible"; }
+    }
+  }
+
+  function renderBlindtestLeaderboard() {
+    const list = $("#hubBlindtestLeaderboard");
+    if (!state.scores.length) {
+      list.innerHTML = `<div class="hub-blindtest-empty"><span>?</span><strong>Aucun Kafchampion</strong><small>Le premier score t'attend.</small></div>`;
+      return;
+    }
+    list.innerHTML = state.scores.slice(0, 10).map((score) => `<article class="${score.userId === state.user?.id ? "is-me" : ""}"><b>${score.rank}</b><span class="hub-suite-avatar">${avatarMarkup(score)}</span><div><strong>${escapeHtml(score.displayName)}</strong><small>${score.gamesPlayed} partie${score.gamesPlayed > 1 ? "s" : ""}</small></div><em>${score.bestScore}<small>/10</small></em></article>`).join("");
+  }
+
+  function shuffled(items) {
+    const result = [...items];
+    for (let index = result.length - 1; index > 0; index -= 1) {
+      const target = Math.floor(Math.random() * (index + 1));
+      [result[index], result[target]] = [result[target], result[index]];
+    }
+    return result;
+  }
+
+  function uniqueTracks(tracks) {
+    const titles = new Set();
+    return tracks.filter((track) => {
+      const key = String(track.title).trim().toLocaleLowerCase("fr");
+      if (!key || titles.has(key)) return false;
+      titles.add(key); return true;
+    });
+  }
+
+  async function startBlindtest() {
+    if (state.tracks.length < 4) return showToast("Les titres sont encore en préparation.", "error");
+    window.ImmigreHub?.pause?.();
+    state.blind.active = true;
+    state.blind.answered = false;
+    state.blind.round = 0;
+    state.blind.score = 0;
+    state.blind.startedAt = Date.now();
+    state.blind.pool = shuffled(uniqueTracks(state.tracks)).slice(0, 10);
+    $("#hubBlindtestStart").hidden = true;
+    $("#hubBlindtestGame").classList.add("is-playing");
+    nextBlindtestRound();
+  }
+
+  function nextBlindtestRound() {
+    if (!state.blind.active) return;
+    if (state.blind.round >= state.blind.pool.length) return finishBlindtest();
+    state.blind.answered = false;
+    state.blind.current = state.blind.pool[state.blind.round];
+    const decoys = shuffled(state.tracks.filter((track) => track.id !== state.blind.current.id && track.title !== state.blind.current.title)).slice(0, 3);
+    state.blind.options = shuffled([state.blind.current, ...decoys]);
+    state.blind.round += 1;
+    $("#hubBlindtestRound").textContent = `Manche ${state.blind.round} / ${state.blind.pool.length}`;
+    $("#hubBlindtestScore").textContent = `${state.blind.score} point${state.blind.score > 1 ? "s" : ""}`;
+    $("#hubBlindtestPrompt").textContent = "Quel est ce titre ?";
+    $("#hubBlindtestFeedback").textContent = "Écoute bien, tu as 10 secondes.";
+    $("#hubBlindtestArtwork").src = state.blind.current.artwork || fallbackArtwork;
+    $("#hubBlindtestGame").classList.remove("is-revealed", "is-correct", "is-wrong");
+    $("#hubBlindtestOptions").innerHTML = state.blind.options.map((track, index) => `<button type="button" data-blind-answer="${escapeHtml(track.id)}"><span>${String.fromCharCode(65 + index)}</span><strong>${escapeHtml(track.title)}</strong></button>`).join("");
+    playBlindtestAudio(state.blind.current);
+    startBlindtestTimer();
+  }
+
+  function playBlindtestAudio(track) {
+    const audio = $("#hubBlindtestAudio");
+    audio.pause();
+    audio.src = new URL(track.streamUrl, location.href).href;
+    audio.muted = !state.blind.sound;
+    audio.volume = .78;
+    audio.load();
+    audio.play().catch(() => showToast("Appuie sur une réponse puis relance le Kafblindtest.", "error"));
+  }
+
+  function startBlindtestTimer() {
+    clearInterval(state.blind.timer);
+    state.blind.deadline = performance.now() + 10_000;
+    const update = () => {
+      const remaining = Math.max(0, state.blind.deadline - performance.now());
+      $("#hubBlindtestTimer").style.width = `${remaining / 100}%`;
+      if (remaining <= 0) answerBlindtest("");
+    };
+    update();
+    state.blind.timer = setInterval(update, 80);
+  }
+
+  function answerBlindtest(trackId) {
+    if (!state.blind.active || state.blind.answered) return;
+    state.blind.answered = true;
+    clearInterval(state.blind.timer);
+    $("#hubBlindtestAudio").pause();
+    const correct = trackId === state.blind.current.id;
+    if (correct) state.blind.score += 1;
+    $("#hubBlindtestScore").textContent = `${state.blind.score} point${state.blind.score > 1 ? "s" : ""}`;
+    $("#hubBlindtestGame").classList.add("is-revealed", correct ? "is-correct" : "is-wrong");
+    $("#hubBlindtestPrompt").textContent = state.blind.current.title;
+    $("#hubBlindtestFeedback").textContent = correct ? "Bonne réponse !" : "Raté. Voilà le titre qu'il fallait trouver.";
+    $$('[data-blind-answer]', $("#hubBlindtestOptions")).forEach((button) => {
+      button.disabled = true;
+      if (button.dataset.blindAnswer === state.blind.current.id) button.classList.add("is-answer");
+      else if (button.dataset.blindAnswer === trackId) button.classList.add("is-wrong-answer");
+    });
+    setTimeout(nextBlindtestRound, 1500);
+  }
+
+  async function finishBlindtest() {
+    clearInterval(state.blind.timer);
+    $("#hubBlindtestAudio").pause();
+    state.blind.active = false;
+    $("#hubBlindtestGame").classList.remove("is-playing");
+    $("#hubBlindtestGame").classList.add("is-revealed");
+    $("#hubBlindtestRound").textContent = "Partie terminée";
+    $("#hubBlindtestPrompt").textContent = `${state.blind.score} / ${state.blind.pool.length}`;
+    $("#hubBlindtestFeedback").textContent = state.blind.score >= 8 ? "Kafmaster. Tes oreilles sont officiellement homologuées." : state.blind.score >= 5 ? "Pas mal du tout. Encore une partie ?" : "Il va falloir réviser le catalogue Immigré Prod.";
+    $("#hubBlindtestOptions").innerHTML = "";
+    const start = $("#hubBlindtestStart");
+    start.hidden = false;
+    start.textContent = "Rejouer";
+    if (!state.user) {
+      showToast("Konnecte-toi pour enregistrer ton score.");
+      return;
+    }
+    try {
+      const data = await api("", { action: "submit-blindtest-score", score: state.blind.score, timeMs: Date.now() - state.blind.startedAt });
+      state.scores = data.scores || state.scores;
+      renderBlindtestLeaderboard();
+      showToast("Score enregistré dans le classement.");
+    } catch (error) { showToast(error.message, "error"); }
+  }
+
+  function stopBlindtest(reset = false) {
+    clearInterval(state.blind.timer);
+    $("#hubBlindtestAudio")?.pause();
+    if (reset) state.blind.active = false;
+  }
+
+  function bindEvents() {
+    $("#hubCalendarAdd")?.addEventListener("click", openCalendarForm);
+    $("#hubCalendarCancel")?.addEventListener("click", () => { $("#hubCalendarForm").hidden = true; });
+    $("#hubCalendarForm")?.addEventListener("submit", submitCalendar);
+    $("#hubCalendarPrevious")?.addEventListener("click", () => { state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() - 1, 1); state.selectedDate = `${monthKey(state.calendarMonth)}-01`; loadCalendar(); });
+    $("#hubCalendarNext")?.addEventListener("click", () => { state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + 1, 1); state.selectedDate = `${monthKey(state.calendarMonth)}-01`; loadCalendar(); });
+    $("#hubCalendarGrid")?.addEventListener("click", (event) => { const day = event.target.closest("[data-calendar-date]"); if (!day) return; const key = day.dataset.calendarDate; if (key.slice(0, 7) !== monthKey(state.calendarMonth)) { state.calendarMonth = new Date(`${key.slice(0, 7)}-01T12:00:00`); state.selectedDate = key; loadCalendar(); } else { state.selectedDate = key; renderCalendar(); } });
+    $("#hubCalendarEvents")?.addEventListener("click", async (event) => { const button = event.target.closest("[data-delete-event]"); if (!button || !confirm("Supprimer cet événement ?")) return; try { await api("", { action: "delete-event", id: button.dataset.deleteEvent }); await loadCalendar(); showToast("Événement supprimé."); } catch (error) { showToast(error.message, "error"); } });
+
+    $("#hubIdeaAdd")?.addEventListener("click", openIdeaForm);
+    $("#hubIdeaCancel")?.addEventListener("click", () => { $("#hubIdeaForm").hidden = true; });
+    $("#hubIdeaForm")?.addEventListener("submit", submitIdea);
+    $("#hubIdeasRefresh")?.addEventListener("click", loadIdeas);
+    $$('[data-hub-idea-sort]').forEach((button) => button.addEventListener("click", () => { state.ideaSort = button.dataset.hubIdeaSort; $$('[data-hub-idea-sort]').forEach((item) => item.classList.toggle("is-active", item === button)); loadIdeas(); }));
+    $("#hubIdeasList")?.addEventListener("click", async (event) => {
+      const vote = event.target.closest("[data-vote-idea]");
+      if (vote) {
+        if (!state.user) return requestLogin();
+        const idea = state.ideas.find((item) => item.id === vote.dataset.voteIdea);
+        if (!idea) return;
+        idea.viewerVoted = !idea.viewerVoted; idea.votes += idea.viewerVoted ? 1 : -1; renderIdeas();
+        try { await api("", { action: "toggle-idea-vote", id: idea.id }); if (state.ideaSort === "top") await loadIdeas(); }
+        catch (error) { idea.viewerVoted = !idea.viewerVoted; idea.votes += idea.viewerVoted ? 1 : -1; renderIdeas(); showToast(error.message, "error"); }
+        return;
+      }
+      const remove = event.target.closest("[data-delete-idea]");
+      if (remove && confirm("Supprimer cette Kafidée ?")) {
+        try { await api("", { action: "delete-idea", id: remove.dataset.deleteIdea }); await loadIdeas(); showToast("Kafidée supprimée."); }
+        catch (error) { showToast(error.message, "error"); }
+      }
+    });
+
+    $("#hubBlindtestStart")?.addEventListener("click", startBlindtest);
+    $("#hubBlindtestOptions")?.addEventListener("click", (event) => { const answer = event.target.closest("[data-blind-answer]"); if (answer) answerBlindtest(answer.dataset.blindAnswer); });
+    $("#hubBlindtestSound")?.addEventListener("click", (event) => { state.blind.sound = !state.blind.sound; event.currentTarget.setAttribute("aria-pressed", state.blind.sound); event.currentTarget.textContent = state.blind.sound ? "♪" : "×"; $("#hubBlindtestAudio").muted = !state.blind.sound; });
+    window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; const view = document.body.dataset.appScreen; if (view === "calendar") loadCalendar(); if (view === "ideas") loadIdeas(); if (view === "blindtest") loadBlindtestData(); });
+    window.addEventListener("immigre:viewchange", (event) => {
+      const view = event.detail?.view;
+      if (view !== "blindtest") stopBlindtest(true);
+      if (view === "calendar") loadCalendar();
+      if (view === "ideas") loadIdeas();
+      if (view === "blindtest") loadBlindtestData();
+    });
+  }
+
+  function init() {
+    if (!$("#hubCalendarView")) return;
+    bindEvents();
+  }
+
+  init();
+  window.ImmigreCommunitySuite = {
+    refresh(view = document.body.dataset.appScreen) {
+      if (view === "calendar") return loadCalendar();
+      if (view === "ideas") return loadIdeas();
+      if (view === "blindtest") return loadBlindtestData();
+      return Promise.resolve();
+    },
+  };
+})();

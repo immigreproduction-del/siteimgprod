@@ -368,21 +368,21 @@
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        setVersion(versionName || "1.2.6");
+        setVersion("1.2.7");
       } catch {
-        setVersion("1.2.6");
+        setVersion("1.2.7");
       }
       return;
     }
 
     if (platform.isIos) {
       platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
-      setVersion("1.2.6");
+      setVersion("1.2.7");
       return;
     }
 
     platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
-    setVersion("1.2.6");
+    setVersion("1.2.7");
   }
 
   function openVersionHistory() {
@@ -1765,7 +1765,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=30", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=31", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -1793,7 +1793,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=30", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=31", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

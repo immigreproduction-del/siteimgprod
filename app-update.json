@@ -5,12 +5,12 @@
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.6.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.6.apk",
   "message": "Correctif de sécurité 1.2.6 : connexions HTTPS strictes, sauvegardes sensibles désactivées et mises à jour limitées au domaine officiel.",
-  "contentVersion": "2026.08.12.1",
-  "contentTitle": "Sécurité renforcée",
-  "contentMessage": "Les comptes, uploads, notifications et mises à jour de l’application sont désormais mieux protégés.",
+  "contentVersion": "2026.08.12.2",
+  "contentTitle": "La kommu passe au niveau supérieur",
+  "contentMessage": "Le K kom Kalendar, le Kafblindtest et les Boîtes à Kafidées arrivent dans Immigré App.",
   "contentNotes": [
-    "Protection contre les tentatives de connexion et les abus d’API.",
-    "Uploads médias signés et limités aux membres connectés.",
-    "Mise à jour Android acceptée uniquement depuis immigreprod.pages.dev."
+    "Un calendrier partagé pour les événements et anniversaires.",
+    "Un blind-test de 10 manches avec classement en ligne.",
+    "Une boîte à idées communautaire avec votes instantanés."
   ]
 }
