@@ -194,12 +194,13 @@ body.hub-has-player .app-main { padding-bottom: 154px; }
 .hub-blindtest-game h2 { min-height: 31px; margin: 16px 0 4px; font-size: 1.24rem; }
 .hub-blindtest-game > p { min-height: 34px; margin: 0; color: var(--app-muted); font-size: .7rem; line-height: 1.45; }
 .hub-blindtest-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; width: min(560px,100%); min-height: 114px; margin-top: 14px; }
+.hub-blindtest-options:empty { display: none; min-height: 0; margin-top: 0; }
 .hub-blindtest-options button { display: grid; grid-template-columns: 28px minmax(0,1fr); align-items: center; gap: 8px; min-height: 52px; padding: 8px; border: 1px solid var(--app-line); border-radius: 8px; background: var(--app-bg); color: var(--app-text); text-align: left; cursor: pointer; }
 .hub-blindtest-options button > span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--app-surface); color: var(--app-orange); font-size: .64rem; font-weight: 950; }
 .hub-blindtest-options button strong { overflow: hidden; font-size: .68rem; line-height: 1.2; text-overflow: ellipsis; }
 .hub-blindtest-options button.is-answer { border-color: #3ecf8e; background: color-mix(in srgb, #3ecf8e 13%, var(--app-bg)); }
 .hub-blindtest-options button.is-wrong-answer { border-color: #ef5350; opacity: .65; }
-.hub-blindtest-start { min-width: 210px; margin-top: auto; }
+.hub-blindtest-start { min-width: 210px; margin: 18px auto 0; }
 
 body.hub-blindtest-immersive { overflow: hidden !important; overscroll-behavior: none; touch-action: none; }
 body.hub-blindtest-immersive > .social-app,

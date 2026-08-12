@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v50";
+const CACHE_NAME = "immigre-social-v51";
 const CACHE_PREFIX = "immigre-social-";
 const APP_SHELL = [
   "/social-app/",
