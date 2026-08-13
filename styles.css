@@ -7805,6 +7805,23 @@ html.is-ios .global-player-queue {
   overflow-wrap: anywhere;
 }
 
+.social-post-youtube {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 12px 55px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #080808;
+}
+
+.social-post-youtube iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+
 .social-post-media {
   overflow: hidden;
   margin: 12px 0 12px 55px;
@@ -9072,6 +9089,7 @@ body[data-page="social"] .social-post-delete:hover {
 }
 
 body[data-page="social"] .social-post-body,
+body[data-page="social"] .social-post-youtube,
 body[data-page="social"] .social-post-media,
 body[data-page="social"] .social-shared-track,
 body[data-page="social"] .social-poll,
@@ -9632,6 +9650,7 @@ body[data-page="social"] .social-empty-state {
   }
 
   body[data-page="social"] .social-post-body,
+  body[data-page="social"] .social-post-youtube,
   body[data-page="social"] .social-post-media,
   body[data-page="social"] .social-shared-track,
   body[data-page="social"] .social-poll,

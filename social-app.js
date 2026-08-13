@@ -210,6 +210,28 @@
     ).replace(/\n/g, "<br />");
   }
 
+  function youtubeVideoIdFromUrl(rawUrl) {
+    const cleaned = String(rawUrl || "").replace(/[),.;!?]+$/g, "");
+    try {
+      const url = new URL(cleaned);
+      const host = url.hostname.toLowerCase().replace(/^www\./, "");
+      if (host === "youtu.be") return (url.pathname.slice(1).match(/^[A-Za-z0-9_-]{6,}/) || [""])[0];
+      if (!["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)) return "";
+      if (url.pathname === "/watch") return (url.searchParams.get("v") || "").match(/^[A-Za-z0-9_-]{6,}/)?.[0] || "";
+      return (url.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{6,})/) || ["", ""])[1];
+    } catch {
+      return "";
+    }
+  }
+
+  function youtubeEmbedsMarkup(text) {
+    const matches = String(text || "").match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s<]+/gi) || [];
+    const ids = [...new Set(matches.map(youtubeVideoIdFromUrl).filter(Boolean))].slice(0, 2);
+    return ids.length
+      ? `<div class="app-post-youtube" data-youtube-count="${ids.length}">${ids.map((id) => `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?playsinline=1&rel=0" title="Vidéo YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`).join("")}</div>`
+      : "";
+  }
+
   async function api(body = null, query = "") {
     const response = await fetch(`/api/community${query}`, {
       method: body ? "POST" : "GET",
@@ -854,6 +876,7 @@
         ${post.isRepost ? `<div class="app-embedded-post">` : ""}
         ${post.pinned ? `<div class="app-pinned-label">📌 Épinglé sur le profil</div>` : ""}
         ${source.body ? `<div class="app-post-body">${formatText(source.body)}</div>` : ""}
+        ${youtubeEmbedsMarkup(source.body)}
         ${media}
         ${pollMarkup}
         ${post.isRepost ? `</div>` : ""}

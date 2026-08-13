@@ -170,7 +170,7 @@ assert.equal(richMediaSignature.provider, "rich-media");
 assert.equal(richMediaSignature.uploadPreset, "immigre_social2");
 assert.equal(richMediaSignature.format, "mp4");
 assert.match(richMediaSignature.transformation, /vc_h264:main/);
-assert.match(richMediaSignature.transformation, /audio_\(value_160k\)/);
+assert.match(richMediaSignature.transformation, /ac_aac/);
 
 response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {

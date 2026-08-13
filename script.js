@@ -1699,6 +1699,28 @@ function socialBodyMarkup(text) {
   return escaped.replace(/(^|[\s])@([\p{L}\p{N}_.-]{3,24})/gu, (match, prefix, username) => `${prefix}<button class="social-mention-link" type="button" data-social-mention-profile="${escapeHtml(username)}">@${escapeHtml(username)}</button>`);
 }
 
+function socialYoutubeVideoId(rawUrl) {
+  const cleaned = String(rawUrl || "").replace(/[),.;!?]+$/g, "");
+  try {
+    const url = new URL(cleaned);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "youtu.be") return (url.pathname.slice(1).match(/^[A-Za-z0-9_-]{6,}/) || [""])[0];
+    if (!["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)) return "";
+    if (url.pathname === "/watch") return (url.searchParams.get("v") || "").match(/^[A-Za-z0-9_-]{6,}/)?.[0] || "";
+    return (url.pathname.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{6,})/) || ["", ""])[1];
+  } catch {
+    return "";
+  }
+}
+
+function socialYoutubeMarkup(text) {
+  const matches = String(text || "").match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s<]+/gi) || [];
+  const ids = [...new Set(matches.map(socialYoutubeVideoId).filter(Boolean))].slice(0, 2);
+  return ids.length
+    ? `<div class="social-post-youtube" data-youtube-count="${ids.length}">${ids.map((id) => `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?playsinline=1&rel=0" title="Vidéo YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`).join("")}</div>`
+    : "";
+}
+
 function clearSocialMentionProfileHide() {
   if (socialMentionProfileHideTimer) {
     window.clearTimeout(socialMentionProfileHideTimer);
@@ -2102,6 +2124,7 @@ function socialPostMarkup(post) {
         ${ownPost ? `<button class="icon-button social-post-delete" type="button" data-social-delete="${escapeHtml(post.id)}" aria-label="Supprimer le post" title="Supprimer">×</button>` : ""}
       </div>
       ${source.body ? `<p class="social-post-body">${socialBodyMarkup(source.body)}</p>` : ""}
+      ${socialYoutubeMarkup(source.body)}
       ${post.pinned ? `<p class="social-pinned-label">📌 Épinglé sur le profil</p>` : ""}
       ${socialMediaMarkup(source)}
       ${socialSharedTrackMarkup(source.sharedTrackId)}

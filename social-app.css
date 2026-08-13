@@ -793,6 +793,23 @@ textarea:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.app-post-youtube {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 13px 54px;
+  overflow: hidden;
+  border: 1px solid var(--app-line);
+  border-radius: 14px;
+  background: #000;
+}
+
+.app-post-youtube iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+
 .app-mention {
   padding: 0 2px;
   border: 0;
@@ -2456,6 +2473,7 @@ html.app-reduced-motion *::after {
   .app-view-heading { padding-right: 14px; padding-left: 14px; }
   .app-post { padding-right: 14px; padding-left: 14px; }
   .app-post-body,
+  .app-post-youtube,
   .app-post-media,
   .app-post-actions,
   .app-comments,
