@@ -63,7 +63,8 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Timestamp Cloudinary invalide." }, 400);
   }
   if (body.folder && body.folder !== "immigre-social") return json({ error: "Dossier Cloudinary invalide." }, 400);
-  if (body.upload_preset && body.upload_preset !== uploadPreset) return json({ error: "Preset Cloudinary invalide." }, 400);
+  // Le preset est résolu côté serveur. Le navigateur ne peut pas imposer un
+  // preset d'un autre cloud, ce qui évite les erreurs sur les médias riches.
 
   const optimization = incomingOptimization(mediaKind);
   const uploadParams = {
@@ -72,7 +73,6 @@ export async function onRequestPost({ request, env }) {
     format: optimization.format,
     timestamp,
     transformation: optimization.transformation,
-    upload_preset: uploadPreset,
   };
   const params = Object.entries(uploadParams)
     .map(([key, value]) => [key, String(value)])

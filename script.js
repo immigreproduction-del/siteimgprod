@@ -2644,7 +2644,7 @@ async function loadSocialCloudinarySignature(config, provider = "image", mediaKi
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset, provider, media_kind: mediaKind }),
+    body: JSON.stringify({ timestamp, folder: "immigre-social", provider, media_kind: mediaKind }),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.signature || !data.apiKey) throw new Error(data.error || "Signature Cloudinary indisponible.");
@@ -2706,7 +2706,7 @@ function uploadSocialMediaFile(file) {
     return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("upload_preset", signed.uploadPreset);
+    if (signed.uploadPreset) formData.append("upload_preset", signed.uploadPreset);
     formData.append("folder", signed.folder);
     formData.append("api_key", signed.apiKey);
     formData.append("timestamp", String(signed.timestamp));

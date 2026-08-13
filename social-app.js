@@ -1328,13 +1328,13 @@
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset, provider, media_kind: mediaKind }),
+      body: JSON.stringify({ timestamp, folder: "immigre-social", provider, media_kind: mediaKind }),
     });
     const signed = await signatureResponse.json().catch(() => ({}));
     if (!signatureResponse.ok || !signed.signature || !signed.apiKey) throw new Error(signed.error || "Signature Cloudinary indisponible.");
     const form = new FormData();
     form.append("file", file);
-    form.append("upload_preset", signed.uploadPreset);
+    if (signed.uploadPreset) form.append("upload_preset", signed.uploadPreset);
     form.append("folder", signed.folder);
     form.append("api_key", signed.apiKey);
     form.append("timestamp", String(signed.timestamp));
