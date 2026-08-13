@@ -1334,7 +1334,6 @@
     if (!signatureResponse.ok || !signed.signature || !signed.apiKey) throw new Error(signed.error || "Signature Cloudinary indisponible.");
     const form = new FormData();
     form.append("file", file);
-    if (signed.uploadPreset) form.append("upload_preset", signed.uploadPreset);
     form.append("folder", signed.folder);
     form.append("api_key", signed.apiKey);
     form.append("timestamp", String(signed.timestamp));

@@ -2706,7 +2706,6 @@ function uploadSocialMediaFile(file) {
     return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append("file", file);
-    if (signed.uploadPreset) formData.append("upload_preset", signed.uploadPreset);
     formData.append("folder", signed.folder);
     formData.append("api_key", signed.apiKey);
     formData.append("timestamp", String(signed.timestamp));
