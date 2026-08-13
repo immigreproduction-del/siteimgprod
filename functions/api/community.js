@@ -66,7 +66,13 @@ export function storedMediaItems(mediaUrl, mediaType, mediaPublicId) {
 }
 
 function normalizePostBody(value) {
-  return String(value || "").trim().replace(/\s+/g, " ").slice(0, 700);
+  return String(value || "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .join("\n")
+    .trim()
+    .slice(0, 700);
 }
 
 function pseudoKey(value) {
