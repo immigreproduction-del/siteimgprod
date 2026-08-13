@@ -2637,14 +2637,14 @@ async function loadSocialCloudinaryConfig() {
   return data;
 }
 
-async function loadSocialCloudinarySignature(config, provider = "image") {
+async function loadSocialCloudinarySignature(config, provider = "image", mediaKind = "image") {
   if (!config?.configured || !config?.signed) throw new Error("L'upload sécurisé Cloudinary n'est pas configuré.");
   const timestamp = Math.floor(Date.now() / 1000);
   const response = await fetch("/api/cloudinary-signature", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset, provider }),
+    body: JSON.stringify({ timestamp, folder: "immigre-social", upload_preset: config.uploadPreset, provider, media_kind: mediaKind }),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.signature || !data.apiKey) throw new Error(data.error || "Signature Cloudinary indisponible.");
@@ -2701,7 +2701,8 @@ function uploadSocialMediaFile(file) {
 
   loadSocialCloudinaryConfig().then(async (configRoot) => {
     const config = configRoot.providers?.[provider] || configRoot;
-    const signed = await loadSocialCloudinarySignature(config, provider);
+    const mediaKind = isAudio ? "audio" : file.type.startsWith("video/") ? "video" : "image";
+    const signed = await loadSocialCloudinarySignature(config, provider, mediaKind);
     return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -2709,6 +2710,9 @@ function uploadSocialMediaFile(file) {
     formData.append("folder", signed.folder);
     formData.append("api_key", signed.apiKey);
     formData.append("timestamp", String(signed.timestamp));
+    formData.append("backup", signed.backup);
+    formData.append("format", signed.format);
+    formData.append("transformation", signed.transformation);
     formData.append("signature", signed.signature);
     const request = new XMLHttpRequest();
     request.open("POST", `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`);
