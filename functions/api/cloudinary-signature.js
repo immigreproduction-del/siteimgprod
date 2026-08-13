@@ -26,7 +26,9 @@ function incomingOptimization(mediaKind) {
   if (mediaKind === "video") {
     return {
       format: "mp4",
-      transformation: "c_limit,h_1280,w_1280,vc_h264:main,br_av:video(value_2500k);audio_(value_160k),ac_aac,af_44100",
+      // Keep the incoming transformation in Cloudinary's portable syntax.
+      // Complex bitrate expressions are rejected by some upload API versions.
+      transformation: "c_limit,h_1280,w_1280,vc_h264:main,audio_(value_160k),ac_aac,af_44100",
     };
   }
   return {
