@@ -1935,19 +1935,39 @@ function handleSocialMentionKeydown(event) {
   }
 }
 
+function socialMediaItems(post) {
+  if (Array.isArray(post?.media)) {
+    return post.media.slice(0, 4).filter((item) => item?.url && item?.type);
+  }
+  if (post?.mediaType === "gallery") {
+    try {
+      const items = JSON.parse(post.mediaUrl || "[]");
+      return Array.isArray(items) ? items.slice(0, 4).filter((item) => item?.url && item?.type) : [];
+    } catch {
+      return [];
+    }
+  }
+  return post?.mediaUrl ? [{ url: post.mediaUrl, type: post.mediaType || "image" }] : [];
+}
+
 function socialMediaMarkup(post) {
-  if (!post?.mediaUrl) {
-    return "";
-  }
-  const mediaUrl = escapeHtml(post.mediaType === "video" ? compatibleCloudinaryVideoUrl(post.mediaUrl) : post.mediaUrl);
-  if (post.mediaType === "video") {
-    const poster = videoPosterUrl(post.mediaUrl);
-    return `<div class="social-post-media"><video src="${mediaUrl}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls preload="metadata" playsinline webkit-playsinline></video></div>`;
-  }
-  if (post.mediaType === "audio") {
-    return `<div class="social-post-media social-post-audio"><audio src="${mediaUrl}" controls preload="metadata"></audio></div>`;
-  }
-  return `<div class="social-post-media"><img src="${mediaUrl}" alt="Média partagé par ${escapeHtml(post.displayName || post.author)}" loading="lazy" /></div>`;
+  const items = socialMediaItems(post);
+  if (!items.length) return "";
+  const author = escapeHtml(post.displayName || post.author);
+  const mediaMarkup = items.map((item) => {
+    const source = String(item.url || "");
+    if (item.type === "video") {
+      const videoUrl = compatibleCloudinaryVideoUrl(source);
+      const poster = videoPosterUrl(source);
+      return `<video src="${escapeHtml(videoUrl)}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls preload="metadata" playsinline webkit-playsinline></video>`;
+    }
+    if (item.type === "audio") {
+      return `<audio src="${escapeHtml(source)}" controls preload="metadata"></audio>`;
+    }
+    return `<img src="${escapeHtml(source)}" alt="Média publié par ${author}" loading="lazy" decoding="async" />`;
+  }).join("");
+  const galleryClass = items.length > 1 ? " social-post-gallery" : "";
+  return `<div class="social-post-media${galleryClass}" data-media-count="${items.length}">${mediaMarkup}</div>`;
 }
 
 function socialSharedTrackMarkup(trackId) {
