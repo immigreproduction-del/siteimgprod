@@ -981,7 +981,7 @@
     };
     window.setTimeout(show, 1300);
     $("#hubBlindtestInviteLater")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); });
-    $("#hubBlindtestInviteStart")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); onViewChange("blindtest"); });
+    $("#hubBlindtestInviteStart")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); socialView("blindtest"); });
   }
 
   function bindSwipe() {
