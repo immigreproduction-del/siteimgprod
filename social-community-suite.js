@@ -497,6 +497,7 @@
 
   async function startBlindtest() {
     if (state.tracks.length < 4) return showToast("Les titres sont encore en préparation.", "error");
+    localStorage.setItem("immigre-kafblindtest-played", "1");
     // La demande part dans le geste utilisateur, sans retarder le premier audio.
     enterBlindtestImmersive();
     window.ImmigreHub?.pause?.();

@@ -25,11 +25,13 @@ const fallbackProducts = [
 ];
 
 const clips = [
-  { title: "L'armée est en marche", tag: "Clip 01", creator: "Montage officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4" },
-  { title: "Le médecin Sky James", tag: "Clip 02", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4" },
-  { title: "Sup_NoNo Outrun", tag: "Clip 03", creator: "Feat Kavinsky", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4" },
-  { title: "Sky James en folie", tag: "Clip 04", creator: "mr_skyfalltv", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
-  { title: "Une bière de pression", tag: "Clip 05", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
+  { title: "OUGA x REVIVE V2", tag: "Clip 01", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1786977116/OUGA_x_REVIVE_V2_CLIP_OFFICIEL__1_npmqux.mp4" },
+  { title: "No Al Marj No Party (Official Lyrics)", tag: "Clip 02", creator: "Official Lyrics Video", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/v1786465204/Immigr%C3%A9_Prod_-_No_Al_Marj_No_Party_Official_Lyric_Video__1_dcbti0.mp4" },
+  { title: "L'armée est en marche", tag: "Clip 03", creator: "Montage officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4" },
+  { title: "Le médecin Sky James", tag: "Clip 04", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4" },
+  { title: "Sup_NoNo Outrun", tag: "Clip 05", creator: "Feat Kavinsky", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4" },
+  { title: "Sky James en folie", tag: "Clip 06", creator: "mr_skyfalltv", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
+  { title: "Une bière de pression", tag: "Clip 07", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
 ];
 const directOnlyClipIds = new Set([
   "larmee-est-en-marche_ju4a7i",
