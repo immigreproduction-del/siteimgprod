@@ -50,6 +50,7 @@
     { title: "Une bière de pression", tag: "KLIP 07", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
   ];
   const directOnlyClipIds = new Set([
+    "dcbti0",
     "larmee-est-en-marche_ju4a7i",
     "skyjamesenfolie_nev0pg",
     "bieredepression_aepzvx",
@@ -103,7 +104,7 @@
     catch { return ""; }
   }
   function compatibleVideoUrl(url) { return String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/"); }
-  function videoPosterUrl(url) { return compatibleVideoUrl(url).replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto").replace(/\.mp4(?:\?.*)?$/i, ".jpg"); }
+  function videoPosterUrl(url) { const value = String(url || ""); return [...directOnlyClipIds].some((id) => value.includes(id)) ? "" : compatibleVideoUrl(value).replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto").replace(/\.mp4(?:\?.*)?$/i, ".jpg"); }
   function clipFallbackUrl(url) {
     const value = String(url || "");
     return [...directOnlyClipIds].some((id) => value.includes(id)) ? "" : compatibleVideoUrl(value);

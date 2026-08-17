@@ -598,6 +598,7 @@ function isCompactClipViewport() {
 }
 
 const directOnlyClipIds = new Set([
+  "dcbti0",
   "larmee-est-en-marche_ju4a7i",
   "skyjamesenfolie_nev0pg",
   "bieredepression_aepzvx",
@@ -629,6 +630,7 @@ function compatibleCloudinaryVideoUrl(src, transformation = "f_mp4,vc_h264,ac_aa
 function videoPosterUrl(src) {
   const value = String(src || "");
   if (!value.includes("/video/upload/")) return "";
+  if (requiresOriginalClipSource(value)) return "";
   const transformed = value.replace("/video/upload/", "/video/upload/so_0,f_jpg,q_auto/");
   return transformed.replace(/\.(mp4|webm|mov|m4v)(\?.*)?$/i, ".jpg$2");
 }

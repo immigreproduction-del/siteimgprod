@@ -34,6 +34,7 @@ const clips = [
   { title: "Une bière de pression", tag: "Clip 07", creator: "Clip officiel", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
 ];
 const directOnlyClipIds = new Set([
+  "dcbti0",
   "larmee-est-en-marche_ju4a7i",
   "skyjamesenfolie_nev0pg",
   "bieredepression_aepzvx",
@@ -69,7 +70,7 @@ const formatDate = (value) => new Intl.DateTimeFormat("fr-FR", { day: "2-digit",
 const formatPrice = (value) => String(value || "0,00 EUR");
 const trackPlayerUrl = (url) => `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ff6843&auto_play=true&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false`;
 const compatibleVideoUrl = (url) => String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/");
-const clipPosterUrl = (url) => compatibleVideoUrl(url).replace(".mp4", ".jpg").replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto");
+const clipPosterUrl = (url) => [...directOnlyClipIds].some((id) => String(url).includes(id)) ? "" : compatibleVideoUrl(url).replace(".mp4", ".jpg").replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto");
 const clipFallbackUrl = (url) => {
   const value = String(url || "");
   return [...directOnlyClipIds].some((id) => value.includes(id)) ? "" : compatibleVideoUrl(value);
