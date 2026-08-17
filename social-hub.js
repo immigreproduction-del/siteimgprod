@@ -973,12 +973,12 @@
   function maybeInviteBlindtest() {
     const invite = $("#hubBlindtestInvite");
     if (!invite) return;
-    const show = (played) => {
-      if (played || localStorage.getItem("immigre-kafblindtest-played") === "1" || document.visibilityState !== "visible" || state.activeView !== "home") return;
+    const show = () => {
+      if (document.visibilityState !== "visible" || state.activeView !== "home") return;
       invite.hidden = false;
       document.body.classList.add("hub-blindtest-invite-open");
     };
-    window.addEventListener("immigre:blindtest-status", (event) => show(Boolean(event.detail?.played)));
+    window.setTimeout(show, 1300);
     $("#hubBlindtestInviteLater")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); });
     $("#hubBlindtestInviteStart")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); onViewChange("blindtest"); });
   }
