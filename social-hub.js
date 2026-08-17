@@ -975,13 +975,14 @@
     const invite = $("#hubBlindtestInvite");
     if (!invite) return;
     const show = () => {
-      if (document.visibilityState !== "visible" || state.activeView !== "home") return;
+      if (localStorage.getItem("immigre-kafblindtest-invite-seen") === "1" || document.visibilityState !== "visible" || state.activeView !== "home") return;
+      localStorage.setItem("immigre-kafblindtest-invite-seen", "1");
       invite.hidden = false;
       document.body.classList.add("hub-blindtest-invite-open");
     };
     window.setTimeout(show, 1300);
-    $("#hubBlindtestInviteLater")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); });
-    $("#hubBlindtestInviteStart")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); socialView("blindtest"); });
+    $("#hubBlindtestInviteLater")?.addEventListener("click", () => { localStorage.setItem("immigre-kafblindtest-invite-seen", "1"); invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); });
+    $("#hubBlindtestInviteStart")?.addEventListener("click", () => { localStorage.setItem("immigre-kafblindtest-invite-seen", "1"); invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); socialView("blindtest"); });
   }
 
   function bindSwipe() {
