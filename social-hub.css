@@ -4,15 +4,6 @@
   --hub-violet: #a988ff;
 }
 
-.hub-blindtest-invite { position: fixed; z-index: 120; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(7,8,10,.78); backdrop-filter: blur(18px); }
-.hub-blindtest-invite[hidden] { display: none; }
-.hub-blindtest-invite-card { width: min(440px,100%); padding: 30px 24px 24px; border: 1px solid var(--app-line); border-radius: 22px; background: linear-gradient(145deg,var(--app-surface),#17191e); color: var(--app-text); text-align: center; box-shadow: 0 30px 90px rgba(0,0,0,.5); }
-.hub-blindtest-invite-mark { display: grid; width: 62px; height: 62px; place-items: center; margin: 0 auto 14px; border-radius: 50%; background: var(--app-orange); color: #17100d; font-size: 2rem; font-weight: 950; }
-.hub-blindtest-invite-card small { color: var(--app-orange); font-weight: 900; letter-spacing: .12em; }
-.hub-blindtest-invite-card h2 { margin: 10px 0; font-size: clamp(1.4rem,5vw,2rem); }
-.hub-blindtest-invite-card p { margin: 0 auto 20px; color: var(--app-muted); line-height: 1.55; }
-.hub-blindtest-invite-card > div { display: grid; gap: 8px; }
-.hub-blindtest-invite-later { border: 0; background: transparent; color: var(--app-muted); cursor: pointer; }
 
 body[data-app-screen="feed"] .app-floating-compose { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
 body:not([data-app-screen="feed"]) .app-floating-compose { opacity: 0; pointer-events: none; transform: translateY(12px) scale(.88); }

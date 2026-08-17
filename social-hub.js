@@ -971,25 +971,6 @@
     syncMiniPlayerVisibility();
   }
 
-  function maybeInviteBlindtest() {
-    const invite = $("#hubBlindtestInvite");
-    if (!invite) return;
-    const inviteSeen = () => localStorage.getItem("immigre-kafblindtest-invite-seen") === "1" || document.cookie.split("; ").includes("immigre_kafblindtest_invite_seen=1");
-    const rememberInviteSeen = () => {
-      try { localStorage.setItem("immigre-kafblindtest-invite-seen", "1"); } catch {}
-      document.cookie = "immigre_kafblindtest_invite_seen=1; Max-Age=31536000; Path=/; SameSite=Lax";
-    };
-    const show = () => {
-      if (inviteSeen() || document.visibilityState !== "visible" || state.activeView !== "home") return;
-      rememberInviteSeen();
-      invite.hidden = false;
-      document.body.classList.add("hub-blindtest-invite-open");
-    };
-    window.setTimeout(show, 1300);
-    $("#hubBlindtestInviteLater")?.addEventListener("click", () => { rememberInviteSeen(); invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); });
-    $("#hubBlindtestInviteStart")?.addEventListener("click", () => { rememberInviteSeen(); invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); socialView("blindtest"); });
-  }
-
   function bindSwipe() {
     const fullPlayer = $("#hubFullPlayer"); const screen = $("#hubPlayerScreen"); const art = $("#hubPlayerArt");
     let startX = 0; let startY = 0; let currentX = 0; let currentY = 0; let tracking = false; let trackingArea = ""; let dragFrame = 0;
@@ -1229,7 +1210,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); onViewChange("home"); maybeInviteBlindtest();
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); onViewChange("home");
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") checkAppUpdates();
