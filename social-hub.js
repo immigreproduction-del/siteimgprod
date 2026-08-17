@@ -974,15 +974,20 @@
   function maybeInviteBlindtest() {
     const invite = $("#hubBlindtestInvite");
     if (!invite) return;
+    const inviteSeen = () => localStorage.getItem("immigre-kafblindtest-invite-seen") === "1" || document.cookie.split("; ").includes("immigre_kafblindtest_invite_seen=1");
+    const rememberInviteSeen = () => {
+      try { localStorage.setItem("immigre-kafblindtest-invite-seen", "1"); } catch {}
+      document.cookie = "immigre_kafblindtest_invite_seen=1; Max-Age=31536000; Path=/; SameSite=Lax";
+    };
     const show = () => {
-      if (localStorage.getItem("immigre-kafblindtest-invite-seen") === "1" || document.visibilityState !== "visible" || state.activeView !== "home") return;
-      localStorage.setItem("immigre-kafblindtest-invite-seen", "1");
+      if (inviteSeen() || document.visibilityState !== "visible" || state.activeView !== "home") return;
+      rememberInviteSeen();
       invite.hidden = false;
       document.body.classList.add("hub-blindtest-invite-open");
     };
     window.setTimeout(show, 1300);
-    $("#hubBlindtestInviteLater")?.addEventListener("click", () => { localStorage.setItem("immigre-kafblindtest-invite-seen", "1"); invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); });
-    $("#hubBlindtestInviteStart")?.addEventListener("click", () => { localStorage.setItem("immigre-kafblindtest-invite-seen", "1"); invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); socialView("blindtest"); });
+    $("#hubBlindtestInviteLater")?.addEventListener("click", () => { rememberInviteSeen(); invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); });
+    $("#hubBlindtestInviteStart")?.addEventListener("click", () => { rememberInviteSeen(); invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); socialView("blindtest"); });
   }
 
   function bindSwipe() {
