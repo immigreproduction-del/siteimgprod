@@ -402,6 +402,7 @@
       ]);
       state.user = scores.user || null;
       state.scores = scores.scores || [];
+      window.dispatchEvent(new CustomEvent("immigre:blindtest-status", { detail: { played: Boolean(state.user?.id && state.scores.some((score) => score.userId === state.user.id && score.gamesPlayed > 0)) } }));
       state.tracks = (catalog.tracks || []).filter((track) => track.streamUrl && track.title);
       renderBlindtestLeaderboard();
       if (!state.blind.active) {
@@ -763,6 +764,7 @@
     if (!$("#hubCalendarView")) return;
     bindEvents();
     loadHomeEvents();
+    loadBlindtestData();
   }
 
   init();

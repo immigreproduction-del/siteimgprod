@@ -42,7 +42,7 @@
   ];
   const clips = [
     { title: "OUGA x REVIVE V2", tag: "KLIP 01", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1786977116/OUGA_x_REVIVE_V2_CLIP_OFFICIEL__1_npmqux.mp4" },
-    { title: "No Al Marj No Party (Official Lyrics)", tag: "KLIP 02", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/v1786465204/Immigr%C3%A9_Prod_-_No_Al_Marj_No_Party_Official_Lyric_Video__1_dcbti0.mp4" },
+    { title: "No Al Marj No Party (Official Lyrics)", tag: "KLIP 02", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1786465204/Immigr%C3%A9_Prod_-_No_Al_Marj_No_Party_Official_Lyric_Video__1_dcbti0.mp4" },
     { title: "L'armée est en marche", tag: "KLIP 03", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4" },
     { title: "Le médecin Sky James", tag: "KLIP 04", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4" },
     { title: "Sup_NoNo Outrun", tag: "KLIP 05", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4" },
@@ -972,12 +972,13 @@
 
   function maybeInviteBlindtest() {
     const invite = $("#hubBlindtestInvite");
-    if (!invite || localStorage.getItem("immigre-kafblindtest-played") === "1") return;
-    window.setTimeout(() => {
-      if (document.visibilityState !== "visible" || state.activeView !== "home") return;
+    if (!invite) return;
+    const show = (played) => {
+      if (played || localStorage.getItem("immigre-kafblindtest-played") === "1" || document.visibilityState !== "visible" || state.activeView !== "home") return;
       invite.hidden = false;
       document.body.classList.add("hub-blindtest-invite-open");
-    }, 1300);
+    };
+    window.addEventListener("immigre:blindtest-status", (event) => show(Boolean(event.detail?.played)));
     $("#hubBlindtestInviteLater")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); });
     $("#hubBlindtestInviteStart")?.addEventListener("click", () => { invite.hidden = true; document.body.classList.remove("hub-blindtest-invite-open"); onViewChange("blindtest"); });
   }
