@@ -1,0 +1,33 @@
+.kafpoints-balance { display:flex; align-items:center; gap:8px; min-height:38px; padding:7px 11px; border:1px solid rgba(255,104,67,.32); border-radius:10px; background:rgba(255,104,67,.08); color:inherit; cursor:pointer; }
+.kafpoints-balance[hidden] { display:none; }
+.kafpoints-balance span { display:grid; gap:1px; text-align:left; }
+.kafpoints-balance small { color:#ff6843; font-size:.52rem; font-weight:900; letter-spacing:.08em; }
+.kafpoints-balance strong { font-size:.82rem; line-height:1; }
+.kafpoints-coin { display:grid; width:24px; height:24px; place-items:center; border-radius:50%; background:#ff6843; color:#170d09; font-size:.68rem; font-weight:950; }
+.kafpoints-sheet { position:fixed; z-index:250; inset:0; display:grid; place-items:center; padding:18px; background:rgba(5,6,8,.78); backdrop-filter:blur(18px); }
+.kafpoints-sheet[hidden] { display:none; }
+.kafpoints-panel { width:min(680px,100%); max-height:min(820px,92dvh); overflow:auto; border:1px solid rgba(255,255,255,.12); border-radius:18px; background:#15171b; color:#f6f2ed; box-shadow:0 30px 90px rgba(0,0,0,.55); }
+.kafpoints-panel header { position:sticky; z-index:2; top:0; display:flex; align-items:center; justify-content:space-between; padding:18px 20px; border-bottom:1px solid rgba(255,255,255,.1); background:rgba(21,23,27,.94); backdrop-filter:blur(14px); }
+.kafpoints-panel header small { color:#ff6843; font-size:.58rem; font-weight:900; letter-spacing:.1em; }
+.kafpoints-panel h2 { margin:3px 0 0; font-size:1.35rem; }
+.kafpoints-close { display:grid; width:36px; height:36px; place-items:center; border:0; border-radius:50%; background:rgba(255,255,255,.07); color:#fff; font-size:1.35rem; cursor:pointer; }
+.kafpoints-content { display:grid; gap:18px; padding:18px 20px 24px; }
+.kafpoints-summary { display:grid; grid-template-columns:1.4fr 1fr; gap:10px; }
+.kafpoints-summary article { padding:18px; border:1px solid rgba(255,255,255,.09); border-radius:12px; background:#1b1e23; }
+.kafpoints-summary article:first-child { background:linear-gradient(135deg,#ff6843,#d84b29); color:#160d09; }
+.kafpoints-summary small { display:block; margin-bottom:5px; font-size:.62rem; font-weight:850; text-transform:uppercase; }
+.kafpoints-summary strong { font-size:clamp(1.7rem,7vw,3rem); line-height:1; }
+.kafpoints-section h3 { margin:0 0 10px; font-size:.82rem; letter-spacing:.04em; text-transform:uppercase; }
+.kafpoints-missions,.kafpoints-ranking,.kafpoints-history { display:grid; gap:7px; }
+.kafpoints-mission,.kafpoints-rank,.kafpoints-history-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:11px 12px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:#1b1e23; }
+.kafpoints-mission.is-complete { border-color:rgba(62,207,142,.35); }
+.kafpoints-mission span,.kafpoints-rank span,.kafpoints-history-item span { display:grid; gap:3px; min-width:0; }
+.kafpoints-mission small,.kafpoints-rank small,.kafpoints-history-item small { color:#959aa5; font-size:.63rem; }
+.kafpoints-mission b,.kafpoints-rank b,.kafpoints-history-item b { color:#ff6843; }
+.kafpoints-progress { height:4px; overflow:hidden; border-radius:99px; background:rgba(255,255,255,.08); }
+.kafpoints-progress i { display:block; height:100%; border-radius:inherit; background:#ff6843; }
+.kafpoints-empty { padding:18px; color:#959aa5; text-align:center; }
+@media(min-width:1481px){.site-header{grid-template-columns:auto auto auto minmax(0,1fr) auto}}
+@media(min-width:981px) and (max-width:1480px){.site-header{grid-template-columns:auto auto auto minmax(0,1fr)}.site-header .kafpoints-balance{grid-column:3;grid-row:1}.site-header .social-links{grid-column:4;grid-row:1}}
+@media(max-width:980px){.site-header{grid-template-columns:auto minmax(0,1fr) auto}.site-header .brand{grid-column:1;grid-row:1}.site-header .kafpoints-balance{grid-column:2;grid-row:1;justify-self:center}.site-header .account-nav-link{grid-column:3;grid-row:1}.site-header .main-nav{grid-column:1/-1;grid-row:2}.site-header .social-links{grid-column:1/-1;grid-row:3}}
+@media(max-width:680px){.kafpoints-balance span{display:none}.kafpoints-balance{padding:6px}.kafpoints-summary{grid-template-columns:1fr 1fr}.kafpoints-panel{max-height:100dvh;border-radius:16px 16px 0 0}.kafpoints-sheet{align-items:end;padding:0}.kafpoints-content{padding:15px 14px 22px}}

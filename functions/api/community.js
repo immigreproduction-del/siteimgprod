@@ -1,5 +1,6 @@
 import { isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendPushToUser } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { awardKafpoints } from "./_kafpoints.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -1263,6 +1264,7 @@ export async function onRequestPost({ request, env }) {
         await db.prepare("DELETE FROM community_notifications WHERE recipient_user_id = ? AND actor_user_id = ? AND type LIKE 'reaction-%' AND post_id = ?")
           .bind(post.user_id, user.id, postId).run();
         await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: `reaction-${reaction}`, postId });
+        if (post.user_id !== user.id) await awardKafpoints(db, { userId: post.user_id, action: "reaction-received", referenceKey: `${postId}:${user.id}`, points: reaction === "keur" ? 2 : 1, label: reaction === "keur" ? "Keur keur reçu" : "Ouin ouin reçu", maxAwardsPerDay: 20 }).catch(() => {});
       }
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
@@ -1310,6 +1312,7 @@ export async function onRequestPost({ request, env }) {
           commentId,
           preview: "",
         });
+        if (comment.user_id !== user.id) await awardKafpoints(db, { userId: comment.user_id, action: "reaction-received", referenceKey: `comment:${commentId}:${user.id}`, points: reaction === "keur" ? 2 : 1, label: reaction === "keur" ? "Keur keur reçu sur un commentaire" : "Ouin ouin reçu sur un commentaire", maxAwardsPerDay: 20 }).catch(() => {});
       }
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
@@ -1414,6 +1417,7 @@ export async function onRequestPost({ request, env }) {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).bind(postId, user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, hasPoll ? pollQuestion : null, hasPoll ? JSON.stringify(pollOptions) : null, now, now).run();
       await notifyMentionedUsers(db, env, { text: postBody, actorId: user.id, postId });
+      await awardKafpoints(db, { userId: user.id, action: "social-post", referenceKey: postId, points: 30, label: "Publication sur le Social", maxAwardsPerDay: 1 }).catch(() => {});
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) }, 201);
     } catch (error) {
       if (/community_post|community_notifications|poll_question|no such column|no such table/i.test(String(error?.message || error))) {
@@ -1514,6 +1518,7 @@ export async function onRequestPost({ request, env }) {
       if (parent && parent.user_id !== post.user_id) {
         await createNotification(db, env, { recipientId: parent.user_id, actorId: user.id, type: "comment-reply", postId, commentId, preview: commentBody });
       }
+      await awardKafpoints(db, { userId: user.id, action: "social-comment", referenceKey: commentId, points: 5, label: "Commentaire sur le Social", maxAwardsPerDay: 3 }).catch(() => {});
       await notifyMentionedUsers(db, env, { text: commentBody, actorId: user.id, postId, commentId });
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) });
     } catch (error) {
@@ -1627,6 +1632,7 @@ export async function onRequestPost({ request, env }) {
       await db.prepare(
         "INSERT INTO community_daily_votes (vote_day, user_id, choice, created_at) VALUES (?, ?, ?, ?)"
       ).bind(day, user.id, choice, new Date().toISOString()).run();
+      await awardKafpoints(db, { userId: user.id, action: "daily-vote", referenceKey: day, points: 5, label: "Vote du jour", maxAwardsPerDay: 1 }).catch(() => {});
       return json(await dailyVoteSummary(db, day, user.id));
     } catch (error) {
       if (/community_daily_votes|no such table/i.test(String(error?.message || error))) {
@@ -1716,6 +1722,7 @@ export async function onRequestPost({ request, env }) {
         .bind(id, user.id, name, now, now)
         .run();
     }
+    await awardKafpoints(db, { userId: user.id, action: "playlist-create", referenceKey: id, points: 20, label: "Création d’une playlist", maxAwardsPerDay: 1 }).catch(() => {});
     return json({ ok: true, playlists: await playlistRows(db, user.id, user.id) }, 201);
   }
 

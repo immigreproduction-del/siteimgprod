@@ -1,5 +1,6 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { sendPushToUser } from "./push.js";
+import { awardKafpoints } from "./_kafpoints.js";
 
 let schemaReady = false;
 
@@ -349,11 +350,13 @@ export async function onRequestPost({ request, env }) {
     const time = /^\d{2}:\d{2}$/.test(String(body.time || "")) ? String(body.time) : "";
     const category = ["birthday", "event", "stream", "release", "other"].includes(body.category) ? body.category : "event";
     if (title.length < 2 || !validDate(date)) return json({ error: "Ajoute un titre et une date valides." }, 400);
+    const eventId = crypto.randomUUID();
     await db.prepare(`INSERT INTO community_calendar_events
       (id, user_id, title, description, event_date, event_time, category, repeats_yearly, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(crypto.randomUUID(), user.id, title, description, date, time, category, body.repeatsYearly ? 1 : 0, now)
+      .bind(eventId, user.id, title, description, date, time, category, body.repeatsYearly ? 1 : 0, now)
       .run();
+    await awardKafpoints(db, { userId: user.id, action: "calendar-event", referenceKey: eventId, points: 10, label: "Événement ajouté au Kalendar", maxAwardsPerDay: 1 }).catch(() => {});
     return json({ ok: true }, 201);
   }
 
@@ -368,10 +371,12 @@ export async function onRequestPost({ request, env }) {
     const title = cleanText(body.title, 100);
     const description = cleanText(body.description, 600);
     if (title.length < 3) return json({ error: "Donne un titre un peu plus précis à ton idée." }, 400);
+    const ideaId = crypto.randomUUID();
     await db.prepare(`INSERT INTO community_ideas (id, user_id, title, description, status, created_at, updated_at)
       VALUES (?, ?, ?, ?, 'new', ?, ?)`)
-      .bind(crypto.randomUUID(), user.id, title, description, now, now)
+      .bind(ideaId, user.id, title, description, now, now)
       .run();
+    await awardKafpoints(db, { userId: user.id, action: "community-idea", referenceKey: ideaId, points: 10, label: "Kafidée proposée", maxAwardsPerDay: 1 }).catch(() => {});
     return json({ ok: true }, 201);
   }
 
@@ -418,6 +423,7 @@ export async function onRequestPost({ request, env }) {
         total_score = community_blindtest_scores.total_score + excluded.total_score,
         updated_at = excluded.updated_at
     `).bind(user.id, score, timeMs, score, now).run();
+    await awardKafpoints(db, { userId: user.id, action: "blindtest-score", referenceKey: `${Date.now()}-${crypto.randomUUID()}`, points: score, label: `Kafblindtest : ${score}/10`, maxAwardsPerDay: 5 }).catch(() => {});
     return json({ ok: true, ...(await scoresPayload(db, user)) });
   }
 

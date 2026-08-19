@@ -1675,6 +1675,7 @@ async function communityApi(body = null, query = "") {
   if (!response.ok) {
     throw new Error(data.error || "Action impossible.");
   }
+  if (body?.action) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
   return data;
 }
 

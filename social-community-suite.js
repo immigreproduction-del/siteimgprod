@@ -110,6 +110,7 @@
     let data = {};
     try { data = await response.json(); } catch {}
     if (!response.ok) throw new Error(data.error || "Une erreur est survenue.");
+    if (body?.action) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     return data;
   }
 
