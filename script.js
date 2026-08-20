@@ -1331,6 +1331,7 @@ function advanceGlobalTrack(widget, requestId = globalPlayerRequestId) {
   globalPlayerLastAdvanceAt = now;
 
   globalPlayerAdvanceRequestId = requestId;
+  recordTrackListen(activeTrack);
   updateGlobalPlayerProgress(globalPlayerDurationSeconds, globalPlayerDurationSeconds);
   if (globalPlayerRepeatEnabled) {
     widget.seekTo(0);
@@ -3972,7 +3973,6 @@ function getRadioTrackAt(index) {
 }
 
 function playRadioTrack(track) {
-  recordTrackListen(track);
   if (currentRadioTrack && currentRadioTrack.id !== track.id) {
     radioHistory = [currentRadioTrack, ...radioHistory.filter((item) => item.id !== currentRadioTrack.id)].slice(0, 4);
   }
@@ -4083,6 +4083,7 @@ function bindRadioAutoNext() {
       }
 
       radioAdvanceLocked = true;
+      recordTrackListen(currentRadioTrack);
       playNextRadioTrack();
     };
 
@@ -4882,8 +4883,6 @@ function playTrackFromButton(playButton, { restart = false } = {}) {
   if (!track) {
     return;
   }
-
-  recordTrackListen(track);
 
   // A touch can produce both pointerdown and click. While a new SoundCloud
   // request is still loading, the second event must not toggle it back off.

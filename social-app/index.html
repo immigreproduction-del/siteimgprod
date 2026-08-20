@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=27" />
-    <link rel="stylesheet" href="/social-hub.css?v=25" />
+    <link rel="stylesheet" href="/social-hub.css?v=26" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -56,7 +56,6 @@
             <header><div><small>AUJOURD'HUI</small><h2 id="hubHomeTodayTitle">À venir dans le Kalendar</h2></div><button type="button" data-app-view="calendar">Tout voir</button></header>
             <div id="hubHomeTodayList"></div>
           </section>
-          <section class="hub-live-activity" id="hubLiveActivity" hidden aria-labelledby="hubLiveActivityTitle"><header><div><small>ÇA BOUGE</small><h2 id="hubLiveActivityTitle">En direct de la kommu</h2></div><button type="button" id="hubLiveActivityRefresh" aria-label="Actualiser">↻</button></header><div id="hubLiveActivityList"></div></section>
           <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><div class="hub-home-heading-actions"><button type="button" id="hubCustomizeHome">Personnaliser</button><button type="button" data-app-view="music">Tout voir</button></div></div>
           <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>
           <div class="hub-home-grid" id="hubHomeGrid"></div>
@@ -67,6 +66,21 @@
               <button type="button" data-app-view="blindtest"><span aria-hidden="true">?</span><strong>Kafblindtest</strong><small>10 titres à reconnaître</small></button>
               <button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button>
             </div>
+          </section>
+        </section>
+
+        <section class="app-view hub-view hub-live-view" id="hubLiveView" data-app-screen="live">
+          <div class="app-view-heading hub-view-heading hub-live-heading">
+            <div><p class="app-kicker"><span class="hub-live-dot" aria-hidden="true"></span> Maintenant</p><h1>Live de la kommu</h1><small id="hubLiveUpdated">Actualisation en direct</small></div>
+            <button class="app-icon-button" type="button" id="hubLiveActivityRefresh" aria-label="Actualiser le Live" title="Actualiser">↻</button>
+          </div>
+          <section class="hub-live-members" aria-labelledby="hubLiveMembersTitle">
+            <header><div><h2 id="hubLiveMembersTitle">En ligne</h2><span id="hubLiveMemberCount">0</span></div><small>Actifs au cours des 5 dernières minutes</small></header>
+            <div id="hubLiveMembers"><p class="app-loading">Recherche des membres en ligne...</p></div>
+          </section>
+          <section class="hub-live-timeline" aria-labelledby="hubLiveTimelineTitle">
+            <header><div><h2 id="hubLiveTimelineTitle">Ça se passe maintenant</h2><span class="hub-live-pulse" aria-hidden="true"></span></div></header>
+            <div id="hubLiveActivityList"><p class="app-loading">Chargement de l'activité...</p></div>
           </section>
         </section>
 
@@ -210,15 +224,6 @@
             <button class="app-icon-button" type="button" id="appProfileRefresh" aria-label="Actualiser le profil" title="Actualiser">↻</button>
           </div>
           <div class="app-profile" id="appProfile"></div>
-          <form class="app-sheet app-profile-edit" id="appProfileEditForm" hidden>
-            <div class="app-sheet-heading"><div><p class="app-kicker">Ton profil</p><h2>Modifier</h2></div><button class="app-icon-button" type="button" id="appProfileEditClose" aria-label="Fermer">×</button></div>
-            <label>Nom affiché<input id="appProfileDisplayName" type="text" maxlength="40" required /></label>
-            <label>Bio<textarea id="appProfileBio" maxlength="240" rows="3" placeholder="Quelques mots sur toi..."></textarea></label>
-            <label class="app-media-button app-profile-avatar-input" for="appProfileAvatarInput">＋ Changer l'avatar<input id="appProfileAvatarInput" type="file" accept="image/png,image/jpeg,image/webp" /></label>
-            <div class="app-profile-edit-preview" id="appProfileEditPreview"></div>
-            <button class="app-button" type="submit" id="appProfileEditSubmit">Enregistrer</button>
-            <p class="app-form-status" id="appProfileEditStatus"></p>
-          </form>
         </section>
 
         <section class="app-view" id="appSettingsView" data-app-screen="settings">
@@ -341,7 +346,17 @@
         </div>
       </section>
 
-      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" data-app-view="calendar"><span>17</span><strong>K kom Kalendar</strong><small>Dates de la kommu</small></button><button type="button" data-app-view="blindtest"><span>?</span><strong>Kafblindtest</strong><small>Teste tes oreilles</small></button><button type="button" data-app-view="ideas"><span>✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Kommu</strong><small>Les membres</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button></div></div></section>
+      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" data-app-view="live"><span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small></button><button type="button" data-app-view="calendar"><span>17</span><strong>K kom Kalendar</strong><small>Dates de la kommu</small></button><button type="button" data-app-view="blindtest"><span>?</span><strong>Kafblindtest</strong><small>Teste tes oreilles</small></button><button type="button" data-app-view="ideas"><span>✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Kommu</strong><small>Les membres</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button></div></div></section>
+
+      <form class="app-sheet app-profile-edit" id="appProfileEditForm" hidden role="dialog" aria-modal="true" aria-labelledby="appProfileEditTitle">
+        <div class="app-sheet-heading"><div><p class="app-kicker">Ton profil</p><h2 id="appProfileEditTitle">Modifier</h2></div><button class="app-icon-button" type="button" id="appProfileEditClose" aria-label="Fermer">×</button></div>
+        <label>Nom affiché<input id="appProfileDisplayName" type="text" maxlength="40" required /></label>
+        <label>Bio<textarea id="appProfileBio" maxlength="240" rows="3" placeholder="Quelques mots sur toi..."></textarea></label>
+        <label class="app-media-button app-profile-avatar-input" for="appProfileAvatarInput">＋ Changer l'avatar<input id="appProfileAvatarInput" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+        <div class="app-profile-edit-preview" id="appProfileEditPreview"></div>
+        <button class="app-button" type="submit" id="appProfileEditSubmit">Enregistrer</button>
+        <p class="app-form-status" id="appProfileEditStatus"></p>
+      </form>
 
         <section class="hub-upgrade" id="hubUpgrade" hidden role="dialog" aria-modal="true" aria-labelledby="hubUpgradeTitle">
         <div class="hub-upgrade-card">
@@ -510,8 +525,8 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=41" defer></script>
-    <script src="/social-hub.js?v=29" defer></script>
+    <script src="/social-app.js?v=42" defer></script>
+    <script src="/social-hub.js?v=30" defer></script>
     <script src="/social-community-suite.js?v=8" defer></script>
     <script src="/kafpoints-client.js?v=4" defer></script>
   </body>

@@ -59,6 +59,7 @@
     { id: "kafpoints", label: "Kafpoints", description: "Solde, défis et boutique", view: "home", icon: "kafpoints", glyph: "K" },
     { id: "music", label: "Titres", description: "Musique", view: "music", icon: "music", glyph: "♫" },
     { id: "social", label: "Social", description: "La kommu", view: "feed", icon: "social", glyph: "◎" },
+    { id: "live", label: "Live", description: "La kommu maintenant", view: "live", icon: "live", glyph: "●" },
     { id: "radio", label: "Radio", description: "Deux stations", view: "radio", icon: "radio", glyph: "◉" },
     { id: "clips", label: "6", description: "Klips", view: "clips", icon: "clips", glyph: "▻" },
     { id: "albums", label: "Albums", description: "À écouter", view: "music", target: "albums", icon: "albums", glyph: "▣" },
@@ -68,7 +69,7 @@
     { id: "blindtest", label: "Kafblindtest", description: "Teste tes oreilles", view: "blindtest", icon: "blindtest", glyph: "?" },
     { id: "ideas", label: "Kafidées", description: "Propose et vote", view: "ideas", icon: "ideas", glyph: "✦" },
   ];
-  const defaultHomeLayout = ["kafpoints", "music", "social", "radio", "clips", "albums", "store", "members", "calendar", "blindtest", "ideas"];
+  const defaultHomeLayout = ["kafpoints", "music", "social", "live", "radio", "clips", "albums", "store", "members", "calendar", "blindtest", "ideas"];
 
   const state = {
     tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
@@ -84,13 +85,20 @@
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0,
-    recentActivity: [], activityRequest: null,
+    recentActivity: [], onlineMembers: [], activityRequest: null, liveUpdatedAt: "",
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
   function normalizeHomeLayout(value) {
     const valid = new Set(homeModuleCatalog.map((module) => module.id));
-    return [...new Set([...(Array.isArray(value) ? value : []), ...defaultHomeLayout])].filter((id) => valid.has(id));
+    const saved = Array.isArray(value) ? value : [];
+    const layout = [...new Set([...saved, ...defaultHomeLayout])].filter((id) => valid.has(id));
+    if (!saved.includes("live")) {
+      const liveIndex = layout.indexOf("live");
+      const socialIndex = layout.indexOf("social");
+      if (liveIndex >= 0 && socialIndex >= 0) layout.splice(socialIndex + 1, 0, layout.splice(liveIndex, 1)[0]);
+    }
+    return layout;
   }
   function readHomeVisibility() {
     const defaults = Object.fromEntries(homeModuleCatalog.map((module, index) => [module.id, index < 4]));
@@ -143,14 +151,27 @@
     if (entry.type === "blindtest") return `a atteint ${entry.best_score || 0}/10 au Kafblindtest`;
     return "vient de publier sur le Social";
   }
+  function relativeActivityTime(value) {
+    const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
+    if (!Number.isFinite(elapsed) || elapsed < 45_000) return "à l'instant";
+    const minutes = Math.floor(elapsed / 60_000);
+    if (minutes < 60) return `il y a ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `il y a ${hours} h`;
+    return formatDate(value);
+  }
   function renderRecentActivity() {
-    const section = $("#hubLiveActivity"), list = $("#hubLiveActivityList"); if (!section || !list) return;
-    section.hidden = !state.recentActivity.length;
-    list.innerHTML = state.recentActivity.slice(0, 8).map((entry) => `<button type="button" data-app-view="${entry.type === "listen" ? "music" : entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : "feed"}">${entry.avatarUrl ? `<img src="${escapeHtml(entry.avatarUrl)}" alt="" />` : `<i>${escapeHtml((entry.displayName || entry.username || "K").slice(0,1))}</i>`}<span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(formatDate(entry.createdAt))}</time></button>`).join("");
+    const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
+    const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
+    $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
+    members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}"><span class="hub-live-avatar">${member.avatarUrl ? `<img src="${escapeHtml(member.avatarUrl)}" alt="" />` : `<i>${escapeHtml((member.displayName || member.username || "K").slice(0,1))}</i>`}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
+    list.innerHTML = state.recentActivity.length ? state.recentActivity.map((entry) => `<button type="button" class="hub-live-entry" data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : "feed"}"><span class="hub-live-avatar">${entry.avatarUrl ? `<img src="${escapeHtml(entry.avatarUrl)}" alt="" />` : `<i>${escapeHtml((entry.displayName || entry.username || "K").slice(0,1))}</i>`}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`).join("") : `<div class="hub-live-empty"><span>·</span><strong>Le Live est calme</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
+    const updated = $("#hubLiveUpdated");
+    if (updated) updated.textContent = state.liveUpdatedAt ? `Actualisé ${relativeActivityTime(state.liveUpdatedAt)}` : "Actualisation en direct";
   }
   async function loadRecentActivity() {
     if (state.activityRequest) return state.activityRequest;
-    state.activityRequest = fetch("/api/community?view=recent-activity", { cache: "no-store", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { state.recentActivity = data.activity || []; renderRecentActivity(); }).catch(() => {}).finally(() => { state.activityRequest = null; });
+    state.activityRequest = fetch("/api/community?view=recent-activity", { cache: "no-store", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => {}).finally(() => { state.activityRequest = null; });
     return state.activityRequest;
   }
 
@@ -532,7 +553,6 @@
     state.androidDuration = Math.max(0, Number(value.duration || 0));
     state.isPlaying = Boolean(value.playing);
     state.playRequested = state.isPlaying || buffering;
-    if (state.isPlaying && (trackChanged || playingChanged)) recordCurrentListen();
     state.switching = buffering;
     $("#hubPlayerScreen").classList.toggle("is-buffering", buffering);
     setProgress(Number(value.position || 0) / 1000, Number(value.duration || 0) / 1000);
@@ -683,17 +703,12 @@
     state.shuffleHistoryIndex = state.shuffleHistory.length - 1;
   }
 
-  function recordCurrentListen() {
-    const track = state.currentTrack; if (!track?.id) return;
-    clearTimeout(recordCurrentListen.timer);
-    const token = state.token;
-    recordCurrentListen.timer = setTimeout(async () => {
-      if (token !== state.token || !state.isPlaying || state.currentTrack?.id !== track.id) return;
-      try {
-        const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: track.id }) });
-        if (response.ok) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
-      } catch {}
-    }, 3500);
+  async function recordCompletedListen(track = state.currentTrack) {
+    if (!track?.id) return;
+    try {
+      const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: track.id }) });
+      if (response.ok) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+    } catch {}
   }
 
   function playTrack(track, list = state.tracks, index = list.indexOf(track), options = {}) {
@@ -797,7 +812,7 @@
     if (!window.SC?.Widget) return;
     const widget = window.SC.Widget(frame); state.widget = widget;
     widget.bind(window.SC.Widget.Events.READY, () => { if (token !== state.token) return; state.widgetReady = true; widget.getDuration((duration) => { if (token === state.token) state.widgetDuration = Number(duration || 0) / 1000; }); widget.setVolume(state.muted ? 0 : state.volume); if (state.playRequested) widget.play(); else { state.buffering = false; updatePlayerUi(); } });
-    widget.bind(window.SC.Widget.Events.PLAY, () => { if (token !== state.token) return; state.buffering = false; state.switching = false; state.isPlaying = true; state.playRequested = true; widget.setVolume(state.muted ? 0 : state.volume); updatePlayerUi(); recordCurrentListen(); });
+    widget.bind(window.SC.Widget.Events.PLAY, () => { if (token !== state.token) return; state.buffering = false; state.switching = false; state.isPlaying = true; state.playRequested = true; widget.setVolume(state.muted ? 0 : state.volume); updatePlayerUi(); });
     widget.bind(window.SC.Widget.Events.PAUSE, () => { if (token !== state.token || state.switching) return; state.buffering = false; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
     widget.bind(window.SC.Widget.Events.FINISH, () => { if (token === state.token) handleEnded(); });
     widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (token === state.token) setProgress((event.currentPosition || 0) / 1000, state.widgetDuration); });
@@ -870,6 +885,7 @@
   }
   function handleEnded() {
     if (state.androidNative) return;
+    void recordCompletedListen(state.currentTrack);
     if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else { state.widget?.seekTo(0); state.widget?.play(); } return; }
     playNext({ automatic: true });
   }
@@ -922,7 +938,7 @@
     audio.addEventListener("stalled", () => { if (state.nativeAudio && isCurrentSource() && state.playRequested) setBuffering(true); });
     audio.addEventListener("canplay", () => { if (state.nativeAudio && isCurrentSource()) setBuffering(false); });
     audio.addEventListener("play", () => { if (!state.nativeAudio || !isCurrentSource()) return; state.playRequested = true; state.buffering = true; updatePlayerUi(); });
-    audio.addEventListener("playing", () => { if (!state.nativeAudio || !isCurrentSource()) return; state.buffering = false; state.isPlaying = true; state.playRequested = true; state.switching = false; updatePlayerUi(); recordCurrentListen(); });
+    audio.addEventListener("playing", () => { if (!state.nativeAudio || !isCurrentSource()) return; state.buffering = false; state.isPlaying = true; state.playRequested = true; state.switching = false; updatePlayerUi(); });
     audio.addEventListener("pause", () => { if (!state.nativeAudio || !isCurrentSource() || state.switching) return; state.buffering = false; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
     audio.addEventListener("timeupdate", () => { if (state.nativeAudio && isCurrentSource()) setProgress(audio.currentTime, audio.duration); });
     audio.addEventListener("loadedmetadata", () => { if (state.nativeAudio && isCurrentSource()) setProgress(audio.currentTime, audio.duration); });
@@ -1004,6 +1020,7 @@
     if (view !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
     if (view === "radio") loadRadioQueue();
     if (view === "music" && !state.communityLoaded) loadCommunityPlaylists();
+    if (view === "live") loadRecentActivity();
     if (view === "cart") renderCart();
     syncMiniPlayerVisibility();
   }
@@ -1254,9 +1271,9 @@
       if (document.visibilityState === "visible") checkAppUpdates();
     });
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
-    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "home") loadRecentActivity(); }, 45_000);
+    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 10_000);
   }
 
-  window.ImmigreHub = { handlesView: (view) => ["home", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, pause: pausePlayback };
+  window.ImmigreHub = { handlesView: (view) => ["home", "live", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, pause: pausePlayback };
   init();
 })();
