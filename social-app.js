@@ -10,6 +10,7 @@
     search: "",
     authMode: "login",
     media: [],
+    youtubeUrl: "",
     deferredInstallPrompt: null,
     mentionTimer: null,
     mentionRequestId: 0,
@@ -55,6 +56,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const app = $("#socialApp");
+  const commentMediaByForm = new WeakMap();
   const userAgent = navigator.userAgent || "";
   const previewParams = new URLSearchParams(window.location.search);
   const isLocalPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
@@ -230,6 +232,14 @@
     return ids.length
       ? `<div class="app-post-youtube" data-youtube-count="${ids.length}">${ids.map((id) => `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?playsinline=1&rel=0" title="Vidéo YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`).join("")}</div>`
       : "";
+  }
+
+  function extractYoutubePreview(text) {
+    const value = String(text || "");
+    const matches = value.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s<]+/gi) || [];
+    const match = matches.find((url) => youtubeVideoIdFromUrl(url).length >= 10);
+    if (!match) return { url: "", text: value };
+    return { url: match.replace(/[),.;!?]+$/g, ""), text: value.replace(match, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() };
   }
 
   async function api(body = null, query = "") {
@@ -852,6 +862,14 @@
     return `<div class="app-post-media${items.length > 1 ? " app-post-gallery" : ""}" data-media-count="${items.length}">${items.map((item) => renderPostMediaItem(item, source.author)).join("")}</div>`;
   }
 
+  function renderCommentMedia(comment) {
+    if (!comment?.mediaUrl || !["image", "video"].includes(comment.mediaType)) return "";
+    if (comment.mediaType === "video") {
+      return `<button type="button" class="app-comment-media is-video" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="video" aria-label="Ouvrir la vidéo"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${videoPosterUrl(comment.mediaUrl) ? ` poster="${escapeHtml(videoPosterUrl(comment.mediaUrl))}"` : ""} muted playsinline webkit-playsinline preload="metadata"></video><span>▶</span></button>`;
+    }
+    return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img src="${escapeHtml(compatibleCloudinaryImageUrl(comment.mediaUrl))}" alt="Média de la réponse" loading="lazy" decoding="async" /></button>`;
+  }
+
   function renderPost(post) {
     const source = post.isRepost && post.original ? post.original : post;
     const comments = Array.isArray(post.comments) ? post.comments : [];
@@ -877,7 +895,7 @@
         ${post.isRepost ? `<div class="app-embedded-post">` : ""}
         ${post.pinned ? `<div class="app-pinned-label">📌 Épinglé sur le profil</div>` : ""}
         ${source.body ? `<div class="app-post-body">${formatText(source.body)}</div>` : ""}
-        ${youtubeEmbedsMarkup(source.body)}
+        ${youtubeEmbedsMarkup(source.linkPreviewUrl || source.body)}
         ${media}
         ${pollMarkup}
         ${post.isRepost ? `</div>` : ""}
@@ -892,7 +910,7 @@
         <details class="app-comments">
           <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
           <div class="app-comment-list">${commentsMarkup}</div>
-          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." required /><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
+          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." /><label class="app-comment-media-picker" aria-label="Ajouter une image ou une vidéo">▧<input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
         </details>
       </article>`;
   }
@@ -980,7 +998,7 @@
       ? `<div class="app-comment-owner-tools"><button type="button" data-app-edit-comment="${escapeHtml(comment.id)}">Modifier</button><button type="button" data-app-delete-comment="${escapeHtml(comment.id)}">Supprimer</button></div><form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></form>`
       : "";
     const reactionMarkup = `<div class="app-comment-reactions"><button type="button" class="app-comment-reaction${comment.reaction === "keur" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" />${comment.reactionKeurCount ? `<b>${escapeHtml(comment.reactionKeurCount)}</b>` : ""}</button><button type="button" class="app-comment-reaction${comment.reaction === "ouinouin" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />${comment.reactionOuinouinCount ? `<b>${escapeHtml(comment.reactionOuinouinCount)}</b>` : ""}</button></div>`;
-    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div><div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>${reactionMarkup}${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." required /><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
+    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${reactionMarkup}${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><label class="app-comment-media-picker" aria-label="Ajouter une image ou une vidéo">▧<input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
   }
 
   function pollResults(poll) {
@@ -1226,14 +1244,16 @@
     if (!state.user) return openAuth("login");
     const input = $("input[name=body]", form);
     const body = input.value.trim();
-    if (!body) return;
-    const button = $("button", form);
+    const media = commentMediaByForm.get(form) || null;
+    if (!body && !media) return;
+    const button = $("button[type=submit]", form);
     const feedAnchor = captureFeedAnchor(form);
     button.disabled = true;
     try {
-      const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body });
+      const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body, media });
       syncPosts(data.posts);
       input.value = "";
+      commentMediaByForm.delete(form);
       replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
       showToast("Réponse publiée.");
     } catch (error) {
@@ -1334,7 +1354,7 @@
     setTimeout(() => $("#appComposeBody").focus(), 80);
   }
 
-  async function uploadMedia(file) {
+  async function uploadMediaAsset(file, { allowAudio = true } = {}) {
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
     const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"]);
@@ -1342,7 +1362,7 @@
     const isAudio = file.type.startsWith("audio/") || namedAudio;
     const mediaKind = isAudio ? "audio" : file.type.startsWith("video/") ? "video" : "image";
     const provider = isAudio || file.type.startsWith("video/") ? "rich-media" : "image";
-    if (!allowedTypes.has(file.type) && !namedAudio) throw new Error("Format de média non pris en charge.");
+    if ((!allowedTypes.has(file.type) && !namedAudio) || (!allowAudio && isAudio)) throw new Error("Format de média non pris en charge.");
     const configResponse = await fetch("/api/cloudinary-config", { credentials: "same-origin", headers: { Accept: "application/json" } });
     const configRoot = await configResponse.json().catch(() => ({}));
     const config = configRoot.providers?.[provider] || configRoot;
@@ -1369,41 +1389,48 @@
     const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`, { method: "POST", body: form });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
-    state.media.push({ url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" });
-    renderUploadPreview();
+    const asset = { url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" };
     const savedPercent = file.size > 0 && Number(data.bytes) > 0
       ? Math.max(0, Math.round((1 - Number(data.bytes) / file.size) * 100))
       : 0;
     showToast(savedPercent >= 5 ? `Média optimisé · ${savedPercent} % plus léger` : "Média optimisé et prêt.");
+    return asset;
+  }
+
+  async function uploadMedia(file) {
+    const asset = await uploadMediaAsset(file);
+    state.media.push(asset);
+    renderUploadPreview();
   }
 
   function renderUploadPreview() {
     const preview = $("#appUploadPreview");
     const mediaLabel = $("#appMediaButtonLabel");
     if (mediaLabel) mediaLabel.textContent = state.media.length ? `＋ Médias (${state.media.length}/4)` : "＋ Médias";
-    if (!state.media.length) {
+    if (!state.media.length && !state.youtubeUrl) {
       preview.hidden = true;
       preview.innerHTML = "";
       return;
     }
     preview.hidden = false;
-    preview.innerHTML = state.media.map((item, index) => `<div class="app-upload-preview-item">${item.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} playsinline webkit-playsinline preload="metadata"></video>` : item.type === "audio" ? `<div class="app-upload-audio"><span>♫</span><small>Audio ${index + 1}</small></div>` : `<img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Aperçu du média ${index + 1}" />`}<button type="button" data-remove-media="${index}" aria-label="Retirer ce média">×</button></div>`).join("");
+    preview.innerHTML = `${state.youtubeUrl ? `<div class="app-upload-preview-item app-youtube-preview"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeVideoIdFromUrl(state.youtubeUrl))}?playsinline=1&rel=0" title="Aperçu YouTube"></iframe><button type="button" data-remove-youtube aria-label="Retirer l'aperçu YouTube">×</button></div>` : ""}${state.media.map((item, index) => `<div class="app-upload-preview-item">${item.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} playsinline webkit-playsinline preload="metadata"></video>` : item.type === "audio" ? `<div class="app-upload-audio"><span>♫</span><small>Audio ${index + 1}</small></div>` : `<img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Aperçu du média ${index + 1}" />`}<button type="button" data-remove-media="${index}" aria-label="Retirer ce média">×</button></div>`).join("")}`;
   }
 
   async function submitPost(event) {
     event.preventDefault();
     if (!state.user) return openAuth("login");
     const body = $("#appComposeBody").value.trim();
-    if (!body && !state.media.length) return setStatus("#appComposeStatus", "Ajoute un message ou un média.", "error");
+    if (!body && !state.media.length && !state.youtubeUrl) return setStatus("#appComposeStatus", "Ajoute un message ou un média.", "error");
     const submit = $("#appComposeSubmit");
     submit.disabled = true;
     setStatus("#appComposeStatus", "Publication en cours...");
     try {
-      const data = await api({ action: "create-post", body, media: state.media });
+      const data = await api({ action: "create-post", body, media: state.media, linkPreviewUrl: state.youtubeUrl });
       syncPosts(data.posts);
       setUser(data.user || state.user);
       $("#appComposeForm").reset();
       state.media = [];
+      state.youtubeUrl = "";
       renderUploadPreview();
       $("#appComposeCount").textContent = "0 / 700";
       closeSheets();
@@ -2125,6 +2152,12 @@
       event.target.value = "";
     });
     $("#appComposeBody").addEventListener("input", (event) => {
+      const youtube = extractYoutubePreview(event.target.value);
+      if (youtube.url) {
+        state.youtubeUrl = youtube.url;
+        event.target.value = youtube.text;
+        renderUploadPreview();
+      }
       $("#appComposeCount").textContent = `${event.target.value.length} / 700`;
       clearTimeout(state.mentionTimer);
       state.mentionTimer = setTimeout(() => loadMentionSuggestions(event.target), 130);
@@ -2217,6 +2250,17 @@
       if (editProfile) return openProfileEditor();
       const removeMedia = event.target.closest("[data-remove-media]");
       if (removeMedia) { state.media.splice(Number(removeMedia.dataset.removeMedia), 1); renderUploadPreview(); return; }
+      const removeYoutube = event.target.closest("[data-remove-youtube]");
+      if (removeYoutube) { state.youtubeUrl = ""; renderUploadPreview(); return; }
+      const removeCommentMedia = event.target.closest("[data-remove-comment-media]");
+      if (removeCommentMedia) {
+        const form = removeCommentMedia.closest(".app-comment-form");
+        commentMediaByForm.delete(form);
+        const preview = $(".app-comment-media-preview", form);
+        preview.hidden = true;
+        preview.innerHTML = "";
+        return;
+      }
       const action = event.target.closest("[data-action]");
       if (action) return performAction(action);
       const comments = event.target.closest("[data-scroll-comments]");
@@ -2233,6 +2277,23 @@
       if (editComment) { event.preventDefault(); submitCommentEdit(editComment); return; }
       const comment = event.target.closest(".app-comment-form");
       if (comment) { event.preventDefault(); submitComment(comment); }
+    });
+    document.addEventListener("change", async (event) => {
+      const input = event.target.closest("[data-app-comment-media]");
+      if (!input) return;
+      const form = input.closest(".app-comment-form");
+      const preview = $(".app-comment-media-preview", form);
+      try {
+        preview.hidden = false;
+        preview.textContent = "Envoi...";
+        const media = await uploadMediaAsset(input.files?.[0], { allowAudio: false });
+        commentMediaByForm.set(form, media);
+        preview.innerHTML = `${media.type === "video" ? "▶" : "▧"} Média prêt <button type="button" data-remove-comment-media aria-label="Retirer">×</button>`;
+      } catch (error) {
+        preview.hidden = true;
+        showToast(error.message, "error");
+      }
+      input.value = "";
     });
     $("#appReadNotifications").addEventListener("click", () => markNotificationsRead());
     $("#appDeleteCancel").addEventListener("click", closeSheets);

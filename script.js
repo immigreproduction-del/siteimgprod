@@ -497,6 +497,8 @@ let dailyVoteData = null;
 let dailyVoteSubmitting = false;
 let socialPosts = [];
 let socialMediaAsset = null;
+let socialYoutubePreviewUrl = "";
+const socialCommentMediaByForm = new WeakMap();
 let socialSharedTrackId = "";
 let socialCloudinaryConfig = null;
 let socialCloudinaryWidget = null;
@@ -1724,6 +1726,15 @@ function socialYoutubeMarkup(text) {
     : "";
 }
 
+function extractSocialYoutubePreview(text) {
+  const value = String(text || "");
+  const matches = value.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s<]+/gi) || [];
+  const match = matches.find((url) => socialYoutubeVideoId(url).length >= 10);
+  return match
+    ? { url: match.replace(/[),.;!?]+$/g, ""), text: value.replace(match, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() }
+    : { url: "", text: value };
+}
+
 function clearSocialMentionProfileHide() {
   if (socialMentionProfileHideTimer) {
     window.clearTimeout(socialMentionProfileHideTimer);
@@ -1995,6 +2006,15 @@ function socialMediaMarkup(post) {
   return `<div class="social-post-media${galleryClass}" data-media-count="${items.length}">${mediaMarkup}</div>`;
 }
 
+function socialCommentMediaMarkup(comment) {
+  if (!comment?.mediaUrl || !["image", "video"].includes(comment.mediaType)) return "";
+  if (comment.mediaType === "video") {
+    const poster = videoPosterUrl(comment.mediaUrl);
+    return `<span class="social-comment-media is-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls playsinline preload="metadata"></video></span>`;
+  }
+  return `<span class="social-comment-media"><img src="${escapeHtml(comment.mediaUrl)}" alt="Média de la réponse" loading="lazy" /></span>`;
+}
+
 function socialSharedTrackMarkup(trackId) {
   const track = tracks.find((item) => item.id === trackId);
   if (!track) {
@@ -2022,11 +2042,14 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
           <div class="social-comment-content">
             <strong><button class="social-comment-profile" type="button" data-community-profile-id="${escapeHtml(comment.userId)}" data-community-profile-username="${escapeHtml(comment.username)}">${escapeHtml(comment.displayName || comment.username)}</button></strong>
             <small>@${escapeHtml(comment.username)} · ${escapeHtml(socialDateLabel(comment.createdAt))}</small>
-            <p>${socialBodyMarkup(comment.body)}</p>
+            ${comment.body ? `<p>${socialBodyMarkup(comment.body)}</p>` : ""}
+            ${socialCommentMediaMarkup(comment)}
             ${commentReactions}
             <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
             ${communityUser ? `<form class="social-comment-form social-reply-form is-hidden" id="${escapeHtml(replyFormId)}" data-social-comment-form="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}">
               <input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." aria-label="Réponse" />
+              <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo">▧<input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
+              <span class="social-comment-media-preview" hidden></span>
               <button class="icon-button" type="submit" aria-label="Publier la réponse" title="Publier">➜</button>
             </form>` : ""}
             ${replies ? `<div class="social-comment-replies">${replies}</div>` : ""}
@@ -2108,6 +2131,8 @@ function socialPostMarkup(post) {
   const commentComposer = communityUser
     ? `<form class="social-comment-form" data-social-comment-form="${escapeHtml(sourceId)}" data-parent-comment-id="">
         <input name="body" maxlength="500" placeholder="Ajouter un commentaire..." aria-label="Commentaire" />
+        <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo">▧<input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
+        <span class="social-comment-media-preview" hidden></span>
         <button class="icon-button" type="submit" aria-label="Publier le commentaire" title="Publier">➜</button>
       </form>`
     : `<button class="social-inline-login" type="button" data-social-login-action>Se konnecter pour commenter</button>`;
@@ -2127,7 +2152,7 @@ function socialPostMarkup(post) {
         ${ownPost ? `<button class="icon-button social-post-delete" type="button" data-social-delete="${escapeHtml(post.id)}" aria-label="Supprimer le post" title="Supprimer">×</button>` : ""}
       </div>
       ${source.body ? `<p class="social-post-body">${socialBodyMarkup(source.body)}</p>` : ""}
-      ${socialYoutubeMarkup(source.body)}
+      ${socialYoutubeMarkup(source.linkPreviewUrl || source.body)}
       ${post.pinned ? `<p class="social-pinned-label">📌 Épinglé sur le profil</p>` : ""}
       ${socialMediaMarkup(source)}
       ${socialSharedTrackMarkup(source.sharedTrackId)}
@@ -2451,6 +2476,7 @@ function closeSocialNotifications() {
 
 function resetSocialComposer() {
   socialMediaAsset = null;
+  socialYoutubePreviewUrl = "";
   socialSharedTrackId = "";
   socialPollEnabled = false;
   if (socialComposer) {
@@ -2532,7 +2558,7 @@ async function submitSocialPost(event) {
     return;
   }
   const body = socialPostBody?.value.trim() || "";
-  if (!body && !socialMediaAsset && !socialSharedTrackId && !socialPollEnabled) {
+  if (!body && !socialMediaAsset && !socialSharedTrackId && !socialPollEnabled && !socialYoutubePreviewUrl) {
     if (socialComposerStatus) {
       socialComposerStatus.textContent = "Ajoute un message, un média ou un titre.";
     }
@@ -2549,6 +2575,7 @@ async function submitSocialPost(event) {
       mediaUrl: socialMediaAsset?.secureUrl || "",
       mediaType: socialMediaAsset?.mediaType || socialMediaAsset?.resourceType || "",
       mediaPublicId: socialMediaAsset?.publicId || "",
+      linkPreviewUrl: socialYoutubePreviewUrl,
       sharedTrackId: socialSharedTrackId,
       poll: socialPollEnabled ? {
         question: socialPollQuestion?.value.trim() || "",
@@ -2608,7 +2635,8 @@ async function submitSocialComment(form) {
   }
   const input = form.querySelector("[name='body']");
   const body = input?.value.trim() || "";
-  if (!body) {
+  const media = socialCommentMediaByForm.get(form) || null;
+  if (!body && !media) {
     return;
   }
   const submitButton = form.querySelector("button[type='submit']");
@@ -2621,9 +2649,11 @@ async function submitSocialComment(form) {
       postId: form.dataset.socialCommentForm,
       body,
       parentCommentId: form.dataset.parentCommentId || "",
+      media,
     });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
     input.value = "";
+    socialCommentMediaByForm.delete(form);
     replaceSocialPostInDom(form.dataset.socialCommentForm, socialPosts, "add-post-comment", form.dataset.parentCommentId || "");
   } catch (error) {
     window.alert(error.message);
@@ -2635,19 +2665,20 @@ async function submitSocialComment(form) {
 }
 
 function renderSocialMediaPreview() {
-  if (!socialMediaPreview || !socialMediaAsset) {
-    return;
+  if (!socialMediaPreview) return;
+  const youtube = socialYoutubePreviewUrl ? socialYoutubeMarkup(socialYoutubePreviewUrl) : "";
+  let media = "";
+  if (socialMediaAsset) {
+    const url = escapeHtml(socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video" ? compatibleCloudinaryVideoUrl(socialMediaAsset.secureUrl) : socialMediaAsset.secureUrl);
+    media = socialMediaAsset.mediaType === "audio"
+      ? `<audio src="${url}" controls></audio>`
+      : socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
+        ? `<video src="${url}"${socialMediaAsset?.secureUrl && videoPosterUrl(socialMediaAsset.secureUrl) ? ` poster="${escapeHtml(videoPosterUrl(socialMediaAsset.secureUrl))}"` : ""} controls playsinline webkit-playsinline></video>`
+        : `<img src="${url}" alt="Aperçu du média" />`;
   }
-  const url = escapeHtml(socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
-    ? compatibleCloudinaryVideoUrl(socialMediaAsset.secureUrl)
-    : socialMediaAsset.secureUrl);
-  socialMediaPreview.innerHTML = socialMediaAsset.mediaType === "audio"
-    ? `<audio src="${url}" controls></audio>`
-    : socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
-      ? `<video src="${url}"${socialMediaAsset?.secureUrl && videoPosterUrl(socialMediaAsset.secureUrl) ? ` poster="${escapeHtml(videoPosterUrl(socialMediaAsset.secureUrl))}"` : ""} controls playsinline webkit-playsinline></video>`
-      : `<img src="${url}" alt="Aperçu du média" />`;
-  socialMediaPreview.hidden = false;
-  socialMediaRemove?.classList.remove("is-hidden");
+  socialMediaPreview.innerHTML = `${youtube}${media}`;
+  socialMediaPreview.hidden = !youtube && !media;
+  socialMediaRemove?.classList.toggle("is-hidden", !youtube && !media);
 }
 
 async function loadSocialCloudinaryConfig() {
@@ -2781,6 +2812,29 @@ function uploadSocialMediaFile(file) {
   }).catch((error) => {
     socialUploadStatus.textContent = error.message;
   });
+}
+
+async function uploadSocialCommentMedia(file) {
+  if (!file || file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
+  if (!["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(file.type)) throw new Error("Ajoute une image ou une vidéo compatible.");
+  const mediaKind = file.type.startsWith("video/") ? "video" : "image";
+  const provider = mediaKind === "video" ? "rich-media" : "image";
+  const configRoot = await loadSocialCloudinaryConfig();
+  const config = configRoot.providers?.[provider] || configRoot;
+  const signed = await loadSocialCloudinarySignature(config, provider, mediaKind);
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("folder", signed.folder);
+  formData.append("api_key", signed.apiKey);
+  formData.append("timestamp", String(signed.timestamp));
+  formData.append("backup", signed.backup);
+  formData.append("format", signed.format);
+  formData.append("transformation", signed.transformation);
+  formData.append("signature", signed.signature);
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`, { method: "POST", body: formData });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
+  return { url: data.secure_url, type: mediaKind, publicId: data.public_id || "" };
 }
 
 function shareCurrentTrackToSocial() {
@@ -5863,6 +5917,12 @@ communityLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 communityRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
 socialComposer?.addEventListener("submit", submitSocialPost);
 socialPostBody?.addEventListener("input", () => {
+  const youtube = extractSocialYoutubePreview(socialPostBody.value);
+  if (youtube.url) {
+    socialYoutubePreviewUrl = youtube.url;
+    socialPostBody.value = youtube.text;
+    renderSocialMediaPreview();
+  }
   if (socialComposerCount) {
     socialComposerCount.textContent = `${socialPostBody.value.length} / 700`;
   }
@@ -5875,11 +5935,8 @@ socialPostBody?.addEventListener("blur", () => window.setTimeout(closeSocialMent
 socialMediaUpload?.addEventListener("click", openSocialMediaUpload);
 socialMediaRemove?.addEventListener("click", () => {
   socialMediaAsset = null;
-  if (socialMediaPreview) {
-    socialMediaPreview.innerHTML = "";
-    socialMediaPreview.hidden = true;
-  }
-  socialMediaRemove.classList.add("is-hidden");
+  socialYoutubePreviewUrl = "";
+  renderSocialMediaPreview();
   if (socialComposerStatus) {
     socialComposerStatus.textContent = "Média retiré.";
   }
@@ -5949,6 +6006,22 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 socialMediaFile?.addEventListener("change", () => uploadSocialMediaFile(socialMediaFile.files?.[0]));
+document.addEventListener("change", async (event) => {
+  const input = event.target.closest("[data-social-comment-media]");
+  if (!input) return;
+  const form = input.closest(".social-comment-form");
+  const preview = form?.querySelector(".social-comment-media-preview");
+  try {
+    if (preview) { preview.hidden = false; preview.textContent = "Envoi..."; }
+    const media = await uploadSocialCommentMedia(input.files?.[0]);
+    socialCommentMediaByForm.set(form, media);
+    if (preview) preview.innerHTML = `${media.type === "video" ? "▶" : "▧"} Média prêt <button type="button" data-remove-social-comment-media aria-label="Retirer">×</button>`;
+  } catch (error) {
+    if (preview) { preview.hidden = true; preview.textContent = ""; }
+    window.alert(error.message);
+  }
+  input.value = "";
+});
 socialUploadDropzone?.addEventListener("dragenter", (event) => {
   event.preventDefault();
   socialUploadDropzone.classList.add("is-dragging");
@@ -6171,6 +6244,15 @@ document.addEventListener("pointerdown", (event) => {
 }, { capture: true, passive: true });
 
 document.addEventListener("click", (event) => {
+  const removeSocialCommentMedia = event.target.closest("[data-remove-social-comment-media]");
+  if (removeSocialCommentMedia) {
+    const form = removeSocialCommentMedia.closest(".social-comment-form");
+    socialCommentMediaByForm.delete(form);
+    const preview = form?.querySelector(".social-comment-media-preview");
+    if (preview) { preview.hidden = true; preview.innerHTML = ""; }
+    return;
+  }
+
   const socialMentionButton = event.target.closest("[data-social-mention-select]");
   if (socialMentionButton) {
     selectSocialMention(socialMentionButton.dataset.socialMentionSelect || "");

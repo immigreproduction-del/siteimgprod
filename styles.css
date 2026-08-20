@@ -8288,6 +8288,61 @@ html.is-ios .global-player-queue {
   flex: 0 0 auto;
 }
 
+.social-comment-media-picker {
+  display: grid;
+  width: 36px;
+  min-width: 36px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.social-comment-media-picker input {
+  position: absolute;
+  width: 1px !important;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.social-comment-media-preview {
+  align-self: center;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: .68rem;
+  white-space: nowrap;
+}
+
+.social-comment-media-preview button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.social-comment-media {
+  position: relative;
+  display: block;
+  width: min(160px, 52vw);
+  aspect-ratio: 16 / 10;
+  margin-top: 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #080808;
+}
+
+.social-comment-media img,
+.social-comment-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .social-inline-login {
   margin-top: 12px;
 }
@@ -9261,7 +9316,7 @@ body[data-page="social"] .social-comment > img {
 
 body[data-page="social"] .social-comment-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 38px;
+  grid-template-columns: minmax(0, 1fr) 38px auto 38px;
   gap: 7px;
   margin-top: 10px;
 }
@@ -9282,6 +9337,45 @@ body[data-page="social"] .social-comment-form input {
 body[data-page="social"] .social-comment-form input:focus {
   border-color: var(--social-accent);
   box-shadow: 0 0 0 3px var(--social-accent-soft);
+}
+
+body[data-page="social"] .social-comment-media-picker {
+  display: grid;
+  width: 38px;
+  min-width: 38px;
+  place-items: center;
+  border: 1px solid var(--social-line);
+  border-radius: 50%;
+  color: var(--social-muted);
+}
+
+body[data-page="social"] .social-comment-media-picker input {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body[data-page="social"] .social-comment-media-preview {
+  max-width: 135px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 620px) {
+  body[data-page="social"] .social-comment-form {
+    grid-template-columns: minmax(0, 1fr) 38px 38px;
+  }
+
+  body[data-page="social"] .social-comment-media-preview:not([hidden]) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
 body[data-page="social"] .social-notifications-panel {

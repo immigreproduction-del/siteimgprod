@@ -6,6 +6,7 @@ const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const PASSWORD_ITERATIONS = 100000;
 let userActivitySchemaReady = false;
+let socialEnhancementSchemaReady = false;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -39,6 +40,19 @@ function normalizeMediaUrl(value) {
   try {
     const url = new URL(normalized);
     return url.protocol === "https:" && url.hostname === "res.cloudinary.com" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+function normalizeYoutubeUrl(value) {
+  const normalized = String(value || "").trim().slice(0, 1200);
+  try {
+    const url = new URL(normalized);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    return url.protocol === "https:" && ["youtube.com", "m.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)
+      ? url.toString()
+      : "";
   } catch {
     return "";
   }
@@ -187,6 +201,23 @@ async function ensureCommentReactionSchema(db) {
     )
   `).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS community_comment_reactions_comment_idx ON community_comment_reactions(comment_id)").run();
+}
+
+async function ensureSocialEnhancementSchema(db) {
+  if (socialEnhancementSchemaReady) return;
+  for (const statement of [
+    "ALTER TABLE community_posts ADD COLUMN link_preview_url TEXT",
+    "ALTER TABLE community_post_comments ADD COLUMN media_url TEXT",
+    "ALTER TABLE community_post_comments ADD COLUMN media_type TEXT",
+    "ALTER TABLE community_post_comments ADD COLUMN media_public_id TEXT",
+  ]) {
+    try {
+      await db.prepare(statement).run();
+    } catch (error) {
+      if (!/duplicate column|already exists/i.test(String(error?.message || error))) throw error;
+    }
+  }
+  socialEnhancementSchemaReady = true;
 }
 
 async function ensureUserActivitySchema(db) {
@@ -455,18 +486,19 @@ async function dailyVoteSummary(db, day, viewerId = "") {
 }
 
 async function socialFeed(db, viewerId = "") {
+  await ensureSocialEnhancementSchema(db);
   await ensurePinnedSchema(db);
   await ensureCommentReactionSchema(db);
   const posts = await db.prepare(`
     SELECT
       p.id, p.user_id, p.body, p.media_url, p.media_type, p.media_public_id,
       p.shared_track_id, p.created_at, p.updated_at, p.repost_of,
-      p.poll_question, p.poll_options_json,
+      p.poll_question, p.poll_options_json, p.link_preview_url,
       u.username, u.display_name, u.bio, u.avatar_url,
       o.id AS original_id, o.user_id AS original_user_id, o.body AS original_body,
       o.media_url AS original_media_url, o.media_type AS original_media_type,
       o.media_public_id AS original_media_public_id, o.shared_track_id AS original_shared_track_id,
-      o.created_at AS original_created_at,
+      o.created_at AS original_created_at, o.link_preview_url AS original_link_preview_url,
       o.poll_question AS original_poll_question, o.poll_options_json AS original_poll_options_json,
       ou.username AS original_username, ou.display_name AS original_display_name,
       ou.bio AS original_bio, ou.avatar_url AS original_avatar_url
@@ -481,7 +513,8 @@ async function socialFeed(db, viewerId = "") {
   const [likes, comments, reposts, reactions, bookmarks, pollVotes, pins, commentReactions] = await Promise.all([
     db.prepare("SELECT post_id, user_id FROM community_post_likes").all(),
     db.prepare(`
-      SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, c.parent_comment_id, u.username, u.display_name, u.avatar_url
+      SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, c.parent_comment_id,
+        c.media_url, c.media_type, c.media_public_id, u.username, u.display_name, u.avatar_url
       FROM community_post_comments c
       JOIN community_users u ON u.id = c.user_id
       ORDER BY c.created_at ASC
@@ -532,6 +565,9 @@ async function socialFeed(db, viewerId = "") {
       body: comment.body,
       createdAt: comment.created_at,
       parentId: comment.parent_comment_id || "",
+      mediaUrl: comment.media_url || "",
+      mediaType: comment.media_type || "",
+      mediaPublicId: comment.media_public_id || "",
       reactionKeurCount: commentReactionCounts.get(comment.id)?.keur || 0,
       reactionOuinouinCount: commentReactionCounts.get(comment.id)?.ouinouin || 0,
       reaction: commentReactionBy.get(comment.id) || "",
@@ -621,6 +657,7 @@ async function socialFeed(db, viewerId = "") {
       sharedTrackId: row.original_shared_track_id || "",
       createdAt: row.original_created_at,
       poll: pollPayload(row.original_id, row.original_poll_question, row.original_poll_options_json),
+      linkPreviewUrl: row.original_link_preview_url || "",
       liked: Boolean(viewerId && likedBy.has(`${row.original_id}:${viewerId}`)),
       likeCount: likeCounts.get(row.original_id) || 0,
       reposted: Boolean(viewerId && repostedBy.has(`${row.original_id}:${viewerId}`)),
@@ -648,6 +685,7 @@ async function socialFeed(db, viewerId = "") {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       poll: pollPayload(row.id, row.poll_question, row.poll_options_json),
+      linkPreviewUrl: row.link_preview_url || "",
       isRepost: Boolean(row.repost_of),
       original,
       liked: Boolean(viewerId && likedBy.has(`${row.id}:${viewerId}`)),
@@ -748,6 +786,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
+  await ensureSocialEnhancementSchema(env.IMMIGRE_DB);
 
   const view = new URL(request.url).searchParams.get("view") || "playlists";
   const user = await currentUser(request, env);
@@ -907,6 +946,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
+  await ensureSocialEnhancementSchema(env.IMMIGRE_DB);
 
   const originError = sameOriginError(request);
   if (originError) return originError;
@@ -1399,13 +1439,14 @@ export async function onRequestPost({ request, env }) {
     const mediaType = mediaItems.length > 1 ? "gallery" : mediaItems[0]?.type || "";
     const mediaPublicId = mediaItems.length > 1 ? JSON.stringify(mediaItems.map((item) => item.publicId)) : mediaItems[0]?.publicId || "";
     const sharedTrackId = String(body.sharedTrackId || "").trim().slice(0, 220);
+    const linkPreviewUrl = normalizeYoutubeUrl(body.linkPreviewUrl);
     const rawPoll = body.poll && typeof body.poll === "object" ? body.poll : null;
     const pollQuestion = normalizePostBody(rawPoll?.question || "").slice(0, 160);
     const pollOptions = Array.isArray(rawPoll?.options)
       ? rawPoll.options.map((option) => normalizePostBody(option).slice(0, 80)).filter(Boolean).slice(0, 4)
       : [];
     const hasPoll = pollQuestion && pollOptions.length >= 2;
-    if (!postBody && !mediaUrl && !sharedTrackId && !hasPoll) {
+    if (!postBody && !mediaUrl && !sharedTrackId && !hasPoll && !linkPreviewUrl) {
       return json({ error: "Ajoute un message, un média ou un titre à partager." }, 400);
     }
     try {
@@ -1413,9 +1454,9 @@ export async function onRequestPost({ request, env }) {
       const postId = crypto.randomUUID();
       await db.prepare(`
         INSERT INTO community_posts
-          (id, user_id, body, media_url, media_type, media_public_id, shared_track_id, poll_question, poll_options_json, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).bind(postId, user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, hasPoll ? pollQuestion : null, hasPoll ? JSON.stringify(pollOptions) : null, now, now).run();
+          (id, user_id, body, media_url, media_type, media_public_id, shared_track_id, poll_question, poll_options_json, link_preview_url, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(postId, user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, hasPoll ? pollQuestion : null, hasPoll ? JSON.stringify(pollOptions) : null, linkPreviewUrl || null, now, now).run();
       await notifyMentionedUsers(db, env, { text: postBody, actorId: user.id, postId });
       await awardKafpoints(db, { userId: user.id, action: "social-post", referenceKey: postId, points: 30, label: "Publication sur le Social", maxAwardsPerDay: 1 }).catch(() => {});
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) }, 201);
@@ -1495,7 +1536,11 @@ export async function onRequestPost({ request, env }) {
     const postId = String(body.postId || "").trim().slice(0, 100);
     const commentBody = normalizePostBody(body.body).slice(0, 500);
     const parentCommentId = String(body.parentCommentId || "").trim().slice(0, 100);
-    if (!commentBody) {
+    const commentMediaUrl = normalizeMediaUrl(body.media?.url);
+    const commentMediaType = ["image", "video"].includes(body.media?.type) ? body.media.type : "";
+    const commentMediaPublicId = String(body.media?.publicId || "").trim().slice(0, 220);
+    if (body.media && (!commentMediaUrl || !commentMediaType)) return json({ error: "Le média de la réponse est invalide." }, 400);
+    if (!commentBody && !commentMediaUrl) {
       return json({ error: "Le commentaire est vide." }, 400);
     }
     try {
@@ -1512,8 +1557,8 @@ export async function onRequestPost({ request, env }) {
         }
       }
       const commentId = crypto.randomUUID();
-      await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at, parent_comment_id) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(commentId, postId, user.id, commentBody, new Date().toISOString(), parentCommentId || null).run();
+      await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at, parent_comment_id, media_url, media_type, media_public_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(commentId, postId, user.id, commentBody, new Date().toISOString(), parentCommentId || null, commentMediaUrl || null, commentMediaType || null, commentMediaPublicId || null).run();
       await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: parent ? "comment-reply" : "comment", postId, commentId, preview: commentBody });
       if (parent && parent.user_id !== post.user_id) {
         await createNotification(db, env, { recipientId: parent.user_id, actorId: user.id, type: "comment-reply", postId, commentId, preview: commentBody });
