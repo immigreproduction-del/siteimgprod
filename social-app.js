@@ -653,35 +653,43 @@
       updatePushButton();
       return;
     }
-    if (state.nativePushSupported) {
-      state.pushConfigured = true;
-      state.pushEnabled = state.nativePushEnabled;
-      state.pushStatus = state.pushEnabled ? "enabled" : "ready";
+    if (!state.webPushSupported) {
+      state.pushConfigured = false;
+      state.pushEnabled = false;
+      state.pushStatus = state.nativePushSupported ? "error" : "unsupported";
       updatePushButton();
+      return;
     }
-    if (!state.webPushSupported) return;
     try {
       const registration = await pushRegistration();
-      const subscription = await registration.pushManager.getSubscription();
+      let subscription = await registration.pushManager.getSubscription();
       const endpoint = subscription?.endpoint ? `&endpoint=${encodeURIComponent(subscription.endpoint)}` : "";
       const data = await api(null, `?view=push-config${endpoint}`);
       const webConfigured = Boolean(data.configured && data.publicKey);
-      state.pushConfigured = state.nativePushSupported || webConfigured;
+      state.pushConfigured = webConfigured;
       state.vapidPublicKey = data.publicKey || "";
       if (webConfigured) {
-        const webEnabled = Boolean(subscription && data.subscribed);
-        if (!state.nativePushSupported) state.pushEnabled = webEnabled;
+        if (!subscription && state.nativePushSupported && state.nativePushEnabled) {
+          subscription = await withTimeout(registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey),
+          }), 8000, "Impossible de restaurer l'abonnement Android.");
+        }
+        let webEnabled = Boolean(subscription && data.subscribed);
         if (subscription && !data.subscribed) {
           await api({ action: "subscribe-push", subscription: subscription.toJSON() });
-          if (!state.nativePushSupported) state.pushEnabled = true;
+          webEnabled = true;
         }
+        state.pushEnabled = webEnabled && (!state.nativePushSupported || state.nativePushEnabled);
+      } else {
+        state.pushEnabled = false;
       }
       state.pushStatus = state.pushEnabled ? "enabled" : "ready";
       updatePushButton();
     } catch {
-      state.pushConfigured = state.nativePushSupported;
-      state.pushEnabled = state.nativePushEnabled;
-      state.pushStatus = state.nativePushSupported ? (state.pushEnabled ? "enabled" : "ready") : "error";
+      state.pushConfigured = false;
+      state.pushEnabled = false;
+      state.pushStatus = "error";
       updatePushButton();
     }
   }
@@ -698,7 +706,7 @@
       const nativePlugin = nativeNotificationsPlugin();
       if (nativePlugin) {
         let nativeStatus = await nativePlugin.getStatus();
-        if (nativeStatus?.granted && !forceEnable) {
+        if (nativeStatus?.granted && state.pushEnabled && !forceEnable) {
           await nativePlugin.openSettings();
           showToast("Règle les notifications dans Android.");
           return true;
@@ -712,25 +720,21 @@
         state.nativePushSupported = nativeStatus?.supported !== false;
         state.nativePushEnabled = Boolean(nativeStatus?.granted);
         state.nativePushPermission = String(nativeStatus?.permission || (nativeStatus?.granted ? "granted" : "denied"));
-        state.pushConfigured = state.nativePushSupported;
-        state.pushEnabled = state.nativePushEnabled;
-        state.pushStatus = state.pushEnabled ? "enabled" : "ready";
-        if (!state.pushEnabled) throw new Error("Permission de notification refusée.");
-
-        if (state.webPushSupported && state.vapidPublicKey) {
-          try {
-            const registration = await pushRegistration();
-            let subscription = await registration.pushManager.getSubscription();
-            subscription = subscription || await registration.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey),
-            });
-            await api({ action: "subscribe-push", subscription: subscription.toJSON() });
-          } catch {
-            // Android conserve l'autorisation native si Web Push n'est pas exposé par la WebView.
-          }
-        }
+        if (!state.nativePushEnabled) throw new Error("Permission de notification refusée.");
+        if (!state.webPushSupported || !state.vapidPublicKey) throw new Error("Le canal push Android n'est pas disponible. Relance l'application puis réessaie.");
+        const registration = await pushRegistration();
+        let subscription = await registration.pushManager.getSubscription();
+        subscription = subscription || await withTimeout(registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey),
+        }), 8000, "L'abonnement Android ne répond pas. Réessaie.");
+        await api({ action: "subscribe-push", subscription: subscription.toJSON() });
+        state.pushConfigured = true;
+        state.pushEnabled = true;
+        state.pushStatus = "enabled";
+        localStorage.setItem(pushPromptStorageKey(), "1");
         showToast("Notifications Android activées.");
+        updatePushButton();
         return true;
       }
       let subscription = null;
@@ -776,15 +780,9 @@
     const button = $("#appSettingsPushTest");
     button.disabled = true;
     try {
-      const nativePlugin = nativeNotificationsPlugin();
-      if (nativePlugin) {
-        await nativePlugin.testNotification();
-        showToast("Notification de test affichée.");
-        return;
-      }
       const data = await api({ action: "test-push" });
       if (!data.delivered) throw new Error("La notification n’a pas pu être livrée à cet appareil.");
-      showToast("Notification de test envoyée.");
+      showToast("Notification distante de test envoyée.");
     } catch (error) {
       showToast(error.message || "Test de notification impossible.", "error");
     } finally {
@@ -2122,7 +2120,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=44", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=45", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2150,7 +2148,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=44", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=45", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
