@@ -21,6 +21,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 import fr.immigreproduction.app.MainActivity;
 import fr.immigreproduction.app.R;
@@ -32,7 +33,7 @@ import fr.immigreproduction.app.R;
     }
 )
 public final class ImmigreNotificationsPlugin extends Plugin {
-    private static final String CHANNEL_ID = "immigre_social";
+    private static final String CHANNEL_ID = "immigre_social_fcm";
     private static final int TEST_NOTIFICATION_ID = 1207;
 
     @Override
@@ -45,7 +46,7 @@ public final class ImmigreNotificationsPlugin extends Plugin {
         NotificationChannel channel = new NotificationChannel(
             CHANNEL_ID,
             "Immigre App",
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         );
         channel.setDescription("Alertes sociales et rappels d'Immigre App");
         NotificationManager manager = getContext().getSystemService(NotificationManager.class);
@@ -103,6 +104,19 @@ public final class ImmigreNotificationsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getToken(PluginCall call) {
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+            if (!task.isSuccessful() || task.getResult() == null || task.getResult().isEmpty()) {
+                call.reject("Impossible de récupérer le jeton Firebase Android", task.getException());
+                return;
+            }
+            JSObject result = new JSObject();
+            result.put("token", task.getResult());
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
     public void testNotification(PluginCall call) {
         if (!runtimePermissionGranted() || !NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
             call.reject("Autorise d'abord les notifications Android");
@@ -121,7 +135,7 @@ public final class ImmigreNotificationsPlugin extends Plugin {
             .setContentText("Tout fonctionne : les notifications Android sont activees.")
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+            .setPriority(NotificationCompat.PRIORITY_HIGH);
         NotificationManagerCompat.from(getContext()).notify(TEST_NOTIFICATION_ID, notification.build());
         JSObject result = new JSObject();
         result.put("delivered", true);

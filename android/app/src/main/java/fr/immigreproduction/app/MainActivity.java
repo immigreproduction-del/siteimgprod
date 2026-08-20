@@ -2,6 +2,7 @@ package fr.immigreproduction.app;
 
 import android.os.Bundle;
 import android.os.Build;
+import android.content.Intent;
 import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -32,5 +33,21 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             settings.setSafeBrowsingEnabled(true);
         }
+        handlePushIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handlePushIntent(intent);
+    }
+
+    private void handlePushIntent(Intent intent) {
+        if (intent == null || getBridge() == null) return;
+        String path = intent.getStringExtra("immigre_push_url");
+        if (path == null || !path.startsWith("/social-app/")) return;
+        String destination = "https://immigreprod.pages.dev" + path;
+        getBridge().getWebView().post(() -> getBridge().getWebView().loadUrl(destination));
     }
 }

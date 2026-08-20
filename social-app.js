@@ -31,6 +31,7 @@
     nativePushSupported: false,
     nativePushEnabled: false,
     nativePushPermission: "prompt",
+    nativeFcmToken: "",
     webPushSupported: false,
     vapidPublicKey: "",
     dailyVote: null,
@@ -84,7 +85,7 @@
 
   function pushPromptStorageKey() {
     return nativeNotificationsPlugin()
-      ? "immigre-android-push-prompt-v1.2.7"
+      ? "immigre-android-push-prompt-v1.2.8-fcm"
       : "immigre-social-push-prompt-dismissed";
   }
 
@@ -427,7 +428,7 @@
         ? "Patiente..."
         : state.nativePushSupported && state.pushEnabled
           ? "Réglages"
-          : nativeOnly && state.nativePushEnabled
+          : nativeOnly && state.nativePushEnabled && !state.pushConfigured
             ? "Vérifier"
           : state.pushEnabled ? "Désactiver" : "Activer";
       settingsButton.title = visible ? settingsButton.textContent : "Notifications indisponibles";
@@ -445,7 +446,7 @@
           ? "Bloquées dans les réglages de l’appareil"
               : loading
                 ? "Vérification de cet appareil..."
-                : nativeOnly && state.nativePushEnabled
+                : nativeOnly && state.nativePushEnabled && !state.pushConfigured
                   ? "Autorisation Android accordée, canal distant à configurer"
                   : nativeOnly
                     ? "Autorisation Android à activer"
@@ -487,8 +488,8 @@
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        const apkVersion = versionName || "1.2.7";
-        setVersion(apkVersion === "1.2.7" ? "1.2.8 Kaflégende Beta" : apkVersion);
+        const apkVersion = versionName || "1.2.8";
+        setVersion(apkVersion === "1.2.8" ? "1.2.8 Kaflégende Beta" : apkVersion);
       } catch {
         setVersion("1.2.8 Kaflégende Beta");
       }
@@ -660,6 +661,33 @@
       updatePushButton();
       return;
     }
+    if (nativePlugin) {
+      try {
+        let token = "";
+        if (state.nativePushEnabled) {
+          const tokenResult = await nativePlugin.getToken();
+          token = String(tokenResult?.token || "").trim();
+        }
+        state.nativeFcmToken = token;
+        const tokenQuery = token ? `&fcmToken=${encodeURIComponent(token)}` : "";
+        const data = await api(null, `?view=push-config${tokenQuery}`);
+        state.pushConfigured = Boolean(data.nativeConfigured);
+        let subscribed = Boolean(token && data.nativeSubscribed);
+        if (state.pushConfigured && state.nativePushEnabled && token && !subscribed) {
+          await api({ action: "subscribe-fcm", token, device: userAgent.slice(0, 120) });
+          subscribed = true;
+        }
+        state.pushEnabled = Boolean(state.pushConfigured && state.nativePushEnabled && subscribed);
+        state.pushStatus = state.pushEnabled ? "enabled" : state.pushConfigured ? "ready" : "error";
+        updatePushButton();
+      } catch {
+        state.pushConfigured = false;
+        state.pushEnabled = false;
+        state.pushStatus = "error";
+        updatePushButton();
+      }
+      return;
+    }
     if (!state.webPushSupported) {
       state.pushConfigured = false;
       state.pushEnabled = false;
@@ -728,20 +756,11 @@
         state.nativePushEnabled = Boolean(nativeStatus?.granted);
         state.nativePushPermission = String(nativeStatus?.permission || (nativeStatus?.granted ? "granted" : "denied"));
         if (!state.nativePushEnabled) throw new Error("Permission de notification refusée.");
-        if (!state.webPushSupported || !state.vapidPublicKey) {
-          state.pushEnabled = false;
-          state.pushStatus = "native-only";
-          updatePushButton();
-          showToast("Autorisation Android accordée. Le canal distant doit encore être intégré à l'APK.", "error");
-          return false;
-        }
-        const registration = await pushRegistration();
-        let subscription = await registration.pushManager.getSubscription();
-        subscription = subscription || await withTimeout(registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey),
-        }), 8000, "L'abonnement Android ne répond pas. Réessaie.");
-        await api({ action: "subscribe-push", subscription: subscription.toJSON() });
+        const tokenResult = await nativePlugin.getToken();
+        const token = String(tokenResult?.token || "").trim();
+        if (!token) throw new Error("Firebase n'a pas fourni de jeton à cet Android.");
+        await api({ action: "subscribe-fcm", token, device: userAgent.slice(0, 120) });
+        state.nativeFcmToken = token;
         state.pushConfigured = true;
         state.pushEnabled = true;
         state.pushStatus = "enabled";
@@ -793,6 +812,16 @@
     const button = $("#appSettingsPushTest");
     button.disabled = true;
     try {
+      const nativePlugin = nativeNotificationsPlugin();
+      if (nativePlugin) {
+        const tokenResult = state.nativeFcmToken ? { token: state.nativeFcmToken } : await nativePlugin.getToken();
+        const token = String(tokenResult?.token || "").trim();
+        if (!token) throw new Error("Jeton Firebase Android introuvable.");
+        const nativeData = await api({ action: "test-push", fcmToken: token });
+        if (!nativeData.delivered) throw new Error("La notification Android n’a pas pu être livrée.");
+        showToast("Notification Firebase de test envoyée.");
+        return;
+      }
       const registration = await pushRegistration();
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) throw new Error("Cet appareil n'a pas d'abonnement push actif.");
@@ -2148,7 +2177,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=47", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=48", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2176,7 +2205,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=47", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=48", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

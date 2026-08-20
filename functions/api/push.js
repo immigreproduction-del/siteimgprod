@@ -1,4 +1,5 @@
 const textEncoder = new TextEncoder();
+let firebaseAccessTokenCache = null;
 
 export function isTrustedPushEndpoint(value) {
   try {
@@ -67,6 +68,61 @@ async function hkdfExpand(prk, info, length) {
 
 function base64UrlJson(value) {
   return bytesToBase64Url(textEncoder.encode(JSON.stringify(value)));
+}
+
+function pemToBytes(value) {
+  const normalized = String(value || "").replace(/\\n/g, "\n");
+  const base64 = normalized
+    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
+  if (!base64) throw new Error("Clé privée Firebase absente.");
+  return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+}
+
+async function firebaseAccessToken(env) {
+  const now = Math.floor(Date.now() / 1000);
+  if (firebaseAccessTokenCache?.token && firebaseAccessTokenCache.expiresAt > now + 60) {
+    return firebaseAccessTokenCache.token;
+  }
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToBytes(env.FIREBASE_PRIVATE_KEY),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const header = base64UrlJson({ alg: "RS256", typ: "JWT" });
+  const claims = base64UrlJson({
+    iss: String(env.FIREBASE_CLIENT_EMAIL),
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  });
+  const signingInput = `${header}.${claims}`;
+  const signature = new Uint8Array(await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    key,
+    textEncoder.encode(signingInput)
+  ));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${signingInput}.${bytesToBase64Url(signature)}`,
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) {
+    throw new Error(`Authentification Firebase impossible (${response.status}).`);
+  }
+  firebaseAccessTokenCache = {
+    token: data.access_token,
+    expiresAt: now + Math.max(300, Number(data.expires_in) || 3600),
+  };
+  return data.access_token;
 }
 
 function vapidJwk(env) {
@@ -171,6 +227,46 @@ export function pushPublicKey(env) {
   return pushConfigured(env) ? String(env.VAPID_PUBLIC_KEY) : "";
 }
 
+export function fcmConfigured(env) {
+  return Boolean(env.FIREBASE_PROJECT_ID && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY);
+}
+
+export async function sendFcmPush(env, token, payload) {
+  if (!fcmConfigured(env)) return false;
+  const normalizedToken = String(token || "").trim();
+  if (normalizedToken.length < 20 || normalizedToken.length > 4096 || !/^[A-Za-z0-9_:.-]+$/.test(normalizedToken)) {
+    throw new Error("Jeton FCM invalide.");
+  }
+  const accessToken = await firebaseAccessToken(env);
+  const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(String(env.FIREBASE_PROJECT_ID))}/messages:send`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json; charset=utf-8",
+    },
+    body: JSON.stringify({
+      message: {
+        token: normalizedToken,
+        data: {
+          title: String(payload?.title || "Immigré App").slice(0, 100),
+          body: String(payload?.body || "Nouvelle notification").slice(0, 300),
+          url: String(payload?.url || "/social-app/").slice(0, 500),
+          tag: String(payload?.tag || "immigre-app").slice(0, 100),
+        },
+        android: { priority: "high", ttl: "300s" },
+      },
+    }),
+  });
+  if (!response.ok) {
+    const responseBody = await response.text().catch(() => "");
+    const error = new Error(`Firebase push ${response.status}`);
+    error.status = response.status;
+    error.responseBody = responseBody.slice(0, 500);
+    throw error;
+  }
+  return true;
+}
+
 export async function sendWebPush(env, subscription, payload) {
   if (!pushConfigured(env)) return false;
   if (!isTrustedPushEndpoint(subscription.endpoint)) throw new Error("Destination push non autorisée.");
@@ -196,26 +292,46 @@ export async function sendWebPush(env, subscription, payload) {
 }
 
 export async function sendPushToUser(db, env, userId, payload) {
-  if (!userId || !pushConfigured(env)) return 0;
-  let result;
-  try {
-    result = await db.prepare("SELECT id, endpoint, p256dh, auth FROM community_push_subscriptions WHERE user_id = ?")
-      .bind(userId)
-      .all();
-  } catch (error) {
-    if (/community_push_subscriptions|no such table/i.test(String(error?.message || error))) return 0;
-    throw error;
-  }
+  if (!userId || (!pushConfigured(env) && !fcmConfigured(env))) return 0;
   let sent = 0;
-  for (const row of result.results || []) {
+  if (pushConfigured(env)) {
     try {
-      await sendWebPush(env, { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload);
-      sent += 1;
-    } catch (error) {
-      console.error("Web push failed", row.id, error?.status || error?.message || "unknown");
-      if ([404, 410].includes(Number(error?.status))) {
-        await db.prepare("DELETE FROM community_push_subscriptions WHERE id = ?").bind(row.id).run();
+      const result = await db.prepare("SELECT id, endpoint, p256dh, auth FROM community_push_subscriptions WHERE user_id = ?")
+        .bind(userId)
+        .all();
+      for (const row of result.results || []) {
+        try {
+          await sendWebPush(env, { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload);
+          sent += 1;
+        } catch (error) {
+          console.error("Web push failed", row.id, error?.status || error?.message || "unknown");
+          if ([404, 410].includes(Number(error?.status))) {
+            await db.prepare("DELETE FROM community_push_subscriptions WHERE id = ?").bind(row.id).run();
+          }
+        }
       }
+    } catch (error) {
+      if (!/community_push_subscriptions|no such table/i.test(String(error?.message || error))) throw error;
+    }
+  }
+  if (fcmConfigured(env)) {
+    try {
+      const result = await db.prepare("SELECT id, token FROM community_fcm_tokens WHERE user_id = ?")
+        .bind(userId)
+        .all();
+      for (const row of result.results || []) {
+        try {
+          await sendFcmPush(env, row.token, payload);
+          sent += 1;
+        } catch (error) {
+          console.error("FCM push failed", row.id, error?.status || error?.message || "unknown", error?.responseBody || "");
+          if ([400, 404].includes(Number(error?.status)) && /UNREGISTERED|registration token/i.test(String(error?.responseBody || ""))) {
+            await db.prepare("DELETE FROM community_fcm_tokens WHERE id = ?").bind(row.id).run();
+          }
+        }
+      }
+    } catch (error) {
+      if (!/community_fcm_tokens|no such table/i.test(String(error?.message || error))) throw error;
     }
   }
   return sent;

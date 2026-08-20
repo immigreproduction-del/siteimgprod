@@ -1,4 +1,4 @@
-import { isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendPushToUser, sendWebPush } from "./push.js";
+import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { awardKafpoints } from "./_kafpoints.js";
 
@@ -7,6 +7,7 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const PASSWORD_ITERATIONS = 100000;
 let userActivitySchemaReady = false;
 let socialEnhancementSchemaReady = false;
+let pushSchemaReady = false;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -159,6 +160,7 @@ function requireDatabase(env) {
 }
 
 async function ensurePushSchema(db) {
+  if (pushSchemaReady) return;
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS community_push_subscriptions (
       id TEXT PRIMARY KEY,
@@ -173,6 +175,19 @@ async function ensurePushSchema(db) {
     )
   `).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS community_push_subscriptions_user_idx ON community_push_subscriptions(user_id, updated_at DESC)").run();
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS community_fcm_tokens (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      token TEXT NOT NULL UNIQUE,
+      device TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE
+    )
+  `).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_fcm_tokens_user_idx ON community_fcm_tokens(user_id, updated_at DESC)").run();
+  pushSchemaReady = true;
 }
 
 async function ensurePinnedSchema(db) {
@@ -850,17 +865,29 @@ export async function onRequestGet({ request, env }) {
 
   if (view === "push-config") {
     let subscribed = false;
+    let nativeSubscribed = false;
     if (user) {
       try {
+        await ensurePushSchema(env.IMMIGRE_DB);
         const endpoint = String(new URL(request.url).searchParams.get("endpoint") || "").trim().slice(0, 2048);
+        const fcmToken = String(new URL(request.url).searchParams.get("fcmToken") || "").trim().slice(0, 4096);
         subscribed = endpoint
           ? Boolean(await env.IMMIGRE_DB.prepare("SELECT id FROM community_push_subscriptions WHERE user_id = ? AND endpoint = ? LIMIT 1").bind(user.id, endpoint).first())
           : false;
+        nativeSubscribed = fcmToken
+          ? Boolean(await env.IMMIGRE_DB.prepare("SELECT id FROM community_fcm_tokens WHERE user_id = ? AND token = ? LIMIT 1").bind(user.id, fcmToken).first())
+          : false;
       } catch (error) {
-        if (!/community_push_subscriptions|no such table/i.test(String(error?.message || error))) throw error;
+        if (!/community_(?:push_subscriptions|fcm_tokens)|no such table/i.test(String(error?.message || error))) throw error;
       }
     }
-    return json({ configured: pushConfigured(env), publicKey: pushPublicKey(env), subscribed });
+    return json({
+      configured: pushConfigured(env),
+      publicKey: pushPublicKey(env),
+      subscribed,
+      nativeConfigured: fcmConfigured(env),
+      nativeSubscribed,
+    });
   }
 
   if (view === "mine") {
@@ -1285,6 +1312,7 @@ export async function onRequestPost({ request, env }) {
     };
     await optionalDelete("DELETE FROM community_notifications WHERE recipient_user_id = ? OR actor_user_id = ?", user.id, user.id);
     await optionalDelete("DELETE FROM community_push_subscriptions WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_fcm_tokens WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_social_typing WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_kafpoints_inventory WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_kafpoints_purchases WHERE user_id = ?", user.id);
@@ -1348,6 +1376,36 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
+  if (action === "subscribe-fcm") {
+    if (!fcmConfigured(env)) {
+      return json({ error: "Le canal Firebase Android n'est pas encore configuré sur le serveur." }, 503);
+    }
+    const token = String(body.token || "").trim().slice(0, 4096);
+    if (token.length < 20 || !/^[A-Za-z0-9_:.-]+$/.test(token)) {
+      return json({ error: "Jeton Firebase Android invalide." }, 400);
+    }
+    await ensurePushSchema(db);
+    const id = await digest(token);
+    const now = new Date().toISOString();
+    await db.prepare(`
+      INSERT INTO community_fcm_tokens (id, user_id, token, device, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id, device = excluded.device, updated_at = excluded.updated_at
+    `).bind(id, user.id, token, String(body.device || "Android").slice(0, 120), now, now).run();
+    return json({ ok: true, subscribed: true });
+  }
+
+  if (action === "unsubscribe-fcm") {
+    const token = String(body.token || "").trim().slice(0, 4096);
+    await ensurePushSchema(db);
+    if (token) {
+      await db.prepare("DELETE FROM community_fcm_tokens WHERE user_id = ? AND token = ?").bind(user.id, token).run();
+    } else {
+      await db.prepare("DELETE FROM community_fcm_tokens WHERE user_id = ?").bind(user.id).run();
+    }
+    return json({ ok: true, subscribed: false });
+  }
+
   if (action === "unsubscribe-push") {
     const endpoint = String(body.endpoint || "").trim().slice(0, 2048);
     try {
@@ -1375,6 +1433,20 @@ export async function onRequestPost({ request, env }) {
       tag: `push-test-${user.id}`,
     };
     const endpoint = String(body.endpoint || "").trim().slice(0, 2048);
+    const fcmToken = String(body.fcmToken || "").trim().slice(0, 4096);
+    if (fcmToken) {
+      const tokenRow = await db.prepare("SELECT id, token FROM community_fcm_tokens WHERE user_id = ? AND token = ? LIMIT 1")
+        .bind(user.id, fcmToken)
+        .first();
+      if (!tokenRow) return json({ error: "Cet appareil Android n'est plus enregistré.", delivered: 0, repair: true }, 409);
+      try {
+        await sendFcmPush(env, tokenRow.token, payload);
+        return json({ ok: true, delivered: 1, targeted: true, channel: "fcm" });
+      } catch (error) {
+        console.error("Targeted FCM test failed", tokenRow.id, error?.status || error?.message || "unknown", error?.responseBody || "");
+        return json({ error: "Firebase n'a pas pu livrer la notification à cet Android.", delivered: 0 }, 502);
+      }
+    }
     if (!endpoint) {
       const delivered = await sendPushToUser(db, env, user.id, payload);
       return json({ ok: true, delivered, targeted: false });

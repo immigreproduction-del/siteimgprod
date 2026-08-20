@@ -10,6 +10,8 @@ android/build/
 *.jks
 *.keystore
 keystore.properties
+android/app/google-services.json
+.firebase-service-account*.json
 .android-tools/
 android-assets/
 releases/*.apk
