@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=27" />
-    <link rel="stylesheet" href="/social-hub.css?v=27" />
+    <link rel="stylesheet" href="/social-hub.css?v=28" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -60,6 +60,11 @@
             <span class="hub-live-teaser-icon" aria-hidden="true"><i></i></span>
             <span><small>EN DIRECT DE LA KOMMU</small><strong id="hubLiveTeaserStatus">Voir qui est là maintenant</strong></span>
             <b><span id="hubLiveTeaserCount">0</span> en ligne <em aria-hidden="true">›</em></b>
+          </button>
+          <button class="hub-live-teaser hub-live-now-teaser" id="hubLiveNowTeaser" type="button" data-app-view="live">
+            <span class="hub-live-teaser-icon" aria-hidden="true">✦</span>
+            <span><small>ÇA SE PASSE MAINTENANT</small><strong id="hubLiveNowStatus">Les dernières activités de la kommu</strong></span>
+            <b aria-hidden="true">Voir <em>›</em></b>
           </button>
           <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><div class="hub-home-heading-actions"><button type="button" id="hubCustomizeHome">Personnaliser</button><button type="button" data-app-view="music">Tout voir</button></div></div>
           <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>

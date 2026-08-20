@@ -164,6 +164,8 @@
     const teaserCount = $("#hubLiveTeaserCount"), teaserStatus = $("#hubLiveTeaserStatus");
     if (teaserCount) teaserCount.textContent = String(state.onlineMembers.length);
     if (teaserStatus) teaserStatus.textContent = state.onlineMembers.length ? `${state.onlineMembers.length} membre${state.onlineMembers.length > 1 ? "s" : ""} actif${state.onlineMembers.length > 1 ? "s" : ""} maintenant` : "Voir qui est là maintenant";
+    const nowStatus = $("#hubLiveNowStatus"), latestActivity = state.recentActivity[0];
+    if (nowStatus) nowStatus.textContent = latestActivity ? `${latestActivity.displayName || latestActivity.username || "La kommu"} ${activityLabel(latestActivity)}` : "Les dernières activités de la kommu";
     const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
     const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
