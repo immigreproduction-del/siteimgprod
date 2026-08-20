@@ -190,6 +190,13 @@
     return String(url || "");
   }
 
+  function webImageUrl(url) {
+    const value = compatibleCloudinaryImageUrl(url);
+    return value.startsWith("https://res.cloudinary.com/")
+      ? `/api/media-proxy?url=${encodeURIComponent(value)}`
+      : value;
+  }
+
   function compatibleCloudinaryVideoUrl(url) {
     const value = String(url || "");
     if (!value.includes("/video/upload/") || /\/video\/upload\/[^/]*(?:f_mp4|vc_h264|ac_aac)/i.test(value)) {
@@ -917,7 +924,7 @@
     if (item.type === "audio") {
       return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="none"></audio></div>`;
     }
-    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
+    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img src="${escapeHtml(webImageUrl(item.url))}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
   }
 
   function renderPostMedia(source) {
@@ -931,7 +938,7 @@
     if (comment.mediaType === "video") {
       return `<button type="button" class="app-comment-media is-video" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="video" aria-label="Ouvrir la vidéo"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${videoPosterUrl(comment.mediaUrl) ? ` poster="${escapeHtml(videoPosterUrl(comment.mediaUrl))}"` : ""} muted playsinline webkit-playsinline preload="metadata"></video><span>▶</span></button>`;
     }
-    return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img src="${escapeHtml(compatibleCloudinaryImageUrl(comment.mediaUrl))}" alt="Média de la réponse" loading="lazy" decoding="async" /></button>`;
+    return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img src="${escapeHtml(webImageUrl(comment.mediaUrl))}" alt="Média de la réponse" loading="lazy" decoding="async" /></button>`;
   }
 
   function renderCommentYoutube(comment) {
