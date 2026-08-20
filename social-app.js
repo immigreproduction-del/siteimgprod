@@ -165,6 +165,10 @@
     }[character]));
   }
 
+  function kafItemLabel(id) {
+    return ({ "title-kafologue": "Kafologue officiel", "title-zouille": "Zouille certifiée" }[id] || "");
+  }
+
   function avatarUrl(url) {
     return url || "assets/logos/immigre-production-logo.png";
   }
@@ -470,21 +474,21 @@
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
         const apkVersion = versionName || "1.2.7";
-        setVersion(apkVersion);
+        setVersion(apkVersion === "1.2.7" ? "1.2.8 Beta" : apkVersion);
       } catch {
-        setVersion("1.2.7");
+        setVersion("1.2.8 Beta");
       }
       return;
     }
 
     if (platform.isIos) {
       platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
-      setVersion("1.2.7");
+      setVersion("1.2.8 Beta");
       return;
     }
 
     platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
-    setVersion("1.2.7");
+    setVersion("1.2.8 Beta");
   }
 
   function openVersionHistory() {
@@ -1663,10 +1667,10 @@
         ? profileAboutMarkup(profile, activity, memberLabel)
         : profilePostsMarkup(posts);
     profileView.innerHTML = `
-      <section class="app-profile-summary">
+      <section class="app-profile-summary ${profile.kafFrame ? `has-${escapeHtml(profile.kafFrame)}` : ""}">
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
-          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small><em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
+          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${profile.kafTitle ? `<i class="app-profile-kaftitle">${escapeHtml(kafItemLabel(profile.kafTitle))}</i>` : ""}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
           ${ownProfile ? `<button class="app-profile-edit-button" type="button" id="appProfileEditButton"><span aria-hidden="true">✎</span> Modifier</button>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>
@@ -2031,7 +2035,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=42", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=43", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2059,7 +2063,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=42", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=43", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

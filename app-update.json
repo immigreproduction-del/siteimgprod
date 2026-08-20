@@ -5,12 +5,15 @@
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.7.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.7.apk",
   "message": "Version 1.2.7 : correction de l'autorisation des notifications Android et retour de la cloche dans l'application.",
-  "contentVersion": "2026.08.13.1",
-  "contentTitle": "Notifications Android corrigées",
-  "contentMessage": "La demande d'autorisation est maintenant gérée directement par Android et la cloche indique clairement son état.",
+  "contentVersion": "1.2.8-beta.1",
+  "contentLabel": "1.2.8 BETA",
+  "contentTitle": "Bienvenue dans la 1.2.8 Beta",
+  "contentMessage": "Les Kafpoints deviennent un véritable système de progression pour toute la kommu.",
   "contentNotes": [
-    "Le réglage Android des notifications n'est plus grisé.",
-    "La cloche reste visible et ouvre les réglages une fois l'autorisation accordée.",
-    "L'en-tête affiche uniquement le bon numéro de version."
+    "Ton solde disponible est séparé de ton total gagné : un achat ne fait jamais baisser ton rang.",
+    "Niveaux, badges, missions quotidiennes et défis hebdomadaires sont réunis dans le nouveau Kafcenter.",
+    "Le classement propose désormais les périodes aujourd'hui, cette semaine et depuis toujours.",
+    "La Kafboutique permet d'acheter et d'équiper des récompenses cosmétiques.",
+    "Cette version est en bêta : vérifie-la bien et signale les comportements étranges via Kontact."
   ]
 }

@@ -56,6 +56,7 @@
     "bieredepression_aepzvx",
   ]);
   const homeModuleCatalog = [
+    { id: "kafpoints", label: "Kafpoints", description: "Solde, défis et boutique", view: "home", icon: "kafpoints", glyph: "K" },
     { id: "music", label: "Titres", description: "Musique", view: "music", icon: "music", glyph: "♫" },
     { id: "social", label: "Social", description: "La kommu", view: "feed", icon: "social", glyph: "◎" },
     { id: "radio", label: "Radio", description: "Deux stations", view: "radio", icon: "radio", glyph: "◉" },
@@ -67,7 +68,7 @@
     { id: "blindtest", label: "Kafblindtest", description: "Teste tes oreilles", view: "blindtest", icon: "blindtest", glyph: "?" },
     { id: "ideas", label: "Kafidées", description: "Propose et vote", view: "ideas", icon: "ideas", glyph: "✦" },
   ];
-  const defaultHomeLayout = ["music", "social", "radio", "clips", "albums", "store", "members", "calendar", "blindtest", "ideas"];
+  const defaultHomeLayout = ["kafpoints", "music", "social", "radio", "clips", "albums", "store", "members", "calendar", "blindtest", "ideas"];
 
   const state = {
     tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
@@ -136,6 +137,10 @@
   }
 
   function openHomeModule(moduleId, view, target) {
+    if (moduleId === "kafpoints") {
+      document.querySelector("[data-kafpoints-balance]")?.click();
+      return;
+    }
     socialView(view);
     if (moduleId === "albums" || target === "albums") {
       window.setTimeout(() => $("[data-hub-music-tab='albums']")?.click(), 0);
@@ -1015,13 +1020,13 @@
   }
 
   function showContentUpdate(config) {
-    if (!isAppPlayer || !config?.contentVersion) return;
+    if (!config?.contentVersion) return;
     const version = String(config.contentVersion);
     const key = `immigre-app-content-update-${version}`;
     if (localStorage.getItem(key) === "1") return;
     localStorage.setItem("immigre-social-intro-seen", "1");
     $("#appIntroWelcome").hidden = true;
-    $("#hubUpgradeVersion").textContent = `MISE À JOUR ${version}`;
+    $("#hubUpgradeVersion").textContent = `MISE À JOUR ${config.contentLabel || version}`;
     $("#hubUpgradeTitle").textContent = config.contentTitle || "Immigré App évolue";
     $("#hubUpgradeMessage").textContent = config.contentMessage || "Les nouveautés sont déjà installées.";
     const notes = Array.isArray(config.contentNotes) ? config.contentNotes.filter(Boolean) : [];
@@ -1118,7 +1123,7 @@
 
   let appUpdateCheckAt = 0;
   async function checkAppUpdates(force = false) {
-    if (!isAppPlayer && !androidUpdatePreview) return;
+    if (!document.getElementById("hubUpgrade") && !androidUpdatePreview) return;
     const now = Date.now();
     if (!force && now - appUpdateCheckAt < 60_000) return;
     appUpdateCheckAt = now;

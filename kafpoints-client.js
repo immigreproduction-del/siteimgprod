@@ -4,42 +4,111 @@
   if (!buttons.length) return;
   let dashboard = null;
   let loading = null;
+  let activeTab = "overview";
+  let rankingPeriod = "all";
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
   const formatDate = (value) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+  const profileUrl = (entry) => `/social-app/?view=profile&userId=${encodeURIComponent(entry.userId)}`;
   const sheet = document.createElement("section");
   sheet.className = "kafpoints-sheet";
   sheet.hidden = true;
-  sheet.innerHTML = `<div class="kafpoints-panel" role="dialog" aria-modal="true" aria-labelledby="kafpointsTitle"><header><div class="kafpoints-panel-brand"><img src="/assets/icons/kafpoints.png" alt="" /><span><small>KAFPOINTS</small><h2 id="kafpointsTitle">Le classement</h2></span></div><button class="kafpoints-close" type="button" aria-label="Fermer">×</button></header><div class="kafpoints-content"><p class="kafpoints-empty">Chargement...</p></div></div>`;
+  sheet.innerHTML = `<div class="kafpoints-panel" role="dialog" aria-modal="true" aria-labelledby="kafpointsTitle"><header><div class="kafpoints-panel-brand"><img src="/assets/icons/kafpoints.png" alt="" /><span><small>KAFPOINTS</small><h2 id="kafpointsTitle">Kafcenter</h2></span></div><button class="kafpoints-close" type="button" aria-label="Fermer">×</button></header><nav class="kafpoints-tabs" aria-label="Sections Kafpoints"><button class="is-active" data-kaf-tab="overview">Aperçu</button><button data-kaf-tab="ranking">Classement</button><button data-kaf-tab="shop">Kafboutique</button></nav><div class="kafpoints-content"><p class="kafpoints-empty">Chargement...</p></div></div>`;
   document.body.appendChild(sheet);
 
+  function showKafToast(amount, text = "Kafpoints gagnés") {
+    if (!amount || amount < 1) return;
+    const toast = document.createElement("div");
+    toast.className = "kafpoints-reward-toast";
+    toast.innerHTML = `<img src="/assets/icons/kafpoints.png" alt="" /><span><strong>+${amount} KP</strong><small>${escapeHtml(text)}</small></span>`;
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add("is-visible"));
+    setTimeout(() => { toast.classList.remove("is-visible"); setTimeout(() => toast.remove(), 350); }, 3000);
+  }
+
+  function rememberLifetime(data, { announce = true } = {}) {
+    const key = "immigre-kafpoints-lifetime";
+    const previous = Number(localStorage.getItem(key) || data.lifetime || 0);
+    if (announce && data.lifetime > previous) showKafToast(data.lifetime - previous);
+    localStorage.setItem(key, String(data.lifetime));
+  }
+
   function updateButtons() {
-    buttons.forEach((button) => { const value = button.querySelector("[data-kafpoints-value]"); if (value) value.textContent = dashboard ? dashboard.balance.toLocaleString("fr-FR") : "—"; button.hidden = !dashboard; });
+    buttons.forEach((button) => {
+      const value = button.querySelector("[data-kafpoints-value]");
+      if (value) value.textContent = dashboard ? dashboard.balance.toLocaleString("fr-FR") : "—";
+      button.hidden = !dashboard;
+      button.classList.toggle("has-points", Boolean(dashboard?.balance));
+    });
+  }
+
+  function missionMarkup(mission, weekly = false) {
+    const reward = weekly ? mission.reward : mission.points;
+    const claimable = weekly && mission.complete && !mission.claimed;
+    return `<article class="kafpoints-mission ${mission.complete ? "is-complete" : ""}"><span><strong>${escapeHtml(mission.label)}</strong><small>${mission.progress}/${mission.goal}${mission.claimed ? " · Récupéré" : mission.complete ? " · Terminé" : ""}</small><i class="kafpoints-progress"><i style="width:${Math.round((mission.progress / mission.goal) * 100)}%"></i></i></span>${claimable ? `<button data-kaf-action="claim" data-challenge-id="${escapeHtml(mission.id)}">+${reward} KP</button>` : `<b>+${reward}</b>`}</article>`;
+  }
+
+  function rankingMarkup() {
+    const list = dashboard.leaderboards?.[rankingPeriod] || dashboard.leaderboard || [];
+    const podium = list.slice(0, 3).map((entry, index) => `<a href="${profileUrl(entry)}" class="kafpoints-podium-place place-${index + 1}"><span class="kafpoints-medal">${index + 1}</span>${entry.avatarUrl ? `<img src="${escapeHtml(entry.avatarUrl)}" alt="" />` : `<i>${escapeHtml(entry.displayName.slice(0, 1))}</i>`}<strong>${escapeHtml(entry.displayName)}</strong><small>@${escapeHtml(entry.username)}</small><b>${entry.points.toLocaleString("fr-FR")} KP</b></a>`).join("");
+    const rows = list.map((entry) => `<a href="${profileUrl(entry)}" class="kafpoints-rank ${entry.isMe ? "is-me" : ""}"><em>${entry.rank}</em>${entry.avatarUrl ? `<img src="${escapeHtml(entry.avatarUrl)}" alt="" />` : ""}<span><strong>${escapeHtml(entry.displayName)}</strong><small>@${escapeHtml(entry.username)}${entry.isMe ? " · Toi" : ""}</small></span><b>${entry.points.toLocaleString("fr-FR")} KP</b></a>`).join("");
+    return `<section class="kafpoints-section kafpoints-leaderboard-section"><div class="kafpoints-section-title"><span><small>LES KAFLÉGENDES</small><h3>Au sommet de la kommu</h3></span></div><div class="kafpoints-periods"><button class="${rankingPeriod === "daily" ? "is-active" : ""}" data-kaf-period="daily">Aujourd'hui</button><button class="${rankingPeriod === "weekly" ? "is-active" : ""}" data-kaf-period="weekly">Cette semaine</button><button class="${rankingPeriod === "all" ? "is-active" : ""}" data-kaf-period="all">Depuis toujours</button></div><div class="kafpoints-podium">${podium || '<p class="kafpoints-empty">Le trône attend sa première kaflégende.</p>'}</div><div class="kafpoints-ranking">${rows || '<p class="kafpoints-empty">Aucun classement.</p>'}</div><p class="kafpoints-ranking-note">Les achats ne font jamais baisser ton rang : le classement utilise tous les Kafpoints gagnés depuis toujours.</p></section>`;
+  }
+
+  function overviewMarkup() {
+    const next = dashboard.level.next;
+    const badges = dashboard.badges.map((badge) => `<span class="kafpoints-badge"><i>${escapeHtml(badge.icon)}</i>${escapeHtml(badge.name)}</span>`).join("");
+    const history = dashboard.history.map((entry) => `<article class="kafpoints-history-item ${entry.kind === "purchase" ? "is-spent" : ""}"><span><strong>${escapeHtml(entry.label)}</strong><small>${formatDate(entry.created_at)}</small></span><b>${entry.kind === "purchase" ? "−" : "+"}${Number(entry.points).toLocaleString("fr-FR")}</b></article>`).join("");
+    return `<section class="kafpoints-hero"><img src="/assets/icons/kafpoints.png" alt="Kafpoints" /><div><small>NIVEAU ${dashboard.level.level}</small><h2>${escapeHtml(dashboard.level.name)}</h2><p>Deviens une kaflégende en atteignant le sommet de la kommu.</p></div></section><div class="kafpoints-summary"><article><small>Solde disponible</small><strong>${dashboard.balance.toLocaleString("fr-FR")} <em>KP</em></strong><span>${dashboard.spent.toLocaleString("fr-FR")} dépensés</span></article><article><small>Total gagné</small><strong>${dashboard.lifetime.toLocaleString("fr-FR")}</strong><span>+${dashboard.today.toLocaleString("fr-FR")} aujourd'hui</span></article></div><section class="kafpoints-level"><div><span><small>Niveau ${dashboard.level.level}</small><strong>${escapeHtml(dashboard.level.name)}</strong></span><b>${next ? `${dashboard.lifetime}/${next.min} KP` : "Niveau maximum"}</b></div><i><i style="width:${dashboard.level.progress}%"></i></i>${badges ? `<div class="kafpoints-badges">${badges}</div>` : ""}</section><section class="kafpoints-section"><h3>Missions du jour</h3><div class="kafpoints-missions">${dashboard.missions.map((mission) => missionMarkup(mission)).join("")}</div></section><section class="kafpoints-section"><div class="kafpoints-section-title"><span><small>BONUS</small><h3>Défis de la semaine</h3></span></div><div class="kafpoints-missions">${dashboard.weeklyChallenges.map((mission) => missionMarkup(mission, true)).join("")}</div></section><section class="kafpoints-section"><h3>Derniers mouvements</h3><div class="kafpoints-history">${history || '<p class="kafpoints-empty">Tes premiers Kafpoints arrivent.</p>'}</div></section>`;
+  }
+
+  function shopMarkup() {
+    const items = dashboard.shop.map((item) => `<article class="kaf-shop-item ${item.owned ? "is-owned" : ""}" style="--item-accent:${escapeHtml(item.accent)}"><i>${escapeHtml(item.icon)}</i><span><small>${escapeHtml(item.type)}</small><strong>${escapeHtml(item.name)}</strong><p>${escapeHtml(item.description)}</p></span><div><b>${item.cost} KP</b>${item.owned ? `<button data-kaf-action="equip" data-item-id="${escapeHtml(item.id)}" class="${item.equipped ? "is-equipped" : ""}">${item.equipped ? "Équipé" : "Équiper"}</button>` : `<button data-kaf-action="purchase" data-item-id="${escapeHtml(item.id)}" ${dashboard.balance < item.cost ? "disabled" : ""}>Acheter</button>`}</div></article>`).join("");
+    return `<section class="kaf-shop-hero"><span><small>KAFBOUTIQUE</small><h2>Dépense ton solde.<br />Garde ta légende.</h2><p>Les objets sont permanents. Ton total historique et ton rang ne diminuent jamais.</p></span><strong>${dashboard.balance.toLocaleString("fr-FR")} <small>KP</small></strong></section><div class="kaf-shop-grid">${items}</div>`;
   }
 
   function render() {
     if (!dashboard) return;
-    const missions = dashboard.missions.map((mission) => `<article class="kafpoints-mission ${mission.complete ? "is-complete" : ""}"><span><strong>${escapeHtml(mission.label)}</strong><small>${mission.progress}/${mission.goal}${mission.complete ? " · Terminée" : ""}</small><i class="kafpoints-progress"><i style="width:${Math.round((mission.progress / mission.goal) * 100)}%"></i></i></span><b>+${mission.points}</b></article>`).join("");
-    const ranking = dashboard.leaderboard.map((entry) => `<article class="kafpoints-rank ${entry.isMe ? "is-me" : ""}"><em>${entry.rank}</em><span><strong>${escapeHtml(entry.displayName)}</strong><small>@${escapeHtml(entry.username)}${entry.isMe ? " · Toi" : ""}</small></span><b>${entry.points.toLocaleString("fr-FR")} KP</b></article>`).join("");
-    const podium = dashboard.leaderboard.slice(0, 3).map((entry, index) => `<article class="kafpoints-podium-place place-${index + 1}"><span class="kafpoints-medal">${["1", "2", "3"][index]}</span><strong>${escapeHtml(entry.displayName)}</strong><small>@${escapeHtml(entry.username)}</small><b>${entry.points.toLocaleString("fr-FR")} KP</b></article>`).join("");
-    const history = dashboard.history.map((entry) => `<article class="kafpoints-history-item"><span><strong>${escapeHtml(entry.label)}</strong><small>${formatDate(entry.created_at)}</small></span><b>+${entry.points}</b></article>`).join("");
-    sheet.querySelector(".kafpoints-content").innerHTML = `<section class="kafpoints-hero"><img src="/assets/icons/kafpoints.png" alt="Kafpoints" /><div><small>CLASSEMENT OFFICIEL</small><h2>Deviens une kaflégende.</h2><p>Gagne des Kafpoints, accomplis tes missions et atteins le sommet de la kommu.</p></div></section><div class="kafpoints-summary"><article><small>Ton solde</small><strong>${dashboard.balance.toLocaleString("fr-FR")} <em>KP</em></strong></article><article><small>Gagnés aujourd'hui</small><strong>+${dashboard.today.toLocaleString("fr-FR")}</strong></article></div><section class="kafpoints-section kafpoints-leaderboard-section"><div class="kafpoints-section-title"><span><small>LES KAFLEGENDES</small><h3>Classement des Kafpoints</h3></span><b>${dashboard.leaderboard.length} membre${dashboard.leaderboard.length > 1 ? "s" : ""}</b></div><div class="kafpoints-podium">${podium || '<p class="kafpoints-empty">Le trône attend sa première kaflégende.</p>'}</div><div class="kafpoints-ranking">${ranking || '<p class="kafpoints-empty">Aucun classement.</p>'}</div></section><section class="kafpoints-section"><h3>Missions du jour</h3><div class="kafpoints-missions">${missions}</div></section><section class="kafpoints-section"><h3>Ton historique</h3><div class="kafpoints-history">${history || '<p class="kafpoints-empty">Tes premiers Kafpoints arrivent.</p>'}</div></section>`;
+    sheet.querySelectorAll("[data-kaf-tab]").forEach((button) => button.classList.toggle("is-active", button.dataset.kafTab === activeTab));
+    sheet.querySelector(".kafpoints-content").innerHTML = activeTab === "ranking" ? rankingMarkup() : activeTab === "shop" ? shopMarkup() : overviewMarkup();
   }
 
-  async function load({ claim = false } = {}) {
+  async function request(action, payload = {}) {
+    const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...payload }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Action impossible.");
+    const previous = dashboard?.lifetime || data.lifetime;
+    dashboard = data; updateButtons(); render();
+    if (data.lifetime > previous) showKafToast(data.lifetime - previous);
+    rememberLifetime(data, { announce: false });
+    return data;
+  }
+
+  async function load({ claim = false, announce = true } = {}) {
     if (loading) return loading;
     loading = (async () => {
       const response = await fetch("/api/kafpoints", { method: claim ? "POST" : "GET", credentials: "same-origin", cache: "no-store", headers: claim ? { "Content-Type": "application/json" } : {}, body: claim ? JSON.stringify({ action: "claim-daily-app-open" }) : undefined });
       if (response.status === 401) { dashboard = null; updateButtons(); return null; }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Kafpoints indisponibles.");
-      dashboard = data; updateButtons(); render(); return data;
+      dashboard = data; updateButtons(); render(); rememberLifetime(data, { announce }); return data;
     })().catch(() => null).finally(() => { loading = null; });
     return loading;
   }
 
-  buttons.forEach((button) => button.addEventListener("click", async () => { sheet.hidden = false; document.body.style.overflow = "hidden"; await load(); render(); }));
-  sheet.addEventListener("click", (event) => { if (event.target === sheet || event.target.closest(".kafpoints-close")) { sheet.hidden = true; document.body.style.overflow = ""; } });
+  buttons.forEach((button) => button.addEventListener("click", async () => { sheet.hidden = false; document.body.style.overflow = "hidden"; await load({ announce: false }); render(); }));
+  sheet.addEventListener("click", async (event) => {
+    if (event.target === sheet || event.target.closest(".kafpoints-close")) { sheet.hidden = true; document.body.style.overflow = ""; return; }
+    const tab = event.target.closest("[data-kaf-tab]"); if (tab) { activeTab = tab.dataset.kafTab; render(); return; }
+    const period = event.target.closest("[data-kaf-period]"); if (period) { rankingPeriod = period.dataset.kafPeriod; render(); return; }
+    const action = event.target.closest("[data-kaf-action]"); if (!action || action.disabled) return;
+    action.disabled = true;
+    try {
+      if (action.dataset.kafAction === "purchase") await request("purchase-item", { itemId: action.dataset.itemId });
+      if (action.dataset.kafAction === "equip") await request("equip-item", { itemId: action.dataset.itemId });
+      if (action.dataset.kafAction === "claim") await request("claim-weekly-challenge", { challengeId: action.dataset.challengeId });
+    } catch (error) { showKafToast(0); window.dispatchEvent(new CustomEvent("immigre:toast", { detail: error.message })); alert(error.message); }
+  });
   window.addEventListener("immigre:kafpoints-refresh", () => load());
   window.addEventListener("immigre:authchange", () => load({ claim: location.pathname.startsWith("/social-app") }));
   load({ claim: location.pathname.startsWith("/social-app") });

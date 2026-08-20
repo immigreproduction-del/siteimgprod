@@ -6990,7 +6990,7 @@ setTheme(localStorage.getItem("immigre-theme") || "dark");
 setNightMode(localStorage.getItem("immigre-night-mode") === "true");
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/site-sw.js?v=2", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=3", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();
@@ -7045,8 +7045,28 @@ function syncPageFromLocation() {
   setPage(parts[0] || "home");
 }
 
+function showKafpointsBetaAnnouncement() {
+  const key = "immigre-release-1.2.8-beta-seen";
+  if (localStorage.getItem(key) === "1" || document.querySelector(".release-128-modal")) return;
+  const blockingModal = document.querySelector("#accountWelcomeModal:not([hidden]), #socialAppAnnouncement:not([hidden]), #activityConsentModal:not([hidden]), #dailyVoteModal:not([hidden])");
+  if (blockingModal) {
+    window.setTimeout(showKafpointsBetaAnnouncement, 900);
+    return;
+  }
+  const modal = document.createElement("section");
+  modal.className = "release-128-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.innerHTML = `<div class="release-128-card"><img src="/assets/icons/kafpoints.png" alt="" /><small>IMMIGRÉ APP · 1.2.8 BETA</small><h2>Les Kafpoints sont arrivés.</h2><p>Gagne des points en faisant vivre la kommu, monte de niveau et atteins le sommet sans perdre ton rang quand tu dépenses.</p><ul><li>Missions quotidiennes et défis hebdomadaires</li><li>Classements animés du jour, de la semaine et de toujours</li><li>Niveaux, badges et nouvelle Kafboutique</li></ul><button class="button primary" type="button" data-release-kafpoints>Découvrir le Kafcenter</button><button class="release-128-later" type="button" data-release-close>J’ai compris</button></div>`;
+  document.body.appendChild(modal);
+  const close = () => { localStorage.setItem(key, "1"); modal.classList.add("is-closing"); setTimeout(() => modal.remove(), 260); };
+  modal.querySelector("[data-release-close]").addEventListener("click", close);
+  modal.querySelector("[data-release-kafpoints]").addEventListener("click", () => { close(); if (communityUser) document.querySelector("[data-kafpoints-balance]")?.click(); else { setPage("account"); openAccountAuth("login"); } });
+}
+
 syncPageFromLocation();
 setupMediaSession();
 window.addEventListener("keydown", handleMediaKeydown);
+window.setTimeout(showKafpointsBetaAnnouncement, 1700);
 
 

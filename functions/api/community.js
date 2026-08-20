@@ -295,8 +295,30 @@ function userPayload(user, viewerId = user?.id || "") {
     avatarUrl: user.avatar_url || "",
     createdAt: user.created_at || "",
     lastSeenAt: isOwner || consent === true ? user.last_seen_at || "" : "",
+    kafpoints: user.kafpoints || null,
+    kafTitle: user.kaf_title || "",
+    kafFrame: user.kaf_frame || "",
+    kafTheme: user.kaf_theme || "",
     ...(isOwner ? { activityConsent: consent } : {}),
   };
+}
+
+async function attachKafProfile(db, profile) {
+  if (!profile?.id) return profile;
+  try {
+    const [points, equipped] = await Promise.all([
+      db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ?").bind(profile.id).first(),
+      db.prepare("SELECT item_id, item_type FROM community_kafpoints_inventory WHERE user_id = ? AND equipped = 1").bind(profile.id).all(),
+    ]);
+    const total = Number(points?.total || 0);
+    const levels = [[2500, 7, "Kafultime"], [1500, 6, "Kafmonarque"], [900, 5, "Kaflégende"], [500, 4, "Kafconfirmé"], [250, 3, "Kafhabitué"], [100, 2, "Kafinitié"], [0, 1, "Kafnovice"]];
+    const level = levels.find(([minimum]) => total >= minimum) || levels.at(-1);
+    const items = equipped.results || [];
+    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2] }, kaf_title: items.find((item) => item.item_type === "title")?.item_id || "", kaf_frame: items.find((item) => item.item_type === "frame")?.item_id || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
+  } catch (error) {
+    if (!/kafpoints|no such table/i.test(String(error?.message || error))) throw error;
+    return profile;
+  }
 }
 
 async function playlistRows(db, ownerId = null, viewerId = null) {
@@ -836,6 +858,7 @@ export async function onRequestGet({ request, env }) {
     if (!profile) {
       return json({ error: "Profil introuvable." }, 404);
     }
+    profile = await attachKafProfile(env.IMMIGRE_DB, profile);
     const posts = (await socialFeed(env.IMMIGRE_DB, user?.id))
       .filter((post) => post.authorId === profile.id)
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.createdAt) - new Date(a.createdAt));
