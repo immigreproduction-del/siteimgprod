@@ -130,7 +130,7 @@ public final class ImmigreNotificationsPlugin extends Plugin {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         NotificationCompat.Builder notification = new NotificationCompat.Builder(getContext(), CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_immigre)
+            .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Immigre App")
             .setContentText("Tout fonctionne : les notifications Android sont activees.")
             .setContentIntent(contentIntent)
