@@ -185,11 +185,9 @@
   }
 
   function compatibleCloudinaryImageUrl(url) {
-    const value = String(url || "");
-    if (/\.gif(?:\?.*)?$/i.test(value)) return value;
-    if (!value.includes("/image/upload/") || !/\.webp(?:\?.*)?$/i.test(value)) return value;
-    const transformed = value.replace("/image/upload/", "/image/upload/f_jpg,q_auto:good/");
-    return transformed.replace(/\.webp(\?.*)?$/i, ".jpg$1");
+    // Cloudinary already returns an optimized, browser-compatible secure URL.
+    // Rewriting it here could invalidate newer signed/uploaded URLs.
+    return String(url || "");
   }
 
   function compatibleCloudinaryVideoUrl(url) {
