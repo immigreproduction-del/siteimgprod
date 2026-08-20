@@ -1,10 +1,10 @@
 {
-  "versionCode": 14,
+  "versionCode": 15,
   "versionName": "1.2.8",
   "mandatory": true,
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.8.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.8.apk",
-  "message": "Version 1.2.8 : notifications Firebase natives sur Android, y compris lorsque l'application est en arrière-plan.",
+  "message": "Version 1.2.8 : notifications Firebase natives sur Android avec le logo Immigré App.",
   "contentVersion": "1.2.8-kaflegende.1",
   "contentLabel": "1.2.8 KAFLÉGENDE EDITION · BETA",
   "contentTitle": "La Kaflégende Edition Beta est arrivée",
