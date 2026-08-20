@@ -176,7 +176,7 @@
   }
   async function loadRecentActivity() {
     if (state.activityRequest) return state.activityRequest;
-    state.activityRequest = fetch("/api/community?view=recent-activity", { cache: "no-store", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => {}).finally(() => { state.activityRequest = null; });
+    state.activityRequest = fetch(`/api/community?view=recent-activity&t=${Date.now()}`, { cache: "no-store", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => {}).finally(() => { state.activityRequest = null; });
     return state.activityRequest;
   }
 
@@ -712,7 +712,10 @@
     if (!track?.id) return;
     try {
       const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: track.id }) });
-      if (response.ok) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+      if (response.ok) {
+        window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+        window.dispatchEvent(new CustomEvent("immigre:activity-refresh"));
+      }
     } catch {}
   }
 
@@ -1258,6 +1261,7 @@
     $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubLiveActivityRefresh")?.addEventListener("click", loadRecentActivity);
+    window.addEventListener("immigre:activity-refresh", loadRecentActivity);
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer);
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious); $("#hubPlayerNextUp").addEventListener("click", () => playNext());
     $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: state.shuffle }).catch(() => {}); updatePlayerUi(); });
