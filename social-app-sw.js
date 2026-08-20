@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v62";
+const CACHE_NAME = "immigre-social-v63";
 const CACHE_PREFIX = "immigre-social-";
 const APP_SHELL = [
   "/social-app/",
@@ -8,6 +8,7 @@ const APP_SHELL = [
   "/social-hub.css",
   "/social-hub.js",
   "/social-community-suite.js",
+  "/assets/icons/kafidees.gif",
   "/assets/logos/immigre-production-logo.png",
   "/assets/app-icons/social-192.png",
   "/assets/app-icons/social-512.png",

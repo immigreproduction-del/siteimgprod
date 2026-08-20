@@ -22,8 +22,8 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=27" />
-    <link rel="stylesheet" href="/social-hub.css?v=28" />
+    <link rel="stylesheet" href="/social-app.css?v=28" />
+    <link rel="stylesheet" href="/social-hub.css?v=29" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -65,6 +65,11 @@
             <span class="hub-live-teaser-icon" aria-hidden="true">✦</span>
             <span><small>ÇA SE PASSE MAINTENANT</small><strong id="hubLiveNowStatus">Les dernières activités de la kommu</strong></span>
             <b aria-hidden="true">Voir <em>›</em></b>
+          </button>
+          <button class="hub-live-teaser hub-idea-teaser" id="hubIdeaTeaser" type="button" data-app-view="ideas">
+            <span class="hub-idea-teaser-icon"><img src="/assets/icons/kafidees.gif" alt="" /></span>
+            <span><small>BOÎTE À KAFIDÉES</small><strong>Une idée à proposer ou à soutenir ?</strong></span>
+            <b><span id="hubIdeaTeaserCount">—</span> idées <em aria-hidden="true">›</em></b>
           </button>
           <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><div class="hub-home-heading-actions"><button type="button" id="hubCustomizeHome">Personnaliser</button><button type="button" data-app-view="music">Tout voir</button></div></div>
           <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>
@@ -196,7 +201,8 @@
         </section>
 
         <section class="app-view hub-view hub-suite-view" id="hubIdeasView" data-app-screen="ideas">
-          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Propose, vote, améliore</p><h1>Boîtes à Kafidées</h1></div><button class="hub-suite-add" id="hubIdeaAdd" type="button"><span>＋</span> Proposer</button></div>
+          <div class="hub-ideas-hero"><div><p class="app-kicker">Les idées de la kommu</p><h1>Boîtes à Kafidées</h1><p>Propose une idée, fais-la monter ou donne ton avis. Les meilleures Kafidées prennent vie ici.</p></div><img src="/assets/icons/kafidees.gif" alt="" /></div>
+          <div class="app-view-heading hub-view-heading hub-ideas-heading"><div><small id="hubIdeasCount">Les Kafidées publiques</small></div><button class="hub-suite-add" id="hubIdeaAdd" type="button"><span>＋</span> Proposer</button></div>
           <form class="hub-community-form" id="hubIdeaForm" hidden>
             <div class="hub-community-form-heading"><div><small>NOUVELLE IDÉE</small><strong>Balance ta Kafidée</strong></div><button type="button" id="hubIdeaCancel" aria-label="Fermer">×</button></div>
             <label>Titre<input name="title" maxlength="100" required placeholder="Une nouvelle idée pour Immigré Prod" /></label><label>Explique ton idée <small>(facultatif)</small><textarea name="description" maxlength="600" rows="4" placeholder="Pourquoi ça serait bien ?"></textarea></label>
@@ -535,9 +541,9 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=43" defer></script>
+    <script src="/social-app.js?v=44" defer></script>
     <script src="/social-hub.js?v=32" defer></script>
-    <script src="/social-community-suite.js?v=8" defer></script>
+    <script src="/social-community-suite.js?v=9" defer></script>
     <script src="/kafpoints-client.js?v=4" defer></script>
   </body>
 </html>

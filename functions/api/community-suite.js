@@ -57,10 +57,20 @@ export async function ensureCommunitySuiteSchema(db) {
     `CREATE TABLE IF NOT EXISTS community_idea_votes (
       idea_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
+      vote INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       PRIMARY KEY (idea_id, user_id)
     )`,
     "CREATE INDEX IF NOT EXISTS community_idea_votes_user_idx ON community_idea_votes(user_id)",
+    `CREATE TABLE IF NOT EXISTS community_idea_comments (
+      id TEXT PRIMARY KEY,
+      idea_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    "CREATE INDEX IF NOT EXISTS community_idea_comments_idea_idx ON community_idea_comments(idea_id, created_at)",
     `CREATE TABLE IF NOT EXISTS community_blindtest_scores (
       user_id TEXT PRIMARY KEY,
       best_score INTEGER NOT NULL DEFAULT 0,
@@ -86,6 +96,7 @@ export async function ensureCommunitySuiteSchema(db) {
     "CREATE INDEX IF NOT EXISTS community_calendar_preferences_enabled_idx ON community_calendar_preferences(reminders_enabled)",
   ];
   for (const statement of statements) await db.prepare(statement).run();
+  try { await db.prepare("ALTER TABLE community_idea_votes ADD COLUMN vote INTEGER NOT NULL DEFAULT 1").run(); } catch (error) { if (!/duplicate column/i.test(String(error?.message || error))) throw error; }
   schemaReady = true;
 }
 
@@ -253,8 +264,10 @@ async function ideasPayload(db, user, sort) {
   const order = sort === "new" ? "i.created_at DESC" : "votes DESC, i.created_at DESC";
   const rows = await db.prepare(`
     SELECT i.*, u.username, u.display_name, u.avatar_url,
-      COUNT(v.user_id) AS votes,
-      MAX(CASE WHEN v.user_id = ? THEN 1 ELSE 0 END) AS viewer_voted
+      COALESCE(SUM(CASE WHEN v.vote = 1 THEN 1 WHEN v.vote = -1 THEN -1 ELSE 0 END), 0) AS votes,
+      COALESCE(SUM(CASE WHEN v.vote = 1 THEN 1 ELSE 0 END), 0) AS up_votes,
+      COALESCE(SUM(CASE WHEN v.vote = -1 THEN 1 ELSE 0 END), 0) AS down_votes,
+      COALESCE(MAX(CASE WHEN v.user_id = ? THEN v.vote ELSE 0 END), 0) AS viewer_vote
     FROM community_ideas i
     JOIN community_users u ON u.id = i.user_id
     LEFT JOIN community_idea_votes v ON v.idea_id = i.id
@@ -262,6 +275,17 @@ async function ideasPayload(db, user, sort) {
     ORDER BY ${order}
     LIMIT 100
   `).bind(user?.id || "").all();
+  let commentRows = { results: [] };
+  try {
+    commentRows = await db.prepare(`SELECT c.id, c.idea_id, c.user_id, c.body, c.created_at, u.username, u.display_name, u.avatar_url
+      FROM community_idea_comments c JOIN community_users u ON u.id = c.user_id
+      ORDER BY c.created_at ASC LIMIT 500`).all();
+  } catch (error) { if (!/no such table/i.test(String(error?.message || error))) throw error; }
+  const commentsByIdea = new Map();
+  for (const comment of commentRows.results || []) {
+    if (!commentsByIdea.has(comment.idea_id)) commentsByIdea.set(comment.idea_id, []);
+    commentsByIdea.get(comment.idea_id).push({ id: comment.id, userId: comment.user_id, username: comment.username, displayName: comment.display_name || comment.username, avatarUrl: comment.avatar_url || "", body: comment.body, createdAt: comment.created_at, canDelete: comment.user_id === user?.id });
+  }
   return {
     ideas: (rows.results || []).map((idea) => ({
       id: idea.id,
@@ -269,7 +293,10 @@ async function ideasPayload(db, user, sort) {
       description: idea.description || "",
       status: idea.status || "new",
       votes: Number(idea.votes || 0),
-      viewerVoted: Boolean(Number(idea.viewer_voted)),
+      upVotes: Number(idea.up_votes || 0),
+      downVotes: Number(idea.down_votes || 0),
+      viewerVote: Number(idea.viewer_vote || 0),
+      comments: commentsByIdea.get(idea.id) || [],
       authorId: idea.user_id,
       author: idea.username,
       displayName: idea.display_name || idea.username,
@@ -386,6 +413,7 @@ export async function onRequestPost({ request, env }) {
     if (!owned) return json({ error: "Idée introuvable ou non modifiable." }, 404);
     await db.batch([
       db.prepare("DELETE FROM community_idea_votes WHERE idea_id = ?").bind(id),
+      db.prepare("DELETE FROM community_idea_comments WHERE idea_id = ?").bind(id),
       db.prepare("DELETE FROM community_ideas WHERE id = ?").bind(id),
     ]);
     return json({ ok: true });
@@ -393,12 +421,37 @@ export async function onRequestPost({ request, env }) {
 
   if (action === "toggle-idea-vote") {
     const id = cleanText(body.id, 80);
+    const requestedVote = Number(body.vote);
+    const vote = requestedVote === -1 ? -1 : requestedVote === 1 ? 1 : 0;
     const idea = await db.prepare("SELECT id FROM community_ideas WHERE id = ? LIMIT 1").bind(id).first();
     if (!idea) return json({ error: "Cette idée n'existe plus." }, 404);
-    const existing = await db.prepare("SELECT idea_id FROM community_idea_votes WHERE idea_id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
-    if (existing) await db.prepare("DELETE FROM community_idea_votes WHERE idea_id = ? AND user_id = ?").bind(id, user.id).run();
-    else await db.prepare("INSERT INTO community_idea_votes (idea_id, user_id, created_at) VALUES (?, ?, ?)").bind(id, user.id, now).run();
-    return json({ ok: true, voted: !existing });
+    const existing = await db.prepare("SELECT vote FROM community_idea_votes WHERE idea_id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
+    if (!vote || Number(existing?.vote) === vote) {
+      if (existing) await db.prepare("DELETE FROM community_idea_votes WHERE idea_id = ? AND user_id = ?").bind(id, user.id).run();
+      return json({ ok: true, vote: 0 });
+    }
+    if (existing) await db.prepare("UPDATE community_idea_votes SET vote = ?, created_at = ? WHERE idea_id = ? AND user_id = ?").bind(vote, now, id, user.id).run();
+    else await db.prepare("INSERT INTO community_idea_votes (idea_id, user_id, vote, created_at) VALUES (?, ?, ?, ?)").bind(id, user.id, vote, now).run();
+    return json({ ok: true, vote });
+  }
+
+  if (action === "add-idea-comment") {
+    const id = cleanText(body.id, 80);
+    const comment = cleanText(body.body, 500);
+    if (comment.length < 1) return json({ error: "Écris un commentaire avant d'envoyer." }, 400);
+    const idea = await db.prepare("SELECT id FROM community_ideas WHERE id = ? LIMIT 1").bind(id).first();
+    if (!idea) return json({ error: "Cette Kafidée n'existe plus." }, 404);
+    const commentId = crypto.randomUUID();
+    await db.prepare(`INSERT INTO community_idea_comments (id, idea_id, user_id, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .bind(commentId, id, user.id, comment, now, now).run();
+    return json({ ok: true, id: commentId });
+  }
+
+  if (action === "delete-idea-comment") {
+    const id = cleanText(body.id, 80);
+    const result = await db.prepare("DELETE FROM community_idea_comments WHERE id = ? AND user_id = ?").bind(id, user.id).run();
+    if (!Number(result.meta?.changes || 0)) return json({ error: "Commentaire introuvable ou non modifiable." }, 404);
+    return json({ ok: true });
   }
 
   if (action === "submit-blindtest-score") {

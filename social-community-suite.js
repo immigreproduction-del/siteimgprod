@@ -20,6 +20,7 @@
     calendarReminders: null,
     ideas: [],
     ideaSort: "top",
+    ideaCommentsOpen: new Set(),
     tracks: [],
     scores: [],
     blind: {
@@ -349,26 +350,47 @@
 
   async function loadIdeas() {
     const list = $("#hubIdeasList");
-    list.innerHTML = `<p class="app-loading">Chargement des Kafidées...</p>`;
+    if (list) list.innerHTML = `<p class="app-loading">Chargement des Kafidées...</p>`;
     try {
       const data = await api(`?view=ideas&sort=${state.ideaSort}`);
       state.user = data.user || null;
       state.ideas = data.ideas || [];
       renderIdeas();
-    } catch (error) { list.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message)}</p>`; }
+    } catch (error) { if (list) list.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message)}</p>`; }
   }
 
   function renderIdeas() {
     const list = $("#hubIdeasList");
+    const teaserCount = $("#hubIdeaTeaserCount");
+    const pageCount = $("#hubIdeasCount");
+    if (teaserCount) teaserCount.textContent = String(state.ideas.length);
+    if (pageCount) pageCount.textContent = `${state.ideas.length} Kafidée${state.ideas.length > 1 ? "s" : ""} publique${state.ideas.length > 1 ? "s" : ""}`;
+    if (!list) return;
     if (!state.ideas.length) {
       list.innerHTML = `<div class="hub-ideas-empty"><span>✦</span><strong>La boîte attend sa première Kafidée</strong></div>`;
       return;
     }
-    list.innerHTML = state.ideas.map((idea, index) => `<article class="hub-idea-card ${idea.viewerVoted ? "is-voted" : ""}">
-      <button class="hub-idea-vote" type="button" data-vote-idea="${escapeHtml(idea.id)}" aria-pressed="${idea.viewerVoted}"><span>▲</span><strong>${idea.votes}</strong><small>vote${idea.votes > 1 ? "s" : ""}</small></button>
-      <div class="hub-idea-content"><div class="hub-idea-meta"><span class="hub-suite-avatar">${avatarMarkup(idea)}</span><span><strong>${escapeHtml(idea.displayName)}</strong><small>@${escapeHtml(idea.author)} · ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(idea.createdAt)))}</small></span>${state.ideaSort === "top" && index === 0 ? `<b>TOP KAFIDÉE</b>` : ""}</div><h2>${escapeHtml(idea.title)}</h2>${idea.description ? `<p>${escapeHtml(idea.description)}</p>` : ""}</div>
-      ${idea.canDelete ? `<button class="hub-idea-delete" type="button" data-delete-idea="${escapeHtml(idea.id)}" aria-label="Supprimer l'idée">×</button>` : ""}
-    </article>`).join("");
+    list.innerHTML = state.ideas.map((idea, index) => {
+      const comments = Array.isArray(idea.comments) ? idea.comments : [];
+      const commentsOpen = state.ideaCommentsOpen.has(idea.id);
+      const viewerVote = Number(idea.viewerVote || 0);
+      return `<article class="hub-idea-card ${viewerVote ? "is-voted" : ""}">
+        <div class="hub-idea-votes" aria-label="Votes pour cette Kafidée">
+          <button class="hub-idea-vote-button ${viewerVote === 1 ? "is-active is-up" : ""}" type="button" data-idea-vote="1" data-idea-id="${escapeHtml(idea.id)}" aria-label="Voter pour" aria-pressed="${viewerVote === 1}">▲</button>
+          <strong class="hub-idea-score">${idea.votes}</strong>
+          <button class="hub-idea-vote-button ${viewerVote === -1 ? "is-active is-down" : ""}" type="button" data-idea-vote="-1" data-idea-id="${escapeHtml(idea.id)}" aria-label="Voter contre" aria-pressed="${viewerVote === -1}">▼</button>
+          <small>${idea.upVotes} pour · ${idea.downVotes} contre</small>
+        </div>
+        <div class="hub-idea-content"><div class="hub-idea-meta"><span class="hub-suite-avatar">${avatarMarkup(idea)}</span><span><strong>${escapeHtml(idea.displayName)}</strong><small>@${escapeHtml(idea.author)} · ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(idea.createdAt)))}</small></span>${state.ideaSort === "top" && index === 0 ? `<b>TOP KAFIDÉE</b>` : ""}</div><h2>${escapeHtml(idea.title)}</h2>${idea.description ? `<p>${escapeHtml(idea.description)}</p>` : ""}
+          <div class="hub-idea-actions"><button type="button" data-toggle-idea-comments="${escapeHtml(idea.id)}">${commentsOpen ? "Masquer" : "Voir"} les commentaires <span>${comments.length}</span></button></div>
+          <section class="hub-idea-comments" ${commentsOpen ? "" : "hidden"} aria-label="Commentaires de la Kafidée">
+            ${comments.length ? `<div class="hub-idea-comment-list">${comments.map((comment) => `<article class="hub-idea-comment"><span class="hub-suite-avatar">${avatarMarkup({ ...comment, author: comment.username })}</span><div><strong>${escapeHtml(comment.displayName)}</strong><small>@${escapeHtml(comment.username)}</small><p>${escapeHtml(comment.body)}</p></div>${comment.canDelete ? `<button type="button" data-delete-idea-comment="${escapeHtml(comment.id)}" aria-label="Supprimer le commentaire">×</button>` : ""}</article>`).join("")}</div>` : `<p class="hub-idea-no-comments">Aucun commentaire pour le moment.</p>`}
+            <form class="hub-idea-comment-form" data-idea-comment-form="${escapeHtml(idea.id)}"><input name="body" maxlength="500" placeholder="Donner ton avis..." aria-label="Commentaire" /><button type="submit" aria-label="Publier le commentaire">↑</button></form>
+          </section>
+        </div>
+        ${idea.canDelete ? `<button class="hub-idea-delete" type="button" data-delete-idea="${escapeHtml(idea.id)}" aria-label="Supprimer l'idée">×</button>` : ""}
+      </article>`;
+    }).join("");
   }
 
   function openIdeaForm() {
@@ -720,14 +742,34 @@
     $("#hubIdeasRefresh")?.addEventListener("click", loadIdeas);
     $$('[data-hub-idea-sort]').forEach((button) => button.addEventListener("click", () => { state.ideaSort = button.dataset.hubIdeaSort; $$('[data-hub-idea-sort]').forEach((item) => item.classList.toggle("is-active", item === button)); loadIdeas(); }));
     $("#hubIdeasList")?.addEventListener("click", async (event) => {
-      const vote = event.target.closest("[data-vote-idea]");
+      const toggleComments = event.target.closest("[data-toggle-idea-comments]");
+      if (toggleComments) {
+        const id = toggleComments.dataset.toggleIdeaComments;
+        if (state.ideaCommentsOpen.has(id)) state.ideaCommentsOpen.delete(id); else state.ideaCommentsOpen.add(id);
+        renderIdeas();
+        return;
+      }
+      const vote = event.target.closest("[data-idea-vote]");
       if (vote) {
         if (!state.user) return requestLogin();
-        const idea = state.ideas.find((item) => item.id === vote.dataset.voteIdea);
+        const idea = state.ideas.find((item) => item.id === vote.dataset.ideaId);
         if (!idea) return;
-        idea.viewerVoted = !idea.viewerVoted; idea.votes += idea.viewerVoted ? 1 : -1; renderIdeas();
-        try { await api("", { action: "toggle-idea-vote", id: idea.id }); if (state.ideaSort === "top") await loadIdeas(); }
-        catch (error) { idea.viewerVoted = !idea.viewerVoted; idea.votes += idea.viewerVoted ? 1 : -1; renderIdeas(); showToast(error.message, "error"); }
+        const nextVote = Number(vote.dataset.ideaVote);
+        const previousVote = Number(idea.viewerVote || 0);
+        const requestedVote = previousVote === nextVote ? 0 : nextVote;
+        idea.viewerVote = requestedVote;
+        idea.upVotes = Math.max(0, Number(idea.upVotes || 0) - (previousVote === 1 ? 1 : 0) + (requestedVote === 1 ? 1 : 0));
+        idea.downVotes = Math.max(0, Number(idea.downVotes || 0) - (previousVote === -1 ? 1 : 0) + (requestedVote === -1 ? 1 : 0));
+        idea.votes = idea.upVotes - idea.downVotes;
+        renderIdeas();
+        try { await api("", { action: "toggle-idea-vote", id: idea.id, vote: requestedVote }); if (state.ideaSort === "top") await loadIdeas(); }
+        catch (error) { idea.viewerVote = previousVote; idea.upVotes += previousVote === 1 ? 1 : requestedVote === 1 ? -1 : 0; idea.downVotes += previousVote === -1 ? 1 : requestedVote === -1 ? -1 : 0; idea.votes = idea.upVotes - idea.downVotes; renderIdeas(); showToast(error.message, "error"); }
+        return;
+      }
+      const removeComment = event.target.closest("[data-delete-idea-comment]");
+      if (removeComment && confirm("Supprimer ce commentaire ?")) {
+        try { await api("", { action: "delete-idea-comment", id: removeComment.dataset.deleteIdeaComment }); await loadIdeas(); showToast("Commentaire supprimé."); }
+        catch (error) { showToast(error.message, "error"); }
         return;
       }
       const remove = event.target.closest("[data-delete-idea]");
@@ -736,19 +778,33 @@
         catch (error) { showToast(error.message, "error"); }
       }
     });
+    $("#hubIdeasList")?.addEventListener("submit", async (event) => {
+      const form = event.target.closest("[data-idea-comment-form]");
+      if (!form) return;
+      event.preventDefault();
+      if (!state.user) return requestLogin();
+      const input = form.elements.body;
+      const body = input.value.trim();
+      if (!body) return;
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try { state.ideaCommentsOpen.add(form.dataset.ideaCommentForm); await api("", { action: "add-idea-comment", id: form.dataset.ideaCommentForm, body }); await loadIdeas(); showToast("Commentaire ajouté."); }
+      catch (error) { showToast(error.message, "error"); }
+      finally { button.disabled = false; }
+    });
 
     $("#hubBlindtestStart")?.addEventListener("click", startBlindtest);
     $("#hubBlindtestExit")?.addEventListener("click", () => leaveBlindtestImmersive({ cancelGame: true }));
     $("#hubBlindtestOptions")?.addEventListener("click", (event) => { const answer = event.target.closest("[data-blind-answer]"); if (answer) answerBlindtest(answer.dataset.blindAnswer); });
     $("#hubBlindtestSound")?.addEventListener("click", (event) => { state.blind.sound = !state.blind.sound; event.currentTarget.setAttribute("aria-pressed", state.blind.sound); event.currentTarget.textContent = state.blind.sound ? "♪" : "×"; $("#hubBlindtestAudio").muted = !state.blind.sound; });
-    window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; const view = document.body.dataset.appScreen; loadHomeEvents(); if (view === "calendar") loadCalendar(); if (view === "ideas") loadIdeas(); if (view === "blindtest") loadBlindtestData(); });
+    window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; const view = document.body.dataset.appScreen; loadHomeEvents(); loadIdeas(); if (view === "calendar") loadCalendar(); if (view === "blindtest") loadBlindtestData(); });
     window.addEventListener("immigre:viewchange", (event) => {
       const view = event.detail?.view;
       if (view !== "blindtest") {
         stopBlindtest(true);
         leaveBlindtestImmersive({ exitNative: true });
       }
-      if (view === "home") loadHomeEvents();
+      if (view === "home") { loadHomeEvents(); loadIdeas(); }
       if (view === "calendar") loadCalendar();
       if (view === "ideas") loadIdeas();
       if (view === "blindtest") loadBlindtestData();
@@ -765,6 +821,7 @@
     if (!$("#hubCalendarView")) return;
     bindEvents();
     loadHomeEvents();
+    loadIdeas();
     loadBlindtestData();
   }
 
