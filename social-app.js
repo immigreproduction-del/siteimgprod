@@ -406,7 +406,8 @@
   function updatePushButton() {
     const button = $("#appPushToggle");
     if (!button) return;
-    const visible = Boolean(state.user && state.pushSupported && state.pushConfigured);
+    const nativeOnly = Boolean(state.nativePushSupported && !state.webPushSupported);
+    const visible = Boolean(state.user && state.pushSupported && (state.pushConfigured || nativeOnly));
     const permission = state.nativePushSupported
       ? state.nativePushPermission
       : typeof Notification === "undefined" ? "unsupported" : Notification.permission;
@@ -426,6 +427,8 @@
         ? "Patiente..."
         : state.nativePushSupported && state.pushEnabled
           ? "Réglages"
+          : nativeOnly && state.nativePushEnabled
+            ? "Vérifier"
           : state.pushEnabled ? "Désactiver" : "Activer";
       settingsButton.title = visible ? settingsButton.textContent : "Notifications indisponibles";
     }
@@ -440,10 +443,14 @@
         ? "Activées sur cet appareil"
         : permission === "denied"
           ? "Bloquées dans les réglages de l’appareil"
-          : loading
-            ? "Vérification de cet appareil..."
-            : visible
-              ? "Prêtes à être activées"
+              : loading
+                ? "Vérification de cet appareil..."
+                : nativeOnly && state.nativePushEnabled
+                  ? "Autorisation Android accordée, canal distant à configurer"
+                  : nativeOnly
+                    ? "Autorisation Android à activer"
+                : visible
+                  ? "Prêtes à être activées"
               : state.pushSupported
                 ? "Service temporairement indisponible"
                 : platform.isNativeApp
@@ -696,7 +703,7 @@
 
   async function togglePushNotifications(forceEnable = false) {
     if (!state.user) { openAuth("login"); return false; }
-    if (!state.pushSupported || !state.pushConfigured) { showToast("Les notifications push ne sont pas disponibles sur cet appareil.", "error"); return false; }
+    if (!state.pushSupported) { showToast("Les notifications push ne sont pas disponibles sur cet appareil.", "error"); return false; }
     if (forceEnable && state.pushEnabled) return true;
     if (state.pushBusy) return false;
     const button = $("#appPushToggle");
@@ -721,7 +728,13 @@
         state.nativePushEnabled = Boolean(nativeStatus?.granted);
         state.nativePushPermission = String(nativeStatus?.permission || (nativeStatus?.granted ? "granted" : "denied"));
         if (!state.nativePushEnabled) throw new Error("Permission de notification refusée.");
-        if (!state.webPushSupported || !state.vapidPublicKey) throw new Error("Le canal push Android n'est pas disponible. Relance l'application puis réessaie.");
+        if (!state.webPushSupported || !state.vapidPublicKey) {
+          state.pushEnabled = false;
+          state.pushStatus = "native-only";
+          updatePushButton();
+          showToast("Autorisation Android accordée. Le canal distant doit encore être intégré à l'APK.", "error");
+          return false;
+        }
         const registration = await pushRegistration();
         let subscription = await registration.pushManager.getSubscription();
         subscription = subscription || await withTimeout(registration.pushManager.subscribe({
@@ -2135,7 +2148,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=46", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=47", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2163,7 +2176,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=46", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=47", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
