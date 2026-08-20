@@ -8,10 +8,16 @@ const DAILY_MISSIONS = [
 ];
 
 export const KAF_LEVELS = [
-  { level: 1, name: "Kafnovice", min: 0 }, { level: 2, name: "Kafinitié", min: 100 },
-  { level: 3, name: "Kafhabitué", min: 250 }, { level: 4, name: "Kafconfirmé", min: 500 },
-  { level: 5, name: "Kaflégende", min: 900 }, { level: 6, name: "Kafmonarque", min: 1500 },
-  { level: 7, name: "Kafultime", min: 2500 },
+  { level: 1, name: "Nouveau dans la kommu", min: 0 },
+  { level: 2, name: "Kafcurieux", min: 75 },
+  { level: 3, name: "Kafinitié", min: 175 },
+  { level: 4, name: "Kafactif", min: 300 },
+  { level: 5, name: "Kafhabitué", min: 500 },
+  { level: 6, name: "Kafconfirmé", min: 750 },
+  { level: 7, name: "Kafexpert", min: 1050 },
+  { level: 8, name: "Kafélite", min: 1400 },
+  { level: 9, name: "Kafmythique", min: 1900 },
+  { level: 10, name: "Kaflégende", min: 2500 },
 ];
 
 export const SHOP_ITEMS = [
@@ -24,11 +30,10 @@ export const SHOP_ITEMS = [
 ];
 
 const WEEKLY_CHALLENGES = [
-  { id: "social-2", action: "social-post", label: "Publier 2 fois sur le Social", goal: 2, reward: 35 },
-  { id: "comments-5", action: "social-comment", label: "Écrire 5 commentaires", goal: 5, reward: 25 },
-  { id: "open-4", action: "daily-app-open", label: "Ouvrir l'app 4 jours", goal: 4, reward: 35 },
-  { id: "vote-3", action: "daily-vote", label: "Voter 3 jours", goal: 3, reward: 25 },
-  { id: "blindtest-3", action: "blindtest-score", label: "Terminer 3 Kafblindtests", goal: 3, reward: 40 },
+  { id: "vote-3", action: "daily-vote", label: "Participer au vote quotidien 3 fois", goal: 3, reward: 25 },
+  { id: "social-2", action: "social-post", label: "Publier 2 posts sur le Social", goal: 2, reward: 35 },
+  { id: "blindtest-7", action: "blindtest-seven", label: "Faire au moins 7/10 au Kafblindtest", goal: 1, reward: 40 },
+  { id: "listen-5", action: "unique-listen", label: "Écouter 5 titres différents", goal: 5, reward: 30 },
 ];
 
 export async function ensureKafpointsSchema(db) {
@@ -101,8 +106,14 @@ export async function equipKafItem(db, userId, itemId) {
 
 async function weeklyProgress(db, userId) {
   const weekStart = kafWeekStart();
-  const rows = await db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? GROUP BY action").bind(userId, weekStart).all();
+  const [rows, blind, listens] = await Promise.all([
+    db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? GROUP BY action").bind(userId, weekStart).all(),
+    db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'blindtest-score' AND points >= 7 AND created_at >= ?").bind(userId, weekStart).first(),
+    db.prepare("SELECT COUNT(DISTINCT track_id) AS count FROM community_listening_events WHERE user_id = ? AND played_at >= ?").bind(userId, weekStart).first().catch(() => ({ count: 0 })),
+  ]);
   const map = new Map((rows.results || []).map((row) => [row.action, Number(row.count || 0)]));
+  map.set("blindtest-seven", Number(blind?.count || 0));
+  map.set("unique-listen", Number(listens?.count || 0));
   return WEEKLY_CHALLENGES.map((challenge) => ({ ...challenge, progress: Math.min(challenge.goal, map.get(challenge.action) || 0), complete: (map.get(challenge.action) || 0) >= challenge.goal, weekKey: weekStart.slice(0, 10) }));
 }
 
@@ -111,6 +122,12 @@ export async function claimWeeklyChallenge(db, userId, challengeId) {
   if (!challenge) throw new Error("Défi inconnu.");
   if (!challenge.complete) throw new Error("Ce défi n'est pas encore terminé.");
   return awardKafpoints(db, { userId, action: "weekly-challenge", referenceKey: `${challenge.weekKey}:${challenge.id}`, points: challenge.reward, label: `Défi hebdo : ${challenge.label}` });
+}
+
+export async function claimWeeklyBonus(db, userId) {
+  const weekly = await weeklyProgress(db, userId);
+  if (weekly.filter((entry) => entry.complete).length < 3) throw new Error("Termine au moins 3 défis de la semaine.");
+  return awardKafpoints(db, { userId, action: "weekly-bonus", referenceKey: weekly[0]?.weekKey || kafWeekStart().slice(0, 10), points: 100, label: "Bonus hebdo : Kafsemaine accomplie" });
 }
 
 async function leaderboard(db, since = "") {
@@ -123,25 +140,47 @@ async function leaderboard(db, since = "") {
 export async function kafpointsDashboard(db, userId) {
   await ensureKafpointsSchema(db);
   const dayStart = `${kafDay()}T00:00:00.000Z`; const weekStart = kafWeekStart();
-  const [wallet, today, gains, purchases, counts, inventory, weekly, allLeaders, weekLeaders, dayLeaders, claimedRows] = await Promise.all([
+  const previousWeekStart = kafWeekStart(new Date(Date.now() - 7 * 86400000));
+  const [wallet, today, gains, purchases, counts, allCounts, inventory, weekly, allLeaders, weekLeaders, dayLeaders, claimedRows, weekPoints, previousWeekPoints, bestBlindtest, eventCount] = await Promise.all([
     totals(db, userId), db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first(),
     db.prepare("SELECT action, points, label, created_at, 'gain' AS kind FROM community_kafpoints_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 30").bind(userId).all(),
     db.prepare("SELECT item_id AS action, cost AS points, label, created_at, 'purchase' AS kind FROM community_kafpoints_purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 20").bind(userId).all(),
     db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? GROUP BY action").bind(userId, dayStart).all(),
+    db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? GROUP BY action").bind(userId).all(),
     db.prepare("SELECT item_id, item_type, equipped, acquired_at FROM community_kafpoints_inventory WHERE user_id = ?").bind(userId).all(),
     weeklyProgress(db, userId), leaderboard(db), leaderboard(db, weekStart), leaderboard(db, dayStart),
     db.prepare("SELECT reference_key FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'weekly-challenge' AND created_at >= ?").bind(userId, weekStart).all(),
+    db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ?").bind(userId, weekStart).first(),
+    db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? AND created_at < ?").bind(userId, previousWeekStart, weekStart).first(),
+    db.prepare("SELECT COALESCE(MAX(points), 0) AS score FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'blindtest-score'").bind(userId).first(),
+    db.prepare("SELECT COUNT(*) AS count FROM community_calendar_events WHERE user_id = ?").bind(userId).first().catch(() => ({ count: 0 })),
   ]);
   const owned = new Map((inventory.results || []).map((row) => [row.item_id, row]));
   const countByAction = new Map((counts.results || []).map((row) => [row.action, Number(row.count || 0)]));
+  const allCountByAction = new Map((allCounts.results || []).map((row) => [row.action, Number(row.count || 0)]));
   const claims = new Set((claimedRows.results || []).map((row) => String(row.reference_key || "")));
   const mapLeaders = (rows) => rows.map((row, index) => ({ rank: index + 1, userId: row.user_id, username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url || "", points: Number(row.total || 0), isMe: row.user_id === userId }));
   const level = levelFor(wallet.lifetime);
-  const badges = [wallet.lifetime >= 100 && { id: "first-100", name: "Premier K", icon: "K" }, wallet.lifetime >= 900 && { id: "legend", name: "Kaflégende", icon: "★" }, owned.has("badge-founder") && { id: "beta", name: "Bêta 1.2.8", icon: "β" }].filter(Boolean);
+  const weeklyComplete = weekly.filter((entry) => entry.complete).length;
+  const weeklyBonusClaimed = await db.prepare("SELECT 1 AS claimed FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'weekly-bonus' AND reference_key = ?").bind(userId, weekStart.slice(0, 10)).first();
+  const currentWeek = Number(weekPoints?.total || 0); const previousWeek = Number(previousWeekPoints?.total || 0);
+  const badges = [
+    wallet.lifetime >= 100 && { id: "first-100", name: "Premier K", icon: "K" },
+    level.level >= 10 && { id: "legend", name: "Kaflégende", icon: "★" },
+    Number(bestBlindtest?.score || 0) >= 7 && { id: "blind-7", name: "Oreille affûtée", icon: "7" },
+    Number(bestBlindtest?.score || 0) >= 10 && { id: "blind-10", name: "Kafsans-faute", icon: "10" },
+    (allCountByAction.get("social-post") || 0) >= 1 && { id: "social-first", name: "Première publication", icon: "@" },
+    (allCountByAction.get("social-post") || 0) >= 10 && { id: "social-ten", name: "Voix de la kommu", icon: "#" },
+    Number(eventCount?.count || 0) >= 1 && { id: "event-maker", name: "Kalendar vivant", icon: "+" },
+    weeklyBonusClaimed && { id: `weekly-${weekStart.slice(0, 10)}`, name: "Kafsemaine", icon: "W", temporary: true },
+    owned.has("badge-founder") && { id: "beta", name: "Bêta 1.2.8", icon: "β" },
+  ].filter(Boolean);
   return {
     ...wallet, today: Number(today?.total || 0), level: { level: level.level, name: level.name, min: level.min, progress: level.progress, next: level.next }, badges,
     missions: DAILY_MISSIONS.map((mission) => ({ ...mission, progress: Math.min(mission.goal, countByAction.get(mission.action) || 0), complete: (countByAction.get(mission.action) || 0) >= mission.goal })),
     weeklyChallenges: weekly.map((challenge) => ({ ...challenge, claimed: claims.has(`${challenge.weekKey}:${challenge.id}`) })),
+    weeklyBonus: { complete: weeklyComplete >= 3, progress: weeklyComplete, goal: 3, reward: 100, claimed: Boolean(weeklyBonusClaimed), badge: "Kafsemaine" },
+    weeklyComparison: { current: currentWeek, previous: previousWeek, delta: currentWeek - previousWeek, percent: previousWeek ? Math.round(((currentWeek - previousWeek) / previousWeek) * 100) : currentWeek ? 100 : 0 },
     shop: SHOP_ITEMS.map((item) => ({ ...item, owned: owned.has(item.id), equipped: Number(owned.get(item.id)?.equipped || 0) === 1 })),
     history: [...(gains.results || []), ...(purchases.results || [])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 35),
     leaderboard: mapLeaders(allLeaders), leaderboards: { all: mapLeaders(allLeaders), weekly: mapLeaders(weekLeaders), daily: mapLeaders(dayLeaders) },

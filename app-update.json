@@ -5,15 +5,15 @@
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.7.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.7.apk",
   "message": "Version 1.2.7 : correction de l'autorisation des notifications Android et retour de la cloche dans l'application.",
-  "contentVersion": "1.2.8-beta.1",
-  "contentLabel": "1.2.8 BETA",
-  "contentTitle": "Bienvenue dans la 1.2.8 Beta",
-  "contentMessage": "Les Kafpoints deviennent un véritable système de progression pour toute la kommu.",
+  "contentVersion": "1.2.8-kaflegende.1",
+  "contentLabel": "1.2.8 KAFLÉGENDE EDITION · BETA",
+  "contentTitle": "La Kaflégende Edition Beta est arrivée",
+  "contentMessage": "Progression, Social enrichi et activité de la kommu passent ensemble au niveau supérieur.",
   "contentNotes": [
     "Ton solde disponible est séparé de ton total gagné : un achat ne fait jamais baisser ton rang.",
-    "Niveaux, badges, missions quotidiennes et défis hebdomadaires sont réunis dans le nouveau Kafcenter.",
-    "Le classement propose désormais les périodes aujourd'hui, cette semaine et depuis toujours.",
-    "La Kafboutique permet d'acheter et d'équiper des récompenses cosmétiques.",
-    "Cette version est en bêta : vérifie-la bien et signale les comportements étranges via Kontact."
+    "Dix niveaux, nouveaux badges et barre de progression jusqu'au rang Kaflégende.",
+    "Défis hebdomadaires, bonus Kafsemaine, historique précis et comparaison avec la semaine précédente.",
+    "GIF, citations, aperçus YouTube dans les réponses, brouillons automatiques et indicateur de saisie sur le Social.",
+    "Statut visible pendant 24 heures et nouvelle activité de la kommu sur l'accueil."
   ]
 }

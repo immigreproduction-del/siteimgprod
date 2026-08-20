@@ -201,6 +201,11 @@ async function ensureCommentReactionSchema(db) {
     )
   `).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS community_comment_reactions_comment_idx ON community_comment_reactions(comment_id)").run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS community_social_typing (
+    post_id TEXT NOT NULL, user_id TEXT NOT NULL, expires_at TEXT NOT NULL,
+    PRIMARY KEY (post_id, user_id)
+  )`).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_social_typing_expiry_idx ON community_social_typing(expires_at)").run();
 }
 
 async function ensureSocialEnhancementSchema(db) {
@@ -210,6 +215,7 @@ async function ensureSocialEnhancementSchema(db) {
     "ALTER TABLE community_post_comments ADD COLUMN media_url TEXT",
     "ALTER TABLE community_post_comments ADD COLUMN media_type TEXT",
     "ALTER TABLE community_post_comments ADD COLUMN media_public_id TEXT",
+    "ALTER TABLE community_post_comments ADD COLUMN link_preview_url TEXT",
   ]) {
     try {
       await db.prepare(statement).run();
@@ -225,6 +231,8 @@ async function ensureUserActivitySchema(db) {
   for (const statement of [
     "ALTER TABLE community_users ADD COLUMN last_seen_at TEXT",
     "ALTER TABLE community_users ADD COLUMN activity_consent INTEGER",
+    "ALTER TABLE community_users ADD COLUMN community_status TEXT",
+    "ALTER TABLE community_users ADD COLUMN community_status_expires_at TEXT",
   ]) {
     try {
       await db.prepare(statement).run();
@@ -252,7 +260,7 @@ async function currentUser(request, env) {
   const tokenHash = await digest(token);
   try {
     const result = await env.IMMIGRE_DB.prepare(`
-      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url, u.created_at, u.last_seen_at, u.activity_consent
+      SELECT u.id, u.username, u.display_name, u.bio, u.avatar_url, u.created_at, u.last_seen_at, u.activity_consent, u.community_status, u.community_status_expires_at
       FROM community_sessions s
       JOIN community_users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ?
@@ -296,9 +304,12 @@ function userPayload(user, viewerId = user?.id || "") {
     createdAt: user.created_at || "",
     lastSeenAt: isOwner || consent === true ? user.last_seen_at || "" : "",
     kafpoints: user.kafpoints || null,
+    kafBadges: user.kaf_badges || [],
     kafTitle: user.kaf_title || "",
     kafFrame: user.kaf_frame || "",
     kafTheme: user.kaf_theme || "",
+    status: user.community_status_expires_at && user.community_status_expires_at > new Date().toISOString() ? user.community_status || "" : "",
+    statusExpiresAt: user.community_status_expires_at || "",
     ...(isOwner ? { activityConsent: consent } : {}),
   };
 }
@@ -306,15 +317,34 @@ function userPayload(user, viewerId = user?.id || "") {
 async function attachKafProfile(db, profile) {
   if (!profile?.id) return profile;
   try {
-    const [points, equipped] = await Promise.all([
+    const weekDate = new Date(); const weekDay = weekDate.getUTCDay() || 7; weekDate.setUTCDate(weekDate.getUTCDate() - weekDay + 1); weekDate.setUTCHours(0, 0, 0, 0);
+    const [points, equipped, actions, bestBlindtest, eventCount, weeklyBonus] = await Promise.all([
       db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ?").bind(profile.id).first(),
       db.prepare("SELECT item_id, item_type FROM community_kafpoints_inventory WHERE user_id = ? AND equipped = 1").bind(profile.id).all(),
+      db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? GROUP BY action").bind(profile.id).all(),
+      db.prepare("SELECT COALESCE(MAX(points),0) AS score FROM community_kafpoints_ledger WHERE user_id = ? AND action='blindtest-score'").bind(profile.id).first(),
+      db.prepare("SELECT COUNT(*) AS count FROM community_calendar_events WHERE user_id = ?").bind(profile.id).first().catch(() => ({ count: 0 })),
+      db.prepare("SELECT 1 AS earned FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'weekly-bonus' AND created_at >= ? LIMIT 1").bind(profile.id, weekDate.toISOString()).first(),
     ]);
     const total = Number(points?.total || 0);
-    const levels = [[2500, 7, "Kafultime"], [1500, 6, "Kafmonarque"], [900, 5, "Kaflégende"], [500, 4, "Kafconfirmé"], [250, 3, "Kafhabitué"], [100, 2, "Kafinitié"], [0, 1, "Kafnovice"]];
+    const levels = [[2500, 10, "Kaflégende"], [1900, 9, "Kafmythique"], [1400, 8, "Kafélite"], [1050, 7, "Kafexpert"], [750, 6, "Kafconfirmé"], [500, 5, "Kafhabitué"], [300, 4, "Kafactif"], [175, 3, "Kafinitié"], [75, 2, "Kafcurieux"], [0, 1, "Nouveau dans la kommu"]];
     const level = levels.find(([minimum]) => total >= minimum) || levels.at(-1);
+    const ascending = [...levels].reverse();
+    const next = ascending.find(([minimum]) => minimum > total);
+    const progress = next ? Math.round(((total - level[0]) / Math.max(1, next[0] - level[0])) * 100) : 100;
+    const counts = new Map((actions.results || []).map((entry) => [entry.action, Number(entry.count || 0)]));
+    const badges = [
+      total >= 100 && { id: "first-100", name: "Premier K", icon: "K" },
+      level[1] >= 10 && { id: "legend", name: "Kaflégende", icon: "★" },
+      Number(bestBlindtest?.score || 0) >= 7 && { id: "blind-7", name: "Oreille affûtée", icon: "7" },
+      Number(bestBlindtest?.score || 0) >= 10 && { id: "blind-10", name: "Kafsans-faute", icon: "10" },
+      (counts.get("social-post") || 0) >= 1 && { id: "social-first", name: "Première publication", icon: "@" },
+      (counts.get("social-post") || 0) >= 10 && { id: "social-ten", name: "Voix de la kommu", icon: "#" },
+      Number(eventCount?.count || 0) >= 1 && { id: "event-maker", name: "Kalendar vivant", icon: "+" },
+      weeklyBonus && { id: "weekly", name: "Kafsemaine", icon: "W", temporary: true },
+    ].filter(Boolean);
     const items = equipped.results || [];
-    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2] }, kaf_title: items.find((item) => item.item_type === "title")?.item_id || "", kaf_frame: items.find((item) => item.item_type === "frame")?.item_id || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
+    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: badges, kaf_title: items.find((item) => item.item_type === "title")?.item_id || "", kaf_frame: items.find((item) => item.item_type === "frame")?.item_id || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
   } catch (error) {
     if (!/kafpoints|no such table/i.test(String(error?.message || error))) throw error;
     return profile;
@@ -536,7 +566,7 @@ async function socialFeed(db, viewerId = "") {
     db.prepare("SELECT post_id, user_id FROM community_post_likes").all(),
     db.prepare(`
       SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, c.parent_comment_id,
-        c.media_url, c.media_type, c.media_public_id, u.username, u.display_name, u.avatar_url
+        c.media_url, c.media_type, c.media_public_id, c.link_preview_url, u.username, u.display_name, u.avatar_url
       FROM community_post_comments c
       JOIN community_users u ON u.id = c.user_id
       ORDER BY c.created_at ASC
@@ -590,6 +620,7 @@ async function socialFeed(db, viewerId = "") {
       mediaUrl: comment.media_url || "",
       mediaType: comment.media_type || "",
       mediaPublicId: comment.media_public_id || "",
+      linkPreviewUrl: comment.link_preview_url || "",
       reactionKeurCount: commentReactionCounts.get(comment.id)?.keur || 0,
       reactionOuinouinCount: commentReactionCounts.get(comment.id)?.ouinouin || 0,
       reaction: commentReactionBy.get(comment.id) || "",
@@ -776,7 +807,7 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
   `).bind(crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, createdAt).run();
   await sendPushToUser(db, env, recipientId, {
     title: "Immigré Social",
-    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire${previewSuffix}.` : type === "comment" ? `@${actorName} a répondu à ton post${previewSuffix}.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : type === "comment-reaction-keur" ? `@${actorName} a réagi keur keur à ton commentaire.` : type === "comment-reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton commentaire.` : `@${actorName} t’a mentionné dans un post.`,
+    body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "quote" ? `@${actorName} a cité ton post${previewSuffix}.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire${previewSuffix}.` : type === "comment" ? `@${actorName} a répondu à ton post${previewSuffix}.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : type === "comment-reaction-keur" ? `@${actorName} a réagi keur keur à ton commentaire.` : type === "comment-reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton commentaire.` : `@${actorName} t’a mentionné dans un post.`,
     url: `/social-app/${postId ? `?post=${encodeURIComponent(postId)}` : ""}`,
     tag: `social-${type}-${postId || commentId || createdAt}`,
   });
@@ -844,7 +875,7 @@ export async function onRequestGet({ request, env }) {
     const profileWhere = profileId ? "id = ?" : "LOWER(username) = LOWER(?)";
     let profile;
     try {
-      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, display_name, bio, avatar_url, created_at, last_seen_at, activity_consent FROM community_users WHERE ${profileWhere}`)
+      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, display_name, bio, avatar_url, created_at, last_seen_at, activity_consent, community_status, community_status_expires_at FROM community_users WHERE ${profileWhere}`)
         .bind(profileLookup)
         .first();
     } catch (error) {
@@ -885,10 +916,42 @@ export async function onRequestGet({ request, env }) {
     })) });
   }
 
+  if (view === "typing-status") {
+    const postId = String(new URL(request.url).searchParams.get("postId") || "").trim().slice(0, 100);
+    if (!postId) return json({ users: [] });
+    await ensureCommentReactionSchema(env.IMMIGRE_DB);
+    const now = new Date().toISOString();
+    await env.IMMIGRE_DB.prepare("DELETE FROM community_social_typing WHERE expires_at <= ?").bind(now).run();
+    const result = await env.IMMIGRE_DB.prepare(`SELECT u.username, COALESCE(u.display_name, u.username) AS display_name
+      FROM community_social_typing t JOIN community_users u ON u.id = t.user_id
+      WHERE t.post_id = ? AND t.expires_at > ? AND t.user_id != ? ORDER BY t.expires_at DESC LIMIT 3`)
+      .bind(postId, now, user?.id || "").all();
+    return json({ users: (result.results || []).map((entry) => ({ username: entry.username, displayName: entry.display_name })) });
+  }
+
+  if (view === "recent-activity") {
+    const read = async (query, ...bindings) => {
+      try { return (await env.IMMIGRE_DB.prepare(query).bind(...bindings).all()).results || []; }
+      catch (error) { if (/no such table|no such column/i.test(String(error?.message || error))) return []; throw error; }
+    };
+    const [posts, playlists, listens, blindtests] = await Promise.all([
+      read(`SELECT p.id, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+        FROM community_posts p JOIN community_users u ON u.id=p.user_id WHERE p.repost_of IS NULL ORDER BY p.created_at DESC LIMIT 5`),
+      read(`SELECT p.id, p.name, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+        FROM community_playlists p JOIN community_users u ON u.id=p.owner_id ORDER BY p.created_at DESC LIMIT 4`),
+      read(`SELECT l.track_id, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+        FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 ORDER BY l.played_at DESC LIMIT 8`),
+      read(`SELECT s.best_score, s.updated_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+        FROM community_blindtest_scores s JOIN community_users u ON u.id=s.user_id ORDER BY s.updated_at DESC LIMIT 4`),
+    ]);
+    const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: entry.avatar_url || "", createdAt: entry.created_at }));
+    return json({ activity: [...decorate(posts, "post"), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 15) });
+  }
+
   if (view === "community-dashboard") {
     if (!user) return json({ error: "Authentication required" }, 401);
     const members = await env.IMMIGRE_DB.prepare(`
-      SELECT id, username, display_name, avatar_url, created_at, last_seen_at, activity_consent
+      SELECT id, username, display_name, avatar_url, created_at, last_seen_at, activity_consent, community_status, community_status_expires_at
       FROM community_users
       ORDER BY CASE WHEN last_seen_at IS NULL THEN 1 ELSE 0 END, last_seen_at DESC, username COLLATE NOCASE ASC
     `).all();
@@ -899,6 +962,7 @@ export async function onRequestGet({ request, env }) {
       avatarUrl: member.avatar_url || "",
       createdAt: member.created_at,
       lastSeenAt: member.id === user?.id || Number(member.activity_consent) === 1 ? member.last_seen_at || "" : "",
+      status: member.community_status_expires_at > new Date().toISOString() ? member.community_status || "" : "",
     })) });
   }
 
@@ -1108,6 +1172,27 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true, user: userPayload({ ...user, activity_consent: consent ? 1 : 0 }, user.id) });
   }
 
+  if (action === "set-community-status") {
+    const preset = String(body.status || "").trim().toLowerCase();
+    const custom = String(body.custom || "").trim().replace(/\s+/g, " ").slice(0, 32);
+    const allowed = new Set(["", "online", "listening", "available", "keur", "ouin"]);
+    const status = preset === "custom" ? custom : allowed.has(preset) ? preset : "";
+    if (preset === "custom" && !custom) return json({ error: "Écris un statut court." }, 400);
+    const expiresAt = status ? new Date(Date.now() + 24 * 3600000).toISOString() : null;
+    await db.prepare("UPDATE community_users SET community_status = ?, community_status_expires_at = ? WHERE id = ?").bind(status || null, expiresAt, user.id).run();
+    return json({ ok: true, user: userPayload({ ...user, community_status: status, community_status_expires_at: expiresAt }, user.id) });
+  }
+
+  if (action === "comment-typing") {
+    const postId = String(body.postId || "").trim().slice(0, 100);
+    if (!postId) return json({ error: "Post invalide." }, 400);
+    await ensureCommentReactionSchema(db);
+    const expiresAt = new Date(Date.now() + 8000).toISOString();
+    await db.prepare(`INSERT INTO community_social_typing (post_id, user_id, expires_at) VALUES (?, ?, ?)
+      ON CONFLICT(post_id,user_id) DO UPDATE SET expires_at=excluded.expires_at`).bind(postId, user.id, expiresAt).run();
+    return json({ ok: true });
+  }
+
   if (action === "change-password") {
     const limited = await rateLimit(request, env, { scope: "community-password", limit: 5, windowSeconds: 3600, subject: user.id });
     if (limited) return limited;
@@ -1192,6 +1277,10 @@ export async function onRequestPost({ request, env }) {
     };
     await optionalDelete("DELETE FROM community_notifications WHERE recipient_user_id = ? OR actor_user_id = ?", user.id, user.id);
     await optionalDelete("DELETE FROM community_push_subscriptions WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_social_typing WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_kafpoints_inventory WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_kafpoints_purchases WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_kafpoints_ledger WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_daily_votes WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_listening_events WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_idea_votes WHERE user_id = ? OR idea_id IN (SELECT id FROM community_ideas WHERE user_id = ?)", user.id, user.id);
@@ -1463,13 +1552,19 @@ export async function onRequestPost({ request, env }) {
     const mediaPublicId = mediaItems.length > 1 ? JSON.stringify(mediaItems.map((item) => item.publicId)) : mediaItems[0]?.publicId || "";
     const sharedTrackId = String(body.sharedTrackId || "").trim().slice(0, 220);
     const linkPreviewUrl = normalizeYoutubeUrl(body.linkPreviewUrl);
+    let quotePostId = String(body.quotePostId || "").trim().slice(0, 100);
     const rawPoll = body.poll && typeof body.poll === "object" ? body.poll : null;
     const pollQuestion = normalizePostBody(rawPoll?.question || "").slice(0, 160);
     const pollOptions = Array.isArray(rawPoll?.options)
       ? rawPoll.options.map((option) => normalizePostBody(option).slice(0, 80)).filter(Boolean).slice(0, 4)
       : [];
     const hasPoll = pollQuestion && pollOptions.length >= 2;
-    if (!postBody && !mediaUrl && !sharedTrackId && !hasPoll && !linkPreviewUrl) {
+    if (quotePostId) {
+      const quoted = await db.prepare("SELECT id, repost_of FROM community_posts WHERE id = ?").bind(quotePostId).first();
+      if (!quoted) return json({ error: "Post cité introuvable." }, 404);
+      quotePostId = quoted.repost_of || quoted.id;
+    }
+    if (!postBody && !mediaUrl && !sharedTrackId && !hasPoll && !linkPreviewUrl && !quotePostId) {
       return json({ error: "Ajoute un message, un média ou un titre à partager." }, 400);
     }
     try {
@@ -1477,9 +1572,13 @@ export async function onRequestPost({ request, env }) {
       const postId = crypto.randomUUID();
       await db.prepare(`
         INSERT INTO community_posts
-          (id, user_id, body, media_url, media_type, media_public_id, shared_track_id, poll_question, poll_options_json, link_preview_url, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).bind(postId, user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, hasPoll ? pollQuestion : null, hasPoll ? JSON.stringify(pollOptions) : null, linkPreviewUrl || null, now, now).run();
+          (id, user_id, body, media_url, media_type, media_public_id, shared_track_id, poll_question, poll_options_json, link_preview_url, repost_of, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(postId, user.id, postBody, mediaUrl, mediaType, mediaPublicId, sharedTrackId, hasPoll ? pollQuestion : null, hasPoll ? JSON.stringify(pollOptions) : null, linkPreviewUrl || null, quotePostId || null, now, now).run();
+      if (quotePostId) {
+        const target = await db.prepare("SELECT user_id FROM community_posts WHERE id = ?").bind(quotePostId).first();
+        if (target) await createNotification(db, env, { recipientId: target.user_id, actorId: user.id, type: "quote", postId, preview: postBody });
+      }
       await notifyMentionedUsers(db, env, { text: postBody, actorId: user.id, postId });
       await awardKafpoints(db, { userId: user.id, action: "social-post", referenceKey: postId, points: 30, label: "Publication sur le Social", maxAwardsPerDay: 1 }).catch(() => {});
       return json({ posts: await socialFeed(db, user.id), user: userPayload(user) }, 201);
@@ -1562,8 +1661,9 @@ export async function onRequestPost({ request, env }) {
     const commentMediaUrl = normalizeMediaUrl(body.media?.url);
     const commentMediaType = ["image", "video"].includes(body.media?.type) ? body.media.type : "";
     const commentMediaPublicId = String(body.media?.publicId || "").trim().slice(0, 220);
+    const commentLinkPreviewUrl = normalizeYoutubeUrl(body.linkPreviewUrl);
     if (body.media && (!commentMediaUrl || !commentMediaType)) return json({ error: "Le média de la réponse est invalide." }, 400);
-    if (!commentBody && !commentMediaUrl) {
+    if (!commentBody && !commentMediaUrl && !commentLinkPreviewUrl) {
       return json({ error: "Le commentaire est vide." }, 400);
     }
     try {
@@ -1580,8 +1680,8 @@ export async function onRequestPost({ request, env }) {
         }
       }
       const commentId = crypto.randomUUID();
-      await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at, parent_comment_id, media_url, media_type, media_public_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(commentId, postId, user.id, commentBody, new Date().toISOString(), parentCommentId || null, commentMediaUrl || null, commentMediaType || null, commentMediaPublicId || null).run();
+      await db.prepare("INSERT INTO community_post_comments (id, post_id, user_id, body, created_at, parent_comment_id, media_url, media_type, media_public_id, link_preview_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(commentId, postId, user.id, commentBody, new Date().toISOString(), parentCommentId || null, commentMediaUrl || null, commentMediaType || null, commentMediaPublicId || null, commentLinkPreviewUrl || null).run();
       await createNotification(db, env, { recipientId: post.user_id, actorId: user.id, type: parent ? "comment-reply" : "comment", postId, commentId, preview: commentBody });
       if (parent && parent.user_id !== post.user_id) {
         await createNotification(db, env, { recipientId: parent.user_id, actorId: user.id, type: "comment-reply", postId, commentId, preview: commentBody });
@@ -1729,7 +1829,8 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, played_at) VALUES (?, ?, ?, ?)")
         .bind(crypto.randomUUID(), user.id, trackId, new Date().toISOString())
         .run();
-      return json({ ok: true });
+      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${new Date().toISOString().slice(0, 10)}:${trackId}`, points: 2, label: "Écoute d’un titre différent", maxAwardsPerDay: 5 }).catch(() => ({ awarded: 0 }));
+      return json({ ok: true, kafpointsAwarded: reward.awarded || 0 });
     } catch (error) {
       if (/community_listening_events|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Wrapped D1 non configuré.", setupRequired: true }, 503);

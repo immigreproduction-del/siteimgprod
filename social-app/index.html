@@ -22,16 +22,16 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=26" />
-    <link rel="stylesheet" href="/social-hub.css?v=24" />
-    <link rel="stylesheet" href="/kafpoints.css?v=3" />
+    <link rel="stylesheet" href="/social-app.css?v=27" />
+    <link rel="stylesheet" href="/social-hub.css?v=25" />
+    <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
       <header class="app-header">
         <button class="app-brand" type="button" id="appVersionShortcut" aria-label="Voir la version et l'historique des mises à jour">
           <img src="/assets/logos/immigre-production-logo.png" alt="" />
-          <span><strong>Immigré App</strong><small id="appHeaderVersion">Version 1.2.8 Beta</small></span>
+          <span><strong>Immigré App</strong><small id="appHeaderVersion">1.2.8 Kaflégende Beta</small></span>
         </button>
         <div class="app-header-actions">
           <button class="kafpoints-balance" type="button" data-kafpoints-balance hidden aria-label="Voir mon solde et le classement des Kafpoints"><img class="kafpoints-coin" src="/assets/icons/kafpoints.png" alt="" /><span><small>KAFPOINTS</small><strong><span data-kafpoints-value>—</span> KP</strong></span></button>
@@ -56,6 +56,7 @@
             <header><div><small>AUJOURD'HUI</small><h2 id="hubHomeTodayTitle">À venir dans le Kalendar</h2></div><button type="button" data-app-view="calendar">Tout voir</button></header>
             <div id="hubHomeTodayList"></div>
           </section>
+          <section class="hub-live-activity" id="hubLiveActivity" hidden aria-labelledby="hubLiveActivityTitle"><header><div><small>ÇA BOUGE</small><h2 id="hubLiveActivityTitle">En direct de la kommu</h2></div><button type="button" id="hubLiveActivityRefresh" aria-label="Actualiser">↻</button></header><div id="hubLiveActivityList"></div></section>
           <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><div class="hub-home-heading-actions"><button type="button" id="hubCustomizeHome">Personnaliser</button><button type="button" data-app-view="music">Tout voir</button></div></div>
           <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>
           <div class="hub-home-grid" id="hubHomeGrid"></div>
@@ -253,12 +254,12 @@
                 <h2 id="appVersionTitle">Version de l’app</h2>
                 <small id="appVersionPlatform">Application</small>
               </div>
-              <strong id="appCurrentVersion">1.2.8 Beta</strong>
+              <strong id="appCurrentVersion">1.2.8 Kaflégende Edition · Beta</strong>
             </header>
             <details class="app-version-history">
               <summary><span>Historique des mises à jour</span><small>14 versions</small></summary>
               <div class="app-version-timeline">
-                <article class="is-current"><div><strong>1.2.8 Beta</strong><time datetime="2026-08-20">20 août 2026</time></div><p>Arrivée du Kafcenter : solde dépensable, total historique, niveaux, badges, défis, classements animés et Kafboutique.</p></article>
+                <article class="is-current"><div><strong>1.2.8 Kaflégende Edition · Beta</strong><time datetime="2026-08-20">20 août 2026</time></div><p>Dix niveaux, badges d'activité, défis Kafsemaine, Social enrichi, statuts 24 h et activité vivante de la kommu.</p></article>
                 <article><div><strong>1.2.7</strong><time datetime="2026-08-13">13 août 2026</time></div><p>Ajout du K kom Kalendar, du Kafblindtest et des Boîtes à Kafidées. Les notifications Android disposent désormais de leur autorisation native et d'un accès direct aux réglages.</p></article>
                 <article><div><strong>1.2.6</strong><time datetime="2026-08-12">12 août 2026</time></div><p>Sécurité renforcée sur l’ensemble du site, des API, de la PWA iOS et de l’APK Android. Uploads signés, compression automatique et galeries jusqu’à quatre médias par post.</p></article>
                 <article><div><strong>1.2.5</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Session audio Android stabilisée et mises à jour de contenu appliquées plus discrètement.</p></article>
@@ -477,9 +478,10 @@
         <form id="appComposeForm">
           <div class="app-compose-author"><img id="appComposeAvatar" src="/assets/logos/immigre-production-logo.png" alt="" /><span id="appComposeUsername">@toi</span></div>
           <textarea id="appComposeBody" maxlength="700" rows="5" placeholder="Balance ton message..."></textarea>
+          <div class="app-quote-preview" id="appQuotePreview" hidden></div>
           <div class="app-mention-menu" id="appMentionMenu" hidden></div>
           <div class="app-upload-preview" id="appUploadPreview" hidden></div>
-          <div class="app-compose-footer"><label class="app-media-button" for="appMediaInput"><span id="appMediaButtonLabel">＋ Médias</span><input id="appMediaInput" type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/wav,audio/x-wav,audio/wave" /></label><span id="appComposeCount">0 / 700</span><button class="app-button" type="submit" id="appComposeSubmit">Publier</button></div>
+          <div class="app-compose-footer"><label class="app-media-button" for="appMediaInput"><span id="appMediaButtonLabel">＋ Médias</span><input id="appMediaInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/wav,audio/x-wav,audio/wave" /></label><span id="appComposeCount">0 / 700</span><button class="app-button" type="submit" id="appComposeSubmit">Publier</button></div>
           <p class="app-form-status" id="appComposeStatus"></p>
         </form>
       </section>
@@ -508,9 +510,9 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=40" defer></script>
-    <script src="/social-hub.js?v=28" defer></script>
+    <script src="/social-app.js?v=41" defer></script>
+    <script src="/social-hub.js?v=29" defer></script>
     <script src="/social-community-suite.js?v=8" defer></script>
-    <script src="/kafpoints-client.js?v=3" defer></script>
+    <script src="/kafpoints-client.js?v=4" defer></script>
   </body>
 </html>

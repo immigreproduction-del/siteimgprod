@@ -17,6 +17,7 @@ async function sha1Hex(value) {
 }
 
 function incomingOptimization(mediaKind) {
+  if (mediaKind === "gif") return { format: "gif", transformation: "c_limit,h_960,w_960,q_auto" };
   if (mediaKind === "audio") {
     return {
       format: "mp3",
@@ -50,8 +51,8 @@ export async function onRequestPost({ request, env }) {
   const body = await readLimitedJson(request, 4096);
   const requestedProvider = body.provider === "rich-media" ? "rich-media" : "image";
   const defaultMediaKind = requestedProvider === "rich-media" ? "video" : "image";
-  const mediaKind = ["image", "video", "audio"].includes(body.media_kind) ? body.media_kind : defaultMediaKind;
-  if ((requestedProvider === "image") !== (mediaKind === "image")) {
+  const mediaKind = ["image", "gif", "video", "audio"].includes(body.media_kind) ? body.media_kind : defaultMediaKind;
+  if ((requestedProvider === "image") !== (["image", "gif"].includes(mediaKind))) {
     return json({ error: "Type de média Cloudinary invalide." }, 400);
   }
   const provider = selectCloudinaryProvider(env, requestedProvider);

@@ -7046,7 +7046,7 @@ function syncPageFromLocation() {
 }
 
 function showKafpointsBetaAnnouncement() {
-  const key = "immigre-release-1.2.8-beta-seen";
+  const key = "immigre-release-1.2.8-kaflegende-seen";
   if (localStorage.getItem(key) === "1" || document.querySelector(".release-128-modal")) return;
   const blockingModal = document.querySelector("#accountWelcomeModal:not([hidden]), #socialAppAnnouncement:not([hidden]), #activityConsentModal:not([hidden]), #dailyVoteModal:not([hidden])");
   if (blockingModal) {
@@ -7057,7 +7057,7 @@ function showKafpointsBetaAnnouncement() {
   modal.className = "release-128-modal";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
-  modal.innerHTML = `<div class="release-128-card"><img src="/assets/icons/kafpoints.png" alt="" /><small>IMMIGRÉ APP · 1.2.8 BETA</small><h2>Les Kafpoints sont arrivés.</h2><p>Gagne des points en faisant vivre la kommu, monte de niveau et atteins le sommet sans perdre ton rang quand tu dépenses.</p><ul><li>Missions quotidiennes et défis hebdomadaires</li><li>Classements animés du jour, de la semaine et de toujours</li><li>Niveaux, badges et nouvelle Kafboutique</li></ul><button class="button primary" type="button" data-release-kafpoints>Découvrir le Kafcenter</button><button class="release-128-later" type="button" data-release-close>J’ai compris</button></div>`;
+  modal.innerHTML = `<div class="release-128-card"><img src="/assets/icons/kafpoints.png" alt="" /><small>IMMIGRÉ APP · 1.2.8 KAFLÉGENDE EDITION · BETA</small><h2>Passe au niveau supérieur.</h2><p>Une vraie progression Kafpoints et un Social plus vivant arrivent ensemble dans toute la kommu.</p><ul><li>10 niveaux, badges et bonus Kafsemaine</li><li>GIF, citations, brouillons et réponses YouTube</li><li>Statuts 24 h et activité récente sur l’accueil</li></ul><button class="button primary" type="button" data-release-kafpoints>Découvrir le Kafcenter</button><button class="release-128-later" type="button" data-release-close>J’ai compris</button></div>`;
   document.body.appendChild(modal);
   const close = () => { localStorage.setItem(key, "1"); modal.classList.add("is-closing"); setTimeout(() => modal.remove(), 260); };
   modal.querySelector("[data-release-close]").addEventListener("click", close);

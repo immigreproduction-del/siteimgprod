@@ -1,5 +1,5 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, claimWeeklyChallenge, equipKafItem, kafDay, kafpointsDashboard, purchaseKafItem } from "./_kafpoints.js";
+import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, equipKafItem, kafDay, kafpointsDashboard, purchaseKafItem } from "./_kafpoints.js";
 
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
 
@@ -22,6 +22,7 @@ export async function onRequestPost({ request, env }) {
     else if (body.action === "purchase-item") result = await purchaseKafItem(env.IMMIGRE_DB, user.id, String(body.itemId || ""));
     else if (body.action === "equip-item") result = await equipKafItem(env.IMMIGRE_DB, user.id, String(body.itemId || ""));
     else if (body.action === "claim-weekly-challenge") result = await claimWeeklyChallenge(env.IMMIGRE_DB, user.id, String(body.challengeId || ""));
+    else if (body.action === "claim-weekly-bonus") result = await claimWeeklyBonus(env.IMMIGRE_DB, user.id);
     else return json({ error: "Action Kafpoints inconnue." }, 400);
     return json({ ok: true, result, ...(await kafpointsDashboard(env.IMMIGRE_DB, user.id)) });
   } catch (error) { return json({ error: error?.message || "Action Kafpoints impossible." }, 400); }

@@ -11,6 +11,10 @@
     authMode: "login",
     media: [],
     youtubeUrl: "",
+    quotePost: null,
+    typingPostId: "",
+    typingPollTimer: null,
+    lastTypingSentAt: 0,
     deferredInstallPrompt: null,
     mentionTimer: null,
     mentionRequestId: 0,
@@ -57,6 +61,7 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const app = $("#socialApp");
   const commentMediaByForm = new WeakMap();
+  const commentYoutubeByForm = new WeakMap();
   const userAgent = navigator.userAgent || "";
   const previewParams = new URLSearchParams(window.location.search);
   const isLocalPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
@@ -179,6 +184,7 @@
 
   function compatibleCloudinaryImageUrl(url) {
     const value = String(url || "");
+    if (/\.gif(?:\?.*)?$/i.test(value)) return value;
     if (!value.includes("/image/upload/") || !/\.webp(?:\?.*)?$/i.test(value)) return value;
     const transformed = value.replace("/image/upload/", "/image/upload/f_jpg,q_auto:good/");
     return transformed.replace(/\.webp(\?.*)?$/i, ".jpg$1");
@@ -474,21 +480,21 @@
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
         const apkVersion = versionName || "1.2.7";
-        setVersion(apkVersion === "1.2.7" ? "1.2.8 Beta" : apkVersion);
+        setVersion(apkVersion === "1.2.7" ? "1.2.8 Kaflégende Beta" : apkVersion);
       } catch {
-        setVersion("1.2.8 Beta");
+        setVersion("1.2.8 Kaflégende Beta");
       }
       return;
     }
 
     if (platform.isIos) {
       platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
-      setVersion("1.2.8 Beta");
+      setVersion("1.2.8 Kaflégende Beta");
       return;
     }
 
     platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
-    setVersion("1.2.8 Beta");
+    setVersion("1.2.8 Kaflégende Beta");
   }
 
   function openVersionHistory() {
@@ -874,6 +880,12 @@
     return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img src="${escapeHtml(compatibleCloudinaryImageUrl(comment.mediaUrl))}" alt="Média de la réponse" loading="lazy" decoding="async" /></button>`;
   }
 
+  function renderCommentYoutube(comment) {
+    const id = youtubeVideoIdFromUrl(comment?.linkPreviewUrl || "");
+    if (!id) return "";
+    return `<div class="app-comment-youtube"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?playsinline=1&rel=0" title="Vidéo YouTube partagée" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+  }
+
   function renderPost(post) {
     const source = post.isRepost && post.original ? post.original : post;
     const comments = Array.isArray(post.comments) ? post.comments : [];
@@ -885,7 +897,7 @@
       : `<p class="app-comments-empty">Pas encore de réponse.</p>`;
     return `
       <article class="app-post" data-app-post="${escapeHtml(post.id)}" style="--post-accent:${post.reaction === "keur" ? "var(--app-pink)" : post.reaction === "ouinouin" ? "#ffc857" : "var(--app-orange)"}">
-        ${post.isRepost ? `<div class="app-repost-label">↻ ${escapeHtml(post.author)} a repartagé</div>` : ""}
+        ${post.isRepost ? `<div class="app-repost-label">${post.body ? "❝" : "↻"} ${escapeHtml(post.author)} ${post.body ? "a cité ce post" : "a repartagé"}</div>` : ""}
         <div class="app-post-head">
           <button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(source.authorId)}" data-app-profile-username="${escapeHtml(source.author)}" aria-label="Ouvrir le profil de ${escapeHtml(source.author)}">${avatarMarkup(source.avatarUrl, source.author)}</button>
           <div class="app-post-meta">
@@ -906,6 +918,7 @@
         <div class="app-post-actions">
           ${actionButton("comment", "💬", comments.length, false, post.id)}
           ${actionButton("repost", "🔁", post.repostCount, post.reposted, post.id)}
+          <button type="button" class="app-action app-action-quote" data-app-quote-post="${escapeHtml(source.id)}" aria-label="Citer ce post" title="Citer ce post"><span>❝</span></button>
           ${actionButton("keur", `<img src="/assets/daily-vote/keur-keur.png" alt="" />`, post.reactionKeurCount, post.reaction === "keur", post.id, "keur")}
           ${actionButton("ouin", `<img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />`, post.reactionOuinouinCount, post.reaction === "ouinouin", post.id, "ouinouin")}
           ${actionButton("bookmark", "▱", "", post.bookmarked, post.id)}
@@ -914,7 +927,8 @@
         <details class="app-comments">
           <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
           <div class="app-comment-list">${commentsMarkup}</div>
-          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." /><label class="app-comment-media-picker" aria-label="Ajouter une image ou une vidéo">▧<input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
+          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." /><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo">▧<input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
+          <p class="app-typing" data-app-typing-post="${escapeHtml(post.id)}" hidden></p>
         </details>
       </article>`;
   }
@@ -1002,7 +1016,7 @@
       ? `<div class="app-comment-owner-tools"><button type="button" data-app-edit-comment="${escapeHtml(comment.id)}">Modifier</button><button type="button" data-app-delete-comment="${escapeHtml(comment.id)}">Supprimer</button></div><form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></form>`
       : "";
     const reactionMarkup = `<div class="app-comment-reactions"><button type="button" class="app-comment-reaction${comment.reaction === "keur" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" />${comment.reactionKeurCount ? `<b>${escapeHtml(comment.reactionKeurCount)}</b>` : ""}</button><button type="button" class="app-comment-reaction${comment.reaction === "ouinouin" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />${comment.reactionOuinouinCount ? `<b>${escapeHtml(comment.reactionOuinouinCount)}</b>` : ""}</button></div>`;
-    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${reactionMarkup}${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><label class="app-comment-media-picker" aria-label="Ajouter une image ou une vidéo">▧<input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
+    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${renderCommentYoutube(comment)}${reactionMarkup}${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button><form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo">▧<input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
   }
 
   function pollResults(poll) {
@@ -1249,15 +1263,17 @@
     const input = $("input[name=body]", form);
     const body = input.value.trim();
     const media = commentMediaByForm.get(form) || null;
-    if (!body && !media) return;
+    const linkPreviewUrl = commentYoutubeByForm.get(form) || "";
+    if (!body && !media && !linkPreviewUrl) return;
     const button = $("button[type=submit]", form);
     const feedAnchor = captureFeedAnchor(form);
     button.disabled = true;
     try {
-      const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body, media });
+      const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body, media, linkPreviewUrl });
       syncPosts(data.posts);
       input.value = "";
       commentMediaByForm.delete(form);
+      commentYoutubeByForm.delete(form);
       replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
       showToast("Réponse publiée.");
     } catch (error) {
@@ -1353,18 +1369,66 @@
 
   function openCompose() {
     if (!state.user) return openAuth("login");
+    const draft = loadComposeDraft();
+    if (!$("#appComposeBody").value && draft.body) $("#appComposeBody").value = draft.body;
+    if (!state.youtubeUrl && draft.youtubeUrl) state.youtubeUrl = draft.youtubeUrl;
+    if (!state.media.length && Array.isArray(draft.media)) state.media = draft.media.slice(0, 4);
+    if (!state.quotePost && draft.quotePostId) state.quotePost = state.posts.find((post) => post.id === draft.quotePostId || post.original?.id === draft.quotePostId) || null;
+    renderQuotePreview();
+    renderUploadPreview();
+    $("#appComposeCount").textContent = `${$("#appComposeBody").value.length} / 700`;
     setStatus("#appComposeStatus", "");
     openSheet($("#appComposeSheet"));
     setTimeout(() => $("#appComposeBody").focus(), 80);
   }
 
+  function composeDraftKey() { return `immigre-social-draft:${state.user?.id || "guest"}`; }
+  function loadComposeDraft() {
+    try { return JSON.parse(localStorage.getItem(composeDraftKey()) || "{}") || {}; } catch { return {}; }
+  }
+  function saveComposeDraft() {
+    if (!state.user) return;
+    const draft = { body: $("#appComposeBody")?.value || "", youtubeUrl: state.youtubeUrl || "", quotePostId: state.quotePost?.id || state.quotePost?.original?.id || "", media: state.media.slice(0, 4) };
+    if (draft.body || draft.youtubeUrl || draft.quotePostId || draft.media.length) localStorage.setItem(composeDraftKey(), JSON.stringify(draft));
+    else localStorage.removeItem(composeDraftKey());
+  }
+  function renderQuotePreview() {
+    const target = $("#appQuotePreview"); if (!target) return;
+    const post = state.quotePost?.original || state.quotePost;
+    target.hidden = !post;
+    target.innerHTML = post ? `<button type="button" data-remove-quote aria-label="Retirer la citation">×</button><strong>@${escapeHtml(post.author)}</strong><p>${escapeHtml((post.body || "Post avec média").slice(0, 180))}</p>` : "";
+  }
+
+  async function refreshTypingStatus(postId) {
+    if (!postId || state.typingPostId !== postId) return;
+    try {
+      const response = await fetch(`/api/community?view=typing-status&postId=${encodeURIComponent(postId)}`, { credentials: "same-origin", cache: "no-store" });
+      const data = await response.json();
+      const target = $(`[data-app-typing-post="${CSS.escape(postId)}"]`);
+      const names = (data.users || []).map((entry) => entry.displayName || entry.username);
+      if (target) { target.hidden = !names.length; target.textContent = names.length ? `${names.join(", ")} ${names.length > 1 ? "écrivent" : "écrit"}…` : ""; }
+    } catch {}
+  }
+  function startTyping(postId) {
+    if (!state.user || !postId) return;
+    state.typingPostId = postId;
+    if (Date.now() - state.lastTypingSentAt > 2500) {
+      state.lastTypingSentAt = Date.now();
+      api({ action: "comment-typing", postId }).catch(() => {});
+    }
+    clearInterval(state.typingPollTimer);
+    refreshTypingStatus(postId);
+    state.typingPollTimer = setInterval(() => refreshTypingStatus(postId), 3000);
+  }
+  function stopTyping() { clearInterval(state.typingPollTimer); state.typingPollTimer = null; state.typingPostId = ""; }
+
   async function uploadMediaAsset(file, { allowAudio = true } = {}) {
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
-    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"]);
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"]);
     const namedAudio = /\.(mp3|wav)$/i.test(file.name);
     const isAudio = file.type.startsWith("audio/") || namedAudio;
-    const mediaKind = isAudio ? "audio" : file.type.startsWith("video/") ? "video" : "image";
+    const mediaKind = isAudio ? "audio" : file.type.startsWith("video/") ? "video" : file.type === "image/gif" ? "gif" : "image";
     const provider = isAudio || file.type.startsWith("video/") ? "rich-media" : "image";
     if ((!allowedTypes.has(file.type) && !namedAudio) || (!allowAudio && isAudio)) throw new Error("Format de média non pris en charge.");
     const configResponse = await fetch("/api/cloudinary-config", { credentials: "same-origin", headers: { Accept: "application/json" } });
@@ -1405,6 +1469,7 @@
     const asset = await uploadMediaAsset(file);
     state.media.push(asset);
     renderUploadPreview();
+    saveComposeDraft();
   }
 
   function renderUploadPreview() {
@@ -1424,17 +1489,20 @@
     event.preventDefault();
     if (!state.user) return openAuth("login");
     const body = $("#appComposeBody").value.trim();
-    if (!body && !state.media.length && !state.youtubeUrl) return setStatus("#appComposeStatus", "Ajoute un message ou un média.", "error");
+    if (!body && !state.media.length && !state.youtubeUrl && !state.quotePost) return setStatus("#appComposeStatus", "Ajoute un message, un média ou une citation.", "error");
     const submit = $("#appComposeSubmit");
     submit.disabled = true;
     setStatus("#appComposeStatus", "Publication en cours...");
     try {
-      const data = await api({ action: "create-post", body, media: state.media, linkPreviewUrl: state.youtubeUrl });
+      const data = await api({ action: "create-post", body, media: state.media, linkPreviewUrl: state.youtubeUrl, quotePostId: state.quotePost?.id || state.quotePost?.original?.id || "" });
       syncPosts(data.posts);
       setUser(data.user || state.user);
       $("#appComposeForm").reset();
       state.media = [];
       state.youtubeUrl = "";
+      state.quotePost = null;
+      localStorage.removeItem(composeDraftKey());
+      renderQuotePreview();
       renderUploadPreview();
       $("#appComposeCount").textContent = "0 / 700";
       closeSheets();
@@ -1538,6 +1606,7 @@
   function notificationPresentation(type = "") {
     type = String(type || "");
     if (type === "repost") return { text: "a repartagé ton post", icon: "↻", tone: "repost" };
+    if (type === "quote") return { text: "a cité ton post", icon: "❝", tone: "repost" };
     if (type === "comment-reply") return { text: "a répondu à ton commentaire", icon: "↩", tone: "comment" };
     if (type === "comment") return { text: "a commenté ton post", icon: "💬", tone: "comment" };
     if (type === "comment-reaction-keur") return { text: "a réagi à ton commentaire", image: "/assets/daily-vote/keur-keur.png", tone: "keur" };
@@ -1631,6 +1700,7 @@
       const query = targetId ? `?view=profile&userId=${encodeURIComponent(targetId)}` : `?view=profile&username=${encodeURIComponent(targetUsername)}`;
       const data = await api(null, query);
       const profile = data.profile;
+      if (!profile?.id) throw new Error("Ce profil n'existe pas ou plus.");
       const playlists = Array.isArray(data.playlists) ? data.playlists : [];
       const profilePosts = Array.isArray(data.posts) ? data.posts : [];
       const ownProfile = state.user?.id === profile.id;
@@ -1652,6 +1722,7 @@
     const online = activity.startsWith("Actif maintenant");
     const activityHidden = /masquée|Choisis/i.test(activity);
     const summaryActivity = activityHidden ? "Activité masquée" : online ? "Actif maintenant" : "Hors ligne";
+    const statusText = ({ online: "En ligne", listening: "En écoute", available: "Disponible", keur: "Team keur keur", ouin: "Team ouin ouin" }[profile.status] || profile.status || "");
     const memberDate = new Date(profile.createdAt);
     const memberLabel = Number.isFinite(memberDate.getTime())
       ? new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(memberDate)
@@ -1661,6 +1732,7 @@
       { id: "playlists", label: "Playlists", count: playlists.length },
       { id: "about", label: "Infos", count: "" },
     ];
+    const kafBadges = (profile.kafBadges || []).map((badge) => `<span><i>${escapeHtml(badge.icon)}</i>${escapeHtml(badge.name)}</span>`).join("");
     const panel = state.profileTab === "playlists"
       ? profilePlaylistsMarkup(playlists)
       : state.profileTab === "about"
@@ -1670,10 +1742,11 @@
       <section class="app-profile-summary ${profile.kafFrame ? `has-${escapeHtml(profile.kafFrame)}` : ""}">
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
-          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${profile.kafTitle ? `<i class="app-profile-kaftitle">${escapeHtml(kafItemLabel(profile.kafTitle))}</i>` : ""}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
+          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${profile.kafTitle ? `<i class="app-profile-kaftitle">${escapeHtml(kafItemLabel(profile.kafTitle))}</i>` : ""}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
           ${ownProfile ? `<button class="app-profile-edit-button" type="button" id="appProfileEditButton"><span aria-hidden="true">✎</span> Modifier</button>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>
+        ${profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i>${kafBadges ? `<div>${kafBadges}</div>` : ""}</div>` : ""}
       </section>
       <nav class="app-profile-tabs" aria-label="Contenu du profil">${tabs.map((tab) => `<button class="${state.profileTab === tab.id ? "is-active" : ""}" type="button" data-profile-tab="${tab.id}" aria-pressed="${state.profileTab === tab.id}">${tab.label}${tab.count === "" ? "" : `<span>${tab.count}</span>`}</button>`).join("")}</nav>
       <section class="app-profile-panel" data-profile-panel="${state.profileTab}">${panel}</section>`;
@@ -1694,7 +1767,18 @@
   }
 
   function profileAboutMarkup(profile, activity, memberLabel) {
-    return `<div class="app-profile-about">${profile.bio ? `<p>${escapeHtml(profile.bio)}</p>` : `<p class="is-empty">Aucune bio pour le moment.</p>`}<dl><div><dt>Pseudo</dt><dd>@${escapeHtml(profile.username)}</dd></div><div><dt>Membre depuis</dt><dd>${escapeHtml(memberLabel)}</dd></div><div><dt>Activité</dt><dd>${escapeHtml(activity)}</dd></div></dl></div>`;
+    const own = state.user?.id === profile.id;
+    const labels = { online: "En ligne", listening: "En écoute", available: "Disponible", keur: "Team keur keur", ouin: "Team ouin ouin" };
+    const status = labels[profile.status] || profile.status || "Aucun statut";
+    const controls = own ? `<form class="app-status-form" id="appStatusForm"><strong>Statut pendant 24 h</strong><div>${Object.entries(labels).map(([value,label]) => `<button type="button" data-app-status="${value}" class="${profile.status === value ? "is-active" : ""}">${label}</button>`).join("")}</div><label><input name="custom" maxlength="32" placeholder="Statut personnalisé" /><button type="submit">Publier</button></label><button type="button" data-app-status="">Effacer le statut</button></form>` : "";
+    return `<div class="app-profile-about">${profile.bio ? `<p>${escapeHtml(profile.bio)}</p>` : `<p class="is-empty">Aucune bio pour le moment.</p>`}<dl><div><dt>Pseudo</dt><dd>@${escapeHtml(profile.username)}</dd></div><div><dt>Membre depuis</dt><dd>${escapeHtml(memberLabel)}</dd></div><div><dt>Activité</dt><dd>${escapeHtml(activity)}</dd></div><div><dt>Humeur</dt><dd>${escapeHtml(status)}</dd></div></dl>${controls}</div>`;
+  }
+
+  async function submitCommunityStatus(status = "custom", custom = "") {
+    try {
+      const data = await api({ action: "set-community-status", status, custom });
+      setUser(data.user || state.user); await loadProfile(state.user?.id); showToast(status || custom ? "Statut publié pour 24 h." : "Statut effacé.");
+    } catch (error) { showToast(error.message, "error"); }
   }
 
   function openProfileEditor() {
@@ -2165,7 +2249,22 @@
       $("#appComposeCount").textContent = `${event.target.value.length} / 700`;
       clearTimeout(state.mentionTimer);
       state.mentionTimer = setTimeout(() => loadMentionSuggestions(event.target), 130);
+      saveComposeDraft();
     });
+    document.addEventListener("input", (event) => {
+      const input = event.target.closest(".app-comment-form input[name=body]");
+      if (!input) return;
+      const form = input.closest(".app-comment-form");
+      const youtube = extractYoutubePreview(input.value);
+      if (youtube.url) {
+        commentYoutubeByForm.set(form, youtube.url);
+        input.value = youtube.text;
+        const preview = $(".app-comment-youtube-preview", form);
+        if (preview) { preview.hidden = false; preview.innerHTML = `▶ Aperçu YouTube prêt <button type="button" data-remove-comment-youtube aria-label="Retirer">×</button>`; }
+      }
+      startTyping(form.dataset.postId);
+    });
+    document.addEventListener("focusout", (event) => { if (event.target.matches?.(".app-comment-form input[name=body]")) window.setTimeout(stopTyping, 200); });
     document.addEventListener("click", async (event) => {
       const close = event.target.closest("[data-close-sheet]");
       if (close) return closeSheets();
@@ -2207,6 +2306,12 @@
           if (!form.hidden) $("input", form)?.focus();
         }
         return;
+      }
+      const quoteButton = event.target.closest("[data-app-quote-post]");
+      if (quoteButton) {
+        if (!state.user) return openAuth("login");
+        state.quotePost = state.posts.find((post) => post.id === quoteButton.dataset.appQuotePost || post.original?.id === quoteButton.dataset.appQuotePost) || null;
+        saveComposeDraft(); openCompose(); return;
       }
       const editButton = event.target.closest("[data-app-edit-comment]");
       if (editButton) {
@@ -2250,12 +2355,22 @@
         renderProfileView();
         return;
       }
+      const statusButton = event.target.closest("[data-app-status]");
+      if (statusButton) return submitCommunityStatus(statusButton.dataset.appStatus || "");
       const editProfile = event.target.closest("#appProfileEditButton");
       if (editProfile) return openProfileEditor();
       const removeMedia = event.target.closest("[data-remove-media]");
-      if (removeMedia) { state.media.splice(Number(removeMedia.dataset.removeMedia), 1); renderUploadPreview(); return; }
+      if (removeMedia) { state.media.splice(Number(removeMedia.dataset.removeMedia), 1); renderUploadPreview(); saveComposeDraft(); return; }
       const removeYoutube = event.target.closest("[data-remove-youtube]");
-      if (removeYoutube) { state.youtubeUrl = ""; renderUploadPreview(); return; }
+      if (removeYoutube) { state.youtubeUrl = ""; renderUploadPreview(); saveComposeDraft(); return; }
+      const removeQuote = event.target.closest("[data-remove-quote]");
+      if (removeQuote) { state.quotePost = null; renderQuotePreview(); saveComposeDraft(); return; }
+      const removeCommentYoutube = event.target.closest("[data-remove-comment-youtube]");
+      if (removeCommentYoutube) {
+        const form = removeCommentYoutube.closest(".app-comment-form"); commentYoutubeByForm.delete(form);
+        const preview = $(".app-comment-youtube-preview", form); if (preview) { preview.hidden = true; preview.innerHTML = ""; }
+        return;
+      }
       const removeCommentMedia = event.target.closest("[data-remove-comment-media]");
       if (removeCommentMedia) {
         const form = removeCommentMedia.closest(".app-comment-form");
@@ -2277,6 +2392,8 @@
       }
     });
     document.addEventListener("submit", (event) => {
+      const statusForm = event.target.closest("#appStatusForm");
+      if (statusForm) { event.preventDefault(); submitCommunityStatus("custom", statusForm.elements.custom.value.trim()); return; }
       const editComment = event.target.closest(".app-comment-edit-form");
       if (editComment) { event.preventDefault(); submitCommentEdit(editComment); return; }
       const comment = event.target.closest(".app-comment-form");
@@ -2340,11 +2457,14 @@
       const params = new URLSearchParams(window.location.search);
       const postId = params.get("post");
       const requestedView = params.get("view");
+      const requestedUserId = params.get("userId");
       if (postId) {
         setView("feed");
         setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
       } else if (["calendar", "blindtest", "ideas"].includes(requestedView)) {
         setView(requestedView);
+      } else if (requestedView === "profile" && requestedUserId) {
+        await showProfile(requestedUserId);
       }
       await secondaryRequests;
     });
