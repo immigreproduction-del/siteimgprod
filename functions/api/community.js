@@ -1837,7 +1837,11 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, played_at) VALUES (?, ?, ?, ?)")
         .bind(crypto.randomUUID(), user.id, trackId, new Date().toISOString())
         .run();
-      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${new Date().toISOString().slice(0, 10)}:${trackId}`, points: 2, label: "Écoute d’un titre différent", maxAwardsPerDay: 5 }).catch(() => ({ awarded: 0 }));
+      const dayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+      const dailyRewards = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'track-listen' AND created_at >= ?")
+        .bind(user.id, dayStart).first();
+      const isLastDailyReward = Number(dailyRewards?.count || 0) === 9;
+      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${new Date().toISOString().slice(0, 10)}:${trackId}`, points: 2, label: isLastDailyReward ? "a écouté (limite journalière atteinte 10/10)" : "a écouté", maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
       return json({ ok: true, kafpointsAwarded: reward.awarded || 0 });
     } catch (error) {
       if (/community_listening_events|no such table/i.test(String(error?.message || error))) {

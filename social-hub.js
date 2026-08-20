@@ -146,7 +146,7 @@
   }
 
   function activityLabel(entry) {
-    if (entry.type === "listen") return `écoute ${state.tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
+    if (entry.type === "listen") return `a écouté ${state.tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
     if (entry.type === "playlist") return `a créé la playlist ${entry.name || "sans nom"}`;
     if (entry.type === "blindtest") return `a atteint ${entry.best_score || 0}/10 au Kafblindtest`;
     return "vient de publier sur le Social";
