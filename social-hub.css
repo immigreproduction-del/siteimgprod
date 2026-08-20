@@ -866,6 +866,17 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-home-icon-live { color: #5ee6a8; background: rgba(46,201,133,.12); }
 .hub-home-icon-live::after { position: absolute; inset: 50% auto auto 50%; width: 12px; height: 12px; content: ""; border: 1px solid currentColor; border-radius: 50%; transform: translate(-50%,-50%); animation: hub-live-ring 1.8s ease-out infinite; }
 .hub-menu-live-icon { color: #55dfa0 !important; text-shadow: 0 0 15px rgba(85,223,160,.7); }
+.hub-live-teaser { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; align-items: center; gap: 11px; width: 100%; margin: 18px 0 26px; padding: 11px 13px; border: 1px solid rgba(66,216,143,.22); border-radius: 14px; background: linear-gradient(100deg,rgba(66,216,143,.09),rgba(255,255,255,.025)); color: inherit; text-align: left; transition: border-color 180ms ease, transform 180ms ease, background-color 180ms ease; }
+.hub-live-teaser:hover { border-color: rgba(66,216,143,.52); background-color: rgba(66,216,143,.08); transform: translateY(-1px); }
+.hub-live-teaser:active { transform: scale(.985); }
+.hub-live-teaser-icon { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(66,216,143,.13); color: #55dfa0; }
+.hub-live-teaser-icon i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 13px currentColor; animation: hub-live-dot 1.6s ease-in-out infinite; }
+.hub-live-teaser > span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
+.hub-live-teaser small { color: #55dfa0; font-size: .57rem; font-weight: 950; letter-spacing: .09em; }
+.hub-live-teaser strong { overflow: hidden; color: var(--app-text); font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
+.hub-live-teaser > b { display: flex; align-items: center; gap: 7px; color: var(--app-muted); font-size: .65rem; font-weight: 750; white-space: nowrap; }
+.hub-live-teaser > b span { color: #63e7a7; font-size: .75rem; font-weight: 950; }
+.hub-live-teaser em { color: var(--app-text); font-size: 1.15rem; font-style: normal; line-height: 1; }
 .hub-live-view { width: min(760px,100%); margin-inline: auto; }
 .hub-live-heading .app-kicker { display: flex; align-items: center; gap: 7px; }
 .hub-live-heading h1 { margin-bottom: 4px; }

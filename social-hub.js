@@ -161,6 +161,9 @@
     return formatDate(value);
   }
   function renderRecentActivity() {
+    const teaserCount = $("#hubLiveTeaserCount"), teaserStatus = $("#hubLiveTeaserStatus");
+    if (teaserCount) teaserCount.textContent = String(state.onlineMembers.length);
+    if (teaserStatus) teaserStatus.textContent = state.onlineMembers.length ? `${state.onlineMembers.length} membre${state.onlineMembers.length > 1 ? "s" : ""} actif${state.onlineMembers.length > 1 ? "s" : ""} maintenant` : "Voir qui est là maintenant";
     const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
     const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
