@@ -780,7 +780,22 @@
     const button = $("#appSettingsPushTest");
     button.disabled = true;
     try {
-      const data = await api({ action: "test-push" });
+      const registration = await pushRegistration();
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) throw new Error("Cet appareil n'a pas d'abonnement push actif.");
+      let data;
+      try {
+        data = await api({ action: "test-push", endpoint: subscription.endpoint });
+      } catch (firstError) {
+        if (!platform.isAndroid || !state.vapidPublicKey) throw firstError;
+        await subscription.unsubscribe().catch(() => false);
+        subscription = await withTimeout(registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(state.vapidPublicKey),
+        }), 8000, "Impossible de recréer la liaison Android.");
+        await api({ action: "subscribe-push", subscription: subscription.toJSON() });
+        data = await api({ action: "test-push", endpoint: subscription.endpoint });
+      }
       if (!data.delivered) throw new Error("La notification n’a pas pu être livrée à cet appareil.");
       showToast("Notification distante de test envoyée.");
     } catch (error) {
@@ -2120,7 +2135,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=45", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=46", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2148,7 +2163,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=45", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=46", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

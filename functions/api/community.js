@@ -1,4 +1,4 @@
-import { isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendPushToUser } from "./push.js";
+import { isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendPushToUser, sendWebPush } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { awardKafpoints } from "./_kafpoints.js";
 
@@ -1368,13 +1368,45 @@ export async function onRequestPost({ request, env }) {
   if (action === "test-push") {
     const limited = await rateLimit(request, env, { scope: "community-push-test", limit: 3, windowSeconds: 300, subject: user.id });
     if (limited) return limited;
-    const delivered = await sendPushToUser(db, env, user.id, {
+    const payload = {
       title: "Immigré App",
       body: "Tout fonctionne : les notifications sont bien activées sur cet appareil.",
       url: "/social-app/?view=settings",
       tag: `push-test-${user.id}`,
-    });
-    return json({ ok: true, delivered });
+    };
+    const endpoint = String(body.endpoint || "").trim().slice(0, 2048);
+    if (!endpoint) {
+      const delivered = await sendPushToUser(db, env, user.id, payload);
+      return json({ ok: true, delivered, targeted: false });
+    }
+    if (!isTrustedPushEndpoint(endpoint)) return json({ error: "Destination push invalide." }, 400);
+    const subscription = await db.prepare(`
+      SELECT id, endpoint, p256dh, auth
+      FROM community_push_subscriptions
+      WHERE user_id = ? AND endpoint = ?
+      LIMIT 1
+    `).bind(user.id, endpoint).first();
+    if (!subscription) {
+      return json({ error: "Cet appareil n'est plus abonné aux notifications.", delivered: 0, repair: true }, 409);
+    }
+    try {
+      await sendWebPush(env, {
+        endpoint: subscription.endpoint,
+        keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+      }, payload);
+      return json({ ok: true, delivered: 1, targeted: true });
+    } catch (error) {
+      const status = Number(error?.status || 0);
+      if ([404, 410].includes(status)) {
+        await db.prepare("DELETE FROM community_push_subscriptions WHERE id = ?").bind(subscription.id).run();
+      }
+      console.error("Targeted push test failed", subscription.id, status || error?.message || "unknown");
+      return json({
+        error: "La liaison push de cet appareil doit être recréée.",
+        delivered: 0,
+        repair: true,
+      }, 409);
+    }
   }
 
   if (action === "mark-notifications-read") {
