@@ -6989,6 +6989,12 @@ setTheme(localStorage.getItem("immigre-theme") || "dark");
 setNightMode(localStorage.getItem("immigre-night-mode") === "true");
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || sessionStorage.getItem("immigre-site-worker-v5-reloaded") === "1") return;
+      sessionStorage.setItem("immigre-site-worker-v5-reloaded", "1");
+      window.location.reload();
+    }, { once: true });
     navigator.serviceWorker.register("/site-sw.js?v=4", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
