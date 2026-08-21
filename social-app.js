@@ -192,9 +192,9 @@
 
   function webImageUrl(url) {
     const value = compatibleCloudinaryImageUrl(url);
-    return value.startsWith("https://res.cloudinary.com/")
-      ? `/api/media-proxy?v=2&url=${encodeURIComponent(value)}`
-      : value;
+    if (!value.startsWith("https://res.cloudinary.com/")) return value;
+    const separator = value.includes("?") ? "&" : "?";
+    return `${value}${separator}immigre_web=3`;
   }
 
   function compatibleCloudinaryVideoUrl(url) {
@@ -910,13 +910,14 @@
       image.decoding = "async";
       if (index < 2) image.fetchPriority = "high";
     });
-    $$("#appFeed img[data-app-image-fallback]").forEach((image) => {
+    $$("#appFeed img[data-app-image-src]").forEach((image) => {
       if (image.dataset.appFallbackBound) return;
       image.dataset.appFallbackBound = "1";
       image.addEventListener("error", () => {
         const fallback = image.dataset.appImageFallback;
         if (fallback && image.src !== fallback) image.src = fallback;
       }, { once: true });
+      image.src = image.dataset.appImageSrc;
     });
   }
 
@@ -932,7 +933,7 @@
     if (item.type === "audio") {
       return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="none"></audio></div>`;
     }
-    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img src="${escapeHtml(webImageUrl(item.url))}" data-app-image-fallback="${escapeHtml(item.url)}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
+    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img data-app-image-src="${escapeHtml(webImageUrl(item.url))}" data-app-image-fallback="${escapeHtml(item.url)}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
   }
 
   function renderPostMedia(source) {
@@ -2190,7 +2191,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=50", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=51", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2218,7 +2219,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=50", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=51", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
