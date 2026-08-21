@@ -185,15 +185,11 @@
   }
 
   function compatibleCloudinaryImageUrl(url) {
-    // Cloudinary already returns an optimized, browser-compatible secure URL.
-    // Rewriting it here could invalidate newer signed/uploaded URLs.
-    return String(url || "");
-  }
-
-  function webImageUrl(url) {
-    const value = compatibleCloudinaryImageUrl(url);
-    if (!value.startsWith("https://res.cloudinary.com/")) return value;
-    return `/api/social-image?v=1&source=${encodeURIComponent(value)}`;
+    const value = String(url || "");
+    if (/\.gif(?:\?.*)?$/i.test(value)) return value;
+    if (!value.includes("/image/upload/") || !/\.webp(?:\?.*)?$/i.test(value)) return value;
+    const transformed = value.replace("/image/upload/", "/image/upload/f_jpg,q_auto:good/");
+    return transformed.replace(/\.webp(\?.*)?$/i, ".jpg$1");
   }
 
   function compatibleCloudinaryVideoUrl(url) {
@@ -909,28 +905,6 @@
       image.decoding = "async";
       if (index < 2) image.fetchPriority = "high";
     });
-    $$("#appFeed img[data-app-image-src]").forEach((image) => {
-      if (image.dataset.appFallbackBound) return;
-      image.dataset.appFallbackBound = "1";
-      image.addEventListener("error", () => {
-        const fallback = image.dataset.appImageFallback;
-        if (fallback && image.src !== fallback) image.src = fallback;
-      }, { once: true });
-      fetch(image.dataset.appImageSrc, { credentials: "same-origin", cache: "force-cache" })
-        .then((response) => {
-          if (!response.ok) throw new Error("Image indisponible");
-          return response.blob();
-        })
-        .then((blob) => {
-          if (!blob.type.startsWith("image/")) throw new Error("Format image invalide");
-          const objectUrl = URL.createObjectURL(blob);
-          image.addEventListener("load", () => URL.revokeObjectURL(objectUrl), { once: true });
-          image.src = objectUrl;
-        })
-        .catch(() => {
-          image.src = image.dataset.appImageFallback;
-        });
-    });
   }
 
   function postMediaItems(source) {
@@ -945,7 +919,7 @@
     if (item.type === "audio") {
       return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="none"></audio></div>`;
     }
-    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img data-app-image-src="${escapeHtml(webImageUrl(item.url))}" data-app-image-fallback="${escapeHtml(item.url)}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></button>`;
+    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
   }
 
   function renderPostMedia(source) {
@@ -959,7 +933,7 @@
     if (comment.mediaType === "video") {
       return `<button type="button" class="app-comment-media is-video" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="video" aria-label="Ouvrir la vidéo"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${videoPosterUrl(comment.mediaUrl) ? ` poster="${escapeHtml(videoPosterUrl(comment.mediaUrl))}"` : ""} muted playsinline webkit-playsinline preload="metadata"></video><span>▶</span></button>`;
     }
-    return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img data-app-image-src="${escapeHtml(webImageUrl(comment.mediaUrl))}" data-app-image-fallback="${escapeHtml(comment.mediaUrl)}" alt="Média de la réponse" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></button>`;
+    return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img src="${escapeHtml(compatibleCloudinaryImageUrl(comment.mediaUrl))}" alt="Média de la réponse" loading="lazy" decoding="async" /></button>`;
   }
 
   function renderCommentYoutube(comment) {
@@ -2203,7 +2177,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=53", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=48", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2231,7 +2205,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=53", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=48", { scope: "/social-app/" }).catch(() => {});
     }
   }
 

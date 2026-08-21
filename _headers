@@ -12,11 +12,8 @@
   Content-Disposition: attachment
   X-Content-Type-Options: nosniff
 
-/social-app/*
+/site-sw.js
   Cache-Control: no-cache, must-revalidate
 
-/social-app.js
-  Cache-Control: no-cache, must-revalidate
-
-/social-app-sw.js
+/script.js
   Cache-Control: no-cache, must-revalidate

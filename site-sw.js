@@ -1,5 +1,5 @@
-const SITE_CACHE = "immigre-site-v4";
-const IMAGE_CACHE = "immigre-site-images-v2";
+const SITE_CACHE = "immigre-site-v5";
+const IMAGE_CACHE = "immigre-site-images-v3";
 const CACHE_PREFIXES = ["immigre-site-", "immigre-images-"];
 const MAX_IMAGE_ENTRIES = 160;
 const SITE_SHELL = [
@@ -8,7 +8,7 @@ const SITE_SHELL = [
   "/script.js",
   "/assets/logos/immigre-production-logo.png",
 ];
-const IMAGE_HOSTS = new Set(["i1.sndcdn.com", "res.cloudinary.com"]);
+const IMAGE_HOSTS = new Set(["i1.sndcdn.com"]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -89,6 +89,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request));
     return;
   }
+
+  // Cloudinary media must always come from its CDN. Caching opaque responses
+  // here could preserve a failed image forever in normal browsing sessions.
+  if (url.hostname === "res.cloudinary.com") return;
 
   if (isImageRequest(request, url) && (url.origin === self.location.origin || IMAGE_HOSTS.has(url.hostname))) {
     event.respondWith(staleWhileRevalidate(request, IMAGE_CACHE, MAX_IMAGE_ENTRIES, event));
