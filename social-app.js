@@ -916,7 +916,20 @@
         const fallback = image.dataset.appImageFallback;
         if (fallback && image.src !== fallback) image.src = fallback;
       }, { once: true });
-      image.src = image.dataset.appImageSrc;
+      fetch(image.dataset.appImageSrc, { credentials: "same-origin", cache: "force-cache" })
+        .then((response) => {
+          if (!response.ok) throw new Error("Image indisponible");
+          return response.blob();
+        })
+        .then((blob) => {
+          if (!blob.type.startsWith("image/")) throw new Error("Format image invalide");
+          const objectUrl = URL.createObjectURL(blob);
+          image.addEventListener("load", () => URL.revokeObjectURL(objectUrl), { once: true });
+          image.src = objectUrl;
+        })
+        .catch(() => {
+          image.src = image.dataset.appImageFallback;
+        });
     });
   }
 
@@ -946,7 +959,7 @@
     if (comment.mediaType === "video") {
       return `<button type="button" class="app-comment-media is-video" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="video" aria-label="Ouvrir la vidéo"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${videoPosterUrl(comment.mediaUrl) ? ` poster="${escapeHtml(videoPosterUrl(comment.mediaUrl))}"` : ""} muted playsinline webkit-playsinline preload="metadata"></video><span>▶</span></button>`;
     }
-    return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img src="${escapeHtml(webImageUrl(comment.mediaUrl))}" alt="Média de la réponse" loading="lazy" decoding="async" /></button>`;
+    return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img data-app-image-src="${escapeHtml(webImageUrl(comment.mediaUrl))}" data-app-image-fallback="${escapeHtml(comment.mediaUrl)}" alt="Média de la réponse" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></button>`;
   }
 
   function renderCommentYoutube(comment) {
@@ -2190,7 +2203,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=52", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=53", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2218,7 +2231,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=52", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=53", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
