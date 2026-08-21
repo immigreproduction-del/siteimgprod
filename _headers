@@ -11,3 +11,12 @@
 /assets/downloads/*
   Content-Disposition: attachment
   X-Content-Type-Options: nosniff
+
+/social-app/*
+  Cache-Control: no-cache, must-revalidate
+
+/social-app.js
+  Cache-Control: no-cache, must-revalidate
+
+/social-app-sw.js
+  Cache-Control: no-cache, must-revalidate

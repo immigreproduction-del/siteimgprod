@@ -193,7 +193,7 @@
   function webImageUrl(url) {
     const value = compatibleCloudinaryImageUrl(url);
     return value.startsWith("https://res.cloudinary.com/")
-      ? `/api/media-proxy?url=${encodeURIComponent(value)}`
+      ? `/api/media-proxy?v=2&url=${encodeURIComponent(value)}`
       : value;
   }
 
@@ -910,6 +910,14 @@
       image.decoding = "async";
       if (index < 2) image.fetchPriority = "high";
     });
+    $$("#appFeed img[data-app-image-fallback]").forEach((image) => {
+      if (image.dataset.appFallbackBound) return;
+      image.dataset.appFallbackBound = "1";
+      image.addEventListener("error", () => {
+        const fallback = image.dataset.appImageFallback;
+        if (fallback && image.src !== fallback) image.src = fallback;
+      }, { once: true });
+    });
   }
 
   function postMediaItems(source) {
@@ -924,7 +932,7 @@
     if (item.type === "audio") {
       return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="none"></audio></div>`;
     }
-    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img src="${escapeHtml(webImageUrl(item.url))}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
+    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img src="${escapeHtml(webImageUrl(item.url))}" data-app-image-fallback="${escapeHtml(item.url)}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
   }
 
   function renderPostMedia(source) {
@@ -2182,7 +2190,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=49", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=50", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2210,7 +2218,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=49", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=50", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
