@@ -791,7 +791,7 @@ function recordTrackListen(track) {
     listeningEvents = [{ id: track.id, at: now }, ...listeningEvents].slice(0, 250);
     localStorage.setItem(listeningEventsStorageKey(), JSON.stringify(listeningEvents));
     if (communityUser) {
-      void communityApi({ action: "record-listen", trackId: track.id }).catch(() => {});
+      void communityApi({ action: "record-listen", trackId: track.id, trackTitle: track.title }).catch(() => {});
     }
   }
   renderAccountRecentTracks();

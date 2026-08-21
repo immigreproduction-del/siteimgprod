@@ -711,7 +711,7 @@
   async function recordCompletedListen(track = state.currentTrack) {
     if (!track?.id) return;
     try {
-      const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: track.id }) });
+    const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: track.id, trackTitle: track.title }) });
       if (response.ok) {
         window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
         window.dispatchEvent(new CustomEvent("immigre:activity-refresh"));

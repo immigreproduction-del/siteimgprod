@@ -1927,6 +1927,7 @@ export async function onRequestPost({ request, env }) {
 
   if (action === "record-listen") {
     const trackId = String(body.trackId || "").trim().slice(0, 200);
+    const trackTitle = String(body.trackTitle || trackId).trim().replace(/\s+/g, " ").slice(0, 140);
     if (!trackId) {
       return json({ error: "Titre invalide." }, 400);
     }
@@ -1945,7 +1946,8 @@ export async function onRequestPost({ request, env }) {
       const dailyRewards = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'track-listen' AND created_at >= ?")
         .bind(user.id, dayStart).first();
       const isLastDailyReward = Number(dailyRewards?.count || 0) === 9;
-      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${new Date().toISOString().slice(0, 10)}:${trackId}`, points: 2, label: isLastDailyReward ? "a écouté (limite journalière atteinte 10/10)" : "a écouté", maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
+      const listenLabel = `Tu as écouté ${trackTitle}${isLastDailyReward ? " (limite journalière atteinte 10/10)" : ""}`;
+      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${new Date().toISOString().slice(0, 10)}:${trackId}`, points: 2, label: listenLabel, maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
       return json({ ok: true, kafpointsAwarded: reward.awarded || 0 });
     } catch (error) {
       if (/community_listening_events|no such table/i.test(String(error?.message || error))) {
