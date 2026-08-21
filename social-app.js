@@ -193,8 +193,7 @@
   function webImageUrl(url) {
     const value = compatibleCloudinaryImageUrl(url);
     if (!value.startsWith("https://res.cloudinary.com/")) return value;
-    const separator = value.includes("?") ? "&" : "?";
-    return `${value}${separator}immigre_web=3`;
+    return `/api/social-image?v=1&source=${encodeURIComponent(value)}`;
   }
 
   function compatibleCloudinaryVideoUrl(url) {
@@ -933,7 +932,7 @@
     if (item.type === "audio") {
       return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="none"></audio></div>`;
     }
-    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img data-app-image-src="${escapeHtml(webImageUrl(item.url))}" data-app-image-fallback="${escapeHtml(item.url)}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" /></button>`;
+    return `<button type="button" class="app-post-media-item app-media-open" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="image"><img data-app-image-src="${escapeHtml(webImageUrl(item.url))}" data-app-image-fallback="${escapeHtml(item.url)}" alt="Média publié par ${escapeHtml(author)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></button>`;
   }
 
   function renderPostMedia(source) {
@@ -2191,7 +2190,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=51", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=52", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2219,7 +2218,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=51", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=52", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
