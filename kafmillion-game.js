@@ -1,25 +1,39 @@
 (() => {
   "use strict";
 
-  const PUBLIC_ENABLED = false;
+  const PUBLIC_ENABLED = true;
   const PRIVATE_TESTERS = new Set(["luigi", "louisdegigi"]);
   const GAIN_LADDER = [0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 1000];
   const SAFETY_GAINS = new Set([20, 100, 400]);
+  const MILESTONES = {
+    20: { name: "KAFDÉBUTANT", cue: "palier1" },
+    100: { name: "KAFCONFIRMÉ", cue: "palier2" },
+    400: { name: "KAFLÉGENDE", cue: "palier3" }
+  };
+  const CUES = {
+    lastWord: "/assets/games/kafmillion-media/dernier-mot.mp3",
+    lost: "/assets/games/kafmillion-media/perdu.mp3",
+    audience: "/assets/games/kafmillion-media/vote-public.mp3",
+    phone: "/assets/games/kafmillion-media/appel-ami.mp3",
+    palier1: "/assets/games/kafmillion-media/palier-1.mp3",
+    palier2: "/assets/games/kafmillion-media/palier-2.mp3",
+    palier3: "/assets/games/kafmillion-media/palier-3.mp3"
+  };
   const LETTERS = ["A", "B", "C", "D"];
   const QUESTIONS = [
     { difficulty: "Question d'échauffement", question: "Combien de lettres contient le mot « Kaf » ?", answers: ["2", "3", "4", "Ça dépend du café"], correct: 1 },
     { difficulty: "Question facile", question: "Quelle planète est surnommée la planète rouge ?", answers: ["Mars", "Vénus", "Jupiter", "Al Marj"], correct: 0 },
     { difficulty: "Question facile", question: "Dans un stream, que signifie généralement « AFK » ?", answers: ["À fond Kaf", "Absent du clavier", "Audio fortement compressé", "Aucune faute connue"], correct: 1 },
     { difficulty: "Question raisonnable", question: "Quel océan sépare principalement l'Europe de l'Amérique ?", answers: ["Pacifique", "Indien", "Atlantique", "La Manche"], correct: 2 },
-    { difficulty: "Question raisonnable", question: "Si un titre dure 3 min 20 s, combien dure-t-il en secondes ?", answers: ["180", "190", "200", "220"], correct: 2 },
-    { difficulty: "Premier palier", question: "Qui a écrit Les Misérables ?", answers: ["Victor Hugo", "Émile Zola", "Molière", "Kavinsky"], correct: 0 },
+    { difficulty: "Premier palier", question: "Si un titre dure 3 min 20 s, combien dure-t-il en secondes ?", answers: ["180", "190", "200", "220"], correct: 2 },
+    { difficulty: "Question raisonnable", question: "Qui a écrit Les Misérables ?", answers: ["Victor Hugo", "Émile Zola", "Molière", "Kavinsky"], correct: 0 },
     { difficulty: "Question kommu", question: "Quel bouton relance normalement une lecture mise en pause ?", answers: ["Lecture", "Supprimer", "Panier", "Mentions légales"], correct: 0 },
     { difficulty: "Ça commence à chauffer", question: "Quelle est la capitale de l'Australie ?", answers: ["Sydney", "Melbourne", "Canberra", "Perth"], correct: 2 },
-    { difficulty: "Question piégeuse", question: "Combien de mois possèdent au moins 28 jours ?", answers: ["1", "2", "6", "12"], correct: 3 },
-    { difficulty: "Deuxième palier", question: "Quel élément chimique porte le symbole Fe ?", answers: ["Fluor", "Fer", "Francium", "Fermium"], correct: 1 },
+    { difficulty: "Deuxième palier", question: "Combien de mois possèdent au moins 28 jours ?", answers: ["1", "2", "6", "12"], correct: 3 },
+    { difficulty: "Question difficile", question: "Quel élément chimique porte le symbole Fe ?", answers: ["Fluor", "Fer", "Francium", "Fermium"], correct: 1 },
     { difficulty: "Question difficile", question: "En informatique, combien de bits composent généralement un octet ?", answers: ["4", "8", "10", "16"], correct: 1 },
-    { difficulty: "Question très difficile", question: "Quel traité signé en 1957 institue la CEE ?", answers: ["Traité de Rome", "Traité de Paris", "Traité de Lisbonne", "Traité de Kaf"], correct: 0 },
-    { difficulty: "Palier de sécurité", question: "Quel physicien a formulé le principe d'incertitude ?", answers: ["Bohr", "Heisenberg", "Feynman", "Dirac"], correct: 1 },
+    { difficulty: "Troisième palier", question: "Quel traité signé en 1957 institue la CEE ?", answers: ["Traité de Rome", "Traité de Paris", "Traité de Lisbonne", "Traité de Kaf"], correct: 0 },
+    { difficulty: "Question très difficile", question: "Quel physicien a formulé le principe d'incertitude ?", answers: ["Bohr", "Heisenberg", "Feynman", "Dirac"], correct: 1 },
     { difficulty: "Question kaflégendaire", question: "Dans quelle couche de l'atmosphère se trouve principalement la couche d'ozone ?", answers: ["Troposphère", "Stratosphère", "Mésosphère", "Thermosphère"], correct: 1 },
     { difficulty: "Question finale", question: "Quelle proposition garantit à coup sûr de gagner 1 000 Kafpoints ici ?", answers: ["Répondre au hasard", "Faire confiance au faux public", "Attendre le GO officiel", "Appeler un ami indisponible"], correct: 2 }
   ];
@@ -34,15 +48,64 @@
     locked: false,
     used: { fifty: false, audience: false, phone: false },
     immersiveParent: null,
-    immersiveNextSibling: null
+    immersiveNextSibling: null,
+    timers: new Set(),
+    audioContext: null,
+    experienceOpen: false
   };
 
   const game = $("#kqmGame");
+  const cuePlayer = new Audio();
+  cuePlayer.preload = "auto";
+  cuePlayer.volume = .9;
   if (!game) return;
 
   const normalizeIdentity = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
   const canPlay = () => PUBLIC_ENABLED || state.betaAccess;
   const questionGain = (index) => GAIN_LADDER[Math.min(index + 1, GAIN_LADDER.length - 1)];
+  const later = (callback, delay) => {
+    const timer = window.setTimeout(() => { state.timers.delete(timer); callback(); }, delay);
+    state.timers.add(timer);
+    return timer;
+  };
+
+  function clearTimers() {
+    state.timers.forEach((timer) => window.clearTimeout(timer));
+    state.timers.clear();
+  }
+
+  function stopCue() {
+    cuePlayer.pause();
+    try { cuePlayer.currentTime = 0; } catch {}
+  }
+
+  function playCue(name, volume = .9) {
+    const source = CUES[name];
+    if (!source) return;
+    stopCue();
+    cuePlayer.src = source;
+    cuePlayer.volume = volume;
+    cuePlayer.play().catch(() => {});
+  }
+
+  function playSyntheticCue(kind = "success") {
+    try {
+      state.audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      const context = state.audioContext;
+      if (context.state === "suspended") context.resume().catch(() => {});
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(kind === "joker" ? 430 : 620, context.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(kind === "joker" ? 860 : 930, context.currentTime + .28);
+      gain.gain.setValueAtTime(.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.16, context.currentTime + .025);
+      gain.gain.exponentialRampToValueAtTime(.0001, context.currentTime + .42);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + .45);
+    } catch {}
+  }
 
   function applyAccess(user) {
     const identities = [user?.username, user?.displayName].map(normalizeIdentity);
@@ -50,7 +113,7 @@
     const allowed = canPlay();
     game.classList.toggle("is-locked", !allowed);
     $("#kqmStart").disabled = !allowed;
-    $("#kqmStart").innerHTML = allowed ? "<span>▶</span> Entrer sur le plateau" : "<span>▶</span> Bientôt disponible";
+    $("#kqmStart").innerHTML = allowed ? "<span>▶</span> JOUER" : "<span>▶</span> Bientôt disponible";
     $$('[data-kqm-entry]').forEach((entry) => {
       entry.disabled = !allowed;
       entry.setAttribute("aria-disabled", String(!allowed));
@@ -79,11 +142,11 @@
         const element = $(selector);
         return element && !element.hidden;
       });
-      if (blockingPopup) return window.setTimeout(show, 1200);
+      if (blockingPopup) return later(show, 1200);
       popup.hidden = false;
       document.body.classList.add("kqm-announcement-open");
     };
-    window.setTimeout(show, 1200);
+    later(show, 1200);
   }
 
   function setMood(mood, line) {
@@ -93,7 +156,8 @@
 
   function showScreen(name) {
     game.dataset.screen = name;
-    $("#kqmWelcomeScreen").hidden = name !== "welcome";
+    $("#kqmIntro").hidden = name !== "intro";
+    $("#kqmWelcomeScreen").hidden = name !== "menu";
     $("#kqmQuestionScreen").hidden = name !== "question";
     $("#kqmFinishScreen").hidden = name !== "finish";
   }
@@ -108,24 +172,27 @@
 
   function resetJokers() {
     state.used = { fifty: false, audience: false, phone: false };
-    $("#kqmFifty").classList.remove("is-used");
-    $("#kqmAudienceButton").classList.remove("is-used");
-    $("#kqmFifty").disabled = false;
-    $("#kqmAudienceButton").disabled = false;
+    ["#kqmFifty", "#kqmAudienceButton", "#kqmPhone"].forEach((selector) => {
+      $(selector).classList.remove("is-used");
+      $(selector).disabled = false;
+    });
   }
 
   function renderQuestion() {
     const item = QUESTIONS[state.questionIndex];
     state.locked = false;
-    game.classList.remove("is-correct", "is-wrong", "is-suspense");
+    game.classList.remove("is-correct", "is-wrong", "is-suspense", "is-transitioning");
     $("#kqmQuestionCounter").textContent = `${state.questionIndex + 1} / ${QUESTIONS.length}`;
     $("#kqmDifficulty").textContent = item.difficulty;
     $("#kqmCurrentGain").textContent = `${questionGain(state.questionIndex).toLocaleString("fr-FR")} KP`;
     $("#kqmQuestionText").textContent = item.question;
     $("#kqmAudience").hidden = true;
-    $("#kqmAnswers").innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
+    $("#kqmFriendHint").hidden = true;
+    $("#kqmAnswers").innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" style="--answer-delay:${index * 80}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
     setMood(state.questionIndex < 5 ? "easy" : state.questionIndex < 11 ? "neutral" : "hard", state.questionIndex < 5 ? "On commence doucement. Enfin, normalement." : state.questionIndex < 11 ? "Réfléchis bien. Je lis la réponse sur ma feuille." : "Là, même le présentateur commence à transpirer.");
     renderLadder();
+    game.classList.add("is-transitioning");
+    requestAnimationFrame(() => requestAnimationFrame(() => game.classList.remove("is-transitioning")));
   }
 
   function securedGainAfterFailure() {
@@ -133,6 +200,8 @@
   }
 
   function finish(reason, gain) {
+    clearTimers();
+    stopCue();
     state.locked = true;
     showScreen("finish");
     $("#kqmFinishTitle").textContent = `Tu repars avec ${gain.toLocaleString("fr-FR")} KP`;
@@ -140,6 +209,31 @@
     $("#kqmQuestionCounter").textContent = "FIN";
     setMood(gain >= 500 ? "correct" : gain > 0 ? "neutral" : "wrong", gain >= 500 ? "C'est une performance kaflégendaire." : gain > 0 ? "Tu repars avec quelque chose. C'est déjà beau." : "Le silence du plateau est assez impressionnant.");
     renderLadder();
+  }
+
+  function advanceAfterCorrect() {
+    state.questionIndex += 1;
+    if (state.questionIndex >= QUESTIONS.length) finish("Tu as franchi toute la montagne des gains.", 1000);
+    else renderQuestion();
+  }
+
+  function showMilestone(gain) {
+    const milestone = MILESTONES[gain];
+    if (!milestone) return later(advanceAfterCorrect, 1150);
+    const overlay = $("#kqmMilestone");
+    $("#kqmMilestoneGain").textContent = `${gain.toLocaleString("fr-FR")} KP`;
+    $("#kqmMilestoneName").textContent = milestone.name;
+    overlay.hidden = false;
+    playCue(milestone.cue, .92);
+    later(() => {
+      overlay.classList.add("is-leaving");
+      later(() => {
+        overlay.hidden = true;
+        overlay.classList.remove("is-leaving");
+        stopCue();
+        advanceAfterCorrect();
+      }, 420);
+    }, 4300);
   }
 
   function chooseAnswer(index) {
@@ -150,9 +244,11 @@
     if (!selected || selected.classList.contains("is-removed")) return;
     state.locked = true;
     selected.classList.add("is-selected");
-    setMood("suspense", "C'est ton dernier mot ? Le faux suspense est bien réel.");
+    setMood("suspense", "C'est ton dernier mot ?");
     game.classList.add("is-suspense");
-    window.setTimeout(() => {
+    playCue("lastWord", .88);
+    later(() => {
+      stopCue();
       buttons[item.correct]?.classList.add("is-correct");
       if (index !== item.correct) selected.classList.add("is-wrong");
       game.classList.remove("is-suspense");
@@ -161,17 +257,15 @@
         if (SAFETY_GAINS.has(state.gain)) state.securedGain = state.gain;
         setMood("correct", "Bonne réponse. La kommu peut respirer.");
         game.classList.add("is-correct");
-        window.setTimeout(() => {
-          state.questionIndex += 1;
-          if (state.questionIndex >= QUESTIONS.length) finish("Tu as franchi toute la montagne des gains.", 1000);
-          else renderQuestion();
-        }, 1350);
+        playSyntheticCue("success");
+        showMilestone(state.gain);
       } else {
         setMood("wrong", "Mauvaise réponse. La feuille ne ment jamais.");
         game.classList.add("is-wrong");
-        window.setTimeout(() => finish("Une mauvaise réponse te ramène à ton dernier palier de sécurité.", securedGainAfterFailure()), 1500);
+        playCue("lost", .95);
+        later(() => finish("Une mauvaise réponse te ramène à ton dernier palier de sécurité.", securedGainAfterFailure()), 1800);
       }
-    }, 1500);
+    }, 2500);
   }
 
   function useFifty() {
@@ -182,6 +276,7 @@
     state.used.fifty = true;
     $("#kqmFifty").classList.add("is-used");
     $("#kqmFifty").disabled = true;
+    playSyntheticCue("joker");
     setMood("neutral", "Deux réponses viennent de disparaître. C'est déjà plus respirable.");
   }
 
@@ -203,11 +298,32 @@
     state.used.audience = true;
     $("#kqmAudienceButton").classList.add("is-used");
     $("#kqmAudienceButton").disabled = true;
+    playCue("audience", .86);
     setMood("neutral", "Le public a voté. Rien ne garantit qu'il soit compétent.");
   }
 
+  function usePhone() {
+    if (!canPlay() || state.locked || state.used.phone || game.dataset.screen !== "question") return;
+    const item = QUESTIONS[state.questionIndex];
+    const alternatives = [0, 1, 2, 3].filter((index) => index !== item.correct);
+    const suggestion = Math.random() < .74 ? item.correct : alternatives[Math.floor(Math.random() * alternatives.length)];
+    state.used.phone = true;
+    $("#kqmPhone").classList.add("is-used");
+    $("#kqmPhone").disabled = true;
+    playCue("phone", .9);
+    setMood("neutral", "La ligne sonne. Ton ami essaie de ne pas paniquer.");
+    later(() => {
+      const hint = $("#kqmFriendHint");
+      hint.innerHTML = `<small>AU TÉLÉPHONE</small><strong>« Je dirais ${LETTERS[suggestion]}… mais ne me cite pas si c'est faux. »</strong>`;
+      hint.hidden = false;
+    }, 2100);
+  }
+
+  function openRules() { $("#kqmRules").hidden = false; }
+  function closeRules() { $("#kqmRules").hidden = true; }
+
   async function enterImmersive() {
-    if (!canPlay()) return;
+    if (!canPlay() || game.classList.contains("is-immersive")) return;
     window.ImmigreHub?.pause?.();
     state.immersiveParent = game.parentNode;
     state.immersiveNextSibling = game.nextSibling;
@@ -218,6 +334,12 @@
   }
 
   async function exitImmersive() {
+    clearTimers();
+    stopCue();
+    const intro = $("#kqmIntroVideo");
+    intro.pause();
+    state.experienceOpen = false;
+    closeRules();
     game.classList.remove("is-immersive");
     document.body.classList.remove("kqm-immersive");
     if (document.fullscreenElement === game && document.exitFullscreen) { try { await document.exitFullscreen(); } catch {} }
@@ -226,25 +348,56 @@
       if (state.immersiveNextSibling?.parentNode === parent) parent.insertBefore(game, state.immersiveNextSibling);
       else parent.appendChild(game);
     }
+    resetToMenu();
+  }
+
+  function showMenu() {
+    const intro = $("#kqmIntroVideo");
+    intro.pause();
+    showScreen("menu");
+    $("#kqmQuestionCounter").textContent = "0 / 15";
+    setMood("neutral", "Le plateau est prêt. À toi de jouer.");
+    renderLadder();
+  }
+
+  function attemptIntroPlayback() {
+    const video = $("#kqmIntroVideo");
+    video.currentTime = 0;
+    video.volume = .92;
+    video.muted = false;
+    $("#kqmIntroPlay").hidden = true;
+    video.play().catch(() => { $("#kqmIntroPlay").hidden = false; });
+  }
+
+  function launchExperience() {
+    if (!canPlay() || state.experienceOpen) return;
+    state.experienceOpen = true;
+    clearTimers();
+    showScreen("intro");
+    enterImmersive();
+    attemptIntroPlayback();
   }
 
   function startGame() {
     if (!canPlay()) return;
+    clearTimers();
+    stopCue();
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
     resetJokers();
     showScreen("question");
-    enterImmersive().then(renderQuestion);
+    enterImmersive();
+    renderQuestion();
   }
 
-  function resetToWelcome() {
+  function resetToMenu() {
+    clearTimers();
+    stopCue();
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
-    showScreen("welcome");
-    setMood("neutral", "Bienvenue. Enfin, quand le jeu sera prêt.");
-    renderLadder();
+    showMenu();
   }
 
   $("#kqmAnswers").addEventListener("click", (event) => {
@@ -252,19 +405,40 @@
     if (answer) chooseAnswer(Number(answer.dataset.answer));
   });
   $("#kqmStart").addEventListener("click", startGame);
-  $("#kqmRestart").addEventListener("click", resetToWelcome);
+  $("#kqmRestart").addEventListener("click", resetToMenu);
   $("#kqmFifty").addEventListener("click", useFifty);
   $("#kqmAudienceButton").addEventListener("click", useAudience);
+  $("#kqmPhone").addEventListener("click", usePhone);
   $("#kqmQuit").addEventListener("click", () => { if (canPlay() && game.dataset.screen === "question") finish("Tu as préféré sécuriser tes gains actuels.", state.gain); });
-  $("#kqmExit").addEventListener("click", exitImmersive);
-  window.addEventListener("immigre:viewchange", (event) => { if (event.detail?.view !== "kafmillion" && game.classList.contains("is-immersive")) exitImmersive(); });
-  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && game.classList.contains("is-immersive")) exitImmersive(); });
+  $("#kqmExit").addEventListener("click", () => {
+    exitImmersive().then(() => document.querySelector('[data-app-view="home"]')?.click());
+  });
+  $("#kqmRulesOpen").addEventListener("click", openRules);
+  $("#kqmRulesClose").addEventListener("click", closeRules);
+  $("#kqmRulesDone").addEventListener("click", closeRules);
+  $("#kqmRulesBackdrop").addEventListener("click", closeRules);
+  $("#kqmIntroVideo").addEventListener("ended", showMenu);
+  $("#kqmIntroVideo").addEventListener("error", showMenu);
+  $("#kqmIntroSkip").addEventListener("click", showMenu);
+  $("#kqmIntroPlay").addEventListener("click", attemptIntroPlayback);
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-kqm-entry]") && canPlay()) later(launchExperience, 0);
+  });
+
+  window.addEventListener("immigre:viewchange", (event) => {
+    const view = event.detail?.view;
+    if (view === "kafmillion") launchExperience();
+    else if (game.classList.contains("is-immersive")) exitImmersive();
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && game.classList.contains("is-immersive") && game.dataset.screen === "question") game.classList.add("is-browser-fullscreen-exited");
+  });
 
   window.addEventListener("immigre:authchange", (event) => applyAccess(event.detail?.user || null));
   applyAccess(null);
   setupAnnouncement();
   fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => applyAccess(data?.user || null)).catch(() => {});
-  resetToWelcome();
+  resetToMenu();
 
   window.ImmigreKafmillion = {
     get enabled() { return canPlay(); },
