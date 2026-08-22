@@ -86,7 +86,7 @@
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0,
     recentActivity: [], onlineMembers: [], activityRequest: null, liveUpdatedAt: "",
-    dailyKafTrack: null, dailyKafmusicClaimed: false, dailyKafmusicChecking: false,
+    dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicChecking: false, dailyKafmusicTimer: null,
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
@@ -147,7 +147,13 @@
     renderDailyKafmusic();
   }
 
-  function currentKafDay() { return new Date().toISOString().slice(0, 10); }
+  function currentKafDay() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
   function dailyTrackIndex(day, length) {
     let hash = 2166136261;
     for (const character of day) { hash ^= character.charCodeAt(0); hash = Math.imul(hash, 16777619); }
@@ -161,6 +167,9 @@
   function renderDailyKafmusic() {
     const card = $("#hubDailyKafmusic");
     if (!card) return;
+    const day = currentKafDay();
+    if (state.dailyKafDay && state.dailyKafDay !== day) state.dailyKafmusicClaimed = false;
+    state.dailyKafDay = day;
     state.dailyKafTrack = selectDailyKafmusic();
     card.hidden = !state.dailyKafTrack;
     if (!state.dailyKafTrack) return;
@@ -178,6 +187,18 @@
       button.querySelector("b").textContent = "Écouter";
       button.querySelector("i").textContent = "▶";
     }
+  }
+  function scheduleDailyKafmusicRefresh() {
+    if (state.dailyKafmusicTimer) window.clearTimeout(state.dailyKafmusicTimer);
+    const now = new Date();
+    const nextMidnight = new Date(now);
+    nextMidnight.setHours(24, 0, 0, 25);
+    state.dailyKafmusicTimer = window.setTimeout(() => {
+      state.dailyKafmusicClaimed = false;
+      renderDailyKafmusic();
+      loadDailyKafmusicStatus();
+      scheduleDailyKafmusicRefresh();
+    }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
   }
   async function loadDailyKafmusicStatus() {
     if (state.dailyKafmusicChecking) return;
@@ -1336,7 +1357,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home");
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home");
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") checkAppUpdates();
