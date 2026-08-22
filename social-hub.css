@@ -56,6 +56,19 @@ body.hub-has-player .app-main { padding-bottom: 154px; }
 .hub-home-today > header small { color: var(--app-orange); font-size: .56rem; font-weight: 950; letter-spacing: .1em; }
 .hub-home-today > header h2 { margin: 2px 0 0; font-size: .88rem; }
 .hub-home-today > header button { border: 0; background: transparent; color: var(--app-muted); font-size: .65rem; font-weight: 800; }
+.hub-daily-kafmusic { position: relative; display: grid; grid-template-columns: 82px minmax(0,1fr) auto; align-items: center; gap: 13px; margin: 14px 12px 2px; overflow: hidden; padding: 11px 12px; border: 1px solid rgba(255,211,46,.3); border-radius: 12px; background: radial-gradient(circle at 9% 50%,rgba(151,49,190,.28),transparent 34%),linear-gradient(125deg,#23152c,#17141c 62%,#2b2010); box-shadow: 0 14px 36px rgba(0,0,0,.2); }
+.hub-daily-kafmusic[hidden] { display: none; }
+.hub-daily-kafmusic::after { position: absolute; right: -28px; bottom: -50px; width: 145px; height: 145px; content: "K"; color: rgba(255,211,46,.055); font-size: 8rem; font-weight: 1000; line-height: 1; pointer-events: none; }
+.hub-daily-kafmusic>img { z-index: 1; width: 82px; height: 82px; object-fit: contain; filter: drop-shadow(0 9px 13px rgba(0,0,0,.38)); }
+.hub-daily-kafmusic>span { z-index: 1; display: grid; min-width: 0; gap: 4px; }
+.hub-daily-kafmusic small { color: #ffd32e; font-size: .57rem; font-weight: 950; letter-spacing: .08em; }
+.hub-daily-kafmusic h2 { overflow: hidden; margin: 0; font-size: 1rem; line-height: 1.08; text-overflow: ellipsis; white-space: nowrap; }
+.hub-daily-kafmusic p { margin: 0; color: var(--app-muted); font-size: .67rem; line-height: 1.35; }
+.hub-daily-kafmusic>button { z-index: 1; display: grid; grid-template-columns: 31px auto; align-items: center; gap: 7px; min-height: 42px; padding: 5px 11px 5px 6px; border: 1px solid rgba(255,211,46,.45); border-radius: 999px; background: #ffd32e; color: #251129; font: inherit; cursor: pointer; }
+.hub-daily-kafmusic>button i { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 50%; background: #2b1432; color: #ffd32e; font-size: .72rem; font-style: normal; }
+.hub-daily-kafmusic>button b { font-size: .68rem; }
+.hub-daily-kafmusic>button.is-complete { border-color: rgba(85,230,181,.45); background: rgba(85,230,181,.13); color: #70edb7; }
+.hub-daily-kafmusic>button.is-complete i { background: #70edb7; color: #10261d; }
 #hubHomeTodayList { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
 #hubHomeTodayList > button { display: grid; grid-template-columns: 34px minmax(0,1fr) 14px; align-items: center; gap: 8px; min-width: 0; min-height: 64px; padding: 10px 12px; border: 0; border-right: 1px solid var(--app-line); background: transparent; color: var(--app-text); text-align: left; }
 #hubHomeTodayList > button:last-child { border-right: 0; }
@@ -768,6 +781,13 @@ html.app-ios-player .hub-mini-open img { width: 49px; height: 49px; border-radiu
 
 /* APK Android uniquement : interface premium, moteur web stable en dessous. */
 html.app-android-apk body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+html.app-android-apk .app-header { gap: 6px; padding-right: max(12px,env(safe-area-inset-right)); padding-left: max(12px,env(safe-area-inset-left)); }
+html.app-android-apk .app-header-actions { align-items: center; min-width: 0; gap: 3px; }
+html.app-android-apk .app-push-button { position: relative; flex: 0 0 38px; font-size: 0; }
+html.app-android-apk .app-push-button::before { width: 13px; height: 14px; content: ""; border: 2px solid currentColor; border-bottom: 0; border-radius: 8px 8px 4px 4px; transform: translateY(-1px); }
+html.app-android-apk .app-push-button::after { position: absolute; bottom: 9px; width: 17px; height: 5px; content: ""; border-top: 2px solid currentColor; border-radius: 50%; box-shadow: 0 3px 0 -1px currentColor; }
+html.app-android-apk .app-post-media { isolation: isolate; contain: paint; background: #090a0c; transform: translateZ(0); }
+html.app-android-apk .app-post-media-item, html.app-android-apk .app-post-media img, html.app-android-apk .app-post-media video { backface-visibility: hidden; transform: translateZ(0); }
 html.app-android-apk .hub-player-screen {
   --hub-player-drag: 0px;
   background: #08090c;
@@ -966,4 +986,20 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
   html.app-android-apk .hub-player-controls .hub-main-play { width: 62px; height: 62px; }
   html.app-android-apk .hub-player-controls { grid-template-columns: 42px 52px 64px 52px 42px; }
   html.app-android-apk .hub-player-next-up { min-height: 46px; padding-top: 6px; }
+}
+@media (max-width: 520px) {
+  .hub-daily-kafmusic { grid-template-columns: 68px minmax(0,1fr) 42px; gap: 10px; padding: 10px; }
+  .hub-daily-kafmusic>img { width: 68px; height: 68px; }
+  .hub-daily-kafmusic h2 { font-size: .87rem; }
+  .hub-daily-kafmusic p { font-size: .62rem; }
+  .hub-daily-kafmusic>button { grid-template-columns: 1fr; width: 42px; height: 42px; padding: 5px; }
+  .hub-daily-kafmusic>button b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+}
+@media (max-width: 430px) {
+  html.app-android-apk .app-brand img { width: 32px; height: 32px; }
+  html.app-android-apk .app-brand strong { font-size: .84rem; }
+  html.app-android-apk .app-brand small { font-size: .56rem; }
+  html.app-android-apk .kafpoints-balance { padding-right: 6px; }
+  html.app-android-apk .kafpoints-coin { width: 25px; height: 25px; }
+  html.app-android-apk .app-icon-button { width: 36px; height: 36px; }
 }

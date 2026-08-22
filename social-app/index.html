@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=28" />
-    <link rel="stylesheet" href="/social-hub.css?v=29" />
+    <link rel="stylesheet" href="/social-hub.css?v=30" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -55,6 +55,15 @@
           <section class="hub-home-today" id="hubHomeToday" hidden aria-labelledby="hubHomeTodayTitle">
             <header><div><small>AUJOURD'HUI</small><h2 id="hubHomeTodayTitle">À venir dans le Kalendar</h2></div><button type="button" data-app-view="calendar">Tout voir</button></header>
             <div id="hubHomeTodayList"></div>
+          </section>
+          <section class="hub-daily-kafmusic" id="hubDailyKafmusic" hidden aria-labelledby="hubDailyKafmusicTitle">
+            <img src="/assets/icons/kafmusique-du-jour.gif" alt="" />
+            <span>
+              <small>KAFMUSIQUE DU JOUR · +20 KP</small>
+              <h2 id="hubDailyKafmusicTitle">La sélection du jour arrive...</h2>
+              <p id="hubDailyKafmusicStatus">Écoute le titre en entier pour gagner tes Kafpoints.</p>
+            </span>
+            <button type="button" id="hubDailyKafmusicPlay"><i aria-hidden="true">▶</i><b>Écouter</b></button>
           </section>
           <button class="hub-live-teaser" id="hubLiveTeaser" type="button" data-app-view="live">
             <span class="hub-live-teaser-icon" aria-hidden="true"><i></i></span>
@@ -542,7 +551,7 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=48" defer></script>
-    <script src="/social-hub.js?v=32" defer></script>
+    <script src="/social-hub.js?v=33" defer></script>
     <script src="/social-community-suite.js?v=10" defer></script>
     <script src="/kafpoints-client.js?v=5" defer></script>
   </body>

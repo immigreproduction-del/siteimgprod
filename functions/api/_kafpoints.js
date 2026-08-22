@@ -3,6 +3,7 @@ let schemaPromise = null;
 const DAILY_MISSIONS = [
   { action: "daily-app-open", label: "Lancer Immigré App", goal: 1, points: 10 },
   { action: "daily-vote", label: "Participer au vote du jour", goal: 1, points: 5 },
+  { action: "daily-kafmusic", label: "Écouter la Kafmusique du jour", goal: 1, points: 20 },
   { action: "social-post", label: "Publier sur le Social", goal: 1, points: 30 },
   { action: "social-comment", label: "Commenter sur le Social", goal: 3, points: 5 },
 ];

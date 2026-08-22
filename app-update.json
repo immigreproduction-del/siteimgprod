@@ -5,15 +5,12 @@
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.8.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.8.apk",
   "message": "Version 1.2.8 : notifications Firebase natives sur Android avec le logo Immigré App.",
-  "contentVersion": "1.2.8-kaflegende.1",
-  "contentLabel": "1.2.8 KAFLÉGENDE EDITION · BETA",
-  "contentTitle": "La Kaflégende Edition Beta est arrivée",
-  "contentMessage": "Progression, Social enrichi et activité de la kommu passent ensemble au niveau supérieur.",
+  "contentVersion": "1.2.8-kafmusique.1",
+  "contentLabel": "1.2.8 KAFMUSIQUE · BETA",
+  "contentTitle": "La Kafmusique du jour est arrivée",
+  "contentMessage": "Une musique Immigré Prod t'attend chaque jour avec une récompense à la clé.",
   "contentNotes": [
-    "Ton solde disponible est séparé de ton total gagné : un achat ne fait jamais baisser ton rang.",
-    "Dix niveaux, nouveaux badges et barre de progression jusqu'au rang Kaflégende.",
-    "Défis hebdomadaires, bonus Kafsemaine, historique précis et comparaison avec la semaine précédente.",
-    "GIF, citations, aperçus YouTube dans les réponses, brouillons automatiques et indicateur de saisie sur le Social.",
-    "Statut visible pendant 24 heures et nouvelle activité de la kommu sur l'accueil."
+    "Kafmusique du jour : écoute le titre en entier et gagne 20 Kafpoints.",
+    "Affichage corrigé pour Loutre et son téléphone de riche Samsung S25+."
   ]
 }

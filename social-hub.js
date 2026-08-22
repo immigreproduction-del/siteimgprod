@@ -86,6 +86,7 @@
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0,
     recentActivity: [], onlineMembers: [], activityRequest: null, liveUpdatedAt: "",
+    dailyKafTrack: null, dailyKafmusicClaimed: false, dailyKafmusicChecking: false,
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
@@ -143,6 +144,62 @@
       openHomeModule(button.dataset.hubHomeModule, button.dataset.hubHomeView, button.dataset.hubHomeTarget);
     }));
     renderHomeCustomizer();
+    renderDailyKafmusic();
+  }
+
+  function currentKafDay() { return new Date().toISOString().slice(0, 10); }
+  function dailyTrackIndex(day, length) {
+    let hash = 2166136261;
+    for (const character of day) { hash ^= character.charCodeAt(0); hash = Math.imul(hash, 16777619); }
+    return length ? Math.abs(hash >>> 0) % length : -1;
+  }
+  function selectDailyKafmusic() {
+    if (!state.tracks.length) return null;
+    const index = dailyTrackIndex(currentKafDay(), state.tracks.length);
+    return state.tracks[index] || state.tracks[0];
+  }
+  function renderDailyKafmusic() {
+    const card = $("#hubDailyKafmusic");
+    if (!card) return;
+    state.dailyKafTrack = selectDailyKafmusic();
+    card.hidden = !state.dailyKafTrack;
+    if (!state.dailyKafTrack) return;
+    $("#hubDailyKafmusicTitle").textContent = state.dailyKafTrack.title;
+    const status = $("#hubDailyKafmusicStatus");
+    const button = $("#hubDailyKafmusicPlay");
+    if (state.dailyKafmusicClaimed) {
+      status.textContent = "Mission accomplie aujourd'hui. Tes 20 Kafpoints sont dans ton solde.";
+      button.classList.add("is-complete");
+      button.querySelector("b").textContent = "Réécouter";
+      button.querySelector("i").textContent = "✓";
+    } else {
+      status.textContent = "Écoute le titre en entier, sans le passer, pour gagner 20 Kafpoints.";
+      button.classList.remove("is-complete");
+      button.querySelector("b").textContent = "Écouter";
+      button.querySelector("i").textContent = "▶";
+    }
+  }
+  async function loadDailyKafmusicStatus() {
+    if (state.dailyKafmusicChecking) return;
+    state.dailyKafmusicChecking = true;
+    try {
+      const response = await fetch("/api/kafpoints?view=daily-kafmusic", { credentials: "same-origin", cache: "no-store" });
+      state.dailyKafmusicClaimed = response.ok && Boolean((await response.json()).claimed);
+    } catch { state.dailyKafmusicClaimed = false; }
+    finally { state.dailyKafmusicChecking = false; renderDailyKafmusic(); }
+  }
+  async function claimDailyKafmusic(track) {
+    if (!track?.id || state.dailyKafmusicClaimed || track.id !== state.dailyKafTrack?.id) return;
+    try {
+      const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: track.id, trackTitle: track.title, completed: true }) });
+      if (response.status === 401) { showToast("Konnecte-toi pour gagner les 20 Kafpoints."); return; }
+      if (!response.ok) return;
+      const data = await response.json();
+      state.dailyKafmusicClaimed = true;
+      renderDailyKafmusic();
+      if (Number(data.result?.awarded || 0) > 0) showToast("Kafmusique terminée : +20 Kafpoints !");
+      window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+    } catch {}
   }
 
   function activityLabel(entry) {
@@ -710,6 +767,7 @@
 
   async function recordCompletedListen(track = state.currentTrack) {
     if (!track?.id) return;
+    void claimDailyKafmusic(track);
     try {
     const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: track.id, trackTitle: track.title }) });
       if (response.ok) {
@@ -1248,6 +1306,7 @@
       state.communityLoaded = false;
       state.communityFingerprint = "";
       if (state.activeView === "music") loadCommunityPlaylists();
+      loadDailyKafmusicStatus();
     });
     $("#hubCustomizeHome").addEventListener("click", openHomeCustomize); $("#hubHomeCustomizeClose").addEventListener("click", closeHomeCustomize); $("#hubHomeCustomizeBackdrop").addEventListener("click", closeHomeCustomize);
     $("#hubHomeCustomizeReset").addEventListener("click", () => { state.homeLayout = [...defaultHomeLayout]; state.homeVisible = Object.fromEntries(homeModuleCatalog.map((module, index) => [module.id, index < 4])); saveHomeLayout(); showToast("Accueil réinitialisé."); });
@@ -1255,6 +1314,7 @@
     $("#hubHomeModuleList").addEventListener("click", (event) => { const button = event.target.closest("[data-home-move]"); if (!button) return; const index = state.homeLayout.indexOf(button.dataset.homeModule); const nextIndex = button.dataset.homeMove === "up" ? index - 1 : index + 1; if (index < 0 || nextIndex < 0 || nextIndex >= state.homeLayout.length) return; [state.homeLayout[index], state.homeLayout[nextIndex]] = [state.homeLayout[nextIndex], state.homeLayout[index]]; saveHomeLayout(); });
     $$('[data-hub-music-tab]').forEach((button) => button.addEventListener("click", () => { $$('[data-hub-music-tab]').forEach((item) => item.classList.toggle("is-active", item === button)); $("#hubTrackGrid").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubQueuePanel").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubAlbumGrid").hidden = button.dataset.hubMusicTab !== "albums"; }));
     $("#hubRandomTrack").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
+    $("#hubDailyKafmusicPlay").addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     $("#hubClearQueue").addEventListener("click", () => { state.queue = []; localStorage.removeItem("immigre-app-hub-queue"); renderQueue(); });
     $("#hubStartRadio").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); state.shuffle = true; localStorage.setItem("immigre-app-shuffle", "true"); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
     $("#hubRadioRefresh").addEventListener("click", loadRadioQueue);
@@ -1274,7 +1334,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData(); loadRecentActivity(); onViewChange("home");
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home");
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") checkAppUpdates();
