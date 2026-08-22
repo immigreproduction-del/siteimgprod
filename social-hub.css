@@ -27,8 +27,8 @@ body.hub-has-player .app-main { padding-bottom: 154px; }
 
 .hub-home-hero {
   position: relative;
-  min-height: 355px;
-  padding: 34px 22px 26px;
+  min-height: 250px;
+  padding: 26px 22px 20px;
   overflow: hidden;
   border-bottom: 1px solid var(--app-line);
   background: #15181d;
@@ -934,9 +934,11 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-home-icon-live::after { position: absolute; inset: 50% auto auto 50%; width: 12px; height: 12px; content: ""; border: 1px solid currentColor; border-radius: 50%; transform: translate(-50%,-50%); animation: hub-live-ring 1.8s ease-out infinite; }
 .hub-menu-live-icon { color: #55dfa0 !important; text-shadow: 0 0 15px rgba(85,223,160,.7); }
 .hub-live-teaser { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; align-items: center; gap: 11px; width: 100%; margin: 18px 0 26px; padding: 11px 13px; border: 1px solid rgba(66,216,143,.22); border-radius: 14px; background: linear-gradient(100deg,rgba(66,216,143,.09),rgba(255,255,255,.025)); color: inherit; text-align: left; transition: border-color 180ms ease, transform 180ms ease, background-color 180ms ease; }
+.hub-live-teaser { grid-template-columns: 82px minmax(0,1fr); min-height: 106px; }
 .hub-live-teaser:hover { border-color: rgba(66,216,143,.52); background-color: rgba(66,216,143,.08); transform: translateY(-1px); }
 .hub-live-teaser:active { transform: scale(.985); }
 .hub-live-teaser-icon { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(66,216,143,.13); color: #55dfa0; }
+.hub-live-teaser-icon { width: 82px; height: 82px; border-radius: 12px; }
 .hub-live-teaser-art { overflow: hidden; background: rgba(255,255,255,.06); }
 .hub-live-teaser-art img { width: 100%; height: 100%; object-fit: contain; }
 .hub-live-teaser-icon i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 13px currentColor; animation: hub-live-dot 1.6s ease-in-out infinite; }
@@ -998,6 +1000,8 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
   html.app-android-apk .hub-player-next-up { min-height: 46px; padding-top: 6px; }
 }
 @media (max-width: 520px) {
+  .hub-live-teaser { grid-template-columns: 68px minmax(0,1fr); min-height: 88px; gap: 10px; padding: 10px; }
+  .hub-live-teaser-icon { width: 68px; height: 68px; }
   .hub-daily-kafmusic { grid-template-columns: 68px minmax(0,1fr) 42px; gap: 10px; padding: 10px; }
   .hub-daily-kafmusic>img { width: 68px; height: 68px; }
   .hub-daily-kafmusic h2 { font-size: .87rem; }
