@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const PUBLIC_ENABLED = true;
+  const PUBLIC_ENABLED = false;
   const PRIVATE_TESTERS = new Set(["luigi", "louisdegigi"]);
   const GAIN_LADDER = [0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 1000];
   const SAFETY_GAINS = new Set([20, 100, 400]);
