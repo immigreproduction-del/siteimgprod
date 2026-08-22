@@ -80,7 +80,7 @@
     volume: isAndroidNative ? 100 : clamp(Number(localStorage.getItem("immigre-app-volume") || 72), 0, 100),
     muted: isAndroidNative ? false : localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
-    playRequested: false, buffering: false, switching: false, miniDismissed: false, token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
+    playRequested: false, buffering: false, switching: false, miniDismissed: false, miniShortcutDismissed: localStorage.getItem("immigre-mini-shortcut-dismissed") === "1", token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
@@ -961,6 +961,8 @@
     const player = $("#hubPlayerScreen");
     window.clearTimeout(closePlayer.timer);
     state.miniDismissed = false;
+    state.miniShortcutDismissed = false;
+    localStorage.removeItem("immigre-mini-shortcut-dismissed");
     player.hidden = false;
     player.classList.remove("is-closing");
     document.body.classList.add("hub-player-open");
@@ -984,8 +986,8 @@
     closePlayer.timer = window.setTimeout(finish, 260);
   }
   function syncMiniPlayerVisibility() {
-    const hasTrack = Boolean(state.currentTrack); const onSocial = state.activeView === "feed"; const mini = $("#hubMiniPlayer"); const shortcut = $("#hubSocialMusicButton");
-    mini.hidden = !hasTrack || onSocial || state.miniDismissed; shortcut.hidden = !hasTrack || (!onSocial && !state.miniDismissed);
+    const hasTrack = Boolean(state.currentTrack); const onSocial = state.activeView === "feed"; const mini = $("#hubMiniPlayer"); const shortcut = $("#hubSocialMusicShortcut");
+    mini.hidden = !hasTrack || onSocial || state.miniDismissed; shortcut.hidden = !hasTrack || state.miniShortcutDismissed || (!onSocial && !state.miniDismissed);
     document.body.classList.toggle("hub-has-player", !mini.hidden);
   }
   function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setVolume({ volume: state.muted ? 0 : 1 }).catch(() => {}); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
@@ -1322,7 +1324,7 @@
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubLiveActivityRefresh")?.addEventListener("click", loadRecentActivity);
     window.addEventListener("immigre:activity-refresh", loadRecentActivity);
-    $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer);
+    $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; state.miniShortcutDismissed = false; localStorage.removeItem("immigre-mini-shortcut-dismissed"); syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer); $("#hubSocialMusicClose").addEventListener("click", (event) => { event.stopPropagation(); state.miniShortcutDismissed = true; localStorage.setItem("immigre-mini-shortcut-dismissed", "1"); syncMiniPlayerVisibility(); });
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious); $("#hubPlayerNextUp").addEventListener("click", () => playNext());
     $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: state.shuffle }).catch(() => {}); updatePlayerUi(); });
     $("#hubRepeat").addEventListener("click", () => { nativeHaptic(); state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setRepeat({ mode: state.repeat }).catch(() => {}); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });

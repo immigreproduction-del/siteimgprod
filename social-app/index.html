@@ -49,7 +49,7 @@
           <div class="hub-home-hero">
             <span class="hub-live-pill"><i></i> IMMIGRÉ APP</span>
             <h1>Tout l'univers.<br /><em>Une seule app.</em></h1>
-            <p id="hubHomeNews">Bienvenue sur la V1 de l'App Immigré Prod, si vous avez des suggestions/améliorations ou rencontrez un bug, merci d'envoyer un message directement sur le Discord LPS. Si vous ne l'avez pas, utilisez la fonction "Kontact" de l'application.</p>
+            <details class="hub-home-more"><summary>En savoir plus</summary><p id="hubHomeNews">Bienvenue sur la V1 de l'App Immigré Prod, si vous avez des suggestions/améliorations ou rencontrez un bug, merci d'envoyer un message directement sur le Discord LPS. Si vous ne l'avez pas, utilisez la fonction "Kontact" de l'application.</p></details>
             <div class="hub-hero-actions"><button class="hub-primary-button" type="button" data-app-view="music">Écouter</button><button class="hub-secondary-button" type="button" data-app-view="feed">Ouvrir le Social</button></div>
           </div>
           <section class="hub-home-today" id="hubHomeToday" hidden aria-labelledby="hubHomeTodayTitle">
@@ -66,12 +66,12 @@
             <button type="button" id="hubDailyKafmusicPlay"><i aria-hidden="true">▶</i><b>Écouter</b></button>
           </section>
           <button class="hub-live-teaser" id="hubLiveTeaser" type="button" data-app-view="live">
-            <span class="hub-live-teaser-icon" aria-hidden="true"><i></i></span>
+            <span class="hub-live-teaser-icon hub-live-teaser-art" aria-hidden="true"><img src="/assets/logos/kommu-icon.png" alt="" /></span>
             <span><small>EN DIRECT DE LA KOMMU</small><strong id="hubLiveTeaserStatus">Voir qui est là maintenant</strong></span>
             <b><span id="hubLiveTeaserCount">0</span> en ligne <em aria-hidden="true">›</em></b>
           </button>
           <button class="hub-live-teaser hub-live-now-teaser" id="hubLiveNowTeaser" type="button" data-app-view="live">
-            <span class="hub-live-teaser-icon" aria-hidden="true">✦</span>
+            <span class="hub-live-teaser-icon hub-live-teaser-art" aria-hidden="true"><img src="/assets/icons/commu-live.gif" alt="" /></span>
             <span><small>ÇA SE PASSE MAINTENANT</small><strong id="hubLiveNowStatus">Les dernières activités de la kommu</strong></span>
             <b aria-hidden="true">Voir <em>›</em></b>
           </button>
@@ -346,7 +346,7 @@
         <button id="hubMiniToggle" type="button" aria-label="Lecture"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button><button id="hubMiniNext" type="button" aria-label="Titre suivant"><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button><button class="hub-mini-close" id="hubMiniClose" type="button" aria-label="Masquer le mini-lecteur" title="Masquer le mini-lecteur">×</button>
         <i><span id="hubMiniProgress"></span></i>
       </section>
-      <button class="hub-social-music-button" id="hubSocialMusicButton" type="button" hidden aria-label="Ouvrir le lecteur musique" title="Ouvrir le lecteur musique"><span aria-hidden="true">♫</span></button>
+      <div class="hub-social-music-shortcut" id="hubSocialMusicShortcut" hidden><button class="hub-social-music-button" id="hubSocialMusicButton" type="button" aria-label="Ouvrir le lecteur musique" title="Ouvrir le lecteur musique"><span aria-hidden="true">♫</span></button><button class="hub-social-music-close" id="hubSocialMusicClose" type="button" aria-label="Fermer le raccourci du lecteur" title="Fermer">×</button></div>
 
       <section class="hub-player-screen" id="hubPlayerScreen" hidden aria-modal="true" role="dialog" aria-label="Lecteur musique">
         <div class="hub-player-background" id="hubPlayerBackground"></div><div class="hub-party-layer" aria-hidden="true"><div class="hub-disco-ball"></div><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -551,7 +551,7 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=48" defer></script>
-    <script src="/social-hub.js?v=34" defer></script>
+    <script src="/social-hub.js?v=35" defer></script>
     <script src="/social-community-suite.js?v=10" defer></script>
     <script src="/kafpoints-client.js?v=5" defer></script>
   </body>
