@@ -55,12 +55,35 @@
       entry.disabled = !allowed;
       entry.setAttribute("aria-disabled", String(!allowed));
       const inMoreMenu = Boolean(entry.closest(".hub-more-grid"));
-      entry.classList.toggle(inMoreMenu ? "hub-more-standby" : "hub-community-game-locked", !allowed);
+      const isHomeTeaser = entry.classList.contains("hub-kqm-teaser");
+      entry.classList.toggle(inMoreMenu ? "hub-more-standby" : isHomeTeaser ? "hub-kqm-teaser-locked" : "hub-community-game-locked", !allowed);
       if (allowed) entry.dataset.appView = "kafmillion";
       else delete entry.dataset.appView;
       const label = $("small", entry);
       if (label) label.textContent = allowed ? "Bêta privée · Luigi" : "Bientôt disponible";
     });
+  }
+
+  function setupAnnouncement() {
+    const popup = $("#kqmAnnouncement");
+    if (!popup || localStorage.getItem("immigre-kafmillion-announcement-v1") === "1") return;
+    const close = () => {
+      localStorage.setItem("immigre-kafmillion-announcement-v1", "1");
+      popup.hidden = true;
+      document.body.classList.remove("kqm-announcement-open");
+    };
+    $("#kqmAnnouncementClose")?.addEventListener("click", close);
+    $("#kqmAnnouncementBackdrop")?.addEventListener("click", close);
+    const show = () => {
+      const blockingPopup = ["#hubUpgrade", "#hubNativeUpdate", "#appIntroWelcome", "#appDailyVote", "#appInstallGuide"].some((selector) => {
+        const element = $(selector);
+        return element && !element.hidden;
+      });
+      if (blockingPopup) return window.setTimeout(show, 1200);
+      popup.hidden = false;
+      document.body.classList.add("kqm-announcement-open");
+    };
+    window.setTimeout(show, 1200);
   }
 
   function setMood(mood, line) {
@@ -239,6 +262,7 @@
 
   window.addEventListener("immigre:authchange", (event) => applyAccess(event.detail?.user || null));
   applyAccess(null);
+  setupAnnouncement();
   fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => applyAccess(data?.user || null)).catch(() => {});
   resetToWelcome();
 

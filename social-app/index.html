@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=29" />
     <link rel="stylesheet" href="/social-hub.css?v=31" />
-    <link rel="stylesheet" href="/kafmillion-game.css?v=1" />
+    <link rel="stylesheet" href="/kafmillion-game.css?v=2" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -65,6 +65,11 @@
             </span>
             <button type="button" id="hubDailyKafmusicPlay"><i aria-hidden="true">▶</i><b>Écouter</b></button>
           </section>
+          <button class="hub-kqm-teaser hub-kqm-teaser-locked" id="hubKafmillionTeaser" type="button" data-kqm-entry disabled aria-disabled="true">
+            <span class="hub-kqm-teaser-art" aria-hidden="true"><img src="/assets/games/kafmillion-logo.jpg" alt="" /></span>
+            <span><small>PROCHAINEMENT</small><strong>Qui veut gagner des Kafpoints ?</strong><em>15 questions · jusqu'à 1 000 KP</em></span>
+            <b>Bientôt disponible <i aria-hidden="true">›</i></b>
+          </button>
           <button class="hub-live-teaser" id="hubLiveTeaser" type="button" data-app-view="live">
             <span class="hub-live-teaser-icon hub-live-teaser-art" aria-hidden="true"><img src="/assets/logos/kommu-icon.png" alt="" /></span>
             <span><small>EN DIRECT DE LA KOMMU</small><strong id="hubLiveTeaserStatus">Voir qui est là maintenant</strong></span>
@@ -576,6 +581,17 @@
         <div class="app-confirm-actions"><button class="app-text-button" type="button" id="appDeleteCancel">Non, garder</button><button class="app-button app-danger-button" type="button" id="appDeleteConfirmButton">Oui, supprimer</button></div>
       </section>
 
+      <section class="kqm-announcement" id="kqmAnnouncement" hidden role="dialog" aria-modal="true" aria-labelledby="kqmAnnouncementTitle">
+        <button class="kqm-announcement-backdrop" id="kqmAnnouncementBackdrop" type="button" aria-label="Fermer"></button>
+        <div class="kqm-announcement-card">
+          <img src="/assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints ?" />
+          <small>NOUVEAU JEU EN PRÉPARATION</small>
+          <h2 id="kqmAnnouncementTitle">Qui veut gagner des Kafpoints ?</h2>
+          <p>Je vous fais confiance : n'utilisez pas Google pour chercher vos réponses et jouez le jeu.<br />Sortie prochainement.</p>
+          <button class="kqm-primary" id="kqmAnnouncementClose" type="button">J'ai compris</button>
+        </div>
+      </section>
+
       <div class="app-toast" id="appToast" hidden role="status" aria-live="polite"></div>
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
@@ -583,7 +599,7 @@
     <script src="/social-app.js?v=48" defer></script>
     <script src="/social-hub.js?v=36" defer></script>
     <script src="/social-community-suite.js?v=10" defer></script>
-    <script src="/kafmillion-game.js?v=1" defer></script>
+    <script src="/kafmillion-game.js?v=2" defer></script>
     <script src="/kafpoints-client.js?v=5" defer></script>
   </body>
 </html>
