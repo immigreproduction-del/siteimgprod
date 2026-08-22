@@ -827,6 +827,7 @@ textarea:focus-visible {
 
 .app-post-media {
   position: relative;
+  width: calc(100% - 54px);
   margin: 0 0 13px 54px;
   overflow: hidden;
   border: 1px solid var(--app-line);
@@ -848,26 +849,24 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
-  aspect-ratio: 16 / 10;
 }
-
-.app-post-gallery[data-media-count="2"] { aspect-ratio: 16 / 8; }
-.app-post-gallery[data-media-count="3"] .app-post-media-item:first-child { grid-row: span 2; }
 
 .app-post-media img,
 .app-post-media video,
 .app-post-media audio {
   display: block;
   width: 100%;
-  max-height: 480px;
-  object-fit: contain;
+  height: auto;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .app-post-gallery img,
 .app-post-gallery video {
-  height: 100%;
-  max-height: none;
+  width: 100%;
+  height: auto;
   object-fit: cover;
+  border-radius: inherit;
 }
 
 .app-post-gallery .app-post-audio {
@@ -2568,6 +2567,7 @@ html.app-reduced-motion *::after {
   .app-comments,
   .app-poll,
   .app-repost-label { margin-left: 0; }
+  .app-post-media { width: 100%; }
   .app-post-meta span { max-width: 210px; }
   .app-guest-banner { margin-right: 8px; margin-left: 8px; }
   .app-guest-banner .app-button-small { padding: 0 9px; }
