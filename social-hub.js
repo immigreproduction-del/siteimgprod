@@ -985,7 +985,7 @@
   }
   function syncMiniPlayerVisibility() {
     const hasTrack = Boolean(state.currentTrack); const onSocial = state.activeView === "feed"; const mini = $("#hubMiniPlayer"); const shortcut = $("#hubSocialMusicButton");
-    mini.hidden = !hasTrack || onSocial || state.miniDismissed; shortcut.hidden = !hasTrack || !onSocial;
+    mini.hidden = !hasTrack || onSocial || state.miniDismissed; shortcut.hidden = !hasTrack || (!onSocial && !state.miniDismissed);
     document.body.classList.toggle("hub-has-player", !mini.hidden);
   }
   function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setVolume({ volume: state.muted ? 0 : 1 }).catch(() => {}); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
