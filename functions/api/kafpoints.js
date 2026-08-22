@@ -3,6 +3,10 @@ import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, ensureKafpoints
 
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
 
+function dailyKafmusicKey(trackId) {
+  return `${kafDay()}:${String(trackId || "").trim().slice(0, 150)}`;
+}
+
 export async function onRequestGet({ request, env }) {
   if (!env.IMMIGRE_DB) return json({ error: "Base communautaire indisponible." }, 503);
   const user = await authenticatedCommunityUser(request, env);
@@ -10,9 +14,11 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   if (url.searchParams.get("view") === "daily-kafmusic") {
     await ensureKafpointsSchema(env.IMMIGRE_DB);
+    const trackId = String(url.searchParams.get("trackId") || "").trim().slice(0, 150);
+    if (!trackId) return json({ claimed: false, reward: null, day: kafDay() });
     const reward = await env.IMMIGRE_DB.prepare("SELECT label, created_at FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'daily-kafmusic' AND reference_key = ? LIMIT 1")
-      .bind(user.id, kafDay()).first();
-    return json({ claimed: Boolean(reward), reward: reward || null });
+      .bind(user.id, dailyKafmusicKey(trackId)).first();
+    return json({ claimed: Boolean(reward), reward: reward || null, day: kafDay(), trackId });
   }
   return json(await kafpointsDashboard(env.IMMIGRE_DB, user.id));
 }
@@ -30,7 +36,7 @@ export async function onRequestPost({ request, env }) {
       const trackId = String(body.trackId || "").trim().slice(0, 180);
       const trackTitle = String(body.trackTitle || "").trim().replace(/\s+/g, " ").slice(0, 80);
       if (!trackId || !trackTitle || body.completed !== true) return json({ error: "La Kafmusique doit être écoutée en entier." }, 400);
-      result = await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "daily-kafmusic", referenceKey: kafDay(), points: 20, label: `Kafmusique du jour : ${trackTitle}`, maxAwardsPerDay: 1 });
+      result = await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "daily-kafmusic", referenceKey: dailyKafmusicKey(trackId), points: 20, label: `Kafmusique du jour : ${trackTitle}`, maxAwardsPerDay: 1 });
     }
     else if (body.action === "purchase-item") result = await purchaseKafItem(env.IMMIGRE_DB, user.id, String(body.itemId || ""));
     else if (body.action === "equip-item") result = await equipKafItem(env.IMMIGRE_DB, user.id, String(body.itemId || ""));

@@ -202,10 +202,12 @@
   }
   async function loadDailyKafmusicStatus() {
     if (state.dailyKafmusicChecking) return;
+    const trackId = state.dailyKafTrack?.id;
+    if (!trackId) { state.dailyKafmusicClaimed = false; renderDailyKafmusic(); return; }
     state.dailyKafmusicChecking = true;
     try {
-      const response = await fetch("/api/kafpoints?view=daily-kafmusic", { credentials: "same-origin", cache: "no-store" });
-      state.dailyKafmusicClaimed = response.ok && Boolean((await response.json()).claimed);
+      const response = await fetch(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(trackId)}`, { credentials: "same-origin", cache: "no-store" });
+      if (trackId === state.dailyKafTrack?.id) state.dailyKafmusicClaimed = response.ok && Boolean((await response.json()).claimed);
     } catch { state.dailyKafmusicClaimed = false; }
     finally { state.dailyKafmusicChecking = false; renderDailyKafmusic(); }
   }

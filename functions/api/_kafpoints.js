@@ -49,7 +49,30 @@ export async function ensureKafpointsSchema(db) {
   return schemaPromise;
 }
 
-export function kafDay(value = new Date()) { return value.toISOString().slice(0, 10); }
+const KAF_TIME_ZONE = "Europe/Paris";
+
+function kafDateParts(value = new Date(), includeTime = false) {
+  const options = { timeZone: KAF_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" };
+  if (includeTime) Object.assign(options, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  return Object.fromEntries(new Intl.DateTimeFormat("fr-FR", options).formatToParts(new Date(value)).filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
+}
+
+export function kafDay(value = new Date()) {
+  const parts = kafDateParts(value);
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+export function kafDayStart(value = new Date()) {
+  const day = kafDateParts(value);
+  const target = Date.UTC(Number(day.year), Number(day.month) - 1, Number(day.day));
+  let guess = target;
+  for (let iteration = 0; iteration < 3; iteration += 1) {
+    const local = kafDateParts(new Date(guess), true);
+    const representedAsUtc = Date.UTC(Number(local.year), Number(local.month) - 1, Number(local.day), Number(local.hour), Number(local.minute), Number(local.second));
+    guess += target - representedAsUtc;
+  }
+  return new Date(guess).toISOString();
+}
 export function kafWeekStart(value = new Date()) { const date = new Date(value); const day = date.getUTCDay() || 7; date.setUTCDate(date.getUTCDate() - day + 1); date.setUTCHours(0, 0, 0, 0); return date.toISOString(); }
 
 function levelFor(total) {
@@ -63,7 +86,7 @@ export async function awardKafpoints(db, { userId, action, referenceKey, points,
   await ensureKafpointsSchema(db);
   const now = new Date().toISOString();
   if (maxAwardsPerDay > 0) {
-    const count = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = ? AND created_at >= ?").bind(userId, action, `${kafDay()}T00:00:00.000Z`).first();
+    const count = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = ? AND created_at >= ?").bind(userId, action, kafDayStart()).first();
     if (Number(count?.count || 0) >= maxAwardsPerDay) return { awarded: 0, capped: true };
   }
   const result = await db.prepare(`INSERT OR IGNORE INTO community_kafpoints_ledger (id, user_id, action, reference_key, points, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), userId, action, String(referenceKey).slice(0, 180), Math.trunc(Number(points)), String(label || action).slice(0, 120), now).run();
