@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050520" />
+    <meta name="description" content="Qui veut gagner des Kafpoints, le grand jeu d'Immigré Production." />
+    <title>Qui veut gagner des Kafpoints ?</title>
+    <link rel="icon" href="./assets/logo.jpg" />
+    <link rel="preload" href="./assets/stage-bg.jpg" as="image" />
+    <link rel="stylesheet" href="./base.css?v=1" />
+    <link rel="stylesheet" href="./tv.css?v=1" />
+    <link rel="stylesheet" href="./web.css?v=1" />
+    <link rel="stylesheet" href="./fixes.css?v=1" />
+  </head>
+  <body>
+    <main class="kqw-shell">
+      <section class="kqm-game is-locked" id="kqmGame" data-screen="menu" data-mood="neutral" data-tier="1" data-host-state="idle" aria-label="Qui veut gagner des Kafpoints">
+        <div class="kqw-stage-bg" aria-hidden="true"></div>
+
+        <header class="kqm-topbar">
+          <button class="kqw-round-action" id="kqwFullscreen" type="button" aria-label="Afficher en plein écran" title="Plein écran">
+            <span aria-hidden="true">⛶</span>
+          </button>
+          <div class="kqm-brand">
+            <img src="./assets/logo.jpg" alt="" />
+            <strong>QUI VEUT GAGNER<br />DES KAFPOINTS ?</strong>
+          </div>
+          <div class="kqm-question-counter"><small>QUESTION</small><strong id="kqmQuestionCounter">0 / 15</strong></div>
+          <div class="kqm-top-actions">
+            <button id="kqmSoundToggle" type="button" aria-label="Couper le son" aria-pressed="true" title="Couper le son">🔊</button>
+            <button class="kqw-exit" id="kqmExit" type="button" aria-label="Quitter le jeu"><span aria-hidden="true">↪</span><strong>Quitter</strong></button>
+          </div>
+        </header>
+
+        <section class="kqm-intro" id="kqmIntro" hidden aria-label="Générique du jeu">
+          <video id="kqmIntroVideo" src="./assets/media/intro.mp4" poster="./assets/stage-bg.jpg" preload="metadata" playsinline webkit-playsinline></video>
+          <div class="kqm-intro-shade"></div>
+          <div class="kqm-intro-emblem" aria-hidden="true"><img src="./assets/logo.jpg" alt="" /></div>
+          <button class="kqm-intro-play" id="kqmIntroPlay" type="button" hidden><span>▶</span><strong>Lancer le générique</strong></button>
+          <button class="kqm-intro-skip" id="kqmIntroSkip" type="button">Passer le générique</button>
+        </section>
+
+        <div class="kqm-stage">
+          <figure class="kqm-presenter" id="kqmPresenter">
+            <div class="kqw-dialogue"><small id="kqmPresenterName">PRÉSENTATEUR</small><span id="kqmPresenterLine">Bonsoir et bienvenue. Êtes-vous prêt à relever le défi ?</span></div>
+            <div class="kqw-host-silhouette" aria-hidden="true"><i></i><b></b></div>
+            <img id="kqmPresenterAsset" alt="" hidden />
+          </figure>
+
+          <main class="kqm-content">
+            <section class="kqm-screen kqm-welcome" id="kqmWelcomeScreen">
+              <div class="kqm-menu-emblem"><img src="./assets/logo.jpg" alt="Qui veut gagner des Kafpoints" /></div>
+              <span class="kqm-eyebrow">LE GRAND JEU DE LA KOMMU</span>
+              <h1>Qui veut gagner <em>des Kafpoints ?</em></h1>
+              <p class="kqm-menu-promise"><strong>15 questions</strong><i></i><strong>3 paliers</strong><i></i><strong>1 000 Kafpoints</strong></p>
+
+              <section class="kqm-theme-panel" id="kqmThemePanel" aria-labelledby="kqmThemeTitle">
+                <button class="kqm-theme-close" id="kqmThemeClose" type="button" aria-label="Fermer la sélection des thèmes">×</button>
+                <div class="kqm-mode-overview">
+                  <button class="kqm-general-choice" id="kqmThemeReset" type="button" aria-pressed="true"><span>JEU PRINCIPAL</span><strong>Questions générales</strong><small>15 questions de difficulté progressive.</small><em>Mode actif</em></button>
+                  <div class="kqm-theme-bonus"><div><span>OPTION BONUS</span><strong>Partie thématique</strong><p>Choisis une émission spéciale pour cette partie.</p></div><button id="kqmThemeOpen" type="button" aria-expanded="false" aria-controls="kqmThemeSelector"><span aria-hidden="true">✦</span><strong>Choisir son thème</strong><small>9 thèmes bonus</small></button></div>
+                </div>
+                <div class="kqm-theme-dialog-heading"><div><small>ÉDITIONS BONUS</small><h2 id="kqmThemeTitle">Choisir son thème</h2><p>Les questions générales seront remplacées pour cette partie.</p></div><button id="kqmThemeGeneral" type="button">Revenir au jeu général</button></div>
+                <div class="kqm-theme-selector" id="kqmThemeSelector"></div>
+                <div class="kqm-theme-mode" id="kqmThemeMode"><strong>Jeu principal · Général activé</strong><span>Chargement de la banque…</span></div>
+              </section>
+
+              <div class="kqm-menu-actions"><button class="kqm-primary kqm-play-button" id="kqmStart" type="button" disabled><span>▶</span> Accès privé</button><button class="kqm-secondary" id="kqmRulesOpen" type="button">Règles du jeu</button></div>
+            </section>
+
+            <section class="kqm-screen kqm-question" id="kqmQuestionScreen" hidden>
+              <div class="kqm-question-meta"><span id="kqmDifficulty">Question facile</span><b id="kqmCurrentPalier">PALIER 1 · 1 → 20 KP</b><strong id="kqmCurrentGain">0 KP</strong></div>
+              <div class="kqm-question-frame"><i aria-hidden="true"></i><h2 id="kqmQuestionText">La question apparaîtra ici.</h2><i aria-hidden="true"></i></div>
+              <div class="kqm-answers" id="kqmAnswers"></div>
+              <div class="kqm-audience" id="kqmAudience" hidden></div>
+              <div class="kqm-friend-hint" id="kqmFriendHint" hidden></div>
+            </section>
+
+            <section class="kqm-screen kqm-finish" id="kqmFinishScreen" hidden>
+              <div class="kqm-finish-emblem"><img src="./assets/logo.jpg" alt="" /></div>
+              <span class="kqm-eyebrow" id="kqmFinishEyebrow">FIN DE PARTIE</span>
+              <h2 id="kqmFinishTitle">Tu repars avec 0 KP</h2>
+              <p id="kqmFinishCopy">Le présentateur essaie de rester professionnel.</p>
+              <div class="kqm-finish-actions"><button class="kqm-primary" id="kqmPlayAgain" type="button">Rejouer</button><button class="kqm-secondary" id="kqmRestart" type="button">Retour au menu</button></div>
+            </section>
+          </main>
+
+          <aside class="kqm-ladder" aria-label="Pyramide des gains"><header><small>PYRAMIDE DES GAINS</small><strong>KAFPOINTS</strong></header><ol id="kqmLadder"></ol><footer><small>PALIER ACTUEL</small><strong id="kqwLadderGain">0 KAFPOINT</strong></footer></aside>
+        </div>
+
+        <footer class="kqm-controls">
+          <div class="kqw-round-status"><small>QUESTION</small><strong id="kqwFooterQuestion">0 / 15</strong><span id="kqwFooterDifficulty">PRÊT</span></div>
+          <div class="kqm-lifelines" aria-label="Jokers"><button id="kqmFifty" type="button" aria-label="Utiliser le joker 50:50"><span>50:50</span><small>50:50</small></button><button id="kqmPhone" type="button" aria-label="Appeler un ami"><span>☎</span><small>Appeler un ami</small></button><button id="kqmAudienceButton" type="button" aria-label="Demander le vote du public"><span>♟♟♟</span><small>Vote du public</small></button></div>
+          <button class="kqm-quit" id="kqmQuit" type="button"><small>Abandonner avec</small><strong id="kqmQuitGain">0 Kafpoint</strong></button>
+        </footer>
+
+        <section class="kqm-joker-sequence" id="kqmJokerSequence" hidden aria-live="polite"><div><small id="kqmJokerSequenceKicker">JOKER</small><img id="kqmJokerSequenceImage" src="" alt="" hidden /><h2 id="kqmJokerSequenceMessage">La kommu entre en scène…</h2><span aria-hidden="true"></span></div></section>
+        <section class="kqm-answer-confirmation" id="kqmAnswerConfirmation" hidden role="dialog" aria-modal="true" aria-labelledby="kqmAnswerConfirmationTitle"><div><img class="kqm-last-choice-portrait" src="./assets/media/derniere-kafouille.png" alt="La kommu attend votre dernière kafouille" /><small>MOMENT DÉCISIF</small><h2 id="kqmAnswerConfirmationTitle">C'est votre dernière kafouille ?</h2><p id="kqmAnswerConfirmationChoice">Réponse A</p><div><button class="kqm-secondary" id="kqmAnswerChange" type="button">Changer</button><button class="kqm-primary" id="kqmAnswerConfirm" type="button">Dernière kafouille</button></div></div></section>
+        <section class="kqm-answer-confirmation kqm-abandon-confirmation" id="kqmAbandonConfirmation" hidden role="dialog" aria-modal="true" aria-labelledby="kqmAbandonTitle"><div><img class="kqm-last-choice-portrait" src="./assets/media/derniere-kafouille.png" alt="La kommu attend votre dernière kafouille" /><small>MOMENT DÉCISIF</small><h2 id="kqmAbandonTitle">C'est votre dernière kafouille ?</h2><p>Abandonner et repartir avec <strong id="kqmAbandonGain">0 Kafpoint</strong>.</p><div><button class="kqm-secondary" id="kqmAbandonCancel" type="button">Je reste</button><button class="kqm-primary" id="kqmAbandonConfirm" type="button">J'abandonne</button></div></div></section>
+        <section class="kqm-milestone" id="kqmMilestone" hidden aria-live="assertive"><div><img src="./assets/logo.jpg" alt="" /><small>PALIER ATTEINT</small><strong id="kqmMilestoneGain">20 KP</strong><span id="kqmMilestoneName">KAFDÉBUTANT</span><p>Ces Kafpoints sont maintenant garantis.</p></div></section>
+        <section class="kqm-final-intro" id="kqmFinalIntro" hidden aria-live="assertive"><div><img src="./assets/logo.jpg" alt="" /><small>QUESTION FINALE</small><h2>Nous y sommes.</h2><p>Une seule question te sépare maintenant des</p><strong>1 000 KAFPOINTS</strong></div></section>
+
+        <section class="kqm-rules" id="kqmRules" hidden role="dialog" aria-modal="true" aria-labelledby="kqmRulesTitle"><button class="kqm-rules-backdrop" id="kqmRulesBackdrop" type="button" aria-label="Fermer les règles"></button><div class="kqm-rules-card"><header><div><small>MODE D'EMPLOI</small><h2 id="kqmRulesTitle">Les règles du plateau</h2></div><button id="kqmRulesClose" type="button" aria-label="Fermer">×</button></header><p>Réponds correctement aux 15 questions pour gravir la pyramide et atteindre les 1 000 Kafpoints. Tu peux abandonner avant une réponse et repartir avec tes gains obtenus.</p><div class="kqm-rules-ladder"><small>PYRAMIDE DES GAINS</small><strong>0 → 1 → 2 → 5 → 10 → 20 → 40 → 50 → 75 → 100 → 200 → 300 → 400 → 500 → 750 → 1 000 KP</strong><span>Paliers : 20 et 200 KP.</span></div><div class="kqm-rules-jokers"><article><b>50:50</b><span>Élimine deux mauvaises réponses.</span></article><article><b>☎ Appeler un ami</b><span>Un membre de la kommu suggère une réponse.</span></article><article><b>♟ Vote du public</b><span>Affiche un vote cohérent avec la difficulté.</span></article></div><button class="kqm-primary" id="kqmRulesDone" type="button">J'ai compris</button></div></section>
+      </section>
+
+      <section class="kqm-sound-prompt" id="kqmSoundPrompt" hidden role="dialog" aria-modal="true" aria-labelledby="kqmSoundPromptTitle"><div class="kqm-sound-prompt-card"><button class="kqm-sound-prompt-close" id="kqmSoundPromptClose" type="button" aria-label="Fermer">×</button><span class="kqm-sound-prompt-logo" aria-hidden="true">K</span><small>AVANT D'ENTRER SUR LE PLATEAU</small><h2 id="kqmSoundPromptTitle">Choisis ton expérience</h2><p>Le son pilote le générique, la tension, les jokers et les paliers.</p><div><button class="kqm-primary" id="kqmSoundOn" type="button"><span>🔊</span><strong>Jouer avec le son</strong><small>Expérience ultra immersive</small></button><button class="kqm-secondary" id="kqmSoundOff" type="button"><span>🔇</span><strong>Jouer sans son</strong><small>Mode baltrink</small></button></div></div></section>
+    </main>
+
+    <script src="./host-dialogues.js?v=1" defer></script>
+    <script src="./game.js?v=1" defer></script>
+    <script src="./web-shell.js?v=1" defer></script>
+  </body>
+</html>
