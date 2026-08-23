@@ -100,6 +100,8 @@
     runId: "",
     resultSubmitted: false,
     selectedThemes: new Set(),
+    themePanelParent: null,
+    themePanelNextSibling: null,
     hostDialogueToken: 0,
     lastHostDialogue: Object.create(null),
   };
@@ -992,6 +994,9 @@
   function openThemePicker() {
     const panel = $("#kqmThemePanel");
     if (!panel) return;
+    state.themePanelParent = panel.parentNode;
+    state.themePanelNextSibling = panel.nextSibling;
+    game.appendChild(panel);
     panel.classList.add("is-open");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
@@ -1005,6 +1010,13 @@
     panel.classList.remove("is-open");
     panel.removeAttribute("role");
     panel.removeAttribute("aria-modal");
+    const parent = state.themePanelParent;
+    if (parent) {
+      if (state.themePanelNextSibling?.parentNode === parent) parent.insertBefore(panel, state.themePanelNextSibling);
+      else parent.appendChild(panel);
+    }
+    state.themePanelParent = null;
+    state.themePanelNextSibling = null;
     $("#kqmThemeOpen")?.setAttribute("aria-expanded", "false");
     if (restoreFocus) $("#kqmThemeOpen")?.focus();
   }
@@ -1027,6 +1039,7 @@
     clearTimers();
     stopAllAudio();
     hideSoundPrompt();
+    closeThemePicker(false);
     state.jokerToken += 1;
     state.jokerBusy = false;
     hideJokerOverlay();
