@@ -519,6 +519,7 @@
   function showScreen(name) {
     game.dataset.screen = name;
     game.dataset.phase = name;
+    if (name !== "question") game.classList.remove("is-audience-visible");
     $("#kqmIntro").hidden = name !== "intro";
     $("#kqmWelcomeScreen").hidden = name !== "menu";
     $("#kqmQuestionScreen").hidden = name !== "question";
@@ -576,6 +577,7 @@
     game.dataset.final = String(isFinalQuestion);
     delete game.dataset.result;
     game.classList.remove("is-correct", "is-wrong", "is-suspense", "is-transitioning");
+    game.classList.remove("is-audience-visible");
     $("#kqmQuestionCounter").textContent = `${state.questionIndex + 1} / ${QUESTIONS.length}`;
     $("#kqmDifficulty").textContent = item.difficulty;
     const tier = PALIER_INFO[tierNumber];
@@ -854,6 +856,7 @@
 
   function renderAudienceChart(values, activeIndexes, pending = false) {
     const chart = $("#kqmAudience");
+    game.classList.add("is-audience-visible");
     chart.classList.toggle("is-pending", pending);
     chart.innerHTML = values.map((value, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i style="height:${pending ? 5 : value}%"></i><b>${activeIndexes.includes(index) ? pending ? "…" : `${value}%` : "0%"}</b><span>${LETTERS[index]}</span></div>`).join("");
     chart.hidden = false;
@@ -872,6 +875,7 @@
     $("#kqmAudienceButton").classList.add("is-used");
     $("#kqmAudienceButton").disabled = true;
     $("#kqmAudience").hidden = true;
+    game.classList.remove("is-audience-visible");
     setHostDialogue("audience", { mood: "neutral", hostState: "lifeline" });
     let resultsShown = false;
     const showResults = () => {
