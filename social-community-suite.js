@@ -20,6 +20,8 @@
     calendarReminders: null,
     ideas: [],
     ideaSort: "top",
+    ideaStatus: "new",
+    canManageIdeas: false,
     ideaCommentsOpen: new Set(),
     tracks: [],
     scores: [],
@@ -352,9 +354,10 @@
     const list = $("#hubIdeasList");
     if (list) list.innerHTML = `<p class="app-loading">Chargement des Kafidées...</p>`;
     try {
-      const data = await api(`?view=ideas&sort=${state.ideaSort}`);
+      const data = await api(`?view=ideas&sort=${state.ideaSort}&status=${state.ideaStatus}`);
       state.user = data.user || null;
       state.ideas = data.ideas || [];
+      state.canManageIdeas = Boolean(data.canManageIdeas);
       renderIdeas();
     } catch (error) { if (list) list.innerHTML = `<p class="hub-community-empty">${escapeHtml(error.message)}</p>`; }
   }
@@ -364,25 +367,31 @@
     const teaserCount = $("#hubIdeaTeaserCount");
     const pageCount = $("#hubIdeasCount");
     if (teaserCount) teaserCount.textContent = String(state.ideas.length);
-    if (pageCount) pageCount.textContent = `${state.ideas.length} Kafidée${state.ideas.length > 1 ? "s" : ""} publique${state.ideas.length > 1 ? "s" : ""}`;
+    if (pageCount) pageCount.textContent = state.ideaStatus === "validated"
+      ? `${state.ideas.length} Kafidée${state.ideas.length > 1 ? "s" : ""} validée${state.ideas.length > 1 ? "s" : ""}`
+      : `${state.ideas.length} Kafidée${state.ideas.length > 1 ? "s" : ""} à départager`;
     if (!list) return;
     if (!state.ideas.length) {
-      list.innerHTML = `<div class="hub-ideas-empty"><span>✦</span><strong>La boîte attend sa première Kafidée</strong></div>`;
+      list.innerHTML = state.ideaStatus === "validated"
+        ? `<div class="hub-ideas-empty"><span>✓</span><strong>Aucune Kafidée validée pour le moment</strong></div>`
+        : `<div class="hub-ideas-empty"><span>✦</span><strong>La boîte attend sa première Kafidée</strong></div>`;
       return;
     }
     list.innerHTML = state.ideas.map((idea, index) => {
       const comments = Array.isArray(idea.comments) ? idea.comments : [];
       const commentsOpen = state.ideaCommentsOpen.has(idea.id);
       const viewerVote = Number(idea.viewerVote || 0);
-      return `<article class="hub-idea-card ${viewerVote ? "is-voted" : ""}">
-        <div class="hub-idea-votes" aria-label="Votes pour cette Kafidée">
-          <button class="hub-idea-vote-button ${viewerVote === 1 ? "is-active is-up" : ""}" type="button" data-idea-vote="1" data-idea-id="${escapeHtml(idea.id)}" aria-label="Voter pour" aria-pressed="${viewerVote === 1}">▲</button>
-          <strong class="hub-idea-score">${idea.votes}</strong>
-          <button class="hub-idea-vote-button ${viewerVote === -1 ? "is-active is-down" : ""}" type="button" data-idea-vote="-1" data-idea-id="${escapeHtml(idea.id)}" aria-label="Voter contre" aria-pressed="${viewerVote === -1}">▼</button>
-          <small>${idea.upVotes} pour · ${idea.downVotes} contre</small>
-        </div>
-        <div class="hub-idea-content"><div class="hub-idea-meta"><span class="hub-suite-avatar">${avatarMarkup(idea)}</span><span><strong>${escapeHtml(idea.displayName)}</strong><small>@${escapeHtml(idea.author)} · ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(idea.createdAt)))}</small></span>${state.ideaSort === "top" && index === 0 ? `<b>TOP KAFIDÉE</b>` : ""}</div><h2>${escapeHtml(idea.title)}</h2>${idea.description ? `<p>${escapeHtml(idea.description)}</p>` : ""}
-          <div class="hub-idea-actions"><button type="button" data-toggle-idea-comments="${escapeHtml(idea.id)}">${commentsOpen ? "Masquer" : "Voir"} les commentaires <span>${comments.length}</span></button></div>
+      const validated = idea.status === "validated";
+      const votePanel = validated
+        ? `<div class="hub-idea-votes hub-idea-approved" aria-label="Kafidée validée"><span>✓</span><strong>VALIDÉE</strong><small>${idea.upVotes} pour · ${idea.downVotes} contre avant validation</small></div>`
+        : `<div class="hub-idea-votes" aria-label="Votes pour cette Kafidée"><button class="hub-idea-vote-button ${viewerVote === 1 ? "is-active is-up" : ""}" type="button" data-idea-vote="1" data-idea-id="${escapeHtml(idea.id)}" aria-label="Voter pour" aria-pressed="${viewerVote === 1}">▲</button><strong class="hub-idea-score">${idea.votes}</strong><button class="hub-idea-vote-button ${viewerVote === -1 ? "is-active is-down" : ""}" type="button" data-idea-vote="-1" data-idea-id="${escapeHtml(idea.id)}" aria-label="Voter contre" aria-pressed="${viewerVote === -1}">▼</button><small>${idea.upVotes} pour · ${idea.downVotes} contre</small></div>`;
+      const validationButton = idea.canValidate
+        ? `<button class="hub-idea-validate ${validated ? "is-reopen" : ""}" type="button" data-set-idea-status="${validated ? "new" : "validated"}" data-idea-id="${escapeHtml(idea.id)}">${validated ? "Remettre au vote" : "✓ Marquer comme validée"}</button>`
+        : "";
+      return `<article class="hub-idea-card ${viewerVote ? "is-voted" : ""} ${validated ? "is-validated" : ""}">
+        ${votePanel}
+        <div class="hub-idea-content"><div class="hub-idea-meta"><span class="hub-suite-avatar">${avatarMarkup(idea)}</span><span><strong>${escapeHtml(idea.displayName)}</strong><small>@${escapeHtml(idea.author)} · ${escapeHtml(new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(idea.createdAt)))}</small></span>${validated ? `<b class="hub-idea-validated-badge">INTÉGRÉE À IMMIGRÉ APP</b>` : state.ideaSort === "top" && index === 0 ? `<b>TOP KAFIDÉE</b>` : ""}</div><h2>${escapeHtml(idea.title)}</h2>${idea.description ? `<p>${escapeHtml(idea.description)}</p>` : ""}
+          <div class="hub-idea-actions"><button type="button" data-toggle-idea-comments="${escapeHtml(idea.id)}">${commentsOpen ? "Masquer" : "Voir"} les commentaires <span>${comments.length}</span></button>${validationButton}</div>
           <section class="hub-idea-comments" ${commentsOpen ? "" : "hidden"} aria-label="Commentaires de la Kafidée">
             ${comments.length ? `<div class="hub-idea-comment-list">${comments.map((comment) => `<article class="hub-idea-comment"><span class="hub-suite-avatar">${avatarMarkup({ ...comment, author: comment.username })}</span><div><strong>${escapeHtml(comment.displayName)}</strong><small>@${escapeHtml(comment.username)}</small><p>${escapeHtml(comment.body)}</p></div>${comment.canDelete ? `<button type="button" data-delete-idea-comment="${escapeHtml(comment.id)}" aria-label="Supprimer le commentaire">×</button>` : ""}</article>`).join("")}</div>` : `<p class="hub-idea-no-comments">Aucun commentaire pour le moment.</p>`}
             <form class="hub-idea-comment-form" data-idea-comment-form="${escapeHtml(idea.id)}"><input name="body" maxlength="500" placeholder="Donner ton avis..." aria-label="Commentaire" /><button type="submit" aria-label="Publier le commentaire">↑</button></form>
@@ -741,12 +750,38 @@
     $("#hubIdeaForm")?.addEventListener("submit", submitIdea);
     $("#hubIdeasRefresh")?.addEventListener("click", loadIdeas);
     $$('[data-hub-idea-sort]').forEach((button) => button.addEventListener("click", () => { state.ideaSort = button.dataset.hubIdeaSort; $$('[data-hub-idea-sort]').forEach((item) => item.classList.toggle("is-active", item === button)); loadIdeas(); }));
+    $$('[data-hub-idea-status]').forEach((button) => button.addEventListener("click", () => {
+      state.ideaStatus = button.dataset.hubIdeaStatus;
+      state.ideaCommentsOpen.clear();
+      $$('[data-hub-idea-status]').forEach((item) => {
+        const selected = item === button;
+        item.classList.toggle("is-active", selected);
+        item.setAttribute("aria-selected", String(selected));
+      });
+      loadIdeas();
+    }));
     $("#hubIdeasList")?.addEventListener("click", async (event) => {
       const toggleComments = event.target.closest("[data-toggle-idea-comments]");
       if (toggleComments) {
         const id = toggleComments.dataset.toggleIdeaComments;
         if (state.ideaCommentsOpen.has(id)) state.ideaCommentsOpen.delete(id); else state.ideaCommentsOpen.add(id);
         renderIdeas();
+        return;
+      }
+      const statusButton = event.target.closest("[data-set-idea-status]");
+      if (statusButton) {
+        const nextStatus = statusButton.dataset.setIdeaStatus;
+        const label = nextStatus === "validated" ? "Valider cette Kafidée et arrêter les votes ?" : "Remettre cette Kafidée au vote ?";
+        if (!confirm(label)) return;
+        statusButton.disabled = true;
+        try {
+          await api("", { action: "set-idea-status", id: statusButton.dataset.ideaId, status: nextStatus });
+          await loadIdeas();
+          showToast(nextStatus === "validated" ? "Kafidée déplacée dans les idées validées." : "Kafidée remise au vote.");
+        } catch (error) {
+          statusButton.disabled = false;
+          showToast(error.message, "error");
+        }
         return;
       }
       const vote = event.target.closest("[data-idea-vote]");

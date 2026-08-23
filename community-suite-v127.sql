@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS community_ideas (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS community_ideas_created_idx ON community_ideas(created_at DESC);
+CREATE INDEX IF NOT EXISTS community_ideas_status_idx ON community_ideas(status, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS community_idea_votes (
   idea_id TEXT NOT NULL,

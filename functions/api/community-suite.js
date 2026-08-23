@@ -3,6 +3,7 @@ import { sendPushToUser } from "./push.js";
 import { awardKafpoints } from "./_kafpoints.js";
 
 let schemaReady = false;
+const IDEA_ADMINS = new Set(["luigi", "louisdegigi"]);
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -16,6 +17,14 @@ function json(data, status = 200) {
 
 function cleanText(value, maxLength) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, maxLength);
+}
+
+function normalizeIdentity(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+}
+
+function canManageIdeas(user) {
+  return IDEA_ADMINS.has(normalizeIdentity(user?.username));
 }
 
 function validDate(value) {
@@ -54,6 +63,7 @@ export async function ensureCommunitySuiteSchema(db) {
       updated_at TEXT NOT NULL
     )`,
     "CREATE INDEX IF NOT EXISTS community_ideas_created_idx ON community_ideas(created_at DESC)",
+    "CREATE INDEX IF NOT EXISTS community_ideas_status_idx ON community_ideas(status, created_at DESC)",
     `CREATE TABLE IF NOT EXISTS community_idea_votes (
       idea_id TEXT NOT NULL,
       user_id TEXT NOT NULL,
@@ -260,21 +270,23 @@ export async function dispatchCalendarReminders(db, env, now = new Date()) {
   return { ok: true, sent, checkedAt: now.toISOString() };
 }
 
-async function ideasPayload(db, user, sort) {
+async function ideasPayload(db, user, sort, status) {
+  const requestedStatus = status === "validated" ? "validated" : "new";
   const order = sort === "new" ? "i.created_at DESC" : "votes DESC, i.created_at DESC";
   const rows = await db.prepare(`
     SELECT i.*, u.username, u.display_name, u.avatar_url,
       COALESCE(SUM(CASE WHEN v.vote = 1 THEN 1 WHEN v.vote = -1 THEN -1 ELSE 0 END), 0) AS votes,
       COALESCE(SUM(CASE WHEN v.vote = 1 THEN 1 ELSE 0 END), 0) AS up_votes,
       COALESCE(SUM(CASE WHEN v.vote = -1 THEN 1 ELSE 0 END), 0) AS down_votes,
-      COALESCE(MAX(CASE WHEN v.user_id = ? THEN v.vote ELSE 0 END), 0) AS viewer_vote
+      COALESCE((SELECT viewer_vote.vote FROM community_idea_votes viewer_vote WHERE viewer_vote.idea_id = i.id AND viewer_vote.user_id = ? LIMIT 1), 0) AS viewer_vote
     FROM community_ideas i
     JOIN community_users u ON u.id = i.user_id
     LEFT JOIN community_idea_votes v ON v.idea_id = i.id
+    WHERE i.status = ?
     GROUP BY i.id
     ORDER BY ${order}
     LIMIT 100
-  `).bind(user?.id || "").all();
+  `).bind(user?.id || "", requestedStatus).all();
   let commentRows = { results: [] };
   try {
     commentRows = await db.prepare(`SELECT c.id, c.idea_id, c.user_id, c.body, c.created_at, u.username, u.display_name, u.avatar_url
@@ -303,8 +315,11 @@ async function ideasPayload(db, user, sort) {
       avatarUrl: idea.avatar_url || "",
       createdAt: idea.created_at,
       canDelete: idea.user_id === user?.id,
+      canValidate: canManageIdeas(user),
     })),
     user: await profileFor(db, user),
+    status: requestedStatus,
+    canManageIdeas: canManageIdeas(user),
   };
 }
 
@@ -341,7 +356,7 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const view = url.searchParams.get("view") || "calendar";
   if (view === "calendar") return json(await calendarPayload(env.IMMIGRE_DB, user, url.searchParams.get("month")));
-  if (view === "ideas") return json(await ideasPayload(env.IMMIGRE_DB, user, url.searchParams.get("sort")));
+  if (view === "ideas") return json(await ideasPayload(env.IMMIGRE_DB, user, url.searchParams.get("sort"), url.searchParams.get("status")));
   if (view === "blindtest-scores") return json(await scoresPayload(env.IMMIGRE_DB, user));
   return json({ error: "Vue inconnue." }, 404);
 }
@@ -419,12 +434,25 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true });
   }
 
+  if (action === "set-idea-status") {
+    if (!canManageIdeas(user)) return json({ error: "Seul Luigi peut valider une Kafidée." }, 403);
+    const id = cleanText(body.id, 80);
+    const status = body.status === "validated" ? "validated" : body.status === "new" ? "new" : "";
+    if (!status) return json({ error: "Statut de Kafidée invalide." }, 400);
+    const result = await db.prepare("UPDATE community_ideas SET status = ?, updated_at = ? WHERE id = ?")
+      .bind(status, now, id)
+      .run();
+    if (!Number(result.meta?.changes || 0)) return json({ error: "Cette Kafidée n'existe plus." }, 404);
+    return json({ ok: true, status });
+  }
+
   if (action === "toggle-idea-vote") {
     const id = cleanText(body.id, 80);
     const requestedVote = Number(body.vote);
     const vote = requestedVote === -1 ? -1 : requestedVote === 1 ? 1 : 0;
-    const idea = await db.prepare("SELECT id FROM community_ideas WHERE id = ? LIMIT 1").bind(id).first();
+    const idea = await db.prepare("SELECT id, status FROM community_ideas WHERE id = ? LIMIT 1").bind(id).first();
     if (!idea) return json({ error: "Cette idée n'existe plus." }, 404);
+    if (idea.status === "validated") return json({ error: "Cette Kafidée est validée : les votes sont fermés." }, 409);
     const existing = await db.prepare("SELECT vote FROM community_idea_votes WHERE idea_id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
     if (!vote || Number(existing?.vote) === vote) {
       if (existing) await db.prepare("DELETE FROM community_idea_votes WHERE idea_id = ? AND user_id = ?").bind(id, user.id).run();

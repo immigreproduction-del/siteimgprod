@@ -29,6 +29,17 @@
     palier3: "/assets/games/kafmillion-media/palier-3.mp3"
   };
   const INTRO_THEMES = [1, 2, 3, 4, 5].map((index) => `/assets/games/kafmillion-media/theme-${index}.mp3`);
+  const CUE_FALLBACK_MS = {
+    lastWord: 2600,
+    correct: 2400,
+    lost: 2600,
+    newQuestion: 1500,
+    transition: 2500,
+    audience: 17500,
+    phone: 11000,
+    fifty: 3000,
+    abandon: 0,
+  };
   const PHONE_MEMBERS = [
     { name: "Omegatron", image: "/assets/games/kafmillion-callers/omegatron.png" },
     { name: "Kieffer", image: "/assets/games/kafmillion-callers/kieffer.png" },
@@ -37,7 +48,7 @@
     { name: "Stephane (FRC)", image: "/assets/games/kafmillion-callers/stephane-frc.png" }
   ];
   const LETTERS = ["A", "B", "C", "D"];
-  const QUESTIONS = [
+  const FALLBACK_QUESTIONS = [
     { difficulty: "Question d'échauffement", question: "Combien de lettres contient le mot « Kaf » ?", answers: ["2", "3", "4", "Ça dépend du café"], correct: 1 },
     { difficulty: "Question facile", question: "Quelle planète est surnommée la planète rouge ?", answers: ["Mars", "Vénus", "Jupiter", "Al Marj"], correct: 0 },
     { difficulty: "Question facile", question: "Dans un stream, que signifie généralement « AFK » ?", answers: ["À fond Kaf", "Absent du clavier", "Audio fortement compressé", "Aucune faute connue"], correct: 1 },
@@ -54,6 +65,7 @@
     { difficulty: "Question kaflégendaire", question: "Dans quelle couche de l'atmosphère se trouve principalement la couche d'ozone ?", answers: ["Troposphère", "Stratosphère", "Mésosphère", "Thermosphère"], correct: 1 },
     { difficulty: "Question finale", question: "Quelle proposition garantit à coup sûr de gagner 1 000 Kafpoints ici ?", answers: ["Répondre au hasard", "Faire confiance au faux public", "Attendre le GO officiel", "Appeler un ami indisponible"], correct: 2 }
   ];
+  let QUESTIONS = [...FALLBACK_QUESTIONS];
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -75,7 +87,9 @@
     previousIntroThemeSource: "",
     jokerBusy: false,
     jokerToken: 0,
-    pendingAnswer: null
+    pendingAnswer: null,
+    soundEnabled: true,
+    abandonOpen: false,
   };
 
   const game = $("#kqmGame");
@@ -97,6 +111,36 @@
   const questionGain = (index) => GAIN_LADDER[Math.min(index + 1, GAIN_LADDER.length - 1)];
   const questionTier = (index = state.questionIndex) => index < 5 ? 1 : index < 10 ? 2 : 3;
   const tierCue = (index = state.questionIndex) => `palier${questionTier(index)}`;
+  const shuffle = (items) => {
+    const copy = [...items];
+    for (let index = copy.length - 1; index > 0; index -= 1) {
+      const target = Math.floor(Math.random() * (index + 1));
+      [copy[index], copy[target]] = [copy[target], copy[index]];
+    }
+    return copy;
+  };
+  const pickTierQuestions = (items, count) => {
+    const categories = new Map();
+    items.forEach((item) => {
+      const category = item.category || "autre";
+      if (!categories.has(category)) categories.set(category, []);
+      categories.get(category).push(item);
+    });
+    const selected = [];
+    shuffle([...categories.values()]).forEach((group) => {
+      if (selected.length < count && group.length) selected.push(shuffle(group)[0]);
+    });
+    if (selected.length < count) {
+      const used = new Set(selected.map((item) => item.question));
+      selected.push(...shuffle(items.filter((item) => !used.has(item.question))).slice(0, count - selected.length));
+    }
+    return shuffle(selected).slice(0, count);
+  };
+  const createSessionQuestions = () => {
+    const bank = globalThis.ImmigreKafmillionQuestionBank?.tiers;
+    if (!bank || ![1, 2, 3].every((tier) => Array.isArray(bank[tier]) && bank[tier].length >= 5)) return [...FALLBACK_QUESTIONS];
+    return [1, 2, 3].flatMap((tier) => pickTierQuestions(bank[tier], 5));
+  };
   const later = (callback, delay) => {
     const timer = window.setTimeout(() => { state.timers.delete(timer); callback(); }, delay);
     state.timers.add(timer);
@@ -165,6 +209,24 @@
     stopIntroTheme();
   }
 
+  function updateSoundControl() {
+    const button = $("#kqmSoundToggle");
+    if (!button) return;
+    button.textContent = state.soundEnabled ? "🔊" : "🔇";
+    button.setAttribute("aria-pressed", String(state.soundEnabled));
+    button.setAttribute("aria-label", state.soundEnabled ? "Couper le son" : "Activer le son");
+    button.title = state.soundEnabled ? "Couper le son" : "Activer le son";
+    game.classList.toggle("is-muted", !state.soundEnabled);
+  }
+
+  function setSoundEnabled(enabled) {
+    state.soundEnabled = Boolean(enabled);
+    cuePlayer.muted = !state.soundEnabled;
+    backgroundPlayer.muted = !state.soundEnabled;
+    introThemePlayer.muted = !state.soundEnabled;
+    updateSoundControl();
+  }
+
   function playEffect(name, { volume = .9, resumeBackground = false, onEnded = null } = {}) {
     const source = CUES[name];
     if (!source) {
@@ -190,7 +252,7 @@
     };
     cuePlayer.onended = finishEffect;
     cuePlayer.onerror = finishEffect;
-    cuePlayer.play().catch(finishEffect);
+    cuePlayer.play().catch(() => later(finishEffect, CUE_FALLBACK_MS[name] ?? 800));
   }
 
   function applyAccess(user) {
@@ -275,8 +337,25 @@
     hideAnswerConfirmation();
   }
 
+  function hideAbandonConfirmation() {
+    state.abandonOpen = false;
+    const confirmation = $("#kqmAbandonConfirmation");
+    if (confirmation) confirmation.hidden = true;
+  }
+
+  function updateAbandonControl() {
+    const gain = Math.max(0, Number(state.gain || 0));
+    const button = $("#kqmQuit");
+    const gainLabel = $("#kqmQuitGain");
+    const confirmationGain = $("#kqmAbandonGain");
+    if (gainLabel) gainLabel.textContent = `${gain.toLocaleString("fr-FR")} Kafpoint${gain > 1 ? "s" : ""}`;
+    if (confirmationGain) confirmationGain.textContent = `${gain.toLocaleString("fr-FR")} Kafpoint${gain > 1 ? "s" : ""}`;
+    if (button) button.setAttribute("aria-label", `Abandonner et repartir avec ${gain} Kafpoints`);
+  }
+
   function showScreen(name) {
     game.dataset.screen = name;
+    $("#kqmSoundChoice").hidden = name !== "audio";
     $("#kqmIntro").hidden = name !== "intro";
     $("#kqmWelcomeScreen").hidden = name !== "menu";
     $("#kqmQuestionScreen").hidden = name !== "question";
@@ -304,6 +383,7 @@
     const item = QUESTIONS[state.questionIndex];
     document.activeElement?.blur?.();
     clearPendingAnswer();
+    hideAbandonConfirmation();
     state.locked = true;
     state.jokerBusy = false;
     game.classList.remove("is-correct", "is-wrong", "is-suspense", "is-transitioning");
@@ -312,6 +392,7 @@
     const tier = PALIER_INFO[questionTier()];
     $("#kqmCurrentPalier").textContent = `${tier.label} · ${tier.range}`;
     $("#kqmCurrentGain").textContent = `${questionGain(state.questionIndex).toLocaleString("fr-FR")} KP`;
+    updateAbandonControl();
     $("#kqmQuestionText").textContent = item.question;
     $("#kqmAudience").hidden = true;
     $("#kqmFriendHint").hidden = true;
@@ -342,6 +423,7 @@
     stopAllAudio();
     hideJokerOverlay();
     clearPendingAnswer();
+    hideAbandonConfirmation();
     state.jokerBusy = false;
     state.locked = true;
     showScreen("finish");
@@ -599,6 +681,7 @@
     state.jokerBusy = false;
     hideJokerOverlay();
     clearPendingAnswer();
+    hideAbandonConfirmation();
     const intro = $("#kqmIntroVideo");
     intro.pause();
     state.experienceOpen = false;
@@ -636,21 +719,29 @@
     video.play().catch(() => { $("#kqmIntroPlay").hidden = false; });
   }
 
+  function beginIntro(withSound) {
+    setSoundEnabled(withSound);
+    chooseIntroTheme();
+    showScreen("intro");
+    attemptIntroPlayback();
+  }
+
   function launchExperience() {
     if (!canPlay() || state.experienceOpen) return;
     state.experienceOpen = true;
     clearTimers();
     stopAllAudio();
-    chooseIntroTheme();
-    showScreen("intro");
     enterImmersive();
-    attemptIntroPlayback();
+    showScreen("audio");
+    $("#kqmQuestionCounter").textContent = "SON";
+    setMood("neutral", "Choisis ton niveau d'immersion avant d'entrer sur le plateau.");
   }
 
   function startGame() {
     if (!canPlay()) return;
     clearTimers();
     stopAllAudio();
+    QUESTIONS = createSessionQuestions();
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
@@ -667,21 +758,34 @@
     state.jokerBusy = false;
     hideJokerOverlay();
     clearPendingAnswer();
+    hideAbandonConfirmation();
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
+    updateAbandonControl();
     showMenu();
   }
 
   function abandonGame() {
     if (!canPlay() || state.locked || state.jokerBusy || game.dataset.screen !== "question") return;
-    state.locked = true;
     clearPendingAnswer();
-    setMood("neutral", "Tu choisis de repartir avec tes Kafpoints.");
-    playEffect("abandon", {
-      volume: .94,
-      onEnded: () => finish("Tu as préféré repartir avec tes gains actuels.", state.gain)
-    });
+    state.abandonOpen = true;
+    updateAbandonControl();
+    $("#kqmAbandonConfirmation").hidden = false;
+    setMood("suspense", "C'est votre dernière kafouille ?");
+  }
+
+  function cancelAbandon() {
+    hideAbandonConfirmation();
+    setMood(questionTier() === 1 ? "easy" : questionTier() === 2 ? "neutral" : "hard", "La partie continue. La pyramide t'attend.");
+  }
+
+  function confirmAbandon() {
+    if (!state.abandonOpen || game.dataset.screen !== "question") return;
+    const secured = state.gain;
+    hideAbandonConfirmation();
+    finish("Tu as préféré repartir avec tes gains actuels.", secured);
+    playEffect("abandon", { volume: .94 });
   }
 
   $("#kqmAnswers").addEventListener("click", (event) => {
@@ -696,6 +800,11 @@
   $("#kqmAudienceButton").addEventListener("click", useAudience);
   $("#kqmPhone").addEventListener("click", usePhone);
   $("#kqmQuit").addEventListener("click", abandonGame);
+  $("#kqmAbandonCancel").addEventListener("click", cancelAbandon);
+  $("#kqmAbandonConfirm").addEventListener("click", confirmAbandon);
+  $("#kqmSoundOn").addEventListener("click", () => beginIntro(true));
+  $("#kqmSoundOff").addEventListener("click", () => beginIntro(false));
+  $("#kqmSoundToggle").addEventListener("click", () => setSoundEnabled(!state.soundEnabled));
   $("#kqmExit").addEventListener("click", () => {
     exitImmersive().then(() => document.querySelector('[data-app-view="home"]')?.click());
   });
@@ -724,11 +833,12 @@
   applyAccess(null);
   setupAnnouncement();
   fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => applyAccess(data?.user || null)).catch(() => {});
+  setSoundEnabled(true);
   resetToMenu();
 
   window.ImmigreKafmillion = {
     get enabled() { return canPlay(); },
-    questions: QUESTIONS.length,
+    questions: globalThis.ImmigreKafmillionQuestionBank?.total || QUESTIONS.length,
     gains: [...GAIN_LADDER]
   };
 })();
