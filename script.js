@@ -2049,7 +2049,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
             <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
             ${communityUser ? `<form class="social-comment-form social-reply-form is-hidden" id="${escapeHtml(replyFormId)}" data-social-comment-form="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}">
               <input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." aria-label="Réponse" />
-              <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo">▧<input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
+              <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
               <span class="social-comment-media-preview" hidden></span>
               <button class="icon-button" type="submit" aria-label="Publier la réponse" title="Publier">➜</button>
             </form>` : ""}
@@ -2132,7 +2132,7 @@ function socialPostMarkup(post) {
   const commentComposer = communityUser
     ? `<form class="social-comment-form" data-social-comment-form="${escapeHtml(sourceId)}" data-parent-comment-id="">
         <input name="body" maxlength="500" placeholder="Ajouter un commentaire..." aria-label="Commentaire" />
-        <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo">▧<input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
+        <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
         <span class="social-comment-media-preview" hidden></span>
         <button class="icon-button" type="submit" aria-label="Publier le commentaire" title="Publier">➜</button>
       </form>`
@@ -2163,7 +2163,6 @@ function socialPostMarkup(post) {
         <button class="social-post-action social-reaction-keur ${source.reaction === "keur" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" loading="lazy" /><span>${Number(source.reactionKeurCount || 0)}</span></button>
         <button class="social-post-action social-reaction-ouin ${source.reaction === "ouinouin" ? "is-active" : ""}" type="button" data-social-reaction="${escapeHtml(sourceId)}" data-social-reaction-type="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" loading="lazy" /><span>${Number(source.reactionOuinouinCount || 0)}</span></button>
         <button class="social-post-action social-action-comments" type="button" data-social-comments-toggle="${escapeHtml(post.id)}" aria-label="Afficher les commentaires"><b aria-hidden="true">◯</b><span>${sourceComments.length}</span></button>
-        <button class="social-post-action social-action-bookmark social-bookmark ${source.bookmarked ? "is-active" : ""}" type="button" data-social-bookmark="${escapeHtml(sourceId)}" aria-label="${source.bookmarked ? "Retirer des favoris" : "Ajouter aux favoris"}"><b aria-hidden="true">${source.bookmarked ? "★" : "☆"}</b></button>
         ${communityUser?.id === post.authorId ? `<button class="social-post-action social-action-pin ${post.pinned ? "is-active" : ""}" type="button" data-social-pin="${escapeHtml(post.id)}" aria-label="${post.pinned ? "Désépingler le post" : "Épingler sur le profil"}"><b aria-hidden="true">${post.pinned ? "◆" : "◇"}</b></button>` : ""}
       </div>
       <details class="social-comments">
@@ -6014,7 +6013,7 @@ document.addEventListener("change", async (event) => {
     if (preview) { preview.hidden = false; preview.textContent = "Envoi..."; }
     const media = await uploadSocialCommentMedia(input.files?.[0]);
     socialCommentMediaByForm.set(form, media);
-    if (preview) preview.innerHTML = `${media.type === "video" ? "▶" : "▧"} Média prêt <button type="button" data-remove-social-comment-media aria-label="Retirer">×</button>`;
+    if (preview) preview.innerHTML = `${media.type === "video" ? "▶" : "🖼️"} Média prêt <button type="button" data-remove-social-comment-media aria-label="Retirer">×</button>`;
   } catch (error) {
     if (preview) { preview.hidden = true; preview.textContent = ""; }
     window.alert(error.message);

@@ -1025,18 +1025,32 @@ textarea:focus-visible {
 }
 
 .app-comment-reply {
-  margin-top: 7px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--app-blue);
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--app-surface) 72%, transparent);
+  color: var(--app-muted);
   cursor: pointer;
   font-size: 0.7rem;
   font-weight: 800;
 }
 
 .app-comment-reply:hover {
-  text-decoration: underline;
+  border-color: var(--app-blue);
+  background: color-mix(in srgb, var(--app-blue) 12%, transparent);
+  color: var(--app-text);
+}
+
+.app-comment-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 8px;
 }
 
 .app-comment-reply-form {
@@ -1045,15 +1059,21 @@ textarea:focus-visible {
 
 .app-comment-owner-tools {
   display: inline-flex;
-  gap: 9px;
-  margin-top: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .app-comment-owner-tools button,
 .app-comment-edit-form button {
-  padding: 0;
-  border: 0;
-  background: transparent;
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--app-surface) 72%, transparent);
   color: var(--app-muted);
   cursor: pointer;
   font-size: 0.68rem;
@@ -1062,8 +1082,9 @@ textarea:focus-visible {
 
 .app-comment-owner-tools button:hover,
 .app-comment-edit-form button:hover {
-  color: var(--app-orange);
-  text-decoration: underline;
+  border-color: var(--app-orange);
+  background: color-mix(in srgb, var(--app-orange) 12%, transparent);
+  color: var(--app-text);
 }
 
 .app-comment-edit-form {
