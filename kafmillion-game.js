@@ -6,13 +6,16 @@
   const GAIN_LADDER = [0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 1000];
   const SAFETY_GAINS = new Set([20, 100, 400]);
   const MILESTONES = {
-    20: { name: "KAFDÉBUTANT", cue: "palier1" },
-    100: { name: "KAFCONFIRMÉ", cue: "palier2" },
-    400: { name: "KAFLÉGENDE", cue: "palier3" }
+    20: { name: "KAFDÉBUTANT" },
+    100: { name: "KAFCONFIRMÉ" },
+    400: { name: "KAFLÉGENDE" }
   };
   const CUES = {
     lastWord: "/assets/games/kafmillion-media/dernier-mot.mp3",
-    lost: "/assets/games/kafmillion-media/perdu.mp3",
+    correct: "/assets/games/kafmillion-media/reponse-bonne.mp3",
+    lost: "/assets/games/kafmillion-media/reponse-perdue.mp3",
+    newQuestion: "/assets/games/kafmillion-media/nouvelle-question.mp3",
+    transition: "/assets/games/kafmillion-media/transition.mp3",
     audience: "/assets/games/kafmillion-media/vote-public.mp3",
     phone: "/assets/games/kafmillion-media/appel-ami.mp3",
     palier1: "/assets/games/kafmillion-media/palier-1.mp3",
@@ -51,18 +54,29 @@
     immersiveNextSibling: null,
     timers: new Set(),
     audioContext: null,
-    experienceOpen: false
+    experienceOpen: false,
+    effectToken: 0,
+    effectActive: false,
+    backgroundCue: "",
+    jokerBusy: false,
+    jokerToken: 0
   };
 
   const game = $("#kqmGame");
   const cuePlayer = new Audio();
   cuePlayer.preload = "auto";
   cuePlayer.volume = .9;
+  const backgroundPlayer = new Audio();
+  backgroundPlayer.preload = "auto";
+  backgroundPlayer.loop = true;
+  backgroundPlayer.volume = .4;
   if (!game) return;
 
   const normalizeIdentity = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
   const canPlay = () => PUBLIC_ENABLED || state.betaAccess;
   const questionGain = (index) => GAIN_LADDER[Math.min(index + 1, GAIN_LADDER.length - 1)];
+  const questionTier = (index = state.questionIndex) => index < 5 ? 1 : index < 9 ? 2 : 3;
+  const tierCue = (index = state.questionIndex) => `palier${questionTier(index)}`;
   const later = (callback, delay) => {
     const timer = window.setTimeout(() => { state.timers.delete(timer); callback(); }, delay);
     state.timers.add(timer);
@@ -75,17 +89,66 @@
   }
 
   function stopCue() {
+    state.effectToken += 1;
+    state.effectActive = false;
+    cuePlayer.onended = null;
+    cuePlayer.onerror = null;
     cuePlayer.pause();
     try { cuePlayer.currentTime = 0; } catch {}
   }
 
-  function playCue(name, volume = .9) {
+  function stopBackground(reset = false) {
+    backgroundPlayer.pause();
+    if (reset) {
+      try { backgroundPlayer.currentTime = 0; } catch {}
+      state.backgroundCue = "";
+    }
+  }
+
+  function playBackground(index = state.questionIndex) {
+    if (!state.experienceOpen || game.dataset.screen !== "question" || state.effectActive) return;
+    const name = tierCue(index);
     const source = CUES[name];
     if (!source) return;
+    if (state.backgroundCue !== name) {
+      stopBackground(true);
+      state.backgroundCue = name;
+      backgroundPlayer.src = source;
+    }
+    backgroundPlayer.play().catch(() => {});
+  }
+
+  function stopAllAudio() {
     stopCue();
+    stopBackground(true);
+  }
+
+  function playEffect(name, { volume = .9, resumeBackground = false, onEnded = null } = {}) {
+    const source = CUES[name];
+    if (!source) {
+      if (resumeBackground) playBackground();
+      onEnded?.();
+      return;
+    }
+    stopCue();
+    stopBackground();
+    const token = state.effectToken;
+    state.effectActive = true;
+    let settled = false;
     cuePlayer.src = source;
     cuePlayer.volume = volume;
-    cuePlayer.play().catch(() => {});
+    const finishEffect = () => {
+      if (settled || token !== state.effectToken) return;
+      settled = true;
+      cuePlayer.onended = null;
+      cuePlayer.onerror = null;
+      state.effectActive = false;
+      if (resumeBackground) playBackground();
+      onEnded?.();
+    };
+    cuePlayer.onended = finishEffect;
+    cuePlayer.onerror = finishEffect;
+    cuePlayer.play().catch(finishEffect);
   }
 
   function playSyntheticCue(kind = "success") {
@@ -154,6 +217,19 @@
     if (line) $("#kqmPresenterLine").textContent = line;
   }
 
+  function showJokerOverlay(kicker, message) {
+    const overlay = $("#kqmJokerSequence");
+    if (!overlay) return;
+    $("#kqmJokerSequenceKicker").textContent = kicker;
+    $("#kqmJokerSequenceMessage").textContent = message;
+    overlay.hidden = false;
+  }
+
+  function hideJokerOverlay() {
+    const overlay = $("#kqmJokerSequence");
+    if (overlay) overlay.hidden = true;
+  }
+
   function showScreen(name) {
     game.dataset.screen = name;
     $("#kqmIntro").hidden = name !== "intro";
@@ -171,6 +247,7 @@
   }
 
   function resetJokers() {
+    state.jokerBusy = false;
     state.used = { fifty: false, audience: false, phone: false };
     ["#kqmFifty", "#kqmAudienceButton", "#kqmPhone"].forEach((selector) => {
       $(selector).classList.remove("is-used");
@@ -180,7 +257,8 @@
 
   function renderQuestion() {
     const item = QUESTIONS[state.questionIndex];
-    state.locked = false;
+    state.locked = true;
+    state.jokerBusy = false;
     game.classList.remove("is-correct", "is-wrong", "is-suspense", "is-transitioning");
     $("#kqmQuestionCounter").textContent = `${state.questionIndex + 1} / ${QUESTIONS.length}`;
     $("#kqmDifficulty").textContent = item.difficulty;
@@ -188,11 +266,17 @@
     $("#kqmQuestionText").textContent = item.question;
     $("#kqmAudience").hidden = true;
     $("#kqmFriendHint").hidden = true;
+    hideJokerOverlay();
     $("#kqmAnswers").innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" style="--answer-delay:${index * 80}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
-    setMood(state.questionIndex < 5 ? "easy" : state.questionIndex < 11 ? "neutral" : "hard", state.questionIndex < 5 ? "On commence doucement. Enfin, normalement." : state.questionIndex < 11 ? "Réfléchis bien. Je lis la réponse sur ma feuille." : "Là, même le présentateur commence à transpirer.");
+    setMood(questionTier() === 1 ? "easy" : questionTier() === 2 ? "neutral" : "hard", questionTier() === 1 ? "On commence doucement. Enfin, normalement." : questionTier() === 2 ? "Réfléchis bien. Je lis la réponse sur ma feuille." : "Là, même le présentateur commence à transpirer.");
     renderLadder();
     game.classList.add("is-transitioning");
     requestAnimationFrame(() => requestAnimationFrame(() => game.classList.remove("is-transitioning")));
+    playEffect("newQuestion", {
+      volume: .9,
+      resumeBackground: true,
+      onEnded: () => { state.locked = false; }
+    });
   }
 
   function securedGainAfterFailure() {
@@ -201,7 +285,9 @@
 
   function finish(reason, gain) {
     clearTimers();
-    stopCue();
+    stopAllAudio();
+    hideJokerOverlay();
+    state.jokerBusy = false;
     state.locked = true;
     showScreen("finish");
     $("#kqmFinishTitle").textContent = `Tu repars avec ${gain.toLocaleString("fr-FR")} KP`;
@@ -219,25 +305,43 @@
 
   function showMilestone(gain) {
     const milestone = MILESTONES[gain];
-    if (!milestone) return later(advanceAfterCorrect, 1150);
+    if (!milestone) return advanceAfterCorrect();
     const overlay = $("#kqmMilestone");
     $("#kqmMilestoneGain").textContent = `${gain.toLocaleString("fr-FR")} KP`;
     $("#kqmMilestoneName").textContent = milestone.name;
     overlay.hidden = false;
-    playCue(milestone.cue, .92);
-    later(() => {
+    playEffect("transition", { volume: .92, onEnded: () => {
       overlay.classList.add("is-leaving");
       later(() => {
         overlay.hidden = true;
         overlay.classList.remove("is-leaving");
-        stopCue();
         advanceAfterCorrect();
       }, 420);
-    }, 4300);
+    } });
+  }
+
+  function revealAnswer(index, item, buttons, selected) {
+    buttons[item.correct]?.classList.add("is-correct");
+    if (index !== item.correct) selected.classList.add("is-wrong");
+    game.classList.remove("is-suspense");
+    if (index === item.correct) {
+      state.gain = questionGain(state.questionIndex);
+      if (SAFETY_GAINS.has(state.gain)) state.securedGain = state.gain;
+      setMood("correct", "Bonne réponse. La kommu peut respirer.");
+      game.classList.add("is-correct");
+      playEffect("correct", { volume: .94, onEnded: () => showMilestone(state.gain) });
+    } else {
+      setMood("wrong", "Mauvaise réponse. La feuille ne ment jamais.");
+      game.classList.add("is-wrong");
+      playEffect("lost", {
+        volume: .95,
+        onEnded: () => finish("Une mauvaise réponse te ramène à ton dernier palier de sécurité.", securedGainAfterFailure())
+      });
+    }
   }
 
   function chooseAnswer(index) {
-    if (!canPlay() || state.locked) return;
+    if (!canPlay() || state.locked || state.jokerBusy) return;
     const item = QUESTIONS[state.questionIndex];
     const buttons = $$(".kqm-answer", $("#kqmAnswers"));
     const selected = buttons[index];
@@ -246,30 +350,13 @@
     selected.classList.add("is-selected");
     setMood("suspense", "C'est ton dernier mot ?");
     game.classList.add("is-suspense");
-    playCue("lastWord", .88);
-    later(() => {
-      stopCue();
-      buttons[item.correct]?.classList.add("is-correct");
-      if (index !== item.correct) selected.classList.add("is-wrong");
-      game.classList.remove("is-suspense");
-      if (index === item.correct) {
-        state.gain = questionGain(state.questionIndex);
-        if (SAFETY_GAINS.has(state.gain)) state.securedGain = state.gain;
-        setMood("correct", "Bonne réponse. La kommu peut respirer.");
-        game.classList.add("is-correct");
-        playSyntheticCue("success");
-        showMilestone(state.gain);
-      } else {
-        setMood("wrong", "Mauvaise réponse. La feuille ne ment jamais.");
-        game.classList.add("is-wrong");
-        playCue("lost", .95);
-        later(() => finish("Une mauvaise réponse te ramène à ton dernier palier de sécurité.", securedGainAfterFailure()), 1800);
-      }
-    }, 2500);
+    stopBackground();
+    if (questionTier() === 1) revealAnswer(index, item, buttons, selected);
+    else playEffect("lastWord", { volume: .9, onEnded: () => revealAnswer(index, item, buttons, selected) });
   }
 
   function useFifty() {
-    if (!canPlay() || state.locked || state.used.fifty || game.dataset.screen !== "question") return;
+    if (!canPlay() || state.locked || state.jokerBusy || state.used.fifty || game.dataset.screen !== "question") return;
     const correct = QUESTIONS[state.questionIndex].correct;
     const wrong = [0, 1, 2, 3].filter((index) => index !== correct).sort(() => Math.random() - .5).slice(0, 2);
     wrong.forEach((index) => $(`.kqm-answer[data-answer="${index}"]`)?.classList.add("is-removed"));
@@ -291,32 +378,66 @@
   }
 
   function useAudience() {
-    if (!canPlay() || state.locked || state.used.audience || game.dataset.screen !== "question") return;
+    if (!canPlay() || state.locked || state.jokerBusy || state.used.audience || game.dataset.screen !== "question") return;
     const values = audiencePercentages(QUESTIONS[state.questionIndex].correct);
-    $("#kqmAudience").innerHTML = values.map((value, index) => `<div><i style="height:${value}%"></i><b>${value}%</b><span>${LETTERS[index]}</span></div>`).join("");
-    $("#kqmAudience").hidden = false;
     state.used.audience = true;
+    state.jokerBusy = true;
+    state.locked = true;
+    const jokerToken = ++state.jokerToken;
     $("#kqmAudienceButton").classList.add("is-used");
     $("#kqmAudienceButton").disabled = true;
-    playCue("audience", .86);
-    setMood("neutral", "Le public a voté. Rien ne garantit qu'il soit compétent.");
+    $("#kqmAudience").hidden = true;
+    setMood("neutral", "La kommu des bobots est consultée.");
+    playEffect("audience", { volume: .88, resumeBackground: true, onEnded: () => {
+      if (jokerToken !== state.jokerToken) return;
+      state.jokerToken += 1;
+      hideJokerOverlay();
+      const chart = $("#kqmAudience");
+      chart.classList.remove("is-pending");
+      chart.innerHTML = values.map((value, index) => `<div><i style="height:${value}%"></i><b>${value}%</b><span>${LETTERS[index]}</span></div>`).join("");
+      chart.hidden = false;
+      state.jokerBusy = false;
+      state.locked = false;
+      setMood("neutral", "Le public a voté. Rien ne garantit qu'il soit compétent.");
+    } });
+    later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("VOTE DU PUBLIC", "Nous allons demander à la kommu des bobots"); }, 1000);
+    later(() => {
+      if (jokerToken !== state.jokerToken) return;
+      hideJokerOverlay();
+      const chart = $("#kqmAudience");
+      chart.classList.add("is-pending");
+      chart.innerHTML = LETTERS.map((letter) => `<div><i></i><b>…</b><span>${letter}</span></div>`).join("");
+      chart.hidden = false;
+    }, 5000);
   }
 
   function usePhone() {
-    if (!canPlay() || state.locked || state.used.phone || game.dataset.screen !== "question") return;
+    if (!canPlay() || state.locked || state.jokerBusy || state.used.phone || game.dataset.screen !== "question") return;
     const item = QUESTIONS[state.questionIndex];
     const alternatives = [0, 1, 2, 3].filter((index) => index !== item.correct);
     const suggestion = Math.random() < .74 ? item.correct : alternatives[Math.floor(Math.random() * alternatives.length)];
     state.used.phone = true;
+    state.jokerBusy = true;
+    state.locked = true;
+    const jokerToken = ++state.jokerToken;
     $("#kqmPhone").classList.add("is-used");
     $("#kqmPhone").disabled = true;
-    playCue("phone", .9);
     setMood("neutral", "La ligne sonne. Ton ami essaie de ne pas paniquer.");
+    playEffect("phone", { volume: .9 });
+    later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("COUP DE FIL À UN AMI", "Nous allons appeler un membre de la kommu"); }, 1000);
+    later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("COUP DE FIL À UN AMI", "Connexion avec la kommu…"); }, 6000);
     later(() => {
+      if (jokerToken !== state.jokerToken) return;
+      state.jokerToken += 1;
+      stopCue();
+      hideJokerOverlay();
       const hint = $("#kqmFriendHint");
       hint.innerHTML = `<small>AU TÉLÉPHONE</small><strong>« Je dirais ${LETTERS[suggestion]}… mais ne me cite pas si c'est faux. »</strong>`;
       hint.hidden = false;
-    }, 2100);
+      state.jokerBusy = false;
+      state.locked = false;
+      playBackground();
+    }, 11000);
   }
 
   function openRules() { $("#kqmRules").hidden = false; }
@@ -335,7 +456,10 @@
 
   async function exitImmersive() {
     clearTimers();
-    stopCue();
+    stopAllAudio();
+    state.jokerToken += 1;
+    state.jokerBusy = false;
+    hideJokerOverlay();
     const intro = $("#kqmIntroVideo");
     intro.pause();
     state.experienceOpen = false;
@@ -352,6 +476,7 @@
   }
 
   function showMenu() {
+    stopAllAudio();
     const intro = $("#kqmIntroVideo");
     intro.pause();
     showScreen("menu");
@@ -373,6 +498,7 @@
     if (!canPlay() || state.experienceOpen) return;
     state.experienceOpen = true;
     clearTimers();
+    stopAllAudio();
     showScreen("intro");
     enterImmersive();
     attemptIntroPlayback();
@@ -381,7 +507,7 @@
   function startGame() {
     if (!canPlay()) return;
     clearTimers();
-    stopCue();
+    stopAllAudio();
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
@@ -393,7 +519,10 @@
 
   function resetToMenu() {
     clearTimers();
-    stopCue();
+    stopAllAudio();
+    state.jokerToken += 1;
+    state.jokerBusy = false;
+    hideJokerOverlay();
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
