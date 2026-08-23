@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=30" />
     <link rel="stylesheet" href="/social-hub.css?v=32" />
-    <link rel="stylesheet" href="/kafmillion-game.css?v=8" />
+    <link rel="stylesheet" href="/kafmillion-game.css?v=9" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -240,12 +240,6 @@
             <div class="kqm-stage">
               <figure class="kqm-presenter" id="kqmPresenter"><div class="kqm-presenter-light"></div><img src="/assets/games/kafmillion-presenter.png" alt="Présentateur du jeu" /><figcaption id="kqmPresenterLine">Bienvenue. Enfin, quand le jeu sera prêt.</figcaption></figure>
               <main class="kqm-content">
-                <section class="kqm-screen kqm-sound-choice" id="kqmSoundChoice" hidden>
-                  <span class="kqm-eyebrow">AVANT D'ENTRER SUR LE PLATEAU</span>
-                  <h2>Tu veux jouer comment ?</h2>
-                  <p>Le son pilote l'ambiance, les paliers, les jokers et toute la tension du jeu.</p>
-                  <div><button class="kqm-primary" id="kqmSoundOn" type="button"><span>🔊</span><strong>Jouer avec le son</strong><small>Expérience ultra immersive</small></button><button class="kqm-secondary" id="kqmSoundOff" type="button"><span>🔇</span><strong>Jouer sans son</strong><small>Mode baltrink</small></button></div>
-                </section>
                 <section class="kqm-screen kqm-welcome" id="kqmWelcomeScreen">
                   <span class="kqm-eyebrow">LE GRAND JEU DE LA KOMMU</span>
                   <h2>Qui veut gagner<br /><em>des Kafpoints ?</em></h2>
@@ -610,6 +604,17 @@
         <div class="app-confirm-actions"><button class="app-text-button" type="button" id="appDeleteCancel">Non, garder</button><button class="app-button app-danger-button" type="button" id="appDeleteConfirmButton">Oui, supprimer</button></div>
       </section>
 
+      <section class="kqm-sound-prompt" id="kqmSoundPrompt" hidden role="dialog" aria-modal="true" aria-labelledby="kqmSoundPromptTitle">
+        <div class="kqm-sound-prompt-card">
+          <button class="kqm-sound-prompt-close" id="kqmSoundPromptClose" type="button" aria-label="Fermer">×</button>
+          <span class="kqm-sound-prompt-logo" aria-hidden="true">K</span>
+          <small>AVANT D'ENTRER SUR LE PLATEAU</small>
+          <h2 id="kqmSoundPromptTitle">Choisis ton expérience</h2>
+          <p>Le son pilote le générique, la tension, les jokers et chacun des paliers.</p>
+          <div><button class="kqm-primary" id="kqmSoundOn" type="button"><span>🔊</span><strong>Jouer avec le son</strong><small>Expérience ultra immersive</small></button><button class="kqm-secondary" id="kqmSoundOff" type="button"><span>🔇</span><strong>Jouer sans son</strong><small>Mode baltrink</small></button></div>
+        </div>
+      </section>
+
       <section class="kqm-announcement" id="kqmAnnouncement" hidden role="dialog" aria-modal="true" aria-labelledby="kqmAnnouncementTitle">
         <button class="kqm-announcement-backdrop" id="kqmAnnouncementBackdrop" type="button" aria-label="Fermer"></button>
         <div class="kqm-announcement-card">
@@ -629,7 +634,7 @@
     <script src="/social-hub.js?v=38" defer></script>
     <script src="/social-community-suite.js?v=11" defer></script>
     <script src="/kafmillion-questions.js?v=2" defer></script>
-    <script src="/kafmillion-game.js?v=8" defer></script>
+    <script src="/kafmillion-game.js?v=9" defer></script>
     <script src="/kafpoints-client.js?v=5" defer></script>
   </body>
 </html>

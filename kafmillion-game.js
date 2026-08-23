@@ -90,6 +90,10 @@
     pendingAnswer: null,
     soundEnabled: true,
     abandonOpen: false,
+    soundPromptOpen: false,
+    removedAnswers: new Set(),
+    phoneSuggestion: null,
+    audienceValues: null,
   };
 
   const game = $("#kqmGame");
@@ -111,6 +115,7 @@
   const questionGain = (index) => GAIN_LADDER[Math.min(index + 1, GAIN_LADDER.length - 1)];
   const questionTier = (index = state.questionIndex) => index < 5 ? 1 : index < 10 ? 2 : 3;
   const tierCue = (index = state.questionIndex) => `palier${questionTier(index)}`;
+  const activeAnswerIndexes = () => [0, 1, 2, 3].filter((index) => !state.removedAnswers.has(index));
   const shuffle = (items) => {
     const copy = [...items];
     for (let index = copy.length - 1; index > 0; index -= 1) {
@@ -355,11 +360,25 @@
 
   function showScreen(name) {
     game.dataset.screen = name;
-    $("#kqmSoundChoice").hidden = name !== "audio";
     $("#kqmIntro").hidden = name !== "intro";
     $("#kqmWelcomeScreen").hidden = name !== "menu";
     $("#kqmQuestionScreen").hidden = name !== "question";
     $("#kqmFinishScreen").hidden = name !== "finish";
+  }
+
+  function showSoundPrompt() {
+    const prompt = $("#kqmSoundPrompt");
+    if (!prompt) return;
+    state.soundPromptOpen = true;
+    prompt.hidden = false;
+    document.body.classList.add("kqm-sound-prompt-open");
+  }
+
+  function hideSoundPrompt() {
+    const prompt = $("#kqmSoundPrompt");
+    state.soundPromptOpen = false;
+    if (prompt) prompt.hidden = true;
+    document.body.classList.remove("kqm-sound-prompt-open");
   }
 
   function renderLadder() {
@@ -384,6 +403,9 @@
     document.activeElement?.blur?.();
     clearPendingAnswer();
     hideAbandonConfirmation();
+    state.removedAnswers = new Set();
+    state.phoneSuggestion = null;
+    state.audienceValues = null;
     state.locked = true;
     state.jokerBusy = false;
     game.classList.remove("is-correct", "is-wrong", "is-suspense", "is-transitioning");
@@ -525,7 +547,11 @@
   function useFifty() {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.fifty || game.dataset.screen !== "question") return;
     const correct = QUESTIONS[state.questionIndex].correct;
-    const wrong = [0, 1, 2, 3].filter((index) => index !== correct).sort(() => Math.random() - .5).slice(0, 2);
+    const wrong = activeAnswerIndexes().filter((index) => index !== correct);
+    const protectedSuggestion = wrong.includes(state.phoneSuggestion) ? state.phoneSuggestion : null;
+    const removableFirst = shuffle(wrong.filter((index) => index !== protectedSuggestion));
+    const fallback = protectedSuggestion === null ? [] : [protectedSuggestion];
+    const removed = [...removableFirst, ...fallback].slice(0, Math.min(2, wrong.length));
     state.used.fifty = true;
     state.jokerBusy = true;
     state.locked = true;
@@ -537,7 +563,15 @@
     later(() => {
       if (jokerToken !== state.jokerToken) return;
       hideJokerOverlay();
-      wrong.forEach((index) => $(`.kqm-answer[data-answer="${index}"]`)?.classList.add("is-removed"));
+      removed.forEach((index) => {
+        state.removedAnswers.add(index);
+        $(`.kqm-answer[data-answer="${index}"]`)?.classList.add("is-removed");
+      });
+      if (state.audienceValues) {
+        const active = activeAnswerIndexes();
+        state.audienceValues = audiencePercentages(correct, active);
+        renderAudienceChart(state.audienceValues, active);
+      }
       playEffect("fifty", { volume: .92, resumeBackground: true, onEnded: () => {
         if (jokerToken !== state.jokerToken) return;
         state.jokerToken += 1;
@@ -560,11 +594,12 @@
     let correctShare = correctIsActive ? profiles[tier][state.questionIndex % profiles[tier].length] : 0;
     if (active.length === 2 && correctIsActive) correctShare = tier === 1 ? 91 : tier === 2 ? 72 : 57;
     if (active.length === 1 && correctIsActive) correctShare = 100;
+    if (state.phoneSuggestion === correct && correctIsActive && active.length > 1) correctShare = Math.min(97, correctShare + (tier === 1 ? 3 : 5));
     const values = [0, 0, 0, 0];
     values[correct] = correctShare;
     const wrong = active.filter((index) => index !== correct);
     const remainder = 100 - correctShare;
-    const weights = wrong.map((index, position) => 2 + ((state.questionIndex + index * 3 + position) % 5));
+    const weights = wrong.map((index, position) => 2 + ((state.questionIndex + index * 3 + position) % 5) + (state.phoneSuggestion === index ? 5 : 0));
     const weightTotal = weights.reduce((sum, value) => sum + value, 0) || 1;
     let assigned = 0;
     wrong.forEach((index, position) => {
@@ -575,12 +610,18 @@
     return values;
   }
 
+  function renderAudienceChart(values, activeIndexes, pending = false) {
+    const chart = $("#kqmAudience");
+    chart.classList.toggle("is-pending", pending);
+    chart.innerHTML = values.map((value, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i style="height:${pending ? 5 : value}%"></i><b>${activeIndexes.includes(index) ? pending ? "…" : `${value}%` : "0%"}</b><span>${LETTERS[index]}</span></div>`).join("");
+    chart.hidden = false;
+  }
+
   function useAudience() {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.audience || game.dataset.screen !== "question") return;
-    const activeIndexes = $$(".kqm-answer", $("#kqmAnswers"))
-      .map((button) => Number(button.dataset.answer))
-      .filter((index) => !$(`.kqm-answer[data-answer="${index}"]`)?.classList.contains("is-removed"));
+    const activeIndexes = activeAnswerIndexes();
     const values = audiencePercentages(QUESTIONS[state.questionIndex].correct, activeIndexes);
+    state.audienceValues = values;
     state.used.audience = true;
     state.jokerBusy = true;
     state.locked = true;
@@ -594,10 +635,7 @@
       if (resultsShown || jokerToken !== state.jokerToken) return;
       resultsShown = true;
       hideJokerOverlay();
-      const chart = $("#kqmAudience");
-      chart.classList.remove("is-pending");
-      chart.innerHTML = values.map((value, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i style="height:${value}%"></i><b>${value}%</b><span>${LETTERS[index]}</span></div>`).join("");
-      chart.hidden = false;
+      renderAudienceChart(values, activeIndexes);
       setMood("neutral", "Le public a voté. À toi de lire le plateau.");
     };
     const finishAudience = () => {
@@ -621,19 +659,57 @@
     later(() => {
       if (jokerToken !== state.jokerToken) return;
       hideJokerOverlay();
-      const chart = $("#kqmAudience");
-      chart.classList.add("is-pending");
-      chart.innerHTML = LETTERS.map((letter, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i></i><b>${activeIndexes.includes(index) ? "…" : "0%"}</b><span>${letter}</span></div>`).join("");
-      chart.hidden = false;
+      renderAudienceChart([0, 0, 0, 0], activeIndexes, true);
     }, 5000);
+  }
+
+  function choosePhoneSuggestion(item, activeIndexes) {
+    const tier = questionTier();
+    const baseAccuracy = { 1: 1, 2: .82, 3: .58 }[tier];
+    const reducedBonus = activeIndexes.length === 2 ? (tier === 2 ? .11 : tier === 3 ? .14 : 0) : 0;
+    const publicTop = state.audienceValues
+      ? activeIndexes.reduce((best, index) => state.audienceValues[index] > state.audienceValues[best] ? index : best, activeIndexes[0])
+      : null;
+    const publicBonus = publicTop === item.correct ? .04 : publicTop === null ? 0 : -.03;
+    const accuracy = Math.max(.35, Math.min(1, baseAccuracy + reducedBonus + publicBonus));
+    if (activeIndexes.includes(item.correct) && Math.random() < accuracy) return { index: item.correct, confidence: accuracy };
+    const wrong = activeIndexes.filter((index) => index !== item.correct);
+    if (!wrong.length) return { index: item.correct, confidence: 1 };
+    if (state.audienceValues) {
+      const weightedWrong = [...wrong].sort((left, right) => state.audienceValues[right] - state.audienceValues[left]);
+      return { index: weightedWrong[0], confidence: accuracy };
+    }
+    return { index: wrong[Math.floor(Math.random() * wrong.length)], confidence: accuracy };
+  }
+
+  function phoneAnswerLine(item, suggestion, confidence) {
+    const confidentLines = [
+      `Pour moi, c'est ${LETTERS[suggestion]}. Je le sens vraiment bien.`,
+      `J'ai déjà vu passer ça : je partirais sur ${LETTERS[suggestion]}.`,
+      `Sans trop hésiter, je verrouillerais ${LETTERS[suggestion]}.`,
+      `La réponse ${LETTERS[suggestion]} me paraît vraiment solide.`,
+      `Je joue ma réputation dans la kommu sur ${LETTERS[suggestion]}.`,
+    ];
+    const uncertainLines = [
+      `J'hésite franchement, mais mon instinct me pousse vers ${LETTERS[suggestion]}.`,
+      `C'est très chaud… je tenterais ${LETTERS[suggestion]}.`,
+      `Je n'ai pas la certitude, mais je dirais ${LETTERS[suggestion]}.`,
+      `Ne m'en veux pas si ça tourne mal : je pars sur ${LETTERS[suggestion]}.`,
+      `Après réflexion, je choisirais quand même ${LETTERS[suggestion]}.`,
+    ];
+    const pool = confidence >= .75 ? confidentLines : uncertainLines;
+    const line = pool[Math.floor(Math.random() * pool.length)];
+    return `${line} (${item.answers[suggestion]})`;
   }
 
   function usePhone() {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.phone || game.dataset.screen !== "question") return;
     const item = QUESTIONS[state.questionIndex];
-    const alternatives = [0, 1, 2, 3].filter((index) => index !== item.correct);
-    const suggestion = Math.random() < .74 ? item.correct : alternatives[Math.floor(Math.random() * alternatives.length)];
+    const activeIndexes = activeAnswerIndexes();
+    const phoneChoice = choosePhoneSuggestion(item, activeIndexes);
+    const suggestion = phoneChoice.index;
     const member = PHONE_MEMBERS[Math.floor(Math.random() * PHONE_MEMBERS.length)];
+    state.phoneSuggestion = suggestion;
     state.used.phone = true;
     state.jokerBusy = true;
     state.locked = true;
@@ -652,7 +728,7 @@
       stopCue();
       hideJokerOverlay();
       const hint = $("#kqmFriendHint");
-      hint.innerHTML = `<img src="${member.image}" alt="" /><small>${member.name.toUpperCase()} AU TÉLÉPHONE</small><strong>« Je dirais ${LETTERS[suggestion]}… mais ne me cite pas si c'est faux. »</strong>`;
+      hint.innerHTML = `<img src="${member.image}" alt="" /><small>${member.name.toUpperCase()} AU TÉLÉPHONE</small><strong>« ${phoneAnswerLine(item, suggestion, phoneChoice.confidence)} »</strong>`;
       hint.hidden = false;
       state.jokerBusy = false;
       state.locked = false;
@@ -677,6 +753,7 @@
   async function exitImmersive() {
     clearTimers();
     stopAllAudio();
+    hideSoundPrompt();
     state.jokerToken += 1;
     state.jokerBusy = false;
     hideJokerOverlay();
@@ -720,25 +797,28 @@
   }
 
   function beginIntro(withSound) {
+    hideSoundPrompt();
+    state.experienceOpen = true;
     setSoundEnabled(withSound);
     chooseIntroTheme();
+    enterImmersive();
     showScreen("intro");
     attemptIntroPlayback();
   }
 
   function launchExperience() {
-    if (!canPlay() || state.experienceOpen) return;
-    state.experienceOpen = true;
+    if (!canPlay() || state.experienceOpen || state.soundPromptOpen) return;
     clearTimers();
     stopAllAudio();
-    enterImmersive();
-    showScreen("audio");
-    $("#kqmQuestionCounter").textContent = "SON";
-    setMood("neutral", "Choisis ton niveau d'immersion avant d'entrer sur le plateau.");
+    showSoundPrompt();
   }
 
   function startGame() {
     if (!canPlay()) return;
+    if (!state.experienceOpen) {
+      launchExperience();
+      return;
+    }
     clearTimers();
     stopAllAudio();
     QUESTIONS = createSessionQuestions();
@@ -804,6 +884,7 @@
   $("#kqmAbandonConfirm").addEventListener("click", confirmAbandon);
   $("#kqmSoundOn").addEventListener("click", () => beginIntro(true));
   $("#kqmSoundOff").addEventListener("click", () => beginIntro(false));
+  $("#kqmSoundPromptClose").addEventListener("click", hideSoundPrompt);
   $("#kqmSoundToggle").addEventListener("click", () => setSoundEnabled(!state.soundEnabled));
   $("#kqmExit").addEventListener("click", () => {
     exitImmersive().then(() => document.querySelector('[data-app-view="home"]')?.click());
@@ -824,6 +905,7 @@
     const view = event.detail?.view;
     if (view === "kafmillion") launchExperience();
     else if (game.classList.contains("is-immersive")) exitImmersive();
+    else hideSoundPrompt();
   });
   document.addEventListener("fullscreenchange", () => {
     if (!document.fullscreenElement && game.classList.contains("is-immersive") && game.dataset.screen === "question") game.classList.add("is-browser-fullscreen-exited");
