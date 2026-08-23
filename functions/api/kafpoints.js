@@ -7,6 +7,10 @@ function dailyKafmusicKey(trackId) {
   return `${kafDay()}:${String(trackId || "").trim().slice(0, 150)}`;
 }
 
+const KAFMILLION_TESTERS = new Set(["luigi", "louisdegigi"]);
+const KAFMILLION_GAINS = new Set([1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 1000]);
+const normalizeIdentity = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+
 export async function onRequestGet({ request, env }) {
   if (!env.IMMIGRE_DB) return json({ error: "Base communautaire indisponible." }, 503);
   const user = await authenticatedCommunityUser(request, env);
@@ -42,6 +46,13 @@ export async function onRequestPost({ request, env }) {
     else if (body.action === "equip-item") result = await equipKafItem(env.IMMIGRE_DB, user.id, String(body.itemId || ""));
     else if (body.action === "claim-weekly-challenge") result = await claimWeeklyChallenge(env.IMMIGRE_DB, user.id, String(body.challengeId || ""));
     else if (body.action === "claim-weekly-bonus") result = await claimWeeklyBonus(env.IMMIGRE_DB, user.id);
+    else if (body.action === "claim-kafmillion-result") {
+      if (!KAFMILLION_TESTERS.has(normalizeIdentity(user.username))) return json({ error: "La bêta Kafmillion est privée." }, 403);
+      const gain = Math.trunc(Number(body.gain));
+      const runId = String(body.runId || "").trim();
+      if (!KAFMILLION_GAINS.has(gain) || !/^[a-z0-9-]{16,80}$/i.test(runId)) return json({ error: "Résultat Kafmillion invalide." }, 400);
+      result = await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "kafmillion-game", referenceKey: runId, points: gain, label: `Qui veut gagner des Kafpoints : ${gain} KP` });
+    }
     else return json({ error: "Action Kafpoints inconnue." }, 400);
     return json({ ok: true, result, ...(await kafpointsDashboard(env.IMMIGRE_DB, user.id)) });
   } catch (error) { return json({ error: error?.message || "Action Kafpoints impossible." }, 400); }

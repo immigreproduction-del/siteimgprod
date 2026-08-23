@@ -71,6 +71,7 @@ const scoreboard = (await loadModule("functions/api/scoreboard.js")).namespace;
 const cloudinary = (await loadModule("functions/api/cloudinary-signature.js")).namespace;
 const cloudinaryConfig = (await loadModule("functions/api/cloudinary-config.js")).namespace;
 const community = (await loadModule("functions/api/community.js")).namespace;
+const kafpoints = (await loadModule("functions/api/kafpoints.js")).namespace;
 const push = (await loadModule("functions/api/push.js")).namespace;
 const calendarReminders = (await loadModule("functions/api/calendar-reminders.js")).namespace;
 
@@ -116,6 +117,26 @@ response = await scoreboard.onRequestPost({
   env: { PRODUCTS_KV: fakeKv() },
 });
 assert.equal(response.status, 403);
+
+response = await kafpoints.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/kafpoints", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { action: "claim-kafmillion-result", gain: 1000, runId: "test-run-1234567890" },
+  }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-2", username: "Elzen" }) },
+});
+assert.equal(response.status, 403, "Kafmillion rewards must stay private during the beta");
+
+response = await kafpoints.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/kafpoints", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { action: "claim-kafmillion-result", gain: 999999, runId: "test-run-1234567890" },
+  }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-1", username: "Luigi" }) },
+});
+assert.equal(response.status, 400, "Kafmillion must reject gains outside the pyramid");
 
 const cloudEnv = {
   IMMIGRE_DB: fakeDb(),

@@ -258,6 +258,23 @@ body.kqm-announcement-open { overflow: hidden; }
 .kqm-intro-play span { display: grid; width: 72px; height: 72px; place-items: center; border: 2px solid var(--kqm-gold); border-radius: 50%; background: rgba(13,18,49,.82); box-shadow: 0 0 42px rgba(92,233,255,.45); font-size: 1.6rem; }
 .kqm-intro-play strong { font-size: .75rem; letter-spacing: .08em; }
 .kqm-menu-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.kqm-theme-panel { width: min(100%,650px); margin: 14px auto 16px; padding: 12px; border: 1px solid rgba(92,233,255,.25); border-radius: 11px; background: rgba(4,8,28,.68); text-align: left; }
+.kqm-theme-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.kqm-theme-heading small { color: var(--kqm-cyan); font-size: .5rem; font-weight: 950; letter-spacing: .12em; }
+.kqm-theme-heading h3 { margin: 2px 0 0; color: #fff; font-size: .82rem; }
+.kqm-theme-heading button { min-height: 30px; padding: 0 11px; border: 1px solid rgba(255,212,95,.38); border-radius: 999px; background: rgba(41,28,9,.5); color: var(--kqm-gold); font-size: .55rem; font-weight: 900; cursor: pointer; }
+.kqm-theme-panel > p { margin: 8px 0 10px; color: rgba(255,255,255,.58); font-size: .56rem; line-height: 1.4; }
+.kqm-theme-selector { display: flex; flex-wrap: wrap; gap: 6px; }
+.kqm-theme-selector label { position: relative; cursor: pointer; }
+.kqm-theme-selector input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.kqm-theme-selector span { display: block; padding: 7px 9px; border: 1px solid rgba(92,233,255,.2); border-radius: 999px; background: rgba(11,18,59,.76); color: rgba(255,255,255,.72); font-size: .54rem; font-weight: 850; transition: border-color 180ms ease, background 180ms ease, color 180ms ease, transform 180ms ease; }
+.kqm-theme-selector label:hover span { border-color: rgba(92,233,255,.52); transform: translateY(-1px); }
+.kqm-theme-selector input:focus-visible + span { outline: 2px solid var(--kqm-cyan); outline-offset: 2px; }
+.kqm-theme-selector input:checked + span { border-color: var(--kqm-gold); background: linear-gradient(135deg,#624917,#2a2454); color: #fff; box-shadow: 0 0 18px rgba(255,212,95,.18); }
+.kqm-theme-selector input:checked + span::before { content: "✓ "; color: var(--kqm-gold); }
+.kqm-theme-mode { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(92,233,255,.15); }
+.kqm-theme-mode strong { color: var(--kqm-gold); font-size: .58rem; }
+.kqm-theme-mode span { color: rgba(255,255,255,.55); font-size: .52rem; text-align: right; }
 .kqm-play-button { min-width: 190px; min-height: 58px; background: linear-gradient(135deg,#1c3d9a,#17225c 55%,#604611); color: #fff; box-shadow: 0 0 0 3px rgba(25,118,255,.17),0 0 32px rgba(92,233,255,.25),0 14px 32px rgba(0,0,0,.35); animation: kqm-play-pulse 2.2s ease-in-out infinite; }
 .kqm-secondary { min-height: 48px; padding: 0 18px; border: 1px solid rgba(92,233,255,.42); border-radius: 999px; background: rgba(8,15,50,.72); color: #fff; font-size: .7rem; font-weight: 850; }
 .kqm-menu-paliers { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; max-width: 470px; margin: 24px auto 0; }
@@ -316,6 +333,12 @@ body.kqm-announcement-open { overflow: hidden; }
   .kqm-sound-prompt-card > div button { min-height: 74px; }
   .kqm-game[data-screen="menu"] .kqm-stage,.kqm-game[data-screen="finish"] .kqm-stage { min-height: 520px; }
   .kqm-menu-actions { display: grid; }
+  .kqm-theme-panel { margin: 10px auto 12px; padding: 10px; }
+  .kqm-theme-panel > p { display: none; }
+  .kqm-theme-selector { max-height: 92px; overflow-y: auto; scrollbar-width: thin; }
+  .kqm-theme-selector span { padding: 6px 8px; font-size: .5rem; }
+  .kqm-theme-mode { align-items: flex-start; }
+  .kqm-theme-mode span { max-width: 62%; }
   .kqm-play-button { min-width: min(100%,220px); justify-self: center; }
   .kqm-menu-paliers { gap: 4px; margin-top: 16px; }
   .kqm-menu-paliers span { font-size: .48rem; }
@@ -329,6 +352,12 @@ body.kqm-announcement-open { overflow: hidden; }
 @media (max-height: 540px) and (orientation: landscape) {
   .kqm-game[data-screen="menu"] .kqm-stage,.kqm-game[data-screen="finish"] .kqm-stage { min-height: 0; }
   .kqm-menu-paliers { margin-top: 7px; }
+  .kqm-theme-panel { margin: 5px auto 7px; padding: 7px 9px; }
+  .kqm-theme-heading h3 { font-size: .7rem; }
+  .kqm-theme-panel > p { display: none; }
+  .kqm-theme-selector { max-height: 54px; overflow-y: auto; }
+  .kqm-theme-selector span { padding: 4px 7px; }
+  .kqm-theme-mode { margin-top: 5px; padding-top: 5px; }
   .kqm-menu-paliers span { grid-template-columns: auto auto; justify-content: center; align-items: center; }
   .kqm-welcome p { margin-bottom: 8px; }
   .kqm-rules-card { max-height: calc(100dvh - 10px); }

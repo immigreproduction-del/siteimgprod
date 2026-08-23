@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=30" />
     <link rel="stylesheet" href="/social-hub.css?v=32" />
-    <link rel="stylesheet" href="/kafmillion-game.css?v=9" />
+    <link rel="stylesheet" href="/kafmillion-game.css?v=10" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -244,6 +244,12 @@
                   <span class="kqm-eyebrow">LE GRAND JEU DE LA KOMMU</span>
                   <h2>Qui veut gagner<br /><em>des Kafpoints ?</em></h2>
                   <p>15 questions. Trois jokers. Une pyramide qui grimpe jusqu'à 1 000 Kafpoints.</p>
+                  <section class="kqm-theme-panel" aria-labelledby="kqmThemeTitle">
+                    <div class="kqm-theme-heading"><div><small>TYPE DE PARTIE</small><h3 id="kqmThemeTitle">Choisis tes thématiques</h3></div><button id="kqmThemeReset" type="button">Général</button></div>
+                    <p>Aucun thème coché : uniquement les questions générales. Si tu coches un ou plusieurs packs, la partie utilisera seulement ces thématiques.</p>
+                    <div class="kqm-theme-selector" id="kqmThemeSelector"></div>
+                    <div class="kqm-theme-mode" id="kqmThemeMode"><strong>Partie générale</strong><span>Chargement de la banque…</span></div>
+                  </section>
                   <div class="kqm-menu-actions"><button class="kqm-primary kqm-play-button" id="kqmStart" type="button" disabled><span>▶</span> Bientôt disponible</button><button class="kqm-secondary" id="kqmRulesOpen" type="button">Règles du jeu</button></div>
                   <div class="kqm-menu-paliers"><span><i>1</i> Kafdébutant</span><span><i>2</i> Kafconfirmé</span><span><i>3</i> Kaflégende</span></div>
                 </section>
@@ -633,7 +639,7 @@
     <script src="/social-app.js?v=49" defer></script>
     <script src="/social-hub.js?v=38" defer></script>
     <script src="/social-community-suite.js?v=11" defer></script>
-    <script src="/kafmillion-game.js?v=10" defer></script>
+    <script src="/kafmillion-game.js?v=12" defer></script>
     <script src="/kafpoints-client.js?v=5" defer></script>
   </body>
 </html>
