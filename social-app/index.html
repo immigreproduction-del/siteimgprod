@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="/social-app.css?v=30" />
     <link rel="stylesheet" href="/social-hub.css?v=32" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=10" />
-    <link rel="stylesheet" href="/kafmillion-tv.css?v=7" />
+    <link rel="stylesheet" href="/kafmillion-tv.css?v=8" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -248,10 +248,22 @@
                   <h2>Qui veut gagner <em>des Kafpoints ?</em></h2>
                   <p class="kqm-menu-promise"><strong>15 questions</strong><i></i><strong>3 paliers</strong><i></i><strong>1 000 Kafpoints</strong></p>
                   <section class="kqm-theme-panel" id="kqmThemePanel" aria-labelledby="kqmThemeTitle">
-                    <button class="kqm-theme-close" id="kqmThemeClose" type="button" aria-label="Fermer la sélection des émissions">×</button>
-                    <div class="kqm-theme-heading"><div><small>ÉDITION DU SOIR</small><h3 id="kqmThemeTitle">Choisis ton émission</h3></div><div class="kqm-theme-heading-actions"><button id="kqmThemeReset" type="button">Général</button><button id="kqmThemeOpen" type="button" aria-expanded="false" aria-controls="kqmThemeSelector"><span aria-hidden="true">✦</span><strong>Afficher les émissions</strong><small>9 univers</small></button></div></div>
+                    <button class="kqm-theme-close" id="kqmThemeClose" type="button" aria-label="Fermer la sélection des thèmes">×</button>
+                    <div class="kqm-mode-overview">
+                      <button class="kqm-general-choice" id="kqmThemeReset" type="button" aria-pressed="true">
+                        <span class="kqm-mode-badge">JEU PRINCIPAL</span>
+                        <strong>Questions générales</strong>
+                        <small>Le jeu classique : 15 questions de difficulté progressive.</small>
+                        <em>Mode actif</em>
+                      </button>
+                      <div class="kqm-theme-bonus">
+                        <div class="kqm-theme-bonus-copy"><span class="kqm-mode-badge">OPTION BONUS</span><strong>Envie d'une partie spéciale ?</strong><p>Choisis un ou plusieurs thèmes pour remplacer les questions générales par une édition thématique.</p></div>
+                        <button id="kqmThemeOpen" type="button" aria-expanded="false" aria-controls="kqmThemeSelector"><span aria-hidden="true">✦</span><strong>Choisir son thème</strong><small>9 thèmes bonus</small></button>
+                      </div>
+                    </div>
+                    <div class="kqm-theme-dialog-heading"><div><small>ÉDITIONS BONUS</small><h3 id="kqmThemeTitle">Choisir son thème</h3><p>Active un ou plusieurs thèmes. Les questions générales seront alors remplacées pour cette partie.</p></div><button id="kqmThemeGeneral" type="button">Revenir au jeu général</button></div>
                     <div class="kqm-theme-selector" id="kqmThemeSelector"></div>
-                    <div class="kqm-theme-mode" id="kqmThemeMode"><strong>Partie générale</strong><span>Chargement de la banque…</span></div>
+                    <div class="kqm-theme-mode" id="kqmThemeMode"><strong>Jeu principal · Général activé</strong><span>Chargement de la banque…</span></div>
                   </section>
                   <div class="kqm-menu-actions"><button class="kqm-primary kqm-play-button" id="kqmStart" type="button" disabled><span>▶</span> Bientôt disponible</button><button class="kqm-secondary" id="kqmRulesOpen" type="button">Règles du jeu</button></div>
                 </section>
@@ -643,7 +655,7 @@
     <script src="/social-hub.js?v=38" defer></script>
     <script src="/social-community-suite.js?v=11" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=2" defer></script>
-    <script src="/kafmillion-game.js?v=16" defer></script>
+    <script src="/kafmillion-game.js?v=17" defer></script>
     <script src="/kafpoints-client.js?v=5" defer></script>
   </body>
 </html>

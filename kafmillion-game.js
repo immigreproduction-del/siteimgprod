@@ -208,10 +208,20 @@
     const mode = $("#kqmThemeMode");
     const count = themeQuestionCount();
     const countLabel = count === null ? "banque chargée au lancement" : `${count.toLocaleString("fr-FR")} questions`;
+    const hasBonusThemes = state.selectedThemes.size > 0;
+    const generalChoice = $("#kqmThemeReset");
+    const generalState = generalChoice?.querySelector("em");
+    const themeOpenMeta = $("#kqmThemeOpen small");
+    generalChoice?.classList.toggle("is-active", !hasBonusThemes);
+    generalChoice?.setAttribute("aria-pressed", String(!hasBonusThemes));
+    if (generalState) generalState.textContent = hasBonusThemes ? "Réactiver" : "Mode actif";
+    if (themeOpenMeta) themeOpenMeta.textContent = hasBonusThemes
+      ? `${state.selectedThemes.size} thème${state.selectedThemes.size > 1 ? "s" : ""} activé${state.selectedThemes.size > 1 ? "s" : ""}`
+      : "9 thèmes bonus";
     if (mode) {
-      mode.innerHTML = state.selectedThemes.size
-        ? `<strong>Partie thématique</strong><span>${[...state.selectedThemes].join(" · ")} · ${countLabel}</span>`
-        : `<strong>Partie générale</strong><span>${countLabel} · aucun pack thématique inclus</span>`;
+      mode.innerHTML = hasBonusThemes
+        ? `<strong>Mode bonus activé</strong><span>${[...state.selectedThemes].join(" · ")} · ${countLabel}</span>`
+        : `<strong>Jeu principal · Général activé</strong><span>${countLabel} · questions générales uniquement</span>`;
     }
   }
   const later = (callback, delay) => {
@@ -1225,6 +1235,12 @@
     state.selectedThemes.clear();
     saveSelectedThemes();
     renderThemeSelector();
+  });
+  $("#kqmThemeGeneral").addEventListener("click", () => {
+    state.selectedThemes.clear();
+    saveSelectedThemes();
+    renderThemeSelector();
+    closeThemePicker();
   });
   $("#kqmThemeOpen").addEventListener("click", openThemePicker);
   $("#kqmThemeClose").addEventListener("click", () => closeThemePicker());
