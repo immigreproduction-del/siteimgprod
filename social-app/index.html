@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="/social-app.css?v=30" />
     <link rel="stylesheet" href="/social-hub.css?v=32" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=10" />
-    <link rel="stylesheet" href="/kafmillion-tv.css?v=5" />
+    <link rel="stylesheet" href="/kafmillion-tv.css?v=6" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -247,8 +247,9 @@
                   <span class="kqm-eyebrow">LE GRAND JEU DE LA KOMMU</span>
                   <h2>Qui veut gagner <em>des Kafpoints ?</em></h2>
                   <p class="kqm-menu-promise"><strong>15 questions</strong><i></i><strong>3 paliers</strong><i></i><strong>1 000 Kafpoints</strong></p>
-                  <section class="kqm-theme-panel" aria-labelledby="kqmThemeTitle">
-                    <div class="kqm-theme-heading"><div><small>ÉDITION DU SOIR</small><h3 id="kqmThemeTitle">Choisis ton émission</h3></div><button id="kqmThemeReset" type="button">Général</button></div>
+                  <section class="kqm-theme-panel" id="kqmThemePanel" aria-labelledby="kqmThemeTitle">
+                    <button class="kqm-theme-close" id="kqmThemeClose" type="button" aria-label="Fermer la sélection des émissions">×</button>
+                    <div class="kqm-theme-heading"><div><small>ÉDITION DU SOIR</small><h3 id="kqmThemeTitle">Choisis ton émission</h3></div><div class="kqm-theme-heading-actions"><button id="kqmThemeReset" type="button">Général</button><button id="kqmThemeOpen" type="button" aria-expanded="false" aria-controls="kqmThemeSelector">Afficher les émissions</button></div></div>
                     <div class="kqm-theme-selector" id="kqmThemeSelector"></div>
                     <div class="kqm-theme-mode" id="kqmThemeMode"><strong>Partie générale</strong><span>Chargement de la banque…</span></div>
                   </section>
@@ -270,7 +271,7 @@
             <footer class="kqm-controls"><div class="kqm-lifelines" aria-label="Jokers"><button id="kqmFifty" type="button" aria-label="Utiliser le joker 50:50"><span>50:50</span><small>Moitié-moitié</small></button><button id="kqmPhone" type="button" aria-label="Appeler un ami"><span>☎</span><small>Appel à un ami</small></button><button id="kqmAudienceButton" type="button" aria-label="Demander le vote du public"><span>▥</span><small>Vote du public</small></button></div><button class="kqm-quit" id="kqmQuit" type="button"><small>Quitter avec mes gains</small><strong id="kqmQuitGain">0 Kafpoint</strong></button></footer>
             <section class="kqm-joker-sequence" id="kqmJokerSequence" hidden aria-live="polite"><div><small id="kqmJokerSequenceKicker">JOKER</small><img id="kqmJokerSequenceImage" src="" alt="" hidden /><h2 id="kqmJokerSequenceMessage">La kommu entre en scène…</h2><span aria-hidden="true"></span></div></section>
             <section class="kqm-answer-confirmation" id="kqmAnswerConfirmation" hidden role="dialog" aria-modal="true" aria-labelledby="kqmAnswerConfirmationTitle"><div><img class="kqm-last-choice-portrait" src="/assets/games/kafmillion-media/derniere-kafouille.png" alt="La kommu attend votre dernière kafouille" /><small>MOMENT DÉCISIF</small><h2 id="kqmAnswerConfirmationTitle">C'est votre dernière kafouille ?</h2><p id="kqmAnswerConfirmationChoice">Réponse A</p><div><button class="kqm-secondary" id="kqmAnswerChange" type="button">Changer de réponse</button><button class="kqm-primary" id="kqmAnswerConfirm" type="button">Dernière kafouille</button></div></div></section>
-            <section class="kqm-answer-confirmation kqm-abandon-confirmation" id="kqmAbandonConfirmation" hidden role="dialog" aria-modal="true" aria-labelledby="kqmAbandonTitle"><div><small>ARRÊTER LA PARTIE</small><h2 id="kqmAbandonTitle">Tu souhaites vraiment t'arrêter ici ?</h2><p>Tu repartiras avec <strong id="kqmAbandonGain">0 Kafpoint</strong>.</p><div><button class="kqm-secondary" id="kqmAbandonCancel" type="button">Je continue</button><button class="kqm-primary" id="kqmAbandonConfirm" type="button">Je m'arrête</button></div></div></section>
+            <section class="kqm-answer-confirmation kqm-abandon-confirmation" id="kqmAbandonConfirmation" hidden role="dialog" aria-modal="true" aria-labelledby="kqmAbandonTitle"><div><img class="kqm-last-choice-portrait" src="/assets/games/kafmillion-media/derniere-kafouille.png" alt="La kommu attend votre dernière kafouille" /><small>MOMENT DÉCISIF</small><h2 id="kqmAbandonTitle">C'est votre dernière kafouille ?</h2><p>Abandonner et repartir avec <strong id="kqmAbandonGain">0 Kafpoint</strong>.</p><div><button class="kqm-secondary" id="kqmAbandonCancel" type="button">Je reste sur le plateau</button><button class="kqm-primary" id="kqmAbandonConfirm" type="button">Dernière kafouille : j'abandonne</button></div></div></section>
             <section class="kqm-milestone" id="kqmMilestone" hidden aria-live="assertive"><div><img src="/assets/games/kafmillion-logo.jpg" alt="" /><small>PALIER ATTEINT</small><strong id="kqmMilestoneGain">20 KP</strong><span id="kqmMilestoneName">KAFDÉBUTANT</span><p>Ces Kafpoints sont maintenant garantis.</p></div></section>
             <section class="kqm-final-intro" id="kqmFinalIntro" hidden aria-live="assertive"><div><img src="/assets/games/kafmillion-logo.jpg" alt="" /><small>QUESTION FINALE</small><h2>Nous y sommes.</h2><p>Une seule question te sépare maintenant des</p><strong>1 000 KAFPOINTS</strong></div></section>
             <section class="kqm-rules" id="kqmRules" hidden role="dialog" aria-modal="true" aria-labelledby="kqmRulesTitle">
@@ -642,7 +643,7 @@
     <script src="/social-hub.js?v=38" defer></script>
     <script src="/social-community-suite.js?v=11" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=2" defer></script>
-    <script src="/kafmillion-game.js?v=14" defer></script>
+    <script src="/kafmillion-game.js?v=15" defer></script>
     <script src="/kafpoints-client.js?v=5" defer></script>
   </body>
 </html>

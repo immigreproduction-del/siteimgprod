@@ -537,6 +537,59 @@ body.kqm-immersive { background: #000; }
   .kqm-answer-confirmation h2 { font-size: 1.45rem; }
 }
 
+/* The programme list opens on its own stage so the play controls stay visible. */
+.kqm-theme-close { display: none; }
+.kqm-theme-heading-actions { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.kqm-theme-heading-actions #kqmThemeOpen { border: 1px solid rgba(150, 199, 255, .5); background: linear-gradient(180deg, rgba(28, 64, 145, .82), rgba(5, 15, 48, .94)); color: #fff; }
+.kqm-theme-panel:not(.is-open) { width: min(82vw, 1320px) !important; padding: clamp(12px, 1.35dvh, 19px) clamp(18px, 1.5vw, 32px); border-top: 1px solid rgba(143, 190, 255, .26); border-bottom: 1px solid rgba(245, 200, 91, .22); background: linear-gradient(90deg, transparent, rgba(7, 15, 47, .74) 12% 88%, transparent); }
+.kqm-theme-panel:not(.is-open) .kqm-theme-selector { display: none !important; }
+.kqm-theme-panel:not(.is-open) .kqm-theme-heading { margin: 0 0 8px !important; }
+.kqm-theme-panel:not(.is-open) .kqm-theme-mode { margin-top: 0 !important; }
+.kqm-theme-panel.is-open { position: fixed; z-index: 60; inset: 0; display: grid !important; grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch !important; width: 100vw !important; max-width: none !important; height: 100dvh; margin: 0 !important; padding: clamp(26px, 4dvh, 58px) clamp(28px, 5vw, 96px) max(clamp(30px, 4dvh, 58px), env(safe-area-inset-bottom)); overflow: auto; border: 0; background: radial-gradient(circle at 50% 18%, rgba(45, 96, 212, .44), transparent 35%), radial-gradient(circle at 50% 100%, rgba(91, 36, 153, .34), transparent 42%), #020511; text-align: center; animation: kqm-theme-dialog-in .35s var(--kqm-ease) both; }
+.kqm-theme-panel.is-open::before { position: absolute; inset: 0; content: ""; pointer-events: none; background: repeating-radial-gradient(ellipse at 50% 60%, transparent 0 62px, rgba(109, 160, 244, .09) 63px 64px, transparent 65px 108px); mask-image: linear-gradient(to bottom, transparent, #000 30% 82%, transparent); }
+.kqm-theme-panel.is-open > * { position: relative; z-index: 1; }
+.kqm-theme-panel.is-open .kqm-theme-close { position: fixed; z-index: 3; top: max(16px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid rgba(171, 210, 255, .5); border-radius: 50%; background: rgba(4, 11, 38, .9); color: #fff; font-size: 1.65rem; }
+.kqm-theme-panel.is-open .kqm-theme-heading { align-items: center !important; justify-content: center !important; width: min(92vw, 1500px); margin: 0 auto clamp(18px, 2.5dvh, 30px) !important; }
+.kqm-theme-panel.is-open .kqm-theme-heading h3 { font-size: clamp(1.8rem, 3vw, 4rem) !important; }
+.kqm-theme-panel.is-open .kqm-theme-heading small { font-size: clamp(.72rem, .75vw, 1rem) !important; }
+.kqm-theme-panel.is-open #kqmThemeOpen { display: none; }
+.kqm-theme-panel.is-open .kqm-theme-selector { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; align-content: center; width: min(92vw, 1580px); max-width: none !important; max-height: none !important; margin: auto; gap: clamp(14px, 1.5vw, 26px) !important; padding: 8px !important; overflow: visible !important; }
+.kqm-theme-panel.is-open .kqm-theme-selector label { min-width: 0; }
+.kqm-theme-panel.is-open .kqm-theme-selector span { width: 100% !important; min-width: 0 !important; min-height: clamp(92px, 11dvh, 142px) !important; padding: 18px 24px !important; font-size: clamp(1rem, 1.15vw, 1.55rem) !important; line-height: 1.25; }
+.kqm-theme-panel.is-open .kqm-theme-mode { align-self: end; margin-top: clamp(18px, 2.5dvh, 32px) !important; }
+.kqm-theme-panel.is-open .kqm-theme-mode strong { font-size: clamp(.78rem, .82vw, 1.12rem) !important; }
+.kqm-theme-panel.is-open .kqm-theme-mode span { font-size: clamp(.7rem, .74vw, 1rem) !important; }
+.kqm-abandon-confirmation button { max-width: min(90vw, 430px); padding: 12px 24px; white-space: normal; line-height: 1.25; }
+
+@media (max-width: 720px) {
+  .kqm-theme-panel:not(.is-open) { width: 100% !important; padding: 12px 10px; }
+  .kqm-theme-panel:not(.is-open) .kqm-theme-heading { align-items: center; text-align: left; }
+  .kqm-theme-heading-actions { flex: 0 0 auto; gap: 6px; }
+  .kqm-theme-heading-actions button { min-height: 40px !important; padding: 0 9px !important; font-size: .52rem !important; }
+  .kqm-theme-panel.is-open { padding: max(64px, calc(env(safe-area-inset-top) + 54px)) 12px max(20px, env(safe-area-inset-bottom)); }
+  .kqm-theme-panel.is-open .kqm-theme-heading { display: grid; justify-items: center; gap: 12px; text-align: center; }
+  .kqm-theme-panel.is-open .kqm-theme-heading h3 { font-size: clamp(1.65rem, 8vw, 2.5rem) !important; }
+  .kqm-theme-panel.is-open .kqm-theme-selector { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  .kqm-theme-panel.is-open .kqm-theme-selector span { min-height: 76px !important; padding: 10px 12px !important; font-size: clamp(.68rem, 3.2vw, .86rem) !important; }
+  .kqm-abandon-confirmation > div > div { display: grid; width: min(94vw, 430px); }
+  .kqm-abandon-confirmation button { width: 100%; max-width: none; min-height: 54px; }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .kqm-theme-panel:not(.is-open) { width: min(88vw, 860px) !important; padding: 6px 14px; }
+  .kqm-theme-panel:not(.is-open) .kqm-theme-heading { margin-bottom: 3px !important; }
+  .kqm-theme-panel.is-open { padding: 12px 68px 14px; }
+  .kqm-theme-panel.is-open .kqm-theme-close { top: 9px; right: 10px; width: 40px; height: 40px; }
+  .kqm-theme-panel.is-open .kqm-theme-heading { margin-bottom: 7px !important; }
+  .kqm-theme-panel.is-open .kqm-theme-heading h3 { font-size: clamp(1.15rem, 5dvh, 1.7rem) !important; }
+  .kqm-theme-panel.is-open .kqm-theme-heading small { display: none; }
+  .kqm-theme-panel.is-open .kqm-theme-selector { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 7px !important; }
+  .kqm-theme-panel.is-open .kqm-theme-selector span { min-height: clamp(42px, 12dvh, 64px) !important; padding: 6px 10px !important; font-size: clamp(.55rem, 1.8vw, .74rem) !important; }
+  .kqm-theme-panel.is-open .kqm-theme-mode { margin-top: 7px !important; }
+}
+
+@keyframes kqm-theme-dialog-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .kqm-beam,
   .kqm-menu-emblem::before,

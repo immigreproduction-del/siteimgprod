@@ -989,6 +989,26 @@
   function openRules() { $("#kqmRules").hidden = false; }
   function closeRules() { $("#kqmRules").hidden = true; }
 
+  function openThemePicker() {
+    const panel = $("#kqmThemePanel");
+    if (!panel) return;
+    panel.classList.add("is-open");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    $("#kqmThemeOpen")?.setAttribute("aria-expanded", "true");
+    requestAnimationFrame(() => $("#kqmThemeClose")?.focus());
+  }
+
+  function closeThemePicker(restoreFocus = true) {
+    const panel = $("#kqmThemePanel");
+    if (!panel?.classList.contains("is-open")) return;
+    panel.classList.remove("is-open");
+    panel.removeAttribute("role");
+    panel.removeAttribute("aria-modal");
+    $("#kqmThemeOpen")?.setAttribute("aria-expanded", "false");
+    if (restoreFocus) $("#kqmThemeOpen")?.focus();
+  }
+
   async function enterImmersive() {
     if (!canPlay() || game.classList.contains("is-immersive")) return;
     window.ImmigreHub?.pause?.();
@@ -1098,6 +1118,7 @@
       state.startingGame = false;
       return;
     }
+    closeThemePicker(false);
     clearTimers();
     stopAllAudio();
     QUESTIONS = createSessionQuestions();
@@ -1121,6 +1142,7 @@
   }
 
   function resetToMenu() {
+    closeThemePicker(false);
     clearTimers();
     stopAllAudio();
     state.jokerToken += 1;
@@ -1191,6 +1213,8 @@
     saveSelectedThemes();
     renderThemeSelector();
   });
+  $("#kqmThemeOpen").addEventListener("click", openThemePicker);
+  $("#kqmThemeClose").addEventListener("click", () => closeThemePicker());
   $("#kqmSoundPromptClose").addEventListener("click", hideSoundPrompt);
   $("#kqmSoundToggle").addEventListener("click", () => setSoundEnabled(!state.soundEnabled));
   $("#kqmExit").addEventListener("click", () => {
@@ -1200,6 +1224,12 @@
   $("#kqmRulesClose").addEventListener("click", closeRules);
   $("#kqmRulesDone").addEventListener("click", closeRules);
   $("#kqmRulesBackdrop").addEventListener("click", closeRules);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && $("#kqmThemePanel")?.classList.contains("is-open")) {
+      event.preventDefault();
+      closeThemePicker();
+    }
+  });
   $("#kqmIntroVideo").addEventListener("ended", showMenu);
   $("#kqmIntroVideo").addEventListener("error", showMenu);
   $("#kqmIntroSkip").addEventListener("click", showMenu);
