@@ -48,24 +48,10 @@
     { name: "Stephane (FRC)", image: "/assets/games/kafmillion-callers/stephane-frc.png" }
   ];
   const LETTERS = ["A", "B", "C", "D"];
-  const FALLBACK_QUESTIONS = [
-    { difficulty: "Question d'échauffement", question: "Combien de lettres contient le mot « Kaf » ?", answers: ["2", "3", "4", "Ça dépend du café"], correct: 1 },
-    { difficulty: "Question facile", question: "Quelle planète est surnommée la planète rouge ?", answers: ["Mars", "Vénus", "Jupiter", "Al Marj"], correct: 0 },
-    { difficulty: "Question facile", question: "Dans un stream, que signifie généralement « AFK » ?", answers: ["À fond Kaf", "Absent du clavier", "Audio fortement compressé", "Aucune faute connue"], correct: 1 },
-    { difficulty: "Question raisonnable", question: "Quel océan sépare principalement l'Europe de l'Amérique ?", answers: ["Pacifique", "Indien", "Atlantique", "La Manche"], correct: 2 },
-    { difficulty: "Premier palier", question: "Si un titre dure 3 min 20 s, combien dure-t-il en secondes ?", answers: ["180", "190", "200", "220"], correct: 2 },
-    { difficulty: "Question raisonnable", question: "Qui a écrit Les Misérables ?", answers: ["Victor Hugo", "Émile Zola", "Molière", "Kavinsky"], correct: 0 },
-    { difficulty: "Question kommu", question: "Quel bouton relance normalement une lecture mise en pause ?", answers: ["Lecture", "Supprimer", "Panier", "Mentions légales"], correct: 0 },
-    { difficulty: "Ça commence à chauffer", question: "Quelle est la capitale de l'Australie ?", answers: ["Sydney", "Melbourne", "Canberra", "Perth"], correct: 2 },
-    { difficulty: "Question difficile", question: "Combien de mois possèdent au moins 28 jours ?", answers: ["1", "2", "6", "12"], correct: 3 },
-    { difficulty: "Deuxième palier", question: "Quel élément chimique porte le symbole Fe ?", answers: ["Fluor", "Fer", "Francium", "Fermium"], correct: 1 },
-    { difficulty: "Troisième palier", question: "En informatique, combien de bits composent généralement un octet ?", answers: ["4", "8", "10", "16"], correct: 1 },
-    { difficulty: "Question très difficile", question: "Quel traité signé en 1957 institue la CEE ?", answers: ["Traité de Rome", "Traité de Paris", "Traité de Lisbonne", "Traité de Kaf"], correct: 0 },
-    { difficulty: "Question très difficile", question: "Quel physicien a formulé le principe d'incertitude ?", answers: ["Bohr", "Heisenberg", "Feynman", "Dirac"], correct: 1 },
-    { difficulty: "Question kaflégendaire", question: "Dans quelle couche de l'atmosphère se trouve principalement la couche d'ozone ?", answers: ["Troposphère", "Stratosphère", "Mésosphère", "Thermosphère"], correct: 1 },
-    { difficulty: "Question finale", question: "Quelle proposition garantit à coup sûr de gagner 1 000 Kafpoints ici ?", answers: ["Répondre au hasard", "Faire confiance au faux public", "Attendre le GO officiel", "Appeler un ami indisponible"], correct: 2 }
-  ];
-  let QUESTIONS = [...FALLBACK_QUESTIONS];
+  const QUESTION_BANK_URL = "/assets/data/kafmillion-questions-fr.json?v=1";
+  let questionBank = null;
+  let questionBankPromise = null;
+  let QUESTIONS = [];
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -124,27 +110,38 @@
     }
     return copy;
   };
-  const pickTierQuestions = (items, count) => {
-    const categories = new Map();
-    items.forEach((item) => {
-      const category = item.category || "autre";
-      if (!categories.has(category)) categories.set(category, []);
-      categories.get(category).push(item);
-    });
-    const selected = [];
-    shuffle([...categories.values()]).forEach((group) => {
-      if (selected.length < count && group.length) selected.push(shuffle(group)[0]);
-    });
-    if (selected.length < count) {
-      const used = new Set(selected.map((item) => item.question));
-      selected.push(...shuffle(items.filter((item) => !used.has(item.question))).slice(0, count - selected.length));
-    }
-    return shuffle(selected).slice(0, count);
+  const validateQuestionBank = (bank) => {
+    if (!bank || bank.total !== 6385 || !bank.levels) return false;
+    return Array.from({ length: 15 }, (_, level) => bank.levels[level]).every((items) => Array.isArray(items) && items.length > 0);
   };
+
+  const loadQuestionBank = () => {
+    if (validateQuestionBank(questionBank)) return Promise.resolve(questionBank);
+    if (questionBankPromise) return questionBankPromise;
+    questionBankPromise = fetch(QUESTION_BANK_URL, {
+      credentials: "same-origin",
+      cache: "force-cache",
+      headers: { Accept: "application/json" },
+    }).then((response) => {
+      if (!response.ok) throw new Error(`Banque indisponible (${response.status})`);
+      return response.json();
+    }).then((bank) => {
+      if (!validateQuestionBank(bank)) throw new Error("Banque française invalide ou incomplète");
+      questionBank = bank;
+      return bank;
+    }).catch((error) => {
+      questionBankPromise = null;
+      throw error;
+    });
+    return questionBankPromise;
+  };
+
   const createSessionQuestions = () => {
-    const bank = globalThis.ImmigreKafmillionQuestionBank?.tiers;
-    if (!bank || ![1, 2, 3].every((tier) => Array.isArray(bank[tier]) && bank[tier].length >= 5)) return [...FALLBACK_QUESTIONS];
-    return [1, 2, 3].flatMap((tier) => pickTierQuestions(bank[tier], 5));
+    if (!validateQuestionBank(questionBank)) return [];
+    return Array.from({ length: 15 }, (_, level) => {
+      const pool = questionBank.levels[level];
+      return pool[Math.floor(Math.random() * pool.length)];
+    });
   };
   const later = (callback, delay) => {
     const timer = window.setTimeout(() => { state.timers.delete(timer); callback(); }, delay);
@@ -546,9 +543,13 @@
 
   function useFifty() {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.fifty || game.dataset.screen !== "question") return;
-    const correct = QUESTIONS[state.questionIndex].correct;
+    const item = QUESTIONS[state.questionIndex];
+    const correct = item.correct;
     const wrong = activeAnswerIndexes().filter((index) => index !== correct);
-    const protectedSuggestion = wrong.includes(state.phoneSuggestion) ? state.phoneSuggestion : null;
+    const configuredWrong = wrong.includes(item.fiftyWrong) ? item.fiftyWrong : null;
+    const protectedSuggestion = wrong.includes(state.phoneSuggestion)
+      ? state.phoneSuggestion
+      : configuredWrong;
     const removableFirst = shuffle(wrong.filter((index) => index !== protectedSuggestion));
     const fallback = protectedSuggestion === null ? [] : [protectedSuggestion];
     const removed = [...removableFirst, ...fallback].slice(0, Math.min(2, wrong.length));
@@ -806,22 +807,40 @@
     attemptIntroPlayback();
   }
 
-  function launchExperience() {
+  async function launchExperience() {
     if (!canPlay() || state.experienceOpen || state.soundPromptOpen) return;
     clearTimers();
     stopAllAudio();
+    try {
+      await loadQuestionBank();
+    } catch (error) {
+      console.error("Chargement de la banque Kafmillion impossible", error);
+      setMood("wrong", "Impossible de charger les questions françaises. Vérifie ta connexion et réessaie.");
+      return;
+    }
     showSoundPrompt();
   }
 
-  function startGame() {
+  async function startGame() {
     if (!canPlay()) return;
     if (!state.experienceOpen) {
-      launchExperience();
+      await launchExperience();
+      return;
+    }
+    try {
+      await loadQuestionBank();
+    } catch (error) {
+      console.error("Chargement de la banque Kafmillion impossible", error);
+      setMood("wrong", "La banque française n'a pas pu être chargée.");
       return;
     }
     clearTimers();
     stopAllAudio();
     QUESTIONS = createSessionQuestions();
+    if (QUESTIONS.length !== 15) {
+      setMood("wrong", "La banque française est incomplète. La partie ne peut pas commencer.");
+      return;
+    }
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
@@ -920,7 +939,7 @@
 
   window.ImmigreKafmillion = {
     get enabled() { return canPlay(); },
-    questions: globalThis.ImmigreKafmillionQuestionBank?.total || QUESTIONS.length,
+    get questions() { return questionBank?.total || 6385; },
     gains: [...GAIN_LADDER]
   };
 })();

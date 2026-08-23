@@ -13,6 +13,7 @@ keystore.properties
 android/app/google-services.json
 .firebase-service-account*.json
 .android-tools/
+.tools/
 android-assets/
 releases/*.apk
 releases/*.aab
