@@ -22,11 +22,20 @@
     transition: "/assets/games/kafmillion-media/transition.mp3",
     audience: "/assets/games/kafmillion-media/vote-public.mp3",
     phone: "/assets/games/kafmillion-media/appel-ami.mp3",
+    fifty: "/assets/games/kafmillion-media/fifty.mp3",
+    abandon: "/assets/games/kafmillion-media/abandon.mp3",
     palier1: "/assets/games/kafmillion-media/palier-1.mp3",
     palier2: "/assets/games/kafmillion-media/palier-2.mp3",
     palier3: "/assets/games/kafmillion-media/palier-3.mp3"
   };
   const INTRO_THEMES = [1, 2, 3, 4, 5].map((index) => `/assets/games/kafmillion-media/theme-${index}.mp3`);
+  const PHONE_MEMBERS = [
+    { name: "Omegatron", image: "/assets/games/kafmillion-callers/omegatron.png" },
+    { name: "Kieffer", image: "/assets/games/kafmillion-callers/kieffer.png" },
+    { name: "Skyjames", image: "/assets/games/kafmillion-callers/skyjames.gif" },
+    { name: "Kafkalino", image: "/assets/games/kafmillion-callers/kafkalino.png" },
+    { name: "Stephane (FRC)", image: "/assets/games/kafmillion-callers/stephane-frc.png" }
+  ];
   const LETTERS = ["A", "B", "C", "D"];
   const QUESTIONS = [
     { difficulty: "Question d'échauffement", question: "Combien de lettres contient le mot « Kaf » ?", answers: ["2", "3", "4", "Ça dépend du café"], correct: 1 },
@@ -58,7 +67,6 @@
     immersiveParent: null,
     immersiveNextSibling: null,
     timers: new Set(),
-    audioContext: null,
     experienceOpen: false,
     effectToken: 0,
     effectActive: false,
@@ -66,7 +74,8 @@
     introThemeSource: "",
     previousIntroThemeSource: "",
     jokerBusy: false,
-    jokerToken: 0
+    jokerToken: 0,
+    pendingAnswer: null
   };
 
   const game = $("#kqmGame");
@@ -184,25 +193,6 @@
     cuePlayer.play().catch(finishEffect);
   }
 
-  function playSyntheticCue(kind = "success") {
-    try {
-      state.audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-      const context = state.audioContext;
-      if (context.state === "suspended") context.resume().catch(() => {});
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(kind === "joker" ? 430 : 620, context.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(kind === "joker" ? 860 : 930, context.currentTime + .28);
-      gain.gain.setValueAtTime(.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(.16, context.currentTime + .025);
-      gain.gain.exponentialRampToValueAtTime(.0001, context.currentTime + .42);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + .45);
-    } catch {}
-  }
-
   function applyAccess(user) {
     const identities = [user?.username, user?.displayName].map(normalizeIdentity);
     state.betaAccess = identities.some((identity) => PRIVATE_TESTERS.has(identity));
@@ -250,17 +240,39 @@
     if (line) $("#kqmPresenterLine").textContent = line;
   }
 
-  function showJokerOverlay(kicker, message) {
+  function showJokerOverlay(kicker, message, image = null) {
     const overlay = $("#kqmJokerSequence");
     if (!overlay) return;
     $("#kqmJokerSequenceKicker").textContent = kicker;
     $("#kqmJokerSequenceMessage").textContent = message;
+    const visual = $("#kqmJokerSequenceImage");
+    if (visual) {
+      visual.hidden = !image;
+      visual.src = image?.src || "";
+      visual.alt = image?.alt || "";
+    }
     overlay.hidden = false;
   }
 
   function hideJokerOverlay() {
     const overlay = $("#kqmJokerSequence");
     if (overlay) overlay.hidden = true;
+    const visual = $("#kqmJokerSequenceImage");
+    if (visual) {
+      visual.hidden = true;
+      visual.src = "";
+      visual.alt = "";
+    }
+  }
+
+  function hideAnswerConfirmation() {
+    const confirmation = $("#kqmAnswerConfirmation");
+    if (confirmation) confirmation.hidden = true;
+  }
+
+  function clearPendingAnswer() {
+    state.pendingAnswer = null;
+    hideAnswerConfirmation();
   }
 
   function showScreen(name) {
@@ -290,6 +302,8 @@
 
   function renderQuestion() {
     const item = QUESTIONS[state.questionIndex];
+    document.activeElement?.blur?.();
+    clearPendingAnswer();
     state.locked = true;
     state.jokerBusy = false;
     game.classList.remove("is-correct", "is-wrong", "is-suspense", "is-transitioning");
@@ -302,7 +316,9 @@
     $("#kqmAudience").hidden = true;
     $("#kqmFriendHint").hidden = true;
     hideJokerOverlay();
-    $("#kqmAnswers").innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" style="--answer-delay:${index * 80}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
+    const answers = $("#kqmAnswers");
+    answers.classList.add("is-entering");
+    answers.innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" style="--answer-delay:${index * 80}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
     setMood(questionTier() === 1 ? "easy" : questionTier() === 2 ? "neutral" : "hard", questionTier() === 1 ? "On commence doucement. Enfin, normalement." : questionTier() === 2 ? "Réfléchis bien. Je lis la réponse sur ma feuille." : "Là, même le présentateur commence à transpirer.");
     renderLadder();
     game.classList.add("is-transitioning");
@@ -310,7 +326,10 @@
     playEffect("newQuestion", {
       volume: .9,
       resumeBackground: true,
-      onEnded: () => { state.locked = false; }
+      onEnded: () => {
+        answers.classList.remove("is-entering");
+        state.locked = false;
+      }
     });
   }
 
@@ -322,6 +341,7 @@
     clearTimers();
     stopAllAudio();
     hideJokerOverlay();
+    clearPendingAnswer();
     state.jokerBusy = false;
     state.locked = true;
     showScreen("finish");
@@ -356,6 +376,7 @@
   }
 
   function revealAnswer(index, item, buttons, selected) {
+    document.activeElement?.blur?.();
     buttons[item.correct]?.classList.add("is-correct");
     if (index !== item.correct) selected.classList.add("is-wrong");
     game.classList.remove("is-suspense");
@@ -383,38 +404,101 @@
     if (!selected || selected.classList.contains("is-removed")) return;
     state.locked = true;
     selected.classList.add("is-selected");
-    setMood("suspense", "C'est ton dernier mot ?");
+    if (questionTier() === 1) {
+      stopBackground();
+      revealAnswer(index, item, buttons, selected);
+      return;
+    }
+    state.pendingAnswer = index;
+    $("#kqmAnswerConfirmationChoice").textContent = `${LETTERS[index]} · ${item.answers[index]}`;
+    $("#kqmAnswerConfirmation").hidden = false;
+    setMood("suspense", "Le choix est posé. Il reste encore une seconde pour réfléchir.");
+  }
+
+  function confirmPendingAnswer() {
+    if (state.pendingAnswer === null || game.dataset.screen !== "question") return;
+    const index = state.pendingAnswer;
+    const item = QUESTIONS[state.questionIndex];
+    const buttons = $$(".kqm-answer", $("#kqmAnswers"));
+    const selected = buttons[index];
+    clearPendingAnswer();
+    if (!selected) {
+      state.locked = false;
+      return;
+    }
+    setMood("suspense", "C'est votre dernière kafouille.");
     game.classList.add("is-suspense");
     stopBackground();
-    if (questionTier() === 1) revealAnswer(index, item, buttons, selected);
-    else playEffect("lastWord", { volume: .9, onEnded: () => revealAnswer(index, item, buttons, selected) });
+    playEffect("lastWord", { volume: .9, onEnded: () => revealAnswer(index, item, buttons, selected) });
+  }
+
+  function changePendingAnswer() {
+    if (state.pendingAnswer === null) return;
+    $(`.kqm-answer[data-answer="${state.pendingAnswer}"]`)?.classList.remove("is-selected");
+    clearPendingAnswer();
+    state.locked = false;
+    setMood(questionTier() === 2 ? "neutral" : "hard", "Prends le temps de choisir. La pyramide ne bouge pas.");
   }
 
   function useFifty() {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.fifty || game.dataset.screen !== "question") return;
     const correct = QUESTIONS[state.questionIndex].correct;
     const wrong = [0, 1, 2, 3].filter((index) => index !== correct).sort(() => Math.random() - .5).slice(0, 2);
-    wrong.forEach((index) => $(`.kqm-answer[data-answer="${index}"]`)?.classList.add("is-removed"));
     state.used.fifty = true;
+    state.jokerBusy = true;
+    state.locked = true;
+    const jokerToken = ++state.jokerToken;
     $("#kqmFifty").classList.add("is-used");
     $("#kqmFifty").disabled = true;
-    playSyntheticCue("joker");
-    setMood("neutral", "Deux réponses viennent de disparaître. C'est déjà plus respirable.");
+    showJokerOverlay("50:50", "Ordinateur, nous allons retirer deux mauvaises réponses");
+    setMood("neutral", "L'ordinateur analyse les quatre propositions.");
+    later(() => {
+      if (jokerToken !== state.jokerToken) return;
+      hideJokerOverlay();
+      wrong.forEach((index) => $(`.kqm-answer[data-answer="${index}"]`)?.classList.add("is-removed"));
+      playEffect("fifty", { volume: .92, resumeBackground: true, onEnded: () => {
+        if (jokerToken !== state.jokerToken) return;
+        state.jokerToken += 1;
+        state.jokerBusy = false;
+        state.locked = false;
+        setMood("neutral", "Deux mauvaises réponses ont disparu.");
+      } });
+    }, 3500);
   }
 
-  function audiencePercentages(correct) {
-    const favorCorrect = Math.random() < .78;
-    const raw = [0, 1, 2, 3].map((index) => 8 + Math.random() * 22 + (index === correct && favorCorrect ? 28 : 0));
-    if (!favorCorrect) raw[Math.floor(Math.random() * 4)] += 24;
-    const total = raw.reduce((sum, value) => sum + value, 0);
-    const values = raw.map((value) => Math.max(2, Math.round(value / total * 100)));
-    values[values.length - 1] += 100 - values.reduce((sum, value) => sum + value, 0);
+  function audiencePercentages(correct, activeIndexes) {
+    const tier = questionTier();
+    const profiles = {
+      1: [86, 82, 78, 84, 76],
+      2: [66, 61, 57, 63, 59],
+      3: [49, 44, 38, 42, 34]
+    };
+    const active = activeIndexes.length ? activeIndexes : [0, 1, 2, 3];
+    const correctIsActive = active.includes(correct);
+    let correctShare = correctIsActive ? profiles[tier][state.questionIndex % profiles[tier].length] : 0;
+    if (active.length === 2 && correctIsActive) correctShare = tier === 1 ? 91 : tier === 2 ? 72 : 57;
+    if (active.length === 1 && correctIsActive) correctShare = 100;
+    const values = [0, 0, 0, 0];
+    values[correct] = correctShare;
+    const wrong = active.filter((index) => index !== correct);
+    const remainder = 100 - correctShare;
+    const weights = wrong.map((index, position) => 2 + ((state.questionIndex + index * 3 + position) % 5));
+    const weightTotal = weights.reduce((sum, value) => sum + value, 0) || 1;
+    let assigned = 0;
+    wrong.forEach((index, position) => {
+      const value = position === wrong.length - 1 ? remainder - assigned : Math.round(remainder * weights[position] / weightTotal);
+      values[index] = value;
+      assigned += value;
+    });
     return values;
   }
 
   function useAudience() {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.audience || game.dataset.screen !== "question") return;
-    const values = audiencePercentages(QUESTIONS[state.questionIndex].correct);
+    const activeIndexes = $$(".kqm-answer", $("#kqmAnswers"))
+      .map((button) => Number(button.dataset.answer))
+      .filter((index) => !$(`.kqm-answer[data-answer="${index}"]`)?.classList.contains("is-removed"));
+    const values = audiencePercentages(QUESTIONS[state.questionIndex].correct, activeIndexes);
     state.used.audience = true;
     state.jokerBusy = true;
     state.locked = true;
@@ -423,30 +507,43 @@
     $("#kqmAudienceButton").disabled = true;
     $("#kqmAudience").hidden = true;
     setMood("neutral", "La commu des bobots est consultée.");
-    playEffect("audience", { volume: .88 });
+    let resultsShown = false;
+    const showResults = () => {
+      if (resultsShown || jokerToken !== state.jokerToken) return;
+      resultsShown = true;
+      hideJokerOverlay();
+      const chart = $("#kqmAudience");
+      chart.classList.remove("is-pending");
+      chart.innerHTML = values.map((value, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i style="height:${value}%"></i><b>${value}%</b><span>${LETTERS[index]}</span></div>`).join("");
+      chart.hidden = false;
+      setMood("neutral", "Le public a voté. À toi de lire le plateau.");
+    };
+    const finishAudience = () => {
+      if (jokerToken !== state.jokerToken) return;
+      showResults();
+      state.jokerToken += 1;
+      state.jokerBusy = false;
+      state.locked = false;
+      playBackground();
+    };
+    playEffect("audience", { volume: .88, onEnded: finishAudience });
+    const scheduleResults = () => {
+      if (jokerToken !== state.jokerToken) return;
+      const duration = Number(cuePlayer.duration);
+      const revealAt = Number.isFinite(duration) && duration > 2 ? Math.max(5000, (duration - 2) * 1000) : 15500;
+      later(showResults, revealAt);
+    };
+    if (cuePlayer.readyState >= 1) scheduleResults();
+    else cuePlayer.addEventListener("loadedmetadata", scheduleResults, { once: true });
     later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("VOTE DU PUBLIC", "Nous allons demander à la commu des bobots"); }, 1000);
     later(() => {
       if (jokerToken !== state.jokerToken) return;
       hideJokerOverlay();
       const chart = $("#kqmAudience");
       chart.classList.add("is-pending");
-      chart.innerHTML = LETTERS.map((letter) => `<div><i></i><b>…</b><span>${letter}</span></div>`).join("");
+      chart.innerHTML = LETTERS.map((letter, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i></i><b>${activeIndexes.includes(index) ? "…" : "0%"}</b><span>${letter}</span></div>`).join("");
       chart.hidden = false;
     }, 5000);
-    later(() => {
-      if (jokerToken !== state.jokerToken) return;
-      state.jokerToken += 1;
-      stopCue();
-      hideJokerOverlay();
-      const chart = $("#kqmAudience");
-      chart.classList.remove("is-pending");
-      chart.innerHTML = values.map((value, index) => `<div><i style="height:${value}%"></i><b>${value}%</b><span>${LETTERS[index]}</span></div>`).join("");
-      chart.hidden = false;
-      state.jokerBusy = false;
-      state.locked = false;
-      setMood("neutral", "Le public a voté. Rien ne garantit qu'il soit compétent.");
-      playBackground();
-    }, 15500);
   }
 
   function usePhone() {
@@ -454,6 +551,7 @@
     const item = QUESTIONS[state.questionIndex];
     const alternatives = [0, 1, 2, 3].filter((index) => index !== item.correct);
     const suggestion = Math.random() < .74 ? item.correct : alternatives[Math.floor(Math.random() * alternatives.length)];
+    const member = PHONE_MEMBERS[Math.floor(Math.random() * PHONE_MEMBERS.length)];
     state.used.phone = true;
     state.jokerBusy = true;
     state.locked = true;
@@ -463,14 +561,16 @@
     setMood("neutral", "La ligne sonne. Ton ami essaie de ne pas paniquer.");
     playEffect("phone", { volume: .9 });
     later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("COUP DE FIL À UN AMI", "Nous allons appeler un membre de la kommu"); }, 1000);
-    later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("COUP DE FIL À UN AMI", "Connexion avec la kommu…"); }, 6000);
+    later(() => {
+      if (jokerToken === state.jokerToken) showJokerOverlay("CONNEXION EN COURS", `Connexion avec ${member.name}…`, { src: member.image, alt: member.name });
+    }, 6000);
     later(() => {
       if (jokerToken !== state.jokerToken) return;
       state.jokerToken += 1;
       stopCue();
       hideJokerOverlay();
       const hint = $("#kqmFriendHint");
-      hint.innerHTML = `<small>AU TÉLÉPHONE</small><strong>« Je dirais ${LETTERS[suggestion]}… mais ne me cite pas si c'est faux. »</strong>`;
+      hint.innerHTML = `<img src="${member.image}" alt="" /><small>${member.name.toUpperCase()} AU TÉLÉPHONE</small><strong>« Je dirais ${LETTERS[suggestion]}… mais ne me cite pas si c'est faux. »</strong>`;
       hint.hidden = false;
       state.jokerBusy = false;
       state.locked = false;
@@ -498,6 +598,7 @@
     state.jokerToken += 1;
     state.jokerBusy = false;
     hideJokerOverlay();
+    clearPendingAnswer();
     const intro = $("#kqmIntroVideo");
     intro.pause();
     state.experienceOpen = false;
@@ -565,22 +666,36 @@
     state.jokerToken += 1;
     state.jokerBusy = false;
     hideJokerOverlay();
+    clearPendingAnswer();
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
     showMenu();
   }
 
+  function abandonGame() {
+    if (!canPlay() || state.locked || state.jokerBusy || game.dataset.screen !== "question") return;
+    state.locked = true;
+    clearPendingAnswer();
+    setMood("neutral", "Tu choisis de repartir avec tes Kafpoints.");
+    playEffect("abandon", {
+      volume: .94,
+      onEnded: () => finish("Tu as préféré repartir avec tes gains actuels.", state.gain)
+    });
+  }
+
   $("#kqmAnswers").addEventListener("click", (event) => {
     const answer = event.target.closest("[data-answer]");
     if (answer) chooseAnswer(Number(answer.dataset.answer));
   });
+  $("#kqmAnswerConfirm").addEventListener("click", confirmPendingAnswer);
+  $("#kqmAnswerChange").addEventListener("click", changePendingAnswer);
   $("#kqmStart").addEventListener("click", startGame);
   $("#kqmRestart").addEventListener("click", resetToMenu);
   $("#kqmFifty").addEventListener("click", useFifty);
   $("#kqmAudienceButton").addEventListener("click", useAudience);
   $("#kqmPhone").addEventListener("click", usePhone);
-  $("#kqmQuit").addEventListener("click", () => { if (canPlay() && game.dataset.screen === "question") finish("Tu as préféré sécuriser tes gains actuels.", state.gain); });
+  $("#kqmQuit").addEventListener("click", abandonGame);
   $("#kqmExit").addEventListener("click", () => {
     exitImmersive().then(() => document.querySelector('[data-app-view="home"]')?.click());
   });
