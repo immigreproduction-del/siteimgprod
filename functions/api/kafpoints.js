@@ -7,7 +7,7 @@ function dailyKafmusicKey(trackId) {
   return `${kafDay()}:${String(trackId || "").trim().slice(0, 150)}`;
 }
 
-const KAFMILLION_TESTERS = new Set(["luigi", "louisdegigi"]);
+const KAFMILLION_TESTERS = new Set(["luigi", "louisdegigi", "misty"]);
 const KAFMILLION_GAINS = new Set([1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 1000]);
 const normalizeIdentity = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 

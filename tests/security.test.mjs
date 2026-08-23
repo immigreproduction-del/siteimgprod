@@ -134,6 +134,16 @@ response = await kafpoints.onRequestPost({
     headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
     body: { action: "claim-kafmillion-result", gain: 999999, runId: "test-run-1234567890" },
   }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-misty", username: "MiStY" }) },
+});
+assert.equal(response.status, 400, "Misty must pass the private beta access check before result validation");
+
+response = await kafpoints.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/kafpoints", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { action: "claim-kafmillion-result", gain: 999999, runId: "test-run-1234567890" },
+  }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-1", username: "Luigi" }) },
 });
 assert.equal(response.status, 400, "Kafmillion must reject gains outside the pyramid");

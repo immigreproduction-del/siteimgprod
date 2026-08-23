@@ -2,7 +2,7 @@
   "use strict";
 
   const PUBLIC_ENABLED = false;
-  const PRIVATE_TESTERS = new Set(["luigi", "louisdegigi"]);
+  const PRIVATE_TESTERS = new Set(["luigi", "louisdegigi", "misty"]);
   const GAIN_LADDER = [0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 1000];
   const SAFETY_GAINS = new Set([20, 200]);
   const MILESTONES = {
@@ -392,7 +392,7 @@
       if (allowed) entry.dataset.appView = "kafmillion";
       else delete entry.dataset.appView;
       const label = $("small", entry);
-      if (label) label.textContent = allowed ? "Bêta privée · Luigi" : "Bientôt disponible";
+      if (label) label.textContent = allowed ? "Bêta privée · Misty & Luigi" : "Bientôt disponible";
     });
   }
 
