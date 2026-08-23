@@ -8,10 +8,7 @@
     <title>Qui veut gagner des Kafpoints ?</title>
     <link rel="icon" href="./assets/logo.jpg" />
     <link rel="preload" href="./assets/stage-bg.jpg" as="image" />
-    <link rel="stylesheet" href="./base.css?v=1" />
-    <link rel="stylesheet" href="./tv.css?v=1" />
-    <link rel="stylesheet" href="./web.css?v=1" />
-    <link rel="stylesheet" href="./fixes.css?v=1" />
+    <link rel="stylesheet" href="./standalone.css?v=3" />
   </head>
   <body>
     <main class="kqw-shell">
@@ -37,7 +34,7 @@
           <video id="kqmIntroVideo" src="./assets/media/intro.mp4" poster="./assets/stage-bg.jpg" preload="metadata" playsinline webkit-playsinline></video>
           <div class="kqm-intro-shade"></div>
           <div class="kqm-intro-emblem" aria-hidden="true"><img src="./assets/logo.jpg" alt="" /></div>
-          <button class="kqm-intro-play" id="kqmIntroPlay" type="button" hidden><span>▶</span><strong>Lancer le générique</strong></button>
+          <button class="kqm-intro-play" id="kqmIntroPlay" type="button" hidden><span>🔊</span><strong>Activer le son</strong></button>
           <button class="kqm-intro-skip" id="kqmIntroSkip" type="button">Passer le générique</button>
         </section>
 
@@ -108,7 +105,7 @@
     </main>
 
     <script src="./host-dialogues.js?v=1" defer></script>
-    <script src="./game.js?v=1" defer></script>
-    <script src="./web-shell.js?v=1" defer></script>
+    <script src="./game.js?v=3" defer></script>
+    <script src="./web-shell.js?v=3" defer></script>
   </body>
 </html>

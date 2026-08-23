@@ -99,6 +99,8 @@
     launchToken: 0,
     launchPending: false,
     startingGame: false,
+    autoIntroStarted: false,
+    lifelineResult: "",
     runId: "",
     resultSubmitted: false,
     selectedThemes: new Set(),
@@ -396,6 +398,10 @@
       const label = $("small", entry);
       if (label) label.textContent = allowed ? "Bêta privée · Luigi" : "Accès privé";
     });
+    if (allowed && !state.autoIntroStarted && !state.experienceOpen) {
+      state.autoIntroStarted = true;
+      later(launchExperience, 0);
+    }
   }
 
   function setupAnnouncement() {
@@ -504,6 +510,19 @@
     }
   }
 
+  function hideLifelineResults() {
+    const audience = $("#kqmAudience");
+    const friend = $("#kqmFriendHint");
+    if (audience) audience.hidden = true;
+    if (friend) friend.hidden = true;
+    game.classList.remove("is-audience-visible");
+  }
+
+  function dismissLifelineResults() {
+    hideLifelineResults();
+    state.lifelineResult = "";
+  }
+
   function hideAnswerConfirmation() {
     const confirmation = $("#kqmAnswerConfirmation");
     if (confirmation) confirmation.hidden = true;
@@ -533,7 +552,7 @@
   function showScreen(name) {
     game.dataset.screen = name;
     game.dataset.phase = name;
-    if (name !== "question") game.classList.remove("is-audience-visible");
+    if (name !== "question") hideLifelineResults();
     $("#kqmIntro").hidden = name !== "intro";
     $("#kqmWelcomeScreen").hidden = name !== "menu";
     $("#kqmQuestionScreen").hidden = name !== "question";
@@ -584,6 +603,7 @@
     state.removedAnswers = new Set();
     state.phoneSuggestion = null;
     state.audienceValues = null;
+    state.lifelineResult = "";
     state.locked = true;
     state.jokerBusy = false;
     game.dataset.phase = "questionEntering";
@@ -599,8 +619,7 @@
     $("#kqmCurrentGain").textContent = `${questionGain(state.questionIndex).toLocaleString("fr-FR")} KP`;
     updateAbandonControl();
     $("#kqmQuestionText").textContent = item.question;
-    $("#kqmAudience").hidden = true;
-    $("#kqmFriendHint").hidden = true;
+    hideLifelineResults();
     hideJokerOverlay();
     const answers = $("#kqmAnswers");
     answers.classList.add("is-entering");
@@ -796,6 +815,8 @@
   function useFifty() {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.fifty || game.dataset.screen !== "question") return;
     const item = QUESTIONS[state.questionIndex];
+    const previousLifelineResult = state.lifelineResult;
+    hideLifelineResults();
     const correct = item.correct;
     const wrong = activeAnswerIndexes().filter((index) => index !== correct);
     const configuredWrong = wrong.includes(item.fiftyWrong) ? item.fiftyWrong : null;
@@ -824,7 +845,10 @@
       if (state.audienceValues) {
         const active = activeAnswerIndexes();
         state.audienceValues = audiencePercentages(correct, active);
-        renderAudienceChart(state.audienceValues, active);
+        if (previousLifelineResult === "audience") renderAudienceChart(state.audienceValues, active);
+      }
+      if (previousLifelineResult === "phone") {
+        $("#kqmFriendHint").hidden = false;
       }
       playEffect("fifty", { volume: .92, resumeBackground: true, onEnded: () => {
         if (jokerToken !== state.jokerToken) return;
@@ -867,9 +891,12 @@
 
   function renderAudienceChart(values, activeIndexes, pending = false) {
     const chart = $("#kqmAudience");
+    $("#kqmFriendHint").hidden = true;
+    state.lifelineResult = "audience";
     game.classList.add("is-audience-visible");
     chart.classList.toggle("is-pending", pending);
-    chart.innerHTML = values.map((value, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i style="height:${pending ? 5 : value}%"></i><b>${activeIndexes.includes(index) ? pending ? "…" : `${value}%` : "0%"}</b><span>${LETTERS[index]}</span></div>`).join("");
+    const bars = values.map((value, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i style="height:${pending ? 5 : value}%"></i><b>${activeIndexes.includes(index) ? pending ? "…" : `${value}%` : "0%"}</b><span>${LETTERS[index]}</span></div>`).join("");
+    chart.innerHTML = `<div class="kqm-audience-bars">${bars}</div><button class="kqm-lifeline-dismiss" type="button">Revenir aux réponses</button>`;
     chart.hidden = false;
   }
 
@@ -885,8 +912,7 @@
     const jokerToken = ++state.jokerToken;
     $("#kqmAudienceButton").classList.add("is-used");
     $("#kqmAudienceButton").disabled = true;
-    $("#kqmAudience").hidden = true;
-    game.classList.remove("is-audience-visible");
+    hideLifelineResults();
     setHostDialogue("audience", { mood: "neutral", hostState: "lifeline" });
     let resultsShown = false;
     const showResults = () => {
@@ -964,6 +990,7 @@
   function usePhone() {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.phone || game.dataset.screen !== "question") return;
     const item = QUESTIONS[state.questionIndex];
+    hideLifelineResults();
     const activeIndexes = activeAnswerIndexes();
     const phoneChoice = choosePhoneSuggestion(item, activeIndexes);
     const suggestion = phoneChoice.index;
@@ -988,8 +1015,9 @@
       stopCue();
       hideJokerOverlay();
       const hint = $("#kqmFriendHint");
-      hint.innerHTML = `<img src="${member.image}" alt="" /><small>${member.name.toUpperCase()} AU TÉLÉPHONE</small><strong>« ${phoneAnswerLine(item, suggestion, phoneChoice.confidence)} »</strong>`;
+      hint.innerHTML = `<img src="${member.image}" alt="" /><small>${member.name.toUpperCase()} AU TÉLÉPHONE</small><strong>« ${phoneAnswerLine(item, suggestion, phoneChoice.confidence)} »</strong><button class="kqm-lifeline-dismiss" type="button">Revenir aux réponses</button>`;
       hint.hidden = false;
+      state.lifelineResult = "phone";
       state.jokerBusy = false;
       state.locked = false;
       game.dataset.phase = "answering";
@@ -1085,6 +1113,14 @@
     video.play().catch(() => { $("#kqmIntroPlay").hidden = false; });
   }
 
+  function enableIntroAudio() {
+    $("#kqmIntroPlay").hidden = true;
+    setSoundEnabled(true);
+    playIntroTheme();
+    const video = $("#kqmIntroVideo");
+    if (video.paused) video.play().catch(() => { $("#kqmIntroPlay").hidden = false; });
+  }
+
   function beginIntro(withSound) {
     hideSoundPrompt();
     state.experienceOpen = true;
@@ -1105,7 +1141,7 @@
     try {
       await loadQuestionBank();
       if (launchToken !== state.launchToken || !canPlay()) return;
-      showSoundPrompt();
+      beginIntro(true);
     } catch (error) {
       console.error("Chargement de la banque Kafmillion impossible", error);
       setMood("wrong", "Impossible de charger les questions françaises. Vérifie ta connexion et réessaie.");
@@ -1199,6 +1235,12 @@
     const answer = event.target.closest("[data-answer]");
     if (answer) chooseAnswer(Number(answer.dataset.answer));
   });
+  $("#kqmAudience").addEventListener("click", (event) => {
+    if (event.target.closest(".kqm-lifeline-dismiss")) dismissLifelineResults();
+  });
+  $("#kqmFriendHint").addEventListener("click", (event) => {
+    if (event.target.closest(".kqm-lifeline-dismiss")) dismissLifelineResults();
+  });
   $("#kqmAnswerConfirm").addEventListener("click", confirmPendingAnswer);
   $("#kqmAnswerChange").addEventListener("click", changePendingAnswer);
   $("#kqmStart").addEventListener("click", startGame);
@@ -1251,7 +1293,7 @@
   $("#kqmIntroVideo").addEventListener("ended", showMenu);
   $("#kqmIntroVideo").addEventListener("error", showMenu);
   $("#kqmIntroSkip").addEventListener("click", showMenu);
-  $("#kqmIntroPlay").addEventListener("click", attemptIntroPlayback);
+  $("#kqmIntroPlay").addEventListener("click", enableIntroAudio);
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-kqm-entry]") && canPlay()) later(launchExperience, 0);
   });
@@ -1271,11 +1313,11 @@
   });
 
   window.addEventListener("immigre:authchange", (event) => applyAccess(event.detail?.user || null));
-  applyAccess(null);
-  fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => applyAccess(data?.user || null)).catch(() => {});
   setSoundEnabled(true);
   state.selectedThemes = readSelectedThemes();
   resetToMenu();
+  applyAccess(null);
+  fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => applyAccess(data?.user || null)).catch(() => {});
 
   window.ImmigreKafmillion = {
     get enabled() { return canPlay(); },
