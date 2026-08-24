@@ -2836,11 +2836,11 @@ body[data-page="store"] .cart-panel {
 .game-library-heading { margin-bottom: 22px; }
 .game-library-heading h1 { margin: 4px 0 0; font-size: clamp(42px, 6vw, 92px); line-height: .92; text-transform: uppercase; }
 .game-library-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); gap: 18px; }
-.game-library-card { position: relative; min-height: 410px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); isolation: isolate; transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease; }
+.game-library-card { position: relative; min-height: 410px; overflow: hidden; contain: layout paint; content-visibility: auto; contain-intrinsic-size: 410px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); isolation: isolate; transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease; }
 .game-library-card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 18px 44px rgba(0,0,0,.24); transform: translateY(-4px); }
 .game-library-card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 12%, rgba(4, 4, 8, .22) 42%, rgba(4, 4, 8, .96) 100%); }
-.game-library-card > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform .55s ease, filter .55s ease; }
-.game-library-card:hover > img { transform: scale(1.035); filter: saturate(1.15); }
+.game-library-card > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.game-library-card:hover > img { transform: scale(1.018); }
 .game-library-card-art { position: absolute; inset: 0; z-index: -2; }
 .game-library-card-art-blindtest { display: grid; place-content: center; justify-items: center; gap: 12px; background: radial-gradient(circle at 50% 36%, rgba(255,106,61,.76), transparent 22%), radial-gradient(circle at 50% 52%, rgba(89,52,180,.92), transparent 58%), #0a0a19; color: #fff; }
 .game-library-card-art-blindtest::before, .game-library-card-art-blindtest::after { position: absolute; inset: 12%; border: 1px solid rgba(255,255,255,.26); border-radius: 50%; content: ""; box-shadow: 0 0 30px rgba(255,106,61,.24); }
@@ -2869,7 +2869,7 @@ body[data-page="store"] .cart-panel {
   .game-library-card > div:not(.game-library-card-art) { padding: 22px; }
 }
 
-.web-game-panel { position: relative; width: min(1480px, calc(100% - 32px)); margin: 24px auto 52px; overflow: hidden; border: 1px solid rgba(255,211,46,.3); border-radius: 12px; background: radial-gradient(circle at 88% 12%, rgba(255,106,61,.14), transparent 30%), linear-gradient(135deg, color-mix(in srgb, var(--panel) 88%, #3d1e52), var(--panel-strong)); box-shadow: 0 24px 70px rgba(0,0,0,.26); animation: webGamePanelIn 420ms cubic-bezier(.2,.75,.25,1) both; }
+.web-game-panel { position: relative; width: min(1480px, calc(100% - 32px)); margin: 24px auto 52px; overflow: hidden; contain: layout paint; border: 1px solid rgba(255,211,46,.3); border-radius: 12px; background: radial-gradient(circle at 88% 12%, rgba(255,106,61,.14), transparent 30%), linear-gradient(135deg, color-mix(in srgb, var(--panel) 88%, #3d1e52), var(--panel-strong)); box-shadow: 0 24px 70px rgba(0,0,0,.26); animation: webGamePanelIn 420ms cubic-bezier(.2,.75,.25,1) both; }
 .web-game-panel[hidden] { display: none; }
 .web-daily-kafmusic { display: grid; grid-template-columns: 210px minmax(0,1fr); gap: 28px; align-items: center; padding: 26px; }
 .web-game-panel-art { display: grid; min-height: 210px; place-items: center; border: 1px solid rgba(255,211,46,.22); border-radius: 12px; background: rgba(0,0,0,.22); }
@@ -2950,6 +2950,34 @@ body[data-page="store"] .cart-panel {
   .game-library-card > img,
   .game-library-card .button,
   .web-game-panel { transition: none; animation: none; }
+}
+
+/* The Games route is a catalogue first. Keep scrolling cheap until a game is opened. */
+body[data-page="game"] {
+  background-image: none;
+}
+
+body[data-page="game"] .site-header {
+  background: var(--paper);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-page="game"] .cart-panel {
+  display: none;
+}
+
+body[data-page="game"] .game-library {
+  contain: layout paint;
+}
+
+@media (hover: none) {
+  .game-library-card:hover,
+  .game-library-card:hover > img,
+  .game-library-card .button:not(:disabled):hover {
+    transform: none;
+    box-shadow: none;
+  }
 }
 
 .game-hud {

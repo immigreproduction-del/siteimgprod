@@ -866,6 +866,7 @@ function setPage(pageName) {
   }
 
   if (nextPage !== "game") {
+    closeNativeWebGames();
     stopGame();
   } else {
     window.setTimeout(refreshGameStartOverlay, 120);
@@ -5936,7 +5937,7 @@ function toggleGameFullscreen() {
 }
 
 function refreshGameStartOverlay() {
-  if (document.body.dataset.page !== "game" || gameActive || gameStarting || gameEnded) {
+  if (!gameOverlay || document.body.dataset.page !== "game" || gameActive || gameStarting || gameEnded) {
     return;
   }
 

@@ -775,15 +775,15 @@
             </div>
             <div class="game-library-grid">
               <article class="game-library-card game-library-card-featured game-library-card-pending" data-private-game-card="kafmillion">
-                <img src="assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints" />
+                <img src="assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints" fetchpriority="high" decoding="async" />
                 <div><span>Bientôt disponible</span><h2>Qui veut gagner des Kafpoints ?</h2><p>15 questions, trois jokers et jusqu'à 1 000 Kafpoints sur un véritable plateau télévisé.</p><button class="button primary game-private-link" type="button" data-private-game="kafmillion" data-game-href="/kafpoints-web/" disabled>Bientôt disponible</button></div>
               </article>
               <article class="game-library-card">
-                <img src="assets/minigame/al-marj.jpg" alt="Al Marj Target" />
+                <img src="assets/minigame/al-marj.jpg" alt="Al Marj Target" loading="lazy" decoding="async" />
                 <div><span>Bientôt disponible</span><h2>Al Marj Target</h2><p>La prochaine version web du défi de précision est en préparation.</p><button class="button primary" type="button" disabled>Bientôt disponible</button></div>
               </article>
               <article class="game-library-card game-library-card-pending" data-private-game-card="daily-kafmusic">
-                <img src="assets/icons/kafmusique-du-jour.gif" alt="La Kafmusique du jour" />
+                <img src="assets/icons/kafmusique-du-jour.gif" alt="La Kafmusique du jour" loading="lazy" decoding="async" />
                 <div><span>Bientôt disponible</span><h2>La Kafmusique du jour</h2><p>Un titre différent chaque jour. Écoute-le en entier pour tenter de gagner 20 Kafpoints.</p><button class="button primary game-private-link" type="button" data-private-game="daily-kafmusic" data-native-game="daily-kafmusic" disabled>Bientôt disponible</button></div>
               </article>
               <article class="game-library-card game-library-card-pending" data-private-game-card="blindtest">
@@ -793,11 +793,11 @@
             </div>
           </section>
           <section class="web-game-panel web-daily-kafmusic" id="dailyKafmusicGame" data-web-private-panel="daily-kafmusic" hidden aria-labelledby="dailyKafmusicGameTitle">
-            <div class="web-game-panel-art"><img src="assets/icons/kafmusique-du-jour.gif" alt="" /></div>
+            <div class="web-game-panel-art"><img src="assets/icons/kafmusique-du-jour.gif" alt="" loading="lazy" decoding="async" /></div>
             <div class="web-game-panel-content">
               <div class="web-game-panel-heading"><div><p class="eyebrow">Jeu privé · test web</p><h2 id="dailyKafmusicGameTitle">La Kafmusique du jour</h2></div><strong class="web-game-reward">+20 KP</strong></div>
               <p class="web-game-panel-copy">Écoute le titre du jour en entier, sans le passer. La récompense est validée uniquement à la fin de la lecture.</p>
-              <div class="web-daily-track"><img id="webDailyKafmusicArtwork" src="assets/icons/kafmusique-du-jour.gif" alt="" /><div><small>TITRE DU JOUR</small><strong id="webDailyKafmusicTitle">Chargement...</strong><span id="webDailyKafmusicAccount">Immigré Production</span></div></div>
+              <div class="web-daily-track"><img id="webDailyKafmusicArtwork" src="assets/icons/kafmusique-du-jour.gif" alt="" loading="lazy" decoding="async" /><div><small>TITRE DU JOUR</small><strong id="webDailyKafmusicTitle">Chargement...</strong><span id="webDailyKafmusicAccount">Immigré Production</span></div></div>
               <div class="web-game-progress" aria-hidden="true"><span id="webDailyKafmusicProgress"></span></div>
               <p class="web-game-status" id="webDailyKafmusicStatus" role="status">Prépare ta session.</p>
               <div class="web-game-actions"><button class="button primary" type="button" id="webDailyKafmusicStart">Écouter le titre</button><button class="button secondary" type="button" data-web-game-close>Fermer</button></div>
@@ -807,7 +807,7 @@
           <section class="web-game-panel web-blindtest" id="webBlindtestGame" data-web-private-panel="blindtest" hidden aria-labelledby="webBlindtestTitle">
             <div class="web-game-panel-heading"><div><p class="eyebrow">Jeu privé · test web</p><h2 id="webBlindtestTitle">Kafblindtest</h2><p class="web-game-panel-copy">Reconnais les titres avant la fin du chrono. Les extraits commencent à des moments différents.</p></div><button class="web-game-sound-toggle" type="button" id="webBlindtestSound" aria-pressed="true" aria-label="Couper le son">♪</button></div>
             <div class="web-blindtest-layout">
-              <div class="web-blindtest-stage" id="webBlindtestStage"><div class="web-blindtest-disc" aria-hidden="true"><span>?</span></div><img id="webBlindtestArtwork" src="assets/logos/immigre-production-logo-poster.png" alt="Pochette masquée" /></div>
+              <div class="web-blindtest-stage" id="webBlindtestStage"><div class="web-blindtest-disc" aria-hidden="true"><span>?</span></div><img id="webBlindtestArtwork" src="assets/logos/immigre-production-logo-poster.png" alt="Pochette masquée" loading="lazy" decoding="async" /></div>
               <div class="web-blindtest-main"><div class="web-blindtest-stats"><span id="webBlindtestRound">10 manches</span><strong id="webBlindtestScore">0 point</strong></div><div class="web-game-progress"><span id="webBlindtestTimer"></span></div><h3 id="webBlindtestPrompt">Prêt à reconnaître 10 titres ?</h3><p class="web-game-status" id="webBlindtestFeedback">Le chrono accélère et chaque extrait commence ailleurs.</p><div class="web-blindtest-options" id="webBlindtestOptions"></div><button class="button primary" id="webBlindtestStart" type="button">Lancer le Kafblindtest</button></div>
               <aside class="web-blindtest-ranking"><p class="eyebrow">KAFCHAMPIONS</p><h3>Classement</h3><div id="webBlindtestLeaderboard"><p>Chargement...</p></div></aside>
             </div>
