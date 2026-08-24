@@ -815,7 +815,7 @@
     $("#kqmFifty").classList.add("is-used");
     $("#kqmFifty").disabled = true;
     showJokerOverlay("50:50", "Ordinateur, nous allons retirer deux mauvaises réponses");
-    setHostDialogue("fiftyFifty", { mood: "neutral", hostState: "lifeline" });
+    setHostDialogue("fiftyFifty", { mood: "neutral", hostState: "fifty" });
     later(() => {
       if (jokerToken !== state.jokerToken) return;
       hideJokerOverlay();
@@ -889,7 +889,7 @@
     $("#kqmAudienceButton").disabled = true;
     $("#kqmAudience").hidden = true;
     game.classList.remove("is-audience-visible");
-    setHostDialogue("audience", { mood: "neutral", hostState: "lifeline" });
+    setHostDialogue("audience", { mood: "neutral", hostState: "audience" });
     let resultsShown = false;
     const showResults = () => {
       if (resultsShown || jokerToken !== state.jokerToken) return;
@@ -978,7 +978,7 @@
     const jokerToken = ++state.jokerToken;
     $("#kqmPhone").classList.add("is-used");
     $("#kqmPhone").disabled = true;
-    setHostDialogue("phoneAFriend", { mood: "neutral", hostState: "lifeline" });
+    setHostDialogue("phoneAFriend", { mood: "neutral", hostState: "phone" });
     playEffect("phone", { volume: .9 });
     later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("COUP DE FIL À UN AMI", "Nous allons appeler un membre de la kommu"); }, 1000);
     later(() => {
