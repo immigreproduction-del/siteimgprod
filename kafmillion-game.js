@@ -90,6 +90,7 @@
     pendingAnswer: null,
     soundEnabled: true,
     abandonOpen: false,
+    abandonQuestion: false,
     soundPromptOpen: false,
     removedAnswers: new Set(),
     phoneSuggestion: null,
@@ -589,6 +590,7 @@
     document.activeElement?.blur?.();
     clearPendingAnswer();
     hideAbandonConfirmation();
+    state.abandonQuestion = false;
     state.removedAnswers = new Set();
     state.phoneSuggestion = null;
     state.audienceValues = null;
@@ -685,6 +687,7 @@
     clearPendingAnswer();
     hideAbandonConfirmation();
     state.jokerBusy = false;
+    state.abandonQuestion = false;
     state.locked = true;
     state.gain = Math.max(0, Number(gain || 0));
     state.outcome = result;
@@ -756,7 +759,54 @@
     }
   }
 
+  function revealAbandonAnswer(index, item, buttons, selected) {
+    document.activeElement?.blur?.();
+    buttons[item.correct]?.classList.add("is-correct");
+    if (index !== item.correct) selected.classList.add("is-wrong");
+    game.classList.remove("is-suspense");
+    game.dataset.phase = index === item.correct ? "abandonCorrect" : "abandonWrong";
+    game.classList.toggle("is-correct", index === item.correct);
+    game.classList.toggle("is-wrong", index !== item.correct);
+    setHostDialogue(index === item.correct ? "correct" : "wrong", {
+      mood: index === item.correct ? "correct" : "wrong",
+      hostState: index === item.correct ? "correct" : "wrong",
+      vars: { amount: state.gain.toLocaleString("fr-FR") },
+    });
+    const finalReason = index === item.correct
+      ? "Bonne intuition. Tu repars avec tes gains sécurisés."
+      : "Ce n'était pas la bonne réponse, mais tu repars avec tes gains sécurisés.";
+    const playExit = () => playEffect("abandon", {
+      volume: .94,
+      onEnded: () => finish(finalReason, state.gain, "quit"),
+    });
+    playEffect(index === item.correct ? "correct" : "lost", {
+      volume: .94,
+      onEnded: playExit,
+    });
+  }
+
+  function chooseAbandonAnswer(index) {
+    if (!canPlay() || state.locked || game.dataset.screen !== "question") return;
+    const item = QUESTIONS[state.questionIndex];
+    const buttons = $$(".kqm-answer", $("#kqmAnswers"));
+    const selected = buttons[index];
+    if (!selected || selected.classList.contains("is-removed")) return;
+    state.locked = true;
+    game.dataset.phase = "abandonSuspense";
+    selected.classList.add("is-selected");
+    stopBackground();
+    game.classList.add("is-suspense");
+    setHostDialogue("suspense", { mood: "suspense", hostState: "suspense" });
+    const reveal = () => revealAbandonAnswer(index, item, buttons, selected);
+    if (questionTier() === 1) later(reveal, 420);
+    else playEffect("lastWord", { volume: .9, onEnded: reveal });
+  }
+
   function chooseAnswer(index) {
+    if (state.abandonQuestion) {
+      chooseAbandonAnswer(index);
+      return;
+    }
     if (!canPlay() || state.locked || state.jokerBusy) return;
     const item = QUESTIONS[state.questionIndex];
     const buttons = $$(".kqm-answer", $("#kqmAnswers"));
@@ -1203,6 +1253,7 @@
     hideJokerOverlay();
     clearPendingAnswer();
     hideAbandonConfirmation();
+    state.abandonQuestion = false;
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
@@ -1213,7 +1264,7 @@
   }
 
   function abandonGame() {
-    if (!canPlay() || state.locked || state.jokerBusy || game.dataset.screen !== "question") return;
+    if (!canPlay() || state.locked || state.jokerBusy || state.abandonQuestion || game.dataset.screen !== "question") return;
     clearPendingAnswer();
     state.abandonOpen = true;
     game.dataset.phase = "quitting";
@@ -1224,16 +1275,24 @@
 
   function cancelAbandon() {
     hideAbandonConfirmation();
+    state.abandonQuestion = false;
     game.dataset.phase = "answering";
     setHostDialogue("changeAnswer", { mood: questionTier() === 1 ? "easy" : questionTier() === 2 ? "neutral" : "hard", hostState: "asking" });
   }
 
   function confirmAbandon() {
     if (!state.abandonOpen || game.dataset.screen !== "question") return;
-    const secured = state.gain;
     hideAbandonConfirmation();
-    finish("Tu as préféré repartir avec tes gains actuels.", secured, "quit");
-    playEffect("abandon", { volume: .94 });
+    state.abandonQuestion = true;
+    state.pendingAnswer = null;
+    state.locked = false;
+    game.dataset.phase = "abandonChallenge";
+    ["#kqmFifty", "#kqmAudienceButton", "#kqmPhone"].forEach((selector) => { $(selector).disabled = true; });
+    setHostDialogue("abandonChallenge", {
+      mood: "suspense",
+      hostState: "waiting",
+      fallback: "Pour la kafdingz, qu'est-ce que vous auriez choisi ?",
+    });
   }
 
   $("#kqmAnswers").addEventListener("click", (event) => {
