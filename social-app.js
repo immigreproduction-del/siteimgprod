@@ -177,11 +177,12 @@
   }
 
   function avatarUrl(url) {
-    return url || "assets/logos/immigre-production-logo.png";
+    const value = String(url || "").trim();
+    return value ? compatibleCloudinaryImageUrl(value) : "/assets/logos/immigre-production-logo.png";
   }
 
   function avatarMarkup(url, label = "") {
-    return `<img class="app-avatar" src="${escapeHtml(avatarUrl(url))}" alt="${escapeHtml(label)}" loading="lazy" decoding="async" />`;
+    return `<img class="app-avatar" data-app-avatar src="${escapeHtml(avatarUrl(url))}" alt="${escapeHtml(label)}" loading="lazy" decoding="async" />`;
   }
 
   function compatibleCloudinaryImageUrl(url) {
@@ -199,6 +200,13 @@
     }
     return value.replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/");
   }
+
+  document.addEventListener("error", (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.matches("[data-app-avatar]") || image.dataset.avatarFallback === "1") return;
+    image.dataset.avatarFallback = "1";
+    image.src = "/assets/logos/immigre-production-logo.png";
+  }, true);
 
   function videoPosterUrl(url) {
     const value = String(url || "");
@@ -2179,7 +2187,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=51", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=52", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2207,7 +2215,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=51", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=52", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
