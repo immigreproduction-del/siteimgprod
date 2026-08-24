@@ -1088,7 +1088,7 @@
     delete game.dataset.result;
     if (state.experienceOpen) playIntroTheme();
     $("#kqmQuestionCounter").textContent = "0 / 15";
-    setHostDialogue("menu", { mood: "neutral", hostState: "idle" });
+    setHostDialogue("menu", { mood: "neutral", hostState: "menu" });
     renderLadder();
     renderThemeSelector();
   }
