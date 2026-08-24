@@ -2940,6 +2940,7 @@ button {
   font-size: .68rem;
   font-weight: 850;
 }
+.app-profile-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
 
 .app-profile-metrics {
   display: flex;

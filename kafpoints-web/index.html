@@ -65,7 +65,7 @@
                 <div class="kqm-theme-mode" id="kqmThemeMode"><strong>Jeu principal · Général activé</strong><span>Chargement de la banque…</span></div>
               </section>
 
-              <div class="kqm-menu-actions"><button class="kqm-primary kqm-play-button" id="kqmStart" type="button" disabled><span>▶</span> Accès privé</button><button class="kqm-secondary" id="kqmRulesOpen" type="button">Règles du jeu</button></div>
+              <div class="kqm-menu-actions"><button class="kqm-primary kqm-play-button" id="kqmStart" type="button"><span>▶</span> JOUER</button><button class="kqm-secondary" id="kqmRulesOpen" type="button">Règles du jeu</button><button class="kqm-secondary" id="kqmLeaderboardOpen" type="button">Classement</button></div>
             </section>
 
             <section class="kqm-screen kqm-question" id="kqmQuestionScreen" hidden>
@@ -101,13 +101,14 @@
         <section class="kqm-final-intro" id="kqmFinalIntro" hidden aria-live="assertive"><div><img src="./assets/logo.jpg" alt="" /><small>QUESTION FINALE</small><h2>Nous y sommes.</h2><p>Une seule question te sépare maintenant des</p><strong>1 000 KAFPOINTS</strong></div></section>
 
         <section class="kqm-rules" id="kqmRules" hidden role="dialog" aria-modal="true" aria-labelledby="kqmRulesTitle"><button class="kqm-rules-backdrop" id="kqmRulesBackdrop" type="button" aria-label="Fermer les règles"></button><div class="kqm-rules-card"><header><div><small>MODE D'EMPLOI</small><h2 id="kqmRulesTitle">Les règles du plateau</h2></div><button id="kqmRulesClose" type="button" aria-label="Fermer">×</button></header><p>Réponds correctement aux 15 questions pour gravir la pyramide et atteindre les 1 000 Kafpoints. Tu peux abandonner avant une réponse et repartir avec tes gains obtenus.</p><div class="kqm-rules-ladder"><small>PYRAMIDE DES GAINS</small><strong>0 → 1 → 2 → 5 → 10 → 20 → 40 → 50 → 75 → 100 → 200 → 300 → 400 → 500 → 750 → 1 000 KP</strong><span>Paliers : 20 et 200 KP.</span></div><div class="kqm-rules-jokers"><article><b>50:50</b><span>Élimine deux mauvaises réponses.</span></article><article><b>☎ Appeler un ami</b><span>Un membre de la kommu suggère une réponse.</span></article><article><b>♟ Vote du public</b><span>Affiche un vote cohérent avec la difficulté.</span></article></div><button class="kqm-primary" id="kqmRulesDone" type="button">J'ai compris</button></div></section>
+        <section class="kqm-rules kqm-leaderboard" id="kqmLeaderboard" hidden role="dialog" aria-modal="true" aria-labelledby="kqmLeaderboardTitle"><button class="kqm-rules-backdrop" id="kqmLeaderboardBackdrop" type="button" aria-label="Fermer le classement"></button><div class="kqm-rules-card kqm-leaderboard-card"><header><div><small>CLASSEMENT OFFICIEL</small><h2 id="kqmLeaderboardTitle">Les Kafmillionnaires</h2></div><button id="kqmLeaderboardClose" type="button" aria-label="Fermer">×</button></header><p>Meilleures performances, régularité et utilisation des jokers sur le plateau.</p><div class="kqm-leaderboard-list" id="kqmLeaderboardList"><p>Chargement du classement…</p></div></div></section>
       </section>
 
       <section class="kqm-sound-prompt" id="kqmSoundPrompt" hidden role="dialog" aria-modal="true" aria-labelledby="kqmSoundPromptTitle"><div class="kqm-sound-prompt-card"><button class="kqm-sound-prompt-close" id="kqmSoundPromptClose" type="button" aria-label="Fermer">×</button><span class="kqm-sound-prompt-logo" aria-hidden="true">K</span><small>AVANT D'ENTRER SUR LE PLATEAU</small><h2 id="kqmSoundPromptTitle">Choisis ton expérience</h2><p>Le son pilote le générique, la tension, les jokers et les paliers.</p><div><button class="kqm-primary" id="kqmSoundOn" type="button"><span>🔊</span><strong>Jouer avec le son</strong><small>Expérience ultra immersive</small></button><button class="kqm-secondary" id="kqmSoundOff" type="button"><span>🔇</span><strong>Jouer sans son</strong><small>Mode baltrink</small></button></div></div></section>
     </main>
 
     <script src="./host-dialogues.js?v=5" defer></script>
-    <script src="./game.js?v=9" defer></script>
+    <script src="./game.js?v=10" defer></script>
     <script src="./web-shell.js?v=3" defer></script>
   </body>
 </html>

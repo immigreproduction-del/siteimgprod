@@ -4,6 +4,7 @@
   const params = new URLSearchParams(location.search);
   const requestedGame = params.get("game") || "";
   const allowed = new Set(["luigi", "louisdegigi"]);
+  const publicGames = new Set(["daily-kafmusic", "blindtest"]);
   const app = document.querySelector("#gamesApp");
   const lock = document.querySelector("#gameLock");
   const views = [...document.querySelectorAll("[data-game-view]")];
@@ -23,12 +24,10 @@
   function showView() { views.forEach((view) => { view.hidden = view.dataset.gameView !== requestedGame; }); }
 
   async function checkAccess() {
-    if (!allowed.has(normalize(requestedGame))) {
-      const data = await api("/api/community?view=session");
-      const user = data.user || null;
-      return Boolean(user && [user.username, user.displayName].some((value) => allowed.has(normalize(value))));
-    }
-    return false;
+    if (publicGames.has(requestedGame)) return true;
+    const data = await api("/api/community?view=session");
+    const user = data.user || null;
+    return Boolean(user && [user.username, user.displayName].some((value) => allowed.has(normalize(value))));
   }
 
   async function loadTracks() { const data = await api("/api/tracks"); return tracksForGames(Array.isArray(data.tracks) ? data.tracks : []); }

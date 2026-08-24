@@ -50,8 +50,9 @@ function fakeDb(user = { id: "user-1", username: "Luigi" }) {
                 const key = bindings[0];
                 counts.set(key, (counts.get(key) || 0) + 1);
               }
-              return { success: true };
+              return { success: true, meta: { changes: 1 } };
             },
+            async all() { return { results: [] }; },
             async first() {
               if (/FROM community_sessions/i.test(sql)) return user;
               if (/SELECT count FROM security_rate_limits/i.test(sql)) return { count: counts.get(bindings[0]) || 1 };
@@ -59,7 +60,8 @@ function fakeDb(user = { id: "user-1", username: "Luigi" }) {
             },
           };
         },
-        async run() { return { success: true }; },
+        async run() { return { success: true, meta: { changes: 1 } }; },
+        async all() { return { results: [] }; },
       };
     },
   };
@@ -118,6 +120,12 @@ response = await scoreboard.onRequestPost({
 });
 assert.equal(response.status, 403);
 
+response = await kafpoints.onRequestGet({
+  request: request("https://immigreprod.pages.dev/api/kafpoints?view=kafmillion-leaderboard"),
+  env: { IMMIGRE_DB: fakeDb() },
+});
+assert.equal(response.status, 200, "The official Kafmillion leaderboard must be publicly readable");
+
 response = await kafpoints.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/kafpoints", {
     method: "POST",
@@ -126,7 +134,7 @@ response = await kafpoints.onRequestPost({
   }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-2", username: "Elzen" }) },
 });
-assert.equal(response.status, 403, "Kafmillion rewards must stay private during the beta");
+assert.equal(response.status, 200, "Kafmillion must be available to every connected member after the official release");
 
 response = await kafpoints.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/kafpoints", {
@@ -136,7 +144,7 @@ response = await kafpoints.onRequestPost({
   }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-misty", username: "MiStY" }) },
 });
-assert.equal(response.status, 403, "Misty must not access the private beta rewards");
+assert.equal(response.status, 400, "An impossible Kafmillion gain must be rejected");
 
 response = await kafpoints.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/kafpoints", {
@@ -146,7 +154,7 @@ response = await kafpoints.onRequestPost({
   }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-1", username: "Luigi" }) },
 });
-assert.equal(response.status, 403, "Kafmillion rewards must stay disabled during the private beta");
+assert.equal(response.status, 400, "Invalid official Kafmillion results must stay rejected");
 
 const cloudEnv = {
   IMMIGRE_DB: fakeDb(),

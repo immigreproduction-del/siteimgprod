@@ -22,10 +22,10 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=30" />
+    <link rel="stylesheet" href="/social-app.css?v=31" />
     <link rel="stylesheet" href="/social-hub.css?v=32" />
-    <link rel="stylesheet" href="/kafmillion-game.css?v=10" />
-    <link rel="stylesheet" href="/kafmillion-tv.css?v=11" />
+    <link rel="stylesheet" href="/kafmillion-game.css?v=11" />
+    <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=4" />
   </head>
   <body>
@@ -66,10 +66,10 @@
             </span>
             <button type="button" id="hubDailyKafmusicPlay"><i aria-hidden="true">▶</i><b>Écouter</b></button>
           </section>
-          <button class="hub-kqm-teaser hub-kqm-teaser-locked" id="hubKafmillionTeaser" type="button" data-kqm-entry disabled aria-disabled="true">
+          <button class="hub-kqm-teaser" id="hubKafmillionTeaser" type="button" data-kqm-entry data-app-view="kafmillion">
             <span class="hub-kqm-teaser-art" aria-hidden="true"><img src="/assets/games/kafmillion-logo.jpg" alt="" /></span>
-            <span><small>PROCHAINEMENT</small><strong>Qui veut gagner des Kafpoints ?</strong><em>15 questions · jusqu'à 1 000 KP</em></span>
-            <b>Bientôt disponible <i aria-hidden="true">›</i></b>
+            <span><small>DISPONIBLE MAINTENANT</small><strong>Qui veut gagner des Kafpoints ?</strong><em>15 questions · jusqu'à 1 000 KP</em></span>
+            <b>Jouer <i aria-hidden="true">›</i></b>
           </button>
           <button class="hub-live-teaser" id="hubLiveTeaser" type="button" data-app-view="live">
             <span class="hub-live-teaser-icon hub-live-teaser-art" aria-hidden="true"><img src="/assets/logos/kommu-icon.png" alt="" /></span>
@@ -265,7 +265,7 @@
                     <div class="kqm-theme-selector" id="kqmThemeSelector"></div>
                     <div class="kqm-theme-mode" id="kqmThemeMode"><strong>Jeu principal · Général activé</strong><span>Chargement de la banque…</span></div>
                   </section>
-                  <div class="kqm-menu-actions"><button class="kqm-primary kqm-play-button" id="kqmStart" type="button" disabled><span>▶</span> Bientôt disponible</button><button class="kqm-secondary" id="kqmRulesOpen" type="button">Règles du jeu</button></div>
+                  <div class="kqm-menu-actions"><button class="kqm-primary kqm-play-button" id="kqmStart" type="button"><span>▶</span> JOUER</button><button class="kqm-secondary" id="kqmRulesOpen" type="button">Règles du jeu</button><button class="kqm-secondary" id="kqmLeaderboardOpen" type="button">Classement</button></div>
                 </section>
                 <section class="kqm-screen kqm-question" id="kqmQuestionScreen" hidden>
                   <div class="kqm-question-meta"><span id="kqmDifficulty">Question facile</span><b id="kqmCurrentPalier">PALIER 1 · 1 → 20 KP</b><strong id="kqmCurrentGain">0 KP</strong></div>
@@ -296,6 +296,7 @@
                 <button class="kqm-primary" id="kqmRulesDone" type="button">J'ai compris</button>
               </div>
             </section>
+            <section class="kqm-rules kqm-leaderboard" id="kqmLeaderboard" hidden role="dialog" aria-modal="true" aria-labelledby="kqmLeaderboardTitle"><button class="kqm-rules-backdrop" id="kqmLeaderboardBackdrop" type="button" aria-label="Fermer le classement"></button><div class="kqm-rules-card kqm-leaderboard-card"><header><div><small>CLASSEMENT OFFICIEL</small><h2 id="kqmLeaderboardTitle">Les Kafmillionnaires</h2></div><button id="kqmLeaderboardClose" type="button" aria-label="Fermer">×</button></header><p>Meilleures performances, régularité et utilisation des jokers sur le plateau.</p><div class="kqm-leaderboard-list" id="kqmLeaderboardList"><p>Chargement du classement…</p></div></div></section>
             <div class="kqm-lock"><div><span>EN PRÉPARATION</span><h2>Les lumières chauffent encore.</h2><p>La structure complète du jeu est prête. Les portes ouvriront après le grand GO.</p><b>Bientôt disponible</b></div></div>
           </section>
         </section>
@@ -385,7 +386,7 @@
               </div>
             </details>
           </section>
-          <section class="app-settings-card app-settings-account-card">
+          <section class="app-settings-card app-settings-account-card" id="appPasswordSettingsCard">
             <div class="app-settings-heading"><p class="app-kicker">Compte</p><h2>Sécurité du compte</h2></div>
             <form id="appPasswordForm" class="app-settings-form">
               <label>Ancien mot de passe<input id="appCurrentPassword" type="password" minlength="10" autocomplete="current-password" required /></label>
@@ -397,7 +398,7 @@
             <div class="app-settings-account-actions">
               <button class="app-text-button" type="button" id="appCloseSessions">Fermer les autres sessions</button>
             </div>
-            <p class="app-settings-note">Le changement est valable sur le site Immigré Production et dans Immigré App.</p>
+            <p class="app-settings-note">Le changement est valable sur le site Immigré Production et dans Immigré App. Mot de passe oublié ? Envoie un message à Luigi pour qu'il t'en attribue un nouveau.</p>
           </section>
           <section class="app-settings-card app-settings-account-card">
             <div class="app-settings-heading"><p class="app-kicker">Données</p><h2>Gestion du compte</h2></div>
@@ -640,10 +641,10 @@
         <button class="kqm-announcement-backdrop" id="kqmAnnouncementBackdrop" type="button" aria-label="Fermer"></button>
         <div class="kqm-announcement-card">
           <img src="/assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints ?" />
-          <small>NOUVEAU JEU EN PRÉPARATION</small>
+          <small>SORTIE OFFICIELLE</small>
           <h2 id="kqmAnnouncementTitle">Qui veut gagner des Kafpoints ?</h2>
-          <p>Je vous fais confiance : n'utilisez pas Google pour chercher vos réponses et jouez le jeu.<br />Sortie prochainement.</p>
-          <button class="kqm-primary" id="kqmAnnouncementClose" type="button">J'ai compris</button>
+          <p>Ça y est : le grand jeu est disponible pour tout le monde. Grimpe la pyramide, gagne des Kafpoints et entre dans le classement officiel.</p>
+          <button class="kqm-primary" id="kqmAnnouncementClose" type="button">Entrer sur le plateau</button>
         </div>
       </section>
 
@@ -651,11 +652,11 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=49" defer></script>
+    <script src="/social-app.js?v=50" defer></script>
     <script src="/social-hub.js?v=38" defer></script>
     <script src="/social-community-suite.js?v=11" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
-    <script src="/kafmillion-game.js?v=22" defer></script>
+    <script src="/kafmillion-game.js?v=23" defer></script>
     <script src="/kafpoints-client.js?v=5" defer></script>
   </body>
 </html>

@@ -1801,7 +1801,7 @@
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
           <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${profile.kafTitle ? `<i class="app-profile-kaftitle">${escapeHtml(kafItemLabel(profile.kafTitle))}</i>` : ""}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
-          ${ownProfile ? `<button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button>` : ""}
+          ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfilePasswordButton"><span aria-hidden="true">⚿</span> Mot de passe</button></div>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>
         ${profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i>${kafBadges ? `<div>${kafBadges}</div>` : ""}</div>` : ""}
@@ -2179,7 +2179,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=50", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=51", { scope: "/social-app/" }).catch(() => {});
       }
       return;
     }
@@ -2207,7 +2207,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=50", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=51", { scope: "/social-app/" }).catch(() => {});
     }
   }
 
@@ -2421,6 +2421,12 @@
       if (statusButton) return submitCommunityStatus(statusButton.dataset.appStatus || "");
       const editProfile = event.target.closest("#appProfileEditButton");
       if (editProfile) return openProfileEditor();
+      const editPassword = event.target.closest("#appProfilePasswordButton");
+      if (editPassword) {
+        setView("settings");
+        requestAnimationFrame(() => $("#appPasswordSettingsCard")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        return;
+      }
       const removeMedia = event.target.closest("[data-remove-media]");
       if (removeMedia) { state.media.splice(Number(removeMedia.dataset.removeMedia), 1); renderUploadPreview(); saveComposeDraft(); return; }
       const removeYoutube = event.target.closest("[data-remove-youtube]");

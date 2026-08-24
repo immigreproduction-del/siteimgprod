@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const PUBLIC_ENABLED = false;
+  const PUBLIC_ENABLED = true;
   const PRIVATE_TESTERS = new Set(["luigi", "louisdegigi"]);
   const GAIN_LADDER = [0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 750, 1000];
   const SAFETY_GAINS = new Set([20, 200]);
@@ -104,6 +104,8 @@
     lifelineResult: "",
     runId: "",
     resultSubmitted: false,
+    correctAnswers: 0,
+    outcome: "defeat",
     selectedThemes: new Set(),
     themePanelParent: null,
     themePanelNextSibling: null,
@@ -407,7 +409,7 @@
       if (allowed) entry.dataset.appView = "kafmillion";
       else delete entry.dataset.appView;
       const label = $("small", entry);
-      if (label) label.textContent = allowed ? "Bêta privée · Luigi" : "Accès privé";
+      if (label) label.textContent = allowed ? "Disponible maintenant" : "Accès privé";
     });
     if (allowed && !state.autoIntroStarted && !state.experienceOpen) {
       state.autoIntroStarted = true;
@@ -682,7 +684,7 @@
   }
 
   async function submitGameReward(gain, runId = state.runId, attempt = 0) {
-    if (!gain || !runId || state.resultSubmitted) return;
+    if (!runId || state.resultSubmitted) return;
     state.resultSubmitted = true;
     try {
       const response = await fetch("/api/kafpoints", {
@@ -690,7 +692,7 @@
         credentials: "same-origin",
         cache: "no-store",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ action: "claim-kafmillion-result", gain, runId }),
+        body: JSON.stringify({ action: "claim-kafmillion-result", gain, runId, correctAnswers: state.correctAnswers, reachedQuestion: Math.min(15, state.questionIndex + 1), reachedTier: Math.min(3, Math.floor(state.questionIndex / 5) + 1), used: state.used, outcome: state.outcome }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok !== true) throw new Error(data.error || "Récompense indisponible.");
@@ -715,6 +717,7 @@
     state.jokerBusy = false;
     state.locked = true;
     state.gain = Math.max(0, Number(gain || 0));
+    state.outcome = result;
     game.dataset.result = result;
     game.dataset.final = "false";
     showScreen("finish");
@@ -765,6 +768,7 @@
     if (index !== item.correct) selected.classList.add("is-wrong");
     game.classList.remove("is-suspense");
     if (index === item.correct) {
+      state.correctAnswers += 1;
       game.dataset.phase = "correct";
       state.gain = questionGain(state.questionIndex);
       if (SAFETY_GAINS.has(state.gain)) state.securedGain = state.gain;
@@ -1055,6 +1059,19 @@
   function openRules() { $("#kqmRules").hidden = false; }
   function closeRules() { $("#kqmRules").hidden = true; }
 
+  const safeText = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  async function openLeaderboard() {
+    const modal = $("#kqmLeaderboard"); const list = $("#kqmLeaderboardList");
+    if (!modal || !list) return;
+    modal.hidden = false; list.innerHTML = '<p class="kqm-leaderboard-empty">Chargement du classement…</p>';
+    try {
+      const response = await fetch("/api/kafpoints?view=kafmillion-leaderboard", { cache: "no-store", credentials: "same-origin" });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Classement indisponible.");
+      list.innerHTML = data.leaderboard?.length ? data.leaderboard.map((entry) => `<article class="kqm-leaderboard-row ${entry.rank <= 3 ? "is-podium" : ""}"><b class="kqm-leaderboard-rank">${entry.rank}</b><div class="kqm-leaderboard-user"><img src="${safeText(entry.avatarUrl || "/assets/logos/immigre-production-logo.png")}" alt="" /><span><strong>${safeText(entry.displayName || entry.username)}</strong><small>@${safeText(entry.username)} · ${entry.gamesPlayed} partie${entry.gamesPlayed > 1 ? "s" : ""}</small></span></div><span class="kqm-leaderboard-stat"><small>Bonnes réponses</small><strong>${Number(entry.averageCorrect).toLocaleString("fr-FR")}/15</strong></span><span class="kqm-leaderboard-stat"><small>Palier moyen</small><strong>${Number(entry.averageTier).toLocaleString("fr-FR")}</strong></span><span class="kqm-leaderboard-stat"><small>Meilleur gain</small><strong>${Number(entry.bestGain).toLocaleString("fr-FR")} KP</strong></span><span class="kqm-leaderboard-stat"><small>Jokers / partie</small><strong>${Number(entry.averageJokers).toLocaleString("fr-FR")}</strong></span></article>`).join("") : '<p class="kqm-leaderboard-empty">Aucune partie officielle pour le moment. À toi d’ouvrir le classement.</p>';
+    } catch (error) { list.innerHTML = `<p class="kqm-leaderboard-empty">${safeText(error.message)}</p>`; }
+  }
+  function closeLeaderboard() { const modal = $("#kqmLeaderboard"); if (modal) modal.hidden = true; }
+
   function openThemePicker() {
     const panel = $("#kqmThemePanel");
     if (!panel) return;
@@ -1217,6 +1234,8 @@
     state.securedGain = 0;
     state.runId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     state.resultSubmitted = false;
+    state.correctAnswers = 0;
+    state.outcome = "defeat";
     resetJokers();
     game.classList.add("is-entering-game");
     showScreen("question");
@@ -1320,6 +1339,9 @@
   $("#kqmRulesOpen").addEventListener("click", openRules);
   $("#kqmRulesClose").addEventListener("click", closeRules);
   $("#kqmRulesDone").addEventListener("click", closeRules);
+  $("#kqmLeaderboardOpen")?.addEventListener("click", openLeaderboard);
+  $("#kqmLeaderboardClose")?.addEventListener("click", closeLeaderboard);
+  $("#kqmLeaderboardBackdrop")?.addEventListener("click", closeLeaderboard);
   $("#kqmRulesBackdrop").addEventListener("click", closeRules);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && $("#kqmThemePanel")?.classList.contains("is-open")) {
