@@ -429,7 +429,7 @@
     later(show, 1200);
   }
 
-  const HOST = window.KAFMILLION_HOST || { name: "LE PRÉSENTATEUR", assets: {}, dialogues: {} };
+  const HOST = window.KAFMILLION_HOST || { name: "MR SKYJAMES", assets: {}, dialogues: {} };
   const reducedMotionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const hostStateForMood = (mood) => ({
     easy: "asking",
@@ -472,7 +472,7 @@
     const presenter = $("#kqmPresenterAsset");
     if (presenter && asset && presenter.getAttribute("src") !== asset) presenter.src = asset;
     const name = $("#kqmPresenterName");
-    if (name) name.textContent = HOST.name || "LE PRÉSENTATEUR";
+    if (name) name.textContent = HOST.name || "MR SKYJAMES";
     if (line) writeHostLine(line);
   }
 

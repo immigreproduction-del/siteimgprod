@@ -2,7 +2,7 @@
   "use strict";
 
   window.KAFMILLION_HOST = Object.freeze({
-    name: "LE PRÉSENTATEUR",
+    name: "MR SKYJAMES",
     typewriter: true,
     typewriterDelay: 12,
     assets: {
