@@ -696,6 +696,9 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok !== true) throw new Error(data.error || "Récompense indisponible.");
+      if (data.result?.rewardCapped) {
+        window.dispatchEvent(new CustomEvent("immigre:toast", { detail: "Tes 3 premières parties rémunérées sont déjà utilisées. Tu peux continuer à jouer, mais les prochaines ne rapporteront plus de Kafpoints." }));
+      }
       window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     } catch (error) {
       if (attempt < 1 && state.runId === runId) {

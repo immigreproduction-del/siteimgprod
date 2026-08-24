@@ -43,6 +43,7 @@ export async function ensureKafpointsSchema(db) {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_purchases (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, item_id TEXT NOT NULL, cost INTEGER NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id, item_id))`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_inventory (user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL, equipped INTEGER NOT NULL DEFAULT 0, acquired_at TEXT NOT NULL, PRIMARY KEY(user_id, item_id))`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_runs (run_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, correct_answers INTEGER NOT NULL DEFAULT 0, reached_question INTEGER NOT NULL DEFAULT 0, reached_tier INTEGER NOT NULL DEFAULT 1, gain INTEGER NOT NULL DEFAULT 0, fifty_used INTEGER NOT NULL DEFAULT 0, phone_used INTEGER NOT NULL DEFAULT 0, audience_used INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL DEFAULT 'defeat', created_at TEXT NOT NULL)`).run();
+    await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_reward_limits (user_id TEXT PRIMARY KEY, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_user_date_idx ON community_kafpoints_ledger(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_action_date_idx ON community_kafpoints_ledger(user_id, action, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_purchase_user_idx ON community_kafpoints_purchases(user_id, created_at DESC)").run();
@@ -57,6 +58,19 @@ export async function recordKafmillionRun(db, { runId, userId, correctAnswers = 
   const result = await db.prepare(`INSERT OR IGNORE INTO community_kafmillion_runs (run_id, user_id, correct_answers, reached_question, reached_tier, gain, fifty_used, phone_used, audience_used, outcome, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(runId, userId, correctAnswers, reachedQuestion, reachedTier, gain, used.fifty ? 1 : 0, used.phone ? 1 : 0, used.audience ? 1 : 0, outcome, new Date().toISOString()).run();
   return { recorded: Number(result.meta?.changes || 0) > 0 };
+}
+
+export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
+  await ensureKafpointsSchema(db);
+  const existing = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'kafmillion-game'").bind(userId).first();
+  const now = new Date().toISOString();
+  const currentCount = Math.max(0, Math.min(limit, Number(existing?.count || 0)));
+  await db.prepare("INSERT OR IGNORE INTO community_kafmillion_reward_limits (user_id, rewarded_games, updated_at) VALUES (?, ?, ?)")
+    .bind(userId, currentCount, now).run();
+  const update = await db.prepare("UPDATE community_kafmillion_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND rewarded_games < ?")
+    .bind(now, userId, limit).run();
+  const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_reward_limits WHERE user_id = ?").bind(userId).first();
+  return { granted: Number(update.meta?.changes || 0) > 0, rewardedGames: Number(row?.rewarded_games || 0), limit };
 }
 
 export async function kafmillionLeaderboard(db) {

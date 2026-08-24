@@ -14,3 +14,9 @@ CREATE TABLE IF NOT EXISTS community_kafmillion_runs (
 
 CREATE INDEX IF NOT EXISTS community_kafmillion_user_date_idx ON community_kafmillion_runs(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS community_kafmillion_rank_idx ON community_kafmillion_runs(correct_answers DESC, gain DESC);
+
+CREATE TABLE IF NOT EXISTS community_kafmillion_reward_limits (
+  user_id TEXT PRIMARY KEY,
+  rewarded_games INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);

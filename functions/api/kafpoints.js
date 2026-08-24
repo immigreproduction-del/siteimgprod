@@ -1,5 +1,5 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, ensureKafpointsSchema, equipKafItem, kafDay, kafmillionLeaderboard, kafpointsDashboard, purchaseKafItem, recordKafmillionRun } from "./_kafpoints.js";
+import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, ensureKafpointsSchema, equipKafItem, kafDay, kafmillionLeaderboard, kafpointsDashboard, purchaseKafItem, recordKafmillionRun, reserveKafmillionRewardSlot } from "./_kafpoints.js";
 
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
 
@@ -56,7 +56,13 @@ export async function onRequestPost({ request, env }) {
       const outcome = ["victory", "defeat", "quit"].includes(body.outcome) ? body.outcome : "defeat";
       const used = { fifty: body.used?.fifty === true, phone: body.used?.phone === true, audience: body.used?.audience === true };
       const recorded = await recordKafmillionRun(env.IMMIGRE_DB, { runId, userId: user.id, correctAnswers, reachedQuestion, reachedTier, gain, used, outcome });
-      const reward = gain > 0 ? await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "kafmillion-game", referenceKey: runId, points: gain, label: `Qui veut gagner des Kafpoints : ${gain} KP` }) : { awarded: 0 };
+      let reward = { awarded: 0, rewardedGames: 0, rewardLimit: 3, rewardCapped: false };
+      if (recorded.recorded && gain > 0) {
+        const slot = await reserveKafmillionRewardSlot(env.IMMIGRE_DB, user.id, 3);
+        reward = slot.granted
+          ? { ...(await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "kafmillion-game", referenceKey: runId, points: gain, label: `Qui veut gagner des Kafpoints : ${gain} KP` })), rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: false }
+          : { awarded: 0, rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: true };
+      }
       result = { ...reward, ...recorded };
     }
     else return json({ error: "Action Kafpoints inconnue." }, 400);
