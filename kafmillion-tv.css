@@ -88,7 +88,7 @@
 .kqm-top-actions button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(158, 202, 255, .34); border-radius: 50%; background: rgba(4, 9, 31, .72); color: var(--kqm-text); font-size: .8rem; transition: border-color var(--kqm-fast), color var(--kqm-fast), transform var(--kqm-fast); }
 .kqm-top-actions button:hover { border-color: var(--kqm-gold-line); color: var(--kqm-gold); transform: scale(1.05); }
 
-.kqm-stage { position: relative; z-index: var(--kqm-layer-stage); display: grid; grid-template-columns: minmax(185px, 24%) minmax(420px, 1fr) minmax(160px, 18%); min-height: 570px; }
+.kqm-stage { position: relative; z-index: var(--kqm-layer-stage); display: grid; grid-template-columns: minmax(205px, 26%) minmax(420px, 1fr) minmax(160px, 18%); min-height: 570px; }
 .kqm-content { position: relative; z-index: 4; display: grid; min-width: 0; place-items: center; padding: clamp(20px, 3vw, 44px) clamp(18px, 3.4vw, 52px); }
 .kqm-screen { width: min(100%, 850px); text-align: center; }
 
@@ -97,7 +97,7 @@
 .kqm-presenter-orbit { position: absolute; top: 14%; left: 50%; width: 92%; aspect-ratio: 1; transform: translateX(-50%); }
 .kqm-presenter-orbit i { position: absolute; inset: 0; border: 1px solid rgba(104, 153, 241, .24); border-radius: 50%; }
 .kqm-presenter-orbit i:nth-child(2) { inset: 14%; border-color: rgba(245, 200, 91, .2); animation: kqm-tv-orbit 18s linear infinite; }
-.kqm-presenter img { position: relative; z-index: 2; width: min(112%, 320px); max-height: 83%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 26px 28px rgba(0, 0, 0, .72)); transform-origin: 50% 100%; transition: filter var(--kqm-medium), transform var(--kqm-medium), opacity var(--kqm-medium); }
+.kqm-presenter img { position: relative; z-index: 2; width: min(124%, 360px); max-height: 88%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 26px 28px rgba(0, 0, 0, .72)); transform-origin: 50% 100%; transition: filter var(--kqm-medium), transform var(--kqm-medium), opacity var(--kqm-medium); }
 .kqm-game[data-host-state="asking"] .kqm-presenter img { transform: translateY(-1%) rotate(-.5deg); }
 .kqm-game[data-host-state="waiting"] .kqm-presenter img,
 .kqm-game[data-host-state="suspense"] .kqm-presenter img { filter: brightness(.72) saturate(.82) drop-shadow(0 28px 34px rgba(0, 0, 0, .84)); transform: translateY(1%) scale(1.015); }
@@ -274,8 +274,10 @@ body.kqm-immersive { background: #000; }
 .kqm-game.is-immersive { border-radius: 0; }
 .kqm-game.is-immersive .kqm-content { overflow: auto; }
 .kqm-game[data-screen="menu"] .kqm-stage { grid-template-columns: 1fr; min-height: 655px; }
-.kqm-game[data-screen="menu"] .kqm-presenter,
 .kqm-game[data-screen="menu"] .kqm-ladder { display: none; }
+.kqm-game[data-screen="menu"] .kqm-presenter { position: absolute; z-index: 2; right: auto; bottom: 0; left: max(18px, 4vw); display: flex; width: min(27vw, 390px); height: min(72vh, 700px); opacity: .94; pointer-events: none; }
+.kqm-game[data-screen="menu"] .kqm-presenter figcaption { display: none; }
+.kqm-game[data-screen="menu"] .kqm-presenter img { width: 100%; max-width: none; height: 100%; max-height: none; }
 .kqm-game[data-screen="menu"] .kqm-content { grid-column: 1; padding-top: 24px; padding-bottom: 28px; }
 .kqm-game[data-screen="finish"] .kqm-stage { grid-template-columns: minmax(160px, 25%) 1fr; }
 .kqm-game[data-screen="finish"] .kqm-ladder { display: none; }
@@ -422,13 +424,13 @@ body.kqm-immersive { background: #000; }
   .kqm-brand > img { width: 37px; height: 37px; }
   .kqm-question-counter { min-width: 78px; padding: 4px 8px; }
   .kqm-stage,
-  .kqm-game.is-immersive .kqm-stage { grid-template-columns: 1fr; grid-template-rows: 103px minmax(0, 1fr) 58px; min-height: 620px; }
+  .kqm-game.is-immersive .kqm-stage { grid-template-columns: 1fr; grid-template-rows: 122px minmax(0, 1fr) 58px; min-height: 620px; }
   .kqm-game.is-immersive .kqm-stage { min-height: 0; }
   .kqm-game.is-immersive.is-audience-visible .kqm-stage { grid-template-rows: 103px minmax(0, 1fr) 0; }
   .kqm-presenter { grid-row: 1; display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: end; justify-items: center; overflow: hidden; }
   .kqm-presenter-orbit { top: 4px; left: 42px; width: 80px; transform: none; }
   .kqm-presenter-light { display: none; }
-  .kqm-presenter img { grid-column: 1; width: 82px; height: 100px; max-height: none; object-position: center bottom; }
+  .kqm-presenter img { grid-column: 1; width: 104px; height: 120px; max-height: none; object-position: center bottom; }
   .kqm-presenter figcaption { position: relative; right: auto; bottom: auto; left: auto; grid-column: 2; align-self: center; width: calc(100% - 8px); min-height: 66px; padding: 9px 10px 9px 13px; }
   .kqm-presenter figcaption span { min-height: 2.7em; font-size: .62rem; }
   .kqm-content,
@@ -457,6 +459,7 @@ body.kqm-immersive { background: #000; }
   .kqm-lifelines button small { font-size: .37rem; }
   .kqm-quit { min-width: 94px; }
   .kqm-game[data-screen="menu"] .kqm-stage { grid-template-rows: 1fr; min-height: 680px; }
+  .kqm-game[data-screen="menu"] .kqm-presenter { top: auto; right: auto; bottom: 0; left: 4px; width: 108px; height: 170px; opacity: .72; }
   .kqm-game[data-screen="menu"] .kqm-content { align-items: start; padding: 12px 14px max(24px, env(safe-area-inset-bottom)); overflow-y: auto; }
   .kqm-game[data-screen="menu"] .kqm-screen { width: 100%; max-width: none; }
   .kqm-game[data-screen="menu"] .kqm-welcome { align-content: start; width: 100%; }
@@ -482,6 +485,12 @@ body.kqm-immersive { background: #000; }
   .kqm-answer-confirmation { align-items: end; padding: 10px 8px max(16px, env(safe-area-inset-bottom)); }
   .kqm-answer-confirmation > div { padding: 13px 8px; }
   .kqm-answer-confirmation h2 { font-size: 1.6rem; }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .kqm-stage { grid-template-columns: 145px minmax(0, 1fr) minmax(145px, 19%); }
+  .kqm-presenter img { width: 132%; max-height: 96%; }
+  .kqm-game[data-screen="menu"] .kqm-presenter { top: auto; right: auto; bottom: 0; left: 8px; width: 150px; height: 230px; opacity: .8; }
 }
 
 @media (max-height: 560px) and (orientation: landscape) {
@@ -685,13 +694,13 @@ html.app-ios .kqm-game {
   html.app-ios .kqm-game.is-immersive .kqm-question-counter small { font-size: .5rem; }
   html.app-ios .kqm-game.is-immersive .kqm-question-counter strong { font-size: .8rem; }
   html.app-ios .kqm-game.is-immersive .kqm-top-actions button { width: 40px; height: 40px; font-size: .88rem; }
-  html.app-ios .kqm-game.is-immersive .kqm-stage { grid-template-rows: 114px minmax(0, 1fr) 62px; }
-  html.app-ios .kqm-game.is-immersive.is-audience-visible .kqm-stage { grid-template-rows: 114px minmax(0, 1fr) 0; }
+  html.app-ios .kqm-game.is-immersive .kqm-stage { grid-template-rows: 128px minmax(0, 1fr) 62px; }
+  html.app-ios .kqm-game.is-immersive.is-audience-visible .kqm-stage { grid-template-rows: 128px minmax(0, 1fr) 0; }
   html.app-ios .kqm-game.is-immersive .kqm-content { overflow-x: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   html.app-ios .kqm-game.is-immersive .kqm-content::-webkit-scrollbar { display: none; }
-  html.app-ios .kqm-game.is-immersive .kqm-presenter { grid-template-columns: 96px minmax(0, 1fr); }
-  html.app-ios .kqm-game.is-immersive .kqm-presenter-orbit { left: 48px; width: 92px; }
-  html.app-ios .kqm-game.is-immersive .kqm-presenter img { width: 96px; height: 112px; }
+  html.app-ios .kqm-game.is-immersive .kqm-presenter { grid-template-columns: 110px minmax(0, 1fr); }
+  html.app-ios .kqm-game.is-immersive .kqm-presenter-orbit { left: 55px; width: 104px; }
+  html.app-ios .kqm-game.is-immersive .kqm-presenter img { width: 110px; height: 128px; }
   html.app-ios .kqm-game.is-immersive .kqm-presenter figcaption { width: calc(100% - 5px); min-height: 74px; padding: 10px 12px 10px 15px; }
   html.app-ios .kqm-game.is-immersive .kqm-presenter figcaption small { font-size: .47rem; }
   html.app-ios .kqm-game.is-immersive .kqm-presenter figcaption span { min-height: 2.7em; font-size: .7rem; line-height: 1.35; }
@@ -740,10 +749,10 @@ html.app-ios .kqm-game {
 }
 
 @media (max-width: 720px) and (max-height: 740px) and (orientation: portrait) {
-  html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-stage { grid-template-rows: 96px minmax(0, 1fr) 52px; }
-  html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-presenter { grid-template-columns: 82px minmax(0, 1fr); }
-  html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-presenter-orbit { left: 41px; width: 78px; }
-  html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-presenter img { width: 82px; height: 94px; }
+  html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-stage { grid-template-rows: 108px minmax(0, 1fr) 52px; }
+  html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-presenter { grid-template-columns: 96px minmax(0, 1fr); }
+  html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-presenter-orbit { left: 48px; width: 90px; }
+  html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-presenter img { width: 96px; height: 110px; }
   html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-presenter figcaption { min-height: 62px; padding-block: 7px; }
   html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-presenter figcaption span { font-size: .62rem; }
   html.app-ios .kqm-game.is-immersive[data-screen="question"] .kqm-content { padding: 6px 10px 8px; }

@@ -294,8 +294,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   bottom: 0;
   left: max(12px, 4vw);
   display: block;
-  width: min(30vw, 390px);
-  height: min(72vh, 700px);
+  width: min(35vw, 460px);
+  height: min(78vh, 760px);
   opacity: .92;
 }
 .kqm-game[data-screen="menu"] .kqm-presenter .kqw-dialogue,
