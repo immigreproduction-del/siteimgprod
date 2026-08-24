@@ -42,13 +42,13 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* The intro owns the frame before the first video frame is ready. */
 .kqm-game[data-screen="intro"] { background: #000; }
-.kqm-game[data-screen="intro"] > :not(.kqm-intro),
+.kqm-game[data-screen="intro"] > :not(.kqm-intro):not(.kqm-boot-cover),
 .kqm-game[data-screen="intro"] > .kqw-stage-bg,
 .kqm-game[data-screen="intro"] > .kqm-topbar,
 .kqm-game[data-screen="intro"] > .kqm-stage,
 .kqm-game[data-screen="intro"] > .kqm-controls { visibility: hidden; }
 
-.kqm-boot-cover { position: fixed; z-index: 1000; inset: 0; background: #000; }
+.kqm-boot-cover { position: fixed; z-index: 1000; inset: 0; visibility: visible; background: #000; }
 
 .kqw-stage-bg {
   position: absolute;
@@ -419,8 +419,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* Couches cinematographiques. */
 .kqm-intro { position: fixed; z-index: 300; inset: 0; overflow: hidden; background: #000; isolation: isolate; }
-.kqm-intro::before { content: ""; position: absolute; inset: -5%; background: linear-gradient(rgba(3, 4, 28, 0.35), rgba(2, 2, 18, 0.72)), url("./assets/stage-bg.jpg") center / cover no-repeat; filter: blur(9px) saturate(1.25); transform: scale(1.08); }
-.kqm-intro video { position: relative; z-index: 1; width: 100%; height: 100%; display: block; object-fit: contain; background: transparent; }
+.kqm-intro::before { content: ""; position: absolute; inset: 0; background: #000; }
+.kqm-intro video { position: relative; z-index: 1; width: 100%; height: 100%; display: block; object-fit: cover; background: #000; }
 .kqm-intro-shade { position: absolute; z-index: 2; inset: 0; background: radial-gradient(ellipse at center, transparent 44%, rgba(0, 0, 8, 0.72)); pointer-events: none; }
 .kqm-intro-emblem { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .kqm-intro-emblem img { width: min(35vmin, 340px); border-radius: 50%; opacity: 0; animation: kqw-intro-logo 4s 700ms ease both; }
