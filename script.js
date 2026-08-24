@@ -460,6 +460,15 @@ const gameStartSound = document.querySelector("#gameStartSound");
 const gameSniperSound = document.querySelector("#gameSniperSound");
 const gameDunkSound = document.querySelector("#gameDunkSound");
 const bonusTargets = document.querySelectorAll("[data-game-target].bonus");
+const dailyKafmusicGame = document.querySelector("#dailyKafmusicGame");
+const webDailyKafmusicAudio = document.querySelector("#webDailyKafmusicAudio");
+const webBlindtestGame = document.querySelector("#webBlindtestGame");
+const webBlindtestAudio = document.querySelector("#webBlindtestAudio");
+const webBlindtestState = { active: false, countdown: false, answered: false, round: 0, score: 0, pool: [], current: null, options: [], roundStartedAt: 0, roundDurationMs: 8500, correctTimeMs: 0, timer: null, nextTimer: null, countdownTimer: null, audioToken: 0, sound: true };
+let dailyKafmusicTrack = null;
+let dailyKafmusicDay = "";
+let dailyKafmusicClaimed = false;
+let dailyKafmusicStarted = false;
 
 function escapeHtml(value) {
   return String(value)
@@ -976,13 +985,314 @@ function canTestPrivateGames() {
 function renderPrivateGameAccess() {
   const canTest = canTestPrivateGames();
   document.querySelectorAll("[data-private-game]").forEach((button) => {
-    const href = button.dataset.gameHref || "";
+    const target = button.dataset.gameHref || button.dataset.nativeGame || "";
     button.disabled = !canTest;
-    button.dataset.privateGameReady = canTest && href ? "true" : "false";
+    button.dataset.privateGameReady = canTest && target ? "true" : "false";
     button.textContent = canTest ? "Tester en privé" : "Bientôt disponible";
     button.setAttribute("aria-label", canTest ? "Tester ce jeu en privé" : "Jeu bientôt disponible");
     button.closest("[data-private-game-card]")?.classList.toggle("is-testable", canTest);
   });
+}
+
+function webGameDay() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function webDailyTrackIndex(day, length) {
+  let hash = 2166136261;
+  for (const character of day) {
+    hash ^= character.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return length ? Math.abs(hash >>> 0) % length : -1;
+}
+
+function selectWebDailyKafmusic() {
+  const playable = tracks.filter((track) => track?.streamUrl && track.title);
+  const index = webDailyTrackIndex(webGameDay(), playable.length);
+  return index >= 0 ? playable[index] : null;
+}
+
+function renderWebDailyKafmusic() {
+  if (!dailyKafmusicGame) return;
+  const day = webGameDay();
+  if (day !== dailyKafmusicDay) {
+    dailyKafmusicDay = day;
+    dailyKafmusicTrack = selectWebDailyKafmusic();
+    dailyKafmusicClaimed = false;
+    dailyKafmusicStarted = false;
+    webDailyKafmusicAudio?.pause();
+    if (webDailyKafmusicAudio) webDailyKafmusicAudio.removeAttribute("src");
+  }
+  const track = dailyKafmusicTrack || selectWebDailyKafmusic();
+  dailyKafmusicTrack = track;
+  const artwork = document.querySelector("#webDailyKafmusicArtwork");
+  const title = document.querySelector("#webDailyKafmusicTitle");
+  const account = document.querySelector("#webDailyKafmusicAccount");
+  const status = document.querySelector("#webDailyKafmusicStatus");
+  const button = document.querySelector("#webDailyKafmusicStart");
+  if (!track) {
+    if (title) title.textContent = "Catalogue en préparation...";
+    if (status) status.textContent = "Les titres du jour ne sont pas encore disponibles.";
+    if (button) button.disabled = true;
+    return;
+  }
+  if (artwork) artwork.src = track.artwork || "assets/icons/kafmusique-du-jour.gif";
+  if (title) title.textContent = track.title;
+  if (account) account.textContent = track.account || "Immigré Production";
+  if (status && !dailyKafmusicStarted) status.textContent = dailyKafmusicClaimed ? "Mission déjà validée aujourd'hui." : "Écoute le titre en entier pour valider les 20 Kafpoints.";
+  if (button) {
+    button.disabled = false;
+    button.textContent = dailyKafmusicClaimed ? "Réécouter le titre" : dailyKafmusicStarted ? "Lecture en cours..." : "Écouter le titre";
+  }
+}
+
+async function loadWebDailyKafmusicStatus() {
+  if (!dailyKafmusicTrack?.id) return;
+  try {
+    const response = await fetch(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(dailyKafmusicTrack.id)}`, { credentials: "same-origin", cache: "no-store" });
+    if (response.ok) dailyKafmusicClaimed = Boolean((await response.json()).claimed);
+  } catch {}
+  renderWebDailyKafmusic();
+}
+
+async function claimWebDailyKafmusic() {
+  if (!dailyKafmusicTrack || dailyKafmusicClaimed) return;
+  const status = document.querySelector("#webDailyKafmusicStatus");
+  try {
+    const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: dailyKafmusicTrack.id, trackTitle: dailyKafmusicTrack.title, completed: true }) });
+    if (response.status === 401) {
+      if (status) status.textContent = "Konnecte-toi pour valider les Kafpoints.";
+      return;
+    }
+    if (!response.ok) throw new Error();
+    dailyKafmusicClaimed = true;
+    if (status) status.textContent = "Lecture terminée : +20 Kafpoints ajoutés à ton solde.";
+    renderWebDailyKafmusic();
+    window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+  } catch {
+    if (status) status.textContent = "La récompense n'a pas pu être validée. Réessaie après une nouvelle lecture.";
+  }
+}
+
+function webShuffle(items) {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(Math.random() * (index + 1));
+    [result[index], result[target]] = [result[target], result[index]];
+  }
+  return result;
+}
+
+function webUniqueTracks(items) {
+  const seen = new Set();
+  return items.filter((track) => {
+    const key = String(track?.title || "").trim().toLocaleLowerCase("fr");
+    if (!key || !track.streamUrl || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+async function loadWebBlindtestLeaderboard() {
+  const list = document.querySelector("#webBlindtestLeaderboard");
+  if (!list) return;
+  try {
+    const data = await communityApi(null, "?view=blindtest-scores");
+    const scores = Array.isArray(data.scores) ? data.scores.slice(0, 10) : [];
+    list.innerHTML = scores.length ? scores.map((score) => `<div class="web-blindtest-rank"><b>${score.rank}</b><span>${escapeHtml(score.displayName || score.username)}</span><strong>${score.bestScore}/10</strong></div>`).join("") : "<p>Aucun score pour le moment.</p>";
+  } catch {
+    list.innerHTML = "<p>Classement indisponible.</p>";
+  }
+}
+
+function stopWebBlindtest() {
+  const state = webBlindtestState;
+  state.active = false;
+  state.countdown = false;
+  state.audioToken += 1;
+  cancelAnimationFrame(state.timer);
+  clearTimeout(state.nextTimer);
+  clearTimeout(state.countdownTimer);
+  webBlindtestAudio?.pause();
+  if (webBlindtestAudio) webBlindtestAudio.removeAttribute("src");
+}
+
+function renderWebBlindtestRound() {
+  const state = webBlindtestState;
+  const artwork = document.querySelector("#webBlindtestArtwork");
+  const prompt = document.querySelector("#webBlindtestPrompt");
+  const feedback = document.querySelector("#webBlindtestFeedback");
+  const options = document.querySelector("#webBlindtestOptions");
+  const round = document.querySelector("#webBlindtestRound");
+  const score = document.querySelector("#webBlindtestScore");
+  const stage = document.querySelector("#webBlindtestStage");
+  const start = document.querySelector("#webBlindtestStart");
+  if (!state.current || !options) return;
+  state.options = webShuffle([state.current, ...webShuffle(tracks.filter((track) => track.id !== state.current.id && track.title !== state.current.title && track.streamUrl)).slice(0, 3)]);
+  state.answered = false;
+  state.roundDurationMs = Math.max(5200, 9000 - state.round * 360);
+  if (round) round.textContent = `Manche ${state.round} / ${state.pool.length}`;
+  if (score) score.textContent = `${state.score} point${state.score > 1 ? "s" : ""}`;
+  if (prompt) prompt.textContent = "Quel est ce titre ?";
+  if (feedback) feedback.textContent = "Écoute bien l'extrait surprise.";
+  if (artwork) artwork.src = state.current.artwork || "assets/logos/immigre-production-logo-poster.png";
+  stage?.classList.remove("is-revealed", "is-correct", "is-wrong");
+  options.innerHTML = state.options.map((track, index) => `<button type="button" data-web-blind-answer="${escapeHtml(track.id)}" disabled><span>${String.fromCharCode(65 + index)}</span><strong>${escapeHtml(track.title)}</strong></button>`).join("");
+  if (start) start.hidden = true;
+  playWebBlindtestAudio();
+}
+
+function startWebBlindtestTimer() {
+  const state = webBlindtestState;
+  const timer = document.querySelector("#webBlindtestTimer");
+  const feedback = document.querySelector("#webBlindtestFeedback");
+  const options = document.querySelector("#webBlindtestOptions");
+  state.roundStartedAt = performance.now();
+  state.deadline = state.roundStartedAt + state.roundDurationMs;
+  if (feedback) feedback.textContent = `${state.options.length} choix · ${(state.roundDurationMs / 1000).toFixed(1).replace(".0", "")} secondes.`;
+  options?.querySelectorAll("button").forEach((button) => { button.disabled = false; });
+  const update = () => {
+    const remaining = Math.max(0, state.deadline - performance.now());
+    if (timer) timer.style.width = `${(remaining / state.roundDurationMs) * 100}%`;
+    if (remaining <= 0) return answerWebBlindtest("");
+    state.timer = requestAnimationFrame(update);
+  };
+  update();
+}
+
+function playWebBlindtestAudio() {
+  const state = webBlindtestState;
+  const audio = webBlindtestAudio;
+  if (!audio || !state.current?.streamUrl) return;
+  const token = ++state.audioToken;
+  audio.pause();
+  audio.src = new URL(state.current.streamUrl, location.href).href;
+  audio.muted = !state.sound;
+  audio.volume = 0.82;
+  audio.onloadedmetadata = () => {
+    if (!state.active || token !== state.audioToken) return;
+    const duration = Number(audio.duration);
+    if (Number.isFinite(duration) && duration > 22) {
+      const start = Math.min(12, duration * .18);
+      const end = Math.max(start, duration - Math.max(8, state.roundDurationMs / 1000 + 2));
+      audio.currentTime = start + Math.random() * Math.max(0, end - start);
+    }
+    audio.play().then(startWebBlindtestTimer).catch(() => {
+      const feedback = document.querySelector("#webBlindtestFeedback");
+      if (feedback) feedback.textContent = "Le navigateur a bloqué l'extrait. Appuie sur relancer.";
+    });
+  };
+  audio.onended = () => answerWebBlindtest("");
+  audio.load();
+}
+
+function answerWebBlindtest(trackId) {
+  const state = webBlindtestState;
+  if (!state.active || state.answered || !state.roundStartedAt) return;
+  state.answered = true;
+  cancelAnimationFrame(state.timer);
+  webBlindtestAudio?.pause();
+  const correct = trackId === state.current.id;
+  const answerTime = Math.max(0, Math.min(state.roundDurationMs, performance.now() - state.roundStartedAt));
+  if (correct) {
+    state.score += 1;
+    state.correctTimeMs += answerTime;
+  }
+  const stage = document.querySelector("#webBlindtestStage");
+  const prompt = document.querySelector("#webBlindtestPrompt");
+  const feedback = document.querySelector("#webBlindtestFeedback");
+  const score = document.querySelector("#webBlindtestScore");
+  if (score) score.textContent = `${state.score} point${state.score > 1 ? "s" : ""}`;
+  if (prompt) prompt.textContent = state.current.title;
+  if (feedback) feedback.textContent = correct ? `Bonne réponse en ${(answerTime / 1000).toFixed(2)} s !` : "Raté. Voilà le titre qu'il fallait trouver.";
+  stage?.classList.add("is-revealed", correct ? "is-correct" : "is-wrong");
+  document.querySelectorAll("[data-web-blind-answer]").forEach((button) => {
+    button.disabled = true;
+    if (button.dataset.webBlindAnswer === state.current.id) button.classList.add("is-answer");
+    else if (button.dataset.webBlindAnswer === trackId) button.classList.add("is-wrong-answer");
+  });
+  state.nextTimer = window.setTimeout(nextWebBlindtestRound, 1300);
+}
+
+async function finishWebBlindtest() {
+  const state = webBlindtestState;
+  state.active = false;
+  cancelAnimationFrame(state.timer);
+  webBlindtestAudio?.pause();
+  const round = document.querySelector("#webBlindtestRound");
+  const prompt = document.querySelector("#webBlindtestPrompt");
+  const feedback = document.querySelector("#webBlindtestFeedback");
+  const options = document.querySelector("#webBlindtestOptions");
+  const start = document.querySelector("#webBlindtestStart");
+  if (round) round.textContent = "Partie terminée";
+  if (prompt) prompt.textContent = `${state.score} / ${state.pool.length}`;
+  if (feedback) feedback.textContent = state.score >= 8 ? "Kafmaster. Tes oreilles sont officiellement homologuées." : state.score >= 5 ? "Pas mal du tout. Encore une partie ?" : "Il va falloir réviser le catalogue Immigré Prod.";
+  if (options) options.innerHTML = "";
+  if (start) { start.hidden = false; start.textContent = "Rejouer"; }
+  try {
+    const data = await communityApi({ action: "submit-blindtest-score", score: state.score, timeMs: Math.round(state.correctTimeMs) });
+    const list = document.querySelector("#webBlindtestLeaderboard");
+    const scores = Array.isArray(data.scores) ? data.scores.slice(0, 10) : [];
+    if (list) list.innerHTML = scores.map((score) => `<div class="web-blindtest-rank"><b>${score.rank}</b><span>${escapeHtml(score.displayName || score.username)}</span><strong>${score.bestScore}/10</strong></div>`).join("") || "<p>Aucun score pour le moment.</p>";
+    window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+  } catch (error) {
+    if (feedback) feedback.textContent += ` ${error.message}`;
+  }
+}
+
+function nextWebBlindtestRound() {
+  const state = webBlindtestState;
+  if (!state.active) return;
+  if (state.round >= state.pool.length) return finishWebBlindtest();
+  state.round += 1;
+  state.current = state.pool[state.round - 1];
+  renderWebBlindtestRound();
+}
+
+function startWebBlindtest() {
+  if (tracks.filter((track) => track.streamUrl && track.title).length < 4) {
+    const feedback = document.querySelector("#webBlindtestFeedback");
+    if (feedback) feedback.textContent = "Les titres sont encore en préparation.";
+    return;
+  }
+  stopWebBlindtest();
+  const state = webBlindtestState;
+  state.active = true;
+  state.round = 0;
+  state.score = 0;
+  state.correctTimeMs = 0;
+  state.pool = webShuffle(webUniqueTracks(tracks)).slice(0, 10);
+  const feedback = document.querySelector("#webBlindtestFeedback");
+  if (feedback) feedback.textContent = "Prépare-toi...";
+  let count = 3;
+  const tick = () => {
+    if (!state.active) return;
+    if (feedback) feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !";
+    if (count <= 0) return nextWebBlindtestRound();
+    count -= 1;
+    state.countdownTimer = window.setTimeout(tick, 700);
+  };
+  tick();
+}
+
+function openNativeWebGame(kind) {
+  if (!canTestPrivateGames()) return;
+  document.querySelectorAll("[data-web-private-panel]").forEach((panel) => { panel.hidden = panel.dataset.webPrivatePanel !== kind; });
+  if (kind === "daily-kafmusic") {
+    renderWebDailyKafmusic();
+    void loadWebDailyKafmusicStatus();
+  }
+  if (kind === "blindtest") void loadWebBlindtestLeaderboard();
+  document.querySelector(`[data-web-private-panel="${kind}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function closeNativeWebGames() {
+  document.querySelectorAll("[data-web-private-panel]").forEach((panel) => { panel.hidden = true; });
+  webDailyKafmusicAudio?.pause();
+  dailyKafmusicStarted = false;
+  stopWebBlindtest();
 }
 
 function navigateToCommunityProfile(profileId, username = "") {
@@ -3366,6 +3676,7 @@ function updateCommunityAccountUi() {
   renderCommunityProfileStats();
   renderAccountRecentTracks();
   renderWrapped();
+  renderWebDailyKafmusic();
   updateSocialComposerUi();
   updateActivityConsentModal();
   updateActivityConsentSettings();
@@ -5071,6 +5382,7 @@ async function loadDynamicTracks({ forceRefresh = false } = {}) {
       tracks = data.tracks.map(normalizeDynamicTrack);
       persistTracksInBrowserCache(tracks, data.updatedAt);
       rerenderMusicSurface();
+      renderWebDailyKafmusic();
       lastDynamicTrackSyncAt = Date.now();
     }
   } catch (error) {
@@ -5957,9 +6269,53 @@ socialPostBody?.addEventListener("input", () => {
 document.querySelectorAll("[data-private-game]").forEach((button) => {
   button.addEventListener("click", () => {
     if (button.disabled || button.dataset.privateGameReady !== "true") return;
+    if (button.dataset.nativeGame) {
+      openNativeWebGame(button.dataset.nativeGame);
+      return;
+    }
     const href = button.dataset.gameHref;
     if (href) window.location.href = href;
   });
+});
+
+document.querySelectorAll("[data-web-game-close]").forEach((button) => button.addEventListener("click", closeNativeWebGames));
+document.querySelector("#webDailyKafmusicStart")?.addEventListener("click", () => {
+  const track = dailyKafmusicTrack;
+  if (!track || !webDailyKafmusicAudio) return;
+  if (webDailyKafmusicAudio.src !== new URL(track.streamUrl, location.href).href) {
+    webDailyKafmusicAudio.src = new URL(track.streamUrl, location.href).href;
+  }
+  dailyKafmusicStarted = true;
+  webDailyKafmusicAudio.play().then(() => {
+    const status = document.querySelector("#webDailyKafmusicStatus");
+    if (status) status.textContent = "Lecture en cours. Ne passe pas le titre pour valider la mission.";
+    renderWebDailyKafmusic();
+  }).catch(() => {
+    const status = document.querySelector("#webDailyKafmusicStatus");
+    if (status) status.textContent = "La lecture a été bloquée par le navigateur. Appuie à nouveau sur le bouton.";
+  });
+});
+webDailyKafmusicAudio?.addEventListener("timeupdate", () => {
+  const progress = document.querySelector("#webDailyKafmusicProgress");
+  const ratio = webDailyKafmusicAudio.duration > 0 ? webDailyKafmusicAudio.currentTime / webDailyKafmusicAudio.duration : 0;
+  if (progress) progress.style.width = `${Math.min(100, Math.max(0, ratio * 100))}%`;
+});
+webDailyKafmusicAudio?.addEventListener("ended", () => {
+  dailyKafmusicStarted = false;
+  const status = document.querySelector("#webDailyKafmusicStatus");
+  if (status) status.textContent = "Lecture terminée, validation des 20 Kafpoints...";
+  void claimWebDailyKafmusic();
+});
+document.querySelector("#webBlindtestStart")?.addEventListener("click", startWebBlindtest);
+document.querySelector("#webBlindtestOptions")?.addEventListener("click", (event) => {
+  const answer = event.target.closest("[data-web-blind-answer]");
+  if (answer) answerWebBlindtest(answer.dataset.webBlindAnswer);
+});
+document.querySelector("#webBlindtestSound")?.addEventListener("click", (event) => {
+  webBlindtestState.sound = !webBlindtestState.sound;
+  event.currentTarget.setAttribute("aria-pressed", String(webBlindtestState.sound));
+  event.currentTarget.textContent = webBlindtestState.sound ? "♪" : "×";
+  if (webBlindtestAudio) webBlindtestAudio.muted = !webBlindtestState.sound;
 });
 
 socialThemeToggle?.addEventListener("click", () => themeToggle.click());
@@ -7035,6 +7391,13 @@ if ("serviceWorker" in navigator) {
 loadPlaybackQueue();
 loadListeningHistory();
 hydrateTracksFromBrowserCache();
+renderWebDailyKafmusic();
+window.setInterval(() => {
+  if (dailyKafmusicDay !== webGameDay()) {
+    renderWebDailyKafmusic();
+    void loadWebDailyKafmusicStatus();
+  }
+}, 60000);
 renderPlaybackQueue();
 updateHeroStats(true);
 loadDynamicTracks().catch(() => {

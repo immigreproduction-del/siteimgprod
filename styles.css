@@ -2864,6 +2864,81 @@ body[data-page="store"] .cart-panel {
   .game-library-card > div:not(.game-library-card-art) { padding: 22px; }
 }
 
+.web-game-panel { position: relative; width: min(1480px, calc(100% - 32px)); margin: 24px auto 52px; overflow: hidden; border: 1px solid rgba(255,211,46,.3); border-radius: 12px; background: radial-gradient(circle at 88% 12%, rgba(255,106,61,.14), transparent 30%), linear-gradient(135deg, color-mix(in srgb, var(--panel) 88%, #3d1e52), var(--panel-strong)); box-shadow: 0 24px 70px rgba(0,0,0,.26); }
+.web-game-panel[hidden] { display: none; }
+.web-daily-kafmusic { display: grid; grid-template-columns: 210px minmax(0,1fr); gap: 28px; align-items: center; padding: 26px; }
+.web-game-panel-art { display: grid; min-height: 210px; place-items: center; border: 1px solid rgba(255,211,46,.22); border-radius: 12px; background: rgba(0,0,0,.22); }
+.web-game-panel-art img { width: min(180px, 82%); height: min(180px, 82%); object-fit: contain; filter: drop-shadow(0 18px 26px rgba(0,0,0,.4)); }
+.web-game-panel-content { min-width: 0; }
+.web-game-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.web-game-panel-heading h2 { margin: 5px 0 0; color: #fff; font-size: clamp(1.6rem, 4vw, 3.5rem); line-height: .95; text-transform: uppercase; }
+.web-game-panel-copy { max-width: 720px; margin: 12px 0 18px; color: var(--muted); line-height: 1.5; }
+.web-game-reward { flex: 0 0 auto; padding: 9px 13px; border: 1px solid rgba(255,211,46,.45); border-radius: 999px; color: #ffd32e; font-size: .82rem; font-weight: 950; }
+.web-daily-track { display: grid; grid-template-columns: 78px minmax(0,1fr); align-items: center; gap: 14px; max-width: 720px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0,0,0,.25); }
+.web-daily-track > img { width: 78px; height: 78px; border-radius: 8px; object-fit: cover; }
+.web-daily-track > div { display: grid; min-width: 0; gap: 4px; }
+.web-daily-track small { color: #ffd32e; font-size: .62rem; font-weight: 950; letter-spacing: .1em; }
+.web-daily-track strong { overflow: hidden; color: #fff; font-size: 1.1rem; text-overflow: ellipsis; white-space: nowrap; }
+.web-daily-track span { color: var(--muted); font-size: .8rem; }
+.web-game-progress { width: 100%; height: 7px; margin: 18px 0 10px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.12); }
+.web-game-progress span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff6a3d, #ffd32e); transition: width 140ms linear; }
+.web-game-status { min-height: 1.35em; margin: 8px 0 16px; color: var(--muted); font-size: .86rem; }
+.web-game-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.web-game-panel .button { min-height: 46px; }
+
+.web-blindtest { padding: 26px; }
+.web-blindtest > .web-game-panel-heading { align-items: center; }
+.web-game-sound-toggle { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--accent); font-size: 1.2rem; cursor: pointer; }
+.web-game-sound-toggle[aria-pressed="false"] { color: var(--muted); opacity: .7; }
+.web-blindtest-layout { display: grid; grid-template-columns: minmax(220px,.62fr) minmax(0,1.3fr) minmax(210px,.58fr); gap: 24px; align-items: center; margin-top: 20px; }
+.web-blindtest-stage { position: relative; width: min(280px,100%); aspect-ratio: 1; margin-inline: auto; overflow: hidden; border: 1px solid rgba(255,211,46,.35); border-radius: 50%; background: radial-gradient(circle, #39205b, #0b0a18 68%); box-shadow: 0 0 0 9px rgba(255,255,255,.025), 0 18px 52px rgba(0,0,0,.35); }
+.web-blindtest-stage::before, .web-blindtest-stage::after { position: absolute; inset: 8%; border: 1px solid rgba(255,211,46,.32); border-radius: 50%; content: ""; animation: webBlindPulse 2.8s ease-in-out infinite; }
+.web-blindtest-stage::after { inset: 19%; border-color: rgba(255,106,61,.3); animation-delay: -1.3s; }
+.web-blindtest-stage > img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; opacity: 0; filter: blur(16px) saturate(.4); transform: scale(1.08); transition: opacity .35s ease, filter .5s ease, transform .5s ease; }
+.web-blindtest-stage.is-revealed > img { opacity: 1; filter: none; transform: scale(1); }
+.web-blindtest-disc { position: absolute; z-index: 2; inset: 17%; display: grid; place-items: center; border: 2px solid rgba(255,255,255,.12); border-radius: 50%; background: repeating-radial-gradient(circle, #17121e 0 4px, #090810 5px 8px); box-shadow: 0 0 36px rgba(255,106,61,.24); }
+.web-blindtest-disc::after { position: absolute; width: 20%; aspect-ratio: 1; border: 6px solid #ff6a3d; border-radius: 50%; background: #07070e; content: ""; }
+.web-blindtest-disc span { z-index: 1; margin-top: -48%; color: #ffd32e; font-size: 3rem; font-weight: 1000; }
+.web-blindtest-stage:not(.is-revealed) .web-blindtest-disc { animation: webBlindSpin 3.5s linear infinite; }
+.web-blindtest-main { min-width: 0; }
+.web-blindtest-stats { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: .8rem; font-weight: 900; text-transform: uppercase; }
+.web-blindtest-stats strong { color: #ffd32e; }
+.web-blindtest-main h3 { margin: 18px 0 6px; color: #fff; font-size: clamp(1.3rem, 2.2vw, 2rem); }
+.web-blindtest-main > .web-game-status { margin-bottom: 12px; }
+.web-blindtest-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; min-height: 112px; }
+.web-blindtest-options button { display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: center; gap: 9px; min-height: 54px; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0,0,0,.23); color: #fff; text-align: left; cursor: pointer; transition: border-color .18s ease, transform .18s ease, background .18s ease; }
+.web-blindtest-options button:hover:not(:disabled) { border-color: #ffd32e; background: rgba(255,211,46,.1); transform: translateY(-2px); }
+.web-blindtest-options button > span { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid #ffd32e; border-radius: 50%; color: #ffd32e; font-weight: 950; }
+.web-blindtest-options button strong { overflow: hidden; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
+.web-blindtest-options button.is-answer { border-color: #3ecf8e; background: rgba(62,207,142,.14); }
+.web-blindtest-options button.is-wrong-answer { border-color: #ef5350; background: rgba(239,83,80,.12); opacity: .7; }
+.web-blindtest-main > .button { margin-top: 15px; }
+.web-blindtest-ranking { align-self: stretch; padding: 17px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0,0,0,.18); }
+.web-blindtest-ranking h3 { margin: 5px 0 14px; color: #fff; }
+.web-blindtest-ranking > div { display: grid; gap: 0; }
+.web-blindtest-rank { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; gap: 8px; align-items: center; min-height: 39px; border-bottom: 1px solid rgba(255,255,255,.08); color: var(--muted); font-size: .75rem; }
+.web-blindtest-rank b { color: #ffd32e; }
+.web-blindtest-rank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-blindtest-rank strong { color: #fff; }
+.web-game-close { display: block; margin: 20px auto 0; }
+@keyframes webBlindSpin { to { transform: rotate(360deg); } }
+@keyframes webBlindPulse { 50% { transform: scale(1.05); opacity: .55; } }
+@media (max-width: 980px) {
+  .web-blindtest-layout { grid-template-columns: minmax(170px,.55fr) minmax(0,1fr); }
+  .web-blindtest-ranking { grid-column: 1 / -1; }
+}
+@media (max-width: 680px) {
+  .web-game-panel { width: calc(100% - 22px); padding: 16px; }
+  .web-daily-kafmusic { grid-template-columns: 1fr; gap: 16px; }
+  .web-game-panel-art { min-height: 150px; }
+  .web-game-panel-art img { width: 132px; height: 132px; }
+  .web-blindtest { padding: 16px; }
+  .web-blindtest-layout { grid-template-columns: 1fr; gap: 16px; }
+  .web-blindtest-stage { width: min(230px,72vw); }
+  .web-blindtest-ranking { grid-column: auto; }
+  .web-blindtest-options { grid-template-columns: 1fr; }
+}
+
 .game-hud {
   display: flex;
   flex-wrap: wrap;

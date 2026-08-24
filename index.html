@@ -784,13 +784,35 @@
               </article>
               <article class="game-library-card game-library-card-pending" data-private-game-card="daily-kafmusic">
                 <img src="assets/icons/kafmusique-du-jour.gif" alt="La Kafmusique du jour" />
-                <div><span>Bientôt disponible</span><h2>La Kafmusique du jour</h2><p>Un titre différent chaque jour. Écoute-le en entier pour tenter de gagner 20 Kafpoints.</p><button class="button secondary game-private-link" type="button" data-private-game="daily-kafmusic" data-game-href="/social-app/?view=home#hubDailyKafmusic" disabled>Bientôt disponible</button></div>
+                <div><span>Bientôt disponible</span><h2>La Kafmusique du jour</h2><p>Un titre différent chaque jour. Écoute-le en entier pour tenter de gagner 20 Kafpoints.</p><button class="button secondary game-private-link" type="button" data-private-game="daily-kafmusic" data-native-game="daily-kafmusic" disabled>Bientôt disponible</button></div>
               </article>
               <article class="game-library-card game-library-card-pending" data-private-game-card="blindtest">
                 <div class="game-library-card-art game-library-card-art-blindtest" aria-hidden="true"><span>?</span><strong>KAFBLINDTEST</strong></div>
-                <div><span>Bientôt disponible</span><h2>Kafblindtest</h2><p>Reconnais les titres, réponds vite et grimpe au classement des Kafchampions.</p><button class="button secondary game-private-link" type="button" data-private-game="blindtest" data-game-href="/social-app/?view=blindtest" disabled>Bientôt disponible</button></div>
+                <div><span>Bientôt disponible</span><h2>Kafblindtest</h2><p>Reconnais les titres, réponds vite et grimpe au classement des Kafchampions.</p><button class="button secondary game-private-link" type="button" data-private-game="blindtest" data-native-game="blindtest" disabled>Bientôt disponible</button></div>
               </article>
             </div>
+          </section>
+          <section class="web-game-panel web-daily-kafmusic" id="dailyKafmusicGame" data-web-private-panel="daily-kafmusic" hidden aria-labelledby="dailyKafmusicGameTitle">
+            <div class="web-game-panel-art"><img src="assets/icons/kafmusique-du-jour.gif" alt="" /></div>
+            <div class="web-game-panel-content">
+              <div class="web-game-panel-heading"><div><p class="eyebrow">Jeu privé · test web</p><h2 id="dailyKafmusicGameTitle">La Kafmusique du jour</h2></div><strong class="web-game-reward">+20 KP</strong></div>
+              <p class="web-game-panel-copy">Écoute le titre du jour en entier, sans le passer. La récompense est validée uniquement à la fin de la lecture.</p>
+              <div class="web-daily-track"><img id="webDailyKafmusicArtwork" src="assets/icons/kafmusique-du-jour.gif" alt="" /><div><small>TITRE DU JOUR</small><strong id="webDailyKafmusicTitle">Chargement...</strong><span id="webDailyKafmusicAccount">Immigré Production</span></div></div>
+              <div class="web-game-progress" aria-hidden="true"><span id="webDailyKafmusicProgress"></span></div>
+              <p class="web-game-status" id="webDailyKafmusicStatus" role="status">Prépare ta session.</p>
+              <div class="web-game-actions"><button class="button primary" type="button" id="webDailyKafmusicStart">Écouter le titre</button><button class="button secondary" type="button" data-web-game-close>Fermer</button></div>
+            </div>
+            <audio id="webDailyKafmusicAudio" preload="metadata"></audio>
+          </section>
+          <section class="web-game-panel web-blindtest" id="webBlindtestGame" data-web-private-panel="blindtest" hidden aria-labelledby="webBlindtestTitle">
+            <div class="web-game-panel-heading"><div><p class="eyebrow">Jeu privé · test web</p><h2 id="webBlindtestTitle">Kafblindtest</h2><p class="web-game-panel-copy">Reconnais les titres avant la fin du chrono. Les extraits commencent à des moments différents.</p></div><button class="web-game-sound-toggle" type="button" id="webBlindtestSound" aria-pressed="true" aria-label="Couper le son">♪</button></div>
+            <div class="web-blindtest-layout">
+              <div class="web-blindtest-stage" id="webBlindtestStage"><div class="web-blindtest-disc" aria-hidden="true"><span>?</span></div><img id="webBlindtestArtwork" src="assets/logos/immigre-production-logo-poster.png" alt="Pochette masquée" /></div>
+              <div class="web-blindtest-main"><div class="web-blindtest-stats"><span id="webBlindtestRound">10 manches</span><strong id="webBlindtestScore">0 point</strong></div><div class="web-game-progress"><span id="webBlindtestTimer"></span></div><h3 id="webBlindtestPrompt">Prêt à reconnaître 10 titres ?</h3><p class="web-game-status" id="webBlindtestFeedback">Le chrono accélère et chaque extrait commence ailleurs.</p><div class="web-blindtest-options" id="webBlindtestOptions"></div><button class="button primary" id="webBlindtestStart" type="button">Lancer le Kafblindtest</button></div>
+              <aside class="web-blindtest-ranking"><p class="eyebrow">KAFCHAMPIONS</p><h3>Classement</h3><div id="webBlindtestLeaderboard"><p>Chargement...</p></div></aside>
+            </div>
+            <audio id="webBlindtestAudio" preload="auto"></audio>
+            <button class="button secondary web-game-close" type="button" data-web-game-close>Fermer le Kafblindtest</button>
           </section>
           <div id="al-marj-game" class="game-library-anchor" aria-hidden="true"></div>
           <div class="page-heading">
