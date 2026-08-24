@@ -136,7 +136,7 @@ response = await kafpoints.onRequestPost({
   }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-misty", username: "MiStY" }) },
 });
-assert.equal(response.status, 400, "Misty must pass the private beta access check before result validation");
+assert.equal(response.status, 403, "Misty must not access the private beta rewards");
 
 response = await kafpoints.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/kafpoints", {
@@ -146,7 +146,7 @@ response = await kafpoints.onRequestPost({
   }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-1", username: "Luigi" }) },
 });
-assert.equal(response.status, 400, "Kafmillion must reject gains outside the pyramid");
+assert.equal(response.status, 403, "Kafmillion rewards must stay disabled during the private beta");
 
 const cloudEnv = {
   IMMIGRE_DB: fakeDb(),

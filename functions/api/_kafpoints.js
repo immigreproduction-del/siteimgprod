@@ -49,6 +49,13 @@ export async function ensureKafpointsSchema(db) {
   return schemaPromise;
 }
 
+export async function resetKafmillionRewardsForUser(db, userId) {
+  if (!db || !userId) return { removed: 0 };
+  await ensureKafpointsSchema(db);
+  const result = await db.prepare("DELETE FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'kafmillion-game'").bind(userId).run();
+  return { removed: Number(result.meta?.changes || 0) };
+}
+
 const KAF_TIME_ZONE = "Europe/Paris";
 
 function kafDateParts(value = new Date(), includeTime = false) {
