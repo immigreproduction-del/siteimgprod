@@ -6284,9 +6284,18 @@ document.querySelectorAll("[data-web-game-close]").forEach((button) => button.ad
 document.querySelector("#webDailyKafmusicStart")?.addEventListener("click", () => {
   const track = dailyKafmusicTrack;
   if (!track || !webDailyKafmusicAudio) return;
+  if (dailyKafmusicStarted && !webDailyKafmusicAudio.paused) {
+    webDailyKafmusicAudio.pause();
+    dailyKafmusicStarted = false;
+    const status = document.querySelector("#webDailyKafmusicStatus");
+    if (status) status.textContent = "Lecture en pause. Reprends quand tu veux pour terminer le titre.";
+    renderWebDailyKafmusic();
+    return;
+  }
   if (webDailyKafmusicAudio.src !== new URL(track.streamUrl, location.href).href) {
     webDailyKafmusicAudio.src = new URL(track.streamUrl, location.href).href;
   }
+  if (webDailyKafmusicAudio.ended) webDailyKafmusicAudio.currentTime = 0;
   dailyKafmusicStarted = true;
   webDailyKafmusicAudio.play().then(() => {
     const status = document.querySelector("#webDailyKafmusicStatus");
