@@ -433,3 +433,39 @@ body.kqm-announcement-open { overflow: hidden; }
 }
 /* Classement officiel Kafmillion */
 .kqm-leaderboard-card{width:min(100%,880px)}.kqm-leaderboard-list{display:grid;gap:8px;margin-top:16px}.kqm-leaderboard-row{display:grid;grid-template-columns:42px minmax(130px,1.35fr) repeat(4,minmax(74px,.65fr));gap:10px;align-items:center;padding:11px 12px;border:1px solid rgba(92,233,255,.18);background:rgba(4,8,28,.72)}.kqm-leaderboard-row.is-podium{border-color:rgba(255,212,95,.42);background:linear-gradient(90deg,rgba(255,212,95,.12),rgba(4,8,28,.78))}.kqm-leaderboard-rank{color:var(--kqm-gold);font-size:1rem;font-weight:950;text-align:center}.kqm-leaderboard-user{display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;align-items:center;min-width:0}.kqm-leaderboard-user img{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#0b1130}.kqm-leaderboard-user span{min-width:0}.kqm-leaderboard-user strong,.kqm-leaderboard-user small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kqm-leaderboard-user strong{font-size:.7rem}.kqm-leaderboard-user small{color:rgba(255,255,255,.48);font-size:.55rem}.kqm-leaderboard-stat{display:grid;gap:2px;text-align:center}.kqm-leaderboard-stat small{color:rgba(255,255,255,.48);font-size:.48rem;text-transform:uppercase}.kqm-leaderboard-stat strong{color:#fff;font-size:.66rem}.kqm-leaderboard-empty{padding:28px;color:rgba(255,255,255,.62);text-align:center}@media(max-width:760px){.kqm-leaderboard-row{grid-template-columns:34px minmax(0,1fr) repeat(2,64px)}.kqm-leaderboard-row .kqm-leaderboard-stat:nth-last-child(-n+2){display:none}.kqm-leaderboard-user{grid-template-columns:32px minmax(0,1fr)}.kqm-leaderboard-user img{width:32px;height:32px}}
+
+/* Classement compact et fiche publique partagees par le site et l'app */
+.kqm-leaderboard-card{width:min(100%,940px)}
+.kqm-leaderboard-columns{display:grid;grid-template-columns:42px minmax(130px,1.35fr) repeat(4,minmax(74px,.65fr));gap:10px;padding:0 12px 5px;color:rgba(255,255,255,.42);font-size:.48rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.kqm-leaderboard-columns span:nth-child(n+3){text-align:center}
+.kqm-leaderboard-row{cursor:pointer;transition:border-color .18s ease,background .18s ease,transform .18s ease}
+.kqm-leaderboard-row:hover,.kqm-leaderboard-row:focus-visible{border-color:var(--kqm-gold);background:rgba(18,20,62,.9);transform:translateY(-1px);outline:none}
+.kqm-leaderboard-row.is-rank-1 .kqm-leaderboard-rank{color:#ffe066;text-shadow:0 0 12px rgba(255,224,102,.7)}
+.kqm-leaderboard-row.is-rank-2 .kqm-leaderboard-rank{color:#dce7f5}
+.kqm-leaderboard-row.is-rank-3 .kqm-leaderboard-rank{color:#e7a46a}
+.kqm-leaderboard-user img{display:block;min-width:38px}
+.kqm-profile-card{width:min(100%,820px)}
+.kqm-profile-heading{display:flex;align-items:center;gap:16px;margin:20px 0;padding:14px;border:1px solid rgba(92,233,255,.2);border-radius:10px;background:rgba(3,8,30,.7)}
+.kqm-profile-heading img{display:block;width:76px;height:76px;flex:0 0 76px;border-radius:50%;object-fit:cover;background:#0b1130}
+.kqm-profile-heading strong,.kqm-profile-heading small,.kqm-profile-heading span{display:block}
+.kqm-profile-heading strong{font-size:1.2rem}
+.kqm-profile-heading small,.kqm-profile-heading span{margin-top:4px;color:rgba(255,255,255,.58);font-size:.72rem}
+.kqm-profile-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kqm-profile-stats div{padding:11px;border:1px solid rgba(92,233,255,.16);border-radius:8px;background:rgba(4,8,28,.62)}
+.kqm-profile-stats small,.kqm-profile-stats strong{display:block}
+.kqm-profile-stats small{color:rgba(255,255,255,.58);font-size:.56rem}
+.kqm-profile-stats strong{margin-top:4px;color:var(--kqm-gold);font-size:.92rem}
+.kqm-profile-history{margin-top:18px}
+.kqm-profile-history-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:rgba(255,255,255,.58)}
+.kqm-profile-history-title small{color:var(--kqm-gold);font-weight:900;letter-spacing:.08em}
+.kqm-profile-history-title span{font-size:.68rem}
+.kqm-profile-history ol{display:grid;gap:6px;max-height:34dvh;margin:0;padding:0;overflow:auto;list-style:none}
+.kqm-profile-history li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;padding:9px 10px;border-left:2px solid rgba(255,212,71,.55);background:rgba(4,8,28,.56)}
+.kqm-profile-history li>b{color:var(--kqm-gold);font-size:.72rem}
+.kqm-profile-history li strong,.kqm-profile-history li small,.kqm-profile-history li span{display:block}
+.kqm-profile-history li strong{font-size:.72rem}
+.kqm-profile-outcome{display:inline-block;padding:2px 6px;border-radius:999px;color:#061021;font-size:.52rem;font-weight:950;letter-spacing:.04em;text-transform:uppercase;vertical-align:1px}
+.kqm-profile-outcome.is-victory{background:#55e6b5}.kqm-profile-outcome.is-quit{background:#ffd447}.kqm-profile-outcome.is-defeat{background:#ff806f}
+.kqm-profile-history li small,.kqm-profile-history li span{margin-top:3px;color:rgba(255,255,255,.58);font-size:.58rem;line-height:1.35}
+.kqm-profile-back{display:block;margin:16px auto 0}
+@media(max-width:760px){.kqm-leaderboard-columns{display:none}.kqm-leaderboard-row{grid-template-columns:34px minmax(0,1fr) repeat(2,64px);padding:8px}.kqm-leaderboard-row .kqm-leaderboard-stat:nth-last-child(-n+2){display:none}.kqm-leaderboard-user{grid-template-columns:32px minmax(0,1fr);gap:7px}.kqm-leaderboard-user img{width:32px;height:32px;min-width:32px}.kqm-profile-stats{grid-template-columns:repeat(2,1fr)}.kqm-profile-heading img{width:60px;height:60px;flex-basis:60px}}

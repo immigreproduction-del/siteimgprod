@@ -491,10 +491,15 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* Classement compact et fiche publique des joueurs */
 .kqm-leaderboard-card { width: min(100%, 940px); }
+.kqm-leaderboard-columns { display: grid; grid-template-columns: 36px minmax(150px, 1.45fr) repeat(4, minmax(78px, .65fr)); gap: 10px; padding: 0 12px 5px; color: rgba(255, 255, 255, .42); font-size: .48rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.kqm-leaderboard-columns span:nth-child(n+3) { text-align: center; }
 .kqm-leaderboard-list { display: grid; gap: 8px; margin-top: 16px; }
 .kqm-leaderboard-row { display: grid; grid-template-columns: 36px minmax(150px, 1.45fr) repeat(4, minmax(78px, .65fr)); gap: 10px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid rgba(92, 233, 255, .18); border-radius: 8px; background: rgba(4, 8, 28, .72); color: inherit; text-align: left; cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
 .kqm-leaderboard-row:hover, .kqm-leaderboard-row:focus-visible { border-color: var(--gold); background: rgba(18, 20, 62, .9); transform: translateY(-1px); outline: none; }
 .kqm-leaderboard-row.is-podium { border-color: rgba(255, 212, 95, .42); background: linear-gradient(90deg, rgba(255, 212, 95, .12), rgba(4, 8, 28, .78)); }
+.kqm-leaderboard-row.is-rank-1 .kqm-leaderboard-rank { color: #ffe066; text-shadow: 0 0 12px rgba(255, 224, 102, .7); }
+.kqm-leaderboard-row.is-rank-2 .kqm-leaderboard-rank { color: #dce7f5; }
+.kqm-leaderboard-row.is-rank-3 .kqm-leaderboard-rank { color: #e7a46a; }
 .kqm-leaderboard-rank { color: var(--gold); font-size: 1rem; font-weight: 950; text-align: center; }
 .kqm-leaderboard-user { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 9px; align-items: center; min-width: 0; }
 .kqm-leaderboard-user img { display: block; width: 38px; height: 38px; min-width: 38px; border-radius: 50%; object-fit: cover; background: #0b1130; }
@@ -526,9 +531,14 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .kqm-profile-history li > b { color: var(--gold); font-size: .72rem; }
 .kqm-profile-history li strong, .kqm-profile-history li small, .kqm-profile-history li span { display: block; }
 .kqm-profile-history li strong { font-size: .72rem; }
+.kqm-profile-outcome { display: inline-block; padding: 2px 6px; border-radius: 999px; color: #061021; font-size: .52rem; font-weight: 950; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; }
+.kqm-profile-outcome.is-victory { background: #55e6b5; }
+.kqm-profile-outcome.is-quit { background: #ffd447; }
+.kqm-profile-outcome.is-defeat { background: #ff806f; }
 .kqm-profile-history li small, .kqm-profile-history li span { margin-top: 3px; color: var(--muted); font-size: .58rem; line-height: 1.35; }
 .kqm-profile-back { display: block; margin: 16px auto 0; }
 @media (max-width: 760px) {
+  .kqm-leaderboard-columns { display: none; }
   .kqm-leaderboard-row { grid-template-columns: 30px minmax(0, 1fr) repeat(2, 64px); padding: 8px; }
   .kqm-leaderboard-row .kqm-leaderboard-stat:nth-last-child(-n+2) { display: none; }
   .kqm-leaderboard-user { grid-template-columns: 30px minmax(0, 1fr); gap: 7px; }

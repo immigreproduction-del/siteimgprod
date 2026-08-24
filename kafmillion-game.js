@@ -1067,17 +1067,65 @@
   function closeRules() { $("#kqmRules").hidden = true; }
 
   const safeText = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  const formatProfileDate = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Date inconnue" : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  };
+  const outcomeLabel = { victory: "Victoire", quit: "Abandon", defeat: "Défaite" };
+  function renderLeaderboardProfile(profile) {
+    const content = $("#kqmLeaderboardProfileContent");
+    if (!content) return;
+    const fallbackAvatar = "/assets/logos/immigre-production-logo.png";
+    const avatar = safeText(profile.avatarUrl || fallbackAvatar);
+    const games = Array.isArray(profile.games) ? profile.games : [];
+    const stats = [
+      ["Parties", profile.gamesPlayed],
+      ["Bonnes réponses moy.", `${profile.averageCorrect}/15`],
+      ["Meilleur score", `${profile.bestCorrect}/15`],
+      ["Questions moy.", `${profile.averageQuestion}/15`],
+      ["Question record", `${profile.highestQuestion}/15`],
+      ["Palier record", profile.highestTier],
+      ["Gain moyen", `${Number(profile.averageGain).toLocaleString("fr-FR")} KP`],
+      ["Meilleur gain", `${Number(profile.bestGain).toLocaleString("fr-FR")} KP`],
+      ["Jokers / partie", profile.averageJokers],
+      ["Victoires", profile.victories],
+      ["Abandons", profile.quits],
+    ];
+    content.innerHTML = `<div class="kqm-profile-heading"><img data-kqm-avatar src="${avatar}" alt="" /><div><strong>${safeText(profile.displayName || profile.username)}</strong><small>@${safeText(profile.username)} · ${profile.gamesPlayed} partie${profile.gamesPlayed > 1 ? "s" : ""}</small><span>Dernière partie : ${safeText(formatProfileDate(profile.lastPlayedAt))}</span></div></div><div class="kqm-profile-stats">${stats.map(([label, value]) => `<div><small>${safeText(label)}</small><strong>${safeText(value)}</strong></div>`).join("")}</div><div class="kqm-profile-history"><div class="kqm-profile-history-title"><small>HISTORIQUE DES PARTIES</small><span>${games.length} dernières</span></div>${games.length ? `<ol>${games.map((game, index) => { const jokers = [game.jokers?.fifty ? "50:50" : "", game.jokers?.phone ? "ami" : "", game.jokers?.audience ? "public" : ""].filter(Boolean); const outcome = game.outcome || "defeat"; return `<li><b>#${games.length - index}</b><div><strong><span class="kqm-profile-outcome is-${safeText(outcome)}">${outcomeLabel[outcome] || "Partie"}</span> · ${Number(game.gain).toLocaleString("fr-FR")} KP</strong><small>${game.correctAnswers}/15 bonnes réponses · question ${game.reachedQuestion}/15 · palier ${game.reachedTier}${jokers.length ? ` · jokers : ${safeText(jokers.join(", "))}` : " · aucun joker"}</small><span>${safeText(formatProfileDate(game.createdAt))}</span></div></li>`; }).join("")}</ol>` : '<p class="kqm-leaderboard-empty">Aucune partie enregistrée.</p>'}</div>`;
+    content.querySelector("[data-kqm-avatar]")?.addEventListener("error", (event) => { event.currentTarget.src = fallbackAvatar; });
+  }
+  async function openLeaderboardProfile(userId) {
+    const modal = $("#kqmLeaderboardProfile"); const content = $("#kqmLeaderboardProfileContent");
+    if (!modal || !content || !userId) return;
+    $("#kqmLeaderboard").hidden = true;
+    modal.hidden = false;
+    content.innerHTML = '<p class="kqm-leaderboard-empty">Chargement du profil…</p>';
+    try {
+      const response = await fetch(`/api/kafpoints?view=kafmillion-profile&userId=${encodeURIComponent(userId)}`, { cache: "no-store", credentials: "same-origin" });
+      const data = await response.json();
+      if (!response.ok || !data.profile) throw new Error(data.error || "Profil indisponible.");
+      renderLeaderboardProfile(data.profile);
+    } catch (error) { content.innerHTML = `<p class="kqm-leaderboard-empty">${safeText(error.message)}</p>`; }
+  }
+  function closeLeaderboardProfile(showLeaderboard = true) {
+    const modal = $("#kqmLeaderboardProfile");
+    if (modal) modal.hidden = true;
+    if (showLeaderboard && $("#kqmLeaderboard")) $("#kqmLeaderboard").hidden = false;
+  }
   async function openLeaderboard() {
     const modal = $("#kqmLeaderboard"); const list = $("#kqmLeaderboardList");
     if (!modal || !list) return;
+    closeLeaderboardProfile(false);
     modal.hidden = false; list.innerHTML = '<p class="kqm-leaderboard-empty">Chargement du classement…</p>';
     try {
       const response = await fetch("/api/kafpoints?view=kafmillion-leaderboard", { cache: "no-store", credentials: "same-origin" });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || "Classement indisponible.");
-      list.innerHTML = data.leaderboard?.length ? data.leaderboard.map((entry) => `<article class="kqm-leaderboard-row ${entry.rank <= 3 ? "is-podium" : ""}"><b class="kqm-leaderboard-rank">${entry.rank}</b><div class="kqm-leaderboard-user"><img src="${safeText(entry.avatarUrl || "/assets/logos/immigre-production-logo.png")}" alt="" /><span><strong>${safeText(entry.displayName || entry.username)}</strong><small>@${safeText(entry.username)} · ${entry.gamesPlayed} partie${entry.gamesPlayed > 1 ? "s" : ""}</small></span></div><span class="kqm-leaderboard-stat"><small>Bonnes réponses</small><strong>${Number(entry.averageCorrect).toLocaleString("fr-FR")}/15</strong></span><span class="kqm-leaderboard-stat"><small>Palier moyen</small><strong>${Number(entry.averageTier).toLocaleString("fr-FR")}</strong></span><span class="kqm-leaderboard-stat"><small>Meilleur gain</small><strong>${Number(entry.bestGain).toLocaleString("fr-FR")} KP</strong></span><span class="kqm-leaderboard-stat"><small>Jokers / partie</small><strong>${Number(entry.averageJokers).toLocaleString("fr-FR")}</strong></span></article>`).join("") : '<p class="kqm-leaderboard-empty">Aucune partie officielle pour le moment. À toi d’ouvrir le classement.</p>';
+      const fallbackAvatar = "/assets/logos/immigre-production-logo.png";
+      list.innerHTML = data.leaderboard?.length ? data.leaderboard.map((entry) => `<article class="kqm-leaderboard-row ${entry.rank <= 3 ? "is-podium" : ""} is-rank-${Math.min(3, Number(entry.rank) || 4)}" data-kqm-player="${safeText(entry.userId)}" role="button" tabindex="0" aria-label="Ouvrir le profil de ${safeText(entry.displayName || entry.username)}"><b class="kqm-leaderboard-rank">${entry.rank}</b><div class="kqm-leaderboard-user"><img data-kqm-avatar loading="lazy" decoding="async" src="${safeText(entry.avatarUrl || fallbackAvatar)}" alt="" /><span><strong>${safeText(entry.displayName || entry.username)}</strong><small>@${safeText(entry.username)} · ${entry.gamesPlayed} partie${entry.gamesPlayed > 1 ? "s" : ""}</small></span></div><span class="kqm-leaderboard-stat"><small>Bonnes réponses</small><strong>${Number(entry.averageCorrect).toLocaleString("fr-FR")}/15</strong></span><span class="kqm-leaderboard-stat"><small>Palier moyen</small><strong>${Number(entry.averageTier).toLocaleString("fr-FR")}</strong></span><span class="kqm-leaderboard-stat"><small>Meilleur gain</small><strong>${Number(entry.bestGain).toLocaleString("fr-FR")} KP</strong></span><span class="kqm-leaderboard-stat"><small>Jokers / partie</small><strong>${Number(entry.averageJokers).toLocaleString("fr-FR")}</strong></span></article>`).join("") : '<p class="kqm-leaderboard-empty">Aucune partie officielle pour le moment. À toi d’ouvrir le classement.</p>';
+      list.querySelectorAll("[data-kqm-avatar]").forEach((image) => image.addEventListener("error", (event) => { event.currentTarget.src = fallbackAvatar; }));
     } catch (error) { list.innerHTML = `<p class="kqm-leaderboard-empty">${safeText(error.message)}</p>`; }
   }
-  function closeLeaderboard() { const modal = $("#kqmLeaderboard"); if (modal) modal.hidden = true; }
+  function closeLeaderboard() { closeLeaderboardProfile(false); const modal = $("#kqmLeaderboard"); if (modal) modal.hidden = true; }
 
   function openThemePicker() {
     const panel = $("#kqmThemePanel");
@@ -1344,6 +1392,18 @@
   $("#kqmLeaderboardOpen")?.addEventListener("click", openLeaderboard);
   $("#kqmLeaderboardClose")?.addEventListener("click", closeLeaderboard);
   $("#kqmLeaderboardBackdrop")?.addEventListener("click", closeLeaderboard);
+  $("#kqmLeaderboardList")?.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-kqm-player]");
+    if (row) openLeaderboardProfile(row.dataset.kqmPlayer);
+  });
+  $("#kqmLeaderboardList")?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const row = event.target.closest("[data-kqm-player]");
+    if (row) { event.preventDefault(); openLeaderboardProfile(row.dataset.kqmPlayer); }
+  });
+  $("#kqmLeaderboardProfileClose")?.addEventListener("click", () => closeLeaderboardProfile(false));
+  $("#kqmLeaderboardProfileBack")?.addEventListener("click", () => { closeLeaderboardProfile(true); openLeaderboard(); });
+  $("#kqmLeaderboardProfileBackdrop")?.addEventListener("click", () => closeLeaderboardProfile(false));
   $("#kqmRulesBackdrop").addEventListener("click", closeRules);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && $("#kqmThemePanel")?.classList.contains("is-open")) {
