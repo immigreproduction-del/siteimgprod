@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#11100f" />
+    <title>Immigré Games</title>
+    <link rel="icon" href="/assets/logos/immigre-production-logo.png" />
+    <link rel="stylesheet" href="./styles.css?v=1" />
+  </head>
+  <body>
+    <main class="games-app" id="gamesApp">
+      <header class="games-topbar">
+        <a class="brand" href="/game" aria-label="Revenir à Immigré Games">
+          <img src="/assets/logos/immigre-production-logo.png" alt="" />
+          <span>IMMIGRÉ GAMES</span>
+        </a>
+        <a class="back-link" href="/game">← Immigré Games</a>
+      </header>
+
+      <section class="game-lock" id="gameLock" hidden>
+        <p class="eyebrow">ACCÈS PRIVÉ</p>
+        <h1>Jeu en préparation</h1>
+        <p>Cette page est réservée aux comptes de test autorisés.</p>
+        <a class="button primary" href="/game">Revenir à Immigré Games</a>
+      </section>
+
+      <section class="game-view" id="dailyKafmusicView" data-game-view="daily-kafmusic" hidden>
+        <div class="game-heading">
+          <p class="eyebrow">JEU IMMIGRÉ PRODUCTION</p>
+          <h1>La Kafmusique du jour</h1>
+          <p>Écoute le titre en entier pour valider les 20 Kafpoints.</p>
+        </div>
+        <div class="daily-layout">
+          <div class="game-art daily-art"><img src="/assets/icons/kafmusique-du-jour.gif" alt="" decoding="async" /></div>
+          <section class="game-panel daily-panel" aria-live="polite">
+            <div class="track-line"><img id="dailyArtwork" src="/assets/icons/kafmusique-du-jour.gif" alt="" loading="lazy" decoding="async" /><div><small>TITRE DU JOUR</small><strong id="dailyTitle">Chargement...</strong><span id="dailyAccount">Immigré Production</span></div></div>
+            <div class="progress"><span id="dailyProgress"></span></div>
+            <p class="status" id="dailyStatus">Prépare ta session.</p>
+            <div class="actions"><button class="button primary" id="dailyStart" type="button">Écouter le titre</button><a class="button secondary" href="/game">Retour à Immigré Games</a></div>
+          </section>
+        </div>
+        <audio id="dailyAudio" preload="metadata"></audio>
+      </section>
+
+      <section class="game-view" id="blindtestView" data-game-view="blindtest" hidden>
+        <div class="game-heading">
+          <p class="eyebrow">JEU IMMIGRÉ PRODUCTION</p>
+          <h1>Kafblindtest</h1>
+          <p>Reconnais les titres avant la fin du chrono.</p>
+        </div>
+        <section class="game-panel blindtest-panel" aria-live="polite">
+          <div class="blindtest-header"><div><strong id="blindRound">10 manches</strong><span id="blindScore">0 point</span></div><button class="sound-button" id="blindSound" type="button" aria-pressed="true" aria-label="Couper le son">♪</button></div>
+          <div class="blindtest-layout">
+            <div class="blind-stage" id="blindStage"><div class="disc"><span>?</span></div><img id="blindArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="Pochette masquée" loading="lazy" decoding="async" /></div>
+            <div class="blind-main"><div class="progress"><span id="blindTimer"></span></div><h2 id="blindPrompt">Prêt à reconnaître 10 titres ?</h2><p class="status" id="blindFeedback">Les extraits commencent à des moments différents.</p><div class="answers" id="blindAnswers"></div><button class="button primary" id="blindStart" type="button">Lancer le Kafblindtest</button></div>
+          </div>
+        </section>
+        <audio id="blindAudio" preload="auto"></audio>
+      </section>
+
+      <section class="game-view" id="alMarjView" data-game-view="al-marj" hidden>
+        <div class="game-heading compact-heading"><p class="eyebrow">JEU IMMIGRÉ PRODUCTION</p><h1>Al Marj Target</h1><p>30 secondes pour toucher le plus de cibles.</p></div>
+        <section class="target-board" id="targetBoard">
+          <img class="target-map" src="/assets/minigame/al-marj.jpg" alt="Carte Al Marj" />
+          <div class="target-hud"><span>SCORE <strong id="targetScore">0</strong></span><span>TEMPS <strong id="targetTime">30</strong></span></div>
+          <div class="target-intro" id="targetIntro"><h2>Prêt ?</h2><p>Vise juste. Chaque tir compte.</p><button class="button primary" id="targetStart" type="button">Lancer la partie</button></div>
+          <button class="target-face" id="targetFace" type="button" aria-label="Cible" hidden><img src="/assets/minigame/target-face.png" alt="" /></button>
+        </section>
+        <audio id="targetStartAudio" src="/assets/minigame/ouibiensur.wav" preload="auto"></audio>
+        <a class="button secondary back-under-game" href="/game">Retour à Immigré Games</a>
+      </section>
+    </main>
+    <script src="./script.js?v=1" defer></script>
+  </body>
+</html>

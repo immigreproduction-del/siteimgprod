@@ -1,0 +1,120 @@
+(() => {
+  "use strict";
+
+  const params = new URLSearchParams(location.search);
+  const requestedGame = params.get("game") || "";
+  const allowed = new Set(["luigi", "louisdegigi"]);
+  const app = document.querySelector("#gamesApp");
+  const lock = document.querySelector("#gameLock");
+  const views = [...document.querySelectorAll("[data-game-view]")];
+  const daily = { track: null, day: "", started: false, claimed: false };
+  const blind = { active: false, round: 0, score: 0, pool: [], current: null, answered: false, startedAt: 0, duration: 8500, timer: 0, nextTimer: 0, sound: true, token: 0 };
+  const target = { active: false, score: 0, time: 30, timer: 0, spawn: 0 };
+
+  const normalize = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const escapeHtml = (value) => String(value || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+  const api = async (url, options) => { const response = await fetch(url, { credentials: "same-origin", ...options }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || "Action impossible."); return data; };
+  const dayKey = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; };
+  const dailyIndex = (day, length) => { let hash = 2166136261; for (const character of day) { hash ^= character.charCodeAt(0); hash = Math.imul(hash, 16777619); } return length ? Math.abs(hash >>> 0) % length : -1; };
+  const shuffle = (items) => { const result = [...items]; for (let i = result.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; };
+  const tracksForGames = (tracks) => tracks.filter((track) => track?.streamUrl && track.title);
+
+  function showMessage(text) { const status = document.querySelector("#dailyStatus, #blindFeedback"); if (status) status.textContent = text; }
+  function showView() { views.forEach((view) => { view.hidden = view.dataset.gameView !== requestedGame; }); }
+
+  async function checkAccess() {
+    if (!allowed.has(normalize(requestedGame))) {
+      const data = await api("/api/community?view=session");
+      const user = data.user || null;
+      return Boolean(user && [user.username, user.displayName].some((value) => allowed.has(normalize(value))));
+    }
+    return false;
+  }
+
+  async function loadTracks() { const data = await api("/api/tracks"); return tracksForGames(Array.isArray(data.tracks) ? data.tracks : []); }
+
+  async function setupDaily() {
+    const tracks = await loadTracks();
+    const day = dayKey();
+    daily.day = day;
+    daily.track = tracks[dailyIndex(day, tracks.length)] || null;
+    const artwork = document.querySelector("#dailyArtwork");
+    const title = document.querySelector("#dailyTitle");
+    const account = document.querySelector("#dailyAccount");
+    if (!daily.track) { title.textContent = "Catalogue indisponible"; return; }
+    artwork.src = daily.track.artwork || "/assets/icons/kafmusique-du-jour.gif";
+    title.textContent = daily.track.title;
+    account.textContent = daily.track.account || "Immigré Production";
+    try { daily.claimed = Boolean((await api(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(daily.track.id)}`)).claimed); } catch {}
+  }
+
+  async function claimDaily() {
+    if (!daily.track || daily.claimed) return;
+    const status = document.querySelector("#dailyStatus");
+    try {
+      await api("/api/kafpoints", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: daily.track.id, trackTitle: daily.track.title, completed: true }) });
+      daily.claimed = true;
+      status.textContent = "Lecture terminée : +20 Kafpoints ajoutés.";
+    } catch { status.textContent = "La récompense n'a pas pu être validée."; }
+  }
+
+  function bindDaily() {
+    const audio = document.querySelector("#dailyAudio");
+    const button = document.querySelector("#dailyStart");
+    const progress = document.querySelector("#dailyProgress");
+    button.addEventListener("click", async () => {
+      if (!daily.track) return;
+      if (daily.started && !audio.paused) { audio.pause(); daily.started = false; showMessage("Lecture en pause. Reprends quand tu veux."); return; }
+      if (!audio.src) audio.src = new URL(daily.track.streamUrl, location.href).href;
+      if (audio.ended) audio.currentTime = 0;
+      try { await audio.play(); daily.started = true; showMessage("Lecture en cours. Ne passe pas le titre pour valider."); button.textContent = "Mettre en pause"; } catch { showMessage("Appuie à nouveau pour lancer la lecture."); }
+    });
+    audio.addEventListener("timeupdate", () => { progress.style.width = `${audio.duration ? Math.min(100, audio.currentTime / audio.duration * 100) : 0}%`; });
+    audio.addEventListener("pause", () => { daily.started = false; button.textContent = "Reprendre la lecture"; });
+    audio.addEventListener("ended", () => { daily.started = false; button.textContent = "Réécouter le titre"; showMessage("Lecture terminée, validation en cours..."); void claimDaily(); });
+  }
+
+  function stopBlind() { blind.active = false; blind.token += 1; cancelAnimationFrame(blind.timer); clearTimeout(blind.nextTimer); document.querySelector("#blindAudio")?.pause(); }
+  function renderBlindRound() {
+    const options = document.querySelector("#blindAnswers");
+    blind.options = shuffle([blind.current, ...shuffle(blind.pool.filter((track) => track.id !== blind.current.id)).slice(0, 3)]);
+    blind.answered = false;
+    blind.duration = Math.max(5200, 9000 - blind.round * 360);
+    document.querySelector("#blindRound").textContent = `Manche ${blind.round} / ${blind.pool.length}`;
+    document.querySelector("#blindScore").textContent = `${blind.score} point${blind.score > 1 ? "s" : ""}`;
+    document.querySelector("#blindPrompt").textContent = "Quel est ce titre ?";
+    document.querySelector("#blindFeedback").textContent = "Écoute bien l'extrait surprise.";
+    document.querySelector("#blindArtwork").src = blind.current.artwork || "/assets/logos/immigre-production-logo-poster.png";
+    document.querySelector("#blindStage").classList.remove("revealed");
+    options.innerHTML = blind.options.map((track, index) => `<button type="button" data-answer="${escapeHtml(track.id)}" disabled><span>${String.fromCharCode(65 + index)}</span><strong>${escapeHtml(track.title)}</strong></button>`).join("");
+    playBlindAudio();
+  }
+  function playBlindAudio() {
+    const audio = document.querySelector("#blindAudio"); const token = ++blind.token; audio.pause(); audio.src = new URL(blind.current.streamUrl, location.href).href; audio.muted = !blind.sound; audio.volume = .82;
+    audio.onloadedmetadata = () => { if (!blind.active || token !== blind.token) return; const duration = Number(audio.duration); if (Number.isFinite(duration) && duration > 22) { const start = Math.min(12, duration * .18); const end = Math.max(start, duration - Math.max(8, blind.duration / 1000 + 2)); audio.currentTime = start + Math.random() * Math.max(0, end - start); } audio.play().then(startBlindTimer).catch(() => showMessage("Appuie à nouveau pour lancer l'extrait.")); };
+    audio.onended = () => answerBlind(""); audio.load();
+  }
+  function startBlindTimer() { blind.startedAt = performance.now(); const deadline = blind.startedAt + blind.duration; const timer = document.querySelector("#blindTimer"); const update = () => { const remaining = Math.max(0, deadline - performance.now()); timer.style.width = `${remaining / blind.duration * 100}%`; if (remaining <= 0) return answerBlind(""); blind.timer = requestAnimationFrame(update); }; document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = false; }); update(); }
+  function answerBlind(id) { if (!blind.active || blind.answered) return; blind.answered = true; cancelAnimationFrame(blind.timer); document.querySelector("#blindAudio")?.pause(); const correct = id === blind.current.id; if (correct) blind.score += 1; document.querySelector("#blindScore").textContent = `${blind.score} point${blind.score > 1 ? "s" : ""}`; document.querySelector("#blindPrompt").textContent = blind.current.title; document.querySelector("#blindFeedback").textContent = correct ? "Bonne réponse !" : "Raté. Voilà le titre qu'il fallait trouver."; document.querySelector("#blindStage").classList.add("revealed"); document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = true; if (button.dataset.answer === blind.current.id) button.classList.add("correct"); else if (button.dataset.answer === id) button.classList.add("wrong"); }); blind.nextTimer = setTimeout(nextBlind, 1300); }
+  function nextBlind() { if (!blind.active) return; if (blind.round >= blind.pool.length) { finishBlind(); return; } blind.round += 1; blind.current = blind.pool[blind.round - 1]; renderBlindRound(); }
+  async function finishBlind() { blind.active = false; document.querySelector("#blindAudio")?.pause(); document.querySelector("#blindPrompt").textContent = `${blind.score} / ${blind.pool.length}`; document.querySelector("#blindFeedback").textContent = blind.score >= 8 ? "Kafmaster. Tes oreilles sont homologuées." : "Partie terminée. Rejoue pour améliorer ton score."; document.querySelector("#blindAnswers").innerHTML = ""; document.querySelector("#blindStart").hidden = false; document.querySelector("#blindStart").textContent = "Rejouer"; try { await api("/api/community", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "submit-blindtest-score", score: blind.score, timeMs: 0 }) }); } catch {} }
+  async function startBlind() { const tracks = await loadTracks(); if (tracks.length < 4) { showMessage("Les titres sont encore en préparation."); return; } stopBlind(); blind.active = true; blind.round = 0; blind.score = 0; blind.pool = shuffle(tracks).slice(0, 10); const feedback = document.querySelector("#blindFeedback"); let count = 3; const tick = () => { if (!blind.active) return; feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !"; if (count <= 0) return nextBlind(); count -= 1; setTimeout(tick, 700); }; tick(); }
+  function bindBlind() { document.querySelector("#blindStart").addEventListener("click", startBlind); document.querySelector("#blindAnswers").addEventListener("click", (event) => { const answer = event.target.closest("[data-answer]"); if (answer) answerBlind(answer.dataset.answer); }); document.querySelector("#blindSound").addEventListener("click", (event) => { blind.sound = !blind.sound; event.currentTarget.setAttribute("aria-pressed", String(blind.sound)); event.currentTarget.textContent = blind.sound ? "♪" : "×"; const audio = document.querySelector("#blindAudio"); audio.muted = !blind.sound; }); }
+
+  function placeTarget() { const face = document.querySelector("#targetFace"); const board = document.querySelector("#targetBoard"); const rect = board.getBoundingClientRect(); face.style.left = `${16 + Math.random() * 68}%`; face.style.top = `${27 + Math.random() * 55}%`; face.hidden = false; }
+  function stopTarget() { target.active = false; clearInterval(target.timer); clearTimeout(target.spawn); document.querySelector("#targetFace").hidden = true; document.querySelector("#targetStart").disabled = false; }
+  function startTarget() { stopTarget(); target.active = true; target.score = 0; target.time = 30; document.querySelector("#targetScore").textContent = "0"; document.querySelector("#targetTime").textContent = "30"; document.querySelector("#targetIntro").hidden = true; document.querySelector("#targetStartAudio")?.play().catch(() => {}); placeTarget(); target.timer = setInterval(() => { target.time -= 1; document.querySelector("#targetTime").textContent = String(target.time); if (target.time <= 0) { stopTarget(); document.querySelector("#targetIntro").hidden = false; document.querySelector("#targetIntro h2").textContent = `Score : ${target.score}`; } }, 1000); }
+  function bindTarget() { document.querySelector("#targetStart").addEventListener("click", startTarget); document.querySelector("#targetFace").addEventListener("click", (event) => { event.stopPropagation(); if (!target.active) return; target.score += 1; document.querySelector("#targetScore").textContent = String(target.score); placeTarget(); }); }
+
+  async function boot() {
+    if (!views.some((view) => view.dataset.gameView === requestedGame)) { location.replace("/game"); return; }
+    let canPlay = false;
+    try { canPlay = await checkAccess(); } catch {}
+    if (!canPlay) { app.hidden = true; lock.hidden = false; return; }
+    showView();
+    if (requestedGame === "daily-kafmusic") { bindDaily(); await setupDaily(); }
+    if (requestedGame === "blindtest") bindBlind();
+    if (requestedGame === "al-marj") bindTarget();
+  }
+  boot();
+})();
