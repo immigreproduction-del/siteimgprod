@@ -103,6 +103,57 @@ export async function kafmillionLeaderboard(db) {
   }));
 }
 
+export async function kafmillionPlayerProfile(db, userId) {
+  await ensureKafpointsSchema(db);
+  const player = await db.prepare(`SELECT id, username, COALESCE(display_name, username) AS display_name, avatar_url, created_at
+    FROM community_users WHERE id = ? LIMIT 1`).bind(userId).first();
+  if (!player) return null;
+  const [summary, runs] = await Promise.all([
+    db.prepare(`SELECT COUNT(*) AS games_played, ROUND(AVG(correct_answers), 1) AS average_correct, MAX(correct_answers) AS best_correct,
+      ROUND(AVG(gain), 1) AS average_gain, MAX(gain) AS best_gain, ROUND(AVG(reached_tier), 1) AS average_tier, MAX(reached_tier) AS highest_tier,
+      ROUND(AVG(reached_question), 1) AS average_question, MAX(reached_question) AS highest_question,
+      SUM(fifty_used + phone_used + audience_used) AS jokers_used, ROUND(AVG(fifty_used + phone_used + audience_used), 1) AS average_jokers,
+      SUM(CASE WHEN outcome = 'victory' THEN 1 ELSE 0 END) AS victories,
+      SUM(CASE WHEN outcome = 'quit' THEN 1 ELSE 0 END) AS quits,
+      MAX(created_at) AS last_played_at
+      FROM community_kafmillion_runs WHERE user_id = ?`).bind(userId).first(),
+    db.prepare(`SELECT run_id, correct_answers, reached_question, reached_tier, gain, fifty_used, phone_used, audience_used, outcome, created_at
+      FROM community_kafmillion_runs WHERE user_id = ? ORDER BY created_at DESC LIMIT 40`).bind(userId).all(),
+  ]);
+  const row = summary || {};
+  return {
+    userId: player.id,
+    username: player.username,
+    displayName: player.display_name,
+    avatarUrl: player.avatar_url || "",
+    createdAt: player.created_at || "",
+    gamesPlayed: Number(row.games_played || 0),
+    averageCorrect: Number(row.average_correct || 0),
+    bestCorrect: Number(row.best_correct || 0),
+    averageGain: Number(row.average_gain || 0),
+    bestGain: Number(row.best_gain || 0),
+    averageTier: Number(row.average_tier || 1),
+    highestTier: Number(row.highest_tier || 1),
+    averageQuestion: Number(row.average_question || 0),
+    highestQuestion: Number(row.highest_question || 0),
+    jokersUsed: Number(row.jokers_used || 0),
+    averageJokers: Number(row.average_jokers || 0),
+    victories: Number(row.victories || 0),
+    quits: Number(row.quits || 0),
+    lastPlayedAt: row.last_played_at || "",
+    games: (runs.results || []).map((run) => ({
+      runId: run.run_id,
+      correctAnswers: Number(run.correct_answers || 0),
+      reachedQuestion: Number(run.reached_question || 0),
+      reachedTier: Number(run.reached_tier || 1),
+      gain: Number(run.gain || 0),
+      jokers: { fifty: Boolean(run.fifty_used), phone: Boolean(run.phone_used), audience: Boolean(run.audience_used) },
+      outcome: run.outcome || "defeat",
+      createdAt: run.created_at || "",
+    })),
+  };
+}
+
 export async function resetKafmillionRewardsForUser(db, userId) {
   if (!db || !userId) return { removed: 0 };
   await ensureKafpointsSchema(db);

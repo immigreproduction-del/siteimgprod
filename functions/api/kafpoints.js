@@ -1,5 +1,5 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, ensureKafpointsSchema, equipKafItem, kafDay, kafmillionLeaderboard, kafpointsDashboard, purchaseKafItem, recordKafmillionRun, reserveKafmillionRewardSlot } from "./_kafpoints.js";
+import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, ensureKafpointsSchema, equipKafItem, kafDay, kafmillionLeaderboard, kafmillionPlayerProfile, kafpointsDashboard, purchaseKafItem, recordKafmillionRun, reserveKafmillionRewardSlot } from "./_kafpoints.js";
 
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
 
@@ -13,6 +13,12 @@ export async function onRequestGet({ request, env }) {
   if (!env.IMMIGRE_DB) return json({ error: "Base communautaire indisponible." }, 503);
   const url = new URL(request.url);
   if (url.searchParams.get("view") === "kafmillion-leaderboard") return json({ leaderboard: await kafmillionLeaderboard(env.IMMIGRE_DB) });
+  if (url.searchParams.get("view") === "kafmillion-profile") {
+    const userId = String(url.searchParams.get("userId") || "").trim().slice(0, 120);
+    if (!userId) return json({ error: "Profil Kafmillion introuvable." }, 400);
+    const profile = await kafmillionPlayerProfile(env.IMMIGRE_DB, userId);
+    return profile ? json({ profile }) : json({ error: "Profil Kafmillion introuvable." }, 404);
+  }
   const user = await authenticatedCommunityUser(request, env);
   if (!user) return json({ error: "Konnection requise." }, 401);
   if (url.searchParams.get("view") === "daily-kafmusic") {
