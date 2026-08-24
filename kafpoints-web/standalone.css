@@ -168,6 +168,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .kqw-host-silhouette b { position: absolute; display: block; background: linear-gradient(90deg, #01020c, #080c2b 55%, #02030f); filter: drop-shadow(0 0 10px rgba(64, 126, 255, 0.8)); }
 .kqw-host-silhouette i { top: 0; left: 50%; width: min(34%, 125px); aspect-ratio: 0.86; border-radius: 48% 48% 42% 42%; transform: translateX(-50%); }
 .kqw-host-silhouette b { right: 8%; bottom: -9%; left: 8%; height: 74%; border-radius: 47% 47% 0 0; clip-path: polygon(26% 0, 74% 0, 100% 28%, 92% 100%, 8% 100%, 0 28%); }
+.kqm-game:not([data-screen="menu"]) .kqw-host-silhouette { display: none; }
 .kqm-presenter > img { position: absolute; right: 0; bottom: 0; left: 0; width: 100%; height: 78%; object-fit: contain; object-position: center bottom; }
 
 .kqm-content {
@@ -293,8 +294,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   bottom: 0;
   left: max(12px, 4vw);
   display: block;
-  width: min(20vw, 270px);
-  height: min(58vh, 540px);
+  width: min(30vw, 390px);
+  height: min(72vh, 700px);
   opacity: .92;
 }
 .kqm-game[data-screen="menu"] .kqm-presenter .kqw-dialogue,
