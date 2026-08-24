@@ -19,7 +19,7 @@
     correct: "/assets/games/kafmillion-media/reponse-bonne.mp3",
     lost: "/assets/games/kafmillion-media/reponse-perdue.mp3",
     newQuestion: "/assets/games/kafmillion-media/nouvelle-question.mp3",
-    transition: "/assets/games/kafmillion-media/transition.mp3",
+    transition: "/assets/games/kafmillion-media/transition.mp3?v=2",
     audience: "/assets/games/kafmillion-media/vote-public.mp3",
     phone: "/assets/games/kafmillion-media/appel-ami.mp3",
     fifty: "/assets/games/kafmillion-media/fifty.mp3",
@@ -45,7 +45,8 @@
     { name: "Kieffer", image: "/assets/games/kafmillion-callers/kieffer.png" },
     { name: "Skyjames", image: "/assets/games/kafmillion-callers/skyjames.gif" },
     { name: "Kafkalino", image: "/assets/games/kafmillion-callers/kafkalino.png" },
-    { name: "Stephane (FRC)", image: "/assets/games/kafmillion-callers/stephane-frc.png" }
+    { name: "Stephane (FRC)", image: "/assets/games/kafmillion-callers/stephane-frc.png" },
+    { name: "Fafanou", image: "/assets/games/kafmillion-callers/fafanou.png" }
   ];
   const LETTERS = ["A", "B", "C", "D"];
   const THEME_CATEGORIES = [

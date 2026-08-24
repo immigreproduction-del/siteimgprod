@@ -19,7 +19,7 @@
     correct: "./assets/media/reponse-bonne.mp3",
     lost: "./assets/media/reponse-perdue.mp3",
     newQuestion: "./assets/media/nouvelle-question.mp3",
-    transition: "./assets/media/transition.mp3",
+    transition: "./assets/media/transition.mp3?v=2",
     audience: "./assets/media/vote-public.mp3",
     phone: "./assets/media/appel-ami.mp3",
     fifty: "./assets/media/fifty.mp3",
@@ -45,7 +45,8 @@
     { name: "Kieffer", image: "./assets/callers/kieffer.png" },
     { name: "Skyjames", image: "./assets/callers/skyjames.gif" },
     { name: "Kafkalino", image: "./assets/callers/kafkalino.png" },
-    { name: "Stephane (FRC)", image: "./assets/callers/stephane-frc.png" }
+    { name: "Stephane (FRC)", image: "./assets/callers/stephane-frc.png" },
+    { name: "Fafanou", image: "./assets/callers/fafanou.png" }
   ];
   const LETTERS = ["A", "B", "C", "D"];
   const THEME_CATEGORIES = [
@@ -771,6 +772,13 @@
     state.locked = true;
     game.dataset.phase = "answerSelected";
     selected.classList.add("is-selected");
+    if (questionTier() === 1) {
+      stopBackground();
+      game.classList.add("is-suspense");
+      setHostDialogue("suspense", { mood: "suspense", hostState: "suspense" });
+      later(() => revealAnswer(index, item, buttons, selected), 320);
+      return;
+    }
     state.pendingAnswer = index;
     $("#kqmAnswerConfirmationChoice").textContent = `${LETTERS[index]} · ${item.answers[index]}`;
     $("#kqmAnswerConfirmation").hidden = false;
