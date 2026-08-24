@@ -286,6 +286,16 @@
     }
   }
 
+  function showBootCover() {
+    const cover = $("#kqmBootCover");
+    if (cover) cover.hidden = false;
+  }
+
+  function hideBootCover() {
+    const cover = $("#kqmBootCover");
+    if (cover) cover.hidden = true;
+  }
+
   function playBackground(index = state.questionIndex) {
     if (!state.experienceOpen || game.dataset.screen !== "question" || state.effectActive) return;
     const name = tierCue(index);
@@ -1087,6 +1097,7 @@
     state.startingGame = false;
     clearTimers();
     stopAllAudio();
+    hideBootCover();
     hideSoundPrompt();
     closeThemePicker(false);
     state.jokerToken += 1;
@@ -1105,6 +1116,7 @@
   }
 
   function showMenu() {
+    hideBootCover();
     stopCue();
     stopBackground(true);
     const intro = $("#kqmIntroVideo");
@@ -1123,26 +1135,29 @@
   function attemptIntroPlayback() {
     const video = $("#kqmIntroVideo");
     video.currentTime = 0;
-    video.volume = 0;
-    video.muted = true;
+    video.volume = state.soundEnabled ? .9 : 0;
+    video.muted = !state.soundEnabled;
     $("#kqmIntroPlay").hidden = true;
-    playIntroTheme();
-    video.play().catch(() => { $("#kqmIntroPlay").hidden = false; });
+    video.play().catch(() => {
+      hideBootCover();
+      $("#kqmIntroPlay").hidden = false;
+    });
   }
 
   function enableIntroAudio() {
     $("#kqmIntroPlay").hidden = true;
     setSoundEnabled(true);
-    playIntroTheme();
     const video = $("#kqmIntroVideo");
+    video.volume = .9;
+    video.muted = false;
     if (video.paused) video.play().catch(() => { $("#kqmIntroPlay").hidden = false; });
   }
 
   function beginIntro(withSound) {
+    showBootCover();
     hideSoundPrompt();
     state.experienceOpen = true;
     setSoundEnabled(withSound);
-    chooseIntroTheme();
     enterImmersive();
     showScreen("intro");
     setHostDialogue("intro", { mood: "neutral", hostState: "intro" });
@@ -1153,14 +1168,19 @@
     if (!canPlay() || state.experienceOpen || state.soundPromptOpen || state.launchPending) return;
     const launchToken = ++state.launchToken;
     state.launchPending = true;
+    showBootCover();
     clearTimers();
     stopAllAudio();
     try {
       await loadQuestionBank();
-      if (launchToken !== state.launchToken || !canPlay()) return;
+      if (launchToken !== state.launchToken || !canPlay()) {
+        hideBootCover();
+        return;
+      }
       beginIntro(true);
     } catch (error) {
       console.error("Chargement de la banque Kafmillion impossible", error);
+      hideBootCover();
       setMood("wrong", "Impossible de charger les questions françaises. Vérifie ta connexion et réessaie.");
     } finally {
       if (launchToken === state.launchToken) state.launchPending = false;
@@ -1307,8 +1327,9 @@
       closeThemePicker();
     }
   });
+  $("#kqmIntroVideo").addEventListener("playing", hideBootCover, { once: false });
   $("#kqmIntroVideo").addEventListener("ended", showMenu);
-  $("#kqmIntroVideo").addEventListener("error", showMenu);
+  $("#kqmIntroVideo").addEventListener("error", () => { hideBootCover(); showMenu(); });
   $("#kqmIntroSkip").addEventListener("click", showMenu);
   $("#kqmIntroPlay").addEventListener("click", enableIntroAudio);
   document.addEventListener("click", (event) => {

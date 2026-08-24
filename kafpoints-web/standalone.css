@@ -48,6 +48,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .kqm-game[data-screen="intro"] > .kqm-stage,
 .kqm-game[data-screen="intro"] > .kqm-controls { visibility: hidden; }
 
+.kqm-boot-cover { position: fixed; z-index: 1000; inset: 0; background: #000; }
+
 .kqw-stage-bg {
   position: absolute;
   z-index: -4;
