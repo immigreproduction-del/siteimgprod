@@ -493,6 +493,7 @@ let communityUser = null;
 let communityPlaylists = [];
 let communityAuthMode = "register";
 let accountWelcomeAttempted = false;
+const privateGameIdentities = new Set(["luigi", "louisdegigi"]);
 let dailyVoteData = null;
 let dailyVoteSubmitting = false;
 let socialPosts = [];
@@ -958,6 +959,30 @@ function navigateToCommunityPlaylist(playlistId) {
   activePlaylistId = playlistId;
   activeProfileUsername = "";
   setPage("playlist");
+}
+
+function normalizePrivateGameIdentity(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+}
+
+function canTestPrivateGames() {
+  return Boolean(communityUser && [communityUser.username, communityUser.displayName].some((value) => privateGameIdentities.has(normalizePrivateGameIdentity(value))));
+}
+
+function renderPrivateGameAccess() {
+  const canTest = canTestPrivateGames();
+  document.querySelectorAll("[data-private-game]").forEach((button) => {
+    const href = button.dataset.gameHref || "";
+    button.disabled = !canTest;
+    button.dataset.privateGameReady = canTest && href ? "true" : "false";
+    button.textContent = canTest ? "Tester en privé" : "Bientôt disponible";
+    button.setAttribute("aria-label", canTest ? "Tester ce jeu en privé" : "Jeu bientôt disponible");
+    button.closest("[data-private-game-card]")?.classList.toggle("is-testable", canTest);
+  });
 }
 
 function navigateToCommunityProfile(profileId, username = "") {
@@ -3475,6 +3500,7 @@ async function loadCommunityData() {
   try {
     const data = await communityApi(null, "?view=playlists");
     communityUser = data.user || null;
+    renderPrivateGameAccess();
     loadListeningHistory();
     void loadRemoteListeningEvents();
     communityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
@@ -3487,6 +3513,7 @@ async function loadCommunityData() {
     void loadDailyVoteData();
     maybeOpenAccountWelcome();
   } catch (error) {
+    renderPrivateGameAccess();
     communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommunauté seront disponibles après la konfiguration de la base du site.</div>`;
     updateCommunityAccountUi();
     maybeOpenAccountWelcome();
@@ -5925,6 +5952,14 @@ socialPostBody?.addEventListener("input", () => {
     socialComposerCount.textContent = `${socialPostBody.value.length} / 700`;
   }
   scheduleSocialMentionSuggestions();
+});
+
+document.querySelectorAll("[data-private-game]").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (button.disabled || button.dataset.privateGameReady !== "true") return;
+    const href = button.dataset.gameHref;
+    if (href) window.location.href = href;
+  });
 });
 
 socialThemeToggle?.addEventListener("click", () => themeToggle.click());
