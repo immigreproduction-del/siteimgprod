@@ -5816,7 +5816,9 @@ function stopGame() {
   }
   gameActive = false;
   gameStarting = false;
-  gameFullscreen.hidden = false;
+  if (gameFullscreen) {
+    gameFullscreen.hidden = false;
+  }
   gameTarget?.classList.remove("active");
   hideBonusTargets();
 }
@@ -6568,7 +6570,7 @@ adminScoreRefresh.addEventListener("click", () => {
   loadScoreboard();
 });
 
-scoreboardRefresh.addEventListener("click", () => {
+scoreboardRefresh?.addEventListener("click", () => {
   loadScoreboard();
 });
 

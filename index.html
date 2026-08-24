@@ -780,7 +780,7 @@
               </article>
               <article class="game-library-card">
                 <img src="assets/minigame/al-marj.jpg" alt="Al Marj Target" />
-                <div><span>Défi de précision</span><h2>Al Marj Target</h2><p>Trente secondes pour toucher les cibles, attraper les bonus et éviter les tirs inutiles.</p><a class="button secondary" href="#al-marj-game">Jouer maintenant</a></div>
+                <div><span>Bientôt disponible</span><h2>Al Marj Target</h2><p>La prochaine version web du défi de précision est en préparation.</p><button class="button secondary" type="button" disabled>Bientôt disponible</button></div>
               </article>
               <article class="game-library-card game-library-card-pending" data-private-game-card="daily-kafmusic">
                 <img src="assets/icons/kafmusique-du-jour.gif" alt="La Kafmusique du jour" />
@@ -813,46 +813,6 @@
             </div>
             <audio id="webBlindtestAudio" preload="auto"></audio>
             <button class="button secondary web-game-close" type="button" data-web-game-close>Fermer le Kafblindtest</button>
-          </section>
-          <div id="al-marj-game" class="game-library-anchor" aria-hidden="true"></div>
-          <div class="page-heading">
-            <p class="eyebrow">Jeu de précision</p>
-            <h1>Al Marj Target</h1>
-          </div>
-          <div class="game-board" id="gameBoard" aria-label="Mini-jeu de cible">
-            <img class="game-map" src="assets/minigame/al-marj.jpg" alt="Map Al Marj" draggable="false" />
-            <div class="game-hud">
-              <div><span>Score</span><strong id="gameScore">0</strong></div>
-              <div><span>Temps</span><strong id="gameTime">30</strong></div>
-            </div>
-            <button class="game-target" type="button" id="gameTarget" data-game-target="base" aria-label="Cible">
-              <img src="assets/minigame/target-face.png" alt="" draggable="false" />
-            </button>
-            <button class="game-target bonus sniper" type="button" data-game-target="sniper" aria-label="Cible bonus 3 points">
-              <img src="assets/minigame/bonus-sniper.png" alt="" draggable="false" />
-            </button>
-            <button class="game-target bonus dunk" type="button" data-game-target="dunk" aria-label="Cible bonus 2 points">
-              <img src="assets/minigame/bonus-dunk.png" alt="" draggable="false" />
-            </button>
-            <div class="game-overlay" id="gameOverlay">
-              <h2>Prêt ?</h2>
-              <p>30 secondes pour toucher le plus de cibles possible.</p>
-              <button class="game-start-button" type="button" id="gameStart">Lancer la partie</button>
-            </div>
-            <button class="game-fullscreen-button" type="button" id="gameFullscreen" aria-label="Passer le jeu en plein écran">⛶</button>
-          </div>
-          <audio id="gameStartSound" src="assets/minigame/ouibiensur.wav" preload="auto"></audio>
-          <audio id="gameSniperSound" src="assets/minigame/sniper.mp3" preload="auto"></audio>
-          <audio id="gameDunkSound" src="assets/minigame/dunkenchun.mp3" preload="auto"></audio>
-          <section class="public-scoreboard">
-            <div class="section-title-row">
-              <div>
-                <p class="eyebrow">Klassement</p>
-                <h2>Al Marj Scoreboard</h2>
-              </div>
-              <button class="button secondary" type="button" id="scoreboardRefresh">Rafraîchir</button>
-            </div>
-            <div class="scoreboard-list public-scoreboard-list" id="publicScoreboardList"></div>
           </section>
         </div>
       </section>
