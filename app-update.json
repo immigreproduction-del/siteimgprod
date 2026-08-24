@@ -5,12 +5,13 @@
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.8.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.8.apk",
   "message": "Version 1.2.8 : notifications Firebase natives sur Android avec le logo Immigré App.",
-  "contentVersion": "1.2.8-kafmusique.1",
-  "contentLabel": "1.2.8 KAFMUSIQUE · BETA",
-  "contentTitle": "La Kafmusique du jour est arrivée",
-  "contentMessage": "Une musique Immigré Prod t'attend chaque jour avec une récompense à la clé.",
+  "contentVersion": "1.2.8-kafmillion-official.1",
+  "contentLabel": "1.2.8 · SORTIE OFFICIELLE",
+  "contentTitle": "Qui veut gagner des Kafpoints est disponible",
+  "contentMessage": "Le jeu ouvre officiellement ses portes à tout le monde, avec un classement pour comparer les performances.",
   "contentNotes": [
-    "Kafmusique du jour : écoute le titre en entier et gagne 20 Kafpoints.",
-    "Affichage corrigé pour Loutre et son téléphone de riche Samsung S25+."
+    "Qui veut gagner des Kafpoints : 15 questions, 3 jokers et jusqu'à 1 000 Kafpoints.",
+    "Nouveau classement officiel : bonnes réponses, paliers atteints, gains et jokers utilisés.",
+    "Kafblindtest et Kafmusique du jour sont désormais disponibles pour tout le monde."
   ]
 }
