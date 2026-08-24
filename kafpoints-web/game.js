@@ -468,9 +468,15 @@
   function setMood(mood, line, hostState = hostStateForMood(mood)) {
     game.dataset.mood = mood;
     game.dataset.hostState = hostState;
-    const asset = HOST.assets?.[hostState] || HOST.assets?.idle;
+    const configuredAssets = HOST.assets?.[hostState] || HOST.assets?.idle;
+    const assets = Array.isArray(configuredAssets) ? configuredAssets : [configuredAssets];
     const presenter = $("#kqmPresenterAsset");
-    if (presenter && asset && presenter.getAttribute("src") !== asset) presenter.src = asset;
+    if (presenter && assets.length) {
+      const current = presenter.getAttribute("src");
+      const choices = assets.filter((asset) => asset && asset !== current);
+      const asset = choices[Math.floor(Math.random() * choices.length)] || assets[0];
+      if (asset && current !== asset) presenter.src = asset;
+    }
     const name = $("#kqmPresenterName");
     if (name) name.textContent = HOST.name || "MR SKYJAMES";
     if (line) writeHostLine(line);
@@ -551,10 +557,13 @@
   }
 
   function showScreen(name) {
+    const intro = $("#kqmIntro");
+    // Put the opaque intro layer in the DOM before changing the screen state.
+    if (name === "intro" && intro) intro.hidden = false;
     game.dataset.screen = name;
     game.dataset.phase = name;
     if (name !== "question") hideLifelineResults();
-    $("#kqmIntro").hidden = name !== "intro";
+    if (name !== "intro" && intro) intro.hidden = true;
     $("#kqmWelcomeScreen").hidden = name !== "menu";
     $("#kqmQuestionScreen").hidden = name !== "question";
     $("#kqmFinishScreen").hidden = name !== "finish";

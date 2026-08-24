@@ -41,6 +41,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 }
 
 /* The intro owns the frame before the first video frame is ready. */
+.kqm-game[data-screen="intro"] { background: #000; }
+.kqm-game[data-screen="intro"] > :not(.kqm-intro),
 .kqm-game[data-screen="intro"] > .kqw-stage-bg,
 .kqm-game[data-screen="intro"] > .kqm-topbar,
 .kqm-game[data-screen="intro"] > .kqm-stage,
