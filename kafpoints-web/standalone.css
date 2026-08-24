@@ -168,7 +168,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .kqw-host-silhouette b { position: absolute; display: block; background: linear-gradient(90deg, #01020c, #080c2b 55%, #02030f); filter: drop-shadow(0 0 10px rgba(64, 126, 255, 0.8)); }
 .kqw-host-silhouette i { top: 0; left: 50%; width: min(34%, 125px); aspect-ratio: 0.86; border-radius: 48% 48% 42% 42%; transform: translateX(-50%); }
 .kqw-host-silhouette b { right: 8%; bottom: -9%; left: 8%; height: 74%; border-radius: 47% 47% 0 0; clip-path: polygon(26% 0, 74% 0, 100% 28%, 92% 100%, 8% 100%, 0 28%); }
-.kqm-presenter > img:not([hidden]) { position: absolute; right: 0; bottom: 0; left: 0; width: 100%; height: 78%; object-fit: contain; object-position: center bottom; }
+.kqm-presenter > img { position: absolute; right: 0; bottom: 0; left: 0; width: 100%; height: 78%; object-fit: contain; object-position: center bottom; }
 
 .kqm-content {
   position: relative;
@@ -284,9 +284,22 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* Menu principal inspire de l'application, mais autonome pour le Web. */
 .kqm-game[data-screen="menu"] .kqm-stage { top: 76px; bottom: 0; grid-template-columns: 1fr; }
-.kqm-game[data-screen="menu"] .kqm-presenter,
 .kqm-game[data-screen="menu"] .kqm-ladder,
 .kqm-game[data-screen="menu"] .kqm-controls { display: none; }
+.kqm-game[data-screen="menu"] .kqm-presenter {
+  position: absolute;
+  z-index: 2;
+  right: auto;
+  bottom: 0;
+  left: max(12px, 4vw);
+  display: block;
+  width: min(20vw, 270px);
+  height: min(58vh, 540px);
+  opacity: .92;
+}
+.kqm-game[data-screen="menu"] .kqm-presenter .kqw-dialogue,
+.kqm-game[data-screen="menu"] .kqm-presenter .kqw-host-silhouette { display: none; }
+.kqm-game[data-screen="menu"] .kqm-presenter > img { height: 100%; }
 .kqm-game[data-screen="menu"] .kqm-content { grid-column: 1; padding: clamp(14px, 2vh, 26px) max(18px, 3vw); overflow-y: auto; }
 .kqm-welcome { width: min(1120px, 100%); margin: auto; display: grid; justify-items: center; text-align: center; animation: kqw-menu-in 420ms ease both; }
 .kqm-menu-emblem { position: relative; width: clamp(110px, 15vh, 158px); aspect-ratio: 1; margin-bottom: 6px; }
@@ -514,6 +527,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   .kqm-quit small { font-size: 7px; }
   .kqm-quit strong { font-size: 9px; }
   .kqm-game[data-screen="menu"] .kqm-stage { top: 58px; }
+  .kqm-game[data-screen="menu"] .kqm-presenter { top: auto; right: auto; bottom: 0; left: 4px; width: 88px; height: 150px; opacity: .72; }
   .kqm-game[data-screen="menu"] .kqm-content { padding: 10px 12px max(12px, var(--safe-bottom)); }
   .kqm-welcome { align-content: start; }
   .kqm-menu-emblem { width: 92px; }
@@ -558,6 +572,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   .kqm-quit { grid-column: 3; }
   .kqm-lifelines button { width: 82px; height: 52px; }
   .kqm-game[data-screen="menu"] .kqm-stage { top: 46px; }
+  .kqm-game[data-screen="menu"] .kqm-presenter { top: auto; right: auto; bottom: 0; left: 8px; width: 132px; height: 220px; opacity: .78; }
   .kqm-game[data-screen="menu"] .kqm-content { padding: 4px 18px 7px; }
   .kqm-menu-emblem { width: 68px; margin-bottom: 1px; }
   .kqm-eyebrow { font-size: 7px; }
