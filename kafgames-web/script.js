@@ -4,7 +4,7 @@
   const params = new URLSearchParams(location.search);
   const requestedGame = params.get("game") || "";
   const allowed = new Set(["luigi", "louisdegigi"]);
-  const publicGames = new Set(["daily-kafmusic", "blindtest"]);
+  const publicGames = new Set(["daily-kafmusic", "blindtest", "al-marj"]);
   const app = document.querySelector("#gamesApp");
   const lock = document.querySelector("#gameLock");
   const views = [...document.querySelectorAll("[data-game-view]")];

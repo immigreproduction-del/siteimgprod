@@ -7410,11 +7410,11 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || sessionStorage.getItem("immigre-site-worker-v5-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v5-reloaded", "1");
+      if (!hadController || sessionStorage.getItem("immigre-site-worker-v6-reloaded") === "1") return;
+      sessionStorage.setItem("immigre-site-worker-v6-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=5", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=6", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();
