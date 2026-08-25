@@ -77,7 +77,7 @@ export async function kafmillionLeaderboard(db) {
   await ensureKafpointsSchema(db);
   const rows = await db.prepare(`SELECT r.user_id, u.username, COALESCE(u.display_name, u.username) AS display_name, u.avatar_url,
     COUNT(*) AS games_played, ROUND(AVG(r.correct_answers), 1) AS average_correct, MAX(r.correct_answers) AS best_correct,
-    ROUND(AVG(r.gain), 1) AS average_gain, MAX(r.gain) AS best_gain, ROUND(AVG(r.reached_tier), 1) AS average_tier, MAX(r.reached_tier) AS highest_tier,
+    SUM(r.gain) AS total_gain, ROUND(AVG(r.gain), 1) AS average_gain, MAX(r.gain) AS best_gain, ROUND(AVG(r.reached_tier), 1) AS average_tier, MAX(r.reached_tier) AS highest_tier,
     SUM(r.fifty_used + r.phone_used + r.audience_used) AS jokers_used, ROUND(AVG(r.fifty_used + r.phone_used + r.audience_used), 1) AS average_jokers,
     SUM(CASE WHEN r.outcome = 'victory' THEN 1 ELSE 0 END) AS victories, MAX(r.created_at) AS last_played_at
     FROM community_kafmillion_runs r JOIN community_users u ON u.id = r.user_id
@@ -92,6 +92,7 @@ export async function kafmillionLeaderboard(db) {
     gamesPlayed: Number(row.games_played || 0),
     averageCorrect: Number(row.average_correct || 0),
     bestCorrect: Number(row.best_correct || 0),
+    totalGain: Number(row.total_gain || 0),
     averageGain: Number(row.average_gain || 0),
     bestGain: Number(row.best_gain || 0),
     averageTier: Number(row.average_tier || 1),
@@ -110,7 +111,7 @@ export async function kafmillionPlayerProfile(db, userId) {
   if (!player) return null;
   const [summary, runs] = await Promise.all([
     db.prepare(`SELECT COUNT(*) AS games_played, ROUND(AVG(correct_answers), 1) AS average_correct, MAX(correct_answers) AS best_correct,
-      ROUND(AVG(gain), 1) AS average_gain, MAX(gain) AS best_gain, ROUND(AVG(reached_tier), 1) AS average_tier, MAX(reached_tier) AS highest_tier,
+      SUM(gain) AS total_gain, ROUND(AVG(gain), 1) AS average_gain, MAX(gain) AS best_gain, ROUND(AVG(reached_tier), 1) AS average_tier, MAX(reached_tier) AS highest_tier,
       ROUND(AVG(reached_question), 1) AS average_question, MAX(reached_question) AS highest_question,
       SUM(fifty_used + phone_used + audience_used) AS jokers_used, ROUND(AVG(fifty_used + phone_used + audience_used), 1) AS average_jokers,
       SUM(CASE WHEN outcome = 'victory' THEN 1 ELSE 0 END) AS victories,
@@ -130,6 +131,7 @@ export async function kafmillionPlayerProfile(db, userId) {
     gamesPlayed: Number(row.games_played || 0),
     averageCorrect: Number(row.average_correct || 0),
     bestCorrect: Number(row.best_correct || 0),
+    totalGain: Number(row.total_gain || 0),
     averageGain: Number(row.average_gain || 0),
     bestGain: Number(row.best_gain || 0),
     averageTier: Number(row.average_tier || 1),
