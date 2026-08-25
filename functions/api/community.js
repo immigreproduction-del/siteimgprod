@@ -1,6 +1,6 @@
 import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints } from "./_kafpoints.js";
+import { awardKafpoints, resetKafmillionLeaderboard } from "./_kafpoints.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -1189,6 +1189,15 @@ export async function onRequestPost({ request, env }) {
     }
     await db.prepare("DELETE FROM community_blindtest_scores").run();
     return json({ ok: true, scores: [] });
+  }
+
+  if (action === "admin-reset-kafmillion") {
+    const limited = await rateLimit(request, env, { scope: "community-admin", limit: 3, windowSeconds: 900 });
+    if (limited) return limited;
+    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
+      return json({ error: "Accès admin refusé." }, 401);
+    }
+    return json({ ok: true, reset: await resetKafmillionLeaderboard(db) });
   }
 
   const user = await currentUser(request, env);

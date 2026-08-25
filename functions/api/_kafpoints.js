@@ -163,6 +163,26 @@ export async function resetKafmillionRewardsForUser(db, userId) {
   return { removed: Number(result.meta?.changes || 0) };
 }
 
+export async function resetKafmillionLeaderboard(db) {
+  if (!db) return { runs: 0, rewards: 0, limits: 0 };
+  await ensureKafpointsSchema(db);
+  const [runCount, rewardCount, limitCount] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS count FROM community_kafmillion_runs").first(),
+    db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE action = 'kafmillion-game'").first(),
+    db.prepare("SELECT COUNT(*) AS count FROM community_kafmillion_reward_limits").first(),
+  ]);
+  await db.batch([
+    db.prepare("DELETE FROM community_kafmillion_runs"),
+    db.prepare("DELETE FROM community_kafpoints_ledger WHERE action = 'kafmillion-game'"),
+    db.prepare("DELETE FROM community_kafmillion_reward_limits"),
+  ]);
+  return {
+    runs: Number(runCount?.count || 0),
+    rewards: Number(rewardCount?.count || 0),
+    limits: Number(limitCount?.count || 0),
+  };
+}
+
 const KAF_TIME_ZONE = "Europe/Paris";
 
 function kafDateParts(value = new Date(), includeTime = false) {

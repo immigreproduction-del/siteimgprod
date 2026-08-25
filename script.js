@@ -440,6 +440,8 @@ const adminScoreResetOne = document.querySelector("#adminScoreResetOne");
 const adminScorePseudo = document.querySelector("#adminScorePseudo");
 const adminKafblindtestReset = document.querySelector("#adminKafblindtestReset");
 const adminKafblindtestStatus = document.querySelector("#adminKafblindtestStatus");
+const adminKafmillionReset = document.querySelector("#adminKafmillionReset");
+const adminKafmillionStatus = document.querySelector("#adminKafmillionStatus");
 const adminCommunityUsername = document.querySelector("#adminCommunityUsername");
 const adminCommunityPassword = document.querySelector("#adminCommunityPassword");
 const adminCommunityResetPassword = document.querySelector("#adminCommunityResetPassword");
@@ -6627,6 +6629,21 @@ adminKafblindtestReset?.addEventListener("click", async () => {
   }
 });
 
+adminKafmillionReset?.addEventListener("click", async () => {
+  if (!window.confirm("Supprimer toutes les parties, le classement et les Kafpoints gagnés avec Qui veut gagner des Kafpoints ? Cette action est définitive.")) return;
+  adminKafmillionReset.disabled = true;
+  if (adminKafmillionStatus) adminKafmillionStatus.textContent = "Reset en cours...";
+  try {
+    const response = await communityApi({ action: "admin-reset-kafmillion", adminUsername, adminPassword });
+    const reset = response.reset || {};
+    if (adminKafmillionStatus) adminKafmillionStatus.textContent = `${reset.runs || 0} partie(s), ${reset.rewards || 0} récompense(s) et les limites de récompense ont été supprimées.`;
+  } catch (error) {
+    if (adminKafmillionStatus) adminKafmillionStatus.textContent = error.message || "Reset impossible.";
+  } finally {
+    adminKafmillionReset.disabled = false;
+  }
+});
+
 // Start track navigation on the first touch. Mobile browsers treat the
 // pointer event as the user's media gesture; waiting for the later click
 // event can make SoundCloud require a second tap.
@@ -7397,7 +7414,7 @@ if ("serviceWorker" in navigator) {
       sessionStorage.setItem("immigre-site-worker-v5-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=4", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=5", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();
