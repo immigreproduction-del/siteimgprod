@@ -5,13 +5,14 @@
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.8.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.8.apk",
   "message": "Version 1.2.8 : notifications Firebase natives sur Android avec le logo Immigré App.",
-  "contentVersion": "1.2.8-kafmillion-official.1",
-  "contentLabel": "1.2.8 · SORTIE OFFICIELLE",
-  "contentTitle": "Qui veut gagner des Kafpoints est disponible",
-  "contentMessage": "Le jeu ouvre officiellement ses portes à tout le monde, avec un classement pour comparer les performances.",
+  "contentVersion": "1.2.8-emotes-cadres-kafpoints.1",
+  "contentLabel": "NOUVEAUTÉS · SOCIAL · KAFBOUTIQUE",
+  "contentTitle": "Les nouveautés sont arrivées !",
+  "contentMessage": "Retrouve les dernières nouveautés et les correctifs d’Immigré App.",
   "contentNotes": [
-    "Qui veut gagner des Kafpoints : 15 questions, 3 jokers et jusqu'à 1 000 Kafpoints.",
-    "Nouveau classement officiel : bonnes réponses, paliers atteints, gains et jokers utilisés.",
-    "Kafblindtest et Kafmusique du jour sont désormais disponibles pour tout le monde."
+    "Social : une nouvelle bibliothèque d’emotes est disponible dans les commentaires.",
+    "Kafboutique : un nouveau cadre de profil est disponible pour personnaliser ta photo.",
+    "Qui veut gagner des Kafpoints : seules 3 parties par jour rapportent des Kafpoints. Après ces 3 parties, tu peux continuer à jouer, mais sans récompense.",
+    "Correctifs : affichage des cadres et emotes, aperçu avant publication et meilleure gestion du clavier mobile."
   ]
 }
