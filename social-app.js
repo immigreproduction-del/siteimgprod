@@ -123,6 +123,15 @@
     if (!platform.isStandalone) window.scrollTo({ top: target, behavior });
   }
 
+  function focusWithoutScroll(target) {
+    if (!target?.focus) return;
+    const top = appScrollTop();
+    try { target.focus({ preventScroll: true }); } catch { target.focus(); }
+    window.setTimeout(() => {
+      if (Math.abs(appScrollTop() - top) > 2) scrollAppTo(top);
+    }, 80);
+  }
+
   function setupIosExperience() {
     if (!platform.isIos) return;
     const root = document.documentElement;
@@ -149,10 +158,6 @@
     window.visualViewport?.addEventListener("scroll", syncViewport, { passive: true });
     window.addEventListener("orientationchange", () => window.setTimeout(syncViewport, 180), { passive: true });
     window.addEventListener("pageshow", syncViewport, { passive: true });
-    document.addEventListener("focusin", (event) => {
-      if (!event.target.matches?.("input, textarea, select, [contenteditable='true']")) return;
-      window.setTimeout(() => event.target.scrollIntoView({ block: "center", behavior: "smooth" }), 260);
-    });
     document.addEventListener("dragstart", (event) => {
       if (event.target.closest?.("img, video")) event.preventDefault();
     });
@@ -307,14 +312,14 @@
     renderEmotePicker();
     $("#appEmotePicker").hidden = false;
     document.body.classList.add("app-emote-picker-open");
-    window.setTimeout(() => $("#appEmoteSearch")?.focus(), 60);
+    if (!platform.isIos && !platform.isAndroid) window.setTimeout(() => $("#appEmoteSearch")?.focus(), 60);
   }
 
   function closeEmotePicker({ restoreFocus = true } = {}) {
     const picker = $("#appEmotePicker");
     if (picker) picker.hidden = true;
     document.body.classList.remove("app-emote-picker-open");
-    if (restoreFocus && state.emoteTarget?.isConnected) state.emoteTarget.focus();
+    if (restoreFocus && state.emoteTarget?.isConnected) focusWithoutScroll(state.emoteTarget);
   }
 
   function insertEmote(code) {
