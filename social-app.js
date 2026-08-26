@@ -1798,7 +1798,6 @@
       { id: "playlists", label: "Playlists", count: playlists.length },
       { id: "about", label: "Infos", count: "" },
     ];
-    const kafBadges = (profile.kafBadges || []).map((badge) => `<span><i>${escapeHtml(badge.icon)}</i>${escapeHtml(badge.name)}</span>`).join("");
     const panel = state.profileTab === "playlists"
       ? profilePlaylistsMarkup(playlists)
       : state.profileTab === "about"
@@ -1812,7 +1811,7 @@
           ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfilePasswordButton"><span aria-hidden="true">⚿</span> Mot de passe</button></div>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>
-        ${profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i>${kafBadges ? `<div>${kafBadges}</div>` : ""}</div>` : ""}
+        ${profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i></div>` : ""}
       </section>
       <nav class="app-profile-tabs" aria-label="Contenu du profil">${tabs.map((tab) => `<button class="${state.profileTab === tab.id ? "is-active" : ""}" type="button" data-profile-tab="${tab.id}" aria-pressed="${state.profileTab === tab.id}">${tab.label}${tab.count === "" ? "" : `<span>${tab.count}</span>`}</button>`).join("")}</nav>
       <section class="app-profile-panel" data-profile-panel="${state.profileTab}">${panel}</section>`;

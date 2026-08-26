@@ -319,7 +319,7 @@ function userPayload(user, viewerId = user?.id || "") {
     createdAt: user.created_at || "",
     lastSeenAt: isOwner || consent === true ? user.last_seen_at || "" : "",
     kafpoints: user.kafpoints || null,
-    kafBadges: user.kaf_badges || [],
+    kafBadges: [],
     kafTitle: user.kaf_title || "",
     kafFrame: user.kaf_frame || "",
     kafTheme: user.kaf_theme || "",
@@ -332,14 +332,9 @@ function userPayload(user, viewerId = user?.id || "") {
 async function attachKafProfile(db, profile) {
   if (!profile?.id) return profile;
   try {
-    const weekDate = new Date(); const weekDay = weekDate.getUTCDay() || 7; weekDate.setUTCDate(weekDate.getUTCDate() - weekDay + 1); weekDate.setUTCHours(0, 0, 0, 0);
-    const [points, equipped, actions, bestBlindtest, eventCount, weeklyBonus] = await Promise.all([
+    const [points, equipped] = await Promise.all([
       db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ?").bind(profile.id).first(),
       db.prepare("SELECT item_id, item_type FROM community_kafpoints_inventory WHERE user_id = ? AND equipped = 1").bind(profile.id).all(),
-      db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? GROUP BY action").bind(profile.id).all(),
-      db.prepare("SELECT COALESCE(MAX(points),0) AS score FROM community_kafpoints_ledger WHERE user_id = ? AND action='blindtest-score'").bind(profile.id).first(),
-      db.prepare("SELECT COUNT(*) AS count FROM community_calendar_events WHERE user_id = ?").bind(profile.id).first().catch(() => ({ count: 0 })),
-      db.prepare("SELECT 1 AS earned FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'weekly-bonus' AND created_at >= ? LIMIT 1").bind(profile.id, weekDate.toISOString()).first(),
     ]);
     const total = Number(points?.total || 0);
     const levels = [[100000, 11, "Kaflégende"], [75000, 10, "Kafprestige"], [50000, 9, "Kafmythique"], [32000, 8, "Kafélite"], [20000, 7, "Kafexpert"], [12000, 6, "Kafconfirmé"], [7000, 5, "Kafhabitué"], [3500, 4, "Kafactif"], [1500, 3, "Kafinitié"], [500, 2, "Kafcurieux"], [0, 1, "Nouveau dans la kommu"]];
@@ -347,19 +342,8 @@ async function attachKafProfile(db, profile) {
     const ascending = [...levels].reverse();
     const next = ascending.find(([minimum]) => minimum > total);
     const progress = next ? Math.round(((total - level[0]) / Math.max(1, next[0] - level[0])) * 100) : 100;
-    const counts = new Map((actions.results || []).map((entry) => [entry.action, Number(entry.count || 0)]));
-    const badges = [
-      total >= 100 && { id: "first-100", name: "Premier K", icon: "K" },
-      level[1] >= 11 && { id: "legend", name: "Kaflégende", icon: "★" },
-      Number(bestBlindtest?.score || 0) >= 7 && { id: "blind-7", name: "Oreille affûtée", icon: "7" },
-      Number(bestBlindtest?.score || 0) >= 10 && { id: "blind-10", name: "Kafsans-faute", icon: "10" },
-      (counts.get("social-post") || 0) >= 1 && { id: "social-first", name: "Première publication", icon: "@" },
-      (counts.get("social-post") || 0) >= 10 && { id: "social-ten", name: "Voix de la kommu", icon: "#" },
-      Number(eventCount?.count || 0) >= 1 && { id: "event-maker", name: "Kalendar vivant", icon: "+" },
-      weeklyBonus && { id: "weekly", name: "Kafsemaine", icon: "W", temporary: true },
-    ].filter(Boolean);
     const items = equipped.results || [];
-    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: badges, kaf_title: items.find((item) => item.item_type === "title")?.item_id || "", kaf_frame: items.find((item) => item.item_type === "frame")?.item_id || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
+    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: [], kaf_title: items.find((item) => item.item_type === "title")?.item_id || "", kaf_frame: items.find((item) => item.item_type === "frame")?.item_id || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
   } catch (error) {
     if (!/kafpoints|no such table/i.test(String(error?.message || error))) throw error;
     return profile;
