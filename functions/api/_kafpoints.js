@@ -24,7 +24,7 @@ export const KAF_LEVELS = [
 
 export const SHOP_ITEMS = [
   { id: "title-kafologue", type: "title", name: "Kafologue officiel", description: "Un titre de profil parfaitement sérieux.", cost: 120, icon: "K", accent: "#ffd32e" },
-  { id: "title-zouille", type: "title", name: "Zouille certifiée", description: "Le titre réservé aux gens de goût.", cost: 220, icon: "Z", accent: "#ff6845" },
+  { id: "title-zouille", type: "title", name: "Zouille certifiée", description: "Le titre réservé aux gens de goût.", cost: 220, icon: "Z", image: "/assets/icons/badge-zouille.gif", accent: "#ff6845" },
   { id: "frame-keur", type: "frame", name: "Cadre Keur keur", description: "Une bordure rose animée autour de ton avatar.", cost: 300, icon: "♥", accent: "#ff4fa3" },
   { id: "frame-gold", type: "frame", name: "Cadre Kaflégende", description: "Doré, lumineux et impossible à rater.", cost: 650, icon: "★", accent: "#ffd32e" },
   { id: "theme-neon", type: "theme", name: "Thème Kafnéon", description: "Une ambiance violette et électrique pour ton espace.", cost: 450, icon: "✦", accent: "#a95cff" },
@@ -316,26 +316,14 @@ export async function kafpointsDashboard(db, userId) {
   ]);
   const owned = new Map((inventory.results || []).map((row) => [row.item_id, row]));
   const countByAction = new Map((counts.results || []).map((row) => [row.action, Number(row.count || 0)]));
-  const allCountByAction = new Map((allCounts.results || []).map((row) => [row.action, Number(row.count || 0)]));
   const claims = new Set((claimedRows.results || []).map((row) => String(row.reference_key || "")));
   const mapLeaders = (rows) => rows.map((row, index) => ({ rank: index + 1, userId: row.user_id, username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url || "", points: Number(row.total || 0), isMe: row.user_id === userId }));
   const level = levelFor(wallet.lifetime);
   const weeklyComplete = weekly.filter((entry) => entry.complete).length;
   const weeklyBonusClaimed = await db.prepare("SELECT 1 AS claimed FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'weekly-bonus' AND reference_key = ?").bind(userId, weekStart.slice(0, 10)).first();
   const currentWeek = Number(weekPoints?.total || 0); const previousWeek = Number(previousWeekPoints?.total || 0);
-  const badges = [
-    wallet.lifetime >= 100 && { id: "first-100", name: "Premier K", icon: "K" },
-    level.level >= 11 && { id: "legend", name: "Kaflégende", icon: "★" },
-    Number(bestBlindtest?.score || 0) >= 7 && { id: "blind-7", name: "Oreille affûtée", icon: "7" },
-    Number(bestBlindtest?.score || 0) >= 10 && { id: "blind-10", name: "Kafsans-faute", icon: "10" },
-    (allCountByAction.get("social-post") || 0) >= 1 && { id: "social-first", name: "Première publication", icon: "@" },
-    (allCountByAction.get("social-post") || 0) >= 10 && { id: "social-ten", name: "Voix de la kommu", icon: "#" },
-    Number(eventCount?.count || 0) >= 1 && { id: "event-maker", name: "Kalendar vivant", icon: "+" },
-    weeklyBonusClaimed && { id: `weekly-${weekStart.slice(0, 10)}`, name: "Kafsemaine", icon: "W", temporary: true },
-    owned.has("badge-founder") && { id: "beta", name: "Bêta 1.2.8", icon: "β" },
-  ].filter(Boolean);
   return {
-    ...wallet, today: Number(today?.total || 0), level: { level: level.level, name: level.name, min: level.min, progress: level.progress, next: level.next }, badges,
+    ...wallet, today: Number(today?.total || 0), level: { level: level.level, name: level.name, min: level.min, progress: level.progress, next: level.next }, badges: [],
     missions: DAILY_MISSIONS.map((mission) => ({ ...mission, progress: Math.min(mission.goal, countByAction.get(mission.action) || 0), complete: (countByAction.get(mission.action) || 0) >= mission.goal })),
     weeklyChallenges: weekly.map((challenge) => ({ ...challenge, claimed: claims.has(`${challenge.weekKey}:${challenge.id}`) })),
     weeklyBonus: { complete: weeklyComplete >= 3, progress: weeklyComplete, goal: 3, reward: 100, claimed: Boolean(weeklyBonusClaimed), badge: "Kafsemaine" },
