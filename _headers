@@ -15,5 +15,17 @@
 /site-sw.js
   Cache-Control: no-cache, must-revalidate
 
+/social-app/
+  Cache-Control: no-cache, must-revalidate
+
+/social-app-sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/social-app.js
+  Cache-Control: no-cache, must-revalidate
+
+/social-app.css
+  Cache-Control: no-cache, must-revalidate
+
 /script.js
   Cache-Control: no-cache, must-revalidate

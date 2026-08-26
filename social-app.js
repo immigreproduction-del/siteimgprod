@@ -1403,7 +1403,8 @@
       if (data.user) setUser(data.user);
       if (Array.isArray(data.posts)) {
         syncPosts(data.posts);
-        const changedInPlace = replaceAppPost(body.commentId || body.postId, data.posts, body.commentId || "", body.action);
+        const displayedPostId = feedAnchor.postId || body.postId;
+        const changedInPlace = replaceAppPost(displayedPostId, data.posts, body.commentId || "", body.action);
         if (!changedInPlace) renderFeed();
         restoreFeedAnchor(feedAnchor);
       }
@@ -1478,6 +1479,11 @@
       syncPosts(data.posts);
       input.value = "";
       renderEmoteInputPreview(input);
+      const emotePreview = form.querySelector(".app-emote-input-preview");
+      if (emotePreview) {
+        emotePreview.hidden = true;
+        emotePreview.replaceChildren();
+      }
       commentMediaByForm.delete(form);
       commentYoutubeByForm.delete(form);
       const changedInPlace = replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
@@ -1501,7 +1507,7 @@
     try {
       const data = await api({ action: "update-post-comment", commentId: form.dataset.commentId, body });
       syncPosts(data.posts);
-      const changedInPlace = replaceAppPost(form.dataset.commentId, state.posts, form.dataset.commentId, "update-post-comment");
+      const changedInPlace = replaceAppPost(feedAnchor.postId || form.dataset.commentId, state.posts, form.dataset.commentId, "update-post-comment");
       if (!changedInPlace) renderFeed();
       restoreFeedAnchor(feedAnchor);
       showToast("Commentaire modifié.");
@@ -1519,7 +1525,7 @@
     try {
       const data = await api({ action: "delete-post-comment", commentId });
       syncPosts(data.posts);
-      const changedInPlace = replaceAppPost(commentId, state.posts, commentId, "delete-post-comment");
+      const changedInPlace = replaceAppPost(feedAnchor.postId || commentId, state.posts, commentId, "delete-post-comment");
       if (!changedInPlace) renderFeed();
       restoreFeedAnchor(feedAnchor);
       showToast("Commentaire supprimé.");
@@ -2333,7 +2339,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=56", { scope: "/social-app/" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=57", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2361,7 +2367,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=56", { scope: "/social-app/" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=57", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
