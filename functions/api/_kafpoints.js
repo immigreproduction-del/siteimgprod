@@ -25,9 +25,11 @@ export const KAF_LEVELS = [
 export const SHOP_ITEMS = [
   { id: "title-kafologue", type: "title", name: "Kafologue officiel", description: "Un titre de profil parfaitement sérieux.", cost: 120, icon: "K", accent: "#ffd32e" },
   { id: "title-zouille", type: "title", name: "Zouille certifiée", description: "Le titre réservé aux gens de goût.", cost: 220, icon: "Z", image: "/assets/icons/badge-zouille.gif", accent: "#ff6845" },
-  { id: "frame-keur", type: "frame", name: "Cadre Keur keur", description: "Une bordure rose animée autour de ton avatar.", cost: 300, icon: "♥", accent: "#ff4fa3" },
-  { id: "frame-gold", type: "frame", name: "Cadre Kaflégende", description: "Doré, lumineux et impossible à rater.", cost: 650, icon: "★", accent: "#ffd32e" },
-  { id: "theme-neon", type: "theme", name: "Thème Kafnéon", description: "Une ambiance violette et électrique pour ton espace.", cost: 450, icon: "✦", accent: "#a95cff" },
+  { id: "frame-keur", type: "frame", name: "Cadre Keur keur", description: "Des keur keur roses autour de ta photo.", cost: 300, icon: "♥", image: "/assets/kafshop/frame-keur.png", accent: "#ff4fa3" },
+  { id: "frame-kafneon", type: "frame", name: "Cadre Kafnéon", description: "Un halo électrique bleu et violet.", cost: 450, icon: "N", image: "/assets/kafshop/frame-kafneon.png", accent: "#8e69ff" },
+  { id: "frame-kafelite", type: "frame", name: "Cadre Kafélite", description: "Des cristaux glacés pour les profils d'élite.", cost: 650, icon: "E", image: "/assets/kafshop/frame-kafelite.png", accent: "#62d9ff" },
+  { id: "frame-kafmythique", type: "frame", name: "Cadre Kafmythique", description: "Une aura violette chargée de magie.", cost: 900, icon: "M", image: "/assets/kafshop/frame-kafmythique.png", accent: "#c75cff" },
+  { id: "frame-gold", type: "frame", name: "Cadre Kaflégende", description: "Or, billets et lumière pour les légendes.", cost: 1200, icon: "★", image: "/assets/kafshop/frame-kaflegende.png", accent: "#ffd32e" },
 ];
 
 const WEEKLY_CHALLENGES = [
@@ -44,11 +46,16 @@ export async function ensureKafpointsSchema(db) {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_inventory (user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL, equipped INTEGER NOT NULL DEFAULT 0, acquired_at TEXT NOT NULL, PRIMARY KEY(user_id, item_id))`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_runs (run_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, correct_answers INTEGER NOT NULL DEFAULT 0, reached_question INTEGER NOT NULL DEFAULT 0, reached_tier INTEGER NOT NULL DEFAULT 1, gain INTEGER NOT NULL DEFAULT 0, fifty_used INTEGER NOT NULL DEFAULT 0, phone_used INTEGER NOT NULL DEFAULT 0, audience_used INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL DEFAULT 'defeat', created_at TEXT NOT NULL)`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_reward_limits (user_id TEXT PRIMARY KEY, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`).run();
+    await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_daily_reward_limits (user_id TEXT NOT NULL, reward_day TEXT NOT NULL, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, reward_day))`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_user_date_idx ON community_kafpoints_ledger(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_action_date_idx ON community_kafpoints_ledger(user_id, action, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_purchase_user_idx ON community_kafpoints_purchases(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_user_date_idx ON community_kafmillion_runs(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_rank_idx ON community_kafmillion_runs(correct_answers DESC, gain DESC)").run();
+    await db.prepare(`INSERT OR IGNORE INTO community_kafpoints_inventory (user_id, item_id, item_type, equipped, acquired_at)
+      SELECT legacy.user_id, 'frame-kafneon', 'frame',
+        CASE WHEN legacy.equipped = 1 AND NOT EXISTS (SELECT 1 FROM community_kafpoints_inventory current_frame WHERE current_frame.user_id = legacy.user_id AND current_frame.item_type = 'frame' AND current_frame.equipped = 1) THEN 1 ELSE 0 END,
+        legacy.acquired_at FROM community_kafpoints_inventory legacy WHERE legacy.item_id = 'theme-neon'`).run();
   })().catch((error) => { schemaPromise = null; throw error; });
   return schemaPromise;
 }
@@ -62,29 +69,26 @@ export async function recordKafmillionRun(db, { runId, userId, correctAnswers = 
 
 export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
   await ensureKafpointsSchema(db);
-  const existing = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'kafmillion-game'").bind(userId).first();
+  const day = kafDay();
   const now = new Date().toISOString();
-  const currentCount = Math.max(0, Math.min(limit, Number(existing?.count || 0)));
-  const beforeRow = await db.prepare("SELECT rewarded_games FROM community_kafmillion_reward_limits WHERE user_id = ?").bind(userId).first();
-  const beforeCount = Math.max(0, Math.min(limit, Number(beforeRow?.rewarded_games ?? currentCount)));
-  await db.prepare("INSERT OR IGNORE INTO community_kafmillion_reward_limits (user_id, rewarded_games, updated_at) VALUES (?, ?, ?)")
-    .bind(userId, currentCount, now).run();
-  const update = await db.prepare("UPDATE community_kafmillion_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND rewarded_games < ?")
-    .bind(now, userId, limit).run();
-  const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_reward_limits WHERE user_id = ?").bind(userId).first();
+  const beforeRow = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
+  const beforeCount = Math.max(0, Math.min(limit, Number(beforeRow?.rewarded_games || 0)));
+  await db.prepare("INSERT OR IGNORE INTO community_kafmillion_daily_reward_limits (user_id, reward_day, rewarded_games, updated_at) VALUES (?, ?, 0, ?)")
+    .bind(userId, day, now).run();
+  const update = await db.prepare("UPDATE community_kafmillion_daily_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND reward_day = ? AND rewarded_games < ?")
+    .bind(now, userId, day, limit).run();
+  const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
   const rewardedGames = Number(row?.rewarded_games || 0);
   const granted = Number(update.meta?.changes || 0) > 0;
-  return { granted, rewardedGames, limit, limitReached: rewardedGames >= limit, limitJustReached: granted && beforeCount < limit && rewardedGames >= limit };
+  return { granted, rewardedGames, limit, day, limitReached: rewardedGames >= limit, limitJustReached: granted && beforeCount < limit && rewardedGames >= limit };
 }
 
 export async function kafmillionRewardStatus(db, userId, limit = 3) {
   await ensureKafpointsSchema(db);
-  const [limitRow, ledgerRow] = await Promise.all([
-    db.prepare("SELECT rewarded_games FROM community_kafmillion_reward_limits WHERE user_id = ?").bind(userId).first(),
-    db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'kafmillion-game'").bind(userId).first(),
-  ]);
-  const rewardedGames = Math.max(0, Math.min(limit, Math.max(Number(limitRow?.rewarded_games || 0), Number(ledgerRow?.count || 0))));
-  return { rewardedGames, remaining: Math.max(0, limit - rewardedGames), limit };
+  const day = kafDay();
+  const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
+  const rewardedGames = Math.max(0, Math.min(limit, Number(row?.rewarded_games || 0)));
+  return { rewardedGames, remaining: Math.max(0, limit - rewardedGames), limit, day };
 }
 
 export async function kafmillionLeaderboard(db) {

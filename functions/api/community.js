@@ -1,6 +1,6 @@
 import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
+import { awardKafpoints, kafDay, kafDayStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -323,6 +323,7 @@ function userPayload(user, viewerId = user?.id || "") {
     kafTitle: user.kaf_title || "",
     kafTitleImage: user.kaf_title_image || "",
     kafFrame: user.kaf_frame || "",
+    kafFrameImage: user.kaf_frame_image || "",
     kafTheme: user.kaf_theme || "",
     status: user.community_status_expires_at && user.community_status_expires_at > new Date().toISOString() ? user.community_status || "" : "",
     statusExpiresAt: user.community_status_expires_at || "",
@@ -346,7 +347,9 @@ async function attachKafProfile(db, profile) {
     const items = equipped.results || [];
     const title = items.find((item) => item.item_type === "title");
     const titleItem = SHOP_ITEMS.find((item) => item.id === title?.item_id);
-    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: [], kaf_title: title?.item_id || "", kaf_title_image: titleItem?.image || "", kaf_frame: items.find((item) => item.item_type === "frame")?.item_id || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
+    const frame = items.find((item) => item.item_type === "frame");
+    const frameItem = SHOP_ITEMS.find((item) => item.id === frame?.item_id);
+    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: [], kaf_title: title?.item_id || "", kaf_title_image: titleItem?.image || "", kaf_frame: frame?.item_id || "", kaf_frame_image: frameItem?.image || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
   } catch (error) {
     if (!/kafpoints|no such table/i.test(String(error?.message || error))) throw error;
     return profile;
@@ -1938,12 +1941,13 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, played_at) VALUES (?, ?, ?, ?)")
         .bind(crypto.randomUUID(), user.id, trackId, new Date().toISOString())
         .run();
-      const dayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+      const rewardDay = kafDay();
+      const dayStart = kafDayStart();
       const dailyRewards = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'track-listen' AND created_at >= ?")
         .bind(user.id, dayStart).first();
       const isLastDailyReward = Number(dailyRewards?.count || 0) === 9;
       const listenLabel = `Tu as écouté ${trackTitle}${isLastDailyReward ? " (limite journalière atteinte 10/10)" : ""}`;
-      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${new Date().toISOString().slice(0, 10)}:${trackId}`, points: 2, label: listenLabel, maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
+      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${rewardDay}:${trackId}`, points: 2, label: listenLabel, maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
       return json({ ok: true, kafpointsAwarded: reward.awarded || 0 });
     } catch (error) {
       if (/community_listening_events|no such table/i.test(String(error?.message || error))) {

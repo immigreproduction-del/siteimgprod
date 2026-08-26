@@ -1,0 +1,307 @@
+{
+  "channel": "elzen_",
+  "twitchId": "132110431",
+  "retrievedAt": "2026-08-26T16:30:45.4775045Z",
+  "providers": {
+    "twitch": 42,
+    "sevenTv": 0,
+    "betterTTV": 0,
+    "frankerFaceZ": 0
+  },
+  "emotes": [
+    {
+      "code": "elzenENTER",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenENTER.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_16d192968e504bdb9a11cfb90d3fd837/default/light/3.0"
+    },
+    {
+      "code": "elzenCHABU",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenCHABU.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_e6ba5324a75b4402878fc9f87db41f0a/default/light/3.0"
+    },
+    {
+      "code": "elzenMONEY",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenMONEY.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_0e0ec248ddb64b1aa6c99f8c1ae5ebb2/default/light/3.0"
+    },
+    {
+      "code": "elzenBLUSH1",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenBLUSH1.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_3f197a6ae33349c79b9f2899dd56dc75/default/light/3.0"
+    },
+    {
+      "code": "elzenNONO",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenNONO.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_61ac00e8c6304dbca2fd45e68b422a0d/default/light/3.0"
+    },
+    {
+      "code": "elzenTaia",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenTaia.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_24801d7442894b34aad694bc5ec9b11e/default/light/3.0"
+    },
+    {
+      "code": "elzenDANCE",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenDANCE.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_605b837ca34f49e2b0129c458db688e0/default/light/3.0"
+    },
+    {
+      "code": "elzenHUM",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenHUM.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_0bec547c69f248f48f16c12978d002c4/default/light/3.0"
+    },
+    {
+      "code": "elzenDRIVE",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenDRIVE.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_86b2659038684e36bfbb3e7c0ae79356/default/light/3.0"
+    },
+    {
+      "code": "elzenTEA",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenTEA.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_fd7f6285ebbb4c24b896162f4ccea455/default/light/3.0"
+    },
+    {
+      "code": "elzenPEWPEW2",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenPEWPEW2.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_958642678ab146b3b7ecb97a8363f7a8/default/light/3.0"
+    },
+    {
+      "code": "elzenHI",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenHI.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_3e5e944b29f64dccbf996232e64f0108/default/light/3.0"
+    },
+    {
+      "code": "elzenCUTE",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenCUTE.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_e8c73ee9d45045f2bfcb701379e6c35b/default/light/3.0"
+    },
+    {
+      "code": "elzenSLEEP",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenSLEEP.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_579a2066e9cd4d4b96a7913ea4566b40/default/light/3.0"
+    },
+    {
+      "code": "elzenCHAT",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenCHAT.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_f4f7f48ce9f94ea58b4fbbf3a1fe5646/default/light/3.0"
+    },
+    {
+      "code": "elzenEXIT",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenEXIT.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_405f6e772f1245239471728560975587/default/light/3.0"
+    },
+    {
+      "code": "elzenMEXICANO",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenMEXICANO.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_c615e1e71083464592ecf8d75b3b0c58/default/light/3.0"
+    },
+    {
+      "code": "elzenPANIC",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenPANIC.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_4b19a97989b04743b7bcdff262e895a9/default/light/3.0"
+    },
+    {
+      "code": "elzenHEADPAT",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenHEADPAT.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_9a6a3072c9764104a2a9dec03987a2f8/default/light/3.0"
+    },
+    {
+      "code": "elzenWIGGLE",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenWIGGLE.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_9f419e7bf9814a68a52396cf389d65bf/default/light/3.0"
+    },
+    {
+      "code": "elzenLUV",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenLUV.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_1346ed767604487b87fe7580f8d48665/default/light/3.0"
+    },
+    {
+      "code": "elzenLURK",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenLURK.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_a8885e663b324ce38502b647a2e235bd/default/light/3.0"
+    },
+    {
+      "code": "elzenUH",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenUH.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_5d4dd86a225c45c6ba99c56b0bc34a0f/default/light/3.0"
+    },
+    {
+      "code": "elzenHYPE",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenHYPE.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_02879494c8cb4185944257fdf07c320a/default/light/3.0"
+    },
+    {
+      "code": "elzenPAN",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenPAN.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_d8493ffd343040a38e7480ec42cef9bd/default/light/3.0"
+    },
+    {
+      "code": "elzenPEWPEW",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenPEWPEW.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_06039c845f9847b7a08f0b07a0ccbce0/default/light/3.0"
+    },
+    {
+      "code": "elzenFOURMISE",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenFOURMISE.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_544d8cb50ee4446d93a9ca4d09f1483d/default/light/3.0"
+    },
+    {
+      "code": "elzenSHOOT",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenSHOOT.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_dad8f6b350464ddda09435ac20e9c1af/default/light/3.0"
+    },
+    {
+      "code": "elzenPEEPOGOOSE",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenPEEPOGOOSE.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_af6c723346c64370ac171cfd106ab6e9/default/light/3.0"
+    },
+    {
+      "code": "elzenKOA",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenKOA.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_0e30903b2ff9474ca3ad73392cfc6e3a/default/light/3.0"
+    },
+    {
+      "code": "elzenPLUIE",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenPLUIE.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_450e7a2c3d054eb5963e18f466917942/default/light/3.0"
+    },
+    {
+      "code": "elzenJUICE",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenJUICE.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_2da2afa125b54acdb8de31a3fdcfbfd0/default/light/3.0"
+    },
+    {
+      "code": "elzenAMAZING",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenAMAZING.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_91465a96f410420e89eda3067170278a/default/light/3.0"
+    },
+    {
+      "code": "elzenVODKA",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenVODKA.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_4e92e52b39f24fe889efdc257a3515bf/default/light/3.0"
+    },
+    {
+      "code": "elzenSMOKE",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenSMOKE.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_e36d180fbff1417ca464a149ea370548/default/light/3.0"
+    },
+    {
+      "code": "elzenUPSET",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenUPSET.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_6f8d25339f8c4304b2ef160c2164b8db/default/light/3.0"
+    },
+    {
+      "code": "elzenOK",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenOK.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_f4b04fab29c744e796bd4513ac70a2bb/default/light/3.0"
+    },
+    {
+      "code": "elzenLOVE",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenLOVE.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_3ab5f8981edc4cee905c5b4ae848d6db/default/light/3.0"
+    },
+    {
+      "code": "elzenCONFUSED",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenCONFUSED.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_8d4f2d8e82c64b748bfd78a6b0c0f445/default/light/3.0"
+    },
+    {
+      "code": "elzenCLAP",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenCLAP.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_dee75d9e397b410a89dc8c1d57fc30e2/default/light/3.0"
+    },
+    {
+      "code": "elzenBLUSH",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenBLUSH.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_50a3da5629854441adbf2cffa48d4bd6/default/light/3.0"
+    },
+    {
+      "code": "elzenCOMFY",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/elzen_/twitch-elzenCOMFY.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_7d4a2b72e9134b66b9553374e884bf98/default/light/3.0"
+    }
+  ]
+}

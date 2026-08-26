@@ -84,7 +84,7 @@
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
-    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, completedListenKeys: new Set(), pendingListenRecords: [], listenFlushPromise: null,
+    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activityRequest: null, liveUpdatedAt: "",
     dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicChecking: false, dailyKafmusicTimer: null,
   };
@@ -804,14 +804,21 @@
     state.listenFlushPromise = (async () => {
       while (state.pendingListenRecords.length) {
         const item = state.pendingListenRecords[0];
+        if (!item?.track?.id) {
+          state.pendingListenRecords.shift();
+          persistPendingListenRecords();
+          continue;
+        }
         try {
           const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: item.track.id, trackTitle: item.track.title }) });
           if (!response.ok) {
             if (response.status >= 500 || response.status === 429) return;
             state.pendingListenRecords.shift();
+            persistPendingListenRecords();
             continue;
           }
           state.pendingListenRecords.shift();
+          persistPendingListenRecords();
           window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
           window.dispatchEvent(new CustomEvent("immigre:activity-refresh"));
         } catch {
@@ -822,10 +829,18 @@
     return state.listenFlushPromise;
   }
 
+  function persistPendingListenRecords() {
+    try {
+      localStorage.setItem("immigre-pending-listens", JSON.stringify(state.pendingListenRecords.slice(0, 20)));
+      localStorage.setItem("immigre-completed-listens", JSON.stringify([...state.completedListenKeys].slice(-80)));
+    } catch {}
+  }
+
   function queueListenRecord(track, completionKey) {
     if (!track?.id || state.completedListenKeys.has(completionKey)) return false;
     state.completedListenKeys.add(completionKey);
     state.pendingListenRecords.push({ track, completionKey });
+    persistPendingListenRecords();
     void flushPendingListenRecords();
     return true;
   }
@@ -1020,8 +1035,9 @@
     if (!audio || !state.nativeAudio || state.androidNative) return;
     const sourceIsCurrent = !useIosPlayback || Number(audio.dataset.hubToken || -1) === state.token;
     const duration = Number(audio.duration || state.currentDuration || 0);
-    if (!sourceIsCurrent || (!audio.ended && !(duration > 0 && audio.currentTime >= duration - 0.75))) return;
-    handleEnded();
+    if (!sourceIsCurrent || !(duration > 0)) return;
+    setProgress(Number(audio.currentTime || 0), duration);
+    if (audio.ended || audio.currentTime >= duration - 0.75) handleEnded();
   }
 
   function openPlayer() {
@@ -1404,7 +1420,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home");
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home"); void flushPendingListenRecords();
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {

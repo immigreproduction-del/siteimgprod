@@ -656,9 +656,10 @@
   function showRewardLimitNotice(result) {
     if (!result?.rewardLimitReached) return;
     let alreadySeen = false;
-    try { alreadySeen = localStorage.getItem("immigre-kafmillion-reward-limit-notice-v1") === "1"; } catch {}
+    const noticeKey = `immigre-kafmillion-reward-limit-notice-v2:${result.day || new Date().toISOString().slice(0, 10)}`;
+    try { alreadySeen = localStorage.getItem(noticeKey) === "1"; } catch {}
     if (alreadySeen) return;
-    try { localStorage.setItem("immigre-kafmillion-reward-limit-notice-v1", "1"); } catch {}
+    try { localStorage.setItem(noticeKey, "1"); } catch {}
     const notice = $("#kqmRewardLimitNotice");
     if (!notice) return;
     notice.hidden = false;

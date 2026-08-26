@@ -1,0 +1,398 @@
+{
+  "channel": "kafkalino",
+  "twitchId": "36096928",
+  "retrievedAt": "2026-08-26T16:19:17.2612995Z",
+  "providers": {
+    "twitch": 55,
+    "sevenTv": 0,
+    "betterTTV": 0,
+    "frankerFaceZ": 0
+  },
+  "emotes": [
+    {
+      "code": "kafkalGroovedemouve",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalGroovedemouve.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_808f7a896736485f80bef82b97a25672/default/light/3.0"
+    },
+    {
+      "code": "kafkalKalin",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalKalin.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_812cd482955a487a860f8c1b7c33c518/default/light/3.0"
+    },
+    {
+      "code": "kafkalKiller",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalKiller.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_246b69561700425fb4400aede22c7781/default/light/3.0"
+    },
+    {
+      "code": "kafkalNah",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalNah.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_3926429852ed4bd6aa4b148d2d6ceed6/default/light/3.0"
+    },
+    {
+      "code": "kafkalSad",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalSad.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_518c4a77987947e6a7e8e276aada179d/default/light/3.0"
+    },
+    {
+      "code": "kafkalAmour",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalAmour.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_b7d4eb3c2a184b26b595cb3dc9331da5/default/light/3.0"
+    },
+    {
+      "code": "kafkalFretille",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalFretille.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_806a37a999154a34b81e849d0f475e32/default/light/3.0"
+    },
+    {
+      "code": "kafkalDiablotine",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalDiablotine.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_4da2131dc3d44675832e1548641c1824/default/light/3.0"
+    },
+    {
+      "code": "kafkalTroll",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalTroll.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_4ecf07efc72c4d04b0ddc9f960aa2c2c/default/light/3.0"
+    },
+    {
+      "code": "kafkalPaslu",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalPaslu.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_1859e5fd38224a87bb580010cb68e5ca/default/light/3.0"
+    },
+    {
+      "code": "kafkalPom",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalPom.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_b61e72e69b8140b3b9ee72f94860417d/default/light/3.0"
+    },
+    {
+      "code": "kafkalBeau",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalBeau.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_2cb8a948f5b64e778cbaee71406ece49/default/light/3.0"
+    },
+    {
+      "code": "kafkalChapichapo",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalChapichapo.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_f1ce56f75b2a40938f2867b7f3fff803/default/light/3.0"
+    },
+    {
+      "code": "kafkalDanse",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalDanse.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_4b62bcd8820b44fc97bd5b7fd0013230/default/light/3.0"
+    },
+    {
+      "code": "kafkalPleur",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalPleur.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_2890520ceae14a6288baa19ef6832448/default/light/3.0"
+    },
+    {
+      "code": "kafkalGoldenkappa",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalGoldenkappa.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_d874e58ec42e4a9b8083eee07d9b6288/default/light/3.0"
+    },
+    {
+      "code": "kafkalGnarfgnarf",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalGnarfgnarf.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_7cc815f017b04b21974b3d8c9a30e159/default/light/3.0"
+    },
+    {
+      "code": "kafkalNote",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalNote.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_1d0e11e424944b84a409d5e6f28cd1f3/default/light/3.0"
+    },
+    {
+      "code": "kafkalAttitude",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalAttitude.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_8f4ce0b6bcf34326860ed34c396327b6/default/light/3.0"
+    },
+    {
+      "code": "kafkalSilverkappa",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalSilverkappa.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_6080b7d8bd014101afdde71db942379c/default/light/3.0"
+    },
+    {
+      "code": "kafkalSmarre",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalSmarre.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_c96756d851134650b66bce19693e6ec9/default/light/3.0"
+    },
+    {
+      "code": "kafkalOuinouin",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalOuinouin.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_f23cfb2d8ff54646af1e281cd1229468/default/light/3.0"
+    },
+    {
+      "code": "kafkalRizvoulution",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalRizvoulution.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_ad03e3361a524d36946c24012ae8be7f/default/light/3.0"
+    },
+    {
+      "code": "kafkalPliz",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalPliz.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_9753c6d655c445f792a6d258dcc80bbb/default/light/3.0"
+    },
+    {
+      "code": "kafkalKeurkeur",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalKeurkeur.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_192d2cb7aa0a40e2a0abdf20bb4b830d/default/light/3.0"
+    },
+    {
+      "code": "kafkalSeksi",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalSeksi.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_c4a5822c0e2a4074b81eab476c761a73/default/light/3.0"
+    },
+    {
+      "code": "kafkalTchinetchine",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalTchinetchine.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_e6f77dd7d32144838d28318188f57b8e/default/light/3.0"
+    },
+    {
+      "code": "kafkalGege",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalGege.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_9bb46424a08e4d5d82f1826dd008d14b/default/light/3.0"
+    },
+    {
+      "code": "kafkalPegi18",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalPegi18.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_96ea20ecc6784281bb545e69daf95872/default/light/3.0"
+    },
+    {
+      "code": "kafkalO",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalO.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_6bd86d8c7ab04852b37156bacb682c9e/default/light/3.0"
+    },
+    {
+      "code": "kafkalBanne",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalBanne.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_78a2790ed3384d8bbdff8d3cf09a3b58/default/light/3.0"
+    },
+    {
+      "code": "kafkalLangue",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalLangue.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_762d8c08ebbd457e983c548972e07e80/default/light/3.0"
+    },
+    {
+      "code": "kafkalStopchouine",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalStopchouine.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_5925411712ee43ca9949588d0341a785/default/light/3.0"
+    },
+    {
+      "code": "kafkalIfouette",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalIfouette.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_07cdda2624ce4ef1ad760729a3993eb7/default/light/3.0"
+    },
+    {
+      "code": "kafkalPush",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalPush.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_c5485bec86b5402abfc7f3a7dbb2acd9/default/light/3.0"
+    },
+    {
+      "code": "kafkalOoooh",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalOoooh.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_bbb4a641c3a440b89d20e78ee4718d4b/default/light/3.0"
+    },
+    {
+      "code": "kafkalChalut",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalChalut.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_98286732c9964e9bb8122dbffc47eda3/default/light/3.0"
+    },
+    {
+      "code": "kafkalBonroi",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalBonroi.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_5833ad8b317f44c1b33b6228c52b2961/default/light/3.0"
+    },
+    {
+      "code": "kafkalTitre",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalTitre.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_b39781f3f4bb4bb58a1d82240f074009/default/light/3.0"
+    },
+    {
+      "code": "kafkalKappa",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalKappa.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_b45f2deae357454897427077171d1092/default/light/3.0"
+    },
+    {
+      "code": "kafkalMiam",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalMiam.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_604954f6b17149848696fc2ff6e84e93/default/light/3.0"
+    },
+    {
+      "code": "kafkalKafky",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalKafky.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_75c562570ee84a2896de6ccbf59c79bb/default/light/3.0"
+    },
+    {
+      "code": "kafkalPEW",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalPEW.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_61f2f7525d8d46fa9f1536a00e2821d1/default/light/3.0"
+    },
+    {
+      "code": "kafkalTocar",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalTocar.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_747c933640cd476694882fa671deebd6/default/light/3.0"
+    },
+    {
+      "code": "kafkalClap",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalClap.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_93ea3af5fe5048a4956434b9899db774/default/light/3.0"
+    },
+    {
+      "code": "kafkalCringe",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalCringe.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_9d26c001dc8140ca829b2a9d612b56ab/default/light/3.0"
+    },
+    {
+      "code": "kafkalAflamme",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalAflamme.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_6e580ec65f34479fba37bf3453eee251/default/light/3.0"
+    },
+    {
+      "code": "kafkalSmile",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalSmile.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_da8357c34d7044e6bf3823c429b97dd9/default/light/3.0"
+    },
+    {
+      "code": "kafkalPAN",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalPAN.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_6e5e77be156d4f2e9b32cc0100b54736/default/light/3.0"
+    },
+    {
+      "code": "kafkalLOLILOL",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalLOLILOL.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_56fa1f2599c04dccac5d8a821a3cf261/default/light/3.0"
+    },
+    {
+      "code": "kafkalGroingroingirl",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalGroingroingirl.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_4d75b55974b44766997dad2fec4829a6/default/light/3.0"
+    },
+    {
+      "code": "kafkalStar",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalStar.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_263957870c50459ab8440498a4c43af1/default/light/3.0"
+    },
+    {
+      "code": "kafkalWouaaaaaaaa",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalWouaaaaaaaa.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_e8c3e27598c944108a9c38462f67bba6/default/light/3.0"
+    },
+    {
+      "code": "kafkalSexy",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalSexy.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_430898ee64414b2f995c4ce25a7a1a6e/default/light/3.0"
+    },
+    {
+      "code": "kafkalKaf",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/kafkalino/kafkalKaf.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_39ff0239a104459dbf4fb07c0122401a/default/light/3.0"
+    }
+  ]
+}

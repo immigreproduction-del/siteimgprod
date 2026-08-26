@@ -57,6 +57,12 @@
     resumeRequest: null,
     lastResumeRefreshAt: 0,
     searchRenderFrame: 0,
+    emoteTarget: null,
+    emoteCategory: "kafka",
+    emoteSearch: "",
+    emotes: [],
+    emoteMap: new Map(),
+    emotesLoaded: false,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -64,6 +70,11 @@
   const app = $("#socialApp");
   const commentMediaByForm = new WeakMap();
   const commentYoutubeByForm = new WeakMap();
+  const emoteCatalogs = [
+    { key: "kafka", label: "Emote Kafka", manifest: "/assets/emotes/kafkalino/manifest.json" },
+    { key: "elzen", label: "Elzen", manifest: "/assets/emotes/elzen_/manifest.json" },
+    { key: "luigi", label: "Luigi", manifest: "/assets/emotes/louisdegigi/manifest.json" },
+  ];
   const userAgent = navigator.userAgent || "";
   const previewParams = new URLSearchParams(window.location.search);
   const isLocalPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
@@ -234,9 +245,90 @@
 
   function formatText(text) {
     const escaped = escapeHtml(text);
-    return escaped.replace(/(^|\s)@([\p{L}\p{N}_.-]{3,24})/gu, (match, prefix, username) =>
+    return escaped.replace(/:([A-Za-z0-9_]{2,64}):/g, (match, code) => {
+      const emote = state.emoteMap.get(code);
+      return emote
+        ? `<img class="app-inline-emote" src="${escapeHtml(emote.src)}" alt=":${escapeHtml(code)}:" title=":${escapeHtml(code)}:" loading="lazy" decoding="async" />`
+        : match;
+    }).replace(/(^|\s)@([\p{L}\p{N}_.-]{3,24})/gu, (match, prefix, username) =>
       `${prefix}<button type="button" class="app-mention" data-app-profile-username="${escapeHtml(username)}">@${escapeHtml(username)}</button>`
     ).replace(/\n/g, "<br />");
+  }
+
+  async function loadEmoteCatalogs() {
+    try {
+      const catalogs = await Promise.all(emoteCatalogs.map(async (catalog) => {
+        const response = await fetch(catalog.manifest, { cache: "force-cache" });
+        if (!response.ok) throw new Error(`Catalogue ${catalog.label} indisponible.`);
+        const data = await response.json();
+        return (Array.isArray(data.emotes) ? data.emotes : []).map((emote) => ({
+          code: String(emote.code || "").trim(),
+          src: `/${String(emote.file || "").replace(/^\/+/, "")}`,
+          category: catalog.key,
+          categoryLabel: catalog.label,
+          animated: emote.animated === true,
+        })).filter((emote) => /^[A-Za-z0-9_]{2,64}$/.test(emote.code) && emote.src !== "/");
+      }));
+      state.emotes = catalogs.flat();
+      state.emoteMap = new Map(state.emotes.map((emote) => [emote.code, emote]));
+      state.emotesLoaded = true;
+      renderEmotePicker();
+      renderFeed();
+      if (state.profilePayload) renderProfileView();
+    } catch (error) {
+      state.emotesLoaded = false;
+      const grid = $("#appEmoteGrid");
+      if (grid) grid.innerHTML = `<p>${escapeHtml(error.message || "Emotes indisponibles.")}</p>`;
+    }
+  }
+
+  function renderEmotePicker() {
+    const grid = $("#appEmoteGrid");
+    if (!grid) return;
+    const query = state.emoteSearch.trim().toLocaleLowerCase("fr-FR");
+    const emotes = state.emotes.filter((emote) => emote.category === state.emoteCategory && (!query || emote.code.toLocaleLowerCase("fr-FR").includes(query)));
+    $$("[data-app-emote-category]").forEach((button) => button.classList.toggle("is-active", button.dataset.appEmoteCategory === state.emoteCategory));
+    grid.innerHTML = emotes.length
+      ? emotes.map((emote) => `<button type="button" class="app-emote-item" data-app-emote-code="${escapeHtml(emote.code)}" title=":${escapeHtml(emote.code)}:" aria-label="Ajouter ${escapeHtml(emote.code)}"><img src="${escapeHtml(emote.src)}" alt="" loading="lazy" decoding="async" /><small>${escapeHtml(emote.code)}</small></button>`).join("")
+      : `<p>${state.emotesLoaded ? "Aucune emote trouvée." : "Chargement des emotes..."}</p>`;
+  }
+
+  function openEmotePicker(target) {
+    if (!state.user) return openAuth("login");
+    state.emoteTarget = target || $("#appComposeBody");
+    state.emoteSearch = "";
+    $("#appEmoteSearch").value = "";
+    renderEmotePicker();
+    $("#appEmotePicker").hidden = false;
+    document.body.classList.add("app-emote-picker-open");
+    window.setTimeout(() => $("#appEmoteSearch")?.focus(), 60);
+  }
+
+  function closeEmotePicker({ restoreFocus = true } = {}) {
+    const picker = $("#appEmotePicker");
+    if (picker) picker.hidden = true;
+    document.body.classList.remove("app-emote-picker-open");
+    if (restoreFocus && state.emoteTarget?.isConnected) state.emoteTarget.focus();
+  }
+
+  function insertEmote(code) {
+    const target = state.emoteTarget;
+    const emote = state.emoteMap.get(code);
+    if (!target?.isConnected || !emote) return;
+    const start = Number.isInteger(target.selectionStart) ? target.selectionStart : target.value.length;
+    const end = Number.isInteger(target.selectionEnd) ? target.selectionEnd : start;
+    const before = target.value.slice(0, start);
+    const after = target.value.slice(end);
+    const prefix = before && !/\s$/.test(before) ? " " : "";
+    const suffix = after && !/^\s/.test(after) ? " " : "";
+    const token = `${prefix}:${emote.code}:${suffix}`;
+    const nextValue = `${before}${token}${after}`;
+    const maxLength = Number(target.maxLength || 0);
+    if (maxLength > 0 && nextValue.length > maxLength) return showToast("Ce message est trop long pour ajouter cette emote.", "error");
+    target.value = nextValue;
+    const cursor = before.length + token.length;
+    target.setSelectionRange(cursor, cursor);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   function youtubeVideoIdFromUrl(rawUrl) {
@@ -997,7 +1089,7 @@
         <details class="app-comments">
           <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
           <div class="app-comment-list">${commentsMarkup}</div>
-          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." /><div class="app-comment-mention-menu" hidden></div><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
+          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
           <p class="app-typing" data-app-typing-post="${escapeHtml(post.id)}" hidden></p>
         </details>
       </article>`;
@@ -1086,10 +1178,10 @@
       ? `<div class="app-comment-owner-tools"><button type="button" data-app-edit-comment="${escapeHtml(comment.id)}">Modifier</button><button type="button" data-app-delete-comment="${escapeHtml(comment.id)}">Supprimer</button></div>`
       : "";
     const editForm = state.user?.id === comment.userId
-      ? `<form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></form>`
+      ? `<form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></form>`
       : "";
     const reactionMarkup = `<div class="app-comment-reactions"><button type="button" class="app-comment-reaction${comment.reaction === "keur" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" />${comment.reactionKeurCount ? `<b>${escapeHtml(comment.reactionKeurCount)}</b>` : ""}</button><button type="button" class="app-comment-reaction${comment.reaction === "ouinouin" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />${comment.reactionOuinouinCount ? `<b>${escapeHtml(comment.reactionOuinouinCount)}</b>` : ""}</button></div>`;
-    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${renderCommentYoutube(comment)}${reactionMarkup}<div class="app-comment-tools">${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button></div>${editForm}<form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><div class="app-comment-mention-menu" hidden></div><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
+    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${avatarMarkup(comment.avatarUrl, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${renderCommentYoutube(comment)}${reactionMarkup}<div class="app-comment-tools">${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button></div>${editForm}<form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
   }
 
   function pollResults(poll) {
@@ -1813,7 +1905,7 @@
     profileView.innerHTML = `
       <section class="app-profile-summary ${profile.kafFrame ? `has-${escapeHtml(profile.kafFrame)}` : ""}">
         <div class="app-profile-identity">
-          <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
+          <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${profile.kafFrameImage ? `<img class="app-profile-frame-art" src="${escapeHtml(profile.kafFrameImage)}" alt="" loading="eager" decoding="async" />` : ""}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
           <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${kafTitleMarkup(profile)}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
           ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfilePasswordButton"><span aria-hidden="true">⚿</span> Mot de passe</button></div>` : ""}
         </div>
@@ -2292,6 +2384,7 @@
     $("#appComposeForm").addEventListener("submit", submitPost);
     $("#appAuthSwitch").addEventListener("click", () => openAuth(state.authMode === "login" ? "register" : "login"));
     $("#appSheetBackdrop").addEventListener("click", closeSheets);
+    $("#appEmoteSearch").addEventListener("input", (event) => { state.emoteSearch = event.target.value; renderEmotePicker(); });
     $("#appSearchToggle").addEventListener("click", () => { $("#appSearch").hidden = false; $("#appSearchInput").focus(); });
     $("#appSearchClose").addEventListener("click", () => { $("#appSearch").hidden = true; state.search = ""; $("#appSearchInput").value = ""; renderFeed(); });
     $("#appSearchInput").addEventListener("input", (event) => {
@@ -2341,7 +2434,24 @@
       startTyping(form.dataset.postId);
     });
     document.addEventListener("focusout", (event) => { if (event.target.matches?.(".app-comment-form input[name=body]")) window.setTimeout(stopTyping, 200); });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !$("#appEmotePicker")?.hidden) {
+        event.preventDefault();
+        closeEmotePicker();
+      }
+    });
     document.addEventListener("click", async (event) => {
+      const emoteClose = event.target.closest("[data-app-emote-close]");
+      if (emoteClose) return closeEmotePicker();
+      const emoteOpen = event.target.closest("[data-app-emote-open]");
+      if (emoteOpen) {
+        const form = emoteOpen.closest("form");
+        return openEmotePicker(form?.querySelector("textarea, input[name=body]") || $("#appComposeBody"));
+      }
+      const emoteCategory = event.target.closest("[data-app-emote-category]");
+      if (emoteCategory) { state.emoteCategory = emoteCategory.dataset.appEmoteCategory; state.emoteSearch = ""; $("#appEmoteSearch").value = ""; renderEmotePicker(); return; }
+      const emoteCode = event.target.closest("[data-app-emote-code]");
+      if (emoteCode) { insertEmote(emoteCode.dataset.appEmoteCode); return; }
       const close = event.target.closest("[data-close-sheet]");
       if (close) return closeSheets();
       const mediaClose = event.target.closest("[data-app-media-close]");
@@ -2508,6 +2618,7 @@
     setupIosExperience();
     setupAndroidExperience();
     bindEvents();
+    loadEmoteCatalogs();
     setView("home", { loadProfile: false });
     updateSettingsUi();
     updateAppVersionUi();

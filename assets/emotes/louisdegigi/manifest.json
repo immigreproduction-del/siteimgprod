@@ -1,0 +1,153 @@
+{
+  "channel": "louisdegigi",
+  "twitchId": "222566773",
+  "retrievedAt": "2026-08-26T16:30:51.7199354Z",
+  "providers": {
+    "twitch": 19,
+    "sevenTv": 0,
+    "betterTTV": 0,
+    "frankerFaceZ": 1
+  },
+  "emotes": [
+    {
+      "code": "louisd10Youje",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Youje.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_dc57f3d8066246fd9cf6d105f65f20f1/default/light/3.0"
+    },
+    {
+      "code": "louisd10Happy",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Happy.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_3d726e737dba47fd9416d4277255c629/default/light/3.0"
+    },
+    {
+      "code": "louisd10Yuj",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Yuj.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_1b337e166c8f4015b384681133b0664b/default/light/3.0"
+    },
+    {
+      "code": "louisd10Chunky",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Chunky.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_66fbda4c4ea84985927b3d59daee4e47/default/light/3.0"
+    },
+    {
+      "code": "louisd10Seumm",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Seumm.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_26765b1bc7a44797a6d7c31e23ac6623/default/light/3.0"
+    },
+    {
+      "code": "louisd10Test",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Test.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_1cecdd82e28a4e0e9134050ca67534ce/default/light/3.0"
+    },
+    {
+      "code": "louisd10Nonobozo",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Nonobozo.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_c594895015034fc2bf1074749112b5b9/default/light/3.0"
+    },
+    {
+      "code": "louisd10Dance",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Dance.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_20ae3f3c358e4844a5440d60152291b4/default/light/3.0"
+    },
+    {
+      "code": "louisd10Zoom",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Zoom.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_9d7302b7db144e3fa9ad32fa43b0e7f7/default/light/3.0"
+    },
+    {
+      "code": "louisd10Shy",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Shy.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_678b102f1bff4175965aa41a5ea5e420/default/light/3.0"
+    },
+    {
+      "code": "louisd10Teamsexe",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Teamsexe.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_1974dba171d043619b1865ed4261c491/default/light/3.0"
+    },
+    {
+      "code": "louisd10Madge",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Madge.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_bfed9e32ffb348c1bb6ed594ea0dae41/default/light/3.0"
+    },
+    {
+      "code": "louisd10Pepege",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Pepege.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_8f59bb239ce845ea96f35aa3b364113d/default/light/3.0"
+    },
+    {
+      "code": "louisd10Drink",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Drink.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_88bb4639018745c5aa4615a18efa4478/default/light/3.0"
+    },
+    {
+      "code": "louisd10Stare",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Stare.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_d15f151fc882406eb084cf6ed1cceb8b/default/light/3.0"
+    },
+    {
+      "code": "louisd10Supnonosad",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Supnonosad.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_219d149d9e094245a6ca5f0391420499/default/light/3.0"
+    },
+    {
+      "code": "louisd10Blurp",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Blurp.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_374069a4916745aebf7c4913293c1f95/default/light/3.0"
+    },
+    {
+      "code": "louisd10Popop",
+      "animated": true,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Popop.gif",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_9c53323538f6492ea4258ba739d82fb5/default/light/3.0"
+    },
+    {
+      "code": "louisd10Pasyuj",
+      "animated": false,
+      "provider": "twitch",
+      "file": "assets/emotes/louisdegigi/twitch-louisd10Pasyuj.png",
+      "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_128bcf5564774072a8432a969a32e130/default/light/3.0"
+    },
+    {
+      "code": "pepeDrink",
+      "animated": false,
+      "provider": "ffz",
+      "file": "assets/emotes/louisdegigi/ffz-pepeDrink.png",
+      "source": "https://cdn.frankerfacez.com/emote/539465/4"
+    }
+  ]
+}
