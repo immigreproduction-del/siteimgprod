@@ -229,6 +229,14 @@ body.kqm-immersive > .social-app,body.kqm-immersive > .app-bottom-nav,body.kqm-i
 .kqm-primary { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; color: #171124; background: #ffd46b; font-weight: 800; cursor: pointer; }
 body.kqm-announcement-open { overflow: hidden; }
 @keyframes kqmAnnouncementIn { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.kqm-reward-limit-notice { position: fixed; z-index: 260; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(2, 4, 16, .86); backdrop-filter: blur(16px); }
+.kqm-reward-limit-notice[hidden] { display: none; }
+.kqm-reward-limit-backdrop { position: absolute; inset: 0; border: 0; background: transparent; cursor: pointer; }
+.kqm-reward-limit-card { position: relative; z-index: 1; width: min(100%, 520px); padding: clamp(26px, 5vw, 44px); border: 1px solid rgba(245, 200, 91, .62); border-radius: 18px; background: radial-gradient(circle at 50% 0, rgba(52, 77, 166, .5), transparent 52%), #080d29; box-shadow: 0 28px 100px rgba(0, 0, 0, .72), 0 0 42px rgba(245, 200, 91, .16); text-align: center; animation: kqm-confirm-in .36s var(--kqm-ease) both; }
+.kqm-reward-limit-card small { color: var(--kqm-gold); font-size: .62rem; font-weight: 950; letter-spacing: .16em; }
+.kqm-reward-limit-card h2 { margin: 12px 0 10px; color: #fff; font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.05; }
+.kqm-reward-limit-card p { margin: 0 auto 24px; max-width: 40ch; color: rgba(255, 255, 255, .72); font-size: .82rem; line-height: 1.55; }
+body.kqm-reward-limit-open { overflow: hidden; }
 @media (max-width: 620px) {
   .hub-kqm-teaser { grid-template-columns: 68px minmax(0, 1fr) auto; min-height: 90px; gap: 9px; margin-top: 10px; padding: 9px; }
   .hub-kqm-teaser-art { width: 68px; height: 68px; }

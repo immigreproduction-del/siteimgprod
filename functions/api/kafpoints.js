@@ -62,12 +62,12 @@ export async function onRequestPost({ request, env }) {
       const outcome = ["victory", "defeat", "quit"].includes(body.outcome) ? body.outcome : "defeat";
       const used = { fifty: body.used?.fifty === true, phone: body.used?.phone === true, audience: body.used?.audience === true };
       const recorded = await recordKafmillionRun(env.IMMIGRE_DB, { runId, userId: user.id, correctAnswers, reachedQuestion, reachedTier, gain, used, outcome });
-      let reward = { awarded: 0, rewardedGames: 0, rewardLimit: 3, rewardCapped: false };
-      if (recorded.recorded && gain > 0) {
+      let reward = { awarded: 0, rewardedGames: 0, rewardLimit: 3, rewardCapped: false, rewardLimitReached: false, rewardLimitJustReached: false };
+      if (recorded.recorded) {
         const slot = await reserveKafmillionRewardSlot(env.IMMIGRE_DB, user.id, 3);
-        reward = slot.granted
-          ? { ...(await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "kafmillion-game", referenceKey: runId, points: gain, label: `Qui veut gagner des Kafpoints : ${gain} KP` })), rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: false }
-          : { awarded: 0, rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: true };
+        reward = slot.granted && gain > 0
+          ? { ...(await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "kafmillion-game", referenceKey: runId, points: gain, label: `Qui veut gagner des Kafpoints : ${gain} KP` })), rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: false, rewardLimitReached: slot.limitReached, rewardLimitJustReached: slot.limitJustReached }
+          : { awarded: 0, rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: !slot.granted, rewardLimitReached: slot.limitReached, rewardLimitJustReached: slot.limitJustReached };
       }
       result = { ...reward, ...recorded };
     }

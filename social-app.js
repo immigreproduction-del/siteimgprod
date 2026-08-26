@@ -176,6 +176,13 @@
     return ({ "title-kafologue": "Kafologue officiel", "title-zouille": "Zouille certifiée" }[id] || "");
   }
 
+  function kafTitleMarkup(profile) {
+    if (!profile.kafTitle) return "";
+    return profile.kafTitleImage
+      ? `<img class="app-profile-kaftitle-image" src="${escapeHtml(profile.kafTitleImage)}" alt="${escapeHtml(kafItemLabel(profile.kafTitle))}" loading="lazy" decoding="async" />`
+      : `<i class="app-profile-kaftitle">${escapeHtml(kafItemLabel(profile.kafTitle))}</i>`;
+  }
+
   function avatarUrl(url) {
     const value = String(url || "").trim();
     return value ? compatibleCloudinaryImageUrl(value) : "/assets/logos/immigre-production-logo.png";
@@ -1807,7 +1814,7 @@
       <section class="app-profile-summary ${profile.kafFrame ? `has-${escapeHtml(profile.kafFrame)}` : ""}">
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
-          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${profile.kafTitle ? `<i class="app-profile-kaftitle">${escapeHtml(kafItemLabel(profile.kafTitle))}</i>` : ""}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
+          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${kafTitleMarkup(profile)}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
           ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfilePasswordButton"><span aria-hidden="true">⚿</span> Mot de passe</button></div>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>

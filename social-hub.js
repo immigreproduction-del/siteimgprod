@@ -623,7 +623,10 @@
       const transitionReason = String(value.transitionReason || value.reason || value.endReason || "").toLowerCase();
       const endedByNativePlayer = transitionReason === "ended" || transitionReason === "completion" || transitionReason === "completed";
       const endedAtBoundary = previousDuration > 0 && previousPosition >= Math.max(0, previousDuration - 2.5);
-      if (previousTrack && (endedByNativePlayer || endedAtBoundary)) recordCompletedListen(previousTrack, `android:${previousNativeId}`);
+      if (previousTrack && (endedByNativePlayer || endedAtBoundary)) {
+        recordHalfwayListen(previousTrack, true);
+        void claimDailyKafmusic(previousTrack);
+      }
       const mapped = state.androidQueueMap.get(value.mediaId);
       const nextTrack = trackFromAndroidState(value);
       if (state.currentTrack) animateTrackChange(Number(value.index) < Number(state.androidQueueMap.get(previousNativeId)?.index ?? value.index) ? "previous" : "next");
@@ -757,6 +760,7 @@
     const current = Number(currentSeconds || 0); const duration = Number(durationSeconds || 0); const hasDuration = Number.isFinite(duration) && duration > 0;
     state.currentTime = Math.max(0, current);
     state.currentDuration = hasDuration ? duration : 0;
+    if (hasDuration && current >= duration / 2) recordHalfwayListen(state.currentTrack);
     const ratio = hasDuration ? clamp(current / duration, 0, 1) : 0;
     $("#hubPlayerSeek").value = Math.round(ratio * 1000); $("#hubPlayerSeek").style.setProperty("--hub-progress", `${ratio * 100}%`); $("#hubPlayerElapsed").textContent = formatTime(current); $("#hubPlayerDuration").textContent = hasDuration ? formatTime(duration) : "--:--"; $("#hubMiniProgress").style.width = `${ratio * 100}%`;
     if (navigator.mediaSession?.setPositionState && hasDuration && current <= duration) { try { navigator.mediaSession.setPositionState({ duration, playbackRate: 1, position: clamp(current, 0, duration) }); } catch {} }
@@ -800,7 +804,6 @@
     state.listenFlushPromise = (async () => {
       while (state.pendingListenRecords.length) {
         const item = state.pendingListenRecords[0];
-        void claimDailyKafmusic(item.track);
         try {
           const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: item.track.id, trackTitle: item.track.title }) });
           if (!response.ok) {
@@ -819,12 +822,17 @@
     return state.listenFlushPromise;
   }
 
-  function recordCompletedListen(track = state.currentTrack, completionKey = `${state.token}:${track?.id || ""}`) {
+  function queueListenRecord(track, completionKey) {
     if (!track?.id || state.completedListenKeys.has(completionKey)) return false;
     state.completedListenKeys.add(completionKey);
     state.pendingListenRecords.push({ track, completionKey });
     void flushPendingListenRecords();
     return true;
+  }
+
+  function recordHalfwayListen(track = state.currentTrack, force = false) {
+    if (!track?.id || (!force && !(state.currentDuration > 0 && state.currentTime >= state.currentDuration / 2))) return false;
+    return queueListenRecord(track, `${state.token}:${track.id}:half`);
   }
 
   function playTrack(track, list = state.tracks, index = list.indexOf(track), options = {}) {
@@ -1001,7 +1009,8 @@
   }
   function handleEnded() {
     if (state.androidNative) return;
-    if (!recordCompletedListen(state.currentTrack)) return;
+    void claimDailyKafmusic(state.currentTrack);
+    recordHalfwayListen(state.currentTrack, true);
     if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else { state.widget?.seekTo(0); state.widget?.play(); } return; }
     playNext({ automatic: true });
   }

@@ -1,6 +1,6 @@
 import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, resetKafmillionLeaderboard } from "./_kafpoints.js";
+import { awardKafpoints, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -321,6 +321,7 @@ function userPayload(user, viewerId = user?.id || "") {
     kafpoints: user.kafpoints || null,
     kafBadges: [],
     kafTitle: user.kaf_title || "",
+    kafTitleImage: user.kaf_title_image || "",
     kafFrame: user.kaf_frame || "",
     kafTheme: user.kaf_theme || "",
     status: user.community_status_expires_at && user.community_status_expires_at > new Date().toISOString() ? user.community_status || "" : "",
@@ -343,7 +344,9 @@ async function attachKafProfile(db, profile) {
     const next = ascending.find(([minimum]) => minimum > total);
     const progress = next ? Math.round(((total - level[0]) / Math.max(1, next[0] - level[0])) * 100) : 100;
     const items = equipped.results || [];
-    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: [], kaf_title: items.find((item) => item.item_type === "title")?.item_id || "", kaf_frame: items.find((item) => item.item_type === "frame")?.item_id || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
+    const title = items.find((item) => item.item_type === "title");
+    const titleItem = SHOP_ITEMS.find((item) => item.id === title?.item_id);
+    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: [], kaf_title: title?.item_id || "", kaf_title_image: titleItem?.image || "", kaf_frame: items.find((item) => item.item_type === "frame")?.item_id || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
   } catch (error) {
     if (!/kafpoints|no such table/i.test(String(error?.message || error))) throw error;
     return profile;

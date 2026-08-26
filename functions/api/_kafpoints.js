@@ -65,12 +65,16 @@ export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
   const existing = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'kafmillion-game'").bind(userId).first();
   const now = new Date().toISOString();
   const currentCount = Math.max(0, Math.min(limit, Number(existing?.count || 0)));
+  const beforeRow = await db.prepare("SELECT rewarded_games FROM community_kafmillion_reward_limits WHERE user_id = ?").bind(userId).first();
+  const beforeCount = Math.max(0, Math.min(limit, Number(beforeRow?.rewarded_games ?? currentCount)));
   await db.prepare("INSERT OR IGNORE INTO community_kafmillion_reward_limits (user_id, rewarded_games, updated_at) VALUES (?, ?, ?)")
     .bind(userId, currentCount, now).run();
   const update = await db.prepare("UPDATE community_kafmillion_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND rewarded_games < ?")
     .bind(now, userId, limit).run();
   const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_reward_limits WHERE user_id = ?").bind(userId).first();
-  return { granted: Number(update.meta?.changes || 0) > 0, rewardedGames: Number(row?.rewarded_games || 0), limit };
+  const rewardedGames = Number(row?.rewarded_games || 0);
+  const granted = Number(update.meta?.changes || 0) > 0;
+  return { granted, rewardedGames, limit, limitReached: rewardedGames >= limit, limitJustReached: granted && beforeCount < limit && rewardedGames >= limit };
 }
 
 export async function kafmillionLeaderboard(db) {

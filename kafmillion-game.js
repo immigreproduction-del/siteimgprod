@@ -652,6 +652,25 @@
     return [...SAFETY_GAINS].filter((gain) => gain <= state.gain).sort((a, b) => b - a)[0] || 0;
   }
 
+  function showRewardLimitNotice(result) {
+    if (!result?.rewardLimitReached) return;
+    let alreadySeen = false;
+    try { alreadySeen = localStorage.getItem("immigre-kafmillion-reward-limit-notice-v1") === "1"; } catch {}
+    if (alreadySeen) return;
+    try { localStorage.setItem("immigre-kafmillion-reward-limit-notice-v1", "1"); } catch {}
+    const notice = $("#kqmRewardLimitNotice");
+    if (!notice) return;
+    notice.hidden = false;
+    document.body.classList.add("kqm-reward-limit-open");
+  }
+
+  function hideRewardLimitNotice() {
+    const notice = $("#kqmRewardLimitNotice");
+    if (!notice) return;
+    notice.hidden = true;
+    document.body.classList.remove("kqm-reward-limit-open");
+  }
+
   async function submitGameReward(gain, runId = state.runId, attempt = 0) {
     if (!runId || state.resultSubmitted) return;
     state.resultSubmitted = true;
@@ -665,9 +684,7 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok !== true) throw new Error(data.error || "Récompense indisponible.");
-      if (data.result?.rewardCapped) {
-        window.dispatchEvent(new CustomEvent("immigre:toast", { detail: "Tes 3 premières parties rémunérées sont déjà utilisées. Tu peux continuer à jouer, mais les prochaines ne rapporteront plus de Kafpoints." }));
-      }
+      showRewardLimitNotice(data.result);
       window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     } catch (error) {
       if (attempt < 1 && state.runId === runId) {
@@ -1397,6 +1414,8 @@
   $("#kqmLeaderboardProfileClose")?.addEventListener("click", () => closeLeaderboardProfile(false));
   $("#kqmLeaderboardProfileBack")?.addEventListener("click", () => { closeLeaderboardProfile(true); openLeaderboard(); });
   $("#kqmLeaderboardProfileBackdrop")?.addEventListener("click", () => closeLeaderboardProfile(false));
+  $("#kqmRewardLimitClose")?.addEventListener("click", hideRewardLimitNotice);
+  $("#kqmRewardLimitContinue")?.addEventListener("click", hideRewardLimitNotice);
   $("#kqmRulesBackdrop").addEventListener("click", closeRules);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && $("#kqmThemePanel")?.classList.contains("is-open")) {
