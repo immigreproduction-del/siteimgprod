@@ -1,6 +1,6 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { sendPushToUser } from "./push.js";
-import { awardKafpoints } from "./_kafpoints.js";
+import { awardKafpoints, SHOP_ITEMS } from "./_kafpoints.js";
 
 let schemaReady = false;
 const IDEA_ADMINS = new Set(["luigi", "louisdegigi"]);
@@ -25,6 +25,20 @@ function normalizeIdentity(value) {
 
 function canManageIdeas(user) {
   return IDEA_ADMINS.has(normalizeIdentity(user?.username));
+}
+
+function frameAsset(itemId) {
+  return SHOP_ITEMS.find((item) => item.type === "frame" && item.id === itemId)?.image || "";
+}
+
+async function equippedFrameMap(db) {
+  try {
+    const result = await db.prepare("SELECT user_id, item_id FROM community_kafpoints_inventory WHERE item_type = 'frame' AND equipped = 1").all();
+    return new Map((result.results || []).map((row) => [row.user_id, frameAsset(row.item_id)]));
+  } catch (error) {
+    if (/community_kafpoints_inventory|no such table/i.test(String(error?.message || error))) return new Map();
+    throw error;
+  }
 }
 
 function validDate(value) {
@@ -287,6 +301,7 @@ async function ideasPayload(db, user, sort, status) {
     ORDER BY ${order}
     LIMIT 100
   `).bind(user?.id || "", requestedStatus).all();
+  const frameByUser = await equippedFrameMap(db);
   let commentRows = { results: [] };
   try {
     commentRows = await db.prepare(`SELECT c.id, c.idea_id, c.user_id, c.body, c.created_at, u.username, u.display_name, u.avatar_url
@@ -296,7 +311,7 @@ async function ideasPayload(db, user, sort, status) {
   const commentsByIdea = new Map();
   for (const comment of commentRows.results || []) {
     if (!commentsByIdea.has(comment.idea_id)) commentsByIdea.set(comment.idea_id, []);
-    commentsByIdea.get(comment.idea_id).push({ id: comment.id, userId: comment.user_id, username: comment.username, displayName: comment.display_name || comment.username, avatarUrl: comment.avatar_url || "", body: comment.body, createdAt: comment.created_at, canDelete: comment.user_id === user?.id });
+    commentsByIdea.get(comment.idea_id).push({ id: comment.id, userId: comment.user_id, username: comment.username, displayName: comment.display_name || comment.username, avatarUrl: comment.avatar_url || "", kafFrameImage: frameByUser.get(comment.user_id) || "", body: comment.body, createdAt: comment.created_at, canDelete: comment.user_id === user?.id });
   }
   return {
     ideas: (rows.results || []).map((idea) => ({
@@ -313,6 +328,7 @@ async function ideasPayload(db, user, sort, status) {
       author: idea.username,
       displayName: idea.display_name || idea.username,
       avatarUrl: idea.avatar_url || "",
+      kafFrameImage: frameByUser.get(idea.user_id) || "",
       createdAt: idea.created_at,
       canDelete: idea.user_id === user?.id,
       canValidate: canManageIdeas(user),
@@ -333,6 +349,7 @@ async function scoresPayload(db, user) {
       s.updated_at ASC
     LIMIT 50
   `).all();
+  const frameByUser = await equippedFrameMap(db);
   return {
     scores: (rows.results || []).map((score, index) => ({
       rank: index + 1,
@@ -340,6 +357,7 @@ async function scoresPayload(db, user) {
       username: score.username,
       displayName: score.display_name || score.username,
       avatarUrl: score.avatar_url || "",
+      kafFrameImage: frameByUser.get(score.user_id) || "",
       bestScore: Number(score.best_score || 0),
       bestTimeMs: Number(score.best_time_ms || 0),
       gamesPlayed: Number(score.games_played || 0),

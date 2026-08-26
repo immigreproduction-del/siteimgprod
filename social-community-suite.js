@@ -118,8 +118,10 @@
   }
 
   function avatarMarkup(item) {
-    if (item.avatarUrl) return `<img src="${escapeHtml(item.avatarUrl)}" alt="" loading="lazy" decoding="async" />`;
-    return `<span>${escapeHtml((item.displayName || item.author || item.username || "K").slice(0, 1).toUpperCase())}</span>`;
+    const avatar = item.avatarUrl
+      ? `<img src="${escapeHtml(item.avatarUrl)}" alt="" loading="lazy" decoding="async" />`
+      : `<span>${escapeHtml((item.displayName || item.author || item.username || "K").slice(0, 1).toUpperCase())}</span>`;
+    return `${avatar}${item.kafFrameImage ? `<img class="hub-suite-avatar-frame" src="${escapeHtml(item.kafFrameImage)}" alt="" loading="lazy" decoding="async" />` : ""}`;
   }
 
   function calendarReminderStorageKey(user = state.user) {

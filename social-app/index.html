@@ -22,11 +22,11 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=32" />
-    <link rel="stylesheet" href="/social-hub.css?v=32" />
+    <link rel="stylesheet" href="/social-app.css?v=33" />
+    <link rel="stylesheet" href="/social-hub.css?v=33" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=13" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
-    <link rel="stylesheet" href="/kafpoints.css?v=5" />
+    <link rel="stylesheet" href="/kafpoints.css?v=6" />
   </head>
   <body>
     <div class="social-app" id="socialApp">
@@ -597,8 +597,9 @@
         <div class="app-sheet-handle" aria-hidden="true"></div>
         <div class="app-sheet-heading"><div><p class="app-kicker">Nouveau post</p><h2 id="appComposeTitle">Quoi de neuf&nbsp;?</h2></div><button class="app-icon-button" type="button" data-close-sheet aria-label="Fermer">×</button></div>
         <form id="appComposeForm">
-          <div class="app-compose-author"><img id="appComposeAvatar" src="/assets/logos/immigre-production-logo.png" alt="" /><span id="appComposeUsername">@toi</span></div>
+          <div class="app-compose-author"><span class="app-compose-avatar-wrap"><img id="appComposeAvatar" src="/assets/logos/immigre-production-logo.png" alt="" /><img id="appComposeFrame" class="app-compose-frame-art" src="" alt="" hidden /></span><span id="appComposeUsername">@toi</span></div>
           <textarea id="appComposeBody" maxlength="700" rows="5" placeholder="Balance ton message..."></textarea>
+          <div class="app-emote-input-preview" id="appComposeEmotePreview" hidden></div>
           <div class="app-quote-preview" id="appQuotePreview" hidden></div>
           <div class="app-mention-menu" id="appMentionMenu" hidden></div>
           <div class="app-upload-preview" id="appUploadPreview" hidden></div>
@@ -684,11 +685,11 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=52" defer></script>
-    <script src="/social-hub.js?v=40" defer></script>
-    <script src="/social-community-suite.js?v=11" defer></script>
+    <script src="/social-app.js?v=53" defer></script>
+    <script src="/social-hub.js?v=41" defer></script>
+    <script src="/social-community-suite.js?v=12" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=28" defer></script>
-    <script src="/kafpoints-client.js?v=6" defer></script>
+    <script src="/kafpoints-client.js?v=7" defer></script>
   </body>
 </html>

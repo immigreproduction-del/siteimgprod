@@ -742,6 +742,30 @@ textarea:focus-visible {
   transition: box-shadow 160ms ease, transform 160ms ease;
 }
 
+.app-avatar-frame-wrap {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+}
+
+.app-avatar-frame-wrap > .app-avatar {
+  position: relative;
+  z-index: 1;
+}
+
+.app-avatar-frame-art {
+  position: absolute;
+  z-index: 2;
+  inset: -4px;
+  display: block;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .app-avatar-button:hover .app-avatar,
 .app-avatar-button:focus-visible .app-avatar {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--post-accent, var(--app-orange)) 18%, transparent);
@@ -982,6 +1006,17 @@ textarea:focus-visible {
   height: 30px;
 }
 
+.app-comment .app-avatar-frame-wrap {
+  width: 30px;
+  height: 30px;
+}
+
+.app-comment .app-avatar-frame-art {
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+}
+
 .app-comment-body {
   margin: 4px 0 0;
   color: var(--app-text);
@@ -1193,6 +1228,34 @@ textarea:focus-visible {
 
 .app-emote-open-compose span { font-size: 1.05rem; }
 .app-emote-open-compose b { font-size: .75rem; }
+
+.app-emote-input-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 5px 0 7px;
+  color: var(--app-muted);
+  font-size: .62rem;
+}
+
+.app-emote-input-preview[hidden] { display: none; }
+.app-emote-input-preview small { margin-right: 2px; font-weight: 850; }
+.app-emote-input-preview img { display: block; width: 30px; height: 30px; object-fit: contain; }
+.app-comment-form .app-emote-input-preview,
+.app-comment-edit-form .app-emote-input-preview {
+  position: absolute;
+  z-index: 7;
+  right: 44px;
+  bottom: calc(100% + 6px);
+  left: 0;
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--app-line);
+  border-radius: 9px;
+  background: var(--app-surface-2);
+  box-shadow: 0 10px 24px rgba(0,0,0,.24);
+}
 
 .app-inline-emote {
   display: inline-block;
@@ -1736,6 +1799,17 @@ body.app-emote-picker-open { overflow: hidden; }
 .app-member-avatar .app-avatar {
   width: 38px;
   height: 38px;
+}
+
+.app-member-avatar .app-avatar-frame-wrap {
+  width: 38px;
+  height: 38px;
+}
+
+.app-member-avatar .app-avatar-frame-art {
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
 }
 
 .app-member-copy {
@@ -2483,6 +2557,25 @@ html.app-android .app-intro-welcome-card {
   object-fit: cover;
 }
 
+.app-compose-avatar-wrap {
+  position: relative;
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+}
+
+.app-compose-avatar-wrap > img:first-child { position: relative; z-index: 1; }
+.app-compose-avatar-wrap .app-compose-frame-art {
+  position: absolute;
+  z-index: 2;
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  border: 0;
+  pointer-events: none;
+}
+
 .app-compose-sheet textarea,
 .app-sheet textarea {
   min-height: 145px;
@@ -2598,6 +2691,8 @@ html.app-android .app-intro-welcome-card {
 
 .app-mention-option:hover { background: color-mix(in srgb, var(--app-orange) 12%, transparent); }
 .app-mention-option img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.app-mention-option .app-avatar-frame-wrap { width: 28px; height: 28px; }
+.app-mention-option .app-avatar-frame-art { inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); }
 .app-mention-option span { display: grid; gap: 1px; }
 .app-mention-option small { color: var(--app-muted); font-size: 0.68rem; }
 
@@ -2867,6 +2962,23 @@ button {
   border: 1px solid var(--app-line);
   border-radius: 50%;
   object-fit: cover;
+}
+
+.app-notification-avatar > .app-avatar-frame-wrap {
+  width: 46px;
+  height: 46px;
+}
+
+.app-notification-avatar .app-avatar-frame-wrap > .app-avatar {
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--app-line);
+}
+
+.app-notification-avatar .app-avatar-frame-art {
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
 }
 
 .app-notification-avatar > i {

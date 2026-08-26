@@ -328,10 +328,12 @@ export async function kafpointsDashboard(db, userId) {
     db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ?").bind(userId, weekStart).first(),
     db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? AND created_at < ?").bind(userId, previousWeekStart, weekStart).first(),
   ]);
+  const equippedFrames = await db.prepare("SELECT user_id, item_id FROM community_kafpoints_inventory WHERE item_type = 'frame' AND equipped = 1").all();
+  const frameByUser = new Map((equippedFrames.results || []).map((row) => [row.user_id, SHOP_ITEMS.find((item) => item.type === "frame" && item.id === row.item_id)?.image || ""]));
   const owned = new Map((inventory.results || []).map((row) => [row.item_id, row]));
   const countByAction = new Map((counts.results || []).map((row) => [row.action, Number(row.count || 0)]));
   const claims = new Set((claimedRows.results || []).map((row) => String(row.reference_key || "")));
-  const mapLeaders = (rows) => rows.map((row, index) => ({ rank: index + 1, userId: row.user_id, username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url || "", points: Number(row.total || 0), isMe: row.user_id === userId }));
+  const mapLeaders = (rows) => rows.map((row, index) => ({ rank: index + 1, userId: row.user_id, username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url || "", kafFrameImage: frameByUser.get(row.user_id) || "", points: Number(row.total || 0), isMe: row.user_id === userId }));
   const level = levelFor(wallet.lifetime);
   const weeklyComplete = weekly.filter((entry) => entry.complete).length;
   const weeklyBonusClaimed = await db.prepare("SELECT 1 AS claimed FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'weekly-bonus' AND reference_key = ?").bind(userId, weekStart.slice(0, 10)).first();

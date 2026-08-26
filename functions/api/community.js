@@ -356,6 +356,27 @@ async function attachKafProfile(db, profile) {
   }
 }
 
+function frameAsset(itemId) {
+  return SHOP_ITEMS.find((item) => item.type === "frame" && item.id === itemId)?.image || "";
+}
+
+async function equippedFrameMap(db) {
+  try {
+    const result = await db.prepare("SELECT user_id, item_id FROM community_kafpoints_inventory WHERE item_type = 'frame' AND equipped = 1").all();
+    return new Map((result.results || []).map((row) => [row.user_id, {
+      kafFrame: row.item_id || "",
+      kafFrameImage: frameAsset(row.item_id),
+    }]));
+  } catch (error) {
+    if (/community_kafpoints_inventory|no such table/i.test(String(error?.message || error))) return new Map();
+    throw error;
+  }
+}
+
+function frameFor(frameByUser, userId) {
+  return frameByUser.get(userId) || { kafFrame: "", kafFrameImage: "" };
+}
+
 async function playlistRows(db, ownerId = null, viewerId = null) {
   const query = ownerId
     ? `SELECT p.id, p.name, p.cover_url, p.featured, p.owner_id, p.created_at, p.updated_at, u.username, u.display_name, u.bio, u.avatar_url FROM community_playlists p JOIN community_users u ON u.id = p.owner_id WHERE p.owner_id = ? ORDER BY p.updated_at DESC`
@@ -376,6 +397,7 @@ async function playlistRows(db, ownerId = null, viewerId = null) {
   if (!rows.length) {
     return [];
   }
+  const frameByUser = await equippedFrameMap(db);
 
   const tracks = await db.prepare(`SELECT playlist_id, track_id, position FROM community_playlist_tracks ORDER BY position ASC`).all();
   const trackMap = new Map();
@@ -447,6 +469,8 @@ async function playlistRows(db, ownerId = null, viewerId = null) {
     ownerDisplayName: row.display_name || row.username,
     ownerBio: row.bio || "",
     ownerAvatarUrl: row.avatar_url || "",
+    ownerFrame: frameFor(frameByUser, row.owner_id).kafFrame,
+    ownerFrameImage: frameFor(frameByUser, row.owner_id).kafFrameImage,
     trackIds: trackMap.get(row.id) || [],
     comments: commentMap.get(row.id) || [],
     likeCount: likeCounts.get(row.id) || 0,
@@ -567,6 +591,7 @@ async function socialFeed(db, viewerId = "") {
     LIMIT 80
   `).all();
   const rows = posts.results || [];
+  const frameByUser = await equippedFrameMap(db);
   const [likes, comments, reposts, reactions, bookmarks, pollVotes, pins, commentReactions] = await Promise.all([
     db.prepare("SELECT post_id, user_id FROM community_post_likes").all(),
     db.prepare(`
@@ -619,6 +644,7 @@ async function socialFeed(db, viewerId = "") {
       username: comment.username,
       displayName: comment.display_name || comment.username,
       avatarUrl: comment.avatar_url || "",
+      ...frameFor(frameByUser, comment.user_id),
       body: comment.body,
       createdAt: comment.created_at,
       parentId: comment.parent_comment_id || "",
@@ -672,6 +698,7 @@ async function socialFeed(db, viewerId = "") {
       username: vote.username,
       displayName: vote.display_name || vote.username,
       avatarUrl: vote.avatar_url || "",
+      ...frameFor(frameByUser, vote.user_id),
       optionIndex,
     });
     if (viewerId && vote.user_id === viewerId) {
@@ -707,6 +734,7 @@ async function socialFeed(db, viewerId = "") {
       displayName: row.original_display_name || row.original_username,
       bio: row.original_bio || "",
       avatarUrl: row.original_avatar_url || "",
+      ...frameFor(frameByUser, row.original_user_id),
       body: row.original_body || "",
       mediaUrl: row.original_media_url || "",
       mediaType: row.original_media_type || "",
@@ -734,6 +762,7 @@ async function socialFeed(db, viewerId = "") {
       displayName: row.display_name || row.username,
       bio: row.bio || "",
       avatarUrl: row.avatar_url || "",
+      ...frameFor(frameByUser, row.user_id),
       body: row.body || "",
       mediaUrl: row.media_url || "",
       mediaType: row.media_type || "",
@@ -762,7 +791,7 @@ async function socialFeed(db, viewerId = "") {
 
 async function notificationRows(db, userId) {
   const result = await db.prepare(`
-    SELECT n.id, n.type, n.post_id, n.comment_id, n.created_at, n.read_at,
+    SELECT n.id, n.type, n.post_id, n.comment_id, n.actor_user_id, n.created_at, n.read_at,
       u.username AS actor_username, u.display_name AS actor_display_name, u.avatar_url AS actor_avatar_url,
       p.body AS post_body, c.body AS comment_body
     FROM community_notifications n
@@ -776,6 +805,7 @@ async function notificationRows(db, userId) {
   const unread = await db.prepare(
     "SELECT COUNT(*) AS count FROM community_notifications WHERE recipient_user_id = ? AND read_at IS NULL"
   ).bind(userId).first();
+  const frameByUser = await equippedFrameMap(db);
   return {
     notifications: (result.results || []).map((row) => ({
       id: row.id,
@@ -787,6 +817,7 @@ async function notificationRows(db, userId) {
       actorUsername: row.actor_username,
       actorDisplayName: row.actor_display_name || row.actor_username,
       actorAvatarUrl: row.actor_avatar_url || "",
+      ...frameFor(frameByUser, row.actor_user_id),
       postBody: row.post_body || "",
       preview: row.comment_body || "",
     })),
@@ -850,7 +881,8 @@ export async function onRequestGet({ request, env }) {
   const user = await currentUser(request, env);
   if (user) await touchUserSeen(env.IMMIGRE_DB, user.id);
   if (view === "session") {
-    return json({ authenticated: Boolean(user), user: userPayload(user) });
+    const sessionUser = user ? await attachKafProfile(env.IMMIGRE_DB, user) : null;
+    return json({ authenticated: Boolean(user), user: userPayload(sessionUser) });
   }
 
   if (view === "push-config") {
@@ -925,11 +957,13 @@ export async function onRequestGet({ request, env }) {
       ORDER BY username COLLATE NOCASE ASC
       LIMIT 8
     `).bind(prefix, prefix).all();
+    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
     return json({ members: (result.results || []).map((member) => ({
       id: member.id,
       username: member.username,
       displayName: member.display_name || member.username,
       avatarUrl: member.avatar_url || "",
+      ...frameFor(frameByUser, member.id),
     })) });
   }
 
@@ -965,10 +999,11 @@ export async function onRequestGet({ request, env }) {
       read(`SELECT id, username, COALESCE(display_name,username) AS display_name, avatar_url, last_seen_at
         FROM community_users WHERE activity_consent = 1 AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 20`, onlineSince),
     ]);
-    const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: entry.avatar_url || "", createdAt: entry.created_at }));
+    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
+    const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: entry.avatar_url || "", ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
     return json({
       serverTime,
-      onlineMembers: onlineMembers.map((member) => ({ id: member.id, username: member.username, displayName: member.display_name, avatarUrl: member.avatar_url || "", lastSeenAt: member.last_seen_at })),
+      onlineMembers: onlineMembers.map((member) => ({ id: member.id, username: member.username, displayName: member.display_name, avatarUrl: member.avatar_url || "", ...frameFor(frameByUser, member.id), lastSeenAt: member.last_seen_at })),
       activity: [...decorate(posts, "post"), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 24),
     });
   }
@@ -980,11 +1015,13 @@ export async function onRequestGet({ request, env }) {
       FROM community_users
       ORDER BY CASE WHEN last_seen_at IS NULL THEN 1 ELSE 0 END, last_seen_at DESC, username COLLATE NOCASE ASC
     `).all();
+    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
     return json({ members: (members.results || []).map((member) => ({
       id: member.id,
       username: member.username,
       displayName: member.display_name || member.username,
       avatarUrl: member.avatar_url || "",
+      ...frameFor(frameByUser, member.id),
       createdAt: member.created_at,
       lastSeenAt: member.id === user?.id || Number(member.activity_consent) === 1 ? member.last_seen_at || "" : "",
       status: member.community_status_expires_at > new Date().toISOString() ? member.community_status || "" : "",

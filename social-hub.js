@@ -240,6 +240,12 @@
     if (hours < 24) return `il y a ${hours} h`;
     return formatDate(value);
   }
+  function liveAvatarMarkup(item) {
+    const base = item.avatarUrl
+      ? `<img src="${escapeHtml(item.avatarUrl)}" alt="" />`
+      : `<i>${escapeHtml((item.displayName || item.username || "K").slice(0,1))}</i>`;
+    return `${base}${item.kafFrameImage ? `<img class="hub-live-avatar-frame" src="${escapeHtml(item.kafFrameImage)}" alt="" loading="lazy" decoding="async" />` : ""}`;
+  }
   function renderRecentActivity() {
     const teaserCount = $("#hubLiveTeaserCount"), teaserStatus = $("#hubLiveTeaserStatus");
     if (teaserCount) teaserCount.textContent = String(state.onlineMembers.length);
@@ -249,8 +255,8 @@
     const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
     const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
-    members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}"><span class="hub-live-avatar">${member.avatarUrl ? `<img src="${escapeHtml(member.avatarUrl)}" alt="" />` : `<i>${escapeHtml((member.displayName || member.username || "K").slice(0,1))}</i>`}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
-    list.innerHTML = state.recentActivity.length ? state.recentActivity.map((entry) => `<button type="button" class="hub-live-entry" data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : "feed"}"><span class="hub-live-avatar">${entry.avatarUrl ? `<img src="${escapeHtml(entry.avatarUrl)}" alt="" />` : `<i>${escapeHtml((entry.displayName || entry.username || "K").slice(0,1))}</i>`}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`).join("") : `<div class="hub-live-empty"><span>·</span><strong>Le Live est calme</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
+    members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}"><span class="hub-live-avatar">${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
+    list.innerHTML = state.recentActivity.length ? state.recentActivity.map((entry) => `<button type="button" class="hub-live-entry" data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : "feed"}"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`).join("") : `<div class="hub-live-empty"><span>·</span><strong>Le Live est calme</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
     const updated = $("#hubLiveUpdated");
     if (updated) updated.textContent = state.liveUpdatedAt ? `Actualisé ${relativeActivityTime(state.liveUpdatedAt)}` : "Actualisation en direct";
   }
