@@ -84,7 +84,7 @@
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
-    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0,
+    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, completedListenKeys: new Set(), pendingListenRecords: [], listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activityRequest: null, liveUpdatedAt: "",
     dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicChecking: false, dailyKafmusicTimer: null,
   };
@@ -617,6 +617,13 @@
     const previousNativeId = state.androidCurrentNativeId;
     const trackChanged = Boolean(value.mediaId && value.mediaId !== previousNativeId);
     if (trackChanged) {
+      const previousTrack = state.currentTrack;
+      const previousPosition = state.currentTime;
+      const previousDuration = state.currentDuration;
+      const transitionReason = String(value.transitionReason || value.reason || value.endReason || "").toLowerCase();
+      const endedByNativePlayer = transitionReason === "ended" || transitionReason === "completion" || transitionReason === "completed";
+      const endedAtBoundary = previousDuration > 0 && previousPosition >= Math.max(0, previousDuration - 2.5);
+      if (previousTrack && (endedByNativePlayer || endedAtBoundary)) recordCompletedListen(previousTrack, `android:${previousNativeId}`);
       const mapped = state.androidQueueMap.get(value.mediaId);
       const nextTrack = trackFromAndroidState(value);
       if (state.currentTrack) animateTrackChange(Number(value.index) < Number(state.androidQueueMap.get(previousNativeId)?.index ?? value.index) ? "previous" : "next");
@@ -788,16 +795,36 @@
     state.shuffleHistoryIndex = state.shuffleHistory.length - 1;
   }
 
-  async function recordCompletedListen(track = state.currentTrack) {
-    if (!track?.id) return;
-    void claimDailyKafmusic(track);
-    try {
-    const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: track.id, trackTitle: track.title }) });
-      if (response.ok) {
-        window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
-        window.dispatchEvent(new CustomEvent("immigre:activity-refresh"));
+  async function flushPendingListenRecords() {
+    if (state.listenFlushPromise) return state.listenFlushPromise;
+    state.listenFlushPromise = (async () => {
+      while (state.pendingListenRecords.length) {
+        const item = state.pendingListenRecords[0];
+        void claimDailyKafmusic(item.track);
+        try {
+          const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: item.track.id, trackTitle: item.track.title }) });
+          if (!response.ok) {
+            if (response.status >= 500 || response.status === 429) return;
+            state.pendingListenRecords.shift();
+            continue;
+          }
+          state.pendingListenRecords.shift();
+          window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+          window.dispatchEvent(new CustomEvent("immigre:activity-refresh"));
+        } catch {
+          return;
+        }
       }
-    } catch {}
+    })().finally(() => { state.listenFlushPromise = null; });
+    return state.listenFlushPromise;
+  }
+
+  function recordCompletedListen(track = state.currentTrack, completionKey = `${state.token}:${track?.id || ""}`) {
+    if (!track?.id || state.completedListenKeys.has(completionKey)) return false;
+    state.completedListenKeys.add(completionKey);
+    state.pendingListenRecords.push({ track, completionKey });
+    void flushPendingListenRecords();
+    return true;
   }
 
   function playTrack(track, list = state.tracks, index = list.indexOf(track), options = {}) {
@@ -974,9 +1001,18 @@
   }
   function handleEnded() {
     if (state.androidNative) return;
-    void recordCompletedListen(state.currentTrack);
+    if (!recordCompletedListen(state.currentTrack)) return;
     if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else { state.widget?.seekTo(0); state.widget?.play(); } return; }
     playNext({ automatic: true });
+  }
+
+  function recoverBackgroundCompletion() {
+    const audio = $("#hubAudio");
+    if (!audio || !state.nativeAudio || state.androidNative) return;
+    const sourceIsCurrent = !useIosPlayback || Number(audio.dataset.hubToken || -1) === state.token;
+    const duration = Number(audio.duration || state.currentDuration || 0);
+    if (!sourceIsCurrent || (!audio.ended && !(duration > 0 && audio.currentTime >= duration - 0.75))) return;
+    handleEnded();
   }
 
   function openPlayer() {
@@ -1362,8 +1398,14 @@
     setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home");
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") checkAppUpdates();
+      if (document.visibilityState === "visible") {
+        recoverBackgroundCompletion();
+        void flushPendingListenRecords();
+        checkAppUpdates();
+      }
     });
+    window.addEventListener("pageshow", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
+    window.addEventListener("focus", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 10_000);
   }
