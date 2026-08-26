@@ -77,6 +77,16 @@ export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
   return { granted, rewardedGames, limit, limitReached: rewardedGames >= limit, limitJustReached: granted && beforeCount < limit && rewardedGames >= limit };
 }
 
+export async function kafmillionRewardStatus(db, userId, limit = 3) {
+  await ensureKafpointsSchema(db);
+  const [limitRow, ledgerRow] = await Promise.all([
+    db.prepare("SELECT rewarded_games FROM community_kafmillion_reward_limits WHERE user_id = ?").bind(userId).first(),
+    db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'kafmillion-game'").bind(userId).first(),
+  ]);
+  const rewardedGames = Math.max(0, Math.min(limit, Math.max(Number(limitRow?.rewarded_games || 0), Number(ledgerRow?.count || 0))));
+  return { rewardedGames, remaining: Math.max(0, limit - rewardedGames), limit };
+}
+
 export async function kafmillionLeaderboard(db) {
   await ensureKafpointsSchema(db);
   const rows = await db.prepare(`SELECT r.user_id, u.username, COALESCE(u.display_name, u.username) AS display_name, u.avatar_url,

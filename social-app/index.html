@@ -232,7 +232,7 @@
           <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Prochainement</p><h1>Qui veut gagner des Kafpoints ?</h1></div></div>
           <section class="kqm-game is-locked" id="kqmGame" data-screen="menu" data-mood="neutral" data-tier="1" data-host-state="idle" aria-label="Qui veut gagner des Kafpoints">
             <div class="kqm-studio" aria-hidden="true"><div class="kqm-studio-backdrop"></div><div class="kqm-studio-audience"></div><div class="kqm-studio-rings"><i></i><i></i><i></i></div><div class="kqm-beam kqm-beam-a"></div><div class="kqm-beam kqm-beam-b"></div><div class="kqm-beam kqm-beam-c"></div><div class="kqm-stage-floor"></div><div class="kqm-vignette"></div></div>
-            <header class="kqm-topbar"><div class="kqm-brand"><img src="/assets/games/kafmillion-logo.jpg" alt="" /><strong>QUI VEUT GAGNER<br />DES KAFPOINTS ?</strong></div><div class="kqm-question-counter"><small>QUESTION</small><strong id="kqmQuestionCounter">0 / 15</strong></div><div class="kqm-top-actions"><button id="kqmSoundToggle" type="button" aria-label="Couper le son" aria-pressed="true" title="Couper le son"><span aria-hidden="true">◖)))</span></button><button id="kqmExit" type="button" aria-label="Quitter le jeu"><span aria-hidden="true">×</span></button></div></header>
+            <header class="kqm-topbar"><div class="kqm-brand"><img src="/assets/games/kafmillion-logo.jpg" alt="" /><strong>QUI VEUT GAGNER<br />DES KAFPOINTS ?</strong></div><div class="kqm-top-counters"><div class="kqm-question-counter"><small>QUESTION</small><strong id="kqmQuestionCounter">0 / 15</strong></div><div class="kqm-reward-counter" title="Parties pouvant encore rapporter des Kafpoints"><small>PARTIES KP</small><strong id="kqmRewardCounter">3 / 3</strong></div></div><div class="kqm-top-actions"><button id="kqmSoundToggle" type="button" aria-label="Couper le son" aria-pressed="true" title="Couper le son"><span aria-hidden="true">◖)))</span></button><button id="kqmExit" type="button" aria-label="Quitter le jeu"><span aria-hidden="true">×</span></button></div></header>
             <section class="kqm-intro" id="kqmIntro" hidden aria-label="Générique du jeu">
               <video id="kqmIntroVideo" src="/assets/games/kafmillion-media/intro.mp4" poster="/assets/games/kafmillion-announcement.jpg" preload="metadata" playsinline webkit-playsinline></video>
               <div class="kqm-intro-shade"></div><div class="kqm-intro-emblem" aria-hidden="true"><img src="/assets/games/kafmillion-logo.jpg" alt="" /></div>
@@ -656,6 +656,17 @@
           <h2 id="kqmRewardLimitTitle">Tes 3 parties rémunérées sont faites.</h2>
           <p>Tu peux continuer à jouer à Qui veut gagner des Kafpoints, mais les prochaines parties ne rapporteront plus de Kafpoints.</p>
           <button class="kqm-primary" id="kqmRewardLimitContinue" type="button">Continuer à jouer</button>
+        </div>
+      </section>
+
+      <section class="kqm-exit-confirmation" id="kqmExitConfirmation" hidden role="dialog" aria-modal="true" aria-labelledby="kqmExitConfirmationTitle">
+        <button class="kqm-exit-confirmation-backdrop" id="kqmExitConfirmationClose" type="button" aria-label="Rester sur le plateau"></button>
+        <div class="kqm-exit-confirmation-card">
+          <small>QUITTER LA PARTIE ?</small>
+          <h2 id="kqmExitConfirmationTitle">Attention, cette partie sera comptée.</h2>
+          <p>Si tu fermes le jeu maintenant, cette partie consommera une tentative pouvant rapporter des Kafpoints, même si tu ne vas pas jusqu’au bout.</p>
+          <strong id="kqmExitConfirmationRemaining">Il te restera 2 parties rémunérables.</strong>
+          <div><button class="kqm-secondary" id="kqmExitConfirmationStay" type="button">Rester sur le plateau</button><button class="kqm-primary" id="kqmExitConfirmationConfirm" type="button">Quitter la partie</button></div>
         </div>
       </section>
 

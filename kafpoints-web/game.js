@@ -105,6 +105,7 @@
     lifelineResult: "",
     runId: "",
     resultSubmitted: false,
+    rewardStatus: { rewardedGames: 0, remaining: 3, limit: 3 },
     correctAnswers: 0,
     outcome: "defeat",
     selectedThemes: new Set(),
@@ -704,6 +705,63 @@
     document.body.classList.remove("kqm-reward-limit-open");
   }
 
+  function updateRewardCounter(status = {}) {
+    const limit = Math.max(1, Number(status.rewardLimit || status.limit || state.rewardStatus.limit || 3));
+    const rewardedGames = Math.max(0, Math.min(limit, Number(status.rewardedGames ?? state.rewardStatus.rewardedGames ?? 0)));
+    state.rewardStatus = { rewardedGames, remaining: Math.max(0, limit - rewardedGames), limit };
+    const counter = $("#kqmRewardCounter");
+    if (counter) counter.textContent = `${state.rewardStatus.remaining} / ${limit}`;
+  }
+
+  async function loadRewardStatus() {
+    try {
+      const response = await fetch("/api/kafpoints?view=kafmillion-rewards", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      if (response.ok) updateRewardCounter(await response.json());
+    } catch {}
+  }
+
+  function isActiveRound() {
+    return state.experienceOpen && game.dataset.screen === "question" && !state.resultSubmitted;
+  }
+
+  function hideExitConfirmation() {
+    const confirmation = $("#kqmExitConfirmation");
+    if (!confirmation) return;
+    confirmation.hidden = true;
+    document.body.classList.remove("kqm-exit-confirmation-open");
+  }
+
+  function openExitConfirmation() {
+    const confirmation = $("#kqmExitConfirmation");
+    if (!confirmation) return false;
+    const remainingAfter = Math.max(0, state.rewardStatus.remaining - 1);
+    const label = remainingAfter === 1 ? "Il te restera 1 partie rémunérable." : `Il te restera ${remainingAfter} parties rémunérables.`;
+    $("#kqmExitConfirmationRemaining").textContent = label;
+    confirmation.hidden = false;
+    document.body.classList.add("kqm-exit-confirmation-open");
+    return true;
+  }
+
+  async function confirmExitFromGame() {
+    hideExitConfirmation();
+    if (isActiveRound()) {
+      state.outcome = "quit";
+      stopAllAudio();
+      await submitGameReward(0);
+      hideRewardLimitNotice();
+    }
+    await exitImmersive();
+    window.location.href = "/game";
+  }
+
+  function handleExitRequest() {
+    if (isActiveRound()) {
+      openExitConfirmation();
+      return;
+    }
+    void exitImmersive().then(() => { window.location.href = "/game"; });
+  }
+
   async function submitGameReward(gain, runId = state.runId, attempt = 0) {
     if (!runId || state.resultSubmitted) return;
     state.resultSubmitted = true;
@@ -717,6 +775,7 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok !== true) throw new Error(data.error || "Récompense indisponible.");
+      updateRewardCounter(data.result);
       showRewardLimitNotice(data.result);
       window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     } catch (error) {
@@ -1451,9 +1510,7 @@
   $("#kqmThemeClose").addEventListener("click", () => closeThemePicker());
   $("#kqmSoundPromptClose").addEventListener("click", hideSoundPrompt);
   $("#kqmSoundToggle").addEventListener("click", () => setSoundEnabled(!state.soundEnabled));
-  $("#kqmExit").addEventListener("click", () => {
-    exitImmersive().then(() => { window.location.href = "/game"; });
-  });
+  $("#kqmExit").addEventListener("click", handleExitRequest);
   $("#kqmRulesOpen").addEventListener("click", openRules);
   $("#kqmRulesClose").addEventListener("click", closeRules);
   $("#kqmRulesDone").addEventListener("click", closeRules);
@@ -1474,6 +1531,9 @@
   $("#kqmLeaderboardProfileBackdrop")?.addEventListener("click", () => closeLeaderboardProfile(false));
   $("#kqmRewardLimitClose")?.addEventListener("click", hideRewardLimitNotice);
   $("#kqmRewardLimitContinue")?.addEventListener("click", hideRewardLimitNotice);
+  $("#kqmExitConfirmationClose")?.addEventListener("click", hideExitConfirmation);
+  $("#kqmExitConfirmationStay")?.addEventListener("click", hideExitConfirmation);
+  $("#kqmExitConfirmationConfirm")?.addEventListener("click", confirmExitFromGame);
   $("#kqmRulesBackdrop").addEventListener("click", closeRules);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && $("#kqmThemePanel")?.classList.contains("is-open")) {
@@ -1506,6 +1566,7 @@
 
   window.addEventListener("immigre:authchange", (event) => applyAccess(event.detail?.user || null));
   setSoundEnabled(true);
+  void loadRewardStatus();
   state.selectedThemes = readSelectedThemes();
   resetToMenu();
   applyAccess(null);

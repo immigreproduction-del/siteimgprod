@@ -1,5 +1,5 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, ensureKafpointsSchema, equipKafItem, kafDay, kafmillionLeaderboard, kafmillionPlayerProfile, kafpointsDashboard, purchaseKafItem, recordKafmillionRun, reserveKafmillionRewardSlot } from "./_kafpoints.js";
+import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, ensureKafpointsSchema, equipKafItem, kafDay, kafmillionLeaderboard, kafmillionPlayerProfile, kafmillionRewardStatus, kafpointsDashboard, purchaseKafItem, recordKafmillionRun, reserveKafmillionRewardSlot } from "./_kafpoints.js";
 
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
 
@@ -21,6 +21,7 @@ export async function onRequestGet({ request, env }) {
   }
   const user = await authenticatedCommunityUser(request, env);
   if (!user) return json({ error: "Konnection requise." }, 401);
+  if (url.searchParams.get("view") === "kafmillion-rewards") return json(await kafmillionRewardStatus(env.IMMIGRE_DB, user.id));
   if (url.searchParams.get("view") === "daily-kafmusic") {
     await ensureKafpointsSchema(env.IMMIGRE_DB);
     const trackId = String(url.searchParams.get("trackId") || "").trim().slice(0, 150);
@@ -69,7 +70,8 @@ export async function onRequestPost({ request, env }) {
           ? { ...(await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "kafmillion-game", referenceKey: runId, points: gain, label: `Qui veut gagner des Kafpoints : ${gain} KP` })), rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: false, rewardLimitReached: slot.limitReached, rewardLimitJustReached: slot.limitJustReached }
           : { awarded: 0, rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: !slot.granted, rewardLimitReached: slot.limitReached, rewardLimitJustReached: slot.limitJustReached };
       }
-      result = { ...reward, ...recorded };
+      const rewardStatus = await kafmillionRewardStatus(env.IMMIGRE_DB, user.id, 3);
+      result = { ...reward, ...recorded, rewardedGames: rewardStatus.rewardedGames, rewardLimit: rewardStatus.limit, rewardLimitReached: rewardStatus.remaining === 0 };
     }
     else return json({ error: "Action Kafpoints inconnue." }, 400);
     return json({ ok: true, result, ...(await kafpointsDashboard(env.IMMIGRE_DB, user.id)) });

@@ -84,6 +84,10 @@
 .kqm-question-counter { display: grid; justify-items: center; min-width: 112px; padding: 5px 18px; border: 0; background: linear-gradient(90deg, transparent, rgba(42, 75, 155, .22), transparent); }
 .kqm-question-counter small { color: var(--kqm-gold); font-size: .48rem; letter-spacing: .18em; }
 .kqm-question-counter strong { font-size: .86rem; letter-spacing: .08em; }
+.kqm-top-counters { display: flex; align-items: stretch; justify-content: center; gap: 10px; }
+.kqm-reward-counter { display: grid; min-width: 92px; justify-items: center; gap: 2px; padding: 5px 12px; border: 1px solid rgba(245,200,91,.34); background: rgba(55,35,7,.3); }
+.kqm-reward-counter small { color: var(--kqm-gold); font-size: .48rem; font-weight: 900; letter-spacing: .1em; }
+.kqm-reward-counter strong { color: var(--kqm-gold); font-size: .78rem; }
 .kqm-top-actions { justify-self: end; display: flex; gap: 8px; }
 .kqm-top-actions button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(158, 202, 255, .34); border-radius: 50%; background: rgba(4, 9, 31, .72); color: var(--kqm-text); font-size: .8rem; transition: border-color var(--kqm-fast), color var(--kqm-fast), transform var(--kqm-fast); }
 .kqm-top-actions button:hover { border-color: var(--kqm-gold-line); color: var(--kqm-gold); transform: scale(1.05); }
@@ -259,6 +263,15 @@
 .kqm-reward-limit-card h2 { margin: 12px 0 10px; color: #fff; font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.05; }
 .kqm-reward-limit-card p { margin: 0 auto 24px; max-width: 40ch; color: rgba(255, 255, 255, .72); font-size: .82rem; line-height: 1.55; }
 body.kqm-reward-limit-open { overflow: hidden; }
+.kqm-exit-confirmation { position: fixed; z-index: 260; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(2, 4, 16, .88); backdrop-filter: blur(16px); }
+.kqm-exit-confirmation[hidden] { display: none; }
+.kqm-exit-confirmation-backdrop { position: absolute; inset: 0; border: 0; background: transparent; cursor: pointer; }
+.kqm-exit-confirmation-card { position: relative; z-index: 1; width: min(100%, 560px); padding: clamp(24px, 5vw, 42px); border: 1px solid rgba(245, 200, 91, .7); border-radius: 18px; background: radial-gradient(circle at 50% 0, rgba(66, 55, 16, .6), transparent 58%), #080d29; box-shadow: 0 28px 100px rgba(0, 0, 0, .76), 0 0 42px rgba(245, 200, 91, .18); text-align: center; animation: kqm-confirm-in .36s var(--kqm-ease) both; }
+.kqm-exit-confirmation-card small { color: var(--kqm-gold); font-size: .62rem; font-weight: 950; letter-spacing: .16em; }
+.kqm-exit-confirmation-card h2 { margin: 12px 0 10px; color: #fff; font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.05; }
+.kqm-exit-confirmation-card p { margin: 0 auto 12px; max-width: 44ch; color: rgba(255, 255, 255, .74); font-size: .82rem; line-height: 1.55; }
+.kqm-exit-confirmation-card > strong { display: block; margin-bottom: 24px; color: var(--kqm-gold); font-size: .78rem; }
+.kqm-exit-confirmation-card > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
 .kqm-rules-backdrop { background: rgba(0, 1, 8, .88); backdrop-filter: none; }
 .kqm-rules-card { border: 1px solid rgba(144, 190, 255, .38); border-radius: 0; background: linear-gradient(150deg, #081237, #03071b 60%, #180d31); }
@@ -817,4 +830,11 @@ html.app-ios .kqm-game {
   .kqm-studio-backdrop,
   .kqm-answer,
   .kqm-presenter img { transition-duration: .01ms !important; }
+}
+
+@media (max-width: 680px) {
+  .kqm-top-counters { gap: 4px; }
+  .kqm-reward-counter { min-width: 72px; padding: 4px 7px; }
+  .kqm-reward-counter small { font-size: .42rem; }
+  .kqm-reward-counter strong { font-size: .68rem; }
 }
