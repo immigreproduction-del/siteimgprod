@@ -1169,6 +1169,17 @@
       return true;
     }
 
+    if (action === "vote-poll") {
+      const currentPoll = $(".app-poll", currentPost);
+      const nextPoll = nextMarkup?.querySelector(".app-poll");
+      if (currentPoll && nextPoll) {
+        currentPoll.replaceWith(nextPoll);
+        pulse(nextPoll);
+        return true;
+      }
+      return false;
+    }
+
     if (action === "toggle-comment-reaction") {
       ["keur", "ouinouin"].forEach((reaction) => {
         copyButton(
@@ -1197,7 +1208,7 @@
       pulse(currentActions);
       return true;
     }
-    return true;
+    return false;
   }
 
   function actionButton(kind, icon, count, active, postId, reaction = "") {
@@ -1383,7 +1394,7 @@
     const body = { action: button.dataset.action, postId: button.dataset.postId };
     if (button.dataset.commentId) body.commentId = button.dataset.commentId;
     if (button.dataset.reaction) body.reaction = button.dataset.reaction;
-    if (button.dataset.optionIndex) body.optionIndex = Number(button.dataset.optionIndex);
+    if (button.dataset.optionIndex != null) body.optionIndex = Number(button.dataset.optionIndex);
     const feedAnchor = captureFeedAnchor(button);
     const rollbackReaction = applyOptimisticReaction(button, body);
     button.disabled = true;
@@ -1393,19 +1404,8 @@
       if (Array.isArray(data.posts)) {
         syncPosts(data.posts);
         const changedInPlace = replaceAppPost(body.commentId || body.postId, data.posts, body.commentId || "", body.action);
-        const localOnlyAction = [
-          "toggle-post-like",
-          "toggle-post-reaction",
-          "toggle-comment-reaction",
-          "toggle-post-repost",
-          "toggle-post-bookmark",
-          "toggle-pin-post",
-          "vote-poll",
-        ].includes(body.action);
-        if (!changedInPlace && !localOnlyAction) {
-          renderFeed();
-          restoreFeedAnchor(feedAnchor);
-        }
+        if (!changedInPlace) renderFeed();
+        restoreFeedAnchor(feedAnchor);
       }
     } catch (error) {
       rollbackReaction?.();
@@ -1477,9 +1477,12 @@
       const data = await api({ action: "add-post-comment", postId: form.dataset.postId, parentCommentId: form.dataset.parentCommentId || "", body, media, linkPreviewUrl });
       syncPosts(data.posts);
       input.value = "";
+      renderEmoteInputPreview(input);
       commentMediaByForm.delete(form);
       commentYoutubeByForm.delete(form);
-      replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
+      const changedInPlace = replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
+      if (!changedInPlace) renderFeed();
+      restoreFeedAnchor(feedAnchor);
       showToast("Réponse publiée.");
     } catch (error) {
       showToast(error.message, "error");
@@ -1498,7 +1501,9 @@
     try {
       const data = await api({ action: "update-post-comment", commentId: form.dataset.commentId, body });
       syncPosts(data.posts);
-      replaceAppPost(form.dataset.commentId, state.posts, form.dataset.commentId, "update-post-comment");
+      const changedInPlace = replaceAppPost(form.dataset.commentId, state.posts, form.dataset.commentId, "update-post-comment");
+      if (!changedInPlace) renderFeed();
+      restoreFeedAnchor(feedAnchor);
       showToast("Commentaire modifié.");
     } catch (error) {
       showToast(error.message, "error");
@@ -1514,7 +1519,9 @@
     try {
       const data = await api({ action: "delete-post-comment", commentId });
       syncPosts(data.posts);
-      replaceAppPost(commentId, state.posts, commentId, "delete-post-comment");
+      const changedInPlace = replaceAppPost(commentId, state.posts, commentId, "delete-post-comment");
+      if (!changedInPlace) renderFeed();
+      restoreFeedAnchor(feedAnchor);
       showToast("Commentaire supprimé.");
     } catch (error) {
       showToast(error.message, "error");
