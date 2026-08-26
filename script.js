@@ -7488,7 +7488,7 @@ function showKafpointsBetaAnnouncement() {
   modal.className = "release-128-modal";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
-  modal.innerHTML = `<div class="release-128-card"><img src="/assets/icons/kafpoints.png" alt="" /><small>IMMIGRÉ APP · 1.2.8 KAFLÉGENDE EDITION · BETA</small><h2>Passe au niveau supérieur.</h2><p>Une vraie progression Kafpoints et un Social plus vivant arrivent ensemble dans toute la kommu.</p><ul><li>10 niveaux, badges et bonus Kafsemaine</li><li>GIF, citations, brouillons et réponses YouTube</li><li>Statuts 24 h et activité récente sur l’accueil</li></ul><button class="button primary" type="button" data-release-kafpoints>Découvrir le Kafcenter</button><button class="release-128-later" type="button" data-release-close>J’ai compris</button></div>`;
+  modal.innerHTML = `<div class="release-128-card"><img src="/assets/icons/kafpoints.png" alt="" /><small>IMMIGRÉ APP · 1.2.8 KAFLÉGENDE EDITION · BETA</small><h2>Passe au niveau supérieur.</h2><p>Une vraie progression Kafpoints et un Social plus vivant arrivent ensemble dans toute la kommu.</p><ul><li>11 niveaux, badges et bonus Kafsemaine</li><li>GIF, citations, brouillons et réponses YouTube</li><li>Statuts 24 h et activité récente sur l’accueil</li></ul><button class="button primary" type="button" data-release-kafpoints>Découvrir le Kafcenter</button><button class="release-128-later" type="button" data-release-close>J’ai compris</button></div>`;
   document.body.appendChild(modal);
   const close = () => { localStorage.setItem(key, "1"); modal.classList.add("is-closing"); setTimeout(() => modal.remove(), 260); };
   modal.querySelector("[data-release-close]").addEventListener("click", close);

@@ -10,15 +10,16 @@ const DAILY_MISSIONS = [
 
 export const KAF_LEVELS = [
   { level: 1, name: "Nouveau dans la kommu", min: 0 },
-  { level: 2, name: "Kafcurieux", min: 75 },
-  { level: 3, name: "Kafinitié", min: 175 },
-  { level: 4, name: "Kafactif", min: 300 },
-  { level: 5, name: "Kafhabitué", min: 500 },
-  { level: 6, name: "Kafconfirmé", min: 750 },
-  { level: 7, name: "Kafexpert", min: 1050 },
-  { level: 8, name: "Kafélite", min: 1400 },
-  { level: 9, name: "Kafmythique", min: 1900 },
-  { level: 10, name: "Kaflégende", min: 2500 },
+  { level: 2, name: "Kafcurieux", min: 500 },
+  { level: 3, name: "Kafinitié", min: 1500 },
+  { level: 4, name: "Kafactif", min: 3500 },
+  { level: 5, name: "Kafhabitué", min: 7000 },
+  { level: 6, name: "Kafconfirmé", min: 12000 },
+  { level: 7, name: "Kafexpert", min: 20000 },
+  { level: 8, name: "Kafélite", min: 32000 },
+  { level: 9, name: "Kafmythique", min: 50000 },
+  { level: 10, name: "Kafprestige", min: 75000 },
+  { level: 11, name: "Kaflégende", min: 100000 },
 ];
 
 export const SHOP_ITEMS = [
@@ -324,7 +325,7 @@ export async function kafpointsDashboard(db, userId) {
   const currentWeek = Number(weekPoints?.total || 0); const previousWeek = Number(previousWeekPoints?.total || 0);
   const badges = [
     wallet.lifetime >= 100 && { id: "first-100", name: "Premier K", icon: "K" },
-    level.level >= 10 && { id: "legend", name: "Kaflégende", icon: "★" },
+    level.level >= 11 && { id: "legend", name: "Kaflégende", icon: "★" },
     Number(bestBlindtest?.score || 0) >= 7 && { id: "blind-7", name: "Oreille affûtée", icon: "7" },
     Number(bestBlindtest?.score || 0) >= 10 && { id: "blind-10", name: "Kafsans-faute", icon: "10" },
     (allCountByAction.get("social-post") || 0) >= 1 && { id: "social-first", name: "Première publication", icon: "@" },

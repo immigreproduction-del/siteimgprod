@@ -342,7 +342,7 @@ async function attachKafProfile(db, profile) {
       db.prepare("SELECT 1 AS earned FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'weekly-bonus' AND created_at >= ? LIMIT 1").bind(profile.id, weekDate.toISOString()).first(),
     ]);
     const total = Number(points?.total || 0);
-    const levels = [[2500, 10, "Kaflégende"], [1900, 9, "Kafmythique"], [1400, 8, "Kafélite"], [1050, 7, "Kafexpert"], [750, 6, "Kafconfirmé"], [500, 5, "Kafhabitué"], [300, 4, "Kafactif"], [175, 3, "Kafinitié"], [75, 2, "Kafcurieux"], [0, 1, "Nouveau dans la kommu"]];
+    const levels = [[100000, 11, "Kaflégende"], [75000, 10, "Kafprestige"], [50000, 9, "Kafmythique"], [32000, 8, "Kafélite"], [20000, 7, "Kafexpert"], [12000, 6, "Kafconfirmé"], [7000, 5, "Kafhabitué"], [3500, 4, "Kafactif"], [1500, 3, "Kafinitié"], [500, 2, "Kafcurieux"], [0, 1, "Nouveau dans la kommu"]];
     const level = levels.find(([minimum]) => total >= minimum) || levels.at(-1);
     const ascending = [...levels].reverse();
     const next = ascending.find(([minimum]) => minimum > total);
@@ -350,7 +350,7 @@ async function attachKafProfile(db, profile) {
     const counts = new Map((actions.results || []).map((entry) => [entry.action, Number(entry.count || 0)]));
     const badges = [
       total >= 100 && { id: "first-100", name: "Premier K", icon: "K" },
-      level[1] >= 10 && { id: "legend", name: "Kaflégende", icon: "★" },
+      level[1] >= 11 && { id: "legend", name: "Kaflégende", icon: "★" },
       Number(bestBlindtest?.score || 0) >= 7 && { id: "blind-7", name: "Oreille affûtée", icon: "7" },
       Number(bestBlindtest?.score || 0) >= 10 && { id: "blind-10", name: "Kafsans-faute", icon: "10" },
       (counts.get("social-post") || 0) >= 1 && { id: "social-first", name: "Première publication", icon: "@" },
