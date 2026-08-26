@@ -1266,7 +1266,7 @@ textarea:focus-visible {
   vertical-align: middle;
 }
 
-.app-comment-body .app-inline-emote { width: 30px; height: 30px; }
+.app-comment-body .app-inline-emote { width: 38px; height: 38px; }
 
 .app-emote-picker {
   position: fixed;
