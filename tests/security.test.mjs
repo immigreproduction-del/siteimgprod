@@ -74,8 +74,14 @@ const cloudinary = (await loadModule("functions/api/cloudinary-signature.js")).n
 const cloudinaryConfig = (await loadModule("functions/api/cloudinary-config.js")).namespace;
 const community = (await loadModule("functions/api/community.js")).namespace;
 const kafpoints = (await loadModule("functions/api/kafpoints.js")).namespace;
+const kafpointsCore = (await loadModule("functions/api/_kafpoints.js")).namespace;
 const push = (await loadModule("functions/api/push.js")).namespace;
 const calendarReminders = (await loadModule("functions/api/calendar-reminders.js")).namespace;
+
+assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T21:59:59.000Z")), "2026-08-27", "The Kafpoint day must remain on Paris local time before midnight");
+assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T22:00:00.000Z")), "2026-08-28", "The Kafpoint day must change at Paris midnight in summer");
+assert.equal(kafpointsCore.kafNextResetAt(new Date("2026-08-27T21:00:00.000Z")), "2026-08-27T22:00:00.000Z", "The summer reward reset must target Paris midnight");
+assert.equal(kafpointsCore.kafNextResetAt(new Date("2026-01-12T22:00:00.000Z")), "2026-01-12T23:00:00.000Z", "The winter reward reset must target Paris midnight");
 
 const galleryItems = community.normalizeMediaItems([
   { url: "https://res.cloudinary.com/demo/image/upload/one.webp", type: "image", publicId: "one" },

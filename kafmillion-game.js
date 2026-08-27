@@ -101,7 +101,7 @@
     startingGame: false,
     runId: "",
     resultSubmitted: false,
-    rewardStatus: { rewardedGames: 0, remaining: 3, limit: 3 },
+    rewardStatus: { rewardedGames: 0, remaining: 3, limit: 3, day: "", resetsAt: "" },
     correctAnswers: 0,
     outcome: "defeat",
     selectedThemes: new Set(),
@@ -676,16 +676,46 @@
   function updateRewardCounter(status = {}) {
     const limit = Math.max(1, Number(status.rewardLimit || status.limit || state.rewardStatus.limit || 3));
     const rewardedGames = Math.max(0, Math.min(limit, Number(status.rewardedGames ?? state.rewardStatus.rewardedGames ?? 0)));
-    state.rewardStatus = { rewardedGames, remaining: Math.max(0, limit - rewardedGames), limit };
+    state.rewardStatus = {
+      rewardedGames,
+      remaining: Math.max(0, limit - rewardedGames),
+      limit,
+      day: String(status.day || state.rewardStatus.day || ""),
+      resetsAt: String(status.resetsAt || state.rewardStatus.resetsAt || ""),
+    };
     const counter = $("#kqmRewardCounter");
     if (counter) counter.textContent = `${state.rewardStatus.remaining} / ${limit}`;
+    scheduleRewardReset();
+  }
+
+  let rewardResetTimer = 0;
+
+  function parisDay() {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+
+  function scheduleRewardReset() {
+    if (rewardResetTimer) window.clearTimeout(rewardResetTimer);
+    const resetAt = Date.parse(state.rewardStatus.resetsAt);
+    const delay = Number.isFinite(resetAt) ? Math.max(1000, resetAt - Date.now() + 250) : 60000;
+    rewardResetTimer = window.setTimeout(() => {
+      rewardResetTimer = 0;
+      void loadRewardStatus();
+    }, Math.min(delay, 2147483647));
+  }
+
+  function refreshRewardStatusForCurrentDay() {
+    if (!state.rewardStatus.day || state.rewardStatus.day !== parisDay()) void loadRewardStatus();
   }
 
   async function loadRewardStatus() {
     try {
       const response = await fetch("/api/kafpoints?view=kafmillion-rewards", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
       if (response.ok) updateRewardCounter(await response.json());
-    } catch {}
+    } catch {
+      scheduleRewardReset();
+    }
   }
 
   function isActiveRound() {
@@ -1310,7 +1340,7 @@
     clearTimers();
     stopAllAudio();
     try {
-      await loadQuestionBank();
+      await Promise.all([loadQuestionBank(), loadRewardStatus()]);
       if (launchToken !== state.launchToken || !canPlay()) return;
       showSoundPrompt();
     } catch (error) {
@@ -1507,6 +1537,8 @@
   });
 
   window.addEventListener("immigre:authchange", (event) => { applyAccess(event.detail?.user || null); void loadRewardStatus(); });
+  window.addEventListener("focus", refreshRewardStatusForCurrentDay);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshRewardStatusForCurrentDay(); });
   applyAccess(null);
   setupAnnouncement();
   fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => { applyAccess(data?.user || null); if (data?.user) void loadRewardStatus(); }).catch(() => {});

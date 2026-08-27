@@ -80,7 +80,7 @@ export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
   const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
   const rewardedGames = Number(row?.rewarded_games || 0);
   const granted = Number(update.meta?.changes || 0) > 0;
-  return { granted, rewardedGames, limit, day, limitReached: rewardedGames >= limit, limitJustReached: granted && beforeCount < limit && rewardedGames >= limit };
+  return { granted, rewardedGames, limit, day, resetsAt: kafNextResetAt(), limitReached: rewardedGames >= limit, limitJustReached: granted && beforeCount < limit && rewardedGames >= limit };
 }
 
 export async function kafmillionRewardStatus(db, userId, limit = 3) {
@@ -88,7 +88,7 @@ export async function kafmillionRewardStatus(db, userId, limit = 3) {
   const day = kafDay();
   const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
   const rewardedGames = Math.max(0, Math.min(limit, Number(row?.rewarded_games || 0)));
-  return { rewardedGames, remaining: Math.max(0, limit - rewardedGames), limit, day };
+  return { rewardedGames, remaining: Math.max(0, limit - rewardedGames), limit, day, resetsAt: kafNextResetAt() };
 }
 
 export async function kafmillionLeaderboard(db) {
@@ -212,6 +212,12 @@ function kafDateParts(value = new Date(), includeTime = false) {
 export function kafDay(value = new Date()) {
   const parts = kafDateParts(value);
   return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+export function kafNextResetAt(value = new Date()) {
+  const parts = kafDateParts(value);
+  const tomorrowAtNoonUtc = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + 1, 12));
+  return kafDayStart(tomorrowAtNoonUtc);
 }
 
 export function kafDayStart(value = new Date()) {
