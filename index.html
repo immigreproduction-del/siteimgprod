@@ -25,7 +25,7 @@
         document.documentElement.classList.add("public-site-redesign");
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=10" />
+    <link rel="stylesheet" href="styles.css?v=11" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -51,6 +51,7 @@
             <span>SoundCloud</span>
           </a>
           <div class="soundcloud-accounts" aria-label="Komptes SoundCloud">
+            <span class="soundcloud-label" aria-hidden="true">SC</span>
             <a href="https://soundcloud.com/immigreproduction" target="_blank" rel="noreferrer" aria-label="SoundCloud 1" title="SoundCloud 1">1</a>
             <a href="https://soundcloud.com/immigreproduction2" target="_blank" rel="noreferrer" aria-label="SoundCloud 2" title="SoundCloud 2">2</a>
             <a href="https://soundcloud.com/immigreproduction3" target="_blank" rel="noreferrer" aria-label="SoundCloud 3" title="SoundCloud 3">3</a>
@@ -206,6 +207,7 @@
                 <div class="account-profile-preview">
                   <div class="account-avatar-wrap">
                     <img id="communityProfilePreview" src="assets/logos/immigre-production-logo.png" alt="Avatar du profil" />
+                    <img id="communityProfileFrame" class="account-avatar-frame-art" src="" alt="" hidden />
                     <span class="account-avatar-status" aria-hidden="true"></span>
                   </div>
                   <div>
@@ -1450,7 +1452,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=15"></script>
+    <script src="script.js?v=16"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>

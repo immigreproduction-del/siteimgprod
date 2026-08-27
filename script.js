@@ -258,6 +258,7 @@ const communityProfileDisplayName = document.querySelector("#communityProfileDis
 const communityProfileBio = document.querySelector("#communityProfileBio");
 const communityProfileAvatar = document.querySelector("#communityProfileAvatar");
 const communityProfilePreview = document.querySelector("#communityProfilePreview");
+const communityProfileFrame = document.querySelector("#communityProfileFrame");
 const communityProfileHeading = document.querySelector("#communityProfileHeading");
 const communityProfileHandle = document.querySelector("#communityProfileHandle");
 const communityProfileMemberSince = document.querySelector("#communityProfileMemberSince");
@@ -1447,7 +1448,10 @@ async function loadProfileDetail() {
     profileDetail.innerHTML = `
       <section class="profile-detail">
         <div class="profile-detail-heading">
-          <img src="${escapeHtml(profile.avatarUrl || communityDefaultCover)}" alt="Avatar de ${escapeHtml(profile.displayName || profile.username)}" />
+          <div class="profile-detail-avatar">
+            <img src="${escapeHtml(profile.avatarUrl || communityDefaultCover)}" alt="Avatar de ${escapeHtml(profile.displayName || profile.username)}" />
+            ${profile.kafFrameImage ? `<img class="profile-detail-frame" src="${escapeHtml(profile.kafFrameImage)}" alt="" />` : ""}
+          </div>
           <div><p class="eyebrow">Profil public</p><h1>${escapeHtml(profile.displayName || profile.username)}</h1><p class="profile-detail-handle">@${escapeHtml(profile.username)}</p><p class="profile-detail-member">${profile.createdAt ? `Membre depuis ${escapeHtml(formatCommunityDate(profile.createdAt))}` : "Membre de la kommunauté"}</p><p class="profile-detail-activity">${escapeHtml(formatCommunityActivity(profile.lastSeenAt))}</p><p>${escapeHtml(profile.bio || "Aucune présentation pour le moment.")}</p>
             <div class="profile-stat-grid">
               <div><strong>${playlists.length}</strong><span>Playlists</span></div>
@@ -3781,6 +3785,11 @@ function renderCommunityProfileForm() {
   communityProfileDisplayName.value = communityUser.displayName || communityUser.username || "";
   communityProfileBio.value = communityUser.bio || "";
   communityProfilePreview.src = communityUser.avatarUrl || communityDefaultCover;
+  if (communityProfileFrame) {
+    const frameImage = communityUser.kafFrameImage || "";
+    communityProfileFrame.src = frameImage;
+    communityProfileFrame.hidden = !frameImage;
+  }
   communityProfileHeading.textContent = communityUser.displayName || communityUser.username;
   if (communityProfileHandle) {
     communityProfileHandle.textContent = `@${communityUser.username}`;
@@ -4025,8 +4034,11 @@ function maybeOpenAccountWelcome() {
 
 async function loadCommunityData() {
   try {
-    const data = await communityApi(null, "?view=playlists");
-    communityUser = data.user || null;
+    const [data, sessionData] = await Promise.all([
+      communityApi(null, "?view=playlists"),
+      communityApi(null, "?view=session").catch(() => null),
+    ]);
+    communityUser = sessionData?.user || data.user || null;
     renderPrivateGameAccess();
     loadListeningHistory();
     void loadRemoteListeningEvents();

@@ -570,7 +570,7 @@ html.public-site-redesign .site-header {
   top: 0;
   z-index: 70;
   display: grid;
-  grid-template-columns: minmax(190px, 250px) minmax(440px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   min-height: 74px;
   padding: 0 28px;
   border: 0;
@@ -583,6 +583,7 @@ html.public-site-redesign .site-header {
 
 html.public-site-redesign .brand {
   align-self: stretch;
+  justify-self: start;
   gap: 11px;
   min-width: 0;
   padding: 0;
@@ -619,7 +620,9 @@ html.public-site-redesign .brand-wordmark small {
 }
 
 html.public-site-redesign .main-nav {
+  grid-column: 2;
   align-self: stretch;
+  justify-self: center;
   justify-content: center;
   gap: 3px;
   min-width: 0;
@@ -664,7 +667,9 @@ html.public-site-redesign .main-nav .nav-link.active::after {
 }
 
 html.public-site-redesign .header-actions {
+  grid-column: 3;
   align-self: stretch;
+  justify-self: end;
   gap: 8px;
   justify-content: flex-end;
 }
@@ -686,15 +691,58 @@ html.public-site-redesign .header-actions .social-link {
   justify-content: center;
 }
 
+html.public-site-redesign .header-actions .social-platform > .social-link,
+html.public-site-redesign .header-actions > .social-link {
+  display: none;
+}
+
 html.public-site-redesign .header-actions .social-link span,
 html.public-site-redesign .header-actions .theme-toggle > span:last-child,
-html.public-site-redesign .header-actions .night-toggle,
-html.public-site-redesign .header-actions .soundcloud-accounts {
+html.public-site-redesign .header-actions .night-toggle {
   display: none;
 }
 
 html.public-site-redesign .header-actions .social-platform {
-  display: contents;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+html.public-site-redesign .header-actions .soundcloud-accounts {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+html.public-site-redesign .header-actions .soundcloud-label {
+  padding: 0 5px;
+  color: #f5a252;
+  font-size: 0.65rem;
+  font-weight: 950;
+}
+
+html.public-site-redesign .header-actions .soundcloud-accounts a {
+  width: 28px;
+  height: 30px;
+  border: 0;
+  border-radius: 3px;
+  color: #c7c3bc;
+  font-size: 0.7rem;
+  text-decoration: none;
+}
+
+html.public-site-redesign .header-actions .soundcloud-accounts a:hover,
+html.public-site-redesign .header-actions .soundcloud-accounts a:focus-visible {
+  background: var(--public-orange);
+  color: #fff;
+  outline: none;
+  transform: none;
 }
 
 html.public-site-redesign .header-actions .account-nav-profile {
@@ -726,6 +774,16 @@ html.public-site-redesign .header-actions .kafpoints-balance {
   min-height: 38px;
   border-radius: 4px;
   background: #24231f;
+}
+
+@media (min-width: 1181px) {
+  html.public-site-redesign .main-nav {
+    position: fixed;
+    top: 0;
+    left: 50%;
+    height: 74px;
+    transform: translateX(-50%);
+  }
 }
 
 html.public-site-redesign .page-view {
@@ -1495,7 +1553,7 @@ html.public-site-redesign .site-footer small {
 
 @media (max-width: 1180px) {
   html.public-site-redesign .site-header {
-    grid-template-columns: minmax(170px, 210px) 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     padding: 0 18px;
   }
 
@@ -1504,7 +1562,7 @@ html.public-site-redesign .site-footer small {
     font-size: 0.68rem;
   }
 
-  html.public-site-redesign .header-actions .social-platform,
+  html.public-site-redesign .header-actions .social-platform > .social-link,
   html.public-site-redesign .header-actions > .social-link {
     display: none;
   }
@@ -1546,6 +1604,7 @@ html.public-site-redesign .site-footer small {
   html.public-site-redesign .header-actions {
     grid-column: 2;
     grid-row: 1;
+    justify-self: end;
   }
 
   html.public-site-redesign .main-nav {
@@ -1648,7 +1707,7 @@ html.public-site-redesign .site-footer small {
 }
 
 @media (max-width: 560px) {
-  html.public-site-redesign .brand-wordmark small {
+  html.public-site-redesign .brand-wordmark {
     display: none;
   }
 
@@ -1657,6 +1716,14 @@ html.public-site-redesign .site-footer small {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  html.public-site-redesign .header-actions .soundcloud-label {
+    display: none;
+  }
+
+  html.public-site-redesign .header-actions .soundcloud-accounts a {
+    width: 24px;
   }
 
   html.public-site-redesign .page-heading h1 {
@@ -5239,6 +5306,31 @@ body[data-page="game"] .game-library {
   justify-self: center;
 }
 
+.profile-detail-avatar {
+  position: relative;
+  width: 100%;
+  max-width: 180px;
+  aspect-ratio: 1;
+  justify-self: center;
+}
+
+.profile-detail-avatar > img:first-child {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.profile-detail-frame {
+  position: absolute;
+  z-index: 2;
+  inset: -14%;
+  width: 128%;
+  height: 128%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .playlist-detail h1,
 .profile-detail h1 {
   margin: 0;
@@ -5462,7 +5554,24 @@ body[data-page="game"] .game-library {
 
 .account-avatar-wrap {
   position: relative;
+  width: 92px;
+  height: 92px;
   flex: 0 0 auto;
+}
+
+.account-profile-preview .account-avatar-frame-art {
+  position: absolute;
+  z-index: 2;
+  inset: -13px;
+  width: 118px;
+  height: 118px;
+  border-radius: 0;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.account-profile-preview .account-avatar-frame-art[hidden] {
+  display: none;
 }
 
 .account-avatar-status {
@@ -5474,6 +5583,7 @@ body[data-page="game"] .game-library {
   border: 3px solid var(--panel);
   border-radius: 50%;
   background: var(--green);
+  z-index: 3;
 }
 
 .account-profile-handle,
