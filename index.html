@@ -25,7 +25,7 @@
         document.documentElement.classList.add("public-site-redesign");
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=9" />
+    <link rel="stylesheet" href="styles.css?v=10" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -80,77 +80,62 @@
 
     <main>
       <section class="page-view active" id="homePage" data-view="home">
-        <section class="home-hero" aria-labelledby="homeHeroTitle">
-          <img class="home-hero-backdrop" src="assets/logos/immigre-production-logo-poster.png" alt="" fetchpriority="high" />
-          <div class="home-hero-scrim" aria-hidden="true"></div>
-          <div class="home-hero-copy">
-            <p class="home-kicker">Label indépendant · Kommu · Jeux</p>
-            <h1 id="homeHeroTitle">Immigré<br />Production</h1>
-            <p class="home-hero-lead">Les sons, les klips et les expériences de la kommu réunis au même endroit.</p>
+        <section class="home-simple-hero" aria-labelledby="homeHeroTitle">
+          <img class="home-simple-mark" src="assets/logos/immigre-production-gold.png" alt="" fetchpriority="high" />
+          <div class="home-simple-copy">
+            <p class="eyebrow">Le site officiel</p>
+            <h1 id="homeHeroTitle">Immigré Production</h1>
+            <p>Musique, klips, jeux et toute la kommu au même endroit.</p>
             <div class="hero-actions">
-              <button class="button primary nav-button" type="button" data-page="music">Écouter maintenant</button>
-              <button class="button secondary nav-button" type="button" data-page="game">Voir les jeux</button>
+              <button class="button primary nav-button" type="button" data-page="music">Écouter la musique</button>
+              <button class="button secondary nav-button" type="button" data-page="game">Découvrir les jeux</button>
             </div>
           </div>
-          <div class="home-hero-stats" aria-label="Catalogue Immigré Production">
-            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="tracks"><strong id="heroTrackCount">...</strong><span>Titres</span></button>
-            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="albums" data-scroll-target="albumGrid"><strong id="heroAlbumCount">2</strong><span>Albums</span></button>
-            <button class="hero-stat nav-button" type="button" data-page="clips"><strong id="heroClipCount">7</strong><span>Klips</span></button>
+          <div class="home-simple-stats" aria-label="Catalogue Immigré Production">
+            <button class="nav-button" type="button" data-page="music" data-catalog-jump="tracks"><strong id="heroTrackCount">...</strong><span>Titres</span></button>
+            <button class="nav-button" type="button" data-page="music" data-catalog-jump="albums" data-scroll-target="albumGrid"><strong id="heroAlbumCount">2</strong><span>Albums</span></button>
+            <button class="nav-button" type="button" data-page="clips"><strong id="heroClipCount">7</strong><span>Klips</span></button>
           </div>
         </section>
 
-        <section class="home-discover" aria-labelledby="homeDiscoverTitle">
-          <div class="home-section-heading">
-            <div><p class="eyebrow">À lancer maintenant</p><h2 id="homeDiscoverTitle">Entre dans l’univers</h2></div>
-            <span>Choisis ton terrain</span>
-          </div>
-          <div class="home-discover-grid">
-            <button class="home-discover-card home-discover-music nav-button" type="button" data-page="music">
-              <img src="assets/kronikesanciennes/kronikes-1.png" alt="" loading="lazy" />
-              <span>Catalogue</span><strong>Toute la musique</strong><small>Dernières sorties, albums et playlists</small>
-            </button>
-            <button class="home-discover-card home-discover-games nav-button" type="button" data-page="game">
-              <img src="assets/games/kafmillion-announcement.jpg" alt="" loading="lazy" />
-              <span>Immigré Games</span><strong>Joue pour de vrai</strong><small>Kafpoints, blindtest et défis de la kommu</small>
-            </button>
-            <button class="home-discover-card home-discover-clips nav-button" type="button" data-page="clips">
-              <img src="assets/logos/immigre-production-logo-poster.png" alt="" loading="lazy" />
-              <span>Klips</span><strong>Plein écran</strong><small>Clips officiels, montages et moments kultes</small>
-            </button>
-            <button class="home-discover-card home-discover-store nav-button" type="button" data-page="store">
-              <img src="assets/merch/merch-3.png" alt="" loading="lazy" />
-              <span>Boutique</span><strong>Le merch officiel</strong><small>Pièces et éditions Immigré Production</small>
-            </button>
-          </div>
-        </section>
+        <nav class="home-simple-links" aria-label="Accès rapides">
+          <button class="nav-button" type="button" data-page="music"><span>01</span><strong>Musique</strong><small>Sorties, albums et playlists</small></button>
+          <button class="nav-button" type="button" data-page="game"><span>02</span><strong>Immigré Games</strong><small>Les jeux de la kommu</small></button>
+          <button class="nav-button" type="button" data-page="social"><span>03</span><strong>Social</strong><small>Kafouilles, emotes et sondages</small></button>
+          <button class="nav-button" type="button" data-page="clips"><span>04</span><strong>Klips</strong><small>Les vidéos en plein écran</small></button>
+        </nav>
 
-        <section class="home-community-band">
-          <div><p class="eyebrow">La Kommu</p><h2>Le Social vit maintenant.</h2><p>Retrouve les kafouilles, les sondages, les emotes et les membres actifs.</p></div>
-          <button class="button primary nav-button" type="button" data-page="social">Ouvrir le Social</button>
-        </section>
-
-        <section class="daily-vote-card home-daily-vote" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
-          <div class="daily-vote-card-heading">
-            <div>
-              <p class="eyebrow">Le vote du jour</p>
-              <h2 id="dailyVoteCardTitle">Keur keur ou ouin ouin ?</h2>
+        <div class="home-simple-content">
+          <section class="daily-vote-card home-daily-vote" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
+            <div class="daily-vote-card-heading">
+              <div>
+                <p class="eyebrow">Le vote du jour</p>
+                <h2 id="dailyVoteCardTitle">Keur keur ou ouin ouin ?</h2>
+              </div>
+              <span class="daily-vote-date" id="dailyVoteDate">Aujourd'hui</span>
             </div>
-            <span class="daily-vote-date" id="dailyVoteDate">Aujourd'hui</span>
-          </div>
-          <div class="daily-vote-card-options">
-            <button class="daily-vote-card-option daily-vote-card-option-keur" type="button" data-daily-vote-choice="keur">
-              <img src="assets/daily-vote/keur-keur.png" alt="Team keur keur" loading="lazy" />
-              <span><strong>Team keur keur</strong><small id="dailyVoteCardKeur">0 vote</small></span>
-            </button>
-            <button class="daily-vote-card-option daily-vote-card-option-ouin" type="button" data-daily-vote-choice="ouin">
-              <img src="assets/daily-vote/ouin-ouin.jpg" alt="Team ouin ouin" loading="lazy" />
-              <span><strong>Team ouin ouin</strong><small id="dailyVoteCardOuin">0 vote</small></span>
-            </button>
-          </div>
-          <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
-        </section>
+            <div class="daily-vote-card-options">
+              <button class="daily-vote-card-option daily-vote-card-option-keur" type="button" data-daily-vote-choice="keur">
+                <img src="assets/daily-vote/keur-keur.png" alt="Team keur keur" loading="lazy" />
+                <span><strong>Team keur keur</strong><small id="dailyVoteCardKeur">0 vote</small></span>
+              </button>
+              <button class="daily-vote-card-option daily-vote-card-option-ouin" type="button" data-daily-vote-choice="ouin">
+                <img src="assets/daily-vote/ouin-ouin.jpg" alt="Team ouin ouin" loading="lazy" />
+                <span><strong>Team ouin ouin</strong><small id="dailyVoteCardOuin">0 vote</small></span>
+              </button>
+            </div>
+            <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
+          </section>
 
-        <section class="home-app-band">
+          <section class="home-simple-community">
+            <p class="eyebrow">La Kommu</p>
+            <h2>Tout le monde est là.</h2>
+            <p>Retrouve les publications, les sondages et les membres actifs sur Immigré Social.</p>
+            <button class="button secondary nav-button" type="button" data-page="social">Ouvrir le Social</button>
+          </section>
+        </div>
+
+        <section class="home-simple-app">
           <div><p class="eyebrow">Immigré App</p><h2>Emporte la kommu avec toi.</h2><p>Retrouve le Social, les jeux et ta musique sur mobile.</p></div>
           <div class="hero-actions">
             <a class="button primary app-install-home-button" data-home-ios-install href="https://immigreprod.pages.dev/social-app/?install=1">Installer sur iOS</a>
