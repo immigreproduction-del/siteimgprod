@@ -20,27 +20,29 @@
     <link rel="preconnect" href="https://w.soundcloud.com" />
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <script>
+      if ((location.pathname.split("/").filter(Boolean)[0] || "home") !== "social") {
+        document.documentElement.classList.add("public-site-redesign");
+      }
+    </script>
+    <link rel="stylesheet" href="styles.css?v=9" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
     <header class="site-header">
       <button class="brand nav-button" type="button" data-page="home" aria-label="Accueil Immigré Production">
         <img class="brand-logo" src="assets/logos/immigre-production-logo.png" alt="" />
-        <span>Immigré Production</span>
+        <span class="brand-wordmark"><strong>Immigré</strong><small>Production</small></span>
       </button>
-      <button class="nav-link account-nav-link account-nav-profile" type="button" id="accountNavButton" data-page="account">Konnection</button>
-      <button class="kafpoints-balance" type="button" data-kafpoints-balance hidden aria-label="Voir mon solde et le classement des Kafpoints"><img class="kafpoints-coin" src="assets/icons/kafpoints.png" alt="" /><span><small>KAFPOINTS</small><strong><span data-kafpoints-value>—</span> KP</strong></span></button>
       <nav class="main-nav" aria-label="Navigation principale">
         <button class="nav-link active" type="button" data-page="home">Accueil</button>
         <button class="nav-link" type="button" data-page="music">Musique</button>
         <button class="nav-link" type="button" data-page="social">Social</button>
         <button class="nav-link" type="button" data-page="clips">Klips</button>
-        <button class="nav-link" type="button" data-page="game">Jeu</button>
-        <button class="nav-link" type="button" data-page="store">Store</button>
-        <button class="nav-link" type="button" data-page="cart">Panier</button>
+        <button class="nav-link" type="button" data-page="game">Games</button>
+        <button class="nav-link" type="button" data-page="store">Boutique</button>
       </nav>
-      <div class="social-links" aria-label="Liens externes">
+      <div class="social-links header-actions" aria-label="Actions et liens externes">
         <div class="social-platform">
           <a class="social-link" href="https://soundcloud.com/immigreproduction" target="_blank" rel="noreferrer" aria-label="SoundCloud Immigré Production">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -60,6 +62,11 @@
           </svg>
           <span>YouTube</span>
         </a>
+        <button class="kafpoints-balance" type="button" data-kafpoints-balance hidden aria-label="Voir mon solde et le classement des Kafpoints"><img class="kafpoints-coin" src="assets/icons/kafpoints.png" alt="" /><span><small>KAFPOINTS</small><strong><span data-kafpoints-value>—</span> KP</strong></span></button>
+        <button class="nav-link account-nav-link account-nav-profile" type="button" id="accountNavButton" data-page="account">Konnection</button>
+        <button class="cart-header-button nav-button" type="button" data-page="cart" aria-label="Voir le panier" title="Panier">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Zm10 0a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4ZM4.2 3l1.5 3.2 2.2 8.2c.2.8.9 1.3 1.7 1.3h7.7c.8 0 1.5-.5 1.7-1.3l1.5-5.5H8.1L7.4 6H21V4.4H6.4L5.7 3H4.2Z" /></svg>
+        </button>
         <button class="theme-toggle" type="button" id="themeToggle" aria-label="Changer le thème">
           <span class="theme-icon" aria-hidden="true"></span>
           <span id="themeLabel">Sombre</span>
@@ -73,33 +80,56 @@
 
     <main>
       <section class="page-view active" id="homePage" data-view="home">
-        <div class="hero minimal-hero">
-          <div class="hero-copy">
-            <img class="hero-logo" src="assets/logos/immigre-production-gold.png" alt="Immigré Production" />
-            <p>
-              Sons, albums, clips et merch officiel.
-            </p>
+        <section class="home-hero" aria-labelledby="homeHeroTitle">
+          <img class="home-hero-backdrop" src="assets/logos/immigre-production-logo-poster.png" alt="" fetchpriority="high" />
+          <div class="home-hero-scrim" aria-hidden="true"></div>
+          <div class="home-hero-copy">
+            <p class="home-kicker">Label indépendant · Kommu · Jeux</p>
+            <h1 id="homeHeroTitle">Immigré<br />Production</h1>
+            <p class="home-hero-lead">Les sons, les klips et les expériences de la kommu réunis au même endroit.</p>
             <div class="hero-actions">
-              <a class="button primary app-install-home-button" data-home-ios-install href="https://immigreprod.pages.dev/social-app/?install=1">Installer la version iOS</a>
-              <a class="button secondary apk-download-button" data-home-android-install href="/assets/downloads/Immigre-App-latest.apk" download>Installer l’APK Android</a>
+              <button class="button primary nav-button" type="button" data-page="music">Écouter maintenant</button>
+              <button class="button secondary nav-button" type="button" data-page="game">Voir les jeux</button>
             </div>
           </div>
-          <div class="hero-panel" aria-label="Sélection rapide">
-            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="tracks">
-              <strong id="heroTrackCount">...</strong>
-              <span>Titres</span>
+          <div class="home-hero-stats" aria-label="Catalogue Immigré Production">
+            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="tracks"><strong id="heroTrackCount">...</strong><span>Titres</span></button>
+            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="albums" data-scroll-target="albumGrid"><strong id="heroAlbumCount">2</strong><span>Albums</span></button>
+            <button class="hero-stat nav-button" type="button" data-page="clips"><strong id="heroClipCount">7</strong><span>Klips</span></button>
+          </div>
+        </section>
+
+        <section class="home-discover" aria-labelledby="homeDiscoverTitle">
+          <div class="home-section-heading">
+            <div><p class="eyebrow">À lancer maintenant</p><h2 id="homeDiscoverTitle">Entre dans l’univers</h2></div>
+            <span>Choisis ton terrain</span>
+          </div>
+          <div class="home-discover-grid">
+            <button class="home-discover-card home-discover-music nav-button" type="button" data-page="music">
+              <img src="assets/kronikesanciennes/kronikes-1.png" alt="" loading="lazy" />
+              <span>Catalogue</span><strong>Toute la musique</strong><small>Dernières sorties, albums et playlists</small>
             </button>
-            <button class="hero-stat nav-button" type="button" data-page="music" data-catalog-jump="albums" data-scroll-target="albumGrid">
-              <strong id="heroAlbumCount">2</strong>
-              <span>Albums</span>
+            <button class="home-discover-card home-discover-games nav-button" type="button" data-page="game">
+              <img src="assets/games/kafmillion-announcement.jpg" alt="" loading="lazy" />
+              <span>Immigré Games</span><strong>Joue pour de vrai</strong><small>Kafpoints, blindtest et défis de la kommu</small>
             </button>
-            <button class="hero-stat nav-button" type="button" data-page="clips">
-              <strong id="heroClipCount">7</strong>
-              <span>Klips</span>
+            <button class="home-discover-card home-discover-clips nav-button" type="button" data-page="clips">
+              <img src="assets/logos/immigre-production-logo-poster.png" alt="" loading="lazy" />
+              <span>Klips</span><strong>Plein écran</strong><small>Clips officiels, montages et moments kultes</small>
+            </button>
+            <button class="home-discover-card home-discover-store nav-button" type="button" data-page="store">
+              <img src="assets/merch/merch-3.png" alt="" loading="lazy" />
+              <span>Boutique</span><strong>Le merch officiel</strong><small>Pièces et éditions Immigré Production</small>
             </button>
           </div>
-        </div>
-        <section class="daily-vote-card" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
+        </section>
+
+        <section class="home-community-band">
+          <div><p class="eyebrow">La Kommu</p><h2>Le Social vit maintenant.</h2><p>Retrouve les kafouilles, les sondages, les emotes et les membres actifs.</p></div>
+          <button class="button primary nav-button" type="button" data-page="social">Ouvrir le Social</button>
+        </section>
+
+        <section class="daily-vote-card home-daily-vote" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
           <div class="daily-vote-card-heading">
             <div>
               <p class="eyebrow">Le vote du jour</p>
@@ -118,6 +148,14 @@
             </button>
           </div>
           <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
+        </section>
+
+        <section class="home-app-band">
+          <div><p class="eyebrow">Immigré App</p><h2>Emporte la kommu avec toi.</h2><p>Retrouve le Social, les jeux et ta musique sur mobile.</p></div>
+          <div class="hero-actions">
+            <a class="button primary app-install-home-button" data-home-ios-install href="https://immigreprod.pages.dev/social-app/?install=1">Installer sur iOS</a>
+            <a class="button secondary apk-download-button" data-home-android-install href="/assets/downloads/Immigre-App-latest.apk" download>Télécharger l’APK</a>
+          </div>
         </section>
       </section>
 
@@ -824,7 +862,7 @@
         <div class="page-shell">
           <div class="page-heading">
             <p class="eyebrow">Boutique</p>
-            <h1>Store</h1>
+            <h1>Boutique</h1>
           </div>
           <div class="product-grid" id="productGrid"></div>
         </div>
@@ -1427,7 +1465,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=14"></script>
+    <script src="script.js?v=15"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>

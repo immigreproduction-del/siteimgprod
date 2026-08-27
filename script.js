@@ -840,6 +840,8 @@ function setPage(pageName) {
   const knownPage = [...pages].some((page) => page.dataset.view === pageName);
   const nextPage = knownPage ? pageName : "404";
 
+  document.documentElement.classList.toggle("public-site-redesign", nextPage !== "social");
+
   pages.forEach((page) => {
     page.classList.toggle("active", page.dataset.view === nextPage);
   });
