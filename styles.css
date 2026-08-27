@@ -10319,8 +10319,8 @@ body[data-page="social"] .social-main-column {
 }
 
 body[data-page="social"] .social-topbar {
-  position: sticky;
-  top: 16px;
+  position: relative;
+  top: auto;
   z-index: 12;
   min-height: 72px;
   padding: 11px 15px;
@@ -10448,8 +10448,8 @@ body[data-page="social"] .social-feed-panel {
 }
 
 body[data-page="social"] .social-feed-heading {
-  position: sticky;
-  top: 99px;
+  position: relative;
+  top: auto;
   min-height: 67px;
   margin-bottom: 10px;
   padding: 10px 15px;

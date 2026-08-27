@@ -515,6 +515,8 @@ const privateGameIdentities = new Set(["luigi", "louisdegigi"]);
 let dailyVoteData = null;
 let dailyVoteSubmitting = false;
 let socialPosts = [];
+let socialOnlineMembers = [];
+let socialPresenceLoading = false;
 let socialMediaAsset = null;
 let socialYoutubePreviewUrl = "";
 const socialCommentMediaByForm = new WeakMap();
@@ -2547,17 +2549,10 @@ function renderSocialFeed() {
 }
 
 function renderSocialDiscovery() {
-  const authors = [];
-  const seenAuthors = new Set();
   const hashtags = new Map();
   socialPosts.forEach((post) => {
     const source = post.isRepost ? post.original : post;
     if (!source) return;
-    const authorKey = String(source.authorId || source.author || "").toLocaleLowerCase();
-    if (authorKey && !seenAuthors.has(authorKey)) {
-      seenAuthors.add(authorKey);
-      authors.push(source);
-    }
     const text = String(source.body || "");
     (text.match(/#[\p{L}\p{N}_-]+/gu) || []).forEach((tag) => {
       const key = tag.toLocaleLowerCase();
@@ -2565,20 +2560,25 @@ function renderSocialDiscovery() {
     });
   });
 
+  const onlineMembers = socialOnlineMembers.filter((member) => {
+    const lastSeen = Date.parse(member.lastSeenAt || "");
+    return Number.isFinite(lastSeen) && Date.now() - lastSeen < 5 * 60 * 1000;
+  });
+
   if (socialActiveMemberCount) {
-    const count = Math.min(authors.length, 9);
+    const count = onlineMembers.length;
     socialActiveMemberCount.textContent = `${count} actif${count > 1 ? "s" : ""}`;
   }
   if (socialRecentMembers) {
-    socialRecentMembers.innerHTML = authors.length
-      ? authors.slice(0, 5).map((author) => `
-        <button class="social-member-row" type="button" data-community-profile-id="${escapeHtml(author.authorId)}" data-community-profile-username="${escapeHtml(author.author)}">
-          <img src="${socialAuthorAvatar(author.avatarUrl)}" alt="" loading="lazy" />
-          <span><strong>${escapeHtml(author.displayName || author.author)}</strong><small>@${escapeHtml(author.author)}</small></span>
+    socialRecentMembers.innerHTML = onlineMembers.length
+      ? onlineMembers.slice(0, 5).map((member) => `
+        <button class="social-member-row" type="button" data-community-profile-id="${escapeHtml(member.id)}" data-community-profile-username="${escapeHtml(member.username)}">
+          <img src="${socialAuthorAvatar(member.avatarUrl)}" alt="" loading="lazy" />
+          <span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></span>
           <i aria-hidden="true"></i>
         </button>
       `).join("")
-      : `<p>La kommu est calme pour le moment.</p>`;
+      : `<p>Aucun membre actif maintenant.</p>`;
   }
   if (socialTrendingList) {
     const trends = [...hashtags.values()].sort((a, b) => b.count - a.count).slice(0, 4);
@@ -2590,6 +2590,20 @@ function renderSocialDiscovery() {
         </button>
       `).join("")
       : `<p>Les prochains sujets naîtront ici.</p>`;
+  }
+}
+
+async function loadSocialPresence() {
+  if (socialPresenceLoading) return;
+  socialPresenceLoading = true;
+  try {
+    const data = await communityApi(null, "?view=recent-activity");
+    socialOnlineMembers = Array.isArray(data.onlineMembers) ? data.onlineMembers : [];
+  } catch {
+    socialOnlineMembers = [];
+  } finally {
+    socialPresenceLoading = false;
+    renderSocialDiscovery();
   }
 }
 
@@ -2937,6 +2951,7 @@ async function loadSocialFeed() {
       void loadSocialNotifications();
     }
     renderSocialFeed();
+    void loadSocialPresence();
   } catch (error) {
     socialFeed.innerHTML = `<div class="social-empty-state"><strong>Le fil n'est pas encore disponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
   } finally {
@@ -6468,6 +6483,11 @@ window.setInterval(() => {
     void loadSocialNotifications({ notify: true });
   }
 }, 18000);
+window.setInterval(() => {
+  if (document.body.dataset.page === "social" && document.visibilityState === "visible") {
+    void loadSocialPresence();
+  }
+}, 30000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && communityUser) {
     void loadSocialNotifications({ notify: true });
@@ -7478,11 +7498,11 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || sessionStorage.getItem("immigre-site-worker-v7-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v7-reloaded", "1");
+      if (!hadController || sessionStorage.getItem("immigre-site-worker-v8-reloaded") === "1") return;
+      sessionStorage.setItem("immigre-site-worker-v8-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=7", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=8", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();
