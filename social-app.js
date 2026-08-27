@@ -506,22 +506,6 @@
       composeAvatar.src = avatarUrl();
       if (composeFrame) { composeFrame.src = ""; composeFrame.hidden = true; }
     }
-    const webAccountAvatar = $("#webSocialAccountAvatar");
-    const webComposeAvatar = $("#webSocialComposeAvatar");
-    const webAccountFrame = $("#webSocialAccountFrame");
-    const webComposeFrame = $("#webSocialComposeFrame");
-    const webAvatar = avatarUrl(state.user?.avatarUrl);
-    if (webAccountAvatar) webAccountAvatar.src = webAvatar;
-    if (webComposeAvatar) webComposeAvatar.src = webAvatar;
-    [webAccountFrame, webComposeFrame].forEach((frame) => {
-      if (!frame) return;
-      frame.src = state.user?.kafFrameImage || "";
-      frame.hidden = !state.user?.kafFrameImage;
-    });
-    const webName = $("#webSocialAccountName");
-    const webHandle = $("#webSocialAccountHandle");
-    if (webName) webName.textContent = state.user?.displayName || state.user?.username || "Ton profil";
-    if (webHandle) webHandle.textContent = state.user ? `@${state.user.username}` : "Se konnecter";
     updatePushButton();
     updateActivityConsentSettings();
     updateActivityConsentPrompt();
@@ -1786,11 +1770,6 @@
     const badge = $("#appNotificationBadge");
     badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
     badge.hidden = !state.unreadCount;
-    const webBadge = $("#webSocialNotificationBadge");
-    if (webBadge) {
-      webBadge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
-      webBadge.hidden = !state.unreadCount;
-    }
     $("#appNotificationTotal").textContent = String(state.notifications.length);
     $("#appNotificationUnread").textContent = String(state.unreadCount);
     $("#appReadNotifications").hidden = !state.user;
@@ -2360,7 +2339,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=59", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=58", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2388,7 +2367,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=59", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=58", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2454,7 +2433,6 @@
       event.target.value = "";
     });
     $("#appComposeButton").addEventListener("click", openCompose);
-    $$("[data-web-compose]").forEach((button) => button.addEventListener("click", openCompose));
     $("#appVersionShortcut")?.addEventListener("click", openVersionHistory);
     $("#appAuthForm").addEventListener("submit", submitAuth);
     $("#appComposeForm").addEventListener("submit", submitPost);

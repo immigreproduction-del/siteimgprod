@@ -248,26 +248,12 @@
       : `<i>${escapeHtml((item.displayName || item.username || "K").slice(0,1))}</i>`;
     return `${base}${item.kafFrameImage ? `<img class="hub-live-avatar-frame" src="${escapeHtml(item.kafFrameImage)}" alt="" loading="lazy" decoding="async" />` : ""}`;
   }
-  function renderWebSocialRail() {
-    const memberList = $("#webSocialLiveMembers");
-    const activityList = $("#webSocialActivity");
-    const count = $("#webSocialOnlineCount");
-    if (!memberList || !activityList || !count) return;
-    count.textContent = `${state.onlineMembers.length} membre${state.onlineMembers.length > 1 ? "s" : ""} actif${state.onlineMembers.length > 1 ? "s" : ""}`;
-    memberList.innerHTML = state.onlineMembers.length
-      ? state.onlineMembers.slice(0, 4).map((member) => `<button type="button" class="web-social-person" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}"><span>${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><small>${escapeHtml(member.displayName || member.username)}</small></button>`).join("")
-      : `<p>La kommu est calme pour le moment.</p>`;
-    activityList.innerHTML = state.recentActivity.length
-      ? state.recentActivity.slice(0, 5).map((entry) => `<button type="button" class="web-social-activity" data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : "feed"}"><span>${liveAvatarMarkup(entry)}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time></span></button>`).join("")
-      : `<p>Les nouvelles activités apparaîtront ici.</p>`;
-  }
   function renderRecentActivity() {
     const teaserCount = $("#hubLiveTeaserCount"), teaserStatus = $("#hubLiveTeaserStatus");
     if (teaserCount) teaserCount.textContent = String(state.onlineMembers.length);
     if (teaserStatus) teaserStatus.textContent = state.onlineMembers.length ? `${state.onlineMembers.length} membre${state.onlineMembers.length > 1 ? "s" : ""} actif${state.onlineMembers.length > 1 ? "s" : ""} maintenant` : "Voir qui est là maintenant";
     const nowStatus = $("#hubLiveNowStatus"), latestActivity = state.recentActivity[0];
     if (nowStatus) nowStatus.textContent = latestActivity ? `${latestActivity.displayName || latestActivity.username || "La kommu"} ${activityLabel(latestActivity)}` : "Les dernières activités de la kommu";
-    renderWebSocialRail();
     const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
     const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
