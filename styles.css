@@ -691,11 +691,6 @@ html.public-site-redesign .header-actions .social-link {
   justify-content: center;
 }
 
-html.public-site-redesign .header-actions .social-platform > .social-link,
-html.public-site-redesign .header-actions > .social-link {
-  display: none;
-}
-
 html.public-site-redesign .header-actions .social-link span,
 html.public-site-redesign .header-actions .theme-toggle > span:last-child,
 html.public-site-redesign .header-actions .night-toggle {
@@ -774,16 +769,6 @@ html.public-site-redesign .header-actions .kafpoints-balance {
   min-height: 38px;
   border-radius: 4px;
   background: #24231f;
-}
-
-@media (min-width: 1181px) {
-  html.public-site-redesign .main-nav {
-    position: fixed;
-    top: 0;
-    left: 50%;
-    height: 74px;
-    transform: translateX(-50%);
-  }
 }
 
 html.public-site-redesign .page-view {
@@ -1560,11 +1545,6 @@ html.public-site-redesign .site-footer small {
   html.public-site-redesign .main-nav .nav-link {
     padding: 0 10px;
     font-size: 0.68rem;
-  }
-
-  html.public-site-redesign .header-actions .social-platform > .social-link,
-  html.public-site-redesign .header-actions > .social-link {
-    display: none;
   }
 
   html.public-site-redesign .home-discover-grid {
@@ -13246,5 +13226,40 @@ html.public-site-redesign .home-simple-app .hero-actions {
   html.public-site-redesign .home-simple-app {
     margin-bottom: 42px;
     padding: 24px 20px;
+  }
+}
+
+/* Single source of truth for the desktop site header. */
+@media (min-width: 861px) {
+  .site-header.site-header-centered {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+    grid-template-rows: 74px !important;
+    gap: 0 !important;
+    min-height: 74px !important;
+    padding: 0 28px !important;
+  }
+
+  .site-header.site-header-centered > .brand {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    justify-self: start !important;
+  }
+
+  .site-header.site-header-centered > .main-nav {
+    position: static !important;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    justify-self: center !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 74px;
+    overflow: visible !important;
+    transform: none !important;
+  }
+
+  .site-header.site-header-centered > .header-actions {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+    justify-self: end !important;
   }
 }
