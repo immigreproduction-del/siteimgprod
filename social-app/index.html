@@ -22,7 +22,7 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=39" />
+    <link rel="stylesheet" href="/social-app.css?v=40" />
     <link rel="stylesheet" href="/social-hub.css?v=33" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=13" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
@@ -30,6 +30,31 @@
   </head>
   <body>
     <div class="social-app" id="socialApp">
+      <aside class="web-social-left" aria-label="Navigation Immigré Social">
+        <button class="web-social-brand" type="button" data-app-view="home">
+          <img src="/assets/logos/immigre-production-logo.png" alt="" />
+          <span><strong>Immigré Social</strong><small>La kommu, en vrai</small></span>
+        </button>
+        <nav class="web-social-nav" aria-label="Navigation principale">
+          <small>PRINCIPAL</small>
+          <button class="is-active" type="button" data-app-view="home"><span aria-hidden="true">⌂</span><b>Accueil</b></button>
+          <button type="button" data-app-view="feed"><span aria-hidden="true">◎</span><b>Social</b></button>
+          <button type="button" data-app-view="live"><span class="web-social-live-icon" aria-hidden="true">●</span><b>Kommu en direct</b></button>
+          <button type="button" data-app-view="notifications"><span aria-hidden="true">◌</span><b>Notifications</b><i id="webSocialNotificationBadge" hidden>0</i></button>
+          <small>UNIVERS</small>
+          <button type="button" data-app-view="music"><span aria-hidden="true">♫</span><b>Musique</b></button>
+          <button type="button" data-app-view="blindtest"><span aria-hidden="true">?</span><b>Kafblindtest</b></button>
+          <button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><b>Kafidées</b></button>
+          <a href="/game"><span aria-hidden="true">◇</span><b>Immigré Games</b></a>
+        </nav>
+        <button class="web-social-compose-primary" type="button" data-web-compose><span aria-hidden="true">＋</span> Publier</button>
+        <button class="web-social-account" type="button" data-app-view="profile">
+          <span class="web-social-account-avatar"><img id="webSocialAccountAvatar" src="/assets/logos/kommu-icon.png" alt="" /><img id="webSocialAccountFrame" alt="" hidden /></span>
+          <span><strong id="webSocialAccountName">Ton profil</strong><small id="webSocialAccountHandle">Se konnecter</small></span>
+          <i aria-hidden="true">›</i>
+        </button>
+      </aside>
+
       <header class="app-header">
         <button class="app-brand" type="button" id="appVersionShortcut" aria-label="Voir la version et l'historique des mises à jour">
           <img src="/assets/logos/immigre-production-logo.png" alt="" />
@@ -129,7 +154,7 @@
 
         <section class="app-view" id="appFeedView" data-app-screen="feed">
           <div class="app-view-heading">
-            <div><p class="app-kicker">Fil public</p><h1>Pour toi</h1></div>
+            <div><p class="app-kicker">Fil public</p><h1><span class="app-native-only">Pour toi</span><span class="web-social-only">Immigré Social</span></h1><small class="web-social-only web-social-heading-copy">Les nouvelles de la kommu, sans bruit autour.</small></div>
             <button class="app-icon-button" type="button" id="appSearchToggle" aria-label="Rechercher" title="Rechercher">⌕</button>
           </div>
           <div class="app-search" id="appSearch" hidden>
@@ -141,6 +166,11 @@
             <div><strong>Rejoins la kommu</strong><small>Konnecte-toi pour publier, réagir et commenter.</small></div>
             <button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button>
           </div>
+          <button class="web-social-feed-compose" type="button" data-web-compose>
+            <span class="web-social-feed-avatar"><img id="webSocialComposeAvatar" src="/assets/logos/kommu-icon.png" alt="" /><img id="webSocialComposeFrame" alt="" hidden /></span>
+            <span><strong>Quoi de neuf dans la kommu ?</strong><small>Texte, photo, vidéo, sondage ou emote</small></span>
+            <b>Publier</b>
+          </button>
           <div class="app-feed" id="appFeed"></div>
         </section>
 
@@ -411,6 +441,23 @@
           </section>
         </section>
       </main>
+
+      <aside class="web-social-right" aria-label="La kommu en direct">
+        <section class="web-social-live-panel">
+          <header><div><small>EN DIRECT</small><h2>La kommu</h2></div><button type="button" data-app-view="live">Tout voir</button></header>
+          <div class="web-social-live-count"><i aria-hidden="true"></i><strong id="webSocialOnlineCount">0 membre actif</strong></div>
+          <div class="web-social-live-members" id="webSocialLiveMembers"><p>Recherche des membres...</p></div>
+        </section>
+        <section class="web-social-activity-panel">
+          <header><div><small>MAINTENANT</small><h2>Ça bouge</h2></div></header>
+          <div id="webSocialActivity"><p>Chargement de l’activité...</p></div>
+        </section>
+        <section class="web-social-shortcuts" aria-label="Raccourcis">
+          <button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><strong>Une kafidée ?</strong><small>Propose-la à la kommu</small></button>
+          <button type="button" data-app-view="members"><span aria-hidden="true">◎</span><strong>Toute la kommu</strong><small>Découvre les profils</small></button>
+        </section>
+        <footer><span>IMMIGRÉ PRODUCTION</span><small>Social · Musique · Jeux</small></footer>
+      </aside>
 
       <nav class="app-bottom-nav" aria-label="Navigation de l'application">
         <button class="is-active" type="button" data-app-view="home"><span aria-hidden="true">⌂</span><small>Accueil</small></button>
@@ -685,8 +732,8 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=58" defer></script>
-    <script src="/social-hub.js?v=42" defer></script>
+    <script src="/social-app.js?v=59" defer></script>
+    <script src="/social-hub.js?v=43" defer></script>
     <script src="/social-community-suite.js?v=13" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=29" defer></script>
