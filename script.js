@@ -353,6 +353,13 @@ const socialNotificationsClose = document.querySelector("#socialNotificationsClo
 const socialSidebarNotifications = document.querySelector("#socialSidebarNotifications");
 const socialSidebarBadge = document.querySelector("#socialSidebarBadge");
 const socialSidebarCompose = document.querySelector("#socialSidebarCompose");
+const socialSidebarAccountAvatar = document.querySelector("#socialSidebarAccountAvatar");
+const socialSidebarAccountName = document.querySelector("#socialSidebarAccountName");
+const socialSidebarAccountHandle = document.querySelector("#socialSidebarAccountHandle");
+const socialComposerAvatar = document.querySelector("#socialComposerAvatar");
+const socialActiveMemberCount = document.querySelector("#socialActiveMemberCount");
+const socialRecentMembers = document.querySelector("#socialRecentMembers");
+const socialTrendingList = document.querySelector("#socialTrendingList");
 const socialThemeToggle = document.querySelector("#socialThemeToggle");
 const socialNotificationToast = document.querySelector("#socialNotificationToast");
 const socialNotificationToastOpen = document.querySelector("#socialNotificationToastOpen");
@@ -2536,6 +2543,54 @@ function renderSocialFeed() {
   socialFeed.innerHTML = visiblePosts.length
     ? visiblePosts.map(socialPostMarkup).join("")
     : `<div class="social-empty-state"><strong>${socialFavoritesOnly ? "Aucun favori pour le moment." : query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${socialFavoritesOnly ? "Ajoute des posts à tes favoris pour les retrouver ici." : query ? "Essaie un autre pseudo ou mot-clé." : "Publie le premier message du fil."}</span></div>`;
+  renderSocialDiscovery();
+}
+
+function renderSocialDiscovery() {
+  const authors = [];
+  const seenAuthors = new Set();
+  const hashtags = new Map();
+  socialPosts.forEach((post) => {
+    const source = post.isRepost ? post.original : post;
+    if (!source) return;
+    const authorKey = String(source.authorId || source.author || "").toLocaleLowerCase();
+    if (authorKey && !seenAuthors.has(authorKey)) {
+      seenAuthors.add(authorKey);
+      authors.push(source);
+    }
+    const text = String(source.body || "");
+    (text.match(/#[\p{L}\p{N}_-]+/gu) || []).forEach((tag) => {
+      const key = tag.toLocaleLowerCase();
+      hashtags.set(key, { label: tag, count: (hashtags.get(key)?.count || 0) + 1 });
+    });
+  });
+
+  if (socialActiveMemberCount) {
+    const count = Math.min(authors.length, 9);
+    socialActiveMemberCount.textContent = `${count} actif${count > 1 ? "s" : ""}`;
+  }
+  if (socialRecentMembers) {
+    socialRecentMembers.innerHTML = authors.length
+      ? authors.slice(0, 5).map((author) => `
+        <button class="social-member-row" type="button" data-community-profile-id="${escapeHtml(author.authorId)}" data-community-profile-username="${escapeHtml(author.author)}">
+          <img src="${socialAuthorAvatar(author.avatarUrl)}" alt="" loading="lazy" />
+          <span><strong>${escapeHtml(author.displayName || author.author)}</strong><small>@${escapeHtml(author.author)}</small></span>
+          <i aria-hidden="true"></i>
+        </button>
+      `).join("")
+      : `<p>La kommu est calme pour le moment.</p>`;
+  }
+  if (socialTrendingList) {
+    const trends = [...hashtags.values()].sort((a, b) => b.count - a.count).slice(0, 4);
+    socialTrendingList.innerHTML = trends.length
+      ? trends.map((trend, index) => `
+        <button class="social-trend-row" type="button" data-social-trend="${escapeHtml(trend.label)}">
+          <span><small>0${index + 1}</small><strong>${escapeHtml(trend.label)}</strong></span>
+          <b>${trend.count} post${trend.count > 1 ? "s" : ""}</b>
+        </button>
+      `).join("")
+      : `<p>Les prochains sujets naîtront ici.</p>`;
+  }
 }
 
 function replaceSocialPostInDom(postId, posts, action = "", commentId = "") {
@@ -3691,6 +3746,11 @@ function updateActivityConsentSettings() {
     communityActivityToggle.textContent = "Choisir";
     return;
   }
+  const socialAvatar = communityUser?.avatarUrl || communityDefaultCover;
+  if (socialSidebarAccountAvatar) socialSidebarAccountAvatar.src = socialAvatar;
+  if (socialComposerAvatar) socialComposerAvatar.src = socialAvatar;
+  if (socialSidebarAccountName) socialSidebarAccountName.textContent = communityUser?.displayName || communityUser?.username || "Ton profil";
+  if (socialSidebarAccountHandle) socialSidebarAccountHandle.textContent = communityUser ? `@${communityUser.username}` : "Se konnecter";
   communityActivityToggle.textContent = communityUser.activityConsent ? "Activité visible" : "Activité masquée";
   communityActivityToggle.classList.toggle("is-active", Boolean(communityUser.activityConsent));
 }
@@ -6351,6 +6411,14 @@ socialSearchInput?.addEventListener("input", () => {
   socialSearchTerm = socialSearchInput.value;
   renderSocialFeed();
 });
+socialTrendingList?.addEventListener("click", (event) => {
+  const trend = event.target.closest("[data-social-trend]");
+  if (!trend || !socialSearchInput) return;
+  socialSearchTerm = trend.dataset.socialTrend || "";
+  socialSearchInput.value = socialSearchTerm;
+  renderSocialFeed();
+  document.querySelector(".social-feed-heading")?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 socialFavoritesToggle?.addEventListener("click", () => {
   socialFavoritesOnly = !socialFavoritesOnly;
   socialFavoritesToggle.setAttribute("aria-pressed", String(socialFavoritesOnly));
@@ -7410,11 +7478,11 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || sessionStorage.getItem("immigre-site-worker-v6-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v6-reloaded", "1");
+      if (!hadController || sessionStorage.getItem("immigre-site-worker-v7-reloaded") === "1") return;
+      sessionStorage.setItem("immigre-site-worker-v7-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=6", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=7", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://w.soundcloud.com" />
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -296,15 +296,21 @@
             <aside class="social-sidebar" aria-label="Navigation Social">
               <button class="social-sidebar-brand" type="button" data-page="home" aria-label="Retour à l'accueil">
                 <img src="assets/logos/immigre-production-logo.png" alt="" />
-                <span class="social-sidebar-brand-copy"><strong>Immigré</strong><small>Social</small></span>
+                <span class="social-sidebar-brand-copy"><strong>Immigré Social</strong><small>La kommu, en vrai</small></span>
               </button>
+              <span class="social-sidebar-section-label">Principal</span>
               <nav class="social-sidebar-nav">
                 <button type="button" data-page="home"><span class="social-nav-glyph" aria-hidden="true">⌂</span><strong>Accueil</strong></button>
-                <button type="button" class="is-current" data-page="social"><span class="social-nav-glyph social-nav-feed" aria-hidden="true"></span><strong>Fil social</strong></button>
+                <button type="button" class="is-current" data-page="social"><span class="social-nav-glyph social-nav-feed" aria-hidden="true"></span><strong>La kommu</strong></button>
                 <button type="button" id="socialSidebarNotifications"><span class="social-sidebar-bell" aria-hidden="true"></span><strong>Notifications</strong><b id="socialSidebarBadge" hidden>0</b></button>
                 <button type="button" data-community-view-own-profile><span class="social-nav-glyph social-nav-profile" aria-hidden="true"></span><strong>Profil</strong></button>
               </nav>
               <button class="social-sidebar-post" type="button" id="socialSidebarCompose"><span aria-hidden="true">＋</span><strong>Publier</strong></button>
+              <button class="social-sidebar-account" type="button" data-community-view-own-profile aria-label="Ouvrir mon profil">
+                <img id="socialSidebarAccountAvatar" src="assets/logos/immigre-production-logo.png" alt="" />
+                <span><strong id="socialSidebarAccountName">Ton profil</strong><small id="socialSidebarAccountHandle">Se konnecter</small></span>
+                <i aria-hidden="true">›</i>
+              </button>
             </aside>
 
             <div class="social-main-column">
@@ -312,8 +318,8 @@
             <div class="social-topbar-title">
               <span class="social-live-mark" aria-hidden="true"></span>
               <div>
-                <strong>Social</strong>
-                <span>Le fil d'Immigré Production</span>
+                <strong>La Kommu</strong>
+                <span>Tout Immigré Production, sans le bruit autour</span>
               </div>
             </div>
             <div class="social-topbar-actions">
@@ -361,9 +367,10 @@
             </div>
             <form class="social-composer" id="socialComposer">
               <div class="social-composer-heading">
+                <img class="social-composer-avatar" id="socialComposerAvatar" src="assets/logos/immigre-production-logo.png" alt="" />
                 <div>
-                  <p class="eyebrow">Nouveau post</p>
-                  <h2>Quoi de neuf&nbsp;?</h2>
+                  <p class="eyebrow">Ta kafouille</p>
+                  <h2>Quoi de neuf dans la kommu&nbsp;?</h2>
                 </div>
                 <span id="socialComposerCount">0 / 700</span>
               </div>
@@ -417,8 +424,8 @@
           <section class="social-feed-panel">
             <div class="social-feed-heading">
               <div>
-                <span class="social-feed-kicker">Fil public</span>
-                <h2>Pour toi</h2>
+                <span class="social-feed-kicker">En ce moment</span>
+                <h2>Les kafouilles récentes</h2>
               </div>
               <div class="social-feed-controls">
                 <label class="social-search-field">
@@ -433,16 +440,32 @@
             </div>
 
             <aside class="social-right-sidebar" aria-label="À découvrir">
-              <section class="social-side-card">
-                <h3>Explorer</h3>
-                <button type="button" data-page="music"><span>♫</span><strong>Les dernières sorties</strong><small>Le catalogue Immigré Production</small></button>
-                <button type="button" data-page="clips"><span>▣</span><strong>Les klips</strong><small>Les vidéos du collectif</small></button>
-                <button type="button" data-page="game"><span>✦</span><strong>Jeu</strong><small>Choisis ton expérience</small></button>
+              <section class="social-side-card social-live-card">
+                <header class="social-side-heading">
+                  <span><small>En direct</small><strong>Dans la kommu</strong></span>
+                  <b id="socialActiveMemberCount">0 actif</b>
+                </header>
+                <div class="social-member-list" id="socialRecentMembers">
+                  <p>Les membres arrivent...</p>
+                </div>
+              </section>
+              <section class="social-side-card social-trends-card">
+                <header class="social-side-heading">
+                  <span><small>Ça parle de</small><strong>Tendances</strong></span>
+                </header>
+                <div class="social-trends-list" id="socialTrendingList">
+                  <p>Les sujets du moment arrivent...</p>
+                </div>
+              </section>
+              <section class="social-side-card social-explore-card">
+                <h3>Continuer chez Immigré</h3>
+                <button type="button" data-page="music"><span>♫</span><strong>Musique</strong><small>Les dernières sorties du collectif</small></button>
+                <button type="button" data-page="game"><span>✦</span><strong>Immigré Games</strong><small>Kafpoints, blindtest et plus encore</small></button>
               </section>
               <section class="social-side-card social-side-note">
                 <span class="eyebrow">Immigré Social</span>
-                <p>Le coin vivant du collectif.</p>
-                <small>Publications, réactions, sondages et musique au même endroit.</small>
+                <p>La kommu, en vrai.</p>
+                <small>Publie, réagis, réponds et partage ce qui tourne dans tes oreilles.</small>
               </section>
             </aside>
           </div>
@@ -1377,7 +1400,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=11"></script>
+    <script src="script.js?v=12"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>
