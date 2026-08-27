@@ -375,6 +375,12 @@ const socialPollQuestion = document.querySelector("#socialPollQuestion");
 const socialPollOptions = document.querySelector("#socialPollOptions");
 const socialPollAddOption = document.querySelector("#socialPollAddOption");
 const socialMentionMenu = document.querySelector("#socialMentionMenu");
+const socialEmotePicker = document.querySelector("#socialEmotePicker");
+const socialEmoteSearch = document.querySelector("#socialEmoteSearch");
+const socialEmoteGrid = document.querySelector("#socialEmoteGrid");
+const socialComposerEmotePreview = document.querySelector("#socialComposerEmotePreview");
+const socialMediaLightbox = document.querySelector("#socialMediaLightbox");
+const socialMediaLightboxImage = document.querySelector("#socialMediaLightboxImage");
 const radioNow = document.querySelector("#radioNow");
 const radioRandomPlay = document.querySelector("#radioRandomPlay");
 const radioRandomPrev = document.querySelector("#radioRandomPrev");
@@ -541,6 +547,17 @@ let socialMentionProfileCard = null;
 let socialMentionProfileCache = new Map();
 let socialMentionProfileHideTimer = null;
 let socialMentionProfileRequestId = 0;
+let socialEmoteTarget = null;
+let socialEmoteCategory = "kafka";
+let socialEmoteSearchTerm = "";
+let socialEmotes = [];
+let socialEmotesLoaded = false;
+let socialEmoteMap = new Map();
+const socialEmoteCatalogs = [
+  { key: "kafka", label: "Emote Kafka", manifest: "/assets/emotes/kafkalino/manifest.json" },
+  { key: "elzen", label: "Elzen", manifest: "/assets/emotes/elzen_/manifest.json" },
+  { key: "luigi", label: "Luigi", manifest: "/assets/emotes/louisdegigi/manifest.json" },
+];
 let musicSurfaceRendered = false;
 let communityPlaylistPickerTrackId = "";
 let communityPlaylistEditorId = "";
@@ -2049,7 +2066,120 @@ function socialAuthorAvatar(avatarUrl) {
 
 function socialBodyMarkup(text) {
   const escaped = escapeHtml(text || "");
-  return escaped.replace(/(^|[\s])@([\p{L}\p{N}_.-]{3,24})/gu, (match, prefix, username) => `${prefix}<button class="social-mention-link" type="button" data-social-mention-profile="${escapeHtml(username)}">@${escapeHtml(username)}</button>`);
+  return escaped
+    .replace(/:([A-Za-z0-9_]{2,64}):/g, (match, code) => {
+      const emote = socialEmoteMap.get(code);
+      return emote
+        ? `<img class="social-inline-emote" src="${escapeHtml(emote.src)}" alt=":${escapeHtml(code)}:" title=":${escapeHtml(code)}:" loading="lazy" decoding="async" />`
+        : match;
+    })
+    .replace(/(^|[\s])@([\p{L}\p{N}_.-]{3,24})/gu, (match, prefix, username) => `${prefix}<button class="social-mention-link" type="button" data-social-mention-profile="${escapeHtml(username)}">@${escapeHtml(username)}</button>`)
+    .replace(/\n/g, "<br />");
+}
+
+async function loadSocialEmoteCatalogs() {
+  try {
+    const catalogs = await Promise.all(socialEmoteCatalogs.map(async (catalog) => {
+      const response = await fetch(catalog.manifest, { cache: "force-cache" });
+      if (!response.ok) throw new Error(`Catalogue ${catalog.label} indisponible.`);
+      const data = await response.json();
+      return (Array.isArray(data.emotes) ? data.emotes : []).map((emote) => ({
+        code: String(emote.code || "").trim(),
+        src: `/${String(emote.file || "").replace(/^\/+/, "")}`,
+        category: catalog.key,
+      })).filter((emote) => /^[A-Za-z0-9_]{2,64}$/.test(emote.code) && emote.src !== "/");
+    }));
+    socialEmotes = catalogs.flat();
+    socialEmoteMap = new Map(socialEmotes.map((emote) => [emote.code, emote]));
+    socialEmotesLoaded = true;
+    renderSocialEmotePicker();
+    renderSocialEmoteInputPreview(socialPostBody);
+    renderSocialFeed();
+  } catch (error) {
+    socialEmotesLoaded = false;
+    if (socialEmoteGrid) socialEmoteGrid.innerHTML = `<p>${escapeHtml(error.message || "Emotes indisponibles.")}</p>`;
+  }
+}
+
+function renderSocialEmotePicker() {
+  if (!socialEmoteGrid) return;
+  const query = socialEmoteSearchTerm.trim().toLocaleLowerCase("fr-FR");
+  const emotes = socialEmotes.filter((emote) => emote.category === socialEmoteCategory && (!query || emote.code.toLocaleLowerCase("fr-FR").includes(query)));
+  document.querySelectorAll("[data-social-emote-category]").forEach((button) => button.classList.toggle("is-active", button.dataset.socialEmoteCategory === socialEmoteCategory));
+  socialEmoteGrid.innerHTML = emotes.length
+    ? emotes.map((emote) => `<button type="button" class="social-emote-item" data-social-emote-code="${escapeHtml(emote.code)}" title=":${escapeHtml(emote.code)}:" aria-label="Ajouter ${escapeHtml(emote.code)}"><img src="${escapeHtml(emote.src)}" alt="" loading="lazy" decoding="async" /><small>${escapeHtml(emote.code)}</small></button>`).join("")
+    : `<p>${socialEmotesLoaded ? "Aucune emote trouvée." : "Chargement des emotes..."}</p>`;
+}
+
+function openSocialEmotePicker(target) {
+  if (!communityUser) {
+    openAccountAuth("login");
+    return;
+  }
+  socialEmoteTarget = target || socialPostBody;
+  socialEmoteSearchTerm = "";
+  if (socialEmoteSearch) socialEmoteSearch.value = "";
+  renderSocialEmotePicker();
+  if (socialEmotePicker) socialEmotePicker.hidden = false;
+  document.body.classList.add("social-emote-picker-open");
+  window.setTimeout(() => socialEmoteSearch?.focus({ preventScroll: true }), 60);
+}
+
+function closeSocialEmotePicker({ restoreFocus = true } = {}) {
+  if (socialEmotePicker) socialEmotePicker.hidden = true;
+  document.body.classList.remove("social-emote-picker-open");
+  if (restoreFocus && socialEmoteTarget?.isConnected) {
+    try { socialEmoteTarget.focus({ preventScroll: true }); } catch { socialEmoteTarget.focus(); }
+  }
+}
+
+function insertSocialEmote(code) {
+  const target = socialEmoteTarget;
+  const emote = socialEmoteMap.get(code);
+  if (!target?.isConnected || !emote) return;
+  const start = Number.isInteger(target.selectionStart) ? target.selectionStart : target.value.length;
+  const end = Number.isInteger(target.selectionEnd) ? target.selectionEnd : start;
+  const before = target.value.slice(0, start);
+  const after = target.value.slice(end);
+  const prefix = before && !/\s$/.test(before) ? " " : "";
+  const suffix = after && !/^\s/.test(after) ? " " : "";
+  const token = `${prefix}:${emote.code}:${suffix}`;
+  const nextValue = `${before}${token}${after}`;
+  if (target.maxLength > 0 && nextValue.length > target.maxLength) return;
+  target.value = nextValue;
+  const cursor = before.length + token.length;
+  target.setSelectionRange(cursor, cursor);
+  target.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function renderSocialEmoteInputPreview(target) {
+  if (!target?.matches?.("#socialPostBody, .social-comment-form input[name='body']")) return;
+  const preview = target === socialPostBody
+    ? socialComposerEmotePreview
+    : target.closest("form")?.querySelector("[data-social-emote-preview]");
+  if (!preview) return;
+  const emotes = [...String(target.value || "").matchAll(/:([A-Za-z0-9_]{2,64}):/g)]
+    .map((match) => socialEmoteMap.get(match[1]))
+    .filter(Boolean);
+  preview.hidden = !emotes.length;
+  preview.innerHTML = emotes.length
+    ? `<small>Aperçu</small>${emotes.map((emote) => `<img src="${escapeHtml(emote.src)}" alt=":${escapeHtml(emote.code)}:" title=":${escapeHtml(emote.code)}:" loading="lazy" decoding="async" />`).join("")}`
+    : "";
+}
+
+function openSocialMediaLightbox(url) {
+  if (!socialMediaLightbox || !socialMediaLightboxImage || !url) return;
+  socialMediaLightboxImage.src = compatibleCloudinaryImageUrl(url);
+  socialMediaLightbox.hidden = false;
+  document.body.classList.add("social-media-lightbox-open");
+  socialMediaLightbox.querySelector("[data-social-media-close]")?.focus({ preventScroll: true });
+}
+
+function closeSocialMediaLightbox() {
+  if (!socialMediaLightbox || !socialMediaLightboxImage) return;
+  socialMediaLightbox.hidden = true;
+  socialMediaLightboxImage.removeAttribute("src");
+  document.body.classList.remove("social-media-lightbox-open");
 }
 
 function socialYoutubeVideoId(rawUrl) {
@@ -2348,7 +2478,7 @@ function socialMediaMarkup(post) {
     if (item.type === "audio") {
       return `<audio src="${escapeHtml(source)}" controls preload="metadata"></audio>`;
     }
-    return `<img src="${escapeHtml(source)}" alt="Média publié par ${author}" loading="lazy" decoding="async" />`;
+    return `<img class="social-expandable-image" src="${escapeHtml(source)}" alt="Média publié par ${author}" loading="lazy" decoding="async" data-social-media-open="${escapeHtml(source)}" role="button" tabindex="0" title="Agrandir la photo" />`;
   }).join("");
   const galleryClass = items.length > 1 ? " social-post-gallery" : "";
   return `<div class="social-post-media${galleryClass}" data-media-count="${items.length}">${mediaMarkup}</div>`;
@@ -2360,7 +2490,7 @@ function socialCommentMediaMarkup(comment) {
     const poster = videoPosterUrl(comment.mediaUrl);
     return `<span class="social-comment-media is-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls playsinline preload="metadata"></video></span>`;
   }
-  return `<span class="social-comment-media"><img src="${escapeHtml(comment.mediaUrl)}" alt="Média de la réponse" loading="lazy" /></span>`;
+  return `<span class="social-comment-media"><img class="social-expandable-image" src="${escapeHtml(comment.mediaUrl)}" alt="Média de la réponse" loading="lazy" data-social-media-open="${escapeHtml(comment.mediaUrl)}" role="button" tabindex="0" title="Agrandir la photo" /></span>`;
 }
 
 function socialSharedTrackMarkup(trackId) {
@@ -2396,7 +2526,9 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
             <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
             ${communityUser ? `<form class="social-comment-form social-reply-form is-hidden" id="${escapeHtml(replyFormId)}" data-social-comment-form="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}">
               <input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." aria-label="Réponse" />
+              <button class="social-comment-emote-button" type="button" data-social-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button>
               <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
+              <span class="social-emote-input-preview" data-social-emote-preview hidden></span>
               <span class="social-comment-media-preview" hidden></span>
               <button class="icon-button" type="submit" aria-label="Publier la réponse" title="Publier">➜</button>
             </form>` : ""}
@@ -2479,7 +2611,9 @@ function socialPostMarkup(post) {
   const commentComposer = communityUser
     ? `<form class="social-comment-form" data-social-comment-form="${escapeHtml(sourceId)}" data-parent-comment-id="">
         <input name="body" maxlength="500" placeholder="Ajouter un commentaire..." aria-label="Commentaire" />
+        <button class="social-comment-emote-button" type="button" data-social-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button>
         <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
+        <span class="social-emote-input-preview" data-social-emote-preview hidden></span>
         <span class="social-comment-media-preview" hidden></span>
         <button class="icon-button" type="submit" aria-label="Publier le commentaire" title="Publier">➜</button>
       </form>`
@@ -2892,6 +3026,7 @@ function resetSocialComposer() {
   if (socialComposerCount) {
     socialComposerCount.textContent = "0 / 700";
   }
+  renderSocialEmoteInputPreview(socialPostBody);
   if (socialMediaPreview) {
     socialMediaPreview.innerHTML = "";
     socialMediaPreview.hidden = true;
@@ -3061,6 +3196,7 @@ async function submitSocialComment(form) {
     });
     socialPosts = Array.isArray(data.posts) ? data.posts : socialPosts;
     input.value = "";
+    renderSocialEmoteInputPreview(input);
     socialCommentMediaByForm.delete(form);
     replaceSocialPostInDom(form.dataset.socialCommentForm, socialPosts, "add-post-comment", form.dataset.parentCommentId || "");
   } catch (error) {
@@ -3082,7 +3218,7 @@ function renderSocialMediaPreview() {
       ? `<audio src="${url}" controls></audio>`
       : socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
         ? `<video src="${url}"${socialMediaAsset?.secureUrl && videoPosterUrl(socialMediaAsset.secureUrl) ? ` poster="${escapeHtml(videoPosterUrl(socialMediaAsset.secureUrl))}"` : ""} controls playsinline webkit-playsinline></video>`
-        : `<img src="${url}" alt="Aperçu du média" />`;
+        : `<img class="social-expandable-image" src="${url}" alt="Aperçu du média" data-social-media-open="${url}" role="button" tabindex="0" title="Agrandir la photo" />`;
   }
   socialMediaPreview.innerHTML = `${youtube}${media}`;
   socialMediaPreview.hidden = !youtube && !media;
@@ -6343,7 +6479,15 @@ socialPostBody?.addEventListener("input", () => {
   if (socialComposerCount) {
     socialComposerCount.textContent = `${socialPostBody.value.length} / 700`;
   }
+  renderSocialEmoteInputPreview(socialPostBody);
   scheduleSocialMentionSuggestions();
+});
+socialEmoteSearch?.addEventListener("input", () => {
+  socialEmoteSearchTerm = socialEmoteSearch.value;
+  renderSocialEmotePicker();
+});
+document.addEventListener("input", (event) => {
+  if (event.target.matches?.(".social-comment-form input[name='body']")) renderSocialEmoteInputPreview(event.target);
 });
 
 document.querySelectorAll("[data-private-game]").forEach((button) => {
@@ -6750,6 +6894,47 @@ document.addEventListener("pointerdown", (event) => {
 }, { capture: true, passive: true });
 
 document.addEventListener("click", (event) => {
+  const socialEmoteClose = event.target.closest("[data-social-emote-close]");
+  if (socialEmoteClose) {
+    closeSocialEmotePicker({ restoreFocus: !socialEmoteClose.classList.contains("social-emote-picker-backdrop") });
+    return;
+  }
+
+  const socialEmoteOpen = event.target.closest("[data-social-emote-open]");
+  if (socialEmoteOpen) {
+    const form = socialEmoteOpen.closest("form");
+    openSocialEmotePicker(form?.querySelector("textarea, input[name='body']") || socialPostBody);
+    return;
+  }
+
+  const socialEmoteCategoryButton = event.target.closest("[data-social-emote-category]");
+  if (socialEmoteCategoryButton) {
+    socialEmoteCategory = socialEmoteCategoryButton.dataset.socialEmoteCategory || "kafka";
+    socialEmoteSearchTerm = "";
+    if (socialEmoteSearch) socialEmoteSearch.value = "";
+    renderSocialEmotePicker();
+    return;
+  }
+
+  const socialEmoteButton = event.target.closest("[data-social-emote-code]");
+  if (socialEmoteButton) {
+    insertSocialEmote(socialEmoteButton.dataset.socialEmoteCode || "");
+    closeSocialEmotePicker();
+    return;
+  }
+
+  const socialMediaClose = event.target.closest("[data-social-media-close]");
+  if (socialMediaClose) {
+    closeSocialMediaLightbox();
+    return;
+  }
+
+  const socialMediaOpen = event.target.closest("[data-social-media-open]");
+  if (socialMediaOpen) {
+    openSocialMediaLightbox(socialMediaOpen.dataset.socialMediaOpen || "");
+    return;
+  }
+
   const removeSocialCommentMedia = event.target.closest("[data-remove-social-comment-media]");
   if (removeSocialCommentMedia) {
     const form = removeSocialCommentMedia.closest(".social-comment-form");
@@ -7197,6 +7382,21 @@ document.addEventListener("click", (event) => {
   }
 });
 
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && socialEmotePicker && !socialEmotePicker.hidden) {
+    closeSocialEmotePicker();
+    return;
+  }
+  if (event.key === "Escape" && socialMediaLightbox && !socialMediaLightbox.hidden) {
+    closeSocialMediaLightbox();
+    return;
+  }
+  if ((event.key === "Enter" || event.key === " ") && event.target.matches?.("[data-social-media-open]")) {
+    event.preventDefault();
+    openSocialMediaLightbox(event.target.dataset.socialMediaOpen || "");
+  }
+});
+
 document.addEventListener("pointerover", (event) => {
   const mention = event.target.closest?.("[data-social-mention-profile]");
   if (mention && !mention.contains(event.relatedTarget)) {
@@ -7583,6 +7783,7 @@ function showKafpointsBetaAnnouncement() {
   modal.querySelector("[data-release-kafpoints]").addEventListener("click", () => { close(); if (communityUser) document.querySelector("[data-kafpoints-balance]")?.click(); else { setPage("account"); openAccountAuth("login"); } });
 }
 
+void loadSocialEmoteCatalogs();
 syncPageFromLocation();
 setupMediaSession();
 window.addEventListener("keydown", handleMediaKeydown);

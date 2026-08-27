@@ -375,11 +375,13 @@
                 <span id="socialComposerCount">0 / 700</span>
               </div>
               <textarea id="socialPostBody" maxlength="700" rows="4" placeholder="Balance ton message..."></textarea>
+              <div class="social-emote-input-preview" id="socialComposerEmotePreview" hidden></div>
               <div class="social-mention-menu" id="socialMentionMenu" hidden role="listbox" aria-label="Membres à mentionner"></div>
               <div class="social-media-preview" id="socialMediaPreview" hidden></div>
               <div class="social-composer-footer">
                 <div class="social-compose-tools">
                   <button class="social-tool-button" type="button" id="socialMediaUpload" title="Ajouter une photo ou une vidéo">＋ Média</button>
+                  <button class="social-tool-button social-emote-open" type="button" data-social-emote-open title="Ajouter une emote">☺ Emotes</button>
                   <button class="social-tool-button" type="button" id="socialShareCurrent" title="Partager le titre en cours">♫ Titre actuel</button>
                   <button class="social-tool-button" type="button" id="socialPollToggle" title="Ajouter un sondage">▣ Sondage</button>
                   <button class="social-tool-button is-hidden" type="button" id="socialMediaRemove" title="Retirer le média">× Retirer</button>
@@ -1169,6 +1171,31 @@
 
     <div class="community-playlist-picker" id="communityPlaylistPicker" hidden></div>
 
+    <section class="social-emote-picker" id="socialEmotePicker" hidden role="dialog" aria-modal="true" aria-labelledby="socialEmotePickerTitle">
+      <button class="social-emote-picker-backdrop" type="button" data-social-emote-close aria-label="Fermer les emotes"></button>
+      <div class="social-emote-picker-panel">
+        <header>
+          <div><p class="eyebrow">Emotes de la kommu</p><h2 id="socialEmotePickerTitle">Choisis ton emote</h2></div>
+          <button class="icon-button" type="button" data-social-emote-close aria-label="Fermer">×</button>
+        </header>
+        <nav class="social-emote-tabs" aria-label="Catégories d'emotes">
+          <button type="button" data-social-emote-category="kafka" class="is-active">Emote Kafka</button>
+          <button type="button" data-social-emote-category="elzen">Elzen</button>
+          <button type="button" data-social-emote-category="luigi">Luigi</button>
+        </nav>
+        <label class="social-emote-search"><span aria-hidden="true">⌕</span><input id="socialEmoteSearch" type="search" autocomplete="off" placeholder="Rechercher une emote..." /></label>
+        <div class="social-emote-grid" id="socialEmoteGrid" aria-live="polite"><p>Chargement des emotes...</p></div>
+      </div>
+    </section>
+
+    <section class="social-media-lightbox" id="socialMediaLightbox" hidden role="dialog" aria-modal="true" aria-label="Photo agrandie">
+      <button class="social-media-lightbox-backdrop" type="button" data-social-media-close aria-label="Fermer la photo"></button>
+      <div class="social-media-lightbox-panel">
+        <button class="social-media-lightbox-close" type="button" data-social-media-close aria-label="Fermer" title="Fermer">×</button>
+        <img id="socialMediaLightboxImage" src="" alt="Photo agrandie" />
+      </div>
+    </section>
+
     <section class="daily-vote-modal" id="dailyVoteModal" hidden role="dialog" aria-modal="true" aria-labelledby="dailyVoteModalTitle">
       <div class="daily-vote-modal-backdrop"></div>
       <div class="daily-vote-dialog">
@@ -1400,7 +1427,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=13"></script>
+    <script src="script.js?v=14"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>
