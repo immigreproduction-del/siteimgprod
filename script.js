@@ -2478,7 +2478,7 @@ function socialMediaMarkup(post) {
     if (item.type === "audio") {
       return `<audio src="${escapeHtml(source)}" controls preload="metadata"></audio>`;
     }
-    return `<img class="social-expandable-image" src="${escapeHtml(source)}" alt="Média publié par ${author}" loading="lazy" decoding="async" data-social-media-open="${escapeHtml(source)}" role="button" tabindex="0" title="Agrandir la photo" />`;
+    return `<button class="social-media-open-button" type="button" data-social-media-open="${escapeHtml(source)}" aria-label="Agrandir la photo"><img class="social-expandable-image" src="${escapeHtml(source)}" alt="Média publié par ${author}" loading="lazy" decoding="async" /></button>`;
   }).join("");
   const galleryClass = items.length > 1 ? " social-post-gallery" : "";
   return `<div class="social-post-media${galleryClass}" data-media-count="${items.length}">${mediaMarkup}</div>`;
@@ -2490,7 +2490,7 @@ function socialCommentMediaMarkup(comment) {
     const poster = videoPosterUrl(comment.mediaUrl);
     return `<span class="social-comment-media is-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls playsinline preload="metadata"></video></span>`;
   }
-  return `<span class="social-comment-media"><img class="social-expandable-image" src="${escapeHtml(comment.mediaUrl)}" alt="Média de la réponse" loading="lazy" data-social-media-open="${escapeHtml(comment.mediaUrl)}" role="button" tabindex="0" title="Agrandir la photo" /></span>`;
+  return `<span class="social-comment-media"><button class="social-media-open-button" type="button" data-social-media-open="${escapeHtml(comment.mediaUrl)}" aria-label="Agrandir la photo"><img class="social-expandable-image" src="${escapeHtml(comment.mediaUrl)}" alt="Média de la réponse" loading="lazy" decoding="async" /></button></span>`;
 }
 
 function socialSharedTrackMarkup(trackId) {
@@ -3218,7 +3218,7 @@ function renderSocialMediaPreview() {
       ? `<audio src="${url}" controls></audio>`
       : socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
         ? `<video src="${url}"${socialMediaAsset?.secureUrl && videoPosterUrl(socialMediaAsset.secureUrl) ? ` poster="${escapeHtml(videoPosterUrl(socialMediaAsset.secureUrl))}"` : ""} controls playsinline webkit-playsinline></video>`
-        : `<img class="social-expandable-image" src="${url}" alt="Aperçu du média" data-social-media-open="${url}" role="button" tabindex="0" title="Agrandir la photo" />`;
+        : `<button class="social-media-open-button" type="button" data-social-media-open="${url}" aria-label="Agrandir la photo"><img class="social-expandable-image" src="${url}" alt="Aperçu du média" /></button>`;
   }
   socialMediaPreview.innerHTML = `${youtube}${media}`;
   socialMediaPreview.hidden = !youtube && !media;
@@ -6486,6 +6486,15 @@ socialEmoteSearch?.addEventListener("input", () => {
   socialEmoteSearchTerm = socialEmoteSearch.value;
   renderSocialEmotePicker();
 });
+function handleSocialMediaOpen(event) {
+  const mediaButton = event.target.closest?.("[data-social-media-open]");
+  if (!mediaButton) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openSocialMediaLightbox(mediaButton.dataset.socialMediaOpen || "");
+}
+socialFeed?.addEventListener("click", handleSocialMediaOpen, true);
+socialMediaPreview?.addEventListener("click", handleSocialMediaOpen, true);
 document.addEventListener("input", (event) => {
   if (event.target.matches?.(".social-comment-form input[name='body']")) renderSocialEmoteInputPreview(event.target);
 });

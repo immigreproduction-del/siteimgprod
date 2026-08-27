@@ -11384,6 +11384,43 @@ body[data-page="social"] .social-comment-form .social-emote-input-preview {
   width: 100%;
 }
 
+body[data-page="social"] .social-media-open-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: zoom-in;
+}
+
+body[data-page="social"] .social-post-gallery > .social-media-open-button {
+  overflow: hidden;
+}
+
+body[data-page="social"] .social-post-gallery > .social-media-open-button img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+
+body[data-page="social"] .social-comment-media > .social-media-open-button {
+  overflow: hidden;
+}
+
+body[data-page="social"] .social-media-preview .social-media-open-button {
+  height: auto;
+  overflow: hidden;
+}
+
+body[data-page="social"] .social-media-open-button:focus-visible {
+  outline: 3px solid var(--social-v2-orange, #ff6236);
+  outline-offset: -3px;
+}
+
 @media (max-width: 620px) {
   body[data-page="social"] .social-comment-form {
     grid-template-columns: minmax(0, 1fr) 38px 38px 38px;
