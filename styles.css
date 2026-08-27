@@ -11676,6 +11676,39 @@ body[data-page="social"] .social-empty-state {
   }
 }
 
+/* Keep the site header centered across every public page, including Social. */
+@media (min-width: 861px) {
+  .site-header {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: 74px;
+    gap: 0;
+    min-height: 74px;
+    padding: 0 28px;
+  }
+
+  .site-header > .brand {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .site-header > .main-nav {
+    position: static;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+
+  .site-header > .header-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
 /* Final responsive pass: keep the dense header readable without hiding navigation. */
 button,
 a,
