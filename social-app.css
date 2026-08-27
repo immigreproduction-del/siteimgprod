@@ -3567,3 +3567,141 @@ html.app-ios.app-browser .app-install-guide-card {
 .app-status-form{display:grid;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--app-border)}.app-status-form>div{display:flex;flex-wrap:wrap;gap:7px}.app-status-form button{border:1px solid var(--app-border);background:var(--app-panel);color:inherit;border-radius:999px;padding:8px 11px}.app-status-form button.is-active{border-color:var(--app-orange);color:var(--app-orange)}.app-status-form label{display:grid;grid-template-columns:1fr auto;gap:8px}.app-status-form input{min-width:0;border:1px solid var(--app-border);background:var(--app-bg);color:inherit;border-radius:8px;padding:10px}
 .app-profile-kafprogress{display:grid;gap:8px;margin-top:14px;padding-top:13px;border-top:1px solid var(--app-border)}.app-profile-kafprogress>span{display:flex;justify-content:space-between;gap:12px}.app-profile-kafprogress>span small{color:var(--app-muted)}.app-profile-kafprogress>i{height:6px;border-radius:99px;background:var(--app-border);overflow:hidden}.app-profile-kafprogress>i>i{display:block;height:100%;background:linear-gradient(90deg,#ffd32e,var(--app-orange));border-radius:inherit}.app-profile-kafprogress>div{display:flex;flex-wrap:wrap;gap:6px}.app-profile-kafprogress>div span{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid rgba(255,211,46,.24);border-radius:999px;font-size:.72rem}.app-profile-kafprogress>div i{font-style:normal;color:#ffd32e;font-weight:900}
 .app-profile-status{justify-self:start;padding:4px 8px;border:1px solid color-mix(in srgb,var(--app-orange) 36%,transparent);border-radius:999px;background:color-mix(in srgb,var(--app-orange) 10%,transparent);color:var(--app-orange);font-size:.7rem;font-weight:800}
+
+/* Profil mobile : hiérarchie plus lisible et commandes adaptées au tactile. */
+@media (max-width: 600px) {
+  html:is(.app-ios,.app-android) .app-profile-summary {
+    padding: 16px max(16px, env(safe-area-inset-right)) 18px max(16px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--app-surface) 72%, var(--app-bg));
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-identity {
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-avatar-wrap,
+  html:is(.app-ios,.app-android) .app-profile-frame-art {
+    width: 104px;
+    height: 104px;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-avatar {
+    inset: 9px;
+    width: 86px;
+    height: 86px;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-avatar-wrap > i {
+    right: 8px;
+    bottom: 8px;
+    width: 14px;
+    height: 14px;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-name {
+    gap: 4px;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-name > strong {
+    font-size: 1.22rem;
+    line-height: 1.15;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-name > small {
+    font-size: .78rem;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-name > em {
+    font-size: .68rem;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-actions {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    margin-top: 2px;
+    gap: 9px;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-edit-button {
+    width: 100%;
+    min-height: 42px;
+    justify-content: center;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: var(--app-surface-2);
+    font-size: .74rem;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-edit-button span {
+    font-size: .95rem;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    margin: 14px 0 0;
+    padding: 11px 13px;
+    border: 1px solid var(--app-line);
+    border-radius: 11px;
+    background: var(--app-bg);
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-metrics > span {
+    justify-content: center;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-metrics strong {
+    font-size: 1rem;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-kaflevel {
+    display: grid !important;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 1px 9px;
+    margin-top: 9px;
+    padding: 9px 10px;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-kaflevel img {
+    grid-row: 1 / 3;
+    width: 28px;
+    height: 28px;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-kaflevel b,
+  html:is(.app-ios,.app-android) .app-profile-kaflevel em {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-kafprogress {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--app-line);
+    border-radius: 11px;
+    background: var(--app-bg);
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-tabs {
+    position: sticky;
+    z-index: 8;
+    top: 0;
+    min-height: 50px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .16);
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-tabs button {
+    min-height: 50px;
+    font-size: .76rem;
+  }
+
+  html:is(.app-ios,.app-android) .app-profile-panel {
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+}

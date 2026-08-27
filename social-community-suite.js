@@ -39,6 +39,7 @@
       options: [],
       timer: null,
       countdownTimer: null,
+      revealTimer: null,
       countdownToken: 0,
       deadline: 0,
       pool: [],
@@ -532,6 +533,7 @@
 
   async function startBlindtest() {
     if (state.tracks.length < 4) return showToast("Les titres sont encore en préparation.", "error");
+    stopBlindtest(true);
     localStorage.setItem("immigre-kafblindtest-played", "1");
     // La demande part dans le geste utilisateur, sans retarder le premier audio.
     enterBlindtestImmersive();
@@ -650,9 +652,16 @@
           startBlindtestTimer();
         }
       } catch {
+        if (token !== state.blind.audioToken || !state.blind.active) return;
         showToast("Le navigateur a bloqué l'extrait. Relance la partie.", "error");
-        state.blind.active = false;
-        $("#hubBlindtestStart").hidden = false;
+        stopBlindtest(true);
+        $("#hubBlindtestGame")?.classList.remove("is-playing", "is-revealed", "is-correct", "is-wrong");
+        $("#hubBlindtestPrompt").textContent = "Extrait indisponible";
+        $("#hubBlindtestFeedback").textContent = "Relance la partie pour charger un nouvel extrait.";
+        $("#hubBlindtestOptions").innerHTML = "";
+        const start = $("#hubBlindtestStart");
+        start.hidden = false;
+        start.textContent = "Réessayer";
       }
     };
     audio.addEventListener("loadedmetadata", begin, { once: true });
@@ -695,11 +704,17 @@
       if (button.dataset.blindAnswer === state.blind.current.id) button.classList.add("is-answer");
       else if (button.dataset.blindAnswer === trackId) button.classList.add("is-wrong-answer");
     });
-    setTimeout(nextBlindtestRound, 1500);
+    clearTimeout(state.blind.revealTimer);
+    state.blind.revealTimer = setTimeout(() => {
+      state.blind.revealTimer = null;
+      nextBlindtestRound();
+    }, 1500);
   }
 
   async function finishBlindtest() {
     cancelAnimationFrame(state.blind.timer);
+    clearTimeout(state.blind.revealTimer);
+    state.blind.revealTimer = null;
     $("#hubBlindtestAudio").pause();
     state.blind.active = false;
     $("#hubBlindtestGame").classList.remove("is-playing");
@@ -726,8 +741,12 @@
   function stopBlindtest(reset = false) {
     cancelAnimationFrame(state.blind.timer);
     clearTimeout(state.blind.countdownTimer);
+    clearTimeout(state.blind.revealTimer);
+    state.blind.revealTimer = null;
     state.blind.countdownToken += 1;
     state.blind.audioToken += 1;
+    state.blind.roundStartedAt = 0;
+    state.blind.deadline = 0;
     $("#hubBlindtestAudio")?.pause();
     const countdown = $("#hubBlindtestCountdown");
     if (countdown) countdown.hidden = true;

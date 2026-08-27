@@ -7,7 +7,7 @@ function dailyKafmusicKey(trackId) {
   return `${kafDay()}:${String(trackId || "").trim().slice(0, 150)}`;
 }
 
-const KAFMILLION_GAINS = new Set([0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 1000]);
+const KAFMILLION_GAINS = new Set([0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 750, 1000]);
 
 export async function onRequestGet({ request, env }) {
   if (!env.IMMIGRE_DB) return json({ error: "Base communautaire indisponible." }, 503);
@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
     else if (body.action === "claim-daily-kafmusic") {
       const trackId = String(body.trackId || "").trim().slice(0, 180);
       const trackTitle = String(body.trackTitle || "").trim().replace(/\s+/g, " ").slice(0, 80);
-      if (!trackId || !trackTitle || body.completed !== true) return json({ error: "La Kafmusique doit être écoutée en entier." }, 400);
+      if (!trackId || !trackTitle || (body.halfway !== true && body.completed !== true)) return json({ error: "La Kafmusique doit être écoutée au moins jusqu'à la moitié." }, 400);
       result = await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "daily-kafmusic", referenceKey: dailyKafmusicKey(trackId), points: 20, label: `Kafmusique du jour : ${trackTitle}`, maxAwardsPerDay: 1 });
     }
     else if (body.action === "purchase-item") result = await purchaseKafItem(env.IMMIGRE_DB, user.id, String(body.itemId || ""));

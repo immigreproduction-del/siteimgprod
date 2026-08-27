@@ -3,7 +3,7 @@
 
   const PUBLIC_ENABLED = true;
   const PRIVATE_TESTERS = new Set(["luigi", "louisdegigi", "misty"]);
-  const GAIN_LADDER = [0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 1000];
+  const GAIN_LADDER = [0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 750, 1000];
   const SAFETY_GAINS = new Set([20, 200]);
   const MILESTONES = {
     20: { name: "KAFDÉBUTANT" },

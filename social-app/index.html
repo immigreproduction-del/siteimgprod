@@ -22,7 +22,7 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=38" />
+    <link rel="stylesheet" href="/social-app.css?v=39" />
     <link rel="stylesheet" href="/social-hub.css?v=33" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=13" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
@@ -62,7 +62,7 @@
             <span>
               <small>KAFMUSIQUE DU JOUR · +20 KP</small>
               <h2 id="hubDailyKafmusicTitle">La sélection du jour arrive...</h2>
-              <p id="hubDailyKafmusicStatus">Écoute le titre en entier pour gagner tes Kafpoints.</p>
+              <p id="hubDailyKafmusicStatus">Écoute au moins la moitié du titre pour gagner tes Kafpoints.</p>
             </span>
             <button type="button" id="hubDailyKafmusicPlay"><i aria-hidden="true">▶</i><b>Écouter</b></button>
           </section>
@@ -93,7 +93,7 @@
             <div class="hub-community-suite-grid">
               <button type="button" data-app-view="calendar"><span aria-hidden="true">17</span><strong>K kom Kalendar</strong><small>Dates et anniversaires</small></button>
               <button type="button" data-app-view="blindtest"><span aria-hidden="true">?</span><strong>Kafblindtest</strong><small>10 titres à reconnaître</small></button>
-              <button class="hub-community-game-locked" type="button" data-kqm-entry disabled aria-disabled="true"><span aria-hidden="true">K</span><strong>Qui veut gagner des Kafpoints</strong><small>Bientôt disponible</small></button>
+              <button type="button" data-kqm-entry data-app-view="kafmillion" aria-disabled="false"><span aria-hidden="true">K</span><strong>Qui veut gagner des Kafpoints</strong><small>Disponible maintenant</small></button>
               <button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button>
             </div>
           </section>
@@ -229,8 +229,8 @@
         </section>
 
         <section class="app-view hub-view kqm-view" id="hubKafmillionView" data-app-screen="kafmillion">
-          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Prochainement</p><h1>Qui veut gagner des Kafpoints ?</h1></div></div>
-          <section class="kqm-game is-locked" id="kqmGame" data-screen="menu" data-mood="neutral" data-tier="1" data-host-state="idle" aria-label="Qui veut gagner des Kafpoints">
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Disponible maintenant</p><h1>Qui veut gagner des Kafpoints ?</h1></div></div>
+          <section class="kqm-game" id="kqmGame" data-screen="menu" data-mood="neutral" data-tier="1" data-host-state="idle" aria-label="Qui veut gagner des Kafpoints">
             <div class="kqm-studio" aria-hidden="true"><div class="kqm-studio-backdrop"></div><div class="kqm-studio-audience"></div><div class="kqm-studio-rings"><i></i><i></i><i></i></div><div class="kqm-beam kqm-beam-a"></div><div class="kqm-beam kqm-beam-b"></div><div class="kqm-beam kqm-beam-c"></div><div class="kqm-stage-floor"></div><div class="kqm-vignette"></div></div>
             <header class="kqm-topbar"><div class="kqm-brand"><img src="/assets/games/kafmillion-logo.jpg" alt="" /><strong>QUI VEUT GAGNER<br />DES KAFPOINTS ?</strong></div><div class="kqm-top-counters"><div class="kqm-question-counter"><small>QUESTION</small><strong id="kqmQuestionCounter">0 / 15</strong></div><div class="kqm-reward-counter" title="Parties pouvant encore rapporter des Kafpoints"><small>PARTIES KP</small><strong id="kqmRewardCounter">3 / 3</strong></div></div><div class="kqm-top-actions"><button id="kqmSoundToggle" type="button" aria-label="Couper le son" aria-pressed="true" title="Couper le son"><span aria-hidden="true">◖)))</span></button><button id="kqmExit" type="button" aria-label="Quitter le jeu"><span aria-hidden="true">×</span></button></div></header>
             <section class="kqm-intro" id="kqmIntro" hidden aria-label="Générique du jeu">
@@ -452,7 +452,7 @@
         </div>
       </section>
 
-      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" data-app-view="live"><span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small></button><button type="button" data-app-view="calendar"><span>17</span><strong>K kom Kalendar</strong><small>Dates de la kommu</small></button><button type="button" data-app-view="blindtest"><span>?</span><strong>Kafblindtest</strong><small>Teste tes oreilles</small></button><button class="hub-more-standby" type="button" data-kqm-entry disabled aria-disabled="true"><span>K</span><strong>Qui veut gagner des Kafpoints</strong><small>Bientôt disponible</small></button><button type="button" data-app-view="ideas"><span>✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Kommu</strong><small>Les membres</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button></div></div></section>
+      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" data-app-view="live"><span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small></button><button type="button" data-app-view="calendar"><span>17</span><strong>K kom Kalendar</strong><small>Dates de la kommu</small></button><button type="button" data-app-view="blindtest"><span>?</span><strong>Kafblindtest</strong><small>Teste tes oreilles</small></button><button type="button" data-kqm-entry data-app-view="kafmillion" aria-disabled="false"><span>K</span><strong>Qui veut gagner des Kafpoints</strong><small>Disponible maintenant</small></button><button type="button" data-app-view="ideas"><span>✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Kommu</strong><small>Les membres</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button></div></div></section>
 
       <form class="app-sheet app-profile-edit" id="appProfileEditForm" hidden role="dialog" aria-modal="true" aria-labelledby="appProfileEditTitle">
         <div class="app-sheet-heading"><div><p class="app-kicker">Ton profil</p><h2 id="appProfileEditTitle">Modifier</h2></div><button class="app-icon-button" type="button" id="appProfileEditClose" aria-label="Fermer">×</button></div>
@@ -685,11 +685,11 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=57" defer></script>
-    <script src="/social-hub.js?v=41" defer></script>
-    <script src="/social-community-suite.js?v=12" defer></script>
+    <script src="/social-app.js?v=58" defer></script>
+    <script src="/social-hub.js?v=42" defer></script>
+    <script src="/social-community-suite.js?v=13" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
-    <script src="/kafmillion-game.js?v=28" defer></script>
+    <script src="/kafmillion-game.js?v=29" defer></script>
     <script src="/kafpoints-client.js?v=7" defer></script>
   </body>
 </html>

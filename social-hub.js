@@ -86,7 +86,7 @@
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activityRequest: null, liveUpdatedAt: "",
-    dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicChecking: false, dailyKafmusicTimer: null,
+    dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicTimer: null,
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
@@ -182,7 +182,7 @@
       button.querySelector("b").textContent = "Réécouter";
       button.querySelector("i").textContent = "✓";
     } else {
-      status.textContent = "Écoute le titre en entier, sans le passer, pour gagner 20 Kafpoints.";
+      status.textContent = "Écoute au moins la moitié du titre, sans avancer, pour gagner 20 Kafpoints.";
       button.classList.remove("is-complete");
       button.querySelector("b").textContent = "Écouter";
       button.querySelector("i").textContent = "▶";
@@ -212,17 +212,19 @@
     finally { state.dailyKafmusicChecking = false; renderDailyKafmusic(); }
   }
   async function claimDailyKafmusic(track) {
-    if (!track?.id || state.dailyKafmusicClaimed || track.id !== state.dailyKafTrack?.id) return;
+    if (!track?.id || state.dailyKafmusicClaimed || state.dailyKafmusicClaiming || track.id !== state.dailyKafTrack?.id) return;
+    state.dailyKafmusicClaiming = true;
     try {
-      const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: track.id, trackTitle: track.title, completed: true }) });
+      const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: track.id, trackTitle: track.title, halfway: true }) });
       if (response.status === 401) { showToast("Konnecte-toi pour gagner les 20 Kafpoints."); return; }
       if (!response.ok) return;
       const data = await response.json();
       state.dailyKafmusicClaimed = true;
       renderDailyKafmusic();
-      if (Number(data.result?.awarded || 0) > 0) showToast("Kafmusique terminée : +20 Kafpoints !");
+      if (Number(data.result?.awarded || 0) > 0) showToast("Kafmusique écoutée à moitié : +20 Kafpoints !");
       window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     } catch {}
+    finally { state.dailyKafmusicClaiming = false; }
   }
 
   function activityLabel(entry) {
@@ -766,7 +768,10 @@
     const current = Number(currentSeconds || 0); const duration = Number(durationSeconds || 0); const hasDuration = Number.isFinite(duration) && duration > 0;
     state.currentTime = Math.max(0, current);
     state.currentDuration = hasDuration ? duration : 0;
-    if (hasDuration && current >= duration / 2) recordHalfwayListen(state.currentTrack);
+    if (hasDuration && current >= duration / 2) {
+      recordHalfwayListen(state.currentTrack);
+      if (state.currentTrack?.id === state.dailyKafTrack?.id) void claimDailyKafmusic(state.currentTrack);
+    }
     const ratio = hasDuration ? clamp(current / duration, 0, 1) : 0;
     $("#hubPlayerSeek").value = Math.round(ratio * 1000); $("#hubPlayerSeek").style.setProperty("--hub-progress", `${ratio * 100}%`); $("#hubPlayerElapsed").textContent = formatTime(current); $("#hubPlayerDuration").textContent = hasDuration ? formatTime(duration) : "--:--"; $("#hubMiniProgress").style.width = `${ratio * 100}%`;
     if (navigator.mediaSession?.setPositionState && hasDuration && current <= duration) { try { navigator.mediaSession.setPositionState({ duration, playbackRate: 1, position: clamp(current, 0, duration) }); } catch {} }
