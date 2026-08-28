@@ -592,6 +592,7 @@ let globalPlayerAdvanceRequestId = null;
 let globalPlayerLastAdvanceAt = 0;
 let activeClipSlot = null;
 let clipObserver = null;
+let clipObserverFrame = null;
 let clipTitleTimer = null;
 let clipSoundEnabled = true;
 let clipVolume = 0.85;
@@ -7884,10 +7885,6 @@ function activateClip(slot) {
           if (sound) sound.textContent = "Son";
         });
       } else if (item.dataset.clipYoutubeId) {
-        item.scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-          block: "start",
-        });
         void ensureClipYouTubePlayer(item).then((player) => playYouTubeClip(item, player));
       }
       if (toggle) toggle.textContent = "Pause";
@@ -7905,7 +7902,7 @@ function activateClip(slot) {
       }
       window.clearTimeout(clipYouTubePlayers.get(item)?.autoplayTimer);
       youtube?.stopVideo?.();
-      if (Math.abs(itemIndex - activeIndex) > 1) {
+      if (itemIndex !== activeIndex) {
         releaseClipYouTubePlayer(item);
       }
       if (toggle) toggle.textContent = "Play";
@@ -7944,14 +7941,14 @@ function setupClipObserver() {
   }
 
   clipObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-
-      if (visible) {
-        activateClip(visible.target);
+    () => {
+      if (clipObserverFrame || !document.querySelector("#clipsPage.active")) {
+        return;
       }
+      clipObserverFrame = window.requestAnimationFrame(() => {
+        clipObserverFrame = null;
+        updateActiveClips();
+      });
     },
     {
       threshold: [0.55, 0.7],

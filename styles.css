@@ -3606,7 +3606,11 @@ body[data-page="obs-radio"] .cart-panel {
   background: rgba(5, 5, 5, 0.76);
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.38);
   transform: translateY(-50%);
-  backdrop-filter: blur(14px);
+}
+
+html.public-site-redesign body[data-page="clips"] .site-header {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .clip-deck-nav button {
@@ -3734,6 +3738,11 @@ body[data-page="obs-radio"] .cart-panel {
 
 .clip-slot-youtube-native .clip-player {
   opacity: 1;
+}
+
+.clip-slot-youtube-native:not(.active) {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 720px;
 }
 
 .clip-slot-light-video {
