@@ -590,6 +590,7 @@ let clipObserver = null;
 let clipTitleTimer = null;
 let clipSoundEnabled = true;
 let clipVolume = 0.85;
+const clipYouTubePlayers = new Map();
 let soundCloudVolume = 80;
 let currentRadioTrack = null;
 let radioPlaylist = [];
@@ -706,6 +707,151 @@ function applyClipVolume(video) {
 
   video.volume = clipVolume;
   video.muted = clipVolume === 0 || !clipSoundEnabled;
+}
+
+function clipYouTubePlayer(slot) {
+  return clipYouTubePlayers.get(slot)?.player || null;
+}
+
+function updateClipSoundControl(slot) {
+  const button = slot?.querySelector("[data-clip-sound]");
+  if (!button) return;
+  const video = slot.querySelector("video.clip-player");
+  const youtube = clipYouTubePlayer(slot);
+  const muted = youtube?.isMuted ? youtube.isMuted() : video ? video.muted : !clipSoundEnabled;
+  button.textContent = muted ? "Son" : "Muet";
+}
+
+function applyClipYouTubeVolume(slot) {
+  const player = clipYouTubePlayer(slot);
+  if (!player?.setVolume) return;
+  player.setVolume(Math.round(clipVolume * 100));
+  if (clipVolume === 0 || !clipSoundEnabled) player.mute();
+  else player.unMute();
+  updateClipSoundControl(slot);
+}
+
+function applyClipSlotVolume(slot) {
+  applyClipVolume(slot?.querySelector("video.clip-player"));
+  applyClipYouTubeVolume(slot);
+}
+
+function syncAllClipSoundControls() {
+  clipSlots.forEach(updateClipSoundControl);
+}
+
+function playYouTubeClip(slot, player) {
+  if (!slot?.classList.contains("active") || !player?.playVideo) return;
+  applyClipYouTubeVolume(slot);
+  player.playVideo();
+
+  const record = clipYouTubePlayers.get(slot);
+  window.clearTimeout(record?.autoplayTimer);
+  if (record) {
+    record.autoplayTimer = window.setTimeout(() => {
+      const YT = window.YT;
+      if (!slot.classList.contains("active") || !YT?.PlayerState || player.getPlayerState?.() === YT.PlayerState.PLAYING) return;
+      player.mute();
+      player.playVideo();
+      updateClipSoundControl(slot);
+    }, 900);
+  }
+}
+
+function ensureClipYouTubePlayer(slot) {
+  const existing = clipYouTubePlayers.get(slot);
+  if (existing) return existing.ready;
+
+  const target = slot?.querySelector("[data-clip-youtube-target]");
+  const videoId = String(slot?.dataset.clipYoutubeId || "").trim();
+  if (!target || !videoId) return Promise.resolve(null);
+
+  const shell = slot.querySelector(".clip-youtube-shell");
+  const record = { player: null, ready: null, autoplayTimer: null };
+  record.ready = loadYouTubeApi().then((YT) => new Promise((resolve) => {
+    record.player = new YT.Player(target, {
+      width: "100%",
+      height: "100%",
+      videoId,
+      host: "https://www.youtube-nocookie.com",
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+        disablekb: 1,
+        playsinline: 1,
+        rel: 0,
+        loop: 1,
+        playlist: videoId,
+        iv_load_policy: 3,
+        origin: window.location.origin,
+      },
+      events: {
+        onReady: (event) => {
+          shell?.classList.add("is-ready");
+          resolve(event.target);
+          applyClipYouTubeVolume(slot);
+          if (slot.classList.contains("active")) playYouTubeClip(slot, event.target);
+        },
+        onStateChange: (event) => {
+          const toggle = slot.querySelector("[data-clip-toggle]");
+          if (toggle) toggle.textContent = event.data === YT.PlayerState.PLAYING ? "Pause" : "Play";
+          if (event.data === YT.PlayerState.ENDED && slot.classList.contains("active")) {
+            event.target.seekTo(0, true);
+            event.target.playVideo();
+          }
+        },
+        onError: () => shell?.classList.add("is-ready", "is-error"),
+      },
+    });
+  })).catch(() => {
+    shell?.classList.add("is-ready", "is-error");
+    return null;
+  });
+  clipYouTubePlayers.set(slot, record);
+  return record.ready;
+}
+
+async function toggleClipPlayback(slot, button) {
+  const video = slot?.querySelector("video.clip-player");
+  if (video) {
+    if (video.paused) {
+      await video.play().catch(() => {});
+      button.textContent = "Pause";
+    } else {
+      video.pause();
+      button.textContent = "Play";
+    }
+    return;
+  }
+
+  const player = await ensureClipYouTubePlayer(slot);
+  if (!player || !window.YT?.PlayerState) return;
+  window.clearTimeout(clipYouTubePlayers.get(slot)?.autoplayTimer);
+  if (player.getPlayerState() === window.YT.PlayerState.PLAYING) player.pauseVideo();
+  else playYouTubeClip(slot, player);
+}
+
+async function toggleClipSound(slot) {
+  const video = slot?.querySelector("video.clip-player");
+  if (video) {
+    video.muted = !video.muted;
+    clipSoundEnabled = !video.muted;
+    syncAllClipSoundControls();
+    return;
+  }
+
+  const player = await ensureClipYouTubePlayer(slot);
+  if (!player?.isMuted) return;
+  if (player.isMuted()) {
+    player.setVolume(Math.round(clipVolume * 100));
+    player.unMute();
+    clipSoundEnabled = clipVolume > 0;
+  } else {
+    player.mute();
+    clipSoundEnabled = false;
+  }
+  clipSlots.forEach(applyClipSlotVolume);
+  syncAllClipSoundControls();
 }
 
 function setTheme(theme) {
@@ -7366,24 +7512,12 @@ document.addEventListener("click", (event) => {
 
   const toggleButton = event.target.closest("[data-clip-toggle]");
   if (toggleButton) {
-    const video = toggleButton.closest(".clip-slot")?.querySelector(".clip-player");
-    if (video?.paused) {
-      video.play().catch(() => {});
-      toggleButton.textContent = "Pause";
-    } else if (video) {
-      video.pause();
-      toggleButton.textContent = "Play";
-    }
+    void toggleClipPlayback(toggleButton.closest(".clip-slot"), toggleButton);
   }
 
   const soundButton = event.target.closest("[data-clip-sound]");
   if (soundButton) {
-    const video = soundButton.closest(".clip-slot")?.querySelector(".clip-player");
-    if (video) {
-      video.muted = !video.muted;
-      clipSoundEnabled = !video.muted;
-      soundButton.textContent = video.muted ? "Son" : "Muet";
-    }
+    void toggleClipSound(soundButton.closest(".clip-slot"));
   }
 
   if (event.target.closest("#gameStart")) {
@@ -7472,10 +7606,8 @@ document.addEventListener("input", (event) => {
     document.querySelectorAll("[data-clip-volume]").forEach((input) => {
       input.value = clipVolumeInput.value;
     });
-    document.querySelectorAll(".clip-player").forEach(applyClipVolume);
-    document.querySelectorAll("[data-clip-sound]").forEach((button) => {
-      button.textContent = clipSoundEnabled ? "Muet" : "Son";
-    });
+    clipSlots.forEach(applyClipSlotVolume);
+    syncAllClipSoundControls();
   }
 
   const soundCloudInput = event.target.closest("[data-soundcloud-volume]");
@@ -7615,11 +7747,14 @@ function showClipTitle(slot) {
 
 function stopAllClips() {
   clipSlots.forEach((slot) => {
-    const video = slot.querySelector(".clip-player");
+    const video = slot.querySelector("video.clip-player");
+    const youtube = clipYouTubePlayer(slot);
     slot.classList.remove("active", "show-copy");
     if (video) {
       unloadClipVideo(video);
     }
+    window.clearTimeout(clipYouTubePlayers.get(slot)?.autoplayTimer);
+    youtube?.stopVideo?.();
   });
   activeClipSlot = null;
 }
@@ -7630,23 +7765,26 @@ function activateClip(slot) {
   }
 
   clipSlots.forEach((item) => {
-    const video = item.querySelector(".clip-player");
+    const video = item.querySelector("video.clip-player");
+    const youtube = clipYouTubePlayer(item);
     const active = item === slot;
 
     if (active) {
       item.classList.add("active");
-      loadClipVideo(video);
       if (video) {
+        loadClipVideo(video);
         applyClipVolume(video);
         video.play().catch(() => {
           video.muted = true;
           video.play().catch(() => {});
           item.querySelector("[data-clip-sound]").textContent = "Son";
         });
+      } else if (item.dataset.clipYoutubeId) {
+        void ensureClipYouTubePlayer(item).then((player) => playYouTubeClip(item, player));
       }
       item.querySelector("[data-clip-toggle]").textContent = "Pause";
-      item.querySelector("[data-clip-sound]").textContent = clipSoundEnabled ? "Muet" : "Son";
       item.querySelector("[data-clip-volume]").value = Math.round(clipVolume * 100);
+      updateClipSoundControl(item);
     } else {
       item.classList.remove("active", "show-copy");
       if (video) {
@@ -7657,6 +7795,9 @@ function activateClip(slot) {
           video.currentTime = 0;
         }
       }
+      window.clearTimeout(clipYouTubePlayers.get(item)?.autoplayTimer);
+      youtube?.stopVideo?.();
+      item.querySelector("[data-clip-toggle]").textContent = "Play";
     }
   });
 

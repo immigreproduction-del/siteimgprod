@@ -25,7 +25,7 @@
         document.documentElement.classList.add("public-site-redesign");
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=14" />
+    <link rel="stylesheet" href="styles.css?v=15" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -746,8 +746,11 @@
               <div class="clip-copy"><p class="eyebrow">Clip 01</p><h2>OUGA x REVIVE V2</h2><span>Clip officiel</span></div>
               <div class="clip-controls" aria-label="Kontroles vidéo"><button class="clip-control" type="button" data-clip-toggle>Pause</button><button class="clip-control" type="button" data-clip-sound>Son</button><label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label></div>
             </article>
-            <article class="clip-slot" data-clip="3">
-              <video class="clip-player" playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4"></video>
+            <article class="clip-slot" data-clip="3" data-clip-youtube-id="xgcZTZjWse0">
+              <div class="clip-player clip-youtube-shell" aria-hidden="true">
+                <div class="clip-youtube-target" data-clip-youtube-target></div>
+              </div>
+              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=xgcZTZjWse0" target="_blank" rel="noreferrer">Voir sur YouTube</a>
               <div class="clip-copy">
                 <p class="eyebrow">Clip 03</p>
                 <h2>L'armée est en marche</h2>
@@ -1451,7 +1454,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=18"></script>
+    <script src="script.js?v=19"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>
