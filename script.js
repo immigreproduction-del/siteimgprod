@@ -753,14 +753,21 @@ function setClipYouTubeControlsMode(slot, enabled) {
   const active = Boolean(enabled);
   const button = slot.querySelector("[data-clip-youtube-controls]");
   const shell = slot.querySelector(".clip-youtube-shell");
+  const hint = slot.querySelector(".clip-youtube-hint");
+  const record = clipYouTubePlayers.get(slot);
   slot.classList.toggle("youtube-controls-open", active);
   button?.setAttribute("aria-pressed", String(active));
   if (button) {
-    button.textContent = active ? "×" : "Qualité YouTube";
-    button.setAttribute("aria-label", active ? "Fermer les réglages YouTube" : "Choisir la qualité YouTube");
-    button.title = active ? "Fermer les réglages YouTube" : "Choisir la qualité dans les réglages YouTube";
+    button.textContent = active ? "×" : "Qualité vidéo";
+    button.setAttribute("aria-label", active ? "Fermer les réglages YouTube" : "Activer les réglages de qualité YouTube");
+    button.title = active ? "Fermer les réglages YouTube" : "Activer les réglages de qualité YouTube";
   }
   shell?.setAttribute("aria-hidden", String(!active));
+  if (!active) {
+    window.clearTimeout(record?.hintTimer);
+    slot.classList.remove("show-youtube-hint");
+    hint?.setAttribute("aria-hidden", "true");
+  }
 }
 
 async function toggleClipYouTubeControls(slot) {
@@ -769,7 +776,18 @@ async function toggleClipYouTubeControls(slot) {
   const enabled = !slot.classList.contains("youtube-controls-open");
   setClipYouTubeControlsMode(slot, enabled);
   if (enabled) {
+    const record = clipYouTubePlayers.get(slot);
+    const hint = slot.querySelector(".clip-youtube-hint");
     slot.scrollIntoView({ behavior: "smooth", block: "start" });
+    slot.classList.add("show-youtube-hint");
+    hint?.setAttribute("aria-hidden", "false");
+    window.clearTimeout(record?.hintTimer);
+    if (record) {
+      record.hintTimer = window.setTimeout(() => {
+        slot.classList.remove("show-youtube-hint");
+        hint?.setAttribute("aria-hidden", "true");
+      }, 12000);
+    }
     player.playVideo?.();
     disableClipYouTubeCaptions(player);
   }
@@ -802,7 +820,7 @@ function ensureClipYouTubePlayer(slot) {
   if (!target || !videoId) return Promise.resolve(null);
 
   const shell = slot.querySelector(".clip-youtube-shell");
-  const record = { player: null, ready: null, autoplayTimer: null };
+  const record = { player: null, ready: null, autoplayTimer: null, hintTimer: null };
   record.ready = loadYouTubeApi().then((YT) => new Promise((resolve) => {
     record.player = new YT.Player(target, {
       width: "100%",

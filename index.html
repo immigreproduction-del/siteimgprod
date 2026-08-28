@@ -25,7 +25,7 @@
         document.documentElement.classList.add("public-site-redesign");
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=16" />
+    <link rel="stylesheet" href="styles.css?v=17" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -751,6 +751,10 @@
                 <div class="clip-youtube-target" data-clip-youtube-target></div>
               </div>
               <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=xgcZTZjWse0" target="_blank" rel="noreferrer">Voir sur YouTube</a>
+              <div class="clip-youtube-hint" role="status" aria-live="polite" aria-hidden="true">
+                <span class="clip-youtube-hint-icon" aria-hidden="true">⚙</span>
+                <span><strong>Réglages YouTube activés</strong>Clique sur la vidéo, puis sur la roue dentée pour choisir la qualité.</span>
+              </div>
               <div class="clip-copy">
                 <p class="eyebrow">Clip 03</p>
                 <h2>L'armée est en marche</h2>
@@ -759,7 +763,7 @@
               <div class="clip-controls" aria-label="Kontroles vidéo">
                 <button class="clip-control" type="button" data-clip-toggle>Pause</button>
                 <button class="clip-control" type="button" data-clip-sound>Son</button>
-                <button class="clip-control clip-quality-control" type="button" data-clip-youtube-controls aria-pressed="false" title="Choisir la qualité dans les réglages YouTube">Qualité YouTube</button>
+                <button class="clip-control clip-quality-control" type="button" data-clip-youtube-controls aria-pressed="false" title="Activer les réglages de qualité YouTube">Qualité vidéo</button>
                 <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
               </div>
             </article>
@@ -1455,7 +1459,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=20"></script>
+    <script src="script.js?v=21"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>
