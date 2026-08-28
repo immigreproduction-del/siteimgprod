@@ -407,6 +407,11 @@ const productGrid = document.querySelector("#productGrid");
 const cartCount = document.querySelector("#cartCount");
 const emptyCart = document.querySelector("#emptyCart");
 const clipSlots = document.querySelectorAll(".clip-slot");
+const clipSlotList = [...clipSlots];
+const clipPrevious = document.querySelector("#clipPrevious");
+const clipNext = document.querySelector("#clipNext");
+const clipDeckPosition = document.querySelector("#clipDeckPosition");
+const clipDeckTitle = document.querySelector("#clipDeckTitle");
 const themeToggle = document.querySelector("#themeToggle");
 const themeLabel = document.querySelector("#themeLabel");
 const nightModeToggle = document.querySelector("#nightModeToggle");
@@ -766,6 +771,28 @@ function playYouTubeClip(slot, player) {
   }
 }
 
+function releaseClipYouTubePlayer(slot) {
+  const record = clipYouTubePlayers.get(slot);
+  if (!record) return;
+
+  record.cancelled = true;
+  window.clearTimeout(record.autoplayTimer);
+  try {
+    record.player?.destroy?.();
+  } catch {
+    // A player still loading can already have removed its iframe.
+  }
+  clipYouTubePlayers.delete(slot);
+
+  const shell = slot.querySelector(".clip-youtube-shell");
+  if (!shell) return;
+  shell.classList.remove("is-ready", "is-error");
+  const target = document.createElement("div");
+  target.className = "clip-youtube-target";
+  target.dataset.clipYoutubeTarget = "";
+  shell.replaceChildren(target);
+}
+
 function ensureClipYouTubePlayer(slot) {
   const existing = clipYouTubePlayers.get(slot);
   if (existing) return existing.ready;
@@ -775,8 +802,10 @@ function ensureClipYouTubePlayer(slot) {
   if (!target || !videoId) return Promise.resolve(null);
 
   const shell = slot.querySelector(".clip-youtube-shell");
-  const record = { player: null, ready: null, autoplayTimer: null };
-  record.ready = loadYouTubeApi().then((YT) => new Promise((resolve) => {
+  const record = { player: null, ready: null, autoplayTimer: null, cancelled: false };
+  record.ready = loadYouTubeApi().then((YT) => {
+    if (record.cancelled) return null;
+    return new Promise((resolve) => {
     record.player = new YT.Player(target, {
       width: "100%",
       height: "100%",
@@ -798,6 +827,11 @@ function ensureClipYouTubePlayer(slot) {
       },
       events: {
         onReady: (event) => {
+          if (record.cancelled) {
+            event.target.destroy?.();
+            resolve(null);
+            return;
+          }
           shell?.classList.add("is-ready");
           resolve(event.target);
           disableClipYouTubeCaptions(event.target);
@@ -814,10 +848,14 @@ function ensureClipYouTubePlayer(slot) {
             event.target.playVideo();
           }
         },
-        onError: () => shell?.classList.add("is-ready", "is-error"),
+        onError: () => {
+          shell?.classList.add("is-ready", "is-error");
+          resolve(null);
+        },
       },
     });
-  })).catch(() => {
+    });
+  }).catch(() => {
     shell?.classList.add("is-ready", "is-error");
     return null;
   });
@@ -7534,6 +7572,16 @@ document.addEventListener("click", (event) => {
     void toggleClipSound(soundButton.closest(".clip-slot"));
   }
 
+  if (event.target.closest("#clipPrevious")) {
+    navigateClip(-1);
+    return;
+  }
+
+  if (event.target.closest("#clipNext")) {
+    navigateClip(1);
+    return;
+  }
+
   if (event.target.closest("#gameStart")) {
     startGame();
     return;
@@ -7570,6 +7618,17 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  const clipDirection = event.key === "ArrowUp" || event.key === "PageUp"
+    ? -1
+    : event.key === "ArrowDown" || event.key === "PageDown"
+      ? 1
+      : 0;
+  const editing = event.target.closest?.("input, textarea, select, button, [contenteditable='true']");
+  if (clipDirection && document.body.dataset.page === "clips" && !editing && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    event.preventDefault();
+    navigateClip(clipDirection);
+    return;
+  }
   if (event.key === "Escape" && socialEmotePicker && !socialEmotePicker.hidden) {
     closeSocialEmotePicker();
     return;
@@ -7759,16 +7818,43 @@ function showClipTitle(slot) {
   }, 1400);
 }
 
+function updateClipDeckNavigation(slot) {
+  const index = clipSlotList.indexOf(slot);
+  if (index < 0) return;
+  const title = slot.dataset.clipTitle || `Klip ${index + 1}`;
+  if (clipDeckPosition) clipDeckPosition.textContent = `${index + 1} / ${clipSlotList.length}`;
+  if (clipDeckTitle) clipDeckTitle.textContent = title;
+  if (clipPrevious) {
+    clipPrevious.disabled = index === 0;
+    clipPrevious.setAttribute("aria-label", index === 0 ? "Premier Klip" : `Klip précédent : ${clipSlotList[index - 1].dataset.clipTitle || index}`);
+  }
+  if (clipNext) {
+    clipNext.disabled = index === clipSlotList.length - 1;
+    clipNext.setAttribute("aria-label", index === clipSlotList.length - 1 ? "Dernier Klip" : `Klip suivant : ${clipSlotList[index + 1].dataset.clipTitle || index + 2}`);
+  }
+}
+
+function navigateClip(direction) {
+  if (document.body.dataset.page !== "clips") return;
+  const currentIndex = Math.max(0, clipSlotList.indexOf(activeClipSlot));
+  const nextIndex = Math.min(clipSlotList.length - 1, Math.max(0, currentIndex + direction));
+  const nextSlot = clipSlotList[nextIndex];
+  if (!nextSlot || nextSlot === activeClipSlot) return;
+  nextSlot.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    block: "start",
+  });
+  activateClip(nextSlot);
+}
+
 function stopAllClips() {
   clipSlots.forEach((slot) => {
     const video = slot.querySelector("video.clip-player");
-    const youtube = clipYouTubePlayer(slot);
     slot.classList.remove("active", "show-copy");
     if (video) {
       unloadClipVideo(video);
     }
-    window.clearTimeout(clipYouTubePlayers.get(slot)?.autoplayTimer);
-    youtube?.stopVideo?.();
+    releaseClipYouTubePlayer(slot);
   });
   activeClipSlot = null;
 }
@@ -7778,7 +7864,8 @@ function activateClip(slot) {
     return;
   }
 
-  clipSlots.forEach((item) => {
+  const activeIndex = clipSlotList.indexOf(slot);
+  clipSlots.forEach((item, itemIndex) => {
     const video = item.querySelector("video.clip-player");
     const youtube = clipYouTubePlayer(item);
     const toggle = item.querySelector("[data-clip-toggle]");
@@ -7793,7 +7880,8 @@ function activateClip(slot) {
         video.play().catch(() => {
           video.muted = true;
           video.play().catch(() => {});
-          item.querySelector("[data-clip-sound]").textContent = "Son";
+          const sound = item.querySelector("[data-clip-sound]");
+          if (sound) sound.textContent = "Son";
         });
       } else if (item.dataset.clipYoutubeId) {
         item.scrollIntoView({
@@ -7817,11 +7905,15 @@ function activateClip(slot) {
       }
       window.clearTimeout(clipYouTubePlayers.get(item)?.autoplayTimer);
       youtube?.stopVideo?.();
+      if (Math.abs(itemIndex - activeIndex) > 1) {
+        releaseClipYouTubePlayer(item);
+      }
       if (toggle) toggle.textContent = "Play";
     }
   });
 
   activeClipSlot = slot;
+  updateClipDeckNavigation(slot);
   showClipTitle(slot);
 }
 

@@ -775,9 +775,18 @@ html.public-site-redesign .page-view {
   animation: publicPageIn 280ms ease both;
 }
 
+html.public-site-redesign #clipsPage.active {
+  animation: clipPageIn 220ms ease both;
+}
+
 @keyframes publicPageIn {
   from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: none; }
+}
+
+@keyframes clipPageIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 html.public-site-redesign .page-shell {
@@ -3583,6 +3592,93 @@ body[data-page="obs-radio"] .cart-panel {
   margin-top: 0;
 }
 
+.clip-deck-nav {
+  position: fixed;
+  top: 50%;
+  right: 16px;
+  z-index: 24;
+  display: grid;
+  width: 54px;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(5, 5, 5, 0.76);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.38);
+  transform: translateY(-50%);
+  backdrop-filter: blur(14px);
+}
+
+.clip-deck-nav button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 1.1rem;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.clip-deck-nav button:hover,
+.clip-deck-nav button:focus-visible {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: #111;
+  transform: scale(1.04);
+}
+
+.clip-deck-nav button:disabled {
+  opacity: 0.28;
+  transform: none;
+}
+
+.clip-deck-status {
+  position: relative;
+  display: grid;
+  min-height: 38px;
+  place-items: center;
+  color: #fff;
+  text-align: center;
+}
+
+.clip-deck-status strong {
+  font-size: 0.72rem;
+  letter-spacing: 0;
+}
+
+.clip-deck-status small {
+  position: absolute;
+  top: 50%;
+  right: 56px;
+  width: max-content;
+  max-width: min(300px, 44vw);
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(5, 5, 5, 0.9);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  opacity: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translate(6px, -50%);
+  transition: opacity 160ms ease, transform 160ms ease;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.clip-deck-nav:hover .clip-deck-status small,
+.clip-deck-nav:focus-within .clip-deck-status small {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
 .clip-slot {
   position: relative;
   min-height: 100vh;
@@ -3637,6 +3733,18 @@ body[data-page="obs-radio"] .cart-panel {
 }
 
 .clip-slot-youtube-native .clip-player {
+  opacity: 1;
+}
+
+.clip-slot-light-video {
+  min-height: calc(100svh - 74px);
+  height: calc(100svh - 74px);
+  background: #000;
+}
+
+.clip-slot-light-video .clip-player {
+  object-fit: contain;
+  background: #000;
   opacity: 1;
 }
 
@@ -5492,8 +5600,6 @@ body[data-page="game"] .game-library {
 .profile-playlist-grid {
   margin-top: 18px;
 }
-
-.clip-slot[data-clip="1"] { order: -1; }
 
 .account-security-panel {
   display: grid;
@@ -8928,6 +9034,33 @@ body.activity-consent-open {
   .clip-slot-youtube-native {
     min-height: calc(100svh - 104px);
     height: calc(100svh - 104px);
+  }
+
+  .clip-slot-light-video {
+    min-height: calc(100svh - 104px);
+    height: calc(100svh - 104px);
+  }
+
+  .clip-deck-nav {
+    top: calc(104px + 10px);
+    right: 10px;
+    width: 48px;
+    padding: 4px;
+    transform: none;
+  }
+
+  .clip-deck-nav button {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+  }
+
+  .clip-deck-status {
+    min-height: 32px;
+  }
+
+  .clip-deck-status small {
+    display: none;
   }
 
   .clip-player {

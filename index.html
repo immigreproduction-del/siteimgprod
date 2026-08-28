@@ -25,7 +25,7 @@
         document.documentElement.classList.add("public-site-redesign");
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=18" />
+    <link rel="stylesheet" href="styles.css?v=20" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -727,32 +727,34 @@
               Klips, montages et vidéos d'Immigré Production.
             </p>
           </div>
+          <nav class="clip-deck-nav" aria-label="Navigation entre les Klips">
+            <button type="button" id="clipPrevious" aria-label="Klip précédent" title="Klip précédent">↑</button>
+            <span class="clip-deck-status">
+              <strong id="clipDeckPosition">1 / 7</strong>
+              <small id="clipDeckTitle">OUGA x REVIVE V2</small>
+            </span>
+            <button type="button" id="clipNext" aria-label="Klip suivant" title="Klip suivant">↓</button>
+          </nav>
           <div class="clip-scroll">
-            <article class="clip-slot" data-clip="2">
-              <video class="clip-player" playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1786465204/Immigr%C3%A9_Prod_-_No_Al_Marj_No_Party_Official_Lyric_Video__1_dcbti0.mp4"></video>
-              <div class="clip-copy">
-                <p class="eyebrow">Clip 02</p>
-                <h2>No Al Marj No Party (Official Lyrics)</h2>
-                <span>Official Lyrics Video</span>
+            <article class="clip-slot clip-slot-youtube-native active" data-clip="1" data-clip-title="OUGA x REVIVE V2" data-clip-youtube-id="W5Q9toPL_-4">
+              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : OUGA x REVIVE V2">
+                <div class="clip-youtube-target" data-clip-youtube-target></div>
               </div>
-              <div class="clip-controls" aria-label="Kontroles vidéo">
-                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
-                <button class="clip-control" type="button" data-clip-sound>Son</button>
-                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
+              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=W5Q9toPL_-4" target="_blank" rel="noreferrer">Voir sur YouTube</a>
+            </article>
+            <article class="clip-slot clip-slot-youtube-native" data-clip="2" data-clip-title="No Al Marj No Party" data-clip-youtube-id="3TWZNspQWkE">
+              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : No Al Marj No Party">
+                <div class="clip-youtube-target" data-clip-youtube-target></div>
               </div>
+              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=3TWZNspQWkE" target="_blank" rel="noreferrer">Voir sur YouTube</a>
             </article>
-            <article class="clip-slot active" data-clip="1">
-              <video class="clip-player" playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1786977116/OUGA_x_REVIVE_V2_CLIP_OFFICIEL__1_npmqux.mp4"></video>
-              <div class="clip-copy"><p class="eyebrow">Clip 01</p><h2>OUGA x REVIVE V2</h2><span>Clip officiel</span></div>
-              <div class="clip-controls" aria-label="Kontroles vidéo"><button class="clip-control" type="button" data-clip-toggle>Pause</button><button class="clip-control" type="button" data-clip-sound>Son</button><label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label></div>
-            </article>
-            <article class="clip-slot clip-slot-youtube-native" data-clip="3" data-clip-youtube-id="xgcZTZjWse0">
+            <article class="clip-slot clip-slot-youtube-native" data-clip="3" data-clip-title="L'armée est en marche" data-clip-youtube-id="xgcZTZjWse0">
               <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : L'armée est en marche">
                 <div class="clip-youtube-target" data-clip-youtube-target></div>
               </div>
               <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=xgcZTZjWse0" target="_blank" rel="noreferrer">Voir sur YouTube</a>
             </article>
-            <article class="clip-slot" data-clip="4">
+            <article class="clip-slot" data-clip="4" data-clip-title="Le médecin Sky James">
               <video class="clip-player" playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4"></video>
               <div class="clip-copy">
                 <p class="eyebrow">Clip 04</p>
@@ -765,44 +767,20 @@
                 <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
               </div>
             </article>
-            <article class="clip-slot" data-clip="5">
-              <video class="clip-player" playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4"></video>
-              <div class="clip-copy">
-                <p class="eyebrow">Clip 05</p>
-                <h2>Sup_NoNo Outrun</h2>
-                <span>Feat Kavinsky</span>
-              </div>
-              <div class="clip-controls" aria-label="Kontroles vidéo">
-                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
-                <button class="clip-control" type="button" data-clip-sound>Son</button>
-                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
-              </div>
+            <article class="clip-slot clip-slot-light-video" data-clip="5" data-clip-title="Sup_NoNo Outrun">
+              <video class="clip-player" controls playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4"></video>
             </article>
-            <article class="clip-slot" data-clip="6">
-              <video class="clip-player" playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4"></video>
-              <div class="clip-copy">
-                <p class="eyebrow">Clip 06</p>
-                <h2>Sky James en folie</h2>
-                <span>mr_skyfalltv</span>
+            <article class="clip-slot clip-slot-youtube-native" data-clip="6" data-clip-title="Sky James en folie" data-clip-youtube-id="anj2C_vqH_0">
+              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : Sky James en folie">
+                <div class="clip-youtube-target" data-clip-youtube-target></div>
               </div>
-              <div class="clip-controls" aria-label="Kontroles vidéo">
-                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
-                <button class="clip-control" type="button" data-clip-sound>Son</button>
-                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
-              </div>
+              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=anj2C_vqH_0" target="_blank" rel="noreferrer">Voir sur YouTube</a>
             </article>
-            <article class="clip-slot" data-clip="7">
-              <video class="clip-player" playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4"></video>
-              <div class="clip-copy">
-                <p class="eyebrow">Clip 07</p>
-                <h2>Une bière de pression</h2>
-                <span>Clip officiel</span>
+            <article class="clip-slot clip-slot-youtube-native" data-clip="7" data-clip-title="Une bière de pression" data-clip-youtube-id="0mDLuoDOMa4">
+              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : Une bière de pression">
+                <div class="clip-youtube-target" data-clip-youtube-target></div>
               </div>
-              <div class="clip-controls" aria-label="Kontroles vidéo">
-                <button class="clip-control" type="button" data-clip-toggle>Pause</button>
-                <button class="clip-control" type="button" data-clip-sound>Son</button>
-                <label class="clip-volume">Volume<input type="range" min="0" max="100" value="85" data-clip-volume /></label>
-              </div>
+              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=0mDLuoDOMa4" target="_blank" rel="noreferrer">Voir sur YouTube</a>
             </article>
           </div>
         </div>
@@ -1444,7 +1422,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=22"></script>
+    <script src="script.js?v=24"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>
