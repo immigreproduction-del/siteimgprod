@@ -42,6 +42,7 @@ body.app-push-welcome-open,
 body.app-daily-vote-open,
 body.app-intro-welcome-open,
 body.app-activity-consent-open,
+body.app-thanks-popup-open,
 body.app-media-lightbox-open,
 body.app-install-guide-open {
   overflow: hidden;
@@ -2149,6 +2150,59 @@ body.app-emote-picker-open { overflow: hidden; }
 .app-intro-welcome-card .app-button {
   width: 100%;
   margin-top: 8px;
+}
+
+.app-thanks-popup {
+  position: fixed;
+  z-index: 82;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  background: rgba(5, 6, 8, 0.9);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.app-thanks-popup-card {
+  width: min(100%, 520px);
+  padding: 24px 26px 22px;
+  border: 1px solid color-mix(in srgb, var(--app-pink) 45%, var(--app-line));
+  border-radius: 24px;
+  background: linear-gradient(145deg, #2b2028, #18181d 72%);
+  box-shadow: 0 25px 100px rgba(0, 0, 0, 0.62), 0 0 65px rgba(255, 92, 138, 0.12);
+  text-align: center;
+  animation: app-push-welcome-in 280ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.app-thanks-popup-image {
+  display: block;
+  width: min(100%, 310px);
+  max-height: min(32dvh, 260px);
+  margin: -6px auto 10px;
+  object-fit: contain;
+}
+
+.app-thanks-popup-card h2 {
+  margin: 8px auto 12px;
+  max-width: 22rem;
+  font-size: clamp(1.65rem, 5vw, 2.05rem);
+  line-height: 1.08;
+}
+
+.app-thanks-popup-card > p:not(.app-kicker) {
+  margin: 0 auto 20px;
+  max-width: 32rem;
+  color: var(--app-muted);
+  line-height: 1.55;
+}
+
+.app-thanks-popup-card .app-button {
+  width: 100%;
+}
+
+.app-thanks-popup-card .app-text-button {
+  margin-top: 12px;
 }
 
 .app-install-guide {

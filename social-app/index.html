@@ -22,7 +22,7 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=39" />
+    <link rel="stylesheet" href="/social-app.css?v=40" />
     <link rel="stylesheet" href="/social-hub.css?v=33" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=13" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
@@ -489,6 +489,17 @@
 
       <div class="app-sheet-backdrop" id="appSheetBackdrop" hidden></div>
 
+      <section class="app-thanks-popup" id="appThanksPopup" hidden role="dialog" aria-modal="true" aria-labelledby="appThanksPopupTitle">
+        <div class="app-thanks-popup-card">
+          <img class="app-thanks-popup-image" src="/assets/announcements/immigre-app-thanks.png" alt="" />
+          <p class="app-kicker">MERCI LA KOMMU</p>
+          <h2 id="appThanksPopupTitle">Merci de participer à l'aventure Immigré App.</h2>
+          <p>Vos idées, vos retours et vos messages font grandir l'application. Une idée à proposer ou un bug à signaler ? Passe directement par la boîte à Kafidées.</p>
+          <button class="app-button" type="button" id="appThanksIdeas">Ouvrir la boîte à Kafidées</button>
+          <button class="app-text-button" type="button" id="appThanksClose">Continuer</button>
+        </div>
+      </section>
+
       <section class="app-push-welcome" id="appPushWelcome" hidden role="dialog" aria-modal="true" aria-labelledby="appPushWelcomeTitle">
         <div class="app-push-welcome-card">
           <div class="app-push-welcome-icon" aria-hidden="true">&#128276;</div>
@@ -685,9 +696,9 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=59" defer></script>
+    <script src="/social-app.js?v=60" defer></script>
     <script src="/social-hub.js?v=42" defer></script>
-    <script src="/social-community-suite.js?v=13" defer></script>
+    <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>
     <script src="/kafpoints-client.js?v=7" defer></script>

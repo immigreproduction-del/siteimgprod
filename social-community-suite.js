@@ -227,7 +227,7 @@
   function maybePromptCalendarReminders() {
     const prompt = $("#hubCalendarPushPrompt");
     if (!prompt || !state.user || !state.calendarReminders || state.calendarReminders.asked) return;
-    const blockingPrompt = $("#appIntroWelcome:not([hidden]), #appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden])");
+    const blockingPrompt = $("#appIntroWelcome:not([hidden]), #appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden]), #appThanksPopup:not([hidden])");
     if (blockingPrompt) {
       clearTimeout(maybePromptCalendarReminders.timer);
       maybePromptCalendarReminders.timer = setTimeout(maybePromptCalendarReminders, 1200);

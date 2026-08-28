@@ -63,6 +63,7 @@
     emotes: [],
     emoteMap: new Map(),
     emotesLoaded: false,
+    thanksPromptTimer: null,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -697,6 +698,36 @@
     const welcome = $("#appPushWelcome");
     if (welcome) welcome.hidden = true;
     document.body.classList.remove("app-push-welcome-open");
+    maybeShowThanksPopup();
+  }
+
+  function thanksPromptStorageKey() {
+    const accountId = String(state.user?.id || state.user?.username || "").trim();
+    return accountId ? `immigre-app-kommu-thanks-v1:${accountId}` : "";
+  }
+
+  function maybeShowThanksPopup() {
+    clearTimeout(state.thanksPromptTimer);
+    const popup = $("#appThanksPopup");
+    const storageKey = thanksPromptStorageKey();
+    if (!popup || !storageKey || localStorage.getItem(storageKey) === "1" || !popup.hidden) return;
+
+    const blockingPrompt = $("#appIntroWelcome:not([hidden]), #appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden]), #appInstallGuide:not([hidden]), #hubCalendarPushPrompt:not([hidden])");
+    if (blockingPrompt) {
+      state.thanksPromptTimer = setTimeout(maybeShowThanksPopup, 700);
+      return;
+    }
+
+    localStorage.setItem(storageKey, "1");
+    popup.hidden = false;
+    document.body.classList.add("app-thanks-popup-open");
+  }
+
+  function dismissThanksPopup({ openIdeas = false } = {}) {
+    const popup = $("#appThanksPopup");
+    if (popup) popup.hidden = true;
+    document.body.classList.remove("app-thanks-popup-open");
+    if (openIdeas) setView("ideas");
   }
 
   function showIntroWelcome() {
@@ -711,6 +742,7 @@
     const welcome = $("#appIntroWelcome");
     if (welcome) welcome.hidden = true;
     document.body.classList.remove("app-intro-welcome-open");
+    maybeShowThanksPopup();
   }
 
   function showInstallGuide() {
@@ -1302,6 +1334,7 @@
     const modal = $("#appDailyVote");
     if (modal) modal.hidden = true;
     document.body.classList.remove("app-daily-vote-open");
+    maybeShowThanksPopup();
   }
 
   async function loadDailyVoteData() {
@@ -1317,6 +1350,8 @@
       if (!state.dailyVote.userChoice) openDailyVotePopup("prompt");
     } catch (error) {
       showToast(error.message, "error");
+    } finally {
+      maybeShowThanksPopup();
     }
   }
 
@@ -2408,6 +2443,8 @@
     $("#appPushWelcomeEnable").addEventListener("click", () => togglePushNotifications());
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
     $("#appIntroWelcomeConfirm").addEventListener("click", dismissIntroWelcome);
+    $("#appThanksClose").addEventListener("click", () => dismissThanksPopup());
+    $("#appThanksIdeas").addEventListener("click", () => dismissThanksPopup({ openIdeas: true }));
     $("#appActivityConsentAccept").addEventListener("click", () => submitActivityConsent(true));
     $("#appActivityConsentDecline").addEventListener("click", () => submitActivityConsent(false));
     $("#appInstallGuideClose").addEventListener("click", dismissInstallGuide);
