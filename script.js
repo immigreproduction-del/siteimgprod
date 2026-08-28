@@ -748,51 +748,6 @@ function disableClipYouTubeCaptions(player) {
   }
 }
 
-function setClipYouTubeControlsMode(slot, enabled) {
-  if (!slot?.dataset.clipYoutubeId) return;
-  const active = Boolean(enabled);
-  const button = slot.querySelector("[data-clip-youtube-controls]");
-  const shell = slot.querySelector(".clip-youtube-shell");
-  const hint = slot.querySelector(".clip-youtube-hint");
-  const record = clipYouTubePlayers.get(slot);
-  slot.classList.toggle("youtube-controls-open", active);
-  button?.setAttribute("aria-pressed", String(active));
-  if (button) {
-    button.textContent = active ? "×" : "Qualité vidéo";
-    button.setAttribute("aria-label", active ? "Fermer les réglages YouTube" : "Activer les réglages de qualité YouTube");
-    button.title = active ? "Fermer les réglages YouTube" : "Activer les réglages de qualité YouTube";
-  }
-  shell?.setAttribute("aria-hidden", String(!active));
-  if (!active) {
-    window.clearTimeout(record?.hintTimer);
-    slot.classList.remove("show-youtube-hint");
-    hint?.setAttribute("aria-hidden", "true");
-  }
-}
-
-async function toggleClipYouTubeControls(slot) {
-  const player = await ensureClipYouTubePlayer(slot);
-  if (!player) return;
-  const enabled = !slot.classList.contains("youtube-controls-open");
-  setClipYouTubeControlsMode(slot, enabled);
-  if (enabled) {
-    const record = clipYouTubePlayers.get(slot);
-    const hint = slot.querySelector(".clip-youtube-hint");
-    slot.scrollIntoView({ behavior: "smooth", block: "start" });
-    slot.classList.add("show-youtube-hint");
-    hint?.setAttribute("aria-hidden", "false");
-    window.clearTimeout(record?.hintTimer);
-    if (record) {
-      record.hintTimer = window.setTimeout(() => {
-        slot.classList.remove("show-youtube-hint");
-        hint?.setAttribute("aria-hidden", "true");
-      }, 12000);
-    }
-    player.playVideo?.();
-    disableClipYouTubeCaptions(player);
-  }
-}
-
 function playYouTubeClip(slot, player) {
   if (!slot?.classList.contains("active") || !player?.playVideo) return;
   applyClipYouTubeVolume(slot);
@@ -820,7 +775,7 @@ function ensureClipYouTubePlayer(slot) {
   if (!target || !videoId) return Promise.resolve(null);
 
   const shell = slot.querySelector(".clip-youtube-shell");
-  const record = { player: null, ready: null, autoplayTimer: null, hintTimer: null };
+  const record = { player: null, ready: null, autoplayTimer: null };
   record.ready = loadYouTubeApi().then((YT) => new Promise((resolve) => {
     record.player = new YT.Player(target, {
       width: "100%",
@@ -7579,11 +7534,6 @@ document.addEventListener("click", (event) => {
     void toggleClipSound(soundButton.closest(".clip-slot"));
   }
 
-  const youtubeControlsButton = event.target.closest("[data-clip-youtube-controls]");
-  if (youtubeControlsButton) {
-    void toggleClipYouTubeControls(youtubeControlsButton.closest(".clip-slot"));
-  }
-
   if (event.target.closest("#gameStart")) {
     startGame();
     return;
@@ -7814,7 +7764,6 @@ function stopAllClips() {
     const video = slot.querySelector("video.clip-player");
     const youtube = clipYouTubePlayer(slot);
     slot.classList.remove("active", "show-copy");
-    setClipYouTubeControlsMode(slot, false);
     if (video) {
       unloadClipVideo(video);
     }
@@ -7832,6 +7781,8 @@ function activateClip(slot) {
   clipSlots.forEach((item) => {
     const video = item.querySelector("video.clip-player");
     const youtube = clipYouTubePlayer(item);
+    const toggle = item.querySelector("[data-clip-toggle]");
+    const volume = item.querySelector("[data-clip-volume]");
     const active = item === slot;
 
     if (active) {
@@ -7845,14 +7796,17 @@ function activateClip(slot) {
           item.querySelector("[data-clip-sound]").textContent = "Son";
         });
       } else if (item.dataset.clipYoutubeId) {
+        item.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "start",
+        });
         void ensureClipYouTubePlayer(item).then((player) => playYouTubeClip(item, player));
       }
-      item.querySelector("[data-clip-toggle]").textContent = "Pause";
-      item.querySelector("[data-clip-volume]").value = Math.round(clipVolume * 100);
+      if (toggle) toggle.textContent = "Pause";
+      if (volume) volume.value = Math.round(clipVolume * 100);
       updateClipSoundControl(item);
     } else {
       item.classList.remove("active", "show-copy");
-      setClipYouTubeControlsMode(item, false);
       if (video) {
         if (isCompactClipViewport()) {
           unloadClipVideo(video);
@@ -7863,7 +7817,7 @@ function activateClip(slot) {
       }
       window.clearTimeout(clipYouTubePlayers.get(item)?.autoplayTimer);
       youtube?.stopVideo?.();
-      item.querySelector("[data-clip-toggle]").textContent = "Play";
+      if (toggle) toggle.textContent = "Play";
     }
   });
 
