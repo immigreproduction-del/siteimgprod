@@ -1311,6 +1311,9 @@
     }
     try {
       state.dailyVote = await api(null, "?view=daily-votes");
+      if (Number(state.dailyVote?.kafpointsAwarded || 0) > 0) {
+        window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+      }
       if (!state.dailyVote.userChoice) openDailyVotePopup("prompt");
     } catch (error) {
       showToast(error.message, "error");

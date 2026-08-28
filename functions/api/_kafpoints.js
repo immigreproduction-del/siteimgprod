@@ -231,7 +231,13 @@ export function kafDayStart(value = new Date()) {
   }
   return new Date(guess).toISOString();
 }
-export function kafWeekStart(value = new Date()) { const date = new Date(value); const day = date.getUTCDay() || 7; date.setUTCDate(date.getUTCDate() - day + 1); date.setUTCHours(0, 0, 0, 0); return date.toISOString(); }
+export function kafWeekStart(value = new Date()) {
+  const parisDay = kafDay(value);
+  const anchor = new Date(`${parisDay}T12:00:00.000Z`);
+  const daysSinceMonday = (anchor.getUTCDay() + 6) % 7;
+  anchor.setUTCDate(anchor.getUTCDate() - daysSinceMonday);
+  return kafDayStart(anchor);
+}
 
 function levelFor(total) {
   const current = [...KAF_LEVELS].reverse().find((entry) => total >= entry.min) || KAF_LEVELS[0];
@@ -321,7 +327,7 @@ async function leaderboard(db, since = "") {
 
 export async function kafpointsDashboard(db, userId) {
   await ensureKafpointsSchema(db);
-  const dayStart = `${kafDay()}T00:00:00.000Z`; const weekStart = kafWeekStart();
+  const dayStart = kafDayStart(); const weekStart = kafWeekStart();
   const previousWeekStart = kafWeekStart(new Date(Date.now() - 7 * 86400000));
   const [wallet, today, gains, purchases, counts, inventory, weekly, allLeaders, weekLeaders, dayLeaders, claimedRows, weekPoints, previousWeekPoints] = await Promise.all([
     totals(db, userId), db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first(),

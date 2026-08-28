@@ -499,7 +499,22 @@ async function ownedPlaylist(db, playlistId, userId) {
 }
 
 function dailyVoteDay() {
+  return kafDay();
+}
+
+function legacyDailyVoteDay() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+}
+
+async function normalizeDailyVoteDay(db, day) {
+  const legacyDay = legacyDailyVoteDay();
+  if (legacyDay === day) return;
+  await db.prepare("UPDATE OR IGNORE community_daily_votes SET vote_day = ? WHERE vote_day = ?")
+    .bind(day, legacyDay).run();
+  await db.prepare("UPDATE OR IGNORE community_kafpoints_ledger SET reference_key = ? WHERE action = 'daily-vote' AND reference_key = ?")
+    .bind(day, legacyDay).run().catch((error) => {
+      if (!/community_kafpoints_ledger|no such table/i.test(String(error?.message || error))) throw error;
+    });
 }
 
 async function dailyVoteSummary(db, day, viewerId = "") {
@@ -564,6 +579,31 @@ async function dailyVoteSummary(db, day, viewerId = "") {
       createdAt: vote.created_at,
     })),
   };
+}
+
+async function reconcileDailyVoteReward(db, userId, day) {
+  if (!userId) return { awarded: 0 };
+  const vote = await db.prepare("SELECT 1 AS voted FROM community_daily_votes WHERE vote_day = ? AND user_id = ?")
+    .bind(day, userId).first();
+  if (!vote) return { awarded: 0 };
+
+  const reward = await awardKafpoints(db, {
+    userId,
+    action: "daily-vote",
+    referenceKey: day,
+    points: 5,
+    label: "Vote du jour",
+    maxAwardsPerDay: 1,
+  });
+  const recorded = await db.prepare("SELECT 1 AS rewarded FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'daily-vote' AND reference_key = ?")
+    .bind(userId, day).first();
+  if (!recorded) throw new Error("Le vote est enregistré, mais la récompense Kafpoints n'a pas pu être validée.");
+  return reward;
+}
+
+async function dailyVotePayload(db, day, viewerId = "") {
+  const reward = await reconcileDailyVoteReward(db, viewerId, day);
+  return { ...(await dailyVoteSummary(db, day, viewerId)), kafpointsAwarded: Number(reward.awarded || 0) };
 }
 
 async function socialFeed(db, viewerId = "") {
@@ -1076,7 +1116,9 @@ export async function onRequestGet({ request, env }) {
 
   if (view === "daily-votes") {
     try {
-      return json(await dailyVoteSummary(env.IMMIGRE_DB, dailyVoteDay(), user?.id));
+      const day = dailyVoteDay();
+      await normalizeDailyVoteDay(env.IMMIGRE_DB, day);
+      return json(await dailyVotePayload(env.IMMIGRE_DB, day, user?.id));
     } catch (error) {
       if (/community_daily_votes|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le vote quotidien D1 n'est pas encore configuré.", setupRequired: true }, 503);
@@ -1938,24 +1980,24 @@ export async function onRequestPost({ request, env }) {
 
     const day = dailyVoteDay();
     try {
+      await normalizeDailyVoteDay(db, day);
       const existing = await db.prepare(
         "SELECT choice FROM community_daily_votes WHERE vote_day = ? AND user_id = ?"
       ).bind(day, user.id).first();
       if (existing) {
-        return json({ ...(await dailyVoteSummary(db, day, user.id)), alreadyVoted: true }, 409);
+        return json({ ...(await dailyVotePayload(db, day, user.id)), alreadyVoted: true }, 409);
       }
 
       await db.prepare(
         "INSERT INTO community_daily_votes (vote_day, user_id, choice, created_at) VALUES (?, ?, ?, ?)"
       ).bind(day, user.id, choice, new Date().toISOString()).run();
-      await awardKafpoints(db, { userId: user.id, action: "daily-vote", referenceKey: day, points: 5, label: "Vote du jour", maxAwardsPerDay: 1 }).catch(() => {});
-      return json(await dailyVoteSummary(db, day, user.id));
+      return json(await dailyVotePayload(db, day, user.id));
     } catch (error) {
       if (/community_daily_votes|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le vote quotidien D1 n'est pas encore configuré. Exécute community-daily-vote.sql.", setupRequired: true }, 503);
       }
       if (/unique|constraint/i.test(String(error?.message || error))) {
-        return json({ ...(await dailyVoteSummary(db, day, user.id)), alreadyVoted: true }, 409);
+        return json({ ...(await dailyVotePayload(db, day, user.id)), alreadyVoted: true }, 409);
       }
       throw error;
     }

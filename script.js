@@ -577,6 +577,7 @@ let globalPlayerReadyHandler = null;
 let pendingGlobalTrackRequest = null;
 let globalPlayerRequestId = 0;
 let globalPlayerIsPlaying = false;
+let globalPlayerHalfwayTrackId = "";
 let globalPlayerLoadTimer = null;
 let globalPlayerLoadToken = 0;
 let globalPlayerFallbackPlayback = false;
@@ -1074,6 +1075,7 @@ function renderWebDailyKafmusic() {
   if (title) title.textContent = track.title;
   if (account) account.textContent = track.account || "Immigré Production";
   if (status && !dailyKafmusicStarted) status.textContent = dailyKafmusicClaimed ? "Mission déjà validée aujourd'hui." : "Écoute le titre en entier pour valider les 20 Kafpoints.";
+  if (status && !dailyKafmusicStarted && !dailyKafmusicClaimed) status.textContent = "Ecoute au moins la moitie du titre pour valider les 20 Kafpoints.";
   if (button) {
     button.disabled = false;
     button.textContent = dailyKafmusicClaimed ? "Réécouter le titre" : dailyKafmusicStarted ? "Lecture en cours..." : "Écouter le titre";
@@ -1102,6 +1104,7 @@ async function claimWebDailyKafmusic() {
     dailyKafmusicClaimed = true;
     if (status) status.textContent = "Lecture terminée : +20 Kafpoints ajoutés à ton solde.";
     renderWebDailyKafmusic();
+    if (status) status.textContent = "Moitié du titre écoutée : +20 Kafpoints ajoutés à ton solde.";
     window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
   } catch {
     if (status) status.textContent = "La récompense n'a pas pu être validée. Réessaie après une nouvelle lecture.";
@@ -1663,6 +1666,10 @@ function setGlobalPlayerPlaying(isPlaying) {
 
 function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDurationSeconds) {
   globalPlayerDurationSeconds = Number(duration) || globalPlayerDurationSeconds;
+  if (activeTrack?.id && globalPlayerDurationSeconds > 0 && Number(position) >= globalPlayerDurationSeconds / 2 && globalPlayerHalfwayTrackId !== activeTrack.id) {
+    globalPlayerHalfwayTrackId = activeTrack.id;
+    recordTrackListen(activeTrack);
+  }
   if (globalPlayerProgress && globalPlayerDurationSeconds > 0) {
     globalPlayerProgress.value = String(Math.min(100, Math.max(0, (Number(position) / globalPlayerDurationSeconds) * 100)));
   }
@@ -1701,7 +1708,10 @@ function advanceGlobalTrack(widget, requestId = globalPlayerRequestId) {
   globalPlayerLastAdvanceAt = now;
 
   globalPlayerAdvanceRequestId = requestId;
-  recordTrackListen(activeTrack);
+  if (activeTrack?.id && globalPlayerHalfwayTrackId !== activeTrack.id) {
+    globalPlayerHalfwayTrackId = activeTrack.id;
+    recordTrackListen(activeTrack);
+  }
   updateGlobalPlayerProgress(globalPlayerDurationSeconds, globalPlayerDurationSeconds);
   if (globalPlayerRepeatEnabled) {
     widget.seekTo(0);
@@ -1799,6 +1809,7 @@ function showGlobalPlayer(track) {
 
   const sameTrack = activeTrack?.id === track.id;
   activeTrack = track;
+  if (!sameTrack) globalPlayerHalfwayTrackId = "";
   updateMediaSessionMetadata(track);
   globalPlayerArtwork.src = track.artwork;
   globalPlayerArtwork.alt = `Pochette ${track.title}`;
@@ -3554,6 +3565,9 @@ async function loadDailyVoteData() {
   try {
     const data = await communityApi(null, "?view=daily-votes");
     renderDailyVoteSummary(data);
+    if (Number(data?.kafpointsAwarded || 0) > 0) {
+      window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+    }
     if (communityUser && !data.userChoice) {
       openDailyVoteModal("prompt");
     }
@@ -6555,10 +6569,12 @@ webDailyKafmusicAudio?.addEventListener("timeupdate", () => {
   const progress = document.querySelector("#webDailyKafmusicProgress");
   const ratio = webDailyKafmusicAudio.duration > 0 ? webDailyKafmusicAudio.currentTime / webDailyKafmusicAudio.duration : 0;
   if (progress) progress.style.width = `${Math.min(100, Math.max(0, ratio * 100))}%`;
+  if (ratio >= 0.5) void claimWebDailyKafmusic();
 });
 webDailyKafmusicAudio?.addEventListener("ended", () => {
   dailyKafmusicStarted = false;
   const status = document.querySelector("#webDailyKafmusicStatus");
+  if (dailyKafmusicClaimed) return;
   if (status) status.textContent = "Lecture terminée, validation des 20 Kafpoints...";
   void claimWebDailyKafmusic();
 });
