@@ -740,6 +740,41 @@ function syncAllClipSoundControls() {
   clipSlots.forEach(updateClipSoundControl);
 }
 
+function disableClipYouTubeCaptions(player) {
+  try {
+    player?.unloadModule?.("captions");
+  } catch {
+    // YouTube may expose the captions module only after playback starts.
+  }
+}
+
+function setClipYouTubeControlsMode(slot, enabled) {
+  if (!slot?.dataset.clipYoutubeId) return;
+  const active = Boolean(enabled);
+  const button = slot.querySelector("[data-clip-youtube-controls]");
+  const shell = slot.querySelector(".clip-youtube-shell");
+  slot.classList.toggle("youtube-controls-open", active);
+  button?.setAttribute("aria-pressed", String(active));
+  if (button) {
+    button.textContent = active ? "×" : "Qualité YouTube";
+    button.setAttribute("aria-label", active ? "Fermer les réglages YouTube" : "Choisir la qualité YouTube");
+    button.title = active ? "Fermer les réglages YouTube" : "Choisir la qualité dans les réglages YouTube";
+  }
+  shell?.setAttribute("aria-hidden", String(!active));
+}
+
+async function toggleClipYouTubeControls(slot) {
+  const player = await ensureClipYouTubePlayer(slot);
+  if (!player) return;
+  const enabled = !slot.classList.contains("youtube-controls-open");
+  setClipYouTubeControlsMode(slot, enabled);
+  if (enabled) {
+    slot.scrollIntoView({ behavior: "smooth", block: "start" });
+    player.playVideo?.();
+    disableClipYouTubeCaptions(player);
+  }
+}
+
 function playYouTubeClip(slot, player) {
   if (!slot?.classList.contains("active") || !player?.playVideo) return;
   applyClipYouTubeVolume(slot);
@@ -776,23 +811,29 @@ function ensureClipYouTubePlayer(slot) {
       host: "https://www.youtube-nocookie.com",
       playerVars: {
         autoplay: 0,
-        controls: 0,
-        disablekb: 1,
+        controls: 1,
+        disablekb: 0,
         playsinline: 1,
         rel: 0,
         loop: 1,
         playlist: videoId,
         iv_load_policy: 3,
+        cc_load_policy: 0,
+        fs: 1,
+        hl: "fr",
         origin: window.location.origin,
       },
       events: {
         onReady: (event) => {
           shell?.classList.add("is-ready");
           resolve(event.target);
+          disableClipYouTubeCaptions(event.target);
           applyClipYouTubeVolume(slot);
           if (slot.classList.contains("active")) playYouTubeClip(slot, event.target);
         },
+        onApiChange: (event) => disableClipYouTubeCaptions(event.target),
         onStateChange: (event) => {
+          disableClipYouTubeCaptions(event.target);
           const toggle = slot.querySelector("[data-clip-toggle]");
           if (toggle) toggle.textContent = event.data === YT.PlayerState.PLAYING ? "Pause" : "Play";
           if (event.data === YT.PlayerState.ENDED && slot.classList.contains("active")) {
@@ -7520,6 +7561,11 @@ document.addEventListener("click", (event) => {
     void toggleClipSound(soundButton.closest(".clip-slot"));
   }
 
+  const youtubeControlsButton = event.target.closest("[data-clip-youtube-controls]");
+  if (youtubeControlsButton) {
+    void toggleClipYouTubeControls(youtubeControlsButton.closest(".clip-slot"));
+  }
+
   if (event.target.closest("#gameStart")) {
     startGame();
     return;
@@ -7750,6 +7796,7 @@ function stopAllClips() {
     const video = slot.querySelector("video.clip-player");
     const youtube = clipYouTubePlayer(slot);
     slot.classList.remove("active", "show-copy");
+    setClipYouTubeControlsMode(slot, false);
     if (video) {
       unloadClipVideo(video);
     }
@@ -7787,6 +7834,7 @@ function activateClip(slot) {
       updateClipSoundControl(item);
     } else {
       item.classList.remove("active", "show-copy");
+      setClipYouTubeControlsMode(item, false);
       if (video) {
         if (isCompactClipViewport()) {
           unloadClipVideo(video);

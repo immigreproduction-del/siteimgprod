@@ -3586,6 +3586,7 @@ body[data-page="obs-radio"] .cart-panel {
 .clip-slot {
   position: relative;
   min-height: 100vh;
+  scroll-margin-top: 74px;
   display: grid;
   place-items: center;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
@@ -3629,6 +3630,35 @@ body[data-page="obs-radio"] .cart-panel {
   border: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+.clip-slot.youtube-controls-open .clip-youtube-shell iframe {
+  pointer-events: auto;
+}
+
+.clip-slot.youtube-controls-open .clip-controls {
+  top: 18px;
+  right: 18px;
+  bottom: auto;
+  left: auto;
+  opacity: 1;
+}
+
+.clip-slot.youtube-controls-open .clip-controls > :not([data-clip-youtube-controls]) {
+  display: none;
+}
+
+.clip-quality-control[aria-pressed="true"] {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: var(--orange);
+  background: var(--orange);
+  color: #111;
+  font-size: 1.5rem;
+  line-height: 1;
+  box-shadow: 0 8px 26px rgba(255, 112, 29, 0.32);
 }
 
 .clip-youtube-shell::after {
@@ -8912,6 +8942,7 @@ body.activity-consent-open {
 
   .clip-slot {
     min-height: 100svh;
+    scroll-margin-top: 104px;
     background: #000;
   }
 
@@ -8929,6 +8960,13 @@ body.activity-consent-open {
     min-width: 0;
     min-height: 0;
     transform: none;
+  }
+
+  .clip-slot.youtube-controls-open .clip-controls {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    left: auto;
   }
 
   .clip-slot h2 {
