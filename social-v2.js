@@ -44,17 +44,22 @@
   function renderMissions() {
     const homeItems = missionItems(false);
     const allItems = missionItems(true);
-    $("#hubV2Missions").innerHTML = missionMarkup(homeItems, "hub-preview-mission");
+    const homeCompleted = homeItems.filter((item) => item.done).length;
+    const homeMissions = $("#hubV2Missions");
+    const allMissionsButton = $(".hub-preview-all-missions");
+    homeMissions.classList.toggle("is-complete", homeCompleted === homeItems.length);
+    homeMissions.innerHTML = homeCompleted === homeItems.length
+      ? `<div class="hub-preview-missions-complete"><i aria-hidden="true">✓</i><span><strong>${homeCompleted}/${homeItems.length} · Tu as validé toutes tes missions du jour</strong><small>Reviens demain pour ton nouveau programme.</small></span></div>`
+      : missionMarkup(homeItems, "hub-preview-mission");
+    if (allMissionsButton) allMissionsButton.hidden = homeCompleted === homeItems.length;
     $("#hubAllMissions").innerHTML = missionMarkup(allItems, "hub-all-mission");
-    $("#hubV2MissionScore").textContent = `${homeItems.filter((item) => item.done).length} / ${homeItems.length}`;
+    $("#hubV2MissionScore").textContent = `${homeCompleted} / ${homeItems.length}`;
     $("#hubAllMissionScore").textContent = `${allItems.filter((item) => item.done).length} / ${allItems.length}`;
   }
 
   function renderWeek() {
     const recap = state.recap || {};
     $("#hubV2WeekGrid").innerHTML = [[recap.posts, "tweets publiés"], [recap.comments, "réponses envoyées"], [recap.listens, "titres écoutés"], [recap.games, "parties terminées"]]
-      .map(([value, label]) => `<article><strong>${formatNumber(value)}</strong><small>${label}</small></article>`).join("");
-    $("#hubV2GameStats").innerHTML = [[recap.games, "parties cette semaine"], [recap.bestKafmillion, "meilleur score QVGDK"], [recap.bestBlindtest, "meilleur Kafblindtest"], [state.user?.kafpoints?.level || 1, "niveau Kafpoints"]]
       .map(([value, label]) => `<article><strong>${formatNumber(value)}</strong><small>${label}</small></article>`).join("");
   }
 

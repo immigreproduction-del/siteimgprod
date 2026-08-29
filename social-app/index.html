@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=43" />
     <link rel="stylesheet" href="/social-hub.css?v=39" />
-    <link rel="stylesheet" href="/social-v2.css?v=2" />
+    <link rel="stylesheet" href="/social-v2.css?v=3" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
@@ -63,7 +63,7 @@
             </section>
             <button class="hub-preview-games" type="button" data-app-view="games">
               <img src="/assets/app-preview/immigre-games.webp" alt="Immigré Games" />
-              <span><small>TOUS LES JEUX AU MÊME ENDROIT</small><strong>Immigré Games</strong><em>Jouer, progresser et retrouver tes performances.</em></span><b>Découvrir <i aria-hidden="true">›</i></b>
+              <span><small>TOUS LES JEUX AU MÊME ENDROIT</small><strong>Immigré Games</strong></span><b>Découvrir <i aria-hidden="true">›</i></b>
             </button>
           </section>
           <div class="hub-home-hero">
@@ -183,21 +183,20 @@
 
         <section class="app-view hub-view hub-v2-games" id="hubV2GamesView" data-app-screen="games">
           <header class="hub-v2-games-hero">
-            <div><small>IMMIGRÉ GAMES</small><h1>À toi de jouer.</h1><p>Retrouve tes jeux, tes défis et tes performances au même endroit.</p></div>
+            <div><small>IMMIGRÉ GAMES</small><h1>Choisis ton jeu.</h1></div>
             <span aria-hidden="true">◆</span>
           </header>
           <section class="hub-v2-game-list" aria-label="Jeux disponibles">
-            <button class="is-kafmillion" type="button" data-kqm-entry data-app-view="kafmillion">
-              <img src="/assets/games/kafmillion-logo.jpg" alt="" /><span><small>15 QUESTIONS · 1 000 KP</small><strong>Qui veut gagner des Kafpoints ?</strong><em>Gravis la pyramide et protège tes paliers.</em></span><b>Jouer <i aria-hidden="true">›</i></b>
+            <button class="is-kafmillion" type="button" data-kqm-entry data-app-view="kafmillion" aria-label="Jouer à Qui veut gagner des Kafpoints">
+              <img src="/assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints" />
             </button>
-            <button class="is-blindtest" type="button" data-app-view="blindtest">
-              <span class="hub-v2-game-symbol" aria-hidden="true">♫</span><span><small>10 EXTRAITS</small><strong>Kafblindtest</strong><em>Reconnais les morceaux le plus vite possible.</em></span><b>Jouer <i aria-hidden="true">›</i></b>
+            <button class="is-blindtest" type="button" data-app-view="blindtest" aria-label="Jouer au Kafblindtest">
+              <img src="/assets/app-preview/kafblindtest-banner.webp" alt="Kafblindtest" />
             </button>
-            <button class="is-daily" id="hubV2GameDaily" type="button">
-              <img src="/assets/icons/kafmusique-du-jour.gif" alt="" /><span><small>MISSION QUOTIDIENNE</small><strong>La Kafmusique du jour</strong><em>Écoute la moitié du titre et gagne tes Kafpoints.</em></span><b>Écouter <i aria-hidden="true">›</i></b>
+            <button class="is-daily" id="hubV2GameDaily" type="button" aria-label="Écouter la Kafmusique du jour">
+              <img src="/assets/app-preview/kafmusique-du-jour-banner.webp" alt="Kafmusique du jour" />
             </button>
           </section>
-          <section class="hub-v2-game-stats" aria-labelledby="hubV2GameStatsTitle"><header><small>TON TABLEAU DE BORD</small><h2 id="hubV2GameStatsTitle">Performances de la semaine</h2></header><div id="hubV2GameStats"></div></section>
         </section>
 
         <section class="app-view hub-view" id="hubMusicView" data-app-screen="music">
@@ -789,7 +788,7 @@
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=63" defer></script>
     <script src="/social-hub.js?v=49" defer></script>
-    <script src="/social-v2.js?v=2" defer></script>
+    <script src="/social-v2.js?v=3" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>

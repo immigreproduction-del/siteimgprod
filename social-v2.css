@@ -75,7 +75,7 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
 
 .hub-preview-hero {
   position: relative;
-  min-height: 310px;
+  min-height: 280px;
   overflow: hidden;
   border-bottom: 1px solid rgba(255, 215, 102, 0.38);
   background: #08080c;
@@ -91,9 +91,9 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
 }
 
 .hub-preview-hero > img {
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
-  opacity: 0.88;
+  opacity: 0.94;
 }
 
 .hub-preview-hero-shade {
@@ -245,6 +245,39 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   gap: 8px;
 }
 
+.hub-preview-missions-complete {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 11px 13px;
+  border: 1px solid rgba(255, 215, 102, 0.34);
+  border-radius: 7px;
+  background: #11130f;
+}
+
+.hub-preview-missions-complete > i {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 215, 102, 0.14);
+  color: var(--preview-yellow);
+  font-style: normal;
+  font-weight: 950;
+  box-shadow: 0 0 18px rgba(255, 215, 102, 0.09);
+}
+
+.hub-preview-missions-complete > span {
+  display: grid;
+  gap: 4px;
+}
+
+.hub-preview-missions-complete strong { font-size: 0.83rem; }
+.hub-preview-missions-complete small { color: rgba(255, 255, 255, 0.56); font-size: 0.67rem; }
+
 .hub-preview-mission,
 .hub-all-mission {
   display: grid;
@@ -315,12 +348,12 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
 
 .hub-preview-games {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) auto;
+  grid-template-columns: 118px minmax(0, 1fr) auto;
   align-items: center;
   gap: 15px;
   overflow: hidden;
-  min-height: 122px;
-  padding: 0 18px 0 0;
+  min-height: 126px;
+  padding: 4px 18px 4px 4px;
   border: 1px solid rgba(255, 215, 102, 0.38);
   border-radius: 8px;
   background: #17140f;
@@ -329,11 +362,10 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   box-shadow: inset 0 0 28px rgba(255, 138, 36, 0.06);
 }
 
-.hub-preview-games > img { width: 104px; height: 122px; object-fit: cover; }
+.hub-preview-games > img { width: 118px; height: 118px; object-fit: contain; filter: drop-shadow(0 0 14px rgba(255, 215, 102, 0.2)); }
 .hub-preview-games > span { display: grid; gap: 4px; min-width: 0; }
 .hub-preview-games small { color: var(--preview-orange); font-size: 0.64rem; font-weight: 900; }
 .hub-preview-games strong { font-size: 1.25rem; }
-.hub-preview-games em { color: rgba(255, 255, 255, 0.62); font-size: 0.72rem; font-style: normal; }
 .hub-preview-games > b { color: var(--preview-yellow); font-size: 0.76rem; }
 .hub-preview-games > b i { font-size: 1rem; font-style: normal; }
 
@@ -441,17 +473,24 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
 .hub-v2-games-hero h1 { margin: 5px 0; font-size: 2.2rem; }
 .hub-v2-games-hero p { max-width: 480px; margin: 0; color: rgba(255, 255, 255, 0.62); }
 .hub-v2-games-hero > span { display: grid; place-items: center; width: 90px; height: 90px; border: 1px solid rgba(255, 215, 102, 0.52); border-radius: 50%; color: var(--preview-yellow); font-size: 2.4rem; box-shadow: 0 0 30px rgba(255, 138, 36, 0.12); }
-.hub-v2-game-list { display: grid; gap: 10px; margin: 18px; }
-.hub-v2-game-list > button { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 96px; padding: 8px 15px 8px 8px; border: 1px solid var(--preview-line); border-radius: 8px; background: var(--preview-panel); color: #fff; text-align: left; }
-.hub-v2-game-list img,
-.hub-v2-game-symbol { width: 80px; height: 80px; border-radius: 6px; object-fit: cover; }
-.hub-v2-game-symbol { display: grid; place-items: center; background: #0d2529; color: var(--preview-cyan); font-size: 2rem; }
-.hub-v2-game-list > button > span:not(.hub-v2-game-symbol) { display: grid; gap: 4px; min-width: 0; }
-.hub-v2-game-list small { color: var(--preview-orange); font-size: 0.62rem; font-weight: 900; }
-.hub-v2-game-list strong { font-size: 1rem; }
-.hub-v2-game-list em { color: rgba(255, 255, 255, 0.56); font-size: 0.69rem; font-style: normal; }
-.hub-v2-game-list b { color: var(--preview-yellow); font-size: 0.75rem; }
-.hub-v2-game-list b i { font-style: normal; }
+.hub-v2-game-list { display: grid; gap: 13px; margin: 18px; }
+.hub-v2-game-list > button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--preview-line);
+  border-radius: 8px;
+  background: #050507;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24);
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.hub-v2-game-list > button:hover {
+  border-color: rgba(255, 215, 102, 0.48);
+  box-shadow: 0 17px 34px rgba(0, 0, 0, 0.32);
+  transform: translateY(-2px);
+}
+.hub-v2-game-list img { display: block; width: 100%; height: auto; object-fit: contain; }
 
 .hub-preview-about-card h2 { margin: 3px 0 6px; }
 .hub-preview-about-card p:last-child { margin: 0; color: var(--app-muted, #92929d); font-size: 0.78rem; }
@@ -462,15 +501,15 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
 
 @media (max-width: 620px) {
   .hub-preview-hero { min-height: 290px; }
-  .hub-preview-hero > img { object-position: 58% center; }
+  .hub-preview-hero > img { object-fit: cover; object-position: right center; }
   .hub-preview-hero-shade { background: linear-gradient(90deg, rgba(6, 6, 9, 0.94), rgba(6, 6, 9, 0.56) 72%, rgba(6, 6, 9, 0.35)); }
   .hub-preview-welcome { min-height: 214px; padding-inline: 18px; }
   .hub-preview-welcome h1 { font-size: 2rem; }
   .hub-preview-program,
   .hub-preview-games { margin-inline: 12px; }
   .hub-preview-program { padding: 14px; }
-  .hub-preview-games { grid-template-columns: 86px minmax(0, 1fr); min-height: 108px; padding-right: 12px; }
-  .hub-preview-games > img { width: 86px; height: 108px; }
+  .hub-preview-games { grid-template-columns: 92px minmax(0, 1fr); min-height: 104px; padding: 4px 12px 4px 4px; }
+  .hub-preview-games > img { width: 92px; height: 92px; }
   .hub-preview-games > b { grid-column: 2; }
   .hub-preview-games strong { font-size: 1.02rem; }
   .hub-passport-card,
@@ -492,10 +531,6 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   .hub-v2-games-hero h1 { font-size: 1.7rem; }
   .hub-v2-games-hero > span { width: 62px; height: 62px; font-size: 1.6rem; }
   .hub-v2-game-list { margin-inline: 12px; }
-  .hub-v2-game-list > button { grid-template-columns: 66px minmax(0, 1fr); min-height: 90px; }
-  .hub-v2-game-list img,
-  .hub-v2-game-symbol { width: 66px; height: 66px; }
-  .hub-v2-game-list b { grid-column: 2; }
 }
 
 @media (prefers-reduced-motion: reduce) {
