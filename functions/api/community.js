@@ -1070,7 +1070,7 @@ export async function onRequestGet({ request, env }) {
       onlineMembers: onlineMembers.map((member) => ({ id: member.id, username: member.username, displayName: member.display_name, avatarUrl: member.avatar_url || "", ...frameFor(frameByUser, member.id), lastSeenAt: member.last_seen_at })),
       popularPosts: kommuCenterEnabled ? decorate(popularPosts, "popular").map((entry) => ({
         ...entry,
-        body: entry.body || "Une nouvelle kafouille fait parler la kommu.",
+        body: entry.body || "Un nouveau tweet fait parler la kommu.",
         likeCount: Number(entry.like_count || 0),
         commentCount: Number(entry.comment_count || 0),
         reactionCount: Number(entry.reaction_count || 0),

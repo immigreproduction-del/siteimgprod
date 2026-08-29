@@ -22,9 +22,9 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=41" />
-    <link rel="stylesheet" href="/social-hub.css?v=37" />
-    <link rel="stylesheet" href="/kafmillion-game.css?v=13" />
+    <link rel="stylesheet" href="/social-app.css?v=42" />
+    <link rel="stylesheet" href="/social-hub.css?v=38" />
+    <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
   </head>
@@ -104,11 +104,8 @@
           <header class="hub-kommu-hero" data-kommu-center-only hidden>
             <img src="/assets/hub/hub-kommunautaire-header.webp" alt="Hub Kommunautaire" />
             <div class="hub-kommu-hero-shine" aria-hidden="true"></div>
-          </header>
-          <div class="hub-kommu-commandbar">
-            <div><span class="hub-live-dot" aria-hidden="true"></span><strong>La Kommu en direct</strong><small id="hubLiveUpdated">Actualisation en direct</small></div>
             <button class="app-icon-button" type="button" id="hubLiveActivityRefresh" aria-label="Actualiser le Hub Kommunautaire" title="Actualiser">↻</button>
-          </div>
+          </header>
           <section class="hub-kommu-overview" data-kommu-center-only hidden aria-label="Vue d'ensemble du Hub">
             <div class="hub-kommu-momentum">
               <span class="hub-kommu-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -116,13 +113,13 @@
             </div>
             <div class="hub-kommu-stats" aria-label="Activité des dernières 24 heures">
               <div><strong id="hubKommuOnline">0</strong><small>en ligne</small></div>
-              <div><strong id="hubKommuPosts">0</strong><small>kafouilles</small></div>
+              <div><strong id="hubKommuPosts">0</strong><small>tweets</small></div>
               <div><strong id="hubKommuComments">0</strong><small>réponses</small></div>
               <div><strong id="hubKommuListens">0</strong><small>écoutes</small></div>
             </div>
           </section>
           <nav class="hub-kommu-actions" data-kommu-center-only hidden aria-label="Accès rapides du Hub">
-            <button class="is-primary" type="button" id="hubKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Lancer une kafouille</small></button>
+            <button class="is-primary" type="button" id="hubKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Écrire un tweet</small></button>
             <button type="button" data-app-view="music"><span aria-hidden="true">♫</span><strong>Écouter</strong><small>Musique & playlists</small></button>
             <button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><strong>Kafidées</strong><small>Proposer ou voter</small></button>
           </nav>
@@ -454,6 +451,7 @@
       </nav>
 
       <button class="app-compose-button app-floating-compose" type="button" id="appComposeButton" aria-label="Publier"><span aria-hidden="true">＋</span></button>
+      <button class="app-notification-beacon" type="button" id="appNotificationBeacon" data-app-view="notifications" aria-label="Ouvrir les notifications" hidden><span class="app-nav-bell" aria-hidden="true">🔔</span><b id="appNotificationBeaconCount">0</b></button>
 
       <section class="hub-mini-player" id="hubMiniPlayer" hidden aria-label="Lecteur en cours">
         <button class="hub-mini-open" id="hubMiniOpen" type="button"><span class="hub-mini-art"><img id="hubMiniArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><i aria-hidden="true"><b></b><b></b><b></b></i></span><span><strong id="hubMiniTitle">Aucun titre</strong><small id="hubMiniAccount">Immigré Production</small></span></button>
@@ -729,8 +727,8 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=61" defer></script>
-    <script src="/social-hub.js?v=46" defer></script>
+    <script src="/social-app.js?v=62" defer></script>
+    <script src="/social-hub.js?v=47" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>

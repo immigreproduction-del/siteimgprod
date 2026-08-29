@@ -25,7 +25,7 @@
         document.documentElement.classList.add("public-site-redesign");
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=25" />
+    <link rel="stylesheet" href="styles.css?v=26" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -101,7 +101,7 @@
         <nav class="home-simple-links" aria-label="Accès rapides">
           <button class="nav-button" type="button" data-page="music"><span>01</span><strong>Musique</strong><small>Sorties, albums et playlists</small></button>
           <button class="nav-button" type="button" data-page="game"><span>02</span><strong>Immigré Games</strong><small>Les jeux de la kommu</small></button>
-          <button class="nav-button" type="button" data-page="social"><span>03</span><strong>Social</strong><small>Kafouilles, emotes et sondages</small></button>
+          <button class="nav-button" type="button" data-page="social"><span>03</span><strong>Social</strong><small>Tweets, emotes et sondages</small></button>
           <button class="nav-button" type="button" data-page="clips"><span>04</span><strong>Klips</strong><small>Les vidéos en plein écran</small></button>
         </nav>
 
@@ -386,16 +386,16 @@
             <h2 class="sr-only" id="webKommuTitle">Hub Kommunautaire</h2>
             <header class="web-kommu-heading">
               <img src="assets/hub/hub-kommunautaire-header.webp" alt="Hub Kommunautaire" />
-              <div class="web-kommu-livebar"><p><span aria-hidden="true"></span><strong>La Kommu en direct</strong><small id="webKommuPulse">Les dernières activités arrivent.</small></p><button class="icon-button" type="button" id="webKommuRefresh" aria-label="Actualiser le Hub Kommunautaire" title="Actualiser">↻</button></div>
+              <button class="icon-button" type="button" id="webKommuRefresh" aria-label="Actualiser le Hub Kommunautaire" title="Actualiser">↻</button>
             </header>
             <div class="web-kommu-stats" aria-label="Activité des dernières 24 heures">
               <div><strong id="webKommuOnline">0</strong><small>en ligne</small></div>
-              <div><strong id="webKommuPosts">0</strong><small>kafouilles</small></div>
+              <div><strong id="webKommuPosts">0</strong><small>tweets</small></div>
               <div><strong id="webKommuComments">0</strong><small>réponses</small></div>
               <div><strong id="webKommuListens">0</strong><small>écoutes</small></div>
             </div>
             <nav class="web-kommu-actions" aria-label="Accès rapides du Hub">
-              <button class="is-primary" type="button" id="webKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Lancer une kafouille</small></button>
+              <button class="is-primary" type="button" id="webKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Écrire un tweet</small></button>
               <button type="button" data-page="music"><span aria-hidden="true">♫</span><strong>Musique</strong><small>Écouter ensemble</small></button>
               <button type="button" data-page="game"><span aria-hidden="true">✦</span><strong>Games</strong><small>Défier la Kommu</small></button>
               <button type="button" data-page="account"><span aria-hidden="true">◎</span><strong>Profil</strong><small>Ton espace</small></button>
@@ -423,7 +423,7 @@
               <div class="social-composer-heading">
                 <img class="social-composer-avatar" id="socialComposerAvatar" src="assets/logos/immigre-production-logo.png" alt="" />
                 <div>
-                  <p class="eyebrow">Ta kafouille</p>
+                  <p class="eyebrow">Ton tweet</p>
                   <h2>Quoi de neuf dans la kommu&nbsp;?</h2>
                 </div>
                 <span id="socialComposerCount">0 / 700</span>
@@ -481,7 +481,7 @@
             <div class="social-feed-heading">
               <div>
                 <span class="social-feed-kicker">En ce moment</span>
-                <h2>Les kafouilles récentes</h2>
+                <h2>Les tweets récents</h2>
               </div>
               <div class="social-feed-controls">
                 <label class="social-search-field">
@@ -1445,7 +1445,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=30"></script>
+    <script src="script.js?v=31"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>

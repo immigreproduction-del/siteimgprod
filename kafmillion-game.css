@@ -123,7 +123,7 @@ body.kqm-sound-prompt-open { overflow: hidden; }
 .kqm-lock b { display: inline-block; padding: 8px 13px; border: 1px solid var(--kqm-line); border-radius: 999px; color: var(--kqm-cyan); font-size: .62rem; text-transform: uppercase; }
 
 body.kqm-immersive { overflow: hidden !important; overscroll-behavior: none; touch-action: none; }
-body.kqm-immersive > .social-app,body.kqm-immersive > .app-bottom-nav,body.kqm-immersive > .app-floating-compose,body.kqm-immersive > .hub-mini-player,body.kqm-immersive > .hub-social-music-shortcut { visibility: hidden !important; pointer-events: none !important; }
+body.kqm-immersive > .social-app,body.kqm-immersive > .app-bottom-nav,body.kqm-immersive > .app-floating-compose,body.kqm-immersive > .app-notification-beacon,body.kqm-immersive > .hub-mini-player,body.kqm-immersive > .hub-social-music-shortcut { visibility: hidden !important; pointer-events: none !important; }
 .kqm-game.is-immersive { position: fixed; z-index: 120; inset: 0; width: 100vw; height: 100dvh; min-height: 0; margin: 0; border: 0; border-radius: 0; }
 .kqm-game.is-immersive .kqm-stage { height: calc(100dvh - 170px); min-height: 0; }
 

@@ -1650,7 +1650,7 @@
     renderFeed();
     const reveal = () => {
       const post = $(`[data-app-post="${CSS.escape(wantedId)}"]`) || $(`[data-app-post] [data-app-quote-post="${CSS.escape(wantedId)}"]`)?.closest("[data-app-post]");
-      if (!post) return showToast("Cette kafouille n'est plus disponible.", "error");
+      if (!post) return showToast("Ce tweet n'est plus disponible.", "error");
       post.scrollIntoView({ behavior: "smooth", block: "center" });
       post.classList.add("app-post-highlight");
       window.setTimeout(() => post.classList.remove("app-post-highlight"), 1400);
@@ -1827,6 +1827,7 @@
     const badge = $("#appNotificationBadge");
     badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
     badge.hidden = !state.unreadCount;
+    renderNotificationBeacon();
     $("#appNotificationTotal").textContent = String(state.notifications.length);
     $("#appNotificationUnread").textContent = String(state.unreadCount);
     $("#appReadNotifications").hidden = !state.user;
@@ -1864,6 +1865,17 @@
         <h2>${escapeHtml(label)}</h2>
         <div>${notifications.map(notificationMarkup).join("")}</div>
       </section>`).join("");
+  }
+
+  function renderNotificationBeacon() {
+    const beacon = $("#appNotificationBeacon"), count = $("#appNotificationBeaconCount");
+    if (!beacon || !count) return;
+    const notificationTabReplaced = $("#hubPrivateKommuNav")?.dataset.appView !== "notifications";
+    const visible = Boolean(state.user && state.unreadCount && notificationTabReplaced && state.screen !== "notifications");
+    count.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
+    beacon.setAttribute("aria-label", visible ? `Ouvrir ${state.unreadCount} notification${state.unreadCount > 1 ? "s" : ""} non lue${state.unreadCount > 1 ? "s" : ""}` : "Ouvrir les notifications");
+    beacon.hidden = !visible;
+    beacon.classList.toggle("is-ringing", visible);
   }
 
   function notificationGroupLabel(value) {
@@ -2220,6 +2232,7 @@
     if (view === "notifications") loadNotifications();
     if (view === "members") loadCommunityDashboard();
     if (view === "profile" && shouldLoadProfile) loadProfile();
+    renderNotificationBeacon();
     window.dispatchEvent(new CustomEvent("immigre:viewchange", { detail: { view } }));
     requestAnimationFrame(() => scrollAppTo(state.viewScroll[view] || 0));
   }
@@ -2494,6 +2507,7 @@
     $("#appComposeButton").addEventListener("click", openCompose);
     window.addEventListener("immigre:open-compose", () => { setView("feed"); window.setTimeout(openCompose, 40); });
     window.addEventListener("immigre:open-post", (event) => { void openFeedPost(event.detail?.postId); });
+    window.addEventListener("immigre:notification-navigation-change", renderNotificationBeacon);
     $("#appVersionShortcut")?.addEventListener("click", openVersionHistory);
     $("#appAuthForm").addEventListener("submit", submitAuth);
     $("#appComposeForm").addEventListener("submit", submitPost);

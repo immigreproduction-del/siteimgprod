@@ -1989,6 +1989,51 @@ body.app-emote-picker-open { overflow: hidden; }
   font-size: 1.2rem !important;
 }
 
+.app-notification-beacon {
+  position: fixed;
+  z-index: 34;
+  left: max(18px, calc(50% - 342px));
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.26);
+  border-radius: 50%;
+  background: #ff6a3d;
+  color: #fff;
+  box-shadow: 0 12px 30px rgba(0,0,0,.42),0 0 24px rgba(255,106,61,.36);
+  cursor: pointer;
+}
+
+.app-notification-beacon[hidden] { display: none; }
+.app-notification-beacon>span { display: block; transform-origin: 50% 12%; }
+.app-notification-beacon>b {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 6px;
+  place-items: center;
+  border: 3px solid var(--app-bg);
+  border-radius: 999px;
+  background: var(--app-pink);
+  color: #fff;
+  font-size: .64rem;
+  line-height: 1;
+}
+
+.app-notification-beacon.is-ringing>span { animation: app-notification-ring 2.4s ease-in-out infinite; }
+.app-notification-beacon:active { transform: scale(.92); }
+
+@keyframes app-notification-ring {
+  0%,12%,24%,100% { transform: rotate(0); }
+  4%,16% { transform: rotate(14deg); }
+  8%,20% { transform: rotate(-14deg); }
+}
+
 .app-compose-button:hover { filter: brightness(1.08); transform: translateY(-2px) rotate(3deg); }
 
 .app-sheet-backdrop {
@@ -3515,7 +3560,8 @@ html.app-ios .app-sheet {
 html.app-ios.app-keyboard-open .app-bottom-nav,
 html.app-ios.app-keyboard-open .hub-mini-player,
 html.app-ios.app-keyboard-open .hub-social-music-button,
-html.app-ios.app-keyboard-open .app-floating-compose {
+html.app-ios.app-keyboard-open .app-floating-compose,
+html.app-ios.app-keyboard-open .app-notification-beacon {
   display: none !important;
 }
 
@@ -3576,7 +3622,8 @@ html.app-android.app-standalone .app-bottom-nav {
 html.app-android.app-keyboard-open .app-bottom-nav,
 html.app-android.app-keyboard-open .hub-mini-player,
 html.app-android.app-keyboard-open .hub-social-music-button,
-html.app-android.app-keyboard-open .app-floating-compose {
+html.app-android.app-keyboard-open .app-floating-compose,
+html.app-android.app-keyboard-open .app-notification-beacon {
   display: none !important;
 }
 

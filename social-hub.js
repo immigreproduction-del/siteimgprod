@@ -238,7 +238,7 @@
     if (entry.type === "playlist") return `a créé la playlist ${entry.name || "sans nom"}`;
     if (entry.type === "blindtest") return `a atteint ${entry.best_score || 0}/10 au Kafblindtest`;
     if (entry.type === "kafmillion") return `a terminé une partie avec ${entry.correct_answers || 0} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
-    if (entry.type === "comment") return "a répondu à une kafouille";
+    if (entry.type === "comment") return "a répondu à un tweet";
     return "vient de publier sur le Social";
   }
   function activityMeta(entry) {
@@ -276,9 +276,10 @@
       nav.innerHTML = next ? `<span class="hub-nav-kommu" aria-hidden="true">●</span><small>Hub</small>` : `<span class="app-nav-bell" aria-hidden="true">&#128276;</span><small>Alertes</small>`;
     }
     const menu = $("#hubKommuMenuEntry");
-    if (menu) menu.innerHTML = next ? `<span class="hub-menu-live-icon">●</span><strong>Hub Kommunautaire</strong><small>La Kommu en direct</small>` : `<span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small>`;
+    if (menu) menu.innerHTML = next ? `<span class="hub-menu-live-icon">●</span><strong>Hub Kommunautaire</strong><small>Toute l'activité</small>` : `<span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small>`;
     const module = homeModuleCatalog.find((item) => item.id === "live");
     if (module) module.label = next ? "Hub Kommunautaire" : "Live";
+    window.dispatchEvent(new CustomEvent("immigre:notification-navigation-change"));
     const liveTeaser = $("#hubLiveTeaser"), nowTeaser = $("#hubLiveNowTeaser");
     if (liveTeaser) liveTeaser.hidden = next;
     if (nowTeaser) nowTeaser.hidden = next;
@@ -310,7 +311,7 @@
     const popular = $("#hubKommuPopular");
     if (popular) popular.innerHTML = state.popularPosts.length ? state.popularPosts.map((post, index) => {
       const interactions = Number(post.likeCount || 0) + Number(post.commentCount || 0) + Number(post.reactionCount || 0);
-      const body = String(post.body || "Une kafouille fait parler la kommu.").replace(/\s+/g, " ").trim();
+      const body = String(post.body || "Un tweet fait parler la kommu.").replace(/\s+/g, " ").trim();
       return `<button type="button" class="hub-kommu-popular-row" data-hub-open-post="${escapeHtml(post.id)}" style="--hub-entry-delay:${index * 45}ms"><span class="hub-kommu-rank">0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><b>${interactions}<small> interaction${interactions > 1 ? "s" : ""}</small></b><em aria-hidden="true">›</em></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>La place est libre</strong><small>Les discussions les plus actives apparaîtront ici.</small></div>`;
 
@@ -330,8 +331,6 @@
       liveView.classList.remove("is-kommu-updated");
       requestAnimationFrame(() => liveView.classList.add("is-kommu-updated"));
     }
-    const updated = $("#hubLiveUpdated");
-    if (updated) updated.textContent = state.liveUpdatedAt ? `Actualisé ${relativeActivityTime(state.liveUpdatedAt)}` : "Actualisation en direct";
   }
   async function loadRecentActivity() {
     if (state.activityRequest) return state.activityRequest;

@@ -361,7 +361,6 @@ const socialComposerAvatar = document.querySelector("#socialComposerAvatar");
 const socialActiveMemberCount = document.querySelector("#socialActiveMemberCount");
 const socialRecentMembers = document.querySelector("#socialRecentMembers");
 const socialTrendingList = document.querySelector("#socialTrendingList");
-const webKommuPulse = document.querySelector("#webKommuPulse");
 const webKommuCenter = document.querySelector("#webKommuCenter");
 const webKommuOnline = document.querySelector("#webKommuOnline");
 const webKommuPosts = document.querySelector("#webKommuPosts");
@@ -2927,8 +2926,8 @@ function webKommuActivityLabel(entry) {
   if (entry.type === "playlist") return `a créé ${entry.name || "une playlist"}`;
   if (entry.type === "blindtest") return `a atteint ${Number(entry.best_score || 0)}/10 au Kafblindtest`;
   if (entry.type === "kafmillion") return `a terminé une partie avec ${Number(entry.correct_answers || 0)} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
-  if (entry.type === "comment") return "a répondu à une kafouille";
-  return "vient de publier une kafouille";
+  if (entry.type === "comment") return "a répondu à un tweet";
+  return "vient de publier un tweet";
 }
 
 function webKommuActivityMeta(entry) {
@@ -2947,8 +2946,6 @@ function renderWebKommuCenter() {
   if (!webKommuActivity || !socialKommuCenterEnabled) return;
   const summary = socialActivitySummary || {};
   const onlineCount = Number(summary.online ?? socialOnlineMembers.length);
-  const total = Number(summary.posts24h || 0) + Number(summary.comments24h || 0) + Number(summary.listens24h || 0);
-  if (webKommuPulse) webKommuPulse.textContent = total ? `${total} activité${total > 1 ? "s" : ""} ces dernières 24 heures. ${onlineCount ? `${onlineCount} membre${onlineCount > 1 ? "s" : ""} en ligne maintenant.` : ""}` : "La prochaine activité de la kommu apparaîtra ici en direct.";
   [[webKommuOnline, onlineCount], [webKommuPosts, summary.posts24h], [webKommuComments, summary.comments24h], [webKommuListens, summary.listens24h]].forEach(([node, value]) => { if (node) node.textContent = String(Number(value || 0)); });
 
   webKommuActivity.innerHTML = socialRecentActivity.length ? socialRecentActivity.slice(0, 10).map((entry, index) => {
@@ -2960,7 +2957,7 @@ function renderWebKommuCenter() {
 
   if (webKommuPopular) webKommuPopular.innerHTML = socialPopularPosts.length ? socialPopularPosts.map((post, index) => {
     const interactions = Number(post.likeCount || 0) + Number(post.commentCount || 0) + Number(post.reactionCount || 0);
-    const body = String(post.body || "Une kafouille fait parler la kommu.").replace(/\s+/g, " ").trim();
+    const body = String(post.body || "Un tweet fait parler la kommu.").replace(/\s+/g, " ").trim();
     return `<button type="button" class="web-kommu-popular-row" data-web-kommu-post="${escapeHtml(post.id)}"><b>0${index + 1}</b><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><em>${interactions} interaction${interactions > 1 ? "s" : ""}</em></button>`;
   }).join("") : `<p class="social-sidebar-empty">Les discussions populaires apparaîtront ici.</p>`;
   webKommuCenter?.classList.remove("is-updated");

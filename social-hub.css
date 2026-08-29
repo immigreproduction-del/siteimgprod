@@ -18,7 +18,8 @@ body.hub-upgrade-open #appDailyVote { display: none !important; }
 body.hub-player-open .app-header,
 body.hub-player-open .app-bottom-nav,
 body.hub-player-open .hub-mini-player,
-body.hub-player-open .app-floating-compose { visibility: hidden; }
+body.hub-player-open .app-floating-compose,
+body.hub-player-open .app-notification-beacon { visibility: hidden; }
 body.hub-has-player .app-main { padding-bottom: 154px; }
 
 .hub-view { padding-bottom: 24px; }
@@ -226,6 +227,7 @@ body.hub-blindtest-immersive > .social-app,
 body.hub-blindtest-immersive > .app-header,
 body.hub-blindtest-immersive > .app-bottom-nav,
 body.hub-blindtest-immersive > .app-floating-compose,
+body.hub-blindtest-immersive > .app-notification-beacon,
 body.hub-blindtest-immersive > .hub-mini-player,
 body.hub-blindtest-immersive > .hub-social-music-button { visibility: hidden !important; pointer-events: none !important; }
 .hub-blindtest-game.is-immersive {
@@ -988,14 +990,9 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-more-button>#appNotificationBadge[hidden] { display: none; }
 .hub-kommu-hero { position: relative; aspect-ratio: 3/1; margin: 12px; overflow: hidden; border: 1px solid rgba(255,54,200,.48); border-radius: 8px; background: #07060a; box-shadow: 0 14px 36px rgba(0,0,0,.42),0 0 28px rgba(143,84,255,.12); isolation: isolate; }
 .hub-kommu-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hub-kommu-hero>.app-icon-button { position: absolute; z-index: 4; top: 9px; right: 9px; width: 36px; height: 36px; border-color: rgba(255,255,255,.18); background: rgba(10,7,15,.72); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.34); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .hub-kommu-hero::after { position: absolute; content: ""; inset: auto 0 0; height: 3px; background: linear-gradient(90deg,var(--kommu-blue),var(--kommu-pink) 38%,var(--kommu-orange) 74%,var(--kommu-violet)); box-shadow: 0 0 18px rgba(255,54,200,.8); }
 .hub-kommu-hero-shine { position: absolute; top: -70%; bottom: -70%; left: -24%; width: 14%; background: rgba(255,255,255,.16); filter: blur(12px); transform: rotate(16deg); animation: hub-kommu-hero-shine 7s ease-in-out infinite; pointer-events: none; }
-.hub-kommu-commandbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; margin: 0 12px; padding: 8px 10px 8px 14px; border-bottom: 1px solid rgba(255,255,255,.09); }
-.hub-kommu-commandbar>div { display: grid; grid-template-columns: 10px auto; align-items: center; gap: 1px 9px; min-width: 0; }
-.hub-kommu-commandbar strong { color: #fff; font-size: .78rem; }
-.hub-kommu-commandbar small { grid-column: 2; overflow: hidden; color: #918d9c; font-size: .61rem; text-overflow: ellipsis; white-space: nowrap; }
-.hub-kommu-commandbar .app-icon-button { flex: 0 0 38px; border-color: rgba(255,255,255,.1); background: #17151e; color: #fff; }
-.hub-live-dot { width: 9px; height: 9px; grid-row: 1/3; border-radius: 50%; background: var(--kommu-green); box-shadow: 0 0 0 4px rgba(83,230,165,.1),0 0 15px rgba(83,230,165,.58); animation: hub-live-dot 1.6s ease-in-out infinite; }
 .hub-kommu-overview { margin: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: #14121b; }
 .hub-kommu-momentum { display: grid; grid-template-columns: 42px minmax(0,1fr); align-items: center; gap: 13px; padding: 15px 16px; border-left: 3px solid var(--kommu-pink); }
 .hub-kommu-momentum>div { display: grid; min-width: 0; gap: 2px; }
@@ -1103,7 +1100,6 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 @keyframes hub-kommu-hero-shine { 0%,70% { left: -24%; opacity: 0; } 76% { opacity: .62; } 90%,100% { left: 112%; opacity: 0; } }
 .hub-live-members>div>button { animation: hub-kommu-entry-in 340ms cubic-bezier(.2,.78,.25,1) both; animation-delay: var(--hub-entry-delay,0ms); }
 .hub-live-view.is-kommu-updated .hub-kommu-stats strong { animation: hub-kommu-number-pop 430ms cubic-bezier(.2,.8,.2,1) both; }
-.hub-live-view.is-kommu-updated .hub-live-dot { box-shadow: 0 0 0 6px rgba(83,230,165,.08),0 0 18px rgba(83,230,165,.62); }
 html.app-reduced-motion .hub-kommu-hero-shine,html.app-reduced-motion .hub-live-entry,html.app-reduced-motion .hub-kommu-popular-row,html.app-reduced-motion .hub-live-members>div>button { animation: none; }
 @media (min-width: 720px) {
   .hub-live-view.is-kommu-private .hub-kommu-content { grid-template-columns: minmax(0,1.25fr) minmax(260px,.75fr); align-items: start; }
@@ -1130,7 +1126,7 @@ html.app-reduced-motion .hub-kommu-hero-shine,html.app-reduced-motion .hub-live-
   .hub-daily-kafmusic>button { grid-template-columns: 1fr; width: 42px; height: 42px; padding: 5px; }
   .hub-daily-kafmusic>button b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
   .hub-kommu-hero { margin: 10px; }
-  .hub-kommu-commandbar,.hub-kommu-actions,.hub-kommu-daily,.hub-live-members,.hub-kommu-content,.hub-kommu-overview { margin-right: 10px; margin-left: 10px; }
+  .hub-kommu-actions,.hub-kommu-daily,.hub-live-members,.hub-kommu-content,.hub-kommu-overview { margin-right: 10px; margin-left: 10px; }
   .hub-kommu-actions button { grid-template-columns: 1fr; grid-template-rows: 34px auto auto; justify-items: center; gap: 2px; min-height: 83px; padding: 7px 4px; text-align: center; }
   .hub-kommu-actions span { width: 34px; height: 34px; grid-row: 1; }
   .hub-kommu-actions strong { font-size: .63rem; }
@@ -1142,7 +1138,6 @@ html.app-reduced-motion .hub-kommu-hero-shine,html.app-reduced-motion .hub-live-
   .hub-live-entry { grid-template-columns: 46px minmax(0,1fr) auto 7px; padding-right: 8px; padding-left: 8px; }
 }
 @media (max-width: 370px) {
-  .hub-kommu-commandbar strong { font-size: .71rem; }
   .hub-kommu-stats small { font-size: .46rem; }
   .hub-live-entry time { display: none; }
   .hub-live-entry { grid-template-columns: 46px minmax(0,1fr) 7px; }
