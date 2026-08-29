@@ -241,6 +241,12 @@
     if (entry.type === "comment") return "a répondu à une kafouille";
     return "vient de publier sur le Social";
   }
+  function activityMeta(entry) {
+    if (["listen", "playlist"].includes(entry.type)) return { className: "music", glyph: "♫" };
+    if (["blindtest", "kafmillion"].includes(entry.type)) return { className: "games", glyph: entry.type === "kafmillion" ? "K" : "?" };
+    if (entry.type === "comment") return { className: "comment", glyph: "↳" };
+    return { className: "social", glyph: "✎" };
+  }
   function relativeActivityTime(value) {
     const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
     if (!Number.isFinite(elapsed) || elapsed < 45_000) return "à l'instant";
@@ -260,18 +266,19 @@
     const next = Boolean(enabled);
     const changed = state.kommuCenterEnabled !== next;
     state.kommuCenterEnabled = next;
+    $("#hubLiveView")?.classList.toggle("is-kommu-private", next);
     $$('[data-kommu-center-only]').forEach((element) => { element.hidden = !next; });
     const title = $("#hubLiveTitle");
-    if (title) title.textContent = next ? "Centre de la Kommu" : "Live de la kommu";
+    if (title) title.textContent = next ? "Hub Kommunautaire" : "Live de la kommu";
     const nav = $("#hubPrivateKommuNav");
     if (nav) {
       nav.dataset.appView = next ? "live" : "notifications";
-      nav.innerHTML = next ? `<span class="hub-nav-kommu" aria-hidden="true">●</span><small>Kommu</small>` : `<span class="app-nav-bell" aria-hidden="true">&#128276;</span><small>Alertes</small>`;
+      nav.innerHTML = next ? `<span class="hub-nav-kommu" aria-hidden="true">●</span><small>Hub</small>` : `<span class="app-nav-bell" aria-hidden="true">&#128276;</span><small>Alertes</small>`;
     }
     const menu = $("#hubKommuMenuEntry");
-    if (menu) menu.innerHTML = next ? `<span class="hub-menu-live-icon">●</span><strong>Centre Kommu</strong><small>Bêta privée</small>` : `<span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small>`;
+    if (menu) menu.innerHTML = next ? `<span class="hub-menu-live-icon">●</span><strong>Hub Kommunautaire</strong><small>La Kommu en direct</small>` : `<span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small>`;
     const module = homeModuleCatalog.find((item) => item.id === "live");
-    if (module) module.label = next ? "Centre Kommu" : "Live";
+    if (module) module.label = next ? "Hub Kommunautaire" : "Live";
     const liveTeaser = $("#hubLiveTeaser"), nowTeaser = $("#hubLiveNowTeaser");
     if (liveTeaser) liveTeaser.hidden = next;
     if (nowTeaser) nowTeaser.hidden = next;
@@ -304,18 +311,19 @@
     if (popular) popular.innerHTML = state.popularPosts.length ? state.popularPosts.map((post, index) => {
       const interactions = Number(post.likeCount || 0) + Number(post.commentCount || 0) + Number(post.reactionCount || 0);
       const body = String(post.body || "Une kafouille fait parler la kommu.").replace(/\s+/g, " ").trim();
-      return `<button type="button" class="hub-kommu-popular-row" data-hub-open-post="${escapeHtml(post.id)}" style="--hub-entry-delay:${index * 45}ms"><span>0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><b>${interactions}<small> interactions</small></b><em aria-hidden="true">›</em></button>`;
+      return `<button type="button" class="hub-kommu-popular-row" data-hub-open-post="${escapeHtml(post.id)}" style="--hub-entry-delay:${index * 45}ms"><span class="hub-kommu-rank">0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><b>${interactions}<small> interaction${interactions > 1 ? "s" : ""}</small></b><em aria-hidden="true">›</em></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>La place est libre</strong><small>Les discussions les plus actives apparaîtront ici.</small></div>`;
 
     const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
     const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
     members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member, index) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}" style="--hub-entry-delay:${Math.min(index, 8) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
-    const filteredActivity = state.recentActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : ["listen", "playlist"].includes(entry.type)));
+    const filteredActivity = state.recentActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : state.activityFilter === "music" ? ["listen", "playlist"].includes(entry.type) : ["blindtest", "kafmillion"].includes(entry.type)));
     list.innerHTML = filteredActivity.length ? filteredActivity.slice(0, 14).map((entry, index) => {
       const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
       const destination = postId ? `data-hub-open-post="${escapeHtml(postId)}"` : `data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : entry.type === "kafmillion" ? "kafmillion" : "feed"}"`;
-      return `<button type="button" class="hub-live-entry" ${destination} style="--hub-entry-delay:${Math.min(index, 10) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`;
+      const meta = activityMeta(entry);
+      return `<button type="button" class="hub-live-entry is-${meta.className}" ${destination} style="--hub-entry-delay:${Math.min(index, 10) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}<i class="hub-activity-kind" aria-hidden="true">${meta.glyph}</i></span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>Rien dans ce filtre pour le moment</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
     const liveView = $("#hubLiveView");
     if (liveView) {

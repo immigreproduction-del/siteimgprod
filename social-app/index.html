@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=41" />
-    <link rel="stylesheet" href="/social-hub.css?v=36" />
+    <link rel="stylesheet" href="/social-hub.css?v=37" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=13" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
@@ -100,38 +100,51 @@
         </section>
 
         <section class="app-view hub-view hub-live-view" id="hubLiveView" data-app-screen="live">
-          <div class="app-view-heading hub-view-heading hub-live-heading">
-            <div><p class="app-kicker"><span class="hub-live-dot" aria-hidden="true"></span> En direct</p><h1 id="hubLiveTitle">Live de la kommu</h1><small id="hubLiveUpdated">Actualisation en direct</small></div>
-            <button class="app-icon-button" type="button" id="hubLiveActivityRefresh" aria-label="Actualiser la Kommu" title="Actualiser">↻</button>
+          <h1 class="sr-only" id="hubLiveTitle">Hub Kommunautaire</h1>
+          <header class="hub-kommu-hero" data-kommu-center-only hidden>
+            <img src="/assets/hub/hub-kommunautaire-header.webp" alt="Hub Kommunautaire" />
+            <div class="hub-kommu-hero-shine" aria-hidden="true"></div>
+          </header>
+          <div class="hub-kommu-commandbar">
+            <div><span class="hub-live-dot" aria-hidden="true"></span><strong>La Kommu en direct</strong><small id="hubLiveUpdated">Actualisation en direct</small></div>
+            <button class="app-icon-button" type="button" id="hubLiveActivityRefresh" aria-label="Actualiser le Hub Kommunautaire" title="Actualiser">↻</button>
           </div>
-          <section class="hub-kommu-stats" data-kommu-center-only hidden aria-label="Activité des dernières 24 heures">
-            <div><strong id="hubKommuOnline">0</strong><small>en ligne</small></div>
-            <div><strong id="hubKommuPosts">0</strong><small>kafouilles</small></div>
-            <div><strong id="hubKommuComments">0</strong><small>réponses</small></div>
-            <div><strong id="hubKommuListens">0</strong><small>écoutes</small></div>
+          <section class="hub-kommu-overview" data-kommu-center-only hidden aria-label="Vue d'ensemble du Hub">
+            <div class="hub-kommu-momentum">
+              <span class="hub-kommu-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <div><small>RYTHME DE LA KOMMU</small><strong id="hubKommuPulseTitle">La Kommu se réveille</strong><p id="hubKommuPulseCopy">Les nouvelles activités arrivent.</p></div>
+            </div>
+            <div class="hub-kommu-stats" aria-label="Activité des dernières 24 heures">
+              <div><strong id="hubKommuOnline">0</strong><small>en ligne</small></div>
+              <div><strong id="hubKommuPosts">0</strong><small>kafouilles</small></div>
+              <div><strong id="hubKommuComments">0</strong><small>réponses</small></div>
+              <div><strong id="hubKommuListens">0</strong><small>écoutes</small></div>
+            </div>
           </section>
-          <nav class="hub-kommu-actions" data-kommu-center-only hidden aria-label="Raccourcis de la Kommu">
-            <button type="button" id="hubKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong></button>
-            <button type="button" data-app-view="music"><span aria-hidden="true">♫</span><strong>Écouter</strong></button>
-            <button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><strong>Kafidée</strong></button>
+          <nav class="hub-kommu-actions" data-kommu-center-only hidden aria-label="Accès rapides du Hub">
+            <button class="is-primary" type="button" id="hubKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Lancer une kafouille</small></button>
+            <button type="button" data-app-view="music"><span aria-hidden="true">♫</span><strong>Écouter</strong><small>Musique & playlists</small></button>
+            <button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><strong>Kafidées</strong><small>Proposer ou voter</small></button>
           </nav>
           <section class="hub-kommu-daily" id="hubKommuDaily" data-kommu-center-only hidden aria-labelledby="hubKommuDailyTitle">
             <img id="hubKommuDailyArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" />
-            <div><small>LA KAFMUSIQUE DU JOUR</small><h2 id="hubKommuDailyTitle">Titre du jour</h2><p id="hubKommuDailyStatus">À écouter avec la kommu</p></div>
+            <div><small>MISSION DU JOUR · +20 KP</small><h2 id="hubKommuDailyTitle">Kafmusique du jour</h2><p id="hubKommuDailyStatus">À écouter avec la Kommu</p></div>
             <button type="button" id="hubKommuDailyPlay" aria-label="Écouter la Kafmusique du jour"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button>
           </section>
           <section class="hub-live-members" aria-labelledby="hubLiveMembersTitle">
-            <header><div><h2 id="hubLiveMembersTitle">En ligne</h2><span id="hubLiveMemberCount">0</span></div><small>Actifs au cours des 5 dernières minutes</small></header>
+            <header><div><span class="hub-section-icon" aria-hidden="true">●</span><span><small>PRÉSENCE</small><h2 id="hubLiveMembersTitle">En ligne maintenant</h2></span><b id="hubLiveMemberCount">0</b></div><small>Actifs depuis moins de 5 minutes</small></header>
             <div id="hubLiveMembers"><p class="app-loading">Recherche des membres en ligne...</p></div>
           </section>
-          <section class="hub-kommu-popular" data-kommu-center-only hidden aria-labelledby="hubKommuPopularTitle">
-            <header><div><h2 id="hubKommuPopularTitle">Discussions à suivre</h2><span>7 jours</span></div><small>Ouvre directement la kafouille</small></header>
-            <div id="hubKommuPopular"><p class="app-loading">Recherche des discussions...</p></div>
-          </section>
-          <section class="hub-live-timeline" aria-labelledby="hubLiveTimelineTitle">
-            <header><div><h2 id="hubLiveTimelineTitle">Dernières activités</h2><span class="hub-live-pulse" aria-hidden="true"></span></div><div class="hub-kommu-filters" data-kommu-center-only hidden aria-label="Filtrer l'activité"><button class="is-active" type="button" data-hub-activity-filter="all">Tout</button><button type="button" data-hub-activity-filter="social">Social</button><button type="button" data-hub-activity-filter="music">Musique</button></div></header>
-            <div id="hubLiveActivityList"><p class="app-loading">Chargement de l'activité...</p></div>
-          </section>
+          <div class="hub-kommu-content">
+            <section class="hub-live-timeline" aria-labelledby="hubLiveTimelineTitle">
+              <header><div><span class="hub-section-icon is-pink" aria-hidden="true">↯</span><span><small>LE FLUX</small><h2 id="hubLiveTimelineTitle">Dernières activités</h2></span></div><div class="hub-kommu-filters" data-kommu-center-only hidden aria-label="Filtrer l'activité"><button class="is-active" type="button" data-hub-activity-filter="all">Tout</button><button type="button" data-hub-activity-filter="social">Social</button><button type="button" data-hub-activity-filter="music">Musique</button><button type="button" data-hub-activity-filter="games">Jeux</button></div></header>
+              <div id="hubLiveActivityList"><p class="app-loading">Chargement de l'activité...</p></div>
+            </section>
+            <section class="hub-kommu-popular" data-kommu-center-only hidden aria-labelledby="hubKommuPopularTitle">
+              <header><div><span class="hub-section-icon is-orange" aria-hidden="true">★</span><span><small>À NE PAS RATER</small><h2 id="hubKommuPopularTitle">Ça fait parler</h2></span></div><small>7 derniers jours</small></header>
+              <div id="hubKommuPopular"><p class="app-loading">Recherche des discussions...</p></div>
+            </section>
+          </div>
         </section>
 
         <section class="app-view hub-view" id="hubMusicView" data-app-screen="music">
@@ -717,7 +730,7 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/social-app.js?v=61" defer></script>
-    <script src="/social-hub.js?v=45" defer></script>
+    <script src="/social-hub.js?v=46" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>

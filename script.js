@@ -2931,6 +2931,13 @@ function webKommuActivityLabel(entry) {
   return "vient de publier une kafouille";
 }
 
+function webKommuActivityMeta(entry) {
+  if (["listen", "playlist"].includes(entry.type)) return { className: "music", glyph: "♫" };
+  if (["blindtest", "kafmillion"].includes(entry.type)) return { className: "games", glyph: entry.type === "kafmillion" ? "K" : "?" };
+  if (entry.type === "comment") return { className: "comment", glyph: "↳" };
+  return { className: "social", glyph: "✎" };
+}
+
 function webKommuAvatar(entry) {
   return `<span class="web-kommu-avatar"><img src="${socialAuthorAvatar(entry.avatarUrl)}" alt="" loading="lazy" decoding="async" />${entry.kafFrameImage ? `<img class="web-kommu-avatar-frame" src="${escapeHtml(entry.kafFrameImage)}" alt="" loading="lazy" decoding="async" />` : ""}</span>`;
 }
@@ -2947,8 +2954,9 @@ function renderWebKommuCenter() {
   webKommuActivity.innerHTML = socialRecentActivity.length ? socialRecentActivity.slice(0, 10).map((entry, index) => {
     const target = entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" || entry.type === "kafmillion" ? "game" : "social";
     const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
-    return `<button type="button" class="web-kommu-activity-row" data-page="${target}"${postId ? ` data-web-kommu-post="${escapeHtml(postId)}"` : ""} style="--web-kommu-delay:${Math.min(index, 8) * 40}ms">${webKommuAvatar(entry)}<span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(webKommuActivityLabel(entry))}</small></span><time>${escapeHtml(webKommuRelativeTime(entry.createdAt))}</time></button>`;
-  }).join("") : `<p class="social-sidebar-empty">Le centre est calme pour le moment.</p>`;
+    const meta = webKommuActivityMeta(entry);
+    return `<button type="button" class="web-kommu-activity-row is-${meta.className}" data-page="${target}"${postId ? ` data-web-kommu-post="${escapeHtml(postId)}"` : ""} style="--web-kommu-delay:${Math.min(index, 8) * 40}ms">${webKommuAvatar(entry)}<i class="web-kommu-kind" aria-hidden="true">${meta.glyph}</i><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(webKommuActivityLabel(entry))}</small></span><time>${escapeHtml(webKommuRelativeTime(entry.createdAt))}</time></button>`;
+  }).join("") : `<p class="social-sidebar-empty">Le Hub est calme pour le moment.</p>`;
 
   if (webKommuPopular) webKommuPopular.innerHTML = socialPopularPosts.length ? socialPopularPosts.map((post, index) => {
     const interactions = Number(post.likeCount || 0) + Number(post.commentCount || 0) + Number(post.reactionCount || 0);
