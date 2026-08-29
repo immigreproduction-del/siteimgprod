@@ -102,17 +102,17 @@ let kommuResponse = await community.onRequestGet({
   env: { IMMIGRE_DB: fakeDb({ id: "user-luigi", username: "Luigi" }) },
 });
 let kommuData = await kommuResponse.json();
-assert.equal(kommuData.kommuCenterEnabled, true, "Luigi must have access to the private Kommu center");
-assert.ok(kommuData.summary, "The private Kommu center must receive its activity summary");
+assert.equal(kommuData.kommuCenterEnabled, true, "Luigi must have access to the Kommu center");
+assert.ok(kommuData.summary, "The Kommu center must receive its activity summary");
 
 kommuResponse = await community.onRequestGet({
   request: request("https://immigreprod.pages.dev/api/community?view=recent-activity", { headers: { Cookie: "immigre_session=test-session" } }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-public", username: "Elzen" }) },
 });
 kommuData = await kommuResponse.json();
-assert.equal(kommuData.kommuCenterEnabled, false, "Other members must keep the classic Kommu Live");
-assert.equal(kommuData.summary, undefined, "Private Kommu statistics must not be exposed to other members");
-assert.equal(kommuData.popularPosts, undefined, "Private popular discussions must not be exposed to other members");
+assert.equal(kommuData.kommuCenterEnabled, true, "Every member must have access to the Kommu center");
+assert.ok(kommuData.summary, "Every member must receive the Kommu activity summary");
+assert.ok(Array.isArray(kommuData.popularPosts), "Every member must receive the popular discussions");
 
 assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://evil.example" } }))?.status, 403);
 assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://immigreprod.pages.dev" } })), null);

@@ -1021,7 +1021,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (view === "recent-activity") {
-    const kommuCenterEnabled = new Set(["luigi", "louisdegigi"]).has(String(user?.username || "").trim().toLowerCase());
+    const kommuCenterEnabled = true;
     const read = async (query, ...bindings) => {
       try { return (await env.IMMIGRE_DB.prepare(query).bind(...bindings).all()).results || []; }
       catch (error) { if (/no such table|no such column/i.test(String(error?.message || error))) return []; throw error; }
