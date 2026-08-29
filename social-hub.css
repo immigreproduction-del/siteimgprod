@@ -983,12 +983,12 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-kommu-signal i:nth-child(1) { height: 34%; }
 .hub-kommu-signal i:nth-child(2) { height: 90%; animation-delay: -.4s; }
 .hub-kommu-signal i:nth-child(3) { height: 58%; animation-delay: -.7s; }
-.hub-kommu-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-top: 1px solid var(--app-border); border-bottom: 1px solid var(--app-border); }
+.hub-kommu-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin-top: 12px; border-top: 1px solid var(--app-border); border-bottom: 1px solid var(--app-border); }
 .hub-kommu-stats>div { display: grid; gap: 2px; padding: 13px 8px; text-align: center; }
 .hub-kommu-stats>div+div { border-left: 1px solid var(--app-border); }
 .hub-kommu-stats strong { color: var(--app-text); font-size: 1.16rem; }
 .hub-kommu-stats small { color: var(--app-muted); font-size: .58rem; font-weight: 800; text-transform: uppercase; }
-.hub-kommu-actions { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; padding-top: 14px; }
+.hub-kommu-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; padding-top: 14px; }
 .hub-kommu-actions button { display: grid; justify-items: center; gap: 6px; min-width: 0; min-height: 67px; padding: 9px 4px; border: 1px solid var(--app-border); border-radius: 8px; background: rgba(255,255,255,.025); color: var(--app-text); }
 .hub-kommu-actions button:active { border-color: var(--app-orange); background: rgba(255,106,61,.11); transform: scale(.97); }
 .hub-kommu-actions span { display: grid; place-items: center; width: 28px; height: 28px; color: var(--app-orange); font-size: .92rem; font-weight: 950; }

@@ -1038,14 +1038,14 @@ export async function onRequestGet({ request, env }) {
       read(`SELECT p.id, p.name, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_playlists p JOIN community_users u ON u.id=p.owner_id ORDER BY p.created_at DESC LIMIT 4`),
       read(`SELECT l.track_id, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
-        FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 ORDER BY l.played_at DESC LIMIT 8`),
+        FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 OR u.id = ? ORDER BY l.played_at DESC LIMIT 8`, user?.id || ""),
       read(`SELECT s.best_score, s.updated_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_blindtest_scores s JOIN community_users u ON u.id=s.user_id ORDER BY s.updated_at DESC LIMIT 4`),
       read(`SELECT id, username, COALESCE(display_name,username) AS display_name, avatar_url, last_seen_at
         FROM community_users WHERE activity_consent = 1 AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 20`, onlineSince),
       read(`SELECT COUNT(*) AS count FROM community_posts WHERE created_at >= ?`, activitySince),
       read(`SELECT COUNT(*) AS count FROM community_post_comments WHERE created_at >= ?`, activitySince),
-      read(`SELECT COUNT(*) AS count FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 AND l.played_at >= ?`, activitySince),
+      read(`SELECT COUNT(*) AS count FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE (u.activity_consent = 1 OR u.id = ?) AND l.played_at >= ?`, user?.id || "", activitySince),
       read(`SELECT p.id, p.body, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url,
           (SELECT COUNT(*) FROM community_post_likes l WHERE l.post_id = p.id) AS like_count,
           (SELECT COUNT(*) FROM community_post_comments c WHERE c.post_id = p.id) AS comment_count,

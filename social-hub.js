@@ -84,7 +84,7 @@
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
-    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
+    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSessionId: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: false, activityRequest: null, liveUpdatedAt: "",
     dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicTimer: null,
   };
@@ -265,6 +265,9 @@
     if (menu) menu.innerHTML = next ? `<span class="hub-menu-live-icon">●</span><strong>Centre Kommu</strong><small>Bêta privée</small>` : `<span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small>`;
     const module = homeModuleCatalog.find((item) => item.id === "live");
     if (module) module.label = next ? "Centre Kommu" : "Live";
+    const liveTeaser = $("#hubLiveTeaser"), nowTeaser = $("#hubLiveNowTeaser");
+    if (liveTeaser) liveTeaser.hidden = next;
+    if (nowTeaser) nowTeaser.hidden = next;
     if (changed) renderHome();
   }
   function renderRecentActivity() {
@@ -294,7 +297,7 @@
     if (popular) popular.innerHTML = state.popularPosts.length ? state.popularPosts.map((post, index) => {
       const interactions = Number(post.likeCount || 0) + Number(post.commentCount || 0) + Number(post.reactionCount || 0);
       const body = String(post.body || "Une kafouille fait parler la kommu.").replace(/\s+/g, " ").trim();
-      return `<button type="button" class="hub-kommu-popular-row" data-app-view="feed"><span>0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><b>${interactions}<small> interactions</small></b><em aria-hidden="true">›</em></button>`;
+      return `<button type="button" class="hub-kommu-popular-row" data-hub-open-post="${escapeHtml(post.id)}"><span>0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><b>${interactions}<small> interactions</small></b><em aria-hidden="true">›</em></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>La place est libre</strong><small>Les discussions les plus actives apparaîtront ici.</small></div>`;
 
     const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
@@ -302,7 +305,11 @@
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
     members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}"><span class="hub-live-avatar">${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
     const filteredActivity = state.recentActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : ["listen", "playlist"].includes(entry.type)));
-    list.innerHTML = filteredActivity.length ? filteredActivity.map((entry) => `<button type="button" class="hub-live-entry" data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : "feed"}"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`).join("") : `<div class="hub-live-empty"><span>·</span><strong>Rien dans ce filtre pour le moment</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
+    list.innerHTML = filteredActivity.length ? filteredActivity.slice(0, 8).map((entry) => {
+      const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
+      const destination = postId ? `data-hub-open-post="${escapeHtml(postId)}"` : `data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : "feed"}"`;
+      return `<button type="button" class="hub-live-entry" ${destination}><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`;
+    }).join("") : `<div class="hub-live-empty"><span>·</span><strong>Rien dans ce filtre pour le moment</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
     const updated = $("#hubLiveUpdated");
     if (updated) updated.textContent = state.liveUpdatedAt ? `Actualisé ${relativeActivityTime(state.liveUpdatedAt)}` : "Actualisation en direct";
   }
@@ -902,7 +909,7 @@
 
   function recordHalfwayListen(track = state.currentTrack, force = false) {
     if (!track?.id || (!force && !(state.currentDuration > 0 && state.currentTime >= state.currentDuration / 2))) return false;
-    return queueListenRecord(track, `${state.token}:${track.id}:half`);
+    return queueListenRecord(track, `${state.listenSessionId}:${state.token}:${track.id}:half`);
   }
 
   function playTrack(track, list = state.tracks, index = list.indexOf(track), options = {}) {
@@ -1457,6 +1464,8 @@
     $("#hubRandomTrack").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
     $("#hubDailyKafmusicPlay").addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     $("#hubKommuDailyPlay")?.addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
+    $("#hubKommuCompose")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("immigre:open-compose")));
+    $("#hubLiveView")?.addEventListener("click", (event) => { const target = event.target.closest("[data-hub-open-post]"); if (target) window.dispatchEvent(new CustomEvent("immigre:open-post", { detail: { postId: target.dataset.hubOpenPost } })); });
     $("#hubClearQueue").addEventListener("click", () => { state.queue = []; localStorage.removeItem("immigre-app-hub-queue"); renderQueue(); });
     $("#hubStartRadio").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); state.shuffle = true; localStorage.setItem("immigre-app-shuffle", "true"); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
     $("#hubRadioRefresh").addEventListener("click", loadRadioQueue);
@@ -1464,7 +1473,7 @@
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubLiveActivityRefresh")?.addEventListener("click", loadRecentActivity);
     $$('[data-hub-activity-filter]').forEach((button) => button.addEventListener("click", () => { state.activityFilter = button.dataset.hubActivityFilter || "all"; $$('[data-hub-activity-filter]').forEach((item) => item.classList.toggle("is-active", item === button)); renderRecentActivity(); }));
-    window.addEventListener("immigre:activity-refresh", loadRecentActivity);
+    window.addEventListener("immigre:activity-refresh", () => { const active = state.activityRequest; if (active) active.finally(() => loadRecentActivity()); else loadRecentActivity(); });
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; state.miniShortcutDismissed = false; localStorage.removeItem("immigre-mini-shortcut-dismissed"); syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer); $("#hubSocialMusicClose").addEventListener("click", (event) => { event.stopPropagation(); pausePlayback(); state.miniShortcutDismissed = true; localStorage.setItem("immigre-mini-shortcut-dismissed", "1"); syncMiniPlayerVisibility(); });
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious); $("#hubPlayerNextUp").addEventListener("click", () => playNext());
     $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: state.shuffle }).catch(() => {}); updatePlayerUi(); });

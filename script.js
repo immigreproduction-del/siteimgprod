@@ -6908,14 +6908,21 @@ webKommuCompose?.addEventListener("click", () => {
   if (communityUser) window.setTimeout(() => socialPostBody?.focus(), 260);
   else openAccountAuth("login");
 });
-const openWebKommuItem = (event) => {
+const openWebKommuItem = async (event) => {
   const button = event.target.closest("button");
   if (!button) return;
   const page = button.dataset.page;
   if (page && page !== "social") { setPage(page); return; }
   const postId = button.dataset.webKommuPost;
   if (!postId) return;
-  const post = document.querySelector(`[data-social-post="${CSS.escape(postId)}"]`);
+  socialSearchTerm = "";
+  if (socialSearchInput) socialSearchInput.value = "";
+  renderSocialFeed();
+  let post = document.querySelector(`[data-social-post="${CSS.escape(postId)}"]`);
+  if (!post) {
+    await loadSocialFeed();
+    post = document.querySelector(`[data-social-post="${CSS.escape(postId)}"]`);
+  }
   if (post) {
     post.scrollIntoView({ behavior: "smooth", block: "center" });
     post.classList.add("social-interaction-pulse");

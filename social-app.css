@@ -699,6 +699,11 @@ textarea:focus-visible {
   transition: background 160ms ease;
 }
 
+.app-post.app-post-highlight {
+  background: color-mix(in srgb, var(--app-orange) 14%, var(--app-surface));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--app-orange) 68%, transparent);
+}
+
 @media (hover: hover) {
   .app-post:hover {
     background: color-mix(in srgb, var(--app-surface) 42%, transparent);

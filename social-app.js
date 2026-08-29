@@ -1639,6 +1639,25 @@
     setTimeout(() => $("#appComposeBody").focus(), 80);
   }
 
+  async function openFeedPost(postId) {
+    const wantedId = String(postId || "").trim();
+    if (!wantedId) return;
+    state.search = "";
+    const searchInput = $("#appSearchInput");
+    if (searchInput) searchInput.value = "";
+    setView("feed");
+    if (!state.posts.some((post) => String(post.id) === wantedId || String(post.original?.id) === wantedId)) await loadFeed();
+    renderFeed();
+    const reveal = () => {
+      const post = $(`[data-app-post="${CSS.escape(wantedId)}"]`) || $(`[data-app-post] [data-app-quote-post="${CSS.escape(wantedId)}"]`)?.closest("[data-app-post]");
+      if (!post) return showToast("Cette kafouille n'est plus disponible.", "error");
+      post.scrollIntoView({ behavior: "smooth", block: "center" });
+      post.classList.add("app-post-highlight");
+      window.setTimeout(() => post.classList.remove("app-post-highlight"), 1400);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(reveal));
+  }
+
   function composeDraftKey() { return `immigre-social-draft:${state.user?.id || "guest"}`; }
   function loadComposeDraft() {
     try { return JSON.parse(localStorage.getItem(composeDraftKey()) || "{}") || {}; } catch { return {}; }
@@ -2377,7 +2396,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=58", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=59", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2405,7 +2424,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=58", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=59", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2473,6 +2492,8 @@
       event.target.value = "";
     });
     $("#appComposeButton").addEventListener("click", openCompose);
+    window.addEventListener("immigre:open-compose", () => { setView("feed"); window.setTimeout(openCompose, 40); });
+    window.addEventListener("immigre:open-post", (event) => { void openFeedPost(event.detail?.postId); });
     $("#appVersionShortcut")?.addEventListener("click", openVersionHistory);
     $("#appAuthForm").addEventListener("submit", submitAuth);
     $("#appComposeForm").addEventListener("submit", submitPost);
