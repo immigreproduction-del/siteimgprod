@@ -25,7 +25,7 @@
         document.documentElement.classList.add("public-site-redesign");
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=22" />
+    <link rel="stylesheet" href="styles.css?v=23" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -380,6 +380,39 @@
               </span>
             </button>
             <button class="social-notification-toast-close" type="button" id="socialNotificationToastClose" aria-label="Fermer la notification">×</button>
+          </section>
+
+          <section class="web-kommu-center" id="webKommuCenter" hidden aria-labelledby="webKommuTitle">
+            <header class="web-kommu-heading">
+              <div>
+                <p class="eyebrow"><span aria-hidden="true"></span> EN DIRECT</p>
+                <h2 id="webKommuTitle">Le centre de la Kommu</h2>
+                <p id="webKommuPulse">Les dernières activités de la kommu arrivent.</p>
+              </div>
+              <button class="icon-button" type="button" id="webKommuRefresh" aria-label="Actualiser le centre de la Kommu" title="Actualiser">↻</button>
+            </header>
+            <div class="web-kommu-stats" aria-label="Activité des dernières 24 heures">
+              <div><strong id="webKommuOnline">0</strong><small>en ligne</small></div>
+              <div><strong id="webKommuPosts">0</strong><small>kafouilles</small></div>
+              <div><strong id="webKommuComments">0</strong><small>réponses</small></div>
+              <div><strong id="webKommuListens">0</strong><small>écoutes</small></div>
+            </div>
+            <div class="web-kommu-body">
+              <section class="web-kommu-stream" aria-labelledby="webKommuStreamTitle">
+                <div class="web-kommu-section-title"><h3 id="webKommuStreamTitle">Maintenant</h3><span class="social-live-mark" aria-hidden="true"></span></div>
+                <div id="webKommuActivity"><p class="social-sidebar-empty">Chargement de l'activité...</p></div>
+              </section>
+              <section class="web-kommu-popular" aria-labelledby="webKommuPopularTitle">
+                <div class="web-kommu-section-title"><h3 id="webKommuPopularTitle">Ça fait parler</h3><small>7 jours</small></div>
+                <div id="webKommuPopular"><p class="social-sidebar-empty">Recherche des discussions...</p></div>
+              </section>
+            </div>
+            <nav class="web-kommu-actions" aria-label="Raccourcis de la Kommu">
+              <button type="button" id="webKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Une kafouille</small></button>
+              <button type="button" data-page="music"><span aria-hidden="true">♫</span><strong>Musique</strong><small>Écouter ensemble</small></button>
+              <button type="button" data-page="game"><span aria-hidden="true">✦</span><strong>Games</strong><small>Défier la kommu</small></button>
+              <button type="button" data-page="account"><span aria-hidden="true">◎</span><strong>Profil</strong><small>Voir ton espace</small></button>
+            </nav>
           </section>
 
           <section class="social-composer-card" id="socialComposerCard">
@@ -1415,7 +1448,7 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=26"></script>
+    <script src="script.js?v=27"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>

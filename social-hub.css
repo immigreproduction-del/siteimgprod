@@ -964,17 +964,50 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-live-now-teaser .hub-live-teaser-icon { background: rgba(255,106,61,.13); color: var(--app-orange); font-size: .9rem; }
 .hub-live-now-teaser > b { color: var(--app-orange); }
 .hub-live-view { width: min(760px,100%); margin-inline: auto; }
+.hub-nav-kommu { color: #59e3a3; font-size: .78rem; text-shadow: 0 0 12px rgba(89,227,163,.72); }
+.hub-more-button { position: relative; }
+.hub-more-button>#appNotificationBadge { position: absolute; top: -3px; right: -3px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border: 2px solid var(--app-bg); border-radius: 9px; background: var(--app-orange); color: #fff; font-size: .53rem; line-height: 1; }
+.hub-more-button>#appNotificationBadge[hidden] { display: none; }
 .hub-live-heading .app-kicker { display: flex; align-items: center; gap: 7px; }
 .hub-live-heading h1 { margin-bottom: 4px; }
 .hub-live-heading small { color: var(--app-muted); font-size: .72rem; }
 .hub-live-dot,.hub-live-pulse { width: 9px; height: 9px; border-radius: 50%; background: #42d88f; box-shadow: 0 0 0 4px rgba(66,216,143,.12),0 0 18px rgba(66,216,143,.55); }
 .hub-live-dot { animation: hub-live-dot 1.6s ease-in-out infinite; }
-.hub-live-members,.hub-live-timeline { margin-top: 22px; border-top: 1px solid var(--app-border); }
-.hub-live-members>header,.hub-live-timeline>header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 20px 2px 13px; }
-.hub-live-members>header>div,.hub-live-timeline>header>div { display: flex; align-items: center; gap: 9px; }
-.hub-live-members h2,.hub-live-timeline h2 { margin: 0; font-size: 1.08rem; letter-spacing: 0; }
+.hub-kommu-pulse { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 18px; margin-top: 12px; padding: 18px; border-left: 3px solid #55dfa0; background: linear-gradient(110deg,rgba(54,196,132,.14),rgba(255,106,61,.07) 68%,transparent); }
+.hub-kommu-pulse>div { display: grid; gap: 4px; }
+.hub-kommu-pulse small { color: #63e7a7; font-size: .61rem; font-weight: 950; letter-spacing: .08em; }
+.hub-kommu-pulse h2 { margin: 0; font-size: 1.18rem; letter-spacing: 0; }
+.hub-kommu-pulse p { margin: 0; color: var(--app-muted); font-size: .72rem; line-height: 1.45; }
+.hub-kommu-signal { display: flex; align-items: end; gap: 4px; height: 34px; }
+.hub-kommu-signal i { display: block; width: 4px; border-radius: 2px; background: #55dfa0; box-shadow: 0 0 10px rgba(85,223,160,.48); animation: hub-kommu-level 1s ease-in-out infinite alternate; }
+.hub-kommu-signal i:nth-child(1) { height: 34%; }
+.hub-kommu-signal i:nth-child(2) { height: 90%; animation-delay: -.4s; }
+.hub-kommu-signal i:nth-child(3) { height: 58%; animation-delay: -.7s; }
+.hub-kommu-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-top: 1px solid var(--app-border); border-bottom: 1px solid var(--app-border); }
+.hub-kommu-stats>div { display: grid; gap: 2px; padding: 13px 8px; text-align: center; }
+.hub-kommu-stats>div+div { border-left: 1px solid var(--app-border); }
+.hub-kommu-stats strong { color: var(--app-text); font-size: 1.16rem; }
+.hub-kommu-stats small { color: var(--app-muted); font-size: .58rem; font-weight: 800; text-transform: uppercase; }
+.hub-kommu-actions { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; padding-top: 14px; }
+.hub-kommu-actions button { display: grid; justify-items: center; gap: 6px; min-width: 0; min-height: 67px; padding: 9px 4px; border: 1px solid var(--app-border); border-radius: 8px; background: rgba(255,255,255,.025); color: var(--app-text); }
+.hub-kommu-actions button:active { border-color: var(--app-orange); background: rgba(255,106,61,.11); transform: scale(.97); }
+.hub-kommu-actions span { display: grid; place-items: center; width: 28px; height: 28px; color: var(--app-orange); font-size: .92rem; font-weight: 950; }
+.hub-kommu-actions strong { max-width: 100%; overflow: hidden; font-size: .64rem; text-overflow: ellipsis; white-space: nowrap; }
+.hub-kommu-daily { display: grid; grid-template-columns: 64px minmax(0,1fr) 42px; align-items: center; gap: 12px; margin-top: 18px; padding: 12px; border: 1px solid rgba(255,106,61,.28); border-radius: 8px; background: rgba(255,106,61,.065); }
+.hub-kommu-daily>img { width: 64px; height: 64px; border-radius: 6px; object-fit: cover; }
+.hub-kommu-daily>div { display: grid; min-width: 0; gap: 3px; }
+.hub-kommu-daily small { color: var(--app-orange); font-size: .55rem; font-weight: 950; letter-spacing: .08em; }
+.hub-kommu-daily h2,.hub-kommu-daily p { overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; }
+.hub-kommu-daily h2 { font-size: .9rem; letter-spacing: 0; }
+.hub-kommu-daily p { color: var(--app-muted); font-size: .62rem; }
+.hub-kommu-daily>button { display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--app-orange); color: #fff; box-shadow: 0 7px 18px rgba(255,106,61,.25); }
+.hub-live-members,.hub-kommu-popular,.hub-live-timeline { margin-top: 22px; border-top: 1px solid var(--app-border); }
+.hub-live-members>header,.hub-kommu-popular>header,.hub-live-timeline>header { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 20px 2px 13px; }
+.hub-live-members>header>div,.hub-kommu-popular>header>div,.hub-live-timeline>header>div { display: flex; align-items: center; gap: 9px; }
+.hub-live-members h2,.hub-kommu-popular h2,.hub-live-timeline h2 { margin: 0; font-size: 1.08rem; letter-spacing: 0; }
 .hub-live-members header span { min-width: 25px; padding: 3px 7px; border-radius: 999px; background: rgba(66,216,143,.13); color: #63e7a7; font-size: .7rem; font-weight: 900; text-align: center; }
-.hub-live-members header>small { color: var(--app-muted); font-size: .66rem; text-align: right; }
+.hub-live-members header>small,.hub-kommu-popular header>small { color: var(--app-muted); font-size: .66rem; text-align: right; }
+.hub-kommu-popular header span { padding: 3px 7px; border-radius: 999px; background: rgba(255,106,61,.11); color: var(--app-orange); font-size: .61rem; font-weight: 900; }
 #hubLiveMembers { display: flex; gap: 13px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: none; scroll-snap-type: x proximity; }
 #hubLiveMembers::-webkit-scrollbar { display: none; }
 #hubLiveMembers>button { flex: 0 0 84px; display: grid; justify-items: center; gap: 4px; padding: 5px 2px; border: 0; background: transparent; color: inherit; text-align: center; scroll-snap-align: start; }
@@ -995,12 +1028,24 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-live-entry small,.hub-live-entry time { color: var(--app-muted); font-size: .68rem; }
 .hub-live-entry em { color: var(--app-muted); font-size: 1.2rem; font-style: normal; }
 .hub-live-entry:active { background: rgba(255,255,255,.035); }
+.hub-kommu-popular-row { display: grid; grid-template-columns: 32px minmax(0,1fr) auto 10px; align-items: center; gap: 10px; width: 100%; padding: 13px 2px; border: 0; border-bottom: 1px solid var(--app-border); background: transparent; color: inherit; text-align: left; }
+.hub-kommu-popular-row>span:first-child { color: var(--app-orange); font-size: .66rem; font-weight: 950; }
+.hub-kommu-popular-row>span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
+.hub-kommu-popular-row small { color: var(--app-muted); font-size: .6rem; }
+.hub-kommu-popular-row strong { overflow: hidden; font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+.hub-kommu-popular-row>b { color: #63e7a7; font-size: .7rem; white-space: nowrap; }
+.hub-kommu-popular-row>b small { color: inherit; font-size: .55rem; }
+.hub-kommu-popular-row>em { color: var(--app-muted); font-size: 1.2rem; font-style: normal; }
+.hub-kommu-filters { display: flex !important; gap: 4px !important; padding: 3px; border: 1px solid var(--app-border); border-radius: 7px; background: rgba(0,0,0,.12); }
+.hub-kommu-filters button { min-height: 28px; padding: 4px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--app-muted); font-size: .59rem; font-weight: 850; }
+.hub-kommu-filters button.is-active { background: var(--app-orange); color: #fff; }
 .hub-live-empty { display: grid; justify-items: center; width: 100%; gap: 5px; padding: 28px 14px; color: var(--app-muted); text-align: center; }
 .hub-live-empty>span { color: #42d88f; font-size: 1.4rem; }
 .hub-live-empty strong { color: var(--app-text); font-size: .82rem; }
 .hub-live-empty small { font-size: .68rem; }
 @keyframes hub-live-dot { 50% { opacity: .55; transform: scale(.88); } }
 @keyframes hub-live-ring { from { opacity: .8; transform: translate(-50%,-50%) scale(.6); } to { opacity: 0; transform: translate(-50%,-50%) scale(2.4); } }
+@keyframes hub-kommu-level { to { height: 24%; opacity: .45; } }
 
 @media (max-height: 720px) and (max-width: 620px) {
   html.app-android-apk .hub-player-art-stage { margin-top: 6px; margin-bottom: 13px; }
@@ -1022,6 +1067,11 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
   .hub-daily-kafmusic p { font-size: .62rem; }
   .hub-daily-kafmusic>button { grid-template-columns: 1fr; width: 42px; height: 42px; padding: 5px; }
   .hub-daily-kafmusic>button b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .hub-live-timeline>header { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .hub-kommu-filters { width: 100%; }
+  .hub-kommu-filters button { flex: 1; }
+  .hub-kommu-popular-row { grid-template-columns: 26px minmax(0,1fr) auto 8px; gap: 7px; }
+  .hub-kommu-popular-row>b small { display: none; }
 }
 @media (max-width: 430px) {
   html.app-android-apk .app-brand img { width: 32px; height: 32px; }

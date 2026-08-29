@@ -361,6 +361,16 @@ const socialComposerAvatar = document.querySelector("#socialComposerAvatar");
 const socialActiveMemberCount = document.querySelector("#socialActiveMemberCount");
 const socialRecentMembers = document.querySelector("#socialRecentMembers");
 const socialTrendingList = document.querySelector("#socialTrendingList");
+const webKommuPulse = document.querySelector("#webKommuPulse");
+const webKommuCenter = document.querySelector("#webKommuCenter");
+const webKommuOnline = document.querySelector("#webKommuOnline");
+const webKommuPosts = document.querySelector("#webKommuPosts");
+const webKommuComments = document.querySelector("#webKommuComments");
+const webKommuListens = document.querySelector("#webKommuListens");
+const webKommuActivity = document.querySelector("#webKommuActivity");
+const webKommuPopular = document.querySelector("#webKommuPopular");
+const webKommuRefresh = document.querySelector("#webKommuRefresh");
+const webKommuCompose = document.querySelector("#webKommuCompose");
 const socialThemeToggle = document.querySelector("#socialThemeToggle");
 const socialNotificationToast = document.querySelector("#socialNotificationToast");
 const socialNotificationToastOpen = document.querySelector("#socialNotificationToastOpen");
@@ -528,6 +538,10 @@ let dailyVoteData = null;
 let dailyVoteSubmitting = false;
 let socialPosts = [];
 let socialOnlineMembers = [];
+let socialRecentActivity = [];
+let socialActivitySummary = {};
+let socialPopularPosts = [];
+let socialKommuCenterEnabled = false;
 let socialPresenceLoading = false;
 let socialMediaAsset = null;
 let socialYoutubePreviewUrl = "";
@@ -2898,6 +2912,50 @@ function renderSocialFeed() {
   renderSocialDiscovery();
 }
 
+function webKommuRelativeTime(value) {
+  const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
+  if (!Number.isFinite(elapsed) || elapsed < 45_000) return "maintenant";
+  const minutes = Math.floor(elapsed / 60_000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  return socialDateLabel(value);
+}
+
+function webKommuActivityLabel(entry) {
+  if (entry.type === "listen") return `a écouté ${tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
+  if (entry.type === "playlist") return `a créé ${entry.name || "une playlist"}`;
+  if (entry.type === "blindtest") return `a atteint ${Number(entry.best_score || 0)}/10 au Kafblindtest`;
+  if (entry.type === "comment") return "a répondu à une kafouille";
+  return "vient de publier une kafouille";
+}
+
+function webKommuAvatar(entry) {
+  return `<span class="web-kommu-avatar"><img src="${socialAuthorAvatar(entry.avatarUrl)}" alt="" loading="lazy" decoding="async" />${entry.kafFrameImage ? `<img class="web-kommu-avatar-frame" src="${escapeHtml(entry.kafFrameImage)}" alt="" loading="lazy" decoding="async" />` : ""}</span>`;
+}
+
+function renderWebKommuCenter() {
+  if (webKommuCenter) webKommuCenter.hidden = !socialKommuCenterEnabled;
+  if (!webKommuActivity || !socialKommuCenterEnabled) return;
+  const summary = socialActivitySummary || {};
+  const onlineCount = Number(summary.online ?? socialOnlineMembers.length);
+  const total = Number(summary.posts24h || 0) + Number(summary.comments24h || 0) + Number(summary.listens24h || 0);
+  if (webKommuPulse) webKommuPulse.textContent = total ? `${total} activité${total > 1 ? "s" : ""} ces dernières 24 heures. ${onlineCount ? `${onlineCount} membre${onlineCount > 1 ? "s" : ""} en ligne maintenant.` : ""}` : "La prochaine activité de la kommu apparaîtra ici en direct.";
+  [[webKommuOnline, onlineCount], [webKommuPosts, summary.posts24h], [webKommuComments, summary.comments24h], [webKommuListens, summary.listens24h]].forEach(([node, value]) => { if (node) node.textContent = String(Number(value || 0)); });
+
+  webKommuActivity.innerHTML = socialRecentActivity.length ? socialRecentActivity.slice(0, 5).map((entry) => {
+    const target = entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "game" : "social";
+    const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
+    return `<button type="button" class="web-kommu-activity-row" data-page="${target}"${postId ? ` data-web-kommu-post="${escapeHtml(postId)}"` : ""}>${webKommuAvatar(entry)}<span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(webKommuActivityLabel(entry))}</small></span><time>${escapeHtml(webKommuRelativeTime(entry.createdAt))}</time></button>`;
+  }).join("") : `<p class="social-sidebar-empty">Le centre est calme pour le moment.</p>`;
+
+  if (webKommuPopular) webKommuPopular.innerHTML = socialPopularPosts.length ? socialPopularPosts.map((post, index) => {
+    const interactions = Number(post.likeCount || 0) + Number(post.commentCount || 0) + Number(post.reactionCount || 0);
+    const body = String(post.body || "Une kafouille fait parler la kommu.").replace(/\s+/g, " ").trim();
+    return `<button type="button" class="web-kommu-popular-row" data-web-kommu-post="${escapeHtml(post.id)}"><b>0${index + 1}</b><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><em>${interactions} interaction${interactions > 1 ? "s" : ""}</em></button>`;
+  }).join("") : `<p class="social-sidebar-empty">Les discussions populaires apparaîtront ici.</p>`;
+}
+
 function renderSocialDiscovery() {
   const hashtags = new Map();
   socialPosts.forEach((post) => {
@@ -2941,6 +2999,7 @@ function renderSocialDiscovery() {
       `).join("")
       : `<p>Les prochains sujets naîtront ici.</p>`;
   }
+  renderWebKommuCenter();
 }
 
 async function loadSocialPresence() {
@@ -2949,8 +3008,16 @@ async function loadSocialPresence() {
   try {
     const data = await communityApi(null, "?view=recent-activity");
     socialOnlineMembers = Array.isArray(data.onlineMembers) ? data.onlineMembers : [];
+    socialKommuCenterEnabled = data.kommuCenterEnabled === true;
+    socialRecentActivity = Array.isArray(data.activity) ? data.activity : [];
+    socialActivitySummary = data.summary && typeof data.summary === "object" ? data.summary : {};
+    socialPopularPosts = Array.isArray(data.popularPosts) ? data.popularPosts : [];
   } catch {
     socialOnlineMembers = [];
+    socialKommuCenterEnabled = false;
+    socialRecentActivity = [];
+    socialActivitySummary = {};
+    socialPopularPosts = [];
   } finally {
     socialPresenceLoading = false;
     renderSocialDiscovery();
@@ -6831,6 +6898,34 @@ socialRefresh?.addEventListener("click", async () => {
     socialRefresh.classList.remove("is-refreshing");
   }
 });
+webKommuRefresh?.addEventListener("click", async () => {
+  webKommuRefresh.classList.add("is-refreshing");
+  try { await loadSocialPresence(); }
+  finally { webKommuRefresh.classList.remove("is-refreshing"); }
+});
+webKommuCompose?.addEventListener("click", () => {
+  socialComposerCard?.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (communityUser) window.setTimeout(() => socialPostBody?.focus(), 260);
+  else openAccountAuth("login");
+});
+const openWebKommuItem = (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const page = button.dataset.page;
+  if (page && page !== "social") { setPage(page); return; }
+  const postId = button.dataset.webKommuPost;
+  if (!postId) return;
+  const post = document.querySelector(`[data-social-post="${CSS.escape(postId)}"]`);
+  if (post) {
+    post.scrollIntoView({ behavior: "smooth", block: "center" });
+    post.classList.add("social-interaction-pulse");
+    window.setTimeout(() => post.classList.remove("social-interaction-pulse"), 900);
+  } else {
+    document.querySelector(".social-feed-heading")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+};
+webKommuActivity?.addEventListener("click", openWebKommuItem);
+webKommuPopular?.addEventListener("click", openWebKommuItem);
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
 socialSidebarNotifications?.addEventListener("click", toggleSocialNotifications);
 socialNotificationsRead?.addEventListener("click", () => markSocialNotificationsRead());

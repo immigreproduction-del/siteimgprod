@@ -97,6 +97,23 @@ assert.equal(community.normalizeMediaItems(Array.from({ length: 6 }, (_, index) 
 assert.equal(community.storedMediaItems(JSON.stringify(galleryItems), "gallery", "").length, 2);
 assert.equal(community.storedMediaItems("https://res.cloudinary.com/demo/image/upload/legacy.webp", "image", "legacy").length, 1);
 
+let kommuResponse = await community.onRequestGet({
+  request: request("https://immigreprod.pages.dev/api/community?view=recent-activity", { headers: { Cookie: "immigre_session=test-session" } }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-luigi", username: "Luigi" }) },
+});
+let kommuData = await kommuResponse.json();
+assert.equal(kommuData.kommuCenterEnabled, true, "Luigi must have access to the private Kommu center");
+assert.ok(kommuData.summary, "The private Kommu center must receive its activity summary");
+
+kommuResponse = await community.onRequestGet({
+  request: request("https://immigreprod.pages.dev/api/community?view=recent-activity", { headers: { Cookie: "immigre_session=test-session" } }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-public", username: "Elzen" }) },
+});
+kommuData = await kommuResponse.json();
+assert.equal(kommuData.kommuCenterEnabled, false, "Other members must keep the classic Kommu Live");
+assert.equal(kommuData.summary, undefined, "Private Kommu statistics must not be exposed to other members");
+assert.equal(kommuData.popularPosts, undefined, "Private popular discussions must not be exposed to other members");
+
 assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://evil.example" } }))?.status, 403);
 assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://immigreprod.pages.dev" } })), null);
 

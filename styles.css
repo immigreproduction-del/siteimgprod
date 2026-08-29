@@ -11924,6 +11924,322 @@ body[data-page="social"] .social-empty-state {
   }
 }
 
+/* Centre de vie de la Kommu — web */
+body[data-page="social"] .web-kommu-center {
+  margin: 12px 0;
+  overflow: hidden;
+  border: 1px solid var(--social-v2-line);
+  border-radius: 8px;
+  background: var(--social-v2-panel);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.14);
+}
+
+body[data-page="social"] .web-kommu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 104px;
+  padding: 19px 20px;
+  border-left: 4px solid var(--social-v2-green);
+  background: linear-gradient(110deg, rgba(63, 196, 141, 0.14), rgba(255, 98, 54, 0.07) 66%, transparent);
+}
+
+body[data-page="social"] .web-kommu-heading > div {
+  display: grid;
+  gap: 4px;
+}
+
+body[data-page="social"] .web-kommu-heading .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--social-v2-green);
+  font-size: 0.62rem;
+}
+
+body[data-page="social"] .web-kommu-heading .eyebrow span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--social-v2-green);
+  box-shadow: 0 0 0 5px rgba(63, 196, 141, 0.12), 0 0 16px rgba(63, 196, 141, 0.5);
+  animation: social-kommu-pulse 1.8s ease-in-out infinite;
+}
+
+body[data-page="social"] .web-kommu-heading h2 {
+  margin: 0;
+  color: var(--social-v2-text);
+  font-size: 1.35rem;
+  letter-spacing: 0;
+}
+
+body[data-page="social"] .web-kommu-heading p:last-child {
+  margin: 0;
+  color: var(--social-v2-muted);
+  font-size: 0.73rem;
+}
+
+body[data-page="social"] .web-kommu-heading .icon-button {
+  flex: 0 0 40px;
+  border-color: var(--social-v2-line);
+  border-radius: 7px;
+  background: var(--social-v2-panel-raised);
+  color: var(--social-v2-text);
+}
+
+body[data-page="social"] .web-kommu-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--social-v2-line);
+  border-bottom: 1px solid var(--social-v2-line);
+}
+
+body[data-page="social"] .web-kommu-stats > div {
+  display: grid;
+  gap: 3px;
+  padding: 14px 10px;
+  text-align: center;
+}
+
+body[data-page="social"] .web-kommu-stats > div + div {
+  border-left: 1px solid var(--social-v2-line);
+}
+
+body[data-page="social"] .web-kommu-stats strong {
+  color: var(--social-v2-text);
+  font-size: 1.22rem;
+}
+
+body[data-page="social"] .web-kommu-stats small {
+  color: var(--social-v2-muted);
+  font-size: 0.6rem;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+body[data-page="social"] .web-kommu-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
+}
+
+body[data-page="social"] .web-kommu-stream,
+body[data-page="social"] .web-kommu-popular {
+  min-width: 0;
+  padding: 16px 18px 10px;
+}
+
+body[data-page="social"] .web-kommu-popular {
+  border-left: 1px solid var(--social-v2-line);
+}
+
+body[data-page="social"] .web-kommu-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 5px;
+}
+
+body[data-page="social"] .web-kommu-section-title h3 {
+  margin: 0;
+  color: var(--social-v2-text);
+  font-size: 0.82rem;
+  letter-spacing: 0;
+}
+
+body[data-page="social"] .web-kommu-section-title small {
+  margin-left: auto;
+  color: var(--social-v2-orange);
+  font-size: 0.58rem;
+  font-weight: 900;
+}
+
+body[data-page="social"] .web-kommu-activity-row,
+body[data-page="social"] .web-kommu-popular-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--social-v2-line);
+  background: transparent;
+  color: var(--social-v2-text);
+  text-align: left;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+body[data-page="social"] .web-kommu-activity-row:hover,
+body[data-page="social"] .web-kommu-popular-row:hover {
+  background: var(--social-v2-orange-soft);
+}
+
+body[data-page="social"] .web-kommu-activity-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 59px;
+  padding: 8px 4px;
+}
+
+body[data-page="social"] .web-kommu-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+}
+
+body[data-page="social"] .web-kommu-avatar > img:first-child {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--social-v2-line);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+body[data-page="social"] .web-kommu-avatar .web-kommu-avatar-frame {
+  position: absolute;
+  z-index: 2;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+body[data-page="social"] .web-kommu-activity-row > span:nth-child(2),
+body[data-page="social"] .web-kommu-popular-row > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+body[data-page="social"] .web-kommu-activity-row strong,
+body[data-page="social"] .web-kommu-activity-row small,
+body[data-page="social"] .web-kommu-popular-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body[data-page="social"] .web-kommu-activity-row strong,
+body[data-page="social"] .web-kommu-popular-row strong {
+  font-size: 0.7rem;
+}
+
+body[data-page="social"] .web-kommu-activity-row small,
+body[data-page="social"] .web-kommu-activity-row time,
+body[data-page="social"] .web-kommu-popular-row small,
+body[data-page="social"] .web-kommu-popular-row em {
+  color: var(--social-v2-muted);
+  font-size: 0.6rem;
+  font-style: normal;
+}
+
+body[data-page="social"] .web-kommu-activity-row time {
+  white-space: nowrap;
+}
+
+body[data-page="social"] .web-kommu-popular-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 8px;
+  min-height: 59px;
+  padding: 8px 4px;
+}
+
+body[data-page="social"] .web-kommu-popular-row > b {
+  color: var(--social-v2-orange);
+  font-size: 0.64rem;
+}
+
+body[data-page="social"] .web-kommu-popular-row > em {
+  grid-column: 2;
+}
+
+body[data-page="social"] .web-kommu-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--social-v2-line);
+}
+
+body[data-page="social"] .web-kommu-actions button {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 0 9px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 10px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--social-v2-text);
+  text-align: left;
+}
+
+body[data-page="social"] .web-kommu-actions button + button {
+  border-left: 1px solid var(--social-v2-line);
+}
+
+body[data-page="social"] .web-kommu-actions button:hover {
+  background: var(--social-v2-orange-soft);
+}
+
+body[data-page="social"] .web-kommu-actions span {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--social-v2-orange);
+  font-size: 1rem;
+  font-weight: 950;
+}
+
+body[data-page="social"] .web-kommu-actions strong {
+  overflow: hidden;
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body[data-page="social"] .web-kommu-actions small {
+  overflow: hidden;
+  color: var(--social-v2-muted);
+  font-size: 0.56rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes social-kommu-pulse {
+  50% { opacity: 0.55; transform: scale(0.86); }
+}
+
+@media (max-width: 1080px) {
+  body[data-page="social"] .web-kommu-body { grid-template-columns: 1fr; }
+  body[data-page="social"] .web-kommu-popular { border-top: 1px solid var(--social-v2-line); border-left: 0; }
+}
+
+@media (max-width: 700px) {
+  body[data-page="social"] .web-kommu-heading { min-height: 92px; padding: 15px; }
+  body[data-page="social"] .web-kommu-heading h2 { font-size: 1.12rem; }
+  body[data-page="social"] .web-kommu-heading p:last-child { font-size: 0.65rem; }
+  body[data-page="social"] .web-kommu-stats > div { padding: 11px 5px; }
+  body[data-page="social"] .web-kommu-stats strong { font-size: 1rem; }
+  body[data-page="social"] .web-kommu-stats small { font-size: 0.5rem; }
+  body[data-page="social"] .web-kommu-stream,
+  body[data-page="social"] .web-kommu-popular { padding: 13px 12px 7px; }
+  body[data-page="social"] .web-kommu-actions button { grid-template-columns: 1fr; grid-template-rows: 28px auto; justify-items: center; gap: 2px; min-height: 66px; padding: 7px 3px; text-align: center; }
+  body[data-page="social"] .web-kommu-actions span { grid-row: 1; width: 28px; height: 28px; }
+  body[data-page="social"] .web-kommu-actions small { display: none; }
+  body[data-page="social"] .social-composer-card { width: calc(100% - 16px); max-width: calc(100% - 16px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="social"] .web-kommu-heading .eyebrow span { animation: none; }
+}
+
 /* Final responsive pass: keep the dense header readable without hiding navigation. */
 button,
 a,

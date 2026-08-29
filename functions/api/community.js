@@ -1021,15 +1021,20 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (view === "recent-activity") {
+    const kommuCenterEnabled = new Set(["luigi", "louisdegigi"]).has(String(user?.username || "").trim().toLowerCase());
     const read = async (query, ...bindings) => {
       try { return (await env.IMMIGRE_DB.prepare(query).bind(...bindings).all()).results || []; }
       catch (error) { if (/no such table|no such column/i.test(String(error?.message || error))) return []; throw error; }
     };
     const serverTime = new Date().toISOString();
     const onlineSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-    const [posts, playlists, listens, blindtests, onlineMembers] = await Promise.all([
+    const activitySince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const popularSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const [posts, comments, playlists, listens, blindtests, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts] = await Promise.all([
       read(`SELECT p.id, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_posts p JOIN community_users u ON u.id=p.user_id WHERE p.repost_of IS NULL ORDER BY p.created_at DESC LIMIT 5`),
+      read(`SELECT c.id, c.post_id, c.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+        FROM community_post_comments c JOIN community_users u ON u.id=c.user_id ORDER BY c.created_at DESC LIMIT 6`),
       read(`SELECT p.id, p.name, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_playlists p JOIN community_users u ON u.id=p.owner_id ORDER BY p.created_at DESC LIMIT 4`),
       read(`SELECT l.track_id, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
@@ -1038,13 +1043,37 @@ export async function onRequestGet({ request, env }) {
         FROM community_blindtest_scores s JOIN community_users u ON u.id=s.user_id ORDER BY s.updated_at DESC LIMIT 4`),
       read(`SELECT id, username, COALESCE(display_name,username) AS display_name, avatar_url, last_seen_at
         FROM community_users WHERE activity_consent = 1 AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 20`, onlineSince),
+      read(`SELECT COUNT(*) AS count FROM community_posts WHERE created_at >= ?`, activitySince),
+      read(`SELECT COUNT(*) AS count FROM community_post_comments WHERE created_at >= ?`, activitySince),
+      read(`SELECT COUNT(*) AS count FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 AND l.played_at >= ?`, activitySince),
+      read(`SELECT p.id, p.body, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url,
+          (SELECT COUNT(*) FROM community_post_likes l WHERE l.post_id = p.id) AS like_count,
+          (SELECT COUNT(*) FROM community_post_comments c WHERE c.post_id = p.id) AS comment_count,
+          (SELECT COUNT(*) FROM community_post_reactions r WHERE r.post_id = p.id) AS reaction_count
+        FROM community_posts p JOIN community_users u ON u.id=p.user_id
+        WHERE p.repost_of IS NULL AND p.created_at >= ?
+        ORDER BY ((like_count * 2) + (comment_count * 2) + reaction_count) DESC, p.created_at DESC LIMIT 3`, popularSince),
     ]);
     const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
     const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: entry.avatar_url || "", ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
     return json({
       serverTime,
+      kommuCenterEnabled,
+      summary: kommuCenterEnabled ? {
+        online: onlineMembers.length,
+        posts24h: Number(postCountRows[0]?.count || 0),
+        comments24h: Number(commentCountRows[0]?.count || 0),
+        listens24h: Number(listenCountRows[0]?.count || 0),
+      } : undefined,
       onlineMembers: onlineMembers.map((member) => ({ id: member.id, username: member.username, displayName: member.display_name, avatarUrl: member.avatar_url || "", ...frameFor(frameByUser, member.id), lastSeenAt: member.last_seen_at })),
-      activity: [...decorate(posts, "post"), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 24),
+      popularPosts: kommuCenterEnabled ? decorate(popularPosts, "popular").map((entry) => ({
+        ...entry,
+        body: entry.body || "Une nouvelle kafouille fait parler la kommu.",
+        likeCount: Number(entry.like_count || 0),
+        commentCount: Number(entry.comment_count || 0),
+        reactionCount: Number(entry.reaction_count || 0),
+      })) : undefined,
+      activity: [...decorate(posts, "post"), ...(kommuCenterEnabled ? decorate(comments, "comment") : []), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 24),
     });
   }
 
