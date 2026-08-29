@@ -77,33 +77,11 @@ const kafpoints = (await loadModule("functions/api/kafpoints.js")).namespace;
 const kafpointsCore = (await loadModule("functions/api/_kafpoints.js")).namespace;
 const push = (await loadModule("functions/api/push.js")).namespace;
 const calendarReminders = (await loadModule("functions/api/calendar-reminders.js")).namespace;
-const kafcaseMiddleware = (await loadModule("functions/kafcase-web/_middleware.js")).namespace;
 
 assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T21:59:59.000Z")), "2026-08-27", "The Kafpoint day must remain on Paris local time before midnight");
 assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T22:00:00.000Z")), "2026-08-28", "The Kafpoint day must change at Paris midnight in summer");
 assert.equal(kafpointsCore.kafNextResetAt(new Date("2026-08-27T21:00:00.000Z")), "2026-08-27T22:00:00.000Z", "The summer reward reset must target Paris midnight");
 assert.equal(kafpointsCore.kafNextResetAt(new Date("2026-01-12T22:00:00.000Z")), "2026-01-12T23:00:00.000Z", "The winter reward reset must target Paris midnight");
-
-let kafcaseResponse = await kafcaseMiddleware.onRequest({
-  request: request("https://immigreprod.pages.dev/kafcase-web/"),
-  env: { IMMIGRE_DB: fakeDb({ id: "user-1", username: "Luigi" }) },
-  next: async () => new Response("game"),
-});
-assert.equal(kafcaseResponse.status, 401, "Kafcase must require an authenticated community session");
-
-kafcaseResponse = await kafcaseMiddleware.onRequest({
-  request: request("https://immigreprod.pages.dev/kafcase-web/", { headers: { Cookie: "immigre_session=test-token" } }),
-  env: { IMMIGRE_DB: fakeDb({ id: "user-2", username: "Misty" }) },
-  next: async () => new Response("game"),
-});
-assert.equal(kafcaseResponse.status, 403, "Kafcase must reject players outside the private beta");
-
-kafcaseResponse = await kafcaseMiddleware.onRequest({
-  request: request("https://immigreprod.pages.dev/kafcase-web/", { headers: { Cookie: "immigre_session=test-token" } }),
-  env: { IMMIGRE_DB: fakeDb({ id: "user-1", username: "LouisDeGigi" }) },
-  next: async () => new Response("game"),
-});
-assert.equal(kafcaseResponse.status, 200, "Kafcase must allow Luigi's normalized identities");
 
 const galleryItems = community.normalizeMediaItems([
   { url: "https://res.cloudinary.com/demo/image/upload/one.webp", type: "image", publicId: "one" },

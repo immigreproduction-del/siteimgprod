@@ -1365,10 +1365,6 @@
   function bindEvents() {
     $("#hubMoreButton").addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
     $$("#hubMoreSheet [data-app-view]").forEach((button) => button.addEventListener("click", closeMore));
-    $$('[data-kafcase-entry]').forEach((button) => button.addEventListener("click", () => {
-      closeMore();
-      window.location.href = "/kafcase-web/?from=app";
-    }));
     $("#hubMusicSearch").addEventListener("input", renderMusic);
     $("#hubPlaylistRefresh").addEventListener("click", loadCommunityPlaylists);
     $("#hubCreatePlaylist").addEventListener("click", createCommunityPlaylist);
