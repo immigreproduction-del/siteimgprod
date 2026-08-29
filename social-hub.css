@@ -801,8 +801,15 @@ html.app-ios-player .hub-mini-open img { width: 49px; height: 49px; border-radiu
 
 /* APK Android uniquement : interface premium, moteur web stable en dessous. */
 html.app-android-apk body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
-html.app-android-apk .app-header { gap: 6px; padding-right: max(12px,env(safe-area-inset-right)); padding-left: max(12px,env(safe-area-inset-left)); }
-html.app-android-apk .app-header-actions { align-items: center; min-width: 0; gap: 3px; }
+html.app-android-apk .app-header { display: grid; grid-template-columns: minmax(0,1fr) max-content; gap: 6px; width: 100%; padding-right: max(12px,env(safe-area-inset-right)); padding-left: max(12px,env(safe-area-inset-left)); }
+html.app-android-apk .app-brand { width: 100%; overflow: hidden; }
+html.app-android-apk .app-brand span { overflow: hidden; }
+html.app-android-apk .app-header-actions { align-items: center; justify-self: end; min-width: 0; max-width: 100%; gap: 3px; white-space: nowrap; }
+html.app-android-apk .app-header-actions > .app-icon-button { flex: 0 0 38px; }
+html.app-android-apk .app-header-actions > .kafpoints-balance { min-width: 0; max-width: 98px; flex: 0 1 auto; }
+html.app-android-apk .kafpoints-balance > span { min-width: 0; overflow: hidden; }
+html.app-android-apk .kafpoints-balance strong { display: block; overflow: hidden; text-overflow: ellipsis; }
+html.app-android-apk .hub-more-button { flex-shrink: 0; }
 html.app-android-apk .app-push-button { position: relative; flex: 0 0 38px; font-size: 0; }
 html.app-android-apk .app-push-button::before { width: 13px; height: 14px; content: ""; border: 2px solid currentColor; border-bottom: 0; border-radius: 8px 8px 4px 4px; transform: translateY(-1px); }
 html.app-android-apk .app-push-button::after { position: absolute; bottom: 9px; width: 17px; height: 5px; content: ""; border-top: 2px solid currentColor; border-radius: 50%; box-shadow: 0 3px 0 -1px currentColor; }
@@ -1020,15 +1027,16 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-live-avatar .hub-live-avatar-frame { position: absolute; z-index: 2; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); border: 0; background: transparent; object-fit: contain; pointer-events: none; }
 .hub-live-avatar>b { position: absolute; right: 0; bottom: 1px; width: 13px; height: 13px; border: 3px solid var(--app-bg); border-radius: 50%; background: #42d88f; box-shadow: 0 0 10px rgba(66,216,143,.65); }
 #hubLiveActivityList { display: grid; }
-.hub-live-entry { display: grid; grid-template-columns: 48px minmax(0,1fr) auto 10px; align-items: center; gap: 11px; width: 100%; padding: 13px 2px; border: 0; border-bottom: 1px solid var(--app-border); background: transparent; color: inherit; text-align: left; }
+.hub-live-entry { display: grid; grid-template-columns: 48px minmax(0,1fr) auto 10px; align-items: center; gap: 11px; width: 100%; padding: 13px 2px; border: 0; border-bottom: 1px solid var(--app-border); background: transparent; color: inherit; text-align: left; animation: hub-kommu-entry-in 360ms cubic-bezier(.2,.78,.25,1) both; animation-delay: var(--hub-entry-delay,0ms); transition: background-color 160ms ease,transform 160ms ease; }
 .hub-live-entry .hub-live-avatar { width: 46px; height: 46px; }
 .hub-live-entry>span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
 .hub-live-entry strong,.hub-live-entry small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-live-entry strong { font-size: .82rem; }
 .hub-live-entry small,.hub-live-entry time { color: var(--app-muted); font-size: .68rem; }
 .hub-live-entry em { color: var(--app-muted); font-size: 1.2rem; font-style: normal; }
-.hub-live-entry:active { background: rgba(255,255,255,.035); }
-.hub-kommu-popular-row { display: grid; grid-template-columns: 32px minmax(0,1fr) auto 10px; align-items: center; gap: 10px; width: 100%; padding: 13px 2px; border: 0; border-bottom: 1px solid var(--app-border); background: transparent; color: inherit; text-align: left; }
+.hub-live-entry:hover { background: rgba(255,106,61,.055); transform: translateX(3px); }
+.hub-live-entry:active { background: rgba(255,255,255,.035); transform: scale(.99); }
+.hub-kommu-popular-row { display: grid; grid-template-columns: 32px minmax(0,1fr) auto 10px; align-items: center; gap: 10px; width: 100%; padding: 13px 2px; border: 0; border-bottom: 1px solid var(--app-border); background: transparent; color: inherit; text-align: left; animation: hub-kommu-entry-in 360ms cubic-bezier(.2,.78,.25,1) both; animation-delay: var(--hub-entry-delay,0ms); transition: background-color 160ms ease,transform 160ms ease; }
 .hub-kommu-popular-row>span:first-child { color: var(--app-orange); font-size: .66rem; font-weight: 950; }
 .hub-kommu-popular-row>span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
 .hub-kommu-popular-row small { color: var(--app-muted); font-size: .6rem; }
@@ -1036,6 +1044,7 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-kommu-popular-row>b { color: #63e7a7; font-size: .7rem; white-space: nowrap; }
 .hub-kommu-popular-row>b small { color: inherit; font-size: .55rem; }
 .hub-kommu-popular-row>em { color: var(--app-muted); font-size: 1.2rem; font-style: normal; }
+.hub-kommu-popular-row:hover { background: rgba(85,223,160,.045); transform: translateX(3px); }
 .hub-kommu-filters { display: flex !important; gap: 4px !important; padding: 3px; border: 1px solid var(--app-border); border-radius: 7px; background: rgba(0,0,0,.12); }
 .hub-kommu-filters button { min-height: 28px; padding: 4px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--app-muted); font-size: .59rem; font-weight: 850; }
 .hub-kommu-filters button.is-active { background: var(--app-orange); color: #fff; }
@@ -1046,6 +1055,11 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 @keyframes hub-live-dot { 50% { opacity: .55; transform: scale(.88); } }
 @keyframes hub-live-ring { from { opacity: .8; transform: translate(-50%,-50%) scale(.6); } to { opacity: 0; transform: translate(-50%,-50%) scale(2.4); } }
 @keyframes hub-kommu-level { to { height: 24%; opacity: .45; } }
+@keyframes hub-kommu-entry-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes hub-kommu-number-pop { 0% { transform: scale(.82); opacity: .45; } 65% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+.hub-live-members>div>button { animation: hub-kommu-entry-in 340ms cubic-bezier(.2,.78,.25,1) both; animation-delay: var(--hub-entry-delay,0ms); }
+.hub-live-view.is-kommu-updated .hub-kommu-stats strong { animation: hub-kommu-number-pop 430ms cubic-bezier(.2,.8,.2,1) both; }
+.hub-live-view.is-kommu-updated .hub-live-dot { box-shadow: 0 0 0 6px rgba(85,223,160,.08),0 0 18px rgba(85,223,160,.55); }
 
 @media (max-height: 720px) and (max-width: 620px) {
   html.app-android-apk .hub-player-art-stage { margin-top: 6px; margin-bottom: 13px; }
@@ -1080,4 +1094,6 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
   html.app-android-apk .kafpoints-balance { padding-right: 6px; }
   html.app-android-apk .kafpoints-coin { width: 25px; height: 25px; }
   html.app-android-apk .app-icon-button { width: 36px; height: 36px; }
+  html.app-android-apk .app-header-actions > .app-icon-button { flex-basis: 36px; }
+  html.app-android-apk .app-header-actions > .kafpoints-balance { max-width: 88px; }
 }

@@ -86,7 +86,7 @@
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSessionId: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: false, activityRequest: null, liveUpdatedAt: "",
-    dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicTimer: null,
+    dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicStatusKnown: false, dailyKafmusicTimer: null,
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
@@ -168,7 +168,10 @@
     const card = $("#hubDailyKafmusic");
     if (!card) return;
     const day = currentKafDay();
-    if (state.dailyKafDay && state.dailyKafDay !== day) state.dailyKafmusicClaimed = false;
+    if (state.dailyKafDay && state.dailyKafDay !== day) {
+      state.dailyKafmusicClaimed = false;
+      state.dailyKafmusicStatusKnown = false;
+    }
     state.dailyKafDay = day;
     state.dailyKafTrack = selectDailyKafmusic();
     card.hidden = !state.dailyKafTrack;
@@ -195,6 +198,7 @@
     nextMidnight.setHours(24, 0, 0, 25);
     state.dailyKafmusicTimer = window.setTimeout(() => {
       state.dailyKafmusicClaimed = false;
+      state.dailyKafmusicStatusKnown = false;
       renderDailyKafmusic();
       loadDailyKafmusicStatus();
       scheduleDailyKafmusicRefresh();
@@ -203,13 +207,13 @@
   async function loadDailyKafmusicStatus() {
     if (state.dailyKafmusicChecking) return;
     const trackId = state.dailyKafTrack?.id;
-    if (!trackId) { state.dailyKafmusicClaimed = false; renderDailyKafmusic(); return; }
+    if (!trackId) { state.dailyKafmusicClaimed = false; state.dailyKafmusicStatusKnown = true; renderDailyKafmusic(); return; }
     state.dailyKafmusicChecking = true;
     try {
       const response = await fetch(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(trackId)}`, { credentials: "same-origin", cache: "no-store" });
       if (trackId === state.dailyKafTrack?.id) state.dailyKafmusicClaimed = response.ok && Boolean((await response.json()).claimed);
     } catch { state.dailyKafmusicClaimed = false; }
-    finally { state.dailyKafmusicChecking = false; renderDailyKafmusic(); }
+    finally { state.dailyKafmusicChecking = false; state.dailyKafmusicStatusKnown = true; renderDailyKafmusic(); renderRecentActivity(); }
   }
   async function claimDailyKafmusic(track) {
     if (!track?.id || state.dailyKafmusicClaimed || state.dailyKafmusicClaiming || track.id !== state.dailyKafTrack?.id) return;
@@ -220,7 +224,9 @@
       if (!response.ok) return;
       const data = await response.json();
       state.dailyKafmusicClaimed = true;
+      state.dailyKafmusicStatusKnown = true;
       renderDailyKafmusic();
+      renderRecentActivity();
       if (Number(data.result?.awarded || 0) > 0) showToast("Kafmusique écoutée à moitié : +20 Kafpoints !");
       window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     } catch {}
@@ -231,6 +237,7 @@
     if (entry.type === "listen") return `a écouté ${state.tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
     if (entry.type === "playlist") return `a créé la playlist ${entry.name || "sans nom"}`;
     if (entry.type === "blindtest") return `a atteint ${entry.best_score || 0}/10 au Kafblindtest`;
+    if (entry.type === "kafmillion") return `a terminé une partie avec ${entry.correct_answers || 0} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
     if (entry.type === "comment") return "a répondu à une kafouille";
     return "vient de publier sur le Social";
   }
@@ -285,7 +292,7 @@
 
     const daily = state.dailyKafTrack;
     const dailySection = $("#hubKommuDaily");
-    if (dailySection) dailySection.hidden = !state.kommuCenterEnabled || !daily;
+    if (dailySection) dailySection.hidden = !state.kommuCenterEnabled || !daily || !state.dailyKafmusicStatusKnown || state.dailyKafmusicClaimed;
     if (daily) {
       const artwork = $("#hubKommuDailyArtwork"), title = $("#hubKommuDailyTitle"), status = $("#hubKommuDailyStatus");
       if (artwork) artwork.src = daily.artwork || fallbackArtwork;
@@ -297,19 +304,24 @@
     if (popular) popular.innerHTML = state.popularPosts.length ? state.popularPosts.map((post, index) => {
       const interactions = Number(post.likeCount || 0) + Number(post.commentCount || 0) + Number(post.reactionCount || 0);
       const body = String(post.body || "Une kafouille fait parler la kommu.").replace(/\s+/g, " ").trim();
-      return `<button type="button" class="hub-kommu-popular-row" data-hub-open-post="${escapeHtml(post.id)}"><span>0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><b>${interactions}<small> interactions</small></b><em aria-hidden="true">›</em></button>`;
+      return `<button type="button" class="hub-kommu-popular-row" data-hub-open-post="${escapeHtml(post.id)}" style="--hub-entry-delay:${index * 45}ms"><span>0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><b>${interactions}<small> interactions</small></b><em aria-hidden="true">›</em></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>La place est libre</strong><small>Les discussions les plus actives apparaîtront ici.</small></div>`;
 
     const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
     const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
-    members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}"><span class="hub-live-avatar">${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
+    members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member, index) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}" style="--hub-entry-delay:${Math.min(index, 8) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
     const filteredActivity = state.recentActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : ["listen", "playlist"].includes(entry.type)));
-    list.innerHTML = filteredActivity.length ? filteredActivity.slice(0, 8).map((entry) => {
+    list.innerHTML = filteredActivity.length ? filteredActivity.slice(0, 14).map((entry, index) => {
       const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
-      const destination = postId ? `data-hub-open-post="${escapeHtml(postId)}"` : `data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : "feed"}"`;
-      return `<button type="button" class="hub-live-entry" ${destination}><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`;
+      const destination = postId ? `data-hub-open-post="${escapeHtml(postId)}"` : `data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : entry.type === "kafmillion" ? "kafmillion" : "feed"}"`;
+      return `<button type="button" class="hub-live-entry" ${destination} style="--hub-entry-delay:${Math.min(index, 10) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}</span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>Rien dans ce filtre pour le moment</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
+    const liveView = $("#hubLiveView");
+    if (liveView) {
+      liveView.classList.remove("is-kommu-updated");
+      requestAnimationFrame(() => liveView.classList.add("is-kommu-updated"));
+    }
     const updated = $("#hubLiveUpdated");
     if (updated) updated.textContent = state.liveUpdatedAt ? `Actualisé ${relativeActivityTime(state.liveUpdatedAt)}` : "Actualisation en direct";
   }

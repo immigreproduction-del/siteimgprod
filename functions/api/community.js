@@ -1030,17 +1030,19 @@ export async function onRequestGet({ request, env }) {
     const onlineSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     const activitySince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const popularSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const [posts, comments, playlists, listens, blindtests, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts] = await Promise.all([
+    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts] = await Promise.all([
       read(`SELECT p.id, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
-        FROM community_posts p JOIN community_users u ON u.id=p.user_id WHERE p.repost_of IS NULL ORDER BY p.created_at DESC LIMIT 5`),
+        FROM community_posts p JOIN community_users u ON u.id=p.user_id WHERE p.repost_of IS NULL ORDER BY p.created_at DESC LIMIT 10`),
       read(`SELECT c.id, c.post_id, c.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
-        FROM community_post_comments c JOIN community_users u ON u.id=c.user_id ORDER BY c.created_at DESC LIMIT 6`),
+        FROM community_post_comments c JOIN community_users u ON u.id=c.user_id ORDER BY c.created_at DESC LIMIT 12`),
       read(`SELECT p.id, p.name, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
-        FROM community_playlists p JOIN community_users u ON u.id=p.owner_id ORDER BY p.created_at DESC LIMIT 4`),
+        FROM community_playlists p JOIN community_users u ON u.id=p.owner_id ORDER BY p.created_at DESC LIMIT 6`),
       read(`SELECT l.track_id, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
-        FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 OR u.id = ? ORDER BY l.played_at DESC LIMIT 8`, user?.id || ""),
+        FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 OR u.id = ? ORDER BY l.played_at DESC LIMIT 16`, user?.id || ""),
       read(`SELECT s.best_score, s.updated_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
-        FROM community_blindtest_scores s JOIN community_users u ON u.id=s.user_id ORDER BY s.updated_at DESC LIMIT 4`),
+        FROM community_blindtest_scores s JOIN community_users u ON u.id=s.user_id ORDER BY s.updated_at DESC LIMIT 8`),
+      read(`SELECT r.run_id AS id, r.correct_answers, r.gain, r.outcome, r.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+        FROM community_kafmillion_runs r JOIN community_users u ON u.id=r.user_id ORDER BY r.created_at DESC LIMIT 8`),
       read(`SELECT id, username, COALESCE(display_name,username) AS display_name, avatar_url, last_seen_at
         FROM community_users WHERE activity_consent = 1 AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 20`, onlineSince),
       read(`SELECT COUNT(*) AS count FROM community_posts WHERE created_at >= ?`, activitySince),
@@ -1073,7 +1075,7 @@ export async function onRequestGet({ request, env }) {
         commentCount: Number(entry.comment_count || 0),
         reactionCount: Number(entry.reaction_count || 0),
       })) : undefined,
-      activity: [...decorate(posts, "post"), ...(kommuCenterEnabled ? decorate(comments, "comment") : []), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 24),
+      activity: [...decorate(posts, "post"), ...(kommuCenterEnabled ? decorate(comments, "comment") : []), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest"), ...decorate(kafmillionRuns, "kafmillion")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 48),
     });
   }
 

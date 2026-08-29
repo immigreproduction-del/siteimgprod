@@ -12079,6 +12079,23 @@ body[data-page="social"] .web-kommu-activity-row {
   gap: 10px;
   min-height: 59px;
   padding: 8px 4px;
+  animation: web-kommu-entry-in 380ms cubic-bezier(.2, .78, .25, 1) both;
+  animation-delay: var(--web-kommu-delay, 0ms);
+}
+
+body[data-page="social"] .web-kommu-center.is-updated .web-kommu-stats strong {
+  animation: web-kommu-number-pop 440ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes web-kommu-entry-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes web-kommu-number-pop {
+  0% { opacity: .45; transform: scale(.84); }
+  65% { transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 body[data-page="social"] .web-kommu-avatar {
