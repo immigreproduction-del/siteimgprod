@@ -104,6 +104,13 @@ let kommuResponse = await community.onRequestGet({
 let kommuData = await kommuResponse.json();
 assert.equal(kommuData.kommuCenterEnabled, true, "Luigi must have access to the Kommu center");
 assert.ok(kommuData.summary, "The Kommu center must receive its activity summary");
+assert.ok(kommuData.personalRecap, "Luigi must receive the private V2 recap");
+
+const luigiSession = await community.onRequestGet({
+  request: request("https://immigreprod.pages.dev/api/community?view=session", { headers: { Cookie: "immigre_session=test-session" } }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-luigi", username: "Luigi" }) },
+});
+assert.equal((await luigiSession.json()).user.appV2Preview, true, "Luigi must receive the private V2 preview flag");
 
 kommuResponse = await community.onRequestGet({
   request: request("https://immigreprod.pages.dev/api/community?view=recent-activity", { headers: { Cookie: "immigre_session=test-session" } }),
@@ -113,6 +120,13 @@ kommuData = await kommuResponse.json();
 assert.equal(kommuData.kommuCenterEnabled, true, "Every member must have access to the Kommu center");
 assert.ok(kommuData.summary, "Every member must receive the Kommu activity summary");
 assert.ok(Array.isArray(kommuData.popularPosts), "Every member must receive the popular discussions");
+assert.equal(kommuData.personalRecap, undefined, "Private V2 recap data must not be exposed to other members");
+
+const publicSession = await community.onRequestGet({
+  request: request("https://immigreprod.pages.dev/api/community?view=session", { headers: { Cookie: "immigre_session=test-session" } }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-public", username: "Elzen" }) },
+});
+assert.equal((await publicSession.json()).user.appV2Preview, false, "Other members must remain on V1 during the private preview");
 
 assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://evil.example" } }))?.status, 403);
 assert.equal(security.sameOriginError(request("https://immigreprod.pages.dev/api/test", { headers: { Origin: "https://immigreprod.pages.dev" } })), null);

@@ -487,10 +487,11 @@
       value?.displayName || "",
       value?.avatarUrl || "",
       Boolean(value?.activityConsent),
+      Boolean(value?.appV2Preview),
     ]);
     const previousSignature = userSignature(state.user);
     const nextUser = user
-      ? { ...user, kafFrame: user.kafFrame || (state.user?.id === user.id ? state.user.kafFrame || "" : ""), kafFrameImage: user.kafFrameImage || (state.user?.id === user.id ? state.user.kafFrameImage || "" : "") }
+      ? { ...user, appV2Preview: typeof user.appV2Preview === "boolean" ? user.appV2Preview : Boolean(state.user?.id === user.id && state.user?.appV2Preview), kafFrame: user.kafFrame || (state.user?.id === user.id ? state.user.kafFrame || "" : ""), kafFrameImage: user.kafFrameImage || (state.user?.id === user.id ? state.user.kafFrameImage || "" : "") }
       : null;
     state.user = nextUser;
     const guest = $("#appGuestBanner");

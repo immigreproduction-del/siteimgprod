@@ -1,10 +1,11 @@
 import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, kafDay, kafDayStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
+import { awardKafpoints, kafDay, kafDayStart, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const PASSWORD_ITERATIONS = 100000;
+const APP_V2_PREVIEW_USERS = new Set(["luigi", "louisdegigi"]);
 let userActivitySchemaReady = false;
 let socialEnhancementSchemaReady = false;
 let pushSchemaReady = false;
@@ -327,7 +328,10 @@ function userPayload(user, viewerId = user?.id || "") {
     kafTheme: user.kaf_theme || "",
     status: user.community_status_expires_at && user.community_status_expires_at > new Date().toISOString() ? user.community_status || "" : "",
     statusExpiresAt: user.community_status_expires_at || "",
-    ...(isOwner ? { activityConsent: consent } : {}),
+    ...(isOwner ? {
+      activityConsent: consent,
+      appV2Preview: APP_V2_PREVIEW_USERS.has(String(user.username || "").trim().toLowerCase()),
+    } : {}),
   };
 }
 
@@ -1022,6 +1026,7 @@ export async function onRequestGet({ request, env }) {
 
   if (view === "recent-activity") {
     const kommuCenterEnabled = true;
+    const appV2Preview = APP_V2_PREVIEW_USERS.has(String(user?.username || "").trim().toLowerCase());
     const read = async (query, ...bindings) => {
       try { return (await env.IMMIGRE_DB.prepare(query).bind(...bindings).all()).results || []; }
       catch (error) { if (/no such table|no such column/i.test(String(error?.message || error))) return []; throw error; }
@@ -1030,7 +1035,9 @@ export async function onRequestGet({ request, env }) {
     const onlineSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     const activitySince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const popularSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts] = await Promise.all([
+    const weekSince = kafWeekStart();
+    const todaySince = kafDayStart();
+    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts, personalRows] = await Promise.all([
       read(`SELECT p.id, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_posts p JOIN community_users u ON u.id=p.user_id WHERE p.repost_of IS NULL ORDER BY p.created_at DESC LIMIT 10`),
       read(`SELECT c.id, c.post_id, c.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
@@ -1055,6 +1062,27 @@ export async function onRequestGet({ request, env }) {
         FROM community_posts p JOIN community_users u ON u.id=p.user_id
         WHERE p.repost_of IS NULL AND p.created_at >= ?
         ORDER BY ((like_count * 2) + (comment_count * 2) + reaction_count) DESC, p.created_at DESC LIMIT 3`, popularSince),
+      user && appV2Preview ? read(`SELECT
+          (SELECT COUNT(*) FROM community_posts WHERE user_id = ? AND repost_of IS NULL AND created_at >= ?) AS posts_week,
+          (SELECT COUNT(*) FROM community_post_comments WHERE user_id = ? AND created_at >= ?) AS comments_week,
+          (SELECT COUNT(*) FROM community_listening_events WHERE user_id = ? AND played_at >= ?) AS listens_week,
+          (SELECT COUNT(*) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS games_week,
+          (SELECT COALESCE(MAX(correct_answers), 0) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS best_kafmillion,
+          (SELECT COALESCE(MAX(best_score), 0) FROM community_blindtest_scores WHERE user_id = ? AND updated_at >= ?) AS best_blindtest,
+          (SELECT COUNT(*) FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'daily-kafmusic' AND created_at >= ?) AS music_today,
+          (SELECT COUNT(*) FROM community_posts WHERE user_id = ? AND repost_of IS NULL AND created_at >= ?) AS posts_today,
+          (SELECT COUNT(*) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS games_today,
+          (SELECT COUNT(*) FROM community_blindtest_scores WHERE user_id = ? AND updated_at >= ?) AS blindtest_today`,
+        user.id, weekSince,
+        user.id, weekSince,
+        user.id, weekSince,
+        user.id, weekSince,
+        user.id, weekSince,
+        user.id, weekSince,
+        user.id, todaySince,
+        user.id, todaySince,
+        user.id, todaySince,
+        user.id, todaySince) : Promise.resolve([]),
     ]);
     const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
     const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: entry.avatar_url || "", ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
@@ -1075,6 +1103,21 @@ export async function onRequestGet({ request, env }) {
         commentCount: Number(entry.comment_count || 0),
         reactionCount: Number(entry.reaction_count || 0),
       })) : undefined,
+      personalRecap: user && appV2Preview ? {
+        posts: Number(personalRows[0]?.posts_week || 0),
+        comments: Number(personalRows[0]?.comments_week || 0),
+        listens: Number(personalRows[0]?.listens_week || 0),
+        games: Number(personalRows[0]?.games_week || 0),
+        bestKafmillion: Number(personalRows[0]?.best_kafmillion || 0),
+        bestBlindtest: Number(personalRows[0]?.best_blindtest || 0),
+        missions: {
+          app: true,
+          music: Number(personalRows[0]?.music_today || 0) > 0,
+          post: Number(personalRows[0]?.posts_today || 0) > 0,
+          game: Number(personalRows[0]?.games_today || 0) > 0 || Number(personalRows[0]?.blindtest_today || 0) > 0,
+        },
+        weekStartedAt: weekSince,
+      } : undefined,
       activity: [...decorate(posts, "post"), ...(kommuCenterEnabled ? decorate(comments, "comment") : []), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest"), ...decorate(kafmillionRuns, "kafmillion")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 48),
     });
   }

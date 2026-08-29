@@ -22,8 +22,9 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=42" />
-    <link rel="stylesheet" href="/social-hub.css?v=38" />
+    <link rel="stylesheet" href="/social-app.css?v=43" />
+    <link rel="stylesheet" href="/social-hub.css?v=39" />
+    <link rel="stylesheet" href="/social-v2.css?v=1" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
@@ -48,6 +49,41 @@
         <div class="app-pull-refresh" id="appPullRefresh" aria-live="polite"><span aria-hidden="true">&#8635;</span><small>Tirer pour actualiser</small></div>
 
         <section class="app-view is-active hub-view" id="hubHomeView" data-app-screen="home">
+          <section class="hub-v2-dashboard" id="hubV2Dashboard" hidden aria-labelledby="hubV2Greeting">
+            <header class="hub-v2-hero">
+              <img class="hub-v2-hero-art" src="/assets/hub/hub-kommunautaire-header.webp" alt="" />
+              <div class="hub-v2-hero-shade" aria-hidden="true"></div>
+              <div class="hub-v2-hero-top"><span><i></i> APERÇU PRIVÉ V2</span><button type="button" id="hubV2Refresh" aria-label="Actualiser la V2" title="Actualiser">↻</button></div>
+              <div class="hub-v2-identity">
+                <span class="hub-v2-avatar"><img id="hubV2Avatar" src="/assets/logos/immigre-production-logo.png" alt="" /><img id="hubV2AvatarFrame" alt="" hidden /></span>
+                <div><small id="hubV2Date">AUJOURD'HUI</small><h1 id="hubV2Greeting">Bonjour</h1><p id="hubV2Level">Ton univers est prêt.</p></div>
+                <button type="button" data-app-view="profile"><strong id="hubV2Kafpoints">0 KP</strong><small>Voir mon passeport</small></button>
+              </div>
+            </header>
+
+            <nav class="hub-v2-actions" aria-label="Actions rapides">
+              <button class="is-social" type="button" id="hubV2Compose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Un nouveau tweet</small></button>
+              <button class="is-music" type="button" data-app-view="music"><span aria-hidden="true">♫</span><strong>Écouter</strong><small>Musique et playlists</small></button>
+              <button class="is-games" type="button" data-app-view="games"><span aria-hidden="true">◆</span><strong>Jouer</strong><small>Tous les jeux</small></button>
+              <button class="is-ideas" type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><strong>Proposer</strong><small>Boîte à Kafidées</small></button>
+            </nav>
+
+            <section class="hub-v2-today" aria-labelledby="hubV2TodayTitle">
+              <header><div><small>TON PROGRAMME</small><h2 id="hubV2TodayTitle">Aujourd'hui dans la Kommu</h2></div><span id="hubV2MissionScore">0 / 4</span></header>
+              <div class="hub-v2-missions" id="hubV2Missions"></div>
+            </section>
+
+            <section class="hub-v2-now" aria-labelledby="hubV2NowTitle">
+              <header><div><small>ÇA BOUGE MAINTENANT</small><h2 id="hubV2NowTitle">Le pouls de la Kommu</h2></div><button type="button" data-app-view="live">Ouvrir le Hub <span aria-hidden="true">›</span></button></header>
+              <div class="hub-v2-pulse" id="hubV2Pulse"></div>
+              <div class="hub-v2-activity" id="hubV2Activity"><p>Chargement des dernières activités...</p></div>
+            </section>
+
+            <section class="hub-v2-week" aria-labelledby="hubV2WeekTitle">
+              <header><div><small>TON RÉCAP</small><h2 id="hubV2WeekTitle">Cette semaine</h2></div><button type="button" data-app-view="profile">Passeport Kommu <span aria-hidden="true">›</span></button></header>
+              <div class="hub-v2-week-grid" id="hubV2WeekGrid"></div>
+            </section>
+          </section>
           <div class="hub-home-hero">
             <span class="hub-live-pill"><i></i> IMMIGRÉ APP</span>
             <h1>Tout l'univers.<br /><em>Une seule app.</em></h1>
@@ -142,6 +178,25 @@
               <div id="hubKommuPopular"><p class="app-loading">Recherche des discussions...</p></div>
             </section>
           </div>
+        </section>
+
+        <section class="app-view hub-view hub-v2-games" id="hubV2GamesView" data-app-screen="games">
+          <header class="hub-v2-games-hero">
+            <div><small>IMMIGRÉ GAMES</small><h1>À toi de jouer.</h1><p>Retrouve tes jeux, tes défis et tes performances au même endroit.</p></div>
+            <span aria-hidden="true">◆</span>
+          </header>
+          <section class="hub-v2-game-list" aria-label="Jeux disponibles">
+            <button class="is-kafmillion" type="button" data-kqm-entry data-app-view="kafmillion">
+              <img src="/assets/games/kafmillion-logo.jpg" alt="" /><span><small>15 QUESTIONS · 1 000 KP</small><strong>Qui veut gagner des Kafpoints ?</strong><em>Gravis la pyramide et protège tes paliers.</em></span><b>Jouer <i aria-hidden="true">›</i></b>
+            </button>
+            <button class="is-blindtest" type="button" data-app-view="blindtest">
+              <span class="hub-v2-game-symbol" aria-hidden="true">♫</span><span><small>10 EXTRAITS</small><strong>Kafblindtest</strong><em>Reconnais les morceaux le plus vite possible.</em></span><b>Jouer <i aria-hidden="true">›</i></b>
+            </button>
+            <button class="is-daily" type="button" data-app-view="music">
+              <img src="/assets/icons/kafmusique-du-jour.gif" alt="" /><span><small>MISSION QUOTIDIENNE</small><strong>La Kafmusique du jour</strong><em>Écoute la moitié du titre et gagne tes Kafpoints.</em></span><b>Écouter <i aria-hidden="true">›</i></b>
+            </button>
+          </section>
+          <section class="hub-v2-game-stats" aria-labelledby="hubV2GameStatsTitle"><header><small>TON TABLEAU DE BORD</small><h2 id="hubV2GameStatsTitle">Performances de la semaine</h2></header><div id="hubV2GameStats"></div></section>
         </section>
 
         <section class="app-view hub-view" id="hubMusicView" data-app-screen="music">
@@ -727,8 +782,9 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=62" defer></script>
-    <script src="/social-hub.js?v=47" defer></script>
+    <script src="/social-app.js?v=63" defer></script>
+    <script src="/social-hub.js?v=48" defer></script>
+    <script src="/social-v2.js?v=1" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>
