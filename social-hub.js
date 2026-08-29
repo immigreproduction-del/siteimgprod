@@ -86,7 +86,7 @@
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSessionId: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: false, activityRequest: null, liveUpdatedAt: "",
-    dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicStatusKnown: false, dailyKafmusicTimer: null,
+    dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaimedAt: "", dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicStatusKnown: false, dailyKafmusicTimer: null, dailyKafmusicHideTimer: null,
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
@@ -170,11 +170,21 @@
     const day = currentKafDay();
     if (state.dailyKafDay && state.dailyKafDay !== day) {
       state.dailyKafmusicClaimed = false;
+      state.dailyKafmusicClaimedAt = "";
       state.dailyKafmusicStatusKnown = false;
     }
     state.dailyKafDay = day;
     state.dailyKafTrack = selectDailyKafmusic();
-    card.hidden = !state.dailyKafTrack;
+    if (state.dailyKafmusicHideTimer) window.clearTimeout(state.dailyKafmusicHideTimer);
+    let shouldShow = Boolean(state.dailyKafTrack);
+    if (document.body.classList.contains("app-v2-preview") && state.dailyKafmusicClaimed) {
+      const claimedAt = Date.parse(state.dailyKafmusicClaimedAt || "");
+      const hideAt = (Number.isFinite(claimedAt) ? claimedAt : Date.now()) + 15 * 60 * 1000;
+      const remaining = hideAt - Date.now();
+      shouldShow = remaining > 0;
+      if (shouldShow) state.dailyKafmusicHideTimer = window.setTimeout(() => { card.hidden = true; }, remaining);
+    }
+    card.hidden = !shouldShow;
     if (!state.dailyKafTrack) return;
     $("#hubDailyKafmusicTitle").textContent = state.dailyKafTrack.title;
     const status = $("#hubDailyKafmusicStatus");
@@ -198,6 +208,7 @@
     nextMidnight.setHours(24, 0, 0, 25);
     state.dailyKafmusicTimer = window.setTimeout(() => {
       state.dailyKafmusicClaimed = false;
+      state.dailyKafmusicClaimedAt = "";
       state.dailyKafmusicStatusKnown = false;
       renderDailyKafmusic();
       loadDailyKafmusicStatus();
@@ -211,8 +222,12 @@
     state.dailyKafmusicChecking = true;
     try {
       const response = await fetch(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(trackId)}`, { credentials: "same-origin", cache: "no-store" });
-      if (trackId === state.dailyKafTrack?.id) state.dailyKafmusicClaimed = response.ok && Boolean((await response.json()).claimed);
-    } catch { state.dailyKafmusicClaimed = false; }
+      const data = response.ok ? await response.json() : {};
+      if (trackId === state.dailyKafTrack?.id) {
+        state.dailyKafmusicClaimed = Boolean(data.claimed);
+        state.dailyKafmusicClaimedAt = data.reward?.created_at || "";
+      }
+    } catch { state.dailyKafmusicClaimed = false; state.dailyKafmusicClaimedAt = ""; }
     finally { state.dailyKafmusicChecking = false; state.dailyKafmusicStatusKnown = true; renderDailyKafmusic(); renderRecentActivity(); }
   }
   async function claimDailyKafmusic(track) {
@@ -224,6 +239,7 @@
       if (!response.ok) return;
       const data = await response.json();
       state.dailyKafmusicClaimed = true;
+      state.dailyKafmusicClaimedAt = new Date().toISOString();
       state.dailyKafmusicStatusKnown = true;
       renderDailyKafmusic();
       renderRecentActivity();
@@ -1482,6 +1498,7 @@
     $$('[data-hub-music-tab]').forEach((button) => button.addEventListener("click", () => { $$('[data-hub-music-tab]').forEach((item) => item.classList.toggle("is-active", item === button)); $("#hubTrackGrid").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubQueuePanel").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubAlbumGrid").hidden = button.dataset.hubMusicTab !== "albums"; }));
     $("#hubRandomTrack").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
     $("#hubDailyKafmusicPlay").addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
+    window.addEventListener("immigre:play-daily-kafmusic", () => { const track = state.dailyKafTrack; if (!track) return showToast("La Kafmusique du jour arrive bientôt."); const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     $("#hubKommuDailyPlay")?.addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     $("#hubKommuCompose")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("immigre:open-compose")));
     $("#hubLiveView")?.addEventListener("click", (event) => { const target = event.target.closest("[data-hub-open-post]"); if (target) window.dispatchEvent(new CustomEvent("immigre:open-post", { detail: { postId: target.dataset.hubOpenPost } })); });
@@ -1520,6 +1537,6 @@
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 10_000);
   }
 
-  window.ImmigreHub = { handlesView: (view) => ["home", "live", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, pause: pausePlayback };
+  window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, pause: pausePlayback };
   init();
 })();

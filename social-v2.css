@@ -1,577 +1,505 @@
 :root {
-  --v2-pink: #ff36b9;
-  --v2-orange: #ff7a1a;
-  --v2-cyan: #22d3ee;
-  --v2-yellow: #ffd43b;
-  --v2-violet: #8b5cf6;
-  --v2-ink: #09080f;
-  --v2-panel: #15131e;
-  --v2-line: rgba(255, 255, 255, 0.12);
+  --preview-pink: #ff3cac;
+  --preview-orange: #ff8a24;
+  --preview-cyan: #35d7e7;
+  --preview-yellow: #ffd766;
+  --preview-violet: #9b6cff;
+  --preview-ink: #09090d;
+  --preview-panel: #15151d;
+  --preview-line: rgba(255, 255, 255, 0.13);
+}
+
+.hub-v2-dashboard[hidden],
+body:not(.app-v2-preview) :is(.hub-preview-passport, .hub-preview-missions-view, .hub-v2-games) {
+  display: none !important;
 }
 
 body.app-v2-preview {
-  background: #09080f;
+  background: var(--preview-ink);
 }
 
 body.app-v2-preview .social-app {
-  background:
-    linear-gradient(rgba(255, 54, 185, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.025) 1px, transparent 1px),
-    #09080f;
-  background-size: 44px 44px;
+  background-color: var(--preview-ink);
+  background-image:
+    linear-gradient(rgba(255, 60, 172, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(53, 215, 231, 0.025) 1px, transparent 1px);
+  background-size: 46px 46px;
 }
 
 body.app-v2-preview .app-header {
-  border-bottom-color: rgba(255, 122, 26, 0.34);
-  background: rgba(9, 8, 15, 0.94);
-  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.28);
+  border-bottom-color: rgba(255, 138, 36, 0.35);
+  background: rgba(9, 9, 13, 0.96);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
 }
 
 body.app-v2-preview .app-brand img {
-  filter: drop-shadow(0 0 12px rgba(255, 54, 185, 0.36));
+  filter: drop-shadow(0 0 10px rgba(255, 60, 172, 0.3));
 }
 
 body.app-v2-preview .app-brand small {
-  color: var(--v2-orange);
+  color: var(--preview-orange);
   font-weight: 800;
 }
 
-body.app-v2-preview #hubHomeView > :not(#hubV2Dashboard) {
+body.app-v2-preview .hub-home-hero,
+body.app-v2-preview #hubKafmillionTeaser,
+body.app-v2-preview .hub-community-suite-grid [data-kqm-entry] {
   display: none !important;
 }
 
-.hub-v2-dashboard[hidden] {
-  display: none !important;
+body.app-v2-preview :is(.hub-home-today, .hub-daily-kafmusic, .hub-featured-track, .hub-home-grid > *, .hub-community-suite-grid > *) {
+  border-color: var(--preview-line);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.2);
 }
+
+body.app-v2-preview .hub-section-heading small,
+body.app-v2-preview .hub-home-today small {
+  color: var(--preview-cyan);
+}
+
+body.app-v2-preview .hub-daily-kafmusic {
+  border-left: 3px solid var(--preview-pink);
+  background: #17131d;
+}
+
+body.app-v2-preview .hub-community-suite-grid > :nth-child(1) { border-bottom: 3px solid var(--preview-orange); }
+body.app-v2-preview .hub-community-suite-grid > :nth-child(2) { border-bottom: 3px solid var(--preview-cyan); }
+body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3px solid var(--preview-violet); }
 
 .hub-v2-dashboard {
   display: grid;
-  gap: 22px;
-  padding: 0 0 28px;
+  gap: 18px;
+  margin-bottom: 24px;
   color: #fff;
 }
 
-.hub-v2-hero {
+.hub-preview-hero {
   position: relative;
   min-height: 310px;
   overflow: hidden;
-  border-bottom: 1px solid rgba(255, 54, 185, 0.45);
-  background: #110d1a;
+  border-bottom: 1px solid rgba(255, 215, 102, 0.38);
+  background: #08080c;
   isolation: isolate;
 }
 
-.hub-v2-hero-art,
-.hub-v2-hero-shade {
+.hub-preview-hero > img,
+.hub-preview-hero-shade {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 
-.hub-v2-hero-art {
+.hub-preview-hero > img {
   object-fit: cover;
   object-position: center;
-  opacity: 0.9;
+  opacity: 0.88;
 }
 
-.hub-v2-hero-shade {
+.hub-preview-hero-shade {
   z-index: 1;
-  background: linear-gradient(180deg, rgba(5, 4, 11, 0.02) 18%, rgba(5, 4, 11, 0.55) 65%, #09080f 100%);
+  background: linear-gradient(90deg, rgba(6, 6, 9, 0.93) 0%, rgba(6, 6, 9, 0.52) 55%, rgba(6, 6, 9, 0.18) 100%);
 }
 
-.hub-v2-hero-top,
-.hub-v2-identity {
+.hub-preview-hero-tools,
+.hub-preview-welcome {
   position: relative;
   z-index: 2;
 }
 
-.hub-v2-hero-top {
+.hub-preview-hero-tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px;
+  padding: 16px 18px;
 }
 
-.hub-v2-hero-top > span {
+.hub-preview-hero-tools > span {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 11px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
-  background: rgba(8, 7, 14, 0.72);
-  color: #fff;
-  font-size: 0.7rem;
+  background: rgba(6, 6, 9, 0.7);
+  font-size: 0.67rem;
   font-weight: 900;
 }
 
-.hub-v2-hero-top > span i {
-  width: 8px;
-  height: 8px;
+.hub-preview-hero-tools > span i {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--v2-orange);
-  box-shadow: 0 0 12px var(--v2-orange);
-  animation: hub-v2-pulse 1.7s ease-in-out infinite;
+  background: var(--preview-orange);
+  box-shadow: 0 0 12px var(--preview-orange);
+  animation: preview-pulse 1.8s ease-in-out infinite;
 }
 
-.hub-v2-hero-top button {
+.hub-preview-hero-tools button,
+.hub-preview-screen-heading > button {
+  display: grid;
+  place-items: center;
   width: 42px;
   height: 42px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 50%;
-  background: rgba(8, 7, 14, 0.72);
+  background: rgba(7, 7, 10, 0.72);
   color: #fff;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
 }
 
-.hub-v2-identity {
-  position: absolute;
-  right: 18px;
-  bottom: 18px;
-  left: 18px;
+.hub-preview-welcome {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 14px;
+  align-content: end;
+  width: min(620px, 100%);
+  min-height: 230px;
+  padding: 32px 22px 25px;
 }
 
-.hub-v2-avatar {
-  position: relative;
-  width: 72px;
-  height: 72px;
-}
-
-.hub-v2-avatar > img:first-child {
-  width: 100%;
-  height: 100%;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #17121f;
-  box-shadow: 0 0 0 4px rgba(255, 54, 185, 0.32), 0 10px 28px rgba(0, 0, 0, 0.42);
-}
-
-.hub-v2-avatar > img:last-child {
-  position: absolute;
-  inset: -13%;
-  width: 126%;
-  height: 126%;
-  object-fit: contain;
-  pointer-events: none;
-}
-
-.hub-v2-identity div {
-  min-width: 0;
-}
-
-.hub-v2-identity div small,
-.hub-v2-today header small,
-.hub-v2-now header small,
-.hub-v2-week header small,
+.hub-preview-welcome > small,
+.hub-preview-program header small,
+.hub-preview-screen-heading small,
+.hub-missions-week header small,
+.hub-passport-stats header small,
 .hub-v2-game-stats header small {
-  color: var(--v2-orange);
+  color: var(--preview-orange);
   font-size: 0.69rem;
   font-weight: 900;
 }
 
-.hub-v2-identity h1 {
-  margin: 3px 0;
-  font-size: 1.8rem;
+.hub-preview-welcome h1 {
+  margin: 5px 0 7px;
+  font-size: clamp(2rem, 6vw, 3.3rem);
   line-height: 1;
+  letter-spacing: 0;
 }
 
-.hub-v2-identity p {
-  margin: 0;
-  overflow: hidden;
+.hub-preview-welcome > p {
+  margin: 0 0 18px;
   color: rgba(255, 255, 255, 0.72);
-  font-size: 0.82rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 0.9rem;
 }
 
-.hub-v2-identity > button {
+.hub-preview-welcome > button {
   display: grid;
-  gap: 2px;
-  min-width: 112px;
-  padding: 12px 14px;
-  border: 1px solid rgba(255, 212, 59, 0.54);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: min(390px, 100%);
+  min-height: 54px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 215, 102, 0.52);
   border-radius: 8px;
-  background: rgba(15, 12, 22, 0.86);
+  background: rgba(12, 12, 17, 0.88);
   color: #fff;
-  text-align: right;
+  text-align: left;
 }
 
-.hub-v2-identity > button strong {
-  color: var(--v2-yellow);
-  font-size: 1rem;
-}
+.hub-preview-welcome > button strong { color: var(--preview-yellow); font-size: 1rem; }
+.hub-preview-welcome > button span { color: rgba(255, 255, 255, 0.78); font-size: 0.79rem; font-weight: 800; }
+.hub-preview-welcome > button i { color: var(--preview-orange); font-size: 1.3rem; font-style: normal; }
 
-.hub-v2-identity > button small {
-  color: rgba(255, 255, 255, 0.68);
-  font-size: 0.63rem;
-}
-
-.hub-v2-actions,
-.hub-v2-today,
-.hub-v2-now,
-.hub-v2-week,
-.hub-v2-game-list,
-.hub-v2-game-stats {
+.hub-preview-program,
+.hub-preview-games {
   margin-inline: 18px;
 }
 
-.hub-v2-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 9px;
-}
-
-.hub-v2-actions button {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  align-items: center;
-  min-width: 0;
-  min-height: 78px;
-  padding: 11px;
-  border: 1px solid var(--v2-line);
+.hub-preview-program {
+  padding: 17px;
+  border: 1px solid var(--preview-line);
   border-radius: 8px;
-  background: #15131e;
-  color: #fff;
-  text-align: left;
-  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+  background: #15151d;
 }
 
-.hub-v2-actions button:active {
-  transform: scale(0.97);
-}
-
-.hub-v2-actions button > span {
-  grid-row: 1 / 3;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  font-size: 1rem;
-  font-weight: 900;
-}
-
-.hub-v2-actions button strong {
-  overflow: hidden;
-  font-size: 0.83rem;
-  text-overflow: ellipsis;
-}
-
-.hub-v2-actions button small {
-  overflow: hidden;
-  color: rgba(255, 255, 255, 0.56);
-  font-size: 0.62rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hub-v2-actions .is-social { border-bottom: 3px solid var(--v2-pink); }
-.hub-v2-actions .is-music { border-bottom: 3px solid var(--v2-cyan); }
-.hub-v2-actions .is-games { border-bottom: 3px solid var(--v2-orange); }
-.hub-v2-actions .is-ideas { border-bottom: 3px solid var(--v2-violet); }
-
-.hub-v2-today,
-.hub-v2-now,
-.hub-v2-week,
-.hub-v2-game-stats {
-  padding-top: 4px;
-}
-
-.hub-v2-today > header,
-.hub-v2-now > header,
-.hub-v2-week > header,
-.hub-v2-game-stats > header {
+.hub-preview-program > header,
+.hub-missions-board > header {
   display: flex;
   align-items: end;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 13px;
 }
 
-.hub-v2-today h2,
-.hub-v2-now h2,
-.hub-v2-week h2,
+.hub-preview-program h2,
+.hub-missions-board h2,
+.hub-missions-week h2,
+.hub-passport-stats h2,
 .hub-v2-game-stats h2 {
   margin: 3px 0 0;
-  font-size: 1.2rem;
+  font-size: 1.18rem;
 }
 
-.hub-v2-today > header > span {
+.hub-preview-program > header > span,
+.hub-missions-board > header > strong {
   padding: 6px 9px;
   border-radius: 999px;
-  background: var(--v2-orange);
-  color: #130b05;
+  background: var(--preview-orange);
+  color: #140c05;
   font-size: 0.72rem;
   font-weight: 950;
 }
 
-.hub-v2-now header button,
-.hub-v2-week header button {
-  border: 0;
-  background: transparent;
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 850;
-}
-
-.hub-v2-missions {
+.hub-preview-missions,
+#hubAllMissions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid var(--v2-line);
-  border-radius: 8px;
-  background: #15131e;
-}
-
-.hub-v2-mission {
-  position: relative;
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-  padding: 14px 12px;
-  border: 0;
-  border-right: 1px solid var(--v2-line);
-  background: transparent;
-  color: #fff;
-  text-align: left;
-}
-
-.hub-v2-mission:last-child { border-right: 0; }
-.hub-v2-mission > i { color: rgba(255, 255, 255, 0.38); font-size: 1.1rem; font-style: normal; }
-.hub-v2-mission strong { font-size: 0.76rem; }
-.hub-v2-mission small { color: rgba(255, 255, 255, 0.5); font-size: 0.62rem; }
-.hub-v2-mission.is-done { background: rgba(34, 211, 238, 0.08); }
-.hub-v2-mission.is-done > i { color: var(--v2-cyan); }
-.hub-v2-mission.is-done::after { content: "✓"; position: absolute; top: 8px; right: 9px; color: var(--v2-cyan); font-weight: 900; }
-
-.hub-v2-pulse {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border-top: 1px solid var(--v2-line);
-  border-bottom: 1px solid var(--v2-line);
-}
-
-.hub-v2-pulse span {
-  display: grid;
-  gap: 3px;
-  padding: 13px 8px;
-  text-align: center;
-}
-
-.hub-v2-pulse strong { color: var(--v2-pink); font-size: 1.25rem; }
-.hub-v2-pulse small { color: rgba(255, 255, 255, 0.52); font-size: 0.61rem; }
-
-.hub-v2-activity {
-  display: grid;
-}
-
-.hub-v2-activity > button {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 11px;
-  min-height: 58px;
-  padding: 9px 2px;
-  border: 0;
-  border-bottom: 1px solid var(--v2-line);
-  background: transparent;
-  color: #fff;
-  text-align: left;
-}
-
-.hub-v2-activity > button > i {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgba(255, 54, 185, 0.14);
-  color: var(--v2-pink);
-  font-style: normal;
-  font-weight: 900;
-}
-
-.hub-v2-activity > button span { min-width: 0; }
-.hub-v2-activity > button strong,
-.hub-v2-activity > button small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hub-v2-activity > button strong { font-size: 0.8rem; }
-.hub-v2-activity > button small { margin-top: 2px; color: rgba(255, 255, 255, 0.56); font-size: 0.68rem; }
-.hub-v2-activity > button time { color: rgba(255, 255, 255, 0.42); font-size: 0.64rem; }
-
-.hub-v2-week-grid,
-.hub-v2-game-stats > div {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
-.hub-v2-week-grid article,
-.hub-v2-game-stats article {
+.hub-preview-mission,
+.hub-all-mission {
   display: grid;
-  gap: 4px;
-  min-width: 0;
-  padding: 15px 12px;
-  border: 1px solid var(--v2-line);
-  border-radius: 8px;
-  background: #15131e;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background: #0f0f15;
+  color: #fff;
+  text-align: left;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
 }
 
-.hub-v2-week-grid article:nth-child(1) { border-top: 3px solid var(--v2-pink); }
-.hub-v2-week-grid article:nth-child(2) { border-top: 3px solid var(--v2-cyan); }
-.hub-v2-week-grid article:nth-child(3) { border-top: 3px solid var(--v2-orange); }
-.hub-v2-week-grid article:nth-child(4) { border-top: 3px solid var(--v2-violet); }
-.hub-v2-week-grid strong,
-.hub-v2-game-stats article strong { font-size: 1.25rem; }
-.hub-v2-week-grid small,
-.hub-v2-game-stats article small { overflow: hidden; color: rgba(255, 255, 255, 0.52); font-size: 0.62rem; text-overflow: ellipsis; white-space: nowrap; }
+.hub-preview-mission:hover,
+.hub-all-mission:hover { border-color: rgba(53, 215, 231, 0.52); transform: translateY(-1px); }
 
+.hub-preview-mission > i,
+.hub-all-mission > i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(53, 215, 231, 0.13);
+  color: var(--preview-cyan);
+  font-style: normal;
+  font-weight: 950;
+}
+
+.hub-preview-mission:nth-child(2) > i,
+.hub-all-mission:nth-child(3) > i { background: rgba(255, 60, 172, 0.13); color: var(--preview-pink); }
+.hub-preview-mission:nth-child(3) > i,
+.hub-all-mission:nth-child(4) > i { background: rgba(255, 138, 36, 0.13); color: var(--preview-orange); }
+
+.hub-preview-mission span,
+.hub-all-mission span { display: grid; gap: 3px; min-width: 0; }
+.hub-preview-mission strong,
+.hub-all-mission strong { font-size: 0.84rem; }
+.hub-preview-mission small,
+.hub-all-mission small { overflow: hidden; color: rgba(255, 255, 255, 0.55); font-size: 0.66rem; text-overflow: ellipsis; white-space: nowrap; }
+.hub-preview-mission > b,
+.hub-all-mission > b { color: rgba(255, 255, 255, 0.48); font-size: 0.68rem; }
+.hub-preview-mission.is-done,
+.hub-all-mission.is-done { border-color: rgba(255, 215, 102, 0.28); }
+.hub-preview-mission.is-done > i,
+.hub-all-mission.is-done > i { background: rgba(255, 215, 102, 0.14); color: var(--preview-yellow); }
+.hub-preview-mission.is-done > b,
+.hub-all-mission.is-done > b { color: var(--preview-yellow); }
+
+.hub-preview-all-missions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 9px;
+  padding: 10px 11px;
+  border: 0;
+  background: transparent;
+  color: var(--preview-cyan);
+  font-size: 0.74rem;
+  font-weight: 850;
+}
+
+.hub-preview-all-missions i { font-size: 1.15rem; font-style: normal; }
+
+.hub-preview-games {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+  overflow: hidden;
+  min-height: 122px;
+  padding: 0 18px 0 0;
+  border: 1px solid rgba(255, 215, 102, 0.38);
+  border-radius: 8px;
+  background: #17140f;
+  color: #fff;
+  text-align: left;
+  box-shadow: inset 0 0 28px rgba(255, 138, 36, 0.06);
+}
+
+.hub-preview-games > img { width: 104px; height: 122px; object-fit: cover; }
+.hub-preview-games > span { display: grid; gap: 4px; min-width: 0; }
+.hub-preview-games small { color: var(--preview-orange); font-size: 0.64rem; font-weight: 900; }
+.hub-preview-games strong { font-size: 1.25rem; }
+.hub-preview-games em { color: rgba(255, 255, 255, 0.62); font-size: 0.72rem; font-style: normal; }
+.hub-preview-games > b { color: var(--preview-yellow); font-size: 0.76rem; }
+.hub-preview-games > b i { font-size: 1rem; font-style: normal; }
+
+.hub-preview-passport,
+.hub-preview-missions-view,
 .hub-v2-games {
+  padding-bottom: 30px;
   color: #fff;
 }
 
-body:not(.app-v2-preview) .hub-v2-games {
-  display: none !important;
+.hub-preview-screen-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px 18px 18px;
+  border-bottom: 1px solid var(--preview-line);
 }
+
+.hub-preview-screen-heading h1 { margin: 3px 0 5px; font-size: 1.7rem; }
+.hub-preview-screen-heading p { margin: 0; color: rgba(255, 255, 255, 0.56); font-size: 0.76rem; }
+
+.hub-passport-card {
+  position: relative;
+  display: grid;
+  gap: 19px;
+  margin: 20px 18px;
+  padding: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 215, 102, 0.48);
+  border-radius: 8px;
+  background: #17140f;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.34), inset 0 0 38px rgba(255, 138, 36, 0.05);
+}
+
+.hub-passport-card::after {
+  content: "IM";
+  position: absolute;
+  right: -12px;
+  bottom: -34px;
+  color: rgba(255, 215, 102, 0.045);
+  font-size: 8rem;
+  font-weight: 950;
+}
+
+.hub-passport-brand { position: relative; z-index: 1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px; }
+.hub-passport-brand > span { color: var(--preview-yellow); font-size: 0.76rem; font-weight: 950; }
+.hub-passport-brand > strong { font-size: 0.75rem; }
+.hub-passport-brand > small { color: rgba(255, 255, 255, 0.5); font-size: 0.58rem; }
+
+.hub-passport-identity { position: relative; z-index: 1; display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 18px; }
+.hub-passport-avatar { position: relative; width: 92px; height: 92px; }
+.hub-passport-avatar > img:first-child { width: 100%; height: 100%; border: 3px solid #f7df9f; border-radius: 50%; background: #0b0b10; object-fit: cover; }
+.hub-passport-avatar > img:last-child { position: absolute; inset: -13%; width: 126%; height: 126%; object-fit: contain; pointer-events: none; }
+.hub-passport-identity small { color: var(--preview-orange); font-size: 0.62rem; font-weight: 900; }
+.hub-passport-identity h2 { margin: 3px 0; font-size: 1.55rem; }
+.hub-passport-identity p { margin: 0 0 6px; color: rgba(255, 255, 255, 0.65); }
+.hub-passport-identity em { color: rgba(255, 255, 255, 0.42); font-size: 0.65rem; font-style: normal; }
+
+.hub-passport-level { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hub-passport-level > span,
+.hub-passport-equipment > span { display: grid; gap: 4px; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 7px; background: rgba(6, 6, 9, 0.54); }
+.hub-passport-level small,
+.hub-passport-equipment small { color: rgba(255, 255, 255, 0.46); font-size: 0.57rem; font-weight: 900; }
+.hub-passport-level strong { color: var(--preview-yellow); }
+.hub-passport-level em { color: rgba(255, 255, 255, 0.58); font-size: 0.65rem; font-style: normal; }
+.hub-passport-progress { position: relative; z-index: 1; height: 5px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.09); }
+.hub-passport-progress span { display: block; height: 100%; border-radius: inherit; background: var(--preview-yellow); box-shadow: 0 0 12px rgba(255, 215, 102, 0.48); }
+.hub-passport-equipment { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hub-passport-equipment strong { font-size: 0.7rem; }
+
+.hub-passport-stats,
+.hub-missions-board,
+.hub-missions-week,
+.hub-v2-game-stats { margin: 0 18px 18px; padding: 17px; border: 1px solid var(--preview-line); border-radius: 8px; background: var(--preview-panel); }
+.hub-passport-stats header,
+.hub-missions-week header,
+.hub-v2-game-stats header { margin-bottom: 13px; }
+#hubPassportStats,
+#hubV2WeekGrid,
+#hubV2GameStats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#hubPassportStats article,
+#hubV2WeekGrid article,
+#hubV2GameStats article { display: grid; gap: 5px; padding: 13px 9px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 7px; background: #0f0f15; text-align: center; }
+#hubPassportStats strong,
+#hubV2WeekGrid strong,
+#hubV2GameStats strong { color: var(--preview-cyan); font-size: 1.1rem; }
+#hubPassportStats small,
+#hubV2WeekGrid small,
+#hubV2GameStats small { color: rgba(255, 255, 255, 0.5); font-size: 0.6rem; }
+.hub-passport-profile-link { display: flex; align-items: center; justify-content: space-between; width: calc(100% - 36px); margin: 0 18px; padding: 14px 16px; border: 1px solid rgba(53, 215, 231, 0.35); border-radius: 8px; background: #10171a; color: var(--preview-cyan); font-weight: 850; }
+.hub-passport-profile-link i { font-size: 1.2rem; font-style: normal; }
 
 .hub-v2-games-hero {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 190px;
-  padding: 28px 24px;
-  border-bottom: 1px solid rgba(255, 122, 26, 0.46);
-  background: #16101d;
-  box-shadow: inset 5px 0 0 var(--v2-orange), inset -5px 0 0 var(--v2-pink);
+  gap: 16px;
+  min-height: 180px;
+  padding: 28px 22px;
+  border-bottom: 1px solid rgba(255, 138, 36, 0.32);
+  background: #17140f;
+}
+.hub-v2-games-hero small { color: var(--preview-orange); font-size: 0.7rem; font-weight: 900; }
+.hub-v2-games-hero h1 { margin: 5px 0; font-size: 2.2rem; }
+.hub-v2-games-hero p { max-width: 480px; margin: 0; color: rgba(255, 255, 255, 0.62); }
+.hub-v2-games-hero > span { display: grid; place-items: center; width: 90px; height: 90px; border: 1px solid rgba(255, 215, 102, 0.52); border-radius: 50%; color: var(--preview-yellow); font-size: 2.4rem; box-shadow: 0 0 30px rgba(255, 138, 36, 0.12); }
+.hub-v2-game-list { display: grid; gap: 10px; margin: 18px; }
+.hub-v2-game-list > button { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 96px; padding: 8px 15px 8px 8px; border: 1px solid var(--preview-line); border-radius: 8px; background: var(--preview-panel); color: #fff; text-align: left; }
+.hub-v2-game-list img,
+.hub-v2-game-symbol { width: 80px; height: 80px; border-radius: 6px; object-fit: cover; }
+.hub-v2-game-symbol { display: grid; place-items: center; background: #0d2529; color: var(--preview-cyan); font-size: 2rem; }
+.hub-v2-game-list > button > span:not(.hub-v2-game-symbol) { display: grid; gap: 4px; min-width: 0; }
+.hub-v2-game-list small { color: var(--preview-orange); font-size: 0.62rem; font-weight: 900; }
+.hub-v2-game-list strong { font-size: 1rem; }
+.hub-v2-game-list em { color: rgba(255, 255, 255, 0.56); font-size: 0.69rem; font-style: normal; }
+.hub-v2-game-list b { color: var(--preview-yellow); font-size: 0.75rem; }
+.hub-v2-game-list b i { font-style: normal; }
+
+.hub-preview-about-card h2 { margin: 3px 0 6px; }
+.hub-preview-about-card p:last-child { margin: 0; color: var(--app-muted, #92929d); font-size: 0.78rem; }
+
+@keyframes preview-pulse {
+  50% { opacity: 0.45; transform: scale(0.82); }
 }
 
-.hub-v2-games-hero small { color: var(--v2-orange); font-size: 0.72rem; font-weight: 950; }
-.hub-v2-games-hero h1 { margin: 5px 0 7px; font-size: 2rem; }
-.hub-v2-games-hero p { max-width: 520px; margin: 0; color: rgba(255, 255, 255, 0.65); }
-.hub-v2-games-hero > span { color: var(--v2-orange); font-size: 4rem; text-shadow: 0 0 28px rgba(255, 122, 26, 0.7); }
-
-.hub-v2-game-list {
-  display: grid;
-  gap: 10px;
-  padding-top: 20px;
-}
-
-.hub-v2-game-list > button {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  min-height: 104px;
-  padding: 12px;
-  overflow: hidden;
-  border: 1px solid var(--v2-line);
-  border-radius: 8px;
-  background: #15131e;
-  color: #fff;
-  text-align: left;
-  transition: transform 160ms ease, border-color 160ms ease;
-}
-
-.hub-v2-game-list > button:active { transform: scale(0.985); }
-.hub-v2-game-list > button > img,
-.hub-v2-game-symbol { width: 72px; height: 72px; border-radius: 6px; object-fit: cover; }
-.hub-v2-game-symbol { display: grid; place-items: center; background: #201532; color: var(--v2-pink); font-size: 2rem; }
-.hub-v2-game-list span { min-width: 0; }
-.hub-v2-game-list span small,
-.hub-v2-game-list span strong,
-.hub-v2-game-list span em { display: block; overflow: hidden; text-overflow: ellipsis; }
-.hub-v2-game-list span small { color: var(--v2-orange); font-size: 0.64rem; font-weight: 900; }
-.hub-v2-game-list span strong { margin: 4px 0; font-size: 1rem; }
-.hub-v2-game-list span em { color: rgba(255, 255, 255, 0.55); font-size: 0.7rem; font-style: normal; white-space: nowrap; }
-.hub-v2-game-list > button > b { color: #fff; font-size: 0.77rem; }
-.hub-v2-game-list .is-kafmillion { border-left: 4px solid var(--v2-violet); }
-.hub-v2-game-list .is-blindtest { border-left: 4px solid var(--v2-pink); }
-.hub-v2-game-list .is-daily { border-left: 4px solid var(--v2-cyan); }
-
-body.app-v2-preview .app-bottom-nav {
-  border-top-color: rgba(255, 54, 185, 0.3);
-  background: rgba(10, 8, 15, 0.96);
-  box-shadow: 0 -14px 32px rgba(0, 0, 0, 0.32);
-}
-
-body.app-v2-preview .app-bottom-nav button.is-active {
-  color: #fff;
-}
-
-body.app-v2-preview .app-bottom-nav button.is-active span {
-  color: var(--v2-orange);
-  text-shadow: 0 0 13px rgba(255, 122, 26, 0.75);
-}
-
-.app-v2-passport {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px;
-  margin: 14px 0;
-  padding: 18px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 54, 185, 0.35);
-  border-radius: 8px;
-  background: #17121f;
-  color: #fff;
-}
-
-.app-v2-passport::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 5px;
-  background: var(--v2-pink);
-}
-
-.app-v2-passport small { color: var(--v2-orange); font-size: 0.68rem; font-weight: 900; }
-.app-v2-passport h2 { margin: 4px 0; font-size: 1.2rem; }
-.app-v2-passport p { margin: 0; color: rgba(255, 255, 255, 0.6); font-size: 0.72rem; }
-.app-v2-passport > strong { align-self: center; color: var(--v2-yellow); font-size: 1.05rem; }
-
-@keyframes hub-v2-pulse {
-  0%, 100% { opacity: 0.48; transform: scale(0.82); }
-  50% { opacity: 1; transform: scale(1); }
-}
-
-@media (min-width: 760px) {
-  .hub-v2-dashboard { gap: 28px; padding-bottom: 42px; }
-  .hub-v2-hero { min-height: 390px; border-radius: 0 0 8px 8px; }
-  .hub-v2-identity { right: 28px; bottom: 25px; left: 28px; grid-template-columns: 90px minmax(0, 1fr) auto; }
-  .hub-v2-avatar { width: 90px; height: 90px; }
-  .hub-v2-identity h1 { font-size: 2.25rem; }
-  .hub-v2-actions, .hub-v2-today, .hub-v2-now, .hub-v2-week, .hub-v2-game-list, .hub-v2-game-stats { margin-inline: 28px; }
-  .hub-v2-actions button { min-height: 92px; padding: 15px; }
-  .hub-v2-actions button strong { font-size: 0.94rem; }
-}
-
-@media (max-width: 560px) {
-  .hub-v2-hero { min-height: 300px; }
-  .hub-v2-hero-art { object-position: 50% center; }
-  .hub-v2-identity { grid-template-columns: 64px minmax(0, 1fr); }
-  .hub-v2-avatar { width: 64px; height: 64px; }
-  .hub-v2-identity > button { grid-column: 1 / 3; grid-template-columns: 1fr auto; align-items: center; min-width: 0; padding: 9px 11px; text-align: left; }
-  .hub-v2-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hub-v2-missions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hub-v2-mission:nth-child(2) { border-right: 0; }
-  .hub-v2-mission:nth-child(-n+2) { border-bottom: 1px solid var(--v2-line); }
-  .hub-v2-week-grid, .hub-v2-game-stats > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hub-v2-game-list > button { grid-template-columns: 58px minmax(0, 1fr); }
-  .hub-v2-game-list > button > img, .hub-v2-game-symbol { width: 58px; height: 58px; }
-  .hub-v2-game-list > button > b { grid-column: 2; }
-  .hub-v2-games-hero { min-height: 160px; padding: 22px 18px; }
-  .hub-v2-games-hero > span { font-size: 2.8rem; }
-  .hub-v2-games-hero h1 { font-size: 1.65rem; }
+@media (max-width: 620px) {
+  .hub-preview-hero { min-height: 290px; }
+  .hub-preview-hero > img { object-position: 58% center; }
+  .hub-preview-hero-shade { background: linear-gradient(90deg, rgba(6, 6, 9, 0.94), rgba(6, 6, 9, 0.56) 72%, rgba(6, 6, 9, 0.35)); }
+  .hub-preview-welcome { min-height: 214px; padding-inline: 18px; }
+  .hub-preview-welcome h1 { font-size: 2rem; }
+  .hub-preview-program,
+  .hub-preview-games { margin-inline: 12px; }
+  .hub-preview-program { padding: 14px; }
+  .hub-preview-games { grid-template-columns: 86px minmax(0, 1fr); min-height: 108px; padding-right: 12px; }
+  .hub-preview-games > img { width: 86px; height: 108px; }
+  .hub-preview-games > b { grid-column: 2; }
+  .hub-preview-games strong { font-size: 1.02rem; }
+  .hub-passport-card,
+  .hub-passport-stats,
+  .hub-missions-board,
+  .hub-missions-week,
+  .hub-v2-game-stats { margin-inline: 12px; }
+  .hub-passport-card { padding: 17px; }
+  .hub-passport-identity { grid-template-columns: 74px minmax(0, 1fr); gap: 13px; }
+  .hub-passport-avatar { width: 74px; height: 74px; }
+  .hub-passport-identity h2 { font-size: 1.25rem; }
+  .hub-passport-level { grid-template-columns: 1fr; }
+  .hub-passport-equipment { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #hubPassportStats,
+  #hubV2WeekGrid,
+  #hubV2GameStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-passport-profile-link { width: calc(100% - 24px); margin-inline: 12px; }
+  .hub-v2-games-hero { min-height: 150px; padding: 23px 17px; }
+  .hub-v2-games-hero h1 { font-size: 1.7rem; }
+  .hub-v2-games-hero > span { width: 62px; height: 62px; font-size: 1.6rem; }
+  .hub-v2-game-list { margin-inline: 12px; }
+  .hub-v2-game-list > button { grid-template-columns: 66px minmax(0, 1fr); min-height: 90px; }
+  .hub-v2-game-list img,
+  .hub-v2-game-symbol { width: 66px; height: 66px; }
+  .hub-v2-game-list b { grid-column: 2; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hub-v2-hero-top > span i { animation: none; }
-  .hub-v2-actions button, .hub-v2-game-list > button { transition: none; }
+  .hub-preview-hero-tools > span i { animation: none; }
+  .hub-preview-mission,
+  .hub-all-mission { transition: none; }
 }
