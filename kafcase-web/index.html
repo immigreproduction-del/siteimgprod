@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090b0f" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Kafcase · Bêta privée</title>
+    <link rel="icon" type="image/png" href="/assets/logos/immigre-production-logo.png" />
+    <link rel="stylesheet" href="./styles.css?v=1" />
+    <script src="./game.js?v=1" defer></script>
+  </head>
+  <body>
+    <div class="show-shell" id="showShell" data-screen="lobby">
+      <div class="stage-lights" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+      <header class="show-topbar">
+        <a class="icon-button" id="backButton" href="/game" aria-label="Revenir à Immigré Games" title="Revenir à Immigré Games">←</a>
+        <div class="show-brand" aria-label="Kafcase, à prendre ou à kafouiller">
+          <img src="/assets/logos/immigre-production-logo.png" alt="" />
+          <span><strong>KAFCASE</strong><small>À PRENDRE OU À KAFOUILLER ?</small></span>
+        </div>
+        <div class="top-actions">
+          <span class="beta-pill">BÊTA LUIGI</span>
+          <button class="icon-button" id="soundButton" type="button" aria-label="Couper le son" aria-pressed="true" title="Couper le son">♪</button>
+        </div>
+      </header>
+
+      <main class="show-main">
+        <section class="screen lobby-screen is-active" id="lobbyScreen" aria-labelledby="lobbyTitle">
+          <div class="lobby-copy">
+            <p class="eyebrow">UNE PRODUCTION IMMIGRÉ GAMES</p>
+            <h1 id="lobbyTitle"><span>KAF</span>CASE</h1>
+            <p class="lobby-tagline">24 boîtes. Un banquier. Une seule décision peut tout changer.</p>
+            <div class="lobby-actions">
+              <button class="primary-button" id="startButton" type="button">Entrer sur le plateau</button>
+              <button class="secondary-button" id="rulesButton" type="button">Règles du jeu</button>
+            </div>
+            <p class="beta-note">Les gains de cette bêta sont fictifs et ne modifient pas ton solde de Kafpoints.</p>
+          </div>
+          <figure class="lobby-host">
+            <div class="host-backlight" aria-hidden="true"></div>
+            <img src="./assets/mr-skyjames.png" alt="Mr SkyJames, présentateur de Kafcase" />
+            <figcaption><small>PRÉSENTÉ PAR</small><strong>MR SKYJAMES</strong></figcaption>
+          </figure>
+          <div class="lobby-cases" aria-hidden="true"><span>04</span><span>11</span><span>17</span><span>23</span></div>
+        </section>
+
+        <section class="screen selection-screen" id="selectionScreen" aria-labelledby="selectionTitle">
+          <header class="screen-heading">
+            <p class="eyebrow">PREMIÈRE DÉCISION</p>
+            <h2 id="selectionTitle">Choisis ta boîte</h2>
+            <p>Elle restera fermée jusqu'à la fin, sauf si tu acceptes l'offre du banquier.</p>
+          </header>
+          <div class="case-grid selection-grid" id="selectionGrid"></div>
+        </section>
+
+        <section class="screen game-screen" id="gameScreen" aria-label="Plateau de Kafcase">
+          <aside class="value-board" aria-labelledby="valueBoardTitle">
+            <header><small id="valueBoardTitle">ÉCHELLE DES GAINS</small><strong id="remainingValueCount">24 valeurs</strong></header>
+            <div class="value-columns" id="valueColumns"></div>
+          </aside>
+
+          <section class="center-stage">
+            <div class="round-strip">
+              <span><small>MANCHE</small><strong id="roundCounter">1 / 8</strong></span>
+              <span><small>À OUVRIR</small><strong id="boxesToOpen">6 boîtes</strong></span>
+              <span><small>DERNIÈRE OFFRE</small><strong id="lastOffer">—</strong></span>
+            </div>
+
+            <div class="host-dialogue" id="hostDialogue" aria-live="polite">
+              <img src="./assets/mr-skyjames.png" alt="" />
+              <p><small>MR SKYJAMES</small><strong id="hostLine">Le plateau est prêt.</strong></p>
+            </div>
+
+            <div class="player-case-zone">
+              <span>TA BOÎTE</span>
+              <button class="case case-player" id="playerCase" type="button" disabled><i></i><strong>—</strong><small>SCELLÉE</small></button>
+            </div>
+
+            <div class="case-grid game-case-grid" id="gameCaseGrid"></div>
+          </section>
+        </section>
+      </main>
+
+      <section class="modal" id="rulesModal" hidden role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+        <button class="modal-backdrop" type="button" data-close-modal aria-label="Fermer"></button>
+        <div class="modal-panel rules-panel">
+          <button class="modal-close" type="button" data-close-modal aria-label="Fermer">×</button>
+          <p class="eyebrow">COMMENT JOUER</p>
+          <h2 id="rulesTitle">Les règles de Kafcase</h2>
+          <ol>
+            <li>Choisis une boîte parmi les 24. Son contenu reste secret.</li>
+            <li>Ouvre les autres boîtes par manches. Chaque gain découvert disparaît de l'échelle.</li>
+            <li>À la fin de chaque manche, le banquier te fait une offre calculée selon les valeurs encore en jeu.</li>
+            <li>Accepte l'offre et la partie s'arrête, ou refuse pour continuer à prendre des risques.</li>
+            <li>Si tu vas jusqu'au bout, le contenu de ta boîte devient ton gain fictif.</li>
+          </ol>
+          <button class="primary-button" id="rulesStartButton" type="button">Choisir ma boîte</button>
+        </div>
+      </section>
+
+      <section class="modal banker-modal" id="bankerModal" hidden role="dialog" aria-modal="true" aria-labelledby="bankerTitle">
+        <div class="modal-backdrop"></div>
+        <div class="banker-panel">
+          <div class="phone-ring" aria-hidden="true">☎</div>
+          <p class="eyebrow">LE BANQUIER EST EN LIGNE</p>
+          <h2 id="bankerTitle">Il veut racheter ta boîte.</h2>
+          <div class="banker-offer"><small>SON OFFRE</small><strong id="bankerOffer">0 K</strong><span>Kafcash fictifs</span></div>
+          <p id="bankerLine">Le banquier pense que tu vas craquer.</p>
+          <div class="banker-actions">
+            <button class="accept-button" id="acceptOffer" type="button">Je prends</button>
+            <button class="refuse-button" id="refuseOffer" type="button">Je laisse</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="modal reveal-modal" id="revealModal" hidden aria-live="assertive">
+        <div class="modal-backdrop"></div>
+        <div class="reveal-panel">
+          <small>BOÎTE <span id="revealCaseNumber">00</span></small>
+          <div class="opened-case" aria-hidden="true"><i></i><span></span></div>
+          <strong id="revealValue">0 K</strong>
+          <p id="revealReaction">Cette valeur quitte le jeu.</p>
+        </div>
+      </section>
+
+      <section class="modal finish-modal" id="finishModal" hidden role="dialog" aria-modal="true" aria-labelledby="finishTitle">
+        <div class="modal-backdrop"></div>
+        <div class="finish-panel">
+          <p class="eyebrow" id="finishEyebrow">FIN DE PARTIE</p>
+          <h2 id="finishTitle">Ta boîte contenait...</h2>
+          <div class="finish-case"><span id="finishCaseNumber">00</span><strong id="finishCaseValue">0 K</strong></div>
+          <p id="finishCopy">Mr SkyJames attend le verdict du banquier.</p>
+          <div class="finish-winnings"><small>TU REPARS AVEC</small><strong id="finishWinnings">0 K</strong><span>Kafcash fictifs</span></div>
+          <div class="finish-actions">
+            <button class="primary-button" id="playAgainButton" type="button">Rejouer</button>
+            <a class="secondary-button" id="finishBackButton" href="/game">Immigré Games</a>
+          </div>
+        </div>
+      </section>
+
+      <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+    </div>
+  </body>
+</html>
