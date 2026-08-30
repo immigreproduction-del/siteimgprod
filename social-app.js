@@ -216,10 +216,17 @@
 
   function compatibleCloudinaryImageUrl(url) {
     const value = String(url || "");
-    if (/\.gif(?:\?.*)?$/i.test(value)) return value;
-    if (!value.includes("/image/upload/") || !/\.webp(?:\?.*)?$/i.test(value)) return value;
-    const transformed = value.replace("/image/upload/", "/image/upload/f_jpg,q_auto:good/");
-    return transformed.replace(/\.webp(\?.*)?$/i, ".jpg$1");
+    if (!value.includes("/image/upload/")) return value;
+    const compatible = /\.webp(?:\?.*)?$/i.test(value)
+      ? value.replace("/image/upload/", "/image/upload/f_jpg,q_auto:good/").replace(/\.webp(\?.*)?$/i, ".jpg$1")
+      : value;
+    try {
+      const source = new URL(compatible);
+      if (source.protocol !== "https:" || source.hostname !== "res.cloudinary.com") return compatible;
+      return `/api/cloudinary-image?source=${encodeURIComponent(source.toString())}`;
+    } catch {
+      return compatible;
+    }
   }
 
   function compatibleCloudinaryVideoUrl(url) {
@@ -2413,7 +2420,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=64", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=65", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2441,7 +2448,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=64", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=65", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 

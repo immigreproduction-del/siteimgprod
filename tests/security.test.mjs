@@ -72,11 +72,16 @@ const radio = (await loadModule("functions/api/radio-queue.js")).namespace;
 const scoreboard = (await loadModule("functions/api/scoreboard.js")).namespace;
 const cloudinary = (await loadModule("functions/api/cloudinary-signature.js")).namespace;
 const cloudinaryConfig = (await loadModule("functions/api/cloudinary-config.js")).namespace;
+const cloudinaryImage = (await loadModule("functions/api/cloudinary-image.js")).namespace;
 const community = (await loadModule("functions/api/community.js")).namespace;
 const kafpoints = (await loadModule("functions/api/kafpoints.js")).namespace;
 const kafpointsCore = (await loadModule("functions/api/_kafpoints.js")).namespace;
 const push = (await loadModule("functions/api/push.js")).namespace;
 const calendarReminders = (await loadModule("functions/api/calendar-reminders.js")).namespace;
+
+assert.equal(cloudinaryImage.validCloudinaryImageSource("https://res.cloudinary.com/demo/image/upload/photo.jpg")?.hostname, "res.cloudinary.com");
+assert.equal(cloudinaryImage.validCloudinaryImageSource("https://evil.example/image/upload/photo.jpg"), null, "The image relay must reject external hosts");
+assert.equal(cloudinaryImage.validCloudinaryImageSource("https://res.cloudinary.com/demo/video/upload/movie.mp4"), null, "The image relay must reject video resources");
 
 assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T21:59:59.000Z")), "2026-08-27", "The Kafpoint day must remain on Paris local time before midnight");
 assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T22:00:00.000Z")), "2026-08-28", "The Kafpoint day must change at Paris midnight in summer");

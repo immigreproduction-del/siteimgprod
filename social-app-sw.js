@@ -1,10 +1,9 @@
-const CACHE_NAME = "immigre-social-shell-v105";
+const CACHE_NAME = "immigre-social-shell-v106";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
-const IMAGE_CACHE_NAME = "immigre-social-images-v1";
+const IMAGE_CACHE_NAME = "immigre-social-images-v2";
 const IMAGE_CACHE_PREFIX = "immigre-social-images-";
 const MAX_IMAGE_ENTRIES = 160;
-const IMAGE_HOSTS = new Set(["res.cloudinary.com"]);
 const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
@@ -83,8 +82,10 @@ self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys
-      .filter((key) => key.startsWith(CACHE_PREFIX) || key.startsWith(LEGACY_CACHE_PREFIX))
-      .filter((key) => key !== CACHE_NAME && !key.startsWith(IMAGE_CACHE_PREFIX))
+      .filter((key) => key.startsWith(CACHE_PREFIX)
+        || key.startsWith(LEGACY_CACHE_PREFIX)
+        || (key.startsWith(IMAGE_CACHE_PREFIX) && key !== IMAGE_CACHE_NAME))
+      .filter((key) => key !== CACHE_NAME)
       .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -155,7 +156,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || request.headers.has("range")) return;
 
-  if (isImageRequest(request, url) && (url.origin === self.location.origin || IMAGE_HOSTS.has(url.hostname))) {
+  if (isImageRequest(request, url) && url.origin === self.location.origin) {
     event.respondWith(cacheFirstImage(request, event));
     return;
   }
