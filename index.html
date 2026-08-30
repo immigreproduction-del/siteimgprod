@@ -23,9 +23,11 @@
     <script>
       if ((location.pathname.split("/").filter(Boolean)[0] || "home") !== "social") {
         document.documentElement.classList.add("public-site-redesign");
+        document.documentElement.classList.add("web-home-boot");
+        window.setTimeout(() => document.documentElement.classList.remove("web-home-boot"), 4000);
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=28" />
+    <link rel="stylesheet" href="styles.css?v=29" />
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
@@ -1232,14 +1234,14 @@
                 <aside class="passport-calibration-inspector">
                   <header><small>ÉLÉMENT SÉLECTIONNÉ</small><h3 id="passportCalibrationElementTitle">Photo utilisateur</h3></header>
                   <div class="passport-calibration-values">
-                    <label>X<input id="passportCalibrationX" type="number" step="5" /></label>
-                    <label>Y<input id="passportCalibrationY" type="number" step="5" /></label>
-                    <label>Largeur<input id="passportCalibrationWidth" type="number" step="5" /></label>
-                    <label>Hauteur<input id="passportCalibrationHeight" type="number" step="5" /></label>
+                    <label>X<input id="passportCalibrationX" type="number" step="2" /></label>
+                    <label>Y<input id="passportCalibrationY" type="number" step="2" /></label>
+                    <label>Largeur<input id="passportCalibrationWidth" type="number" step="2" /></label>
+                    <label>Hauteur<input id="passportCalibrationHeight" type="number" step="2" /></label>
                   </div>
                   <label class="passport-calibration-font" id="passportCalibrationFontRow" hidden>Taille de police<input id="passportCalibrationFontSize" type="number" min="10" max="180" step="1" /></label>
                   <label class="passport-calibration-shape" id="passportCalibrationShapeRow">Forme de la photo<select id="passportCalibrationShape"><option value="rectangle">Rectangle</option><option value="rounded">Arrondi</option><option value="circle">Cercle</option></select></label>
-                  <label class="passport-calibration-radius" id="passportCalibrationRadiusRow" hidden>Rayon des angles<input id="passportCalibrationRadius" type="number" min="0" step="5" /></label>
+                  <label class="passport-calibration-radius" id="passportCalibrationRadiusRow" hidden>Rayon des angles<input id="passportCalibrationRadius" type="number" min="0" step="2" /></label>
                   <p>Glisse l’élément pour le déplacer. Utilise la poignée en bas à droite pour le redimensionner.</p>
                 </aside>
               </div>
@@ -1526,10 +1528,10 @@
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="assets/passport/qrcode-browser.js?v=1"></script>
-    <script src="passport-client.js?v=5"></script>
-    <script src="script.js?v=33"></script>
-    <script src="site-app-features.js?v=2"></script>
-    <script src="passport-calibration-admin.js?v=1"></script>
+    <script src="passport-client.js?v=6"></script>
+    <script src="script.js?v=34"></script>
+    <script src="site-app-features.js?v=3"></script>
+    <script src="passport-calibration-admin.js?v=2"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>

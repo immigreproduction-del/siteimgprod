@@ -95,12 +95,24 @@
     context.restore();
   }
 
-  function drawContain(context, image, box) {
+  function drawContain(context, image, box, color = "") {
     if (!image) return;
+    let source = image;
+    if (color) {
+      const tinted = document.createElement("canvas");
+      tinted.width = image.naturalWidth;
+      tinted.height = image.naturalHeight;
+      const tintedContext = tinted.getContext("2d");
+      tintedContext.drawImage(image, 0, 0);
+      tintedContext.globalCompositeOperation = "source-in";
+      tintedContext.fillStyle = color;
+      tintedContext.fillRect(0, 0, tinted.width, tinted.height);
+      source = tinted;
+    }
     const ratio = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
     const width = image.naturalWidth * ratio;
     const height = image.naturalHeight * ratio;
-    context.drawImage(image, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
+    context.drawImage(source, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
   }
 
   function formatRegistrationDate(value) {
@@ -187,7 +199,7 @@
     drawFittedText(context, formatRegistrationDate(createdAt), series.fields.createdAt, series);
     drawFittedText(context, displayMemberId(memberId), series.fields.memberId, series);
     drawFittedText(context, displayLevel(level), series.fields.level, series);
-    drawContain(context, signature, series.signatureImage);
+    drawContain(context, signature, series.signatureImage, series.signatureImage.color);
 
     return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Export PNG impossible.")), "image/png"));
   }

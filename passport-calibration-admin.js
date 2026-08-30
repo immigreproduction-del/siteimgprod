@@ -3,7 +3,7 @@
 
   const REFERENCE_WIDTH = 1920;
   const REFERENCE_HEIGHT = 1080;
-  const SNAP = 5;
+  const SNAP = 2;
   const FIELD_KEYS = ["username", "createdAt", "memberId", "level"];
   const LABELS = {
     avatar: "Photo utilisateur",

@@ -3,6 +3,7 @@ import { adminAuthorized, rateLimit, readLimitedJson, sameOriginError } from "./
 const CALIBRATION_KEY = "passport-calibrations-v1";
 const REFERENCE_WIDTH = 1920;
 const REFERENCE_HEIGHT = 1080;
+const SNAP = 2;
 const FIELD_KEYS = ["username", "createdAt", "memberId", "level"];
 
 function json(data, status = 200) {
@@ -22,7 +23,7 @@ function store(env) {
 function number(value, fallback, minimum, maximum, snap = false) {
   const parsed = Number(value);
   const safe = Number.isFinite(parsed) ? parsed : fallback;
-  const rounded = snap ? Math.round(safe / 5) * 5 : Math.round(safe);
+  const rounded = snap ? Math.round(safe / SNAP) * SNAP : Math.round(safe);
   return Math.min(maximum, Math.max(minimum, rounded));
 }
 

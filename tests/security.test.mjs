@@ -102,8 +102,8 @@ let passportCalibrationResponse = await passportCalibration.onRequestPost({
 assert.equal(passportCalibrationResponse.status, 200, "An authenticated admin must be able to save passport calibration");
 let passportCalibrationData = await passportCalibrationResponse.json();
 assert.deepEqual(passportCalibrationData.calibration.qr, { x: 140, y: 100, size: 120 }, "A rectangular QR zone must become a centered square");
-assert.equal(passportCalibrationData.calibration.avatar.x, 15, "Passport coordinates must use a 5px snap");
-assert.equal(passportCalibrationData.calibration.avatar.radius, 20, "Rounded photo radius must use a 5px snap");
+assert.equal(passportCalibrationData.calibration.avatar.x, 14, "Passport coordinates must use a 2px snap");
+assert.equal(passportCalibrationData.calibration.avatar.radius, 20, "Rounded photo radius must use a 2px snap");
 
 passportCalibrationResponse = await passportCalibration.onRequestGet({ env: { PRODUCTS_KV: passportKv } });
 passportCalibrationData = await passportCalibrationResponse.json();

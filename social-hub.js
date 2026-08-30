@@ -85,7 +85,7 @@
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSessionId: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
-    recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: false, activityRequest: null, liveUpdatedAt: "",
+    recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: true, activityRequest: null, liveUpdatedAt: "",
     dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaimedAt: "", dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicStatusKnown: false, dailyKafmusicTimer: null, dailyKafmusicHideTimer: null,
   };
 
@@ -278,8 +278,8 @@
       : `<i>${escapeHtml((item.displayName || item.username || "K").slice(0,1))}</i>`;
     return `${base}${item.kafFrameImage ? `<img class="hub-live-avatar-frame" src="${escapeHtml(item.kafFrameImage)}" alt="" loading="lazy" decoding="async" />` : ""}`;
   }
-  function syncKommuCenterAccess(enabled) {
-    const next = Boolean(enabled);
+  function syncKommuCenterAccess() {
+    const next = true;
     const changed = state.kommuCenterEnabled !== next;
     state.kommuCenterEnabled = next;
     $("#hubLiveView")?.classList.toggle("is-kommu-private", next);
@@ -350,7 +350,7 @@
   }
   async function loadRecentActivity() {
     if (state.activityRequest) return state.activityRequest;
-    state.activityRequest = fetch(`/api/community?view=recent-activity&t=${Date.now()}`, { cache: "no-store", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { syncKommuCenterAccess(data.kommuCenterEnabled); state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.activitySummary = data.summary || {}; state.popularPosts = data.popularPosts || []; state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => { syncKommuCenterAccess(false); }).finally(() => { state.activityRequest = null; });
+    state.activityRequest = fetch(`/api/community?view=recent-activity&t=${Date.now()}`, { cache: "no-store", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { syncKommuCenterAccess(); state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.activitySummary = data.summary || {}; state.popularPosts = data.popularPosts || []; state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => { syncKommuCenterAccess(); }).finally(() => { state.activityRequest = null; });
     return state.activityRequest;
   }
 

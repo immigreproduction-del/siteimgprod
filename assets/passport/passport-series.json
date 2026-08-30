@@ -46,7 +46,7 @@
       "fontFamily": "Georgia, Times New Roman, serif",
       "avatar": { "x": 134, "y": 418, "width": 408, "height": 390, "shape": "ellipse" },
       "qr": { "x": 1492, "y": 404, "size": 235, "dark": "#20201a", "light": "#e8d6ad" },
-      "signatureImage": { "x": 1361, "y": 824, "width": 428, "height": 160 },
+      "signatureImage": { "x": 1361, "y": 824, "width": 428, "height": 160, "color": "#111111" },
       "fields": {
         "username": { "x": 752, "y": 525, "maxWidth": 612, "fontSize": 36, "minFontSize": 21 },
         "createdAt": { "x": 875, "y": 603, "maxWidth": 489, "fontSize": 32, "minFontSize": 21 },
@@ -63,7 +63,7 @@
       "fontFamily": "Arial, Helvetica, sans-serif",
       "avatar": { "x": 149, "y": 421, "width": 359, "height": 365, "shape": "ellipse" },
       "qr": { "x": 1499, "y": 592, "size": 223, "dark": "#161217", "light": "#fff4fb" },
-      "signatureImage": { "x": 640, "y": 839, "width": 643, "height": 86 },
+      "signatureImage": { "x": 640, "y": 839, "width": 643, "height": 86, "color": "#111111" },
       "fields": {
         "username": { "x": 817, "y": 503, "maxWidth": 500, "fontSize": 34, "minFontSize": 20 },
         "createdAt": { "x": 874, "y": 582, "maxWidth": 443, "fontSize": 30, "minFontSize": 20 },

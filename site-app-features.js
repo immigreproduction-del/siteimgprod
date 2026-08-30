@@ -236,6 +236,7 @@
     renderDashboard();
     renderPassportAccess();
     if (changed) void loadRecap();
+    document.documentElement.classList.remove("web-home-boot");
   }
 
   function bindSignature() {

@@ -13903,6 +13903,10 @@ html.public-site-redesign .home-simple-app .hero-actions {
   display: none !important;
 }
 
+html.web-home-boot #homePage {
+  visibility: hidden;
+}
+
 .web-app-dashboard {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(310px, 0.75fr);

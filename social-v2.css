@@ -9,6 +9,11 @@
   --preview-line: rgba(255, 255, 255, 0.13);
 }
 
+body.app-v2-boot .app-bottom-nav {
+  visibility: hidden;
+  opacity: 0;
+}
+
 .hub-v2-dashboard[hidden],
 body:not(.app-v2-preview) :is(.hub-preview-passport, .hub-preview-missions-view, .hub-v2-games) {
   display: none !important;
