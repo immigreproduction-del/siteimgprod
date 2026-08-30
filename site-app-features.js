@@ -1,0 +1,353 @@
+(() => {
+  "use strict";
+
+  const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
+  const passportMembers = new Set(["luigi", "louisdegigi"]);
+  const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewSite");
+  const homeBanners = {
+    morning: "/assets/app-preview/home-morning.webp",
+    afternoon: "/assets/app-preview/home-afternoon.webp",
+    evening: "/assets/app-preview/home-evening.webp",
+    night: "/assets/app-preview/home-night.webp",
+  };
+  const state = { user: null, recap: {}, series: [], selectedSeries: "classic", signature: "", signatureSaved: "", generatedKey: "", objectUrl: "", requestId: 0, drawing: false };
+
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[character]));
+  const canUsePassport = (user = state.user) => passportMembers.has(String(user?.username || "").trim().toLowerCase());
+  const userKey = (kind) => `immigre-passport-${kind}:${String(state.user?.id || state.user?.username || "member").trim()}`;
+
+  function homePeriod(date = new Date()) {
+    const hour = date.getHours();
+    if (hour >= 5 && hour < 12) return "morning";
+    if (hour >= 12 && hour < 18) return "afternoon";
+    if (hour >= 18 && hour < 23) return "evening";
+    return "night";
+  }
+
+  function greeting(date = new Date()) {
+    return date.getHours() >= 5 && date.getHours() < 18 ? "Bonjour" : "Bonsoir";
+  }
+
+  function timeTagline(period, date = new Date()) {
+    const choices = {
+      morning: ["Bon matin.", "Prêt pour la journée ?", "Doucement, ça commence.", "Un café, peut-être ?"],
+      afternoon: ["Bel après-midi.", "La kommu t’attend.", "Encore du temps.", "On continue ?"],
+      evening: ["On veille tard ?", "Bonne soirée ici.", "La kommu s’anime.", "Le soir commence."],
+      night: ["La nuit t’inspire.", "Encore réveillé ?", "Mode nocturne activé.", "Les idées arrivent."],
+    };
+    const options = choices[period];
+    const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+    return options[day % options.length];
+  }
+
+  function renderDashboard() {
+    const dashboard = $("#webAppDashboard");
+    const genericHero = $(".home-simple-hero");
+    const user = state.user;
+    if (dashboard) dashboard.hidden = !user;
+    if (genericHero) genericHero.hidden = Boolean(user);
+    if (!user || !dashboard) return;
+    const now = new Date();
+    const period = homePeriod(now);
+    const points = user.kafpoints || {};
+    $("#webAppHeroImage").src = homeBanners[period];
+    $("#webAppDate").textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(now).toUpperCase();
+    $("#webAppGreeting").textContent = `${greeting(now)} ${user.displayName || user.username}`;
+    $("#webAppTimeNote").textContent = timeTagline(period, now);
+    $("#webAppLevel").textContent = `Niveau ${points.level || 1} · ${points.name || "Nouveau dans la Kommu"}`;
+    renderMissions();
+  }
+
+  function renderMissions() {
+    const missions = state.recap.missions || { app: true, music: false, post: false, game: false };
+    const items = [
+      { key: "app", icon: "✓", title: "Passer sur Immigré", copy: "Présence validée", action: "home" },
+      { key: "music", icon: "♫", title: "Kafmusique du jour", copy: "Écouter au moins la moitié", action: "music" },
+      { key: "post", icon: "+", title: "Publier un tweet", copy: "Partager avec la Kommu", action: "post" },
+      { key: "game", icon: "◆", title: "Relever un défi", copy: "Terminer une partie", action: "game" },
+    ];
+    const completed = items.filter(({ key }) => Boolean(missions[key])).length;
+    $("#webAppMissionScore").textContent = `${completed} / ${items.length}`;
+    $("#webAppMissions").innerHTML = items.map((item) => `<button type="button" class="${missions[item.key] ? "is-done" : ""}" data-web-mission="${item.action}"><i aria-hidden="true">${missions[item.key] ? "✓" : item.icon}</i><span><strong>${escapeHtml(item.title)}</strong><small>${missions[item.key] ? "Mission terminée" : escapeHtml(item.copy)}</small></span><b aria-hidden="true">${missions[item.key] ? "FAIT" : "›"}</b></button>`).join("");
+  }
+
+  function navigateTo(page) {
+    const target = document.querySelector(`.main-nav [data-page="${page}"], .nav-button[data-page="${page}"]`);
+    target?.click();
+  }
+
+  function runMission(action) {
+    if (action === "music") {
+      window.location.href = "/kafgames-web/?game=daily-kafmusic";
+      return;
+    }
+    if (action === "post") {
+      navigateTo("social");
+      window.setTimeout(() => $("#socialPostBody")?.focus(), 300);
+      return;
+    }
+    navigateTo(action === "game" ? "game" : "home");
+  }
+
+  async function loadRecap() {
+    if (!state.user) { state.recap = {}; renderDashboard(); return; }
+    if (localPreview) { renderDashboard(); return; }
+    try {
+      const response = await fetch(`/api/community?view=recent-activity&t=${Date.now()}`, { credentials: "same-origin", cache: "no-store" });
+      const data = response.ok ? await response.json() : {};
+      state.recap = data.personalRecap || {};
+    } catch { state.recap = {}; }
+    renderDashboard();
+  }
+
+  function selectedSeries() {
+    return state.series.find(({ id }) => id === state.selectedSeries) || state.series[0] || { id: "classic", label: "Passeport officiel", templateUrl: "/assets/passport/member-passport-template.png" };
+  }
+
+  function renderSeries() {
+    const list = $("#webPassportSeriesList");
+    const selected = selectedSeries();
+    if (list) list.innerHTML = state.series.map((series) => `<button type="button" role="option" aria-selected="${series.id === selected.id}" class="${series.id === selected.id ? "is-selected" : ""}" data-web-passport-series="${escapeHtml(series.id)}"><img src="${escapeHtml(series.templateUrl)}" alt="" loading="lazy" /><span>${escapeHtml(series.label)}</span><i aria-hidden="true">✓</i></button>`).join("");
+    if ($("#webPassportSeriesStatus")) $("#webPassportSeriesStatus").textContent = selected.label;
+  }
+
+  function signaturePad() {
+    const canvas = $("#webPassportSignatureCanvas");
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return null;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.lineWidth = 10;
+    context.strokeStyle = "#d8b469";
+    return { canvas, context };
+  }
+
+  function drawSavedSignature(dataUrl = "") {
+    const pad = signaturePad();
+    if (!pad) return;
+    pad.context.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+    if (!dataUrl) return;
+    const image = new Image();
+    image.onload = () => pad.context.drawImage(image, 0, 0, pad.canvas.width, pad.canvas.height);
+    image.src = dataUrl;
+  }
+
+  function resetPassport(message = "Signe pour finaliser ton passeport") {
+    state.requestId += 1;
+    state.generatedKey = "";
+    if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+    state.objectUrl = "";
+    const image = $("#webPassportImage");
+    if (image) image.src = selectedSeries().templateUrl;
+    if ($("#webPassportStatus")) $("#webPassportStatus").textContent = message;
+    if ($("#webPassportDownload")) $("#webPassportDownload").disabled = true;
+  }
+
+  async function generatePassport() {
+    if (!canUsePassport() || !state.signatureSaved || !window.ImmigrePassport?.generatePassport) return;
+    const points = state.user.kafpoints || {};
+    const payload = {
+      username: state.user.username || state.user.displayName || "Membre",
+      createdAt: state.user.createdAt || "",
+      memberId: state.user.id || "000000",
+      level: { level: points.level || 1, name: points.name || "Nouveau dans la Kommu" },
+      avatarUrl: state.user.avatarUrl || "/assets/logos/immigre-production-logo.png",
+      signatureDataUrl: state.signatureSaved,
+      series: state.selectedSeries,
+    };
+    const key = JSON.stringify(payload);
+    if (key === state.generatedKey && state.objectUrl) return;
+    state.generatedKey = key;
+    const requestId = ++state.requestId;
+    $("#webPassportDownload").disabled = true;
+    $("#webPassportStatus").textContent = "Préparation de ton passeport...";
+    try {
+      const blob = await window.ImmigrePassport.generatePassport(payload);
+      if (requestId !== state.requestId) return;
+      if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+      state.objectUrl = URL.createObjectURL(blob);
+      $("#webPassportImage").src = state.objectUrl;
+      $("#webPassportStatus").textContent = "Cliquer pour afficher en grand";
+      $("#webPassportDownload").disabled = false;
+    } catch {
+      state.generatedKey = "";
+      $("#webPassportStatus").textContent = "Passeport indisponible · réessaie dans un instant";
+    }
+  }
+
+  function loadPassportPreferences() {
+    try {
+      state.selectedSeries = localStorage.getItem(userKey("series")) || "classic";
+      state.signatureSaved = localStorage.getItem(userKey("signature")) || "";
+    } catch {
+      state.selectedSeries = "classic";
+      state.signatureSaved = "";
+    }
+    state.signature = state.signatureSaved;
+    drawSavedSignature(state.signatureSaved);
+    $("#webPassportSignatureStatus").textContent = state.signatureSaved ? "Signature enregistrée" : "Signature requise";
+    $("#webPassportSignatureSave").disabled = true;
+    renderSeries();
+    if (state.signatureSaved) void generatePassport(); else resetPassport();
+  }
+
+  function renderPassportAccess() {
+    const allowed = canUsePassport();
+    if ($("#webPassportComingSoon")) $("#webPassportComingSoon").hidden = allowed;
+    if ($("#webPassportPrivate")) $("#webPassportPrivate").hidden = !allowed;
+    if (!allowed) { resetPassport("Passeport en cours de création"); return; }
+    loadPassportPreferences();
+  }
+
+  async function loadSeries() {
+    if (!window.ImmigrePassport?.getSeries) return;
+    try {
+      const catalog = await window.ImmigrePassport.getSeries();
+      state.series = Array.isArray(catalog.series) ? catalog.series : [];
+      if (!state.series.some(({ id }) => id === state.selectedSeries)) state.selectedSeries = catalog.defaultSeries || "classic";
+      renderSeries();
+      renderPassportAccess();
+    } catch {}
+  }
+
+  function openPassportLightbox() {
+    if (!state.objectUrl) return;
+    $("#webPassportLightboxImage").src = state.objectUrl;
+    $("#webPassportLightbox").hidden = false;
+    document.body.classList.add("web-passport-open");
+  }
+
+  function closePassportLightbox() {
+    $("#webPassportLightbox").hidden = true;
+    document.body.classList.remove("web-passport-open");
+  }
+
+  function downloadPassport() {
+    if (!state.objectUrl || !state.user) return;
+    const link = document.createElement("a");
+    link.href = state.objectUrl;
+    link.download = `passeport-immigre-${state.selectedSeries}-${String(state.user.username || "membre").replace(/[^a-z0-9_-]/gi, "-").toLowerCase()}.png`;
+    link.click();
+  }
+
+  function setUser(user) {
+    const changed = String(state.user?.id || "") !== String(user?.id || "");
+    state.user = user || null;
+    renderDashboard();
+    renderPassportAccess();
+    if (changed) void loadRecap();
+  }
+
+  function bindSignature() {
+    const pad = signaturePad();
+    const save = $("#webPassportSignatureSave");
+    if (!pad || !save) return;
+    const point = (event) => {
+      const bounds = pad.canvas.getBoundingClientRect();
+      return { x: (event.clientX - bounds.left) * pad.canvas.width / bounds.width, y: (event.clientY - bounds.top) * pad.canvas.height / bounds.height };
+    };
+    pad.canvas.addEventListener("pointerdown", (event) => {
+      if (!canUsePassport()) return;
+      state.drawing = true;
+      pad.canvas.setPointerCapture?.(event.pointerId);
+      const current = point(event);
+      pad.context.beginPath();
+      pad.context.moveTo(current.x, current.y);
+      pad.context.lineTo(current.x + 0.01, current.y + 0.01);
+      pad.context.stroke();
+      save.disabled = false;
+      $("#webPassportSignatureStatus").textContent = "Signature à valider";
+    });
+    pad.canvas.addEventListener("pointermove", (event) => {
+      if (!state.drawing) return;
+      const current = point(event);
+      pad.context.lineTo(current.x, current.y);
+      pad.context.stroke();
+    });
+    const stop = (event) => { state.drawing = false; pad.canvas.releasePointerCapture?.(event.pointerId); };
+    pad.canvas.addEventListener("pointerup", stop);
+    pad.canvas.addEventListener("pointercancel", stop);
+    $("#webPassportSignatureClear")?.addEventListener("click", () => {
+      drawSavedSignature();
+      state.signatureSaved = "";
+      try { localStorage.removeItem(userKey("signature")); } catch {}
+      save.disabled = true;
+      $("#webPassportSignatureStatus").textContent = "Signature requise";
+      resetPassport();
+    });
+    save.addEventListener("click", () => {
+      state.signatureSaved = pad.canvas.toDataURL("image/png");
+      try { localStorage.setItem(userKey("signature"), state.signatureSaved); } catch {}
+      save.disabled = true;
+      $("#webPassportSignatureStatus").textContent = "Signature enregistrée";
+      state.generatedKey = "";
+      void generatePassport();
+    });
+  }
+
+  function bind() {
+    bindSignature();
+    $("#webAppMissions")?.addEventListener("click", (event) => { const button = event.target.closest("[data-web-mission]"); if (button) runMission(button.dataset.webMission); });
+    document.addEventListener("click", (event) => {
+      if (event.target.closest("[data-web-passport-open]")) {
+        navigateTo("account");
+        window.setTimeout(() => $("#webPassportSection")?.scrollIntoView({ behavior: "smooth", block: "start" }), 220);
+      }
+    });
+    $("#webPassportSeriesList")?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-web-passport-series]");
+      if (!button || state.selectedSeries === button.dataset.webPassportSeries) return;
+      state.selectedSeries = button.dataset.webPassportSeries;
+      try { localStorage.setItem(userKey("series"), state.selectedSeries); } catch {}
+      renderSeries();
+      resetPassport(state.signatureSaved ? "Préparation de ton passeport..." : undefined);
+      if (state.signatureSaved) void generatePassport();
+    });
+    $("#webPassportPreview")?.addEventListener("click", openPassportLightbox);
+    $("#webPassportDownload")?.addEventListener("click", downloadPassport);
+    $("#webPassportLightboxDownload")?.addEventListener("click", downloadPassport);
+    $("#webPassportLightbox")?.addEventListener("click", (event) => { if (event.target.closest("[data-web-passport-close]")) closePassportLightbox(); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") closePassportLightbox(); });
+    window.addEventListener("immigre:site-user", (event) => {
+      if (!localPreview) setUser(event.detail?.user || null);
+    });
+    window.setInterval(renderDashboard, 60_000);
+  }
+
+  async function loadSession() {
+    if (localPreview) {
+      state.recap = { missions: { app: true, music: true, post: false, game: true } };
+      setUser({ id: "preview-luigi", username: "Luigi", displayName: "Luigi", createdAt: "2025-01-15T12:00:00.000Z", avatarUrl: "/assets/logos/immigre-production-logo.png", kafpoints: { lifetime: 18240, level: 6, name: "Kafconfirmé" } });
+      const revealPreview = () => {
+        ["accountWelcomeModal", "socialAppAnnouncement", "dailyVoteModal", "activityConsentModal"].forEach((id) => {
+          const modal = document.getElementById(id);
+          if (modal) modal.hidden = true;
+        });
+        document.querySelectorAll(".release-128-modal").forEach((modal) => modal.remove());
+        const auth = document.getElementById("accountGuestView");
+        const member = document.getElementById("accountMemberView");
+        if (auth) auth.hidden = true;
+        if (member) member.hidden = false;
+        renderDashboard();
+        renderPassportAccess();
+        if (location.hash === "#webPassportSection" && !document.documentElement.dataset.passportPreviewScrolled) {
+          document.documentElement.dataset.passportPreviewScrolled = "1";
+          document.getElementById("webPassportSection")?.scrollIntoView({ block: "start" });
+        }
+      };
+      window.setTimeout(revealPreview, 900);
+      const previewTimer = window.setInterval(revealPreview, 500);
+      window.setTimeout(() => window.clearInterval(previewTimer), 8_000);
+      return;
+    }
+    try {
+      const response = await fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store" });
+      const data = response.ok ? await response.json() : {};
+      setUser(data.user || null);
+    } catch { setUser(null); }
+  }
+
+  bind();
+  void loadSeries();
+  void loadSession();
+})();

@@ -25,7 +25,7 @@
         document.documentElement.classList.add("public-site-redesign");
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=26" />
+    <link rel="stylesheet" href="styles.css?v=27" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -81,6 +81,23 @@
 
     <main>
       <section class="page-view active" id="homePage" data-view="home">
+        <section class="web-app-dashboard" id="webAppDashboard" hidden aria-labelledby="webAppGreeting">
+          <div class="web-app-member-hero">
+            <img id="webAppHeroImage" src="assets/app-preview/home-morning.webp" alt="" fetchpriority="high" decoding="async" />
+            <div class="web-app-member-copy">
+              <small id="webAppDate">AUJOURD’HUI</small>
+              <h1 id="webAppGreeting">Bonjour</h1>
+              <p id="webAppTimeNote">Bienvenue dans ton espace.</p>
+              <strong id="webAppLevel">Niveau 1</strong>
+              <div><button class="button primary" type="button" data-web-passport-open>Voir mon passeport</button><button class="button secondary nav-button" type="button" data-page="account">Mon espace</button></div>
+            </div>
+          </div>
+          <section class="web-app-program" aria-labelledby="webAppProgramTitle">
+            <header><div><small>TON PROGRAMME</small><h2 id="webAppProgramTitle">Tes missions du jour</h2></div><strong id="webAppMissionScore">0 / 4</strong></header>
+            <div id="webAppMissions"></div>
+          </section>
+        </section>
+
         <section class="home-simple-hero" aria-labelledby="homeHeroTitle">
           <div class="home-simple-copy">
             <p class="eyebrow">Le site officiel</p>
@@ -236,6 +253,16 @@
                 <button class="button primary" type="submit">Sauvegarder le profil</button>
                 <p class="admin-error" id="communityProfileError"></p>
               </form>
+            </section>
+
+            <section class="web-passport-section" id="webPassportSection" aria-labelledby="webPassportTitle">
+              <header class="web-passport-heading"><div><p class="eyebrow">Identité kommunautaire</p><h2 id="webPassportTitle">Mon passeport membre</h2></div><span>PNG · 1920 × 1080</span></header>
+              <div class="web-passport-coming-soon" id="webPassportComingSoon"><strong>IM</strong><div><h3>Passeport en cours de création</h3><p>Cette fonction est encore en préparation pour ton compte.</p></div></div>
+              <div class="web-passport-private" id="webPassportPrivate" hidden>
+                <section class="web-passport-series"><header><div><small>PERSONNALISATION</small><h3>Choisis ta série</h3></div><span id="webPassportSeriesStatus">Passeport officiel</span></header><div id="webPassportSeriesList" role="listbox" aria-label="Séries de passeport"></div></section>
+                <section class="web-passport-signature"><header><div><small>SIGNATURE MANUELLE</small><h3>Signe avec la souris ou ton doigt</h3></div><span id="webPassportSignatureStatus">Signature requise</span></header><div class="web-passport-signature-pad"><canvas id="webPassportSignatureCanvas" width="900" height="260" aria-label="Zone de signature"></canvas></div><div><button class="button secondary" type="button" id="webPassportSignatureClear">Effacer</button><button class="button primary" type="button" id="webPassportSignatureSave" disabled>Valider ma signature</button></div></section>
+                <section class="web-passport-result"><button id="webPassportPreview" type="button" aria-label="Afficher le passeport en grand"><img id="webPassportImage" src="assets/passport/member-passport-template.png" alt="Passeport membre personnalisé" /><span id="webPassportStatus">Signe pour finaliser ton passeport</span></button><button class="button primary" type="button" id="webPassportDownload" disabled>Télécharger mon passeport</button></section>
+              </div>
             </section>
 
             <div class="account-profile-stats" id="communityProfileStats" aria-label="Statistiques du profil">
@@ -812,27 +839,12 @@
       <section class="page-view" id="gamePage" data-view="game">
         <div class="page-shell game-shell">
           <section class="game-library" aria-labelledby="gameLibraryTitle">
-            <div class="game-library-heading">
-              <p class="eyebrow">IMMIGRÉ GAMES</p>
-              <h1 id="gameLibraryTitle">Choisis ton jeu</h1>
-            </div>
-            <div class="game-library-grid">
-              <article class="game-library-card game-library-card-featured">
-                <img src="assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints" fetchpriority="high" decoding="async" />
-                <div><span>Disponible</span><h2>Qui veut gagner des Kafpoints ?</h2><p>15 questions, trois jokers et jusqu'à 1 000 Kafpoints sur un véritable plateau télévisé.</p><a class="button primary" href="/kafpoints-web/">Jouer</a></div>
-              </article>
-              <article class="game-library-card">
-                <img src="assets/minigame/al-marj.jpg" alt="Al Marj Target" loading="lazy" decoding="async" />
-                <div><span>Disponible</span><h2>Al Marj Target</h2><p>30 secondes pour toucher le plus de cibles et battre ton meilleur score.</p><a class="button primary" href="/kafgames-web/?game=al-marj">Jouer</a></div>
-              </article>
-              <article class="game-library-card">
-                <img src="assets/icons/kafmusique-du-jour.gif" alt="La Kafmusique du jour" loading="lazy" decoding="async" />
-                <div><span>Disponible</span><h2>La Kafmusique du jour</h2><p>Un titre différent chaque jour. Écoute au moins la moitié pour gagner 20 Kafpoints.</p><a class="button primary" href="/kafgames-web/?game=daily-kafmusic">Jouer</a></div>
-              </article>
-              <article class="game-library-card">
-                <div class="game-library-card-art game-library-card-art-blindtest" aria-hidden="true"><span>?</span><strong>KAFBLINDTEST</strong></div>
-                <div><span>Disponible</span><h2>Kafblindtest</h2><p>Reconnais les titres, réponds vite et grimpe au classement des Kafchampions.</p><a class="button primary" href="/kafgames-web/?game=blindtest">Jouer</a></div>
-              </article>
+            <header class="game-library-brand"><img src="assets/app-preview/immigre-games.webp" alt="Immigré Games" /><h1 class="sr-only" id="gameLibraryTitle">Immigré Games</h1></header>
+            <div class="web-game-banner-grid">
+              <a class="is-featured" href="/kafpoints-web/" aria-label="Jouer à Qui veut gagner des Kafpoints"><img src="assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints" fetchpriority="high" decoding="async" /></a>
+              <a href="/kafgames-web/?game=blindtest" aria-label="Jouer au Kafblindtest"><img src="assets/app-preview/kafblindtest-banner.webp" alt="Kafblindtest" loading="lazy" decoding="async" /></a>
+              <a href="/kafgames-web/?game=daily-kafmusic" aria-label="Écouter la Kafmusique du jour"><img src="assets/app-preview/kafmusique-du-jour-banner.webp" alt="Kafmusique du jour" loading="lazy" decoding="async" /></a>
+              <a class="is-target" href="/kafgames-web/?game=al-marj" aria-label="Jouer à Al Marj Target"><img src="assets/minigame/al-marj.jpg" alt="Al Marj Target" loading="lazy" decoding="async" /><span>AL MARJ TARGET</span></a>
             </div>
           </section>
         </div>
@@ -1187,6 +1199,11 @@
       </section>
     </main>
 
+    <section class="web-passport-lightbox" id="webPassportLightbox" hidden>
+      <button type="button" data-web-passport-close aria-label="Fermer l’aperçu"></button>
+      <div role="dialog" aria-modal="true" aria-labelledby="webPassportLightboxTitle"><header><strong id="webPassportLightboxTitle">Passeport membre</strong><div><button type="button" id="webPassportLightboxDownload" aria-label="Télécharger" title="Télécharger">↓</button><button type="button" data-web-passport-close aria-label="Fermer" title="Fermer">×</button></div></header><img id="webPassportLightboxImage" src="assets/passport/member-passport-template.png" alt="Passeport membre en grand" /></div>
+    </section>
+
     <div class="community-playlist-picker" id="communityPlaylistPicker" hidden></div>
 
     <section class="social-emote-picker" id="socialEmotePicker" hidden role="dialog" aria-modal="true" aria-labelledby="socialEmotePickerTitle">
@@ -1445,7 +1462,10 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="script.js?v=31"></script>
+    <script src="assets/passport/qrcode-browser.js?v=1"></script>
+    <script src="passport-client.js?v=3"></script>
+    <script src="script.js?v=32"></script>
+    <script src="site-app-features.js?v=1"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>

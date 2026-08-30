@@ -190,6 +190,23 @@
     if (state.user && state.passportSignatureDataUrl) void renderGeneratedPassport(state.user, state.user.kafpoints || {});
   }
 
+  function closePassportLightbox() {
+    const lightbox = $("#hubPassportLightbox");
+    if (lightbox) lightbox.hidden = true;
+    document.body?.classList.remove("passport-lightbox-open");
+  }
+
+  function openPassportLightbox() {
+    if (!state.passportObjectUrl) return;
+    const lightbox = $("#hubPassportLightbox");
+    const image = $("#hubPassportLightboxImage");
+    if (!lightbox || !image) return;
+    image.src = state.passportObjectUrl;
+    lightbox.hidden = false;
+    document.body?.classList.add("passport-lightbox-open");
+    lightbox.querySelector("[data-passport-lightbox-close]")?.focus();
+  }
+
   function loadSignatureForUser(user) {
     const key = passportSignatureStorageKey(user);
     if (state.passportSignatureUserKey === key) return;
@@ -448,9 +465,12 @@
       const option = event.target.closest("[data-passport-series]");
       if (option) selectPassportSeries(option.dataset.passportSeries);
     });
-    $("#hubPassportPreview")?.addEventListener("click", () => {
-      if (state.passportObjectUrl) window.open(state.passportObjectUrl, "_blank", "noopener");
+    $("#hubPassportPreview")?.addEventListener("click", openPassportLightbox);
+    $("#hubPassportLightbox")?.addEventListener("click", (event) => {
+      if (event.target.closest("[data-passport-lightbox-close]")) closePassportLightbox();
     });
+    $("#hubPassportLightboxDownload")?.addEventListener("click", () => $("#hubPassportDownload")?.click());
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") closePassportLightbox(); });
     document.addEventListener("click", (event) => { if (state.enabled && event.target.closest("[data-preview-compose]")) window.dispatchEvent(new CustomEvent("immigre:open-compose")); });
   }
 

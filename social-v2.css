@@ -607,6 +607,45 @@ body[data-home-period="night"] .hub-preview-hero-media > img { object-position: 
 }
 
 .hub-passport-download:disabled { opacity: 0.48; cursor: wait; }
+
+.hub-passport-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 4200;
+  display: grid;
+  place-items: center;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: #000;
+}
+
+.hub-passport-lightbox[hidden] { display: none; }
+.hub-passport-lightbox-backdrop { position: absolute; inset: 0; border: 0; background: #000; }
+
+.hub-passport-lightbox-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: min(98vw, calc((100dvh - 58px) * 16 / 9));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+  border: 1px solid rgba(216, 180, 105, 0.42);
+  border-radius: 7px;
+  background: #030303;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72);
+}
+
+.hub-passport-lightbox-panel > header { display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 5px 6px 5px 13px; color: #fff; }
+.hub-passport-lightbox-panel > header strong { overflow: hidden; font-size: 0.74rem; text-overflow: ellipsis; white-space: nowrap; }
+.hub-passport-lightbox-panel > header div { display: flex; gap: 5px; }
+.hub-passport-lightbox-panel > header button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; background: #17171c; color: #fff; font-size: 1.12rem; cursor: pointer; }
+.hub-passport-lightbox-panel > img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; }
+body.passport-lightbox-open { overflow: hidden; }
+
+@media (max-width: 680px) {
+  .hub-passport-lightbox { padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); }
+  .hub-passport-lightbox-panel { width: 100%; border-radius: 5px; }
+  .hub-passport-lightbox-panel > header { min-height: 42px; }
+}
 .hub-passport-download i { font-size: 1.15rem; font-style: normal; }
 .hub-passport-legacy { display: none !important; }
 

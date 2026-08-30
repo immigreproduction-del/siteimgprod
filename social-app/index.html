@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=44" />
     <link rel="stylesheet" href="/social-hub.css?v=40" />
-    <link rel="stylesheet" href="/social-v2.css?v=9" />
+    <link rel="stylesheet" href="/social-v2.css?v=10" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
@@ -197,6 +197,14 @@
             </section>
             <section class="hub-passport-stats"><header><small>TON PARCOURS</small><h2>Cette semaine dans la Kommu</h2></header><div id="hubPassportStats"></div></section>
             <button class="hub-passport-profile-link" type="button" data-app-view="profile"><span>Ouvrir mon profil public</span><i aria-hidden="true">›</i></button>
+          </div>
+        </section>
+
+        <section class="hub-passport-lightbox" id="hubPassportLightbox" hidden>
+          <button class="hub-passport-lightbox-backdrop" type="button" data-passport-lightbox-close aria-label="Fermer l’aperçu"></button>
+          <div class="hub-passport-lightbox-panel" role="dialog" aria-modal="true" aria-labelledby="hubPassportLightboxTitle">
+            <header><strong id="hubPassportLightboxTitle">Passeport membre</strong><div><button type="button" id="hubPassportLightboxDownload" aria-label="Télécharger le passeport" title="Télécharger">↓</button><button type="button" data-passport-lightbox-close aria-label="Fermer" title="Fermer">×</button></div></header>
+            <img id="hubPassportLightboxImage" src="/assets/passport/member-passport-template.png" alt="Passeport membre en grand" />
           </div>
         </section>
 
@@ -814,7 +822,7 @@
     <script src="/passport-client.js?v=3" defer></script>
     <script src="/social-app.js?v=68" defer></script>
     <script src="/social-hub.js?v=50" defer></script>
-    <script src="/social-v2.js?v=8" defer></script>
+    <script src="/social-v2.js?v=9" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>

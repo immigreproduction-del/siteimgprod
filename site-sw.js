@@ -1,11 +1,15 @@
-const SITE_CACHE = "immigre-site-v9";
-const IMAGE_CACHE = "immigre-site-images-v3";
+const SITE_CACHE = "immigre-site-v10";
+const IMAGE_CACHE = "immigre-site-images-v4";
 const CACHE_PREFIXES = ["immigre-site-", "immigre-images-"];
 const MAX_IMAGE_ENTRIES = 160;
 const SITE_SHELL = [
   "/",
   "/styles.css",
   "/script.js",
+  "/site-app-features.js",
+  "/passport-client.js",
+  "/assets/passport/qrcode-browser.js",
+  "/assets/passport/passport-series.json",
   "/assets/logos/immigre-production-logo.png",
 ];
 const IMAGE_HOSTS = new Set(["i1.sndcdn.com"]);

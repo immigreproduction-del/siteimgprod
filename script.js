@@ -4188,6 +4188,7 @@ function updateCommunityAccountUi() {
   updateSocialComposerUi();
   updateActivityConsentModal();
   updateActivityConsentSettings();
+  window.dispatchEvent(new CustomEvent("immigre:site-user", { detail: { user: communityUser } }));
 }
 
 function updateActivityConsentSettings() {
@@ -8097,11 +8098,11 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || sessionStorage.getItem("immigre-site-worker-v8-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v8-reloaded", "1");
+      if (!hadController || sessionStorage.getItem("immigre-site-worker-v9-reloaded") === "1") return;
+      sessionStorage.setItem("immigre-site-worker-v9-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=8", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=9", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();
