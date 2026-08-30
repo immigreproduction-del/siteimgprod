@@ -37,11 +37,28 @@
     return "night";
   }
 
+  function timeTagline(period, date = new Date()) {
+    const taglines = {
+      morning: ["Bon matin.", "Prêt pour la journée ?", "Doucement, ça commence.", "Un café, peut-être ?"],
+      afternoon: ["Bel après-midi.", "La kommu t'attend.", "Encore du temps.", "On continue ?"],
+      evening: ["On veille tard ?", "Bonne soirée ici.", "La kommu s'anime.", "Le soir commence."],
+      night: ["La nuit t'inspire.", "Encore réveillé ?", "Mode nocturne activé.", "Les idées arrivent."],
+    };
+    const options = taglines[period] || ["Bienvenue."];
+    const dayIndex = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+    return options[dayIndex % options.length];
+  }
+
   function renderTimeHero() {
     const period = homePeriod();
     const image = $("#hubV2HeroImage");
     if (image && image.getAttribute("src") !== homeBanners[period]) image.src = homeBanners[period];
     if (document.body) document.body.dataset.homePeriod = period;
+    if (state.user) {
+      const displayName = state.user.displayName || state.user.username || "Membre";
+      setText("#hubV2Greeting", `${greeting()} ${displayName}`);
+      setText("#hubV2TimeNote", timeTagline(period));
+    }
   }
 
   function canUsePassport(user = state.user) {
@@ -76,6 +93,7 @@
     const date = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
     setText("#hubV2Date", date.toLocaleUpperCase("fr-FR"));
     setText("#hubV2Greeting", `${greeting()} ${displayName}`);
+    setText("#hubV2TimeNote", timeTagline(homePeriod()));
     setText("#hubV2Level", `Niveau ${points.level || 1} · ${points.name || "Nouveau dans la Kommu"}`);
     setText("#hubV2Kafpoints", `${formatNumber(points.lifetime)} KP`);
   }

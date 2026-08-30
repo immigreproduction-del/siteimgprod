@@ -670,8 +670,11 @@
   async function clearImageCache() {
     const status = $("#appSettingsStatus");
     try {
-      const deleted = await caches.delete("immigre-social-images-v1");
-      const message = deleted ? "Cache des images vidé." : "Le cache des images était déjà vide.";
+      const names = (await caches.keys()).filter((name) => name.startsWith("immigre-social-images-"));
+      const counts = await Promise.all(names.map(async (name) => (await caches.open(name)).keys().then((keys) => keys.length)));
+      const total = counts.reduce((sum, count) => sum + count, 0);
+      await Promise.all(names.map((name) => caches.delete(name)));
+      const message = total ? `${total} image${total > 1 ? "s" : ""} retirée${total > 1 ? "s" : ""} du cache.` : "Le cache des images était déjà vide.";
       if (status) status.textContent = message;
       showToast(message);
     } catch {
@@ -2410,7 +2413,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=63", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=64", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2438,7 +2441,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=63", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=64", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 

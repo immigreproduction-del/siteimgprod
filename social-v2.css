@@ -143,6 +143,13 @@ body[data-home-period="night"] .hub-preview-hero-media > img { object-position: 
   animation: preview-pulse 1.8s ease-in-out infinite;
 }
 
+.hub-preview-time-note {
+  margin: 6px 0 2px;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
 .hub-preview-hero-tools button,
 .hub-preview-screen-heading > button {
   display: grid;

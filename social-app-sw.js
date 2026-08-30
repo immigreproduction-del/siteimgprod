@@ -1,5 +1,10 @@
-const CACHE_NAME = "immigre-social-v104";
-const CACHE_PREFIX = "immigre-social-";
+const CACHE_NAME = "immigre-social-shell-v105";
+const CACHE_PREFIX = "immigre-social-shell-";
+const LEGACY_CACHE_PREFIX = "immigre-social-v";
+const IMAGE_CACHE_NAME = "immigre-social-images-v1";
+const IMAGE_CACHE_PREFIX = "immigre-social-images-";
+const MAX_IMAGE_ENTRIES = 160;
+const IMAGE_HOSTS = new Set(["res.cloudinary.com"]);
 const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
@@ -78,12 +83,37 @@ self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys
-      .filter((key) => key.startsWith(CACHE_PREFIX))
-      .filter((key) => key !== CACHE_NAME)
+      .filter((key) => key.startsWith(CACHE_PREFIX) || key.startsWith(LEGACY_CACHE_PREFIX))
+      .filter((key) => key !== CACHE_NAME && !key.startsWith(IMAGE_CACHE_PREFIX))
       .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
+
+function isImageRequest(request, url) {
+  return request.destination === "image" || /\.(?:avif|gif|jpe?g|png|svg|webp)(?:$|\?)/i.test(url.pathname);
+}
+
+async function trimImageCache(cache) {
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_IMAGE_ENTRIES)).map((key) => cache.delete(key)));
+}
+
+async function cacheFirstImage(request, event) {
+  const cache = await caches.open(IMAGE_CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    if (response.ok || response.type === "opaque") {
+      const copy = response.clone();
+      event.waitUntil(cache.put(request, copy).then(() => trimImageCache(cache)));
+    }
+    return response;
+  } catch {
+    return cached || Response.error();
+  }
+}
 
 self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
@@ -124,6 +154,11 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || request.headers.has("range")) return;
+
+  if (isImageRequest(request, url) && (url.origin === self.location.origin || IMAGE_HOSTS.has(url.hostname))) {
+    event.respondWith(cacheFirstImage(request, event));
+    return;
+  }
 
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || ["audio", "video"].includes(request.destination)) return;
