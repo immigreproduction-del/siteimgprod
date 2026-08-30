@@ -5,7 +5,6 @@ import { awardKafpoints, kafDay, kafDayStart, kafWeekStart, resetKafmillionLeade
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const PASSWORD_ITERATIONS = 100000;
-const APP_V2_PREVIEW_USERS = new Set(["luigi", "louisdegigi"]);
 let userActivitySchemaReady = false;
 let socialEnhancementSchemaReady = false;
 let pushSchemaReady = false;
@@ -330,7 +329,7 @@ function userPayload(user, viewerId = user?.id || "") {
     statusExpiresAt: user.community_status_expires_at || "",
     ...(isOwner ? {
       activityConsent: consent,
-      appV2Preview: APP_V2_PREVIEW_USERS.has(String(user.username || "").trim().toLowerCase()),
+      appV2Preview: true,
     } : {}),
   };
 }
@@ -1026,7 +1025,7 @@ export async function onRequestGet({ request, env }) {
 
   if (view === "recent-activity") {
     const kommuCenterEnabled = true;
-    const appV2Preview = APP_V2_PREVIEW_USERS.has(String(user?.username || "").trim().toLowerCase());
+    const appV2Preview = Boolean(user);
     const read = async (query, ...bindings) => {
       try { return (await env.IMMIGRE_DB.prepare(query).bind(...bindings).all()).results || []; }
       catch (error) { if (/no such table|no such column/i.test(String(error?.message || error))) return []; throw error; }

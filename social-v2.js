@@ -115,7 +115,7 @@
     if (dashboard) dashboard.hidden = !state.enabled;
     const version = $("#appHeaderVersion");
     if (state.enabled) {
-      if (version) version.textContent = "Aperçu privé · Nouvelle expérience";
+      if (version) version.textContent = "Nouvelle expérience";
       renderIdentity();
       loadPreviewData();
     } else {
