@@ -52,6 +52,11 @@ body.app-v2-preview .hub-community-suite-grid [data-kqm-entry] {
   display: none !important;
 }
 
+body.app-v2-preview #hubHomeView > :is(#hubLiveTeaser, #hubLiveNowTeaser, #hubIdeaTeaser, #hubHomeGrid, .hub-community-suite),
+body.app-v2-preview #hubCustomizeHome {
+  display: none !important;
+}
+
 body.app-v2-preview :is(.hub-home-today, .hub-daily-kafmusic, .hub-featured-track, .hub-home-grid > *, .hub-community-suite-grid > *) {
   border-color: var(--preview-line);
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.2);

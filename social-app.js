@@ -2228,9 +2228,14 @@
   }
 
   function setView(view, { preserveProfile = false, loadProfile: shouldLoadProfile = true } = {}) {
+    const requestedMusicSpace = view === "clips" ? "clips" : ["music", "radio"].includes(view) ? "music" : "";
+    const requestedMusicTab = view === "radio" ? "radio" : view === "music" ? "tracks" : "";
+    if (["clips", "radio"].includes(view)) view = "music";
     const previousView = state.screen;
     const initialized = Boolean(document.body.dataset.appScreen);
     if (initialized && previousView === view) {
+      if (requestedMusicSpace) window.ImmigreHub?.setMusicSpace?.(requestedMusicSpace);
+      if (requestedMusicTab) window.ImmigreHub?.setMusicCatalogTab?.(requestedMusicTab);
       if (view === "profile" && !preserveProfile) {
         state.profileId = "";
         state.profileUsername = "";
@@ -2260,6 +2265,8 @@
     if (view === "feed" && previousView !== "feed") loadFeed({ silent: true });
     renderNotificationBeacon();
     window.dispatchEvent(new CustomEvent("immigre:viewchange", { detail: { view } }));
+    if (requestedMusicSpace) window.ImmigreHub?.setMusicSpace?.(requestedMusicSpace);
+    if (requestedMusicTab) window.ImmigreHub?.setMusicCatalogTab?.(requestedMusicTab);
     requestAnimationFrame(() => scrollAppTo(state.viewScroll[view] || 0));
   }
 
@@ -2435,7 +2442,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=72", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=73", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2463,7 +2470,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=72", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=73", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2805,7 +2812,7 @@
       if (postId) {
         setView("feed");
         setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
-      } else if (["live", "calendar", "blindtest", "ideas"].includes(requestedView)) {
+      } else if (["live", "calendar", "blindtest", "ideas", "games", "music", "radio", "clips"].includes(requestedView)) {
         setView(requestedView);
       } else if (requestedView === "profile" && requestedUserId) {
         await showProfile(requestedUserId);

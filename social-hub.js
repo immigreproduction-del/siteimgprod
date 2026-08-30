@@ -80,7 +80,7 @@
     volume: isAndroidNative ? 100 : clamp(Number(localStorage.getItem("immigre-app-volume") || 72), 0, 100),
     muted: isAndroidNative ? false : localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
-    playRequested: false, buffering: false, switching: false, miniDismissed: false, miniShortcutDismissed: localStorage.getItem("immigre-mini-shortcut-dismissed") === "1", token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home",
+    playRequested: false, buffering: false, switching: false, miniDismissed: false, miniShortcutDismissed: localStorage.getItem("immigre-mini-shortcut-dismissed") === "1", token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home", musicSpace: "music", musicCatalogTab: "tracks",
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
@@ -1259,10 +1259,67 @@
   }
 
   function closeMore() { $("#hubMoreSheet").hidden = true; }
+
+  function setMusicSpace(space = "music") {
+    const nextSpace = space === "clips" ? "clips" : "music";
+    state.musicSpace = nextSpace;
+    $$('[data-hub-music-space]').forEach((button) => {
+      const active = button.dataset.hubMusicSpace === nextSpace;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    $$('[data-hub-music-panel]').forEach((panel) => {
+      const active = panel.dataset.hubMusicPanel === nextSpace;
+      panel.hidden = !active;
+      panel.classList.toggle("is-active", active);
+    });
+    $("#hubMusicViewTitle").textContent = nextSpace === "clips" ? "Klips" : "Musique";
+    $("#hubMusicViewKicker").textContent = nextSpace === "clips" ? "Immigré Production" : "Catalogue";
+    $("#hubRandomTrack").hidden = nextSpace === "clips";
+    if (nextSpace !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
+  }
+
+  function setMusicCatalogTab(tab = "tracks") {
+    const nextTab = ["tracks", "albums", "radio"].includes(tab) ? tab : "tracks";
+    state.musicCatalogTab = nextTab;
+    $$('[data-hub-music-tab]').forEach((button) => button.classList.toggle("is-active", button.dataset.hubMusicTab === nextTab));
+    $("#hubTrackGrid").hidden = nextTab !== "tracks";
+    $("#hubQueuePanel").hidden = nextTab !== "tracks";
+    $("#hubAlbumGrid").hidden = nextTab !== "albums";
+    $("#hubRadioGrid").hidden = nextTab !== "radio";
+    $("#hubCommunityPlaylists").hidden = nextTab === "radio";
+    $("#hubMusicSearch").closest("label").hidden = nextTab === "radio";
+    if (nextTab === "radio") loadRadioQueue();
+  }
+
+  function bindMusicSpaceSwipe() {
+    const view = $("#hubMusicView");
+    if (!view) return;
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+    view.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target.closest("button,input,label,video,iframe,a")) return;
+      startX = event.clientX;
+      startY = event.clientY;
+      tracking = true;
+    });
+    view.addEventListener("pointercancel", () => { tracking = false; });
+    view.addEventListener("pointerup", (event) => {
+      if (!tracking) return;
+      tracking = false;
+      const deltaX = event.clientX - startX;
+      const deltaY = event.clientY - startY;
+      if (Math.abs(deltaX) < 58 || Math.abs(deltaX) < Math.abs(deltaY) * 1.35) return;
+      if (deltaX < 0 && state.musicSpace === "music") setMusicSpace("clips");
+      if (deltaX > 0 && state.musicSpace === "clips") setMusicSpace("music");
+    });
+  }
+
   function onViewChange(view) {
     state.activeView = view; document.body.dataset.appScreen = view; closeMore(); closeHomeCustomize();
-    if (view !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
-    if (view === "radio") loadRadioQueue();
+    if (view !== "music" || state.musicSpace !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
     if (view === "music" && !state.communityLoaded) loadCommunityPlaylists();
     if (view === "live") loadRecentActivity();
     if (view === "cart") renderCart();
@@ -1489,7 +1546,8 @@
     $("#hubHomeCustomizeReset").addEventListener("click", () => { state.homeLayout = [...defaultHomeLayout]; state.homeVisible = Object.fromEntries(homeModuleCatalog.map((module, index) => [module.id, index < 4])); saveHomeLayout(); showToast("Accueil réinitialisé."); });
     $("#hubHomeModuleList").addEventListener("change", (event) => { const id = event.target.dataset.homeModuleToggle; if (!id) return; state.homeVisible[id] = event.target.checked; saveHomeLayout(); });
     $("#hubHomeModuleList").addEventListener("click", (event) => { const button = event.target.closest("[data-home-move]"); if (!button) return; const index = state.homeLayout.indexOf(button.dataset.homeModule); const nextIndex = button.dataset.homeMove === "up" ? index - 1 : index + 1; if (index < 0 || nextIndex < 0 || nextIndex >= state.homeLayout.length) return; [state.homeLayout[index], state.homeLayout[nextIndex]] = [state.homeLayout[nextIndex], state.homeLayout[index]]; saveHomeLayout(); });
-    $$('[data-hub-music-tab]').forEach((button) => button.addEventListener("click", () => { $$('[data-hub-music-tab]').forEach((item) => item.classList.toggle("is-active", item === button)); $("#hubTrackGrid").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubQueuePanel").hidden = button.dataset.hubMusicTab !== "tracks"; $("#hubAlbumGrid").hidden = button.dataset.hubMusicTab !== "albums"; }));
+    $$('[data-hub-music-tab]').forEach((button) => button.addEventListener("click", () => setMusicCatalogTab(button.dataset.hubMusicTab)));
+    $$('[data-hub-music-space]').forEach((button) => button.addEventListener("click", () => setMusicSpace(button.dataset.hubMusicSpace)));
     $("#hubRandomTrack").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
     $("#hubDailyKafmusicPlay").addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     window.addEventListener("immigre:play-daily-kafmusic", () => { const track = state.dailyKafTrack; if (!track) return showToast("La Kafmusique du jour arrive bientôt."); const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
@@ -1510,12 +1568,12 @@
     $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; if (state.androidNative && state.androidCurrentNativeId) { if (state.androidDuration > 0) androidAudio.seek({ position: Math.round(ratio * state.androidDuration) }).catch(() => {}); } else if (state.nativeAudio) { const audio = $("#hubAudio"); if (Number.isFinite(audio.duration)) audio.currentTime = ratio * audio.duration; } else state.widget?.getDuration((duration) => state.widget.seekTo(ratio * duration)); });
     $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); });
     window.addEventListener("immigre:viewchange", (event) => onViewChange(event.detail?.view || "home"));
-    bindSwipe();
+    bindSwipe(); bindMusicSpaceSwipe();
   }
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home"); void flushPendingListenRecords();
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home"); void flushPendingListenRecords();
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
@@ -1526,10 +1584,10 @@
     });
     window.addEventListener("pageshow", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
     window.addEventListener("focus", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
-    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "radio") loadRadioQueue(); }, 30_000);
+    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "music" && state.musicCatalogTab === "radio") loadRadioQueue(); }, 30_000);
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 10_000);
   }
 
-  window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, pause: pausePlayback };
+  window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
   init();
 })();

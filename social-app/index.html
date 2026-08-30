@@ -23,8 +23,8 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=45" />
-    <link rel="stylesheet" href="/social-hub.css?v=40" />
-    <link rel="stylesheet" href="/social-v2.css?v=13" />
+    <link rel="stylesheet" href="/social-hub.css?v=41" />
+    <link rel="stylesheet" href="/social-v2.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
@@ -61,10 +61,6 @@
               <header><div><small>TON PROGRAMME</small><h2 id="hubV2TodayTitle">Voici tes missions du jour</h2></div><span id="hubV2MissionScore">0 / 4</span></header>
               <div class="hub-preview-missions" id="hubV2Missions"></div>
             </section>
-            <button class="hub-preview-games" type="button" data-app-view="games">
-              <img src="/assets/app-preview/immigre-games.webp" alt="Immigré Games" />
-              <span><small>TOUS LES JEUX AU MÊME ENDROIT</small><strong>Immigré Games</strong></span><b>Découvrir <i aria-hidden="true">›</i></b>
-            </button>
           </section>
           <div class="hub-home-hero">
             <span class="hub-live-pill"><i></i> IMMIGRÉ APP</span>
@@ -74,15 +70,6 @@
           <section class="hub-home-today" id="hubHomeToday" hidden aria-labelledby="hubHomeTodayTitle">
             <header><div><small>AUJOURD'HUI</small><h2 id="hubHomeTodayTitle">À venir dans le Kalendar</h2></div><button type="button" data-app-view="calendar">Tout voir</button></header>
             <div id="hubHomeTodayList"></div>
-          </section>
-          <section class="hub-daily-kafmusic" id="hubDailyKafmusic" hidden aria-labelledby="hubDailyKafmusicTitle">
-            <img src="/assets/icons/kafmusique-du-jour.gif" alt="" />
-            <span>
-              <small>KAFMUSIQUE DU JOUR · +20 KP</small>
-              <h2 id="hubDailyKafmusicTitle">La sélection du jour arrive...</h2>
-              <p id="hubDailyKafmusicStatus">Écoute au moins la moitié du titre pour gagner tes Kafpoints.</p>
-            </span>
-            <button type="button" id="hubDailyKafmusicPlay"><i aria-hidden="true">▶</i><b>Écouter</b></button>
           </section>
           <button class="hub-kqm-teaser" id="hubKafmillionTeaser" type="button" data-kqm-entry data-app-view="kafmillion">
             <span class="hub-kqm-teaser-art" aria-hidden="true"><img src="/assets/games/kafmillion-logo.jpg" alt="" /></span>
@@ -223,23 +210,42 @@
             <button class="is-blindtest" type="button" data-app-view="blindtest" aria-label="Jouer au Kafblindtest">
               <img src="/assets/app-preview/kafblindtest-banner.webp" alt="Kafblindtest" />
             </button>
-            <button class="is-daily" id="hubV2GameDaily" type="button" aria-label="Écouter la Kafmusique du jour">
-              <img src="/assets/app-preview/kafmusique-du-jour-banner.webp" alt="Kafmusique du jour" />
-            </button>
           </section>
         </section>
 
         <section class="app-view hub-view" id="hubMusicView" data-app-screen="music">
-          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Catalogue</p><h1>Musique</h1></div><button class="app-icon-button" id="hubRandomTrack" type="button" aria-label="Musique aléatoire" title="Musique aléatoire">✦</button></div>
-          <div class="hub-music-toolbar"><label><span>⌕</span><input id="hubMusicSearch" type="search" placeholder="Rechercher un titre" /></label><div><button class="is-active" type="button" data-hub-music-tab="tracks">Titres</button><button type="button" data-hub-music-tab="albums">Albums</button></div></div>
-          <section class="hub-community-playlists" id="hubCommunityPlaylists">
-            <div class="hub-community-heading"><div><p class="app-kicker">La kommu</p><h2>Playlists publiques</h2></div><div><button class="app-text-button" type="button" id="hubCreatePlaylist">Nouvelle playlist</button></div></div>
-            <div class="hub-community-playlist-grid" id="hubCommunityPlaylistGrid"><p class="app-loading">Chargement des playlists...</p></div>
-            <section class="hub-playlist-editor" id="hubPlaylistEditor" hidden></section>
-          </section>
-          <div class="hub-track-grid" id="hubTrackGrid"></div>
-          <div class="hub-album-grid" id="hubAlbumGrid" hidden></div>
-          <section class="hub-queue-panel" id="hubQueuePanel"><div><small>FILE D'ATTENTE</small><button type="button" id="hubClearQueue">Vider</button></div><div id="hubQueueList"><span>Aucun titre en attente.</span></div></section>
+          <div class="app-view-heading hub-view-heading hub-music-heading"><div><p class="app-kicker" id="hubMusicViewKicker">Catalogue</p><h1 id="hubMusicViewTitle">Musique</h1></div><button class="app-icon-button" id="hubRandomTrack" type="button" aria-label="Musique aléatoire" title="Musique aléatoire">✦</button></div>
+          <nav class="hub-music-space-switcher" aria-label="Navigation Musique et Klips">
+            <button class="is-active" type="button" data-hub-music-space="music" aria-selected="true">Musiques</button>
+            <button type="button" data-hub-music-space="clips" aria-selected="false">Klips</button>
+          </nav>
+          <div class="hub-music-space is-active" data-hub-music-panel="music">
+            <section class="hub-daily-kafmusic" id="hubDailyKafmusic" hidden aria-labelledby="hubDailyKafmusicTitle">
+              <img src="/assets/icons/kafmusique-du-jour.gif" alt="" />
+              <span>
+                <small>KAFMUSIQUE DU JOUR · +20 KP</small>
+                <h2 id="hubDailyKafmusicTitle">La sélection du jour arrive...</h2>
+                <p id="hubDailyKafmusicStatus">Écoute au moins la moitié du titre pour gagner tes Kafpoints.</p>
+              </span>
+              <button type="button" id="hubDailyKafmusicPlay"><i aria-hidden="true">▶</i><b>Écouter</b></button>
+            </section>
+            <div class="hub-music-toolbar"><label><span>⌕</span><input id="hubMusicSearch" type="search" placeholder="Rechercher un titre" /></label><div><button class="is-active" type="button" data-hub-music-tab="tracks">Titres</button><button type="button" data-hub-music-tab="albums">Albums</button><button type="button" data-hub-music-tab="radio">Radio</button></div></div>
+            <section class="hub-community-playlists" id="hubCommunityPlaylists">
+              <div class="hub-community-heading"><div><p class="app-kicker">La kommu</p><h2>Playlists publiques</h2></div><div><button class="app-text-button" type="button" id="hubCreatePlaylist">Nouvelle playlist</button></div></div>
+              <div class="hub-community-playlist-grid" id="hubCommunityPlaylistGrid"><p class="app-loading">Chargement des playlists...</p></div>
+              <section class="hub-playlist-editor" id="hubPlaylistEditor" hidden></section>
+            </section>
+            <div class="hub-track-grid" id="hubTrackGrid"></div>
+            <div class="hub-album-grid" id="hubAlbumGrid" hidden></div>
+            <div class="hub-radio-grid" id="hubRadioGrid" hidden>
+              <article class="hub-radio-card hub-radio-main"><span>STATION 01</span><div class="hub-radio-art">♫</div><h2>La radio Immigré Prod</h2><button class="hub-primary-button" id="hubStartRadio" type="button">Lancer la station</button></article>
+              <article class="hub-radio-card"><span>STATION 02</span><div class="hub-radio-art hub-radio-art-green">∞</div><h2>Twitch Queue</h2><div class="hub-radio-queue" id="hubRadioQueue"><small>Chargement...</small></div></article>
+            </div>
+            <section class="hub-queue-panel" id="hubQueuePanel"><div><small>FILE D'ATTENTE</small><button type="button" id="hubClearQueue">Vider</button></div><div id="hubQueueList"><span>Aucun titre en attente.</span></div></section>
+          </div>
+          <div class="hub-music-space" data-hub-music-panel="clips" hidden>
+            <div class="hub-clips" id="hubClipGrid"></div>
+          </div>
         </section>
 
         <section class="app-view" id="appFeedView" data-app-screen="feed">
@@ -257,19 +263,6 @@
             <button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button>
           </div>
           <div class="app-feed" id="appFeed"></div>
-        </section>
-
-        <section class="app-view hub-view" id="hubRadioView" data-app-screen="radio">
-          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Deux stations</p><h1>Radio</h1></div></div>
-          <div class="hub-radio-grid">
-            <article class="hub-radio-card hub-radio-main"><span>STATION 01</span><div class="hub-radio-art">♫</div><h2>La radio Immigré Prod</h2><button class="hub-primary-button" id="hubStartRadio" type="button">Lancer la station</button></article>
-            <article class="hub-radio-card"><span>STATION 02</span><div class="hub-radio-art hub-radio-art-green">∞</div><h2>Twitch Queue</h2><div class="hub-radio-queue" id="hubRadioQueue"><small>Chargement...</small></div></article>
-          </div>
-        </section>
-
-        <section class="app-view hub-view" id="hubClipsView" data-app-screen="clips">
-          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Immigré Production</p><h1>Klips</h1></div></div>
-          <div class="hub-clips" id="hubClipGrid"></div>
         </section>
 
         <section class="app-view hub-view" id="hubStoreView" data-app-screen="store">
@@ -790,8 +783,8 @@
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/assets/passport/qrcode-browser.js?v=1" defer></script>
     <script src="/passport-client.js?v=6" defer></script>
-    <script src="/social-app.js?v=71" defer></script>
-    <script src="/social-hub.js?v=52" defer></script>
+    <script src="/social-app.js?v=72" defer></script>
+    <script src="/social-hub.js?v=53" defer></script>
     <script src="/social-v2.js?v=12" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
