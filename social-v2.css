@@ -458,6 +458,7 @@ body[data-home-period="night"] .hub-preview-hero-media > img { object-position: 
 .hub-passport-coming-soon h2 { margin: 7px 0 9px; font-size: 1.55rem; }
 .hub-passport-coming-soon p { max-width: 520px; margin: 0; color: rgba(255, 255, 255, 0.62); line-height: 1.55; }
 
+.hub-passport-series,
 .hub-passport-signature {
   display: grid;
   gap: 12px;
@@ -468,6 +469,7 @@ body[data-home-period="night"] .hub-preview-hero-media > img { object-position: 
   background: #111117;
 }
 
+.hub-passport-series > header,
 .hub-passport-signature > header {
   display: flex;
   align-items: end;
@@ -475,9 +477,56 @@ body[data-home-period="night"] .hub-preview-hero-media > img { object-position: 
   gap: 12px;
 }
 
+.hub-passport-series > header small,
 .hub-passport-signature > header small { color: var(--preview-orange); font-size: 0.62rem; font-weight: 900; }
+.hub-passport-series > header h2,
 .hub-passport-signature > header h2 { margin: 3px 0 0; font-size: 1.15rem; }
+.hub-passport-series > header > span,
 .hub-passport-signature > header > span { color: rgba(255, 255, 255, 0.5); font-size: 0.65rem; font-weight: 800; }
+
+.hub-passport-series-list {
+  display: grid;
+  grid-auto-columns: minmax(170px, 230px);
+  grid-auto-flow: column;
+  gap: 10px;
+  padding: 1px 1px 8px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scroll-snap-type: inline proximity;
+}
+
+.hub-passport-series-list > p { color: rgba(255, 255, 255, 0.5); font-size: 0.72rem; }
+
+.hub-passport-series-option {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+  background: #09090d;
+  color: #fff;
+  text-align: left;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+
+.hub-passport-series-option img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 5px;
+  background: #030304;
+}
+
+.hub-passport-series-option span { padding: 0 3px 2px; overflow: hidden; font-size: 0.68rem; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
+.hub-passport-series-option i { position: absolute; top: 12px; right: 12px; display: none; place-items: center; width: 24px; height: 24px; border: 1px solid rgba(255, 255, 255, 0.72); border-radius: 50%; background: #d8b469; color: #111; font-style: normal; font-weight: 950; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42); }
+.hub-passport-series-option.is-selected { border-color: #d8b469; box-shadow: 0 0 0 1px rgba(216, 180, 105, 0.26), 0 12px 24px rgba(0, 0, 0, 0.26); }
+.hub-passport-series-option.is-selected i { display: grid; }
+.hub-passport-series-option:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .hub-passport-signature-pad {
   position: relative;

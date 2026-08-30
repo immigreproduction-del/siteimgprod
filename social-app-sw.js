@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v106";
+const CACHE_NAME = "immigre-social-shell-v107";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v2";
@@ -55,7 +55,15 @@ const APP_SHELL = [
   "/assets/app-preview/kafmusique-du-jour-banner.webp",
   "/assets/passport/member-passport-template.png",
   "/assets/passport/passport-layout.json",
+  "/assets/passport/passport-series.json",
   "/assets/passport/qrcode-browser.js",
+  "/assets/passport/series/red-dead-redemption-2.png",
+  "/assets/passport/series/battlefield-v.png",
+  "/assets/passport/series/uwu.png",
+  "/assets/passport/series/prestige-noir-or.png",
+  "/assets/passport/series/overwatch.png",
+  "/assets/passport/series/cyberpunk.png",
+  "/assets/passport/series/galaxie.png",
   "/assets/logos/immigre-production-logo.png",
   "/assets/app-icons/social-192.png",
   "/assets/app-icons/social-512.png",

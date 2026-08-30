@@ -3,7 +3,7 @@
 
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewV2");
-  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", signatureHasStroke: false, heroTimer: null };
+  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, heroTimer: null };
   const passportMembers = new Set(["luigi", "louisdegigi"]);
   const homeBanners = {
     morning: "/assets/app-preview/home-morning.webp",
@@ -69,6 +69,18 @@
     return `immigre-passport-signature:${String(user?.id || user?.username || "member").trim()}`;
   }
 
+  function passportSeriesStorageKey(user = state.user) {
+    return `immigre-passport-series:${String(user?.id || user?.username || "member").trim()}`;
+  }
+
+  function selectedPassportSeries() {
+    return state.passportSeriesOptions.find(({ id }) => id === state.passportSeries) || state.passportSeriesOptions[0] || {
+      id: "classic",
+      label: "Passeport officiel",
+      templateUrl: "/assets/passport/member-passport-template.png",
+    };
+  }
+
   function missionItems(includeVisit = false) {
     const missions = state.recap.missions || { app: true, music: false, post: false, game: false };
     const items = [
@@ -126,10 +138,56 @@
     const image = $("#hubPassportGeneratedImage");
     const preview = $("#hubPassportPreview");
     const download = $("#hubPassportDownload");
-    if (image) image.src = "/assets/passport/member-passport-template.png";
+    if (image) image.src = selectedPassportSeries().templateUrl;
     if (preview) preview.classList.remove("is-ready");
     if (download) download.disabled = true;
     setText("#hubPassportGeneratedStatus", message);
+  }
+
+  function updatePassportSeriesUi() {
+    const list = $("#hubPassportSeriesList");
+    const selected = selectedPassportSeries();
+    if (list) {
+      list.innerHTML = state.passportSeriesOptions.map((series) => `<button class="hub-passport-series-option${series.id === selected.id ? " is-selected" : ""}" type="button" role="option" aria-selected="${series.id === selected.id}" data-passport-series="${escapeHtml(series.id)}"><img src="${escapeHtml(series.templateUrl)}" alt="" loading="lazy" decoding="async" /><span>${escapeHtml(series.label)}</span><i aria-hidden="true">✓</i></button>`).join("");
+    }
+    setText("#hubPassportSeriesStatus", selected.label);
+  }
+
+  function loadPassportSeriesForUser(user = state.user) {
+    const key = passportSeriesStorageKey(user);
+    if (state.passportSeriesUserKey === key) return;
+    state.passportSeriesUserKey = key;
+    let saved = "";
+    try { saved = localStorage.getItem(key) || ""; } catch {}
+    state.passportSeries = state.passportSeriesOptions.some(({ id }) => id === saved)
+      ? saved
+      : (state.passportSeriesOptions[0]?.id || "classic");
+    updatePassportSeriesUi();
+  }
+
+  async function initializePassportSeries() {
+    if (!window.ImmigrePassport?.getSeries) return;
+    try {
+      const catalog = await window.ImmigrePassport.getSeries();
+      state.passportSeriesOptions = Array.isArray(catalog.series) ? catalog.series : [];
+      if (!state.passportSeriesOptions.length) return;
+      state.passportSeries = catalog.defaultSeries || state.passportSeriesOptions[0].id;
+      state.passportSeriesUserKey = "";
+      loadPassportSeriesForUser();
+      resetGeneratedPassport(state.passportSignatureDataUrl ? "Préparation de ton passeport..." : undefined);
+      if (state.user && state.passportSignatureDataUrl) void renderGeneratedPassport(state.user, state.user.kafpoints || {});
+    } catch {
+      setText("#hubPassportSeriesStatus", "Séries indisponibles");
+    }
+  }
+
+  function selectPassportSeries(seriesId) {
+    if (!state.passportSeriesOptions.some(({ id }) => id === seriesId) || state.passportSeries === seriesId) return;
+    state.passportSeries = seriesId;
+    try { localStorage.setItem(passportSeriesStorageKey(), seriesId); } catch {}
+    updatePassportSeriesUi();
+    resetGeneratedPassport(state.passportSignatureDataUrl ? "Préparation de ton passeport..." : undefined);
+    if (state.user && state.passportSignatureDataUrl) void renderGeneratedPassport(state.user, state.user.kafpoints || {});
   }
 
   function loadSignatureForUser(user) {
@@ -158,6 +216,7 @@
       resetGeneratedPassport("Passeport en cours de création");
       return;
     }
+    loadPassportSeriesForUser(user);
     loadSignatureForUser(user);
     const frame = $("#hubPassportFrame");
     const avatar = $("#hubPassportAvatar");
@@ -197,6 +256,7 @@
       level: { level: points.level || 1, name: points.name || "Nouveau dans la Kommu" },
       avatarUrl: avatarUrl(user.avatarUrl),
       signatureDataUrl: state.passportSignatureDataUrl,
+      series: state.passportSeries,
     };
     const signature = JSON.stringify(payload);
     if (signature === state.passportSignature && state.passportObjectUrl) return;
@@ -260,6 +320,7 @@
       if (privateContent) privateContent.hidden = true;
       if (comingSoon) comingSoon.hidden = false;
       state.passportSignatureUserKey = "";
+      state.passportSeriesUserKey = "";
       state.passportSignatureDataUrl = "";
       drawSignatureOnPad();
       resetGeneratedPassport("Passeport en cours de création");
@@ -366,6 +427,7 @@
 
   function bind() {
     renderTimeHero();
+    void initializePassportSeries();
     state.heroTimer = window.setInterval(renderTimeHero, 60_000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderTimeHero(); });
     bindSignaturePad();
@@ -379,8 +441,12 @@
       if (!state.passportObjectUrl || !state.user) return;
       const anchor = document.createElement("a");
       anchor.href = state.passportObjectUrl;
-      anchor.download = `passeport-immigre-${String(state.user.username || "membre").replace(/[^a-z0-9_-]/gi, "-").toLowerCase()}.png`;
+      anchor.download = `passeport-immigre-${state.passportSeries}-${String(state.user.username || "membre").replace(/[^a-z0-9_-]/gi, "-").toLowerCase()}.png`;
       anchor.click();
+    });
+    $("#hubPassportSeriesList")?.addEventListener("click", (event) => {
+      const option = event.target.closest("[data-passport-series]");
+      if (option) selectPassportSeries(option.dataset.passportSeries);
     });
     $("#hubPassportPreview")?.addEventListener("click", () => {
       if (state.passportObjectUrl) window.open(state.passportObjectUrl, "_blank", "noopener");

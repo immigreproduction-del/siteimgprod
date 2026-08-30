@@ -1,0 +1,143 @@
+{
+  "defaultSeries": "classic",
+  "width": 1920,
+  "height": 1080,
+  "series": [
+    {
+      "id": "classic",
+      "label": "Passeport officiel",
+      "templateUrl": "/assets/passport/member-passport-template.png",
+      "textColor": "#d8b469",
+      "textStroke": "#0b0b0b",
+      "fontFamily": "Georgia, Times New Roman, serif",
+      "avatar": { "x": 138, "y": 396, "width": 322, "height": 340, "shape": "ellipse" },
+      "qr": { "x": 1568, "y": 374, "size": 190, "dark": "#151515", "light": "#d8b469" },
+      "signatureImage": { "x": 704, "y": 842, "width": 520, "height": 82 },
+      "fields": {
+        "username": { "x": 700, "y": 500, "maxWidth": 728, "fontSize": 43, "minFontSize": 25 },
+        "createdAt": { "x": 830, "y": 588, "maxWidth": 598, "fontSize": 35, "minFontSize": 25 },
+        "memberId": { "x": 744, "y": 677, "maxWidth": 684, "fontSize": 35, "minFontSize": 24 },
+        "level": { "x": 686, "y": 766, "maxWidth": 742, "fontSize": 35, "minFontSize": 23 }
+      }
+    },
+    {
+      "id": "red-dead-redemption-2",
+      "label": "Red Dead Redemption 2",
+      "templateUrl": "/assets/passport/series/red-dead-redemption-2.png",
+      "textColor": "#3b160a",
+      "textStroke": "#c28a42",
+      "fontFamily": "Georgia, Times New Roman, serif",
+      "avatar": { "x": 99, "y": 335, "width": 429, "height": 610, "shape": "ellipse" },
+      "qr": { "x": 1455, "y": 690, "size": 250, "dark": "#351408", "light": "#d9a85e" },
+      "signatureImage": { "x": 614, "y": 789, "width": 727, "height": 166 },
+      "fields": {
+        "username": { "x": 746, "y": 523, "maxWidth": 620, "fontSize": 38, "minFontSize": 22 },
+        "createdAt": { "x": 907, "y": 595, "maxWidth": 459, "fontSize": 34, "minFontSize": 22 },
+        "memberId": { "x": 835, "y": 666, "maxWidth": 531, "fontSize": 34, "minFontSize": 22 },
+        "level": { "x": 744, "y": 741, "maxWidth": 622, "fontSize": 34, "minFontSize": 21 }
+      }
+    },
+    {
+      "id": "battlefield-v",
+      "label": "Battlefield V",
+      "templateUrl": "/assets/passport/series/battlefield-v.png",
+      "textColor": "#2b241c",
+      "textStroke": "#e6d5ad",
+      "fontFamily": "Georgia, Times New Roman, serif",
+      "avatar": { "x": 134, "y": 418, "width": 408, "height": 390, "shape": "ellipse" },
+      "qr": { "x": 1492, "y": 404, "size": 235, "dark": "#20201a", "light": "#e8d6ad" },
+      "signatureImage": { "x": 1361, "y": 824, "width": 428, "height": 160 },
+      "fields": {
+        "username": { "x": 752, "y": 525, "maxWidth": 612, "fontSize": 36, "minFontSize": 21 },
+        "createdAt": { "x": 875, "y": 603, "maxWidth": 489, "fontSize": 32, "minFontSize": 21 },
+        "memberId": { "x": 797, "y": 678, "maxWidth": 567, "fontSize": 32, "minFontSize": 21 },
+        "level": { "x": 748, "y": 758, "maxWidth": 616, "fontSize": 32, "minFontSize": 20 }
+      }
+    },
+    {
+      "id": "uwu",
+      "label": "UwU",
+      "templateUrl": "/assets/passport/series/uwu.png",
+      "textColor": "#181119",
+      "textStroke": "#ffd8eb",
+      "fontFamily": "Arial, Helvetica, sans-serif",
+      "avatar": { "x": 149, "y": 421, "width": 359, "height": 365, "shape": "ellipse" },
+      "qr": { "x": 1499, "y": 592, "size": 223, "dark": "#161217", "light": "#fff4fb" },
+      "signatureImage": { "x": 640, "y": 839, "width": 643, "height": 86 },
+      "fields": {
+        "username": { "x": 817, "y": 503, "maxWidth": 500, "fontSize": 34, "minFontSize": 20 },
+        "createdAt": { "x": 874, "y": 582, "maxWidth": 443, "fontSize": 30, "minFontSize": 20 },
+        "memberId": { "x": 817, "y": 662, "maxWidth": 500, "fontSize": 30, "minFontSize": 20 },
+        "level": { "x": 777, "y": 740, "maxWidth": 540, "fontSize": 30, "minFontSize": 19 }
+      }
+    },
+    {
+      "id": "prestige-noir-or",
+      "label": "Prestige Noir & Or",
+      "templateUrl": "/assets/passport/series/prestige-noir-or.png",
+      "textColor": "#d8b469",
+      "textStroke": "#080808",
+      "fontFamily": "Georgia, Times New Roman, serif",
+      "avatar": { "x": 110, "y": 378, "width": 401, "height": 388, "shape": "ellipse" },
+      "qr": { "x": 1521, "y": 557, "size": 235, "dark": "#151515", "light": "#d8b469" },
+      "signatureImage": { "x": 579, "y": 804, "width": 760, "height": 137 },
+      "fields": {
+        "username": { "x": 736, "y": 487, "maxWidth": 664, "fontSize": 36, "minFontSize": 21 },
+        "createdAt": { "x": 847, "y": 574, "maxWidth": 553, "fontSize": 32, "minFontSize": 21 },
+        "memberId": { "x": 767, "y": 660, "maxWidth": 633, "fontSize": 32, "minFontSize": 21 },
+        "level": { "x": 710, "y": 745, "maxWidth": 690, "fontSize": 32, "minFontSize": 20 }
+      }
+    },
+    {
+      "id": "overwatch",
+      "label": "Overwatch",
+      "templateUrl": "/assets/passport/series/overwatch.png",
+      "textColor": "#202932",
+      "textStroke": "#ffffff",
+      "fontFamily": "Arial, Helvetica, sans-serif",
+      "avatar": { "x": 116, "y": 420, "width": 397, "height": 395, "shape": "ellipse" },
+      "qr": { "x": 1516, "y": 585, "size": 230, "dark": "#17212a", "light": "#ffffff" },
+      "signatureImage": { "x": 576, "y": 772, "width": 797, "height": 147 },
+      "fields": {
+        "username": { "x": 752, "y": 485, "maxWidth": 620, "fontSize": 34, "minFontSize": 20 },
+        "createdAt": { "x": 898, "y": 561, "maxWidth": 474, "fontSize": 30, "minFontSize": 20 },
+        "memberId": { "x": 786, "y": 642, "maxWidth": 586, "fontSize": 30, "minFontSize": 20 },
+        "level": { "x": 800, "y": 721, "maxWidth": 572, "fontSize": 30, "minFontSize": 19 }
+      }
+    },
+    {
+      "id": "cyberpunk",
+      "label": "Cyberpunk",
+      "templateUrl": "/assets/passport/series/cyberpunk.png",
+      "textColor": "#f5f7ff",
+      "textStroke": "#090316",
+      "fontFamily": "Arial, Helvetica, sans-serif",
+      "avatar": { "x": 160, "y": 405, "width": 350, "height": 361, "shape": "ellipse" },
+      "qr": { "x": 1510, "y": 606, "size": 244, "dark": "#090316", "light": "#f8f8ff" },
+      "signatureImage": { "x": 622, "y": 805, "width": 680, "height": 125 },
+      "fields": {
+        "username": { "x": 760, "y": 467, "maxWidth": 618, "fontSize": 34, "minFontSize": 20 },
+        "createdAt": { "x": 893, "y": 545, "maxWidth": 485, "fontSize": 30, "minFontSize": 20 },
+        "memberId": { "x": 812, "y": 625, "maxWidth": 566, "fontSize": 30, "minFontSize": 20 },
+        "level": { "x": 765, "y": 706, "maxWidth": 613, "fontSize": 30, "minFontSize": 19 }
+      }
+    },
+    {
+      "id": "galaxie",
+      "label": "Galaxie",
+      "templateUrl": "/assets/passport/series/galaxie.png",
+      "textColor": "#e0b86d",
+      "textStroke": "#071426",
+      "fontFamily": "Georgia, Times New Roman, serif",
+      "avatar": { "x": 95, "y": 406, "width": 354, "height": 475, "shape": "rounded", "radius": 22 },
+      "qr": { "x": 1515, "y": 474, "size": 256, "dark": "#071426", "light": "#f1dfb6" },
+      "signatureImage": { "x": 1439, "y": 828, "width": 402, "height": 132 },
+      "fields": {
+        "username": { "x": 677, "y": 546, "maxWidth": 720, "fontSize": 36, "minFontSize": 21 },
+        "createdAt": { "x": 834, "y": 635, "maxWidth": 563, "fontSize": 32, "minFontSize": 21 },
+        "memberId": { "x": 730, "y": 723, "maxWidth": 667, "fontSize": 32, "minFontSize": 21 },
+        "level": { "x": 674, "y": 811, "maxWidth": 723, "fontSize": 32, "minFontSize": 20 }
+      }
+    }
+  ]
+}

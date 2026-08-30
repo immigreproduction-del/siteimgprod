@@ -1,16 +1,21 @@
 (() => {
   "use strict";
 
-  const templateUrl = "/assets/passport/member-passport-template.png";
-  const layoutUrl = "/assets/passport/passport-layout.json";
-  let layoutRequest = null;
+  const catalogUrl = "/assets/passport/passport-series.json";
+  let catalogRequest = null;
 
-  function loadLayout() {
-    if (!layoutRequest) layoutRequest = fetch(layoutUrl, { cache: "force-cache" }).then((response) => {
-      if (!response.ok) throw new Error("Plan du passeport indisponible.");
+  function loadCatalog() {
+    if (!catalogRequest) catalogRequest = fetch(catalogUrl, { cache: "force-cache" }).then((response) => {
+      if (!response.ok) throw new Error("Catalogue des passeports indisponible.");
       return response.json();
     });
-    return layoutRequest;
+    return catalogRequest;
+  }
+
+  function resolveSeries(catalog, seriesId) {
+    return catalog.series.find(({ id }) => id === seriesId)
+      || catalog.series.find(({ id }) => id === catalog.defaultSeries)
+      || catalog.series[0];
   }
 
   function loadImage(url, fallback = "/assets/logos/immigre-production-logo.png") {
@@ -26,14 +31,32 @@
     });
   }
 
+  function avatarPath(context, box) {
+    context.beginPath();
+    if (box.shape === "rounded") {
+      const radius = Math.min(Number(box.radius || 0), box.width / 2, box.height / 2);
+      context.moveTo(box.x + radius, box.y);
+      context.lineTo(box.x + box.width - radius, box.y);
+      context.quadraticCurveTo(box.x + box.width, box.y, box.x + box.width, box.y + radius);
+      context.lineTo(box.x + box.width, box.y + box.height - radius);
+      context.quadraticCurveTo(box.x + box.width, box.y + box.height, box.x + box.width - radius, box.y + box.height);
+      context.lineTo(box.x + radius, box.y + box.height);
+      context.quadraticCurveTo(box.x, box.y + box.height, box.x, box.y + box.height - radius);
+      context.lineTo(box.x, box.y + radius);
+      context.quadraticCurveTo(box.x, box.y, box.x + radius, box.y);
+      context.closePath();
+      return;
+    }
+    context.ellipse(box.x + box.width / 2, box.y + box.height / 2, box.width / 2, box.height / 2, 0, 0, Math.PI * 2);
+  }
+
   function drawCover(context, image, box) {
     if (!image) return;
     const ratio = Math.max(box.width / image.naturalWidth, box.height / image.naturalHeight);
     const width = image.naturalWidth * ratio;
     const height = image.naturalHeight * ratio;
     context.save();
-    context.beginPath();
-    context.ellipse(box.x + box.width / 2, box.y + box.height / 2, box.width / 2, box.height / 2, 0, 0, Math.PI * 2);
+    avatarPath(context, box);
     context.clip();
     context.drawImage(image, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
     context.restore();
@@ -64,18 +87,18 @@
     return /^niveau\b/i.test(text) ? text : `Niveau ${text}`;
   }
 
-  function drawFittedText(context, value, field) {
+  function drawFittedText(context, value, field, series) {
     const text = String(value || "");
     let size = Number(field.fontSize || 36);
     const minimum = Number(field.minFontSize || 22);
-    const family = 'Georgia, "Times New Roman", serif';
+    const family = series.fontFamily || 'Georgia, "Times New Roman", serif';
     do {
       context.font = `500 ${size}px ${family}`;
       if (context.measureText(text).width <= Number(field.maxWidth) || size <= minimum) break;
       size -= 1;
     } while (size >= minimum);
-    context.fillStyle = "#d8b469";
-    context.strokeStyle = "#0b0b0b";
+    context.fillStyle = series.textColor;
+    context.strokeStyle = series.textStroke || "transparent";
     context.lineWidth = 2;
     context.textAlign = field.align === "center" ? "center" : "left";
     context.textBaseline = "alphabetic";
@@ -90,38 +113,51 @@
     return url.toString();
   }
 
-  async function generatePassport({ username, createdAt, memberId, level, avatarUrl, signatureDataUrl }) {
+  async function getSeries() {
+    const catalog = await loadCatalog();
+    return {
+      defaultSeries: catalog.defaultSeries,
+      series: catalog.series.map(({ id, label, templateUrl }) => ({ id, label, templateUrl })),
+    };
+  }
+
+  async function generatePassport({ username, createdAt, memberId, level, avatarUrl, signatureDataUrl, series: seriesId }) {
     if (!username || !memberId) throw new TypeError("Données membre incomplètes.");
     if (!signatureDataUrl) throw new TypeError("Signature membre manquante.");
     if (!window.ImmigreQRCode?.toDataURL) throw new Error("Générateur QR indisponible.");
-    const layout = await loadLayout();
-    const qrTarget = profileUrl(memberId);
-    const qrDataUrl = await window.ImmigreQRCode.toDataURL(qrTarget, {
-      width: layout.qr.size,
+    const catalog = await loadCatalog();
+    const series = resolveSeries(catalog, seriesId);
+    const qrDataUrl = await window.ImmigreQRCode.toDataURL(profileUrl(memberId), {
+      width: series.qr.size,
       margin: 1,
       errorCorrectionLevel: "M",
-      color: { dark: `${layout.ink}ff`, light: `${layout.gold}ff` },
+      color: { dark: `${series.qr.dark}ff`, light: `${series.qr.light}ff` },
     });
-    const [template, avatar, qr, signature] = await Promise.all([loadImage(templateUrl), loadImage(avatarUrl), loadImage(qrDataUrl), loadImage(signatureDataUrl, signatureDataUrl)]);
+    const [template, avatar, qr, signature] = await Promise.all([
+      loadImage(series.templateUrl),
+      loadImage(avatarUrl),
+      loadImage(qrDataUrl),
+      loadImage(signatureDataUrl, signatureDataUrl),
+    ]);
     if (!template || !qr || !signature) throw new Error("Ressources du passeport indisponibles.");
 
     const canvas = document.createElement("canvas");
-    canvas.width = layout.width;
-    canvas.height = layout.height;
+    canvas.width = catalog.width;
+    canvas.height = catalog.height;
     const context = canvas.getContext("2d", { alpha: false });
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
-    context.drawImage(template, 0, 0, layout.width, layout.height);
-    drawCover(context, avatar, layout.avatar);
-    context.drawImage(qr, layout.qr.x, layout.qr.y, layout.qr.size, layout.qr.size);
-    drawFittedText(context, username, layout.fields.username);
-    drawFittedText(context, formatRegistrationDate(createdAt), layout.fields.createdAt);
-    drawFittedText(context, displayMemberId(memberId), layout.fields.memberId);
-    drawFittedText(context, displayLevel(level), layout.fields.level);
-    drawContain(context, signature, layout.signatureImage);
+    context.drawImage(template, 0, 0, catalog.width, catalog.height);
+    drawCover(context, avatar, series.avatar);
+    context.drawImage(qr, series.qr.x, series.qr.y, series.qr.size, series.qr.size);
+    drawFittedText(context, username, series.fields.username, series);
+    drawFittedText(context, formatRegistrationDate(createdAt), series.fields.createdAt, series);
+    drawFittedText(context, displayMemberId(memberId), series.fields.memberId, series);
+    drawFittedText(context, displayLevel(level), series.fields.level, series);
+    drawContain(context, signature, series.signatureImage);
 
     return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Export PNG impossible.")), "image/png"));
   }
 
-  window.ImmigrePassport = { generatePassport };
+  window.ImmigrePassport = { generatePassport, getSeries };
 })();

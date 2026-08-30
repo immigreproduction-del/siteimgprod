@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=44" />
     <link rel="stylesheet" href="/social-hub.css?v=40" />
-    <link rel="stylesheet" href="/social-v2.css?v=8" />
+    <link rel="stylesheet" href="/social-v2.css?v=9" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
@@ -169,6 +169,12 @@
             <span aria-hidden="true">IM</span><small>DOCUMENT OFFICIEL</small><h2>Passeport en cours de création</h2><p>Ton passeport membre est encore en préparation. Il sera disponible prochainement dans Immigré App.</p>
           </section>
           <div id="hubPassportPrivateContent" hidden>
+            <section class="hub-passport-series" aria-labelledby="hubPassportSeriesTitle">
+              <header><div><small>PERSONNALISATION</small><h2 id="hubPassportSeriesTitle">Choisis ta série</h2></div><span id="hubPassportSeriesStatus">Passeport officiel</span></header>
+              <div class="hub-passport-series-list" id="hubPassportSeriesList" role="listbox" aria-label="Séries de passeport">
+                <p>Chargement des séries...</p>
+              </div>
+            </section>
             <section class="hub-passport-signature" aria-labelledby="hubPassportSignatureTitle">
               <header><div><small>SIGNATURE MANUELLE</small><h2 id="hubPassportSignatureTitle">Signe avec ton doigt</h2></div><span id="hubPassportSignatureStatus">Signature requise</span></header>
               <div class="hub-passport-signature-pad"><canvas id="hubPassportSignatureCanvas" width="900" height="260" aria-label="Zone de signature manuelle"></canvas><small>Trace ta signature dans le cadre</small></div>
@@ -805,10 +811,10 @@
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/assets/passport/qrcode-browser.js?v=1" defer></script>
-    <script src="/passport-client.js?v=2" defer></script>
+    <script src="/passport-client.js?v=3" defer></script>
     <script src="/social-app.js?v=68" defer></script>
     <script src="/social-hub.js?v=50" defer></script>
-    <script src="/social-v2.js?v=7" defer></script>
+    <script src="/social-v2.js?v=8" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>
