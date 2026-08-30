@@ -1,0 +1,15 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "gold": "#d8b469",
+  "ink": "#151515",
+  "avatar": { "x": 138, "y": 396, "width": 322, "height": 340 },
+  "qr": { "x": 1568, "y": 374, "size": 190 },
+  "fields": {
+    "username": { "x": 700, "y": 500, "maxWidth": 728, "fontSize": 43, "minFontSize": 25 },
+    "createdAt": { "x": 830, "y": 588, "maxWidth": 598, "fontSize": 35, "minFontSize": 25 },
+    "memberId": { "x": 744, "y": 677, "maxWidth": 684, "fontSize": 35, "minFontSize": 24 },
+    "level": { "x": 686, "y": 766, "maxWidth": 742, "fontSize": 35, "minFontSize": 23 },
+    "signature": { "x": 964, "y": 914, "maxWidth": 520, "fontSize": 52, "minFontSize": 28, "align": "center" }
+  }
+}

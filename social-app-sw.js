@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v101";
+const CACHE_NAME = "immigre-social-v103";
 const CACHE_PREFIX = "immigre-social-";
 const APP_SHELL = [
   "/social-app/",
@@ -9,6 +9,7 @@ const APP_SHELL = [
   "/social-hub.js",
   "/social-v2.css",
   "/social-v2.js",
+  "/passport-client.js",
   "/social-community-suite.js",
   "/kafmillion-game.css",
   "/kafmillion-tv.css",
@@ -42,9 +43,13 @@ const APP_SHELL = [
   "/assets/icons/kafidees.gif",
   "/assets/hub/hub-kommunautaire-header.webp",
   "/assets/app-preview/immigre-app-banner.webp",
+  "/assets/app-preview/immigre-app-banner-mobile.webp",
   "/assets/app-preview/immigre-games.webp",
   "/assets/app-preview/kafblindtest-banner.webp",
   "/assets/app-preview/kafmusique-du-jour-banner.webp",
+  "/assets/passport/member-passport-template.png",
+  "/assets/passport/passport-layout.json",
+  "/assets/passport/qrcode-browser.js",
   "/assets/logos/immigre-production-logo.png",
   "/assets/app-icons/social-192.png",
   "/assets/app-icons/social-512.png",

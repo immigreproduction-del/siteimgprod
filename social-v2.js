@@ -3,7 +3,7 @@
 
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewV2");
-  const state = { enabled: false, user: null, recap: {}, request: null };
+  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportObjectUrl: "", passportRequestId: 0 };
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[character]));
   const formatNumber = (value) => Number(value || 0).toLocaleString("fr-FR");
@@ -50,16 +50,14 @@
   }
 
   function renderMissions() {
-    const homeItems = missionItems(false);
+    const homeItems = missionItems(true);
     const allItems = missionItems(true);
     const homeCompleted = homeItems.filter((item) => item.done).length;
     const homeMissions = $("#hubV2Missions");
     const allMissionsButton = $(".hub-preview-all-missions");
     if (homeMissions) homeMissions.classList.toggle("is-complete", homeCompleted === homeItems.length);
-    if (homeMissions) homeMissions.innerHTML = homeCompleted === homeItems.length
-      ? `<div class="hub-preview-missions-complete"><i aria-hidden="true">✓</i><span><strong>${homeCompleted}/${homeItems.length} · Tu as validé toutes tes missions du jour</strong><small>Reviens demain pour ton nouveau programme.</small></span></div>`
-      : missionMarkup(homeItems, "hub-preview-mission");
-    if (allMissionsButton) allMissionsButton.hidden = homeCompleted === homeItems.length;
+    if (homeMissions) homeMissions.innerHTML = missionMarkup(homeItems, "hub-preview-mission");
+    if (allMissionsButton) allMissionsButton.hidden = true;
     setHtml("#hubAllMissions", missionMarkup(allItems, "hub-all-mission"));
     setText("#hubV2MissionScore", `${homeCompleted} / ${homeItems.length}`);
     setText("#hubAllMissionScore", `${allItems.filter((item) => item.done).length} / ${allItems.length}`);
@@ -96,6 +94,41 @@
       .map(([label, value]) => `<span><small>${label}</small><strong>${escapeHtml(value)}</strong></span>`).join(""));
     setHtml("#hubPassportStats", [[state.recap.posts, "tweets"], [state.recap.comments, "réponses"], [state.recap.listens, "écoutes"], [state.recap.games, "parties"]]
       .map(([value, label]) => `<article><strong>${formatNumber(value)}</strong><small>${label}</small></article>`).join(""));
+    void renderGeneratedPassport(user, points);
+  }
+
+  async function renderGeneratedPassport(user, points) {
+    const image = $("#hubPassportGeneratedImage");
+    const preview = $("#hubPassportPreview");
+    const download = $("#hubPassportDownload");
+    const status = $("#hubPassportGeneratedStatus");
+    if (!image || !preview || !download || !window.ImmigrePassport?.generatePassport) return;
+    const payload = {
+      username: user.username || user.displayName || "Membre",
+      createdAt: user.createdAt || "",
+      memberId: user.id || "000000",
+      level: { level: points.level || 1, name: points.name || "Nouveau dans la Kommu" },
+      avatarUrl: avatarUrl(user.avatarUrl),
+    };
+    const signature = JSON.stringify(payload);
+    if (signature === state.passportSignature && state.passportObjectUrl) return;
+    state.passportSignature = signature;
+    const requestId = ++state.passportRequestId;
+    download.disabled = true;
+    preview.classList.remove("is-ready");
+    if (status) status.textContent = "Préparation de ton passeport...";
+    try {
+      const png = await window.ImmigrePassport.generatePassport(payload);
+      if (requestId !== state.passportRequestId) return;
+      if (state.passportObjectUrl) URL.revokeObjectURL(state.passportObjectUrl);
+      state.passportObjectUrl = URL.createObjectURL(png);
+      image.src = state.passportObjectUrl;
+      preview.classList.add("is-ready");
+      download.disabled = false;
+    } catch {
+      state.passportSignature = "";
+      if (status) status.textContent = "Passeport indisponible · réessaie dans un instant";
+    }
   }
 
   function render() {
@@ -121,26 +154,24 @@
 
   function applyPreview(user) {
     state.user = user || null;
-    state.enabled = Boolean(user?.appV2Preview);
+    state.enabled = true;
     if (!document.body) return;
-    document.body.classList.toggle("app-v2-preview", state.enabled);
-    document.body.dataset.appEdition = state.enabled ? "classic-preview" : "classic";
+    document.body.classList.add("app-v2-preview");
+    document.body.classList.remove("app-v2-boot");
+    document.body.dataset.appEdition = "classic-preview";
     const dashboard = $("#hubV2Dashboard");
-    if (dashboard) dashboard.hidden = !state.enabled;
+    if (dashboard) dashboard.hidden = false;
     const version = $("#appHeaderVersion");
-    if (state.enabled) {
-      if (version) version.textContent = "Nouvelle expérience";
+    if (version) version.textContent = "Nouvelle expérience";
+    if (state.user) {
       renderIdentity();
       loadPreviewData();
-    } else {
-      if (version) version.textContent = "1.2.8 Kaflégende Beta";
-      if (["passport", "missions", "games"].includes(document.body.dataset.appScreen)) $("[data-app-view='home']")?.click();
     }
   }
 
   async function loadSession() {
     if (localPreview) {
-      applyPreview({ id: "preview-luigi", username: "Luigi", displayName: "Luigi", appV2Preview: true, avatarUrl: "/assets/logos/immigre-production-logo.png", kafpoints: { lifetime: 18240, level: 6, name: "Kafconfirmé", progress: 78, next: { min: 20000, name: "Kafexpert" } } });
+      applyPreview({ id: "preview-luigi", username: "Luigi", displayName: "Luigi", createdAt: "2025-01-15T12:00:00.000Z", appV2Preview: true, avatarUrl: "/assets/logos/immigre-production-logo.png", kafpoints: { lifetime: 18240, level: 6, name: "Kafconfirmé", progress: 78, next: { min: 20000, name: "Kafexpert" } } });
       return;
     }
     try {
@@ -157,6 +188,16 @@
     window.addEventListener("immigre:viewchange", (event) => { if (state.enabled && ["home", "passport", "missions", "games"].includes(event.detail?.view)) loadPreviewData(); });
     $("#hubV2Refresh")?.addEventListener("click", loadPreviewData);
     $("#hubV2GameDaily")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("immigre:play-daily-kafmusic")));
+    $("#hubPassportDownload")?.addEventListener("click", () => {
+      if (!state.passportObjectUrl || !state.user) return;
+      const anchor = document.createElement("a");
+      anchor.href = state.passportObjectUrl;
+      anchor.download = `passeport-immigre-${String(state.user.username || "membre").replace(/[^a-z0-9_-]/gi, "-").toLowerCase()}.png`;
+      anchor.click();
+    });
+    $("#hubPassportPreview")?.addEventListener("click", () => {
+      if (state.passportObjectUrl) window.open(state.passportObjectUrl, "_blank", "noopener");
+    });
     document.addEventListener("click", (event) => { if (state.enabled && event.target.closest("[data-preview-compose]")) window.dispatchEvent(new CustomEvent("immigre:open-compose")); });
   }
 
@@ -164,10 +205,11 @@
     bind();
     void loadSession();
   } catch {
-    // Cette couche est optionnelle : l'interface classique doit rester utilisable.
-    state.enabled = false;
-    document.body?.classList.remove("app-v2-preview");
+    // Le tableau courant reste affiché même si la personnalisation échoue.
+    state.enabled = true;
+    document.body?.classList.add("app-v2-preview");
+    document.body?.classList.remove("app-v2-boot");
     const dashboard = $("#hubV2Dashboard");
-    if (dashboard) dashboard.hidden = true;
+    if (dashboard) dashboard.hidden = false;
   }
 })();

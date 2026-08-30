@@ -82,7 +82,7 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   isolation: isolate;
 }
 
-.hub-preview-hero > img,
+.hub-preview-hero-media,
 .hub-preview-hero-shade {
   position: absolute;
   inset: 0;
@@ -90,9 +90,12 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   height: 100%;
 }
 
-.hub-preview-hero > img {
-  object-fit: contain;
-  object-position: center;
+.hub-preview-hero-media > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
   opacity: 0.94;
 }
 
@@ -401,6 +404,57 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.34), inset 0 0 38px rgba(255, 138, 36, 0.05);
 }
 
+.hub-passport-generated {
+  display: grid;
+  gap: 12px;
+  margin: 20px 18px 18px;
+}
+
+.hub-passport-generated > header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hub-passport-generated > header small { color: var(--preview-orange); font-size: 0.64rem; font-weight: 900; }
+.hub-passport-generated > header h2 { margin: 3px 0 0; font-size: 1.2rem; }
+.hub-passport-generated > header > span { color: rgba(255, 255, 255, 0.48); font-size: 0.62rem; font-weight: 800; }
+
+.hub-passport-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 215, 102, 0.46);
+  border-radius: 8px;
+  background: #080808;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.36);
+  cursor: zoom-in;
+}
+
+.hub-passport-preview img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; }
+.hub-passport-preview > span { position: absolute; right: 10px; bottom: 10px; padding: 6px 9px; border: 1px solid rgba(216, 180, 105, 0.38); border-radius: 6px; background: rgba(8, 8, 8, 0.86); color: #e8cb89; font-size: 0.58rem; font-weight: 850; }
+.hub-passport-preview.is-ready > span { display: none; }
+
+.hub-passport-download {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 15px;
+  border: 1px solid rgba(216, 180, 105, 0.5);
+  border-radius: 8px;
+  background: #d8b469;
+  color: #111;
+  font-weight: 900;
+}
+
+.hub-passport-download:disabled { opacity: 0.48; cursor: wait; }
+.hub-passport-download i { font-size: 1.15rem; font-style: normal; }
+.hub-passport-legacy { display: none !important; }
+
 .hub-passport-card::after {
   content: "IM";
   position: absolute;
@@ -460,19 +514,14 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
 .hub-passport-profile-link i { font-size: 1.2rem; font-style: normal; }
 
 .hub-v2-games-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 180px;
-  padding: 28px 22px;
+  display: grid;
+  place-items: center;
+  min-height: 190px;
+  padding: 18px;
   border-bottom: 1px solid rgba(255, 138, 36, 0.32);
   background: #17140f;
 }
-.hub-v2-games-hero small { color: var(--preview-orange); font-size: 0.7rem; font-weight: 900; }
-.hub-v2-games-hero h1 { margin: 5px 0; font-size: 2.2rem; }
-.hub-v2-games-hero p { max-width: 480px; margin: 0; color: rgba(255, 255, 255, 0.62); }
-.hub-v2-games-hero > span { display: grid; place-items: center; width: 90px; height: 90px; border: 1px solid rgba(255, 215, 102, 0.52); border-radius: 50%; color: var(--preview-yellow); font-size: 2.4rem; box-shadow: 0 0 30px rgba(255, 138, 36, 0.12); }
+.hub-v2-games-hero > img { display: block; width: min(172px, 46vw); height: auto; object-fit: contain; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.42)); }
 .hub-v2-game-list { display: grid; gap: 13px; margin: 18px; }
 .hub-v2-game-list > button {
   display: block;
@@ -501,8 +550,9 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
 
 @media (max-width: 620px) {
   .hub-preview-hero { min-height: 290px; }
-  .hub-preview-hero > img { object-fit: cover; object-position: right center; }
-  .hub-preview-hero-shade { background: linear-gradient(90deg, rgba(6, 6, 9, 0.94), rgba(6, 6, 9, 0.56) 72%, rgba(6, 6, 9, 0.35)); }
+  .hub-preview-hero-media > img { object-position: center; }
+  .hub-preview-hero-shade { background: linear-gradient(90deg, rgba(4, 6, 17, 0.78), rgba(4, 6, 17, 0.4) 70%, rgba(4, 6, 17, 0.18)); }
+  .hub-preview-welcome { text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9); }
   .hub-preview-welcome { min-height: 214px; padding-inline: 18px; }
   .hub-preview-welcome h1 { font-size: 2rem; }
   .hub-preview-program,
@@ -513,11 +563,14 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   .hub-preview-games > b { grid-column: 2; }
   .hub-preview-games strong { font-size: 1.02rem; }
   .hub-passport-card,
+  .hub-passport-generated,
   .hub-passport-stats,
   .hub-missions-board,
   .hub-missions-week,
   .hub-v2-game-stats { margin-inline: 12px; }
   .hub-passport-card { padding: 17px; }
+  .hub-passport-generated > header { align-items: start; }
+  .hub-passport-generated > header > span { max-width: 96px; text-align: right; }
   .hub-passport-identity { grid-template-columns: 74px minmax(0, 1fr); gap: 13px; }
   .hub-passport-avatar { width: 74px; height: 74px; }
   .hub-passport-identity h2 { font-size: 1.25rem; }
@@ -527,9 +580,8 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   #hubV2WeekGrid,
   #hubV2GameStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hub-passport-profile-link { width: calc(100% - 24px); margin-inline: 12px; }
-  .hub-v2-games-hero { min-height: 150px; padding: 23px 17px; }
-  .hub-v2-games-hero h1 { font-size: 1.7rem; }
-  .hub-v2-games-hero > span { width: 62px; height: 62px; font-size: 1.6rem; }
+  .hub-v2-games-hero { min-height: 150px; padding: 14px; }
+  .hub-v2-games-hero > img { width: min(142px, 42vw); }
   .hub-v2-game-list { margin-inline: 12px; }
 }
 

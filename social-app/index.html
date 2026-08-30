@@ -24,12 +24,12 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=44" />
     <link rel="stylesheet" href="/social-hub.css?v=40" />
-    <link rel="stylesheet" href="/social-v2.css?v=5" />
+    <link rel="stylesheet" href="/social-v2.css?v=7" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
   </head>
-  <body>
+  <body class="app-v2-preview app-v2-boot">
     <div class="social-app" id="socialApp">
       <header class="app-header">
         <button class="app-brand" type="button" id="appVersionShortcut" aria-label="Voir la version et l'historique des mises à jour">
@@ -49,17 +49,19 @@
         <div class="app-pull-refresh" id="appPullRefresh" aria-live="polite"><span aria-hidden="true">&#8635;</span><small>Tirer pour actualiser</small></div>
 
         <section class="app-view is-active hub-view" id="hubHomeView" data-app-screen="home">
-          <section class="hub-v2-dashboard" id="hubV2Dashboard" hidden aria-labelledby="hubV2Greeting">
+          <section class="hub-v2-dashboard" id="hubV2Dashboard" aria-labelledby="hubV2Greeting">
             <header class="hub-preview-hero">
-              <img src="/assets/app-preview/immigre-app-banner.webp" alt="" />
+              <picture class="hub-preview-hero-media">
+                <source media="(max-width: 620px)" srcset="/assets/app-preview/immigre-app-banner-mobile.webp" />
+                <img src="/assets/app-preview/immigre-app-banner.webp" alt="" />
+              </picture>
               <div class="hub-preview-hero-shade" aria-hidden="true"></div>
               <div class="hub-preview-hero-tools"><span><i></i> IMMIGRÉ APP</span><button type="button" id="hubV2Refresh" aria-label="Actualiser l'accueil" title="Actualiser">↻</button></div>
               <div class="hub-preview-welcome"><small id="hubV2Date">AUJOURD'HUI</small><h1 id="hubV2Greeting">Bonjour</h1><p id="hubV2Level">Ton univers est prêt.</p><button type="button" data-app-view="passport"><strong id="hubV2Kafpoints">0 KP</strong><span>Voir mon passeport</span><i aria-hidden="true">›</i></button></div>
             </header>
             <section class="hub-preview-program" aria-labelledby="hubV2TodayTitle">
-              <header><div><small>TON PROGRAMME</small><h2 id="hubV2TodayTitle">Voici tes missions du jour</h2></div><span id="hubV2MissionScore">0 / 3</span></header>
+              <header><div><small>TON PROGRAMME</small><h2 id="hubV2TodayTitle">Voici tes missions du jour</h2></div><span id="hubV2MissionScore">0 / 4</span></header>
               <div class="hub-preview-missions" id="hubV2Missions"></div>
-              <button class="hub-preview-all-missions" type="button" data-app-view="missions"><span>Voir toutes les missions</span><i aria-hidden="true">›</i></button>
             </section>
             <button class="hub-preview-games" type="button" data-app-view="games">
               <img src="/assets/app-preview/immigre-games.webp" alt="Immigré Games" />
@@ -164,7 +166,15 @@
 
         <section class="app-view hub-view hub-preview-passport" id="hubPassportView" data-app-screen="passport">
           <header class="hub-preview-screen-heading"><div><small>IDENTITÉ KOMMUNAUTAIRE</small><h1>Mon Passeport</h1><p>Ton parcours dans tout l'univers Immigré App.</p></div><button type="button" data-app-view="home" aria-label="Retour à l'accueil">×</button></header>
-          <section class="hub-passport-card" aria-labelledby="hubPassportName">
+          <section class="hub-passport-generated" aria-labelledby="hubPassportGeneratedTitle">
+            <header><div><small>PASSEPORT MEMBRE</small><h2 id="hubPassportGeneratedTitle">Ton identité Immigré</h2></div><span>PNG · 1920 × 1080</span></header>
+            <button class="hub-passport-preview" id="hubPassportPreview" type="button" aria-label="Afficher le passeport en grand">
+              <img id="hubPassportGeneratedImage" src="/assets/passport/member-passport-template.png" alt="Passeport membre personnalisé" />
+              <span id="hubPassportGeneratedStatus">Préparation de ton passeport...</span>
+            </button>
+            <button class="hub-passport-download" id="hubPassportDownload" type="button" disabled><span>Télécharger mon passeport</span><i aria-hidden="true">↓</i></button>
+          </section>
+          <section class="hub-passport-card hub-passport-legacy" aria-labelledby="hubPassportName" hidden>
             <div class="hub-passport-brand"><span>IMMIGRÉ</span><strong>PASSEPORT KOMMU</strong><small>OFFICIEL</small></div>
             <div class="hub-passport-identity"><span class="hub-passport-avatar"><img id="hubPassportAvatar" src="/assets/logos/immigre-production-logo.png" alt="" /><img id="hubPassportFrame" alt="" hidden /></span><div><small>TITULAIRE</small><h2 id="hubPassportName">Membre</h2><p id="hubPassportHandle">@membre</p><em id="hubPassportMemberId">IM-000000</em></div></div>
             <div class="hub-passport-level"><span><small>NIVEAU KOMMU</small><strong id="hubPassportLevel">Niveau 1</strong><em id="hubPassportLevelName">Nouveau dans la Kommu</em></span><span><small>KAFPOINTS GAGNÉS</small><strong id="hubPassportPoints">0 KP</strong><em id="hubPassportNext">Prochaine étape à découvrir</em></span></div>
@@ -183,8 +193,7 @@
 
         <section class="app-view hub-view hub-v2-games" id="hubV2GamesView" data-app-screen="games">
           <header class="hub-v2-games-hero">
-            <div><small>IMMIGRÉ GAMES</small><h1>Choisis ton jeu.</h1></div>
-            <span aria-hidden="true">◆</span>
+            <img src="/assets/app-preview/immigre-games.webp" alt="Immigré Games" />
           </header>
           <section class="hub-v2-game-list" aria-label="Jeux disponibles">
             <button class="is-kafmillion" type="button" data-kqm-entry data-app-view="kafmillion" aria-label="Jouer à Qui veut gagner des Kafpoints">
@@ -786,9 +795,11 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/social-app.js?v=64" defer></script>
+    <script src="/assets/passport/qrcode-browser.js?v=1" defer></script>
+    <script src="/passport-client.js?v=1" defer></script>
+    <script src="/social-app.js?v=65" defer></script>
     <script src="/social-hub.js?v=50" defer></script>
-    <script src="/social-v2.js?v=5" defer></script>
+    <script src="/social-v2.js?v=6" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>
