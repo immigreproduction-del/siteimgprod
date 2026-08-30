@@ -39,6 +39,14 @@
     context.restore();
   }
 
+  function drawContain(context, image, box) {
+    if (!image) return;
+    const ratio = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
+    const width = image.naturalWidth * ratio;
+    const height = image.naturalHeight * ratio;
+    context.drawImage(image, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
+  }
+
   function formatRegistrationDate(value) {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return "Date inconnue";
@@ -56,13 +64,13 @@
     return /^niveau\b/i.test(text) ? text : `Niveau ${text}`;
   }
 
-  function drawFittedText(context, value, field, { signature = false } = {}) {
+  function drawFittedText(context, value, field) {
     const text = String(value || "");
     let size = Number(field.fontSize || 36);
     const minimum = Number(field.minFontSize || 22);
-    const family = signature ? '"Segoe Script", "Brush Script MT", cursive' : 'Georgia, "Times New Roman", serif';
+    const family = 'Georgia, "Times New Roman", serif';
     do {
-      context.font = `${signature ? "italic 600" : "500"} ${size}px ${family}`;
+      context.font = `500 ${size}px ${family}`;
       if (context.measureText(text).width <= Number(field.maxWidth) || size <= minimum) break;
       size -= 1;
     } while (size >= minimum);
@@ -75,19 +83,27 @@
     context.fillText(text, field.x, field.y);
   }
 
-  async function generatePassport({ username, createdAt, memberId, level, avatarUrl }) {
+  function profileUrl(memberId) {
+    const url = new URL("https://immigreprod.pages.dev/social-app/");
+    url.searchParams.set("view", "profile");
+    url.searchParams.set("userId", String(memberId));
+    return url.toString();
+  }
+
+  async function generatePassport({ username, createdAt, memberId, level, avatarUrl, signatureDataUrl }) {
     if (!username || !memberId) throw new TypeError("Données membre incomplètes.");
+    if (!signatureDataUrl) throw new TypeError("Signature membre manquante.");
     if (!window.ImmigreQRCode?.toDataURL) throw new Error("Générateur QR indisponible.");
     const layout = await loadLayout();
-    const qrTarget = `https://monsite.com/membre/${encodeURIComponent(memberId)}`;
+    const qrTarget = profileUrl(memberId);
     const qrDataUrl = await window.ImmigreQRCode.toDataURL(qrTarget, {
       width: layout.qr.size,
       margin: 1,
       errorCorrectionLevel: "M",
       color: { dark: `${layout.ink}ff`, light: `${layout.gold}ff` },
     });
-    const [template, avatar, qr] = await Promise.all([loadImage(templateUrl), loadImage(avatarUrl), loadImage(qrDataUrl)]);
-    if (!template || !qr) throw new Error("Ressources du passeport indisponibles.");
+    const [template, avatar, qr, signature] = await Promise.all([loadImage(templateUrl), loadImage(avatarUrl), loadImage(qrDataUrl), loadImage(signatureDataUrl, signatureDataUrl)]);
+    if (!template || !qr || !signature) throw new Error("Ressources du passeport indisponibles.");
 
     const canvas = document.createElement("canvas");
     canvas.width = layout.width;
@@ -102,7 +118,7 @@
     drawFittedText(context, formatRegistrationDate(createdAt), layout.fields.createdAt);
     drawFittedText(context, displayMemberId(memberId), layout.fields.memberId);
     drawFittedText(context, displayLevel(level), layout.fields.level);
-    drawFittedText(context, username, layout.fields.signature, { signature: true });
+    drawContain(context, signature, layout.signatureImage);
 
     return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Export PNG impossible.")), "image/png"));
   }

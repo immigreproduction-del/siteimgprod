@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-v103";
+const CACHE_NAME = "immigre-social-v104";
 const CACHE_PREFIX = "immigre-social-";
 const APP_SHELL = [
   "/social-app/",
@@ -42,8 +42,10 @@ const APP_SHELL = [
   "/assets/games/kafmillion-callers/fafanou.png",
   "/assets/icons/kafidees.gif",
   "/assets/hub/hub-kommunautaire-header.webp",
-  "/assets/app-preview/immigre-app-banner.webp",
-  "/assets/app-preview/immigre-app-banner-mobile.webp",
+  "/assets/app-preview/home-morning.webp",
+  "/assets/app-preview/home-afternoon.webp",
+  "/assets/app-preview/home-evening.webp",
+  "/assets/app-preview/home-night.webp",
   "/assets/app-preview/immigre-games.webp",
   "/assets/app-preview/kafblindtest-banner.webp",
   "/assets/app-preview/kafmusique-du-jour-banner.webp",

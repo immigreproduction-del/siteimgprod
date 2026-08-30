@@ -3,7 +3,14 @@
 
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewV2");
-  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportObjectUrl: "", passportRequestId: 0 };
+  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", signatureHasStroke: false, heroTimer: null };
+  const passportMembers = new Set(["luigi", "louisdegigi"]);
+  const homeBanners = {
+    morning: "/assets/app-preview/home-morning.webp",
+    afternoon: "/assets/app-preview/home-afternoon.webp",
+    evening: "/assets/app-preview/home-evening.webp",
+    night: "/assets/app-preview/home-night.webp",
+  };
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[character]));
   const formatNumber = (value) => Number(value || 0).toLocaleString("fr-FR");
@@ -20,6 +27,29 @@
   function greeting() {
     const hour = new Date().getHours();
     return hour >= 5 && hour < 18 ? "Bonjour" : "Bonsoir";
+  }
+
+  function homePeriod(date = new Date()) {
+    const hour = date.getHours();
+    if (hour >= 5 && hour < 12) return "morning";
+    if (hour >= 12 && hour < 18) return "afternoon";
+    if (hour >= 18 && hour < 23) return "evening";
+    return "night";
+  }
+
+  function renderTimeHero() {
+    const period = homePeriod();
+    const image = $("#hubV2HeroImage");
+    if (image && image.getAttribute("src") !== homeBanners[period]) image.src = homeBanners[period];
+    if (document.body) document.body.dataset.homePeriod = period;
+  }
+
+  function canUsePassport(user = state.user) {
+    return passportMembers.has(String(user?.username || "").trim().toLowerCase());
+  }
+
+  function passportSignatureStorageKey(user = state.user) {
+    return `immigre-passport-signature:${String(user?.id || user?.username || "member").trim()}`;
   }
 
   function missionItems(includeVisit = false) {
@@ -39,6 +69,7 @@
 
   function renderIdentity() {
     if (!state.user) return;
+    renderTimeHero();
     const user = state.user;
     const points = user.kafpoints || {};
     const displayName = user.displayName || user.username || "Membre";
@@ -69,10 +100,47 @@
       .map(([value, label]) => `<article><strong>${formatNumber(value)}</strong><small>${label}</small></article>`).join(""));
   }
 
+  function resetGeneratedPassport(message = "Signe pour finaliser ton passeport") {
+    state.passportRequestId += 1;
+    state.passportSignature = "";
+    if (state.passportObjectUrl) URL.revokeObjectURL(state.passportObjectUrl);
+    state.passportObjectUrl = "";
+    const image = $("#hubPassportGeneratedImage");
+    const preview = $("#hubPassportPreview");
+    const download = $("#hubPassportDownload");
+    if (image) image.src = "/assets/passport/member-passport-template.png";
+    if (preview) preview.classList.remove("is-ready");
+    if (download) download.disabled = true;
+    setText("#hubPassportGeneratedStatus", message);
+  }
+
+  function loadSignatureForUser(user) {
+    const key = passportSignatureStorageKey(user);
+    if (state.passportSignatureUserKey === key) return;
+    state.passportSignatureUserKey = key;
+    try { state.passportSignatureDataUrl = localStorage.getItem(key) || ""; }
+    catch { state.passportSignatureDataUrl = ""; }
+    state.signatureHasStroke = Boolean(state.passportSignatureDataUrl);
+    drawSignatureOnPad(state.passportSignatureDataUrl);
+    setText("#hubPassportSignatureStatus", state.passportSignatureDataUrl ? "Signature enregistrée" : "Signature requise");
+    const save = $("#hubPassportSignatureSave");
+    if (save) save.disabled = true;
+  }
+
   function renderPassport() {
     if (!state.user) return;
     const user = state.user;
     const points = user.kafpoints || {};
+    const allowed = canUsePassport(user);
+    const privateContent = $("#hubPassportPrivateContent");
+    const comingSoon = $("#hubPassportComingSoon");
+    if (privateContent) privateContent.hidden = !allowed;
+    if (comingSoon) comingSoon.hidden = allowed;
+    if (!allowed) {
+      resetGeneratedPassport("Passeport en cours de création");
+      return;
+    }
+    loadSignatureForUser(user);
     const frame = $("#hubPassportFrame");
     const avatar = $("#hubPassportAvatar");
     if (avatar) avatar.src = avatarUrl(user.avatarUrl);
@@ -94,7 +162,8 @@
       .map(([label, value]) => `<span><small>${label}</small><strong>${escapeHtml(value)}</strong></span>`).join(""));
     setHtml("#hubPassportStats", [[state.recap.posts, "tweets"], [state.recap.comments, "réponses"], [state.recap.listens, "écoutes"], [state.recap.games, "parties"]]
       .map(([value, label]) => `<article><strong>${formatNumber(value)}</strong><small>${label}</small></article>`).join(""));
-    void renderGeneratedPassport(user, points);
+    if (state.passportSignatureDataUrl) void renderGeneratedPassport(user, points);
+    else resetGeneratedPassport();
   }
 
   async function renderGeneratedPassport(user, points) {
@@ -102,13 +171,14 @@
     const preview = $("#hubPassportPreview");
     const download = $("#hubPassportDownload");
     const status = $("#hubPassportGeneratedStatus");
-    if (!image || !preview || !download || !window.ImmigrePassport?.generatePassport) return;
+    if (!canUsePassport(user) || !state.passportSignatureDataUrl || !image || !preview || !download || !window.ImmigrePassport?.generatePassport) return;
     const payload = {
       username: user.username || user.displayName || "Membre",
       createdAt: user.createdAt || "",
       memberId: user.id || "000000",
       level: { level: points.level || 1, name: points.name || "Nouveau dans la Kommu" },
       avatarUrl: avatarUrl(user.avatarUrl),
+      signatureDataUrl: state.passportSignatureDataUrl,
     };
     const signature = JSON.stringify(payload);
     if (signature === state.passportSignature && state.passportObjectUrl) return;
@@ -166,12 +236,22 @@
     if (state.user) {
       renderIdentity();
       loadPreviewData();
+    } else {
+      const privateContent = $("#hubPassportPrivateContent");
+      const comingSoon = $("#hubPassportComingSoon");
+      if (privateContent) privateContent.hidden = true;
+      if (comingSoon) comingSoon.hidden = false;
+      state.passportSignatureUserKey = "";
+      state.passportSignatureDataUrl = "";
+      drawSignatureOnPad();
+      resetGeneratedPassport("Passeport en cours de création");
     }
   }
 
   async function loadSession() {
     if (localPreview) {
-      applyPreview({ id: "preview-luigi", username: "Luigi", displayName: "Luigi", createdAt: "2025-01-15T12:00:00.000Z", appV2Preview: true, avatarUrl: "/assets/logos/immigre-production-logo.png", kafpoints: { lifetime: 18240, level: 6, name: "Kafconfirmé", progress: 78, next: { min: 20000, name: "Kafexpert" } } });
+      const previewUsername = new URLSearchParams(location.search).get("previewUser") || "Luigi";
+      applyPreview({ id: `preview-${previewUsername.toLowerCase()}`, username: previewUsername, displayName: previewUsername, createdAt: "2025-01-15T12:00:00.000Z", appV2Preview: true, avatarUrl: "/assets/logos/immigre-production-logo.png", kafpoints: { lifetime: 18240, level: 6, name: "Kafconfirmé", progress: 78, next: { min: 20000, name: "Kafexpert" } } });
       return;
     }
     try {
@@ -181,7 +261,96 @@
     } catch { applyPreview(null); }
   }
 
+  function signatureContext() {
+    const canvas = $("#hubPassportSignatureCanvas");
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return null;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.lineWidth = 10;
+    context.strokeStyle = "#d8b469";
+    return { canvas, context };
+  }
+
+  function drawSignatureOnPad(dataUrl = "") {
+    const pad = signatureContext();
+    if (!pad) return;
+    pad.context.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+    if (!dataUrl) return;
+    const image = new Image();
+    image.onload = () => {
+      pad.context.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+      pad.context.drawImage(image, 0, 0, pad.canvas.width, pad.canvas.height);
+    };
+    image.src = dataUrl;
+  }
+
+  function clearPassportSignature() {
+    drawSignatureOnPad();
+    state.signatureHasStroke = false;
+    state.passportSignatureDataUrl = "";
+    try { localStorage.removeItem(passportSignatureStorageKey()); } catch {}
+    const save = $("#hubPassportSignatureSave");
+    if (save) save.disabled = true;
+    setText("#hubPassportSignatureStatus", "Signature requise");
+    resetGeneratedPassport();
+  }
+
+  function bindSignaturePad() {
+    const pad = signatureContext();
+    const save = $("#hubPassportSignatureSave");
+    if (!pad || !save) return;
+    let drawing = false;
+    const point = (event) => {
+      const bounds = pad.canvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - bounds.left) * pad.canvas.width / bounds.width,
+        y: (event.clientY - bounds.top) * pad.canvas.height / bounds.height,
+      };
+    };
+    pad.canvas.addEventListener("pointerdown", (event) => {
+      if (!canUsePassport()) return;
+      drawing = true;
+      pad.canvas.setPointerCapture?.(event.pointerId);
+      const current = point(event);
+      pad.context.beginPath();
+      pad.context.moveTo(current.x, current.y);
+      pad.context.lineTo(current.x + 0.01, current.y + 0.01);
+      pad.context.stroke();
+      state.signatureHasStroke = true;
+      save.disabled = false;
+      setText("#hubPassportSignatureStatus", "Signature à valider");
+    });
+    pad.canvas.addEventListener("pointermove", (event) => {
+      if (!drawing) return;
+      const current = point(event);
+      pad.context.lineTo(current.x, current.y);
+      pad.context.stroke();
+    });
+    const stopDrawing = (event) => {
+      if (!drawing) return;
+      drawing = false;
+      pad.canvas.releasePointerCapture?.(event.pointerId);
+    };
+    pad.canvas.addEventListener("pointerup", stopDrawing);
+    pad.canvas.addEventListener("pointercancel", stopDrawing);
+    $("#hubPassportSignatureClear")?.addEventListener("click", clearPassportSignature);
+    save.addEventListener("click", () => {
+      if (!canUsePassport() || !state.signatureHasStroke || !state.user) return;
+      state.passportSignatureDataUrl = pad.canvas.toDataURL("image/png");
+      try { localStorage.setItem(passportSignatureStorageKey(), state.passportSignatureDataUrl); } catch {}
+      state.passportSignature = "";
+      save.disabled = true;
+      setText("#hubPassportSignatureStatus", "Signature enregistrée");
+      void renderGeneratedPassport(state.user, state.user.kafpoints || {});
+    });
+  }
+
   function bind() {
+    renderTimeHero();
+    state.heroTimer = window.setInterval(renderTimeHero, 60_000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderTimeHero(); });
+    bindSignaturePad();
     window.addEventListener("immigre:authchange", (event) => applyPreview(event.detail?.user || null));
     window.addEventListener("immigre:activity-refresh", () => { if (state.enabled) loadPreviewData(); });
     window.addEventListener("immigre:kafpoints-refresh", () => { if (state.enabled) loadSession().then(loadPreviewData); });

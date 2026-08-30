@@ -95,9 +95,14 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 62%;
+  object-position: center 60%;
   opacity: 0.94;
 }
+
+body[data-home-period="morning"] .hub-preview-hero-media > img,
+body[data-home-period="afternoon"] .hub-preview-hero-media > img { object-position: center 64%; }
+body[data-home-period="evening"] .hub-preview-hero-media > img { object-position: center 62%; }
+body[data-home-period="night"] .hub-preview-hero-media > img { object-position: center 58%; }
 
 .hub-preview-hero-shade {
   z-index: 1;
@@ -410,6 +415,100 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   margin: 20px 18px 18px;
 }
 
+#hubPassportPrivateContent[hidden],
+.hub-passport-coming-soon[hidden] { display: none !important; }
+
+.hub-passport-coming-soon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 360px;
+  margin: 22px 18px;
+  padding: 46px 24px;
+  overflow: hidden;
+  border: 1px solid rgba(216, 180, 105, 0.38);
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 15%, rgba(216, 180, 105, 0.13), transparent 42%), #101015;
+  text-align: center;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.34);
+}
+
+.hub-passport-coming-soon > span {
+  display: grid;
+  place-items: center;
+  width: 94px;
+  height: 94px;
+  margin-bottom: 18px;
+  border: 1px solid rgba(216, 180, 105, 0.52);
+  border-radius: 50%;
+  color: #d8b469;
+  font-family: Georgia, serif;
+  font-size: 1.9rem;
+  box-shadow: inset 0 0 28px rgba(216, 180, 105, 0.08), 0 0 32px rgba(216, 180, 105, 0.08);
+}
+
+.hub-passport-coming-soon small { color: var(--preview-orange); font-size: 0.64rem; font-weight: 900; }
+.hub-passport-coming-soon h2 { margin: 7px 0 9px; font-size: 1.55rem; }
+.hub-passport-coming-soon p { max-width: 520px; margin: 0; color: rgba(255, 255, 255, 0.62); line-height: 1.55; }
+
+.hub-passport-signature {
+  display: grid;
+  gap: 12px;
+  margin: 20px 18px 4px;
+  padding: 16px;
+  border: 1px solid rgba(216, 180, 105, 0.3);
+  border-radius: 8px;
+  background: #111117;
+}
+
+.hub-passport-signature > header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hub-passport-signature > header small { color: var(--preview-orange); font-size: 0.62rem; font-weight: 900; }
+.hub-passport-signature > header h2 { margin: 3px 0 0; font-size: 1.15rem; }
+.hub-passport-signature > header > span { color: rgba(255, 255, 255, 0.5); font-size: 0.65rem; font-weight: 800; }
+
+.hub-passport-signature-pad {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(216, 180, 105, 0.42);
+  border-radius: 7px;
+  background: #070709;
+  background-image: linear-gradient(rgba(216, 180, 105, 0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(216, 180, 105, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.hub-passport-signature-pad::after {
+  content: "";
+  position: absolute;
+  right: 7%;
+  bottom: 24%;
+  left: 7%;
+  height: 1px;
+  background: rgba(216, 180, 105, 0.26);
+  pointer-events: none;
+}
+
+.hub-passport-signature-pad canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: clamp(130px, 20vw, 190px);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.hub-passport-signature-pad small { position: absolute; right: 10px; bottom: 8px; color: rgba(255, 255, 255, 0.34); font-size: 0.58rem; pointer-events: none; }
+.hub-passport-signature-actions { display: flex; justify-content: flex-end; gap: 9px; }
+.hub-passport-signature-actions button { min-height: 40px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 7px; background: #19191f; color: #fff; font-weight: 850; }
+.hub-passport-signature-actions button:last-child { border-color: rgba(216, 180, 105, 0.55); background: #d8b469; color: #111; }
+.hub-passport-signature-actions button:disabled { opacity: 0.42; cursor: not-allowed; }
+
 .hub-passport-generated > header {
   display: flex;
   align-items: end;
@@ -550,7 +649,7 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
 
 @media (max-width: 620px) {
   .hub-preview-hero { min-height: 290px; }
-  .hub-preview-hero-media > img { object-position: center; }
+  .hub-preview-hero-media > img { object-position: center 62%; }
   .hub-preview-hero-shade { background: linear-gradient(90deg, rgba(4, 6, 17, 0.78), rgba(4, 6, 17, 0.4) 70%, rgba(4, 6, 17, 0.18)); }
   .hub-preview-welcome { text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9); }
   .hub-preview-welcome { min-height: 214px; padding-inline: 18px; }
@@ -564,6 +663,8 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   .hub-preview-games strong { font-size: 1.02rem; }
   .hub-passport-card,
   .hub-passport-generated,
+  .hub-passport-signature,
+  .hub-passport-coming-soon,
   .hub-passport-stats,
   .hub-missions-board,
   .hub-missions-week,
@@ -571,6 +672,9 @@ body.app-v2-preview .hub-community-suite-grid > :nth-child(4) { border-bottom: 3
   .hub-passport-card { padding: 17px; }
   .hub-passport-generated > header { align-items: start; }
   .hub-passport-generated > header > span { max-width: 96px; text-align: right; }
+  .hub-passport-signature > header { align-items: start; }
+  .hub-passport-signature > header > span { max-width: 110px; text-align: right; }
+  .hub-passport-signature-actions { display: grid; grid-template-columns: 0.8fr 1.2fr; }
   .hub-passport-identity { grid-template-columns: 74px minmax(0, 1fr); gap: 13px; }
   .hub-passport-avatar { width: 74px; height: 74px; }
   .hub-passport-identity h2 { font-size: 1.25rem; }
