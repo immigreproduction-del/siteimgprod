@@ -2,13 +2,36 @@
   "use strict";
 
   const catalogUrl = "/assets/passport/passport-series.json";
+  const calibrationUrl = "/api/passport-calibration";
   let catalogRequest = null;
 
-  function loadCatalog() {
-    if (!catalogRequest) catalogRequest = fetch(catalogUrl, { cache: "force-cache" }).then((response) => {
-      if (!response.ok) throw new Error("Catalogue des passeports indisponible.");
-      return response.json();
+  function mergeCalibration(series, calibration) {
+    if (!calibration) return series;
+    const next = {
+      ...series,
+      avatar: { ...series.avatar, ...calibration.avatar },
+      qr: { ...series.qr, ...calibration.qr },
+      signatureImage: { ...series.signatureImage, ...calibration.signatureImage },
+      fields: { ...series.fields },
+    };
+    Object.keys(series.fields || {}).forEach((key) => {
+      next.fields[key] = { ...series.fields[key], ...calibration.fields?.[key] };
+      if (next.fields[key].width && !calibration.fields?.[key]?.maxWidth) next.fields[key].maxWidth = next.fields[key].width;
     });
+    return next;
+  }
+
+  function loadCatalog() {
+    if (!catalogRequest) catalogRequest = Promise.all([
+      fetch(catalogUrl, { cache: "force-cache" }).then((response) => {
+        if (!response.ok) throw new Error("Catalogue des passeports indisponible.");
+        return response.json();
+      }),
+      fetch(calibrationUrl, { cache: "no-store" }).then((response) => response.ok ? response.json() : {}).catch(() => ({})),
+    ]).then(([catalog, saved]) => ({
+      ...catalog,
+      series: catalog.series.map((series) => mergeCalibration(series, saved.calibrations?.[series.id])),
+    }));
     return catalogRequest;
   }
 
@@ -33,6 +56,16 @@
 
   function avatarPath(context, box) {
     context.beginPath();
+    if (box.shape === "rectangle") {
+      context.rect(box.x, box.y, box.width, box.height);
+      context.closePath();
+      return;
+    }
+    if (box.shape === "circle") {
+      context.arc(box.x + box.width / 2, box.y + box.height / 2, Math.min(box.width, box.height) / 2, 0, Math.PI * 2);
+      context.closePath();
+      return;
+    }
     if (box.shape === "rounded") {
       const radius = Math.min(Number(box.radius || 0), box.width / 2, box.height / 2);
       context.moveTo(box.x + radius, box.y);

@@ -1,0 +1,189 @@
+.passport-calibration-admin {
+  box-sizing: border-box;
+  margin-top: 34px;
+  padding: 24px;
+  border: 1px solid rgba(83, 225, 255, 0.24);
+  border-radius: 8px;
+  background: #0b0c12;
+  color: #fff;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.3);
+}
+
+.passport-calibration-admin * { box-sizing: border-box; }
+
+.passport-calibration-heading,
+.passport-calibration-toolbar,
+.passport-calibration-preview > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.passport-calibration-heading h2 { margin: 4px 0 0; font-size: 1.55rem; }
+.passport-calibration-heading p:last-child { margin: 8px 0 0; color: rgba(255, 255, 255, 0.58); }
+.passport-calibration-actions { display: flex; gap: 9px; }
+
+.passport-calibration-toolbar {
+  justify-content: start;
+  margin-top: 20px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.passport-calibration-toolbar label { display: grid; gap: 5px; min-width: 190px; color: rgba(255, 255, 255, 0.62); font-size: 0.68rem; font-weight: 850; }
+.passport-calibration-toolbar select,
+.passport-calibration-inspector select,
+.passport-calibration-inspector input {
+  min-height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: #171820;
+  color: #fff;
+}
+
+.passport-calibration-toolbar > span { margin-left: auto; color: #58dba2; font-size: 0.68rem; font-weight: 900; }
+.passport-calibration-toolbar > span.is-dirty { color: #ffbd55; }
+
+.passport-calibration-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 230px;
+  align-items: start;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.passport-calibration-elements,
+.passport-calibration-inspector,
+.passport-calibration-preview {
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background: #111219;
+}
+
+.passport-calibration-elements { display: grid; gap: 5px; padding: 8px; }
+.passport-calibration-elements button {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.7rem;
+  font-weight: 850;
+  text-align: left;
+  cursor: pointer;
+}
+
+.passport-calibration-elements button span { color: rgba(83, 225, 255, 0.62); font-size: 0.58rem; }
+.passport-calibration-elements button:hover { background: rgba(255, 255, 255, 0.045); color: #fff; }
+.passport-calibration-elements button.is-selected { border-color: rgba(255, 92, 184, 0.45); background: rgba(255, 92, 184, 0.09); color: #fff; }
+
+.passport-calibration-preview { overflow: hidden; background: #050507; }
+.passport-calibration-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  user-select: none;
+  touch-action: none;
+}
+
+.passport-calibration-stage > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.passport-calibration-layer {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 1px dashed rgba(83, 225, 255, 0.75);
+  cursor: move;
+  touch-action: none;
+}
+
+.passport-calibration-layer.is-selected { z-index: 4; border-style: solid; border-color: #ff5cb8; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 92, 184, 0.28); }
+.passport-calibration-layer > img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.passport-calibration-layer[data-calibration-layer="qr"] > img { object-fit: contain; background: #fff; }
+.passport-calibration-layer > i {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #08090d;
+  border-radius: 2px;
+  background: #ff5cb8;
+  cursor: nwse-resize;
+}
+
+.passport-calibration-layer.is-selected > i { display: block; }
+.passport-calibration-signature { display: grid; place-items: center; }
+.passport-calibration-signature svg { width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.passport-calibration-signature path { fill: none; stroke: #d8b469; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+.passport-calibration-text {
+  overflow: hidden;
+  border-color: rgba(255, 190, 85, 0.78);
+  color: #fff;
+  font-weight: 500;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.passport-calibration-preview > footer { min-height: 42px; padding: 7px 11px; color: rgba(255, 255, 255, 0.5); font-size: 0.62rem; }
+.passport-calibration-preview > footer strong { color: #53e1ff; }
+
+.passport-calibration-inspector { padding: 15px; }
+.passport-calibration-inspector header small { color: #ff5cb8; font-size: 0.58rem; font-weight: 950; }
+.passport-calibration-inspector header h3 { margin: 5px 0 15px; font-size: 1rem; }
+.passport-calibration-values { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.passport-calibration-inspector label { display: grid; gap: 5px; color: rgba(255, 255, 255, 0.58); font-size: 0.65rem; font-weight: 850; }
+.passport-calibration-inspector input,
+.passport-calibration-inspector select { width: 100%; padding: 8px 9px; }
+.passport-calibration-font,
+.passport-calibration-shape,
+.passport-calibration-radius { margin-top: 11px; }
+.passport-calibration-font[hidden],
+.passport-calibration-shape[hidden],
+.passport-calibration-radius[hidden] { display: none !important; }
+.passport-calibration-inspector > p { margin: 16px 0 0; color: rgba(255, 255, 255, 0.44); font-size: 0.68rem; line-height: 1.5; }
+.passport-calibration-status { min-height: 20px; margin: 12px 0 0; color: #58dba2; font-size: 0.72rem; font-weight: 850; }
+.passport-calibration-status.is-error { color: #ff7f8f; }
+
+.passport-calibration-admin.is-local-preview {
+  position: fixed;
+  inset: 82px 18px 18px;
+  z-index: 9000;
+  margin: 0;
+  overflow: auto;
+}
+
+@media (max-width: 1180px) {
+  .passport-calibration-layout { grid-template-columns: 160px minmax(0, 1fr); }
+  .passport-calibration-inspector { grid-column: 1 / -1; }
+  .passport-calibration-values { grid-template-columns: repeat(4, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .passport-calibration-admin { max-width: 100%; padding: 14px; overflow-x: hidden; }
+  .passport-calibration-admin.is-local-preview { right: auto; left: 10px; width: calc(100vw - 40px); }
+  .passport-calibration-heading h2 { font-size: 1.3rem; line-height: 1.08; white-space: normal; overflow-wrap: anywhere; }
+  .passport-calibration-heading p { white-space: normal; }
+  .passport-calibration-heading,
+  .passport-calibration-toolbar { align-items: stretch; flex-direction: column; }
+  .passport-calibration-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .passport-calibration-actions .button,
+  .passport-calibration-toolbar .button { width: 100%; min-width: 0; }
+  .passport-calibration-toolbar label { width: 100%; min-width: 0; }
+  .passport-calibration-toolbar > span { margin-left: 0; }
+  .passport-calibration-layout { grid-template-columns: 1fr; }
+  .passport-calibration-elements { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .passport-calibration-inspector { grid-column: auto; }
+  .passport-calibration-values { grid-template-columns: 1fr 1fr; }
+}

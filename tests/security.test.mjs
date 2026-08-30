@@ -78,6 +78,36 @@ const kafpoints = (await loadModule("functions/api/kafpoints.js")).namespace;
 const kafpointsCore = (await loadModule("functions/api/_kafpoints.js")).namespace;
 const push = (await loadModule("functions/api/push.js")).namespace;
 const calendarReminders = (await loadModule("functions/api/calendar-reminders.js")).namespace;
+const passportCalibration = (await loadModule("functions/api/passport-calibration.js")).namespace;
+
+const passportKv = fakeKv();
+let passportCalibrationResponse = await passportCalibration.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/passport-calibration", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", "Content-Type": "application/json" },
+    body: {
+      username: "admin",
+      password: "secret",
+      seriesId: "cyberpunk",
+      calibration: {
+        avatar: { x: 13, y: 17, width: 123, height: 127, shape: "rounded", radius: 19 },
+        qr: { x: 100, y: 100, width: 200, height: 120 },
+        signatureImage: { x: 619, y: 802, width: 681, height: 127 },
+        fields: Object.fromEntries(["username", "createdAt", "memberId", "level"].map((key) => [key, { x: 701, y: 503, width: 599, height: 41, fontSize: 33, minFontSize: 19 }])),
+      },
+    },
+  }),
+  env: { ADMIN_PASSWORD: "secret", PRODUCTS_KV: passportKv },
+});
+assert.equal(passportCalibrationResponse.status, 200, "An authenticated admin must be able to save passport calibration");
+let passportCalibrationData = await passportCalibrationResponse.json();
+assert.deepEqual(passportCalibrationData.calibration.qr, { x: 140, y: 100, size: 120 }, "A rectangular QR zone must become a centered square");
+assert.equal(passportCalibrationData.calibration.avatar.x, 15, "Passport coordinates must use a 5px snap");
+assert.equal(passportCalibrationData.calibration.avatar.radius, 20, "Rounded photo radius must use a 5px snap");
+
+passportCalibrationResponse = await passportCalibration.onRequestGet({ env: { PRODUCTS_KV: passportKv } });
+passportCalibrationData = await passportCalibrationResponse.json();
+assert.ok(passportCalibrationData.calibrations.cyberpunk, "Saved passport calibration must be publicly readable by generators");
 
 assert.equal(cloudinaryImage.validCloudinaryImageSource("https://res.cloudinary.com/demo/image/upload/photo.jpg")?.hostname, "res.cloudinary.com");
 assert.equal(cloudinaryImage.validCloudinaryImageSource("https://evil.example/image/upload/photo.jpg"), null, "The image relay must reject external hosts");

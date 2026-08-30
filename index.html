@@ -26,6 +26,7 @@
       }
     </script>
     <link rel="stylesheet" href="styles.css?v=27" />
+    <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
   </head>
   <body>
@@ -1182,6 +1183,68 @@
               <button class="button primary" type="button" id="adminCommunityResetPassword">Réinitialiser</button>
             </div>
             <p class="admin-error" id="adminCommunityPasswordResult"></p>
+
+            <section class="passport-calibration-admin" id="passportCalibrationAdmin" aria-labelledby="passportCalibrationTitle">
+              <header class="passport-calibration-heading">
+                <div>
+                  <p class="eyebrow">Passeports membres</p>
+                  <h2 id="passportCalibrationTitle">Calibration des passeports</h2>
+                  <p>Les coordonnées restent calculées sur une référence fixe de 1920 × 1080.</p>
+                </div>
+                <div class="passport-calibration-actions">
+                  <button class="button secondary" type="button" id="passportCalibrationReset">Réinitialiser</button>
+                  <button class="button primary" type="button" id="passportCalibrationSave">Enregistrer</button>
+                </div>
+              </header>
+
+              <div class="passport-calibration-toolbar">
+                <label>Série à calibrer<select id="passportCalibrationSeries"></select></label>
+                <label>Dupliquer depuis<select id="passportCalibrationDuplicateSource"></select></label>
+                <button class="button secondary" type="button" id="passportCalibrationDuplicate">Dupliquer la calibration</button>
+                <span id="passportCalibrationDirty">Configuration enregistrée</span>
+              </div>
+
+              <div class="passport-calibration-layout">
+                <aside class="passport-calibration-elements" aria-label="Éléments du passeport">
+                  <button type="button" class="is-selected" data-passport-calibration-element="avatar"><span>01</span>Photo utilisateur</button>
+                  <button type="button" data-passport-calibration-element="qr"><span>02</span>QR code</button>
+                  <button type="button" data-passport-calibration-element="signatureImage"><span>03</span>Signature</button>
+                  <button type="button" data-passport-calibration-element="username"><span>04</span>Pseudo</button>
+                  <button type="button" data-passport-calibration-element="createdAt"><span>05</span>Date d’inscription</button>
+                  <button type="button" data-passport-calibration-element="memberId"><span>06</span>ID membre</button>
+                  <button type="button" data-passport-calibration-element="level"><span>07</span>Niveau</button>
+                </aside>
+
+                <section class="passport-calibration-preview" aria-label="Prévisualisation du passeport avec des données fictives">
+                  <div class="passport-calibration-stage" id="passportCalibrationStage">
+                    <img id="passportCalibrationTemplate" src="assets/passport/member-passport-template.png" alt="Template du passeport sélectionné" />
+                    <div class="passport-calibration-layer is-selected" data-calibration-layer="avatar"><img src="assets/logos/immigre-production-logo.png" alt="Photo fictive" /><i data-calibration-resize aria-hidden="true"></i></div>
+                    <div class="passport-calibration-layer" data-calibration-layer="qr"><img id="passportCalibrationQr" alt="QR code fictif" /><i data-calibration-resize aria-hidden="true"></i></div>
+                    <div class="passport-calibration-layer passport-calibration-signature" data-calibration-layer="signatureImage"><svg viewBox="0 0 600 130" aria-hidden="true"><path d="M24 92 C95 2 116 124 172 48 S255 118 318 42 S410 120 476 45 C520 8 544 78 578 42" /></svg><i data-calibration-resize aria-hidden="true"></i></div>
+                    <div class="passport-calibration-layer passport-calibration-text" data-calibration-layer="username">Louisdegigi</div>
+                    <div class="passport-calibration-layer passport-calibration-text" data-calibration-layer="createdAt">15 janvier 2025</div>
+                    <div class="passport-calibration-layer passport-calibration-text" data-calibration-layer="memberId">IM-PREVIEW0</div>
+                    <div class="passport-calibration-layer passport-calibration-text" data-calibration-layer="level">Niveau 7 - Kafexpert</div>
+                  </div>
+                  <footer><span>Aperçu avec données fictives</span><strong>Snap 5 px</strong></footer>
+                </section>
+
+                <aside class="passport-calibration-inspector">
+                  <header><small>ÉLÉMENT SÉLECTIONNÉ</small><h3 id="passportCalibrationElementTitle">Photo utilisateur</h3></header>
+                  <div class="passport-calibration-values">
+                    <label>X<input id="passportCalibrationX" type="number" step="5" /></label>
+                    <label>Y<input id="passportCalibrationY" type="number" step="5" /></label>
+                    <label>Largeur<input id="passportCalibrationWidth" type="number" step="5" /></label>
+                    <label>Hauteur<input id="passportCalibrationHeight" type="number" step="5" /></label>
+                  </div>
+                  <label class="passport-calibration-font" id="passportCalibrationFontRow" hidden>Taille de police<input id="passportCalibrationFontSize" type="number" min="10" max="180" step="1" /></label>
+                  <label class="passport-calibration-shape" id="passportCalibrationShapeRow">Forme de la photo<select id="passportCalibrationShape"><option value="rectangle">Rectangle</option><option value="rounded">Arrondi</option><option value="circle">Cercle</option></select></label>
+                  <label class="passport-calibration-radius" id="passportCalibrationRadiusRow" hidden>Rayon des angles<input id="passportCalibrationRadius" type="number" min="0" step="5" /></label>
+                  <p>Glisse l’élément pour le déplacer. Utilise la poignée en bas à droite pour le redimensionner.</p>
+                </aside>
+              </div>
+              <p class="passport-calibration-status" id="passportCalibrationStatus" role="status"></p>
+            </section>
           </div>
         </div>
       </section>
@@ -1463,9 +1526,10 @@
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="assets/passport/qrcode-browser.js?v=1"></script>
-    <script src="passport-client.js?v=3"></script>
-    <script src="script.js?v=32"></script>
+    <script src="passport-client.js?v=4"></script>
+    <script src="script.js?v=33"></script>
     <script src="site-app-features.js?v=1"></script>
+    <script src="passport-calibration-admin.js?v=1"></script>
     <script src="kafpoints-client.js?v=6"></script>
   </body>
 </html>
