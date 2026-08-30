@@ -286,11 +286,6 @@
     $$('[data-kommu-center-only]').forEach((element) => { element.hidden = !next; });
     const title = $("#hubLiveTitle");
     if (title) title.textContent = next ? "Hub Kommunautaire" : "Live de la kommu";
-    const nav = $("#hubPrivateKommuNav");
-    if (nav) {
-      nav.dataset.appView = next ? "live" : "notifications";
-      nav.innerHTML = next ? `<span class="hub-nav-kommu" aria-hidden="true">●</span><small>Hub</small>` : `<span class="app-nav-bell" aria-hidden="true">&#128276;</span><small>Alertes</small>`;
-    }
     const menu = $("#hubKommuMenuEntry");
     if (menu) menu.innerHTML = next ? `<span class="hub-menu-live-icon">●</span><strong>Hub Kommunautaire</strong><small>Toute l'activité</small>` : `<span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small>`;
     const module = homeModuleCatalog.find((item) => item.id === "live");
@@ -1449,10 +1444,9 @@
   }
 
   function bindEvents() {
-    $("#hubMoreButton").addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
+    $("#hubMoreButton")?.addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
     $$("#hubMoreSheet [data-app-view]").forEach((button) => button.addEventListener("click", closeMore));
     $("#hubMusicSearch").addEventListener("input", renderMusic);
-    $("#hubPlaylistRefresh").addEventListener("click", loadCommunityPlaylists);
     $("#hubCreatePlaylist").addEventListener("click", createCommunityPlaylist);
     $("#hubCommunityPlaylistGrid").addEventListener("click", (event) => {
       const play = event.target.closest("[data-hub-play-playlist]");
@@ -1504,7 +1498,6 @@
     $("#hubLiveView")?.addEventListener("click", (event) => { const target = event.target.closest("[data-hub-open-post]"); if (target) window.dispatchEvent(new CustomEvent("immigre:open-post", { detail: { postId: target.dataset.hubOpenPost } })); });
     $("#hubClearQueue").addEventListener("click", () => { state.queue = []; localStorage.removeItem("immigre-app-hub-queue"); renderQueue(); });
     $("#hubStartRadio").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); state.shuffle = true; localStorage.setItem("immigre-app-shuffle", "true"); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
-    $("#hubRadioRefresh").addEventListener("click", loadRadioQueue);
     $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubLiveActivityRefresh")?.addEventListener("click", loadRecentActivity);

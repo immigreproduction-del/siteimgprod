@@ -29,10 +29,10 @@
 
   function timeTagline(period, date = new Date()) {
     const choices = {
-      morning: ["Bon matin.", "Prêt pour la journée ?", "Doucement, ça commence.", "Un café, peut-être ?"],
-      afternoon: ["Bel après-midi.", "La kommu t’attend.", "Encore du temps.", "On continue ?"],
-      evening: ["On veille tard ?", "Bonne soirée ici.", "La kommu s’anime.", "Le soir commence."],
-      night: ["La nuit t’inspire.", "Encore réveillé ?", "Mode nocturne activé.", "Les idées arrivent."],
+      morning: ["Bon matin.", "Un café ce matin ?", "Bien dormi ?", "Prêt pour la journée ?", "Doucement ce matin.", "Bonne journée."],
+      afternoon: ["Bon après-midi.", "Bonne pause ?", "Ça va cet après-midi ?", "On continue ?", "Un café ?", "Belle journée."],
+      evening: ["Bonne soirée.", "Tu veilles ce soir ?", "Soirée tranquille ?", "Bien installé ?", "Encore debout ?", "Bonne fin de journée."],
+      night: ["Bonne nuit.", "Encore debout ?", "Toujours réveillé ?", "Nuit tranquille ?", "Tu ne dors pas ?", "Dernier tour ?"],
     };
     const options = choices[period];
     const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);

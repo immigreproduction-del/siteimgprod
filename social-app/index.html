@@ -22,9 +22,9 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=44" />
+    <link rel="stylesheet" href="/social-app.css?v=45" />
     <link rel="stylesheet" href="/social-hub.css?v=40" />
-    <link rel="stylesheet" href="/social-v2.css?v=12" />
+    <link rel="stylesheet" href="/social-v2.css?v=13" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
@@ -34,19 +34,18 @@
       <header class="app-header">
         <button class="app-brand" type="button" id="appVersionShortcut" aria-label="Voir la version et l'historique des mises à jour">
           <img src="/assets/logos/immigre-production-logo.png" alt="" />
-          <span><strong>Immigré App</strong><small id="appHeaderVersion">1.2.8 Kaflégende Beta</small></span>
+          <span><strong>Immigré App</strong><small id="appHeaderVersion" hidden>1.2.8 Kaflégende Beta</small></span>
         </button>
         <div class="app-header-actions">
           <button class="kafpoints-balance" type="button" data-kafpoints-balance hidden aria-label="Voir mon solde et le classement des Kafpoints"><img class="kafpoints-coin" src="/assets/icons/kafpoints.png" alt="" /><span><small>KAFPOINTS</small><strong><span data-kafpoints-value>—</span> KP</strong></span></button>
-          <button class="app-icon-button app-push-button" type="button" id="appPushToggle" hidden aria-label="Activer les notifications" title="Notifications">&#128276;</button>
-          <button class="app-icon-button" type="button" id="appInstall" hidden aria-label="Installer l'application" title="Installer">⇩</button>
-          <button class="app-icon-button" type="button" id="appRefresh" aria-label="Actualiser la vue" title="Actualiser">↻</button>
-          <button class="app-icon-button hub-more-button" type="button" id="hubMoreButton" aria-label="Ouvrir le menu" title="Plus"><span aria-hidden="true">＋</span><b id="appNotificationBadge" hidden>0</b></button>
         </div>
       </header>
 
       <main class="app-main">
-        <div class="app-pull-refresh" id="appPullRefresh" aria-live="polite"><span aria-hidden="true">&#8635;</span><small>Tirer pour actualiser</small></div>
+        <nav class="app-kommu-switcher" id="appKommuSwitcher" aria-label="Navigation de la Kommu">
+          <button class="is-active" type="button" data-app-view="feed">Social</button>
+          <button type="button" data-app-view="live">Hub Kommunautaire</button>
+        </nav>
 
         <section class="app-view is-active hub-view" id="hubHomeView" data-app-screen="home">
           <section class="hub-v2-dashboard" id="hubV2Dashboard" aria-labelledby="hubV2Greeting">
@@ -55,7 +54,7 @@
                 <img id="hubV2HeroImage" src="/assets/app-preview/home-night.webp?v=2" alt="" />
               </picture>
               <div class="hub-preview-hero-shade" aria-hidden="true"></div>
-              <div class="hub-preview-hero-tools"><span><i></i> IMMIGRÉ APP</span><button type="button" id="hubV2Refresh" aria-label="Actualiser l'accueil" title="Actualiser">↻</button></div>
+              <div class="hub-preview-hero-tools"><span><i></i> IMMIGRÉ APP</span></div>
               <div class="hub-preview-welcome"><small id="hubV2Date">AUJOURD'HUI</small><h1 id="hubV2Greeting">Bonjour</h1><p class="hub-preview-time-note" id="hubV2TimeNote">Bon matin.</p><p id="hubV2Level">Ton univers est prêt.</p><button type="button" data-app-view="passport"><strong id="hubV2Kafpoints">0 KP</strong><span>Voir mon passeport</span><i aria-hidden="true">›</i></button></div>
             </header>
             <section class="hub-preview-program" aria-labelledby="hubV2TodayTitle">
@@ -123,7 +122,6 @@
           <header class="hub-kommu-hero" data-kommu-center-only hidden>
             <img src="/assets/hub/hub-kommunautaire-header.webp" alt="Hub Kommunautaire" />
             <div class="hub-kommu-hero-shine" aria-hidden="true"></div>
-            <button class="app-icon-button" type="button" id="hubLiveActivityRefresh" aria-label="Actualiser le Hub Kommunautaire" title="Actualiser">↻</button>
           </header>
           <section class="hub-kommu-overview" data-kommu-center-only hidden aria-label="Vue d'ensemble du Hub">
             <div class="hub-kommu-momentum">
@@ -138,8 +136,8 @@
             </div>
           </section>
           <nav class="hub-kommu-actions" data-kommu-center-only hidden aria-label="Accès rapides du Hub">
-            <button class="is-primary" type="button" id="hubKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Écrire un tweet</small></button>
-            <button type="button" data-app-view="music"><span aria-hidden="true">♫</span><strong>Écouter</strong><small>Musique & playlists</small></button>
+            <button type="button" data-app-view="calendar"><span aria-hidden="true">17</span><strong>Kalendar</strong><small>Dates de la Kommu</small></button>
+            <button type="button" data-app-view="members"><span aria-hidden="true">◎</span><strong>Membres</strong><small>Voir la Kommu</small></button>
             <button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><strong>Kafidées</strong><small>Proposer ou voter</small></button>
           </nav>
           <section class="hub-kommu-daily" id="hubKommuDaily" data-kommu-center-only hidden aria-labelledby="hubKommuDailyTitle">
@@ -235,7 +233,7 @@
           <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Catalogue</p><h1>Musique</h1></div><button class="app-icon-button" id="hubRandomTrack" type="button" aria-label="Musique aléatoire" title="Musique aléatoire">✦</button></div>
           <div class="hub-music-toolbar"><label><span>⌕</span><input id="hubMusicSearch" type="search" placeholder="Rechercher un titre" /></label><div><button class="is-active" type="button" data-hub-music-tab="tracks">Titres</button><button type="button" data-hub-music-tab="albums">Albums</button></div></div>
           <section class="hub-community-playlists" id="hubCommunityPlaylists">
-            <div class="hub-community-heading"><div><p class="app-kicker">La kommu</p><h2>Playlists publiques</h2></div><div><button class="app-text-button" type="button" id="hubCreatePlaylist">Nouvelle playlist</button><button class="app-icon-button" type="button" id="hubPlaylistRefresh" aria-label="Actualiser les playlists" title="Actualiser">↻</button></div></div>
+            <div class="hub-community-heading"><div><p class="app-kicker">La kommu</p><h2>Playlists publiques</h2></div><div><button class="app-text-button" type="button" id="hubCreatePlaylist">Nouvelle playlist</button></div></div>
             <div class="hub-community-playlist-grid" id="hubCommunityPlaylistGrid"><p class="app-loading">Chargement des playlists...</p></div>
             <section class="hub-playlist-editor" id="hubPlaylistEditor" hidden></section>
           </section>
@@ -247,7 +245,7 @@
         <section class="app-view" id="appFeedView" data-app-screen="feed">
           <div class="app-view-heading">
             <div><p class="app-kicker">Fil public</p><h1>Pour toi</h1></div>
-            <button class="app-icon-button" type="button" id="appSearchToggle" aria-label="Rechercher" title="Rechercher">⌕</button>
+            <div class="app-feed-heading-actions"><button class="app-icon-button" type="button" id="appSearchToggle" aria-label="Rechercher" title="Rechercher">⌕</button><button class="app-feed-compose" type="button" id="appComposeButton">Publier</button></div>
           </div>
           <div class="app-search" id="appSearch" hidden>
             <label><span class="sr-only">Rechercher dans le Social</span><input id="appSearchInput" type="search" placeholder="Rechercher dans le fil..." autocomplete="off" /></label>
@@ -262,7 +260,7 @@
         </section>
 
         <section class="app-view hub-view" id="hubRadioView" data-app-screen="radio">
-          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Deux stations</p><h1>Radio</h1></div><button class="app-icon-button" type="button" id="hubRadioRefresh" aria-label="Actualiser la file">↻</button></div>
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Deux stations</p><h1>Radio</h1></div></div>
           <div class="hub-radio-grid">
             <article class="hub-radio-card hub-radio-main"><span>STATION 01</span><div class="hub-radio-art">♫</div><h2>La radio Immigré Prod</h2><button class="hub-primary-button" id="hubStartRadio" type="button">Lancer la station</button></article>
             <article class="hub-radio-card"><span>STATION 02</span><div class="hub-radio-art hub-radio-art-green">∞</div><h2>Twitch Queue</h2><div class="hub-radio-queue" id="hubRadioQueue"><small>Chargement...</small></div></article>
@@ -341,7 +339,7 @@
             <button class="hub-primary-button" type="submit">Publier la Kafidée</button><p class="hub-community-form-status" role="status"></p>
           </form>
           <div class="hub-ideas-tabs" role="tablist" aria-label="Filtrer les Kafidées"><button class="is-active" type="button" role="tab" aria-selected="true" data-hub-idea-status="new">À voter</button><button type="button" role="tab" aria-selected="false" data-hub-idea-status="validated">Idées validées</button></div>
-          <div class="hub-ideas-toolbar"><div><button class="is-active" type="button" data-hub-idea-sort="top">Les plus votées</button><button type="button" data-hub-idea-sort="new">Les nouvelles</button></div><button class="app-icon-button" id="hubIdeasRefresh" type="button" aria-label="Actualiser">↻</button></div>
+          <div class="hub-ideas-toolbar"><div><button class="is-active" type="button" data-hub-idea-sort="top">Les plus votées</button><button type="button" data-hub-idea-sort="new">Les nouvelles</button></div></div>
           <div class="hub-ideas-list" id="hubIdeasList"><p class="app-loading">Chargement des Kafidées...</p></div>
         </section>
 
@@ -434,7 +432,6 @@
         <section class="app-view" id="appMembersView" data-app-screen="members">
           <div class="app-view-heading">
             <div><p class="app-kicker">La kommu</p><h1>Membre de la kommu</h1><small>Les membres et leur dernière activité.</small></div>
-            <button class="app-icon-button" type="button" id="appDashboardRefresh" aria-label="Actualiser les membres" title="Actualiser">↻</button>
           </div>
           <div class="app-community-dashboard app-community-dashboard-screen" id="appCommunityDashboard">
             <div class="app-member-list" id="appMemberList"></div>
@@ -444,91 +441,65 @@
         <section class="app-view" id="appProfileView" data-app-screen="profile">
           <div class="app-screen-heading app-profile-heading">
             <div><h1>Profil</h1></div>
-            <button class="app-icon-button" type="button" id="appProfileRefresh" aria-label="Actualiser le profil" title="Actualiser">↻</button>
           </div>
           <div class="app-profile" id="appProfile"></div>
         </section>
 
         <section class="app-view" id="appSettingsView" data-app-screen="settings">
-          <div class="app-view-heading">
-            <div><p class="app-kicker">Application</p><h1>Réglages</h1></div>
+          <div class="app-view-heading app-settings-main-heading"><div><p class="app-kicker">Application</p><h1>Réglages</h1></div></div>
+          <div class="app-settings-home" id="appSettingsHome">
+            <p class="app-settings-intro">Tout ce qui concerne ton compte et ton application, rangé au même endroit.</p>
+            <div class="app-settings-menu">
+              <button type="button" data-settings-section="account"><span aria-hidden="true">👤</span><b><strong>Compte</strong><small>Profil, mot de passe et données</small></b><i aria-hidden="true">›</i></button>
+              <button type="button" data-settings-section="notifications"><span aria-hidden="true">🔔</span><b><strong>Notifications</strong><small>Alertes et son sur cet appareil</small></b><i aria-hidden="true">›</i></button>
+              <button type="button" data-settings-section="appearance"><span aria-hidden="true">◐</span><b><strong>Apparence</strong><small>Animations et confort visuel</small></b><i aria-hidden="true">›</i></button>
+              <button type="button" data-settings-section="storage"><span aria-hidden="true">▣</span><b><strong>Stockage</strong><small>Images conservées sur l’appareil</small></b><i aria-hidden="true">›</i></button>
+              <button type="button" data-settings-section="help"><span aria-hidden="true">?</span><b><strong>Aide</strong><small>Idées, bugs et contact</small></b><i aria-hidden="true">›</i></button>
+              <button type="button" data-settings-section="about"><span aria-hidden="true">i</span><b><strong>À propos</strong><small>Version et installation</small></b><i aria-hidden="true">›</i></button>
+            </div>
           </div>
-          <div class="app-settings-card">
-            <div class="app-settings-row">
-              <div><strong>Notifications</strong><small>Réactions, commentaires, mentions et repartages.</small><em class="app-settings-device-status" id="appSettingsPushStatus">Vérification...</em></div>
-              <div class="app-settings-actions"><button class="app-text-button" type="button" id="appSettingsPushTest" hidden>Tester</button><button class="app-button app-button-small" type="button" id="appSettingsPush">Activer</button></div>
-            </div>
-            <label class="app-settings-row app-settings-toggle"><span><strong>Son des notifications</strong><small>Joue un signal discret quand une notification arrive dans l’app ouverte.</small></span><input id="appNotificationSound" type="checkbox" /><i aria-hidden="true"></i></label>
-            <label class="app-settings-row app-settings-toggle"><span><strong>Animations réduites</strong><small>Réduit les effets pour une interface plus légère.</small></span><input id="appReducedMotion" type="checkbox" /><i aria-hidden="true"></i></label>
-            <div class="app-settings-row">
-              <div><strong>Cache des images</strong><small>Les images déjà vues sont conservées sur cet appareil.</small></div>
-              <button class="app-text-button" type="button" id="appSettingsClearCache">Vider</button>
-            </div>
-            <div class="app-settings-row">
-              <div><strong>Fil</strong><small>Récupère les dernières publications sans perdre ta position.</small></div>
-              <button class="app-text-button" type="button" id="appSettingsRefreshFeed">Actualiser</button>
-            </div>
-            <div class="app-settings-row">
-              <div><strong>Activité du profil</strong><small>Affiche ou masque ton statut actif et ta dernière connexion.</small></div>
-              <button class="app-button app-button-small" type="button" id="appActivityConsentSettings">Choisir</button>
-            </div>
-            <p class="app-form-status" id="appSettingsStatus" role="status"></p>
-          </div>
-          <section class="app-settings-card hub-preview-about-card" aria-labelledby="hubPreviewAboutTitle">
-            <div><p class="app-kicker">Immigré App</p><h2 id="hubPreviewAboutTitle">Tout l'univers. Une seule app.</h2><p>Musique, Social, jeux, Kafpoints et vie de la Kommu sont réunis au même endroit.</p></div>
-            <button class="app-text-button" type="button" data-app-view="contact">Kontact</button>
+
+          <section class="app-settings-panel" data-settings-panel="account" hidden>
+            <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>Compte</h2></div></header>
+            <div class="app-settings-card"><div class="app-settings-row"><div><strong>Activité du profil</strong><small>Affiche ou masque ton statut actif et ta dernière connexion.</small></div><button class="app-button app-button-small" type="button" id="appActivityConsentSettings">Choisir</button></div></div>
+            <section class="app-settings-card app-settings-account-card" id="appPasswordSettingsCard">
+              <div class="app-settings-heading"><p class="app-kicker">Sécurité</p><h2>Modifier le mot de passe</h2></div>
+              <form id="appPasswordForm" class="app-settings-form">
+                <label>Ancien mot de passe<input id="appCurrentPassword" type="password" minlength="10" autocomplete="current-password" required /></label>
+                <label>Nouveau mot de passe<input id="appNewPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
+                <label>Confirmer le nouveau mot de passe<input id="appConfirmPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
+                <button class="app-button app-button-small" type="submit" id="appPasswordSubmit">Modifier le mot de passe</button><p class="app-form-status" id="appPasswordStatus" role="status"></p>
+              </form>
+              <div class="app-settings-account-actions"><button class="app-text-button" type="button" id="appCloseSessions">Fermer les autres sessions</button></div>
+              <p class="app-settings-note">Mot de passe oublié ? Envoie un message à Luigi pour qu’il t’en attribue un nouveau.</p>
+            </section>
+            <section class="app-settings-card app-settings-account-card"><div class="app-settings-heading"><p class="app-kicker">Données</p><h2>Gestion du compte</h2></div><div class="app-settings-account-actions"><button class="app-text-button" type="button" id="appExportAccount">Télécharger mes données</button><button class="app-text-button app-danger-text-button" type="button" id="appDeleteAccount">Supprimer mon compte</button></div><p class="app-settings-note">La suppression est définitive et supprime tes publications, playlists et données associées.</p></section>
           </section>
-          <section class="app-settings-card app-settings-version-card" aria-labelledby="appVersionTitle">
-            <header class="app-version-header">
-              <img src="/assets/app-icons/social-192.png" alt="" />
-              <div>
-                <p class="app-kicker">Immigré App</p>
-                <h2 id="appVersionTitle">Version de l’app</h2>
-                <small id="appVersionPlatform">Application</small>
-              </div>
-              <strong id="appCurrentVersion">1.2.8 Kaflégende Edition · Beta</strong>
-            </header>
-            <details class="app-version-history">
-              <summary><span>Historique des mises à jour</span><small>14 versions</small></summary>
-              <div class="app-version-timeline">
-                <article class="is-current"><div><strong>1.2.8 Kaflégende Edition · Beta</strong><time datetime="2026-08-21">21 août 2026</time></div><p>Onze niveaux, défis Kafsemaine et Social enrichi, avec désormais de vraies notifications Firebase natives sur Android.</p></article>
-                <article><div><strong>1.2.7</strong><time datetime="2026-08-13">13 août 2026</time></div><p>Ajout du K kom Kalendar, du Kafblindtest et des Boîtes à Kafidées. Les notifications Android disposent désormais de leur autorisation native et d'un accès direct aux réglages.</p></article>
-                <article><div><strong>1.2.6</strong><time datetime="2026-08-12">12 août 2026</time></div><p>Sécurité renforcée sur l’ensemble du site, des API, de la PWA iOS et de l’APK Android. Uploads signés, compression automatique et galeries jusqu’à quatre médias par post.</p></article>
-                <article><div><strong>1.2.5</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Session audio Android stabilisée et mises à jour de contenu appliquées plus discrètement.</p></article>
-                <article><div><strong>1.2.4</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Ajout des contrôles audio sur l’écran verrouillé Android et meilleure continuité de lecture.</p></article>
-                <article><div><strong>1.2.3</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Téléchargement des mises à jour directement dans l’application avec progression intégrée.</p></article>
-                <article><div><strong>1.2.2</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Correction de l’installation des mises à jour Android et fiabilisation du téléchargement.</p></article>
-                <article><div><strong>1.2.1</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Finitions communes iOS et Android : navigation, lecteur, animations et adaptation aux écrans mobiles.</p></article>
-                <article><div><strong>1.2.0</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Refonte complète du lecteur Android avec une interface immersive et des contrôles natifs.</p></article>
-                <article><div><strong>1.1.1</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Ajout du système de mise à jour dans l’application et correction d’un crash du lecteur.</p></article>
-                <article><div><strong>1.1.0</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Évolution du moteur audio Android et amélioration du mini-lecteur.</p></article>
-                <article><div><strong>1.0.2</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Correction des crashs lors du lancement d’une musique ou d’un Klip.</p></article>
-                <article><div><strong>1.0.1</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Correctif de démarrage de l’APK sur différents appareils Android.</p></article>
-                <article><div><strong>1.0.0</strong><time datetime="2026-08-11">11 août 2026</time></div><p>Première version d’Immigré App avec l’univers du site et le lecteur audio natif Android.</p></article>
-              </div>
-            </details>
+
+          <section class="app-settings-panel" data-settings-panel="notifications" hidden>
+            <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>Notifications</h2></div></header>
+            <div class="app-settings-card"><div class="app-settings-row"><div><strong>Notifications de l’appareil</strong><small>Réactions, commentaires, mentions et repartages.</small><em class="app-settings-device-status" id="appSettingsPushStatus">Vérification...</em></div><div class="app-settings-actions"><button class="app-text-button" type="button" id="appSettingsPushTest" hidden>Tester</button><button class="app-button app-button-small" type="button" id="appSettingsPush">Activer</button></div></div><label class="app-settings-row app-settings-toggle"><span><strong>Son dans l’application</strong><small>Joue un signal discret lorsqu’Immigré App est ouverte.</small></span><input id="appNotificationSound" type="checkbox" /><i aria-hidden="true"></i></label><p class="app-form-status" id="appSettingsStatus" role="status"></p></div>
           </section>
-          <section class="app-settings-card app-settings-account-card" id="appPasswordSettingsCard">
-            <div class="app-settings-heading"><p class="app-kicker">Compte</p><h2>Sécurité du compte</h2></div>
-            <form id="appPasswordForm" class="app-settings-form">
-              <label>Ancien mot de passe<input id="appCurrentPassword" type="password" minlength="10" autocomplete="current-password" required /></label>
-              <label>Nouveau mot de passe<input id="appNewPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
-              <label>Confirmer le nouveau mot de passe<input id="appConfirmPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
-              <button class="app-button app-button-small" type="submit" id="appPasswordSubmit">Modifier le mot de passe</button>
-              <p class="app-form-status" id="appPasswordStatus" role="status"></p>
-            </form>
-            <div class="app-settings-account-actions">
-              <button class="app-text-button" type="button" id="appCloseSessions">Fermer les autres sessions</button>
-            </div>
-            <p class="app-settings-note">Le changement est valable sur le site Immigré Production et dans Immigré App. Mot de passe oublié ? Envoie un message à Luigi pour qu'il t'en attribue un nouveau.</p>
+
+          <section class="app-settings-panel" data-settings-panel="appearance" hidden>
+            <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>Apparence</h2></div></header>
+            <div class="app-settings-card"><label class="app-settings-row app-settings-toggle"><span><strong>Animations réduites</strong><small>Diminue les mouvements pour une interface plus calme et légère.</small></span><input id="appReducedMotion" type="checkbox" /><i aria-hidden="true"></i></label></div>
           </section>
-          <section class="app-settings-card app-settings-account-card">
-            <div class="app-settings-heading"><p class="app-kicker">Données</p><h2>Gestion du compte</h2></div>
-            <div class="app-settings-account-actions">
-              <button class="app-text-button" type="button" id="appExportAccount">Télécharger mes données</button>
-              <button class="app-text-button app-danger-text-button" type="button" id="appDeleteAccount">Supprimer mon compte</button>
-            </div>
-            <p class="app-settings-note">La suppression est définitive et supprime tes publications, playlists et données associées.</p>
+
+          <section class="app-settings-panel" data-settings-panel="storage" hidden>
+            <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>Stockage</h2></div></header>
+            <div class="app-settings-card"><div class="app-settings-row"><div><strong>Cache des images</strong><small>Les images déjà vues restent disponibles plus rapidement sur cet appareil.</small></div><button class="app-text-button" type="button" id="appSettingsClearCache">Vider</button></div></div>
+          </section>
+
+          <section class="app-settings-panel" data-settings-panel="help" hidden>
+            <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>Aide</h2></div></header>
+            <div class="app-settings-menu app-settings-help-menu"><button type="button" data-app-view="ideas"><span aria-hidden="true">✦</span><b><strong>Boîte à Kafidées</strong><small>Proposer une idée ou signaler un bug</small></b><i aria-hidden="true">›</i></button><button type="button" data-app-view="contact"><span aria-hidden="true">✉</span><b><strong>Kontact</strong><small>Écrire directement à Immigré Production</small></b><i aria-hidden="true">›</i></button></div>
+          </section>
+
+          <section class="app-settings-panel" data-settings-panel="about" hidden>
+            <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>À propos</h2></div></header>
+            <section class="app-settings-card hub-preview-about-card" aria-labelledby="hubPreviewAboutTitle"><div><p class="app-kicker">Immigré App</p><h2 id="hubPreviewAboutTitle">Tout l’univers. Une seule app.</h2><p>Musique, Social, jeux, Kafpoints et vie de la Kommu sont réunis au même endroit.</p></div></section>
+            <section class="app-settings-card app-settings-version-card" aria-labelledby="appVersionTitle"><header class="app-version-header"><img src="/assets/app-icons/social-192.png" alt="" /><div><p class="app-kicker">Immigré App</p><h2 id="appVersionTitle">Version de l’app</h2><small id="appVersionPlatform">Application</small></div><strong id="appCurrentVersion">1.2.8 Kaflégende Edition · Beta</strong></header><div class="app-settings-about-actions"><button class="app-text-button" type="button" id="appInstall" hidden>Installer l’application</button><button class="app-text-button" type="button" data-app-view="contact">Kontact</button></div></section>
           </section>
         </section>
       </main>
@@ -536,12 +507,11 @@
       <nav class="app-bottom-nav" aria-label="Navigation de l'application">
         <button class="is-active" type="button" data-app-view="home"><span aria-hidden="true">⌂</span><small>Accueil</small></button>
         <button type="button" data-app-view="music"><span aria-hidden="true">♫</span><small>Musique</small></button>
-        <button type="button" data-app-view="feed"><span aria-hidden="true">◎</span><small>Social</small></button>
-        <button type="button" id="hubPrivateKommuNav" data-app-view="live"><span class="hub-nav-kommu" aria-hidden="true">●</span><small>Hub</small></button>
+        <button type="button" id="appKommuNav" data-app-view="feed"><span class="hub-nav-kommu" aria-hidden="true">●</span><small>Kommu</small></button>
+        <button type="button" data-app-view="games"><span aria-hidden="true">◆</span><small>Jeux</small></button>
         <button type="button" data-app-view="profile"><span aria-hidden="true">👤</span><small>Profil</small></button>
       </nav>
 
-      <button class="app-compose-button app-floating-compose" type="button" id="appComposeButton" aria-label="Publier"><span aria-hidden="true">＋</span></button>
       <button class="app-notification-beacon" type="button" id="appNotificationBeacon" data-app-view="notifications" aria-label="Ouvrir les notifications" hidden><span class="app-nav-bell" aria-hidden="true">🔔</span><b id="appNotificationBeaconCount">0</b></button>
 
       <section class="hub-mini-player" id="hubMiniPlayer" hidden aria-label="Lecteur en cours">
@@ -820,9 +790,9 @@
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/assets/passport/qrcode-browser.js?v=1" defer></script>
     <script src="/passport-client.js?v=6" defer></script>
-    <script src="/social-app.js?v=70" defer></script>
-    <script src="/social-hub.js?v=51" defer></script>
-      <script src="/social-v2.js?v=11" defer></script>
+    <script src="/social-app.js?v=71" defer></script>
+    <script src="/social-hub.js?v=52" defer></script>
+    <script src="/social-v2.js?v=12" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>

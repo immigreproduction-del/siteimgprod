@@ -562,19 +562,20 @@
 
   function updatePushButton() {
     const button = $("#appPushToggle");
-    if (!button) return;
     const nativeOnly = Boolean(state.nativePushSupported && !state.webPushSupported);
     const visible = Boolean(state.user && state.pushSupported && (state.pushConfigured || nativeOnly));
     const permission = state.nativePushSupported
       ? state.nativePushPermission
       : typeof Notification === "undefined" ? "unsupported" : Notification.permission;
-    button.hidden = !visible;
-    button.disabled = state.pushBusy;
-    button.classList.toggle("is-enabled", state.pushEnabled);
-    button.classList.toggle("is-disabled", visible && !state.pushEnabled);
-    button.textContent = "🔔";
-    button.setAttribute("aria-label", state.pushEnabled ? "Désactiver les notifications" : "Activer les notifications");
-    button.title = state.pushEnabled ? "Notifications activées" : "Activer les notifications";
+    if (button) {
+      button.hidden = !visible;
+      button.disabled = state.pushBusy;
+      button.classList.toggle("is-enabled", state.pushEnabled);
+      button.classList.toggle("is-disabled", visible && !state.pushEnabled);
+      button.textContent = "🔔";
+      button.setAttribute("aria-label", state.pushEnabled ? "Désactiver les notifications" : "Activer les notifications");
+      button.title = state.pushEnabled ? "Notifications activées" : "Activer les notifications";
+    }
     const settingsButton = $("#appSettingsPush");
     const testButton = $("#appSettingsPushTest");
     const settingsStatus = $("#appSettingsPushStatus");
@@ -664,8 +665,7 @@
 
   function openVersionHistory() {
     setView("settings");
-    const history = $(".app-version-history");
-    if (history) history.open = true;
+    showSettingsSection("about");
     window.setTimeout(() => {
       $(".app-settings-version-card")?.scrollIntoView({
         behavior: state.reducedMotion ? "auto" : "smooth",
@@ -924,7 +924,6 @@
     if (!state.pushSupported) { showToast("Les notifications push ne sont pas disponibles sur cet appareil.", "error"); return false; }
     if (forceEnable && state.pushEnabled) return true;
     if (state.pushBusy) return false;
-    const button = $("#appPushToggle");
     state.pushBusy = true;
     updatePushButton();
     try {
@@ -1836,8 +1835,10 @@
 
   function renderNotifications() {
     const badge = $("#appNotificationBadge");
-    badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
-    badge.hidden = !state.unreadCount;
+    if (badge) {
+      badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
+      badge.hidden = !state.unreadCount;
+    }
     renderNotificationBeacon();
     $("#appNotificationTotal").textContent = String(state.notifications.length);
     $("#appNotificationUnread").textContent = String(state.unreadCount);
@@ -1881,8 +1882,7 @@
   function renderNotificationBeacon() {
     const beacon = $("#appNotificationBeacon"), count = $("#appNotificationBeaconCount");
     if (!beacon || !count) return;
-    const notificationTabReplaced = $("#hubPrivateKommuNav")?.dataset.appView !== "notifications";
-    const visible = Boolean(state.user && state.unreadCount && notificationTabReplaced && state.screen !== "notifications");
+    const visible = Boolean(state.user && state.unreadCount && state.screen !== "notifications");
     count.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
     beacon.setAttribute("aria-label", visible ? `Ouvrir ${state.unreadCount} notification${state.unreadCount > 1 ? "s" : ""} non lue${state.unreadCount > 1 ? "s" : ""}` : "Ouvrir les notifications");
     beacon.hidden = !visible;
@@ -2041,7 +2041,7 @@
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${profile.kafFrameImage ? `<img class="app-profile-frame-art" src="${escapeHtml(profile.kafFrameImage)}" alt="" loading="eager" decoding="async" />` : ""}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
           <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${kafTitleMarkup(profile)}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
-          ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfilePasswordButton"><span aria-hidden="true">⚿</span> Mot de passe</button></div>` : ""}
+          ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfileSettingsButton"><span aria-hidden="true">⚙</span> Réglages</button></div>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>
         ${profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i></div>` : ""}
@@ -2215,6 +2215,18 @@
     }
   }
 
+  function showSettingsSection(section = "") {
+    const home = $("#appSettingsHome");
+    if (!home) return;
+    const selected = String(section || "").trim();
+    home.hidden = Boolean(selected);
+    $$("[data-settings-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.settingsPanel !== selected;
+    });
+    $("#appSettingsView")?.classList.toggle("is-section-open", Boolean(selected));
+    requestAnimationFrame(() => scrollAppTo(0, "auto"));
+  }
+
   function setView(view, { preserveProfile = false, loadProfile: shouldLoadProfile = true } = {}) {
     const previousView = state.screen;
     const initialized = Boolean(document.body.dataset.appScreen);
@@ -2240,9 +2252,12 @@
     document.body.dataset.appScreen = view;
     $$('[data-app-screen]').forEach((section) => section.classList.toggle("is-active", section.dataset.appScreen === view));
     $$('[data-app-view]').forEach((button) => button.classList.toggle("is-active", button.dataset.appView === view));
+    $("#appKommuNav")?.classList.toggle("is-active", view === "feed" || view === "live");
+    if (view === "settings") showSettingsSection();
     if (view === "notifications") loadNotifications();
     if (view === "members") loadCommunityDashboard();
     if (view === "profile" && shouldLoadProfile) loadProfile();
+    if (view === "feed" && previousView !== "feed") loadFeed({ silent: true });
     renderNotificationBeacon();
     window.dispatchEvent(new CustomEvent("immigre:viewchange", { detail: { view } }));
     requestAnimationFrame(() => scrollAppTo(state.viewScroll[view] || 0));
@@ -2420,7 +2435,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=71", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=72", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2448,27 +2463,14 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=71", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=72", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
   function bindEvents() {
-    bindPullToRefresh();
-    $("#appRefresh").addEventListener("click", async () => {
-      const button = $("#appRefresh");
-      button.classList.add("is-refreshing");
-      try {
-        if (window.ImmigreHub?.handlesView(state.screen)) await window.ImmigreHub.refresh();
-        else await refreshAll();
-      } finally {
-        button.classList.remove("is-refreshing");
-      }
-    });
-    $("#appPushToggle").addEventListener("click", () => togglePushNotifications());
     $("#appSettingsPush").addEventListener("click", () => togglePushNotifications());
     $("#appSettingsPushTest").addEventListener("click", sendPushTest);
     $("#appSettingsClearCache").addEventListener("click", clearImageCache);
-    $("#appSettingsRefreshFeed").addEventListener("click", refreshAll);
     $("#appActivityConsentSettings").addEventListener("click", () => {
       if (!state.user) return openAuth("login");
       submitActivityConsent(!Boolean(state.user.activityConsent));
@@ -2497,8 +2499,6 @@
       button.addEventListener("click", () => submitDailyVote(button.dataset.appDailyVoteChoice));
     });
     $("#appDailyVoteClose").addEventListener("click", closeDailyVotePopup);
-    $("#appProfileRefresh").addEventListener("click", () => loadProfile());
-    $("#appDashboardRefresh").addEventListener("click", loadCommunityDashboard);
     $("#appProfileEditForm").addEventListener("submit", submitProfileEdit);
     $("#appPasswordForm").addEventListener("submit", submitPasswordChange);
     $("#appCloseSessions").addEventListener("click", closeOtherSessions);
@@ -2610,6 +2610,9 @@
       }
       const auth = event.target.closest("[data-open-auth]");
       if (auth) return openAuth(auth.dataset.openAuth);
+      const settingsSection = event.target.closest("[data-settings-section]");
+      if (settingsSection) return showSettingsSection(settingsSection.dataset.settingsSection);
+      if (event.target.closest("[data-settings-root]")) return showSettingsSection();
       const view = event.target.closest("[data-app-view]");
       if (view) return setView(view.dataset.appView);
       const profileId = event.target.closest("[data-app-profile-id]");
@@ -2691,10 +2694,9 @@
       if (statusButton) return submitCommunityStatus(statusButton.dataset.appStatus || "");
       const editProfile = event.target.closest("#appProfileEditButton");
       if (editProfile) return openProfileEditor();
-      const editPassword = event.target.closest("#appProfilePasswordButton");
-      if (editPassword) {
+      const openSettings = event.target.closest("#appProfileSettingsButton");
+      if (openSettings) {
         setView("settings");
-        requestAnimationFrame(() => $("#appPasswordSettingsCard")?.scrollIntoView({ behavior: "smooth", block: "start" }));
         return;
       }
       const removeMedia = event.target.closest("[data-remove-media]");
@@ -2772,7 +2774,10 @@
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") {
         $$("#appFeed video, #appFeed audio").forEach((media) => media.pause());
+        return;
       }
+      void refreshAfterResume();
+      if (state.screen === "profile") loadProfile();
     });
     showIntroWelcome();
     initInstallPrompt();

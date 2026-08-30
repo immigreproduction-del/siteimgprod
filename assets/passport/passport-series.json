@@ -29,7 +29,7 @@
       "fontFamily": "Georgia, Times New Roman, serif",
       "avatar": { "x": 99, "y": 335, "width": 429, "height": 610, "shape": "ellipse" },
       "qr": { "x": 1455, "y": 690, "size": 250, "dark": "#351408", "light": "#d9a85e" },
-      "signatureImage": { "x": 614, "y": 789, "width": 727, "height": 166 },
+      "signatureImage": { "x": 614, "y": 789, "width": 727, "height": 166, "color": "#111111" },
       "fields": {
         "username": { "x": 746, "y": 523, "maxWidth": 620, "fontSize": 38, "minFontSize": 22 },
         "createdAt": { "x": 907, "y": 595, "maxWidth": 459, "fontSize": 34, "minFontSize": 22 },
