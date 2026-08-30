@@ -2420,7 +2420,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=68", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=69", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2448,7 +2448,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=68", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=69", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 

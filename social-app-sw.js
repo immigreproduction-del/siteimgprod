@@ -1,7 +1,7 @@
-const CACHE_NAME = "immigre-social-shell-v109";
+const CACHE_NAME = "immigre-social-shell-v110";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
-const IMAGE_CACHE_NAME = "immigre-social-images-v2";
+const IMAGE_CACHE_NAME = "immigre-social-images-v3";
 const IMAGE_CACHE_PREFIX = "immigre-social-images-";
 const MAX_IMAGE_ENTRIES = 160;
 const APP_SHELL = [
@@ -61,7 +61,6 @@ const APP_SHELL = [
   "/assets/passport/series/battlefield-v.png",
   "/assets/passport/series/uwu.png",
   "/assets/passport/series/prestige-noir-or.png",
-  "/assets/passport/series/overwatch.png",
   "/assets/passport/series/cyberpunk.png",
   "/assets/passport/series/galaxie.png",
   "/assets/logos/immigre-production-logo.png",

@@ -6,10 +6,10 @@
   const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, heroTimer: null };
   const passportMembers = new Set(["luigi", "louisdegigi"]);
   const homeBanners = {
-    morning: "/assets/app-preview/home-morning.webp",
-    afternoon: "/assets/app-preview/home-afternoon.webp",
-    evening: "/assets/app-preview/home-evening.webp",
-    night: "/assets/app-preview/home-night.webp",
+    morning: "/assets/app-preview/home-morning.webp?v=2",
+    afternoon: "/assets/app-preview/home-afternoon.webp?v=2",
+    evening: "/assets/app-preview/home-evening.webp?v=2",
+    night: "/assets/app-preview/home-night.webp?v=2",
   };
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[character]));

@@ -89,23 +89,6 @@
       }
     },
     {
-      "id": "overwatch",
-      "label": "Overwatch",
-      "templateUrl": "/assets/passport/series/overwatch.png",
-      "textColor": "#202932",
-      "textStroke": "#ffffff",
-      "fontFamily": "Arial, Helvetica, sans-serif",
-      "avatar": { "x": 116, "y": 420, "width": 397, "height": 395, "shape": "ellipse" },
-      "qr": { "x": 1516, "y": 585, "size": 230, "dark": "#17212a", "light": "#ffffff" },
-      "signatureImage": { "x": 576, "y": 772, "width": 797, "height": 147 },
-      "fields": {
-        "username": { "x": 752, "y": 485, "maxWidth": 620, "fontSize": 34, "minFontSize": 20 },
-        "createdAt": { "x": 898, "y": 561, "maxWidth": 474, "fontSize": 30, "minFontSize": 20 },
-        "memberId": { "x": 786, "y": 642, "maxWidth": 586, "fontSize": 30, "minFontSize": 20 },
-        "level": { "x": 800, "y": 721, "maxWidth": 572, "fontSize": 30, "minFontSize": 19 }
-      }
-    },
-    {
       "id": "cyberpunk",
       "label": "Cyberpunk",
       "templateUrl": "/assets/passport/series/cyberpunk.png",

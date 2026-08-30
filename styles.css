@@ -13941,7 +13941,7 @@ html.public-site-redesign .home-simple-app .hero-actions {
 
 .web-passport-section { margin-top: 22px; padding: 22px; scroll-margin-top: 100px; border: 1px solid rgba(216,180,105,.3); border-radius: 8px; background: #0e0e13; box-shadow: 0 24px 62px rgba(0,0,0,.24); }
 .web-passport-heading, .web-passport-series > header, .web-passport-signature > header { display: flex; align-items: end; justify-content: space-between; gap: 15px; }
-.web-passport-heading h2 { margin: 4px 0 0; color: #fff; }
+.web-passport-heading h2 { margin: 4px 0 0; color: #fff; font-size: clamp(1.15rem,2vw,1.45rem); line-height: 1.1; }
 .web-passport-heading > span, .web-passport-series > header > span, .web-passport-signature > header > span { color: rgba(255,255,255,.48); font-size: .64rem; font-weight: 850; }
 .web-passport-coming-soon { display: flex; align-items: center; gap: 20px; min-height: 160px; margin-top: 18px; padding: 26px; border: 1px solid rgba(216,180,105,.2); border-radius: 7px; background: rgba(255,255,255,.025); }
 .web-passport-coming-soon[hidden], .web-passport-private[hidden] { display: none; }
@@ -13962,20 +13962,20 @@ html.public-site-redesign .home-simple-app .hero-actions {
 .web-passport-signature-pad { position: relative; margin-top: 13px; overflow: hidden; border: 1px solid rgba(216,180,105,.4); border-radius: 7px; background-color: #070709; background-image: linear-gradient(rgba(216,180,105,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(216,180,105,.04) 1px,transparent 1px); background-size: 28px 28px; }
 .web-passport-signature-pad canvas { display: block; width: 100%; height: clamp(140px,18vw,200px); touch-action: none; cursor: crosshair; }
 .web-passport-signature > div:last-child { display: flex; justify-content: flex-end; gap: 9px; margin-top: 11px; }
-.web-passport-result { display: grid; gap: 11px; }
-#webPassportPreview { position: relative; display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid rgba(216,180,105,.42); border-radius: 7px; background: #000; cursor: zoom-in; }
-#webPassportPreview img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; }
+.web-passport-result { display: grid; gap: 11px; width: min(100%,860px); margin-inline: auto; }
+#webPassportPreview { position: relative; display: block; width: 100%; aspect-ratio: 16/9; padding: 0; overflow: hidden; border: 1px solid rgba(216,180,105,.42); border-radius: 7px; background: #000; cursor: zoom-in; }
+#webPassportPreview img { display: block; width: 100%; height: 100%; object-fit: contain; }
 #webPassportPreview span { position: absolute; right: 10px; bottom: 10px; padding: 6px 9px; border: 1px solid rgba(216,180,105,.36); border-radius: 6px; background: rgba(0,0,0,.82); color: #ffe0a0; font-size: .61rem; font-weight: 850; }
 #webPassportDownload { width: 100%; }
 
-.web-passport-lightbox { position: fixed; inset: 0; z-index: 6000; display: grid; place-items: center; padding: 8px; background: #000; }
+.web-passport-lightbox { position: fixed; inset: 0; z-index: 6000; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.9); }
 .web-passport-lightbox[hidden] { display: none; }
-.web-passport-lightbox > button { position: absolute; inset: 0; border: 0; background: #000; }
-.web-passport-lightbox > div { position: relative; z-index: 1; width: min(98vw,calc((100dvh - 60px) * 16 / 9)); overflow: hidden; border: 1px solid rgba(216,180,105,.42); border-radius: 7px; background: #020202; box-shadow: 0 30px 90px rgba(0,0,0,.7); }
+.web-passport-lightbox > button { position: absolute; inset: 0; border: 0; background: transparent; }
+.web-passport-lightbox > div { position: relative; z-index: 1; width: min(92vw,1120px,calc((90dvh - 52px) * 16 / 9)); overflow: hidden; border: 1px solid rgba(216,180,105,.42); border-radius: 7px; background: #020202; box-shadow: 0 30px 90px rgba(0,0,0,.7); }
 .web-passport-lightbox header { display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 5px 6px 5px 13px; color: #fff; }
 .web-passport-lightbox header div { display: flex; gap: 5px; }
 .web-passport-lightbox header button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255,255,255,.14); border-radius: 6px; background: #18181d; color: #fff; font-size: 1.1rem; cursor: pointer; }
-.web-passport-lightbox img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; }
+.web-passport-lightbox img { display: block; width: 100%; max-height: calc(90dvh - 52px); aspect-ratio: 16/9; object-fit: contain; }
 body.web-passport-open { overflow: hidden; }
 
 .game-library-brand { width: min(820px,100%); margin: 0 auto 24px; }
@@ -14005,8 +14005,9 @@ body.web-passport-open { overflow: hidden; }
   .web-app-program, .web-passport-section { padding: 15px; }
   .web-passport-heading, .web-passport-series > header, .web-passport-signature > header { align-items: start; flex-direction: column; gap: 5px; }
   .web-passport-coming-soon { align-items: start; flex-direction: column; }
-  .web-passport-lightbox { padding: 4px; }
-  .web-passport-lightbox > div { width: 100%; }
+  .web-passport-result { padding: 8px; }
+  .web-passport-lightbox { padding: 8px; }
+  .web-passport-lightbox > div { width: min(100%,calc((88dvh - 48px) * 16 / 9)); }
   .web-game-banner-grid { grid-template-columns: 1fr; }
   .web-game-banner-grid > a.is-featured { grid-column: auto; }
   .web-game-banner-grid > a.is-featured img { aspect-ratio: 3/1; }

@@ -8105,7 +8105,7 @@ if ("serviceWorker" in navigator) {
       sessionStorage.setItem("immigre-site-worker-v10-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=10", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=11", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

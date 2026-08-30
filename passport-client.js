@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const catalogUrl = "/assets/passport/passport-series.json";
+  const catalogUrl = "/assets/passport/passport-series.json?v=2";
   const calibrationUrl = "/api/passport-calibration";
   let catalogRequest = null;
 

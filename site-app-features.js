@@ -5,10 +5,10 @@
   const passportMembers = new Set(["luigi", "louisdegigi"]);
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewSite");
   const homeBanners = {
-    morning: "/assets/app-preview/home-morning.webp",
-    afternoon: "/assets/app-preview/home-afternoon.webp",
-    evening: "/assets/app-preview/home-evening.webp",
-    night: "/assets/app-preview/home-night.webp",
+    morning: "/assets/app-preview/home-morning.webp?v=2",
+    afternoon: "/assets/app-preview/home-afternoon.webp?v=2",
+    evening: "/assets/app-preview/home-evening.webp?v=2",
+    night: "/assets/app-preview/home-night.webp?v=2",
   };
   const state = { user: null, recap: {}, series: [], selectedSeries: "classic", signature: "", signatureSaved: "", generatedKey: "", objectUrl: "", requestId: 0, drawing: false };
 
