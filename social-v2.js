@@ -4,7 +4,6 @@
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewV2");
   const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, heroTimer: null };
-  const passportMembers = new Set(["luigi", "louisdegigi"]);
   const homeBanners = {
     morning: "/assets/app-preview/home-morning.webp?v=2",
     afternoon: "/assets/app-preview/home-afternoon.webp?v=2",
@@ -62,7 +61,7 @@
   }
 
   function canUsePassport(user = state.user) {
-    return passportMembers.has(String(user?.username || "").trim().toLowerCase());
+    return Boolean(user);
   }
 
   function passportSignatureStorageKey(user = state.user) {

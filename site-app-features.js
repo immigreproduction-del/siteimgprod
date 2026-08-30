@@ -2,7 +2,6 @@
   "use strict";
 
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
-  const passportMembers = new Set(["luigi", "louisdegigi"]);
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewSite");
   const homeBanners = {
     morning: "/assets/app-preview/home-morning.webp?v=2",
@@ -13,7 +12,7 @@
   const state = { user: null, recap: {}, series: [], selectedSeries: "classic", signature: "", signatureSaved: "", generatedKey: "", objectUrl: "", requestId: 0, drawing: false };
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[character]));
-  const canUsePassport = (user = state.user) => passportMembers.has(String(user?.username || "").trim().toLowerCase());
+  const canUsePassport = (user = state.user) => Boolean(user);
   const userKey = (kind) => `immigre-passport-${kind}:${String(state.user?.id || state.user?.username || "member").trim()}`;
 
   function homePeriod(date = new Date()) {
