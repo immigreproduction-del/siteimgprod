@@ -41,8 +41,7 @@
         <button class="nav-link active" type="button" data-page="home">Accueil</button>
         <button class="nav-link" type="button" data-page="music">Musique</button>
         <button class="nav-link" type="button" data-page="social">Social</button>
-        <button class="nav-link" type="button" data-page="clips">Klips</button>
-        <button class="nav-link" type="button" data-page="game">Games</button>
+        <button class="nav-link" type="button" data-page="game">Jeux</button>
         <button class="nav-link" type="button" data-page="store">Boutique</button>
       </nav>
       <div class="social-links header-actions" aria-label="Actions et liens externes">
@@ -96,7 +95,7 @@
             </div>
           </div>
           <section class="web-app-program" aria-labelledby="webAppProgramTitle">
-            <header><div><small>TON PROGRAMME</small><h2 id="webAppProgramTitle">Tes missions du jour</h2></div><strong id="webAppMissionScore">0 / 4</strong></header>
+            <header><div><small>TON PROGRAMME</small><h2 id="webAppProgramTitle">Tes missions du jour</h2></div><strong id="webAppMissionScore">0 / 5</strong></header>
             <div id="webAppMissions"></div>
           </section>
         </section>
@@ -118,13 +117,6 @@
           </div>
         </section>
 
-        <nav class="home-simple-links" aria-label="Accès rapides">
-          <button class="nav-button" type="button" data-page="music"><span>01</span><strong>Musique</strong><small>Sorties, albums et playlists</small></button>
-          <button class="nav-button" type="button" data-page="game"><span>02</span><strong>Immigré Games</strong><small>Les jeux de la kommu</small></button>
-          <button class="nav-button" type="button" data-page="social"><span>03</span><strong>Social</strong><small>Tweets, emotes et sondages</small></button>
-          <button class="nav-button" type="button" data-page="clips"><span>04</span><strong>Klips</strong><small>Les vidéos en plein écran</small></button>
-        </nav>
-
         <div class="home-simple-content">
           <section class="daily-vote-card home-daily-vote" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
             <div class="daily-vote-card-heading">
@@ -145,13 +137,6 @@
               </button>
             </div>
             <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
-          </section>
-
-          <section class="home-simple-community">
-            <p class="eyebrow">La Kommu</p>
-            <h2>Tout le monde est là.</h2>
-            <p>Retrouve les publications, les sondages et les membres actifs sur Immigré Social.</p>
-            <button class="button secondary nav-button" type="button" data-page="social">Ouvrir le Social</button>
           </section>
         </div>
 
@@ -355,8 +340,8 @@
               <span class="social-sidebar-section-label">Principal</span>
               <nav class="social-sidebar-nav">
                 <button type="button" data-page="home"><span class="social-nav-glyph" aria-hidden="true">⌂</span><strong>Accueil</strong></button>
-                <button type="button" class="is-current" data-page="social"><span class="social-nav-glyph social-nav-feed" aria-hidden="true"></span><strong>La kommu</strong></button>
-                <button type="button" id="socialSidebarNotifications"><span class="social-sidebar-bell" aria-hidden="true"></span><strong>Notifications</strong><b id="socialSidebarBadge" hidden>0</b></button>
+                <button type="button" class="is-current" data-social-surface="social"><span class="social-nav-glyph social-nav-feed" aria-hidden="true"></span><strong>Social</strong></button>
+                <button type="button" data-social-surface="hub"><span class="social-nav-glyph" aria-hidden="true">✦</span><strong>Hub</strong></button>
                 <button type="button" data-community-view-own-profile><span class="social-nav-glyph social-nav-profile" aria-hidden="true"></span><strong>Profil</strong></button>
               </nav>
               <button class="social-sidebar-post" type="button" id="socialSidebarCompose"><span aria-hidden="true">＋</span><strong>Publier</strong></button>
@@ -372,18 +357,20 @@
             <div class="social-topbar-title">
               <span class="social-live-mark" aria-hidden="true"></span>
               <div>
-                <strong>La Kommu</strong>
-                <span>Tout Immigré Production, sans le bruit autour</span>
+                <strong>Immigré Social</strong>
+                <span>Le fil de la kommu</span>
               </div>
             </div>
+            <nav class="social-surface-tabs" aria-label="Espaces Social">
+              <button class="is-active" type="button" data-social-surface="social" aria-pressed="true">Social</button>
+              <button type="button" data-social-surface="hub" aria-pressed="false">Hub</button>
+            </nav>
             <div class="social-topbar-actions">
-              <button class="icon-button" type="button" id="socialThemeToggle" aria-label="Changer le thème" title="Changer le thème">◐</button>
               <button class="social-notifications-button" type="button" id="socialNotificationsButton" aria-label="Ouvrir les notifications" aria-expanded="false">
                 <span class="social-notifications-icon" aria-hidden="true"></span>
                 <span class="social-notifications-label">Notifications</span>
                 <b id="socialNotificationsBadge" hidden>0</b>
               </button>
-              <button class="icon-button" type="button" id="socialRefresh" aria-label="Actualiser le fil" title="Actualiser">↻</button>
             </div>
           </div>
 
@@ -416,7 +403,6 @@
             <h2 class="sr-only" id="webKommuTitle">Hub Kommunautaire</h2>
             <header class="web-kommu-heading">
               <img src="assets/hub/hub-kommunautaire-header.webp" alt="Hub Kommunautaire" />
-              <button class="icon-button" type="button" id="webKommuRefresh" aria-label="Actualiser le Hub Kommunautaire" title="Actualiser">↻</button>
             </header>
             <div class="web-kommu-stats" aria-label="Activité des dernières 24 heures">
               <div><strong id="webKommuOnline">0</strong><small>en ligne</small></div>
@@ -424,12 +410,6 @@
               <div><strong id="webKommuComments">0</strong><small>réponses</small></div>
               <div><strong id="webKommuListens">0</strong><small>écoutes</small></div>
             </div>
-            <nav class="web-kommu-actions" aria-label="Accès rapides du Hub">
-              <button class="is-primary" type="button" id="webKommuCompose"><span aria-hidden="true">＋</span><strong>Publier</strong><small>Écrire un tweet</small></button>
-              <button type="button" data-page="music"><span aria-hidden="true">♫</span><strong>Musique</strong><small>Écouter ensemble</small></button>
-              <button type="button" data-page="game"><span aria-hidden="true">✦</span><strong>Games</strong><small>Défier la Kommu</small></button>
-              <button type="button" data-page="account"><span aria-hidden="true">◎</span><strong>Profil</strong><small>Ton espace</small></button>
-            </nav>
             <div class="web-kommu-body">
               <section class="web-kommu-stream" aria-labelledby="webKommuStreamTitle">
                 <div class="web-kommu-section-title"><span class="is-pink" aria-hidden="true">↯</span><div><small>LE FLUX</small><h3 id="webKommuStreamTitle">Dernières activités</h3></div></div>
@@ -442,6 +422,7 @@
             </div>
           </section>
 
+          <div id="socialTimelineSurface">
           <section class="social-composer-card" id="socialComposerCard">
             <div class="social-composer-guest" id="socialComposerGuest" hidden>
               <p class="eyebrow">Lecture seule</p>
@@ -523,6 +504,7 @@
             </div>
             <div class="social-feed" id="socialFeed"></div>
           </section>
+          </div>
             </div>
 
             <aside class="social-right-sidebar" aria-label="À découvrir">
@@ -543,16 +525,6 @@
                   <p>Les sujets du moment arrivent...</p>
                 </div>
               </section>
-              <section class="social-side-card social-explore-card">
-                <h3>Continuer chez Immigré</h3>
-                <button type="button" data-page="music"><span>♫</span><strong>Musique</strong><small>Les dernières sorties du collectif</small></button>
-                <button type="button" data-page="game"><span>✦</span><strong>Immigré Games</strong><small>Kafpoints, blindtest et plus encore</small></button>
-              </section>
-              <section class="social-side-card social-side-note">
-                <span class="eyebrow">Immigré Social</span>
-                <p>La kommu, en vrai.</p>
-                <small>Publie, réagis, réponds et partage ce qui tourne dans tes oreilles.</small>
-              </section>
             </aside>
           </div>
         </div>
@@ -560,6 +532,10 @@
 
       <section class="page-view" id="musicPage" data-view="music">
         <div class="page-shell">
+          <nav class="content-surface-tabs" aria-label="Espaces Musique">
+            <button class="is-active" type="button" data-page="music" aria-pressed="true">Musique</button>
+            <button type="button" data-page="clips" aria-pressed="false">Klips</button>
+          </nav>
           <div class="page-heading">
             <p class="eyebrow">Katalogue</p>
             <h1>Musique</h1>
@@ -780,6 +756,10 @@
 
       <section class="page-view" id="clipsPage" data-view="clips">
         <div class="clip-stage">
+          <nav class="content-surface-tabs clip-surface-tabs" aria-label="Espaces Musique">
+            <button type="button" data-page="music" aria-pressed="false">Musique</button>
+            <button class="is-active" type="button" data-page="clips" aria-pressed="true">Klips</button>
+          </nav>
           <div class="page-heading clip-heading">
             <p class="eyebrow">Klips</p>
             <h1>Klips</h1>

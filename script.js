@@ -357,6 +357,9 @@ const socialSidebarCompose = document.querySelector("#socialSidebarCompose");
 const socialSidebarAccountAvatar = document.querySelector("#socialSidebarAccountAvatar");
 const socialSidebarAccountName = document.querySelector("#socialSidebarAccountName");
 const socialSidebarAccountHandle = document.querySelector("#socialSidebarAccountHandle");
+const socialSurfaceTabs = document.querySelectorAll("[data-social-surface]");
+const socialTimelineSurface = document.querySelector("#socialTimelineSurface");
+const socialRightSidebar = document.querySelector(".social-right-sidebar");
 const socialComposerAvatar = document.querySelector("#socialComposerAvatar");
 const socialActiveMemberCount = document.querySelector("#socialActiveMemberCount");
 const socialRecentMembers = document.querySelector("#socialRecentMembers");
@@ -541,6 +544,7 @@ let socialRecentActivity = [];
 let socialActivitySummary = {};
 let socialPopularPosts = [];
 let socialKommuCenterEnabled = false;
+let socialSurface = "social";
 let socialPresenceLoading = false;
 let socialMediaAsset = null;
 let socialYoutubePreviewUrl = "";
@@ -1053,6 +1057,7 @@ function recordTrackListen(track) {
 function setPage(pageName) {
   const knownPage = [...pages].some((page) => page.dataset.view === pageName);
   const nextPage = knownPage ? pageName : "404";
+  const navigationPage = nextPage === "clips" ? "music" : nextPage;
 
   document.documentElement.classList.toggle("public-site-redesign", nextPage !== "social");
 
@@ -1063,7 +1068,7 @@ function setPage(pageName) {
   document.body.dataset.page = nextPage;
 
   navLinks.forEach((link) => {
-    link.classList.toggle("active", link.dataset.page === nextPage);
+    link.classList.toggle("active", link.dataset.page === navigationPage);
   });
 
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1085,6 +1090,8 @@ function setPage(pageName) {
   }
 
   if (nextPage === "social") {
+    const requestedSurface = new URLSearchParams(window.location.search).get("view");
+    setSocialSurface(requestedSurface === "hub" ? "hub" : "social", { updateUrl: false, scroll: false });
     loadCommunityData();
     loadSocialFeed();
   }
@@ -1292,6 +1299,31 @@ function renderWebDailyKafmusic() {
     button.disabled = false;
     button.textContent = dailyKafmusicClaimed ? "Réécouter le titre" : dailyKafmusicStarted ? "Lecture en cours..." : "Écouter le titre";
   }
+}
+
+function setSocialSurface(surface, { updateUrl = true, scroll = true } = {}) {
+  const nextSurface = surface === "hub" ? "hub" : "social";
+  socialSurface = nextSurface;
+  const isSocial = nextSurface === "social";
+  document.body.dataset.socialSurface = nextSurface;
+  socialSurfaceTabs.forEach((button) => {
+    const active = button.dataset.socialSurface === nextSurface;
+    button.classList.toggle("is-active", active);
+    button.classList.toggle("is-current", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  if (socialTimelineSurface) socialTimelineSurface.hidden = !isSocial;
+  if (socialRightSidebar) socialRightSidebar.hidden = !isSocial;
+  if (webKommuCenter) webKommuCenter.hidden = isSocial;
+
+  if (updateUrl && document.body.dataset.page === "social") {
+    const url = new URL(window.location.href);
+    if (isSocial) url.searchParams.delete("view");
+    else url.searchParams.set("view", "hub");
+    history.replaceState({ page: "social", view: nextSurface }, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
+  if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 async function loadWebDailyKafmusicStatus() {
@@ -2942,8 +2974,8 @@ function webKommuAvatar(entry) {
 }
 
 function renderWebKommuCenter() {
-  if (webKommuCenter) webKommuCenter.hidden = !socialKommuCenterEnabled;
-  if (!webKommuActivity || !socialKommuCenterEnabled) return;
+  if (webKommuCenter) webKommuCenter.hidden = socialSurface !== "hub";
+  if (!webKommuActivity) return;
   const summary = socialActivitySummary || {};
   const onlineCount = Number(summary.online ?? socialOnlineMembers.length);
   [[webKommuOnline, onlineCount], [webKommuPosts, summary.posts24h], [webKommuComments, summary.comments24h], [webKommuListens, summary.listens24h]].forEach(([node, value]) => { if (node) node.textContent = String(Number(value || 0)); });
@@ -6923,6 +6955,7 @@ const openWebKommuItem = async (event) => {
   const page = button.dataset.page;
   if (page && page !== "social") { setPage(page); return; }
   const postId = button.dataset.webKommuPost;
+  setSocialSurface("social", { scroll: false });
   if (!postId) return;
   socialSearchTerm = "";
   if (socialSearchInput) socialSearchInput.value = "";
@@ -6942,11 +6975,15 @@ const openWebKommuItem = async (event) => {
 };
 webKommuActivity?.addEventListener("click", openWebKommuItem);
 webKommuPopular?.addEventListener("click", openWebKommuItem);
+socialSurfaceTabs.forEach((button) => {
+  button.addEventListener("click", () => setSocialSurface(button.dataset.socialSurface));
+});
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
 socialSidebarNotifications?.addEventListener("click", toggleSocialNotifications);
 socialNotificationsRead?.addEventListener("click", () => markSocialNotificationsRead());
 socialNotificationsClose?.addEventListener("click", closeSocialNotifications);
 socialSidebarCompose?.addEventListener("click", () => {
+  setSocialSurface("social", { scroll: false });
   socialComposerCard?.scrollIntoView({ behavior: "smooth", block: "center" });
   if (communityUser) {
     window.setTimeout(() => socialPostBody?.focus(), 260);
@@ -6959,6 +6996,7 @@ socialNotificationToastOpen?.addEventListener("click", () => {
   const postId = socialNotificationToast?.dataset.postId || "";
   hideSocialNotificationToast();
   setPage("social");
+  setSocialSurface("social", { scroll: false });
   if (socialNotificationsPanel) {
     socialNotificationsPanel.hidden = false;
     socialNotificationsPanel.classList.add("is-open");

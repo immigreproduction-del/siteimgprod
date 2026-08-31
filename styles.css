@@ -13982,6 +13982,133 @@ html.web-home-boot #homePage {
 .web-passport-lightbox img { display: block; width: 100%; max-height: calc(90dvh - 52px); aspect-ratio: 16/9; object-fit: contain; }
 body.web-passport-open { overflow: hidden; }
 
+/* Web navigation cleanup: one destination per space, without parallel shortcuts. */
+html.public-site-redesign .home-simple-content {
+  width: min(920px, calc(100% - 64px));
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body[data-page="social"] .social-topbar {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.social-surface-tabs,
+.content-surface-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.social-surface-tabs button,
+.content-surface-tabs button {
+  min-height: 32px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 850;
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.social-surface-tabs button.is-active,
+.content-surface-tabs button.is-active {
+  background: var(--social-accent, var(--public-orange));
+  color: #fff;
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--social-accent, var(--public-orange)) 28%, transparent);
+}
+
+body[data-page="social"] .social-sidebar-nav button[data-social-surface].is-current {
+  color: var(--ink);
+}
+
+body[data-page="social"] .web-kommu-center {
+  margin: 12px 0 24px;
+}
+
+body[data-page="social"] .web-kommu-center[hidden],
+body[data-page="social"] #socialTimelineSurface[hidden],
+body[data-page="social"] .social-right-sidebar[hidden] {
+  display: none;
+}
+
+.content-surface-tabs {
+  margin: 24px 0 0;
+  border-color: var(--public-line);
+  background: var(--public-surface);
+}
+
+.content-surface-tabs button.is-active {
+  background: var(--public-orange);
+}
+
+body[data-page="clips"] .clip-surface-tabs {
+  display: flex;
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto 20px;
+}
+
+@media (max-width: 900px) {
+  html.public-site-redesign .home-simple-content {
+    width: calc(100% - 28px);
+  }
+
+  body[data-page="social"] .social-topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  body[data-page="social"] .social-topbar-title {
+    min-width: 0;
+  }
+
+  body[data-page="social"] .social-topbar-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  body[data-page="social"] .social-surface-tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 560px) {
+  body[data-page="social"] .social-topbar {
+    padding: 11px 12px;
+  }
+
+  body[data-page="social"] .social-topbar-title strong {
+    font-size: 1rem;
+  }
+
+  body[data-page="social"] .social-topbar-title span {
+    font-size: 0.72rem;
+  }
+
+  .social-surface-tabs button,
+  .content-surface-tabs button {
+    min-height: 30px;
+    padding: 5px 10px;
+  }
+
+  body[data-page="clips"] .clip-surface-tabs {
+    width: calc(100% - 24px);
+    margin-bottom: 12px;
+  }
+}
+
 .game-library-brand { width: min(820px,100%); margin: 0 auto 24px; }
 .game-library-brand img { display: block; width: 100%; max-height: 210px; object-fit: contain; }
 .web-game-banner-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
