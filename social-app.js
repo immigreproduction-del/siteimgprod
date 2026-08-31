@@ -2287,8 +2287,11 @@
     state.pullDistance = distance;
     const indicator = $("#appPullRefresh");
     if (!indicator) return;
+    const ready = distance >= 64;
     indicator.style.setProperty("--pull-distance", distance + "px");
-    indicator.classList.toggle("is-ready", distance >= 64);
+    indicator.classList.toggle("is-ready", ready);
+    const label = $("#appPullRefreshLabel");
+    if (label && !state.pullRefreshing) label.textContent = ready ? "Relâche pour actualiser" : "Tire pour actualiser";
   }
 
   async function triggerPullRefresh() {
@@ -2296,6 +2299,8 @@
     state.pullRefreshing = true;
     const indicator = $("#appPullRefresh");
     indicator?.classList.add("is-refreshing");
+    const label = $("#appPullRefreshLabel");
+    if (label) label.textContent = "Actualisation...";
     setPullDistance(76);
     try {
       await refreshAll();
@@ -2448,7 +2453,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=81", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=82", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2476,7 +2481,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=81", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=82", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2779,6 +2784,7 @@
     setupIosExperience();
     setupAndroidExperience();
     bindEvents();
+    bindPullToRefresh();
     loadEmoteCatalogs();
     setView("home", { loadProfile: false });
     updateSettingsUi();

@@ -22,7 +22,7 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=49" />
+    <link rel="stylesheet" href="/social-app.css?v=50" />
     <link rel="stylesheet" href="/social-hub.css?v=41" />
     <link rel="stylesheet" href="/social-v2.css?v=17" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
@@ -275,6 +275,7 @@
         </section>
 
         <section class="app-view" id="appFeedView" data-app-screen="feed">
+          <div class="app-pull-refresh" id="appPullRefresh" role="status" aria-live="polite" aria-atomic="true"><span aria-hidden="true">↻</span><small id="appPullRefreshLabel">Tire pour actualiser</small></div>
           <div class="app-view-heading">
             <div><p class="app-kicker">Fil public</p><h1>Pour toi</h1></div>
             <div class="app-feed-heading-actions"><button class="app-icon-button" type="button" id="appSearchToggle" aria-label="Rechercher" title="Rechercher">⌕</button><button class="app-notification-beacon" type="button" id="appNotificationBeacon" data-app-view="notifications" aria-label="Ouvrir les notifications" title="Notifications" hidden><span class="app-nav-bell" aria-hidden="true">🔔</span><b id="appNotificationBeaconCount" hidden>0</b></button><button class="app-feed-compose" type="button" id="appComposeButton">Publier</button></div>
@@ -808,7 +809,7 @@
     <script src="/assets/passport/qrcode-browser.js?v=1" defer></script>
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/social-v2.js?v=20" defer></script>
-    <script src="/social-app.js?v=74" defer></script>
+    <script src="/social-app.js?v=75" defer></script>
     <script src="/social-hub.js?v=53" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
