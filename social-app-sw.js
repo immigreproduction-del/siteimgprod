@@ -1,7 +1,7 @@
-const CACHE_NAME = "immigre-social-shell-v121";
+const CACHE_NAME = "immigre-social-shell-v122";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
-const IMAGE_CACHE_NAME = "immigre-social-images-v3";
+const IMAGE_CACHE_NAME = "immigre-social-images-v4";
 const IMAGE_CACHE_PREFIX = "immigre-social-images-";
 const MAX_IMAGE_ENTRIES = 160;
 const APP_SHELL = [
@@ -102,6 +102,17 @@ function isImageRequest(request, url) {
   return request.destination === "image" || /\.(?:avif|gif|jpe?g|png|svg|webp)(?:$|\?)/i.test(url.pathname);
 }
 
+function isCacheableImageRequest(request, url) {
+  if (!isImageRequest(request, url)) return false;
+  return url.origin === self.location.origin || [
+    "res.cloudinary.com",
+    "i1.sndcdn.com",
+    "static-cdn.jtvnw.net",
+    "cdn.7tv.app",
+    "cdn.betterttv.net",
+  ].includes(url.hostname);
+}
+
 async function trimImageCache(cache) {
   const keys = await cache.keys();
   await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_IMAGE_ENTRIES)).map((key) => cache.delete(key)));
@@ -163,7 +174,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || request.headers.has("range")) return;
 
-  if (isImageRequest(request, url) && url.origin === self.location.origin) {
+  if (isCacheableImageRequest(request, url)) {
     event.respondWith(cacheFirstImage(request, event));
     return;
   }
@@ -181,7 +192,10 @@ self.addEventListener("fetch", (event) => {
       }
       return response;
     } catch {
-      return (await caches.match(request)) || (await caches.match("/social-app/")) || Response.error();
+      return (await caches.match(request))
+        || (await caches.match(url.pathname))
+        || (await caches.match("/social-app/"))
+        || Response.error();
     }
   })());
 });

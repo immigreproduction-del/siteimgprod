@@ -417,14 +417,19 @@
     return data;
   }
 
-  function showToast(message, tone = "") {
+  function showToast(message, tone = "", duration = 3400) {
     const toast = $("#appToast");
     toast.textContent = message;
     toast.dataset.tone = tone;
     toast.hidden = false;
     clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => { toast.hidden = true; }, 3400);
+    showToast.timer = setTimeout(() => { toast.hidden = true; }, Math.max(1200, Number(duration) || 3400));
   }
+
+  window.addEventListener("immigre:toast", (event) => {
+    const detail = event.detail || {};
+    if (detail.message) showToast(detail.message, detail.tone || "", detail.duration);
+  });
 
   function playNotificationSound() {
     if (!state.notificationSound) return;
@@ -2442,7 +2447,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=79", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=80", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2470,7 +2475,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=79", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=80", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 

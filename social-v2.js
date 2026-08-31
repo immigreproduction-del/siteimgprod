@@ -3,8 +3,10 @@
 
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewV2");
-  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportBlob: null, passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, signatureLocked: false, passportShareBusy: false, heroTimer: null };
+  const state = { enabled: true, user: null, recap: {}, request: null, lastPreviewRequestAt: 0, sessionRequest: null, passportSignature: "", passportBlob: null, passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, signatureLocked: false, passportShareBusy: false, heroTimer: null };
   const identityCacheKey = "immigre-v2-identity";
+  const previewRefreshCooldown = 1_200;
+  const passportSaveToastDuration = 5_500;
   const homeBanners = {
     morning: "/assets/app-preview/home-morning.webp?v=2",
     afternoon: "/assets/app-preview/home-afternoon.webp?v=2",
@@ -364,6 +366,15 @@
     document.body?.classList.remove("passport-save-sheet-open");
   }
 
+  function announcePassportSave(message) {
+    setPassportShareState(message, false);
+    setText("#hubPassportGeneratedStatus", message.replace(/\.$/, ""));
+    window.dispatchEvent(new CustomEvent("immigre:toast", {
+      detail: { message, duration: passportSaveToastDuration },
+    }));
+    window.setTimeout(closePassportSaveSheet, 900);
+  }
+
   function openPassportSaveSheet() {
     if (!state.passportBlob) return;
     const sheet = $("#hubPassportSaveSheet");
@@ -422,9 +433,7 @@
       try {
         const data = await blobToBase64(png);
         await nativeFiles.savePdf({ filename, data });
-        setText("#hubPassportGeneratedStatus", "Passeport PDF enregistré dans Téléchargements/Immigré App");
-        setPassportShareState("Passeport PDF enregistré dans Téléchargements/Immigré App.", false);
-        window.setTimeout(closePassportSaveSheet, 850);
+        announcePassportSave("Passeport PDF enregistré dans Téléchargements/Immigré App.");
         return;
       } catch {
         showPassportSaveFallback("Le PDF n'a pas pu être généré. Réessaie dans un instant.");
@@ -442,9 +451,7 @@
         const data = await blobToBase64(png);
         await nativeFiles.savePng({ filename, data, destination });
         const location = destination === "gallery" ? "Galerie/Pictures/Immigré App" : "Téléchargements/Immigré App";
-        setText("#hubPassportGeneratedStatus", `Passeport enregistré dans ${location}`);
-        setPassportShareState(`Passeport enregistré dans ${location}.`, false);
-        window.setTimeout(closePassportSaveSheet, 850);
+        announcePassportSave(`Passeport enregistré dans ${location}.`);
         return;
       } catch {
         showPassportSaveFallback("Android n'a pas pu enregistrer le fichier. Essaie la fenêtre de partage ci-dessous.");
@@ -460,9 +467,7 @@
           title: "Passeport Immigré",
           text: destination === "gallery" ? "Choisis Galerie ou Photos pour enregistrer ton passeport." : "Choisis Fichiers pour enregistrer ton passeport.",
         });
-        setText("#hubPassportGeneratedStatus", "Passeport envoyé à Android");
-        setPassportShareState("Passeport envoyé à l'application choisie.", false);
-        window.setTimeout(closePassportSaveSheet, 650);
+        announcePassportSave("Passeport envoyé à l'application choisie.");
         return;
       } catch (error) {
         if (error?.name === "AbortError") {
@@ -532,8 +537,11 @@
     renderPassport();
   }
 
-  async function loadPreviewData() {
+  async function loadPreviewData({ force = false } = {}) {
     if (!state.enabled || state.request) return state.request;
+    const now = Date.now();
+    if (!force && now - state.lastPreviewRequestAt < previewRefreshCooldown) return Promise.resolve();
+    state.lastPreviewRequestAt = now;
     state.request = fetch(`/api/community?view=recent-activity&preview=${Date.now()}`, { credentials: "same-origin", cache: "no-store" })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Aperçu indisponible")))
       .then((data) => { state.recap = data.personalRecap || {}; render(); })
@@ -575,18 +583,18 @@
   }
 
   async function loadSession() {
+    if (state.sessionRequest) return state.sessionRequest;
     if (localPreview) {
       const previewUsername = new URLSearchParams(location.search).get("previewUser") || "Luigi";
       applyPreview({ id: `preview-${previewUsername.toLowerCase()}`, username: previewUsername, displayName: previewUsername, createdAt: "2025-01-15T12:00:00.000Z", appV2Preview: true, avatarUrl: "/assets/logos/immigre-production-logo.png", kafpoints: { lifetime: 18240, level: 6, name: "Kafconfirmé", progress: 78, next: { min: 20000, name: "Kafexpert" } } });
       return;
     }
-    try {
-      const response = await fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store" });
-      const data = response.ok ? await response.json() : {};
-      applyPreview(data.user || null);
-    } catch {
-      if (!state.user) applyPreview(null, { persistIdentity: false });
-    }
+    state.sessionRequest = fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store" })
+      .then((response) => response.ok ? response.json() : {})
+      .then((data) => applyPreview(data.user || null))
+      .catch(() => { if (!state.user) applyPreview(null, { persistIdentity: false }); })
+      .finally(() => { state.sessionRequest = null; });
+    return state.sessionRequest;
   }
 
   function signatureContext() {
@@ -697,7 +705,7 @@
     bindSignaturePad();
     window.addEventListener("immigre:authchange", (event) => applyPreview(event.detail?.user || null));
     window.addEventListener("immigre:activity-refresh", () => { if (state.enabled) loadPreviewData(); });
-    window.addEventListener("immigre:kafpoints-refresh", () => { if (state.enabled) loadSession().then(loadPreviewData); });
+    window.addEventListener("immigre:kafpoints-refresh", () => { if (state.enabled) loadSession().then(() => loadPreviewData({ force: true })); });
     window.addEventListener("immigre:viewchange", (event) => { if (state.enabled && ["home", "passport", "missions", "games"].includes(event.detail?.view)) loadPreviewData(); });
     $("#hubV2Refresh")?.addEventListener("click", loadPreviewData);
     $("#hubV2GameDaily")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("immigre:play-daily-kafmusic")));
