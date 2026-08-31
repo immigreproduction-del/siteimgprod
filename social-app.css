@@ -3077,6 +3077,35 @@ button {
   touch-action: manipulation;
 }
 
+/* Keep the Android WebView header aligned with the compact iOS layout. */
+html.app-android .app-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+html.app-android .app-brand,
+html.app-android .app-brand span {
+  min-width: 0;
+  overflow: hidden;
+}
+
+html.app-android .app-header-actions {
+  min-width: max-content;
+  margin-left: 0;
+}
+
+html.app-android .app-header-actions .kafpoints-balance {
+  width: auto;
+  max-width: none;
+  flex: 0 0 auto;
+}
+
+html.app-android .kafpoints-balance strong {
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .app-loading {
   position: relative;
   min-height: 220px;

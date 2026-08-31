@@ -149,9 +149,15 @@
     const allItems = missionItems(true);
     const homeCompleted = homeItems.filter((item) => item.done).length;
     const homeMissions = $("#hubV2Missions");
+    const homeCompleteMessage = $("#hubV2MissionsComplete");
     const allMissionsButton = $(".hub-preview-all-missions");
-    if (homeMissions) homeMissions.classList.toggle("is-complete", homeCompleted === homeItems.length);
-    if (homeMissions) homeMissions.innerHTML = missionMarkup(homeItems, "hub-preview-mission");
+    const allHomeMissionsDone = homeCompleted === homeItems.length;
+    if (homeMissions) {
+      homeMissions.classList.toggle("is-complete", allHomeMissionsDone);
+      homeMissions.hidden = allHomeMissionsDone;
+    }
+    if (homeCompleteMessage) homeCompleteMessage.hidden = !allHomeMissionsDone;
+    if (homeMissions && !allHomeMissionsDone) homeMissions.innerHTML = missionMarkup(homeItems, "hub-preview-mission");
     if (allMissionsButton) allMissionsButton.hidden = true;
     setHtml("#hubAllMissions", missionMarkup(allItems, "hub-all-mission"));
     setText("#hubV2MissionScore", `${homeCompleted} / ${homeItems.length}`);
@@ -341,6 +347,22 @@
     const png = state.passportBlob;
     if (!png || !state.user) return;
     const filename = passportFilename();
+    const isAndroidNative = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
+    const nativeFiles = window.Capacitor?.Plugins?.ImmigreFiles;
+    if (isAndroidNative && nativeFiles?.savePng) {
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+          reader.onerror = () => reject(reader.error || new Error("Lecture du PNG impossible"));
+          reader.readAsDataURL(png);
+        });
+        await nativeFiles.savePng({ filename, data: dataUrl });
+        setText("#hubPassportGeneratedStatus", "Passeport enregistré dans tes téléchargements");
+        return;
+      } catch {}
+    }
+
     const file = typeof File === "function" ? new File([png], filename, { type: "image/png" }) : null;
     const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent || "");
     const canShareFile = Boolean(isMobile && file && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })));

@@ -10,6 +10,7 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 import fr.immigreproduction.app.audio.ImmigreAudioPlugin;
+import fr.immigreproduction.app.files.ImmigreFilesPlugin;
 import fr.immigreproduction.app.notifications.ImmigreNotificationsPlugin;
 import fr.immigreproduction.app.update.ImmigreUpdatePlugin;
 
@@ -17,6 +18,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ImmigreAudioPlugin.class);
+        registerPlugin(ImmigreFilesPlugin.class);
         registerPlugin(ImmigreNotificationsPlugin.class);
         registerPlugin(ImmigreUpdatePlugin.class);
         super.onCreate(savedInstanceState);
