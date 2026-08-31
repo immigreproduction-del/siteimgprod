@@ -3091,19 +3091,27 @@ html.app-android .app-brand span {
 }
 
 html.app-android .app-header-actions {
-  min-width: max-content;
+  flex: 0 0 126px;
+  width: 126px;
+  min-width: 126px;
   margin-left: 0;
 }
 
 html.app-android .app-header-actions .kafpoints-balance {
-  width: auto;
-  max-width: none;
+  display: flex;
+  width: 126px;
+  min-width: 126px;
+  max-width: 126px;
   flex: 0 0 auto;
 }
 
+html.app-android .kafpoints-balance > span { min-width: 0; }
 html.app-android .kafpoints-balance strong {
+  display: block;
+  min-width: max-content;
   overflow: visible;
   text-overflow: clip;
+  white-space: nowrap;
 }
 
 .app-loading {

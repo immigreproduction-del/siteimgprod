@@ -343,6 +343,74 @@
     return `passeport-immigre-${state.passportSeries}-${username}.png`;
   }
 
+  function isAndroidDevice() {
+    return Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android")
+      || /android/i.test(navigator.userAgent || "");
+  }
+
+  function canSharePassportFile(file) {
+    try {
+      return Boolean(file && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })));
+    } catch { return false; }
+  }
+
+  function closePassportSaveSheet() {
+    const sheet = $("#hubPassportSaveSheet");
+    if (!sheet) return;
+    sheet.hidden = true;
+    document.body?.classList.remove("passport-save-sheet-open");
+  }
+
+  function openPassportSaveSheet() {
+    if (!state.passportBlob) return;
+    const sheet = $("#hubPassportSaveSheet");
+    if (!sheet) return void downloadGeneratedPassport();
+    sheet.hidden = false;
+    document.body?.classList.add("passport-save-sheet-open");
+    sheet.querySelector("[data-passport-share-target]")?.focus();
+  }
+
+  async function sharePassportToDestination(destination) {
+    const png = state.passportBlob;
+    if (!png || !state.user) return;
+    const filename = passportFilename();
+    closePassportSaveSheet();
+    const nativeFiles = window.Capacitor?.Plugins?.ImmigreFiles;
+    const isAndroidNative = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
+
+    if (destination === "files" && isAndroidNative && nativeFiles?.savePng) {
+      try {
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+          reader.onerror = () => reject(reader.error || new Error("Lecture du PNG impossible"));
+          reader.readAsDataURL(png);
+        });
+        await nativeFiles.savePng({ filename, data });
+        setText("#hubPassportGeneratedStatus", "Passeport enregistré dans tes fichiers");
+        return;
+      } catch {}
+    }
+
+    const file = typeof File === "function" ? new File([png], filename, { type: "image/png" }) : null;
+    if (canSharePassportFile(file)) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: "Passeport Immigré",
+          text: destination === "gallery" ? "Choisis Galerie ou Photos pour enregistrer ton passeport." : "Choisis Fichiers pour enregistrer ton passeport.",
+        });
+        setText("#hubPassportGeneratedStatus", "Passeport prêt à être enregistré");
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+      }
+    }
+
+    openPassportLightbox();
+    setText("#hubPassportGeneratedStatus", "Maintiens l'image pour l'enregistrer sur ton téléphone");
+  }
+
   async function downloadGeneratedPassport() {
     const png = state.passportBlob;
     if (!png || !state.user) return;
@@ -365,7 +433,7 @@
 
     const file = typeof File === "function" ? new File([png], filename, { type: "image/png" }) : null;
     const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent || "");
-    const canShareFile = Boolean(isMobile && file && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })));
+    const canShareFile = Boolean(isMobile && canSharePassportFile(file));
 
     if (canShareFile) {
       try {
@@ -555,7 +623,10 @@
     window.addEventListener("immigre:viewchange", (event) => { if (state.enabled && ["home", "passport", "missions", "games"].includes(event.detail?.view)) loadPreviewData(); });
     $("#hubV2Refresh")?.addEventListener("click", loadPreviewData);
     $("#hubV2GameDaily")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("immigre:play-daily-kafmusic")));
-    $("#hubPassportDownload")?.addEventListener("click", () => { void downloadGeneratedPassport(); });
+    $("#hubPassportDownload")?.addEventListener("click", () => {
+      if (isAndroidDevice()) openPassportSaveSheet();
+      else void downloadGeneratedPassport();
+    });
     $("#hubPassportSeriesList")?.addEventListener("click", (event) => {
       const option = event.target.closest("[data-passport-series]");
       if (option) selectPassportSeries(option.dataset.passportSeries);
@@ -563,6 +634,11 @@
     $("#hubPassportPreview")?.addEventListener("click", openPassportLightbox);
     $("#hubPassportLightbox")?.addEventListener("click", (event) => {
       if (event.target.closest("[data-passport-lightbox-close]")) closePassportLightbox();
+    });
+    $("#hubPassportSaveSheet")?.addEventListener("click", (event) => {
+      if (event.target.closest("[data-passport-save-close]")) closePassportSaveSheet();
+      const target = event.target.closest("[data-passport-share-target]")?.dataset.passportShareTarget;
+      if (target) void sharePassportToDestination(target);
     });
     $("#hubPassportLightboxDownload")?.addEventListener("click", () => $("#hubPassportDownload")?.click());
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") closePassportLightbox(); });
