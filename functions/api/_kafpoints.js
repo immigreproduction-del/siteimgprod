@@ -1,6 +1,6 @@
 let schemaPromise = null;
 
-const DAILY_MISSIONS = [
+export const DAILY_MISSIONS = [
   { action: "daily-app-open", label: "Lancer Immigré App", goal: 1, points: 10 },
   { action: "daily-vote", label: "Participer au vote du jour", goal: 1, points: 5 },
   { action: "daily-kafmusic", label: "Écouter la Kafmusique du jour", goal: 1, points: 20 },

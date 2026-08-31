@@ -22,7 +22,7 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=48" />
+    <link rel="stylesheet" href="/social-app.css?v=49" />
     <link rel="stylesheet" href="/social-hub.css?v=41" />
     <link rel="stylesheet" href="/social-v2.css?v=17" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
@@ -63,7 +63,7 @@
               <div class="hub-preview-welcome"><small id="hubV2Date">AUJOURD'HUI</small><h1 id="hubV2Greeting">Bonjour</h1><p class="hub-preview-time-note" id="hubV2TimeNote">Bon matin.</p><p id="hubV2Level">Ton univers est prêt.</p><button type="button" data-app-view="passport"><strong id="hubV2Kafpoints">0 KP</strong><span>Voir mon passeport</span><i aria-hidden="true">›</i></button></div>
             </header>
             <section class="hub-preview-program" aria-labelledby="hubV2TodayTitle">
-              <header><div><small>TON PROGRAMME</small><h2 id="hubV2TodayTitle">Voici tes missions du jour</h2></div><span id="hubV2MissionScore">0 / 4</span></header>
+              <header><div><small>TON PROGRAMME</small><h2 id="hubV2TodayTitle">Voici tes missions du jour</h2></div><span id="hubV2MissionScore">0 / 5</span></header>
               <div class="hub-preview-missions" id="hubV2Missions"></div>
               <div class="hub-preview-missions-complete" id="hubV2MissionsComplete" hidden><i aria-hidden="true">✓</i><span><strong>Missions du jour terminées</strong><small>Tu as validé toutes tes missions du jour. Reviens demain !</small></span></div>
             </section>
@@ -218,7 +218,7 @@
 
         <section class="app-view hub-view hub-preview-missions-view" id="hubMissionsView" data-app-screen="missions">
           <header class="hub-preview-screen-heading"><div><small>PROGRESSION</small><h1>Toutes les missions</h1><p>Les objectifs du jour et ton activité de la semaine.</p></div><button type="button" data-app-view="home" aria-label="Retour à l'accueil">×</button></header>
-          <section class="hub-missions-board"><header><div><small>AUJOURD'HUI</small><h2>Missions quotidiennes</h2></div><strong id="hubAllMissionScore">0 / 4</strong></header><div id="hubAllMissions"></div></section>
+          <section class="hub-missions-board"><header><div><small>AUJOURD'HUI</small><h2>Missions quotidiennes</h2></div><strong id="hubAllMissionScore">0 / 5</strong></header><div id="hubAllMissions"></div></section>
           <section class="hub-missions-week"><header><small>CETTE SEMAINE</small><h2>Ton rythme</h2></header><div id="hubV2WeekGrid"></div></section>
         </section>
 
@@ -277,7 +277,7 @@
         <section class="app-view" id="appFeedView" data-app-screen="feed">
           <div class="app-view-heading">
             <div><p class="app-kicker">Fil public</p><h1>Pour toi</h1></div>
-            <div class="app-feed-heading-actions"><button class="app-icon-button" type="button" id="appSearchToggle" aria-label="Rechercher" title="Rechercher">⌕</button><button class="app-feed-compose" type="button" id="appComposeButton">Publier</button></div>
+            <div class="app-feed-heading-actions"><button class="app-icon-button" type="button" id="appSearchToggle" aria-label="Rechercher" title="Rechercher">⌕</button><button class="app-notification-beacon" type="button" id="appNotificationBeacon" data-app-view="notifications" aria-label="Ouvrir les notifications" title="Notifications" hidden><span class="app-nav-bell" aria-hidden="true">🔔</span><b id="appNotificationBeaconCount" hidden>0</b></button><button class="app-feed-compose" type="button" id="appComposeButton">Publier</button></div>
           </div>
           <div class="app-search" id="appSearch" hidden>
             <label><span class="sr-only">Rechercher dans le Social</span><input id="appSearchInput" type="search" placeholder="Rechercher dans le fil..." autocomplete="off" /></label>
@@ -530,8 +530,6 @@
         <button type="button" data-app-view="games"><span aria-hidden="true">◆</span><small>Jeux</small></button>
         <button type="button" data-app-view="profile"><span aria-hidden="true">👤</span><small>Profil</small></button>
       </nav>
-
-      <button class="app-notification-beacon" type="button" id="appNotificationBeacon" data-app-view="notifications" aria-label="Ouvrir les notifications" hidden><span class="app-nav-bell" aria-hidden="true">🔔</span><b id="appNotificationBeaconCount">0</b></button>
 
       <section class="hub-mini-player" id="hubMiniPlayer" hidden aria-label="Lecteur en cours">
         <button class="hub-mini-open" id="hubMiniOpen" type="button"><span class="hub-mini-art"><img id="hubMiniArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><i aria-hidden="true"><b></b><b></b><b></b></i></span><span><strong id="hubMiniTitle">Aucun titre</strong><small id="hubMiniAccount">Immigré Production</small></span></button>
@@ -809,8 +807,8 @@
     <script src="https://w.soundcloud.com/player/api.js"></script>
     <script src="/assets/passport/qrcode-browser.js?v=1" defer></script>
     <script src="/passport-client.js?v=6" defer></script>
-    <script src="/social-v2.js?v=19" defer></script>
-    <script src="/social-app.js?v=73" defer></script>
+    <script src="/social-v2.js?v=20" defer></script>
+    <script src="/social-app.js?v=74" defer></script>
     <script src="/social-hub.js?v=53" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>

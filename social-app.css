@@ -2028,6 +2028,35 @@ body.app-emote-picker-open { overflow: hidden; }
 .app-notification-beacon.is-ringing>span { animation: app-notification-ring 2.4s ease-in-out infinite; }
 .app-notification-beacon:active { transform: scale(.92); }
 
+.app-feed-heading-actions .app-notification-beacon {
+  position: relative;
+  z-index: auto;
+  left: auto;
+  bottom: auto;
+  width: 38px;
+  height: 38px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--app-muted);
+}
+
+.app-feed-heading-actions .app-notification-beacon:hover {
+  border-color: var(--app-line);
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.app-feed-heading-actions .app-notification-beacon > b {
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-width: 2px;
+  font-size: 0.55rem;
+}
+
 @keyframes app-notification-ring {
   0%,12%,24%,100% { transform: rotate(0); }
   4%,16% { transform: rotate(14deg); }

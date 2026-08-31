@@ -1887,11 +1887,12 @@
   function renderNotificationBeacon() {
     const beacon = $("#appNotificationBeacon"), count = $("#appNotificationBeaconCount");
     if (!beacon || !count) return;
-    const visible = Boolean(state.user && state.unreadCount && state.screen !== "notifications");
+    const visible = Boolean(state.user && state.screen === "feed");
     count.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
-    beacon.setAttribute("aria-label", visible ? `Ouvrir ${state.unreadCount} notification${state.unreadCount > 1 ? "s" : ""} non lue${state.unreadCount > 1 ? "s" : ""}` : "Ouvrir les notifications");
+    count.hidden = !state.unreadCount;
+    beacon.setAttribute("aria-label", state.unreadCount ? `Ouvrir ${state.unreadCount} notification${state.unreadCount > 1 ? "s" : ""} non lue${state.unreadCount > 1 ? "s" : ""}` : "Ouvrir les notifications");
     beacon.hidden = !visible;
-    beacon.classList.toggle("is-ringing", visible);
+    beacon.classList.toggle("is-ringing", Boolean(visible && state.unreadCount));
   }
 
   function notificationGroupLabel(value) {
@@ -2447,7 +2448,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=80", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=81", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2475,7 +2476,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=80", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=81", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 

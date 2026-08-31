@@ -117,19 +117,45 @@
     };
   }
 
-  function missionItems(includeVisit = false) {
-    const missions = state.recap.missions || { app: true, music: false, post: false, game: false };
-    const items = [
-      { key: "music", icon: "♫", title: "Kafmusique du jour", copy: "Écouter au moins la moitié", view: "music" },
-      { key: "post", icon: "+", title: "Partager avec la Kommu", copy: "Publier un tweet aujourd'hui", compose: true },
-      { key: "game", icon: "◆", title: "Relever un défi", copy: "Terminer une partie", view: "games" },
-    ];
-    if (includeVisit) items.unshift({ key: "app", icon: "✓", title: "Passer sur Immigré App", copy: "Ouvrir l'application aujourd'hui", view: "home" });
-    return items.map((item) => ({ ...item, done: Boolean(missions[item.key]) }));
+  const dailyMissionFallback = [
+    { action: "daily-app-open", label: "Lancer Immigré App", goal: 1, points: 10 },
+    { action: "daily-vote", label: "Participer au vote du jour", goal: 1, points: 5 },
+    { action: "daily-kafmusic", label: "Écouter la Kafmusique du jour", goal: 1, points: 20 },
+    { action: "social-post", label: "Publier sur le Social", goal: 1, points: 30 },
+    { action: "social-comment", label: "Commenter sur le Social", goal: 3, points: 5 },
+  ];
+
+  const dailyMissionPresentation = {
+    "daily-app-open": { icon: "⌂", view: "home" },
+    "daily-vote": { icon: "●", view: "home" },
+    "daily-kafmusic": { icon: "♫", view: "music" },
+    "social-post": { icon: "+", compose: true },
+    "social-comment": { icon: "◌", view: "feed" },
+  };
+
+  function missionItems() {
+    const missions = Array.isArray(state.recap.missions) && state.recap.missions.length
+      ? state.recap.missions
+      : dailyMissionFallback;
+    return missions.map((mission) => {
+      const presentation = dailyMissionPresentation[mission.action] || { icon: "◆" };
+      const goal = Math.max(1, Number(mission.goal) || 1);
+      const progress = Math.max(0, Math.min(goal, Number(mission.progress) || 0));
+      return {
+        ...presentation,
+        key: mission.action,
+        title: mission.label || "Mission du jour",
+        copy: goal > 1 ? `${progress} / ${goal} validés` : "À valider aujourd'hui",
+        done: mission.complete === true,
+      };
+    });
   }
 
   function missionMarkup(items, className) {
-    return items.map((item) => `<button class="${className}${item.done ? " is-done" : ""}" type="button"${item.compose ? " data-preview-compose" : ` data-app-view="${item.view}"`}><i aria-hidden="true">${item.done ? "✓" : item.icon}</i><span><strong>${escapeHtml(item.title)}</strong><small>${item.done ? "Mission terminée" : escapeHtml(item.copy)}</small></span><b aria-hidden="true">${item.done ? "FAIT" : "›"}</b></button>`).join("");
+    return items.map((item) => {
+      const action = item.compose ? " data-preview-compose" : item.view ? ` data-app-view="${item.view}"` : " disabled";
+      return `<button class="${className}${item.done ? " is-done" : ""}" type="button"${action}><i aria-hidden="true">${item.done ? "✓" : item.icon}</i><span><strong>${escapeHtml(item.title)}</strong><small>${item.done ? "Mission terminée" : escapeHtml(item.copy)}</small></span><b aria-hidden="true">${item.done ? "FAIT" : "›"}</b></button>`;
+    }).join("");
   }
 
   function renderIdentity() {
@@ -147,13 +173,13 @@
   }
 
   function renderMissions() {
-    const homeItems = missionItems(true);
-    const allItems = missionItems(true);
+    const homeItems = missionItems();
+    const allItems = missionItems();
     const homeCompleted = homeItems.filter((item) => item.done).length;
     const homeMissions = $("#hubV2Missions");
     const homeCompleteMessage = $("#hubV2MissionsComplete");
     const allMissionsButton = $(".hub-preview-all-missions");
-    const allHomeMissionsDone = homeCompleted === homeItems.length;
+    const allHomeMissionsDone = homeItems.length > 0 && homeCompleted === homeItems.length;
     if (homeMissions) {
       homeMissions.classList.toggle("is-complete", allHomeMissionsDone);
       homeMissions.hidden = allHomeMissionsDone;
@@ -546,7 +572,7 @@
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Aperçu indisponible")))
       .then((data) => { state.recap = data.personalRecap || {}; render(); })
       .catch(() => {
-        state.recap = localPreview ? { posts: 3, comments: 8, listens: 14, games: 4, bestKafmillion: 11, bestBlindtest: 8, missions: { app: true, music: false, post: true, game: false } } : {};
+        state.recap = localPreview ? { posts: 3, comments: 8, listens: 14, games: 4, bestKafmillion: 11, bestBlindtest: 8, missions: dailyMissionFallback.map((mission, index) => ({ ...mission, progress: index === 0 || index === 3 ? 1 : 0, complete: index === 0 || index === 3 })) } : {};
         render();
       })
       .finally(() => { state.request = null; });
