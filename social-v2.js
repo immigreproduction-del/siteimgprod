@@ -339,9 +339,9 @@
     }
   }
 
-  function passportFilename() {
+  function passportFilename(extension = "png") {
     const username = String(state.user?.username || "membre").replace(/[^a-z0-9_-]/gi, "-").toLowerCase();
-    return `passeport-immigre-${state.passportSeries}-${username}.png`;
+    return `passeport-immigre-${state.passportSeries}-${username}.${extension}`;
   }
 
   function isAndroidDevice() {
@@ -412,17 +412,38 @@
       setText("#hubPassportGeneratedStatus", "Maintiens l'image pour l'enregistrer sur ton téléphone");
       return;
     }
-    const filename = passportFilename();
+    const isPdf = destination === "pdf";
+    const filename = passportFilename(isPdf ? "pdf" : "png");
     const nativeFiles = window.Capacitor?.Plugins?.ImmigreFiles;
     const isAndroidNative = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
     setPassportShareState("Préparation du passeport...", true);
 
-    if (destination === "files" && isAndroidNative && nativeFiles?.savePng) {
+    if (isPdf && isAndroidNative && nativeFiles?.savePdf) {
       try {
         const data = await blobToBase64(png);
-        await nativeFiles.savePng({ filename, data });
-        setText("#hubPassportGeneratedStatus", "Passeport enregistré dans tes fichiers");
-        setPassportShareState("Passeport enregistré dans Téléchargements/Immigré App.", false);
+        await nativeFiles.savePdf({ filename, data });
+        setText("#hubPassportGeneratedStatus", "Passeport PDF enregistré dans Téléchargements/Immigré App");
+        setPassportShareState("Passeport PDF enregistré dans Téléchargements/Immigré App.", false);
+        window.setTimeout(closePassportSaveSheet, 850);
+        return;
+      } catch {
+        showPassportSaveFallback("Le PDF n'a pas pu être généré. Réessaie dans un instant.");
+        return;
+      }
+    }
+
+    if (isPdf) {
+      showPassportSaveFallback("Le PDF est disponible après la mise à jour Android 1.2.9.");
+      return;
+    }
+
+    if (isAndroidNative && nativeFiles?.savePng) {
+      try {
+        const data = await blobToBase64(png);
+        await nativeFiles.savePng({ filename, data, destination });
+        const location = destination === "gallery" ? "Galerie/Pictures/Immigré App" : "Téléchargements/Immigré App";
+        setText("#hubPassportGeneratedStatus", `Passeport enregistré dans ${location}`);
+        setPassportShareState(`Passeport enregistré dans ${location}.`, false);
         window.setTimeout(closePassportSaveSheet, 850);
         return;
       } catch {
@@ -468,7 +489,7 @@
           reader.onerror = () => reject(reader.error || new Error("Lecture du PNG impossible"));
           reader.readAsDataURL(png);
         });
-        await nativeFiles.savePng({ filename, data: dataUrl });
+        await nativeFiles.savePng({ filename, data: dataUrl, destination: "files" });
         setText("#hubPassportGeneratedStatus", "Passeport enregistré dans tes téléchargements");
         return;
       } catch {}
