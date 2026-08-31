@@ -3077,11 +3077,15 @@ button {
   touch-action: manipulation;
 }
 
-/* Keep the Android WebView header aligned with the compact iOS layout. */
+/* Android header: two stable blocks, with the full Kafpoints balance visible. */
 html.app-android .app-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  grid-template-columns: minmax(122px, 1fr) max-content;
+  column-gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  padding-right: max(14px, env(safe-area-inset-right));
+  padding-left: max(14px, env(safe-area-inset-left));
 }
 
 html.app-android .app-brand,
@@ -3091,24 +3095,26 @@ html.app-android .app-brand span {
 }
 
 html.app-android .app-header-actions {
-  flex: 0 0 126px;
-  width: 126px;
-  min-width: 126px;
+  justify-self: end;
+  width: auto;
+  min-width: 0;
   margin-left: 0;
 }
 
 html.app-android .app-header-actions .kafpoints-balance {
   display: flex;
-  width: 126px;
-  min-width: 126px;
-  max-width: 126px;
+  width: auto;
+  min-width: max-content;
+  max-width: none;
   flex: 0 0 auto;
+  overflow: visible;
 }
 
-html.app-android .kafpoints-balance > span { min-width: 0; }
+html.app-android .kafpoints-balance > span { width: auto; min-width: max-content; overflow: visible; }
 html.app-android .kafpoints-balance strong {
   display: block;
-  min-width: max-content;
+  width: max-content;
+  min-width: 0;
   overflow: visible;
   text-overflow: clip;
   white-space: nowrap;

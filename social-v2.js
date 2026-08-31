@@ -3,7 +3,7 @@
 
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewV2");
-  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportBlob: null, passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, heroTimer: null };
+  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportBlob: null, passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, signatureLocked: false, passportShareBusy: false, heroTimer: null };
   const identityCacheKey = "immigre-v2-identity";
   const homeBanners = {
     morning: "/assets/app-preview/home-morning.webp?v=2",
@@ -255,6 +255,7 @@
     try { state.passportSignatureDataUrl = localStorage.getItem(key) || ""; }
     catch { state.passportSignatureDataUrl = ""; }
     state.signatureHasStroke = Boolean(state.passportSignatureDataUrl);
+    setSignaturePadLocked(Boolean(state.passportSignatureDataUrl));
     drawSignatureOnPad(state.passportSignatureDataUrl);
     setText("#hubPassportSignatureStatus", state.passportSignatureDataUrl ? "Signature enregistrée" : "Signature requise");
     const save = $("#hubPassportSignatureSave");
@@ -345,6 +346,7 @@
 
   function isAndroidDevice() {
     return Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android")
+      || (/^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewAndroidUi"))
       || /android/i.test(navigator.userAgent || "");
   }
 
@@ -355,6 +357,7 @@
   }
 
   function closePassportSaveSheet() {
+    if (state.passportShareBusy) return;
     const sheet = $("#hubPassportSaveSheet");
     if (!sheet) return;
     sheet.hidden = true;
@@ -365,50 +368,90 @@
     if (!state.passportBlob) return;
     const sheet = $("#hubPassportSaveSheet");
     if (!sheet) return void downloadGeneratedPassport();
+    setPassportShareState("", false);
     sheet.hidden = false;
     document.body?.classList.add("passport-save-sheet-open");
     sheet.querySelector("[data-passport-share-target]")?.focus();
   }
 
+  function setPassportShareState(message = "", busy = false, isError = false) {
+    state.passportShareBusy = busy;
+    const sheet = $("#hubPassportSaveSheet");
+    if (!sheet) return;
+    sheet.classList.toggle("is-busy", busy);
+    const status = $("#hubPassportSaveStatus");
+    if (status) {
+      status.hidden = !message;
+      status.textContent = message;
+      status.classList.toggle("is-error", isError);
+    }
+    sheet.querySelectorAll("[data-passport-share-target]").forEach((button) => { button.disabled = busy; });
+    sheet.querySelectorAll("[data-passport-save-close]").forEach((button) => { button.disabled = busy; });
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+      reader.onerror = () => reject(reader.error || new Error("Lecture du PNG impossible"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function showPassportSaveFallback(message) {
+    setPassportShareState(message, false, true);
+    setText("#hubPassportGeneratedStatus", message);
+  }
+
   async function sharePassportToDestination(destination) {
     const png = state.passportBlob;
-    if (!png || !state.user) return;
+    if (!png || !state.user || state.passportShareBusy) return;
+    if (destination === "preview") {
+      closePassportSaveSheet();
+      openPassportLightbox();
+      setText("#hubPassportGeneratedStatus", "Maintiens l'image pour l'enregistrer sur ton téléphone");
+      return;
+    }
     const filename = passportFilename();
-    closePassportSaveSheet();
     const nativeFiles = window.Capacitor?.Plugins?.ImmigreFiles;
     const isAndroidNative = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
+    setPassportShareState("Préparation du passeport...", true);
 
     if (destination === "files" && isAndroidNative && nativeFiles?.savePng) {
       try {
-        const data = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
-          reader.onerror = () => reject(reader.error || new Error("Lecture du PNG impossible"));
-          reader.readAsDataURL(png);
-        });
+        const data = await blobToBase64(png);
         await nativeFiles.savePng({ filename, data });
         setText("#hubPassportGeneratedStatus", "Passeport enregistré dans tes fichiers");
+        setPassportShareState("Passeport enregistré dans Téléchargements/Immigré App.", false);
+        window.setTimeout(closePassportSaveSheet, 850);
         return;
-      } catch {}
+      } catch {
+        showPassportSaveFallback("Android n'a pas pu enregistrer le fichier. Essaie la fenêtre de partage ci-dessous.");
+      }
     }
 
     const file = typeof File === "function" ? new File([png], filename, { type: "image/png" }) : null;
     if (canSharePassportFile(file)) {
       try {
+        setPassportShareState("Ouverture du menu Android...", true);
         await navigator.share({
           files: [file],
           title: "Passeport Immigré",
           text: destination === "gallery" ? "Choisis Galerie ou Photos pour enregistrer ton passeport." : "Choisis Fichiers pour enregistrer ton passeport.",
         });
-        setText("#hubPassportGeneratedStatus", "Passeport prêt à être enregistré");
+        setText("#hubPassportGeneratedStatus", "Passeport envoyé à Android");
+        setPassportShareState("Passeport envoyé à l'application choisie.", false);
+        window.setTimeout(closePassportSaveSheet, 650);
         return;
       } catch (error) {
-        if (error?.name === "AbortError") return;
+        if (error?.name === "AbortError") {
+          showPassportSaveFallback("Enregistrement annulé. Tu peux réessayer ou ouvrir l'image en grand.");
+          return;
+        }
       }
     }
 
-    openPassportLightbox();
-    setText("#hubPassportGeneratedStatus", "Maintiens l'image pour l'enregistrer sur ton téléphone");
+    showPassportSaveFallback("Cette version Android ne permet pas le partage direct. Ouvre l'image en grand pour l'enregistrer, ou installe la prochaine APK.");
   }
 
   async function downloadGeneratedPassport() {
@@ -504,6 +547,7 @@
       state.passportSignatureUserKey = "";
       state.passportSeriesUserKey = "";
       state.passportSignatureDataUrl = "";
+      setSignaturePadLocked(false);
       drawSignatureOnPad();
       resetGeneratedPassport("Passeport en cours de création");
     }
@@ -548,7 +592,17 @@
     image.src = dataUrl;
   }
 
+  function setSignaturePadLocked(locked) {
+    state.signatureLocked = Boolean(locked);
+    const canvas = $("#hubPassportSignatureCanvas");
+    const wrapper = canvas?.closest(".hub-passport-signature-pad");
+    wrapper?.classList.toggle("is-locked", state.signatureLocked);
+    canvas?.setAttribute("aria-disabled", state.signatureLocked ? "true" : "false");
+    if (canvas) canvas.style.pointerEvents = state.signatureLocked ? "none" : "auto";
+  }
+
   function clearPassportSignature() {
+    setSignaturePadLocked(false);
     drawSignatureOnPad();
     state.signatureHasStroke = false;
     state.passportSignatureDataUrl = "";
@@ -572,7 +626,8 @@
       };
     };
     pad.canvas.addEventListener("pointerdown", (event) => {
-      if (!canUsePassport()) return;
+      if (!canUsePassport() || state.signatureLocked) return;
+      event.preventDefault();
       drawing = true;
       pad.canvas.setPointerCapture?.(event.pointerId);
       const current = point(event);
@@ -585,7 +640,8 @@
       setText("#hubPassportSignatureStatus", "Signature à valider");
     });
     pad.canvas.addEventListener("pointermove", (event) => {
-      if (!drawing) return;
+      if (!drawing || state.signatureLocked) return;
+      event.preventDefault();
       const current = point(event);
       pad.context.lineTo(current.x, current.y);
       pad.context.stroke();
@@ -603,6 +659,7 @@
       state.passportSignatureDataUrl = pad.canvas.toDataURL("image/png");
       try { localStorage.setItem(passportSignatureStorageKey(), state.passportSignatureDataUrl); } catch {}
       state.passportSignature = "";
+      setSignaturePadLocked(true);
       save.disabled = true;
       setText("#hubPassportSignatureStatus", "Signature enregistrée");
       void renderGeneratedPassport(state.user, state.user.kafpoints || {});

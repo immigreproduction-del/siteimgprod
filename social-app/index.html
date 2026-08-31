@@ -22,12 +22,12 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=47" />
+    <link rel="stylesheet" href="/social-app.css?v=48" />
     <link rel="stylesheet" href="/social-hub.css?v=41" />
-    <link rel="stylesheet" href="/social-v2.css?v=16" />
+    <link rel="stylesheet" href="/social-v2.css?v=17" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
-    <link rel="stylesheet" href="/kafpoints.css?v=7" />
+    <link rel="stylesheet" href="/kafpoints.css?v=8" />
   </head>
   <body class="app-v2-preview app-v2-boot">
     <div class="social-app" id="socialApp">
@@ -206,9 +206,11 @@
             <small>PASSEPORT PRÊT</small>
             <h2 id="hubPassportSaveTitle">Où veux-tu l'enregistrer ?</h2>
             <p>Choisis une destination. Android ouvrira sa fenêtre de partage avec ton passeport PNG.</p>
+            <p class="hub-passport-save-status" id="hubPassportSaveStatus" role="status" aria-live="polite" hidden></p>
             <div>
               <button type="button" data-passport-share-target="gallery"><i aria-hidden="true">▧</i><span><strong>Galerie photo</strong><small>Choisir Photos ou Galerie</small></span><b aria-hidden="true">›</b></button>
               <button type="button" data-passport-share-target="files"><i aria-hidden="true">▣</i><span><strong>Fichiers</strong><small>Enregistrer sur ton appareil</small></span><b aria-hidden="true">›</b></button>
+              <button type="button" data-passport-share-target="preview"><i aria-hidden="true">↗</i><span><strong>Ouvrir en grand</strong><small>Maintenir l'image pour l'enregistrer</small></span><b aria-hidden="true">›</b></button>
             </div>
           </div>
         </section>
@@ -808,7 +810,7 @@
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/social-app.js?v=72" defer></script>
     <script src="/social-hub.js?v=53" defer></script>
-    <script src="/social-v2.js?v=16" defer></script>
+    <script src="/social-v2.js?v=17" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>
