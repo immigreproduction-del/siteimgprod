@@ -14,6 +14,62 @@ body.app-v2-boot .app-bottom-nav {
   opacity: 0;
 }
 
+body.app-v2-boot #hubHomeView > :not(.app-v2-launch) {
+  visibility: hidden;
+}
+
+.app-v2-launch {
+  display: none;
+}
+
+body.app-v2-boot .app-v2-launch {
+  display: grid;
+  min-height: calc(100dvh - 76px);
+  place-content: center;
+  justify-items: center;
+  gap: 13px;
+  color: #fff;
+  text-align: center;
+}
+
+.app-v2-launch > img {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.36);
+}
+
+.app-v2-launch > strong {
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.app-v2-launch > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 12px;
+}
+
+.app-v2-launch > span i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--preview-orange);
+  animation: app-v2-launch-pulse 900ms ease-in-out infinite;
+}
+
+.app-v2-launch > span i:nth-child(2) { animation-delay: 120ms; }
+.app-v2-launch > span i:nth-child(3) { animation-delay: 240ms; }
+
+@keyframes app-v2-launch-pulse {
+  50% { opacity: 0.28; transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-v2-launch > span i { animation: none; }
+}
+
 .hub-v2-dashboard[hidden],
 body:not(.app-v2-preview) :is(.hub-preview-passport, .hub-preview-missions-view, .hub-v2-games) {
   display: none !important;
@@ -52,7 +108,7 @@ body.app-v2-preview .hub-community-suite-grid [data-kqm-entry] {
   display: none !important;
 }
 
-body.app-v2-preview #hubHomeView > :is(#hubLiveTeaser, #hubLiveNowTeaser, #hubIdeaTeaser, #hubHomeGrid, .hub-community-suite),
+body.app-v2-preview #hubHomeView > :is(#hubLiveTeaser, #hubLiveNowTeaser, #hubHomeGrid, .hub-community-suite),
 body.app-v2-preview #hubCustomizeHome {
   display: none !important;
 }

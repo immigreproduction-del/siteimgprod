@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=45" />
     <link rel="stylesheet" href="/social-hub.css?v=41" />
-    <link rel="stylesheet" href="/social-v2.css?v=14" />
+    <link rel="stylesheet" href="/social-v2.css?v=15" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=6" />
@@ -48,7 +48,12 @@
         </nav>
 
         <section class="app-view is-active hub-view" id="hubHomeView" data-app-screen="home">
-          <section class="hub-v2-dashboard" id="hubV2Dashboard" aria-labelledby="hubV2Greeting">
+          <section class="app-v2-launch" id="appV2Launch" aria-live="polite" aria-label="Chargement d’Immigré App">
+            <img src="/assets/app-icons/social-192.png" alt="" />
+            <strong>Immigré App</strong>
+            <span aria-hidden="true"><i></i><i></i><i></i></span>
+          </section>
+          <section class="hub-v2-dashboard" id="hubV2Dashboard" aria-labelledby="hubV2Greeting" hidden>
             <header class="hub-preview-hero">
               <picture class="hub-preview-hero-media">
                 <img id="hubV2HeroImage" src="/assets/app-preview/home-night.webp?v=2" alt="" />
@@ -85,13 +90,13 @@
             <span><small>ÇA SE PASSE MAINTENANT</small><strong id="hubLiveNowStatus">Les dernières activités de la kommu</strong></span>
             <b aria-hidden="true">Voir <em>›</em></b>
           </button>
+          <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><div class="hub-home-heading-actions"><button type="button" id="hubCustomizeHome">Personnaliser</button><button type="button" data-app-view="music">Tout voir</button></div></div>
+          <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>
           <button class="hub-live-teaser hub-idea-teaser" id="hubIdeaTeaser" type="button" data-app-view="ideas">
             <span class="hub-idea-teaser-icon"><img src="/assets/icons/kafidees.gif" alt="" /></span>
             <span><small>BOÎTE À KAFIDÉES</small><strong>Une idée à proposer ou à soutenir ?</strong></span>
             <b><span id="hubIdeaTeaserCount">—</span> idées <em aria-hidden="true">›</em></b>
           </button>
-          <div class="hub-section-heading"><div><small>À LA UNE</small><h2>Dernière sortie</h2></div><div class="hub-home-heading-actions"><button type="button" id="hubCustomizeHome">Personnaliser</button><button type="button" data-app-view="music">Tout voir</button></div></div>
-          <button class="hub-featured-track" id="hubFeaturedTrack" type="button"><img id="hubFeaturedArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /><span><small id="hubFeaturedAccount">Immigré Production</small><strong id="hubFeaturedTitle">Chargement...</strong><em id="hubFeaturedDate">—</em></span><b>▶</b></button>
           <div class="hub-home-grid" id="hubHomeGrid"></div>
           <section class="hub-community-suite" aria-labelledby="hubCommunitySuiteTitle">
             <div class="hub-section-heading"><div><small>LA KOMMU</small><h2 id="hubCommunitySuiteTitle">À plusieurs, c'est mieux</h2></div></div>
@@ -495,7 +500,7 @@
           <section class="app-settings-panel" data-settings-panel="about" hidden>
             <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>À propos</h2></div></header>
             <section class="app-settings-card hub-preview-about-card" aria-labelledby="hubPreviewAboutTitle"><div><p class="app-kicker">Immigré App</p><h2 id="hubPreviewAboutTitle">Tout l’univers. Une seule app.</h2><p>Musique, Social, jeux, Kafpoints et vie de la Kommu sont réunis au même endroit.</p></div></section>
-            <section class="app-settings-card app-settings-version-card" aria-labelledby="appVersionTitle"><header class="app-version-header"><img src="/assets/app-icons/social-192.png" alt="" /><div><p class="app-kicker">Immigré App</p><h2 id="appVersionTitle">Version de l’app</h2><small id="appVersionPlatform">Application</small></div><strong id="appCurrentVersion">1.2.8 Kaflégende Edition · Beta</strong></header><div class="app-settings-about-actions"><button class="app-text-button" type="button" id="appInstall" hidden>Installer l’application</button><button class="app-text-button" type="button" data-app-view="contact">Kontact</button></div></section>
+            <section class="app-settings-card app-settings-version-card" aria-labelledby="appVersionTitle"><header class="app-version-header"><img src="/assets/app-icons/social-192.png" alt="" /><div><p class="app-kicker">Immigré App</p><h2 id="appVersionTitle">Version de l’app</h2><small id="appVersionPlatform">Application</small></div><strong id="appCurrentVersion">1.2.8 Kaflégende Edition · Beta</strong></header><div class="app-settings-about-actions"><button class="app-text-button" type="button" id="appInstall" hidden>Installer l’application</button><button class="app-text-button" type="button" data-app-view="contact">Kontact</button></div><details class="app-version-history" open><summary>Historique des mises à jour <small>Les évolutions récentes</small></summary><div class="app-version-timeline"><article class="is-current"><div><strong>1.2.8 · Kaflégende Edition</strong><time>Version actuelle</time></div><p>Niveaux Kafpoints, progression, expériences enrichies dans le Social et corrections de stabilité mobile.</p></article><article><div><strong>Social & Kafboutique</strong><time>Mise à jour récente</time></div><p>Bibliothèque d’emotes, cadres de profil visibles partout, meilleure publication des commentaires et correctifs d’affichage.</p></article><article><div><strong>Hub, jeux & passeports</strong><time>Mise à jour récente</time></div><p>Hub Kommunautaire, passeports personnalisés, Kafmusique du jour et jeux réunis dans une navigation plus claire.</p></article></div></details></section>
           </section>
         </section>
       </main>
@@ -788,7 +793,7 @@
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/social-app.js?v=72" defer></script>
     <script src="/social-hub.js?v=53" defer></script>
-    <script src="/social-v2.js?v=12" defer></script>
+    <script src="/social-v2.js?v=14" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=30" defer></script>

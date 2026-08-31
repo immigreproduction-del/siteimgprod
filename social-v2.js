@@ -3,7 +3,8 @@
 
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewV2");
-  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, heroTimer: null };
+  const state = { enabled: true, user: null, recap: {}, request: null, passportSignature: "", passportBlob: null, passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, heroTimer: null };
+  const identityCacheKey = "immigre-v2-identity";
   const homeBanners = {
     morning: "/assets/app-preview/home-morning.webp?v=2",
     afternoon: "/assets/app-preview/home-afternoon.webp?v=2",
@@ -22,6 +23,40 @@
     const element = $(selector);
     if (element) element.innerHTML = String(value ?? "");
   };
+
+  function readCachedIdentity() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(identityCacheKey) || "null");
+      return cached?.id && (cached.username || cached.displayName) ? cached : null;
+    } catch { return null; }
+  }
+
+  function saveCachedIdentity(user) {
+    try {
+      if (!user) {
+        localStorage.removeItem(identityCacheKey);
+        return;
+      }
+      const identity = {
+        id: user.id || "",
+        username: user.username || "",
+        displayName: user.displayName || "",
+        createdAt: user.createdAt || "",
+        avatarUrl: user.avatarUrl || "",
+        kafpoints: user.kafpoints || {},
+      };
+      localStorage.setItem(identityCacheKey, JSON.stringify(identity));
+    } catch {}
+  }
+
+  function revealDashboard() {
+    if (!document.body) return;
+    document.body.classList.add("app-v2-preview");
+    document.body.classList.remove("app-v2-boot");
+    $("#appV2Launch")?.setAttribute("hidden", "");
+    const dashboard = $("#hubV2Dashboard");
+    if (dashboard) dashboard.hidden = false;
+  }
 
   function greeting() {
     const hour = new Date().getHours();
@@ -132,6 +167,7 @@
   function resetGeneratedPassport(message = "Signe pour finaliser ton passeport") {
     state.passportRequestId += 1;
     state.passportSignature = "";
+    state.passportBlob = null;
     if (state.passportObjectUrl) URL.revokeObjectURL(state.passportObjectUrl);
     state.passportObjectUrl = "";
     const image = $("#hubPassportGeneratedImage");
@@ -285,6 +321,7 @@
       const png = await window.ImmigrePassport.generatePassport(payload);
       if (requestId !== state.passportRequestId) return;
       if (state.passportObjectUrl) URL.revokeObjectURL(state.passportObjectUrl);
+      state.passportBlob = png;
       state.passportObjectUrl = URL.createObjectURL(png);
       image.src = state.passportObjectUrl;
       preview.classList.add("is-ready");
@@ -292,6 +329,44 @@
     } catch {
       state.passportSignature = "";
       if (status) status.textContent = "Passeport indisponible · réessaie dans un instant";
+    }
+  }
+
+  function passportFilename() {
+    const username = String(state.user?.username || "membre").replace(/[^a-z0-9_-]/gi, "-").toLowerCase();
+    return `passeport-immigre-${state.passportSeries}-${username}.png`;
+  }
+
+  async function downloadGeneratedPassport() {
+    const png = state.passportBlob;
+    if (!png || !state.user) return;
+    const filename = passportFilename();
+    const file = typeof File === "function" ? new File([png], filename, { type: "image/png" }) : null;
+    const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent || "");
+    const canShareFile = Boolean(isMobile && file && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })));
+
+    if (canShareFile) {
+      try {
+        await navigator.share({ files: [file], title: "Passeport Immigré", text: "Mon passeport membre Immigré App" });
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+      }
+    }
+
+    const url = state.passportObjectUrl || URL.createObjectURL(png);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.rel = "noopener";
+    anchor.style.display = "none";
+    document.body.append(anchor);
+    try {
+      anchor.click();
+    } catch {
+      window.open(url, "_blank", "noopener");
+    } finally {
+      window.setTimeout(() => anchor.remove(), 0);
     }
   }
 
@@ -316,21 +391,22 @@
     return state.request;
   }
 
-  function applyPreview(user) {
+  function applyPreview(user, { persistIdentity = true } = {}) {
     state.user = user || null;
     state.enabled = true;
     if (!document.body) return;
-    document.body.classList.add("app-v2-preview");
-    document.body.classList.remove("app-v2-boot");
+    if (persistIdentity) saveCachedIdentity(state.user);
+    revealDashboard();
     document.body.dataset.appEdition = "classic-preview";
-    const dashboard = $("#hubV2Dashboard");
-    if (dashboard) dashboard.hidden = false;
     const version = $("#appHeaderVersion");
     if (version) version.textContent = "Nouvelle expérience";
     if (state.user) {
       renderIdentity();
       loadPreviewData();
     } else {
+      setText("#hubV2Greeting", "Bienvenue");
+      setText("#hubV2TimeNote", "Bienvenue dans Immigré App.");
+      setText("#hubV2Level", "Ton univers est prêt.");
       const privateContent = $("#hubPassportPrivateContent");
       const comingSoon = $("#hubPassportComingSoon");
       if (privateContent) privateContent.hidden = true;
@@ -353,7 +429,9 @@
       const response = await fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store" });
       const data = response.ok ? await response.json() : {};
       applyPreview(data.user || null);
-    } catch { applyPreview(null); }
+    } catch {
+      if (!state.user) applyPreview(null, { persistIdentity: false });
+    }
   }
 
   function signatureContext() {
@@ -442,7 +520,9 @@
   }
 
   function bind() {
-    renderTimeHero();
+    const cachedIdentity = readCachedIdentity();
+    if (cachedIdentity) applyPreview(cachedIdentity, { persistIdentity: false });
+    else renderTimeHero();
     void initializePassportSeries();
     state.heroTimer = window.setInterval(renderTimeHero, 60_000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderTimeHero(); });
@@ -453,13 +533,7 @@
     window.addEventListener("immigre:viewchange", (event) => { if (state.enabled && ["home", "passport", "missions", "games"].includes(event.detail?.view)) loadPreviewData(); });
     $("#hubV2Refresh")?.addEventListener("click", loadPreviewData);
     $("#hubV2GameDaily")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("immigre:play-daily-kafmusic")));
-    $("#hubPassportDownload")?.addEventListener("click", () => {
-      if (!state.passportObjectUrl || !state.user) return;
-      const anchor = document.createElement("a");
-      anchor.href = state.passportObjectUrl;
-      anchor.download = `passeport-immigre-${state.passportSeries}-${String(state.user.username || "membre").replace(/[^a-z0-9_-]/gi, "-").toLowerCase()}.png`;
-      anchor.click();
-    });
+    $("#hubPassportDownload")?.addEventListener("click", () => { void downloadGeneratedPassport(); });
     $("#hubPassportSeriesList")?.addEventListener("click", (event) => {
       const option = event.target.closest("[data-passport-series]");
       if (option) selectPassportSeries(option.dataset.passportSeries);
