@@ -250,7 +250,7 @@
   }
 
   function activityLabel(entry) {
-    if (entry.type === "listen") return `a écouté ${state.tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
+    if (entry.type === "listen") return `a écouté ${entry.trackTitle || entry.track_title || state.tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
     if (entry.type === "playlist") return `a créé la playlist ${entry.name || "sans nom"}`;
     if (entry.type === "blindtest") return `a atteint ${entry.best_score || 0}/10 au Kafblindtest`;
     if (entry.type === "kafmillion") return `a terminé une partie avec ${entry.correct_answers || 0} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
@@ -271,6 +271,17 @@
     const hours = Math.floor(minutes / 60);
     if (hours < 24) return `il y a ${hours} h`;
     return formatDate(value);
+  }
+  function cleanRecentActivity(entries) {
+    const seenListens = new Set();
+    return entries.filter((entry) => {
+      if (entry.type !== "listen") return true;
+      const title = String(entry.trackTitle || entry.track_title || entry.track_id || "").trim().toLocaleLowerCase("fr-FR");
+      const key = `${entry.userId || entry.user_id || ""}:${title}`;
+      if (seenListens.has(key)) return false;
+      seenListens.add(key);
+      return true;
+    });
   }
   function liveAvatarMarkup(item) {
     const base = item.avatarUrl
@@ -300,7 +311,8 @@
     const teaserCount = $("#hubLiveTeaserCount"), teaserStatus = $("#hubLiveTeaserStatus");
     if (teaserCount) teaserCount.textContent = String(state.onlineMembers.length);
     if (teaserStatus) teaserStatus.textContent = state.onlineMembers.length ? `${state.onlineMembers.length} membre${state.onlineMembers.length > 1 ? "s" : ""} actif${state.onlineMembers.length > 1 ? "s" : ""} maintenant` : "Voir qui est là maintenant";
-    const nowStatus = $("#hubLiveNowStatus"), latestActivity = state.recentActivity[0];
+    const cleanedActivity = cleanRecentActivity(state.recentActivity);
+    const nowStatus = $("#hubLiveNowStatus"), latestActivity = cleanedActivity[0];
     if (nowStatus) nowStatus.textContent = latestActivity ? `${latestActivity.displayName || latestActivity.username || "La kommu"} ${activityLabel(latestActivity)}` : "Les dernières activités de la kommu";
     const summary = state.activitySummary || {};
     const totalActivity = Number(summary.posts24h || 0) + Number(summary.comments24h || 0) + Number(summary.listens24h || 0);
@@ -330,7 +342,7 @@
     const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
     members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member, index) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}" style="--hub-entry-delay:${Math.min(index, 8) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
-    const filteredActivity = state.recentActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : state.activityFilter === "music" ? ["listen", "playlist"].includes(entry.type) : ["blindtest", "kafmillion"].includes(entry.type)));
+    const filteredActivity = cleanedActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : state.activityFilter === "music" ? ["listen", "playlist"].includes(entry.type) : ["blindtest", "kafmillion"].includes(entry.type)));
     list.innerHTML = filteredActivity.length ? filteredActivity.slice(0, 14).map((entry, index) => {
       const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
       const destination = postId ? `data-hub-open-post="${escapeHtml(postId)}"` : `data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : entry.type === "kafmillion" ? "kafmillion" : "feed"}"`;

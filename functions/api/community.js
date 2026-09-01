@@ -7,6 +7,7 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const PASSWORD_ITERATIONS = 100000;
 let userActivitySchemaReady = false;
 let socialEnhancementSchemaReady = false;
+let listeningEventSchemaReady = false;
 let pushSchemaReady = false;
 
 function json(data, status = 200, headers = {}) {
@@ -256,6 +257,25 @@ async function ensureUserActivitySchema(db) {
     }
   }
   userActivitySchemaReady = true;
+}
+
+async function ensureListeningEventSchema(db) {
+  if (listeningEventSchemaReady) return true;
+  try {
+    await db.prepare("ALTER TABLE community_listening_events ADD COLUMN track_title TEXT").run();
+  } catch (error) {
+    const message = String(error?.message || error);
+    if (/no such table/i.test(message)) return false;
+    if (!/duplicate column|already exists/i.test(message)) throw error;
+  }
+  try {
+    await db.prepare("CREATE INDEX IF NOT EXISTS community_listening_events_user_title_idx ON community_listening_events(user_id, track_title, played_at DESC)").run();
+  } catch (error) {
+    if (/no such table/i.test(String(error?.message || error))) return false;
+    throw error;
+  }
+  listeningEventSchemaReady = true;
+  return true;
 }
 
 async function touchUserSeen(db, userId) {
@@ -919,6 +939,7 @@ export async function onRequestGet({ request, env }) {
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
   await ensureSocialEnhancementSchema(env.IMMIGRE_DB);
+  await ensureListeningEventSchema(env.IMMIGRE_DB);
 
   const view = new URL(request.url).searchParams.get("view") || "playlists";
   const user = await currentUser(request, env);
@@ -1042,7 +1063,7 @@ export async function onRequestGet({ request, env }) {
         FROM community_post_comments c JOIN community_users u ON u.id=c.user_id ORDER BY c.created_at DESC LIMIT 12`),
       read(`SELECT p.id, p.name, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_playlists p JOIN community_users u ON u.id=p.owner_id ORDER BY p.created_at DESC LIMIT 6`),
-      read(`SELECT l.track_id, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+      read(`SELECT l.track_id, l.track_title AS trackTitle, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 OR u.id = ? ORDER BY l.played_at DESC LIMIT 16`, user?.id || ""),
       read(`SELECT s.best_score, s.updated_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_blindtest_scores s JOIN community_users u ON u.id=s.user_id ORDER BY s.updated_at DESC LIMIT 8`),
@@ -2070,15 +2091,16 @@ export async function onRequestPost({ request, env }) {
       return json({ error: "Titre invalide." }, 400);
     }
     try {
+      await ensureListeningEventSchema(db);
       const cutoff = new Date(Date.now() - 25000).toISOString();
       const recent = await db.prepare(
-        "SELECT id FROM community_listening_events WHERE user_id = ? AND track_id = ? AND played_at > ? ORDER BY played_at DESC LIMIT 1"
-      ).bind(user.id, trackId, cutoff).first();
+        "SELECT id FROM community_listening_events WHERE user_id = ? AND track_id = ? AND COALESCE(track_title, '') = ? AND played_at > ? ORDER BY played_at DESC LIMIT 1"
+      ).bind(user.id, trackId, trackTitle, cutoff).first();
       if (recent) {
         return json({ ok: true, deduplicated: true });
       }
-      await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, played_at) VALUES (?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), user.id, trackId, new Date().toISOString())
+      await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, track_title, played_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), user.id, trackId, trackTitle, new Date().toISOString())
         .run();
       const rewardDay = kafDay();
       const dayStart = kafDayStart();

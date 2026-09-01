@@ -89,6 +89,12 @@ export async function ensureKafpointsSchema(db) {
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_purchase_user_idx ON community_kafpoints_purchases(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_user_date_idx ON community_kafmillion_runs(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_rank_idx ON community_kafmillion_runs(correct_answers DESC, gain DESC)").run();
+    try {
+      await db.prepare("ALTER TABLE community_listening_events ADD COLUMN track_title TEXT").run();
+    } catch (error) {
+      const message = String(error?.message || error);
+      if (!/duplicate column|already exists|no such table/i.test(message)) throw error;
+    }
     await db.prepare(`INSERT OR IGNORE INTO community_kafpoints_inventory (user_id, item_id, item_type, equipped, acquired_at)
       SELECT legacy.user_id, 'frame-kafneon', 'frame',
         CASE WHEN legacy.equipped = 1 AND NOT EXISTS (SELECT 1 FROM community_kafpoints_inventory current_frame WHERE current_frame.user_id = legacy.user_id AND current_frame.item_type = 'frame' AND current_frame.equipped = 1) THEN 1 ELSE 0 END,
@@ -312,7 +318,7 @@ export async function dailyMissionsForUser(db, userId, value = new Date()) {
   const dayStart = kafDayStart(value);
   const [ledgerRows, uniqueListenRow, reactionRow, bookmarkRow, pollRow, blindtestRow, kafmillionRow] = await Promise.all([
     db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? GROUP BY action").bind(userId, dayStart).all(),
-    db.prepare("SELECT COUNT(DISTINCT track_id) AS count FROM community_listening_events WHERE user_id = ? AND played_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
+    db.prepare("SELECT COUNT(DISTINCT COALESCE(NULLIF(LOWER(TRIM(track_title)), ''), LOWER(TRIM(track_id)))) AS count FROM community_listening_events WHERE user_id = ? AND played_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
     db.prepare("SELECT COUNT(*) AS count FROM community_post_reactions WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
     db.prepare("SELECT COUNT(*) AS count FROM community_post_bookmarks WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
     db.prepare("SELECT COUNT(*) AS count FROM community_poll_votes WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
@@ -385,7 +391,7 @@ async function weeklyProgress(db, userId) {
   const [rows, blind, listens] = await Promise.all([
     db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? GROUP BY action").bind(userId, weekStart).all(),
     db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'blindtest-score' AND points >= 7 AND created_at >= ?").bind(userId, weekStart).first(),
-    db.prepare("SELECT COUNT(DISTINCT track_id) AS count FROM community_listening_events WHERE user_id = ? AND played_at >= ?").bind(userId, weekStart).first().catch(() => ({ count: 0 })),
+    db.prepare("SELECT COUNT(DISTINCT COALESCE(NULLIF(LOWER(TRIM(track_title)), ''), LOWER(TRIM(track_id)))) AS count FROM community_listening_events WHERE user_id = ? AND played_at >= ?").bind(userId, weekStart).first().catch(() => ({ count: 0 })),
   ]);
   const map = new Map((rows.results || []).map((row) => [row.action, Number(row.count || 0)]));
   map.set("blindtest-seven", Number(blind?.count || 0));

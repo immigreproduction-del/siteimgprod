@@ -2954,7 +2954,7 @@ function webKommuRelativeTime(value) {
 }
 
 function webKommuActivityLabel(entry) {
-  if (entry.type === "listen") return `a écouté ${tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
+  if (entry.type === "listen") return `a écouté ${entry.trackTitle || entry.track_title || tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
   if (entry.type === "playlist") return `a créé ${entry.name || "une playlist"}`;
   if (entry.type === "blindtest") return `a atteint ${Number(entry.best_score || 0)}/10 au Kafblindtest`;
   if (entry.type === "kafmillion") return `a terminé une partie avec ${Number(entry.correct_answers || 0)} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
@@ -2973,6 +2973,18 @@ function webKommuAvatar(entry) {
   return `<span class="web-kommu-avatar"><img src="${socialAuthorAvatar(entry.avatarUrl)}" alt="" loading="lazy" decoding="async" />${entry.kafFrameImage ? `<img class="web-kommu-avatar-frame" src="${escapeHtml(entry.kafFrameImage)}" alt="" loading="lazy" decoding="async" />` : ""}</span>`;
 }
 
+function cleanWebKommuActivity(entries) {
+  const seenListens = new Set();
+  return entries.filter((entry) => {
+    if (entry.type !== "listen") return true;
+    const title = String(entry.trackTitle || entry.track_title || entry.track_id || "").trim().toLocaleLowerCase("fr-FR");
+    const key = `${entry.userId || entry.user_id || ""}:${title}`;
+    if (seenListens.has(key)) return false;
+    seenListens.add(key);
+    return true;
+  });
+}
+
 function renderWebKommuCenter() {
   if (webKommuCenter) webKommuCenter.hidden = socialSurface !== "hub";
   if (!webKommuActivity) return;
@@ -2980,7 +2992,8 @@ function renderWebKommuCenter() {
   const onlineCount = Number(summary.online ?? socialOnlineMembers.length);
   [[webKommuOnline, onlineCount], [webKommuPosts, summary.posts24h], [webKommuComments, summary.comments24h], [webKommuListens, summary.listens24h]].forEach(([node, value]) => { if (node) node.textContent = String(Number(value || 0)); });
 
-  webKommuActivity.innerHTML = socialRecentActivity.length ? socialRecentActivity.slice(0, 10).map((entry, index) => {
+  const cleanedActivity = cleanWebKommuActivity(socialRecentActivity);
+  webKommuActivity.innerHTML = cleanedActivity.length ? cleanedActivity.slice(0, 10).map((entry, index) => {
     const target = entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" || entry.type === "kafmillion" ? "game" : "social";
     const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
     const meta = webKommuActivityMeta(entry);
