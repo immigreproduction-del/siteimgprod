@@ -81,7 +81,7 @@
     muted: isAndroidNative ? false : localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
     playRequested: false, buffering: false, switching: false, miniDismissed: false, miniShortcutDismissed: localStorage.getItem("immigre-mini-shortcut-dismissed") === "1", token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home", musicSpace: "music", musicCatalogTab: "tracks",
-    communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "",
+    communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "", communityPlaylistDetailId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSessionId: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
@@ -420,12 +420,26 @@
     if (!grid) return;
     if (!state.communityPlaylists.length) {
       grid.innerHTML = `<p class="hub-community-empty">Aucune playlist publique pour le moment.</p>`;
+      renderCommunityPlaylistDetail();
       return;
     }
     grid.innerHTML = state.communityPlaylists.map((playlist) => {
       const own = Boolean(state.communityUser?.id && state.communityUser.id === playlist.ownerId);
-      return `<article class="hub-community-playlist-card"><button class="hub-community-playlist-cover" type="button" data-hub-play-playlist="${escapeHtml(playlist.id)}" aria-label="Lire ${escapeHtml(playlist.name)}"><img loading="lazy" decoding="async" src="${escapeHtml(playlist.coverUrl || fallbackArtwork)}" alt="Pochette de ${escapeHtml(playlist.name)}" /></button><div class="hub-community-playlist-copy"><small>Playlist publique</small><h3>${escapeHtml(playlist.name)}</h3><p>Par ${escapeHtml(playlist.ownerDisplayName || playlist.owner || "Membre de la kommu")}</p><span>${playlist.trackIds?.length || 0} titre${playlist.trackIds?.length === 1 ? "" : "s"}</span><div class="hub-community-playlist-actions"><button class="hub-primary-button" type="button" data-hub-play-playlist="${escapeHtml(playlist.id)}">Lire</button>${own ? `<button class="app-text-button" type="button" data-hub-edit-playlist="${escapeHtml(playlist.id)}">Modifier</button>` : ""}</div></div></article>`;
+      return `<article class="hub-community-playlist-card"><button class="hub-community-playlist-cover" type="button" data-hub-open-playlist="${escapeHtml(playlist.id)}" aria-label="Voir les titres de ${escapeHtml(playlist.name)}"><img loading="lazy" decoding="async" src="${escapeHtml(playlist.coverUrl || fallbackArtwork)}" alt="Pochette de ${escapeHtml(playlist.name)}" /></button><div class="hub-community-playlist-copy"><small>Playlist publique</small><h3>${escapeHtml(playlist.name)}</h3><p>Par ${escapeHtml(playlist.ownerDisplayName || playlist.owner || "Membre de la kommu")}</p><span>${playlist.trackIds?.length || 0} titre${playlist.trackIds?.length === 1 ? "" : "s"}</span><div class="hub-community-playlist-actions"><button class="app-text-button" type="button" data-hub-open-playlist="${escapeHtml(playlist.id)}">Voir les titres</button><button class="hub-primary-button" type="button" data-hub-play-playlist="${escapeHtml(playlist.id)}">Lire</button>${own ? `<button class="app-text-button" type="button" data-hub-edit-playlist="${escapeHtml(playlist.id)}">Modifier</button>` : ""}</div></div></article>`;
     }).join("");
+    renderCommunityPlaylistDetail();
+  }
+
+  function renderCommunityPlaylistDetail() {
+    const detail = $("#hubCommunityPlaylistDetail");
+    const playlist = state.communityPlaylists.find((item) => item.id === state.communityPlaylistDetailId);
+    if (!detail || !playlist) {
+      if (detail) { detail.hidden = true; detail.innerHTML = ""; }
+      return;
+    }
+    const tracks = communityPlaylistTracks(playlist);
+    detail.hidden = false;
+    detail.innerHTML = `<header class="hub-community-playlist-detail-heading"><div><small>PLAYLIST</small><h3>${escapeHtml(playlist.name)}</h3><p>Par ${escapeHtml(playlist.ownerDisplayName || playlist.owner || "Membre de la kommu")}</p></div><button class="app-icon-button" type="button" data-hub-close-playlist-detail aria-label="Fermer la playlist">×</button></header><div class="hub-community-playlist-detail-summary"><img src="${escapeHtml(playlist.coverUrl || fallbackArtwork)}" alt="Pochette de ${escapeHtml(playlist.name)}" /><span><strong>${tracks.length} titre${tracks.length === 1 ? "" : "s"}</strong><small>Choisis un titre ou lance la playlist entière.</small><button class="hub-primary-button" type="button" data-hub-play-playlist="${escapeHtml(playlist.id)}">Lire la playlist</button></span></div><ol class="hub-community-playlist-detail-tracks">${tracks.length ? tracks.map((track, index) => `<li><button type="button" data-hub-play-playlist-track="${escapeHtml(playlist.id)}" data-hub-track-id="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}"><span class="hub-community-playlist-track-number">${index + 1}</span><img loading="lazy" decoding="async" src="${escapeHtml(track.artwork || fallbackArtwork)}" alt="" /><span><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account || "Immigré Production")}</small></span><i aria-hidden="true">▶</i></button></li>`).join("") : `<li class="hub-community-playlist-detail-empty">Aucun titre disponible dans cette playlist.</li>`}</ol>`;
   }
 
   async function loadCommunityPlaylists() {
@@ -506,6 +520,25 @@
     const playlist = state.communityPlaylists.find((item) => item.id === id); const tracks = communityPlaylistTracks(playlist);
     if (!tracks.length) return showToast("Cette playlist ne contient aucun titre.", "error");
     state.queue.push(...tracks.slice(1)); localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue)); renderQueue(); playTrack(tracks[0], tracks, 0, { open: true });
+  }
+
+  function playCommunityPlaylistTrack(playlistId, trackId) {
+    const playlist = state.communityPlaylists.find((item) => item.id === playlistId); const tracks = communityPlaylistTracks(playlist);
+    const index = tracks.findIndex((track) => track.id === trackId);
+    if (index < 0) return showToast("Ce titre n'est plus disponible.", "error");
+    playTrack(tracks[index], tracks, index, { open: true });
+  }
+
+  function openCommunityPlaylistDetail(id) {
+    if (!state.communityPlaylists.some((playlist) => playlist.id === id)) return;
+    state.communityPlaylistDetailId = id;
+    renderCommunityPlaylistDetail();
+    $("#hubCommunityPlaylistDetail")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function closeCommunityPlaylistDetail() {
+    state.communityPlaylistDetailId = "";
+    renderCommunityPlaylistDetail();
   }
 
   async function saveCommunityPlaylist(id) {
@@ -1257,7 +1290,7 @@
       state.tracks = tracks;
       state.products = products;
       state.dataFingerprint = fingerprint;
-      renderHome(); renderRecentActivity(); renderMusic(); renderStore(); renderCart();
+      renderHome(); renderRecentActivity(); renderMusic(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
     }
     })().finally(() => { state.dataRequest = null; });
     return state.dataRequest;
@@ -1518,10 +1551,19 @@
     $("#hubMusicSearch").addEventListener("input", renderMusic);
     $("#hubCreatePlaylist").addEventListener("click", createCommunityPlaylist);
     $("#hubCommunityPlaylistGrid").addEventListener("click", (event) => {
+      const open = event.target.closest("[data-hub-open-playlist]");
+      if (open) return openCommunityPlaylistDetail(open.dataset.hubOpenPlaylist);
       const play = event.target.closest("[data-hub-play-playlist]");
       if (play) return playCommunityPlaylist(play.dataset.hubPlayPlaylist);
       const edit = event.target.closest("[data-hub-edit-playlist]");
       if (edit) return openCommunityPlaylistEditor(edit.dataset.hubEditPlaylist);
+    });
+    $("#hubCommunityPlaylistDetail").addEventListener("click", (event) => {
+      if (event.target.closest("[data-hub-close-playlist-detail]")) return closeCommunityPlaylistDetail();
+      const play = event.target.closest("[data-hub-play-playlist]");
+      if (play) return playCommunityPlaylist(play.dataset.hubPlayPlaylist);
+      const track = event.target.closest("[data-hub-play-playlist-track]");
+      if (track) return playCommunityPlaylistTrack(track.dataset.hubPlayPlaylistTrack, track.dataset.hubTrackId);
     });
     $("#hubPlaylistEditor").addEventListener("click", async (event) => {
       const close = event.target.closest("[data-hub-close-playlist-editor]");
