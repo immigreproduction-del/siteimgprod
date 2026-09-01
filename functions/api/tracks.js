@@ -115,6 +115,17 @@ async function refreshTracks(env) {
   return payload;
 }
 
+export async function getTrackCatalog(env, { forceRefresh = false } = {}) {
+  const cached = env.PRODUCTS_KV ? await env.PRODUCTS_KV.get(TRACKS_KEY, "json") : null;
+  if (cached?.tracks?.length && !forceRefresh) return cached;
+  try {
+    return await refreshTracks(env);
+  } catch (error) {
+    if (cached?.tracks?.length) return cached;
+    throw error;
+  }
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const forceRefresh = url.searchParams.get("refresh") === "1";

@@ -1047,7 +1047,7 @@ function recordTrackListen(track) {
     listeningEvents = [{ id: track.id, at: now }, ...listeningEvents].slice(0, 250);
     localStorage.setItem(listeningEventsStorageKey(), JSON.stringify(listeningEvents));
     if (communityUser) {
-      void communityApi({ action: "record-listen", trackId: track.id, trackTitle: track.title }).catch(() => {});
+      void communityApi({ action: "record-listen", trackId: track.id, listenedAt: new Date(now).toISOString(), progressRatio: 0.5, source: "web-site" }).catch(() => {});
     }
   }
   renderAccountRecentTracks();
@@ -2954,7 +2954,7 @@ function webKommuRelativeTime(value) {
 }
 
 function webKommuActivityLabel(entry) {
-  if (entry.type === "listen") return `a écouté ${entry.trackTitle || entry.track_title || tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
+  if (entry.type === "listen") return `a écouté ${entry.trackTitle || entry.track_title || "un titre vérifié"}`;
   if (entry.type === "playlist") return `a créé ${entry.name || "une playlist"}`;
   if (entry.type === "blindtest") return `a atteint ${Number(entry.best_score || 0)}/10 au Kafblindtest`;
   if (entry.type === "kafmillion") return `a terminé une partie avec ${Number(entry.correct_answers || 0)} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
@@ -2974,13 +2974,15 @@ function webKommuAvatar(entry) {
 }
 
 function cleanWebKommuActivity(entries) {
-  const seenListens = new Set();
+  const seenListens = new Map();
   return entries.filter((entry) => {
     if (entry.type !== "listen") return true;
     const title = String(entry.trackTitle || entry.track_title || entry.track_id || "").trim().toLocaleLowerCase("fr-FR");
     const key = `${entry.userId || entry.user_id || ""}:${title}`;
-    if (seenListens.has(key)) return false;
-    seenListens.add(key);
+    const timestamp = Date.parse(entry.createdAt || entry.created_at || "");
+    const previous = seenListens.get(key);
+    if (Number.isFinite(previous) && Number.isFinite(timestamp) && Math.abs(previous - timestamp) < 60000) return false;
+    seenListens.set(key, timestamp);
     return true;
   });
 }

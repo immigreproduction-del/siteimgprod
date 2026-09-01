@@ -132,6 +132,20 @@ assert.equal(community.normalizeMediaItems(Array.from({ length: 6 }, (_, index) 
 assert.equal(community.storedMediaItems(JSON.stringify(galleryItems), "gallery", "").length, 2);
 assert.equal(community.storedMediaItems("https://res.cloudinary.com/demo/image/upload/legacy.webp", "image", "legacy").length, 1);
 
+const canonicalListenNow = new Date("2026-09-02T10:00:00.000Z");
+const canonicalListen = community.canonicalListeningEvent({
+  trackId: "prod-3-namnp",
+  trackTitle: "Un faux titre fourni par le client",
+  listenedAt: "2026-09-02T09:59:00.000Z",
+  progressRatio: 0.5,
+  source: "android-native",
+}, [{ id: "prod-3-namnp", title: "No Al Marj No Party" }], canonicalListenNow);
+assert.equal(canonicalListen.trackTitle, "No Al Marj No Party", "The server must use the canonical catalog title");
+assert.equal(canonicalListen.source, "android-native");
+assert.equal(community.canonicalListeningEvent({ trackId: "fallback-2", listenedAt: canonicalListenNow.toISOString(), progressRatio: 1 }, [], canonicalListenNow).status, 400, "Fallback tracks must never create public listening activity");
+assert.equal(community.canonicalListeningEvent({ trackId: "prod-3-namnp", listenedAt: "2026-09-02T00:00:00.000Z", progressRatio: 1 }, [{ id: "prod-3-namnp", title: "No Al Marj No Party" }], canonicalListenNow).status, 400, "Stale queued listens must be rejected");
+assert.equal(community.canonicalListeningEvent({ trackId: "prod-3-namnp", listenedAt: canonicalListenNow.toISOString(), progressRatio: 0.49 }, [{ id: "prod-3-namnp", title: "No Al Marj No Party" }], canonicalListenNow).status, 400, "A listen below halfway must be rejected");
+
 let kommuResponse = await community.onRequestGet({
   request: request("https://immigreprod.pages.dev/api/community?view=recent-activity", { headers: { Cookie: "immigre_session=test-session" } }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-luigi", username: "Luigi" }) },

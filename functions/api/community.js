@@ -1,6 +1,7 @@
 import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, dailyMissionsForUser, kafDay, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
+import { awardKafpoints, dailyMissionsForUser, kafDay, kafDayStart, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
+import { getTrackCatalog } from "./tracks.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -9,6 +10,8 @@ let userActivitySchemaReady = false;
 let socialEnhancementSchemaReady = false;
 let listeningEventSchemaReady = false;
 let pushSchemaReady = false;
+const LISTEN_MAX_DELAY_MS = 6 * 60 * 60 * 1000;
+const LISTEN_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -274,8 +277,48 @@ async function ensureListeningEventSchema(db) {
     if (/no such table/i.test(String(error?.message || error))) return false;
     throw error;
   }
+  for (const statement of [
+    "ALTER TABLE community_listening_events ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE community_listening_events ADD COLUMN recorded_at TEXT",
+    "ALTER TABLE community_listening_events ADD COLUMN listen_source TEXT",
+    "ALTER TABLE community_listening_events ADD COLUMN progress_ratio REAL",
+  ]) {
+    try {
+      await db.prepare(statement).run();
+    } catch (error) {
+      const message = String(error?.message || error);
+      if (!/duplicate column|already exists/i.test(message)) throw error;
+    }
+  }
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_listening_events_verified_date_idx ON community_listening_events(verified, played_at DESC)").run();
+  await db.prepare("DELETE FROM community_listening_events WHERE track_id LIKE 'fallback-%'").run();
   listeningEventSchemaReady = true;
   return true;
+}
+
+export function canonicalListeningEvent(body, catalog, value = new Date()) {
+  const trackId = String(body?.trackId || "").trim().slice(0, 200);
+  const track = (Array.isArray(catalog) ? catalog : []).find((item) => String(item?.id || "") === trackId);
+  if (!track) return { error: "Titre absent du catalogue officiel.", status: 400 };
+  const now = value instanceof Date ? value.getTime() : new Date(value).getTime();
+  const listenedAt = new Date(body?.listenedAt || "");
+  const listenedTime = listenedAt.getTime();
+  if (!Number.isFinite(listenedTime) || listenedTime < now - LISTEN_MAX_DELAY_MS || listenedTime > now + LISTEN_FUTURE_TOLERANCE_MS) {
+    return { error: "Écoute trop ancienne ou horodatage invalide.", status: 400 };
+  }
+  const progressRatio = Number(body?.progressRatio);
+  if (!Number.isFinite(progressRatio) || progressRatio < 0.5 || progressRatio > 1.05) {
+    return { error: "Progression d'écoute insuffisante.", status: 400 };
+  }
+  const source = String(body?.source || "unknown").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "unknown";
+  return {
+    trackId,
+    trackTitle: String(track.title || trackId).trim().replace(/\s+/g, " ").slice(0, 140),
+    listenedAt: listenedAt.toISOString(),
+    recordedAt: new Date(now).toISOString(),
+    progressRatio: Math.min(1, progressRatio),
+    source,
+  };
 }
 
 async function touchUserSeen(db, userId) {
@@ -1064,7 +1107,7 @@ export async function onRequestGet({ request, env }) {
       read(`SELECT p.id, p.name, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_playlists p JOIN community_users u ON u.id=p.owner_id ORDER BY p.created_at DESC LIMIT 6`),
       read(`SELECT l.track_id, l.track_title AS trackTitle, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
-        FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE u.activity_consent = 1 OR u.id = ? ORDER BY l.played_at DESC LIMIT 16`, user?.id || ""),
+        FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE l.verified = 1 AND (u.activity_consent = 1 OR u.id = ?) ORDER BY l.played_at DESC LIMIT 16`, user?.id || ""),
       read(`SELECT s.best_score, s.updated_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_blindtest_scores s JOIN community_users u ON u.id=s.user_id ORDER BY s.updated_at DESC LIMIT 8`),
       read(`SELECT r.run_id AS id, r.correct_answers, r.gain, r.outcome, r.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
@@ -1073,7 +1116,7 @@ export async function onRequestGet({ request, env }) {
         FROM community_users WHERE activity_consent = 1 AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 20`, onlineSince),
       read(`SELECT COUNT(*) AS count FROM community_posts WHERE created_at >= ?`, activitySince),
       read(`SELECT COUNT(*) AS count FROM community_post_comments WHERE created_at >= ?`, activitySince),
-      read(`SELECT COUNT(*) AS count FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE (u.activity_consent = 1 OR u.id = ?) AND l.played_at >= ?`, user?.id || "", activitySince),
+      read(`SELECT COUNT(*) AS count FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE l.verified = 1 AND (u.activity_consent = 1 OR u.id = ?) AND l.played_at >= ?`, user?.id || "", activitySince),
       read(`SELECT p.id, p.body, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url,
           (SELECT COUNT(*) FROM community_post_likes l WHERE l.post_id = p.id) AS like_count,
           (SELECT COUNT(*) FROM community_post_comments c WHERE c.post_id = p.id) AS comment_count,
@@ -1084,7 +1127,7 @@ export async function onRequestGet({ request, env }) {
       user && appV2Preview ? read(`SELECT
           (SELECT COUNT(*) FROM community_posts WHERE user_id = ? AND repost_of IS NULL AND created_at >= ?) AS posts_week,
           (SELECT COUNT(*) FROM community_post_comments WHERE user_id = ? AND created_at >= ?) AS comments_week,
-          (SELECT COUNT(*) FROM community_listening_events WHERE user_id = ? AND played_at >= ?) AS listens_week,
+          (SELECT COUNT(*) FROM community_listening_events WHERE user_id = ? AND verified = 1 AND played_at >= ?) AS listens_week,
           (SELECT COUNT(*) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS games_week,
           (SELECT COALESCE(MAX(correct_answers), 0) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS best_kafmillion,
           (SELECT COALESCE(MAX(best_score), 0) FROM community_blindtest_scores WHERE user_id = ? AND updated_at >= ?) AS best_blindtest`,
@@ -2085,30 +2128,35 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "record-listen") {
-    const trackId = String(body.trackId || "").trim().slice(0, 200);
-    const trackTitle = String(body.trackTitle || trackId).trim().replace(/\s+/g, " ").slice(0, 140);
-    if (!trackId) {
-      return json({ error: "Titre invalide." }, 400);
-    }
     try {
       await ensureListeningEventSchema(db);
-      const cutoff = new Date(Date.now() - 25000).toISOString();
+      let catalog;
+      try {
+        catalog = (await getTrackCatalog(env)).tracks || [];
+      } catch (error) {
+        console.error("Catalogue indisponible pendant la validation d'écoute", error?.message || error);
+        return json({ error: "Catalogue momentanément indisponible." }, 503);
+      }
+      const event = canonicalListeningEvent(body, catalog);
+      if (event.error) return json({ error: event.error }, event.status);
+      const dedupeStart = new Date(Date.parse(event.listenedAt) - 25000).toISOString();
+      const dedupeEnd = new Date(Date.parse(event.listenedAt) + 25000).toISOString();
       const recent = await db.prepare(
-        "SELECT id FROM community_listening_events WHERE user_id = ? AND track_id = ? AND COALESCE(track_title, '') = ? AND played_at > ? ORDER BY played_at DESC LIMIT 1"
-      ).bind(user.id, trackId, trackTitle, cutoff).first();
+        "SELECT id FROM community_listening_events WHERE user_id = ? AND track_id = ? AND verified = 1 AND played_at BETWEEN ? AND ? ORDER BY played_at DESC LIMIT 1"
+      ).bind(user.id, event.trackId, dedupeStart, dedupeEnd).first();
       if (recent) {
         return json({ ok: true, deduplicated: true });
       }
-      await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, track_title, played_at) VALUES (?, ?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), user.id, trackId, trackTitle, new Date().toISOString())
+      await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, track_title, verified, recorded_at, listen_source, progress_ratio, played_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), user.id, event.trackId, event.trackTitle, event.recordedAt, event.source, event.progressRatio, event.listenedAt)
         .run();
-      const rewardDay = kafDay();
+      const rewardDay = kafDay(new Date(event.listenedAt));
       const dayStart = kafDayStart();
       const dailyRewards = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'track-listen' AND created_at >= ?")
         .bind(user.id, dayStart).first();
       const isLastDailyReward = Number(dailyRewards?.count || 0) === 9;
-      const listenLabel = `Tu as écouté ${trackTitle}${isLastDailyReward ? " (limite journalière atteinte 10/10)" : ""}`;
-      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${rewardDay}:${trackId}`, points: 2, label: listenLabel, maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
+      const listenLabel = `Tu as écouté ${event.trackTitle}${isLastDailyReward ? " (limite journalière atteinte 10/10)" : ""}`;
+      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${rewardDay}:${event.trackId}`, points: 2, label: listenLabel, maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
       return json({ ok: true, kafpointsAwarded: reward.awarded || 0 });
     } catch (error) {
       if (/community_listening_events|no such table/i.test(String(error?.message || error))) {

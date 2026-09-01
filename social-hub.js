@@ -22,6 +22,7 @@
   document.documentElement.classList.toggle("app-ios-player", isIosApp);
   const productionOrigin = "https://immigreprod.pages.dev";
   const fallbackArtwork = "/assets/logos/immigre-production-logo-poster.png";
+  const pendingListenMaxAge = 6 * 60 * 60 * 1000;
   const fallbackTracks = [
     { id: "fallback-1", title: "brrrougasexe", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe" },
     { id: "fallback-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/namnp" },
@@ -84,12 +85,21 @@
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "", communityPlaylistDetailId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
-    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSessionId: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readJson("immigre-pending-listens", []), listenFlushPromise: null,
+    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSessionId: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readPendingListenRecords(), listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: true, activityRequest: null, liveUpdatedAt: "",
     dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaimedAt: "", dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicStatusKnown: false, dailyKafmusicTimer: null, dailyKafmusicHideTimer: null,
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
+  function readPendingListenRecords() {
+    const now = Date.now();
+    const records = readJson("immigre-pending-listens", []).filter((item) => {
+      const listenedAt = Date.parse(item?.listenedAt || "");
+      return item?.track?.id && !String(item.track.id).startsWith("fallback-") && Number.isFinite(listenedAt) && listenedAt >= now - pendingListenMaxAge && listenedAt <= now + 120000;
+    }).slice(0, 20);
+    try { localStorage.setItem("immigre-pending-listens", JSON.stringify(records)); } catch {}
+    return records;
+  }
   function normalizeHomeLayout(value) {
     const valid = new Set(homeModuleCatalog.map((module) => module.id));
     const saved = Array.isArray(value) ? value : [];
@@ -250,7 +260,7 @@
   }
 
   function activityLabel(entry) {
-    if (entry.type === "listen") return `a écouté ${entry.trackTitle || entry.track_title || state.tracks.find((track) => String(track.id) === String(entry.track_id))?.title || "un titre"}`;
+    if (entry.type === "listen") return `a écouté ${entry.trackTitle || entry.track_title || "un titre vérifié"}`;
     if (entry.type === "playlist") return `a créé la playlist ${entry.name || "sans nom"}`;
     if (entry.type === "blindtest") return `a atteint ${entry.best_score || 0}/10 au Kafblindtest`;
     if (entry.type === "kafmillion") return `a terminé une partie avec ${entry.correct_answers || 0} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
@@ -273,13 +283,15 @@
     return formatDate(value);
   }
   function cleanRecentActivity(entries) {
-    const seenListens = new Set();
+    const seenListens = new Map();
     return entries.filter((entry) => {
       if (entry.type !== "listen") return true;
       const title = String(entry.trackTitle || entry.track_title || entry.track_id || "").trim().toLocaleLowerCase("fr-FR");
       const key = `${entry.userId || entry.user_id || ""}:${title}`;
-      if (seenListens.has(key)) return false;
-      seenListens.add(key);
+      const timestamp = Date.parse(entry.createdAt || entry.created_at || "");
+      const previous = seenListens.get(key);
+      if (Number.isFinite(previous) && Number.isFinite(timestamp) && Math.abs(previous - timestamp) < 60000) return false;
+      seenListens.set(key, timestamp);
       return true;
     });
   }
@@ -757,8 +769,8 @@
       const transitionReason = String(value.transitionReason || value.reason || value.endReason || "").toLowerCase();
       const endedByNativePlayer = transitionReason === "ended" || transitionReason === "completion" || transitionReason === "completed";
       const endedAtBoundary = previousDuration > 0 && previousPosition >= Math.max(0, previousDuration - 2.5);
-      if (previousTrack && (endedByNativePlayer || endedAtBoundary)) {
-        recordHalfwayListen(previousTrack, true);
+      if (previousTrack && previousDuration > 0 && (endedByNativePlayer || endedAtBoundary)) {
+        recordHalfwayListen(previousTrack, { position: endedByNativePlayer ? previousDuration : previousPosition, duration: previousDuration });
         void claimDailyKafmusic(previousTrack);
       }
       const mapped = state.androidQueueMap.get(value.mediaId);
@@ -941,13 +953,14 @@
     state.listenFlushPromise = (async () => {
       while (state.pendingListenRecords.length) {
         const item = state.pendingListenRecords[0];
-        if (!item?.track?.id) {
+        const listenedTime = Date.parse(item?.listenedAt || "");
+        if (!item?.track?.id || String(item.track.id).startsWith("fallback-") || !Number.isFinite(listenedTime) || listenedTime < Date.now() - pendingListenMaxAge || listenedTime > Date.now() + 120000) {
           state.pendingListenRecords.shift();
           persistPendingListenRecords();
           continue;
         }
         try {
-          const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: item.track.id, trackTitle: item.track.title }) });
+          const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "record-listen", trackId: item.track.id, listenedAt: item.listenedAt, progressRatio: item.progressRatio, source: item.source }) });
           if (!response.ok) {
             if (response.status >= 500 || response.status === 429) return;
             state.pendingListenRecords.shift();
@@ -973,18 +986,21 @@
     } catch {}
   }
 
-  function queueListenRecord(track, completionKey) {
-    if (!track?.id || state.completedListenKeys.has(completionKey)) return false;
+  function queueListenRecord(track, completionKey, progressRatio) {
+    if (!track?.id || String(track.id).startsWith("fallback-") || state.completedListenKeys.has(completionKey)) return false;
     state.completedListenKeys.add(completionKey);
-    state.pendingListenRecords.push({ track, completionKey });
+    const source = state.androidNative ? "android-native" : useIosPlayback ? "ios-native" : state.nativeAudio ? "web-audio" : "soundcloud";
+    state.pendingListenRecords.push({ track: { id: track.id, title: track.title }, completionKey, listenedAt: new Date().toISOString(), progressRatio, source });
     persistPendingListenRecords();
     void flushPendingListenRecords();
     return true;
   }
 
-  function recordHalfwayListen(track = state.currentTrack, force = false) {
-    if (!track?.id || (!force && !(state.currentDuration > 0 && state.currentTime >= state.currentDuration / 2))) return false;
-    return queueListenRecord(track, `${state.listenSessionId}:${state.token}:${track.id}:half`);
+  function recordHalfwayListen(track = state.currentTrack, evidence = {}) {
+    const position = Number(evidence.position ?? state.currentTime);
+    const duration = Number(evidence.duration ?? state.currentDuration);
+    if (!track?.id || !(duration > 0) || position < duration / 2) return false;
+    return queueListenRecord(track, `${state.listenSessionId}:${state.token}:${track.id}:half`, Math.min(1, position / duration));
   }
 
   function playTrack(track, list = state.tracks, index = list.indexOf(track), options = {}) {
@@ -1162,7 +1178,7 @@
   function handleEnded() {
     if (state.androidNative) return;
     void claimDailyKafmusic(state.currentTrack);
-    recordHalfwayListen(state.currentTrack, true);
+    recordHalfwayListen(state.currentTrack, { position: state.currentDuration, duration: state.currentDuration });
     if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else { state.widget?.seekTo(0); state.widget?.play(); } return; }
     playNext({ automatic: true });
   }
