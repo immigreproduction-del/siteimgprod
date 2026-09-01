@@ -43,9 +43,9 @@
   }
 
   function missionMarkup(mission, weekly = false) {
-    const reward = weekly ? mission.reward : mission.points;
+    const reward = weekly ? `+${mission.reward} KP` : (mission.rewardLabel || `+${mission.points || 0} KP`);
     const claimable = weekly && mission.complete && !mission.claimed;
-    return `<article class="kafpoints-mission ${mission.complete ? "is-complete" : ""}"><span><strong>${escapeHtml(mission.label)}</strong><small>${mission.progress}/${mission.goal}${mission.claimed ? " · Récupéré" : mission.complete ? " · Terminé" : ""}</small><i class="kafpoints-progress"><i style="width:${Math.round((mission.progress / mission.goal) * 100)}%"></i></i></span>${claimable ? `<button data-kaf-action="claim" data-challenge-id="${escapeHtml(mission.id)}">+${reward} KP</button>` : `<b>+${reward}</b>`}</article>`;
+    return `<article class="kafpoints-mission ${mission.complete ? "is-complete" : ""}"><span><strong>${escapeHtml(mission.label)}</strong><small>${mission.progress}/${mission.goal}${mission.claimed ? " · Récupéré" : mission.complete ? " · Terminé" : ""}</small><i class="kafpoints-progress"><i style="width:${Math.round((mission.progress / mission.goal) * 100)}%"></i></i></span>${claimable ? `<button data-kaf-action="claim" data-challenge-id="${escapeHtml(mission.id)}">${reward}</button>` : `<b>${escapeHtml(reward)}</b>`}</article>`;
   }
 
   function rankingMarkup() {

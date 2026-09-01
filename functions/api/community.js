@@ -1,6 +1,6 @@
 import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
 import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { awardKafpoints, DAILY_MISSIONS, kafDay, kafDayStart, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
+import { awardKafpoints, dailyMissionsForUser, kafDay, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -1035,8 +1035,7 @@ export async function onRequestGet({ request, env }) {
     const activitySince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const popularSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const weekSince = kafWeekStart();
-    const todaySince = kafDayStart();
-    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts, personalRows] = await Promise.all([
+    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts, personalRows, personalMissions] = await Promise.all([
       read(`SELECT p.id, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_posts p JOIN community_users u ON u.id=p.user_id WHERE p.repost_of IS NULL ORDER BY p.created_at DESC LIMIT 10`),
       read(`SELECT c.id, c.post_id, c.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
@@ -1067,23 +1066,14 @@ export async function onRequestGet({ request, env }) {
           (SELECT COUNT(*) FROM community_listening_events WHERE user_id = ? AND played_at >= ?) AS listens_week,
           (SELECT COUNT(*) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS games_week,
           (SELECT COALESCE(MAX(correct_answers), 0) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS best_kafmillion,
-          (SELECT COALESCE(MAX(best_score), 0) FROM community_blindtest_scores WHERE user_id = ? AND updated_at >= ?) AS best_blindtest,
-          (SELECT COUNT(*) FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'daily-app-open' AND created_at >= ?) AS app_today,
-          (SELECT COUNT(*) FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'daily-vote' AND created_at >= ?) AS vote_today,
-          (SELECT COUNT(*) FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'daily-kafmusic' AND created_at >= ?) AS music_today,
-          (SELECT COUNT(*) FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'social-post' AND created_at >= ?) AS posts_today,
-          (SELECT COUNT(*) FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'social-comment' AND created_at >= ?) AS comments_today`,
+          (SELECT COALESCE(MAX(best_score), 0) FROM community_blindtest_scores WHERE user_id = ? AND updated_at >= ?) AS best_blindtest`,
         user.id, weekSince,
         user.id, weekSince,
         user.id, weekSince,
         user.id, weekSince,
         user.id, weekSince,
-        user.id, weekSince,
-        user.id, todaySince,
-        user.id, todaySince,
-        user.id, todaySince,
-        user.id, todaySince,
-        user.id, todaySince) : Promise.resolve([]),
+        user.id, weekSince) : Promise.resolve([]),
+      user && appV2Preview ? dailyMissionsForUser(env.IMMIGRE_DB, user.id) : Promise.resolve([]),
     ]);
     const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
     const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: entry.avatar_url || "", ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
@@ -1111,17 +1101,7 @@ export async function onRequestGet({ request, env }) {
         games: Number(personalRows[0]?.games_week || 0),
         bestKafmillion: Number(personalRows[0]?.best_kafmillion || 0),
         bestBlindtest: Number(personalRows[0]?.best_blindtest || 0),
-        missions: DAILY_MISSIONS.map((mission) => {
-          const progressByAction = {
-            "daily-app-open": Number(personalRows[0]?.app_today || 0),
-            "daily-vote": Number(personalRows[0]?.vote_today || 0),
-            "daily-kafmusic": Number(personalRows[0]?.music_today || 0),
-            "social-post": Number(personalRows[0]?.posts_today || 0),
-            "social-comment": Number(personalRows[0]?.comments_today || 0),
-          };
-          const progress = Math.min(mission.goal, progressByAction[mission.action] || 0);
-          return { ...mission, progress, complete: progress >= mission.goal };
-        }),
+        missions: personalMissions,
         weekStartedAt: weekSince,
       } : undefined,
       activity: [...decorate(posts, "post"), ...(kommuCenterEnabled ? decorate(comments, "comment") : []), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest"), ...decorate(kafmillionRuns, "kafmillion")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 48),

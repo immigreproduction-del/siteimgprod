@@ -59,28 +59,27 @@
 
   function renderMissions() {
     const fallback = [
-      { action: "daily-app-open", icon: "✓", title: "Lancer Immigré App", copy: "Présence validée", target: "home", goal: 1 },
-      { action: "daily-vote", icon: "●", title: "Participer au vote du jour", copy: "Donner ton avis", target: "home", goal: 1 },
-      { action: "daily-kafmusic", icon: "♫", title: "Kafmusique du jour", copy: "Écouter au moins la moitié", target: "music", goal: 1 },
-      { action: "social-post", icon: "+", title: "Publier un tweet", copy: "Partager avec la Kommu", target: "post", goal: 1 },
-      { action: "social-comment", icon: "↳", title: "Commenter sur le Social", copy: "Participer à la discussion", target: "social", goal: 3 },
+      { action: "daily-app-open", destination: "home", icon: "✓", label: "Lancer Immigré App", hint: "Présence validée", rewardLabel: "+10 KP", goal: 1 },
+      { action: "daily-kafmusic", destination: "daily-kafmusic", icon: "♫", label: "Kafmusique du jour", hint: "Écouter au moins la moitié", rewardLabel: "+20 KP", goal: 1 },
+      { action: "daily-vote", destination: "home", icon: "●", label: "Participer au vote du jour", hint: "Donner ton avis", rewardLabel: "+5 KP", goal: 1 },
+      { action: "social-post", destination: "social-post", icon: "+", label: "Publier un tweet", hint: "Partager avec la Kommu", rewardLabel: "+30 KP", goal: 1 },
+      { action: "blindtest-play", destination: "games", icon: "◆", label: "Jouer au Kafblindtest", hint: "Terminer une partie", rewardLabel: "+1 à +10 KP", goal: 1 },
     ];
     const targetByAction = {
       "daily-app-open": "home",
       "daily-vote": "home",
-      "daily-kafmusic": "music",
-      "social-post": "post",
-      "social-comment": "social",
+      "daily-kafmusic": "daily-kafmusic",
+      "social-post": "social-post",
     };
     const source = Array.isArray(state.recap.missions) && state.recap.missions.length ? state.recap.missions : fallback;
     const items = source.map((mission) => {
       const progress = Number(mission.progress || 0);
       const goal = Math.max(1, Number(mission.goal || 1));
       return {
-        icon: mission.icon || "✓",
+        icon: mission.icon || (mission.destination === "games" ? "◆" : mission.destination === "music" || mission.destination === "daily-kafmusic" ? "♫" : mission.destination === "social" ? "◌" : mission.destination === "social-post" ? "+" : "✓"),
         title: mission.label || mission.title,
-        copy: mission.copy || "À valider aujourd'hui",
-        action: mission.target || targetByAction[mission.action] || mission.action || "home",
+        copy: `${mission.hint || mission.copy || "À valider aujourd'hui"}${mission.rewardLabel ? ` · ${mission.rewardLabel}` : ""}`,
+        action: mission.destination || mission.target || targetByAction[mission.action] || mission.action || "home",
         done: mission.complete === true || progress >= goal,
         progress,
         goal,
@@ -97,11 +96,15 @@
   }
 
   function runMission(action) {
-    if (action === "music") {
+    if (action === "daily-kafmusic") {
       window.location.href = "/kafgames-web/?game=daily-kafmusic";
       return;
     }
-    if (action === "post") {
+    if (action === "music") {
+      navigateTo("music");
+      return;
+    }
+    if (action === "social-post") {
       navigateTo("social");
       window.setTimeout(() => $("#socialPostBody")?.focus(), 300);
       return;
@@ -110,7 +113,7 @@
       navigateTo("social");
       return;
     }
-    navigateTo(action === "game" ? "game" : "home");
+    navigateTo(action === "games" || action === "game" ? "game" : "home");
   }
 
   async function loadRecap() {
@@ -342,11 +345,11 @@
   async function loadSession() {
     if (localPreview) {
       state.recap = { missions: [
-        { action: "daily-app-open", label: "Lancer Immigré App", progress: 1, goal: 1, complete: true },
-        { action: "daily-vote", label: "Participer au vote du jour", progress: 1, goal: 1, complete: true },
-        { action: "daily-kafmusic", label: "Kafmusique du jour", progress: 0, goal: 1, complete: false },
-        { action: "social-post", label: "Publier un tweet", progress: 0, goal: 1, complete: false },
-        { action: "social-comment", label: "Commenter sur le Social", progress: 1, goal: 3, complete: false },
+        { action: "daily-app-open", destination: "home", label: "Lancer Immigré App", hint: "Ta présence du jour", rewardLabel: "+10 KP", progress: 1, goal: 1, complete: true },
+        { action: "daily-kafmusic", destination: "daily-kafmusic", label: "Kafmusique du jour", hint: "Écoute au moins la moitié", rewardLabel: "+20 KP", progress: 0, goal: 1, complete: false },
+        { action: "listen-three", destination: "music", label: "Découvrir 3 titres", hint: "Écoute 3 titres différents", rewardLabel: "+6 KP", progress: 1, goal: 3, complete: false },
+        { action: "social-reactions", destination: "social", label: "Réagir à 3 tweets", hint: "Keur keur ou ouin ouin", rewardLabel: "+5 KP bonus", progress: 0, goal: 3, complete: false },
+        { action: "blindtest-five", destination: "games", label: "Faire 5/10 au Kafblindtest", hint: "Trouve au moins 5 titres", rewardLabel: "+5 à +10 KP", progress: 0, goal: 1, complete: false },
       ] };
       setUser({ id: "preview-luigi", username: "Luigi", displayName: "Luigi", createdAt: "2025-01-15T12:00:00.000Z", avatarUrl: "/assets/logos/immigre-production-logo.png", kafpoints: { lifetime: 18240, level: 6, name: "Kafconfirmé" } });
       const revealPreview = () => {

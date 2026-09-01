@@ -118,19 +118,20 @@
   }
 
   const dailyMissionFallback = [
-    { action: "daily-app-open", label: "Lancer Immigré App", goal: 1, points: 10 },
-    { action: "daily-vote", label: "Participer au vote du jour", goal: 1, points: 5 },
-    { action: "daily-kafmusic", label: "Écouter la Kafmusique du jour", goal: 1, points: 20 },
-    { action: "social-post", label: "Publier sur le Social", goal: 1, points: 30 },
-    { action: "social-comment", label: "Commenter sur le Social", goal: 3, points: 5 },
+    { action: "daily-app-open", destination: "home", label: "Lancer Immigré App", hint: "Ta présence du jour", goal: 1, points: 10, rewardLabel: "+10 KP" },
+    { action: "daily-kafmusic", destination: "music", label: "Écouter la Kafmusique du jour", hint: "Écoute au moins la moitié", goal: 1, points: 20, rewardLabel: "+20 KP" },
+    { action: "daily-vote", destination: "home", label: "Participer au vote du jour", hint: "Donne ton avis", goal: 1, points: 5, rewardLabel: "+5 KP" },
+    { action: "social-post", destination: "social-post", label: "Publier sur le Social", hint: "Partage ce qui te passe par la tête", goal: 1, points: 30, rewardLabel: "+30 KP" },
+    { action: "blindtest-play", destination: "games", label: "Jouer au Kafblindtest", hint: "Termine une partie", goal: 1, points: 10, rewardLabel: "+1 à +10 KP" },
   ];
 
   const dailyMissionPresentation = {
-    "daily-app-open": { icon: "⌂", view: "home" },
-    "daily-vote": { icon: "●", view: "home" },
+    home: { icon: "⌂", view: "home" },
+    music: { icon: "♫", view: "music" },
     "daily-kafmusic": { icon: "♫", view: "music" },
+    social: { icon: "◌", view: "feed" },
+    games: { icon: "◆", view: "games" },
     "social-post": { icon: "+", compose: true },
-    "social-comment": { icon: "◌", view: "feed" },
   };
 
   function missionItems() {
@@ -138,14 +139,14 @@
       ? state.recap.missions
       : dailyMissionFallback;
     return missions.map((mission) => {
-      const presentation = dailyMissionPresentation[mission.action] || { icon: "◆" };
+      const presentation = dailyMissionPresentation[mission.destination || mission.action] || { icon: "◆" };
       const goal = Math.max(1, Number(mission.goal) || 1);
       const progress = Math.max(0, Math.min(goal, Number(mission.progress) || 0));
       return {
         ...presentation,
-        key: mission.action,
+        key: mission.id || mission.action,
         title: mission.label || "Mission du jour",
-        copy: goal > 1 ? `${progress} / ${goal} validés` : "À valider aujourd'hui",
+        copy: goal > 1 ? `${progress} / ${goal} validés${mission.rewardLabel ? ` · ${mission.rewardLabel}` : ""}` : `${mission.hint || "À valider aujourd'hui"}${mission.rewardLabel ? ` · ${mission.rewardLabel}` : ""}`,
         done: mission.complete === true,
       };
     });
