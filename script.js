@@ -591,7 +591,11 @@ let adminCommunityPlaylists = [];
 let listeningHistory = [];
 let listeningEvents = [];
 let globalPlayerDurationSeconds = 0;
-let globalPlayerShuffleEnabled = false;
+const globalShuffleCycleStorageKey = "immigre-site-shuffle-cycle-v1";
+const randomCardCycleStorageKey = "immigre-site-random-card-cycle-v1";
+let globalPlayerShuffleEnabled = localStorage.getItem("immigre-site-shuffle-enabled") === "true";
+let globalPlayerShuffleCycle = readShuffleCycle(globalShuffleCycleStorageKey);
+let randomCardShuffleCycle = readShuffleCycle(randomCardCycleStorageKey);
 let globalPlayerRepeatEnabled = false;
 let globalPlayerWidget = null;
 let globalPlayerWidgetReady = false;
@@ -2053,6 +2057,7 @@ function showGlobalPlayer(track) {
 
   const sameTrack = activeTrack?.id === track.id;
   activeTrack = track;
+  if (globalPlayerShuffleEnabled) markGlobalShuffleTrack(track);
   if (!sameTrack) globalPlayerHalfwayTrackId = "";
   updateMediaSessionMetadata(track);
   globalPlayerArtwork.src = track.artwork;
@@ -4738,9 +4743,47 @@ function playRandomCatalogTrack() {
     return;
   }
 
-  const candidates = tracks.filter((track) => track.id !== activeTrack?.id);
-  const nextTrack = candidates[Math.floor(Math.random() * candidates.length)] || tracks[0];
+  const result = window.ImmigreShuffleCycle?.takeNext(globalPlayerShuffleCycle, tracks.map((track) => track.id), activeTrack?.id || "");
+  globalPlayerShuffleCycle = result?.state || null;
+  persistShuffleCycle(globalShuffleCycleStorageKey, globalPlayerShuffleCycle);
+  const fallbackTracks = tracks.filter((track) => track.id !== activeTrack?.id);
+  const nextTrack = tracks.find((track) => track.id === result?.id) || fallbackTracks[Math.floor(Math.random() * fallbackTracks.length)] || tracks[0];
   playCatalogTrack(nextTrack, { restart: true });
+}
+
+function readShuffleCycle(storageKey) {
+  try {
+    const value = JSON.parse(localStorage.getItem(storageKey) || "null");
+    return value && typeof value === "object" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistShuffleCycle(storageKey, cycle) {
+  try {
+    if (cycle) localStorage.setItem(storageKey, JSON.stringify(cycle));
+    else localStorage.removeItem(storageKey);
+  } catch {}
+}
+
+function resetGlobalShuffleCycle() {
+  globalPlayerShuffleCycle = window.ImmigreShuffleCycle?.create(tracks.map((track) => track.id), activeTrack?.id || "") || null;
+  persistShuffleCycle(globalShuffleCycleStorageKey, globalPlayerShuffleCycle);
+}
+
+function markGlobalShuffleTrack(track) {
+  if (!track?.id || !window.ImmigreShuffleCycle) return;
+  globalPlayerShuffleCycle = window.ImmigreShuffleCycle.markPlayed(globalPlayerShuffleCycle, tracks.map((item) => item.id), track.id);
+  persistShuffleCycle(globalShuffleCycleStorageKey, globalPlayerShuffleCycle);
+}
+
+function takeRandomCardTrack() {
+  if (!tracks.length || !window.ImmigreShuffleCycle) return tracks[0] || null;
+  const result = window.ImmigreShuffleCycle.takeNext(randomCardShuffleCycle, tracks.map((track) => track.id), tracks[currentRandomIndex]?.id || "");
+  randomCardShuffleCycle = result.state;
+  persistShuffleCycle(randomCardCycleStorageKey, randomCardShuffleCycle);
+  return tracks.find((track) => track.id === result.id) || tracks[0];
 }
 
 function stopAllMusic() {
@@ -4863,9 +4906,7 @@ function renderRadioContext() {
 }
 
 function shuffleRadioPlaylist() {
-  radioPlaylist = [...tracks]
-    .sort(() => Math.random() - 0.5)
-    .map((track) => track.id);
+  radioPlaylist = (window.ImmigreShuffleCycle?.shuffled(tracks.map((track) => track.id)) || [...tracks].sort(() => Math.random() - 0.5).map((track) => track.id));
   radioPlaylistIndex = -1;
 }
 
@@ -5995,8 +6036,8 @@ function pickRandomTrack() {
   shuffleCover.classList.add("revealing");
   randomTrack.classList.add("is-changing");
 
-  const nextIndex = Math.floor(Math.random() * tracks.length);
-  currentRandomIndex = nextIndex === currentRandomIndex ? (nextIndex + 1) % tracks.length : nextIndex;
+  const nextTrack = takeRandomCardTrack();
+  currentRandomIndex = Math.max(0, tracks.findIndex((track) => track.id === nextTrack?.id));
   shuffleTotal += 1;
   shuffleCount.textContent = String(shuffleTotal).padStart(2, "0");
 
@@ -6684,6 +6725,12 @@ globalPlayerQueueClear?.addEventListener("click", () => {
   savePlaybackQueue();
   renderPlaybackQueue();
 });
+if (globalPlayerShuffle) {
+  globalPlayerShuffle.classList.toggle("is-active", globalPlayerShuffleEnabled);
+  globalPlayerShuffle.setAttribute("aria-pressed", String(globalPlayerShuffleEnabled));
+  globalPlayerShuffle.setAttribute("aria-label", `Lecture aléatoire ${globalPlayerShuffleEnabled ? "activée" : "désactivée"}`);
+  globalPlayerShuffle.title = globalPlayerShuffleEnabled ? "Lecture aléatoire activée" : "Lecture aléatoire";
+}
 globalPlayerShuffle?.addEventListener("click", () => {
   const wasEnabled = globalPlayerShuffleEnabled;
   globalPlayerShuffleEnabled = !globalPlayerShuffleEnabled;
@@ -6691,8 +6738,13 @@ globalPlayerShuffle?.addEventListener("click", () => {
   globalPlayerShuffle.setAttribute("aria-pressed", String(globalPlayerShuffleEnabled));
   globalPlayerShuffle.setAttribute("aria-label", `Lecture aléatoire ${globalPlayerShuffleEnabled ? "activée" : "désactivée"}`);
   globalPlayerShuffle.title = globalPlayerShuffleEnabled ? "Lecture aléatoire activée" : "Lecture aléatoire";
+  localStorage.setItem("immigre-site-shuffle-enabled", String(globalPlayerShuffleEnabled));
   if (!wasEnabled && globalPlayerShuffleEnabled) {
+    resetGlobalShuffleCycle();
     playRandomCatalogTrack();
+  } else if (!globalPlayerShuffleEnabled) {
+    globalPlayerShuffleCycle = null;
+    persistShuffleCycle(globalShuffleCycleStorageKey, null);
   }
 });
 globalPlayerPrevious?.addEventListener("click", () => playAdjacentTrack(-1));

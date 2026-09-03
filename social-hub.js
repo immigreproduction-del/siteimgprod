@@ -23,6 +23,8 @@
   const productionOrigin = "https://immigreprod.pages.dev";
   const fallbackArtwork = "/assets/logos/immigre-production-logo-poster.png";
   const pendingListenMaxAge = 6 * 60 * 60 * 1000;
+  const shuffleCycleApi = window.ImmigreShuffleCycle;
+  const shuffleCycleStorageKey = "immigre-app-shuffle-cycle-v1";
   const fallbackTracks = [
     { id: "fallback-1", title: "brrrougasexe", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe" },
     { id: "fallback-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/namnp" },
@@ -74,7 +76,7 @@
 
   const state = {
     tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
-    shuffleHistory: [], shuffleHistoryIndex: -1,
+    shuffleHistory: [], shuffleHistoryIndex: -1, shuffleCycle: readShuffleCycle(),
     queue: readJson("immigre-app-hub-queue", []), cart: readJson("immigre-app-hub-cart", []),
     homeLayout: normalizeHomeLayout(readJson("immigre-app-home-layout", defaultHomeLayout)),
     homeVisible: readHomeVisibility(),
@@ -91,6 +93,54 @@
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
+  function readShuffleCycle() {
+    try {
+      const value = JSON.parse(localStorage.getItem(shuffleCycleStorageKey) || "null");
+      return value && typeof value === "object" ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  function persistShuffleCycle() {
+    try {
+      if (state.shuffleCycle) localStorage.setItem(shuffleCycleStorageKey, JSON.stringify(state.shuffleCycle));
+      else localStorage.removeItem(shuffleCycleStorageKey);
+    } catch {}
+  }
+  function shuffleTrackIds(list = state.contextList) {
+    return [...new Set((Array.isArray(list) ? list : []).map((track) => String(track?.id || "")).filter(Boolean))];
+  }
+  function resetShuffleCycle(list = state.contextList, currentTrack = state.currentTrack) {
+    state.shuffleCycle = shuffleCycleApi?.create(shuffleTrackIds(list), currentTrack?.id || "") || null;
+    persistShuffleCycle();
+  }
+  function markShuffleCycleTrack(track, list = state.contextList) {
+    if (!state.shuffle || !track?.id || !shuffleCycleApi) return;
+    state.shuffleCycle = shuffleCycleApi.markPlayed(state.shuffleCycle, shuffleTrackIds(list), track.id);
+    persistShuffleCycle();
+  }
+  function takeShuffleIndex(list = state.contextList, currentTrack = state.currentTrack) {
+    if (!Array.isArray(list) || list.length < 2) return -1;
+    if (!shuffleCycleApi) {
+      const candidates = list.map((track, index) => ({ track, index })).filter((item) => item.track?.id !== currentTrack?.id);
+      return candidates[Math.floor(Math.random() * candidates.length)]?.index ?? 0;
+    }
+    const result = shuffleCycleApi.takeNext(state.shuffleCycle, shuffleTrackIds(list), currentTrack?.id || "");
+    state.shuffleCycle = result.state;
+    persistShuffleCycle();
+    return list.findIndex((track) => String(track?.id || "") === result.id);
+  }
+  function enableShuffleAndPlay(list, options = {}) {
+    if (!Array.isArray(list) || !list.length) return;
+    if (!state.shuffle) {
+      state.shuffle = true;
+      resetShuffleCycle(list, state.currentTrack && list.some((track) => track.id === state.currentTrack.id) ? state.currentTrack : null);
+      localStorage.setItem("immigre-app-shuffle", "true");
+    }
+    const index = list.length === 1 ? 0 : takeShuffleIndex(list, state.currentTrack);
+    if (index >= 0) playTrack(list[index], list, index, options);
+    updatePlayerUi();
+  }
   function readPendingListenRecords() {
     const now = Date.now();
     const records = readJson("immigre-pending-listens", []).filter((item) => {
@@ -850,6 +900,9 @@
       return state.shuffleHistory[state.shuffleHistoryIndex + 1];
     }
     if (state.shuffle && state.contextList.length > 1) {
+      const nextId = shuffleCycleApi?.peekNext(state.shuffleCycle, shuffleTrackIds(state.contextList), state.currentTrack?.id || "");
+      const nextTrack = state.contextList.find((track) => track.id === nextId);
+      if (nextTrack) return nextTrack;
       return { title: "Sélection aléatoire", account: `${state.contextList.length} titres disponibles` };
     }
     if (!state.contextList.length) return null;
@@ -941,6 +994,7 @@
   }
   function recordShuffleTrack(track) {
     if (!state.shuffle || !track?.id) return;
+    markShuffleCycleTrack(track);
     const current = state.shuffleHistory[state.shuffleHistoryIndex];
     if (current?.id === track.id) return;
     if (state.shuffleHistoryIndex < state.shuffleHistory.length - 1) state.shuffleHistory = state.shuffleHistory.slice(0, state.shuffleHistoryIndex + 1);
@@ -1136,7 +1190,7 @@
 
   function nextContextIndex() {
     if (!state.contextList.length) return -1;
-    if (state.shuffle && state.contextList.length > 1) { let next = state.contextIndex; while (next === state.contextIndex) next = Math.floor(Math.random() * state.contextList.length); return next; }
+    if (state.shuffle && state.contextList.length > 1) return takeShuffleIndex(state.contextList, state.currentTrack);
     const next = state.contextIndex + 1;
     if (next < state.contextList.length) return next;
     return state.repeat === "all" ? 0 : -1;
@@ -1618,14 +1672,14 @@
     $("#hubHomeModuleList").addEventListener("click", (event) => { const button = event.target.closest("[data-home-move]"); if (!button) return; const index = state.homeLayout.indexOf(button.dataset.homeModule); const nextIndex = button.dataset.homeMove === "up" ? index - 1 : index + 1; if (index < 0 || nextIndex < 0 || nextIndex >= state.homeLayout.length) return; [state.homeLayout[index], state.homeLayout[nextIndex]] = [state.homeLayout[nextIndex], state.homeLayout[index]]; saveHomeLayout(); });
     $$('[data-hub-music-tab]').forEach((button) => button.addEventListener("click", () => setMusicCatalogTab(button.dataset.hubMusicTab)));
     $$('[data-hub-music-space]').forEach((button) => button.addEventListener("click", () => setMusicSpace(button.dataset.hubMusicSpace)));
-    $("#hubRandomTrack").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
+    $("#hubRandomTrack").addEventListener("click", () => enableShuffleAndPlay(state.tracks, { open: true }));
     $("#hubDailyKafmusicPlay").addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     window.addEventListener("immigre:play-daily-kafmusic", () => { const track = state.dailyKafTrack; if (!track) return showToast("La Kafmusique du jour arrive bientôt."); const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     $("#hubKommuDailyPlay")?.addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     $("#hubKommuCompose")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("immigre:open-compose")));
     $("#hubLiveView")?.addEventListener("click", (event) => { const target = event.target.closest("[data-hub-open-post]"); if (target) window.dispatchEvent(new CustomEvent("immigre:open-post", { detail: { postId: target.dataset.hubOpenPost } })); });
     $("#hubClearQueue").addEventListener("click", () => { state.queue = []; localStorage.removeItem("immigre-app-hub-queue"); renderQueue(); });
-    $("#hubStartRadio").addEventListener("click", () => { if (!state.tracks.length) return; const index = Math.floor(Math.random() * state.tracks.length); state.shuffle = true; localStorage.setItem("immigre-app-shuffle", "true"); playTrack(state.tracks[index], state.tracks, index, { open: true }); });
+    $("#hubStartRadio").addEventListener("click", () => enableShuffleAndPlay(state.tracks, { open: true }));
     $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubLiveActivityRefresh")?.addEventListener("click", loadRecentActivity);
@@ -1633,7 +1687,7 @@
     window.addEventListener("immigre:activity-refresh", () => { const active = state.activityRequest; if (active) active.finally(() => loadRecentActivity()); else loadRecentActivity(); });
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; state.miniShortcutDismissed = false; localStorage.removeItem("immigre-mini-shortcut-dismissed"); syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer); $("#hubSocialMusicClose").addEventListener("click", (event) => { event.stopPropagation(); pausePlayback(); state.miniShortcutDismissed = true; localStorage.setItem("immigre-mini-shortcut-dismissed", "1"); syncMiniPlayerVisibility(); });
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious); $("#hubPlayerNextUp").addEventListener("click", () => playNext());
-    $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; localStorage.setItem("immigre-app-shuffle", state.shuffle); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: state.shuffle }).catch(() => {}); updatePlayerUi(); });
+    $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; if (state.shuffle) resetShuffleCycle(state.contextList.length ? state.contextList : state.tracks, state.currentTrack); else { state.shuffleCycle = null; persistShuffleCycle(); } localStorage.setItem("immigre-app-shuffle", state.shuffle); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: state.shuffle }).catch(() => {}); updatePlayerUi(); });
     $("#hubRepeat").addEventListener("click", () => { nativeHaptic(); state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setRepeat({ mode: state.repeat }).catch(() => {}); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });
     $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; if (state.androidNative && state.androidCurrentNativeId) { if (state.androidDuration > 0) androidAudio.seek({ position: Math.round(ratio * state.androidDuration) }).catch(() => {}); } else if (state.nativeAudio) { const audio = $("#hubAudio"); if (Number.isFinite(audio.duration)) audio.currentTime = ratio * audio.duration; } else state.widget?.getDuration((duration) => state.widget.seekTo(ratio * duration)); });
     $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); });
