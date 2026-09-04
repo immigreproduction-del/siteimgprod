@@ -1,3 +1,5 @@
+import { adminMissionControl, adminRuntimeControl } from "./_admin-control.js";
+
 let schemaPromise = null;
 
 const DAILY_MISSION_FIXED = [
@@ -36,13 +38,22 @@ function rotatingMission(group, day, offset) {
   return entries[(dayOrdinal(day) + offset) % entries.length];
 }
 
-export function dailyMissionsForDate(day = kafDay()) {
-  return [
+export function dailyMissionCatalog() {
+  return [...DAILY_MISSION_FIXED, ...Object.values(DAILY_MISSION_ROTATIONS).flat()].map((mission) => ({ ...mission }));
+}
+
+export function dailyMissionsForDate(day = kafDay(), missionIds = []) {
+  const catalog = dailyMissionCatalog();
+  const custom = Array.isArray(missionIds) && missionIds.length === 5
+    ? missionIds.map((id) => catalog.find((mission) => mission.id === id)).filter(Boolean)
+    : [];
+  const selected = custom.length === 5 ? custom : [
     ...DAILY_MISSION_FIXED,
     rotatingMission("discovery", day, 1),
     rotatingMission("social", day, 7),
     rotatingMission("games", day, 13),
-  ].map((mission) => ({ ...mission, day }));
+  ];
+  return selected.map((mission) => ({ ...mission, day }));
 }
 
 export const KAF_LEVELS = [
@@ -119,8 +130,9 @@ export async function recordKafmillionRun(db, { runId, userId, correctAnswers = 
 export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
   await ensureKafpointsSchema(db);
   const day = kafDay();
-  const bonusGames = kafmillionRewardBonus();
-  const rewardLimit = Math.max(1, Number(limit || 3) + bonusGames);
+  const runtime = await adminRuntimeControl(db).catch(() => ({ kafmillionDailyLimit: Number(limit || 3), bonusGames: kafmillionRewardBonus() }));
+  const bonusGames = Math.max(0, Number(runtime.bonusGames || 0));
+  const rewardLimit = Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + bonusGames);
   const now = new Date().toISOString();
   const beforeRow = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
   const beforeCount = Math.max(0, Math.min(rewardLimit, Number(beforeRow?.rewarded_games || 0)));
@@ -137,8 +149,9 @@ export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
 export async function kafmillionRewardStatus(db, userId, limit = 3) {
   await ensureKafpointsSchema(db);
   const day = kafDay();
-  const bonusGames = kafmillionRewardBonus();
-  const rewardLimit = Math.max(1, Number(limit || 3) + bonusGames);
+  const runtime = await adminRuntimeControl(db).catch(() => ({ kafmillionDailyLimit: Number(limit || 3), bonusGames: kafmillionRewardBonus() }));
+  const bonusGames = Math.max(0, Number(runtime.bonusGames || 0));
+  const rewardLimit = Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + bonusGames);
   const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
   const rewardedGames = Math.max(0, Math.min(rewardLimit, Number(row?.rewarded_games || 0)));
   return { rewardedGames, remaining: Math.max(0, rewardLimit - rewardedGames), limit: rewardLimit, bonusGames, day, resetsAt: kafNextResetAt() };
@@ -311,8 +324,11 @@ export async function awardKafpoints(db, { userId, action, referenceKey, points,
     const count = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = ? AND created_at >= ?").bind(userId, action, kafDayStart()).first();
     if (Number(count?.count || 0) >= maxAwardsPerDay) return { awarded: 0, capped: true };
   }
-  const result = await db.prepare(`INSERT OR IGNORE INTO community_kafpoints_ledger (id, user_id, action, reference_key, points, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), userId, action, String(referenceKey).slice(0, 180), Math.trunc(Number(points)), String(label || action).slice(0, 120), now).run();
-  return { awarded: Number(result.meta?.changes || 0) ? Math.trunc(Number(points)) : 0 };
+  const runtime = await adminRuntimeControl(db).catch(() => ({ kafpointsMultiplier: 1 }));
+  const multiplier = action === "admin-adjustment" ? 1 : Math.max(1, Number(runtime.kafpointsMultiplier || 1));
+  const awardedPoints = Math.max(1, Math.trunc(Number(points) * multiplier));
+  const result = await db.prepare(`INSERT OR IGNORE INTO community_kafpoints_ledger (id, user_id, action, reference_key, points, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), userId, action, String(referenceKey).slice(0, 180), awardedPoints, String(label || action).slice(0, 120), now).run();
+  return { awarded: Number(result.meta?.changes || 0) ? awardedPoints : 0, multiplier };
 }
 
 function missionProgress(mission, metrics) {
@@ -331,6 +347,7 @@ export async function dailyMissionsForUser(db, userId, value = new Date()) {
   await ensureKafpointsSchema(db);
   const day = kafDay(value);
   const dayStart = kafDayStart(value);
+  const missionControl = await adminMissionControl(db).catch(() => ({ day: "", missionIds: [] }));
   const [ledgerRows, uniqueListenRow, reactionRow, bookmarkRow, pollRow, blindtestRow, kafmillionRow] = await Promise.all([
     db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? GROUP BY action").bind(userId, dayStart).all(),
     db.prepare("SELECT COUNT(DISTINCT LOWER(TRIM(track_title))) AS count FROM community_listening_events WHERE user_id = ? AND verified = 1 AND track_title IS NOT NULL AND played_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
@@ -350,7 +367,7 @@ export async function dailyMissionsForUser(db, userId, value = new Date()) {
     kafmillionRuns: Number(kafmillionRow?.count || 0),
     kafmillionBestCorrect: Number(kafmillionRow?.best_correct || 0),
   };
-  const missions = dailyMissionsForDate(day).map((mission) => {
+  const missions = dailyMissionsForDate(day, missionControl.day === day ? missionControl.missionIds : []).map((mission) => {
     const progress = Math.min(mission.goal, missionProgress(mission, metrics));
     return { ...mission, progress, complete: progress >= mission.goal };
   });

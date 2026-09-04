@@ -79,6 +79,27 @@ const kafpointsCore = (await loadModule("functions/api/_kafpoints.js")).namespac
 const push = (await loadModule("functions/api/push.js")).namespace;
 const calendarReminders = (await loadModule("functions/api/calendar-reminders.js")).namespace;
 const passportCalibration = (await loadModule("functions/api/passport-calibration.js")).namespace;
+const adminControl = (await loadModule("functions/api/admin-control.js")).namespace;
+
+let adminControlResponse = await adminControl.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/admin-control", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", "Content-Type": "application/json" },
+    body: { action: "dashboard", username: "admin", password: "wrong" },
+  }),
+  env: { ADMIN_PASSWORD: "secret", IMMIGRE_DB: fakeDb() },
+});
+assert.equal(adminControlResponse.status, 401, "The control center must reject invalid admin credentials");
+
+adminControlResponse = await adminControl.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/admin-control", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", "Content-Type": "application/json" },
+    body: { action: "dashboard", username: "admin", password: "secret" },
+  }),
+  env: { ADMIN_PASSWORD: "secret", IMMIGRE_DB: fakeDb() },
+});
+assert.equal(adminControlResponse.status, 200, "An authenticated admin must be able to open the control center");
 
 const passportKv = fakeKv();
 let passportCalibrationResponse = await passportCalibration.onRequestPost({

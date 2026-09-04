@@ -1086,7 +1086,8 @@
         <div class="page-shell admin-shell">
           <div class="page-heading">
             <p class="eyebrow">Privé</p>
-            <h1>Admin</h1>
+            <h1>Centre de contrôle</h1>
+            <p>Pilote l’application, ses récompenses et la kommu depuis un seul endroit.</p>
           </div>
 
           <div class="admin-login" id="adminLogin">
@@ -1103,6 +1104,112 @@
           </div>
 
           <div class="admin-panel" id="adminPanel" hidden>
+            <header class="admin-control-header">
+              <div>
+                <p class="eyebrow">Immigré App</p>
+                <h2>Vue de commandement</h2>
+                <p>État de la plateforme, opérations temporaires et actions sensibles.</p>
+              </div>
+              <div class="admin-control-health"><i></i><span id="adminControlHealth">Connexion au contrôle...</span></div>
+            </header>
+
+            <nav class="admin-control-tabs" aria-label="Sections du centre de contrôle">
+              <button type="button" class="is-active" data-admin-control-tab="overview">Vue d’ensemble</button>
+              <button type="button" data-admin-control-tab="operations">Opérations</button>
+              <button type="button" data-admin-control-tab="missions">Missions</button>
+              <button type="button" data-admin-control-tab="members">Membres &amp; KP</button>
+              <button type="button" data-admin-control-tab="notifications">Notifications</button>
+              <button type="button" data-admin-control-tab="tools">Outils</button>
+              <button type="button" data-admin-control-tab="passports">Passeports</button>
+            </nav>
+
+            <section class="admin-control-view" data-admin-control-panel="overview">
+              <div class="admin-control-kpis" id="adminControlKpis" aria-live="polite">
+                <p class="admin-control-loading">Chargement des indicateurs...</p>
+              </div>
+              <div class="admin-control-grid">
+                <section class="admin-control-block">
+                  <header><div><p class="eyebrow">En cours</p><h3>Opérations actives</h3></div><button class="button secondary" type="button" data-admin-control-go="operations">Gérer</button></header>
+                  <div id="adminControlActiveOperations"></div>
+                </section>
+                <section class="admin-control-block">
+                  <header><div><p class="eyebrow">Traçabilité</p><h3>Dernières actions</h3></div><button class="button secondary" type="button" id="adminControlRefresh">Actualiser</button></header>
+                  <div class="admin-control-audit" id="adminControlAudit"></div>
+                </section>
+              </div>
+            </section>
+
+            <section class="admin-control-view" data-admin-control-panel="operations" hidden>
+              <div class="admin-control-grid admin-control-grid-operations">
+                <form class="admin-control-block admin-control-form" id="adminOperationForm">
+                  <header><div><p class="eyebrow">Programmation</p><h3>Créer une opération</h3></div></header>
+                  <label>Type d’opération<select id="adminOperationType"><option value="kafmillion_bonus">Parties Kafmillion bonus</option><option value="kafpoints_multiplier">Multiplicateur de Kafpoints</option></select></label>
+                  <label>Nom interne<input id="adminOperationTitle" maxlength="80" placeholder="Ex. Week-end Kafmillion" required /></label>
+                  <label><span id="adminOperationValueLabel">Parties supplémentaires</span><input id="adminOperationValue" type="number" min="1" max="20" step="1" value="3" required /></label>
+                  <div class="admin-control-form-row"><label>Début<input id="adminOperationStart" type="datetime-local" required /></label><label>Fin<input id="adminOperationEnd" type="datetime-local" required /></label></div>
+                  <button class="button primary" type="submit">Programmer l’opération</button>
+                  <p class="admin-control-status" id="adminOperationStatus" role="status"></p>
+                </form>
+                <form class="admin-control-block admin-control-form" id="adminGameControlForm">
+                  <header><div><p class="eyebrow">Règles permanentes</p><h3>Qui veut gagner des Kafpoints</h3></div></header>
+                  <label>Parties récompensées par jour<input id="adminKafmillionDailyLimit" type="number" min="1" max="20" step="1" value="3" /></label>
+                  <p>Les opérations bonus s’ajoutent automatiquement à cette limite et expirent sans intervention.</p>
+                  <button class="button primary" type="submit">Enregistrer la règle</button>
+                  <p class="admin-control-status" id="adminGameControlStatus" role="status"></p>
+                </form>
+              </div>
+              <section class="admin-control-block admin-control-operation-list-block">
+                <header><div><p class="eyebrow">Planning</p><h3>Toutes les opérations</h3></div></header>
+                <div class="admin-control-operation-list" id="adminControlOperations"></div>
+              </section>
+            </section>
+
+            <section class="admin-control-view" data-admin-control-panel="missions" hidden>
+              <div class="admin-control-grid">
+                <form class="admin-control-block admin-control-form" id="adminMissionForm">
+                  <header><div><p class="eyebrow">Programme quotidien</p><h3>Composer les 5 missions</h3><p>La sélection remplace la rotation automatique uniquement à la date choisie.</p></div></header>
+                  <label>Date d’application<input id="adminMissionDay" type="date" required /></label>
+                  <div class="admin-mission-selectors" id="adminMissionSelectors"></div>
+                  <button class="button primary" type="submit">Programmer ces missions</button>
+                  <p class="admin-control-status" id="adminMissionStatus" role="status"></p>
+                </form>
+                <section class="admin-control-block">
+                  <header><div><p class="eyebrow">Aperçu</p><h3>Programme sélectionné</h3></div></header>
+                  <div class="admin-mission-preview" id="adminMissionPreview"></div>
+                </section>
+              </div>
+            </section>
+
+            <section class="admin-control-view" data-admin-control-panel="members" hidden>
+              <form class="admin-control-member-search" id="adminMemberSearchForm">
+                <label><span>Rechercher un membre</span><input id="adminMemberSearch" type="search" autocomplete="off" placeholder="Pseudo ou nom affiché" /></label>
+                <button class="button secondary" type="submit">Rechercher</button>
+              </form>
+              <div class="admin-control-grid admin-control-grid-members">
+                <section class="admin-control-block"><header><div><p class="eyebrow">Komptes</p><h3>Membres</h3></div></header><div class="admin-control-members" id="adminControlMembers"></div></section>
+                <form class="admin-control-block admin-control-form" id="adminKafpointsAdjustForm">
+                  <header><div><p class="eyebrow">Portefeuille</p><h3>Ajuster des Kafpoints</h3></div></header>
+                  <label>Pseudo<input id="adminKafpointsMember" maxlength="24" required /></label>
+                  <label>Montant KP<input id="adminKafpointsAmount" type="number" min="-100000" max="100000" step="1" placeholder="Ex. 50 ou -20" required /></label>
+                  <label>Raison<input id="adminKafpointsReason" maxlength="120" placeholder="Obligatoire pour le journal d’audit" required /></label>
+                  <button class="button primary" type="submit">Appliquer l’ajustement</button>
+                  <p class="admin-control-status" id="adminKafpointsAdjustStatus" role="status"></p>
+                </form>
+              </div>
+            </section>
+
+            <section class="admin-control-view" data-admin-control-panel="notifications" hidden>
+              <form class="admin-control-block admin-control-form admin-control-notification-form" id="adminNotificationForm">
+                <header><div><p class="eyebrow">Diffusion</p><h3>Notifier toute la kommu</h3><p id="adminNotificationDelivery">Vérification des canaux...</p></div></header>
+                <label>Titre<input id="adminNotificationTitle" maxlength="80" placeholder="Immigré App" required /></label>
+                <label>Message<textarea id="adminNotificationMessage" maxlength="240" rows="4" required></textarea></label>
+                <label>Destination dans l’app<input id="adminNotificationUrl" maxlength="300" value="/social-app/" /></label>
+                <button class="button primary" type="submit">Envoyer la notification</button>
+                <p class="admin-control-status" id="adminNotificationStatus" role="status"></p>
+              </form>
+            </section>
+
+            <section class="admin-control-view" data-admin-control-panel="tools" hidden>
             <div class="section-title-row">
               <div>
                 <p class="eyebrow">Store</p>
@@ -1165,8 +1272,9 @@
               <button class="button primary" type="button" id="adminCommunityResetPassword">Réinitialiser</button>
             </div>
             <p class="admin-error" id="adminCommunityPasswordResult"></p>
+            </section>
 
-            <section class="passport-calibration-admin" id="passportCalibrationAdmin" aria-labelledby="passportCalibrationTitle">
+            <section class="passport-calibration-admin admin-control-view" id="passportCalibrationAdmin" data-admin-control-panel="passports" aria-labelledby="passportCalibrationTitle" hidden>
               <header class="passport-calibration-heading">
                 <div>
                   <p class="eyebrow">Passeports membres</p>

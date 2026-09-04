@@ -707,12 +707,17 @@
   }
 
   function showDailyBonusNotice(status = {}) {
-    if (!(Number(status.bonusGames || 0) > 0)) return;
+    const bonusGames = Math.max(0, Math.trunc(Number(status.bonusGames || 0)));
+    if (!bonusGames) return;
     const day = String(status.day || parisDay());
     const noticeKey = `immigre-kafmillion-daily-bonus-v1:${day}`;
     try { if (localStorage.getItem(noticeKey) === "1") return; } catch {}
     const notice = $("#kqmBonusRewardNotice");
     if (!notice) return;
+    const title = $("#kqmBonusRewardTitle");
+    const description = notice.querySelector(".kqm-reward-limit-card > p");
+    if (title) title.textContent = `${bonusGames} partie${bonusGames > 1 ? "s" : ""} de Qui veut gagner des Kafpoints offerte${bonusGames > 1 ? "s" : ""} aujourd’hui`;
+    if (description) description.textContent = `Tu disposes de ${bonusGames} partie${bonusGames > 1 ? "s" : ""} récompensée${bonusGames > 1 ? "s" : ""} supplémentaire${bonusGames > 1 ? "s" : ""} jusqu’à minuit.`;
     const show = () => {
       const blockingPopup = ["#kqmAnnouncement", "#kqmRewardLimitNotice"].some((selector) => {
         const element = $(selector);

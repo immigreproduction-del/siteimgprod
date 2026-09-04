@@ -479,6 +479,44 @@ const adminCommunityResetPassword = document.querySelector("#adminCommunityReset
 const adminCommunityPasswordResult = document.querySelector("#adminCommunityPasswordResult");
 const adminCommunityPlaylistList = document.querySelector("#adminCommunityPlaylistList");
 const adminCommunityPlaylistRefresh = document.querySelector("#adminCommunityPlaylistRefresh");
+const adminControlTabs = document.querySelectorAll("[data-admin-control-tab]");
+const adminControlPanels = document.querySelectorAll("[data-admin-control-panel]");
+const adminControlHealth = document.querySelector("#adminControlHealth");
+const adminControlKpis = document.querySelector("#adminControlKpis");
+const adminControlActiveOperations = document.querySelector("#adminControlActiveOperations");
+const adminControlOperations = document.querySelector("#adminControlOperations");
+const adminControlAudit = document.querySelector("#adminControlAudit");
+const adminControlRefresh = document.querySelector("#adminControlRefresh");
+const adminOperationForm = document.querySelector("#adminOperationForm");
+const adminOperationType = document.querySelector("#adminOperationType");
+const adminOperationTitle = document.querySelector("#adminOperationTitle");
+const adminOperationValue = document.querySelector("#adminOperationValue");
+const adminOperationValueLabel = document.querySelector("#adminOperationValueLabel");
+const adminOperationStart = document.querySelector("#adminOperationStart");
+const adminOperationEnd = document.querySelector("#adminOperationEnd");
+const adminOperationStatus = document.querySelector("#adminOperationStatus");
+const adminGameControlForm = document.querySelector("#adminGameControlForm");
+const adminKafmillionDailyLimit = document.querySelector("#adminKafmillionDailyLimit");
+const adminGameControlStatus = document.querySelector("#adminGameControlStatus");
+const adminMissionForm = document.querySelector("#adminMissionForm");
+const adminMissionDay = document.querySelector("#adminMissionDay");
+const adminMissionSelectors = document.querySelector("#adminMissionSelectors");
+const adminMissionPreview = document.querySelector("#adminMissionPreview");
+const adminMissionStatus = document.querySelector("#adminMissionStatus");
+const adminMemberSearchForm = document.querySelector("#adminMemberSearchForm");
+const adminMemberSearch = document.querySelector("#adminMemberSearch");
+const adminControlMembers = document.querySelector("#adminControlMembers");
+const adminKafpointsAdjustForm = document.querySelector("#adminKafpointsAdjustForm");
+const adminKafpointsMember = document.querySelector("#adminKafpointsMember");
+const adminKafpointsAmount = document.querySelector("#adminKafpointsAmount");
+const adminKafpointsReason = document.querySelector("#adminKafpointsReason");
+const adminKafpointsAdjustStatus = document.querySelector("#adminKafpointsAdjustStatus");
+const adminNotificationForm = document.querySelector("#adminNotificationForm");
+const adminNotificationTitle = document.querySelector("#adminNotificationTitle");
+const adminNotificationMessage = document.querySelector("#adminNotificationMessage");
+const adminNotificationUrl = document.querySelector("#adminNotificationUrl");
+const adminNotificationDelivery = document.querySelector("#adminNotificationDelivery");
+const adminNotificationStatus = document.querySelector("#adminNotificationStatus");
 const publicScoreboardList = document.querySelector("#publicScoreboardList");
 const scoreboardRefresh = document.querySelector("#scoreboardRefresh");
 const gameBoard = document.querySelector("#gameBoard");
@@ -588,6 +626,7 @@ let activePlaylistId = "";
 let activeProfileId = "";
 let activeProfileUsername = "";
 let adminCommunityPlaylists = [];
+let adminControlData = null;
 let listeningHistory = [];
 let listeningEvents = [];
 let globalPlayerDurationSeconds = 0;
@@ -6131,12 +6170,177 @@ async function loadAdminCommunityPlaylists() {
   }
 }
 
+async function adminControlApi(action, payload = {}) {
+  const response = await fetch("/api/admin-control", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ action, username: adminUsername, password: adminPassword, ...payload }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Action impossible.");
+  return data;
+}
+
+function adminControlDate(value, withTime = true) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date inconnue";
+  return date.toLocaleString("fr-FR", withTime
+    ? { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }
+    : { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function adminOperationMeta(operation) {
+  const now = Date.now();
+  const starts = Date.parse(operation.startsAt);
+  const ends = Date.parse(operation.endsAt);
+  if (operation.status === "cancelled") return { label: "Annulée", className: "is-cancelled" };
+  if (operation.status === "paused") return { label: "En pause", className: "is-paused" };
+  if (Number.isFinite(ends) && ends <= now) return { label: "Terminée", className: "is-ended" };
+  if (Number.isFinite(starts) && starts > now) return { label: "Programmée", className: "is-scheduled" };
+  return { label: "Active", className: "is-active" };
+}
+
+function adminOperationDescription(operation) {
+  if (operation.type === "kafmillion_bonus") return `+${Number(operation.config?.games || 0)} partie(s) récompensée(s)`;
+  if (operation.type === "kafpoints_multiplier") return `Gains multipliés par ${Number(operation.config?.multiplier || 1).toLocaleString("fr-FR")}`;
+  if (operation.type === "announcement") return operation.config?.message || "Notification générale";
+  return operation.type;
+}
+
+function renderAdminOperations(operations = [], compact = false) {
+  const visible = compact
+    ? operations.filter((operation) => adminOperationMeta(operation).label === "Active").slice(0, 6)
+    : operations;
+  if (!visible.length) return `<p class="admin-control-empty">Aucune opération ${compact ? "active" : "enregistrée"}.</p>`;
+  return visible.map((operation) => {
+    const meta = adminOperationMeta(operation);
+    const canPause = meta.label === "Active" || meta.label === "Programmée";
+    const canActivate = operation.status === "paused";
+    return `<article class="admin-control-operation ${meta.className}">
+      <div><span class="admin-control-state">${escapeHtml(meta.label)}</span><strong>${escapeHtml(operation.title)}</strong><p>${escapeHtml(adminOperationDescription(operation))}</p><small>${escapeHtml(adminControlDate(operation.startsAt))} au ${escapeHtml(adminControlDate(operation.endsAt))}</small></div>
+      ${compact || meta.label === "Terminée" || meta.label === "Annulée" ? "" : `<div class="admin-control-operation-actions">
+        ${canPause ? `<button class="button secondary" type="button" data-admin-operation-status="paused" data-operation-id="${escapeHtml(operation.id)}">Pause</button>` : ""}
+        ${canActivate ? `<button class="button secondary" type="button" data-admin-operation-status="active" data-operation-id="${escapeHtml(operation.id)}">Réactiver</button>` : ""}
+        <button class="button secondary danger" type="button" data-admin-operation-status="cancelled" data-operation-id="${escapeHtml(operation.id)}">Annuler</button>
+      </div>`}
+    </article>`;
+  }).join("");
+}
+
+function renderAdminMembers(members = []) {
+  if (!adminControlMembers) return;
+  adminControlMembers.innerHTML = members.length ? members.map((member) => `
+    <button class="admin-control-member" type="button" data-admin-select-member="${escapeHtml(member.username)}">
+      <span class="admin-control-member-avatar">${member.avatarUrl ? `<img src="${escapeHtml(member.avatarUrl)}" alt="" />` : escapeHtml(member.username.slice(0, 1).toUpperCase())}</span>
+      <span><strong>${escapeHtml(member.displayName)}</strong><small>@${escapeHtml(member.username)} · ${member.lastSeenAt ? `vu ${escapeHtml(adminControlDate(member.lastSeenAt))}` : "jamais connecté"}</small></span>
+      <em>${Number(member.balance || 0).toLocaleString("fr-FR")} KP</em>
+    </button>`).join("") : `<p class="admin-control-empty">Aucun membre trouvé.</p>`;
+}
+
+function renderAdminAudit(audits = []) {
+  if (!adminControlAudit) return;
+  const labels = {
+    "operation-created": "Opération créée",
+    "operation-active": "Opération réactivée",
+    "operation-paused": "Opération mise en pause",
+    "operation-cancelled": "Opération annulée",
+    "game-control-updated": "Règle de jeu modifiée",
+    "daily-missions-updated": "Missions programmées",
+    "kafpoints-adjusted": "Solde KP ajusté",
+    "notification-broadcast": "Notification envoyée",
+  };
+  adminControlAudit.innerHTML = audits.length ? audits.slice(0, 12).map((entry) => {
+    const detail = entry.details || {};
+    const summary = entry.action === "kafpoints-adjusted"
+      ? `${detail.username || "Membre"} · ${Number(detail.points || 0) > 0 ? "+" : ""}${Number(detail.points || 0)} KP`
+      : entry.action === "notification-broadcast"
+        ? `${Number(detail.delivered || 0)} appareil(s) livré(s)`
+        : detail.title || entry.targetId || entry.targetType;
+    return `<article><i></i><div><strong>${escapeHtml(labels[entry.action] || entry.action)}</strong><span>${escapeHtml(summary)}</span><small>${escapeHtml(entry.actor)} · ${escapeHtml(adminControlDate(entry.createdAt))}</small></div></article>`;
+  }).join("") : `<p class="admin-control-empty">Le journal est encore vide.</p>`;
+}
+
+function updateAdminMissionPreview() {
+  if (!adminMissionPreview || !adminControlData) return;
+  const catalog = adminControlData.missionCatalog || [];
+  const selected = [...adminMissionSelectors.querySelectorAll("select")].map((select) => catalog.find((mission) => mission.id === select.value)).filter(Boolean);
+  adminMissionPreview.innerHTML = selected.length ? selected.map((mission, index) => `<article><span>${index + 1}</span><div><strong>${escapeHtml(mission.label)}</strong><small>${escapeHtml(mission.hint)} · objectif ${Number(mission.goal || 1)}</small></div><em>${escapeHtml(mission.rewardLabel || `+${Number(mission.points || 0)} KP`)}</em></article>`).join("") : `<p class="admin-control-empty">Sélectionne les missions à afficher.</p>`;
+}
+
+function renderAdminMissionControl(data) {
+  if (!adminMissionSelectors || !adminMissionDay) return;
+  const catalog = data.missionCatalog || [];
+  const configured = data.missionControl?.missionIds?.length === 5 ? data.missionControl.missionIds : data.suggestedMissions || [];
+  adminMissionDay.value = data.missionControl?.day || adminLocalDateTime(new Date()).slice(0, 10);
+  adminMissionSelectors.innerHTML = Array.from({ length: 5 }, (_, index) => `<label>Mission ${index + 1}<select data-admin-mission-select>${catalog.map((mission) => `<option value="${escapeHtml(mission.id)}" ${configured[index] === mission.id ? "selected" : ""}>${escapeHtml(mission.label)}</option>`).join("")}</select></label>`).join("");
+  updateAdminMissionPreview();
+}
+
+function renderAdminControl(data) {
+  adminControlData = data;
+  const stats = data.stats || {};
+  const kpis = [
+    ["Membres", stats.users, `${stats.activeUsers || 0} actifs sur 24 h`],
+    ["Kafpoints aujourd’hui", stats.kafpointsToday, "gains distribués"],
+    ["Écoutes aujourd’hui", stats.listensToday, "écoutes vérifiées"],
+    ["Parties Kafmillion", stats.gamesToday, "parties aujourd’hui"],
+    ["Tweets aujourd’hui", stats.postsToday, "publications"],
+    ["Appareils notifiables", stats.pushDevices, "Web Push + Android"],
+  ];
+  if (adminControlKpis) adminControlKpis.innerHTML = kpis.map(([label, value, note]) => `<article><span>${escapeHtml(label)}</span><strong>${Number(value || 0).toLocaleString("fr-FR")}</strong><small>${escapeHtml(note)}</small></article>`).join("");
+  if (adminControlActiveOperations) adminControlActiveOperations.innerHTML = renderAdminOperations(data.operations || [], true);
+  if (adminControlOperations) adminControlOperations.innerHTML = renderAdminOperations(data.operations || []);
+  renderAdminAudit(data.audits || []);
+  renderAdminMembers(data.members || []);
+  renderAdminMissionControl(data);
+  if (adminKafmillionDailyLimit) adminKafmillionDailyLimit.value = String(data.settings?.kafmillionDailyLimit || 3);
+  if (adminNotificationDelivery) {
+    const channels = [data.delivery?.webPush ? "Web Push prêt" : "Web Push indisponible", data.delivery?.firebase ? "Android prêt" : "Android indisponible"];
+    adminNotificationDelivery.textContent = `${channels.join(" · ")} · ${Number(stats.pushDevices || 0)} appareil(s) enregistré(s)`;
+  }
+  if (adminControlHealth) adminControlHealth.textContent = "Systèmes connectés";
+}
+
+async function loadAdminControl(search = "") {
+  if (adminControlHealth) adminControlHealth.textContent = "Synchronisation...";
+  try {
+    const data = await adminControlApi("dashboard", { search });
+    renderAdminControl(data);
+    return data;
+  } catch (error) {
+    if (adminControlHealth) adminControlHealth.textContent = "Contrôle indisponible";
+    if (adminControlKpis) adminControlKpis.innerHTML = `<p class="admin-error">${escapeHtml(error.message)}</p>`;
+    throw error;
+  }
+}
+
+function selectAdminControlTab(name) {
+  adminControlTabs.forEach((button) => button.classList.toggle("is-active", button.dataset.adminControlTab === name));
+  adminControlPanels.forEach((panel) => { panel.hidden = panel.dataset.adminControlPanel !== name; });
+}
+
+function adminLocalDateTime(date) {
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function setAdminOperationDefaults() {
+  const start = new Date();
+  start.setMinutes(Math.ceil(start.getMinutes() / 15) * 15, 0, 0);
+  const end = new Date(start.getTime() + 24 * 3600000);
+  if (adminOperationStart) adminOperationStart.value = adminLocalDateTime(start);
+  if (adminOperationEnd) adminOperationEnd.value = adminLocalDateTime(end);
+}
+
 function unlockAdmin() {
   adminLogin.hidden = true;
   adminPanel.hidden = false;
   renderAdminProducts();
   loadScoreboard();
   loadAdminCommunityPlaylists();
+  setAdminOperationDefaults();
+  loadAdminControl().catch(() => {});
 }
 
 async function loadProducts() {
@@ -7187,6 +7391,155 @@ adminCommunityResetPassword?.addEventListener("click", async () => {
 });
 
 adminCommunityPlaylistRefresh?.addEventListener("click", loadAdminCommunityPlaylists);
+
+adminPanel?.addEventListener("click", async (event) => {
+  const tab = event.target.closest("[data-admin-control-tab], [data-admin-control-go]");
+  if (tab) {
+    selectAdminControlTab(tab.dataset.adminControlTab || tab.dataset.adminControlGo);
+    return;
+  }
+  const member = event.target.closest("[data-admin-select-member]");
+  if (member) {
+    selectAdminControlTab("members");
+    adminKafpointsMember.value = member.dataset.adminSelectMember || "";
+    adminKafpointsAmount.focus();
+    return;
+  }
+  const operationButton = event.target.closest("[data-admin-operation-status]");
+  if (!operationButton) return;
+  const status = operationButton.dataset.adminOperationStatus;
+  if (status === "cancelled" && !window.confirm("Annuler cette opération ? Elle cessera immédiatement d’avoir un effet.")) return;
+  operationButton.disabled = true;
+  try {
+    const result = await adminControlApi("set-operation-status", { operationId: operationButton.dataset.operationId, status });
+    renderAdminControl(result.dashboard);
+  } catch (error) {
+    if (adminOperationStatus) adminOperationStatus.textContent = error.message;
+  } finally {
+    operationButton.disabled = false;
+  }
+});
+
+adminControlRefresh?.addEventListener("click", () => loadAdminControl().catch(() => {}));
+
+adminOperationType?.addEventListener("change", () => {
+  const multiplier = adminOperationType.value === "kafpoints_multiplier";
+  adminOperationValueLabel.textContent = multiplier ? "Multiplicateur" : "Parties supplémentaires";
+  adminOperationValue.min = multiplier ? "1.1" : "1";
+  adminOperationValue.max = multiplier ? "5" : "20";
+  adminOperationValue.step = multiplier ? "0.1" : "1";
+  adminOperationValue.value = multiplier ? "2" : "3";
+});
+
+adminOperationForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = adminOperationForm.querySelector("[type='submit']");
+  submit.disabled = true;
+  adminOperationStatus.textContent = "Création en cours...";
+  try {
+    const result = await adminControlApi("create-operation", {
+      type: adminOperationType.value,
+      title: adminOperationTitle.value,
+      value: Number(adminOperationValue.value),
+      startsAt: new Date(adminOperationStart.value).toISOString(),
+      endsAt: new Date(adminOperationEnd.value).toISOString(),
+    });
+    renderAdminControl(result.dashboard);
+    adminOperationTitle.value = "";
+    setAdminOperationDefaults();
+    adminOperationStatus.textContent = "Opération programmée et journalisée.";
+  } catch (error) {
+    adminOperationStatus.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+adminGameControlForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = adminGameControlForm.querySelector("[type='submit']");
+  submit.disabled = true;
+  adminGameControlStatus.textContent = "Enregistrement...";
+  try {
+    const result = await adminControlApi("set-game-control", { kafmillionDailyLimit: Number(adminKafmillionDailyLimit.value) });
+    renderAdminControl(result.dashboard);
+    adminGameControlStatus.textContent = "Règle appliquée immédiatement.";
+  } catch (error) {
+    adminGameControlStatus.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+adminMissionSelectors?.addEventListener("change", updateAdminMissionPreview);
+
+adminMissionForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = adminMissionForm.querySelector("[type='submit']");
+  const missionIds = [...adminMissionSelectors.querySelectorAll("select")].map((select) => select.value);
+  if (new Set(missionIds).size !== 5) {
+    adminMissionStatus.textContent = "Chaque mission doit être différente.";
+    return;
+  }
+  submit.disabled = true;
+  adminMissionStatus.textContent = "Programmation en cours...";
+  try {
+    const result = await adminControlApi("set-daily-missions", { day: adminMissionDay.value, missionIds });
+    renderAdminControl(result.dashboard);
+    adminMissionStatus.textContent = "Les 5 missions sont programmées pour cette date.";
+  } catch (error) {
+    adminMissionStatus.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+adminMemberSearchForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  loadAdminControl(adminMemberSearch.value.trim()).catch(() => {});
+});
+
+adminKafpointsAdjustForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = adminKafpointsAdjustForm.querySelector("[type='submit']");
+  submit.disabled = true;
+  adminKafpointsAdjustStatus.textContent = "Ajustement en cours...";
+  try {
+    const points = Number(adminKafpointsAmount.value);
+    const result = await adminControlApi("adjust-kafpoints", { member: adminKafpointsMember.value, points, reason: adminKafpointsReason.value });
+    renderAdminControl(result.dashboard);
+    adminKafpointsAdjustStatus.textContent = `${points > 0 ? "+" : ""}${points} KP appliqués et inscrits dans l’audit.`;
+    adminKafpointsAmount.value = "";
+    adminKafpointsReason.value = "";
+  } catch (error) {
+    adminKafpointsAdjustStatus.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+adminNotificationForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!window.confirm("Envoyer cette notification à tous les appareils abonnés ?")) return;
+  const submit = adminNotificationForm.querySelector("[type='submit']");
+  submit.disabled = true;
+  adminNotificationStatus.textContent = "Diffusion en cours...";
+  try {
+    const result = await adminControlApi("broadcast-notification", {
+      title: adminNotificationTitle.value,
+      message: adminNotificationMessage.value,
+      url: adminNotificationUrl.value,
+    });
+    renderAdminControl(result.dashboard);
+    adminNotificationStatus.textContent = `${Number(result.delivered || 0)} appareil(s) notifié(s) sur ${Number(result.recipients || 0)} membre(s).`;
+    adminNotificationTitle.value = "";
+    adminNotificationMessage.value = "";
+  } catch (error) {
+    adminNotificationStatus.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
 
 adminEnter.addEventListener("click", async () => {
   adminEnter.disabled = true;
