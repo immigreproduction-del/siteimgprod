@@ -673,6 +673,33 @@
     document.body.classList.remove("kqm-reward-limit-open");
   }
 
+  function showDailyBonusNotice(status = {}) {
+    if (!(Number(status.bonusGames || 0) > 0)) return;
+    const day = String(status.day || parisDay());
+    const noticeKey = `immigre-kafmillion-daily-bonus-v1:${day}`;
+    try { if (localStorage.getItem(noticeKey) === "1") return; } catch {}
+    const notice = $("#kqmBonusRewardNotice");
+    if (!notice) return;
+    const show = () => {
+      const blockingPopup = ["#kqmAnnouncement", "#kqmRewardLimitNotice", "#hubUpgrade", "#hubNativeUpdate", "#appIntroWelcome", "#appDailyVote", "#appInstallGuide"].some((selector) => {
+        const element = $(selector);
+        return element && !element.hidden;
+      });
+      if (blockingPopup) return later(show, 800);
+      try { localStorage.setItem(noticeKey, "1"); } catch {}
+      notice.hidden = false;
+      document.body.classList.add("kqm-reward-limit-open");
+    };
+    later(show, 200);
+  }
+
+  function hideDailyBonusNotice() {
+    const notice = $("#kqmBonusRewardNotice");
+    if (!notice) return;
+    notice.hidden = true;
+    document.body.classList.remove("kqm-reward-limit-open");
+  }
+
   function updateRewardCounter(status = {}) {
     const limit = Math.max(1, Number(status.rewardLimit || status.limit || state.rewardStatus.limit || 3));
     const rewardedGames = Math.max(0, Math.min(limit, Number(status.rewardedGames ?? state.rewardStatus.rewardedGames ?? 0)));
@@ -712,7 +739,11 @@
   async function loadRewardStatus() {
     try {
       const response = await fetch("/api/kafpoints?view=kafmillion-rewards", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
-      if (response.ok) updateRewardCounter(await response.json());
+      if (response.ok) {
+        const status = await response.json();
+        updateRewardCounter(status);
+        showDailyBonusNotice(status);
+      }
     } catch {
       scheduleRewardReset();
     }
@@ -1504,6 +1535,8 @@
   $("#kqmLeaderboardProfileBackdrop")?.addEventListener("click", () => closeLeaderboardProfile(false));
   $("#kqmRewardLimitClose")?.addEventListener("click", hideRewardLimitNotice);
   $("#kqmRewardLimitContinue")?.addEventListener("click", hideRewardLimitNotice);
+  $("#kqmBonusRewardClose")?.addEventListener("click", hideDailyBonusNotice);
+  $("#kqmBonusRewardContinue")?.addEventListener("click", hideDailyBonusNotice);
   $("#kqmExitConfirmationClose")?.addEventListener("click", hideExitConfirmation);
   $("#kqmExitConfirmationStay")?.addEventListener("click", hideExitConfirmation);
   $("#kqmExitConfirmationConfirm")?.addEventListener("click", confirmExitFromGame);

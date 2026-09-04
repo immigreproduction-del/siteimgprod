@@ -71,7 +71,7 @@ export async function onRequestPost({ request, env }) {
           : { awarded: 0, rewardedGames: slot.rewardedGames, rewardLimit: slot.limit, rewardCapped: !slot.granted, rewardLimitReached: slot.limitReached, rewardLimitJustReached: slot.limitJustReached };
       }
       const rewardStatus = await kafmillionRewardStatus(env.IMMIGRE_DB, user.id, 3);
-      result = { ...reward, ...recorded, rewardedGames: rewardStatus.rewardedGames, rewardLimit: rewardStatus.limit, rewardLimitReached: rewardStatus.remaining === 0, day: rewardStatus.day, resetsAt: rewardStatus.resetsAt };
+      result = { ...reward, ...recorded, rewardedGames: rewardStatus.rewardedGames, rewardLimit: rewardStatus.limit, bonusGames: rewardStatus.bonusGames, rewardLimitReached: rewardStatus.remaining === 0, day: rewardStatus.day, resetsAt: rewardStatus.resetsAt };
     }
     else return json({ error: "Action Kafpoints inconnue." }, 400);
     return json({ ok: true, result, ...(await kafpointsDashboard(env.IMMIGRE_DB, user.id)) });

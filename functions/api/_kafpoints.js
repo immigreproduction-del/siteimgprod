@@ -119,25 +119,29 @@ export async function recordKafmillionRun(db, { runId, userId, correctAnswers = 
 export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
   await ensureKafpointsSchema(db);
   const day = kafDay();
+  const bonusGames = kafmillionRewardBonus();
+  const rewardLimit = Math.max(1, Number(limit || 3) + bonusGames);
   const now = new Date().toISOString();
   const beforeRow = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
-  const beforeCount = Math.max(0, Math.min(limit, Number(beforeRow?.rewarded_games || 0)));
+  const beforeCount = Math.max(0, Math.min(rewardLimit, Number(beforeRow?.rewarded_games || 0)));
   await db.prepare("INSERT OR IGNORE INTO community_kafmillion_daily_reward_limits (user_id, reward_day, rewarded_games, updated_at) VALUES (?, ?, 0, ?)")
     .bind(userId, day, now).run();
   const update = await db.prepare("UPDATE community_kafmillion_daily_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND reward_day = ? AND rewarded_games < ?")
-    .bind(now, userId, day, limit).run();
+    .bind(now, userId, day, rewardLimit).run();
   const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
   const rewardedGames = Number(row?.rewarded_games || 0);
   const granted = Number(update.meta?.changes || 0) > 0;
-  return { granted, rewardedGames, limit, day, resetsAt: kafNextResetAt(), limitReached: rewardedGames >= limit, limitJustReached: granted && beforeCount < limit && rewardedGames >= limit };
+  return { granted, rewardedGames, limit: rewardLimit, bonusGames, day, resetsAt: kafNextResetAt(), limitReached: rewardedGames >= rewardLimit, limitJustReached: granted && beforeCount < rewardLimit && rewardedGames >= rewardLimit };
 }
 
 export async function kafmillionRewardStatus(db, userId, limit = 3) {
   await ensureKafpointsSchema(db);
   const day = kafDay();
+  const bonusGames = kafmillionRewardBonus();
+  const rewardLimit = Math.max(1, Number(limit || 3) + bonusGames);
   const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
-  const rewardedGames = Math.max(0, Math.min(limit, Number(row?.rewarded_games || 0)));
-  return { rewardedGames, remaining: Math.max(0, limit - rewardedGames), limit, day, resetsAt: kafNextResetAt() };
+  const rewardedGames = Math.max(0, Math.min(rewardLimit, Number(row?.rewarded_games || 0)));
+  return { rewardedGames, remaining: Math.max(0, rewardLimit - rewardedGames), limit: rewardLimit, bonusGames, day, resetsAt: kafNextResetAt() };
 }
 
 export async function kafmillionLeaderboard(db) {
@@ -251,6 +255,7 @@ export async function resetKafmillionLeaderboard(db) {
 }
 
 const KAF_TIME_ZONE = "Europe/Paris";
+const KAFMILLION_DAILY_REWARD_BONUS = Object.freeze({ day: "2026-09-04", games: 3 });
 
 function kafDateParts(value = new Date(), includeTime = false) {
   const options = { timeZone: KAF_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" };
@@ -261,6 +266,10 @@ function kafDateParts(value = new Date(), includeTime = false) {
 export function kafDay(value = new Date()) {
   const parts = kafDateParts(value);
   return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+export function kafmillionRewardBonus(value = new Date()) {
+  return kafDay(value) === KAFMILLION_DAILY_REWARD_BONUS.day ? KAFMILLION_DAILY_REWARD_BONUS.games : 0;
 }
 
 export function kafNextResetAt(value = new Date()) {

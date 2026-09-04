@@ -117,6 +117,8 @@ assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T21:59:59.000Z")), "2026-0
 assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T22:00:00.000Z")), "2026-08-28", "The Kafpoint day must change at Paris midnight in summer");
 assert.equal(kafpointsCore.kafNextResetAt(new Date("2026-08-27T21:00:00.000Z")), "2026-08-27T22:00:00.000Z", "The summer reward reset must target Paris midnight");
 assert.equal(kafpointsCore.kafNextResetAt(new Date("2026-01-12T22:00:00.000Z")), "2026-01-12T23:00:00.000Z", "The winter reward reset must target Paris midnight");
+assert.equal(kafpointsCore.kafmillionRewardBonus(new Date("2026-09-04T12:00:00.000Z")), 3, "The one-day Kafmillion bonus must grant three extra rewarded games today");
+assert.equal(kafpointsCore.kafmillionRewardBonus(new Date("2026-09-05T12:00:00.000Z")), 0, "The one-day Kafmillion bonus must expire automatically after today");
 
 const galleryItems = community.normalizeMediaItems([
   { url: "https://res.cloudinary.com/demo/image/upload/one.webp", type: "image", publicId: "one" },
