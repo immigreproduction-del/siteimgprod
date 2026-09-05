@@ -9,6 +9,10 @@ const fs = require("node:fs/promises");
   try {
     for (const [name, route, width] of [["member-app", "/social-app/", 390]]) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
+      await context.addInitScript(() => {
+        localStorage.setItem("immigre-app-content-update-1.2.8-emotes-cadres-kafpoints.1", "1");
+        localStorage.setItem("immigre-app-kommu-thanks-v1:preview-member", "1");
+      });
       const page = await context.newPage(), errors = [];
       page.on("pageerror", (error) => { errors.push(error.message); console.log("PAGE ERROR", error.message); });
       await page.route("**/*", (handler) => new URL(handler.request().url()).origin === "http://127.0.0.1:5180" ? handler.continue() : handler.abort());
@@ -16,15 +20,16 @@ const fs = require("node:fs/promises");
       await page.waitForTimeout(2000);
       console.log(JSON.stringify({ name, errors, page: await page.evaluate(() => ({ url: location.href, greeting: document.querySelector("#expGreeting")?.textContent, text: document.body.innerText.slice(0, 350) })) }));
       await page.screenshot({ path: path.resolve(`.tmp/v2-review/${name}-diagnostic.png`), fullPage: true });
-      await page.getByRole("heading", { name: /Camille/ }).waitFor({ timeout: 5000 });
+      await page.locator("#hubV2MissionScore").waitFor({ state: "visible", timeout: 5000 });
+      if (!await page.locator("#hubUpgrade").isHidden()) await page.locator("#hubUpgradeClose").click();
       assert.deepEqual(errors, []);
-      assert.ok(await page.locator("#expMissions").innerText().then((text) => text.includes("2 / 5")));
+      assert.equal(await page.locator("#hubV2MissionScore").innerText(), "2 / 5");
       assert.equal(await page.locator(".experience-shell .exp-passport, #expSeason").count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await page.screenshot({ path: path.resolve(`.tmp/v2-review/${name}.png`), fullPage: true });
-      await page.locator("[data-exp-missions]").click();
-      assert.equal(await page.locator(".exp-dialog .exp-mission").count(), 5);
-      await page.keyboard.press("Escape");
+      assert.equal(await page.locator("#hubV2Missions .hub-preview-mission").count(), 5);
+      await page.evaluate(() => window.ImmigreExperienceBridge.navigate("games"));
+      await page.locator("#hubV2GamesView").waitFor({ state: "visible" });
       await page.evaluate(() => window.ImmigreExperienceBridge.navigate("account"));
       await page.locator('.exp-passport [data-exp-go="carnet"]').click();
       assert.equal(await page.locator(".exp-stamp").count(), 6);
@@ -46,5 +51,5 @@ const fs = require("node:fs/promises");
       await context.close();
     }
   } finally { await browser.close(); }
-  console.log("V2 member: original greeting, missions, profile carnet, passport and identity transitions verified.");
+  console.log("Classic app home: daily program, games, profile passport and identity transitions verified.");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

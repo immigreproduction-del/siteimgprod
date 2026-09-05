@@ -723,7 +723,6 @@
   }
 
   function maybeShowThanksPopup() {
-    if (document.body.dataset.experience === "2") return;
     clearTimeout(state.thanksPromptTimer);
     const popup = $("#appThanksPopup");
     const storageKey = thanksPromptStorageKey();
@@ -748,7 +747,6 @@
   }
 
   function showIntroWelcome() {
-    if (document.body.dataset.experience === "2") return;
     const welcome = $("#appIntroWelcome");
     if (!welcome || localStorage.getItem("immigre-app-merged-upgrade-v1") !== "1" || localStorage.getItem("immigre-social-intro-seen") === "1") return;
     welcome.hidden = false;

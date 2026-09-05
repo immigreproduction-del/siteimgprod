@@ -1490,8 +1490,6 @@
 
   function showContentUpdate(config) {
     if (!config?.contentVersion) return;
-    // This release is explained inline in the new home, without interrupting entry.
-    if (config.contentVersion === "2.0.0-studio.1" && document.body.dataset.experience === "2") return;
     const version = String(config.contentVersion);
     const key = `immigre-app-content-update-${version}`;
     if (localStorage.getItem(key) === "1") return;

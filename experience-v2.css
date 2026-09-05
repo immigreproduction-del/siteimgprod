@@ -330,6 +330,12 @@ body.exp-dialog-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   #trackGrid[data-music-layout] > .track-card { animation: none !important; }
 }
+
+/* The app keeps the existing program block while the richer home remains hidden. */
+body.classic-app-home #hubHomeView > :not(#hubV2Dashboard) { display: none !important; }
+body.classic-app-home #hubHomeView > #hubV2Dashboard:not([hidden]) { display: block !important; margin: 0; }
+body.classic-app-home #hubV2Dashboard > .hub-preview-hero { display: none !important; }
+body.classic-app-home #hubV2Dashboard .hub-preview-program { margin: 0; }
 @media (max-width: 600px) {
   .experience-shell .exp-main { padding: 12px; }
   [data-music-layout="list"] > .hub-track-card, [data-music-layout="list"] > .track-card { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }

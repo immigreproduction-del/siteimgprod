@@ -17,6 +17,8 @@ const path = require("node:path");
           try {
             localStorage.setItem("immigre-release-1.2.8-kaflegende-seen", "1");
             localStorage.setItem("immigre-social-intro-seen", "1");
+            localStorage.setItem("immigre-app-content-update-1.2.8-emotes-cadres-kafpoints.1", "1");
+            localStorage.setItem("immigre-app-kommu-thanks-v1:preview-member", "1");
           } catch { /* Third-party frames are blocked in this isolated test. */ }
         });
         const page = await context.newPage(), errors = [];
@@ -32,7 +34,7 @@ const path = require("node:path");
           return handler.continue();
         });
         await page.goto(`${origin}${route}`, { waitUntil: "domcontentloaded" });
-        if (surface === "app") await page.locator(".experience-shell").waitFor();
+        if (surface === "app") await page.locator(".experience-shell").waitFor({ state: "attached" });
         else await page.locator("#homePage").waitFor();
         await page.waitForTimeout(1800);
         const screenshot = path.join(out, `${surface}-${width}.png`);
