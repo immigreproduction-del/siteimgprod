@@ -189,6 +189,7 @@
   }
 
   function renderHome() {
+    window.dispatchEvent(new CustomEvent("immigre:catalog"));
     const latest = state.tracks[0];
     $("#hubFeaturedArtwork").src = latest?.artwork || fallbackArtwork;
     $("#hubFeaturedTitle").textContent = latest?.title || "Le catalogue arrive";
@@ -920,6 +921,7 @@
   }
 
   function updatePlayerUi() {
+    window.dispatchEvent(new CustomEvent("immigre:playerchange"));
     const track = state.currentTrack;
     if (!track) return;
     const artwork = track.artwork || fallbackArtwork;
@@ -1486,6 +1488,8 @@
 
   function showContentUpdate(config) {
     if (!config?.contentVersion) return;
+    // This release is explained inline in the new home, without interrupting entry.
+    if (config.contentVersion === "2.0.0-studio.1" && document.body.dataset.experience === "2") return;
     const version = String(config.contentVersion);
     const key = `immigre-app-content-update-${version}`;
     if (localStorage.getItem(key) === "1") return;
@@ -1713,5 +1717,15 @@
   }
 
   window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
+  window.ImmigreExperienceBridge = {
+    catalog: () => state.tracks,
+    current: () => ({ track: state.currentTrack, playing: state.isPlaying }),
+    toggle: togglePlayback,
+    play: (id) => {
+      const track = state.tracks.find((item) => String(item.id) === String(id));
+      if (track) playTrack(track, state.tracks, state.tracks.indexOf(track), { open: false });
+    },
+    navigate: (destination) => window.dispatchEvent(new CustomEvent("immigre:navigate", { detail: { destination } })),
+  };
   init();
 })();

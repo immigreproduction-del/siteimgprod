@@ -1,0 +1,49 @@
+// Member flows against the isolated, read-only preview (npm run preview:v2).
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs/promises");
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  await fs.mkdir(path.resolve(".tmp/v2-review"), { recursive: true });
+  try {
+    for (const [name, route, width] of [["member-site", "/", 1440], ["member-app", "/social-app/", 390]]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
+      const page = await context.newPage(), errors = [];
+      page.on("pageerror", (error) => { errors.push(error.message); console.log("PAGE ERROR", error.message); });
+      await page.route("**/*", (handler) => new URL(handler.request().url()).origin === "http://127.0.0.1:5180" ? handler.continue() : handler.abort());
+      await page.goto(`http://127.0.0.1:5180${route}`, { waitUntil: "domcontentloaded" });
+      await page.waitForTimeout(2000);
+      console.log(JSON.stringify({ name, errors, page: await page.evaluate(() => ({ url: location.href, greeting: document.querySelector("#expGreeting")?.textContent, text: document.body.innerText.slice(0, 350) })) }));
+      await page.screenshot({ path: path.resolve(`.tmp/v2-review/${name}-diagnostic.png`), fullPage: true });
+      await page.getByRole("heading", { name: /Camille/ }).waitFor({ timeout: 5000 });
+      assert.deepEqual(errors, []);
+      assert.ok(await page.locator("#expMissions").innerText().then((text) => text.includes("2 / 5")));
+      assert.ok(await page.locator("#expSeason").innerText().then((text) => text.includes("17 / 25")));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await page.screenshot({ path: path.resolve(`.tmp/v2-review/${name}.png`), fullPage: true });
+      await page.locator('.exp-passport [data-exp-go="carnet"]').click();
+      assert.equal(await page.locator(".exp-stamp").count(), 6);
+      assert.equal(await page.locator(".exp-stamp.is-earned").count(), 4);
+      await page.screenshot({ path: path.resolve(`.tmp/v2-review/${name}-carnet.png`) });
+      await page.locator('[data-exp-stamp="listen"]').click();
+      assert.ok(await page.locator("#expDialogContent").innerText().then((text) => text.includes("Souvenir du")));
+      await page.keyboard.press("Escape");
+      await page.locator("[data-exp-season]").click();
+      assert.ok(await page.locator(".exp-season-rules").innerText().then((text) => text.includes("n’ajoute pas de récompense")));
+      await page.keyboard.press("Escape");
+      await page.locator("[data-exp-missions]").click();
+      assert.equal(await page.locator(".exp-dialog .exp-mission").count(), 5);
+      await page.keyboard.press("Escape");
+      // Auth transitions must immediately remove private stamp details.
+      await page.locator('.exp-passport [data-exp-go="carnet"]').click();
+      await page.locator('[data-exp-stamp="listen"]').click();
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("immigre:authchange", { detail: { user: null } })));
+      assert.equal(await page.locator(".exp-dialog").evaluate((element) => element.open), false);
+      assert.equal(await page.locator("#expDialogContent").innerText(), "");
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+  } finally { await browser.close(); }
+  console.log("V2 member: missions, seasons, carnet, keyboard and identity transitions verified.");
+})().catch((error) => { console.error(error); process.exitCode = 1; });

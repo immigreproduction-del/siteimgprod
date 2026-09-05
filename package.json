@@ -6,6 +6,8 @@
   "scripts": {
     "test:security": "node --experimental-vm-modules tests/security.test.mjs",
     "test:shuffle": "node tests/shuffle-cycle.test.cjs",
+    "test:experience": "node tests/experience.test.mjs",
+    "preview:v2": "node scripts/preview-v2.mjs",
     "android:sync": "node scripts/prepare-android.mjs && cap sync android",
     "android:open": "cap open android",
     "android:debug": "node scripts/build-android.mjs debug",

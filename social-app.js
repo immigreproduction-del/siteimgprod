@@ -723,6 +723,7 @@
   }
 
   function maybeShowThanksPopup() {
+    if (document.body.dataset.experience === "2") return;
     clearTimeout(state.thanksPromptTimer);
     const popup = $("#appThanksPopup");
     const storageKey = thanksPromptStorageKey();
@@ -747,6 +748,7 @@
   }
 
   function showIntroWelcome() {
+    if (document.body.dataset.experience === "2") return;
     const welcome = $("#appIntroWelcome");
     if (!welcome || localStorage.getItem("immigre-app-merged-upgrade-v1") !== "1" || localStorage.getItem("immigre-social-intro-seen") === "1") return;
     welcome.hidden = false;
@@ -2839,6 +2841,15 @@
     }, 60_000);
   }
 
+  window.addEventListener("immigre:navigate", (event) => {
+    const destination = event.detail?.destination;
+    if (destination === "account") { if (state.user) setView("profile"); else openAuth("login"); return; }
+    if (destination === "daily-kafmusic") { window.dispatchEvent(new CustomEvent("immigre:play-daily-kafmusic")); return; }
+    if (destination === "social-post") { setView("feed"); openCompose(); return; }
+    if (destination === "vote") { setView("home"); openDailyVotePopup(state.dailyVote?.choice ? "results" : "prompt"); return; }
+    const view = destination === "social" ? "feed" : destination;
+    if (["home", "music", "feed", "games", "passport", "calendar", "ideas", "blindtest", "kafmillion", "contact"].includes(view)) setView(view);
+  });
   init();
   window.ImmigrePush = {
     ensureEnabled: () => togglePushNotifications(true),

@@ -2,6 +2,7 @@ import { adminAuthorized, rateLimit, readLimitedJson, sameOriginError } from "./
 import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, kafDay, kafDayStart } from "./_kafpoints.js";
 import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, parseAdminDetails } from "./_admin-control.js";
 import { fcmConfigured, pushConfigured, sendPushToUser } from "./push.js";
+import { seasonConfig } from "./_experience.js";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -146,7 +147,7 @@ export async function onRequestPost({ request, env }) {
 
   if (action === "create-operation") {
     const type = String(body.type || "");
-    if (!new Set(["kafmillion_bonus", "kafpoints_multiplier"]).has(type)) return json({ error: "Type d’opération invalide." }, 400);
+    if (!new Set(["kafmillion_bonus", "kafpoints_multiplier", "kommu_season"]).has(type)) return json({ error: "Type d’opération invalide." }, 400);
     const title = cleanText(body.title, 80);
     if (title.length < 4) return json({ error: "Donne un nom clair à l’opération." }, 400);
     const startsAt = new Date(body.startsAt || Date.now());
@@ -154,9 +155,13 @@ export async function onRequestPost({ request, env }) {
     if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) return json({ error: "La période de l’opération est invalide." }, 400);
     if (endsAt.getTime() - startsAt.getTime() > 31 * 86400000) return json({ error: "Une opération est limitée à 31 jours." }, 400);
     const numericValue = Number(body.value);
-    const config = type === "kafmillion_bonus"
+    let config = type === "kafmillion_bonus"
       ? { games: Math.max(1, Math.min(20, Math.trunc(numericValue || 0))) }
       : { multiplier: Math.max(1.1, Math.min(5, Math.round((numericValue || 1) * 10) / 10)) };
+    if (type === "kommu_season") {
+      try { config = seasonConfig(body); }
+      catch (error) { return json({ error: error.message }, 400); }
+    }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     await db.prepare(`INSERT INTO community_admin_operations

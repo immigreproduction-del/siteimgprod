@@ -30,8 +30,9 @@
     <link rel="stylesheet" href="styles.css?v=29" />
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
+    <link rel="stylesheet" href="/experience-v2.css?v=1" />
   </head>
-  <body>
+  <body data-experience="2">
     <header class="site-header site-header-centered">
       <button class="brand nav-button" type="button" data-page="home" aria-label="Accueil Immigré Production">
         <img class="brand-logo" src="assets/logos/immigre-production-logo.png" alt="" />
@@ -1143,8 +1144,14 @@
               <div class="admin-control-grid admin-control-grid-operations">
                 <form class="admin-control-block admin-control-form" id="adminOperationForm">
                   <header><div><p class="eyebrow">Programmation</p><h3>Créer une opération</h3></div></header>
-                  <label>Type d’opération<select id="adminOperationType"><option value="kafmillion_bonus">Parties Kafmillion bonus</option><option value="kafpoints_multiplier">Multiplicateur de Kafpoints</option></select></label>
-                  <label>Nom interne<input id="adminOperationTitle" maxlength="80" placeholder="Ex. Week-end Kafmillion" required /></label>
+                  <label>Type d’opération<select id="adminOperationType"><option value="kafmillion_bonus">Parties Kafmillion bonus</option><option value="kafpoints_multiplier">Multiplicateur de Kafpoints</option><option value="kommu_season">Saison de la Kommu</option></select></label>
+                  <label>Nom de l’opération<input id="adminOperationTitle" maxlength="80" placeholder="Ex. Le grand week-end de la Kommu" required /></label>
+                  <div id="adminSeasonFields" hidden>
+                    <label>Présentation publique<textarea id="adminSeasonDescription" maxlength="240" rows="3" placeholder="Le rendez-vous, son thème et ce que la kommu peut faire ensemble."></textarea></label>
+                    <label>Activité à ouvrir<select id="adminSeasonDestination"><option value="music">Musique</option><option value="games">Jeux</option><option value="social">Social</option><option value="calendar">Kalendar</option><option value="blindtest">Kafblindtest</option><option value="kafmillion">Kafmillion</option></select></label>
+                    <p>Une participation par membre sur la période : écoute, publication, commentaire, playlist ou jeu récompensé. La saison ne distribue pas de KP supplémentaires. Durée maximale : 31 jours.</p>
+                    <button class="button secondary" id="adminSeasonPreview" type="button">Prévisualiser la saison</button>
+                  </div>
                   <label><span id="adminOperationValueLabel">Parties supplémentaires</span><input id="adminOperationValue" type="number" min="1" max="20" step="1" value="3" required /></label>
                   <div class="admin-control-form-row"><label>Début<input id="adminOperationStart" type="datetime-local" required /></label><label>Fin<input id="adminOperationEnd" type="datetime-local" required /></label></div>
                   <button class="button primary" type="submit">Programmer l’opération</button>
@@ -1618,10 +1625,11 @@
     <script src="lib/shuffle-cycle.js?v=1"></script>
     <script src="assets/passport/qrcode-browser.js?v=1"></script>
     <script src="passport-client.js?v=6"></script>
-    <script src="script.js?v=36"></script>
+    <script src="script.js?v=37"></script>
     <script src="site-app-features.js?v=5"></script>
     <script src="passport-calibration-admin.js?v=2"></script>
-    <script src="kafpoints-client.js?v=6"></script>
+    <script src="kafpoints-client.js?v=8"></script>
+    <script src="/experience-v2.js?v=1"></script>
   </body>
 </html>
 

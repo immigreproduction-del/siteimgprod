@@ -1934,6 +1934,7 @@ function soundCloudTimeToSeconds(value) {
 
 function setGlobalPlayerPlaying(isPlaying) {
   globalPlayerIsPlaying = isPlaying;
+  window.dispatchEvent(new CustomEvent("immigre:playerchange"));
   updateMediaSessionPlaybackState(isPlaying);
   if (isPlaying && activeTrackWidget) {
     startGlobalPlayerProgressWatcher(activeTrackWidget);
@@ -4401,6 +4402,7 @@ function closeAccountWelcomeModal() {
 }
 
 function maybeOpenAccountWelcome() {
+  if (document.body.dataset.experience === "2") return;
   if (communityUser || accountWelcomeAttempted) {
     return;
   }
@@ -5747,6 +5749,7 @@ function closeSocialAppAnnouncement() {
 }
 
 function maybeOpenSocialAppAnnouncement() {
+  if (document.body.dataset.experience === "2") return;
   if (!socialAppAnnouncement || localStorage.getItem(SOCIAL_APP_ANNOUNCEMENT_KEY) === "1") {
     return;
   }
@@ -6028,6 +6031,7 @@ async function loadDynamicTracks({ forceRefresh = false } = {}) {
       rerenderMusicSurface();
       renderWebDailyKafmusic();
       lastDynamicTrackSyncAt = Date.now();
+      window.dispatchEvent(new CustomEvent("immigre:catalog"));
     }
   } catch (error) {
     console.warn("Impossible de charger les titres dynamiques SoundCloud.", error);
@@ -6202,6 +6206,7 @@ function adminOperationMeta(operation) {
 }
 
 function adminOperationDescription(operation) {
+  if (operation.type === "kommu_season") return `Saison · objectif : ${Number(operation.config?.goal || 0)} membres · ${operation.config?.description || ""}`;
   if (operation.type === "kafmillion_bonus") return `+${Number(operation.config?.games || 0)} partie(s) récompensée(s)`;
   if (operation.type === "kafpoints_multiplier") return `Gains multipliés par ${Number(operation.config?.multiplier || 1).toLocaleString("fr-FR")}`;
   if (operation.type === "announcement") return operation.config?.message || "Notification générale";
@@ -7424,11 +7429,14 @@ adminControlRefresh?.addEventListener("click", () => loadAdminControl().catch(()
 
 adminOperationType?.addEventListener("change", () => {
   const multiplier = adminOperationType.value === "kafpoints_multiplier";
-  adminOperationValueLabel.textContent = multiplier ? "Multiplicateur" : "Parties supplémentaires";
-  adminOperationValue.min = multiplier ? "1.1" : "1";
-  adminOperationValue.max = multiplier ? "5" : "20";
+  const season = adminOperationType.value === "kommu_season";
+  document.getElementById("adminSeasonFields").hidden = !season;
+  document.getElementById("adminSeasonDescription").required = season;
+  adminOperationValueLabel.textContent = season ? "Objectif : membres participants" : multiplier ? "Multiplicateur" : "Parties supplémentaires";
+  adminOperationValue.min = season ? "2" : multiplier ? "1.1" : "1";
+  adminOperationValue.max = season ? "10000" : multiplier ? "5" : "20";
   adminOperationValue.step = multiplier ? "0.1" : "1";
-  adminOperationValue.value = multiplier ? "2" : "3";
+  adminOperationValue.value = season ? "25" : multiplier ? "2" : "3";
 });
 
 adminOperationForm?.addEventListener("submit", async (event) => {
@@ -7439,6 +7447,8 @@ adminOperationForm?.addEventListener("submit", async (event) => {
   try {
     const result = await adminControlApi("create-operation", {
       type: adminOperationType.value,
+      description: document.getElementById("adminSeasonDescription").value,
+      destination: document.getElementById("adminSeasonDestination").value,
       title: adminOperationTitle.value,
       value: Number(adminOperationValue.value),
       startsAt: new Date(adminOperationStart.value).toISOString(),
@@ -8626,6 +8636,7 @@ function syncPageFromLocation() {
 }
 
 function showKafpointsBetaAnnouncement() {
+  if (document.body.dataset.experience === "2") return;
   const key = "immigre-release-1.2.8-kaflegende-seen";
   if (localStorage.getItem(key) === "1" || document.querySelector(".release-128-modal")) return;
   const blockingModal = document.querySelector("#accountWelcomeModal:not([hidden]), #socialAppAnnouncement:not([hidden]), #activityConsentModal:not([hidden]), #dailyVoteModal:not([hidden])");
@@ -8649,5 +8660,31 @@ syncPageFromLocation();
 setupMediaSession();
 window.addEventListener("keydown", handleMediaKeydown);
 window.setTimeout(showKafpointsBetaAnnouncement, 1700);
+
+// Explicit adapter for the shared V2 home; the existing player owns playback.
+window.ImmigreExperienceBridge = {
+  catalog: () => tracks,
+  current: () => ({ track: activeTrack, playing: globalPlayerIsPlaying }),
+  toggle: toggleActiveTrackPlayback,
+  play: (id) => {
+    ensureMusicSurfaceRendered();
+    const button = [...document.querySelectorAll("[data-play-track]")].find((item) => String(item.dataset.playTrack) === String(id));
+    if (button) playTrackFromButton(button);
+  },
+  navigate: (destination) => {
+    if (destination === "kafmillion") { location.href = "/kafpoints-web/"; return; }
+    if (destination === "blindtest" || destination === "daily-kafmusic") { location.href = `/kafgames-web/?game=${destination}`; return; }
+    if (["calendar", "ideas"].includes(destination)) { location.href = `/social-app/?view=${destination}`; return; }
+    if (destination === "vote") { openDailyVoteModal(communityUser ? "prompt" : "guest"); return; }
+    if (destination === "passport") {
+      setPage("account");
+      if (!communityUser) openAccountAuth("login");
+      else document.getElementById("webPassportSection")?.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (destination === "social-post") { setPage("social"); if (communityUser) socialPostBody?.focus(); else openAccountAuth("login"); return; }
+    setPage(destination === "games" ? "game" : destination);
+  },
+};
 
 

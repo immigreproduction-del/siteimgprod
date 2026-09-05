@@ -25,3 +25,4 @@ Thumbs.db
 # Source image folders copied into assets/ for the live site.
 /kronikesanciennes/
 /merch/
+/.tmp/v2-review/

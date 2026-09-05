@@ -5,6 +5,7 @@ import { extname, join, normalize } from "node:path";
 
 const preferredPort = Number.parseInt(process.env.PORT || "5173", 10);
 const root = process.cwd();
+const preview = process.env.IMMIGRE_PREVIEW_V2 === "1" ? await import("./scripts/experience-preview-data.mjs") : null;
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -19,6 +20,12 @@ const types = {
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
+  if (url.pathname.startsWith("/api/")) {
+    const result = preview ? await preview.previewApi(url, request.method) : { status: 503, data: { error: "Les API Cloudflare ne sont pas exécutées par ce serveur local." } };
+    response.writeHead(result.status || 200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+    response.end(JSON.stringify(result.data));
+    return;
+  }
   const requestedPath = url.pathname === "/"
     ? "/index.html"
     : url.pathname === "/assets/downloads/Immigre-App-latest.apk"
@@ -56,10 +63,13 @@ const server = createServer(async (request, response) => {
       return;
     }
 
-    const file = await readFile(filePath);
+    let file = await readFile(filePath);
+    if (preview && extname(filePath) === ".html") {
+      file = Buffer.from(file.toString().replace(/(<body[^>]*>)/i, '$1<div style="position:relative;z-index:100;background:#f6d69a;color:#292216;padding:9px 16px;text-align:center;font:13px/1.4 system-ui">APERÇU LOCAL · Compte et saison de démonstration · Actions en lecture seule</div>'));
+    }
     response.writeHead(200, {
       "Accept-Ranges": "bytes",
-      "Content-Length": fileStat.size,
+      "Content-Length": file.length,
       "Content-Type": type,
     });
     response.end(file);

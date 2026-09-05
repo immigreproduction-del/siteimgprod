@@ -99,7 +99,14 @@
     return loading;
   }
 
-  buttons.forEach((button) => button.addEventListener("click", async () => { sheet.hidden = false; document.body.style.overflow = "hidden"; await load({ announce: false }); render(); }));
+  window.ImmigreKafcenter = { open: async (tab = "overview") => {
+    activeTab = ["overview", "ranking", "shop"].includes(tab) ? tab : "overview";
+    sheet.hidden = false; document.body.style.overflow = "hidden";
+    const data = await load({ announce: false });
+    if (data) render();
+    else sheet.querySelector(".kafpoints-content").innerHTML = '<p class="kafpoints-empty">Le Kafcenter est momentanément indisponible. Ferme cette fenêtre puis réessaie.</p>';
+  } };
+  buttons.forEach((button) => button.addEventListener("click", () => window.ImmigreKafcenter.open()));
   sheet.addEventListener("click", async (event) => {
     if (event.target === sheet || event.target.closest(".kafpoints-close")) { sheet.hidden = true; document.body.style.overflow = ""; return; }
     const tab = event.target.closest("[data-kaf-tab]"); if (tab) { activeTab = tab.dataset.kafTab; render(); return; }
