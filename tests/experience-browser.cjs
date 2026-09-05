@@ -34,17 +34,21 @@ const path = require("node:path");
           return handler.continue();
         });
         await page.goto(`${origin}${route}`, { waitUntil: "domcontentloaded" });
-        if (surface === "app") await page.locator(".experience-shell").waitFor({ state: "attached" });
+        if (surface === "app") await page.locator("#hubV2Dashboard").waitFor({ state: "visible" });
         else await page.locator("#homePage").waitFor();
         await page.waitForTimeout(1800);
         const screenshot = path.join(out, `${surface}-${width}.png`);
         await page.screenshot({ path: screenshot, fullPage: true });
-        const layout = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth, shell: (document.querySelector(".experience-shell") || document.querySelector("#homePage")).getBoundingClientRect().toJSON(), blockers: [...document.querySelectorAll('[role="dialog"]:not([hidden])')].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.id || e.className) }));
+        const layout = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth, shell: (document.querySelector(".experience-shell") || document.querySelector("#hubHomeView") || document.querySelector("#homePage")).getBoundingClientRect().toJSON(), blockers: [...document.querySelectorAll('[role="dialog"]:not([hidden])')].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.id || e.className) }));
         console.log(JSON.stringify({ surface, width, errors, layout, screenshot }));
         assert.equal(errors.length, 0, `${surface}: uncaught runtime errors`);
         assert.ok(layout.scroll <= width + 1, `${surface}: horizontal overflow (${layout.scroll})`);
         if (surface === "app") {
           assert.equal(await page.locator("[data-exp-search], [data-exp-focus]").count(), 0);
+          await page.locator("#hubHomeDailyKafmusic #hubDailyKafmusic").waitFor({ state: "attached" });
+          assert.equal(await page.locator("#hubV2Dashboard .hub-preview-hero").isVisible(), true);
+          assert.equal(await page.locator("#hubIdeaTeaser").isVisible(), true);
+          assert.equal(await page.locator("#hubFeaturedTrack").isHidden(), true);
           await page.evaluate(() => window.ImmigreExperienceBridge.navigate("music"));
         } else {
           assert.equal(await page.locator(".experience-shell").count(), 0);

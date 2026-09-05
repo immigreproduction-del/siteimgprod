@@ -228,6 +228,7 @@
   function renderDailyKafmusic() {
     const card = $("#hubDailyKafmusic");
     if (!card) return;
+    placeDailyKafmusic(state.activeView);
     const day = currentKafDay();
     if (state.dailyKafDay && state.dailyKafDay !== day) {
       state.dailyKafmusicClaimed = false;
@@ -317,6 +318,18 @@
     if (entry.type === "kafmillion") return `a terminé une partie avec ${entry.correct_answers || 0} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
     if (entry.type === "comment") return "a répondu à un tweet";
     return "vient de publier sur le Social";
+  }
+
+  function placeDailyKafmusic(view = state.activeView) {
+    const card = $("#hubDailyKafmusic");
+    const homeSlot = $("#hubHomeDailyKafmusic");
+    const musicPanel = $('[data-hub-music-panel="music"]');
+    if (!card || !musicPanel) return;
+    if (view === "home" && homeSlot) {
+      homeSlot.append(card);
+    } else if (card.parentElement !== musicPanel) {
+      musicPanel.insertBefore(card, $(".hub-music-toolbar", musicPanel));
+    }
   }
   function activityMeta(entry) {
     if (["listen", "playlist"].includes(entry.type)) return { className: "music", glyph: "♫" };
@@ -1438,6 +1451,7 @@
 
   function onViewChange(view) {
     state.activeView = view; document.body.dataset.appScreen = view; closeMore(); closeHomeCustomize();
+    placeDailyKafmusic(view);
     if (view !== "music" || state.musicSpace !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
     if (view === "music" && !state.communityLoaded) loadCommunityPlaylists();
     if (view === "live") loadRecentActivity();

@@ -4,6 +4,7 @@
   const host = document.getElementById("hubHomeView") || document.getElementById("homePage");
   if (!host) return;
   const app = Boolean(document.getElementById("hubHomeView"));
+  const profileOnly = app && document.body.classList.contains("classic-app-home");
   const $ = (selector, root = document) => root.querySelector(selector);
   const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const number = (value) => Math.max(0, Number(value) || 0).toLocaleString("fr-FR");
@@ -42,9 +43,11 @@
     <div class="exp-community-grid"><section class="exp-season" id="expSeason" aria-label="Saisons de la Kommu"></section><section class="exp-passport" aria-labelledby="expPassportTitle"><div class="exp-passport-top"><span>RÉPUBLIQUE DE LA KOMMU</span>${icon("passport")}</div><p>UNIQUE. COMME TOI.</p><h2 id="expPassportTitle">Ton histoire<br>laisse une trace.</h2><div class="exp-stamp-preview" aria-hidden="true"><span>IMMIGRÉ<br><b>MEMBRE</b><small>DEPUIS LE PREMIER JOUR</small></span><span>LA KOMMU<br><b>C’EST NOUS</b><small>PASSEPORT PERSONNEL</small></span></div><div id="expPassportInfo"></div><div class="exp-passport-actions">${action("carnet", `Ouvrir mon carnet ${icon("arrow")}`, "exp-button")}${action("passport", "Mon passeport", "exp-link")}</div></section></div>
     <footer class="exp-footer"><span>IMMIGRÉ PRODUCTION <b>VOL. 02</b></span><div>${action("social", "Retrouver la kommu")}${action("contact", "Une idée, un souci ?")}</div></footer>
   </div>`;
-  host.prepend(shell);
-  const historicHero = $(".hub-preview-hero") || $(".web-app-member-hero");
-  if (historicHero) $("#expHistoricHero").append(historicHero);
+  if (!profileOnly) {
+    host.prepend(shell);
+    const historicHero = $(".hub-preview-hero") || $(".web-app-member-hero");
+    if (historicHero) $("#expHistoricHero").append(historicHero);
+  }
   const passport = $(".exp-passport", shell);
   const profile = $("#appProfileView") || $("#accountPage");
   if (profile && passport) {
@@ -85,6 +88,7 @@
   function renderTracks() {}
 
   function renderResume() {
+    if (profileOnly) return;
     const current = bridge()?.current?.();
     resume.hidden = !current?.track;
     if (!current?.track) return;
@@ -92,6 +96,7 @@
   }
 
   function renderMissions() {
+    if (profileOnly) return;
     const target = $("#expMissions");
     if (!state.data?.user) {
       target.innerHTML = `<div class="exp-guest-program">${icon("star")}<h3>Fais comme chez toi.</h3><p>Écoute, joue, découvre. Avec un compte, retrouve aussi tes missions et ta collection.</p>${action("account", "Rejoindre la kommu", "exp-button")}${action("social", "Découvrir le Social", "exp-link")}</div>`;
@@ -117,11 +122,14 @@
 
   function render() {
     const status = $("#expStatus");
-    status.hidden = !state.error;
-    status.innerHTML = `Ton espace n’a pas pu être actualisé. La musique et les rubriques restent accessibles. <button type="button" data-exp-retry>Réessayer</button>`;
+    if (!profileOnly && status) {
+      status.hidden = !state.error;
+      status.innerHTML = `Ton espace n’a pas pu être actualisé. La musique et les rubriques restent accessibles. <button type="button" data-exp-retry>Réessayer</button>`;
+    }
     const earned = (state.data?.stamps || []).filter((stamp) => stamp.earnedAt).length;
-    $("#expPassportInfo").textContent = state.data?.user ? `${earned} souvenir${earned > 1 ? "s" : ""} retrouvé${earned > 1 ? "s" : ""} dans ton parcours.` : "Tes découvertes, tes premières fois, tes souvenirs.";
-    renderMissions(); renderResume();
+    const passportInfo = $("#expPassportInfo");
+    if (passportInfo) passportInfo.textContent = state.data?.user ? `${earned} souvenir${earned > 1 ? "s" : ""} retrouvé${earned > 1 ? "s" : ""} dans ton parcours.` : "Tes découvertes, tes premières fois, tes souvenirs.";
+    if (!profileOnly) { renderMissions(); renderResume(); }
     if (dialog.open && dialog.dataset.view === "carnet") { fillCarnet(); appendSeasonMemories(); }
   }
 
@@ -236,10 +244,12 @@
     openDialog("preview", "Aperçu · non publié", `<div class="exp-season exp-season-detail">${seasonMarkup({ title, description: $("#adminSeasonDescription").value, goal: Math.max(2, Number($("#adminOperationValue").value) || 25), current: 0, phase: "scheduled", startsAt: $("#adminOperationStart").value, endsAt: $("#adminOperationEnd").value, available: true }, true)}</div>`);
     dialog.querySelector("[data-exp-share]")?.remove();
   });
-  document.body.classList.add("experience-v2");
-  const release = document.createElement("button");
-  release.className = "exp-link"; release.type = "button"; release.dataset.expRelease = ""; release.textContent = "Nouveautés V2";
-  $(".exp-footer > div", shell).prepend(release);
+  if (!profileOnly) {
+    document.body.classList.add("experience-v2");
+    const release = document.createElement("button");
+    release.className = "exp-link"; release.type = "button"; release.dataset.expRelease = ""; release.textContent = "Nouveautés V2";
+    $(".exp-footer > div", shell).prepend(release);
+  }
   const passportHost = $("#hubPassportView") || $("#webPassportSection");
   if (passportHost && !profile) {
     const entry = document.createElement("div");
