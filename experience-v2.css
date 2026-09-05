@@ -335,6 +335,11 @@ body.exp-dialog-open { overflow: hidden; }
 body.classic-app-home #hubHomeView > :is(.hub-home-hero, #hubHomeToday, #hubKafmillionTeaser, #hubLiveTeaser, #hubLiveNowTeaser, .hub-section-heading, #hubFeaturedTrack, #hubHomeGrid, .hub-community-suite) { display: none !important; }
 body.classic-app-home #hubHomeDailyKafmusic { margin: 18px 0; }
 body.classic-app-home #hubHomeDailyKafmusic .hub-daily-kafmusic { margin: 0; }
+body.classic-app-home #hubV2ProgramV2 { margin: 0 18px; }
+body.classic-app-home #hubV2ProgramV2 .exp-today { margin: 0; }
+@media (max-width: 620px) {
+  body.classic-app-home #hubV2ProgramV2 { margin-inline: 12px; }
+}
 @media (max-width: 600px) {
   .experience-shell .exp-main { padding: 12px; }
   [data-music-layout="list"] > .hub-track-card, [data-music-layout="list"] > .track-card { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }

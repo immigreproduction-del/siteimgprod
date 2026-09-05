@@ -47,6 +47,13 @@
     host.prepend(shell);
     const historicHero = $(".hub-preview-hero") || $(".web-app-member-hero");
     if (historicHero) $("#expHistoricHero").append(historicHero);
+  } else {
+    const programHost = $("#hubV2ProgramV2");
+    const program = $(".exp-today", shell);
+    if (programHost && program) {
+      programHost.append(program);
+      program.addEventListener("click", click);
+    }
   }
   const passport = $(".exp-passport", shell);
   const profile = $("#appProfileView") || $("#accountPage");
@@ -96,8 +103,8 @@
   }
 
   function renderMissions() {
-    if (profileOnly) return;
     const target = $("#expMissions");
+    if (!target) return;
     if (!state.data?.user) {
       target.innerHTML = `<div class="exp-guest-program">${icon("star")}<h3>Fais comme chez toi.</h3><p>Écoute, joue, découvre. Avec un compte, retrouve aussi tes missions et ta collection.</p>${action("account", "Rejoindre la kommu", "exp-button")}${action("social", "Découvrir le Social", "exp-link")}</div>`;
       return;
@@ -129,7 +136,8 @@
     const earned = (state.data?.stamps || []).filter((stamp) => stamp.earnedAt).length;
     const passportInfo = $("#expPassportInfo");
     if (passportInfo) passportInfo.textContent = state.data?.user ? `${earned} souvenir${earned > 1 ? "s" : ""} retrouvé${earned > 1 ? "s" : ""} dans ton parcours.` : "Tes découvertes, tes premières fois, tes souvenirs.";
-    if (!profileOnly) { renderMissions(); renderResume(); }
+    renderMissions();
+    if (!profileOnly) renderResume();
     if (dialog.open && dialog.dataset.view === "carnet") { fillCarnet(); appendSeasonMemories(); }
   }
 

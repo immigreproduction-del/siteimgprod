@@ -47,6 +47,7 @@ const path = require("node:path");
           assert.equal(await page.locator("[data-exp-search], [data-exp-focus]").count(), 0);
           await page.locator("#hubHomeDailyKafmusic #hubDailyKafmusic").waitFor({ state: "attached" });
           assert.equal(await page.locator("#hubV2Dashboard .hub-preview-hero").isVisible(), true);
+          assert.equal(await page.locator("#hubV2ProgramV2 .exp-today").isVisible(), true);
           assert.equal(await page.locator("#hubIdeaTeaser").isVisible(), true);
           assert.equal(await page.locator("#hubFeaturedTrack").isHidden(), true);
           await page.evaluate(() => window.ImmigreExperienceBridge.navigate("music"));
