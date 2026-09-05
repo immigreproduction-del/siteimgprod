@@ -823,6 +823,20 @@
     }
   }
 
+  async function startRewardedRun() {
+    const response = await fetch("/api/kafpoints", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ action: "start-kafmillion-run" }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok || !data.result?.runId) throw new Error(data.error || "Impossible de démarrer la partie rémunérable.");
+    state.runId = data.result.runId;
+    updateRewardCounter(data.result);
+  }
+
   function finish(reason, gain, result = gain >= 1000 ? "victory" : "defeat") {
     clearTimers();
     stopAllAudio();
@@ -1412,10 +1426,17 @@
       state.startingGame = false;
       return;
     }
+    try {
+      await startRewardedRun();
+    } catch (error) {
+      state.runId = "";
+      setMood("wrong", "Impossible de réserver cette partie rémunérable. Vérifie ta connexion puis réessaie.");
+      state.startingGame = false;
+      return;
+    }
     state.questionIndex = 0;
     state.gain = 0;
     state.securedGain = 0;
-    state.runId = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     state.resultSubmitted = false;
     state.correctAnswers = 0;
     state.outcome = "defeat";

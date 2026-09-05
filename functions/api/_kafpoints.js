@@ -92,7 +92,7 @@ export async function ensureKafpointsSchema(db) {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_ledger (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, action TEXT NOT NULL, reference_key TEXT NOT NULL, points INTEGER NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id, action, reference_key))`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_purchases (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, item_id TEXT NOT NULL, cost INTEGER NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id, item_id))`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_inventory (user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL, equipped INTEGER NOT NULL DEFAULT 0, acquired_at TEXT NOT NULL, PRIMARY KEY(user_id, item_id))`).run();
-    await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_runs (run_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, correct_answers INTEGER NOT NULL DEFAULT 0, reached_question INTEGER NOT NULL DEFAULT 0, reached_tier INTEGER NOT NULL DEFAULT 1, gain INTEGER NOT NULL DEFAULT 0, fifty_used INTEGER NOT NULL DEFAULT 0, phone_used INTEGER NOT NULL DEFAULT 0, audience_used INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL DEFAULT 'defeat', created_at TEXT NOT NULL)`).run();
+    await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_runs (run_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, correct_answers INTEGER NOT NULL DEFAULT 0, reached_question INTEGER NOT NULL DEFAULT 0, reached_tier INTEGER NOT NULL DEFAULT 1, gain INTEGER NOT NULL DEFAULT 0, fifty_used INTEGER NOT NULL DEFAULT 0, phone_used INTEGER NOT NULL DEFAULT 0, audience_used INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL DEFAULT 'defeat', status TEXT NOT NULL DEFAULT 'settled', reward_slot_reserved INTEGER NOT NULL DEFAULT 0, started_at TEXT, settled_at TEXT, created_at TEXT NOT NULL)`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_reward_limits (user_id TEXT PRIMARY KEY, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_daily_reward_limits (user_id TEXT NOT NULL, reward_day TEXT NOT NULL, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, reward_day))`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_user_date_idx ON community_kafpoints_ledger(user_id, created_at DESC)").run();
@@ -100,6 +100,19 @@ export async function ensureKafpointsSchema(db) {
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_purchase_user_idx ON community_kafpoints_purchases(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_user_date_idx ON community_kafmillion_runs(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_rank_idx ON community_kafmillion_runs(correct_answers DESC, gain DESC)").run();
+    for (const statement of [
+      "ALTER TABLE community_kafmillion_runs ADD COLUMN status TEXT NOT NULL DEFAULT 'settled'",
+      "ALTER TABLE community_kafmillion_runs ADD COLUMN reward_slot_reserved INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE community_kafmillion_runs ADD COLUMN started_at TEXT",
+      "ALTER TABLE community_kafmillion_runs ADD COLUMN settled_at TEXT",
+    ]) {
+      try { await db.prepare(statement).run(); }
+      catch (error) {
+        const message = String(error?.message || error);
+        if (!/duplicate column|already exists/i.test(message)) throw error;
+      }
+    }
+    await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS community_kafmillion_one_active_run_idx ON community_kafmillion_runs(user_id) WHERE status = 'active'").run();
     try {
       await db.prepare("ALTER TABLE community_listening_events ADD COLUMN track_title TEXT").run();
     } catch (error) {
@@ -125,6 +138,48 @@ export async function recordKafmillionRun(db, { runId, userId, correctAnswers = 
   const result = await db.prepare(`INSERT OR IGNORE INTO community_kafmillion_runs (run_id, user_id, correct_answers, reached_question, reached_tier, gain, fifty_used, phone_used, audience_used, outcome, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(runId, userId, correctAnswers, reachedQuestion, reachedTier, gain, used.fifty ? 1 : 0, used.phone ? 1 : 0, used.audience ? 1 : 0, outcome, new Date().toISOString()).run();
   return { recorded: Number(result.meta?.changes || 0) > 0 };
+}
+
+export async function startKafmillionRun(db, { userId, limit = 3 }) {
+  await ensureKafpointsSchema(db);
+  const now = new Date().toISOString();
+  // A process killed by the OS cannot notify us. The next start closes that run,
+  // while its reserved reward slot remains spent.
+  await db.prepare("UPDATE community_kafmillion_runs SET status = 'abandoned', outcome = 'quit', settled_at = COALESCE(settled_at, ?) WHERE user_id = ? AND status = 'active'")
+    .bind(now, userId).run();
+  const runId = crypto.randomUUID();
+  await db.prepare(`INSERT INTO community_kafmillion_runs (run_id, user_id, correct_answers, reached_question, reached_tier, gain, fifty_used, phone_used, audience_used, outcome, status, reward_slot_reserved, started_at, created_at)
+    VALUES (?, ?, 0, 0, 1, 0, 0, 0, 0, 'defeat', 'active', ?, ?, ?)`)
+    .bind(runId, userId, 0, now, now).run();
+  const slot = await reserveKafmillionRewardSlot(db, userId, limit);
+  if (slot.granted) await db.prepare("UPDATE community_kafmillion_runs SET reward_slot_reserved = 1 WHERE run_id = ? AND user_id = ? AND status = 'active'")
+    .bind(runId, userId).run();
+  return { runId, ...slot, rewardCapped: !slot.granted };
+}
+
+export async function settleKafmillionRun(db, { runId, userId, correctAnswers = 0, reachedQuestion = 1, reachedTier = 1, gain = 0, used = {}, outcome = "defeat" }) {
+  await ensureKafpointsSchema(db);
+  const run = await db.prepare("SELECT run_id, user_id, status, reward_slot_reserved, gain, correct_answers, reached_question, reached_tier, outcome FROM community_kafmillion_runs WHERE run_id = ? LIMIT 1")
+    .bind(runId).first();
+  if (!run || run.user_id !== userId) return { accepted: false, missing: true };
+  const settled = String(run.status || "settled") === "settled";
+  const abandoned = String(run.status || "") === "abandoned";
+  let finalRun = run;
+  if (!settled && !abandoned) {
+    const now = new Date().toISOString();
+    const update = await db.prepare(`UPDATE community_kafmillion_runs
+      SET correct_answers = ?, reached_question = ?, reached_tier = ?, gain = ?, fifty_used = ?, phone_used = ?, audience_used = ?, outcome = ?, status = 'settled', settled_at = ?
+      WHERE run_id = ? AND user_id = ? AND status = 'active'`)
+      .bind(correctAnswers, reachedQuestion, reachedTier, gain, used.fifty ? 1 : 0, used.phone ? 1 : 0, used.audience ? 1 : 0, outcome, now, runId, userId).run();
+    if (!Number(update.meta?.changes || 0)) return settleKafmillionRun(db, { runId, userId, correctAnswers, reachedQuestion, reachedTier, gain, used, outcome });
+    finalRun = { ...run, status: "settled", correct_answers: correctAnswers, reached_question: reachedQuestion, reached_tier: reachedTier, gain, outcome };
+  }
+  if (abandoned) return { accepted: false, abandoned: true };
+  const finalGain = Math.max(0, Number(finalRun.gain || 0));
+  const reward = Number(finalRun.reward_slot_reserved || 0) > 0 && finalGain > 0
+    ? await awardKafpoints(db, { userId, action: "kafmillion-game", referenceKey: runId, points: finalGain, label: `Qui veut gagner des Kafpoints : ${finalGain} KP` })
+    : { awarded: 0 };
+  return { accepted: true, settled: true, duplicate: settled, recorded: !settled, gain: finalGain, ...reward };
 }
 
 export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {

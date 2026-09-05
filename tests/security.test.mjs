@@ -239,11 +239,11 @@ response = await kafpoints.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/kafpoints", {
     method: "POST",
     headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
-    body: { action: "claim-kafmillion-result", gain: 1000, runId: "test-run-1234567890" },
+    body: { action: "claim-kafmillion-result", gain: 0, runId: "test-run-1234567890" },
   }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-2", username: "Elzen" }) },
 });
-assert.equal(response.status, 200, "Kafmillion must be available to every connected member after the official release");
+assert.equal(response.status, 409, "A client-created Kafmillion run must never be rewardable");
 
 response = await kafpoints.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/kafpoints", {
