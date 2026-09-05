@@ -5926,7 +5926,8 @@ function renderCatalog() {
 
   trackGrid.classList.remove("catalog-pop");
   window.requestAnimationFrame(() => trackGrid.classList.add("catalog-pop"));
-  trackGrid.innerHTML = sortedTracks.map((track) => trackTemplate(track)).join("");
+  const visibleTracks = window.ImmigreMusicLibrary.select(trackGrid, sortedTracks, renderCatalog);
+  trackGrid.innerHTML = visibleTracks.map((track) => trackTemplate(track)).join("");
 }
 
 function updateHeroStats(loading = false) {

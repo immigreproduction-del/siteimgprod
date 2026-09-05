@@ -1,5 +1,11 @@
 # V2 — revue locale
 
+## Ajustements après retour utilisateur
+
+Accueil historique restauré (salutation, mots d'ambiance et image selon l'heure), programme du jour V2 conservé. Les blocs de sélection musicale, communauté et jeux ont été retirés de l'accueil. République de la Kommu et carnet sont accessibles depuis le profil personnel, avec accès au passeport existant.
+
+La recherche est réservée à Musique. Le catalogue propose 12 titres par page et deux affichages mémorisés : mosaïque à deux colonnes ou lignes. La pagination est interne au catalogue, sans création de pages HTML supplémentaires. Les pochettes gardent la lecture et la commande « À suivre » utilise la file existante. Tests navigateur avec 29 titres : 12/12/5, filtrage sans accents, état vide, retour page 1 après recherche, présentations, clavier et ajout unique à la file.
+
 Cette version conserve le site statique, les fonctions Cloudflare Pages, D1 et le lecteur existant. Aucun déploiement, commit ou changement de données de production n'a été effectué.
 
 ## Livré

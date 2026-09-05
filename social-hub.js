@@ -455,19 +455,21 @@
   function closeHomeCustomize() { $("#hubHomeCustomize").hidden = true; document.body.classList.remove("hub-home-customize-open"); }
 
   function renderMusic() {
-    const query = $("#hubMusicSearch").value.trim().toLocaleLowerCase("fr");
-    state.filteredTracks = state.tracks.filter((track) => !query || `${track.title} ${track.account}`.toLocaleLowerCase("fr").includes(query));
-    $("#hubTrackGrid").innerHTML = state.filteredTracks.length ? state.filteredTracks.map((track) => `
+    const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+    const query = normalize($("#hubMusicSearch").value.trim());
+    state.filteredTracks = state.tracks.filter((track) => !query || normalize(`${track.title} ${track.account}`).includes(query));
+    const visibleTracks = window.ImmigreMusicLibrary.select($("#hubTrackGrid"), state.tracks, renderMusic, $("#hubMusicSearch"));
+    $("#hubTrackGrid").innerHTML = visibleTracks.length ? visibleTracks.map((track) => `
       <article class="hub-track-card">
         <button class="hub-track-art" type="button" data-hub-play="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}"><img loading="lazy" decoding="async" src="${escapeHtml(track.artwork || fallbackArtwork)}" alt="Pochette de ${escapeHtml(track.title)}" /><span>▶</span></button>
-        <div class="hub-track-copy"><small>${escapeHtml(track.account || "Immigré Production")}</small><strong>${escapeHtml(track.title)}</strong><em>${formatDate(track.date)} · ${Number(track.plays || 0).toLocaleString("fr-FR")} écoutes</em><div class="hub-track-actions"><button type="button" data-hub-play="${escapeHtml(track.id)}">Lire</button><button type="button" data-hub-queue="${escapeHtml(track.id)}">＋ File</button></div></div>
+        <div class="hub-track-copy"><small>${escapeHtml(track.account || "Immigré Production")}</small><strong>${escapeHtml(track.title)}</strong><em>${formatDate(track.date)} · ${Number(track.plays || 0).toLocaleString("fr-FR")} écoutes</em><div class="hub-track-actions"><button type="button" data-hub-queue="${escapeHtml(track.id)}" aria-label="Ajouter à la file d’écoute : ${escapeHtml(track.title)}">＋ À suivre</button></div></div>
       </article>`).join("") : `<p class="app-empty-state">Aucun titre trouvé.</p>`;
-    $$('[data-hub-play]').forEach((button) => button.addEventListener("click", (event) => {
+    $$('[data-hub-play]', $("#hubTrackGrid")).forEach((button) => button.addEventListener("click", (event) => {
       event.stopPropagation();
       const track = state.tracks.find((item) => item.id === button.dataset.hubPlay);
       if (track) playTrack(track, state.filteredTracks, state.filteredTracks.indexOf(track), { open: true });
     }));
-    $$('[data-hub-queue]').forEach((button) => button.addEventListener("click", (event) => {
+    $$('[data-hub-queue]', $("#hubTrackGrid")).forEach((button) => button.addEventListener("click", (event) => {
       event.stopPropagation();
       const track = state.tracks.find((item) => item.id === button.dataset.hubQueue);
       if (track) addToQueue(track);

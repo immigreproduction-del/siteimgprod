@@ -594,6 +594,7 @@
       loadPreviewData();
     } else {
       setText("#hubV2Greeting", "Bienvenue");
+      setText("#hubV2Kafpoints", "0 KP");
       setText("#hubV2TimeNote", "Bienvenue dans Immigré App.");
       setText("#hubV2Level", "Ton univers est prêt.");
       const privateContent = $("#hubPassportPrivateContent");

@@ -14,14 +14,17 @@ const path = require("node:path");
       for (const width of [1440, 390]) {
         const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "reduce", serviceWorkers: "block" });
         await context.addInitScript(() => {
-          localStorage.setItem("immigre-release-1.2.8-kaflegende-seen", "1");
-          localStorage.setItem("immigre-social-intro-seen", "1");
+          try {
+            localStorage.setItem("immigre-release-1.2.8-kaflegende-seen", "1");
+            localStorage.setItem("immigre-social-intro-seen", "1");
+          } catch { /* Third-party frames are blocked in this isolated test. */ }
         });
         const page = await context.newPage(), errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
         await page.route("**/*", async (handler) => {
           const url = new URL(handler.request().url());
           if (url.origin !== origin) return handler.abort();
+          if (url.pathname === "/api/tracks") return handler.fulfill({ json: { tracks: Array.from({ length: 29 }, (_, i) => ({ id: "qa-" + i, title: "Écoute " + String(i + 1).padStart(2, "0"), account: "Immigré", accountNumber: 1, artwork: "/assets/logos/immigre-production-logo-poster.png", date: "2026-09-01", plays: 0, tag: "Test", url: "https://soundcloud.com/example/track" })) } });
           if (url.pathname === "/api/experience") return handler.fulfill({ json: { user: null, stamps: [], seasons: [], seasonsAvailable: true } });
           if (url.pathname === "/api/community" && url.searchParams.get("view") === "session") return handler.fulfill({ json: { user: null, authenticated: false } });
           if (url.pathname === "/api/community" && url.searchParams.get("view") === "recent-activity") return handler.fulfill({ json: { activity: [], onlineMembers: [], summary: {}, personalRecap: null } });
@@ -37,18 +40,39 @@ const path = require("node:path");
         console.log(JSON.stringify({ surface, width, errors, layout, screenshot }));
         assert.equal(errors.length, 0, `${surface}: uncaught runtime errors`);
         assert.ok(layout.scroll <= width + 1, `${surface}: horizontal overflow (${layout.scroll})`);
-        await page.locator("[data-exp-search]").click();
-        await page.locator("#expSearchInput").fill("passeport");
-        assert.ok(await page.locator(".exp-search-result").count() >= 1);
-        await page.keyboard.press("Escape");
-        assert.equal(await page.locator(".exp-dialog").evaluate((el) => el.open), false);
-        await page.locator('.exp-passport [data-exp-go="carnet"]').click();
-        assert.ok((await page.locator("#expDialogContent").innerText()).includes("Me connecter"));
-        await page.keyboard.press("Escape");
-        await page.locator('[data-exp-focus="games"]').click();
-        assert.equal(await page.locator('[data-exp-focus="games"]').getAttribute("aria-pressed"), "true");
-        await page.locator('.exp-section-heading [data-exp-go="music"]').click();
-        assert.equal(await page.locator("body").getAttribute(surface === "app" ? "data-app-screen" : "data-page"), "music");
+        assert.equal(await page.locator("[data-exp-search], [data-exp-focus]").count(), 0);
+        assert.equal(await page.locator(".experience-shell .exp-passport, .experience-shell .exp-section, .experience-shell .exp-community-grid").count(), 0);
+        await page.keyboard.press("Control+k");
+        assert.equal(await page.locator(".exp-dialog").evaluate(el => el.open), false);
+        await page.evaluate(() => window.ImmigreExperienceBridge.navigate("music"));
+        const grid = page.locator(surface === "app" ? "#hubTrackGrid" : "#trackGrid");
+        await grid.waitFor({ state: "visible" });
+        assert.equal(await grid.locator(":scope > article").count(), 12);
+        await page.getByRole('button', { name: 'Page 2', exact: true }).click();
+        assert.equal(await grid.locator(":scope > article").count(), 12);
+        await page.getByRole('button', { name: 'Page 3', exact: true }).click();
+        assert.equal(await grid.locator(":scope > article").count(), 5);
+        await page.locator('[data-layout="list"]').click();
+        assert.equal(await grid.getAttribute("data-music-layout"), "list");
+        await page.keyboard.press("Control+k");
+        const search = page.locator(surface === "app" ? "#hubMusicSearch" : ".music-library-tools input");
+        assert.ok(await search.evaluate(el => el === document.activeElement));
+        await search.fill("ecoute 01");
+        assert.equal(await grid.locator(":scope > article").count(), 1);
+        await search.fill("aucun-titre-inexistant");
+        assert.equal(await grid.locator(":scope > article").count(), 0);
+        await search.fill("");
+        assert.equal(await grid.locator(":scope > article").count(), 12);
+        assert.equal(await page.locator('[aria-current="page"]').textContent(), "1");
+        assert.equal(await grid.locator(surface === "app" ? "[data-hub-play]" : "[data-play-track]").count(), 12);
+        await grid.locator(surface === "app" ? "[data-hub-queue]" : "[data-queue-add]").first().click();
+        assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key) || "[]").length, surface === "app" ? "immigre-app-hub-queue" : "immigre-playback-queue"), 1);
+        await page.screenshot({ path: path.join(out, surface + "-music-list-" + width + ".png"), fullPage: true, animations: "disabled" });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        await page.locator('[data-layout="grid"]').click();
+        await page.screenshot({ path: path.join(out, surface + "-music-grid-" + width + ".png"), fullPage: true });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        assert.deepEqual(errors, []);
         await context.close();
       }
     }

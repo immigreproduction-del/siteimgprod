@@ -1,5 +1,5 @@
 /* V2 is deliberately scoped: games, account forms and native player keep their contracts. */
-.experience-shell, .exp-dialog {
+.experience-shell, .exp-dialog, .experience-profile {
   --ex-bg: #141516; --ex-panel: #1c1e20; --ex-line: #36383a;
   --ex-text: #f8f7f3; --ex-muted: #b7b7b3; --ex-accent: #ff754a;
   color: var(--ex-text); font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
@@ -293,4 +293,45 @@ body.exp-dialog-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .experience-shell *, .exp-dialog * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Refined home: original time-based welcome and a single daily programme. */
+.experience-shell { display: block; width: 100%; max-width: 1080px; min-height: 0; }
+.experience-shell .exp-rail, .experience-shell .exp-resume { display: none; }
+.experience-shell .exp-main { padding: 24px; }
+.experience-shell .exp-lead-grid { display: block; margin-top: 24px; }
+#expHistoricHero { overflow: hidden; border-radius: 12px; }
+#expHistoricHero .hub-preview-hero { min-height: 320px; }
+.experience-profile { margin: 24px 0; }
+.experience-profile *, .music-library-tools *, .music-library-pages * { box-sizing: border-box; }
+.experience-profile svg { width: 22px; height: 22px; vertical-align: middle; }
+.experience-profile button { cursor: pointer; font: inherit; }
+.experience-profile h2 { text-transform: none; }
+.music-library-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin: 16px 0; scroll-margin-top: 110px; }
+.music-library-tools label { display: grid; gap: 6px; flex: 1 1 180px; font-size: 13px; }
+.music-library-tools input { width: 100%; min-width: 0; padding: 12px; border: 1px solid #6b6b6b; border-radius: 8px; background: #17191b; color: #fff; font: inherit; }
+.music-library-tools > div, .music-library-pages > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.music-library-tools button, .music-library-pages button { min-height: 40px; padding: 8px 12px; border: 1px solid #656565; border-radius: 8px; background: #242628; color: #fff; cursor: pointer; font: inherit; font-size: 13px; }
+.music-library-tools [aria-pressed="true"], .music-library-pages [aria-current="page"] { background: #f4d690; color: #151515; border-color: #f4d690; }
+.music-library-pages { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; margin: 20px 0; }
+.music-library-pages > span { font-size: 13px; }
+.music-library-pages button:disabled { opacity: .4; cursor: default; }
+.music-library-tools[hidden], .music-library-pages[hidden] { display: none !important; }
+#hubTrackGrid[data-music-layout="grid"], #trackGrid[data-music-layout="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#hubTrackGrid[data-music-layout="list"], #trackGrid[data-music-layout="list"] { display: grid; grid-template-columns: minmax(0, 1fr); }
+[data-music-layout="list"] > .hub-track-card, [data-music-layout="list"] > .track-card { display: grid !important; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 16px; padding: 12px; }
+[data-music-layout="list"] .hub-track-art, [data-music-layout="list"] .art-button { width: 96px; height: 96px; aspect-ratio: 1; margin: 0; border-radius: 8px; }
+[data-music-layout="list"] .track-art { width: 100%; height: 100%; object-fit: cover; }
+[data-music-layout="list"] .hub-track-copy, [data-music-layout="list"] .track-body { min-width: 0; padding: 0; }
+[data-music-layout] .hub-track-copy strong, [data-music-layout] .track-body h3 { overflow-wrap: anywhere; }
+[data-music-layout="list"] .track-meta { flex-wrap: wrap; }
+#trackGrid[data-music-layout] > .track-card { content-visibility: visible; contain-intrinsic-size: none; }
+#trackGrid[data-music-layout="list"] > .track-card { min-height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #trackGrid[data-music-layout] > .track-card { animation: none !important; }
+}
+@media (max-width: 600px) {
+  .experience-shell .exp-main { padding: 12px; }
+  [data-music-layout="list"] > .hub-track-card, [data-music-layout="list"] > .track-card { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+  [data-music-layout="list"] .hub-track-art, [data-music-layout="list"] .art-button { width: 72px; height: 72px; }
 }

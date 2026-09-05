@@ -19,9 +19,13 @@ const fs = require("node:fs/promises");
       await page.getByRole("heading", { name: /Camille/ }).waitFor({ timeout: 5000 });
       assert.deepEqual(errors, []);
       assert.ok(await page.locator("#expMissions").innerText().then((text) => text.includes("2 / 5")));
-      assert.ok(await page.locator("#expSeason").innerText().then((text) => text.includes("17 / 25")));
+      assert.equal(await page.locator(".experience-shell .exp-passport, #expSeason").count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await page.screenshot({ path: path.resolve(`.tmp/v2-review/${name}.png`), fullPage: true });
+      await page.locator("[data-exp-missions]").click();
+      assert.equal(await page.locator(".exp-dialog .exp-mission").count(), 5);
+      await page.keyboard.press("Escape");
+      await page.evaluate(() => window.ImmigreExperienceBridge.navigate("account"));
       await page.locator('.exp-passport [data-exp-go="carnet"]').click();
       assert.equal(await page.locator(".exp-stamp").count(), 6);
       assert.equal(await page.locator(".exp-stamp.is-earned").count(), 4);
@@ -29,13 +33,10 @@ const fs = require("node:fs/promises");
       await page.locator('[data-exp-stamp="listen"]').click();
       assert.ok(await page.locator("#expDialogContent").innerText().then((text) => text.includes("Souvenir du")));
       await page.keyboard.press("Escape");
-      await page.locator("[data-exp-season]").click();
-      assert.ok(await page.locator(".exp-season-rules").innerText().then((text) => text.includes("n’ajoute pas de récompense")));
-      await page.keyboard.press("Escape");
-      await page.locator("[data-exp-missions]").click();
-      assert.equal(await page.locator(".exp-dialog .exp-mission").count(), 5);
-      await page.keyboard.press("Escape");
       // Auth transitions must immediately remove private stamp details.
+      await page.locator('.exp-passport [data-exp-go="passport"]').click();
+      await page.locator(name === "member-app" ? "#hubPassportView" : "#webPassportSection").waitFor({ state: "visible" });
+      await page.evaluate(() => window.ImmigreExperienceBridge.navigate("account"));
       await page.locator('.exp-passport [data-exp-go="carnet"]').click();
       await page.locator('[data-exp-stamp="listen"]').click();
       await page.evaluate(() => window.dispatchEvent(new CustomEvent("immigre:authchange", { detail: { user: null } })));
@@ -45,5 +46,5 @@ const fs = require("node:fs/promises");
       await context.close();
     }
   } finally { await browser.close(); }
-  console.log("V2 member: missions, seasons, carnet, keyboard and identity transitions verified.");
+  console.log("V2 member: original greeting, missions, profile carnet, passport and identity transitions verified.");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

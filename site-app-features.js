@@ -45,15 +45,16 @@
     const user = state.user;
     if (dashboard) dashboard.hidden = !user;
     if (genericHero) genericHero.hidden = Boolean(user);
-    if (!user || !dashboard) return;
+    if (!dashboard) return;
     const now = new Date();
     const period = homePeriod(now);
-    const points = user.kafpoints || {};
+    const points = user?.kafpoints || {};
     $("#webAppHeroImage").src = homeBanners[period];
     $("#webAppDate").textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(now).toUpperCase();
-    $("#webAppGreeting").textContent = `${greeting(now)} ${user.displayName || user.username}`;
+    $("#webAppGreeting").textContent = user ? `${greeting(now)} ${user.displayName || user.username}` : "Bienvenue";
     $("#webAppTimeNote").textContent = timeTagline(period, now);
-    $("#webAppLevel").textContent = `Niveau ${points.level || 1} · ${points.name || "Nouveau dans la Kommu"}`;
+    $("#webAppLevel").textContent = user ? `Niveau ${points.level || 1} · ${points.name || "Nouveau dans la Kommu"}` : "Ton univers est prêt.";
+    if (!user) return;
     renderMissions();
   }
 

@@ -28,7 +28,6 @@
   const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.arrow}</svg>`;
   const action = (destination, label, className = "exp-link") => `<button type="button" class="${className}" data-exp-go="${escape(destination)}">${label}</button>`;
   const state = { data: null, recap: null, error: false, recapError: false, busy: null, generation: 0, focus: "all", search: "", lastLoaded: 0 };
-  try { const saved = localStorage.getItem("immigre-experience-focus"); if (["all", "music", "games", "social"].includes(saved)) state.focus = saved; } catch {}
   const shell = document.createElement("div");
   shell.className = "experience-shell";
   shell.innerHTML = `<aside class="exp-rail" aria-label="Raccourcis Immigré">
@@ -36,21 +35,33 @@
     <nav aria-label="Explorer">${[["home", "Ton accueil"], ["music", "Musique"], ["social", "La kommu"], ["games", "Les jeux"], ["passport", "Mon passeport"]].map(([id, label]) => action(id, `${icon(id)}<span>${label}</span>`, `exp-rail-link ${id === "home" ? "is-current" : ""}`)).join("")}</nav>
     <div class="exp-rail-bottom"><small>LES RENDEZ-VOUS</small>${action("calendar", `${icon("calendar")} Le Kalendar`, "exp-rail-link")}${action("ideas", `${icon("star")} Boîte à Kafidées`, "exp-rail-link")}<p>Souvent imité,<br>jamais égalé.</p><span>FAIT PAR LA KOMMU.</span></div>
   </aside><div class="exp-main">
-    <header class="exp-heading"><div><p class="exp-eyebrow" id="expDate"></p><h1 id="expGreeting">Bienvenue à la maison<span>.</span></h1><p class="exp-subtitle">Un son à découvrir. Une kommu à retrouver.</p></div><button class="exp-search-button" type="button" data-exp-search aria-label="Rechercher un titre ou une rubrique">${icon("search")}<span>Rechercher</span><kbd>Ctrl K</kbd></button></header>
+    <div id="expHistoricHero"></div>
     <div class="exp-status" id="expStatus" role="status" hidden></div>
-    <div class="exp-focus" role="group" aria-label="Personnaliser les suggestions de cet appareil"><span>AUJOURD’HUI, J’AI ENVIE DE</span>${[["all", "Tout explorer"], ["music", "Écouter"], ["games", "Jouer"], ["social", "Partager"]].map(([id, label]) => `<button type="button" data-exp-focus="${id}" aria-pressed="${id === state.focus}">${label}</button>`).join("")}</div>
-    <div class="exp-lead-grid"><section class="exp-feature" aria-labelledby="expFeatureTitle"><img class="exp-feature-landscape" src="/assets/app-preview/home-evening.webp" alt="" fetchpriority="high"><div class="exp-feature-top"><span class="exp-label">LA SÉLECTION IMMIGRÉ</span><span>À ÉCOUTER</span></div><div class="exp-feature-copy"><p>POSE-TOI. MONTE LE SON.</p><h2 id="expFeatureTitle">Ta prochaine<br>découverte.</h2><div id="expFeatureTrack"></div></div><span class="exp-feature-caption">LA BANDE-SON DE LA KOMMU ↗</span></section>
+    <div class="exp-lead-grid">
     <section class="exp-today" aria-labelledby="expTodayTitle"><header><p class="exp-eyebrow">UN PEU CHAQUE JOUR</p><h2 id="expTodayTitle">Ton programme<span>.</span></h2></header><div id="expMissions"><p class="exp-empty">Tes missions arrivent…</p></div></section></div>
-    <section class="exp-section" aria-labelledby="expMusicTitle"><header class="exp-section-heading"><div><p class="exp-eyebrow">DANS LES ENCEINTES</p><h2 id="expMusicTitle">Le son de la maison</h2></div>${action("music", `Tout le catalogue ${icon("arrow")}`)}</header><div class="exp-tracks" id="expTracks"></div></section>
     <div class="exp-community-grid"><section class="exp-season" id="expSeason" aria-label="Saisons de la Kommu"></section><section class="exp-passport" aria-labelledby="expPassportTitle"><div class="exp-passport-top"><span>RÉPUBLIQUE DE LA KOMMU</span>${icon("passport")}</div><p>UNIQUE. COMME TOI.</p><h2 id="expPassportTitle">Ton histoire<br>laisse une trace.</h2><div class="exp-stamp-preview" aria-hidden="true"><span>IMMIGRÉ<br><b>MEMBRE</b><small>DEPUIS LE PREMIER JOUR</small></span><span>LA KOMMU<br><b>C’EST NOUS</b><small>PASSEPORT PERSONNEL</small></span></div><div id="expPassportInfo"></div><div class="exp-passport-actions">${action("carnet", `Ouvrir mon carnet ${icon("arrow")}`, "exp-button")}${action("passport", "Mon passeport", "exp-link")}</div></section></div>
-    <section class="exp-section" aria-labelledby="expGamesTitle"><header class="exp-section-heading"><div><p class="exp-eyebrow">À TOI DE JOUER</p><h2 id="expGamesTitle">Entre sur le plateau</h2></div>${action("games", `Tous les jeux ${icon("arrow")}`)}</header><div class="exp-games"><button type="button" class="exp-game" data-exp-go="kafmillion"><img src="/assets/games/kafmillion-announcement.jpg" alt="" loading="lazy"><div><span>LE GRAND JEU</span><h3>Qui veut gagner des Kafpoints ?</h3><p>15 questions. Jusqu’où iras-tu ?</p><b>Entrer sur le plateau ${icon("arrow")}</b></div></button><button type="button" class="exp-game exp-game-blind" data-exp-go="blindtest"><img src="/assets/app-preview/kafblindtest-banner.webp" alt="" loading="lazy"><div><span>À L’OREILLE</span><h3>Le Kafblindtest</h3><p>10 extraits. Prouve que tu connais la maison.</p><b>Tester mes oreilles ${icon("arrow")}</b></div></button></div></section>
     <footer class="exp-footer"><span>IMMIGRÉ PRODUCTION <b>VOL. 02</b></span><div>${action("social", "Retrouver la kommu")}${action("contact", "Une idée, un souci ?")}</div></footer>
   </div>`;
   host.prepend(shell);
+  const historicHero = $(".hub-preview-hero") || $(".web-app-member-hero");
+  if (historicHero) $("#expHistoricHero").append(historicHero);
+  const passport = $(".exp-passport", shell);
+  const profile = $("#appProfileView") || $("#accountPage");
+  if (profile && passport) {
+    const identity = document.createElement("div");
+    identity.className = "experience-profile";
+    identity.append(passport);
+    identity.addEventListener("click", click);
+    const existingPassport = $("#webPassportSection", profile);
+    if (existingPassport) existingPassport.before(identity);
+    else profile.append(identity);
+  }
+  $(".exp-community-grid", shell)?.remove();
+
   const resume = document.createElement("div");
   resume.className = "exp-resume";
   resume.hidden = true;
-  $(".exp-focus", shell).after(resume);
+  $("#expStatus", shell).after(resume);
   const dialog = document.createElement("dialog");
   dialog.className = "exp-dialog";
   dialog.setAttribute("aria-labelledby", "expDialogTitle");
@@ -71,11 +82,7 @@
     bridge()?.navigate(destination);
   }
 
-  function renderTracks() {
-    const tracks = catalog(), featured = tracks[0];
-    $("#expFeatureTrack").innerHTML = featured ? `<div class="exp-feature-record"><img src="${escape(safeImage(featured.artwork))}" alt="" width="64" height="64"><div><strong>${escape(featured.title)}</strong><span>${escape(featured.account || "Immigré Production")}</span></div></div><button type="button" class="exp-button exp-button-light" data-exp-play="${escape(featured.id)}">${icon("play")} Écouter maintenant</button>` : `${action("music", `${icon("play")} Explorer la musique`, "exp-button exp-button-light")}`;
-    $("#expTracks").innerHTML = tracks.length ? tracks.slice(0, 4).map((track, index) => `<button type="button" class="exp-track" data-exp-play="${escape(track.id)}"><span class="exp-track-art"><img src="${escape(safeImage(track.artwork))}" alt="" loading="lazy" width="250" height="250"><span class="exp-track-play">${icon("play")}</span><small>${String(index + 1).padStart(2, "0")}</small></span><strong>${escape(track.title)}</strong><span>${escape(track.account || "Immigré Production")}</span></button>`).join("") : `<div class="exp-empty">Le catalogue n’est pas disponible pour le moment. ${action("music", "Ouvrir l’espace musique")}</div>`;
-  }
+  function renderTracks() {}
 
   function renderResume() {
     const current = bridge()?.current?.();
@@ -109,15 +116,12 @@
   }
 
   function render() {
-    const name = state.data?.user?.displayName;
-    $("#expDate").textContent = date(new Date().toISOString(), { weekday: "long", day: "numeric", month: "long" });
-    $("#expGreeting").innerHTML = name ? `${new Date().getHours() < 18 ? "Salut" : "Bonsoir"}, ${escape(name)}<span>.</span>` : "Bienvenue à la maison<span>.</span>";
     const status = $("#expStatus");
     status.hidden = !state.error;
     status.innerHTML = `Ton espace n’a pas pu être actualisé. La musique et les rubriques restent accessibles. <button type="button" data-exp-retry>Réessayer</button>`;
     const earned = (state.data?.stamps || []).filter((stamp) => stamp.earnedAt).length;
     $("#expPassportInfo").textContent = state.data?.user ? `${earned} souvenir${earned > 1 ? "s" : ""} retrouvé${earned > 1 ? "s" : ""} dans ton parcours.` : "Tes découvertes, tes premières fois, tes souvenirs.";
-    renderMissions(); renderSeason(); renderTracks(); renderResume();
+    renderMissions(); renderResume();
     if (dialog.open && dialog.dataset.view === "carnet") { fillCarnet(); appendSeasonMemories(); }
   }
 
@@ -178,18 +182,6 @@
     openDialog("season", "Le rendez-vous", `<div class="exp-season exp-season-detail">${seasonMarkup(season, true)}</div>`);
     dialog.dataset.season = season.id;
   }
-  function searchResults() {
-    const normalize = (value) => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const query = normalize(state.search.trim());
-    const destinations = [["music", "Musique et playlists"], ["games", "Tous les jeux"], ["social", "La kommu"], ["carnet", "Mon carnet de souvenirs"], ["passport", "Mon passeport"], ["calendar", "Le Kalendar"], ["shop", "La Kafboutique"]].filter(([, label]) => !query || normalize(label).includes(query));
-    const tracks = query ? catalog().filter((track) => normalize(`${track.title} ${track.account || ""}`).includes(query)).slice(0, 12) : [];
-    $("#expSearchResults").innerHTML = `${destinations.map(([id, label]) => action(id, `${icon(id)}<span>${escape(label)}</span>${icon("arrow")}`, "exp-search-result")).join("")}${tracks.map((track) => `<button type="button" class="exp-search-result" data-exp-play="${escape(track.id)}"><img src="${escape(safeImage(track.artwork))}" alt=""><span><strong>${escape(track.title)}</strong><small>${escape(track.account || "Immigré Production")}</small></span>${icon("play")}</button>`).join("")}${!destinations.length && !tracks.length ? '<p class="exp-empty">Aucun résultat. Essaie un titre ou un artiste.</p>' : ''}`;
-  }
-  function openSearch() {
-    state.search = "";
-    openDialog("search", "Qu’est-ce qu’on cherche ?", '<label class="exp-search-field">Titre, artiste ou rubrique<input id="expSearchInput" type="search" placeholder="Un morceau, un jeu, ton passeport…" autocomplete="off"></label><div id="expSearchResults"></div>');
-    searchResults(); $("#expSearchInput").focus();
-  }
   function openMissions() {
     const missions = state.recap?.missions || [];
     openDialog("missions", "Tes missions du jour", missions.length ? `<p class="exp-dialog-intro">À ton rythme. Les progrès se mettent à jour après validation de l’activité.</p>${missions.map((m) => `<button type="button" class="exp-mission" data-exp-go="${escape(m.action === "daily-vote" ? "vote" : m.destination || "home")}"><span class="exp-mission-icon">${icon(m.complete ? "check" : "star")}</span><span><strong>${escape(m.label)}</strong><small>${escape(m.hint || "")} · ${number(m.progress)} / ${number(m.goal)}</small></span><b>${escape(m.rewardLabel || "")}</b></button>`).join("")}` : `<p class="exp-empty">Connecte-toi pour retrouver tes missions.</p>${action("account", "Me connecter", "exp-button")}`);
@@ -201,8 +193,7 @@
     if (button.hasAttribute("data-exp-close")) return dialog.close();
     if (button.hasAttribute("data-exp-resume")) { bridge()?.toggle?.(); return; }
     if (button.dataset.expMemory) return openSeason(button.dataset.expMemory);
-    if (button.hasAttribute("data-exp-release")) return openDialog("release", "Bienvenue dans la V2", '<p class="exp-dialog-intro">La musique, les jeux et la kommu ont une nouvelle maison.</p><ul class="exp-release-list"><li>Un accueil commun au site et à l’app, avec tes missions du jour.</li><li>Une recherche de titres, d’artistes et de rubriques, accessible avec Ctrl K.</li><li>Un carnet qui retrouve tes premières fois dans ton historique.</li><li>Des saisons collectives, programmées par la production.</li></ul><p class="exp-fineprint">Tes Kafpoints, tes objets et ton compte restent les mêmes.</p>');
-    if (button.hasAttribute("data-exp-search")) return openSearch();
+    if (button.hasAttribute("data-exp-release")) return openDialog("release", "Bienvenue dans la V2", '<p class="exp-dialog-intro">La musique, les jeux et la kommu ont une nouvelle maison.</p><ul class="exp-release-list"><li>Un accueil commun au site et à l’app, avec tes missions du jour.</li><li>Une bibliothèque musicale avec recherche, pagination et affichage en mosaïque ou en lignes.</li><li>Un carnet qui retrouve tes premières fois dans ton historique.</li><li>Des saisons collectives, programmées par la production.</li></ul><p class="exp-fineprint">Tes Kafpoints, tes objets et ton compte restent les mêmes.</p>');
     if (button.hasAttribute("data-exp-retry")) return void refresh(true);
     if (button.hasAttribute("data-exp-missions")) return openMissions();
     if (button.hasAttribute("data-exp-season")) return openSeason();
@@ -210,17 +201,6 @@
     if (button.dataset.expPlay) {
       if (dialog.open) dialog.close();
       bridge()?.play(button.dataset.expPlay);
-      return;
-    }
-    if (button.dataset.expFocus) {
-      state.focus = button.dataset.expFocus;
-      try { localStorage.setItem("immigre-experience-focus", state.focus); } catch {}
-      shell.querySelectorAll("[data-exp-focus]").forEach((item) => item.setAttribute("aria-pressed", item.dataset.expFocus === state.focus));
-      shell.dataset.focus = state.focus; renderMissions();
-      if (!state.data?.user && state.focus !== "all") {
-        const target = state.focus === "music" ? $("#expMusicTitle") : state.focus === "games" ? $("#expGamesTitle") : $("#expSeason");
-        target?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      }
       return;
     }
     if (button.dataset.expStamp) {
@@ -241,8 +221,6 @@
   dialog.addEventListener("click", (event) => { if (event.target === dialog) { const box = dialog.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close(); } });
   dialog.addEventListener("close", () => document.body.classList.remove("exp-dialog-open"));
   dialog.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); dialog.close(); } });
-  dialog.addEventListener("input", (event) => { if (event.target.id === "expSearchInput") { state.search = event.target.value; searchResults(); } });
-  document.addEventListener("keydown", (event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !/INPUT|TEXTAREA|SELECT/.test(event.target.tagName) && !event.target.isContentEditable) { event.preventDefault(); openSearch(); } });
   const resetIdentity = () => { state.generation += 1; state.data = null; state.recap = null; state.lastLoaded = 0; if (["stamp", "missions", "season"].includes(dialog.dataset.view)) { dialog.close(); $("#expDialogContent").replaceChildren(); } render(); const pending = state.busy; if (pending) pending.finally(() => refresh(true)); else void refresh(true); };
   window.addEventListener("immigre:authchange", resetIdentity);
   window.addEventListener("immigre:site-user", (event) => { if (state.data?.user?.id !== event.detail?.user?.id) resetIdentity(); });
@@ -263,14 +241,13 @@
   release.className = "exp-link"; release.type = "button"; release.dataset.expRelease = ""; release.textContent = "Nouveautés V2";
   $(".exp-footer > div", shell).prepend(release);
   const passportHost = $("#hubPassportView") || $("#webPassportSection");
-  if (passportHost) {
+  if (passportHost && !profile) {
     const entry = document.createElement("div");
     entry.className = "exp-carnet-entry";
     entry.innerHTML = `<span>${icon("passport")} <strong>Chaque première fois compte.</strong></span><button type="button" data-exp-go="carnet">Ouvrir mon carnet ${icon("arrow")}</button>`;
     entry.addEventListener("click", click); passportHost.prepend(entry);
   }
   if (app) document.body.classList.remove("app-v2-boot");
-  shell.dataset.focus = state.focus;
   render();
   void refresh(true).then(() => {
     const seasonId = new URLSearchParams(location.search).get("season");
