@@ -32,19 +32,23 @@ const path = require("node:path");
           return handler.continue();
         });
         await page.goto(`${origin}${route}`, { waitUntil: "domcontentloaded" });
-        await page.locator(".experience-shell").waitFor();
+        if (surface === "app") await page.locator(".experience-shell").waitFor();
+        else await page.locator("#homePage").waitFor();
         await page.waitForTimeout(1800);
         const screenshot = path.join(out, `${surface}-${width}.png`);
         await page.screenshot({ path: screenshot, fullPage: true });
-        const layout = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth, shell: document.querySelector(".experience-shell").getBoundingClientRect().toJSON(), blockers: [...document.querySelectorAll('[role="dialog"]:not([hidden])')].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.id || e.className) }));
+        const layout = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth, shell: (document.querySelector(".experience-shell") || document.querySelector("#homePage")).getBoundingClientRect().toJSON(), blockers: [...document.querySelectorAll('[role="dialog"]:not([hidden])')].filter((e) => getComputedStyle(e).display !== "none").map((e) => e.id || e.className) }));
         console.log(JSON.stringify({ surface, width, errors, layout, screenshot }));
         assert.equal(errors.length, 0, `${surface}: uncaught runtime errors`);
         assert.ok(layout.scroll <= width + 1, `${surface}: horizontal overflow (${layout.scroll})`);
-        assert.equal(await page.locator("[data-exp-search], [data-exp-focus]").count(), 0);
-        assert.equal(await page.locator(".experience-shell .exp-passport, .experience-shell .exp-section, .experience-shell .exp-community-grid").count(), 0);
-        await page.keyboard.press("Control+k");
-        assert.equal(await page.locator(".exp-dialog").evaluate(el => el.open), false);
-        await page.evaluate(() => window.ImmigreExperienceBridge.navigate("music"));
+        if (surface === "app") {
+          assert.equal(await page.locator("[data-exp-search], [data-exp-focus]").count(), 0);
+          await page.evaluate(() => window.ImmigreExperienceBridge.navigate("music"));
+        } else {
+          assert.equal(await page.locator(".experience-shell").count(), 0);
+          if (!await page.locator("#accountWelcomeModal").isHidden()) await page.locator("button[data-account-modal-close]").click();
+          await page.locator('[data-page="music"]').first().click();
+        }
         const grid = page.locator(surface === "app" ? "#hubTrackGrid" : "#trackGrid");
         await grid.waitFor({ state: "visible" });
         assert.equal(await grid.locator(":scope > article").count(), 12);

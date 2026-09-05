@@ -7,7 +7,7 @@ const fs = require("node:fs/promises");
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   await fs.mkdir(path.resolve(".tmp/v2-review"), { recursive: true });
   try {
-    for (const [name, route, width] of [["member-site", "/", 1440], ["member-app", "/social-app/", 390]]) {
+    for (const [name, route, width] of [["member-app", "/social-app/", 390]]) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
       const page = await context.newPage(), errors = [];
       page.on("pageerror", (error) => { errors.push(error.message); console.log("PAGE ERROR", error.message); });
@@ -35,7 +35,7 @@ const fs = require("node:fs/promises");
       await page.keyboard.press("Escape");
       // Auth transitions must immediately remove private stamp details.
       await page.locator('.exp-passport [data-exp-go="passport"]').click();
-      await page.locator(name === "member-app" ? "#hubPassportView" : "#webPassportSection").waitFor({ state: "visible" });
+      await page.locator("#hubPassportView").waitFor({ state: "visible" });
       await page.evaluate(() => window.ImmigreExperienceBridge.navigate("account"));
       await page.locator('.exp-passport [data-exp-go="carnet"]').click();
       await page.locator('[data-exp-stamp="listen"]').click();

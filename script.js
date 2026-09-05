@@ -1934,7 +1934,6 @@ function soundCloudTimeToSeconds(value) {
 
 function setGlobalPlayerPlaying(isPlaying) {
   globalPlayerIsPlaying = isPlaying;
-  window.dispatchEvent(new CustomEvent("immigre:playerchange"));
   updateMediaSessionPlaybackState(isPlaying);
   if (isPlaying && activeTrackWidget) {
     startGlobalPlayerProgressWatcher(activeTrackWidget);
@@ -4402,7 +4401,6 @@ function closeAccountWelcomeModal() {
 }
 
 function maybeOpenAccountWelcome() {
-  if (document.body.dataset.experience === "2") return;
   if (communityUser || accountWelcomeAttempted) {
     return;
   }
@@ -5749,7 +5747,6 @@ function closeSocialAppAnnouncement() {
 }
 
 function maybeOpenSocialAppAnnouncement() {
-  if (document.body.dataset.experience === "2") return;
   if (!socialAppAnnouncement || localStorage.getItem(SOCIAL_APP_ANNOUNCEMENT_KEY) === "1") {
     return;
   }
@@ -6032,7 +6029,6 @@ async function loadDynamicTracks({ forceRefresh = false } = {}) {
       rerenderMusicSurface();
       renderWebDailyKafmusic();
       lastDynamicTrackSyncAt = Date.now();
-      window.dispatchEvent(new CustomEvent("immigre:catalog"));
     }
   } catch (error) {
     console.warn("Impossible de charger les titres dynamiques SoundCloud.", error);
@@ -8637,7 +8633,6 @@ function syncPageFromLocation() {
 }
 
 function showKafpointsBetaAnnouncement() {
-  if (document.body.dataset.experience === "2") return;
   const key = "immigre-release-1.2.8-kaflegende-seen";
   if (localStorage.getItem(key) === "1" || document.querySelector(".release-128-modal")) return;
   const blockingModal = document.querySelector("#accountWelcomeModal:not([hidden]), #socialAppAnnouncement:not([hidden]), #activityConsentModal:not([hidden]), #dailyVoteModal:not([hidden])");
@@ -8661,31 +8656,5 @@ syncPageFromLocation();
 setupMediaSession();
 window.addEventListener("keydown", handleMediaKeydown);
 window.setTimeout(showKafpointsBetaAnnouncement, 1700);
-
-// Explicit adapter for the shared V2 home; the existing player owns playback.
-window.ImmigreExperienceBridge = {
-  catalog: () => tracks,
-  current: () => ({ track: activeTrack, playing: globalPlayerIsPlaying }),
-  toggle: toggleActiveTrackPlayback,
-  play: (id) => {
-    ensureMusicSurfaceRendered();
-    const button = [...document.querySelectorAll("[data-play-track]")].find((item) => String(item.dataset.playTrack) === String(id));
-    if (button) playTrackFromButton(button);
-  },
-  navigate: (destination) => {
-    if (destination === "kafmillion") { location.href = "/kafpoints-web/"; return; }
-    if (destination === "blindtest" || destination === "daily-kafmusic") { location.href = `/kafgames-web/?game=${destination}`; return; }
-    if (["calendar", "ideas"].includes(destination)) { location.href = `/social-app/?view=${destination}`; return; }
-    if (destination === "vote") { openDailyVoteModal(communityUser ? "prompt" : "guest"); return; }
-    if (destination === "passport") {
-      setPage("account");
-      if (!communityUser) openAccountAuth("login");
-      else document.getElementById("webPassportSection")?.scrollIntoView({ block: "start" });
-      return;
-    }
-    if (destination === "social-post") { setPage("social"); if (communityUser) socialPostBody?.focus(); else openAccountAuth("login"); return; }
-    setPage(destination === "games" ? "game" : destination);
-  },
-};
 
 

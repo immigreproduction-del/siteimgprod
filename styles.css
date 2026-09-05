@@ -4466,6 +4466,35 @@ body[data-page="store"] .cart-panel {
   .web-blindtest-options { grid-template-columns: 1fr; }
 }
 
+/* Catalogue musical : recherche, pagination et deux présentations compactes. */
+.music-library-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin: 16px 0; scroll-margin-top: 110px; }
+.music-library-tools label { display: grid; flex: 1 1 190px; gap: 6px; font-size: 13px; }
+.music-library-tools input { width: 100%; min-width: 0; min-height: 42px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; }
+.music-library-tools > div, .music-library-pages > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.music-library-tools button, .music-library-pages button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; font: inherit; font-size: 13px; }
+.music-library-tools [aria-pressed="true"], .music-library-pages [aria-current="page"] { border-color: var(--accent); background: var(--accent); color: #fff; }
+.music-library-pages { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 20px 0; }
+.music-library-pages > span { font-size: 13px; color: var(--muted); }
+.music-library-pages button:disabled { opacity: .4; cursor: default; }
+.music-library-tools[hidden], .music-library-pages[hidden] { display: none !important; }
+
+/* More covers per row keep the mosaic useful as the catalogue grows. */
+#trackGrid[data-music-layout="grid"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+#trackGrid[data-music-layout="grid"] > .track-card { min-height: 0; }
+#trackGrid[data-music-layout="list"] { grid-template-columns: minmax(0, 1fr); }
+#trackGrid[data-music-layout="list"] > .track-card { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 14px; min-height: 0; padding: 10px; }
+#trackGrid[data-music-layout="list"] .art-button { width: 88px; height: 88px; margin: 0; border-radius: 6px; }
+#trackGrid[data-music-layout="list"] .track-art { width: 100%; height: 100%; object-fit: cover; }
+#trackGrid[data-music-layout="list"] .track-body { min-width: 0; padding: 0; }
+#trackGrid[data-music-layout="list"] .track-body h3 { overflow-wrap: anywhere; }
+
+@media (max-width: 1050px) { #trackGrid[data-music-layout="grid"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 680px) {
+  #trackGrid[data-music-layout="grid"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #trackGrid[data-music-layout="list"] > .track-card { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+  #trackGrid[data-music-layout="list"] .art-button { width: 72px; height: 72px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .game-library-card,
   .game-library-card > img,
