@@ -650,6 +650,13 @@ let globalPlayerVolumeTimers = [];
 let globalPlayerProgressTimer = null;
 let globalPlayerAdvanceRequestId = null;
 let globalPlayerLastAdvanceAt = 0;
+let globalPlayerAdvanceTimer = null;
+let globalPlayerStartTimer = null;
+let globalPlayerActiveRequest = null;
+let globalPlayerStartedRequestId = null;
+let globalPlayerStartAttempts = 0;
+let globalPlayerPlaybackIntent = false;
+let globalPlayerCurrentPositionSeconds = 0;
 let activeClipSlot = null;
 let clipObserver = null;
 let clipObserverFrame = null;
@@ -1952,6 +1959,7 @@ function setGlobalPlayerPlaying(isPlaying) {
 }
 
 function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDurationSeconds) {
+  globalPlayerCurrentPositionSeconds = Math.max(0, Number(position) || 0);
   globalPlayerDurationSeconds = Number(duration) || globalPlayerDurationSeconds;
   if (activeTrack?.id && globalPlayerDurationSeconds > 0 && Number(position) >= globalPlayerDurationSeconds / 2 && globalPlayerHalfwayTrackId !== activeTrack.id) {
     globalPlayerHalfwayTrackId = activeTrack.id;
@@ -2001,10 +2009,12 @@ function advanceGlobalTrack(widget, requestId = globalPlayerRequestId) {
   }
   updateGlobalPlayerProgress(globalPlayerDurationSeconds, globalPlayerDurationSeconds);
   if (globalPlayerRepeatEnabled) {
+    globalPlayerStartedRequestId = null;
+    globalPlayerStartAttempts = 0;
+    globalPlayerPlaybackIntent = true;
     widget.seekTo(0);
     updateGlobalPlayerProgress(0, globalPlayerDurationSeconds);
-    widget.play();
-    setGlobalPlayerPlaying(true);
+    requestGlobalPlayerPlayback(widget, globalPlayerActiveRequest);
     window.setTimeout(() => {
       if (requestId === globalPlayerRequestId) {
         globalPlayerAdvanceRequestId = null;
@@ -2014,7 +2024,14 @@ function advanceGlobalTrack(widget, requestId = globalPlayerRequestId) {
   }
 
   setGlobalPlayerPlaying(false);
-  playNextTrack();
+  globalPlayerStartedRequestId = null;
+  clearGlobalPlayerStartTimer();
+  window.clearTimeout(globalPlayerAdvanceTimer);
+  // Leave SoundCloud's FINISH/PLAY_PROGRESS callback before loading the next
+  // source. Calling load() re-entrantly can leave the widget paused at 0:00.
+  globalPlayerAdvanceTimer = window.setTimeout(() => {
+    if (requestId === globalPlayerRequestId) playNextTrack({ automatic: true });
+  }, 120);
 }
 
 function stopGlobalPlayerProgressWatcher() {
@@ -2044,7 +2061,8 @@ function startGlobalPlayerProgressWatcher(widget) {
       widget.getPosition((position) => {
         if (requestId === globalPlayerRequestId && activeTrackWidget === widget) {
           updateGlobalPlayerProgressFromWidget(position, duration);
-          if (position > 0 && (duration - position <= 900 || position / duration >= 0.995)) {
+          if (position > 100) confirmGlobalPlayerPlayback(widget, requestId);
+          if (position > 0 && (duration - position <= 350 || position / duration >= 0.999)) {
             advanceGlobalTrack(widget, requestId);
           }
         }
@@ -2068,17 +2086,30 @@ function unbindActiveTrackWidget() {
   activeTrackWidgetHandlers = null;
 }
 
-function bindGlobalTrackWidget(widget) {
+function bindGlobalTrackWidget(widget, requestId = globalPlayerRequestId) {
   unbindActiveTrackWidget();
   const events = window.SC.Widget.Events;
   const handlers = {
     play: () => {
+      if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget) return;
       enforceGlobalPlayerVolume(widget);
-      setGlobalPlayerPlaying(true);
+      confirmGlobalPlayerPlayback(widget, requestId);
     },
-    pause: () => setGlobalPlayerPlaying(false),
-    progress: (data) => updateGlobalPlayerProgressFromWidget(data?.currentPosition, data?.duration || globalPlayerDurationSeconds * 1000),
-    finish: () => advanceGlobalTrack(widget),
+    pause: () => {
+      if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget || globalPlayerPlaybackIntent) return;
+      updateTrackButtonState(activeButton, false);
+      setGlobalPlayerPlaying(false);
+    },
+    progress: (data) => {
+      if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget) return;
+      updateGlobalPlayerProgressFromWidget(data?.currentPosition, data?.duration || globalPlayerDurationSeconds * 1000);
+      if (Number(data?.currentPosition || 0) > 100) confirmGlobalPlayerPlayback(widget, requestId);
+    },
+    finish: () => {
+      if (requestId !== globalPlayerRequestId || globalPlayerStartedRequestId !== requestId) return;
+      if (globalPlayerDurationSeconds > 0 && globalPlayerCurrentPositionSeconds < Math.max(0, globalPlayerDurationSeconds - 1.5)) return;
+      advanceGlobalTrack(widget, requestId);
+    },
   };
 
   widget.bind(events.PLAY, handlers.play);
@@ -2108,6 +2139,7 @@ function showGlobalPlayer(track) {
     globalPlayerCurrentTime.textContent = "0:00";
     globalPlayerDuration.textContent = "0:00";
     globalPlayerDurationSeconds = 0;
+    globalPlayerCurrentPositionSeconds = 0;
     setGlobalPlayerPlaying(false);
   }
   globalMusicPlayer.classList.remove("is-collapsed");
@@ -2195,9 +2227,14 @@ function handleMediaKeydown(event) {
 
 function hideGlobalPlayer() {
   clearGlobalPlayerLoadTimer();
+  clearGlobalPlayerStartTimer();
+  window.clearTimeout(globalPlayerAdvanceTimer);
   clearGlobalPlayerVolumeTimers();
   globalPlayerFallbackPlayback = false;
   pendingGlobalTrackRequest = null;
+  globalPlayerActiveRequest = null;
+  globalPlayerPlaybackIntent = false;
+  globalPlayerStartedRequestId = null;
   globalPlayerRequestId += 1;
   globalPlayerLoadToken += 1;
   unbindActiveTrackWidget();
@@ -2312,7 +2349,7 @@ function removePlaybackQueueItem(index) {
   renderPlaybackQueue();
 }
 
-function playQueuedTrack(index) {
+function playQueuedTrack(index, options = {}) {
   const track = tracks.find((item) => item.id === playbackQueue[index]);
   if (!track) {
     removePlaybackQueueItem(index);
@@ -2322,17 +2359,17 @@ function playQueuedTrack(index) {
   playbackQueue.splice(index, 1);
   savePlaybackQueue();
   renderPlaybackQueue();
-  playCatalogTrack(track, { restart: true });
+  playCatalogTrack(track, { restart: true, ...options });
 }
 
-function playNextTrack() {
+function playNextTrack({ automatic = false } = {}) {
   if (playbackQueue.length) {
-    playQueuedTrack(0);
+    playQueuedTrack(0, { automatic });
     return;
   }
 
   if (activeTrack) {
-    playAdjacentTrack(1, { restart: true });
+    playAdjacentTrack(1, { restart: true, automatic });
   }
 }
 
@@ -4758,13 +4795,13 @@ function playCatalogTrack(track, options = {}) {
   playTrackFromButton(button, options);
 }
 
-function playAdjacentTrack(direction, { restart = true } = {}) {
+function playAdjacentTrack(direction, { restart = true, automatic = false } = {}) {
   if (!activeTrack || !tracks.length) {
     return;
   }
 
   if (direction > 0 && globalPlayerShuffleEnabled) {
-    playRandomCatalogTrack();
+    playRandomCatalogTrack({ automatic });
     return;
   }
 
@@ -4774,10 +4811,10 @@ function playAdjacentTrack(direction, { restart = true } = {}) {
   }
 
   const nextIndex = (currentIndex + direction + tracks.length) % tracks.length;
-  playCatalogTrack(tracks[nextIndex], { restart });
+  playCatalogTrack(tracks[nextIndex], { restart, automatic });
 }
 
-function playRandomCatalogTrack() {
+function playRandomCatalogTrack(options = {}) {
   if (!tracks.length) {
     return;
   }
@@ -4787,7 +4824,7 @@ function playRandomCatalogTrack() {
   persistShuffleCycle(globalShuffleCycleStorageKey, globalPlayerShuffleCycle);
   const fallbackTracks = tracks.filter((track) => track.id !== activeTrack?.id);
   const nextTrack = tracks.find((track) => track.id === result?.id) || fallbackTracks[Math.floor(Math.random() * fallbackTracks.length)] || tracks[0];
-  playCatalogTrack(nextTrack, { restart: true });
+  playCatalogTrack(nextTrack, { restart: true, ...options });
 }
 
 function readShuffleCycle(storageKey) {
@@ -5659,15 +5696,23 @@ function resetTrackButtonStates(except = null) {
 
 function queueGlobalTrackRequest(track, playButton) {
   clearGlobalPlayerLoadTimer();
+  clearGlobalPlayerStartTimer();
+  window.clearTimeout(globalPlayerAdvanceTimer);
   globalPlayerLoadToken += 1;
-  activeTrackWidget?.pause?.();
+  const previousWidget = activeTrackWidget;
   unbindActiveTrackWidget();
+  previousWidget?.pause?.();
   globalPlayerAdvanceRequestId = null;
   pendingGlobalTrackRequest = {
     track,
     playButton,
     requestId: ++globalPlayerRequestId,
+    widgetResetAttempted: false,
   };
+  globalPlayerActiveRequest = pendingGlobalTrackRequest;
+  globalPlayerStartedRequestId = null;
+  globalPlayerStartAttempts = 0;
+  globalPlayerPlaybackIntent = true;
   return pendingGlobalTrackRequest;
 }
 
@@ -5676,6 +5721,71 @@ function clearGlobalPlayerLoadTimer() {
     window.clearTimeout(globalPlayerLoadTimer);
     globalPlayerLoadTimer = null;
   }
+}
+
+function clearGlobalPlayerStartTimer() {
+  if (globalPlayerStartTimer) {
+    window.clearTimeout(globalPlayerStartTimer);
+    globalPlayerStartTimer = null;
+  }
+}
+
+function isCurrentGlobalPlayerRequest(widget, requestId) {
+  return Boolean(
+    widget
+    && requestId === globalPlayerRequestId
+    && globalPlayerActiveRequest?.requestId === requestId
+    && activeTrackWidget === widget
+  );
+}
+
+function confirmGlobalPlayerPlayback(widget, requestId) {
+  if (!isCurrentGlobalPlayerRequest(widget, requestId) || !globalPlayerPlaybackIntent) return;
+  clearGlobalPlayerStartTimer();
+  if (globalPlayerStartedRequestId === requestId && globalPlayerIsPlaying) return;
+  globalPlayerStartedRequestId = requestId;
+  globalPlayerStartAttempts = 0;
+  updateTrackButtonState(activeButton, true);
+  setGlobalPlayerPlaying(true);
+}
+
+function requestGlobalPlayerPlayback(widget, request = globalPlayerActiveRequest) {
+  if (!request || !isCurrentGlobalPlayerRequest(widget, request.requestId) || !globalPlayerPlaybackIntent) return;
+  clearGlobalPlayerStartTimer();
+  widget.play();
+  globalPlayerStartTimer = window.setTimeout(() => {
+    if (!isCurrentGlobalPlayerRequest(widget, request.requestId) || !globalPlayerPlaybackIntent || globalPlayerStartedRequestId === request.requestId) return;
+    let checked = false;
+    const finishCheck = (position = 0) => {
+      if (checked) return;
+      checked = true;
+      if (!isCurrentGlobalPlayerRequest(widget, request.requestId) || !globalPlayerPlaybackIntent || globalPlayerStartedRequestId === request.requestId) return;
+      if (Number(position || 0) > 100) {
+        confirmGlobalPlayerPlayback(widget, request.requestId);
+        return;
+      }
+      if (globalPlayerStartAttempts < 1) {
+        globalPlayerStartAttempts += 1;
+        widget.seekTo(0);
+        requestGlobalPlayerPlayback(widget, request);
+        return;
+      }
+      if (!request.widgetResetAttempted) {
+        request.widgetResetAttempted = true;
+        globalPlayerStartAttempts = 0;
+        resetGlobalPlayerWidgetForFallback(request);
+        return;
+      }
+      globalPlayerPlaybackIntent = false;
+      updateTrackButtonState(activeButton, false);
+      setGlobalPlayerPlaying(false);
+    };
+    const callbackTimer = window.setTimeout(() => finishCheck(0), 500);
+    widget.getPosition((position) => {
+      window.clearTimeout(callbackTimer);
+      finishCheck(position);
+    });
+  }, 1800);
 }
 
 function syncGlobalPlayerTiming(widget, requestId, attempt = 0) {
@@ -5706,9 +5816,11 @@ function resetGlobalPlayerWidgetForFallback(request) {
   }
 
   clearGlobalPlayerLoadTimer();
+  clearGlobalPlayerStartTimer();
   clearGlobalPlayerVolumeTimers();
-  globalPlayerWidget?.pause?.();
+  const previousWidget = globalPlayerWidget;
   unbindActiveTrackWidget();
+  previousWidget?.pause?.();
   globalPlayerLoadToken += 1;
   globalPlayerWidget = null;
   globalPlayerWidgetReady = false;
@@ -5716,21 +5828,16 @@ function resetGlobalPlayerWidgetForFallback(request) {
   globalPlayerFallbackPlayback = true;
   pendingGlobalTrackRequest = null;
   globalPlayerIframe.src = globalPlayerIframeSource(request.track);
-  if (!isIOSDevice) {
-    setGlobalPlayerPlaying(true);
-  }
+  updateTrackButtonState(request.playButton, false);
+  setGlobalPlayerPlaying(false);
 
   withSoundCloudWidget(() => {
     const widget = ensureGlobalPlayerWidget(request.track);
     if (widget && globalPlayerWidgetReady) {
-      bindGlobalTrackWidget(widget);
+      bindGlobalTrackWidget(widget, request.requestId);
       enforceGlobalPlayerVolume(widget, request.requestId);
       syncGlobalPlayerTiming(widget, request.requestId);
-      // Do not wait for isPaused on touch devices: the asynchronous callback
-      // loses the user's gesture and Safari can require another tap.
-      widget.play();
-      updateTrackButtonState(request.playButton, true);
-      setGlobalPlayerPlaying(true);
+      requestGlobalPlayerPlayback(widget, request);
     }
   });
 }
@@ -5781,7 +5888,7 @@ function loadGlobalTrackRequest(request) {
   let loadCompleted = false;
   clearGlobalPlayerLoadTimer();
   clearGlobalPlayerVolumeTimers();
-  bindGlobalTrackWidget(widget);
+  bindGlobalTrackWidget(widget, request.requestId);
   enforceGlobalPlayerVolume(widget, request.requestId);
   widget.load(sourceUrl, {
     auto_play: isIOSDevice,
@@ -5806,13 +5913,12 @@ function loadGlobalTrackRequest(request) {
     // auto_play is enabled on the iframe and load() is now followed by a
     // direct play call. Waiting for isPaused here breaks the first tap on iOS.
     widget.seekTo(0);
-    widget.play();
-    updateTrackButtonState(request.playButton, true);
-    setGlobalPlayerPlaying(true);
+    requestGlobalPlayerPlayback(widget, request);
   });
 
   globalPlayerLoadTimer = window.setTimeout(() => {
     if (!loadCompleted && loadToken === globalPlayerLoadToken) {
+      request.widgetResetAttempted = true;
       resetGlobalPlayerWidgetForFallback(request);
     }
   }, 2200);
@@ -5841,15 +5947,14 @@ function ensureGlobalPlayerWidget(track) {
       if (pendingGlobalTrackRequest) {
         loadGlobalTrackRequest(pendingGlobalTrackRequest);
       } else {
-        bindGlobalTrackWidget(globalPlayerWidget);
+        const request = globalPlayerActiveRequest;
+        bindGlobalTrackWidget(globalPlayerWidget, request?.requestId || globalPlayerRequestId);
         enforceGlobalPlayerVolume(globalPlayerWidget);
         if (activeTrack) {
           syncGlobalPlayerTiming(globalPlayerWidget, globalPlayerRequestId);
-          if (globalPlayerFallbackPlayback) {
+          if (globalPlayerFallbackPlayback && request) {
             globalPlayerFallbackPlayback = false;
-            globalPlayerWidget.play();
-            updateTrackButtonState(activeButton, true);
-            setGlobalPlayerPlaying(true);
+            requestGlobalPlayerPlayback(globalPlayerWidget, request);
           }
         }
       }
@@ -5859,7 +5964,7 @@ function ensureGlobalPlayerWidget(track) {
   return globalPlayerWidget;
 }
 
-function playTrackFromButton(playButton, { restart = false } = {}) {
+function playTrackFromButton(playButton, { restart = false, automatic = false } = {}) {
   const track = tracks.find((item) => item.id === playButton?.dataset.playTrack);
   if (!track) {
     return;
@@ -5892,7 +5997,8 @@ function playTrackFromButton(playButton, { restart = false } = {}) {
   withSoundCloudWidget(() => {
     const widget = ensureGlobalPlayerWidget(track);
     if (widget && globalPlayerWidgetReady) {
-      loadGlobalTrackRequest(request);
+      if (automatic) window.setTimeout(() => loadGlobalTrackRequest(request), 80);
+      else loadGlobalTrackRequest(request);
     }
   });
 }
@@ -5904,16 +6010,18 @@ function toggleActiveTrackPlayback() {
 
   withSoundCloudWidget(() => {
     const widget = globalPlayerWidget || window.SC.Widget(activePlayer);
-    if (globalPlayerIsPlaying) {
+    if (globalPlayerPlaybackIntent) {
+      globalPlayerPlaybackIntent = false;
+      clearGlobalPlayerStartTimer();
       widget.pause();
+      updateTrackButtonState(activeButton, false);
       setGlobalPlayerPlaying(false);
     } else {
+      globalPlayerPlaybackIntent = true;
       if (!globalPlayerWidgetReady && activeTrack && globalPlayerIframe) {
         globalPlayerIframe.src = globalPlayerIframeSource(activeTrack, true);
       }
-      widget.play();
-      updateTrackButtonState(activeButton, true);
-      setGlobalPlayerPlaying(true);
+      requestGlobalPlayerPlayback(widget, globalPlayerActiveRequest);
     }
   });
 }

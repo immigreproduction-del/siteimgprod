@@ -83,7 +83,7 @@
     volume: isAndroidNative ? 100 : clamp(Number(localStorage.getItem("immigre-app-volume") || 72), 0, 100),
     muted: isAndroidNative ? false : localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
-    playRequested: false, buffering: false, switching: false, miniDismissed: false, miniShortcutDismissed: localStorage.getItem("immigre-mini-shortcut-dismissed") === "1", token: 0, widget: null, widgetReady: false, widgetDuration: 0, activeView: "home", musicSpace: "music", musicCatalogTab: "tracks",
+    playRequested: false, buffering: false, switching: false, miniDismissed: false, miniShortcutDismissed: localStorage.getItem("immigre-mini-shortcut-dismissed") === "1", token: 0, widget: null, widgetReady: false, widgetDuration: 0, widgetStartTimer: null, widgetProgressTimer: null, widgetStartAttempts: 0, widgetResetToken: -1, widgetStartedToken: -1, activeView: "home", musicSpace: "music", musicCatalogTab: "tracks",
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "", communityPlaylistDetailId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
@@ -994,11 +994,13 @@
   }
 
   function stopWidget() {
+    clearWidgetStartTimer();
+    clearWidgetProgressTimer();
     try {
-      state.widget?.pause();
       if (useIosPlayback && state.widget?.unbind && window.SC?.Widget?.Events) {
         Object.values(window.SC.Widget.Events).forEach((eventName) => state.widget.unbind(eventName));
       }
+      state.widget?.pause();
     } catch {}
     state.widget = null;
     state.widgetReady = false;
@@ -1080,6 +1082,7 @@
     if (state.currentTrack) animateTrackChange(direction);
     state.miniDismissed = false; state.switching = true; state.token += 1; state.currentTrack = track; state.contextList = list.length ? [...list] : [track]; state.contextIndex = index >= 0 ? index : Math.max(0, state.contextList.findIndex((item) => item.id === track.id));
     if (state.shuffle && !options.historyNavigation) recordShuffleTrack(track);
+    clearWidgetStartTimer(); clearWidgetProgressTimer(); state.widgetStartAttempts = 0; state.widgetResetToken = -1; state.widgetStartedToken = -1;
     state.playRequested = true; state.buffering = true; state.isPlaying = false;
     setProgress(0, 0);
     updatePlayerUi();
@@ -1167,6 +1170,103 @@
     attempt();
   }
 
+  function clearWidgetStartTimer() {
+    if (!state.widgetStartTimer) return;
+    window.clearTimeout(state.widgetStartTimer);
+    state.widgetStartTimer = null;
+  }
+
+  function clearWidgetProgressTimer() {
+    if (!state.widgetProgressTimer) return;
+    window.clearInterval(state.widgetProgressTimer);
+    state.widgetProgressTimer = null;
+  }
+
+  function startWidgetProgressWatcher(widget, token) {
+    if (state.widgetProgressTimer || token !== state.token || state.widget !== widget) return;
+    const readProgress = () => {
+      if (token !== state.token || state.widget !== widget || !state.playRequested) {
+        clearWidgetProgressTimer();
+        return;
+      }
+      widget.getDuration((duration) => {
+        if (token !== state.token || state.widget !== widget) return;
+        const durationSeconds = Number(duration || 0) / 1000;
+        if (durationSeconds > 0) state.widgetDuration = durationSeconds;
+      });
+      widget.getPosition((position) => {
+        if (token !== state.token || state.widget !== widget) return;
+        const positionMs = Number(position || 0);
+        setProgress(positionMs / 1000, state.widgetDuration);
+        if (positionMs > 100) confirmWidgetPlayback(widget, token);
+      });
+    };
+    readProgress();
+    state.widgetProgressTimer = window.setInterval(readProgress, 500);
+  }
+
+  function confirmWidgetPlayback(widget, token) {
+    if (token !== state.token || state.widget !== widget || !state.playRequested) return;
+    clearWidgetStartTimer();
+    startWidgetProgressWatcher(widget, token);
+    if (state.widgetStartedToken === token && state.isPlaying && !state.buffering) return;
+    state.widgetStartAttempts = 0;
+    state.widgetStartedToken = token;
+    state.buffering = false;
+    state.switching = false;
+    state.isPlaying = true;
+    updatePlayerUi();
+  }
+
+  function requestWidgetPlayback(widget, token) {
+    if (token !== state.token || state.widget !== widget || !state.playRequested) return;
+    clearWidgetStartTimer();
+    widget.play();
+    state.widgetStartTimer = window.setTimeout(() => {
+      if (token !== state.token || state.widget !== widget || !state.playRequested || state.isPlaying) return;
+      let checked = false;
+      const finishCheck = (position = 0) => {
+        if (checked) return;
+        checked = true;
+        if (token !== state.token || state.widget !== widget || !state.playRequested || state.isPlaying) return;
+        if (Number(position || 0) > 100) {
+          confirmWidgetPlayback(widget, token);
+          return;
+        }
+        if (state.widgetStartAttempts < 1) {
+          state.widgetStartAttempts += 1;
+          widget.seekTo(0);
+          requestWidgetPlayback(widget, token);
+          return;
+        }
+        if (state.widgetResetToken !== token) {
+          state.widgetResetToken = token;
+          state.widgetStartAttempts = 0;
+          state.widgetStartedToken = -1;
+          stopWidget();
+          state.playRequested = true;
+          state.buffering = true;
+          state.switching = true;
+          updatePlayerUi();
+          loadSoundCloudFallback(state.currentTrack);
+          return;
+        }
+        state.playRequested = false;
+        state.buffering = false;
+        state.switching = false;
+        state.isPlaying = false;
+        state.widgetStartedToken = -1;
+        updatePlayerUi();
+        showToast("Lecture bloquée, appuie sur lecture.");
+      };
+      const callbackTimer = window.setTimeout(() => finishCheck(0), 500);
+      widget.getPosition((position) => {
+        window.clearTimeout(callbackTimer);
+        finishCheck(position);
+      });
+    }, 1800);
+  }
+
   function loadSoundCloudFallback(track) {
     const previousFrame = $("#hubSoundCloud"); const frame = useIosPlayback ? previousFrame : previousFrame.cloneNode(false); const token = state.token;
     frame.hidden = false;
@@ -1174,22 +1274,33 @@
     frame.src = soundCloudPlayerUrl(track.srcUrl, true);
     if (!window.SC?.Widget) return;
     const widget = window.SC.Widget(frame); state.widget = widget;
-    widget.bind(window.SC.Widget.Events.READY, () => { if (token !== state.token) return; state.widgetReady = true; widget.getDuration((duration) => { if (token === state.token) state.widgetDuration = Number(duration || 0) / 1000; }); widget.setVolume(state.muted ? 0 : state.volume); if (state.playRequested) widget.play(); else { state.buffering = false; updatePlayerUi(); } });
-    widget.bind(window.SC.Widget.Events.PLAY, () => { if (token !== state.token) return; state.buffering = false; state.switching = false; state.isPlaying = true; state.playRequested = true; widget.setVolume(state.muted ? 0 : state.volume); updatePlayerUi(); });
-    widget.bind(window.SC.Widget.Events.PAUSE, () => { if (token !== state.token || state.switching) return; state.buffering = false; state.isPlaying = false; state.playRequested = false; updatePlayerUi(); });
-    widget.bind(window.SC.Widget.Events.FINISH, () => { if (token === state.token) handleEnded(); });
-    widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (token === state.token) setProgress((event.currentPosition || 0) / 1000, state.widgetDuration); });
+    widget.bind(window.SC.Widget.Events.READY, () => { if (token !== state.token) return; state.widgetReady = true; widget.getDuration((duration) => { if (token === state.token) state.widgetDuration = Number(duration || 0) / 1000; }); widget.setVolume(state.muted ? 0 : state.volume); if (state.playRequested) requestWidgetPlayback(widget, token); else { state.buffering = false; updatePlayerUi(); } });
+    widget.bind(window.SC.Widget.Events.PLAY, () => { if (token !== state.token) return; state.playRequested = true; widget.setVolume(state.muted ? 0 : state.volume); confirmWidgetPlayback(widget, token); });
+    widget.bind(window.SC.Widget.Events.PAUSE, () => { if (token !== state.token || state.switching || state.playRequested) return; clearWidgetStartTimer(); clearWidgetProgressTimer(); state.widgetStartedToken = -1; state.buffering = false; state.isPlaying = false; updatePlayerUi(); });
+    widget.bind(window.SC.Widget.Events.FINISH, () => {
+      if (token !== state.token || state.widgetStartedToken !== token) return;
+      if (state.widgetDuration > 0 && state.currentTime < Math.max(0, state.widgetDuration - 1.5)) return;
+      handleEnded();
+    });
+    widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (token === state.token) { setProgress((event.currentPosition || 0) / 1000, state.widgetDuration); if (Number(event.currentPosition || 0) > 100) confirmWidgetPlayback(widget, token); } });
   }
 
   function pausePlayback() {
     if (state.androidNative && state.androidCurrentNativeId) { androidAudio.pause().catch(() => {}); return; }
+    clearWidgetStartTimer();
+    clearWidgetProgressTimer();
+    state.playRequested = false;
+    state.buffering = false;
     if (state.nativeAudio) $("#hubAudio").pause(); else state.widget?.pause();
+    state.isPlaying = false;
+    updatePlayerUi();
   }
   function togglePlayback() {
     if (!state.currentTrack) return state.tracks[0] && playTrack(state.tracks[0], state.tracks, 0, { open: false });
     nativeHaptic();
     if (state.androidNative && state.androidCurrentNativeId) { androidAudio.toggle().catch(() => showToast("Commande audio indisponible.")); return; }
-    state.playRequested = !state.isPlaying;
+    const wantsPause = state.isPlaying || (state.buffering && state.playRequested);
+    state.playRequested = !wantsPause;
     state.buffering = state.playRequested;
     if (state.nativeAudio) {
       const audio = $("#hubAudio");
@@ -1201,7 +1312,10 @@
       } else if (audio.paused) audio.play().catch(() => { state.playRequested = false; state.buffering = false; updatePlayerUi(); showToast("Lecture bloquée, réessaie."); });
       else audio.pause();
     }
-    else if (state.widget) { state.isPlaying ? state.widget.pause() : state.widget.play(); }
+    else if (state.widget) {
+      if (wantsPause) { clearWidgetStartTimer(); clearWidgetProgressTimer(); state.widget.pause(); state.isPlaying = false; }
+      else requestWidgetPlayback(state.widget, state.token);
+    }
     updatePlayerUi();
   }
 
@@ -1248,10 +1362,19 @@
   }
   function handleEnded() {
     if (state.androidNative) return;
+    const token = state.token;
     void claimDailyKafmusic(state.currentTrack);
     recordHalfwayListen(state.currentTrack, { position: state.currentDuration, duration: state.currentDuration });
-    if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else { state.widget?.seekTo(0); state.widget?.play(); } return; }
-    playNext({ automatic: true });
+    if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else if (state.widget) { state.isPlaying = false; state.buffering = true; state.playRequested = true; state.widget.seekTo(0); requestWidgetPlayback(state.widget, state.token); } return; }
+    if (state.nativeAudio) {
+      playNext({ automatic: true });
+      return;
+    }
+    window.clearTimeout(handleEnded.timer);
+    // Avoid reloading an iOS SoundCloud fallback from inside its FINISH event.
+    handleEnded.timer = window.setTimeout(() => {
+      if (token === state.token) playNext({ automatic: true });
+    }, 120);
   }
 
   function recoverBackgroundCompletion() {
