@@ -1713,6 +1713,57 @@
   }
   function stopTyping() { clearInterval(state.typingPollTimer); state.typingPollTimer = null; state.typingPostId = ""; }
 
+  function cloudinaryUploadError(message, stage, status = 0) {
+    const error = new Error(message || "Upload Cloudinary impossible.");
+    error.cloudinaryStage = stage;
+    error.cloudinaryStatus = Number(status || 0);
+    return error;
+  }
+
+  function canFallbackImageUpload(error) {
+    if (error?.cloudinaryStage === "configuration") return true;
+    if (error?.cloudinaryStage === "signature" && error.cloudinaryStatus === 503) return true;
+    if (error?.cloudinaryStage !== "upload" || ![400, 401, 403].includes(error.cloudinaryStatus)) return false;
+    const message = String(error.message || "").toLowerCase();
+    return /account.{0,30}(?:disabled|suspended|blocked)/i.test(message)
+      || /(?:quota|storage|credits?|usage).{0,45}(?:exceed|limit|full|reach|maximum|disabled)/i.test(message)
+      || /(?:exceed|reach|maximum).{0,45}(?:quota|storage|credits?|usage)/i.test(message);
+  }
+
+  async function uploadToCloudinaryProvider(file, { config, provider, mediaKind, isAudio }) {
+    if (!config?.configured || !config.signed || !config.cloudName || !config.uploadPreset) {
+      throw cloudinaryUploadError("L'upload sécurisé Cloudinary n'est pas configuré.", "configuration");
+    }
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signatureResponse = await fetch("/api/cloudinary-signature", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ timestamp, folder: "immigre-social", provider, media_kind: mediaKind }),
+    });
+    const signed = await signatureResponse.json().catch(() => ({}));
+    if (!signatureResponse.ok || !signed.signature || !signed.apiKey) {
+      throw cloudinaryUploadError(signed.error || "Signature Cloudinary indisponible.", "signature", signatureResponse.status);
+    }
+    const form = new FormData();
+    form.append("file", file);
+    form.append("folder", signed.folder);
+    form.append("api_key", signed.apiKey);
+    form.append("timestamp", String(signed.timestamp));
+    form.append("backup", signed.backup);
+    form.append("format", signed.format);
+    form.append("transformation", signed.transformation);
+    form.append("upload_preset", signed.uploadPreset);
+    form.append("signature", signed.signature);
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`, { method: "POST", body: form });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.secure_url) {
+      const cloudinaryMessage = data.error?.message || response.headers.get("X-Cld-Error") || "Upload impossible.";
+      throw cloudinaryUploadError(cloudinaryMessage, "upload", response.status);
+    }
+    return { asset: { url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" }, bytes: Number(data.bytes || 0) };
+  }
+
   async function uploadMediaAsset(file, { allowAudio = true } = {}) {
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
@@ -1725,35 +1776,22 @@
     const configResponse = await fetch("/api/cloudinary-config", { credentials: "same-origin", headers: { Accept: "application/json" } });
     const configRoot = await configResponse.json().catch(() => ({}));
     const config = configRoot.providers?.[provider] || configRoot;
-    if (!configResponse.ok || !config.configured || !config.signed || !config.cloudName || !config.uploadPreset) throw new Error("L'upload sécurisé Cloudinary n'est pas configuré.");
-    const timestamp = Math.floor(Date.now() / 1000);
-    const signatureResponse = await fetch("/api/cloudinary-signature", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ timestamp, folder: "immigre-social", provider, media_kind: mediaKind }),
-    });
-    const signed = await signatureResponse.json().catch(() => ({}));
-    if (!signatureResponse.ok || !signed.signature || !signed.apiKey) throw new Error(signed.error || "Signature Cloudinary indisponible.");
-    const form = new FormData();
-    form.append("file", file);
-    form.append("folder", signed.folder);
-    form.append("api_key", signed.apiKey);
-    form.append("timestamp", String(signed.timestamp));
-    form.append("backup", signed.backup);
-    form.append("format", signed.format);
-    form.append("transformation", signed.transformation);
-    form.append("signature", signed.signature);
+    if (!configResponse.ok) throw new Error(configRoot.error || "L'upload sécurisé Cloudinary n'est pas configuré.");
     showToast("Optimisation du média en cours...");
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`, { method: "POST", body: form });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
-    const asset = { url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" };
-    const savedPercent = file.size > 0 && Number(data.bytes) > 0
-      ? Math.max(0, Math.round((1 - Number(data.bytes) / file.size) * 100))
+    let uploaded;
+    try {
+      uploaded = await uploadToCloudinaryProvider(file, { config, provider, mediaKind, isAudio });
+    } catch (error) {
+      const fallback = configRoot.providers?.imageFallback;
+      if (!["image", "gif"].includes(mediaKind) || !fallback?.configured || !canFallbackImageUpload(error)) throw error;
+      showToast("Stockage principal saturé · bascule vers le secours...");
+      uploaded = await uploadToCloudinaryProvider(file, { config: fallback, provider: "image-fallback", mediaKind, isAudio: false });
+    }
+    const savedPercent = file.size > 0 && uploaded.bytes > 0
+      ? Math.max(0, Math.round((1 - uploaded.bytes / file.size) * 100))
       : 0;
     showToast(savedPercent >= 5 ? `Média optimisé · ${savedPercent} % plus léger` : "Média optimisé et prêt.");
-    return asset;
+    return uploaded.asset;
   }
 
   async function uploadMedia(file) {

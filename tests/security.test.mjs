@@ -273,6 +273,10 @@ const cloudEnv = {
   CLOUDINARY_UPLOAD_PRESET: "signed_social",
   CLOUDINARY_SOCIAL2_API_KEY: "67890",
   CLOUDINARY_SOCIAL2_API_SECRET: "cloudinary-social2-secret",
+  CLOUDINARY_KLIP_CLOUD_NAME: "klip-backup",
+  CLOUDINARY_KLIP_API_KEY: "24680",
+  CLOUDINARY_KLIP_API_SECRET: "cloudinary-klip-secret",
+  CLOUDINARY_KLIP_IMAGE_UPLOAD_PRESET: "signed_klip_images",
 };
 response = await cloudinaryConfig.onRequestGet({ request: request("https://immigreprod.pages.dev/api/cloudinary-config"), env: cloudEnv });
 assert.equal(response.status, 401, "Cloudinary configuration must not be public");
@@ -285,7 +289,11 @@ assert.equal(response.status, 200);
 const cloudinaryConfiguration = await response.json();
 assert.equal(cloudinaryConfiguration.providers.image.cloudName, "social-images");
 assert.equal(cloudinaryConfiguration.providers.richMedia.cloudName, "x19ynm6a");
+assert.equal(cloudinaryConfiguration.providers.imageFallback.cloudName, "klip-backup");
+assert.equal(cloudinaryConfiguration.providers.imageFallback.uploadPreset, "signed_klip_images");
+assert.equal(cloudinaryConfiguration.providers.imageFallback.apiSecret, undefined, "Cloudinary secrets must never reach the browser");
 assert.equal(cloudinaryConfiguration.social2Configured, true);
+assert.equal(cloudinaryConfiguration.imageFallbackConfigured, true);
 
 response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
@@ -346,6 +354,30 @@ assert.equal(response.status, 200);
 const fallbackSignature = await response.json();
 assert.equal(fallbackSignature.cloudName, "social-images");
 assert.equal(fallbackSignature.fallback, true);
+
+response = await cloudinary.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", provider: "image-fallback", media_kind: "image" },
+  }),
+  env: cloudEnv,
+});
+assert.equal(response.status, 200);
+const imageFallbackSignature = await response.json();
+assert.equal(imageFallbackSignature.cloudName, "klip-backup");
+assert.equal(imageFallbackSignature.provider, "image-fallback");
+assert.equal(imageFallbackSignature.uploadPreset, "signed_klip_images");
+
+response = await cloudinary.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", provider: "image-fallback", media_kind: "video" },
+  }),
+  env: cloudEnv,
+});
+assert.equal(response.status, 400, "The Klip fallback account must only receive social images");
 
 assert.equal(push.isTrustedPushEndpoint("https://fcm.googleapis.com/fcm/send/test"), true);
 assert.equal(push.isTrustedPushEndpoint("https://web.push.apple.com/QWERTY"), true);

@@ -19,12 +19,15 @@ export async function onRequestGet({ request, env }) {
   const providers = cloudinaryProviders(env);
   const primary = selectCloudinaryProvider(env, "image");
   const richMedia = selectCloudinaryProvider(env, "rich-media");
+  const imageFallback = selectCloudinaryProvider(env, "image-fallback");
   return json({
     ...publicCloudinaryProvider(primary),
     providers: {
       image: publicCloudinaryProvider(primary),
       richMedia: publicCloudinaryProvider(richMedia),
+      imageFallback: publicCloudinaryProvider(imageFallback),
     },
     social2Configured: providers.richMedia.configured,
+    imageFallbackConfigured: providers.imageFallback.configured,
   });
 }

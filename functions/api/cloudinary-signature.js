@@ -49,10 +49,10 @@ export async function onRequestPost({ request, env }) {
   if (dailyLimited) return dailyLimited;
 
   const body = await readLimitedJson(request, 4096);
-  const requestedProvider = body.provider === "rich-media" ? "rich-media" : "image";
+  const requestedProvider = ["rich-media", "image-fallback"].includes(body.provider) ? body.provider : "image";
   const defaultMediaKind = requestedProvider === "rich-media" ? "video" : "image";
   const mediaKind = ["image", "gif", "video", "audio"].includes(body.media_kind) ? body.media_kind : defaultMediaKind;
-  if ((requestedProvider === "image") !== (["image", "gif"].includes(mediaKind))) {
+  if ((requestedProvider !== "rich-media") !== (["image", "gif"].includes(mediaKind))) {
     return json({ error: "Type de média Cloudinary invalide." }, 400);
   }
   const provider = selectCloudinaryProvider(env, requestedProvider);
@@ -74,6 +74,7 @@ export async function onRequestPost({ request, env }) {
     backup: "false",
     folder: "immigre-social",
     format: optimization.format,
+    upload_preset: uploadPreset,
     timestamp,
     transformation: optimization.transformation,
   };

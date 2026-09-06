@@ -33,11 +33,19 @@ export function cloudinaryProviders(env) {
     apiSecret: env.CLOUDINARY_SOCIAL2_API_SECRET,
     uploadPreset: env.CLOUDINARY_SOCIAL2_UPLOAD_PRESET || SOCIAL2_DEFAULT_UPLOAD_PRESET,
   });
-  return { image, richMedia };
+  const imageFallback = buildProvider({
+    id: "image-fallback",
+    cloudName: env.CLOUDINARY_KLIP_CLOUD_NAME,
+    apiKey: env.CLOUDINARY_KLIP_API_KEY,
+    apiSecret: env.CLOUDINARY_KLIP_API_SECRET,
+    uploadPreset: env.CLOUDINARY_KLIP_IMAGE_UPLOAD_PRESET,
+  });
+  return { image, richMedia, imageFallback };
 }
 
 export function selectCloudinaryProvider(env, requestedProvider = "image") {
   const providers = cloudinaryProviders(env);
+  if (requestedProvider === "image-fallback") return providers.imageFallback;
   if (requestedProvider === "rich-media" && providers.richMedia.configured) return providers.richMedia;
   if (requestedProvider === "rich-media") return { ...providers.image, id: "image", fallback: true };
   return providers.image;
