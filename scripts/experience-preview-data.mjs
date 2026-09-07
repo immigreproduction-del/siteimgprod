@@ -33,12 +33,59 @@ const db = { prepare(sql) { return { bind(...params) { return {
   async first() { return database.prepare(sql).get(...params) || null; },
 }; } }; } };
 
-export async function previewApi(url, method) {
+function previewAdminHealth() {
+  const generatedAt = new Date().toISOString();
+  const services = [
+    { id: "api", label: "API Immigré", status: "ok", statusLabel: "Opérationnel", summary: "Le contrôle sécurisé répond.", metrics: { region: "aperçu local" } },
+    { id: "database", label: "Base de données", status: "ok", statusLabel: "Opérationnel", summary: "D1 répond correctement.", metrics: { latency: "8 ms" } },
+    { id: "audio", label: "Catalogue audio", status: "ok", statusLabel: "Opérationnel", summary: "Catalogue et flux directs disponibles.", metrics: { tracks: 48, directStreams: 48, updatedAt: generatedAt } },
+    { id: "images", label: "Images sociales", status: "ok", statusLabel: "Opérationnel", summary: "Compte principal et secours Klip configurés.", metrics: { primary: true, fallback: true } },
+    { id: "clips", label: "Vidéos et Klips", status: "ok", statusLabel: "Opérationnel", summary: "Le fournisseur vidéo signé est configuré.", metrics: { configured: true } },
+    { id: "notifications", label: "Notifications", status: "warning", statusLabel: "À surveiller", summary: "Web Push fonctionne ; Firebase Android est incomplet.", metrics: { webPush: true, firebase: false, registeredDevices: 12 } },
+    { id: "diagnostics", label: "Diagnostics anonymes", status: "ok", statusLabel: "Opérationnel", summary: "4 incidents clients regroupés sur 24 h.", metrics: { incidents24h: 4, installed: true } },
+  ];
+  return {
+    generatedAt,
+    overall: { status: "warning", label: "Certains services sont à surveiller", summary: "6/7 services opérationnels" },
+    services,
+    alerts: [{ id: "notifications", severity: "warning", title: "Notifications", detail: "Web Push fonctionne ; Firebase Android est incomplet." }],
+    diagnostics: { installed: true, total24h: 4, latestAt: generatedAt, groups: [
+      { type: "audio:direct-fallback", count: 3, latestAt: generatedAt },
+      { type: "network:offline", count: 1, latestAt: generatedAt },
+    ] },
+  };
+}
+
+function previewAdminDashboard() {
+  return {
+    stats: { users: 18, activeUsers: 6, postsToday: 3, listensToday: 21, gamesToday: 8, kafpointsToday: 146, pushDevices: 12 },
+    delivery: { webPush: true, firebase: false },
+    settings: { kafmillionDailyLimit: 3 },
+    missionControl: { day: "", missionIds: [] },
+    missionCatalog: previewRecap.missions.map((mission) => ({ id: mission.action, ...mission })),
+    suggestedMissions: previewRecap.missions.map((mission) => mission.action),
+    operations: [],
+    audits: [],
+    members: [{ id: previewUser.id, username: previewUser.username, displayName: previewUser.displayName, avatarUrl: previewUser.avatarUrl, balance: 220, lastSeenAt: new Date().toISOString() }],
+  };
+}
+
+export async function previewApi(url, method, body = null) {
+  if (method === "POST" && url.pathname === "/api/products" && body?.dryRun === true) return { data: { ok: true, preview: true } };
+  if (method === "POST" && url.pathname === "/api/admin-control") {
+    if (body?.action === "health") return { data: { health: previewAdminHealth() } };
+    if (body?.action === "dashboard") return { data: previewAdminDashboard() };
+    return { status: 403, data: { error: "Cet aperçu admin est en lecture seule." } };
+  }
   if (method !== "GET") return { status: 403, data: { error: "Cet aperçu est en lecture seule. Aucune donnée réelle n’est modifiée." } };
   if (url.pathname === "/api/experience") {
     const response = await onRequestGet({ request: new Request(url, { headers: { Cookie: "immigre_session=local-preview-only" } }), env: { IMMIGRE_DB: db } });
     return { status: response.status, data: await response.json() };
   }
+  if (url.pathname === "/api/tracks") return { data: { updatedAt: new Date().toISOString(), source: "preview", tracks: [
+    { id: "preview-track-1", title: "brrrougasexe", account: "Immigré Production 3", date: iso(-5), plays: 128, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe", streamUrl: "/api/audio?source=preview-one" },
+    { id: "preview-track-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: iso(-4), plays: 96, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/namnp", streamUrl: "/api/audio?source=preview-two" },
+  ] } };
   if (url.pathname === "/api/community") {
     const view = url.searchParams.get("view");
     if (view === "session") return { data: { authenticated: true, user: previewUser } };

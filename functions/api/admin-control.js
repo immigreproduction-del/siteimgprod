@@ -1,8 +1,11 @@
 import { adminAuthorized, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, kafDay, kafDayStart } from "./_kafpoints.js";
 import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, parseAdminDetails } from "./_admin-control.js";
+import { cloudinaryProviders } from "./_cloudinary.js";
 import { fcmConfigured, pushConfigured, sendPushToUser } from "./push.js";
 import { seasonConfig } from "./_experience.js";
+
+const TRACKS_CACHE_KEY = "soundcloud-tracks-cache";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -17,6 +20,143 @@ function cleanText(value, max = 120) {
 
 function usernameKey(value) {
   return cleanText(value, 24).toLocaleLowerCase("fr-FR");
+}
+
+function healthStatusLabel(status) {
+  if (status === "ok") return "Opérationnel";
+  if (status === "warning") return "À surveiller";
+  return "Incident";
+}
+
+function healthService(id, label, status, summary, metrics = {}) {
+  return { id, label, status, statusLabel: healthStatusLabel(status), summary, metrics };
+}
+
+async function diagnosticsHealth(db) {
+  if (!db) return { installed: false, total24h: 0, groups: [], latestAt: "" };
+  const since = new Date(Date.now() - 24 * 3600000).toISOString();
+  try {
+    const [total, groups] = await Promise.all([
+      db.prepare("SELECT COUNT(*) AS count, MAX(created_at) AS latest_at FROM community_client_events WHERE created_at >= ?").bind(since).first(),
+      db.prepare(`SELECT event_type, COUNT(*) AS count, MAX(created_at) AS latest_at
+        FROM community_client_events WHERE created_at >= ?
+        GROUP BY event_type ORDER BY count DESC, latest_at DESC LIMIT 8`).bind(since).all(),
+    ]);
+    return {
+      installed: true,
+      total24h: Number(total?.count || 0),
+      groups: (groups?.results || []).map((row) => ({ type: cleanText(row.event_type, 48), count: Number(row.count || 0), latestAt: row.latest_at || "" })),
+      latestAt: total?.latest_at || "",
+    };
+  } catch {
+    return { installed: false, total24h: 0, groups: [], latestAt: "" };
+  }
+}
+
+export async function platformHealth(db, env = {}) {
+  const services = [];
+  const databaseStartedAt = Date.now();
+  if (!db) {
+    services.push(healthService("database", "Base de données", "error", "La liaison D1 IMMIGRE_DB est absente."));
+  } else {
+    try {
+      await db.prepare("SELECT 1 AS ok").bind().first();
+      services.push(healthService("database", "Base de données", "ok", "D1 répond correctement.", { latency: `${Date.now() - databaseStartedAt} ms` }));
+    } catch {
+      services.push(healthService("database", "Base de données", "error", "D1 ne répond pas aux requêtes."));
+    }
+  }
+
+  services.unshift(healthService("api", "API Immigré", "ok", "Le contrôle sécurisé répond.", { region: cleanText(env.CF_PAGES_BRANCH || "production", 40) }));
+
+  let catalog = null;
+  let catalogReadFailed = false;
+  if (env.PRODUCTS_KV) {
+    try { catalog = await env.PRODUCTS_KV.get(TRACKS_CACHE_KEY, "json"); }
+    catch { catalogReadFailed = true; }
+  }
+  if (!env.PRODUCTS_KV) {
+    services.push(healthService("audio", "Catalogue audio", "warning", "Le cache PRODUCTS_KV n’est pas configuré."));
+  } else if (catalogReadFailed) {
+    services.push(healthService("audio", "Catalogue audio", "error", "Le cache audio est inaccessible."));
+  } else if (!Array.isArray(catalog?.tracks) || !catalog.tracks.length) {
+    services.push(healthService("audio", "Catalogue audio", "warning", "Le cache est vide ; SoundCloud sera interrogé à la prochaine écoute."));
+  } else {
+    const updatedAt = Date.parse(catalog.updatedAt || "");
+    const ageHours = Number.isFinite(updatedAt) ? Math.max(0, (Date.now() - updatedAt) / 3600000) : Number.POSITIVE_INFINITY;
+    const directStreams = catalog.tracks.filter((track) => String(track?.streamUrl || "").startsWith("/api/audio")).length;
+    const status = ageHours > 168 ? "error" : ageHours > 24 || directStreams === 0 ? "warning" : "ok";
+    const summary = ageHours > 168 ? "Le catalogue audio n’a pas été actualisé depuis plus de sept jours."
+      : directStreams === 0 ? "Les titres sont présents, mais aucun flux direct n’est disponible."
+        : ageHours > 24 ? "Le catalogue fonctionne avec un cache ancien."
+          : "Catalogue et flux directs disponibles.";
+    services.push(healthService("audio", "Catalogue audio", status, summary, {
+      tracks: catalog.tracks.length,
+      directStreams,
+      updatedAt: catalog.updatedAt || "",
+    }));
+  }
+
+  const providers = cloudinaryProviders(env);
+  const imageStatus = providers.image.configured && providers.imageFallback.configured ? "ok"
+    : providers.image.configured || providers.imageFallback.configured ? "warning" : "error";
+  services.push(healthService("images", "Images sociales", imageStatus,
+    imageStatus === "ok" ? "Compte principal et secours Klip configurés."
+      : providers.image.configured ? "Compte principal prêt, mais secours Klip incomplet."
+        : providers.imageFallback.configured ? "Secours Klip prêt, mais compte principal incomplet."
+          : "Aucun fournisseur d’images signé n’est complètement configuré.",
+    { primary: providers.image.configured, fallback: providers.imageFallback.configured }));
+
+  const clipsStatus = providers.richMedia.configured ? "ok" : providers.image.configured ? "warning" : "error";
+  services.push(healthService("clips", "Vidéos et Klips", clipsStatus,
+    providers.richMedia.configured ? "Le fournisseur vidéo signé est configuré."
+      : providers.image.configured ? "Le compte vidéo dédié est incomplet ; le fournisseur principal prendra le relais."
+        : "Aucun fournisseur compatible avec les vidéos n’est complètement configuré.",
+    { dedicated: providers.richMedia.configured, fallback: !providers.richMedia.configured && providers.image.configured }));
+
+  const webPush = pushConfigured(env);
+  const firebase = fcmConfigured(env);
+  const [webDevicesRow, androidDevicesRow] = db ? await Promise.all([
+    safeFirst(db, "SELECT COUNT(*) AS count FROM community_push_subscriptions"),
+    safeFirst(db, "SELECT COUNT(*) AS count FROM community_fcm_tokens"),
+  ]) : [{}, {}];
+  const webDevices = Number(webDevicesRow.count || 0);
+  const androidDevices = Number(androidDevicesRow.count || 0);
+  const notificationsStatus = webPush && firebase ? "ok" : webPush || firebase ? "warning" : "warning";
+  services.push(healthService("notifications", "Notifications", notificationsStatus,
+    webPush && firebase ? "Web Push et Android sont prêts."
+      : webPush ? "Web Push fonctionne ; Firebase Android est incomplet."
+        : firebase ? "Firebase Android fonctionne ; Web Push est incomplet."
+          : "Aucun canal push n’est complètement configuré.",
+    { webPush, firebase, registeredDevices: webDevices + androidDevices }));
+
+  const diagnostics = await diagnosticsHealth(db);
+  const diagnosticStatus = !diagnostics.installed ? "warning" : diagnostics.total24h >= 25 ? "warning" : "ok";
+  services.push(healthService("diagnostics", "Diagnostics anonymes", diagnosticStatus,
+    !diagnostics.installed ? "Le journal technique D1 n’est pas encore installé."
+      : diagnostics.total24h ? `${diagnostics.total24h} incident(s) client regroupé(s) sur 24 h.` : "Aucun incident client reçu sur les dernières 24 h.",
+    { incidents24h: diagnostics.total24h, installed: diagnostics.installed }));
+
+  const errors = services.filter((service) => service.status === "error");
+  const warnings = services.filter((service) => service.status === "warning");
+  const status = errors.length ? "error" : warnings.length ? "warning" : "ok";
+  const alerts = [...errors, ...warnings].map((service) => ({
+    id: service.id,
+    severity: service.status,
+    title: service.label,
+    detail: service.summary,
+  }));
+  return {
+    generatedAt: new Date().toISOString(),
+    overall: {
+      status,
+      label: status === "ok" ? "Tous les systèmes sont opérationnels" : status === "warning" ? "Certains services sont à surveiller" : "Une intervention est recommandée",
+      summary: `${services.filter((service) => service.status === "ok").length}/${services.length} services opérationnels`,
+    },
+    services,
+    alerts,
+    diagnostics,
+  };
 }
 
 async function audit(db, actor, action, targetType, targetId = "", details = {}) {
@@ -131,7 +271,6 @@ async function dashboard(db, env, search = "") {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!env.IMMIGRE_DB) return json({ error: "Base D1 absente." }, 503);
   const originError = sameOriginError(request);
   if (originError) return originError;
   const limited = await rateLimit(request, env, { scope: "admin-control", limit: 50, windowSeconds: 60 });
@@ -139,9 +278,12 @@ export async function onRequestPost({ request, env }) {
   const body = await readLimitedJson(request, 32000);
   const actor = cleanText(body.username, 40);
   if (!(await adminAuthorized(env, actor, body.password))) return json({ error: "Accès admin refusé." }, 401);
-  const db = env.IMMIGRE_DB;
-  await Promise.all([ensureAdminControlSchema(db), ensureKafpointsSchema(db)]);
   const action = String(body.action || "dashboard");
+  const db = env.IMMIGRE_DB || null;
+
+  if (action === "health") return json({ health: await platformHealth(db, env) });
+  if (!db) return json({ error: "Base D1 absente." }, 503);
+  await Promise.all([ensureAdminControlSchema(db), ensureKafpointsSchema(db)]);
 
   if (action === "dashboard") return json(await dashboard(db, env, body.search));
 

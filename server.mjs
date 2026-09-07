@@ -18,10 +18,25 @@ const types = {
   ".apk": "application/vnd.android.package-archive",
 };
 
+async function previewRequestBody(request) {
+  if (!preview || request.method === "GET" || request.method === "HEAD") return null;
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 64 * 1024) return null;
+    chunks.push(chunk);
+  }
+  if (!chunks.length) return null;
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { return null; }
+}
+
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
   if (url.pathname.startsWith("/api/")) {
-    const result = preview ? await preview.previewApi(url, request.method) : { status: 503, data: { error: "Les API Cloudflare ne sont pas exécutées par ce serveur local." } };
+    const body = await previewRequestBody(request);
+    const result = preview ? await preview.previewApi(url, request.method, body) : { status: 503, data: { error: "Les API Cloudflare ne sont pas exécutées par ce serveur local." } };
     response.writeHead(result.status || 200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     response.end(JSON.stringify(result.data));
     return;

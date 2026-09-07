@@ -482,6 +482,12 @@ const adminCommunityPlaylistRefresh = document.querySelector("#adminCommunityPla
 const adminControlTabs = document.querySelectorAll("[data-admin-control-tab]");
 const adminControlPanels = document.querySelectorAll("[data-admin-control-panel]");
 const adminControlHealth = document.querySelector("#adminControlHealth");
+const adminHealthSummary = document.querySelector("#adminHealthSummary");
+const adminHealthServices = document.querySelector("#adminHealthServices");
+const adminHealthAlerts = document.querySelector("#adminHealthAlerts");
+const adminHealthDiagnostics = document.querySelector("#adminHealthDiagnostics");
+const adminHealthUpdated = document.querySelector("#adminHealthUpdated");
+const adminHealthRefresh = document.querySelector("#adminHealthRefresh");
 const adminControlKpis = document.querySelector("#adminControlKpis");
 const adminControlActiveOperations = document.querySelector("#adminControlActiveOperations");
 const adminControlOperations = document.querySelector("#adminControlOperations");
@@ -627,6 +633,8 @@ let activeProfileId = "";
 let activeProfileUsername = "";
 let adminCommunityPlaylists = [];
 let adminControlData = null;
+let adminHealthData = null;
+let adminHealthLoadedAt = 0;
 let listeningHistory = [];
 let listeningEvents = [];
 let globalPlayerDurationSeconds = 0;
@@ -6387,6 +6395,95 @@ function renderAdminMissionControl(data) {
   updateAdminMissionPreview();
 }
 
+function adminHealthState(value) {
+  return ["ok", "warning", "error"].includes(value) ? value : "warning";
+}
+
+function adminHealthMetric(key, value) {
+  const labels = {
+    latency: "Latence",
+    region: "Branche",
+    tracks: "Titres",
+    directStreams: "Flux directs",
+    updatedAt: "Actualisé",
+    primary: "Principal",
+    fallback: "Secours Klip",
+    dedicated: "Compte dédié",
+    configured: "Configuré",
+    webPush: "Web Push",
+    firebase: "Android",
+    registeredDevices: "Appareils",
+    incidents24h: "Incidents 24 h",
+    installed: "Journal D1",
+  };
+  if (value === "" || value === null || value === undefined) return "";
+  const formatted = typeof value === "boolean" ? (value ? "oui" : "non")
+    : key === "updatedAt" ? adminControlDate(value)
+      : String(value);
+  return `<span>${escapeHtml(labels[key] || key)} : ${escapeHtml(formatted)}</span>`;
+}
+
+function renderAdminHealth(health) {
+  if (!health) return;
+  adminHealthData = health;
+  adminHealthLoadedAt = Date.now();
+  const overallState = adminHealthState(health.overall?.status);
+  if (adminHealthSummary) {
+    adminHealthSummary.dataset.state = overallState;
+    adminHealthSummary.querySelector("h3").textContent = health.overall?.label || "État inconnu";
+    adminHealthSummary.querySelector("small").textContent = health.overall?.summary || "Aucun résumé disponible";
+  }
+  if (adminControlHealth) {
+    adminControlHealth.textContent = health.overall?.label || "État inconnu";
+    adminControlHealth.parentElement.dataset.state = overallState;
+  }
+  if (adminHealthServices) {
+    adminHealthServices.innerHTML = (health.services || []).map((service) => {
+      const state = adminHealthState(service.status);
+      const metrics = Object.entries(service.metrics || {}).map(([key, value]) => adminHealthMetric(key, value)).filter(Boolean).join("");
+      return `<article class="admin-health-service" data-state="${state}"><header><h4>${escapeHtml(service.label || service.id)}</h4><span class="admin-health-state">${escapeHtml(service.statusLabel || state)}</span></header><p>${escapeHtml(service.summary || "")}</p>${metrics ? `<div class="admin-health-metrics">${metrics}</div>` : ""}</article>`;
+    }).join("") || `<p class="admin-control-empty">Aucun service à contrôler.</p>`;
+  }
+  if (adminHealthAlerts) {
+    const alerts = Array.isArray(health.alerts) ? health.alerts : [];
+    adminHealthAlerts.innerHTML = alerts.length ? alerts.map((alert) => `<article data-state="${adminHealthState(alert.severity)}"><i aria-hidden="true"></i><div><strong>${escapeHtml(alert.title || "Alerte")}</strong><small>${escapeHtml(alert.detail || "Vérification recommandée.")}</small></div></article>`).join("")
+      : `<div class="admin-health-all-good"><span aria-hidden="true">✓</span><div><strong>Aucune alerte active</strong><small>Tous les contrôles ont répondu normalement.</small></div></div>`;
+  }
+  if (adminHealthDiagnostics) {
+    const diagnostics = health.diagnostics || {};
+    const groups = Array.isArray(diagnostics.groups) ? diagnostics.groups : [];
+    const maximum = Math.max(1, ...groups.map((group) => Number(group.count || 0)));
+    adminHealthDiagnostics.innerHTML = diagnostics.installed === false
+      ? `<p class="admin-control-empty">Le journal n’est pas encore installé dans D1. Exécute <strong>community-client-events.sql</strong>.</p>`
+      : `<div class="admin-health-diagnostic-summary"><strong>${Number(diagnostics.total24h || 0).toLocaleString("fr-FR")}</strong><span>événement(s) sur 24 h</span></div>${groups.length ? groups.map((group) => `<div class="admin-health-diagnostic-row"><span title="${escapeHtml(group.type)}">${escapeHtml(group.type)}</span><i style="--health-ratio:${Math.round(Math.min(1, Number(group.count || 0) / maximum) * 100)}%"></i><strong>${Number(group.count || 0).toLocaleString("fr-FR")}</strong></div>`).join("") : `<p class="admin-control-empty">Aucun incident reçu.</p>`}`;
+  }
+  if (adminHealthUpdated) adminHealthUpdated.textContent = `Dernier contrôle : ${adminControlDate(health.generatedAt)}`;
+}
+
+async function loadAdminHealth() {
+  if (adminHealthSummary) adminHealthSummary.dataset.state = "loading";
+  if (adminControlHealth) adminControlHealth.textContent = "Contrôle des systèmes...";
+  if (adminHealthRefresh) adminHealthRefresh.disabled = true;
+  try {
+    const data = await adminControlApi("health");
+    renderAdminHealth(data.health);
+    return data.health;
+  } catch (error) {
+    if (adminControlHealth) {
+      adminControlHealth.textContent = "Centre de santé indisponible";
+      adminControlHealth.parentElement.dataset.state = "error";
+    }
+    if (adminHealthSummary) {
+      adminHealthSummary.dataset.state = "error";
+      adminHealthSummary.querySelector("h3").textContent = "Contrôle impossible";
+      adminHealthSummary.querySelector("small").textContent = error.message;
+    }
+    throw error;
+  } finally {
+    if (adminHealthRefresh) adminHealthRefresh.disabled = false;
+  }
+}
+
 function renderAdminControl(data) {
   adminControlData = data;
   const stats = data.stats || {};
@@ -6409,17 +6506,16 @@ function renderAdminControl(data) {
     const channels = [data.delivery?.webPush ? "Web Push prêt" : "Web Push indisponible", data.delivery?.firebase ? "Android prêt" : "Android indisponible"];
     adminNotificationDelivery.textContent = `${channels.join(" · ")} · ${Number(stats.pushDevices || 0)} appareil(s) enregistré(s)`;
   }
-  if (adminControlHealth) adminControlHealth.textContent = "Systèmes connectés";
 }
 
 async function loadAdminControl(search = "") {
-  if (adminControlHealth) adminControlHealth.textContent = "Synchronisation...";
+  if (adminControlHealth && !adminHealthData) adminControlHealth.textContent = "Synchronisation...";
   try {
     const data = await adminControlApi("dashboard", { search });
     renderAdminControl(data);
     return data;
   } catch (error) {
-    if (adminControlHealth) adminControlHealth.textContent = "Contrôle indisponible";
+    if (adminControlHealth && !adminHealthData) adminControlHealth.textContent = "Contrôle indisponible";
     if (adminControlKpis) adminControlKpis.innerHTML = `<p class="admin-error">${escapeHtml(error.message)}</p>`;
     throw error;
   }
@@ -6428,6 +6524,7 @@ async function loadAdminControl(search = "") {
 function selectAdminControlTab(name) {
   adminControlTabs.forEach((button) => button.classList.toggle("is-active", button.dataset.adminControlTab === name));
   adminControlPanels.forEach((panel) => { panel.hidden = panel.dataset.adminControlPanel !== name; });
+  if (name === "health" && (!adminHealthData || Date.now() - adminHealthLoadedAt > 30000)) loadAdminHealth().catch(() => {});
 }
 
 function adminLocalDateTime(date) {
@@ -6451,6 +6548,7 @@ function unlockAdmin() {
   loadAdminCommunityPlaylists();
   setAdminOperationDefaults();
   loadAdminControl().catch(() => {});
+  loadAdminHealth().catch(() => {});
 }
 
 async function loadProducts() {
@@ -7530,7 +7628,8 @@ adminPanel?.addEventListener("click", async (event) => {
   }
 });
 
-adminControlRefresh?.addEventListener("click", () => loadAdminControl().catch(() => {}));
+adminControlRefresh?.addEventListener("click", () => { loadAdminControl().catch(() => {}); loadAdminHealth().catch(() => {}); });
+adminHealthRefresh?.addEventListener("click", () => loadAdminHealth().catch(() => {}));
 
 adminOperationType?.addEventListener("change", () => {
   const multiplier = adminOperationType.value === "kafpoints_multiplier";

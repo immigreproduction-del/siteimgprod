@@ -27,7 +27,7 @@
         window.setTimeout(() => document.documentElement.classList.remove("web-home-boot"), 4000);
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=30" />
+    <link rel="stylesheet" href="styles.css?v=32" />
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
     <link rel="stylesheet" href="app-runtime.css?v=1" />
@@ -1116,6 +1116,7 @@
 
             <nav class="admin-control-tabs" aria-label="Sections du centre de contrôle">
               <button type="button" class="is-active" data-admin-control-tab="overview">Vue d’ensemble</button>
+              <button type="button" data-admin-control-tab="health">Santé</button>
               <button type="button" data-admin-control-tab="operations">Opérations</button>
               <button type="button" data-admin-control-tab="missions">Missions</button>
               <button type="button" data-admin-control-tab="members">Membres &amp; KP</button>
@@ -1138,6 +1139,25 @@
                   <div class="admin-control-audit" id="adminControlAudit"></div>
                 </section>
               </div>
+            </section>
+
+            <section class="admin-control-view" data-admin-control-panel="health" hidden>
+              <div class="admin-health-summary" id="adminHealthSummary" data-state="loading" aria-live="polite">
+                <div><span class="admin-health-pulse" aria-hidden="true"></span><div><p class="eyebrow">État global</p><h3>Analyse de la plateforme…</h3><small>Contrôle protégé en cours</small></div></div>
+                <button class="button secondary" type="button" id="adminHealthRefresh">Relancer les contrôles</button>
+              </div>
+              <div class="admin-health-services" id="adminHealthServices" aria-live="polite"></div>
+              <div class="admin-control-grid admin-health-details">
+                <section class="admin-control-block">
+                  <header><div><p class="eyebrow">Priorités</p><h3>Alertes à traiter</h3></div></header>
+                  <div class="admin-health-alerts" id="adminHealthAlerts"></div>
+                </section>
+                <section class="admin-control-block">
+                  <header><div><p class="eyebrow">24 dernières heures</p><h3>Diagnostics anonymes</h3></div></header>
+                  <div class="admin-health-diagnostics" id="adminHealthDiagnostics"></div>
+                </section>
+              </div>
+              <p class="admin-health-updated" id="adminHealthUpdated"></p>
             </section>
 
             <section class="admin-control-view" data-admin-control-panel="operations" hidden>
@@ -1627,7 +1647,7 @@
     <script src="assets/passport/qrcode-browser.js?v=1"></script>
     <script src="passport-client.js?v=6"></script>
     <script src="/music-library.js?v=1"></script>
-    <script src="script.js?v=40"></script>
+    <script src="script.js?v=41"></script>
     <script src="site-app-features.js?v=5"></script>
     <script src="passport-calibration-admin.js?v=2"></script>
     <script src="kafpoints-client.js?v=8"></script>
