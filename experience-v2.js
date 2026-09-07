@@ -28,7 +28,9 @@
   };
   const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.arrow}</svg>`;
   const action = (destination, label, className = "exp-link") => `<button type="button" class="${className}" data-exp-go="${escape(destination)}">${label}</button>`;
+  const localDayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   const state = { data: null, recap: null, error: false, recapError: false, busy: null, generation: 0, focus: "all", search: "", lastLoaded: 0 };
+  const dailyRhythmKey = "immigre-daily-rhythm-v1";
   const shell = document.createElement("div");
   shell.className = "experience-shell";
   shell.innerHTML = `<aside class="exp-rail" aria-label="Raccourcis Immigré">
@@ -112,9 +114,22 @@
     if (!state.recap) { target.innerHTML = `<p class="exp-empty">${state.recapError ? "Tes missions sont momentanément indisponibles." : "Chargement de tes missions…"}</p><button type="button" class="exp-link" data-exp-retry>Actualiser</button>`; return; }
     const missions = state.recap.missions || [];
     const complete = missions.filter((m) => m.complete).length;
+    const hour = new Date().getHours();
+    const moment = hour < 12 ? { label: "CE MATIN", copy: "Commence doucement avec une écoute.", destination: "music", icon: "music" }
+      : hour < 18 ? { label: "CET APRÈS-MIDI", copy: "Un passage dans la kommu ferait avancer ta journée.", destination: "social", icon: "social" }
+        : { label: "CE SOIR", copy: "Termine en musique ou sur le plateau.", destination: "games", icon: "games" };
+    const activity = { music: Number(state.recap.listens || 0), games: Number(state.recap.games || 0), social: Number(state.recap.posts || 0) + Number(state.recap.comments || 0) };
+    const quietest = Object.entries(activity).sort((a, b) => a[1] - b[1])[0]?.[0] || moment.destination;
+    const suggested = missions.find((mission) => !mission.complete && (mission.destination === moment.destination || mission.destination === quietest)) || missions.find((mission) => !mission.complete);
+    const rhythm = (() => { try { return JSON.parse(localStorage.getItem(dailyRhythmKey) || "{}") || {}; } catch { return {}; } })();
+    const today = localDayKey();
+    rhythm[today] = { complete, total: missions.length, updatedAt: new Date().toISOString() };
+    try { localStorage.setItem(dailyRhythmKey, JSON.stringify(Object.fromEntries(Object.entries(rhythm).slice(-21)))); } catch {}
+    const week = Array.from({ length: 7 }, (_, offset) => { const day = new Date(); day.setDate(day.getDate() - (6 - offset)); const key = localDayKey(day); return { key, label: new Intl.DateTimeFormat("fr-FR", { weekday: "narrow" }).format(day), value: rhythm[key] }; });
+    const dailyLoop = window.ImmigreRuntime?.enabled?.("dailyLoop") !== false;
     const priority = (m) => state.focus === "all" || (state.focus === "music" ? ["music", "daily-kafmusic"].includes(m.destination) : state.focus === "games" ? m.destination === "games" : ["social", "social-post"].includes(m.destination));
-    const sorted = [...missions].sort((a, b) => Number(a.complete) - Number(b.complete) || Number(priority(b)) - Number(priority(a)));
-    target.innerHTML = `<div class="exp-mission-total"><strong>${complete}<span> / ${missions.length}</span></strong><span>missions accomplies</span><progress max="${Math.max(1, missions.length)}" value="${complete}" aria-label="Missions accomplies"></progress></div>${sorted.slice(0, 3).map((m) => `<button type="button" class="exp-mission ${m.complete ? "is-complete" : ""}" data-exp-go="${escape(m.action === "daily-vote" ? "vote" : m.destination || "home")}"><span class="exp-mission-icon">${icon(m.complete ? "check" : m.destination === "games" ? "games" : m.destination?.includes("social") ? "social" : "music")}</span><span><strong>${escape(m.label)}</strong><small>${m.complete ? "Accomplie" : `${number(m.progress)} / ${number(m.goal)} · ${escape(m.rewardLabel || "")}`}</small></span>${icon("arrow")}</button>`).join("")}<button type="button" class="exp-link exp-all-missions" data-exp-missions>Voir toutes mes missions ${icon("arrow")}</button>`;
+    const sorted = [...missions].sort((a, b) => Number(a.complete) - Number(b.complete) || Number(b === suggested) - Number(a === suggested) || Number(priority(b)) - Number(priority(a)));
+    target.innerHTML = `${dailyLoop ? `<div class="exp-day-context"><span class="exp-mission-icon">${icon(suggested?.destination === "games" ? "games" : suggested?.destination?.includes("social") ? "social" : moment.icon)}</span><span><small>${moment.label}</small><strong>${escape(suggested ? `À toi de jouer : ${suggested.label}` : complete === missions.length ? "Programme terminé. Bien joué." : moment.copy)}</strong></span></div><div class="exp-week-rhythm" aria-label="Rythme des sept derniers jours">${week.map((day) => `<span class="${day.value?.total && day.value.complete >= day.value.total ? "is-complete" : day.value?.complete ? "is-active" : ""}" title="${day.key}"><i style="--exp-day-progress:${day.value?.total ? Math.round(day.value.complete / day.value.total * 100) : 0}%"></i><small>${escape(day.label)}</small></span>`).join("")}</div>` : ""}<div class="exp-mission-total"><strong>${complete}<span> / ${missions.length}</span></strong><span>missions accomplies</span><progress max="${Math.max(1, missions.length)}" value="${complete}" aria-label="Missions accomplies"></progress></div>${sorted.slice(0, 3).map((m) => `<button type="button" class="exp-mission ${m.complete ? "is-complete" : ""}${dailyLoop && m === suggested ? " is-suggested" : ""}" data-exp-go="${escape(m.action === "daily-vote" ? "vote" : m.destination || "home")}"><span class="exp-mission-icon">${icon(m.complete ? "check" : m.destination === "games" ? "games" : m.destination?.includes("social") ? "social" : "music")}</span><span><strong>${escape(m.label)}</strong><small>${m.complete ? "Accomplie" : `${number(m.progress)} / ${number(m.goal)} · ${escape(m.rewardLabel || "")}`}</small></span>${icon("arrow")}</button>`).join("")}<button type="button" class="exp-link exp-all-missions" data-exp-missions>Voir toutes mes missions ${icon("arrow")}</button>`;
   }
 
   function seasonMarkup(season, full = false) {
@@ -244,6 +259,7 @@
   window.addEventListener("immigre:playerchange", renderResume);
   window.addEventListener("immigre:activity-refresh", () => refresh(true));
   window.addEventListener("immigre:kafpoints-refresh", () => refresh(true));
+  window.addEventListener("immigre:runtime-ready", render);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.addEventListener("immigre:viewchange", (event) => { if (event.detail?.view === "home") refresh(); });
   document.addEventListener("error", (event) => { if (event.target.tagName === "IMG" && (shell.contains(event.target) || dialog.contains(event.target)) && !event.target.dataset.expFallback) { event.target.dataset.expFallback = "1"; event.target.src = fallbackArt; } }, true);

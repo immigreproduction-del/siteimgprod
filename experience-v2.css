@@ -295,6 +295,22 @@ body.exp-dialog-open { overflow: hidden; }
   .experience-shell *, .exp-dialog * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
+/* Daily Loop: contextual next step and seven-day rhythm. */
+.exp-day-context { display: grid; grid-template-columns: 38px minmax(0,1fr); align-items: center; gap: 11px; margin-top: 14px; padding: 11px; border: 1px solid color-mix(in srgb,var(--ex-accent) 24%,var(--ex-line)); border-radius: 9px; background: color-mix(in srgb,var(--ex-accent) 6%,transparent); }
+.exp-day-context > span:last-child { display: grid; min-width: 0; gap: 3px; }
+.exp-day-context small { color: var(--ex-accent); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.exp-day-context strong { overflow: hidden; font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.exp-week-rhythm { display: grid; grid-template-columns: repeat(7,1fr); gap: 5px; margin: 12px 0 2px; }
+.exp-week-rhythm > span { display: grid; justify-items: center; gap: 4px; }
+.exp-week-rhythm i { position: relative; width: 100%; height: 5px; overflow: hidden; border-radius: 5px; background: var(--ex-line); }
+.exp-week-rhythm i::after { position: absolute; inset: 0 auto 0 0; width: var(--exp-day-progress,0%); border-radius: inherit; background: #65706a; content: ""; }
+.exp-week-rhythm .is-active i::after { background: var(--ex-accent); }
+.exp-week-rhythm .is-complete i::after { width: 100%; background: #69bca2; }
+.exp-week-rhythm small { color: var(--ex-muted); font-size: 9px; text-transform: uppercase; }
+.exp-mission.is-suggested:not(.is-complete) { margin-inline: -7px; width: calc(100% + 14px); padding-inline: 7px; border-radius: 7px; background: color-mix(in srgb,var(--ex-accent) 5%,transparent); }
+.exp-mission.is-suggested:not(.is-complete) .exp-mission-icon { box-shadow: 0 0 0 4px color-mix(in srgb,var(--ex-accent) 10%,transparent); }
+@media (max-width: 420px) { .exp-day-context strong { white-space: normal; } }
+
 /* Refined home: original time-based welcome and a single daily programme. */
 .experience-shell { display: block; width: 100%; max-width: 1080px; min-height: 0; }
 .experience-shell .exp-rail, .experience-shell .exp-resume { display: none; }
@@ -327,6 +343,9 @@ body.exp-dialog-open { overflow: hidden; }
 [data-music-layout="list"] .track-meta { flex-wrap: wrap; }
 #trackGrid[data-music-layout] > .track-card { content-visibility: visible; contain-intrinsic-size: none; }
 #trackGrid[data-music-layout="list"] > .track-card { min-height: 0; }
+@media (min-width: 600px) {
+  #hubTrackGrid[data-music-layout="grid"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (prefers-reduced-motion: reduce) {
   #trackGrid[data-music-layout] > .track-card { animation: none !important; }
 }

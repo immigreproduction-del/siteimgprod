@@ -1191,3 +1191,55 @@ html.app-reduced-motion .hub-kommu-hero-shine,html.app-reduced-motion .hub-live-
   html.app-android-apk .app-header-actions > .app-icon-button { flex-basis: 36px; }
   html.app-android-apk .app-header-actions > .kafpoints-balance { max-width: 88px; }
 }
+
+/* Daily Loop: discovery, favorites, resumable listening and a smarter queue. */
+.hub-music-discovery { display: grid; gap: 11px; margin: 0 12px 16px; padding: 13px; overflow: hidden; border: 1px solid var(--app-line); border-radius: 12px; background: linear-gradient(145deg,color-mix(in srgb,var(--app-surface) 92%,#2a1a14),var(--app-surface)); }
+.hub-music-discovery > header { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.hub-music-discovery > header small { color: var(--app-orange); font-size: .54rem; font-weight: 950; letter-spacing: .13em; }
+.hub-music-discovery > header h2 { margin: 3px 0 0; font-size: 1rem; }
+.hub-music-discovery > header > div:last-child { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--app-line); border-radius: 8px; background: rgba(0,0,0,.16); }
+.hub-music-discovery > header > div:last-child button { min-height: 29px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--app-muted); font-size: .58rem; font-weight: 850; }
+.hub-music-discovery > header > div:last-child button.is-active { background: var(--app-orange); color: #1a0d08; }
+.hub-resume-card { display: grid; grid-template-columns: 54px minmax(0,1fr) 36px; align-items: center; gap: 10px; width: 100%; padding: 7px; border: 1px solid rgba(255,106,61,.24); border-radius: 10px; background: rgba(255,106,61,.07); color: var(--app-text); text-align: left; }
+.hub-resume-card img { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; }
+.hub-resume-card > span { display: grid; min-width: 0; gap: 2px; }
+.hub-resume-card small { color: var(--app-orange); font-size: .5rem; font-weight: 950; letter-spacing: .08em; }
+.hub-resume-card strong,.hub-resume-card em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-resume-card strong { font-size: .75rem; }
+.hub-resume-card em { color: var(--app-muted); font-size: .58rem; font-style: normal; }
+.hub-resume-card > b { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: var(--app-orange); color: #180c08; }
+.hub-discovery-list { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+.hub-discovery-list > p { grid-column: 1/-1; margin: 4px 0; color: var(--app-muted); font-size: .68rem; }
+.hub-discovery-list article { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--app-line); border-radius: 9px; background: rgba(0,0,0,.13); }
+.hub-discovery-play { display: grid; width: 100%; padding: 0; border: 0; background: transparent; color: var(--app-text); text-align: left; }
+.hub-discovery-play img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.hub-discovery-play > span { display: grid; min-width: 0; gap: 2px; padding: 7px; }
+.hub-discovery-play strong,.hub-discovery-play small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-discovery-play strong { font-size: .64rem; }
+.hub-discovery-play small { color: var(--app-muted); font-size: .52rem; }
+.hub-discovery-play > i { position: absolute; right: 7px; top: 7px; display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; background: rgba(255,106,61,.94); color: #180c08; font-size: .65rem; font-style: normal; box-shadow: 0 5px 15px rgba(0,0,0,.32); }
+.hub-favorite-button { display: grid; width: 36px; height: 36px; flex: 0 0 36px !important; place-items: center; border: 1px solid var(--app-line); border-radius: 50%; background: transparent; color: var(--app-muted); font-size: 1rem; }
+.hub-favorite-button.is-compact { width: 30px; height: 30px; flex-basis: 30px !important; padding: 0; }
+.hub-favorite-button.is-favorite { border-color: rgba(255,106,61,.38); background: rgba(255,106,61,.12); color: var(--app-orange); animation: hub-favorite-pop 260ms cubic-bezier(.2,.8,.2,1); }
+.hub-discovery-list .hub-favorite-button { position: absolute; right: 5px; bottom: 5px; background: rgba(15,16,19,.9); }
+.hub-track-card.is-favorite { border-color: rgba(255,106,61,.3); }
+@keyframes hub-favorite-pop { 50% { transform: scale(1.2); } }
+.hub-queue-item { grid-template-columns: 27px minmax(0,1fr) auto auto; }
+.hub-queue-order { display: flex; gap: 1px; }
+.hub-queue-order button { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 6px; background: rgba(255,255,255,.04); font-size: .72rem; }
+.hub-queue-order button:disabled { opacity: .25; }
+.hub-player-title-row { display: grid; grid-template-columns: minmax(0,1fr) 42px; align-items: center; gap: 10px; }
+.hub-player-title-row h1 { min-width: 0; }
+#hubPlayerFavorite { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgba(255,255,255,.14); border-radius: 50%; background: rgba(255,255,255,.045); color: #aaa; font-size: 1.25rem; }
+#hubPlayerFavorite.is-favorite { border-color: color-mix(in srgb,var(--hub-track-accent) 55%,transparent); color: var(--hub-track-accent); background: color-mix(in srgb,var(--hub-track-accent) 13%,transparent); }
+.hub-player-screen .hub-main-play,.hub-player-screen .hub-player-pulse i { background-color: var(--hub-track-accent,var(--app-orange)); }
+.hub-mini-player > i span,.hub-mini-art b { background: var(--hub-track-accent,var(--app-orange)); }
+
+@media (min-width: 700px) { .hub-discovery-list { grid-template-columns: repeat(6,minmax(0,1fr)); } }
+@media (max-width: 420px) {
+  .hub-music-discovery > header { align-items: stretch; flex-direction: column; }
+  .hub-music-discovery > header > div:last-child button { flex: 1; }
+  .hub-discovery-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hub-queue-order button { width: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .hub-favorite-button.is-favorite { animation: none; } }

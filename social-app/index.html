@@ -23,12 +23,13 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=50" />
-    <link rel="stylesheet" href="/social-hub.css?v=41" />
+    <link rel="stylesheet" href="/social-hub.css?v=42" />
     <link rel="stylesheet" href="/social-v2.css?v=17" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
     <link rel="stylesheet" href="/kafmillion-tv.css?v=12" />
     <link rel="stylesheet" href="/kafpoints.css?v=8" />
-    <link rel="stylesheet" href="/experience-v2.css?v=4" />
+    <link rel="stylesheet" href="/experience-v2.css?v=5" />
+    <link rel="stylesheet" href="/app-runtime.css?v=1" />
   </head>
   <body class="app-v2-preview app-v2-boot classic-app-home">
     <div class="social-app" id="socialApp">
@@ -502,12 +503,22 @@
 
           <section class="app-settings-panel" data-settings-panel="appearance" hidden>
             <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>Apparence</h2></div></header>
-            <div class="app-settings-card"><label class="app-settings-row app-settings-toggle"><span><strong>Animations réduites</strong><small>Diminue les mouvements pour une interface plus calme et légère.</small></span><input id="appReducedMotion" type="checkbox" /><i aria-hidden="true"></i></label></div>
+            <div class="app-settings-card">
+              <label class="app-settings-row app-settings-toggle"><span><strong>Animations réduites</strong><small>Diminue les mouvements pour une interface plus calme et légère.</small></span><input id="appReducedMotion" type="checkbox" /><i aria-hidden="true"></i></label>
+              <label class="app-settings-row"><span><strong>Taille du texte</strong><small>Ajuste toute l’interface sur cet appareil.</small></span><select id="appTextScale" aria-label="Taille du texte"><option value="small">Compacte</option><option value="normal">Normale</option><option value="large">Grande</option></select></label>
+              <label class="app-settings-row app-settings-toggle"><span><strong>Contraste renforcé</strong><small>Rend les séparateurs et les éléments actifs plus visibles.</small></span><input id="appHighContrast" type="checkbox" /><i aria-hidden="true"></i></label>
+              <label class="app-settings-row app-settings-toggle"><span><strong>Économiser les données</strong><small>Réduit les médias décoratifs et les chargements non essentiels.</small></span><input id="appReduceData" type="checkbox" /><i aria-hidden="true"></i></label>
+            </div>
           </section>
 
           <section class="app-settings-panel" data-settings-panel="storage" hidden>
             <header class="app-settings-panel-heading"><button type="button" data-settings-root aria-label="Retour aux réglages">‹</button><div><small>RÉGLAGES</small><h2>Stockage</h2></div></header>
-            <div class="app-settings-card"><div class="app-settings-row"><div><strong>Cache des images</strong><small>Les images déjà vues restent disponibles plus rapidement sur cet appareil.</small></div><button class="app-text-button" type="button" id="appSettingsClearCache">Vider</button></div></div>
+            <div class="app-settings-card">
+              <div class="app-settings-row"><div><strong>Cache des images</strong><small>Les images déjà vues restent disponibles plus rapidement sur cet appareil.</small></div><button class="app-text-button" type="button" id="appSettingsClearCache">Vider</button></div>
+              <div class="app-settings-row"><div><strong>État du réseau</strong><small>Le catalogue et les écrans déjà chargés restent accessibles hors ligne.</small></div><strong id="appRuntimeNetwork">En ligne</strong></div>
+              <label class="app-settings-row app-settings-toggle"><span><strong>Diagnostics anonymes</strong><small>Envoie uniquement les erreurs techniques, jamais tes messages ni tes données personnelles.</small></span><input id="appDiagnosticsConsent" type="checkbox" /><i aria-hidden="true"></i></label>
+              <div class="app-settings-row"><div><strong>Journal technique</strong><small id="appDiagnosticsStatus">Aucun incident en attente</small></div><span class="app-settings-inline-actions"><button class="app-text-button" type="button" id="appDiagnosticsExport">Exporter</button><button class="app-text-button" type="button" id="appDiagnosticsClear">Effacer</button></span></div>
+            </div>
           </section>
 
           <section class="app-settings-panel" data-settings-panel="help" hidden>
@@ -544,7 +555,7 @@
           <div class="hub-player-grabber" aria-hidden="true"></div>
           <header><button type="button" id="hubPlayerClose" aria-label="Réduire le lecteur" title="Réduire le lecteur"><span class="hub-icon hub-icon-chevron" aria-hidden="true"></span></button><span class="hub-player-heading"><small>IMMIGRÉ APP</small><strong>EN LECTURE</strong></span><button type="button" id="hubPartyMode" aria-label="Mode soirée" aria-pressed="false"><span class="hub-icon hub-icon-party" aria-hidden="true"></span></button></header>
           <div class="hub-player-art-stage"><div class="hub-player-art" id="hubPlayerArt"><img id="hubPlayerArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="" /></div><div class="hub-player-pulse" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
-          <div class="hub-player-copy"><div class="hub-player-meta"><small id="hubPlayerAccount">Immigré Production</small><span class="hub-apk-badge">IMMIGRÉ PLAYER</span><span class="hub-native-badge" id="hubNativeBadge" hidden>ANDROID AUDIO</span></div><h1 id="hubPlayerTitle">Aucun titre</h1><p id="hubPlayerStatus">Prêt à écouter</p></div>
+          <div class="hub-player-copy"><div class="hub-player-meta"><small id="hubPlayerAccount">Immigré Production</small><span class="hub-apk-badge">IMMIGRÉ PLAYER</span><span class="hub-native-badge" id="hubNativeBadge" hidden>ANDROID AUDIO</span></div><div class="hub-player-title-row"><h1 id="hubPlayerTitle">Aucun titre</h1><button type="button" id="hubPlayerFavorite" aria-label="Ajouter aux favoris" aria-pressed="false">♡</button></div><p id="hubPlayerStatus">Prêt à écouter</p></div>
           <div class="hub-player-timeline"><input id="hubPlayerSeek" type="range" min="0" max="1000" value="0" aria-label="Position dans le titre" /><div><span id="hubPlayerElapsed">0:00</span><span id="hubPlayerDuration">--:--</span></div></div>
           <div class="hub-player-controls"><button type="button" id="hubShuffle" aria-label="Lecture aléatoire" aria-pressed="false"><span class="hub-reader-glyph" aria-hidden="true"><img src="/assets/app-icons/reader-shuffle.png" alt="" /></span></button><button type="button" id="hubPrevious" aria-label="Titre précédent"><span class="hub-skip hub-skip-back" aria-hidden="true"></span></button><button class="hub-main-play" type="button" id="hubPlayerToggle" aria-label="Lire"><span class="hub-icon hub-icon-play" aria-hidden="true"></span></button><button type="button" id="hubNext" aria-label="Titre suivant"><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button><button type="button" id="hubRepeat" aria-label="Répétition" data-mode="off"><span class="hub-reader-glyph" aria-hidden="true"><img src="/assets/app-icons/reader-repeat.png" alt="" /></span></button></div>
           <button class="hub-player-next-up" type="button" id="hubPlayerNextUp"><span><small>À SUIVRE</small><strong id="hubPlayerNextTitle">Fin de la liste</strong><em id="hubPlayerNextAccount">Immigré Production</em></span><span class="hub-skip hub-skip-next" aria-hidden="true"></span></button>
@@ -815,17 +826,18 @@
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
     <script src="https://w.soundcloud.com/player/api.js"></script>
+    <script src="/app-runtime.js?v=1" defer></script>
     <script src="/lib/shuffle-cycle.js?v=1" defer></script>
     <script src="/assets/passport/qrcode-browser.js?v=1" defer></script>
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/social-v2.js?v=21" defer></script>
     <script src="/social-app.js?v=77" defer></script>
     <script src="/music-library.js?v=1" defer></script>
-    <script src="/social-hub.js?v=59" defer></script>
+    <script src="/social-hub.js?v=60" defer></script>
     <script src="/social-community-suite.js?v=14" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
     <script src="/kafmillion-game.js?v=32" defer></script>
     <script src="/kafpoints-client.js?v=8" defer></script>
-    <script src="/experience-v2.js?v=4" defer></script>
+    <script src="/experience-v2.js?v=5" defer></script>
   </body>
 </html>
