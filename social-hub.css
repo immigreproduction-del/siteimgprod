@@ -1270,3 +1270,35 @@ html.app-reduced-motion .hub-kommu-hero-shine,html.app-reduced-motion .hub-live-
 .hub-session-progress { height: 3px; margin-top: 5px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.1); }
 .hub-session-progress i { display: block; height: 100%; border-radius: inherit; background: var(--hub-session-accent); box-shadow: 0 0 10px color-mix(in srgb,var(--hub-session-accent) 66%,transparent); }
 .hub-session-forget { position: absolute; z-index: 2; top: 7px; right: 7px; display: grid; width: 30px; height: 30px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.055); color: var(--app-muted); font-size: 1rem; }
+
+/* V2 player polish and lightweight catalogue placeholders. */
+.hub-track-skeleton { display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); animation: hub-skeleton-in 220ms ease both; animation-delay: calc(var(--hub-skeleton-index) * 36ms); }
+.hub-track-skeleton > span { display: block; width: 100%; aspect-ratio: 1; }
+.hub-track-skeleton > div { display: grid; gap: 7px; padding: 10px; }
+.hub-track-skeleton :is(span,i) { border-radius: 6px; background: linear-gradient(110deg,#202329 8%,#353941 18%,#202329 33%); background-size: 210% 100%; animation: hub-skeleton-shimmer 1.25s linear infinite; }
+.hub-track-skeleton i { display: block; width: 82%; height: 9px; }
+.hub-track-skeleton i:nth-child(2) { width: 58%; height: 12px; }
+.hub-track-skeleton i:nth-child(3) { width: 70%; height: 7px; }
+.hub-mini-player::before { position: absolute; inset: -45% 48% -65% -12%; content: ""; border-radius: 50%; background: var(--hub-track-accent,var(--app-orange)); opacity: .08; filter: blur(22px); pointer-events: none; transition: opacity 180ms ease,transform 260ms ease; }
+.hub-mini-player[data-state="playing"]::before { opacity: .17; transform: translateX(18%) scale(1.15); }
+.hub-mini-player[data-state="buffering"]::before { opacity: .2; animation: hub-mini-buffer 800ms ease-in-out infinite alternate; }
+.hub-mini-player.is-track-changing .hub-mini-open img { animation: hub-mini-art-change 260ms cubic-bezier(.2,.8,.2,1); }
+.hub-mini-player.is-track-changing .hub-mini-open > span:last-child { animation: hub-mini-copy-change 250ms ease; }
+.hub-mini-art b:nth-child(4) { height: 11px; animation-delay: -.38s; }
+.hub-mini-art b:nth-child(5) { height: 6px; animation-delay: -.62s; }
+.hub-artwork-flight { position: fixed; z-index: 120; display: block; margin: 0; object-fit: cover; transform-origin: 0 0; box-shadow: 0 20px 55px rgba(0,0,0,.48); pointer-events: none; will-change: transform,opacity,border-radius; }
+.hub-clip-card.is-loading-player .hub-clip-loading { color: rgba(255,255,255,.76); animation: hub-klip-loading 850ms ease-in-out infinite alternate; }
+@keyframes hub-skeleton-shimmer { to { background-position: -210% 0; } }
+@keyframes hub-skeleton-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes hub-mini-buffer { to { opacity: .08; transform: translateX(24%) scale(1.22); } }
+@keyframes hub-mini-art-change { 45% { opacity: .25; transform: scale(.88) rotate(-2deg); } }
+@keyframes hub-mini-copy-change { 45% { opacity: .2; transform: translateX(6px); } }
+@keyframes hub-klip-loading { to { opacity: .38; letter-spacing: .24em; } }
+
+html.app-reduced-motion .hub-track-skeleton *,
+html.app-reduced-motion .hub-mini-player::before,
+html.app-reduced-motion .hub-mini-player.is-track-changing *,
+html.app-reduced-motion .hub-clip-loading { animation: none !important; transition-duration: .01ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  .hub-track-skeleton *, .hub-mini-player::before, .hub-mini-player.is-track-changing *, .hub-clip-loading { animation: none !important; transition-duration: .01ms !important; }
+}

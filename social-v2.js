@@ -2,8 +2,9 @@
   "use strict";
 
   const $ = (selector, root = document) => root?.querySelector?.(selector) || null;
+  const $$ = (selector, root = document) => [...(root?.querySelectorAll?.(selector) || [])];
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewV2");
-  const state = { enabled: true, user: null, recap: {}, request: null, lastPreviewRequestAt: 0, sessionRequest: null, passportSignature: "", passportBlob: null, passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, signatureLocked: false, passportShareBusy: false, heroTimer: null };
+  const state = { enabled: true, user: null, recap: {}, request: null, lastPreviewRequestAt: 0, sessionRequest: null, passportSignature: "", passportBlob: null, passportObjectUrl: "", passportRequestId: 0, passportSignatureDataUrl: "", passportSignatureUserKey: "", passportSeries: "classic", passportSeriesOptions: [], passportSeriesUserKey: "", signatureHasStroke: false, signatureLocked: false, passportShareBusy: false, heroTimer: null, lastMissionCompleted: null, ambientFrame: 0 };
   const identityCacheKey = "immigre-v2-identity";
   const previewRefreshCooldown = 1_200;
   const passportSaveToastDuration = 5_500;
@@ -25,6 +26,52 @@
     const element = $(selector);
     if (element) element.innerHTML = String(value ?? "");
   };
+
+  function reducedMotion() {
+    return document.documentElement.classList.contains("app-reduced-motion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function haptic(kind = "selection") {
+    if (reducedMotion()) return;
+    const styles = { selection: "LIGHT", success: "MEDIUM", warning: "HEAVY" };
+    try { window.Capacitor?.Plugins?.Haptics?.impact?.({ style: styles[kind] || styles.selection }).catch?.(() => {}); } catch {}
+    if (!window.Capacitor?.isNativePlatform?.() && /android/i.test(navigator.userAgent || "")) {
+      try { navigator.vibrate?.(kind === "success" ? [10, 28, 16] : kind === "warning" ? [20, 30, 20] : 8); } catch {}
+    }
+  }
+
+  function setupNewBadges() {
+    $$('[data-v2-new]').forEach((badge) => {
+      const key = `immigre-v2-seen:${badge.dataset.v2New}`;
+      badge.hidden = localStorage.getItem(key) === "1";
+      badge.closest("button,a")?.addEventListener("click", () => {
+        localStorage.setItem(key, "1");
+        badge.classList.add("is-leaving");
+        window.setTimeout(() => { badge.hidden = true; }, reducedMotion() ? 0 : 180);
+      }, { once: true });
+    });
+  }
+
+  function setupAmbientHero() {
+    const hero = $(".hub-preview-hero");
+    if (!hero) return;
+    const syncAmbientPreference = () => hero.classList.toggle("is-static", window.ImmigreRuntime?.enabled?.("ambientHome") === false);
+    syncAmbientPreference();
+    window.addEventListener("immigre:runtime-ready", syncAmbientPreference);
+    hero.addEventListener("pointermove", (event) => {
+      if (reducedMotion() || window.ImmigreRuntime?.enabled?.("ambientHome") === false) return;
+      cancelAnimationFrame(state.ambientFrame);
+      state.ambientFrame = requestAnimationFrame(() => {
+        const rect = hero.getBoundingClientRect();
+        hero.style.setProperty("--home-pointer-x", `${Math.round(((event.clientX - rect.left) / Math.max(1, rect.width)) * 100)}%`);
+        hero.style.setProperty("--home-pointer-y", `${Math.round(((event.clientY - rect.top) / Math.max(1, rect.height)) * 100)}%`);
+      });
+    }, { passive: true });
+    hero.addEventListener("pointerleave", () => {
+      hero.style.removeProperty("--home-pointer-x");
+      hero.style.removeProperty("--home-pointer-y");
+    });
+  }
 
   function readCachedIdentity() {
     try {
@@ -86,10 +133,18 @@
   }
 
   function renderTimeHero() {
-    const period = homePeriod();
+    const now = new Date();
+    const period = homePeriod(now);
     const image = $("#hubV2HeroImage");
     if (image && image.getAttribute("src") !== homeBanners[period]) image.src = homeBanners[period];
     if (document.body) document.body.dataset.homePeriod = period;
+    const hero = $(".hub-preview-hero");
+    if (hero) {
+      const dayProgress = (now.getHours() * 60 + now.getMinutes()) / 1440;
+      hero.style.setProperty("--home-day-progress", String(dayProgress));
+      hero.style.setProperty("--home-ambient-x", `${Math.round(12 + dayProgress * 76)}%`);
+      hero.dataset.ambient = period;
+    }
     if (state.user) {
       const displayName = state.user.displayName || state.user.username || "Membre";
       setText("#hubV2Greeting", `${greeting()} ${displayName}`);
@@ -181,6 +236,9 @@
     const homeCompleteMessage = $("#hubV2MissionsComplete");
     const allMissionsButton = $(".hub-preview-all-missions");
     const allHomeMissionsDone = homeItems.length > 0 && homeCompleted === homeItems.length;
+    $(".hub-preview-program")?.style.setProperty("--mission-progress", `${homeItems.length ? Math.round((homeCompleted / homeItems.length) * 100) : 0}%`);
+    if (state.lastMissionCompleted !== null && homeCompleted > state.lastMissionCompleted) haptic("success");
+    state.lastMissionCompleted = homeCompleted;
     if (homeMissions) {
       homeMissions.classList.toggle("is-complete", allHomeMissionsDone);
       homeMissions.hidden = allHomeMissionsDone;
@@ -727,6 +785,8 @@
     const cachedIdentity = readCachedIdentity();
     if (cachedIdentity) applyPreview(cachedIdentity, { persistIdentity: false });
     else renderTimeHero();
+    setupNewBadges();
+    setupAmbientHero();
     void initializePassportSeries();
     state.heroTimer = window.setInterval(renderTimeHero, 60_000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderTimeHero(); });
@@ -758,6 +818,8 @@
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") closePassportLightbox(); });
     document.addEventListener("click", (event) => { if (state.enabled && event.target.closest("[data-preview-compose]")) window.dispatchEvent(new CustomEvent("immigre:open-compose")); });
   }
+
+  window.ImmigreV2Polish = Object.freeze({ haptic, reducedMotion });
 
   try {
     bind();

@@ -1,0 +1,35 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+
+const runtime = read("app-runtime.js");
+assert.match(runtime, /allowedOfflineActions = new Set\(\["music-favorite", "music-queue", "social-draft", "preference"\]\)/);
+assert.match(runtime, /if \(!\/\^\(\?:id\|active\|position\|screen\|kind\|updatedAt\)\$\/i\.test\(key\)\) continue/);
+assert.match(runtime, /function inspectPerformanceBudget\(\)/);
+assert.match(runtime, /function monitorMediaFailures\(\)/);
+
+const app = read("social-app.js");
+assert.match(app, /document\.startViewTransition\(update\)/);
+assert.match(app, /prefers-reduced-motion: reduce/);
+assert.match(app, /app-feed-skeleton/);
+
+const hub = read("social-hub.js");
+assert.match(hub, /function animateArtworkFlight\(/);
+assert.match(hub, /new IntersectionObserver\(/);
+assert.match(hub, /ImmigreRuntime\?\.preload/);
+assert.match(hub, /hub-track-skeleton/);
+
+const styles = `${read("social-v2.css")}\n${read("social-hub.css")}`;
+assert.match(styles, /::view-transition-old\(root\)/);
+assert.match(styles, /app-new-badge/);
+assert.match(styles, /prefers-reduced-motion: reduce/);
+
+const worker = read("social-app-sw.js");
+assert.match(worker, /immigre-social-shell-v136/);
+assert.match(worker, /async function cachedShell\(/);
+assert.match(worker, /immigre-cache-ready/);
+
+console.log("V2 polish, resilience and motion safeguards verified.");

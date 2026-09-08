@@ -4126,3 +4126,15 @@ html.app-ios.app-browser .app-install-guide-card {
     padding-bottom: max(28px, env(safe-area-inset-bottom));
   }
 }
+
+/* Purpose-built loading state for the Social feed. */
+.app-feed-skeleton { display: grid; gap: 10px; padding: 10px 12px 26px; }
+.app-feed-skeleton article { display: grid; grid-template-columns: 42px minmax(0,1fr); gap: 10px; padding: 14px; overflow: hidden; border: 1px solid var(--app-line); border-radius: 13px; background: var(--app-surface); animation: app-feed-skeleton-in 220ms ease both; animation-delay: calc(var(--skeleton-index) * 45ms); }
+.app-feed-skeleton :is(span,i,b,em) { display: block; border-radius: 999px; background: linear-gradient(110deg,#22252b 8%,#353941 18%,#22252b 33%); background-size: 210% 100%; animation: app-skeleton-shimmer 1.25s linear infinite; }
+.app-feed-skeleton > article > span { grid-row: 1 / 3; width: 42px; height: 42px; border-radius: 50%; }
+.app-feed-skeleton > article > div { display: grid; align-content: center; gap: 7px; }
+.app-feed-skeleton i:first-child { width: 42%; height: 11px; }
+.app-feed-skeleton i:last-child { width: 28%; height: 8px; }
+.app-feed-skeleton b { grid-column: 1 / -1; width: 91%; height: 10px; }
+.app-feed-skeleton em { grid-column: 1 / -1; width: 67%; height: 10px; }
+@keyframes app-feed-skeleton-in { from { opacity: 0; transform: translateY(6px); } }

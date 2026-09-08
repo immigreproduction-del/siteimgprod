@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  const systemMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const storedMotionPreference = localStorage.getItem("immigre-social-reduced-motion");
+
   const state = {
     user: null,
     posts: [],
@@ -39,7 +42,7 @@
     appReloading: false,
     profileId: "",
     profileUsername: "",
-    reducedMotion: localStorage.getItem("immigre-social-reduced-motion") === "1",
+    reducedMotion: storedMotionPreference === null ? systemMotionQuery.matches : storedMotionPreference === "1",
     notificationSound: localStorage.getItem("immigre-social-notification-sound") !== "0",
     notificationAudioContext: null,
     pullTracking: false,
@@ -405,16 +408,22 @@
   }
 
   async function api(body = null, query = "") {
-    const response = await fetch(`/api/community${query}`, {
-      method: body ? "POST" : "GET",
-      credentials: "same-origin",
-      headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Action impossible.");
-    if (body?.action) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
-    return data;
+    const startedAt = performance.now();
+    const operation = body?.action || new URLSearchParams(query.replace(/^\?/, "")).get("view") || "community";
+    try {
+      const response = await fetch(`/api/community${query}`, {
+        method: body ? "POST" : "GET",
+        credentials: "same-origin",
+        headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Action impossible.");
+      if (body?.action) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+      return data;
+    } finally {
+      window.ImmigreRuntime?.measure?.(`API ${operation}`, startedAt, { screen: state.screen });
+    }
   }
 
   function showToast(message, tone = "", duration = 3400) {
@@ -631,6 +640,15 @@
     const notificationSound = $("#appNotificationSound");
     if (notificationSound) notificationSound.checked = state.notificationSound;
     document.documentElement.classList.toggle("app-reduced-motion", state.reducedMotion);
+  }
+
+  function syncSystemMotionPreference() {
+    const apply = (event) => {
+      if (localStorage.getItem("immigre-social-reduced-motion") !== null) return;
+      state.reducedMotion = event.matches;
+      updateSettingsUi();
+    };
+    systemMotionQuery.addEventListener?.("change", apply);
   }
 
   async function updateAppVersionUi() {
@@ -1057,7 +1075,7 @@
     if (state.feedRequest) return state.feedRequest;
     const feed = $("#appFeed");
     const scrollTop = appScrollTop();
-    if (!silent) feed.innerHTML = `<div class="app-loading">Chargement du fil...</div>`;
+    if (!silent) feed.innerHTML = `<div class="app-feed-skeleton" aria-label="Chargement du fil" aria-busy="true">${Array.from({ length: 3 }, (_, index) => `<article style="--skeleton-index:${index}"><span></span><div><i></i><i></i></div><b></b><em></em></article>`).join("")}</div>`;
     state.feedRequest = (async () => { try {
       const data = await api(null, "?view=social-feed");
       const posts = Array.isArray(data.posts) ? data.posts : [];
@@ -1682,8 +1700,10 @@
   function saveComposeDraft() {
     if (!state.user) return;
     const draft = { body: $("#appComposeBody")?.value || "", youtubeUrl: state.youtubeUrl || "", quotePostId: state.quotePost?.id || state.quotePost?.original?.id || "", media: state.media.slice(0, 4) };
-    if (draft.body || draft.youtubeUrl || draft.quotePostId || draft.media.length) localStorage.setItem(composeDraftKey(), JSON.stringify(draft));
-    else localStorage.removeItem(composeDraftKey());
+    if (draft.body || draft.youtubeUrl || draft.quotePostId || draft.media.length) {
+      localStorage.setItem(composeDraftKey(), JSON.stringify(draft));
+      if (!navigator.onLine) window.ImmigreRuntime?.queueAction?.("social-draft", { id: state.user?.id || "guest", updatedAt: new Date().toISOString() });
+    } else localStorage.removeItem(composeDraftKey());
   }
   function renderQuotePreview() {
     const target = $("#appQuotePreview"); if (!target) return;
@@ -2273,6 +2293,25 @@
     requestAnimationFrame(() => scrollAppTo(0, "auto"));
   }
 
+  function runViewTransition(update, previousView, nextView) {
+    const order = ["home", "music", "feed", "live", "games", "profile", "passport", "settings"];
+    const previousIndex = order.indexOf(previousView);
+    const nextIndex = order.indexOf(nextView);
+    document.documentElement.dataset.appTransition = previousIndex >= 0 && nextIndex >= 0 && nextIndex < previousIndex ? "back" : "forward";
+    if (state.reducedMotion || window.ImmigreRuntime?.enabled?.("polishV2") === false || typeof document.startViewTransition !== "function") {
+      update();
+      return;
+    }
+    document.documentElement.classList.add("app-view-transitioning");
+    try {
+      const transition = document.startViewTransition(update);
+      transition.finished.finally(() => document.documentElement.classList.remove("app-view-transitioning"));
+    } catch {
+      document.documentElement.classList.remove("app-view-transitioning");
+      update();
+    }
+  }
+
   function setView(view, { preserveProfile = false, loadProfile: shouldLoadProfile = true } = {}) {
     const requestedMusicSpace = view === "clips" ? "clips" : ["music", "radio"].includes(view) ? "music" : "";
     const requestedMusicTab = view === "radio" ? "radio" : view === "music" ? "tracks" : "";
@@ -2299,21 +2338,23 @@
       state.profileId = "";
       state.profileUsername = "";
     }
-    state.screen = view;
-    document.body.dataset.appScreen = view;
-    $$('[data-app-screen]').forEach((section) => section.classList.toggle("is-active", section.dataset.appScreen === view));
-    $$('[data-app-view]').forEach((button) => button.classList.toggle("is-active", button.dataset.appView === view));
-    $("#appKommuNav")?.classList.toggle("is-active", view === "feed" || view === "live");
-    if (view === "settings") showSettingsSection();
-    if (view === "notifications") loadNotifications();
-    if (view === "members") loadCommunityDashboard();
-    if (view === "profile" && shouldLoadProfile) loadProfile();
-    if (view === "feed" && previousView !== "feed") loadFeed({ silent: true });
-    renderNotificationBeacon();
-    window.dispatchEvent(new CustomEvent("immigre:viewchange", { detail: { view } }));
-    if (requestedMusicSpace) window.ImmigreHub?.setMusicSpace?.(requestedMusicSpace);
-    if (requestedMusicTab) window.ImmigreHub?.setMusicCatalogTab?.(requestedMusicTab);
-    requestAnimationFrame(() => scrollAppTo(state.viewScroll[view] || 0));
+    runViewTransition(() => {
+      state.screen = view;
+      document.body.dataset.appScreen = view;
+      $$('[data-app-screen]').forEach((section) => section.classList.toggle("is-active", section.dataset.appScreen === view));
+      $$('[data-app-view]').forEach((button) => button.classList.toggle("is-active", button.dataset.appView === view));
+      $("#appKommuNav")?.classList.toggle("is-active", view === "feed" || view === "live");
+      if (view === "settings") showSettingsSection();
+      if (view === "notifications") loadNotifications();
+      if (view === "members") loadCommunityDashboard();
+      if (view === "profile" && shouldLoadProfile) loadProfile();
+      if (view === "feed" && previousView !== "feed") loadFeed({ silent: true });
+      renderNotificationBeacon();
+      window.dispatchEvent(new CustomEvent("immigre:viewchange", { detail: { view } }));
+      if (requestedMusicSpace) window.ImmigreHub?.setMusicSpace?.(requestedMusicSpace);
+      if (requestedMusicTab) window.ImmigreHub?.setMusicCatalogTab?.(requestedMusicTab);
+      requestAnimationFrame(() => scrollAppTo(state.viewScroll[view] || 0));
+    }, previousView, view);
   }
 
   async function refreshAll() {
@@ -2415,6 +2456,7 @@
 
     navigator.serviceWorker.addEventListener("message", (event) => {
       if (event.data?.type === "social-refresh") refreshAfterResume();
+      if (event.data?.type === "immigre-cache-ready") window.dispatchEvent(new CustomEvent("immigre:cache-ready", { detail: { version: event.data.version } }));
     });
 
     navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -2493,7 +2535,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=82", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=83", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2521,7 +2563,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=82", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=83", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2673,7 +2715,7 @@
       if (settingsSection) return showSettingsSection(settingsSection.dataset.settingsSection);
       if (event.target.closest("[data-settings-root]")) return showSettingsSection();
       const view = event.target.closest("[data-app-view]");
-      if (view) return setView(view.dataset.appView);
+      if (view) { window.ImmigreV2Polish?.haptic?.("selection"); return setView(view.dataset.appView); }
       const profileId = event.target.closest("[data-app-profile-id]");
       if (profileId) {
         const targetId = String(profileId.dataset.appProfileId || "").trim();
@@ -2829,6 +2871,7 @@
     loadEmoteCatalogs();
     setView("home", { loadProfile: false });
     updateSettingsUi();
+    syncSystemMotionPreference();
     updateAppVersionUi();
     setupAppUpdates();
     document.addEventListener("visibilitychange", () => {

@@ -32,6 +32,7 @@
   const clips = window.ImmigreKlips?.all?.() || [];
   const hubKlipPlayers = new Map();
   let hubYouTubeApiReady = null;
+  let hubKlipObserver = null;
   const fallbackTracks = [
     { id: "fallback-1", title: "brrrougasexe", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe" },
     { id: "fallback-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/namnp" },
@@ -83,6 +84,7 @@
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSessionId: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readPendingListenRecords(), listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: true, activityRequest: null, liveUpdatedAt: "",
     dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaimedAt: "", dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicStatusKnown: false, dailyKafmusicTimer: null, dailyKafmusicHideTimer: null,
+    artworkTransition: null, miniTrackId: "", miniTrackTimer: null,
   };
 
   function readJson(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return Array.isArray(value) ? value : fallback; } catch { return fallback; } }
@@ -476,9 +478,12 @@
     const track = typeof trackOrId === "object" ? trackOrId : state.tracks.find((item) => String(item.id) === String(trackOrId));
     if (!track?.id) return;
     const id = String(track.id);
-    if (isFavoriteTrack(id)) state.favoriteTrackIds = state.favoriteTrackIds.filter((item) => item !== id);
+    const adding = !isFavoriteTrack(id);
+    if (!adding) state.favoriteTrackIds = state.favoriteTrackIds.filter((item) => item !== id);
     else state.favoriteTrackIds = [id, ...state.favoriteTrackIds.filter((item) => item !== id)].slice(0, 200);
+    nativeHaptic(adding ? "MEDIUM" : "LIGHT");
     saveFavoriteTracks();
+    if (!navigator.onLine) window.ImmigreRuntime?.queueAction?.("music-favorite", { id, active: isFavoriteTrack(id), updatedAt: new Date().toISOString() });
     renderMusic();
     updatePlayerUi();
     showToast(isFavoriteTrack(id) ? `${track.title} ajouté aux favoris.` : `${track.title} retiré des favoris.`);
@@ -640,6 +645,12 @@
     }));
     $$('[data-hub-favorite]', $("#hubTrackGrid")).forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); toggleFavoriteTrack(button.dataset.hubFavorite); }));
     renderMusicDiscovery();
+  }
+
+  function renderMusicSkeleton() {
+    const grid = $("#hubTrackGrid");
+    if (!grid || state.tracks.length || grid.children.length) return;
+    grid.innerHTML = Array.from({ length: 6 }, (_, index) => `<article class="hub-track-skeleton" style="--hub-skeleton-index:${index}" aria-hidden="true"><span></span><div><i></i><i></i><i></i></div></article>`).join("");
   }
 
   function communityPlaylistTracks(playlist) {
@@ -810,8 +821,10 @@
   }
 
   function addToQueue(track) {
+    nativeHaptic("LIGHT");
     state.queue.push(track);
     localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue));
+    if (!navigator.onLine) window.ImmigreRuntime?.queueAction?.("music-queue", { id: track.id, position: state.queue.length - 1, updatedAt: new Date().toISOString() });
     renderQueue();
     showToast(`${track.title} ajouté à la file.`);
   }
@@ -864,44 +877,66 @@
     });
   }
 
-  async function setupHubKlipPlayers() {
-    if (!clips.length) return;
+  async function setupHubKlipPlayer(target) {
+    if (!target?.isConnected || hubKlipPlayers.has(target.dataset.klipId)) return;
+    const card = target.closest(".hub-clip-card");
+    card?.classList.add("is-loading-player");
     try {
       const YT = await loadHubYouTubeApi();
-      $$('[data-hub-klip-player]').forEach((target) => {
-        if (hubKlipPlayers.has(target.dataset.klipId)) return;
-        const card = target.closest(".hub-clip-card");
-        let player;
-        player = new YT.Player(target, {
+      if (!target.isConnected || hubKlipPlayers.has(target.dataset.klipId)) return;
+      let player;
+      player = new YT.Player(target, {
           width: "100%",
           height: "100%",
           videoId: target.dataset.youtubeId,
           host: "https://www.youtube-nocookie.com",
           playerVars: { autoplay: 0, controls: 1, playsinline: 1, rel: 0, fs: 1, hl: "fr", origin: window.location.origin },
           events: {
-            onReady: () => card?.classList.add("is-ready"),
+            onReady: () => { card?.classList.remove("is-loading-player"); card?.classList.add("is-ready"); },
             onStateChange: (event) => {
               if (event.data !== YT.PlayerState.PLAYING) return;
               pausePlayback();
               pauseAllHubKlips(player);
             },
-            onError: () => card?.classList.add("is-error"),
+            onError: () => { card?.classList.remove("is-loading-player"); card?.classList.add("is-error"); },
           },
         });
-        hubKlipPlayers.set(target.dataset.klipId, player);
-      });
+      hubKlipPlayers.set(target.dataset.klipId, player);
     } catch (error) {
-      $$(".hub-clip-card").forEach((card) => card.classList.add("is-error"));
+      card?.classList.remove("is-loading-player");
+      card?.classList.add("is-error");
       emitDiagnostic("video", "Chargement des Klips YouTube impossible", { message: error?.message || String(error) });
     }
   }
 
+  function setupHubKlipPlayers() {
+    if (!clips.length) return;
+    hubKlipObserver?.disconnect();
+    hubKlipObserver = null;
+    const targets = $$('[data-hub-klip-player]');
+    if (!("IntersectionObserver" in window)) {
+      targets.forEach((target) => void setupHubKlipPlayer(target));
+      return;
+    }
+    const rootMargin = window.ImmigreRuntime?.goodConnection?.() === false ? "0px" : "120px 0px";
+    hubKlipObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        hubKlipObserver?.unobserve(entry.target);
+        void setupHubKlipPlayer(entry.target);
+      });
+    }, { rootMargin, threshold: 0.01 });
+    targets.forEach((target) => hubKlipObserver.observe(target));
+  }
+
   function renderClips() {
     const grid = $("#hubClipGrid");
+    hubKlipObserver?.disconnect();
+    hubKlipObserver = null;
     hubKlipPlayers.forEach((player) => { try { player.destroy?.(); } catch {} });
     hubKlipPlayers.clear();
     grid.innerHTML = clips.length ? clips.map((clip) => `<article class="hub-clip-card" data-hub-klip-id="${escapeHtml(clip.id)}"><div class="hub-clip-youtube" aria-label="Lecteur YouTube : ${escapeHtml(clip.title)}"><div data-hub-klip-player data-klip-id="${escapeHtml(clip.id)}" data-youtube-id="${escapeHtml(clip.youtubeId)}"></div><span class="hub-clip-loading" aria-hidden="true">IMMIGRÉ KLIP</span></div><div class="hub-clip-copy"><small>${escapeHtml(clip.tag)}</small><h2>${escapeHtml(clip.title)}</h2><a href="https://www.youtube.com/watch?v=${encodeURIComponent(clip.youtubeId)}" target="_blank" rel="noreferrer">Voir sur YouTube</a></div></article>`).join("") : `<p class="hub-clips-empty">Les Klips arrivent bientôt.</p>`;
-    void setupHubKlipPlayers();
+    setupHubKlipPlayers();
   }
 
   function productPrice(product) { return String(product.price || "0,00 EUR"); }
@@ -928,8 +963,13 @@
   }
 
   function nativeHaptic(style = "LIGHT") {
-    if (!isAndroidNative) return;
-    window.Capacitor?.Plugins?.Haptics?.impact?.({ style }).catch?.(() => {});
+    if (document.documentElement.classList.contains("app-reduced-motion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const haptics = window.Capacitor?.Plugins?.Haptics;
+    if (window.Capacitor?.isNativePlatform?.() && haptics?.impact) {
+      haptics.impact({ style }).catch?.(() => {});
+      return;
+    }
+    if (navigator.vibrate) navigator.vibrate(style === "HEAVY" ? 28 : style === "MEDIUM" ? 18 : 10);
   }
 
   function setupAndroidShell() {
@@ -1005,7 +1045,6 @@
     state.androidCurrentNativeId = nativeQueue.tracks[nativeQueue.startIndex]?.id || "";
     document.documentElement.classList.add("app-android-native");
     $("#hubNativeBadge").hidden = false;
-    nativeHaptic("MEDIUM");
     let timeoutId;
     try {
       await Promise.race([
@@ -1147,6 +1186,8 @@
     $("#hubPlayerNextTitle").textContent = next?.title || "Fin de la liste";
     $("#hubPlayerNextAccount").textContent = next?.account || "Ajoute un titre à la file";
     button.disabled = !next;
+    if (next?.artwork) window.ImmigreRuntime?.preload?.(next.artwork, { as: "image" });
+    if (next?.streamUrl) window.ImmigreRuntime?.preload?.(next.streamUrl, { as: "audio" });
   }
 
   function updatePlayerUi() {
@@ -1156,7 +1197,17 @@
     const artwork = track.artwork || fallbackArtwork;
     const accent = trackAccent(track);
     $("#hubPlayerScreen").style.setProperty("--hub-track-accent", accent);
-    $("#hubMiniPlayer").style.setProperty("--hub-track-accent", accent);
+    const mini = $("#hubMiniPlayer");
+    mini.style.setProperty("--hub-track-accent", accent);
+    mini.dataset.state = state.buffering ? "buffering" : state.isPlaying ? "playing" : "paused";
+    if (state.miniTrackId && state.miniTrackId !== String(track.id)) {
+      mini.classList.remove("is-track-changing");
+      void mini.offsetWidth;
+      mini.classList.add("is-track-changing");
+      window.clearTimeout(state.miniTrackTimer);
+      state.miniTrackTimer = window.setTimeout(() => mini.classList.remove("is-track-changing"), 280);
+    }
+    state.miniTrackId = String(track.id);
     syncMiniPlayerVisibility();
     $("#hubMiniArtwork").src = artwork; $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerArtwork").src = artwork; $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
@@ -1164,8 +1215,8 @@
     $("#hubPlayerStatus").textContent = state.buffering ? "Chargement..." : state.isPlaying ? (state.androidNative ? "Lecture Android haute fidélité" : "Lecture en cours") : "En pause";
     $("#hubPlayerScreen").classList.toggle("is-playing", state.isPlaying);
     $("#hubPlayerScreen").classList.toggle("is-buffering", state.buffering);
-    $("#hubMiniPlayer").classList.toggle("is-playing", state.isPlaying);
-    $("#hubMiniPlayer").classList.toggle("is-buffering", state.buffering);
+    mini.classList.toggle("is-playing", state.isPlaying);
+    mini.classList.toggle("is-buffering", state.buffering);
     setPlayIcon($("#hubMiniToggle"), state.isPlaying); $("#hubMiniToggle").setAttribute("aria-label", state.isPlaying ? "Pause" : "Lecture");
     setPlayIcon($("#hubPlayerToggle"), state.isPlaying); $("#hubPlayerToggle").setAttribute("aria-label", state.isPlaying ? "Mettre en pause" : "Lire");
     $("#hubShuffle").setAttribute("aria-pressed", String(state.shuffle)); $("#hubRepeat").dataset.mode = state.repeat; $("#hubRepeat").setAttribute("aria-pressed", String(state.repeat !== "off"));
@@ -1201,7 +1252,7 @@
       if (state.currentTrack?.id === state.dailyKafTrack?.id) void claimDailyKafmusic(state.currentTrack);
     }
     const ratio = hasDuration ? clamp(current / duration, 0, 1) : 0;
-    $("#hubPlayerSeek").value = Math.round(ratio * 1000); $("#hubPlayerSeek").style.setProperty("--hub-progress", `${ratio * 100}%`); $("#hubPlayerElapsed").textContent = formatTime(current); $("#hubPlayerDuration").textContent = hasDuration ? formatTime(duration) : "--:--"; $("#hubMiniProgress").style.width = `${ratio * 100}%`;
+    $("#hubPlayerSeek").value = Math.round(ratio * 1000); $("#hubPlayerSeek").style.setProperty("--hub-progress", `${ratio * 100}%`); $("#hubPlayerElapsed").textContent = formatTime(current); $("#hubPlayerDuration").textContent = hasDuration ? formatTime(duration) : "--:--"; $("#hubMiniProgress").style.width = `${ratio * 100}%`; $("#hubMiniPlayer").style.setProperty("--hub-mini-progress", `${ratio * 100}%`);
     if (navigator.mediaSession?.setPositionState && hasDuration && current <= duration) { try { navigator.mediaSession.setPositionState({ duration, playbackRate: 1, position: clamp(current, 0, duration) }); } catch {} }
     syncAndroidSystemSession(false);
     persistPlaybackSession();
@@ -1314,6 +1365,7 @@
     if (state.androidNative && track.streamUrl) {
       startAndroidPlayback(track, state.contextList, state.contextIndex).catch((error) => {
         console.warn("Lecture Android impossible, retour au lecteur web", error);
+        emitDiagnostic("audio:android-fallback", "Le lecteur Android a basculé vers le lecteur web", { trackId: track.id || "", message: error?.message || String(error) });
         showToast("Lecteur Android indisponible, lecteur de secours activé.");
         state.androidNative = false;
         document.documentElement.classList.remove("app-android-native");
@@ -1356,6 +1408,7 @@
         state.isPlaying = false;
         state.switching = false;
         updatePlayerUi();
+        emitDiagnostic("audio:ios-start", "Le démarrage audio iOS a échoué", { trackId: state.currentTrack?.id || "" });
         showToast("Lecture bloquée, appuie sur lecture.");
       };
       const attempt = () => {
@@ -1385,7 +1438,7 @@
         attempted = false;
         if (token !== state.token || !state.playRequested) return;
         window.setTimeout(() => {
-          if (attempts >= 12) { state.playRequested = false; state.buffering = false; state.isPlaying = false; updatePlayerUi(); return; }
+          if (attempts >= 12) { state.playRequested = false; state.buffering = false; state.isPlaying = false; updatePlayerUi(); emitDiagnostic("audio:web-start", "Le démarrage audio web a échoué", { trackId: state.currentTrack?.id || "", attempts }); return; }
           attempt();
         }, 180);
       });
@@ -1612,6 +1665,50 @@
     if (audio.ended || audio.currentTime >= duration - 0.75) handleEnded();
   }
 
+  function reducedMotion() {
+    return document.documentElement.classList.contains("app-reduced-motion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function captureArtworkTransition(event) {
+    if (reducedMotion() || !runtimeEnabled("polishV2")) return;
+    const trigger = event.target.closest?.('[data-hub-play],[data-hub-discovery-play],[data-hub-resume],[data-hub-play-playlist-track],[data-hub-play-playlist],#hubDailyKafmusicPlay,#hubFeaturedTrack,#hubMiniOpen');
+    if (!trigger) return;
+    nativeHaptic("MEDIUM");
+    const image = trigger.querySelector("img") || trigger.closest("article,section")?.querySelector("img");
+    if (!image) return;
+    const rect = image.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    state.artworkTransition = { src: image.currentSrc || image.src, rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, capturedAt: Date.now() };
+  }
+
+  function animateArtworkFlight(from, to, src) {
+    if (reducedMotion() || !src || !from?.width || !to?.width || !("animate" in Element.prototype)) return;
+    document.querySelector(".hub-artwork-flight")?.remove();
+    const clone = document.createElement("img");
+    clone.className = "hub-artwork-flight";
+    clone.src = src;
+    clone.alt = "";
+    Object.assign(clone.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+    document.body.append(clone);
+    const deltaX = to.left - from.left;
+    const deltaY = to.top - from.top;
+    const scaleX = to.width / from.width;
+    const scaleY = to.height / from.height;
+    const animation = clone.animate([
+      { borderRadius: "10px", opacity: 0.96, transform: "translate3d(0,0,0) scale(1)" },
+      { borderRadius: "16px", opacity: 1, transform: `translate3d(${deltaX}px,${deltaY}px,0) scale(${scaleX},${scaleY})` },
+    ], { duration: 300, easing: "cubic-bezier(.2,.82,.2,1)", fill: "both" });
+    animation.finished.catch(() => {}).finally(() => clone.remove());
+  }
+
+  function animateArtworkIntoPlayer() {
+    const transition = state.artworkTransition;
+    state.artworkTransition = null;
+    if (!transition || Date.now() - transition.capturedAt > 1600) return;
+    const target = $("#hubPlayerArtwork")?.getBoundingClientRect();
+    if (target?.width) animateArtworkFlight(transition.rect, target, transition.src);
+  }
+
   function openPlayer() {
     if (!state.currentTrack) return;
     const player = $("#hubPlayerScreen");
@@ -1622,7 +1719,10 @@
     player.hidden = false;
     player.classList.remove("is-closing");
     document.body.classList.add("hub-player-open");
-    requestAnimationFrame(() => player.classList.add("is-visible"));
+    requestAnimationFrame(() => {
+      player.classList.add("is-visible");
+      requestAnimationFrame(animateArtworkIntoPlayer);
+    });
     syncMiniPlayerVisibility();
   }
   function closePlayer() {
@@ -1636,7 +1736,10 @@
       document.body.classList.remove("hub-player-open");
       syncMiniPlayerVisibility();
     };
-    if (!isAppPlayer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    const from = $("#hubPlayerArtwork")?.getBoundingClientRect();
+    const to = $("#hubMiniArtwork")?.getBoundingClientRect();
+    if (from?.width && to?.width) animateArtworkFlight(from, to, $("#hubPlayerArtwork")?.currentSrc || $("#hubPlayerArtwork")?.src);
+    if (!isAppPlayer || reducedMotion()) return finish();
     player.classList.remove("is-visible", "is-dragging");
     player.classList.add("is-closing");
     closePlayer.timer = window.setTimeout(finish, 260);
@@ -1722,11 +1825,19 @@
 
   async function loadData() {
     if (state.dataRequest) return state.dataRequest;
+    const startedAt = performance.now();
+    const cached = readObject(catalogCacheStorageKey, {});
+    if (!state.tracks.length && cached.tracks?.length) {
+      state.tracks = cached.tracks;
+      state.products = cached.products?.length ? cached.products : fallbackProducts;
+      state.dataFingerprint = JSON.stringify([state.tracks, state.products]);
+      renderHome(); renderRecentActivity(); renderMusic(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
+      window.dispatchEvent(new CustomEvent("immigre:catalog-cache", { detail: { updatedAt: cached.updatedAt || "" } }));
+    }
     state.dataRequest = (async () => { const [tracksResult, productsResult] = await Promise.allSettled([
       fetch("/api/tracks", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
       fetch("/api/products", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
     ]);
-    const cached = readObject(catalogCacheStorageKey, {});
     const tracks = tracksResult.status === "fulfilled" && tracksResult.value.tracks?.length ? tracksResult.value.tracks : cached.tracks?.length ? cached.tracks : fallbackTracks;
     const products = productsResult.status === "fulfilled" && productsResult.value.products?.length ? productsResult.value.products : cached.products?.length ? cached.products : fallbackProducts;
     if (tracksResult.status === "fulfilled" || productsResult.status === "fulfilled") {
@@ -1741,7 +1852,7 @@
       state.dataFingerprint = fingerprint;
       renderHome(); renderRecentActivity(); renderMusic(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
     }
-    })().finally(() => { state.dataRequest = null; });
+    })().finally(() => { window.ImmigreRuntime?.measure?.("Chargement du catalogue", startedAt, { screen: state.activeView }); state.dataRequest = null; });
     return state.dataRequest;
   }
 
@@ -2011,6 +2122,7 @@
   }
 
   function bindEvents() {
+    document.addEventListener("pointerdown", captureArtworkTransition, true);
     $("#hubMoreButton")?.addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
     $$("#hubMoreSheet [data-app-view]").forEach((button) => button.addEventListener("click", closeMore));
     $("#hubMusicSearch").addEventListener("input", renderMusic);
@@ -2092,7 +2204,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home"); void flushPendingListenRecords();
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home"); void flushPendingListenRecords();
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {

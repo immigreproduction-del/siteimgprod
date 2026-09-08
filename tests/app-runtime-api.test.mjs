@@ -15,13 +15,18 @@ class FakeDb {
   async batch(statements) { this.batches.push(...statements); return statements.map(() => ({ success: true })); }
 }
 
-const configResponse = await getConfig({ env: { FEATURE_MUSIC_DISCOVERY: "0", APP_CONFIG_VERSION: "qa-1" } });
+const configResponse = await getConfig({ env: { FEATURE_MUSIC_DISCOVERY: "0", FEATURE_SMART_PRELOAD: "off", APP_CONFIG_VERSION: "qa-1" } });
 assert.equal(configResponse.status, 200);
 assert.equal(configResponse.headers.get("X-Content-Type-Options"), "nosniff");
 const config = await configResponse.json();
 assert.equal(config.version, "qa-1");
 assert.equal(config.flags.musicDiscovery, false);
 assert.equal(config.flags.playbackResume, true);
+assert.equal(config.flags.polishV2, true);
+assert.equal(config.flags.ambientHome, true);
+assert.equal(config.flags.smartPreload, false);
+assert.equal(config.flags.offlineActions, true);
+assert.equal(config.flags.performanceHealth, true);
 
 const crossSite = await postEvents({
   request: new Request("https://immigreprod.pages.dev/api/client-events", { method: "POST", headers: { Origin: "https://example.com", "Content-Type": "application/json" }, body: "{}" }),

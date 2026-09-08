@@ -987,3 +987,63 @@ html.app-reduced-motion .app-v2-badge::after { animation: none; }
 @media (max-width: 370px) {
   .app-v2-badge { min-width: 27px; padding-inline: 5px; }
 }
+
+/* V2 polish: a living home, spatial navigation and small tactile details. */
+.hub-preview-hero { --home-pointer-x: var(--home-ambient-x,50%); --home-pointer-y: 34%; --home-glow: rgba(255,138,36,.2); }
+body[data-home-period="morning"] .hub-preview-hero { --home-glow: rgba(255,197,92,.24); }
+body[data-home-period="afternoon"] .hub-preview-hero { --home-glow: rgba(53,215,231,.18); }
+body[data-home-period="evening"] .hub-preview-hero { --home-glow: rgba(255,60,172,.2); }
+body[data-home-period="night"] .hub-preview-hero { --home-glow: rgba(155,108,255,.23); }
+.hub-preview-hero::after { position: absolute; z-index: 1; inset: 0; content: ""; background: radial-gradient(circle at var(--home-pointer-x) var(--home-pointer-y),var(--home-glow),transparent 34%); mix-blend-mode: screen; opacity: .9; pointer-events: none; transition: background-position 180ms ease; animation: app-home-breathe 8s ease-in-out infinite alternate; }
+.hub-preview-hero-media > img { transform: scale(1.018); animation: app-home-drift 16s ease-in-out infinite alternate; }
+.hub-preview-hero.is-static::after,
+.hub-preview-hero.is-static .hub-preview-hero-media > img { animation: none; }
+.hub-preview-program { position: relative; overflow: hidden; box-shadow: 0 18px 42px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.035); transform: translateZ(0); }
+.hub-preview-program::before { position: absolute; top: 0; left: 0; width: var(--mission-progress,0%); height: 2px; content: ""; background: linear-gradient(90deg,var(--preview-orange),var(--preview-yellow)); box-shadow: 0 0 16px rgba(255,138,36,.46); transition: width 420ms cubic-bezier(.2,.8,.2,1); }
+.hub-passport-card { box-shadow: 0 22px 55px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.06); transition: transform 200ms ease,box-shadow 200ms ease; transform: perspective(900px) rotateX(.2deg); }
+.hub-passport-card:hover { transform: perspective(900px) rotateX(0) translateY(-2px); box-shadow: 0 27px 66px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08); }
+
+.app-new-badge { position: relative; display: inline-flex; align-items: center; min-height: 17px; margin-left: 4px; padding: 2px 5px; overflow: hidden; border: 1px solid rgba(255,215,102,.48); border-radius: 999px; background: rgba(255,215,102,.12); color: var(--preview-yellow); font-size: .45rem; font-weight: 950; letter-spacing: .04em; vertical-align: middle; }
+.app-new-badge::after { position: absolute; inset: 0; content: ""; background: linear-gradient(105deg,transparent 30%,rgba(255,255,255,.45),transparent 70%); transform: translateX(-130%); animation: app-new-badge-shine 2.8s ease-in-out infinite; }
+.app-new-badge.is-leaving { animation: app-new-badge-leave 180ms ease forwards; }
+
+body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button)::after { position: absolute; right: calc(50% - 3px); bottom: 1px; width: 6px; height: 6px; content: ""; border-radius: 50%; background: currentColor; opacity: 0; transform: scale(.25); transition: opacity 160ms ease,transform 180ms cubic-bezier(.2,.8,.2,1); }
+body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button) > span { display: inline-block; transform-origin: 50% 70%; transition: transform 200ms cubic-bezier(.2,.8,.2,1),filter 180ms ease; }
+body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button).is-active::after { opacity: .8; transform: scale(1); }
+body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button).is-active > span { transform: translateY(-2px) scale(1.09) rotate(-3deg); filter: drop-shadow(0 4px 8px rgba(255,106,61,.3)); }
+
+body.app-v2-identity .app-view.is-active :is(.hub-preview-program,.hub-preview-games,.hub-track-card,.hub-community-playlist-card,.app-post):nth-child(-n+5) { animation: app-v2-card-arrive 220ms cubic-bezier(.2,.78,.25,1) both; }
+body.app-v2-identity .app-view.is-active :is(.hub-preview-program,.hub-preview-games,.hub-track-card,.hub-community-playlist-card,.app-post):nth-child(2) { animation-delay: 35ms; }
+body.app-v2-identity .app-view.is-active :is(.hub-preview-program,.hub-preview-games,.hub-track-card,.hub-community-playlist-card,.app-post):nth-child(3) { animation-delay: 70ms; }
+body.app-v2-identity .app-view.is-active :is(.hub-preview-program,.hub-preview-games,.hub-track-card,.hub-community-playlist-card,.app-post):nth-child(4) { animation-delay: 105ms; }
+body.app-v2-identity .app-view.is-active :is(.hub-preview-program,.hub-preview-games,.hub-track-card,.hub-community-playlist-card,.app-post):nth-child(5) { animation-delay: 140ms; }
+
+::view-transition-old(root),::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: cubic-bezier(.2,.78,.25,1); }
+html[data-app-transition="forward"]::view-transition-old(root) { animation-name: app-screen-old-forward; }
+html[data-app-transition="forward"]::view-transition-new(root) { animation-name: app-screen-new-forward; }
+html[data-app-transition="back"]::view-transition-old(root) { animation-name: app-screen-old-back; }
+html[data-app-transition="back"]::view-transition-new(root) { animation-name: app-screen-new-back; }
+
+@keyframes app-home-breathe { to { opacity: .58; transform: scale(1.06); } }
+@keyframes app-home-drift { to { transform: scale(1.045) translate3d(-.7%,.3%,0); } }
+@keyframes app-new-badge-shine { 55%,100% { transform: translateX(130%); } }
+@keyframes app-new-badge-leave { to { opacity: 0; transform: scale(.72); } }
+@keyframes app-v2-card-arrive { from { opacity: .35; transform: translateY(7px); } }
+@keyframes app-screen-old-forward { to { opacity: 0; transform: translateX(-12px) scale(.995); } }
+@keyframes app-screen-new-forward { from { opacity: 0; transform: translateX(14px) scale(.995); } }
+@keyframes app-screen-old-back { to { opacity: 0; transform: translateX(12px) scale(.995); } }
+@keyframes app-screen-new-back { from { opacity: 0; transform: translateX(-14px) scale(.995); } }
+
+html.app-reduced-motion .hub-preview-hero::after,
+html.app-reduced-motion .hub-preview-hero-media > img,
+html.app-reduced-motion .app-new-badge::after,
+html.app-reduced-motion body.app-v2-identity .app-view.is-active * { animation: none !important; transition-duration: .01ms !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-preview-hero::after,
+  .hub-preview-hero-media > img,
+  .app-new-badge::after,
+  body.app-v2-identity .app-view.is-active *,
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none !important; transition-duration: .01ms !important; }
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v135";
+const CACHE_NAME = "immigre-social-shell-v136";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -76,6 +76,7 @@ const APP_SHELL = [
   "/assets/app-icons/reader-shuffle.png",
   "/assets/app-icons/reader-repeat.png",
 ];
+const APP_SHELL_PATHS = new Set(APP_SHELL.map((asset) => new URL(asset, self.location.origin).pathname));
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -102,6 +103,8 @@ self.addEventListener("activate", (event) => {
       .filter((key) => key !== CACHE_NAME)
       .map((key) => caches.delete(key)));
     await self.clients.claim();
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    clients.forEach((client) => client.postMessage({ type: "immigre-cache-ready", version: CACHE_NAME }));
   })());
 });
 
@@ -138,6 +141,27 @@ async function cacheFirstImage(request, event) {
     return response;
   } catch {
     return cached || Response.error();
+  }
+}
+
+async function cachedShell(request, event, url) {
+  const cache = await caches.open(CACHE_NAME);
+  const cacheKey = url.pathname;
+  const cached = await cache.match(cacheKey);
+  const refresh = (async () => {
+    let response = await fetch(request, { cache: "no-store" });
+    if (response.redirected) response = await fetch(response.url, { cache: "no-store" });
+    if (response.ok && !response.redirected) await cache.put(cacheKey, response.clone());
+    return response;
+  })();
+  if (cached) {
+    event.waitUntil(refresh.catch(() => undefined));
+    return cached;
+  }
+  try {
+    return await refresh;
+  } catch {
+    return (await cache.match(url.pathname)) || (await cache.match("/social-app/")) || Response.error();
   }
 }
 
@@ -188,6 +212,11 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || ["audio", "video"].includes(request.destination)) return;
+
+  if (request.mode === "navigate" || APP_SHELL_PATHS.has(url.pathname)) {
+    event.respondWith(cachedShell(request, event, url));
+    return;
+  }
 
   event.respondWith((async () => {
     try {
