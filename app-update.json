@@ -5,14 +5,12 @@
   "apkUrl": "/assets/downloads/Immigre-App-v1.2.9.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v1.2.9.apk",
   "message": "Version 1.2.9 : enregistrement natif des passeports en Galerie, PNG ou PDF, et correctifs Android.",
-  "contentVersion": "1.2.8-emotes-cadres-kafpoints.1",
-  "contentLabel": "NOUVEAUTÉS · SOCIAL · KAFBOUTIQUE",
-  "contentTitle": "Les nouveautés sont arrivées !",
-  "contentMessage": "Retrouve les dernières nouveautés et les correctifs d’Immigré App.",
-  "contentNotes": [
-    "Social : une nouvelle bibliothèque d’emotes est disponible dans les commentaires.",
-    "Kafboutique : un nouveau cadre de profil est disponible pour personnaliser ta photo.",
-    "Qui veut gagner des Kafpoints : seules 3 parties par jour rapportent des Kafpoints. Après ces 3 parties, tu peux continuer à jouer, mais sans récompense.",
-    "Correctifs : affichage des cadres et emotes, aperçu avant publication et meilleure gestion du clavier mobile."
-  ]
+  "contentVersion": "2.0.0-official.1",
+  "contentLabel": "VERSION 2.0 · LA V2 OFFICIELLE",
+  "contentTitle": "Il s’en est passé des choses depuis la V1.2.8… 👀",
+  "contentMessage": "L’accueil, la musique, le Social, les jeux, les profils et toute l’expérience de la Kommu ont bien évolué. Bon bah… bienvenue dans la V2 officielle 🎉",
+  "contentNotes": [],
+  "contentImage": "/assets/announcements/immigre-app-v2-celebration.png",
+  "contentImageAlt": "Célébration de la V2 d’Immigré App",
+  "contentActionLabel": "Voir le patch complet depuis la V1.2.8"
 }

@@ -191,7 +191,7 @@ async function waitForFourTracks(page) {
     const siteContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
     await installFakeSoundCloud(siteContext);
     await siteContext.addInitScript(() => {
-      localStorage.setItem("immigre-release-1.2.8-kaflegende-seen", "1");
+      localStorage.setItem("immigre-release-2.0-v2-seen", "1");
       localStorage.setItem("immigre-app-merged-announcement-v1", "1");
     });
     const sitePage = await siteContext.newPage();

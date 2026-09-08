@@ -651,27 +651,29 @@
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
         const apkVersion = versionName || "1.2.8";
-        setVersion(apkVersion === "1.2.8" ? "1.2.8 Kaflégende Beta" : apkVersion);
+        setVersion(`${apkVersion} · V2.0`);
       } catch {
-        setVersion("1.2.8 Kaflégende Beta");
+        setVersion("1.2.8 · V2.0");
       }
       return;
     }
 
     if (platform.isIos) {
       platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
-      setVersion("1.2.8 Kaflégende Beta");
+      setVersion("V2.0 officielle");
       return;
     }
 
     platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
-    setVersion("1.2.8 Kaflégende Beta");
+    setVersion("V2.0 officielle");
   }
 
   function openVersionHistory() {
     setView("settings");
     showSettingsSection("about");
     window.setTimeout(() => {
+      $("#appVersionHistory").open = true;
+      $("#appV2PatchNotes").open = true;
       $(".app-settings-version-card")?.scrollIntoView({
         behavior: state.reducedMotion ? "auto" : "smooth",
         block: "start",
@@ -2576,6 +2578,7 @@
     window.addEventListener("immigre:open-post", (event) => { void openFeedPost(event.detail?.postId); });
     window.addEventListener("immigre:notification-navigation-change", renderNotificationBeacon);
     $("#appVersionShortcut")?.addEventListener("click", openVersionHistory);
+    window.addEventListener("immigre:open-version-history", openVersionHistory);
     $("#appAuthForm").addEventListener("submit", submitAuth);
     $("#appComposeForm").addEventListener("submit", submitPost);
     $("#appAuthSwitch").addEventListener("click", () => openAuth(state.authMode === "login" ? "register" : "login"));
@@ -2859,7 +2862,10 @@
       const postId = params.get("post");
       const requestedView = params.get("view");
       const requestedUserId = params.get("userId");
-      if (postId) {
+      const requestedPatchNotes = params.get("patch-notes");
+      if (requestedPatchNotes === "v2") {
+        openVersionHistory();
+      } else if (postId) {
         setView("feed");
         setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
       } else if (["live", "calendar", "blindtest", "ideas", "games", "music", "radio", "clips"].includes(requestedView)) {

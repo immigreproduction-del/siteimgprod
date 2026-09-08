@@ -509,6 +509,64 @@ textarea:focus-visible {
   line-height: 1.45;
 }
 
+.app-v2-patch-notes {
+  display: grid;
+  gap: 16px;
+  padding: 0 16px 18px;
+  border-top: 1px solid var(--app-line);
+}
+
+.app-v2-patch-intro,
+.app-v2-patch-thanks {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: .76rem;
+  line-height: 1.55;
+}
+
+.app-v2-patch-notes section {
+  display: grid;
+  gap: 8px;
+}
+
+.app-v2-patch-notes h3 {
+  margin: 0;
+  color: var(--app-text);
+  font-size: .82rem;
+}
+
+.app-v2-patch-notes ul {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-v2-patch-notes li {
+  position: relative;
+  padding-left: 16px;
+  color: var(--app-muted);
+  font-size: .73rem;
+  line-height: 1.48;
+}
+
+.app-v2-patch-notes li::before {
+  position: absolute;
+  top: .1rem;
+  left: 0;
+  color: var(--app-orange);
+  content: "•";
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.app-v2-patch-thanks {
+  padding-top: 2px;
+  color: var(--app-text);
+  font-weight: 800;
+}
+
 @media (max-width: 380px) {
   .app-version-header {
     grid-template-columns: 44px minmax(0, 1fr);

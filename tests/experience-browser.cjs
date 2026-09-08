@@ -15,7 +15,7 @@ const path = require("node:path");
         const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "reduce", serviceWorkers: "block" });
         await context.addInitScript(() => {
           try {
-            localStorage.setItem("immigre-release-1.2.8-kaflegende-seen", "1");
+            localStorage.setItem("immigre-release-2.0-v2-seen", "1");
             localStorage.setItem("immigre-app-merged-announcement-v1", "1");
             localStorage.setItem("immigre-social-intro-seen", "1");
             localStorage.setItem("immigre-app-content-update-1.2.8-emotes-cadres-kafpoints.1", "1");

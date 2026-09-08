@@ -8840,7 +8840,7 @@ function syncPageFromLocation() {
 }
 
 function showKafpointsBetaAnnouncement() {
-  const key = "immigre-release-1.2.8-kaflegende-seen";
+  const key = "immigre-release-2.0-v2-seen";
   if (localStorage.getItem(key) === "1" || document.querySelector(".release-128-modal")) return;
   const blockingModal = document.querySelector("#accountWelcomeModal:not([hidden]), #socialAppAnnouncement:not([hidden]), #activityConsentModal:not([hidden]), #dailyVoteModal:not([hidden])");
   if (blockingModal) {
@@ -8851,11 +8851,11 @@ function showKafpointsBetaAnnouncement() {
   modal.className = "release-128-modal";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
-  modal.innerHTML = `<div class="release-128-card"><img src="/assets/icons/kafpoints.png" alt="" /><small>IMMIGRÉ APP · 1.2.8 KAFLÉGENDE EDITION · BETA</small><h2>Passe au niveau supérieur.</h2><p>Une vraie progression Kafpoints et un Social plus vivant arrivent ensemble dans toute la kommu.</p><ul><li>11 niveaux, badges et bonus Kafsemaine</li><li>GIF, citations, brouillons et réponses YouTube</li><li>Statuts 24 h et activité récente sur l’accueil</li></ul><button class="button primary" type="button" data-release-kafpoints>Découvrir le Kafcenter</button><button class="release-128-later" type="button" data-release-close>J’ai compris</button></div>`;
+  modal.innerHTML = `<div class="release-128-card"><img class="release-v2-celebration" src="/assets/announcements/immigre-app-v2-celebration.png" alt="Célébration de la V2 d’Immigré App" /><small>IMMIGRÉ APP · VERSION 2.0 · LA V2 OFFICIELLE</small><h2>Il s’en est passé des choses depuis la V1.2.8… 👀</h2><p>L’accueil, la musique, le Social, les jeux, les profils et toute l’expérience de la Kommu ont bien évolué.</p><a class="button primary" href="/social-app/?patch-notes=v2" data-release-v2-patch>Voir le patch complet depuis la V1.2.8</a><button class="release-128-later" type="button" data-release-close>Plus tard</button></div>`;
   document.body.appendChild(modal);
   const close = () => { localStorage.setItem(key, "1"); modal.classList.add("is-closing"); setTimeout(() => modal.remove(), 260); };
   modal.querySelector("[data-release-close]").addEventListener("click", close);
-  modal.querySelector("[data-release-kafpoints]").addEventListener("click", () => { close(); if (communityUser) document.querySelector("[data-kafpoints-balance]")?.click(); else { setPage("account"); openAccountAuth("login"); } });
+  modal.querySelector("[data-release-v2-patch]").addEventListener("click", close);
 }
 
 void loadSocialEmoteCatalogs();

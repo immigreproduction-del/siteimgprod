@@ -1789,11 +1789,21 @@
     const version = String(config.contentVersion);
     const key = `immigre-app-content-update-${version}`;
     if (localStorage.getItem(key) === "1") return;
+    if (version === "2.0.0-official.1" && new URLSearchParams(window.location.search).get("patch-notes") === "v2") {
+      localStorage.setItem(key, "1");
+      return;
+    }
     localStorage.setItem("immigre-social-intro-seen", "1");
     $("#appIntroWelcome").hidden = true;
     $("#hubUpgradeVersion").textContent = `MISE À JOUR ${config.contentLabel || version}`;
     $("#hubUpgradeTitle").textContent = config.contentTitle || "Immigré App évolue";
     $("#hubUpgradeMessage").textContent = config.contentMessage || "Les nouveautés sont déjà installées.";
+    const image = $("#hubUpgradeImage");
+    if (image) {
+      image.src = assetUrl(config.contentImage || "/assets/logos/immigre-production-logo.png");
+      image.alt = String(config.contentImageAlt || "");
+      image.classList.toggle("hub-upgrade-celebration", Boolean(config.contentImage));
+    }
     const notes = Array.isArray(config.contentNotes) ? config.contentNotes.filter(Boolean) : [];
     const noteList = $("#hubUpgradeNotes");
     noteList.replaceChildren(...notes.map((note) => {
@@ -1804,10 +1814,15 @@
     document.body.classList.remove("app-intro-welcome-open");
     document.body.classList.add("hub-upgrade-open");
     $("#hubUpgrade").hidden = false;
+    $("#hubUpgradeClose").textContent = config.contentActionLabel || "Découvrir la mise à jour";
     $("#hubUpgradeClose").onclick = () => {
       localStorage.setItem(key, "1");
       $("#hubUpgrade").hidden = true;
       document.body.classList.remove("hub-upgrade-open");
+      if (config.contentVersion === "2.0.0-official.1") {
+        window.dispatchEvent(new CustomEvent("immigre:open-version-history"));
+        return;
+      }
       socialView("home");
     };
   }
