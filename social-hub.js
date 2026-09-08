@@ -29,6 +29,9 @@
   const recentTracksStorageKey = "immigre-music-recents-v1";
   const playbackResumeStorageKey = "immigre-music-resume-v1";
   const catalogCacheStorageKey = "immigre-app-catalog-cache-v1";
+  const clips = window.ImmigreKlips?.all?.() || [];
+  const hubKlipPlayers = new Map();
+  let hubYouTubeApiReady = null;
   const fallbackTracks = [
     { id: "fallback-1", title: "brrrougasexe", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe" },
     { id: "fallback-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/namnp" },
@@ -47,21 +50,6 @@
     { name: "Hoodie Immigré Prod", kind: "Merch", price: "79,99 EUR", image: "assets/merch/merch-3.png" },
     { name: "Mug Immigré Prod", kind: "Merch", price: "14,99 EUR", image: "assets/merch/merch-4.png" },
   ];
-  const clips = [
-    { title: "OUGA x REVIVE V2", tag: "KLIP 01", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1786977116/OUGA_x_REVIVE_V2_CLIP_OFFICIEL__1_npmqux.mp4" },
-    { title: "No Al Marj No Party (Official Lyrics)", tag: "KLIP 02", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1786465204/Immigr%C3%A9_Prod_-_No_Al_Marj_No_Party_Official_Lyric_Video__1_dcbti0.mp4" },
-    { title: "L'armée est en marche", tag: "KLIP 03", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699804/larmee-est-en-marche_ju4a7i.mp4" },
-    { title: "Le médecin Sky James", tag: "KLIP 04", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699194/medecin-sky-james_gnamme.mp4" },
-    { title: "Sup_NoNo Outrun", tag: "KLIP 05", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4" },
-    { title: "Sky James en folie", tag: "KLIP 06", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778700201/skyjamesenfolie_nev0pg.mp4" },
-    { title: "Une bière de pression", tag: "KLIP 07", src: "https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778701016/bieredepression_aepzvx.mp4" },
-  ];
-  const directOnlyClipIds = new Set([
-    "dcbti0",
-    "larmee-est-en-marche_ju4a7i",
-    "skyjamesenfolie_nev0pg",
-    "bieredepression_aepzvx",
-  ]);
   const homeModuleCatalog = [
     { id: "kafpoints", label: "Kafpoints", description: "Solde, défis et boutique", view: "home", icon: "kafpoints", glyph: "K" },
     { id: "music", label: "Titres", description: "Musique", view: "music", icon: "music", glyph: "♫" },
@@ -182,12 +170,6 @@
     try { return new URL(String(value || ""), productionOrigin).href; }
     catch { return ""; }
   }
-  function compatibleVideoUrl(url) { return String(url).replace("/video/upload/", "/video/upload/f_mp4,vc_h264,ac_aac,fl_progressive,q_auto/"); }
-  function videoPosterUrl(url) { const value = String(url || ""); return [...directOnlyClipIds].some((id) => value.includes(id)) ? "" : compatibleVideoUrl(value).replace("f_mp4,vc_h264,ac_aac,fl_progressive,q_auto", "so_0,f_jpg,q_auto").replace(/\.mp4(?:\?.*)?$/i, ".jpg"); }
-  function clipFallbackUrl(url) {
-    const value = String(url || "");
-    return [...directOnlyClipIds].some((id) => value.includes(id)) ? "" : compatibleVideoUrl(value);
-  }
   function soundCloudPlayerUrl(url, autoPlay = true) { return `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&color=%23ff6a3d&auto_play=${autoPlay}&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false`; }
   function showToast(message, tone = "") { const toast = $("#appToast"); if (!toast) return; toast.textContent = message; toast.dataset.tone = tone; toast.hidden = false; clearTimeout(showToast.timer); showToast.timer = setTimeout(() => { toast.hidden = true; }, 3000); }
 
@@ -213,6 +195,7 @@
       openHomeModule(button.dataset.hubHomeModule, button.dataset.hubHomeView, button.dataset.hubHomeTarget);
     }));
     renderHomeCustomizer();
+    renderResumeSession();
     renderDailyKafmusic();
   }
 
@@ -522,7 +505,32 @@
     const age = Date.now() - Date.parse(snapshot?.updatedAt || "");
     if (!snapshot?.trackId || !(Number(snapshot.position) >= 5) || !(Number(snapshot.duration) > Number(snapshot.position) + 8) || !Number.isFinite(age) || age > 14 * 86400_000) return null;
     const track = state.tracks.find((item) => String(item.id) === String(snapshot.trackId));
-    return track ? { ...snapshot, track } : null;
+    if (!track) return null;
+    let context = (Array.isArray(snapshot.contextIds) ? snapshot.contextIds : [])
+      .map((id) => state.tracks.find((item) => String(item.id) === String(id)))
+      .filter(Boolean);
+    if (!context.length) context = [...state.tracks];
+    if (!context.some((item) => String(item.id) === String(track.id))) context.push(track);
+    return { ...snapshot, track, context };
+  }
+
+  function renderResumeSession() {
+    const container = $("#hubResumeSession");
+    if (!container) return;
+    const snapshot = !state.currentTrack && validResumeSnapshot();
+    container.hidden = !snapshot;
+    if (!snapshot) { container.innerHTML = ""; return; }
+    const progress = clamp(Number(snapshot.position) / Number(snapshot.duration), 0, 1);
+    const remaining = Math.max(0, Number(snapshot.duration) - Number(snapshot.position));
+    container.innerHTML = `<article class="hub-session-card" style="--hub-session-accent:${trackAccent(snapshot.track)}"><button class="hub-session-main" type="button" data-hub-resume-session aria-label="Reprendre ${escapeHtml(snapshot.track.title)} à ${formatTime(snapshot.position)}"><span class="hub-session-art"><img src="${escapeHtml(snapshot.track.artwork || fallbackArtwork)}" alt="" /><i aria-hidden="true">▶</i></span><span class="hub-session-copy"><small>REPRENDRE MA SESSION</small><strong>${escapeHtml(snapshot.track.title)}</strong><em>${escapeHtml(snapshot.track.account || "Immigré Production")}</em><span class="hub-session-time">À ${formatTime(snapshot.position)} · encore ${formatTime(remaining)}</span><span class="hub-session-progress" aria-hidden="true"><i style="width:${Math.round(progress * 100)}%"></i></span></span></button><button class="hub-session-forget" type="button" data-hub-forget-session aria-label="Oublier cette session">×</button></article>`;
+    $("[data-hub-resume-session]", container)?.addEventListener("click", resumeSavedTrack);
+    $("[data-hub-forget-session]", container)?.addEventListener("click", () => {
+      state.resumeSnapshot = null;
+      localStorage.removeItem(playbackResumeStorageKey);
+      renderResumeSession();
+      renderMusicDiscovery();
+      showToast("Session d'écoute oubliée.");
+    });
   }
 
   function persistPlaybackSession(force = false) {
@@ -536,16 +544,34 @@
       state.resumeSnapshot = null;
       localStorage.removeItem(playbackResumeStorageKey);
     } else if (position >= 5) {
-      state.resumeSnapshot = { trackId: String(state.currentTrack.id), position, duration, updatedAt: new Date().toISOString() };
+      state.resumeSnapshot = {
+        trackId: String(state.currentTrack.id),
+        position,
+        duration,
+        contextIds: state.contextList.map((track) => String(track.id)).filter(Boolean).slice(0, 100),
+        contextIndex: state.contextIndex,
+        shuffle: state.shuffle,
+        repeat: state.repeat,
+        updatedAt: new Date().toISOString(),
+      };
       localStorage.setItem(playbackResumeStorageKey, JSON.stringify(state.resumeSnapshot));
     }
+    renderResumeSession();
   }
 
   function resumeSavedTrack() {
     const snapshot = validResumeSnapshot();
     if (!snapshot) return showToast("Aucune écoute à reprendre.");
-    const index = state.tracks.findIndex((item) => item.id === snapshot.track.id);
-    playTrack(snapshot.track, state.tracks, index, { open: true, resumeAt: snapshot.position });
+    if (typeof snapshot.shuffle === "boolean") {
+      state.shuffle = snapshot.shuffle;
+      localStorage.setItem("immigre-app-shuffle", state.shuffle);
+    }
+    if (["off", "all", "one"].includes(snapshot.repeat)) {
+      state.repeat = snapshot.repeat;
+      localStorage.setItem("immigre-app-repeat", state.repeat);
+    }
+    const index = snapshot.context.findIndex((item) => String(item.id) === String(snapshot.track.id));
+    playTrack(snapshot.track, snapshot.context, index, { open: true, resumeAt: snapshot.position });
   }
 
   function discoveryTracks(mode) {
@@ -808,21 +834,74 @@
     updateNextUpUi();
   }
 
+  function loadHubYouTubeApi() {
+    if (window.YT?.Player) return Promise.resolve(window.YT);
+    if (hubYouTubeApiReady) return hubYouTubeApiReady;
+    hubYouTubeApiReady = new Promise((resolve, reject) => {
+      const previousReady = window.onYouTubeIframeAPIReady;
+      const timeout = window.setTimeout(() => reject(new Error("YouTube API timeout")), 15000);
+      window.onYouTubeIframeAPIReady = () => {
+        try { previousReady?.(); } catch {}
+        window.clearTimeout(timeout);
+        if (window.YT?.Player) resolve(window.YT);
+        else reject(new Error("YouTube API unavailable"));
+      };
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        script.onerror = () => { window.clearTimeout(timeout); reject(new Error("YouTube API failed to load")); };
+        document.head.append(script);
+      }
+    }).catch((error) => { hubYouTubeApiReady = null; throw error; });
+    return hubYouTubeApiReady;
+  }
+
+  function pauseAllHubKlips(exceptPlayer = null) {
+    hubKlipPlayers.forEach((player) => {
+      if (player === exceptPlayer) return;
+      try { player.pauseVideo?.(); } catch {}
+    });
+  }
+
+  async function setupHubKlipPlayers() {
+    if (!clips.length) return;
+    try {
+      const YT = await loadHubYouTubeApi();
+      $$('[data-hub-klip-player]').forEach((target) => {
+        if (hubKlipPlayers.has(target.dataset.klipId)) return;
+        const card = target.closest(".hub-clip-card");
+        let player;
+        player = new YT.Player(target, {
+          width: "100%",
+          height: "100%",
+          videoId: target.dataset.youtubeId,
+          host: "https://www.youtube-nocookie.com",
+          playerVars: { autoplay: 0, controls: 1, playsinline: 1, rel: 0, fs: 1, hl: "fr", origin: window.location.origin },
+          events: {
+            onReady: () => card?.classList.add("is-ready"),
+            onStateChange: (event) => {
+              if (event.data !== YT.PlayerState.PLAYING) return;
+              pausePlayback();
+              pauseAllHubKlips(player);
+            },
+            onError: () => card?.classList.add("is-error"),
+          },
+        });
+        hubKlipPlayers.set(target.dataset.klipId, player);
+      });
+    } catch (error) {
+      $$(".hub-clip-card").forEach((card) => card.classList.add("is-error"));
+      emitDiagnostic("video", "Chargement des Klips YouTube impossible", { message: error?.message || String(error) });
+    }
+  }
+
   function renderClips() {
-    $("#hubClipGrid").innerHTML = clips.map((clip) => {
-      const fallback = clipFallbackUrl(clip.src);
-      return `<article class="hub-clip-card"><video controls playsinline webkit-playsinline preload="none" poster="${escapeHtml(videoPosterUrl(clip.src))}" src="${escapeHtml(clip.src)}" data-original-src="${escapeHtml(clip.src)}"${fallback ? ` data-fallback-src="${escapeHtml(fallback)}"` : ""}></video><div><small>${clip.tag}</small><h2>${escapeHtml(clip.title)}</h2></div></article>`;
-    }).join("");
-    $$("#hubClipGrid video").forEach((video) => video.addEventListener("error", () => {
-      if (video.dataset.fallbackUsed === "true" || !video.dataset.fallbackSrc || video.src === video.dataset.fallbackSrc) return;
-      video.dataset.fallbackUsed = "true";
-      video.src = video.dataset.fallbackSrc;
-      video.load();
-    }));
-    $$("#hubClipGrid video").forEach((video) => video.addEventListener("play", () => {
-      pausePlayback();
-      $$("#hubClipGrid video").forEach((other) => { if (other !== video) other.pause(); });
-    }));
+    const grid = $("#hubClipGrid");
+    hubKlipPlayers.forEach((player) => { try { player.destroy?.(); } catch {} });
+    hubKlipPlayers.clear();
+    grid.innerHTML = clips.length ? clips.map((clip) => `<article class="hub-clip-card" data-hub-klip-id="${escapeHtml(clip.id)}"><div class="hub-clip-youtube" aria-label="Lecteur YouTube : ${escapeHtml(clip.title)}"><div data-hub-klip-player data-klip-id="${escapeHtml(clip.id)}" data-youtube-id="${escapeHtml(clip.youtubeId)}"></div><span class="hub-clip-loading" aria-hidden="true">IMMIGRÉ KLIP</span></div><div class="hub-clip-copy"><small>${escapeHtml(clip.tag)}</small><h2>${escapeHtml(clip.title)}</h2><a href="https://www.youtube.com/watch?v=${encodeURIComponent(clip.youtubeId)}" target="_blank" rel="noreferrer">Voir sur YouTube</a></div></article>`).join("") : `<p class="hub-clips-empty">Les Klips arrivent bientôt.</p>`;
+    void setupHubKlipPlayers();
   }
 
   function productPrice(product) { return String(product.price || "0,00 EUR"); }
@@ -1223,6 +1302,7 @@
     const direction = options.direction || "next";
     if (state.currentTrack) animateTrackChange(direction);
     state.miniDismissed = false; state.switching = true; state.token += 1; state.currentTrack = track; state.contextList = list.length ? [...list] : [track]; state.contextIndex = index >= 0 ? index : Math.max(0, state.contextList.findIndex((item) => item.id === track.id));
+    renderResumeSession();
     if (state.shuffle && !options.historyNavigation) recordShuffleTrack(track);
     clearWidgetStartTimer(); clearWidgetProgressTimer(); state.widgetStartAttempts = 0; state.widgetResetToken = -1; state.widgetStartedToken = -1;
     state.pendingResumePosition = Math.max(0, Number(options.resumeAt || 0));
@@ -1690,7 +1770,7 @@
     $("#hubMusicViewTitle").textContent = nextSpace === "clips" ? "Klips" : "Musique";
     $("#hubMusicViewKicker").textContent = nextSpace === "clips" ? "Immigré Production" : "Catalogue";
     $("#hubRandomTrack").hidden = nextSpace === "clips";
-    if (nextSpace !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
+    if (nextSpace !== "clips") pauseAllHubKlips();
   }
 
   function setMusicCatalogTab(tab = "tracks") {
@@ -1734,7 +1814,7 @@
   function onViewChange(view) {
     state.activeView = view; document.body.dataset.appScreen = view; document.body.dataset.immigreUniverse = runtimeEnabled("universeThemes") && ["music", "games", "feed", "live", "profile", "passport"].includes(view) ? view : "home"; closeMore(); closeHomeCustomize();
     placeDailyKafmusic(view);
-    if (view !== "music" || state.musicSpace !== "clips") $$("#hubClipGrid video").forEach((video) => video.pause());
+    if (view !== "music" || state.musicSpace !== "clips") pauseAllHubKlips();
     if (view === "music" && !state.communityLoaded) loadCommunityPlaylists();
     if (view === "live") loadRecentActivity();
     if (view === "cart") renderCart();

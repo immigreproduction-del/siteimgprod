@@ -27,7 +27,7 @@
         window.setTimeout(() => document.documentElement.classList.remove("web-home-boot"), 4000);
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=33" />
+    <link rel="stylesheet" href="styles.css?v=34" />
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
     <link rel="stylesheet" href="app-runtime.css?v=1" />
@@ -37,6 +37,7 @@
       <button class="brand nav-button" type="button" data-page="home" aria-label="Accueil Immigré Production">
         <img class="brand-logo" src="assets/logos/immigre-production-logo.png" alt="" />
         <span class="brand-wordmark"><strong>Immigré</strong><small>Production</small></span>
+        <span class="site-v2-badge" aria-label="Version 2">V2</span>
       </button>
       <nav class="main-nav" aria-label="Navigation principale">
         <button class="nav-link active" type="button" data-page="home">Accueil</button>
@@ -771,52 +772,12 @@
           <nav class="clip-deck-nav" aria-label="Navigation entre les Klips">
             <button type="button" id="clipPrevious" aria-label="Klip précédent" title="Klip précédent">↑</button>
             <span class="clip-deck-status">
-              <strong id="clipDeckPosition">1 / 7</strong>
+              <strong id="clipDeckPosition">1 / 6</strong>
               <small id="clipDeckTitle">OUGA x REVIVE V2</small>
             </span>
             <button type="button" id="clipNext" aria-label="Klip suivant" title="Klip suivant">↓</button>
           </nav>
-          <div class="clip-scroll">
-            <article class="clip-slot clip-slot-youtube-native active" data-clip="1" data-clip-title="OUGA x REVIVE V2" data-clip-youtube-id="W5Q9toPL_-4">
-              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : OUGA x REVIVE V2">
-                <div class="clip-youtube-target" data-clip-youtube-target></div>
-              </div>
-              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=W5Q9toPL_-4" target="_blank" rel="noreferrer">Voir sur YouTube</a>
-            </article>
-            <article class="clip-slot clip-slot-youtube-native" data-clip="2" data-clip-title="No Al Marj No Party" data-clip-youtube-id="3TWZNspQWkE">
-              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : No Al Marj No Party">
-                <div class="clip-youtube-target" data-clip-youtube-target></div>
-              </div>
-              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=3TWZNspQWkE" target="_blank" rel="noreferrer">Voir sur YouTube</a>
-            </article>
-            <article class="clip-slot clip-slot-youtube-native" data-clip="3" data-clip-title="L'armée est en marche" data-clip-youtube-id="xgcZTZjWse0">
-              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : L'armée est en marche">
-                <div class="clip-youtube-target" data-clip-youtube-target></div>
-              </div>
-              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=xgcZTZjWse0" target="_blank" rel="noreferrer">Voir sur YouTube</a>
-            </article>
-            <article class="clip-slot clip-slot-youtube-native" data-clip="4" data-clip-title="Le médecin Sky James" data-clip-youtube-id="VK3reWB8i5I">
-              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : Le médecin Sky James">
-                <div class="clip-youtube-target" data-clip-youtube-target></div>
-              </div>
-              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=VK3reWB8i5I" target="_blank" rel="noreferrer">Voir sur YouTube</a>
-            </article>
-            <article class="clip-slot clip-slot-light-video" data-clip="5" data-clip-title="Sup_NoNo Outrun">
-              <video class="clip-player" controls playsinline webkit-playsinline loop preload="none" data-clip-src="https://res.cloudinary.com/dsgdvjsxr/video/upload/v1778699195/sup-nono-outrun_aichii.mp4"></video>
-            </article>
-            <article class="clip-slot clip-slot-youtube-native" data-clip="6" data-clip-title="Sky James en folie" data-clip-youtube-id="anj2C_vqH_0">
-              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : Sky James en folie">
-                <div class="clip-youtube-target" data-clip-youtube-target></div>
-              </div>
-              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=anj2C_vqH_0" target="_blank" rel="noreferrer">Voir sur YouTube</a>
-            </article>
-            <article class="clip-slot clip-slot-youtube-native" data-clip="7" data-clip-title="Une bière de pression" data-clip-youtube-id="0mDLuoDOMa4">
-              <div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : Une bière de pression">
-                <div class="clip-youtube-target" data-clip-youtube-target></div>
-              </div>
-              <a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=0mDLuoDOMa4" target="_blank" rel="noreferrer">Voir sur YouTube</a>
-            </article>
-          </div>
+          <div class="clip-scroll" id="clipScroll"></div>
         </div>
       </section>
 
@@ -1647,7 +1608,8 @@
     <script src="assets/passport/qrcode-browser.js?v=1"></script>
     <script src="passport-client.js?v=6"></script>
     <script src="/music-library.js?v=1"></script>
-    <script src="script.js?v=42"></script>
+    <script src="/klip-library.js?v=1"></script>
+    <script src="script.js?v=43"></script>
     <script src="site-app-features.js?v=5"></script>
     <script src="passport-calibration-admin.js?v=2"></script>
     <script src="kafpoints-client.js?v=8"></script>

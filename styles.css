@@ -14949,3 +14949,31 @@ body[data-page="clips"] .clip-surface-tabs {
   .web-game-banner-grid > a.is-featured { grid-column: auto; }
   .web-game-banner-grid > a.is-featured img { aspect-ratio: 3/1; }
 }
+
+/* Signature de version partagée avec Immigré App. */
+.site-v2-badge {
+  position: relative;
+  display: inline-grid;
+  min-width: 30px;
+  height: 20px;
+  flex: 0 0 auto;
+  padding: 0 7px;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid rgba(255,215,102,.42);
+  border-radius: 99px;
+  background: linear-gradient(120deg,rgba(255,106,61,.23),rgba(255,215,102,.14));
+  color: #ffd766;
+  font-size: .56rem;
+  font-weight: 950;
+  letter-spacing: .08em;
+  line-height: 1;
+  box-shadow: 0 0 18px rgba(255,106,61,.14);
+}
+.site-v2-badge::after { content: ""; position: absolute; top: -40%; left: -80%; width: 38%; height: 180%; background: rgba(255,255,255,.48); filter: blur(3px); transform: rotate(18deg); animation: site-v2-badge-shine 5.5s ease-in-out infinite; }
+@keyframes site-v2-badge-shine { 0%,70% { left: -80%; opacity: 0; } 76% { opacity: .7; } 88%,100% { left: 150%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .site-v2-badge::after { animation: none; } }
+
+@media (max-width: 680px) {
+  .brand .site-v2-badge { display: inline-grid; min-width: 27px; padding-inline: 5px; }
+}

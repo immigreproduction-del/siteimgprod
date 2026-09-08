@@ -466,10 +466,17 @@ body.hub-calendar-prompt-open { overflow: hidden; }
 
 .hub-clips { display: grid; gap: 12px; padding: 0 12px; }
 .hub-clip-card { overflow: hidden; border: 1px solid var(--app-line); border-radius: 12px; background: #08090b; }
-.hub-clip-card video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; object-fit: contain; }
-.hub-clip-card div { padding: 12px; }
+.hub-clip-youtube { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; padding: 0 !important; background: radial-gradient(circle at 50% 45%,rgba(255,106,61,.17),transparent 44%),#000; }
+.hub-clip-youtube > div,.hub-clip-youtube iframe { position: relative; z-index: 2; display: block; width: 100%; height: 100%; padding: 0; border: 0; }
+.hub-clip-loading { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.48); font-size: .62rem; font-weight: 950; letter-spacing: .18em; }
+.hub-clip-copy { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 3px 12px; padding: 12px; }
 .hub-clip-card small { color: var(--app-orange); font-size: .62rem; font-weight: 900; }
-.hub-clip-card h2 { margin: 5px 0 0; font-size: .95rem; }
+.hub-clip-card h2 { grid-column: 1; margin: 2px 0 0; font-size: .95rem; }
+.hub-clip-card a { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding: 7px 9px; border: 1px solid rgba(255,106,61,.32); border-radius: 8px; color: var(--app-orange); font-size: .58rem; font-weight: 850; text-decoration: none; }
+.hub-clip-card.is-ready .hub-clip-loading { display: none; }
+.hub-clip-card.is-error .hub-clip-loading { z-index: 3; display: grid; padding: 20px; color: #fff; font-size: 0; text-align: center; }
+.hub-clip-card.is-error .hub-clip-loading::after { content: "Ouvre la vidéo sur YouTube"; font-size: .62rem; }
+.hub-clips-empty { margin: 12px 0; color: var(--app-muted); overflow-wrap: break-word; }
 
 .hub-store-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 0 12px; }
 .hub-store-card { overflow: hidden; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); }
@@ -1244,3 +1251,22 @@ html.app-reduced-motion .hub-kommu-hero-shine,html.app-reduced-motion .hub-live-
   .hub-queue-order button { width: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .hub-favorite-button.is-favorite { animation: none; } }
+
+/* Reprise de session V2 : le contexte d'écoute survit à une fermeture de l'app. */
+.hub-resume-session { margin: 14px 12px 2px; }
+.hub-resume-session[hidden] { display: none; }
+.hub-session-card { position: relative; overflow: hidden; border: 1px solid color-mix(in srgb,var(--hub-session-accent) 44%,var(--app-line)); border-radius: 13px; background: linear-gradient(112deg,color-mix(in srgb,var(--hub-session-accent) 14%,#111216),#111216 58%); box-shadow: 0 14px 32px rgba(0,0,0,.2); }
+.hub-session-card::after { content: ""; position: absolute; z-index: 0; right: -45px; bottom: -70px; width: 150px; height: 150px; border-radius: 50%; background: var(--hub-session-accent); opacity: .09; filter: blur(12px); pointer-events: none; }
+.hub-session-main { position: relative; z-index: 1; display: grid; grid-template-columns: 72px minmax(0,1fr); align-items: center; gap: 12px; width: 100%; min-height: 94px; padding: 10px 44px 10px 10px; border: 0; background: transparent; color: var(--app-text); text-align: left; }
+.hub-session-art { position: relative; display: block; width: 72px; height: 72px; }
+.hub-session-art img { width: 100%; height: 100%; border-radius: 9px; object-fit: cover; }
+.hub-session-art i { position: absolute; right: 5px; bottom: 5px; display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; background: var(--hub-session-accent); color: #09090b; font-size: .65rem; font-style: normal; box-shadow: 0 5px 14px rgba(0,0,0,.35); }
+.hub-session-copy { display: grid; min-width: 0; gap: 2px; }
+.hub-session-copy small { color: var(--hub-session-accent); font-size: .53rem; font-weight: 950; letter-spacing: .12em; }
+.hub-session-copy strong,.hub-session-copy em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-session-copy strong { font-size: .88rem; }
+.hub-session-copy em,.hub-session-time { color: var(--app-muted); font-size: .58rem; font-style: normal; }
+.hub-session-time { margin-top: 4px; }
+.hub-session-progress { height: 3px; margin-top: 5px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.1); }
+.hub-session-progress i { display: block; height: 100%; border-radius: inherit; background: var(--hub-session-accent); box-shadow: 0 0 10px color-mix(in srgb,var(--hub-session-accent) 66%,transparent); }
+.hub-session-forget { position: absolute; z-index: 2; top: 7px; right: 7px; display: grid; width: 30px; height: 30px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: rgba(255,255,255,.055); color: var(--app-muted); font-size: 1rem; }

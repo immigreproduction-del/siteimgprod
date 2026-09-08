@@ -418,6 +418,11 @@ const obsRadioAudio = document.querySelector("#obsRadioAudio");
 const productGrid = document.querySelector("#productGrid");
 const cartCount = document.querySelector("#cartCount");
 const emptyCart = document.querySelector("#emptyCart");
+const clipScroll = document.querySelector("#clipScroll");
+const sharedKlips = window.ImmigreKlips?.all?.() || [];
+if (clipScroll) {
+  clipScroll.innerHTML = sharedKlips.map((klip, index) => `<article class="clip-slot clip-slot-youtube-native${index === 0 ? " active" : ""}" data-clip="${index + 1}" data-clip-title="${escapeHtml(klip.title)}" data-clip-youtube-id="${escapeHtml(klip.youtubeId)}"><div class="clip-player clip-youtube-shell" aria-label="Lecteur YouTube : ${escapeHtml(klip.title)}"><div class="clip-youtube-target" data-clip-youtube-target></div></div><a class="clip-youtube-fallback" href="https://www.youtube.com/watch?v=${encodeURIComponent(klip.youtubeId)}" target="_blank" rel="noreferrer">Voir sur YouTube</a></article>`).join("");
+}
 const clipSlots = document.querySelectorAll(".clip-slot");
 const clipSlotList = [...clipSlots];
 const clipPrevious = document.querySelector("#clipPrevious");
