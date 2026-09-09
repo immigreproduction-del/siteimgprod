@@ -27,10 +27,10 @@
         window.setTimeout(() => document.documentElement.classList.remove("web-home-boot"), 4000);
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=34" />
+    <link rel="stylesheet" href="styles.css?v=35" />
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
-    <link rel="stylesheet" href="app-runtime.css?v=2" />
+    <link rel="stylesheet" href="app-runtime.css?v=3" />
   </head>
   <body>
     <header class="site-header site-header-centered">
@@ -1135,6 +1135,16 @@
                   </div>
                   <label><span id="adminOperationValueLabel">Parties supplémentaires</span><input id="adminOperationValue" type="number" min="1" max="20" step="1" value="3" required /></label>
                   <div class="admin-control-form-row"><label>Début<input id="adminOperationStart" type="datetime-local" required /></label><label>Fin<input id="adminOperationEnd" type="datetime-local" required /></label></div>
+                  <div class="admin-announcement-embed">
+                    <label class="admin-control-check"><input id="adminOperationPopupEnabled" type="checkbox" /><span><strong>Ajouter une annonce in-app</strong><small>Elle suivra automatiquement les dates de l’opération.</small></span></label>
+                    <div class="admin-announcement-embed-fields" id="adminOperationPopupFields" hidden>
+                      <label>Texte de la pop-up<textarea id="adminOperationPopupMessage" maxlength="360" rows="3" placeholder="Explique ce qui change et pourquoi il faut en profiter."></textarea></label>
+                      <label>Image (facultatif)<input id="adminOperationPopupImage" maxlength="500" placeholder="/assets/... ou URL Cloudinary" /></label>
+                      <div class="admin-control-form-row"><label>Texte du bouton<input id="adminOperationPopupCta" maxlength="40" value="J’en profite" /></label><label>Destination<select id="adminOperationPopupUrl"><option value="/social-app/">Accueil de l’app</option><option value="/social-app/?view=music">Musique</option><option value="/social-app/?view=games">Jeux</option><option value="/social-app/?view=kafmillion">Kafmillion</option><option value="/social-app/?view=feed">Kommu</option><option value="/social-app/?view=missions">Missions</option><option value="/social-app/?view=calendar">Kalendar</option></select></label></div>
+                      <div class="admin-control-form-row"><label>Format<select id="adminOperationPopupDisplay"><option value="modal">Pop-up immersive</option><option value="banner">Bandeau discret</option></select></label><label>Fréquence<select id="adminOperationPopupFrequency"><option value="once">Une seule fois</option><option value="daily">Une fois par jour</option><option value="session">À chaque session</option></select></label></div>
+                      <button class="button secondary admin-announcement-preview-button" id="adminOperationPopupPreview" type="button">Prévisualiser l’annonce</button>
+                    </div>
+                  </div>
                   <button class="button primary" type="submit">Programmer l’opération</button>
                   <p class="admin-control-status" id="adminOperationStatus" role="status"></p>
                 </form>
@@ -1187,14 +1197,25 @@
             </section>
 
             <section class="admin-control-view" data-admin-control-panel="notifications" hidden>
-              <form class="admin-control-block admin-control-form admin-control-notification-form" id="adminNotificationForm">
-                <header><div><p class="eyebrow">Diffusion</p><h3>Notifier toute la kommu</h3><p id="adminNotificationDelivery">Vérification des canaux...</p></div></header>
-                <label>Titre<input id="adminNotificationTitle" maxlength="80" placeholder="Immigré App" required /></label>
-                <label>Message<textarea id="adminNotificationMessage" maxlength="240" rows="4" required></textarea></label>
-                <label>Destination dans l’app<input id="adminNotificationUrl" maxlength="300" value="/social-app/" /></label>
-                <button class="button primary" type="submit">Envoyer la notification</button>
-                <p class="admin-control-status" id="adminNotificationStatus" role="status"></p>
-              </form>
+              <div class="admin-control-grid admin-announcement-grid">
+                <form class="admin-control-block admin-control-form admin-control-notification-form" id="adminNotificationForm">
+                  <header><div><p class="eyebrow">Centre d’annonces</p><h3>Créer une annonce in-app</h3><p>Visible sur le site, Android et iOS. Le push reste facultatif.</p><p id="adminNotificationDelivery">Vérification des canaux...</p></div></header>
+                  <label>Titre<input id="adminNotificationTitle" maxlength="80" placeholder="Ex. Week-end Kafpoints x2" required /></label>
+                  <label>Message<textarea id="adminNotificationMessage" maxlength="360" rows="5" placeholder="Une information courte, claire et utile pour la Kommu." required></textarea></label>
+                  <label>Image de célébration (facultatif)<input id="adminNotificationImage" maxlength="500" placeholder="/assets/... ou URL Cloudinary" /></label>
+                  <div class="admin-control-form-row"><label>Texte du bouton<input id="adminNotificationCta" maxlength="40" value="Découvrir" /></label><label>Destination<select id="adminNotificationUrl"><option value="/social-app/">Accueil de l’app</option><option value="/social-app/?view=music">Musique</option><option value="/social-app/?view=games">Jeux</option><option value="/social-app/?view=kafmillion">Kafmillion</option><option value="/social-app/?view=feed">Kommu</option><option value="/social-app/?view=missions">Missions</option><option value="/social-app/?view=calendar">Kalendar</option><option value="/music">Musique sur le site</option></select></label></div>
+                  <div class="admin-control-form-row"><label>Audience<select id="adminNotificationAudience"><option value="all">Toute la Kommu</option><option value="members">Membres connectés</option><option value="guests">Visiteurs non connectés</option></select></label><label>Format<select id="adminNotificationDisplay"><option value="modal">Pop-up immersive</option><option value="banner">Bandeau discret</option></select></label></div>
+                  <div class="admin-control-form-row"><label>Priorité<select id="adminNotificationPriority"><option value="normal">Normale</option><option value="important">Importante</option><option value="critical">Urgente</option></select></label><label>Fréquence<select id="adminNotificationFrequency"><option value="once">Une seule fois</option><option value="daily">Une fois par jour</option><option value="session">À chaque session</option></select></label></div>
+                  <div class="admin-control-form-row"><label>Début<input id="adminNotificationStart" type="datetime-local" required /></label><label>Fin<input id="adminNotificationEnd" type="datetime-local" required /></label></div>
+                  <label class="admin-control-check"><input id="adminNotificationSendPush" type="checkbox" /><span><strong>Envoyer aussi une notification push maintenant</strong><small>L’annonce in-app sera programmée, le push partira immédiatement.</small></span></label>
+                  <div class="admin-announcement-form-actions"><button class="button secondary" id="adminNotificationPreview" type="button">Prévisualiser</button><button class="button primary" type="submit">Programmer l’annonce</button></div>
+                  <p class="admin-control-status" id="adminNotificationStatus" role="status"></p>
+                </form>
+                <section class="admin-control-block admin-announcement-history-block">
+                  <header><div><p class="eyebrow">Diffusion</p><h3>Annonces récentes</h3><p>Pause, réactivation et annulation restent possibles à tout moment.</p></div></header>
+                  <div class="admin-control-operation-list admin-announcement-list" id="adminAnnouncementList"></div>
+                </section>
+              </div>
             </section>
 
             <section class="admin-control-view" data-admin-control-panel="tools" hidden>
@@ -1603,13 +1624,13 @@
     </footer>
 
     <script src="https://w.soundcloud.com/player/api.js"></script>
-    <script src="/app-runtime.js?v=2" defer></script>
+    <script src="/app-runtime.js?v=3" defer></script>
     <script src="lib/shuffle-cycle.js?v=1"></script>
     <script src="assets/passport/qrcode-browser.js?v=1"></script>
     <script src="passport-client.js?v=6"></script>
     <script src="/music-library.js?v=1"></script>
     <script src="/klip-library.js?v=1"></script>
-    <script src="script.js?v=43"></script>
+    <script src="script.js?v=44"></script>
     <script src="site-app-features.js?v=5"></script>
     <script src="passport-calibration-admin.js?v=2"></script>
     <script src="kafpoints-client.js?v=8"></script>

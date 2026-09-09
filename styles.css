@@ -10038,7 +10038,106 @@ html.is-ios .global-player-queue {
 }
 
 .admin-control-notification-form {
-  max-width: 760px;
+  min-width: 0;
+}
+
+.admin-announcement-grid {
+  grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
+  align-items: start;
+}
+
+.admin-announcement-embed {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, #087b83 26%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, #5ee1e6 7%, var(--panel-strong));
+}
+
+.admin-control-form label.admin-control-check {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  text-transform: none;
+}
+
+.admin-control-form label.admin-control-check input {
+  flex: 0 0 auto;
+  width: 19px;
+  min-height: 19px;
+  height: 19px;
+  padding: 0;
+  accent-color: #087b83;
+}
+
+.admin-control-check span,
+.admin-control-check strong,
+.admin-control-check small {
+  display: block;
+}
+
+.admin-control-check strong {
+  font-size: 0.78rem;
+}
+
+.admin-control-check small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.admin-announcement-embed-fields {
+  display: grid;
+  gap: 12px;
+  padding: 0 13px 13px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-announcement-embed-fields[hidden] {
+  display: none;
+}
+
+.admin-announcement-embed-fields > label:first-child {
+  margin-top: 13px;
+}
+
+.admin-announcement-preview-button {
+  justify-self: start;
+}
+
+.admin-announcement-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.admin-announcement-form-actions .button {
+  flex: 1 1 190px;
+}
+
+.admin-announcement-history-block {
+  position: sticky;
+  top: 18px;
+}
+
+.admin-announcement-list .admin-control-operation p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+@media (max-width: 900px) {
+  .admin-announcement-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-announcement-history-block {
+    position: static;
+  }
 }
 
 .admin-mission-selectors {

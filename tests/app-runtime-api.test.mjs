@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { onRequestGet as getConfig } from "../functions/api/app-config.js";
 import { onRequestPost as postEvents } from "../functions/api/client-events.js";
+import { announcementConfig } from "../functions/api/admin-control.js";
 
 class FakeStatement {
   constructor(db, sql) { this.db = db; this.sql = sql; this.values = []; }
   bind(...values) { this.values = values; return this; }
   async run() { this.db.runs.push({ sql: this.sql, values: this.values }); return { success: true }; }
   async first() { return /SELECT count FROM security_rate_limits/.test(this.sql) ? { count: 1 } : null; }
+  async all() { return { results: this.db.operationRows || [] }; }
 }
 
 class FakeDb {
@@ -27,6 +29,56 @@ assert.equal(config.flags.ambientHome, true);
 assert.equal(config.flags.smartPreload, false);
 assert.equal(config.flags.offlineActions, true);
 assert.equal(config.flags.performanceHealth, true);
+assert.deepEqual(config.announcements, []);
+
+const safeAnnouncement = announcementConfig({
+  title: "  Kafpoints   x2  ",
+  message: "  Toute la Kommu en profite !  ",
+  imageUrl: "https://res.cloudinary.com/demo/image/upload/celebration.jpg",
+  ctaLabel: "J’en profite",
+  url: "/social-app/?view=games",
+  audience: "members",
+  display: "banner",
+  priority: "important",
+  frequency: "daily",
+});
+assert.equal(safeAnnouncement.title, "Kafpoints x2");
+assert.equal(safeAnnouncement.url, "/social-app/?view=games");
+assert.equal(safeAnnouncement.audience, "members");
+assert.equal(safeAnnouncement.display, "banner");
+assert.equal(safeAnnouncement.frequency, "daily");
+assert.match(safeAnnouncement.imageUrl, /^https:\/\/res\.cloudinary\.com\//);
+
+const rejectedAnnouncement = announcementConfig({
+  title: "Test",
+  message: "Message de test",
+  imageUrl: "https://tracker.example/image.png",
+  url: "javascript:alert(1)",
+  audience: "admins",
+});
+assert.equal(rejectedAnnouncement.imageUrl, "");
+assert.equal(rejectedAnnouncement.url, "/social-app/");
+assert.equal(rejectedAnnouncement.audience, "all");
+
+const announcementDb = new FakeDb();
+announcementDb.operationRows = [{
+  id: "announcement-1",
+  type: "announcement",
+  title: "Semaine de la Kommu",
+  audience: "members",
+  starts_at: "2026-09-10T00:00:00.000Z",
+  ends_at: "2026-09-17T00:00:00.000Z",
+  updated_at: "2026-09-10T00:00:00.000Z",
+  config_json: JSON.stringify({ message: "Une annonce visible dans toute l’application.", url: "/social-app/?view=feed", imageUrl: "https://tracker.example/bad.png", frequency: "session", priority: "important" }),
+}];
+const announcementResponse = await getConfig({ env: { IMMIGRE_DB: announcementDb } });
+const announcementRuntime = await announcementResponse.json();
+assert.equal(announcementRuntime.announcements.length, 1);
+assert.equal(announcementRuntime.announcements[0].id, "announcement-1");
+assert.equal(announcementRuntime.announcements[0].audience, "members");
+assert.equal(announcementRuntime.announcements[0].url, "/social-app/?view=feed");
+assert.equal(announcementRuntime.announcements[0].imageUrl, "");
+assert.equal(announcementRuntime.announcements[0].frequency, "session");
 
 const crossSite = await postEvents({
   request: new Request("https://immigreprod.pages.dev/api/client-events", { method: "POST", headers: { Origin: "https://example.com", "Content-Type": "application/json" }, body: "{}" }),

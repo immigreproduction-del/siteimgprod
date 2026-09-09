@@ -18,6 +18,59 @@ function cleanText(value, max = 120) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, max);
 }
 
+function cleanAnnouncementText(value, max = 360) {
+  return String(value || "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.trim().replace(/[ \t]+/g, " "))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, max);
+}
+
+function internalDestination(value, fallback = "/social-app/") {
+  const raw = cleanText(value || fallback, 300);
+  return /^\/(?!\/)[^\s]*$/.test(raw) ? raw : fallback;
+}
+
+function announcementImage(value) {
+  const raw = cleanText(value, 500);
+  if (!raw) return "";
+  if (/^\/(?!\/)[^\s]*$/.test(raw)) return raw;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" && url.hostname === "res.cloudinary.com" ? url.href.slice(0, 500) : "";
+  } catch {
+    return "";
+  }
+}
+
+export function announcementConfig(body, { fallbackTitle = "Immigré App", fallbackUrl = "/social-app/" } = {}) {
+  const title = cleanText(body.popupTitle || body.title || fallbackTitle, 80);
+  const message = cleanAnnouncementText(body.popupMessage || body.message, 360);
+  const ctaLabel = cleanText(body.popupCtaLabel || body.ctaLabel || "Découvrir", 40);
+  const requestedAudience = body.popupAudience || body.audience;
+  const requestedDisplay = body.popupDisplay || body.display;
+  const requestedPriority = body.popupPriority || body.priority;
+  const requestedFrequency = body.popupFrequency || body.frequency;
+  const audience = new Set(["all", "members", "guests"]).has(requestedAudience) ? requestedAudience : "all";
+  const display = new Set(["modal", "banner"]).has(requestedDisplay) ? requestedDisplay : "modal";
+  const priority = new Set(["normal", "important", "critical"]).has(requestedPriority) ? requestedPriority : "normal";
+  const frequency = new Set(["once", "daily", "session"]).has(requestedFrequency) ? requestedFrequency : "once";
+  return {
+    title,
+    message,
+    ctaLabel,
+    url: internalDestination(body.popupUrl || body.url, fallbackUrl),
+    imageUrl: announcementImage(body.popupImageUrl || body.imageUrl),
+    audience,
+    display,
+    priority,
+    frequency,
+  };
+}
+
 function usernameKey(value) {
   return cleanText(value, 24).toLocaleLowerCase("fr-FR");
 }
@@ -304,6 +357,11 @@ export async function onRequestPost({ request, env }) {
       try { config = seasonConfig(body); }
       catch (error) { return json({ error: error.message }, 400); }
     }
+    if (body.popupEnabled === true) {
+      const popup = announcementConfig(body, { fallbackTitle: title, fallbackUrl: "/social-app/" });
+      if (popup.message.length < 8) return json({ error: "Ajoute un texte de pop-up d’au moins 8 caractères." }, 400);
+      config.announcement = popup;
+    }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     await db.prepare(`INSERT INTO community_admin_operations
@@ -380,33 +438,42 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true, dashboard: await dashboard(db, env, member.username) });
   }
 
-  if (action === "broadcast-notification") {
-    const title = cleanText(body.title, 80);
-    const message = cleanText(body.message, 240);
-    const rawUrl = cleanText(body.url || "/social-app/", 300);
-    const url = /^\/(?!\/)/.test(rawUrl) ? rawUrl : "/social-app/";
-    if (title.length < 3 || message.length < 8) return json({ error: "Titre ou message trop court." }, 400);
-    const users = await safeAll(db, "SELECT id FROM community_users ORDER BY created_at DESC LIMIT 1000");
+  if (action === "broadcast-notification" || action === "create-announcement") {
+    const announcement = announcementConfig(body);
+    if (announcement.title.length < 3 || announcement.message.length < 8) return json({ error: "Titre ou message trop court." }, 400);
+    const inApp = action === "broadcast-notification" || body.inApp !== false;
+    const sendPush = action === "broadcast-notification" || body.sendPush === true;
+    if (!inApp && !sendPush) return json({ error: "Choisis au moins un canal de diffusion." }, 400);
+    const startsAt = new Date(body.startsAt || Date.now());
+    const endsAt = new Date(body.endsAt || Date.now() + 86400000);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) return json({ error: "La période de l’annonce est invalide." }, 400);
+    if (endsAt.getTime() - startsAt.getTime() > 31 * 86400000) return json({ error: "Une annonce est limitée à 31 jours." }, 400);
+    if (sendPush && announcement.audience === "guests") return json({ error: "Le push est réservé aux membres enregistrés. Choisis une audience membre ou désactive le push." }, 400);
+    const users = sendPush ? await safeAll(db, "SELECT id FROM community_users ORDER BY created_at DESC LIMIT 1000") : [];
     let delivered = 0;
-    for (let index = 0; index < users.length; index += 12) {
-      const batch = users.slice(index, index + 12);
-      const results = await Promise.all(batch.map((member) => sendPushToUser(db, env, member.id, {
-        title,
-        body: message,
-        url,
-        tag: `admin-${Date.now()}`,
-      }).catch(() => 0)));
-      delivered += results.reduce((total, count) => total + Number(count || 0), 0);
+    if (sendPush) {
+      for (let index = 0; index < users.length; index += 12) {
+        const batch = users.slice(index, index + 12);
+        const results = await Promise.all(batch.map((member) => sendPushToUser(db, env, member.id, {
+          title: announcement.title,
+          body: announcement.message,
+          url: announcement.url,
+          tag: `admin-${Date.now()}`,
+        }).catch(() => 0)));
+        delivered += results.reduce((total, count) => total + Number(count || 0), 0);
+      }
     }
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    await db.prepare(`INSERT INTO community_admin_operations
-      (id, type, title, status, audience, starts_at, ends_at, config_json, created_by, created_at, updated_at)
-      VALUES (?, 'announcement', ?, 'active', 'all', ?, ?, ?, ?, ?, ?)`).bind(
-      id, title, now, new Date(Date.now() + 86400000).toISOString(), JSON.stringify({ message, url, delivered }), actor, now, now
-    ).run();
-    await audit(db, actor, "notification-broadcast", "announcement", id, { title, message, url, delivered, recipients: users.length });
-    return json({ ok: true, delivered, recipients: users.length, dashboard: await dashboard(db, env) });
+    if (inApp) {
+      await db.prepare(`INSERT INTO community_admin_operations
+        (id, type, title, status, audience, starts_at, ends_at, config_json, created_by, created_at, updated_at)
+        VALUES (?, 'announcement', ?, 'active', ?, ?, ?, ?, ?, ?, ?)`).bind(
+        id, announcement.title, announcement.audience, startsAt.toISOString(), endsAt.toISOString(), JSON.stringify({ ...announcement, delivered, sendPush }), actor, now, now
+      ).run();
+    }
+    await audit(db, actor, sendPush ? "notification-broadcast" : "announcement-created", "announcement", id, { ...announcement, inApp, sendPush, delivered, recipients: users.length, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() });
+    return json({ ok: true, id, inApp, sendPush, delivered, recipients: users.length, dashboard: await dashboard(db, env) });
   }
 
   return json({ error: "Action admin inconnue." }, 400);

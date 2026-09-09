@@ -506,6 +506,15 @@ const adminOperationValueLabel = document.querySelector("#adminOperationValueLab
 const adminOperationStart = document.querySelector("#adminOperationStart");
 const adminOperationEnd = document.querySelector("#adminOperationEnd");
 const adminOperationStatus = document.querySelector("#adminOperationStatus");
+const adminOperationPopupEnabled = document.querySelector("#adminOperationPopupEnabled");
+const adminOperationPopupFields = document.querySelector("#adminOperationPopupFields");
+const adminOperationPopupMessage = document.querySelector("#adminOperationPopupMessage");
+const adminOperationPopupImage = document.querySelector("#adminOperationPopupImage");
+const adminOperationPopupCta = document.querySelector("#adminOperationPopupCta");
+const adminOperationPopupUrl = document.querySelector("#adminOperationPopupUrl");
+const adminOperationPopupDisplay = document.querySelector("#adminOperationPopupDisplay");
+const adminOperationPopupFrequency = document.querySelector("#adminOperationPopupFrequency");
+const adminOperationPopupPreview = document.querySelector("#adminOperationPopupPreview");
 const adminGameControlForm = document.querySelector("#adminGameControlForm");
 const adminKafmillionDailyLimit = document.querySelector("#adminKafmillionDailyLimit");
 const adminGameControlStatus = document.querySelector("#adminGameControlStatus");
@@ -525,7 +534,18 @@ const adminKafpointsAdjustStatus = document.querySelector("#adminKafpointsAdjust
 const adminNotificationForm = document.querySelector("#adminNotificationForm");
 const adminNotificationTitle = document.querySelector("#adminNotificationTitle");
 const adminNotificationMessage = document.querySelector("#adminNotificationMessage");
+const adminNotificationImage = document.querySelector("#adminNotificationImage");
+const adminNotificationCta = document.querySelector("#adminNotificationCta");
 const adminNotificationUrl = document.querySelector("#adminNotificationUrl");
+const adminNotificationAudience = document.querySelector("#adminNotificationAudience");
+const adminNotificationDisplay = document.querySelector("#adminNotificationDisplay");
+const adminNotificationPriority = document.querySelector("#adminNotificationPriority");
+const adminNotificationFrequency = document.querySelector("#adminNotificationFrequency");
+const adminNotificationStart = document.querySelector("#adminNotificationStart");
+const adminNotificationEnd = document.querySelector("#adminNotificationEnd");
+const adminNotificationSendPush = document.querySelector("#adminNotificationSendPush");
+const adminNotificationPreview = document.querySelector("#adminNotificationPreview");
+const adminAnnouncementList = document.querySelector("#adminAnnouncementList");
 const adminNotificationDelivery = document.querySelector("#adminNotificationDelivery");
 const adminNotificationStatus = document.querySelector("#adminNotificationStatus");
 const publicScoreboardList = document.querySelector("#publicScoreboardList");
@@ -642,6 +662,7 @@ let adminHealthData = null;
 let adminHealthLoadedAt = 0;
 let listeningHistory = [];
 let listeningEvents = [];
+const verifiedListenSessions = new Map();
 let globalPlayerDurationSeconds = 0;
 const globalShuffleCycleStorageKey = "immigre-site-shuffle-cycle-v1";
 const randomCardCycleStorageKey = "immigre-site-random-card-cycle-v1";
@@ -1109,12 +1130,57 @@ function recordTrackListen(track) {
   if (!previousEvent || previousEvent.id !== track.id || now - previousEvent.at > 25000) {
     listeningEvents = [{ id: track.id, at: now }, ...listeningEvents].slice(0, 250);
     localStorage.setItem(listeningEventsStorageKey(), JSON.stringify(listeningEvents));
-    if (communityUser) {
-      void communityApi({ action: "record-listen", trackId: track.id, listenedAt: new Date(now).toISOString(), progressRatio: 0.5, source: "web-site" }).catch(() => {});
-    }
   }
   renderAccountRecentTracks();
   renderWrapped();
+}
+
+function resetVerifiedListenSession(scope) {
+  verifiedListenSessions.delete(scope);
+}
+
+async function startVerifiedListenSession(scope, track, source = "web-site") {
+  if (!communityUser || !track?.id || verifiedListenSessions.get(scope)?.trackId === track.id) return verifiedListenSessions.get(scope) || null;
+  const pending = verifiedListenSessions.get(scope);
+  if (pending?.starting) return pending.starting;
+  const starting = communityApi({ action: "listen-start", trackId: track.id, source }).then((data) => {
+    if (!data?.sessionId) return null;
+    const session = { id: data.sessionId, trackId: track.id, lastSentAt: 0, sending: false, invalidated: false, eligible: false };
+    verifiedListenSessions.set(scope, session);
+    return session;
+  }).catch(() => null);
+  verifiedListenSessions.set(scope, { trackId: track.id, starting });
+  const session = await starting;
+  if (!session && verifiedListenSessions.get(scope)?.starting === starting) verifiedListenSessions.delete(scope);
+  return session;
+}
+
+async function syncVerifiedListenSession(scope, track, position, duration, { force = false, source = "web-site", onEligible } = {}) {
+  if (!communityUser || !track?.id || !(Number(duration) > 0) || Number(position) < 0) return;
+  let session = verifiedListenSessions.get(scope);
+  if (!session || session.trackId !== track.id || session.starting) {
+    session = await startVerifiedListenSession(scope, track, source);
+    if (!session) return;
+  }
+  if (session.invalidated || session.sending || (!force && Date.now() - Number(session.lastSentAt || 0) < 9000)) return;
+  session.sending = true;
+  try {
+    const data = await communityApi({ action: "listen-progress", sessionId: session.id, position: Number(position), duration: Number(duration) });
+    session.lastSentAt = Date.now();
+    session.invalidated = data?.invalidated === true;
+    session.eligible = data?.eligible === true;
+    if (session.invalidated) return;
+    if (session.eligible && !session.recorded) {
+      session.recorded = true;
+      recordTrackListen(track);
+    }
+    if (Number(data?.kafpointsAwarded || 0) > 0) {
+      window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+    }
+    if (session.eligible && typeof onEligible === "function") await onEligible(session.id);
+  } catch {} finally {
+    session.sending = false;
+  }
 }
 
 function setPage(pageName) {
@@ -1337,6 +1403,7 @@ function renderWebDailyKafmusic() {
     dailyKafmusicTrack = selectWebDailyKafmusic();
     dailyKafmusicClaimed = false;
     dailyKafmusicStarted = false;
+    resetVerifiedListenSession("web-daily-kafmusic");
     webDailyKafmusicAudio?.pause();
     if (webDailyKafmusicAudio) webDailyKafmusicAudio.removeAttribute("src");
   }
@@ -1398,11 +1465,11 @@ async function loadWebDailyKafmusicStatus() {
   renderWebDailyKafmusic();
 }
 
-async function claimWebDailyKafmusic() {
-  if (!dailyKafmusicTrack || dailyKafmusicClaimed) return;
+async function claimWebDailyKafmusic(listenSessionId) {
+  if (!dailyKafmusicTrack || dailyKafmusicClaimed || !listenSessionId) return;
   const status = document.querySelector("#webDailyKafmusicStatus");
   try {
-    const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: dailyKafmusicTrack.id, trackTitle: dailyKafmusicTrack.title, completed: true }) });
+    const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: dailyKafmusicTrack.id, listenSessionId }) });
     if (response.status === 401) {
       if (status) status.textContent = "Konnecte-toi pour valider les Kafpoints.";
       return;
@@ -1974,10 +2041,7 @@ function setGlobalPlayerPlaying(isPlaying) {
 function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDurationSeconds) {
   globalPlayerCurrentPositionSeconds = Math.max(0, Number(position) || 0);
   globalPlayerDurationSeconds = Number(duration) || globalPlayerDurationSeconds;
-  if (activeTrack?.id && globalPlayerDurationSeconds > 0 && Number(position) >= globalPlayerDurationSeconds / 2 && globalPlayerHalfwayTrackId !== activeTrack.id) {
-    globalPlayerHalfwayTrackId = activeTrack.id;
-    recordTrackListen(activeTrack);
-  }
+  if (globalPlayerIsPlaying && activeTrack?.id && globalPlayerDurationSeconds > 0) void syncVerifiedListenSession("site-global-player", activeTrack, position, globalPlayerDurationSeconds);
   if (globalPlayerProgress && globalPlayerDurationSeconds > 0) {
     globalPlayerProgress.value = String(Math.min(100, Math.max(0, (Number(position) / globalPlayerDurationSeconds) * 100)));
   }
@@ -2016,10 +2080,7 @@ function advanceGlobalTrack(widget, requestId = globalPlayerRequestId) {
   globalPlayerLastAdvanceAt = now;
 
   globalPlayerAdvanceRequestId = requestId;
-  if (activeTrack?.id && globalPlayerHalfwayTrackId !== activeTrack.id) {
-    globalPlayerHalfwayTrackId = activeTrack.id;
-    recordTrackListen(activeTrack);
-  }
+  if (activeTrack?.id && globalPlayerDurationSeconds > 0) void syncVerifiedListenSession("site-global-player", activeTrack, globalPlayerDurationSeconds, globalPlayerDurationSeconds, { force: true });
   updateGlobalPlayerProgress(globalPlayerDurationSeconds, globalPlayerDurationSeconds);
   if (globalPlayerRepeatEnabled) {
     globalPlayerStartedRequestId = null;
@@ -2139,6 +2200,7 @@ function showGlobalPlayer(track) {
   }
 
   const sameTrack = activeTrack?.id === track.id;
+  if (!sameTrack) resetVerifiedListenSession("site-global-player");
   activeTrack = track;
   if (globalPlayerShuffleEnabled) markGlobalShuffleTrack(track);
   if (!sameTrack) globalPlayerHalfwayTrackId = "";
@@ -5760,6 +5822,7 @@ function confirmGlobalPlayerPlayback(widget, requestId) {
   globalPlayerStartAttempts = 0;
   updateTrackButtonState(activeButton, true);
   setGlobalPlayerPlaying(true);
+  if (activeTrack) void startVerifiedListenSession("site-global-player", activeTrack);
 }
 
 function requestGlobalPlayerPlayback(widget, request = globalPlayerActiveRequest) {
@@ -6324,9 +6387,10 @@ function adminOperationMeta(operation) {
 }
 
 function adminOperationDescription(operation) {
-  if (operation.type === "kommu_season") return `Saison · objectif : ${Number(operation.config?.goal || 0)} membres · ${operation.config?.description || ""}`;
-  if (operation.type === "kafmillion_bonus") return `+${Number(operation.config?.games || 0)} partie(s) récompensée(s)`;
-  if (operation.type === "kafpoints_multiplier") return `Gains multipliés par ${Number(operation.config?.multiplier || 1).toLocaleString("fr-FR")}`;
+  const popup = operation.config?.announcement ? " · annonce in-app incluse" : "";
+  if (operation.type === "kommu_season") return `Saison · objectif : ${Number(operation.config?.goal || 0)} membres · ${operation.config?.description || ""}${popup}`;
+  if (operation.type === "kafmillion_bonus") return `+${Number(operation.config?.games || 0)} partie(s) récompensée(s)${popup}`;
+  if (operation.type === "kafpoints_multiplier") return `Gains multipliés par ${Number(operation.config?.multiplier || 1).toLocaleString("fr-FR")}${popup}`;
   if (operation.type === "announcement") return operation.config?.message || "Notification générale";
   return operation.type;
 }
@@ -6372,6 +6436,7 @@ function renderAdminAudit(audits = []) {
     "daily-missions-updated": "Missions programmées",
     "kafpoints-adjusted": "Solde KP ajusté",
     "notification-broadcast": "Notification envoyée",
+    "announcement-created": "Annonce in-app créée",
   };
   adminControlAudit.innerHTML = audits.length ? audits.slice(0, 12).map((entry) => {
     const detail = entry.details || {};
@@ -6379,6 +6444,8 @@ function renderAdminAudit(audits = []) {
       ? `${detail.username || "Membre"} · ${Number(detail.points || 0) > 0 ? "+" : ""}${Number(detail.points || 0)} KP`
       : entry.action === "notification-broadcast"
         ? `${Number(detail.delivered || 0)} appareil(s) livré(s)`
+        : entry.action === "announcement-created"
+          ? detail.title || "Annonce programmée"
         : detail.title || entry.targetId || entry.targetType;
     return `<article><i></i><div><strong>${escapeHtml(labels[entry.action] || entry.action)}</strong><span>${escapeHtml(summary)}</span><small>${escapeHtml(entry.actor)} · ${escapeHtml(adminControlDate(entry.createdAt))}</small></div></article>`;
   }).join("") : `<p class="admin-control-empty">Le journal est encore vide.</p>`;
@@ -6503,6 +6570,10 @@ function renderAdminControl(data) {
   if (adminControlKpis) adminControlKpis.innerHTML = kpis.map(([label, value, note]) => `<article><span>${escapeHtml(label)}</span><strong>${Number(value || 0).toLocaleString("fr-FR")}</strong><small>${escapeHtml(note)}</small></article>`).join("");
   if (adminControlActiveOperations) adminControlActiveOperations.innerHTML = renderAdminOperations(data.operations || [], true);
   if (adminControlOperations) adminControlOperations.innerHTML = renderAdminOperations(data.operations || []);
+  if (adminAnnouncementList) {
+    const announcements = (data.operations || []).filter((operation) => operation.type === "announcement");
+    adminAnnouncementList.innerHTML = renderAdminOperations(announcements);
+  }
   renderAdminAudit(data.audits || []);
   renderAdminMembers(data.members || []);
   renderAdminMissionControl(data);
@@ -6545,6 +6616,50 @@ function setAdminOperationDefaults() {
   if (adminOperationEnd) adminOperationEnd.value = adminLocalDateTime(end);
 }
 
+function setAdminAnnouncementDefaults() {
+  const start = new Date();
+  start.setMinutes(Math.ceil(start.getMinutes() / 15) * 15, 0, 0);
+  const end = new Date(start.getTime() + 7 * 86400000);
+  if (adminNotificationStart) adminNotificationStart.value = adminLocalDateTime(start);
+  if (adminNotificationEnd) adminNotificationEnd.value = adminLocalDateTime(end);
+}
+
+function adminAnnouncementPreview(payload) {
+  if (!window.ImmigreRuntime?.previewAnnouncement) {
+    if (adminNotificationStatus) adminNotificationStatus.textContent = "L’aperçu n’est pas encore disponible. Recharge la page.";
+    return;
+  }
+  window.ImmigreRuntime.previewAnnouncement(payload);
+}
+
+function standaloneAnnouncementPayload() {
+  return {
+    title: adminNotificationTitle?.value.trim() || "Immigré App",
+    message: adminNotificationMessage?.value.trim() || "Ton message apparaîtra ici.",
+    imageUrl: adminNotificationImage?.value.trim() || "",
+    ctaLabel: adminNotificationCta?.value.trim() || "Découvrir",
+    url: adminNotificationUrl?.value || "/social-app/",
+    audience: adminNotificationAudience?.value || "all",
+    display: adminNotificationDisplay?.value || "modal",
+    priority: adminNotificationPriority?.value || "normal",
+    frequency: adminNotificationFrequency?.value || "once",
+  };
+}
+
+function operationAnnouncementPayload() {
+  return {
+    title: adminOperationTitle?.value.trim() || "Nouvelle opération",
+    message: adminOperationPopupMessage?.value.trim() || "Découvre cette nouvelle opération de la Kommu.",
+    imageUrl: adminOperationPopupImage?.value.trim() || "",
+    ctaLabel: adminOperationPopupCta?.value.trim() || "J’en profite",
+    url: adminOperationPopupUrl?.value || "/social-app/",
+    audience: "all",
+    display: adminOperationPopupDisplay?.value || "modal",
+    priority: "important",
+    frequency: adminOperationPopupFrequency?.value || "once",
+  };
+}
+
 function unlockAdmin() {
   adminLogin.hidden = true;
   adminPanel.hidden = false;
@@ -6552,6 +6667,7 @@ function unlockAdmin() {
   loadScoreboard();
   loadAdminCommunityPlaylists();
   setAdminOperationDefaults();
+  setAdminAnnouncementDefaults();
   loadAdminControl().catch(() => {});
   loadAdminHealth().catch(() => {});
 }
@@ -7360,14 +7476,17 @@ webDailyKafmusicAudio?.addEventListener("timeupdate", () => {
   const progress = document.querySelector("#webDailyKafmusicProgress");
   const ratio = webDailyKafmusicAudio.duration > 0 ? webDailyKafmusicAudio.currentTime / webDailyKafmusicAudio.duration : 0;
   if (progress) progress.style.width = `${Math.min(100, Math.max(0, ratio * 100))}%`;
-  if (ratio >= 0.5) void claimWebDailyKafmusic();
+  if (!webDailyKafmusicAudio.paused && dailyKafmusicTrack) {
+    void syncVerifiedListenSession("web-daily-kafmusic", dailyKafmusicTrack, webDailyKafmusicAudio.currentTime, webDailyKafmusicAudio.duration, { source: "web-daily-kafmusic", onEligible: claimWebDailyKafmusic });
+  }
 });
+webDailyKafmusicAudio?.addEventListener("playing", () => { if (dailyKafmusicTrack) void startVerifiedListenSession("web-daily-kafmusic", dailyKafmusicTrack, "web-daily-kafmusic"); });
 webDailyKafmusicAudio?.addEventListener("ended", () => {
   dailyKafmusicStarted = false;
   const status = document.querySelector("#webDailyKafmusicStatus");
   if (dailyKafmusicClaimed) return;
   if (status) status.textContent = "Lecture terminée, validation des 20 Kafpoints...";
-  void claimWebDailyKafmusic();
+  void syncVerifiedListenSession("web-daily-kafmusic", dailyKafmusicTrack, webDailyKafmusicAudio.currentTime, webDailyKafmusicAudio.duration, { force: true, source: "web-daily-kafmusic", onEligible: claimWebDailyKafmusic });
 });
 document.querySelector("#webBlindtestStart")?.addEventListener("click", startWebBlindtest);
 document.querySelector("#webBlindtestOptions")?.addEventListener("click", (event) => {
@@ -7636,6 +7755,21 @@ adminPanel?.addEventListener("click", async (event) => {
 adminControlRefresh?.addEventListener("click", () => { loadAdminControl().catch(() => {}); loadAdminHealth().catch(() => {}); });
 adminHealthRefresh?.addEventListener("click", () => loadAdminHealth().catch(() => {}));
 
+adminOperationPopupEnabled?.addEventListener("change", () => {
+  const enabled = adminOperationPopupEnabled.checked;
+  adminOperationPopupFields.hidden = !enabled;
+  adminOperationPopupMessage.required = enabled;
+  if (enabled) adminOperationPopupMessage.focus();
+});
+
+adminOperationPopupPreview?.addEventListener("click", () => adminAnnouncementPreview(operationAnnouncementPayload()));
+adminNotificationPreview?.addEventListener("click", () => adminAnnouncementPreview(standaloneAnnouncementPayload()));
+adminNotificationAudience?.addEventListener("change", () => {
+  const guests = adminNotificationAudience.value === "guests";
+  if (guests && adminNotificationSendPush) adminNotificationSendPush.checked = false;
+  if (adminNotificationSendPush) adminNotificationSendPush.disabled = guests;
+});
+
 adminOperationType?.addEventListener("change", () => {
   const multiplier = adminOperationType.value === "kafpoints_multiplier";
   const season = adminOperationType.value === "kommu_season";
@@ -7662,9 +7796,22 @@ adminOperationForm?.addEventListener("submit", async (event) => {
       value: Number(adminOperationValue.value),
       startsAt: new Date(adminOperationStart.value).toISOString(),
       endsAt: new Date(adminOperationEnd.value).toISOString(),
+      popupEnabled: Boolean(adminOperationPopupEnabled?.checked),
+      popupMessage: adminOperationPopupMessage?.value || "",
+      popupImageUrl: adminOperationPopupImage?.value || "",
+      popupCtaLabel: adminOperationPopupCta?.value || "J’en profite",
+      popupUrl: adminOperationPopupUrl?.value || "/social-app/",
+      popupAudience: "all",
+      popupDisplay: adminOperationPopupDisplay?.value || "modal",
+      popupPriority: "important",
+      popupFrequency: adminOperationPopupFrequency?.value || "once",
     });
     renderAdminControl(result.dashboard);
     adminOperationTitle.value = "";
+    if (adminOperationPopupEnabled) adminOperationPopupEnabled.checked = false;
+    if (adminOperationPopupFields) adminOperationPopupFields.hidden = true;
+    if (adminOperationPopupMessage) { adminOperationPopupMessage.value = ""; adminOperationPopupMessage.required = false; }
+    if (adminOperationPopupImage) adminOperationPopupImage.value = "";
     setAdminOperationDefaults();
     adminOperationStatus.textContent = "Opération programmée et journalisée.";
   } catch (error) {
@@ -7739,20 +7886,28 @@ adminKafpointsAdjustForm?.addEventListener("submit", async (event) => {
 
 adminNotificationForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!window.confirm("Envoyer cette notification à tous les appareils abonnés ?")) return;
+  const sendPush = Boolean(adminNotificationSendPush?.checked);
+  if (sendPush && !window.confirm("Programmer l’annonce et envoyer aussi le push maintenant ?")) return;
   const submit = adminNotificationForm.querySelector("[type='submit']");
   submit.disabled = true;
-  adminNotificationStatus.textContent = "Diffusion en cours...";
+  adminNotificationStatus.textContent = sendPush ? "Programmation et diffusion en cours..." : "Programmation en cours...";
   try {
-    const result = await adminControlApi("broadcast-notification", {
-      title: adminNotificationTitle.value,
-      message: adminNotificationMessage.value,
-      url: adminNotificationUrl.value,
+    const result = await adminControlApi("create-announcement", {
+      ...standaloneAnnouncementPayload(),
+      inApp: true,
+      sendPush,
+      startsAt: new Date(adminNotificationStart.value).toISOString(),
+      endsAt: new Date(adminNotificationEnd.value).toISOString(),
     });
     renderAdminControl(result.dashboard);
-    adminNotificationStatus.textContent = `${Number(result.delivered || 0)} appareil(s) notifié(s) sur ${Number(result.recipients || 0)} membre(s).`;
+    adminNotificationStatus.textContent = sendPush
+      ? `Annonce programmée · ${Number(result.delivered || 0)} appareil(s) notifié(s) sur ${Number(result.recipients || 0)} membre(s).`
+      : "Annonce in-app programmée sur le site, Android et iOS.";
     adminNotificationTitle.value = "";
     adminNotificationMessage.value = "";
+    if (adminNotificationImage) adminNotificationImage.value = "";
+    if (adminNotificationSendPush) adminNotificationSendPush.checked = false;
+    setAdminAnnouncementDefaults();
   } catch (error) {
     adminNotificationStatus.textContent = error.message;
   } finally {
@@ -8778,11 +8933,11 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || sessionStorage.getItem("immigre-site-worker-v13-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v13-reloaded", "1");
+      if (!hadController || sessionStorage.getItem("immigre-site-worker-v14-reloaded") === "1") return;
+      sessionStorage.setItem("immigre-site-worker-v14-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=13", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=14", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

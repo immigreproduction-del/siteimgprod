@@ -169,6 +169,13 @@ assert.equal(community.canonicalListeningEvent({ trackId: "fallback-2", listened
 assert.equal(community.canonicalListeningEvent({ trackId: "prod-3-namnp", listenedAt: "2026-09-02T00:00:00.000Z", progressRatio: 1 }, [{ id: "prod-3-namnp", title: "No Al Marj No Party" }], canonicalListenNow).status, 400, "Stale queued listens must be rejected");
 assert.equal(community.canonicalListeningEvent({ trackId: "prod-3-namnp", listenedAt: canonicalListenNow.toISOString(), progressRatio: 0.49 }, [{ id: "prod-3-namnp", title: "No Al Marj No Party" }], canonicalListenNow).status, 400, "A listen below halfway must be rejected");
 
+const listeningSessionStart = { last_seen_at: "2026-09-02T10:00:00.000Z", last_position_seconds: 0, listened_seconds: 0, duration_seconds: 120 };
+const naturalListenProgress = community.listeningProgressDecision(listeningSessionStart, { position: 12, duration: 120 }, new Date("2026-09-02T10:00:12.000Z"));
+assert.equal(naturalListenProgress.invalidated, false, "Natural playback must remain eligible for verification");
+assert.equal(Math.round(naturalListenProgress.listened), 12, "Only naturally advancing playback may be counted");
+const seekedListenProgress = community.listeningProgressDecision(listeningSessionStart, { position: 65, duration: 120 }, new Date("2026-09-02T10:00:02.000Z"));
+assert.equal(seekedListenProgress.invalidated, true, "Dragging directly past halfway must invalidate the listening session");
+
 let kommuResponse = await community.onRequestGet({
   request: request("https://immigreprod.pages.dev/api/community?view=recent-activity", { headers: { Cookie: "immigre_session=test-session" } }),
   env: { IMMIGRE_DB: fakeDb({ id: "user-luigi", username: "Luigi" }) },

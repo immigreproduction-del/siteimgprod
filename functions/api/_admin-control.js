@@ -85,7 +85,7 @@ export async function adminMissionControl(db) {
 export async function activeAdminOperations(db, value = new Date()) {
   await ensureAdminControlSchema(db);
   const now = new Date(value).toISOString();
-  const result = await db.prepare(`SELECT id, type, title, audience, starts_at, ends_at, config_json
+  const result = await db.prepare(`SELECT id, type, title, audience, starts_at, ends_at, config_json, updated_at
     FROM community_admin_operations
     WHERE status = 'active' AND starts_at <= ? AND ends_at > ?
     ORDER BY created_at ASC`).bind(now, now).all();
@@ -97,6 +97,7 @@ export async function activeAdminOperations(db, value = new Date()) {
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     config: parseJson(row.config_json, {}),
+    updatedAt: row.updated_at || row.starts_at,
   }));
 }
 

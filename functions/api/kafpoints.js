@@ -46,8 +46,15 @@ export async function onRequestPost({ request, env }) {
     if (body.action === "claim-daily-app-open") result = await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "daily-app-open", referenceKey: kafDay(), points: 10, label: "Ouverture quotidienne d’Immigré App", maxAwardsPerDay: 1 });
     else if (body.action === "claim-daily-kafmusic") {
       const trackId = String(body.trackId || "").trim().slice(0, 180);
-      const trackTitle = String(body.trackTitle || "").trim().replace(/\s+/g, " ").slice(0, 80);
-      if (!trackId || !trackTitle || (body.halfway !== true && body.completed !== true)) return json({ error: "La Kafmusique doit être écoutée au moins jusqu'à la moitié." }, 400);
+      const listenSessionId = String(body.listenSessionId || "").trim();
+      if (!trackId || !/^[a-z0-9-]{16,80}$/i.test(listenSessionId)) return json({ error: "Écoute la moitié du titre sans avancer pour valider la Kafmusique." }, 400);
+      const session = await env.IMMIGRE_DB.prepare("SELECT track_id, track_title, invalidated_at, rewarded_at, listened_seconds, duration_seconds, expires_at FROM community_listening_sessions WHERE id = ? AND user_id = ? LIMIT 1")
+        .bind(listenSessionId, user.id).first();
+      const listenedEnough = Number(session?.duration_seconds || 0) > 0 && Number(session?.listened_seconds || 0) >= Number(session.duration_seconds) / 2;
+      if (!session || session.track_id !== trackId || session.invalidated_at || !session.rewarded_at || !listenedEnough || Date.parse(session.expires_at || "") <= Date.now()) {
+        return json({ error: "La Kafmusique doit être écoutée au moins jusqu'à la moitié, sans avancer dans le titre." }, 409);
+      }
+      const trackTitle = String(session.track_title || trackId).trim().replace(/\s+/g, " ").slice(0, 80);
       result = await awardKafpoints(env.IMMIGRE_DB, { userId: user.id, action: "daily-kafmusic", referenceKey: dailyKafmusicKey(trackId), points: 20, label: `Kafmusique du jour : ${trackTitle}`, maxAwardsPerDay: 1 });
     }
     else if (body.action === "purchase-item") result = await purchaseKafItem(env.IMMIGRE_DB, user.id, String(body.itemId || ""));

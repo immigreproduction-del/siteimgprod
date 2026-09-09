@@ -10,6 +10,8 @@ assert.match(runtime, /allowedOfflineActions = new Set\(\["music-favorite", "mus
 assert.match(runtime, /if \(!\/\^\(\?:id\|active\|position\|screen\|kind\|updatedAt\)\$\/i\.test\(key\)\) continue/);
 assert.match(runtime, /function inspectPerformanceBudget\(\)/);
 assert.match(runtime, /function monitorMediaFailures\(\)/);
+assert.match(runtime, /function previewAnnouncement\(announcement\)/);
+assert.match(runtime, /immigre-in-app-announcement/);
 
 const app = read("social-app.js");
 assert.match(app, /document\.startViewTransition\(update\)/);
@@ -28,7 +30,7 @@ assert.match(styles, /app-new-badge/);
 assert.match(styles, /prefers-reduced-motion: reduce/);
 
 const worker = read("social-app-sw.js");
-assert.match(worker, /immigre-social-shell-v136/);
+assert.match(worker, /immigre-social-shell-v137/);
 assert.match(worker, /async function cachedShell\(/);
 assert.match(worker, /immigre-cache-ready/);
 

@@ -12,6 +12,10 @@ let listeningEventSchemaReady = false;
 let pushSchemaReady = false;
 const LISTEN_MAX_DELAY_MS = 6 * 60 * 60 * 1000;
 const LISTEN_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
+const LISTEN_SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+const LISTEN_PROGRESS_TOLERANCE_SECONDS = 5;
+const LISTEN_MAX_HEARTBEAT_GAP_SECONDS = 20;
+const LISTEN_MAX_DURATION_SECONDS = 6 * 60 * 60;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -290,10 +294,110 @@ async function ensureListeningEventSchema(db) {
       if (!/duplicate column|already exists/i.test(message)) throw error;
     }
   }
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS community_listening_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      track_id TEXT NOT NULL,
+      track_title TEXT NOT NULL,
+      listen_source TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      last_position_seconds REAL NOT NULL DEFAULT 0,
+      duration_seconds REAL,
+      listened_seconds REAL NOT NULL DEFAULT 0,
+      invalidated_at TEXT,
+      rewarded_at TEXT,
+      expires_at TEXT NOT NULL
+    )
+  `).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_listening_sessions_user_idx ON community_listening_sessions(user_id, last_seen_at DESC)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_listening_sessions_expiry_idx ON community_listening_sessions(expires_at)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS community_listening_events_verified_date_idx ON community_listening_events(verified, played_at DESC)").run();
   await db.prepare("DELETE FROM community_listening_events WHERE track_id LIKE 'fallback-%'").run();
   listeningEventSchemaReady = true;
   return true;
+}
+
+function listeningSource(value) {
+  return String(value || "unknown").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "unknown";
+}
+
+function listenSessionId(value) {
+  const id = String(value || "").trim();
+  return /^[a-z0-9-]{16,80}$/i.test(id) ? id : "";
+}
+
+export function listeningProgressDecision(session, { position, duration }, value = new Date()) {
+  const now = value instanceof Date ? value.getTime() : new Date(value).getTime();
+  const lastSeen = Date.parse(session?.last_seen_at || "");
+  const lastPosition = Number(session?.last_position_seconds || 0);
+  const listened = Math.max(0, Number(session?.listened_seconds || 0));
+  const requestedPosition = Number(position);
+  const requestedDuration = Number(duration);
+  if (!Number.isFinite(now) || !Number.isFinite(lastSeen) || !Number.isFinite(lastPosition)
+    || !Number.isFinite(requestedPosition) || !Number.isFinite(requestedDuration)
+    || requestedPosition < 0 || requestedDuration <= 0 || requestedDuration > LISTEN_MAX_DURATION_SECONDS
+    || requestedPosition > requestedDuration + 1) {
+    return { error: "Progression d'écoute invalide.", status: 400 };
+  }
+  const elapsed = Math.max(0, (now - lastSeen) / 1000);
+  const advanced = requestedPosition - lastPosition;
+  const maxNaturalAdvance = Math.min(elapsed, LISTEN_MAX_HEARTBEAT_GAP_SECONDS) + LISTEN_PROGRESS_TOLERANCE_SECONDS;
+  const durationMismatch = Number(session?.duration_seconds || 0) > 0
+    && Math.abs(Number(session.duration_seconds) - requestedDuration) > Math.max(5, Number(session.duration_seconds) * 0.08);
+  if (durationMismatch) return { error: "Durée de lecture incohérente.", status: 400 };
+  if (advanced > maxNaturalAdvance) {
+    return {
+      position: requestedPosition,
+      duration: requestedDuration,
+      listened,
+      invalidated: true,
+      elapsed,
+      advanced,
+    };
+  }
+  return {
+    position: requestedPosition,
+    duration: requestedDuration,
+    listened: listened + Math.max(0, Math.min(advanced, maxNaturalAdvance)),
+    invalidated: Boolean(session?.invalidated_at),
+    elapsed,
+    advanced,
+  };
+}
+
+async function catalogTrackForListening(env, trackId) {
+  let catalog;
+  try {
+    catalog = (await getTrackCatalog(env)).tracks || [];
+  } catch (error) {
+    console.error("Catalogue indisponible pendant la validation d'écoute", error?.message || error);
+    return { error: "Catalogue momentanément indisponible.", status: 503 };
+  }
+  const track = catalog.find((item) => String(item?.id || "") === trackId);
+  return track ? { track } : { error: "Titre absent du catalogue officiel.", status: 400 };
+}
+
+async function finalizeVerifiedListeningSession(db, userId, session, value = new Date()) {
+  const completedAt = value instanceof Date ? value : new Date(value);
+  const dedupeStart = new Date(completedAt.getTime() - 25000).toISOString();
+  const dedupeEnd = new Date(completedAt.getTime() + 25000).toISOString();
+  const recent = await db.prepare(
+    "SELECT id FROM community_listening_events WHERE user_id = ? AND track_id = ? AND verified = 1 AND played_at BETWEEN ? AND ? ORDER BY played_at DESC LIMIT 1"
+  ).bind(userId, session.track_id, dedupeStart, dedupeEnd).first();
+  if (!recent) {
+    await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, track_title, verified, recorded_at, listen_source, progress_ratio, played_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), userId, session.track_id, session.track_title, completedAt.toISOString(), session.listen_source, Math.min(1, Number(session.listened_seconds || 0) / Number(session.duration_seconds || 1)), completedAt.toISOString())
+      .run();
+  }
+  const rewardDay = kafDay(completedAt);
+  const dayStart = kafDayStart();
+  const dailyRewards = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'track-listen' AND created_at >= ?")
+    .bind(userId, dayStart).first();
+  const isLastDailyReward = Number(dailyRewards?.count || 0) === 9;
+  const listenLabel = `Tu as écouté ${session.track_title}${isLastDailyReward ? " (limite journalière atteinte 10/10)" : ""}`;
+  return awardKafpoints(db, { userId, action: "track-listen", referenceKey: `${rewardDay}:${session.track_id}`, points: 2, label: listenLabel, maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
 }
 
 export function canonicalListeningEvent(body, catalog, value = new Date()) {
@@ -2127,43 +2231,61 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
-  if (action === "record-listen") {
+  if (action === "listen-start") {
     try {
       await ensureListeningEventSchema(db);
-      let catalog;
-      try {
-        catalog = (await getTrackCatalog(env)).tracks || [];
-      } catch (error) {
-        console.error("Catalogue indisponible pendant la validation d'écoute", error?.message || error);
-        return json({ error: "Catalogue momentanément indisponible." }, 503);
-      }
-      const event = canonicalListeningEvent(body, catalog);
-      if (event.error) return json({ error: event.error }, event.status);
-      const dedupeStart = new Date(Date.parse(event.listenedAt) - 25000).toISOString();
-      const dedupeEnd = new Date(Date.parse(event.listenedAt) + 25000).toISOString();
-      const recent = await db.prepare(
-        "SELECT id FROM community_listening_events WHERE user_id = ? AND track_id = ? AND verified = 1 AND played_at BETWEEN ? AND ? ORDER BY played_at DESC LIMIT 1"
-      ).bind(user.id, event.trackId, dedupeStart, dedupeEnd).first();
-      if (recent) {
-        return json({ ok: true, deduplicated: true });
-      }
-      await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, track_title, verified, recorded_at, listen_source, progress_ratio, played_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), user.id, event.trackId, event.trackTitle, event.recordedAt, event.source, event.progressRatio, event.listenedAt)
+      const trackId = String(body.trackId || "").trim().slice(0, 200);
+      const catalogResult = await catalogTrackForListening(env, trackId);
+      if (catalogResult.error) return json({ error: catalogResult.error }, catalogResult.status);
+      const now = new Date();
+      const sessionId = crypto.randomUUID();
+      await db.prepare("DELETE FROM community_listening_sessions WHERE expires_at <= ?").bind(now.toISOString()).run();
+      await db.prepare("INSERT INTO community_listening_sessions (id, user_id, track_id, track_title, listen_source, started_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(sessionId, user.id, trackId, String(catalogResult.track.title || trackId).trim().replace(/\s+/g, " ").slice(0, 140), listeningSource(body.source), now.toISOString(), now.toISOString(), new Date(now.getTime() + LISTEN_SESSION_TTL_MS).toISOString())
         .run();
-      const rewardDay = kafDay(new Date(event.listenedAt));
-      const dayStart = kafDayStart();
-      const dailyRewards = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'track-listen' AND created_at >= ?")
-        .bind(user.id, dayStart).first();
-      const isLastDailyReward = Number(dailyRewards?.count || 0) === 9;
-      const listenLabel = `Tu as écouté ${event.trackTitle}${isLastDailyReward ? " (limite journalière atteinte 10/10)" : ""}`;
-      const reward = await awardKafpoints(db, { userId: user.id, action: "track-listen", referenceKey: `${rewardDay}:${event.trackId}`, points: 2, label: listenLabel, maxAwardsPerDay: 10 }).catch(() => ({ awarded: 0 }));
-      return json({ ok: true, kafpointsAwarded: reward.awarded || 0 });
+      return json({ ok: true, sessionId, expiresAt: new Date(now.getTime() + LISTEN_SESSION_TTL_MS).toISOString() }, 201);
     } catch (error) {
-      if (/community_listening_events|no such table/i.test(String(error?.message || error))) {
-        return json({ error: "Wrapped D1 non configuré.", setupRequired: true }, 503);
+      if (/community_listening_events|community_listening_sessions|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Suivi d'écoute momentanément indisponible.", setupRequired: true }, 503);
       }
       throw error;
     }
+  }
+
+  if (action === "listen-progress") {
+    try {
+      await ensureListeningEventSchema(db);
+      const sessionId = listenSessionId(body.sessionId);
+      if (!sessionId) return json({ error: "Session d'écoute invalide." }, 400);
+      const session = await db.prepare("SELECT * FROM community_listening_sessions WHERE id = ? AND user_id = ? LIMIT 1").bind(sessionId, user.id).first();
+      if (!session) return json({ error: "Session d'écoute introuvable." }, 404);
+      const now = new Date();
+      if (Date.parse(session.expires_at || "") <= now.getTime()) return json({ error: "Session d'écoute expirée. Relance le titre depuis le début." }, 409);
+      const decision = listeningProgressDecision(session, { position: body.position, duration: body.duration }, now);
+      if (decision.error) return json({ error: decision.error }, decision.status);
+      const invalidatedAt = session.invalidated_at || (decision.invalidated ? now.toISOString() : null);
+      await db.prepare("UPDATE community_listening_sessions SET last_seen_at = ?, last_position_seconds = ?, duration_seconds = COALESCE(duration_seconds, ?), listened_seconds = ?, invalidated_at = ? WHERE id = ? AND user_id = ?")
+        .bind(now.toISOString(), decision.position, decision.duration, decision.listened, invalidatedAt, sessionId, user.id).run();
+      const eligible = !invalidatedAt && decision.listened >= decision.duration / 2;
+      let awarded = 0;
+      if (eligible && !session.rewarded_at) {
+        const updatedSession = { ...session, duration_seconds: decision.duration, listened_seconds: decision.listened };
+        const reward = await finalizeVerifiedListeningSession(db, user.id, updatedSession, now);
+        awarded = Number(reward.awarded || 0);
+        await db.prepare("UPDATE community_listening_sessions SET rewarded_at = ? WHERE id = ? AND user_id = ? AND rewarded_at IS NULL")
+          .bind(now.toISOString(), sessionId, user.id).run();
+      }
+      return json({ ok: true, eligible, invalidated: Boolean(invalidatedAt), kafpointsAwarded: awarded, listenedSeconds: Math.floor(decision.listened), requiredSeconds: Math.ceil(decision.duration / 2) });
+    } catch (error) {
+      if (/community_listening_events|community_listening_sessions|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "Suivi d'écoute momentanément indisponible.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (action === "record-listen") {
+    return json({ error: "La validation directe d'écoute n'est plus disponible." }, 410);
   }
 
   if (action === "update-profile") {

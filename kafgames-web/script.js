@@ -8,7 +8,7 @@
   const app = document.querySelector("#gamesApp");
   const lock = document.querySelector("#gameLock");
   const views = [...document.querySelectorAll("[data-game-view]")];
-  const daily = { track: null, day: "", started: false, claimed: false };
+  const daily = { track: null, day: "", started: false, claimed: false, session: null, starting: null };
   const blind = { active: false, round: 0, score: 0, pool: [], current: null, answered: false, startedAt: 0, duration: 8500, timer: 0, nextTimer: 0, sound: true, token: 0 };
   const target = { active: false, score: 0, time: 30, timer: 0, spawn: 0 };
 
@@ -47,14 +47,40 @@
     try { daily.claimed = Boolean((await api(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(daily.track.id)}`)).claimed); } catch {}
   }
 
-  async function claimDaily() {
-    if (!daily.track || daily.claimed) return;
+  async function claimDaily(sessionId) {
+    if (!daily.track || daily.claimed || !sessionId) return;
     const status = document.querySelector("#dailyStatus");
     try {
-      await api("/api/kafpoints", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: daily.track.id, trackTitle: daily.track.title, completed: true }) });
+      await api("/api/kafpoints", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: daily.track.id, listenSessionId: sessionId }) });
       daily.claimed = true;
       status.textContent = "Lecture terminée : +20 Kafpoints ajoutés.";
     } catch { status.textContent = "La récompense n'a pas pu être validée."; }
+  }
+
+  async function startDailyListenSession() {
+    if (!daily.track?.id || daily.session?.trackId === daily.track.id) return daily.session;
+    if (daily.starting) return daily.starting;
+    daily.starting = api("/api/community", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "listen-start", trackId: daily.track.id, source: "kafgames-daily" }) })
+      .then((data) => {
+        if (!data?.sessionId) return null;
+        daily.session = { id: data.sessionId, trackId: daily.track.id, lastSentAt: 0, sending: false, invalidated: false };
+        return daily.session;
+      }).catch(() => null).finally(() => { daily.starting = null; });
+    return daily.starting;
+  }
+
+  async function syncDailyListen(audio, force = false) {
+    if (!daily.track?.id || !(Number(audio?.duration) > 0) || Number(audio?.currentTime) < 0 || (!force && audio.paused)) return;
+    const session = daily.session || await startDailyListenSession();
+    if (!session || session.invalidated || session.sending || (!force && Date.now() - session.lastSentAt < 9000)) return;
+    session.sending = true;
+    try {
+      const data = await api("/api/community", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "listen-progress", sessionId: session.id, position: audio.currentTime, duration: audio.duration }) });
+      session.lastSentAt = Date.now();
+      session.invalidated = data?.invalidated === true;
+      if (session.invalidated) return showMessage("Avance détectée. Relance le titre depuis le début pour valider.");
+      if (data?.eligible) await claimDaily(session.id);
+    } catch {} finally { session.sending = false; }
   }
 
   function bindDaily() {
@@ -66,11 +92,11 @@
       if (daily.started && !audio.paused) { audio.pause(); daily.started = false; showMessage("Lecture en pause. Reprends quand tu veux."); return; }
       if (!audio.src) audio.src = new URL(daily.track.streamUrl, location.href).href;
       if (audio.ended) audio.currentTime = 0;
-      try { await audio.play(); daily.started = true; showMessage("Lecture en cours. Ne passe pas le titre pour valider."); button.textContent = "Mettre en pause"; } catch { showMessage("Appuie à nouveau pour lancer la lecture."); }
+      try { await audio.play(); daily.started = true; void startDailyListenSession(); showMessage("Lecture en cours. Ne passe pas le titre pour valider."); button.textContent = "Mettre en pause"; } catch { showMessage("Appuie à nouveau pour lancer la lecture."); }
     });
-    audio.addEventListener("timeupdate", () => { progress.style.width = `${audio.duration ? Math.min(100, audio.currentTime / audio.duration * 100) : 0}%`; });
+    audio.addEventListener("timeupdate", () => { progress.style.width = `${audio.duration ? Math.min(100, audio.currentTime / audio.duration * 100) : 0}%`; void syncDailyListen(audio); });
     audio.addEventListener("pause", () => { daily.started = false; button.textContent = "Reprendre la lecture"; });
-    audio.addEventListener("ended", () => { daily.started = false; button.textContent = "Réécouter le titre"; showMessage("Lecture terminée, validation en cours..."); void claimDaily(); });
+    audio.addEventListener("ended", () => { daily.started = false; button.textContent = "Réécouter le titre"; showMessage("Lecture terminée, validation en cours..."); void syncDailyListen(audio, true); });
   }
 
   function stopBlind() { blind.active = false; blind.token += 1; cancelAnimationFrame(blind.timer); clearTimeout(blind.nextTimer); document.querySelector("#blindAudio")?.pause(); }

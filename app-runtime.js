@@ -9,6 +9,7 @@
   const CONTRAST_KEY = "immigre-high-contrast";
   const DATA_KEY = "immigre-reduce-data";
   const OFFLINE_ACTIONS_KEY = "immigre-offline-actions-v1";
+  const ANNOUNCEMENT_KEY_PREFIX = "immigre-announcement";
   const MAX_EVENTS = 60;
   const MAX_OFFLINE_ACTIONS = 40;
   const allowedOfflineActions = new Set(["music-favorite", "music-queue", "social-draft", "preference"]);
@@ -36,6 +37,8 @@
       : /android/i.test(navigator.userAgent) ? "android-web" : "web";
   let config = read(CONFIG_KEY, defaults);
   let flushing = false;
+  let announcementIdentity = null;
+  let announcementTimer = null;
   const prefetched = new Set();
 
   function read(key, fallback) {
@@ -230,6 +233,166 @@
     if (status) status.textContent = online ? "En ligne" : "Hors connexion";
   }
 
+  function announcementSeenKey(announcement) {
+    const identity = announcementIdentity?.id || "device";
+    const version = String(announcement.version || "1").replace(/[^a-z0-9-]/gi, "-").slice(0, 80);
+    const day = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+    return `${ANNOUNCEMENT_KEY_PREFIX}:${identity}:${announcement.id}:${version}${announcement.frequency === "daily" ? `:${day}` : ""}`;
+  }
+
+  function announcementAlreadySeen(announcement) {
+    const storage = announcement.frequency === "session" ? sessionStorage : localStorage;
+    try { return storage.getItem(announcementSeenKey(announcement)) === "1"; }
+    catch { return false; }
+  }
+
+  function rememberAnnouncement(announcement) {
+    const storage = announcement.frequency === "session" ? sessionStorage : localStorage;
+    try { storage.setItem(announcementSeenKey(announcement), "1"); } catch {}
+  }
+
+  function announcementMatchesAudience(announcement) {
+    if (announcement.audience === "members") return Boolean(announcementIdentity?.id);
+    if (announcement.audience === "guests") return !announcementIdentity?.id;
+    return true;
+  }
+
+  async function resolveAnnouncementIdentity(announcements) {
+    if (!announcements.some((announcement) => announcement.audience !== "all") || announcementIdentity !== null) return announcementIdentity;
+    try {
+      const response = await fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      const data = response.ok ? await response.json() : {};
+      announcementIdentity = data?.user?.id ? { id: String(data.user.id) } : {};
+    } catch {
+      announcementIdentity = {};
+    }
+    return announcementIdentity;
+  }
+
+  function visibleBlockingDialog() {
+    return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], .release-128-modal')]
+      .some((element) => element.id !== "immigreInAppAnnouncement" && !element.hidden && element.getClientRects().length > 0);
+  }
+
+  function buildAnnouncementElement(announcement, { preview = false } = {}) {
+    const previousFocus = document.activeElement;
+    document.getElementById("immigreInAppAnnouncement")?.remove();
+    document.body.classList.remove("immigre-announcement-open", "immigre-announcement-modal-open");
+    const modal = document.createElement("section");
+    modal.id = "immigreInAppAnnouncement";
+    modal.className = `immigre-in-app-announcement is-${announcement.display === "banner" ? "banner" : "modal"} priority-${announcement.priority || "normal"}`;
+    modal.setAttribute("role", announcement.priority === "critical" ? "alertdialog" : "dialog");
+    modal.setAttribute("aria-modal", announcement.display === "banner" ? "false" : "true");
+    modal.setAttribute("aria-labelledby", "immigreAnnouncementTitle");
+    const backdrop = document.createElement("button");
+    backdrop.type = "button";
+    backdrop.className = "immigre-announcement-backdrop";
+    backdrop.setAttribute("aria-label", "Fermer l’annonce");
+    const card = document.createElement("div");
+    card.className = "immigre-announcement-card";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "immigre-announcement-close";
+    close.setAttribute("aria-label", "Fermer");
+    close.textContent = "×";
+    const visual = announcement.imageUrl ? document.createElement("img") : document.createElement("span");
+    visual.className = "immigre-announcement-visual";
+    if (announcement.imageUrl) {
+      visual.src = announcement.imageUrl;
+      visual.alt = "";
+      visual.decoding = "async";
+      visual.addEventListener("error", () => {
+        const fallback = document.createElement("span");
+        fallback.className = "immigre-announcement-visual";
+        fallback.textContent = announcement.priority === "critical" ? "!" : "K";
+        fallback.setAttribute("aria-hidden", "true");
+        visual.replaceWith(fallback);
+      }, { once: true });
+    }
+    else { visual.textContent = announcement.priority === "critical" ? "!" : "K"; visual.setAttribute("aria-hidden", "true"); }
+    const copy = document.createElement("div");
+    copy.className = "immigre-announcement-copy";
+    const context = document.createElement("small");
+    context.textContent = preview ? "APERÇU · NON PUBLIÉ" : announcement.context || "IMMIGRÉ APP";
+    const title = document.createElement("h2");
+    title.id = "immigreAnnouncementTitle";
+    title.textContent = announcement.title || "Immigré App";
+    const message = document.createElement("p");
+    message.textContent = announcement.message || "";
+    const actions = document.createElement("div");
+    actions.className = "immigre-announcement-actions";
+    const cta = document.createElement("a");
+    cta.className = "immigre-announcement-cta";
+    cta.href = /^\/(?!\/)/.test(announcement.url || "") ? announcement.url : "/social-app/";
+    cta.textContent = announcement.ctaLabel || "Découvrir";
+    const later = document.createElement("button");
+    later.type = "button";
+    later.className = "immigre-announcement-later";
+    later.textContent = preview ? "Fermer l’aperçu" : announcement.frequency === "once" ? "J’ai compris" : "Plus tard";
+    actions.append(cta, later);
+    copy.append(context, title, message, actions);
+    card.append(close, visual, copy);
+    modal.append(backdrop, card);
+    const dismiss = (remember = true) => {
+      if (remember && !preview) rememberAnnouncement(announcement);
+      modal.classList.add("is-closing");
+      window.setTimeout(() => {
+        modal.remove();
+        document.body.classList.remove("immigre-announcement-open", "immigre-announcement-modal-open");
+        if (previousFocus?.isConnected && typeof previousFocus.focus === "function") previousFocus.focus({ preventScroll: true });
+        if (!preview) scheduleAnnouncements(config.announcements, 450);
+      }, 220);
+    };
+    close.addEventListener("click", () => dismiss());
+    later.addEventListener("click", () => dismiss());
+    backdrop.addEventListener("click", () => dismiss());
+    cta.addEventListener("click", (event) => {
+      if (preview) { event.preventDefault(); dismiss(false); }
+      else rememberAnnouncement(announcement);
+    });
+    modal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") return dismiss();
+      if (event.key !== "Tab" || announcement.display === "banner") return;
+      const focusable = [close, cta, later];
+      const index = focusable.indexOf(document.activeElement);
+      const next = event.shiftKey ? (index <= 0 ? focusable.length - 1 : index - 1) : (index + 1) % focusable.length;
+      event.preventDefault();
+      focusable[next].focus();
+    });
+    document.body.appendChild(modal);
+    document.body.classList.add("immigre-announcement-open");
+    if (announcement.display !== "banner") document.body.classList.add("immigre-announcement-modal-open");
+    window.requestAnimationFrame(() => modal.classList.add("is-visible"));
+    if (announcement.display !== "banner") close.focus({ preventScroll: true });
+    return modal;
+  }
+
+  async function showNextAnnouncement(announcements = config.announcements) {
+    if (!Array.isArray(announcements) || !announcements.length || document.getElementById("immigreInAppAnnouncement")) return;
+    await resolveAnnouncementIdentity(announcements);
+    if (visibleBlockingDialog()) return scheduleAnnouncements(announcements, 900);
+    const priority = { critical: 3, important: 2, normal: 1 };
+    const now = Date.now();
+    const announcement = announcements
+      .filter((item) => {
+        const startsAt = item?.startsAt ? Date.parse(item.startsAt) : Number.NaN;
+        const endsAt = item?.endsAt ? Date.parse(item.endsAt) : Number.NaN;
+        const active = (!Number.isFinite(startsAt) || startsAt <= now) && (!Number.isFinite(endsAt) || endsAt > now);
+        return item?.id && item.message && active && announcementMatchesAudience(item) && !announcementAlreadySeen(item);
+      })
+      .sort((left, right) => (priority[right.priority] || 1) - (priority[left.priority] || 1))[0];
+    if (announcement) buildAnnouncementElement(announcement);
+  }
+
+  function scheduleAnnouncements(announcements = config.announcements, delay = 1200) {
+    window.clearTimeout(announcementTimer);
+    announcementTimer = window.setTimeout(() => void showNextAnnouncement(announcements), delay);
+  }
+
+  function previewAnnouncement(announcement) {
+    return buildAnnouncementElement({ id: "preview", title: "Immigré App", message: "Aperçu de l’annonce", ctaLabel: "Découvrir", url: "/social-app/", display: "modal", priority: "normal", ...announcement }, { preview: true });
+  }
+
   function updateDiagnosticsUi() {
     const count = read(EVENTS_KEY, []).length;
     const status = document.getElementById("appDiagnosticsStatus");
@@ -300,6 +463,7 @@
       document.documentElement.dataset.immigreRuntime = config.version || "local";
       window.dispatchEvent(new CustomEvent("immigre:runtime-ready", { detail: { config } }));
       ensureStatusBanner();
+      scheduleAnnouncements(config.announcements);
     }
   }
 
@@ -308,6 +472,7 @@
   window.addEventListener("offline", () => { updateNetworkStatus(); diagnostic("network:offline", "Connexion perdue"); });
   window.addEventListener("online", () => { updateNetworkStatus(); void flushDiagnostics(); flushActions(); });
   window.addEventListener("immigre:diagnostic", (event) => diagnostic(event.detail?.type || "app:event", event.detail?.message || "", event.detail?.context || {}));
+  window.addEventListener("immigre:authchange", (event) => { announcementIdentity = event.detail?.user?.id ? { id: String(event.detail.user.id) } : {}; scheduleAnnouncements(config.announcements, 350); });
   document.addEventListener("DOMContentLoaded", () => { applyPreferences(); bindSettings(); ensureStatusBanner(); monitorMediaFailures(); flushActions(); });
   window.addEventListener("load", () => window.setTimeout(inspectPerformanceBudget, 1200), { once: true });
 
@@ -322,6 +487,7 @@
     measure,
     queueAction,
     flushActions,
+    previewAnnouncement,
   };
   void loadConfig();
 })();
