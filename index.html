@@ -1194,6 +1194,16 @@
                   <button class="button primary" type="submit">Appliquer l’ajustement</button>
                   <p class="admin-control-status" id="adminKafpointsAdjustStatus" role="status"></p>
                 </form>
+                <form class="admin-control-block admin-control-form" id="adminKafmillionPersonalBonusForm">
+                  <header><div><p class="eyebrow">QVGDK ciblé</p><h3>Offrir des parties rémunérables</h3><p>Ces parties sont réservées aux membres indiqués et se consomment après leur quota normal.</p></div></header>
+                  <label>Pseudos<input id="adminKafmillionPersonalBonusMembers" maxlength="520" autocomplete="off" placeholder="Ex. camille, tom, lulu" required /></label>
+                  <p class="admin-control-hint">Sépare les pseudos par des virgules. Cliquer un membre l’ajoute aussi à cette sélection.</p>
+                  <label>Parties par personne<input id="adminKafmillionPersonalBonusGames" type="number" min="1" max="20" value="1" required /></label>
+                  <label>Valables jusqu’au<input id="adminKafmillionPersonalBonusExpires" type="date" required /></label>
+                  <label>Raison<input id="adminKafmillionPersonalBonusReason" maxlength="120" placeholder="Ex. lot du concours de la semaine" required /></label>
+                  <button class="button primary" type="submit">Attribuer les parties</button>
+                  <p class="admin-control-status" id="adminKafmillionPersonalBonusStatus" role="status"></p>
+                </form>
               </div>
             </section>
 
@@ -1632,7 +1642,7 @@
     <script src="passport-client.js?v=6"></script>
     <script src="/music-library.js?v=1"></script>
     <script src="/klip-library.js?v=1"></script>
-    <script src="script.js?v=46"></script>
+    <script src="script.js?v=47"></script>
     <script src="site-app-features.js?v=5"></script>
     <script src="passport-calibration-admin.js?v=2"></script>
     <script src="kafpoints-client.js?v=8"></script>

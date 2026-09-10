@@ -708,9 +708,10 @@
   function updateRewardCounter(status = {}) {
     const limit = Math.max(1, Number(status.rewardLimit || status.limit || state.rewardStatus.limit || 3));
     const rewardedGames = Math.max(0, Math.min(limit, Number(status.rewardedGames ?? state.rewardStatus.rewardedGames ?? 0)));
+    const suppliedRemaining = Number(status.remaining);
     state.rewardStatus = {
       rewardedGames,
-      remaining: Math.max(0, limit - rewardedGames),
+      remaining: Number.isFinite(suppliedRemaining) ? Math.max(0, suppliedRemaining) : Math.max(0, limit - rewardedGames),
       limit,
       day: String(status.day || state.rewardStatus.day || ""),
       resetsAt: String(status.resetsAt || state.rewardStatus.resetsAt || ""),

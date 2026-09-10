@@ -531,6 +531,12 @@ const adminKafpointsMember = document.querySelector("#adminKafpointsMember");
 const adminKafpointsAmount = document.querySelector("#adminKafpointsAmount");
 const adminKafpointsReason = document.querySelector("#adminKafpointsReason");
 const adminKafpointsAdjustStatus = document.querySelector("#adminKafpointsAdjustStatus");
+const adminKafmillionPersonalBonusForm = document.querySelector("#adminKafmillionPersonalBonusForm");
+const adminKafmillionPersonalBonusMembers = document.querySelector("#adminKafmillionPersonalBonusMembers");
+const adminKafmillionPersonalBonusGames = document.querySelector("#adminKafmillionPersonalBonusGames");
+const adminKafmillionPersonalBonusExpires = document.querySelector("#adminKafmillionPersonalBonusExpires");
+const adminKafmillionPersonalBonusReason = document.querySelector("#adminKafmillionPersonalBonusReason");
+const adminKafmillionPersonalBonusStatus = document.querySelector("#adminKafmillionPersonalBonusStatus");
 const adminNotificationForm = document.querySelector("#adminNotificationForm");
 const adminNotificationTitle = document.querySelector("#adminNotificationTitle");
 const adminNotificationMessage = document.querySelector("#adminNotificationMessage");
@@ -6437,6 +6443,7 @@ function renderAdminAudit(audits = []) {
     "game-control-updated": "Règle de jeu modifiée",
     "daily-missions-updated": "Missions programmées",
     "kafpoints-adjusted": "Solde KP ajusté",
+    "kafmillion-personal-bonus-granted": "Parties QVGDK attribuées",
     "notification-broadcast": "Notification envoyée",
     "announcement-created": "Annonce in-app créée",
   };
@@ -6444,6 +6451,8 @@ function renderAdminAudit(audits = []) {
     const detail = entry.details || {};
     const summary = entry.action === "kafpoints-adjusted"
       ? `${detail.username || "Membre"} · ${Number(detail.points || 0) > 0 ? "+" : ""}${Number(detail.points || 0)} KP`
+      : entry.action === "kafmillion-personal-bonus-granted"
+        ? `${(detail.usernames || []).join(", ")} · ${Number(detail.games || 0)} partie(s) chacun(e)`
       : entry.action === "notification-broadcast"
         ? `${Number(detail.delivered || 0)} appareil(s) livré(s)`
         : entry.action === "announcement-created"
@@ -6616,6 +6625,13 @@ function setAdminOperationDefaults() {
   const end = new Date(start.getTime() + 24 * 3600000);
   if (adminOperationStart) adminOperationStart.value = adminLocalDateTime(start);
   if (adminOperationEnd) adminOperationEnd.value = adminLocalDateTime(end);
+}
+
+function setAdminKafmillionPersonalBonusDefaults() {
+  if (!adminKafmillionPersonalBonusExpires || adminKafmillionPersonalBonusExpires.value) return;
+  const expiry = new Date();
+  expiry.setDate(expiry.getDate() + 7);
+  adminKafmillionPersonalBonusExpires.value = adminLocalDateTime(expiry).slice(0, 10);
 }
 
 function setAdminAnnouncementDefaults() {
@@ -7763,7 +7779,13 @@ adminPanel?.addEventListener("click", async (event) => {
   const member = event.target.closest("[data-admin-select-member]");
   if (member) {
     selectAdminControlTab("members");
-    adminKafpointsMember.value = member.dataset.adminSelectMember || "";
+    const username = member.dataset.adminSelectMember || "";
+    adminKafpointsMember.value = username;
+    if (adminKafmillionPersonalBonusMembers && username) {
+      const selected = adminKafmillionPersonalBonusMembers.value.split(/[,;\n]/).map((value) => value.trim()).filter(Boolean);
+      if (!selected.some((value) => value.toLowerCase() === username.toLowerCase())) selected.push(username);
+      adminKafmillionPersonalBonusMembers.value = selected.join(", ");
+    }
     adminKafpointsAmount.focus();
     return;
   }
@@ -7905,6 +7927,35 @@ adminKafpointsAdjustForm?.addEventListener("submit", async (event) => {
     adminKafpointsReason.value = "";
   } catch (error) {
     adminKafpointsAdjustStatus.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+setAdminKafmillionPersonalBonusDefaults();
+
+adminKafmillionPersonalBonusForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = adminKafmillionPersonalBonusForm.querySelector("[type='submit']");
+  submit.disabled = true;
+  adminKafmillionPersonalBonusStatus.textContent = "Attribution en cours...";
+  try {
+    const result = await adminControlApi("grant-kafmillion-personal-bonus", {
+      members: adminKafmillionPersonalBonusMembers.value,
+      games: Number(adminKafmillionPersonalBonusGames.value),
+      endsAt: new Date(`${adminKafmillionPersonalBonusExpires.value}T23:59:59`).toISOString(),
+      reason: adminKafmillionPersonalBonusReason.value,
+    });
+    renderAdminControl(result.dashboard);
+    const count = Number(result.recipients?.length || 0);
+    adminKafmillionPersonalBonusStatus.textContent = `${Number(result.games || 0)} partie(s) attribuée(s) à ${count} membre(s), jusqu’au ${adminControlDate(result.endsAt)}.`;
+    adminKafmillionPersonalBonusMembers.value = "";
+    adminKafmillionPersonalBonusGames.value = "1";
+    adminKafmillionPersonalBonusReason.value = "";
+    adminKafmillionPersonalBonusExpires.value = "";
+    setAdminKafmillionPersonalBonusDefaults();
+  } catch (error) {
+    adminKafmillionPersonalBonusStatus.textContent = error.message;
   } finally {
     submit.disabled = false;
   }
@@ -8965,10 +9016,10 @@ if ("serviceWorker" in navigator) {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || sessionStorage.getItem("immigre-site-worker-v16-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v16-reloaded", "1");
+      sessionStorage.setItem("immigre-site-worker-v17-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=16", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=17", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

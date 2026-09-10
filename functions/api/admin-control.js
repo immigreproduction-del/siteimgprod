@@ -1,5 +1,5 @@
 import { adminAuthorized, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, kafDay, kafDayStart } from "./_kafpoints.js";
+import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, grantKafmillionPersonalBonus, kafDay, kafDayStart } from "./_kafpoints.js";
 import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, parseAdminDetails } from "./_admin-control.js";
 import { cloudinaryProviders } from "./_cloudinary.js";
 import { fcmConfigured, pushConfigured, sendPushToUser } from "./push.js";
@@ -436,6 +436,30 @@ export async function onRequestPost({ request, env }) {
     ).run();
     await audit(db, actor, "kafpoints-adjusted", "member", member.id, { username: member.username, points, reason, ledgerId });
     return json({ ok: true, dashboard: await dashboard(db, env, member.username) });
+  }
+
+  if (action === "grant-kafmillion-personal-bonus") {
+    const names = [...new Set(String(body.members || "").split(/[\n,;]/).map(usernameKey).filter(Boolean))];
+    const games = Math.trunc(Number(body.games));
+    const reason = cleanText(body.reason, 120);
+    const endsAt = new Date(body.endsAt || "");
+    const now = new Date();
+    if (!names.length || names.length > 20) return json({ error: "Choisis entre 1 et 20 membres, séparés par des virgules." }, 400);
+    if (!Number.isFinite(games) || games < 1 || games > 20) return json({ error: "Le nombre de parties doit être compris entre 1 et 20." }, 400);
+    if (reason.length < 5) return json({ error: "Indique une raison précise." }, 400);
+    if (!Number.isFinite(endsAt.getTime()) || endsAt <= now || endsAt.getTime() - now.getTime() > 31 * 86400000) return json({ error: "L’expiration doit être dans les 31 prochains jours." }, 400);
+    const members = [];
+    for (const name of names) {
+      const member = await db.prepare("SELECT id, username FROM community_users WHERE username_key = ? OR LOWER(username) = ? LIMIT 1").bind(name, name).first();
+      if (!member) return json({ error: `Membre introuvable : ${name}. Aucune partie n’a été attribuée.` }, 404);
+      members.push(member);
+    }
+    const grants = [];
+    for (const member of members) grants.push(await grantKafmillionPersonalBonus(db, { userId: member.id, games, endsAt: endsAt.toISOString(), reason, grantedBy: actor }));
+    await audit(db, actor, "kafmillion-personal-bonus-granted", "members", members.map((member) => member.id).join(","), {
+      usernames: members.map((member) => member.username), games, reason, endsAt: endsAt.toISOString(), grantIds: grants.map((grant) => grant.id),
+    });
+    return json({ ok: true, recipients: members.map((member) => ({ username: member.username })), games, endsAt: endsAt.toISOString(), dashboard: await dashboard(db, env) });
   }
 
   if (action === "broadcast-notification" || action === "create-announcement") {

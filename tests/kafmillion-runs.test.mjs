@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { kafmillionRewardStatus, settleKafmillionRun, startKafmillionRun } from "../functions/api/_kafpoints.js";
+import { grantKafmillionPersonalBonus, kafmillionRewardStatus, settleKafmillionRun, startKafmillionRun } from "../functions/api/_kafpoints.js";
 
 const sqlite = new DatabaseSync(":memory:");
 const db = {
@@ -51,5 +51,27 @@ const cappedResult = await settleKafmillionRun(db, {
 assert.equal(cappedResult.awarded, 0);
 assert.equal((await kafmillionRewardStatus(db, userId, 3)).rewardedGames, 3);
 
+await grantKafmillionPersonalBonus(db, {
+  userId,
+  games: 2,
+  endsAt: new Date(Date.now() + 86400000).toISOString(),
+  reason: "Lot ciblé de test",
+  grantedBy: "admin",
+});
+const giftedStatus = await kafmillionRewardStatus(db, userId, 3);
+assert.equal(giftedStatus.remaining, 2, "A personal grant restores only the gifted user's reward capacity");
+assert.equal(giftedStatus.personalBonusGames, 2);
+
+const giftedFirst = await startKafmillionRun(db, { userId, limit: 3 });
+const giftedSecond = await startKafmillionRun(db, { userId, limit: 3 });
+const giftedCapped = await startKafmillionRun(db, { userId, limit: 3 });
+assert.equal(giftedFirst.personalBonusUsed, true, "The personal grant is consumed only after the normal quota");
+assert.equal(giftedSecond.personalBonusUsed, true);
+assert.equal(giftedCapped.rewardCapped, true, "A finite personal grant cannot be replayed indefinitely");
+assert.equal((await kafmillionRewardStatus(db, userId, 3)).remaining, 0);
+
+const otherUserStatus = await kafmillionRewardStatus(db, "not-selected", 3);
+assert.equal(otherUserStatus.remaining, 3, "A personal grant never leaks to another member");
+
 sqlite.close();
-console.log("Kafmillion runs reserve attempts at launch, settle once, and survive forced restarts.");
+console.log("Kafmillion runs reserve attempts at launch, settle once, survive forced restarts, and keep personal gifts targeted.");

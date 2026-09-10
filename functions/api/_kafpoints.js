@@ -95,11 +95,13 @@ export async function ensureKafpointsSchema(db) {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_runs (run_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, correct_answers INTEGER NOT NULL DEFAULT 0, reached_question INTEGER NOT NULL DEFAULT 0, reached_tier INTEGER NOT NULL DEFAULT 1, gain INTEGER NOT NULL DEFAULT 0, fifty_used INTEGER NOT NULL DEFAULT 0, phone_used INTEGER NOT NULL DEFAULT 0, audience_used INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL DEFAULT 'defeat', status TEXT NOT NULL DEFAULT 'settled', reward_slot_reserved INTEGER NOT NULL DEFAULT 0, started_at TEXT, settled_at TEXT, created_at TEXT NOT NULL)`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_reward_limits (user_id TEXT PRIMARY KEY, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_daily_reward_limits (user_id TEXT NOT NULL, reward_day TEXT NOT NULL, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, reward_day))`).run();
+    await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_personal_bonuses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, games_remaining INTEGER NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, reason TEXT NOT NULL, granted_by TEXT NOT NULL, created_at TEXT NOT NULL)`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_user_date_idx ON community_kafpoints_ledger(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_action_date_idx ON community_kafpoints_ledger(user_id, action, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_purchase_user_idx ON community_kafpoints_purchases(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_user_date_idx ON community_kafmillion_runs(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_rank_idx ON community_kafmillion_runs(correct_answers DESC, gain DESC)").run();
+    await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_personal_bonuses_active_idx ON community_kafmillion_personal_bonuses(user_id, starts_at, ends_at)").run();
     for (const statement of [
       "ALTER TABLE community_kafmillion_runs ADD COLUMN status TEXT NOT NULL DEFAULT 'settled'",
       "ALTER TABLE community_kafmillion_runs ADD COLUMN reward_slot_reserved INTEGER NOT NULL DEFAULT 0",
@@ -187,18 +189,37 @@ export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
   const day = kafDay();
   const runtime = await adminRuntimeControl(db).catch(() => ({ kafmillionDailyLimit: Number(limit || 3), bonusGames: kafmillionRewardBonus() }));
   const bonusGames = Math.max(0, Number(runtime.bonusGames || 0));
-  const rewardLimit = Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + bonusGames);
+  const standardLimit = Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + bonusGames);
   const now = new Date().toISOString();
   const beforeRow = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
-  const beforeCount = Math.max(0, Math.min(rewardLimit, Number(beforeRow?.rewarded_games || 0)));
+  const beforeCount = Math.max(0, Number(beforeRow?.rewarded_games || 0));
   await db.prepare("INSERT OR IGNORE INTO community_kafmillion_daily_reward_limits (user_id, reward_day, rewarded_games, updated_at) VALUES (?, ?, 0, ?)")
     .bind(userId, day, now).run();
-  const update = await db.prepare("UPDATE community_kafmillion_daily_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND reward_day = ? AND rewarded_games < ?")
-    .bind(now, userId, day, rewardLimit).run();
-  const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
-  const rewardedGames = Number(row?.rewarded_games || 0);
-  const granted = Number(update.meta?.changes || 0) > 0;
-  return { granted, rewardedGames, limit: rewardLimit, bonusGames, day, resetsAt: kafNextResetAt(), limitReached: rewardedGames >= rewardLimit, limitJustReached: granted && beforeCount < rewardLimit && rewardedGames >= rewardLimit };
+  const standardUpdate = await db.prepare("UPDATE community_kafmillion_daily_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND reward_day = ? AND rewarded_games < ?")
+    .bind(now, userId, day, standardLimit).run();
+  let granted = Number(standardUpdate.meta?.changes || 0) > 0;
+  let personalBonusUsed = false;
+  if (!granted) {
+    const bonuses = await activeKafmillionPersonalBonuses(db, userId, now);
+    for (const bonus of bonuses) {
+      const consume = await db.prepare("UPDATE community_kafmillion_personal_bonuses SET games_remaining = games_remaining - 1 WHERE id = ? AND user_id = ? AND games_remaining > 0 AND starts_at <= ? AND ends_at > ?")
+        .bind(bonus.id, userId, now, now).run();
+      if (!Number(consume.meta?.changes || 0)) continue;
+      await db.prepare("UPDATE community_kafmillion_daily_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND reward_day = ?")
+        .bind(now, userId, day).run();
+      granted = true;
+      personalBonusUsed = true;
+      break;
+    }
+  }
+  const status = await kafmillionRewardStatus(db, userId, limit);
+  return {
+    granted,
+    personalBonusUsed,
+    ...status,
+    limitJustReached: granted && beforeCount < standardLimit && status.rewardedGames >= standardLimit,
+    limitReached: status.remaining === 0,
+  };
 }
 
 export async function kafmillionRewardStatus(db, userId, limit = 3) {
@@ -206,10 +227,37 @@ export async function kafmillionRewardStatus(db, userId, limit = 3) {
   const day = kafDay();
   const runtime = await adminRuntimeControl(db).catch(() => ({ kafmillionDailyLimit: Number(limit || 3), bonusGames: kafmillionRewardBonus() }));
   const bonusGames = Math.max(0, Number(runtime.bonusGames || 0));
-  const rewardLimit = Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + bonusGames);
-  const row = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
-  const rewardedGames = Math.max(0, Math.min(rewardLimit, Number(row?.rewarded_games || 0)));
-  return { rewardedGames, remaining: Math.max(0, rewardLimit - rewardedGames), limit: rewardLimit, bonusGames, day, resetsAt: kafNextResetAt() };
+  const standardLimit = Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + bonusGames);
+  const [row, bonuses] = await Promise.all([
+    db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first(),
+    activeKafmillionPersonalBonuses(db, userId),
+  ]);
+  const rewardedGames = Math.max(0, Number(row?.rewarded_games || 0));
+  const personalBonusGames = bonuses.reduce((total, bonus) => total + Math.max(0, Number(bonus.gamesRemaining || 0)), 0);
+  const remaining = Math.max(0, standardLimit - rewardedGames) + personalBonusGames;
+  return { rewardedGames, remaining, limit: rewardedGames + remaining, standardLimit, bonusGames, personalBonusGames, day, resetsAt: kafNextResetAt() };
+}
+
+async function activeKafmillionPersonalBonuses(db, userId, value = new Date().toISOString()) {
+  const rows = await db.prepare(`SELECT id, games_remaining, ends_at FROM community_kafmillion_personal_bonuses
+    WHERE user_id = ? AND games_remaining > 0 AND starts_at <= ? AND ends_at > ?
+    ORDER BY ends_at ASC, created_at ASC`).bind(userId, value, value).all();
+  return (rows.results || []).map((row) => ({ id: row.id, gamesRemaining: Number(row.games_remaining || 0), endsAt: row.ends_at || "" }));
+}
+
+export async function grantKafmillionPersonalBonus(db, { userId, games, endsAt, reason, grantedBy }) {
+  await ensureKafpointsSchema(db);
+  const gamesRemaining = Math.max(1, Math.min(20, Math.trunc(Number(games) || 0)));
+  const start = new Date().toISOString();
+  const end = new Date(endsAt);
+  if (!userId || !Number.isFinite(end.getTime()) || end <= new Date(start)) throw new Error("La date d’expiration des parties QVGDK est invalide.");
+  const id = crypto.randomUUID();
+  await db.prepare(`INSERT INTO community_kafmillion_personal_bonuses
+    (id, user_id, games_remaining, starts_at, ends_at, reason, granted_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(
+    id, userId, gamesRemaining, start, end.toISOString(), String(reason || "").slice(0, 120), String(grantedBy || "").slice(0, 40), start
+  ).run();
+  return { id, userId, games: gamesRemaining, startsAt: start, endsAt: end.toISOString() };
 }
 
 export async function kafmillionLeaderboard(db) {
