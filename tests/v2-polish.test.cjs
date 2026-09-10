@@ -15,6 +15,10 @@ assert.match(runtime, /immigre-in-app-announcement/);
 assert.match(runtime, /function renderActiveEvents\(events = config\.activeEvents\)/);
 const appConfig = read("functions/api/app-config.js");
 assert.match(appConfig, /Tous les gains de Kafpoints sont doublés/);
+const webHome = read("index.html");
+assert.ok(webHome.indexOf('id="webActiveEvents"') < webHome.indexOf('class="web-app-program"'), "La bannière événement doit précéder le programme web.");
+const appHome = read("social-app/index.html");
+assert.ok(appHome.indexOf('id="appActiveEvents"') < appHome.indexOf('id="hubV2ProgramV2"'), "La bannière événement doit précéder le programme dans l’app.");
 
 const app = read("social-app.js");
 assert.match(app, /document\.startViewTransition\(update\)/);
