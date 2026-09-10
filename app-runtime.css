@@ -69,6 +69,138 @@ body[data-immigre-universe] .app-kicker { color: var(--immigre-universe-accent);
 #appRuntimeNetwork { color: #78d8ad; font-size: .7rem; }
 .immigre-offline #appRuntimeNetwork { color: #f3bd63; }
 
+.immigre-active-events {
+  display: grid;
+  gap: 10px;
+}
+.immigre-active-events[hidden] { display: none !important; }
+#webActiveEvents { width: min(1320px, calc(100% - 64px)); margin: 14px auto 0; }
+#appActiveEvents { width: 100%; margin: 0 0 2px; }
+.immigre-active-event {
+  --event-accent: #ff6a3d;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 18px 20px 20px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-color: color-mix(in srgb, var(--event-accent) 40%, rgba(255,255,255,.14));
+  border-radius: 14px;
+  background: #171821;
+  background:
+    radial-gradient(circle at 10% 0%, color-mix(in srgb, var(--event-accent) 18%, transparent), transparent 36%),
+    linear-gradient(120deg, #171821, #0b0c12 74%);
+  color: #f8f7f3;
+  box-shadow: 0 18px 48px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.04);
+}
+.immigre-active-event.is-kafpoints_multiplier { --event-accent: #ffb83e; }
+.immigre-active-event.is-kafmillion_bonus { --event-accent: #66d9e8; }
+.immigre-active-event.is-kommu_season { --event-accent: #ff63b6; }
+.immigre-active-event::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--event-accent) var(--event-progress), rgba(255,255,255,.1) var(--event-progress));
+  content: "";
+}
+.immigre-active-event-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.18);
+  border-color: color-mix(in srgb, var(--event-accent) 62%, transparent);
+  border-radius: 16px;
+  background: #15161d;
+  background: color-mix(in srgb, var(--event-accent) 13%, #0b0c12);
+  color: var(--event-accent);
+  font: 950 1.25rem/1 system-ui, sans-serif;
+  letter-spacing: -.04em;
+  box-shadow: 0 0 34px color-mix(in srgb, var(--event-accent) 12%, transparent);
+}
+.immigre-active-event-copy { min-width: 0; }
+.immigre-active-event-copy small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--event-accent);
+  font: 900 .62rem/1.2 system-ui, sans-serif;
+  letter-spacing: .13em;
+}
+.immigre-active-event-copy small i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 12%, transparent);
+  animation: immigre-event-live 1.8s ease-in-out infinite;
+}
+.immigre-active-event-copy h2 {
+  margin: 5px 0 0;
+  color: #fff;
+  font: 900 clamp(1.15rem, 2vw, 1.65rem)/1.05 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+.immigre-active-event-copy p {
+  margin: 7px 0 0;
+  color: #bfc1ca;
+  font: 550 .8rem/1.4 system-ui, sans-serif;
+}
+.immigre-active-event-timing {
+  display: grid;
+  min-width: 142px;
+  gap: 4px;
+  padding: 10px 15px;
+  border-left: 1px solid rgba(255,255,255,.12);
+}
+.immigre-active-event-timing small { color: #858894; font: 850 .56rem/1.2 system-ui, sans-serif; letter-spacing: .1em; }
+.immigre-active-event-timing time { color: #fff; font: 900 1rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+.immigre-active-event-cta {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid rgba(255,255,255,.22);
+  border-color: color-mix(in srgb, var(--event-accent) 58%, transparent);
+  border-radius: 11px;
+  background: var(--event-accent);
+  color: #090a0e;
+  font: 900 .7rem/1 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 160ms ease, filter 160ms ease;
+}
+.immigre-active-event-cta:hover { filter: brightness(1.06); transform: translateY(-2px); }
+.immigre-active-event-cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@keyframes immigre-event-live { 50% { opacity: .4; transform: scale(.72); } }
+
+@media (max-width: 760px) {
+  #webActiveEvents { width: calc(100% - 28px); margin-top: 10px; }
+  .immigre-active-event {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 11px;
+    padding: 15px 14px 18px;
+    border-radius: 12px;
+  }
+  .immigre-active-event-icon { width: 46px; height: 46px; border-radius: 13px; font-size: 1rem; }
+  .immigre-active-event-copy h2 { font-size: 1.05rem; }
+  .immigre-active-event-copy p { margin-top: 5px; font-size: .7rem; }
+  .immigre-active-event-timing { min-width: 0; padding: 8px 0 8px 10px; }
+  .immigre-active-event-timing small { font-size: .49rem; }
+  .immigre-active-event-timing time { font-size: .78rem; }
+  .immigre-active-event-cta { grid-column: 2 / -1; justify-self: start; min-height: 34px; padding-inline: 13px; }
+}
+
+@media (max-width: 430px) {
+  .immigre-active-event { grid-template-columns: 42px minmax(0, 1fr); }
+  .immigre-active-event-icon { width: 42px; height: 42px; }
+  .immigre-active-event-timing { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: baseline; gap: 8px; padding: 10px 0 0; border-top: 1px solid rgba(255,255,255,.1); border-left: 0; }
+  .immigre-active-event-cta { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; }
+}
+
 .immigre-in-app-announcement {
   --announcement-accent: #fb6648;
   position: fixed;
@@ -188,4 +320,6 @@ body.immigre-announcement-modal-open { overflow: hidden; }
   .immigre-network-status,
   .immigre-in-app-announcement,
   .immigre-announcement-card { transition: none; }
+  .immigre-active-event-copy small i { animation: none; }
+  .immigre-active-event-cta { transition: none; }
 }

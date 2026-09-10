@@ -12,6 +12,9 @@ assert.match(runtime, /function inspectPerformanceBudget\(\)/);
 assert.match(runtime, /function monitorMediaFailures\(\)/);
 assert.match(runtime, /function previewAnnouncement\(announcement\)/);
 assert.match(runtime, /immigre-in-app-announcement/);
+assert.match(runtime, /function renderActiveEvents\(events = config\.activeEvents\)/);
+const appConfig = read("functions/api/app-config.js");
+assert.match(appConfig, /Tous les gains de Kafpoints sont doublés/);
 
 const app = read("social-app.js");
 assert.match(app, /document\.startViewTransition\(update\)/);
@@ -30,7 +33,7 @@ assert.match(styles, /app-new-badge/);
 assert.match(styles, /prefers-reduced-motion: reduce/);
 
 const worker = read("social-app-sw.js");
-assert.match(worker, /immigre-social-shell-v137/);
+assert.match(worker, /immigre-social-shell-v138/);
 assert.match(worker, /async function cachedShell\(/);
 assert.match(worker, /immigre-cache-ready/);
 

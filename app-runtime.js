@@ -15,6 +15,8 @@
   const allowedOfflineActions = new Set(["music-favorite", "music-queue", "social-draft", "preference"]);
   const defaults = {
     version: "local",
+    activeEvents: [],
+    announcements: [],
     flags: {
       dailyLoop: true,
       musicDiscovery: true,
@@ -39,6 +41,8 @@
   let flushing = false;
   let announcementIdentity = null;
   let announcementTimer = null;
+  let activeEventTimer = null;
+  let serverClockOffset = 0;
   const prefetched = new Set();
 
   function read(key, fallback) {
@@ -231,6 +235,113 @@
     document.documentElement.classList.toggle("immigre-offline", !online);
     const status = document.getElementById("appRuntimeNetwork");
     if (status) status.textContent = online ? "En ligne" : "Hors connexion";
+  }
+
+  function eventClock() {
+    return Date.now() + serverClockOffset;
+  }
+
+  function eventCountdown(milliseconds) {
+    const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor(seconds % 86400 / 3600);
+    const minutes = Math.floor(seconds % 3600 / 60);
+    if (days) return `${days} j ${String(hours).padStart(2, "0")} h`;
+    if (hours) return `${hours} h ${String(minutes).padStart(2, "0")} min`;
+    return `${minutes} min ${String(seconds % 60).padStart(2, "0")} s`;
+  }
+
+  function activeEventNow(event) {
+    const startsAt = Date.parse(event?.startsAt || "");
+    const endsAt = Date.parse(event?.endsAt || "");
+    const now = eventClock();
+    return event?.id && Number.isFinite(startsAt) && Number.isFinite(endsAt) && startsAt <= now && endsAt > now;
+  }
+
+  function navigateToActiveEvent(event) {
+    const url = /^\/(?!\/)[^\s]*$/.test(event.url || "") ? event.url : "/social-app/";
+    if (surface !== "app") return location.assign(url);
+    const view = new URL(url, location.origin).searchParams.get("view") || "home";
+    if (view === "missions") {
+      const missions = document.querySelector("[data-exp-missions]");
+      if (missions instanceof HTMLElement) missions.click();
+      else window.dispatchEvent(new CustomEvent("immigre:navigate", { detail: { destination: "account" } }));
+      return;
+    }
+    const target = document.querySelector(`[data-app-view="${view.replace(/[^a-z-]/gi, "")}"]`);
+    if (target instanceof HTMLElement) target.click();
+    else window.dispatchEvent(new CustomEvent("immigre:navigate", { detail: { destination: view } }));
+  }
+
+  function buildActiveEvent(event) {
+    const card = document.createElement("article");
+    card.className = `immigre-active-event is-${event.type || "event"}`;
+    card.dataset.eventStarts = event.startsAt;
+    card.dataset.eventEnds = event.endsAt;
+
+    const icon = document.createElement("span");
+    icon.className = "immigre-active-event-icon";
+    icon.textContent = event.icon || "K";
+    icon.setAttribute("aria-hidden", "true");
+
+    const copy = document.createElement("div");
+    copy.className = "immigre-active-event-copy";
+    const eyebrow = document.createElement("small");
+    eyebrow.innerHTML = '<i aria-hidden="true"></i>';
+    eyebrow.append(document.createTextNode(` ${event.eyebrow || "ÉVÉNEMENT EN COURS"}`));
+    const title = document.createElement("h2");
+    title.textContent = event.title || "Événement en cours";
+    const message = document.createElement("p");
+    message.textContent = event.message || "Un événement est actuellement actif dans la Kommu.";
+    copy.append(eyebrow, title, message);
+
+    const timing = document.createElement("div");
+    timing.className = "immigre-active-event-timing";
+    const timingLabel = document.createElement("small");
+    timingLabel.textContent = "SE TERMINE DANS";
+    const countdown = document.createElement("time");
+    countdown.dateTime = event.endsAt;
+    countdown.dataset.eventCountdown = "";
+    countdown.setAttribute("aria-live", "off");
+    countdown.textContent = eventCountdown(Date.parse(event.endsAt) - eventClock());
+    timing.append(timingLabel, countdown);
+
+    const cta = document.createElement("button");
+    cta.type = "button";
+    cta.className = "immigre-active-event-cta";
+    cta.textContent = `${event.ctaLabel || "En profiter"} ›`;
+    cta.addEventListener("click", () => navigateToActiveEvent(event));
+
+    const duration = Math.max(1, Date.parse(event.endsAt) - Date.parse(event.startsAt));
+    const elapsed = Math.max(0, Math.min(duration, eventClock() - Date.parse(event.startsAt)));
+    card.style.setProperty("--event-progress", `${elapsed / duration * 100}%`);
+    card.append(icon, copy, timing, cta);
+    return card;
+  }
+
+  function updateActiveEventCountdowns() {
+    let expired = false;
+    document.querySelectorAll(".immigre-active-event").forEach((card) => {
+      const remaining = Date.parse(card.dataset.eventEnds || "") - eventClock();
+      if (remaining <= 0) { expired = true; return; }
+      const countdown = card.querySelector("[data-event-countdown]");
+      if (countdown) countdown.textContent = eventCountdown(remaining);
+      const duration = Math.max(1, Date.parse(card.dataset.eventEnds || "") - Date.parse(card.dataset.eventStarts || ""));
+      const elapsed = Math.max(0, Math.min(duration, eventClock() - Date.parse(card.dataset.eventStarts || "")));
+      card.style.setProperty("--event-progress", `${elapsed / duration * 100}%`);
+    });
+    if (expired) renderActiveEvents(config.activeEvents);
+  }
+
+  function renderActiveEvents(events = config.activeEvents) {
+    window.clearInterval(activeEventTimer);
+    const active = Array.isArray(events) ? events.filter(activeEventNow).slice(0, 3) : [];
+    const hosts = [document.getElementById("webActiveEvents"), document.getElementById("appActiveEvents")].filter(Boolean);
+    hosts.forEach((host) => {
+      host.replaceChildren(...active.map(buildActiveEvent));
+      host.hidden = active.length === 0;
+    });
+    if (active.length && hosts.length) activeEventTimer = window.setInterval(updateActiveEventCountdowns, 1000);
   }
 
   function announcementSeenKey(announcement) {
@@ -454,6 +565,8 @@
       const remote = await response.json();
       if (remote?.flags && typeof remote.flags === "object") {
         config = { ...defaults, ...remote, flags: { ...defaults.flags, ...remote.flags }, cachedAt: Date.now() };
+        const remoteTime = Date.parse(remote.serverTime || "");
+        if (Number.isFinite(remoteTime)) serverClockOffset = remoteTime - Date.now();
         write(CONFIG_KEY, config);
       }
     } catch {
@@ -464,6 +577,7 @@
       window.dispatchEvent(new CustomEvent("immigre:runtime-ready", { detail: { config } }));
       ensureStatusBanner();
       scheduleAnnouncements(config.announcements);
+      renderActiveEvents(config.activeEvents);
     }
   }
 

@@ -30,6 +30,7 @@ assert.equal(config.flags.smartPreload, false);
 assert.equal(config.flags.offlineActions, true);
 assert.equal(config.flags.performanceHealth, true);
 assert.deepEqual(config.announcements, []);
+assert.deepEqual(config.activeEvents, []);
 
 const safeAnnouncement = announcementConfig({
   title: "  Kafpoints   x2  ",
@@ -70,6 +71,15 @@ announcementDb.operationRows = [{
   ends_at: "2026-09-17T00:00:00.000Z",
   updated_at: "2026-09-10T00:00:00.000Z",
   config_json: JSON.stringify({ message: "Une annonce visible dans toute l’application.", url: "/social-app/?view=feed", imageUrl: "https://tracker.example/bad.png", frequency: "session", priority: "important" }),
+}, {
+  id: "multiplier-1",
+  type: "kafpoints_multiplier",
+  title: "Week-end x2",
+  audience: "all",
+  starts_at: "2026-09-10T00:00:00.000Z",
+  ends_at: "2026-09-12T00:00:00.000Z",
+  updated_at: "2026-09-10T00:00:00.000Z",
+  config_json: JSON.stringify({ multiplier: 2 }),
 }];
 const announcementResponse = await getConfig({ env: { IMMIGRE_DB: announcementDb } });
 const announcementRuntime = await announcementResponse.json();
@@ -79,6 +89,11 @@ assert.equal(announcementRuntime.announcements[0].audience, "members");
 assert.equal(announcementRuntime.announcements[0].url, "/social-app/?view=feed");
 assert.equal(announcementRuntime.announcements[0].imageUrl, "");
 assert.equal(announcementRuntime.announcements[0].frequency, "session");
+assert.equal(announcementRuntime.activeEvents.length, 1);
+assert.equal(announcementRuntime.activeEvents[0].type, "kafpoints_multiplier");
+assert.equal(announcementRuntime.activeEvents[0].title, "Kafpoints x2");
+assert.equal(announcementRuntime.activeEvents[0].message, "Tous les gains de Kafpoints sont doublés pendant l’événement.");
+assert.equal(announcementRuntime.activeEvents[0].url, "/social-app/?view=missions");
 
 const crossSite = await postEvents({
   request: new Request("https://immigreprod.pages.dev/api/client-events", { method: "POST", headers: { Origin: "https://example.com", "Content-Type": "application/json" }, body: "{}" }),
