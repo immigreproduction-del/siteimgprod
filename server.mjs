@@ -44,7 +44,7 @@ const server = createServer(async (request, response) => {
   const requestedPath = url.pathname === "/"
     ? "/index.html"
     : url.pathname === "/assets/downloads/Immigre-App-latest.apk"
-      ? "/assets/downloads/Immigre-App-v1.2.8.apk"
+      ? "/assets/downloads/Immigre-App-v2.0.0.apk"
     : url.pathname === "/app" || url.pathname === "/app/"
       ? "/app/index.html"
     : url.pathname === "/social-app" || url.pathname === "/social-app/"

@@ -668,10 +668,10 @@
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        const apkVersion = versionName || "1.2.8";
-        setVersion(`${apkVersion} · V2.0`);
+        const apkVersion = versionName || "2.0.0";
+        setVersion(`${apkVersion} · V2 officielle`);
       } catch {
-        setVersion("1.2.8 · V2.0");
+        setVersion("2.0.0 · V2 officielle");
       }
       return;
     }

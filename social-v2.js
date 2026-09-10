@@ -527,7 +527,7 @@
     }
 
     if (isPdf) {
-      showPassportSaveFallback("Le PDF est disponible après la mise à jour Android 1.2.9.");
+      showPassportSaveFallback("Le PDF est disponible avec l’APK Android V2.0.0.");
       return;
     }
 
