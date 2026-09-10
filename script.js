@@ -543,7 +543,9 @@ const adminNotificationPriority = document.querySelector("#adminNotificationPrio
 const adminNotificationFrequency = document.querySelector("#adminNotificationFrequency");
 const adminNotificationStart = document.querySelector("#adminNotificationStart");
 const adminNotificationEnd = document.querySelector("#adminNotificationEnd");
-const adminNotificationSendPush = document.querySelector("#adminNotificationSendPush");
+const adminNotificationChannel = document.querySelector("#adminNotificationChannel");
+const adminNotificationChannelHint = document.querySelector("#adminNotificationChannelHint");
+const adminNotificationInAppFields = document.querySelectorAll("[data-admin-notification-in-app]");
 const adminNotificationPreview = document.querySelector("#adminNotificationPreview");
 const adminAnnouncementList = document.querySelector("#adminAnnouncementList");
 const adminNotificationDelivery = document.querySelector("#adminNotificationDelivery");
@@ -6624,6 +6626,33 @@ function setAdminAnnouncementDefaults() {
   if (adminNotificationEnd) adminNotificationEnd.value = adminLocalDateTime(end);
 }
 
+function adminNotificationChannels() {
+  const channel = adminNotificationChannel?.value || "in_app";
+  return {
+    inApp: channel !== "push",
+    sendPush: channel === "both" || channel === "push",
+  };
+}
+
+function syncAdminNotificationChannel() {
+  const { inApp, sendPush } = adminNotificationChannels();
+  adminNotificationInAppFields.forEach((field) => { field.hidden = !inApp; });
+  if (adminNotificationStart) adminNotificationStart.required = inApp;
+  if (adminNotificationEnd) adminNotificationEnd.required = inApp;
+  const guestOption = adminNotificationAudience?.querySelector('option[value="guests"]');
+  if (guestOption) guestOption.disabled = sendPush;
+  if (sendPush && adminNotificationAudience?.value === "guests") adminNotificationAudience.value = "members";
+  const submit = adminNotificationForm?.querySelector("[type='submit']");
+  if (submit) submit.textContent = sendPush ? (inApp ? "Programmer et envoyer" : "Envoyer le push") : "Programmer l’annonce";
+  if (adminNotificationChannelHint) {
+    adminNotificationChannelHint.textContent = sendPush
+      ? inApp
+        ? "L’annonce sera programmée dans l’app et le push partira immédiatement."
+        : "Le push partira immédiatement, sans annonce ni pop-up dans l’application."
+      : "L’annonce apparaîtra dans l’application, sans notification sur l’écran du téléphone.";
+  }
+}
+
 function adminAnnouncementPreview(payload) {
   if (!window.ImmigreRuntime?.previewAnnouncement) {
     if (adminNotificationStatus) adminNotificationStatus.textContent = "L’aperçu n’est pas encore disponible. Recharge la page.";
@@ -6668,6 +6697,7 @@ function unlockAdmin() {
   loadAdminCommunityPlaylists();
   setAdminOperationDefaults();
   setAdminAnnouncementDefaults();
+  syncAdminNotificationChannel();
   loadAdminControl().catch(() => {});
   loadAdminHealth().catch(() => {});
 }
@@ -7764,11 +7794,7 @@ adminOperationPopupEnabled?.addEventListener("change", () => {
 
 adminOperationPopupPreview?.addEventListener("click", () => adminAnnouncementPreview(operationAnnouncementPayload()));
 adminNotificationPreview?.addEventListener("click", () => adminAnnouncementPreview(standaloneAnnouncementPayload()));
-adminNotificationAudience?.addEventListener("change", () => {
-  const guests = adminNotificationAudience.value === "guests";
-  if (guests && adminNotificationSendPush) adminNotificationSendPush.checked = false;
-  if (adminNotificationSendPush) adminNotificationSendPush.disabled = guests;
-});
+adminNotificationChannel?.addEventListener("change", syncAdminNotificationChannel);
 
 adminOperationType?.addEventListener("change", () => {
   const multiplier = adminOperationType.value === "kafpoints_multiplier";
@@ -7886,28 +7912,33 @@ adminKafpointsAdjustForm?.addEventListener("submit", async (event) => {
 
 adminNotificationForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const sendPush = Boolean(adminNotificationSendPush?.checked);
-  if (sendPush && !window.confirm("Programmer l’annonce et envoyer aussi le push maintenant ?")) return;
+  const { inApp, sendPush } = adminNotificationChannels();
+  const confirmation = inApp
+    ? "Programmer l’annonce et envoyer aussi le push maintenant ?"
+    : "Envoyer cette notification push maintenant, sans créer d’annonce dans l’application ?";
+  if (sendPush && !window.confirm(confirmation)) return;
   const submit = adminNotificationForm.querySelector("[type='submit']");
   submit.disabled = true;
-  adminNotificationStatus.textContent = sendPush ? "Programmation et diffusion en cours..." : "Programmation en cours...";
+  adminNotificationStatus.textContent = sendPush ? (inApp ? "Programmation et diffusion en cours..." : "Envoi du push en cours...") : "Programmation en cours...";
   try {
+    const now = new Date();
     const result = await adminControlApi("create-announcement", {
       ...standaloneAnnouncementPayload(),
-      inApp: true,
+      inApp,
       sendPush,
-      startsAt: new Date(adminNotificationStart.value).toISOString(),
-      endsAt: new Date(adminNotificationEnd.value).toISOString(),
+      startsAt: inApp ? new Date(adminNotificationStart.value).toISOString() : now.toISOString(),
+      endsAt: inApp ? new Date(adminNotificationEnd.value).toISOString() : new Date(now.getTime() + 86400000).toISOString(),
     });
     renderAdminControl(result.dashboard);
     adminNotificationStatus.textContent = sendPush
-      ? `Annonce programmée · ${Number(result.delivered || 0)} appareil(s) notifié(s) sur ${Number(result.recipients || 0)} membre(s).`
+      ? `${inApp ? "Annonce programmée · " : "Push envoyé · "}${Number(result.delivered || 0)} appareil(s) notifié(s) sur ${Number(result.recipients || 0)} membre(s).`
       : "Annonce in-app programmée sur le site, Android et iOS.";
     adminNotificationTitle.value = "";
     adminNotificationMessage.value = "";
     if (adminNotificationImage) adminNotificationImage.value = "";
-    if (adminNotificationSendPush) adminNotificationSendPush.checked = false;
+    if (adminNotificationChannel) adminNotificationChannel.value = "in_app";
     setAdminAnnouncementDefaults();
+    syncAdminNotificationChannel();
   } catch (error) {
     adminNotificationStatus.textContent = error.message;
   } finally {
@@ -8933,11 +8964,11 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || sessionStorage.getItem("immigre-site-worker-v15-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v15-reloaded", "1");
+      if (!hadController || sessionStorage.getItem("immigre-site-worker-v16-reloaded") === "1") return;
+      sessionStorage.setItem("immigre-site-worker-v16-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=15", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=16", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

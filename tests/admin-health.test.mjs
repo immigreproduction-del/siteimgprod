@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import { onRequestPost, platformHealth } from "../functions/api/admin-control.js";
 
 function fakeDb() {
+  const state = { operationInserts: 0 };
   return {
+    state,
     prepare(sql) {
       let bindings = [];
       const statement = {
         bind(...values) { bindings = values; return statement; },
-        async run() { return { success: true, meta: { changes: 1 } }; },
+        async run() {
+          if (/INSERT INTO community_admin_operations/i.test(sql)) state.operationInserts += 1;
+          return { success: true, meta: { changes: 1 } };
+        },
         async first() {
           if (/SELECT 1 AS ok/i.test(sql)) return { ok: 1 };
           if (/FROM community_client_events/i.test(sql)) return { count: 4, latest_at: "2026-09-07T12:00:00.000Z" };
@@ -36,9 +41,10 @@ const catalog = {
   ],
 };
 
+const database = fakeDb();
 const env = {
   ADMIN_PASSWORD: "admin-secret",
-  IMMIGRE_DB: fakeDb(),
+  IMMIGRE_DB: database,
   PRODUCTS_KV: { async get(key, type) { return key === "soundcloud-tracks-cache" && type === "json" ? catalog : null; } },
   CLOUDINARY_CLOUD_NAME: "images",
   CLOUDINARY_API_KEY: "image-key",
@@ -81,6 +87,30 @@ const response = await onRequestPost({
 });
 assert.equal(response.status, 200);
 assert.equal((await response.json()).health.overall.status, "ok");
+
+const pushOnlyResponse = await onRequestPost({
+  request: new Request("https://immigreprod.pages.dev/api/admin-control", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "create-announcement",
+      username: "admin",
+      password: "admin-secret",
+      title: "Push uniquement",
+      message: "Ce message doit rester hors de l’application.",
+      audience: "members",
+      url: "/social-app/",
+      inApp: false,
+      sendPush: true,
+    }),
+  }),
+  env,
+});
+assert.equal(pushOnlyResponse.status, 200);
+const pushOnly = await pushOnlyResponse.json();
+assert.equal(pushOnly.inApp, false);
+assert.equal(pushOnly.sendPush, true);
+assert.equal(database.state.operationInserts, 0, "Un push seul ne doit pas créer d’annonce in-app.");
 
 const unavailable = await platformHealth(null, {});
 assert.equal(unavailable.overall.status, "error");

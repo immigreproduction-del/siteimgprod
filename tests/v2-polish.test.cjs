@@ -17,6 +17,7 @@ const appConfig = read("functions/api/app-config.js");
 assert.match(appConfig, /Tous les gains de Kafpoints sont doublés/);
 const webHome = read("index.html");
 assert.ok(webHome.indexOf('id="webActiveEvents"') < webHome.indexOf('class="web-app-program"'), "La bannière événement doit précéder le programme web.");
+assert.match(webHome, /<option value="push">Notification push uniquement<\/option>/);
 const appHome = read("social-app/index.html");
 assert.ok(appHome.indexOf('id="appActiveEvents"') < appHome.indexOf('id="hubV2ProgramV2"'), "La bannière événement doit précéder le programme dans l’app.");
 
