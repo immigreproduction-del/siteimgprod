@@ -27,6 +27,9 @@ public final class ImmigreAudioPlugin extends Plugin {
             if (command == null || command.isEmpty()) return;
             JSObject payload = new JSObject();
             payload.put("command", command);
+            if (intent.hasExtra(ImmigrePlaybackService.EXTRA_COMMAND_POSITION)) {
+                payload.put("position", intent.getLongExtra(ImmigrePlaybackService.EXTRA_COMMAND_POSITION, 0L));
+            }
             notifyListeners("mediaCommand", payload, true);
         }
     };
@@ -50,7 +53,7 @@ public final class ImmigreAudioPlugin extends Plugin {
     @PluginMethod
     public void getCapabilities(PluginCall call) {
         JSObject capabilities = new JSObject();
-        capabilities.put("engineVersion", 4);
+        capabilities.put("engineVersion", 5);
         capabilities.put("appVersionCode", BuildConfig.VERSION_CODE);
         capabilities.put("appVersionName", BuildConfig.VERSION_NAME);
         capabilities.put("backgroundPlayback", true);

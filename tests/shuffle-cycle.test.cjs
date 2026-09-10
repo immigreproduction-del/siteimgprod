@@ -54,4 +54,20 @@ while (manualState.remainingIds.length) {
 }
 assert(!remainingAfterManualPlay.includes("c"), "a manually played title stayed in the current shuffle cycle");
 
+let history = shuffleCycle.pushHistory(null, "a", 100, 1);
+history = shuffleCycle.pushHistory(history, "b", 100, 2);
+history = shuffleCycle.pushHistory(history, "c", 100, 3);
+let navigation = shuffleCycle.moveHistory(history, -1, 4);
+assert.equal(navigation.id, "b", "previous did not return the actually played title");
+navigation = shuffleCycle.moveHistory(navigation.state, -1, 5);
+assert.equal(navigation.id, "a", "rapid previous navigation lost the playback history");
+navigation = shuffleCycle.moveHistory(navigation.state, 1, 6);
+assert.equal(navigation.id, "b", "next did not move forward through playback history");
+history = shuffleCycle.pushHistory(navigation.state, "d", 100, 7);
+assert.deepEqual(history.ids, ["a", "b", "d"], "a new title did not discard stale forward history");
+
+const restoredHistory = shuffleCycle.hydrateHistory({ ids: ["a", "missing", "b", "a"], index: 3, updatedAt: 8 }, ids, 3);
+assert.deepEqual(restoredHistory.ids, ["a", "b", "a"], "persisted history was not filtered without losing repeat visits");
+assert.equal(restoredHistory.index, 2, "persisted history index was not restored");
+
 console.log("Shuffle cycle tests passed.");

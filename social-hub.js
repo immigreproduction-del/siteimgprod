@@ -25,6 +25,9 @@
   const pendingListenMaxAge = 6 * 60 * 60 * 1000;
   const shuffleCycleApi = window.ImmigreShuffleCycle;
   const shuffleCycleStorageKey = "immigre-app-shuffle-cycle-v1";
+  const shuffleHistoryStorageKey = "immigre-app-shuffle-history-v1";
+  const shuffleHistoryMaxAge = 7 * 24 * 60 * 60 * 1000;
+  const shuffleHistoryMaxEntries = 100;
   const favoriteTracksStorageKey = "immigre-music-favorites-v1";
   const recentTracksStorageKey = "immigre-music-recents-v1";
   const playbackResumeStorageKey = "immigre-music-resume-v1";
@@ -69,7 +72,7 @@
 
   const state = {
     tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
-    shuffleHistory: [], shuffleHistoryIndex: -1, shuffleCycle: readShuffleCycle(),
+    shuffleHistory: [], shuffleHistoryIndex: -1, shuffleHistorySnapshot: readObject(shuffleHistoryStorageKey, null), shuffleCycle: readShuffleCycle(),
     queue: readJson("immigre-app-hub-queue", []), cart: readJson("immigre-app-hub-cart", []),
     favoriteTrackIds: readJson(favoriteTracksStorageKey, []).map(String).slice(0, 200), recentTracks: readJson(recentTracksStorageKey, []).slice(0, 40), discoveryMode: "recommended", resumeSnapshot: readObject(playbackResumeStorageKey, null), pendingResumePosition: 0, playbackPersistAt: 0,
     homeLayout: normalizeHomeLayout(readJson("immigre-app-home-layout", defaultHomeLayout)),
@@ -81,7 +84,7 @@
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "", communityPlaylistDetailId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
-    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, listenSession: null, listenStartPromise: null, listenSyncTimer: null, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readPendingListenRecords(), listenFlushPromise: null,
+    currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, androidSessionDuration: 0, listenSession: null, listenStartPromise: null, listenSyncTimer: null, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readPendingListenRecords(), listenFlushPromise: null,
     recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: true, activityRequest: null, liveUpdatedAt: "",
     dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaimedAt: "", dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicStatusKnown: false, dailyKafmusicTimer: null, dailyKafmusicHideTimer: null,
     artworkTransition: null, miniTrackId: "", miniTrackTimer: null,
@@ -323,6 +326,38 @@
     } else if (card.parentElement !== musicPanel) {
       musicPanel.insertBefore(card, $(".hub-music-toolbar", musicPanel));
     }
+  }
+  function persistShuffleHistory() {
+    try {
+      if (!state.shuffle || !state.shuffleHistory.length) {
+        localStorage.removeItem(shuffleHistoryStorageKey);
+        return;
+      }
+      localStorage.setItem(shuffleHistoryStorageKey, JSON.stringify({
+        version: 1,
+        ids: state.shuffleHistory.map((track) => String(track?.id || "")).filter(Boolean),
+        index: state.shuffleHistoryIndex,
+        updatedAt: Date.now(),
+      }));
+    } catch {}
+  }
+  function restoreShuffleHistory() {
+    if (!state.shuffle || !state.tracks.length || state.shuffleHistory.length) return;
+    const snapshot = state.shuffleHistorySnapshot;
+    state.shuffleHistorySnapshot = null;
+    if (!snapshot || Date.now() - Number(snapshot.updatedAt || 0) > shuffleHistoryMaxAge) {
+      try { localStorage.removeItem(shuffleHistoryStorageKey); } catch {}
+      return;
+    }
+    const byId = new Map(state.tracks.map((track) => [String(track.id), track]));
+    const hydrated = shuffleCycleApi?.hydrateHistory
+      ? shuffleCycleApi.hydrateHistory(snapshot, [...byId.keys()], shuffleHistoryMaxEntries)
+      : snapshot;
+    state.shuffleHistory = (hydrated?.ids || []).map((id) => byId.get(String(id))).filter(Boolean);
+    state.shuffleHistoryIndex = state.shuffleHistory.length
+      ? Math.min(Math.max(Number(hydrated?.index || 0), 0), state.shuffleHistory.length - 1)
+      : -1;
+    persistShuffleHistory();
   }
   function activityMeta(entry) {
     if (["listen", "playlist"].includes(entry.type)) return { className: "music", glyph: "♫" };
@@ -1127,11 +1162,12 @@
       if (stableSystemSession) {
         state.androidSystemSession = true;
         await androidAudio.initialize();
-        await androidAudio.addListener("mediaCommand", ({ command }) => {
+        await androidAudio.addListener("mediaCommand", ({ command, position }) => {
           if (command === "play" && !state.isPlaying) togglePlayback();
           else if (command === "pause" && (state.isPlaying || state.playRequested)) pausePlayback();
           else if (command === "next") playNext();
           else if (command === "previous") playPrevious();
+          else if (command === "seek") seekPlayback(Number(position || 0) / 1000);
         });
         return;
       }
@@ -1146,15 +1182,18 @@
   function syncAndroidSystemSession(force = false) {
     if (!state.androidSystemSession || !state.currentTrack || !androidAudio?.updateSession) return;
     const now = Date.now();
-    if (!force && now - state.androidSessionSyncAt < 5000) return;
+    const duration = Math.round(Math.max(0, state.currentDuration) * 1000);
+    const durationBecameAvailable = duration > 0 && state.androidSessionDuration <= 0;
+    if (!force && !durationBecameAvailable && now - state.androidSessionSyncAt < 2000) return;
     state.androidSessionSyncAt = now;
+    state.androidSessionDuration = duration;
     androidAudio.updateSession({
       title: state.currentTrack.title || "Titre Immigre Production",
       artist: state.currentTrack.account || "Immigre Production",
       artwork: absoluteProductionUrl(state.currentTrack.artwork || fallbackArtwork),
       playing: Boolean(state.isPlaying),
       position: Math.round(Math.max(0, state.currentTime) * 1000),
-      duration: Math.round(Math.max(0, state.currentDuration) * 1000),
+      duration,
     }).catch((error) => {
       console.warn("Session multimedia Android indisponible", error);
       state.androidSystemSession = false;
@@ -1281,11 +1320,32 @@
   function recordShuffleTrack(track) {
     if (!state.shuffle || !track?.id) return;
     markShuffleCycleTrack(track);
-    const current = state.shuffleHistory[state.shuffleHistoryIndex];
-    if (current?.id === track.id) return;
-    if (state.shuffleHistoryIndex < state.shuffleHistory.length - 1) state.shuffleHistory = state.shuffleHistory.slice(0, state.shuffleHistoryIndex + 1);
-    state.shuffleHistory.push(track);
-    state.shuffleHistoryIndex = state.shuffleHistory.length - 1;
+    const lookup = new Map([...state.tracks, ...state.contextList, ...state.shuffleHistory, track].map((item) => [String(item?.id || ""), item]));
+    const history = shuffleCycleApi?.pushHistory
+      ? shuffleCycleApi.pushHistory({ ids: state.shuffleHistory.map((item) => String(item?.id || "")), index: state.shuffleHistoryIndex }, track.id, shuffleHistoryMaxEntries)
+      : null;
+    if (history) {
+      state.shuffleHistory = history.ids.map((id) => lookup.get(id)).filter(Boolean);
+      state.shuffleHistoryIndex = history.index;
+    } else {
+      const current = state.shuffleHistory[state.shuffleHistoryIndex];
+      if (current?.id === track.id) return;
+      if (state.shuffleHistoryIndex < state.shuffleHistory.length - 1) state.shuffleHistory = state.shuffleHistory.slice(0, state.shuffleHistoryIndex + 1);
+      state.shuffleHistory.push(track);
+      if (state.shuffleHistory.length > shuffleHistoryMaxEntries) state.shuffleHistory = state.shuffleHistory.slice(-shuffleHistoryMaxEntries);
+      state.shuffleHistoryIndex = state.shuffleHistory.length - 1;
+    }
+    persistShuffleHistory();
+  }
+
+  function moveShuffleHistory(offset) {
+    const history = { ids: state.shuffleHistory.map((track) => String(track?.id || "")), index: state.shuffleHistoryIndex };
+    const moved = shuffleCycleApi?.moveHistory?.(history, offset);
+    const targetIndex = moved?.moved ? moved.state.index : state.shuffleHistoryIndex + offset;
+    if (targetIndex < 0 || targetIndex >= state.shuffleHistory.length) return null;
+    state.shuffleHistoryIndex = targetIndex;
+    persistShuffleHistory();
+    return state.shuffleHistory[targetIndex] || null;
   }
 
   function listenSource() {
@@ -1597,6 +1657,20 @@
     state.isPlaying = false;
     updatePlayerUi();
   }
+  function seekPlayback(positionSeconds) {
+    const duration = Math.max(0, Number(state.currentDuration || state.androidDuration / 1000 || 0));
+    const target = duration > 0 ? clamp(Number(positionSeconds || 0), 0, duration) : Math.max(0, Number(positionSeconds || 0));
+    if (state.androidNative && state.androidCurrentNativeId) {
+      androidAudio.seek({ position: Math.round(target * 1000) }).catch(() => {});
+    } else if (state.nativeAudio) {
+      const audio = $("#hubAudio");
+      if (Number.isFinite(audio.duration) && audio.duration > 0) audio.currentTime = Math.min(target, audio.duration);
+    } else if (state.widget) {
+      state.widget.seekTo(target * 1000);
+    }
+    setProgress(target, duration);
+    syncAndroidSystemSession(true);
+  }
   function togglePlayback() {
     if (!state.currentTrack) return state.tracks[0] && playTrack(state.tracks[0], state.tracks, 0, { open: false });
     nativeHaptic();
@@ -1630,16 +1704,14 @@
   }
   function playNext({ automatic = false } = {}) {
     if (!automatic) nativeHaptic();
-    if (state.androidNative && state.androidCurrentNativeId) { androidAudio.next().catch(() => showToast("Aucun titre suivant.")); return; }
+    if (state.androidNative && state.androidCurrentNativeId && !state.shuffle) { androidAudio.next().catch(() => showToast("Aucun titre suivant.")); return; }
     if (state.queue.length) {
       const queued = state.queue.shift(); localStorage.setItem("immigre-app-hub-queue", JSON.stringify(state.queue)); renderQueue();
       const index = state.tracks.findIndex((item) => item.id === queued.id); return playTrack(queued, state.tracks, index, { open: !$("#hubPlayerScreen").hidden, direction: "next" });
     }
     if (state.shuffle && state.shuffleHistoryIndex < state.shuffleHistory.length - 1) {
-      const historyIndex = state.shuffleHistoryIndex + 1;
-      const historyTrack = state.shuffleHistory[historyIndex];
+      const historyTrack = moveShuffleHistory(1);
       const contextIndex = state.contextList.findIndex((item) => item.id === historyTrack?.id);
-      state.shuffleHistoryIndex = historyIndex;
       return playTrack(historyTrack, state.contextList.length ? state.contextList : [historyTrack], contextIndex >= 0 ? contextIndex : 0, { open: !$("#hubPlayerScreen").hidden, direction: "next", historyNavigation: true });
     }
     const index = nextContextIndex();
@@ -1648,14 +1720,13 @@
   }
   function playPrevious() {
     nativeHaptic();
-    if (state.androidNative && state.androidCurrentNativeId) { androidAudio.previous().catch(() => showToast("Aucun titre précédent.")); return; }
     const audio = $("#hubAudio");
-    if (state.nativeAudio && audio.currentTime > 5) { audio.currentTime = 0; return; }
+    const position = state.androidNative ? state.currentTime : state.nativeAudio ? audio.currentTime : state.currentTime;
+    if (position > 5) { seekPlayback(0); return; }
+    if (state.androidNative && state.androidCurrentNativeId && !state.shuffle) { androidAudio.previous().catch(() => showToast("Aucun titre précédent.")); return; }
     if (state.shuffle && state.shuffleHistoryIndex > 0) {
-      const historyIndex = state.shuffleHistoryIndex - 1;
-      const historyTrack = state.shuffleHistory[historyIndex];
+      const historyTrack = moveShuffleHistory(-1);
       const contextIndex = state.contextList.findIndex((item) => item.id === historyTrack?.id);
-      state.shuffleHistoryIndex = historyIndex;
       return playTrack(historyTrack, state.contextList.length ? state.contextList : [historyTrack], contextIndex >= 0 ? contextIndex : 0, { open: true, direction: "previous", historyNavigation: true });
     }
     if (!state.contextList.length) return;
@@ -1818,11 +1889,11 @@
     if (!navigator.mediaSession?.setActionHandler) return;
     const handlers = {
       play: () => togglePlayback(), pause: () => pausePlayback(), nexttrack: () => playNext(), previoustrack: () => playPrevious(),
+      seekbackward: (details) => seekPlayback(state.currentTime - Number(details?.seekOffset || 10)),
+      seekforward: (details) => seekPlayback(state.currentTime + Number(details?.seekOffset || 10)),
+      seekto: (details) => seekPlayback(Number(details?.seekTime || 0)),
     };
     Object.entries(handlers).forEach(([action, handler]) => { try { navigator.mediaSession.setActionHandler(action, handler); } catch {} });
-    ["seekbackward", "seekforward", "seekto"].forEach((action) => {
-      try { navigator.mediaSession.setActionHandler(action, null); } catch {}
-    });
   }
 
   async function loadRadioQueue() {
@@ -1854,6 +1925,7 @@
       state.tracks = cached.tracks;
       state.products = cached.products?.length ? cached.products : fallbackProducts;
       state.dataFingerprint = JSON.stringify([state.tracks, state.products]);
+      restoreShuffleHistory();
       renderHome(); renderRecentActivity(); renderMusic(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
       window.dispatchEvent(new CustomEvent("immigre:catalog-cache", { detail: { updatedAt: cached.updatedAt || "" } }));
     }
@@ -1873,6 +1945,7 @@
       state.tracks = tracks;
       state.products = products;
       state.dataFingerprint = fingerprint;
+      restoreShuffleHistory();
       renderHome(); renderRecentActivity(); renderMusic(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
     }
     })().finally(() => { window.ImmigreRuntime?.measure?.("Chargement du catalogue", startedAt, { screen: state.activeView }); state.dataRequest = null; });
@@ -2217,9 +2290,9 @@
     window.addEventListener("immigre:activity-refresh", () => { const active = state.activityRequest; if (active) active.finally(() => loadRecentActivity()); else loadRecentActivity(); });
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; state.miniShortcutDismissed = false; localStorage.removeItem("immigre-mini-shortcut-dismissed"); syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer); $("#hubSocialMusicClose").addEventListener("click", (event) => { event.stopPropagation(); pausePlayback(); state.miniShortcutDismissed = true; localStorage.setItem("immigre-mini-shortcut-dismissed", "1"); syncMiniPlayerVisibility(); });
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious); $("#hubPlayerNextUp").addEventListener("click", () => playNext()); $("#hubPlayerFavorite")?.addEventListener("click", () => toggleFavoriteTrack(state.currentTrack));
-    $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; if (state.shuffle) resetShuffleCycle(state.contextList.length ? state.contextList : state.tracks, state.currentTrack); else { state.shuffleCycle = null; persistShuffleCycle(); } localStorage.setItem("immigre-app-shuffle", state.shuffle); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: state.shuffle }).catch(() => {}); updatePlayerUi(); });
+    $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; if (state.shuffle) resetShuffleCycle(state.contextList.length ? state.contextList : state.tracks, state.currentTrack); else { state.shuffleCycle = null; persistShuffleCycle(); } localStorage.setItem("immigre-app-shuffle", state.shuffle); persistShuffleHistory(); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: false }).catch(() => {}); updatePlayerUi(); });
     $("#hubRepeat").addEventListener("click", () => { nativeHaptic(); state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setRepeat({ mode: state.repeat }).catch(() => {}); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });
-    $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; if (state.androidNative && state.androidCurrentNativeId) { if (state.androidDuration > 0) androidAudio.seek({ position: Math.round(ratio * state.androidDuration) }).catch(() => {}); } else if (state.nativeAudio) { const audio = $("#hubAudio"); if (Number.isFinite(audio.duration)) audio.currentTime = ratio * audio.duration; } else state.widget?.getDuration((duration) => state.widget.seekTo(ratio * duration)); });
+    $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; const duration = state.currentDuration || state.androidDuration / 1000; if (duration > 0) seekPlayback(ratio * duration); });
     $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); });
     window.addEventListener("immigre:viewchange", (event) => onViewChange(event.detail?.view || "home"));
     bindSwipe(); bindMusicSpaceSwipe();

@@ -34,6 +34,7 @@ public final class ImmigrePlaybackService extends Service {
     public static final String EXTRA_POSITION = "position";
     public static final String EXTRA_DURATION = "duration";
     public static final String EXTRA_COMMAND = "command";
+    public static final String EXTRA_COMMAND_POSITION = "commandPosition";
 
     private static final String CHANNEL_ID = "immigre_playback";
     private static final int NOTIFICATION_ID = 487;
@@ -55,6 +56,7 @@ public final class ImmigrePlaybackService extends Service {
             @Override public void onPause() { dispatchCommand("pause"); }
             @Override public void onSkipToNext() { dispatchCommand("next"); }
             @Override public void onSkipToPrevious() { dispatchCommand("previous"); }
+            @Override public void onSeekTo(long requestedPosition) { dispatchSeek(requestedPosition); }
         });
         mediaSession.setActive(true);
         updateSessionState();
@@ -81,6 +83,7 @@ public final class ImmigrePlaybackService extends Service {
             playing = intent.getBooleanExtra(EXTRA_PLAYING, playing);
             position = Math.max(0L, intent.getLongExtra(EXTRA_POSITION, position));
             duration = Math.max(0L, intent.getLongExtra(EXTRA_DURATION, duration));
+            if (duration > 0L) position = Math.min(position, duration);
         }
         updateSessionState();
         startForeground(NOTIFICATION_ID, buildNotification());
@@ -99,13 +102,27 @@ public final class ImmigrePlaybackService extends Service {
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
     }
 
+    private void dispatchSeek(long requestedPosition) {
+        position = Math.max(0L, requestedPosition);
+        if (duration > 0L) position = Math.min(position, duration);
+        Intent broadcast = new Intent(ACTION_MEDIA_COMMAND)
+            .setPackage(getPackageName())
+            .putExtra(EXTRA_COMMAND, "seek")
+            .putExtra(EXTRA_COMMAND_POSITION, position);
+        sendBroadcast(broadcast);
+        updateSessionState();
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+    }
+
     private void updateSessionState() {
         if (mediaSession == null) return;
         long actions = PlaybackState.ACTION_PLAY
             | PlaybackState.ACTION_PAUSE
             | PlaybackState.ACTION_PLAY_PAUSE
             | PlaybackState.ACTION_SKIP_TO_NEXT
-            | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
+            | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+            | PlaybackState.ACTION_SEEK_TO;
         mediaSession.setPlaybackState(new PlaybackState.Builder()
             .setActions(actions)
             .setState(

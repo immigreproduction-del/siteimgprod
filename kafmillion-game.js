@@ -79,6 +79,7 @@
     immersiveParent: null,
     immersiveNextSibling: null,
     timers: new Set(),
+    pausableTimers: new Set(),
     experienceOpen: false,
     effectToken: 0,
     effectActive: false,
@@ -109,6 +110,8 @@
     themePanelNextSibling: null,
     hostDialogueToken: 0,
     lastHostDialogue: Object.create(null),
+    lifecycleSuspended: false,
+    lifecycleAudio: null,
   };
 
   const game = $("#kqmGame");
@@ -229,17 +232,49 @@
         : `<strong>Jeu principal · Général activé</strong><span>${countLabel} · questions générales uniquement</span>`;
     }
   }
+  const armPausableTimer = (record) => {
+    record.startedAt = Date.now();
+    record.timer = window.setTimeout(() => {
+      state.timers.delete(record.timer);
+      state.pausableTimers.delete(record);
+      record.timer = 0;
+      record.callback();
+    }, Math.max(0, record.remaining));
+    state.timers.add(record.timer);
+    return record.timer;
+  };
   const later = (callback, delay) => {
-    const timer = window.setTimeout(() => { state.timers.delete(timer); callback(); }, delay);
-    state.timers.add(timer);
-    return timer;
+    const record = { callback, remaining: Math.max(0, Number(delay || 0)), startedAt: 0, timer: 0 };
+    state.pausableTimers.add(record);
+    return armPausableTimer(record);
   };
 
   function clearTimers() {
     state.timers.forEach((timer) => window.clearTimeout(timer));
     state.timers.clear();
+    state.pausableTimers.clear();
     state.effectWatchdog = 0;
     game?.classList.remove("is-entering-game");
+  }
+
+  function pauseLifecycleTimers() {
+    const now = Date.now();
+    state.pausableTimers.forEach((record) => {
+      if (!record.timer) return;
+      window.clearTimeout(record.timer);
+      state.timers.delete(record.timer);
+      record.remaining = Math.max(0, record.remaining - (now - record.startedAt));
+      record.timer = 0;
+    });
+    if (state.effectWatchdog) {
+      window.clearTimeout(state.effectWatchdog);
+      state.timers.delete(state.effectWatchdog);
+      state.effectWatchdog = 0;
+    }
+  }
+
+  function resumeLifecycleTimers() {
+    state.pausableTimers.forEach((record) => { if (!record.timer) armPausableTimer(record); });
   }
 
   function stopCue() {
@@ -275,6 +310,7 @@
   }
 
   function playIntroTheme() {
+    if (state.lifecycleSuspended) return;
     if (!state.introThemeSource) chooseIntroTheme();
     introThemePlayer.play().catch(() => { $("#kqmIntroPlay").hidden = false; });
   }
@@ -287,7 +323,7 @@
   }
 
   function playBackground(index = state.questionIndex) {
-    if (!state.experienceOpen || game.dataset.screen !== "question" || state.effectActive) return;
+    if (state.lifecycleSuspended || !state.experienceOpen || game.dataset.screen !== "question" || state.effectActive) return;
     const name = tierCue(index);
     const source = CUES[name];
     if (!source) return;
@@ -300,6 +336,8 @@
   }
 
   function stopAllAudio() {
+    state.lifecycleSuspended = false;
+    state.lifecycleAudio = null;
     stopCue();
     stopBackground(true);
     stopIntroTheme();
@@ -324,6 +362,7 @@
   }
 
   function playEffect(name, { volume = .9, resumeBackground = false, onEnded = null } = {}) {
+    if (state.lifecycleSuspended) return;
     const source = CUES[name];
     if (!source) {
       if (resumeBackground) playBackground();
@@ -373,6 +412,36 @@
     };
     armWatchdog(Math.max(15000, (CUE_FALLBACK_MS[name] ?? 800) + 8000));
     cuePlayer.play().catch(() => later(finishEffect, CUE_FALLBACK_MS[name] ?? 800));
+  }
+
+  function suspendForLifecycle() {
+    if (state.lifecycleSuspended || (!state.experienceOpen && !state.soundPromptOpen)) return;
+    const introVideo = $("#kqmIntroVideo");
+    state.lifecycleSuspended = true;
+    state.lifecycleAudio = {
+      cue: !cuePlayer.paused && !cuePlayer.ended,
+      background: !backgroundPlayer.paused && !backgroundPlayer.ended,
+      introTheme: !introThemePlayer.paused && !introThemePlayer.ended,
+      introVideo: Boolean(introVideo && !introVideo.paused && !introVideo.ended),
+    };
+    cuePlayer.pause();
+    backgroundPlayer.pause();
+    introThemePlayer.pause();
+    introVideo?.pause();
+    pauseLifecycleTimers();
+  }
+
+  function resumeFromLifecycleGesture() {
+    if (!state.lifecycleSuspended || document.visibilityState !== "visible") return;
+    const snapshot = state.lifecycleAudio || {};
+    state.lifecycleSuspended = false;
+    state.lifecycleAudio = null;
+    resumeLifecycleTimers();
+    if (!state.experienceOpen) return;
+    if (snapshot.cue) cuePlayer.play().catch(() => cuePlayer.onerror?.());
+    if (snapshot.background) backgroundPlayer.play().catch(() => {});
+    if (snapshot.introTheme) introThemePlayer.play().catch(() => {});
+    if (snapshot.introVideo) $("#kqmIntroVideo")?.play().catch(() => {});
   }
 
   function applyAccess(user) {
@@ -1606,7 +1675,18 @@
 
   window.addEventListener("immigre:authchange", (event) => { applyAccess(event.detail?.user || null); void loadRewardStatus(); });
   window.addEventListener("focus", refreshRewardStatusForCurrentDay);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshRewardStatusForCurrentDay(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") suspendForLifecycle();
+    else refreshRewardStatusForCurrentDay();
+  });
+  window.addEventListener("pagehide", suspendForLifecycle);
+  document.addEventListener("freeze", suspendForLifecycle);
+  document.addEventListener("pointerdown", resumeFromLifecycleGesture, true);
+  document.addEventListener("keydown", resumeFromLifecycleGesture, true);
+  window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => {
+    if (!isActive) suspendForLifecycle();
+    else refreshRewardStatusForCurrentDay();
+  });
   applyAccess(null);
   setupAnnouncement();
   fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => { applyAccess(data?.user || null); if (data?.user) void loadRewardStatus(); }).catch(() => {});
