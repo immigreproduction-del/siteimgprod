@@ -235,7 +235,17 @@ export async function kafmillionRewardStatus(db, userId, limit = 3) {
   const rewardedGames = Math.max(0, Number(row?.rewarded_games || 0));
   const personalBonusGames = bonuses.reduce((total, bonus) => total + Math.max(0, Number(bonus.gamesRemaining || 0)), 0);
   const remaining = Math.max(0, standardLimit - rewardedGames) + personalBonusGames;
-  return { rewardedGames, remaining, limit: rewardedGames + remaining, standardLimit, bonusGames, personalBonusGames, day, resetsAt: kafNextResetAt() };
+  return {
+    rewardedGames,
+    remaining,
+    limit: rewardedGames + remaining,
+    standardLimit,
+    bonusGames,
+    personalBonusGames,
+    personalBonusExpiresAt: bonuses[0]?.endsAt || "",
+    day,
+    resetsAt: kafNextResetAt(),
+  };
 }
 
 async function activeKafmillionPersonalBonuses(db, userId, value = new Date().toISOString()) {

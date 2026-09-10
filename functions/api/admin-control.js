@@ -257,28 +257,63 @@ async function memberRows(db, search = "") {
   const term = cleanText(search, 40);
   const where = term ? "WHERE LOWER(u.username) LIKE LOWER(?) OR LOWER(COALESCE(u.display_name, '')) LIKE LOWER(?)" : "";
   const bindings = term ? [`%${term}%`, `%${term}%`] : [];
-  const rows = await safeAll(db, `SELECT u.id, u.username, COALESCE(u.display_name, u.username) AS display_name, u.avatar_url, u.created_at, u.last_seen_at,
-    COALESCE((SELECT SUM(points) FROM community_kafpoints_ledger WHERE user_id = u.id), 0) AS earned,
-    COALESCE((SELECT SUM(cost) FROM community_kafpoints_purchases WHERE user_id = u.id), 0) AS spent
-    FROM community_users u ${where}
-    ORDER BY COALESCE(u.last_seen_at, u.created_at) DESC LIMIT 20`, bindings);
+  // Keep the member directory independent from optional profile migrations and
+  // reward tables. Enrichment failures must never turn a valid directory empty.
+  const rows = await safeAll(db, `SELECT u.id, u.username, COALESCE(u.display_name, u.username) AS display_name, u.avatar_url, u.created_at
+    FROM community_users u ${where} ORDER BY u.created_at DESC LIMIT 50`, bindings);
+  if (!rows.length) return [];
+  const ids = rows.map((row) => row.id);
+  const placeholders = ids.map(() => "?").join(",");
+  const now = new Date().toISOString();
+  const [activityRows, earnedRows, spentRows, bonusRows] = await Promise.all([
+    safeAll(db, `SELECT id, last_seen_at FROM community_users WHERE id IN (${placeholders})`, ids),
+    safeAll(db, `SELECT user_id, COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id IN (${placeholders}) GROUP BY user_id`, ids),
+    safeAll(db, `SELECT user_id, COALESCE(SUM(cost), 0) AS total FROM community_kafpoints_purchases WHERE user_id IN (${placeholders}) GROUP BY user_id`, ids),
+    safeAll(db, `SELECT user_id, COALESCE(SUM(games_remaining), 0) AS total FROM community_kafmillion_personal_bonuses
+      WHERE user_id IN (${placeholders}) AND games_remaining > 0 AND starts_at <= ? AND ends_at > ? GROUP BY user_id`, [...ids, now, now]),
+  ]);
+  const activityByUser = new Map(activityRows.map((row) => [row.id, row.last_seen_at || ""]));
+  const earnedByUser = new Map(earnedRows.map((row) => [row.user_id, Number(row.total || 0)]));
+  const spentByUser = new Map(spentRows.map((row) => [row.user_id, Number(row.total || 0)]));
+  const bonusByUser = new Map(bonusRows.map((row) => [row.user_id, Number(row.total || 0)]));
   return rows.map((row) => ({
     id: row.id,
     username: row.username,
     displayName: row.display_name,
     avatarUrl: row.avatar_url || "",
     createdAt: row.created_at || "",
-    lastSeenAt: row.last_seen_at || "",
-    earned: Number(row.earned || 0),
-    spent: Number(row.spent || 0),
-    balance: Math.max(0, Number(row.earned || 0) - Number(row.spent || 0)),
+    lastSeenAt: activityByUser.get(row.id) || "",
+    earned: earnedByUser.get(row.id) || 0,
+    spent: spentByUser.get(row.id) || 0,
+    balance: Math.max(0, (earnedByUser.get(row.id) || 0) - (spentByUser.get(row.id) || 0)),
+    qvgdkBonusGames: bonusByUser.get(row.id) || 0,
+  }));
+}
+
+async function activePersonalQvgdkGrants(db) {
+  const now = new Date().toISOString();
+  const rows = await safeAll(db, `SELECT b.id, b.user_id, b.games_remaining, b.ends_at, b.reason, b.granted_by, b.created_at,
+    u.username, COALESCE(u.display_name, u.username) AS display_name
+    FROM community_kafmillion_personal_bonuses b JOIN community_users u ON u.id = b.user_id
+    WHERE b.games_remaining > 0 AND b.starts_at <= ? AND b.ends_at > ?
+    ORDER BY b.created_at DESC LIMIT 100`, [now, now]);
+  return rows.map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    username: row.username,
+    displayName: row.display_name,
+    gamesRemaining: Number(row.games_remaining || 0),
+    endsAt: row.ends_at,
+    reason: row.reason,
+    grantedBy: row.granted_by,
+    createdAt: row.created_at,
   }));
 }
 
 async function dashboard(db, env, search = "") {
   const dayStart = kafDayStart();
   const activeSince = new Date(Date.now() - 24 * 3600000).toISOString();
-  const [users, activeUsers, posts, listens, games, kafpoints, pushDevices, operations, audits, settings, missionControl, members] = await Promise.all([
+  const [users, activeUsers, posts, listens, games, kafpoints, pushDevices, operations, audits, settings, missionControl, members, personalQvgdkGrants] = await Promise.all([
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_users"),
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_users WHERE last_seen_at >= ?", [activeSince]),
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_posts WHERE created_at >= ?", [dayStart]),
@@ -293,6 +328,7 @@ async function dashboard(db, env, search = "") {
     adminGameSettings(db),
     adminMissionControl(db),
     memberRows(db, search),
+    activePersonalQvgdkGrants(db),
   ]);
   return {
     stats: {
@@ -320,6 +356,7 @@ async function dashboard(db, env, search = "") {
       createdAt: row.created_at,
     })),
     members,
+    personalQvgdkGrants,
   };
 }
 

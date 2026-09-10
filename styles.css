@@ -9792,6 +9792,20 @@ html.is-ios .global-player-queue {
   margin-top: 16px;
 }
 
+.admin-control-grid-members .admin-control-member-directory {
+  grid-row: 1 / span 2;
+}
+
+.admin-control-grid-members #adminKafmillionPersonalBonusForm {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.admin-control-grid-members #adminKafpointsAdjustForm {
+  grid-column: 2;
+  grid-row: 2;
+}
+
 .admin-control-block {
   padding: 20px;
   border: 1px solid var(--line);
@@ -9992,7 +10006,15 @@ html.is-ios .global-player-queue {
   color: var(--ink);
   background: transparent;
   text-align: left;
-  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.admin-control-member.is-selected {
+  margin-inline: -9px;
+  padding-inline: 9px;
+  border-color: color-mix(in srgb, #087b83 35%, var(--line));
+  border-radius: 8px;
+  background: color-mix(in srgb, #5ee1e6 12%, transparent);
 }
 
 .admin-control-member:last-child {
@@ -10035,6 +10057,80 @@ html.is-ios .global-player-queue {
   color: #a46600;
   font-style: normal;
   font-weight: 950;
+}
+
+.admin-member-qvgdk-bonus {
+  color: #087b83 !important;
+  font-weight: 900;
+}
+
+.admin-control-member-actions {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.admin-control-member-actions button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--panel-strong);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.admin-control-member-actions button[aria-pressed="true"] {
+  border-color: #087b83;
+  color: #fff;
+  background: #087b83;
+}
+
+.admin-qvgdk-active {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-qvgdk-active > header {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 7px;
+}
+
+.admin-qvgdk-active > header small,
+.admin-qvgdk-active article small {
+  color: var(--muted);
+}
+
+.admin-qvgdk-active article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-qvgdk-active article strong,
+.admin-qvgdk-active article small,
+.admin-qvgdk-active article span {
+  display: block;
+}
+
+.admin-qvgdk-active article > span {
+  text-align: right;
+  font-size: 0.76rem;
+  font-weight: 850;
+}
+
+.admin-qvgdk-active article b {
+  color: #087b83;
+  font-size: 1.05rem;
 }
 
 .admin-control-notification-form {
@@ -10209,6 +10305,13 @@ html.is-ios .global-player-queue {
 
   .admin-control-grid {
     grid-template-columns: 1fr;
+  }
+
+  .admin-control-grid-members .admin-control-member-directory,
+  .admin-control-grid-members #adminKafmillionPersonalBonusForm,
+  .admin-control-grid-members #adminKafpointsAdjustForm {
+    grid-column: auto;
+    grid-row: auto;
   }
 
   .admin-health-services {

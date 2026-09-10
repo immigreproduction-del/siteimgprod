@@ -537,6 +537,7 @@ const adminKafmillionPersonalBonusGames = document.querySelector("#adminKafmilli
 const adminKafmillionPersonalBonusExpires = document.querySelector("#adminKafmillionPersonalBonusExpires");
 const adminKafmillionPersonalBonusReason = document.querySelector("#adminKafmillionPersonalBonusReason");
 const adminKafmillionPersonalBonusStatus = document.querySelector("#adminKafmillionPersonalBonusStatus");
+const adminKafmillionActiveGrants = document.querySelector("#adminKafmillionActiveGrants");
 const adminNotificationForm = document.querySelector("#adminNotificationForm");
 const adminNotificationTitle = document.querySelector("#adminNotificationTitle");
 const adminNotificationMessage = document.querySelector("#adminNotificationMessage");
@@ -6425,12 +6426,22 @@ function renderAdminOperations(operations = [], compact = false) {
 
 function renderAdminMembers(members = []) {
   if (!adminControlMembers) return;
+  const selected = new Set((adminKafmillionPersonalBonusMembers?.value || "").split(/[,;\n]/).map((value) => value.trim().toLocaleLowerCase("fr-FR")).filter(Boolean));
   adminControlMembers.innerHTML = members.length ? members.map((member) => `
-    <button class="admin-control-member" type="button" data-admin-select-member="${escapeHtml(member.username)}">
+    <article class="admin-control-member ${selected.has(member.username.toLocaleLowerCase("fr-FR")) ? "is-selected" : ""}">
       <span class="admin-control-member-avatar">${member.avatarUrl ? `<img src="${escapeHtml(member.avatarUrl)}" alt="" />` : escapeHtml(member.username.slice(0, 1).toUpperCase())}</span>
-      <span><strong>${escapeHtml(member.displayName)}</strong><small>@${escapeHtml(member.username)} · ${member.lastSeenAt ? `vu ${escapeHtml(adminControlDate(member.lastSeenAt))}` : "jamais connecté"}</small></span>
+      <span><strong>${escapeHtml(member.displayName)}</strong><small>@${escapeHtml(member.username)} · ${member.lastSeenAt ? `vu ${escapeHtml(adminControlDate(member.lastSeenAt))}` : "activité indisponible"}</small>${Number(member.qvgdkBonusGames || 0) ? `<small class="admin-member-qvgdk-bonus">+${Number(member.qvgdkBonusGames)} partie(s) QVGDK disponible(s)</small>` : ""}</span>
       <em>${Number(member.balance || 0).toLocaleString("fr-FR")} KP</em>
-    </button>`).join("") : `<p class="admin-control-empty">Aucun membre trouvé.</p>`;
+      <span class="admin-control-member-actions"><button type="button" data-admin-fill-kp="${escapeHtml(member.username)}">Ajuster KP</button><button type="button" data-admin-toggle-qvgdk="${escapeHtml(member.username)}" aria-pressed="${selected.has(member.username.toLocaleLowerCase("fr-FR"))}">${selected.has(member.username.toLocaleLowerCase("fr-FR")) ? "Sélectionné" : "Sélectionner"}</button></span>
+    </article>`).join("") : `<p class="admin-control-empty">Aucun membre trouvé. Efface la recherche ou actualise la liste.</p>`;
+}
+
+function renderAdminPersonalQvgdkGrants(grants = []) {
+  if (!adminKafmillionActiveGrants) return;
+  adminKafmillionActiveGrants.innerHTML = grants.length ? grants.map((grant) => `<article>
+    <div><strong>${escapeHtml(grant.displayName || grant.username)}</strong><small>@${escapeHtml(grant.username)} · ${escapeHtml(grant.reason || "Attribution admin")}</small></div>
+    <span><b>${Number(grant.gamesRemaining || 0)}</b> restante(s)<small>jusqu’au ${escapeHtml(adminControlDate(grant.endsAt))}</small></span>
+  </article>`).join("") : `<p class="admin-control-empty">Aucune partie personnelle active.</p>`;
 }
 
 function renderAdminAudit(audits = []) {
@@ -6587,6 +6598,7 @@ function renderAdminControl(data) {
   }
   renderAdminAudit(data.audits || []);
   renderAdminMembers(data.members || []);
+  renderAdminPersonalQvgdkGrants(data.personalQvgdkGrants || []);
   renderAdminMissionControl(data);
   if (adminKafmillionDailyLimit) adminKafmillionDailyLimit.value = String(data.settings?.kafmillionDailyLimit || 3);
   if (adminNotificationDelivery) {
@@ -7776,17 +7788,22 @@ adminPanel?.addEventListener("click", async (event) => {
     selectAdminControlTab(tab.dataset.adminControlTab || tab.dataset.adminControlGo);
     return;
   }
-  const member = event.target.closest("[data-admin-select-member]");
-  if (member) {
+  const kpMember = event.target.closest("[data-admin-fill-kp]");
+  if (kpMember) {
     selectAdminControlTab("members");
-    const username = member.dataset.adminSelectMember || "";
+    const username = kpMember.dataset.adminFillKp || "";
     adminKafpointsMember.value = username;
-    if (adminKafmillionPersonalBonusMembers && username) {
-      const selected = adminKafmillionPersonalBonusMembers.value.split(/[,;\n]/).map((value) => value.trim()).filter(Boolean);
-      if (!selected.some((value) => value.toLowerCase() === username.toLowerCase())) selected.push(username);
-      adminKafmillionPersonalBonusMembers.value = selected.join(", ");
-    }
     adminKafpointsAmount.focus();
+    return;
+  }
+  const qvgdkMember = event.target.closest("[data-admin-toggle-qvgdk]");
+  if (qvgdkMember && adminKafmillionPersonalBonusMembers) {
+    const username = qvgdkMember.dataset.adminToggleQvgdk || "";
+    const selected = adminKafmillionPersonalBonusMembers.value.split(/[,;\n]/).map((value) => value.trim()).filter(Boolean);
+    const index = selected.findIndex((value) => value.toLocaleLowerCase("fr-FR") === username.toLocaleLowerCase("fr-FR"));
+    if (index >= 0) selected.splice(index, 1); else selected.push(username);
+    adminKafmillionPersonalBonusMembers.value = selected.join(", ");
+    renderAdminMembers(adminControlData?.members || []);
     return;
   }
   const operationButton = event.target.closest("[data-admin-operation-status]");
@@ -7946,14 +7963,14 @@ adminKafmillionPersonalBonusForm?.addEventListener("submit", async (event) => {
       endsAt: new Date(`${adminKafmillionPersonalBonusExpires.value}T23:59:59`).toISOString(),
       reason: adminKafmillionPersonalBonusReason.value,
     });
-    renderAdminControl(result.dashboard);
     const count = Number(result.recipients?.length || 0);
-    adminKafmillionPersonalBonusStatus.textContent = `${Number(result.games || 0)} partie(s) attribuée(s) à ${count} membre(s), jusqu’au ${adminControlDate(result.endsAt)}.`;
     adminKafmillionPersonalBonusMembers.value = "";
     adminKafmillionPersonalBonusGames.value = "1";
     adminKafmillionPersonalBonusReason.value = "";
     adminKafmillionPersonalBonusExpires.value = "";
     setAdminKafmillionPersonalBonusDefaults();
+    renderAdminControl(result.dashboard);
+    adminKafmillionPersonalBonusStatus.textContent = `${Number(result.games || 0)} partie(s) attribuée(s) à ${count} membre(s), jusqu’au ${adminControlDate(result.endsAt)}. L’attribution apparaît ci-dessous.`;
   } catch (error) {
     adminKafmillionPersonalBonusStatus.textContent = error.message;
   } finally {
@@ -9016,10 +9033,10 @@ if ("serviceWorker" in navigator) {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || sessionStorage.getItem("immigre-site-worker-v16-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v17-reloaded", "1");
+      sessionStorage.setItem("immigre-site-worker-v18-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=17", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=18", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

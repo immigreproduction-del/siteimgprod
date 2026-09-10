@@ -101,7 +101,7 @@
     startingGame: false,
     runId: "",
     resultSubmitted: false,
-    rewardStatus: { rewardedGames: 0, remaining: 3, limit: 3, day: "", resetsAt: "" },
+    rewardStatus: { rewardedGames: 0, remaining: 3, limit: 3, personalBonusGames: 0, day: "", resetsAt: "" },
     correctAnswers: 0,
     outcome: "defeat",
     selectedThemes: new Set(),
@@ -713,11 +713,19 @@
       rewardedGames,
       remaining: Number.isFinite(suppliedRemaining) ? Math.max(0, suppliedRemaining) : Math.max(0, limit - rewardedGames),
       limit,
+      personalBonusGames: Math.max(0, Number(status.personalBonusGames || 0)),
       day: String(status.day || state.rewardStatus.day || ""),
       resetsAt: String(status.resetsAt || state.rewardStatus.resetsAt || ""),
     };
     const counter = $("#kqmRewardCounter");
-    if (counter) counter.textContent = `${state.rewardStatus.remaining} / ${limit}`;
+    if (counter) {
+      counter.textContent = `${state.rewardStatus.remaining} / ${limit}`;
+      const label = counter.parentElement?.querySelector("small");
+      if (label) label.textContent = state.rewardStatus.personalBonusGames
+        ? `KP RESTANTES · +${state.rewardStatus.personalBonusGames} PERSO`
+        : "KP RESTANTES";
+      counter.parentElement?.classList.toggle("has-personal-bonus", state.rewardStatus.personalBonusGames > 0);
+    }
     scheduleRewardReset();
   }
 

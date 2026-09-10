@@ -27,7 +27,7 @@
         window.setTimeout(() => document.documentElement.classList.remove("web-home-boot"), 4000);
       }
     </script>
-    <link rel="stylesheet" href="styles.css?v=35" />
+    <link rel="stylesheet" href="styles.css?v=36" />
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
     <link rel="stylesheet" href="app-runtime.css?v=4" />
@@ -1185,7 +1185,7 @@
                 <button class="button secondary" type="submit">Rechercher</button>
               </form>
               <div class="admin-control-grid admin-control-grid-members">
-                <section class="admin-control-block"><header><div><p class="eyebrow">Komptes</p><h3>Membres</h3></div></header><div class="admin-control-members" id="adminControlMembers"></div></section>
+                <section class="admin-control-block admin-control-member-directory"><header><div><p class="eyebrow">Komptes</p><h3>Membres</h3><p>Choisis l’action directement sur le kompte concerné.</p></div></header><div class="admin-control-members" id="adminControlMembers"></div></section>
                 <form class="admin-control-block admin-control-form" id="adminKafpointsAdjustForm">
                   <header><div><p class="eyebrow">Portefeuille</p><h3>Ajuster des Kafpoints</h3></div></header>
                   <label>Pseudo<input id="adminKafpointsMember" maxlength="24" required /></label>
@@ -1195,14 +1195,15 @@
                   <p class="admin-control-status" id="adminKafpointsAdjustStatus" role="status"></p>
                 </form>
                 <form class="admin-control-block admin-control-form" id="adminKafmillionPersonalBonusForm">
-                  <header><div><p class="eyebrow">QVGDK ciblé</p><h3>Offrir des parties rémunérables</h3><p>Ces parties sont réservées aux membres indiqués et se consomment après leur quota normal.</p></div></header>
+                  <header><div><p class="eyebrow">QVGDK ciblé</p><h3>Offrir des parties rémunérables</h3><p>Chaque partie ajoutée peut rapporter des Kafpoints et n’est utilisable que par les membres sélectionnés.</p></div></header>
                   <label>Pseudos<input id="adminKafmillionPersonalBonusMembers" maxlength="520" autocomplete="off" placeholder="Ex. camille, tom, lulu" required /></label>
-                  <p class="admin-control-hint">Sépare les pseudos par des virgules. Cliquer un membre l’ajoute aussi à cette sélection.</p>
+                  <p class="admin-control-hint">Utilise le bouton « Sélectionner » dans les komptes ou sépare les pseudos par des virgules.</p>
                   <label>Parties par personne<input id="adminKafmillionPersonalBonusGames" type="number" min="1" max="20" value="1" required /></label>
                   <label>Valables jusqu’au<input id="adminKafmillionPersonalBonusExpires" type="date" required /></label>
                   <label>Raison<input id="adminKafmillionPersonalBonusReason" maxlength="120" placeholder="Ex. lot du concours de la semaine" required /></label>
                   <button class="button primary" type="submit">Attribuer les parties</button>
                   <p class="admin-control-status" id="adminKafmillionPersonalBonusStatus" role="status"></p>
+                  <section class="admin-qvgdk-active"><header><strong>Attributions encore disponibles</strong><small>Le compteur baisse dès qu’une partie rémunérable commence.</small></header><div id="adminKafmillionActiveGrants"></div></section>
                 </form>
               </div>
             </section>
@@ -1642,7 +1643,7 @@
     <script src="passport-client.js?v=6"></script>
     <script src="/music-library.js?v=1"></script>
     <script src="/klip-library.js?v=1"></script>
-    <script src="script.js?v=47"></script>
+    <script src="script.js?v=48"></script>
     <script src="site-app-features.js?v=5"></script>
     <script src="passport-calibration-admin.js?v=2"></script>
     <script src="kafpoints-client.js?v=8"></script>
