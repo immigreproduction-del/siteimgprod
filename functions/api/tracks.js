@@ -97,6 +97,10 @@ async function fetchAccountTracks(account) {
     activeUploadAccount: account.activeUploadAccount,
     date: track.display_date || track.created_at || new Date().toISOString(),
     plays: Number(track.playback_count || 0),
+    // SoundCloud exposes the authoritative duration in milliseconds. Keep it
+    // in the catalogue because redirected CDN streams can report Infinity (or
+    // no duration at all) in Android WebView and iOS standalone mode.
+    durationMs: Math.max(0, Number(track.duration || 0)),
     artwork: artworkUrl(track.artwork_url || track.user?.avatar_url),
     srcUrl: track.permalink_url,
     streamUrl: nativeStreamUrl(track, clientId),
@@ -117,7 +121,8 @@ async function refreshTracks(env) {
 
 export async function getTrackCatalog(env, { forceRefresh = false } = {}) {
   const cached = env.PRODUCTS_KV ? await env.PRODUCTS_KV.get(TRACKS_KEY, "json") : null;
-  if (cached?.tracks?.length && !forceRefresh) return cached;
+  const cachedHasDurations = cached?.tracks?.every((track) => Number(track.durationMs || 0) > 0);
+  if (cached?.tracks?.length && cachedHasDurations && !forceRefresh) return cached;
   try {
     return await refreshTracks(env);
   } catch (error) {
@@ -137,7 +142,8 @@ export async function onRequestGet({ request, env }) {
   const cacheAge = cached?.updatedAt ? (Date.now() - Date.parse(cached.updatedAt)) / 1000 : Number.POSITIVE_INFINITY;
 
   const cachedHasNativeStreams = cached?.tracks?.some((track) => typeof track.streamUrl === "string" && track.streamUrl.startsWith("/api/audio"));
-  if (cached?.tracks?.length && cachedHasNativeStreams && !forceRefresh && cacheAge < CACHE_TTL) {
+  const cachedHasDurations = cached?.tracks?.every((track) => Number(track.durationMs || 0) > 0);
+  if (cached?.tracks?.length && cachedHasNativeStreams && cachedHasDurations && !forceRefresh && cacheAge < CACHE_TTL) {
     return json({ ...cached, source: "cache" });
   }
 

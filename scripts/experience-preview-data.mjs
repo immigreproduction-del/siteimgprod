@@ -83,12 +83,12 @@ export async function previewApi(url, method, body = null) {
     return { status: response.status, data: await response.json() };
   }
   if (url.pathname === "/api/tracks") return { data: { updatedAt: new Date().toISOString(), source: "preview", tracks: [
-    { id: "preview-track-1", title: "brrrougasexe", account: "Immigré Production 3", date: iso(-5), plays: 128, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe", streamUrl: "/api/audio?source=preview-one" },
-    { id: "preview-track-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: iso(-4), plays: 96, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/namnp", streamUrl: "/api/audio?source=preview-two" },
+    { id: "preview-track-1", title: "brrrougasexe", account: "Immigré Production 3", date: iso(-5), plays: 128, durationMs: 184000, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe", streamUrl: "/api/audio?source=preview-one" },
+    { id: "preview-track-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: iso(-4), plays: 96, durationMs: 211000, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/namnp", streamUrl: "/api/audio?source=preview-two" },
     ...[
       ["le-prelude-delzen-10", "Le prélude d'Elzen"], ["la-commu-de-kafka-11", "La commu de Kafka"], ["son-envie-de-rager-12", "Son envie de rager"], ["roulette-all-1", "Roulette All"], ["ne-me-ban-pas-encore-2", "Ne me ban pas encore"],
       ["epic-aeem-2026-remix-1", "EPIC AEEM (2026 REMIX)"], ["sup_nono-outrun-2026-remix-2", "Sup_NoNo OutRun (2026 REMIX)"], ["k-kom-kanet-2026-remix-3", "K Kom Kanet (2026 REMIX)"], ["synthwave-aeem2026-remix-4", "SYNTHWAVE AEEM (2026 REMIX)"], ["fafanou-grosse-merde-2026-remix-5", "Fafanou grosse merde (2026 REMIX)"],
-    ].map(([permalink, title], index) => ({ id: `prod-2-${permalink}`, title, account: "Immigré Production 2", accountNumber: 2, date: iso(-10 - index), plays: 50 - index, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: `https://soundcloud.com/immigreproduction2/${permalink}`, streamUrl: "/assets/minigame/dunkenchun.mp3" })),
+    ].map(([permalink, title], index) => ({ id: `prod-2-${permalink}`, title, account: "Immigré Production 2", accountNumber: 2, date: iso(-10 - index), plays: 50 - index, durationMs: 6000, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: `https://soundcloud.com/immigreproduction2/${permalink}`, streamUrl: "/assets/minigame/dunkenchun.mp3" })),
   ] } };
   if (url.pathname === "/api/community") {
     const view = url.searchParams.get("view");

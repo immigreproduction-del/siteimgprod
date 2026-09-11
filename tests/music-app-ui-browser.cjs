@@ -17,6 +17,7 @@ const tracks = permalinks.map((permalink, index) => ({
   tag: "prod-2",
   srcUrl: `https://soundcloud.com/immigreproduction2/${permalink}`,
   streamUrl: "/assets/minigame/dunkenchun.mp3",
+  durationMs: 6000,
 }));
 
 async function prepare(context) {
@@ -50,6 +51,8 @@ async function verify(browser, name, userAgent, preview) {
   await grid.locator(":scope > article").first().waitFor();
   await page.locator('[data-layout="list"]').click();
   assert.equal(await grid.getAttribute("data-music-layout"), "list", `${name}: list mode attribute`);
+  assert.equal(await grid.evaluate((element) => element.classList.contains("is-list-layout")), true, `${name}: list mode class`);
+  assert.equal(await grid.evaluate((element) => element.style.getPropertyPriority("grid-template-columns")), "important", `${name}: mobile-safe inline layout`);
   assert.equal(await grid.locator(":scope > article").first().evaluate((card) => getComputedStyle(card).gridTemplateColumns.startsWith("82px")), true, `${name}: list layout must be visible`);
   await page.reload({ waitUntil: "domcontentloaded" });
   await grid.locator(":scope > article").first().waitFor();

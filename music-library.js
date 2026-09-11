@@ -2,6 +2,21 @@
 (() => {
   const libraries = new WeakMap();
   const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+  const applyLayout = (grid, library) => {
+    const list = library.layout === "list";
+    grid.dataset.musicLayout = list ? "list" : "grid";
+    grid.classList.toggle("is-list-layout", list);
+    grid.classList.toggle("is-grid-layout", !list);
+    // The inline column rule is intentional: it keeps the control reliable in
+    // Capacitor/PWA shells even when an older stylesheet is still resident.
+    if (list) grid.style.setProperty("grid-template-columns", "minmax(0, 1fr)", "important");
+    else grid.style.removeProperty("grid-template-columns");
+    library.toolbar.querySelectorAll("[data-layout]").forEach((button) => {
+      const active = button.dataset.layout === library.layout;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  };
   window.ImmigreMusicLibrary = {
     select(grid, tracks, redraw, searchInput) {
       let library = libraries.get(grid);
@@ -20,13 +35,16 @@
         library.search.placeholder = "Titre ou artiste";
         library.search.setAttribute("aria-label", "Rechercher un titre ou un artiste");
         if (!searchInput) library.search.addEventListener("input", () => { library.page = 1; redraw(); });
-        toolbar.addEventListener("click", event => {
-          const button = event.target.closest("[data-layout]");
-          if (!button) return;
-          library.layout = button.dataset.layout;
+        toolbar.querySelectorAll("[data-layout]").forEach((button) => button.addEventListener("click", () => {
+          const nextLayout = button.dataset.layout === "list" ? "list" : "grid";
+          if (library.layout === nextLayout) { applyLayout(grid, library); return; }
+          library.layout = nextLayout;
+          library.page = 1;
           try { localStorage.setItem("immigre-music-layout", library.layout); } catch {}
+          applyLayout(grid, library);
           redraw();
-        });
+          window.requestAnimationFrame(() => applyLayout(grid, library));
+        }));
         pagination.addEventListener("click", event => {
           const button = event.target.closest("[data-music-page]");
           if (!button || button.disabled) return;
@@ -44,8 +62,7 @@
       if (signature !== library.signature) { library.page = 1; library.signature = signature; }
       const pages = Math.max(1, Math.ceil(filtered.length / 12));
       library.page = Math.min(library.page, pages);
-      grid.dataset.musicLayout = library.layout;
-      library.toolbar.querySelectorAll("[data-layout]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.layout === library.layout)));
+      applyLayout(grid, library);
       const pageButton = (page, label, disabled = false) => `<button type="button" data-music-page="${page}" ${disabled ? "disabled" : ""} ${page === library.page && typeof label === "number" ? 'aria-current="page"' : ""} aria-label="${typeof label === "number" ? `Page ${page}` : label}">${label}</button>`;
       const numbers = Array.from({ length: pages }, (_, i) => i + 1).filter(page => page === 1 || page === pages || Math.abs(page - library.page) <= 1);
       let previous = 0;

@@ -31,7 +31,7 @@
   const favoriteTracksStorageKey = "immigre-music-favorites-v1";
   const recentTracksStorageKey = "immigre-music-recents-v1";
   const playbackResumeStorageKey = "immigre-music-resume-v1";
-  const catalogCacheStorageKey = "immigre-app-catalog-cache-v1";
+  const catalogCacheStorageKey = "immigre-app-catalog-cache-v2";
   const clips = window.ImmigreKlips?.all?.() || [];
   const hubKlipPlayers = new Map();
   let hubYouTubeApiReady = null;
@@ -1325,9 +1325,26 @@
     } catch {}
   }
 
+  function catalogueDurationSeconds(track = state.currentTrack) {
+    const milliseconds = Number(track?.durationMs || 0);
+    if (Number.isFinite(milliseconds) && milliseconds > 0) return milliseconds / 1000;
+    const legacy = Number(track?.duration || 0);
+    if (!Number.isFinite(legacy) || legacy <= 0) return 0;
+    return legacy > 1000 ? legacy / 1000 : legacy;
+  }
+
+  function playbackDurationSeconds(mediaDuration, track = state.currentTrack) {
+    const media = Number(mediaDuration || 0);
+    if (Number.isFinite(media) && media > 0) return media;
+    return catalogueDurationSeconds(track);
+  }
+
   function setProgress(currentSeconds, durationSeconds) {
-    const current = Number(currentSeconds || 0); const duration = Number(durationSeconds || 0); const hasDuration = Number.isFinite(duration) && duration > 0;
-    state.currentTime = Math.max(0, current);
+    const rawCurrent = Number(currentSeconds || 0);
+    const duration = playbackDurationSeconds(durationSeconds);
+    const hasDuration = duration > 0;
+    const current = clamp(Number.isFinite(rawCurrent) ? rawCurrent : 0, 0, hasDuration ? duration : Number.MAX_SAFE_INTEGER);
+    state.currentTime = current;
     state.currentDuration = hasDuration ? duration : 0;
     if (hasDuration && state.isPlaying) scheduleVerifiedListenSync();
     const ratio = hasDuration ? clamp(current / duration, 0, 1) : 0;
@@ -1703,13 +1720,13 @@
     updatePlayerUi();
   }
   function seekPlayback(positionSeconds) {
-    const duration = Math.max(0, Number(state.currentDuration || state.androidDuration / 1000 || 0));
+    const duration = playbackDurationSeconds(state.currentDuration || state.androidDuration / 1000 || 0);
     const target = duration > 0 ? clamp(Number(positionSeconds || 0), 0, duration) : Math.max(0, Number(positionSeconds || 0));
     if (state.androidNative && state.androidCurrentNativeId) {
       androidAudio.seek({ position: Math.round(target * 1000) }).catch(() => {});
     } else if (state.nativeAudio) {
       const audio = $("#hubAudio");
-      if (Number.isFinite(audio.duration) && audio.duration > 0) audio.currentTime = Math.min(target, audio.duration);
+      if (duration > 0) audio.currentTime = Math.min(target, duration);
     } else if (state.widget) {
       state.widget.seekTo(target * 1000);
     }
@@ -1909,11 +1926,12 @@
     audio.addEventListener("timeupdate", () => { if (state.nativeAudio && isCurrentSource()) setProgress(audio.currentTime, audio.duration); });
     audio.addEventListener("loadedmetadata", () => {
       if (!state.nativeAudio || !isCurrentSource()) return;
-      if (state.pendingResumePosition > 0 && Number.isFinite(audio.duration)) {
-        audio.currentTime = Math.min(state.pendingResumePosition, Math.max(0, audio.duration - 2));
+      const duration = playbackDurationSeconds(audio.duration);
+      if (state.pendingResumePosition > 0 && duration > 0) {
+        audio.currentTime = Math.min(state.pendingResumePosition, Math.max(0, duration - 2));
         state.pendingResumePosition = 0;
       }
-      setProgress(audio.currentTime, audio.duration);
+      setProgress(audio.currentTime, duration);
     });
     audio.addEventListener("ended", () => { if (state.nativeAudio && isCurrentSource()) handleEnded(); });
     audio.addEventListener("error", () => {

@@ -439,15 +439,15 @@ body.hub-calendar-prompt-open { overflow: hidden; }
 .music-library-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; margin: 15px 12px 0; }
 .music-library-pages > span { color: var(--app-muted); font-size: .64rem; }
 .music-library-pages button:disabled { opacity: .35; cursor: default; }
-.hub-track-grid[data-music-layout="list"] { grid-template-columns: minmax(0, 1fr); }
-.hub-track-grid[data-music-layout="list"] .hub-track-card { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; }
-.hub-track-grid[data-music-layout="list"] .hub-track-art { width: 82px; height: 82px; aspect-ratio: auto; }
-.hub-track-grid[data-music-layout="list"] .hub-track-art span { right: 6px; bottom: 6px; width: 29px; height: 29px; font-size: .68rem; }
-.hub-track-grid[data-music-layout="list"] .hub-track-copy { min-width: 0; padding: 8px 10px; }
-.hub-track-grid[data-music-layout="list"] .hub-track-copy strong { min-height: 0; -webkit-line-clamp: 1; }
-.hub-track-grid[data-music-layout="list"] .hub-track-copy em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hub-track-grid[data-music-layout="list"] .hub-track-actions { position: absolute; right: 8px; bottom: 7px; margin: 0; }
-.hub-track-grid[data-music-layout="list"] .hub-track-actions > button:first-child { width: auto; min-height: 28px; padding: 4px 8px; }
+.hub-track-grid[data-music-layout="list"], .hub-track-grid.is-list-layout { grid-template-columns: minmax(0, 1fr) !important; }
+.hub-track-grid[data-music-layout="list"] .hub-track-card, .hub-track-grid.is-list-layout .hub-track-card { display: grid !important; grid-template-columns: 82px minmax(0, 1fr) !important; align-items: center; min-height: 82px; }
+.hub-track-grid[data-music-layout="list"] .hub-track-art, .hub-track-grid.is-list-layout .hub-track-art { width: 82px; height: 82px; aspect-ratio: auto; }
+.hub-track-grid[data-music-layout="list"] .hub-track-art span, .hub-track-grid.is-list-layout .hub-track-art span { right: 6px; bottom: 6px; width: 29px; height: 29px; font-size: .68rem; }
+.hub-track-grid[data-music-layout="list"] .hub-track-copy, .hub-track-grid.is-list-layout .hub-track-copy { min-width: 0; padding: 8px 10px; }
+.hub-track-grid[data-music-layout="list"] .hub-track-copy strong, .hub-track-grid.is-list-layout .hub-track-copy strong { min-height: 0; -webkit-line-clamp: 1; }
+.hub-track-grid[data-music-layout="list"] .hub-track-copy em, .hub-track-grid.is-list-layout .hub-track-copy em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-track-grid[data-music-layout="list"] .hub-track-actions, .hub-track-grid.is-list-layout .hub-track-actions { margin-top: 5px; }
+.music-library-tools button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .hub-album-grid { display: grid; gap: 10px; padding: 0 12px; }
 .hub-album-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 13px; padding: 10px; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); color: var(--app-text); text-align: left; cursor: pointer; }
 .hub-album-card img { width: 104px; height: 104px; border-radius: 7px; object-fit: cover; }
