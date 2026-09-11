@@ -522,8 +522,10 @@ export async function onRequestPost({ request, env }) {
         total_score = community_blindtest_scores.total_score + excluded.total_score,
         updated_at = excluded.updated_at
     `).bind(user.id, score, timeMs, score, now).run();
-    await awardKafpoints(db, { userId: user.id, action: "blindtest-score", referenceKey: `${Date.now()}-${crypto.randomUUID()}`, points: score, label: `Kafblindtest : ${score}/10`, maxAwardsPerDay: 5 }).catch(() => {});
-    return json({ ok: true, ...(await scoresPayload(db, user)) });
+    const reward = score > 0
+      ? await awardKafpoints(db, { userId: user.id, action: "blindtest-score", referenceKey: `${Date.now()}-${crypto.randomUUID()}`, points: score, label: `Kafblindtest : ${score}/10`, maxAwardsPerDay: 5 })
+      : { awarded: 0 };
+    return json({ ok: true, reward, ...(await scoresPayload(db, user)) });
   }
 
   return json({ error: "Action inconnue." }, 400);

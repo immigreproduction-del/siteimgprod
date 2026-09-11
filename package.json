@@ -9,6 +9,7 @@
     "test:media": "node tests/media-lifecycle.test.cjs",
     "test:android-release": "node tests/android-release.test.cjs",
     "test:experience": "node tests/experience.test.mjs",
+    "test:game-rewards": "node tests/game-reward-sync.test.cjs",
     "preview:v2": "node scripts/preview-v2.mjs",
     "android:sync": "node scripts/prepare-android.mjs && cap sync android",
     "android:open": "cap open android",

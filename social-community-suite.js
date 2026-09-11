@@ -734,7 +734,8 @@
       const data = await api("", { action: "submit-blindtest-score", score: state.blind.score, timeMs: Math.round(state.blind.correctTimeMs) });
       state.scores = data.scores || state.scores;
       renderBlindtestLeaderboard();
-      showToast("Score enregistré dans le classement.");
+      const awarded = Number(data.reward?.awarded || 0);
+      showToast(awarded > 0 ? `Score enregistré : +${awarded} Kafpoints.` : data.reward?.capped ? "Score enregistré. Limite quotidienne atteinte." : "Score enregistré dans le classement.");
     } catch (error) { showToast(error.message, "error"); }
   }
 

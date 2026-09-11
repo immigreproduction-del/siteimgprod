@@ -122,7 +122,30 @@
   function startBlindTimer() { blind.startedAt = performance.now(); const deadline = blind.startedAt + blind.duration; const timer = document.querySelector("#blindTimer"); const update = () => { const remaining = Math.max(0, deadline - performance.now()); timer.style.width = `${remaining / blind.duration * 100}%`; if (remaining <= 0) return answerBlind(""); blind.timer = requestAnimationFrame(update); }; document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = false; }); update(); }
   function answerBlind(id) { if (!blind.active || blind.answered) return; blind.answered = true; cancelAnimationFrame(blind.timer); document.querySelector("#blindAudio")?.pause(); const correct = id === blind.current.id; if (correct) blind.score += 1; document.querySelector("#blindScore").textContent = `${blind.score} point${blind.score > 1 ? "s" : ""}`; document.querySelector("#blindPrompt").textContent = blind.current.title; document.querySelector("#blindFeedback").textContent = correct ? "Bonne réponse !" : "Raté. Voilà le titre qu'il fallait trouver."; document.querySelector("#blindStage").classList.add("revealed"); document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = true; if (button.dataset.answer === blind.current.id) button.classList.add("correct"); else if (button.dataset.answer === id) button.classList.add("wrong"); }); blind.nextTimer = setTimeout(nextBlind, 1300); }
   function nextBlind() { if (!blind.active) return; if (blind.round >= blind.pool.length) { finishBlind(); return; } blind.round += 1; blind.current = blind.pool[blind.round - 1]; renderBlindRound(); }
-  async function finishBlind() { blind.active = false; document.querySelector("#blindAudio")?.pause(); document.querySelector("#blindPrompt").textContent = `${blind.score} / ${blind.pool.length}`; document.querySelector("#blindFeedback").textContent = blind.score >= 8 ? "Kafmaster. Tes oreilles sont homologuées." : "Partie terminée. Rejoue pour améliorer ton score."; document.querySelector("#blindAnswers").innerHTML = ""; document.querySelector("#blindStart").hidden = false; document.querySelector("#blindStart").textContent = "Rejouer"; try { await api("/api/community", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "submit-blindtest-score", score: blind.score, timeMs: 0 }) }); } catch {} }
+  async function finishBlind() {
+    blind.active = false;
+    document.querySelector("#blindAudio")?.pause();
+    document.querySelector("#blindPrompt").textContent = `${blind.score} / ${blind.pool.length}`;
+    document.querySelector("#blindFeedback").textContent = blind.score >= 8 ? "Kafmaster. Tes oreilles sont homologuées." : "Partie terminée. Rejoue pour améliorer ton score.";
+    document.querySelector("#blindAnswers").innerHTML = "";
+    document.querySelector("#blindStart").hidden = false;
+    document.querySelector("#blindStart").textContent = "Rejouer";
+    try {
+      const data = await api("/api/community-suite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ action: "submit-blindtest-score", score: blind.score, timeMs: 0 }),
+      });
+      const awarded = Number(data.reward?.awarded || 0);
+      document.querySelector("#blindFeedback").textContent = awarded > 0
+        ? `Score enregistré : +${awarded} Kafpoints.`
+        : data.reward?.capped
+          ? "Score enregistré. Limite quotidienne de Kafpoints atteinte."
+          : "Score enregistré dans le classement.";
+    } catch (error) {
+      document.querySelector("#blindFeedback").textContent = error.message || "Le score n'a pas pu être enregistré.";
+    }
+  }
   async function startBlind() { const tracks = await loadTracks(); if (tracks.length < 4) { showMessage("Les titres sont encore en préparation."); return; } stopBlind(); blind.active = true; blind.round = 0; blind.score = 0; blind.pool = shuffle(tracks).slice(0, 10); const feedback = document.querySelector("#blindFeedback"); let count = 3; const tick = () => { if (!blind.active) return; feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !"; if (count <= 0) return nextBlind(); count -= 1; setTimeout(tick, 700); }; tick(); }
   function bindBlind() { document.querySelector("#blindStart").addEventListener("click", startBlind); document.querySelector("#blindAnswers").addEventListener("click", (event) => { const answer = event.target.closest("[data-answer]"); if (answer) answerBlind(answer.dataset.answer); }); document.querySelector("#blindSound").addEventListener("click", (event) => { blind.sound = !blind.sound; event.currentTarget.setAttribute("aria-pressed", String(blind.sound)); event.currentTarget.textContent = blind.sound ? "♪" : "×"; const audio = document.querySelector("#blindAudio"); audio.muted = !blind.sound; }); }
 
