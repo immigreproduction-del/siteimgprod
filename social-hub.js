@@ -40,7 +40,7 @@
     { id: "fallback-1", title: "brrrougasexe", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe" },
     { id: "fallback-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/namnp" },
   ];
-  const albums = [
+  const fallbackAlbums = [
     {
       id: "kronikes-anciennes", title: "Kronikes Anciennes", year: "Album",
       url: "https://soundcloud.com/immigreproduction2/sets/kronikes-anciennes",
@@ -81,7 +81,7 @@
   const defaultHomeLayout = ["kafpoints", "music", "social", "live", "radio", "clips", "albums", "store", "members", "calendar", "blindtest", "ideas"];
 
   const state = {
-    tracks: [], products: [], filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
+    tracks: [], products: [], albums: fallbackAlbums, albumsRequest: null, filteredTracks: [], currentTrack: null, contextList: [], contextIndex: -1,
     shuffleHistory: [], shuffleHistoryIndex: -1, shuffleHistorySnapshot: readObject(shuffleHistoryStorageKey, null), shuffleCycle: readShuffleCycle(),
     queue: readJson("immigre-app-hub-queue", []), cart: readJson("immigre-app-hub-cart", []),
     favoriteTrackIds: readJson(favoriteTracksStorageKey, []).map(String).slice(0, 200), recentTracks: readJson(recentTracksStorageKey, []).slice(0, 40), discoveryMode: "recommended", resumeSnapshot: readObject(playbackResumeStorageKey, null), pendingResumePosition: 0, playbackPersistAt: 0,
@@ -661,7 +661,7 @@
     section.hidden = state.musicCatalogTab !== "tracks";
     const resume = validResumeSnapshot();
     const mode = state.discoveryMode;
-    const list = discoveryTracks(mode).slice(0, 6);
+    const list = discoveryTracks(mode).slice(0, 3);
     const modeLabel = mode === "favorites" ? "Tes favoris" : mode === "recent" ? "Écoutés récemment" : "Choisis pour toi";
     section.innerHTML = `${resume ? `<button class="hub-resume-card" type="button" data-hub-resume><img src="${escapeHtml(resume.track.artwork || fallbackArtwork)}" alt="" /><span><small>REPRENDRE À ${formatTime(resume.position)}</small><strong>${escapeHtml(resume.track.title)}</strong><em>${escapeHtml(resume.track.account || "Immigré Production")}</em></span><b aria-hidden="true">▶</b></button>` : ""}<header><div><small>DÉCOUVERTE</small><h2 id="hubMusicDiscoveryTitle">${modeLabel}</h2></div><div role="group" aria-label="Filtrer les recommandations">${[["recommended", "Pour toi"], ["recent", "Récents"], ["favorites", "Favoris"]].map(([id, label]) => `<button type="button" data-hub-discovery-mode="${id}" class="${mode === id ? "is-active" : ""}" aria-pressed="${mode === id}">${label}</button>`).join("")}</div></header><div class="hub-discovery-list">${list.length ? list.map((track) => `<article><button class="hub-discovery-play" type="button" data-hub-discovery-play="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}"><img loading="lazy" decoding="async" src="${escapeHtml(track.artwork || fallbackArtwork)}" alt="" /><span><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account || "Immigré Production")}</small></span><i aria-hidden="true">▶</i></button>${favoriteButtonMarkup(track, true)}</article>`).join("") : `<p>${mode === "favorites" ? "Ajoute des titres avec le cœur pour les retrouver ici." : "Tes prochaines écoutes apparaîtront ici."}</p>`}</div>`;
     $$('[data-hub-discovery-mode]', section).forEach((button) => button.addEventListener("click", () => { state.discoveryMode = button.dataset.hubDiscoveryMode; renderMusicDiscovery(); }));
@@ -851,6 +851,7 @@
   }
 
   function albumTracks(album) {
+    if (Array.isArray(album?.tracks) && album.tracks.length) return album.tracks;
     const order = new Map((album?.trackPermalinks || []).map((permalink, index) => [permalink, index]));
     return state.tracks.filter((track) => {
       const source = String(track.srcUrl || "");
@@ -869,15 +870,15 @@
   function renderAlbums() {
     const grid = $("#hubAlbumGrid");
     if (!grid) return;
-    const selectedAlbum = albums.find((album) => album.id === state.activeAlbumId);
+    const albumCatalog = state.albums?.length ? state.albums : fallbackAlbums;
+    const selectedAlbum = albumCatalog.find((album) => album.id === state.activeAlbumId);
     const selectedTracks = albumTracks(selectedAlbum);
     const detail = selectedAlbum ? `<section class="hub-album-detail" id="hubAlbumDetail" aria-labelledby="hubAlbumDetailTitle">
       <header><img src="${escapeHtml(selectedAlbum.artwork)}" alt="" /><div><small>${escapeHtml(selectedAlbum.year)} · ${selectedTracks.length} titres</small><h2 id="hubAlbumDetailTitle">${escapeHtml(selectedAlbum.title)}</h2><p>Lecture avec le lecteur Immigré et validation des Kafpoints.</p></div><button type="button" data-hub-close-album aria-label="Fermer l’album">×</button></header>
       <div class="hub-album-detail-actions"><button class="hub-primary-button" type="button" data-hub-play-album ${selectedTracks.length ? "" : "disabled"}>▶ Tout lire</button><button type="button" data-hub-shuffle-album ${selectedTracks.length ? "" : "disabled"}>⤨ Aléatoire</button></div>
       <div class="hub-album-track-list">${selectedTracks.length ? selectedTracks.map((track, index) => `<article><button type="button" data-hub-album-play="${escapeHtml(track.id)}"><span>${String(index + 1).padStart(2, "0")}</span><img src="${escapeHtml(track.artwork || selectedAlbum.artwork)}" alt="" loading="lazy" /><span><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account || "Immigré Production")}</small></span><b aria-hidden="true">▶</b></button><button type="button" data-hub-album-queue="${escapeHtml(track.id)}" aria-label="Ajouter ${escapeHtml(track.title)} à la file">＋</button></article>`).join("") : `<p class="app-empty-state">Les titres de cet album sont momentanément indisponibles.</p>`}</div>
-      <a href="${escapeHtml(selectedAlbum.url)}" target="_blank" rel="noreferrer">Voir la page de l’album sur SoundCloud</a>
     </section>` : "";
-    grid.innerHTML = detail + albums.map((album) => `<button class="hub-album-card${album.id === state.activeAlbumId ? " is-active" : ""}" type="button" data-hub-album="${escapeHtml(album.id)}"><img loading="lazy" src="${escapeHtml(album.artwork)}" alt="${escapeHtml(album.title)}" /><span><small>${escapeHtml(album.year)}</small><strong>${escapeHtml(album.title)}</strong><em>${albumTracks(album).length} titres · Lecteur Immigré</em></span></button>`).join("");
+    grid.innerHTML = detail + albumCatalog.map((album) => `<button class="hub-album-card${album.id === state.activeAlbumId ? " is-active" : ""}" type="button" data-hub-album="${escapeHtml(album.id)}"><img loading="lazy" src="${escapeHtml(album.artwork)}" alt="${escapeHtml(album.title)}" /><span><small>${escapeHtml(album.year)}</small><strong>${escapeHtml(album.title)}</strong><em>${albumTracks(album).length} titres · Lecteur Immigré</em></span></button>`).join("");
     $$('[data-hub-album]', grid).forEach((button) => button.addEventListener("click", () => {
       state.activeAlbumId = button.dataset.hubAlbum || "";
       renderAlbums();
@@ -898,6 +899,25 @@
       const track = selectedTracks.find((item) => String(item.id) === button.dataset.hubAlbumQueue);
       if (track) addToQueue(track);
     }));
+  }
+
+  async function loadAlbums() {
+    if (state.albumsRequest) return state.albumsRequest;
+    state.albumsRequest = fetch("/api/albums", { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !Array.isArray(data.albums) || !data.albums.length) throw new Error(data.error || "Albums indisponibles.");
+        state.albums = data.albums;
+        if (state.activeAlbumId && !state.albums.some((album) => album.id === state.activeAlbumId)) state.activeAlbumId = "";
+        renderAlbums();
+        return data;
+      })
+      .catch((error) => {
+        emitDiagnostic("albums:catalog", "Le catalogue complet des albums est indisponible", { message: error?.message || String(error) });
+        return null;
+      })
+      .finally(() => { state.albumsRequest = null; });
+    return state.albumsRequest;
   }
 
   function addToQueue(track) {
@@ -2371,7 +2391,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); onViewChange("home"); void flushPendingListenRecords();
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(() => { void loadDailyKafmusicStatus(); void loadAlbums(); }); onViewChange("home"); void flushPendingListenRecords();
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {

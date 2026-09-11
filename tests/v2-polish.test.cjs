@@ -38,7 +38,7 @@ assert.match(styles, /app-new-badge/);
 assert.match(styles, /prefers-reduced-motion: reduce/);
 
 const worker = read("social-app-sw.js");
-assert.match(worker, /immigre-social-shell-v145/);
+assert.match(worker, /immigre-social-shell-v146/);
 assert.match(worker, /async function cachedShell\(/);
 assert.match(worker, /immigre-cache-ready/);
 

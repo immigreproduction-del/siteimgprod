@@ -32,6 +32,10 @@ async function prepare(context) {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname === "/api/tracks") return route.fulfill({ json: { tracks } });
+    if (url.pathname === "/api/albums") return route.fulfill({ json: { albums: [
+      { id: "kronikes-anciennes", title: "Kronikes Anciennes", year: "Album", artwork: "/assets/logos/immigre-production-logo-poster.png", tracks: tracks.slice(0, 7) },
+      { id: "summer-mix-2026", title: "Summer Mix 2026", year: "2026", artwork: "/assets/logos/immigre-production-logo-poster.png", tracks: tracks.slice(7) },
+    ] } });
     if (url.pathname === "/api/products") return route.fulfill({ json: { products: [] } });
     if (url.pathname === "/api/experience") return route.fulfill({ json: { user: null, stamps: [], seasons: [] } });
     if (url.pathname === "/api/community" && url.searchParams.get("view") === "session") return route.fulfill({ json: { user: null } });
@@ -60,7 +64,7 @@ async function verify(browser, name, userAgent, preview) {
   await page.locator('[data-hub-music-tab="albums"]').click();
   await page.locator('[data-hub-album="kronikes-anciennes"]').click();
   assert.equal(await page.locator("#hubAlbumGrid iframe").count(), 0, `${name}: albums must not embed a SoundCloud player`);
-  assert.equal(await page.locator("[data-hub-album-play]").count(), 5, `${name}: album track list`);
+  assert.equal(await page.locator("[data-hub-album-play]").count(), 7, `${name}: every album track must remain in the app`);
   await page.locator("[data-hub-play-album]").click();
   assert.equal(await page.locator("#hubPlayerTitle").textContent(), "Titre album 1", `${name}: album must use the Immigré player`);
   await page.locator("#hubNext").click();

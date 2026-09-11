@@ -53,7 +53,8 @@ public final class ImmigrePlaybackService extends Service {
         @Override public void run() {
             if (!playing || mediaSession == null) return;
             updatePlaybackState();
-            progressHandler.postDelayed(this, 1000L);
+            publishNotification();
+            progressHandler.postDelayed(this, 750L);
         }
     };
 
@@ -117,8 +118,7 @@ public final class ImmigrePlaybackService extends Service {
         sendBroadcast(broadcast);
         updateSessionState();
         syncProgressTicker();
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+        publishNotification();
     }
 
     private void dispatchSeek(long requestedPosition) {
@@ -131,8 +131,7 @@ public final class ImmigrePlaybackService extends Service {
             .putExtra(EXTRA_COMMAND_POSITION, position);
         sendBroadcast(broadcast);
         updateSessionState();
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+        publishNotification();
     }
 
     private void updateSessionState() {
@@ -184,6 +183,19 @@ public final class ImmigrePlaybackService extends Service {
         if (playing) progressHandler.postDelayed(progressTicker, 1000L);
     }
 
+    private void publishNotification() {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
+    }
+
+    private int notificationProgressMaximum() {
+        return duration > 0L ? (int) Math.min(Integer.MAX_VALUE, duration) : 0;
+    }
+
+    private int notificationProgressCurrent() {
+        return duration > 0L ? (int) Math.min(notificationProgressMaximum(), currentPosition()) : 0;
+    }
+
     private Notification buildNotification() {
         PendingIntent contentIntent = PendingIntent.getActivity(
             this,
@@ -219,6 +231,10 @@ public final class ImmigrePlaybackService extends Service {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(playing)
+            // Some Android system surfaces ignore the MediaSession timeline for
+            // WebView-backed audio. Publishing the same timeline on the native
+            // notification keeps the compact player visibly moving everywhere.
+            .setProgress(notificationProgressMaximum(), notificationProgressCurrent(), duration <= 0L)
             .addAction(previous)
             .addAction(toggle)
             .addAction(next)

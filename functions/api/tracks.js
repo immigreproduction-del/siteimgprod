@@ -90,6 +90,7 @@ async function fetchAccountTracks(account) {
 
   return tracks.map((track) => ({
     id: `${account.tag}-${track.permalink || track.id}`,
+    soundcloudId: String(track.id || ""),
     title: track.title || "Titre SoundCloud",
     tag: account.tag,
     account: account.account,
@@ -122,7 +123,8 @@ async function refreshTracks(env) {
 export async function getTrackCatalog(env, { forceRefresh = false } = {}) {
   const cached = env.PRODUCTS_KV ? await env.PRODUCTS_KV.get(TRACKS_KEY, "json") : null;
   const cachedHasDurations = cached?.tracks?.every((track) => Number(track.durationMs || 0) > 0);
-  if (cached?.tracks?.length && cachedHasDurations && !forceRefresh) return cached;
+  const cachedHasSourceIds = cached?.tracks?.every((track) => String(track.soundcloudId || "").length > 0);
+  if (cached?.tracks?.length && cachedHasDurations && cachedHasSourceIds && !forceRefresh) return cached;
   try {
     return await refreshTracks(env);
   } catch (error) {
@@ -143,7 +145,8 @@ export async function onRequestGet({ request, env }) {
 
   const cachedHasNativeStreams = cached?.tracks?.some((track) => typeof track.streamUrl === "string" && track.streamUrl.startsWith("/api/audio"));
   const cachedHasDurations = cached?.tracks?.every((track) => Number(track.durationMs || 0) > 0);
-  if (cached?.tracks?.length && cachedHasNativeStreams && cachedHasDurations && !forceRefresh && cacheAge < CACHE_TTL) {
+  const cachedHasSourceIds = cached?.tracks?.every((track) => String(track.soundcloudId || "").length > 0);
+  if (cached?.tracks?.length && cachedHasNativeStreams && cachedHasDurations && cachedHasSourceIds && !forceRefresh && cacheAge < CACHE_TTL) {
     return json({ ...cached, source: "cache" });
   }
 

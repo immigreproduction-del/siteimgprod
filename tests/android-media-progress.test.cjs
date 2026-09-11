@@ -10,14 +10,17 @@ const hub = fs.readFileSync(path.join(root, "social-hub.js"), "utf8");
 const tracksApi = fs.readFileSync(path.join(root, "functions/api/tracks.js"), "utf8");
 
 assert.match(service, /current \+= Math\.max\(0L, SystemClock\.elapsedRealtime\(\) - positionUpdatedAt\)/);
-assert.match(service, /progressHandler\.postDelayed\(this, 1000L\)/);
+assert.match(service, /progressHandler\.postDelayed\(this, 750L\)/);
 assert.match(service, /progressHandler\.removeCallbacks\(progressTicker\)/);
+assert.match(service, /\.setProgress\(notificationProgressMaximum\(\), notificationProgressCurrent\(\), duration <= 0L\)/);
+assert.match(service, /publishNotification\(\);/);
 assert.match(plugin, /engineVersion", 6/);
 assert.match(hub, /engineVersion \|\| 0\) >= 6/);
 assert.match(hub, /function catalogueDurationSeconds/);
 assert.match(hub, /playbackDurationSeconds\(durationSeconds\)/);
 assert.match(tracksApi, /durationMs: Math\.max\(0, Number\(track\.duration \|\| 0\)\)/);
 assert.match(tracksApi, /cachedHasDurations/);
+assert.match(tracksApi, /soundcloudId: String\(track\.id \|\| ""\)/);
 
 const helperStart = hub.indexOf("  function catalogueDurationSeconds");
 const helperEnd = hub.indexOf("  function setProgress", helperStart);
