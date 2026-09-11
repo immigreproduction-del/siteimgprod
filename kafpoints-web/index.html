@@ -8,7 +8,7 @@
     <title>Qui veut gagner des Kafpoints ?</title>
     <link rel="icon" href="./assets/logo.jpg" />
     <link rel="preload" href="./assets/stage-bg.jpg" as="image" />
-    <link rel="stylesheet" href="./standalone.css?v=12" />
+    <link rel="stylesheet" href="./standalone.css?v=13" />
   </head>
   <body>
     <main class="kqw-shell">
@@ -38,7 +38,18 @@
           <button class="kqm-intro-skip" id="kqmIntroSkip" type="button">Passer le générique</button>
         </section>
 
-        <div class="kqm-boot-cover" id="kqmBootCover" hidden aria-hidden="true"></div>
+        <section class="kqm-boot-cover" id="kqmBootCover" hidden aria-live="polite" aria-labelledby="kqmBootTitle">
+          <div class="kqm-boot-card">
+            <span class="kqm-boot-orbit" aria-hidden="true"></span>
+            <small>QUI VEUT GAGNER DES KAFPOINTS ?</small>
+            <strong id="kqmBootTitle">Préparation du plateau…</strong>
+            <p id="kqmBootDetail">Chargement des questions françaises.</p>
+            <div class="kqm-boot-actions">
+              <button class="kqm-secondary" id="kqmBootRetry" type="button" hidden>Réessayer</button>
+              <button class="kqm-primary" id="kqmBootContinue" type="button" hidden>Retour au jeu</button>
+            </div>
+          </div>
+        </section>
 
         <div class="kqm-stage">
           <figure class="kqm-presenter" id="kqmPresenter">
@@ -112,7 +123,7 @@
     </main>
 
     <script src="./host-dialogues.js?v=5" defer></script>
-    <script src="./game.js?v=18" defer></script>
+    <script src="./game.js?v=19" defer></script>
     <script src="./web-shell.js?v=3" defer></script>
   </body>
 </html>

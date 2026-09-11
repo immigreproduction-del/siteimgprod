@@ -48,7 +48,16 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .kqm-game[data-screen="intro"] > .kqm-stage,
 .kqm-game[data-screen="intro"] > .kqm-controls { visibility: hidden; }
 
-.kqm-boot-cover { position: fixed; z-index: 1000; inset: 0; visibility: visible; background: #000; }
+.kqm-boot-cover { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 22px; background: radial-gradient(circle at 50% 35%, #172b78 0, #080d2d 38%, #01010c 78%); color: #fff; }
+.kqm-boot-cover[hidden] { display: none; }
+.kqm-boot-card { display: grid; width: min(100%, 500px); justify-items: center; gap: 12px; padding: clamp(28px, 6vw, 48px); border: 1px solid rgba(115, 192, 255, .58); background: rgba(4, 7, 35, .9); box-shadow: 0 24px 76px rgba(0, 0, 0, .58), inset 0 0 42px rgba(78, 111, 255, .14); text-align: center; }
+.kqm-boot-orbit { width: 46px; height: 46px; border: 3px solid rgba(255, 211, 70, .22); border-top-color: var(--gold); border-right-color: var(--blue); border-radius: 50%; animation: kqw-boot-spin .9s linear infinite; }
+.kqm-boot-card > small { color: var(--gold); font-size: 10px; font-weight: 900; letter-spacing: .13em; }
+.kqm-boot-card > strong { font-size: clamp(24px, 4vw, 38px); line-height: 1.02; }
+.kqm-boot-card > p { max-width: 40ch; margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; line-height: 1.45; }
+.kqm-boot-actions { display: none; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 7px; }
+.kqm-boot-cover.is-recoverable .kqm-boot-orbit { animation: none; border-color: rgba(115, 192, 255, .52); }
+.kqm-boot-cover.is-recoverable .kqm-boot-actions { display: flex; }
 
 .kqw-stage-bg {
   position: absolute;
@@ -667,6 +676,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 @keyframes kqw-beams { to { transform: rotate(-6deg) scale(1.05); opacity: 0.62; } }
 @keyframes kqw-orbit { to { transform: rotate(1turn); } }
+@keyframes kqw-boot-spin { to { transform: rotate(1turn); } }
 @keyframes kqw-menu-in { from { opacity: 0; transform: translateY(12px) scale(0.985); } }
 @keyframes kqw-intro-logo { 0% { opacity: 0; transform: scale(0.82); } 25%, 72% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08); } }
 @keyframes kqw-pending { to { height: 18% !important; opacity: 0.75; } }

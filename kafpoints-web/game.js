@@ -63,6 +63,10 @@
   const THEME_CATEGORY_SET = new Set(THEME_CATEGORIES);
   const THEME_STORAGE_KEY = "immigre-kafmillion-themes-v1";
   const QUESTION_BANK_URL = "./data/questions.json?v=1";
+  const QUESTION_BANK_TIMEOUT_MS = 9000;
+  const REWARD_STATUS_TIMEOUT_MS = 4500;
+  const BOOT_TIMEOUT_MS = 10500;
+  const INTRO_START_TIMEOUT_MS = 6500;
   let questionBank = null;
   let questionBankPromise = null;
   let QUESTIONS = [];
@@ -113,6 +117,9 @@
     themePanelNextSibling: null,
     hostDialogueToken: 0,
     lastHostDialogue: Object.create(null),
+    bootTimer: 0,
+    bootRecovery: null,
+    introToken: 0,
   };
 
   const game = $("#kqmGame");
@@ -162,14 +169,27 @@
     try { localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify([...state.selectedThemes])); } catch {}
   };
 
+  function fetchWithTimeout(url, options, timeout, timeoutMessage) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let timer = 0;
+    const request = fetch(url, { ...options, ...(controller ? { signal: controller.signal } : {}) });
+    const deadline = new Promise((_, reject) => {
+      timer = window.setTimeout(() => {
+        controller?.abort();
+        reject(new Error(timeoutMessage));
+      }, timeout);
+    });
+    return Promise.race([request, deadline]).finally(() => window.clearTimeout(timer));
+  }
+
   const loadQuestionBank = () => {
     if (validateQuestionBank(questionBank)) return Promise.resolve(questionBank);
     if (questionBankPromise) return questionBankPromise;
-    questionBankPromise = fetch(QUESTION_BANK_URL, {
+    questionBankPromise = fetchWithTimeout(QUESTION_BANK_URL, {
       credentials: "same-origin",
       cache: "force-cache",
       headers: { Accept: "application/json" },
-    }).then((response) => {
+    }, QUESTION_BANK_TIMEOUT_MS, "Le chargement des questions prend trop de temps.").then((response) => {
       if (!response.ok) throw new Error(`Banque indisponible (${response.status})`);
       return response.json();
     }).then((bank) => {
@@ -290,13 +310,56 @@
     }
   }
 
-  function showBootCover() {
+  function clearBootTimer() {
+    if (!state.bootTimer) return;
+    window.clearTimeout(state.bootTimer);
+    state.bootTimer = 0;
+  }
+
+  function updateBootCover(title, detail) {
     const cover = $("#kqmBootCover");
-    if (cover) cover.hidden = false;
+    if (!cover) return;
+    $("#kqmBootTitle", cover).textContent = title;
+    $("#kqmBootDetail", cover).textContent = detail;
+  }
+
+  function showBootCover({ title = "Préparation du plateau…", detail = "Chargement des questions françaises.", timeout = 0, onTimeout = null } = {}) {
+    const cover = $("#kqmBootCover");
+    if (!cover) return;
+    clearBootTimer();
+    state.bootRecovery = null;
+    updateBootCover(title, detail);
+    cover.classList.remove("is-recoverable");
+    $("#kqmBootRetry", cover).hidden = true;
+    $("#kqmBootContinue", cover).hidden = true;
+    cover.hidden = false;
+    if (timeout > 0) {
+      state.bootTimer = window.setTimeout(() => {
+        state.bootTimer = 0;
+        onTimeout?.();
+      }, timeout);
+    }
+  }
+
+  function showBootRecovery({ title, detail, retry = null, continueLabel = "Retour au jeu", continueAction = null }) {
+    const cover = $("#kqmBootCover");
+    if (!cover) return;
+    clearBootTimer();
+    state.bootRecovery = { retry, continueAction };
+    updateBootCover(title, detail);
+    cover.classList.add("is-recoverable");
+    const retryButton = $("#kqmBootRetry", cover);
+    const continueButton = $("#kqmBootContinue", cover);
+    retryButton.hidden = typeof retry !== "function";
+    continueButton.hidden = typeof continueAction !== "function";
+    continueButton.textContent = continueLabel;
+    cover.hidden = false;
   }
 
   function hideBootCover() {
     const cover = $("#kqmBootCover");
+    clearBootTimer();
+    state.bootRecovery = null;
     if (cover) cover.hidden = true;
   }
 
@@ -776,7 +839,7 @@
 
   async function loadRewardStatus() {
     try {
-      const response = await fetch("/api/kafpoints?view=kafmillion-rewards", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      const response = await fetchWithTimeout("/api/kafpoints?view=kafmillion-rewards", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }, REWARD_STATUS_TIMEOUT_MS, "Le compteur des récompenses est temporairement indisponible.");
       if (response.ok) {
         const status = await response.json();
         updateRewardCounter(status);
@@ -1390,10 +1453,13 @@
     video.volume = state.soundEnabled ? .9 : 0;
     video.muted = !state.soundEnabled;
     $("#kqmIntroPlay").hidden = true;
-    video.play().catch(() => {
-      hideBootCover();
-      $("#kqmIntroPlay").hidden = false;
-    });
+    video.play().catch(() => showBootRecovery({
+      title: "Le générique ne démarre pas.",
+      detail: "Tu peux le relancer ou entrer directement sur le plateau.",
+      retry: () => beginIntro(state.soundEnabled),
+      continueLabel: "Passer le générique",
+      continueAction: () => { showMenu(); setMood("neutral", "Le générique est passé, le plateau est prêt."); },
+    }));
   }
 
   function enableIntroAudio() {
@@ -1402,11 +1468,32 @@
     const video = $("#kqmIntroVideo");
     video.volume = .9;
     video.muted = false;
-    if (video.paused) video.play().catch(() => { $("#kqmIntroPlay").hidden = false; });
+    if (video.paused) video.play().catch(() => showBootRecovery({
+      title: "Le générique ne démarre pas.",
+      detail: "Passe-le pour rejoindre immédiatement le jeu.",
+      retry: () => beginIntro(true),
+      continueLabel: "Passer le générique",
+      continueAction: () => { showMenu(); setMood("neutral", "Le générique est passé, le plateau est prêt."); },
+    }));
   }
 
   function beginIntro(withSound) {
-    showBootCover();
+    const introToken = ++state.introToken;
+    showBootCover({
+      title: "Installation sur le plateau…",
+      detail: "Le générique démarre.",
+      timeout: INTRO_START_TIMEOUT_MS,
+      onTimeout: () => {
+        if (introToken !== state.introToken || game.dataset.screen !== "intro") return;
+        showBootRecovery({
+          title: "Le générique prend plus de temps que prévu.",
+          detail: "Tu peux attendre, le relancer, ou entrer directement dans le jeu.",
+          retry: () => beginIntro(state.soundEnabled),
+          continueLabel: "Passer le générique",
+          continueAction: () => { showMenu(); setMood("neutral", "Le générique est passé, le plateau est prêt."); },
+        });
+      },
+    });
     hideSoundPrompt();
     state.experienceOpen = true;
     setSoundEnabled(withSound);
@@ -1420,11 +1507,28 @@
     if (!canPlay() || state.experienceOpen || state.soundPromptOpen || state.launchPending) return;
     const launchToken = ++state.launchToken;
     state.launchPending = true;
-    showBootCover();
+    showBootCover({
+      title: "Préparation du plateau…",
+      detail: "Chargement des questions françaises.",
+      timeout: BOOT_TIMEOUT_MS,
+      onTimeout: () => {
+        if (launchToken !== state.launchToken) return;
+        state.launchToken += 1;
+        state.launchPending = false;
+        showBootRecovery({
+          title: "Le plateau met du temps à répondre.",
+          detail: "Ta connexion ou la banque de questions est peut-être lente. Rien n’a été perdu.",
+          retry: () => { void launchExperience(); },
+          continueLabel: "Retour au menu",
+          continueAction: resetToMenu,
+        });
+      },
+    });
     clearTimers();
     stopAllAudio();
     try {
-      await Promise.all([loadQuestionBank(), loadRewardStatus()]);
+      void loadRewardStatus();
+      await loadQuestionBank();
       if (launchToken !== state.launchToken || !canPlay()) {
         hideBootCover();
         return;
@@ -1432,7 +1536,13 @@
       beginIntro(true);
     } catch (error) {
       console.error("Chargement de la banque Kafmillion impossible", error);
-      hideBootCover();
+      showBootRecovery({
+        title: "Impossible de charger les questions.",
+        detail: "Vérifie la connexion puis relance le plateau. Rien n’a été consommé.",
+        retry: () => { void launchExperience(); },
+        continueLabel: "Retour au menu",
+        continueAction: resetToMenu,
+      });
       setMood("wrong", "Impossible de charger les questions françaises. Vérifie ta connexion et réessaie.");
     } finally {
       if (launchToken === state.launchToken) state.launchPending = false;
@@ -1544,6 +1654,16 @@
   $("#kqmAnswerConfirm").addEventListener("click", confirmPendingAnswer);
   $("#kqmAnswerChange").addEventListener("click", changePendingAnswer);
   $("#kqmStart").addEventListener("click", startGame);
+  $("#kqmBootRetry")?.addEventListener("click", () => {
+    const retry = state.bootRecovery?.retry;
+    hideBootCover();
+    retry?.();
+  });
+  $("#kqmBootContinue")?.addEventListener("click", () => {
+    const continueAction = state.bootRecovery?.continueAction;
+    hideBootCover();
+    continueAction?.();
+  });
   $("#kqmPlayAgain").addEventListener("click", startGame);
   $("#kqmRestart").addEventListener("click", resetToMenu);
   $("#kqmFifty").addEventListener("click", useFifty);
