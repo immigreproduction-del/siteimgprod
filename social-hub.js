@@ -2236,6 +2236,7 @@
   }
 
   let appUpdateCheckAt = 0;
+  let mandatoryAndroidUpdateStarted = false;
   async function checkAppUpdates(force = false) {
     if (!document.getElementById("hubUpgrade") && !androidUpdatePreview) return;
     const now = Date.now();
@@ -2253,8 +2254,13 @@
           $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
           $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";
           $("#hubNativeUpdateInstall").onclick = () => installAndroidUpdate(config);
+          modal.dataset.mandatory = config.mandatory ? "true" : "false";
           modal.hidden = false;
           document.body.classList.add("hub-native-update-open");
+          if (config.mandatory && isAndroidNative && !mandatoryAndroidUpdateStarted) {
+            mandatoryAndroidUpdateStarted = true;
+            window.setTimeout(() => installAndroidUpdate(config), 450);
+          }
           return;
         }
       }

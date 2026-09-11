@@ -9,14 +9,22 @@ const apkPath = path.join(root, "assets", "downloads", "Immigre-App-v2.0.1.apk")
 
 assert.equal(update.versionCode, 21);
 assert.equal(update.versionName, "2.0.1");
+assert.equal(update.mandatory, true);
 assert.equal(update.apkUrl, "/assets/downloads/Immigre-App-v2.0.1.apk");
 assert.match(read("android/app/build.gradle"), /versionCode 21[\s\S]*versionName "2\.0\.1"/);
 assert.match(read("scripts/build-android.mjs"), /Immigre-App-v2\.0\.1\.apk/);
 assert.match(read("index.html"), /href="\/assets\/downloads\/Immigre-App-v2\.0\.1\.apk"/);
+assert.match(read("index.html"), /Télécharger l’APK V2\.0\.1/);
 assert.doesNotMatch(read("index.html"), /Immigre-App-latest\.apk/);
 assert.match(read("_redirects"), /Immigre-App-latest\.apk \/assets\/downloads\/Immigre-App-v2\.0\.1\.apk 302/);
 assert.ok(fs.existsSync(apkPath), "the signed V2 APK is missing from the website downloads");
 assert.ok(fs.statSync(apkPath).size > 8_000_000, "the V2 APK looks incomplete");
 assert.deepEqual([...fs.readFileSync(apkPath).subarray(0, 2)], [0x50, 0x4b], "the V2 download is not an APK/ZIP file");
+
+const hub = read("social-hub.js");
+assert.match(hub, /config\.mandatory && isAndroidNative && !mandatoryAndroidUpdateStarted/);
+assert.match(hub, /window\.setTimeout\(\(\) => installAndroidUpdate\(config\), 450\)/);
+assert.match(read("social-app-sw.js"), /client\.navigate\(client\.url\)/);
+assert.match(read("social-app.js"), /platform\.isNativeApp[\s\S]*window\.location\.reload\(\)/);
 
 console.log("Android V2 release metadata and download are consistent.");

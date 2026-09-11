@@ -9032,11 +9032,11 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || sessionStorage.getItem("immigre-site-worker-v16-reloaded") === "1") return;
-      sessionStorage.setItem("immigre-site-worker-v18-reloaded", "1");
+      if (!hadController || sessionStorage.getItem("immigre-site-worker-v20-reloaded") === "1") return;
+      sessionStorage.setItem("immigre-site-worker-v20-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=19", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=20", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

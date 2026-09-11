@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v143";
+const CACHE_NAME = "immigre-social-shell-v144";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -105,7 +105,17 @@ self.addEventListener("activate", (event) => {
       .map((key) => caches.delete(key)));
     await self.clients.claim();
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    clients.forEach((client) => client.postMessage({ type: "immigre-cache-ready", version: CACHE_NAME }));
+    await Promise.all(clients.map(async (client) => {
+      client.postMessage({ type: "immigre-cache-ready", version: CACHE_NAME });
+      try {
+        const url = new URL(client.url);
+        if (url.origin === self.location.origin && url.pathname.startsWith("/social-app/")) {
+          await client.navigate(client.url);
+        }
+      } catch {
+        // Le prochain lancement reprendra malgré tout le nouveau cache.
+      }
+    }));
   })());
 });
 

@@ -2462,6 +2462,10 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || state.appReloading) return;
       state.appReloading = true;
+      if (platform.isNativeApp) {
+        window.location.reload();
+        return;
+      }
       showToast("Mise à jour prête. Elle sera appliquée au prochain lancement.");
       refreshAfterResume();
     });
@@ -2535,7 +2539,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=88", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=89", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2563,7 +2567,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=88", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=89", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
