@@ -9036,7 +9036,7 @@ if ("serviceWorker" in navigator) {
       sessionStorage.setItem("immigre-site-worker-v18-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=18", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=19", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

@@ -170,7 +170,9 @@
     state.busy = (async () => {
       const [data, recap] = await Promise.allSettled([
         requestJson("/api/experience", controller.signal),
-        requestJson("/api/community?view=recent-activity", controller.signal),
+        window.ImmigreCommunityRecap?.load
+          ? window.ImmigreCommunityRecap.load({ force })
+          : requestJson("/api/community?view=personal-recap", controller.signal),
       ]);
       if (generation !== state.generation) return;
       state.error = data.status !== "fulfilled";

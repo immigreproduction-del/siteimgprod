@@ -10,7 +10,9 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
@@ -45,6 +47,15 @@ public final class ImmigrePlaybackService extends Service {
     private boolean playing;
     private long position;
     private long duration;
+    private long positionUpdatedAt;
+    private final Handler progressHandler = new Handler(Looper.getMainLooper());
+    private final Runnable progressTicker = new Runnable() {
+        @Override public void run() {
+            if (!playing || mediaSession == null) return;
+            updatePlaybackState();
+            progressHandler.postDelayed(this, 1000L);
+        }
+    };
 
     @Override
     public void onCreate() {
@@ -59,6 +70,7 @@ public final class ImmigrePlaybackService extends Service {
             @Override public void onSeekTo(long requestedPosition) { dispatchSeek(requestedPosition); }
         });
         mediaSession.setActive(true);
+        positionUpdatedAt = SystemClock.elapsedRealtime();
         updateSessionState();
     }
 
@@ -66,6 +78,7 @@ public final class ImmigrePlaybackService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? ACTION_UPDATE : intent.getAction();
         if (ACTION_STOP.equals(action)) {
+            progressHandler.removeCallbacks(progressTicker);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE);
             else stopForeground(true);
             stopSelf();
@@ -80,24 +93,30 @@ public final class ImmigrePlaybackService extends Service {
             title = intent.getStringExtra(EXTRA_TITLE) == null ? title : intent.getStringExtra(EXTRA_TITLE);
             artist = intent.getStringExtra(EXTRA_ARTIST) == null ? artist : intent.getStringExtra(EXTRA_ARTIST);
             artwork = intent.getStringExtra(EXTRA_ARTWORK) == null ? artwork : intent.getStringExtra(EXTRA_ARTWORK);
-            playing = intent.getBooleanExtra(EXTRA_PLAYING, playing);
+            boolean nextPlaying = intent.getBooleanExtra(EXTRA_PLAYING, playing);
             position = Math.max(0L, intent.getLongExtra(EXTRA_POSITION, position));
             duration = Math.max(0L, intent.getLongExtra(EXTRA_DURATION, duration));
             if (duration > 0L) position = Math.min(position, duration);
+            playing = nextPlaying;
+            positionUpdatedAt = SystemClock.elapsedRealtime();
         }
         updateSessionState();
+        syncProgressTicker();
         startForeground(NOTIFICATION_ID, buildNotification());
         return START_STICKY;
     }
 
     private void dispatchCommand(String command) {
+        commitCurrentPosition();
         if ("play".equals(command)) playing = true;
         if ("pause".equals(command)) playing = false;
+        positionUpdatedAt = SystemClock.elapsedRealtime();
         Intent broadcast = new Intent(ACTION_MEDIA_COMMAND)
             .setPackage(getPackageName())
             .putExtra(EXTRA_COMMAND, command);
         sendBroadcast(broadcast);
         updateSessionState();
+        syncProgressTicker();
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
     }
@@ -105,6 +124,7 @@ public final class ImmigrePlaybackService extends Service {
     private void dispatchSeek(long requestedPosition) {
         position = Math.max(0L, requestedPosition);
         if (duration > 0L) position = Math.min(position, duration);
+        positionUpdatedAt = SystemClock.elapsedRealtime();
         Intent broadcast = new Intent(ACTION_MEDIA_COMMAND)
             .setPackage(getPackageName())
             .putExtra(EXTRA_COMMAND, "seek")
@@ -117,6 +137,18 @@ public final class ImmigrePlaybackService extends Service {
 
     private void updateSessionState() {
         if (mediaSession == null) return;
+        updatePlaybackState();
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, "Immigre App")
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, duration);
+        if (!artwork.isEmpty()) metadata.putString(MediaMetadata.METADATA_KEY_ART_URI, artwork);
+        mediaSession.setMetadata(metadata.build());
+    }
+
+    private void updatePlaybackState() {
+        if (mediaSession == null) return;
         long actions = PlaybackState.ACTION_PLAY
             | PlaybackState.ACTION_PAUSE
             | PlaybackState.ACTION_PLAY_PAUSE
@@ -127,18 +159,29 @@ public final class ImmigrePlaybackService extends Service {
             .setActions(actions)
             .setState(
                 playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                position,
+                currentPosition(),
                 playing ? 1f : 0f,
                 SystemClock.elapsedRealtime()
             )
             .build());
-        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, "Immigre App")
-            .putLong(MediaMetadata.METADATA_KEY_DURATION, duration);
-        if (!artwork.isEmpty()) metadata.putString(MediaMetadata.METADATA_KEY_ART_URI, artwork);
-        mediaSession.setMetadata(metadata.build());
+    }
+
+    private long currentPosition() {
+        long current = position;
+        if (playing && positionUpdatedAt > 0L) {
+            current += Math.max(0L, SystemClock.elapsedRealtime() - positionUpdatedAt);
+        }
+        return duration > 0L ? Math.min(current, duration) : Math.max(0L, current);
+    }
+
+    private void commitCurrentPosition() {
+        position = currentPosition();
+        positionUpdatedAt = SystemClock.elapsedRealtime();
+    }
+
+    private void syncProgressTicker() {
+        progressHandler.removeCallbacks(progressTicker);
+        if (playing) progressHandler.postDelayed(progressTicker, 1000L);
     }
 
     private Notification buildNotification() {
@@ -215,6 +258,7 @@ public final class ImmigrePlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        progressHandler.removeCallbacks(progressTicker);
         if (mediaSession != null) {
             mediaSession.setActive(false);
             mediaSession.release();

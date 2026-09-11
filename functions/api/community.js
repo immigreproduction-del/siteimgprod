@@ -10,6 +10,8 @@ let userActivitySchemaReady = false;
 let socialEnhancementSchemaReady = false;
 let listeningEventSchemaReady = false;
 let pushSchemaReady = false;
+let pinnedSchemaReady = false;
+let commentReactionSchemaReady = false;
 const LISTEN_MAX_DELAY_MS = 6 * 60 * 60 * 1000;
 const LISTEN_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
 const LISTEN_SESSION_TTL_MS = 2 * 60 * 60 * 1000;
@@ -199,6 +201,7 @@ async function ensurePushSchema(db) {
 }
 
 async function ensurePinnedSchema(db) {
+  if (pinnedSchemaReady) return;
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS community_post_pins (
       user_id TEXT PRIMARY KEY,
@@ -209,9 +212,11 @@ async function ensurePinnedSchema(db) {
     )
   `).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS community_post_pins_post_idx ON community_post_pins(post_id)").run();
+  pinnedSchemaReady = true;
 }
 
 async function ensureCommentReactionSchema(db) {
+  if (commentReactionSchemaReady) return;
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS community_comment_reactions (
       comment_id TEXT NOT NULL,
@@ -229,6 +234,7 @@ async function ensureCommentReactionSchema(db) {
     PRIMARY KEY (post_id, user_id)
   )`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS community_social_typing_expiry_idx ON community_social_typing(expires_at)").run();
+  commentReactionSchemaReady = true;
 }
 
 async function ensureSocialEnhancementSchema(db) {
@@ -530,9 +536,13 @@ function frameAsset(itemId) {
   return SHOP_ITEMS.find((item) => item.type === "frame" && item.id === itemId)?.image || "";
 }
 
-async function equippedFrameMap(db) {
+async function equippedFrameMap(db, userIds = null) {
   try {
-    const result = await db.prepare("SELECT user_id, item_id FROM community_kafpoints_inventory WHERE item_type = 'frame' AND equipped = 1").all();
+    const ids = Array.isArray(userIds) ? [...new Set(userIds.map(String).filter(Boolean))].slice(0, 100) : null;
+    if (ids && !ids.length) return new Map();
+    const scoped = ids ? ` AND user_id IN (${ids.map(() => "?").join(",")})` : "";
+    const statement = db.prepare(`SELECT user_id, item_id FROM community_kafpoints_inventory WHERE item_type = 'frame' AND equipped = 1${scoped}`);
+    const result = ids ? await statement.bind(...ids).all() : await statement.all();
     return new Map((result.results || []).map((row) => [row.user_id, {
       kafFrame: row.item_id || "",
       kafFrameImage: frameAsset(row.item_id),
@@ -567,7 +577,7 @@ async function playlistRows(db, ownerId = null, viewerId = null) {
   if (!rows.length) {
     return [];
   }
-  const frameByUser = await equippedFrameMap(db);
+  const frameByUser = await equippedFrameMap(db, rows.map((row) => row.owner_id));
 
   const tracks = await db.prepare(`SELECT playlist_id, track_id, position FROM community_playlist_tracks ORDER BY position ASC`).all();
   const trackMap = new Map();
@@ -801,27 +811,53 @@ async function socialFeed(db, viewerId = "") {
     LIMIT 80
   `).all();
   const rows = posts.results || [];
-  const frameByUser = await equippedFrameMap(db);
+  if (!rows.length) return [];
+  const relevantPostIds = [...new Set(rows.flatMap((row) => [row.id, row.original_id]).filter(Boolean))];
+  const readForRelevantPosts = async (query, trailingBindings = []) => {
+    const results = [];
+    for (let offset = 0; offset < relevantPostIds.length; offset += 80) {
+      const ids = relevantPostIds.slice(offset, offset + 80);
+      const placeholders = ids.map(() => "?").join(",");
+      const page = await db.prepare(query.replace("__POST_IDS__", placeholders))
+        .bind(...ids, ...trailingBindings).all();
+      results.push(...(page.results || []));
+    }
+    return { results };
+  };
   const [likes, comments, reposts, reactions, bookmarks, pollVotes, pins, commentReactions] = await Promise.all([
-    db.prepare("SELECT post_id, user_id FROM community_post_likes").all(),
-    db.prepare(`
+    readForRelevantPosts("SELECT post_id, user_id FROM community_post_likes WHERE post_id IN (__POST_IDS__)"),
+    readForRelevantPosts(`
       SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, c.parent_comment_id,
         c.media_url, c.media_type, c.media_public_id, c.link_preview_url, u.username, u.display_name, u.avatar_url
       FROM community_post_comments c
       JOIN community_users u ON u.id = c.user_id
+      WHERE c.post_id IN (__POST_IDS__)
       ORDER BY c.created_at ASC
       LIMIT 500
-    `).all(),
-    db.prepare("SELECT id, user_id, repost_of FROM community_posts WHERE repost_of IS NOT NULL").all(),
-    db.prepare("SELECT post_id, user_id, reaction FROM community_post_reactions").all(),
-    db.prepare("SELECT post_id, user_id FROM community_post_bookmarks").all(),
-    db.prepare(`
+    `),
+    readForRelevantPosts("SELECT id, user_id, repost_of FROM community_posts WHERE repost_of IN (__POST_IDS__)"),
+    readForRelevantPosts("SELECT post_id, user_id, reaction FROM community_post_reactions WHERE post_id IN (__POST_IDS__)"),
+    viewerId
+      ? readForRelevantPosts("SELECT post_id, user_id FROM community_post_bookmarks WHERE post_id IN (__POST_IDS__) AND user_id = ?", [viewerId])
+      : Promise.resolve({ results: [] }),
+    readForRelevantPosts(`
       SELECT v.post_id, v.user_id, v.option_index, u.username, u.display_name, u.avatar_url
       FROM community_poll_votes v
       JOIN community_users u ON u.id = v.user_id
-    `).all(),
-    db.prepare("SELECT user_id, post_id FROM community_post_pins").all(),
-    db.prepare("SELECT comment_id, user_id, reaction FROM community_comment_reactions").all(),
+      WHERE v.post_id IN (__POST_IDS__)
+    `),
+    readForRelevantPosts("SELECT user_id, post_id FROM community_post_pins WHERE post_id IN (__POST_IDS__)"),
+    readForRelevantPosts(`SELECT r.comment_id, r.user_id, r.reaction
+      FROM community_comment_reactions r
+      JOIN community_post_comments c ON c.id = r.comment_id
+      WHERE c.post_id IN (__POST_IDS__)`),
+  ]);
+  comments.results.sort((left, right) => String(left.created_at).localeCompare(String(right.created_at)));
+  if (comments.results.length > 500) comments.results = comments.results.slice(-500);
+  const frameByUser = await equippedFrameMap(db, [
+    ...rows.flatMap((row) => [row.user_id, row.original_user_id]),
+    ...(comments.results || []).map((row) => row.user_id),
+    ...(pollVotes.results || []).map((row) => row.user_id),
   ]);
 
   const likeCounts = new Map();
@@ -1015,7 +1051,7 @@ async function notificationRows(db, userId) {
   const unread = await db.prepare(
     "SELECT COUNT(*) AS count FROM community_notifications WHERE recipient_user_id = ? AND read_at IS NULL"
   ).bind(userId).first();
-  const frameByUser = await equippedFrameMap(db);
+  const frameByUser = await equippedFrameMap(db, (result.results || []).map((row) => row.actor_user_id));
   return {
     notifications: (result.results || []).map((row) => ({
       id: row.id,
@@ -1168,7 +1204,7 @@ export async function onRequestGet({ request, env }) {
       ORDER BY username COLLATE NOCASE ASC
       LIMIT 8
     `).bind(prefix, prefix).all();
-    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
+    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB, (result.results || []).map((member) => member.id));
     return json({ members: (result.results || []).map((member) => ({
       id: member.id,
       username: member.username,
@@ -1191,9 +1227,41 @@ export async function onRequestGet({ request, env }) {
     return json({ users: (result.results || []).map((entry) => ({ username: entry.username, displayName: entry.display_name })) });
   }
 
+  if (view === "personal-recap") {
+    if (!user) return json({ error: "Authentication required" }, 401);
+    const weekSince = kafWeekStart();
+    const [personal, missions] = await Promise.all([
+      env.IMMIGRE_DB.prepare(`SELECT
+        (SELECT COUNT(*) FROM community_posts WHERE user_id = ? AND repost_of IS NULL AND created_at >= ?) AS posts_week,
+        (SELECT COUNT(*) FROM community_post_comments WHERE user_id = ? AND created_at >= ?) AS comments_week,
+        (SELECT COUNT(*) FROM community_listening_events WHERE user_id = ? AND verified = 1 AND played_at >= ?) AS listens_week,
+        (SELECT COUNT(*) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS games_week,
+        (SELECT COALESCE(MAX(correct_answers), 0) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS best_kafmillion,
+        (SELECT COALESCE(MAX(best_score), 0) FROM community_blindtest_scores WHERE user_id = ? AND updated_at >= ?) AS best_blindtest`)
+        .bind(
+          user.id, weekSince,
+          user.id, weekSince,
+          user.id, weekSince,
+          user.id, weekSince,
+          user.id, weekSince,
+          user.id, weekSince,
+        ).first(),
+      dailyMissionsForUser(env.IMMIGRE_DB, user.id),
+    ]);
+    return json({ personalRecap: {
+      posts: Number(personal?.posts_week || 0),
+      comments: Number(personal?.comments_week || 0),
+      listens: Number(personal?.listens_week || 0),
+      games: Number(personal?.games_week || 0),
+      bestKafmillion: Number(personal?.best_kafmillion || 0),
+      bestBlindtest: Number(personal?.best_blindtest || 0),
+      missions,
+      weekStartedAt: weekSince,
+    } });
+  }
+
   if (view === "recent-activity") {
     const kommuCenterEnabled = true;
-    const appV2Preview = Boolean(user);
     const read = async (query, ...bindings) => {
       try { return (await env.IMMIGRE_DB.prepare(query).bind(...bindings).all()).results || []; }
       catch (error) { if (/no such table|no such column/i.test(String(error?.message || error))) return []; throw error; }
@@ -1202,8 +1270,7 @@ export async function onRequestGet({ request, env }) {
     const onlineSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     const activitySince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const popularSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const weekSince = kafWeekStart();
-    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts, personalRows, personalMissions] = await Promise.all([
+    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts] = await Promise.all([
       read(`SELECT p.id, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_posts p JOIN community_users u ON u.id=p.user_id WHERE p.repost_of IS NULL ORDER BY p.created_at DESC LIMIT 10`),
       read(`SELECT c.id, c.post_id, c.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
@@ -1228,22 +1295,10 @@ export async function onRequestGet({ request, env }) {
         FROM community_posts p JOIN community_users u ON u.id=p.user_id
         WHERE p.repost_of IS NULL AND p.created_at >= ?
         ORDER BY ((like_count * 2) + (comment_count * 2) + reaction_count) DESC, p.created_at DESC LIMIT 3`, popularSince),
-      user && appV2Preview ? read(`SELECT
-          (SELECT COUNT(*) FROM community_posts WHERE user_id = ? AND repost_of IS NULL AND created_at >= ?) AS posts_week,
-          (SELECT COUNT(*) FROM community_post_comments WHERE user_id = ? AND created_at >= ?) AS comments_week,
-          (SELECT COUNT(*) FROM community_listening_events WHERE user_id = ? AND verified = 1 AND played_at >= ?) AS listens_week,
-          (SELECT COUNT(*) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS games_week,
-          (SELECT COALESCE(MAX(correct_answers), 0) FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?) AS best_kafmillion,
-          (SELECT COALESCE(MAX(best_score), 0) FROM community_blindtest_scores WHERE user_id = ? AND updated_at >= ?) AS best_blindtest`,
-        user.id, weekSince,
-        user.id, weekSince,
-        user.id, weekSince,
-        user.id, weekSince,
-        user.id, weekSince,
-        user.id, weekSince) : Promise.resolve([]),
-      user && appV2Preview ? dailyMissionsForUser(env.IMMIGRE_DB, user.id) : Promise.resolve([]),
     ]);
-    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
+    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB, [
+      ...posts, ...comments, ...playlists, ...listens, ...blindtests, ...kafmillionRuns, ...onlineMembers, ...popularPosts,
+    ].map((entry) => entry.user_id));
     const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: entry.avatar_url || "", ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
     return json({
       serverTime,
@@ -1262,16 +1317,6 @@ export async function onRequestGet({ request, env }) {
         commentCount: Number(entry.comment_count || 0),
         reactionCount: Number(entry.reaction_count || 0),
       })) : undefined,
-      personalRecap: user && appV2Preview ? {
-        posts: Number(personalRows[0]?.posts_week || 0),
-        comments: Number(personalRows[0]?.comments_week || 0),
-        listens: Number(personalRows[0]?.listens_week || 0),
-        games: Number(personalRows[0]?.games_week || 0),
-        bestKafmillion: Number(personalRows[0]?.best_kafmillion || 0),
-        bestBlindtest: Number(personalRows[0]?.best_blindtest || 0),
-        missions: personalMissions,
-        weekStartedAt: weekSince,
-      } : undefined,
       activity: [...decorate(posts, "post"), ...(kommuCenterEnabled ? decorate(comments, "comment") : []), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest"), ...decorate(kafmillionRuns, "kafmillion")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 48),
     });
   }
@@ -1283,7 +1328,7 @@ export async function onRequestGet({ request, env }) {
       FROM community_users
       ORDER BY CASE WHEN last_seen_at IS NULL THEN 1 ELSE 0 END, last_seen_at DESC, username COLLATE NOCASE ASC
     `).all();
-    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB);
+    const frameByUser = await equippedFrameMap(env.IMMIGRE_DB, (members.results || []).map((member) => member.id));
     return json({ members: (members.results || []).map((member) => ({
       id: member.id,
       username: member.username,

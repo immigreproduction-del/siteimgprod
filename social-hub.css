@@ -420,7 +420,7 @@ body.hub-calendar-prompt-open { overflow: hidden; }
 .hub-music-toolbar > div button { min-height: 38px; border: 0; border-radius: 6px; background: transparent; color: var(--app-muted); font-size: .75rem; font-weight: 850; }
 .hub-music-toolbar > div button.is-active { background: var(--app-orange); color: #17100d; }
 .hub-track-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 0 12px; }
-.hub-track-card { min-width: 0; overflow: hidden; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); }
+.hub-track-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); }
 .hub-track-art { position: relative; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; background: #0d0f12; cursor: pointer; touch-action: pan-y; }
 .hub-track-art img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .hub-track-art span { position: absolute; right: 10px; bottom: 10px; display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: rgba(255, 106, 61, .94); color: #130b08; box-shadow: 0 8px 20px rgba(0, 0, 0, .35); }
@@ -431,6 +431,23 @@ body.hub-calendar-prompt-open { overflow: hidden; }
 .hub-track-actions { display: flex; gap: 5px; margin-top: 3px; }
 .hub-track-actions button { flex: 1; min-height: 30px; border: 1px solid var(--app-line); border-radius: 6px; background: transparent; color: var(--app-muted); font-size: .63rem; font-weight: 800; cursor: pointer; }
 .hub-track-actions button:active { background: rgba(255, 106, 61, .14); color: var(--app-orange); }
+.music-library-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 12px; scroll-margin-top: 92px; }
+.music-library-tools > div, .music-library-pages > div { display: flex; align-items: center; gap: 6px; }
+.music-library-tools button, .music-library-pages button { min-height: 38px; padding: 8px 11px; border: 1px solid var(--app-line); border-radius: 8px; background: var(--app-surface); color: var(--app-muted); font: inherit; font-size: .66rem; font-weight: 850; cursor: pointer; }
+.music-library-tools [aria-pressed="true"], .music-library-pages [aria-current="page"] { border-color: var(--app-orange); background: var(--app-orange); color: #17100d; }
+.music-library-tools[hidden], .music-library-pages[hidden] { display: none !important; }
+.music-library-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; margin: 15px 12px 0; }
+.music-library-pages > span { color: var(--app-muted); font-size: .64rem; }
+.music-library-pages button:disabled { opacity: .35; cursor: default; }
+.hub-track-grid[data-music-layout="list"] { grid-template-columns: minmax(0, 1fr); }
+.hub-track-grid[data-music-layout="list"] .hub-track-card { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; }
+.hub-track-grid[data-music-layout="list"] .hub-track-art { width: 82px; height: 82px; aspect-ratio: auto; }
+.hub-track-grid[data-music-layout="list"] .hub-track-art span { right: 6px; bottom: 6px; width: 29px; height: 29px; font-size: .68rem; }
+.hub-track-grid[data-music-layout="list"] .hub-track-copy { min-width: 0; padding: 8px 10px; }
+.hub-track-grid[data-music-layout="list"] .hub-track-copy strong { min-height: 0; -webkit-line-clamp: 1; }
+.hub-track-grid[data-music-layout="list"] .hub-track-copy em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-track-grid[data-music-layout="list"] .hub-track-actions { position: absolute; right: 8px; bottom: 7px; margin: 0; }
+.hub-track-grid[data-music-layout="list"] .hub-track-actions > button:first-child { width: auto; min-height: 28px; padding: 4px 8px; }
 .hub-album-grid { display: grid; gap: 10px; padding: 0 12px; }
 .hub-album-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 13px; padding: 10px; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); color: var(--app-text); text-align: left; cursor: pointer; }
 .hub-album-card img { width: 104px; height: 104px; border-radius: 7px; object-fit: cover; }
@@ -438,11 +455,30 @@ body.hub-calendar-prompt-open { overflow: hidden; }
 .hub-album-card small { color: var(--hub-gold); font-size: .62rem; font-weight: 900; }
 .hub-album-card strong { display: block; margin: 6px 0; font-size: 1rem; }
 .hub-album-card em { color: var(--app-muted); font-size: .68rem; font-style: normal; }
-.hub-album-player { grid-column: 1 / -1; overflow: hidden; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); }
-.hub-album-player > div { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
-.hub-album-player > div strong { font-size: .78rem; }
-.hub-album-player > div button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--app-bg); color: var(--app-text); }
-.hub-album-player iframe { display: block; width: 100%; height: 320px; border: 0; }
+.hub-album-card.is-active { border-color: var(--app-orange); box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-orange) 35%, transparent); }
+.hub-album-detail { display: grid; grid-column: 1 / -1; gap: 12px; padding: 13px; border: 1px solid color-mix(in srgb, var(--app-orange) 38%, var(--app-line)); border-radius: 12px; background: var(--app-surface); scroll-margin-top: 90px; }
+.hub-album-detail > header { display: grid; grid-template-columns: 82px minmax(0,1fr) 32px; align-items: center; gap: 11px; }
+.hub-album-detail > header img { width: 82px; height: 82px; border-radius: 9px; object-fit: cover; }
+.hub-album-detail > header div { min-width: 0; }
+.hub-album-detail > header small { color: var(--hub-gold); font-size: .58rem; font-weight: 900; text-transform: uppercase; }
+.hub-album-detail > header h2 { margin: 4px 0; font-size: 1.05rem; }
+.hub-album-detail > header p { margin: 0; color: var(--app-muted); font-size: .63rem; line-height: 1.35; }
+.hub-album-detail > header > button { align-self: start; width: 31px; height: 31px; border: 0; border-radius: 50%; background: var(--app-bg); color: var(--app-text); font-size: 1.1rem; }
+.hub-album-detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.hub-album-detail-actions button { min-height: 42px; border: 1px solid var(--app-line); border-radius: 8px; background: var(--app-bg); color: var(--app-text); font-size: .7rem; font-weight: 900; }
+.hub-album-detail-actions .hub-primary-button { border-color: var(--app-orange); background: var(--app-orange); color: #17100d; }
+.hub-album-detail-actions button:disabled { opacity: .45; }
+.hub-album-track-list { display: grid; border-top: 1px solid var(--app-line); }
+.hub-album-track-list article { display: grid; grid-template-columns: minmax(0,1fr) 36px; align-items: center; min-width: 0; border-bottom: 1px solid var(--app-line); }
+.hub-album-track-list article > button:first-child { display: grid; grid-template-columns: 24px 42px minmax(0,1fr) 20px; align-items: center; gap: 8px; min-width: 0; padding: 8px 4px; border: 0; background: transparent; color: var(--app-text); text-align: left; }
+.hub-album-track-list article > button:first-child > span:first-child { color: var(--app-muted); font-size: .59rem; font-weight: 850; }
+.hub-album-track-list img { width: 42px; height: 42px; border-radius: 6px; object-fit: cover; }
+.hub-album-track-list article > button:first-child > span:nth-child(3) { min-width: 0; }
+.hub-album-track-list strong, .hub-album-track-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-album-track-list strong { font-size: .7rem; }
+.hub-album-track-list small { margin-top: 3px; color: var(--app-muted); font-size: .56rem; }
+.hub-album-track-list article > button:last-child { width: 32px; height: 32px; border: 1px solid var(--app-line); border-radius: 50%; background: transparent; color: var(--app-muted); }
+.hub-album-detail > a { width: fit-content; color: var(--app-muted); font-size: .6rem; text-decoration: underline; text-underline-offset: 3px; }
 .hub-queue-panel { margin: 18px 12px 0; padding: 13px; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); }
 .hub-queue-panel > div:first-child { display: flex; justify-content: space-between; color: var(--app-orange); font-size: .62rem; font-weight: 900; }
 .hub-queue-panel > div:first-child button { border: 0; background: transparent; color: var(--app-muted); font-size: .65rem; }

@@ -1,4 +1,4 @@
-const SITE_CACHE = "immigre-site-v31";
+const SITE_CACHE = "immigre-site-v32";
 const IMAGE_CACHE = "immigre-site-images-v5";
 const CACHE_PREFIXES = ["immigre-site-", "immigre-images-"];
 const MAX_IMAGE_ENTRIES = 160;
@@ -13,6 +13,7 @@ const SITE_SHELL = [
   "/music-library.js",
   "/klip-library.js",
   "/passport-client.js",
+  "/community-recap.js",
   "/passport-calibration-admin.js",
   "/passport-calibration-admin.css",
   "/assets/passport/qrcode-browser.js",

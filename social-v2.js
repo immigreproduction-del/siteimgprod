@@ -627,8 +627,11 @@
     const now = Date.now();
     if (!force && now - state.lastPreviewRequestAt < previewRefreshCooldown) return Promise.resolve();
     state.lastPreviewRequestAt = now;
-    state.request = fetch(`/api/community?view=recent-activity&preview=${Date.now()}`, { credentials: "same-origin", cache: "no-store" })
-      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Aperçu indisponible")))
+    const recapRequest = window.ImmigreCommunityRecap?.load
+      ? window.ImmigreCommunityRecap.load({ force })
+      : fetch("/api/community?view=personal-recap", { credentials: "same-origin", cache: "no-cache" })
+        .then((response) => response.ok ? response.json() : Promise.reject(new Error("Aperçu indisponible")));
+    state.request = recapRequest
       .then((data) => { state.recap = data.personalRecap || {}; render(); })
       .catch(() => {
         state.recap = localPreview ? { posts: 3, comments: 8, listens: 14, games: 4, bestKafmillion: 11, bestBlindtest: 8, missions: dailyMissionFallback.map((mission, index) => ({ ...mission, progress: index === 0 || index === 3 ? 1 : 0, complete: index === 0 || index === 3 })) } : {};

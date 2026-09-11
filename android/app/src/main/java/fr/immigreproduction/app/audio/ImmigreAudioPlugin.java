@@ -53,7 +53,7 @@ public final class ImmigreAudioPlugin extends Plugin {
     @PluginMethod
     public void getCapabilities(PluginCall call) {
         JSObject capabilities = new JSObject();
-        capabilities.put("engineVersion", 5);
+        capabilities.put("engineVersion", 6);
         capabilities.put("appVersionCode", BuildConfig.VERSION_CODE);
         capabilities.put("appVersionName", BuildConfig.VERSION_NAME);
         capabilities.put("backgroundPlayback", true);

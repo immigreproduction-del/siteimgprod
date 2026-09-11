@@ -668,10 +668,10 @@
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        const apkVersion = versionName || "2.0.0";
+        const apkVersion = versionName || "2.0.1";
         setVersion(`${apkVersion} · V2 officielle`);
       } catch {
-        setVersion("2.0.0 · V2 officielle");
+        setVersion("2.0.1 · V2 officielle");
       }
       return;
     }
@@ -2535,7 +2535,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=87", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=88", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2563,7 +2563,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=87", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=88", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 

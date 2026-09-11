@@ -183,7 +183,13 @@ let kommuResponse = await community.onRequestGet({
 let kommuData = await kommuResponse.json();
 assert.equal(kommuData.kommuCenterEnabled, true, "Luigi must have access to the Kommu center");
 assert.ok(kommuData.summary, "The Kommu center must receive its activity summary");
-assert.ok(kommuData.personalRecap, "Luigi must receive the private V2 recap");
+assert.equal(kommuData.personalRecap, undefined, "The public activity payload must not execute the private recap queries");
+
+const luigiRecap = await community.onRequestGet({
+  request: request("https://immigreprod.pages.dev/api/community?view=personal-recap", { headers: { Cookie: "immigre_session=test-session" } }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-luigi", username: "Luigi" }) },
+});
+assert.ok((await luigiRecap.json()).personalRecap, "Luigi must receive the private V2 recap from its lightweight endpoint");
 
 const luigiSession = await community.onRequestGet({
   request: request("https://immigreprod.pages.dev/api/community?view=session", { headers: { Cookie: "immigre_session=test-session" } }),
@@ -199,7 +205,13 @@ kommuData = await kommuResponse.json();
 assert.equal(kommuData.kommuCenterEnabled, true, "Every member must have access to the Kommu center");
 assert.ok(kommuData.summary, "Every member must receive the Kommu activity summary");
 assert.ok(Array.isArray(kommuData.popularPosts), "Every member must receive the popular discussions");
-assert.ok(kommuData.personalRecap, "Authenticated members must receive their personal recap");
+assert.equal(kommuData.personalRecap, undefined, "The activity endpoint must stay independent from personal missions");
+
+const publicRecap = await community.onRequestGet({
+  request: request("https://immigreprod.pages.dev/api/community?view=personal-recap", { headers: { Cookie: "immigre_session=test-session" } }),
+  env: { IMMIGRE_DB: fakeDb({ id: "user-public", username: "Elzen" }) },
+});
+assert.ok((await publicRecap.json()).personalRecap, "Authenticated members must receive their personal recap");
 
 const publicSession = await community.onRequestGet({
   request: request("https://immigreprod.pages.dev/api/community?view=session", { headers: { Cookie: "immigre_session=test-session" } }),

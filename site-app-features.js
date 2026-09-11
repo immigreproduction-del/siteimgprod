@@ -120,8 +120,9 @@
     if (!state.user) { state.recap = {}; renderDashboard(); return; }
     if (localPreview) { renderDashboard(); return; }
     try {
-      const response = await fetch(`/api/community?view=recent-activity&t=${Date.now()}`, { credentials: "same-origin", cache: "no-store" });
-      const data = response.ok ? await response.json() : {};
+      const data = window.ImmigreCommunityRecap?.load
+        ? await window.ImmigreCommunityRecap.load()
+        : await fetch("/api/community?view=personal-recap", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.ok ? response.json() : {});
       state.recap = data.personalRecap || {};
     } catch { state.recap = {}; }
     renderDashboard();

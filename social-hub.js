@@ -41,8 +41,18 @@
     { id: "fallback-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: "2026-07-16T00:00:00Z", plays: 0, artwork: fallbackArtwork, srcUrl: "https://soundcloud.com/immigreproduction3/namnp" },
   ];
   const albums = [
-    { title: "Kronikes Anciennes", year: "Album", url: "https://soundcloud.com/immigreproduction2/sets/kronikes-anciennes", artwork: "https://i1.sndcdn.com/artworks-x9qr1g0F4mI48ntj-m3lAGg-t500x500.jpg" },
-    { title: "Summer Mix 2026", year: "2026", url: "https://soundcloud.com/immigreproduction2/sets/summer-mix-2026", artwork: "https://i1.sndcdn.com/artworks-KQD4rcbmOMr50N8X-nfZByg-t500x500.jpg" },
+    {
+      id: "kronikes-anciennes", title: "Kronikes Anciennes", year: "Album",
+      url: "https://soundcloud.com/immigreproduction2/sets/kronikes-anciennes",
+      artwork: "https://i1.sndcdn.com/artworks-x9qr1g0F4mI48ntj-m3lAGg-t500x500.jpg",
+      trackPermalinks: ["le-prelude-delzen-10", "la-commu-de-kafka-11", "son-envie-de-rager-12", "roulette-all-1", "ne-me-ban-pas-encore-2"],
+    },
+    {
+      id: "summer-mix-2026", title: "Summer Mix 2026", year: "2026",
+      url: "https://soundcloud.com/immigreproduction2/sets/summer-mix-2026",
+      artwork: "https://i1.sndcdn.com/artworks-KQD4rcbmOMr50N8X-nfZByg-t500x500.jpg",
+      trackPermalinks: ["epic-aeem-2026-remix-1", "sup_nono-outrun-2026-remix-2", "k-kom-kanet-2026-remix-3", "synthwave-aeem2026-remix-4", "fafanou-grosse-merde-2026-remix-5"],
+    },
   ];
   const fallbackProducts = [
     { name: "Kronikes Anciennes album", kind: "Kronikes Anciennes", price: "24,99 EUR", image: "assets/kronikesanciennes/kronikes-1.png" },
@@ -80,12 +90,12 @@
     volume: isAndroidNative ? 100 : clamp(Number(localStorage.getItem("immigre-app-volume") || 72), 0, 100),
     muted: isAndroidNative ? false : localStorage.getItem("immigre-app-muted") === "true", shuffle: localStorage.getItem("immigre-app-shuffle") === "true",
     repeat: localStorage.getItem("immigre-app-repeat") || "off", nativeAudio: false, isPlaying: false,
-    playRequested: false, buffering: false, switching: false, miniDismissed: false, miniShortcutDismissed: localStorage.getItem("immigre-mini-shortcut-dismissed") === "1", token: 0, widget: null, widgetReady: false, widgetDuration: 0, widgetStartTimer: null, widgetProgressTimer: null, widgetStartAttempts: 0, widgetResetToken: -1, widgetStartedToken: -1, activeView: "home", musicSpace: "music", musicCatalogTab: "tracks",
+    playRequested: false, buffering: false, switching: false, miniDismissed: false, miniShortcutDismissed: localStorage.getItem("immigre-mini-shortcut-dismissed") === "1", token: 0, widget: null, widgetReady: false, widgetDuration: 0, widgetStartTimer: null, widgetProgressTimer: null, widgetStartAttempts: 0, widgetResetToken: -1, widgetStartedToken: -1, activeView: "home", musicSpace: "music", musicCatalogTab: "tracks", activeAlbumId: "",
     communityPlaylists: [], communityUser: null, communityPlaylistEditorId: "", communityPlaylistDetailId: "",
     communityLoaded: false, communityRequest: null, communityFingerprint: "", dataRequest: null, dataFingerprint: "",
     androidNative: false, androidSystemSession: false, androidReady: false, androidQueue: [], androidQueueMap: new Map(), androidCurrentNativeId: "", androidDuration: 0,
     currentTime: 0, currentDuration: 0, androidSessionSyncAt: 0, androidSessionDuration: 0, listenSession: null, listenStartPromise: null, listenSyncTimer: null, completedListenKeys: new Set(readJson("immigre-completed-listens", [])), pendingListenRecords: readPendingListenRecords(), listenFlushPromise: null,
-    recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: true, activityRequest: null, liveUpdatedAt: "",
+    recentActivity: [], onlineMembers: [], activitySummary: {}, popularPosts: [], activityFilter: "all", kommuCenterEnabled: true, activityRequest: null, activityFetchedAt: 0, liveUpdatedAt: "",
     dailyKafTrack: null, dailyKafDay: "", dailyKafmusicClaimed: false, dailyKafmusicClaimedAt: "", dailyKafmusicClaiming: false, dailyKafmusicChecking: false, dailyKafmusicStatusKnown: false, dailyKafmusicTimer: null, dailyKafmusicHideTimer: null,
     artworkTransition: null, miniTrackId: "", miniTrackTimer: null,
   };
@@ -459,9 +469,10 @@
       requestAnimationFrame(() => liveView.classList.add("is-kommu-updated"));
     }
   }
-  async function loadRecentActivity() {
+  async function loadRecentActivity({ force = false } = {}) {
     if (state.activityRequest) return state.activityRequest;
-    state.activityRequest = fetch(`/api/community?view=recent-activity&t=${Date.now()}`, { cache: "no-store", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { syncKommuCenterAccess(); state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.activitySummary = data.summary || {}; state.popularPosts = data.popularPosts || []; state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => { syncKommuCenterAccess(); }).finally(() => { state.activityRequest = null; });
+    if (!force && state.activityFetchedAt && Date.now() - state.activityFetchedAt < 25_000) return;
+    state.activityRequest = fetch("/api/community?view=recent-activity", { cache: "no-cache", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { syncKommuCenterAccess(); state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.activitySummary = data.summary || {}; state.popularPosts = data.popularPosts || []; state.activityFetchedAt = Date.now(); state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => { syncKommuCenterAccess(); }).finally(() => { state.activityRequest = null; });
     return state.activityRequest;
   }
 
@@ -647,6 +658,7 @@
   function renderMusicDiscovery() {
     const section = ensureMusicDiscovery();
     if (!section || !state.tracks.length) return;
+    section.hidden = state.musicCatalogTab !== "tracks";
     const resume = validResumeSnapshot();
     const mode = state.discoveryMode;
     const list = discoveryTracks(mode).slice(0, 6);
@@ -838,20 +850,53 @@
     catch (error) { showToast(error.message, "error"); }
   }
 
+  function albumTracks(album) {
+    const order = new Map((album?.trackPermalinks || []).map((permalink, index) => [permalink, index]));
+    return state.tracks.filter((track) => {
+      const source = String(track.srcUrl || "");
+      let permalink = "";
+      try { permalink = decodeURIComponent(new URL(source).pathname.split("/").filter(Boolean).at(-1) || ""); } catch {}
+      return order.has(permalink) || [...order.keys()].some((value) => String(track.id || "").endsWith(value));
+    }).sort((left, right) => {
+      const permalink = (track) => {
+        try { return decodeURIComponent(new URL(track.srcUrl || "", location.origin).pathname.split("/").filter(Boolean).at(-1) || ""); }
+        catch { return [...order.keys()].find((value) => String(track.id || "").endsWith(value)) || ""; }
+      };
+      return (order.get(permalink(left)) ?? 999) - (order.get(permalink(right)) ?? 999);
+    });
+  }
+
   function renderAlbums() {
-    $("#hubAlbumGrid").innerHTML = albums.map((album) => `<button class="hub-album-card" type="button" data-hub-album="${escapeHtml(album.url)}"><img loading="lazy" src="${escapeHtml(album.artwork)}" alt="${escapeHtml(album.title)}" /><span><small>${escapeHtml(album.year)}</small><strong>${escapeHtml(album.title)}</strong><em>Écouter dans l'app</em></span></button>`).join("");
-    $$('[data-hub-album]').forEach((button) => button.addEventListener("click", () => {
-      const album = albums.find((item) => item.url === button.dataset.hubAlbum);
-      if (!album) return;
-      const existing = $("#hubAlbumPlayer");
-      existing?.remove();
-      const player = document.createElement("div");
-      player.className = "hub-album-player";
-      player.id = "hubAlbumPlayer";
-      player.innerHTML = `<div><strong>${escapeHtml(album.title)}</strong><button type="button" aria-label="Fermer">×</button></div><iframe title="${escapeHtml(album.title)}" allow="autoplay" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(album.url)}&color=%23ff6a3d&auto_play=true&show_artwork=true&show_comments=false&show_teaser=false"></iframe>`;
-      $("#hubAlbumGrid").prepend(player);
-      $("button", player).addEventListener("click", () => player.remove());
-      player.scrollIntoView({ behavior: "smooth", block: "start" });
+    const grid = $("#hubAlbumGrid");
+    if (!grid) return;
+    const selectedAlbum = albums.find((album) => album.id === state.activeAlbumId);
+    const selectedTracks = albumTracks(selectedAlbum);
+    const detail = selectedAlbum ? `<section class="hub-album-detail" id="hubAlbumDetail" aria-labelledby="hubAlbumDetailTitle">
+      <header><img src="${escapeHtml(selectedAlbum.artwork)}" alt="" /><div><small>${escapeHtml(selectedAlbum.year)} · ${selectedTracks.length} titres</small><h2 id="hubAlbumDetailTitle">${escapeHtml(selectedAlbum.title)}</h2><p>Lecture avec le lecteur Immigré et validation des Kafpoints.</p></div><button type="button" data-hub-close-album aria-label="Fermer l’album">×</button></header>
+      <div class="hub-album-detail-actions"><button class="hub-primary-button" type="button" data-hub-play-album ${selectedTracks.length ? "" : "disabled"}>▶ Tout lire</button><button type="button" data-hub-shuffle-album ${selectedTracks.length ? "" : "disabled"}>⤨ Aléatoire</button></div>
+      <div class="hub-album-track-list">${selectedTracks.length ? selectedTracks.map((track, index) => `<article><button type="button" data-hub-album-play="${escapeHtml(track.id)}"><span>${String(index + 1).padStart(2, "0")}</span><img src="${escapeHtml(track.artwork || selectedAlbum.artwork)}" alt="" loading="lazy" /><span><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account || "Immigré Production")}</small></span><b aria-hidden="true">▶</b></button><button type="button" data-hub-album-queue="${escapeHtml(track.id)}" aria-label="Ajouter ${escapeHtml(track.title)} à la file">＋</button></article>`).join("") : `<p class="app-empty-state">Les titres de cet album sont momentanément indisponibles.</p>`}</div>
+      <a href="${escapeHtml(selectedAlbum.url)}" target="_blank" rel="noreferrer">Voir la page de l’album sur SoundCloud</a>
+    </section>` : "";
+    grid.innerHTML = detail + albums.map((album) => `<button class="hub-album-card${album.id === state.activeAlbumId ? " is-active" : ""}" type="button" data-hub-album="${escapeHtml(album.id)}"><img loading="lazy" src="${escapeHtml(album.artwork)}" alt="${escapeHtml(album.title)}" /><span><small>${escapeHtml(album.year)}</small><strong>${escapeHtml(album.title)}</strong><em>${albumTracks(album).length} titres · Lecteur Immigré</em></span></button>`).join("");
+    $$('[data-hub-album]', grid).forEach((button) => button.addEventListener("click", () => {
+      state.activeAlbumId = button.dataset.hubAlbum || "";
+      renderAlbums();
+      $("#hubAlbumDetail")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+    $('[data-hub-close-album]', grid)?.addEventListener("click", () => { state.activeAlbumId = ""; renderAlbums(); });
+    $('[data-hub-play-album]', grid)?.addEventListener("click", () => {
+      if (selectedTracks.length) playTrack(selectedTracks[0], selectedTracks, 0, { open: true });
+    });
+    $('[data-hub-shuffle-album]', grid)?.addEventListener("click", () => {
+      if (selectedTracks.length) enableShuffleAndPlay(selectedTracks, { open: true });
+    });
+    $$('[data-hub-album-play]', grid).forEach((button) => button.addEventListener("click", () => {
+      const index = selectedTracks.findIndex((track) => String(track.id) === button.dataset.hubAlbumPlay);
+      if (index >= 0) playTrack(selectedTracks[index], selectedTracks, index, { open: true });
+    }));
+    $$('[data-hub-album-queue]', grid).forEach((button) => button.addEventListener("click", () => {
+      const track = selectedTracks.find((item) => String(item.id) === button.dataset.hubAlbumQueue);
+      if (track) addToQueue(track);
     }));
   }
 
@@ -1157,7 +1202,7 @@
     try {
       const capabilities = await androidAudio.getCapabilities();
       const stableSystemSession = capabilities?.systemSessionStable === true
-        && Number(capabilities?.engineVersion || 0) >= 4
+        && Number(capabilities?.engineVersion || 0) >= 6
         && Number(capabilities?.appVersionCode || 0) >= 11;
       if (stableSystemSession) {
         state.androidSystemSession = true;
@@ -1926,7 +1971,7 @@
       state.products = cached.products?.length ? cached.products : fallbackProducts;
       state.dataFingerprint = JSON.stringify([state.tracks, state.products]);
       restoreShuffleHistory();
-      renderHome(); renderRecentActivity(); renderMusic(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
+      renderHome(); renderRecentActivity(); renderMusic(); renderAlbums(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
       window.dispatchEvent(new CustomEvent("immigre:catalog-cache", { detail: { updatedAt: cached.updatedAt || "" } }));
     }
     state.dataRequest = (async () => { const [tracksResult, productsResult] = await Promise.allSettled([
@@ -1946,7 +1991,7 @@
       state.products = products;
       state.dataFingerprint = fingerprint;
       restoreShuffleHistory();
-      renderHome(); renderRecentActivity(); renderMusic(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
+      renderHome(); renderRecentActivity(); renderMusic(); renderAlbums(); renderCommunityPlaylistDetail(); renderStore(); renderCart();
     }
     })().finally(() => { window.ImmigreRuntime?.measure?.("Chargement du catalogue", startedAt, { screen: state.activeView }); state.dataRequest = null; });
     return state.dataRequest;
@@ -1990,6 +2035,8 @@
     $("#hubRadioGrid").hidden = nextTab !== "radio";
     $("#hubCommunityPlaylists").hidden = nextTab === "radio";
     $("#hubMusicSearch").closest("label").hidden = nextTab === "radio";
+    const discovery = $("#hubMusicDiscovery");
+    if (discovery) discovery.hidden = nextTab !== "tracks";
     if (nextTab === "radio") loadRadioQueue();
   }
 
@@ -2285,9 +2332,9 @@
     $("#hubStartRadio").addEventListener("click", () => enableShuffleAndPlay(state.tracks, { open: true }));
     $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
     $("#hubContactForm").addEventListener("submit", submitContact);
-    $("#hubLiveActivityRefresh")?.addEventListener("click", loadRecentActivity);
+    $("#hubLiveActivityRefresh")?.addEventListener("click", () => loadRecentActivity({ force: true }));
     $$('[data-hub-activity-filter]').forEach((button) => button.addEventListener("click", () => { state.activityFilter = button.dataset.hubActivityFilter || "all"; $$('[data-hub-activity-filter]').forEach((item) => item.classList.toggle("is-active", item === button)); renderRecentActivity(); }));
-    window.addEventListener("immigre:activity-refresh", () => { const active = state.activityRequest; if (active) active.finally(() => loadRecentActivity()); else loadRecentActivity(); });
+    window.addEventListener("immigre:activity-refresh", () => { const active = state.activityRequest; if (active) active.finally(() => loadRecentActivity({ force: true })); else loadRecentActivity({ force: true }); });
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; state.miniShortcutDismissed = false; localStorage.removeItem("immigre-mini-shortcut-dismissed"); syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer); $("#hubSocialMusicClose").addEventListener("click", (event) => { event.stopPropagation(); pausePlayback(); state.miniShortcutDismissed = true; localStorage.setItem("immigre-mini-shortcut-dismissed", "1"); syncMiniPlayerVisibility(); });
     $("#hubPlayerClose").addEventListener("click", closePlayer); $("#hubPlayerToggle").addEventListener("click", togglePlayback); $("#hubNext").addEventListener("click", () => playNext()); $("#hubPrevious").addEventListener("click", playPrevious); $("#hubPlayerNextUp").addEventListener("click", () => playNext()); $("#hubPlayerFavorite")?.addEventListener("click", () => toggleFavoriteTrack(state.currentTrack));
     $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; if (state.shuffle) resetShuffleCycle(state.contextList.length ? state.contextList : state.tracks, state.currentTrack); else { state.shuffleCycle = null; persistShuffleCycle(); } localStorage.setItem("immigre-app-shuffle", state.shuffle); persistShuffleHistory(); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: false }).catch(() => {}); updatePlayerUi(); });
@@ -2300,7 +2347,7 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); loadRecentActivity(); onViewChange("home"); void flushPendingListenRecords();
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(loadDailyKafmusicStatus); onViewChange("home"); void flushPendingListenRecords();
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
@@ -2314,10 +2361,10 @@
     window.addEventListener("pagehide", () => persistPlaybackSession(true));
     window.addEventListener("immigre:runtime-ready", () => { renderMusicDiscovery(); onViewChange(state.activeView); });
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "music" && state.musicCatalogTab === "radio") loadRadioQueue(); }, 30_000);
-    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 10_000);
+    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 30_000);
   }
 
-  window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity(), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
+  window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity({ force: true }), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
   window.ImmigreExperienceBridge = {
     catalog: () => state.tracks,
     current: () => ({ track: state.currentTrack, playing: state.isPlaying }),
