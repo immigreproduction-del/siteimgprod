@@ -2688,7 +2688,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=94", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=95", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2716,7 +2716,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=94", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=95", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2988,8 +2988,9 @@
       const notification = event.target.closest("[data-app-notification-id]");
       if (notification) {
         await markNotificationsRead(notification.dataset.appNotificationId);
-        if (notification.dataset.appNotificationPost) setView("feed");
-        setTimeout(() => { const target = $(`[data-app-post="${CSS.escape(notification.dataset.appNotificationPost)}"]`); target?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
+        if (notification.dataset.appNotificationPost) {
+          await openFeedPost(notification.dataset.appNotificationPost);
+        }
       }
     });
     document.addEventListener("submit", (event) => {
