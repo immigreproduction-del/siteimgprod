@@ -242,12 +242,23 @@
 
   document.addEventListener("error", (event) => {
     const image = event.target;
-    if (!(image instanceof HTMLImageElement) || !image.matches("[data-app-avatar]") || image.dataset.avatarFallback === "1") return;
+    if (!(image instanceof HTMLImageElement)) return;
+    if (image.matches("[data-app-video-poster]")) {
+      const fallback = image.dataset.appVideoPosterFallback || "";
+      if (fallback && image.dataset.posterFallbackUsed !== "1") {
+        image.dataset.posterFallbackUsed = "1";
+        image.src = fallback;
+      } else {
+        image.closest(".app-video-preview")?.setAttribute("hidden", "");
+      }
+      return;
+    }
+    if (!image.matches("[data-app-avatar]") || image.dataset.avatarFallback === "1") return;
     image.dataset.avatarFallback = "1";
     image.src = "/assets/logos/immigre-production-logo.png";
   }, true);
 
-  function videoPosterUrl(url) {
+  function directVideoPosterUrl(url) {
     const value = String(url || "");
     const marker = "/video/upload/";
     const markerIndex = value.indexOf(marker);
@@ -264,7 +275,13 @@
     const lastIndex = assetSegments.length - 1;
     const assetName = assetSegments[lastIndex].replace(/\.(mp4|webm|mov|m4v)$/i, "");
     assetSegments[lastIndex] = `${assetName}.jpg`;
-    const directPoster = `${prefix}so_0,f_jpg,q_auto/${assetSegments.join("/")}${suffix}`;
+    return `${prefix}so_0,f_jpg,q_auto/${assetSegments.join("/")}${suffix}`;
+  }
+
+  function videoPosterUrl(url) {
+    const value = String(url || "");
+    const directPoster = directVideoPosterUrl(value);
+    if (!directPoster) return "";
     try {
       const source = new URL(value);
       if (source.protocol === "https:" && source.hostname === "res.cloudinary.com") {
@@ -274,6 +291,13 @@
       // Keep the direct Cloudinary URL as a last-resort preview.
     }
     return directPoster;
+  }
+
+  function videoPreviewImage(url, label = "Aperçu de la vidéo") {
+    const poster = videoPosterUrl(url);
+    if (!poster) return "";
+    const fallback = directVideoPosterUrl(url);
+    return `<img class="app-video-preview-image" src="${escapeHtml(poster)}"${fallback && fallback !== poster ? ` data-app-video-poster-fallback="${escapeHtml(fallback)}"` : ""} data-app-video-poster alt="${escapeHtml(label)}" loading="lazy" decoding="async" />`;
   }
 
   function shortDate(value) {
@@ -1251,7 +1275,8 @@
 
   function renderPostMediaItem(item, author) {
     if (item.type === "video") {
-      return `<div class="app-post-media-item app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} controls playsinline webkit-playsinline preload="none"></video><button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`;
+      const poster = videoPosterUrl(item.url);
+      return `<div class="app-post-media-item app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls playsinline webkit-playsinline preload="none"></video>${poster ? `<button type="button" class="app-video-preview" data-app-video-start aria-label="Lire la vidéo">${videoPreviewImage(item.url, `Aperçu de la vidéo publiée par ${author}`)}<span aria-hidden="true">▶</span></button>` : ""}<button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`;
     }
     if (item.type === "audio") {
       return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="none"></audio></div>`;
@@ -1268,7 +1293,8 @@
   function renderCommentMedia(comment) {
     if (!comment?.mediaUrl || !["image", "video"].includes(comment.mediaType)) return "";
     if (comment.mediaType === "video") {
-      return `<button type="button" class="app-comment-media is-video" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="video" aria-label="Ouvrir la vidéo"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${videoPosterUrl(comment.mediaUrl) ? ` poster="${escapeHtml(videoPosterUrl(comment.mediaUrl))}"` : ""} muted playsinline webkit-playsinline preload="metadata"></video><span>▶</span></button>`;
+      const poster = videoPosterUrl(comment.mediaUrl);
+      return `<div class="app-comment-media is-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(comment.mediaUrl))}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} muted playsinline webkit-playsinline preload="none"></video>${poster ? `<button type="button" class="app-video-preview" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="video" aria-label="Ouvrir la vidéo">${videoPreviewImage(comment.mediaUrl)}<span aria-hidden="true">▶</span></button>` : ""}</div>`;
     }
     return `<button type="button" class="app-comment-media" data-app-media-open="${escapeHtml(comment.mediaUrl)}" data-app-media-type="image" aria-label="Agrandir l'image"><img src="${escapeHtml(compatibleCloudinaryImageUrl(comment.mediaUrl))}" alt="Média de la réponse" loading="lazy" decoding="async" /></button>`;
   }
@@ -2662,7 +2688,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=92", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=93", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2690,7 +2716,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=92", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=93", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2830,6 +2856,15 @@
       if (close) return closeSheets();
       const mediaClose = event.target.closest("[data-app-media-close]");
       if (mediaClose) return closeMediaLightbox();
+      const videoStart = event.target.closest("[data-app-video-start]");
+      if (videoStart) {
+        const video = videoStart.closest(".app-post-video")?.querySelector("video");
+        if (!video) return;
+        videoStart.hidden = true;
+        video.preload = "metadata";
+        video.play().catch(() => { videoStart.hidden = false; });
+        return;
+      }
       const mediaOpen = event.target.closest("[data-app-media-open]");
       if (mediaOpen) {
         return openMediaLightbox(mediaOpen.dataset.appMediaOpen, mediaOpen.dataset.appMediaType);

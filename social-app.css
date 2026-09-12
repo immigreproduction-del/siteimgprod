@@ -979,6 +979,7 @@ textarea:focus-visible {
   font-size: 1.15rem;
   line-height: 1;
   opacity: 0.9;
+  z-index: 3;
   transition: background 160ms ease, opacity 160ms ease, transform 160ms ease;
 }
 
@@ -988,6 +989,52 @@ textarea:focus-visible {
   opacity: 1;
   transform: scale(1.05);
 }
+
+.app-video-preview {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  place-items: center;
+  border: 0;
+  border-radius: inherit;
+  background: #151719;
+  color: #fff;
+  cursor: pointer;
+}
+
+.app-video-preview[hidden] { display: none; }
+
+.app-video-preview-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.app-video-preview > span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 54px;
+  height: 54px;
+  padding-left: 4px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(8, 9, 11, 0.78);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  font-size: 1.35rem;
+}
+
+.app-video-preview:hover > span,
+.app-video-preview:focus-visible > span { background: var(--app-orange); }
 
 .app-post-audio {
   padding: 12px;
