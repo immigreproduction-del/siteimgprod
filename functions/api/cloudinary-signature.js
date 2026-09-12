@@ -68,13 +68,14 @@ export async function onRequestPost({ request, env }) {
   if (body.folder && body.folder !== "immigre-social") return json({ error: "Dossier Cloudinary invalide." }, 400);
   // Le preset est résolu côté serveur. Le navigateur ne peut pas imposer un
   // preset d'un autre cloud, ce qui évite les erreurs sur les médias riches.
+  // upload_preset reste envoyé au formulaire, mais ne fait pas partie de la
+  // chaîne canonique renvoyée par Cloudinary pour cet upload signé.
 
   const optimization = incomingOptimization(mediaKind);
   const uploadParams = {
     backup: "false",
     folder: "immigre-social",
     format: optimization.format,
-    upload_preset: uploadPreset,
     timestamp,
     transformation: optimization.transformation,
   };

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import vm from "node:vm";
@@ -330,11 +331,12 @@ assert.equal(signature.format, "jpg");
 assert.equal(signature.transformation, "c_limit,h_2048,w_2048,q_auto:good");
 assert.equal(signature.backup, "false");
 
+const richMediaTimestamp = Math.floor(Date.now() / 1000);
 response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
     method: "POST",
     headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
-    body: { timestamp: Math.floor(Date.now() / 1000), folder: "immigre-social", upload_preset: "immigre_social2", provider: "rich-media", media_kind: "video" },
+    body: { timestamp: richMediaTimestamp, folder: "immigre-social", upload_preset: "immigre_social2", provider: "rich-media", media_kind: "video" },
   }),
   env: cloudEnv,
 });
@@ -346,6 +348,7 @@ assert.equal(richMediaSignature.uploadPreset, "immigre_social2");
 assert.equal(richMediaSignature.format, "mp4");
 assert.match(richMediaSignature.transformation, /vc_h264:main/);
 assert.match(richMediaSignature.transformation, /ac_aac/);
+assert.equal(richMediaSignature.signature, createHash("sha1").update(`backup=false&folder=immigre-social&format=mp4&timestamp=${richMediaTimestamp}&transformation=c_limit,h_1280,w_1280,vc_h264:main,ac_aac,af_44100,q_auto${cloudEnv.CLOUDINARY_SOCIAL2_API_SECRET}`).digest("hex"), "The video signature must match Cloudinary's canonical string and omit upload_preset");
 
 response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
