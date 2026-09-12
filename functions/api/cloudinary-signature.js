@@ -66,10 +66,9 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Timestamp Cloudinary invalide." }, 400);
   }
   if (body.folder && body.folder !== "immigre-social") return json({ error: "Dossier Cloudinary invalide." }, 400);
-  // Le preset est résolu côté serveur. Le navigateur ne peut pas imposer un
-  // preset d'un autre cloud, ce qui évite les erreurs sur les médias riches.
-  // upload_preset reste envoyé au formulaire, mais ne fait pas partie de la
-  // chaîne canonique renvoyée par Cloudinary pour cet upload signé.
+  // Le preset reste résolu côté serveur pour valider la configuration, mais
+  // n'est pas envoyé avec cet upload signé : tout paramètre d'upload transmis
+  // à Cloudinary doit aussi appartenir à la chaîne canonique de signature.
 
   const optimization = incomingOptimization(mediaKind);
   const uploadParams = {

@@ -1896,7 +1896,8 @@
     if (error?.cloudinaryStage === "signature" && error.cloudinaryStatus === 503) return true;
     if (error?.cloudinaryStage !== "upload" || ![400, 401, 403].includes(error.cloudinaryStatus)) return false;
     const message = String(error.message || "").toLowerCase();
-    return /account.{0,30}(?:disabled|suspended|blocked)/i.test(message)
+    return /invalid signature/i.test(message)
+      || /account.{0,30}(?:disabled|suspended|blocked)/i.test(message)
       || /(?:quota|storage|credits?|usage).{0,45}(?:exceed|limit|full|reach|maximum|disabled)/i.test(message)
       || /(?:exceed|reach|maximum).{0,45}(?:quota|storage|credits?|usage)/i.test(message);
   }
@@ -1924,7 +1925,6 @@
     form.append("backup", signed.backup);
     form.append("format", signed.format);
     form.append("transformation", signed.transformation);
-    form.append("upload_preset", signed.uploadPreset);
     form.append("signature", signed.signature);
     const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName || config.cloudName)}/auto/upload`, { method: "POST", body: form });
     const data = await response.json().catch(() => ({}));
@@ -2688,7 +2688,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=93", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=94", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2716,7 +2716,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=93", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=94", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
