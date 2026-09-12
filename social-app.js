@@ -249,9 +249,22 @@
 
   function videoPosterUrl(url) {
     const value = String(url || "");
-    if (!value.includes("/video/upload/")) return "";
-    const transformed = value.replace("/video/upload/", "/video/upload/so_0,f_jpg,q_auto/");
-    return transformed.replace(/\.(mp4|webm|mov|m4v)(\?.*)?$/i, ".jpg$2");
+    const marker = "/video/upload/";
+    const markerIndex = value.indexOf(marker);
+    if (markerIndex < 0) return "";
+    const prefix = value.slice(0, markerIndex + marker.length);
+    const sourcePath = value.slice(markerIndex + marker.length);
+    const suffixMatch = sourcePath.match(/([?#].*)$/);
+    const suffix = suffixMatch ? suffixMatch[1] : "";
+    const path = suffix ? sourcePath.slice(0, -suffix.length) : sourcePath;
+    const segments = path.split("/").filter(Boolean);
+    if (!segments.length) return "";
+    const versionIndex = segments.findIndex((segment) => /^v\d+$/i.test(segment));
+    const assetSegments = versionIndex >= 0 ? segments.slice(versionIndex) : segments;
+    const lastIndex = assetSegments.length - 1;
+    const assetName = assetSegments[lastIndex].replace(/\.(mp4|webm|mov|m4v)$/i, "");
+    assetSegments[lastIndex] = `${assetName}.jpg`;
+    return `${prefix}so_0,f_jpg,q_auto/${assetSegments.join("/")}${suffix}`;
   }
 
   function shortDate(value) {
