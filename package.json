@@ -7,6 +7,7 @@
     "test:security": "node --experimental-vm-modules tests/security.test.mjs",
     "test:shuffle": "node tests/shuffle-cycle.test.cjs",
     "test:media": "node tests/media-lifecycle.test.cjs",
+    "test:image-zoom": "node tests/media-zoom.test.cjs",
     "test:android-release": "node tests/android-release.test.cjs",
     "test:experience": "node tests/experience.test.mjs",
     "test:game-rewards": "node tests/game-reward-sync.test.cjs",

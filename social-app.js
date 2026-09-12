@@ -472,6 +472,107 @@
     }
   }
 
+  const mediaZoom = {
+    image: null,
+    scale: 1,
+    x: 0,
+    y: 0,
+    pointers: new Map(),
+    pinchDistance: 0,
+    pinchScale: 1,
+    panPointerId: null,
+    panStartX: 0,
+    panStartY: 0,
+    panOriginX: 0,
+    panOriginY: 0,
+  };
+
+  function clampMediaZoomScale(value) {
+    return Math.min(4, Math.max(1, Number(value) || 1));
+  }
+
+  function mediaPointerDistance() {
+    const points = [...mediaZoom.pointers.values()];
+    return points.length > 1 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0;
+  }
+
+  function renderMediaZoom() {
+    const image = mediaZoom.image;
+    if (!image) return;
+    const content = $(".app-media-lightbox-content");
+    const maxX = Math.max(0, (image.offsetWidth * mediaZoom.scale - (content?.clientWidth || 0)) / 2 + 24);
+    const maxY = Math.max(0, (image.offsetHeight * mediaZoom.scale - (content?.clientHeight || 0)) / 2 + 24);
+    mediaZoom.x = Math.min(maxX, Math.max(-maxX, mediaZoom.x));
+    mediaZoom.y = Math.min(maxY, Math.max(-maxY, mediaZoom.y));
+    image.style.transform = `translate3d(${mediaZoom.x}px, ${mediaZoom.y}px, 0) scale(${mediaZoom.scale})`;
+    image.classList.toggle("is-media-zoomed", mediaZoom.scale > 1 || mediaZoom.pointers.size > 0);
+    const reset = $("#appMediaZoomTools [data-app-media-zoom='reset']");
+    if (reset) reset.textContent = `${mediaZoom.scale.toFixed(1).replace(".0", "")}×`;
+  }
+
+  function resetMediaZoom() {
+    mediaZoom.scale = 1;
+    mediaZoom.x = 0;
+    mediaZoom.y = 0;
+    mediaZoom.pointers.clear();
+    mediaZoom.pinchDistance = 0;
+    mediaZoom.panPointerId = null;
+    renderMediaZoom();
+  }
+
+  function bindMediaZoom(image) {
+    mediaZoom.image = image;
+    resetMediaZoom();
+    image.draggable = false;
+    image.addEventListener("pointerdown", (event) => {
+      image.setPointerCapture?.(event.pointerId);
+      mediaZoom.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (mediaZoom.pointers.size === 2) {
+        mediaZoom.pinchDistance = mediaPointerDistance();
+        mediaZoom.pinchScale = mediaZoom.scale;
+        mediaZoom.panPointerId = null;
+      } else if (mediaZoom.scale > 1) {
+        mediaZoom.panPointerId = event.pointerId;
+        mediaZoom.panStartX = event.clientX;
+        mediaZoom.panStartY = event.clientY;
+        mediaZoom.panOriginX = mediaZoom.x;
+        mediaZoom.panOriginY = mediaZoom.y;
+      }
+      renderMediaZoom();
+    }, { passive: true });
+    image.addEventListener("pointermove", (event) => {
+      if (!mediaZoom.pointers.has(event.pointerId)) return;
+      mediaZoom.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (mediaZoom.pointers.size > 1 && mediaZoom.pinchDistance > 0) {
+        mediaZoom.scale = clampMediaZoomScale(mediaZoom.pinchScale * mediaPointerDistance() / mediaZoom.pinchDistance);
+      } else if (mediaZoom.panPointerId === event.pointerId) {
+        mediaZoom.x = mediaZoom.panOriginX + event.clientX - mediaZoom.panStartX;
+        mediaZoom.y = mediaZoom.panOriginY + event.clientY - mediaZoom.panStartY;
+      }
+      renderMediaZoom();
+    }, { passive: true });
+    const releasePointer = (event) => {
+      mediaZoom.pointers.delete(event.pointerId);
+      if (mediaZoom.pointers.size < 2) mediaZoom.pinchDistance = 0;
+      if (mediaZoom.scale <= 1) resetMediaZoom();
+      else renderMediaZoom();
+    };
+    image.addEventListener("pointerup", releasePointer, { passive: true });
+    image.addEventListener("pointercancel", releasePointer, { passive: true });
+    image.addEventListener("dblclick", (event) => {
+      event.preventDefault();
+      mediaZoom.scale = mediaZoom.scale > 1 ? 1 : 2;
+      if (mediaZoom.scale === 1) { mediaZoom.x = 0; mediaZoom.y = 0; }
+      renderMediaZoom();
+    });
+    image.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      mediaZoom.scale = clampMediaZoomScale(mediaZoom.scale + (event.deltaY < 0 ? .25 : -.25));
+      if (mediaZoom.scale === 1) { mediaZoom.x = 0; mediaZoom.y = 0; }
+      renderMediaZoom();
+    }, { passive: false });
+  }
+
   function openMediaLightbox(url, type = "image") {
     const lightbox = $("#appMediaLightbox");
     const body = $("#appMediaLightboxBody");
@@ -482,6 +583,9 @@
     body.innerHTML = type === "video"
       ? `<video src="${escapeHtml(videoUrl)}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls autoplay playsinline webkit-playsinline preload="metadata"></video>`
       : `<img src="${escapeHtml(imageUrl)}" alt="Média en plein écran" />`;
+    const tools = $("#appMediaZoomTools");
+    if (tools) tools.hidden = type !== "image";
+    if (type === "image") bindMediaZoom($("#appMediaLightboxBody img"));
     lightbox.hidden = false;
     document.body.classList.add("app-media-lightbox-open");
   }
@@ -491,6 +595,9 @@
     if (!lightbox) return;
     lightbox.hidden = true;
     $("#appMediaLightboxBody").innerHTML = "";
+    mediaZoom.image = null;
+    mediaZoom.pointers.clear();
+    $("#appMediaZoomTools")?.setAttribute("hidden", "");
     document.body.classList.remove("app-media-lightbox-open");
   }
 
@@ -2707,8 +2814,17 @@
       if (close) return closeSheets();
       const mediaClose = event.target.closest("[data-app-media-close]");
       if (mediaClose) return closeMediaLightbox();
-      const mediaImage = event.target.closest("#appMediaLightboxBody img");
-      if (mediaImage) return closeMediaLightbox();
+      const mediaZoomButton = event.target.closest("[data-app-media-zoom]");
+      if (mediaZoomButton && mediaZoom.image) {
+        const action = mediaZoomButton.dataset.appMediaZoom;
+        if (action === "reset") resetMediaZoom();
+        else {
+          mediaZoom.scale = clampMediaZoomScale(mediaZoom.scale + (action === "in" ? .5 : -.5));
+          if (mediaZoom.scale === 1) { mediaZoom.x = 0; mediaZoom.y = 0; }
+          renderMediaZoom();
+        }
+        return;
+      }
       const mediaOpen = event.target.closest("[data-app-media-open]");
       if (mediaOpen) {
         return openMediaLightbox(mediaOpen.dataset.appMediaOpen, mediaOpen.dataset.appMediaType);
