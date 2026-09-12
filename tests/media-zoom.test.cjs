@@ -12,6 +12,7 @@ assert.match(appScript, /function bindMediaZoom\(image\)/);
 assert.match(appScript, /function videoPosterUrl\(url\)/);
 assert.match(appScript, /so_0,f_jpg,q_auto/);
 assert.match(appScript, /const versionIndex = segments\.findIndex/);
+assert.match(appScript, /cloudinary-video-poster\?source=/);
 assert.match(appScript, /pointerdown/);
 assert.match(appScript, /mediaPointerDistance/);
 assert.match(appScript, /addEventListener\("wheel"/);

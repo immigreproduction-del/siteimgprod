@@ -74,6 +74,7 @@ const scoreboard = (await loadModule("functions/api/scoreboard.js")).namespace;
 const cloudinary = (await loadModule("functions/api/cloudinary-signature.js")).namespace;
 const cloudinaryConfig = (await loadModule("functions/api/cloudinary-config.js")).namespace;
 const cloudinaryImage = (await loadModule("functions/api/cloudinary-image.js")).namespace;
+const cloudinaryVideoPoster = (await loadModule("functions/api/cloudinary-video-poster.js")).namespace;
 const community = (await loadModule("functions/api/community.js")).namespace;
 const kafpoints = (await loadModule("functions/api/kafpoints.js")).namespace;
 const kafpointsCore = (await loadModule("functions/api/_kafpoints.js")).namespace;
@@ -134,6 +135,9 @@ assert.ok(passportCalibrationData.calibrations.cyberpunk, "Saved passport calibr
 assert.equal(cloudinaryImage.validCloudinaryImageSource("https://res.cloudinary.com/demo/image/upload/photo.jpg")?.hostname, "res.cloudinary.com");
 assert.equal(cloudinaryImage.validCloudinaryImageSource("https://evil.example/image/upload/photo.jpg"), null, "The image relay must reject external hosts");
 assert.equal(cloudinaryImage.validCloudinaryImageSource("https://res.cloudinary.com/demo/video/upload/movie.mp4"), null, "The image relay must reject video resources");
+assert.equal(cloudinaryVideoPoster.validCloudinaryVideoSource("https://res.cloudinary.com/demo/video/upload/v123/movie.mp4")?.hostname, "res.cloudinary.com");
+assert.equal(cloudinaryVideoPoster.validCloudinaryVideoSource("https://evil.example/video/upload/movie.mp4"), null, "The video poster relay must reject external hosts");
+assert.equal(cloudinaryVideoPoster.cloudinaryVideoPosterUrl(new URL("https://res.cloudinary.com/demo/video/upload/f_mp4/v123/movie.mp4"))?.toString(), "https://res.cloudinary.com/demo/video/upload/so_0,f_jpg,q_auto/v123/movie.jpg", "The video poster relay must remove delivery transformations and select the first frame");
 
 assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T21:59:59.000Z")), "2026-08-27", "The Kafpoint day must remain on Paris local time before midnight");
 assert.equal(kafpointsCore.kafDay(new Date("2026-08-27T22:00:00.000Z")), "2026-08-28", "The Kafpoint day must change at Paris midnight in summer");

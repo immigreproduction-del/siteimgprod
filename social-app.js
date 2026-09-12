@@ -264,7 +264,16 @@
     const lastIndex = assetSegments.length - 1;
     const assetName = assetSegments[lastIndex].replace(/\.(mp4|webm|mov|m4v)$/i, "");
     assetSegments[lastIndex] = `${assetName}.jpg`;
-    return `${prefix}so_0,f_jpg,q_auto/${assetSegments.join("/")}${suffix}`;
+    const directPoster = `${prefix}so_0,f_jpg,q_auto/${assetSegments.join("/")}${suffix}`;
+    try {
+      const source = new URL(value);
+      if (source.protocol === "https:" && source.hostname === "res.cloudinary.com") {
+        return `/api/cloudinary-video-poster?source=${encodeURIComponent(source.toString())}`;
+      }
+    } catch {
+      // Keep the direct Cloudinary URL as a last-resort preview.
+    }
+    return directPoster;
   }
 
   function shortDate(value) {
