@@ -44,6 +44,7 @@ body.app-intro-welcome-open,
 body.app-activity-consent-open,
 body.app-thanks-popup-open,
 body.app-media-lightbox-open,
+body.app-post-detail-open,
 body.app-install-guide-open {
   overflow: hidden;
 }
@@ -4192,3 +4193,86 @@ html.app-ios.app-browser .app-install-guide-card {
 .app-feed-skeleton b { grid-column: 1 / -1; width: 91%; height: 10px; }
 .app-feed-skeleton em { grid-column: 1 / -1; width: 67%; height: 10px; }
 @keyframes app-feed-skeleton-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* A notification opens one publication in a focused, native-feeling surface. */
+.app-post-detail {
+  position: fixed;
+  z-index: 65;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+}
+
+.app-post-detail[hidden] { display: none; }
+
+.app-post-detail-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(4, 5, 7, .84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.app-post-detail-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, 680px);
+  max-height: min(860px, calc(100dvh - 36px));
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--app-orange) 32%, var(--app-line));
+  border-radius: 20px;
+  background: var(--app-surface);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .6);
+}
+
+.app-post-detail-heading {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 68px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-surface) 94%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.app-post-detail-heading > button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--app-line);
+  border-radius: 50%;
+  background: var(--app-surface-2);
+  color: var(--app-text);
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.app-post-detail-heading > div { display: grid; gap: 1px; }
+.app-post-detail-heading small { color: var(--app-orange); font-size: .64rem; font-weight: 900; letter-spacing: .13em; }
+.app-post-detail-heading h2 { margin: 0; font-size: 1.05rem; }
+.app-post-detail-body { min-height: 180px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.app-post-detail-body > .app-post { border-bottom: 0; }
+.app-post-detail-loading { display: grid; place-items: center; min-height: 220px; padding: 30px; color: var(--app-muted); text-align: center; }
+.app-post-detail-loading::before { content: ""; width: 28px; height: 28px; margin-bottom: 12px; border: 3px solid var(--app-line); border-top-color: var(--app-orange); border-radius: 50%; animation: appPostDetailSpin .7s linear infinite; }
+.app-post-detail-body .app-comment.app-comment-highlight { border-radius: 12px; background: color-mix(in srgb, var(--app-orange) 15%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-orange) 58%, transparent); }
+
+@keyframes appPostDetailSpin { to { transform: rotate(360deg); } }
+
+@media (max-width: 720px) {
+  .app-post-detail { place-items: stretch; padding: 0; }
+  .app-post-detail-panel { width: 100%; max-height: none; height: 100dvh; border: 0; border-radius: 0; }
+  .app-post-detail-heading { min-height: calc(60px + env(safe-area-inset-top)); padding: max(9px, env(safe-area-inset-top)) 14px 8px; }
+  .app-post-detail-body { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+}
+
+html.app-android .app-post-detail-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(4, 5, 7, .96); }

@@ -1042,7 +1042,7 @@ async function notificationRows(db, userId) {
   const result = await db.prepare(`
     SELECT n.id, n.type, n.post_id, n.comment_id, n.actor_user_id, n.created_at, n.read_at,
       u.username AS actor_username, u.display_name AS actor_display_name, u.avatar_url AS actor_avatar_url,
-      p.body AS post_body, c.body AS comment_body
+      p.body AS post_body, c.body AS comment_body, c.post_id AS comment_post_id
     FROM community_notifications n
     JOIN community_users u ON u.id = n.actor_user_id
     LEFT JOIN community_posts p ON p.id = n.post_id
@@ -1059,7 +1059,7 @@ async function notificationRows(db, userId) {
     notifications: (result.results || []).map((row) => ({
       id: row.id,
       type: row.type,
-      postId: row.post_id || "",
+      postId: row.post_id || row.comment_post_id || "",
       commentId: row.comment_id || "",
       createdAt: row.created_at,
       readAt: row.read_at || "",
@@ -1090,10 +1090,13 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
       (id, recipient_user_id, actor_user_id, type, post_id, comment_id, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).bind(crypto.randomUUID(), recipientId, actorId, type, postId || null, commentId || null, createdAt).run();
+  const notificationTarget = new URLSearchParams();
+  if (postId) notificationTarget.set("post", postId);
+  if (commentId) notificationTarget.set("comment", commentId);
   await sendPushToUser(db, env, recipientId, {
     title: "Immigré Social",
     body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "quote" ? `@${actorName} a cité ton post${previewSuffix}.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire${previewSuffix}.` : type === "comment" ? `@${actorName} a répondu à ton post${previewSuffix}.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : type === "comment-reaction-keur" ? `@${actorName} a réagi keur keur à ton commentaire.` : type === "comment-reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton commentaire.` : `@${actorName} t’a mentionné dans un post ou un commentaire.`,
-    url: `/social-app/${postId ? `?post=${encodeURIComponent(postId)}` : ""}`,
+    url: `/social-app/${notificationTarget.size ? `?${notificationTarget.toString()}` : ""}`,
     tag: `social-${type}-${postId || commentId || createdAt}`,
   });
 }
@@ -1377,7 +1380,15 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (view === "social-post") {
-    const postId = String(new URL(request.url).searchParams.get("postId") || "").trim().slice(0, 100);
+    const socialPostParams = new URL(request.url).searchParams;
+    let postId = String(socialPostParams.get("postId") || "").trim().slice(0, 100);
+    const commentId = String(socialPostParams.get("commentId") || "").trim().slice(0, 100);
+    if (!postId && commentId) {
+      const comment = await env.IMMIGRE_DB.prepare("SELECT post_id FROM community_post_comments WHERE id = ? LIMIT 1")
+        .bind(commentId)
+        .first();
+      postId = String(comment?.post_id || "").trim().slice(0, 100);
+    }
     if (!postId) return json({ error: "Publication invalide." }, 400);
     try {
       const posts = await socialFeed(env.IMMIGRE_DB, user?.id, postId);

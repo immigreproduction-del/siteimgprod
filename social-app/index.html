@@ -22,7 +22,7 @@
     <script src="/social-app-bootstrap.js"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <link rel="stylesheet" href="/social-app.css?v=52" />
+    <link rel="stylesheet" href="/social-app.css?v=53" />
     <link rel="stylesheet" href="/social-hub.css?v=48" />
     <link rel="stylesheet" href="/social-v2.css?v=19" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=14" />
@@ -662,6 +662,17 @@
         <div class="app-media-lightbox-content"><button class="app-icon-button" type="button" data-app-media-close aria-label="Fermer">×</button><div id="appMediaLightboxBody"></div></div>
       </section>
 
+      <section class="app-post-detail" id="appPostDetail" hidden role="dialog" aria-modal="true" aria-labelledby="appPostDetailTitle">
+        <button class="app-post-detail-backdrop" type="button" data-app-post-detail-close aria-label="Fermer la publication"></button>
+        <div class="app-post-detail-panel">
+          <header class="app-post-detail-heading">
+            <button type="button" data-app-post-detail-close aria-label="Retour aux notifications">‹</button>
+            <div><small>SOCIAL</small><h2 id="appPostDetailTitle">Publication</h2></div>
+          </header>
+          <div class="app-post-detail-body" id="appPostDetailBody" aria-live="polite"></div>
+        </div>
+      </section>
+
       <section class="app-install-guide" id="appInstallGuide" hidden role="dialog" aria-modal="true" aria-labelledby="appInstallGuideTitle">
         <div class="app-install-guide-card">
           <div class="app-intro-logo"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div>
@@ -835,7 +846,7 @@
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/community-recap.js?v=2" defer></script>
     <script src="/social-v2.js?v=25" defer></script>
-    <script src="/social-app.js?v=88" defer></script>
+    <script src="/social-app.js?v=89" defer></script>
     <script src="/music-library.js?v=2" defer></script>
     <script src="/klip-library.js?v=1" defer></script>
     <script src="/social-hub.js?v=72" defer></script>

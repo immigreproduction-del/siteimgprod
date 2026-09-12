@@ -57,6 +57,11 @@
     notificationFingerprint: "",
     feedRequest: null,
     notificationRequest: null,
+    postDetailRequestId: 0,
+    postDetailId: "",
+    postDetailCommentId: "",
+    postDetailPost: null,
+    postDetailReturnFocus: null,
     resumeRequest: null,
     lastResumeRefreshAt: 0,
     searchRenderFrame: 0,
@@ -1287,6 +1292,13 @@
     const changed = fingerprint !== state.feedFingerprint;
     state.posts = nextPosts;
     state.feedFingerprint = fingerprint;
+    if (state.postDetailId && !$("#appPostDetail")?.hidden) {
+      const focusedPost = nextPosts.find((post) => String(post.id) === state.postDetailId);
+      if (focusedPost) {
+        state.postDetailPost = focusedPost;
+        renderPostDetailContent();
+      }
+    }
     return changed;
   }
 
@@ -1864,31 +1876,92 @@
     setTimeout(() => $("#appComposeBody").focus(), 80);
   }
 
-  async function openFeedPost(postId) {
+  function renderPostDetailContent() {
+    const body = $("#appPostDetailBody");
+    const post = state.postDetailPost;
+    if (!body || !post) return;
+    body.innerHTML = renderPost(post);
+    const postElement = $("[data-app-post]", body);
+    postElement?.classList.add("app-post-highlight");
+    window.setTimeout(() => postElement?.classList.remove("app-post-highlight"), 1400);
+    if (!state.postDetailCommentId) return;
+    const comments = $("details.app-comments", body);
+    if (comments) comments.open = true;
+    const revealComment = () => {
+      const comment = $(`[data-app-comment-id="${CSS.escape(state.postDetailCommentId)}"]`, body);
+      if (!comment) return;
+      comment.scrollIntoView({ behavior: state.reducedMotion ? "auto" : "smooth", block: "center" });
+      comment.classList.add("app-comment-highlight");
+      window.setTimeout(() => comment.classList.remove("app-comment-highlight"), 1800);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(revealComment));
+  }
+
+  function closePostDetail({ restoreFocus = true } = {}) {
+    const detail = $("#appPostDetail");
+    if (!detail || detail.hidden) return;
+    const closingPostId = state.postDetailId;
+    const closingCommentId = state.postDetailCommentId;
+    state.postDetailRequestId += 1;
+    detail.hidden = true;
+    $("#appPostDetailBody").innerHTML = "";
+    document.body.classList.remove("app-post-detail-open");
+    const returnFocus = state.postDetailReturnFocus;
+    state.postDetailId = "";
+    state.postDetailCommentId = "";
+    state.postDetailPost = null;
+    state.postDetailReturnFocus = null;
+    const currentUrl = new URL(window.location.href);
+    if ((closingPostId && currentUrl.searchParams.get("post") === closingPostId)
+      || (closingCommentId && currentUrl.searchParams.get("comment") === closingCommentId)) {
+      currentUrl.searchParams.delete("post");
+      currentUrl.searchParams.delete("comment");
+      window.history.replaceState({}, "", `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
+    }
+    if (restoreFocus && returnFocus?.isConnected) focusWithoutScroll(returnFocus);
+  }
+
+  async function openFeedPost(postId, { commentId = "", returnFocus = null } = {}) {
     const wantedId = String(postId || "").trim();
-    if (!wantedId) return;
+    const wantedCommentId = String(commentId || "").trim();
+    if (!wantedId && !wantedCommentId) return;
     state.search = "";
     const searchInput = $("#appSearchInput");
     if (searchInput) searchInput.value = "";
-    setView("feed");
-    if (state.feedRequest) await state.feedRequest;
-    if (!state.posts.some((post) => String(post.id) === wantedId || String(post.original?.id) === wantedId)) {
-      try {
-        const data = await api(null, `?view=social-post&postId=${encodeURIComponent(wantedId)}`);
-        if (data.post) syncPosts([data.post, ...state.posts.filter((post) => String(post.id) !== wantedId)]);
-      } catch (error) {
-        showToast(error.message, "error");
+    const detail = $("#appPostDetail");
+    const body = $("#appPostDetailBody");
+    if (!detail || !body) return;
+    const requestId = ++state.postDetailRequestId;
+    state.postDetailId = wantedId;
+    state.postDetailCommentId = wantedCommentId;
+    state.postDetailReturnFocus = returnFocus || document.activeElement;
+    state.postDetailPost = wantedId
+      ? state.posts.find((post) => String(post.id) === wantedId) || null
+      : null;
+    detail.hidden = false;
+    document.body.classList.add("app-post-detail-open");
+    if (state.postDetailPost) renderPostDetailContent();
+    else body.innerHTML = `<div class="app-post-detail-loading">Ouverture de la publication…</div>`;
+
+    try {
+      const query = new URLSearchParams({ view: "social-post" });
+      if (wantedId) query.set("postId", wantedId);
+      if (wantedCommentId) query.set("commentId", wantedCommentId);
+      const data = await api(null, `?${query.toString()}`);
+      if (requestId !== state.postDetailRequestId || detail.hidden) return;
+      if (!data.post) {
+        state.postDetailPost = null;
+        body.innerHTML = `<div class="app-empty"><strong>Publication indisponible.</strong><span>Cette publication a peut-être été supprimée.</span><button class="app-button app-button-small" type="button" data-app-post-detail-close>Retour</button></div>`;
+        return;
       }
+      state.postDetailId = String(data.post.id);
+      state.postDetailPost = data.post;
+      syncPosts([data.post, ...state.posts.filter((post) => String(post.id) !== String(data.post.id))]);
+      renderPostDetailContent();
+    } catch (error) {
+      if (requestId !== state.postDetailRequestId || detail.hidden || state.postDetailPost) return;
+      body.innerHTML = `<div class="app-empty"><strong>Publication indisponible.</strong><span>${escapeHtml(error.message)}</span><button class="app-button app-button-small" type="button" data-app-post-detail-close>Retour</button></div>`;
     }
-    renderFeed();
-    const reveal = () => {
-      const post = $(`[data-app-post="${CSS.escape(wantedId)}"]`) || $(`[data-app-post] [data-app-quote-post="${CSS.escape(wantedId)}"]`)?.closest("[data-app-post]");
-      if (!post) return showToast("Ce tweet n'est plus disponible.", "error");
-      post.scrollIntoView({ behavior: "smooth", block: "center" });
-      post.classList.add("app-post-highlight");
-      window.setTimeout(() => post.classList.remove("app-post-highlight"), 1400);
-    };
-    requestAnimationFrame(() => requestAnimationFrame(reveal));
   }
 
   function composeDraftKey() { return `immigre-social-draft:${state.user?.id || "guest"}`; }
@@ -2188,7 +2261,7 @@
     const icon = presentation.image
       ? `<img src="${presentation.image}" alt="" />`
       : `<span aria-hidden="true">${presentation.icon}</span>`;
-    return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-id="${escapeHtml(notification.id)}"><span class="app-notification-avatar">${frameAvatarMarkup({ avatarUrl: notification.actorAvatarUrl, kafFrameImage: notification.kafFrameImage }, notification.actorUsername)}<i class="is-${presentation.tone}">${icon}</i></span><span class="app-notification-copy"><span><strong>${escapeHtml(notification.actorDisplayName || notification.actorUsername)}</strong> ${escapeHtml(presentation.text)}</span>${preview ? `<em class="app-notification-preview">${escapeHtml(preview.slice(0, 150))}${preview.length > 150 ? "…" : ""}</em>` : ""}<small>${escapeHtml(shortDate(notification.createdAt))}</small></span>${notification.readAt ? "" : `<b class="app-notification-dot" aria-label="Non lue"></b>`}</button>`;
+    return `<button type="button" class="app-notification${notification.readAt ? "" : " is-unread"}" data-app-notification-post="${escapeHtml(notification.postId)}" data-app-notification-comment="${escapeHtml(notification.commentId)}" data-app-notification-id="${escapeHtml(notification.id)}"><span class="app-notification-avatar">${frameAvatarMarkup({ avatarUrl: notification.actorAvatarUrl, kafFrameImage: notification.kafFrameImage }, notification.actorUsername)}<i class="is-${presentation.tone}">${icon}</i></span><span class="app-notification-copy"><span><strong>${escapeHtml(notification.actorDisplayName || notification.actorUsername)}</strong> ${escapeHtml(presentation.text)}</span>${preview ? `<em class="app-notification-preview">${escapeHtml(preview.slice(0, 150))}${preview.length > 150 ? "…" : ""}</em>` : ""}<small>${escapeHtml(shortDate(notification.createdAt))}</small></span>${notification.readAt ? "" : `<b class="app-notification-dot" aria-label="Non lue"></b>`}</button>`;
   }
 
   async function markNotificationsRead(id = "") {
@@ -2658,6 +2731,7 @@
       ["app-sheet-open", "#appComposeSheet:not([hidden]), #appAuthSheet:not([hidden]), #appDeleteConfirm:not([hidden]), #appProfileEditForm:not([hidden])"],
       ["app-emote-picker-open", "#appEmotePicker:not([hidden])"],
       ["app-media-lightbox-open", "#appMediaLightbox:not([hidden])"],
+      ["app-post-detail-open", "#appPostDetail:not([hidden])"],
       ["app-daily-vote-open", "#appDailyVote:not([hidden])"],
       ["app-push-welcome-open", "#appPushWelcome:not([hidden])"],
       ["app-intro-welcome-open", "#appIntroWelcome:not([hidden])"],
@@ -2849,7 +2923,7 @@
     });
     $("#appComposeButton").addEventListener("click", openCompose);
     window.addEventListener("immigre:open-compose", () => { setView("feed"); window.setTimeout(openCompose, 40); });
-    window.addEventListener("immigre:open-post", (event) => { void openFeedPost(event.detail?.postId); });
+    window.addEventListener("immigre:open-post", (event) => { void openFeedPost(event.detail?.postId, { commentId: event.detail?.commentId }); });
     window.addEventListener("immigre:notification-navigation-change", renderNotificationBeacon);
     $("#appVersionShortcut")?.addEventListener("click", openVersionHistory);
     window.addEventListener("immigre:open-version-history", openVersionHistory);
@@ -2917,9 +2991,23 @@
       if (event.key === "Escape" && !$("#appEmotePicker")?.hidden) {
         event.preventDefault();
         closeEmotePicker();
+      } else if (event.key === "Escape" && !$("#appPostDetail")?.hidden) {
+        event.preventDefault();
+        closePostDetail();
       }
     });
     document.addEventListener("click", async (event) => {
+      const postDetailClose = event.target.closest("[data-app-post-detail-close]");
+      if (postDetailClose) return closePostDetail();
+      const notification = event.target.closest("[data-app-notification-id]");
+      if (notification) {
+        event.preventDefault();
+        const postId = notification.dataset.appNotificationPost;
+        const commentId = notification.dataset.appNotificationComment;
+        void markNotificationsRead(notification.dataset.appNotificationId);
+        await openFeedPost(postId, { commentId, returnFocus: notification });
+        return;
+      }
       const emoteClose = event.target.closest("[data-app-emote-close]");
       if (emoteClose) return closeEmotePicker();
       const emoteOpen = event.target.closest("[data-app-emote-open]");
@@ -3064,14 +3152,6 @@
       if (action) return performAction(action);
       const comments = event.target.closest("[data-scroll-comments]");
       if (comments) { const details = $(`[data-app-post="${CSS.escape(comments.dataset.scrollComments)}"] details`); if (details) details.open = true; }
-      const notification = event.target.closest("[data-app-notification-id]");
-      if (notification) {
-        const postId = notification.dataset.appNotificationPost;
-        void markNotificationsRead(notification.dataset.appNotificationId);
-        if (postId) {
-          await openFeedPost(postId);
-        }
-      }
     });
     document.addEventListener("submit", (event) => {
       const statusForm = event.target.closest("#appStatusForm");
@@ -3144,13 +3224,14 @@
       await feedRequest;
       const params = new URLSearchParams(window.location.search);
       const postId = params.get("post");
+      const commentId = params.get("comment");
       const requestedView = params.get("view");
       const requestedUserId = params.get("userId");
       const requestedPatchNotes = params.get("patch-notes");
       if (requestedPatchNotes === "v2") {
         openVersionHistory();
-      } else if (postId) {
-        await openFeedPost(postId);
+      } else if (postId || commentId) {
+        await openFeedPost(postId, { commentId });
       } else if (["live", "calendar", "blindtest", "ideas", "games", "music", "radio", "clips"].includes(requestedView)) {
         setView(requestedView);
       } else if (requestedView === "profile" && requestedUserId) {
