@@ -786,11 +786,12 @@ async function dailyVotePayload(db, day, viewerId = "") {
   return { ...(await dailyVoteSummary(db, day, viewerId)), kafpointsAwarded: Number(reward.awarded || 0) };
 }
 
-async function socialFeed(db, viewerId = "") {
+async function socialFeed(db, viewerId = "", targetPostId = "") {
   await ensureSocialEnhancementSchema(db);
   await ensurePinnedSchema(db);
   await ensureCommentReactionSchema(db);
-  const posts = await db.prepare(`
+  const wantedPostId = String(targetPostId || "").trim().slice(0, 100);
+  const statement = db.prepare(`
     SELECT
       p.id, p.user_id, p.body, p.media_url, p.media_type, p.media_public_id,
       p.shared_track_id, p.created_at, p.updated_at, p.repost_of,
@@ -807,9 +808,11 @@ async function socialFeed(db, viewerId = "") {
     JOIN community_users u ON u.id = p.user_id
     LEFT JOIN community_posts o ON o.id = p.repost_of
     LEFT JOIN community_users ou ON ou.id = o.user_id
+    ${wantedPostId ? "WHERE p.id = ?" : ""}
     ORDER BY p.created_at DESC
-    LIMIT 80
-  `).all();
+    LIMIT ${wantedPostId ? 1 : 80}
+  `);
+  const posts = wantedPostId ? await statement.bind(wantedPostId).all() : await statement.all();
   const rows = posts.results || [];
   if (!rows.length) return [];
   const relevantPostIds = [...new Set(rows.flatMap((row) => [row.id, row.original_id]).filter(Boolean))];
@@ -1368,6 +1371,20 @@ export async function onRequestGet({ request, env }) {
     } catch (error) {
       if (/community_posts|community_post_|community_notifications|poll_question|parent_comment_id|no such column|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le fil social D1 n'est pas encore configuré.", setupRequired: true }, 503);
+      }
+      throw error;
+    }
+  }
+
+  if (view === "social-post") {
+    const postId = String(new URL(request.url).searchParams.get("postId") || "").trim().slice(0, 100);
+    if (!postId) return json({ error: "Publication invalide." }, 400);
+    try {
+      const posts = await socialFeed(env.IMMIGRE_DB, user?.id, postId);
+      return json({ post: posts[0] || null, user: userPayload(user) });
+    } catch (error) {
+      if (/community_posts|community_post_|poll_question|parent_comment_id|no such column|no such table/i.test(String(error?.message || error))) {
+        return json({ error: "La publication est momentanément indisponible." }, 503);
       }
       throw error;
     }

@@ -15,6 +15,13 @@
     night: "/assets/app-preview/home-night.webp?v=2",
   };
 
+  async function fetchWithTimeout(input, init = {}, timeoutMs = 10_000) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try { return await fetch(input, { ...init, signal: controller.signal }); }
+    finally { window.clearTimeout(timer); }
+  }
+
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[character]));
   const formatNumber = (value) => Number(value || 0).toLocaleString("fr-FR");
   const avatarUrl = (value) => String(value || "/assets/logos/immigre-production-logo.png");
@@ -629,7 +636,7 @@
     state.lastPreviewRequestAt = now;
     const recapRequest = window.ImmigreCommunityRecap?.load
       ? window.ImmigreCommunityRecap.load({ force })
-      : fetch("/api/community?view=personal-recap", { credentials: "same-origin", cache: "no-cache" })
+      : fetchWithTimeout("/api/community?view=personal-recap", { credentials: "same-origin", cache: "no-cache" })
         .then((response) => response.ok ? response.json() : Promise.reject(new Error("Aperçu indisponible")));
     state.request = recapRequest
       .then((data) => { state.recap = data.personalRecap || {}; render(); })
@@ -678,7 +685,7 @@
       applyPreview({ id: `preview-${previewUsername.toLowerCase()}`, username: previewUsername, displayName: previewUsername, createdAt: "2025-01-15T12:00:00.000Z", appV2Preview: true, avatarUrl: "/assets/logos/immigre-production-logo.png", kafpoints: { lifetime: 18240, level: 6, name: "Kafconfirmé", progress: 78, next: { min: 20000, name: "Kafexpert" } } });
       return;
     }
-    state.sessionRequest = fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store" })
+    state.sessionRequest = fetchWithTimeout("/api/community?view=session", { credentials: "same-origin", cache: "no-store" })
       .then((response) => response.ok ? response.json() : {})
       .then((data) => applyPreview(data.user || null))
       .catch(() => { if (!state.user) applyPreview(null, { persistIdentity: false }); })

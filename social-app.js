@@ -453,20 +453,61 @@
     return { url: match.replace(/[),.;!?]+$/g, ""), text: value.replace(match, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() };
   }
 
+  const activeReadRequests = new Map();
+
+  function waitFor(delay) {
+    return new Promise((resolve) => window.setTimeout(resolve, delay));
+  }
+
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 10_000) {
+    const controller = new AbortController();
+    const readOnly = !options.method || options.method === "GET";
+    const startedAt = Date.now();
+    if (readOnly) activeReadRequests.set(controller, startedAt);
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        const timeout = new Error("Le chargement a pris trop de temps. Réessaie dans quelques secondes.");
+        timeout.name = "TimeoutError";
+        throw timeout;
+      }
+      throw error;
+    } finally {
+      window.clearTimeout(timer);
+      activeReadRequests.delete(controller);
+    }
+  }
+
   async function api(body = null, query = "") {
     const startedAt = performance.now();
     const operation = body?.action || new URLSearchParams(query.replace(/^\?/, "")).get("view") || "community";
     try {
-      const response = await fetch(`/api/community${query}`, {
-        method: body ? "POST" : "GET",
-        credentials: "same-origin",
-        headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Action impossible.");
-      if (body?.action) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
-      return data;
+      const attempts = body ? 1 : 2;
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        try {
+          const response = await fetchWithTimeout(`/api/community${query}`, {
+            method: body ? "POST" : "GET",
+            credentials: "same-origin",
+            headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
+            body: body ? JSON.stringify(body) : undefined,
+          }, body ? 12_000 : attempt === 0 ? 8_000 : 5_000);
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const error = new Error(data.error || "Action impossible.");
+            error.status = response.status;
+            throw error;
+          }
+          if (body?.action) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+          return data;
+        } catch (error) {
+          const retryable = !body && attempt === 0 && (!error?.status || error.status >= 500);
+          if (!retryable) throw error;
+          await waitFor(280);
+        }
+      }
+      throw new Error("Chargement indisponible.");
     } finally {
       window.ImmigreRuntime?.measure?.(`API ${operation}`, startedAt, { screen: state.screen });
     }
@@ -1830,7 +1871,15 @@
     const searchInput = $("#appSearchInput");
     if (searchInput) searchInput.value = "";
     setView("feed");
-    if (!state.posts.some((post) => String(post.id) === wantedId || String(post.original?.id) === wantedId)) await loadFeed();
+    if (state.feedRequest) await state.feedRequest;
+    if (!state.posts.some((post) => String(post.id) === wantedId || String(post.original?.id) === wantedId)) {
+      try {
+        const data = await api(null, `?view=social-post&postId=${encodeURIComponent(wantedId)}`);
+        if (data.post) syncPosts([data.post, ...state.posts.filter((post) => String(post.id) !== wantedId)]);
+      } catch (error) {
+        showToast(error.message, "error");
+      }
+    }
     renderFeed();
     const reveal = () => {
       const post = $(`[data-app-post="${CSS.escape(wantedId)}"]`) || $(`[data-app-post] [data-app-quote-post="${CSS.escape(wantedId)}"]`)?.closest("[data-app-post]");
@@ -2586,6 +2635,7 @@
 
   async function refreshAfterResume() {
     if (document.visibilityState !== "visible") return;
+    repairInteractiveState({ resetGesture: true });
     if (state.resumeRequest) return state.resumeRequest;
     const now = Date.now();
     if (now - state.lastResumeRefreshAt < 1800) return;
@@ -2597,6 +2647,35 @@
       loadDailyVoteData(),
     ]).finally(() => { state.resumeRequest = null; });
     return state.resumeRequest;
+  }
+
+  function repairInteractiveState({ resetGesture = false } = {}) {
+    const staleBefore = Date.now() - 10_000;
+    for (const [controller, startedAt] of activeReadRequests) {
+      if (startedAt <= staleBefore) controller.abort();
+    }
+    const blockers = [
+      ["app-sheet-open", "#appComposeSheet:not([hidden]), #appAuthSheet:not([hidden]), #appDeleteConfirm:not([hidden]), #appProfileEditForm:not([hidden])"],
+      ["app-emote-picker-open", "#appEmotePicker:not([hidden])"],
+      ["app-media-lightbox-open", "#appMediaLightbox:not([hidden])"],
+      ["app-daily-vote-open", "#appDailyVote:not([hidden])"],
+      ["app-push-welcome-open", "#appPushWelcome:not([hidden])"],
+      ["app-intro-welcome-open", "#appIntroWelcome:not([hidden])"],
+      ["app-activity-consent-open", "#appActivityConsent:not([hidden])"],
+      ["app-thanks-popup-open", "#appThanksPopup:not([hidden])"],
+      ["app-install-guide-open", "#appInstallGuide:not([hidden])"],
+    ];
+    for (const [className, selector] of blockers) {
+      if (document.body.classList.contains(className) && !document.querySelector(selector)) document.body.classList.remove(className);
+    }
+    const sheetOpen = document.querySelector(blockers[0][1]);
+    const sheetBackdrop = $("#appSheetBackdrop");
+    if (!sheetOpen && sheetBackdrop && !sheetBackdrop.hidden) sheetBackdrop.hidden = true;
+    document.documentElement.classList.remove("app-view-transitioning");
+    if (resetGesture) {
+      state.pullTracking = false;
+      setPullDistance(0);
+    }
   }
 
   function setupAppUpdates() {
@@ -2688,7 +2767,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=95", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=96", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2716,7 +2795,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=95", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=96", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2987,9 +3066,10 @@
       if (comments) { const details = $(`[data-app-post="${CSS.escape(comments.dataset.scrollComments)}"] details`); if (details) details.open = true; }
       const notification = event.target.closest("[data-app-notification-id]");
       if (notification) {
-        await markNotificationsRead(notification.dataset.appNotificationId);
-        if (notification.dataset.appNotificationPost) {
-          await openFeedPost(notification.dataset.appNotificationPost);
+        const postId = notification.dataset.appNotificationPost;
+        void markNotificationsRead(notification.dataset.appNotificationId);
+        if (postId) {
+          await openFeedPost(postId);
         }
       }
     });
@@ -3070,8 +3150,7 @@
       if (requestedPatchNotes === "v2") {
         openVersionHistory();
       } else if (postId) {
-        setView("feed");
-        setTimeout(() => $(`[data-app-post="${CSS.escape(postId)}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+        await openFeedPost(postId);
       } else if (["live", "calendar", "blindtest", "ideas", "games", "music", "radio", "clips"].includes(requestedView)) {
         setView(requestedView);
       } else if (requestedView === "profile" && requestedUserId) {
@@ -3085,6 +3164,10 @@
     state.feedTimer = setInterval(() => {
       if (document.visibilityState === "visible" && state.screen === "feed") loadFeed({ silent: true });
     }, 60_000);
+    window.setInterval(() => {
+      if (document.visibilityState === "visible") repairInteractiveState();
+    }, 15_000);
+    window.addEventListener("pageshow", () => repairInteractiveState({ resetGesture: true }));
   }
 
   window.addEventListener("immigre:navigate", (event) => {

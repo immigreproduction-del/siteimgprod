@@ -104,6 +104,15 @@
   function readObject(key, fallback) { try { const value = JSON.parse(localStorage.getItem(key) || "null"); return value && typeof value === "object" && !Array.isArray(value) ? value : fallback; } catch { return fallback; } }
   function runtimeEnabled(flag) { return window.ImmigreRuntime?.enabled?.(flag) !== false; }
   function emitDiagnostic(type, message, context = {}) { window.dispatchEvent(new CustomEvent("immigre:diagnostic", { detail: { type, message, context } })); }
+  async function fetchWithTimeout(input, init = {}, timeoutMs = 10_000) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
   function readShuffleCycle() {
     try {
       const value = JSON.parse(localStorage.getItem(shuffleCycleStorageKey) || "null");
@@ -289,7 +298,7 @@
     if (!trackId) { state.dailyKafmusicClaimed = false; state.dailyKafmusicStatusKnown = true; renderDailyKafmusic(); return; }
     state.dailyKafmusicChecking = true;
     try {
-      const response = await fetch(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(trackId)}`, { credentials: "same-origin", cache: "no-store" });
+      const response = await fetchWithTimeout(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(trackId)}`, { credentials: "same-origin", cache: "no-store" });
       const data = response.ok ? await response.json() : {};
       if (trackId === state.dailyKafTrack?.id) {
         state.dailyKafmusicClaimed = Boolean(data.claimed);
@@ -302,7 +311,7 @@
     if (!track?.id || !listenSessionId || state.dailyKafmusicClaimed || state.dailyKafmusicClaiming || track.id !== state.dailyKafTrack?.id) return;
     state.dailyKafmusicClaiming = true;
     try {
-      const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: track.id, listenSessionId }) });
+      const response = await fetchWithTimeout("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: track.id, listenSessionId }) });
       if (response.status === 401) { showToast("Konnecte-toi pour gagner les 20 Kafpoints."); return; }
       if (!response.ok) return;
       const data = await response.json();
@@ -472,7 +481,7 @@
   async function loadRecentActivity({ force = false } = {}) {
     if (state.activityRequest) return state.activityRequest;
     if (!force && state.activityFetchedAt && Date.now() - state.activityFetchedAt < 25_000) return;
-    state.activityRequest = fetch("/api/community?view=recent-activity", { cache: "no-cache", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { syncKommuCenterAccess(); state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.activitySummary = data.summary || {}; state.popularPosts = data.popularPosts || []; state.activityFetchedAt = Date.now(); state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => { syncKommuCenterAccess(); }).finally(() => { state.activityRequest = null; });
+    state.activityRequest = fetchWithTimeout("/api/community?view=recent-activity", { cache: "no-cache", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { syncKommuCenterAccess(); state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.activitySummary = data.summary || {}; state.popularPosts = data.popularPosts || []; state.activityFetchedAt = Date.now(); state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => { syncKommuCenterAccess(); }).finally(() => { state.activityRequest = null; });
     return state.activityRequest;
   }
 
@@ -736,7 +745,7 @@
     if (!grid) return;
     if (state.communityRequest) return state.communityRequest;
     state.communityRequest = (async () => { try {
-      const response = await fetch("/api/community?view=playlists", { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+      const response = await fetchWithTimeout("/api/community?view=playlists", { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Playlists indisponibles.");
       const playlists = Array.isArray(data.playlists) ? data.playlists : [];
@@ -756,7 +765,7 @@
   }
 
   async function communityPlaylistAction(body) {
-    const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
+    const response = await fetchWithTimeout("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Action impossible.");
     return data;
@@ -903,7 +912,7 @@
 
   async function loadAlbums() {
     if (state.albumsRequest) return state.albumsRequest;
-    state.albumsRequest = fetch("/api/albums", { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } })
+    state.albumsRequest = fetchWithTimeout("/api/albums", { cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !Array.isArray(data.albums) || !data.albums.length) throw new Error(data.error || "Albums indisponibles.");
@@ -1445,7 +1454,7 @@
     const track = state.currentTrack;
     const token = state.token;
     if (!track?.id || String(track.id).startsWith("fallback-") || state.listenSession?.trackId === track.id || state.listenStartPromise) return state.listenStartPromise;
-    state.listenStartPromise = fetch("/api/community", {
+    state.listenStartPromise = fetchWithTimeout("/api/community", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ action: "listen-start", trackId: track.id, source: listenSource() }),
     }).then(async (response) => {
@@ -1477,7 +1486,7 @@
     if (!force && now - Number(session.lastSentAt || 0) < 9_000) return;
     session.sending = true;
     try {
-      const response = await fetch("/api/community", {
+      const response = await fetchWithTimeout("/api/community", {
         method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ action: "listen-progress", sessionId: session.id, position, duration }),
       });
@@ -1982,7 +1991,7 @@
   async function loadRadioQueue() {
     const container = $("#hubRadioQueue");
     try {
-      const response = await fetch("/api/radio-queue", { cache: "no-store" }); const data = await response.json(); const queue = Array.isArray(data.queue) ? data.queue : [];
+      const response = await fetchWithTimeout("/api/radio-queue", { cache: "no-store" }); const data = await response.json(); const queue = Array.isArray(data.queue) ? data.queue : [];
       container.innerHTML = queue.length ? queue.map((item) => `<button type="button" data-hub-radio-url="${escapeHtml(item.url)}"><strong>${escapeHtml(item.title || "Demande Twitch")}</strong><small>${escapeHtml(item.pseudo || "Anonyme")}</small></button>`).join("") : `<small>Aucune demande en attente.</small>`;
       $$('[data-hub-radio-url]').forEach((button) => button.addEventListener("click", () => playRadioRequest(queue.find((item) => item.url === button.dataset.hubRadioUrl))));
     } catch { container.innerHTML = `<small>La file est momentanément indisponible.</small>`; }
@@ -2013,8 +2022,8 @@
       window.dispatchEvent(new CustomEvent("immigre:catalog-cache", { detail: { updatedAt: cached.updatedAt || "" } }));
     }
     state.dataRequest = (async () => { const [tracksResult, productsResult] = await Promise.allSettled([
-      fetch("/api/tracks", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
-      fetch("/api/products", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
+      fetchWithTimeout("/api/tracks", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
+      fetchWithTimeout("/api/products", { cache: "no-store" }).then((response) => response.ok ? response.json() : Promise.reject()),
     ]);
     const tracks = tracksResult.status === "fulfilled" && tracksResult.value.tracks?.length ? tracksResult.value.tracks : cached.tracks?.length ? cached.tracks : fallbackTracks;
     const products = productsResult.status === "fulfilled" && productsResult.value.products?.length ? productsResult.value.products : cached.products?.length ? cached.products : fallbackProducts;
@@ -2037,7 +2046,7 @@
 
   async function submitContact(event) {
     event.preventDefault(); const form = event.currentTarget; const button = $("button[type='submit']", form); const result = $("#hubContactResult"); button.disabled = true; button.textContent = "Envoi en cours..."; result.hidden = true;
-    try { const response = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } }); if (!response.ok) throw new Error(); form.reset(); result.textContent = "Message envoyé à Immigré Production."; result.hidden = false; }
+    try { const response = await fetchWithTimeout(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } }); if (!response.ok) throw new Error(); form.reset(); result.textContent = "Message envoyé à Immigré Production."; result.hidden = false; }
     catch { result.textContent = "Envoi impossible. Réessaie dans un instant."; result.hidden = false; }
     finally { button.disabled = false; button.textContent = "Envoyer le message"; }
   }
@@ -2281,7 +2290,7 @@
     if (!force && now - appUpdateCheckAt < 60_000) return;
     appUpdateCheckAt = now;
     try {
-      const response = await fetch(`/app-update.json?t=${Date.now()}`, { cache: "no-store" });
+      const response = await fetchWithTimeout(`/app-update.json?t=${Date.now()}`, { cache: "no-store" });
       if (!response.ok) return;
       const config = await response.json();
       if (isAndroidNative || androidUpdatePreview) {

@@ -104,18 +104,28 @@
   }
 
   async function api(query = "", body = null) {
-    const response = await fetch(`${API}${query}`, {
-      method: body ? "POST" : "GET",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: body ? { "Content-Type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    let data = {};
-    try { data = await response.json(); } catch {}
-    if (!response.ok) throw new Error(data.error || "Une erreur est survenue.");
-    if (body?.action) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
-    return data;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    try {
+      const response = await fetch(`${API}${query}`, {
+        method: body ? "POST" : "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+      let data = {};
+      try { data = await response.json(); } catch {}
+      if (!response.ok) throw new Error(data.error || "Une erreur est survenue.");
+      if (body?.action) window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+      return data;
+    } catch (error) {
+      if (error?.name === "AbortError") throw new Error("Le chargement a expiré. Réessaie.");
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+    }
   }
 
   function avatarMarkup(item) {

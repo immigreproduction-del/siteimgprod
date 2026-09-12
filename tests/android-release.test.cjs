@@ -24,7 +24,7 @@ assert.deepEqual([...fs.readFileSync(apkPath).subarray(0, 2)], [0x50, 0x4b], "th
 const hub = read("social-hub.js");
 assert.match(hub, /config\.mandatory && isAndroidNative && !mandatoryAndroidUpdateStarted/);
 assert.match(hub, /window\.setTimeout\(\(\) => installAndroidUpdate\(config\), 450\)/);
-assert.match(read("social-app-sw.js"), /client\.navigate\(client\.url\)/);
+assert.doesNotMatch(read("social-app-sw.js"), /client\.navigate\(client\.url\)/, "Service-worker activation must not double-reload the Android WebView");
 assert.match(read("social-app.js"), /platform\.isNativeApp[\s\S]*window\.location\.reload\(\)/);
 
 console.log("Android V2 release metadata and download are consistent.");

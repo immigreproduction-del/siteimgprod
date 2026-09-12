@@ -1,9 +1,19 @@
-const CACHE_NAME = "immigre-social-shell-v152";
+const CACHE_NAME = "immigre-social-shell-v153";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
 const IMAGE_CACHE_PREFIX = "immigre-social-images-";
 const MAX_IMAGE_ENTRIES = 160;
+
+async function networkFetch(input, init = {}, timeoutMs = 10_000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 const APP_SHELL = [
   "/social-app/",
   "/social-app.css",
@@ -84,7 +94,7 @@ self.addEventListener("install", (event) => {
     const cache = await caches.open(CACHE_NAME);
     for (const asset of APP_SHELL) {
       try {
-        const response = await fetch(asset, { cache: "no-store" });
+        const response = await networkFetch(asset, { cache: "no-store" });
         if (response.ok && !response.redirected) await cache.put(asset, response);
       } catch {
         // L'app reste installable même si une ressource est momentanément indisponible.
@@ -107,14 +117,6 @@ self.addEventListener("activate", (event) => {
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     await Promise.all(clients.map(async (client) => {
       client.postMessage({ type: "immigre-cache-ready", version: CACHE_NAME });
-      try {
-        const url = new URL(client.url);
-        if (url.origin === self.location.origin && url.pathname.startsWith("/social-app/")) {
-          await client.navigate(client.url);
-        }
-      } catch {
-        // Le prochain lancement reprendra malgré tout le nouveau cache.
-      }
     }));
   })());
 });
@@ -144,7 +146,7 @@ async function cacheFirstImage(request, event) {
   const cached = await cache.match(request);
   if (cached) return cached;
   try {
-    const response = await fetch(request);
+    const response = await networkFetch(request, {}, 12_000);
     if (response.ok || response.type === "opaque") {
       const copy = response.clone();
       event.waitUntil(cache.put(request, copy).then(() => trimImageCache(cache)));
@@ -160,8 +162,8 @@ async function cachedShell(request, event, url) {
   const cacheKey = url.pathname;
   const cached = await cache.match(cacheKey);
   const refresh = (async () => {
-    let response = await fetch(request, { cache: "no-store" });
-    if (response.redirected) response = await fetch(response.url, { cache: "no-store" });
+    let response = await networkFetch(request, { cache: "no-store" });
+    if (response.redirected) response = await networkFetch(response.url, { cache: "no-store" });
     if (response.ok && !response.redirected) await cache.put(cacheKey, response.clone());
     return response;
   })();
@@ -231,8 +233,8 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith((async () => {
     try {
-      let response = await fetch(request, { cache: "no-store" });
-      if (response.redirected) response = await fetch(response.url, { cache: "no-store" });
+      let response = await networkFetch(request, { cache: "no-store" });
+      if (response.redirected) response = await networkFetch(response.url, { cache: "no-store" });
       if (response.ok && !response.redirected) {
         const copy = response.clone();
         event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
