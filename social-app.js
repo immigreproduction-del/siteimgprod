@@ -506,8 +506,6 @@
     mediaZoom.y = Math.min(maxY, Math.max(-maxY, mediaZoom.y));
     image.style.transform = `translate3d(${mediaZoom.x}px, ${mediaZoom.y}px, 0) scale(${mediaZoom.scale})`;
     image.classList.toggle("is-media-zoomed", mediaZoom.scale > 1 || mediaZoom.pointers.size > 0);
-    const reset = $("#appMediaZoomTools [data-app-media-zoom='reset']");
-    if (reset) reset.textContent = `${mediaZoom.scale.toFixed(1).replace(".0", "")}×`;
   }
 
   function resetMediaZoom() {
@@ -559,16 +557,15 @@
     };
     image.addEventListener("pointerup", releasePointer, { passive: true });
     image.addEventListener("pointercancel", releasePointer, { passive: true });
-    image.addEventListener("dblclick", (event) => {
-      event.preventDefault();
-      mediaZoom.scale = mediaZoom.scale > 1 ? 1 : 2;
-      if (mediaZoom.scale === 1) { mediaZoom.x = 0; mediaZoom.y = 0; }
-      renderMediaZoom();
-    });
     image.addEventListener("wheel", (event) => {
+      if (event.deltaY === 0) return;
       event.preventDefault();
-      mediaZoom.scale = clampMediaZoomScale(mediaZoom.scale + (event.deltaY < 0 ? .25 : -.25));
-      if (mediaZoom.scale === 1) { mediaZoom.x = 0; mediaZoom.y = 0; }
+      const direction = event.deltaY < 0 ? 0.25 : -0.25;
+      mediaZoom.scale = clampMediaZoomScale(mediaZoom.scale + direction);
+      if (mediaZoom.scale === 1) {
+        mediaZoom.x = 0;
+        mediaZoom.y = 0;
+      }
       renderMediaZoom();
     }, { passive: false });
   }
@@ -583,8 +580,6 @@
     body.innerHTML = type === "video"
       ? `<video src="${escapeHtml(videoUrl)}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls autoplay playsinline webkit-playsinline preload="metadata"></video>`
       : `<img src="${escapeHtml(imageUrl)}" alt="Média en plein écran" />`;
-    const tools = $("#appMediaZoomTools");
-    if (tools) tools.hidden = type !== "image";
     if (type === "image") bindMediaZoom($("#appMediaLightboxBody img"));
     lightbox.hidden = false;
     document.body.classList.add("app-media-lightbox-open");
@@ -597,7 +592,6 @@
     $("#appMediaLightboxBody").innerHTML = "";
     mediaZoom.image = null;
     mediaZoom.pointers.clear();
-    $("#appMediaZoomTools")?.setAttribute("hidden", "");
     document.body.classList.remove("app-media-lightbox-open");
   }
 
@@ -2646,7 +2640,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=91", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=92", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2674,7 +2668,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=91", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=92", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -2814,17 +2808,6 @@
       if (close) return closeSheets();
       const mediaClose = event.target.closest("[data-app-media-close]");
       if (mediaClose) return closeMediaLightbox();
-      const mediaZoomButton = event.target.closest("[data-app-media-zoom]");
-      if (mediaZoomButton && mediaZoom.image) {
-        const action = mediaZoomButton.dataset.appMediaZoom;
-        if (action === "reset") resetMediaZoom();
-        else {
-          mediaZoom.scale = clampMediaZoomScale(mediaZoom.scale + (action === "in" ? .5 : -.5));
-          if (mediaZoom.scale === 1) { mediaZoom.x = 0; mediaZoom.y = 0; }
-          renderMediaZoom();
-        }
-        return;
-      }
       const mediaOpen = event.target.closest("[data-app-media-open]");
       if (mediaOpen) {
         return openMediaLightbox(mediaOpen.dataset.appMediaOpen, mediaOpen.dataset.appMediaType);

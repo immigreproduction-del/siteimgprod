@@ -11,9 +11,11 @@ const appHtml = read("social-app/index.html");
 assert.match(appScript, /function bindMediaZoom\(image\)/);
 assert.match(appScript, /pointerdown/);
 assert.match(appScript, /mediaPointerDistance/);
-assert.match(appScript, /data-app-media-zoom/);
+assert.match(appScript, /addEventListener\("wheel"/);
+assert.match(appScript, /event\.deltaY/);
 assert.match(appStyles, /touch-action: none/);
-assert.match(appHtml, /id="appMediaZoomTools"/);
+assert.doesNotMatch(appHtml, /appMediaZoomTools|data-app-media-zoom/);
+assert.doesNotMatch(appScript, /appMediaZoomTools|data-app-media-zoom|dblclick/);
 assert.doesNotMatch(appScript, /const mediaImage = event\.target\.closest\("#appMediaLightboxBody img"\)/);
 
 console.log("Android image lightbox zoom controls and gestures are wired.");
