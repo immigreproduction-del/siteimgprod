@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v155";
+const CACHE_NAME = "immigre-social-shell-v156";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -100,7 +100,8 @@ self.addEventListener("install", (event) => {
         // L'app reste installable même si une ressource est momentanément indisponible.
       }
     }
-    await self.skipWaiting();
+    // Une mise à jour attend la fermeture réelle des fenêtres ouvertes. Cela évite
+    // qu'une partie ou une publication soit interrompue en plein usage.
   })());
 });
 

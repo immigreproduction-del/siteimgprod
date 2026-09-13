@@ -39,7 +39,7 @@
     vapidPublicKey: "",
     dailyVote: null,
     dailyVoteSubmitting: false,
-    appReloading: false,
+    appUpdatePending: false,
     profileId: "",
     profileUsername: "",
     reducedMotion: storedMotionPreference === null ? systemMotionQuery.matches : storedMotionPreference === "1",
@@ -89,6 +89,11 @@
   const isLocalPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const previewIosApp = isLocalPreview && previewParams.has("previewIosUi");
   const previewAndroidApp = isLocalPreview && previewParams.has("previewAndroidUi");
+  const VIEW_SESSION_KEY = "immigre-app-active-view-v1";
+  const RESTORABLE_APP_VIEWS = new Set([
+    "home", "music", "radio", "clips", "feed", "live", "games", "profile", "passport", "settings",
+    "notifications", "members", "calendar", "ideas", "blindtest", "kafmillion", "store", "cart", "contact",
+  ]);
   const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.() || previewAndroidApp);
   const platform = {
     isAndroid: previewAndroidApp || /android/i.test(userAgent),
@@ -97,6 +102,30 @@
     isNativeApp,
     isStandalone: Boolean(isNativeApp || previewIosApp || window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches),
   };
+
+  function savedAppView() {
+    try {
+      const view = sessionStorage.getItem(VIEW_SESSION_KEY) || "";
+      return RESTORABLE_APP_VIEWS.has(view) ? view : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function initialAppView() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("post") || params.get("comment")) return "feed";
+    const saved = savedAppView();
+    const navigationType = performance.getEntriesByType?.("navigation")?.[0]?.type || "navigate";
+    if (navigationType === "reload" && saved) return saved;
+    const requested = params.get("view") || "";
+    return RESTORABLE_APP_VIEWS.has(requested) ? requested : saved || "home";
+  }
+
+  function rememberAppView(view) {
+    if (!RESTORABLE_APP_VIEWS.has(view)) return;
+    try { sessionStorage.setItem(VIEW_SESSION_KEY, view); } catch {}
+  }
 
   function nativeNotificationsPlugin() {
     if (!platform.isNativeApp || !platform.isAndroid) return null;
@@ -2587,6 +2616,7 @@
     const requestedMusicSpace = view === "clips" ? "clips" : ["music", "radio"].includes(view) ? "music" : "";
     const requestedMusicTab = view === "radio" ? "radio" : view === "music" ? "tracks" : "";
     if (["clips", "radio"].includes(view)) view = "music";
+    rememberAppView(view);
     const previousView = state.screen;
     const initialized = Boolean(document.body.dataset.appScreen);
     if (initialized && previousView === view) {
@@ -2762,14 +2792,9 @@
     });
 
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!hadController || state.appReloading) return;
-      state.appReloading = true;
-      if (platform.isNativeApp) {
-        window.location.reload();
-        return;
-      }
+      if (!hadController || state.appUpdatePending) return;
+      state.appUpdatePending = true;
       showToast("Mise à jour prête. Elle sera appliquée au prochain lancement.");
-      refreshAfterResume();
     });
 
     const check = async () => {
@@ -2841,7 +2866,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=96", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=97", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2869,7 +2894,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=96", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=97", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -3190,7 +3215,7 @@
     bindEvents();
     bindPullToRefresh();
     loadEmoteCatalogs();
-    setView("home", { loadProfile: false });
+    setView(initialAppView(), { loadProfile: false });
     updateSettingsUi();
     syncSystemMotionPreference();
     updateAppVersionUi();
@@ -3232,10 +3257,10 @@
         openVersionHistory();
       } else if (postId || commentId) {
         await openFeedPost(postId, { commentId });
-      } else if (["live", "calendar", "blindtest", "ideas", "games", "music", "radio", "clips"].includes(requestedView)) {
-        setView(requestedView);
       } else if (requestedView === "profile" && requestedUserId) {
         await showProfile(requestedUserId);
+      } else if (RESTORABLE_APP_VIEWS.has(requestedView)) {
+        setView(requestedView);
       }
       await secondaryRequests;
     });

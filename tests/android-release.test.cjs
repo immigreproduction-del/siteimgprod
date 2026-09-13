@@ -25,6 +25,7 @@ const hub = read("social-hub.js");
 assert.match(hub, /config\.mandatory && isAndroidNative && !mandatoryAndroidUpdateStarted/);
 assert.match(hub, /window\.setTimeout\(\(\) => installAndroidUpdate\(config\), 450\)/);
 assert.doesNotMatch(read("social-app-sw.js"), /client\.navigate\(client\.url\)/, "Service-worker activation must not double-reload the Android WebView");
-assert.match(read("social-app.js"), /platform\.isNativeApp[\s\S]*window\.location\.reload\(\)/);
+assert.doesNotMatch(read("social-app.js"), /window\.location\.reload\(\)/, "A background shell update must not interrupt the Android WebView");
+assert.match(read("social-app.js"), /state\.appUpdatePending = true/, "Android must defer shell updates until the next launch");
 
 console.log("Android V2 release metadata and download are consistent.");
