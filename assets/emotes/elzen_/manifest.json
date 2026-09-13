@@ -302,6 +302,13 @@
       "provider": "twitch",
       "file": "assets/emotes/elzen_/twitch-elzenCOMFY.gif",
       "source": "https://static-cdn.jtvnw.net/emoticons/v2/emotesv2_7d4a2b72e9134b66b9553374e884bf98/default/light/3.0"
+    },
+    {
+      "code": "elzenRrrrr",
+      "animated": false,
+      "provider": "immigre",
+      "file": "assets/emotes/elzen_/twitch-elzenRrrrr.png",
+      "source": "local-upload"
     }
   ]
 }

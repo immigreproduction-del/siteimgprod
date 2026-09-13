@@ -81,7 +81,7 @@
   const commentYoutubeByForm = new WeakMap();
   const emoteCatalogs = [
     { key: "kafka", label: "Emote Kafka", manifest: "/assets/emotes/kafkalino/manifest.json" },
-    { key: "elzen", label: "Elzen", manifest: "/assets/emotes/elzen_/manifest.json" },
+    { key: "elzen", label: "Elzen", manifest: "/assets/emotes/elzen_/manifest.json?v=2" },
     { key: "luigi", label: "Luigi", manifest: "/assets/emotes/louisdegigi/manifest.json" },
   ];
   const userAgent = navigator.userAgent || "";
