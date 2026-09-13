@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v156";
+const CACHE_NAME = "immigre-social-shell-v157";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -160,7 +160,7 @@ async function cacheFirstImage(request, event) {
 
 async function cachedShell(request, event, url) {
   const cache = await caches.open(CACHE_NAME);
-  const cacheKey = url.pathname;
+  const cacheKey = url.searchParams.has("v") ? `${url.pathname}${url.search}` : url.pathname;
   const cached = await cache.match(cacheKey);
   const refresh = (async () => {
     let response = await networkFetch(request, { cache: "no-store" });
@@ -175,7 +175,10 @@ async function cachedShell(request, event, url) {
   try {
     return await refresh;
   } catch {
-    return (await cache.match(url.pathname)) || (await cache.match("/social-app/")) || Response.error();
+    return (await cache.match(cacheKey))
+      || (await cache.match(url.pathname))
+      || (await cache.match("/social-app/"))
+      || Response.error();
   }
 }
 

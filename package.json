@@ -13,6 +13,7 @@
     "test:game-rewards": "node tests/game-reward-sync.test.cjs",
     "test:kafmillion-final": "node tests/kafmillion-final.test.cjs",
     "test:app-continuity": "node tests/app-continuity.test.cjs",
+    "test:emotes": "node tests/emote-catalog.test.cjs",
     "preview:v2": "node scripts/preview-v2.mjs",
     "android:sync": "node scripts/prepare-android.mjs && cap sync android",
     "android:open": "cap open android",
