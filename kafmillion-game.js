@@ -26,7 +26,11 @@
     abandon: "/assets/games/kafmillion-media/abandon.mp3",
     palier1: "/assets/games/kafmillion-media/palier-1.mp3",
     palier2: "/assets/games/kafmillion-media/palier-2.mp3",
-    palier3: "/assets/games/kafmillion-media/palier-3.mp3"
+    palier3: "/assets/games/kafmillion-media/palier-3.mp3",
+    finalQuestion: "/assets/games/kafmillion-media/question-1000-kp.mp3",
+    finalLastWord: "/assets/games/kafmillion-media/dernier-mot-1000-kp.mp3",
+    finalLost: "/assets/games/kafmillion-media/perdu-1000-kp.mp3",
+    finalWon: "/assets/games/kafmillion-media/gagne-1000-kp.mp3"
   };
   const INTRO_THEMES = [1, 2, 3, 4, 5].map((index) => `/assets/games/kafmillion-media/theme-${index}.mp3`);
   const CUE_FALLBACK_MS = {
@@ -39,7 +43,11 @@
     phone: 11000,
     fifty: 3000,
     abandon: 0,
+    finalLastWord: 23000,
+    finalLost: 9000,
+    finalWon: 24000,
   };
+  const FINAL_AUDIO_NAMES = ["finalQuestion", "finalLastWord", "finalLost", "finalWon"];
   const PHONE_MEMBERS = [
     { name: "Omegatron", image: "/assets/games/kafmillion-callers/omegatron.png" },
     { name: "Kieffer", image: "/assets/games/kafmillion-callers/kieffer.png" },
@@ -112,6 +120,8 @@
     lastHostDialogue: Object.create(null),
     lifecycleSuspended: false,
     lifecycleAudio: null,
+    playerName: "Candidat",
+    finalAudioPreloads: [],
   };
 
   const game = $("#kqmGame");
@@ -134,6 +144,7 @@
   const questionTier = (index = state.questionIndex) => index < 5 ? 1 : index < 10 ? 2 : 3;
   const tierCue = (index = state.questionIndex) => `palier${questionTier(index)}`;
   const activeAnswerIndexes = () => [0, 1, 2, 3].filter((index) => !state.removedAnswers.has(index));
+  const isFinalQuestion = () => state.questionIndex === QUESTIONS.length - 1;
   const shuffle = (items) => {
     const copy = [...items];
     for (let index = copy.length - 1; index > 0; index -= 1) {
@@ -322,9 +333,20 @@
     }
   }
 
+  function preloadFinalAudio() {
+    if (state.finalAudioPreloads.length) return;
+    state.finalAudioPreloads = FINAL_AUDIO_NAMES.map((name) => {
+      const audio = new Audio();
+      audio.preload = "auto";
+      audio.src = CUES[name];
+      audio.load();
+      return audio;
+    });
+  }
+
   function playBackground(index = state.questionIndex) {
     if (state.lifecycleSuspended || !state.experienceOpen || game.dataset.screen !== "question" || state.effectActive) return;
-    const name = tierCue(index);
+    const name = index === QUESTIONS.length - 1 ? "finalQuestion" : tierCue(index);
     const source = CUES[name];
     if (!source) return;
     if (state.backgroundCue !== name) {
@@ -332,6 +354,7 @@
       state.backgroundCue = name;
       backgroundPlayer.src = source;
     }
+    backgroundPlayer.volume = name === "finalQuestion" ? .56 : .4;
     backgroundPlayer.play().catch(() => {});
   }
 
@@ -361,7 +384,7 @@
     updateSoundControl();
   }
 
-  function playEffect(name, { volume = .9, resumeBackground = false, onEnded = null } = {}) {
+  function playEffect(name, { volume = .9, resumeBackground = false, maxDurationMs = 0, fadeOutMs = 0, onEnded = null } = {}) {
     if (state.lifecycleSuspended) return;
     const source = CUES[name];
     if (!source) {
@@ -387,6 +410,7 @@
         state.timers.delete(state.effectWatchdog);
         state.effectWatchdog = 0;
       }
+      if (maxDurationMs > 0 && !cuePlayer.ended) cuePlayer.pause();
       state.effectActive = false;
       if (resumeBackground) playBackground();
       onEnded?.();
@@ -407,10 +431,22 @@
     cuePlayer.onended = finishEffect;
     cuePlayer.onerror = finishEffect;
     cuePlayer.onloadedmetadata = () => {
+      if (maxDurationMs > 0) return;
       const durationMs = Number.isFinite(cuePlayer.duration) ? cuePlayer.duration * 1000 : 0;
       armWatchdog(Math.min(60000, Math.max(15000, durationMs + 3000)));
     };
-    armWatchdog(Math.max(15000, (CUE_FALLBACK_MS[name] ?? 800) + 8000));
+    if (maxDurationMs > 0) {
+      const fadeDuration = Math.min(maxDurationMs, Math.max(0, fadeOutMs));
+      if (fadeDuration > 0) {
+        for (let step = 1; step <= 6; step += 1) {
+          later(() => {
+            if (!settled && token === state.effectToken) cuePlayer.volume = volume * (1 - step / 6);
+          }, maxDurationMs - fadeDuration + fadeDuration * step / 6);
+        }
+      }
+      later(finishEffect, maxDurationMs);
+    }
+    else armWatchdog(Math.max(15000, (CUE_FALLBACK_MS[name] ?? 800) + 8000));
     cuePlayer.play().catch(() => later(finishEffect, CUE_FALLBACK_MS[name] ?? 800));
   }
 
@@ -446,6 +482,7 @@
 
   function applyAccess(user) {
     const identities = [user?.username, user?.displayName].map(normalizeIdentity);
+    state.playerName = String(user?.displayName || user?.username || "Candidat").trim().slice(0, 40) || "Candidat";
     state.betaAccess = identities.some((identity) => PRIVATE_TESTERS.has(identity));
     const allowed = canPlay();
     if (!allowed) {
@@ -558,6 +595,33 @@
     setMood(mood, interpolateHostLine(selected || fallback, vars), hostState);
   }
 
+  function finalHaptic(kind = "selection") {
+    window.ImmigreV2Polish?.haptic?.(kind);
+  }
+
+  function hideFinalResult() {
+    const overlay = $("#kqmFinalResult");
+    if (!overlay) return;
+    overlay.hidden = true;
+    delete overlay.dataset.outcome;
+  }
+
+  function showFinalResult(outcome, gain) {
+    const overlay = $("#kqmFinalResult");
+    if (!overlay) return;
+    const victory = outcome === "victory";
+    overlay.dataset.outcome = outcome;
+    $("#kqmFinalResultEyebrow").textContent = victory ? "EXPLOIT ACCOMPLI" : "À UNE RÉPONSE DU SOMMET";
+    $("#kqmFinalResultTitle").textContent = victory ? "KAFMILLIONNAIRE" : "LE RÊVE S'ARRÊTE ICI";
+    $("#kqmFinalResultGain").textContent = victory ? "1 000 KAFPOINTS" : `${gain.toLocaleString("fr-FR")} KP SÉCURISÉS`;
+    $("#kqmFinalResultCopy").textContent = victory
+      ? `${state.playerName}, tu viens de franchir les quinze questions.`
+      : `${state.playerName}, le plateau se souviendra de ce parcours.`;
+    overlay.hidden = false;
+    game.dataset.phase = victory ? "finalVictory" : "finalDefeat";
+    finalHaptic(victory ? "success" : "warning");
+  }
+
   function showJokerOverlay(kicker, message, image = null) {
     const overlay = $("#kqmJokerSequence");
     if (!overlay) return;
@@ -617,7 +681,10 @@
     $("#kqmWelcomeScreen").hidden = name !== "menu";
     $("#kqmQuestionScreen").hidden = name !== "question";
     $("#kqmFinishScreen").hidden = name !== "finish";
-    if (name !== "question") $("#kqmFinalIntro").hidden = true;
+    if (name !== "question") {
+      $("#kqmFinalIntro").hidden = true;
+      hideFinalResult();
+    }
   }
 
   function showSoundPrompt() {
@@ -656,10 +723,12 @@
   function renderQuestion() {
     const item = QUESTIONS[state.questionIndex];
     const tierNumber = questionTier();
-    const isFinalQuestion = state.questionIndex === QUESTIONS.length - 1;
+    const finalQuestion = isFinalQuestion();
+    if (state.questionIndex >= QUESTIONS.length - 3) preloadFinalAudio();
     document.activeElement?.blur?.();
     clearPendingAnswer();
     hideAbandonConfirmation();
+    hideFinalResult();
     state.abandonQuestion = false;
     state.removedAnswers = new Set();
     state.phoneSuggestion = null;
@@ -668,7 +737,7 @@
     state.jokerBusy = false;
     game.dataset.phase = "questionEntering";
     game.dataset.tier = String(tierNumber);
-    game.dataset.final = String(isFinalQuestion);
+    game.dataset.final = String(finalQuestion);
     delete game.dataset.result;
     game.classList.remove("is-correct", "is-wrong", "is-suspense", "is-transitioning");
     game.classList.remove("is-audience-visible");
@@ -677,6 +746,7 @@
     const tier = PALIER_INFO[tierNumber];
     $("#kqmCurrentPalier").textContent = `${tier.label} · ${tier.range}`;
     $("#kqmCurrentGain").textContent = `${questionGain(state.questionIndex).toLocaleString("fr-FR")} KP`;
+    $("#kqmQuit").disabled = false;
     updateAbandonControl();
     $("#kqmQuestionText").textContent = item.question;
     $("#kqmAudience").hidden = true;
@@ -684,37 +754,43 @@
     hideJokerOverlay();
     const answers = $("#kqmAnswers");
     answers.classList.add("is-entering");
-    answers.innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" style="--answer-delay:${index * 80}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
-    setHostDialogue(isFinalQuestion ? "finalQuestion" : tierNumber === 1 ? "easyQuestion" : tierNumber === 2 ? "mediumQuestion" : "hardQuestion", {
-      mood: tierNumber === 1 ? "easy" : tierNumber === 2 ? "neutral" : "hard",
-      hostState: isFinalQuestion ? "finalQuestion" : "asking",
-      vars: { amount: questionGain(state.questionIndex).toLocaleString("fr-FR") },
-    });
+    const answerDelay = finalQuestion ? 260 : 80;
+    answers.innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" style="--answer-delay:${index * answerDelay}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
+    if (finalQuestion) {
+      setMood("hard", `${state.playerName}, nous y sommes. Une seule réponse te sépare des 1 000 Kafpoints.`, "finalQuestion");
+    } else {
+      setHostDialogue(tierNumber === 1 ? "easyQuestion" : tierNumber === 2 ? "mediumQuestion" : "hardQuestion", {
+        mood: tierNumber === 1 ? "easy" : tierNumber === 2 ? "neutral" : "hard",
+        hostState: "asking",
+        vars: { amount: questionGain(state.questionIndex).toLocaleString("fr-FR") },
+      });
+    }
     renderLadder();
     game.classList.add("is-transitioning");
     requestAnimationFrame(() => requestAnimationFrame(() => game.classList.remove("is-transitioning")));
-    const openQuestion = () => playEffect("newQuestion", {
-      volume: .9,
-      resumeBackground: true,
-      onEnded: () => {
-        answers.classList.remove("is-entering");
-        state.locked = false;
-        game.dataset.phase = "answering";
-      }
-    });
-    if (isFinalQuestion) {
+    const unlockQuestion = () => {
+      answers.classList.remove("is-entering");
+      if (finalQuestion) answers.classList.add("is-final-entering");
+      state.locked = false;
+      game.dataset.phase = finalQuestion ? "finalAnswering" : "answering";
+      if (finalQuestion) later(() => answers.classList.remove("is-final-entering"), 1500);
+    };
+    const openQuestion = () => playEffect("newQuestion", { volume: .9, resumeBackground: true, onEnded: unlockQuestion });
+    if (finalQuestion) {
       const finalIntro = $("#kqmFinalIntro");
+      $("#kqmFinalPlayer").textContent = state.playerName;
       game.dataset.phase = "finalQuestionIntro";
       finalIntro.hidden = false;
+      playBackground();
+      finalHaptic("warning");
       later(() => {
         finalIntro.classList.add("is-leaving");
         later(() => {
           finalIntro.hidden = true;
           finalIntro.classList.remove("is-leaving");
-          game.dataset.phase = "questionEntering";
-          openQuestion();
-        }, 420);
-      }, 2100);
+          unlockQuestion();
+        }, 650);
+      }, 4750);
     } else openQuestion();
   }
 
@@ -918,6 +994,7 @@
   function finish(reason, gain, result = gain >= 1000 ? "victory" : "defeat") {
     clearTimers();
     stopAllAudio();
+    hideFinalResult();
     hideJokerOverlay();
     clearPendingAnswer();
     hideAbandonConfirmation();
@@ -935,6 +1012,8 @@
       : `Tu repars avec ${gain.toLocaleString("fr-FR")} KP`;
     $("#kqmFinishCopy").textContent = reason;
     $("#kqmFinishEyebrow").textContent = result === "victory" ? "VOUS AVEZ GAGNÉ" : result === "quit" ? "GAINS SÉCURISÉS" : "LA PARTIE S'ARRÊTE ICI";
+    const achievement = $("#kqmFinalAchievement");
+    if (achievement) achievement.hidden = result !== "victory";
     $("#kqmQuestionCounter").textContent = "FIN";
     setHostDialogue(result === "victory" ? "victory" : result === "quit" ? "quit" : "defeat", {
       mood: result === "victory" ? "correct" : result === "quit" ? "neutral" : "wrong",
@@ -970,7 +1049,42 @@
     } });
   }
 
+  function revealFinalAnswer(index, item, buttons, selected) {
+    const victory = index === item.correct;
+    const finalGain = victory ? 1000 : securedGainAfterFailure();
+    document.activeElement?.blur?.();
+    buttons[item.correct]?.classList.add("is-correct");
+    if (!victory) selected.classList.add("is-wrong");
+    game.classList.remove("is-suspense");
+    game.classList.add(victory ? "is-correct" : "is-wrong");
+    game.dataset.phase = victory ? "finalAnswerCorrect" : "finalAnswerWrong";
+    state.gain = finalGain;
+    state.outcome = victory ? "victory" : "defeat";
+    if (victory) state.correctAnswers += 1;
+    setMood(
+      victory ? "correct" : "wrong",
+      victory
+        ? `${state.playerName}… c'est la bonne réponse. Tu es Kafmillionnaire !`
+        : `${state.playerName}… malheureusement, ce n'était pas la bonne réponse.`,
+      victory ? "victory" : "wrong"
+    );
+    void submitGameReward(finalGain);
+    later(() => showFinalResult(state.outcome, finalGain), 850);
+    playEffect(victory ? "finalWon" : "finalLost", {
+      volume: .98,
+      onEnded: () => finish(
+        victory ? "Tu as franchi toute la pyramide des gains." : "Une mauvaise réponse te ramène à ton dernier palier.",
+        finalGain,
+        state.outcome
+      ),
+    });
+  }
+
   function revealAnswer(index, item, buttons, selected) {
+    if (isFinalQuestion()) {
+      revealFinalAnswer(index, item, buttons, selected);
+      return;
+    }
     document.activeElement?.blur?.();
     buttons[item.correct]?.classList.add("is-correct");
     if (index !== item.correct) selected.classList.add("is-wrong");
@@ -1058,13 +1172,23 @@
       return;
     }
     state.pendingAnswer = index;
+    const finalQuestion = isFinalQuestion();
+    $("#kqmAnswerConfirmation").classList.toggle("is-final", finalQuestion);
+    $("#kqmAnswerConfirmationEyebrow").textContent = finalQuestion ? "POUR 1 000 KAFPOINTS" : "MOMENT DÉCISIF";
+    $("#kqmAnswerConfirmationTitle").textContent = finalQuestion ? `${state.playerName}, est-ce ta dernière kafouille ?` : "C'est votre dernière kafouille ?";
+    $("#kqmAnswerChange").textContent = finalQuestion ? "Je veux encore réfléchir" : "Changer de réponse";
+    $("#kqmAnswerConfirm").textContent = finalQuestion ? "Oui, c'est ma dernière kafouille" : "Dernière kafouille";
     $("#kqmAnswerConfirmationChoice").textContent = `${LETTERS[index]} · ${item.answers[index]}`;
     $("#kqmAnswerConfirmation").hidden = false;
-    setHostDialogue("answerSelected", {
-      mood: "suspense",
-      hostState: "waiting",
-      vars: { selectedAnswer: `${LETTERS[index]} · ${item.answers[index]}` },
-    });
+    if (finalQuestion) {
+      setMood("suspense", `${state.playerName}, tu choisis la réponse ${LETTERS[index]}. Une dernière confirmation.`, "waiting");
+    } else {
+      setHostDialogue("answerSelected", {
+        mood: "suspense",
+        hostState: "waiting",
+        vars: { selectedAnswer: `${LETTERS[index]} · ${item.answers[index]}` },
+      });
+    }
   }
 
   function confirmPendingAnswer() {
@@ -1078,11 +1202,30 @@
       state.locked = false;
       return;
     }
-    setHostDialogue("suspense", { mood: "suspense", hostState: "suspense" });
-    game.dataset.phase = "suspense";
+    const finalQuestion = isFinalQuestion();
+    if (finalQuestion) {
+      setMood("suspense", "Le choix est définitif. Le plateau retient son souffle…", "suspense");
+      game.dataset.phase = "finalSuspense";
+      buttons.forEach((button) => { button.disabled = true; });
+      ["#kqmFifty", "#kqmAudienceButton", "#kqmPhone", "#kqmQuit"].forEach((selector) => { $(selector).disabled = true; });
+      finalHaptic("warning");
+    } else {
+      setHostDialogue("suspense", { mood: "suspense", hostState: "suspense" });
+      game.dataset.phase = "suspense";
+    }
     game.classList.add("is-suspense");
     stopBackground();
-    playEffect("lastWord", { volume: .9, onEnded: () => revealAnswer(index, item, buttons, selected) });
+    playEffect(finalQuestion ? "finalLastWord" : "lastWord", {
+      volume: finalQuestion ? .98 : .9,
+      maxDurationMs: finalQuestion ? 23000 : 0,
+      fadeOutMs: finalQuestion ? 900 : 0,
+      onEnded: () => {
+        if (!finalQuestion) return revealAnswer(index, item, buttons, selected);
+        game.dataset.phase = "finalSilence";
+        writeHostLine("…");
+        later(() => revealAnswer(index, item, buttons, selected), 850);
+      },
+    });
   }
 
   function changePendingAnswer() {
@@ -1090,8 +1233,9 @@
     $(`.kqm-answer[data-answer="${state.pendingAnswer}"]`)?.classList.remove("is-selected");
     clearPendingAnswer();
     state.locked = false;
-    game.dataset.phase = "answering";
-    setHostDialogue("changeAnswer", { mood: questionTier() === 2 ? "neutral" : "hard", hostState: "waiting" });
+    game.dataset.phase = isFinalQuestion() ? "finalAnswering" : "answering";
+    if (isFinalQuestion()) setMood("hard", "Prends tout le temps nécessaire. Cette réponse vaut 1 000 Kafpoints.", "finalQuestion");
+    else setHostDialogue("changeAnswer", { mood: questionTier() === 2 ? "neutral" : "hard", hostState: "waiting" });
   }
 
   function useFifty() {

@@ -236,7 +236,56 @@
 .kqm-final-intro h2 { margin: 3px 0; color: #fff; font-size: clamp(2.3rem, 7vw, 6rem); line-height: .92; text-transform: uppercase; text-shadow: 0 0 30px rgba(245, 200, 91, .18); }
 .kqm-final-intro p { margin: 0; color: rgba(242, 244, 252, .66); font-size: .7rem; }
 .kqm-final-intro strong { color: #fff0af; font-size: clamp(1.25rem, 3.4vw, 2.8rem); letter-spacing: .08em; text-shadow: 0 0 30px rgba(245, 200, 91, .3); }
+.kqm-final-intro h2 span { color: #fff1ae; }
+.kqm-final-intro em { margin-top: 8px; color: rgba(255,255,255,.48); font-size: .52rem; font-style: normal; font-weight: 900; letter-spacing: .2em; animation: kqm-final-breath 2.2s ease-in-out infinite; }
 .kqm-final-intro.is-leaving { opacity: 0; transform: scale(1.025); transition: opacity .42s ease, transform .42s ease; }
+
+.kqm-game[data-final="true"][data-screen="question"] .kqm-question-meta { border-color: rgba(245,200,91,.42); background: linear-gradient(90deg,rgba(91,59,9,.7),rgba(4,8,28,.8)); }
+.kqm-game[data-final="true"][data-screen="question"] .kqm-question-frame { filter: drop-shadow(0 0 20px rgba(245,200,91,.13)); }
+.kqm-game[data-final="true"] .kqm-ladder li:not(.is-current) { display: none; }
+.kqm-game[data-final="true"] .kqm-ladder li.is-current { min-height: 58px; border-color: #f5c85b; background: linear-gradient(90deg,rgba(245,200,91,.34),rgba(78,47,4,.62)); box-shadow: 0 0 28px rgba(245,200,91,.2); }
+.kqm-game[data-final="true"][data-phase="finalQuestionIntro"] .kqm-question { opacity: .08; filter: blur(5px); transform: scale(.985); }
+.kqm-game[data-final="true"][data-phase="finalAnswering"] .kqm-question-frame { animation: kqm-final-question-reveal .9s var(--kqm-ease) both; }
+.kqm-game[data-final="true"] .kqm-answers.is-final-entering .kqm-answer { animation: kqm-final-answer-reveal .72s var(--kqm-ease) var(--answer-delay,0ms) both; }
+.kqm-game[data-final="true"][data-phase="finalSuspense"] .kqm-answer:not(.is-selected),
+.kqm-game[data-final="true"][data-phase="finalSilence"] .kqm-answer:not(.is-selected) { opacity: .13; filter: saturate(.2) brightness(.55); }
+.kqm-game[data-final="true"][data-phase="finalSuspense"] .kqm-answer.is-selected { z-index: 2; animation: kqm-final-selected-pulse 2.4s ease-in-out infinite; }
+.kqm-game[data-final="true"][data-phase="finalSilence"] .kqm-answer.is-selected { transform: scale(1.018); border-color: #fff1ae; background: #6f4f0d; box-shadow: 0 0 42px rgba(245,200,91,.35); }
+.kqm-game[data-final="true"][data-phase="finalSuspense"] .kqm-controls,
+.kqm-game[data-final="true"][data-phase="finalSilence"] .kqm-controls { opacity: .18; transform: translateY(10px); pointer-events: none; }
+.kqm-answer-confirmation.is-final { background: radial-gradient(ellipse at 50% 48%,rgba(143,94,10,.42),rgba(1,2,10,.985) 66%); }
+.kqm-answer-confirmation.is-final > div { border-color: #ffe496; background: linear-gradient(145deg,#6d450b,#2b1803 54%,#090702); box-shadow: 0 0 0 6px rgba(255,220,115,.09),0 0 90px rgba(255,185,40,.35),inset 0 0 70px rgba(255,220,115,.1); }
+.kqm-answer-confirmation.is-final > div > small { color: #ffe59b; }
+.kqm-answer-confirmation.is-final h2 { max-width: 18ch; }
+
+.kqm-final-result { position: absolute; z-index: 26; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse at center,rgba(74,44,3,.54),rgba(2,3,12,.97) 64%); }
+.kqm-final-result[hidden] { display: none; }
+.kqm-final-result-rays { position: absolute; width: min(110vmax,1500px); aspect-ratio: 1; opacity: .34; background: repeating-conic-gradient(from 0deg,rgba(255,224,132,.3) 0 2deg,transparent 2deg 12deg); animation: kqm-final-rays 28s linear infinite; mask-image: radial-gradient(circle,#000 0 28%,transparent 67%); }
+.kqm-final-result-card { position: relative; z-index: 2; display: grid; width: min(88%,850px); justify-items: center; gap: 13px; padding: clamp(28px,6vw,78px); border: 1px solid rgba(255,226,143,.62); background: rgba(20,12,2,.66); text-align: center; box-shadow: 0 0 100px rgba(245,183,47,.24),inset 0 0 60px rgba(255,221,120,.08); clip-path: polygon(24px 0,calc(100% - 24px) 0,100% 24px,100% calc(100% - 24px),calc(100% - 24px) 100%,24px 100%,0 calc(100% - 24px),0 24px); animation: kqm-final-result-in .9s var(--kqm-ease) both; }
+.kqm-final-result-card small { color: #ffe69d; font-size: clamp(.58rem,1vw,.82rem); font-weight: 950; letter-spacing: .24em; }
+.kqm-final-result-card h2 { margin: 0; color: #fff7d7; font-size: clamp(2.6rem,8vw,7.2rem); line-height: .85; text-shadow: 0 0 46px rgba(255,215,95,.48); }
+.kqm-final-result-card strong { color: #f5c85b; font-size: clamp(1.15rem,3vw,2.5rem); letter-spacing: .11em; }
+.kqm-final-result-card p { margin: 0; color: rgba(255,255,255,.7); font-size: clamp(.66rem,1.1vw,.95rem); }
+.kqm-final-result[data-outcome="victory"]::before,.kqm-final-result[data-outcome="victory"]::after { position: absolute; inset: -20%; content: ""; opacity: .7; background-image: radial-gradient(circle,#ffe391 0 2px,transparent 3px),radial-gradient(circle,#6db3ff 0 2px,transparent 3px),radial-gradient(circle,#fff 0 1px,transparent 2px); background-position: 9% 17%,37% 5%,68% 14%; background-size: 91px 103px,127px 119px,73px 89px; animation: kqm-final-confetti 5s linear infinite; }
+.kqm-final-result[data-outcome="victory"]::after { opacity: .42; animation-duration: 7.2s; animation-direction: reverse; }
+.kqm-final-result[data-outcome="defeat"] { background: radial-gradient(ellipse at center,rgba(74,8,10,.48),rgba(1,2,8,.98) 66%); }
+.kqm-final-result[data-outcome="defeat"] .kqm-final-result-card { border-color: rgba(255,105,105,.45); background: rgba(31,5,8,.7); box-shadow: 0 0 85px rgba(185,25,34,.18); }
+.kqm-final-result[data-outcome="defeat"] .kqm-final-result-card :is(small,strong) { color: #ff9b9b; }
+.kqm-final-result[data-outcome="defeat"] .kqm-final-result-card h2 { color: #fff; text-shadow: 0 0 36px rgba(255,75,75,.24); }
+
+.kqm-final-achievement { display: grid; grid-template-columns: 42px auto; gap: 1px 10px; align-items: center; margin: 2px 0 8px; padding: 8px 14px; border: 1px solid rgba(245,200,91,.48); background: rgba(79,49,5,.42); }
+.kqm-final-achievement[hidden] { display: none; }
+.kqm-final-achievement > span { grid-row: 1 / 3; display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid #f5c85b; border-radius: 50%; color: #f5c85b; font-size: 1.2rem; font-weight: 1000; }
+.kqm-final-achievement strong { color: #fff0af; font-size: .66rem; letter-spacing: .12em; }
+.kqm-final-achievement small { color: rgba(255,255,255,.52); font-size: .48rem; letter-spacing: .08em; }
+
+@keyframes kqm-final-breath { 50% { opacity: .34; } }
+@keyframes kqm-final-question-reveal { from { opacity: 0; filter: blur(7px); transform: translateY(-12px) scale(.98); } }
+@keyframes kqm-final-answer-reveal { from { opacity: 0; filter: blur(5px); transform: translateY(18px) scale(.97); } }
+@keyframes kqm-final-selected-pulse { 50% { border-color: #fff1ae; box-shadow: 0 0 38px rgba(245,200,91,.34); transform: scale(1.015); } }
+@keyframes kqm-final-rays { to { transform: rotate(360deg); } }
+@keyframes kqm-final-result-in { from { opacity: 0; filter: blur(8px); transform: scale(.88); } }
+@keyframes kqm-final-confetti { to { transform: translateY(22%); } }
 
 .kqm-finish { display: grid; justify-items: center; }
 .kqm-finish-emblem { width: clamp(110px, 17vw, 190px); aspect-ratio: 1; margin-bottom: 15px; }
@@ -799,6 +848,15 @@ html.app-ios .kqm-game {
   html.app-ios .kqm-game.is-immersive .kqm-answer-confirmation { padding-right: max(120px, env(safe-area-inset-right)); padding-left: max(120px, env(safe-area-inset-left)); }
 }
 
+@media (max-width: 720px) {
+  .kqm-final-intro > div { width: min(90vw,520px); gap: 10px; }
+  .kqm-final-intro img { width: min(32vmin,132px); }
+  .kqm-final-intro h2 { font-size: clamp(2rem,10vw,3.5rem); }
+  .kqm-final-result-card { width: 92%; gap: 10px; padding: 32px 16px; }
+  .kqm-final-result-card h2 { font-size: clamp(2.15rem,12vw,4.5rem); }
+  .kqm-final-achievement { margin-bottom: 5px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kqm-beam,
   .kqm-menu-emblem::before,
@@ -814,7 +872,13 @@ html.app-ios .kqm-game {
   .kqm-game[data-result="victory"] .kqm-finish::after,
   .kqm-final-intro::before,
   .kqm-final-intro::after,
-  .kqm-final-intro > div { animation: none !important; }
+  .kqm-final-intro > div,
+  .kqm-final-intro em,
+  .kqm-final-result-rays,
+  .kqm-final-result::before,
+  .kqm-final-result::after,
+  .kqm-final-result-card,
+  .kqm-game[data-final="true"] .kqm-answer { animation: none !important; }
   .kqm-studio-backdrop,
   .kqm-answer,
   .kqm-presenter img { transition-duration: .01ms !important; }
