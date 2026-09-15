@@ -138,7 +138,7 @@ async function hashPassword(password, salt = crypto.getRandomValues(new Uint8Arr
   return `${bytesToBase64Url(salt)}.${bytesToBase64Url(bits)}`;
 }
 
-async function verifyPassword(password, storedHash) {
+export async function verifyPassword(password, storedHash) {
   try {
     const [saltValue, expected] = String(storedHash).split(".");
     if (!saltValue || !expected) {

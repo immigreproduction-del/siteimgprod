@@ -19,7 +19,7 @@ for (const id of ids) elements.set(id, node());
 const operationForm = elements.get("appAdminOperationForm");
 operationForm.elements = { startsAt: node({ value: "" }), endsAt: node({ value: "" }), type: node({ value: "kafmillion_bonus" }), value: node({ value: "3" }), title: node({ value: "" }) };
 elements.get("appAdminKafpointsForm").elements = { member: node({ value: "" }), points: node({ value: "" }), reason: node({ value: "" }) };
-elements.get("appAdminEnrollForm").elements = { username: node({ value: "" }), password: node({ value: "" }) };
+elements.get("appAdminEnrollForm").elements = { password: node({ value: "" }) };
 elements.get("appAdminAnnouncementForm").elements = { title: node({ value: "" }), message: node({ value: "" }), audience: node({ value: "all" }), url: node({ value: "/social-app/" }), sendPush: node({ checked: false }) };
 elements.get("appAdminAnnouncementForm").reportValidity = () => true;
 
@@ -41,7 +41,7 @@ const context = {
       if (!resolveFirstStatus) return await new Promise((resolve) => { resolveFirstStatus = resolve; });
       if (options.method === "POST") {
         enrollmentCalls += 1;
-        assert.deepEqual(JSON.parse(options.body), { username: "admin", password: "admin-secret" });
+        assert.deepEqual(JSON.parse(options.body), { password: "luigi-secret" });
         authorized = true;
       }
       return { ok: true, json: async () => ({ eligible: true, authorized }) };
@@ -90,8 +90,7 @@ const context = {
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(elements.get("appAdminSetup").hidden, false);
   const enrollment = elements.get("appAdminEnrollForm");
-  enrollment.elements.username.value = "admin";
-  enrollment.elements.password.value = "admin-secret";
+  enrollment.elements.password.value = "luigi-secret";
   await enrollment.handlers.get("submit")({ preventDefault() {} });
   assert.equal(enrollmentCalls, 1);
   assert.equal(enrollment.elements.password.value, "", "the password must be cleared after association");

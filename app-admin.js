@@ -194,17 +194,16 @@
       const response = await fetch("/api/admin-session", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ username: enrollmentForm.elements.username.value.trim(), password: enrollmentForm.elements.password.value }),
+        body: JSON.stringify({ password: enrollmentForm.elements.password.value }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.authorized) throw new Error(data.error || "Association impossible.");
-      enrollmentForm.elements.password.value = "";
-      enrollmentForm.elements.username.value = "";
       $("#appAdminSetup").hidden = true;
       await checkAccess();
     } catch (error) {
       setStatus(error.message || "Association impossible.", true);
     } finally {
+      enrollmentForm.elements.password.value = "";
       submit.disabled = false;
     }
   });

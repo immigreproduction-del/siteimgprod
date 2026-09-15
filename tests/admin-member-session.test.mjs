@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import { adminRequestIdentity } from "../functions/api/_security.js";
 import { onRequestGet, onRequestPost } from "../functions/api/admin-session.js";
 import { onRequestPost as adminControlPost } from "../functions/api/admin-control.js";
@@ -8,7 +9,7 @@ import { onRequestPost as passportCalibrationPost } from "../functions/api/passp
 import { onRequestDelete as scoreboardDelete } from "../functions/api/scoreboard.js";
 
 function fakeDb() {
-  const state = { user: { id: "luigi-permanent-id", username: "Luigi" }, ownerId: "", tableReady: false, draftPayload: "", draftUpdatedAt: "" };
+  const state = { user: { id: "luigi-permanent-id", username: "Luigi" }, ownerId: "", tableReady: false, draftPayload: "", draftUpdatedAt: "", passwordHash: "", rateCount: 1 };
   return {
     state,
     prepare(sql) {
@@ -21,11 +22,14 @@ function fakeDb() {
             if (!state.tableReady) throw new Error("no such table: community_admin_owner");
             return state.ownerId ? { user_id: state.ownerId } : null;
           }
+          if (/SELECT password_hash FROM community_users WHERE id/i.test(sql)) {
+            return values[0] === "luigi-permanent-id" ? { password_hash: state.passwordHash } : null;
+          }
           if (/FROM community_admin_announcement_drafts/i.test(sql)) {
             return state.draftPayload ? { payload_json: state.draftPayload, updated_at: state.draftUpdatedAt } : null;
           }
           if (/SELECT COUNT\(\*\) AS count FROM community_users/i.test(sql)) return { count: 2 };
-          if (/SELECT count FROM security_rate_limits/i.test(sql)) return { count: 1 };
+          if (/SELECT count FROM security_rate_limits/i.test(sql)) return { count: state.rateCount };
           return null;
         },
         async run() {
@@ -57,21 +61,31 @@ function request(method = "GET", body = null, cookie = true) {
 }
 
 const db = fakeDb();
+const salt = new Uint8Array(16).fill(7);
+const material = await webcrypto.subtle.importKey("raw", new TextEncoder().encode("luigi-secret"), "PBKDF2", false, ["deriveBits"]);
+const bits = await webcrypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, material, 256);
+db.state.passwordHash = `${Buffer.from(salt).toString("base64url")}.${Buffer.from(bits).toString("base64url")}`;
 const env = { ADMIN_PASSWORD: "admin-secret", IMMIGRE_DB: db, PRODUCTS_KV: { async get() { return null; }, async put() {} } };
 let status = await onRequestGet({ request: request(), env });
 assert.deepEqual(await status.json(), { eligible: true, enrolled: false, authorized: false });
 
-let enrollment = await onRequestPost({ request: request("POST", { username: "admin", password: "wrong" }), env });
+let enrollment = await onRequestPost({ request: request("POST", { password: "wrong" }), env });
 assert.equal(enrollment.status, 401);
 assert.equal(db.state.ownerId, "");
+db.state.rateCount = 6;
+enrollment = await onRequestPost({ request: request("POST", { password: "luigi-secret" }), env });
+assert.equal(enrollment.status, 429);
+assert.match((await enrollment.json()).error, /Réessaie dans/);
+assert.ok(Number(enrollment.headers.get("Retry-After")) > 0);
+db.state.rateCount = 1;
 
 db.state.user = { id: "other-member", username: "autre" };
-enrollment = await onRequestPost({ request: request("POST", { username: "admin", password: "admin-secret" }), env });
+enrollment = await onRequestPost({ request: request("POST", { password: "luigi-secret" }), env });
 assert.equal(enrollment.status, 403);
 assert.equal(db.state.ownerId, "");
 
 db.state.user = { id: "luigi-permanent-id", username: "Luigi" };
-enrollment = await onRequestPost({ request: request("POST", { username: "admin", password: "admin-secret" }), env });
+enrollment = await onRequestPost({ request: request("POST", { password: "luigi-secret" }), env });
 assert.equal(enrollment.status, 200);
 assert.equal(db.state.ownerId, "luigi-permanent-id");
 
