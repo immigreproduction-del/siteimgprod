@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v159";
+const CACHE_NAME = "immigre-social-shell-v160";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -231,6 +231,10 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || ["audio", "video"].includes(request.destination)) return;
+  if (url.pathname === "/social-app/admin" || url.pathname === "/social-app/admin/") {
+    event.respondWith(networkFetch(request, { cache: "no-store" }).catch(() => Response.error()));
+    return;
+  }
 
   if (request.mode === "navigate" || APP_SHELL_PATHS.has(url.pathname)) {
     event.respondWith(cachedShell(request, event, url));

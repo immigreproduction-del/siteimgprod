@@ -473,7 +473,7 @@
         <section class="app-view" id="appAdminView" data-app-screen="admin" aria-labelledby="appAdminTitle">
           <header class="app-admin-heading"><div><p class="app-kicker">Privé · Luigi</p><h1 id="appAdminTitle">Centre de contrôle</h1><small>Pilote la Kommu depuis ton téléphone.</small></div><button type="button" data-app-view="settings" aria-label="Retour aux réglages">×</button></header>
           <div class="app-admin-status" id="appAdminStatus" role="status">Vérification de l’accès…</div>
-          <div class="app-admin-setup" id="appAdminSetup" hidden><strong>Associer le compte Luigi</strong><p>Utilise une dernière fois les identifiants admin pour lier ton compte membre. Ensuite, ta session Luigi suffira.</p><a href="/social-app/admin" class="app-button">Associer mon compte</a></div>
+          <div class="app-admin-setup" id="appAdminSetup" hidden><strong>Associer le compte Luigi</strong><p>Utilise une dernière fois les identifiants admin pour lier ton compte membre. Ensuite, ta session Luigi suffira.</p><a href="/social-app/admin?v=2" class="app-button">Associer mon compte</a></div>
           <div id="appAdminContent" hidden>
             <nav class="app-admin-tabs" aria-label="Sections du centre de contrôle">
               <button type="button" data-app-admin-tab="overview" class="is-active">Vue d’ensemble</button><button type="button" data-app-admin-tab="health">Santé</button><button type="button" data-app-admin-tab="operations">Opérations</button><button type="button" data-app-admin-tab="members">Membres</button><button type="button" data-app-admin-tab="notifications">Annonces</button>
@@ -492,7 +492,7 @@
             <section class="app-admin-panel" data-app-admin-panel="notifications" hidden>
               <form class="app-admin-card app-admin-form" id="appAdminAnnouncementForm"><h2>Créer une annonce</h2><label>Titre<input name="title" maxlength="80" required /></label><label>Message<textarea name="message" maxlength="360" minlength="8" rows="4" required></textarea></label><label>Audience<select name="audience"><option value="all">Toute la Kommu</option><option value="members">Membres connectés</option><option value="guests">Visiteurs</option></select></label><label>Destination<select name="url"><option value="/social-app/">Accueil</option><option value="/social-app/?view=feed">Social</option><option value="/social-app/?view=games">Jeux</option><option value="/social-app/?view=music">Musique</option></select></label><label class="app-admin-check"><input name="sendPush" type="checkbox" /> Envoyer aussi une notification push aux membres</label><button class="app-button" type="submit">Programmer l’annonce</button></form>
             </section>
-            <a class="app-admin-full-link" href="/social-app/admin">Ouvrir tous les outils du panel ›</a>
+            <a class="app-admin-full-link" href="/social-app/admin?v=2">Ouvrir tous les outils du panel ›</a>
           </div>
         </section>
 
@@ -875,7 +875,7 @@
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/community-recap.js?v=2" defer></script>
     <script src="/social-v2.js?v=25" defer></script>
-    <script src="/social-app.js?v=93" defer></script>
+    <script src="/social-app.js?v=94" defer></script>
     <script src="/app-admin.js?v=1" defer></script>
     <script src="/music-library.js?v=2" defer></script>
     <script src="/klip-library.js?v=1" defer></script>
