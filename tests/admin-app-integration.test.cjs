@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { pathToFileURL } = require("node:url");
 
 const root = path.resolve(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
@@ -55,7 +56,20 @@ async function checkGate({ appMode, username, authorized = false, responseOk = t
   const site = await checkGate({ appMode: false, username: "Luigi" });
   assert.equal(site.requests, 0);
 
-  assert.match(read("_redirects"), /^\/social-app\/admin \/index\.html 200$/m);
+  assert.doesNotMatch(read("_redirects"), /^\/social-app\/admin /m);
+  const { onRequestGet } = await import(pathToFileURL(path.join(root, "functions/social-app/admin.js")));
+  let assetPath = "";
+  const response = await onRequestGet({
+    request: new Request("https://immigreprod.pages.dev/social-app/admin"),
+    env: { ASSETS: { fetch: async (request) => {
+      assetPath = new URL(request.url).pathname;
+      return new Response(read("index.html"), { headers: { "Content-Type": "text/html" } });
+    } } },
+  });
+  assert.equal(assetPath, "/", "The Function should fetch the canonical homepage asset");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Location"), null, "The admin route must keep its URL");
+  assert.match(await response.text(), /id="adminPanel"/);
   assert.match(read("social-app.js"), /setView\("admin"\)/);
   assert.match(read("social-app/index.html"), /id="appAdminView" data-app-screen="admin"/);
   assert.equal(JSON.parse(read("social-app.webmanifest")).scope, "/social-app/");
