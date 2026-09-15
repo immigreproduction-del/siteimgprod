@@ -1007,9 +1007,7 @@ body[data-home-period="night"] .hub-preview-hero { --home-glow: rgba(155,108,255
 .app-new-badge::after { position: absolute; inset: 0; content: ""; background: linear-gradient(105deg,transparent 30%,rgba(255,255,255,.45),transparent 70%); transform: translateX(-130%); animation: app-new-badge-shine 2.8s ease-in-out infinite; }
 .app-new-badge.is-leaving { animation: app-new-badge-leave 180ms ease forwards; }
 
-body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button)::after { position: absolute; right: calc(50% - 3px); bottom: 1px; width: 6px; height: 6px; content: ""; border-radius: 50%; background: currentColor; opacity: 0; transform: scale(.25); transition: opacity 160ms ease,transform 180ms cubic-bezier(.2,.8,.2,1); }
 body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button) > span { display: inline-block; transform-origin: 50% 70%; transition: transform 200ms cubic-bezier(.2,.8,.2,1),filter 180ms ease; }
-body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button).is-active::after { opacity: .8; transform: scale(1); }
 body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button).is-active > span { transform: translateY(-2px) scale(1.09) rotate(-3deg); filter: drop-shadow(0 4px 8px rgba(255,106,61,.3)); }
 
 body.app-v2-identity .app-view.is-active :is(.hub-preview-program,.hub-preview-games,.hub-track-card,.hub-community-playlist-card,.app-post):nth-child(-n+5) { animation: app-v2-card-arrive 220ms cubic-bezier(.2,.78,.25,1) both; }

@@ -2877,7 +2877,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=103", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=104", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2905,7 +2905,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=103", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=104", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -3059,6 +3059,7 @@
       if (close) return closeSheets();
       const mediaClose = event.target.closest("[data-app-media-close]");
       if (mediaClose) return closeMediaLightbox();
+      if (!$("#appMediaLightbox")?.hidden && (event.target === $(".app-media-lightbox-content") || event.target === $("#appMediaLightboxBody"))) return closeMediaLightbox();
       const videoStart = event.target.closest("[data-app-video-start]");
       if (videoStart) {
         const video = videoStart.closest(".app-post-video")?.querySelector("video");

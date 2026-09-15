@@ -2568,10 +2568,11 @@ html.app-android .app-intro-welcome-card {
   overflow: hidden;
 }
 
-.app-media-lightbox-content > .app-icon-button {
-  position: absolute;
-  top: 0;
-  right: 0;
+.app-media-lightbox-close {
+  position: fixed;
+  z-index: 3;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
   border-color: var(--app-line);
   background: var(--app-surface-2);
   color: var(--app-text);
@@ -3828,6 +3829,20 @@ html.app-ios .social-app {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+html.app-android-apk .social-app {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.app-android-apk input,
+html.app-android-apk textarea,
+html.app-android-apk select,
+html.app-android-apk [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 html.app-ios input,

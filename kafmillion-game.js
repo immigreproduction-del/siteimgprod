@@ -120,6 +120,7 @@
     lastHostDialogue: Object.create(null),
     lifecycleSuspended: false,
     lifecycleAudio: null,
+    lifecycleAudioRetry: null,
     playerName: "Candidat",
     finalAudioPreloads: [],
   };
@@ -361,6 +362,7 @@
   function stopAllAudio() {
     state.lifecycleSuspended = false;
     state.lifecycleAudio = null;
+    state.lifecycleAudioRetry = null;
     stopCue();
     stopBackground(true);
     stopIntroTheme();
@@ -455,11 +457,12 @@
     const introVideo = $("#kqmIntroVideo");
     state.lifecycleSuspended = true;
     state.lifecycleAudio = {
-      cue: !cuePlayer.paused && !cuePlayer.ended,
-      background: !backgroundPlayer.paused && !backgroundPlayer.ended,
-      introTheme: !introThemePlayer.paused && !introThemePlayer.ended,
-      introVideo: Boolean(introVideo && !introVideo.paused && !introVideo.ended),
+      cue: (!cuePlayer.paused && !cuePlayer.ended) || Boolean(state.lifecycleAudioRetry?.cue),
+      background: (!backgroundPlayer.paused && !backgroundPlayer.ended) || Boolean(state.lifecycleAudioRetry?.background),
+      introTheme: (!introThemePlayer.paused && !introThemePlayer.ended) || Boolean(state.lifecycleAudioRetry?.introTheme),
+      introVideo: Boolean(introVideo && !introVideo.paused && !introVideo.ended) || Boolean(state.lifecycleAudioRetry?.introVideo),
     };
+    state.lifecycleAudioRetry = null;
     cuePlayer.pause();
     backgroundPlayer.pause();
     introThemePlayer.pause();
@@ -468,16 +471,26 @@
   }
 
   function resumeFromLifecycleGesture() {
-    if (!state.lifecycleSuspended || document.visibilityState !== "visible") return;
-    const snapshot = state.lifecycleAudio || {};
-    state.lifecycleSuspended = false;
-    state.lifecycleAudio = null;
-    resumeLifecycleTimers();
+    if (document.visibilityState !== "visible" || (!state.lifecycleSuspended && !state.lifecycleAudioRetry)) return;
+    const snapshot = state.lifecycleSuspended ? state.lifecycleAudio || {} : state.lifecycleAudioRetry || {};
+    if (state.lifecycleSuspended) {
+      state.lifecycleSuspended = false;
+      state.lifecycleAudio = null;
+      resumeLifecycleTimers();
+    }
+    state.lifecycleAudioRetry = null;
     if (!state.experienceOpen) return;
-    if (snapshot.cue) cuePlayer.play().catch(() => cuePlayer.onerror?.());
-    if (snapshot.background) backgroundPlayer.play().catch(() => {});
-    if (snapshot.introTheme) introThemePlayer.play().catch(() => {});
-    if (snapshot.introVideo) $("#kqmIntroVideo")?.play().catch(() => {});
+    const resumeAudio = (key, player) => {
+      if (!snapshot[key] || !player) return;
+      player.play().catch((error) => {
+        if (key === "cue" && error?.name !== "NotAllowedError") return cuePlayer.onerror?.();
+        if (state.experienceOpen) state.lifecycleAudioRetry = { ...state.lifecycleAudioRetry, [key]: true };
+      });
+    };
+    resumeAudio("cue", cuePlayer);
+    resumeAudio("background", backgroundPlayer);
+    resumeAudio("introTheme", introThemePlayer);
+    resumeAudio("introVideo", $("#kqmIntroVideo"));
   }
 
   function applyAccess(user) {
@@ -1821,7 +1834,7 @@
   window.addEventListener("focus", refreshRewardStatusForCurrentDay);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") suspendForLifecycle();
-    else refreshRewardStatusForCurrentDay();
+    else { resumeFromLifecycleGesture(); refreshRewardStatusForCurrentDay(); }
   });
   window.addEventListener("pagehide", suspendForLifecycle);
   document.addEventListener("freeze", suspendForLifecycle);
@@ -1829,7 +1842,7 @@
   document.addEventListener("keydown", resumeFromLifecycleGesture, true);
   window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => {
     if (!isActive) suspendForLifecycle();
-    else refreshRewardStatusForCurrentDay();
+    else { resumeFromLifecycleGesture(); refreshRewardStatusForCurrentDay(); }
   });
   applyAccess(null);
   setupAnnouncement();

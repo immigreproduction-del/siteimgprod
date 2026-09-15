@@ -2123,8 +2123,8 @@
   }
 
   function bindSwipe() {
-    const fullPlayer = $("#hubFullPlayer"); const screen = $("#hubPlayerScreen"); const art = $("#hubPlayerArt");
-    let startX = 0; let startY = 0; let currentX = 0; let currentY = 0; let tracking = false; let trackingArea = ""; let dragFrame = 0;
+    const screen = $("#hubPlayerScreen"); const art = $("#hubPlayerArt");
+    let startX = 0; let startY = 0; let currentX = 0; let currentY = 0; let tracking = false; let trackingArea = ""; let dragFrame = 0; let pointerId = null; let suppressGestureClick = false;
     const paintDrag = () => {
       dragFrame = 0;
       if (!tracking || !isAppPlayer) return;
@@ -2139,30 +2139,45 @@
     };
     const reset = () => {
       tracking = false;
+      pointerId = null;
       cancelAnimationFrame(dragFrame);
       dragFrame = 0;
       screen.classList.remove("is-dragging");
       screen.style.removeProperty("--hub-player-drag");
       art.style.removeProperty("--hub-art-drag");
     };
-    fullPlayer.addEventListener("pointerdown", (event) => {
-      if (event.target.closest("button,input")) return;
+    screen.addEventListener("pointerdown", (event) => {
+      if (screen.hidden || tracking || !isAppPlayer) return;
+      pointerId = event.pointerId;
       startX = currentX = event.clientX; startY = currentY = event.clientY; trackingArea = art.contains(event.target) ? "art" : "player"; tracking = true;
-      try { fullPlayer.setPointerCapture(event.pointerId); } catch {}
     });
-    fullPlayer.addEventListener("pointermove", (event) => {
-      if (!tracking || !isAppPlayer) return;
+    window.addEventListener("pointermove", (event) => {
+      if (!tracking || event.pointerId !== pointerId || !isAppPlayer) return;
       currentX = event.clientX; currentY = event.clientY;
       if (!dragFrame) dragFrame = requestAnimationFrame(paintDrag);
     });
-    fullPlayer.addEventListener("pointerup", (event) => {
-      if (!tracking) return;
+    window.addEventListener("pointerup", (event) => {
+      if (!tracking || event.pointerId !== pointerId) return;
       const dx = event.clientX - startX; const dy = event.clientY - startY;
       reset();
-      if (dy > 95 && Math.abs(dy) > Math.abs(dx)) return closePlayer();
-      if (trackingArea === "art" && Math.abs(dx) > 78 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? playNext() : playPrevious();
+      if (dy > 95 && Math.abs(dy) > Math.abs(dx)) {
+        suppressGestureClick = true;
+        setTimeout(() => { suppressGestureClick = false; }, 0);
+        return closePlayer();
+      }
+      if (trackingArea === "art" && Math.abs(dx) > 78 && Math.abs(dx) > Math.abs(dy)) {
+        suppressGestureClick = true;
+        setTimeout(() => { suppressGestureClick = false; }, 0);
+        return dx < 0 ? playNext() : playPrevious();
+      }
     });
-    fullPlayer.addEventListener("pointercancel", reset);
+    window.addEventListener("pointercancel", (event) => { if (event.pointerId === pointerId) reset(); });
+    screen.addEventListener("click", (event) => {
+      if (!suppressGestureClick) return;
+      event.preventDefault();
+      event.stopPropagation();
+      suppressGestureClick = false;
+    }, true);
   }
 
   function showContentUpdate(config) {
