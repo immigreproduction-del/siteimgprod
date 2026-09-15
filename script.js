@@ -1261,7 +1261,9 @@ function setPage(pageName) {
     window.setTimeout(refreshGameStartOverlay, 120);
   }
 
-  const route = nextPage === "home"
+  const route = nextPage === "admin" && document.documentElement.classList.contains("app-admin-mode")
+    ? "/social-app/admin"
+    : nextPage === "home"
     ? "/"
     : nextPage === "playlist" && activePlaylistId
       ? `/playlist/${encodeURIComponent(activePlaylistId)}`
