@@ -3,7 +3,7 @@
   if (!view) return;
   const $ = (selector) => view.querySelector(selector);
   const $$ = (selector) => [...view.querySelectorAll(selector)];
-  const state = { dashboard: null, health: null, tab: "overview", epoch: 0 };
+  const state = { dashboard: null, health: null, tab: "overview", epoch: 0, draftLoaded: false, previewSignature: "" };
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -86,6 +86,34 @@
     renderHealth();
   }
 
+  const announcementForm = $("#appAdminAnnouncementForm");
+  function announcementPayload() {
+    const fields = announcementForm.elements;
+    return { title: fields.title.value.trim(), message: fields.message.value.trim(),
+      audience: fields.audience.value, url: fields.url.value, sendPush: fields.sendPush.checked };
+  }
+
+  function clearPreview() {
+    state.previewSignature = "";
+    $("#appAdminAnnouncementPreview").hidden = true;
+    $("#appAdminAnnouncementPublish").disabled = true;
+  }
+
+  async function loadDraft(epoch) {
+    const data = await adminApi({ action: "load-announcement-draft" });
+    if (epoch !== state.epoch) return;
+    if (data.draft) {
+      const fields = announcementForm.elements;
+      fields.title.value = data.draft.title || "";
+      fields.message.value = data.draft.message || "";
+      fields.audience.value = data.draft.audience || "all";
+      fields.url.value = data.draft.url || "/social-app/";
+      fields.sendPush.checked = data.draft.sendPush === true;
+      clearPreview();
+    }
+    state.draftLoaded = true;
+  }
+
   async function checkAccess() {
     const epoch = ++state.epoch;
     $("#appAdminContent").hidden = true;
@@ -98,7 +126,7 @@
       $("#appAdminSetup").hidden = !access.eligible || access.authorized;
       if (!access.eligible) return setStatus("Konnecte-toi au compte Luigi pour ouvrir ce centre.", true);
       if (!access.authorized) return setStatus("Association initiale requise.");
-      await Promise.all([loadDashboard("", epoch), loadHealth(epoch)]);
+      await Promise.all([loadDashboard("", epoch), loadHealth(epoch), state.draftLoaded ? Promise.resolve() : loadDraft(epoch)]);
       if (epoch !== state.epoch) return;
       $("#appAdminContent").hidden = false;
       setStatus("Connexion sécurisée au compte Luigi.");
@@ -157,6 +185,30 @@
     value.value = multiplier ? "2" : "3";
   });
 
+  const enrollmentForm = $("#appAdminEnrollForm");
+  enrollmentForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = enrollmentForm.querySelector("[type=submit]");
+    submit.disabled = true;
+    try {
+      const response = await fetch("/api/admin-session", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ username: enrollmentForm.elements.username.value.trim(), password: enrollmentForm.elements.password.value }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.authorized) throw new Error(data.error || "Association impossible.");
+      enrollmentForm.elements.password.value = "";
+      enrollmentForm.elements.username.value = "";
+      $("#appAdminSetup").hidden = true;
+      await checkAccess();
+    } catch (error) {
+      setStatus(error.message || "Association impossible.", true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
   view.addEventListener("click", async (event) => {
     const tab = event.target.closest("[data-app-admin-tab]");
     if (tab) return showTab(tab.dataset.appAdminTab);
@@ -206,15 +258,56 @@
     if (ok) { fields.points.value = ""; fields.reason.value = ""; }
   });
 
-  const announcementForm = $("#appAdminAnnouncementForm");
+  announcementForm.addEventListener("input", clearPreview);
+  announcementForm.addEventListener("change", clearPreview);
+
+  $("#appAdminDraftSave").addEventListener("click", async () => {
+    const button = $("#appAdminDraftSave");
+    button.disabled = true;
+    try {
+      await adminApi({ action: "save-announcement-draft", ...announcementPayload() });
+      setStatus("Brouillon enregistré pour Luigi.");
+    } catch (error) { setStatus(error.message || "Brouillon indisponible.", true); }
+    finally { button.disabled = false; }
+  });
+
+  $("#appAdminAnnouncementPreviewButton").addEventListener("click", async () => {
+    if (!announcementForm.reportValidity()) return;
+    const button = $("#appAdminAnnouncementPreviewButton");
+    button.disabled = true;
+    const payload = announcementPayload();
+    try {
+      const data = await adminApi({ action: "preview-announcement", ...payload });
+      if (JSON.stringify(announcementPayload()) !== JSON.stringify(payload)) return;
+      const announcement = data.announcement;
+      const audience = { all: "Toute la Kommu", members: "Membres connectés", guests: "Visiteurs" }[announcement.audience] || "Toute la Kommu";
+      const reach = data.audienceCountKnown
+        ? `${Number(data.registeredMembers || 0)} membre(s) enregistré(s) dans l’audience.`
+        : `Audience ${audience.toLowerCase()} : nombre total non mesurable avant affichage.`;
+      const push = data.sendPush
+        ? `Push : jusqu’à ${Number(data.pushCandidates || 0)} compte(s) ciblé(s) ; les appareils notifiés seront connus après l’envoi.`
+        : "Push désactivé.";
+      $("#appAdminAnnouncementPreview").innerHTML = `<small>Aperçu avant publication · ${escapeHtml(audience)}</small><strong>${escapeHtml(announcement.title)}</strong><p>${escapeHtml(announcement.message)}</p><small>Destination : ${escapeHtml(announcement.url)}</small><small>${escapeHtml(reach)}</small><small>${escapeHtml(push)}</small>`;
+      $("#appAdminAnnouncementPreview").hidden = false;
+      state.previewSignature = JSON.stringify(payload);
+      $("#appAdminAnnouncementPublish").disabled = false;
+      setStatus("Aperçu prêt. Vérifie le contenu avant de publier.");
+    } catch (error) { clearPreview(); setStatus(error.message || "Aperçu impossible.", true); }
+    finally { button.disabled = false; }
+  });
+
   announcementForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const fields = announcementForm.elements;
-    const sendPush = fields.sendPush.checked;
-    if (sendPush && fields.audience.value === "guests") return setStatus("Le push est réservé aux membres.", true);
-    if (sendPush && !window.confirm("Envoyer cette notification sur les appareils des membres ?")) return;
-    const ok = await mutation({ action: "create-announcement", title: fields.title.value.trim(), message: fields.message.value.trim(), audience: fields.audience.value, url: fields.url.value, inApp: true, sendPush }, sendPush ? "Annonce et push diffusés." : "Annonce programmée.", announcementForm.querySelector("[type=submit]"));
-    if (ok) { fields.title.value = ""; fields.message.value = ""; fields.sendPush.checked = false; }
+    const payload = announcementPayload();
+    if (!state.previewSignature || state.previewSignature !== JSON.stringify(payload)) return setStatus("Actualise l’aperçu avant de publier.", true);
+    if (payload.sendPush && !window.confirm("Envoyer cette notification sur les appareils des membres ?")) return;
+    const ok = await mutation({ action: "create-announcement", ...payload, inApp: true }, payload.sendPush ? "Annonce et push diffusés." : "Annonce publiée.", $("#appAdminAnnouncementPublish"));
+    if (ok) {
+      announcementForm.elements.title.value = "";
+      announcementForm.elements.message.value = "";
+      announcementForm.elements.sendPush.checked = false;
+      clearPreview();
+    }
   });
 
   window.addEventListener("immigre:viewchange", (event) => {
@@ -225,6 +318,11 @@
       state.epoch += 1;
       state.dashboard = null;
       state.health = null;
+      state.draftLoaded = false;
+      announcementForm.elements.title.value = "";
+      announcementForm.elements.message.value = "";
+      announcementForm.elements.sendPush.checked = false;
+      clearPreview();
       $("#appAdminContent").hidden = true;
       $("#appAdminSetup").hidden = true;
       setStatus("Konnecte-toi au compte Luigi pour ouvrir ce centre.", true);

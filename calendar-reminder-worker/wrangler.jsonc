@@ -7,6 +7,7 @@
     "crons": ["*/15 * * * *"]
   },
   "vars": {
-    "CALENDAR_REMINDER_URL": "https://immigreprod.pages.dev/api/calendar-reminders"
+    "CALENDAR_REMINDER_URL": "https://immigreprod.pages.dev/api/calendar-reminders",
+    "ADMIN_HEALTH_ALERT_URL": "https://immigreprod.pages.dev/api/admin-health-alerts"
   }
 }

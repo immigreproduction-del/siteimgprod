@@ -8,3 +8,5 @@ Ce Worker gratuit appelle l'API du site toutes les 15 minutes. Il permet aux rap
 4. Déployer avec `npx wrangler deploy`.
 
 Les rappels sont idempotents : un utilisateur ne reçoit qu'une notification par événement et occurrence.
+
+Le même déclencheur contrôle aussi la santé des services toutes les 15 minutes. Lorsque le compte Luigi est associé au panel et qu’un de ses appareils accepte les notifications, un nouveau passage en incident déclenche une alerte push. Un incident persistant ne renvoie pas l’alerte à chaque contrôle. Le secret `CALENDAR_CRON_SECRET` protège aussi `/api/admin-health-alerts`.

@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=54" />
-    <link rel="stylesheet" href="/app-admin.css?v=1" />
+    <link rel="stylesheet" href="/app-admin.css?v=2" />
     <link rel="stylesheet" href="/social-hub.css?v=48" />
     <link rel="stylesheet" href="/social-v2.css?v=19" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=15" />
@@ -473,7 +473,7 @@
         <section class="app-view" id="appAdminView" data-app-screen="admin" aria-labelledby="appAdminTitle">
           <header class="app-admin-heading"><div><p class="app-kicker">Privé · Luigi</p><h1 id="appAdminTitle">Centre de contrôle</h1><small>Pilote la Kommu depuis ton téléphone.</small></div><button type="button" data-app-view="settings" aria-label="Retour aux réglages">×</button></header>
           <div class="app-admin-status" id="appAdminStatus" role="status">Vérification de l’accès…</div>
-          <div class="app-admin-setup" id="appAdminSetup" hidden><strong>Associer le compte Luigi</strong><p>Utilise une dernière fois les identifiants admin pour lier ton compte membre. Ensuite, ta session Luigi suffira.</p><a href="/social-app/admin?v=2" class="app-button">Associer mon compte</a></div>
+          <div class="app-admin-setup" id="appAdminSetup" hidden><strong>Associer le compte Luigi</strong><p>Entre les identifiants admin existants ici, une seule fois. Ta session Luigi suffira ensuite.</p><form class="app-admin-form" id="appAdminEnrollForm"><label>Identifiant admin<input name="username" autocomplete="username" maxlength="40" required /></label><label>Mot de passe admin<input name="password" type="password" autocomplete="current-password" required /></label><button class="app-button" type="submit">Associer mon compte</button></form></div>
           <div id="appAdminContent" hidden>
             <nav class="app-admin-tabs" aria-label="Sections du centre de contrôle">
               <button type="button" data-app-admin-tab="overview" class="is-active">Vue d’ensemble</button><button type="button" data-app-admin-tab="health">Santé</button><button type="button" data-app-admin-tab="operations">Opérations</button><button type="button" data-app-admin-tab="members">Membres</button><button type="button" data-app-admin-tab="notifications">Annonces</button>
@@ -490,7 +490,7 @@
               <form class="app-admin-card app-admin-form" id="appAdminKafpointsForm"><h2>Ajuster les Kafpoints</h2><label>Pseudo<input name="member" maxlength="24" required /></label><label>Montant KP<input name="points" type="number" min="-100000" max="100000" step="1" required /></label><label>Raison<input name="reason" maxlength="120" minlength="5" required /></label><button class="app-button" type="submit">Appliquer l’ajustement</button></form>
             </section>
             <section class="app-admin-panel" data-app-admin-panel="notifications" hidden>
-              <form class="app-admin-card app-admin-form" id="appAdminAnnouncementForm"><h2>Créer une annonce</h2><label>Titre<input name="title" maxlength="80" required /></label><label>Message<textarea name="message" maxlength="360" minlength="8" rows="4" required></textarea></label><label>Audience<select name="audience"><option value="all">Toute la Kommu</option><option value="members">Membres connectés</option><option value="guests">Visiteurs</option></select></label><label>Destination<select name="url"><option value="/social-app/">Accueil</option><option value="/social-app/?view=feed">Social</option><option value="/social-app/?view=games">Jeux</option><option value="/social-app/?view=music">Musique</option></select></label><label class="app-admin-check"><input name="sendPush" type="checkbox" /> Envoyer aussi une notification push aux membres</label><button class="app-button" type="submit">Programmer l’annonce</button></form>
+              <form class="app-admin-card app-admin-form" id="appAdminAnnouncementForm"><h2>Créer une annonce</h2><label>Titre<input name="title" maxlength="80" required /></label><label>Message<textarea name="message" maxlength="360" minlength="8" rows="4" required></textarea></label><label>Audience<select name="audience"><option value="all">Toute la Kommu</option><option value="members">Membres connectés</option><option value="guests">Visiteurs</option></select></label><label>Destination<select name="url"><option value="/social-app/">Accueil</option><option value="/social-app/?view=feed">Social</option><option value="/social-app/?view=games">Jeux</option><option value="/social-app/?view=music">Musique</option></select></label><label class="app-admin-check"><input name="sendPush" type="checkbox" /> Envoyer aussi une notification push aux membres</label><div class="app-admin-form-actions"><button class="app-button app-button-small" type="button" id="appAdminDraftSave">Enregistrer le brouillon</button><button class="app-button app-button-small" type="button" id="appAdminAnnouncementPreviewButton">Voir l’aperçu</button></div><div class="app-admin-announcement-preview" id="appAdminAnnouncementPreview" hidden></div><button class="app-button" type="submit" id="appAdminAnnouncementPublish" disabled>Publier l’annonce</button></form>
             </section>
             <a class="app-admin-full-link" href="/social-app/admin?v=2">Ouvrir tous les outils du panel ›</a>
           </div>
@@ -875,8 +875,8 @@
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/community-recap.js?v=2" defer></script>
     <script src="/social-v2.js?v=25" defer></script>
-    <script src="/social-app.js?v=94" defer></script>
-    <script src="/app-admin.js?v=1" defer></script>
+    <script src="/social-app.js?v=96" defer></script>
+    <script src="/app-admin.js?v=2" defer></script>
     <script src="/music-library.js?v=2" defer></script>
     <script src="/klip-library.js?v=1" defer></script>
     <script src="/social-hub.js?v=72" defer></script>

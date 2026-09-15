@@ -376,6 +376,46 @@ export async function onRequestPost({ request, env }) {
   if (!db) return json({ error: "Base D1 absente." }, 503);
   await Promise.all([ensureAdminControlSchema(db), ensureKafpointsSchema(db)]);
 
+  if (action === "load-announcement-draft") {
+    if (!identity.userId) return json({ error: "Session du compte Luigi requise." }, 403);
+    const row = await db.prepare("SELECT payload_json, updated_at FROM community_admin_announcement_drafts WHERE user_id = ?")
+      .bind(identity.userId).first();
+    let draft = null;
+    try { draft = row?.payload_json ? JSON.parse(row.payload_json) : null; }
+    catch { draft = null; }
+    return json({ draft, updatedAt: row?.updated_at || "" });
+  }
+
+  if (action === "save-announcement-draft") {
+    if (!identity.userId) return json({ error: "Session du compte Luigi requise." }, 403);
+    const normalized = announcementConfig(body);
+    const draft = {
+      title: cleanText(body.title, 80),
+      message: cleanAnnouncementText(body.message, 360),
+      audience: normalized.audience,
+      url: normalized.url,
+      sendPush: body.sendPush === true,
+    };
+    const updatedAt = new Date().toISOString();
+    await db.prepare(`INSERT INTO community_admin_announcement_drafts (user_id, payload_json, updated_at)
+      VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at`)
+      .bind(identity.userId, JSON.stringify(draft), updatedAt).run();
+    await audit(db, actor, "announcement-draft-saved", "announcement-draft", identity.userId);
+    return json({ ok: true, draft, updatedAt });
+  }
+
+  if (action === "preview-announcement") {
+    const announcement = announcementConfig(body);
+    if (announcement.title.length < 3 || announcement.message.length < 8) return json({ error: "Titre ou message trop court." }, 400);
+    const sendPush = body.sendPush === true;
+    if (sendPush && announcement.audience === "guests") return json({ error: "Le push est réservé aux membres enregistrés." }, 400);
+    const members = await safeFirst(db, "SELECT COUNT(*) AS count FROM community_users");
+    const registeredMembers = Number(members.count || 0);
+    return json({ announcement, sendPush, audience: announcement.audience,
+      registeredMembers, pushCandidates: sendPush ? Math.min(1000, registeredMembers) : 0,
+      audienceCountKnown: announcement.audience === "members" });
+  }
+
   if (action === "dashboard") return json(await dashboard(db, env, body.search));
 
   if (action === "create-operation") {
@@ -534,6 +574,7 @@ export async function onRequestPost({ request, env }) {
         id, announcement.title, announcement.audience, startsAt.toISOString(), endsAt.toISOString(), JSON.stringify({ ...announcement, delivered, sendPush }), actor, now, now
       ).run();
     }
+    if (identity.userId) await db.prepare("DELETE FROM community_admin_announcement_drafts WHERE user_id = ?").bind(identity.userId).run();
     await audit(db, actor, sendPush ? "notification-broadcast" : "announcement-created", "announcement", id, { ...announcement, inApp, sendPush, delivered, recipients: users.length, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() });
     return json({ ok: true, id, inApp, sendPush, delivered, recipients: users.length, dashboard: await dashboard(db, env) });
   }

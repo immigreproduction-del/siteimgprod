@@ -8,7 +8,7 @@ import { onRequestPost as passportCalibrationPost } from "../functions/api/passp
 import { onRequestDelete as scoreboardDelete } from "../functions/api/scoreboard.js";
 
 function fakeDb() {
-  const state = { user: { id: "luigi-permanent-id", username: "Luigi" }, ownerId: "", tableReady: false };
+  const state = { user: { id: "luigi-permanent-id", username: "Luigi" }, ownerId: "", tableReady: false, draftPayload: "", draftUpdatedAt: "" };
   return {
     state,
     prepare(sql) {
@@ -21,12 +21,21 @@ function fakeDb() {
             if (!state.tableReady) throw new Error("no such table: community_admin_owner");
             return state.ownerId ? { user_id: state.ownerId } : null;
           }
+          if (/FROM community_admin_announcement_drafts/i.test(sql)) {
+            return state.draftPayload ? { payload_json: state.draftPayload, updated_at: state.draftUpdatedAt } : null;
+          }
+          if (/SELECT COUNT\(\*\) AS count FROM community_users/i.test(sql)) return { count: 2 };
           if (/SELECT count FROM security_rate_limits/i.test(sql)) return { count: 1 };
           return null;
         },
         async run() {
           if (/CREATE TABLE IF NOT EXISTS community_admin_owner/i.test(sql)) state.tableReady = true;
           if (/INSERT INTO community_admin_owner/i.test(sql)) state.ownerId = values[0];
+          if (/INSERT INTO community_admin_announcement_drafts/i.test(sql)) {
+            state.draftPayload = values[1];
+            state.draftUpdatedAt = values[2];
+          }
+          if (/DELETE FROM community_admin_announcement_drafts/i.test(sql)) state.draftPayload = "";
           return { success: true, meta: { changes: 1 } };
         },
         async all() { return { results: [] }; },
@@ -73,6 +82,17 @@ assert.deepEqual(await adminRequestIdentity(request(), env, "", ""), {
 });
 const dashboardResponse = await adminControlPost({ request: request("POST", { action: "dashboard" }), env });
 assert.equal(dashboardResponse.status, 200, "the full control API must accept Luigi's enrolled member session");
+const draftSave = await adminControlPost({ request: request("POST", { action: "save-announcement-draft", title: "Brouillon", message: "Texte à préparer", audience: "members", sendPush: true }), env });
+assert.equal(draftSave.status, 200);
+const draftLoad = await adminControlPost({ request: request("POST", { action: "load-announcement-draft" }), env });
+assert.equal((await draftLoad.json()).draft.title, "Brouillon");
+const previewResponse = await adminControlPost({ request: request("POST", { action: "preview-announcement", title: "Annonce test", message: "Voici le message", audience: "members", sendPush: true }), env });
+assert.deepEqual((await previewResponse.json()).pushCandidates, 2);
+const unsafePreview = await adminControlPost({ request: request("POST", { action: "preview-announcement", title: "Annonce test", message: "Voici le message", audience: "guests", sendPush: true }), env });
+assert.equal(unsafePreview.status, 400);
+const publishResponse = await adminControlPost({ request: request("POST", { action: "create-announcement", title: "Annonce test", message: "Voici le message", audience: "members", inApp: true, sendPush: false }), env });
+assert.equal(publishResponse.status, 200);
+assert.equal(db.state.draftPayload, "", "publishing should clear Luigi's stored draft");
 const productsResponse = await productsPost({ request: request("POST", { products: [], dryRun: true }), env });
 assert.equal(productsResponse.status, 200, "legacy admin tools must also accept the enrolled session");
 const playlistsResponse = await communityPost({ request: request("POST", { action: "admin-list-playlists" }), env });

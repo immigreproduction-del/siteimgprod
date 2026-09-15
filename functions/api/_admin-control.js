@@ -44,6 +44,11 @@ export async function ensureAdminControlSchema(db) {
       details_json TEXT NOT NULL DEFAULT '{}',
       created_at TEXT NOT NULL
     )`).run();
+    await db.prepare(`CREATE TABLE IF NOT EXISTS community_admin_announcement_drafts (
+      user_id TEXT PRIMARY KEY,
+      payload_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_admin_operations_active ON community_admin_operations(status, starts_at, ends_at)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON community_admin_audit_log(created_at DESC)").run();
     const now = new Date().toISOString();
