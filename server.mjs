@@ -49,6 +49,8 @@ const server = createServer(async (request, response) => {
       ? "/app/index.html"
     : url.pathname === "/social-app" || url.pathname === "/social-app/"
       ? "/social-app/index.html"
+    : url.pathname === "/social-app/admin" || url.pathname === "/social-app/admin/"
+      ? "/index.html"
       : url.pathname;
   const filePath = normalize(join(root, requestedPath));
 

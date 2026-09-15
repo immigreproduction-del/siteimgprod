@@ -3990,6 +3990,7 @@ function renderDailyVoteSummary(data) {
 }
 
 function openDailyVoteModal(mode = "prompt") {
+  if (document.documentElement.classList.contains("app-admin-mode")) return;
   if (!dailyVoteModal) {
     return;
   }
@@ -4420,6 +4421,11 @@ function updateActivityConsentSettings() {
 
 function updateActivityConsentModal() {
   if (!activityConsentModal) return;
+  if (document.documentElement.classList.contains("app-admin-mode")) {
+    activityConsentModal.hidden = true;
+    document.body.classList.remove("activity-consent-open");
+    return;
+  }
   const pending = Boolean(communityUser) && (communityUser.activityConsent === null || typeof communityUser.activityConsent === "undefined");
   activityConsentModal.hidden = !pending;
   document.body.classList.toggle("activity-consent-open", pending);
@@ -4522,6 +4528,7 @@ function closeAccountWelcomeModal() {
 }
 
 function maybeOpenAccountWelcome() {
+  if (document.documentElement.classList.contains("app-admin-mode")) return;
   if (communityUser || accountWelcomeAttempted) {
     return;
   }
@@ -5939,6 +5946,7 @@ function closeSocialAppAnnouncement() {
 }
 
 function maybeOpenSocialAppAnnouncement() {
+  if (document.documentElement.classList.contains("app-admin-mode")) return;
   if (!socialAppAnnouncement || localStorage.getItem(SOCIAL_APP_ANNOUNCEMENT_KEY) === "1") {
     return;
   }
@@ -6729,6 +6737,15 @@ function unlockAdmin() {
   loadAdminControl().catch(() => {});
   loadAdminHealth().catch(() => {});
 }
+
+window.ImmigreAdminUnlock = () => {
+  adminUsername = "Luigi";
+  adminPassword = "";
+  unlockAdmin();
+  window.dispatchEvent(new CustomEvent("immigre:admin-authenticated", {
+    detail: { username: adminUsername, password: adminPassword },
+  }));
+};
 
 async function loadProducts() {
   try {
@@ -8021,6 +8038,24 @@ adminEnter.addEventListener("click", async () => {
   adminPassword = adminPass.value;
 
   try {
+    if (document.documentElement.classList.contains("app-admin-mode")) {
+      const enrollment = await fetch("/api/admin-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ username: adminUsername, password: adminPassword }),
+      });
+      if (!enrollment.ok) {
+        const data = await enrollment.json().catch(() => ({}));
+        adminError.textContent = data.error || "Association du compte Luigi impossible.";
+        return;
+      }
+      adminPass.value = "";
+      adminError.textContent = "";
+      document.querySelector("#adminAppGate").hidden = true;
+      window.ImmigreAdminUnlock();
+      return;
+    }
+
     const response = await fetch("/api/products", {
       method: "POST",
       headers: {
@@ -9077,6 +9112,10 @@ if (radioPseudo) {
 }
 
 function syncPageFromLocation() {
+  if (window.location.pathname.replace(/\/$/, "") === "/social-app/admin") {
+    setPage("admin");
+    return;
+  }
   const parts = window.location.pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part));
   if (parts[0] === "playlist" && parts[1]) {
     activePlaylistId = parts[1];
@@ -9099,6 +9138,7 @@ function syncPageFromLocation() {
 }
 
 function showKafpointsBetaAnnouncement() {
+  if (document.documentElement.classList.contains("app-admin-mode")) return;
   const key = "immigre-release-2.0-v2-seen";
   if (localStorage.getItem(key) === "1" || document.querySelector(".release-128-modal")) return;
   const blockingModal = document.querySelector("#accountWelcomeModal:not([hidden]), #socialAppAnnouncement:not([hidden]), #activityConsentModal:not([hidden]), #dailyVoteModal:not([hidden])");

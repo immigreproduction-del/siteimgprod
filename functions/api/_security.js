@@ -177,6 +177,38 @@ export async function adminAuthorized(env, username, password) {
   return userMatches && passwordMatches;
 }
 
+async function enrolledAdminId(db) {
+  if (!db) return "";
+  try {
+    const owner = await db.prepare("SELECT user_id FROM community_admin_owner WHERE singleton = 1 LIMIT 1").first();
+    return String(owner?.user_id || "");
+  } catch (error) {
+    if (/no such table/i.test(String(error?.message || error))) return "";
+    throw error;
+  }
+}
+
+export async function adminMemberState(request, env) {
+  const user = await authenticatedCommunityUser(request, env);
+  const ownerId = user ? await enrolledAdminId(env.IMMIGRE_DB) : "";
+  const authorized = Boolean(user && ownerId === String(user.id));
+  const eligible = authorized || String(user?.username || "").trim().toLowerCase() === "luigi";
+  return {
+    user: eligible ? user : null,
+    eligible,
+    enrolled: Boolean(eligible && ownerId),
+    authorized,
+  };
+}
+
+export async function adminRequestIdentity(request, env, username, password) {
+  if (await adminAuthorized(env, username, password)) {
+    return { actor: String(username || env.ADMIN_USER || "admin"), method: "password" };
+  }
+  const state = await adminMemberState(request, env);
+  return state.authorized ? { actor: state.user.username, method: "member-session", userId: state.user.id } : null;
+}
+
 export function secureApiResponse(response) {
   const next = new Response(response.body, response);
   next.headers.set("X-Content-Type-Options", "nosniff");

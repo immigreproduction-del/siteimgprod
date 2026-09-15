@@ -1,5 +1,5 @@
 import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
-import { adminAuthorized, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { adminRequestIdentity, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { awardKafpoints, dailyMissionsForUser, kafDay, kafDayStart, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
 import { getTrackCatalog } from "./tracks.js";
 
@@ -1506,7 +1506,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "reset-password") {
     const limited = await rateLimit(request, env, { scope: "community-admin", limit: 8, windowSeconds: 900 });
     if (limited) return limited;
-    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
+    if (!(await adminRequestIdentity(request, env, body.adminUsername, body.adminPassword))) {
       return json({ error: "Accès admin refusé." }, 401);
     }
     const username = normalizePseudo(body.username);
@@ -1526,7 +1526,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "admin-list-playlists") {
     const limited = await rateLimit(request, env, { scope: "community-admin", limit: 8, windowSeconds: 900 });
     if (limited) return limited;
-    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
+    if (!(await adminRequestIdentity(request, env, body.adminUsername, body.adminPassword))) {
       return json({ error: "Accès admin refusé." }, 401);
     }
     return json({ playlists: await playlistRows(db) });
@@ -1535,7 +1535,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "admin-set-featured") {
     const limited = await rateLimit(request, env, { scope: "community-admin", limit: 8, windowSeconds: 900 });
     if (limited) return limited;
-    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
+    if (!(await adminRequestIdentity(request, env, body.adminUsername, body.adminPassword))) {
       return json({ error: "Accès admin refusé." }, 401);
     }
     const playlistId = String(body.playlistId || "");
@@ -1554,7 +1554,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "admin-reset-blindtest") {
     const limited = await rateLimit(request, env, { scope: "community-admin", limit: 8, windowSeconds: 900 });
     if (limited) return limited;
-    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
+    if (!(await adminRequestIdentity(request, env, body.adminUsername, body.adminPassword))) {
       return json({ error: "Accès admin refusé." }, 401);
     }
     await db.prepare("DELETE FROM community_blindtest_scores").run();
@@ -1564,7 +1564,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "admin-reset-kafmillion") {
     const limited = await rateLimit(request, env, { scope: "community-admin", limit: 3, windowSeconds: 900 });
     if (limited) return limited;
-    if (!(await adminAuthorized(env, body.adminUsername, body.adminPassword))) {
+    if (!(await adminRequestIdentity(request, env, body.adminUsername, body.adminPassword))) {
       return json({ error: "Accès admin refusé." }, 401);
     }
     return json({ ok: true, reset: await resetKafmillionLeaderboard(db) });

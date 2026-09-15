@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
     <meta name="description" content="Site officiel d'Immigré Production : sons, albums, clips et merch officiel." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Immigré Production" />
@@ -20,14 +21,8 @@
     <link rel="preconnect" href="https://w.soundcloud.com" />
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
-    <script>
-      if ((location.pathname.split("/").filter(Boolean)[0] || "home") !== "social") {
-        document.documentElement.classList.add("public-site-redesign");
-        document.documentElement.classList.add("web-home-boot");
-        window.setTimeout(() => document.documentElement.classList.remove("web-home-boot"), 4000);
-      }
-    </script>
-    <link rel="stylesheet" href="styles.css?v=36" />
+    <script src="/site-bootstrap.js?v=1"></script>
+    <link rel="stylesheet" href="styles.css?v=37" />
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
     <link rel="stylesheet" href="app-runtime.css?v=4" />
@@ -1051,7 +1046,10 @@
             <p class="eyebrow">Privé</p>
             <h1>Centre de contrôle</h1>
             <p>Pilote l’application, ses récompenses et la kommu depuis un seul endroit.</p>
+            <a class="button secondary admin-app-return" href="/social-app/?view=admin">Retour à l’app</a>
           </div>
+
+          <div class="admin-app-gate" id="adminAppGate" role="status">Vérification du compte Luigi…</div>
 
           <div class="admin-login" id="adminLogin">
             <label>
@@ -1644,7 +1642,8 @@
     <script src="/community-recap.js?v=2"></script>
     <script src="/music-library.js?v=1"></script>
     <script src="/klip-library.js?v=1"></script>
-    <script src="script.js?v=48"></script>
+    <script src="script.js?v=51"></script>
+    <script src="/admin-app-gate.js?v=2"></script>
     <script src="site-app-features.js?v=6"></script>
     <script src="passport-calibration-admin.js?v=2"></script>
     <script src="kafpoints-client.js?v=8"></script>

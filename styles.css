@@ -8714,6 +8714,44 @@ body.activity-consent-open {
   min-height: calc(100vh - 74px);
 }
 
+.admin-app-return,
+.admin-app-gate { display: none; }
+
+html.app-admin-mode .site-header,
+html.app-admin-mode .site-footer,
+html.app-admin-mode .cart-panel,
+html.app-admin-mode .global-music-player,
+html.app-admin-mode .release-128-modal,
+html.app-admin-mode #socialAppAnnouncement,
+html.app-admin-mode #dailyVoteModal,
+html.app-admin-mode #accountWelcomeModal,
+html.app-admin-mode #activityConsentModal { display: none !important; }
+
+html.app-admin-mode .admin-app-return { display: inline-flex; margin-top: 16px; }
+html.app-admin-mode .admin-app-gate {
+  display: block;
+  margin-bottom: 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+html.app-admin-mode .admin-app-gate[hidden] { display: none; }
+html.app-admin-mode:not(.app-admin-verified) .admin-login,
+html.app-admin-mode:not(.app-admin-verified) .admin-panel { display: none !important; }
+html.app-admin-mode .admin-shell {
+  width: min(1200px, calc(100% - 24px));
+  min-height: 100vh;
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+html.app-admin-mode .admin-control-tabs { top: env(safe-area-inset-top); }
+
+@media (max-width: 620px) {
+  html.app-admin-mode .admin-login,
+  html.app-admin-mode .admin-panel { padding: 16px; }
+}
+
 .admin-login,
 .admin-panel {
   border: 1px solid var(--line);

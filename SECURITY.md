@@ -13,6 +13,10 @@ Les valeurs suivantes doivent être enregistrées comme secrets dans Cloudflare 
 
 `RADIO_QUEUE_SECRET` doit contenir au moins 32 caractères aléatoires et être strictement identique dans Cloudflare Pages et Railway.
 
+## Administration du compte Luigi
+
+Le premier accès mobile demande une session membre Luigi et les identifiants admin existants. `/api/admin-session` associe alors l’ID permanent de ce compte dans `community_admin_owner` sur D1. Les requêtes suivantes vérifient cette association et la session membre côté serveur à chaque action ; le pseudo affiché seul n’accorde aucun droit. Les identifiants admin classiques restent utilisables pour l’accès web et une nouvelle association contrôlée.
+
 ## Cloudinary
 
 Le preset indiqué par `CLOUDINARY_UPLOAD_PRESET` doit être en mode **Signed**. Configure également dans Cloudinary :

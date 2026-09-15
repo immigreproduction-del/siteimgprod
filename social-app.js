@@ -92,7 +92,7 @@
   const VIEW_SESSION_KEY = "immigre-app-active-view-v1";
   const RESTORABLE_APP_VIEWS = new Set([
     "home", "music", "radio", "clips", "feed", "live", "games", "profile", "passport", "settings",
-    "notifications", "members", "calendar", "ideas", "blindtest", "kafmillion", "store", "cart", "contact",
+    "notifications", "members", "calendar", "ideas", "blindtest", "kafmillion", "store", "cart", "contact", "admin",
   ]);
   const isNativeApp = Boolean(window.Capacitor?.isNativePlatform?.() || previewAndroidApp);
   const platform = {
@@ -737,6 +737,17 @@
       ? { ...user, appV2Preview: typeof user.appV2Preview === "boolean" ? user.appV2Preview : Boolean(state.user?.id === user.id && state.user?.appV2Preview), kafFrame: user.kafFrame || (state.user?.id === user.id ? state.user.kafFrame || "" : ""), kafFrameImage: user.kafFrameImage || (state.user?.id === user.id ? state.user.kafFrameImage || "" : "") }
       : null;
     state.user = nextUser;
+    const adminShortcut = $("#appAdminShortcut");
+    const luigiUsername = state.user?.username?.trim().toLowerCase() === "luigi";
+    if (adminShortcut) adminShortcut.hidden = !luigiUsername;
+    if (adminShortcut && state.user && !luigiUsername && previousSignature !== userSignature(state.user)) {
+      const checkedUserId = state.user.id;
+      fetch("/api/admin-session", { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then((response) => response.ok ? response.json() : null)
+        .then((access) => {
+          if (state.user?.id === checkedUserId && access?.authorized) adminShortcut.hidden = false;
+        }).catch(() => {});
+    }
     const guest = $("#appGuestBanner");
     guest.hidden = Boolean(state.user);
     const username = $("#appComposeUsername");
@@ -2866,7 +2877,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=98", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=100", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2894,7 +2905,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=98", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=100", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -3066,6 +3077,11 @@
       const settingsSection = event.target.closest("[data-settings-section]");
       if (settingsSection) return showSettingsSection(settingsSection.dataset.settingsSection);
       if (event.target.closest("[data-settings-root]")) return showSettingsSection();
+      if (event.target.closest("#appAdminShortcut")) {
+        if (!state.user || $("#appAdminShortcut")?.hidden) return;
+        setView("admin");
+        return;
+      }
       const view = event.target.closest("[data-app-view]");
       if (view) { window.ImmigreV2Polish?.haptic?.("selection"); return setView(view.dataset.appView); }
       const profileId = event.target.closest("[data-app-profile-id]");

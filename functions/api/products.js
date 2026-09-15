@@ -1,4 +1,4 @@
-import { adminAuthorized, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { adminRequestIdentity, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 
 const PRODUCT_KEY = "store-products";
 
@@ -53,7 +53,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "KV binding missing" }, 500);
   }
 
-  if (!(await adminAuthorized(env, body.username, body.password))) {
+  if (!(await adminRequestIdentity(request, env, body.username, body.password))) {
     return json({ error: "Unauthorized" }, 401);
   }
 
@@ -82,7 +82,7 @@ export async function onRequestDelete({ request, env }) {
     return json({ error: "KV binding missing" }, 500);
   }
 
-  if (!(await adminAuthorized(env, body.username, body.password))) {
+  if (!(await adminRequestIdentity(request, env, body.username, body.password))) {
     return json({ error: "Unauthorized" }, 401);
   }
 

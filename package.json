@@ -21,6 +21,8 @@
     "android:keystore": "node scripts/generate-android-keystore.mjs",
     "android:apk": "node scripts/build-android.mjs apk",
     "android:release": "node scripts/build-android.mjs bundle",
+    "ios:sync": "node scripts/prepare-android.mjs && node scripts/prepare-ios.mjs && cap sync ios",
+    "ios:open": "cap open ios",
     "passport:bundle": "esbuild ./scripts/browser-qrcode-entry.js --bundle --minify --format=iife --outfile=./assets/passport/qrcode-browser.js",
     "passport:preview": "node scripts/generate-passport-preview.mjs"
   },
@@ -29,6 +31,7 @@
     "@capacitor/app": "7.1.0",
     "@capacitor/core": "7.6.8",
     "@capacitor/haptics": "7.0.2",
+    "@capacitor/ios": "7.6.8",
     "@capacitor/status-bar": "7.0.3",
     "qrcode": "^1.5.4",
     "sharp": "^0.32.6"

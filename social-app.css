@@ -3161,6 +3161,8 @@ body[data-app-screen="live"] .app-kommu-switcher { display: grid; }
   cursor: pointer;
 }
 
+.app-settings-menu > button[hidden] { display: none; }
+
 .app-settings-menu > button:last-child { border-bottom: 0; }
 .app-settings-menu > button > span {
   display: grid;

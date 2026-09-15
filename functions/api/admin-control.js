@@ -1,4 +1,4 @@
-import { adminAuthorized, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { adminRequestIdentity, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, grantKafmillionPersonalBonus, kafDay, kafDayStart } from "./_kafpoints.js";
 import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, parseAdminDetails } from "./_admin-control.js";
 import { cloudinaryProviders } from "./_cloudinary.js";
@@ -366,8 +366,9 @@ export async function onRequestPost({ request, env }) {
   const limited = await rateLimit(request, env, { scope: "admin-control", limit: 50, windowSeconds: 60 });
   if (limited) return limited;
   const body = await readLimitedJson(request, 32000);
-  const actor = cleanText(body.username, 40);
-  if (!(await adminAuthorized(env, actor, body.password))) return json({ error: "Accès admin refusé." }, 401);
+  const identity = await adminRequestIdentity(request, env, cleanText(body.username, 40), body.password);
+  if (!identity) return json({ error: "Accès admin refusé." }, 401);
+  const actor = cleanText(identity.actor, 40);
   const action = String(body.action || "dashboard");
   const db = env.IMMIGRE_DB || null;
 

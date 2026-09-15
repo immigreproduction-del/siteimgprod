@@ -1,4 +1,4 @@
-import { adminAuthorized, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { adminRequestIdentity, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 
 const CALIBRATION_KEY = "passport-calibrations-v1";
 const REFERENCE_WIDTH = 1920;
@@ -101,7 +101,7 @@ export async function onRequestPost({ request, env }) {
   const limited = await rateLimit(request, env, { scope: "passport-calibration-admin", limit: 40, windowSeconds: 900 });
   if (limited) return limited;
   const body = await readLimitedJson(request, 64000);
-  if (!(await adminAuthorized(env, body.username, body.password))) return json({ error: "Unauthorized" }, 401);
+  if (!(await adminRequestIdentity(request, env, body.username, body.password))) return json({ error: "Unauthorized" }, 401);
 
   const kv = store(env);
   if (!kv) return json({ error: "KV binding missing" }, 500);
