@@ -1906,9 +1906,9 @@
     state.artworkTransition = { src: image.currentSrc || image.src, rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, capturedAt: Date.now() };
   }
 
-  function animateArtworkFlight(from, to, src) {
+  function animateArtworkFlight(from, to, src, targetImage) {
     if (reducedMotion() || !src || !from?.width || !to?.width || !("animate" in Element.prototype)) return;
-    document.querySelector(".hub-artwork-flight")?.remove();
+    animateArtworkFlight.cancel?.();
     const clone = document.createElement("img");
     clone.className = "hub-artwork-flight";
     clone.src = src;
@@ -1919,19 +1919,25 @@
     const deltaY = to.top - from.top;
     const scaleX = to.width / from.width;
     const scaleY = to.height / from.height;
+    const radius = targetImage ? parseFloat(getComputedStyle(targetImage).borderTopLeftRadius) || 0 : 10;
+    const targetRadius = `${radius / to.width * 100}%`;
     const animation = clone.animate([
       { borderRadius: "10px", opacity: 0.96, transform: "translate3d(0,0,0) scale(1)" },
-      { borderRadius: "16px", opacity: 1, transform: `translate3d(${deltaX}px,${deltaY}px,0) scale(${scaleX},${scaleY})` },
-    ], { duration: 300, easing: "cubic-bezier(.2,.82,.2,1)", fill: "both" });
-    animation.finished.catch(() => {}).finally(() => clone.remove());
+      { borderRadius: targetRadius, opacity: 1, transform: `translate3d(${deltaX}px,${deltaY}px,0) scale(${scaleX},${scaleY})` },
+    ], { duration: 260, easing: "cubic-bezier(.2,.82,.2,1)", fill: "both" });
+    const cleanup = () => { clone.remove(); if (animateArtworkFlight.cancel === cancel) animateArtworkFlight.cancel = null; };
+    const cancel = () => { animation.cancel(); cleanup(); };
+    animateArtworkFlight.cancel = cancel;
+    animation.finished.catch(() => {}).finally(cleanup);
   }
 
   function animateArtworkIntoPlayer() {
     const transition = state.artworkTransition;
     state.artworkTransition = null;
     if (!transition || Date.now() - transition.capturedAt > 1600) return;
-    const target = $("#hubPlayerArtwork")?.getBoundingClientRect();
-    if (target?.width) animateArtworkFlight(transition.rect, target, transition.src);
+    const targetImage = $("#hubPlayerArtwork");
+    const target = targetImage?.getBoundingClientRect();
+    if (target?.width) animateArtworkFlight(transition.rect, target, transition.src, targetImage);
   }
 
   function openPlayer() {
@@ -1952,7 +1958,7 @@
   }
   function closePlayer() {
     const player = $("#hubPlayerScreen");
-    if (player.hidden) return;
+    if (player.hidden || player.classList.contains("is-closing")) return;
     const finish = () => {
       player.hidden = true;
       player.classList.remove("is-visible", "is-closing", "is-dragging");
@@ -1962,8 +1968,10 @@
       syncMiniPlayerVisibility();
     };
     const from = $("#hubPlayerArtwork")?.getBoundingClientRect();
-    const to = $("#hubMiniArtwork")?.getBoundingClientRect();
-    if (from?.width && to?.width) animateArtworkFlight(from, to, $("#hubPlayerArtwork")?.currentSrc || $("#hubPlayerArtwork")?.src);
+    updateMiniPlayerPosition();
+    const targetImage = $("#hubMiniArtwork");
+    const to = targetImage?.getBoundingClientRect();
+    if (from?.width && to?.width && !$("#hubMiniPlayer").hidden) animateArtworkFlight(from, to, $("#hubPlayerArtwork")?.currentSrc || $("#hubPlayerArtwork")?.src, targetImage);
     if (!isAppPlayer || reducedMotion()) return finish();
     player.classList.remove("is-visible", "is-dragging");
     player.classList.add("is-closing");
@@ -2391,7 +2399,35 @@
     }
   }
 
+  function bindMiniPlayerSwipe() {
+    const mini = $("#hubMiniPlayer");
+    let gesture = null;
+    let suppressClickUntil = 0;
+    mini.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary || event.button !== 0) { gesture = null; return; }
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    });
+    window.addEventListener("pointerup", (event) => {
+      if (!gesture || gesture.id !== event.pointerId) return;
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      gesture = null;
+      if (dy > -40 || -dy < Math.abs(dx) * 1.3 || mini.hidden) return;
+      suppressClickUntil = performance.now() + 400;
+      const image = $("#hubMiniArtwork");
+      state.artworkTransition = { src: image.currentSrc || image.src, rect: image.getBoundingClientRect(), capturedAt: Date.now() };
+      openPlayer();
+    });
+    window.addEventListener("pointercancel", () => { gesture = null; });
+    mini.addEventListener("click", (event) => {
+      if (performance.now() >= suppressClickUntil) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+
   function bindEvents() {
+    bindMiniPlayerSwipe();
     document.addEventListener("pointerdown", captureArtworkTransition, true);
     $("#hubMoreButton")?.addEventListener("click", () => { $("#hubMoreSheet").hidden = false; }); $("#hubMoreClose").addEventListener("click", closeMore); $("#hubMoreBackdrop").addEventListener("click", closeMore);
     $$("#hubMoreSheet [data-app-view]").forEach((button) => button.addEventListener("click", closeMore));

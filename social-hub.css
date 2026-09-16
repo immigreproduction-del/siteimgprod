@@ -1001,7 +1001,7 @@ html.app-android-apk .hub-mini-player { z-index: 38; bottom: calc(80px + env(saf
 html.app-android-apk .hub-mini-open { grid-template-columns: 50px minmax(0,1fr); }
 html.app-android-apk .hub-mini-art { width: 50px; height: 50px; }
 html.app-android-apk .hub-mini-open img { width: 50px; height: 50px; border-radius: 11px; }
-html.app-android-apk .hub-mini-player.is-playing .hub-mini-art img { animation: hub-mini-cover 3.2s ease-in-out infinite alternate; }
+html.app-android-apk .hub-mini-player.is-playing .hub-mini-art img { animation: none; }
 @keyframes hub-mini-cover { to { transform: scale(1.045); } }
 html.app-android-apk .hub-player-screen.is-buffering .hub-player-art::after,
 html.app-ios-player .hub-player-screen.is-buffering .hub-player-art::after {
@@ -1323,7 +1323,8 @@ html.app-reduced-motion .hub-kommu-hero-shine,html.app-reduced-motion .hub-live-
 .hub-mini-player.is-track-changing .hub-mini-open > span:last-child { animation: hub-mini-copy-change 250ms ease; }
 .hub-mini-art b:nth-child(4) { height: 11px; animation-delay: -.38s; }
 .hub-mini-art b:nth-child(5) { height: 6px; animation-delay: -.62s; }
-.hub-artwork-flight { position: fixed; z-index: 120; display: block; margin: 0; object-fit: cover; transform-origin: 0 0; box-shadow: 0 20px 55px rgba(0,0,0,.48); pointer-events: none; will-change: transform,opacity,border-radius; }
+.hub-mini-player { touch-action: pan-x; }
+.hub-artwork-flight { position: fixed; z-index: 120; display: block; max-width: none; margin: 0; object-fit: cover; transform-origin: 0 0; box-shadow: 0 20px 55px rgba(0,0,0,.48); pointer-events: none; will-change: transform,opacity,border-radius; }
 .hub-clip-card.is-loading-player .hub-clip-loading { color: rgba(255,255,255,.76); animation: hub-klip-loading 850ms ease-in-out infinite alternate; }
 @keyframes hub-skeleton-shimmer { to { background-position: -210% 0; } }
 @keyframes hub-skeleton-in { from { opacity: 0; transform: translateY(6px); } }
