@@ -53,6 +53,9 @@
     notificationFilter: "all",
     profileTab: "posts",
     profilePayload: null,
+    profileRequestId: 0,
+    profileRequest: null,
+    profileRequestKey: "",
     feedFingerprint: "",
     notificationFingerprint: "",
     feedRequest: null,
@@ -500,7 +503,10 @@
     if (readOnly) activeReadRequests.set(controller, startedAt);
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
-      return await fetch(url, { ...options, signal: controller.signal });
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      // Keep the deadline active until the complete response body has arrived.
+      await response.clone().arrayBuffer();
+      return response;
     } catch (error) {
       if (error?.name === "AbortError") {
         const timeout = new Error("Le chargement a pris trop de temps. Réessaie dans quelques secondes.");
@@ -527,9 +533,12 @@
             headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
             body: body ? JSON.stringify(body) : undefined,
           }, body ? 12_000 : attempt === 0 ? 8_000 : 5_000);
-          const data = await response.json().catch(() => ({}));
+          const data = await response.json().catch(() => {
+            if (response.ok) throw new Error("La réponse reçue est incomplète. Réessaie dans quelques secondes.");
+            return {};
+          });
           if (!response.ok) {
-            const error = new Error(data.error || "Action impossible.");
+            const error = new Error(data.error || (response.status === 401 ? "Ta session doit être renouvelée. Reconnecte-toi pour effectuer cette action." : response.status === 429 ? "Trop de demandes rapprochées. Patiente quelques instants puis réessaie." : "Le service ne répond pas correctement. Réessaie dans quelques instants."));
             error.status = response.status;
             throw error;
           }
@@ -642,8 +651,10 @@
   function bindMediaZoom(image) {
     mediaZoom.image = image;
     resetMediaZoom();
+    let tap = null;
     image.draggable = false;
     image.addEventListener("pointerdown", (event) => {
+      tap = mediaZoom.pointers.size === 0 ? { x: event.clientX, y: event.clientY, at: performance.now() } : null;
       image.setPointerCapture?.(event.pointerId);
       mediaZoom.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (mediaZoom.pointers.size === 2) {
@@ -661,6 +672,7 @@
     }, { passive: true });
     image.addEventListener("pointermove", (event) => {
       if (!mediaZoom.pointers.has(event.pointerId)) return;
+      if (tap && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 8) tap = null;
       mediaZoom.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (mediaZoom.pointers.size > 1 && mediaZoom.pinchDistance > 0) {
         mediaZoom.scale = clampMediaZoomScale(mediaZoom.pinchScale * mediaPointerDistance() / mediaZoom.pinchDistance);
@@ -671,10 +683,13 @@
       renderMediaZoom();
     }, { passive: true });
     const releasePointer = (event) => {
+      const closeOnTap = event.type === "pointerup" && tap && mediaZoom.pointers.size === 1 && performance.now() - tap.at < 450 && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) <= 8;
+      tap = null;
       mediaZoom.pointers.delete(event.pointerId);
       if (mediaZoom.pointers.size < 2) mediaZoom.pinchDistance = 0;
       if (mediaZoom.scale <= 1) resetMediaZoom();
       else renderMediaZoom();
+      if (closeOnTap) closeMediaLightbox();
     };
     image.addEventListener("pointerup", releasePointer, { passive: true });
     image.addEventListener("pointercancel", releasePointer, { passive: true });
@@ -1297,9 +1312,9 @@
   async function loadSession() {
     try {
       const data = await api(null, "?view=session");
+      if (!Object.prototype.hasOwnProperty.call(data, "user")) throw new Error("La session n’a pas pu être vérifiée. Réessaie dans quelques secondes.");
       setUser(data.user);
     } catch (error) {
-      setUser(null);
       showToast(error.message, "error");
     }
   }
@@ -1308,18 +1323,20 @@
     if (state.feedRequest) return state.feedRequest;
     const feed = $("#appFeed");
     const scrollTop = appScrollTop();
-    if (!silent) feed.innerHTML = `<div class="app-feed-skeleton" aria-label="Chargement du fil" aria-busy="true">${Array.from({ length: 3 }, (_, index) => `<article style="--skeleton-index:${index}"><span></span><div><i></i><i></i></div><b></b><em></em></article>`).join("")}</div>`;
+    if (!silent && !state.posts.length) feed.innerHTML = `<div class="app-feed-skeleton" aria-label="Chargement du fil" aria-busy="true">${Array.from({ length: 3 }, (_, index) => `<article style="--skeleton-index:${index}"><span></span><div><i></i><i></i></div><b></b><em></em></article>`).join("")}</div>`;
     state.feedRequest = (async () => { try {
       const data = await api(null, "?view=social-feed");
+      if (!Array.isArray(data.posts)) throw new Error("La réponse du fil est incomplète.");
       const posts = Array.isArray(data.posts) ? data.posts : [];
       const changed = syncPosts(posts);
       if (data.user) setUser(data.user);
-      if (changed || !feed.children.length) renderFeed();
+      if (changed || !feed.querySelector(".app-post")) renderFeed();
       if (silent && changed && state.screen === "feed") {
         requestAnimationFrame(() => scrollAppTo(scrollTop));
       }
     } catch (error) {
-      if (!silent || !state.posts.length) feed.innerHTML = `<div class="app-empty"><strong>Le fil est indisponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
+      if (!state.posts.length) feed.innerHTML = `<div class="app-empty"><strong>Le fil n’a pas pu être chargé.</strong><span>${escapeHtml(error.message)}</span><button type="button" class="app-button app-button-small" data-app-retry-feed>Réessayer</button></div>`;
+      else if (!silent) showToast("Actualisation impossible pour le moment. Tes publications restent affichées.", "error");
     } finally {
       state.feedRequest = null;
     } })();
@@ -2362,11 +2379,28 @@
     }
   }
 
-  async function loadProfile(userId = "", username = "") {
-    const profileView = $("#appProfile");
-    profileView.innerHTML = `<div class="app-profile-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i></div><section><b></b><b></b><b></b></section></div>`;
+  function loadProfile(userId = "", username = "") {
     const targetId = String(userId || state.profileId || (!username && !state.profileUsername ? state.user?.id : "") || "").trim();
     const targetUsername = String(username || state.profileUsername || "").trim();
+    const key = `${targetId}:${targetUsername}`;
+    if (state.profileRequest && state.profileRequestKey === key) return state.profileRequest;
+    const requestId = ++state.profileRequestId;
+    state.profileRequestKey = key;
+    const request = loadProfileData(targetId, targetUsername, requestId).finally(() => {
+      if (state.profileRequest === request) state.profileRequest = null;
+    });
+    state.profileRequest = request;
+    return request;
+  }
+
+  async function loadProfileData(targetId, targetUsername, requestId) {
+    const profileView = $("#appProfile");
+    const previous = state.profilePayload?.profile;
+    const sameProfile = previous && (targetId ? String(previous.id) === targetId : String(previous.username).toLowerCase() === targetUsername.toLowerCase());
+    if (!sameProfile) {
+      state.profilePayload = null;
+      profileView.innerHTML = `<div class="app-profile-skeleton" aria-hidden="true"><span></span><div><i></i><i></i><i></i></div><section><b></b><b></b><b></b></section></div>`;
+    }
     if (!targetId && !targetUsername) {
       state.profilePayload = null;
       profileView.innerHTML = `<div class="app-empty"><strong>Ton espace personnel</strong><span>Konnecte-toi pour voir ton profil.</span><button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button></div>`;
@@ -2375,8 +2409,9 @@
     try {
       const query = targetId ? `?view=profile&userId=${encodeURIComponent(targetId)}` : `?view=profile&username=${encodeURIComponent(targetUsername)}`;
       const data = await api(null, query);
+      if (requestId !== state.profileRequestId) return;
       const profile = data.profile;
-      if (!profile?.id) throw new Error("Ce profil n'existe pas ou plus.");
+      if (!profile?.id) throw new Error("La réponse du profil est incomplète.");
       const playlists = Array.isArray(data.playlists) ? data.playlists : [];
       const profilePosts = Array.isArray(data.posts) ? data.posts : [];
       const ownProfile = state.user?.id === profile.id;
@@ -2384,8 +2419,13 @@
       state.profilePayload = { profile, playlists, posts: profilePosts, ownProfile };
       renderProfileView();
     } catch (error) {
+      if (requestId !== state.profileRequestId) return;
+      if (sameProfile && error.status !== 404) {
+        showToast("Le profil n’a pas pu être actualisé. Réessaie dans quelques secondes.", "error");
+        return;
+      }
       state.profilePayload = null;
-      profileView.innerHTML = `<div class="app-empty"><strong>Profil introuvable.</strong><span>${escapeHtml(error.message)}</span></div>`;
+      profileView.innerHTML = `<div class="app-empty"><strong>${error.status === 404 ? "Profil introuvable." : "Le profil n’a pas pu être chargé."}</strong><span>${escapeHtml(error.message)}</span><button type="button" class="app-button app-button-small" data-app-retry-profile>Réessayer</button></div>`;
     }
   }
 
@@ -2754,12 +2794,16 @@
     const now = Date.now();
     if (now - state.lastResumeRefreshAt < 1800) return;
     state.lastResumeRefreshAt = now;
-    state.resumeRequest = Promise.allSettled([
+    state.resumeRequest = (async () => {
+      if (!state.user) await loadSession();
+      return Promise.allSettled([
       state.screen === "feed" ? loadFeed({ silent: true }) : Promise.resolve(),
+      state.screen === "profile" ? loadProfile() : Promise.resolve(),
       state.user ? loadNotifications() : Promise.resolve(),
       state.user ? loadPushConfig() : Promise.resolve(),
       loadDailyVoteData(),
-    ]).finally(() => { state.resumeRequest = null; });
+      ]);
+    })().finally(() => { state.resumeRequest = null; });
     return state.resumeRequest;
   }
 
@@ -2877,7 +2921,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=104", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=105", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2905,7 +2949,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=104", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=105", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -3059,6 +3103,8 @@
       if (close) return closeSheets();
       const mediaClose = event.target.closest("[data-app-media-close]");
       if (mediaClose) return closeMediaLightbox();
+      if (event.target.closest("[data-app-retry-feed]")) return loadFeed();
+      if (event.target.closest("[data-app-retry-profile]")) return loadProfile();
       if (!$("#appMediaLightbox")?.hidden && (event.target === $(".app-media-lightbox-content") || event.target === $("#appMediaLightboxBody"))) return closeMediaLightbox();
       const videoStart = event.target.closest("[data-app-video-start]");
       if (videoStart) {
@@ -3243,8 +3289,9 @@
         return;
       }
       void refreshAfterResume();
-      if (state.screen === "profile") loadProfile();
     });
+    window.addEventListener("online", () => { void refreshAfterResume(); });
+    window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => { if (isActive) void refreshAfterResume(); });
     showIntroWelcome();
     initInstallPrompt();
     const forceInstallGuide = new URLSearchParams(window.location.search).get("install") === "1";

@@ -1338,9 +1338,9 @@ html.app-reduced-motion .hub-mini-player.is-track-changing *,
 html.app-reduced-motion .hub-clip-loading { animation: none !important; transition-duration: .01ms !important; }
 
 /* Keep the mini-player close to the bottom navigation without covering it. */
-.hub-mini-player { bottom: calc(72px + env(safe-area-inset-bottom)); }
-html.app-ios-player .hub-mini-player { bottom: calc(70px + env(safe-area-inset-bottom)); }
-html.app-android-apk .hub-mini-player { bottom: calc(74px + env(safe-area-inset-bottom)); }
+.hub-mini-player,
+html.app-ios-player .hub-mini-player,
+html.app-android-apk .hub-mini-player { bottom: var(--hub-nav-clearance, calc(64px + env(safe-area-inset-bottom))); }
 @media (prefers-reduced-motion: reduce) {
   .hub-track-skeleton *, .hub-mini-player::before, .hub-mini-player.is-track-changing *, .hub-clip-loading { animation: none !important; transition-duration: .01ms !important; }
 }

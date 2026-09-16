@@ -108,7 +108,9 @@
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
-      return await fetch(input, { ...init, signal: controller.signal });
+      const response = await fetch(input, { ...init, signal: controller.signal });
+      await response.clone().arrayBuffer();
+      return response;
     } finally {
       window.clearTimeout(timer);
     }
@@ -481,7 +483,45 @@
   async function loadRecentActivity({ force = false } = {}) {
     if (state.activityRequest) return state.activityRequest;
     if (!force && state.activityFetchedAt && Date.now() - state.activityFetchedAt < 25_000) return;
-    state.activityRequest = fetchWithTimeout("/api/community?view=recent-activity", { cache: "no-cache", credentials: "same-origin" }).then((response) => response.ok ? response.json() : Promise.reject()).then((data) => { syncKommuCenterAccess(); state.recentActivity = data.activity || []; state.onlineMembers = data.onlineMembers || []; state.activitySummary = data.summary || {}; state.popularPosts = data.popularPosts || []; state.activityFetchedAt = Date.now(); state.liveUpdatedAt = data.serverTime || new Date().toISOString(); renderRecentActivity(); }).catch(() => { syncKommuCenterAccess(); }).finally(() => { state.activityRequest = null; });
+    state.activityRequest = (async () => {
+      try {
+        let data;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const response = await fetchWithTimeout("/api/community?view=recent-activity", { cache: "no-cache", credentials: "same-origin", headers: { Accept: "application/json" } });
+            if (!response.ok) { const error = new Error("Hub momentanément indisponible."); error.status = response.status; throw error; }
+            data = await response.json();
+            if (!Array.isArray(data.activity) || !Array.isArray(data.onlineMembers)) throw new Error("Réponse du Hub incomplète.");
+            break;
+          } catch (error) {
+            if (attempt || (error.status && error.status < 500) || navigator.onLine === false) throw error;
+            await new Promise((resolve) => setTimeout(resolve, 400));
+          }
+        }
+        syncKommuCenterAccess();
+        state.recentActivity = data.activity; state.onlineMembers = data.onlineMembers;
+        state.activitySummary = data.summary || {}; state.popularPosts = data.popularPosts || [];
+        state.activityFetchedAt = Date.now(); state.liveUpdatedAt = data.serverTime || new Date().toISOString();
+        $("#hubActivityError")?.remove();
+        renderRecentActivity();
+      } catch {
+        syncKommuCenterAccess();
+        if (!state.activityFetchedAt) {
+          for (const selector of ["#hubLiveActivityList", "#hubLiveMembers", "#hubKommuPopular"]) {
+            const section = $(selector);
+            if (section) section.innerHTML = '<p class="app-loading">Chargement interrompu. Réessaie dans quelques instants.</p>';
+          }
+        }
+        if (!$("#hubActivityError")) {
+          const notice = document.createElement("div");
+          notice.id = "hubActivityError";
+          notice.className = "app-empty";
+          notice.setAttribute("role", "status");
+          notice.innerHTML = '<span>Le Hub n’a pas pu être actualisé.</span><button type="button" class="app-button app-button-small" data-hub-retry-activity>Réessayer</button>';
+          $("#hubLiveActivityList")?.before(notice);
+        }
+      } finally { state.activityRequest = null; }
+    })();
     return state.activityRequest;
   }
 
@@ -1933,6 +1973,25 @@
     const hasTrack = Boolean(state.currentTrack); const onSocial = state.activeView === "feed"; const mini = $("#hubMiniPlayer"); const shortcut = $("#hubSocialMusicShortcut");
     mini.hidden = !hasTrack || onSocial || state.miniDismissed; shortcut.hidden = !hasTrack || state.miniShortcutDismissed || (!onSocial && !state.miniDismissed);
     document.body.classList.toggle("hub-has-player", !mini.hidden);
+    requestAnimationFrame(updateMiniPlayerPosition);
+  }
+
+  function updateMiniPlayerPosition() {
+    const nav = $(".app-bottom-nav");
+    if (!nav) return;
+    const rect = nav.getBoundingClientRect();
+    if (rect.height < 1 || getComputedStyle(nav).display === "none") return;
+    const clearance = Math.max(0, window.innerHeight - rect.top) + 4;
+    document.documentElement.style.setProperty("--hub-nav-clearance", `${Math.ceil(clearance)}px`);
+  }
+
+  function observeBottomNavigation() {
+    const nav = $(".app-bottom-nav");
+    if (!nav) return;
+    if (typeof ResizeObserver === "function") new ResizeObserver(updateMiniPlayerPosition).observe(nav);
+    window.addEventListener("resize", updateMiniPlayerPosition, { passive: true });
+    window.visualViewport?.addEventListener("resize", updateMiniPlayerPosition, { passive: true });
+    updateMiniPlayerPosition();
   }
   function applyVolume(value) { state.volume = clamp(Number(value), 0, 100); state.muted = state.volume === 0; const audio = $("#hubAudio"); audio.volume = state.volume / 100; audio.muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setVolume({ volume: state.muted ? 0 : 1 }).catch(() => {}); localStorage.setItem("immigre-app-volume", state.volume); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
   function toggleMute() { state.muted = !state.muted; $("#hubAudio").muted = state.muted; state.widget?.setVolume(state.muted ? 0 : state.volume); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setVolume({ volume: state.muted ? 0 : 1 }).catch(() => {}); localStorage.setItem("immigre-app-muted", state.muted); updatePlayerUi(); }
@@ -2401,6 +2460,7 @@
     $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubLiveActivityRefresh")?.addEventListener("click", () => loadRecentActivity({ force: true }));
+    $("#hubLiveView")?.addEventListener("click", (event) => { if (event.target.closest("[data-hub-retry-activity]")) void loadRecentActivity({ force: true }); });
     $$('[data-hub-activity-filter]').forEach((button) => button.addEventListener("click", () => { state.activityFilter = button.dataset.hubActivityFilter || "all"; $$('[data-hub-activity-filter]').forEach((item) => item.classList.toggle("is-active", item === button)); renderRecentActivity(); }));
     window.addEventListener("immigre:activity-refresh", () => { const active = state.activityRequest; if (active) active.finally(() => loadRecentActivity({ force: true })); else loadRecentActivity({ force: true }); });
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; state.miniShortcutDismissed = false; localStorage.removeItem("immigre-mini-shortcut-dismissed"); syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer); $("#hubSocialMusicClose").addEventListener("click", (event) => { event.stopPropagation(); pausePlayback(); state.miniShortcutDismissed = true; localStorage.setItem("immigre-mini-shortcut-dismissed", "1"); syncMiniPlayerVisibility(); });
@@ -2415,16 +2475,20 @@
 
   function init() {
     if (!$("#hubHomeView")) return;
+    observeBottomNavigation();
     setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(() => { void loadDailyKafmusicStatus(); void loadAlbums(); }); onViewChange("home"); void flushPendingListenRecords();
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
+        if (state.activeView === "live") void loadRecentActivity();
         recoverBackgroundCompletion();
         void flushPendingListenRecords();
         checkAppUpdates();
       }
     });
     window.addEventListener("pageshow", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
+    window.addEventListener("online", () => { if (state.activeView === "live") void loadRecentActivity({ force: true }); });
+    window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => { if (isActive && state.activeView === "live") void loadRecentActivity(); });
     window.addEventListener("focus", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
     window.addEventListener("pagehide", () => persistPlaybackSession(true));
     window.addEventListener("immigre:runtime-ready", () => { renderMusicDiscovery(); onViewChange(state.activeView); });

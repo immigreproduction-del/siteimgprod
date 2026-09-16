@@ -57,17 +57,6 @@
       program.addEventListener("click", click);
     }
   }
-  const passport = $(".exp-passport", shell);
-  const profile = $("#appProfileView") || $("#accountPage");
-  if (profile && passport) {
-    const identity = document.createElement("div");
-    identity.className = "experience-profile";
-    identity.append(passport);
-    identity.addEventListener("click", click);
-    const existingPassport = $("#webPassportSection", profile);
-    if (existingPassport) existingPassport.before(identity);
-    else profile.append(identity);
-  }
   $(".exp-community-grid", shell)?.remove();
 
   const resume = document.createElement("div");

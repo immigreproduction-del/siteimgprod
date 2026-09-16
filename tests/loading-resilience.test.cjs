@@ -13,7 +13,7 @@ assert.match(app, /if \(document\.visibilityState === "visible"\) repairInteract
 
 const hub = read("social-hub.js");
 assert.match(hub, /async function fetchWithTimeout\(/);
-assert.doesNotMatch(hub.replace(/return await fetch\(input, \{ \.\.\.init, signal: controller\.signal \}\);/, ""), /\bfetch\(/, "Hub requests must all have a deadline");
+assert.doesNotMatch(hub.replace(/const response = await fetch\(input, \{ \.\.\.init, signal: controller\.signal \}\);/, ""), /\bfetch\(/, "Hub requests must all have a deadline");
 
 const recap = read("community-recap.js");
 assert.match(recap, /signal: controller\.signal/);

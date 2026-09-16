@@ -1008,7 +1008,7 @@ body[data-home-period="night"] .hub-preview-hero { --home-glow: rgba(155,108,255
 .app-new-badge.is-leaving { animation: app-new-badge-leave 180ms ease forwards; }
 
 body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button) > span { display: inline-block; transform-origin: 50% 70%; transition: transform 200ms cubic-bezier(.2,.8,.2,1),filter 180ms ease; }
-body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button).is-active > span { transform: translateY(-2px) scale(1.09) rotate(-3deg); filter: drop-shadow(0 4px 8px rgba(255,106,61,.3)); }
+body.app-v2-identity .app-bottom-nav > button:not(.app-compose-button).is-active > span { transform: scale(1.09); filter: drop-shadow(0 4px 8px rgba(255,106,61,.3)); }
 
 body.app-v2-identity .app-view.is-active :is(.hub-preview-program,.hub-preview-games,.hub-track-card,.hub-community-playlist-card,.app-post):nth-child(-n+5) { animation: app-v2-card-arrive 220ms cubic-bezier(.2,.78,.25,1) both; }
 body.app-v2-identity .app-view.is-active :is(.hub-preview-program,.hub-preview-games,.hub-track-card,.hub-community-playlist-card,.app-post):nth-child(2) { animation-delay: 35ms; }
