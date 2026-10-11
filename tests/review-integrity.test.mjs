@@ -124,6 +124,19 @@ assert.equal(voicePost.media_type, 'voice');
 const restored = await (await communityGet(context('community?view=social-post&postId=' + voicePost.id))).json();
 assert.equal(restored.post.media[0].type, 'voice'); assert.equal(restored.post.media[0].url, vocal.url);
 
+// A vocal-only comment and a nested vocal reply survive the real API/SQLite round trip.
+response = await communityPost(context('community', { action: 'add-post-comment', postId: voicePost.id, media: vocal }));
+assert.equal(response.status, 200);
+const voiceComment = sql.prepare("SELECT id,media_type,body FROM community_post_comments WHERE post_id=? AND media_public_id='voice'").get(voicePost.id);
+assert.equal(voiceComment.media_type, 'voice'); assert.equal(voiceComment.body, '');
+response = await communityPost(context('community', { action: 'add-post-comment', postId: voicePost.id, parentCommentId: voiceComment.id, media: { ...vocal, publicId: 'voice-reply' } }));
+assert.equal(response.status, 200);
+const vocalThread = await (await communityGet(context('community?view=social-post&postId=' + voicePost.id))).json();
+const reply = vocalThread.post.comments.find(comment => comment.mediaPublicId === 'voice-reply');
+assert.equal(reply.parentId, voiceComment.id); assert.equal(reply.mediaType, 'voice'); assert.equal(reply.mediaUrl, vocal.url);
+response = await communityPost(context('community', { action: 'add-post-comment', postId: voicePost.id, parentCommentId: 'c500', media: vocal }));
+assert.equal(response.status, 404, 'A vocal reply cannot target a comment belonging to another post');
+
 // Fail the final statement: all previously deleted personal rows must roll back.
 failDeletion = true;
 await assert.rejects(communityPost(context('community', { action: 'delete-account' })), /Injected/);

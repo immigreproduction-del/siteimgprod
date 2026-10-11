@@ -2935,6 +2935,7 @@ function socialMediaMarkup(post) {
 }
 
 function socialCommentMediaMarkup(comment) {
+  if (comment?.mediaUrl && comment.mediaType === "voice") return window.ImmigreVoice.render(comment.mediaUrl, comment.displayName || comment.username);
   if (!comment?.mediaUrl || !["image", "video"].includes(comment.mediaType)) return "";
   if (comment.mediaType === "video") {
     const poster = videoPosterUrl(comment.mediaUrl);
@@ -2977,7 +2978,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
             ${communityUser ? `<form class="social-comment-form social-reply-form is-hidden" id="${escapeHtml(replyFormId)}" data-social-comment-form="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}">
               <input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." aria-label="Réponse" />
               <button class="social-comment-emote-button" type="button" data-social-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button>
-              <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
+              <button class="comment-voice-button" type="button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
               <span class="social-emote-input-preview" data-social-emote-preview hidden></span>
               <span class="social-comment-media-preview" hidden></span>
               <button class="icon-button" type="submit" aria-label="Publier la réponse" title="Publier">➜</button>
@@ -3062,7 +3063,7 @@ function socialPostMarkup(post) {
     ? `<form class="social-comment-form" data-social-comment-form="${escapeHtml(sourceId)}" data-parent-comment-id="">
         <input name="body" maxlength="500" placeholder="Ajouter un commentaire..." aria-label="Commentaire" />
         <button class="social-comment-emote-button" type="button" data-social-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button>
-        <label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
+        <button class="comment-voice-button" type="button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
         <span class="social-emote-input-preview" data-social-emote-preview hidden></span>
         <span class="social-comment-media-preview" hidden></span>
         <button class="icon-button" type="submit" aria-label="Publier le commentaire" title="Publier">➜</button>
@@ -3543,6 +3544,7 @@ function closeSocialNotifications() {
 }
 
 function resetSocialComposer() {
+  window.ImmigreVoice?.cancel();
   socialMediaAsset = null;
   socialYoutubePreviewUrl = "";
   socialSharedTrackId = "";
@@ -3628,7 +3630,7 @@ async function submitSocialPost(event) {
     return;
   }
   const body = socialPostBody?.value.trim() || "";
-  if (!body && !socialMediaAsset && !socialSharedTrackId && !socialPollEnabled && !socialYoutubePreviewUrl) {
+  if (!body && !socialMediaAsset && !socialSharedTrackId && !socialPollEnabled && !socialYoutubePreviewUrl && !window.ImmigreVoice?.pending()) {
     if (socialComposerStatus) {
       socialComposerStatus.textContent = "Ajoute un message, un média ou un titre.";
     }
@@ -3639,6 +3641,7 @@ async function submitSocialPost(event) {
     socialComposerStatus.textContent = "Publication...";
   }
   try {
+    await window.ImmigreVoice?.prepare();
     const data = await communityApi({
       action: "create-post",
       body,
@@ -3699,14 +3702,15 @@ async function toggleSocialPostAction(action, postId, payload = {}) {
 }
 
 async function submitSocialComment(form) {
+  if (form.querySelector("button[type=submit]")?.disabled) return;
   if (!communityUser) {
     openAccountAuth("login");
     return;
   }
   const input = form.querySelector("[name='body']");
   const body = input?.value.trim() || "";
-  const media = socialCommentMediaByForm.get(form) || null;
-  if (!body && !media) {
+  let media = socialCommentMediaByForm.get(form) || null;
+  if (!body && !media && !window.ImmigreVoice?.pendingComment(form)) {
     return;
   }
   const submitButton = form.querySelector("button[type='submit']");
@@ -3714,6 +3718,8 @@ async function submitSocialComment(form) {
     submitButton.disabled = true;
   }
   try {
+    await window.ImmigreVoice?.prepareComment(form);
+    media = socialCommentMediaByForm.get(form) || null;
     const data = await communityApi({
       action: "add-post-comment",
       postId: form.dataset.socialCommentForm,
@@ -3725,6 +3731,7 @@ async function submitSocialComment(form) {
     input.value = "";
     renderSocialEmoteInputPreview(input);
     socialCommentMediaByForm.delete(form);
+    window.ImmigreVoice?.cancelComment(form);
     replaceSocialPostInDom(form.dataset.socialCommentForm, socialPosts, "add-post-comment", form.dataset.parentCommentId || "");
   } catch (error) {
     window.alert(error.message);
@@ -3741,7 +3748,9 @@ function renderSocialMediaPreview() {
   let media = "";
   if (socialMediaAsset) {
     const url = escapeHtml(socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video" ? compatibleCloudinaryVideoUrl(socialMediaAsset.secureUrl) : socialMediaAsset.secureUrl);
-    media = socialMediaAsset.mediaType === "audio"
+    media = socialMediaAsset.mediaType === "voice"
+      ? window.ImmigreVoice.render(socialMediaAsset.secureUrl, "", true)
+      : socialMediaAsset.mediaType === "audio"
       ? `<audio src="${url}" controls></audio>`
       : socialMediaAsset.mediaType === "video" || socialMediaAsset.resourceType === "video"
         ? `<video src="${url}"${socialMediaAsset?.secureUrl && videoPosterUrl(socialMediaAsset.secureUrl) ? ` poster="${escapeHtml(videoPosterUrl(socialMediaAsset.secureUrl))}"` : ""} controls playsinline webkit-playsinline></video>`
@@ -3885,11 +3894,11 @@ function uploadSocialMediaFile(file) {
   });
 }
 
-async function uploadSocialCommentMedia(file) {
+async function uploadSocialCommentMedia(file, { voice = false } = {}) {
   if (!file || file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
-  if (!["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(file.type)) throw new Error("Ajoute une image ou une vidéo compatible.");
-  const mediaKind = file.type.startsWith("video/") ? "video" : "image";
-  const provider = mediaKind === "video" ? "rich-media" : "image";
+  if (!voice && !["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(file.type)) throw new Error("Ajoute une image ou une vidéo compatible.");
+  const mediaKind = voice ? "voice" : file.type.startsWith("video/") ? "video" : "image";
+  const provider = ["video", "voice"].includes(mediaKind) ? "rich-media" : "image";
   const configRoot = await loadSocialCloudinaryConfig();
   const config = configRoot.providers?.[provider] || configRoot;
   const signed = await loadSocialCloudinarySignature(config, provider, mediaKind);
@@ -7504,6 +7513,31 @@ contactForm.addEventListener("submit", async (event) => {
 
 communityLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 communityRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
+window.ImmigreVoice?.mount({
+  panel: document.querySelector("#socialVoiceComposer"), open: document.querySelector("#socialVoiceOpen"), primary: true,
+  owner: () => communityUser?.id, canAttach: () => !!communityUser && !socialMediaAsset,
+  limitMessage: "Retire le média déjà joint avant d’ajouter un vocal.",
+  upload: file => uploadSocialCommentMedia(file, { voice: true }),
+  add: asset => {
+    if (socialMediaAsset) throw new Error("Retire le média déjà joint avant d’ajouter un vocal.");
+    socialMediaAsset = { secureUrl: asset.url, mediaType: "voice", resourceType: "video", publicId: asset.publicId };
+    renderSocialMediaPreview();
+  },
+  toast: message => { if (socialComposerStatus) socialComposerStatus.textContent = message; },
+});
+window.ImmigreVoice?.comments({
+  selector: ".social-comment-form", owner: () => communityUser?.id,
+  media: form => socialCommentMediaByForm.get(form),
+  upload: file => uploadSocialCommentMedia(file, { voice: true }),
+  add: (form, asset) => {
+    if (socialCommentMediaByForm.has(form)) throw new Error("Retire le média déjà joint avant d’ajouter un vocal.");
+    socialCommentMediaByForm.set(form, asset);
+    const preview = form.querySelector(".social-comment-media-preview");
+    preview.hidden = false;
+    preview.innerHTML = `${window.ImmigreVoice.render(asset.url, "", true)}<button type="button" data-remove-social-comment-media aria-label="Retirer le vocal">×</button>`;
+  },
+  toast: message => { if (socialComposerStatus) socialComposerStatus.textContent = message; },
+});
 socialComposer?.addEventListener("submit", submitSocialPost);
 socialPostBody?.addEventListener("input", () => {
   const youtube = extractSocialYoutubePreview(socialPostBody.value);
@@ -9097,7 +9131,7 @@ if ("serviceWorker" in navigator) {
       sessionStorage.setItem("immigre-site-worker-v20-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=21", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=22", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

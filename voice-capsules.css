@@ -25,3 +25,42 @@
 @keyframes voice-pulse { to { transform: scaleY(.55); } }
 @media (max-width: 420px) { .voice-player { gap: 8px; padding: 10px; } .voice-time { max-width: 54px; white-space: normal; text-align: right; } }
 @media (prefers-reduced-motion: reduce) { .voice-wave i { animation: none !important; } }
+
+/* Keep attachments together and publication on its own row. */
+#appComposeSheet .app-sheet-heading h2 { font-size: clamp(1.65rem, 6vw, 2.2rem); }
+#appComposeForm { display: flex; flex-direction: column; gap: 12px; }
+#appComposeForm .app-compose-author { margin: 0; }
+#appComposeBody { width: 100%; box-sizing: border-box; min-height: 145px; max-height: 32vh; border-radius: 18px; }
+.app-compose-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.app-compose-tools > .app-media-button,
+.app-compose-tools > .app-text-button,
+.app-compose-tools > .app-emote-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-height: 40px; padding: 0 13px; margin: 0; border: 1px solid var(--app-line, #ffffff25); border-radius: 12px; background: var(--app-surface, #20252d); color: inherit; font-size: 13px; }
+#appComposeForm .voice-composer { margin: 0; }
+#appComposeForm .app-compose-footer { justify-content: space-between; margin: 0; padding-top: 12px; border-top: 1px solid var(--app-line, #ffffff25); }
+#appComposeForm .app-compose-footer > span { margin: 0; }
+#appComposeSubmit { min-width: 120px; }
+#appComposeStatus:empty { display: none; }
+#socialComposer .social-compose-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+#socialComposer .social-composer-footer { padding-top: 12px; }
+#socialComposer .social-tool-button, .social-compose-more summary { display: inline-flex; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid #ffffff25; border-radius: 12px; background: #ffffff06; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.social-compose-more { position: relative; }
+.social-compose-more summary { list-style: none; }
+.social-compose-more summary::-webkit-details-marker { display: none; }
+.social-compose-more > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.social-compose-publish { display: flex; justify-content: flex-end; margin-top: 14px; padding-top: 14px; border-top: 1px solid #ffffff25; }
+.app-comment-form, .social-comment-form { flex-wrap: wrap; align-items: center; }
+.app-comment-form > input[name="body"], .social-comment-form > input[name="body"] { flex: 1 1 100%; width: 100%; box-sizing: border-box; }
+.app-comment-form > button[type="submit"], .social-comment-form > button[type="submit"] { margin-left: auto; min-height: 36px; }
+.app-comment-form .comment-voice-button, .social-comment-form .comment-voice-button { width: 36px; height: 36px; padding: 0; border: 1px solid #9cddbf55; border-radius: 50%; background: #9cddbf15; color: inherit; cursor: pointer; }
+.app-comment-media-preview, .social-comment-media-preview, .comment-voice-composer { flex: 1 1 100%; min-width: 0; box-sizing: border-box; }
+.comment-voice-composer { margin: 4px 0; }
+.app-comment-form .voice-actions button, .social-comment-form .voice-actions button { width: auto; min-height: 36px; padding: 8px 12px; border-radius: 12px; }
+.app-comment-form .voice-play, .social-comment-form .voice-play { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; background: #9cddbf; color: #11241c; }
+.app-comment-form .voice-content input, .social-comment-form .voice-content input { min-height: 16px; padding: 0; border: 0; background: transparent; border-radius: 0; }
+.app-comment-form .voice-file input, .social-comment-form .voice-file input { min-height: 0; padding: 0; }
+.app-comment > div > .voice-player { margin: 8px 0; }
+body[data-page="social"] .social-comment-form { display: flex; flex-wrap: wrap; }
+body[data-page="social"] .social-comment-form .social-comment-media-preview { max-width: none; width: 100%; overflow: visible; }
+body[data-page="social"] .social-comment-form .voice-content input { min-height: 16px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+body[data-page="social"] .social-comment-form .voice-file input { min-height: 0; padding: 0; }
+.comment-voice-composer[hidden], .voice-composer[hidden] { display: none; }

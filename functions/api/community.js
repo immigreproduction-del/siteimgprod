@@ -2051,7 +2051,7 @@ export async function onRequestPost({ request, env }) {
     if (limited) return limited;
     const postBody = normalizePostBody(body.body);
     const legacyMedia = normalizeMediaUrl(body.mediaUrl)
-      ? [{ url: normalizeMediaUrl(body.mediaUrl), type: ["image", "video", "audio"].includes(body.mediaType) ? body.mediaType : "image", publicId: String(body.mediaPublicId || "").trim().slice(0, 220) }]
+      ? [{ url: normalizeMediaUrl(body.mediaUrl), type: ["image", "video", "audio", "voice"].includes(body.mediaType) ? body.mediaType : "image", publicId: String(body.mediaPublicId || "").trim().slice(0, 220) }]
       : [];
     const mediaItems = Array.isArray(body.media) ? normalizeMediaItems(body.media) : legacyMedia;
     if (Array.isArray(body.media) && body.media.length > 4) return json({ error: "Maximum 4 médias par post." }, 400);
@@ -2168,7 +2168,7 @@ export async function onRequestPost({ request, env }) {
     const commentBody = normalizePostBody(body.body).slice(0, 500);
     const parentCommentId = String(body.parentCommentId || "").trim().slice(0, 100);
     const commentMediaUrl = normalizeMediaUrl(body.media?.url);
-    const commentMediaType = ["image", "video"].includes(body.media?.type) ? body.media.type : "";
+    const commentMediaType = ["image", "video", "voice"].includes(body.media?.type) ? body.media.type : "";
     const commentMediaPublicId = String(body.media?.publicId || "").trim().slice(0, 220);
     const commentLinkPreviewUrl = normalizeYoutubeUrl(body.linkPreviewUrl);
     if (body.media && (!commentMediaUrl || !commentMediaType)) return json({ error: "Le média de la réponse est invalide." }, 400);

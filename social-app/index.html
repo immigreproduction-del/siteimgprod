@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=56" />
-    <link rel="stylesheet" href="/voice-capsules.css?v=1" />
+    <link rel="stylesheet" href="/voice-capsules.css?v=2" />
     <link rel="stylesheet" href="/app-admin.css?v=2" />
     <link rel="stylesheet" href="/social-hub.css?v=51" />
     <link rel="stylesheet" href="/social-v2.css?v=21" />
@@ -779,9 +779,13 @@
           <div class="app-quote-preview" id="appQuotePreview" hidden></div>
           <div class="app-mention-menu" id="appMentionMenu" hidden></div>
           <div class="app-upload-preview" id="appUploadPreview" hidden></div>
-          <button class="app-text-button" type="button" id="appVoiceOpen" aria-expanded="false" aria-controls="appVoiceComposer">🎙 Message vocal</button>
+          <div class="app-compose-tools" aria-label="Ajouter au post">
+            <label class="app-media-button" for="appMediaInput"><span id="appMediaButtonLabel">＋ Médias</span><input id="appMediaInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/wav,audio/x-wav,audio/wave" /></label>
+            <button class="app-text-button" type="button" id="appVoiceOpen" aria-expanded="false" aria-controls="appVoiceComposer">🎙 Vocal</button>
+            <button class="app-emote-open app-emote-open-compose" type="button" data-app-emote-open aria-label="Ajouter une emote"><span aria-hidden="true">☺</span><b>Emotes</b></button>
+          </div>
           <div class="voice-composer" id="appVoiceComposer" hidden></div>
-          <div class="app-compose-footer"><label class="app-media-button" for="appMediaInput"><span id="appMediaButtonLabel">＋ Médias</span><input id="appMediaInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/wav,audio/x-wav,audio/wave" /></label><button class="app-emote-open app-emote-open-compose" type="button" data-app-emote-open aria-label="Ajouter une emote" title="Ajouter une emote"><span aria-hidden="true">☺</span><b>Emotes</b></button><span id="appComposeCount">0 / 700</span><button class="app-button" type="submit" id="appComposeSubmit">Publier</button></div>
+          <div class="app-compose-footer"><span id="appComposeCount">0 / 700</span><button class="app-button" type="submit" id="appComposeSubmit">Publier</button></div>
           <p class="app-form-status" id="appComposeStatus"></p>
         </form>
       </section>
@@ -879,8 +883,8 @@
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/community-recap.js?v=2" defer></script>
     <script src="/social-v2.js?v=25" defer></script>
-    <script src="/voice-capsules.js?v=1" defer></script>
-    <script src="/social-app.js?v=101" defer></script>
+    <script src="/voice-capsules.js?v=2" defer></script>
+    <script src="/social-app.js?v=102" defer></script>
     <script src="/app-admin.js?v=3" defer></script>
     <script src="/music-library.js?v=2" defer></script>
     <script src="/klip-library.js?v=1" defer></script>

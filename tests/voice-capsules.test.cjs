@@ -69,6 +69,28 @@ async function main() {
   const changedAccount = context.window.ImmigreVoice.prepare(); owner = 'bob'; releaseUpload();
   await assert.rejects(changedAccount, /formulaire/); assert.equal(added.length, 1);
   context.window.ImmigreVoice.cancel();
+  // Independent comment composers cannot consume or clear each other's recordings.
+  function commentComposer() {
+    const fields = new Map(['status', 'record', 'attach', 'clear', 'file', 'preview'].map(name => [`[data-voice-${name}]`, element()]));
+    const commentPanel = element(); commentPanel.querySelector = selector => fields.get(selector);
+    const assets = [];
+    const controller = context.window.ImmigreVoice.mount({
+      panel: commentPanel, open: element(), target: 'commentaire',
+      owner: () => owner, canAttach: () => !assets.length, toast() {}, add: asset => assets.push(asset),
+      upload: async () => ({ url: 'https://res.cloudinary.com/demo/comment.mp3' }),
+    });
+    const fileInput = fields.get('[data-voice-file]');
+    const select = () => { fileInput.files = [new File(['comment'], 'reply.m4a', { type: 'audio/mp4' })]; fileInput.listeners.change(); };
+    return { controller, assets, select };
+  }
+  const left = commentComposer(), right = commentComposer();
+  left.select(); right.select();
+  assert.equal(context.window.ImmigreVoice.pending(), false, 'A comment recording is not a post recording');
+  left.controller.cancel(); assert.equal(right.controller.pending(), true);
+  await right.controller.attach(); assert.equal(right.assets[0].type, 'voice'); assert.equal(left.assets.length, 0);
+  left.select(); owner = 'another-account';
+  await assert.rejects(left.controller.attach(), /compte a changé/); assert.equal(left.assets.length, 0);
+  left.controller.cancel();
   console.log('Voice recording: permission cancellation, 30-second deadline, immediate microphone cleanup, stale callbacks and escaped playback passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

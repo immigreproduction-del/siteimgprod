@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <script src="/site-bootstrap.js?v=1"></script>
     <link rel="stylesheet" href="styles.css?v=37" />
-    <link rel="stylesheet" href="voice-capsules.css?v=1" />
+    <link rel="stylesheet" href="voice-capsules.css?v=2" />
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
     <link rel="stylesheet" href="app-runtime.css?v=4" />
@@ -446,12 +446,15 @@
                 <div class="social-compose-tools">
                   <button class="social-tool-button" type="button" id="socialMediaUpload" title="Ajouter une photo ou une vidéo">＋ Média</button>
                   <button class="social-tool-button social-emote-open" type="button" data-social-emote-open title="Ajouter une emote">☺ Emotes</button>
+                  <button class="social-tool-button" type="button" id="socialVoiceOpen" aria-expanded="false" aria-controls="socialVoiceComposer">🎙 Vocal</button>
+                  <details class="social-compose-more"><summary>＋ Options</summary><div>
                   <button class="social-tool-button" type="button" id="socialShareCurrent" title="Partager le titre en cours">♫ Titre actuel</button>
                   <button class="social-tool-button" type="button" id="socialPollToggle" title="Ajouter un sondage">▣ Sondage</button>
+                  </div></details>
                   <button class="social-tool-button is-hidden" type="button" id="socialMediaRemove" title="Retirer le média">× Retirer</button>
                 </div>
-                <button class="button primary" type="submit" id="socialPostSubmit">Publier</button>
               </div>
+              <div class="voice-composer" id="socialVoiceComposer" hidden></div>
               <div class="social-poll-editor" id="socialPollEditor" hidden>
                 <input id="socialPollQuestion" maxlength="160" placeholder="Question du sondage..." />
                 <div class="social-poll-options" id="socialPollOptions">
@@ -461,6 +464,7 @@
                 <button class="social-tool-button" type="button" id="socialPollAddOption">＋ Ajouter un choix</button>
               </div>
               <p class="social-composer-status" id="socialComposerStatus"></p>
+              <div class="social-compose-publish"><button class="button primary" type="submit" id="socialPostSubmit">Publier</button></div>
             </form>
           </section>
 
@@ -1644,8 +1648,8 @@
     <script src="/music-library.js?v=1"></script>
     <script src="/klip-library.js?v=1"></script>
     <script src="game-results.js?v=1"></script>
-    <script src="voice-capsules.js?v=1"></script>
-    <script src="script.js?v=54"></script>
+    <script src="voice-capsules.js?v=2"></script>
+    <script src="script.js?v=55"></script>
     <script src="/admin-app-gate.js?v=2"></script>
     <script src="site-app-features.js?v=6"></script>
     <script src="passport-calibration-admin.js?v=2"></script>

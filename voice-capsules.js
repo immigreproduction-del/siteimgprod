@@ -7,6 +7,8 @@
   const waveform = () => bars.map((height, index) => `<i style="--height:${height}%;--delay:${index * 35}ms"></i>`).join("");
   let activeAudio = null;
   let composer = null;
+  const controllers = new Set();
+  const commentComposers = new WeakMap();
 
   function pauseOthers(audio) {
     if (activeAudio && activeAudio !== audio) activeAudio.pause();
@@ -110,16 +112,17 @@
   }
 
   function mount(options) {
-    const panel = document.querySelector("#appVoiceComposer");
-    const open = document.querySelector("#appVoiceOpen");
+    const panel = options.panel || document.querySelector("#appVoiceComposer");
+    const open = options.open || document.querySelector("#appVoiceOpen");
     if (!panel || !open) return;
-    let file = null, objectUrl = "", mode = "idle", uploading = null, generation = 0;
+    const target = options.target || "post";
+    let file = null, objectUrl = "", mode = "idle", uploading = null, generation = 0, recordedOwner = options.owner();
     panel.innerHTML = `<div class="voice-heading"><strong>Un message avec ta voix</strong><span>30 secondes maximum</span></div>
       <p data-voice-status role="status">Appuie sur le micro, puis raconte.</p>
       <div class="voice-record-wave voice-wave" aria-hidden="true">${waveform()}</div>
       <div data-voice-preview></div><div class="voice-actions">
         <button type="button" class="app-button" data-voice-record>● Enregistrer</button>
-        <button type="button" class="app-text-button" data-voice-attach hidden>Ajouter au post</button>
+        <button type="button" class="app-text-button" data-voice-attach hidden>Ajouter au ${target}</button>
         <button type="button" class="app-text-button" data-voice-clear hidden>Recommencer</button>
         <label class="app-text-button voice-file">Joindre un vocal<input type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm" capture="microphone" data-voice-file /></label>
       </div>`;
@@ -149,7 +152,7 @@
       file = new File([blob], name || `vocal-${Date.now()}.${extension}`, { type: blob.type });
       objectUrl = URL.createObjectURL(file);
       panel.querySelector("[data-voice-preview]").innerHTML = render(objectUrl, "", true);
-      setMode("ready", `${duration ? time(duration) + " · " : ""}Réécoute ton vocal, puis ajoute-le au post.`);
+      setMode("ready", `${duration ? time(duration) + " · " : ""}Réécoute ton vocal, puis ajoute-le au ${target}.`);
     }
     const recording = new Recording(
       seconds => setMode("recording", `${time(seconds)} / 0:30 · Enregistrement en cours`),
@@ -165,7 +168,8 @@
       if (wasRecording) await recording.stop();
       if (wasRecording && !file) throw new Error("L’enregistrement est trop court ou a été interrompu. Réessaie.");
       if (!file) return;
-      if (!options.canAttach()) throw new Error("Maximum 4 médias par post. Retire un média avant d’ajouter le vocal.");
+      if (recordedOwner !== options.owner()) throw new Error("Le compte a changé. Recommence ton vocal avec le compte connecté.");
+      if (!options.canAttach()) throw new Error(options.limitMessage || "Maximum 4 médias par post. Retire un média avant d’ajouter le vocal.");
       const token = generation, owner = options.owner(); const currentFile = file;
       setMode("uploading", "Ajout du vocal en cours…");
       uploading = (async () => {
@@ -173,7 +177,7 @@
           const asset = await options.upload(currentFile);
           if (token !== generation || owner !== options.owner()) throw new Error("Le vocal n’a pas été ajouté : le formulaire a changé.");
           options.add({ ...asset, type: "voice" }); discard(); panel.hidden = true; open.setAttribute("aria-expanded", "false");
-          options.toast("Vocal ajouté. Tu peux publier ton post.");
+          options.toast(`Vocal ajouté. Tu peux envoyer ton ${target}.`);
         } catch (error) {
           if (token === generation) setMode("ready", "L’envoi a échoué. Ton vocal est conservé, tu peux réessayer.");
           throw error;
@@ -189,7 +193,9 @@
     record.addEventListener("click", () => {
       if (mode === "recording") return void recording.stop();
       if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return setMode("idle", "Utilise « Joindre un vocal » pour ajouter un enregistrement du téléphone.");
-      if (!options.canAttach()) return options.toast("Maximum 4 médias par post.");
+      if (!options.canAttach()) return options.toast(options.limitMessage || "Maximum 4 médias par post.");
+      controllers.forEach(other => { if (other.panel !== panel) other.background(); });
+      recordedOwner = options.owner();
       pauseOthers(null); setMode("requesting", "Autorise l’accès au micro…"); void recording.start();
     });
     clearButton.addEventListener("click", discard);
@@ -198,15 +204,37 @@
       const selected = fileInput.files?.[0]; fileInput.value = "";
       if (!selected) return;
       if (selected.size > 10 * 1024 * 1024) return options.toast("Le vocal doit faire moins de 10 Mo.");
-      discard(); preview(selected, 0, selected.name);
+      discard(); recordedOwner = options.owner(); preview(selected, 0, selected.name);
       status.textContent = "Les 30 premières secondes seront ajoutées. Réécoute avant de publier.";
     });
-    composer = { attach, pending: () => !!file || ["recording", "requesting", "uploading"].includes(mode), cancel: () => { discard(); panel.hidden = true; open.setAttribute("aria-expanded", "false"); }, background: () => { if (mode === "recording") void recording.stop(); else if (mode === "requesting") discard(); } };
+    const controller = { panel, attach, pending: () => !!file || ["recording", "requesting", "uploading"].includes(mode), cancel: () => { discard(); panel.hidden = true; open.setAttribute("aria-expanded", "false"); }, background: () => { if (mode === "recording") void recording.stop(); else if (mode === "requesting") discard(); } };
+    controllers.add(controller);
+    if (!options.panel || options.primary) composer = controller;
+    return controller;
   }
-  function background() { composer?.background(); activeAudio?.pause(); }
+  function comments(options) {
+    document.addEventListener("click", event => {
+      const open = event.target.closest?.("[data-comment-voice]");
+      const form = open?.closest(options.selector);
+      if (!form || commentComposers.has(form)) return;
+      const panel = document.createElement("div");
+      panel.className = "voice-composer comment-voice-composer"; panel.hidden = true;
+      form.append(panel);
+      const controller = mount({ ...options, panel, open, target: "commentaire", canAttach: () => !!options.owner() && !options.media(form), limitMessage: "Retire le média déjà joint avant d’ajouter un vocal.", add: asset => options.add(form, asset) });
+      commentComposers.set(form, controller);
+      open.click();
+    });
+  }
+  new MutationObserver(() => {
+    controllers.forEach(controller => {
+      if (!controller.panel.isConnected) { controller.cancel(); controllers.delete(controller); }
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  function cancelAll() { controllers.forEach(controller => controller.cancel()); }
+  function background() { controllers.forEach(controller => controller.background()); activeAudio?.pause(); }
   document.addEventListener("visibilitychange", () => { if (document.hidden) background(); });
-  window.addEventListener("pagehide", () => { composer?.cancel(); activeAudio?.pause(); });
-  window.addEventListener("immigre:authchange", () => composer?.cancel());
+  window.addEventListener("pagehide", () => { cancelAll(); activeAudio?.pause(); });
+  window.addEventListener("immigre:authchange", cancelAll);
   window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => { if (!isActive) background(); });
-  window.ImmigreVoice = { render, mount, Recording, prepare: () => composer?.attach(), pending: () => composer?.pending(), cancel: () => composer?.cancel() };
+  window.ImmigreVoice = { render, mount, comments, Recording, prepare: () => composer?.attach(), pending: () => composer?.pending(), cancel: () => composer?.cancel(), prepareComment: form => commentComposers.get(form)?.attach(), pendingComment: form => commentComposers.get(form)?.pending(), cancelComment: form => commentComposers.get(form)?.cancel() };
 })();
