@@ -5,6 +5,7 @@
   const time = (seconds) => `0:${String(Math.floor(Math.max(0, Number(seconds) || 0))).padStart(2, "0")}`;
   const bars = [28, 52, 38, 76, 60, 92, 48, 70, 36, 82, 56, 100, 68, 42, 86, 58, 74, 34, 62, 44];
   const waveform = () => bars.map((height, index) => `<i style="--height:${height}%;--delay:${index * 35}ms"></i>`).join("");
+  const icon = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${({ play: '<path d="m9 5 11 7-11 7Z" fill="currentColor" stroke="none"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>' })[name] || ''}</svg>`;
   let activeAudio = null;
   let composer = null;
   const controllers = new Set();
@@ -17,31 +18,33 @@
     window.dispatchEvent(new CustomEvent("immigre:voice-play"));
     activeAudio = audio;
   }
-  function render(url, author = "", preview = false) {
-    return `<div class="voice-player" data-voice-player>
+  function render(url, author = "", preview = false, duration = 0) {
+    return `<div class="voice-player${preview ? " is-preview" : ""}" data-voice-player>
       <audio src="${escape(url)}" preload="${preview ? "metadata" : "none"}" playsinline data-voice-audio></audio>
-      <button type="button" class="voice-play" data-voice-toggle aria-label="Écouter le message vocal${author ? ` de ${escape(author)}` : ""}" aria-pressed="false">▶</button>
-      <div class="voice-content"><strong>${preview ? "Écouter avant de publier" : "Message vocal"}</strong>
-        <div class="voice-wave" aria-hidden="true">${waveform()}</div>
-        <input type="range" data-voice-seek min="0" max="30" value="0" step="0.1" aria-label="Position du message vocal" />
-      </div><span class="voice-time" data-voice-time>0:00</span>
+      <button type="button" class="voice-play" data-voice-toggle aria-label="Écouter le message vocal${author ? ` de ${escape(author)}` : ""}" aria-pressed="false">${icon("play")}</button>
+      <div class="voice-content"><strong>${preview ? "Ton vocal · aperçu" : "Message vocal"}</strong>
+        <div class="voice-track"><div class="voice-wave" aria-hidden="true">${waveform()}</div>
+        <input type="range" data-voice-seek min="0" max="30" value="0" step="0.1" aria-label="Position du message vocal" /></div>
+      </div><span class="voice-time" data-voice-time>${duration ? time(duration) : "—:—"}</span>
     </div>`;
   }
   function updateAudio(audio) {
     const card = audio.closest("[data-voice-player]");
     if (!card) return;
-    const duration = Number.isFinite(audio.duration) ? Math.min(LIMIT, audio.duration) : LIMIT;
+    const knownDuration = Number.isFinite(audio.duration) && audio.duration > 0;
+    const duration = knownDuration ? Math.min(LIMIT, audio.duration) : LIMIT;
     if (audio.currentTime >= LIMIT && !audio.paused) audio.pause();
     const progress = Math.min(100, (audio.currentTime / (duration || LIMIT)) * 100);
     card.querySelectorAll(".voice-wave i").forEach((bar, index) => bar.classList.toggle("is-heard", progress > index * 5));
     card.classList.toggle("is-playing", !audio.paused && !audio.ended);
     const button = card.querySelector("[data-voice-toggle]");
-    button.textContent = audio.paused || audio.ended ? "▶" : "Ⅱ";
+    const playState = audio.paused || audio.ended ? "play" : "pause";
+    if (button.dataset.playState !== playState) { button.innerHTML = icon(playState); button.dataset.playState = playState; }
     button.setAttribute("aria-pressed", String(!audio.paused && !audio.ended));
     button.setAttribute("aria-label", audio.paused || audio.ended ? "Écouter le message vocal" : "Mettre le message vocal en pause");
     const seek = card.querySelector("[data-voice-seek]");
     seek.max = String(duration || LIMIT); seek.value = String(audio.currentTime || 0);
-    card.querySelector("[data-voice-time]").textContent = audio.currentTime > 0 ? `${time(audio.currentTime)} / ${time(duration)}` : time(duration);
+    card.querySelector("[data-voice-time]").textContent = audio.currentTime > 0 ? `${time(audio.currentTime)} / ${knownDuration ? time(duration) : "—:—"}` : knownDuration ? time(duration) : "—:—";
   }
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-voice-toggle]");
@@ -117,26 +120,33 @@
     if (!panel || !open) return;
     const target = options.target || "post";
     let file = null, objectUrl = "", mode = "idle", uploading = null, generation = 0, recordedOwner = options.owner();
-    panel.innerHTML = `<div class="voice-heading"><strong>Un message avec ta voix</strong><span>30 secondes maximum</span></div>
-      <p data-voice-status role="status">Appuie sur le micro, puis raconte.</p>
-      <div class="voice-record-wave voice-wave" aria-hidden="true">${waveform()}</div>
+    panel.innerHTML = `<div class="voice-heading"><div><span class="voice-eyebrow">CAPSULE VOCALE</span><strong>Fais entendre ta voix</strong></div><button type="button" class="voice-dismiss" data-voice-dismiss aria-label="Annuler le vocal et fermer">×</button></div>
+      <div class="voice-record-stage"><span class="voice-mic-badge">${icon("mic")}</span><div><span class="voice-phase" data-voice-phase>Prêt à enregistrer</span><span class="voice-clock" data-voice-clock>0:00 <small>/ 0:30</small></span></div></div>
+      <div class="voice-record-progress" aria-hidden="true"><i></i></div>
+      <p data-voice-status role="status">30 secondes pour raconter, réécouter et partager.</p>
       <div data-voice-preview></div><div class="voice-actions">
-        <button type="button" class="app-button" data-voice-record>● Enregistrer</button>
-        <button type="button" class="app-text-button" data-voice-attach hidden>Ajouter au ${target}</button>
-        <button type="button" class="app-text-button" data-voice-clear hidden>Recommencer</button>
-        <label class="app-text-button voice-file">Joindre un vocal<input type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm" capture="microphone" data-voice-file /></label>
-      </div>`;
+        <button type="button" class="app-button voice-primary" data-voice-record>${icon("mic")} Enregistrer</button>
+        <button type="button" class="app-button voice-primary" data-voice-attach hidden>Utiliser ce vocal</button>
+        <button type="button" class="app-text-button voice-secondary" data-voice-clear hidden>Refaire</button>
+      </div><details class="voice-import"><summary>Déjà un enregistrement ?</summary><label class="app-text-button voice-file">Choisir un fichier audio<input type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm" data-voice-file /></label></details>`;
     const status = panel.querySelector("[data-voice-status]");
     const record = panel.querySelector("[data-voice-record]");
     const attachButton = panel.querySelector("[data-voice-attach]");
     const clearButton = panel.querySelector("[data-voice-clear]");
     const fileInput = panel.querySelector("[data-voice-file]");
+    const dismiss = panel.querySelector("[data-voice-dismiss]");
+    const clock = panel.querySelector("[data-voice-clock]");
+    const phase = panel.querySelector("[data-voice-phase]");
     function setMode(next, message) {
       mode = next; panel.dataset.mode = next;
-      record.textContent = next === "recording" ? "■ Terminer" : "● Enregistrer";
+      record.innerHTML = `${icon(next === "recording" ? "stop" : "mic")} ${next === "recording" ? "Terminer" : next === "requesting" ? "Accès au micro…" : "Enregistrer"}`;
+      record.hidden = ["ready", "uploading"].includes(next);
       record.disabled = ["requesting", "uploading", "ready"].includes(next);
       attachButton.hidden = next !== "ready"; clearButton.hidden = next !== "ready";
       fileInput.disabled = ["requesting", "recording", "uploading"].includes(next);
+      if (dismiss) dismiss.disabled = next === "uploading";
+      if (phase) phase.textContent = ({ idle: "Prêt à enregistrer", requesting: "Autorisation du micro", recording: "Enregistrement en cours", ready: "Prêt à partager", uploading: "Préparation du vocal…" })[next];
+      panel.setAttribute("aria-busy", String(next === "uploading"));
       if (message && status.textContent !== message) status.textContent = message;
     }
     function discard() {
@@ -144,6 +154,8 @@
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       file = null; objectUrl = ""; panel.querySelector("[data-voice-preview]").innerHTML = "";
       setMode("idle", "Appuie sur le micro, puis raconte.");
+      if (clock) clock.innerHTML = '0:00 <small>/ 0:30</small>';
+      panel.style?.setProperty("--record-progress", "0%");
     }
     function preview(blob, duration, name = "") {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -151,11 +163,15 @@
       const extension = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
       file = new File([blob], name || `vocal-${Date.now()}.${extension}`, { type: blob.type });
       objectUrl = URL.createObjectURL(file);
-      panel.querySelector("[data-voice-preview]").innerHTML = render(objectUrl, "", true);
-      setMode("ready", `${duration ? time(duration) + " · " : ""}Réécoute ton vocal, puis ajoute-le au ${target}.`);
+      panel.querySelector("[data-voice-preview]").innerHTML = render(objectUrl, "", true, duration);
+      setMode("ready", "Réécoute ton vocal. Tu peux le refaire ou le garder pour ta publication.");
     }
     const recording = new Recording(
-      seconds => setMode("recording", `${time(seconds)} / 0:30 · Enregistrement en cours`),
+      seconds => {
+        setMode("recording", "Parle à ton rythme. Appuie sur Terminer quand tu as fini.");
+        if (clock) clock.innerHTML = `${time(seconds)} <small>/ 0:30</small>`;
+        panel.style?.setProperty("--record-progress", `${seconds / LIMIT * 100}%`);
+      },
       preview,
       error => setMode("idle", ["NotAllowedError", "SecurityError"].includes(error.name)
         ? "Autorise le micro dans les réglages, ou utilise « Joindre un vocal »."
@@ -199,6 +215,7 @@
       pauseOthers(null); setMode("requesting", "Autorise l’accès au micro…"); void recording.start();
     });
     clearButton.addEventListener("click", discard);
+    dismiss?.addEventListener("click", () => { discard(); panel.hidden = true; open.setAttribute("aria-expanded", "false"); });
     attachButton.addEventListener("click", () => { void attach().catch(error => options.toast(error.message)); });
     fileInput.addEventListener("change", () => {
       const selected = fileInput.files?.[0]; fileInput.value = "";

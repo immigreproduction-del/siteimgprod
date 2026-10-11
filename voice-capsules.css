@@ -64,3 +64,73 @@ body[data-page="social"] .social-comment-form .social-comment-media-preview { ma
 body[data-page="social"] .social-comment-form .voice-content input { min-height: 16px; padding: 0; border: 0; background: transparent; box-shadow: none; }
 body[data-page="social"] .social-comment-form .voice-file input { min-height: 0; padding: 0; }
 .comment-voice-composer[hidden], .voice-composer[hidden] { display: none; }
+
+/* Shared writing and attachment layout, from desktop to the mobile sheet. */
+#appComposeSheet { padding: 20px 18px max(18px, env(safe-area-inset-bottom)); }
+#appComposeSheet .app-sheet-heading { align-items: flex-start; margin-bottom: 18px; }
+#appComposeSheet .app-sheet-heading h2 { margin: 4px 0 0; font-size: 1.85rem; letter-spacing: -.035em; }
+#appComposeForm .app-compose-author { padding: 2px 0 4px; font-size: 14px; }
+.compose-writing { overflow: hidden; border: 1px solid var(--app-line, var(--social-line, #ffffff25)); border-radius: 18px; background: var(--app-surface, var(--social-surface, #ffffff06)); transition: border-color .18s; }
+.compose-writing:focus-within { border-color: #9cddbf99; }
+#appComposeBody, #socialComposer #socialPostBody { display: block; min-height: 128px; width: 100%; margin: 0; padding: 16px; box-sizing: border-box; border: 0; border-radius: 0; box-shadow: none; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; line-height: 1.6; resize: vertical; }
+.compose-writing-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 16px 12px; color: var(--app-muted, var(--social-muted, #aaa)); font-size: 11px; }
+.compose-writing-meta > span:last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+#appComposeForm .app-compose-tools, #socialComposer .social-compose-tools { padding: 4px 0; }
+.app-compose-tools > button[aria-expanded="true"], #socialComposer button[aria-expanded="true"] { border-color: #9cddbf; background: #9cddbf18; }
+.compose-publish-hint { font-size: 12px; color: var(--app-muted, var(--social-muted, #aaa)); }
+#appComposeForm .app-compose-footer, #socialComposer .social-compose-publish { justify-content: space-between; align-items: center; }
+#appComposeSubmit, #socialPostSubmit { display: inline-flex; justify-content: center; align-items: center; gap: 18px; min-height: 44px; border-radius: 14px; }
+#socialComposer .social-composer-heading { align-items: center; gap: 12px; margin-bottom: 16px; }
+#socialComposer .social-composer-heading h2 { font-size: 1.6rem; letter-spacing: -.025em; }
+#socialComposer .social-composer-heading .eyebrow { font-size: 10px; margin-bottom: 4px; }
+#socialComposer .social-media-preview { margin: 12px 0; padding: 0; border: 0; background: transparent; }
+#socialComposer .social-media-preview > img, #socialComposer .social-media-preview > video, #socialComposer .social-media-preview .social-media-open-button { max-height: 220px; border-radius: 16px; overflow: hidden; }
+#appUploadPreview { gap: 10px; margin: 0; }
+#appUploadPreview .app-upload-preview-item { min-height: 120px; border-radius: 16px; }
+#appUploadPreview .app-upload-preview-item.is-voice { grid-column: 1 / -1; display: block; min-height: 0; padding: 12px 42px 12px 12px; background: transparent; }
+#appUploadPreview .is-voice > .voice-player { border: 0; padding: 0; background: transparent; }
+#appQuotePreview { padding: 14px; border-radius: 16px; border-left: 3px solid #9cddbf; }
+#socialComposer .social-poll-editor { margin-top: 12px; padding: 14px; border: 1px solid var(--social-line, #ffffff25); border-radius: 16px; }
+
+.voice-player { padding: 12px; border-radius: 16px; background: linear-gradient(120deg, #9cddbf12, #9cddbf05); }
+.voice-play { display: grid; place-items: center; transition: transform .15s, background .15s; }
+.voice-play:active { transform: scale(.94); }
+.voice-content strong { font-size: 11px; font-weight: 600; color: var(--app-muted, var(--social-muted, #aaa)); }
+.voice-track { position: relative; min-height: 30px; }
+.voice-track .voice-wave { height: 30px; }
+.voice-track input[data-voice-seek] { position: absolute; inset: -7px 0; height: 44px; margin: 0; opacity: 0; width: 100%; cursor: pointer; }
+.voice-track:focus-within { outline: 2px solid #9cddbf; outline-offset: 3px; border-radius: 4px; }
+.voice-player.is-playing .voice-wave i { animation: none; }
+.voice-player .voice-wave i { transition: background .15s; }
+.voice-time { font-size: 11px; min-width: 38px; text-align: right; }
+.voice-composer { background: linear-gradient(135deg, #9cddbf0d, transparent); border-color: #9cddbf38; padding: 16px; }
+.voice-heading { align-items: center; }
+.voice-heading > div { display: grid; gap: 4px; }
+.voice-eyebrow { font-size: 9px !important; letter-spacing: .12em; font-weight: 700; color: #9cddbf !important; }
+.voice-heading strong { font-size: 15px; }
+.voice-dismiss, .app-comment-form .voice-dismiss, .social-comment-form .voice-dismiss { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0; border: 1px solid #ffffff18; border-radius: 50%; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }
+.voice-record-stage { display: flex; align-items: center; gap: 14px; padding: 20px 0 12px; }
+.voice-mic-badge { display: grid; place-items: center; width: 52px; height: 52px; flex: 0 0 52px; border-radius: 18px; background: #9cddbf16; color: #9cddbf; }
+.voice-mic-badge svg { width: 25px; height: 25px; }
+.voice-phase { display: block; font-size: 11px; color: var(--app-muted, #aaa); margin-bottom: 4px; }
+.voice-clock { display: block; font-size: 26px; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.voice-clock small { font-size: 13px; font-weight: 400; color: var(--app-muted, #aaa); letter-spacing: 0; }
+.voice-record-progress { height: 4px; border-radius: 4px; background: #9cddbf16; overflow: hidden; }
+.voice-record-progress i { display: block; width: var(--record-progress, 0%); height: 100%; background: #9cddbf; transition: width .1s linear; }
+.voice-composer p { margin: 12px 0; font-size: 12px; line-height: 1.5; }
+.voice-actions .voice-primary { display: inline-flex; gap: 8px; align-items: center; justify-content: center; flex: 1; min-height: 44px; border: 0; border-radius: 12px; padding: 10px 14px; font: inherit; font-size: 13px; font-weight: 650; background: #9cddbf; color: #11241c; cursor: pointer; }
+.voice-actions .voice-secondary { min-height: 44px; border: 1px solid #ffffff25; border-radius: 12px; padding: 10px 14px; background: transparent; color: inherit; cursor: pointer; }
+.voice-import { margin-top: 14px; font-size: 11px; color: var(--app-muted, #aaa); }
+.voice-import summary { width: fit-content; cursor: pointer; }
+.voice-import .voice-file { display: inline-block; margin-top: 10px; padding: 8px 0; }
+.voice-composer[data-mode="recording"] .voice-mic-badge { color: #f4937c; background: #f4937c18; }
+.voice-composer[data-mode="recording"] .voice-record-progress i { background: #f4937c; }
+.voice-composer[data-mode="recording"] .voice-mic-badge { animation: voice-breathe 1.5s ease-in-out infinite; }
+.voice-composer[data-mode="ready"] .voice-record-stage, .voice-composer[data-mode="ready"] .voice-record-progress,
+.voice-composer[data-mode="uploading"] .voice-record-stage, .voice-composer[data-mode="uploading"] .voice-record-progress { display: none; }
+.voice-composer[data-mode="recording"] .voice-import, .voice-composer[data-mode="requesting"] .voice-import, .voice-composer[data-mode="uploading"] .voice-import { display: none; }
+.voice-actions [hidden] { display: none !important; }
+.voice-composer button:disabled { opacity: .55; cursor: wait; }
+@keyframes voice-breathe { 50% { box-shadow: 0 0 0 7px #f4937c0a; } }
+@media (prefers-reduced-motion: reduce) { .voice-composer[data-mode="recording"] .voice-mic-badge { animation: none; } .voice-play, .voice-record-progress i, .compose-writing { transition: none; } }
+@media (max-width: 380px) { .compose-writing-meta { padding: 0 12px 10px; font-size: 10px; gap: 6px; } .app-compose-tools > .app-media-button, .app-compose-tools > button { padding: 0 10px; } }

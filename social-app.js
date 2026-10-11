@@ -2170,7 +2170,7 @@
       return;
     }
     preview.hidden = false;
-    preview.innerHTML = `${state.youtubeUrl ? `<div class="app-upload-preview-item app-youtube-preview"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeVideoIdFromUrl(state.youtubeUrl))}?playsinline=1&rel=0" title="Aperçu YouTube"></iframe><button type="button" data-remove-youtube aria-label="Retirer l'aperçu YouTube">×</button></div>` : ""}${state.media.map((item, index) => `<div class="app-upload-preview-item">${item.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} playsinline webkit-playsinline preload="metadata"></video>` : ["audio", "voice"].includes(item.type) ? `<div class="app-upload-audio"><span>♫</span><small>${item.type === "voice" ? "Message vocal" : `Audio ${index + 1}`}</small></div>` : `<img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Aperçu du média ${index + 1}" />`}<button type="button" data-remove-media="${index}" aria-label="Retirer ce média">×</button></div>`).join("")}`;
+    preview.innerHTML = `${state.youtubeUrl ? `<div class="app-upload-preview-item app-youtube-preview"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeVideoIdFromUrl(state.youtubeUrl))}?playsinline=1&rel=0" title="Aperçu YouTube"></iframe><button type="button" data-remove-youtube aria-label="Retirer l'aperçu YouTube">×</button></div>` : ""}${state.media.map((item, index) => `<div class="app-upload-preview-item${item.type === "voice" ? " is-voice" : ""}">${item.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} playsinline webkit-playsinline preload="metadata"></video>` : item.type === "voice" ? window.ImmigreVoice.render(item.url, "", true) : item.type === "audio" ? `<div class="app-upload-audio"><span>♫</span><small>${item.type === "voice" ? "Message vocal" : `Audio ${index + 1}`}</small></div>` : `<img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Aperçu du média ${index + 1}" />`}<button type="button" data-remove-media="${index}" aria-label="Retirer ce média">×</button></div>`).join("")}`;
   }
 
   async function submitPost(event) {
@@ -2931,7 +2931,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=108", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=109", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2959,7 +2959,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=108", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=109", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
