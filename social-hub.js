@@ -1360,8 +1360,12 @@
     }
     state.miniTrackId = String(track.id);
     syncMiniPlayerVisibility();
-    $("#hubMiniArtwork").src = artwork; $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
-    $("#hubPlayerArtwork").src = artwork; $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
+    for (const selector of ["#hubMiniArtwork", "#hubPlayerArtwork"]) {
+      const image = $(selector);
+      if (image.getAttribute("src") !== artwork) image.src = artwork;
+    }
+    $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
+    $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerBackground").style.backgroundImage = useIosPlayback ? "none" : `url("${artwork}")`;
     $("#hubPlayerStatus").textContent = state.buffering ? "Chargement..." : state.isPlaying ? (state.androidNative ? "Lecture Android haute fidélité" : "Lecture en cours") : "En pause";
     $("#hubPlayerScreen").classList.toggle("is-playing", state.isPlaying);
@@ -1903,10 +1907,10 @@
     if (!image) return;
     const rect = image.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    state.artworkTransition = { src: image.currentSrc || image.src, rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, capturedAt: Date.now() };
+    state.artworkTransition = { image, src: image.currentSrc || image.src, rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, capturedAt: Date.now() };
   }
 
-  function animateArtworkFlight(from, to, src, targetImage) {
+  function animateArtworkFlight(from, to, src, targetImage, sourceImage) {
     if (reducedMotion() || !src || !from?.width || !to?.width || !("animate" in Element.prototype)) return;
     animateArtworkFlight.cancel?.();
     const clone = document.createElement("img");
@@ -1914,21 +1918,32 @@
     clone.src = src;
     clone.alt = "";
     Object.assign(clone.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
-    document.body.append(clone);
     const deltaX = to.left - from.left;
     const deltaY = to.top - from.top;
     const scaleX = to.width / from.width;
     const scaleY = to.height / from.height;
-    const radius = targetImage ? parseFloat(getComputedStyle(targetImage).borderTopLeftRadius) || 0 : 10;
+    const corner = image => image ? parseFloat(getComputedStyle(image.closest(".hub-player-art,.hub-mini-art") || image).borderTopLeftRadius) || parseFloat(getComputedStyle(image).borderTopLeftRadius) || 0 : 10;
+    const radius = corner(targetImage);
+    const sourceRadius = `${corner(sourceImage) / from.width * 100}%`;
     const targetRadius = `${radius / to.width * 100}%`;
-    const animation = clone.animate([
-      { borderRadius: "10px", opacity: 0.96, transform: "translate3d(0,0,0) scale(1)" },
-      { borderRadius: targetRadius, opacity: 1, transform: `translate3d(${deltaX}px,${deltaY}px,0) scale(${scaleX},${scaleY})` },
-    ], { duration: 260, easing: "cubic-bezier(.2,.82,.2,1)", fill: "both" });
+    let animation, cancelled = false;
+    const startedAt = Date.now();
     const cleanup = () => { clone.remove(); if (animateArtworkFlight.cancel === cancel) animateArtworkFlight.cancel = null; };
-    const cancel = () => { animation.cancel(); cleanup(); };
+    const cancel = () => { cancelled = true; animation?.cancel(); cleanup(); };
     animateArtworkFlight.cancel = cancel;
-    animation.finished.catch(() => {}).finally(cleanup);
+    // Avoid an undecoded cover flashing, or a delayed flight after navigation.
+    const start = () => {
+      if (cancelled || Date.now() - startedAt > 200) return cleanup();
+      document.body.append(clone);
+      animation = clone.animate([
+        { borderRadius: sourceRadius, opacity: 1, transform: "translate3d(0,0,0) scale(1)" },
+        { borderRadius: targetRadius, opacity: 1, transform: `translate3d(${deltaX}px,${deltaY}px,0) scale(${scaleX},${scaleY})` },
+      ], { duration: 260, easing: "cubic-bezier(.2,.82,.2,1)", fill: "both" });
+      animation.finished.catch(() => {}).finally(cleanup);
+    };
+    if (clone.complete && clone.naturalWidth) start();
+    else if (clone.decode) clone.decode().then(start, cleanup);
+    else cleanup();
   }
 
   function animateArtworkIntoPlayer() {
@@ -1937,11 +1952,12 @@
     if (!transition || Date.now() - transition.capturedAt > 1600) return;
     const targetImage = $("#hubPlayerArtwork");
     const target = targetImage?.getBoundingClientRect();
-    if (target?.width) animateArtworkFlight(transition.rect, target, transition.src, targetImage);
+    if (target?.width) animateArtworkFlight(transition.rect, target, transition.src, targetImage, transition.image);
   }
 
   function openPlayer() {
     if (!state.currentTrack) return;
+    animateArtworkFlight.cancel?.();
     const player = $("#hubPlayerScreen");
     window.clearTimeout(closePlayer.timer);
     state.miniDismissed = false;
@@ -1959,6 +1975,7 @@
   function closePlayer() {
     const player = $("#hubPlayerScreen");
     if (player.hidden || player.classList.contains("is-closing")) return;
+    animateArtworkFlight.cancel?.();
     const finish = () => {
       player.hidden = true;
       player.classList.remove("is-visible", "is-closing", "is-dragging");
@@ -1971,7 +1988,7 @@
     updateMiniPlayerPosition();
     const targetImage = $("#hubMiniArtwork");
     const to = targetImage?.getBoundingClientRect();
-    if (from?.width && to?.width && !$("#hubMiniPlayer").hidden) animateArtworkFlight(from, to, $("#hubPlayerArtwork")?.currentSrc || $("#hubPlayerArtwork")?.src, targetImage);
+    if (from?.width && to?.width && !$("#hubMiniPlayer").hidden) animateArtworkFlight(from, to, $("#hubPlayerArtwork")?.currentSrc || $("#hubPlayerArtwork")?.src, targetImage, $("#hubPlayerArtwork"));
     if (!isAppPlayer || reducedMotion()) return finish();
     player.classList.remove("is-visible", "is-dragging");
     player.classList.add("is-closing");
@@ -2415,7 +2432,7 @@
       if (dy > -40 || -dy < Math.abs(dx) * 1.3 || mini.hidden) return;
       suppressClickUntil = performance.now() + 400;
       const image = $("#hubMiniArtwork");
-      state.artworkTransition = { src: image.currentSrc || image.src, rect: image.getBoundingClientRect(), capturedAt: Date.now() };
+      state.artworkTransition = { image, src: image.currentSrc || image.src, rect: image.getBoundingClientRect(), capturedAt: Date.now() };
       openPlayer();
     });
     window.addEventListener("pointercancel", () => { gesture = null; });

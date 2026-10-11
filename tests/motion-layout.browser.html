@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vérification de stabilité des médias</title>
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/social-app.css"><link rel="stylesheet" href="/social-comfort.css"><link rel="stylesheet" href="/social-hub.css">
+<body data-page="social" style="padding:20px;background:#101114">
+<main style="max-width:340px;margin:auto">
+<h2 style="font-size:18px">Médias sans saut de hauteur</h2>
+<p id="result">Prêt : images non chargées</p>
+<div class="app-post-media" style="width:100%;margin:12px 0"><button type="button" class="app-post-media-item app-media-open"><img data-test-image alt="Photo dans l’app"></button></div>
+<div class="social-post-media"><button type="button" class="social-media-open-button"><img data-test-image alt="Photo sur le site"></button></div>
+<div class="app-post-media app-post-gallery" style="width:100%;margin:12px 0"><button type="button" class="app-post-media-item app-media-open"><img data-test-image alt="Galerie 1"></button><button type="button" class="app-post-media-item app-media-open"><img data-test-image alt="Galerie 2"></button></div>
+<div class="app-post-media" style="width:100%;margin:12px 0"><div class="app-post-media-item app-post-video"><video playsinline controls preload="none"></video></div></div>
+<button id="load" class="voice-play" style="width:auto;padding:0 12px;border-radius:10px">Charger les images</button>
+</main><script>
+const images = [...document.querySelectorAll('[data-test-image]')];
+const frames = [...document.querySelectorAll('.app-media-open,.social-media-open-button,.app-post-video')];
+const height = () => frames.map(frame => frame.getBoundingClientRect().height);
+const before = height();
+document.querySelector('#load').onclick = async () => {
+  images.forEach(image => image.src = '/assets/logos/immigre-production-logo.png');
+  await Promise.all(images.map(image => image.decode()));
+  await new Promise(requestAnimationFrame);
+  const after = height();
+  document.querySelector('#result').textContent = before.every((value,index) => value > 0 && Math.abs(value-after[index]) < 1) ? 'PASS : aucune variation de hauteur après chargement' : `FAIL : ${before} → ${after}`;
+};
+</script></body></html>
