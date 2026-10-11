@@ -996,11 +996,12 @@
       credentials: "same-origin",
       cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ action: "start-kafmillion-run" }),
+      body: JSON.stringify({ action: "start-kafmillion-run", themes: [...state.selectedThemes] }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok || !data.result?.runId) throw new Error(data.error || "Impossible de démarrer la partie rémunérable.");
     state.runId = data.result.runId;
+    QUESTIONS = data.result.questions;
     updateRewardCounter(data.result);
   }
 
@@ -1093,7 +1094,26 @@
     });
   }
 
-  function revealAnswer(index, item, buttons, selected) {
+  async function revealAnswer(index, item, buttons, selected) {
+    const round = state.questionIndex;
+    const runId = state.runId;
+    try {
+      const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10000), body: JSON.stringify({ action: "answer-kafmillion", runId: state.runId, round, answer: index }) });
+      const data = await response.json();
+      if (!response.ok || !data.result?.accepted) throw new Error(data.error || "Réponse non enregistrée.");
+      if (runId !== state.runId || round !== state.questionIndex || game.dataset.screen !== "question") return;
+      item.correct = data.result.correct;
+    } catch (error) {
+      if (runId !== state.runId || round !== state.questionIndex || game.dataset.screen !== "question") return;
+      game.classList.remove("is-suspense");
+      state.locked = false;
+      selected.classList.remove("is-selected");
+      buttons.forEach((button) => { button.disabled = false; });
+      ["#kqmFifty", "#kqmAudienceButton", "#kqmPhone", "#kqmQuit"].forEach((selector) => { $(selector).disabled = false; });
+      setMood("wrong", "Connexion interrompue. Sélectionne à nouveau ta réponse pour réessayer.");
+      return;
+    }
     if (isFinalQuestion()) {
       revealFinalAnswer(index, item, buttons, selected);
       return;

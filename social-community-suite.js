@@ -24,6 +24,7 @@
     canManageIdeas: false,
     ideaCommentsOpen: new Set(),
     tracks: [],
+    pendingBlindFlush: null,
     scores: [],
     blind: {
       active: false,
@@ -446,6 +447,7 @@
         state.tracks.length ? Promise.resolve({ tracks: state.tracks }) : fetch("/api/tracks", { cache: "no-store" }).then((response) => response.json()),
       ]);
       state.user = scores.user || null;
+      void flushBlindtestResults();
       state.scores = scores.scores || [];
       window.dispatchEvent(new CustomEvent("immigre:blindtest-status", { detail: { played: Boolean(state.user?.id && state.scores.some((score) => score.userId === state.user.id && score.gamesPlayed > 0)) } }));
       state.tracks = (catalog.tracks || []).filter((track) => track.streamUrl && track.title);
@@ -542,6 +544,7 @@
   }
 
   async function startBlindtest() {
+    if (state.blind.starting) return;
     if (state.tracks.length < 4) return showToast("Les titres sont encore en préparation.", "error");
     stopBlindtest(true);
     localStorage.setItem("immigre-kafblindtest-played", "1");
@@ -555,6 +558,27 @@
     state.blind.correctTimeMs = 0;
     state.blind.roundStartedAt = 0;
     state.blind.pool = shuffled(uniqueTracks(state.tracks)).slice(0, 10);
+    state.blind.runId = "";
+    state.blind.userId = "";
+    const token = state.blind.countdownToken;
+    // Unlock the audio element in the tap, before waiting for the server (notably on iOS).
+    primeBlindtestAudio();
+    if (state.user) {
+      state.blind.starting = true;
+      try {
+        const issued = await api("", { action: "start-blindtest" });
+        if (!state.blind.active || token !== state.blind.countdownToken) return;
+        state.blind.runId = issued.runId;
+        state.blind.userId = issued.userId;
+        state.blind.pool = issued.questions;
+      } catch (error) {
+        if (token !== state.blind.countdownToken) return;
+        state.blind.active = false;
+        void leaveBlindtestImmersive({ cancelGame: true });
+        showToast("Impossible de démarrer la partie. Vérifie ta connexion puis réessaie.", "error");
+        return;
+      } finally { state.blind.starting = false; }
+    }
     $("#hubBlindtestStart").hidden = true;
     primeBlindtestAudio();
     startBlindtestCountdown();
@@ -694,13 +718,28 @@
     update();
   }
 
-  function answerBlindtest(trackId) {
+  async function answerBlindtest(trackId) {
     if (!state.blind.active || state.blind.answered || !state.blind.roundStartedAt) return;
+    const runId = state.blind.runId;
+    const round = state.blind.round;
+    const answerTime = Math.max(0, Math.min(state.blind.roundDurationMs, performance.now() - state.blind.roundStartedAt));
     state.blind.answered = true;
     cancelAnimationFrame(state.blind.timer);
     $("#hubBlindtestAudio").pause();
-    const correct = trackId === state.blind.current.id;
-    const answerTime = Math.max(0, Math.min(state.blind.roundDurationMs, performance.now() - state.blind.roundStartedAt));
+    let correct = trackId === state.blind.current.id;
+    if (state.blind.runId) {
+      try {
+        const data = await api("", { action: "answer-blindtest", runId: state.blind.runId, round: state.blind.round - 1, answer: trackId });
+        if (!state.blind.active || state.blind.runId !== runId || state.blind.round !== round) return;
+        correct = data.result.isCorrect;
+      } catch (error) {
+        if (!state.blind.active || state.blind.runId !== runId || state.blind.round !== round) return;
+        $("#hubBlindtestFeedback").textContent = "Connexion interrompue. Réessaie l’enregistrement de cette réponse.";
+        $("#hubBlindtestOptions").innerHTML = '<button type="button" data-blind-retry>Réessayer</button>';
+        $("[data-blind-retry]").addEventListener("click", () => { state.blind.answered = false; void answerBlindtest(trackId); }, { once: true });
+        return;
+      }
+    }
     if (correct) {
       state.blind.score += 1;
       state.blind.correctTimeMs += answerTime;
@@ -736,18 +775,42 @@
     const start = $("#hubBlindtestStart");
     start.hidden = false;
     start.textContent = "Rejouer";
-    if (!state.user) {
+    if (!state.blind.userId) {
       showToast("Konnecte-toi pour enregistrer ton score.");
       return;
     }
+    const pendingKey = `immigre-blindtest-pending-${state.blind.userId}`;
+    const pending = JSON.parse(localStorage.getItem(pendingKey) || "[]");
+    if (!pending.includes(state.blind.runId)) pending.push(state.blind.runId);
+    localStorage.setItem(pendingKey, JSON.stringify(pending));
+    await flushBlindtestResults();
+  }
+
+  async function flushBlindtestResults() {
+    if (!state.user) return;
+    if (state.pendingBlindFlush) await state.pendingBlindFlush;
+    if (!state.user) return;
+    const userId = state.user.id;
+    const key = `immigre-blindtest-pending-${userId}`;
+    state.pendingBlindFlush = (async () => {
+    for (const runId of JSON.parse(localStorage.getItem(key) || "[]")) {
     try {
-      const data = await api("", { action: "submit-blindtest-score", score: state.blind.score, timeMs: Math.round(state.blind.correctTimeMs) });
+      const data = await api("", { action: "submit-blindtest-score", runId });
+      const remaining = JSON.parse(localStorage.getItem(key) || "[]").filter((id) => id !== runId);
+      localStorage.setItem(key, JSON.stringify(remaining));
+      if (state.user?.id !== userId) return;
       state.scores = data.scores || state.scores;
       renderBlindtestLeaderboard();
       const awarded = Number(data.reward?.awarded || 0);
       showToast(awarded > 0 ? `Score enregistré : +${awarded} Kafpoints.` : data.reward?.capped ? "Score enregistré. Limite quotidienne atteinte." : "Score enregistré dans le classement.");
-    } catch (error) { showToast(error.message, "error"); }
+    } catch (error) { showToast("Résultat conservé. Il sera envoyé au retour de la connexion.", "error"); break; }
+    }
+    })().finally(() => { state.pendingBlindFlush = null; });
+    return state.pendingBlindFlush;
   }
+
+  window.addEventListener("online", () => { void flushBlindtestResults(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void flushBlindtestResults(); });
 
   function stopBlindtest(reset = false) {
     cancelAnimationFrame(state.blind.timer);
@@ -864,7 +927,7 @@
     $("#hubBlindtestExit")?.addEventListener("click", () => leaveBlindtestImmersive({ cancelGame: true }));
     $("#hubBlindtestOptions")?.addEventListener("click", (event) => { const answer = event.target.closest("[data-blind-answer]"); if (answer) answerBlindtest(answer.dataset.blindAnswer); });
     $("#hubBlindtestSound")?.addEventListener("click", (event) => { state.blind.sound = !state.blind.sound; event.currentTarget.setAttribute("aria-pressed", state.blind.sound); event.currentTarget.textContent = state.blind.sound ? "♪" : "×"; $("#hubBlindtestAudio").muted = !state.blind.sound; });
-    window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; const view = document.body.dataset.appScreen; loadHomeEvents(); loadIdeas(); if (view === "calendar") loadCalendar(); if (view === "blindtest") loadBlindtestData(); });
+    window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; void flushBlindtestResults(); const view = document.body.dataset.appScreen; loadHomeEvents(); loadIdeas(); if (view === "calendar") loadCalendar(); if (view === "blindtest") loadBlindtestData(); });
     window.addEventListener("immigre:viewchange", (event) => {
       const view = event.detail?.view;
       if (view !== "blindtest") {

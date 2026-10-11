@@ -1608,14 +1608,29 @@ function playWebBlindtestAudio() {
   audio.load();
 }
 
-function answerWebBlindtest(trackId) {
+async function answerWebBlindtest(trackId) {
   const state = webBlindtestState;
   if (!state.active || state.answered || !state.roundStartedAt) return;
+  const runId = state.runId;
+  const round = state.round;
+  const answerTime = Math.max(0, Math.min(state.roundDurationMs, performance.now() - state.roundStartedAt));
   state.answered = true;
   cancelAnimationFrame(state.timer);
   webBlindtestAudio?.pause();
-  const correct = trackId === state.current.id;
-  const answerTime = Math.max(0, Math.min(state.roundDurationMs, performance.now() - state.roundStartedAt));
+  let correct = trackId === state.current.id;
+  if (state.runId) {
+    try { correct = (await window.ImmigreGameResults.answerBlind(state.runId, state.round - 1, trackId)).result.isCorrect; }
+    catch {
+      if (!state.active || state.runId !== runId || state.round !== round) return;
+      const feedback = document.querySelector("#webBlindtestFeedback");
+      if (feedback) {
+        feedback.innerHTML = 'Connexion interrompue. <button type="button">Réessayer</button>';
+        feedback.querySelector("button").addEventListener("click", () => { state.answered = false; void answerWebBlindtest(trackId); }, { once: true });
+      }
+      return;
+    }
+    if (!state.active || state.runId !== runId || state.round !== round) return;
+  }
   if (correct) {
     state.score += 1;
     state.correctTimeMs += answerTime;
@@ -1652,13 +1667,14 @@ async function finishWebBlindtest() {
   if (options) options.innerHTML = "";
   if (start) { start.hidden = false; start.textContent = "Rejouer"; }
   try {
-    const data = await communityApi({ action: "submit-blindtest-score", score: state.score, timeMs: Math.round(state.correctTimeMs) });
+    const data = await window.ImmigreGameResults.submitBlind(state.runId, state.userId);
+    if (!data) return;
     const list = document.querySelector("#webBlindtestLeaderboard");
     const scores = Array.isArray(data.scores) ? data.scores.slice(0, 10) : [];
     if (list) list.innerHTML = scores.map((score) => `<div class="web-blindtest-rank"><b>${score.rank}</b><span>${escapeHtml(score.displayName || score.username)}</span><strong>${score.bestScore}/10</strong></div>`).join("") || "<p>Aucun score pour le moment.</p>";
     window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
   } catch (error) {
-    if (feedback) feedback.textContent += ` ${error.message}`;
+    if (feedback) feedback.textContent += " Résultat conservé, envoi au retour de la connexion.";
   }
 }
 
@@ -1671,7 +1687,7 @@ function nextWebBlindtestRound() {
   renderWebBlindtestRound();
 }
 
-function startWebBlindtest() {
+async function startWebBlindtest() {
   if (tracks.filter((track) => track.streamUrl && track.title).length < 4) {
     const feedback = document.querySelector("#webBlindtestFeedback");
     if (feedback) feedback.textContent = "Les titres sont encore en préparation.";
@@ -1684,6 +1700,11 @@ function startWebBlindtest() {
   state.score = 0;
   state.correctTimeMs = 0;
   state.pool = webShuffle(webUniqueTracks(tracks)).slice(0, 10);
+  try {
+    const issued = await window.ImmigreGameResults.startBlind();
+    state.runId = issued?.runId || ""; state.userId = issued?.userId || "";
+    if (issued) state.pool = issued.questions;
+  } catch { state.active = false; return; }
   const feedback = document.querySelector("#webBlindtestFeedback");
   if (feedback) feedback.textContent = "Prépare-toi...";
   let count = 3;
@@ -9073,7 +9094,7 @@ if ("serviceWorker" in navigator) {
       sessionStorage.setItem("immigre-site-worker-v20-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=20", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=21", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

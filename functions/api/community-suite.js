@@ -1,6 +1,7 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { sendPushToUser } from "./push.js";
 import { awardKafpoints, SHOP_ITEMS } from "./_kafpoints.js";
+import { answerGame, blindQuestions, createGameSession, gameSession } from "./_game-sessions.js";
 
 let schemaReady = false;
 const IDEA_ADMINS = new Set(["luigi", "louisdegigi"]);
@@ -500,15 +501,25 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true });
   }
 
+  if (action === "start-blindtest" || action === "answer-blindtest") {
+    try {
+      return action === "start-blindtest"
+        ? json({ ok: true, ...(await createGameSession(db, user.id, "blindtest", await blindQuestions(env))) })
+        : json({ ok: true, result: await answerGame(db, user.id, "blindtest", body) });
+    } catch (error) { return json({ error: error.message }, error.status || 409); }
+  }
   if (action === "submit-blindtest-score") {
-    const score = Math.max(0, Math.min(10, Math.trunc(Number(body.score) || 0)));
-    const submittedTime = Math.trunc(Number(body.timeMs) || 0);
+    let session;
+    try { session = await gameSession(db, user.id, body.runId, "blindtest"); }
+    catch (error) { return json({ error: error.message }, error.status || 409); }
+    if (session.status !== "completed" || session.answers.length !== 10) return json({ error: "Termine cette partie avant d'enregistrer son résultat." }, 409);
+    const score = session.score;
     const timeMs = score > 0
-      ? Math.max(score * 250, Math.min(10 * 60 * 1000, submittedTime || score * 9500))
+      ? Math.max(score * 250, Math.min(10 * 60 * 1000, session.time_ms))
       : 0;
-    await db.prepare(`
+    await db.batch([db.prepare(`
       INSERT INTO community_blindtest_scores (user_id, best_score, best_time_ms, games_played, total_score, updated_at)
-      VALUES (?, ?, ?, 1, ?, ?)
+      SELECT ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM community_game_sessions WHERE id = ? AND user_id = ? AND stats_recorded = 0)
       ON CONFLICT(user_id) DO UPDATE SET
         best_time_ms = CASE
           WHEN excluded.best_score > community_blindtest_scores.best_score THEN excluded.best_time_ms
@@ -521,9 +532,10 @@ export async function onRequestPost({ request, env }) {
         games_played = community_blindtest_scores.games_played + 1,
         total_score = community_blindtest_scores.total_score + excluded.total_score,
         updated_at = excluded.updated_at
-    `).bind(user.id, score, timeMs, score, now).run();
+    `).bind(user.id, score, timeMs, score, now, session.id, user.id),
+      db.prepare("UPDATE community_game_sessions SET stats_recorded = 1 WHERE id = ? AND user_id = ?").bind(session.id, user.id)]);
     const reward = score > 0
-      ? await awardKafpoints(db, { userId: user.id, action: "blindtest-score", referenceKey: `${Date.now()}-${crypto.randomUUID()}`, points: score, label: `Kafblindtest : ${score}/10`, maxAwardsPerDay: 5 })
+      ? await awardKafpoints(db, { userId: user.id, action: "blindtest-score", referenceKey: session.id, points: score, label: `Kafblindtest : ${score}/10`, maxAwardsPerDay: 5 })
       : { awarded: 0 };
     return json({ ok: true, reward, ...(await scoresPayload(db, user)) });
   }

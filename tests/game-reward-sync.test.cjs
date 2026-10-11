@@ -11,7 +11,8 @@ assert.match(qvgdkWeb, /await startRewardedRun\(\);/, "The web QVGDK must reques
 assert.doesNotMatch(qvgdkWeb, /state\.runId = window\.crypto\?\.randomUUID/, "The web QVGDK must never invent a rewardable run id.");
 
 const blindtestWeb = read("kafgames-web/script.js");
-assert.match(blindtestWeb, /api\("\/api\/community-suite"/, "The web Kafblindtest must use the canonical score endpoint.");
+assert.match(blindtestWeb, /ImmigreGameResults.submitBlind/, "The web Kafblindtest must use the shared durable result client.");
+assert.match(read("game-results.js"), /\/api\/community-suite/, "The shared result client uses the canonical endpoint.");
 assert.doesNotMatch(blindtestWeb, /api\("\/api\/community", \{[\s\S]{0,260}submit-blindtest-score/, "The retired Community endpoint must not receive blindtest scores.");
 assert.match(blindtestWeb, /Score enregistré : \+\$\{awarded\} Kafpoints/, "The web Kafblindtest must confirm the actual reward.");
 

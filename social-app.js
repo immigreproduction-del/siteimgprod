@@ -2416,7 +2416,7 @@
       const profilePosts = Array.isArray(data.posts) ? data.posts : [];
       const ownProfile = state.user?.id === profile.id;
       if (state.profilePayload?.profile?.id !== profile.id) state.profileTab = "posts";
-      state.profilePayload = { profile, playlists, posts: profilePosts, ownProfile };
+      state.profilePayload = { profile, playlists, posts: profilePosts, ownProfile, nextCursor: data.nextCursor };
       renderProfileView();
     } catch (error) {
       if (requestId !== state.profileRequestId) return;
@@ -2469,7 +2469,7 @@
 
   function profilePostsMarkup(posts) {
     return posts.length
-      ? `<div class="app-profile-feed">${posts.map(renderPost).join("")}</div>`
+      ? `<div class="app-profile-feed">${posts.map(renderPost).join("")}</div>${state.profilePayload?.nextCursor ? '<button type="button" class="app-button" data-profile-more>Voir les publications précédentes</button>' : ''}`
       : `<div class="app-profile-panel-empty"><span aria-hidden="true">◎</span><strong>Aucun post</strong><small>Les publications apparaîtront ici.</small></div>`;
   }
 
@@ -2921,7 +2921,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=105", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=106", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2949,7 +2949,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=105", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=106", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -3198,6 +3198,20 @@
       if (notificationFilter) {
         state.notificationFilter = notificationFilter.dataset.notificationFilter === "unread" ? "unread" : "all";
         renderNotifications();
+        return;
+      }
+      const moreProfile = event.target.closest("[data-profile-more]");
+      if (moreProfile) {
+        const payload = state.profilePayload;
+        if (!payload?.nextCursor) return;
+        moreProfile.disabled = true;
+        try {
+          const data = await api(null, `?view=profile&userId=${encodeURIComponent(payload.profile.id)}&before=${encodeURIComponent(payload.nextCursor)}`);
+          if (state.profilePayload !== payload) return;
+          payload.posts = [...new Map([...payload.posts, ...data.posts].map((post) => [post.id, post])).values()];
+          payload.nextCursor = data.nextCursor;
+          renderProfileView();
+        } catch (error) { showToast(error.message, "error"); moreProfile.disabled = false; }
         return;
       }
       const profileTab = event.target.closest("[data-profile-tab]");

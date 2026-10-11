@@ -1,6 +1,7 @@
 import { adminMissionControl, adminRuntimeControl } from "./_admin-control.js";
 
 let schemaPromise = null;
+const rankingRequests = new WeakMap();
 
 const DAILY_MISSION_FIXED = [
   { id: "app-open", action: "daily-app-open", metric: "ledger", metricAction: "daily-app-open", label: "Lancer Immigré App", hint: "Ta présence du jour", goal: 1, points: 10, rewardLabel: "+10 KP", destination: "home" },
@@ -90,6 +91,22 @@ const WEEKLY_CHALLENGES = [
 export async function ensureKafpointsSchema(db) {
   if (!schemaPromise) schemaPromise = (async () => {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_ledger (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, action TEXT NOT NULL, reference_key TEXT NOT NULL, points INTEGER NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id, action, reference_key))`).run();
+    await db.prepare("CREATE TABLE IF NOT EXISTS community_kafpoints_rank_cache (cache_key TEXT PRIMARY KEY, payload_json TEXT NOT NULL, expires_at INTEGER NOT NULL)").run();
+    try { await db.prepare("ALTER TABLE community_kafpoints_ledger ADD COLUMN base_points INTEGER").run(); }
+    catch (error) { if (!/duplicate column|already exists/i.test(String(error?.message || error))) throw error; }
+    await db.prepare("CREATE TABLE IF NOT EXISTS community_kafpoints_totals (user_id TEXT PRIMARY KEY, total INTEGER NOT NULL DEFAULT 0)").run();
+    await db.prepare("CREATE TABLE IF NOT EXISTS community_kafpoints_meta (key TEXT PRIMARY KEY)").run();
+    if (!await db.prepare("SELECT key FROM community_kafpoints_meta WHERE key = 'totals-v1'").first()) {
+      const migration = [
+        "INSERT INTO community_kafpoints_totals (user_id,total) SELECT user_id,SUM(points) FROM community_kafpoints_ledger WHERE 1 GROUP BY user_id ON CONFLICT(user_id) DO UPDATE SET total=excluded.total",
+        "CREATE TRIGGER IF NOT EXISTS kaf_totals_insert AFTER INSERT ON community_kafpoints_ledger BEGIN INSERT INTO community_kafpoints_totals (user_id,total) VALUES (NEW.user_id,NEW.points) ON CONFLICT(user_id) DO UPDATE SET total=total+NEW.points; END",
+        "CREATE TRIGGER IF NOT EXISTS kaf_totals_delete AFTER DELETE ON community_kafpoints_ledger BEGIN UPDATE community_kafpoints_totals SET total=total-OLD.points WHERE user_id=OLD.user_id; END",
+        "CREATE TRIGGER IF NOT EXISTS kaf_totals_update AFTER UPDATE OF points,user_id ON community_kafpoints_ledger BEGIN UPDATE community_kafpoints_totals SET total=total-OLD.points WHERE user_id=OLD.user_id; INSERT INTO community_kafpoints_totals (user_id,total) VALUES (NEW.user_id,NEW.points) ON CONFLICT(user_id) DO UPDATE SET total=total+NEW.points; END",
+        "INSERT OR IGNORE INTO community_kafpoints_meta (key) VALUES ('totals-v1')",
+      ].map((sql) => db.prepare(sql));
+      if (db.batch) await db.batch(migration);
+      else for (const statement of migration) await statement.run();
+    }
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_purchases (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, item_id TEXT NOT NULL, cost INTEGER NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id, item_id))`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_inventory (user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL, equipped INTEGER NOT NULL DEFAULT 0, acquired_at TEXT NOT NULL, PRIMARY KEY(user_id, item_id))`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_runs (run_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, correct_answers INTEGER NOT NULL DEFAULT 0, reached_question INTEGER NOT NULL DEFAULT 0, reached_tier INTEGER NOT NULL DEFAULT 1, gain INTEGER NOT NULL DEFAULT 0, fifty_used INTEGER NOT NULL DEFAULT 0, phone_used INTEGER NOT NULL DEFAULT 0, audience_used INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL DEFAULT 'defeat', status TEXT NOT NULL DEFAULT 'settled', reward_slot_reserved INTEGER NOT NULL DEFAULT 0, started_at TEXT, settled_at TEXT, created_at TEXT NOT NULL)`).run();
@@ -98,6 +115,7 @@ export async function ensureKafpointsSchema(db) {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_personal_bonuses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, games_remaining INTEGER NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, reason TEXT NOT NULL, granted_by TEXT NOT NULL, created_at TEXT NOT NULL)`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_user_date_idx ON community_kafpoints_ledger(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_action_date_idx ON community_kafpoints_ledger(user_id, action, created_at DESC)").run();
+    await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_date_user_idx ON community_kafpoints_ledger(created_at, user_id)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_purchase_user_idx ON community_kafpoints_purchases(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_user_date_idx ON community_kafmillion_runs(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafmillion_rank_idx ON community_kafmillion_runs(correct_answers DESC, gain DESC)").run();
@@ -433,15 +451,14 @@ export async function awardKafpoints(db, { userId, action, referenceKey, points,
   if (!db || !userId || !action || !referenceKey || !Number.isFinite(Number(points)) || Number(points) <= 0) return { awarded: 0 };
   await ensureKafpointsSchema(db);
   const now = new Date().toISOString();
-  if (maxAwardsPerDay > 0) {
-    const count = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = ? AND created_at >= ?").bind(userId, action, kafDayStart()).first();
-    if (Number(count?.count || 0) >= maxAwardsPerDay) return { awarded: 0, capped: true };
-  }
   const runtime = await adminRuntimeControl(db).catch(() => ({ kafpointsMultiplier: 1 }));
   const multiplier = action === "admin-adjustment" ? 1 : Math.max(1, Number(runtime.kafpointsMultiplier || 1));
   const awardedPoints = Math.max(1, Math.trunc(Number(points) * multiplier));
-  const result = await db.prepare(`INSERT OR IGNORE INTO community_kafpoints_ledger (id, user_id, action, reference_key, points, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), userId, action, String(referenceKey).slice(0, 180), awardedPoints, String(label || action).slice(0, 120), now).run();
-  return { awarded: Number(result.meta?.changes || 0) ? awardedPoints : 0, multiplier };
+  const result = await db.prepare(`INSERT OR IGNORE INTO community_kafpoints_ledger (id, user_id, action, reference_key, points, label, created_at, base_points)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ? = 0 OR
+    (SELECT COUNT(*) FROM community_kafpoints_ledger WHERE user_id = ? AND action = ? AND created_at >= ?) < ?`)
+    .bind(crypto.randomUUID(), userId, action, String(referenceKey).slice(0, 180), awardedPoints, String(label || action).slice(0, 120), now, Number(points), maxAwardsPerDay, userId, action, kafDayStart(), maxAwardsPerDay).run();
+  return { awarded: Number(result.meta?.changes || 0) ? awardedPoints : 0, capped: maxAwardsPerDay > 0 && !Number(result.meta?.changes || 0), multiplier };
 }
 
 function missionProgress(mission, metrics) {
@@ -467,7 +484,7 @@ export async function dailyMissionsForUser(db, userId, value = new Date()) {
     db.prepare("SELECT COUNT(*) AS count FROM community_post_reactions WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
     db.prepare("SELECT COUNT(*) AS count FROM community_post_bookmarks WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
     db.prepare("SELECT COUNT(*) AS count FROM community_poll_votes WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
-    db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'blindtest-score' AND points >= 5 AND created_at >= ?").bind(userId, dayStart).first(),
+    db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'blindtest-score' AND COALESCE(base_points, CAST(TRIM(SUBSTR(label, INSTR(label, ':') + 1)) AS INTEGER)) >= 5 AND created_at >= ?").bind(userId, dayStart).first(),
     db.prepare("SELECT COUNT(*) AS count, COALESCE(MAX(correct_answers), 0) AS best_correct FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first(),
   ]);
   const metrics = {
@@ -498,7 +515,7 @@ export async function dailyMissionsForUser(db, userId, value = new Date()) {
 
 async function totals(db, userId) {
   const [earned, spent] = await Promise.all([
-    db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ?").bind(userId).first(),
+    db.prepare("SELECT total FROM community_kafpoints_totals WHERE user_id = ?").bind(userId).first(),
     db.prepare("SELECT COALESCE(SUM(cost), 0) AS total FROM community_kafpoints_purchases WHERE user_id = ?").bind(userId).first(),
   ]);
   const lifetime = Number(earned?.total || 0); const spending = Number(spent?.total || 0);
@@ -535,7 +552,7 @@ async function weeklyProgress(db, userId) {
   const weekStart = kafWeekStart();
   const [rows, blind, listens] = await Promise.all([
     db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? GROUP BY action").bind(userId, weekStart).all(),
-    db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'blindtest-score' AND points >= 7 AND created_at >= ?").bind(userId, weekStart).first(),
+    db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'blindtest-score' AND COALESCE(base_points, CAST(TRIM(SUBSTR(label, INSTR(label, ':') + 1)) AS INTEGER)) >= 7 AND created_at >= ?").bind(userId, weekStart).first(),
     db.prepare("SELECT COUNT(DISTINCT LOWER(TRIM(track_title))) AS count FROM community_listening_events WHERE user_id = ? AND verified = 1 AND track_title IS NOT NULL AND played_at >= ?").bind(userId, weekStart).first().catch(() => ({ count: 0 })),
   ]);
   const map = new Map((rows.results || []).map((row) => [row.action, Number(row.count || 0)]));
@@ -558,6 +575,22 @@ export async function claimWeeklyBonus(db, userId) {
 }
 
 async function leaderboard(db, since = "") {
+  const cached = await db.prepare("SELECT payload_json FROM community_kafpoints_rank_cache WHERE cache_key = ? AND expires_at > ?").bind(since || "all", Date.now()).first();
+  if (cached) return JSON.parse(cached.payload_json);
+  let requests = rankingRequests.get(db);
+  if (!requests) { requests = new Map(); rankingRequests.set(db, requests); }
+  if (requests.has(since)) return requests.get(since);
+  const pending = computeLeaderboard(db, since).then(async (rows) => {
+    await db.prepare("INSERT INTO community_kafpoints_rank_cache (cache_key,payload_json,expires_at) VALUES (?,?,?) ON CONFLICT(cache_key) DO UPDATE SET payload_json=excluded.payload_json,expires_at=excluded.expires_at")
+      .bind(since || "all", JSON.stringify(rows), Date.now() + 60000).run();
+    return rows;
+  }).finally(() => requests.delete(since));
+  requests.set(since, pending);
+  return pending;
+}
+
+async function computeLeaderboard(db, since = "") {
+  if (!since) return (await db.prepare("SELECT l.user_id, u.username, COALESCE(u.display_name, u.username) AS display_name, u.avatar_url, l.total FROM community_kafpoints_totals l JOIN community_users u ON u.id = l.user_id ORDER BY l.total DESC, display_name ASC LIMIT 50").all()).results || [];
   const condition = since ? "WHERE l.created_at >= ?" : "";
   const statement = db.prepare(`SELECT l.user_id, u.username, COALESCE(u.display_name, u.username) AS display_name, u.avatar_url, SUM(l.points) AS total FROM community_kafpoints_ledger l JOIN community_users u ON u.id = l.user_id ${condition} GROUP BY l.user_id, u.username, u.display_name, u.avatar_url ORDER BY total DESC, display_name ASC LIMIT 50`);
   const result = since ? await statement.bind(since).all() : await statement.all();

@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import { sha256 } from '../functions/api/_security.js';
+import { ensureKafpointsSchema, awardKafpoints, kafpointsDashboard, startKafmillionRun, claimWeeklyChallenge } from '../functions/api/_kafpoints.js';
+import { ensureCommunitySuiteSchema, onRequestPost as suitePost } from '../functions/api/community-suite.js';
+import { createGameSession, answerGame, gameSession, millionResult, millionQuestions } from '../functions/api/_game-sessions.js';
+import { onRequestPost as pointsPost } from '../functions/api/kafpoints.js';
+import { listeningProgressDecision, onRequestGet as communityGet, onRequestPost as communityPost } from '../functions/api/community.js';
+
+const sql = new DatabaseSync(':memory:');
+const queries = [];
+let failDeletion = false;
+const db = {
+  prepare(query) {
+    const statement = (bindings = []) => ({
+      query, bindings,
+      bind: (...values) => statement(values),
+      async run() { queries.push(query); return { meta: { changes: sql.prepare(query).run(...bindings).changes } }; },
+      async first() { queries.push(query); return sql.prepare(query).get(...bindings) || null; },
+      async all() { queries.push(query); return { results: sql.prepare(query).all(...bindings) }; },
+    });
+    return statement();
+  },
+  async batch(statements) {
+    sql.exec('BEGIN');
+    try {
+      const results = [];
+      for (const statement of statements) {
+        if (failDeletion && /DELETE FROM community_users/.test(statement.query)) throw new Error('Injected database failure');
+        results.push(await statement.run());
+      }
+      sql.exec('COMMIT'); return results;
+    } catch (error) { sql.exec('ROLLBACK'); throw error; }
+  },
+};
+for (const file of ['community-schema.sql', 'community-social-feed.sql', 'community-social-upgrade.sql', 'community-social-v2.sql', 'community-notifications.sql', 'community-wrapped-upgrade.sql']) {
+  for (const statement of fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8').split(';')) {
+    if (!statement.trim()) continue;
+    try { sql.exec(statement); } catch (error) { if (!/duplicate column/.test(error.message)) throw error; }
+  }
+}
+const now = new Date().toISOString();
+for (const id of ['alice', 'bob']) {
+  sql.prepare('INSERT INTO community_users (id,username,username_key,password_hash,created_at) VALUES (?,?,?,?,?)').run(id, id, id, 'hash', now);
+  sql.prepare('INSERT INTO community_sessions VALUES (?,?,?)').run(await sha256(id + '-token'), id, Date.now() + 86400000);
+}
+await ensureKafpointsSchema(db);
+await ensureCommunitySuiteSchema(db);
+const env = { IMMIGRE_DB: db, ASSETS: { fetch: async () => new Response(fs.readFileSync(new URL('../assets/data/kafmillion-questions-fr.json', import.meta.url))) } };
+const context = (endpoint, body, user = 'alice') => ({ env, request: new Request('https://example.com/api/' + endpoint, {
+  method: body ? 'POST' : 'GET', headers: { Cookie: `immigre_session=${user}-token`, Origin: 'https://example.com', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+}) });
+const age = (id) => sql.prepare('UPDATE community_game_sessions SET updated_at=? WHERE id=?').run(new Date(Date.now() - 1000).toISOString(), id);
+const questions = Array.from({ length: 15 }, (_, id) => ({ id, correct: 0 }));
+const bank = await millionQuestions(env, context('kafpoints').request);
+assert.equal(bank.length, 15);
+assert.equal(new Set(bank.map(q => q.question)).size, 15);
+
+// Invented client scores cannot replace the server's recorded answers.
+const started = await startKafmillionRun(db, { userId: 'alice', limit: 3 });
+await createGameSession(db, 'alice', 'million', questions, started.runId);
+let response = await pointsPost(context('kafpoints', { action: 'claim-kafmillion-result', runId: started.runId, gain: 1000, correctAnswers: 15, outcome: 'victory' }));
+assert.equal(response.status, 200);
+assert.equal(sql.prepare('SELECT gain FROM community_kafmillion_runs WHERE run_id=?').get(started.runId).gain, 0);
+const session = await createGameSession(db, 'alice', 'million', questions);
+age(session.runId);
+await assert.rejects(answerGame(db, 'bob', 'million', { runId: session.runId, round: 0, answer: 0 }), /introuvable/);
+await assert.rejects(answerGame(db, 'alice', 'million', { runId: session.runId, round: 5, answer: 0 }), /séquence/);
+await answerGame(db, 'alice', 'million', { runId: session.runId, round: 0, answer: 0 });
+await answerGame(db, 'alice', 'million', { runId: session.runId, round: 0, answer: 0 });
+await assert.rejects(answerGame(db, 'alice', 'million', { runId: session.runId, round: 0, answer: 1 }), /définitive/);
+assert.equal((await gameSession(db, 'alice', session.runId, 'million')).score, 1);
+for (let round = 1; round < 6; round++) { age(session.runId); await answerGame(db, 'alice', 'million', { runId: session.runId, round, answer: round === 5 ? 1 : 0 }); }
+assert.equal(millionResult(await gameSession(db, 'alice', session.runId, 'million')).gain, 20);
+
+const blind = await createGameSession(db, 'alice', 'blindtest', Array.from({ length: 10 }, (_, id) => ({ id: String(id) })));
+for (let round = 0; round < 10; round++) { age(blind.runId); await answerGame(db, 'alice', 'blindtest', { runId: blind.runId, round, answer: round < 3 ? String(round) : '' }); }
+response = await suitePost(context('community-suite', { action: 'submit-blindtest-score', runId: blind.runId, score: 10, timeMs: 1 }));
+assert.equal(response.status, 200);
+await suitePost(context('community-suite', { action: 'submit-blindtest-score', runId: blind.runId, score: 10 }));
+const score = sql.prepare('SELECT * FROM community_blindtest_scores WHERE user_id=?').get('alice');
+assert.equal(score.best_score, 3); assert.equal(score.games_played, 1); assert.equal(score.total_score, 3);
+assert.ok(score.best_time_ms >= 750);
+assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM community_kafpoints_ledger WHERE action='blindtest-score'").get().n, 1);
+
+// Two parallel requests at 4/5 cannot both take the final reward slot.
+for (let i = 0; i < 4; i++) await awardKafpoints(db, { userId: 'bob', action: 'cap-test', referenceKey: String(i), points: 2, maxAwardsPerDay: 5 });
+await Promise.all([4, 5].map(i => awardKafpoints(db, { userId: 'bob', action: 'cap-test', referenceKey: String(i), points: 2, maxAwardsPerDay: 5 })));
+assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM community_kafpoints_ledger WHERE action='cap-test'").get().n, 5);
+await awardKafpoints(db, { userId: 'bob', action: 'blindtest-score', referenceKey: 'boosted', points: 4, label: 'Kafblindtest : 4/10' });
+sql.prepare("UPDATE community_kafpoints_ledger SET points=8 WHERE reference_key='boosted'").run();
+await assert.rejects(claimWeeklyChallenge(db, 'bob', 'blindtest-7'), /pas encore/);
+assert.equal(sql.prepare('SELECT total FROM community_kafpoints_totals WHERE user_id=?').get('bob').total, 18);
+await kafpointsDashboard(db, 'bob');
+const scans = () => queries.filter(q => /SUM\(l.points\)/.test(q)).length;
+const firstScans = scans(); await kafpointsDashboard(db, 'bob'); assert.equal(scans(), firstScans, 'Rank cache avoids repeated global scans');
+sql.prepare("DELETE FROM community_kafpoints_ledger WHERE reference_key='boosted'").run();
+assert.equal(sql.prepare('SELECT total FROM community_kafpoints_totals WHERE user_id=?').get('bob').total, 10);
+
+const listen = { duration_seconds: 120, last_position_seconds: 0, listened_seconds: 0, last_seen_at: new Date(Date.now() - 1000).toISOString() };
+assert.equal(listeningProgressDecision(listen, { position: 2, duration: 2 }).status, 400);
+assert.ok(listeningProgressDecision(listen, { position: 4, duration: 120 }).listened < 1.2, 'Tolerance must not award unplayed time');
+
+// Author filtering precedes the feed limit, and profile pagination does not repeat rows.
+const addPost = sql.prepare('INSERT INTO community_posts (id,user_id,body,created_at,updated_at) VALUES (?,?,?,?,?)');
+for (let i = 0; i < 81; i++) addPost.run('a' + String(i).padStart(3, '0'), 'alice', 'old', '2026-01-01T00:00:00Z', now);
+for (let i = 0; i < 100; i++) addPost.run('b' + i, 'bob', 'recent', now, now);
+let profile = await (await communityGet(context('community?view=profile&userId=alice'))).json();
+assert.equal(profile.posts.length, 80); assert.ok(profile.nextCursor);
+const page = await (await communityGet(context('community?view=profile&userId=alice&before=' + encodeURIComponent(profile.nextCursor)))).json();
+assert.equal(page.posts.length, 1); assert.ok(!profile.posts.some(p => p.id === page.posts[0].id));
+const addComment = sql.prepare('INSERT INTO community_post_comments (id,post_id,user_id,body,created_at) VALUES (?,?,?,?,?)');
+for (let i = 0; i < 501; i++) addComment.run('c' + i, 'b0', 'bob', 'comment', new Date(Date.now() - 501000 + i * 1000).toISOString());
+const detail = await (await communityGet(context('community?view=social-post&postId=b0'))).json();
+assert.equal(detail.post.comments.length, 501);
+assert.ok(detail.post.comments.some(c => c.id === 'c500'));
+
+// Fail the final statement: all previously deleted personal rows must roll back.
+failDeletion = true;
+await assert.rejects(communityPost(context('community', { action: 'delete-account' })), /Injected/);
+assert.ok(sql.prepare('SELECT id FROM community_users WHERE id=?').get('alice'));
+assert.ok(sql.prepare('SELECT id FROM community_game_sessions WHERE user_id=?').get('alice'));
+failDeletion = false;
+response = await communityPost(context('community', { action: 'delete-account' }));
+assert.equal(response.status, 200);
+for (const table of ['community_game_sessions', 'community_kafmillion_runs', 'community_kafmillion_daily_reward_limits', 'community_kafpoints_ledger', 'community_kafpoints_totals']) {
+  assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id=?`).get('alice').n, 0, table);
+}
+assert.ok(sql.prepare('SELECT id FROM community_users WHERE id=?').get('bob'));
+sql.close();
+console.log('Real SQLite: authoritative games, idempotency, atomic caps, x2 thresholds, totals, rank cache, listening time, profiles, comments and transactional deletion passed.');

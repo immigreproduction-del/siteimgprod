@@ -62,6 +62,7 @@ function fakeDb(user = { id: "user-1", username: "Luigi" }) {
           };
         },
         async run() { return { success: true, meta: { changes: 1 } }; },
+        async first() { return null; },
         async all() { return { results: [] }; },
       };
     },

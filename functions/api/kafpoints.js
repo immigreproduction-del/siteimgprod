@@ -1,4 +1,5 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { answerGame, createGameSession, gameSession, millionQuestions, millionResult } from "./_game-sessions.js";
 import { awardKafpoints, claimWeeklyBonus, claimWeeklyChallenge, ensureKafpointsSchema, equipKafItem, kafDay, kafmillionLeaderboard, kafmillionPlayerProfile, kafmillionRewardStatus, kafpointsDashboard, purchaseKafItem, settleKafmillionRun, startKafmillionRun } from "./_kafpoints.js";
 
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
@@ -62,9 +63,17 @@ export async function onRequestPost({ request, env }) {
     else if (body.action === "claim-weekly-challenge") result = await claimWeeklyChallenge(env.IMMIGRE_DB, user.id, String(body.challengeId || ""));
     else if (body.action === "claim-weekly-bonus") result = await claimWeeklyBonus(env.IMMIGRE_DB, user.id);
     else if (body.action === "start-kafmillion-run") {
+      const questions = await millionQuestions(env, request, body.themes);
       const started = await startKafmillionRun(env.IMMIGRE_DB, { userId: user.id, limit: 3 });
+      await createGameSession(env.IMMIGRE_DB, user.id, "million", questions, started.runId);
       const rewardStatus = await kafmillionRewardStatus(env.IMMIGRE_DB, user.id, 3);
-      result = { ...started, ...rewardStatus, rewardLimit: rewardStatus.limit, rewardLimitReached: rewardStatus.remaining === 0 };
+      result = { ...started, questions, ...rewardStatus, rewardLimit: rewardStatus.limit, rewardLimitReached: rewardStatus.remaining === 0 };
+      return json({ ok: true, result });
+    }
+    else if (body.action === "answer-kafmillion") {
+      const run = await env.IMMIGRE_DB.prepare("SELECT status FROM community_kafmillion_runs WHERE run_id = ? AND user_id = ?").bind(body.runId, user.id).first();
+      if (!run || run.status !== "active") return json({ error: "Cette partie n'est plus active." }, 409);
+      return json({ ok: true, result: await answerGame(env.IMMIGRE_DB, user.id, "million", body) });
     }
     else if (body.action === "claim-kafmillion-result") {
       const gain = Math.trunc(Number(body.gain));
@@ -77,12 +86,13 @@ export async function onRequestPost({ request, env }) {
       const used = { fifty: body.used?.fifty === true, phone: body.used?.phone === true, audience: body.used?.audience === true };
       const maxGain = KAFMILLION_GAIN_LADDER[Math.min(15, correctAnswers)] || 0;
       if (gain > maxGain || (outcome === "victory" && (correctAnswers !== 15 || gain !== 1000))) return json({ error: "Résultat Kafmillion incohérent." }, 400);
-      const recorded = await settleKafmillionRun(env.IMMIGRE_DB, { runId, userId: user.id, correctAnswers, reachedQuestion, reachedTier, gain, used, outcome });
+      const verified = millionResult(await gameSession(env.IMMIGRE_DB, user.id, runId, "million"));
+      const recorded = await settleKafmillionRun(env.IMMIGRE_DB, { runId, userId: user.id, ...verified, used });
       if (!recorded.accepted) return json({ error: recorded.abandoned ? "Cette partie a été interrompue et la tentative a déjà été consommée." : "Partie Kafmillion introuvable." }, 409);
       const rewardStatus = await kafmillionRewardStatus(env.IMMIGRE_DB, user.id, 3);
       result = { ...recorded, ...rewardStatus, rewardLimit: rewardStatus.limit, rewardLimitReached: rewardStatus.remaining === 0 };
     }
     else return json({ error: "Action Kafpoints inconnue." }, 400);
     return json({ ok: true, result, ...(await kafpointsDashboard(env.IMMIGRE_DB, user.id)) });
-  } catch (error) { return json({ error: error?.message || "Action Kafpoints impossible." }, 400); }
+  } catch (error) { return json({ error: error?.message || "Action Kafpoints impossible." }, error.status || 400); }
 }

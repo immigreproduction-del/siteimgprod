@@ -252,6 +252,7 @@ async function ensureSocialEnhancementSchema(db) {
       if (!/duplicate column|already exists/i.test(String(error?.message || error))) throw error;
     }
   }
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_posts_author_date_idx ON community_posts(user_id, created_at DESC, id DESC)").run();
   socialEnhancementSchemaReady = true;
 }
 
@@ -365,8 +366,8 @@ export function listeningProgressDecision(session, { position, duration }, value
   }
   return {
     position: requestedPosition,
-    duration: requestedDuration,
-    listened: listened + Math.max(0, Math.min(advanced, maxNaturalAdvance)),
+    duration: Number(session?.duration_seconds) > 0 ? Number(session.duration_seconds) : requestedDuration,
+    listened: listened + Math.max(0, Math.min(advanced, elapsed, LISTEN_MAX_HEARTBEAT_GAP_SECONDS)),
     invalidated: Boolean(session?.invalidated_at),
     elapsed,
     advanced,
@@ -786,11 +787,12 @@ async function dailyVotePayload(db, day, viewerId = "") {
   return { ...(await dailyVoteSummary(db, day, viewerId)), kafpointsAwarded: Number(reward.awarded || 0) };
 }
 
-async function socialFeed(db, viewerId = "", targetPostId = "") {
+async function socialFeed(db, viewerId = "", targetPostId = "", authorId = "", before = "") {
   await ensureSocialEnhancementSchema(db);
   await ensurePinnedSchema(db);
   await ensureCommentReactionSchema(db);
   const wantedPostId = String(targetPostId || "").trim().slice(0, 100);
+  const [beforeDate = "", beforeId = ""] = String(before).split("|");
   const statement = db.prepare(`
     SELECT
       p.id, p.user_id, p.body, p.media_url, p.media_type, p.media_public_id,
@@ -808,11 +810,11 @@ async function socialFeed(db, viewerId = "", targetPostId = "") {
     JOIN community_users u ON u.id = p.user_id
     LEFT JOIN community_posts o ON o.id = p.repost_of
     LEFT JOIN community_users ou ON ou.id = o.user_id
-    ${wantedPostId ? "WHERE p.id = ?" : ""}
-    ORDER BY p.created_at DESC
+    ${wantedPostId ? "WHERE p.id = ?" : authorId ? "WHERE p.user_id = ? AND (? = '' OR p.created_at < ? OR (p.created_at = ? AND p.id < ?))" : ""}
+    ORDER BY p.created_at DESC, p.id DESC
     LIMIT ${wantedPostId ? 1 : 80}
   `);
-  const posts = wantedPostId ? await statement.bind(wantedPostId).all() : await statement.all();
+  const posts = wantedPostId ? await statement.bind(wantedPostId).all() : authorId ? await statement.bind(authorId, beforeDate, beforeDate, beforeDate, beforeId).all() : await statement.all();
   const rows = posts.results || [];
   if (!rows.length) return [];
   const relevantPostIds = [...new Set(rows.flatMap((row) => [row.id, row.original_id]).filter(Boolean))];
@@ -835,8 +837,8 @@ async function socialFeed(db, viewerId = "", targetPostId = "") {
       FROM community_post_comments c
       JOIN community_users u ON u.id = c.user_id
       WHERE c.post_id IN (__POST_IDS__)
-      ORDER BY c.created_at ASC
-      LIMIT 500
+      ORDER BY c.created_at DESC
+      ${wantedPostId ? "" : "LIMIT 500"}
     `),
     readForRelevantPosts("SELECT id, user_id, repost_of FROM community_posts WHERE repost_of IN (__POST_IDS__)"),
     readForRelevantPosts("SELECT post_id, user_id, reaction FROM community_post_reactions WHERE post_id IN (__POST_IDS__)"),
@@ -856,7 +858,7 @@ async function socialFeed(db, viewerId = "", targetPostId = "") {
       WHERE c.post_id IN (__POST_IDS__)`),
   ]);
   comments.results.sort((left, right) => String(left.created_at).localeCompare(String(right.created_at)));
-  if (comments.results.length > 500) comments.results = comments.results.slice(-500);
+  if (!wantedPostId && comments.results.length > 500) comments.results = comments.results.slice(-500);
   const frameByUser = await equippedFrameMap(db, [
     ...rows.flatMap((row) => [row.user_id, row.original_user_id]),
     ...(comments.results || []).map((row) => row.user_id),
@@ -1192,10 +1194,11 @@ export async function onRequestGet({ request, env }) {
       return json({ error: "Profil introuvable." }, 404);
     }
     profile = await attachKafProfile(env.IMMIGRE_DB, profile);
-    const posts = (await socialFeed(env.IMMIGRE_DB, user?.id))
+    const posts = (await socialFeed(env.IMMIGRE_DB, user?.id, "", profile.id, profileParams.get("before") || ""))
       .filter((post) => post.authorId === profile.id)
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || new Date(b.createdAt) - new Date(a.createdAt));
-    return json({ profile: userPayload(profile, user?.id), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id), posts });
+    const oldest = [...posts].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
+    return json({ profile: userPayload(profile, user?.id), playlists: await playlistRows(env.IMMIGRE_DB, profile.id, user?.id), posts, nextCursor: posts.length === 80 ? `${oldest.createdAt}|${oldest.id}` : null });
   }
 
   if (view === "members") {
@@ -1681,14 +1684,22 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "delete-account") {
-    const readToken = readCookie(request, SESSION_COOKIE);
+    const tables = new Set((await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results.map((row) => row.name));
+    const deletes = [];
     const optionalDelete = async (query, ...bindings) => {
-      try {
-        await db.prepare(query).bind(...bindings).run();
-      } catch (error) {
-        if (!/no such table|no such column/i.test(String(error?.message || error))) throw error;
-      }
+      const referencedTables = [...query.matchAll(/(?:FROM|JOIN)\s+(community_[a-z_]+)/gi)].map((match) => match[1]);
+      if (referencedTables.every((table) => tables.has(table))) deletes.push(db.prepare(query).bind(...bindings));
     };
+    await optionalDelete("DELETE FROM community_comment_reactions WHERE user_id = ? OR comment_id IN (SELECT id FROM community_post_comments WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?))", user.id, user.id, user.id);
+    await optionalDelete("DELETE FROM community_kafmillion_runs WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_kafmillion_daily_reward_limits WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_kafmillion_reward_limits WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_kafmillion_personal_bonuses WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_listening_sessions WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_game_sessions WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_admin_owner WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_admin_announcement_drafts WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_post_pins WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_notifications WHERE recipient_user_id = ? OR actor_user_id = ?", user.id, user.id);
     await optionalDelete("DELETE FROM community_push_subscriptions WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_fcm_tokens WHERE user_id = ?", user.id);
@@ -1696,10 +1707,13 @@ export async function onRequestPost({ request, env }) {
     await optionalDelete("DELETE FROM community_kafpoints_inventory WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_kafpoints_purchases WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_kafpoints_ledger WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_kafpoints_totals WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_daily_votes WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_listening_events WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_idea_votes WHERE user_id = ? OR idea_id IN (SELECT id FROM community_ideas WHERE user_id = ?)", user.id, user.id);
+    await optionalDelete("DELETE FROM community_idea_comments WHERE user_id = ? OR idea_id IN (SELECT id FROM community_ideas WHERE user_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_ideas WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_calendar_reminder_deliveries WHERE user_id = ? OR event_id IN (SELECT id FROM community_calendar_events WHERE user_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_calendar_events WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_calendar_preferences WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_calendar_reminder_deliveries WHERE user_id = ?", user.id);
@@ -1708,6 +1722,7 @@ export async function onRequestPost({ request, env }) {
     await optionalDelete("DELETE FROM community_post_reactions WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_post_bookmarks WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_post_likes WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
+    await optionalDelete("UPDATE community_post_comments SET parent_comment_id = NULL WHERE parent_comment_id IN (SELECT id FROM community_post_comments WHERE user_id = ?)", user.id);
     await optionalDelete("DELETE FROM community_post_comments WHERE user_id = ? OR post_id IN (SELECT id FROM community_posts WHERE user_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_playlist_comments WHERE user_id = ? OR playlist_id IN (SELECT id FROM community_playlists WHERE owner_id = ?)", user.id, user.id);
     await optionalDelete("DELETE FROM community_playlist_likes WHERE user_id = ? OR playlist_id IN (SELECT id FROM community_playlists WHERE owner_id = ?)", user.id, user.id);
@@ -1716,7 +1731,10 @@ export async function onRequestPost({ request, env }) {
     await optionalDelete("DELETE FROM community_playlists WHERE owner_id = ?", user.id);
     await optionalDelete("DELETE FROM community_posts WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_sessions WHERE user_id = ?", user.id);
-    await db.prepare("DELETE FROM community_users WHERE id = ?").bind(user.id).run();
+    deletes.push(db.prepare("DELETE FROM community_kafpoints_rank_cache"));
+    if (!tables.has("community_kafpoints_rank_cache")) deletes.pop();
+    deletes.push(db.prepare("DELETE FROM community_users WHERE id = ?").bind(user.id));
+    await db.batch(deletes);
     return json({ ok: true }, 200, { "Set-Cookie": clearSessionCookie() });
   }
 
@@ -2310,11 +2328,13 @@ export async function onRequestPost({ request, env }) {
       const trackId = String(body.trackId || "").trim().slice(0, 200);
       const catalogResult = await catalogTrackForListening(env, trackId);
       if (catalogResult.error) return json({ error: catalogResult.error }, catalogResult.status);
+      const officialDuration = Number(catalogResult.track.durationMs) / 1000;
+      if (!(officialDuration > 0)) return json({ error: "Durée officielle indisponible. Réessaie plus tard." }, 503);
       const now = new Date();
       const sessionId = crypto.randomUUID();
       await db.prepare("DELETE FROM community_listening_sessions WHERE expires_at <= ?").bind(now.toISOString()).run();
-      await db.prepare("INSERT INTO community_listening_sessions (id, user_id, track_id, track_title, listen_source, started_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(sessionId, user.id, trackId, String(catalogResult.track.title || trackId).trim().replace(/\s+/g, " ").slice(0, 140), listeningSource(body.source), now.toISOString(), now.toISOString(), new Date(now.getTime() + LISTEN_SESSION_TTL_MS).toISOString())
+      await db.prepare("INSERT INTO community_listening_sessions (id, user_id, track_id, track_title, listen_source, started_at, last_seen_at, expires_at, duration_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(sessionId, user.id, trackId, String(catalogResult.track.title || trackId).trim().replace(/\s+/g, " ").slice(0, 140), listeningSource(body.source), now.toISOString(), now.toISOString(), new Date(now.getTime() + LISTEN_SESSION_TTL_MS).toISOString(), officialDuration)
         .run();
       return json({ ok: true, sessionId, expiresAt: new Date(now.getTime() + LISTEN_SESSION_TTL_MS).toISOString() }, 201);
     } catch (error) {
@@ -2332,6 +2352,7 @@ export async function onRequestPost({ request, env }) {
       if (!sessionId) return json({ error: "Session d'écoute invalide." }, 400);
       const session = await db.prepare("SELECT * FROM community_listening_sessions WHERE id = ? AND user_id = ? LIMIT 1").bind(sessionId, user.id).first();
       if (!session) return json({ error: "Session d'écoute introuvable." }, 404);
+      if (!(Number(session.duration_seconds) > 0)) return json({ error: "Relance le titre pour renouveler la validation d'écoute." }, 409);
       const now = new Date();
       if (Date.parse(session.expires_at || "") <= now.getTime()) return json({ error: "Session d'écoute expirée. Relance le titre depuis le début." }, 409);
       const decision = listeningProgressDecision(session, { position: body.position, duration: body.duration }, now);

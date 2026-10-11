@@ -120,7 +120,31 @@
     audio.onended = () => answerBlind(""); audio.load();
   }
   function startBlindTimer() { blind.startedAt = performance.now(); const deadline = blind.startedAt + blind.duration; const timer = document.querySelector("#blindTimer"); const update = () => { const remaining = Math.max(0, deadline - performance.now()); timer.style.width = `${remaining / blind.duration * 100}%`; if (remaining <= 0) return answerBlind(""); blind.timer = requestAnimationFrame(update); }; document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = false; }); update(); }
-  function answerBlind(id) { if (!blind.active || blind.answered) return; blind.answered = true; cancelAnimationFrame(blind.timer); document.querySelector("#blindAudio")?.pause(); const correct = id === blind.current.id; if (correct) blind.score += 1; document.querySelector("#blindScore").textContent = `${blind.score} point${blind.score > 1 ? "s" : ""}`; document.querySelector("#blindPrompt").textContent = blind.current.title; document.querySelector("#blindFeedback").textContent = correct ? "Bonne réponse !" : "Raté. Voilà le titre qu'il fallait trouver."; document.querySelector("#blindStage").classList.add("revealed"); document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = true; if (button.dataset.answer === blind.current.id) button.classList.add("correct"); else if (button.dataset.answer === id) button.classList.add("wrong"); }); blind.nextTimer = setTimeout(nextBlind, 1300); }
+  async function answerBlind(id) {
+    if (!blind.active || blind.answered) return;
+    const runId = blind.runId;
+    const round = blind.round;
+    blind.answered = true; cancelAnimationFrame(blind.timer); document.querySelector("#blindAudio")?.pause();
+    let correct = id === blind.current.id;
+    if (blind.runId) {
+      try { correct = (await window.ImmigreGameResults.answerBlind(blind.runId, blind.round - 1, id)).result.isCorrect; }
+      catch {
+        if (!blind.active || blind.runId !== runId || blind.round !== round) return;
+        const feedback = document.querySelector("#blindFeedback");
+        feedback.innerHTML = 'Connexion interrompue. <button type="button">Réessayer</button>';
+        feedback.querySelector("button").addEventListener("click", () => { blind.answered = false; void answerBlind(id); }, { once: true });
+        return;
+      }
+      if (!blind.active || blind.runId !== runId || blind.round !== round) return;
+    }
+    if (correct) blind.score += 1;
+    document.querySelector("#blindScore").textContent = `${blind.score} point${blind.score > 1 ? "s" : ""}`;
+    document.querySelector("#blindPrompt").textContent = blind.current.title;
+    document.querySelector("#blindFeedback").textContent = correct ? "Bonne réponse !" : "Raté. Voilà le titre qu'il fallait trouver.";
+    document.querySelector("#blindStage").classList.add("revealed");
+    document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = true; if (button.dataset.answer === blind.current.id) button.classList.add("correct"); else if (button.dataset.answer === id) button.classList.add("wrong"); });
+    blind.nextTimer = setTimeout(nextBlind, 1300);
+  }
   function nextBlind() { if (!blind.active) return; if (blind.round >= blind.pool.length) { finishBlind(); return; } blind.round += 1; blind.current = blind.pool[blind.round - 1]; renderBlindRound(); }
   async function finishBlind() {
     blind.active = false;
@@ -131,11 +155,8 @@
     document.querySelector("#blindStart").hidden = false;
     document.querySelector("#blindStart").textContent = "Rejouer";
     try {
-      const data = await api("/api/community-suite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ action: "submit-blindtest-score", score: blind.score, timeMs: 0 }),
-      });
+      const data = await window.ImmigreGameResults.submitBlind(blind.runId, blind.userId);
+      if (!data) return;
       const awarded = Number(data.reward?.awarded || 0);
       document.querySelector("#blindFeedback").textContent = awarded > 0
         ? `Score enregistré : +${awarded} Kafpoints.`
@@ -143,10 +164,10 @@
           ? "Score enregistré. Limite quotidienne de Kafpoints atteinte."
           : "Score enregistré dans le classement.";
     } catch (error) {
-      document.querySelector("#blindFeedback").textContent = error.message || "Le score n'a pas pu être enregistré.";
+      document.querySelector("#blindFeedback").textContent = "Résultat conservé. Il sera envoyé au retour de la connexion.";
     }
   }
-  async function startBlind() { const tracks = await loadTracks(); if (tracks.length < 4) { showMessage("Les titres sont encore en préparation."); return; } stopBlind(); blind.active = true; blind.round = 0; blind.score = 0; blind.pool = shuffle(tracks).slice(0, 10); const feedback = document.querySelector("#blindFeedback"); let count = 3; const tick = () => { if (!blind.active) return; feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !"; if (count <= 0) return nextBlind(); count -= 1; setTimeout(tick, 700); }; tick(); }
+  async function startBlind() { const tracks = await loadTracks(); if (tracks.length < 4) { showMessage("Les titres sont encore en préparation."); return; } const issued = await window.ImmigreGameResults.startBlind(); stopBlind(); blind.active = true; blind.round = 0; blind.score = 0; blind.runId = issued?.runId || ""; blind.userId = issued?.userId || ""; blind.pool = issued?.questions || shuffle(tracks).slice(0, 10); const feedback = document.querySelector("#blindFeedback"); let count = 3; const tick = () => { if (!blind.active) return; feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !"; if (count <= 0) return nextBlind(); count -= 1; setTimeout(tick, 700); }; tick(); }
   function bindBlind() { document.querySelector("#blindStart").addEventListener("click", startBlind); document.querySelector("#blindAnswers").addEventListener("click", (event) => { const answer = event.target.closest("[data-answer]"); if (answer) answerBlind(answer.dataset.answer); }); document.querySelector("#blindSound").addEventListener("click", (event) => { blind.sound = !blind.sound; event.currentTarget.setAttribute("aria-pressed", String(blind.sound)); event.currentTarget.textContent = blind.sound ? "♪" : "×"; const audio = document.querySelector("#blindAudio"); audio.muted = !blind.sound; }); }
 
   function placeTarget() { const face = document.querySelector("#targetFace"); const board = document.querySelector("#targetBoard"); const rect = board.getBoundingClientRect(); face.style.left = `${16 + Math.random() * 68}%`; face.style.top = `${27 + Math.random() * 55}%`; face.hidden = false; }
