@@ -373,6 +373,20 @@ const audioSignature = await response.json();
 assert.equal(audioSignature.format, "mp3");
 assert.equal(audioSignature.transformation, "af_44100,br_192k");
 
+response = await cloudinary.onRequestPost({
+  request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {
+    method: "POST",
+    headers: { Origin: "https://immigreprod.pages.dev", Cookie: "immigre_session=test-session", "Content-Type": "application/json" },
+    body: { timestamp: richMediaTimestamp, folder: "immigre-social", provider: "rich-media", media_kind: "voice" },
+  }),
+  env: cloudEnv,
+});
+assert.equal(response.status, 200);
+const voiceSignature = await response.json();
+assert.equal(voiceSignature.format, "mp3");
+assert.equal(voiceSignature.transformation, "du_30,af_44100,br_96k");
+assert.equal(voiceSignature.signature, createHash("sha1").update(`backup=false&folder=immigre-social&format=mp3&timestamp=${richMediaTimestamp}&transformation=du_30,af_44100,br_96k${cloudEnv.CLOUDINARY_SOCIAL2_API_SECRET}`).digest("hex"), "The voice trim and compression must be covered by the upload signature");
+
 const fallbackCloudEnv = { ...cloudEnv, CLOUDINARY_SOCIAL2_API_KEY: "", CLOUDINARY_SOCIAL2_API_SECRET: "" };
 response = await cloudinary.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/cloudinary-signature", {

@@ -1,0 +1,27 @@
+.voice-player { --progress: 0%; display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 14px; border: 1px solid #8cd6ba40; border-radius: 18px; background: #8cd6ba0d; color: inherit; }
+.voice-player audio { display: none; }
+.voice-play { flex: 0 0 44px; width: 44px; height: 44px; border: 0; border-radius: 50%; color: #11241c; background: #9cddbf; font-size: 19px; cursor: pointer; }
+.voice-content { flex: 1; min-width: 0; }
+.voice-content strong { display: block; font-size: 13px; margin-bottom: 7px; }
+.voice-wave { display: flex; align-items: center; justify-content: space-between; gap: 3px; height: 26px; }
+.voice-wave i { display: block; width: 5%; height: var(--height); border-radius: 3px; background: #91bbaa; }
+.voice-player .voice-wave i { background: #799b8e50; }
+.voice-player .voice-wave i.is-heard { background: #9cddbf; }
+.voice-player.is-playing .voice-wave i { animation: voice-pulse .8s var(--delay) ease-in-out infinite alternate; }
+.voice-content input { display: block; width: 100%; height: 16px; margin: 3px 0 0; accent-color: #9cddbf; cursor: pointer; }
+.voice-time { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.voice-composer { padding: 16px; margin: 12px 0; border: 1px solid #9cddbf55; border-radius: 18px; }
+.voice-heading { display: flex; flex-wrap: wrap; gap: 5px 16px; justify-content: space-between; }
+.voice-heading span, .voice-composer p { font-size: 13px; color: var(--app-muted, #aaa); }
+.voice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.voice-record-wave { display: none; }
+.voice-composer[data-mode="recording"] .voice-record-wave { display: flex; }
+.voice-composer[data-mode="recording"] .voice-record-wave i { animation: voice-pulse .5s var(--delay) ease-in-out infinite alternate; }
+.voice-composer[data-mode="recording"] [data-voice-record] { background: #ee765f; }
+.voice-file { position: relative; cursor: pointer; }
+.voice-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.voice-composer[data-mode="uploading"] .voice-actions { pointer-events: none; opacity: .6; }
+.voice-player :focus-visible, .voice-actions :focus-visible { outline: 2px solid #9cddbf; outline-offset: 3px; }
+@keyframes voice-pulse { to { transform: scaleY(.55); } }
+@media (max-width: 420px) { .voice-player { gap: 8px; padding: 10px; } .voice-time { max-width: 54px; white-space: normal; text-align: right; } }
+@media (prefers-reduced-motion: reduce) { .voice-wave i { animation: none !important; } }

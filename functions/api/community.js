@@ -73,7 +73,7 @@ export function normalizeMediaItems(value) {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 4).map((item) => {
     const url = normalizeMediaUrl(item?.url);
-    const type = ["image", "video", "audio"].includes(item?.type) ? item.type : "";
+    const type = ["image", "video", "audio", "voice"].includes(item?.type) ? item.type : "";
     const publicId = String(item?.publicId || "").trim().slice(0, 220);
     return url && type ? { url, type, publicId } : null;
   }).filter(Boolean);
@@ -88,7 +88,7 @@ export function storedMediaItems(mediaUrl, mediaType, mediaPublicId) {
     }
   }
   const url = normalizeMediaUrl(mediaUrl);
-  return url ? [{ url, type: ["image", "video", "audio"].includes(mediaType) ? mediaType : "image", publicId: mediaPublicId || "" }] : [];
+  return url ? [{ url, type: ["image", "video", "audio", "voice"].includes(mediaType) ? mediaType : "image", publicId: mediaPublicId || "" }] : [];
 }
 
 function normalizePostBody(value) {

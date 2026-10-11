@@ -1388,6 +1388,7 @@
       const poster = videoPosterUrl(item.url);
       return `<div class="app-post-media-item app-post-video"><video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls playsinline webkit-playsinline preload="none"></video>${poster ? `<button type="button" class="app-video-preview" data-app-video-start aria-label="Lire la vidéo">${videoPreviewImage(item.url, `Aperçu de la vidéo publiée par ${author}`)}<span aria-hidden="true">▶</span></button>` : ""}<button type="button" class="app-media-expand" data-app-media-open="${escapeHtml(item.url)}" data-app-media-type="video" aria-label="Agrandir la vidéo" title="Agrandir">⛶</button></div>`;
     }
+    if (item.type === "voice") return `<div class="app-post-media-item app-post-audio">${window.ImmigreVoice.render(item.url, author)}</div>`;
     if (item.type === "audio") {
       return `<div class="app-post-media-item app-post-audio"><audio src="${escapeHtml(item.url)}" controls preload="none"></audio></div>`;
     }
@@ -1873,6 +1874,7 @@
   }
 
   function closeSheets() {
+    window.ImmigreVoice?.cancel();
     $("#appSheetBackdrop").hidden = true;
     $("#appComposeSheet").hidden = true;
     $("#appAuthSheet").hidden = true;
@@ -2114,15 +2116,17 @@
     return { asset: { url: data.secure_url, type: isAudio ? "audio" : data.resource_type === "video" ? "video" : "image", publicId: data.public_id || "" }, bytes: Number(data.bytes || 0) };
   }
 
-  async function uploadMediaAsset(file, { allowAudio = true } = {}) {
+  async function uploadMediaAsset(file, { allowAudio = true, voice = false } = {}) {
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
-    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm", "audio/mpeg", "audio/wav", "audio/x-wav", "audio/wave"]);
-    const namedAudio = /\.(mp3|wav)$/i.test(file.name);
-    const isAudio = file.type.startsWith("audio/") || namedAudio;
-    const mediaKind = isAudio ? "audio" : file.type.startsWith("video/") ? "video" : file.type === "image/gif" ? "gif" : "image";
+    const mimeType = file.type.split(";")[0];
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/ogg", "audio/webm", "audio/wav", "audio/x-wav", "audio/wave"]);
+    const namedAudio = /\.(mp3|wav|m4a|aac|ogg)$/i.test(file.name) || (voice && /\.webm$/i.test(file.name));
+    const isAudio = mimeType.startsWith("audio/") || namedAudio;
+    if (voice && (!isAudio || file.size > 10 * 1024 * 1024)) throw new Error("Choisis un enregistrement audio de moins de 10 Mo.");
+    const mediaKind = isAudio ? voice ? "voice" : "audio" : file.type.startsWith("video/") ? "video" : file.type === "image/gif" ? "gif" : "image";
     const provider = isAudio || file.type.startsWith("video/") ? "rich-media" : "image";
-    if ((!allowedTypes.has(file.type) && !namedAudio) || (!allowAudio && isAudio)) throw new Error("Format de média non pris en charge.");
+    if ((!allowedTypes.has(mimeType) && !namedAudio) || (!allowAudio && isAudio)) throw new Error("Format de média non pris en charge.");
     const configResponse = await fetch("/api/cloudinary-config", { credentials: "same-origin", headers: { Accept: "application/json" } });
     const configRoot = await configResponse.json().catch(() => ({}));
     const config = configRoot.providers?.[provider] || configRoot;
@@ -2161,18 +2165,19 @@
       return;
     }
     preview.hidden = false;
-    preview.innerHTML = `${state.youtubeUrl ? `<div class="app-upload-preview-item app-youtube-preview"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeVideoIdFromUrl(state.youtubeUrl))}?playsinline=1&rel=0" title="Aperçu YouTube"></iframe><button type="button" data-remove-youtube aria-label="Retirer l'aperçu YouTube">×</button></div>` : ""}${state.media.map((item, index) => `<div class="app-upload-preview-item">${item.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} playsinline webkit-playsinline preload="metadata"></video>` : item.type === "audio" ? `<div class="app-upload-audio"><span>♫</span><small>Audio ${index + 1}</small></div>` : `<img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Aperçu du média ${index + 1}" />`}<button type="button" data-remove-media="${index}" aria-label="Retirer ce média">×</button></div>`).join("")}`;
+    preview.innerHTML = `${state.youtubeUrl ? `<div class="app-upload-preview-item app-youtube-preview"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeVideoIdFromUrl(state.youtubeUrl))}?playsinline=1&rel=0" title="Aperçu YouTube"></iframe><button type="button" data-remove-youtube aria-label="Retirer l'aperçu YouTube">×</button></div>` : ""}${state.media.map((item, index) => `<div class="app-upload-preview-item">${item.type === "video" ? `<video src="${escapeHtml(compatibleCloudinaryVideoUrl(item.url))}"${videoPosterUrl(item.url) ? ` poster="${escapeHtml(videoPosterUrl(item.url))}"` : ""} playsinline webkit-playsinline preload="metadata"></video>` : ["audio", "voice"].includes(item.type) ? `<div class="app-upload-audio"><span>♫</span><small>${item.type === "voice" ? "Message vocal" : `Audio ${index + 1}`}</small></div>` : `<img src="${escapeHtml(compatibleCloudinaryImageUrl(item.url))}" alt="Aperçu du média ${index + 1}" />`}<button type="button" data-remove-media="${index}" aria-label="Retirer ce média">×</button></div>`).join("")}`;
   }
 
   async function submitPost(event) {
     event.preventDefault();
     if (!state.user) return openAuth("login");
     const body = $("#appComposeBody").value.trim();
-    if (!body && !state.media.length && !state.youtubeUrl && !state.quotePost) return setStatus("#appComposeStatus", "Ajoute un message, un média ou une citation.", "error");
+    if (!body && !state.media.length && !state.youtubeUrl && !state.quotePost && !window.ImmigreVoice?.pending()) return setStatus("#appComposeStatus", "Ajoute un message, un média ou une citation.", "error");
     const submit = $("#appComposeSubmit");
     submit.disabled = true;
     setStatus("#appComposeStatus", "Publication en cours...");
     try {
+      await window.ImmigreVoice?.prepare();
       const data = await api({ action: "create-post", body, media: state.media, linkPreviewUrl: state.youtubeUrl, quotePostId: state.quotePost?.id || state.quotePost?.original?.id || "" });
       syncPosts(data.posts);
       setUser(data.user || state.user);
@@ -2921,7 +2926,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=106", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=107", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -2949,11 +2954,21 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=106", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=107", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
   function bindEvents() {
+    window.ImmigreVoice?.mount({
+      owner: () => state.user?.id,
+      canAttach: () => !!state.user && state.media.length < 4,
+      upload: (file) => uploadMediaAsset(file, { voice: true }),
+      add: (asset) => {
+        if (state.media.length >= 4) throw new Error("Maximum 4 médias par post. Retire un média pour ajouter le vocal.");
+        state.media.push(asset); renderUploadPreview(); saveComposeDraft();
+      },
+      toast: (message) => showToast(message),
+    });
     $("#appSettingsPush").addEventListener("click", () => togglePushNotifications());
     $("#appSettingsPushTest").addEventListener("click", sendPushTest);
     $("#appSettingsClearCache").addEventListener("click", clearImageCache);

@@ -116,6 +116,14 @@ const detail = await (await communityGet(context('community?view=social-post&pos
 assert.equal(detail.post.comments.length, 501);
 assert.ok(detail.post.comments.some(c => c.id === 'c500'));
 
+const vocal = { url: 'https://res.cloudinary.com/demo/video/upload/v1/voice.mp3', type: 'voice', publicId: 'voice' };
+response = await communityPost(context('community', { action: 'create-post', media: [vocal] }));
+assert.equal(response.status, 201);
+const voicePost = sql.prepare("SELECT id,media_type FROM community_posts WHERE media_public_id='voice'").get();
+assert.equal(voicePost.media_type, 'voice');
+const restored = await (await communityGet(context('community?view=social-post&postId=' + voicePost.id))).json();
+assert.equal(restored.post.media[0].type, 'voice'); assert.equal(restored.post.media[0].url, vocal.url);
+
 // Fail the final statement: all previously deleted personal rows must roll back.
 failDeletion = true;
 await assert.rejects(communityPost(context('community', { action: 'delete-account' })), /Injected/);

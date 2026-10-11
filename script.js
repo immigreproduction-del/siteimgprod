@@ -2924,6 +2924,7 @@ function socialMediaMarkup(post) {
       const poster = videoPosterUrl(source);
       return `<video src="${escapeHtml(videoUrl)}"${poster ? ` poster="${escapeHtml(poster)}"` : ""} controls preload="metadata" playsinline webkit-playsinline></video>`;
     }
+    if (item.type === "voice") return window.ImmigreVoice.render(source, post.displayName || post.author);
     if (item.type === "audio") {
       return `<audio src="${escapeHtml(source)}" controls preload="metadata"></audio>`;
     }
@@ -4994,6 +4995,8 @@ function stopAllMusic() {
   activeButton = null;
   hideGlobalPlayer();
 }
+
+window.addEventListener("immigre:voice-play", () => { stopAllMusic(); stopRadio(); });
 
 function stopRadio() {
   if (window.SC?.Widget && radioRandomPlayer?.getAttribute("src")) {
