@@ -3903,6 +3903,15 @@ html.app-ios.app-standalone .app-header {
   padding-left: max(18px, env(safe-area-inset-left));
 }
 
+/* Keep the iPhone header on an opaque surface, separate from scrolling content. */
+html.app-ios body.app-v2-preview .app-header {
+  background: #101114;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  isolation: isolate;
+  transform: translateZ(0);
+}
+
 html.app-ios.app-standalone .app-bottom-nav {
   margin-top: auto;
   padding-right: max(10px, env(safe-area-inset-right));

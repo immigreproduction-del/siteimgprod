@@ -3,8 +3,6 @@
   const LIMIT = 30;
   const escape = (value) => String(value || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const time = (seconds) => `0:${String(Math.floor(Math.max(0, Number(seconds) || 0))).padStart(2, "0")}`;
-  const bars = [28, 52, 38, 76, 60, 92, 48, 70, 36, 82, 56, 100, 68, 42, 86, 58, 74, 34, 62, 44];
-  const waveform = () => bars.map((height, index) => `<i style="--height:${height}%;--delay:${index * 35}ms"></i>`).join("");
   const icon = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${({ play: '<path d="m9 5 11 7-11 7Z" fill="currentColor" stroke="none"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>' })[name] || ''}</svg>`;
   let activeAudio = null;
   let composer = null;
@@ -23,7 +21,7 @@
       <audio src="${escape(url)}" preload="${preview ? "metadata" : "none"}" playsinline data-voice-audio></audio>
       <button type="button" class="voice-play" data-voice-toggle aria-label="Écouter le message vocal${author ? ` de ${escape(author)}` : ""}" aria-pressed="false">${icon("play")}</button>
       <div class="voice-content"><strong>${preview ? "Ton vocal · aperçu" : "Message vocal"}</strong>
-        <div class="voice-track"><div class="voice-wave" aria-hidden="true">${waveform()}</div>
+        <div class="voice-track"><div class="voice-progress" aria-hidden="true"><i></i></div>
         <input type="range" data-voice-seek min="0" max="30" value="0" step="0.1" aria-label="Position du message vocal" /></div>
       </div><span class="voice-time" data-voice-time>${duration ? time(duration) : "—:—"}</span>
     </div>`;
@@ -35,7 +33,7 @@
     const duration = knownDuration ? Math.min(LIMIT, audio.duration) : LIMIT;
     if (audio.currentTime >= LIMIT && !audio.paused) audio.pause();
     const progress = Math.min(100, (audio.currentTime / (duration || LIMIT)) * 100);
-    card.querySelectorAll(".voice-wave i").forEach((bar, index) => bar.classList.toggle("is-heard", progress > index * 5));
+    card.style.setProperty("--progress", `${progress}%`);
     card.classList.toggle("is-playing", !audio.paused && !audio.ended);
     const button = card.querySelector("[data-voice-toggle]");
     const playState = audio.paused || audio.ended ? "play" : "pause";

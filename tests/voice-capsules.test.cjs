@@ -5,6 +5,7 @@ const path = require('node:path');
 async function main() {
   let clock = 0, acquire, deadline, stopped = 0;
   const recorders = [], errors = [], ready = [];
+  const listeners = {};
   const stream = () => ({ getTracks: () => [{ stop: () => { stopped++; } }] });
   class Recorder {
     static isTypeSupported(type) { return type === 'audio/webm;codecs=opus'; }
@@ -15,7 +16,7 @@ async function main() {
   }
   const context = {
     window: { addEventListener() {} },
-    document: { addEventListener() {}, documentElement: {}, querySelectorAll: () => [] },
+    document: { addEventListener(type, fn) { (listeners[type] ||= []).push(fn); }, documentElement: {}, querySelectorAll: () => [] },
     navigator: { mediaDevices: { getUserMedia: () => new Promise(resolve => { acquire = resolve; }) } },
     MediaRecorder: Recorder, MutationObserver: class { observe() {} }, Blob,
     performance: { now: () => clock },
@@ -44,6 +45,18 @@ async function main() {
   assert.equal(ready.length, 2); assert.equal(errors.length, 0);
   const markup = context.window.ImmigreVoice.render('https://example.com/a.mp3?x="bad', '<script>');
   assert.ok(!markup.includes('<script>')); assert.ok(markup.includes('&lt;script&gt;'));
+  // The visible progress line and accessible seek control follow the actual audio clock.
+  const seek = {}, label = {}, button = { dataset: {}, setAttribute() {} }, properties = {};
+  const card = { style: { setProperty(name, value) { properties[name] = value; } }, classList: { toggle() {} },
+    querySelector(selector) { return selector === '[data-voice-toggle]' ? button : selector === '[data-voice-seek]' ? seek : label; } };
+  const audio = { duration: 12, currentTime: 3, paused: false, ended: false, closest: () => card, matches: () => true };
+  listeners.timeupdate.forEach(fn => fn({ target: audio }));
+  assert.equal(properties['--progress'], '25%'); assert.equal(seek.value, '3'); assert.equal(seek.max, '12');
+  assert.equal(label.textContent, '0:03 / 0:12');
+  const slider = { value: '9', matches: () => true, closest: () => ({ querySelector: () => audio }) };
+  listeners.input.forEach(fn => fn({ target: slider }));
+  listeners.timeupdate.forEach(fn => fn({ target: audio }));
+  assert.equal(audio.currentTime, 9); assert.equal(properties['--progress'], '75%');
   // An upload failure must keep the local recording, and concurrent submits must share one upload.
   const element = () => ({ hidden: false, dataset: {}, listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, setAttribute() {} });
   const parts = new Map(['status', 'record', 'attach', 'clear', 'file', 'preview'].map(name => [`[data-voice-${name}]`, element()]));
