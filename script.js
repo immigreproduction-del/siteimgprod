@@ -2959,14 +2959,15 @@ function socialSharedTrackMarkup(trackId) {
 }
 
 function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
-  return comments
+  if (depth > 24) return "";
+  return window.ImmigreSocialComfort.fold(comments
     .filter((comment) => (comment.parentId || "") === parentId)
     .map((comment) => {
-      const replies = socialCommentThreadMarkup(comments, postId, comment.id, Math.min(depth + 1, 4));
+      const replies = socialCommentThreadMarkup(comments, postId, comment.id, depth + 1);
       const replyFormId = `social-reply-${comment.id}`;
       const commentReactions = `<div class="social-comment-reactions"><button class="social-comment-reaction${comment.reaction === "keur" ? " is-active" : ""}" type="button" data-social-comment-reaction="${escapeHtml(comment.id)}" data-social-comment-reaction-type="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" loading="lazy" /><span>${Number(comment.reactionKeurCount || 0) || ""}</span></button><button class="social-comment-reaction${comment.reaction === "ouinouin" ? " is-active" : ""}" type="button" data-social-comment-reaction="${escapeHtml(comment.id)}" data-social-comment-reaction-type="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" loading="lazy" /><span>${Number(comment.reactionOuinouinCount || 0) || ""}</span></button></div>`;
       return `
-        <article class="social-comment" style="--comment-depth:${Math.min(depth, 4)}">
+        <article class="social-comment" data-social-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}">
           <img src="${socialAuthorAvatar(comment.avatarUrl)}" alt="" loading="lazy" />
           <div class="social-comment-content">
             <strong><button class="social-comment-profile" type="button" data-community-profile-id="${escapeHtml(comment.userId)}" data-community-profile-username="${escapeHtml(comment.username)}">${escapeHtml(comment.displayName || comment.username)}</button></strong>
@@ -2976,6 +2977,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
             ${commentReactions}
             <button class="social-comment-reply" type="button" data-social-reply-comment="${escapeHtml(comment.id)}" data-social-reply-form="${escapeHtml(replyFormId)}">Répondre</button>
             ${communityUser ? `<form class="social-comment-form social-reply-form is-hidden" id="${escapeHtml(replyFormId)}" data-social-comment-form="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}">
+              <div class="social-reply-target"><span>Tu réponds à @${escapeHtml(comment.username)}</span><button type="button" data-cancel-comment-reply aria-label="Annuler la réponse ciblée">×</button></div>
               <input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." aria-label="Réponse" />
               <button class="social-comment-emote-button" type="button" data-social-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button>
               <button class="comment-voice-button" type="button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><label class="social-comment-media-picker" title="Ajouter une image ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-social-comment-media accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" /></label>
@@ -2988,7 +2990,7 @@ function socialCommentThreadMarkup(comments, postId, parentId = "", depth = 0) {
         </article>
       `;
     })
-    .join("");
+    , `${postId}:${parentId || "root"}`);
 }
 
 function socialPollResults(poll) {
@@ -3084,7 +3086,7 @@ function socialPostMarkup(post) {
         </div>
         ${ownPost ? `<button class="icon-button social-post-delete" type="button" data-social-delete="${escapeHtml(post.id)}" aria-label="Supprimer le post" title="Supprimer">×</button>` : ""}
       </div>
-      ${source.body ? `<p class="social-post-body">${socialBodyMarkup(source.body)}</p>` : ""}
+      ${source.body ? `<p class="social-post-body">${window.ImmigreSocialComfort.text(source.body, socialBodyMarkup(source.body))}</p>` : ""}
       ${socialYoutubeMarkup(source.linkPreviewUrl || source.body)}
       ${post.pinned ? `<p class="social-pinned-label">📌 Épinglé sur le profil</p>` : ""}
       ${socialMediaMarkup(source)}
@@ -3127,9 +3129,10 @@ function renderSocialFeed() {
     ].filter(Boolean).join(" ").toLocaleLowerCase();
     return (!query || searchable.includes(query)) && (!socialFavoritesOnly || Boolean(source?.bookmarked));
   });
-  socialFeed.innerHTML = visiblePosts.length
+  window.ImmigreSocialComfort.render(socialFeed, visiblePosts.length
     ? visiblePosts.map(socialPostMarkup).join("")
-    : `<div class="social-empty-state"><strong>${socialFavoritesOnly ? "Aucun favori pour le moment." : query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${socialFavoritesOnly ? "Ajoute des posts à tes favoris pour les retrouver ici." : query ? "Essaie un autre pseudo ou mot-clé." : "Publie le premier message du fil."}</span></div>`;
+    : `<div class="social-empty-state"><strong>${socialFavoritesOnly ? "Aucun favori pour le moment." : query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${socialFavoritesOnly ? "Ajoute des posts à tes favoris pour les retrouver ici." : query ? "Essaie un autre pseudo ou mot-clé." : "Publie le premier message du fil."}</span></div>`);
+  window.ImmigreSocialComfort.hidePending(socialFeed);
   renderSocialDiscovery();
 }
 
@@ -3270,6 +3273,7 @@ async function loadSocialPresence() {
 }
 
 function replaceSocialPostInDom(postId, posts, action = "", commentId = "") {
+  window.ImmigreSocialComfort?.hidePending(socialFeed);
   const wantedId = String(postId || "");
   const nextPost = posts.find((post) => String(post.id) === wantedId)
     || posts.find((post) => post.comments?.some((comment) => String(comment.id) === wantedId));
@@ -3325,7 +3329,7 @@ function replaceSocialPostInDom(postId, posts, action = "", commentId = "") {
     const nextComments = nextMarkup?.querySelector(".social-comments-list");
     const currentSummary = currentPost.querySelector(".social-comments > summary");
     const nextSummary = nextMarkup?.querySelector(".social-comments > summary");
-    if (currentComments && nextComments) currentComments.innerHTML = nextComments.innerHTML;
+    if (currentComments && nextComments) window.ImmigreSocialComfort.render(currentComments, nextComments.innerHTML);
     if (currentSummary && nextSummary) currentSummary.textContent = nextSummary.textContent;
     pulse(currentComments || currentPost);
     return true;
@@ -3597,15 +3601,23 @@ function addSocialPollOption() {
   socialPollOptions.append(input);
 }
 
-async function loadSocialFeed() {
+async function loadSocialFeed({ silent = false } = {}) {
   if (!socialFeed || socialFeedLoading) {
     return;
   }
   socialFeedLoading = true;
-  socialFeed.innerHTML = `<div class="social-loading">Chargement du fil...</div>`;
+  if (!socialPosts.length) socialFeed.innerHTML = `<div class="social-loading">Chargement du fil...</div>`;
   try {
     const data = await communityApi(null, "?view=social-feed");
-    socialPosts = Array.isArray(data.posts) ? data.posts : [];
+    if (!Array.isArray(data.posts)) throw new Error("Le fil reçu est incomplet. Réessaie dans un instant.");
+    if (silent && socialPosts.length) {
+      if (JSON.stringify(data.posts) !== JSON.stringify(socialPosts)) {
+        const known = new Set(socialPosts.map(post => post.id));
+        window.ImmigreSocialComfort.pending(socialFeed, data.posts.filter(post => !known.has(post.id)).length, () => { socialPosts = data.posts; renderSocialFeed(); socialFeed.scrollIntoView({ block: "start", behavior: "smooth" }); });
+      }
+      return;
+    }
+    socialPosts = data.posts;
     if (Object.prototype.hasOwnProperty.call(data, "user")) {
       communityUser = data.user || null;
       updateCommunityAccountUi();
@@ -3617,7 +3629,7 @@ async function loadSocialFeed() {
     renderSocialFeed();
     void loadSocialPresence();
   } catch (error) {
-    socialFeed.innerHTML = `<div class="social-empty-state"><strong>Le fil n'est pas encore disponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
+    if (!socialPosts.length) socialFeed.innerHTML = `<div class="social-empty-state"><strong>Le fil n'est pas encore disponible.</strong><span>${escapeHtml(error.message)}</span></div>`;
   } finally {
     socialFeedLoading = false;
   }
@@ -3718,6 +3730,7 @@ async function submitSocialComment(form) {
     submitButton.disabled = true;
   }
   try {
+    window.ImmigreSocialComfort.status(form, "sending", "Envoi de la réponse…");
     await window.ImmigreVoice?.prepareComment(form);
     media = socialCommentMediaByForm.get(form) || null;
     const data = await communityApi({
@@ -3732,9 +3745,10 @@ async function submitSocialComment(form) {
     renderSocialEmoteInputPreview(input);
     socialCommentMediaByForm.delete(form);
     window.ImmigreVoice?.cancelComment(form);
+    window.ImmigreSocialComfort.clear(form);
     replaceSocialPostInDom(form.dataset.socialCommentForm, socialPosts, "add-post-comment", form.dataset.parentCommentId || "");
   } catch (error) {
-    window.alert(error.message);
+    window.ImmigreSocialComfort.status(form, "error", error.message);
   } finally {
     if (submitButton) {
       submitButton.disabled = false;
@@ -7513,6 +7527,7 @@ contactForm.addEventListener("submit", async (event) => {
 
 communityLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 communityRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
+window.ImmigreSocialComfort.init({ owner: () => communityUser?.id });
 window.ImmigreVoice?.mount({
   panel: document.querySelector("#socialVoiceComposer"), open: document.querySelector("#socialVoiceOpen"), primary: true,
   owner: () => communityUser?.id, canAttach: () => !!communityUser && !socialMediaAsset,
@@ -7757,6 +7772,9 @@ window.setInterval(() => {
     void loadSocialPresence();
   }
 }, 30000);
+window.setInterval(() => {
+  if (document.body.dataset.page === "social" && document.visibilityState === "visible" && socialPosts.length) void loadSocialFeed({ silent: true });
+}, 90_000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && communityUser) {
     void loadSocialNotifications({ notify: true });
@@ -9131,7 +9149,7 @@ if ("serviceWorker" in navigator) {
       sessionStorage.setItem("immigre-site-worker-v20-reloaded", "1");
       window.location.reload();
     }, { once: true });
-    navigator.serviceWorker.register("/site-sw.js?v=22", { scope: "/" }).catch(() => {});
+    navigator.serviceWorker.register("/site-sw.js?v=23", { scope: "/" }).catch(() => {});
   }, { once: true });
 }
 loadPlaybackQueue();

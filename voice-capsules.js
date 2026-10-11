@@ -253,5 +253,5 @@
   window.addEventListener("pagehide", () => { cancelAll(); activeAudio?.pause(); });
   window.addEventListener("immigre:authchange", cancelAll);
   window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => { if (!isActive) background(); });
-  window.ImmigreVoice = { render, mount, comments, Recording, prepare: () => composer?.attach(), pending: () => composer?.pending(), cancel: () => composer?.cancel(), prepareComment: form => commentComposers.get(form)?.attach(), pendingComment: form => commentComposers.get(form)?.pending(), cancelComment: form => commentComposers.get(form)?.cancel() };
+  window.ImmigreVoice = { render, mount, comments, Recording, prepare: () => composer?.attach(), pending: () => composer?.pending(), cancel: () => composer?.cancel(), prepareComment: form => commentComposers.get(form)?.attach(), pendingComment: form => commentComposers.get(form)?.pending(), cancelComment: form => commentComposers.get(form)?.cancel(), pauseComment: form => commentComposers.get(form)?.background() };
 })();

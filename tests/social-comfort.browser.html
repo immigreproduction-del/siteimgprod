@@ -1,0 +1,32 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Social comfort integration checks</title>
+<link rel="stylesheet" href="/voice-capsules.css?v=3"><link rel="stylesheet" href="/social-comfort.css?v=1">
+<body style="background:#181a1f;color:#f7f4ef;font-family:system-ui;padding:24px"><h1>Vérification des discussions</h1><p id="result">Vérification en cours…</p><div id="feed"></div>
+<script src="/social-comfort.js?v=1"></script><script>
+(() => {
+  let account = 'integration-alice'; const ux = ImmigreSocialComfort, feed = document.querySelector('#feed');
+  ux.init({ owner: () => account });
+  const check = (condition, message) => { if (!condition) throw Error(message); };
+  const html = '<article data-app-post="post"><details class="app-comments"><summary>Réponses</summary><form class="app-comment-form" data-post-id="post" data-parent-comment-id="parent"><input name="body"><span class="app-comment-media-preview"></span><button type="submit">Envoyer</button></form><div data-voice-player><audio src="/integration-voice.mp3"></audio></div></details></article>';
+  try {
+    ux.render(feed, html); const form = feed.querySelector('form'), audio = feed.querySelector('audio'), input = form.querySelector('input');
+    feed.querySelector('details').open = true;
+    input.value = 'Brouillon conservé'; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); input.setSelectionRange(3, 7);
+    const attachments = new WeakMap([[form, { type: 'voice' }]]);
+    ux.render(feed, html);
+    check(feed.querySelector('form') === form, 'Le formulaire et ses pièces jointes doivent garder leur identité');
+    check(attachments.get(feed.querySelector('form')).type === 'voice', 'La pièce jointe a été perdue');
+    check(feed.querySelector('audio') === audio, 'Le lecteur a été recréé');
+    check(feed.querySelector('details').open && document.activeElement === input && input.selectionStart === 3, 'Discussion, focus ou sélection perdus');
+    form.hidden = true; form.classList.add('is-hidden'); ux.render(feed, html); check(form.hidden, 'Une réponse annulée a été rouverte');
+    account = 'integration-bob'; ux.render(feed, html); check(feed.querySelector('input').value === '', 'Le brouillon appartient à un autre compte');
+    account = 'integration-alice'; ux.render(feed, html); check(feed.querySelector('input').value === 'Brouillon conservé', 'Le brouillon de la session doit être restauré');
+    ux.clear(feed.querySelector('form')); account = 'integration-bob'; ux.render(feed, html); account = 'integration-alice'; ux.render(feed, html);
+    check(feed.querySelector('input').value === '', 'Une réponse envoyée ne doit pas revenir comme brouillon');
+    let accepted = 0; ux.pending(feed, 2, () => accepted++); account = 'integration-bob'; document.querySelector('#feed-updates').click(); check(accepted === 0, 'Une actualisation provenant d’un autre compte doit être ignorée');
+    account = 'integration-alice'; ux.pending(feed, 2, () => accepted++); document.querySelector('#feed-updates').click(); check(accepted === 1, 'L’actualisation consentie doit être appliquée une seule fois');
+    const folded = document.createElement('div'); folded.innerHTML = ux.fold(['a','b','c','d'], 'post:<unsafe>'); check(folded.querySelector('details') && folded.querySelector('summary').textContent.includes('1'), 'La discussion doit replier les réponses supplémentaires');
+    document.querySelector('#result').textContent = 'PASS · brouillons isolés par compte, pièces jointes, lecteur, focus, discussions et actualisation conservés.';
+    document.body.dataset.result = 'pass';
+  } catch (error) { document.querySelector('#result').textContent = 'FAIL · ' + error.message; document.body.dataset.result = 'fail'; }
+})();
+</script></body></html>
