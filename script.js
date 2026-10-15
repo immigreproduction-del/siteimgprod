@@ -1154,16 +1154,19 @@ function resetVerifiedListenSession(scope) {
 }
 
 async function startVerifiedListenSession(scope, track, source = "web-site") {
-  if (!communityUser || !track?.id || verifiedListenSessions.get(scope)?.trackId === track.id) return verifiedListenSessions.get(scope) || null;
-  const pending = verifiedListenSessions.get(scope);
-  if (pending?.starting) return pending.starting;
-  const starting = communityApi({ action: "listen-start", trackId: track.id, source }).then((data) => {
-    if (!data?.sessionId) return null;
-    const session = { id: data.sessionId, trackId: track.id, lastSentAt: 0, sending: false, invalidated: false, eligible: false };
+  const userId = communityUser?.id;
+  if (!userId || !track?.id) return null;
+  const existing = verifiedListenSessions.get(scope);
+  if (existing?.trackId === track.id && existing.userId === userId) return existing.starting || existing;
+  const pending = { userId, trackId: track.id };
+  verifiedListenSessions.set(scope, pending);
+  const starting = communityApi({ action: "listen-start", trackId: track.id, soundcloudId: track.soundcloudId, srcUrl: getTrackSourceUrl(track), source }).then((data) => {
+    if (!data?.sessionId || communityUser?.id !== userId || verifiedListenSessions.get(scope) !== pending) return null;
+    const session = { id: data.sessionId, userId, trackId: track.id, lastSentAt: 0, sending: false, invalidated: false, eligible: false };
     verifiedListenSessions.set(scope, session);
     return session;
   }).catch(() => null);
-  verifiedListenSessions.set(scope, { trackId: track.id, starting });
+  pending.starting = starting;
   const session = await starting;
   if (!session && verifiedListenSessions.get(scope)?.starting === starting) verifiedListenSessions.delete(scope);
   return session;
@@ -1171,15 +1174,17 @@ async function startVerifiedListenSession(scope, track, source = "web-site") {
 
 async function syncVerifiedListenSession(scope, track, position, duration, { force = false, source = "web-site", onEligible } = {}) {
   if (!communityUser || !track?.id || !(Number(duration) > 0) || Number(position) < 0) return;
+  const userId = communityUser.id;
   let session = verifiedListenSessions.get(scope);
-  if (!session || session.trackId !== track.id || session.starting) {
+  if (!session || session.userId !== userId || session.trackId !== track.id || session.starting) {
     session = await startVerifiedListenSession(scope, track, source);
     if (!session) return;
   }
-  if (session.invalidated || session.sending || (!force && Date.now() - Number(session.lastSentAt || 0) < 9000)) return;
+  if (!session.id || communityUser?.id !== userId || verifiedListenSessions.get(scope) !== session || session.invalidated || session.sending || (!force && Date.now() - Number(session.lastSentAt || 0) < 9000)) return;
   session.sending = true;
   try {
     const data = await communityApi({ action: "listen-progress", sessionId: session.id, position: Number(position), duration: Number(duration) });
+    if (communityUser?.id !== userId) return;
     session.lastSentAt = Date.now();
     session.invalidated = data?.invalidated === true;
     session.eligible = data?.eligible === true;
@@ -1187,6 +1192,7 @@ async function syncVerifiedListenSession(scope, track, position, duration, { for
     if (session.eligible && !session.recorded) {
       session.recorded = true;
       recordTrackListen(track);
+      window.dispatchEvent(new CustomEvent("immigre:activity-refresh"));
     }
     if (Number(data?.kafpointsAwarded || 0) > 0) {
       window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
@@ -4416,6 +4422,7 @@ function renderCommunityEditor() {
 function updateCommunityAccountUi() {
   const nextUserId = communityUser?.id || "";
   if (nextUserId !== socialNotificationsUserId) {
+    verifiedListenSessions.clear();
     socialNotificationsUserId = nextUserId;
     socialNotifications = [];
     socialNotificationsInitialized = false;

@@ -374,7 +374,7 @@ export function listeningProgressDecision(session, { position, duration }, value
   };
 }
 
-async function catalogTrackForListening(env, trackId) {
+async function catalogTrackForListening(env, trackId, identifiers = {}) {
   let catalog;
   try {
     catalog = (await getTrackCatalog(env)).tracks || [];
@@ -382,7 +382,13 @@ async function catalogTrackForListening(env, trackId) {
     console.error("Catalogue indisponible pendant la validation d'écoute", error?.message || error);
     return { error: "Catalogue momentanément indisponible.", status: 503 };
   }
-  const track = catalog.find((item) => String(item?.id || "") === trackId);
+  // Legacy web catalogue IDs differ from the current app IDs. Resolve only
+  // against official catalogue metadata, never client titles or durations.
+  const soundcloudId = String(identifiers.soundcloudId || "");
+  const sourceUrl = String(identifiers.srcUrl || "").split(/[?#]/)[0].replace(/\/+$/, "");
+  const track = catalog.find((item) => String(item?.id || "") === trackId)
+    || (soundcloudId && catalog.find(item => String(item.soundcloudId || "") === soundcloudId))
+    || (sourceUrl && catalog.find(item => String(item.srcUrl || "").split(/[?#]/)[0].replace(/\/+$/, "") === sourceUrl));
   return track ? { track } : { error: "Titre absent du catalogue officiel.", status: 400 };
 }
 
@@ -390,14 +396,11 @@ async function finalizeVerifiedListeningSession(db, userId, session, value = new
   const completedAt = value instanceof Date ? value : new Date(value);
   const dedupeStart = new Date(completedAt.getTime() - 25000).toISOString();
   const dedupeEnd = new Date(completedAt.getTime() + 25000).toISOString();
-  const recent = await db.prepare(
-    "SELECT id FROM community_listening_events WHERE user_id = ? AND track_id = ? AND verified = 1 AND played_at BETWEEN ? AND ? ORDER BY played_at DESC LIMIT 1"
-  ).bind(userId, session.track_id, dedupeStart, dedupeEnd).first();
-  if (!recent) {
-    await db.prepare("INSERT INTO community_listening_events (id, user_id, track_id, track_title, verified, recorded_at, listen_source, progress_ratio, played_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)")
-      .bind(crypto.randomUUID(), userId, session.track_id, session.track_title, completedAt.toISOString(), session.listen_source, Math.min(1, Number(session.listened_seconds || 0) / Number(session.duration_seconds || 1)), completedAt.toISOString())
-      .run();
-  }
+  await db.prepare(`INSERT INTO community_listening_events (id, user_id, track_id, track_title, verified, recorded_at, listen_source, progress_ratio, played_at)
+    SELECT ?, ?, ?, ?, 1, ?, ?, ?, ?
+    WHERE NOT EXISTS (SELECT 1 FROM community_listening_events WHERE user_id = ? AND track_id = ? AND verified = 1 AND played_at BETWEEN ? AND ?)`)
+    .bind(crypto.randomUUID(), userId, session.track_id, session.track_title, completedAt.toISOString(), session.listen_source, Math.min(1, Number(session.listened_seconds || 0) / Number(session.duration_seconds || 1)), completedAt.toISOString(), userId, session.track_id, dedupeStart, dedupeEnd)
+    .run();
   const rewardDay = kafDay(completedAt);
   const dayStart = kafDayStart();
   const dailyRewards = await db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'track-listen' AND created_at >= ?")
@@ -1286,7 +1289,7 @@ export async function onRequestGet({ request, env }) {
         FROM community_post_comments c JOIN community_users u ON u.id=c.user_id ORDER BY c.created_at DESC LIMIT 12`),
       read(`SELECT p.id, p.name, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_playlists p JOIN community_users u ON u.id=p.owner_id ORDER BY p.created_at DESC LIMIT 6`),
-      read(`SELECT l.track_id, l.track_title AS trackTitle, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+      read(`SELECT l.id, l.track_id, l.track_id AS trackId, l.track_title AS trackTitle, l.listen_source AS source, l.played_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_listening_events l JOIN community_users u ON u.id=l.user_id WHERE l.verified = 1 AND (u.activity_consent = 1 OR u.id = ?) ORDER BY l.played_at DESC LIMIT 16`, user?.id || ""),
       read(`SELECT s.best_score, s.updated_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_blindtest_scores s JOIN community_users u ON u.id=s.user_id ORDER BY s.updated_at DESC LIMIT 8`),
@@ -2326,7 +2329,7 @@ export async function onRequestPost({ request, env }) {
     try {
       await ensureListeningEventSchema(db);
       const trackId = String(body.trackId || "").trim().slice(0, 200);
-      const catalogResult = await catalogTrackForListening(env, trackId);
+      const catalogResult = await catalogTrackForListening(env, trackId, body);
       if (catalogResult.error) return json({ error: catalogResult.error }, catalogResult.status);
       const officialDuration = Number(catalogResult.track.durationMs) / 1000;
       if (!(officialDuration > 0)) return json({ error: "Durée officielle indisponible. Réessaie plus tard." }, 503);
@@ -2334,7 +2337,7 @@ export async function onRequestPost({ request, env }) {
       const sessionId = crypto.randomUUID();
       await db.prepare("DELETE FROM community_listening_sessions WHERE expires_at <= ?").bind(now.toISOString()).run();
       await db.prepare("INSERT INTO community_listening_sessions (id, user_id, track_id, track_title, listen_source, started_at, last_seen_at, expires_at, duration_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(sessionId, user.id, trackId, String(catalogResult.track.title || trackId).trim().replace(/\s+/g, " ").slice(0, 140), listeningSource(body.source), now.toISOString(), now.toISOString(), new Date(now.getTime() + LISTEN_SESSION_TTL_MS).toISOString(), officialDuration)
+        .bind(sessionId, user.id, String(catalogResult.track.id), String(catalogResult.track.title || trackId).trim().replace(/\s+/g, " ").slice(0, 140), listeningSource(body.source), now.toISOString(), now.toISOString(), new Date(now.getTime() + LISTEN_SESSION_TTL_MS).toISOString(), officialDuration)
         .run();
       return json({ ok: true, sessionId, expiresAt: new Date(now.getTime() + LISTEN_SESSION_TTL_MS).toISOString() }, 201);
     } catch (error) {

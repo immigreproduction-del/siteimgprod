@@ -1497,17 +1497,20 @@
   async function beginVerifiedListenSession() {
     const track = state.currentTrack;
     const token = state.token;
-    if (!track?.id || String(track.id).startsWith("fallback-") || state.listenSession?.trackId === track.id || state.listenStartPromise) return state.listenStartPromise;
-    state.listenStartPromise = fetchWithTimeout("/api/community", {
+    if (!track?.id || String(track.id).startsWith("fallback-")) return null;
+    if (state.listenSession?.trackId === track.id) return state.listenSession;
+    if (state.listenStartPromise) return state.listenStartPromise;
+    const starting = fetchWithTimeout("/api/community", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ action: "listen-start", trackId: track.id, source: listenSource() }),
+      body: JSON.stringify({ action: "listen-start", trackId: track.id, soundcloudId: track.soundcloudId, srcUrl: track.srcUrl, source: listenSource() }),
     }).then(async (response) => {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.sessionId || token !== state.token || state.currentTrack?.id !== track.id) return null;
       state.listenSession = { id: data.sessionId, trackId: track.id, lastSentAt: 0, sending: false, invalidated: false, eligible: false };
       return state.listenSession;
-    }).catch(() => null).finally(() => { state.listenStartPromise = null; });
-    return state.listenStartPromise;
+    }).catch(() => null).finally(() => { if (state.listenStartPromise === starting) state.listenStartPromise = null; });
+    state.listenStartPromise = starting;
+    return starting;
   }
 
   function scheduleVerifiedListenSync(delay = 0) {
@@ -2219,7 +2222,7 @@
     placeDailyKafmusic(view);
     if (view !== "music" || state.musicSpace !== "clips") pauseAllHubKlips();
     if (view === "music" && !state.communityLoaded) loadCommunityPlaylists();
-    if (view === "live") loadRecentActivity();
+    if (view === "live") loadRecentActivity({ force: true });
     if (view === "cart") renderCart();
     syncMiniPlayerVisibility();
   }
@@ -2551,7 +2554,7 @@
     window.setTimeout(() => checkAppUpdates(true), 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
-        if (state.activeView === "live") void loadRecentActivity();
+        if (state.activeView === "live") void loadRecentActivity({ force: true });
         recoverBackgroundCompletion();
         void flushPendingListenRecords();
         checkAppUpdates();
@@ -2559,7 +2562,7 @@
     });
     window.addEventListener("pageshow", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
     window.addEventListener("online", () => { if (state.activeView === "live") void loadRecentActivity({ force: true }); });
-    window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => { if (isActive && state.activeView === "live") void loadRecentActivity(); });
+    window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => { if (isActive && state.activeView === "live") void loadRecentActivity({ force: true }); });
     window.addEventListener("focus", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
     window.addEventListener("pagehide", () => persistPlaybackSession(true));
     window.addEventListener("immigre:runtime-ready", () => { renderMusicDiscovery(); onViewChange(state.activeView); });

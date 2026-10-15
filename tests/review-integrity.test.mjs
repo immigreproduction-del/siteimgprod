@@ -102,6 +102,49 @@ const listen = { duration_seconds: 120, last_position_seconds: 0, listened_secon
 assert.equal(listeningProgressDecision(listen, { position: 2, duration: 2 }).status, 400);
 assert.ok(listeningProgressDecision(listen, { position: 4, duration: 120 }).listened < 1.2, 'Tolerance must not award unplayed time');
 
+// A web listen using a legacy ID reaches the same feed read by Android/iOS.
+await communityGet(context('community?view=session'));
+const officialTrack = { id: 'prod-2-shared-song', soundcloudId: '42', title: 'Un titre partagé', srcUrl: 'https://soundcloud.com/immigreproduction2/shared-song', durationMs: 20000 };
+env.PRODUCTS_KV = { get: async key => key === 'soundcloud-tracks-cache' ? { schemaVersion: 2, updatedAt: now, tracks: [officialTrack] } : null, put: async () => {} };
+sql.prepare('UPDATE community_users SET activity_consent=1').run();
+response = await communityPost(context('community', { action: 'listen-start', trackId: 'shared-song', srcUrl: officialTrack.srcUrl, source: 'web-site', title: 'Untrusted title' }));
+assert.equal(response.status, 201);
+const webListen = await response.json();
+assert.equal(sql.prepare('SELECT track_id FROM community_listening_sessions WHERE id=?').get(webListen.sessionId).track_id, officialTrack.id);
+sql.prepare('UPDATE community_listening_sessions SET last_seen_at=?,started_at=? WHERE id=?').run(new Date(Date.now()-12000).toISOString(), new Date(Date.now()-12000).toISOString(), webListen.sessionId);
+response = await communityPost(context('community', { action: 'listen-progress', sessionId: webListen.sessionId, position: 12, duration: 20 }));
+assert.equal((await response.json()).eligible, true);
+for (const platform of ['Android', 'iPhone']) {
+  const mobileContext = context('community?view=recent-activity', null, 'bob');
+  mobileContext.request.headers.set('User-Agent', platform);
+  const feed = await (await communityGet(mobileContext)).json();
+  const listening = feed.activity.find(entry => entry.type === 'listen' && entry.userId === 'alice');
+  assert.equal(listening.trackId, officialTrack.id); assert.equal(listening.trackTitle, officialTrack.title); assert.equal(listening.source, 'web-site');
+}
+await Promise.all([1,2].map(() => communityPost(context('community', { action: 'listen-progress', sessionId: webListen.sessionId, position: 12, duration: 20 }))));
+assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM community_listening_events WHERE track_id=?').get(officialTrack.id).n, 1);
+assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM community_kafpoints_ledger WHERE user_id='alice' AND action='track-listen'").get().n, 1);
+// Independent web/mobile sessions completing together must create one activity.
+sql.prepare('DELETE FROM community_listening_events WHERE user_id=? AND track_id=?').run('alice', officialTrack.id);
+const concurrentListens = await Promise.all(['web-site', 'ios-native'].map(async source => {
+  const result = await communityPost(context('community', { action: 'listen-start', trackId: officialTrack.id, source }));
+  return (await result.json()).sessionId;
+}));
+for (const id of concurrentListens) sql.prepare('UPDATE community_listening_sessions SET last_seen_at=? WHERE id=?').run(new Date(Date.now()-12000).toISOString(), id);
+await Promise.all(concurrentListens.map(sessionId => communityPost(context('community', { action: 'listen-progress', sessionId, position: 12, duration: 20 }))));
+assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM community_listening_events WHERE user_id=? AND track_id=?').get('alice', officialTrack.id).n, 1);
+assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM community_kafpoints_ledger WHERE user_id='alice' AND action='track-listen'").get().n, 1, 'Cross-platform sessions cannot duplicate rewards');
+response = await communityPost(context('community', { action: 'listen-start', trackId: officialTrack.id, source: 'ios-native' }, 'bob'));
+const skippedListen = await response.json();
+sql.prepare('UPDATE community_listening_sessions SET last_seen_at=? WHERE id=?').run(new Date(Date.now()-1000).toISOString(), skippedListen.sessionId);
+response = await communityPost(context('community', { action: 'listen-progress', sessionId: skippedListen.sessionId, position: 12, duration: 20 }, 'bob'));
+assert.equal((await response.json()).invalidated, true);
+assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM community_listening_events WHERE user_id='bob'").get().n, 0);
+sql.prepare("UPDATE community_users SET activity_consent=0 WHERE id='alice'").run();
+const privateFeed = await (await communityGet(context('community?view=recent-activity', null, 'bob'))).json();
+assert.ok(!privateFeed.activity.some(entry => entry.type === 'listen' && entry.userId === 'alice'), 'Hidden activity stays private across platforms');
+delete env.PRODUCTS_KV;
+
 // Author filtering precedes the feed limit, and profile pagination does not repeat rows.
 const addPost = sql.prepare('INSERT INTO community_posts (id,user_id,body,created_at,updated_at) VALUES (?,?,?,?,?)');
 for (let i = 0; i < 81; i++) addPost.run('a' + String(i).padStart(3, '0'), 'alice', 'old', '2026-01-01T00:00:00Z', now);
