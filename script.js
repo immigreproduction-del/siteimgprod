@@ -2187,11 +2187,12 @@ function startGlobalPlayerProgressWatcher(widget) {
 
 function unbindActiveTrackWidget() {
   stopGlobalPlayerProgressWatcher();
-  if (activeTrackWidget && activeTrackWidgetHandlers && window.SC?.Widget?.Events) {
-    activeTrackWidget.unbind(window.SC.Widget.Events.PLAY, activeTrackWidgetHandlers.play);
-    activeTrackWidget.unbind(window.SC.Widget.Events.PAUSE, activeTrackWidgetHandlers.pause);
-    activeTrackWidget.unbind(window.SC.Widget.Events.PLAY_PROGRESS, activeTrackWidgetHandlers.progress);
-    activeTrackWidget.unbind(window.SC.Widget.Events.FINISH, activeTrackWidgetHandlers.finish);
+  const events = window.SC?.Widget?.Events || window.ImmigreAudio?.events;
+  if (activeTrackWidget && activeTrackWidgetHandlers && events) {
+    activeTrackWidget.unbind(events.PLAY, activeTrackWidgetHandlers.play);
+    activeTrackWidget.unbind(events.PAUSE, activeTrackWidgetHandlers.pause);
+    activeTrackWidget.unbind(events.PLAY_PROGRESS, activeTrackWidgetHandlers.progress);
+    activeTrackWidget.unbind(events.FINISH, activeTrackWidgetHandlers.finish);
   }
   activeTrackWidget = null;
   activeTrackWidgetHandlers = null;
@@ -2199,7 +2200,7 @@ function unbindActiveTrackWidget() {
 
 function bindGlobalTrackWidget(widget, requestId = globalPlayerRequestId) {
   unbindActiveTrackWidget();
-  const events = window.SC.Widget.Events;
+  const events = window.SC?.Widget?.Events || window.ImmigreAudio.events;
   const handlers = {
     play: () => {
       if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget) return;
@@ -2207,7 +2208,9 @@ function bindGlobalTrackWidget(widget, requestId = globalPlayerRequestId) {
       confirmGlobalPlayerPlayback(widget, requestId);
     },
     pause: () => {
-      if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget || globalPlayerPlaybackIntent) return;
+      if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget) return;
+      if (widget.nativeAudio && globalPlayerIsPlaying) globalPlayerPlaybackIntent = false;
+      if (globalPlayerPlaybackIntent) return;
       updateTrackButtonState(activeButton, false);
       setGlobalPlayerPlaying(false);
     },
@@ -2218,8 +2221,12 @@ function bindGlobalTrackWidget(widget, requestId = globalPlayerRequestId) {
     },
     finish: () => {
       if (requestId !== globalPlayerRequestId || globalPlayerStartedRequestId !== requestId) return;
-      if (globalPlayerDurationSeconds > 0 && globalPlayerCurrentPositionSeconds < Math.max(0, globalPlayerDurationSeconds - 1.5)) return;
-      advanceGlobalTrack(widget, requestId);
+      widget.getPosition(position => {
+        if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget) return;
+        const current = Math.max(globalPlayerCurrentPositionSeconds, Number(position || 0) / 1000);
+        if (globalPlayerDurationSeconds > 0 && current < Math.max(0, globalPlayerDurationSeconds - 1.5)) return;
+        advanceGlobalTrack(widget, requestId);
+      });
     },
   };
 
@@ -5959,6 +5966,8 @@ function resetGlobalPlayerWidgetForFallback(request) {
   const previousWidget = globalPlayerWidget;
   unbindActiveTrackWidget();
   previousWidget?.pause?.();
+  previousWidget?.destroy?.();
+  request.widgetResetAttempted = true;
   globalPlayerLoadToken += 1;
   globalPlayerWidget = null;
   globalPlayerWidgetReady = false;
@@ -6029,8 +6038,10 @@ function loadGlobalTrackRequest(request) {
   clearGlobalPlayerVolumeTimers();
   bindGlobalTrackWidget(widget, request.requestId);
   enforceGlobalPlayerVolume(widget, request.requestId);
-  widget.load(sourceUrl, {
-    auto_play: isIOSDevice,
+  widget.load(widget.nativeAudio ? request.track.streamUrl : sourceUrl, {
+    auto_play: widget.nativeAudio || isIOSDevice,
+    streamFormat: request.track.streamFormat,
+    durationMs: request.track.durationMs,
     hide_related: true,
     show_comments: false,
     show_user: true,
@@ -6060,10 +6071,27 @@ function loadGlobalTrackRequest(request) {
       request.widgetResetAttempted = true;
       resetGlobalPlayerWidgetForFallback(request);
     }
-  }, 2200);
+  }, 12000);
 }
 
 function ensureGlobalPlayerWidget(track) {
+  const direct = Boolean(track.streamUrl && window.ImmigreAudio && !globalPlayerActiveRequest?.widgetResetAttempted);
+  if (globalPlayerWidget && Boolean(globalPlayerWidget.nativeAudio) !== direct) {
+    unbindActiveTrackWidget();
+    globalPlayerWidget.pause(); globalPlayerWidget.destroy?.();
+    globalPlayerWidget = null; globalPlayerWidgetReady = false;
+  }
+  if (direct) {
+    if (!globalPlayerWidget) {
+      globalPlayerIframe.removeAttribute("src");
+      const audio = document.querySelector("#globalPlayerAudio");
+      globalPlayerWidget = window.ImmigreAudio.createWidget(audio, () => {
+        if (globalPlayerWidget?.nativeAudio && globalPlayerActiveRequest) resetGlobalPlayerWidgetForFallback(globalPlayerActiveRequest);
+      });
+    }
+    globalPlayerWidgetReady = true;
+    return globalPlayerWidget;
+  }
   if (!globalPlayerIframe || !window.SC?.Widget) {
     return null;
   }
@@ -6080,7 +6108,9 @@ function ensureGlobalPlayerWidget(track) {
   globalPlayerWidgetReady = false;
   const readyEvent = window.SC.Widget.Events?.READY;
   if (readyEvent) {
+    const readyWidget = globalPlayerWidget;
     globalPlayerReadyHandler = () => {
+      if (globalPlayerWidget !== readyWidget) return;
       globalPlayerWidgetReady = true;
       globalPlayerWidget.unbind?.(readyEvent, globalPlayerReadyHandler);
       if (pendingGlobalTrackRequest) {
@@ -6127,6 +6157,11 @@ function playTrackFromButton(playButton, { restart = false, automatic = false } 
   resetTrackButtonStates(playButton);
   setGlobalPlayerPlaying(false);
 
+  if (track.streamUrl && window.ImmigreAudio) {
+    ensureGlobalPlayerWidget(track);
+    loadGlobalTrackRequest(request);
+    return;
+  }
   if (!globalPlayerWidgetReady && globalPlayerIframe) {
     // Keep autoplay on the first iframe navigation so the initial touch can
     // authorize playback on iOS and Android browsers.
@@ -6147,7 +6182,7 @@ function toggleActiveTrackPlayback() {
     return;
   }
 
-  withSoundCloudWidget(() => {
+  const toggle = () => {
     const widget = globalPlayerWidget || window.SC.Widget(activePlayer);
     if (globalPlayerPlaybackIntent) {
       globalPlayerPlaybackIntent = false;
@@ -6162,7 +6197,9 @@ function toggleActiveTrackPlayback() {
       }
       requestGlobalPlayerPlayback(widget, globalPlayerActiveRequest);
     }
-  });
+  };
+  if (globalPlayerWidget?.nativeAudio) toggle();
+  else withSoundCloudWidget(toggle);
 }
 
 function renderCatalog() {

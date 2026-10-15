@@ -22,7 +22,7 @@ globalThis.fetch = async (input) => {
       permalink_url: "https://soundcloud.com/example/track-42",
       title: "Track 42",
       duration: 203456,
-      media: { transcodings: [{ url: "https://api-v2.soundcloud.com/media/42", format: { protocol: "progressive", mime_type: "audio/mpeg" } }] },
+      media: { transcodings: [{ url: "https://api-v2.soundcloud.com/media/42", format: url.includes("limit=50") ? { protocol: "hls", mime_type: 'audio/mp4; codecs="mp4a.40.2"' } : { protocol: "progressive", mime_type: "audio/mpeg" } }] },
     }], next_href: null });
   }
   throw new Error(`Unexpected fetch: ${url}`);
@@ -40,6 +40,8 @@ try {
   assert.equal(payload.tracks.length, 3);
   assert.ok(payload.tracks.every((track) => track.durationMs === 203456));
   assert.ok(payload.tracks.every((track) => track.streamUrl.startsWith("/api/audio?source=")));
+  assert.ok(payload.tracks.every((track) => track.streamFormat === "hls"));
+  assert.equal(payload.schemaVersion, 2, "An old MP3-only catalogue must not hide HLS-only tracks");
   assert.equal(writes.length, 1);
   assert.ok(writes[0].value.tracks.every((track) => track.durationMs === 203456));
   console.log("SoundCloud durations and stale catalogue refresh verified.");

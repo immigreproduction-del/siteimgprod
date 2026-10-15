@@ -28,7 +28,7 @@ function artworkUrl(url) {
 }
 
 function progressiveStreamUrl(track, clientId) {
-  const transcodings = Array.isArray(track.media?.transcodings) ? track.media.transcodings : [];
+  const transcodings = (Array.isArray(track.media?.transcodings) ? track.media.transcodings : []).filter(item => !item.snipped);
   const progressive = transcodings.find((item) => item.format?.protocol === "progressive" && item.format?.mime_type === "audio/mpeg")
     || transcodings.find((item) => item.format?.protocol === "progressive");
   if (!progressive?.url) return null;
@@ -37,8 +37,16 @@ function progressiveStreamUrl(track, clientId) {
 }
 
 function nativeStreamUrl(track, clientId) {
-  const source = progressiveStreamUrl(track, clientId);
-  return source ? `/api/audio?source=${encodeURIComponent(source)}` : null;
+  const progressive = progressiveStreamUrl(track, clientId);
+  const hls = (track.media?.transcodings || []).find(item => !item.snipped && item.format?.protocol === "hls" && item.format?.mime_type?.startsWith("audio/mp4"))
+    || (track.media?.transcodings || []).find(item => !item.snipped && item.format?.protocol === "hls");
+  const source = progressive || hls?.url;
+  if (!source) return { streamUrl: null, streamFormat: "unavailable" };
+  const url = new URL(source);
+  url.searchParams.set("client_id", clientId);
+  if (track.track_authorization) url.searchParams.set("track_authorization", track.track_authorization);
+  const streamFormat = progressive ? "mp3" : "hls";
+  return { streamUrl: `/api/audio?source=${encodeURIComponent(url.href)}&format=${streamFormat}`, streamFormat };
 }
 
 function hydrationFromHtml(html) {
@@ -104,7 +112,7 @@ async function fetchAccountTracks(account) {
     durationMs: Math.max(0, Number(track.duration || 0)),
     artwork: artworkUrl(track.artwork_url || track.user?.avatar_url),
     srcUrl: track.permalink_url,
-    streamUrl: nativeStreamUrl(track, clientId),
+    ...nativeStreamUrl(track, clientId),
     src: playerUrl(track.permalink_url),
   }));
 }
@@ -113,7 +121,7 @@ async function refreshTracks(env) {
   const tracks = (await Promise.all(ACCOUNTS.map(fetchAccountTracks))).flat();
   tracks.sort((a, b) => b.accountNumber - a.accountNumber || new Date(b.date) - new Date(a.date));
 
-  const payload = { updatedAt: new Date().toISOString(), tracks };
+  const payload = { schemaVersion: 2, updatedAt: new Date().toISOString(), tracks };
   if (env.PRODUCTS_KV) {
     await env.PRODUCTS_KV.put(TRACKS_KEY, JSON.stringify(payload), { expirationTtl: 60 * 60 * 24 * 7 });
   }
@@ -124,7 +132,7 @@ export async function getTrackCatalog(env, { forceRefresh = false } = {}) {
   const cached = env.PRODUCTS_KV ? await env.PRODUCTS_KV.get(TRACKS_KEY, "json") : null;
   const cachedHasDurations = cached?.tracks?.every((track) => Number(track.durationMs || 0) > 0);
   const cachedHasSourceIds = cached?.tracks?.every((track) => String(track.soundcloudId || "").length > 0);
-  if (cached?.tracks?.length && cachedHasDurations && cachedHasSourceIds && !forceRefresh) return cached;
+  if (cached?.schemaVersion === 2 && cached?.tracks?.length && cachedHasDurations && cachedHasSourceIds && !forceRefresh) return cached;
   try {
     return await refreshTracks(env);
   } catch (error) {
@@ -146,7 +154,7 @@ export async function onRequestGet({ request, env }) {
   const cachedHasNativeStreams = cached?.tracks?.some((track) => typeof track.streamUrl === "string" && track.streamUrl.startsWith("/api/audio"));
   const cachedHasDurations = cached?.tracks?.every((track) => Number(track.durationMs || 0) > 0);
   const cachedHasSourceIds = cached?.tracks?.every((track) => String(track.soundcloudId || "").length > 0);
-  if (cached?.tracks?.length && cachedHasNativeStreams && cachedHasDurations && cachedHasSourceIds && !forceRefresh && cacheAge < CACHE_TTL) {
+  if (cached?.schemaVersion === 2 && cached?.tracks?.length && cachedHasNativeStreams && cachedHasDurations && cachedHasSourceIds && !forceRefresh && cacheAge < CACHE_TTL) {
     return json({ ...cached, source: "cache" });
   }
 

@@ -1599,6 +1599,14 @@
     const audio = $("#hubAudio");
     if (track.streamUrl) {
       stopWidget(); state.nativeAudio = true; state.buffering = true;
+      if (window.ImmigreAudio) {
+        const token = state.token;
+        audio.pause(); audio.autoplay = false; audio.dataset.hubToken = String(token);
+        audio.volume = state.volume / 100; audio.muted = state.muted;
+        const attached = window.ImmigreAudio.attach(audio, track, () => fallbackFromDirectAudio(token), () => requestNativePlay(audio, token));
+        if (attached) requestNativePlay(audio, token);
+        return;
+      }
       if (useIosPlayback) {
         audio.pause();
         audio.autoplay = false;
@@ -1613,7 +1621,17 @@
       requestNativePlay(audio, state.token);
       return;
     }
-    stopWidget(); state.nativeAudio = false; state.buffering = true; audio.pause(); audio.removeAttribute("src"); audio.load(); state.switching = false; loadSoundCloudFallback(track);
+    stopWidget(); state.nativeAudio = false; state.buffering = true; window.ImmigreAudio?.detach(audio); audio.pause(); audio.removeAttribute("src"); audio.load(); state.switching = false; loadSoundCloudFallback(track);
+  }
+
+  function fallbackFromDirectAudio(token) {
+    if (token !== state.token || !state.nativeAudio || !state.currentTrack?.srcUrl) return;
+    const audio = $("#hubAudio");
+    state.nativeAudio = false; state.switching = false; state.buffering = true;
+    window.ImmigreAudio?.detach(audio);
+    audio.pause(); audio.removeAttribute("src"); audio.load();
+    emitDiagnostic("audio:direct-fallback", "Le flux direct a basculé vers SoundCloud", { trackId: state.currentTrack.id, platform: isAndroidApp ? "android" : useIosPlayback ? "ios" : "web" });
+    loadSoundCloudFallback(state.currentTrack);
   }
 
   function requestNativePlay(audio, token) {
@@ -1694,6 +1712,7 @@
         const positionMs = Number(position || 0);
         setProgress(positionMs / 1000, state.widgetDuration);
         if (positionMs > 100) confirmWidgetPlayback(widget, token);
+        if (state.widgetDuration > 0 && positionMs >= state.widgetDuration * 1000 - 150) handleEnded();
       });
     };
     readProgress();
@@ -1776,8 +1795,13 @@
     widget.bind(window.SC.Widget.Events.PAUSE, () => { if (token !== state.token || state.switching || state.playRequested) return; clearWidgetStartTimer(); clearWidgetProgressTimer(); state.widgetStartedToken = -1; state.buffering = false; state.isPlaying = false; updatePlayerUi(); });
     widget.bind(window.SC.Widget.Events.FINISH, () => {
       if (token !== state.token || state.widgetStartedToken !== token) return;
-      if (state.widgetDuration > 0 && state.currentTime < Math.max(0, state.widgetDuration - 1.5)) return;
-      handleEnded();
+      widget.getPosition(position => {
+        if (token !== state.token || state.widget !== widget) return;
+        const current = Math.max(state.currentTime, Number(position || 0) / 1000);
+        if (state.widgetDuration > 0 && current < Math.max(0, state.widgetDuration - 1.5)) return;
+        setProgress(current, state.widgetDuration);
+        handleEnded();
+      });
     });
     widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (event) => { if (token === state.token) { setProgress((event.currentPosition || 0) / 1000, state.widgetDuration); if (Number(event.currentPosition || 0) > 100) confirmWidgetPlayback(widget, token); } });
   }
@@ -1871,6 +1895,8 @@
   function handleEnded() {
     if (state.androidNative) return;
     const token = state.token;
+    if (state.repeat !== "one" && state.endedToken === token) return;
+    if (state.repeat !== "one") state.endedToken = token;
     void syncVerifiedListen({ force: true });
     if (state.repeat === "one") { if (state.nativeAudio) { const audio = $("#hubAudio"); audio.currentTime = 0; audio.play().catch(() => {}); } else if (state.widget) { state.isPlaying = false; state.buffering = true; state.playRequested = true; state.widget.seekTo(0); requestWidgetPlayback(state.widget, state.token); } return; }
     if (state.nativeAudio) {
@@ -2049,15 +2075,7 @@
     audio.addEventListener("ended", () => { if (state.nativeAudio && isCurrentSource()) handleEnded(); });
     audio.addEventListener("error", () => {
       if (!state.nativeAudio || !isCurrentSource() || !state.currentTrack?.srcUrl) return;
-      state.switching = false;
-      state.buffering = true;
-      state.nativeAudio = false;
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-      emitDiagnostic("audio:direct-fallback", "Le flux direct a basculé vers SoundCloud", { trackId: state.currentTrack.id, platform: isAndroidApp ? "android" : useIosPlayback ? "ios" : "web" });
-      showToast("Lecteur de secours activé.");
-      loadSoundCloudFallback(state.currentTrack);
+      fallbackFromDirectAudio(state.token);
     });
   }
 

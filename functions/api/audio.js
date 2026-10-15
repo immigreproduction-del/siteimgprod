@@ -23,8 +23,12 @@ export async function onRequestGet({ request }) {
     if (!resolver.ok) return response(JSON.stringify({ error: "SoundCloud stream unavailable" }), 502);
     const payload = await resolver.json();
     const signedUrl = new URL(payload.url);
-    if (signedUrl.protocol !== "https:" || !signedUrl.hostname.endsWith("sndcdn.com")) {
+    const trustedHost = signedUrl.hostname.endsWith(".sndcdn.com") || signedUrl.hostname.endsWith(".media-streaming.soundcloud.cloud");
+    if (signedUrl.protocol !== "https:" || !trustedHost) {
       return response(JSON.stringify({ error: "Invalid signed audio URL" }), 502);
+    }
+    if (requestUrl.searchParams.get("resolve") === "1") {
+      return response(JSON.stringify({ url: signedUrl.href }), 200, { "Cache-Control": "no-store" });
     }
 
     // The native media element streams from SoundCloud's CDN directly. This
