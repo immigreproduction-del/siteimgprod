@@ -85,7 +85,7 @@ body.experience-v2[data-app-screen="home"] #hubHomeView { max-width: none; paddi
 .experience-shell progress::-webkit-progress-value, .exp-dialog progress::-webkit-progress-value { background: var(--ex-accent); border-radius: 5px; }
 .experience-shell progress::-moz-progress-bar, .exp-dialog progress::-moz-progress-bar { background: var(--ex-accent); }
 .exp-mission-total progress { flex-basis: 100%; margin-top: 9px; }
-.exp-mission { display: flex; width: 100%; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid var(--ex-line); padding: 15px 0; background: transparent; min-width: 0; }
+.exp-mission { display: flex; width: 100%; align-items: center; gap: 12px; text-align: left; border: 0; border-bottom: 1px solid var(--ex-line); padding: 15px 0; background: transparent; min-width: 0; }
 .exp-mission:hover strong { color: var(--ex-accent); }
 .exp-mission-icon { width: 36px; height: 38px; border-radius: 7px; background: #2d3031; display: grid; place-items: center; flex-shrink: 0; color: #e2bd88; }
 .exp-mission > span:nth-child(2) { flex: 1; display: grid; gap: 4px; min-width: 0; }
@@ -353,11 +353,12 @@ body.exp-dialog-open { overflow: hidden; }
 /* Classic app home: the original welcome, program, daily music and ideas only. */
 body.classic-app-home #hubHomeView > :is(.hub-home-hero, #hubHomeToday, #hubKafmillionTeaser, #hubLiveTeaser, #hubLiveNowTeaser, .hub-section-heading, #hubFeaturedTrack, #hubHomeGrid, .hub-community-suite) { display: none !important; }
 body.classic-app-home #hubHomeDailyKafmusic { margin: 18px 0; }
-body.classic-app-home #hubHomeDailyKafmusic .hub-daily-kafmusic { margin: 0; }
+body.classic-app-home #hubHomeDailyKafmusic .hub-daily-kafmusic { margin: 0 18px; }
 body.classic-app-home #hubV2ProgramV2 { margin: 0 18px; }
 body.classic-app-home #hubV2ProgramV2 .exp-today { margin: 0; }
 @media (max-width: 620px) {
   body.classic-app-home #hubV2ProgramV2 { margin-inline: 12px; }
+  body.classic-app-home #hubHomeDailyKafmusic .hub-daily-kafmusic { margin-inline: 12px; }
 }
 @media (max-width: 600px) {
   .experience-shell .exp-main { padding: 12px; }

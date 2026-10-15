@@ -975,6 +975,19 @@
     );
     welcome.hidden = !shouldShow;
     document.body.classList.toggle("app-push-welcome-open", shouldShow);
+    if (shouldShow) markLaunchPromptShown();
+  }
+
+  // One welcome popup per launch: secondary popups wait for a later launch.
+  const launchPromptDelayMs = 5000;
+  const launchPromptSelector = "#appIntroWelcome:not([hidden]), #appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden]), #appInstallGuide:not([hidden]), #appThanksPopup:not([hidden]), #hubCalendarPushPrompt:not([hidden]), #hubUpgrade:not([hidden])";
+
+  function markLaunchPromptShown() {
+    document.documentElement.dataset.launchPromptShown = "1";
+  }
+
+  function launchPromptAlreadyShown() {
+    return document.documentElement.dataset.launchPromptShown === "1" || Boolean($(launchPromptSelector));
   }
 
   function dismissPushWelcome() {
@@ -996,13 +1009,15 @@
     const storageKey = thanksPromptStorageKey();
     if (!popup || !storageKey || localStorage.getItem(storageKey) === "1" || !popup.hidden) return;
 
-    const blockingPrompt = $("#appIntroWelcome:not([hidden]), #appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden]), #appInstallGuide:not([hidden]), #hubCalendarPushPrompt:not([hidden])");
-    if (blockingPrompt) {
-      state.thanksPromptTimer = setTimeout(maybeShowThanksPopup, 700);
+    const waitMs = launchPromptDelayMs - performance.now();
+    if (waitMs > 0) {
+      state.thanksPromptTimer = setTimeout(maybeShowThanksPopup, waitMs);
       return;
     }
+    if (launchPromptAlreadyShown()) return;
 
     localStorage.setItem(storageKey, "1");
+    markLaunchPromptShown();
     popup.hidden = false;
     document.body.classList.add("app-thanks-popup-open");
   }
@@ -1019,6 +1034,7 @@
     if (!welcome || localStorage.getItem("immigre-app-merged-upgrade-v1") !== "1" || localStorage.getItem("immigre-social-intro-seen") === "1") return;
     welcome.hidden = false;
     document.body.classList.add("app-intro-welcome-open");
+    markLaunchPromptShown();
   }
 
   function dismissIntroWelcome() {
@@ -1046,6 +1062,7 @@
     nativeButton.textContent = platform.isAndroid ? "Installer sur Android" : "Installer maintenant";
     guide.hidden = false;
     document.body.classList.add("app-install-guide-open");
+    markLaunchPromptShown();
   }
 
   function dismissInstallGuide() {
@@ -1631,6 +1648,7 @@
     $("#appDailyVoteResults").hidden = isPrompt;
     if (!isPrompt) renderDailyVoteSummary(state.dailyVote || { counts: {}, voters: [] });
     document.body.classList.add("app-daily-vote-open");
+    if (isPrompt) markLaunchPromptShown();
   }
 
   function closeDailyVotePopup() {
@@ -3356,7 +3374,8 @@
     const forceInstallGuide = new URLSearchParams(window.location.search).get("install") === "1";
     const isMobile = platform.isAndroid || platform.isIos;
     if (!platform.isStandalone && ((forceInstallGuide && platform.isIos) || (isMobile && sessionStorage.getItem("immigre-social-install-guide-seen") !== "1"))) {
-      window.setTimeout(showInstallGuide, forceInstallGuide ? 40 : 420);
+      if (forceInstallGuide) window.setTimeout(showInstallGuide, 40);
+      else window.setTimeout(() => { if (!launchPromptAlreadyShown()) showInstallGuide(); }, launchPromptDelayMs);
     } else if (platform.isStandalone && forceInstallGuide) {
       const url = new URL(window.location.href);
       url.searchParams.delete("install");

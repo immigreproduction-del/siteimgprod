@@ -596,7 +596,7 @@
     const source = String(track?.id || track?.title || "immigre");
     let hash = 0;
     for (let index = 0; index < source.length; index += 1) hash = ((hash << 5) - hash + source.charCodeAt(index)) | 0;
-    const palette = [14, 24, 34, 156, 172, 202, 274, 326];
+    const palette = [8, 14, 20, 26, 32, 38, 44];
     return `hsl(${palette[Math.abs(hash) % palette.length]} 72% 58%)`;
   }
 
@@ -2314,6 +2314,7 @@
     }));
     document.body.classList.remove("app-intro-welcome-open");
     document.body.classList.add("hub-upgrade-open");
+    document.documentElement.dataset.launchPromptShown = "1";
     $("#hubUpgrade").hidden = false;
     $("#hubUpgradeClose").textContent = config.contentActionLabel || "Découvrir la mise à jour";
     $("#hubUpgradeClose").onclick = () => {

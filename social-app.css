@@ -1590,6 +1590,8 @@ body.app-emote-picker-open { overflow: hidden; }
   text-align: center;
 }
 
+.app-empty > button { justify-self: center; margin-inline: auto; }
+
 .app-empty strong {
   color: var(--app-text);
 }
@@ -2054,6 +2056,9 @@ body.app-emote-picker-open { overflow: hidden; }
 
 .app-bottom-nav small { font-size: 0.66rem; font-weight: 750; }
 .app-bottom-nav span { font-size: 1.25rem; line-height: 1; }
+.app-bottom-nav .app-nav-icon { display: inline-grid; width: 24px; height: 24px; place-items: center; }
+.app-bottom-nav .app-nav-icon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app-bottom-nav .app-nav-icon circle[r=".6"] { fill: currentColor; stroke: none; }
 .app-bottom-nav-image {
   width: 23px;
   height: 23px;

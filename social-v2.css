@@ -124,7 +124,7 @@ body.app-v2-preview .hub-home-today small {
 }
 
 body.app-v2-preview .hub-daily-kafmusic {
-  border-left: 3px solid var(--preview-pink);
+  border-left: 3px solid var(--v2-gold, #ffd766);
   background: #17131d;
 }
 

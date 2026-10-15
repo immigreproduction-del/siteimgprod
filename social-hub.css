@@ -1050,6 +1050,7 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-live-teaser > b { display: flex; align-items: center; gap: 7px; color: var(--app-muted); font-size: .65rem; font-weight: 750; white-space: nowrap; }
 .hub-live-teaser > b span { color: #63e7a7; font-size: .75rem; font-weight: 950; }
 .hub-live-teaser em { color: var(--app-text); font-size: 1.15rem; font-style: normal; line-height: 1; }
+.hub-idea-teaser strong { white-space: normal; text-overflow: clip; line-height: 1.3; }
 .hub-live-now-teaser { border-color: rgba(255,106,61,.34); background: radial-gradient(circle at 9% 50%,rgba(255,106,61,.28),transparent 34%),linear-gradient(125deg,#2a1712,#1d1716 62%,#2b160f); }
 .hub-live-now-teaser:hover { border-color: rgba(255,106,61,.45); background-color: rgba(255,106,61,.07); }
 .hub-live-now-teaser .hub-live-teaser-icon { background: rgba(255,106,61,.13); color: var(--app-orange); font-size: .9rem; }
