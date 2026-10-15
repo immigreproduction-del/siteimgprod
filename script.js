@@ -5786,7 +5786,7 @@ function albumTemplate(album) {
         <h3>${escapeHtml(album.title)}</h3>
         <p>${escapeHtml(album.description)}</p>
         <ol>${list}</ol>
-        <span>${albumTracks.length} titres · lecteur Immigré</span>
+        <p class="album-count">${albumTracks.length} titres</p>
       </div>
     </article>
   `;
