@@ -700,7 +700,9 @@
     section.id = "hubMusicDiscovery";
     section.className = "hub-music-discovery";
     section.setAttribute("aria-labelledby", "hubMusicDiscoveryTitle");
-    $("#hubTrackGrid")?.before(section);
+    const grid = $("#hubTrackGrid");
+    const catalogueTools = grid?.previousElementSibling?.classList.contains("music-library-tools") ? grid.previousElementSibling : null;
+    (catalogueTools || grid)?.before(section);
     return section;
   }
 

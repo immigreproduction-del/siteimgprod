@@ -897,8 +897,8 @@ body.passport-save-sheet-open { overflow: hidden; }
   #hubV2WeekGrid,
   #hubV2GameStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hub-passport-profile-link { width: calc(100% - 24px); margin-inline: 12px; }
-  .hub-v2-games-hero { min-height: 150px; padding: 14px; }
-  .hub-v2-games-hero > img { width: min(142px, 42vw); }
+  .hub-v2-games-hero { min-height: 104px; padding: 10px; }
+  .hub-v2-games-hero > img { width: min(96px, 28vw); }
   .hub-v2-game-list { margin-inline: 12px; }
 }
 

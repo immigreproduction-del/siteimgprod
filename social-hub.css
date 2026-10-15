@@ -448,6 +448,14 @@ body.hub-calendar-prompt-open { overflow: hidden; }
 .hub-track-grid[data-music-layout="list"] .hub-track-copy em, .hub-track-grid.is-list-layout .hub-track-copy em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-track-grid[data-music-layout="list"] .hub-track-actions, .hub-track-grid.is-list-layout .hub-track-actions { margin-top: 5px; }
 .music-library-tools button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* App catalogue header: title on the left, compact segmented layout switch on the right. */
+.hub-music-space .music-library-tools { flex-wrap: nowrap; justify-content: space-between; align-items: center; margin: 18px 12px 10px; }
+.hub-music-space .music-library-tools::before { content: "Tout le catalogue"; color: var(--app-text); font-size: 1rem; font-weight: 850; }
+.hub-music-space .music-library-tools > div { flex-wrap: nowrap; gap: 2px; padding: 3px; border: 1px solid var(--app-line); border-radius: 999px; background: var(--app-surface); }
+.hub-music-space .music-library-tools button { min-height: 32px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--app-muted); font-size: .66rem; font-weight: 850; }
+.hub-music-space .music-library-tools [aria-pressed="true"] { background: color-mix(in srgb, var(--app-orange) 16%, transparent); color: var(--app-orange); }
+.hub-music-space .music-library-pages button { border-color: var(--app-line); border-radius: 8px; background: var(--app-surface); color: var(--app-muted); font-size: .66rem; }
+.hub-music-space .music-library-pages [aria-current="page"] { border-color: var(--app-orange); background: var(--app-orange); color: #17100d; }
 .hub-album-grid { display: grid; gap: 10px; padding: 0 12px; }
 .hub-album-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 13px; padding: 10px; border: 1px solid var(--app-line); border-radius: 10px; background: var(--app-surface); color: var(--app-text); text-align: left; cursor: pointer; }
 .hub-album-card img { width: 104px; height: 104px; border-radius: 7px; object-fit: cover; }
@@ -777,7 +785,18 @@ body.hub-player-open .hub-social-music-shortcut { visibility: hidden; }
   .hub-community-heading { align-items: flex-start; }
   .hub-community-heading > div:last-child { flex-shrink: 0; }
   .hub-community-heading .app-text-button { max-width: 92px; overflow: hidden; padding: 4px; font-size: .62rem; text-overflow: ellipsis; white-space: nowrap; }
-  .hub-community-playlist-grid { grid-template-columns: 1fr; }
+  .hub-community-playlist-grid { grid-template-columns: 1fr; gap: 8px; }
+  /* Compact rows: the catalogue starts higher on phones. */
+  .hub-music-space .hub-community-playlists { margin: 14px 12px 18px; }
+  .hub-community-playlist-card { grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 11px; padding: 8px; }
+  .hub-community-playlist-cover { width: 64px; border-radius: 8px; }
+  .hub-community-playlist-copy { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+  .hub-community-playlist-copy > small { display: none; }
+  .hub-community-playlist-copy h3, .hub-community-playlist-actions { grid-column: 1 / -1; }
+  .hub-community-playlist-copy h3 { margin: 0 0 2px; }
+  .hub-community-playlist-copy p { margin: 0; }
+  .hub-community-playlist-copy > span::before { content: "\00a0· "; }
+  .hub-community-playlist-actions { margin-top: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1051,6 +1070,9 @@ html:is(.app-android-apk,.app-ios-player) .hub-mini-player.is-buffering .hub-min
 .hub-live-teaser > b span { color: #63e7a7; font-size: .75rem; font-weight: 950; }
 .hub-live-teaser em { color: var(--app-text); font-size: 1.15rem; font-style: normal; line-height: 1; }
 .hub-idea-teaser strong { white-space: normal; text-overflow: clip; line-height: 1.3; }
+.hub-live-teaser.hub-idea-teaser { border-color: rgba(230,91,208,.38); background: radial-gradient(circle at 9% 50%,rgba(230,91,208,.24),transparent 34%),linear-gradient(125deg,#2c142b,#1d161f 62%,#281126); }
+.hub-live-teaser.hub-idea-teaser:hover { border-color: rgba(230,91,208,.7); background-color: transparent; }
+.hub-live-teaser.hub-idea-teaser small, .hub-live-teaser.hub-idea-teaser > b span { color: #f08ade; }
 .hub-live-now-teaser { border-color: rgba(255,106,61,.34); background: radial-gradient(circle at 9% 50%,rgba(255,106,61,.28),transparent 34%),linear-gradient(125deg,#2a1712,#1d1716 62%,#2b160f); }
 .hub-live-now-teaser:hover { border-color: rgba(255,106,61,.45); background-color: rgba(255,106,61,.07); }
 .hub-live-now-teaser .hub-live-teaser-icon { background: rgba(255,106,61,.13); color: var(--app-orange); font-size: .9rem; }

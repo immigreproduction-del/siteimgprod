@@ -104,7 +104,8 @@
     const missions = state.recap.missions || [];
     const complete = missions.filter((m) => m.complete).length;
     const hour = new Date().getHours();
-    const moment = hour < 12 ? { label: "CE MATIN", copy: "Commence doucement avec une écoute.", destination: "music", icon: "music" }
+    const moment = hour < 5 ? { label: "CETTE NUIT", copy: "Une dernière écoute avant de dormir ?", destination: "music", icon: "music" }
+      : hour < 12 ? { label: "CE MATIN", copy: "Commence doucement avec une écoute.", destination: "music", icon: "music" }
       : hour < 18 ? { label: "CET APRÈS-MIDI", copy: "Un passage dans la kommu ferait avancer ta journée.", destination: "social", icon: "social" }
         : { label: "CE SOIR", copy: "Termine en musique ou sur le plateau.", destination: "games", icon: "games" };
     const activity = { music: Number(state.recap.listens || 0), games: Number(state.recap.games || 0), social: Number(state.recap.posts || 0) + Number(state.recap.comments || 0) };

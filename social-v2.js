@@ -132,7 +132,7 @@
       morning: ["Bon matin.", "Un café ce matin ?", "Bien dormi ?", "Prêt pour la journée ?", "Doucement ce matin.", "Bonne journée."],
       afternoon: ["Bon après-midi.", "Bonne pause ?", "Ça va cet après-midi ?", "On continue ?", "Un café ?", "Belle journée."],
       evening: ["Bonne soirée.", "Tu veilles ce soir ?", "Soirée tranquille ?", "Bien installé ?", "Encore debout ?", "Bonne fin de journée."],
-      night: ["Bonne nuit.", "Encore debout ?", "Toujours réveillé ?", "Nuit tranquille ?", "Tu ne dors pas ?", "Dernier tour ?"],
+      night: ["Nuit blanche ?", "Encore debout ?", "Toujours réveillé ?", "Nuit tranquille ?", "Tu ne dors pas ?", "Dernier tour ?"],
     };
     const options = taglines[period] || ["Bienvenue."];
     const dayIndex = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
