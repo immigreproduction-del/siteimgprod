@@ -3033,6 +3033,37 @@ body[data-page="obs-radio"] .cart-panel {
   border-left: 6px solid var(--green);
 }
 
+.album-cover-link {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.album-track-play {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.album-track-play:hover,
+.album-track-play.is-playing { background: color-mix(in srgb, var(--orange) 12%, transparent); }
+.album-track-index { color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; text-align: center; }
+.album-track-title { overflow: hidden; font-size: .9rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.album-track-play-icon { color: var(--orange); font-size: .8rem; text-align: center; }
+.album-load-status { grid-column: 1 / -1; padding: 18px; color: var(--muted); text-align: center; }
+.album-load-status button { margin-left: 8px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-strong); color: inherit; cursor: pointer; }
+
 .track-grid.compact {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

@@ -144,6 +144,7 @@ let tracks = [...prod2Tracks, ...prod1Tracks];
 
 const albums = [
   {
+    id: "kronikes-anciennes",
     title: "Kronikes Anciennes",
     year: "Album",
     url: "https://soundcloud.com/immigreproduction2/sets/kronikes-anciennes",
@@ -153,6 +154,7 @@ const albums = [
     tracks: ["Le prélude d'Elzen", "La commu de Kafka", "Son envie de rager", "Roulette All", "Ne me ban pas encore"],
   },
   {
+    id: "summer-mix-2026",
     title: "Summer Mix 2026",
     year: "2026",
     url: "https://soundcloud.com/immigreproduction2/sets/summer-mix-2026",
@@ -162,6 +164,9 @@ const albums = [
     tracks: ["EPIC AEEM (2026 REMIX)", "Sup_NoNo OutRun (2026 REMIX)", "K Kom Kanet (2026 REMIX)", "SYNTHWAVE AEEM (2026 REMIX)", "Fafanou grosse merde (2026 REMIX)"],
   },
 ];
+let albumsReady = false;
+let albumsLoading = false;
+let albumsLoadError = "";
 
 const defaultProducts = [
   { name: "Kronikes Anciennes album", kind: "Kronikes Anciennes", price: "24,99 EUR", image: "assets/kronikesanciennes/kronikes-1.png", description: "Merch Kronikes Anciennes, quantité limitée exclusive." },
@@ -5764,32 +5769,24 @@ function trackTemplate(track, mode = "full") {
 }
 
 function albumTemplate(album) {
-  const list = album.tracks
-    .map((title) => `<li>${title}</li>`)
-    .join("");
+  const albumTracks = Array.isArray(album.tracks) ? album.tracks : [];
+  const firstTrack = albumTracks[0];
+  const list = albumTracks.map((track, index) => `
+    <li><button class="album-track-play" type="button" data-play-track="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}">
+      <span class="album-track-index">${index + 1}</span><span class="album-track-title">${escapeHtml(track.title)}</span><span class="album-track-play-icon" aria-hidden="true">▶</span>
+    </button></li>`).join("");
 
   return `
     <article class="album-card ${album.accent}">
-      <a class="album-cover-link" href="${album.url}" target="_blank" rel="noreferrer" aria-label="Ouvrir ${album.title} sur SoundCloud">
-        <img src="${album.artwork}" alt="Pochette ${album.title}" loading="lazy" decoding="async" />
-        <span>Ouvrir l'album</span>
-      </a>
+      ${firstTrack ? `<button class="album-cover-link" type="button" data-play-track="${escapeHtml(firstTrack.id)}" aria-label="Lire ${escapeHtml(album.title)} avec le lecteur du site">
+        <img src="${escapeHtml(album.artwork)}" alt="Pochette ${escapeHtml(album.title)}" loading="lazy" decoding="async" /><span>▶ Écouter l’album</span>
+      </button>` : `<div class="album-cover-link"><img src="${escapeHtml(album.artwork)}" alt="Pochette ${escapeHtml(album.title)}" loading="lazy" decoding="async" /></div>`}
       <div class="album-body">
-        <p class="eyebrow">${album.year}</p>
-        <h3>${album.title}</h3>
-        <p>${album.description}</p>
+        <p class="eyebrow">${escapeHtml(album.year)}</p>
+        <h3>${escapeHtml(album.title)}</h3>
+        <p>${escapeHtml(album.description)}</p>
         <ol>${list}</ol>
-        <span>${album.tracks.length} titres</span>
-        <label class="soundcloud-volume">Volume<input type="range" min="0" max="100" value="${soundCloudVolume}" data-soundcloud-volume /></label>
-        <iframe
-          class="album-player"
-          title="${album.title}"
-          scrolling="no"
-          frameborder="no"
-          allow="autoplay"
-          loading="lazy"
-          data-src="https://w.soundcloud.com/player/?url=${encodeURIComponent(album.url)}&color=%23e4572e&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false">
-        </iframe>
+        <span>${albumTracks.length} titres · lecteur Immigré</span>
       </div>
     </article>
   `;
@@ -6286,7 +6283,54 @@ async function loadDynamicTracks({ forceRefresh = false } = {}) {
 }
 
 function renderAlbums() {
-  albumGrid.innerHTML = albums.map((album) => albumTemplate(album)).join("");
+  if (!albumGrid) return;
+  if (albumsReady) {
+    albumGrid.innerHTML = albums.map((album) => albumTemplate(album)).join("");
+    return;
+  }
+  albumGrid.innerHTML = `<p class="album-load-status" role="status">${albumsLoadError ? `${escapeHtml(albumsLoadError)} <button type="button" data-retry-albums>Réessayer</button>` : "Chargement de la liste complète des albums…"}</p>`;
+  albumGrid.querySelector("[data-retry-albums]")?.addEventListener("click", () => { void loadDynamicAlbums(); });
+}
+
+async function loadDynamicAlbums() {
+  if (albumsLoading || albumsReady) return;
+  albumsLoading = true;
+  albumsLoadError = "";
+  renderAlbums();
+  try {
+    const response = await fetch("/api/albums", { cache: "no-store", headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("Albums unavailable");
+    const data = await response.json();
+    if (!Array.isArray(data.albums) || data.albums.length !== albums.length) throw new Error("Album list incomplete");
+    const bySource = new Map(tracks.map((track) => [getTrackSourceUrl(track).toLowerCase(), track]));
+    const bySoundCloudId = new Map(tracks.filter((track) => track.soundcloudId).map((track) => [String(track.soundcloudId), track]));
+    for (const remoteAlbum of data.albums) {
+      if (!Array.isArray(remoteAlbum.tracks) || !remoteAlbum.tracks.length) throw new Error("Album tracks unavailable");
+      remoteAlbum.tracks = remoteAlbum.tracks.map((remoteTrack) => {
+        const existing = bySoundCloudId.get(String(remoteTrack.soundcloudId || "")) || bySource.get(getTrackSourceUrl(remoteTrack).toLowerCase());
+        if (existing) return existing;
+        const track = normalizeDynamicTrack(remoteTrack);
+        tracks.push(track);
+        bySource.set(getTrackSourceUrl(track).toLowerCase(), track);
+        if (track.soundcloudId) bySoundCloudId.set(String(track.soundcloudId), track);
+        return track;
+      });
+    }
+    for (const album of albums) {
+      const remoteAlbum = data.albums.find((item) => item.id === album.id || item.title === album.title);
+      if (!remoteAlbum) throw new Error("Album missing");
+      album.tracks = remoteAlbum.tracks;
+      album.artwork = remoteAlbum.artwork || album.artwork;
+    }
+    albumsReady = true;
+    rerenderMusicSurface();
+  } catch (error) {
+    albumsLoadError = "La liste complète des albums est indisponible pour le moment.";
+    console.warn("Impossible de charger les albums SoundCloud.", error);
+  } finally {
+    albumsLoading = false;
+    renderAlbums();
+  }
 }
 
 function renderNewTracks() {
@@ -9167,6 +9211,7 @@ updateHeroStats(true);
 loadDynamicTracks().catch(() => {
   updateHeroStats();
 });
+void loadDynamicAlbums();
 updatePaymentMethod();
 updatePaymentChecks();
 loadProducts();
