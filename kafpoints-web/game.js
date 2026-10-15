@@ -801,12 +801,15 @@
     document.body.classList.remove("kqm-reward-limit-open");
   }
 
+  let rewardStatusRevision = 0;
+
   function updateRewardCounter(status = {}) {
+    rewardStatusRevision += 1;
     const limit = Math.max(1, Number(status.rewardLimit || status.limit || state.rewardStatus.limit || 3));
     const rewardedGames = Math.max(0, Math.min(limit, Number(status.rewardedGames ?? state.rewardStatus.rewardedGames ?? 0)));
     state.rewardStatus = {
       rewardedGames,
-      remaining: Math.max(0, limit - rewardedGames),
+      remaining: Number.isFinite(Number(status.remaining)) ? Math.max(0, Number(status.remaining)) : Math.max(0, limit - rewardedGames),
       limit,
       day: String(status.day || state.rewardStatus.day || ""),
       resetsAt: String(status.resetsAt || state.rewardStatus.resetsAt || ""),
@@ -834,18 +837,22 @@
   }
 
   function refreshRewardStatusForCurrentDay() {
-    if (!state.rewardStatus.day || state.rewardStatus.day !== parisDay()) void loadRewardStatus();
+    void loadRewardStatus();
   }
 
   async function loadRewardStatus() {
+    if (state.startingGame) return;
+    const revision = ++rewardStatusRevision;
     try {
       const response = await fetchWithTimeout("/api/kafpoints?view=kafmillion-rewards", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }, REWARD_STATUS_TIMEOUT_MS, "Le compteur des récompenses est temporairement indisponible.");
-      if (response.ok) {
-        const status = await response.json();
-        updateRewardCounter(status);
-        showDailyBonusNotice(status);
-      }
+      if (!response.ok) throw new Error("Compteur indisponible");
+      const status = await response.json();
+      if (revision !== rewardStatusRevision) return;
+      updateRewardCounter(status);
+      showDailyBonusNotice(status);
     } catch {
+      if (revision !== rewardStatusRevision) return;
+      if (!state.rewardStatus.day) $("#kqmRewardCounter").textContent = "—";
       scheduleRewardReset();
     }
   }
@@ -864,7 +871,7 @@
   function openExitConfirmation() {
     const confirmation = $("#kqmExitConfirmation");
     if (!confirmation) return false;
-    const remainingAfter = Math.max(0, state.rewardStatus.remaining - 1);
+    const remainingAfter = state.rewardStatus.remaining;
     const label = remainingAfter === 1 ? "Il te restera 1 partie rémunérable." : `Il te restera ${remainingAfter} parties rémunérables.`;
     $("#kqmExitConfirmationRemaining").textContent = label;
     confirmation.hidden = false;
@@ -920,6 +927,8 @@
   }
 
   async function startRewardedRun() {
+    // A pre-start GET must never restore the quota from before this reservation.
+    rewardStatusRevision += 1;
     const response = await fetch("/api/kafpoints", {
       method: "POST",
       credentials: "same-origin",
@@ -1796,6 +1805,7 @@
   window.addEventListener("focus", refreshRewardStatusForCurrentDay);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshRewardStatusForCurrentDay(); });
   setSoundEnabled(true);
+  $("#kqmRewardCounter").textContent = "…";
   void loadRewardStatus();
   state.selectedThemes = readSelectedThemes();
   resetToMenu();
