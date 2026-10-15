@@ -1470,12 +1470,12 @@
         ${pollMarkup}
         ${post.isRepost ? `</div>` : ""}
         <div class="app-post-actions">
-          ${actionButton("comment", "💬", comments.length, false, post.id)}
-          ${actionButton("repost", "🔁", post.repostCount, post.reposted, post.id)}
-          <button type="button" class="app-action app-action-quote" data-app-quote-post="${escapeHtml(source.id)}" aria-label="Citer ce post" title="Citer ce post"><span>❝</span></button>
+          ${actionButton("comment", postActionIcon("comment"), comments.length, false, post.id)}
+          ${actionButton("repost", postActionIcon("repost"), post.repostCount, post.reposted, post.id)}
+          <button type="button" class="app-action app-action-quote" data-app-quote-post="${escapeHtml(source.id)}" aria-label="Citer ce post" title="Citer ce post"><span>${postActionIcon("quote")}</span></button>
           ${actionButton("keur", `<img src="/assets/daily-vote/keur-keur.png" alt="" />`, post.reactionKeurCount, post.reaction === "keur", post.id, "keur")}
           ${actionButton("ouin", `<img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />`, post.reactionOuinouinCount, post.reaction === "ouinouin", post.id, "ouinouin")}
-          ${state.user?.id === post.authorId ? actionButton("pin", post.pinned ? "📌" : "📍", "", post.pinned, post.id) : ""}
+          ${state.user?.id === post.authorId ? actionButton("pin", postActionIcon("pin"), "", post.pinned, post.id) : ""}
         </div>
         <details class="app-comments">
           <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
@@ -1560,6 +1560,16 @@
       return true;
     }
     return false;
+  }
+
+  function postActionIcon(name) {
+    const paths = {
+      comment: '<path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4.5 19.5l1.3-4.2A7.5 7.5 0 1 1 20 11.5z"/>',
+      repost: '<path d="M17 3.5 20 6.5l-3 3"/><path d="M4 11.5v-1a4 4 0 0 1 4-4h12"/><path d="M7 20.5 4 17.5l3-3"/><path d="M20 12.5v1a4 4 0 0 1-4 4H4"/>',
+      quote: '<path fill="currentColor" stroke="none" d="M4.5 8.5A1.5 1.5 0 0 1 6 7h3a1.5 1.5 0 0 1 1.5 1.5V12c0 3.2-1.5 5.3-4.4 6.3l-.7-1.5c1.6-.7 2.5-1.8 2.7-3.3H6A1.5 1.5 0 0 1 4.5 12zm9 0A1.5 1.5 0 0 1 15 7h3a1.5 1.5 0 0 1 1.5 1.5V12c0 3.2-1.5 5.3-4.4 6.3l-.7-1.5c1.6-.7 2.5-1.8 2.7-3.3H15a1.5 1.5 0 0 1-1.5-1.5z"/>',
+      pin: '<path d="M9 4.5h6l-1 5 3 3v1.5H7V12.5l3-3z"/><path d="M12 15v5"/>',
+    }[name];
+    return `<svg class="app-action-icon" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
   }
 
   function actionButton(kind, icon, count, active, postId, reaction = "") {
@@ -2499,7 +2509,7 @@
           <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${kafTitleMarkup(profile)}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
           ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfileSettingsButton"><span aria-hidden="true">⚙</span> Réglages</button></div>` : ""}
         </div>
-        <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>Posts</small></span><i></i><span><strong>${playlists.length}</strong><small>Playlists</small></span></div>
+        <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>${posts.length === 1 ? "Post" : "Posts"}</small></span><i></i><span><strong>${playlists.length}</strong><small>${playlists.length === 1 ? "Playlist" : "Playlists"}</small></span></div>
         ${profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i></div>` : ""}
       </section>
       <nav class="app-profile-tabs" aria-label="Contenu du profil">${tabs.map((tab) => `<button class="${state.profileTab === tab.id ? "is-active" : ""}" type="button" data-profile-tab="${tab.id}" aria-pressed="${state.profileTab === tab.id}">${tab.label}${tab.count === "" ? "" : `<span>${tab.count}</span>`}</button>`).join("")}</nav>

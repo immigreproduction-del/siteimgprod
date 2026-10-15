@@ -35,8 +35,8 @@
 
 /* Reserve space before loading; contain keeps portrait photos uncropped. */
 .app-post-media > .app-media-open,
-body[data-page="social"] .social-post-media:not(.social-post-gallery) > .social-media-open-button { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: #090a0c; }
-.app-post-media > .app-post-video { aspect-ratio: 16 / 9; }
+body[data-page="social"] .social-post-media:not(.social-post-gallery) > .social-media-open-button { position: relative; width: 100%; overflow: hidden; aspect-ratio: 4 / 3; background: #090a0c; }
+.app-post-media > .app-post-video { width: 100%; aspect-ratio: 16 / 9; }
 .app-post-media > .app-media-open > img,
 .app-post-media > .app-post-video > video,
 body[data-page="social"] .social-post-media:not(.social-post-gallery) > .social-media-open-button > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

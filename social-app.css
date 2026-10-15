@@ -1082,6 +1082,11 @@ textarea:focus-visible {
   vertical-align: middle;
 }
 
+.app-action span:has(> .app-action-icon) { display: inline-grid; place-items: center; color: inherit; vertical-align: middle; }
+.app-action-icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app-action-pin.is-active .app-action-icon { fill: currentColor; fill-opacity: .25; }
+.app-action b { vertical-align: middle; }
+
 .app-action-like { --action-color: var(--app-pink); }
 .app-action-repost { --action-color: var(--app-blue); }
 .app-action-keur { --action-color: #ff70b0; }

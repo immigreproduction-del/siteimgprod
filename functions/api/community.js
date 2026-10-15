@@ -30,6 +30,64 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
+// Avatars are stored inline as data: URLs. Feeds link them instead of repeating them in every post
+// and comment, so each avatar downloads once and then stays in the HTTP cache.
+const INLINE_AVATAR_PATTERN = /^data:(image\/(?:png|jpe?g|webp|gif|avif));base64,([A-Za-z0-9+/=\s]+)$/i;
+
+function inlineAvatarVersion(value) {
+  const text = String(value || "");
+  let hash = (2166136261 ^ text.length) >>> 0;
+  const step = Math.max(1, Math.floor(text.length / 512));
+  for (let index = 0; index < text.length; index += step) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
+  for (let index = Math.max(0, text.length - 64); index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(36);
+}
+
+function linkedAvatarUrl(value, userId) {
+  const avatar = String(value || "");
+  if (!userId || !/^data:image\//i.test(avatar)) return avatar;
+  return `/api/community?view=avatar&user=${encodeURIComponent(userId)}&v=${inlineAvatarVersion(avatar)}`;
+}
+
+function linkFeedAvatars(posts) {
+  const linkComments = (comments) => (comments || []).forEach((comment) => { comment.avatarUrl = linkedAvatarUrl(comment.avatarUrl, comment.userId); });
+  for (const post of posts || []) {
+    post.avatarUrl = linkedAvatarUrl(post.avatarUrl, post.authorId);
+    linkComments(post.comments);
+    (post.poll?.voters || []).forEach((voter) => { voter.avatarUrl = linkedAvatarUrl(voter.avatarUrl, voter.userId); });
+    if (post.original) {
+      post.original.avatarUrl = linkedAvatarUrl(post.original.avatarUrl, post.original.authorId);
+      linkComments(post.original.comments);
+    }
+  }
+  return posts;
+}
+
+async function inlineAvatarResponse(env, url) {
+  const userId = String(url.searchParams.get("user") || "").trim().slice(0, 100);
+  const fallback = Response.redirect(new URL("/assets/logos/immigre-production-logo.png", url).toString(), 302);
+  if (!userId) return fallback;
+  const cache = globalThis.caches?.default;
+  const cacheKey = new Request(url.toString(), { method: "GET" });
+  const cached = await cache?.match(cacheKey).catch(() => null);
+  if (cached) return cached;
+  const row = await env.IMMIGRE_DB.prepare("SELECT avatar_url FROM community_users WHERE id = ? LIMIT 1").bind(userId).first();
+  const avatar = String(row?.avatar_url || "");
+  const match = INLINE_AVATAR_PATTERN.exec(avatar);
+  if (!match) return /^https:\/\//i.test(avatar) ? Response.redirect(avatar, 302) : fallback;
+  const binary = atob(match[2].replace(/\s+/g, ""));
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const current = url.searchParams.get("v") === inlineAvatarVersion(avatar);
+  const response = new Response(bytes, {
+    headers: {
+      "Content-Type": match[1].toLowerCase().replace("image/jpg", "image/jpeg"),
+      "Cache-Control": current ? "public, max-age=31536000, immutable" : "public, max-age=60",
+    },
+  });
+  if (current) await cache?.put(cacheKey, response.clone()).catch(() => {});
+  return response;
+}
+
 function normalizePseudo(value) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, 24);
 }
@@ -949,6 +1007,7 @@ async function socialFeed(db, viewerId = "", targetPostId = "", authorId = "", b
       pollVoters.set(vote.post_id, []);
     }
     pollVoters.get(vote.post_id).push({
+      userId: vote.user_id,
       username: vote.username,
       displayName: vote.display_name || vote.username,
       avatarUrl: vote.avatar_url || "",
@@ -978,7 +1037,7 @@ async function socialFeed(db, viewerId = "", targetPostId = "", authorId = "", b
     } : null;
   };
 
-  return rows.map((row) => {
+  return linkFeedAvatars(rows.map((row) => {
     const originalMedia = storedMediaItems(row.original_media_url, row.original_media_type, row.original_media_public_id);
     const postMedia = storedMediaItems(row.media_url, row.media_type, row.media_public_id);
     const original = row.original_id ? {
@@ -1040,7 +1099,7 @@ async function socialFeed(db, viewerId = "", targetPostId = "", authorId = "", b
       bookmarked: Boolean(viewerId && bookmarkedBy.has(`${row.id}:${viewerId}`)),
       pinned: pinnedByUser.get(row.user_id) === row.id,
     };
-  });
+  }));
 }
 
 async function notificationRows(db, userId) {
@@ -1070,7 +1129,7 @@ async function notificationRows(db, userId) {
       readAt: row.read_at || "",
       actorUsername: row.actor_username,
       actorDisplayName: row.actor_display_name || row.actor_username,
-      actorAvatarUrl: row.actor_avatar_url || "",
+      actorAvatarUrl: linkedAvatarUrl(row.actor_avatar_url, row.actor_user_id),
       ...frameFor(frameByUser, row.actor_user_id),
       postBody: row.post_body || "",
       preview: row.comment_body || "",
@@ -1130,6 +1189,9 @@ export async function onRequestGet({ request, env }) {
   if (databaseError) {
     return databaseError;
   }
+
+  const requestUrl = new URL(request.url);
+  if (requestUrl.searchParams.get("view") === "avatar") return inlineAvatarResponse(env, requestUrl);
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
   await ensureSocialEnhancementSchema(env.IMMIGRE_DB);
@@ -1221,7 +1283,7 @@ export async function onRequestGet({ request, env }) {
       id: member.id,
       username: member.username,
       displayName: member.display_name || member.username,
-      avatarUrl: member.avatar_url || "",
+      avatarUrl: linkedAvatarUrl(member.avatar_url, member.id),
       ...frameFor(frameByUser, member.id),
     })) });
   }
@@ -1311,7 +1373,7 @@ export async function onRequestGet({ request, env }) {
     const frameByUser = await equippedFrameMap(env.IMMIGRE_DB, [
       ...posts, ...comments, ...playlists, ...listens, ...blindtests, ...kafmillionRuns, ...onlineMembers, ...popularPosts,
     ].map((entry) => entry.user_id));
-    const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: entry.avatar_url || "", ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
+    const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: linkedAvatarUrl(entry.avatar_url, entry.user_id), ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
     return json({
       serverTime,
       kommuCenterEnabled,
@@ -1321,7 +1383,7 @@ export async function onRequestGet({ request, env }) {
         comments24h: Number(commentCountRows[0]?.count || 0),
         listens24h: Number(listenCountRows[0]?.count || 0),
       } : undefined,
-      onlineMembers: onlineMembers.map((member) => ({ id: member.id, username: member.username, displayName: member.display_name, avatarUrl: member.avatar_url || "", ...frameFor(frameByUser, member.id), lastSeenAt: member.last_seen_at })),
+      onlineMembers: onlineMembers.map((member) => ({ id: member.id, username: member.username, displayName: member.display_name, avatarUrl: linkedAvatarUrl(member.avatar_url, member.id), ...frameFor(frameByUser, member.id), lastSeenAt: member.last_seen_at })),
       popularPosts: kommuCenterEnabled ? decorate(popularPosts, "popular").map((entry) => ({
         ...entry,
         body: entry.body || "Un nouveau tweet fait parler la kommu.",
@@ -1345,7 +1407,7 @@ export async function onRequestGet({ request, env }) {
       id: member.id,
       username: member.username,
       displayName: member.display_name || member.username,
-      avatarUrl: member.avatar_url || "",
+      avatarUrl: linkedAvatarUrl(member.avatar_url, member.id),
       ...frameFor(frameByUser, member.id),
       createdAt: member.created_at,
       lastSeenAt: member.id === user?.id || Number(member.activity_consent) === 1 ? member.last_seen_at || "" : "",
@@ -2390,7 +2452,9 @@ export async function onRequestPost({ request, env }) {
     if (limited) return limited;
     const displayName = normalizeName(body.displayName || "").slice(0, 40);
     const bio = String(body.bio || "").trim().replace(/\s+/g, " ").slice(0, 240);
-    const avatarUrl = normalizeCover(body.avatarUrl);
+    const requestedAvatar = normalizeCover(body.avatarUrl);
+    // A linked feed avatar is a reference, never new content: keep the stored image.
+    const avatarUrl = requestedAvatar.startsWith("/api/community?view=avatar") ? String(user.avatar_url || "") : requestedAvatar;
     if (!isValidCover(avatarUrl)) {
       return json({ error: "L’avatar est invalide ou trop lourd." }, 400);
     }
