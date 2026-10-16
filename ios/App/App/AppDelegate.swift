@@ -47,3 +47,26 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+// iOS 26+ (Liquid Glass) blurs content under the status bar with a "scroll edge effect".
+// The app draws its own header there, so the effect only makes the header look out of focus.
+class ImmigreBridgeViewController: CAPBridgeViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        hideScrollEdgeEffects()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        hideScrollEdgeEffects()
+    }
+
+    private func hideScrollEdgeEffects() {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            webView?.scrollView.topEdgeEffect.isHidden = true
+            webView?.scrollView.bottomEdgeEffect.isHidden = true
+        }
+        #endif
+    }
+}

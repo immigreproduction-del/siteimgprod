@@ -2601,6 +2601,7 @@
   function readProfileBanner(file) {
     if (!file || !file.type.startsWith("image/")) return Promise.reject(new Error("Choisis une image valide."));
     if (file.size > 12 * 1024 * 1024) return Promise.reject(new Error("La bannière doit faire moins de 12 Mo."));
+    if (window.ImmigreCropper) return window.ImmigreCropper.open(file, { aspect: 3, width: 1200, height: 400, title: "Recadre ta bannière", maxLength: 440000 });
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("Impossible de lire cette image."));
@@ -2640,6 +2641,7 @@
   function readProfileAvatar(file) {
     if (!file || !file.type.startsWith("image/")) return Promise.reject(new Error("Choisis une image valide."));
     if (file.size > 8 * 1024 * 1024) return Promise.reject(new Error("L'avatar doit faire moins de 8 Mo."));
+    if (window.ImmigreCropper) return window.ImmigreCropper.open(file, { aspect: 1, round: true, width: 640, height: 640, title: "Recadre ta photo", maxLength: 900000 });
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("Impossible de lire cette image."));
@@ -3149,7 +3151,7 @@
         $("#appProfileEditPreview").innerHTML = `<img src="${escapeHtml(state.profileAvatarData)}" alt="Aperçu de l'avatar" />`;
         setStatus("#appProfileEditStatus", "Avatar prêt.");
       } catch (error) {
-        setStatus("#appProfileEditStatus", error.message, "error");
+        setStatus("#appProfileEditStatus", error.name === "AbortError" ? "" : error.message, error.name === "AbortError" ? "" : "error");
       }
       event.target.value = "";
     });
@@ -3159,7 +3161,7 @@
         renderProfileBannerPreview(state.profileBannerData);
         setStatus("#appProfileEditStatus", "Bannière prête.");
       } catch (error) {
-        setStatus("#appProfileEditStatus", error.message, "error");
+        setStatus("#appProfileEditStatus", error.name === "AbortError" ? "" : error.message, error.name === "AbortError" ? "" : "error");
       }
       event.target.value = "";
     });

@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v186";
+const CACHE_NAME = "immigre-social-shell-v188";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -38,6 +38,7 @@ const APP_SHELL = [
   "/app-fx.css",
   "/kafmoments.js",
   "/kafmoments.css",
+  "/image-cropper.js",
   "/experience-v2.js",
   "/music-library.js",
   "/klip-library.js",
@@ -77,9 +78,9 @@ const APP_SHELL = [
   "/assets/icons/kafidees.gif",
   "/assets/hub/hub-kommunautaire-header.webp",
   "/assets/app-preview/home-morning.webp",
-  "/assets/app-preview/home-afternoon.webp",
+  "/assets/app-preview/home-afternoon-clear.webp",
   "/assets/app-preview/home-evening.webp",
-  "/assets/app-preview/home-night.webp",
+  "/assets/app-preview/home-night-clear.webp",
   "/assets/app-preview/immigre-games.webp",
   "/assets/app-preview/kafblindtest-banner.webp",
   "/assets/app-preview/kafmusique-du-jour-banner.webp",

@@ -235,8 +235,38 @@
       const size = Math.random() < 0.18 ? 2.4 : 1.4;
       return `<i class="hub-sky-star" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 58).toFixed(1)}%;width:${size}px;height:${size}px;animation-delay:${(Math.random() * 4).toFixed(2)}s;animation-duration:${(2.4 + Math.random() * 2.6).toFixed(2)}s"></i>`;
     }).join("");
-    sky.innerHTML = `${stars}<i class="hub-sky-shooting"></i><i class="hub-sky-cloud is-one"></i><i class="hub-sky-cloud is-two"></i><i class="hub-sky-cloud is-three"></i>`;
+    const bird = '<svg viewBox="0 0 24 10" aria-hidden="true"><path d="M1 6c3-3 6-3 11 1 5-4 8-4 11-1"/></svg>';
+    sky.innerHTML = `${stars}<i class="hub-sky-shooting"></i><i class="hub-sky-cloud is-one"></i><i class="hub-sky-cloud is-two"></i><i class="hub-sky-cloud is-three"></i><i class="hub-sky-body"></i><i class="hub-sky-birds">${bird}${bird}${bird}</i>`;
     media.after(sky);
+
+    // The sun (afternoon) and the moon (night) follow the real time; sunrise and sunset stay painted.
+    // Above the legibility shade (so it stays luminous) but below the texts.
+    const body = sky.querySelector(".hub-sky-body");
+    (hero.querySelector(".hub-preview-hero-shade") || media).after(body);
+    const placeBody = () => {
+      const now = new Date();
+      const hours = now.getHours() + now.getMinutes() / 60;
+      const period = document.body.dataset.homePeriod;
+      let x = null, y = null, kind = "";
+      if (period === "afternoon") {
+        const progress = Math.min(1, Math.max(0, (hours - 12) / 6));
+        x = 60 + progress * 28;
+        y = 13 + Math.pow(progress, 1.6) * 36;
+        kind = "sun";
+      } else if (period === "night") {
+        const since = hours >= 23 ? hours - 23 : hours + 1;
+        const progress = Math.min(1, Math.max(0, since / 6));
+        x = 56 + progress * 34;
+        y = 13 + (1 - Math.sin(progress * Math.PI)) * 28;
+        kind = "moon";
+      }
+      body.className = `hub-sky-body${kind ? ` is-${kind}` : ""}`;
+      if (kind) { body.style.left = `${x.toFixed(2)}%`; body.style.top = `${y.toFixed(2)}%`; }
+    };
+    placeBody();
+    setInterval(placeBody, 60_000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) placeBody(); });
+    new MutationObserver(placeBody).observe(document.body, { attributes: true, attributeFilter: ["data-home-period"] });
 
     let frame = 0;
     const scrollRoots = [window, document.querySelector(".app-main")].filter(Boolean);

@@ -220,3 +220,32 @@ html .hub-player-screen.is-vinyl .hub-player-art { border-radius: 50%; backgroun
 .app-profile-banner-preview span { display: grid; height: 100%; place-items: center; padding: 8px; color: var(--app-muted, #aaa); font-size: .68rem; text-align: center; }
 .app-profile-banner-actions { display: flex; align-items: center; gap: 10px; }
 #appProfileTrack { width: 100%; min-height: 42px; margin-top: 6px; padding: 0 10px; border: 1px solid var(--app-line, #333); border-radius: 10px; background: var(--app-surface, #15171c); color: var(--app-text, #fff); font: inherit; font-size: 16px; }
+
+/* Sun and moon placed by the real time (app-fx.js), with soft halos; birds cross by day. */
+.hub-sky-body { position: absolute; z-index: 2; width: 0; height: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+.hub-sky-body.is-sun, .hub-sky-body.is-moon { opacity: 1; transition: left 1.2s ease, top 1.2s ease; }
+.hub-sky-body.is-sun { width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: radial-gradient(circle, #fffef6 0 38%, #fff6c8 52%, rgba(255, 244, 200, 0) 72%); box-shadow: 0 0 40px 18px rgba(255, 250, 220, .55), 0 0 140px 70px rgba(255, 248, 225, .32); }
+.hub-sky-body.is-moon { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: radial-gradient(circle at 34% 38%, rgba(190, 192, 210, .4) 0 9%, transparent 11%), radial-gradient(circle at 62% 58%, rgba(190, 192, 210, .32) 0 12%, transparent 14%), radial-gradient(circle at 48% 72%, rgba(195, 198, 215, .28) 0 7%, transparent 9%), radial-gradient(circle at 40% 40%, #ffffff, #f3f1ea 70%); box-shadow: 0 0 22px 6px rgba(236, 238, 255, .55), 0 0 90px 36px rgba(180, 190, 255, .22); }
+.hub-sky-birds { top: 26%; left: -14%; display: flex !important; gap: 8px; color: rgba(30, 30, 45, .55); }
+.hub-sky-birds svg { width: 13px; height: 6px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; animation: hub-sky-flap .7s ease-in-out infinite alternate; }
+.hub-sky-birds svg:nth-child(2) { width: 10px; margin-top: 7px; animation-delay: .2s; }
+.hub-sky-birds svg:nth-child(3) { width: 9px; margin-top: -4px; animation-delay: .35s; }
+body:is([data-home-period="morning"], [data-home-period="afternoon"], [data-home-period="evening"]) .hub-sky-birds { animation: hub-sky-birds 26s linear 4s infinite; }
+@keyframes hub-sky-birds { 0% { opacity: 0; left: -14%; top: 30%; } 4% { opacity: 1; } 60% { opacity: 1; left: 104%; top: 16%; } 62%, 100% { opacity: 0; left: 110%; top: 15%; } }
+@keyframes hub-sky-flap { from { transform: scaleY(1); } to { transform: scaleY(-.6); } }
+@media (prefers-reduced-motion: reduce) { .hub-sky-birds { display: none !important; } }
+
+/* Image cropper (image-cropper.js). */
+.image-cropper { position: fixed; z-index: 3000; inset: 0; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); background: rgba(4, 5, 8, .88); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.image-cropper-panel { display: grid; gap: 14px; width: min(100%, 520px); padding: 16px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 18px; background: #121418; color: #fff; }
+.image-cropper-panel header { display: grid; gap: 3px; }
+.image-cropper-panel header strong { font-size: 1rem; }
+.image-cropper-panel header small { color: rgba(255, 255, 255, .6); font-size: .7rem; }
+.image-cropper-frame { position: relative; width: 100%; max-height: 60dvh; overflow: hidden; border-radius: 12px; background: #000; touch-action: none; cursor: grab; box-shadow: 0 0 0 2px rgba(255, 211, 46, .7); }
+.image-cropper-frame.is-round { width: min(100%, 60dvh); margin: 0 auto; border-radius: 50%; }
+.image-cropper-frame img { position: absolute; top: 50%; left: 50%; max-width: none; user-select: none; -webkit-user-select: none; pointer-events: none; }
+.image-cropper-zoom { display: flex; align-items: center; gap: 10px; color: rgba(255, 255, 255, .7); font-weight: 800; }
+.image-cropper-zoom input { flex: 1; accent-color: #ffd32e; }
+.image-cropper-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.image-cropper-actions button { min-height: 44px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; background: rgba(255, 255, 255, .06); color: #fff; font: inherit; font-weight: 800; }
+.image-cropper-actions button.is-primary { border-color: #ff6a3d; background: #ff6a3d; color: #17100d; }

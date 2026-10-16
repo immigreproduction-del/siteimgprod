@@ -10,9 +10,9 @@
   const passportSaveToastDuration = 5_500;
   const homeBanners = {
     morning: "/assets/app-preview/home-morning.webp?v=2",
-    afternoon: "/assets/app-preview/home-afternoon.webp?v=2",
+    afternoon: "/assets/app-preview/home-afternoon-clear.webp?v=1",
     evening: "/assets/app-preview/home-evening.webp?v=2",
-    night: "/assets/app-preview/home-night.webp?v=2",
+    night: "/assets/app-preview/home-night-clear.webp?v=1",
   };
 
   async function fetchWithTimeout(input, init = {}, timeoutMs = 10_000) {
