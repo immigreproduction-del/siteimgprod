@@ -267,7 +267,7 @@
     $(".exp-footer > div", shell).prepend(release);
   }
   const passportHost = $("#hubPassportView") || $("#webPassportSection");
-  if (passportHost && !profile) {
+  if (passportHost && !profileOnly) {
     const entry = document.createElement("div");
     entry.className = "exp-carnet-entry";
     entry.innerHTML = `<span>${icon("passport")} <strong>Chaque première fois compte.</strong></span><button type="button" data-exp-go="carnet">Ouvrir mon carnet ${icon("arrow")}</button>`;
@@ -275,7 +275,7 @@
   }
   if (app) document.body.classList.remove("app-v2-boot");
   render();
-  void refresh(true).then(() => {
+  void refresh().then(() => {
     const seasonId = new URLSearchParams(location.search).get("season");
     if (seasonId && state.data?.seasons?.some((season) => season.id === seasonId)) openSeason(seasonId);
   });
