@@ -22,7 +22,7 @@ assert.match(app, /setView\(initialAppView\(\), \{ loadProfile: false \}\)/, "A 
 assert.match(app, /if \(params\.get\("post"\) \|\| params\.get\("comment"\)\) return "feed"/, "Notification deep links must take priority over stored navigation");
 assert.match(app, /navigationType === "reload" && saved/, "A reload must prefer the latest in-app destination over a stale URL view");
 assert.doesNotMatch(serviceWorker, /self\.skipWaiting\s*\(/, "A new service worker must wait until the active app is closed");
-assert.match(serviceWorker, /immigre-social-shell-v190/, "The continuity-safe shell needs a fresh cache");
+assert.match(serviceWorker, /immigre-social-shell-v192/, "The continuity-safe shell needs a fresh cache");
 assert.match(serviceWorker, /url\.searchParams\.has\("v"\) \? `\$\{url\.pathname\}\$\{url\.search\}`/, "Versioned assets must not collapse onto an older pathname cache entry");
 assert.match(app, /social-app-sw\.js\?v=110/g, "Clients must request the continuity-safe service worker");
 assert.match(html, /social-app\.js\?v=110/, "The continuity-safe client must bypass the previous cached script");

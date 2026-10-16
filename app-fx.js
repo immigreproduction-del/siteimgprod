@@ -32,13 +32,12 @@
       if (Math.abs(target.x - current.x) > 0.002 || Math.abs(target.y - current.y) > 0.002) frame = requestAnimationFrame(render);
     };
     const tilt = (x, y) => {
-      if (reducedMotion()) return;
       target.x = clamp(x, -1, 1);
       target.y = clamp(y, -1, 1);
       card.classList.remove("is-holo-idle");
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => { tilt(0, 0); card.classList.add("is-holo-idle"); }, 2600);
-      if (!frame) frame = requestAnimationFrame(render);
+      if (!frame) render();
     };
 
     const fromPoint = (clientX, clientY) => {
@@ -462,26 +461,65 @@
     return hapticsPlugin.cached;
   }
 
+  const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  // iPhone web app (no native plugin, no Vibration API): since iOS 18, toggling a native
+  // <input switch> plays the system haptic. It must happen inside the tap itself.
+  function iosSwitchHaptic() {
+    let label = iosSwitchHaptic.label;
+    if (!label) {
+      label = document.createElement("label");
+      label.className = "app-fx-haptic";
+      label.setAttribute("aria-hidden", "true");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.setAttribute("switch", "");
+      input.tabIndex = -1;
+      label.append(input);
+      label.addEventListener("click", (event) => event.stopPropagation());
+      input.addEventListener("click", (event) => event.stopPropagation());
+      document.body.append(label);
+      iosSwitchHaptic.label = label;
+    }
+    label.click();
+  }
+
   // Vibrations are feedback, not motion: they work even when animations are reduced.
+  // Resolves with a short description of what was done, used by the settings test.
   function haptic(kind = "light") {
     const plugin = hapticsPlugin();
-    const durations = { light: 22, medium: 34, success: 55 };
-    try {
-      if (plugin && window.Capacitor?.getPlatform?.() === "android" && plugin.vibrate) {
-        // Android: a real, short vibration (the "impact" presets are too faint on many phones).
-        Promise.resolve(plugin.vibrate({ duration: durations[kind] || 22 })).catch(() => {});
-        return;
-      }
-      if (plugin) {
-        // iOS: the Taptic Engine.
-        const call = kind === "success" && plugin.notification
-          ? plugin.notification({ type: "SUCCESS" })
-          : plugin.impact?.({ style: kind === "medium" ? "MEDIUM" : "LIGHT" });
-        Promise.resolve(call).catch(() => {});
-        return;
-      }
-      navigator.vibrate?.(kind === "success" ? [18, 70, 28] : durations[kind] || 22);
-    } catch {}
+    const platform = window.Capacitor?.getPlatform?.() || "web";
+    const durations = { light: 24, medium: 36, success: 60 };
+    const browserVibrate = () => {
+      if (typeof navigator.vibrate !== "function") return "aucune API de vibration";
+      return navigator.vibrate(kind === "success" ? [20, 70, 30] : durations[kind] || 24) ? "vibration du navigateur envoyée" : "vibration refusée par le navigateur";
+    };
+    if (!plugin && isIosDevice) {
+      iosSwitchHaptic();
+      return Promise.resolve("iPhone : retour haptique d'iOS déclenché (iOS 18 ou plus récent)");
+    }
+    if (plugin && platform === "android" && plugin.vibrate) {
+      return Promise.resolve(plugin.vibrate({ duration: durations[kind] || 24 }))
+        .then(() => "Android (app) : vibration envoyée")
+        .catch((error) => `Android (app) : le plugin a refusé (${error?.message || error}) · ${browserVibrate()}`);
+    }
+    if (plugin) {
+      const call = kind === "success" && plugin.notification ? plugin.notification({ type: "SUCCESS" }) : plugin.impact?.({ style: kind === "medium" ? "MEDIUM" : "LIGHT" });
+      return Promise.resolve(call).then(() => `${platform} (app) : retour haptique envoyé`).catch((error) => `${platform} (app) : erreur (${error?.message || error})`);
+    }
+    return Promise.resolve(`Navigateur : ${browserVibrate()}`);
+  }
+
+  function setupHapticTest() {
+    const button = document.getElementById("appHapticTest");
+    const status = document.getElementById("appHapticStatus");
+    if (!button || !status) return;
+    button.addEventListener("click", () => {
+      haptic("success").then((result) => {
+        const reduced = reducedMotion() ? " · animations réduites activées" : "";
+        status.textContent = `${result}${reduced}. Si rien ne vibre, vérifie les vibrations dans les réglages du téléphone.`;
+      });
+    });
   }
 
   function setupGameHaptics() {
@@ -499,7 +537,7 @@
 
   window.ImmigreFx = { reactionBurst, coinShower, haptic };
 
-  const setup = () => { setupPassportHolo(); setupLiquidNav(); setupLivingSky(); setupSharedTransitions(); setupVinylMode(); setupElasticSheets(); setupGameHaptics(); };
+  const setup = () => { setupPassportHolo(); setupLiquidNav(); setupLivingSky(); setupSharedTransitions(); setupVinylMode(); setupElasticSheets(); setupGameHaptics(); setupHapticTest(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup, { once: true });
   else setup();
 })();
