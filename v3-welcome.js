@@ -186,6 +186,8 @@
   }
 
   window.ImmigreV3Welcome = { open };
+  // TEMPORAIRE : bouton « Revoir la pop-up V3 » de l'accueil.
+  document.getElementById("v3wReplay")?.addEventListener("click", () => open());
   if (new URLSearchParams(window.location.search).get("v3-welcome") === "1") {
     const start = () => setTimeout(() => open(), 400);
     if (document.readyState === "complete") start(); else window.addEventListener("load", start, { once: true });

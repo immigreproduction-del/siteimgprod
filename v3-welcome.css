@@ -64,3 +64,8 @@ body.v3w-open { overflow: hidden; }
 @keyframes v3w-shine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
 @keyframes v3w-thump { 0% { transform: scale(1.12); } 100% { transform: scale(1); } }
 @keyframes v3w-sweep { 0%, 60% { left: -40%; } 100% { left: 130%; } }
+
+/* TEMPORAIRE : bouton « Revoir la pop-up V3 » sur l'accueil. */
+.v3w-replay { display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 0 16px 14px; padding: 10px 14px; border: 1px solid rgba(255, 47, 208, .3); border-radius: 16px; background: linear-gradient(100deg, rgba(255, 106, 61, .14), rgba(255, 47, 208, .12), rgba(47, 231, 255, .08)); color: #fff; font: inherit; font-size: .9rem; font-weight: 800; text-align: left; cursor: pointer; }
+.v3w-replay b { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: linear-gradient(135deg, #ff6a3d, #ff2fd0); font-size: 1.2rem; font-weight: 900; }
+.v3w-replay:active { transform: scale(.98); }
