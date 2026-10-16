@@ -1,7 +1,8 @@
 import { adminMissionControl, adminRuntimeControl } from "./_admin-control.js";
 
-let schemaPromise = null;
-const rankingRequests = new WeakMap();
+// Workers must not await I/O started by another request: if that request is cancelled, the
+// shared promise never settles and every later request hangs. Only completion is remembered.
+let schemaReady = false;
 
 const DAILY_MISSION_FIXED = [
   { id: "app-open", action: "daily-app-open", metric: "ledger", metricAction: "daily-app-open", label: "Lancer Immigré App", hint: "Ta présence du jour", goal: 1, points: 10, rewardLabel: "+10 KP", destination: "home" },
@@ -89,7 +90,8 @@ const WEEKLY_CHALLENGES = [
 ];
 
 export async function ensureKafpointsSchema(db) {
-  if (!schemaPromise) schemaPromise = (async () => {
+  if (schemaReady) return;
+  await (async () => {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafpoints_ledger (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, action TEXT NOT NULL, reference_key TEXT NOT NULL, points INTEGER NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id, action, reference_key))`).run();
     await db.prepare("CREATE TABLE IF NOT EXISTS community_kafpoints_rank_cache (cache_key TEXT PRIMARY KEY, payload_json TEXT NOT NULL, expires_at INTEGER NOT NULL)").run();
     try { await db.prepare("ALTER TABLE community_kafpoints_ledger ADD COLUMN base_points INTEGER").run(); }
@@ -149,8 +151,8 @@ export async function ensureKafpointsSchema(db) {
       SELECT legacy.user_id, 'frame-kafneon', 'frame',
         CASE WHEN legacy.equipped = 1 AND NOT EXISTS (SELECT 1 FROM community_kafpoints_inventory current_frame WHERE current_frame.user_id = legacy.user_id AND current_frame.item_type = 'frame' AND current_frame.equipped = 1) THEN 1 ELSE 0 END,
         legacy.acquired_at FROM community_kafpoints_inventory legacy WHERE legacy.item_id = 'theme-neon'`).run();
-  })().catch((error) => { schemaPromise = null; throw error; });
-  return schemaPromise;
+  })();
+  schemaReady = true;
 }
 
 export async function recordKafmillionRun(db, { runId, userId, correctAnswers = 0, reachedQuestion = 1, reachedTier = 1, gain = 0, used = {}, outcome = "defeat" }) {
@@ -577,16 +579,11 @@ export async function claimWeeklyBonus(db, userId) {
 async function leaderboard(db, since = "") {
   const cached = await db.prepare("SELECT payload_json FROM community_kafpoints_rank_cache WHERE cache_key = ? AND expires_at > ?").bind(since || "all", Date.now()).first();
   if (cached) return JSON.parse(cached.payload_json);
-  let requests = rankingRequests.get(db);
-  if (!requests) { requests = new Map(); rankingRequests.set(db, requests); }
-  if (requests.has(since)) return requests.get(since);
-  const pending = computeLeaderboard(db, since).then(async (rows) => {
+  return computeLeaderboard(db, since).then(async (rows) => {
     await db.prepare("INSERT INTO community_kafpoints_rank_cache (cache_key,payload_json,expires_at) VALUES (?,?,?) ON CONFLICT(cache_key) DO UPDATE SET payload_json=excluded.payload_json,expires_at=excluded.expires_at")
       .bind(since || "all", JSON.stringify(rows), Date.now() + 60000).run();
     return rows;
-  }).finally(() => requests.delete(since));
-  requests.set(since, pending);
-  return pending;
+  });
 }
 
 async function computeLeaderboard(db, since = "") {

@@ -1,10 +1,12 @@
 import { getTrackCatalog } from "./tracks.js";
 
-const schemas = new WeakMap();
+// Completion / final data only, never a pending promise shared between requests (see _kafpoints.js).
+let gameSessionsReady = false;
 const ladder = [0, 1, 2, 5, 10, 20, 40, 50, 75, 100, 200, 300, 400, 500, 750, 1000];
-let bankPromise;
+let bankData = null;
 export async function ensureGameSessions(db) {
-  if (!schemas.has(db)) schemas.set(db, (async () => {
+  if (gameSessionsReady) return;
+  await (async () => {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_game_sessions (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, questions_json TEXT NOT NULL,
       answers_json TEXT NOT NULL DEFAULT '[]', score INTEGER NOT NULL DEFAULT 0,
@@ -12,8 +14,8 @@ export async function ensureGameSessions(db) {
       time_ms INTEGER NOT NULL DEFAULT 0, stats_recorded INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL
     )`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_game_user_idx ON community_game_sessions(user_id, kind, status, created_at)").run();
-  })().catch((error) => { schemas.delete(db); throw error; }));
-  return schemas.get(db);
+  })();
+  gameSessionsReady = true;
 }
 const shuffled = (values) => {
   const copy = [...values];
@@ -21,14 +23,13 @@ const shuffled = (values) => {
   return copy;
 };
 export async function millionQuestions(env, request, themes = []) {
-  if (!bankPromise) {
+  if (!bankData) {
     const url = new URL("/assets/data/kafmillion-questions-fr.json", request.url);
-    bankPromise = (env.ASSETS ? env.ASSETS.fetch(new Request(url, { signal: AbortSignal.timeout(10000) })) : fetch(url, { signal: AbortSignal.timeout(10000) })).then(async (response) => {
-      if (!response.ok) throw new Error("Banque de questions indisponible.");
-      return response.json();
-    }).catch((error) => { bankPromise = null; throw error; });
+    const response = await (env.ASSETS ? env.ASSETS.fetch(new Request(url, { signal: AbortSignal.timeout(10000) })) : fetch(url, { signal: AbortSignal.timeout(10000) }));
+    if (!response.ok) throw new Error("Banque de questions indisponible.");
+    bankData = await response.json();
   }
-  const bank = await bankPromise;
+  const bank = bankData;
   const categories = new Set(["BD française", "Cuisine du monde", "Football", "Mangas", "Disney", "Super-héros", "Séries TV", "Star Wars", "Harry Potter"]);
   const chosen = new Set(Array.isArray(themes) ? themes.map(String).slice(0, 20) : []);
   const seen = new Set();

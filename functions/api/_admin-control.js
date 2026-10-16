@@ -1,4 +1,5 @@
-const schemaByDatabase = new WeakMap();
+// Completion only (never a pending promise shared between requests, see _kafpoints.js).
+let adminSchemaReady = false;
 
 const DEFAULT_SETTINGS = Object.freeze({
   kafmillionDailyLimit: 3,
@@ -14,8 +15,8 @@ function parseJson(value, fallback = {}) {
 
 export async function ensureAdminControlSchema(db) {
   if (!db) throw new Error("Base D1 absente.");
-  if (schemaByDatabase.has(db)) return schemaByDatabase.get(db);
-  const promise = (async () => {
+  if (adminSchemaReady) return;
+  await (async () => {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_admin_operations (
       id TEXT PRIMARY KEY,
       type TEXT NOT NULL,
@@ -60,12 +61,8 @@ export async function ensureAdminControlSchema(db) {
       (id, type, title, status, audience, starts_at, ends_at, config_json, created_by, created_at, updated_at)
       VALUES ('kafmillion-bonus-2026-09-04', 'kafmillion_bonus', '3 parties Kafmillion offertes', 'active', 'all',
       '2026-09-03T22:00:00.000Z', '2026-09-04T22:00:00.000Z', '{"games":3}', 'system', ?, ?)`).bind(now, now).run();
-  })().catch((error) => {
-    schemaByDatabase.delete(db);
-    throw error;
-  });
-  schemaByDatabase.set(db, promise);
-  return promise;
+  })();
+  adminSchemaReady = true;
 }
 
 export async function adminGameSettings(db) {
