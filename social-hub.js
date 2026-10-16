@@ -3,6 +3,8 @@
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const coverAccents = new Map();
+  const coverAccentRequests = new Set();
   const isAndroidNative = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
   const isLocalPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname);
   const previewParams = new URLSearchParams(location.search);
@@ -593,11 +595,67 @@
   }
 
   function trackAccent(track) {
+    const cover = coverAccents.get(String(track?.artwork || ""));
+    if (cover) return cover;
     const source = String(track?.id || track?.title || "immigre");
     let hash = 0;
     for (let index = 0; index < source.length; index += 1) hash = ((hash << 5) - hash + source.charCodeAt(index)) | 0;
     const palette = [8, 14, 20, 26, 32, 38, 44];
     return `hsl(${palette[Math.abs(hash) % palette.length]} 72% 58%)`;
+  }
+
+  // The player takes the dominant vivid colour of the artwork, read from a small copy of the cover.
+
+  function coverSampleUrl(artwork) {
+    return String(artwork || "").replace(/-t500x500(\.(?:jpg|jpeg|png))(\?.*)?$/i, "-large$1$2");
+  }
+
+  function dominantCoverColor(pixels) {
+    const buckets = Array.from({ length: 12 }, () => ({ weight: 0, r: 0, g: 0, b: 0 }));
+    for (let index = 0; index < pixels.length; index += 4) {
+      const r = pixels[index], g = pixels[index + 1], b = pixels[index + 2];
+      if (pixels[index + 3] < 200) continue;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const light = (max + min) / 510;
+      const saturation = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255));
+      if (saturation < 0.28 || light < 0.12 || light > 0.9) continue;
+      let hue = max === r ? (g - b) / (max - min) : max === g ? 2 + (b - r) / (max - min) : 4 + (r - g) / (max - min);
+      hue = (hue * 60 + 360) % 360;
+      const bucket = buckets[Math.floor(hue / 30) % 12];
+      const weight = saturation * (1 - Math.abs(light - 0.5));
+      bucket.weight += weight; bucket.r += r * weight; bucket.g += g * weight; bucket.b += b * weight;
+    }
+    const best = buckets.reduce((top, bucket) => bucket.weight > top.weight ? bucket : top);
+    if (best.weight < 1.5) return "";
+    const r = best.r / best.weight / 255, g = best.g / best.weight / 255, b = best.b / best.weight / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let hue = max === min ? 0 : max === r ? (g - b) / (max - min) : max === g ? 2 + (b - r) / (max - min) : 4 + (r - g) / (max - min);
+    hue = Math.round((hue * 60 + 360) % 360);
+    // Readable on the dark player whatever the cover: vivid but never neon or muddy.
+    return `hsl(${hue} 74% 60%)`;
+  }
+
+  function loadCoverAccent(track) {
+    const artwork = String(track?.artwork || "");
+    if (!artwork || coverAccents.has(artwork) || coverAccentRequests.has(artwork) || typeof document.createElement("canvas").getContext !== "function") return;
+    coverAccentRequests.add(artwork);
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.decoding = "async";
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 24; canvas.height = 24;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        context.drawImage(image, 0, 0, 24, 24);
+        const color = dominantCoverColor(context.getImageData(0, 0, 24, 24).data);
+        if (color) coverAccents.set(artwork, color);
+      } catch {}
+      coverAccentRequests.delete(artwork);
+      if (coverAccents.has(artwork) && String(state.currentTrack?.artwork || "") === artwork) updatePlayerUi();
+    };
+    image.onerror = () => coverAccentRequests.delete(artwork);
+    image.src = coverSampleUrl(artwork);
   }
 
   function validResumeSnapshot() {
@@ -1349,6 +1407,7 @@
     if (!track) return;
     const artwork = track.artwork || fallbackArtwork;
     const accent = trackAccent(track);
+    loadCoverAccent(track);
     $("#hubPlayerScreen").style.setProperty("--hub-track-accent", accent);
     const mini = $("#hubMiniPlayer");
     mini.style.setProperty("--hub-track-accent", accent);

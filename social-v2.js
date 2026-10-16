@@ -286,6 +286,8 @@
       list.innerHTML = state.passportSeriesOptions.map((series) => `<button class="hub-passport-series-option${series.id === selected.id ? " is-selected" : ""}" type="button" role="option" aria-selected="${series.id === selected.id}" data-passport-series="${escapeHtml(series.id)}"><img src="${escapeHtml(series.templateUrl)}" alt="" loading="lazy" decoding="async" /><span>${escapeHtml(series.label)}</span><i aria-hidden="true">✓</i></button>`).join("");
     }
     setText("#hubPassportSeriesStatus", selected.label);
+    const preview = $("#hubPassportPreview");
+    if (preview && selected?.id) preview.dataset.passportSeries = selected.id;
   }
 
   function loadPassportSeriesForUser(user = state.user) {

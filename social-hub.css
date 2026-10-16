@@ -1339,8 +1339,8 @@ html.app-reduced-motion .hub-kommu-hero-shine,html.app-reduced-motion .hub-live-
 .hub-track-skeleton i { display: block; width: 82%; height: 9px; }
 .hub-track-skeleton i:nth-child(2) { width: 58%; height: 12px; }
 .hub-track-skeleton i:nth-child(3) { width: 70%; height: 7px; }
-.hub-mini-player::before { position: absolute; inset: -45% 48% -65% -12%; content: ""; border-radius: 50%; background: var(--hub-track-accent,var(--app-orange)); opacity: .08; filter: blur(22px); pointer-events: none; transition: opacity 180ms ease,transform 260ms ease; }
-.hub-mini-player[data-state="playing"]::before { opacity: .17; transform: translateX(18%) scale(1.15); }
+.hub-mini-player::before { position: absolute; inset: -45% 48% -65% -12%; content: ""; border-radius: 50%; background: var(--hub-track-accent,var(--app-orange)); opacity: .13; filter: blur(22px); pointer-events: none; transition: opacity 180ms ease,transform 260ms ease; }
+.hub-mini-player[data-state="playing"]::before { opacity: .26; transform: translateX(18%) scale(1.15); }
 .hub-mini-player[data-state="buffering"]::before { opacity: .2; animation: hub-mini-buffer 800ms ease-in-out infinite alternate; }
 .hub-mini-player.is-track-changing .hub-mini-open img { animation: hub-mini-art-change 260ms cubic-bezier(.2,.8,.2,1); }
 .hub-mini-player.is-track-changing .hub-mini-open > span:last-child { animation: hub-mini-copy-change 250ms ease; }
@@ -1368,3 +1368,9 @@ html.app-android-apk .hub-mini-player { bottom: var(--hub-nav-clearance, calc(64
 @media (prefers-reduced-motion: reduce) {
   .hub-track-skeleton *, .hub-mini-player::before, .hub-mini-player.is-track-changing *, .hub-clip-loading { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* Cover colour: the player is tinted by the artwork's dominant colour and fades between tracks. */
+@property --hub-track-accent { syntax: "<color>"; inherits: true; initial-value: #ff6a3d; }
+.hub-player-screen::before { position: absolute; z-index: 1; inset: 0; content: ""; pointer-events: none; background: radial-gradient(120% 62% at 50% 0%, color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 30%, transparent), transparent 72%), linear-gradient(0deg, color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 9%, transparent), transparent 42%); transition: --hub-track-accent 700ms ease; }
+#hubPlayerSeek { accent-color: var(--hub-track-accent, var(--app-orange)); }
+@media (prefers-reduced-motion: reduce) { .hub-player-screen::before { transition: none; } }

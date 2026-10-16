@@ -1,0 +1,71 @@
+/* Holographic passport preview (app-fx.js drives --holo-x / --holo-y between -1 and 1). */
+.hub-passport-preview.is-holo {
+  --holo-a: 330; --holo-b: 190; --holo-c: 55;
+  --holo-blend: screen; --holo-strength: .6;
+  transform: perspective(900px) rotateX(calc(var(--holo-y, 0) * -8deg)) rotateY(calc(var(--holo-x, 0) * 10deg));
+  box-shadow: calc(var(--holo-x, 0) * -16px) calc(18px + var(--holo-y, 0) * -10px) 46px rgba(0, 0, 0, .42), 0 0 0 1px rgba(255, 215, 102, .08);
+  transition: box-shadow 260ms ease;
+}
+.hub-passport-preview[data-passport-series="classic"],
+.hub-passport-preview[data-passport-series="prestige-noir-or"] { --holo-a: 42; --holo-b: 32; --holo-c: 50; --holo-strength: .55; }
+.hub-passport-preview[data-passport-series="red-dead-redemption-2"] { --holo-a: 28; --holo-b: 18; --holo-c: 40; --holo-blend: soft-light; --holo-strength: .55; }
+.hub-passport-preview[data-passport-series="battlefield-v"] { --holo-a: 24; --holo-b: 200; --holo-c: 44; --holo-strength: .48; }
+.hub-passport-preview[data-passport-series="uwu"] { --holo-a: 320; --holo-b: 280; --holo-c: 190; }
+.hub-passport-preview[data-passport-series="cyberpunk"] { --holo-a: 180; --holo-b: 300; --holo-c: 58; }
+.hub-passport-preview[data-passport-series="galaxie"] { --holo-a: 265; --holo-b: 205; --holo-c: 305; }
+
+.passport-holo-sheen {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  mix-blend-mode: var(--holo-blend);
+  opacity: var(--holo-strength);
+  background:
+    linear-gradient(112deg, transparent calc(18% + var(--holo-x, 0) * 26%), hsla(var(--holo-a), 95%, 70%, .5) calc(36% + var(--holo-x, 0) * 26%), hsla(var(--holo-b), 95%, 72%, .46) calc(48% + var(--holo-x, 0) * 26%), hsla(var(--holo-c), 95%, 70%, .42) calc(60% + var(--holo-x, 0) * 26%), transparent calc(78% + var(--holo-x, 0) * 26%)),
+    radial-gradient(circle at calc(50% + var(--holo-x, 0) * 42%) calc(45% + var(--holo-y, 0) * 42%), rgba(255, 255, 255, .34), transparent 42%);
+  background-size: 200% 100%, 100% 100%;
+  background-position: 50% 0, 0 0;
+}
+.hub-passport-preview.is-holo-idle .passport-holo-sheen { animation: passport-holo-idle 6.5s ease-in-out infinite; }
+@keyframes passport-holo-idle {
+  0%, 100% { background-position: 15% 0, 0 0; }
+  50% { background-position: 85% 0, 0 0; }
+}
+
+/* Reaction bursts, drawn above everything at the tapped button. */
+.app-fx-burst { position: fixed; z-index: 120; width: 0; height: 0; pointer-events: none; }
+.app-fx-ghost { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 7px; object-fit: cover; animation: app-fx-pop 620ms cubic-bezier(.2, .9, .3, 1.4) both; }
+.app-fx-burst > i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; animation: app-fx-fly 760ms cubic-bezier(.15, .8, .3, 1) var(--fx-delay, 0ms) both; }
+.app-fx-keur > i { background: #ff5fa8; clip-path: path("M6 11 1.2 6.4A3 3 0 0 1 6 2.6a3 3 0 0 1 4.8 3.8z"); filter: drop-shadow(0 0 4px rgba(255, 95, 168, .7)); }
+.app-fx-ouin > i { width: 8px; height: 11px; left: -4px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: #7cc7ff; filter: drop-shadow(0 0 3px rgba(124, 199, 255, .6)); animation-name: app-fx-drop; }
+.app-fx-ouin .app-fx-ghost { animation: app-fx-wobble 640ms ease-in-out both; }
+@keyframes app-fx-pop {
+  0% { opacity: 0; transform: scale(.6); }
+  35% { opacity: 1; transform: scale(1.7) rotate(-8deg); }
+  100% { opacity: 0; transform: translateY(-26px) scale(1.15); }
+}
+@keyframes app-fx-fly {
+  0% { opacity: 0; transform: translate(0, 0) scale(.4) rotate(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--fx-x), var(--fx-y)) scale(1.1) rotate(var(--fx-r)); }
+}
+@keyframes app-fx-drop {
+  0% { opacity: 0; transform: translate(0, 0) scale(.5); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--fx-x) * .6), calc(var(--fx-y) + 18px)) scale(1); }
+}
+@keyframes app-fx-wobble {
+  0% { opacity: 0; transform: scale(.7); }
+  25% { opacity: 1; transform: scale(1.5) rotate(-12deg); }
+  45% { transform: scale(1.5) rotate(10deg); }
+  65% { opacity: 1; transform: scale(1.45) rotate(-6deg); }
+  100% { opacity: 0; transform: translateY(10px) scale(1.1) rotate(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-passport-preview.is-holo { transform: none; }
+  .hub-passport-preview.is-holo-idle .passport-holo-sheen { animation: none; }
+  .app-fx-burst { display: none; }
+}

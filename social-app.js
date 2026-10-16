@@ -3324,7 +3324,10 @@
         return;
       }
       const action = event.target.closest("[data-action]");
-      if (action) return performAction(action);
+      if (action) {
+        window.ImmigreFx?.reactionBurst?.(action);
+        return performAction(action);
+      }
       const comments = event.target.closest("[data-scroll-comments]");
       if (comments) { const details = $(`[data-app-post="${CSS.escape(comments.dataset.scrollComments)}"] details`); if (details) details.open = true; }
     });
