@@ -2452,14 +2452,19 @@
     if (!config?.contentVersion) return;
     const version = String(config.contentVersion);
     const key = `immigre-app-content-update-${version}`;
+    // Quelqu'un qui a déjà utilisé l'app (ancienne fenêtre vue, compte mémorisé, programme suivi) n'est pas une nouvelle installation.
+    // Le marqueur est posé avant tout retour anticipé : sinon les anciens utilisateurs passaient pour des nouveaux et rataient la fenêtre.
+    const knownDevice = localStorage.getItem("immigre-app-launched") === "1"
+      || Object.keys(localStorage).some((name) => name.startsWith("immigre-app-content-update-") && name !== key)
+      || Boolean(localStorage.getItem("immigre-v2-identity") || localStorage.getItem("immigre-daily-rhythm-v1"));
+    if (knownDevice) localStorage.setItem("immigre-app-launched", "1");
     if (localStorage.getItem(key) === "1") return;
     if (version === "2.0.0-official.1" && new URLSearchParams(window.location.search).get("patch-notes") === "v2") {
       localStorage.setItem(key, "1");
       return;
     }
-    const returning = localStorage.getItem("immigre-app-launched") === "1";
     localStorage.setItem("immigre-app-launched", "1");
-    if (!returning) { localStorage.setItem(key, "1"); return; }
+    if (!knownDevice) { localStorage.setItem(key, "1"); return; }
     if (version.startsWith("3") && window.ImmigreV3Welcome) {
       localStorage.setItem(key, "1");
       document.body.classList.remove("app-intro-welcome-open");
