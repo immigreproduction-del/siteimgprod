@@ -2581,21 +2581,33 @@
   let appUpdateCheckAt = 0;
   let mandatoryAndroidUpdateStarted = false;
   async function checkAppUpdates(force = false) {
-    if (!document.getElementById("hubUpgrade") && !androidUpdatePreview) return;
+    if (!document.getElementById("hubUpgrade") && !androidUpdatePreview) { releaseUpdateGate(); return; }
     const now = Date.now();
     if (!force && now - appUpdateCheckAt < 60_000) return;
     appUpdateCheckAt = now;
     try {
       const response = await fetchWithTimeout(`/app-update.json?t=${Date.now()}`, { cache: "no-store" });
-      if (!response.ok) return;
+      if (!response.ok) { releaseUpdateGate(); return; }
       const config = await response.json();
       if (isAndroidNative || androidUpdatePreview) {
         const currentCode = await currentAndroidVersionCode();
-        if (Number(config.versionCode) > currentCode) {
+        const outdated = Number(config.versionCode) > currentCode;
+        try { localStorage.setItem("immigre-apk-check", JSON.stringify({ installed: currentCode, required: Number(config.versionCode) || 0 })); } catch {}
+        if (!outdated) releaseUpdateGate();
+        if (outdated) {
           config.currentVersionCode = currentCode;
           const modal = $("#hubNativeUpdate");
-          $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
-          $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";
+          // Mise à jour obligatoire : l'écran devient une bande-annonce de la V3, l'app reste cachée derrière.
+          if (config.mandatory) {
+            document.documentElement.dataset.updateBlocked = "1";
+            modal.classList.add("is-v3-teaser");
+            $("#hubNativeUpdateVersion").textContent = "LA V3 ARRIVE";
+            $("#hubNativeUpdateTitle").textContent = "Mets à jour pour découvrir la V3";
+            $("#hubNativeUpdateNotes").textContent = "Une toute nouvelle Immigré App t’attend : tout a été repensé. Installe la mise à jour pour l’ouvrir.";
+          } else {
+            $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
+            $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";
+          }
           $("#hubNativeUpdateInstall").onclick = () => installAndroidUpdate(config);
           modal.dataset.mandatory = config.mandatory ? "true" : "false";
           modal.hidden = false;
@@ -2609,8 +2621,15 @@
       }
       showContentUpdate(config);
     } catch (error) {
+      releaseUpdateGate();
       console.warn("Vérification de mise à jour impossible", error);
     }
+  }
+
+  // Retire le cache posé dans <head> sur Android, sauf si une mise à jour obligatoire bloque l'app.
+  function releaseUpdateGate() {
+    const root = document.documentElement;
+    if (root.dataset.updateBlocked !== "1") root.classList.remove("app-update-gate");
   }
 
   function bindMiniPlayerSwipe() {
@@ -2728,7 +2747,8 @@
     if (!$("#hubHomeView")) return;
     observeBottomNavigation();
     setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(() => { void loadDailyKafmusicStatus(); void loadAlbums(); }); onViewChange("home"); void flushPendingListenRecords();
-    window.setTimeout(() => checkAppUpdates(true), 650);
+    // Écran couvert sur Android : on vérifie tout de suite au lieu d'attendre.
+    window.setTimeout(() => checkAppUpdates(true), document.documentElement.classList.contains("app-update-gate") ? 0 : 650);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         if (state.activeView === "live") void loadRecentActivity({ force: true });
