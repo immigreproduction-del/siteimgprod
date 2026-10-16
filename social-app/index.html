@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="/kafmoments.css?v=2" />
     <link rel="stylesheet" href="/hub-kommu.css?v=1" />
     <link rel="stylesheet" href="/home-simple.css?v=1" />
+    <link rel="stylesheet" href="/music-simple.css?v=1" />
     <link rel="stylesheet" href="/social-pulse.css?v=3" />
     <link rel="stylesheet" href="/app-runtime.css?v=4" />
   </head>
@@ -252,11 +253,7 @@
         </section>
 
         <section class="app-view hub-view" id="hubMusicView" data-app-screen="music">
-          <div class="app-view-heading hub-view-heading hub-music-heading"><div><p class="app-kicker" id="hubMusicViewKicker">Catalogue</p><h1 id="hubMusicViewTitle">Musique</h1></div><button class="app-icon-button" id="hubRandomTrack" type="button" aria-label="Musique aléatoire" title="Musique aléatoire">✦</button></div>
-          <nav class="hub-music-space-switcher" aria-label="Navigation Musique et Klips">
-            <button class="is-active" type="button" data-hub-music-space="music" aria-selected="true">Musiques</button>
-            <button type="button" data-hub-music-space="clips" aria-selected="false">Klips <span class="app-new-badge" data-v2-new="youtube-klips">Nouveau</span></button>
-          </nav>
+          <div class="app-view-heading hub-view-heading hub-music-heading"><div><p class="app-kicker" id="hubMusicViewKicker">Catalogue</p><h1 id="hubMusicViewTitle">Musique</h1></div><nav class="hub-music-space-switcher" aria-label="Navigation Musique et Klips"><button class="is-active" type="button" data-hub-music-space="music" aria-selected="true">Musiques</button><button type="button" data-hub-music-space="clips" aria-selected="false">Klips <span class="app-new-badge" data-v2-new="youtube-klips">Nouveau</span></button></nav><button class="app-icon-button" id="hubRandomTrack" type="button" aria-label="Musique aléatoire" title="Musique aléatoire">✦</button></div>
           <div class="hub-music-space is-active" data-hub-music-panel="music">
             <section class="hub-daily-kafmusic" id="hubDailyKafmusic" hidden aria-labelledby="hubDailyKafmusicTitle">
               <img src="/assets/icons/kafmusique-du-jour.gif" alt="" />
@@ -267,6 +264,7 @@
               </span>
               <button type="button" id="hubDailyKafmusicPlay"><i aria-hidden="true">▶</i><b>Écouter</b></button>
             </section>
+            <div class="hub-music-resume" id="hubMusicResume" hidden></div>
             <div class="hub-music-toolbar"><label><span>⌕</span><input id="hubMusicSearch" type="search" placeholder="Rechercher un titre" /></label><div><button class="is-active" type="button" data-hub-music-tab="tracks">Titres</button><button type="button" data-hub-music-tab="albums">Albums</button><button type="button" data-hub-music-tab="radio">Radio</button></div></div>
             <section class="hub-community-playlists" id="hubCommunityPlaylists">
               <div class="hub-community-heading"><div><p class="app-kicker">La kommu</p><h2>Playlists publiques</h2></div><div><button class="app-text-button" type="button" id="hubCreatePlaylist">Nouvelle playlist</button></div></div>
@@ -875,7 +873,7 @@
     <script src="/klip-library.js?v=1" defer></script>
     <script src="/assets/vendor/hls.light.min.js?v=1" defer></script>
     <script src="/audio-stream.js?v=1" defer></script>
-    <script src="/social-hub.js?v=85" defer></script>
+    <script src="/social-hub.js?v=87" defer></script>
     <script src="/kafmoments.js?v=3" defer></script>
     <script src="/social-pulse.js?v=2" defer></script>
     <script src="/social-community-suite.js?v=18" defer></script>

@@ -836,15 +836,21 @@
     const section = ensureMusicDiscovery();
     if (!section || !state.tracks.length) return;
     section.hidden = state.musicCatalogTab !== "tracks";
-    const resume = validResumeSnapshot();
+    const resume = !state.currentTrack && validResumeSnapshot();
     const mode = state.discoveryMode;
-    const list = discoveryTracks(mode).slice(0, 3);
+    const list = discoveryTracks(mode).slice(0, 8);
     const modeLabel = mode === "favorites" ? "Tes favoris" : mode === "recent" ? "Écoutés récemment" : "Choisis pour toi";
-    section.innerHTML = `${resume ? `<button class="hub-resume-card" type="button" data-hub-resume><img src="${escapeHtml(resume.track.artwork || fallbackArtwork)}" alt="" /><span><small>REPRENDRE À ${formatTime(resume.position)}</small><strong>${escapeHtml(resume.track.title)}</strong><em>${escapeHtml(resume.track.account || "Immigré Production")}</em></span><b aria-hidden="true">▶</b></button>` : ""}<header><div><small>DÉCOUVERTE</small><h2 id="hubMusicDiscoveryTitle">${modeLabel}</h2></div><div role="group" aria-label="Filtrer les recommandations">${[["recommended", "Pour toi"], ["recent", "Récents"], ["favorites", "Favoris"]].map(([id, label]) => `<button type="button" data-hub-discovery-mode="${id}" class="${mode === id ? "is-active" : ""}" aria-pressed="${mode === id}">${label}</button>`).join("")}</div></header><div class="hub-discovery-list">${list.length ? list.map((track) => `<article><button class="hub-discovery-play" type="button" data-hub-discovery-play="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}"><img loading="lazy" decoding="async" src="${escapeHtml(track.artwork || fallbackArtwork)}" alt="" /><span><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account || "Immigré Production")}</small></span><i aria-hidden="true">▶</i></button>${favoriteButtonMarkup(track, true)}</article>`).join("") : `<p>${mode === "favorites" ? "Ajoute des titres avec le cœur pour les retrouver ici." : "Tes prochaines écoutes apparaîtront ici."}</p>`}</div>`;
+    const resumeSlot = $("#hubMusicResume");
+    if (resumeSlot) {
+      resumeSlot.hidden = !resume;
+      resumeSlot.innerHTML = resume ? `<button class="hub-resume-card" type="button" data-hub-resume><img src="${escapeHtml(resume.track.artwork || fallbackArtwork)}" alt="" /><span><small>REPRENDRE À ${formatTime(resume.position)}</small><strong>${escapeHtml(resume.track.title)}</strong><em>${escapeHtml(resume.track.account || "Immigré Production")}</em></span><b aria-hidden="true">▶</b></button>` : "";
+      $('[data-hub-resume]', resumeSlot)?.addEventListener("click", resumeSavedTrack);
+    }
+    $("#hubMusicView")?.classList.toggle("has-resume", Boolean(resume));
+    section.innerHTML = `<header><div><small>DÉCOUVERTE</small><h2 id="hubMusicDiscoveryTitle">${modeLabel}</h2></div><div role="group" aria-label="Filtrer les recommandations">${[["recommended", "Pour toi"], ["recent", "Récents"], ["favorites", "Favoris"]].map(([id, label]) => `<button type="button" data-hub-discovery-mode="${id}" class="${mode === id ? "is-active" : ""}" aria-pressed="${mode === id}">${label}</button>`).join("")}</div></header><div class="hub-discovery-list">${list.length ? list.map((track) => `<article><button class="hub-discovery-play" type="button" data-hub-discovery-play="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}"><img loading="lazy" decoding="async" src="${escapeHtml(track.artwork || fallbackArtwork)}" alt="" /><span><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account || "Immigré Production")}</small></span><i aria-hidden="true">▶</i></button>${favoriteButtonMarkup(track, true)}</article>`).join("") : `<p>${mode === "favorites" ? "Ajoute des titres avec le cœur pour les retrouver ici." : "Tes prochaines écoutes apparaîtront ici."}</p>`}</div>`;
     $$('[data-hub-discovery-mode]', section).forEach((button) => button.addEventListener("click", () => { state.discoveryMode = button.dataset.hubDiscoveryMode; renderMusicDiscovery(); }));
     $$('[data-hub-discovery-play]', section).forEach((button) => button.addEventListener("click", () => { const track = state.tracks.find((item) => String(item.id) === button.dataset.hubDiscoveryPlay); if (track) playTrack(track, discoveryTracks(mode), discoveryTracks(mode).findIndex((item) => item.id === track.id), { open: true }); }));
     $$('[data-hub-favorite]', section).forEach((button) => button.addEventListener("click", () => toggleFavoriteTrack(button.dataset.hubFavorite)));
-    $('[data-hub-resume]', section)?.addEventListener("click", resumeSavedTrack);
   }
 
   function renderMusic() {
@@ -869,6 +875,23 @@
     }));
     $$('[data-hub-favorite]', $("#hubTrackGrid")).forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); toggleFavoriteTrack(button.dataset.hubFavorite); }));
     renderMusicDiscovery();
+    markCurrentTrack();
+  }
+
+  // The title being played stands out in the catalogue, in the colour of its artwork.
+  function markCurrentTrack() {
+    const currentId = String(state.currentTrack?.id || "");
+    if (currentId) {
+      const resumeSlot = $("#hubMusicResume");
+      if (resumeSlot) resumeSlot.hidden = true;
+      $("#hubMusicView")?.classList.remove("has-resume");
+    }
+    $$('#hubTrackGrid .hub-track-card').forEach((card) => {
+      const current = Boolean(currentId) && card.querySelector("[data-hub-play]")?.dataset.hubPlay === currentId;
+      card.classList.toggle("is-current", current);
+      if (current) card.style.setProperty("--hub-track-accent", trackAccent(state.currentTrack));
+      else card.style.removeProperty("--hub-track-accent");
+    });
   }
 
   function renderMusicSkeleton() {
@@ -884,6 +907,7 @@
   function renderCommunityPlaylists() {
     const grid = $("#hubCommunityPlaylistGrid");
     if (!grid) return;
+    $("#hubCommunityPlaylists")?.classList.toggle("is-empty", !state.communityPlaylists.length);
     if (!state.communityPlaylists.length) {
       grid.innerHTML = `<p class="hub-community-empty">Aucune playlist publique pour le moment.</p>`;
       renderCommunityPlaylistDetail();
@@ -1471,6 +1495,7 @@
 
   function updatePlayerUi() {
     window.dispatchEvent(new CustomEvent("immigre:playerchange"));
+    markCurrentTrack();
     const track = state.currentTrack;
     if (!track) return;
     const artwork = track.artwork || fallbackArtwork;
@@ -2705,6 +2730,12 @@
   }
 
   window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity({ force: true }), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
+  // Sticky bars sit just under the app header, whatever its height (safe area, standalone…).
+  const appHeader = document.querySelector(".app-header");
+  const syncHeaderHeight = () => { if (appHeader?.offsetHeight) document.documentElement.style.setProperty("--app-header-height", `${appHeader.offsetHeight}px`); };
+  syncHeaderHeight();
+  if (appHeader && typeof ResizeObserver === "function") new ResizeObserver(syncHeaderHeight).observe(appHeader);
+
   window.ImmigreExperienceBridge = {
     catalog: () => state.tracks,
     accent: (track) => trackAccent(track),
