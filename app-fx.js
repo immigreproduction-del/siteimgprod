@@ -238,9 +238,8 @@
       const from = list.findIndex((button) => button.classList.contains("is-active"));
       const to = list.indexOf(target);
       if (from < 0 || to < 0 || from === to) return;
+      // Le sens reste posé : le retirer changeait l'animation de l'écran et la rejouait une deuxième fois.
       document.body.dataset.navDirection = to > from ? "forward" : "back";
-      clearTimeout(setupLiquidNav.directionTimer);
-      setupLiquidNav.directionTimer = setTimeout(() => delete document.body.dataset.navDirection, 450);
     }, { capture: true });
   }
 

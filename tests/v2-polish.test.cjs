@@ -22,7 +22,8 @@ const appHome = read("social-app/index.html");
 assert.ok(appHome.indexOf('id="appActiveEvents"') < appHome.indexOf('id="hubV2ProgramV2"'), "La bannière événement doit précéder le programme dans l’app.");
 
 const app = read("social-app.js");
-assert.match(app, /document\.startViewTransition\(update\)/);
+assert.doesNotMatch(app, /document\.startViewTransition\(/, "Un changement d’onglet ne doit plus capturer toute la page.");
+assert.match(app, /document\.body\.dataset\.navDirection = direction/);
 assert.match(app, /prefers-reduced-motion: reduce/);
 assert.match(app, /app-feed-skeleton/);
 

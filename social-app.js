@@ -2803,20 +2803,13 @@
     const order = ["home", "music", "feed", "live", "games", "profile", "passport", "settings"];
     const previousIndex = order.indexOf(previousView);
     const nextIndex = order.indexOf(nextView);
-    document.documentElement.dataset.appTransition = state.navDirection || (previousIndex >= 0 && nextIndex >= 0 && nextIndex < previousIndex ? "back" : "forward");
+    const direction = state.navDirection || (previousIndex >= 0 && nextIndex >= 0 && nextIndex < previousIndex ? "back" : "forward");
     state.navDirection = "";
-    if (state.reducedMotion || window.ImmigreRuntime?.enabled?.("polishV2") === false || typeof document.startViewTransition !== "function") {
-      update();
-      return;
-    }
-    document.documentElement.classList.add("app-view-transitioning");
-    try {
-      const transition = document.startViewTransition(update);
-      transition.finished.finally(() => document.documentElement.classList.remove("app-view-transitioning"));
-    } catch {
-      document.documentElement.classList.remove("app-view-transitioning");
-      update();
-    }
+    // Une seule animation : l'écran entrant glisse dans le sens de la navigation. Pas de capture de toute la page
+    // (startViewTransition), qui donnait sur iOS l'impression d'une page web qui se recharge.
+    document.documentElement.dataset.appTransition = direction;
+    if (document.body.dataset.navDirection !== direction) document.body.dataset.navDirection = direction;
+    update();
   }
 
   function setView(view, { preserveProfile = false, loadProfile: shouldLoadProfile = true } = {}) {
@@ -2861,7 +2854,7 @@
       window.dispatchEvent(new CustomEvent("immigre:viewchange", { detail: { view } }));
       if (requestedMusicSpace) window.ImmigreHub?.setMusicSpace?.(requestedMusicSpace);
       if (requestedMusicTab) window.ImmigreHub?.setMusicCatalogTab?.(requestedMusicTab);
-      requestAnimationFrame(() => scrollAppTo(state.viewScroll[view] || 0));
+      scrollAppTo(state.viewScroll[view] || 0);
     }, previousView, view);
   }
 

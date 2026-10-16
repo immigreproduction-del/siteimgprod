@@ -117,3 +117,9 @@ button, a, summary, label, [role="button"], [data-app-view], .app-tabbar * { tou
 @media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
 .app-main, .hub-player-screen, .v3w-cards { overscroll-behavior: contain; }
 img { -webkit-user-drag: none; }
+
+/* Changement d'onglet : un seul mouvement, l'écran glisse et c'est tout (plus de cartes qui réapparaissent une à une). */
+body.app-v2-identity .app-view.is-active { animation: app-fx-view-forward 240ms cubic-bezier(.2, .8, .25, 1) both; }
+body.app-v2-identity[data-nav-direction="back"] .app-view.is-active { animation-name: app-fx-view-back; }
+body.app-v2-identity .app-view.is-active :is(.hub-preview-program, .hub-preview-games, .hub-track-card, .hub-community-playlist-card, .app-post):nth-child(-n+5) { animation: none; }
+@media (prefers-reduced-motion: reduce) { body.app-v2-identity .app-view.is-active { animation: none; } }
