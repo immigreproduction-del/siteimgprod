@@ -1644,7 +1644,9 @@
     recordRecentTrack(track);
     setProgress(0, 0);
     updatePlayerUi();
-    if (options.open !== false) openPlayer();
+    // Choosing a track keeps the member where they are: the mini player shows it, the full player
+    // only opens when they tap the mini player (or when a caller explicitly forces it).
+    if (options.open === "force") openPlayer();
     if (state.androidNative && track.streamUrl) {
       startAndroidPlayback(track, state.contextList, state.contextIndex).catch((error) => {
         console.warn("Lecture Android impossible, retour au lecteur web", error);

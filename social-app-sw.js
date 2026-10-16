@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v185";
+const CACHE_NAME = "immigre-social-shell-v186";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -170,7 +170,27 @@ async function cacheFirstImage(request, event) {
   }
 }
 
+// Opening the app always asks the network first, so one launch is enough to get a new version.
+// The cached page is only used offline or when the network is too slow to answer in time.
+async function freshNavigation(request, url) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    let response = await networkFetch(request, { cache: "no-store" }, 4_000);
+    if (response.redirected) response = await networkFetch(response.url, { cache: "no-store" }, 4_000);
+    if (response.ok && !response.redirected) {
+      await cache.put(url.pathname, response.clone());
+      return response;
+    }
+    return (await cache.match(url.pathname)) || response;
+  } catch {
+    return (await cache.match(url.pathname))
+      || (await cache.match("/social-app/"))
+      || Response.error();
+  }
+}
+
 async function cachedShell(request, event, url) {
+  if (request.mode === "navigate") return freshNavigation(request, url);
   const cache = await caches.open(CACHE_NAME);
   const cacheKey = url.searchParams.has("v") ? `${url.pathname}${url.search}` : url.pathname;
   const cached = await cache.match(cacheKey);

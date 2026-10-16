@@ -41,18 +41,27 @@
       if (!frame) frame = requestAnimationFrame(render);
     };
 
-    card.addEventListener("pointermove", (event) => {
+    const fromPoint = (clientX, clientY) => {
       const rect = card.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      tilt(((event.clientX - rect.left) / rect.width) * 2 - 1, ((event.clientY - rect.top) / rect.height) * 2 - 1);
-    }, { passive: true });
-    ["pointerleave", "pointercancel"].forEach((type) => card.addEventListener(type, () => tilt(0, 0), { passive: true }));
+      tilt(((clientX - rect.left) / rect.width) * 2 - 1, ((clientY - rect.top) / rect.height) * 2 - 1);
+    };
+    const release = () => { card.style.setProperty("--holo-active", "0"); tilt(0, 0); };
+    // Touch events keep flowing while the page scrolls, so the card follows the finger on phones.
+    card.addEventListener("touchstart", (event) => { card.style.setProperty("--holo-active", "1"); const touch = event.touches[0]; if (touch) fromPoint(touch.clientX, touch.clientY); }, { passive: true });
+    card.addEventListener("touchmove", (event) => { const touch = event.touches[0]; if (touch) fromPoint(touch.clientX, touch.clientY); }, { passive: true });
+    card.addEventListener("touchend", release, { passive: true });
+    card.addEventListener("touchcancel", release, { passive: true });
+    card.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") { card.style.setProperty("--holo-active", "1"); fromPoint(event.clientX, event.clientY); } }, { passive: true });
+    card.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") release(); }, { passive: true });
 
-    // iOS asks for a motion permission prompt: the finger and the idle sheen are enough there.
-    const gyroscope = typeof window.DeviceOrientationEvent !== "undefined" && typeof window.DeviceOrientationEvent.requestPermission !== "function";
+    // Phone motion: Android sends it directly; iOS asks once, on the first touch of the card.
+    const orientation = window.DeviceOrientationEvent;
+    const needsPermission = typeof orientation?.requestPermission === "function";
+    let gyroscope = Boolean(orientation) && !needsPermission;
     const onOrientation = (event) => {
       if (event.gamma == null || event.beta == null) return;
-      tilt(event.gamma / 22, (event.beta - 40) / 22);
+      tilt(event.gamma / 18, (event.beta - 45) / 18);
     };
     const setVisible = (next) => {
       if (next === visible) return;
@@ -61,6 +70,17 @@
       if (visible) window.addEventListener("deviceorientation", onOrientation, { passive: true });
       else window.removeEventListener("deviceorientation", onOrientation);
     };
+    if (needsPermission) {
+      card.addEventListener("touchend", () => {
+        if (gyroscope || card.dataset.motionAsked === "1") return;
+        card.dataset.motionAsked = "1";
+        orientation.requestPermission().then((state) => {
+          if (state !== "granted") return;
+          gyroscope = true;
+          if (visible) window.addEventListener("deviceorientation", onOrientation, { passive: true });
+        }).catch(() => {});
+      }, { passive: true });
+    }
     if (typeof IntersectionObserver === "function") {
       new IntersectionObserver((entries) => setVisible(entries.some((entry) => entry.isIntersecting))).observe(card);
     }
@@ -70,10 +90,12 @@
   // Reactions: KEUR pops with hearts, OUIN OUIN wobbles with tears. Drawn in a fixed layer so the
   // button can be re-rendered by the feed without cutting the animation.
   function reactionBurst(button) {
-    if (!button || reducedMotion()) return;
+    if (!button) return;
     if (!/^toggle-(?:post|comment)-reaction$/.test(button.dataset.action || "")) return;
     if (button.classList.contains("is-active")) return;
     const kind = button.dataset.reaction === "keur" ? "keur" : "ouin";
+    haptic(kind === "keur" ? "light" : "medium");
+    if (reducedMotion()) return;
     const rect = button.getBoundingClientRect();
     if (!rect.width) return;
     const layer = document.createElement("div");
@@ -104,7 +126,6 @@
     }
     document.body.append(layer);
     setTimeout(() => layer.remove(), 950);
-    haptic(kind === "keur" ? "light" : "medium");
   }
 
   // Kafpoints: golden K coins fly from where the member last tapped to the balance badge.
@@ -305,15 +326,15 @@
   // Player: optional vinyl mode (the cover becomes a spinning record), remembered on this device.
   function setupVinylMode() {
     const screen = document.getElementById("hubPlayerScreen");
-    const stage = screen?.querySelector(".hub-player-art-stage");
-    if (!screen || !stage || stage.querySelector(".hub-vinyl-toggle")) return;
+    const extras = playerExtrasRow();
+    if (!screen || !extras || extras.querySelector(".hub-vinyl-toggle")) return;
     const key = "immigre-player-vinyl";
     let enabled = false;
     try { enabled = localStorage.getItem(key) === "1"; } catch {}
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "hub-vinyl-toggle";
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8"/></svg>';
+    button.className = "hub-player-chip hub-vinyl-toggle";
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8"/></svg><span>Vinyle</span>';
     const apply = () => {
       screen.classList.toggle("is-vinyl", enabled);
       button.setAttribute("aria-pressed", String(enabled));
@@ -326,9 +347,24 @@
       try { localStorage.setItem(key, enabled ? "1" : "0"); } catch {}
       apply();
     });
-    stage.append(button);
+    extras.append(button);
     apply();
   }
+
+  // A quiet row of player extras under the title (vinyl, Kafmoments), never on top of the artwork.
+  function playerExtrasRow() {
+    const screen = document.getElementById("hubPlayerScreen");
+    const copy = screen?.querySelector(".hub-player-copy");
+    if (!copy) return null;
+    let row = screen.querySelector(".hub-player-extras");
+    if (!row) {
+      row = document.createElement("div");
+      row.className = "hub-player-extras";
+      copy.after(row);
+    }
+    return row;
+  }
+  window.ImmigrePlayerExtras = playerExtrasRow;
 
   // Bottom sheets: drag the handle or the title down to close, with an elastic spring back.
   const SHEETS = [
@@ -389,15 +425,32 @@
 
   // Haptics: the Capacitor Haptics plugin ships in the APK since the native app exists, so the web
   // layer can use it directly; browsers fall back to a short vibration when allowed.
+  function hapticsPlugin() {
+    const capacitor = window.Capacitor;
+    if (!capacitor?.isNativePlatform?.()) return null;
+    if (!hapticsPlugin.cached) hapticsPlugin.cached = capacitor.Plugins?.Haptics || capacitor.registerPlugin?.("Haptics") || null;
+    return hapticsPlugin.cached;
+  }
+
+  // Vibrations are feedback, not motion: they work even when animations are reduced.
   function haptic(kind = "light") {
-    if (reducedMotion()) return;
-    const plugin = window.Capacitor?.Plugins?.Haptics;
+    const plugin = hapticsPlugin();
+    const durations = { light: 22, medium: 34, success: 55 };
     try {
-      if (window.Capacitor?.isNativePlatform?.() && plugin) {
-        if (kind === "success" && plugin.notification) { plugin.notification({ type: "SUCCESS" }).catch?.(() => {}); return; }
-        if (plugin.impact) { plugin.impact({ style: kind === "medium" ? "MEDIUM" : "LIGHT" }).catch?.(() => {}); return; }
+      if (plugin && window.Capacitor?.getPlatform?.() === "android" && plugin.vibrate) {
+        // Android: a real, short vibration (the "impact" presets are too faint on many phones).
+        Promise.resolve(plugin.vibrate({ duration: durations[kind] || 22 })).catch(() => {});
+        return;
       }
-      navigator.vibrate?.(kind === "success" ? [12, 60, 18] : kind === "medium" ? 18 : 10);
+      if (plugin) {
+        // iOS: the Taptic Engine.
+        const call = kind === "success" && plugin.notification
+          ? plugin.notification({ type: "SUCCESS" })
+          : plugin.impact?.({ style: kind === "medium" ? "MEDIUM" : "LIGHT" });
+        Promise.resolve(call).catch(() => {});
+        return;
+      }
+      navigator.vibrate?.(kind === "success" ? [18, 70, 28] : durations[kind] || 22);
     } catch {}
   }
 

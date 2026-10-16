@@ -30,10 +30,10 @@
   stage.append(layer);
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "kafmoment-open";
+  button.className = "hub-player-chip kafmoment-open";
   button.setAttribute("aria-expanded", "false");
   button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2 5.1 5.5.4-4.2 3.6 1.3 5.4L12 15.1 7.4 18l1.3-5.4L4.5 9l5.5-.4z"/></svg><span>Kafmoment</span><b hidden></b>';
-  stage.append(button);
+  (window.ImmigrePlayerExtras?.() || stage).prepend(button);
   const composer = document.createElement("div");
   composer.className = "kafmoment-composer";
   composer.hidden = true;
@@ -48,7 +48,7 @@
     </div>
     <label class="kafmoment-toggle"><input type="checkbox" data-km-visible /> <span>Voir les Kafmoments pendant l'écoute</span></label>
     <ul class="kafmoment-list" data-km-list></ul>`;
-  stage.append(composer);
+  (screen.querySelector(".hub-full-player") || stage).append(composer);
   const visibleBox = composer.querySelector("[data-km-visible]");
   visibleBox.checked = visible;
 
