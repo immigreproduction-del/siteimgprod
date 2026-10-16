@@ -113,3 +113,6 @@
 #appProfileView .app-profile-summary .app-profile-identity > * { grid-column: 1; grid-row: auto; justify-self: center; }
 #appProfileView .app-profile-actions { flex-wrap: nowrap; width: auto; }
 #appProfileView .app-profile-actions .app-profile-edit-button:not(.is-icon) { width: auto; }
+
+/* Le sélecteur Social / Hub reste sous l'en-tête quand on fait défiler. */
+#appKommuSwitcher { position: sticky; top: var(--app-header-height, 0px); z-index: 16; background: rgba(15, 16, 19, .92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 10px 22px -14px rgba(0, 0, 0, .9); }
