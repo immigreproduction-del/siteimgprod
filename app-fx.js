@@ -54,35 +54,58 @@
     card.addEventListener("pointermove", (event) => { if (event.pointerType === "mouse") { card.style.setProperty("--holo-active", "1"); fromPoint(event.clientX, event.clientY); } }, { passive: true });
     card.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") release(); }, { passive: true });
 
-    // Phone motion: Android sends it directly; iOS asks once, on the first touch of the card.
+    // Phone motion (gyroscope): the card tilts in 3D when the phone moves. Angles are measured from
+    // the way the phone is held when the passport appears, and that rest position slowly follows
+    // the hand, so the effect works whatever the grip. iOS needs one explicit tap to allow it.
     const orientation = window.DeviceOrientationEvent;
-    const needsPermission = typeof orientation?.requestPermission === "function";
-    let gyroscope = Boolean(orientation) && !needsPermission;
+    const canAsk = typeof orientation?.requestPermission === "function";
+    let rest = null;
+    let received = false;
+    let motionButton = null;
     const onOrientation = (event) => {
       if (event.gamma == null || event.beta == null) return;
-      tilt(event.gamma / 18, (event.beta - 45) / 18);
+      if (!received) { received = true; motionButton?.remove(); motionButton = null; }
+      if (!rest) rest = { beta: event.beta, gamma: event.gamma };
+      rest.beta += (event.beta - rest.beta) * 0.015;
+      rest.gamma += (event.gamma - rest.gamma) * 0.015;
+      card.style.setProperty("--holo-active", "1");
+      tilt((event.gamma - rest.gamma) / 14, (event.beta - rest.beta) / 14);
     };
-    const setVisible = (next) => {
-      if (next === visible) return;
-      visible = next;
-      if (!gyroscope) return;
-      if (visible) window.addEventListener("deviceorientation", onOrientation, { passive: true });
-      else window.removeEventListener("deviceorientation", onOrientation);
-    };
-    if (needsPermission) {
-      card.addEventListener("touchend", () => {
-        if (gyroscope || card.dataset.motionAsked === "1") return;
-        card.dataset.motionAsked = "1";
+    const showMotionButton = () => {
+      if (received || motionButton || !canAsk) return;
+      motionButton = document.createElement("button");
+      motionButton.type = "button";
+      motionButton.className = "passport-motion-button";
+      motionButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3.5 9.5 2 12l1.5 2.5M20.5 9.5 22 12l-1.5 2.5"/></svg><span>Activer l\'effet 3D : bouge ton téléphone</span>';
+      card.after(motionButton);
+      motionButton.addEventListener("click", () => {
         orientation.requestPermission().then((state) => {
-          if (state !== "granted") return;
-          gyroscope = true;
-          if (visible) window.addEventListener("deviceorientation", onOrientation, { passive: true });
-        }).catch(() => {});
-      }, { passive: true });
-    }
+          if (state === "granted") { motionButton?.remove(); motionButton = null; return; }
+          if (motionButton) motionButton.querySelector("span").textContent = "Mouvement refusé : autorise-le dans les réglages de Safari";
+        }).catch(() => { if (motionButton) motionButton.querySelector("span").textContent = "Le mouvement n'est pas disponible ici"; });
+      });
+    };
+    // Always listen while the passport is on screen: phones that send motion freely start at once,
+    // and the permission button only appears when nothing arrives (iPhone).
+    let askTimer = 0;
+    const setVisible = (next) => {
+      if (next === visible || !orientation) return;
+      visible = next;
+      if (visible) {
+        rest = null;
+        window.addEventListener("deviceorientation", onOrientation, { passive: true });
+        clearTimeout(askTimer);
+        askTimer = setTimeout(showMotionButton, 1200);
+      } else {
+        window.removeEventListener("deviceorientation", onOrientation);
+        card.style.setProperty("--holo-active", "0");
+      }
+    };
     if (typeof IntersectionObserver === "function") {
       new IntersectionObserver((entries) => setVisible(entries.some((entry) => entry.isIntersecting))).observe(card);
     }
+    // Also follow the app navigation, so motion starts with the Passport screen itself.
+    window.addEventListener("immigre:viewchange", (event) => setVisible(event.detail?.view === "passport"));
     document.addEventListener("visibilitychange", () => { if (document.hidden) setVisible(false); });
   }
 

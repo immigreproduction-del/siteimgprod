@@ -251,3 +251,7 @@ body:is([data-home-period="morning"], [data-home-period="afternoon"], [data-home
 
 /* Invisible native switch used for iPhone haptics (app-fx.js). Rendered, never visible. */
 .app-fx-haptic { position: fixed; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: .01; pointer-events: none; }
+
+/* iPhone: explicit tap to allow motion for the 3D passport (app-fx.js). */
+.passport-motion-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; margin-top: 10px; border: 1px solid rgba(255, 211, 46, .45); border-radius: 12px; background: rgba(255, 211, 46, .1); color: #ffd32e; font: inherit; font-size: .74rem; font-weight: 800; }
+.passport-motion-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
