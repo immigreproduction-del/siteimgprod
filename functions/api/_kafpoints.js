@@ -1,3 +1,4 @@
+import { linkedAvatarUrl } from "./_avatars.js";
 import { adminMissionControl, adminRuntimeControl } from "./_admin-control.js";
 
 // Workers must not await I/O started by another request: if that request is cancelled, the
@@ -305,7 +306,7 @@ export async function kafmillionLeaderboard(db) {
     userId: row.user_id,
     username: row.username,
     displayName: row.display_name,
-    avatarUrl: row.avatar_url || "",
+    avatarUrl: linkedAvatarUrl(row.avatar_url, row.user_id),
     gamesPlayed: Number(row.games_played || 0),
     averageCorrect: Number(row.average_correct || 0),
     bestCorrect: Number(row.best_correct || 0),
@@ -343,7 +344,7 @@ export async function kafmillionPlayerProfile(db, userId) {
     userId: player.id,
     username: player.username,
     displayName: player.display_name,
-    avatarUrl: player.avatar_url || "",
+    avatarUrl: linkedAvatarUrl(player.avatar_url, player.id),
     createdAt: player.created_at || "",
     gamesPlayed: Number(row.games_played || 0),
     averageCorrect: Number(row.average_correct || 0),
@@ -613,7 +614,7 @@ export async function kafpointsDashboard(db, userId) {
   const frameByUser = new Map((equippedFrames.results || []).map((row) => [row.user_id, SHOP_ITEMS.find((item) => item.type === "frame" && item.id === row.item_id)?.image || ""]));
   const owned = new Map((inventory.results || []).map((row) => [row.item_id, row]));
   const claims = new Set((claimedRows.results || []).map((row) => String(row.reference_key || "")));
-  const mapLeaders = (rows) => rows.map((row, index) => ({ rank: index + 1, userId: row.user_id, username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url || "", kafFrameImage: frameByUser.get(row.user_id) || "", points: Number(row.total || 0), isMe: row.user_id === userId }));
+  const mapLeaders = (rows) => rows.map((row, index) => ({ rank: index + 1, userId: row.user_id, username: row.username, displayName: row.display_name, avatarUrl: linkedAvatarUrl(row.avatar_url, row.user_id), kafFrameImage: frameByUser.get(row.user_id) || "", points: Number(row.total || 0), isMe: row.user_id === userId }));
   const level = levelFor(wallet.lifetime);
   const weeklyComplete = weekly.filter((entry) => entry.complete).length;
   const weeklyBonusClaimed = await db.prepare("SELECT 1 AS claimed FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'weekly-bonus' AND reference_key = ?").bind(userId, weekStart.slice(0, 10)).first();

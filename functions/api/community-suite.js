@@ -1,3 +1,4 @@
+import { linkedAvatarUrl } from "./_avatars.js";
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { sendPushToUser } from "./push.js";
 import { awardKafpoints, SHOP_ITEMS } from "./_kafpoints.js";
@@ -178,7 +179,7 @@ async function calendarPayload(db, user, month) {
       authorId: event.user_id,
       author: event.username,
       displayName: event.display_name || event.username,
-      avatarUrl: event.avatar_url || "",
+      avatarUrl: linkedAvatarUrl(event.avatar_url, event.user_id),
       canDelete: event.user_id === user?.id,
     };
   }).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
@@ -312,7 +313,7 @@ async function ideasPayload(db, user, sort, status) {
   const commentsByIdea = new Map();
   for (const comment of commentRows.results || []) {
     if (!commentsByIdea.has(comment.idea_id)) commentsByIdea.set(comment.idea_id, []);
-    commentsByIdea.get(comment.idea_id).push({ id: comment.id, userId: comment.user_id, username: comment.username, displayName: comment.display_name || comment.username, avatarUrl: comment.avatar_url || "", kafFrameImage: frameByUser.get(comment.user_id) || "", body: comment.body, createdAt: comment.created_at, canDelete: comment.user_id === user?.id });
+    commentsByIdea.get(comment.idea_id).push({ id: comment.id, userId: comment.user_id, username: comment.username, displayName: comment.display_name || comment.username, avatarUrl: linkedAvatarUrl(comment.avatar_url, comment.user_id), kafFrameImage: frameByUser.get(comment.user_id) || "", body: comment.body, createdAt: comment.created_at, canDelete: comment.user_id === user?.id });
   }
   return {
     ideas: (rows.results || []).map((idea) => ({
@@ -328,7 +329,7 @@ async function ideasPayload(db, user, sort, status) {
       authorId: idea.user_id,
       author: idea.username,
       displayName: idea.display_name || idea.username,
-      avatarUrl: idea.avatar_url || "",
+      avatarUrl: linkedAvatarUrl(idea.avatar_url, idea.user_id),
       kafFrameImage: frameByUser.get(idea.user_id) || "",
       createdAt: idea.created_at,
       canDelete: idea.user_id === user?.id,
@@ -357,7 +358,7 @@ async function scoresPayload(db, user) {
       userId: score.user_id,
       username: score.username,
       displayName: score.display_name || score.username,
-      avatarUrl: score.avatar_url || "",
+      avatarUrl: linkedAvatarUrl(score.avatar_url, score.user_id),
       kafFrameImage: frameByUser.get(score.user_id) || "",
       bestScore: Number(score.best_score || 0),
       bestTimeMs: Number(score.best_time_ms || 0),

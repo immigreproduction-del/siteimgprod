@@ -2,6 +2,7 @@ import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, se
 import { adminMemberState, adminRequestIdentity, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { awardKafpoints, dailyMissionsForUser, kafDay, kafDayStart, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
 import { getTrackCatalog } from "./tracks.js";
+import { avatarFingerprintVersion, inlineAvatarVersion, linkedAvatarUrl } from "./_avatars.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -34,20 +35,6 @@ function json(data, status = 200, headers = {}) {
 // and comment, so each avatar downloads once and then stays in the HTTP cache.
 const INLINE_AVATAR_PATTERN = /^data:(image\/(?:png|jpe?g|webp|gif|avif));base64,([A-Za-z0-9+/=\s]+)$/i;
 
-// The version only needs the length, the start and the end of the data URL, so SQL can compute
-// the same fingerprint without sending the whole image (see avatarSqlColumns).
-function avatarFingerprintVersion(fingerprint) {
-  const text = String(fingerprint || "");
-  let hash = 2166136261 >>> 0;
-  for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
-  return (hash >>> 0).toString(36);
-}
-
-function inlineAvatarVersion(value) {
-  const text = String(value || "");
-  return avatarFingerprintVersion(`${text.length}:${text.slice(0, 40)}:${text.slice(-96)}`);
-}
-
 function avatarSqlColumns(alias) {
   const column = `${alias}.avatar_url`;
   return `CASE WHEN ${column} LIKE 'data:image/%' THEN '' ELSE COALESCE(${column}, '') END AS avatar_plain,
@@ -59,11 +46,6 @@ function avatarFromColumns(row, userId) {
   return String(row.avatar_plain || "");
 }
 
-function linkedAvatarUrl(value, userId) {
-  const avatar = String(value || "");
-  if (!userId || !/^data:image\//i.test(avatar)) return avatar;
-  return `/api/community?view=avatar&user=${encodeURIComponent(userId)}&v=${inlineAvatarVersion(avatar)}`;
-}
 
 function linkFeedAvatars(posts) {
   const linkComments = (comments) => (comments || []).forEach((comment) => { comment.avatarUrl = linkedAvatarUrl(comment.avatarUrl, comment.userId); });
@@ -848,7 +830,7 @@ async function playlistRows(db, ownerId = null, viewerId = null) {
     owner: row.username,
     ownerDisplayName: row.display_name || row.username,
     ownerBio: row.bio || "",
-    ownerAvatarUrl: row.avatar_url || "",
+    ownerAvatarUrl: linkedAvatarUrl(row.avatar_url, row.owner_id),
     ownerFrame: frameFor(frameByUser, row.owner_id).kafFrame,
     ownerFrameImage: frameFor(frameByUser, row.owner_id).kafFrameImage,
     trackIds: trackMap.get(row.id) || [],
@@ -1523,7 +1505,8 @@ export async function onRequestGet({ request, env }) {
     const frameByUser = await equippedFrameMap(env.IMMIGRE_DB, [
       ...posts, ...comments, ...playlists, ...listens, ...blindtests, ...kafmillionRuns, ...onlineMembers, ...popularPosts,
     ].map((entry) => entry.user_id));
-    const decorate = (rows, type) => rows.map((entry) => ({ ...entry, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: linkedAvatarUrl(entry.avatar_url, entry.user_id), ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
+    // The raw inline avatar never leaves the server: avatarUrl links to it (see linkedAvatarUrl).
+    const decorate = (rows, type) => rows.map(({ avatar_url: avatar, ...entry }) => ({ ...entry, avatar_url: undefined, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: linkedAvatarUrl(avatar, entry.user_id), ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
     return json({
       serverTime,
       kommuCenterEnabled,

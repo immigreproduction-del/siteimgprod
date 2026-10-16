@@ -410,6 +410,68 @@
       return true;
     });
   }
+  // Consecutive activities of the same member and kind (same day, within 3 h) become one row.
+  function groupActivity(entries) {
+    const groups = [];
+    for (const entry of entries) {
+      const last = groups[groups.length - 1];
+      const oldest = last?.items[last.items.length - 1];
+      const close = oldest && Math.abs(new Date(oldest.createdAt) - new Date(entry.createdAt)) < 3 * 3600_000;
+      const sameMember = last && String(last.items[0].userId) === String(entry.userId);
+      // Games played together (several members, close in time) also become one row.
+      const sharedGame = last && ["kafmillion", "blindtest"].includes(entry.type) && oldest && Math.abs(new Date(oldest.createdAt) - new Date(entry.createdAt)) < 45 * 60_000;
+      if (last && last.items[0].type === entry.type && close && (sameMember || sharedGame)
+        && activityDayLabel(last.items[0].createdAt) === activityDayLabel(entry.createdAt) && ["listen", "kafmillion", "blindtest", "comment"].includes(entry.type)) {
+        last.items.push(entry);
+      } else {
+        groups.push({ items: [entry] });
+      }
+    }
+    return groups;
+  }
+  function groupMembers(group) {
+    return [...new Set(group.items.map((item) => item.displayName || item.username || "La kommu"))];
+  }
+  function groupLabel(group) {
+    const [entry] = group.items, count = group.items.length;
+    if (count < 2) return activityLabel(entry);
+    const members = groupMembers(group);
+    if (members.length > 1) {
+      const who = members.length === 2 ? `avec ${members[1]}` : `avec ${members.length - 1} membres`;
+      if (entry.type === "kafmillion") return `${count} parties de QVGDK ${who}`;
+      if (entry.type === "blindtest") return `${count} blindtests ${who}`;
+    }
+    if (entry.type === "listen") return `a écouté ${count} titres`;
+    if (entry.type === "kafmillion") return `a joué ${count} parties de QVGDK`;
+    if (entry.type === "blindtest") return `a joué ${count} blindtests`;
+    if (entry.type === "comment") return `a répondu ${count} fois`;
+    return activityLabel(entry);
+  }
+  function groupDetail(group) {
+    if (group.items.length < 2) return "";
+    const [entry] = group.items;
+    if (entry.type === "listen") {
+      const titles = [...new Set(group.items.map((item) => item.trackTitle || item.track_title).filter(Boolean))];
+      return titles.length ? `${titles.slice(0, 2).join(" · ")}${titles.length > 2 ? ` · +${titles.length - 2}` : ""}` : "";
+    }
+    if (entry.type === "kafmillion") {
+      const top = group.items.reduce((winner, item) => Number(item.correct_answers || 0) > Number(winner.correct_answers || 0) ? item : winner, group.items[0]);
+      const best = Number(top.correct_answers || 0);
+      const by = groupMembers(group).length > 1 ? ` (${top.displayName || top.username})` : "";
+      return `Meilleure partie : ${best} bonne${best > 1 ? "s" : ""} réponse${best > 1 ? "s" : ""}${by}`;
+    }
+    return "";
+  }
+  function activityDayLabel(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "Plus tôt";
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const day = new Date(date); day.setHours(0, 0, 0, 0);
+    const diff = Math.round((today - day) / 86_400_000);
+    if (diff <= 0) return "Aujourd'hui";
+    if (diff === 1) return "Hier";
+    return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(date);
+  }
   function liveAvatarMarkup(item) {
     const base = item.avatarUrl
       ? `<img src="${escapeHtml(item.avatarUrl)}" alt="" />`
@@ -450,7 +512,7 @@
 
     const daily = state.dailyKafTrack;
     const dailySection = $("#hubKommuDaily");
-    if (dailySection) dailySection.hidden = !state.kommuCenterEnabled || !daily || !state.dailyKafmusicStatusKnown || state.dailyKafmusicClaimed;
+    if (dailySection) dailySection.hidden = true;
     if (daily) {
       const artwork = $("#hubKommuDailyArtwork"), title = $("#hubKommuDailyTitle"), status = $("#hubKommuDailyStatus");
       if (artwork) artwork.src = daily.artwork || fallbackArtwork;
@@ -462,7 +524,8 @@
     if (popular) popular.innerHTML = state.popularPosts.length ? state.popularPosts.map((post, index) => {
       const interactions = Number(post.likeCount || 0) + Number(post.commentCount || 0) + Number(post.reactionCount || 0);
       const body = String(post.body || "Un tweet fait parler la kommu.").replace(/\s+/g, " ").trim();
-      return `<button type="button" class="hub-kommu-popular-row" data-hub-open-post="${escapeHtml(post.id)}" style="--hub-entry-delay:${index * 45}ms"><span class="hub-kommu-rank">0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${escapeHtml(body)}</strong></span><b>${interactions}<small> interaction${interactions > 1 ? "s" : ""}</small></b><em aria-hidden="true">›</em></button>`;
+      const bodyMarkup = window.ImmigreEmotes?.format ? window.ImmigreEmotes.format(body) : escapeHtml(body);
+      return `<button type="button" class="hub-kommu-popular-row" data-hub-open-post="${escapeHtml(post.id)}" style="--hub-entry-delay:${index * 45}ms"><span class="hub-kommu-rank">0${index + 1}</span><span><small>@${escapeHtml(post.username || "kommu")}</small><strong>${bodyMarkup}</strong></span><b>${interactions}<small> interaction${interactions > 1 ? "s" : ""}</small></b><em aria-hidden="true">›</em></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>La place est libre</strong><small>Les discussions les plus actives apparaîtront ici.</small></div>`;
 
     const list = $("#hubLiveActivityList"), members = $("#hubLiveMembers"); if (!list || !members) return;
@@ -470,11 +533,18 @@
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
     members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member, index) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}" style="--hub-entry-delay:${Math.min(index, 8) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
     const filteredActivity = cleanedActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : state.activityFilter === "music" ? ["listen", "playlist"].includes(entry.type) : ["blindtest", "kafmillion"].includes(entry.type)));
-    list.innerHTML = filteredActivity.length ? filteredActivity.slice(0, 14).map((entry, index) => {
+    const groups = groupActivity(filteredActivity).slice(0, 12);
+    let previousDay = "";
+    list.innerHTML = groups.length ? groups.map((group, index) => {
+      const entry = group.items[0];
       const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
       const destination = postId ? `data-hub-open-post="${escapeHtml(postId)}"` : `data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : entry.type === "kafmillion" ? "kafmillion" : "feed"}"`;
       const meta = activityMeta(entry);
-      return `<button type="button" class="hub-live-entry is-${meta.className}" ${destination} style="--hub-entry-delay:${Math.min(index, 10) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}<i class="hub-activity-kind" aria-hidden="true">${meta.glyph}</i></span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(activityLabel(entry))}</small></span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time><em aria-hidden="true">›</em></button>`;
+      const day = activityDayLabel(entry.createdAt);
+      const separator = day !== previousDay ? `<p class="hub-live-day">${escapeHtml(day)}</p>` : "";
+      previousDay = day;
+      const detail = groupDetail(group);
+      return `${separator}<button type="button" class="hub-live-entry is-${meta.className}${group.items.length > 1 ? " is-grouped" : ""}" ${destination} style="--hub-entry-delay:${Math.min(index, 10) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}<i class="hub-activity-kind" aria-hidden="true">${meta.glyph}</i></span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(groupLabel(group))}</small>${detail ? `<em class="hub-live-detail">${escapeHtml(detail)}</em>` : ""}</span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>Rien dans ce filtre pour le moment</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
     const liveView = $("#hubLiveView");
     if (liveView) {
@@ -2600,6 +2670,7 @@
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubLiveActivityRefresh")?.addEventListener("click", () => loadRecentActivity({ force: true }));
     $("#hubLiveView")?.addEventListener("click", (event) => { if (event.target.closest("[data-hub-retry-activity]")) void loadRecentActivity({ force: true }); });
+    window.addEventListener("immigre:emotes-ready", () => { if (state.activityFetchedAt) renderRecentActivity(); });
     $$('[data-hub-activity-filter]').forEach((button) => button.addEventListener("click", () => { state.activityFilter = button.dataset.hubActivityFilter || "all"; $$('[data-hub-activity-filter]').forEach((item) => item.classList.toggle("is-active", item === button)); renderRecentActivity(); }));
     window.addEventListener("immigre:activity-refresh", () => { const active = state.activityRequest; if (active) active.finally(() => loadRecentActivity({ force: true })); else loadRecentActivity({ force: true }); });
     $("#hubMiniOpen").addEventListener("click", openPlayer); $("#hubMiniToggle").addEventListener("click", togglePlayback); $("#hubMiniNext").addEventListener("click", () => playNext()); $("#hubMiniClose").addEventListener("click", () => { state.miniDismissed = true; state.miniShortcutDismissed = false; localStorage.removeItem("immigre-mini-shortcut-dismissed"); syncMiniPlayerVisibility(); }); $("#hubSocialMusicButton").addEventListener("click", openPlayer); $("#hubSocialMusicClose").addEventListener("click", (event) => { event.stopPropagation(); pausePlayback(); state.miniShortcutDismissed = true; localStorage.setItem("immigre-mini-shortcut-dismissed", "1"); syncMiniPlayerVisibility(); });

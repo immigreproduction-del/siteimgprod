@@ -1,3 +1,4 @@
+import { linkedAvatarUrl } from "./_avatars.js";
 import { adminRequestIdentity, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, grantKafmillionPersonalBonus, kafDay, kafDayStart } from "./_kafpoints.js";
 import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, parseAdminDetails } from "./_admin-control.js";
@@ -280,7 +281,7 @@ async function memberRows(db, search = "") {
     id: row.id,
     username: row.username,
     displayName: row.display_name,
-    avatarUrl: row.avatar_url || "",
+    avatarUrl: linkedAvatarUrl(row.avatar_url, row.id),
     createdAt: row.created_at || "",
     lastSeenAt: activityByUser.get(row.id) || "",
     earned: earnedByUser.get(row.id) || 0,

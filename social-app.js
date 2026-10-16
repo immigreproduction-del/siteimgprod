@@ -376,6 +376,9 @@
       state.emotes = catalogs.flat();
       state.emoteMap = new Map(state.emotes.map((emote) => [emote.code, emote]));
       state.emotesLoaded = true;
+      // Other screens (Hub) render emotes with the same catalogue.
+      window.ImmigreEmotes = { format: (text) => escapeHtml(text).replace(/:([A-Za-z0-9_]{2,64}):/g, (match, code) => { const emote = state.emoteMap.get(code); return emote ? `<img class="app-inline-emote" src="${escapeHtml(emote.src)}" alt=":${escapeHtml(code)}:" loading="lazy" decoding="async" />` : match; }) };
+      window.dispatchEvent(new CustomEvent("immigre:emotes-ready"));
       renderEmotePicker();
       renderEmoteInputPreview($("#appComposeBody"));
       renderFeed();
