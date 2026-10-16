@@ -79,16 +79,24 @@ function linkFeedAvatars(posts) {
   return posts;
 }
 
-async function inlineAvatarResponse(env, url) {
+async function inlineAvatarResponse(env, url, column = "avatar_url") {
   const userId = String(url.searchParams.get("user") || "").trim().slice(0, 100);
-  const fallback = Response.redirect(new URL("/assets/logos/immigre-production-logo.png", url).toString(), 302);
+  const fallback = column === "banner_url"
+    ? new Response(null, { status: 404, headers: { "Cache-Control": "public, max-age=60" } })
+    : Response.redirect(new URL("/assets/logos/immigre-production-logo.png", url).toString(), 302);
   if (!userId) return fallback;
   const cache = globalThis.caches?.default;
   const cacheKey = new Request(url.toString(), { method: "GET" });
   const cached = await cache?.match(cacheKey).catch(() => null);
   if (cached) return cached;
-  const row = await env.IMMIGRE_DB.prepare("SELECT avatar_url FROM community_users WHERE id = ? LIMIT 1").bind(userId).first();
-  const avatar = String(row?.avatar_url || "");
+  let row = null;
+  try {
+    const sql = column === "banner_url" ? "SELECT banner_url AS image FROM community_users WHERE id = ? LIMIT 1" : "SELECT avatar_url AS image FROM community_users WHERE id = ? LIMIT 1";
+    row = await env.IMMIGRE_DB.prepare(sql).bind(userId).first();
+  } catch (error) {
+    if (!/no such column/i.test(String(error?.message || error))) throw error;
+  }
+  const avatar = String(row?.image || "");
   const match = INLINE_AVATAR_PATTERN.exec(avatar);
   if (!match) return /^https:\/\//i.test(avatar) ? Response.redirect(avatar, 302) : fallback;
   let bytes;
@@ -107,6 +115,32 @@ async function inlineAvatarResponse(env, url) {
   });
   if (current) await cache?.put(cacheKey, response.clone()).catch(() => {});
   return response;
+}
+
+// Profile showcase: a banner image and a featured track, added to community_users on first use.
+let profileShowcaseSchemaReady = false;
+const BANNER_MAX_LENGTH = 450000;
+
+async function ensureProfileShowcaseSchema(db) {
+  if (profileShowcaseSchemaReady) return;
+  for (const column of ["banner_url TEXT", "profile_track_id TEXT"]) {
+    try {
+      await db.prepare(`ALTER TABLE community_users ADD COLUMN ${column}`).run();
+    } catch (error) {
+      if (!/duplicate column/i.test(String(error?.message || error))) throw error;
+    }
+  }
+  profileShowcaseSchemaReady = true;
+}
+
+function bannerFingerprintSql() {
+  return "CASE WHEN banner_url LIKE 'data:image/%' THEN length(banner_url) || ':' || substr(banner_url, 1, 40) || ':' || substr(banner_url, -96) ELSE '' END AS banner_fingerprint";
+}
+
+function bannerLink(user) {
+  return user?.banner_fingerprint && user?.id
+    ? `/api/community?view=banner&user=${encodeURIComponent(user.id)}&v=${avatarFingerprintVersion(user.banner_fingerprint)}`
+    : "";
 }
 
 // Kafmoments: reactions pinned to a precise second of a track, shown to every listener.
@@ -656,6 +690,9 @@ function userPayload(user, viewerId = user?.id || "") {
     kafFrame: user.kaf_frame || "",
     kafFrameImage: user.kaf_frame_image || "",
     kafTheme: user.kaf_theme || "",
+    kafShowcase: Array.isArray(user.kaf_showcase) ? user.kaf_showcase : [],
+    bannerUrl: bannerLink(user),
+    profileTrackId: user.profile_track_id || "",
     status: user.community_status_expires_at && user.community_status_expires_at > new Date().toISOString() ? user.community_status || "" : "",
     statusExpiresAt: user.community_status_expires_at || "",
     ...(isOwner ? {
@@ -670,7 +707,7 @@ async function attachKafProfile(db, profile) {
   try {
     const [points, equipped] = await Promise.all([
       db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM community_kafpoints_ledger WHERE user_id = ?").bind(profile.id).first(),
-      db.prepare("SELECT item_id, item_type FROM community_kafpoints_inventory WHERE user_id = ? AND equipped = 1").bind(profile.id).all(),
+      db.prepare("SELECT item_id, item_type, equipped FROM community_kafpoints_inventory WHERE user_id = ?").bind(profile.id).all(),
     ]);
     const total = Number(points?.total || 0);
     const levels = [[100000, 11, "Kaflégende"], [75000, 10, "Kafprestige"], [50000, 9, "Kafmythique"], [32000, 8, "Kafélite"], [20000, 7, "Kafexpert"], [12000, 6, "Kafconfirmé"], [7000, 5, "Kafhabitué"], [3500, 4, "Kafactif"], [1500, 3, "Kafinitié"], [500, 2, "Kafcurieux"], [0, 1, "Nouveau dans la kommu"]];
@@ -678,12 +715,17 @@ async function attachKafProfile(db, profile) {
     const ascending = [...levels].reverse();
     const next = ascending.find(([minimum]) => minimum > total);
     const progress = next ? Math.round(((total - level[0]) / Math.max(1, next[0] - level[0])) * 100) : 100;
-    const items = equipped.results || [];
+    const owned = equipped.results || [];
+    const items = owned.filter((item) => Number(item.equipped) === 1);
+    const showcase = owned.map((item) => {
+      const shopItem = SHOP_ITEMS.find((entry) => entry.id === item.item_id);
+      return shopItem ? { id: shopItem.id, type: shopItem.type, name: shopItem.name, icon: shopItem.icon || "", image: shopItem.image || "", accent: shopItem.accent || "", equipped: Number(item.equipped) === 1 } : null;
+    }).filter(Boolean);
     const title = items.find((item) => item.item_type === "title");
     const titleItem = SHOP_ITEMS.find((item) => item.id === title?.item_id);
     const frame = items.find((item) => item.item_type === "frame");
     const frameItem = SHOP_ITEMS.find((item) => item.id === frame?.item_id);
-    return { ...profile, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: [], kaf_title: title?.item_id || "", kaf_title_image: titleItem?.image || "", kaf_frame: frame?.item_id || "", kaf_frame_image: frameItem?.image || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
+    return { ...profile, kaf_showcase: showcase, kafpoints: { lifetime: total, level: level[1], name: level[2], progress, next: next ? { min: next[0], level: next[1], name: next[2] } : null }, kaf_badges: [], kaf_title: title?.item_id || "", kaf_title_image: titleItem?.image || "", kaf_frame: frame?.item_id || "", kaf_frame_image: frameItem?.image || "", kaf_theme: items.find((item) => item.item_type === "theme")?.item_id || "" };
   } catch (error) {
     if (!/kafpoints|no such table/i.test(String(error?.message || error))) throw error;
     return profile;
@@ -1288,6 +1330,7 @@ export async function onRequestGet({ request, env }) {
 
   const requestUrl = new URL(request.url);
   if (requestUrl.searchParams.get("view") === "avatar") return inlineAvatarResponse(env, requestUrl);
+  if (requestUrl.searchParams.get("view") === "banner") return inlineAvatarResponse(env, requestUrl, "banner_url");
   if (requestUrl.searchParams.get("view") === "track-moments") return trackMomentsResponse(env, requestUrl);
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
@@ -1341,6 +1384,16 @@ export async function onRequestGet({ request, env }) {
     const profileWhere = profileId ? "id = ?" : "LOWER(username) = LOWER(?)";
     let profile;
     try {
+      await ensureProfileShowcaseSchema(env.IMMIGRE_DB);
+      profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, display_name, bio, avatar_url, created_at, last_seen_at, activity_consent, community_status, community_status_expires_at, profile_track_id, ${bannerFingerprintSql()} FROM community_users WHERE ${profileWhere}`)
+        .bind(profileLookup)
+        .first();
+    } catch (error) {
+      // The showcase is optional: without its columns the profile loads exactly as before.
+      console.error("Profile showcase unavailable", String(error?.message || error));
+      profile = undefined;
+    }
+    if (profile === undefined) try {
       profile = await env.IMMIGRE_DB.prepare(`SELECT id, username, display_name, bio, avatar_url, created_at, last_seen_at, activity_consent, community_status, community_status_expires_at FROM community_users WHERE ${profileWhere}`)
         .bind(profileLookup)
         .first();
@@ -2585,10 +2638,29 @@ export async function onRequestPost({ request, env }) {
     if (!isValidCover(avatarUrl)) {
       return json({ error: "L’avatar est invalide ou trop lourd." }, 400);
     }
+    const showcaseUpdates = [];
+    if (Object.prototype.hasOwnProperty.call(body, "bannerUrl")) {
+      const banner = String(body.bannerUrl || "").trim();
+      if (!banner.startsWith("/api/community?view=banner")) {
+        if (banner && !(/^data:image\/(?:jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(banner) && banner.length <= BANNER_MAX_LENGTH)) {
+          return json({ error: "La bannière est invalide ou trop lourde." }, 400);
+        }
+        showcaseUpdates.push(["banner_url", banner]);
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "profileTrackId")) {
+      showcaseUpdates.push(["profile_track_id", normalizeTrackId(body.profileTrackId)]);
+    }
     try {
       await db.prepare("UPDATE community_users SET display_name = ?, bio = ?, avatar_url = ? WHERE id = ?")
         .bind(displayName, bio, avatarUrl, user.id)
         .run();
+      if (showcaseUpdates.length) {
+        await ensureProfileShowcaseSchema(db);
+        await db.prepare(`UPDATE community_users SET ${showcaseUpdates.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ?`)
+          .bind(...showcaseUpdates.map(([, value]) => value), user.id)
+          .run();
+      }
     } catch (error) {
       if (/display_name|no such column/i.test(String(error?.message || error))) {
         return json({ error: "Les profils D1 ne sont pas encore activés. Exécute community-social-upgrade.sql." }, 503);

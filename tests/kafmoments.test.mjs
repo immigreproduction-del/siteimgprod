@@ -52,4 +52,14 @@ assert.equal(avatarResponse.headers.get("Content-Type"), "image/png");
 sqlite.prepare("UPDATE community_users SET avatar_url = ? WHERE id = ?").run("data:image/png;base64,@@@", "alice");
 assert.equal((await get("view=avatar&user=alice&v=x")).status, 302);
 
+// Banners use the same linked, cache-friendly endpoint; a member without banner gets a clean 404.
+sqlite.exec("ALTER TABLE community_users ADD COLUMN banner_url TEXT");
+const banner = `data:image/jpeg;base64,${Buffer.from("banner-bytes".repeat(40)).toString("base64")}`;
+sqlite.prepare("UPDATE community_users SET banner_url = ? WHERE id = ?").run(banner, "bob");
+const bannerResponse = await get("view=banner&user=bob&v=stale");
+assert.equal(bannerResponse.status, 200);
+assert.equal(bannerResponse.headers.get("Content-Type"), "image/jpeg");
+assert.equal(bannerResponse.headers.get("Cache-Control"), "public, max-age=60", "An outdated version is never cached for a year");
+assert.equal((await get("view=banner&user=alice")).status, 404);
+
 console.log("Kafmoments: track filtering, ordering, linked avatars and cache headers verified.");

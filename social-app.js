@@ -2502,18 +2502,39 @@
       : state.profileTab === "about"
         ? profileAboutMarkup(profile, activity, memberLabel)
         : profilePostsMarkup(posts);
+    const showcase = Array.isArray(profile.kafShowcase) ? profile.kafShowcase : [];
+    const accent = showcase.find((item) => item.type === "frame" && item.equipped)?.accent || "#ffd32e";
     profileView.innerHTML = `
-      <section class="app-profile-summary ${profile.kafFrame ? `has-${escapeHtml(profile.kafFrame)}` : ""}">
+      <section class="app-profile-summary has-banner ${profile.kafFrame ? `has-${escapeHtml(profile.kafFrame)}` : ""}" style="--profile-accent:${escapeHtml(accent)}">
+        <div class="app-profile-banner${profile.bannerUrl ? " has-image" : ""}" aria-hidden="true">${profile.bannerUrl ? `<img src="${escapeHtml(profile.bannerUrl)}" alt="" decoding="async" />` : ""}</div>
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${profile.kafFrameImage ? `<img class="app-profile-frame-art" src="${escapeHtml(profile.kafFrameImage)}" alt="" loading="eager" decoding="async" />` : ""}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
           <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${kafTitleMarkup(profile)}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
           ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfileSettingsButton"><span aria-hidden="true">⚙</span> Réglages</button></div>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>${posts.length === 1 ? "Post" : "Posts"}</small></span><i></i><span><strong>${playlists.length}</strong><small>${playlists.length === 1 ? "Playlist" : "Playlists"}</small></span></div>
+        ${profileTrackMarkup(profile)}${profileShowcaseMarkup(showcase)}
         ${profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i></div>` : ""}
       </section>
       <nav class="app-profile-tabs" aria-label="Contenu du profil">${tabs.map((tab) => `<button class="${state.profileTab === tab.id ? "is-active" : ""}" type="button" data-profile-tab="${tab.id}" aria-pressed="${state.profileTab === tab.id}">${tab.label}${tab.count === "" ? "" : `<span>${tab.count}</span>`}</button>`).join("")}</nav>
       <section class="app-profile-panel" data-profile-panel="${state.profileTab}">${panel}</section>`;
+  }
+
+  function profileTrack(profile) {
+    const id = String(profile?.profileTrackId || "");
+    if (!id) return null;
+    return window.ImmigreExperienceBridge?.catalog?.()?.find((track) => String(track.id) === id) || null;
+  }
+
+  function profileTrackMarkup(profile) {
+    const track = profileTrack(profile);
+    if (!track) return "";
+    return `<button type="button" class="app-profile-track" data-profile-play-track="${escapeHtml(track.id)}" aria-label="Écouter ${escapeHtml(track.title)}"><img src="${escapeHtml(track.artwork || "/assets/logos/immigre-production-logo.png")}" alt="" loading="lazy" decoding="async" /><span><small>TITRE DU MOMENT</small><strong>${escapeHtml(track.title)}</strong><em>${escapeHtml(track.account || "Immigré Production")}</em></span><b aria-hidden="true">▶</b></button>`;
+  }
+
+  function profileShowcaseMarkup(showcase) {
+    if (!showcase.length) return "";
+    return `<div class="app-profile-showcase" aria-label="Vitrine Kafboutique">${showcase.map((item) => `<span class="${item.equipped ? "is-equipped" : ""}" style="--item-accent:${escapeHtml(item.accent || "#ffd32e")}" title="${escapeHtml(item.name)}${item.equipped ? " · porté" : ""}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async" />` : `<i>${escapeHtml(item.icon || "★")}</i>`}<small>${escapeHtml(item.name)}</small></span>`).join("")}</div>`;
   }
 
   function profilePostsMarkup(posts) {
@@ -2552,8 +2573,60 @@
     $("#appProfileBio").value = state.user.bio || "";
     state.profileAvatarData = state.user.avatarUrl || "";
     $("#appProfileEditPreview").innerHTML = state.profileAvatarData ? `<img src="${escapeHtml(state.profileAvatarData)}" alt="Aperçu de l'avatar" />` : "";
+    const own = state.profilePayload?.ownProfile ? state.profilePayload.profile : null;
+    state.profileBannerData = null;
+    renderProfileBannerPreview(own?.bannerUrl || "");
+    state.profileTrackInitial = String(own?.profileTrackId || "");
+    renderProfileTrackOptions(state.profileTrackInitial);
     setStatus("#appProfileEditStatus", "");
     openSheet(form);
+  }
+
+  function renderProfileBannerPreview(source) {
+    const preview = $("#appProfileBannerPreview");
+    if (!preview) return;
+    preview.innerHTML = source ? `<img src="${escapeHtml(source)}" alt="Aperçu de la bannière" />` : "<span>Aucune bannière : un dégradé à tes couleurs s'affiche.</span>";
+    const remove = $("#appProfileBannerRemove");
+    if (remove) remove.hidden = !source;
+  }
+
+  function renderProfileTrackOptions(selected) {
+    const select = $("#appProfileTrack");
+    if (!select) return;
+    const tracks = [...(window.ImmigreExperienceBridge?.catalog?.() || [])].sort((a, b) => String(a.title).localeCompare(String(b.title), "fr"));
+    select.innerHTML = `<option value="">Aucun titre</option>${tracks.map((track) => `<option value="${escapeHtml(track.id)}"${String(track.id) === selected ? " selected" : ""}>${escapeHtml(track.title)}</option>`).join("")}`;
+    if (selected && !tracks.some((track) => String(track.id) === selected)) select.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(selected)}" selected>Titre actuel</option>`);
+  }
+
+  function readProfileBanner(file) {
+    if (!file || !file.type.startsWith("image/")) return Promise.reject(new Error("Choisis une image valide."));
+    if (file.size > 12 * 1024 * 1024) return Promise.reject(new Error("La bannière doit faire moins de 12 Mo."));
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Impossible de lire cette image."));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error("Cette image ne peut pas être utilisée."));
+        image.onload = () => {
+          // 3:1 banner, centre crop, then lighter JPEG steps until it fits the server limit.
+          const width = 1200, height = 400;
+          const ratio = width / height;
+          const sourceRatio = image.naturalWidth / image.naturalHeight;
+          const cropWidth = sourceRatio > ratio ? image.naturalHeight * ratio : image.naturalWidth;
+          const cropHeight = sourceRatio > ratio ? image.naturalHeight : image.naturalWidth / ratio;
+          const canvas = document.createElement("canvas");
+          canvas.width = width; canvas.height = height;
+          canvas.getContext("2d").drawImage(image, (image.naturalWidth - cropWidth) / 2, (image.naturalHeight - cropHeight) / 2, cropWidth, cropHeight, 0, 0, width, height);
+          for (const quality of [0.82, 0.72, 0.6, 0.5]) {
+            const result = canvas.toDataURL("image/jpeg", quality);
+            if (result.length <= 440000) return resolve(result);
+          }
+          reject(new Error("Cette image reste trop lourde après compression."));
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function closeProfileEditor() {
@@ -2561,6 +2634,7 @@
     $("#appSheetBackdrop").hidden = true;
     document.body.classList.remove("app-sheet-open");
     state.profileAvatarData = "";
+    state.profileBannerData = null;
   }
 
   function readProfileAvatar(file) {
@@ -2596,7 +2670,11 @@
     submit.disabled = true;
     setStatus("#appProfileEditStatus", "Enregistrement...");
     try {
-      const data = await api({ action: "update-profile", displayName: $("#appProfileDisplayName").value.trim(), bio: $("#appProfileBio").value.trim(), avatarUrl: state.profileAvatarData });
+      const update = { action: "update-profile", displayName: $("#appProfileDisplayName").value.trim(), bio: $("#appProfileBio").value.trim(), avatarUrl: state.profileAvatarData };
+      if (state.profileBannerData !== null) update.bannerUrl = state.profileBannerData;
+      const track = $("#appProfileTrack")?.value ?? state.profileTrackInitial;
+      if (track !== state.profileTrackInitial) update.profileTrackId = track;
+      const data = await api(update);
       setUser(data.user);
       closeProfileEditor();
       await loadFeed();
@@ -3075,6 +3153,24 @@
       }
       event.target.value = "";
     });
+    $("#appProfileBannerInput")?.addEventListener("change", async (event) => {
+      try {
+        state.profileBannerData = await readProfileBanner(event.target.files[0]);
+        renderProfileBannerPreview(state.profileBannerData);
+        setStatus("#appProfileEditStatus", "Bannière prête.");
+      } catch (error) {
+        setStatus("#appProfileEditStatus", error.message, "error");
+      }
+      event.target.value = "";
+    });
+    $("#appProfileBannerRemove")?.addEventListener("click", () => {
+      state.profileBannerData = "";
+      renderProfileBannerPreview("");
+    });
+    window.addEventListener("immigre:catalog", () => {
+      if (state.profilePayload?.profile?.profileTrackId) renderProfileView();
+      if (!$("#appProfileEditForm")?.hidden) renderProfileTrackOptions($("#appProfileTrack")?.value ?? state.profileTrackInitial ?? "");
+    });
     $("#appComposeButton").addEventListener("click", openCompose);
     window.addEventListener("immigre:open-compose", () => { setView("feed"); window.setTimeout(openCompose, 40); });
     window.addEventListener("immigre:open-post", (event) => { void openFeedPost(event.detail?.postId, { commentId: event.detail?.commentId }); });
@@ -3286,6 +3382,11 @@
           payload.nextCursor = data.nextCursor;
           renderProfileView();
         } catch (error) { showToast(error.message, "error"); moreProfile.disabled = false; }
+        return;
+      }
+      const profileTrackButton = event.target.closest("[data-profile-play-track]");
+      if (profileTrackButton) {
+        window.ImmigreExperienceBridge?.play?.(profileTrackButton.dataset.profilePlayTrack);
         return;
       }
       const profileTab = event.target.closest("[data-profile-tab]");
