@@ -270,14 +270,15 @@
       const hours = now.getHours() + now.getMinutes() / 60;
       const period = document.body.dataset.homePeriod;
       let x = null, y = null, kind = "";
+      const sunProgress = window.ImmigreSun?.progress?.(now);
       if (period === "afternoon") {
-        const progress = Math.min(1, Math.max(0, (hours - 12) / 6));
+        const progress = sunProgress ?? Math.min(1, Math.max(0, (hours - 12) / 6));
         x = 60 + progress * 28;
         y = 13 + Math.pow(progress, 1.6) * 36;
         kind = "sun";
       } else if (period === "night") {
         const since = hours >= 23 ? hours - 23 : hours + 1;
-        const progress = Math.min(1, Math.max(0, since / 6));
+        const progress = sunProgress ?? Math.min(1, Math.max(0, since / 6));
         x = 56 + progress * 34;
         y = 13 + (1 - Math.sin(progress * Math.PI)) * 28;
         kind = "moon";

@@ -16,6 +16,8 @@
   const userKey = (kind) => `immigre-passport-${kind}:${String(state.user?.id || state.user?.username || "member").trim()}`;
 
   function homePeriod(date = new Date()) {
+    // Real sunrise and sunset for the date (sun-times.js); fixed hours only as a fallback.
+    if (window.ImmigreSun) return window.ImmigreSun.period(date);
     const hour = date.getHours();
     if (hour >= 5 && hour < 12) return "morning";
     if (hour >= 12 && hour < 18) return "afternoon";

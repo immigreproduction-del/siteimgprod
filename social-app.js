@@ -1444,7 +1444,8 @@
     const score = (comment) => (Number(comment.reactionKeurCount) || 0) + (Number(comment.reactionOuinouinCount) || 0);
     const best = roots.reduce((top, comment) => score(comment) > score(top) || (score(comment) === score(top) && String(comment.createdAt) > String(top.createdAt)) ? comment : top);
     const more = comments.length > 1 ? `<em>Voir les ${comments.length} réponses</em>` : "";
-    return `<button type="button" class="app-reply-peek" data-app-reply-peek="${escapeHtml(post.id)}" data-comment-id="${escapeHtml(best.id)}">${avatarMarkup(best.avatarUrl, best.displayName || best.username)}<span><strong>${escapeHtml(best.displayName || best.username)}</strong><span class="app-reply-peek-body">${formatText(String(best.body).slice(0, 180))}</span>${more}</span></button>`;
+    // A div, not a button: the reply can hold @mentions and #hashtags, which are buttons themselves.
+    return `<div class="app-reply-peek" role="button" tabindex="0" data-app-reply-peek="${escapeHtml(post.id)}" data-comment-id="${escapeHtml(best.id)}">${avatarMarkup(best.avatarUrl, best.displayName || best.username)}<span><strong>${escapeHtml(best.displayName || best.username)}</strong><span class="app-reply-peek-body">${formatText(String(best.body).slice(0, 180))}</span>${more}</span></div>`;
   }
 
   function renderPost(post) {
@@ -3191,7 +3192,7 @@
       if ($("#appFeed .app-post-track.is-missing")) renderFeed();
       if (!$("#appProfileEditForm")?.hidden) renderProfileTrackOptions($("#appProfileTrack")?.value ?? state.profileTrackInitial ?? "");
     });
-    $("#appComposeButton").addEventListener("click", openCompose);
+    $("#appComposeButton")?.addEventListener("click", openCompose);
     window.addEventListener("immigre:open-compose", () => { setView("feed"); window.setTimeout(openCompose, 40); });
     window.addEventListener("immigre:open-post", (event) => { void openFeedPost(event.detail?.postId, { commentId: event.detail?.commentId }); });
     window.addEventListener("immigre:notification-navigation-change", renderNotificationBeacon);

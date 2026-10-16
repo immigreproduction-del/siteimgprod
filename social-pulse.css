@@ -64,6 +64,12 @@
 .app-hashtag-banner strong { color: var(--app-orange, #ff6a3d); font-size: 1rem; }
 .app-hashtag-banner button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .08); color: #fff; font-size: 1.1rem; }
 
+/* En-tête du fil : « Quoi de neuf ? », recherche et notifications sur une seule ligne. */
+.app-feed-topbar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.app-feed-topbar > .app-quick-compose { flex: 1; min-width: 0; margin: 0; }
+.app-feed-topbar > .app-feed-heading-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; }
+.app-reply-peek:focus-visible { outline: 2px solid var(--app-orange, #ff6a3d); outline-offset: 2px; }
+
 /* Barre « Quoi de neuf ? ». */
 .app-quick-compose { display: flex; align-items: center; gap: 11px; width: 100%; margin: 0 0 12px; padding: 9px 9px 9px 10px; border: 1px solid var(--app-line, #2f333b); border-radius: 16px; background: var(--app-surface, #181a1f); color: rgba(247, 244, 239, .55); font-size: .9rem; text-align: left; cursor: text; }
 .app-quick-compose[hidden] { display: none; }

@@ -438,3 +438,11 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup, { once: true });
   else setup();
 })();
+
+// The best-reply preview is a div (it can contain buttons): keyboard support by hand.
+document.addEventListener("keydown", (event) => {
+  const peek = event.target.closest?.(".app-reply-peek");
+  if (!peek || event.target !== peek || (event.key !== "Enter" && event.key !== " ")) return;
+  event.preventDefault();
+  peek.click();
+});

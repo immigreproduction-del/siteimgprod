@@ -95,8 +95,8 @@ const tinyPng = Buffer.from(
     await page.goto(`${origin}/social-app/`, { waitUntil: "domcontentloaded" });
     await page.locator("#hubV2Dashboard").waitFor({ state: "visible" });
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("immigre:navigate", { detail: { destination: "social" } })));
-    await page.locator("#appComposeButton").waitFor({ state: "visible" });
-    await page.locator("#appComposeButton").click();
+    await page.locator("#appQuickCompose").waitFor({ state: "visible" });
+    await page.locator("#appQuickCompose").click();
     await page.locator("#appComposeSheet").waitFor({ state: "visible" });
     await page.locator("#appMediaInput").setInputFiles({ name: "fallback.png", mimeType: "image/png", buffer: tinyPng });
     await page.locator("#appUploadPreview .app-upload-preview-item").waitFor({ state: "visible" });
