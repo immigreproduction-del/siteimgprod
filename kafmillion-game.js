@@ -920,7 +920,19 @@
       hideRewardLimitNotice();
     }
     await exitImmersive();
-    document.querySelector('[data-app-view="home"]')?.click();
+    leaveGame();
+  }
+
+  // Leaving the game goes back where the player came from (Jeux by default), never to an in-page game.
+  function leaveGame() {
+    if (document.body.dataset.appScreen !== "kafmillion") return;
+    if (window.ImmigreNav?.back?.()) return;
+    (document.querySelector('.app-bottom-nav [data-app-view="games"]') || document.querySelector('[data-app-view="home"]'))?.click();
+  }
+
+  function closeSoundPromptAndLeave() {
+    hideSoundPrompt();
+    if (!state.experienceOpen) leaveGame();
   }
 
   function handleExitRequest() {
@@ -928,7 +940,7 @@
       openExitConfirmation();
       return;
     }
-    void exitImmersive().then(() => document.querySelector('[data-app-view="home"]')?.click());
+    void exitImmersive().then(leaveGame);
   }
 
   async function submitGameReward(gain, runId = state.runId, attempt = 0) {
@@ -1651,6 +1663,9 @@
     } catch (error) {
       console.error("Chargement de la banque Kafmillion impossible", error);
       setMood("wrong", "Impossible de charger les questions françaises. Vérifie ta connexion et réessaie.");
+      // The page behind the game is hidden: say it and go back instead of leaving a blank screen.
+      window.dispatchEvent(new CustomEvent("immigre:toast", { detail: { message: "Qui veut gagner des Kafpoints n'a pas pu se charger. Vérifie ta connexion.", tone: "error" } }));
+      if (launchToken === state.launchToken) later(leaveGame, 0);
     } finally {
       if (launchToken === state.launchToken) state.launchPending = false;
     }
@@ -1793,7 +1808,7 @@
   });
   $("#kqmThemeOpen").addEventListener("click", openThemePicker);
   $("#kqmThemeClose").addEventListener("click", () => closeThemePicker());
-  $("#kqmSoundPromptClose").addEventListener("click", hideSoundPrompt);
+  $("#kqmSoundPromptClose").addEventListener("click", closeSoundPromptAndLeave);
   $("#kqmSoundToggle").addEventListener("click", () => setSoundEnabled(!state.soundEnabled));
   $("#kqmExit").addEventListener("click", handleExitRequest);
   $("#kqmRulesOpen").addEventListener("click", openRules);

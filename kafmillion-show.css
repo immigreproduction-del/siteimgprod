@@ -293,3 +293,8 @@ html.app-reduced-motion #kqmGame :is(.kqm-beam, .kqm-presenter img, .kqm-menu-em
 @keyframes kqm-capsule-right { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
 @keyframes kqm-question-sweep { from { left: -40%; } to { left: 120%; } }
 @media (prefers-reduced-motion: reduce) { #kqmGame .kqm-qcard, #kqmGame .kqm-answers.is-entering .kqm-capsule { animation: none; } }
+
+/* QVGDK ne se joue qu'en plein écran : la page « Disponible maintenant » derrière n'est jamais visible. */
+#hubKafmillionView > .app-view-heading { display: none; }
+#hubKafmillionView #kqmGame:not(.is-immersive) { visibility: hidden; }
+#hubKafmillionView { min-height: 100dvh; background: #01020a; }
