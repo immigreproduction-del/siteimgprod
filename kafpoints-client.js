@@ -105,6 +105,8 @@
   function render() {
     if (!dashboard) return;
     sheet.querySelectorAll("[data-kaf-tab]").forEach((button) => button.classList.toggle("is-active", button.dataset.kafTab === activeTab));
+    sheet.dataset.tab = activeTab;
+    sheet.style.setProperty("--kaf-progress", String(Math.max(0, Math.min(100, Number(dashboard.level?.progress) || 0))));
     sheet.querySelector(".kafpoints-content").innerHTML = activeTab === "ranking" ? rankingMarkup() : activeTab === "shop" ? shopMarkup() : overviewMarkup();
   }
 
