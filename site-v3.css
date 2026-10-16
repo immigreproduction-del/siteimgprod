@@ -991,6 +991,16 @@ html.site-v3.public-site-redesign body:has(.global-music-player:not([hidden]):no
 html.site-v3.public-site-redesign .not-found-page h1 { font-size: clamp(2.4rem, 11vw, 6rem); overflow-wrap: anywhere; }
 html.site-v3.public-site-redesign .not-found-page .eyebrow { color: #c79bff; }
 
+/* Commandes du lecteur bien centrées : colonnes latérales égales, et le bouton de file d'attente
+   sort du groupe pour que Lecture soit pile au milieu (2 boutons de chaque côté). */
+@media (min-width: 621px) {
+  html.site-v3.public-site-redesign .global-music-player:not(.is-collapsed) { grid-template-columns: minmax(0, 1fr) minmax(300px, 520px) minmax(0, 1fr); }
+  html.site-v3.public-site-redesign .global-player-volume { justify-self: end; }
+}
+html.site-v3.public-site-redesign .global-player-main { align-items: stretch; }
+html.site-v3.public-site-redesign .global-player-actions { position: relative; width: 100%; justify-content: center; }
+html.site-v3.public-site-redesign .global-player-actions .queue-toggle { position: absolute; top: 50%; right: 0; transform: translateY(-50%); }
+
 /* ---------- Pied de page ---------- */
 html.site-v3.public-site-redesign .site-footer {
   position: relative;
