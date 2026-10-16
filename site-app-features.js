@@ -5,9 +5,9 @@
   const localPreview = /^(?:localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has("previewSite");
   const homeBanners = {
     morning: "/assets/app-preview/home-morning.webp?v=2",
-    afternoon: "/assets/app-preview/home-afternoon.webp?v=2",
+    afternoon: "/assets/app-preview/home-afternoon-clear.webp?v=1",
     evening: "/assets/app-preview/home-evening.webp?v=2",
-    night: "/assets/app-preview/home-night.webp?v=2",
+    night: "/assets/app-preview/home-night-clear.webp?v=1",
   };
   const state = { user: null, recap: {}, series: [], selectedSeries: "classic", signature: "", signatureSaved: "", generatedKey: "", objectUrl: "", requestId: 0, drawing: false };
 
@@ -51,12 +51,83 @@
     const now = new Date();
     const period = homePeriod(now);
     const points = user.kafpoints || {};
-    $("#webAppHeroImage").src = homeBanners[period];
+    const heroImage = $("#webAppHeroImage");
+    if (heroImage.getAttribute("src") !== homeBanners[period]) heroImage.src = homeBanners[period];
+    renderHeroSky(period, now);
     $("#webAppDate").textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(now).toUpperCase();
     $("#webAppGreeting").textContent = `${greeting(now)} ${user.displayName || user.username}`;
     $("#webAppTimeNote").textContent = timeTagline(period, now);
     $("#webAppLevel").textContent = `Niveau ${points.level || 1} · ${points.name || "Nouveau dans la Kommu"}`;
     renderMissions();
+  }
+
+  // Living sky on the home picture, like the app: stars, shooting star, clouds, birds,
+  // and a sun (afternoon) or moon (night) placed from the real sunrise and sunset.
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function renderHeroSky(period, now = new Date()) {
+    const hero = $(".web-app-member-hero");
+    if (!hero) return;
+    hero.dataset.period = period;
+    let celestial = $(".web-hero-body", hero);
+    if (!$(".web-hero-sky", hero)) {
+      const sky = document.createElement("div");
+      sky.className = "web-hero-sky";
+      sky.setAttribute("aria-hidden", "true");
+      const stars = Array.from({ length: 30 }, () => {
+        const size = Math.random() < 0.18 ? 2.4 : 1.4;
+        return `<i class="web-hero-star" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 58).toFixed(1)}%;width:${size}px;height:${size}px;animation-delay:${(Math.random() * 4).toFixed(2)}s;animation-duration:${(2.4 + Math.random() * 2.6).toFixed(2)}s"></i>`;
+      }).join("");
+      const bird = '<svg viewBox="0 0 24 10"><path d="M1 6c3-3 6-3 11 1 5-4 8-4 11-1"/></svg>';
+      sky.innerHTML = `${stars}<i class="web-hero-shooting"></i><i class="web-hero-cloud is-one"></i><i class="web-hero-cloud is-two"></i><i class="web-hero-cloud is-three"></i><i class="web-hero-birds">${bird}${bird}${bird}</i><i class="web-hero-glow"></i>`;
+      $("#webAppHeroImage")?.after(sky);
+      celestial = document.createElement("i");
+      celestial.className = "web-hero-body";
+      celestial.setAttribute("aria-hidden", "true");
+      $(".web-app-member-copy", hero)?.before(celestial);
+
+      // Animations stop while the picture is off screen.
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(([entry]) => hero.classList.toggle("is-offscreen", !entry.isIntersecting)).observe(hero);
+      }
+      let frame = 0;
+      hero.addEventListener("pointermove", (event) => {
+        if (event.pointerType !== "mouse" || reducedMotion() || frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          const rect = hero.getBoundingClientRect();
+          hero.style.setProperty("--hero-pointer-x", `${Math.round(((event.clientX - rect.left) / Math.max(1, rect.width)) * 100)}%`);
+          hero.style.setProperty("--hero-pointer-y", `${Math.round(((event.clientY - rect.top) / Math.max(1, rect.height)) * 100)}%`);
+        });
+      }, { passive: true });
+      hero.addEventListener("pointerleave", () => {
+        hero.style.removeProperty("--hero-pointer-x");
+        hero.style.removeProperty("--hero-pointer-y");
+      });
+    }
+    const hours = now.getHours() + now.getMinutes() / 60;
+    const sunProgress = window.ImmigreSun?.progress?.(now);
+    let kind = "";
+    let x = 0;
+    let y = 0;
+    if (period === "afternoon") {
+      const progress = sunProgress ?? Math.min(1, Math.max(0, (hours - 12) / 6));
+      x = 60 + progress * 28;
+      y = 13 + Math.pow(progress, 1.6) * 36;
+      kind = "sun";
+    } else if (period === "night") {
+      const since = hours >= 23 ? hours - 23 : hours + 1;
+      const progress = sunProgress ?? Math.min(1, Math.max(0, since / 6));
+      x = 56 + progress * 34;
+      y = 13 + (1 - Math.sin(progress * Math.PI)) * 28;
+      kind = "moon";
+    }
+    if (!celestial) return;
+    celestial.className = `web-hero-body${kind ? ` is-${kind}` : ""}`;
+    if (kind) {
+      celestial.style.left = `${x.toFixed(2)}%`;
+      celestial.style.top = `${y.toFixed(2)}%`;
+    }
   }
 
   function renderMissions() {

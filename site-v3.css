@@ -14,7 +14,7 @@ html.site-v3 {
   --v3-text: #f6f2ec;
   --v3-muted: #a3a0aa;
   --v3-header: rgba(13, 14, 17, .72);
-  --v3-card-shadow: 0 22px 50px -30px rgba(0, 0, 0, .9);
+  --v3-card-shadow: 0 14px 30px -22px rgba(0, 0, 0, .85);
   --v3-orange: #ff6a3d;
   --v3-gold: #ffb347;
   --v3-cta: linear-gradient(90deg, #ff6a3d, #ffb347);
@@ -70,7 +70,6 @@ html.site-v3.public-site-redesign body::before {
     radial-gradient(52vw 40vh at -6% 18%, color-mix(in srgb, var(--sec-2) 10%, transparent), transparent 70%),
     radial-gradient(80vw 50vh at 50% 110%, color-mix(in srgb, var(--sec) 7%, transparent), transparent 70%);
   pointer-events: none;
-  transition: background .6s ease;
 }
 
 html.site-v3.public-site-redesign body::after { display: none; }
@@ -95,8 +94,8 @@ html.site-v3.public-site-redesign .site-header::before {
   z-index: -1;
   content: "";
   background: var(--v3-header);
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 html.site-v3.public-site-redesign .site-header::after {
@@ -472,8 +471,59 @@ html.site-v3.public-site-redesign .web-app-member-hero {
   border-radius: 28px;
   box-shadow: 0 34px 70px -38px rgba(255, 106, 61, .55), 0 0 0 1px rgba(255, 179, 71, .08) inset;
 }
-html.site-v3.public-site-redesign .web-app-member-hero img { transition: transform 8s ease; }
-html.site-v3.public-site-redesign .web-app-member-hero:hover img { transform: scale(1.04); }
+/* Image d'accueil vivante, comme dans l'app : dérive lente, halo qui respire (et suit la souris),
+   étoiles, étoile filante, nuages, oiseaux, soleil ou lune à leur vraie place. */
+html.site-v3.public-site-redesign .web-app-member-hero {
+  --hero-glow: rgba(255, 138, 36, .2);
+  isolation: isolate;
+}
+html.site-v3.public-site-redesign .web-app-member-hero[data-period="morning"] { --hero-glow: rgba(255, 197, 92, .24); }
+html.site-v3.public-site-redesign .web-app-member-hero[data-period="afternoon"] { --hero-glow: rgba(53, 215, 231, .18); }
+html.site-v3.public-site-redesign .web-app-member-hero[data-period="evening"] { --hero-glow: rgba(255, 60, 172, .2); }
+html.site-v3.public-site-redesign .web-app-member-hero[data-period="night"] { --hero-glow: rgba(155, 108, 255, .23); }
+html.site-v3.public-site-redesign .web-app-member-hero > #webAppHeroImage {
+  transform: scale(1.02);
+  animation: web-hero-drift 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.web-hero-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.web-hero-sky > i { position: absolute; display: block; opacity: 0; }
+.web-hero-star { border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, .9); }
+.web-app-member-hero:is([data-period="night"], [data-period="evening"]) .web-hero-star { opacity: .2; animation-name: web-hero-twinkle; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+.web-app-member-hero[data-period="evening"] .web-hero-star:nth-child(2n) { display: none; }
+.web-hero-shooting { top: 12%; left: 70%; width: 90px; height: 1.5px; border-radius: 2px; background: linear-gradient(90deg, rgba(255, 255, 255, .95), transparent); transform: rotate(-24deg); }
+.web-app-member-hero[data-period="night"] .web-hero-shooting { animation: web-hero-shoot 11s ease-in 3s infinite; }
+.web-hero-cloud { width: 62%; height: 34%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .5), transparent); }
+.web-hero-cloud.is-one { top: 6%; left: -30%; animation: web-hero-cloud 46s linear infinite; }
+.web-hero-cloud.is-two { top: 22%; left: -40%; width: 48%; animation: web-hero-cloud 64s linear -22s infinite; }
+.web-hero-cloud.is-three { top: 2%; left: -30%; width: 40%; height: 24%; animation: web-hero-cloud 82s linear -50s infinite; }
+.web-app-member-hero:is([data-period="morning"], [data-period="afternoon"]) .web-hero-cloud { opacity: .18; }
+.web-app-member-hero[data-period="evening"] .web-hero-cloud { opacity: .12; background: radial-gradient(closest-side, rgba(255, 170, 120, .55), transparent); }
+.web-hero-birds { top: 26%; left: -14%; display: flex !important; gap: 8px; color: rgba(30, 30, 45, .55); }
+.web-hero-birds svg { width: 13px; height: 6px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; animation: web-hero-flap .7s ease-in-out infinite alternate; }
+.web-hero-birds svg:nth-child(2) { width: 10px; margin-top: 7px; animation-delay: .2s; }
+.web-hero-birds svg:nth-child(3) { width: 9px; margin-top: -4px; animation-delay: .35s; }
+.web-app-member-hero:is([data-period="morning"], [data-period="afternoon"], [data-period="evening"]) .web-hero-birds { animation: web-hero-birds 26s linear 4s infinite; }
+.web-hero-glow {
+  inset: 0;
+  opacity: .9 !important;
+  background: radial-gradient(circle at var(--hero-pointer-x, 72%) var(--hero-pointer-y, 34%), var(--hero-glow), transparent 36%);
+  mix-blend-mode: screen;
+  animation: web-hero-breathe 8s ease-in-out infinite alternate;
+}
+.web-hero-body { position: absolute; z-index: 1; width: 0; height: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+.web-hero-body.is-sun, .web-hero-body.is-moon { opacity: 1; transition: left 1.2s ease, top 1.2s ease; }
+.web-hero-body.is-sun { width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: radial-gradient(circle, #fffef6 0 38%, #fff6c8 52%, rgba(255, 244, 200, 0) 72%); box-shadow: 0 0 40px 18px rgba(255, 250, 220, .55), 0 0 140px 70px rgba(255, 248, 225, .32); }
+.web-hero-body.is-moon { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: radial-gradient(circle at 34% 38%, rgba(190, 192, 210, .4) 0 9%, transparent 11%), radial-gradient(circle at 62% 58%, rgba(190, 192, 210, .32) 0 12%, transparent 14%), radial-gradient(circle at 48% 72%, rgba(195, 198, 215, .28) 0 7%, transparent 9%), radial-gradient(circle at 40% 40%, #ffffff, #f3f1ea 70%); box-shadow: 0 0 22px 6px rgba(236, 238, 255, .55), 0 0 90px 36px rgba(180, 190, 255, .22); }
+.web-app-member-hero.is-offscreen,
+.web-app-member-hero.is-offscreen * { animation-play-state: paused !important; }
+@keyframes web-hero-drift { to { transform: scale(1.06) translate3d(-.8%, .4%, 0); } }
+@keyframes web-hero-breathe { to { opacity: .55; transform: scale(1.06); } }
+@keyframes web-hero-twinkle { 0%, 100% { opacity: .15; transform: scale(.8); } 50% { opacity: .95; transform: scale(1.15); } }
+@keyframes web-hero-shoot { 0%, 90% { opacity: 0; transform: translate(0, 0) rotate(-24deg); } 92% { opacity: 1; } 100% { opacity: 0; transform: translate(-220px, 100px) rotate(-24deg); } }
+@keyframes web-hero-cloud { from { transform: translateX(0); } to { transform: translateX(260%); } }
+@keyframes web-hero-birds { 0% { opacity: 0; transform: translate(0, 0); } 4% { opacity: 1; } 60% { opacity: 1; transform: translate(118vw, -40px); } 62%, 100% { opacity: 0; transform: translate(124vw, -42px); } }
+@keyframes web-hero-flap { from { transform: scaleY(1); } to { transform: scaleY(-.6); } }
 html.site-v3.public-site-redesign .web-app-member-copy h1 { letter-spacing: .01em; text-shadow: 0 6px 30px rgba(0, 0, 0, .45); }
 html.site-v3.public-site-redesign .web-app-member-copy #webAppLevel {
   border: 1px solid rgba(255, 211, 46, .45);
@@ -953,6 +1003,30 @@ html.site-v3.public-site-redesign .page-view.active > .page-shell > :nth-child(n
 @keyframes v3-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
 @keyframes v3-onair { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
+/* ---------- Fluidité ----------
+   Sur téléphone et tablette, chaque flou d'arrière-plan est recalculé à chaque image du défilement :
+   on les remplace par des fonds presque opaques. Les effets de survol ne servent qu'à la souris. */
+@media (max-width: 1099px), (hover: none) {
+  html.site-v3 { --v3-header: rgba(13, 14, 17, .96); --v3-glass-strong: rgba(22, 23, 29, .97); }
+  html.site-v3[data-theme="light"]:not([data-night="true"]) { --v3-header: rgba(250, 248, 245, .97); --v3-glass-strong: rgba(255, 255, 255, .97); }
+  html.site-v3 *,
+  html.site-v3 *::before,
+  html.site-v3 *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html.site-v3.public-site-redesign .global-music-player { background: linear-gradient(90deg, color-mix(in srgb, var(--sec) 14%, #16171d), #16171d 45%); }
+}
+@media (hover: none) {
+  html.site-v3 :is(.track-card, .album-card, .community-playlist-card, .product-card, .web-game-banner-grid > a, .daily-vote-card-option, .home-simple-stats > button, .legal-card, .social-post, .social-post-action, .social-member-row, .social-trend-row, #webAppMissions > button):hover,
+  html.site-v3 :is(.track-card, .album-card, .product-card, .web-game-banner-grid > a):hover img {
+    transform: none;
+  }
+}
+/* Les cartes hors écran ne sont ni mises en page ni dessinées. */
+html.site-v3 :is(.product-card, .legal-card) { content-visibility: auto; contain-intrinsic-size: auto 360px; }
+html.site-v3 body[data-page="social"] .social-feed > .social-post { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+
 /* Mouvement réduit : on coupe seulement les animations de cette couche (le site garde ses propres
    animations d'apparition, qui doivent aller au bout pour rendre les blocs visibles). */
 @media (prefers-reduced-motion: reduce) {
@@ -960,9 +1034,13 @@ html.site-v3.public-site-redesign .page-view.active > .page-shell > :nth-child(n
   html.site-v3.public-site-redesign .page-view.active > .page-shell > *,
   html.site-v3.public-site-redesign :is(.page-heading, .home-simple-hero)::after,
   html.site-v3.public-site-redesign .game-library-brand img,
-  html.site-v3.public-site-redesign .station-topline > :first-child::before {
+  html.site-v3.public-site-redesign .station-topline > :first-child::before,
+  html.site-v3 .web-app-member-hero > #webAppHeroImage,
+  html.site-v3 .web-hero-sky > i,
+  html.site-v3 .web-hero-sky svg {
     animation: none !important;
   }
+  html.site-v3 .web-hero-birds { display: none !important; }
 
   html.site-v3 *,
   html.site-v3 *::before,
@@ -971,8 +1049,7 @@ html.site-v3.public-site-redesign .page-view.active > .page-shell > :nth-child(n
   }
 
   html.site-v3.public-site-redesign :is(.track-card, .album-card, .community-playlist-card, .product-card, .web-game-banner-grid > a, .daily-vote-card-option, .home-simple-stats > button, .legal-card, .button, .fake-buy):hover,
-  html.site-v3.public-site-redesign :is(.track-card, .album-card, .product-card, .web-game-banner-grid > a):hover img,
-  html.site-v3.public-site-redesign .web-app-member-hero:hover img {
+  html.site-v3.public-site-redesign :is(.track-card, .album-card, .product-card, .web-game-banner-grid > a):hover img {
     transform: none;
   }
 }

@@ -1,4 +1,4 @@
-const SITE_CACHE = "immigre-site-v51";
+const SITE_CACHE = "immigre-site-v52";
 const IMAGE_CACHE = "immigre-site-images-v5";
 const CACHE_PREFIXES = ["immigre-site-", "immigre-images-"];
 const MAX_IMAGE_ENTRIES = 160;
@@ -30,6 +30,7 @@ const SITE_SHELL = [
   "/assets/passport/qrcode-browser.js",
   "/assets/passport/passport-series.json",
   "/assets/logos/immigre-production-logo.png",
+  "/assets/logos/immigre-production-logo-192.webp",
 ];
 const IMAGE_HOSTS = new Set(["i1.sndcdn.com"]);
 
