@@ -744,7 +744,7 @@
     const answers = $("#kqmAnswers");
     answers.classList.add("is-entering");
     const answerDelay = finalQuestion ? 260 : 80;
-    answers.innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" style="--answer-delay:${index * answerDelay}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
+    answers.innerHTML = item.answers.map((answer, index) => `<div class="kqm-capsule" style="--answer-delay:${index * answerDelay}ms"><button class="kqm-answer" style="--answer-delay:${index * answerDelay}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button></div>`).join("");
     if (finalQuestion) {
       setMood("hard", `${state.playerName}, nous y sommes. Une seule réponse te sépare des 1 000 Kafpoints.`, "finalQuestion");
     } else {

@@ -1015,6 +1015,7 @@
   }
 
   function launchPromptAlreadyShown() {
+    if (document.body.classList.contains("kqm-immersive") || document.body.dataset.appScreen === "kafmillion") return true;
     return document.documentElement.dataset.launchPromptShown === "1" || Boolean($(launchPromptSelector));
   }
 
