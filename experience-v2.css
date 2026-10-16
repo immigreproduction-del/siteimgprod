@@ -371,3 +371,8 @@ body.classic-app-home #hubV2ProgramV2 .exp-today { margin: 0; }
   [data-music-layout="list"] > .hub-track-card, [data-music-layout="list"] > .track-card { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
   [data-music-layout="list"] .hub-track-art, [data-music-layout="list"] .art-button { width: 72px; height: 72px; }
 }
+/* Streak flame next to the daily missions counter. */
+.exp-streak { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 3px 9px 3px 6px; border: 1px solid rgba(255, 138, 61, .4); border-radius: 999px; background: rgba(255, 106, 61, .12); color: #ffb067; font-size: 12px; font-weight: 800; }
+.exp-streak svg { width: 15px; height: 15px; fill: #ff8a3d; transform-origin: 50% 90%; animation: exp-streak-flicker 1.6s ease-in-out infinite; filter: drop-shadow(0 0 4px rgba(255, 120, 50, .6)); }
+@keyframes exp-streak-flicker { 0%, 100% { transform: scale(1) rotate(-2deg); } 40% { transform: scale(1.12, .94) rotate(3deg); } 70% { transform: scale(.95, 1.08) rotate(-1deg); } }
+@media (prefers-reduced-motion: reduce) { .exp-streak svg { animation: none; } }

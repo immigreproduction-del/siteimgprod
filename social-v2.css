@@ -1045,3 +1045,10 @@ html.app-reduced-motion body.app-v2-identity .app-view.is-active * { animation: 
   ::view-transition-old(root),
   ::view-transition-new(root) { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* Time of day tints the whole app very lightly: rosy dawn, neutral day, amber evening, blue night. */
+body.app-v2-identity[data-home-period] { background: radial-gradient(140% 52% at 50% -6%, var(--app-time-tint, transparent), transparent 72%) no-repeat fixed, var(--app-bg); transition: background-color 600ms ease; }
+body[data-home-period="morning"] { --app-time-tint: rgba(255, 150, 175, .11); }
+body[data-home-period="afternoon"] { --app-time-tint: rgba(255, 236, 200, .05); }
+body[data-home-period="evening"] { --app-time-tint: rgba(255, 146, 60, .11); }
+body[data-home-period="night"] { --app-time-tint: rgba(92, 120, 255, .12); }

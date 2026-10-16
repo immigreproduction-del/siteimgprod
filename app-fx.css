@@ -69,3 +69,106 @@
   .hub-passport-preview.is-holo-idle .passport-holo-sheen { animation: none; }
   .app-fx-burst { display: none; }
 }
+
+/* Kafpoints gain: flying coins (positioned by app-fx.js) and a 3D spin of the balance coin. */
+.app-fx-coin { position: fixed; z-index: 130; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; object-fit: contain; filter: drop-shadow(0 0 6px rgba(255, 211, 46, .85)); will-change: transform, opacity; }
+.kafpoints-balance.is-gaining { animation: app-fx-balance-glow 1.6s .55s ease both; }
+.kafpoints-balance.is-gaining .kafpoints-coin { animation: app-fx-coin-spin 1.15s .6s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes app-fx-coin-spin { 0% { transform: perspective(200px) rotateY(0) scale(1); } 45% { transform: perspective(200px) rotateY(540deg) scale(1.3); } 100% { transform: perspective(200px) rotateY(720deg) scale(1); } }
+@keyframes app-fx-balance-glow { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 3px rgba(255, 211, 46, .35), 0 0 26px rgba(255, 211, 46, .55); } }
+@media (prefers-reduced-motion: reduce) { .app-fx-coin { display: none; } .kafpoints-balance.is-gaining, .kafpoints-balance.is-gaining .kafpoints-coin { animation: none; } }
+
+/* Pull to refresh: the Immigré logo turns with the pull while a gold ring fills, then spins while refreshing. */
+.app-pull-refresh .app-pull-logo { position: relative; display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: conic-gradient(#ffd32e calc(var(--pull-progress, 0) * 360deg), rgba(255, 255, 255, .1) 0); font-size: 0; animation: none; }
+.app-pull-refresh .app-pull-logo img { width: 24px; height: 24px; border: 2px solid var(--app-surface-2, #1b1d22); border-radius: 50%; object-fit: cover; transform: rotate(calc(var(--pull-progress, 0) * 300deg)); transition: transform 120ms linear; }
+.app-pull-refresh.is-ready .app-pull-logo { box-shadow: 0 0 14px rgba(255, 211, 46, .55); }
+.app-pull-refresh.is-refreshing .app-pull-logo { background: conic-gradient(#ffd32e 0 75%, rgba(255, 255, 255, .1) 0); animation: app-pull-spin 760ms linear infinite; }
+.app-pull-refresh.is-refreshing .app-pull-logo img { animation: app-pull-spin 760ms linear infinite reverse; }
+@keyframes app-pull-spin { to { transform: rotate(360deg); } }
+
+/* Liquid bottom navigation. The blob replaces the per-tab highlight only once app-fx.js has placed it. */
+.app-bottom-nav.has-liquid > .app-nav-blob { position: absolute; z-index: 0; top: 4px; bottom: max(4px, env(safe-area-inset-bottom)); left: 0; width: 0; border-radius: 12px; background: radial-gradient(120% 90% at 50% 100%, rgba(255, 106, 61, .3), rgba(255, 106, 61, .1) 70%); box-shadow: inset 0 -2px 0 rgba(255, 106, 61, .75), 0 0 18px rgba(255, 106, 61, .18); opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
+.app-bottom-nav.has-liquid > button { position: relative; z-index: 1; }
+.app-bottom-nav.has-liquid > button:not(.app-compose-button).is-active { background: transparent !important; box-shadow: none !important; }
+.app-nav-icon.is-drawing svg :is(path, circle):not([r=".6"]) { stroke-dasharray: 1; animation: app-nav-draw 620ms cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes app-nav-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* Directional screen change when a tab is tapped. */
+body.app-v2-identity[data-nav-direction="forward"] .app-view.is-active { animation: app-fx-view-forward 300ms cubic-bezier(.2, .8, .25, 1) both; }
+body.app-v2-identity[data-nav-direction="back"] .app-view.is-active { animation: app-fx-view-back 300ms cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes app-fx-view-forward { from { opacity: .35; transform: translateX(34px); } to { opacity: 1; transform: none; } }
+@keyframes app-fx-view-back { from { opacity: .35; transform: translateX(-34px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-bottom-nav.has-liquid > .app-nav-blob { transition: none; }
+  .app-nav-icon.is-drawing svg :is(path, circle) { animation: none; }
+  body.app-v2-identity[data-nav-direction] .app-view.is-active { animation: none; }
+}
+
+/* Living sky on the home hero (layers added by app-fx.js between the picture and its shade). */
+.hub-preview-hero-media { transform: translate3d(0, calc(var(--hero-scroll, 0) * .32px), 0); will-change: transform; }
+.hub-sky { position: absolute; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; transform: translate3d(0, calc(var(--hero-scroll, 0) * .18px), 0); }
+.hub-sky > i { position: absolute; display: block; opacity: 0; }
+.hub-sky-star { border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, .9); }
+body:is([data-home-period="night"], [data-home-period="evening"]) .hub-sky-star { opacity: .2; animation-name: hub-sky-twinkle; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+body[data-home-period="evening"] .hub-sky-star:nth-child(2n) { display: none; }
+.hub-sky-shooting { top: 12%; left: 70%; width: 90px; height: 1.5px; border-radius: 2px; background: linear-gradient(90deg, rgba(255, 255, 255, .95), transparent); transform: rotate(-24deg); }
+body[data-home-period="night"] .hub-sky-shooting { animation: hub-sky-shoot 11s ease-in 3s infinite; }
+.hub-sky-cloud { width: 62%; height: 34%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .5), transparent); filter: blur(10px); }
+.hub-sky-cloud.is-one { top: 6%; left: -30%; animation: hub-sky-drift 46s linear infinite; }
+.hub-sky-cloud.is-two { top: 22%; left: -40%; width: 48%; animation: hub-sky-drift 64s linear -22s infinite; }
+.hub-sky-cloud.is-three { top: 2%; left: -30%; width: 40%; height: 24%; animation: hub-sky-drift 82s linear -50s infinite; }
+body:is([data-home-period="morning"], [data-home-period="afternoon"]) .hub-sky-cloud { opacity: .16; }
+body[data-home-period="evening"] .hub-sky-cloud { opacity: .1; background: radial-gradient(closest-side, rgba(255, 170, 120, .55), transparent); }
+@keyframes hub-sky-twinkle { 0%, 100% { opacity: .15; transform: scale(.8); } 50% { opacity: .95; transform: scale(1.15); } }
+@keyframes hub-sky-shoot { 0%, 90% { opacity: 0; transform: translate(0, 0) rotate(-24deg); } 92% { opacity: 1; } 100% { opacity: 0; transform: translate(-220px, 100px) rotate(-24deg); } }
+@keyframes hub-sky-drift { from { transform: translateX(0); } to { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) {
+  .hub-preview-hero-media, .hub-sky { transform: none; }
+  .hub-sky > i { animation: none !important; }
+}
+
+/* Shared-element flights (avatar -> profile, game tile -> game). */
+.app-fx-flight { position: fixed; z-index: 140; left: 0; top: 0; object-fit: cover; pointer-events: none; box-shadow: 0 18px 50px rgba(0, 0, 0, .45); will-change: transform, width, height; }
+
+/* Passport turns over when another series is chosen. */
+.hub-passport-preview.is-flipping { animation: passport-flip 720ms cubic-bezier(.3, .7, .2, 1) both; }
+.hub-passport-preview.is-flipping .passport-holo-sheen { animation: passport-flip-shine 720ms ease both; }
+@keyframes passport-flip { 0% { transform: perspective(900px) rotateY(-100deg) scale(.94); filter: brightness(.6); } 60% { transform: perspective(900px) rotateY(12deg) scale(1.01); filter: brightness(1.15); } 100% { transform: perspective(900px) rotateY(0) scale(1); filter: none; } }
+@keyframes passport-flip-shine { 0%, 30% { opacity: 0; } 60% { opacity: 1; background-position: 90% 0, 0 0; } 100% { opacity: var(--holo-strength); background-position: 50% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .app-fx-flight { display: none; } .hub-passport-preview.is-flipping, .hub-passport-preview.is-flipping .passport-holo-sheen { animation: none; } }
+
+/* Opening: the Immigré logo pops, then the screen opens in a circle from the centre. */
+@property --app-intro-hole { syntax: "<length>"; inherits: false; initial-value: 0px; }
+html.app-intro-play body::after { position: fixed; z-index: 2000; inset: 0; content: ""; pointer-events: none; background: url("/assets/logos/immigre-production-logo.png") center / 92px no-repeat, #08080c; -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--app-intro-hole), #000 calc(var(--app-intro-hole) + 1px)); mask: radial-gradient(circle at 50% 50%, transparent var(--app-intro-hole), #000 calc(var(--app-intro-hole) + 1px)); animation: app-intro-open 900ms cubic-bezier(.65, 0, .25, 1) both; }
+@keyframes app-intro-open {
+  0% { --app-intro-hole: 0px; background-size: 54px; opacity: 1; }
+  32% { --app-intro-hole: 0px; background-size: 104px; }
+  40% { --app-intro-hole: 0px; background-size: 96px; }
+  100% { --app-intro-hole: 150vmax; background-size: 96px; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { html.app-intro-play body::after { display: none; } }
+
+/* Breathing player: the artwork gently pulses while playing, with a halo in the cover colour. */
+.hub-player-art-stage::before { position: absolute; z-index: 0; inset: 8% 12%; content: ""; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 55%, transparent), transparent); filter: blur(28px); opacity: 0; pointer-events: none; transition: opacity 500ms ease; }
+.hub-player-art { position: relative; z-index: 1; }
+.hub-player-screen.is-playing .hub-player-art-stage::before { opacity: .55; animation: hub-player-halo 2.8s ease-in-out infinite; }
+.hub-player-screen.is-playing:not(.is-changing) .hub-player-art img { animation: hub-player-breathe 2.8s ease-in-out infinite; }
+@keyframes hub-player-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+@keyframes hub-player-halo { 0%, 100% { opacity: .38; transform: scale(.94); } 50% { opacity: .62; transform: scale(1.06); } }
+
+/* Vinyl mode. */
+.hub-vinyl-toggle { position: absolute; z-index: 2; right: 4px; bottom: 34px; display: grid; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid rgba(255, 255, 255, .2); border-radius: 50%; background: rgba(10, 11, 14, .62); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.hub-vinyl-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.hub-vinyl-toggle[aria-pressed="true"] { border-color: color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 70%, transparent); color: var(--hub-track-accent, #ff6a3d); }
+html .hub-player-screen.is-vinyl .hub-player-art { border-radius: 50%; background: repeating-radial-gradient(circle, #111 0 2px, #1b1b1d 2px 3px); }
+.hub-player-screen.is-vinyl .hub-player-art img { clip-path: circle(31% at 50% 50%); }
+.hub-player-screen.is-vinyl .hub-player-art::after { position: absolute; z-index: 2; inset: 0; content: ""; border-radius: 50%; background: radial-gradient(circle, #0c0d10 0 3.2%, transparent 3.4% 31%, rgba(255, 255, 255, .06) 31.4%, transparent 32%), conic-gradient(from 30deg, transparent 0 10%, rgba(255, 255, 255, .08) 14%, transparent 20% 60%, rgba(255, 255, 255, .06) 64%, transparent 70%); pointer-events: none; }
+.hub-player-screen.is-vinyl.is-playing:not(.is-changing) .hub-player-art img { animation: hub-vinyl-spin 6s linear infinite; }
+@keyframes hub-vinyl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .hub-player-screen.is-playing .hub-player-art-stage::before, .hub-player-screen.is-playing .hub-player-art img { animation: none !important; }
+}
+
+/* Elastic sheets: their grip areas belong to the drag gesture, not to page scrolling. */
+.app-sheet .app-sheet-handle, .app-sheet .app-sheet-heading, .kafpoints-panel > header, .hub-passport-save-panel > header, .hub-passport-save-panel > h2, .hub-home-customize-panel > header { touch-action: none; }

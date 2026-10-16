@@ -107,8 +107,289 @@
     try { navigator.vibrate?.(kind === "keur" ? 12 : [8, 40, 8]); } catch {}
   }
 
-  window.ImmigreFx = { reactionBurst };
+  // Kafpoints: golden K coins fly from where the member last tapped to the balance badge.
+  const lastTap = { x: 0, y: 0, at: 0 };
+  document.addEventListener("pointerdown", (event) => { lastTap.x = event.clientX; lastTap.y = event.clientY; lastTap.at = Date.now(); }, { passive: true, capture: true });
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setupPassportHolo, { once: true });
-  else setupPassportHolo();
+  function visibleBalanceCoin() {
+    return [...document.querySelectorAll("[data-kafpoints-balance]:not([hidden]) .kafpoints-coin")]
+      .find((coin) => { const rect = coin.getBoundingClientRect(); return rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight; });
+  }
+
+  function coinShower(amount) {
+    if (reducedMotion() || typeof Element.prototype.animate !== "function") return;
+    const target = visibleBalanceCoin();
+    if (!target) return;
+    const end = target.getBoundingClientRect();
+    const endX = end.left + end.width / 2, endY = end.top + end.height / 2;
+    const recent = Date.now() - lastTap.at < 15000;
+    const startX = recent ? lastTap.x : innerWidth / 2, startY = recent ? lastTap.y : innerHeight * 0.62;
+    const count = Math.min(12, 4 + Math.round(Math.sqrt(Math.max(1, amount))));
+    for (let index = 0; index < count; index += 1) {
+      const coin = document.createElement("img");
+      coin.className = "app-fx-coin";
+      coin.src = target.currentSrc || target.src;
+      coin.alt = "";
+      coin.setAttribute("aria-hidden", "true");
+      document.body.append(coin);
+      const spreadX = (Math.random() - 0.5) * 90, spreadY = -40 - Math.random() * 70;
+      const midX = (startX + endX) / 2 + spreadX * 1.4, midY = Math.min(startY, endY) - 60 + spreadY;
+      const animation = coin.animate([
+        { transform: `translate(${startX}px, ${startY}px) scale(.3) rotate(0deg)`, opacity: 0 },
+        { transform: `translate(${startX + spreadX}px, ${startY + spreadY}px) scale(1.15) rotate(${120 + index * 20}deg)`, opacity: 1, offset: 0.28 },
+        { transform: `translate(${midX}px, ${midY}px) scale(1) rotate(${260 + index * 20}deg)`, opacity: 1, offset: 0.62 },
+        { transform: `translate(${endX}px, ${endY}px) scale(.45) rotate(${420 + index * 20}deg)`, opacity: 0.2 },
+      ], { duration: 820 + index * 55, delay: index * 45, easing: "cubic-bezier(.45,.05,.35,1)", fill: "both" });
+      animation.onfinish = () => coin.remove();
+      animation.oncancel = () => coin.remove();
+    }
+  }
+
+  window.addEventListener("immigre:kafpoints-gained", (event) => coinShower(Number(event.detail?.amount) || 0));
+
+  // Bottom navigation: a liquid blob slides between tabs, the chosen icon draws itself, and the
+  // next screen slides in from the side of the tab that was tapped.
+  function setupLiquidNav() {
+    const nav = document.querySelector(".app-bottom-nav");
+    if (!nav || nav.dataset.liquid === "1") return;
+    nav.dataset.liquid = "1";
+    const buttons = () => [...nav.querySelectorAll(":scope > button")];
+    nav.querySelectorAll(".app-nav-icon svg :is(path, circle)").forEach((shape) => shape.setAttribute("pathLength", "1"));
+    const blob = document.createElement("i");
+    blob.className = "app-nav-blob";
+    blob.setAttribute("aria-hidden", "true");
+    nav.prepend(blob);
+    nav.classList.add("has-liquid");
+    let current = null;
+
+    const place = (button, animate) => {
+      if (!button) { blob.style.opacity = "0"; current = null; return; }
+      const navRect = nav.getBoundingClientRect(), rect = button.getBoundingClientRect();
+      if (!rect.width) return;
+      const left = rect.left - navRect.left, width = rect.width;
+      const previous = current;
+      current = { left, width };
+      blob.style.opacity = "1";
+      blob.style.width = `${width}px`;
+      blob.style.transform = `translateX(${left}px)`;
+      if (!animate || !previous || reducedMotion() || typeof blob.animate !== "function" || Math.abs(previous.left - left) < 1) return;
+      const span = Math.abs(left - previous.left) + width;
+      const from = Math.min(previous.left, left);
+      blob.animate([
+        { transform: `translateX(${previous.left}px)`, width: `${previous.width}px` },
+        { transform: `translateX(${from}px)`, width: `${span * 0.82}px`, offset: 0.45 },
+        { transform: `translateX(${left}px)`, width: `${width}px` },
+      ], { duration: 420, easing: "cubic-bezier(.3,.7,.2,1)" });
+      const icon = button.querySelector(".app-nav-icon");
+      if (icon) { icon.classList.remove("is-drawing"); void icon.offsetWidth; icon.classList.add("is-drawing"); setTimeout(() => icon.classList.remove("is-drawing"), 700); }
+    };
+    const sync = (animate) => place(buttons().find((button) => button.classList.contains("is-active")), animate);
+    new MutationObserver(() => sync(true)).observe(nav, { attributes: true, attributeFilter: ["class"], subtree: true });
+    window.addEventListener("resize", () => sync(false), { passive: true });
+    requestAnimationFrame(() => sync(false));
+
+    nav.addEventListener("click", (event) => {
+      const target = event.target.closest("button");
+      if (!target || target.parentElement !== nav) return;
+      const list = buttons();
+      const from = list.findIndex((button) => button.classList.contains("is-active"));
+      const to = list.indexOf(target);
+      if (from < 0 || to < 0 || from === to) return;
+      document.body.dataset.navDirection = to > from ? "forward" : "back";
+      clearTimeout(setupLiquidNav.directionTimer);
+      setupLiquidNav.directionTimer = setTimeout(() => delete document.body.dataset.navDirection, 450);
+    }, { capture: true });
+  }
+
+  // Home sky: twinkling stars and a shooting star at night, drifting clouds by day, plus a light
+  // parallax of the picture while scrolling. Layers sit between the picture and its shade.
+  function setupLivingSky() {
+    const hero = document.querySelector(".hub-preview-hero");
+    const media = hero?.querySelector(".hub-preview-hero-media");
+    if (!hero || !media || hero.querySelector(".hub-sky")) return;
+    const sky = document.createElement("div");
+    sky.className = "hub-sky";
+    sky.setAttribute("aria-hidden", "true");
+    const stars = Array.from({ length: 34 }, () => {
+      const size = Math.random() < 0.18 ? 2.4 : 1.4;
+      return `<i class="hub-sky-star" style="left:${(Math.random() * 100).toFixed(1)}%;top:${(Math.random() * 58).toFixed(1)}%;width:${size}px;height:${size}px;animation-delay:${(Math.random() * 4).toFixed(2)}s;animation-duration:${(2.4 + Math.random() * 2.6).toFixed(2)}s"></i>`;
+    }).join("");
+    sky.innerHTML = `${stars}<i class="hub-sky-shooting"></i><i class="hub-sky-cloud is-one"></i><i class="hub-sky-cloud is-two"></i><i class="hub-sky-cloud is-three"></i>`;
+    media.after(sky);
+
+    let frame = 0;
+    const scrollRoots = [window, document.querySelector(".app-main")].filter(Boolean);
+    const readScroll = () => Math.max(window.scrollY || 0, document.querySelector(".app-main")?.scrollTop || 0);
+    const update = () => {
+      frame = 0;
+      const rect = hero.getBoundingClientRect();
+      if (rect.bottom < 0 || !rect.height) return;
+      hero.style.setProperty("--hero-scroll", Math.min(rect.height, readScroll()).toFixed(1));
+    };
+    const onScroll = () => { if (!frame && !reducedMotion()) frame = requestAnimationFrame(update); };
+    scrollRoots.forEach((root) => root.addEventListener("scroll", onScroll, { passive: true }));
+  }
+
+  // Shared-element transitions: a copy of what was tapped travels to its place on the next screen.
+  function flyImage(src, from, to, { fromRadius = "50%", toRadius = "50%", duration = 420, fadeOut = false } = {}) {
+    if (!src || !from?.width || !to?.width || reducedMotion() || typeof Element.prototype.animate !== "function") return null;
+    const clone = document.createElement("img");
+    clone.className = "app-fx-flight";
+    clone.src = src;
+    clone.alt = "";
+    clone.setAttribute("aria-hidden", "true");
+    document.body.append(clone);
+    const frame = (rect, radius, opacity) => ({ transform: `translate(${rect.left}px, ${rect.top}px)`, width: `${rect.width}px`, height: `${rect.height}px`, borderRadius: radius, opacity });
+    const animation = clone.animate([frame(from, fromRadius, 1), frame(to, toRadius, fadeOut ? 0 : 1)], { duration, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+    const done = () => clone.remove();
+    animation.onfinish = done; animation.oncancel = done;
+    return animation;
+  }
+
+  function waitFor(find, timeout = 1600) {
+    return new Promise((resolve) => {
+      const started = performance.now();
+      const check = () => {
+        const found = find();
+        if (found) resolve(found);
+        else if (performance.now() - started > timeout) resolve(null);
+        else requestAnimationFrame(check);
+      };
+      check();
+    });
+  }
+
+  function setupSharedTransitions() {
+    document.addEventListener("click", async (event) => {
+      if (reducedMotion()) return;
+      // Avatar of a post or comment -> header of the profile.
+      const avatarButton = event.target.closest(".app-avatar-button[data-app-profile-id]");
+      if (avatarButton) {
+        const source = avatarButton.querySelector("img.app-avatar, img");
+        const from = source?.getBoundingClientRect();
+        const src = source?.currentSrc || source?.src;
+        if (!from?.width) return;
+        const target = await waitFor(() => {
+          const image = document.querySelector(".app-view.is-active .app-profile-avatar");
+          const rect = image?.getBoundingClientRect();
+          return image?.complete && rect?.width ? image : null;
+        });
+        if (!target) return;
+        target.style.visibility = "hidden";
+        const flight = flyImage(src, from, target.getBoundingClientRect(), { duration: 460 });
+        const reveal = () => { target.style.visibility = ""; };
+        if (flight) { flight.finished.then(reveal, reveal); } else reveal();
+        return;
+      }
+      // Game tile -> the game fills the screen.
+      const tile = event.target.closest(".hub-v2-game-list > button[data-app-view]");
+      if (tile) {
+        const image = tile.querySelector("img");
+        const from = image?.getBoundingClientRect();
+        flyImage(image?.currentSrc || image?.src, from, { left: 0, top: 0, width: innerWidth, height: innerHeight }, { fromRadius: "14px", toRadius: "0px", duration: 460, fadeOut: true });
+      }
+    }, { capture: true });
+
+    // Passport series change: the card turns over to reveal the new series.
+    document.addEventListener("click", (event) => {
+      const option = event.target.closest("[data-passport-series]");
+      const card = document.getElementById("hubPassportPreview");
+      if (!option || !card || reducedMotion() || option.dataset.passportSeries === card.dataset.passportSeries) return;
+      card.classList.remove("is-flipping");
+      void card.offsetWidth;
+      card.classList.add("is-flipping");
+      setTimeout(() => card.classList.remove("is-flipping"), 760);
+    }, { capture: true });
+  }
+
+  // Player: optional vinyl mode (the cover becomes a spinning record), remembered on this device.
+  function setupVinylMode() {
+    const screen = document.getElementById("hubPlayerScreen");
+    const stage = screen?.querySelector(".hub-player-art-stage");
+    if (!screen || !stage || stage.querySelector(".hub-vinyl-toggle")) return;
+    const key = "immigre-player-vinyl";
+    let enabled = false;
+    try { enabled = localStorage.getItem(key) === "1"; } catch {}
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "hub-vinyl-toggle";
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8"/></svg>';
+    const apply = () => {
+      screen.classList.toggle("is-vinyl", enabled);
+      button.setAttribute("aria-pressed", String(enabled));
+      button.setAttribute("aria-label", enabled ? "Afficher la pochette" : "Mode vinyle");
+      button.title = enabled ? "Afficher la pochette" : "Mode vinyle";
+    };
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      enabled = !enabled;
+      try { localStorage.setItem(key, enabled ? "1" : "0"); } catch {}
+      apply();
+    });
+    stage.append(button);
+    apply();
+  }
+
+  // Bottom sheets: drag the handle or the title down to close, with an elastic spring back.
+  const SHEETS = [
+    { panel: ".app-sheet", grip: ".app-sheet-handle, .app-sheet-heading", close: "[data-close-sheet], #appProfileEditClose" },
+    { panel: ".kafpoints-panel", grip: ".kafpoints-panel > header", close: ".kafpoints-close" },
+    { panel: ".hub-passport-save-panel", grip: ".hub-passport-save-panel > header, .hub-passport-save-panel > h2", close: "[data-passport-save-close]" },
+    { panel: ".hub-home-customize-panel", grip: ".hub-home-customize-panel > header", close: "#hubHomeCustomizeClose" },
+  ];
+
+  function setupElasticSheets() {
+    let drag = null;
+    document.addEventListener("pointerdown", (event) => {
+      if (event.button > 0 || event.target.closest("button, input, textarea, select, a, label")) return;
+      for (const sheet of SHEETS) {
+        const grip = event.target.closest(sheet.grip);
+        const panel = grip?.closest(sheet.panel);
+        if (!panel) continue;
+        const closer = panel.querySelector(sheet.close) || panel.parentElement?.querySelector(sheet.close);
+        if (!closer) return;
+        drag = { panel, closer, id: event.pointerId, startY: event.clientY, lastY: event.clientY, lastAt: performance.now(), velocity: 0, dy: 0 };
+        return;
+      }
+    }, { passive: true });
+    document.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const now = performance.now();
+      drag.velocity = (event.clientY - drag.lastY) / Math.max(1, now - drag.lastAt);
+      drag.lastY = event.clientY; drag.lastAt = now;
+      const raw = event.clientY - drag.startY;
+      drag.dy = raw > 0 ? raw : raw * 0.2;
+      if (Math.abs(raw) < 6) return;
+      drag.panel.style.transition = "none";
+      drag.panel.style.transform = `translateY(${drag.dy}px)`;
+    }, { passive: true });
+    const release = (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const { panel, closer, dy, velocity } = drag;
+      drag = null;
+      const reset = () => { panel.style.transform = ""; panel.style.transition = ""; };
+      if (Math.abs(dy) < 6) { reset(); return; }
+      if (dy > 110 || velocity > 0.7) {
+        const height = panel.getBoundingClientRect().height || 400;
+        const out = typeof panel.animate === "function" && !reducedMotion()
+          ? panel.animate([{ transform: `translateY(${dy}px)` }, { transform: `translateY(${height + 40}px)` }], { duration: 200, easing: "cubic-bezier(.4,0,1,1)" })
+          : null;
+        const finish = () => { closer.click(); requestAnimationFrame(reset); };
+        if (out) { panel.style.transform = `translateY(${height + 40}px)`; out.onfinish = finish; } else finish();
+        return;
+      }
+      if (typeof panel.animate === "function" && !reducedMotion()) {
+        panel.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(-10px)", offset: 0.6 }, { transform: "translateY(3px)", offset: 0.82 }, { transform: "translateY(0)" }], { duration: 460, easing: "cubic-bezier(.2,.8,.2,1)" });
+      }
+      reset();
+    };
+    document.addEventListener("pointerup", release, { passive: true });
+    document.addEventListener("pointercancel", release, { passive: true });
+  }
+
+  window.ImmigreFx = { reactionBurst, coinShower };
+
+  const setup = () => { setupPassportHolo(); setupLiquidNav(); setupLivingSky(); setupSharedTransitions(); setupVinylMode(); setupElasticSheets(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup, { once: true });
+  else setup();
 })();

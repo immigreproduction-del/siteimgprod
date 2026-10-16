@@ -2771,6 +2771,7 @@
     if (!indicator) return;
     const ready = distance >= 64;
     indicator.style.setProperty("--pull-distance", distance + "px");
+    indicator.style.setProperty("--pull-progress", Math.min(1, distance / 64).toFixed(3));
     indicator.classList.toggle("is-ready", ready);
     const label = $("#appPullRefreshLabel");
     if (label && !state.pullRefreshing) label.textContent = ready ? "Relâche pour actualiser" : "Tire pour actualiser";

@@ -29,14 +29,46 @@
   function rememberLifetime(data, { announce = true } = {}) {
     const key = "immigre-kafpoints-lifetime";
     const previous = Number(localStorage.getItem(key) || data.lifetime || 0);
-    if (announce && data.lifetime > previous) showKafToast(data.lifetime - previous);
+    const gained = announce && data.lifetime > previous ? data.lifetime - previous : 0;
+    if (gained) {
+      showKafToast(gained);
+      window.dispatchEvent(new CustomEvent("immigre:kafpoints-gained", { detail: { amount: gained } }));
+    }
     localStorage.setItem(key, String(data.lifetime));
+    return gained;
   }
 
-  function updateButtons() {
+  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("app-reduced-motion");
+
+  // After a gain the balance rolls up once the flying coins reach the badge (app-fx.js).
+  function rollBalance(value, from, to) {
+    const started = performance.now() + 650;
+    const step = (now) => {
+      if (value.dataset.rollTarget !== String(to)) return;
+      const progress = Math.min(1, Math.max(0, (now - started) / 1100));
+      const eased = 1 - Math.pow(1 - progress, 3);
+      value.textContent = Math.round(from + (to - from) * eased).toLocaleString("fr-FR");
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    value.dataset.rollTarget = String(to);
+    value.textContent = from.toLocaleString("fr-FR");
+    requestAnimationFrame(step);
+  }
+
+  function updateButtons({ from = null } = {}) {
     buttons.forEach((button) => {
       const value = button.querySelector("[data-kafpoints-value]");
-      if (value) value.textContent = dashboard ? dashboard.balance.toLocaleString("fr-FR") : "—";
+      const to = dashboard?.balance;
+      if (value && Number.isFinite(from) && Number.isFinite(to) && to > from && !reducedMotion()) {
+        rollBalance(value, from, to);
+        button.classList.remove("is-gaining");
+        void button.offsetWidth;
+        button.classList.add("is-gaining");
+        setTimeout(() => button.classList.remove("is-gaining"), 2200);
+      } else if (value) {
+        delete value.dataset.rollTarget;
+        value.textContent = dashboard ? dashboard.balance.toLocaleString("fr-FR") : "—";
+      }
       button.hidden = !dashboard;
       button.classList.toggle("has-points", Boolean(dashboard?.balance));
     });
@@ -94,7 +126,12 @@
       if (response.status === 401) { dashboard = null; updateButtons(); return null; }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Kafpoints indisponibles.");
-      dashboard = data; updateButtons(); render(); rememberLifetime(data, { announce }); return data;
+      const previousBalance = dashboard?.balance;
+      dashboard = data;
+      const gained = rememberLifetime(data, { announce });
+      updateButtons({ from: gained ? previousBalance : null });
+      render();
+      return data;
     })().catch(() => null).finally(() => { loading = null; });
     return loading;
   }
