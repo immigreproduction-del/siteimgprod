@@ -115,3 +115,57 @@
 
 @keyframes polish-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
 @media (prefers-reduced-motion: reduce) { #hubV2GamesView .hub-v2-games-hero img { animation: none; } }
+
+/* ---------- Musique : Albums, Radio, Klips ---------- */
+#hubMusicView .hub-album-card { position: relative; overflow: hidden; border-radius: 18px; transition: transform .2s ease, box-shadow .2s ease; }
+#hubMusicView .hub-album-card:active { transform: scale(.98); }
+#hubMusicView .hub-album-card img { border-radius: 12px; box-shadow: 8px 0 0 -2px #0d0c12, 14px 0 0 -2px #222, 0 10px 22px -8px rgba(0, 0, 0, .8); transition: transform .3s ease; }
+#hubMusicView .hub-album-card:hover img { transform: rotate(-3deg) scale(1.03); }
+#hubMusicView .hub-radio-card { position: relative; overflow: hidden; border-radius: 20px; background: radial-gradient(circle at 100% 0%, rgba(255, 106, 61, .25), transparent 55%), linear-gradient(160deg, #1b1420, #111016); }
+#hubMusicView .hub-radio-card > span { display: inline-flex; align-items: center; gap: 6px; }
+#hubMusicView .hub-radio-card > span::before { width: 7px; height: 7px; content: ""; border-radius: 50%; background: #ff3b4e; box-shadow: 0 0 8px #ff3b4e; animation: polish-onair 1.4s ease-in-out infinite; }
+#hubMusicView .hub-radio-art { position: relative; overflow: hidden; border-radius: 16px; background: radial-gradient(circle, rgba(255, 106, 61, .35), transparent 70%), #1a1215; }
+#hubMusicView .hub-radio-art::after { position: absolute; right: 18%; bottom: 14%; left: 18%; height: 34%; content: ""; background: repeating-linear-gradient(90deg, #ff6a3d 0 5px, transparent 5px 10px); -webkit-mask: linear-gradient(0deg, #000 20%, transparent); mask: linear-gradient(0deg, #000 20%, transparent); opacity: .55; animation: polish-eq 1.1s ease-in-out infinite alternate; transform-origin: bottom; }
+#hubMusicView .hub-radio-art-green { background: radial-gradient(circle, rgba(83, 230, 165, .3), transparent 70%), #111a16; }
+#hubMusicView .hub-radio-art-green::after { background: repeating-linear-gradient(90deg, #53e6a5 0 5px, transparent 5px 10px); }
+#hubMusicView .hub-radio-card .hub-primary-button { border: 0; border-radius: 999px; background: linear-gradient(90deg, #ff6a3d, #ffb347); color: #1d0a00; font-weight: 900; box-shadow: 0 10px 24px -10px #ff6a3d; }
+#hubMusicView .hub-clip-card { overflow: hidden; border-radius: 20px; background: #121118; box-shadow: 0 16px 34px -20px rgba(255, 60, 60, .5); }
+#hubMusicView .hub-clip-copy small { color: #ff4d5e; }
+#hubMusicView .hub-clip-youtube { border-radius: 999px; background: #ff0033; color: #fff; border: 0; font-weight: 900; }
+
+/* ---------- Lecteur plein écran : halo à la couleur de la pochette ---------- */
+#hubPlayerScreen::before { position: absolute; inset: 0; z-index: 0; content: ""; background: radial-gradient(ellipse at 50% 22%, color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 32%, transparent), transparent 60%), radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 14%, transparent), transparent 55%); pointer-events: none; }
+#hubPlayerScreen .hub-player-art { border-radius: 20px; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .8), 0 0 60px -10px color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 55%, transparent); }
+#hubPlayerScreen .hub-player-controls .hub-main-play { background: var(--hub-track-accent, var(--app-orange)); box-shadow: 0 12px 30px -8px var(--hub-track-accent, var(--app-orange)); }
+#hubPlayerScreen .hub-player-chip,
+#hubPlayerScreen .hub-player-share { border-color: color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 40%, rgba(255, 255, 255, .15)); background: color-mix(in srgb, var(--hub-track-accent, #ff6a3d) 10%, rgba(255, 255, 255, .04)); }
+
+/* ---------- Fenêtres (publication, connexion, édition…) ---------- */
+.app-sheet { border-top: 1px solid rgba(255, 255, 255, .1); background: radial-gradient(ellipse at 50% 0%, rgba(255, 106, 61, .14), transparent 45%), var(--app-surface, #15161b); }
+.app-sheet .app-sheet-handle { width: 44px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, .25); }
+.app-sheet :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) { border-radius: 14px; transition: border-color .2s ease, box-shadow .2s ease; }
+.app-sheet :is(input, textarea, select):focus { border-color: var(--app-orange, #ff6a3d); box-shadow: 0 0 0 3px rgba(255, 106, 61, .2); outline: 0; }
+.app-sheet .app-button:not(.app-button-small) { border: 0; border-radius: 999px; background: linear-gradient(90deg, #ff6a3d, #ffb347); color: #1d0a00; font-weight: 900; box-shadow: 0 10px 26px -10px #ff6a3d; }
+#appComposeSheet .app-compose-tools > * { border-radius: 999px; }
+#appComposeSheet #appComposeBody { border-radius: 18px; }
+.app-auth-sheet .app-sheet-heading h2 { background: linear-gradient(90deg, #fff, #ffb347); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.app-auth-sheet .app-sheet-heading .app-kicker { color: #53e6a5; }
+
+/* ---------- Détail d'un post ---------- */
+.app-post-detail-panel { border-radius: 22px 22px 0 0; background: radial-gradient(ellipse at 50% 0%, rgba(255, 106, 61, .12), transparent 45%), var(--app-surface, #15161b); }
+.app-post-detail-heading { border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.app-post-detail-heading button { border-radius: 50%; background: rgba(255, 255, 255, .06); }
+.app-post-detail .app-post-highlight { box-shadow: 0 0 0 2px rgba(255, 106, 61, .5), 0 16px 40px -18px #ff6a3d; }
+
+/* ---------- Création de Kapsule ---------- */
+.kapsule-composer-panel { border-top: 1px solid rgba(255, 255, 255, .1); background: radial-gradient(ellipse at 50% 0%, rgba(255, 92, 138, .18), transparent 50%), var(--app-surface, #181a1f); }
+.kapsule-composer-panel header strong { background: linear-gradient(90deg, #fff, #ff8fb0); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.15rem; }
+.kapsule-composer-preview { border-style: solid; border-color: rgba(255, 92, 138, .25); background: radial-gradient(circle, rgba(255, 92, 138, .1), transparent 70%), #0b0c0f; }
+.kapsule-tool { border-radius: 999px; transition: transform .15s ease, border-color .2s ease; }
+.kapsule-tool:active { transform: scale(.96); }
+.kapsule-caption { border-radius: 999px; }
+.kapsule-publish:not(:disabled) { background: linear-gradient(90deg, #ff6a3d, #ff5c8a) !important; color: #fff !important; }
+
+@keyframes polish-onair { 50% { opacity: .3; } }
+@keyframes polish-eq { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { #hubMusicView .hub-radio-card > span::before, #hubMusicView .hub-radio-art::after { animation: none; } }
