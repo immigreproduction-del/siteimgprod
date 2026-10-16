@@ -446,3 +446,41 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   peek.click();
 });
+
+
+/* Fenêtre de publication : aperçu en direct du post et anneau de caractères. */
+(() => {
+  "use strict";
+  const body = document.getElementById("appComposeBody");
+  const count = document.getElementById("appComposeCount");
+  const writing = body?.closest(".compose-writing");
+  if (!body || !count || !writing) return;
+  const escapeText = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+  const preview = document.createElement("div");
+  preview.className = "compose-live-preview";
+  preview.hidden = true;
+  preview.setAttribute("aria-live", "polite");
+  writing.after(preview);
+
+  function render() {
+    const text = body.value;
+    const length = text.length;
+    const max = Number(body.maxLength) || 700;
+    count.style.setProperty("--fill", String(Math.min(1, length / max)));
+    count.classList.toggle("is-near", length >= max * .85 && length < max);
+    count.classList.toggle("is-full", length >= max);
+    const media = document.querySelectorAll("#appUploadPreview > *").length;
+    if (!text.trim()) { preview.hidden = true; return; }
+    const user = window.ImmigreSocialKit?.user?.() || {};
+    const formatted = (window.ImmigreEmotes?.format ? window.ImmigreEmotes.format(text) : escapeText(text))
+      .replace(/(^|\s)#([\p{L}\p{N}_]{2,40})/gu, "$1<b>#$2</b>")
+      .replace(/(^|\s)@([\p{L}\p{N}_.-]{3,24})/gu, "$1<i>@$2</i>")
+      .replace(/\n/g, "<br />");
+    const avatar = window.ImmigreSocialKit?.avatar?.(user.avatarUrl) || "/assets/logos/immigre-production-logo.png";
+    preview.innerHTML = `<small>APERÇU</small><header><img src="${escapeText(avatar)}" alt="" /><strong>${escapeText(user.displayName || user.username || "Toi")}</strong><span>@${escapeText(user.username || "toi")} · maintenant</span></header><p>${formatted}</p>${media ? `<em>+ ${media} média${media > 1 ? "s" : ""}</em>` : ""}`;
+    preview.hidden = false;
+  }
+  body.addEventListener("input", render);
+  new MutationObserver(render).observe(count, { childList: true, characterData: true, subtree: true });
+  document.getElementById("appComposeForm")?.addEventListener("reset", () => setTimeout(render, 0));
+})();
