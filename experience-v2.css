@@ -376,3 +376,11 @@ body.classic-app-home #hubV2ProgramV2 .exp-today { margin: 0; }
 .exp-streak svg { width: 15px; height: 15px; fill: #ff8a3d; transform-origin: 50% 90%; animation: exp-streak-flicker 1.6s ease-in-out infinite; filter: drop-shadow(0 0 4px rgba(255, 120, 50, .6)); }
 @keyframes exp-streak-flicker { 0%, 100% { transform: scale(1) rotate(-2deg); } 40% { transform: scale(1.12, .94) rotate(3deg); } 70% { transform: scale(.95, 1.08) rotate(-1deg); } }
 @media (prefers-reduced-motion: reduce) { .exp-streak svg { animation: none; } }
+
+/* Chargement des missions pendant que la session répond (au lieu de l'accueil invité). */
+.exp-missions-loading { display: grid; gap: 10px; padding: 14px 0 6px; }
+.exp-missions-loading i { height: 58px; border-radius: 16px; background: linear-gradient(100deg, rgba(255, 255, 255, .04) 30%, rgba(255, 255, 255, .09) 50%, rgba(255, 255, 255, .04) 70%); background-size: 300% 100%; animation: exp-loading-shine 1.4s ease-in-out infinite; }
+.exp-missions-loading i:nth-child(2) { opacity: .7; }
+.exp-missions-loading i:nth-child(3) { opacity: .45; }
+@keyframes exp-loading-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .exp-missions-loading i { animation: none; } }

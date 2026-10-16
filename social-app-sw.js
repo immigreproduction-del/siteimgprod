@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v211";
+const CACHE_NAME = "immigre-social-shell-v212";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -50,6 +50,8 @@ const APP_SHELL = [
   "/app-finish.css",
   "/social-finish.css",
   "/player-v3.css",
+  "/v3-welcome.css",
+  "/v3-welcome.js",
   "/sun-times.js",
   "/social-pulse.js",
   "/app-gestures.js",

@@ -2460,6 +2460,12 @@
     const returning = localStorage.getItem("immigre-app-launched") === "1";
     localStorage.setItem("immigre-app-launched", "1");
     if (!returning) { localStorage.setItem(key, "1"); return; }
+    if (version.startsWith("3") && window.ImmigreV3Welcome) {
+      localStorage.setItem(key, "1");
+      document.body.classList.remove("app-intro-welcome-open");
+      window.ImmigreV3Welcome.open(config);
+      return;
+    }
     $("#hubUpgradeVersion").textContent = `MISE À JOUR ${config.contentLabel || version}`;
     $("#hubUpgradeTitle").textContent = config.contentTitle || "Immigré App évolue";
     $("#hubUpgradeMessage").textContent = config.contentMessage || "Les nouveautés sont déjà installées.";
@@ -2708,7 +2714,7 @@
     $("#hubShuffle").addEventListener("click", () => { nativeHaptic(); state.shuffle = !state.shuffle; state.shuffleHistory = state.currentTrack && state.shuffle ? [state.currentTrack] : []; state.shuffleHistoryIndex = state.shuffleHistory.length ? 0 : -1; if (state.shuffle) resetShuffleCycle(state.contextList.length ? state.contextList : state.tracks, state.currentTrack); else { state.shuffleCycle = null; persistShuffleCycle(); } localStorage.setItem("immigre-app-shuffle", state.shuffle); persistShuffleHistory(); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setShuffle({ enabled: false }).catch(() => {}); updatePlayerUi(); });
     $("#hubRepeat").addEventListener("click", () => { nativeHaptic(); state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off"; localStorage.setItem("immigre-app-repeat", state.repeat); if (state.androidNative && state.androidCurrentNativeId) androidAudio.setRepeat({ mode: state.repeat }).catch(() => {}); updatePlayerUi(); showToast(state.repeat === "one" ? "Titre en boucle" : state.repeat === "all" ? "Liste en boucle" : "Répétition désactivée"); });
     $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; const duration = state.currentDuration || state.androidDuration / 1000; if (duration > 0) seekPlayback(ratio * duration); });
-    $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); });
+    $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); window.ImmigreFx?.haptic?.(active ? "success" : "light"); });
     window.addEventListener("immigre:viewchange", (event) => onViewChange(event.detail?.view || "home"));
     bindSwipe(); bindMusicSpaceSwipe();
   }

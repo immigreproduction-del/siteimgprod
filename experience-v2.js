@@ -93,9 +93,19 @@
     resume.innerHTML = `<img src="${escape(safeImage(current.track.artwork))}" alt=""><span><small>${current.playing ? "EN ÉCOUTE" : "ON REPREND ?"}</small><strong>${escape(current.track.title)}</strong></span><button type="button" class="exp-button" data-exp-resume>${current.playing ? "Mettre en pause" : "Reprendre l’écoute"}</button>`;
   }
 
+  function knownAccount() {
+    if (window.ImmigreSocialKit?.user?.()) return true;
+    try { return Boolean(JSON.parse(localStorage.getItem("immigre-v2-identity") || "null")?.id); } catch { return false; }
+  }
+
   function renderMissions() {
     const target = $("#expMissions");
     if (!target) return;
+    // Tant que la session n'a pas répondu, un compte déjà connu sur cet appareil voit un chargement, jamais l'accueil invité.
+    if (!state.data?.user && (!state.data || state.error) && knownAccount()) {
+      target.innerHTML = `<div class="exp-missions-loading" aria-busy="true"><i></i><i></i><i></i></div>`;
+      return;
+    }
     if (!state.data?.user) {
       target.innerHTML = `<div class="exp-guest-program">${icon("star")}<h3>Fais comme chez toi.</h3><p>Écoute, joue, découvre. Avec un compte, retrouve aussi tes missions et ta collection.</p>${action("account", "Rejoindre la kommu", "exp-button")}${action("social", "Découvrir le Social", "exp-link")}</div>`;
       return;

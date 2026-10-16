@@ -939,22 +939,21 @@
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        const apkVersion = versionName || "2.0.2";
-        setVersion(`${apkVersion} · V2 officielle`);
+        setVersion(`3.0 · La V3${versionName ? ` · build ${versionName}` : ""}`);
       } catch {
-        setVersion("2.0.2 · V2 officielle");
+        setVersion("3.0 · La V3");
       }
       return;
     }
 
     if (platform.isIos) {
       platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
-      setVersion("V2.0 officielle");
+      setVersion("3.0 · La V3");
       return;
     }
 
     platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
-    setVersion("V2.0 officielle");
+    setVersion("3.0 · La V3");
   }
 
   function openVersionHistory() {
@@ -962,7 +961,7 @@
     showSettingsSection("about");
     window.setTimeout(() => {
       $("#appVersionHistory").open = true;
-      $("#appV2PatchNotes").open = true;
+      $("#appV3PatchNotes").open = true;
       $(".app-settings-version-card")?.scrollIntoView({
         behavior: state.reducedMotion ? "auto" : "smooth",
         block: "start",

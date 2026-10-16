@@ -111,3 +111,9 @@
 @media (prefers-reduced-motion: reduce) {
   #hubMiniPlayer .hub-mini-art img, .app-media-lightbox-content :is(img, video), .hub-upgrade-card, .immigre-announcement-card, .kqm-sound-prompt-logo, #kqmGame .kqm-finish-emblem img { animation: none; }
 }
+
+/* Fluidité tactile partout : pas de délai de double tap, pas de flash gris au toucher, pas de rebond du cadre en app installée. */
+button, a, summary, label, [role="button"], [data-app-view], .app-tabbar * { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
+.app-main, .hub-player-screen, .v3w-cards { overscroll-behavior: contain; }
+img { -webkit-user-drag: none; }

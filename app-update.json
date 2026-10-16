@@ -5,12 +5,18 @@
   "apkUrl": "/assets/downloads/Immigre-App-v2.0.3.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v2.0.3.apk",
   "message": "V2.0.3 : enregistre tes messages vocaux directement dans le Social avec le micro du téléphone.",
-  "contentVersion": "2.0.0-official.1",
-  "contentLabel": "VERSION 2.0 · LA V2 OFFICIELLE",
-  "contentTitle": "Il s’en est passé des choses depuis la V1.2.8… 👀",
-  "contentMessage": "L’accueil, la musique, le Social, les jeux, les profils et toute l’expérience de la Kommu ont bien évolué. Bon bah… bienvenue dans la V2 officielle 🎉",
-  "contentNotes": [],
+  "contentVersion": "3.0.0",
+  "contentLabel": "VERSION 3 · LA REFONTE",
+  "contentTitle": "Bienvenue dans la V3",
+  "contentMessage": "La refonte totale. Tout a été repensé, du premier écran au dernier bouton.",
+  "contentNotes": [
+    "Refonte totale de tous les écrans",
+    "Kapsules : tes moments visibles 24 h",
+    "QVGDK en studio TV, Kafblindtest néon",
+    "Lecteur V3 et nouveau mode soirée",
+    "Navigation au swipe, 6 nouvelles missions"
+  ],
   "contentImage": "/assets/announcements/immigre-app-v2-celebration.png",
   "contentImageAlt": "Célébration de la V2 d’Immigré App",
-  "contentActionLabel": "Voir le patch complet depuis la V1.2.8"
+  "contentActionLabel": "Voir le patch complet de la V3"
 }
