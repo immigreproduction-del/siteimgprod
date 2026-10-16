@@ -181,7 +181,7 @@ html .hub-player-screen.is-vinyl .hub-player-art { border-radius: 50%; backgroun
 .app-profile-summary.has-banner .app-profile-identity { position: relative; z-index: 1; margin-top: -44px; align-items: start; }
 .app-profile-summary.has-banner .app-profile-avatar-wrap { border-radius: 50%; box-shadow: 0 0 0 4px var(--app-bg, #0b0c0f), 0 12px 30px rgba(0, 0, 0, .45); }
 .app-profile-summary.has-banner .app-profile-name { padding-top: 48px; }
-.app-profile-summary.has-banner .app-profile-actions { align-self: start; margin-top: 52px; }
+@media (min-width: 601px) { .app-profile-summary.has-banner .app-profile-actions { align-self: start; margin-top: 52px; } }
 
 .app-profile-track { display: grid; grid-template-columns: 52px minmax(0, 1fr) 38px; align-items: center; gap: 11px; width: 100%; margin-top: 12px; padding: 8px; border: 1px solid color-mix(in srgb, var(--profile-accent, #ffd32e) 40%, transparent); border-radius: 14px; background: linear-gradient(110deg, color-mix(in srgb, var(--profile-accent, #ffd32e) 14%, transparent), transparent 70%), var(--app-surface, #15171c); color: var(--app-text, #fff); text-align: left; cursor: pointer; }
 .app-profile-track img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; }
