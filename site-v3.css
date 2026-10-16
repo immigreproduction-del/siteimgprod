@@ -377,6 +377,56 @@ html.site-v3.public-site-redesign :is(.content-surface-tabs button.is-active, .c
   box-shadow: 0 8px 20px -10px var(--sec);
 }
 
+/* Sous-onglets Musique / Klips : un grand sélecteur bien visible en haut de page. */
+html.site-v3.public-site-redesign .content-surface-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(520px, 100%);
+  margin: 0 0 18px;
+  padding: 5px;
+  border: 1px solid var(--v3-line-2);
+  border-radius: 999px;
+  background: var(--v3-glass-strong);
+  box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .8);
+}
+html.site-v3.public-site-redesign body[data-page="clips"] .content-surface-tabs.clip-surface-tabs {
+  display: grid;
+  width: min(520px, calc(100% - 40px));
+  margin: 0 auto 18px;
+}
+html.site-v3.public-site-redesign .content-surface-tabs button {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--v3-text);
+  font-size: .95rem;
+  font-weight: 900;
+  letter-spacing: .03em;
+  opacity: .72;
+  transition: background .25s ease, opacity .2s ease, box-shadow .25s ease;
+}
+html.site-v3.public-site-redesign .content-surface-tabs button::before { font-size: 1.15rem; line-height: 1; }
+html.site-v3.public-site-redesign .content-surface-tabs button[data-page="music"]::before { content: "🎧"; }
+html.site-v3.public-site-redesign .content-surface-tabs button[data-page="clips"]::before { content: "🎬"; }
+html.site-v3.public-site-redesign .content-surface-tabs button:hover { background: var(--v3-glass-2); opacity: 1; }
+html.site-v3.public-site-redesign .content-surface-tabs button.is-active {
+  background: linear-gradient(90deg, var(--sec), var(--sec-2));
+  color: #fff;
+  opacity: 1;
+  box-shadow: 0 10px 26px -10px var(--sec);
+}
+@media (max-width: 560px) {
+  html.site-v3.public-site-redesign .content-surface-tabs { width: 100%; }
+  html.site-v3.public-site-redesign body[data-page="clips"] .content-surface-tabs.clip-surface-tabs { width: calc(100% - 86px); margin: 0 auto 14px 12px; }
+  html.site-v3.public-site-redesign .content-surface-tabs button { min-height: 48px; padding: 0 12px; }
+}
+
 /* ---------- Bannières d'en-tête ---------- */
 html.site-v3.public-site-redesign .page-heading {
   position: relative;
