@@ -1310,6 +1310,9 @@
       if (!$("#hubNativeUpdate")?.hidden) return;
       if (!$("#hubPlayerScreen").hidden) return closePlayer();
       if (!$("#hubMoreSheet").hidden) return closeMore();
+      // Same logic as the swipe: back out of menus, then to the home tab, then leave the app.
+      if (window.ImmigreNav?.back?.()) return;
+      if (document.body.dataset.appScreen !== "home") { document.querySelector('.app-bottom-nav [data-app-view="home"]')?.click(); return; }
       window.Capacitor?.Plugins?.App?.minimizeApp?.();
     });
   }
@@ -2732,8 +2735,17 @@
   window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity({ force: true }), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
   // Sticky bars sit just under the app header, whatever its height (safe area, standalone…).
   const appHeader = document.querySelector(".app-header");
-  const syncHeaderHeight = () => { if (appHeader?.offsetHeight) document.documentElement.style.setProperty("--app-header-height", `${appHeader.offsetHeight}px`); };
+  // In the home-screen app the page scrolls inside .app-main, below the header: the offset is then 0.
+  const syncHeaderHeight = () => {
+    if (!appHeader?.offsetHeight) return;
+    const main = document.querySelector(".app-main");
+    const innerScroll = main && /auto|scroll/.test(getComputedStyle(main).overflowY);
+    const offset = innerScroll ? Math.max(0, appHeader.getBoundingClientRect().bottom - main.getBoundingClientRect().top) : appHeader.offsetHeight;
+    document.documentElement.style.setProperty("--app-header-height", `${Math.round(offset)}px`);
+  };
   syncHeaderHeight();
+  window.addEventListener("resize", syncHeaderHeight);
+  window.addEventListener("immigre:viewchange", () => requestAnimationFrame(syncHeaderHeight));
   if (appHeader && typeof ResizeObserver === "function") new ResizeObserver(syncHeaderHeight).observe(appHeader);
 
   window.ImmigreExperienceBridge = {

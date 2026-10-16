@@ -2802,7 +2802,8 @@
     const order = ["home", "music", "feed", "live", "games", "profile", "passport", "settings"];
     const previousIndex = order.indexOf(previousView);
     const nextIndex = order.indexOf(nextView);
-    document.documentElement.dataset.appTransition = previousIndex >= 0 && nextIndex >= 0 && nextIndex < previousIndex ? "back" : "forward";
+    document.documentElement.dataset.appTransition = state.navDirection || (previousIndex >= 0 && nextIndex >= 0 && nextIndex < previousIndex ? "back" : "forward");
+    state.navDirection = "";
     if (state.reducedMotion || window.ImmigreRuntime?.enabled?.("polishV2") === false || typeof document.startViewTransition !== "function") {
       update();
       return;
@@ -3601,6 +3602,16 @@
     avatar: avatarUrl,
     image: compatibleCloudinaryImageUrl,
     shareTrack,
+    // Navigation gestures (app-gestures.js): where we are, and a way to move with a direction.
+    navState: () => {
+      const own = !state.profileId && !state.profileUsername
+        || (state.user && (String(state.profileId) === String(state.user.id) || state.profileUsername === state.user.username));
+      return { screen: document.body.dataset.appScreen || state.screen, ownProfile: Boolean(own), postDetailOpen: !$("#appPostDetail")?.hidden };
+    },
+    go: (view, direction = "") => {
+      state.navDirection = direction;
+      setView(view, { preserveProfile: true, loadProfile: view === "profile" });
+    },
   };
 
   window.ImmigrePush = {
