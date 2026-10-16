@@ -3,7 +3,27 @@
   if (!view) return;
   const $ = (selector) => view.querySelector(selector);
   const $$ = (selector) => [...view.querySelectorAll(selector)];
-  const state = { dashboard: null, health: null, tab: "overview", epoch: 0, draftLoaded: false, previewSignature: "" };
+  const state = { dashboard: null, health: null, tab: "overview", epoch: 0, draftLoaded: false, previewSignature: "", moderation: [], moderationFilter: "all", member: null };
+  const TABS = ["overview", "members", "moderation", "animation", "notifications", "health"];
+
+  // Readable names for the journal.
+  const AUDIT_LABELS = {
+    "kafpoints-adjusted": "🎁 Kafpoints ajustés", "kafmillion-personal-bonus-granted": "🎮 Parties offertes",
+    "notification-broadcast": "📣 Annonce + push", "announcement-created": "📣 Annonce publiée",
+    "game-control-updated": "🕹️ Réglages des jeux", "daily-missions-updated": "🎯 Missions programmées",
+    "operation-created": "⚡ Opération créée", "operation-active": "⚡ Opération reprise", "operation-paused": "⏸️ Opération en pause",
+    "operation-cancelled": "✖️ Opération annulée", "member-notified": "✉️ Message envoyé", "member-muted": "🔇 Membre en sourdine",
+    "member-unmuted": "🔊 Sourdine levée", "content-removed": "🛡️ Contenu supprimé",
+  };
+
+  function timeAgo(value) {
+    const elapsed = Date.now() - new Date(value || 0).getTime();
+    if (!Number.isFinite(elapsed) || elapsed < 0) return "";
+    if (elapsed < 5 * 60000) return "en ligne";
+    if (elapsed < 3600000) return `il y a ${Math.round(elapsed / 60000)} min`;
+    if (elapsed < 86400000) return `il y a ${Math.round(elapsed / 3600000)} h`;
+    return `il y a ${Math.round(elapsed / 86400000)} j`;
+  }
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -39,17 +59,38 @@
     if (!dashboard) return;
     const stats = dashboard.stats || {};
     const metrics = [
-      ["Membres", stats.users], ["Actifs aujourd’hui", stats.activeUsers],
-      ["Posts aujourd’hui", stats.postsToday], ["Écoutes aujourd’hui", stats.listensToday],
-      ["Parties aujourd’hui", stats.gamesToday], ["KP gagnés", stats.kafpointsToday],
+      ["🟢", "En ligne", stats.onlineNow, "is-live"], ["👥", "Membres", stats.users], ["✨", "Nouveaux (7 j)", stats.newMembersWeek],
+      ["🔥", "Actifs aujourd’hui", stats.activeUsers], ["📝", "Posts aujourd’hui", stats.postsToday], ["💬", "Réponses", stats.commentsToday],
+      ["🎧", "Écoutes aujourd’hui", stats.listensToday], ["🎮", "Parties aujourd’hui", stats.gamesToday], ["🪙", "KP gagnés", stats.kafpointsToday],
+      ["📸", "Kapsules en ligne", stats.kapsulesLive], ["🔔", "Appareils push", stats.pushDevices],
     ];
-    $("#appAdminKpis").innerHTML = metrics.map(([label, value]) =>
-      `<article><small>${escapeHtml(label)}</small><strong>${Number(value || 0).toLocaleString("fr-FR")}</strong></article>`).join("");
+    $("#appAdminKpis").innerHTML = metrics.map(([icon, label, value, extra]) =>
+      `<article class="${extra || ""}"><span aria-hidden="true">${icon}</span><small>${escapeHtml(label)}</small><strong>${Number(value || 0).toLocaleString("fr-FR")}</strong></article>`).join("");
 
-    const audits = (dashboard.audits || []).slice(0, 8);
-    $("#appAdminAudit").innerHTML = audits.length ? audits.map((entry) =>
-      `<article><strong>${escapeHtml(entry.action || "Action admin")}</strong><small>${escapeHtml(entry.actor || "admin")} · ${escapeHtml(dateLabel(entry.createdAt))}</small></article>`).join("")
-      : `<article><p>Aucune action récente.</p></article>`;
+    const trend = Array.isArray(dashboard.trend) ? dashboard.trend : [];
+    const series = [["posts", "Posts", "#ff6a3d"], ["listens", "Écoutes", "#5ec8ff"], ["games", "Parties", "#c86bff"], ["members", "Inscriptions", "#53e6a5"]];
+    $("#appAdminTrend").innerHTML = trend.length ? series.map(([key, label, color]) => {
+      const max = Math.max(1, ...trend.map((day) => Number(day[key] || 0)));
+      const total = trend.reduce((sum, day) => sum + Number(day[key] || 0), 0);
+      return `<article style="--trend-color:${color}"><header><strong>${label}</strong><small>${total.toLocaleString("fr-FR")} en 7 j</small></header><div>${trend.map((day) => {
+        const value = Number(day[key] || 0);
+        const weekday = new Date(`${day.day}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "narrow" });
+        return `<span title="${escapeHtml(day.day)} : ${value}"><i style="height:${Math.max(4, Math.round(value / max * 100))}%"></i><b>${escapeHtml(weekday)}</b></span>`;
+      }).join("")}</div></article>`;
+    }).join("") : `<article><p>Pas encore de données.</p></article>`;
+
+    const audits = (dashboard.audits || []).slice(0, 12);
+    $("#appAdminAudit").innerHTML = audits.length ? audits.map((entry) => {
+      const details = entry.details || {};
+      const who = details.username || (Array.isArray(details.usernames) ? details.usernames.join(", ") : "") || details.title || "";
+      const extra = details.points ? ` · ${details.points > 0 ? "+" : ""}${details.points} KP` : details.games ? ` · ${details.games} partie(s)` : "";
+      return `<article><strong>${escapeHtml(AUDIT_LABELS[entry.action] || entry.action || "Action admin")}</strong><small>${escapeHtml(who)}${escapeHtml(extra)}${who || extra ? " · " : ""}${escapeHtml(dateLabel(entry.createdAt))}</small></article>`;
+    }).join("") : `<article><p>Aucune action récente.</p></article>`;
+
+    // Animation forms follow the stored settings.
+    const games = $("#appAdminGamesForm");
+    if (games?.elements?.kafmillionDailyLimit && dashboard.settings) games.elements.kafmillionDailyLimit.value = dashboard.settings.kafmillionDailyLimit || 3;
+    renderMissionPicker();
 
     const operations = dashboard.operations || [];
     $("#appAdminOperations").innerHTML = operations.length ? operations.map((operation) => {
@@ -59,15 +100,21 @@
     }).join("") : `<article><p>Aucune opération programmée.</p></article>`;
 
     const members = dashboard.members || [];
-    $("#appAdminMembers").innerHTML = members.length ? members.map((member) =>
-      `<article><strong>@${escapeHtml(member.username)}</strong><small>${escapeHtml(member.displayName || member.username)} · ${Number(member.balance || 0).toLocaleString("fr-FR")} KP</small><div class="app-admin-item-actions"><button type="button" data-app-admin-select-member="${escapeHtml(member.username)}">Ajuster les KP</button></div></article>`).join("")
-      : `<article><p>Aucun membre trouvé.</p></article>`;
+    $("#appAdminMembers").innerHTML = members.length ? members.map((member) => {
+      const seen = timeAgo(member.lastSeenAt);
+      return `<article class="app-admin-member${seen === "en ligne" ? " is-online" : ""}"><button type="button" class="app-admin-member-open" data-app-admin-open-member="${escapeHtml(member.id)}"><img src="${escapeHtml(member.avatarUrl || "/assets/logos/immigre-production-logo.png")}" alt="" loading="lazy" /><span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}${seen ? ` · ${escapeHtml(seen)}` : ""}</small></span><b>${Number(member.balance || 0).toLocaleString("fr-FR")} KP</b></button></article>`;
+    }).join("") : `<article><p>Aucun membre trouvé.</p></article>`;
   }
 
   function renderHealth() {
     const health = state.health;
     if (!health) return;
     const services = health.services || [];
+    const pill = $("#appAdminHealthPill");
+    if (pill) {
+      pill.textContent = `${health.overall?.status === "ok" ? "✅" : health.overall?.status === "error" ? "⛔" : "⚠️"} ${health.overall?.label || "État inconnu"}`;
+      pill.dataset.status = health.overall?.status || "warning";
+    }
     $("#appAdminHealth").innerHTML = `<article data-status="${escapeHtml(health.overall?.status || "warning")}"><strong>${escapeHtml(health.overall?.label || "État inconnu")}</strong><p>${escapeHtml(health.overall?.summary || "")}</p></article>`
       + services.map((service) => `<article data-status="${escapeHtml(service.status || "warning")}"><strong>${escapeHtml(service.label)}</strong><p>${escapeHtml(service.summary)}</p></article>`).join("");
   }
@@ -139,7 +186,7 @@
   }
 
   function showTab(tab) {
-    if (!["overview", "health", "operations", "members", "notifications"].includes(tab)) return;
+    if (!TABS.includes(tab)) return;
     state.tab = tab;
     $$("[data-app-admin-tab]").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.appAdminTab === tab);
@@ -147,6 +194,76 @@
     $$("[data-app-admin-panel]").forEach((panel) => {
       panel.hidden = panel.dataset.appAdminPanel !== tab;
     });
+    if (tab === "moderation") void loadModeration();
+  }
+
+  // ---------- Missions du jour ----------
+  function renderMissionPicker() {
+    const picker = $("#appAdminMissionPicker");
+    const form = $("#appAdminMissionsForm");
+    const dashboard = state.dashboard;
+    if (!picker || !dashboard?.missionCatalog) return;
+    const control = dashboard.missionControl || {};
+    const today = new Date().toISOString().slice(0, 10);
+    if (form?.elements?.day && !form.elements.day.value) form.elements.day.value = control.day && control.day >= today ? control.day : today;
+    const chosen = new Set(control.day === form?.elements?.day?.value && control.missionIds?.length ? control.missionIds : dashboard.suggestedMissions || []);
+    picker.innerHTML = dashboard.missionCatalog.map((mission) => `<label class="app-admin-mission"><input type="checkbox" name="mission" value="${escapeHtml(mission.id)}" ${chosen.has(mission.id) ? "checked" : ""} /><span><strong>${escapeHtml(mission.label)}</strong><small>${escapeHtml(mission.hint || "")} · ${escapeHtml(mission.rewardLabel || "")}</small></span></label>`).join("");
+  }
+
+  // ---------- Modération ----------
+  const MODERATION_TYPES = { post: "📝 Post", comment: "💬 Réponse", kapsule: "📸 Kapsule", kafmoment: "⏱️ Kafmoment" };
+  async function loadModeration() {
+    const list = $("#appAdminModeration");
+    try {
+      const data = await adminApi({ action: "moderation-feed" });
+      state.moderation = Array.isArray(data.items) ? data.items : [];
+      renderModeration();
+    } catch (error) {
+      if (list) list.innerHTML = `<article><p>${escapeHtml(error.message || "Modération indisponible.")}</p></article>`;
+    }
+  }
+  function renderModeration() {
+    const list = $("#appAdminModeration");
+    if (!list) return;
+    const items = state.moderation.filter((item) => state.moderationFilter === "all" || item.type === state.moderationFilter);
+    list.innerHTML = items.length ? items.map((item) => {
+      const media = item.type === "kapsule" && item.mediaType === "image" && item.mediaUrl ? `<img src="${escapeHtml(item.mediaUrl)}" alt="" loading="lazy" />` : item.mediaType && item.type !== "kafmoment" ? `<em>${escapeHtml(item.mediaType)}</em>` : "";
+      return `<article class="app-admin-mod-item" data-type="${escapeHtml(item.type)}"><header><b>${MODERATION_TYPES[item.type] || item.type}</b><button type="button" data-app-admin-open-member="${escapeHtml(item.userId)}">@${escapeHtml(item.username)}</button><small>${escapeHtml(timeAgo(item.createdAt) || dateLabel(item.createdAt))}</small></header>${item.body ? `<p>${escapeHtml(item.body)}</p>` : ""}${media}<div class="app-admin-item-actions"><button type="button" class="is-danger" data-app-admin-remove="${escapeHtml(item.type)}" data-id="${escapeHtml(item.id)}">Supprimer</button></div></article>`;
+    }).join("") : `<article><p>Rien à modérer ici.</p></article>`;
+  }
+
+  // ---------- Fiche membre ----------
+  async function openMember(memberId) {
+    showTab("members");
+    const panel = $("#appAdminMemberDetail");
+    if (!panel) return;
+    panel.hidden = false;
+    panel.innerHTML = `<p>Chargement de la fiche…</p>`;
+    panel.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    try {
+      const data = await adminApi({ action: "member-detail", memberId });
+      state.member = data.member;
+      renderMember();
+    } catch (error) {
+      panel.innerHTML = `<p>${escapeHtml(error.message || "Fiche indisponible.")}</p>`;
+    }
+  }
+  function renderMember() {
+    const member = state.member;
+    const panel = $("#appAdminMemberDetail");
+    if (!member || !panel) return;
+    const stat = (label, value) => `<span><strong>${Number(value || 0).toLocaleString("fr-FR")}</strong><small>${label}</small></span>`;
+    panel.innerHTML = `<header><img src="${escapeHtml(member.avatarUrl || "/assets/logos/immigre-production-logo.png")}" alt="" /><span><strong>${escapeHtml(member.displayName)}</strong><small>@${escapeHtml(member.username)} · ${escapeHtml(timeAgo(member.lastSeenAt) || "jamais vu")} · inscrit le ${escapeHtml(new Date(member.createdAt).toLocaleDateString("fr-FR"))}</small></span><button type="button" data-app-admin-close-member aria-label="Fermer">×</button></header>
+      ${member.mutedUntil ? `<p class="app-admin-muted">🔇 En sourdine jusqu’au ${escapeHtml(dateLabel(member.mutedUntil))}${member.mutedReason ? ` · ${escapeHtml(member.mutedReason)}` : ""}</p>` : ""}
+      <div class="app-admin-member-stats">${stat("KP dispo", member.balance)}${stat("KP gagnés", member.earned)}${stat("Posts", member.posts)}${stat("Réponses", member.comments)}${stat("Écoutes", member.listens)}${stat("Parties QVGDK", member.games)}${stat("Record QVGDK", member.bestCorrect)}${stat("Parties offertes", member.qvgdkBonus)}</div>
+      <div class="app-admin-member-actions">
+        <button type="button" data-app-admin-member-action="kp">🎁 Ajuster les KP</button>
+        <button type="button" data-app-admin-member-action="gift">🎮 Offrir des parties</button>
+        <button type="button" data-app-admin-member-action="profile">👤 Voir le profil</button>
+      </div>
+      <form class="app-admin-form app-admin-inline" data-app-admin-notify><strong>✉️ Envoyer une notification</strong><input name="title" maxlength="80" required placeholder="Titre" /><textarea name="message" maxlength="240" rows="2" required placeholder="Ton message pour ${escapeHtml(member.displayName)}"></textarea><button class="app-button app-button-small" type="submit">Envoyer</button></form>
+      <div class="app-admin-inline"><strong>🔇 Sourdine</strong><small>Bloque posts, réponses, Kapsules et Kafmoments.</small><div class="app-admin-chips">${member.mutedUntil ? `<button type="button" data-app-admin-mute="0">Lever la sourdine</button>` : ""}<button type="button" data-app-admin-mute="1">1 h</button><button type="button" data-app-admin-mute="24">24 h</button><button type="button" data-app-admin-mute="168">7 jours</button></div></div>
+      ${member.recentPosts?.length ? `<div class="app-admin-inline"><strong>Derniers posts</strong>${member.recentPosts.map((post) => `<p class="app-admin-post">${escapeHtml(post.body || `(${post.mediaType || "média"})`)}<button type="button" class="is-danger" data-app-admin-remove="post" data-id="${escapeHtml(post.id)}">Supprimer</button></p>`).join("")}</div>` : ""}`;
   }
 
   async function mutation(body, success, submit = null) {
@@ -216,6 +333,66 @@
       catch (error) { setStatus(error.message, true); }
       return;
     }
+    const go = event.target.closest("[data-app-admin-go]");
+    if (go) {
+      showTab(go.dataset.appAdminGo);
+      const target = go.dataset.focus ? view.querySelector(`#${go.dataset.focus}`) : null;
+      target?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      if (target?.matches?.("input")) setTimeout(() => target.focus(), 300);
+      return;
+    }
+    const openMemberButton = event.target.closest("[data-app-admin-open-member]");
+    if (openMemberButton) return openMember(openMemberButton.dataset.appAdminOpenMember);
+    if (event.target.closest("[data-app-admin-close-member]")) { $("#appAdminMemberDetail").hidden = true; state.member = null; return; }
+    const memberAction = event.target.closest("[data-app-admin-member-action]");
+    if (memberAction && state.member) {
+      const kind = memberAction.dataset.appAdminMemberAction;
+      if (kind === "kp") { $("#appAdminKafpointsForm").elements.member.value = state.member.username; $("#appAdminKafpointsForm").scrollIntoView({ behavior: "smooth", block: "center" }); }
+      if (kind === "gift") { showTab("animation"); $("#appAdminGiftForm").elements.members.value = state.member.username; $("#appAdminGiftForm").scrollIntoView({ behavior: "smooth", block: "start" }); }
+      if (kind === "profile") {
+        // The app opens a profile from any element carrying these attributes.
+        const link = document.createElement("button");
+        link.type = "button";
+        link.hidden = true;
+        link.dataset.appProfileId = state.member.id;
+        link.dataset.appProfileUsername = state.member.username;
+        document.body.append(link);
+        link.click();
+        link.remove();
+      }
+      return;
+    }
+    const mute = event.target.closest("[data-app-admin-mute]");
+    if (mute && state.member) {
+      const hours = Number(mute.dataset.appAdminMute);
+      if (hours && !window.confirm(`Mettre @${state.member.username} en sourdine ${hours >= 24 ? `${hours / 24} jour(s)` : `${hours} h`} ?`)) return;
+      try {
+        await adminApi({ action: "mute-member", memberId: state.member.id, hours, reason: hours ? "Modération" : "" });
+        setStatus(hours ? "Membre mis en sourdine." : "Sourdine levée.");
+        await openMember(state.member.id);
+      } catch (error) { setStatus(error.message, true); }
+      return;
+    }
+    const remove = event.target.closest("[data-app-admin-remove]");
+    if (remove) {
+      if (!window.confirm("Supprimer définitivement ce contenu ?")) return;
+      try {
+        await adminApi({ action: "moderate-delete", type: remove.dataset.appAdminRemove, id: remove.dataset.id });
+        state.moderation = state.moderation.filter((item) => item.id !== remove.dataset.id);
+        renderModeration();
+        if (state.member) state.member.recentPosts = (state.member.recentPosts || []).filter((post) => post.id !== remove.dataset.id), renderMember();
+        setStatus("Contenu supprimé et journalisé.");
+      } catch (error) { setStatus(error.message, true); }
+      return;
+    }
+    const filter = event.target.closest("[data-moderation-filter]");
+    if (filter) {
+      state.moderationFilter = filter.dataset.moderationFilter;
+      $$("[data-moderation-filter]").forEach((button) => button.classList.toggle("is-active", button === filter));
+      return renderModeration();
+    }
+    const chip = event.target.closest("[data-points]");
+    if (chip) { $("#appAdminKafpointsForm").elements.points.value = chip.dataset.points; return; }
     const selected = event.target.closest("[data-app-admin-select-member]");
     if (selected) {
       $("#appAdminKafpointsForm").elements.member.value = selected.dataset.appAdminSelectMember;
@@ -255,6 +432,41 @@
     if (!window.confirm(`Appliquer ${points > 0 ? "+" : ""}${points} KP à @${member} ?`)) return;
     const ok = await mutation({ action: "adjust-kafpoints", member, points, reason: fields.reason.value.trim() }, "Kafpoints ajustés et action journalisée.", kafpointsForm.querySelector("[type=submit]"));
     if (ok) { fields.points.value = ""; fields.reason.value = ""; }
+  });
+
+  view.addEventListener("submit", async (event) => {
+    const notify = event.target.closest?.("[data-app-admin-notify]");
+    if (!notify || !state.member) return;
+    event.preventDefault();
+    try {
+      const data = await adminApi({ action: "notify-member", memberId: state.member.id, title: notify.elements.title.value.trim(), message: notify.elements.message.value.trim() });
+      setStatus(data.delivered ? `Notification envoyée sur ${data.delivered} appareil(s).` : "Message journalisé, mais aucun appareil n’a les notifications activées.");
+      notify.reset();
+    } catch (error) { setStatus(error.message, true); }
+  });
+
+  $("#appAdminMissionsForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = $("#appAdminMissionsForm");
+    const missionIds = [...form.querySelectorAll("input[name=mission]:checked")].map((input) => input.value);
+    if (missionIds.length !== 5) return setStatus(`Coche exactement 5 missions (${missionIds.length} cochée(s)).`, true);
+    await mutation({ action: "set-daily-missions", day: form.elements.day.value, missionIds }, "Missions programmées.", form.querySelector("[type=submit]"));
+  });
+
+  $("#appAdminGiftForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = $("#appAdminGiftForm");
+    const fields = form.elements;
+    const endsAt = new Date(Date.now() + Number(fields.days.value || 7) * 86400000).toISOString();
+    if (!window.confirm(`Offrir ${fields.games.value} partie(s) à ${fields.members.value} ?`)) return;
+    const ok = await mutation({ action: "grant-kafmillion-personal-bonus", members: fields.members.value, games: Number(fields.games.value), reason: fields.reason.value.trim(), endsAt }, "Parties offertes.", form.querySelector("[type=submit]"));
+    if (ok) { fields.members.value = ""; fields.reason.value = ""; }
+  });
+
+  $("#appAdminGamesForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = $("#appAdminGamesForm");
+    await mutation({ action: "set-game-control", kafmillionDailyLimit: Number(form.elements.kafmillionDailyLimit.value) }, "Réglages des jeux enregistrés.", form.querySelector("[type=submit]"));
   });
 
   announcementForm.addEventListener("input", clearPreview);

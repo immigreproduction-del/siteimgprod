@@ -1869,6 +1869,14 @@ export async function onRequestPost({ request, env }) {
   await touchUserSeen(db, user.id);
   const userLimit = await rateLimit(request, env, { scope: "community-user-write", limit: 90, windowSeconds: 60, subject: user.id });
   if (userLimit) return userLimit;
+  // Members muted from the admin console cannot publish for a while (posts, replies, Kapsules, Kafmoments).
+  if (["create-post", "add-comment", "add-kapsule", "add-track-moment"].includes(action)) {
+    const muted = await db.prepare("SELECT muted_until FROM community_users WHERE id = ?").bind(user.id).first().catch(() => null);
+    if (muted?.muted_until && new Date(muted.muted_until) > new Date()) {
+      const until = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(muted.muted_until));
+      return json({ error: `Ton compte ne peut pas publier pour le moment (jusqu'au ${until}).` }, 403);
+    }
+  }
 
   if (action === "add-track-moment" || action === "delete-track-moment") {
     await ensureTrackMomentSchema(db);

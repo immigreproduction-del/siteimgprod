@@ -66,6 +66,8 @@
     syncAmbientPreference();
     window.addEventListener("immigre:runtime-ready", syncAmbientPreference);
     hero.addEventListener("pointermove", (event) => {
+      // Mouse only: on a phone, a tap would move the glow under the finger (a flash of light).
+      if (event.pointerType !== "mouse") return;
       if (reducedMotion() || window.ImmigreRuntime?.enabled?.("ambientHome") === false) return;
       cancelAnimationFrame(state.ambientFrame);
       state.ambientFrame = requestAnimationFrame(() => {

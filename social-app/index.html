@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="/social-app.css?v=60" />
     <link rel="stylesheet" href="/voice-capsules.css?v=6" />
     <link rel="stylesheet" href="/social-comfort.css?v=5" />
-    <link rel="stylesheet" href="/app-admin.css?v=2" />
+    <link rel="stylesheet" href="/app-admin.css?v=3" />
     <link rel="stylesheet" href="/social-hub.css?v=55" />
     <link rel="stylesheet" href="/social-v2.css?v=24" />
     <link rel="stylesheet" href="/kafmillion-game.css?v=15" />
@@ -486,19 +486,43 @@
           <div class="app-admin-setup" id="appAdminSetup" hidden><strong>Associer le compte Luigi</strong><p>Confirme avec le mot de passe du compte Luigi connecté. Il ne s’agit pas du mot de passe de louisdegigi.</p><form class="app-admin-form" id="appAdminEnrollForm"><label>Mot de passe du compte Luigi<input name="password" type="password" autocomplete="current-password" required /></label><button class="app-button" type="submit">Associer mon compte</button></form></div>
           <div id="appAdminContent" hidden>
             <nav class="app-admin-tabs" aria-label="Sections du centre de contrôle">
-              <button type="button" data-app-admin-tab="overview" class="is-active">Vue d’ensemble</button><button type="button" data-app-admin-tab="health">Santé</button><button type="button" data-app-admin-tab="operations">Opérations</button><button type="button" data-app-admin-tab="members">Membres</button><button type="button" data-app-admin-tab="notifications">Annonces</button>
+              <button type="button" data-app-admin-tab="overview" class="is-active"><span aria-hidden="true">🏠</span>Aujourd’hui</button><button type="button" data-app-admin-tab="members"><span aria-hidden="true">👥</span>Membres</button><button type="button" data-app-admin-tab="moderation"><span aria-hidden="true">🛡️</span>Modération</button><button type="button" data-app-admin-tab="animation"><span aria-hidden="true">🎮</span>Animation</button><button type="button" data-app-admin-tab="notifications"><span aria-hidden="true">📣</span>Annonces</button><button type="button" data-app-admin-tab="health"><span aria-hidden="true">❤️</span>Santé</button>
             </nav>
-            <section class="app-admin-panel" data-app-admin-panel="overview"><div class="app-admin-kpis" id="appAdminKpis"></div><h2>Actions récentes</h2><div class="app-admin-list" id="appAdminAudit"></div></section>
-            <section class="app-admin-panel" data-app-admin-panel="health" hidden><div class="app-admin-health" id="appAdminHealth"></div><button type="button" class="app-button app-button-small" id="appAdminHealthRefresh">Relancer les contrôles</button></section>
-            <section class="app-admin-panel" data-app-admin-panel="operations" hidden>
-              <form class="app-admin-card app-admin-form" id="appAdminOperationForm"><h2>Nouvelle opération</h2><label>Type<select name="type"><option value="kafmillion_bonus">Parties Kafmillion bonus</option><option value="kafpoints_multiplier">Multiplicateur de KP</option></select></label><label>Nom<input name="title" maxlength="80" required placeholder="Ex. Week-end bonus" /></label><label>Valeur<input name="value" type="number" min="1" max="20" step="1" value="3" required /></label><div class="app-admin-form-row"><label>Début<input name="startsAt" type="datetime-local" required /></label><label>Fin<input name="endsAt" type="datetime-local" required /></label></div><button class="app-button" type="submit">Créer l’opération</button></form>
-              <h2>Opérations programmées</h2><div class="app-admin-list" id="appAdminOperations"></div>
+            <section class="app-admin-panel" data-app-admin-panel="overview">
+              <button type="button" class="app-admin-health-pill" id="appAdminHealthPill" data-app-admin-tab="health">Santé en cours de vérification…</button>
+              <div class="app-admin-kpis" id="appAdminKpis"></div>
+              <h2>Les 7 derniers jours</h2>
+              <div class="app-admin-trend" id="appAdminTrend"></div>
+              <h2>Actions rapides</h2>
+              <div class="app-admin-quick">
+                <button type="button" data-app-admin-go="notifications" data-focus="appAdminAnnouncementForm"><span>📣</span><strong>Faire une annonce</strong><small>Bandeau dans l’app et push</small></button>
+                <button type="button" data-app-admin-go="members" data-focus="appAdminMemberSearch"><span>🎁</span><strong>Donner des KP</strong><small>Choisis un membre</small></button>
+                <button type="button" data-app-admin-go="animation" data-focus="appAdminGiftForm"><span>🎮</span><strong>Offrir des parties</strong><small>Qui veut gagner des KP</small></button>
+                <button type="button" data-app-admin-go="animation" data-focus="appAdminMissionsForm"><span>🎯</span><strong>Missions du jour</strong><small>Choisir les 5 missions</small></button>
+                <button type="button" data-app-admin-go="animation" data-focus="appAdminOperationForm"><span>⚡</span><strong>Lancer un bonus</strong><small>Week-end KP x2…</small></button>
+                <button type="button" data-app-admin-go="moderation"><span>🛡️</span><strong>Modérer</strong><small>Derniers contenus</small></button>
+              </div>
+              <h2>Journal</h2>
+              <div class="app-admin-list" id="appAdminAudit"></div>
             </section>
             <section class="app-admin-panel" data-app-admin-panel="members" hidden>
               <form class="app-admin-search" id="appAdminMemberSearchForm"><label>Rechercher un membre<input id="appAdminMemberSearch" type="search" placeholder="Pseudo ou nom" autocomplete="off" /></label><button class="app-button app-button-small" type="submit">Chercher</button></form>
-              <div class="app-admin-list" id="appAdminMembers"></div>
-              <form class="app-admin-card app-admin-form" id="appAdminKafpointsForm"><h2>Ajuster les Kafpoints</h2><label>Pseudo<input name="member" maxlength="24" required /></label><label>Montant KP<input name="points" type="number" min="-100000" max="100000" step="1" required /></label><label>Raison<input name="reason" maxlength="120" minlength="5" required /></label><button class="app-button" type="submit">Appliquer l’ajustement</button></form>
+              <div class="app-admin-member-detail" id="appAdminMemberDetail" hidden></div>
+              <div class="app-admin-list app-admin-members" id="appAdminMembers"></div>
+              <form class="app-admin-card app-admin-form" id="appAdminKafpointsForm"><h2>Ajuster les Kafpoints</h2><label>Pseudo<input name="member" maxlength="24" required /></label><label>Montant KP <small>(négatif pour retirer)</small><input name="points" type="number" min="-100000" max="100000" step="1" required /></label><div class="app-admin-chips" data-app-admin-points><button type="button" data-points="50">+50</button><button type="button" data-points="100">+100</button><button type="button" data-points="500">+500</button><button type="button" data-points="-100">−100</button></div><label>Raison<input name="reason" maxlength="120" minlength="5" required placeholder="Ex. Gagnant du concours" /></label><button class="app-button" type="submit">Appliquer l’ajustement</button></form>
             </section>
+            <section class="app-admin-panel" data-app-admin-panel="moderation" hidden>
+              <div class="app-admin-chips" id="appAdminModerationFilters"><button type="button" class="is-active" data-moderation-filter="all">Tout</button><button type="button" data-moderation-filter="post">Posts</button><button type="button" data-moderation-filter="comment">Réponses</button><button type="button" data-moderation-filter="kapsule">Kapsules</button><button type="button" data-moderation-filter="kafmoment">Kafmoments</button></div>
+              <div class="app-admin-list app-admin-moderation" id="appAdminModeration"><article><p>Chargement des derniers contenus…</p></article></div>
+            </section>
+            <section class="app-admin-panel" data-app-admin-panel="animation" hidden>
+              <form class="app-admin-card app-admin-form" id="appAdminMissionsForm"><h2>🎯 Missions du jour</h2><p class="app-admin-help">Coche exactement 5 missions pour le jour choisi. Sans choix, la rotation automatique s’applique.</p><label>Jour<input name="day" type="date" required /></label><div class="app-admin-missions" id="appAdminMissionPicker"></div><button class="app-button" type="submit">Programmer ces missions</button></form>
+              <form class="app-admin-card app-admin-form" id="appAdminGiftForm"><h2>🎮 Offrir des parties QVGDK</h2><p class="app-admin-help">Des parties rémunérées en plus, pour un ou plusieurs membres.</p><label>Membres <small>(séparés par des virgules)</small><input name="members" maxlength="400" required placeholder="fafanou, karim" /></label><div class="app-admin-form-row"><label>Parties<input name="games" type="number" min="1" max="20" value="3" required /></label><label>Valables (jours)<input name="days" type="number" min="1" max="31" value="7" required /></label></div><label>Raison<input name="reason" maxlength="120" minlength="5" required placeholder="Ex. Merci pour le live" /></label><button class="app-button" type="submit">Offrir les parties</button></form>
+              <form class="app-admin-card app-admin-form" id="appAdminGamesForm"><h2>🕹️ Réglages des jeux</h2><label>Parties QVGDK rémunérées par jour<input name="kafmillionDailyLimit" type="number" min="1" max="20" required /></label><button class="app-button app-button-small" type="submit">Enregistrer</button></form>
+              <form class="app-admin-card app-admin-form" id="appAdminOperationForm"><h2>⚡ Nouvelle opération</h2><label>Type<select name="type"><option value="kafmillion_bonus">Parties Kafmillion bonus</option><option value="kafpoints_multiplier">Multiplicateur de KP</option></select></label><label>Nom<input name="title" maxlength="80" required placeholder="Ex. Week-end bonus" /></label><label>Valeur<input name="value" type="number" min="1" max="20" step="1" value="3" required /></label><div class="app-admin-form-row"><label>Début<input name="startsAt" type="datetime-local" required /></label><label>Fin<input name="endsAt" type="datetime-local" required /></label></div><button class="app-button" type="submit">Créer l’opération</button></form>
+              <h2>Opérations programmées</h2><div class="app-admin-list" id="appAdminOperations"></div>
+            </section>
+            <section class="app-admin-panel" data-app-admin-panel="health" hidden><div class="app-admin-health" id="appAdminHealth"></div><button type="button" class="app-button app-button-small" id="appAdminHealthRefresh">Relancer les contrôles</button></section>
             <section class="app-admin-panel" data-app-admin-panel="notifications" hidden>
               <form class="app-admin-card app-admin-form" id="appAdminAnnouncementForm"><h2>Créer une annonce</h2><label>Titre<input name="title" maxlength="80" required /></label><label>Message<textarea name="message" maxlength="360" minlength="8" rows="4" required></textarea></label><label>Audience<select name="audience"><option value="all">Toute la Kommu</option><option value="members">Membres connectés</option><option value="guests">Visiteurs</option></select></label><label>Destination<select name="url"><option value="/social-app/">Accueil</option><option value="/social-app/?view=feed">Social</option><option value="/social-app/?view=games">Jeux</option><option value="/social-app/?view=music">Musique</option></select></label><label class="app-admin-check"><input name="sendPush" type="checkbox" /> Envoyer aussi une notification push aux membres</label><div class="app-admin-form-actions"><button class="app-button app-button-small" type="button" id="appAdminDraftSave">Enregistrer le brouillon</button><button class="app-button app-button-small" type="button" id="appAdminAnnouncementPreviewButton">Voir l’aperçu</button></div><div class="app-admin-announcement-preview" id="appAdminAnnouncementPreview" hidden></div><button class="app-button" type="submit" id="appAdminAnnouncementPublish" disabled>Publier l’annonce</button></form>
             </section>
@@ -866,13 +890,13 @@
     <script src="/passport-client.js?v=6" defer></script>
     <script src="/community-recap.js?v=2" defer></script>
     <script src="/sun-times.js?v=1" defer></script>
-    <script src="/social-v2.js?v=29" defer></script>
+    <script src="/social-v2.js?v=30" defer></script>
     <script src="/app-fx.js?v=11" defer></script>
     <script src="/image-cropper.js?v=1" defer></script>
     <script src="/voice-capsules.js?v=7" defer></script>
     <script src="/social-comfort.js?v=2" defer></script>
     <script src="/social-app.js?v=117" defer></script>
-    <script src="/app-admin.js?v=3" defer></script>
+    <script src="/app-admin.js?v=4" defer></script>
     <script src="/music-library.js?v=2" defer></script>
     <script src="/klip-library.js?v=1" defer></script>
     <script src="/assets/vendor/hls.light.min.js?v=1" defer></script>

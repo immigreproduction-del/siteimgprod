@@ -2,7 +2,7 @@ import { linkedAvatarUrl } from "./_avatars.js";
 import { adminRequestIdentity, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, grantKafmillionPersonalBonus, kafDay, kafDayStart } from "./_kafpoints.js";
 import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, parseAdminDetails } from "./_admin-control.js";
-import { cloudinaryProviders } from "./_cloudinary.js";
+import { cloudinaryProviders, destroyCloudinaryAsset } from "./_cloudinary.js";
 import { fcmConfigured, pushConfigured, sendPushToUser } from "./push.js";
 import { seasonConfig } from "./_experience.js";
 
@@ -311,9 +311,38 @@ async function activePersonalQvgdkGrants(db) {
   }));
 }
 
+// Seven days of activity for the little charts of the console (posts, listens, games, new members).
+async function activityTrend(db) {
+  const since = new Date(Date.now() - 6 * 86400000);
+  since.setUTCHours(0, 0, 0, 0);
+  const from = since.toISOString();
+  const [posts, listens, games, members] = await Promise.all([
+    safeAll(db, "SELECT SUBSTR(created_at, 1, 10) AS day, COUNT(*) AS count FROM community_posts WHERE created_at >= ? GROUP BY day", [from]),
+    safeAll(db, "SELECT SUBSTR(played_at, 1, 10) AS day, COUNT(*) AS count FROM community_listening_events WHERE verified = 1 AND played_at >= ? GROUP BY day", [from]),
+    safeAll(db, "SELECT SUBSTR(created_at, 1, 10) AS day, COUNT(*) AS count FROM community_kafmillion_runs WHERE created_at >= ? GROUP BY day", [from]),
+    safeAll(db, "SELECT SUBSTR(created_at, 1, 10) AS day, COUNT(*) AS count FROM community_users WHERE created_at >= ? GROUP BY day", [from]),
+  ]);
+  const index = (rows) => new Map(rows.map((row) => [row.day, Number(row.count || 0)]));
+  const [p, l, g, m] = [index(posts), index(listens), index(games), index(members)];
+  return Array.from({ length: 7 }, (_, offset) => {
+    const day = new Date(since.getTime() + offset * 86400000).toISOString().slice(0, 10);
+    return { day, posts: p.get(day) || 0, listens: l.get(day) || 0, games: g.get(day) || 0, members: m.get(day) || 0 };
+  });
+}
+
 async function dashboard(db, env, search = "") {
   const dayStart = kafDayStart();
   const activeSince = new Date(Date.now() - 24 * 3600000).toISOString();
+  const onlineSince = new Date(Date.now() - 5 * 60000).toISOString();
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+  const [extra, trend] = await Promise.all([
+    safeFirst(db, `SELECT
+      (SELECT COUNT(*) FROM community_users WHERE last_seen_at >= ?) AS online,
+      (SELECT COUNT(*) FROM community_users WHERE created_at >= ?) AS newMembers,
+      (SELECT COUNT(*) FROM community_post_comments WHERE created_at >= ?) AS comments`, [onlineSince, weekAgo, dayStart]),
+    activityTrend(db),
+  ]);
+  const kapsules = await safeFirst(db, "SELECT COUNT(*) AS count FROM community_kapsules WHERE expires_at > ?", [new Date().toISOString()]);
   const [users, activeUsers, posts, listens, games, kafpoints, pushDevices, operations, audits, settings, missionControl, members, personalQvgdkGrants] = await Promise.all([
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_users"),
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_users WHERE last_seen_at >= ?", [activeSince]),
@@ -340,7 +369,12 @@ async function dashboard(db, env, search = "") {
       gamesToday: Number(games.count || 0),
       kafpointsToday: Number(kafpoints.total || 0),
       pushDevices: Number(pushDevices.count || 0),
+      onlineNow: Number(extra.online || 0),
+      newMembersWeek: Number(extra.newMembers || 0),
+      commentsToday: Number(extra.comments || 0),
+      kapsulesLive: Number(kapsules.count || 0),
     },
+    trend,
     delivery: { webPush: pushConfigured(env), firebase: fcmConfigured(env) },
     settings,
     missionControl,
@@ -578,6 +612,94 @@ export async function onRequestPost({ request, env }) {
     if (identity.userId) await db.prepare("DELETE FROM community_admin_announcement_drafts WHERE user_id = ?").bind(identity.userId).run();
     await audit(db, actor, sendPush ? "notification-broadcast" : "announcement-created", "announcement", id, { ...announcement, inApp, sendPush, delivered, recipients: users.length, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() });
     return json({ ok: true, id, inApp, sendPush, delivered, recipients: users.length, dashboard: await dashboard(db, env) });
+  }
+
+  // ---------- Fiche membre, message perso, sourdine ----------
+  if (action === "member-detail") {
+    const memberId = cleanText(body.memberId, 80);
+    const member = await safeFirst(db, "SELECT id, username, COALESCE(display_name, username) AS display_name, avatar_url, created_at, last_seen_at FROM community_users WHERE id = ?", [memberId]);
+    if (!member.id) return json({ error: "Membre introuvable." }, 404);
+    const [stats, muted, recentPosts, bonus] = await Promise.all([
+      safeFirst(db, `SELECT
+        (SELECT COUNT(*) FROM community_posts WHERE user_id = ?) AS posts,
+        (SELECT COUNT(*) FROM community_post_comments WHERE user_id = ?) AS comments,
+        (SELECT COUNT(*) FROM community_listening_events WHERE user_id = ? AND verified = 1) AS listens,
+        (SELECT COUNT(*) FROM community_kafmillion_runs WHERE user_id = ?) AS games,
+        (SELECT COALESCE(MAX(correct_answers), 0) FROM community_kafmillion_runs WHERE user_id = ?) AS bestCorrect,
+        (SELECT COALESCE(SUM(points), 0) FROM community_kafpoints_ledger WHERE user_id = ?) AS earned,
+        (SELECT COALESCE(SUM(cost), 0) FROM community_kafpoints_purchases WHERE user_id = ?) AS spent`, Array(7).fill(member.id)),
+      safeFirst(db, "SELECT muted_until, muted_reason FROM community_users WHERE id = ?", [member.id]),
+      safeAll(db, "SELECT id, body, media_type, created_at FROM community_posts WHERE user_id = ? ORDER BY created_at DESC LIMIT 5", [member.id]),
+      safeFirst(db, "SELECT COALESCE(SUM(games_remaining), 0) AS total FROM community_kafmillion_personal_bonuses WHERE user_id = ? AND games_remaining > 0 AND ends_at > ?", [member.id, new Date().toISOString()]),
+    ]);
+    const mutedUntil = muted.muted_until && new Date(muted.muted_until) > new Date() ? muted.muted_until : "";
+    return json({ member: {
+      id: member.id, username: member.username, displayName: member.display_name, avatarUrl: linkedAvatarUrl(member.avatar_url, member.id),
+      createdAt: member.created_at, lastSeenAt: member.last_seen_at || "",
+      posts: Number(stats.posts || 0), comments: Number(stats.comments || 0), listens: Number(stats.listens || 0),
+      games: Number(stats.games || 0), bestCorrect: Number(stats.bestCorrect || 0),
+      earned: Number(stats.earned || 0), balance: Math.max(0, Number(stats.earned || 0) - Number(stats.spent || 0)),
+      qvgdkBonus: Number(bonus.total || 0), mutedUntil, mutedReason: mutedUntil ? muted.muted_reason || "" : "",
+      recentPosts: recentPosts.map((post) => ({ id: post.id, body: String(post.body || "").slice(0, 160), mediaType: post.media_type || "", createdAt: post.created_at })),
+    } });
+  }
+
+  if (action === "notify-member") {
+    const memberId = cleanText(body.memberId, 80);
+    const title = cleanText(body.title, 80);
+    const message = cleanText(body.message, 240);
+    if (title.length < 2 || message.length < 3) return json({ error: "Écris un titre et un message." }, 400);
+    const member = await safeFirst(db, "SELECT id, username FROM community_users WHERE id = ?", [memberId]);
+    if (!member.id) return json({ error: "Membre introuvable." }, 404);
+    const delivered = await sendPushToUser(db, env, member.id, { title, body: message, url: "/social-app/", tag: `admin-direct-${Date.now()}` }).catch(() => 0);
+    await audit(db, actor, "member-notified", "member", member.id, { username: member.username, title, message, delivered: Number(delivered || 0) });
+    return json({ ok: true, delivered: Number(delivered || 0) });
+  }
+
+  if (action === "mute-member") {
+    const memberId = cleanText(body.memberId, 80);
+    const hours = Math.max(0, Math.min(24 * 30, Math.trunc(Number(body.hours) || 0)));
+    const reason = cleanText(body.reason, 120);
+    const member = await safeFirst(db, "SELECT id, username FROM community_users WHERE id = ?", [memberId]);
+    if (!member.id) return json({ error: "Membre introuvable." }, 404);
+    for (const sql of ["ALTER TABLE community_users ADD COLUMN muted_until TEXT", "ALTER TABLE community_users ADD COLUMN muted_reason TEXT"]) {
+      await db.prepare(sql).run().catch(() => {});
+    }
+    const until = hours ? new Date(Date.now() + hours * 3600000).toISOString() : null;
+    await db.prepare("UPDATE community_users SET muted_until = ?, muted_reason = ? WHERE id = ?").bind(until, hours ? reason : null, member.id).run();
+    await audit(db, actor, hours ? "member-muted" : "member-unmuted", "member", member.id, { username: member.username, hours, reason });
+    return json({ ok: true, mutedUntil: until || "" });
+  }
+
+  // ---------- Modération : derniers contenus, suppression ----------
+  if (action === "moderation-feed") {
+    const now = new Date().toISOString();
+    const [posts, comments, kapsules, moments] = await Promise.all([
+      safeAll(db, `SELECT p.id, p.body, p.media_type, p.created_at, u.username, u.id AS user_id FROM community_posts p JOIN community_users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 25`),
+      safeAll(db, `SELECT c.id, c.body, c.media_type, c.created_at, u.username, u.id AS user_id FROM community_post_comments c JOIN community_users u ON u.id = c.user_id ORDER BY c.created_at DESC LIMIT 25`),
+      safeAll(db, `SELECT k.id, k.caption AS body, k.media_type, k.media_url, k.created_at, u.username, u.id AS user_id FROM community_kapsules k JOIN community_users u ON u.id = k.user_id WHERE k.expires_at > ? ORDER BY k.created_at DESC LIMIT 25`, [now]),
+      safeAll(db, `SELECT m.id, m.body, m.kind AS media_type, m.track_id, m.created_at, u.username, u.id AS user_id FROM community_track_moments m JOIN community_users u ON u.id = m.user_id ORDER BY m.created_at DESC LIMIT 25`),
+    ]);
+    const shape = (type) => (row) => ({ type, id: row.id, body: String(row.body || "").slice(0, 200), mediaType: row.media_type || "", mediaUrl: row.media_url || "", trackId: row.track_id || "", createdAt: row.created_at, username: row.username, userId: row.user_id });
+    const items = [...posts.map(shape("post")), ...comments.map(shape("comment")), ...kapsules.map(shape("kapsule")), ...moments.map(shape("kafmoment"))]
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 60);
+    return json({ items });
+  }
+
+  if (action === "moderate-delete") {
+    const type = String(body.type || "");
+    const id = cleanText(body.id, 100);
+    const tables = { post: "community_posts", comment: "community_post_comments", kapsule: "community_kapsules", kafmoment: "community_track_moments" };
+    if (!tables[type] || !id) return json({ error: "Contenu invalide." }, 400);
+    const snapshot = await safeFirst(db, `SELECT * FROM ${tables[type]} WHERE id = ?`, [id]);
+    if (!snapshot.id) return json({ error: "Contenu déjà supprimé." }, 404);
+    if (type === "comment") await db.prepare("DELETE FROM community_post_comments WHERE parent_comment_id = ?").bind(id).run().catch(() => {});
+    await db.prepare(`DELETE FROM ${tables[type]} WHERE id = ?`).bind(id).run();
+    if (type === "kapsule") await destroyCloudinaryAsset(env, snapshot.media_url, snapshot.media_public_id).catch(() => "failed");
+    if (type === "kafmoment") await globalThis.caches?.default?.delete(new Request(new URL(`/api/community?view=track-moments&track=${encodeURIComponent(snapshot.track_id)}`, request.url).toString())).catch(() => {});
+    if (type === "kapsule") await globalThis.caches?.default?.delete(new Request(new URL("/api/community?view=kapsules", request.url).toString())).catch(() => {});
+    await audit(db, actor, "content-removed", type, id, { userId: snapshot.user_id, excerpt: String(snapshot.body || snapshot.caption || "").slice(0, 120) });
+    return json({ ok: true });
   }
 
   return json({ error: "Action admin inconnue." }, 400);
