@@ -15,6 +15,8 @@ const DAILY_MISSION_ROTATIONS = {
     { id: "daily-vote", action: "daily-vote", metric: "ledger", metricAction: "daily-vote", label: "Participer au vote du jour", hint: "Donne ton avis", goal: 1, points: 5, rewardLabel: "+5 KP", destination: "home" },
     { id: "listen-three", action: "listen-three", metric: "unique-listens", label: "Découvrir 3 titres", hint: "Écoute 3 titres différents", goal: 3, points: 6, rewardLabel: "+6 KP", destination: "music" },
     { id: "playlist-create", action: "playlist-create", metric: "ledger", metricAction: "playlist-create", label: "Créer une playlist", hint: "Range tes titres du moment", goal: 1, points: 20, rewardLabel: "+20 KP", destination: "music" },
+    { id: "kafmoment", action: "kafmoment", metric: "track-moments", label: "Laisser un Kafmoment", hint: "Réagis à la seconde près sur un titre", goal: 1, points: 10, rewardLabel: "+10 KP bonus", bonusPoints: 10, destination: "music" },
+    { id: "share-track", action: "share-track", metric: "shared-tracks", label: "Partager un titre", hint: "Bouton Partager dans le lecteur", goal: 1, points: 15, rewardLabel: "+15 KP bonus", bonusPoints: 15, destination: "music" },
   ],
   social: [
     { id: "social-post", action: "social-post", metric: "ledger", metricAction: "social-post", label: "Publier sur le Social", hint: "Partage ce qui te passe par la tête", goal: 1, points: 30, rewardLabel: "+30 KP", destination: "social-post" },
@@ -22,6 +24,10 @@ const DAILY_MISSION_ROTATIONS = {
     { id: "social-reactions", action: "social-reactions", metric: "post-reactions", label: "Réagir à 3 tweets", hint: "Keur keur ou ouin ouin", goal: 3, points: 5, rewardLabel: "+5 KP bonus", bonusPoints: 5, destination: "social" },
     { id: "social-bookmarks", action: "social-bookmarks", metric: "post-bookmarks", label: "Garder 2 tweets", hint: "Ajoute-les à tes favoris", goal: 2, points: 5, rewardLabel: "+5 KP bonus", bonusPoints: 5, destination: "social" },
     { id: "social-poll", action: "social-poll", metric: "poll-votes", label: "Voter à un sondage", hint: "Fais entendre ton choix", goal: 1, points: 5, rewardLabel: "+5 KP bonus", bonusPoints: 5, destination: "social" },
+    { id: "kapsule", action: "kapsule", metric: "kapsules", label: "Poster une Kapsule du jour", hint: "Photo, vidéo ou vocal, visible 24 h", goal: 1, points: 15, rewardLabel: "+15 KP bonus", bonusPoints: 15, destination: "social" },
+    { id: "voice-note", action: "voice-note", metric: "voice-notes", label: "Envoyer un vocal", hint: "Dans un post ou une réponse", goal: 1, points: 10, rewardLabel: "+10 KP bonus", bonusPoints: 10, destination: "social" },
+    { id: "photo-carousel", action: "photo-carousel", metric: "galleries", label: "Publier un carrousel", hint: "Un post avec plusieurs photos", goal: 1, points: 10, rewardLabel: "+10 KP bonus", bonusPoints: 10, destination: "social-post" },
+    { id: "hashtag", action: "hashtag", metric: "hashtag-posts", label: "Lancer un #hashtag", hint: "Glisse un # dans un post", goal: 1, points: 5, rewardLabel: "+5 KP bonus", bonusPoints: 5, destination: "social-post" },
   ],
   games: [
     { id: "blindtest-play", action: "blindtest-play", metric: "ledger", metricAction: "blindtest-score", label: "Jouer au Kafblindtest", hint: "Termine une partie", goal: 1, points: 10, rewardLabel: "+1 à +10 KP", destination: "games" },
@@ -472,6 +478,12 @@ function missionProgress(mission, metrics) {
   if (mission.metric === "poll-votes") return metrics.pollVotes;
   if (mission.metric === "blindtest-score-five") return metrics.blindtestScoreFive > 0 ? 1 : 0;
   if (mission.metric === "kafmillion-run") return metrics.kafmillionRuns;
+  if (mission.metric === "kapsules") return metrics.kapsules;
+  if (mission.metric === "track-moments") return metrics.trackMoments;
+  if (mission.metric === "shared-tracks") return metrics.sharedTracks;
+  if (mission.metric === "voice-notes") return metrics.voiceNotes;
+  if (mission.metric === "galleries") return metrics.galleries;
+  if (mission.metric === "hashtag-posts") return metrics.hashtagPosts;
   if (mission.metric === "kafmillion-correct") return metrics.kafmillionBestCorrect >= Number(mission.threshold || 1) ? 1 : 0;
   return 0;
 }
@@ -481,7 +493,8 @@ export async function dailyMissionsForUser(db, userId, value = new Date()) {
   const day = kafDay(value);
   const dayStart = kafDayStart(value);
   const missionControl = await adminMissionControl(db).catch(() => ({ day: "", missionIds: [] }));
-  const [ledgerRows, uniqueListenRow, reactionRow, bookmarkRow, pollRow, blindtestRow, kafmillionRow] = await Promise.all([
+  const zero = () => ({ count: 0 });
+  const [ledgerRows, uniqueListenRow, reactionRow, bookmarkRow, pollRow, blindtestRow, kafmillionRow, kapsuleRow, momentRow, postRow, voiceCommentRow] = await Promise.all([
     db.prepare("SELECT action, COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND created_at >= ? GROUP BY action").bind(userId, dayStart).all(),
     db.prepare("SELECT COUNT(DISTINCT LOWER(TRIM(track_title))) AS count FROM community_listening_events WHERE user_id = ? AND verified = 1 AND track_title IS NOT NULL AND played_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
     db.prepare("SELECT COUNT(*) AS count FROM community_post_reactions WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
@@ -489,6 +502,16 @@ export async function dailyMissionsForUser(db, userId, value = new Date()) {
     db.prepare("SELECT COUNT(*) AS count FROM community_poll_votes WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(() => ({ count: 0 })),
     db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'blindtest-score' AND COALESCE(base_points, CAST(TRIM(SUBSTR(label, INSTR(label, ':') + 1)) AS INTEGER)) >= 5 AND created_at >= ?").bind(userId, dayStart).first(),
     db.prepare("SELECT COUNT(*) AS count, COALESCE(MAX(correct_answers), 0) AS best_correct FROM community_kafmillion_runs WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first(),
+    // New features: Kapsules, Kafmoments, shared tracks, voice notes, carousels, hashtags.
+    db.prepare("SELECT COUNT(*) AS count FROM community_kapsules WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(zero),
+    db.prepare("SELECT COUNT(*) AS count FROM community_track_moments WHERE user_id = ? AND created_at >= ?").bind(userId, dayStart).first().catch(zero),
+    db.prepare(`SELECT
+        SUM(CASE WHEN COALESCE(shared_track_id, '') <> '' THEN 1 ELSE 0 END) AS shared,
+        SUM(CASE WHEN media_type = 'voice' OR (media_type = 'gallery' AND media_url LIKE '%"voice"%') THEN 1 ELSE 0 END) AS voice,
+        SUM(CASE WHEN media_type = 'gallery' THEN 1 ELSE 0 END) AS gallery,
+        SUM(CASE WHEN body LIKE '#%' OR body LIKE '% #%' OR body LIKE '%' || char(10) || '#%' THEN 1 ELSE 0 END) AS hashtag
+      FROM community_posts WHERE user_id = ? AND created_at >= ? AND repost_of IS NULL`).bind(userId, dayStart).first().catch(() => ({})),
+    db.prepare("SELECT COUNT(*) AS count FROM community_post_comments WHERE user_id = ? AND media_type = 'voice' AND created_at >= ?").bind(userId, dayStart).first().catch(zero),
   ]);
   const metrics = {
     ledger: new Map((ledgerRows.results || []).map((row) => [row.action, Number(row.count || 0)])),
@@ -499,6 +522,12 @@ export async function dailyMissionsForUser(db, userId, value = new Date()) {
     blindtestScoreFive: Number(blindtestRow?.count || 0),
     kafmillionRuns: Number(kafmillionRow?.count || 0),
     kafmillionBestCorrect: Number(kafmillionRow?.best_correct || 0),
+    kapsules: Number(kapsuleRow?.count || 0),
+    trackMoments: Number(momentRow?.count || 0),
+    sharedTracks: Number(postRow?.shared || 0),
+    voiceNotes: Number(postRow?.voice || 0) + Number(voiceCommentRow?.count || 0),
+    galleries: Number(postRow?.gallery || 0),
+    hashtagPosts: Number(postRow?.hashtag || 0),
   };
   const missions = dailyMissionsForDate(day, missionControl.day === day ? missionControl.missionIds : []).map((mission) => {
     const progress = Math.min(mission.goal, missionProgress(mission, metrics));
