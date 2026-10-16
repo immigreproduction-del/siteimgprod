@@ -104,7 +104,7 @@
     }
     document.body.append(layer);
     setTimeout(() => layer.remove(), 950);
-    try { navigator.vibrate?.(kind === "keur" ? 12 : [8, 40, 8]); } catch {}
+    haptic(kind === "keur" ? "light" : "medium");
   }
 
   // Kafpoints: golden K coins fly from where the member last tapped to the balance badge.
@@ -387,9 +387,36 @@
     document.addEventListener("pointercancel", release, { passive: true });
   }
 
-  window.ImmigreFx = { reactionBurst, coinShower };
+  // Haptics: the Capacitor Haptics plugin ships in the APK since the native app exists, so the web
+  // layer can use it directly; browsers fall back to a short vibration when allowed.
+  function haptic(kind = "light") {
+    if (reducedMotion()) return;
+    const plugin = window.Capacitor?.Plugins?.Haptics;
+    try {
+      if (window.Capacitor?.isNativePlatform?.() && plugin) {
+        if (kind === "success" && plugin.notification) { plugin.notification({ type: "SUCCESS" }).catch?.(() => {}); return; }
+        if (plugin.impact) { plugin.impact({ style: kind === "medium" ? "MEDIUM" : "LIGHT" }).catch?.(() => {}); return; }
+      }
+      navigator.vibrate?.(kind === "success" ? [12, 60, 18] : kind === "medium" ? 18 : 10);
+    } catch {}
+  }
 
-  const setup = () => { setupPassportHolo(); setupLiquidNav(); setupLivingSky(); setupSharedTransitions(); setupVinylMode(); setupElasticSheets(); };
+  function setupGameHaptics() {
+    const game = document.getElementById("kqmGame");
+    if (!game) return;
+    let correct = game.classList.contains("is-correct");
+    new MutationObserver(() => {
+      const now = game.classList.contains("is-correct");
+      if (now && !correct) haptic("success");
+      correct = now;
+    }).observe(game, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  window.addEventListener("immigre:kafpoints-gained", () => setTimeout(() => haptic("success"), 900));
+
+  window.ImmigreFx = { reactionBurst, coinShower, haptic };
+
+  const setup = () => { setupPassportHolo(); setupLiquidNav(); setupLivingSky(); setupSharedTransitions(); setupVinylMode(); setupElasticSheets(); setupGameHaptics(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup, { once: true });
   else setup();
 })();
