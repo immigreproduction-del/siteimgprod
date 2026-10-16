@@ -1,0 +1,117 @@
+/* Finitions de tous les écrans restants : même langage que le Hub (bannière en dégradé, cartes en verre,
+   une couleur par écran). Jeux, Missions, Passeport, Réglages, Notifications, Boutique, Panier, Kontact, Profil. */
+
+#hubV2GamesView { --screen: #ff6a3d; --screen-2: #8b3dff; }
+#hubMissionsView { --screen: #53e6a5; --screen-2: #2bc0ff; }
+#hubPassportView { --screen: #ffd32e; --screen-2: #ff6a3d; }
+#appSettingsView { --screen: #8fa2ff; --screen-2: #5ec8ff; }
+#appNotificationsView { --screen: #ff5c8a; --screen-2: #ff9f1c; }
+#hubStoreView, #hubCartView { --screen: #ff9f1c; --screen-2: #ff5c8a; }
+#hubContactView { --screen: #5ec8ff; --screen-2: #8b3dff; }
+#appProfileView { --screen: var(--profile-accent, #ffd32e); --screen-2: #8b3dff; }
+
+/* ---------- Bannière d'en-tête commune ---------- */
+:is(#hubMissionsView, #hubPassportView) > .hub-preview-screen-heading,
+:is(#appSettingsView, #hubStoreView, #hubCartView, #hubContactView) > .app-view-heading,
+#appNotificationsView > .app-screen-heading {
+  position: relative; margin: 12px 12px 14px; padding: 18px 16px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--screen) 35%, transparent); border-radius: 18px;
+  background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--screen-2) 30%, transparent), transparent 55%), linear-gradient(135deg, color-mix(in srgb, var(--screen) 22%, #111018), #111018 70%);
+}
+:is(#hubMissionsView, #hubPassportView, #appSettingsView, #hubStoreView, #hubCartView, #hubContactView, #appNotificationsView) :is(.app-kicker, .hub-preview-screen-heading small) { color: var(--screen); }
+:is(#hubMissionsView, #hubPassportView, #appSettingsView, #hubStoreView, #hubCartView, #hubContactView, #appNotificationsView) > :is(.app-view-heading, .app-screen-heading, .hub-preview-screen-heading) h1 { font-size: 1.6rem; }
+:is(#hubMissionsView, #hubPassportView, #appSettingsView, #hubStoreView, #hubCartView, #hubContactView, #appNotificationsView) > :is(.app-view-heading, .app-screen-heading, .hub-preview-screen-heading)::after {
+  position: absolute; right: 14px; bottom: -16px; font-size: 4.2rem; opacity: .16; transform: rotate(-10deg); pointer-events: none;
+}
+#hubMissionsView > .hub-preview-screen-heading::after { content: "🎯"; right: 64px; }
+#hubPassportView > .hub-preview-screen-heading::after { content: "🪪"; right: 64px; }
+#appSettingsView > .app-view-heading::after { content: "⚙️"; }
+#hubStoreView > .app-view-heading::after { content: "🛍️"; right: 90px; }
+#hubCartView > .app-view-heading::after { content: "🛒"; right: 70px; }
+#hubContactView > .app-view-heading::after { content: "✉️"; }
+#appNotificationsView > .app-screen-heading::after { content: "🔔"; right: 60px; }
+
+/* ---------- Jeux : vraies affiches avec bouton Jouer ---------- */
+#hubV2GamesView .hub-v2-games-hero img { filter: drop-shadow(0 0 24px rgba(255, 200, 90, .35)); animation: polish-float 5s ease-in-out infinite; }
+#hubV2GamesView .hub-v2-game-list { display: grid; gap: 14px; }
+#hubV2GamesView .hub-v2-game-list > button { position: relative; overflow: hidden; border-radius: 20px; box-shadow: 0 18px 40px -18px var(--game-glow, #ff6a3d); transition: transform .2s ease, box-shadow .2s ease; }
+#hubV2GamesView .hub-v2-game-list > button:active { transform: scale(.97); }
+#hubV2GamesView .hub-v2-game-list > button.is-kafmillion { --game-glow: #5b8cff; }
+#hubV2GamesView .hub-v2-game-list > button.is-blindtest { --game-glow: #c34dff; }
+#hubV2GamesView .hub-v2-game-list > button.is-daily { --game-glow: #ff6a3d; }
+#hubV2GamesView .hub-v2-game-list > button::before { position: absolute; inset: 0; z-index: 1; content: ""; background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, .65)); pointer-events: none; }
+#hubV2GamesView .hub-v2-game-list > button::after { position: absolute; right: 14px; bottom: 14px; z-index: 2; padding: 8px 16px; content: "JOUER ▶"; border-radius: 999px; background: linear-gradient(90deg, #ff6a3d, #ffb347); color: #1d0a00; font-size: .72rem; font-weight: 900; letter-spacing: .08em; box-shadow: 0 8px 22px rgba(255, 106, 61, .5); }
+#hubV2GamesView .hub-v2-game-list > button.is-daily::after { content: "ÉCOUTER ▶"; }
+#hubV2GamesView .hub-v2-game-list > button > img { transition: transform .5s ease; }
+#hubV2GamesView .hub-v2-game-list > button:hover > img { transform: scale(1.04); }
+
+/* ---------- Missions ---------- */
+#hubMissionsView .hub-missions-board,
+#hubMissionsView .hub-missions-week { border-color: rgba(255, 255, 255, .08); border-radius: 18px; background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .01)), #121118; }
+#hubMissionsView .hub-all-mission { border-radius: 14px; transition: transform .15s ease; }
+#hubMissionsView .hub-all-mission:active { transform: scale(.98); }
+
+/* ---------- Passeport ---------- */
+#hubPassportView :is(.hub-passport-series, .hub-passport-signature, .hub-passport-generated) { border-color: rgba(255, 211, 46, .2); border-radius: 18px; background: linear-gradient(180deg, rgba(255, 211, 46, .05), rgba(255, 255, 255, .01)), #121118; }
+#hubPassportView .hub-passport-series-option { border-radius: 14px; transition: transform .2s ease, box-shadow .2s ease; }
+#hubPassportView .hub-passport-series-option:active { transform: scale(.97); }
+#hubPassportView .hub-passport-signature-pad { border-radius: 14px; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 28px), #0e0d13; }
+
+/* ---------- Réglages ---------- */
+#appSettingsView .app-settings-menu,
+#appSettingsView .app-settings-card { border-color: rgba(255, 255, 255, .08); border-radius: 18px; background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .01)), #121118; overflow: hidden; }
+#appSettingsView .app-settings-row { transition: background .2s ease; }
+#appSettingsView .app-settings-row:active { background: rgba(255, 255, 255, .05); }
+#appSettingsView .app-settings-menu > button:nth-child(1) { --row: #a06bff; }
+#appSettingsView .app-settings-menu > button:nth-child(2) { --row: #ffb347; }
+#appSettingsView .app-settings-menu > button:nth-child(3) { --row: #ff6a3d; }
+#appSettingsView .app-settings-menu > button:nth-child(4) { --row: #5ec8ff; }
+#appSettingsView .app-settings-menu > button:nth-child(5) { --row: #ff5c8a; }
+#appSettingsView .app-settings-menu > button:nth-child(6) { --row: #53e6a5; }
+#appSettingsView .app-settings-menu > button > span:first-child { border-radius: 12px; background: linear-gradient(135deg, var(--row, #8fa2ff), color-mix(in srgb, var(--row, #8fa2ff) 40%, #111)); box-shadow: 0 6px 16px -6px var(--row, #8fa2ff); }
+
+/* ---------- Notifications ---------- */
+#appNotificationsView .app-notification-filters { border-radius: 999px; background: rgba(255, 255, 255, .03); }
+#appNotificationsView .app-notification-filters button { border-radius: 999px; }
+#appNotificationsView .app-notification-filters button.is-active { background: linear-gradient(90deg, var(--screen), var(--screen-2)); color: #200510; }
+#appNotificationsView .app-notification { border-radius: 16px; transition: transform .15s ease, background .2s ease; }
+#appNotificationsView .app-notification:active { transform: scale(.98); }
+#appNotificationsView .app-notification.is-unread { background: linear-gradient(90deg, color-mix(in srgb, var(--screen) 12%, transparent), transparent 80%); box-shadow: inset 3px 0 0 var(--screen); }
+#appNotificationsView .app-notification-dot { background: var(--screen); box-shadow: 0 0 8px var(--screen); }
+#appNotificationsView .app-notification-preview { border-left: 2px solid color-mix(in srgb, var(--screen) 50%, transparent); }
+
+/* ---------- Boutique et panier ---------- */
+#hubStoreView .hub-cart-shortcut { border-radius: 999px; background: linear-gradient(90deg, var(--screen), var(--screen-2)); color: #1d0a00; font-weight: 900; box-shadow: 0 6px 18px rgba(255, 140, 50, .4); }
+#hubStoreView .hub-store-card { overflow: hidden; border-color: rgba(255, 255, 255, .08); border-radius: 18px; background: #121118; transition: transform .2s ease, box-shadow .2s ease; }
+#hubStoreView .hub-store-card:hover { transform: translateY(-3px); box-shadow: 0 18px 36px -18px var(--screen); }
+#hubStoreView .hub-store-card > img { transition: transform .5s ease; }
+#hubStoreView .hub-store-card:hover > img { transform: scale(1.05); }
+#hubStoreView .hub-store-card small { color: var(--screen); }
+#hubStoreView .hub-store-card em { color: #ffd46a; font-size: .95rem; font-style: normal; font-weight: 900; }
+#hubStoreView .hub-store-card button { border: 0; border-radius: 999px; background: linear-gradient(90deg, var(--screen), var(--screen-2)); color: #1d0a00; font-weight: 900; }
+#hubCartView .hub-cart-total { border: 1px solid transparent; border-radius: 18px; background: linear-gradient(#15121b, #15121b) padding-box, linear-gradient(135deg, var(--screen), var(--screen-2)) border-box; }
+#hubCartView .hub-cart-total strong { background: linear-gradient(90deg, #fff, #ffd46a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#hubCartView .app-empty-state { padding: 26px 16px; border: 1px dashed rgba(255, 255, 255, .15); border-radius: 18px; text-align: center; }
+#hubCartView .app-empty-state::before { display: block; margin-bottom: 6px; content: "🛒"; font-size: 2.2rem; }
+:is(#hubCartView, #hubContactView) .hub-primary-button { border: 0; border-radius: 999px; background: linear-gradient(90deg, var(--screen), var(--screen-2)); color: #160a00; font-weight: 900; box-shadow: 0 10px 24px -10px var(--screen); }
+#hubContactView .hub-primary-button { color: #fff; }
+
+/* ---------- Kontact ---------- */
+#hubContactView .hub-contact-form { border-color: rgba(94, 200, 255, .2); border-radius: 18px; background: linear-gradient(180deg, rgba(94, 200, 255, .05), rgba(255, 255, 255, .01)), #121118; }
+#hubContactView .hub-contact-form :is(input, textarea) { border-radius: 12px; transition: border-color .2s ease, box-shadow .2s ease; }
+#hubContactView .hub-contact-form :is(input, textarea):focus { border-color: var(--screen); box-shadow: 0 0 0 3px color-mix(in srgb, var(--screen) 22%, transparent); outline: 0; }
+#hubContactView .hub-contact-address { border-radius: 14px; background: linear-gradient(90deg, color-mix(in srgb, var(--screen) 14%, transparent), transparent); }
+
+/* ---------- Profil ---------- */
+#appProfileView .app-profile-summary { border-radius: 22px; overflow: hidden; box-shadow: 0 20px 44px -24px var(--screen); }
+#appProfileView .app-profile-avatar-wrap .app-profile-avatar { box-shadow: 0 0 0 3px #0f0e14, 0 0 0 5px var(--screen), 0 10px 26px -8px var(--screen); }
+#appProfileView .app-profile-metrics { border-radius: 16px; background: rgba(255, 255, 255, .035); }
+#appProfileView .app-profile-metrics strong { background: linear-gradient(180deg, #fff, var(--screen)); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.2rem; }
+#appProfileView .app-profile-tabs { border-radius: 999px; background: rgba(255, 255, 255, .03); }
+#appProfileView .app-profile-tabs button { border-radius: 999px; }
+#appProfileView .app-profile-tabs button.is-active { background: linear-gradient(90deg, var(--screen), var(--screen-2)); color: #140a00; }
+#appProfileView .app-profile-edit-button { border-radius: 999px; }
+#appProfileView .app-profile-kafprogress i i { background: linear-gradient(90deg, #8b3dff, #c86bff, #ffd32e); box-shadow: 0 0 12px rgba(200, 107, 255, .6); }
+
+@keyframes polish-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+@media (prefers-reduced-motion: reduce) { #hubV2GamesView .hub-v2-games-hero img { animation: none; } }
