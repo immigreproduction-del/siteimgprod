@@ -16,14 +16,28 @@
     window.dispatchEvent(new CustomEvent("immigre:voice-play"));
     activeAudio = audio;
   }
+  // A waveform drawn from the address of the recording: always the same shape for the same vocal.
+  const WAVE_BARS = 34;
+  function waveHeights(url) {
+    let seed = 2166136261;
+    for (const char of String(url)) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+    return Array.from({ length: WAVE_BARS }, (_, index) => {
+      seed = Math.imul(seed ^ (seed >>> 13), 2246822507);
+      const noise = ((seed >>> 0) % 1000) / 1000;
+      const envelope = Math.sin(Math.PI * (index + .5) / WAVE_BARS) * .55 + .45;
+      return Math.round(18 + 82 * envelope * (.35 + .65 * noise));
+    });
+  }
   function render(url, author = "", preview = false, duration = 0) {
+    const bars = waveHeights(url).map((height, index) => `<i style="--height:${height}%;--delay:${(index % 7) * 70}ms"></i>`).join("");
     return `<div class="voice-player${preview ? " is-preview" : ""}" data-voice-player>
       <audio src="${escape(url)}" preload="${preview ? "metadata" : "none"}" playsinline data-voice-audio></audio>
       <button type="button" class="voice-play" data-voice-toggle aria-label="Écouter le message vocal${author ? ` de ${escape(author)}` : ""}" aria-pressed="false">${icon("play")}</button>
       <div class="voice-content"><strong>${preview ? "Ton vocal · aperçu" : "Message vocal"}</strong>
-        <div class="voice-track"><div class="voice-progress" aria-hidden="true"><i></i></div>
+        <div class="voice-track"><div class="voice-wave" aria-hidden="true">${bars}</div>
         <input type="range" data-voice-seek min="0" max="30" value="0" step="0.1" aria-label="Position du message vocal" /></div>
-      </div><span class="voice-time" data-voice-time>${duration ? time(duration) : "—:—"}</span>
+        <span class="voice-time" data-voice-time>${duration ? time(duration) : "—:—"}</span>
+      </div><button type="button" class="voice-speed" data-voice-speed aria-label="Vitesse de lecture">1×</button>
     </div>`;
   }
   function updateAudio(audio) {
@@ -34,6 +48,8 @@
     if (audio.currentTime >= LIMIT && !audio.paused) audio.pause();
     const progress = Math.min(100, (audio.currentTime / (duration || LIMIT)) * 100);
     card.style.setProperty("--progress", `${progress}%`);
+    const bars = card.querySelectorAll?.(".voice-wave i");
+    if (bars?.length) { const heard = Math.round(progress / 100 * bars.length); bars.forEach((bar, index) => bar.classList.toggle("is-heard", index < heard)); }
     card.classList.toggle("is-playing", !audio.paused && !audio.ended);
     const button = card.querySelector("[data-voice-toggle]");
     const playState = audio.paused || audio.ended ? "play" : "pause";
@@ -45,6 +61,14 @@
     card.querySelector("[data-voice-time]").textContent = audio.currentTime > 0 ? `${time(audio.currentTime)} / ${knownDuration ? time(duration) : "—:—"}` : knownDuration ? time(duration) : "—:—";
   }
   document.addEventListener("click", (event) => {
+    const speed = event.target.closest?.("[data-voice-speed]");
+    if (speed) {
+      const audio = speed.closest("[data-voice-player]").querySelector("audio");
+      const next = { 1: 1.5, 1.5: 2, 2: 1 }[audio.playbackRate] || 1;
+      audio.playbackRate = next;
+      speed.textContent = `${String(next).replace(".", ",")}×`;
+      return;
+    }
     const button = event.target.closest?.("[data-voice-toggle]");
     if (!button) return;
     const audio = button.closest("[data-voice-player]").querySelector("audio");

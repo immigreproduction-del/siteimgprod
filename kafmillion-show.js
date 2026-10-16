@@ -179,3 +179,99 @@
     new MutationObserver(() => { if (!finalResult.hidden) decorateFinalResult(); }).observe(finalResult, { attributes: true, attributeFilter: ["hidden"] });
   }
 })();
+
+/* Jokers : mise en scène de chaque joker (50:50, appel à un ami, vote du public). */
+(() => {
+  "use strict";
+
+  const game = document.getElementById("kqmGame");
+  const overlay = document.getElementById("kqmJokerSequence");
+  if (!game || !overlay) return;
+  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("app-reduced-motion");
+  const haptic = (kind) => window.ImmigreFx?.haptic?.(kind);
+  const JOKERS = { kqmFifty: "fifty", kqmPhone: "phone", kqmAudienceButton: "audience" };
+
+  // Which joker is running: noted on tap, confirmed when the game enters its lifeline phase.
+  let pendingJoker = "";
+  game.addEventListener("click", (event) => {
+    const button = event.target.closest("#kqmFifty, #kqmPhone, #kqmAudienceButton");
+    if (button && !button.disabled && !button.classList.contains("is-used")) pendingJoker = JOKERS[button.id];
+  }, true);
+  new MutationObserver(() => {
+    if (game.dataset.phase === "lifeline") {
+      if (pendingJoker) { game.dataset.joker = pendingJoker; haptic("medium"); }
+      pendingJoker = "";
+    } else if (game.dataset.phase !== "lifeline" && game.dataset.joker && overlay.hidden) {
+      delete game.dataset.joker;
+    }
+  }).observe(game, { attributes: true, attributeFilter: ["data-phase"] });
+
+  // Decorations living inside the joker overlay; CSS shows the one of the running joker.
+  const stage = overlay.querySelector(":scope > div");
+  const keypad = Array.from({ length: 60 }, () => `<i style="--blink:${(Math.random() * 1.6).toFixed(2)}s;--speed:${(.5 + Math.random() * .9).toFixed(2)}s"></i>`).join("");
+  stage?.insertAdjacentHTML("afterbegin", `
+    <div class="kqm-fx-fifty" aria-hidden="true"><b class="is-left">50</b><em>:</em><b class="is-right">50</b><i></i></div>
+    <div class="kqm-fx-call" aria-hidden="true"><div class="kqm-fx-call-rings"><i></i><i></i><i></i></div><div class="kqm-fx-call-state">Appel en cours</div><time class="kqm-fx-call-timer">00:00</time><div class="kqm-fx-call-buttons"><i class="is-mute"></i><i class="is-hang"></i><i class="is-speaker"></i></div></div>
+    <div class="kqm-fx-vote" aria-hidden="true"><div class="kqm-fx-keypad">${keypad}</div><div class="kqm-fx-vote-label">Les boîtiers de vote sont ouverts</div></div>`);
+
+  // Call timer: counts the seconds of the call, like a phone screen.
+  const timer = overlay.querySelector(".kqm-fx-call-timer");
+  const callState = overlay.querySelector(".kqm-fx-call-state");
+  let callStarted = 0;
+  let callInterval = 0;
+  const image = document.getElementById("kqmJokerSequenceImage");
+  const syncCall = () => {
+    const connected = !overlay.hidden && game.dataset.joker === "phone" && image && !image.hidden;
+    overlay.classList.toggle("is-connected", connected);
+    if (connected && !callInterval) {
+      callStarted = Date.now();
+      haptic("light");
+      if (callState) callState.textContent = "Connecté";
+      callInterval = setInterval(() => {
+        const seconds = Math.floor((Date.now() - callStarted) / 1000);
+        if (timer) timer.textContent = `00:${String(seconds).padStart(2, "0")}`;
+      }, 250);
+    } else if (!connected && callInterval) {
+      clearInterval(callInterval);
+      callInterval = 0;
+      if (timer) timer.textContent = "00:00";
+      if (callState) callState.textContent = "Appel en cours";
+    }
+  };
+  new MutationObserver(syncCall).observe(overlay, { attributes: true, attributeFilter: ["hidden"] });
+  if (image) new MutationObserver(syncCall).observe(image, { attributes: true, attributeFilter: ["hidden", "src"] });
+
+  // The friend's answer: a call card with the 30-second countdown of the show.
+  const hint = document.getElementById("kqmFriendHint");
+  if (hint) {
+    new MutationObserver(() => {
+      if (hint.hidden || hint.querySelector(".kqm-call-countdown")) return;
+      hint.insertAdjacentHTML("beforeend", `<i class="kqm-call-countdown" aria-hidden="true"></i>`);
+      haptic("light");
+    }).observe(hint, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+  }
+
+  // Public vote: bars rise one after the other and the percentages count up.
+  const chart = document.getElementById("kqmAudience");
+  if (chart) {
+    new MutationObserver(() => {
+      if (chart.hidden || chart.classList.contains("is-pending") || chart.dataset.counted === chart.innerHTML.length + "") return;
+      const labels = [...chart.querySelectorAll(":scope > div:not(.is-eliminated) > b")];
+      const targets = labels.map((label) => Number.parseInt(label.textContent, 10) || 0);
+      const best = Math.max(...targets);
+      chart.querySelectorAll(":scope > div").forEach((column, index) => column.style.setProperty("--bar-delay", `${index * 140}ms`));
+      labels.forEach((label, index) => label.parentElement.classList.toggle("is-top", targets[index] === best && best > 0));
+      chart.dataset.counted = chart.innerHTML.length + "";
+      haptic("success");
+      if (reducedMotion()) return;
+      const startedAt = performance.now();
+      const step = (now) => {
+        const progress = Math.min(1, (now - startedAt) / 1100);
+        const eased = 1 - (1 - progress) ** 3;
+        labels.forEach((label, index) => { label.textContent = `${Math.round(targets[index] * eased)}%`; });
+        if (progress < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }).observe(chart, { childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
+  }
+})();

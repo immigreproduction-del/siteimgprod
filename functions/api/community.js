@@ -3,6 +3,7 @@ import { adminMemberState, adminRequestIdentity, constantTimeEqual, rateLimit, r
 import { awardKafpoints, dailyMissionsForUser, kafDay, kafDayStart, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
 import { getTrackCatalog } from "./tracks.js";
 import { avatarFingerprintVersion, inlineAvatarVersion, linkedAvatarUrl } from "./_avatars.js";
+import { destroyCloudinaryAsset } from "./_cloudinary.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -249,11 +250,27 @@ async function kapsuleGroups(db) {
   return [...groups.values()].sort((a, b) => String(b.items.at(-1).createdAt).localeCompare(String(a.items.at(-1).createdAt)));
 }
 
+// Expired Kapsules disappear from Cloudinary too, to free the storage. A failed deletion is retried
+// on a later pass; after a week the row is dropped anyway so the loop never stalls.
+let lastKapsulePurge = 0;
+async function purgeExpiredKapsules(env, db, { force = false } = {}) {
+  if (!force && Date.now() - lastKapsulePurge < 10 * 60_000) return;
+  const now = new Date().toISOString();
+  const rows = (await db.prepare("SELECT id, media_url, media_public_id, expires_at FROM community_kapsules WHERE expires_at <= ? ORDER BY expires_at ASC LIMIT 20").bind(now).all()).results || [];
+  if (!rows.length) return;
+  lastKapsulePurge = Date.now();
+  for (const row of rows) {
+    const outcome = await destroyCloudinaryAsset(env, row.media_url, row.media_public_id);
+    const stale = Date.now() - new Date(row.expires_at).getTime() > 7 * 86_400_000;
+    if (outcome !== "failed" || stale) await db.prepare("DELETE FROM community_kapsules WHERE id = ?").bind(row.id).run();
+  }
+}
+
 function kapsuleCacheKey(url) {
   return new Request(new URL("/api/community?view=kapsules", url).toString(), { method: "GET" });
 }
 
-async function kapsulesResponse(env, url) {
+async function kapsulesResponse(env, url, waitUntil) {
   const cache = globalThis.caches?.default;
   const cacheKey = kapsuleCacheKey(url);
   const cached = await cache?.match(cacheKey).catch(() => null);
@@ -262,6 +279,8 @@ async function kapsulesResponse(env, url) {
   try {
     await ensureKapsuleSchema(env.IMMIGRE_DB);
     kapsules = await kapsuleGroups(env.IMMIGRE_DB);
+    const purge = purgeExpiredKapsules(env, env.IMMIGRE_DB).catch((error) => console.error("Kapsule purge failed", String(error?.message || error)));
+    if (typeof waitUntil === "function") waitUntil(purge);
   } catch (error) {
     console.error("Kapsules unavailable", String(error?.message || error));
     return json({ kapsules: [], unavailable: true });
@@ -1375,7 +1394,7 @@ async function notifyMentionedUsers(db, env, { text, actorId, postId = "", comme
   }
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const databaseError = requireDatabase(env);
   if (databaseError) {
     return databaseError;
@@ -1385,7 +1404,7 @@ export async function onRequestGet({ request, env }) {
   if (requestUrl.searchParams.get("view") === "avatar") return inlineAvatarResponse(env, requestUrl);
   if (requestUrl.searchParams.get("view") === "banner") return inlineAvatarResponse(env, requestUrl, "banner_url");
   if (requestUrl.searchParams.get("view") === "track-moments") return trackMomentsResponse(env, requestUrl);
-  if (requestUrl.searchParams.get("view") === "kapsules") return kapsulesResponse(env, requestUrl);
+  if (requestUrl.searchParams.get("view") === "kapsules") return kapsulesResponse(env, requestUrl, waitUntil);
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
   await ensureSocialEnhancementSchema(env.IMMIGRE_DB);
@@ -1895,15 +1914,17 @@ export async function onRequestPost({ request, env }) {
       await db.prepare("INSERT INTO community_kapsules (id, user_id, media_url, media_type, media_public_id, caption, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(crypto.randomUUID(), user.id, media.url, media.type, media.publicId, caption, now.toISOString(), new Date(now.getTime() + KAPSULE_LIFETIME_MS).toISOString())
         .run();
-      // Expired Kapsules are cleaned up opportunistically.
-      await db.prepare("DELETE FROM community_kapsules WHERE expires_at <= ?").bind(now.toISOString()).run().catch(() => {});
+      // Expired Kapsules (and their files) are cleaned up opportunistically.
+      await purgeExpiredKapsules(env, db).catch(() => {});
     } else {
       const kapsuleId = String(body.kapsuleId || "").slice(0, 100);
       const admin = (await adminMemberState(request, env)).authorized;
-      const result = admin
-        ? await db.prepare("DELETE FROM community_kapsules WHERE id = ?").bind(kapsuleId).run()
-        : await db.prepare("DELETE FROM community_kapsules WHERE id = ? AND user_id = ?").bind(kapsuleId, user.id).run();
-      if (!result.meta?.changes) return json({ error: "Kapsule introuvable ou non autorisée." }, 404);
+      const target = admin
+        ? await db.prepare("SELECT media_url, media_public_id FROM community_kapsules WHERE id = ?").bind(kapsuleId).first()
+        : await db.prepare("SELECT media_url, media_public_id FROM community_kapsules WHERE id = ? AND user_id = ?").bind(kapsuleId, user.id).first();
+      if (!target) return json({ error: "Kapsule introuvable ou non autorisée." }, 404);
+      await db.prepare("DELETE FROM community_kapsules WHERE id = ?").bind(kapsuleId).run();
+      await destroyCloudinaryAsset(env, target.media_url, target.media_public_id).catch(() => "failed");
     }
     await globalThis.caches?.default?.delete(kapsuleCacheKey(new URL(request.url))).catch(() => {});
     return json({ ok: true, kapsules: await kapsuleGroups(db) });

@@ -1,13 +1,4 @@
-.voice-player { width: min(100%, 340px); gap: 12px; padding: 10px 12px; border: 1px solid #ffffff12; border-radius: 12px; background: #ffffff05; }
-.voice-content strong { display: none; }
-.voice-play { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border: 1px solid #ffffff24; background: #ffffff08; color: inherit; transition: background 150ms ease, border-color 150ms ease; }
-.voice-play:hover, .voice-player.is-playing .voice-play { background: #ffffff12; border-color: #ffffff45; }
-.voice-play:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.voice-track { display: flex; align-items: center; min-height: 30px; height: 30px; }
-.voice-progress { width: 100%; height: 3px; overflow: hidden; border-radius: 3px; background: #ffffff28; }
-.voice-progress i { display: block; width: var(--progress, 0%); height: 100%; border-radius: inherit; background: currentColor; }
-.voice-time { min-width: 32px; font-size: 10px; color: var(--app-muted, var(--social-muted, #aaa)); }
-.app-comment .voice-player, .social-comment .voice-player, .app-comment-form .voice-player, .social-comment-form .voice-player { width: min(100%, 270px); gap: 9px; padding: 4px 8px; border-radius: 10px; }
+.app-comment .voice-player, .social-comment .voice-player, .app-comment-form .voice-player, .social-comment-form .voice-player { width: min(100%, 300px); gap: 9px; padding: 6px 10px 6px 6px; border-radius: 18px; }
 .app-comment .voice-play, .social-comment .voice-play, .app-comment-form .voice-play, .social-comment-form .voice-play { flex: 0 0 36px; width: 36px; height: 36px; }
 .app-post-audio { padding: 4px 0 !important; background: transparent !important; }
 .social-more-replies { margin: 10px 0; }

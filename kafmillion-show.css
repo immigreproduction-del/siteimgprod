@@ -173,3 +173,98 @@
 }
 html.app-reduced-motion #kqmGame :is(.kqm-studio-rings, .kqm-beam, .kqm-presenter img, .kqm-menu-emblem, .kqm-menu-emblem img, .kqm-play-button, .kqm-answer)::before,
 html.app-reduced-motion #kqmGame :is(.kqm-beam, .kqm-presenter img, .kqm-menu-emblem img, .kqm-play-button) { animation: none; }
+
+/* ---------- En partie : plus de projecteurs qui balaient (ça fatigue les yeux) ---------- */
+#kqmGame:not([data-screen="menu"]) .kqm-beam { opacity: .1; animation: none; rotate: 0deg; }
+#kqmGame:not([data-screen="menu"]) .kqm-beam-b { opacity: .07; }
+
+/* ---------- Boutons de jokers : reflet, pression, joker en cours ---------- */
+#kqmGame .kqm-lifelines button > span { overflow: hidden; transition: transform .18s ease, box-shadow .25s ease; }
+#kqmGame .kqm-lifelines button:not(.is-used) > span::before { position: absolute; top: -20%; bottom: -20%; left: -60%; width: 40%; content: ""; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent); transform: skewX(-20deg); animation: kqm-joker-shine 4.5s ease-in-out infinite; }
+#kqmGame .kqm-lifelines button:nth-child(2):not(.is-used) > span::before { animation-delay: 1.5s; }
+#kqmGame .kqm-lifelines button:nth-child(3):not(.is-used) > span::before { animation-delay: 3s; }
+#kqmGame .kqm-lifelines button:active:not(:disabled) > span { transform: scale(.92); }
+#kqmGame[data-joker="fifty"] #kqmFifty > span,
+#kqmGame[data-joker="phone"] #kqmPhone > span,
+#kqmGame[data-joker="audience"] #kqmAudienceButton > span { border-color: #ffe08a; box-shadow: 0 0 26px rgba(255, 200, 80, .9); filter: none; }
+#kqmGame .kqm-lifelines button small { color: rgba(232, 237, 250, .7); }
+
+/* ---------- Écran de joker : un décor par joker ---------- */
+#kqmGame .kqm-joker-sequence > div > :is(.kqm-fx-fifty, .kqm-fx-call, .kqm-fx-vote) { display: none; }
+#kqmGame[data-joker] .kqm-joker-sequence { background: radial-gradient(ellipse at 50% 46%, rgba(var(--show-hue), .45), transparent 66%), rgba(1, 3, 14, .97); }
+#kqmGame[data-joker] .kqm-joker-sequence::before,
+#kqmGame[data-joker] .kqm-joker-sequence::after { border-color: rgba(255, 214, 120, .25); }
+
+/* 50:50 : l'emblème se coupe en deux, un éclair balaie l'écran. */
+#kqmGame[data-joker="fifty"] .kqm-joker-sequence > div > .kqm-fx-fifty { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; width: min(80vw, 420px); height: 120px; }
+#kqmGame .kqm-fx-fifty b { display: grid; place-items: center; width: 118px; height: 92px; border: 3px solid #e3ecff; border-radius: 50%; background: radial-gradient(ellipse at 50% 30%, #3b74ee, #0c2675 62%, #04103f); color: #fff; font-size: 2.6rem; font-weight: 900; box-shadow: 0 0 30px rgba(80, 140, 255, .7), inset 0 3px 0 rgba(255, 255, 255, .3); }
+#kqmGame .kqm-fx-fifty em { color: #ffd46a; font-size: 2.4rem; font-style: normal; font-weight: 900; }
+#kqmGame .kqm-fx-fifty .is-left { animation: kqm-fifty-left 1.6s cubic-bezier(.6, 0, .3, 1) .5s both; }
+#kqmGame .kqm-fx-fifty .is-right { animation: kqm-fifty-right 1.6s cubic-bezier(.6, 0, .3, 1) .5s both; }
+#kqmGame .kqm-fx-fifty > i { position: absolute; top: 50%; right: -30%; left: -30%; height: 4px; background: linear-gradient(90deg, transparent, #fff, #ffd46a, #fff, transparent); box-shadow: 0 0 22px #fff; opacity: 0; transform: translateY(-50%) scaleX(0); animation: kqm-fifty-slash .7s ease-out 1.1s both; }
+#kqmGame .kqm-answer.is-removed::after { opacity: 1; left: -40%; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent); animation: kqm-removed-slice .6s ease-out both; }
+
+/* Appel à un ami : un écran d'appel avec ondes, minuteur et boutons. */
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div { display: flex; flex-direction: column; align-items: center; }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > .kqm-fx-call { display: grid; justify-items: center; gap: 6px; order: 2; }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > small { order: 0; }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > img { order: 1; width: 132px; height: 132px; max-height: none; border: 3px solid #e3ecff; border-radius: 50%; background: #0b1d5c; object-fit: cover; box-shadow: 0 0 0 6px rgba(80, 140, 255, .25), 0 0 40px rgba(80, 140, 255, .6); }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > h2 { order: 3; font-size: clamp(1.3rem, 6vw, 2.6rem); }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > span { order: 4; }
+#kqmGame .kqm-fx-call-rings { position: relative; width: 0; height: 0; }
+#kqmGame .kqm-fx-call-rings i { position: absolute; top: -150px; left: -86px; width: 172px; height: 172px; border: 2px solid rgba(125, 190, 255, .7); border-radius: 50%; opacity: 0; animation: kqm-call-wave 2.1s ease-out infinite; }
+#kqmGame .kqm-fx-call-rings i:nth-child(2) { animation-delay: .7s; }
+#kqmGame .kqm-fx-call-rings i:nth-child(3) { animation-delay: 1.4s; }
+#kqmGame .kqm-joker-sequence:not(.is-connected) .kqm-fx-call-rings i { top: -20px; }
+#kqmGame .kqm-fx-call-state { color: #8fd0ff; font-size: .7rem; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; animation: kqm-call-blink 1.2s ease-in-out infinite; }
+#kqmGame .kqm-joker-sequence.is-connected .kqm-fx-call-state { color: #7dffb0; animation: none; }
+#kqmGame .kqm-fx-call-timer { color: #fff; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+#kqmGame .kqm-fx-call-buttons { display: flex; gap: 22px; margin-top: 8px; }
+#kqmGame .kqm-fx-call-buttons i { width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .14) center / 22px no-repeat; }
+#kqmGame .kqm-fx-call-buttons .is-hang { background-color: #e5384f; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1c-.2-.2-.3-.4-.3-.7s.1-.5.3-.7C3.3 8.9 7.4 7 12 7s8.7 1.9 11.7 4.7c.2.2.3.4.3.7s-.1.5-.3.7l-2.5 2.5c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8-.4-.2-.6-.5-.6-.9V9.7C15.1 9.3 13.6 9 12 9z'/%3E%3C/svg%3E"); }
+#kqmGame .kqm-fx-call-buttons .is-mute { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z'/%3E%3C/svg%3E"); }
+#kqmGame .kqm-fx-call-buttons .is-speaker { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/%3E%3C/svg%3E"); }
+
+/* La réponse de l'ami : une carte d'appel avec le compte à rebours de 30 secondes. */
+#kqmGame .kqm-friend-hint { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: start; gap: 4px 12px; overflow: hidden; padding: 12px 14px 16px; border: 1px solid rgba(214, 228, 255, .45); border-radius: 16px; background: linear-gradient(135deg, rgba(14, 34, 96, .95), rgba(4, 10, 36, .95)); box-shadow: 0 0 30px rgba(80, 140, 255, .3); }
+#kqmGame .kqm-friend-hint[hidden] { display: none; }
+#kqmGame .kqm-friend-hint img { grid-row: 1 / 3; float: none; width: 52px; height: 52px; margin: 0; border: 2px solid #e3ecff; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px rgba(125, 255, 176, .5); }
+#kqmGame .kqm-friend-hint small { margin: 0; color: #7dffb0; letter-spacing: .14em; }
+#kqmGame .kqm-friend-hint small::before { content: "● "; animation: kqm-call-blink 1s ease-in-out infinite; }
+#kqmGame .kqm-friend-hint strong { position: relative; padding: 9px 12px; border-radius: 4px 14px 14px 14px; background: #fff; color: #10183a; font-size: .84rem; font-weight: 700; line-height: 1.38; animation: kqm-bubble-in .5s cubic-bezier(.2, 1.3, .4, 1) .15s both; }
+#kqmGame .kqm-call-countdown { position: absolute; right: 0; bottom: 0; left: 0; height: 4px; background: linear-gradient(90deg, #7dffb0, #ffd46a, #ff4d5e); transform-origin: left; animation: kqm-call-countdown 30s linear both; }
+
+/* Vote du public : boîtiers qui clignotent, puis l'histogramme télé. */
+#kqmGame[data-joker="audience"] .kqm-joker-sequence > div > .kqm-fx-vote { display: grid; justify-items: center; gap: 10px; }
+#kqmGame .kqm-fx-keypad { display: grid; grid-template-columns: repeat(12, 14px); gap: 7px; padding: 12px; border: 1px solid rgba(214, 228, 255, .3); border-radius: 12px; background: rgba(2, 8, 30, .7); }
+#kqmGame .kqm-fx-keypad i { width: 14px; height: 14px; border-radius: 4px; background: #13306f; animation: kqm-keypad var(--speed) steps(1) var(--blink) infinite; }
+#kqmGame .kqm-fx-vote-label { color: #8fd0ff; font-size: .7rem; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+#kqmGame .kqm-audience { position: relative; gap: 12px; padding: 14px 16px 10px; border: 1px solid rgba(214, 228, 255, .4); border-radius: 14px; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 25%), linear-gradient(180deg, rgba(9, 24, 74, .95), rgba(2, 6, 24, .97)); box-shadow: 0 0 34px rgba(var(--show-hue), .3); }
+#kqmGame .kqm-audience[hidden] { display: none; }
+#kqmGame .kqm-audience > div { height: 130px; gap: 5px; }
+#kqmGame .kqm-audience i { border-radius: 4px 4px 0 0; background: linear-gradient(0deg, #1f4fc2, #6fb2ff 70%, #dff0ff); box-shadow: 0 0 14px rgba(90, 160, 255, .6), inset 0 1px 0 rgba(255, 255, 255, .7); transform-origin: bottom; animation: kqm-bar-rise .9s cubic-bezier(.2, 1.2, .4, 1) var(--bar-delay, 0ms) both; }
+#kqmGame .kqm-audience > div.is-top i { background: linear-gradient(0deg, #c06d06, #ffb946 70%, #fff1c4); box-shadow: 0 0 20px rgba(255, 180, 60, .8), inset 0 1px 0 rgba(255, 255, 255, .8); }
+#kqmGame .kqm-audience b { color: #fff; font-size: .9rem; font-variant-numeric: tabular-nums; }
+#kqmGame .kqm-audience > div.is-top b { color: #ffd46a; }
+#kqmGame .kqm-audience span { color: #ffcf5a; }
+#kqmGame .kqm-audience.is-pending i { height: 30% !important; opacity: .6; animation: kqm-bar-voting .45s ease-in-out infinite alternate; }
+#kqmGame .kqm-audience.is-pending > div:nth-child(2) i { animation-delay: .12s; }
+#kqmGame .kqm-audience.is-pending > div:nth-child(3) i { animation-delay: .24s; }
+#kqmGame .kqm-audience.is-pending > div:nth-child(4) i { animation-delay: .36s; }
+
+@keyframes kqm-joker-shine { 0%, 70% { left: -60%; } 100% { left: 140%; } }
+@keyframes kqm-fifty-left { 0%, 30% { transform: translateX(0) rotate(0); } 100% { opacity: .9; transform: translateX(-34px) rotate(-8deg); } }
+@keyframes kqm-fifty-right { 0%, 30% { transform: translateX(0) rotate(0); } 100% { opacity: .9; transform: translateX(34px) rotate(8deg); } }
+@keyframes kqm-fifty-slash { 0% { opacity: 0; transform: translateY(-50%) scaleX(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-50%) scaleX(1); } }
+@keyframes kqm-removed-slice { 0% { left: -40%; } 100% { left: 110%; } }
+@keyframes kqm-call-wave { 0% { opacity: .8; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes kqm-call-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes kqm-bubble-in { 0% { opacity: 0; transform: translateY(8px) scale(.94); } 100% { opacity: 1; transform: none; } }
+@keyframes kqm-call-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes kqm-keypad { 0% { background: #13306f; } 50% { background: #ffd46a; box-shadow: 0 0 8px #ffd46a; } }
+@keyframes kqm-bar-rise { 0% { transform: scaleY(0); } 100% { transform: scaleY(1); } }
+@keyframes kqm-bar-voting { from { transform: scaleY(.4); } to { transform: scaleY(1.6); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #kqmGame .kqm-lifelines button > span::before, #kqmGame .kqm-fx-call-rings i, #kqmGame .kqm-fx-keypad i, #kqmGame .kqm-audience i, #kqmGame .kqm-fx-fifty * { animation: none; }
+}

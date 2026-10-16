@@ -1285,31 +1285,61 @@
     }, 3500);
   }
 
+  // Public vote: confident on easy questions, more and more divided as the difficulty rises.
+  // The tempting wrong answer (the one 50:50 keeps) gathers the hesitant voters, and on hard
+  // questions the public can even be fooled. Seeded by the question, so it is stable.
   function audiencePercentages(correct, activeIndexes) {
-    const tier = questionTier();
-    const profiles = {
-      1: [86, 82, 78, 84, 76],
-      2: [66, 61, 57, 63, 59],
-      3: [49, 44, 38, 42, 34]
-    };
+    const item = QUESTIONS[state.questionIndex] || {};
     const active = activeIndexes.length ? activeIndexes : [0, 1, 2, 3];
-    const correctIsActive = active.includes(correct);
-    let correctShare = correctIsActive ? profiles[tier][state.questionIndex % profiles[tier].length] : 0;
-    if (active.length === 2 && correctIsActive) correctShare = tier === 1 ? 91 : tier === 2 ? 72 : 57;
-    if (active.length === 1 && correctIsActive) correctShare = 100;
-    if (state.phoneSuggestion === correct && correctIsActive && active.length > 1) correctShare = Math.min(97, correctShare + (tier === 1 ? 3 : 5));
     const values = [0, 0, 0, 0];
-    values[correct] = correctShare;
+    if (active.length === 1) { values[active[0]] = 100; return values; }
+    let seed = 2166136261;
+    for (const char of String(item.id ?? item.question ?? state.questionIndex) + active.join("")) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
+    const random = () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822507); seed = Math.imul(seed ^ (seed >>> 13), 3266489909); return ((seed ^= seed >>> 16) >>> 0) / 4294967296; };
+    const level = Number.isFinite(Number(item.level)) ? Number(item.level) : state.questionIndex;
+    const sourceShift = item.source === "expert" ? .08 : item.source === "enfant" ? -.1 : 0;
+    const difficulty = Math.min(1, Math.max(0, level / 14 + sourceShift));
+    const correctIsActive = active.includes(correct);
     const wrong = active.filter((index) => index !== correct);
+    const decoy = wrong.includes(item.fiftyWrong) ? item.fiftyWrong : wrong[Math.floor(random() * wrong.length)];
+
+    let correctShare = active.length === 2
+      ? 95 - 40 * difficulty + (random() - .5) * 8
+      : 88 - 46 * Math.pow(difficulty, 1.1) + (random() - .5) * 10;
+    if (!correctIsActive) correctShare = 0;
     const remainder = 100 - correctShare;
-    const weights = wrong.map((index, position) => 2 + ((state.questionIndex + index * 3 + position) % 5) + (state.phoneSuggestion === index ? 5 : 0));
-    const weightTotal = weights.reduce((sum, value) => sum + value, 0) || 1;
-    let assigned = 0;
-    wrong.forEach((index, position) => {
-      const value = position === wrong.length - 1 ? remainder - assigned : Math.round(remainder * weights[position] / weightTotal);
-      values[index] = value;
-      assigned += value;
-    });
+    const shares = new Map();
+    if (wrong.length === 1) shares.set(wrong[0], remainder);
+    else if (wrong.length) {
+      const decoyShare = remainder * (.35 + .2 * difficulty + random() * .08);
+      shares.set(decoy, decoyShare);
+      const others = wrong.filter((index) => index !== decoy);
+      const weights = others.map(() => .6 + random());
+      const total = weights.reduce((sum, value) => sum + value, 0);
+      others.forEach((index, position) => shares.set(index, (remainder - decoyShare) * weights[position] / total));
+    }
+    // Trap: on questions where everyone hesitates, the tempting answer can come out on top.
+    const trapChance = difficulty < .45 ? 0 : (.08 + .32 * (difficulty - .45)) * (active.length === 2 ? .5 : 1);
+    if (correctIsActive && wrong.length && random() < trapChance) {
+      const fooled = shares.get(decoy);
+      shares.set(decoy, correctShare + 2 + random() * 8);
+      correctShare = fooled;
+    }
+    // The phone call spreads in the room: its suggestion gains a few votes.
+    if (Number.isInteger(state.phoneSuggestion) && active.includes(state.phoneSuggestion) && active.length > 1) {
+      const boost = 3 + random() * 3;
+      if (state.phoneSuggestion === correct) correctShare += boost; else shares.set(state.phoneSuggestion, shares.get(state.phoneSuggestion) + boost);
+    }
+    if (correctIsActive) shares.set(correct, correctShare);
+    // Whole percentages that add up to 100, at least 1 % for any answer still in play.
+    const entries = active.map((index) => ({ index, raw: Math.max(1, shares.get(index) || 0) }));
+    const total = entries.reduce((sum, entry) => sum + entry.raw, 0);
+    entries.forEach((entry) => { entry.value = Math.max(1, Math.floor(entry.raw / total * 100)); entry.rest = entry.raw / total * 100 - entry.value; });
+    let missing = 100 - entries.reduce((sum, entry) => sum + entry.value, 0);
+    entries.sort((left, right) => right.rest - left.rest);
+    for (let position = 0; missing > 0; position = (position + 1) % entries.length, missing -= 1) entries[position].value += 1;
+    for (let position = entries.length - 1; missing < 0; position = (position + entries.length - 1) % entries.length) { if (entries[position].value > 1) { entries[position].value -= 1; missing += 1; } }
+    entries.forEach((entry) => { values[entry.index] = entry.value; });
     return values;
   }
 
