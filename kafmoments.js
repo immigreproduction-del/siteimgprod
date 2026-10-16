@@ -10,7 +10,7 @@
   const SHOW_KEY = "immigre-kafmoments-visible";
   const KEUR_IMAGE = "/assets/daily-vote/keur-keur.png";
   const OUIN_IMAGE = "/assets/daily-vote/ouin-ouin.jpg";
-  const state = { trackId: "", moments: [], duration: 0, current: 0, lastTime: -1, playing: false, user: null, loading: "", sending: false };
+  const state = { trackId: "", moments: [], duration: 0, current: 0, anchor: 0, lastTime: -1, playing: false, user: null, loading: "", sending: false };
   let visible = true;
   try { visible = localStorage.getItem(SHOW_KEY) !== "0"; } catch {}
 
@@ -105,7 +105,8 @@
     if (state.sending || !state.trackId) return;
     if (!state.user) { toast("Konnecte-toi pour laisser un Kafmoment."); return; }
     state.sending = true;
-    const positionMs = Math.round(state.current * 1000);
+    // The moment is the second shown when the composer opened, not the second of the tap on "send".
+    const positionMs = Math.round(state.anchor * 1000);
     try {
       const response = await fetch("/api/community", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "add-track-moment", trackId: state.trackId, positionMs, kind, body }) });
       const data = await response.json().catch(() => ({}));
@@ -140,7 +141,8 @@
     composer.hidden = !open;
     button.setAttribute("aria-expanded", String(open));
     if (open) {
-      composer.querySelector("[data-km-time]").textContent = `à ${formatTime(state.current)}`;
+      state.anchor = state.current;
+      composer.querySelector("[data-km-time]").textContent = `à ${formatTime(state.anchor)}`;
       renderList();
     }
   };
