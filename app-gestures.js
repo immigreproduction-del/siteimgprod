@@ -41,7 +41,10 @@
     return ROOTS.includes(state.screen);
   }
 
+  let lastBack = 0;
   function back() {
+    if (performance.now() - lastBack < 500) return true;
+    lastBack = performance.now();
     const state = kit()?.navState?.();
     if (state?.postDetailOpen) {
       document.querySelector("#appPostDetail [data-app-post-detail-close]")?.click();
@@ -92,19 +95,38 @@
       .some((node) => node.id !== "appPostDetail" && node.offsetParent !== null && node.getBoundingClientRect().width > 0);
   }
 
-  const EDGE = 22;          // system gestures live on the screen edges
-  const DISTANCE = 72;      // minimum horizontal travel
+  const DISTANCE = 72;      // minimum horizontal travel to change tab
+  const BACK_RATIO = .3;    // in a menu, dragging past 30 % of the width goes back
   let touch = null;
+
+  // "‹" bubble on the left edge that fills while dragging back.
+  const hint = document.createElement("div");
+  hint.className = "app-back-hint";
+  hint.setAttribute("aria-hidden", "true");
+  hint.innerHTML = "<span>‹</span>";
+  document.body.append(hint);
+
+  function resetView(view, animate = true) {
+    if (!view) return;
+    view.style.transition = animate ? "transform .25s cubic-bezier(.2, .9, .3, 1), box-shadow .25s ease" : "";
+    view.style.transform = "";
+    view.style.boxShadow = "";
+    setTimeout(() => { view.style.transition = ""; view.classList.remove("is-back-dragging"); }, 260);
+    hint.style.setProperty("--back-progress", "0");
+    hint.classList.remove("is-ready");
+  }
 
   document.addEventListener("touchstart", (event) => {
     touch = null;
     if (event.touches.length !== 1) return;
     const point = event.touches[0];
-    if (point.clientX < EDGE || point.clientX > window.innerWidth - EDGE) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest(OWN_GESTURES) || scrollsHorizontally(target)) return;
     if (overlayOpen()) return;
-    touch = { x: point.clientX, y: point.clientY, at: performance.now(), view: document.querySelector(".app-view.is-active"), locked: false };
+    // In a menu, going back starts from the left part of the screen (the edge included).
+    const backMode = !isRoot();
+    if (backMode && point.clientX > window.innerWidth * .6) return;
+    touch = { x: point.clientX, y: point.clientY, at: performance.now(), view: document.querySelector(".app-view.is-active"), locked: false, backMode };
   }, { passive: true });
 
   document.addEventListener("touchmove", (event) => {
@@ -113,35 +135,59 @@
     const dx = point.clientX - touch.x, dy = point.clientY - touch.y;
     if (!touch.locked) {
       if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { touch = null; return; }
-      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.5) touch.locked = true;
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) touch.locked = true;
       else return;
     }
-    // The page follows the finger a little, so the gesture feels physical.
-    if (touch.view) touch.view.style.transform = `translateX(${Math.max(-48, Math.min(48, dx * .25))}px)`;
+    if (!touch.view) return;
+    if (touch.backMode) {
+      // The page slides away under the finger, like on iPhone, with the back bubble on the left.
+      const offset = Math.max(0, dx);
+      const progress = Math.min(1, offset / (window.innerWidth * BACK_RATIO));
+      touch.view.classList.add("is-back-dragging");
+      touch.view.style.transform = `translateX(${offset}px)`;
+      touch.view.style.boxShadow = `-18px 0 40px rgba(0, 0, 0, ${.5 * progress})`;
+      hint.style.setProperty("--back-progress", progress.toFixed(3));
+      hint.classList.toggle("is-ready", progress >= 1);
+      return;
+    }
+    // Tab pages follow the finger a little, so the gesture feels physical.
+    touch.view.style.transform = `translateX(${Math.max(-48, Math.min(48, dx * .25))}px)`;
   }, { passive: true });
 
   const release = (event) => {
     if (!touch) return;
-    const { view, locked } = touch;
+    const { view, locked, backMode } = touch;
     const point = event.changedTouches?.[0];
     const dx = point ? point.clientX - touch.x : 0;
     const dy = point ? point.clientY - touch.y : 0;
-    const quick = performance.now() - touch.at < 700;
+    const elapsed = performance.now() - touch.at;
     touch = null;
-    if (view) {
-      view.style.transition = "transform .2s ease";
-      view.style.transform = "";
-      setTimeout(() => { view.style.transition = ""; }, 220);
+    if (backMode) {
+      const far = dx >= window.innerWidth * BACK_RATIO;
+      const flick = dx > 50 && elapsed < 300;
+      if (locked && (far || flick)) {
+        // Finish the slide out to the right, then show the previous page.
+        if (view) {
+          view.style.transition = "transform .2s ease-in, box-shadow .2s ease-in";
+          view.style.transform = `translateX(${window.innerWidth}px)`;
+        }
+        hint.classList.add("is-ready");
+        haptic("light");
+        setTimeout(() => {
+          document.documentElement.dataset.appTransition = "back";
+          back();
+          resetView(view, false);
+        }, 190);
+      } else resetView(view);
+      return;
     }
-    if (!locked || !quick || Math.abs(dx) < DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    let moved = false;
-    if (isRoot()) moved = switchTab(dx > 0 ? -1 : 1);
-    else if (dx > 0) moved = back();
-    if (moved) haptic("light");
+    resetView(view);
+    if (!locked || elapsed > 700 || Math.abs(dx) < DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (switchTab(dx > 0 ? -1 : 1)) haptic("light");
   };
   document.addEventListener("touchend", release, { passive: true });
   document.addEventListener("touchcancel", () => {
-    if (touch?.view) touch.view.style.transform = "";
+    if (touch?.view) resetView(touch.view);
     touch = null;
   }, { passive: true });
 
