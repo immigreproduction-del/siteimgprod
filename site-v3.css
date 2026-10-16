@@ -1068,23 +1068,31 @@ html.site-v3.public-site-redesign .page-view.active > .page-shell > :nth-child(n
 /* ---------- Fluidité ----------
    Sur téléphone et tablette, chaque flou d'arrière-plan est recalculé à chaque image du défilement :
    on les remplace par des fonds presque opaques. Les effets de survol ne servent qu'à la souris. */
-@media (max-width: 1099px), (hover: none) {
-  html.site-v3 { --v3-header: rgba(13, 14, 17, .96); --v3-glass-strong: rgba(22, 23, 29, .97); }
-  html.site-v3[data-theme="light"]:not([data-night="true"]) { --v3-header: rgba(250, 248, 245, .97); --v3-glass-strong: rgba(255, 255, 255, .97); }
-  html.site-v3 *,
-  html.site-v3 *::before,
-  html.site-v3 *::after {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
-  html.site-v3.public-site-redesign .global-music-player { background: linear-gradient(90deg, color-mix(in srgb, var(--sec) 14%, #16171d), #16171d 45%); }
+/* Partout (ordinateur compris) : un flou d'arrière-plan sous un élément collant ou fixe est recalculé
+   à chaque image du défilement (en-tête, barre d'onglets, lecteur). Fonds presque opaques à la place. */
+html.site-v3 { --v3-header: rgba(13, 14, 17, .95); --v3-glass-strong: rgba(22, 23, 29, .97); }
+html.site-v3[data-theme="light"]:not([data-night="true"]) { --v3-header: rgba(250, 248, 245, .97); --v3-glass-strong: rgba(255, 255, 255, .97); }
+html.site-v3 *,
+html.site-v3 *::before,
+html.site-v3 *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
+html.site-v3.public-site-redesign .global-music-player { background: linear-gradient(90deg, color-mix(in srgb, var(--sec) 14%, #16171d), #16171d 45%); }
+/* Le halo de fond fixe vit sur sa propre couche : il n'est plus redessiné pendant le défilement. */
+html.site-v3 body::before { transform: translateZ(0); will-change: transform; }
+/* Les lecteurs SoundCloud intégrés (iframes lourdes) ne sont dessinés que près de l'écran. */
+html.site-v3.public-site-redesign :is(.soundcloud-panel, .community-playlists-panel) { content-visibility: auto; contain-intrinsic-size: auto 700px; }
 @media (hover: none) {
   html.site-v3 :is(.track-card, .album-card, .community-playlist-card, .product-card, .web-game-banner-grid > a, .daily-vote-card-option, .home-simple-stats > button, .legal-card, .social-post, .social-post-action, .social-member-row, .social-trend-row, #webAppMissions > button):hover,
   html.site-v3 :is(.track-card, .album-card, .product-card, .web-game-banner-grid > a):hover img {
     transform: none;
   }
 }
+/* Pendant le défilement, aucun survol n'est recalculé (classe posée par site-app-features.js). */
+html.site-v3.is-scrolling main,
+html.site-v3.is-scrolling .site-footer { pointer-events: none; }
+
 /* Les cartes hors écran ne sont ni mises en page ni dessinées. */
 html.site-v3 :is(.product-card, .legal-card) { content-visibility: auto; contain-intrinsic-size: auto 360px; }
 html.site-v3 body[data-page="social"] .social-feed > .social-post { content-visibility: auto; contain-intrinsic-size: auto 260px; }

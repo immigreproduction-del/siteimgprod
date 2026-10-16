@@ -455,7 +455,22 @@
     } catch { setUser(null); }
   }
 
+  // While the page scrolls, the cursor sweeping over cards would restart their hover effects
+  // (shadows, artwork zoom) on every frame: hovers are paused until scrolling stops.
+  function pauseHoverWhileScrolling() {
+    let timer = 0;
+    window.addEventListener("scroll", () => {
+      if (!timer) document.documentElement.classList.add("is-scrolling");
+      else window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = 0;
+        document.documentElement.classList.remove("is-scrolling");
+      }, 140);
+    }, { passive: true });
+  }
+
   bind();
+  pauseHoverWhileScrolling();
   void loadSeries();
   void loadSession();
 })();
