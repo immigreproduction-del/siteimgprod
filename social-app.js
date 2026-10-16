@@ -11,6 +11,8 @@
     unreadCount: 0,
     screen: "home",
     search: "",
+    hashtag: "",
+    sharedTrack: null,
     authMode: "login",
     media: [],
     youtubeUrl: "",
@@ -356,7 +358,24 @@
         : match;
     }).replace(/(^|\s)@([\p{L}\p{N}_.-]{3,24})/gu, (match, prefix, username) =>
       `${prefix}<button type="button" class="app-mention" data-app-profile-username="${escapeHtml(username)}">@${escapeHtml(username)}</button>`
+    ).replace(/(^|\s)#([\p{L}\p{N}_]{2,40})/gu, (match, prefix, tag) =>
+      `${prefix}<button type="button" class="app-hashtag" data-app-hashtag="${escapeHtml(tag)}">#${escapeHtml(tag)}</button>`
     ).replace(/\n/g, "<br />");
+  }
+
+  function postHasHashtag(post, tag) {
+    const wanted = String(tag || "").toLocaleLowerCase();
+    const source = post.isRepost && post.original ? post.original : post;
+    return [post.body, source.body].some((body) => (String(body || "").match(/(?:^|\s)#([\p{L}\p{N}_]{2,40})/gu) || [])
+      .some((found) => found.trim().slice(1).toLocaleLowerCase() === wanted));
+  }
+
+  function renderQuickCompose() {
+    const bar = $("#appQuickCompose");
+    if (!bar) return;
+    const avatar = $("img", bar);
+    if (avatar) avatar.src = avatarUrl(state.user?.avatarUrl);
+    bar.hidden = !state.user;
   }
 
   async function loadEmoteCatalogs() {
@@ -569,7 +588,7 @@
   }
 
   window.addEventListener("immigre:toast", (event) => {
-    const detail = event.detail || {};
+    const detail = typeof event.detail === "string" ? { message: event.detail } : event.detail || {};
     if (detail.message) showToast(detail.message, detail.tone || "", detail.duration);
   });
 
@@ -783,6 +802,7 @@
     updatePushButton();
     updateActivityConsentSettings();
     updateActivityConsentPrompt();
+    renderQuickCompose();
     if (previousSignature !== userSignature(state.user)) {
       window.dispatchEvent(new CustomEvent("immigre:authchange", { detail: { user: state.user } }));
     }
@@ -976,14 +996,19 @@
       !state.pushEnabled &&
       localStorage.getItem(pushPromptStorageKey()) !== "1"
     );
+    if (shouldShow && welcome.hidden) {
+      const waitMs = launchPromptDelayMs - performance.now();
+      if (waitMs > 0) { clearTimeout(state.pushWelcomeTimer); state.pushWelcomeTimer = setTimeout(updatePushWelcome, waitMs + 50); return; }
+      if (launchPromptAlreadyShown()) return;
+      markLaunchPromptShown();
+    }
     welcome.hidden = !shouldShow;
     document.body.classList.toggle("app-push-welcome-open", shouldShow);
-    if (shouldShow) markLaunchPromptShown();
   }
 
   // One welcome popup per launch: secondary popups wait for a later launch.
   const launchPromptDelayMs = 5000;
-  const launchPromptSelector = "#appIntroWelcome:not([hidden]), #appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden]), #appInstallGuide:not([hidden]), #appThanksPopup:not([hidden]), #hubCalendarPushPrompt:not([hidden]), #hubUpgrade:not([hidden])";
+  const launchPromptSelector = "#appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden]), #appInstallGuide:not([hidden]), #hubCalendarPushPrompt:not([hidden]), #hubUpgrade:not([hidden])";
 
   function markLaunchPromptShown() {
     document.documentElement.dataset.launchPromptShown = "1";
@@ -998,54 +1023,6 @@
     const welcome = $("#appPushWelcome");
     if (welcome) welcome.hidden = true;
     document.body.classList.remove("app-push-welcome-open");
-    maybeShowThanksPopup();
-  }
-
-  function thanksPromptStorageKey() {
-    const accountId = String(state.user?.id || state.user?.username || "").trim();
-    return accountId ? `immigre-app-kommu-thanks-v1:${accountId}` : "";
-  }
-
-  function maybeShowThanksPopup() {
-    clearTimeout(state.thanksPromptTimer);
-    const popup = $("#appThanksPopup");
-    const storageKey = thanksPromptStorageKey();
-    if (!popup || !storageKey || localStorage.getItem(storageKey) === "1" || !popup.hidden) return;
-
-    const waitMs = launchPromptDelayMs - performance.now();
-    if (waitMs > 0) {
-      state.thanksPromptTimer = setTimeout(maybeShowThanksPopup, waitMs);
-      return;
-    }
-    if (launchPromptAlreadyShown()) return;
-
-    localStorage.setItem(storageKey, "1");
-    markLaunchPromptShown();
-    popup.hidden = false;
-    document.body.classList.add("app-thanks-popup-open");
-  }
-
-  function dismissThanksPopup({ openIdeas = false } = {}) {
-    const popup = $("#appThanksPopup");
-    if (popup) popup.hidden = true;
-    document.body.classList.remove("app-thanks-popup-open");
-    if (openIdeas) setView("ideas");
-  }
-
-  function showIntroWelcome() {
-    const welcome = $("#appIntroWelcome");
-    if (!welcome || localStorage.getItem("immigre-app-merged-upgrade-v1") !== "1" || localStorage.getItem("immigre-social-intro-seen") === "1") return;
-    welcome.hidden = false;
-    document.body.classList.add("app-intro-welcome-open");
-    markLaunchPromptShown();
-  }
-
-  function dismissIntroWelcome() {
-    localStorage.setItem("immigre-social-intro-seen", "1");
-    const welcome = $("#appIntroWelcome");
-    if (welcome) welcome.hidden = true;
-    document.body.classList.remove("app-intro-welcome-open");
-    maybeShowThanksPopup();
   }
 
   function showInstallGuide() {
@@ -1069,7 +1046,7 @@
   }
 
   function dismissInstallGuide() {
-    sessionStorage.setItem("immigre-social-install-guide-seen", "1");
+    localStorage.setItem("immigre-social-install-guide-seen", String(Date.now()));
     const url = new URL(window.location.href);
     if (url.searchParams.has("install")) {
       url.searchParams.delete("install");
@@ -1387,12 +1364,17 @@
 
   function renderFeed() {
     const query = state.search.trim().toLocaleLowerCase();
-    const posts = query
+    let posts = query
       ? state.posts.filter((post) => `${post.author} ${post.displayName} ${post.body}`.toLocaleLowerCase().includes(query))
       : state.posts;
-    window.ImmigreSocialComfort.render($("#appFeed"), posts.length
+    if (state.hashtag) posts = posts.filter((post) => postHasHashtag(post, state.hashtag));
+    const hashtagBanner = state.hashtag
+      ? `<div class="app-hashtag-banner"><span><small>Posts avec</small><strong>#${escapeHtml(state.hashtag)}</strong></span><button type="button" data-app-hashtag-clear aria-label="Retirer le filtre">×</button></div>`
+      : "";
+    renderQuickCompose();
+    window.ImmigreSocialComfort.render($("#appFeed"), hashtagBanner + (posts.length
       ? posts.map(renderPost).join("")
-      : `<div class="app-empty"><strong>${query ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>Publie quelque chose pour lancer la conversation.</span></div>`);
+      : `<div class="app-empty"><strong>${query || state.hashtag ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${state.hashtag ? "Aucun post récent avec ce hashtag." : "Publie quelque chose pour lancer la conversation."}</span></div>`));
     prioritizeFeedImages();
   }
 
@@ -1424,7 +1406,9 @@
   function renderPostMedia(source) {
     const items = postMediaItems(source);
     if (!items.length) return "";
-    return `<div class="app-post-media${items.length > 1 ? " app-post-gallery" : ""}" data-media-count="${items.length}">${items.map((item) => renderPostMediaItem(item, source.author)).join("")}</div>`;
+    const markup = `<div class="app-post-media${items.length > 1 ? " app-post-gallery" : ""}" data-media-count="${items.length}">${items.map((item) => renderPostMediaItem(item, source.author)).join("")}</div>`;
+    if (items.length < 2) return markup;
+    return `<div class="app-carousel">${markup}<span class="app-carousel-count" aria-hidden="true">1/${items.length}</span><div class="app-carousel-dots" aria-hidden="true">${items.map((item, index) => `<i${index ? "" : ` class="is-active"`}></i>`).join("")}</div></div>`;
   }
 
   function renderCommentMedia(comment) {
@@ -1441,6 +1425,25 @@
     const id = youtubeVideoIdFromUrl(comment?.linkPreviewUrl || "");
     if (!id) return "";
     return `<div class="app-comment-youtube"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?playsinline=1&rel=0" title="Vidéo YouTube partagée" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+  }
+
+  function sharedTrackMarkup(source) {
+    const id = String(source?.sharedTrackId || "");
+    if (!id) return "";
+    const track = window.ImmigreExperienceBridge?.catalog?.()?.find((item) => String(item.id) === id);
+    if (!track) return `<div class="app-post-track is-missing" data-app-shared-track="${escapeHtml(id)}"><span>♪</span><strong>Titre partagé</strong></div>`;
+    const accent = window.ImmigreExperienceBridge?.accent?.(track) || "#ff6a3d";
+    return `<button type="button" class="app-post-track" data-app-post-track="${escapeHtml(track.id)}" style="--track-accent:${escapeHtml(accent)}" aria-label="Écouter ${escapeHtml(track.title)}"><img src="${escapeHtml(track.artwork || "/assets/logos/immigre-production-logo.png")}" alt="" loading="lazy" decoding="async" /><span><small>EN ÉCOUTE</small><strong>${escapeHtml(track.title)}</strong><em>${escapeHtml(track.account || track.artist || "Immigré Production")}</em></span><b aria-hidden="true">▶</b></button>`;
+  }
+
+  // The most appreciated direct reply (then the latest one) is shown under the post, like on X.
+  function replyPeekMarkup(post, comments) {
+    const roots = comments.filter((comment) => !comment.parentId && String(comment.body || "").trim());
+    if (!roots.length) return "";
+    const score = (comment) => (Number(comment.reactionKeurCount) || 0) + (Number(comment.reactionOuinouinCount) || 0);
+    const best = roots.reduce((top, comment) => score(comment) > score(top) || (score(comment) === score(top) && String(comment.createdAt) > String(top.createdAt)) ? comment : top);
+    const more = comments.length > 1 ? `<em>Voir les ${comments.length} réponses</em>` : "";
+    return `<button type="button" class="app-reply-peek" data-app-reply-peek="${escapeHtml(post.id)}" data-comment-id="${escapeHtml(best.id)}">${avatarMarkup(best.avatarUrl, best.displayName || best.username)}<span><strong>${escapeHtml(best.displayName || best.username)}</strong><span class="app-reply-peek-body">${formatText(String(best.body).slice(0, 180))}</span>${more}</span></button>`;
   }
 
   function renderPost(post) {
@@ -1470,6 +1473,7 @@
         ${source.body ? `<div class="app-post-body">${window.ImmigreSocialComfort.text(source.body, formatText(source.body))}</div>` : ""}
         ${youtubeEmbedsMarkup(source.linkPreviewUrl || source.body)}
         ${media}
+        ${sharedTrackMarkup(source)}
         ${pollMarkup}
         ${post.isRepost ? `</div>` : ""}
         <div class="app-post-actions">
@@ -1480,6 +1484,7 @@
           ${actionButton("ouin", `<img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />`, post.reactionOuinouinCount, post.reaction === "ouinouin", post.id, "ouinouin")}
           ${state.user?.id === post.authorId ? actionButton("pin", postActionIcon("pin"), "", post.pinned, post.id) : ""}
         </div>
+        ${replyPeekMarkup(post, comments)}
         <details class="app-comments">
           <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
           <div class="app-comment-list">${commentsMarkup}</div>
@@ -1668,7 +1673,6 @@
     const modal = $("#appDailyVote");
     if (modal) modal.hidden = true;
     document.body.classList.remove("app-daily-vote-open");
-    maybeShowThanksPopup();
   }
 
   async function loadDailyVoteData() {
@@ -1681,11 +1685,14 @@
       if (Number(state.dailyVote?.kafpointsAwarded || 0) > 0) {
         window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
       }
-      if (!state.dailyVote.userChoice) openDailyVotePopup("prompt");
+      const voteDay = new Date().toISOString().slice(0, 10);
+      if (!state.dailyVote.userChoice && localStorage.getItem("immigre-daily-vote-prompted") !== voteDay && !launchPromptAlreadyShown()) {
+        localStorage.setItem("immigre-daily-vote-prompted", voteDay);
+        markLaunchPromptShown();
+        openDailyVotePopup("prompt");
+      }
     } catch (error) {
       showToast(error.message, "error");
-    } finally {
-      maybeShowThanksPopup();
     }
   }
 
@@ -1867,7 +1874,6 @@
       const changedInPlace = replaceAppPost(form.dataset.postId, state.posts, form.dataset.parentCommentId || "", "add-post-comment");
       if (!changedInPlace) renderFeed();
       restoreFeedAnchor(feedAnchor);
-      showToast("Réponse publiée.");
     } catch (error) {
       window.ImmigreSocialComfort.status(form, "error", error.message);
       showToast(error.message, "error");
@@ -1954,7 +1960,7 @@
       setUser(data.user);
       await loadPushConfig();
       closeSheets();
-      showToast(state.authMode === "register" ? "Kompte créé." : "Te voilà konnecté.");
+      if (state.authMode === "register") showToast("Kompte créé.");
       await loadFeed();
       await loadDailyVoteData();
       if (state.screen === "profile") await loadProfile();
@@ -1973,6 +1979,7 @@
     if (!state.media.length && Array.isArray(draft.media)) state.media = draft.media.slice(0, 4);
     if (!state.quotePost && draft.quotePostId) state.quotePost = state.posts.find((post) => post.id === draft.quotePostId || post.original?.id === draft.quotePostId) || null;
     renderQuotePreview();
+    renderTrackAttachment();
     renderUploadPreview();
     $("#appComposeCount").textContent = `${$("#appComposeBody").value.length} / 700`;
     renderEmoteInputPreview($("#appComposeBody"));
@@ -2082,6 +2089,22 @@
       if (!navigator.onLine) window.ImmigreRuntime?.queueAction?.("social-draft", { id: state.user?.id || "guest", updatedAt: new Date().toISOString() });
     } else localStorage.removeItem(composeDraftKey());
   }
+  function renderTrackAttachment() {
+    const target = $("#appComposeTrack"); if (!target) return;
+    const track = state.sharedTrack;
+    target.hidden = !track;
+    target.innerHTML = track ? `<img src="${escapeHtml(track.artwork || "/assets/logos/immigre-production-logo.png")}" alt="" /><span><small>Titre partagé</small><strong>${escapeHtml(track.title)}</strong></span><button type="button" data-remove-shared-track aria-label="Retirer le titre">×</button>` : "";
+  }
+
+  function shareTrack(id) {
+    const track = window.ImmigreExperienceBridge?.catalog?.()?.find((item) => String(item.id) === String(id));
+    if (!track) return;
+    if (!state.user) return openAuth("login");
+    state.sharedTrack = track;
+    renderTrackAttachment();
+    openCompose();
+  }
+
   function renderQuotePreview() {
     const target = $("#appQuotePreview"); if (!target) return;
     const post = state.quotePost?.original || state.quotePost;
@@ -2185,13 +2208,8 @@
     } catch (error) {
       const fallback = configRoot.providers?.imageFallback;
       if (!["image", "gif"].includes(mediaKind) || !fallback?.configured || !canFallbackImageUpload(error)) throw error;
-      showToast("Stockage principal saturé · bascule vers le secours...");
       uploaded = await uploadToCloudinaryProvider(file, { config: fallback, provider: "image-fallback", mediaKind, isAudio: false });
     }
-    const savedPercent = file.size > 0 && uploaded.bytes > 0
-      ? Math.max(0, Math.round((1 - uploaded.bytes / file.size) * 100))
-      : 0;
-    showToast(savedPercent >= 5 ? `Média optimisé · ${savedPercent} % plus léger` : "Média optimisé et prêt.");
     return uploaded.asset;
   }
 
@@ -2219,21 +2237,23 @@
     event.preventDefault();
     if (!state.user) return openAuth("login");
     const body = $("#appComposeBody").value.trim();
-    if (!body && !state.media.length && !state.youtubeUrl && !state.quotePost && !window.ImmigreVoice?.pending()) return setStatus("#appComposeStatus", "Ajoute un message, un média ou une citation.", "error");
+    if (!body && !state.media.length && !state.youtubeUrl && !state.quotePost && !state.sharedTrack && !window.ImmigreVoice?.pending()) return setStatus("#appComposeStatus", "Ajoute un message, un média ou une citation.", "error");
     const submit = $("#appComposeSubmit");
     submit.disabled = true;
     setStatus("#appComposeStatus", "Publication en cours...");
     try {
       await window.ImmigreVoice?.prepare();
-      const data = await api({ action: "create-post", body, media: state.media, linkPreviewUrl: state.youtubeUrl, quotePostId: state.quotePost?.id || state.quotePost?.original?.id || "" });
+      const data = await api({ action: "create-post", body, media: state.media, linkPreviewUrl: state.youtubeUrl, quotePostId: state.quotePost?.id || state.quotePost?.original?.id || "", sharedTrackId: state.sharedTrack?.id || "" });
       syncPosts(data.posts);
       setUser(data.user || state.user);
       $("#appComposeForm").reset();
       state.media = [];
       state.youtubeUrl = "";
       state.quotePost = null;
+      state.sharedTrack = null;
       localStorage.removeItem(composeDraftKey());
       renderQuotePreview();
+      renderTrackAttachment();
       renderUploadPreview();
       $("#appComposeCount").textContent = "0 / 700";
       closeSheets();
@@ -2845,7 +2865,6 @@
     await loadFeed({ silent: true });
     if (state.user) await loadNotifications();
     if (state.screen === "profile") await loadProfile();
-    showToast("Fil actualisé.");
   }
 
   function setPullDistance(distance) {
@@ -2952,9 +2971,7 @@
       ["app-post-detail-open", "#appPostDetail:not([hidden])"],
       ["app-daily-vote-open", "#appDailyVote:not([hidden])"],
       ["app-push-welcome-open", "#appPushWelcome:not([hidden])"],
-      ["app-intro-welcome-open", "#appIntroWelcome:not([hidden])"],
       ["app-activity-consent-open", "#appActivityConsent:not([hidden])"],
-      ["app-thanks-popup-open", "#appThanksPopup:not([hidden])"],
       ["app-install-guide-open", "#appInstallGuide:not([hidden])"],
     ];
     for (const [className, selector] of blockers) {
@@ -2982,7 +2999,6 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController || state.appUpdatePending) return;
       state.appUpdatePending = true;
-      showToast("Mise à jour prête. Elle sera appliquée au prochain lancement.");
     });
 
     const check = async () => {
@@ -3130,9 +3146,6 @@
     });
     $("#appPushWelcomeEnable").addEventListener("click", () => togglePushNotifications());
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
-    $("#appIntroWelcomeConfirm").addEventListener("click", dismissIntroWelcome);
-    $("#appThanksClose").addEventListener("click", () => dismissThanksPopup());
-    $("#appThanksIdeas").addEventListener("click", () => dismissThanksPopup({ openIdeas: true }));
     $("#appActivityConsentAccept").addEventListener("click", () => submitActivityConsent(true));
     $("#appActivityConsentDecline").addEventListener("click", () => submitActivityConsent(false));
     $("#appInstallGuideClose").addEventListener("click", dismissInstallGuide);
@@ -3174,6 +3187,7 @@
     });
     window.addEventListener("immigre:catalog", () => {
       if (state.profilePayload?.profile?.profileTrackId) renderProfileView();
+      if ($("#appFeed .app-post-track.is-missing")) renderFeed();
       if (!$("#appProfileEditForm")?.hidden) renderProfileTrackOptions($("#appProfileTrack")?.value ?? state.profileTrackInitial ?? "");
     });
     $("#appComposeButton").addEventListener("click", openCompose);
@@ -3430,6 +3444,33 @@
         preview.innerHTML = "";
         return;
       }
+      const hashtag = event.target.closest("[data-app-hashtag]");
+      if (hashtag) {
+        event.preventDefault();
+        event.stopPropagation();
+        state.hashtag = hashtag.dataset.appHashtag;
+        if (state.postDetailId) closePostDetail({ restoreFocus: false });
+        if (state.screen !== "feed") setView("feed");
+        renderFeed();
+        scrollAppTo(0);
+        return;
+      }
+      if (event.target.closest("[data-app-hashtag-clear]")) { state.hashtag = ""; renderFeed(); return; }
+      const peek = event.target.closest("[data-app-reply-peek]");
+      if (peek) {
+        const post = peek.closest("[data-app-post]");
+        const details = post && $("details.app-comments", post);
+        if (details) {
+          details.open = true;
+          const comment = $(`[data-app-comment-id="${CSS.escape(peek.dataset.commentId)}"]`, details);
+          (comment || details).scrollIntoView({ behavior: state.reducedMotion ? "auto" : "smooth", block: "nearest" });
+        }
+        return;
+      }
+      const postTrack = event.target.closest("[data-app-post-track]");
+      if (postTrack) { window.ImmigreExperienceBridge?.play?.(postTrack.dataset.appPostTrack); window.ImmigreFx?.haptic?.("light"); return; }
+      if (event.target.closest("[data-remove-shared-track]")) { state.sharedTrack = null; renderTrackAttachment(); return; }
+      if (event.target.closest("#appQuickCompose")) { openCompose(); return; }
       const action = event.target.closest("[data-action]");
       if (action) {
         window.ImmigreFx?.reactionBurst?.(action);
@@ -3489,11 +3530,10 @@
     });
     window.addEventListener("online", () => { void refreshAfterResume(); });
     window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => { if (isActive) void refreshAfterResume(); });
-    showIntroWelcome();
     initInstallPrompt();
     const forceInstallGuide = new URLSearchParams(window.location.search).get("install") === "1";
     const isMobile = platform.isAndroid || platform.isIos;
-    if (!platform.isStandalone && ((forceInstallGuide && platform.isIos) || (isMobile && sessionStorage.getItem("immigre-social-install-guide-seen") !== "1"))) {
+    if (!platform.isStandalone && ((forceInstallGuide && platform.isIos) || (isMobile && Date.now() - Number(localStorage.getItem("immigre-social-install-guide-seen") || 0) > 14 * 86_400_000))) {
       if (forceInstallGuide) window.setTimeout(showInstallGuide, 40);
       else window.setTimeout(() => { if (!launchPromptAlreadyShown()) showInstallGuide(); }, launchPromptDelayMs);
     } else if (platform.isStandalone && forceInstallGuide) {
@@ -3543,11 +3583,24 @@
     if (destination === "account") { if (state.user) setView("profile"); else openAuth("login"); return; }
     if (destination === "daily-kafmusic") { window.dispatchEvent(new CustomEvent("immigre:play-daily-kafmusic")); return; }
     if (destination === "social-post") { setView("feed"); openCompose(); return; }
-    if (destination === "vote") { setView("home"); openDailyVotePopup(state.dailyVote?.choice ? "results" : "prompt"); return; }
+    if (destination === "vote") { setView("home"); openDailyVotePopup(state.dailyVote?.userChoice ? "results" : "prompt"); return; }
     const view = destination === "social" ? "feed" : destination;
     if (["home", "music", "feed", "games", "passport", "calendar", "ideas", "blindtest", "kafmillion", "contact"].includes(view)) setView(view);
   });
   init();
+  // Small surface for the other Social modules (Kapsules, player share button).
+  window.ImmigreSocialKit = {
+    api,
+    upload: (file, options) => uploadMediaAsset(file, options),
+    user: () => state.user,
+    openAuth,
+    toast: showToast,
+    escape: escapeHtml,
+    avatar: avatarUrl,
+    image: compatibleCloudinaryImageUrl,
+    shareTrack,
+  };
+
   window.ImmigrePush = {
     ensureEnabled: () => togglePushNotifications(true),
     isEnabled: () => Boolean(state.pushEnabled),

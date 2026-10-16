@@ -200,6 +200,77 @@ async function trackMomentsResponse(env, url) {
   return response;
 }
 
+// Kapsules: photos, videos and voice notes that stay 24 hours at the top of "Pour toi".
+let kapsuleSchemaReady = false;
+const KAPSULE_LIFETIME_MS = 24 * 3600_000;
+const KAPSULE_CACHE_SECONDS = 30;
+const KAPSULE_TYPES = new Set(["image", "video", "voice"]);
+
+async function ensureKapsuleSchema(db) {
+  if (kapsuleSchemaReady) return;
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS community_kapsules (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      media_url TEXT NOT NULL,
+      media_type TEXT NOT NULL,
+      media_public_id TEXT NOT NULL DEFAULT '',
+      caption TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE
+    )
+  `).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_kapsules_expiry_idx ON community_kapsules(expires_at)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_kapsules_user_idx ON community_kapsules(user_id, expires_at)").run();
+  kapsuleSchemaReady = true;
+}
+
+async function kapsuleGroups(db) {
+  const now = new Date().toISOString();
+  const result = await db.prepare(`
+    SELECT k.id, k.user_id, k.media_url, k.media_type, k.caption, k.created_at, k.expires_at, u.username, u.display_name, ${avatarSqlColumns("u")}
+    FROM community_kapsules k
+    JOIN community_users u ON u.id = k.user_id
+    WHERE k.expires_at > ?
+    ORDER BY k.created_at ASC
+    LIMIT 300
+  `).bind(now).all();
+  const groups = new Map();
+  for (const row of result.results || []) {
+    let group = groups.get(row.user_id);
+    if (!group) {
+      group = { userId: row.user_id, username: row.username, displayName: row.display_name || row.username, avatarUrl: avatarFromColumns(row, row.user_id), items: [] };
+      groups.set(row.user_id, group);
+    }
+    group.items.push({ id: row.id, mediaUrl: row.media_url, mediaType: row.media_type, caption: row.caption || "", createdAt: row.created_at, expiresAt: row.expires_at });
+  }
+  // Most recent first, by the latest Kapsule of each member.
+  return [...groups.values()].sort((a, b) => String(b.items.at(-1).createdAt).localeCompare(String(a.items.at(-1).createdAt)));
+}
+
+function kapsuleCacheKey(url) {
+  return new Request(new URL("/api/community?view=kapsules", url).toString(), { method: "GET" });
+}
+
+async function kapsulesResponse(env, url) {
+  const cache = globalThis.caches?.default;
+  const cacheKey = kapsuleCacheKey(url);
+  const cached = await cache?.match(cacheKey).catch(() => null);
+  if (cached) return cached;
+  let kapsules = [];
+  try {
+    await ensureKapsuleSchema(env.IMMIGRE_DB);
+    kapsules = await kapsuleGroups(env.IMMIGRE_DB);
+  } catch (error) {
+    console.error("Kapsules unavailable", String(error?.message || error));
+    return json({ kapsules: [], unavailable: true });
+  }
+  const response = json({ kapsules }, 200, { "Cache-Control": `public, max-age=${KAPSULE_CACHE_SECONDS}` });
+  await cache?.put(cacheKey, response.clone()).catch(() => {});
+  return response;
+}
+
 function normalizePseudo(value) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, 24);
 }
@@ -1314,6 +1385,7 @@ export async function onRequestGet({ request, env }) {
   if (requestUrl.searchParams.get("view") === "avatar") return inlineAvatarResponse(env, requestUrl);
   if (requestUrl.searchParams.get("view") === "banner") return inlineAvatarResponse(env, requestUrl, "banner_url");
   if (requestUrl.searchParams.get("view") === "track-moments") return trackMomentsResponse(env, requestUrl);
+  if (requestUrl.searchParams.get("view") === "kapsules") return kapsulesResponse(env, requestUrl);
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
   await ensureSocialEnhancementSchema(env.IMMIGRE_DB);
@@ -1807,6 +1879,34 @@ export async function onRequestPost({ request, env }) {
     }
     await globalThis.caches?.default?.delete(trackMomentCacheKey(new URL(request.url), trackId)).catch(() => {});
     return json({ ok: true, moments: await trackMomentRows(db, trackId) });
+  }
+
+  if (action === "add-kapsule" || action === "delete-kapsule") {
+    await ensureKapsuleSchema(db);
+    const now = new Date();
+    if (action === "add-kapsule") {
+      const limited = await rateLimit(request, env, { scope: "kapsule", limit: 6, windowSeconds: 60, subject: user.id });
+      if (limited) return limited;
+      const [media] = normalizeMediaItems([body.media]);
+      if (!media || !KAPSULE_TYPES.has(media.type)) return json({ error: "Ajoute une photo, une vidéo ou un vocal." }, 400);
+      const caption = String(body.caption || "").trim().replace(/\s+/g, " ").slice(0, 120);
+      const active = await db.prepare("SELECT COUNT(*) AS total FROM community_kapsules WHERE user_id = ? AND expires_at > ?").bind(user.id, now.toISOString()).first();
+      if (Number(active?.total || 0) >= 10) return json({ error: "Tu as déjà 10 Kapsules en ligne. Attends qu'une expire." }, 429);
+      await db.prepare("INSERT INTO community_kapsules (id, user_id, media_url, media_type, media_public_id, caption, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), user.id, media.url, media.type, media.publicId, caption, now.toISOString(), new Date(now.getTime() + KAPSULE_LIFETIME_MS).toISOString())
+        .run();
+      // Expired Kapsules are cleaned up opportunistically.
+      await db.prepare("DELETE FROM community_kapsules WHERE expires_at <= ?").bind(now.toISOString()).run().catch(() => {});
+    } else {
+      const kapsuleId = String(body.kapsuleId || "").slice(0, 100);
+      const admin = (await adminMemberState(request, env)).authorized;
+      const result = admin
+        ? await db.prepare("DELETE FROM community_kapsules WHERE id = ?").bind(kapsuleId).run()
+        : await db.prepare("DELETE FROM community_kapsules WHERE id = ? AND user_id = ?").bind(kapsuleId, user.id).run();
+      if (!result.meta?.changes) return json({ error: "Kapsule introuvable ou non autorisée." }, 404);
+    }
+    await globalThis.caches?.default?.delete(kapsuleCacheKey(new URL(request.url))).catch(() => {});
+    return json({ ok: true, kapsules: await kapsuleGroups(db) });
   }
 
   if (action === "set-activity-consent") {

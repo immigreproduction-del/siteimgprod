@@ -155,7 +155,7 @@
       if (action.dataset.kafAction === "equip") await request("equip-item", { itemId: action.dataset.itemId });
       if (action.dataset.kafAction === "claim") await request("claim-weekly-challenge", { challengeId: action.dataset.challengeId });
       if (action.dataset.kafAction === "claim-bonus") await request("claim-weekly-bonus");
-    } catch (error) { showKafToast(0); window.dispatchEvent(new CustomEvent("immigre:toast", { detail: error.message })); alert(error.message); }
+    } catch (error) { showKafToast(0); window.dispatchEvent(new CustomEvent("immigre:toast", { detail: { message: error.message, tone: "error" } })); }
   });
   window.addEventListener("immigre:kafpoints-refresh", () => load());
   window.addEventListener("immigre:authchange", () => load({ claim: location.pathname.startsWith("/social-app") }));

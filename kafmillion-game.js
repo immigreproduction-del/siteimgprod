@@ -521,30 +521,6 @@
     });
   }
 
-  function setupAnnouncement() {
-    const popup = $("#kqmAnnouncement");
-    let alreadySeen = false;
-    try { alreadySeen = localStorage.getItem("immigre-kafmillion-official-v1") === "1"; } catch {}
-    if (!popup || alreadySeen) return;
-    const close = () => {
-      try { localStorage.setItem("immigre-kafmillion-official-v1", "1"); } catch {}
-      popup.hidden = true;
-      document.body.classList.remove("kqm-announcement-open");
-    };
-    $("#kqmAnnouncementClose")?.addEventListener("click", close);
-    $("#kqmAnnouncementBackdrop")?.addEventListener("click", close);
-    const show = () => {
-      const blockingPopup = ["#hubUpgrade", "#hubNativeUpdate", "#appIntroWelcome", "#appDailyVote", "#appInstallGuide"].some((selector) => {
-        const element = $(selector);
-        return element && !element.hidden;
-      });
-      if (blockingPopup) return later(show, 1200);
-      popup.hidden = false;
-      document.body.classList.add("kqm-announcement-open");
-    };
-    later(show, 1200);
-  }
-
   const HOST = window.KAFMILLION_HOST || { name: "MR SKYJAMES", assets: {}, dialogues: {} };
   const reducedMotionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const hostStateForMood = (mood) => ({
@@ -837,23 +813,8 @@
     const day = String(status.day || parisDay());
     const noticeKey = `immigre-kafmillion-daily-bonus-v1:${day}`;
     try { if (localStorage.getItem(noticeKey) === "1") return; } catch {}
-    const notice = $("#kqmBonusRewardNotice");
-    if (!notice) return;
-    const title = $("#kqmBonusRewardTitle");
-    const description = notice.querySelector(".kqm-reward-limit-card > p");
-    if (title) title.textContent = `${bonusGames} partie${bonusGames > 1 ? "s" : ""} de Qui veut gagner des Kafpoints offerte${bonusGames > 1 ? "s" : ""} aujourd’hui`;
-    if (description) description.textContent = `Tu disposes de ${bonusGames} partie${bonusGames > 1 ? "s" : ""} récompensée${bonusGames > 1 ? "s" : ""} supplémentaire${bonusGames > 1 ? "s" : ""} jusqu’à minuit.`;
-    const show = () => {
-      const blockingPopup = ["#kqmAnnouncement", "#kqmRewardLimitNotice", "#hubUpgrade", "#hubNativeUpdate", "#appIntroWelcome", "#appDailyVote", "#appInstallGuide"].some((selector) => {
-        const element = $(selector);
-        return element && !element.hidden;
-      });
-      if (blockingPopup) return later(show, 800);
-      try { localStorage.setItem(noticeKey, "1"); } catch {}
-      notice.hidden = false;
-      document.body.classList.add("kqm-reward-limit-open");
-    };
-    later(show, 200);
+    try { localStorage.setItem(noticeKey, "1"); } catch {}
+    window.dispatchEvent(new CustomEvent("immigre:toast", { detail: { message: `🎁 ${bonusGames} partie${bonusGames > 1 ? "s" : ""} de QVGDK offerte${bonusGames > 1 ? "s" : ""} aujourd’hui`, duration: 4200 } }));
   }
 
   function hideDailyBonusNotice() {
@@ -1874,7 +1835,6 @@
     else { resumeFromLifecycleGesture(); refreshRewardStatusForCurrentDay(); }
   });
   applyAccess(null);
-  setupAnnouncement();
   $("#kqmRewardCounter").textContent = "…";
   fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => { applyAccess(data?.user || null); if (data?.user) void loadRewardStatus(); }).catch(() => {});
   setSoundEnabled(true);

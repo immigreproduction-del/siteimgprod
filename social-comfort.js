@@ -83,7 +83,7 @@
     const id = `${root.id}-updates`;
     let button = document.getElementById(id);
     if (!button) { button = document.createElement("button"); button.id = id; button.className = "social-new-posts"; button.type = "button"; root.before(button); }
-    button.textContent = count ? `${count} nouvelle${count > 1 ? "s" : ""} publication${count > 1 ? "s" : ""}` : "Le fil a été mis à jour";
+    button.textContent = count ? `↑ ${count} nouveau${count > 1 ? "x" : ""} post${count > 1 ? "s" : ""}` : "↑ Fil mis à jour";
     button.hidden = false; button.onclick = () => { button.hidden = true; button.onclick = null; if (owner() === pendingOwner) accept(); };
   }
   function hidePending(root) { if (!root) return; const button = document.getElementById(`${root.id}-updates`); if (button) { button.hidden = true; button.onclick = null; } }

@@ -324,7 +324,6 @@
       state.dailyKafmusicStatusKnown = true;
       renderDailyKafmusic();
       renderRecentActivity();
-      if (Number(data.result?.awarded || 0) > 0) showToast("Kafmusique écoutée à moitié : +20 Kafpoints !");
       window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     } catch {}
     finally { state.dailyKafmusicClaiming = false; }
@@ -653,7 +652,6 @@
     if (!navigator.onLine) window.ImmigreRuntime?.queueAction?.("music-favorite", { id, active: isFavoriteTrack(id), updatedAt: new Date().toISOString() });
     renderMusic();
     updatePlayerUi();
-    showToast(isFavoriteTrack(id) ? `${track.title} ajouté aux favoris.` : `${track.title} retiré des favoris.`);
   }
 
   function recordRecentTrack(track) {
@@ -1721,7 +1719,6 @@
       startAndroidPlayback(track, state.contextList, state.contextIndex).catch((error) => {
         console.warn("Lecture Android impossible, retour au lecteur web", error);
         emitDiagnostic("audio:android-fallback", "Le lecteur Android a basculé vers le lecteur web", { trackId: track.id || "", message: error?.message || String(error) });
-        showToast("Lecteur Android indisponible, lecteur de secours activé.");
         state.androidNative = false;
         document.documentElement.classList.remove("app-android-native");
         $("#hubNativeBadge").hidden = true;
@@ -2428,8 +2425,9 @@
       localStorage.setItem(key, "1");
       return;
     }
-    localStorage.setItem("immigre-social-intro-seen", "1");
-    $("#appIntroWelcome").hidden = true;
+    const returning = localStorage.getItem("immigre-app-launched") === "1";
+    localStorage.setItem("immigre-app-launched", "1");
+    if (!returning) { localStorage.setItem(key, "1"); return; }
     $("#hubUpgradeVersion").textContent = `MISE À JOUR ${config.contentLabel || version}`;
     $("#hubUpgradeTitle").textContent = config.contentTitle || "Immigré App évolue";
     $("#hubUpgradeMessage").textContent = config.contentMessage || "Les nouveautés sont déjà installées.";
@@ -2709,6 +2707,7 @@
   window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity({ force: true }), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
   window.ImmigreExperienceBridge = {
     catalog: () => state.tracks,
+    accent: (track) => trackAccent(track),
     current: () => ({ track: state.currentTrack, playing: state.isPlaying, position: state.currentTime || 0, duration: state.currentDuration || 0 }),
     toggle: togglePlayback,
     play: (id) => {

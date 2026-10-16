@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="/app-fx.css?v=9" />
     <link rel="stylesheet" href="/kafmoments.css?v=2" />
     <link rel="stylesheet" href="/hub-kommu.css?v=1" />
+    <link rel="stylesheet" href="/social-pulse.css?v=2" />
     <link rel="stylesheet" href="/app-runtime.css?v=4" />
   </head>
   <body class="app-v2-preview app-v2-boot app-v2-identity classic-app-home">
@@ -299,6 +300,8 @@
             <div><strong>Rejoins la kommu</strong><small>Konnecte-toi pour publier, réagir et commenter.</small></div>
             <button class="app-button app-button-small" type="button" data-open-auth="login">Se konnecter</button>
           </div>
+          <div class="app-kapsules" id="appKapsules" hidden aria-label="Kapsules du jour"></div>
+          <button class="app-quick-compose" type="button" id="appQuickCompose" hidden><img src="/assets/logos/immigre-production-logo.png" alt="" /><span>Quoi de neuf&nbsp;?</span><b aria-hidden="true">Publier</b></button>
           <div class="app-feed" id="appFeed"></div>
         </section>
 
@@ -650,16 +653,6 @@
 
       <div class="app-sheet-backdrop" id="appSheetBackdrop" hidden></div>
 
-      <section class="app-thanks-popup" id="appThanksPopup" hidden role="dialog" aria-modal="true" aria-labelledby="appThanksPopupTitle">
-        <div class="app-thanks-popup-card">
-          <img class="app-thanks-popup-image" src="/assets/announcements/immigre-app-thanks.png" alt="" />
-          <p class="app-kicker">MERCI LA KOMMU</p>
-          <h2 id="appThanksPopupTitle">Merci de participer à l'aventure Immigré App.</h2>
-          <p>Vos idées, vos retours et vos messages font grandir l'application. Une idée à proposer ou un bug à signaler ? Passe directement par la boîte à Kafidées.</p>
-          <button class="app-button" type="button" id="appThanksIdeas">Ouvrir la boîte à Kafidées</button>
-          <button class="app-text-button" type="button" id="appThanksClose">Continuer</button>
-        </div>
-      </section>
 
       <section class="app-push-welcome" id="appPushWelcome" hidden role="dialog" aria-modal="true" aria-labelledby="appPushWelcomeTitle">
         <div class="app-push-welcome-card">
@@ -672,16 +665,6 @@
         </div>
       </section>
 
-      <section class="app-intro-welcome" id="appIntroWelcome" hidden role="dialog" aria-modal="true" aria-labelledby="appIntroWelcomeTitle">
-        <div class="app-intro-welcome-card">
-          <div class="app-intro-logo"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div>
-          <p class="app-kicker">Bienvenue sur Immigr&#233; App</p>
-          <h2 id="appIntroWelcomeTitle">Tout Immigr&#233; Production</h2>
-          <p>&#201;coute les titres, ouvre le lecteur complet, profite de la radio et des klips, puis retrouve le Social, les profils et toute la kommu.</p>
-          <p>Une seule application regroupe désormais tout l'univers Immigré Production.</p>
-          <button class="app-button" type="button" id="appIntroWelcomeConfirm">J&#39;ai compris le kaftuto</button>
-        </div>
-      </section>
 
       <section class="app-activity-consent" id="appActivityConsent" hidden role="dialog" aria-modal="true" aria-labelledby="appActivityConsentTitle">
         <div class="app-activity-consent-card">
@@ -785,6 +768,7 @@
           <div class="compose-writing"><textarea id="appComposeBody" maxlength="700" rows="4" placeholder="Qu’est-ce que tu veux partager avec la kommu ?" aria-label="Texte de la publication"></textarea><div class="compose-writing-meta"><span>Texte facultatif avec un média</span><span id="appComposeCount">0 / 700</span></div></div>
           <div class="app-emote-input-preview" id="appComposeEmotePreview" hidden></div>
           <div class="app-quote-preview" id="appQuotePreview" hidden></div>
+          <div class="app-compose-track" id="appComposeTrack" hidden></div>
           <div class="app-mention-menu" id="appMentionMenu" hidden></div>
           <div class="app-upload-preview" id="appUploadPreview" hidden></div>
           <div class="app-compose-tools" aria-label="Ajouter au post">
@@ -839,16 +823,6 @@
         </div>
       </section>
 
-      <section class="kqm-announcement" id="kqmAnnouncement" hidden role="dialog" aria-modal="true" aria-labelledby="kqmAnnouncementTitle">
-        <button class="kqm-announcement-backdrop" id="kqmAnnouncementBackdrop" type="button" aria-label="Fermer"></button>
-        <div class="kqm-announcement-card">
-          <img src="/assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints ?" />
-          <small>SORTIE OFFICIELLE</small>
-          <h2 id="kqmAnnouncementTitle">Qui veut gagner des Kafpoints ?</h2>
-          <p>Ça y est : le grand jeu est disponible pour tout le monde. Grimpe la pyramide, gagne des Kafpoints et entre dans le classement officiel.</p>
-          <button class="kqm-primary" id="kqmAnnouncementClose" type="button">Entrer sur le plateau</button>
-        </div>
-      </section>
 
       <section class="kqm-reward-limit-notice" id="kqmRewardLimitNotice" hidden role="dialog" aria-modal="true" aria-labelledby="kqmRewardLimitTitle">
         <button class="kqm-reward-limit-backdrop" id="kqmRewardLimitClose" type="button" aria-label="Fermer"></button>
@@ -894,19 +868,20 @@
     <script src="/app-fx.js?v=10" defer></script>
     <script src="/image-cropper.js?v=1" defer></script>
     <script src="/voice-capsules.js?v=5" defer></script>
-    <script src="/social-comfort.js?v=1" defer></script>
-    <script src="/social-app.js?v=111" defer></script>
+    <script src="/social-comfort.js?v=2" defer></script>
+    <script src="/social-app.js?v=112" defer></script>
     <script src="/app-admin.js?v=3" defer></script>
     <script src="/music-library.js?v=2" defer></script>
     <script src="/klip-library.js?v=1" defer></script>
     <script src="/assets/vendor/hls.light.min.js?v=1" defer></script>
     <script src="/audio-stream.js?v=1" defer></script>
-    <script src="/social-hub.js?v=84" defer></script>
+    <script src="/social-hub.js?v=85" defer></script>
     <script src="/kafmoments.js?v=3" defer></script>
-    <script src="/social-community-suite.js?v=17" defer></script>
+    <script src="/social-pulse.js?v=1" defer></script>
+    <script src="/social-community-suite.js?v=18" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>
-    <script src="/kafmillion-game.js?v=39" defer></script>
-    <script src="/kafpoints-client.js?v=10" defer></script>
+    <script src="/kafmillion-game.js?v=40" defer></script>
+    <script src="/kafpoints-client.js?v=11" defer></script>
     <script src="/experience-v2.js?v=11" defer></script>
   </body>
 </html>

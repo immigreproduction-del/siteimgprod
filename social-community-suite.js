@@ -238,7 +238,8 @@
   function maybePromptCalendarReminders() {
     const prompt = $("#hubCalendarPushPrompt");
     if (!prompt || !state.user || !state.calendarReminders || state.calendarReminders.asked) return;
-    const blockingPrompt = $("#appIntroWelcome:not([hidden]), #appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden]), #appThanksPopup:not([hidden])");
+    if (document.body.dataset.appScreen !== "calendar") return;
+    const blockingPrompt = $("#appActivityConsent:not([hidden]), #appDailyVote:not([hidden]), #appPushWelcome:not([hidden])");
     if (blockingPrompt) {
       clearTimeout(maybePromptCalendarReminders.timer);
       maybePromptCalendarReminders.timer = setTimeout(maybePromptCalendarReminders, 1200);
@@ -802,7 +803,7 @@
       state.scores = data.scores || state.scores;
       renderBlindtestLeaderboard();
       const awarded = Number(data.reward?.awarded || 0);
-      showToast(awarded > 0 ? `Score enregistré : +${awarded} Kafpoints.` : data.reward?.capped ? "Score enregistré. Limite quotidienne atteinte." : "Score enregistré dans le classement.");
+      showToast(awarded > 0 ? "Score enregistré." : data.reward?.capped ? "Score enregistré. Limite quotidienne atteinte." : "Score enregistré dans le classement.");
     } catch (error) { showToast("Résultat conservé. Il sera envoyé au retour de la connexion.", "error"); break; }
     }
     })().finally(() => { state.pendingBlindFlush = null; });
@@ -918,7 +919,7 @@
       if (!body) return;
       const button = form.querySelector("button");
       button.disabled = true;
-      try { state.ideaCommentsOpen.add(form.dataset.ideaCommentForm); await api("", { action: "add-idea-comment", id: form.dataset.ideaCommentForm, body }); await loadIdeas(); showToast("Commentaire ajouté."); }
+      try { state.ideaCommentsOpen.add(form.dataset.ideaCommentForm); await api("", { action: "add-idea-comment", id: form.dataset.ideaCommentForm, body }); await loadIdeas(); }
       catch (error) { showToast(error.message, "error"); }
       finally { button.disabled = false; }
     });

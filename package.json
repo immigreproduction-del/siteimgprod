@@ -5,6 +5,7 @@
   "description": "Application Android native Immigre Production",
   "scripts": {
     "test:kafmoments": "node tests/kafmoments.test.mjs",
+    "test:kapsules": "node tests/kapsules.test.mjs",
     "test:security": "node --experimental-vm-modules tests/security.test.mjs",
     "test:shuffle": "node tests/shuffle-cycle.test.cjs",
     "test:media": "node tests/media-lifecycle.test.cjs",
