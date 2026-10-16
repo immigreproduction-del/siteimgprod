@@ -504,9 +504,9 @@ html.site-v3.public-site-redesign .web-app-member-hero > #webAppHeroImage {
 .web-hero-birds svg:nth-child(2) { width: 10px; margin-top: 7px; animation-delay: .2s; }
 .web-hero-birds svg:nth-child(3) { width: 9px; margin-top: -4px; animation-delay: .35s; }
 .web-app-member-hero:is([data-period="morning"], [data-period="afternoon"], [data-period="evening"]) .web-hero-birds { animation: web-hero-birds 26s linear 4s infinite; }
-.web-hero-glow {
+.web-hero-sky > .web-hero-glow {
   inset: 0;
-  opacity: .9 !important;
+  opacity: .9;
   background: radial-gradient(circle at var(--hero-pointer-x, 72%) var(--hero-pointer-y, 34%), var(--hero-glow), transparent 36%);
   mix-blend-mode: screen;
   animation: web-hero-breathe 8s ease-in-out infinite alternate;
@@ -518,6 +518,8 @@ html.site-v3.public-site-redesign .web-app-member-hero > #webAppHeroImage {
 .web-app-member-hero.is-offscreen,
 .web-app-member-hero.is-offscreen * { animation-play-state: paused !important; }
 @keyframes web-hero-drift { to { transform: scale(1.06) translate3d(-.8%, .4%, 0); } }
+@keyframes web-hero-drift-soft { to { transform: scale(1.045); } }
+@keyframes web-hero-breathe-soft { to { opacity: .5; } }
 @keyframes web-hero-breathe { to { opacity: .55; transform: scale(1.06); } }
 @keyframes web-hero-twinkle { 0%, 100% { opacity: .15; transform: scale(.8); } 50% { opacity: .95; transform: scale(1.15); } }
 @keyframes web-hero-shoot { 0%, 90% { opacity: 0; transform: translate(0, 0) rotate(-24deg); } 92% { opacity: 1; } 100% { opacity: 0; transform: translate(-220px, 100px) rotate(-24deg); } }
@@ -1035,12 +1037,23 @@ html.site-v3 body[data-page="social"] .social-feed > .social-post { content-visi
   html.site-v3.public-site-redesign :is(.page-heading, .home-simple-hero)::after,
   html.site-v3.public-site-redesign .game-library-brand img,
   html.site-v3.public-site-redesign .station-topline > :first-child::before,
-  html.site-v3 .web-app-member-hero > #webAppHeroImage,
-  html.site-v3 .web-hero-sky > i,
+  html.site-v3 .web-hero-shooting,
   html.site-v3 .web-hero-sky svg {
     animation: none !important;
   }
   html.site-v3 .web-hero-birds { display: none !important; }
+  /* L'image d'accueil reste vivante, en plus doux : lumière et étoiles qui scintillent,
+     nuages lents, dérive à peine perceptible. Pas d'oiseaux ni d'étoile filante. */
+  /* !important : styles.css ramène sinon toutes les animations à 0,01 ms en mouvement réduit. */
+  html.site-v3.public-site-redesign .web-app-member-hero > #webAppHeroImage { animation: web-hero-drift-soft 30s ease-in-out infinite alternate !important; }
+  html.site-v3.public-site-redesign .web-app-member-hero .web-hero-glow { animation: web-hero-breathe-soft 8s ease-in-out infinite alternate !important; }
+  html.site-v3.public-site-redesign .web-app-member-hero .web-hero-star { animation-duration: 3.2s !important; animation-iteration-count: infinite !important; }
+  html.site-v3.public-site-redesign .web-app-member-hero .web-hero-star:nth-child(3n) { animation-duration: 4.4s !important; }
+  html.site-v3.public-site-redesign .web-app-member-hero .web-hero-star:nth-child(3n + 1) { animation-duration: 2.6s !important; }
+  html.site-v3.public-site-redesign .web-app-member-hero .web-hero-cloud { animation-iteration-count: infinite !important; }
+  html.site-v3.public-site-redesign .web-app-member-hero .web-hero-cloud.is-one { animation-duration: 46s !important; }
+  html.site-v3.public-site-redesign .web-app-member-hero .web-hero-cloud.is-two { animation-duration: 64s !important; }
+  html.site-v3.public-site-redesign .web-app-member-hero .web-hero-cloud.is-three { animation-duration: 82s !important; }
 
   html.site-v3 *,
   html.site-v3 *::before,
