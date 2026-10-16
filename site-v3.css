@@ -382,7 +382,7 @@ html.site-v3.public-site-redesign .content-surface-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
   width: min(520px, 100%);
-  margin: 0 0 18px;
+  margin: 0 auto 18px;
   padding: 5px;
   border: 1px solid var(--v3-line-2);
   border-radius: 999px;
@@ -423,8 +423,8 @@ html.site-v3.public-site-redesign .content-surface-tabs button.is-active {
 }
 @media (max-width: 560px) {
   html.site-v3.public-site-redesign .content-surface-tabs { width: 100%; }
-  html.site-v3.public-site-redesign body[data-page="clips"] .content-surface-tabs.clip-surface-tabs { width: calc(100% - 86px); margin: 0 auto 14px 12px; }
-  html.site-v3.public-site-redesign .content-surface-tabs button { min-height: 48px; padding: 0 12px; }
+  html.site-v3.public-site-redesign body[data-page="clips"] .content-surface-tabs.clip-surface-tabs { width: calc(100% - 160px); min-width: 210px; margin: 0 auto 14px; }
+  html.site-v3.public-site-redesign .content-surface-tabs button { min-height: 48px; padding: 0 10px; gap: 6px; }
 }
 
 /* ---------- Bannières d'en-tête ---------- */
