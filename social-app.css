@@ -3925,7 +3925,8 @@ html.app-ios body.app-v2-preview .app-header {
 html.app-ios.app-standalone .app-bottom-nav {
   margin-top: auto;
   padding-right: max(10px, env(safe-area-inset-right));
-  padding-bottom: clamp(7px, env(safe-area-inset-bottom), 14px);
+  /* Room above the home indicator, like X; never glued to the bottom edge. */
+  padding-bottom: max(20px, calc(env(safe-area-inset-bottom) - 8px));
   padding-left: max(10px, env(safe-area-inset-left));
   background: var(--app-bg);
   box-shadow: 0 -10px 30px rgba(0, 0, 0, .2);
