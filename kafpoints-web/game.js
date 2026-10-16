@@ -711,7 +711,7 @@
     hideJokerOverlay();
     const answers = $("#kqmAnswers");
     answers.classList.add("is-entering");
-    answers.innerHTML = item.answers.map((answer, index) => `<button class="kqm-answer" style="--answer-delay:${index * 80}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button>`).join("");
+    answers.innerHTML = item.answers.map((answer, index) => `<div class="kqm-capsule" style="--answer-delay:${index * 80}ms"><button class="kqm-answer" style="--answer-delay:${index * 80}ms" type="button" data-answer="${index}"><b>${LETTERS[index]}</b><span>${answer}</span></button></div>`).join("");
     setHostDialogue(isFinalQuestion ? "finalQuestion" : tierNumber === 1 ? "easyQuestion" : tierNumber === 2 ? "mediumQuestion" : "hardQuestion", {
       mood: tierNumber === 1 ? "easy" : tierNumber === 2 ? "neutral" : "hard",
       hostState: isFinalQuestion ? "finalQuestion" : "asking",
