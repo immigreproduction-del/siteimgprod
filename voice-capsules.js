@@ -16,25 +16,123 @@
     window.dispatchEvent(new CustomEvent("immigre:voice-play"));
     activeAudio = audio;
   }
-  // A waveform drawn from the address of the recording: always the same shape for the same vocal.
-  const WAVE_BARS = 34;
-  function waveHeights(url) {
+  // Oscilloscope: the line follows the real voice. The file is decoded once (fetch + decodeAudioData)
+  // and the samples under the playhead are drawn; playback itself never goes through Web Audio.
+  // Until it is decoded (or if decoding is impossible), a calm envelope stands in for it.
+  const SCOPE_BINS = 48;
+  const scopes = new WeakMap();
+  let decoder = null;
+
+  function seededPeaks(url) {
     let seed = 2166136261;
     for (const char of String(url)) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
-    return Array.from({ length: WAVE_BARS }, (_, index) => {
+    return Array.from({ length: SCOPE_BINS }, (_, index) => {
       seed = Math.imul(seed ^ (seed >>> 13), 2246822507);
       const noise = ((seed >>> 0) % 1000) / 1000;
-      const envelope = Math.sin(Math.PI * (index + .5) / WAVE_BARS) * .55 + .45;
-      return Math.round(18 + 82 * envelope * (.35 + .65 * noise));
+      return (Math.sin(Math.PI * (index + .5) / SCOPE_BINS) * .5 + .3) * (.4 + .6 * noise);
     });
   }
+
+  function scopeFor(audio) {
+    let scope = scopes.get(audio);
+    if (!scope) { scope = { peaks: seededPeaks(audio.currentSrc || audio.src), samples: null, rate: 0, loading: false, frame: 0 }; scopes.set(audio, scope); }
+    return scope;
+  }
+
+  function decodeVoice(audio) {
+    const scope = scopeFor(audio);
+    if (scope.loading || scope.samples) return;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context || typeof fetch !== "function") return;
+    scope.loading = true;
+    fetch(audio.currentSrc || audio.src, { mode: "cors", credentials: "omit" })
+      .then((response) => { if (!response.ok) throw new Error("audio"); return response.arrayBuffer(); })
+      .then((data) => {
+        decoder = decoder || new Context();
+        return new Promise((resolve, reject) => { const result = decoder.decodeAudioData(data, resolve, reject); if (result?.then) result.then(resolve, reject); });
+      })
+      .then((buffer) => {
+        const samples = buffer.getChannelData(0);
+        const step = Math.max(1, Math.floor(samples.length / SCOPE_BINS));
+        const peaks = Array.from({ length: SCOPE_BINS }, (_, bin) => {
+          let peak = 0;
+          for (let index = bin * step; index < Math.min(samples.length, (bin + 1) * step); index += 8) peak = Math.max(peak, Math.abs(samples[index]));
+          return peak;
+        });
+        const loudest = Math.max(.05, ...peaks);
+        Object.assign(scope, { samples, rate: buffer.sampleRate, peaks: peaks.map((peak) => Math.max(.06, peak / loudest)) });
+        drawScope(audio);
+      })
+      .catch(() => {})
+      .finally(() => { scope.loading = false; });
+  }
+
+  function drawScope(audio) {
+    const card = audio.closest?.("[data-voice-player]");
+    const canvas = card?.querySelector?.("[data-voice-scope]");
+    if (!canvas?.getContext) return;
+    const scope = scopeFor(audio);
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
+    if (!width || !height) return;
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const context = canvas.getContext("2d");
+    const accent = getComputedStyle(card).getPropertyValue("--voice-accent").trim() || "#ff6a3d";
+    const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? Math.min(LIMIT, audio.duration) : LIMIT;
+    const played = Math.min(1, (audio.currentTime || 0) / duration);
+    const playing = !audio.paused && !audio.ended;
+    const middle = height / 2;
+    context.clearRect(0, 0, width, height);
+
+    // The whole recording, quiet, with the part already heard in the accent colour.
+    const bin = width / scope.peaks.length;
+    context.globalAlpha = playing && scope.samples ? .35 : 1;
+    scope.peaks.forEach((peak, index) => {
+      const barHeight = Math.max(2 * ratio, peak * (height - 4 * ratio));
+      context.fillStyle = (index + .5) / scope.peaks.length <= played ? accent : "rgba(255, 255, 255, .24)";
+      context.fillRect(index * bin + bin * .2, middle - barHeight / 2, Math.max(1, bin * .6), barHeight);
+    });
+    context.globalAlpha = 1;
+
+    // While it plays: the voice itself, as an oscilloscope line.
+    if (playing && scope.samples) {
+      const windowSize = Math.round(scope.rate * .045);
+      const startSample = Math.max(0, Math.floor(audio.currentTime * scope.rate) - windowSize / 2);
+      let loudest = .02;
+      for (let index = 0; index < windowSize; index += 4) loudest = Math.max(loudest, Math.abs(scope.samples[startSample + index] || 0));
+      const gain = Math.min(6, .9 / loudest);
+      context.beginPath();
+      for (let x = 0; x <= width; x += ratio) {
+        const sample = scope.samples[startSample + Math.floor(x / width * windowSize)] || 0;
+        const y = middle - sample * gain * (middle - 2 * ratio);
+        if (x === 0) context.moveTo(x, y); else context.lineTo(x, y);
+      }
+      context.strokeStyle = accent;
+      context.lineWidth = 2 * ratio;
+      context.lineJoin = "round";
+      context.shadowColor = accent;
+      context.shadowBlur = 8 * ratio;
+      context.stroke();
+      context.shadowBlur = 0;
+    }
+  }
+
+  function animateScope(audio) {
+    const scope = scopeFor(audio);
+    cancelAnimationFrame(scope.frame);
+    const step = () => {
+      drawScope(audio);
+      if (!audio.paused && !audio.ended && audio.isConnected) scope.frame = requestAnimationFrame(step);
+    };
+    scope.frame = requestAnimationFrame(step);
+  }
+
   function render(url, author = "", preview = false, duration = 0) {
-    const bars = waveHeights(url).map((height, index) => `<i style="--height:${height}%;--delay:${(index % 7) * 70}ms"></i>`).join("");
     return `<div class="voice-player${preview ? " is-preview" : ""}" data-voice-player>
       <audio src="${escape(url)}" preload="${preview ? "metadata" : "none"}" playsinline data-voice-audio></audio>
       <button type="button" class="voice-play" data-voice-toggle aria-label="Écouter le message vocal${author ? ` de ${escape(author)}` : ""}" aria-pressed="false">${icon("play")}</button>
       <div class="voice-content"><strong>${preview ? "Ton vocal · aperçu" : "Message vocal"}</strong>
-        <div class="voice-track"><div class="voice-wave" aria-hidden="true">${bars}</div>
+        <div class="voice-track"><canvas class="voice-scope" data-voice-scope aria-hidden="true"></canvas>
         <input type="range" data-voice-seek min="0" max="30" value="0" step="0.1" aria-label="Position du message vocal" /></div>
         <span class="voice-time" data-voice-time>${duration ? time(duration) : "—:—"}</span>
       </div><button type="button" class="voice-speed" data-voice-speed aria-label="Vitesse de lecture">1×</button>
@@ -48,8 +146,7 @@
     if (audio.currentTime >= LIMIT && !audio.paused) audio.pause();
     const progress = Math.min(100, (audio.currentTime / (duration || LIMIT)) * 100);
     card.style.setProperty("--progress", `${progress}%`);
-    const bars = card.querySelectorAll?.(".voice-wave i");
-    if (bars?.length) { const heard = Math.round(progress / 100 * bars.length); bars.forEach((bar, index) => bar.classList.toggle("is-heard", index < heard)); }
+    drawScope(audio);
     card.classList.toggle("is-playing", !audio.paused && !audio.ended);
     const button = card.querySelector("[data-voice-toggle]");
     const playState = audio.paused || audio.ended ? "play" : "pause";
@@ -81,6 +178,19 @@
     const audio = event.target.closest("[data-voice-player]").querySelector("audio");
     if (Number.isFinite(audio.duration)) audio.currentTime = Math.min(LIMIT, audio.duration, Number(event.target.value));
   });
+  document.addEventListener("play", (event) => {
+    if (!event.target.matches?.("[data-voice-audio]")) return;
+    decodeVoice(event.target);
+    animateScope(event.target);
+  }, true);
+  // Draw the resting envelope as soon as a player appears on screen.
+  const paintNewScopes = () => document.querySelectorAll("[data-voice-player] audio").forEach((audio) => { if (!scopes.has(audio)) drawScope(audio); });
+  let paintQueued = false;
+  if (typeof MutationObserver === "function" && document.documentElement) new MutationObserver(() => {
+    if (paintQueued) return;
+    paintQueued = true;
+    setTimeout(() => { paintQueued = false; paintNewScopes(); }, 120);
+  }).observe(document.documentElement, { childList: true, subtree: true });
   for (const type of ["play", "pause", "ended", "timeupdate", "loadedmetadata", "durationchange"]) {
     document.addEventListener(type, (event) => { if (event.target.matches?.("[data-voice-audio]")) updateAudio(event.target); }, true);
   }
