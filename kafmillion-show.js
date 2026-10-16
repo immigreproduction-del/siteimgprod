@@ -275,3 +275,32 @@
     }).observe(chart, { childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
   }
 })();
+
+/* Habillage télé avant chaque question : bandeau « QUESTION 9 · POUR 75 KP » qui traverse l'écran. */
+(() => {
+  "use strict";
+
+  const game = document.getElementById("kqmGame");
+  if (!game) return;
+  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("app-reduced-motion");
+  let lastQuestion = "";
+  new MutationObserver(() => {
+    if (game.dataset.phase !== "questionEntering" || game.dataset.final === "true" || reducedMotion()) return;
+    const number = (document.getElementById("kqmQuestionCounter")?.textContent || "").split("/")[0].trim();
+    if (!number || number === lastQuestion) return;
+    lastQuestion = number;
+    const gain = document.getElementById("kqmCurrentGain")?.textContent || "";
+    const palier = document.getElementById("kqmCurrentPalier")?.textContent || "";
+    game.querySelector(".kqm-qcard")?.remove();
+    const card = document.createElement("div");
+    card.className = "kqm-qcard";
+    card.setAttribute("aria-hidden", "true");
+    card.innerHTML = `<div><small></small><strong></strong><em></em></div>`;
+    card.querySelector("small").textContent = palier;
+    card.querySelector("strong").textContent = `QUESTION ${number}`;
+    card.querySelector("em").textContent = gain ? `POUR ${gain}` : "";
+    game.append(card);
+    setTimeout(() => card.remove(), 1500);
+  }).observe(game, { attributes: true, attributeFilter: ["data-phase"] });
+  game.addEventListener("click", () => { if (game.dataset.screen === "menu") lastQuestion = ""; }, true);
+})();

@@ -54,3 +54,7 @@
 /* Ça fait parler : lignes lisibles, emotes affichées. */
 #hubLiveView .hub-kommu-popular-row strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 #hubLiveView .hub-kommu-popular-row .app-inline-emote { width: 22px; height: 22px; vertical-align: middle; object-fit: contain; }
+
+/* Écoutes groupées : tous les titres, un par ligne. */
+#hubLiveView .hub-live-titles { display: grid; gap: 2px; margin-top: 3px; }
+#hubLiveView .hub-live-titles i { overflow: hidden; color: rgba(255, 255, 255, .62); font-size: .66rem; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }

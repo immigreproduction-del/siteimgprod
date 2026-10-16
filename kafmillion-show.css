@@ -269,3 +269,27 @@ html.app-reduced-motion #kqmGame :is(.kqm-beam, .kqm-presenter img, .kqm-menu-em
 @media (prefers-reduced-motion: reduce) {
   #kqmGame .kqm-lifelines button > span::before, #kqmGame .kqm-fx-call-rings i, #kqmGame .kqm-fx-keypad i, #kqmGame .kqm-audience i, #kqmGame .kqm-fx-fifty * { animation: none; }
 }
+
+/* ---------- En partie : décor fixe (ni anneau qui tourne ni projecteurs), pyramide jamais visible au lancement ---------- */
+#kqmGame:not([data-screen="menu"]) .kqm-studio-rings::before { animation: none; opacity: 0; }
+#kqmGame:not([data-screen="menu"]) .kqm-beam { display: none; }
+@media (max-width: 720px) and (orientation: portrait) {
+  #kqmGame.is-immersive .kqm-ladder { animation: none !important; transition: none; }
+  #kqmGame.is-immersive.is-ladder-open .kqm-ladder { transition: transform .35s cubic-bezier(.2, .9, .3, 1), opacity .25s ease; }
+}
+
+/* ---------- Bandeau de question et entrée des réponses ---------- */
+#kqmGame .kqm-qcard { position: absolute; top: 40%; right: 0; left: 0; z-index: 23; display: grid; place-items: center; pointer-events: none; }
+#kqmGame .kqm-qcard > div { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 14px 0 12px; border-top: 2px solid #ffd46a; border-bottom: 2px solid #ffd46a; background: linear-gradient(90deg, transparent, rgba(6, 16, 56, .97) 12%, rgba(12, 32, 100, .97) 50%, rgba(6, 16, 56, .97) 88%, transparent); box-shadow: 0 0 50px rgba(var(--show-hue), .55); animation: kqm-qcard 1.45s cubic-bezier(.7, 0, .3, 1) both; }
+#kqmGame .kqm-qcard small { color: #8fd0ff; font-size: .62rem; font-weight: 900; letter-spacing: .24em; }
+#kqmGame .kqm-qcard strong { color: #fff; font-size: 2rem; font-weight: 900; letter-spacing: .08em; text-shadow: 0 0 20px rgba(var(--show-hue), .9); }
+#kqmGame .kqm-qcard em { color: #ffd46a; font-size: .9rem; font-style: normal; font-weight: 900; letter-spacing: .16em; }
+#kqmGame .kqm-answers.is-entering .kqm-capsule { animation: kqm-capsule-left .55s cubic-bezier(.2, .9, .3, 1) var(--answer-delay, 0ms) both; }
+#kqmGame .kqm-answers.is-entering .kqm-capsule:nth-child(even) { animation-name: kqm-capsule-right; }
+#kqmGame .kqm-question-frame { overflow: hidden; }
+#kqmGame .kqm-question h2.is-revealing::after { position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; content: ""; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent); transform: skewX(-20deg); animation: kqm-question-sweep 1s ease-out .3s both; }
+@keyframes kqm-qcard { 0% { opacity: 0; transform: scaleY(0) translateX(-30%); } 18% { opacity: 1; transform: scaleY(1) translateX(0); } 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(30%); } }
+@keyframes kqm-capsule-left { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
+@keyframes kqm-capsule-right { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
+@keyframes kqm-question-sweep { from { left: -40%; } to { left: 120%; } }
+@media (prefers-reduced-motion: reduce) { #kqmGame .kqm-qcard, #kqmGame .kqm-answers.is-entering .kqm-capsule { animation: none; } }

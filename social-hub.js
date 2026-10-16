@@ -543,7 +543,11 @@
       const separator = day !== previousDay ? `<p class="hub-live-day">${escapeHtml(day)}</p>` : "";
       previousDay = day;
       const detail = groupDetail(group);
-      return `${separator}<button type="button" class="hub-live-entry is-${meta.className}${group.items.length > 1 ? " is-grouped" : ""}" ${destination} style="--hub-entry-delay:${Math.min(index, 10) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}<i class="hub-activity-kind" aria-hidden="true">${meta.glyph}</i></span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(groupLabel(group))}</small>${detail ? `<em class="hub-live-detail">${escapeHtml(detail)}</em>` : ""}</span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time></button>`;
+      // Listening groups show every title, one per line, not just "a écouté 4 titres".
+      const listenTitles = entry.type === "listen" && group.items.length > 1
+        ? [...new Set(group.items.map((item) => item.trackTitle || item.track_title).filter(Boolean))]
+        : [];
+      return `${separator}<button type="button" class="hub-live-entry is-${meta.className}${group.items.length > 1 ? " is-grouped" : ""}" ${destination} style="--hub-entry-delay:${Math.min(index, 10) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(entry)}${onlineIds.has(String(entry.userId)) ? `<b aria-label="En ligne"></b>` : ""}<i class="hub-activity-kind" aria-hidden="true">${meta.glyph}</i></span><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(groupLabel(group))}</small>${listenTitles.length ? `<span class="hub-live-titles">${listenTitles.map((title) => `<i>♪ ${escapeHtml(title)}</i>`).join("")}</span>` : detail ? `<em class="hub-live-detail">${escapeHtml(detail)}</em>` : ""}</span><time>${escapeHtml(relativeActivityTime(entry.createdAt))}</time></button>`;
     }).join("") : `<div class="hub-live-empty"><span>·</span><strong>Rien dans ce filtre pour le moment</strong><small>Les nouvelles activités apparaîtront ici automatiquement.</small></div>`;
     const liveView = $("#hubLiveView");
     if (liveView) {

@@ -713,6 +713,7 @@
     const update = () => {
       const remaining = Math.max(0, state.blind.deadline - performance.now());
       $("#hubBlindtestTimer").style.width = `${(remaining / state.blind.roundDurationMs) * 100}%`;
+      $("#hubBlindtestGame")?.style.setProperty("--blind-left", String(Math.max(0, Math.min(1, remaining / state.blind.roundDurationMs))));
       if (remaining <= 0) return answerBlindtest("");
       state.blind.timer = requestAnimationFrame(update);
     };
