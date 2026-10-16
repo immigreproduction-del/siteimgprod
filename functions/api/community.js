@@ -1,5 +1,5 @@
 import { fcmConfigured, isTrustedPushEndpoint, pushConfigured, pushPublicKey, sendFcmPush, sendPushToUser, sendWebPush } from "./push.js";
-import { adminRequestIdentity, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
+import { adminMemberState, adminRequestIdentity, constantTimeEqual, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { awardKafpoints, dailyMissionsForUser, kafDay, kafDayStart, kafWeekStart, resetKafmillionLeaderboard, SHOP_ITEMS } from "./_kafpoints.js";
 import { getTrackCatalog } from "./tracks.js";
 
@@ -34,13 +34,29 @@ function json(data, status = 200, headers = {}) {
 // and comment, so each avatar downloads once and then stays in the HTTP cache.
 const INLINE_AVATAR_PATTERN = /^data:(image\/(?:png|jpe?g|webp|gif|avif));base64,([A-Za-z0-9+/=\s]+)$/i;
 
+// The version only needs the length, the start and the end of the data URL, so SQL can compute
+// the same fingerprint without sending the whole image (see avatarSqlColumns).
+function avatarFingerprintVersion(fingerprint) {
+  const text = String(fingerprint || "");
+  let hash = 2166136261 >>> 0;
+  for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(36);
+}
+
 function inlineAvatarVersion(value) {
   const text = String(value || "");
-  let hash = (2166136261 ^ text.length) >>> 0;
-  const step = Math.max(1, Math.floor(text.length / 512));
-  for (let index = 0; index < text.length; index += step) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
-  for (let index = Math.max(0, text.length - 64); index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
-  return (hash >>> 0).toString(36);
+  return avatarFingerprintVersion(`${text.length}:${text.slice(0, 40)}:${text.slice(-96)}`);
+}
+
+function avatarSqlColumns(alias) {
+  const column = `${alias}.avatar_url`;
+  return `CASE WHEN ${column} LIKE 'data:image/%' THEN '' ELSE COALESCE(${column}, '') END AS avatar_plain,
+    CASE WHEN ${column} LIKE 'data:image/%' THEN length(${column}) || ':' || substr(${column}, 1, 40) || ':' || substr(${column}, -96) ELSE '' END AS avatar_fingerprint`;
+}
+
+function avatarFromColumns(row, userId) {
+  if (row.avatar_fingerprint && userId) return `/api/community?view=avatar&user=${encodeURIComponent(userId)}&v=${avatarFingerprintVersion(row.avatar_fingerprint)}`;
+  return String(row.avatar_plain || "");
 }
 
 function linkedAvatarUrl(value, userId) {
@@ -75,8 +91,13 @@ async function inlineAvatarResponse(env, url) {
   const avatar = String(row?.avatar_url || "");
   const match = INLINE_AVATAR_PATTERN.exec(avatar);
   if (!match) return /^https:\/\//i.test(avatar) ? Response.redirect(avatar, 302) : fallback;
-  const binary = atob(match[2].replace(/\s+/g, ""));
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  let bytes;
+  try {
+    const binary = atob(match[2].replace(/\s+/g, ""));
+    bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  } catch {
+    return fallback;
+  }
   const current = url.searchParams.get("v") === inlineAvatarVersion(avatar);
   const response = new Response(bytes, {
     headers: {
@@ -85,6 +106,81 @@ async function inlineAvatarResponse(env, url) {
     },
   });
   if (current) await cache?.put(cacheKey, response.clone()).catch(() => {});
+  return response;
+}
+
+// Kafmoments: reactions pinned to a precise second of a track, shown to every listener.
+let trackMomentSchemaReady = false;
+const TRACK_MOMENT_KINDS = new Set(["keur", "ouin", "text"]);
+const TRACK_MOMENT_CACHE_SECONDS = 60;
+
+async function ensureTrackMomentSchema(db) {
+  if (trackMomentSchemaReady) return;
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS community_track_moments (
+      id TEXT PRIMARY KEY,
+      track_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      position_ms INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES community_users(id) ON DELETE CASCADE
+    )
+  `).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_track_moments_track_idx ON community_track_moments(track_id, created_at)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS community_track_moments_user_idx ON community_track_moments(user_id, track_id)").run();
+  trackMomentSchemaReady = true;
+}
+
+function normalizeTrackId(value) {
+  const id = String(value || "").trim().slice(0, 120);
+  return /^[\w:.-]+$/.test(id) ? id : "";
+}
+
+async function trackMomentRows(db, trackId) {
+  const result = await db.prepare(`
+    SELECT m.id, m.user_id, m.position_ms, m.kind, m.body, m.created_at, u.username, u.display_name, ${avatarSqlColumns("u")}
+    FROM community_track_moments m
+    JOIN community_users u ON u.id = m.user_id
+    WHERE m.track_id = ?
+    ORDER BY m.created_at DESC
+    LIMIT 200
+  `).bind(trackId).all();
+  return (result.results || []).map((row) => ({
+    id: row.id,
+    userId: row.user_id,
+    username: row.username,
+    displayName: row.display_name || row.username,
+    avatarUrl: avatarFromColumns(row, row.user_id),
+    positionMs: Number(row.position_ms) || 0,
+    kind: row.kind,
+    body: row.body || "",
+    createdAt: row.created_at,
+  })).sort((a, b) => a.positionMs - b.positionMs);
+}
+
+function trackMomentCacheKey(url, trackId) {
+  return new Request(new URL(`/api/community?view=track-moments&track=${encodeURIComponent(trackId)}`, url).toString(), { method: "GET" });
+}
+
+async function trackMomentsResponse(env, url) {
+  const trackId = normalizeTrackId(url.searchParams.get("track"));
+  if (!trackId) return json({ error: "Titre invalide." }, 400);
+  const cache = globalThis.caches?.default;
+  const cacheKey = trackMomentCacheKey(url, trackId);
+  const cached = await cache?.match(cacheKey).catch(() => null);
+  if (cached) return cached;
+  let moments = [];
+  try {
+    await ensureTrackMomentSchema(env.IMMIGRE_DB);
+    moments = await trackMomentRows(env.IMMIGRE_DB, trackId);
+  } catch (error) {
+    console.error("Track moments unavailable", String(error?.message || error));
+    return json({ moments: [], unavailable: true });
+  }
+  const response = json({ moments }, 200, { "Cache-Control": `public, max-age=${TRACK_MOMENT_CACHE_SECONDS}` });
+  await cache?.put(cacheKey, response.clone()).catch(() => {});
   return response;
 }
 
@@ -1192,6 +1288,7 @@ export async function onRequestGet({ request, env }) {
 
   const requestUrl = new URL(request.url);
   if (requestUrl.searchParams.get("view") === "avatar") return inlineAvatarResponse(env, requestUrl);
+  if (requestUrl.searchParams.get("view") === "track-moments") return trackMomentsResponse(env, requestUrl);
 
   await ensureUserActivitySchema(env.IMMIGRE_DB);
   await ensureSocialEnhancementSchema(env.IMMIGRE_DB);
@@ -1645,6 +1742,36 @@ export async function onRequestPost({ request, env }) {
   await touchUserSeen(db, user.id);
   const userLimit = await rateLimit(request, env, { scope: "community-user-write", limit: 90, windowSeconds: 60, subject: user.id });
   if (userLimit) return userLimit;
+
+  if (action === "add-track-moment" || action === "delete-track-moment") {
+    await ensureTrackMomentSchema(db);
+    const trackId = normalizeTrackId(body.trackId);
+    if (!trackId) return json({ error: "Titre invalide." }, 400);
+    if (action === "add-track-moment") {
+      const limited = await rateLimit(request, env, { scope: "track-moment", limit: 12, windowSeconds: 60, subject: user.id });
+      if (limited) return limited;
+      const kind = String(body.kind || "");
+      const positionMs = Math.round(Number(body.positionMs));
+      const momentBody = kind === "text" ? String(body.body || "").trim().replace(/\s+/g, " ").slice(0, 60) : "";
+      if (!TRACK_MOMENT_KINDS.has(kind)) return json({ error: "Réaction inconnue." }, 400);
+      if (!Number.isFinite(positionMs) || positionMs < 0 || positionMs > LISTEN_MAX_DURATION_SECONDS * 1000) return json({ error: "Moment invalide." }, 400);
+      if (kind === "text" && !momentBody) return json({ error: "Écris un petit mot." }, 400);
+      const mine = await db.prepare("SELECT COUNT(*) AS total FROM community_track_moments WHERE user_id = ? AND track_id = ?").bind(user.id, trackId).first();
+      if (Number(mine?.total || 0) >= 30) return json({ error: "Tu as déjà laissé beaucoup de Kafmoments sur ce titre." }, 429);
+      await db.prepare("INSERT INTO community_track_moments (id, track_id, user_id, position_ms, kind, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), trackId, user.id, positionMs, kind, momentBody, new Date().toISOString())
+        .run();
+    } else {
+      const momentId = String(body.momentId || "").slice(0, 100);
+      const admin = (await adminMemberState(request, env)).authorized;
+      const result = admin
+        ? await db.prepare("DELETE FROM community_track_moments WHERE id = ? AND track_id = ?").bind(momentId, trackId).run()
+        : await db.prepare("DELETE FROM community_track_moments WHERE id = ? AND track_id = ? AND user_id = ?").bind(momentId, trackId, user.id).run();
+      if (!result.meta?.changes) return json({ error: "Kafmoment introuvable ou non autorisé." }, 404);
+    }
+    await globalThis.caches?.default?.delete(trackMomentCacheKey(new URL(request.url), trackId)).catch(() => {});
+    return json({ ok: true, moments: await trackMomentRows(db, trackId) });
+  }
 
   if (action === "set-activity-consent") {
     const consent = body.consent === true || body.consent === 1 || body.consent === "1";

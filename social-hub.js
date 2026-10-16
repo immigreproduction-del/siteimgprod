@@ -1486,6 +1486,7 @@
     if (navigator.mediaSession?.setPositionState && hasDuration && current <= duration) { try { navigator.mediaSession.setPositionState({ duration, playbackRate: 1, position: clamp(current, 0, duration) }); } catch {} }
     syncAndroidSystemSession(false);
     persistPlaybackSession();
+    window.dispatchEvent(new CustomEvent("immigre:player-progress", { detail: { trackId: String(state.currentTrack?.id || ""), current, duration: hasDuration ? duration : 0, playing: state.isPlaying } }));
   }
 
   function animateTrackChange(direction) {
@@ -2635,7 +2636,7 @@
   window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity({ force: true }), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
   window.ImmigreExperienceBridge = {
     catalog: () => state.tracks,
-    current: () => ({ track: state.currentTrack, playing: state.isPlaying }),
+    current: () => ({ track: state.currentTrack, playing: state.isPlaying, position: state.currentTime || 0, duration: state.currentDuration || 0 }),
     toggle: togglePlayback,
     play: (id) => {
       const track = state.tracks.find((item) => String(item.id) === String(id));
