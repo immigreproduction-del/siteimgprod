@@ -2525,24 +2525,26 @@
     const panel = state.profileTab === "playlists"
       ? profilePlaylistsMarkup(playlists)
       : state.profileTab === "about"
-        ? profileAboutMarkup(profile, activity, memberLabel)
+        ? null
         : profilePostsMarkup(posts);
     const showcase = Array.isArray(profile.kafShowcase) ? profile.kafShowcase : [];
+    // Minimal profile: the header keeps the essentials; the rest lives in the "Infos" tab.
+    const kafProgress = profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i></div>` : "";
+    const panelMarkup = panel ?? `${kafTitleMarkup(profile)}${kafProgress}${profileShowcaseMarkup(showcase)}${profileAboutMarkup(profile, activity, memberLabel)}`;
     const accent = showcase.find((item) => item.type === "frame" && item.equipped)?.accent || "#ffd32e";
     profileView.innerHTML = `
       <section class="app-profile-summary has-banner ${profile.kafFrame ? `has-${escapeHtml(profile.kafFrame)}` : ""}" style="--profile-accent:${escapeHtml(accent)}">
         <div class="app-profile-banner${profile.bannerUrl ? " has-image" : ""}" aria-hidden="true">${profile.bannerUrl ? `<img src="${escapeHtml(profile.bannerUrl)}" alt="" decoding="async" />` : ""}</div>
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${profile.kafFrameImage ? `<img class="app-profile-frame-art" src="${escapeHtml(profile.kafFrameImage)}" alt="" loading="eager" decoding="async" />` : ""}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
-          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small>${statusText ? `<mark class="app-profile-status">${escapeHtml(statusText)}</mark>` : ""}${kafTitleMarkup(profile)}${profile.kafpoints ? `<span class="app-profile-kaflevel"><img src="/assets/icons/kafpoints.png" alt="" /><b>Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}</b><em>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")} KP gagnés</em></span>` : ""}<em class="${online ? "is-online" : ""}">${summaryActivity}</em></span>
-          ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog"><span aria-hidden="true">✎</span> Modifier</button><button class="app-profile-edit-button" type="button" id="appProfileSettingsButton"><span aria-hidden="true">⚙</span> Réglages</button></div>` : ""}
+          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small><em class="app-profile-line${online ? " is-online" : ""}">${[profile.kafpoints ? `Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}` : "", statusText ? escapeHtml(statusText) : "", escapeHtml(summaryActivity)].filter(Boolean).join(" · ")}</em></span>
+          ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog">Modifier le profil</button><button class="app-profile-edit-button is-icon" type="button" id="appProfileSettingsButton" aria-label="Réglages">⚙</button></div>` : ""}
         </div>
-        <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>${posts.length === 1 ? "Post" : "Posts"}</small></span><i></i><span><strong>${playlists.length}</strong><small>${playlists.length === 1 ? "Playlist" : "Playlists"}</small></span></div>
-        ${profileTrackMarkup(profile)}${profileShowcaseMarkup(showcase)}
-        ${profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i></div>` : ""}
+        <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>${posts.length === 1 ? "post" : "posts"}</small></span><span><strong>${playlists.length}</strong><small>${playlists.length === 1 ? "playlist" : "playlists"}</small></span>${profile.kafpoints ? `<span><strong>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")}</strong><small>KP</small></span>` : ""}</div>
+        ${profileTrackMarkup(profile)}
       </section>
       <nav class="app-profile-tabs" aria-label="Contenu du profil">${tabs.map((tab) => `<button class="${state.profileTab === tab.id ? "is-active" : ""}" type="button" data-profile-tab="${tab.id}" aria-pressed="${state.profileTab === tab.id}">${tab.label}${tab.count === "" ? "" : `<span>${tab.count}</span>`}</button>`).join("")}</nav>
-      <section class="app-profile-panel" data-profile-panel="${state.profileTab}">${panel}</section>`;
+      <section class="app-profile-panel" data-profile-panel="${state.profileTab}">${panelMarkup}</section>`;
   }
 
   function profileTrack(profile) {

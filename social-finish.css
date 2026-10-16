@@ -78,3 +78,38 @@
 
 @keyframes social-ring { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .app-kapsule-ring.is-new::before { animation: none; } .app-poll-option > i { transition: none; } }
+
+/* ---------- Profil minimaliste : l'essentiel en haut, le reste dans « Infos » ---------- */
+#appProfileView .app-profile-summary { padding-bottom: 16px; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center; }
+#appProfileView .app-profile-banner { border-radius: 0 0 22px 22px; }
+#appProfileView .app-profile-identity { display: grid; justify-items: center; gap: 10px; margin-top: -46px; padding: 0 16px; text-align: center; }
+#appProfileView .app-profile-avatar-wrap .app-profile-avatar { box-shadow: 0 0 0 4px var(--app-bg, #0f1013), 0 0 0 6px var(--screen); }
+#appProfileView .app-profile-name { display: grid; justify-items: center; gap: 2px; }
+#appProfileView .app-profile-name strong { font-size: 1.45rem; }
+#appProfileView .app-profile-name small { color: rgba(255, 255, 255, .5); font-size: .82rem; }
+#appProfileView .app-profile-line { margin-top: 4px; color: rgba(255, 255, 255, .55); font-size: .74rem; font-style: normal; }
+#appProfileView .app-profile-line.is-online { color: #7ff0bf; }
+#appProfileView .app-profile-actions { display: flex; justify-content: center; gap: 8px; }
+#appProfileView .app-profile-edit-button { min-height: 36px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; background: rgba(255, 255, 255, .04); color: #fff; font-size: .78rem; font-weight: 800; }
+#appProfileView .app-profile-edit-button.is-icon { width: 36px; padding: 0; }
+#appProfileView .app-profile-metrics { display: flex; justify-content: center; gap: 26px; margin: 16px 0 0; padding: 0; border: 0; border-radius: 0; background: none; }
+#appProfileView .app-profile-metrics span { display: grid; justify-items: center; gap: 0; }
+#appProfileView .app-profile-metrics strong { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #fff; font-size: 1.15rem; }
+#appProfileView .app-profile-metrics small { color: rgba(255, 255, 255, .5); font-size: .7rem; }
+#appProfileView .app-profile-metrics > i { display: none; }
+#appProfileView .app-profile-track { width: min(100%, 360px); margin: 16px auto 0; border-color: rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .03); text-align: left; }
+/* Onglets en simple soulignement. */
+#appProfileView .app-profile-tabs { gap: 0; margin: 4px 0 0; padding: 0; border-bottom: 1px solid rgba(255, 255, 255, .08); border-radius: 0; background: none; }
+#appProfileView .app-profile-tabs button { position: relative; flex: 1; border-radius: 0; background: none; color: rgba(255, 255, 255, .5); font-weight: 800; }
+#appProfileView .app-profile-tabs button.is-active { background: none; color: #fff; }
+#appProfileView .app-profile-tabs button.is-active::after { position: absolute; right: 30%; bottom: -1px; left: 30%; height: 3px; content: ""; border-radius: 3px; background: var(--screen); }
+#appProfileView .app-profile-tabs button span { margin-left: 4px; background: none; color: rgba(255, 255, 255, .4); }
+/* Onglet Infos : progression, vitrine et détails, rangés. */
+#appProfileView [data-profile-panel="about"] { display: grid; gap: 12px; }
+#appProfileView [data-profile-panel="about"] .app-profile-kafprogress,
+#appProfileView [data-profile-panel="about"] .app-profile-showcase { margin: 0; }
+#appProfileView > .app-screen-heading { display: none; }
+#appProfileView .app-profile-summary .app-profile-identity { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+#appProfileView .app-profile-summary .app-profile-identity > * { grid-column: 1; grid-row: auto; justify-self: center; }
+#appProfileView .app-profile-actions { flex-wrap: nowrap; width: auto; }
+#appProfileView .app-profile-actions .app-profile-edit-button:not(.is-icon) { width: auto; }
