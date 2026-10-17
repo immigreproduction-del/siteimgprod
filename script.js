@@ -682,6 +682,10 @@ const globalShuffleCycleStorageKey = "immigre-site-shuffle-cycle-v1";
 const randomCardCycleStorageKey = "immigre-site-random-card-cycle-v1";
 let globalPlayerShuffleEnabled = localStorage.getItem("immigre-site-shuffle-enabled") === "true";
 let globalPlayerShuffleCycle = readShuffleCycle(globalShuffleCycleStorageKey);
+// Ordre réellement écouté en aléatoire : Précédent y revient, Suivant le rejoue avant de tirer un nouveau titre.
+const globalShuffleHistoryStorageKey = "immigre-site-shuffle-history-v1";
+const globalShuffleHistoryMaxEntries = 100;
+let globalPlayerShuffleHistory = window.ImmigreShuffleCycle?.hydrateHistory(readShuffleCycle(globalShuffleHistoryStorageKey), [], globalShuffleHistoryMaxEntries) || null;
 let randomCardShuffleCycle = readShuffleCycle(randomCardCycleStorageKey);
 let globalPlayerRepeatEnabled = false;
 let globalPlayerWidget = null;
@@ -2252,7 +2256,10 @@ function showGlobalPlayer(track) {
   const sameTrack = activeTrack?.id === track.id;
   if (!sameTrack) resetVerifiedListenSession("site-global-player");
   activeTrack = track;
-  if (globalPlayerShuffleEnabled) markGlobalShuffleTrack(track);
+  if (globalPlayerShuffleEnabled) {
+    markGlobalShuffleTrack(track);
+    recordGlobalShuffleHistory(track);
+  }
   if (!sameTrack) globalPlayerHalfwayTrackId = "";
   updateMediaSessionMetadata(track);
   globalPlayerArtwork.src = track.artwork;
@@ -4957,8 +4964,16 @@ function playAdjacentTrack(direction, { restart = true, automatic = false } = {}
     return;
   }
 
-  if (direction > 0 && globalPlayerShuffleEnabled) {
-    playRandomCatalogTrack({ automatic });
+  if (globalPlayerShuffleEnabled) {
+    // Précédent / Suivant parcourent d'abord l'historique aléatoire déjà écouté.
+    const historyTrack = moveGlobalShuffleHistory(direction);
+    if (historyTrack) {
+      playCatalogTrack(historyTrack, { restart: true, automatic });
+    } else if (direction > 0) {
+      playRandomCatalogTrack({ automatic });
+    } else {
+      playCatalogTrack(activeTrack, { restart: true, automatic });
+    }
     return;
   }
 
@@ -5003,6 +5018,34 @@ function persistShuffleCycle(storageKey, cycle) {
 function resetGlobalShuffleCycle() {
   globalPlayerShuffleCycle = window.ImmigreShuffleCycle?.create(tracks.map((track) => track.id), activeTrack?.id || "") || null;
   persistShuffleCycle(globalShuffleCycleStorageKey, globalPlayerShuffleCycle);
+}
+
+function recordGlobalShuffleHistory(track) {
+  if (!track?.id || !window.ImmigreShuffleCycle) return;
+  globalPlayerShuffleHistory = window.ImmigreShuffleCycle.pushHistory(globalPlayerShuffleHistory, track.id, globalShuffleHistoryMaxEntries);
+  persistShuffleCycle(globalShuffleHistoryStorageKey, globalPlayerShuffleHistory);
+}
+
+function moveGlobalShuffleHistory(offset) {
+  if (!window.ImmigreShuffleCycle || !globalPlayerShuffleHistory) return null;
+  const history = window.ImmigreShuffleCycle.hydrateHistory(globalPlayerShuffleHistory, tracks.map((track) => track.id), globalShuffleHistoryMaxEntries);
+  if (activeTrack?.id && history.ids[history.index] !== activeTrack.id) {
+    // Le titre en cours n'est pas à sa place dans l'historique (catalogue rechargé) : on repart de lui.
+    const currentIndex = history.ids.lastIndexOf(activeTrack.id);
+    if (currentIndex < 0) return null;
+    history.index = currentIndex;
+  }
+  const result = window.ImmigreShuffleCycle.moveHistory(history, offset);
+  const track = result.moved ? tracks.find((item) => item.id === result.id) : null;
+  if (!track) return null;
+  globalPlayerShuffleHistory = result.state;
+  persistShuffleCycle(globalShuffleHistoryStorageKey, globalPlayerShuffleHistory);
+  return track;
+}
+
+function resetGlobalShuffleHistory() {
+  globalPlayerShuffleHistory = window.ImmigreShuffleCycle?.pushHistory(null, activeTrack?.id || "", globalShuffleHistoryMaxEntries) || null;
+  persistShuffleCycle(globalShuffleHistoryStorageKey, globalPlayerShuffleHistory);
 }
 
 function markGlobalShuffleTrack(track) {
@@ -7486,10 +7529,13 @@ globalPlayerShuffle?.addEventListener("click", () => {
   localStorage.setItem("immigre-site-shuffle-enabled", String(globalPlayerShuffleEnabled));
   if (!wasEnabled && globalPlayerShuffleEnabled) {
     resetGlobalShuffleCycle();
+    resetGlobalShuffleHistory();
     playRandomCatalogTrack();
   } else if (!globalPlayerShuffleEnabled) {
     globalPlayerShuffleCycle = null;
     persistShuffleCycle(globalShuffleCycleStorageKey, null);
+    globalPlayerShuffleHistory = null;
+    persistShuffleCycle(globalShuffleHistoryStorageKey, null);
   }
 });
 globalPlayerPrevious?.addEventListener("click", () => playAdjacentTrack(-1));
