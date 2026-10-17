@@ -688,6 +688,7 @@ const globalShuffleHistoryMaxEntries = 100;
 let globalPlayerShuffleHistory = window.ImmigreShuffleCycle?.hydrateHistory(readShuffleCycle(globalShuffleHistoryStorageKey), [], globalShuffleHistoryMaxEntries) || null;
 let randomCardShuffleCycle = readShuffleCycle(randomCardCycleStorageKey);
 let globalPlayerRepeatEnabled = false;
+let globalPlayerUserPausedAt = 0;
 let globalPlayerWidget = null;
 let globalPlayerWidgetReady = false;
 let globalPlayerReadyHandler = null;
@@ -2211,10 +2212,13 @@ function unbindActiveTrackWidget() {
 function bindGlobalTrackWidget(widget, requestId = globalPlayerRequestId) {
   unbindActiveTrackWidget();
   const events = window.SC?.Widget?.Events || window.ImmigreAudio.events;
+  let lastProgressPosition = -1;
   const handlers = {
     play: () => {
       if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget) return;
       enforceGlobalPlayerVolume(widget);
+      // The sound really started (even after the start check gave up): the player follows it again.
+      globalPlayerPlaybackIntent = true;
       confirmGlobalPlayerPlayback(widget, requestId);
     },
     pause: () => {
@@ -2226,8 +2230,17 @@ function bindGlobalTrackWidget(widget, requestId = globalPlayerRequestId) {
     },
     progress: (data) => {
       if (requestId !== globalPlayerRequestId || activeTrackWidget !== widget) return;
-      updateGlobalPlayerProgressFromWidget(data?.currentPosition, data?.duration || globalPlayerDurationSeconds * 1000);
-      if (Number(data?.currentPosition || 0) > 100) confirmGlobalPlayerPlayback(widget, requestId);
+      const position = Number(data?.currentPosition || 0);
+      const duration = Number(data?.duration || 0) || globalPlayerDurationSeconds * 1000;
+      updateGlobalPlayerProgressFromWidget(position, duration);
+      // Time moving forward means the track is audible: never leave the button on Play while it plays.
+      if (position > 100 && lastProgressPosition >= 0 && position > lastProgressPosition && Date.now() - globalPlayerUserPausedAt > 1000) globalPlayerPlaybackIntent = true;
+      lastProgressPosition = position;
+      if (position > 100) confirmGlobalPlayerPlayback(widget, requestId);
+      // Safety net for chaining: the end is also detected here, even if the 500 ms watcher is throttled.
+      if (globalPlayerStartedRequestId === requestId && duration > 0 && position > 0 && (duration - position <= 350 || position / duration >= 0.999)) {
+        advanceGlobalTrack(widget, requestId);
+      }
     },
     finish: () => {
       if (requestId !== globalPlayerRequestId || globalPlayerStartedRequestId !== requestId) return;
@@ -5955,7 +5968,7 @@ function requestGlobalPlayerPlayback(widget, request = globalPlayerActiveRequest
       if (checked) return;
       checked = true;
       if (!isCurrentGlobalPlayerRequest(widget, request.requestId) || !globalPlayerPlaybackIntent || globalPlayerStartedRequestId === request.requestId) return;
-      if (Number(position || 0) > 100) {
+      if (Number(position || 0) > 0) {
         confirmGlobalPlayerPlayback(widget, request.requestId);
         return;
       }
@@ -5980,7 +5993,7 @@ function requestGlobalPlayerPlayback(widget, request = globalPlayerActiveRequest
       window.clearTimeout(callbackTimer);
       finishCheck(position);
     });
-  }, 1800);
+  }, 4000);
 }
 
 function syncGlobalPlayerTiming(widget, requestId, attempt = 0) {
@@ -6236,6 +6249,7 @@ function toggleActiveTrackPlayback() {
     const widget = globalPlayerWidget || window.SC.Widget(activePlayer);
     if (globalPlayerPlaybackIntent) {
       globalPlayerPlaybackIntent = false;
+      globalPlayerUserPausedAt = Date.now();
       clearGlobalPlayerStartTimer();
       widget.pause();
       updateTrackButtonState(activeButton, false);
