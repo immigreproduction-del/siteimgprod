@@ -8,7 +8,7 @@
   const app = document.querySelector("#gamesApp");
   const lock = document.querySelector("#gameLock");
   const views = [...document.querySelectorAll("[data-game-view]")];
-  const daily = { track: null, day: "", started: false, claimed: false, session: null, starting: null };
+  const daily = { loaded: null, track: null, day: "", started: false, claimed: false, session: null, starting: null };
   const blind = { active: false, round: 0, score: 0, pool: [], current: null, answered: false, startedAt: 0, duration: 8500, timer: 0, nextTimer: 0, sound: true, token: 0 };
   const target = { active: false, score: 0, time: 30, timer: 0, spawn: 0 };
 
@@ -70,6 +70,17 @@
     if (ratio >= .6) return { label: "Oreille d’or", stars: 2 };
     if (ratio >= .3) return { label: "En rodage", stars: 1 };
     return { label: "Il faut réviser", stars: 0 };
+  }
+
+  // Titles are HLS streams: go through the site's player (hls.js fallback) instead of setting audio.src directly,
+  // otherwise browsers without native HLS stay silent.
+  function loadStream(audio, track) {
+    const url = new URL(track.streamUrl, location.href).href;
+    if (!window.ImmigreAudio) { audio.src = url; audio.load(); return Promise.resolve(); }
+    return new Promise((resolve, reject) => {
+      const ready = window.ImmigreAudio.attach(audio, { ...track, streamUrl: url }, reject, resolve);
+      if (ready) resolve();
+    });
   }
 
   function showMessage(text) { const status = document.querySelector("#dailyStatus, #blindFeedback"); if (status) status.textContent = text; }
@@ -147,9 +158,13 @@
     button.addEventListener("click", async () => {
       if (!daily.track) return;
       if (daily.started && !audio.paused) { audio.pause(); daily.started = false; showMessage("Lecture en pause. Reprends quand tu veux."); return; }
-      if (!audio.src) audio.src = new URL(daily.track.streamUrl, location.href).href;
       if (audio.ended) audio.currentTime = 0;
-      try { await audio.play(); daily.started = true; void startDailyListenSession(); showMessage("Lecture en cours. Ne passe pas le titre pour valider."); button.textContent = "Mettre en pause"; } catch { showMessage("Appuie à nouveau pour lancer la lecture."); }
+      try {
+        if (!daily.loaded) { showMessage("Chargement du titre..."); button.disabled = true; daily.loaded = loadStream(audio, daily.track); }
+        await daily.loaded;
+        await audio.play(); daily.started = true; void startDailyListenSession(); showMessage("Lecture en cours. Ne passe pas le titre pour valider."); button.textContent = "Mettre en pause";
+      } catch { daily.loaded = null; showMessage("Lecture impossible pour l’instant. Réessaie."); }
+      finally { button.disabled = false; }
     });
     const currentTime = document.querySelector("#dailyCurrentTime");
     const totalTime = document.querySelector("#dailyDuration");
@@ -184,9 +199,9 @@
     playBlindAudio();
   }
   function playBlindAudio() {
-    const audio = document.querySelector("#blindAudio"); const token = ++blind.token; audio.pause(); audio.src = new URL(blind.current.streamUrl, location.href).href; audio.muted = !blind.sound; audio.volume = .82;
+    const audio = document.querySelector("#blindAudio"); const token = ++blind.token; audio.pause(); audio.muted = !blind.sound; audio.volume = .82;
     audio.onloadedmetadata = () => { if (!blind.active || token !== blind.token) return; const duration = Number(audio.duration); if (Number.isFinite(duration) && duration > 22) { const start = Math.min(12, duration * .18); const end = Math.max(start, duration - Math.max(8, blind.duration / 1000 + 2)); audio.currentTime = start + Math.random() * Math.max(0, end - start); } audio.play().then(startBlindTimer).catch(() => showMessage("Appuie à nouveau pour lancer l'extrait.")); };
-    audio.onended = () => answerBlind(""); audio.load();
+    audio.onended = () => answerBlind(""); loadStream(audio, blind.current).catch(() => { if (blind.active && token === blind.token) showMessage("Extrait indisponible, passe au suivant."); });
   }
   function startBlindTimer() { blind.startedAt = performance.now(); const deadline = blind.startedAt + blind.duration; const timer = document.querySelector("#blindTimer"); setBlindState("is-playing"); renderBlindRounds(); const update = () => { const remaining = Math.max(0, deadline - performance.now()); timer.style.width = `${remaining / blind.duration * 100}%`; blindView?.style.setProperty("--blind-left", (remaining / blind.duration).toFixed(3)); if (remaining <= 0) return answerBlind(""); blind.timer = requestAnimationFrame(update); }; document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = false; }); update(); }
   async function answerBlind(id) {
