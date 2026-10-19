@@ -161,6 +161,7 @@
   // Studio Kapsule, comme une story : l'appareil photo s'ouvre tout de suite, puis on écrit directement
   // sur la photo (texte déplaçable, couleur, fond). Le texte est incrusté dans l'image au moment de publier.
   // Une vidéo garde son texte en légende ; le vocal reste disponible.
+  const BRUSH_SIZES = [4, 8, 16];
   const TEXT_COLORS = ["#ffffff", "#111111", "#ff6a3d", "#ff2fd0", "#2fe7ff", "#ffd66f", "#7dffb0"];
   let composer = null;
   function closeComposer() {
@@ -195,11 +196,13 @@
           </div>
         </div>
         <div class="kapsule-studio-media" data-kapsule-preview></div>
+        <canvas class="kapsule-studio-draw" data-kapsule-draw></canvas>
         <div class="kapsule-studio-text" data-kapsule-text hidden><span data-kapsule-text-view></span></div>
       </div>
       <header class="kapsule-studio-top">
         <button type="button" data-kapsule-composer-close aria-label="Fermer">×</button>
         <div class="kapsule-studio-tools" data-kapsule-tools hidden>
+          <button type="button" data-kapsule-pen aria-label="Dessiner sur la photo">✎</button>
           <button type="button" data-kapsule-write aria-label="Écrire sur la photo">Aa</button>
           <button type="button" data-kapsule-pill aria-label="Fond du texte" aria-pressed="true">▣</button>
         </div>
@@ -209,6 +212,14 @@
         <div class="kapsule-studio-colors">${TEXT_COLORS.map((color, index) => `<button type="button" data-kapsule-color="${color}" style="--c:${color}" aria-label="Couleur ${index + 1}"${index === 0 ? ' aria-pressed="true"' : ""}></button>`).join("")}</div>
         <button type="button" class="kapsule-studio-done" data-kapsule-done>OK</button>
       </div>
+      <div class="kapsule-studio-drawbar" data-kapsule-drawbar hidden>
+        <div class="kapsule-studio-colors">${TEXT_COLORS.map((color, index) => `<button type="button" data-kapsule-ink="${color}" style="--c:${color}" aria-label="Couleur ${index + 1}"${index === 0 ? ' aria-pressed="true"' : ""}></button>`).join("")}</div>
+        <div class="kapsule-studio-drawactions">
+          <div class="kapsule-studio-sizes">${BRUSH_SIZES.map((size, index) => `<button type="button" data-kapsule-size="${size}" style="--s:${size}px" aria-label="Épaisseur ${index + 1}"${index === 1 ? ' aria-pressed="true"' : ""}><i></i></button>`).join("")}</div>
+          <button type="button" class="kapsule-studio-undo" data-kapsule-undo disabled>Annuler</button>
+          <button type="button" class="kapsule-studio-done" data-kapsule-draw-done>OK</button>
+        </div>
+      </div>
       <footer class="kapsule-studio-bottom" data-kapsule-bottom hidden>
         <button type="button" class="kapsule-studio-retake" data-kapsule-retake>Reprendre</button>
         <button type="button" class="kapsule-studio-publish" data-kapsule-publish><img src="${escape(avatarSrc(user.avatarUrl))}" alt="" /><span>Ta Kapsule</span><b>›</b></button>
@@ -216,7 +227,7 @@
       <p class="kapsule-status" data-kapsule-status role="status"></p>`;
     document.body.append(node);
     document.body.classList.add("kapsule-studio-open");
-    composer = { node, file: null, kind: "", recording: null, previewUrl: "", text: { x: .5, y: .42, color: TEXT_COLORS[0], pill: true } };
+    composer = { node, file: null, kind: "", recording: null, previewUrl: "", text: { x: .5, y: .42, color: TEXT_COLORS[0], pill: true }, strokes: [], ink: { color: TEXT_COLORS[0], size: BRUSH_SIZES[1] } };
     const $in = (selector) => node.querySelector(selector);
     const preview = $in("[data-kapsule-preview]");
     const status = $in("[data-kapsule-status]");
@@ -224,6 +235,10 @@
     const textView = $in("[data-kapsule-text-view]");
     const caption = $in("[data-kapsule-caption]");
     const editor = $in("[data-kapsule-editor]");
+    const drawbar = $in("[data-kapsule-drawbar]");
+    const pad = createDrawPad($in("[data-kapsule-draw]"), $in("[data-kapsule-stage]"), () => composer?.strokes || [], () => {
+      if (composer) $in("[data-kapsule-undo]").disabled = !composer.strokes.length;
+    });
 
     const paintText = () => {
       const value = caption.value.trim();
@@ -248,6 +263,10 @@
       node.classList.add("has-media");
       $in("[data-kapsule-empty]").hidden = true;
       $in("[data-kapsule-tools]").hidden = kind === "voice";
+      $in("[data-kapsule-pen]").hidden = kind !== "image";
+      composer.strokes = [];
+      closeDrawing();
+      pad.redraw();
       $in("[data-kapsule-bottom]").hidden = false;
       status.textContent = "";
       paintText();
@@ -263,11 +282,23 @@
       caption.blur();
       paintText();
     };
+    // Dessin au doigt : seulement sur les photos (il est incrusté dans l'image à la publication).
+    const openDrawing = () => {
+      closeEditor();
+      node.classList.add("is-drawing");
+      drawbar.hidden = false;
+      pad.enable(composer.ink);
+    };
+    function closeDrawing() {
+      node.classList.remove("is-drawing");
+      drawbar.hidden = true;
+      pad.disable();
+    }
     const pickFrom = (selector) => { const input = $in(selector); input.value = ""; input.click(); };
 
     // Le texte se déplace au doigt sur la photo.
     textBox.addEventListener("pointerdown", (event) => {
-      if (node.classList.contains("is-writing")) return;
+      if (node.classList.contains("is-writing") || node.classList.contains("is-drawing")) return;
       event.preventDefault();
       const stage = $in("[data-kapsule-stage]").getBoundingClientRect();
       const move = (moveEvent) => {
@@ -288,7 +319,22 @@
       if (target.closest("[data-kapsule-shoot]")) return pickFrom("[data-kapsule-camera]");
       if (target.closest("[data-kapsule-gallery]")) return pickFrom("[data-kapsule-file]");
       if (target.closest("[data-kapsule-retake]")) return pickFrom(composer.kind === "voice" ? "[data-kapsule-file]" : "[data-kapsule-camera]");
-      if (target.closest("[data-kapsule-write]")) return openEditor();
+      if (target.closest("[data-kapsule-write]")) { closeDrawing(); return openEditor(); }
+      if (target.closest("[data-kapsule-pen]")) return node.classList.contains("is-drawing") ? closeDrawing() : openDrawing();
+      if (target.closest("[data-kapsule-draw-done]")) return closeDrawing();
+      if (target.closest("[data-kapsule-undo]")) { composer.strokes.pop(); pad.redraw(); return; }
+      const ink = target.closest("[data-kapsule-ink]");
+      if (ink) {
+        composer.ink.color = ink.dataset.kapsuleInk;
+        node.querySelectorAll("[data-kapsule-ink]").forEach((button) => button.setAttribute("aria-pressed", String(button === ink)));
+        return;
+      }
+      const size = target.closest("[data-kapsule-size]");
+      if (size) {
+        composer.ink.size = Number(size.dataset.kapsuleSize);
+        node.querySelectorAll("[data-kapsule-size]").forEach((button) => button.setAttribute("aria-pressed", String(button === size)));
+        return;
+      }
       if (target.closest("[data-kapsule-done]")) return closeEditor();
       if (target.closest("[data-kapsule-pill]")) {
         composer.text.pill = !composer.text.pill;
@@ -302,7 +348,7 @@
         return paintText();
       }
       // Toucher la photo ouvre l'écriture, comme sur Instagram.
-      if (target.closest("[data-kapsule-preview]") && composer.kind && composer.kind !== "voice" && editor.hidden) return openEditor();
+      if (target.closest("[data-kapsule-preview]") && composer.kind && composer.kind !== "voice" && editor.hidden && !node.classList.contains("is-drawing")) return openEditor();
       if (target.closest("[data-kapsule-record]")) {
         const Recording = window.ImmigreVoice?.Recording;
         if (!Recording) return;
@@ -335,7 +381,7 @@
           // Photo : réduite à la taille d'un écran avant l'envoi (une photo d'appareil fait souvent plusieurs Mo).
           // Avec du texte, il est incrusté dans l'image, pas besoin de légende en plus.
           const photo = composer.kind === "image" && composer.file.type !== "image/gif";
-          const prepared = photo ? await burnText(composer.file, words, composer.text, $in("[data-kapsule-stage]")) : null;
+          const prepared = photo ? await burnText(composer.file, words, composer.text, $in("[data-kapsule-stage]"), composer.strokes) : null;
           const burned = prepared && words ? prepared : null;
           const file = prepared || composer.file;
           const asset = await kit().upload(file, composer.kind === "voice" ? { voice: true } : { allowAudio: false });
@@ -365,8 +411,117 @@
     if (camera) pickFrom("[data-kapsule-camera]");
   }
 
+  // Un trait lissé : courbes entre les milieux des points, pour un rendu net même avec peu de points.
+  function traceStroke(context, stroke, map, scale = 1) {
+    const points = stroke.points.map(([x, y]) => map(x, y));
+    if (!points.length) return;
+    context.save();
+    context.strokeStyle = stroke.color;
+    context.fillStyle = stroke.color;
+    context.lineWidth = stroke.size * scale;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.beginPath();
+    if (points.length === 1) {
+      context.arc(points[0][0], points[0][1], stroke.size * scale / 2, 0, Math.PI * 2);
+      context.fill();
+    } else {
+      context.moveTo(points[0][0], points[0][1]);
+      for (let index = 1; index < points.length - 1; index += 1) {
+        const [x, y] = points[index];
+        const [nextX, nextY] = points[index + 1];
+        context.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+      }
+      context.lineTo(points.at(-1)[0], points.at(-1)[1]);
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  // Calque de dessin de l'éditeur. Pendant le geste, seul le nouveau morceau du trait est peint (pas de
+  // redessin complet) et les points intermédiaires du doigt (coalesced) sont gardés : le trait suit sans saccade.
+  function createDrawPad(canvas, stage, strokes, onChange) {
+    const context = canvas.getContext("2d");
+    let ink = null;
+    let current = null;
+    let box = null;
+    const resize = () => {
+      box = stage.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(box.width * ratio));
+      canvas.height = Math.max(1, Math.round(box.height * ratio));
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    };
+    const toStage = (x, y) => [x * box.width, y * box.height];
+    const redraw = () => {
+      resize();
+      context.clearRect(0, 0, box.width, box.height);
+      strokes().forEach((stroke) => traceStroke(context, stroke, toStage));
+      onChange();
+    };
+    const pointAt = (event) => [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height];
+    const brush = () => {
+      context.strokeStyle = current.color;
+      context.fillStyle = current.color;
+      context.lineWidth = current.size;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+    };
+    canvas.addEventListener("pointerdown", (event) => {
+      if (!ink || current) return;
+      event.preventDefault();
+      box = stage.getBoundingClientRect();
+      try { canvas.setPointerCapture(event.pointerId); } catch {}
+      const start = pointAt(event);
+      current = { id: event.pointerId, color: ink.color, size: ink.size, points: [start], mid: start };
+      brush();
+      const [x, y] = toStage(...start);
+      context.beginPath();
+      context.arc(x, y, current.size / 2, 0, Math.PI * 2);
+      context.fill();
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!current || event.pointerId !== current.id) return;
+      const coalesced = event.getCoalescedEvents?.() || [];
+      brush();
+      context.beginPath();
+      context.moveTo(...toStage(...current.mid));
+      for (const sample of coalesced.length ? coalesced : [event]) {
+        const point = pointAt(sample);
+        const last = current.points.at(-1);
+        if (Math.hypot((point[0] - last[0]) * box.width, (point[1] - last[1]) * box.height) < 1.5) continue;
+        current.points.push(point);
+        const mid = [(last[0] + point[0]) / 2, (last[1] + point[1]) / 2];
+        context.quadraticCurveTo(...toStage(...last), ...toStage(...mid));
+        current.mid = mid;
+      }
+      context.stroke();
+    });
+    const finish = (event) => {
+      if (!current || event.pointerId !== current.id) return;
+      const { color, size, points, mid } = current;
+      if (points.length > 1) {
+        brush();
+        context.beginPath();
+        context.moveTo(...toStage(...mid));
+        context.lineTo(...toStage(...points.at(-1)));
+        context.stroke();
+      }
+      current = null;
+      strokes().push({ color, size, points });
+      onChange();
+    };
+    canvas.addEventListener("pointerup", finish);
+    canvas.addEventListener("pointercancel", finish);
+    return {
+      enable(nextInk) { ink = nextInk; redraw(); },
+      disable() { ink = null; current = null; },
+      redraw,
+    };
+  }
+
   // Incruste le texte dans la photo, à la même place et à la même taille que dans l'éditeur.
-  async function burnText(file, words, text, stage) {
+  async function burnText(file, words, text, stage, strokes = []) {
     try {
       const bitmap = await createImageBitmap(file);
       const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
@@ -377,19 +532,25 @@
       canvas.height = height;
       const context = canvas.getContext("2d");
       context.drawImage(bitmap, 0, 0, width, height);
-      if (!words) {
+      // L'éditeur montre la photo en entier (contain) : on retrouve la zone de la photo dans la scène.
+      const box = stage.getBoundingClientRect();
+      const fit = Math.min(box.width / width, box.height / height);
+      const offsetX = (box.width - width * fit) / 2;
+      const offsetY = (box.height - height * fit) / 2;
+      const ratio = 1 / fit;
+      // Les traits sont gardés en coordonnées de la scène : on les replace sur la photo, à sa résolution.
+      strokes.forEach((stroke) => traceStroke(context, stroke, (x, y) => [(x * box.width - offsetX) * ratio, (y * box.height - offsetY) * ratio], ratio));
+      if (!words && !strokes.length) {
         bitmap.close?.();
         const plain = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .86));
         return plain && plain.size < file.size ? new File([plain], "kapsule.jpg", { type: "image/jpeg" }) : null;
       }
-      // L'éditeur montre la photo en entier (contain) : on retrouve la zone de la photo dans la scène.
-      const box = stage.getBoundingClientRect();
-      const fit = Math.min(box.width / width, box.height / height);
+      if (!words) {
+        bitmap.close?.();
+        const drawn = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .88));
+        return drawn ? new File([drawn], "kapsule.jpg", { type: "image/jpeg" }) : null;
+      }
       const shownWidth = width * fit;
-      const shownHeight = height * fit;
-      const offsetX = (box.width - shownWidth) / 2;
-      const offsetY = (box.height - shownHeight) / 2;
-      const ratio = 1 / fit;
       const fontSize = 26 * ratio;
       context.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
       context.textAlign = "center";

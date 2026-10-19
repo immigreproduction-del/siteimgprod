@@ -190,3 +190,20 @@ body.kapsule-studio-open { overflow: hidden; }
 .kapsule-viewers-panel li span { display: grid; min-width: 0; }
 .kapsule-viewers-panel li small, .kapsule-viewers-panel time { color: rgba(255, 255, 255, .55); font-size: .74rem; }
 .kapsule-viewers-panel p { color: rgba(255, 255, 255, .6); font-size: .86rem; }
+
+/* Dessin au doigt sur la photo. */
+.kapsule-studio-draw { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; touch-action: none; }
+.kapsule-studio.is-drawing .kapsule-studio-draw { pointer-events: auto; cursor: crosshair; }
+.kapsule-studio.is-drawing .kapsule-studio-text { pointer-events: none; }
+.kapsule-studio.is-drawing .kapsule-studio-bottom { visibility: hidden; }
+.kapsule-studio-tools [data-kapsule-pen][hidden] { display: none; }
+.kapsule-studio.is-drawing [data-kapsule-pen] { background: #fff; color: #000; }
+.kapsule-studio-drawbar { position: absolute; right: 16px; bottom: max(14px, calc(env(safe-area-inset-bottom) + 8px)); left: 16px; z-index: 4; display: grid; gap: 12px; justify-items: center; }
+.kapsule-studio-drawbar[hidden] { display: none; }
+.kapsule-studio-drawactions { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.kapsule-studio-sizes { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, .45); }
+.kapsule-studio-sizes button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; }
+.kapsule-studio-sizes i { width: var(--s); height: var(--s); border-radius: 50%; background: #fff; }
+.kapsule-studio-sizes [aria-pressed="true"] { background: rgba(255, 255, 255, .22); }
+.kapsule-studio-undo { min-height: 38px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; background: rgba(0, 0, 0, .45); color: #fff; font: inherit; font-weight: 800; }
+.kapsule-studio-undo:disabled { opacity: .4; }
