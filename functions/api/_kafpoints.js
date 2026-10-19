@@ -121,6 +121,7 @@ export async function ensureKafpointsSchema(db) {
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_runs (run_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, correct_answers INTEGER NOT NULL DEFAULT 0, reached_question INTEGER NOT NULL DEFAULT 0, reached_tier INTEGER NOT NULL DEFAULT 1, gain INTEGER NOT NULL DEFAULT 0, fifty_used INTEGER NOT NULL DEFAULT 0, phone_used INTEGER NOT NULL DEFAULT 0, audience_used INTEGER NOT NULL DEFAULT 0, outcome TEXT NOT NULL DEFAULT 'defeat', status TEXT NOT NULL DEFAULT 'settled', reward_slot_reserved INTEGER NOT NULL DEFAULT 0, started_at TEXT, settled_at TEXT, created_at TEXT NOT NULL)`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_reward_limits (user_id TEXT PRIMARY KEY, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_daily_reward_limits (user_id TEXT NOT NULL, reward_day TEXT NOT NULL, rewarded_games INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, reward_day))`).run();
+    await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_operation_bonus_uses (operation_id TEXT NOT NULL, user_id TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY(operation_id, user_id))`).run();
     await db.prepare(`CREATE TABLE IF NOT EXISTS community_kafmillion_personal_bonuses (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, games_remaining INTEGER NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, reason TEXT NOT NULL, granted_by TEXT NOT NULL, created_at TEXT NOT NULL)`).run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_user_date_idx ON community_kafpoints_ledger(user_id, created_at DESC)").run();
     await db.prepare("CREATE INDEX IF NOT EXISTS community_kafpoints_action_date_idx ON community_kafpoints_ledger(user_id, action, created_at DESC)").run();
@@ -214,9 +215,8 @@ export async function settleKafmillionRun(db, { runId, userId, correctAnswers = 
 export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
   await ensureKafpointsSchema(db);
   const day = kafDay();
-  const runtime = await adminRuntimeControl(db).catch(() => ({ kafmillionDailyLimit: Number(limit || 3), bonusGames: kafmillionRewardBonus() }));
-  const bonusGames = Math.max(0, Number(runtime.bonusGames || 0));
-  const standardLimit = Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + bonusGames);
+  const runtime = await adminRuntimeControl(db).catch(() => ({ kafmillionDailyLimit: Number(limit || 3), bonusGames: kafmillionRewardBonus(), fallback: true }));
+  const standardLimit = kafmillionStandardLimit(runtime, limit);
   const now = new Date().toISOString();
   const beforeRow = await db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first();
   const beforeCount = Math.max(0, Number(beforeRow?.rewarded_games || 0));
@@ -226,6 +226,18 @@ export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
     .bind(now, userId, day, standardLimit).run();
   let granted = Number(standardUpdate.meta?.changes || 0) > 0;
   let personalBonusUsed = false;
+  // Bonus games of an admin event: a pool usable once over the whole event, not every day.
+  if (!granted) {
+    for (const pool of await kafmillionOperationPools(db, userId, runtime, standardLimit)) {
+      const consume = await db.prepare("UPDATE community_kafmillion_operation_bonus_uses SET used = used + 1, updated_at = ? WHERE operation_id = ? AND user_id = ? AND used < ?")
+        .bind(now, pool.id, userId, pool.games).run();
+      if (!Number(consume.meta?.changes || 0)) continue;
+      await db.prepare("UPDATE community_kafmillion_daily_reward_limits SET rewarded_games = rewarded_games + 1, updated_at = ? WHERE user_id = ? AND reward_day = ?")
+        .bind(now, userId, day).run();
+      granted = true;
+      break;
+    }
+  }
   if (!granted) {
     const bonuses = await activeKafmillionPersonalBonuses(db, userId, now);
     for (const bonus of bonuses) {
@@ -252,16 +264,17 @@ export async function reserveKafmillionRewardSlot(db, userId, limit = 3) {
 export async function kafmillionRewardStatus(db, userId, limit = 3) {
   await ensureKafpointsSchema(db);
   const day = kafDay();
-  const runtime = await adminRuntimeControl(db).catch(() => ({ kafmillionDailyLimit: Number(limit || 3), bonusGames: kafmillionRewardBonus() }));
-  const bonusGames = Math.max(0, Number(runtime.bonusGames || 0));
-  const standardLimit = Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + bonusGames);
-  const [row, bonuses] = await Promise.all([
+  const runtime = await adminRuntimeControl(db).catch(() => ({ kafmillionDailyLimit: Number(limit || 3), bonusGames: kafmillionRewardBonus(), fallback: true }));
+  const standardLimit = kafmillionStandardLimit(runtime, limit);
+  const [row, bonuses, pools] = await Promise.all([
     db.prepare("SELECT rewarded_games FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day = ?").bind(userId, day).first(),
     activeKafmillionPersonalBonuses(db, userId),
+    kafmillionOperationPools(db, userId, runtime, standardLimit),
   ]);
   const rewardedGames = Math.max(0, Number(row?.rewarded_games || 0));
   const personalBonusGames = bonuses.reduce((total, bonus) => total + Math.max(0, Number(bonus.gamesRemaining || 0)), 0);
-  const remaining = Math.max(0, standardLimit - rewardedGames) + personalBonusGames;
+  const bonusGames = pools.reduce((total, pool) => total + Math.max(0, pool.games - pool.used), 0);
+  const remaining = Math.max(0, standardLimit - rewardedGames) + bonusGames + personalBonusGames;
   return {
     rewardedGames,
     remaining,
@@ -273,6 +286,36 @@ export async function kafmillionRewardStatus(db, userId, limit = 3) {
     day,
     resetsAt: kafNextResetAt(),
   };
+}
+
+// The daily limit. Bonus games of admin events are not added to it any more (they were given again at
+// every daily reset when an event lasted more than a day): they are a separate pool per player.
+function kafmillionStandardLimit(runtime, limit) {
+  const fixedDayBonus = runtime.fallback ? Math.max(0, Number(runtime.bonusGames || 0)) : 0;
+  return Math.max(1, Number(runtime.kafmillionDailyLimit || limit || 3) + fixedDayBonus);
+}
+
+// One pool per active "parties bonus" event: games granted once for the whole event. The first time a
+// player is seen, the bonus games already played since the event started (games above the daily limit)
+// are counted as used.
+async function kafmillionOperationPools(db, userId, runtime, standardLimit) {
+  const operations = (runtime.operations || []).filter((operation) => operation.type === "kafmillion_bonus");
+  const pools = [];
+  for (const operation of operations) {
+    const games = Math.max(0, Math.min(50, Math.trunc(Number(operation.config?.games) || 0)));
+    if (!games || !operation.id) continue;
+    let row = await db.prepare("SELECT used FROM community_kafmillion_operation_bonus_uses WHERE operation_id = ? AND user_id = ?").bind(operation.id, userId).first();
+    if (!row) {
+      const since = kafDay(new Date(operation.startsAt || Date.now()));
+      const past = await db.prepare(`SELECT COALESCE(SUM(MAX(0, rewarded_games - ?)), 0) AS used
+        FROM community_kafmillion_daily_reward_limits WHERE user_id = ? AND reward_day >= ?`).bind(standardLimit, userId, since).first();
+      await db.prepare("INSERT OR IGNORE INTO community_kafmillion_operation_bonus_uses (operation_id, user_id, used, updated_at) VALUES (?, ?, ?, ?)")
+        .bind(operation.id, userId, Math.min(games, Math.max(0, Number(past?.used || 0))), new Date().toISOString()).run();
+      row = await db.prepare("SELECT used FROM community_kafmillion_operation_bonus_uses WHERE operation_id = ? AND user_id = ?").bind(operation.id, userId).first();
+    }
+    pools.push({ id: operation.id, games, used: Math.max(0, Number(row?.used || 0)) });
+  }
+  return pools;
 }
 
 async function activeKafmillionPersonalBonuses(db, userId, value = new Date().toISOString()) {

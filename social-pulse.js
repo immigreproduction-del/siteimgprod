@@ -178,20 +178,25 @@
     if (!user) return kit()?.openAuth?.("login");
     closeComposer();
     const isIosNative = window.Capacitor?.getPlatform?.() === "ios";
+    // L'app Android ouvre la caméra en mode vidéo dès qu'on accepte photo ET vidéo : la photo et la vidéo
+    // ont donc chacune leur bouton là-bas.
+    const isAndroidNative = window.Capacitor?.getPlatform?.() === "android";
     const node = document.createElement("div");
     node.className = "kapsule-studio";
     node.setAttribute("role", "dialog");
     node.setAttribute("aria-modal", "true");
     node.setAttribute("aria-label", "Nouvelle Kapsule");
     node.innerHTML = `
-      <input type="file" accept="image/*,video/*" ${isIosNative ? "" : 'capture="environment"'} data-kapsule-camera hidden />
+      <input type="file" accept="${isAndroidNative ? "image/*" : "image/*,video/*"}" ${isIosNative ? "" : 'capture="environment"'} data-kapsule-camera hidden />
+      ${isAndroidNative ? '<input type="file" accept="video/*" capture="environment" data-kapsule-video hidden />' : ""}
       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" data-kapsule-file hidden />
       <div class="kapsule-studio-stage" data-kapsule-stage>
         <div class="kapsule-studio-empty" data-kapsule-empty>
           <strong>Ta Kapsule</strong>
           <small>Visible 24 h en haut de « Pour toi »</small>
           <div class="kapsule-studio-sources">
-            <button type="button" data-kapsule-shoot><i aria-hidden="true">📷</i><b>Appareil photo</b></button>
+            <button type="button" data-kapsule-shoot><i aria-hidden="true">📷</i><b>${isAndroidNative ? "Photo" : "Appareil photo"}</b></button>
+            ${isAndroidNative ? '<button type="button" data-kapsule-film><i aria-hidden="true">🎥</i><b>Vidéo</b></button>' : ""}
             <button type="button" data-kapsule-gallery><i aria-hidden="true">🖼</i><b>Galerie</b></button>
             <button type="button" data-kapsule-record><i aria-hidden="true">🎙</i><b>Vocal</b></button>
           </div>
@@ -390,7 +395,8 @@
       if (target.closest("[data-kapsule-composer-close]")) return closeComposer();
       if (target.closest("[data-kapsule-shoot]")) return pickFrom("[data-kapsule-camera]");
       if (target.closest("[data-kapsule-gallery]")) return pickFrom("[data-kapsule-file]");
-      if (target.closest("[data-kapsule-retake]")) return pickFrom(composer.kind === "voice" ? "[data-kapsule-file]" : "[data-kapsule-camera]");
+      if (target.closest("[data-kapsule-film]")) return pickFrom("[data-kapsule-video]");
+      if (target.closest("[data-kapsule-retake]")) return pickFrom(composer.kind === "voice" ? "[data-kapsule-file]" : composer.kind === "video" && isAndroidNative ? "[data-kapsule-video]" : "[data-kapsule-camera]");
       if (target.closest("[data-kapsule-write]")) { closeDrawing(); return openEditor(); }
       if (target.closest("[data-kapsule-pen]")) return node.classList.contains("is-drawing") ? closeDrawing() : openDrawing();
       if (target.closest("[data-kapsule-draw-done]")) return closeDrawing();
@@ -482,6 +488,7 @@
     };
     $in("[data-kapsule-camera]").addEventListener("change", onPicked);
     $in("[data-kapsule-file]").addEventListener("change", onPicked);
+    $in("[data-kapsule-video]")?.addEventListener("change", onPicked);
     // Un appui sur « + » lance directement l'appareil photo (encore dans le geste de l'utilisateur).
     if (camera) pickFrom("[data-kapsule-camera]");
   }

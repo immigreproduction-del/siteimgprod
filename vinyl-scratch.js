@@ -10,6 +10,8 @@
   const loading = new Map();
   const resolved = new Map();
   let context = null;
+  let active = 0;
+  let sleepTimer = 0;
 
   function audioContext() {
     if (!context) {
@@ -19,8 +21,19 @@
     }
     return context;
   }
-  // Must run inside a tap: phones only let sound start from a user gesture.
-  function unlock() { audioContext()?.resume?.().catch?.(() => {}); }
+  // Must run inside a tap: phones only let sound start from a user gesture. Between scratches the audio
+  // engine is put to sleep, so nothing of it keeps running (or holds the phone's audio) in the background.
+  function sleepSoon() {
+    clearTimeout(sleepTimer);
+    sleepTimer = setTimeout(() => { if (!active) context?.suspend?.().catch?.(() => {}); }, 1500);
+  }
+  function unlock() {
+    audioContext()?.resume?.().catch?.(() => {});
+    sleepSoon();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" && !active) context?.suspend?.().catch?.(() => {});
+  });
 
   const isHls = (track) => track.streamFormat === "hls" || /[?&]format=hls(?:&|$)/.test(track.streamUrl || "");
 
@@ -107,7 +120,9 @@
     const span = windows.get(track?.id);
     const output = audioContext();
     if (!span || !output || seconds < span.start + .2 || seconds > span.end - .2) return null;
-    unlock();
+    clearTimeout(sleepTimer);
+    output.resume?.().catch?.(() => {});
+    active += 1;
     const { buffer } = span;
     const rate = buffer.sampleRate;
     const left = buffer.getChannelData(0);
@@ -141,8 +156,9 @@
       setTarget(next) { target = Math.max(0, Math.min(last, (next - span.start) * rate)); },
       position: () => span.start + playhead / rate,
       stop() {
+        if (fading) return span.start + playhead / rate;
         fading = true;
-        setTimeout(() => { node.onaudioprocess = null; try { node.disconnect(); } catch {} }, 80);
+        setTimeout(() => { node.onaudioprocess = null; try { node.disconnect(); } catch {} active = Math.max(0, active - 1); sleepSoon(); }, 80);
         return span.start + playhead / rate;
       },
     };
