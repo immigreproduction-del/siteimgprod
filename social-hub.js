@@ -2477,12 +2477,27 @@
       drag.moved = true;
       seekQuiet(limit(Number(state.currentTime || 0) + offset));
     };
+    // Real deck (vinyl-scratch.js): while the hand holds the disc, the normal player is silent and the decoded
+    // sound plays at the hand's speed and direction. Without a decoded window, the small seeks above are used.
+    const scratch = () => window.ImmigreScratch;
+    const muteMain = (silent) => {
+      if (state.androidNative && state.androidCurrentNativeId) androidAudio.setVolume({ volume: silent || state.muted ? 0 : 1 }).catch(() => {});
+      else if (state.nativeAudio) { const audio = $("#hubAudio"); if (audio) audio.muted = silent || state.muted; }
+      else state.widget?.setVolume(silent || state.muted ? 0 : state.volume);
+    };
+    const handPosition = () => drag.base + drag.turned / (Math.PI * 2) * secondsPerTurn;
+    const durationNow = () => playbackDurationSeconds(state.currentDuration || state.androidDuration / 1000 || 0);
+    setInterval(() => {
+      if (drag || document.visibilityState !== "visible" || screen.hidden || !screen.classList.contains("is-vinyl") || !state.currentTrack) return;
+      void scratch()?.warm(state.currentTrack, Number(state.currentTime || 0), durationNow());
+    }, 2000);
+    screen.addEventListener("click", (event) => { if (screen.classList.contains("is-vinyl") || event.target.closest(".hub-vinyl-toggle")) scratch()?.unlock(); });
     const paint = () => {
       frame = 0;
       if (!drag) return;
       disc.style.transform = `rotate(${drag.rotation + drag.turned}rad)`;
-      flushSeek(performance.now());
-      const current = limit(Number(state.currentTime || 0) + (drag.turned - drag.seekedTurn) / (Math.PI * 2) * secondsPerTurn);
+      if (!drag.deck) flushSeek(performance.now());
+      const current = drag.deck ? limit(drag.deck.position()) : limit(Number(state.currentTime || 0) + (drag.turned - drag.seekedTurn) / (Math.PI * 2) * secondsPerTurn);
       const ratio = drag.duration > 0 ? current / drag.duration : 0;
       const seek = $("#hubPlayerSeek");
       if (seek) { seek.value = Math.round(ratio * 1000); seek.style.setProperty("--hub-progress", `${ratio * 100}%`); }
@@ -2501,17 +2516,21 @@
       pending = null;
       state.cancelPlayerSwipe?.();
       const point = centre();
-      const duration = playbackDurationSeconds(state.currentDuration || state.androidDuration / 1000 || 0);
-      drag = { id, point, last: angleAt(x, y, point), rotation: discAngle(), turned: 0, seekedTurn: 0, seekAt: 0, moved: false, duration, at: performance.now(), speed: 0, direction: 1 };
+      const duration = durationNow();
+      const base = Number(state.currentTime || 0);
+      const deck = scratch()?.start(state.currentTrack, base, state.muted ? 0 : state.volume / 100) || null;
+      drag = { id, point, last: angleAt(x, y, point), rotation: discAngle(), turned: 0, seekedTurn: 0, seekAt: 0, moved: false, duration, at: performance.now(), speed: 0, direction: 1, base, deck };
       try { art.setPointerCapture(id); } catch {}
       disc.style.transform = `rotate(${drag.rotation}rad)`;
       screen.classList.add("is-scratching");
-      sound = startSound();
+      if (deck) muteMain(true);
+      else { sound = startSound(); void scratch()?.warm(state.currentTrack, base, duration); }
       nativeHaptic();
     };
     art.addEventListener("pointerdown", (event) => {
       if (!screen.classList.contains("is-vinyl") || !state.currentTrack || event.button > 0 || drag || pending) return;
       event.preventDefault();
+      scratch()?.unlock();
       pending = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() };
       pending.timer = setTimeout(beginScratch, decideAfterMs);
     });
@@ -2537,14 +2556,15 @@
       drag.speed = Math.min(1, Math.abs(delta) / Math.max(1, now - drag.at) * 60);
       drag.direction = delta;
       drag.at = now;
-      flushSeek(now);
+      if (drag.deck) drag.deck.setTarget(limit(handPosition()));
+      else flushSeek(now);
       if (!frame) frame = requestAnimationFrame(paint);
     });
     const release = (event) => {
       if (pending && event.pointerId === pending.id) { clearTimeout(pending.timer); pending = null; return; }
       if (!drag || event.pointerId !== drag.id) return;
-      const { turned, seekedTurn, moved, rotation } = drag;
-      const target = limit(Number(state.currentTime || 0) + (turned - seekedTurn) / (Math.PI * 2) * secondsPerTurn);
+      const { turned, seekedTurn, moved, rotation, deck } = drag;
+      const target = deck ? limit(deck.stop()) : limit(Number(state.currentTime || 0) + (turned - seekedTurn) / (Math.PI * 2) * secondsPerTurn);
       drag = null;
       cancelAnimationFrame(frame); frame = 0;
       stopSound();
@@ -2553,7 +2573,8 @@
       const degrees = (((rotation + turned) * 180 / Math.PI) % 360 + 360) % 360;
       disc.style.removeProperty("transform");
       disc.style.animationDelay = `${-degrees / 360 * secondsPerTurn}s`;
-      if (moved || Math.abs(turned - seekedTurn) > .02) seekPlayback(target);
+      if (deck) { seekPlayback(target); muteMain(false); }
+      else if (moved || Math.abs(turned - seekedTurn) > .02) seekPlayback(target);
     };
     art.addEventListener("pointerup", release);
     art.addEventListener("pointercancel", release);
