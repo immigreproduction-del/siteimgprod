@@ -10,7 +10,6 @@
   const views = [...document.querySelectorAll("[data-game-view]")];
   const daily = { loaded: null, track: null, day: "", started: false, claimed: false, session: null, starting: null };
   const blind = { active: false, round: 0, score: 0, pool: [], current: null, answered: false, startedAt: 0, duration: 8500, timer: 0, nextTimer: 0, sound: true, token: 0 };
-  const target = { active: false, score: 0, time: 30, timer: 0, spawn: 0 };
 
   const normalize = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
   const escapeHtml = (value) => String(value || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
@@ -266,10 +265,6 @@
   async function startBlind() { const tracks = await loadTracks(); if (tracks.length < 4) { showMessage("Les titres sont encore en préparation."); return; } const issued = await window.ImmigreGameResults.startBlind(); stopBlind(); blind.active = true; blind.round = 0; blind.score = 0; blind.runId = issued?.runId || ""; blind.userId = issued?.userId || ""; blind.pool = issued?.questions || shuffle(tracks).slice(0, 10); blindFx.results = []; blindFx.streak = 0; renderBlindStreak(); document.querySelector("#blindStart").hidden = true; renderBlindRounds(); const feedback = document.querySelector("#blindFeedback"); const countdown = document.querySelector("#blindCountdown"); let count = 3; setBlindState("is-counting"); const tick = () => { if (!blind.active) return; feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !"; if (countdown) { countdown.hidden = false; const number = countdown.querySelector("strong"); number.textContent = count > 0 ? String(count) : "GO"; number.classList.remove("is-tick"); void number.offsetWidth; number.classList.add("is-tick"); } if (count <= 0) { setTimeout(() => { if (countdown) countdown.hidden = true; }, 450); return nextBlind(); } count -= 1; setTimeout(tick, 700); }; tick(); }
   function bindBlind() { document.querySelector("#blindStart").addEventListener("click", startBlind); document.querySelector("#blindAnswers").addEventListener("click", (event) => { const answer = event.target.closest("[data-answer]"); if (answer) answerBlind(answer.dataset.answer); }); document.querySelector("#blindSound").addEventListener("click", (event) => { blind.sound = !blind.sound; event.currentTarget.setAttribute("aria-pressed", String(blind.sound)); event.currentTarget.textContent = blind.sound ? "♪" : "×"; const audio = document.querySelector("#blindAudio"); audio.muted = !blind.sound; }); }
 
-  function placeTarget() { const face = document.querySelector("#targetFace"); const board = document.querySelector("#targetBoard"); const rect = board.getBoundingClientRect(); face.style.left = `${16 + Math.random() * 68}%`; face.style.top = `${27 + Math.random() * 55}%`; face.hidden = false; }
-  function stopTarget() { target.active = false; clearInterval(target.timer); clearTimeout(target.spawn); document.querySelector("#targetFace").hidden = true; document.querySelector("#targetStart").disabled = false; }
-  function startTarget() { stopTarget(); target.active = true; target.score = 0; target.time = 30; document.querySelector("#targetScore").textContent = "0"; document.querySelector("#targetTime").textContent = "30"; document.querySelector("#targetIntro").hidden = true; document.querySelector("#targetStartAudio")?.play().catch(() => {}); placeTarget(); target.timer = setInterval(() => { target.time -= 1; document.querySelector("#targetTime").textContent = String(target.time); if (target.time <= 0) { stopTarget(); document.querySelector("#targetIntro").hidden = false; document.querySelector("#targetIntro h2").textContent = `Score : ${target.score}`; } }, 1000); }
-  function bindTarget() { document.querySelector("#targetStart").addEventListener("click", startTarget); document.querySelector("#targetFace").addEventListener("click", (event) => { event.stopPropagation(); if (!target.active) return; target.score += 1; document.querySelector("#targetScore").textContent = String(target.score); placeTarget(); }); }
 
   async function boot() {
     if (!views.some((view) => view.dataset.gameView === requestedGame)) { location.replace("/game"); return; }
@@ -279,7 +274,7 @@
     showView();
     if (requestedGame === "daily-kafmusic") { bindDaily(); await setupDaily(); }
     if (requestedGame === "blindtest") bindBlind();
-    if (requestedGame === "al-marj") bindTarget();
+    if (requestedGame === "al-marj") window.ImmigreAlMarj?.open();
   }
   boot();
 })();
