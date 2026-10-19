@@ -1,10 +1,9 @@
-const SITE_CACHE = "immigre-site-v64";
+const SITE_CACHE = "immigre-site-v65";
 const IMAGE_CACHE = "immigre-site-images-v5";
 const CACHE_PREFIXES = ["immigre-site-", "immigre-images-"];
 const MAX_IMAGE_ENTRIES = 160;
 const SITE_SHELL = [
   "/audio-stream.js",
-  "/assets/vendor/hls.light.min.js",
   "/",
   "/styles.css",
   "/site-v3.css",
