@@ -569,7 +569,18 @@
     setMood(mood, interpolateHostLine(selected || fallback, vars), hostState);
   }
 
-  function showJokerOverlay(kicker, message, image = null) {
+  // Each joker gets its own on-stage effect (split 50:50, phone call, audience keypads).
+  function jokerFxMarkup(kind) {
+    if (kind === "fifty") return '<div class="kqm-fx kqm-fx-fifty" aria-hidden="true"><b class="is-left">50</b><em>:</em><b class="is-right">50</b><i></i></div>';
+    if (kind === "phone") return '<div class="kqm-fx kqm-fx-call" aria-hidden="true"><div class="kqm-fx-call-rings"><i></i><i></i><i></i></div><span class="kqm-fx-call-state">Appel en cours…</span><span class="kqm-fx-call-timer">0:00</span><div class="kqm-fx-call-buttons"><i class="is-mute"></i><i class="is-hang"></i><i class="is-speaker"></i></div></div>';
+    if (kind === "audience") {
+      const keypads = Array.from({ length: 36 }, () => `<i style="--speed:${(0.5 + Math.random() * 0.9).toFixed(2)}s;--blink:${(-Math.random() * 1.2).toFixed(2)}s"></i>`).join("");
+      return `<div class="kqm-fx kqm-fx-vote" aria-hidden="true"><div class="kqm-fx-keypad">${keypads}</div><span class="kqm-fx-vote-label">Le public vote…</span></div>`;
+    }
+    return "";
+  }
+
+  function showJokerOverlay(kicker, message, image = null, fx = "") {
     const overlay = $("#kqmJokerSequence");
     if (!overlay) return;
     $("#kqmJokerSequenceKicker").textContent = kicker;
@@ -580,12 +591,41 @@
       visual.src = image?.src || "";
       visual.alt = image?.alt || "";
     }
+    const card = overlay.firstElementChild;
+    if (fx && card && game.dataset.joker !== fx) {
+      card.querySelector(".kqm-fx")?.remove();
+      $("#kqmJokerSequenceMessage")?.insertAdjacentHTML("beforebegin", jokerFxMarkup(fx));
+      game.dataset.joker = fx;
+      window.clearInterval(state.callTimer);
+      if (fx === "phone") {
+        const startedAt = Date.now();
+        state.callTimer = window.setInterval(() => {
+          const seconds = Math.floor((Date.now() - startedAt) / 1000);
+          const timer = overlay.querySelector(".kqm-fx-call-timer");
+          if (timer) timer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        }, 1000);
+      }
+    }
+    if (fx === "phone" && image) {
+      overlay.classList.add("is-connected");
+      const callState = overlay.querySelector(".kqm-fx-call-state");
+      if (callState) callState.textContent = "Connecté";
+    }
+    overlay.classList.remove("is-showing");
+    void overlay.offsetWidth;
+    overlay.classList.add("is-showing");
     overlay.hidden = false;
   }
 
   function hideJokerOverlay() {
     const overlay = $("#kqmJokerSequence");
-    if (overlay) overlay.hidden = true;
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.classList.remove("is-connected", "is-showing");
+      overlay.querySelector(".kqm-fx")?.remove();
+    }
+    window.clearInterval(state.callTimer);
+    delete game.dataset.joker;
     const visual = $("#kqmJokerSequenceImage");
     if (visual) {
       visual.hidden = true;
@@ -1164,7 +1204,7 @@
     const jokerToken = ++state.jokerToken;
     $("#kqmFifty").classList.add("is-used");
     $("#kqmFifty").disabled = true;
-    showJokerOverlay("50:50", "Ordinateur, nous allons retirer deux mauvaises réponses");
+    showJokerOverlay("50:50", "Ordinateur, nous allons retirer deux mauvaises réponses", null, "fifty");
     setHostDialogue("fiftyFifty", { mood: "neutral", hostState: "fifty" });
     later(() => {
       if (jokerToken !== state.jokerToken) return;
@@ -1226,7 +1266,8 @@
     state.lifelineResult = "audience";
     game.classList.add("is-audience-visible");
     chart.classList.toggle("is-pending", pending);
-    const bars = values.map((value, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}"><i style="height:${pending ? 5 : value}%"></i><b>${activeIndexes.includes(index) ? pending ? "…" : `${value}%` : "0%"}</b><span>${LETTERS[index]}</span></div>`).join("");
+    const top = pending ? -1 : activeIndexes.reduce((best, index) => (best < 0 || values[index] > values[best] ? index : best), -1);
+    const bars = values.map((value, index) => `<div class="${activeIndexes.includes(index) ? "" : "is-eliminated"}${index === top ? " is-top" : ""}"><i style="height:${pending ? 5 : value}%;--bar-delay:${index * 110}ms"></i><b>${activeIndexes.includes(index) ? pending ? "…" : `${value}%` : "0%"}</b><span>${LETTERS[index]}</span></div>`).join("");
     chart.innerHTML = `<div class="kqm-audience-bars">${bars}</div><button class="kqm-lifeline-dismiss" type="button">Revenir aux réponses</button>`;
     chart.hidden = false;
   }
@@ -1271,7 +1312,7 @@
     };
     if (cuePlayer.readyState >= 1) scheduleResults();
     else cuePlayer.addEventListener("loadedmetadata", scheduleResults, { once: true });
-    later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("VOTE DU PUBLIC", "Nous allons demander à la commu des bobots"); }, 1000);
+    later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("VOTE DU PUBLIC", "Nous allons demander à la commu des bobots", null, "audience"); }, 1000);
     later(() => {
       if (jokerToken !== state.jokerToken) return;
       hideJokerOverlay();
@@ -1336,9 +1377,9 @@
     $("#kqmPhone").disabled = true;
     setHostDialogue("phoneAFriend", { mood: "neutral", hostState: "phone" });
     playEffect("phone", { volume: .9 });
-    later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("COUP DE FIL À UN AMI", "Nous allons appeler un membre de la kommu"); }, 1000);
+    later(() => { if (jokerToken === state.jokerToken) showJokerOverlay("COUP DE FIL À UN AMI", "Nous allons appeler un membre de la kommu", null, "phone"); }, 1000);
     later(() => {
-      if (jokerToken === state.jokerToken) showJokerOverlay("CONNEXION EN COURS", `Connexion avec ${member.name}…`, { src: member.image, alt: member.name });
+      if (jokerToken === state.jokerToken) showJokerOverlay("CONNEXION EN COURS", `Connexion avec ${member.name}…`, { src: member.image, alt: member.name }, "phone");
     }, 6000);
     later(() => {
       if (jokerToken !== state.jokerToken) return;
@@ -1346,7 +1387,7 @@
       stopCue();
       hideJokerOverlay();
       const hint = $("#kqmFriendHint");
-      hint.innerHTML = `<img src="${member.image}" alt="" /><small>${member.name.toUpperCase()} AU TÉLÉPHONE</small><strong>« ${phoneAnswerLine(item, suggestion, phoneChoice.confidence)} »</strong><button class="kqm-lifeline-dismiss" type="button">Revenir aux réponses</button>`;
+      hint.innerHTML = `<img src="${member.image}" alt="" /><small>${member.name.toUpperCase()} AU TÉLÉPHONE</small><strong>« ${phoneAnswerLine(item, suggestion, phoneChoice.confidence)} »</strong><button class="kqm-lifeline-dismiss" type="button">Revenir aux réponses</button><i class="kqm-call-countdown" aria-hidden="true"></i>`;
       hint.hidden = false;
       state.lifelineResult = "phone";
       state.jokerBusy = false;
@@ -1804,7 +1845,26 @@
   window.addEventListener("immigre:authchange", (event) => { applyAccess(event.detail?.user || null); void loadRewardStatus(); });
   window.addEventListener("focus", refreshRewardStatusForCurrentDay);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshRewardStatusForCurrentDay(); });
+  // Presenter poses change on every line: decode them once, in idle time, so a swap never freezes the stage.
+  function warmPresenterPoses() {
+    const sources = [...new Set(Object.values(HOST.assets || {}).flat().filter(Boolean))];
+    const queue = [...sources];
+    const next = () => {
+      const source = queue.shift();
+      if (!source) return;
+      const image = new Image();
+      image.decoding = "async";
+      image.src = source;
+      const done = () => schedule();
+      if (typeof image.decode === "function") image.decode().then(done, done);
+      else image.onload = image.onerror = done;
+    };
+    const schedule = () => (window.requestIdleCallback ? window.requestIdleCallback(next, { timeout: 1500 }) : window.setTimeout(next, 120));
+    schedule();
+  }
+
   setSoundEnabled(true);
+  warmPresenterPoses();
   $("#kqmRewardCounter").textContent = "…";
   void loadRewardStatus();
   state.selectedThemes = readSelectedThemes();

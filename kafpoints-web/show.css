@@ -203,7 +203,133 @@
 @keyframes kqw-show-blink { 0% { filter: brightness(1.25); } 50% { filter: brightness(.55); } 100% { filter: brightness(1.25); } }
 @keyframes kqw-show-suspense { 0%, 100% { filter: drop-shadow(0 0 1.5px #ffe2a0) drop-shadow(0 0 14px rgba(255, 150, 30, .45)); } 50% { filter: drop-shadow(0 0 1.5px #ffe2a0) drop-shadow(0 0 30px rgba(255, 170, 40, .95)); } }
 @keyframes kqw-show-stamp { 0% { opacity: 0; transform: scale(1.8); } 100% { opacity: 1; transform: scale(1); } }
-@keyframes kqw-joker-shine { 0%, 70% { left: -60%; } 100% { left: 140%; } }
-@keyframes kqw-question-sweep { from { left: -40%; } to { left: 120%; } }
+@keyframes kqw-joker-shine { 0%, 70% { transform: translateX(0) skewX(-20deg); } 100% { transform: translateX(500%) skewX(-20deg); } }
+@keyframes kqw-question-sweep { from { transform: translateX(0) skewX(-20deg); } to { transform: translateX(540%) skewX(-20deg); } }
 @keyframes kqw-capsule-left { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
 @keyframes kqw-capsule-right { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Fluidité ----------
+   Ce qui faisait ramer : flous d'arrière-plan plein écran, projecteurs floutés, animations qui touchaient
+   la mise en page (left, height) ou redessinaient une ombre (box-shadow, filter) à chaque image.
+   Tout ce qui bouge en boucle n'anime plus que transform et opacity, sur sa propre couche. */
+.kqm-game *, .kqm-game *::before, .kqm-game *::after,
+.kqm-sound-prompt, .kqm-reward-limit-notice, .kqm-exit-confirmation { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#kqmGame .kqm-beam { filter: none; background: linear-gradient(180deg, rgba(var(--show-hue), .45), rgba(var(--show-hue), .08) 55%, transparent 80%); will-change: transform; }
+#kqmGame .kqm-studio-rings::before { filter: none; will-change: transform; }
+#kqmGame .kqm-menu-emblem::before, #kqmGame .kqm-menu-emblem img, #kqmGame .kqm-presenter > img { will-change: transform; }
+#kqmGame .kqm-studio-backdrop { transition: filter .6s ease; }
+#kqmGame .kqm-answer { transition: transform 160ms ease; }
+
+/* Bouton Jouer : la lueur pulse en opacité, sans redessiner d'ombre. */
+#kqmGame .kqm-play-button { position: relative; isolation: isolate; animation: none; }
+#kqmGame .kqm-play-button::after { position: absolute; z-index: -1; inset: -4px; content: ""; border-radius: inherit; box-shadow: 0 0 34px rgba(255, 190, 70, .85); opacity: 0; animation: kqw-glow 2.2s ease-in-out infinite; pointer-events: none; }
+
+/* Suspense : un reflet doré passe sur la réponse choisie au lieu d'animer ses filtres. */
+#kqmGame.is-suspense .kqm-answer.is-selected { animation: none; }
+#kqmGame.is-suspense .kqm-answer.is-selected::after { position: absolute; inset: 0; content: ""; background: linear-gradient(90deg, transparent, rgba(255, 240, 200, .5), transparent); opacity: 0; animation: kqw-glow 1.1s ease-in-out infinite; pointer-events: none; }
+
+/* Public qui vote : les barres montent en échelle, pas en hauteur. */
+#kqmGame .kqm-audience.is-pending i { height: 30% !important; transform-origin: bottom; animation: kqw-bar-pending .45s ease-in-out infinite alternate; }
+#kqmGame .kqm-audience.is-pending .kqm-audience-bars > div:nth-child(2) i { animation-delay: .12s; }
+#kqmGame .kqm-audience.is-pending .kqm-audience-bars > div:nth-child(3) i { animation-delay: .24s; }
+#kqmGame .kqm-audience.is-pending .kqm-audience-bars > div:nth-child(4) i { animation-delay: .36s; }
+
+@keyframes kqw-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes kqw-bar-pending { from { transform: scaleY(.35); } to { transform: scaleY(1.4); } }
+@media (prefers-reduced-motion: reduce) {
+  #kqmGame .kqm-play-button::after, #kqmGame.is-suspense .kqm-answer.is-selected::after, #kqmGame .kqm-audience.is-pending i { animation: none !important; }
+}
+
+/* ---------- Jokers : un vrai effet de plateau pour chacun ----------
+   Ces animations sont le spectacle du jeu : elles restent jouées même quand le système demande
+   moins d'animations (standalone.css les réduirait sinon à 1 ms), mais sans clignotement agressif. */
+#kqmGame .kqm-joker-sequence.is-showing > div { animation: kqw-joker-card-in .55s cubic-bezier(.2, 1.3, .4, 1) both !important; }
+#kqmGame .kqm-joker-sequence::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 160vmax;
+  height: 160vmax;
+  content: "";
+  background: repeating-conic-gradient(from 0deg, rgba(var(--show-hue), .16) 0 7deg, transparent 7deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 55%);
+  mask: radial-gradient(circle, #000 0, transparent 55%);
+  transform: translate(-50%, -50%);
+  animation: kqw-joker-rays 30s linear infinite !important;
+  will-change: transform;
+  pointer-events: none;
+}
+#kqmGame .kqm-joker-sequence > div { position: relative; z-index: 1; }
+#kqmGame .kqm-fx { position: relative; display: grid; justify-items: center; margin: 14px auto 6px; }
+
+/* 50:50 : l'emblème se coupe en deux, un éclair balaie l'écran. */
+#kqmGame .kqm-fx-fifty { display: flex; align-items: center; justify-content: center; gap: 4px; width: min(80vw, 420px); height: 120px; }
+#kqmGame .kqm-fx-fifty b { display: grid; place-items: center; width: 118px; height: 92px; border: 3px solid #e3ecff; border-radius: 50%; background: radial-gradient(ellipse at 50% 30%, #3b74ee, #0c2675 62%, #04103f); color: #fff; font-size: 2.6rem; font-weight: 900; box-shadow: 0 0 30px rgba(80, 140, 255, .7), inset 0 3px 0 rgba(255, 255, 255, .3); }
+#kqmGame .kqm-fx-fifty em { color: #ffd46a; font-size: 2.4rem; font-style: normal; font-weight: 900; }
+#kqmGame .kqm-fx-fifty .is-left { animation: kqw-fifty-left 1.6s cubic-bezier(.6, 0, .3, 1) .5s both !important; }
+#kqmGame .kqm-fx-fifty .is-right { animation: kqw-fifty-right 1.6s cubic-bezier(.6, 0, .3, 1) .5s both !important; }
+#kqmGame .kqm-fx-fifty > i { position: absolute; top: 50%; right: -30%; left: -30%; height: 4px; background: linear-gradient(90deg, transparent, #fff, #ffd46a, #fff, transparent); box-shadow: 0 0 22px #fff; opacity: 0; transform: translateY(-50%) scaleX(0); animation: kqw-fifty-slash .7s ease-out 1.1s both !important; }
+/* Les deux mauvaises réponses s'éteignent dans un flash, puis restent en fantôme. */
+#kqmGame .kqm-answer.is-removed { visibility: visible; pointer-events: none; animation: kqw-answer-out .8s ease-out both !important; }
+#kqmGame .kqm-answer.is-removed::after { position: absolute; inset: 0; content: ""; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent); transform: translateX(-100%); animation: kqw-answer-slice .6s ease-out both !important; pointer-events: none; }
+
+/* Appel à un ami : écran d'appel avec ondes, minuteur et boutons. */
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div { display: flex; flex-direction: column; align-items: center; }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > small { order: 0; }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > img { order: 1; width: 132px; height: 132px; max-height: none; border: 3px solid #e3ecff; border-radius: 50%; background: #0b1d5c; object-fit: cover; box-shadow: 0 0 0 6px rgba(80, 140, 255, .25), 0 0 40px rgba(80, 140, 255, .6); animation: kqw-joker-card-in .5s cubic-bezier(.2, 1.3, .4, 1) both !important; }
+#kqmGame[data-joker="phone"] .kqm-fx-call { order: 2; gap: 6px; }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > h2 { order: 3; font-size: clamp(1.3rem, 5vw, 2.4rem); }
+#kqmGame .kqm-fx-call-rings { position: relative; width: 0; height: 0; }
+#kqmGame .kqm-fx-call-rings i { position: absolute; top: -24px; left: -86px; width: 172px; height: 172px; border: 2px solid rgba(125, 190, 255, .7); border-radius: 50%; opacity: 0; animation: kqw-call-wave 2.1s ease-out infinite !important; }
+#kqmGame .kqm-joker-sequence.is-connected .kqm-fx-call-rings i { top: -168px; border-color: rgba(125, 255, 176, .6); }
+#kqmGame .kqm-fx-call-rings i:nth-child(2) { animation-delay: .7s !important; }
+#kqmGame .kqm-fx-call-rings i:nth-child(3) { animation-delay: 1.4s !important; }
+#kqmGame .kqm-fx-call-state { color: #8fd0ff; font-size: .72rem; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; animation: kqw-call-blink 1.2s ease-in-out infinite !important; }
+#kqmGame .kqm-joker-sequence.is-connected .kqm-fx-call-state { color: #7dffb0; animation: none !important; }
+#kqmGame .kqm-fx-call-timer { color: #fff; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+#kqmGame .kqm-fx-call-buttons { display: flex; gap: 22px; margin-top: 8px; }
+#kqmGame .kqm-fx-call-buttons i { width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .14) center / 22px no-repeat; }
+#kqmGame .kqm-fx-call-buttons .is-hang { background-color: #e5384f; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1c-.2-.2-.3-.4-.3-.7s.1-.5.3-.7C3.3 8.9 7.4 7 12 7s8.7 1.9 11.7 4.7c.2.2.3.4.3.7s-.1.5-.3.7l-2.5 2.5c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8-.4-.2-.6-.5-.6-.9V9.7C15.1 9.3 13.6 9 12 9z'/%3E%3C/svg%3E"); }
+#kqmGame .kqm-fx-call-buttons .is-mute { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z'/%3E%3C/svg%3E"); }
+#kqmGame .kqm-fx-call-buttons .is-speaker { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/%3E%3C/svg%3E"); }
+/* La réponse de l'ami : bulle qui apparaît et compte à rebours de 30 secondes. */
+#kqmGame .kqm-friend-hint { overflow: hidden; }
+#kqmGame .kqm-friend-hint:not([hidden]) { animation: kqw-hint-in .45s cubic-bezier(.2, 1.2, .4, 1) both !important; }
+#kqmGame .kqm-friend-hint small::before { content: "● "; animation: kqw-call-blink 1s ease-in-out infinite !important; }
+#kqmGame .kqm-call-countdown { position: absolute; right: 0; bottom: 0; left: 0; height: 4px; background: linear-gradient(90deg, #7dffb0, #ffd46a, #ff4d5e); transform-origin: left; animation: kqw-call-countdown 30s linear both !important; }
+
+/* Vote du public : les boîtiers clignotent, puis l'histogramme monte barre après barre. */
+#kqmGame .kqm-fx-vote { gap: 10px; }
+#kqmGame .kqm-fx-keypad { display: grid; grid-template-columns: repeat(12, 14px); gap: 7px; padding: 12px; border: 1px solid rgba(214, 228, 255, .3); border-radius: 12px; background: rgba(2, 8, 30, .7); }
+#kqmGame .kqm-fx-keypad i { width: 14px; height: 14px; border-radius: 4px; background: #13306f; animation: kqw-keypad var(--speed, .8s) steps(1) var(--blink, 0s) infinite !important; }
+#kqmGame .kqm-fx-vote-label { color: #8fd0ff; font-size: .72rem; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+#kqmGame .kqm-audience:not(.is-pending) i { transform-origin: bottom; animation: kqw-bar-rise .9s cubic-bezier(.2, 1.2, .4, 1) var(--bar-delay, 0ms) both !important; }
+#kqmGame .kqm-audience .is-top i { background: linear-gradient(0deg, #c06d06, #ffb946 70%, #fff1c4); box-shadow: 0 0 20px rgba(255, 180, 60, .8); }
+#kqmGame .kqm-audience .is-top b { color: #ffd46a; }
+
+/* Bouton de joker : petit choc quand on l'utilise. */
+#kqmGame .kqm-lifelines button.is-used { animation: kqw-joker-press .45s cubic-bezier(.2, 1.4, .4, 1) both !important; }
+
+@media (max-width: 760px) {
+  #kqmGame .kqm-fx-fifty b { width: 92px; height: 72px; font-size: 2rem; }
+  #kqmGame .kqm-fx-keypad { grid-template-columns: repeat(9, 12px); gap: 6px; }
+  #kqmGame .kqm-fx-keypad i { width: 12px; height: 12px; }
+  #kqmGame .kqm-fx-keypad i:nth-child(n + 28) { display: none; }
+}
+
+@keyframes kqw-joker-rays { from { transform: translate(-50%, -50%) rotate(0); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes kqw-joker-card-in { 0% { opacity: 0; transform: scale(.7) translateY(20px); } 100% { opacity: 1; transform: none; } }
+@keyframes kqw-fifty-left { 0%, 30% { transform: translateX(0) rotate(0); } 100% { opacity: .9; transform: translateX(-38px) rotate(-8deg); } }
+@keyframes kqw-fifty-right { 0%, 30% { transform: translateX(0) rotate(0); } 100% { opacity: .9; transform: translateX(38px) rotate(8deg); } }
+@keyframes kqw-fifty-slash { 0% { opacity: 0; transform: translateY(-50%) scaleX(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-50%) scaleX(1); } }
+@keyframes kqw-answer-out { 0% { opacity: 1; } 25% { opacity: 1; filter: brightness(2); } 100% { opacity: .14; filter: grayscale(1); } }
+@keyframes kqw-answer-slice { to { transform: translateX(100%); } }
+@keyframes kqw-call-wave { 0% { opacity: .8; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes kqw-call-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes kqw-call-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes kqw-hint-in { 0% { opacity: 0; transform: translateY(14px) scale(.96); } 100% { opacity: 1; transform: none; } }
+@keyframes kqw-keypad { 0% { background: #13306f; } 50% { background: #ffd46a; } }
+@keyframes kqw-bar-rise { 0% { transform: scaleY(0); } 100% { transform: scaleY(1); } }
+@keyframes kqw-joker-press { 0% { transform: scale(1); } 40% { transform: scale(.86); } 100% { transform: scale(1); } }
+
+#kqmGame .kqm-joker-sequence { overflow: hidden; }
