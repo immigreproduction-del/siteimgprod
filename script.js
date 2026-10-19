@@ -1213,7 +1213,8 @@ function setPage(pageName) {
   const nextPage = knownPage ? pageName : "404";
   const navigationPage = nextPage === "clips" ? "music" : nextPage;
 
-  document.documentElement.classList.toggle("public-site-redesign", nextPage !== "social");
+  // Social stays inside the site (header, tabs, player): same page frame everywhere.
+  document.documentElement.classList.add("public-site-redesign");
 
   pages.forEach((page) => {
     page.classList.toggle("active", page.dataset.view === nextPage);
