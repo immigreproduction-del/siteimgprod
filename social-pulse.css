@@ -222,7 +222,9 @@ html.app-reduced-motion .kapsule-keur.is-beating { animation: none; }
 
 /* Comme Instagram : la photo prend tout l'écran (éditeur et visionneur), les infos et boutons passent par-dessus. */
 .kapsule-studio-stage { position: absolute; inset: 0; margin: 0; border-radius: 0; }
-.kapsule-studio-media > :is(img, video) { object-fit: cover; }
+.kapsule-studio-media { touch-action: none; }
+.kapsule-studio-media > video { object-fit: contain; }
+.kapsule-studio-media > img.kapsule-studio-photo { position: absolute; top: 50%; left: 50%; width: auto; height: auto; max-width: none; object-fit: fill; transform-origin: center; will-change: transform; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .kapsule-studio.has-media .kapsule-studio-stage::before, .kapsule-studio.has-media .kapsule-studio-stage::after { content: ""; position: absolute; right: 0; left: 0; z-index: 1; height: 150px; pointer-events: none; }
 .kapsule-studio.has-media .kapsule-studio-stage::before { top: 0; background: linear-gradient(rgba(0, 0, 0, .4), transparent); }
 .kapsule-studio.has-media .kapsule-studio-stage::after { bottom: 0; background: linear-gradient(transparent, rgba(0, 0, 0, .45)); }
@@ -230,7 +232,8 @@ html.app-reduced-motion .kapsule-keur.is-beating { animation: none; }
 .kapsule-viewer { display: block; }
 .kapsule-viewer::before { content: ""; position: absolute; top: 0; right: 0; left: 0; z-index: 2; height: 140px; background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; }
 .kapsule-stage { position: absolute; inset: 0; }
-.kapsule-stage > :is(img, video) { object-fit: cover; }
+.kapsule-stage > :is(img, video) { object-fit: contain; }
+.kapsule-stage > img.is-screen { object-fit: cover; }
 .kapsule-bars { position: absolute; top: 0; right: 0; left: 0; z-index: 3; }
 .kapsule-head { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 6px); right: 0; left: 0; }
 .kapsule-caption-text { position: absolute; right: 0; bottom: calc(78px + env(safe-area-inset-bottom)); left: 0; padding: 12px 18px; }

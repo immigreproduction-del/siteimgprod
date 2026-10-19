@@ -228,7 +228,7 @@
       <p class="kapsule-status" data-kapsule-status role="status"></p>`;
     document.body.append(node);
     document.body.classList.add("kapsule-studio-open");
-    composer = { node, file: null, kind: "", recording: null, previewUrl: "", text: { x: .5, y: .42, color: TEXT_COLORS[0], pill: true }, strokes: [], ink: { color: TEXT_COLORS[0], size: BRUSH_SIZES[1] } };
+    composer = { node, file: null, kind: "", recording: null, previewUrl: "", text: { x: .5, y: .42, color: TEXT_COLORS[0], pill: true }, strokes: [], ink: { color: TEXT_COLORS[0], size: BRUSH_SIZES[1] }, frame: null, moved: false };
     const $in = (selector) => node.querySelector(selector);
     const preview = $in("[data-kapsule-preview]");
     const status = $in("[data-kapsule-status]");
@@ -257,7 +257,7 @@
       composer.kind = kind;
       composer.previewUrl = URL.createObjectURL(file);
       preview.innerHTML = kind === "image"
-        ? `<img src="${composer.previewUrl}" alt="" />`
+        ? `<img class="kapsule-studio-photo" src="${composer.previewUrl}" alt="" />`
         : kind === "video"
           ? `<video src="${composer.previewUrl}" muted playsinline autoplay loop></video>`
           : `<div class="kapsule-studio-voice">${window.ImmigreVoice?.render?.(composer.previewUrl, "", true) || "<span>Vocal prêt.</span>"}</div>`;
@@ -266,12 +266,83 @@
       $in("[data-kapsule-tools]").hidden = kind === "voice";
       $in("[data-kapsule-pen]").hidden = kind !== "image";
       composer.strokes = [];
+      composer.frame = null;
+      preview.style.background = "";
+      if (kind === "image") void framePhoto();
       closeDrawing();
       pad.redraw();
       $in("[data-kapsule-bottom]").hidden = false;
       status.textContent = "";
       paintText();
     };
+    // Comme Instagram : la photo entière, centrée, sur un fond fait de ses couleurs. Deux doigts pour
+    // l'agrandir (jusqu'à remplir l'écran), un doigt pour la déplacer.
+    const paintFrame = () => {
+      const photo = preview.querySelector(".kapsule-studio-photo");
+      const frame = composer.frame;
+      if (!photo || !frame) return;
+      const box = preview.getBoundingClientRect();
+      const fit = Math.min(box.width / frame.width, box.height / frame.height);
+      photo.style.width = `${frame.width * fit}px`;
+      photo.style.height = `${frame.height * fit}px`;
+      photo.style.transform = `translate(-50%, -50%) translate(${frame.x * box.width}px, ${frame.y * box.height}px) scale(${frame.scale})`;
+    };
+    const framePhoto = async () => {
+      const file = composer.file;
+      try {
+        const bitmap = await createImageBitmap(file);
+        if (composer?.file !== file) return bitmap.close?.();
+        const colors = photoColors(bitmap);
+        composer.frame = { width: bitmap.width, height: bitmap.height, scale: 1, x: 0, y: 0, colors };
+        bitmap.close?.();
+        preview.style.background = `linear-gradient(${colors[0]}, ${colors[1]})`;
+        paintFrame();
+      } catch {}
+    };
+    const pointers = new Map();
+    let gesture = null;
+    const startGesture = () => {
+      const points = [...pointers.values()];
+      const frame = composer.frame;
+      const centre = points.length > 1 ? [(points[0][0] + points[1][0]) / 2, (points[0][1] + points[1][1]) / 2] : points[0];
+      gesture = {
+        centre,
+        spread: points.length > 1 ? Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]) : 0,
+        scale: frame.scale, x: frame.x, y: frame.y,
+        box: preview.getBoundingClientRect(),
+      };
+    };
+    preview.addEventListener("pointerdown", (event) => {
+      if (!composer.frame || node.classList.contains("is-writing") || node.classList.contains("is-drawing")) return;
+      pointers.set(event.pointerId, [event.clientX, event.clientY]);
+      preview.setPointerCapture?.(event.pointerId);
+      if (pointers.size === 1) composer.moved = false;
+      startGesture();
+    });
+    preview.addEventListener("pointermove", (event) => {
+      if (!pointers.has(event.pointerId) || !gesture) return;
+      pointers.set(event.pointerId, [event.clientX, event.clientY]);
+      const points = [...pointers.values()];
+      const frame = composer.frame;
+      const centre = points.length > 1 ? [(points[0][0] + points[1][0]) / 2, (points[0][1] + points[1][1]) / 2] : points[0];
+      const dx = centre[0] - gesture.centre[0];
+      const dy = centre[1] - gesture.centre[1];
+      if (!composer.moved && Math.hypot(dx, dy) < 6 && points.length < 2) return;
+      composer.moved = true;
+      if (points.length > 1 && gesture.spread) {
+        const spread = Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]);
+        frame.scale = Math.min(6, Math.max(.5, gesture.scale * spread / gesture.spread));
+      }
+      frame.x = Math.min(1, Math.max(-1, gesture.x + dx / gesture.box.width));
+      frame.y = Math.min(1, Math.max(-1, gesture.y + dy / gesture.box.height));
+      paintFrame();
+    });
+    const endPointer = (event) => {
+      if (!pointers.delete(event.pointerId)) return;
+      if (pointers.size) startGesture(); else gesture = null;
+    };
+    preview.addEventListener("pointerup", endPointer);
+    preview.addEventListener("pointercancel", endPointer);
     const openEditor = () => {
       editor.hidden = false;
       node.classList.add("is-writing");
@@ -349,7 +420,10 @@
         return paintText();
       }
       // Toucher la photo ouvre l'écriture, comme sur Instagram.
-      if (target.closest("[data-kapsule-preview]") && composer.kind && composer.kind !== "voice" && editor.hidden && !node.classList.contains("is-drawing")) return openEditor();
+      if (target.closest("[data-kapsule-preview]") && composer.kind && composer.kind !== "voice" && editor.hidden && !node.classList.contains("is-drawing")) {
+        if (composer.moved) { composer.moved = false; return; }
+        return openEditor();
+      }
       if (target.closest("[data-kapsule-record]")) {
         const Recording = window.ImmigreVoice?.Recording;
         if (!Recording) return;
@@ -382,7 +456,7 @@
           // Photo : réduite à la taille d'un écran avant l'envoi (une photo d'appareil fait souvent plusieurs Mo).
           // Avec du texte, il est incrusté dans l'image, pas besoin de légende en plus.
           const photo = composer.kind === "image" && composer.file.type !== "image/gif";
-          const prepared = photo ? await burnText(composer.file, words, composer.text, $in("[data-kapsule-stage]"), composer.strokes) : null;
+          const prepared = photo ? await burnText(composer.file, words, composer.text, $in("[data-kapsule-stage]"), composer.strokes, composer.frame) : null;
           const burned = prepared && words ? prepared : null;
           const file = prepared || composer.file;
           const asset = await kit().upload(file, composer.kind === "voice" ? { voice: true } : { allowAudio: false });
@@ -521,10 +595,25 @@
     };
   }
 
-  // Incruste le texte dans la photo, à la même place et à la même taille que dans l'éditeur.
-  // Comme une story Instagram : la photo remplit tout l'écran de l'éditeur, et la Kapsule publiée est
-  // exactement cet écran (photo recadrée pareil, texte et dessins à la même place).
-  async function burnText(file, words, text, stage, strokes = []) {
+  // Deux couleurs de la photo (haut et bas) pour le fond, comme Instagram.
+  function photoColors(bitmap) {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 2;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.drawImage(bitmap, 0, 0, 1, 2);
+      const data = context.getImageData(0, 0, 1, 2).data;
+      const shade = (index) => `rgb(${data.slice(index, index + 3).map((value) => Math.round(value * .7)).join(", ")})`;
+      return [shade(0), shade(4)];
+    } catch {
+      return ["#16161c", "#0b0b10"];
+    }
+  }
+
+  // La Kapsule publiée est exactement l'écran de l'éditeur : le fond de couleurs, la photo à la place
+  // et à la taille choisies, le texte et les dessins au même endroit.
+  async function burnText(file, words, text, stage, strokes = [], frame = null) {
     try {
       const bitmap = await createImageBitmap(file);
       const box = stage.getBoundingClientRect();
@@ -535,8 +624,16 @@
       canvas.width = width;
       canvas.height = height;
       const context = canvas.getContext("2d");
-      const cover = Math.max(width / bitmap.width, height / bitmap.height);
-      context.drawImage(bitmap, (width - bitmap.width * cover) / 2, (height - bitmap.height * cover) / 2, bitmap.width * cover, bitmap.height * cover);
+      const view = frame || { scale: 1, x: 0, y: 0, colors: photoColors(bitmap) };
+      const background = context.createLinearGradient(0, 0, 0, height);
+      background.addColorStop(0, view.colors[0]);
+      background.addColorStop(1, view.colors[1]);
+      context.fillStyle = background;
+      context.fillRect(0, 0, width, height);
+      const size = Math.min(width / bitmap.width, height / bitmap.height) * view.scale;
+      const centreX = width / 2 + view.x * width;
+      const centreY = height / 2 + view.y * height;
+      context.drawImage(bitmap, centreX - bitmap.width * size / 2, centreY - bitmap.height * size / 2, bitmap.width * size, bitmap.height * size);
       bitmap.close?.();
       strokes.forEach((stroke) => traceStroke(context, stroke, (x, y) => [x * width, y * height], k));
       if (words) {
@@ -552,7 +649,7 @@
           else lines.push(word);
         }
         const lineHeight = fontSize * 1.25;
-        const centreX = text.x * width;
+        const textX = text.x * width;
         const top = text.y * height - (lines.length * lineHeight) / 2;
         lines.forEach((line, index) => {
           const y = top + lineHeight * index + lineHeight / 2;
@@ -560,14 +657,14 @@
             const lineWidth = context.measureText(line).width + fontSize * .8;
             context.fillStyle = text.color === "#ffffff" ? "rgba(0, 0, 0, .55)" : text.color === "#111111" ? "rgba(255, 255, 255, .85)" : "rgba(0, 0, 0, .5)";
             context.beginPath();
-            context.roundRect?.(centreX - lineWidth / 2, y - lineHeight / 2, lineWidth, lineHeight, fontSize * .3);
+            context.roundRect?.(textX - lineWidth / 2, y - lineHeight / 2, lineWidth, lineHeight, fontSize * .3);
             context.fill();
           } else {
             context.shadowColor = "rgba(0, 0, 0, .55)";
             context.shadowBlur = fontSize * .25;
           }
           context.fillStyle = text.color;
-          context.fillText(line, centreX, y);
+          context.fillText(line, textX, y);
           context.shadowBlur = 0;
         });
       }
@@ -764,6 +861,15 @@
     viewer.startedAt = performance.now();
     const node = viewer.node.querySelector("[data-kapsule-media]");
     viewer.media = node;
+    // Une Kapsule composée a déjà la forme d'un écran : elle le remplit. Les autres images restent entières.
+    if (node?.tagName === "IMG") {
+      const fill = () => {
+        const box = node.parentElement.getBoundingClientRect();
+        const ratio = (node.naturalWidth / node.naturalHeight) / (box.width / box.height);
+        node.classList.toggle("is-screen", ratio > .85 && ratio < 1.18);
+      };
+      if (node.complete && node.naturalWidth) fill(); else node.addEventListener("load", fill, { once: true });
+    }
     viewer.bar = viewer.node.querySelectorAll(".kapsule-bars b")[viewer.itemIndex];
     preloadAhead();
     if (node && node.tagName !== "IMG") {
