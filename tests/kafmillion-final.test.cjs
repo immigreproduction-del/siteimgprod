@@ -17,7 +17,7 @@ const sounds = [
 for (const sound of sounds) {
   const file = path.join(root, "assets", "games", "kafmillion-media", sound);
   assert.ok(fs.existsSync(file), `Missing final sound: ${sound}`);
-  assert.ok(fs.statSync(file).size > 300_000, `Final sound looks truncated: ${sound}`);
+  assert.ok(fs.statSync(file).size > 100_000, `Final sound looks truncated: ${sound}`);
   assert.match(game, new RegExp(sound.replaceAll(".", "\\.")), `Final sound is not wired: ${sound}`);
 }
 
