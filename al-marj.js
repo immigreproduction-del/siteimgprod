@@ -1,4 +1,5 @@
-/* Al Marj Target : 45 secondes, 3 vagues, des cibles qui surgissent dans Al Marj.
+/* Al Marj Target : des cibles qui surgissent dans Al Marj.
+   Classique : 45 secondes, 3 vagues. Infini : 3 vies, des vagues sans fin, un nouveau monde toutes les 5 vagues.
    Touche les têtes, enchaîne pour le combo, attrape les bonus, laisse les barils tranquilles.
    Le score est recalculé par le serveur (al-marj-core.js) avant de donner les KP. */
 (() => {
@@ -8,8 +9,25 @@
   const ASSET = "/assets/minigame/";
   const IMAGES = { face: `${ASSET}target-face.png`, moving: `${ASSET}target-face.png`, dunk: `${ASSET}bonus-dunk.png`, sniper: `${ASSET}bonus-sniper.png` };
   const BARREL = `<svg viewBox="0 0 64 80" aria-hidden="true"><defs><linearGradient id="amtBarrel" x1="0" x2="1"><stop offset="0" stop-color="#7a130d"/><stop offset=".45" stop-color="#e2321f"/><stop offset="1" stop-color="#6d0f0a"/></linearGradient></defs><rect x="6" y="4" width="52" height="72" rx="9" fill="url(#amtBarrel)"/><rect x="4" y="16" width="56" height="5" rx="2" fill="#3b0805"/><rect x="4" y="59" width="56" height="5" rx="2" fill="#3b0805"/><path d="M32 29l9 16H23z" fill="#ffd32e" stroke="#3b0805" stroke-width="2" stroke-linejoin="round"/><rect x="31" y="34" width="2" height="6" fill="#3b0805"/><rect x="31" y="41.5" width="2" height="2" fill="#3b0805"/></svg>`;
+  const HEART = `<svg viewBox="0 0 64 58" aria-hidden="true"><defs><radialGradient id="amtHeart" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3c4"/><stop offset=".5" stop-color="#ff2f6d"/><stop offset="1" stop-color="#9c0b33"/></radialGradient></defs><path d="M32 55S4 38 4 19A14 14 0 0 1 32 11a14 14 0 0 1 28 8c0 19-28 36-28 36z" fill="url(#amtHeart)" stroke="#5a0620" stroke-width="2.5"/><path d="M13 18a8 8 0 0 1 9-7" stroke="#fff" stroke-opacity=".75" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>`;
   const WAVE_TITLES = ["", "VAGUE 2 · ÇA ACCÉLÈRE", "VAGUE 3 · DERNIER ASSAUT"];
   const COUNT_MS = 3000;
+  const INF = Core.INFINITE;
+  // Les mondes du mode infini : une carte de Battlefield V par monde, chacune avec sa météo.
+  const WORLDS = [
+    { name: "Al Marj", place: "Libye · plein soleil", theme: "sand" },
+    { name: "Hamada", place: "Afrique du Nord · tempête de sable", theme: "dusk", map: "worlds/hamada.webp" },
+    { name: "Narvik", place: "Norvège · blizzard", theme: "snow", map: "worlds/narvik.webp" },
+    { name: "Rotterdam", place: "Pays-Bas · orage", theme: "rain", map: "worlds/rotterdam.webp" },
+    { name: "Iwo Jima", place: "Pacifique · cendres", theme: "ash", map: "worlds/iwo-jima.webp" },
+    { name: "Mercury", place: "Crète · de nuit", theme: "night", map: "worlds/mercury.webp" },
+  ];
+  const LAPS = ["", " II", " III", " IV", " V"];
+  function worldFor(index) {
+    const base = WORLDS[index % WORLDS.length];
+    const lap = Math.floor(index / WORLDS.length);
+    return { ...base, index, title: `${base.name}${LAPS[Math.min(lap, LAPS.length - 1)]}`, image: base.map ? `${ASSET}${base.map}` : `${ASSET}al-marj.jpg` };
+  }
 
   let root = null;
   let game = null;
@@ -18,8 +36,11 @@
   let options = {};
   let profile = { me: null, leaderboard: [] };
   const MUTE_KEY = "immigre-almarj-muted";
+  const MODE_KEY = "immigre-almarj-mode";
   let muted = false;
+  let mode = "classic";
   try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch {}
+  try { if (localStorage.getItem(MODE_KEY) === "infinite") mode = "infinite"; } catch {}
 
   const $ = (selector) => root?.querySelector(selector);
   const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -103,6 +124,212 @@
     beep.stop(now + .1);
   }
 
+  // ---------- Musique : générée en direct, elle suit la vague, le monde et les vies ----------
+  const Music = (() => {
+    const THEMES = [
+      { root: 45, scale: [0, 1, 4, 5, 7, 8, 10], prog: [0, 0, 1, -2], lead: "square", drone: .05 },
+      { root: 43, scale: [0, 1, 4, 5, 7, 8, 10], prog: [0, 1, 0, -4], lead: "sawtooth", drone: .06 },
+      { root: 40, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, -4, -2, -5], lead: "triangle", bell: true },
+      { root: 42, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, -4, -7, -1], lead: "sawtooth" },
+      { root: 38, scale: [0, 3, 5, 7, 10], prog: [0, 0, -2, -5], lead: "square", toms: true },
+      { root: 41, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, -2, -4, -2], lead: "triangle", drone: .04, bell: true },
+    ];
+    const VOLUME = .3;
+    let context = null;
+    let bus = null;
+    let tone = null;
+    let echo = null;
+    let white = null;
+    let timer = 0;
+    let step = 0;
+    let nextAt = 0;
+    let bpm = 104;
+    let theme = THEMES[0];
+    let motif = [];
+    let level = 0;
+    let critical = false;
+    let playing = false;
+    const freq = (note) => 440 * 2 ** ((note - 69) / 12);
+
+    function setup() {
+      context = sound().context;
+      if (!context) return false;
+      if (bus) return true;
+      bus = context.createGain();
+      bus.gain.value = 0;
+      tone = context.createBiquadFilter();
+      tone.type = "lowpass";
+      tone.frequency.value = 14000;
+      bus.connect(tone).connect(context.destination);
+      echo = context.createDelay(1);
+      echo.delayTime.value = .27;
+      const feedback = context.createGain();
+      feedback.gain.value = .3;
+      const wet = context.createGain();
+      wet.gain.value = .45;
+      echo.connect(feedback).connect(echo);
+      echo.connect(wet).connect(bus);
+      white = context.createBuffer(1, context.sampleRate, context.sampleRate);
+      const data = white.getChannelData(0);
+      for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
+      return true;
+    }
+    function envelope(param, at, peak, decay) {
+      param.setValueAtTime(.0001, at);
+      param.exponentialRampToValueAtTime(peak, at + .006);
+      param.exponentialRampToValueAtTime(.0001, at + decay);
+    }
+    function voice(type, frequency, at, decay, peak, destination = bus) {
+      const oscillator = context.createOscillator();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, at);
+      const gain = context.createGain();
+      envelope(gain.gain, at, peak, decay);
+      oscillator.connect(gain).connect(destination);
+      oscillator.start(at);
+      oscillator.stop(at + decay + .05);
+      return oscillator;
+    }
+    function hiss(at, decay, peak, type, frequency, q = .8) {
+      const source = context.createBufferSource();
+      source.buffer = white;
+      const filter = context.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = frequency;
+      filter.Q.value = q;
+      const gain = context.createGain();
+      envelope(gain.gain, at, peak, decay);
+      source.connect(filter).connect(gain).connect(bus);
+      source.start(at, Math.random() * .5);
+      source.stop(at + decay + .05);
+      return filter;
+    }
+    const kick = (at, peak = .9) => voice("sine", 150, at, .3, peak).frequency.exponentialRampToValueAtTime(42, at + .12);
+    const snare = (at) => { hiss(at, .16, .3, "bandpass", 1900, .7); voice("triangle", 190, at, .08, .16); };
+    const hat = (at, open) => hiss(at, open ? .13 : .035, .09, "highpass", 7500);
+    const tom = (at, note) => voice("sine", freq(note), at, .35, .42).frequency.exponentialRampToValueAtTime(freq(note) * .55, at + .3);
+    function bass(at, note, decay) {
+      const oscillator = context.createOscillator();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.value = freq(note);
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.Q.value = 5;
+      filter.frequency.setValueAtTime(700 + level * 380 + (critical ? 600 : 0), at);
+      filter.frequency.exponentialRampToValueAtTime(150, at + decay);
+      const gain = context.createGain();
+      envelope(gain.gain, at, .2, decay);
+      oscillator.connect(filter).connect(gain).connect(bus);
+      oscillator.start(at);
+      oscillator.stop(at + decay + .05);
+    }
+    function lead(at, note, decay) {
+      const gain = context.createGain();
+      envelope(gain.gain, at, theme.lead === "triangle" ? .1 : .055, decay);
+      const oscillator = context.createOscillator();
+      oscillator.type = theme.lead;
+      oscillator.frequency.value = freq(note);
+      oscillator.connect(gain);
+      gain.connect(bus);
+      gain.connect(echo);
+      oscillator.start(at);
+      oscillator.stop(at + decay + .05);
+      if (theme.bell) voice("sine", freq(note + 12), at, decay * 2.5, .035, echo);
+    }
+    // Un petit motif par monde : toujours le même pour un monde donné.
+    function compose(index) {
+      const next = Core.random(9001 + index * 7);
+      motif = Array.from({ length: 16 }, (_, beat) => (beat % 2 === 0 || next() < .3) && next() < .78 ? Math.floor(next() * (theme.scale.length + 3)) : null);
+    }
+    function play16(index, at) {
+      const beat = index % 16;
+      const bar = Math.floor(index / 16) % 4;
+      const sixteenth = 60 / bpm / 4;
+      const root = theme.root + theme.prog[bar];
+      if (beat % 8 === 0 || (level >= 2 && beat % 4 === 0) || (level >= 3 && beat === 14 && bar % 2)) kick(at);
+      if (level >= 1 && beat % 8 === 4) snare(at);
+      if (level >= 3 && bar === 3 && beat >= 13) snare(at);
+      if (beat % 2 === 0 || level >= 2) hat(at, level >= 1 && beat % 4 === 2);
+      if (theme.toms && (beat === 6 || beat === 7 || (level >= 2 && beat === 14))) tom(at, root - 12 - (beat === 7 ? 5 : 0));
+      if (beat % 2 === 0) bass(at, root - 24 + (beat === 6 || beat === 14 ? 12 : 0), sixteenth * 1.8);
+      const degree = motif[beat];
+      if (level >= 1 && degree != null && (level >= 3 || beat % 2 === 0)) {
+        const octave = Math.floor(degree / theme.scale.length);
+        lead(at, root + 12 + theme.scale[degree % theme.scale.length] + octave * 12, sixteenth * 1.7);
+      }
+      if (theme.drone && beat === 0) {
+        voice("triangle", freq(root - 12), at, sixteenth * 16, theme.drone);
+        voice("sine", freq(root - 5), at, sixteenth * 16, theme.drone * .6);
+      }
+      // Dernière vie : un cœur qui bat sous la musique.
+      if (critical && (beat === 0 || beat === 3 || beat === 8 || beat === 11)) voice("sine", 55, at, .22, beat % 8 === 0 ? .75 : .5);
+    }
+    function schedule() {
+      if (!playing || !context) return;
+      if (nextAt < context.currentTime) nextAt = context.currentTime + .05;
+      while (nextAt < context.currentTime + .14) {
+        play16(step, nextAt);
+        nextAt += 60 / bpm / 4;
+        step = (step + 1) % 64;
+      }
+    }
+    function volume(value, ramp = .4) {
+      if (!bus) return;
+      const now = context.currentTime;
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(bus.gain.value, now);
+      bus.gain.linearRampToValueAtTime(value, now + ramp);
+    }
+    return {
+      start() {
+        if (!setup() || playing) return;
+        playing = true;
+        nextAt = context.currentTime + .08;
+        step = 0;
+        tone.frequency.cancelScheduledValues(context.currentTime);
+        tone.frequency.setValueAtTime(14000, context.currentTime);
+        volume(muted ? 0 : VOLUME, .6);
+        clearInterval(timer);
+        timer = setInterval(schedule, 25);
+        schedule();
+      },
+      stop(fade = .35) {
+        playing = false;
+        clearInterval(timer);
+        timer = 0;
+        volume(0, fade);
+      },
+      world(index) {
+        theme = THEMES[index % THEMES.length];
+        compose(index);
+      },
+      pace(nextBpm, nextLevel) { bpm = Math.min(152, nextBpm); level = nextLevel; },
+      critical(value) { critical = value; },
+      mute(value) { if (playing) volume(value ? 0 : VOLUME, .15); },
+      // Changement de monde : ça monte, tout s'étouffe sous le rideau, puis l'impact.
+      rise(seconds) {
+        if (!setup() || muted) return;
+        const now = context.currentTime;
+        const filter = hiss(now, seconds + .2, .22, "bandpass", 300, 2.5);
+        filter.frequency.exponentialRampToValueAtTime(7000, now + seconds);
+        tone.frequency.cancelScheduledValues(now);
+        tone.frequency.setValueAtTime(14000, now);
+        tone.frequency.exponentialRampToValueAtTime(420, now + seconds + .3);
+      },
+      impact() {
+        if (!setup()) return;
+        const now = context.currentTime;
+        tone.frequency.cancelScheduledValues(now);
+        tone.frequency.setValueAtTime(420, now);
+        tone.frequency.exponentialRampToValueAtTime(14000, now + .5);
+        if (muted) return;
+        kick(now, 1);
+        voice("sine", 70, now, 1.1, .6).frequency.exponentialRampToValueAtTime(30, now + 1);
+        hiss(now, .9, .35, "lowpass", 1400);
+      },
+    };
+  })();
+
   // ---------- Écrans ----------
   function build() {
     root = document.createElement("div");
@@ -112,8 +339,9 @@
     root.setAttribute("aria-modal", "true");
     root.setAttribute("aria-label", "Al Marj Target");
     root.innerHTML = `
-      <div class="amt-world" aria-hidden="true"><img class="amt-map" src="${ASSET}al-marj.jpg" alt="" /><i class="amt-sun"></i><i class="amt-dust"></i></div>
+      <div class="amt-world" aria-hidden="true"><img class="amt-map" data-amt-map src="${ASSET}al-marj.jpg" alt="" /><i class="amt-sun"></i><i class="amt-dust"></i><i class="amt-weather"></i></div>
       <div class="amt-field" data-amt-field></div>
+      <i class="amt-dark" aria-hidden="true"></i>
       <div class="amt-fx" data-amt-fx aria-hidden="true"></div>
       <div class="amt-scope" aria-hidden="true"><span>MODE SNIPER · x2</span></div>
       <header class="amt-hud">
@@ -122,25 +350,36 @@
         <button type="button" class="amt-mute" data-amt-mute aria-label="Couper le son" aria-pressed="false">♪</button>
         <div class="amt-clock"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" /><circle class="amt-clock-left" cx="22" cy="22" r="19" pathLength="100" data-amt-ring /></svg><b data-amt-time>45</b></div>
       </header>
+      <div class="amt-lives" data-amt-lives aria-label="Vies"></div>
+      <div class="amt-warp" aria-hidden="true">
+        <i class="amt-warp-lines"></i>
+        <div class="amt-warp-card"><small data-amt-warp-kicker></small><strong data-amt-warp-name></strong><span data-amt-warp-place></span><ol data-amt-warp-track></ol><em data-amt-warp-bonus></em></div>
+      </div>
       <div class="amt-combo" data-amt-combo><b data-amt-multi>x1</b><span><i data-amt-combo-bar></i></span><small data-amt-combo-text>COMBO 0</small></div>
       <div class="amt-banner" data-amt-banner aria-live="polite"></div>
       <section class="amt-panel amt-menu">
         <div class="amt-logo"><small>IMMIGRÉ GAMES</small><h1>AL MARJ<span>TARGET</span></h1></div>
-        <p class="amt-pitch">45 secondes · 3 vagues. Touche tout ce qui surgit… sauf les barils.</p>
+        <div class="amt-modes" role="tablist" aria-label="Mode de jeu">
+          <button type="button" role="tab" data-amt-mode="classic"><b>CLASSIQUE</b><small>45 s · 3 vagues</small></button>
+          <button type="button" role="tab" data-amt-mode="infinite"><b>INFINI</b><small>3 vies · sans fin</small></button>
+        </div>
+        <p class="amt-pitch" data-amt-pitch></p>
         <ul class="amt-legend">
           <li><img src="${IMAGES.face}" alt="" /><b>+10</b><small>Cible</small></li>
           <li class="is-gold"><img src="${IMAGES.dunk}" alt="" /><b>+50</b><small>Dunk</small></li>
           <li class="is-blue"><img src="${IMAGES.sniper}" alt="" /><b>x2</b><small>Sniper 5 s</small></li>
           <li class="is-red">${BARREL}<b>−30</b><small>Baril</small></li>
+          <li class="is-pink amt-only-infinite">${HEART}<b>+1</b><small>Vie</small></li>
         </ul>
         <p class="amt-tip">Enchaîne sans rater : combo jusqu'à <b>x4</b>.</p>
         <div class="amt-me" data-amt-me></div>
         <button type="button" class="amt-play" data-amt-play>JOUER</button>
-        <ol class="amt-tiers">${Core.TIERS.map((tier) => `<li><b>${format(tier.score)}</b><small>+${tier.kp} KP</small></li>`).join("")}</ol>
-        <section class="amt-board"><h2>Classement</h2><ol data-amt-board><li class="is-empty">Chargement…</li></ol></section>
+        <ol class="amt-tiers" data-amt-tiers></ol>
+        <section class="amt-board"><h2 data-amt-board-title>Classement</h2><ol data-amt-board><li class="is-empty">Chargement…</li></ol></section>
       </section>
       <section class="amt-panel amt-pause"><small>PAUSE</small><strong>Mission en attente</strong><p>Le chrono est arrêté.</p><button type="button" class="amt-play" data-amt-resume>REPRENDRE</button></section>
-      <section class="amt-panel amt-count" aria-live="assertive"><strong data-amt-count>3</strong><small>PRÉPARE-TOI</small></section>
+      <section class="amt-panel amt-count" aria-live="assertive"><strong data-amt-count>3</strong><small data-amt-count-label>PRÉPARE-TOI</small></section>
+      <section class="amt-panel amt-down" aria-live="assertive"><strong>TOMBÉ AU COMBAT</strong><small data-amt-down></small></section>
       <section class="amt-panel amt-end">
         <small class="amt-end-kicker" data-amt-end-kicker>MISSION TERMINÉE</small>
         <strong class="amt-final" data-amt-final>0</strong>
@@ -156,10 +395,45 @@
       if (event.target.closest("[data-amt-menu]")) return showMenu();
       if (event.target.closest("[data-amt-resume]")) return resume();
       if (event.target.closest("[data-amt-mute]")) return toggleMute();
+      const modeButton = event.target.closest("[data-amt-mode]");
+      if (modeButton) return setMode(modeButton.dataset.amtMode);
     });
     root.querySelector("[data-amt-field]").addEventListener("pointerdown", onShoot);
+    // De nuit, la lumière suit le doigt ou la souris.
+    root.addEventListener("pointermove", aim);
+    root.addEventListener("pointerdown", aim);
     document.body.append(root);
     paintMute();
+    paintMode();
+  }
+
+  function aim(event) {
+    if (root?.dataset.theme !== "night") return;
+    root.style.setProperty("--amt-lx", `${event.clientX}px`);
+    root.style.setProperty("--amt-ly", `${event.clientY}px`);
+  }
+
+  function setMode(next) {
+    mode = next === "infinite" ? "infinite" : "classic";
+    try { localStorage.setItem(MODE_KEY, mode); } catch {}
+    haptic("selection");
+    paintMode();
+  }
+
+  function paintMode() {
+    if (!root) return;
+    root.dataset.mode = mode;
+    for (const button of root.querySelectorAll("[data-amt-mode]")) button.setAttribute("aria-selected", String(button.dataset.amtMode === mode));
+    const infinite = mode === "infinite";
+    $("[data-amt-pitch]").textContent = infinite
+      ? "3 vies. Une tête qui s'échappe ou un baril touché te coûte une vie. Tous les 5 vagues, un nouveau monde."
+      : "45 secondes · 3 vagues. Touche tout ce qui surgit… sauf les barils.";
+    $("[data-amt-tiers]").innerHTML = infinite
+      ? Core.WAVE_TIERS.map((tier) => `<li><b>Vague ${tier.wave}</b><small>+${tier.kp} KP</small></li>`).join("")
+      : Core.TIERS.map((tier) => `<li><b>${format(tier.score)}</b><small>+${tier.kp} KP</small></li>`).join("");
+    $("[data-amt-board-title]").textContent = infinite ? "Classement infini" : "Classement";
+    renderMe();
+    renderBoard();
   }
 
   function setScreen(screen) {
@@ -170,28 +444,32 @@
     const node = $("[data-amt-me]");
     if (!node) return;
     const me = profile.me;
+    const record = mode === "infinite" ? (me?.infinite?.bestWave ? `Vague ${me.infinite.bestWave}` : "—") : format(me?.bestScore || 0);
     node.innerHTML = me
-      ? `<span><small>RECORD</small><b>${format(me.bestScore)}</b></span><span><small>PARTIES RÉCOMPENSÉES</small><b>${me.rewardsLeft} / ${me.rewardsPerDay}</b></span>`
+      ? `<span><small>RECORD</small><b>${record}</b></span><span><small>PARTIES RÉCOMPENSÉES</small><b>${me.rewardsLeft} / ${me.rewardsPerDay}</b></span>`
       : `<span class="is-wide"><small>MODE ENTRAÎNEMENT</small><b>Connecte-toi pour gagner des KP</b></span>`;
   }
 
   function renderBoard() {
     const node = $("[data-amt-board]");
     if (!node) return;
-    const rows = profile.leaderboard || [];
+    const infinite = mode === "infinite";
+    const rows = (infinite ? profile.infiniteLeaderboard : profile.leaderboard) || [];
+    const value = (row) => infinite ? `V${row.bestWave}<small>${format(row.bestScore)}</small>` : format(row.bestScore);
     node.innerHTML = rows.length
-      ? rows.map((row) => `<li${row.rank <= 3 ? ` class="is-top${row.rank}"` : ""}><i>${row.rank}</i>${row.avatarUrl ? `<img src="${escape(row.avatarUrl)}" alt="" loading="lazy" />` : "<em></em>"}<span>${escape(row.displayName)}</span><b>${format(row.bestScore)}</b></li>`).join("")
-      : `<li class="is-empty">Personne n'a encore de score. À toi.</li>`;
-    const me = profile.me;
-    if (me?.rank && me.rank > rows.length && me.bestScore > 0) node.insertAdjacentHTML("beforeend", `<li class="is-me"><i>${me.rank}</i><em></em><span>Toi</span><b>${format(me.bestScore)}</b></li>`);
+      ? rows.map((row) => `<li${row.rank <= 3 ? ` class="is-top${row.rank}"` : ""}><i>${row.rank}</i>${row.avatarUrl ? `<img src="${escape(row.avatarUrl)}" alt="" loading="lazy" />` : "<em></em>"}<span>${escape(row.displayName)}</span><b>${value(row)}</b></li>`).join("")
+      : `<li class="is-empty">${infinite ? "Personne n'a encore survécu. À toi." : "Personne n'a encore de score. À toi."}</li>`;
+    const me = infinite ? profile.me?.infinite : profile.me;
+    const mine = infinite ? me?.bestWave : me?.bestScore;
+    if (me?.rank && me.rank > rows.length && mine > 0) node.insertAdjacentHTML("beforeend", `<li class="is-me"><i>${me.rank}</i><em></em><span>Toi</span><b>${value(me)}</b></li>`);
   }
 
   async function loadProfile() {
     try {
       const data = await api();
-      profile = { me: data.me || null, leaderboard: data.leaderboard || [] };
+      profile = { me: data.me || null, leaderboard: data.leaderboard || [], infiniteLeaderboard: data.infiniteLeaderboard || [] };
     } catch {
-      profile = { me: null, leaderboard: profile.leaderboard || [] };
+      profile = { me: null, leaderboard: profile.leaderboard || [], infiniteLeaderboard: profile.infiniteLeaderboard || [] };
     }
     renderMe();
     renderBoard();
@@ -199,7 +477,10 @@
 
   function showMenu() {
     stopLoop();
+    Music.stop();
     clearField();
+    root.classList.remove("is-critical", "is-warping", "is-warp-cover", "is-warp-reveal");
+    applyWorld(worldFor(0));
     setScreen("menu");
     renderMe();
     renderBoard();
@@ -210,13 +491,17 @@
     const sounds = sound();
     sounds.context?.resume?.().catch?.(() => {});
     stopLoop();
+    Music.stop(.1);
     clearField();
+    const infinite = mode === "infinite";
+    applyWorld(worldFor(0));
+    $("[data-amt-count-label]").textContent = infinite ? "MONDE 1 · AL MARJ" : "PRÉPARE-TOI";
     setScreen("count");
-    root.classList.remove("is-sniper", "is-hurry", "is-fever", "is-record");
+    root.classList.remove("is-sniper", "is-hurry", "is-fever", "is-record", "is-critical", "is-warping", "is-warp-cover", "is-warp-reveal");
     play("start");
     haptic("selection");
     const begun = performance.now();
-    const starting = profile.me ? api({ action: "start" }).catch((error) => ({ error })) : Promise.resolve({ error: null });
+    const starting = profile.me ? api({ action: "start", mode }).catch((error) => ({ error })) : Promise.resolve({ error: null });
     for (const value of ["3", "2", "1"]) {
       $("[data-amt-count]").textContent = value;
       restartAnimation($("[data-amt-count]"));
@@ -228,10 +513,17 @@
     const online = Boolean(started?.runId);
     const seed = online ? Number(started.seed) : Math.floor(Math.random() * 2 ** 31);
     if (started?.me) profile.me = started.me;
+    const plan = infinite ? Core.scheduleInfinite(seed) : null;
     game = {
+      mode: infinite ? "infinite" : "classic",
+      plan,
+      lives: INF.LIVES,
+      waveIndex: -1,
+      warp: null,
+      warped: new Set(),
       runId: online ? started.runId : "",
       offlineReason: online ? "" : profile.me ? (started?.error?.message || "Partie hors ligne.") : "",
-      targets: Core.schedule(seed),
+      targets: infinite ? plan.targets : Core.schedule(seed),
       next: 0,
       live: new Map(),
       escapes: [],
@@ -240,7 +532,7 @@
       combo: 0,
       sniperUntil: -1,
       wave: 0,
-      best: Number(profile.me?.bestScore || 0),
+      best: Number((infinite ? profile.me?.infinite?.bestWave : profile.me?.bestScore) || 0),
       recordShown: false,
       pausedAt: 0,
       lastSecond: Math.ceil(Core.DURATION / 1000),
@@ -249,9 +541,14 @@
     $("[data-amt-count]").textContent = "GO";
     restartAnimation($("[data-amt-count]"));
     setTimeout(() => { if (root?.dataset.screen === "count") setScreen("play"); }, 380);
-    $("[data-amt-best]").textContent = game.best ? `RECORD ${format(game.best)}` : "";
+    $("[data-amt-best]").textContent = game.best ? (infinite ? `RECORD VAGUE ${game.best}` : `RECORD ${format(game.best)}`) : "";
     paintScore();
     paintCombo();
+    paintLives();
+    Music.world(0);
+    Music.pace(infinite ? 100 : 108, infinite ? 0 : 1);
+    Music.critical(false);
+    Music.start();
     frame = requestAnimationFrame(loop);
   }
 
@@ -275,21 +572,30 @@
         entry.node.classList.add("is-gone");
         setTimeout(() => entry.node.remove(), 220);
         game.live.delete(index);
-        if (entry.target.type !== "barrel") game.escapes.push(entry.target.at + entry.target.life + Core.GRACE);
+        if (entry.target.type !== "barrel" && entry.target.type !== "heart") game.escapes.push(entry.target.at + entry.target.life + Core.GRACE);
       }
     }
-    // Une cible ratée casse le combo (au même moment que dans le calcul du serveur).
+    // Une cible ratée casse le combo (au même moment que dans le calcul du serveur). En infini, elle coûte une vie.
     game.escapes = game.escapes.filter((time) => {
       if (elapsed < time) return true;
       breakCombo(false);
+      if (game.mode === "infinite" && game.lives > 0) hurt();
       return false;
     });
+    if (game.mode === "infinite") {
+      if (game.lives <= 0) return void finish();
+      infiniteTick(elapsed);
+      if (!game) return;
+      frame = requestAnimationFrame(loop);
+      return;
+    }
     // Vagues.
     const wave = Core.WAVES.reduce((current, step, index) => (elapsed >= step.from ? index : current), 0);
     if (wave !== game.wave) {
       game.wave = wave;
       banner(WAVE_TITLES[wave]);
       haptic("medium");
+      Music.pace(108 + wave * 10, 1 + wave);
     }
     // Chrono.
     const left = Math.max(0, Core.DURATION - elapsed);
@@ -310,12 +616,13 @@
     node.type = "button";
     node.className = `amt-target is-${target.type}`;
     node.dataset.amtTarget = String(target.i);
-    node.setAttribute("aria-label", target.type === "barrel" ? "Baril" : "Cible");
+    node.setAttribute("aria-label", target.type === "barrel" ? "Baril" : target.type === "heart" ? "Vie" : "Cible");
     node.style.left = `${target.x * 100}%`;
     node.style.top = `${target.y * 100}%`;
     node.style.setProperty("--life", `${target.life}ms`);
     if (target.drift) node.style.setProperty("--drift", `${target.drift * 100}vw`);
-    node.innerHTML = `<span class="amt-target-body">${target.type === "barrel" ? BARREL : `<img src="${IMAGES[target.type]}" alt="" draggable="false" />`}</span><i class="amt-life"></i>`;
+    const body = target.type === "barrel" ? BARREL : target.type === "heart" ? HEART : `<img src="${IMAGES[target.type]}" alt="" draggable="false" />`;
+    node.innerHTML = `<span class="amt-target-body">${body}</span><i class="amt-life"></i>`;
     $("[data-amt-field]").append(node);
     game.live.set(target.i, { target, node });
   }
@@ -352,6 +659,17 @@
       shot("boom");
       haptic("heavy");
       paintScore();
+      if (game.mode === "infinite") hurt();
+      return;
+    }
+    if (target.type === "heart") {
+      const healed = game.lives < INF.LIVES;
+      game.lives = Math.min(INF.LIVES, game.lives + 1);
+      float(x, y, healed ? "+1 VIE" : "VIES AU MAX", "is-pink");
+      burst(x, y, 12, "#ff2f6d");
+      shot("gold");
+      haptic("success");
+      paintLives(healed ? "gain" : "");
       return;
     }
     const sniper = t <= game.sniperUntil;
@@ -404,7 +722,7 @@
     const node = $("[data-amt-score]");
     node.textContent = format(Math.max(0, game.score));
     restartAnimation(node);
-    if (game.best > 0 && !game.recordShown && game.score > game.best) {
+    if (game.mode === "classic" && game.best > 0 && !game.recordShown && game.score > game.best) {
       game.recordShown = true;
       banner("NOUVEAU RECORD !", "is-combo");
       root.classList.add("is-record");
@@ -487,6 +805,7 @@
     game.pausedAt = performance.now();
     stopLoop();
     for (const { node } of game.live.values()) node.style.animationPlayState = "paused";
+    Music.stop(.15);
     setScreen("pause");
   }
   function resume() {
@@ -498,6 +817,7 @@
     // Les cibles reprennent là où elles étaient.
     for (const { node } of game.live.values()) node.style.animationPlayState = "running";
     setScreen("play");
+    Music.start();
     frame = requestAnimationFrame(loop);
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") pause(); });
@@ -506,6 +826,7 @@
   function toggleMute() {
     muted = !muted;
     try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch {}
+    Music.mute(muted);
     paintMute();
   }
   function paintMute() {
@@ -516,6 +837,120 @@
     button.setAttribute("aria-label", muted ? "Remettre le son" : "Couper le son");
   }
 
+  // ---------- Mode infini : vies, vagues, mondes ----------
+  function paintLives(change = "") {
+    const node = $("[data-amt-lives]");
+    if (!node || !game) return;
+    node.innerHTML = Array.from({ length: INF.LIVES }, (_, index) => {
+      const full = index < game.lives;
+      const moved = (change === "lost" && index === game.lives) || (change === "gain" && index === game.lives - 1);
+      return `<i class="${full ? "is-full" : "is-empty"}${moved ? ` is-${change}` : ""}">${HEART}</i>`;
+    }).join("");
+    const critical = game.mode === "infinite" && game.lives === 1;
+    root.classList.toggle("is-critical", critical);
+    Music.critical(critical);
+  }
+
+  function hurt() {
+    game.lives = Math.max(0, game.lives - 1);
+    paintLives("lost");
+    flash("is-red");
+    root.classList.remove("is-shaking");
+    void root.offsetWidth;
+    root.classList.add("is-shaking");
+    setTimeout(() => root?.classList.remove("is-shaking"), 420);
+    haptic("heavy");
+    if (game.lives === 1) banner("DERNIÈRE VIE", "is-lost");
+  }
+
+  function applyWorld(world) {
+    const map = $("[data-amt-map]");
+    if (map && map.getAttribute("src") !== world.image) map.src = world.image;
+    root.dataset.theme = world.theme;
+    root.toggleAttribute("data-tinted", !WORLDS[world.index % WORLDS.length].map);
+  }
+
+  function preloadWorld(index) {
+    const image = new Image();
+    image.src = worldFor(index).image;
+  }
+
+  function infiniteTick(elapsed) {
+    const { waves } = game.plan;
+    while (game.waveIndex + 1 < waves.length && elapsed >= waves[game.waveIndex + 1].from) {
+      game.waveIndex += 1;
+      startWave(waves[game.waveIndex]);
+    }
+    const wave = waves[Math.max(0, game.waveIndex)];
+    // Fin d'un monde : le terrain est vide, place à la transition.
+    if (wave.n % INF.WAVES_PER_WORLD === 0 && wave.n < waves.length && elapsed >= wave.until && !game.warped.has(wave.n)) {
+      game.warped.add(wave.n);
+      const before = game.lives;
+      game.lives = Math.min(INF.LIVES, before + 1);
+      game.warp = { at: wave.until, world: wave.world + 1, stage: 0, healed: game.lives > before };
+    }
+    if (game.warp) warpTick(elapsed);
+    // L'anneau suit la vague en cours.
+    const progress = game.waveIndex < 0 ? 0 : Math.min(1, Math.max(0, (elapsed - wave.from) / (wave.until - wave.from)));
+    $("[data-amt-time]").textContent = String(wave.n);
+    $("[data-amt-ring]").style.strokeDashoffset = String(progress * 100);
+    root.classList.toggle("is-sniper", elapsed <= game.sniperUntil);
+    if (elapsed >= game.plan.end + 600 && !game.live.size) finish();
+  }
+
+  function startWave(wave) {
+    const inWorld = (wave.n - 1) % INF.WAVES_PER_WORLD;
+    Music.pace(100 + (wave.n - 1) * 2.5, [0, 1, 1, 2, 3][inWorld]);
+    if (wave.n % INF.WAVES_PER_WORLD === 3) preloadWorld(wave.world + 1);
+    if (game.best > 0 && !game.recordShown && wave.n > game.best) {
+      game.recordShown = true;
+      root.classList.add("is-record");
+      banner(`RECORD · VAGUE ${wave.n}`, "is-combo");
+    } else if (inWorld === INF.WAVES_PER_WORLD - 1) banner(`VAGUE ${wave.n} · FIN DU MONDE`, "is-lost");
+    else banner(`VAGUE ${wave.n}`);
+    haptic("medium");
+  }
+
+  // La transition : zoom et flou, le rideau tombe, la carte du monde suivant, le rideau se lève.
+  function warpTick(elapsed) {
+    const warp = game.warp;
+    const since = elapsed - warp.at;
+    const stage = since < 900 ? 1 : since < 3500 ? 2 : since < 4400 ? 3 : 4;
+    if (stage === warp.stage) return;
+    warp.stage = stage;
+    const world = worldFor(warp.world);
+    if (stage === 1) {
+      $("[data-amt-warp-kicker]").textContent = `MONDE ${warp.world + 1}`;
+      $("[data-amt-warp-name]").textContent = world.title;
+      $("[data-amt-warp-place]").textContent = `${world.place} · vagues ${warp.world * INF.WAVES_PER_WORLD + 1} à ${(warp.world + 1) * INF.WAVES_PER_WORLD}`;
+      $("[data-amt-warp-track]").innerHTML = Array.from({ length: WORLDS.length }, (_, index) => {
+        const lap = Math.floor(warp.world / WORLDS.length) * WORLDS.length;
+        const at = lap + index;
+        return `<li class="${at < warp.world ? "is-done" : at === warp.world ? "is-now" : ""}"></li>`;
+      }).join("");
+      $("[data-amt-warp-bonus]").textContent = warp.healed ? "+1 VIE" : "";
+      banner("MONDE TERMINÉ", "is-combo");
+      root.classList.add("is-warping");
+      Music.rise(.9);
+      haptic("medium");
+    } else if (stage === 2) {
+      root.classList.add("is-warp-cover");
+      applyWorld(world);
+      paintLives(warp.healed ? "gain" : "");
+      haptic("heavy");
+    } else if (stage === 3) {
+      root.classList.remove("is-warping");
+      root.classList.add("is-warp-reveal");
+      Music.world(warp.world);
+      Music.impact();
+      flash("is-white");
+      haptic("heavy");
+    } else {
+      root.classList.remove("is-warp-cover", "is-warp-reveal");
+      game.warp = null;
+    }
+  }
+
   // ---------- Fin ----------
   async function finish() {
     stopLoop();
@@ -524,27 +959,56 @@
     game = null;
     for (const { node } of done.live.values()) node.classList.add("is-gone");
     setTimeout(clearField, 260);
-    root.classList.remove("is-sniper", "is-hurry", "is-fever", "is-record");
-    const result = Core.score(done.targets, done.shots);
+    root.classList.remove("is-sniper", "is-hurry", "is-fever", "is-record", "is-critical", "is-warping", "is-warp-cover", "is-warp-reveal");
+    const infinite = done.mode === "infinite";
+    const result = infinite ? Core.scoreInfinite(done.plan, done.shots) : Core.score(done.targets, done.shots);
+    if (infinite) {
+      // Tombé : tout ralentit et se vide de ses couleurs, puis le bilan.
+      Music.stop(1.4);
+      shot("boom");
+      haptic("heavy");
+      $("[data-amt-down]").textContent = `Vague ${result.wave} · ${worldFor(result.world).title}`;
+      setScreen("down");
+      await wait(reducedMotion() ? 600 : 1900);
+      if (!root?.isConnected || root.dataset.screen !== "down") return;
+    } else Music.stop(.8);
     setScreen("end");
     haptic("success");
-    $("[data-amt-end-kicker]").textContent = result.score >= Core.TIERS.at(-1).score ? "LÉGENDE D'AL MARJ" : "MISSION TERMINÉE";
     countUp($("[data-amt-final]"), result.score);
-    $("[data-amt-rank]").innerHTML = result.tier
-      ? `<b>${escape(result.tier.label)}</b><span>+${result.tier.kp} KP</span>`
-      : `<b>Pas de palier</b><span>${format(Core.TIERS[0].score)} pts pour les premiers KP</span>`;
-    const nextTier = Core.TIERS.find((tier) => tier.score > result.score);
-    $("[data-amt-next]").innerHTML = nextTier
-      ? `<span><i style="width:${Math.min(100, (result.score / nextTier.score) * 100)}%"></i></span><small>Encore <b>${format(nextTier.score - result.score)} pts</b> pour +${nextTier.kp} KP</small>`
-      : `<small>Palier maximum atteint.</small>`;
-    $("[data-amt-stats]").innerHTML = [
+    if (infinite) {
+      $("[data-amt-end-kicker]").textContent = result.dead ? `TOMBÉ À LA VAGUE ${result.wave}` : `${INF.MAX_WAVES} VAGUES. RESPECT.`;
+      $("[data-amt-rank]").innerHTML = result.tier
+        ? `<b>${escape(result.tier.label)}</b><span>+${result.tier.kp} KP</span>`
+        : `<b>Pas de palier</b><span>Vague ${Core.WAVE_TIERS[0].wave} pour les premiers KP</span>`;
+      const nextTier = Core.WAVE_TIERS.find((tier) => tier.wave > result.wave);
+      $("[data-amt-next]").innerHTML = nextTier
+        ? `<span><i style="width:${Math.min(100, (result.wave / nextTier.wave) * 100)}%"></i></span><small>Atteins la <b>vague ${nextTier.wave}</b> pour +${nextTier.kp} KP</small>`
+        : `<small>Palier maximum atteint.</small>`;
+    } else {
+      $("[data-amt-end-kicker]").textContent = result.score >= Core.TIERS.at(-1).score ? "LÉGENDE D'AL MARJ" : "MISSION TERMINÉE";
+      $("[data-amt-rank]").innerHTML = result.tier
+        ? `<b>${escape(result.tier.label)}</b><span>+${result.tier.kp} KP</span>`
+        : `<b>Pas de palier</b><span>${format(Core.TIERS[0].score)} pts pour les premiers KP</span>`;
+      const nextTier = Core.TIERS.find((tier) => tier.score > result.score);
+      $("[data-amt-next]").innerHTML = nextTier
+        ? `<span><i style="width:${Math.min(100, (result.score / nextTier.score) * 100)}%"></i></span><small>Encore <b>${format(nextTier.score - result.score)} pts</b> pour +${nextTier.kp} KP</small>`
+        : `<small>Palier maximum atteint.</small>`;
+    }
+    $("[data-amt-stats]").innerHTML = (infinite ? [
+      ["Vague", format(result.wave)],
+      ["Monde", escape(worldFor(result.world).title)],
+      ["Touchés", format(result.hits)],
+      ["Précision", `${result.accuracy}%`],
+      ["Meilleur combo", format(result.bestCombo)],
+      ["Cœurs", format(result.hearts)],
+    ] : [
       ["Touchés", format(result.hits)],
       ["Précision", `${result.accuracy}%`],
       ["Meilleur combo", format(result.bestCombo)],
       ["Bonus", format(result.dunks + result.snipers)],
       ["Ratés", format(result.escaped)],
       ["Barils", format(result.barrels)],
-    ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
+    ]).map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
     const note = $("[data-amt-note]");
     note.className = "amt-note";
     if (!done.runId) {
@@ -556,6 +1020,7 @@
       const data = await api({ action: "finish", runId: done.runId, shots: done.shots });
       profile.me = data.me || profile.me;
       profile.leaderboard = data.leaderboard || profile.leaderboard;
+      profile.infiniteLeaderboard = data.infiniteLeaderboard || profile.infiniteLeaderboard;
       const awarded = Number(data.reward?.awarded || 0);
       const parts = [];
       if (data.record) { parts.push("Nouveau record !"); root.querySelector(".amt-end").classList.add("is-record"); }
@@ -593,6 +1058,7 @@
 
   function close() {
     stopLoop();
+    Music.stop(.1);
     game = null;
     root?.remove();
     root = null;
