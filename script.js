@@ -1203,7 +1203,6 @@ function setPage(pageName) {
 
   if (nextPage === "music") {
     ensureMusicSurfaceRendered();
-    hydrateIframes(".soundcloud-panel iframe");
     loadCommunityData();
   }
 
@@ -1658,7 +1657,7 @@ function applySoundCloudVolume() {
     input.value = String(soundCloudVolume);
   });
 
-  document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src], #radioRandomPlayer[src]").forEach(setSoundCloudWidgetVolume);
+  document.querySelectorAll(".mini-player[src], .album-player[src], #radioRandomPlayer[src]").forEach(setSoundCloudWidgetVolume);
   if (globalPlayerWidget && globalPlayerWidgetReady) {
     enforceGlobalPlayerVolume(globalPlayerWidget);
   }
@@ -4763,7 +4762,7 @@ function stopAllMusic() {
     globalPlayerWidget.pause();
   }
   if (window.SC?.Widget) {
-    document.querySelectorAll(".mini-player[src], .album-player[src], .soundcloud-panel iframe[src]").forEach((iframe) => {
+    document.querySelectorAll(".mini-player[src], .album-player[src]").forEach((iframe) => {
       window.SC.Widget(iframe).pause();
     });
   }
