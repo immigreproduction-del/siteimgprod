@@ -257,7 +257,7 @@
       composer.kind = kind;
       composer.previewUrl = URL.createObjectURL(file);
       preview.innerHTML = kind === "image"
-        ? `<img class="kapsule-studio-backdrop" src="${composer.previewUrl}" alt="" aria-hidden="true" /><img src="${composer.previewUrl}" alt="" />`
+        ? `<img src="${composer.previewUrl}" alt="" />`
         : kind === "video"
           ? `<video src="${composer.previewUrl}" muted playsinline autoplay loop></video>`
           : `<div class="kapsule-studio-voice">${window.ImmigreVoice?.render?.(composer.previewUrl, "", true) || "<span>Vocal prêt.</span>"}</div>`;
@@ -522,23 +522,11 @@
   }
 
   // Incruste le texte dans la photo, à la même place et à la même taille que dans l'éditeur.
-  // La Kapsule publiée est exactement l'écran de l'éditeur : photo entière au centre, fond flouté de la photo
-  // autour (comme une story), texte et dessins gardés partout, même hors de la photo.
-  // Une photo sans texte ni dessin est seulement réduite à la taille d'un écran.
+  // Comme une story Instagram : la photo remplit tout l'écran de l'éditeur, et la Kapsule publiée est
+  // exactement cet écran (photo recadrée pareil, texte et dessins à la même place).
   async function burnText(file, words, text, stage, strokes = []) {
     try {
       const bitmap = await createImageBitmap(file);
-      const save = (canvas, quality) => new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-      if (!words && !strokes.length) {
-        const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close?.();
-        const plain = await save(canvas, .86);
-        return plain && plain.size < file.size ? new File([plain], "kapsule.jpg", { type: "image/jpeg" }) : null;
-      }
       const box = stage.getBoundingClientRect();
       const width = 1080;
       const height = Math.min(2400, Math.round(width * box.height / box.width));
@@ -547,19 +535,8 @@
       canvas.width = width;
       canvas.height = height;
       const context = canvas.getContext("2d");
-      // Fond : la photo agrandie, floutée et assombrie (noir si le flou n'est pas pris en charge).
-      context.fillStyle = "#000";
-      context.fillRect(0, 0, width, height);
-      const cover = Math.max(width / bitmap.width, height / bitmap.height) * 1.08;
-      context.filter = "blur(36px) brightness(.5)";
-      const blurred = context.filter !== "none";
-      context.globalAlpha = blurred ? 1 : .35;
+      const cover = Math.max(width / bitmap.width, height / bitmap.height);
       context.drawImage(bitmap, (width - bitmap.width * cover) / 2, (height - bitmap.height * cover) / 2, bitmap.width * cover, bitmap.height * cover);
-      context.filter = "none";
-      context.globalAlpha = 1;
-      // La photo, à la même place et à la même taille que dans l'éditeur (contain).
-      const fit = Math.min(box.width / bitmap.width, box.height / bitmap.height) * k;
-      context.drawImage(bitmap, (width - bitmap.width * fit) / 2, (height - bitmap.height * fit) / 2, bitmap.width * fit, bitmap.height * fit);
       bitmap.close?.();
       strokes.forEach((stroke) => traceStroke(context, stroke, (x, y) => [x * width, y * height], k));
       if (words) {
@@ -594,7 +571,7 @@
           context.shadowBlur = 0;
         });
       }
-      const blob = await save(canvas, .88);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .88));
       return blob ? new File([blob], "kapsule.jpg", { type: "image/jpeg" }) : null;
     } catch {
       return null;

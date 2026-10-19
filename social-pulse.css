@@ -208,10 +208,6 @@ body.kapsule-studio-open { overflow: hidden; }
 .kapsule-studio-undo { min-height: 38px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; background: rgba(0, 0, 0, .45); color: #fff; font: inherit; font-weight: 800; }
 .kapsule-studio-undo:disabled { opacity: .4; }
 
-/* Éditeur : la photo entière sur un fond flouté d'elle-même, exactement comme la Kapsule publiée. */
-.kapsule-studio-media > img.kapsule-studio-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(24px) brightness(.5); transform: scale(1.08); }
-.kapsule-studio-media > img:not(.kapsule-studio-backdrop) { position: relative; }
-
 /* KEUR sur une Kapsule. */
 .kapsule-viewer ~ .app-big-heart { z-index: 160; width: 150px; height: 150px; margin: -75px 0 0 -75px; }
 .kapsule-keur { position: absolute; right: 14px; bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px)); z-index: 4; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
@@ -223,3 +219,18 @@ body.kapsule-studio-open { overflow: hidden; }
 html.app-reduced-motion .kapsule-keur.is-beating { animation: none; }
 .kapsule-viewers-panel li { grid-template-columns: 42px 1fr auto auto; }
 .kapsule-viewers-panel li img.kapsule-viewer-keur { width: 22px; height: 22px; border-radius: 0; object-fit: contain; }
+
+/* Comme Instagram : la photo prend tout l'écran (éditeur et visionneur), les infos et boutons passent par-dessus. */
+.kapsule-studio-stage { position: absolute; inset: 0; margin: 0; border-radius: 0; }
+.kapsule-studio-media > :is(img, video) { object-fit: cover; }
+.kapsule-studio.has-media .kapsule-studio-stage::before, .kapsule-studio.has-media .kapsule-studio-stage::after { content: ""; position: absolute; right: 0; left: 0; z-index: 1; height: 150px; pointer-events: none; }
+.kapsule-studio.has-media .kapsule-studio-stage::before { top: 0; background: linear-gradient(rgba(0, 0, 0, .4), transparent); }
+.kapsule-studio.has-media .kapsule-studio-stage::after { bottom: 0; background: linear-gradient(transparent, rgba(0, 0, 0, .45)); }
+.kapsule-studio-draw, .kapsule-studio-text { z-index: 2; }
+.kapsule-viewer { display: block; }
+.kapsule-viewer::before { content: ""; position: absolute; top: 0; right: 0; left: 0; z-index: 2; height: 140px; background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; }
+.kapsule-stage { position: absolute; inset: 0; }
+.kapsule-stage > :is(img, video) { object-fit: cover; }
+.kapsule-bars { position: absolute; top: 0; right: 0; left: 0; z-index: 3; }
+.kapsule-head { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 6px); right: 0; left: 0; }
+.kapsule-caption-text { position: absolute; right: 0; bottom: calc(78px + env(safe-area-inset-bottom)); left: 0; padding: 12px 18px; }
