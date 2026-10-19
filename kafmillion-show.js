@@ -241,14 +241,17 @@
   new MutationObserver(syncCall).observe(overlay, { attributes: true, attributeFilter: ["hidden"] });
   if (image) new MutationObserver(syncCall).observe(image, { attributes: true, attributeFilter: ["hidden", "src"] });
 
-  // The friend's answer: a call card with the 30-second countdown of the show.
+  // The friend's answer: a call card. It takes the presenter's place so the answers never need a scroll.
+  // (No countdown bar: nothing happened when it ran out.)
   const hint = document.getElementById("kqmFriendHint");
   if (hint) {
-    new MutationObserver(() => {
-      if (hint.hidden || hint.querySelector(".kqm-call-countdown")) return;
-      hint.insertAdjacentHTML("beforeend", `<i class="kqm-call-countdown" aria-hidden="true"></i>`);
-      haptic("light");
-    }).observe(hint, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+    const syncHint = () => {
+      const visible = !hint.hidden;
+      if (game.classList.contains("has-friend-hint") !== visible) game.classList.toggle("has-friend-hint", visible);
+      if (visible && !hint.dataset.buzzed) { hint.dataset.buzzed = "1"; haptic("light"); }
+      if (!visible && hint.dataset.buzzed) delete hint.dataset.buzzed;
+    };
+    new MutationObserver(syncHint).observe(hint, { childList: true, attributes: true, attributeFilter: ["hidden"] });
   }
 
   // Public vote: bars rise one after the other and the percentages count up.
@@ -259,14 +262,14 @@
       const labels = [...chart.querySelectorAll(":scope > div:not(.is-eliminated) > b")];
       const targets = labels.map((label) => Number.parseInt(label.textContent, 10) || 0);
       const best = Math.max(...targets);
-      chart.querySelectorAll(":scope > div").forEach((column, index) => column.style.setProperty("--bar-delay", `${index * 140}ms`));
+      chart.querySelectorAll(":scope > div").forEach((column, index) => column.style.setProperty("--bar-delay", `${index * 420}ms`));
       labels.forEach((label, index) => label.parentElement.classList.toggle("is-top", targets[index] === best && best > 0));
       chart.dataset.counted = chart.innerHTML.length + "";
       haptic("success");
       if (reducedMotion()) return;
       const startedAt = performance.now();
       const step = (now) => {
-        const progress = Math.min(1, (now - startedAt) / 1100);
+        const progress = Math.min(1, (now - startedAt) / 2600);
         const eased = 1 - (1 - progress) ** 3;
         labels.forEach((label, index) => { label.textContent = `${Math.round(targets[index] * eased)}%`; });
         if (progress < 1) requestAnimationFrame(step);

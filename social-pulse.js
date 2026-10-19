@@ -153,41 +153,83 @@
     row.hidden = false;
   }
 
-  // Composer: a photo, a video or a voice note, with a short caption.
+  // Studio Kapsule, comme une story : l'appareil photo s'ouvre tout de suite, puis on écrit directement
+  // sur la photo (texte déplaçable, couleur, fond). Le texte est incrusté dans l'image au moment de publier.
+  // Une vidéo garde son texte en légende ; le vocal reste disponible.
+  const TEXT_COLORS = ["#ffffff", "#111111", "#ff6a3d", "#ff2fd0", "#2fe7ff", "#ffd66f", "#7dffb0"];
   let composer = null;
   function closeComposer() {
     composer?.recording?.cancel?.();
+    if (composer?.previewUrl) URL.revokeObjectURL(composer.previewUrl);
     composer?.node.remove();
     composer = null;
+    document.body.classList.remove("kapsule-studio-open");
   }
 
-  function openComposer() {
+  function openComposer({ camera = true } = {}) {
     const user = kit()?.user?.();
     if (!user) return kit()?.openAuth?.("login");
     closeComposer();
+    const isIosNative = window.Capacitor?.getPlatform?.() === "ios";
     const node = document.createElement("div");
-    node.className = "kapsule-composer";
+    node.className = "kapsule-studio";
     node.setAttribute("role", "dialog");
     node.setAttribute("aria-modal", "true");
     node.setAttribute("aria-label", "Nouvelle Kapsule");
-    node.innerHTML = `<div class="kapsule-composer-panel">
-      <header><strong>Nouvelle Kapsule</strong><small>Visible 24 h en haut de « Pour toi »</small><button type="button" data-kapsule-composer-close aria-label="Fermer">×</button></header>
-      <div class="kapsule-composer-preview" data-kapsule-preview><span>Choisis une photo, une vidéo ou enregistre un vocal.</span></div>
-      <div class="kapsule-composer-tools">
-        <label class="kapsule-tool"><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" data-kapsule-file hidden /><span aria-hidden="true">🖼</span>Photo / vidéo</label>
-        <button type="button" class="kapsule-tool" data-kapsule-record><span aria-hidden="true">🎙</span><b>Vocal</b></button>
+    node.innerHTML = `
+      <input type="file" accept="image/*,video/*" ${isIosNative ? "" : 'capture="environment"'} data-kapsule-camera hidden />
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" data-kapsule-file hidden />
+      <div class="kapsule-studio-stage" data-kapsule-stage>
+        <div class="kapsule-studio-empty" data-kapsule-empty>
+          <strong>Ta Kapsule</strong>
+          <small>Visible 24 h en haut de « Pour toi »</small>
+          <div class="kapsule-studio-sources">
+            <button type="button" data-kapsule-shoot><i aria-hidden="true">📷</i><b>Appareil photo</b></button>
+            <button type="button" data-kapsule-gallery><i aria-hidden="true">🖼</i><b>Galerie</b></button>
+            <button type="button" data-kapsule-record><i aria-hidden="true">🎙</i><b>Vocal</b></button>
+          </div>
+        </div>
+        <div class="kapsule-studio-media" data-kapsule-preview></div>
+        <div class="kapsule-studio-text" data-kapsule-text hidden><span data-kapsule-text-view></span></div>
       </div>
-      <input class="kapsule-caption" maxlength="120" placeholder="Un petit mot (facultatif)" data-kapsule-caption />
-      <button type="button" class="app-button kapsule-publish" data-kapsule-publish disabled>Publier la Kapsule</button>
-      <p class="kapsule-status" data-kapsule-status role="status"></p>
-    </div>`;
+      <header class="kapsule-studio-top">
+        <button type="button" data-kapsule-composer-close aria-label="Fermer">×</button>
+        <div class="kapsule-studio-tools" data-kapsule-tools hidden>
+          <button type="button" data-kapsule-write aria-label="Écrire sur la photo">Aa</button>
+          <button type="button" data-kapsule-pill aria-label="Fond du texte" aria-pressed="true">▣</button>
+        </div>
+      </header>
+      <div class="kapsule-studio-editor" data-kapsule-editor hidden>
+        <input maxlength="120" placeholder="Écris quelque chose…" data-kapsule-caption enterkeyhint="done" />
+        <div class="kapsule-studio-colors">${TEXT_COLORS.map((color, index) => `<button type="button" data-kapsule-color="${color}" style="--c:${color}" aria-label="Couleur ${index + 1}"${index === 0 ? ' aria-pressed="true"' : ""}></button>`).join("")}</div>
+        <button type="button" class="kapsule-studio-done" data-kapsule-done>OK</button>
+      </div>
+      <footer class="kapsule-studio-bottom" data-kapsule-bottom hidden>
+        <button type="button" class="kapsule-studio-retake" data-kapsule-retake>Reprendre</button>
+        <button type="button" class="kapsule-studio-publish" data-kapsule-publish><img src="${escape(avatarSrc(user.avatarUrl))}" alt="" /><span>Ta Kapsule</span><b>›</b></button>
+      </footer>
+      <p class="kapsule-status" data-kapsule-status role="status"></p>`;
     document.body.append(node);
-    composer = { node, file: null, kind: "", recording: null, previewUrl: "" };
-    const preview = node.querySelector("[data-kapsule-preview]");
-    const publish = node.querySelector("[data-kapsule-publish]");
-    const status = node.querySelector("[data-kapsule-status]");
-    const recordButton = node.querySelector("[data-kapsule-record]");
+    document.body.classList.add("kapsule-studio-open");
+    composer = { node, file: null, kind: "", recording: null, previewUrl: "", text: { x: .5, y: .42, color: TEXT_COLORS[0], pill: true } };
+    const $in = (selector) => node.querySelector(selector);
+    const preview = $in("[data-kapsule-preview]");
+    const status = $in("[data-kapsule-status]");
+    const textBox = $in("[data-kapsule-text]");
+    const textView = $in("[data-kapsule-text-view]");
+    const caption = $in("[data-kapsule-caption]");
+    const editor = $in("[data-kapsule-editor]");
 
+    const paintText = () => {
+      const value = caption.value.trim();
+      textView.textContent = value;
+      textBox.hidden = !value || composer.kind === "voice";
+      textBox.style.left = `${composer.text.x * 100}%`;
+      textBox.style.top = `${composer.text.y * 100}%`;
+      textBox.style.setProperty("--c", composer.text.color);
+      textBox.classList.toggle("has-pill", composer.text.pill);
+      textBox.classList.toggle("is-dark", composer.text.color === "#111111");
+    };
     const setFile = (file, kind) => {
       if (composer.previewUrl) URL.revokeObjectURL(composer.previewUrl);
       composer.file = file;
@@ -197,27 +239,81 @@
         ? `<img src="${composer.previewUrl}" alt="" />`
         : kind === "video"
           ? `<video src="${composer.previewUrl}" muted playsinline autoplay loop></video>`
-          : window.ImmigreVoice?.render?.(composer.previewUrl, "", true) || "<span>Vocal prêt.</span>";
-      publish.disabled = false;
+          : `<div class="kapsule-studio-voice">${window.ImmigreVoice?.render?.(composer.previewUrl, "", true) || "<span>Vocal prêt.</span>"}</div>`;
+      node.classList.add("has-media");
+      $in("[data-kapsule-empty]").hidden = true;
+      $in("[data-kapsule-tools]").hidden = kind === "voice";
+      $in("[data-kapsule-bottom]").hidden = false;
+      status.textContent = "";
+      paintText();
     };
+    const openEditor = () => {
+      editor.hidden = false;
+      node.classList.add("is-writing");
+      caption.focus({ preventScroll: true });
+    };
+    const closeEditor = () => {
+      editor.hidden = true;
+      node.classList.remove("is-writing");
+      caption.blur();
+      paintText();
+    };
+    const pickFrom = (selector) => { const input = $in(selector); input.value = ""; input.click(); };
+
+    // Le texte se déplace au doigt sur la photo.
+    textBox.addEventListener("pointerdown", (event) => {
+      if (node.classList.contains("is-writing")) return;
+      event.preventDefault();
+      const stage = $in("[data-kapsule-stage]").getBoundingClientRect();
+      const move = (moveEvent) => {
+        composer.text.x = Math.min(.92, Math.max(.08, (moveEvent.clientX - stage.left) / stage.width));
+        composer.text.y = Math.min(.92, Math.max(.08, (moveEvent.clientY - stage.top) / stage.height));
+        paintText();
+      };
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+    caption.addEventListener("input", paintText);
+    caption.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); closeEditor(); } });
 
     node.addEventListener("click", async (event) => {
-      if (event.target === node || event.target.closest("[data-kapsule-composer-close]")) return closeComposer();
-      if (event.target.closest("[data-kapsule-record]")) {
+      const target = event.target;
+      if (target.closest("[data-kapsule-composer-close]")) return closeComposer();
+      if (target.closest("[data-kapsule-shoot]")) return pickFrom("[data-kapsule-camera]");
+      if (target.closest("[data-kapsule-gallery]")) return pickFrom("[data-kapsule-file]");
+      if (target.closest("[data-kapsule-retake]")) return pickFrom(composer.kind === "voice" ? "[data-kapsule-file]" : "[data-kapsule-camera]");
+      if (target.closest("[data-kapsule-write]")) return openEditor();
+      if (target.closest("[data-kapsule-done]")) return closeEditor();
+      if (target.closest("[data-kapsule-pill]")) {
+        composer.text.pill = !composer.text.pill;
+        target.closest("[data-kapsule-pill]").setAttribute("aria-pressed", String(composer.text.pill));
+        return paintText();
+      }
+      const color = target.closest("[data-kapsule-color]");
+      if (color) {
+        composer.text.color = color.dataset.kapsuleColor;
+        node.querySelectorAll("[data-kapsule-color]").forEach((button) => button.setAttribute("aria-pressed", String(button === color)));
+        return paintText();
+      }
+      // Toucher la photo ouvre l'écriture, comme sur Instagram.
+      if (target.closest("[data-kapsule-preview]") && composer.kind && composer.kind !== "voice" && editor.hidden) return openEditor();
+      if (target.closest("[data-kapsule-record]")) {
         const Recording = window.ImmigreVoice?.Recording;
         if (!Recording) return;
+        const button = target.closest("[data-kapsule-record]");
         if (composer.recording?.recorder?.state === "recording") { await composer.recording.stop(); return; }
         composer.recording = new Recording(
-          (seconds) => { recordButton.querySelector("b").textContent = `Stop · ${Math.floor(seconds)} s`; recordButton.classList.add("is-recording"); },
+          (seconds) => { button.querySelector("b").textContent = `Stop · ${Math.floor(seconds)} s`; button.classList.add("is-recording"); },
           (blob) => {
-            recordButton.classList.remove("is-recording");
-            recordButton.querySelector("b").textContent = "Refaire";
+            button.classList.remove("is-recording");
+            button.querySelector("b").textContent = "Vocal";
             const type = blob.type || "audio/webm";
             setFile(new File([blob], `kapsule.${type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"}`, { type }), "voice");
           },
           (error) => {
-            recordButton.classList.remove("is-recording");
-            recordButton.querySelector("b").textContent = "Vocal";
+            button.classList.remove("is-recording");
+            button.querySelector("b").textContent = "Vocal";
             status.textContent = error?.message || "Micro indisponible.";
           },
         );
@@ -225,14 +321,18 @@
         void composer.recording.start();
         return;
       }
-      if (event.target.closest("[data-kapsule-publish]") && composer.file) {
+      if (target.closest("[data-kapsule-publish]") && composer.file) {
+        const publish = target.closest("[data-kapsule-publish]");
         publish.disabled = true;
-        status.textContent = "Envoi de ta Kapsule...";
+        status.textContent = "Envoi de ta Kapsule…";
         try {
-          const asset = await kit().upload(composer.file, composer.kind === "voice" ? { voice: true } : { allowAudio: false });
+          const words = caption.value.trim();
+          // Photo + texte : le texte est incrusté dans l'image, pas besoin de légende en plus.
+          const burned = composer.kind === "image" && words ? await burnText(composer.file, words, composer.text, $in("[data-kapsule-stage]")) : null;
+          const file = burned || composer.file;
+          const asset = await kit().upload(file, composer.kind === "voice" ? { voice: true } : { allowAudio: false });
           const media = { ...asset, type: composer.kind === "voice" ? "voice" : asset.type };
-          const caption = node.querySelector("[data-kapsule-caption]").value.trim();
-          const data = await kit().api({ action: "add-kapsule", media, caption });
+          const data = await kit().api({ action: "add-kapsule", media, caption: burned ? "" : words });
           kapsules.groups = Array.isArray(data.kapsules) ? data.kapsules : kapsules.groups;
           kapsules.loadedAt = Date.now();
           renderKapsules();
@@ -245,13 +345,75 @@
         }
       }
     });
-    node.querySelector("[data-kapsule-file]").addEventListener("change", (event) => {
+    const onPicked = (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
       if (file.size > 50 * 1024 * 1024) { status.textContent = "Le média doit faire moins de 50 Mo."; return; }
-      status.textContent = "";
       setFile(file, file.type.startsWith("video/") ? "video" : "image");
-    });
+    };
+    $in("[data-kapsule-camera]").addEventListener("change", onPicked);
+    $in("[data-kapsule-file]").addEventListener("change", onPicked);
+    // Un appui sur « + » lance directement l'appareil photo (encore dans le geste de l'utilisateur).
+    if (camera) pickFrom("[data-kapsule-camera]");
+  }
+
+  // Incruste le texte dans la photo, à la même place et à la même taille que dans l'éditeur.
+  async function burnText(file, words, text, stage) {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 2160 / Math.max(bitmap.width, bitmap.height));
+      const width = Math.round(bitmap.width * scale);
+      const height = Math.round(bitmap.height * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      context.drawImage(bitmap, 0, 0, width, height);
+      // L'éditeur montre la photo en entier (contain) : on retrouve la zone de la photo dans la scène.
+      const box = stage.getBoundingClientRect();
+      const fit = Math.min(box.width / width, box.height / height);
+      const shownWidth = width * fit;
+      const shownHeight = height * fit;
+      const offsetX = (box.width - shownWidth) / 2;
+      const offsetY = (box.height - shownHeight) / 2;
+      const ratio = 1 / fit;
+      const fontSize = 26 * ratio;
+      context.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      const maxWidth = shownWidth * .8 * ratio;
+      const lines = [];
+      for (const word of words.split(/\s+/)) {
+        const last = lines.at(-1);
+        if (last && context.measureText(`${last} ${word}`).width <= maxWidth) lines[lines.length - 1] = `${last} ${word}`;
+        else lines.push(word);
+      }
+      const lineHeight = fontSize * 1.25;
+      const centreX = (text.x * box.width - offsetX) * ratio;
+      const centreY = (text.y * box.height - offsetY) * ratio;
+      const top = centreY - (lines.length * lineHeight) / 2;
+      lines.forEach((line, index) => {
+        const y = top + lineHeight * index + lineHeight / 2;
+        if (text.pill) {
+          const lineWidth = context.measureText(line).width + fontSize * .8;
+          context.fillStyle = text.color === "#ffffff" ? "rgba(0, 0, 0, .55)" : text.color === "#111111" ? "rgba(255, 255, 255, .85)" : "rgba(0, 0, 0, .5)";
+          context.beginPath();
+          context.roundRect?.(centreX - lineWidth / 2, y - lineHeight / 2, lineWidth, lineHeight, fontSize * .3);
+          context.fill();
+        } else {
+          context.shadowColor = "rgba(0, 0, 0, .55)";
+          context.shadowBlur = fontSize * .25;
+        }
+        context.fillStyle = text.color;
+        context.fillText(line, centreX, y);
+        context.shadowBlur = 0;
+      });
+      bitmap.close?.();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .9));
+      return blob ? new File([blob], "kapsule.jpg", { type: "image/jpeg" }) : null;
+    } catch {
+      return null;
+    }
   }
 
   // Viewer: full screen, progress bars, tap right / left, swipe down or × to close.
@@ -285,6 +447,52 @@
     bindViewerGestures(node);
   }
 
+  // Vues : envoyées par petits paquets au serveur (jamais pour ses propres Kapsules).
+  const pendingViews = new Set();
+  let viewTimer = 0;
+  function queueView(id) {
+    pendingViews.add(id);
+    clearTimeout(viewTimer);
+    viewTimer = setTimeout(() => {
+      const kapsuleIds = [...pendingViews];
+      pendingViews.clear();
+      if (kapsuleIds.length) kit()?.api?.({ action: "view-kapsules", kapsuleIds }).catch(() => {});
+    }, 1200);
+  }
+  const agoLabel = (date) => {
+    const elapsed = Date.now() - new Date(date).getTime();
+    return elapsed < 60_000 ? "à l'instant" : elapsed < 3_600_000 ? `${Math.floor(elapsed / 60_000)} min` : `${Math.floor(elapsed / 3_600_000)} h`;
+  };
+
+  async function loadViews(item) {
+    const button = viewer?.node.querySelector("[data-kapsule-views]");
+    if (!button) return;
+    try {
+      const data = await kit().api({ action: "kapsule-viewers", kapsuleId: item.id });
+      item.viewers = Array.isArray(data.viewers) ? data.viewers : [];
+      if (viewer?.node.querySelector("[data-kapsule-views]") !== button) return;
+      button.querySelector("b").textContent = `${item.viewers.length} vue${item.viewers.length > 1 ? "s" : ""}`;
+    } catch {
+      button.querySelector("b").textContent = "Vues";
+    }
+  }
+
+  function openViewersSheet(item) {
+    setPaused(true);
+    const viewers = item.viewers || [];
+    const sheet = document.createElement("div");
+    sheet.className = "kapsule-viewers";
+    sheet.innerHTML = `<div class="kapsule-viewers-panel"><header><strong>👁 ${viewers.length} vue${viewers.length > 1 ? "s" : ""}</strong><button type="button" data-kapsule-viewers-close aria-label="Fermer">×</button></header>${viewers.length
+      ? `<ul>${viewers.map((person) => `<li><img src="${escape(avatarSrc(person.avatarUrl))}" alt="" loading="lazy" /><span><strong>${escape(person.displayName)}</strong><small>@${escape(person.username)}</small></span><time>${agoLabel(person.viewedAt)}</time></li>`).join("")}</ul>`
+      : "<p>Personne ne l'a encore vue.</p>"}</div>`;
+    viewer.node.append(sheet);
+    sheet.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (event.target === sheet || event.target.closest("[data-kapsule-viewers-close]")) { sheet.remove(); setPaused(false); }
+    });
+    sheet.addEventListener("pointerdown", (event) => event.stopPropagation());
+  }
+
   function showItem() {
     const group = kapsules.groups[viewer.groupIndex];
     const item = group?.items[viewer.itemIndex];
@@ -292,17 +500,18 @@
     markSeen(item.id);
     const user = kit()?.user?.();
     const own = user && String(user.id) === String(group.userId);
+    if (user && !own) queueView(item.id);
     const media = item.mediaType === "video"
       ? `<video src="${escape(item.mediaUrl)}" playsinline webkit-playsinline autoplay data-kapsule-media></video>`
       : item.mediaType === "voice"
         ? `<div class="kapsule-voice"><img src="${escape(avatarSrc(group.avatarUrl))}" alt="" /><audio src="${escape(item.mediaUrl)}" autoplay playsinline data-kapsule-media></audio><span>🎙 Vocal</span></div>`
         : `<img src="${escape(kit()?.image?.(item.mediaUrl) || item.mediaUrl)}" alt="" data-kapsule-media />`;
-    const elapsed = Date.now() - new Date(item.createdAt).getTime();
-    const ago = elapsed < 3_600_000 ? `${Math.max(1, Math.floor(elapsed / 60_000))} min` : `${Math.floor(elapsed / 3_600_000)} h`;
+    const ago = agoLabel(item.createdAt);
     viewer.node.innerHTML = `<div class="kapsule-bars">${group.items.map((entry, index) => `<i><b style="width:${index < viewer.itemIndex ? 100 : 0}%"></b></i>`).join("")}</div>
       <header class="kapsule-head"><img src="${escape(avatarSrc(group.avatarUrl))}" alt="" /><strong>${escape(group.displayName)}</strong><small>${ago}</small>${own ? `<button type="button" data-kapsule-delete="${escape(item.id)}" aria-label="Supprimer cette Kapsule">Supprimer</button>` : ""}<button type="button" data-kapsule-close aria-label="Fermer">×</button></header>
       <div class="kapsule-stage">${media}</div>
       ${item.caption ? `<p class="kapsule-caption-text">${escape(item.caption)}</p>` : ""}
+      ${own ? `<button type="button" class="kapsule-views" data-kapsule-views><span aria-hidden="true">👁</span><b>…</b></button>` : ""}
       <button type="button" class="kapsule-zone is-prev" data-kapsule-prev aria-label="Précédente"></button>
       <button type="button" class="kapsule-zone is-next" data-kapsule-next aria-label="Suivante"></button>`;
     viewer.elapsed = 0;
@@ -314,6 +523,7 @@
     }
     cancelAnimationFrame(viewer.frame);
     tick();
+    if (own) void loadViews(item);
   }
 
   function itemDuration() {
@@ -363,7 +573,7 @@
   function bindViewerGestures(node) {
     let press = null;
     node.addEventListener("pointerdown", (event) => {
-      if (event.target.closest("[data-kapsule-close], [data-kapsule-delete]")) return;
+      if (event.target.closest("[data-kapsule-close], [data-kapsule-delete], [data-kapsule-views], .kapsule-viewers")) return;
       press = { y: event.clientY, at: performance.now(), held: false };
       press.timer = setTimeout(() => { if (press) { press.held = true; setPaused(true); } }, 220);
     });
@@ -389,6 +599,11 @@
     node.addEventListener("pointercancel", release);
     node.addEventListener("click", async (event) => {
       if (event.target.closest("[data-kapsule-close]")) return closeViewer();
+      if (event.target.closest("[data-kapsule-views]")) {
+        const item = kapsules.groups[viewer.groupIndex]?.items[viewer.itemIndex];
+        if (item) openViewersSheet(item);
+        return;
+      }
       const remove = event.target.closest("[data-kapsule-delete]");
       if (remove) {
         setPaused(true);

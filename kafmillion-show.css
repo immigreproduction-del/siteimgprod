@@ -298,3 +298,40 @@ html.app-reduced-motion #kqmGame :is(.kqm-beam, .kqm-presenter img, .kqm-menu-em
 #hubKafmillionView > .app-view-heading { display: none; }
 #hubKafmillionView #kqmGame:not(.is-immersive) { visibility: hidden; }
 #hubKafmillionView { min-height: 100dvh; background: #01020a; }
+
+/* ---------- Plus calme : la lisibilité d'aujourd'hui, la sobriété d'avant ---------- */
+/* Plus de bandeau « Question N » plein écran à chaque question : la question arrive en fondu, les réponses suivent. */
+#kqmGame .kqm-qcard { display: none !important; }
+#kqmGame .kqm-question h2.is-revealing { animation: kqm-calm-in .4s ease-out both; }
+#kqmGame .kqm-question h2.is-revealing::after { display: none; }
+#kqmGame .kqm-answers.is-entering .kqm-capsule,
+#kqmGame .kqm-answers.is-entering .kqm-capsule:nth-child(even) { animation: kqm-calm-rise .35s ease-out var(--answer-delay, 0ms) both; }
+/* Décor immobile et discret pendant la partie. */
+#kqmGame .kqm-presenter img { animation: none; }
+#kqmGame .kqm-lifelines button > span::before { display: none; }
+#kqmGame:not([data-screen="menu"]) .kqm-studio-rings i { border-color: rgba(var(--show-hue), .12); box-shadow: none; }
+#kqmGame .kqm-friend-hint small::before { animation: none; }
+#kqmGame .kqm-call-countdown { display: none; }
+/* Vote du public : les barres montent l'une après l'autre, plus lentement. */
+#kqmGame .kqm-audience i { animation-duration: 1.5s; animation-timing-function: cubic-bezier(.25, .8, .3, 1); }
+@keyframes kqm-calm-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kqm-calm-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Les lignes de l'émission s'arrêtent aux capsules : elles ne barrent plus le texte des réponses éteintes. */
+#kqmGame .kqm-capsule::before { -webkit-mask: linear-gradient(90deg, #000 0 30px, transparent 30px calc(100% - 30px), #000 calc(100% - 30px)); mask: linear-gradient(90deg, #000 0 30px, transparent 30px calc(100% - 30px), #000 calc(100% - 30px)); }
+
+/* Joker utilisé : une seule croix (l'ancienne barre rouge faisait doublon). */
+#kqmGame .kqm-lifelines button.is-used::after { display: none; }
+
+/* Téléphone : la carte de l'ami et le vote du public prennent la place du présentateur, jamais de défilement. */
+@media (max-width: 720px) and (orientation: portrait) {
+  #kqmGame.is-immersive.has-friend-hint[data-screen="question"] .kqm-stage,
+  #kqmGame.is-immersive.is-audience-visible[data-screen="question"] .kqm-stage { grid-template-rows: 0 minmax(0, 1fr) 0; }
+  #kqmGame.is-immersive:is(.has-friend-hint, .is-audience-visible)[data-screen="question"] .kqm-presenter { visibility: hidden; overflow: hidden; }
+  #kqmGame.is-immersive:is(.has-friend-hint, .is-audience-visible) .kqm-question h2 { min-height: 0; }
+  #kqmGame.is-immersive:is(.has-friend-hint, .is-audience-visible) .kqm-answer { min-height: 48px; }
+  #kqmGame.is-immersive .kqm-friend-hint { margin-top: 10px; padding: 10px 12px; }
+  #kqmGame.is-immersive .kqm-friend-hint strong { font-size: .8rem; }
+  #kqmGame.is-immersive .kqm-audience { margin-top: 10px; padding: 10px 12px 8px; }
+  #kqmGame.is-immersive .kqm-audience > div { height: 104px; }
+}

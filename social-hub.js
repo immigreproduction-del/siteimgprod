@@ -2102,36 +2102,64 @@
     state.artworkTransition = { image, src: image.currentSrc || image.src, rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, capturedAt: Date.now() };
   }
 
+  // La pochette vole du mini-lecteur au plein écran (et retour). Elle suit en direct la position de la vraie pochette,
+  // qui glisse elle aussi : pas de saut à l'arrivée. Elle passe la main à la vraie en fondu, et en mode vinyle
+  // son étiquette s'arrondit pendant le vol pour devenir le disque.
   function animateArtworkFlight(from, to, src, targetImage, sourceImage) {
-    if (reducedMotion() || !src || !from?.width || !to?.width || !("animate" in Element.prototype)) return;
+    if (reducedMotion() || !src || !from?.width || !to?.width) return;
     animateArtworkFlight.cancel?.();
+    const frame = (image) => image?.closest(".hub-player-art,.hub-mini-art") || image;
+    const toVinyl = Boolean(targetImage?.closest(".hub-player-screen.is-vinyl"));
+    const fromVinyl = Boolean(sourceImage?.closest(".hub-player-screen.is-vinyl"));
+    // En vinyle, la pochette est l'étiquette du disque : 64 % du disque, au centre (voir player-v3.css).
+    const labelBox = (box) => ({ left: box.left + box.width * .18, top: box.top + box.height * .18, width: box.width * .64, height: box.height * .64 });
+    if (fromVinyl) from = labelBox(frame(sourceImage).getBoundingClientRect());
     const clone = document.createElement("img");
     clone.className = "hub-artwork-flight";
     clone.src = src;
     clone.alt = "";
-    Object.assign(clone.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
-    const deltaX = to.left - from.left;
-    const deltaY = to.top - from.top;
-    const scaleX = to.width / from.width;
-    const scaleY = to.height / from.height;
-    const corner = image => image ? parseFloat(getComputedStyle(image.closest(".hub-player-art,.hub-mini-art") || image).borderTopLeftRadius) || parseFloat(getComputedStyle(image).borderTopLeftRadius) || 0 : 10;
-    const radius = corner(targetImage);
-    const sourceRadius = `${corner(sourceImage) / from.width * 100}%`;
-    const targetRadius = `${radius / to.width * 100}%`;
-    let animation, cancelled = false;
+    Object.assign(clone.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, transformOrigin: "0 0" });
+    const corner = (image) => image ? parseFloat(getComputedStyle(frame(image)).borderTopLeftRadius) || parseFloat(getComputedStyle(image).borderTopLeftRadius) || 0 : 10;
+    const startRadius = fromVinyl ? 50 : corner(sourceImage) / from.width * 100;
+    const endRadius = toVinyl ? 50 : corner(targetImage) / to.width * 100;
+    const handoff = frame(targetImage);
+    const duration = 380;
+    let raf = 0, cancelled = false;
     const startedAt = Date.now();
-    const cleanup = () => { clone.remove(); if (animateArtworkFlight.cancel === cancel) animateArtworkFlight.cancel = null; };
-    const cancel = () => { cancelled = true; animation?.cancel(); cleanup(); };
+    const cleanup = () => {
+      cancelAnimationFrame(raf);
+      clone.remove();
+      handoff?.style.removeProperty("opacity");
+      if (animateArtworkFlight.cancel === cancel) animateArtworkFlight.cancel = null;
+    };
+    const cancel = () => { cancelled = true; cleanup(); };
     animateArtworkFlight.cancel = cancel;
-    // Avoid an undecoded cover flashing, or a delayed flight after navigation.
+    const ease = (t) => 1 - (1 - t) ** 3;
     const start = () => {
       if (cancelled || Date.now() - startedAt > 200) return cleanup();
       document.body.append(clone);
-      animation = clone.animate([
-        { borderRadius: sourceRadius, opacity: 1, transform: "translate3d(0,0,0) scale(1)" },
-        { borderRadius: targetRadius, opacity: 1, transform: `translate3d(${deltaX}px,${deltaY}px,0) scale(${scaleX},${scaleY})` },
-      ], { duration: 260, easing: "cubic-bezier(.2,.82,.2,1)", fill: "both" });
-      animation.finished.catch(() => {}).finally(cleanup);
+      const began = performance.now();
+      const step = (now) => {
+        if (cancelled) return;
+        const t = Math.min(1, (now - began) / duration);
+        const e = ease(t);
+        // La cible bouge (glissement du lecteur, pochette qui grandit) : on la relit à chaque image.
+        const live = targetImage?.isConnected ? (toVinyl ? labelBox(frame(targetImage).getBoundingClientRect()) : targetImage.getBoundingClientRect()) : null;
+        const target = live?.width ? live : to;
+        const x = from.left + (target.left - from.left) * e;
+        const y = from.top + (target.top - from.top) * e;
+        const sx = (from.width + (target.width - from.width) * e) / from.width;
+        const sy = (from.height + (target.height - from.height) * e) / from.height;
+        clone.style.transform = `translate3d(${x - from.left}px,${y - from.top}px,0) scale(${sx},${sy})`;
+        clone.style.borderRadius = `${startRadius + (endRadius - startRadius) * e}%`;
+        // Dernier tiers : la vraie pochette apparaît sous le clone qui s'efface.
+        const fade = Math.max(0, (t - .62) / .38);
+        clone.style.opacity = String(1 - fade);
+        if (handoff) handoff.style.opacity = String(fade);
+        if (t < 1) raf = requestAnimationFrame(step); else cleanup();
+      };
+      if (handoff) handoff.style.opacity = "0";
+      raf = requestAnimationFrame(step);
     };
     if (clone.complete && clone.naturalWidth) start();
     else if (clone.decode) clone.decode().then(start, cleanup);
@@ -2388,6 +2416,91 @@
     if (view === "live") loadRecentActivity({ force: true });
     if (view === "cart") renderCart();
     syncMiniPlayerVisibility();
+  }
+
+  // Mode vinyle : on attrape le disque comme sur une platine. La main posée arrête la musique, tourner le disque
+  // avance ou recule dans le titre (un tour = 6 s, la vitesse de sa rotation), avec un bruit de scratch qui suit la main.
+  function bindVinylScratch() {
+    const screen = $("#hubPlayerScreen"); const art = $("#hubPlayerArt"); const disc = $("#hubPlayerArtwork");
+    if (!screen || !art || !disc) return;
+    const secondsPerTurn = 6;
+    let drag = null;
+    let sound = null;
+    const centre = () => { const box = art.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; };
+    const angleAt = (event, point) => Math.atan2(event.clientY - point.y, event.clientX - point.x);
+    const discAngle = () => { try { const matrix = new DOMMatrixReadOnly(getComputedStyle(disc).transform); return Math.atan2(matrix.b, matrix.a); } catch { return 0; } };
+    const startSound = () => {
+      try {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        if (!Context) return null;
+        const context = startSound.context || (startSound.context = new Context());
+        context.resume?.();
+        const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
+        const source = context.createBufferSource(); source.buffer = buffer; source.loop = true;
+        const filter = context.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 2.2; filter.frequency.value = 600;
+        const gain = context.createGain(); gain.gain.value = 0;
+        source.connect(filter).connect(gain).connect(context.destination);
+        source.start();
+        return { context, source, filter, gain };
+      } catch { return null; }
+    };
+    const stopSound = () => {
+      if (!sound) return;
+      const { context, source, gain } = sound;
+      try { gain.gain.setTargetAtTime(0, context.currentTime, .03); source.stop(context.currentTime + .15); } catch {}
+      sound = null;
+    };
+    art.addEventListener("pointerdown", (event) => {
+      if (!screen.classList.contains("is-vinyl") || !state.currentTrack || event.button > 0) return;
+      event.stopPropagation();
+      event.preventDefault();
+      const point = centre();
+      const duration = playbackDurationSeconds(state.currentDuration || state.androidDuration / 1000 || 0);
+      drag = { id: event.pointerId, point, last: angleAt(event, point), rotation: discAngle(), start: Number(state.currentTime || 0), turned: 0, duration, wasPlaying: Boolean(state.isPlaying), at: performance.now() };
+      try { art.setPointerCapture(event.pointerId); } catch {}
+      disc.style.transform = `rotate(${drag.rotation}rad)`;
+      screen.classList.add("is-scratching");
+      if (drag.wasPlaying) togglePlayback();
+      sound = startSound();
+      nativeHaptic();
+    });
+    art.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const angle = angleAt(event, drag.point);
+      let delta = angle - drag.last;
+      if (delta > Math.PI) delta -= Math.PI * 2;
+      if (delta < -Math.PI) delta += Math.PI * 2;
+      drag.last = angle;
+      drag.turned += delta;
+      const now = performance.now();
+      const speed = Math.min(1, Math.abs(delta) / Math.max(1, now - drag.at) * 60);
+      drag.at = now;
+      disc.style.transform = `rotate(${drag.rotation + drag.turned}rad)`;
+      const target = drag.start + drag.turned / (Math.PI * 2) * secondsPerTurn;
+      setProgress(drag.duration > 0 ? clamp(target, 0, drag.duration) : Math.max(0, target), drag.duration);
+      if (sound) {
+        const time = sound.context.currentTime;
+        sound.gain.gain.setTargetAtTime(speed * .32, time, .02);
+        sound.filter.frequency.setTargetAtTime(380 + speed * 2600 * (delta < 0 ? .6 : 1), time, .02);
+      }
+    });
+    const release = (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const { start, turned, duration, wasPlaying, rotation } = drag;
+      drag = null;
+      stopSound();
+      screen.classList.remove("is-scratching");
+      // Le disque repart de l'angle où la main l'a laissé.
+      const degrees = (((rotation + turned) * 180 / Math.PI) % 360 + 360) % 360;
+      disc.style.removeProperty("transform");
+      disc.style.animationDelay = `${-degrees / 360 * secondsPerTurn}s`;
+      if (Math.abs(turned) > .02) seekPlayback(clamp(start + turned / (Math.PI * 2) * secondsPerTurn, 0, duration > 0 ? duration : Number.MAX_SAFE_INTEGER));
+      if (wasPlaying && !state.isPlaying) togglePlayback();
+    };
+    art.addEventListener("pointerup", release);
+    art.addEventListener("pointercancel", release);
   }
 
   function bindSwipe() {
@@ -2740,7 +2853,7 @@
     $("#hubPlayerSeek").addEventListener("input", (event) => { const ratio = Number(event.target.value) / 1000; const duration = state.currentDuration || state.androidDuration / 1000; if (duration > 0) seekPlayback(ratio * duration); });
     $("#hubPartyMode").addEventListener("click", () => { const active = $("#hubPlayerScreen").classList.toggle("is-party"); $("#hubPartyMode").setAttribute("aria-pressed", active); window.ImmigreFx?.haptic?.(active ? "success" : "light"); });
     window.addEventListener("immigre:viewchange", (event) => onViewChange(event.detail?.view || "home"));
-    bindSwipe(); bindMusicSpaceSwipe();
+    bindSwipe(); bindMusicSpaceSwipe(); bindVinylScratch();
   }
 
   function init() {

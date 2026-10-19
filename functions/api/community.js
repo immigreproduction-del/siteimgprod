@@ -224,6 +224,15 @@ async function ensureKapsuleSchema(db) {
   `).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS community_kapsules_expiry_idx ON community_kapsules(expires_at)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS community_kapsules_user_idx ON community_kapsules(user_id, expires_at)").run();
+  // Who saw which Kapsule: only its author can read the list, like Instagram.
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS community_kapsule_views (
+      kapsule_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      viewed_at TEXT NOT NULL,
+      PRIMARY KEY (kapsule_id, user_id)
+    )
+  `).run();
   kapsuleSchemaReady = true;
 }
 
@@ -262,7 +271,10 @@ async function purgeExpiredKapsules(env, db, { force = false } = {}) {
   for (const row of rows) {
     const outcome = await destroyCloudinaryAsset(env, row.media_url, row.media_public_id);
     const stale = Date.now() - new Date(row.expires_at).getTime() > 7 * 86_400_000;
-    if (outcome !== "failed" || stale) await db.prepare("DELETE FROM community_kapsules WHERE id = ?").bind(row.id).run();
+    if (outcome !== "failed" || stale) {
+      await db.prepare("DELETE FROM community_kapsules WHERE id = ?").bind(row.id).run();
+      await db.prepare("DELETE FROM community_kapsule_views WHERE kapsule_id = ?").bind(row.id).run();
+    }
   }
 }
 
@@ -1908,6 +1920,37 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true, moments: await trackMomentRows(db, trackId) });
   }
 
+  // A member watched Kapsules: remembered once per Kapsule (never for the author's own).
+  if (action === "view-kapsules") {
+    await ensureKapsuleSchema(db);
+    const ids = [...new Set((Array.isArray(body.kapsuleIds) ? body.kapsuleIds : []).map((id) => String(id || "").slice(0, 100)).filter(Boolean))].slice(0, 20);
+    if (!ids.length) return json({ ok: true });
+    const limited = await rateLimit(request, env, { scope: "kapsule-view", limit: 60, windowSeconds: 60, subject: user.id });
+    if (limited) return limited;
+    const now = new Date().toISOString();
+    const statements = ids.map((id) => db.prepare("INSERT OR IGNORE INTO community_kapsule_views (kapsule_id, user_id, viewed_at) SELECT id, ?, ? FROM community_kapsules WHERE id = ? AND user_id <> ? AND expires_at > ?").bind(user.id, now, id, user.id, now));
+    if (db.batch) await db.batch(statements); else for (const statement of statements) await statement.run();
+    return json({ ok: true });
+  }
+
+  // The author (or an admin) sees who watched a Kapsule.
+  if (action === "kapsule-viewers") {
+    await ensureKapsuleSchema(db);
+    const kapsuleId = String(body.kapsuleId || "").slice(0, 100);
+    const kapsule = await db.prepare("SELECT user_id FROM community_kapsules WHERE id = ?").bind(kapsuleId).first();
+    if (!kapsule) return json({ error: "Kapsule introuvable." }, 404);
+    if (String(kapsule.user_id) !== String(user.id) && !(await adminMemberState(request, env)).authorized) return json({ error: "Seul l'auteur voit qui a regardé sa Kapsule." }, 403);
+    const rows = (await db.prepare(`
+      SELECT v.viewed_at, u.id AS user_id, u.username, u.display_name, ${avatarSqlColumns("u")}
+      FROM community_kapsule_views v
+      JOIN community_users u ON u.id = v.user_id
+      WHERE v.kapsule_id = ?
+      ORDER BY v.viewed_at DESC
+      LIMIT 200
+    `).bind(kapsuleId).all()).results || [];
+    return json({ viewers: rows.map((row) => ({ userId: row.user_id, username: row.username, displayName: row.display_name || row.username, avatarUrl: avatarFromColumns(row, row.user_id), viewedAt: row.viewed_at })) });
+  }
+
   if (action === "add-kapsule" || action === "delete-kapsule") {
     await ensureKapsuleSchema(db);
     const now = new Date();
@@ -1932,6 +1975,7 @@ export async function onRequestPost({ request, env }) {
         : await db.prepare("SELECT media_url, media_public_id FROM community_kapsules WHERE id = ? AND user_id = ?").bind(kapsuleId, user.id).first();
       if (!target) return json({ error: "Kapsule introuvable ou non autorisée." }, 404);
       await db.prepare("DELETE FROM community_kapsules WHERE id = ?").bind(kapsuleId).run();
+      await db.prepare("DELETE FROM community_kapsule_views WHERE kapsule_id = ?").bind(kapsuleId).run();
       await destroyCloudinaryAsset(env, target.media_url, target.media_public_id).catch(() => "failed");
     }
     await globalThis.caches?.default?.delete(kapsuleCacheKey(new URL(request.url))).catch(() => {});
