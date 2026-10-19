@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "include": ["/api/*", "/kafpoints-web", "/kafpoints-web/*", "/social-app/admin"],
+  "exclude": ["/kafpoints-web/assets/*", "/kafpoints-web/*.css", "/kafpoints-web/*.js"]
+}

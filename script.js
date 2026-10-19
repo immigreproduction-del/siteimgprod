@@ -1208,6 +1208,9 @@ async function syncVerifiedListenSession(scope, track, position, duration, { for
   }
 }
 
+let communitySessionLoadedOnce = false;
+let remoteListeningEventsPending = false;
+
 function setPage(pageName) {
   const knownPage = [...pages].some((page) => page.dataset.view === pageName);
   const nextPage = knownPage ? pageName : "404";
@@ -1221,6 +1224,10 @@ function setPage(pageName) {
   });
 
   document.body.dataset.page = nextPage;
+  if (remoteListeningEventsPending && ["account", "wrapped"].includes(nextPage)) {
+    remoteListeningEventsPending = false;
+    void loadRemoteListeningEvents();
+  }
 
   navLinks.forEach((link) => {
     link.classList.toggle("active", link.dataset.page === navigationPage);
@@ -4637,14 +4644,23 @@ function maybeOpenAccountWelcome() {
 
 async function loadCommunityData() {
   try {
+    const sessionRequest = !communitySessionLoadedOnce && window.ImmigreSessionOnce
+      ? window.ImmigreSessionOnce()
+      : communityApi(null, "?view=session").catch(() => null);
+    communitySessionLoadedOnce = true;
     const [data, sessionData] = await Promise.all([
       communityApi(null, "?view=playlists"),
-      communityApi(null, "?view=session").catch(() => null),
+      sessionRequest,
     ]);
     communityUser = sessionData?.user || data.user || null;
     renderPrivateGameAccess();
     loadListeningHistory();
-    void loadRemoteListeningEvents();
+    // The listening history is only shown on the account and Wrapped pages: fetched there, not on every page.
+    remoteListeningEventsPending = true;
+    if (["account", "wrapped"].includes(document.body.dataset.page)) {
+      remoteListeningEventsPending = false;
+      void loadRemoteListeningEvents();
+    }
     communityPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
     updateCommunityAccountUi();
     renderCommunityPlaylists();
@@ -5149,10 +5165,10 @@ function startRadioQueuePolling() {
   }
 
   radioQueuePoll = window.setInterval(() => {
-    if (radioQueuePageActive()) {
+    if (radioQueuePageActive() && document.visibilityState === "visible") {
       loadRadioQueue();
     }
-  }, 3500);
+  }, 8000);
 }
 
 function renderRadioNow() {
@@ -7965,19 +7981,24 @@ socialNotificationToastOpen?.addEventListener("click", () => {
     }, 260);
   }
 });
+// Background refreshes cost one Cloudflare Functions call each: notifications every 45 s on Social,
+// every 3 min elsewhere; presence every minute and the feed every 2 min, on Social only.
+let lastSocialNotificationsPollAt = 0;
 window.setInterval(() => {
-  if (communityUser && document.visibilityState === "visible") {
-    void loadSocialNotifications({ notify: true });
-  }
-}, 18000);
+  if (!communityUser || document.visibilityState !== "visible") return;
+  const interval = document.body.dataset.page === "social" ? 45_000 : 180_000;
+  if (Date.now() - lastSocialNotificationsPollAt < interval - 1000) return;
+  lastSocialNotificationsPollAt = Date.now();
+  void loadSocialNotifications({ notify: true });
+}, 15_000);
 window.setInterval(() => {
   if (document.body.dataset.page === "social" && document.visibilityState === "visible") {
     void loadSocialPresence();
   }
-}, 30000);
+}, 60_000);
 window.setInterval(() => {
   if (document.body.dataset.page === "social" && document.visibilityState === "visible" && socialPosts.length) void loadSocialFeed({ silent: true });
-}, 90_000);
+}, 120_000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && communityUser) {
     void loadSocialNotifications({ notify: true });

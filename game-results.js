@@ -8,8 +8,23 @@
     if (!response.ok) throw new Error(data.error || "Enregistrement indisponible.");
     return data;
   }
+  // Only scores that were saved locally need sending; without any, no API call at all
+  // (this ran on every page load and every return to the tab).
+  function hasPendingResults() {
+    try {
+      if (typeof localStorage.key !== "function" || !Number.isFinite(localStorage.length)) return true;
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index) || "";
+        if (key.startsWith("immigre-blindtest-pending-") && JSON.parse(localStorage.getItem(key) || "[]").length) return true;
+      }
+    } catch {
+      return true;
+    }
+    return false;
+  }
   async function flush() {
     if (flushing) return flushing;
+    if (!hasPendingResults()) return {};
     flushing = (async () => {
       const user = (await request(null, "/api/community?view=session")).user;
       if (!user) return {};

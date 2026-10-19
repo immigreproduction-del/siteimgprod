@@ -371,8 +371,9 @@
   async function resolveAnnouncementIdentity(announcements) {
     if (!announcements.some((announcement) => announcement.audience !== "all") || announcementIdentity !== null) return announcementIdentity;
     try {
-      const response = await fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
-      const data = response.ok ? await response.json() : {};
+      const data = window.ImmigreSessionOnce
+        ? await window.ImmigreSessionOnce()
+        : await fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }).then((response) => (response.ok ? response.json() : {}));
       announcementIdentity = data?.user?.id ? { id: String(data.user.id) } : {};
     } catch {
       announcementIdentity = {};

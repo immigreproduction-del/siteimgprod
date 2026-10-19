@@ -449,8 +449,9 @@
       return;
     }
     try {
-      const response = await fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store" });
-      const data = response.ok ? await response.json() : {};
+      const data = window.ImmigreSessionOnce
+        ? await window.ImmigreSessionOnce()
+        : await fetch("/api/community?view=session", { credentials: "same-origin", cache: "no-store" }).then((response) => (response.ok ? response.json() : {}));
       setUser(data.user || null);
     } catch { setUser(null); }
   }

@@ -419,5 +419,21 @@
     root.classList.add("is-local-preview");
   }
 
-  void initialize();
+  // Admin tool: its data (calibration API, passport catalogue, QR preview) only loads when the
+  // admin page is opened, not for every visitor of the site.
+  let initialized = false;
+  const start = () => {
+    if (initialized) return;
+    initialized = true;
+    void initialize();
+  };
+  if (document.body.dataset.page === "admin" || root.classList.contains("is-local-preview")) start();
+  else {
+    const observer = new MutationObserver(() => {
+      if (document.body.dataset.page !== "admin") return;
+      observer.disconnect();
+      start();
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ["data-page"] });
+  }
 })();

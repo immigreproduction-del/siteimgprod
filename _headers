@@ -29,3 +29,9 @@
 
 /script.js
   Cache-Control: no-cache, must-revalidate
+
+/kafpoints-web/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
