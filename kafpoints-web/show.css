@@ -333,3 +333,16 @@
 @keyframes kqw-joker-press { 0% { transform: scale(1); } 40% { transform: scale(.86); } 100% { transform: scale(1); } }
 
 #kqmGame .kqm-joker-sequence { overflow: hidden; }
+
+/* Pas de cercles ajoutés sur les écrans de joker : on garde seulement ceux qui existaient déjà
+   (boutons de joker, photo de l'ami). Ni rayons tournants, ni ondes, ni ovales en plus. */
+#kqmGame .kqm-joker-sequence::before,
+#kqmGame .kqm-fx-call-rings { display: none !important; }
+#kqmGame .kqm-fx-fifty { gap: 10px; height: 96px; }
+#kqmGame .kqm-fx-fifty b { width: auto; height: auto; border: 0; border-radius: 0; background: none; color: #ffd46a; font-size: 4rem; line-height: 1; box-shadow: none; text-shadow: 0 0 24px rgba(255, 196, 70, .7); }
+#kqmGame .kqm-fx-fifty em { font-size: 3.4rem; }
+#kqmGame[data-joker="phone"] .kqm-joker-sequence > div > img { box-shadow: 0 0 34px rgba(80, 140, 255, .55); }
+@media (max-width: 760px) {
+  #kqmGame .kqm-fx-fifty b { width: auto; height: auto; font-size: 3rem; }
+}
+#kqmGame .kqm-fx-call-buttons i { width: 52px; height: 40px; border-radius: 12px; }
