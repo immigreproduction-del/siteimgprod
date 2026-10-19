@@ -17,6 +17,9 @@
   let audio = null;
   let options = {};
   let profile = { me: null, leaderboard: [] };
+  const MUTE_KEY = "immigre-almarj-muted";
+  let muted = false;
+  try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch {}
 
   const $ = (selector) => root?.querySelector(selector);
   const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -52,11 +55,13 @@
     return audio;
   }
   function play(name) {
+    if (muted) return;
     const element = audio?.[name];
     if (!element) return;
     try { element.currentTime = 0; element.play()?.catch(() => {}); } catch {}
   }
   function shot(kind = "hit") {
+    if (muted) return;
     const context = audio?.context;
     if (!context || context.state !== "running") return;
     const now = context.currentTime;
@@ -84,6 +89,7 @@
     thump.stop(now + .18);
   }
   function tick(high = false) {
+    if (muted) return;
     const context = audio?.context;
     if (!context || context.state !== "running") return;
     const now = context.currentTime;
@@ -112,7 +118,8 @@
       <div class="amt-scope" aria-hidden="true"><span>MODE SNIPER · x2</span></div>
       <header class="amt-hud">
         <button type="button" class="amt-close" data-amt-close aria-label="Quitter">×</button>
-        <div class="amt-score"><small>SCORE</small><strong data-amt-score>0</strong></div>
+        <div class="amt-score"><small>SCORE</small><strong data-amt-score>0</strong><em data-amt-best></em></div>
+        <button type="button" class="amt-mute" data-amt-mute aria-label="Couper le son" aria-pressed="false">♪</button>
         <div class="amt-clock"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" /><circle class="amt-clock-left" cx="22" cy="22" r="19" pathLength="100" data-amt-ring /></svg><b data-amt-time>45</b></div>
       </header>
       <div class="amt-combo" data-amt-combo><b data-amt-multi>x1</b><span><i data-amt-combo-bar></i></span><small data-amt-combo-text>COMBO 0</small></div>
@@ -132,11 +139,13 @@
         <ol class="amt-tiers">${Core.TIERS.map((tier) => `<li><b>${format(tier.score)}</b><small>+${tier.kp} KP</small></li>`).join("")}</ol>
         <section class="amt-board"><h2>Classement</h2><ol data-amt-board><li class="is-empty">Chargement…</li></ol></section>
       </section>
+      <section class="amt-panel amt-pause"><small>PAUSE</small><strong>Mission en attente</strong><p>Le chrono est arrêté.</p><button type="button" class="amt-play" data-amt-resume>REPRENDRE</button></section>
       <section class="amt-panel amt-count" aria-live="assertive"><strong data-amt-count>3</strong><small>PRÉPARE-TOI</small></section>
       <section class="amt-panel amt-end">
         <small class="amt-end-kicker" data-amt-end-kicker>MISSION TERMINÉE</small>
         <strong class="amt-final" data-amt-final>0</strong>
         <div class="amt-rank" data-amt-rank></div>
+        <div class="amt-next" data-amt-next></div>
         <dl class="amt-stats" data-amt-stats></dl>
         <p class="amt-note" data-amt-note></p>
         <div class="amt-actions"><button type="button" class="amt-play" data-amt-again>REJOUER</button><button type="button" class="amt-quit" data-amt-menu>Menu</button></div>
@@ -145,9 +154,12 @@
       if (event.target.closest("[data-amt-close]")) return close();
       if (event.target.closest("[data-amt-play], [data-amt-again]")) return startGame();
       if (event.target.closest("[data-amt-menu]")) return showMenu();
+      if (event.target.closest("[data-amt-resume]")) return resume();
+      if (event.target.closest("[data-amt-mute]")) return toggleMute();
     });
     root.querySelector("[data-amt-field]").addEventListener("pointerdown", onShoot);
     document.body.append(root);
+    paintMute();
   }
 
   function setScreen(screen) {
@@ -170,6 +182,8 @@
     node.innerHTML = rows.length
       ? rows.map((row) => `<li${row.rank <= 3 ? ` class="is-top${row.rank}"` : ""}><i>${row.rank}</i>${row.avatarUrl ? `<img src="${escape(row.avatarUrl)}" alt="" loading="lazy" />` : "<em></em>"}<span>${escape(row.displayName)}</span><b>${format(row.bestScore)}</b></li>`).join("")
       : `<li class="is-empty">Personne n'a encore de score. À toi.</li>`;
+    const me = profile.me;
+    if (me?.rank && me.rank > rows.length && me.bestScore > 0) node.insertAdjacentHTML("beforeend", `<li class="is-me"><i>${me.rank}</i><em></em><span>Toi</span><b>${format(me.bestScore)}</b></li>`);
   }
 
   async function loadProfile() {
@@ -198,7 +212,7 @@
     stopLoop();
     clearField();
     setScreen("count");
-    root.classList.remove("is-sniper", "is-hurry");
+    root.classList.remove("is-sniper", "is-hurry", "is-fever", "is-record");
     play("start");
     haptic("selection");
     const begun = performance.now();
@@ -226,12 +240,16 @@
       combo: 0,
       sniperUntil: -1,
       wave: 0,
+      best: Number(profile.me?.bestScore || 0),
+      recordShown: false,
+      pausedAt: 0,
       lastSecond: Math.ceil(Core.DURATION / 1000),
       startAt: performance.now(),
     };
     $("[data-amt-count]").textContent = "GO";
     restartAnimation($("[data-amt-count]"));
     setTimeout(() => { if (root?.dataset.screen === "count") setScreen("play"); }, 380);
+    $("[data-amt-best]").textContent = game.best ? `RECORD ${format(game.best)}` : "";
     paintScore();
     paintCombo();
     frame = requestAnimationFrame(loop);
@@ -247,7 +265,7 @@
 
   function loop() {
     frame = 0;
-    if (!game || !root?.isConnected) return;
+    if (!game || !root?.isConnected || game.pausedAt) return;
     const elapsed = performance.now() - game.startAt;
     // Nouvelles cibles.
     while (game.next < game.targets.length && game.targets[game.next].at <= elapsed) spawn(game.targets[game.next++]);
@@ -386,6 +404,11 @@
     const node = $("[data-amt-score]");
     node.textContent = format(Math.max(0, game.score));
     restartAnimation(node);
+    if (game.best > 0 && !game.recordShown && game.score > game.best) {
+      game.recordShown = true;
+      banner("NOUVEAU RECORD !", "is-combo");
+      root.classList.add("is-record");
+    }
   }
 
   function paintCombo() {
@@ -394,6 +417,7 @@
     $("[data-amt-combo-text]").textContent = `COMBO ${game.combo}`;
     $("[data-amt-combo-bar]").style.width = `${multiplier >= 4 ? 100 : ((game.combo % 5) / 5) * 100}%`;
     root.dataset.multi = String(multiplier);
+    root.classList.toggle("is-fever", multiplier >= 4);
   }
 
   // ---------- Effets ----------
@@ -457,6 +481,41 @@
     frame = 0;
   }
 
+  // ---------- Pause : l'appli passe en arrière-plan, le chrono s'arrête ----------
+  function pause() {
+    if (!game || game.pausedAt || root?.dataset.screen !== "play") return;
+    game.pausedAt = performance.now();
+    stopLoop();
+    for (const { node } of game.live.values()) node.style.animationPlayState = "paused";
+    setScreen("pause");
+  }
+  function resume() {
+    if (!game || !game.pausedAt) return;
+    const gap = performance.now() - game.pausedAt;
+    game.startAt += gap;
+    game.pausedAt = 0;
+    audio?.context?.resume?.().catch?.(() => {});
+    // Les cibles reprennent là où elles étaient.
+    for (const { node } of game.live.values()) node.style.animationPlayState = "running";
+    setScreen("play");
+    frame = requestAnimationFrame(loop);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") pause(); });
+  window.addEventListener("pagehide", pause);
+
+  function toggleMute() {
+    muted = !muted;
+    try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch {}
+    paintMute();
+  }
+  function paintMute() {
+    const button = $("[data-amt-mute]");
+    if (!button) return;
+    button.textContent = muted ? "×" : "♪";
+    button.setAttribute("aria-pressed", String(muted));
+    button.setAttribute("aria-label", muted ? "Remettre le son" : "Couper le son");
+  }
+
   // ---------- Fin ----------
   async function finish() {
     stopLoop();
@@ -465,7 +524,7 @@
     game = null;
     for (const { node } of done.live.values()) node.classList.add("is-gone");
     setTimeout(clearField, 260);
-    root.classList.remove("is-sniper", "is-hurry");
+    root.classList.remove("is-sniper", "is-hurry", "is-fever", "is-record");
     const result = Core.score(done.targets, done.shots);
     setScreen("end");
     haptic("success");
@@ -474,6 +533,10 @@
     $("[data-amt-rank]").innerHTML = result.tier
       ? `<b>${escape(result.tier.label)}</b><span>+${result.tier.kp} KP</span>`
       : `<b>Pas de palier</b><span>${format(Core.TIERS[0].score)} pts pour les premiers KP</span>`;
+    const nextTier = Core.TIERS.find((tier) => tier.score > result.score);
+    $("[data-amt-next]").innerHTML = nextTier
+      ? `<span><i style="width:${Math.min(100, (result.score / nextTier.score) * 100)}%"></i></span><small>Encore <b>${format(nextTier.score - result.score)} pts</b> pour +${nextTier.kp} KP</small>`
+      : `<small>Palier maximum atteint.</small>`;
     $("[data-amt-stats]").innerHTML = [
       ["Touchés", format(result.hits)],
       ["Précision", `${result.accuracy}%`],

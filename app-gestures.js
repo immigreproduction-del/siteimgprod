@@ -75,7 +75,7 @@
   const OWN_GESTURES = [
     "input", "textarea", "select", "[contenteditable]", "canvas", "video", "iframe",
     ".app-carousel", ".app-kapsules", ".hub-discovery-list", ".hub-mini-player", ".hub-player-screen",
-    ".kqm-game.is-immersive", ".kapsule-viewer", ".kapsule-composer", ".image-cropper", ".app-sheet",
+    ".kqm-game.is-immersive", ".amt", ".kapsule-viewer", ".kapsule-composer", ".image-cropper", ".app-sheet",
     "[data-voice-player]", ".hub-live-members", "#hubLiveMembers", ".app-emote-tabs", ".app-profile-tabs",
   ].join(",");
 

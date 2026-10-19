@@ -41,7 +41,12 @@ async function playerState(db, userId) {
     db.prepare("SELECT best_score, best_combo, games_played FROM community_almarj_scores WHERE user_id = ?").bind(userId).first(),
     db.prepare("SELECT COUNT(*) AS count FROM community_kafpoints_ledger WHERE user_id = ? AND action = 'almarj-score' AND created_at >= ?").bind(userId, kafDayStart()).first(),
   ]);
+  const bestScore = Number(best?.best_score || 0);
+  const above = bestScore > 0
+    ? await db.prepare("SELECT COUNT(*) AS count FROM community_almarj_scores WHERE best_score > ?").bind(bestScore).first()
+    : null;
   return {
+    rank: bestScore > 0 ? Number(above?.count || 0) + 1 : 0,
     bestScore: Number(best?.best_score || 0),
     bestCombo: Number(best?.best_combo || 0),
     gamesPlayed: Number(best?.games_played || 0),
