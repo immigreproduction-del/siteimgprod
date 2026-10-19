@@ -1096,6 +1096,7 @@
   }
 
   async function loadPushConfig() {
+    state.pushCheckedAt = Date.now();
     const hasPushApis = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
     const nativePlugin = nativeNotificationsPlugin();
     state.nativePushSupported = false;
@@ -2941,7 +2942,8 @@
     repairInteractiveState({ resetGesture: true });
     if (state.resumeRequest) return state.resumeRequest;
     const now = Date.now();
-    if (now - state.lastResumeRefreshAt < 1800) return;
+    // Coming back to the app often: one refresh every 15 s is enough.
+    if (now - state.lastResumeRefreshAt < 15_000) return;
     state.lastResumeRefreshAt = now;
     state.resumeRequest = (async () => {
       if (!state.user) await loadSession();
@@ -2949,7 +2951,7 @@
       state.screen === "feed" ? loadFeed({ silent: true }) : Promise.resolve(),
       state.screen === "profile" ? loadProfile() : Promise.resolve(),
       state.user ? loadNotifications() : Promise.resolve(),
-      state.user ? loadPushConfig() : Promise.resolve(),
+      state.user && now - (state.pushCheckedAt || 0) > 600_000 ? loadPushConfig() : Promise.resolve(),
       loadDailyVoteData(),
       ]);
     })().finally(() => { state.resumeRequest = null; });
@@ -3013,7 +3015,9 @@
         refreshAfterResume();
       }
     });
-    window.addEventListener("pageshow", () => {
+    // pageshow also fires on the first load: only a page restored from memory needs a refresh.
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
       check();
       refreshAfterResume();
     });
@@ -3565,10 +3569,10 @@
     });
     state.notificationTimer = setInterval(() => {
       if (state.user && document.visibilityState === "visible") loadNotifications({ notify: true });
-    }, 45_000);
+    }, 90_000);
     state.feedTimer = setInterval(() => {
       if (document.visibilityState === "visible" && state.screen === "feed") loadFeed({ silent: true });
-    }, 60_000);
+    }, 120_000);
     window.setInterval(() => {
       if (document.visibilityState === "visible") repairInteractiveState();
     }, 15_000);

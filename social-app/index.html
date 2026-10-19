@@ -38,7 +38,7 @@
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" />
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" />
-    <script src="/social-app-bootstrap.js?v=2"></script>
+    <script src="/social-app-bootstrap.js?v=3"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=60" />
@@ -215,7 +215,7 @@
             <section class="hub-passport-generated" aria-labelledby="hubPassportGeneratedTitle">
               <header><div><small>PASSEPORT MEMBRE</small><h2 id="hubPassportGeneratedTitle">Ton identité Immigré</h2></div><span>Aperçu paysage · haute qualité</span></header>
               <button class="hub-passport-preview" id="hubPassportPreview" type="button" aria-label="Afficher le passeport en grand">
-                <img id="hubPassportGeneratedImage" src="/assets/passport/member-passport-template.png" alt="Passeport membre personnalisé" />
+                <img loading="lazy" decoding="async" id="hubPassportGeneratedImage" src="/assets/passport/member-passport-template.png" alt="Passeport membre personnalisé" />
                 <span id="hubPassportGeneratedStatus">Signe pour finaliser ton passeport</span>
               </button>
               <button class="hub-passport-download" id="hubPassportDownload" type="button" disabled><span>Télécharger mon passeport</span><i aria-hidden="true">↓</i></button>
@@ -236,7 +236,7 @@
           <button class="hub-passport-lightbox-backdrop" type="button" data-passport-lightbox-close aria-label="Fermer l’aperçu"></button>
           <div class="hub-passport-lightbox-panel" role="dialog" aria-modal="true" aria-labelledby="hubPassportLightboxTitle">
             <header><strong id="hubPassportLightboxTitle">Passeport membre</strong><div><button type="button" id="hubPassportLightboxDownload" aria-label="Télécharger le passeport" title="Télécharger">↓</button><button type="button" data-passport-lightbox-close aria-label="Fermer" title="Fermer">×</button></div></header>
-            <img id="hubPassportLightboxImage" src="/assets/passport/member-passport-template.png" alt="Passeport membre en grand" />
+            <img loading="lazy" decoding="async" id="hubPassportLightboxImage" src="/assets/passport/member-passport-template.png" alt="Passeport membre en grand" />
           </div>
         </section>
 
@@ -269,7 +269,7 @@
           </header>
           <section class="hub-v2-game-list" aria-label="Jeux disponibles">
             <button class="is-kafmillion" type="button" data-kqm-entry data-app-view="kafmillion" aria-label="Jouer à Qui veut gagner des Kafpoints">
-              <img src="/assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints" />
+              <img loading="lazy" decoding="async" src="/assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints" />
             </button>
             <button class="is-blindtest" type="button" data-app-view="blindtest" aria-label="Jouer au Kafblindtest">
               <img src="/assets/app-preview/kafblindtest-banner.webp" alt="Kafblindtest" />
@@ -284,7 +284,7 @@
           <div class="app-view-heading hub-view-heading hub-music-heading"><div><p class="app-kicker" id="hubMusicViewKicker">Catalogue</p><h1 id="hubMusicViewTitle">Musique</h1></div><nav class="hub-music-space-switcher" aria-label="Navigation Musique et Klips"><button class="is-active" type="button" data-hub-music-space="music" aria-selected="true">Musiques</button><button type="button" data-hub-music-space="clips" aria-selected="false">Klips <span class="app-new-badge" data-v2-new="youtube-klips">Nouveau</span></button></nav><button class="app-icon-button" id="hubRandomTrack" type="button" aria-label="Musique aléatoire" title="Musique aléatoire">✦</button></div>
           <div class="hub-music-space is-active" data-hub-music-panel="music">
             <section class="hub-daily-kafmusic" id="hubDailyKafmusic" hidden aria-labelledby="hubDailyKafmusicTitle">
-              <img src="/assets/icons/kafmusique-du-jour.gif" alt="" />
+              <img loading="lazy" decoding="async" src="/assets/icons/kafmusique-du-jour.gif" alt="" />
               <span>
                 <small>KAFMUSIQUE DU JOUR · +20 KP</small>
                 <h2 id="hubDailyKafmusicTitle">La sélection du jour arrive...</h2>
@@ -908,7 +908,7 @@
       <div class="app-toast" id="appToast" hidden role="status" aria-live="polite"></div>
     </div>
     <audio id="hubAudio" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio><audio id="hubBlindtestAudio" preload="auto" playsinline webkit-playsinline></audio><iframe id="hubSoundCloud" title="Lecteur audio de secours" allow="autoplay" hidden></iframe>
-    <script src="https://w.soundcloud.com/player/api.js"></script>
+    <script src="https://w.soundcloud.com/player/api.js" async></script>
     <script src="/app-runtime.js?v=5" defer></script>
     <script src="/lib/shuffle-cycle.js?v=2" defer></script>
     <script src="/assets/passport/qrcode-browser.js?v=1" defer></script>
@@ -920,14 +920,13 @@
     <script src="/image-cropper.js?v=1" defer></script>
     <script src="/voice-capsules.js?v=7" defer></script>
     <script src="/social-comfort.js?v=2" defer></script>
-    <script src="/social-app.js?v=119" defer></script>
+    <script src="/social-app.js?v=120" defer></script>
     <script src="/app-admin.js?v=4" defer></script>
     <script src="/music-library.js?v=2" defer></script>
     <script src="/klip-library.js?v=1" defer></script>
-    <script src="/assets/vendor/hls.light.min.js?v=1" defer></script>
-    <script src="/audio-stream.js?v=1" defer></script>
+    <script src="/audio-stream.js?v=2" defer></script>
     <script src="/v3-welcome.js?v=2" defer></script>
-    <script src="/social-hub.js?v=95" defer></script>
+    <script src="/social-hub.js?v=96" defer></script>
     <script src="/kafmoments.js?v=3" defer></script>
     <script src="/social-pulse.js?v=4" defer></script>
     <script src="/app-gestures.js?v=2" defer></script>

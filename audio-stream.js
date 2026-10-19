@@ -7,12 +7,32 @@
     sessions.delete(audio);
     session?.destroy();
   }
+  let hlsLoading = null;
+  function loadHls() {
+    hlsLoading ||= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/assets/vendor/hls.light.min.js?v=1";
+      script.onload = resolve;
+      script.onerror = () => { hlsLoading = null; script.remove(); reject(new Error("hls.js indisponible")); };
+      document.head.append(script);
+    });
+    return hlsLoading;
+  }
   function attach(audio, track, onError = () => {}, onAttached = () => {}) {
     detach(audio);
     const session = { destroy() {} };
     sessions.set(audio, session);
     const fail = error => { if (sessions.get(audio) === session) onError(error); };
     const hls = track.streamFormat === "hls" || /[?&]format=hls(?:&|$)/.test(track.streamUrl || "");
+    // hls.js weighs 380 KB: it is only fetched the first time a browser really needs it.
+    if (hls && !window.Hls && !audio.canPlayType("application/vnd.apple.mpegurl")) {
+      loadHls().then(() => {
+        if (sessions.get(audio) !== session) return;
+        if (window.Hls) attach(audio, track, onError, onAttached);
+        else fail(new Error("Le format HLS est indisponible sur ce navigateur."));
+      }, () => fail(new Error("Le lecteur HLS n'a pas pu se charger.")));
+      return false;
+    }
     if (!hls || audio.canPlayType("application/vnd.apple.mpegurl")) {
       audio.removeAttribute("crossorigin");
       audio.src = track.streamUrl;

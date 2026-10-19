@@ -2876,8 +2876,8 @@
     window.addEventListener("focus", () => { recoverBackgroundCompletion(); void flushPendingListenRecords(); });
     window.addEventListener("pagehide", () => persistPlaybackSession(true));
     window.addEventListener("immigre:runtime-ready", () => { renderMusicDiscovery(); onViewChange(state.activeView); });
-    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "music" && state.musicCatalogTab === "radio") loadRadioQueue(); }, 30_000);
-    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 30_000);
+    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "music" && state.musicCatalogTab === "radio") loadRadioQueue(); }, 60_000);
+    window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 60_000);
   }
 
   window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity({ force: true }), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };

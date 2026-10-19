@@ -15,4 +15,41 @@
       setTimeout(() => document.documentElement.classList.remove("app-intro-play"), 1000);
     }
   } catch {}
+  // Shared API reads: every module asks for the session, votes, tracks... on its own.
+  // Identical GETs within a few seconds share one request; any write clears the cache.
+  const nativeFetch = window.fetch?.bind(window);
+  if (!nativeFetch) return;
+  const SHARE_MS = 4000;
+  const recent = new Map();
+  const abortError = () => new DOMException("La requête a été annulée.", "AbortError");
+  window.fetch = (input, init = {}) => {
+    const isRequest = typeof Request !== "undefined" && input instanceof Request;
+    const method = String(init.method || (isRequest ? input.method : "GET")).toUpperCase();
+    let url;
+    try { url = new URL(isRequest ? input.url : String(input), location.href); } catch { return nativeFetch(input, init); }
+    if (url.origin !== location.origin || !url.pathname.startsWith("/api/")) return nativeFetch(input, init);
+    if (method !== "GET") {
+      recent.clear();
+      return nativeFetch(input, init).finally(() => recent.clear());
+    }
+    if (isRequest || init.body || url.pathname.startsWith("/api/audio") || /[?&](refresh|resolve)=1/.test(url.search)) return nativeFetch(input, init);
+    const key = url.pathname + url.search;
+    let entry = recent.get(key);
+    if (!entry || Date.now() - entry.at > SHARE_MS) {
+      const { signal, ...options } = init;
+      entry = { at: Date.now(), response: nativeFetch(key, options) };
+      recent.set(key, entry);
+      const current = entry;
+      current.response.then((response) => { if (!response.ok && recent.get(key) === current) recent.delete(key); }, () => { if (recent.get(key) === current) recent.delete(key); });
+    }
+    const shared = entry.response.then((response) => response.clone());
+    const { signal } = init;
+    if (!signal) return shared;
+    if (signal.aborted) return Promise.reject(abortError());
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(abortError());
+      signal.addEventListener("abort", onAbort, { once: true });
+      shared.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    });
+  };
 })();
