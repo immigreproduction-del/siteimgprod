@@ -151,6 +151,11 @@
       : "";
     row.innerHTML = own + others.map((group) => `<div class="app-kapsule"><button type="button" class="app-kapsule-ring${groupSeen(group, seen) ? "" : " is-new"}" data-kapsule-open="${escape(group.userId)}" aria-label="Kapsules de ${escape(group.displayName)}"><img src="${escape(avatarSrc(group.avatarUrl))}" alt="" loading="lazy" decoding="async" /></button><small>${escape(group.displayName)}</small></div>`).join("");
     row.hidden = false;
+    // The first new Kapsule of the first circles is fetched in the background: opening one is then instant.
+    clearTimeout(renderKapsules.preload);
+    renderKapsules.preload = setTimeout(() => {
+      others.slice(0, 3).forEach((group) => void preloadItem(group.items.find((item) => !seen[item.id]) || group.items[0]));
+    }, 1500);
   }
 
   // Studio Kapsule, comme une story : l'appareil photo s'ouvre tout de suite, puis on écrit directement
@@ -327,9 +332,12 @@
         status.textContent = "Envoi de ta Kapsule…";
         try {
           const words = caption.value.trim();
-          // Photo + texte : le texte est incrusté dans l'image, pas besoin de légende en plus.
-          const burned = composer.kind === "image" && words ? await burnText(composer.file, words, composer.text, $in("[data-kapsule-stage]")) : null;
-          const file = burned || composer.file;
+          // Photo : réduite à la taille d'un écran avant l'envoi (une photo d'appareil fait souvent plusieurs Mo).
+          // Avec du texte, il est incrusté dans l'image, pas besoin de légende en plus.
+          const photo = composer.kind === "image" && composer.file.type !== "image/gif";
+          const prepared = photo ? await burnText(composer.file, words, composer.text, $in("[data-kapsule-stage]")) : null;
+          const burned = prepared && words ? prepared : null;
+          const file = prepared || composer.file;
           const asset = await kit().upload(file, composer.kind === "voice" ? { voice: true } : { allowAudio: false });
           const media = { ...asset, type: composer.kind === "voice" ? "voice" : asset.type };
           const data = await kit().api({ action: "add-kapsule", media, caption: burned ? "" : words });
@@ -361,7 +369,7 @@
   async function burnText(file, words, text, stage) {
     try {
       const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 2160 / Math.max(bitmap.width, bitmap.height));
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
       const width = Math.round(bitmap.width * scale);
       const height = Math.round(bitmap.height * scale);
       const canvas = document.createElement("canvas");
@@ -369,6 +377,11 @@
       canvas.height = height;
       const context = canvas.getContext("2d");
       context.drawImage(bitmap, 0, 0, width, height);
+      if (!words) {
+        bitmap.close?.();
+        const plain = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .86));
+        return plain && plain.size < file.size ? new File([plain], "kapsule.jpg", { type: "image/jpeg" }) : null;
+      }
       // L'éditeur montre la photo en entier (contain) : on retrouve la zone de la photo dans la scène.
       const box = stage.getBoundingClientRect();
       const fit = Math.min(box.width / width, box.height / height);
@@ -409,7 +422,7 @@
         context.shadowBlur = 0;
       });
       bitmap.close?.();
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .9));
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .88));
       return blob ? new File([blob], "kapsule.jpg", { type: "image/jpeg" }) : null;
     } catch {
       return null;
@@ -493,10 +506,55 @@
     sheet.addEventListener("pointerdown", (event) => event.stopPropagation());
   }
 
+  // Images sized for a phone screen (an original photo can weigh several MB).
+  function kapsuleImage(url) {
+    const value = String(url || "");
+    const sized = /res\.cloudinary\.com\/.+\/image\/upload\//.test(value) && !/\/image\/upload\/[^/]*w_\d/.test(value)
+      ? value.replace("/image/upload/", "/image/upload/c_limit,w_1080,q_auto:good/")
+      : value;
+    return kit()?.image?.(sized) || sized;
+  }
+  const preloaded = new Map();
+  function preloadItem(item) {
+    if (!item || item.mediaType === "video" || item.mediaType === "voice") return Promise.resolve();
+    const src = kapsuleImage(item.mediaUrl);
+    if (!preloaded.has(src)) {
+      const image = new Image();
+      image.decoding = "async";
+      image.src = src;
+      preloaded.set(src, (image.decode ? image.decode() : Promise.resolve()).catch(() => {}));
+      if (preloaded.size > 30) preloaded.delete(preloaded.keys().next().value);
+    }
+    return preloaded.get(src);
+  }
+  // The next two Kapsules load while this one is shown: tapping forward is then instant.
+  function preloadAhead() {
+    let { groupIndex, itemIndex } = viewer;
+    for (let count = 0; count < 2; count += 1) {
+      const group = kapsules.groups[groupIndex];
+      if (itemIndex < group.items.length - 1) itemIndex += 1;
+      else if (groupIndex < kapsules.groups.length - 1) { groupIndex += 1; itemIndex = 0; }
+      else return;
+      void preloadItem(kapsules.groups[groupIndex].items[itemIndex]);
+    }
+  }
+
+  // The current Kapsule stays on screen until the next image is ready: no black flash between two.
   function showItem() {
     const group = kapsules.groups[viewer.groupIndex];
     const item = group?.items[viewer.itemIndex];
     if (!item) return closeViewer();
+    cancelAnimationFrame(viewer.frame);
+    const token = viewer.token = (viewer.token || 0) + 1;
+    const ready = preloadItem(item);
+    let settled = false;
+    ready.then(() => { settled = true; });
+    Promise.race([ready, new Promise((resolve) => setTimeout(resolve, settled ? 0 : 1500))]).then(() => {
+      if (viewer && viewer.token === token) renderItem(group, item);
+    });
+  }
+
+  function renderItem(group, item) {
     markSeen(item.id);
     const user = kit()?.user?.();
     const own = user && String(user.id) === String(group.userId);
@@ -505,7 +563,7 @@
       ? `<video src="${escape(item.mediaUrl)}" playsinline webkit-playsinline autoplay data-kapsule-media></video>`
       : item.mediaType === "voice"
         ? `<div class="kapsule-voice"><img src="${escape(avatarSrc(group.avatarUrl))}" alt="" /><audio src="${escape(item.mediaUrl)}" autoplay playsinline data-kapsule-media></audio><span>🎙 Vocal</span></div>`
-        : `<img src="${escape(kit()?.image?.(item.mediaUrl) || item.mediaUrl)}" alt="" data-kapsule-media />`;
+        : `<img src="${escape(kapsuleImage(item.mediaUrl))}" alt="" decoding="sync" data-kapsule-media />`;
     const ago = agoLabel(item.createdAt);
     viewer.node.innerHTML = `<div class="kapsule-bars">${group.items.map((entry, index) => `<i><b style="width:${index < viewer.itemIndex ? 100 : 0}%"></b></i>`).join("")}</div>
       <header class="kapsule-head"><img src="${escape(avatarSrc(group.avatarUrl))}" alt="" /><strong>${escape(group.displayName)}</strong><small>${ago}</small>${own ? `<button type="button" data-kapsule-delete="${escape(item.id)}" aria-label="Supprimer cette Kapsule">Supprimer</button>` : ""}<button type="button" data-kapsule-close aria-label="Fermer">×</button></header>
@@ -517,6 +575,9 @@
     viewer.elapsed = 0;
     viewer.startedAt = performance.now();
     const node = viewer.node.querySelector("[data-kapsule-media]");
+    viewer.media = node;
+    viewer.bar = viewer.node.querySelectorAll(".kapsule-bars b")[viewer.itemIndex];
+    preloadAhead();
     if (node && node.tagName !== "IMG") {
       node.addEventListener("ended", () => next());
       node.play?.().catch(() => {});
@@ -527,7 +588,7 @@
   }
 
   function itemDuration() {
-    const node = viewer?.node.querySelector("[data-kapsule-media]");
+    const node = viewer?.media;
     if (node && node.tagName !== "IMG" && Number.isFinite(node.duration) && node.duration > 0) return node.duration * 1000;
     return IMAGE_DURATION;
   }
@@ -537,11 +598,11 @@
     const now = performance.now();
     if (!viewer.paused) viewer.elapsed += now - viewer.startedAt;
     viewer.startedAt = now;
-    const node = viewer.node.querySelector("[data-kapsule-media]");
+    const node = viewer.media;
     const progress = node && node.tagName !== "IMG" && node.duration > 0
       ? node.currentTime / node.duration
       : viewer.elapsed / IMAGE_DURATION;
-    const bar = viewer.node.querySelectorAll(".kapsule-bars b")[viewer.itemIndex];
+    const bar = viewer.bar;
     if (bar) bar.style.width = `${Math.min(100, progress * 100)}%`;
     if ((!node || node.tagName === "IMG") && viewer.elapsed >= itemDuration()) return next();
     viewer.frame = requestAnimationFrame(tick);
