@@ -2151,6 +2151,14 @@ function advanceGlobalTrack(widget, requestId = globalPlayerRequestId) {
   window.clearTimeout(globalPlayerAdvanceTimer);
   // Leave SoundCloud's FINISH/PLAY_PROGRESS callback before loading the next
   // source. Calling load() re-entrantly can leave the widget paused at 0:00.
+  // Native audio chains in a microtask: in a background tab Chrome throttles timers
+  // once the page goes silent, which could stop the chain between two tracks.
+  if (widget.nativeAudio) {
+    Promise.resolve().then(() => {
+      if (requestId === globalPlayerRequestId) playNextTrack({ automatic: true });
+    });
+    return;
+  }
   globalPlayerAdvanceTimer = window.setTimeout(() => {
     if (requestId === globalPlayerRequestId) playNextTrack({ automatic: true });
   }, 120);
@@ -5886,7 +5894,9 @@ function globalPlayerIframeSource(track, autoPlay = true) {
 }
 
 function updateTrackButtonState(button, isPlaying) {
-  if (!button) {
+  // Tracks chained from the player may have no card on screen (another catalogue page, another tab):
+  // they get a stand-in { dataset } object, which must not break the player state.
+  if (!button?.classList) {
     return;
   }
   button.classList.toggle("is-playing", isPlaying);
@@ -5972,6 +5982,15 @@ function requestGlobalPlayerPlayback(widget, request = globalPlayerActiveRequest
         confirmGlobalPlayerPlayback(widget, request.requestId);
         return;
       }
+      const audio = widget.nativeAudio ? document.querySelector("#globalPlayerAudio") : null;
+      // A native stream that is still loading (slow network, throttled background tab) is not a failure:
+      // wait for it instead of restarting it or switching player. Real errors arrive through onError.
+      if (audio && !audio.error && audio.networkState !== HTMLMediaElement.NETWORK_NO_SOURCE && globalPlayerStartAttempts < 5) {
+        globalPlayerStartAttempts += 1;
+        reportGlobalPlayerStall("slow-start", widget, globalPlayerStartAttempts);
+        requestGlobalPlayerPlayback(widget, request);
+        return;
+      }
       if (globalPlayerStartAttempts < 1) {
         globalPlayerStartAttempts += 1;
         widget.seekTo(0);
@@ -5984,6 +6003,7 @@ function requestGlobalPlayerPlayback(widget, request = globalPlayerActiveRequest
         resetGlobalPlayerWidgetForFallback(request);
         return;
       }
+      reportGlobalPlayerStall("gave-up", widget, globalPlayerStartAttempts);
       globalPlayerPlaybackIntent = false;
       updateTrackButtonState(activeButton, false);
       setGlobalPlayerPlaying(false);
@@ -5995,6 +6015,40 @@ function requestGlobalPlayerPlayback(widget, request = globalPlayerActiveRequest
     });
   }, 4000);
 }
+
+// Anonymous diagnostics (only with the visitor's consent, see app-runtime.js) to understand
+// stalls that only happen on some machines.
+function reportGlobalPlayerStall(reason, widget, attempt = 0) {
+  const audio = widget?.nativeAudio ? document.querySelector("#globalPlayerAudio") : null;
+  window.ImmigreRuntime?.diagnostic?.("player-stall", reason, {
+    hidden: document.visibilityState === "hidden",
+    native: Boolean(widget?.nativeAudio),
+    attempt,
+    readyState: audio?.readyState ?? -1,
+    networkState: audio?.networkState ?? -1,
+    format: String(activeTrack?.streamFormat || ""),
+  });
+}
+
+// When the visitor comes back to the tab, finish what background throttling may have stopped:
+// a track that ended without chaining, or a requested track that never started.
+function resumeGlobalPlayerAfterBackground() {
+  if (document.visibilityState !== "visible" || !activeTrack || !activeTrackWidget?.nativeAudio) return;
+  const audio = document.querySelector("#globalPlayerAudio");
+  if (!audio) return;
+  const requestId = globalPlayerRequestId;
+  if (audio.ended && globalPlayerAdvanceRequestId !== requestId && !globalPlayerRepeatEnabled) {
+    reportGlobalPlayerStall("ended-without-chaining", activeTrackWidget);
+    globalPlayerAdvanceRequestId = requestId;
+    playNextTrack({ automatic: true });
+    return;
+  }
+  if (globalPlayerPlaybackIntent && audio.paused && !audio.ended && globalPlayerActiveRequest?.requestId === requestId) {
+    requestGlobalPlayerPlayback(activeTrackWidget, globalPlayerActiveRequest);
+  }
+}
+
+document.addEventListener("visibilitychange", resumeGlobalPlayerAfterBackground);
 
 function syncGlobalPlayerTiming(widget, requestId, attempt = 0) {
   if (requestId !== globalPlayerRequestId || !widget) {

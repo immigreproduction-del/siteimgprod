@@ -15,4 +15,13 @@ assert.match(start, /\}, 4000\);/, "slow streams get 4 s to start before the ret
 assert.match(start, /if \(Number\(position \|\| 0\) > 0\) \{\s*confirmGlobalPlayerPlayback/, "any progress counts as started");
 assert.match(toggle, /globalPlayerPlaybackIntent = false;\s*globalPlayerUserPausedAt = Date\.now\(\);/, "a user pause is remembered");
 
+// Chained tracks with no card on screen use a stand-in { dataset } button: it must not throw
+// (that left the button on Play and swallowed the "finish" event, so nothing chained).
+const buttonState = script.slice(script.indexOf("function updateTrackButtonState("), script.indexOf("function resetTrackButtonStates("));
+assert.match(buttonState, /if \(!button\?\.classList\) \{/, "stand-in buttons are ignored instead of throwing");
+const stream = fs.readFileSync(path.join(__dirname, "..", "audio-stream.js"), "utf8");
+assert.match(stream, /forEach\(fn => \{ try \{ fn\(payload\); \} catch/, "one failing listener cannot swallow the next audio event");
+assert.match(script.slice(script.indexOf("function advanceGlobalTrack("), script.indexOf("function stopGlobalPlayerProgressWatcher(")), /if \(widget\.nativeAudio\) \{\s*Promise\.resolve\(\)\.then/, "native audio chains without a throttled timer");
+assert.match(script, /document\.addEventListener\("visibilitychange", resumeGlobalPlayerAfterBackground\)/, "coming back to the tab resumes a stopped chain");
+
 console.log("web player chaining ok");

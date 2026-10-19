@@ -47,7 +47,8 @@
   function createWidget(audio, onError) {
     const handlers = new Map();
     let generation = 0, durationMs = 0, ready = null;
-    const emit = (type, payload) => [...(handlers.get(type) || [])].forEach(fn => fn(payload));
+    // One failing listener must never swallow the next event (e.g. "finish" right after the last progress).
+    const emit = (type, payload) => [...(handlers.get(type) || [])].forEach(fn => { try { fn(payload); } catch (error) { console.error(error); } });
     const duration = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : durationMs;
     const progress = () => emit(events.PLAY_PROGRESS, { currentPosition: audio.currentTime * 1000, duration: duration() });
     const listeners = {
