@@ -351,6 +351,8 @@ const socialUploadStatus = document.querySelector("#socialUploadStatus");
 const socialUploadDropzone = document.querySelector(".social-upload-dropzone");
 const socialNotificationsButton = document.querySelector("#socialNotificationsButton");
 const socialNotificationsBadge = document.querySelector("#socialNotificationsBadge");
+const siteNotificationsButton = document.querySelector("#siteNotificationsButton");
+const siteNotificationsBadge = document.querySelector("#siteNotificationsBadge");
 const socialNotificationsPanel = document.querySelector("#socialNotificationsPanel");
 const socialNotificationsList = document.querySelector("#socialNotificationsList");
 const socialNotificationsSummary = document.querySelector("#socialNotificationsSummary");
@@ -564,27 +566,6 @@ const adminNotificationDelivery = document.querySelector("#adminNotificationDeli
 const adminNotificationStatus = document.querySelector("#adminNotificationStatus");
 const publicScoreboardList = document.querySelector("#publicScoreboardList");
 const scoreboardRefresh = document.querySelector("#scoreboardRefresh");
-const gameBoard = document.querySelector("#gameBoard");
-const gameTarget = document.querySelector("#gameTarget");
-const gameStart = document.querySelector("#gameStart");
-const gameFullscreen = document.querySelector("#gameFullscreen");
-const gameHud = document.querySelector(".game-hud");
-const gameScore = document.querySelector("#gameScore");
-const gameTime = document.querySelector("#gameTime");
-const gameOverlay = document.querySelector("#gameOverlay");
-const gameStartSound = document.querySelector("#gameStartSound");
-const gameSniperSound = document.querySelector("#gameSniperSound");
-const gameDunkSound = document.querySelector("#gameDunkSound");
-const bonusTargets = document.querySelectorAll("[data-game-target].bonus");
-const dailyKafmusicGame = document.querySelector("#dailyKafmusicGame");
-const webDailyKafmusicAudio = document.querySelector("#webDailyKafmusicAudio");
-const webBlindtestGame = document.querySelector("#webBlindtestGame");
-const webBlindtestAudio = document.querySelector("#webBlindtestAudio");
-const webBlindtestState = { active: false, countdown: false, answered: false, round: 0, score: 0, pool: [], current: null, options: [], roundStartedAt: 0, roundDurationMs: 8500, correctTimeMs: 0, timer: null, nextTimer: null, countdownTimer: null, audioToken: 0, sound: true };
-let dailyKafmusicTrack = null;
-let dailyKafmusicDay = "";
-let dailyKafmusicClaimed = false;
-let dailyKafmusicStarted = false;
 
 function escapeHtml(value) {
   return String(value)
@@ -734,33 +715,12 @@ let queueYouTubePlayer = null;
 let queueYouTubeApiReady = null;
 let queueSoundCloudEndTimer = null;
 const queueTitleCache = new Map();
-let gameActive = false;
-let gameTimer = null;
-let gameBonusTimer = null;
-let gameCountdownTimer = null;
-let gameRemaining = 30;
-let gamePoints = 0;
-let gameStarting = false;
-let gameEnded = false;
+
 let scoreboard = [];
-let lastGameScore = 0;
-let gameBonusHits = 0;
-let gameMalusHits = 0;
+
 let lastGameBonusHits = 0;
 let lastGameMalusHits = 0;
 
-function isMobilePortraitGame() {
-  return window.matchMedia("(max-width: 760px) and (orientation: portrait)").matches;
-}
-
-function updateGameScore(delta) {
-  gamePoints = Math.max(0, gamePoints + delta);
-  gameScore.textContent = String(gamePoints);
-  gameScore.classList.toggle("penalty", delta < 0);
-  if (delta < 0) {
-    window.setTimeout(() => gameScore.classList.remove("penalty"), 180);
-  }
-}
 
 function isCompactClipViewport() {
   return window.matchMedia("(max-width: 760px)").matches;
@@ -1278,13 +1238,6 @@ function setPage(pageName) {
     stopRadio();
   }
 
-  if (nextPage !== "game") {
-    closeNativeWebGames();
-    stopGame();
-  } else {
-    window.setTimeout(refreshGameStartOverlay, 120);
-  }
-
   const route = nextPage === "admin" && document.documentElement.classList.contains("app-admin-mode")
     ? "/social-app/admin"
     : nextPage === "home"
@@ -1410,61 +1363,6 @@ function renderPrivateGameAccess() {
   });
 }
 
-function webGameDay() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
-function webDailyTrackIndex(day, length) {
-  let hash = 2166136261;
-  for (const character of day) {
-    hash ^= character.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-  return length ? Math.abs(hash >>> 0) % length : -1;
-}
-
-function selectWebDailyKafmusic() {
-  const playable = tracks.filter((track) => track?.streamUrl && track.title);
-  const index = webDailyTrackIndex(webGameDay(), playable.length);
-  return index >= 0 ? playable[index] : null;
-}
-
-function renderWebDailyKafmusic() {
-  if (!dailyKafmusicGame) return;
-  const day = webGameDay();
-  if (day !== dailyKafmusicDay) {
-    dailyKafmusicDay = day;
-    dailyKafmusicTrack = selectWebDailyKafmusic();
-    dailyKafmusicClaimed = false;
-    dailyKafmusicStarted = false;
-    resetVerifiedListenSession("web-daily-kafmusic");
-    webDailyKafmusicAudio?.pause();
-    if (webDailyKafmusicAudio) webDailyKafmusicAudio.removeAttribute("src");
-  }
-  const track = dailyKafmusicTrack || selectWebDailyKafmusic();
-  dailyKafmusicTrack = track;
-  const artwork = document.querySelector("#webDailyKafmusicArtwork");
-  const title = document.querySelector("#webDailyKafmusicTitle");
-  const account = document.querySelector("#webDailyKafmusicAccount");
-  const status = document.querySelector("#webDailyKafmusicStatus");
-  const button = document.querySelector("#webDailyKafmusicStart");
-  if (!track) {
-    if (title) title.textContent = "Catalogue en préparation...";
-    if (status) status.textContent = "Les titres du jour ne sont pas encore disponibles.";
-    if (button) button.disabled = true;
-    return;
-  }
-  if (artwork) artwork.src = track.artwork || "assets/icons/kafmusique-du-jour.gif";
-  if (title) title.textContent = track.title;
-  if (account) account.textContent = track.account || "Immigré Production";
-  if (status && !dailyKafmusicStarted) status.textContent = dailyKafmusicClaimed ? "Mission déjà validée aujourd'hui." : "Écoute le titre en entier pour valider les 20 Kafpoints.";
-  if (status && !dailyKafmusicStarted && !dailyKafmusicClaimed) status.textContent = "Ecoute au moins la moitie du titre pour valider les 20 Kafpoints.";
-  if (button) {
-    button.disabled = false;
-    button.textContent = dailyKafmusicClaimed ? "Réécouter le titre" : dailyKafmusicStarted ? "Lecture en cours..." : "Écouter le titre";
-  }
-}
 
 function setSocialSurface(surface, { updateUrl = true, scroll = true } = {}) {
   const nextSurface = surface === "hub" ? "hub" : "social";
@@ -1491,274 +1389,6 @@ function setSocialSurface(surface, { updateUrl = true, scroll = true } = {}) {
   if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-async function loadWebDailyKafmusicStatus() {
-  if (!dailyKafmusicTrack?.id) return;
-  try {
-    const response = await fetch(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(dailyKafmusicTrack.id)}`, { credentials: "same-origin", cache: "no-store" });
-    if (response.ok) dailyKafmusicClaimed = Boolean((await response.json()).claimed);
-  } catch {}
-  renderWebDailyKafmusic();
-}
-
-async function claimWebDailyKafmusic(listenSessionId) {
-  if (!dailyKafmusicTrack || dailyKafmusicClaimed || !listenSessionId) return;
-  const status = document.querySelector("#webDailyKafmusicStatus");
-  try {
-    const response = await fetch("/api/kafpoints", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: dailyKafmusicTrack.id, listenSessionId }) });
-    if (response.status === 401) {
-      if (status) status.textContent = "Konnecte-toi pour valider les Kafpoints.";
-      return;
-    }
-    if (!response.ok) throw new Error();
-    dailyKafmusicClaimed = true;
-    if (status) status.textContent = "Lecture terminée : +20 Kafpoints ajoutés à ton solde.";
-    renderWebDailyKafmusic();
-    if (status) status.textContent = "Moitié du titre écoutée : +20 Kafpoints ajoutés à ton solde.";
-    window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
-  } catch {
-    if (status) status.textContent = "La récompense n'a pas pu être validée. Réessaie après une nouvelle lecture.";
-  }
-}
-
-function webShuffle(items) {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const target = Math.floor(Math.random() * (index + 1));
-    [result[index], result[target]] = [result[target], result[index]];
-  }
-  return result;
-}
-
-function webUniqueTracks(items) {
-  const seen = new Set();
-  return items.filter((track) => {
-    const key = String(track?.title || "").trim().toLocaleLowerCase("fr");
-    if (!key || !track.streamUrl || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-async function loadWebBlindtestLeaderboard() {
-  const list = document.querySelector("#webBlindtestLeaderboard");
-  if (!list) return;
-  try {
-    const data = await communityApi(null, "?view=blindtest-scores");
-    const scores = Array.isArray(data.scores) ? data.scores.slice(0, 10) : [];
-    list.innerHTML = scores.length ? scores.map((score) => `<div class="web-blindtest-rank"><b>${score.rank}</b><span>${escapeHtml(score.displayName || score.username)}</span><strong>${score.bestScore}/10</strong></div>`).join("") : "<p>Aucun score pour le moment.</p>";
-  } catch {
-    list.innerHTML = "<p>Classement indisponible.</p>";
-  }
-}
-
-function stopWebBlindtest() {
-  const state = webBlindtestState;
-  state.active = false;
-  state.countdown = false;
-  state.audioToken += 1;
-  cancelAnimationFrame(state.timer);
-  clearTimeout(state.nextTimer);
-  clearTimeout(state.countdownTimer);
-  webBlindtestAudio?.pause();
-  if (webBlindtestAudio) webBlindtestAudio.removeAttribute("src");
-}
-
-function renderWebBlindtestRound() {
-  const state = webBlindtestState;
-  const artwork = document.querySelector("#webBlindtestArtwork");
-  const prompt = document.querySelector("#webBlindtestPrompt");
-  const feedback = document.querySelector("#webBlindtestFeedback");
-  const options = document.querySelector("#webBlindtestOptions");
-  const round = document.querySelector("#webBlindtestRound");
-  const score = document.querySelector("#webBlindtestScore");
-  const stage = document.querySelector("#webBlindtestStage");
-  const start = document.querySelector("#webBlindtestStart");
-  if (!state.current || !options) return;
-  state.options = webShuffle([state.current, ...webShuffle(tracks.filter((track) => track.id !== state.current.id && track.title !== state.current.title && track.streamUrl)).slice(0, 3)]);
-  state.answered = false;
-  state.roundDurationMs = Math.max(5200, 9000 - state.round * 360);
-  if (round) round.textContent = `Manche ${state.round} / ${state.pool.length}`;
-  if (score) score.textContent = `${state.score} point${state.score > 1 ? "s" : ""}`;
-  if (prompt) prompt.textContent = "Quel est ce titre ?";
-  if (feedback) feedback.textContent = "Écoute bien l'extrait surprise.";
-  if (artwork) artwork.src = state.current.artwork || "assets/logos/immigre-production-logo-poster.png";
-  stage?.classList.remove("is-revealed", "is-correct", "is-wrong");
-  options.innerHTML = state.options.map((track, index) => `<button type="button" data-web-blind-answer="${escapeHtml(track.id)}" disabled><span>${String.fromCharCode(65 + index)}</span><strong>${escapeHtml(track.title)}</strong></button>`).join("");
-  if (start) start.hidden = true;
-  playWebBlindtestAudio();
-}
-
-function startWebBlindtestTimer() {
-  const state = webBlindtestState;
-  const timer = document.querySelector("#webBlindtestTimer");
-  const feedback = document.querySelector("#webBlindtestFeedback");
-  const options = document.querySelector("#webBlindtestOptions");
-  state.roundStartedAt = performance.now();
-  state.deadline = state.roundStartedAt + state.roundDurationMs;
-  if (feedback) feedback.textContent = `${state.options.length} choix · ${(state.roundDurationMs / 1000).toFixed(1).replace(".0", "")} secondes.`;
-  options?.querySelectorAll("button").forEach((button) => { button.disabled = false; });
-  const update = () => {
-    const remaining = Math.max(0, state.deadline - performance.now());
-    if (timer) timer.style.width = `${(remaining / state.roundDurationMs) * 100}%`;
-    if (remaining <= 0) return answerWebBlindtest("");
-    state.timer = requestAnimationFrame(update);
-  };
-  update();
-}
-
-function playWebBlindtestAudio() {
-  const state = webBlindtestState;
-  const audio = webBlindtestAudio;
-  if (!audio || !state.current?.streamUrl) return;
-  const token = ++state.audioToken;
-  audio.pause();
-  audio.src = new URL(state.current.streamUrl, location.href).href;
-  audio.muted = !state.sound;
-  audio.volume = 0.82;
-  audio.onloadedmetadata = () => {
-    if (!state.active || token !== state.audioToken) return;
-    const duration = Number(audio.duration);
-    if (Number.isFinite(duration) && duration > 22) {
-      const start = Math.min(12, duration * .18);
-      const end = Math.max(start, duration - Math.max(8, state.roundDurationMs / 1000 + 2));
-      audio.currentTime = start + Math.random() * Math.max(0, end - start);
-    }
-    audio.play().then(startWebBlindtestTimer).catch(() => {
-      const feedback = document.querySelector("#webBlindtestFeedback");
-      if (feedback) feedback.textContent = "Le navigateur a bloqué l'extrait. Appuie sur relancer.";
-    });
-  };
-  audio.onended = () => answerWebBlindtest("");
-  audio.load();
-}
-
-async function answerWebBlindtest(trackId) {
-  const state = webBlindtestState;
-  if (!state.active || state.answered || !state.roundStartedAt) return;
-  const runId = state.runId;
-  const round = state.round;
-  const answerTime = Math.max(0, Math.min(state.roundDurationMs, performance.now() - state.roundStartedAt));
-  state.answered = true;
-  cancelAnimationFrame(state.timer);
-  webBlindtestAudio?.pause();
-  let correct = trackId === state.current.id;
-  if (state.runId) {
-    try { correct = (await window.ImmigreGameResults.answerBlind(state.runId, state.round - 1, trackId)).result.isCorrect; }
-    catch {
-      if (!state.active || state.runId !== runId || state.round !== round) return;
-      const feedback = document.querySelector("#webBlindtestFeedback");
-      if (feedback) {
-        feedback.innerHTML = 'Connexion interrompue. <button type="button">Réessayer</button>';
-        feedback.querySelector("button").addEventListener("click", () => { state.answered = false; void answerWebBlindtest(trackId); }, { once: true });
-      }
-      return;
-    }
-    if (!state.active || state.runId !== runId || state.round !== round) return;
-  }
-  if (correct) {
-    state.score += 1;
-    state.correctTimeMs += answerTime;
-  }
-  const stage = document.querySelector("#webBlindtestStage");
-  const prompt = document.querySelector("#webBlindtestPrompt");
-  const feedback = document.querySelector("#webBlindtestFeedback");
-  const score = document.querySelector("#webBlindtestScore");
-  if (score) score.textContent = `${state.score} point${state.score > 1 ? "s" : ""}`;
-  if (prompt) prompt.textContent = state.current.title;
-  if (feedback) feedback.textContent = correct ? `Bonne réponse en ${(answerTime / 1000).toFixed(2)} s !` : "Raté. Voilà le titre qu'il fallait trouver.";
-  stage?.classList.add("is-revealed", correct ? "is-correct" : "is-wrong");
-  document.querySelectorAll("[data-web-blind-answer]").forEach((button) => {
-    button.disabled = true;
-    if (button.dataset.webBlindAnswer === state.current.id) button.classList.add("is-answer");
-    else if (button.dataset.webBlindAnswer === trackId) button.classList.add("is-wrong-answer");
-  });
-  state.nextTimer = window.setTimeout(nextWebBlindtestRound, 1300);
-}
-
-async function finishWebBlindtest() {
-  const state = webBlindtestState;
-  state.active = false;
-  cancelAnimationFrame(state.timer);
-  webBlindtestAudio?.pause();
-  const round = document.querySelector("#webBlindtestRound");
-  const prompt = document.querySelector("#webBlindtestPrompt");
-  const feedback = document.querySelector("#webBlindtestFeedback");
-  const options = document.querySelector("#webBlindtestOptions");
-  const start = document.querySelector("#webBlindtestStart");
-  if (round) round.textContent = "Partie terminée";
-  if (prompt) prompt.textContent = `${state.score} / ${state.pool.length}`;
-  if (feedback) feedback.textContent = state.score >= 8 ? "Kafmaster. Tes oreilles sont officiellement homologuées." : state.score >= 5 ? "Pas mal du tout. Encore une partie ?" : "Il va falloir réviser le catalogue Immigré Prod.";
-  if (options) options.innerHTML = "";
-  if (start) { start.hidden = false; start.textContent = "Rejouer"; }
-  try {
-    const data = await window.ImmigreGameResults.submitBlind(state.runId, state.userId);
-    if (!data) return;
-    const list = document.querySelector("#webBlindtestLeaderboard");
-    const scores = Array.isArray(data.scores) ? data.scores.slice(0, 10) : [];
-    if (list) list.innerHTML = scores.map((score) => `<div class="web-blindtest-rank"><b>${score.rank}</b><span>${escapeHtml(score.displayName || score.username)}</span><strong>${score.bestScore}/10</strong></div>`).join("") || "<p>Aucun score pour le moment.</p>";
-    window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
-  } catch (error) {
-    if (feedback) feedback.textContent += " Résultat conservé, envoi au retour de la connexion.";
-  }
-}
-
-function nextWebBlindtestRound() {
-  const state = webBlindtestState;
-  if (!state.active) return;
-  if (state.round >= state.pool.length) return finishWebBlindtest();
-  state.round += 1;
-  state.current = state.pool[state.round - 1];
-  renderWebBlindtestRound();
-}
-
-async function startWebBlindtest() {
-  if (tracks.filter((track) => track.streamUrl && track.title).length < 4) {
-    const feedback = document.querySelector("#webBlindtestFeedback");
-    if (feedback) feedback.textContent = "Les titres sont encore en préparation.";
-    return;
-  }
-  stopWebBlindtest();
-  const state = webBlindtestState;
-  state.active = true;
-  state.round = 0;
-  state.score = 0;
-  state.correctTimeMs = 0;
-  state.pool = webShuffle(webUniqueTracks(tracks)).slice(0, 10);
-  try {
-    const issued = await window.ImmigreGameResults.startBlind();
-    state.runId = issued?.runId || ""; state.userId = issued?.userId || "";
-    if (issued) state.pool = issued.questions;
-  } catch { state.active = false; return; }
-  const feedback = document.querySelector("#webBlindtestFeedback");
-  if (feedback) feedback.textContent = "Prépare-toi...";
-  let count = 3;
-  const tick = () => {
-    if (!state.active) return;
-    if (feedback) feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !";
-    if (count <= 0) return nextWebBlindtestRound();
-    count -= 1;
-    state.countdownTimer = window.setTimeout(tick, 700);
-  };
-  tick();
-}
-
-function openNativeWebGame(kind) {
-  if (!canTestPrivateGames()) return;
-  document.querySelectorAll("[data-web-private-panel]").forEach((panel) => { panel.hidden = panel.dataset.webPrivatePanel !== kind; });
-  if (kind === "daily-kafmusic") {
-    renderWebDailyKafmusic();
-    void loadWebDailyKafmusicStatus();
-  }
-  if (kind === "blindtest") void loadWebBlindtestLeaderboard();
-  document.querySelector(`[data-web-private-panel="${kind}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-function closeNativeWebGames() {
-  document.querySelectorAll("[data-web-private-panel]").forEach((panel) => { panel.hidden = true; });
-  webDailyKafmusicAudio?.pause();
-  dailyKafmusicStarted = false;
-  stopWebBlindtest();
-}
 
 function navigateToCommunityProfile(profileId, username = "") {
   activeProfileId = String(profileId || "").trim();
@@ -2458,7 +2088,7 @@ function renderPlaybackQueue() {
         <li class="global-player-queue-item">
           <span>${index + 1}</span>
           <button class="global-player-queue-track" type="button" data-queue-play-index="${index}" aria-label="Lire ${escapeHtml(track.title)}">
-            <img src="${escapeHtml(track.artwork)}" alt="" loading="lazy" />
+            <img src="${thumbnailArtwork(track.artwork)}" alt="" loading="lazy" />
             <span>
               <strong>${escapeHtml(track.title)}</strong>
               <small>${escapeHtml(track.account)}</small>
@@ -2534,7 +2164,29 @@ function playNextTrack({ automatic = false } = {}) {
   }
 }
 
+// Pages like Kompte, Musique and Social reload these reads on every visit: they are reused for 90 s
+// (concurrent calls share one request) and any action (POST) clears them so the screen stays exact.
+const COMMUNITY_READ_CACHE_MS = 90_000;
+const COMMUNITY_CACHED_VIEWS = new Set(["?view=session", "?view=playlists", "?view=daily-votes", "?view=wrapped"]);
+const communityReadCache = new Map();
+
 async function communityApi(body = null, query = "") {
+  if (body) {
+    communityReadCache.clear();
+  } else if (COMMUNITY_CACHED_VIEWS.has(query)) {
+    const cached = communityReadCache.get(query);
+    if (cached && Date.now() - cached.at < COMMUNITY_READ_CACHE_MS) return cached.request;
+    const request = communityApiRequest(null, query).catch((error) => {
+      communityReadCache.delete(query);
+      throw error;
+    });
+    communityReadCache.set(query, { at: Date.now(), request });
+    return request;
+  }
+  return communityApiRequest(body, query);
+}
+
+async function communityApiRequest(body = null, query = "") {
   const response = await fetch(`/api/community${query}`, {
     method: body ? "POST" : "GET",
     headers: body ? { "Content-Type": "application/json", Accept: "application/json" } : { Accept: "application/json" },
@@ -3005,7 +2657,7 @@ function socialSharedTrackMarkup(trackId) {
   }
   return `
     <button class="social-shared-track" type="button" data-play-track="${escapeHtml(track.id)}" aria-label="Lire ${escapeHtml(track.title)}">
-      <img src="${escapeHtml(track.artwork)}" alt="" loading="lazy" />
+      <img src="${thumbnailArtwork(track.artwork)}" alt="" loading="lazy" />
       <span><small>${escapeHtml(track.account)}</small><strong>${escapeHtml(track.title)}</strong></span>
       <b aria-hidden="true">▶</b>
     </button>
@@ -3505,6 +3157,12 @@ function updateSocialNotificationsBadge(unreadCount = 0) {
     socialSidebarBadge.hidden = count === 0;
     socialSidebarBadge.textContent = count > 99 ? "99+" : String(count);
   }
+  if (siteNotificationsBadge) {
+    siteNotificationsBadge.hidden = count === 0;
+    siteNotificationsBadge.textContent = count > 99 ? "99+" : String(count);
+  }
+  siteNotificationsButton?.classList.toggle("has-unread", count > 0);
+  siteNotificationsButton?.setAttribute("aria-label", count > 0 ? `${count} notification${count > 1 ? "s" : ""} non lue${count > 1 ? "s" : ""}` : "Ouvrir les notifications");
   socialNotificationsButton?.classList.toggle("has-unread", count > 0);
   socialNotificationsButton?.setAttribute("aria-label", count > 0 ? `${count} notification${count > 1 ? "s" : ""} non lue${count > 1 ? "s" : ""}` : "Ouvrir les notifications");
   if (socialNotificationsSummary) {
@@ -4314,7 +3972,7 @@ function renderWrapped() {
     ? stats.topTracks.map(({ track, count }, index) => `
       <button class="wrapped-track-row" type="button" data-play-track="${escapeHtml(track.id)}">
         <span class="wrapped-track-rank">0${index + 1}</span>
-        <img src="${escapeHtml(track.artwork)}" alt="" loading="lazy" />
+        <img src="${thumbnailArtwork(track.artwork)}" alt="" loading="lazy" />
         <span class="wrapped-track-info"><strong>${escapeHtml(track.title)}</strong><small>${escapeHtml(track.account)}</small></span>
         <strong class="wrapped-track-count">${count} écoute${count > 1 ? "s" : ""}</strong>
       </button>
@@ -4456,6 +4114,7 @@ function renderCommunityEditor() {
 }
 
 function updateCommunityAccountUi() {
+  if (siteNotificationsButton) siteNotificationsButton.hidden = !communityUser;
   const nextUserId = communityUser?.id || "";
   if (nextUserId !== socialNotificationsUserId) {
     verifiedListenSessions.clear();
@@ -4499,7 +4158,6 @@ function updateCommunityAccountUi() {
   renderCommunityProfileStats();
   renderAccountRecentTracks();
   renderWrapped();
-  renderWebDailyKafmusic();
   updateSocialComposerUi();
   updateActivityConsentModal();
   updateActivityConsentSettings();
@@ -5216,7 +4874,7 @@ function renderRadioContext() {
   }
   if (radioHistoryList) {
     radioHistoryList.innerHTML = radioHistory.length
-      ? radioHistory.slice(0, 4).map((track) => `<li><img src="${escapeHtml(track.artwork)}" alt="" /><span>${escapeHtml(track.title)}</span></li>`).join("")
+      ? radioHistory.slice(0, 4).map((track) => `<li><img src="${thumbnailArtwork(track.artwork)}" alt="" loading="lazy" /><span>${escapeHtml(track.title)}</span></li>`).join("")
       : `<li class="radio-history-empty">Aucun passage récent.</li>`;
   }
 }
@@ -5834,6 +5492,17 @@ function sortTracks(items, sortMode) {
   return sorted;
 }
 
+// SoundCloud serves the same artwork in several sizes: grids take 300 px (500 px on dense screens),
+// small thumbnails take 100 px, instead of downloading the 500 px picture everywhere.
+function soundCloudArtworkSize(url, size) {
+  const value = String(url || "");
+  return /(?:^|\.)sndcdn\.com\//.test(value) && value.includes("-t500x500.") ? value.replace("-t500x500.", `-${size}.`) : value;
+}
+
+function thumbnailArtwork(url) {
+  return escapeHtml(soundCloudArtworkSize(url, "large"));
+}
+
 function trackTemplate(track, mode = "full") {
   const title = escapeHtml(track.title);
   const account = escapeHtml(track.account);
@@ -5844,7 +5513,7 @@ function trackTemplate(track, mode = "full") {
   return `
     <article class="track-card ${mode === "small" ? "small-card" : ""}" data-tag="${tag}">
       <button class="art-button" type="button" data-play-track="${escapeHtml(track.id)}" aria-label="Lire ${title}">
-        <img class="track-art" src="${artwork}" alt="Pochette ${title}" loading="lazy" decoding="async" />
+        <img class="track-art" src="${escapeHtml(soundCloudArtworkSize(track.artwork, "t300x300"))}"${soundCloudArtworkSize(track.artwork, "t300x300") !== track.artwork ? ` srcset="${escapeHtml(soundCloudArtworkSize(track.artwork, "t300x300"))} 300w, ${artwork} 500w" sizes="(max-width: 700px) 46vw, 300px"` : ""} alt="Pochette ${title}" loading="lazy" decoding="async" />
         <span class="play-badge">Lire</span>
       </button>
       <div class="track-body">
@@ -6446,7 +6115,6 @@ async function loadDynamicTracks({ forceRefresh = false } = {}) {
       tracks = data.tracks.map(normalizeDynamicTrack);
       persistTracksInBrowserCache(tracks, data.updatedAt);
       rerenderMusicSurface();
-      renderWebDailyKafmusic();
       lastDynamicTrackSyncAt = Date.now();
     }
   } catch (error) {
@@ -7148,27 +6816,6 @@ async function loadScoreboard() {
   return scoreboard;
 }
 
-async function submitScore(pseudo, score) {
-  const response = await fetch("/api/scoreboard", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({ pseudo, score }),
-  });
-
-  if (!response.ok) {
-    throw new Error("Score submit failed");
-  }
-
-  const data = await response.json();
-  scoreboard = Array.isArray(data.scores) ? data.scores : scoreboard;
-  renderAdminScoreboard();
-  renderPublicScoreboard();
-  return data;
-}
-
 async function resetScoreboard(pseudo = "") {
   const response = await fetch("/api/scoreboard", {
     method: "DELETE",
@@ -7194,243 +6841,6 @@ async function resetScoreboard(pseudo = "") {
   return data;
 }
 
-function renderGameOver() {
-  const previous = scoreboard.find((entry) => entry.pseudo.toLowerCase() === (localStorage.getItem("immigre-score-pseudo") || "").toLowerCase());
-  gameOverlay.hidden = false;
-  gameOverlay.innerHTML = `
-    <h2>${lastGameScore} cible${lastGameScore > 1 ? "s" : ""}</h2>
-    <div class="game-end-stats">
-      <span>Bonus touchés <strong>${lastGameBonusHits}</strong></span>
-      <span>Malus <strong>${lastGameMalusHits}</strong></span>
-    </div>
-    <p>Entre ton pseudo si ce score améliore ton classement.</p>
-    <form class="score-submit-form" id="scoreSubmitForm">
-      <input id="scorePseudo" type="text" maxlength="24" placeholder="Pseudo" value="${escapeHtml(localStorage.getItem("immigre-score-pseudo") || "")}" required />
-      <button class="game-start-button" type="submit">Envoyer le score</button>
-    </form>
-    <p class="score-submit-note">${previous ? `Ton meilleur score actuel : ${previous.score}` : "Premier score avec ce pseudo."}</p>
-    <div class="scoreboard-list">${scoreboardRows(scoreboard)}</div>
-    <button class="button secondary game-restart-button" type="button" id="gameStart">Relancer</button>
-  `;
-}
-
-function playGameSound(audio) {
-  if (!audio) {
-    return;
-  }
-
-  audio.currentTime = 0;
-  audio.play().catch(() => {});
-}
-
-function placeTarget(target = gameTarget) {
-  if (!gameBoard || !target) {
-    return;
-  }
-
-  const isBonus = target.classList.contains("bonus");
-  const boardRect = gameBoard.getBoundingClientRect();
-  const targetSize = isBonus
-    ? Math.min(Math.max(boardRect.width * 0.1, 62), 112)
-    : Math.min(Math.max(boardRect.width * 0.08, 54), 96);
-  const maxX = Math.max(boardRect.width - targetSize - 20, 20);
-  const maxY = Math.max(boardRect.height - targetSize - 20, 20);
-  const hudRect = gameHud.getBoundingClientRect();
-  const safeTop = Math.max(10, hudRect.bottom - boardRect.top + 14);
-  const x = 10 + Math.random() * (maxX - 10);
-  const yMin = document.fullscreenElement === gameBoard || window.matchMedia("(max-width: 980px) and (orientation: landscape)").matches ? safeTop : 10;
-  const y = yMin + Math.random() * Math.max(maxY - yMin, 10);
-
-  target.style.width = `${targetSize}px`;
-  target.style.height = `${targetSize}px`;
-  target.style.left = `${x}px`;
-  target.style.top = `${y}px`;
-}
-
-function hideBonusTargets() {
-  bonusTargets.forEach((target) => target.classList.remove("active"));
-}
-
-function scheduleBonusTarget() {
-  if (!gameActive) {
-    return;
-  }
-
-  const nextDelay = 2800 + Math.random() * 4700;
-  gameBonusTimer = window.setTimeout(() => {
-    if (!gameActive || Math.random() > 0.72) {
-      scheduleBonusTarget();
-      return;
-    }
-
-    const target = Math.random() > 0.5
-      ? document.querySelector('[data-game-target="sniper"]')
-      : document.querySelector('[data-game-target="dunk"]');
-
-    hideBonusTargets();
-    placeTarget(target);
-    target.classList.add("active");
-
-    window.setTimeout(() => {
-      target.classList.remove("active");
-    }, target.dataset.gameTarget === "sniper" ? 1000 : 2000);
-
-    scheduleBonusTarget();
-  }, nextDelay);
-}
-
-function stopGame() {
-  if (gameTimer) {
-    window.clearInterval(gameTimer);
-    gameTimer = null;
-  }
-  if (gameBonusTimer) {
-    window.clearTimeout(gameBonusTimer);
-    gameBonusTimer = null;
-  }
-  if (gameCountdownTimer) {
-    window.clearInterval(gameCountdownTimer);
-    gameCountdownTimer = null;
-  }
-  gameActive = false;
-  gameStarting = false;
-  if (gameFullscreen) {
-    gameFullscreen.hidden = false;
-  }
-  gameTarget?.classList.remove("active");
-  hideBonusTargets();
-}
-
-function endGame() {
-  lastGameScore = gamePoints;
-  lastGameBonusHits = gameBonusHits;
-  lastGameMalusHits = gameMalusHits;
-  stopGame();
-  gameEnded = true;
-  loadScoreboard().then(renderGameOver);
-}
-
-function cancelGameForPortrait() {
-  stopGame();
-  gameEnded = false;
-  gameOverlay.hidden = false;
-  gameOverlay.innerHTML = `
-    <h2>Partie annulée</h2>
-    <p>Mets ton téléphone en paysage pour relancer la partie.</p>
-    <button class="game-start-button" type="button" id="gameStart">Je suis prêt</button>
-  `;
-}
-
-function runGame() {
-  gamePoints = 0;
-  gameBonusHits = 0;
-  gameMalusHits = 0;
-  gameRemaining = 30;
-  gameActive = true;
-  gameStarting = false;
-  gameEnded = false;
-  gameScore.textContent = "0";
-  gameTime.textContent = "30";
-  gameOverlay.hidden = true;
-  gameFullscreen.hidden = true;
-  gameTarget.classList.add("active");
-  placeTarget();
-  scheduleBonusTarget();
-
-  playGameSound(gameStartSound);
-
-  if (gameTimer) {
-    window.clearInterval(gameTimer);
-  }
-
-  gameTimer = window.setInterval(() => {
-    gameRemaining -= 1;
-    gameTime.textContent = String(gameRemaining);
-    if (gameRemaining <= 0) {
-      endGame();
-    }
-  }, 1000);
-}
-
-function startGame() {
-  if (gameStarting || gameActive) {
-    return;
-  }
-
-  gameEnded = false;
-
-  if (isMobilePortraitGame()) {
-    gameOverlay.hidden = false;
-    gameOverlay.innerHTML = `
-      <h2>Tourne ton téléphone</h2>
-      <p>Mets ton téléphone en paysage pour lancer la partie.</p>
-      <button class="game-start-button" type="button" id="gameStart">Je suis prêt</button>
-    `;
-    return;
-  }
-
-  gameStarting = true;
-  let countdown = 3;
-  gameOverlay.hidden = false;
-  gameOverlay.innerHTML = `
-    <h2>${countdown}</h2>
-    <p>Prépare ta souris.</p>
-  `;
-
-  gameCountdownTimer = window.setInterval(() => {
-    countdown -= 1;
-    if (countdown > 0) {
-      gameOverlay.querySelector("h2").textContent = String(countdown);
-      return;
-    }
-
-    window.clearInterval(gameCountdownTimer);
-    gameCountdownTimer = null;
-    runGame();
-  }, 1000);
-}
-
-function toggleGameFullscreen() {
-  if (!gameBoard || gameActive || gameStarting) {
-    return;
-  }
-
-  if (!gameBoard.requestFullscreen) {
-    gameOverlay.hidden = false;
-    gameOverlay.innerHTML = `
-      <h2>Safari bloque le plein écran</h2>
-      <p>Sur iPhone Safari, le plein écran n'est pas disponible pour ce type de jeu. Passe en paysage pour jouer.</p>
-      <button class="game-start-button" type="button" id="gameStart">Lancer la partie</button>
-    `;
-    return;
-  }
-
-  if (document.fullscreenElement === gameBoard) {
-    document.exitFullscreen().catch(() => {});
-    return;
-  }
-
-  gameBoard.requestFullscreen?.().catch(() => {});
-}
-
-function refreshGameStartOverlay() {
-  if (!gameOverlay || document.body.dataset.page !== "game" || gameActive || gameStarting || gameEnded) {
-    return;
-  }
-
-  gameOverlay.hidden = false;
-  gameOverlay.innerHTML = isMobilePortraitGame()
-    ? `
-      <h2>Tourne ton téléphone</h2>
-      <p>Mets ton téléphone en paysage pour lancer la partie.</p>
-      <button class="game-start-button" type="button" id="gameStart">Je suis prêt</button>
-    `
-    : `
-      <h2>Prêt ?</h2>
-      <p>30 secondes pour toucher le plus de cibles possible.</p>
-      <button class="game-start-button" type="button" id="gameStart">Lancer la partie</button>
-    `;
-}
 
 function updateCart() {
   cartCount.textContent = `${cart.length} article${cart.length > 1 ? "s" : ""}`;
@@ -7803,72 +7213,6 @@ document.addEventListener("input", (event) => {
   if (event.target.matches?.(".social-comment-form input[name='body']")) renderSocialEmoteInputPreview(event.target);
 });
 
-document.querySelectorAll("[data-private-game]").forEach((button) => {
-  button.addEventListener("click", () => {
-    if (button.disabled || button.dataset.privateGameReady !== "true") return;
-    if (button.dataset.nativeGame) {
-      openNativeWebGame(button.dataset.nativeGame);
-      return;
-    }
-    const href = button.dataset.gameHref;
-    if (href) window.location.href = href;
-  });
-});
-
-document.querySelectorAll("[data-web-game-close]").forEach((button) => button.addEventListener("click", closeNativeWebGames));
-document.querySelector("#webDailyKafmusicStart")?.addEventListener("click", () => {
-  const track = dailyKafmusicTrack;
-  if (!track || !webDailyKafmusicAudio) return;
-  if (dailyKafmusicStarted && !webDailyKafmusicAudio.paused) {
-    webDailyKafmusicAudio.pause();
-    dailyKafmusicStarted = false;
-    const status = document.querySelector("#webDailyKafmusicStatus");
-    if (status) status.textContent = "Lecture en pause. Reprends quand tu veux pour terminer le titre.";
-    renderWebDailyKafmusic();
-    return;
-  }
-  if (webDailyKafmusicAudio.src !== new URL(track.streamUrl, location.href).href) {
-    webDailyKafmusicAudio.src = new URL(track.streamUrl, location.href).href;
-  }
-  if (webDailyKafmusicAudio.ended) webDailyKafmusicAudio.currentTime = 0;
-  dailyKafmusicStarted = true;
-  webDailyKafmusicAudio.play().then(() => {
-    const status = document.querySelector("#webDailyKafmusicStatus");
-    if (status) status.textContent = "Lecture en cours. Ne passe pas le titre pour valider la mission.";
-    renderWebDailyKafmusic();
-  }).catch(() => {
-    const status = document.querySelector("#webDailyKafmusicStatus");
-    if (status) status.textContent = "La lecture a été bloquée par le navigateur. Appuie à nouveau sur le bouton.";
-  });
-});
-webDailyKafmusicAudio?.addEventListener("timeupdate", () => {
-  const progress = document.querySelector("#webDailyKafmusicProgress");
-  const ratio = webDailyKafmusicAudio.duration > 0 ? webDailyKafmusicAudio.currentTime / webDailyKafmusicAudio.duration : 0;
-  if (progress) progress.style.width = `${Math.min(100, Math.max(0, ratio * 100))}%`;
-  if (!webDailyKafmusicAudio.paused && dailyKafmusicTrack) {
-    void syncVerifiedListenSession("web-daily-kafmusic", dailyKafmusicTrack, webDailyKafmusicAudio.currentTime, webDailyKafmusicAudio.duration, { source: "web-daily-kafmusic", onEligible: claimWebDailyKafmusic });
-  }
-});
-webDailyKafmusicAudio?.addEventListener("playing", () => { if (dailyKafmusicTrack) void startVerifiedListenSession("web-daily-kafmusic", dailyKafmusicTrack, "web-daily-kafmusic"); });
-webDailyKafmusicAudio?.addEventListener("ended", () => {
-  dailyKafmusicStarted = false;
-  const status = document.querySelector("#webDailyKafmusicStatus");
-  if (dailyKafmusicClaimed) return;
-  if (status) status.textContent = "Lecture terminée, validation des 20 Kafpoints...";
-  void syncVerifiedListenSession("web-daily-kafmusic", dailyKafmusicTrack, webDailyKafmusicAudio.currentTime, webDailyKafmusicAudio.duration, { force: true, source: "web-daily-kafmusic", onEligible: claimWebDailyKafmusic });
-});
-document.querySelector("#webBlindtestStart")?.addEventListener("click", startWebBlindtest);
-document.querySelector("#webBlindtestOptions")?.addEventListener("click", (event) => {
-  const answer = event.target.closest("[data-web-blind-answer]");
-  if (answer) answerWebBlindtest(answer.dataset.webBlindAnswer);
-});
-document.querySelector("#webBlindtestSound")?.addEventListener("click", (event) => {
-  webBlindtestState.sound = !webBlindtestState.sound;
-  event.currentTarget.setAttribute("aria-pressed", String(webBlindtestState.sound));
-  event.currentTarget.textContent = webBlindtestState.sound ? "♪" : "×";
-  if (webBlindtestAudio) webBlindtestAudio.muted = !webBlindtestState.sound;
-});
-
 socialThemeToggle?.addEventListener("click", () => themeToggle.click());
 socialPostBody?.addEventListener("keydown", handleSocialMentionKeydown);
 socialPostBody?.addEventListener("blur", () => window.setTimeout(closeSocialMentionMenu, 160));
@@ -7964,6 +7308,13 @@ socialSidebarCompose?.addEventListener("click", () => {
   }
 });
 socialNotificationToastClose?.addEventListener("click", hideSocialNotificationToast);
+// Header bell: from any page, open Social with the notifications panel already open.
+siteNotificationsButton?.addEventListener("click", () => {
+  setPage("social");
+  setSocialSurface("social", { scroll: false });
+  window.scrollTo({ top: 0 });
+  if (socialNotificationsPanel?.hidden) void toggleSocialNotifications();
+});
 socialNotificationToastOpen?.addEventListener("click", () => {
   const postId = socialNotificationToast?.dataset.postId || "";
   hideSocialNotificationToast();
@@ -8965,39 +8316,6 @@ document.addEventListener("click", (event) => {
     return;
   }
 
-  if (event.target.closest("#gameStart")) {
-    startGame();
-    return;
-  }
-
-  if (event.target.closest("#gameFullscreen")) {
-    toggleGameFullscreen();
-    return;
-  }
-
-  const targetButton = event.target.closest("[data-game-target]");
-  if (targetButton && gameActive) {
-    const targetType = targetButton.dataset.gameTarget;
-    const points = targetType === "sniper" ? 3 : targetType === "dunk" ? 2 : 1;
-    updateGameScore(points);
-    if (targetType === "sniper") {
-      gameBonusHits += 1;
-      playGameSound(gameSniperSound);
-      targetButton.classList.remove("active");
-    } else if (targetType === "dunk") {
-      gameBonusHits += 1;
-      playGameSound(gameDunkSound);
-      targetButton.classList.remove("active");
-    } else {
-      placeTarget(gameTarget);
-    }
-    return;
-  }
-
-  if (gameActive && event.target.closest("#gameBoard")) {
-    gameMalusHits += 1;
-    updateGameScore(-1);
-  }
 });
 
 document.addEventListener("keydown", (event) => {
@@ -9153,36 +8471,6 @@ document.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (!event.target.matches("#scoreSubmitForm")) {
-    return;
-  }
-
-  event.preventDefault();
-  const pseudoInput = event.target.querySelector("#scorePseudo");
-  const submitButton = event.target.querySelector("button[type='submit']");
-  const pseudo = pseudoInput.value.trim();
-
-  submitButton.disabled = true;
-  submitButton.textContent = "Envoi...";
-
-  try {
-    const result = await submitScore(pseudo, lastGameScore);
-    localStorage.setItem("immigre-score-pseudo", pseudo);
-    renderGameOver();
-    const note = gameOverlay.querySelector(".score-submit-note");
-    if (note) {
-      note.textContent = result.accepted
-        ? "Score enregistré."
-        : `Score non enregistré : ton meilleur score avec ce pseudo est ${result.previous.score}.`;
-    }
-  } catch {
-    submitButton.disabled = false;
-    submitButton.textContent = "Envoyer le score";
-    const note = gameOverlay.querySelector(".score-submit-note");
-    if (note) {
-      note.textContent = "Impossible d'envoyer le score pour le moment.";
-    }
-  }
 });
 
 emptyCart.addEventListener("click", () => {
@@ -9345,23 +8633,6 @@ window.addEventListener("popstate", () => {
   syncPageFromLocation();
 });
 
-function handleGameOrientationChange() {
-  window.setTimeout(() => {
-    if (gameEnded) {
-      return;
-    }
-
-    if ((gameActive || gameStarting) && isMobilePortraitGame()) {
-      cancelGameForPortrait();
-      return;
-    }
-
-    refreshGameStartOverlay();
-  }, 250);
-}
-
-window.addEventListener("orientationchange", handleGameOrientationChange);
-window.addEventListener("resize", handleGameOrientationChange);
 
 setTheme(localStorage.getItem("immigre-theme") || "dark");
 setNightMode(localStorage.getItem("immigre-night-mode") === "true");
@@ -9379,13 +8650,6 @@ if ("serviceWorker" in navigator) {
 loadPlaybackQueue();
 loadListeningHistory();
 hydrateTracksFromBrowserCache();
-renderWebDailyKafmusic();
-window.setInterval(() => {
-  if (dailyKafmusicDay !== webGameDay()) {
-    renderWebDailyKafmusic();
-    void loadWebDailyKafmusicStatus();
-  }
-}, 60000);
 renderPlaybackQueue();
 updateHeroStats(true);
 loadDynamicTracks().catch(() => {

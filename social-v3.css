@@ -322,7 +322,21 @@ html.site-v3 body[data-page="social"] .social-notification-toast {
   background: var(--v3-glass-strong);
   box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .8);
 }
-html.site-v3 body[data-page="social"] .social-notifications-panel { margin-bottom: 16px; }
+html.site-v3 body[data-page="social"] .social-notifications-panel {
+  top: calc(var(--soc-top) - 8px);
+  right: max(20px, calc((100vw - 1260px) / 2));
+  z-index: 75;
+  max-height: calc(100dvh - var(--soc-top) - 24px);
+  overflow: auto;
+}
+@media (max-width: 1099px) {
+  html.site-v3 body[data-page="social"] .social-notifications-panel {
+    right: 10px;
+    left: 10px;
+    width: auto;
+    max-height: calc(100dvh - var(--soc-top) - 110px);
+  }
+}
 html.site-v3 body[data-page="social"] .social-notification { border-radius: 14px; transition: background .2s ease; }
 html.site-v3 body[data-page="social"] .social-notification:hover { background: var(--v3-glass); }
 html.site-v3 body[data-page="social"] :is(.social-notifications-read, .social-notifications-close) { border-radius: 999px; }

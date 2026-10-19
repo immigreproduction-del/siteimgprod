@@ -47,13 +47,20 @@
     const user = state.user;
     if (dashboard) dashboard.hidden = !user;
     if (genericHero) genericHero.hidden = Boolean(user);
-    if (!user || !dashboard) return;
     const now = new Date();
     const period = homePeriod(now);
+    if (!user) {
+      // Visitors get the same living picture as members, behind the "Rejoindre la kommu" invitation.
+      const guestImage = $("#homeGuestHeroImage");
+      if (guestImage && guestImage.getAttribute("src") !== homeBanners[period]) guestImage.src = homeBanners[period];
+      if (genericHero) renderHeroSky(period, now, genericHero);
+      return;
+    }
+    if (!dashboard) return;
     const points = user.kafpoints || {};
     const heroImage = $("#webAppHeroImage");
     if (heroImage.getAttribute("src") !== homeBanners[period]) heroImage.src = homeBanners[period];
-    renderHeroSky(period, now);
+    renderHeroSky(period, now, $(".web-app-member-hero"));
     $("#webAppDate").textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(now).toUpperCase();
     $("#webAppGreeting").textContent = `${greeting(now)} ${user.displayName || user.username}`;
     $("#webAppTimeNote").textContent = timeTagline(period, now);
@@ -65,8 +72,7 @@
   // and a sun (afternoon) or moon (night) placed from the real sunrise and sunset.
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function renderHeroSky(period, now = new Date()) {
-    const hero = $(".web-app-member-hero");
+  function renderHeroSky(period, now = new Date(), hero = $(".web-app-member-hero")) {
     if (!hero) return;
     hero.dataset.period = period;
     let celestial = $(".web-hero-body", hero);
@@ -80,11 +86,11 @@
       }).join("");
       const bird = '<svg viewBox="0 0 24 10"><path d="M1 6c3-3 6-3 11 1 5-4 8-4 11-1"/></svg>';
       sky.innerHTML = `${stars}<i class="web-hero-shooting"></i><i class="web-hero-cloud is-one"></i><i class="web-hero-cloud is-two"></i><i class="web-hero-cloud is-three"></i><i class="web-hero-birds">${bird}${bird}${bird}</i><i class="web-hero-glow"></i>`;
-      $("#webAppHeroImage")?.after(sky);
+      $(".web-living-hero-image", hero)?.after(sky);
       celestial = document.createElement("i");
       celestial.className = "web-hero-body";
       celestial.setAttribute("aria-hidden", "true");
-      $(".web-app-member-copy", hero)?.before(celestial);
+      $(".web-app-member-copy, .home-simple-copy", hero)?.before(celestial);
 
       // Animations stop while the picture is off screen.
       if ("IntersectionObserver" in window) {

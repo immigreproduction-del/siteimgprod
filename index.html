@@ -28,8 +28,8 @@
     <link rel="stylesheet" href="passport-calibration-admin.css?v=1" />
     <link rel="stylesheet" href="kafpoints.css?v=5" />
     <link rel="stylesheet" href="app-runtime.css?v=4" />
-    <link rel="stylesheet" href="site-v3.css?v=7" />
-    <link rel="stylesheet" href="social-v3.css?v=2" />
+    <link rel="stylesheet" href="site-v3.css?v=9" />
+    <link rel="stylesheet" href="social-v3.css?v=3" />
     <link rel="stylesheet" href="admin-v3.css?v=1" />
   </head>
   <body>
@@ -68,6 +68,7 @@
           <span>YouTube</span>
         </a>
         <button class="kafpoints-balance" type="button" data-kafpoints-balance hidden aria-label="Voir mon solde et le classement des Kafpoints"><img class="kafpoints-coin" src="assets/icons/kafpoints.png" alt="" /><span><small>KAFPOINTS</small><strong><span data-kafpoints-value>—</span> KP</strong></span></button>
+        <button class="header-bell" type="button" id="siteNotificationsButton" hidden aria-label="Ouvrir les notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" /></svg><b id="siteNotificationsBadge" hidden>0</b></button>
         <button class="nav-link account-nav-link account-nav-profile" type="button" id="accountNavButton" data-page="account">Konnection</button>
         <button class="cart-header-button nav-button" type="button" data-page="cart" aria-label="Voir le panier" title="Panier">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Zm10 0a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4ZM4.2 3l1.5 3.2 2.2 8.2c.2.8.9 1.3 1.7 1.3h7.7c.8 0 1.5-.5 1.7-1.3l1.5-5.5H8.1L7.4 6H21V4.4H6.4L5.7 3H4.2Z" /></svg>
@@ -86,8 +87,8 @@
     <main>
       <section class="page-view active" id="homePage" data-view="home">
         <section class="web-app-dashboard" id="webAppDashboard" hidden aria-labelledby="webAppGreeting">
-          <div class="web-app-member-hero">
-            <img id="webAppHeroImage" src="assets/app-preview/home-morning.webp" alt="" fetchpriority="high" decoding="async" />
+          <div class="web-app-member-hero web-living-hero">
+            <img class="web-living-hero-image" id="webAppHeroImage" src="assets/app-preview/home-morning.webp" alt="" fetchpriority="high" decoding="async" />
             <div class="web-app-member-copy">
               <small id="webAppDate">AUJOURD’HUI</small>
               <h1 id="webAppGreeting">Bonjour</h1>
@@ -103,14 +104,15 @@
           </section>
         </section>
 
-        <section class="home-simple-hero" aria-labelledby="homeHeroTitle">
+        <section class="home-simple-hero web-living-hero" aria-labelledby="homeHeroTitle">
+          <img class="web-living-hero-image" id="homeGuestHeroImage" src="assets/app-preview/home-evening.webp?v=2" alt="" decoding="async" />
           <div class="home-simple-copy">
             <p class="eyebrow">Le site officiel</p>
             <h1 id="homeHeroTitle">Immigré Production</h1>
             <p>Musique, klips, jeux et toute la kommu au même endroit.</p>
             <div class="hero-actions">
-              <button class="button primary nav-button" type="button" data-page="music">Écouter la musique</button>
-              <button class="button secondary nav-button" type="button" data-page="game">Découvrir les jeux</button>
+              <button class="button primary nav-button" type="button" data-page="account">Rejoindre la kommu</button>
+              <button class="button secondary nav-button" type="button" data-page="music">Écouter la musique</button>
             </div>
           </div>
           <div class="home-simple-stats" aria-label="Catalogue Immigré Production">
@@ -1661,10 +1663,10 @@
     <script src="voice-capsules.js?v=5"></script>
     <script src="social-comfort.js?v=1"></script>
     <script src="audio-stream.js?v=3"></script>
-    <script src="script.js?v=66"></script>
+    <script src="script.js?v=67"></script>
     <script src="/admin-app-gate.js?v=2"></script>
     <script src="/sun-times.js?v=1"></script>
-    <script src="site-app-features.js?v=11"></script>
+    <script src="site-app-features.js?v=12"></script>
     <script src="passport-calibration-admin.js?v=3"></script>
     <script src="kafpoints-client.js?v=9"></script>
   </body>
