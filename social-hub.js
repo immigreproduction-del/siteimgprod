@@ -2424,10 +2424,15 @@
     const screen = $("#hubPlayerScreen"); const art = $("#hubPlayerArt"); const disc = $("#hubPlayerArtwork");
     if (!screen || !art || !disc) return;
     const secondsPerTurn = 6;
+    // A quick downward flick is the swipe that closes the player; holding or turning the disc is a scratch.
+    const decideAfterMs = 140;
+    let pending = null;
     let drag = null;
     let sound = null;
+    let frame = 0;
+    let noise = null;
     const centre = () => { const box = art.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; };
-    const angleAt = (event, point) => Math.atan2(event.clientY - point.y, event.clientX - point.x);
+    const angleAt = (x, y, point) => Math.atan2(y - point.y, x - point.x);
     const discAngle = () => { try { const matrix = new DOMMatrixReadOnly(getComputedStyle(disc).transform); return Math.atan2(matrix.b, matrix.a); } catch { return 0; } };
     const startSound = () => {
       try {
@@ -2435,10 +2440,12 @@
         if (!Context) return null;
         const context = startSound.context || (startSound.context = new Context());
         context.resume?.();
-        const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
-        const source = context.createBufferSource(); source.buffer = buffer; source.loop = true;
+        if (!noise) {
+          noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
+          const data = noise.getChannelData(0);
+          for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
+        }
+        const source = context.createBufferSource(); source.buffer = noise; source.loop = true;
         const filter = context.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 2.2; filter.frequency.value = 600;
         const gain = context.createGain(); gain.gain.value = 0;
         source.connect(filter).connect(gain).connect(context.destination);
@@ -2452,52 +2459,101 @@
       try { gain.gain.setTargetAtTime(0, context.currentTime, .03); source.stop(context.currentTime + .15); } catch {}
       sound = null;
     };
-    art.addEventListener("pointerdown", (event) => {
-      if (!screen.classList.contains("is-vinyl") || !state.currentTrack || event.button > 0) return;
-      event.stopPropagation();
-      event.preventDefault();
+    // Like a real deck the music keeps playing: the hand moves the playback, in small seeks, forward or back.
+    // Those seeks skip the full progress update (storage, Android bridge, system controls), done once on release.
+    const seekEveryMs = 110;
+    const limit = (seconds) => drag.duration > 0 ? clamp(seconds, 0, drag.duration) : Math.max(0, seconds);
+    const seekQuiet = (seconds) => {
+      if (state.androidNative && state.androidCurrentNativeId) androidAudio.seek({ position: Math.round(seconds * 1000) }).catch(() => {});
+      else if (state.nativeAudio) { const audio = $("#hubAudio"); if (audio && drag.duration > 0) audio.currentTime = Math.min(seconds, drag.duration); }
+      else state.widget?.seekTo(seconds * 1000);
+      state.currentTime = seconds;
+    };
+    const flushSeek = (now) => {
+      const offset = (drag.turned - drag.seekedTurn) / (Math.PI * 2) * secondsPerTurn;
+      if (Math.abs(offset) < .08 || now - drag.seekAt < seekEveryMs) return;
+      drag.seekedTurn = drag.turned;
+      drag.seekAt = now;
+      drag.moved = true;
+      seekQuiet(limit(Number(state.currentTime || 0) + offset));
+    };
+    const paint = () => {
+      frame = 0;
+      if (!drag) return;
+      disc.style.transform = `rotate(${drag.rotation + drag.turned}rad)`;
+      flushSeek(performance.now());
+      const current = limit(Number(state.currentTime || 0) + (drag.turned - drag.seekedTurn) / (Math.PI * 2) * secondsPerTurn);
+      const ratio = drag.duration > 0 ? current / drag.duration : 0;
+      const seek = $("#hubPlayerSeek");
+      if (seek) { seek.value = Math.round(ratio * 1000); seek.style.setProperty("--hub-progress", `${ratio * 100}%`); }
+      const elapsed = $("#hubPlayerElapsed");
+      if (elapsed) elapsed.textContent = formatTime(current);
+      if (sound) {
+        const time = sound.context.currentTime;
+        sound.gain.gain.setTargetAtTime(drag.speed * .2, time, .02);
+        sound.filter.frequency.setTargetAtTime(380 + drag.speed * 2600 * (drag.direction < 0 ? .6 : 1), time, .02);
+      }
+    };
+    const beginScratch = () => {
+      if (!pending) return;
+      const { id, x, y } = pending;
+      clearTimeout(pending.timer);
+      pending = null;
+      state.cancelPlayerSwipe?.();
       const point = centre();
       const duration = playbackDurationSeconds(state.currentDuration || state.androidDuration / 1000 || 0);
-      drag = { id: event.pointerId, point, last: angleAt(event, point), rotation: discAngle(), start: Number(state.currentTime || 0), turned: 0, duration, wasPlaying: Boolean(state.isPlaying), at: performance.now() };
-      try { art.setPointerCapture(event.pointerId); } catch {}
+      drag = { id, point, last: angleAt(x, y, point), rotation: discAngle(), turned: 0, seekedTurn: 0, seekAt: 0, moved: false, duration, at: performance.now(), speed: 0, direction: 1 };
+      try { art.setPointerCapture(id); } catch {}
       disc.style.transform = `rotate(${drag.rotation}rad)`;
       screen.classList.add("is-scratching");
-      if (drag.wasPlaying) togglePlayback();
       sound = startSound();
       nativeHaptic();
+    };
+    art.addEventListener("pointerdown", (event) => {
+      if (!screen.classList.contains("is-vinyl") || !state.currentTrack || event.button > 0 || drag || pending) return;
+      event.preventDefault();
+      pending = { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now() };
+      pending.timer = setTimeout(beginScratch, decideAfterMs);
     });
     art.addEventListener("pointermove", (event) => {
+      if (pending && event.pointerId === pending.id) {
+        const dx = event.clientX - pending.x; const dy = event.clientY - pending.y;
+        if (Math.hypot(dx, dy) < 7) return;
+        if (dy > 0 && dy > Math.abs(dx) * 1.3 && performance.now() - pending.at < decideAfterMs) {
+          clearTimeout(pending.timer);
+          pending = null;
+          return;
+        }
+        beginScratch();
+      }
       if (!drag || event.pointerId !== drag.id) return;
-      const angle = angleAt(event, drag.point);
+      const angle = angleAt(event.clientX, event.clientY, drag.point);
       let delta = angle - drag.last;
       if (delta > Math.PI) delta -= Math.PI * 2;
       if (delta < -Math.PI) delta += Math.PI * 2;
       drag.last = angle;
       drag.turned += delta;
       const now = performance.now();
-      const speed = Math.min(1, Math.abs(delta) / Math.max(1, now - drag.at) * 60);
+      drag.speed = Math.min(1, Math.abs(delta) / Math.max(1, now - drag.at) * 60);
+      drag.direction = delta;
       drag.at = now;
-      disc.style.transform = `rotate(${drag.rotation + drag.turned}rad)`;
-      const target = drag.start + drag.turned / (Math.PI * 2) * secondsPerTurn;
-      setProgress(drag.duration > 0 ? clamp(target, 0, drag.duration) : Math.max(0, target), drag.duration);
-      if (sound) {
-        const time = sound.context.currentTime;
-        sound.gain.gain.setTargetAtTime(speed * .32, time, .02);
-        sound.filter.frequency.setTargetAtTime(380 + speed * 2600 * (delta < 0 ? .6 : 1), time, .02);
-      }
+      flushSeek(now);
+      if (!frame) frame = requestAnimationFrame(paint);
     });
     const release = (event) => {
+      if (pending && event.pointerId === pending.id) { clearTimeout(pending.timer); pending = null; return; }
       if (!drag || event.pointerId !== drag.id) return;
-      const { start, turned, duration, wasPlaying, rotation } = drag;
+      const { turned, seekedTurn, moved, rotation } = drag;
+      const target = limit(Number(state.currentTime || 0) + (turned - seekedTurn) / (Math.PI * 2) * secondsPerTurn);
       drag = null;
+      cancelAnimationFrame(frame); frame = 0;
       stopSound();
       screen.classList.remove("is-scratching");
       // Le disque repart de l'angle où la main l'a laissé.
       const degrees = (((rotation + turned) * 180 / Math.PI) % 360 + 360) % 360;
       disc.style.removeProperty("transform");
       disc.style.animationDelay = `${-degrees / 360 * secondsPerTurn}s`;
-      if (Math.abs(turned) > .02) seekPlayback(clamp(start + turned / (Math.PI * 2) * secondsPerTurn, 0, duration > 0 ? duration : Number.MAX_SAFE_INTEGER));
-      if (wasPlaying && !state.isPlaying) togglePlayback();
+      if (moved || Math.abs(turned - seekedTurn) > .02) seekPlayback(target);
     };
     art.addEventListener("pointerup", release);
     art.addEventListener("pointercancel", release);
@@ -2527,6 +2583,8 @@
       screen.style.removeProperty("--hub-player-drag");
       art.style.removeProperty("--hub-art-drag");
     };
+    // The vinyl takes over the gesture once it becomes a scratch.
+    state.cancelPlayerSwipe = reset;
     screen.addEventListener("pointerdown", (event) => {
       if (screen.hidden || tracking || !isAppPlayer) return;
       pointerId = event.pointerId;

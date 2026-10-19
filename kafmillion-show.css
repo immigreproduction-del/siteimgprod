@@ -335,3 +335,9 @@ html.app-reduced-motion #kqmGame :is(.kqm-beam, .kqm-presenter img, .kqm-menu-em
   #kqmGame.is-immersive .kqm-audience { margin-top: 10px; padding: 10px 12px 8px; }
   #kqmGame.is-immersive .kqm-audience > div { height: 104px; }
 }
+
+/* Pyramide (à partir de 40 KP) : les marches montent l'une après l'autre, de la base au sommet. */
+@keyframes kqm-climb-step { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#kqmGame .kqm-climb.is-visible li { animation: kqm-climb-step .32s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--row, 0) * 22ms); }
+html.app-reduced-motion #kqmGame .kqm-climb li { animation: none; }
+@media (prefers-reduced-motion: reduce) { #kqmGame .kqm-climb li { animation: none; } }

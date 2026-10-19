@@ -59,12 +59,14 @@
     const rows = readLadder().filter((row) => row.number !== "—");
     const target = rows.findIndex((row) => row.current);
     if (target < 0) return;
+    // First tier (1 → 20 KP): no pyramid, the game moves straight on. It shows from 40 KP.
+    if (amountOf(rows[target].label) < 40) return;
     const from = Math.min(rows.length - 1, target + 1);
     const node = document.createElement("div");
     node.className = "kqm-climb";
     node.setAttribute("aria-hidden", "true");
     node.innerHTML = `<div class="kqm-climb-card"><small>BONNE RÉPONSE</small><strong class="kqm-climb-amount">${rows[from] && from !== target ? rows[from].label : "0 KP"}</strong>
-      <ol>${rows.map((row, index) => `<li class="${row.safe ? "is-safe" : ""}${index > target ? " is-passed" : ""}"><span>${row.number}</span><b>${row.label}</b></li>`).join("")}<i class="kqm-climb-marker"></i></ol></div>`;
+      <ol>${rows.map((row, index) => `<li style="--row:${rows.length - index}" class="${row.safe ? "is-safe" : ""}${index > target ? " is-passed" : ""}"><span>${row.number}</span><b>${row.label}</b></li>`).join("")}<i class="kqm-climb-marker"></i></ol></div>`;
     game.append(node);
     climb = { node, timers: [] };
     const list = node.querySelector("ol");

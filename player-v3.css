@@ -120,5 +120,5 @@
 #hubPlayerScreen.is-vinyl .hub-player-art img { position: absolute; inset: 18%; width: 64%; height: 64%; border-radius: 50%; clip-path: none; box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 0 5px rgba(255, 255, 255, .05); }
 #hubPlayerScreen.is-vinyl .hub-player-art { touch-action: none; cursor: grab; }
 #hubPlayerScreen.is-vinyl.is-scratching .hub-player-art { cursor: grabbing; transform: scale(.985); }
-#hubPlayerScreen.is-vinyl.is-scratching .hub-player-art img { animation: none !important; }
+#hubPlayerScreen.is-vinyl.is-scratching .hub-player-art img { animation: none !important; will-change: transform; }
 #hubPlayerScreen.is-vinyl .hub-player-art::after { background: radial-gradient(circle, #0c0d10 0 3.2%, transparent 3.4% 32%, rgba(255, 255, 255, .07) 32.4%, transparent 33%), conic-gradient(from 30deg, transparent 0 10%, rgba(255, 255, 255, .08) 14%, transparent 20% 60%, rgba(255, 255, 255, .06) 64%, transparent 70%); }
