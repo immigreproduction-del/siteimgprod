@@ -10,6 +10,7 @@
   // ---------------------------------------------------------------------------------------------
   // Double-tap a post (photo or text) to give it a KEUR, with a big heart where the finger landed.
   const DOUBLE_TAP_MS = 280;
+  const KEUR_IMAGE = "/assets/daily-vote/keur-keur.png";
   let lastTap = null;
   let pendingMediaTap = null;
 
@@ -256,7 +257,7 @@
       composer.kind = kind;
       composer.previewUrl = URL.createObjectURL(file);
       preview.innerHTML = kind === "image"
-        ? `<img src="${composer.previewUrl}" alt="" />`
+        ? `<img class="kapsule-studio-backdrop" src="${composer.previewUrl}" alt="" aria-hidden="true" /><img src="${composer.previewUrl}" alt="" />`
         : kind === "video"
           ? `<video src="${composer.previewUrl}" muted playsinline autoplay loop></video>`
           : `<div class="kapsule-studio-voice">${window.ImmigreVoice?.render?.(composer.previewUrl, "", true) || "<span>Vocal prêt.</span>"}</div>`;
@@ -521,69 +522,79 @@
   }
 
   // Incruste le texte dans la photo, à la même place et à la même taille que dans l'éditeur.
+  // La Kapsule publiée est exactement l'écran de l'éditeur : photo entière au centre, fond flouté de la photo
+  // autour (comme une story), texte et dessins gardés partout, même hors de la photo.
+  // Une photo sans texte ni dessin est seulement réduite à la taille d'un écran.
   async function burnText(file, words, text, stage, strokes = []) {
     try {
       const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-      const width = Math.round(bitmap.width * scale);
-      const height = Math.round(bitmap.height * scale);
+      const save = (canvas, quality) => new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (!words && !strokes.length) {
+        const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close?.();
+        const plain = await save(canvas, .86);
+        return plain && plain.size < file.size ? new File([plain], "kapsule.jpg", { type: "image/jpeg" }) : null;
+      }
+      const box = stage.getBoundingClientRect();
+      const width = 1080;
+      const height = Math.min(2400, Math.round(width * box.height / box.width));
+      const k = width / box.width;
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
       const context = canvas.getContext("2d");
-      context.drawImage(bitmap, 0, 0, width, height);
-      // L'éditeur montre la photo en entier (contain) : on retrouve la zone de la photo dans la scène.
-      const box = stage.getBoundingClientRect();
-      const fit = Math.min(box.width / width, box.height / height);
-      const offsetX = (box.width - width * fit) / 2;
-      const offsetY = (box.height - height * fit) / 2;
-      const ratio = 1 / fit;
-      // Les traits sont gardés en coordonnées de la scène : on les replace sur la photo, à sa résolution.
-      strokes.forEach((stroke) => traceStroke(context, stroke, (x, y) => [(x * box.width - offsetX) * ratio, (y * box.height - offsetY) * ratio], ratio));
-      if (!words && !strokes.length) {
-        bitmap.close?.();
-        const plain = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .86));
-        return plain && plain.size < file.size ? new File([plain], "kapsule.jpg", { type: "image/jpeg" }) : null;
-      }
-      if (!words) {
-        bitmap.close?.();
-        const drawn = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .88));
-        return drawn ? new File([drawn], "kapsule.jpg", { type: "image/jpeg" }) : null;
-      }
-      const shownWidth = width * fit;
-      const fontSize = 26 * ratio;
-      context.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      const maxWidth = shownWidth * .8 * ratio;
-      const lines = [];
-      for (const word of words.split(/\s+/)) {
-        const last = lines.at(-1);
-        if (last && context.measureText(`${last} ${word}`).width <= maxWidth) lines[lines.length - 1] = `${last} ${word}`;
-        else lines.push(word);
-      }
-      const lineHeight = fontSize * 1.25;
-      const centreX = (text.x * box.width - offsetX) * ratio;
-      const centreY = (text.y * box.height - offsetY) * ratio;
-      const top = centreY - (lines.length * lineHeight) / 2;
-      lines.forEach((line, index) => {
-        const y = top + lineHeight * index + lineHeight / 2;
-        if (text.pill) {
-          const lineWidth = context.measureText(line).width + fontSize * .8;
-          context.fillStyle = text.color === "#ffffff" ? "rgba(0, 0, 0, .55)" : text.color === "#111111" ? "rgba(255, 255, 255, .85)" : "rgba(0, 0, 0, .5)";
-          context.beginPath();
-          context.roundRect?.(centreX - lineWidth / 2, y - lineHeight / 2, lineWidth, lineHeight, fontSize * .3);
-          context.fill();
-        } else {
-          context.shadowColor = "rgba(0, 0, 0, .55)";
-          context.shadowBlur = fontSize * .25;
-        }
-        context.fillStyle = text.color;
-        context.fillText(line, centreX, y);
-        context.shadowBlur = 0;
-      });
+      // Fond : la photo agrandie, floutée et assombrie (noir si le flou n'est pas pris en charge).
+      context.fillStyle = "#000";
+      context.fillRect(0, 0, width, height);
+      const cover = Math.max(width / bitmap.width, height / bitmap.height) * 1.08;
+      context.filter = "blur(36px) brightness(.5)";
+      const blurred = context.filter !== "none";
+      context.globalAlpha = blurred ? 1 : .35;
+      context.drawImage(bitmap, (width - bitmap.width * cover) / 2, (height - bitmap.height * cover) / 2, bitmap.width * cover, bitmap.height * cover);
+      context.filter = "none";
+      context.globalAlpha = 1;
+      // La photo, à la même place et à la même taille que dans l'éditeur (contain).
+      const fit = Math.min(box.width / bitmap.width, box.height / bitmap.height) * k;
+      context.drawImage(bitmap, (width - bitmap.width * fit) / 2, (height - bitmap.height * fit) / 2, bitmap.width * fit, bitmap.height * fit);
       bitmap.close?.();
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .88));
+      strokes.forEach((stroke) => traceStroke(context, stroke, (x, y) => [x * width, y * height], k));
+      if (words) {
+        const fontSize = 26 * k;
+        context.font = `800 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        const maxWidth = width * .8;
+        const lines = [];
+        for (const word of words.split(/\s+/)) {
+          const last = lines.at(-1);
+          if (last && context.measureText(`${last} ${word}`).width <= maxWidth) lines[lines.length - 1] = `${last} ${word}`;
+          else lines.push(word);
+        }
+        const lineHeight = fontSize * 1.25;
+        const centreX = text.x * width;
+        const top = text.y * height - (lines.length * lineHeight) / 2;
+        lines.forEach((line, index) => {
+          const y = top + lineHeight * index + lineHeight / 2;
+          if (text.pill) {
+            const lineWidth = context.measureText(line).width + fontSize * .8;
+            context.fillStyle = text.color === "#ffffff" ? "rgba(0, 0, 0, .55)" : text.color === "#111111" ? "rgba(255, 255, 255, .85)" : "rgba(0, 0, 0, .5)";
+            context.beginPath();
+            context.roundRect?.(centreX - lineWidth / 2, y - lineHeight / 2, lineWidth, lineHeight, fontSize * .3);
+            context.fill();
+          } else {
+            context.shadowColor = "rgba(0, 0, 0, .55)";
+            context.shadowBlur = fontSize * .25;
+          }
+          context.fillStyle = text.color;
+          context.fillText(line, centreX, y);
+          context.shadowBlur = 0;
+        });
+      }
+      const blob = await save(canvas, .88);
       return blob ? new File([blob], "kapsule.jpg", { type: "image/jpeg" }) : null;
     } catch {
       return null;
@@ -645,9 +656,47 @@
       const data = await kit().api({ action: "kapsule-viewers", kapsuleId: item.id });
       item.viewers = Array.isArray(data.viewers) ? data.viewers : [];
       if (viewer?.node.querySelector("[data-kapsule-views]") !== button) return;
-      button.querySelector("b").textContent = `${item.viewers.length} vue${item.viewers.length > 1 ? "s" : ""}`;
+      const liked = item.viewers.filter((person) => person.liked).length;
+      button.querySelector("b").textContent = `${item.viewers.length} vue${item.viewers.length > 1 ? "s" : ""}${liked ? ` · ${liked} KEUR` : ""}`;
     } catch {
       button.querySelector("b").textContent = "Vues";
+    }
+  }
+
+  // KEUR sur une Kapsule : le grand cœur KEUR jaillit, le bouton bat. Gardé sur l'appareil pour l'afficher
+  // tout de suite, envoyé au serveur pour que l'auteur le voie dans sa liste.
+  const KEURS_KEY = "immigre-kapsule-keurs";
+  function keurs() {
+    try { return new Set(JSON.parse(localStorage.getItem(KEURS_KEY) || "[]")); } catch { return new Set(); }
+  }
+  function saveKeurs(set) {
+    try { localStorage.setItem(KEURS_KEY, JSON.stringify([...set].slice(-300))); } catch {}
+  }
+  async function toggleKeur(button) {
+    const item = kapsules.groups[viewer?.groupIndex]?.items[viewer.itemIndex];
+    if (!item) return;
+    const set = keurs();
+    const liked = !set.has(item.id);
+    if (liked) set.add(item.id); else set.delete(item.id);
+    saveKeurs(set);
+    button.classList.toggle("is-active", liked);
+    button.setAttribute("aria-pressed", String(liked));
+    button.classList.remove("is-beating");
+    void button.offsetWidth;
+    if (liked) {
+      button.classList.add("is-beating");
+      const box = viewer.node.querySelector(".kapsule-stage")?.getBoundingClientRect();
+      if (box) bigHeart(box.left + box.width / 2, box.top + box.height / 2);
+      fx()?.haptic?.("success");
+    } else fx()?.haptic?.("light");
+    try {
+      await kit().api({ action: "like-kapsule", kapsuleId: item.id, liked });
+    } catch {
+      const undo = keurs();
+      if (liked) undo.delete(item.id); else undo.add(item.id);
+      saveKeurs(undo);
+      if (button.isConnected) { button.classList.toggle("is-active", !liked); button.setAttribute("aria-pressed", String(!liked)); }
+      kit()?.toast?.("Le KEUR n'est pas passé.", "error");
     }
   }
 
@@ -657,7 +706,7 @@
     const sheet = document.createElement("div");
     sheet.className = "kapsule-viewers";
     sheet.innerHTML = `<div class="kapsule-viewers-panel"><header><strong>👁 ${viewers.length} vue${viewers.length > 1 ? "s" : ""}</strong><button type="button" data-kapsule-viewers-close aria-label="Fermer">×</button></header>${viewers.length
-      ? `<ul>${viewers.map((person) => `<li><img src="${escape(avatarSrc(person.avatarUrl))}" alt="" loading="lazy" /><span><strong>${escape(person.displayName)}</strong><small>@${escape(person.username)}</small></span><time>${agoLabel(person.viewedAt)}</time></li>`).join("")}</ul>`
+      ? `<ul>${viewers.map((person) => `<li><img src="${escape(avatarSrc(person.avatarUrl))}" alt="" loading="lazy" /><span><strong>${escape(person.displayName)}</strong><small>@${escape(person.username)}</small></span>${person.liked ? `<img class="kapsule-viewer-keur" src="${KEUR_IMAGE}" alt="KEUR" />` : ""}<time>${agoLabel(person.viewedAt)}</time></li>`).join("")}</ul>`
       : "<p>Personne ne l'a encore vue.</p>"}</div>`;
     viewer.node.append(sheet);
     sheet.addEventListener("click", (event) => {
@@ -731,6 +780,7 @@
       <div class="kapsule-stage">${media}</div>
       ${item.caption ? `<p class="kapsule-caption-text">${escape(item.caption)}</p>` : ""}
       ${own ? `<button type="button" class="kapsule-views" data-kapsule-views><span aria-hidden="true">👁</span><b>…</b></button>` : ""}
+      ${user && !own ? `<button type="button" class="kapsule-keur${keurs().has(item.id) ? " is-active" : ""}" data-kapsule-keur aria-label="KEUR" aria-pressed="${keurs().has(item.id)}"><img src="${KEUR_IMAGE}" alt="" /></button>` : ""}
       <button type="button" class="kapsule-zone is-prev" data-kapsule-prev aria-label="Précédente"></button>
       <button type="button" class="kapsule-zone is-next" data-kapsule-next aria-label="Suivante"></button>`;
     viewer.elapsed = 0;
@@ -795,7 +845,7 @@
   function bindViewerGestures(node) {
     let press = null;
     node.addEventListener("pointerdown", (event) => {
-      if (event.target.closest("[data-kapsule-close], [data-kapsule-delete], [data-kapsule-views], .kapsule-viewers")) return;
+      if (event.target.closest("[data-kapsule-close], [data-kapsule-delete], [data-kapsule-views], [data-kapsule-keur], .kapsule-viewers")) return;
       press = { y: event.clientY, at: performance.now(), held: false };
       press.timer = setTimeout(() => { if (press) { press.held = true; setPaused(true); } }, 220);
     });
@@ -821,6 +871,8 @@
     node.addEventListener("pointercancel", release);
     node.addEventListener("click", async (event) => {
       if (event.target.closest("[data-kapsule-close]")) return closeViewer();
+      const keur = event.target.closest("[data-kapsule-keur]");
+      if (keur) return toggleKeur(keur);
       if (event.target.closest("[data-kapsule-views]")) {
         const item = kapsules.groups[viewer.groupIndex]?.items[viewer.itemIndex];
         if (item) openViewersSheet(item);

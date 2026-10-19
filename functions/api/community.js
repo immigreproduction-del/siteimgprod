@@ -233,6 +233,8 @@ async function ensureKapsuleSchema(db) {
       PRIMARY KEY (kapsule_id, user_id)
     )
   `).run();
+  // A KEUR on a Kapsule is kept on the view row (liking implies having seen it).
+  try { await db.prepare("ALTER TABLE community_kapsule_views ADD COLUMN liked INTEGER NOT NULL DEFAULT 0").run(); } catch {}
   kapsuleSchemaReady = true;
 }
 
@@ -1933,6 +1935,24 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true });
   }
 
+  // KEUR on a Kapsule (or taking it back). Never on one's own.
+  if (action === "like-kapsule") {
+    await ensureKapsuleSchema(db);
+    const kapsuleId = String(body.kapsuleId || "").slice(0, 100);
+    const liked = body.liked === false ? 0 : 1;
+    const limited = await rateLimit(request, env, { scope: "kapsule-like", limit: 60, windowSeconds: 60, subject: user.id });
+    if (limited) return limited;
+    const now = new Date().toISOString();
+    const kapsule = await db.prepare("SELECT user_id FROM community_kapsules WHERE id = ? AND expires_at > ?").bind(kapsuleId, now).first();
+    if (!kapsule) return json({ error: "Kapsule introuvable." }, 404);
+    if (String(kapsule.user_id) === String(user.id)) return json({ error: "Pas de KEUR sur ta propre Kapsule." }, 400);
+    await db.prepare(`
+      INSERT INTO community_kapsule_views (kapsule_id, user_id, viewed_at, liked) VALUES (?, ?, ?, ?)
+      ON CONFLICT(kapsule_id, user_id) DO UPDATE SET liked = excluded.liked
+    `).bind(kapsuleId, user.id, now, liked).run();
+    return json({ ok: true, liked: Boolean(liked) });
+  }
+
   // The author (or an admin) sees who watched a Kapsule.
   if (action === "kapsule-viewers") {
     await ensureKapsuleSchema(db);
@@ -1941,14 +1961,14 @@ export async function onRequestPost({ request, env }) {
     if (!kapsule) return json({ error: "Kapsule introuvable." }, 404);
     if (String(kapsule.user_id) !== String(user.id) && !(await adminMemberState(request, env)).authorized) return json({ error: "Seul l'auteur voit qui a regardé sa Kapsule." }, 403);
     const rows = (await db.prepare(`
-      SELECT v.viewed_at, u.id AS user_id, u.username, u.display_name, ${avatarSqlColumns("u")}
+      SELECT v.viewed_at, v.liked, u.id AS user_id, u.username, u.display_name, ${avatarSqlColumns("u")}
       FROM community_kapsule_views v
       JOIN community_users u ON u.id = v.user_id
       WHERE v.kapsule_id = ?
-      ORDER BY v.viewed_at DESC
+      ORDER BY v.liked DESC, v.viewed_at DESC
       LIMIT 200
     `).bind(kapsuleId).all()).results || [];
-    return json({ viewers: rows.map((row) => ({ userId: row.user_id, username: row.username, displayName: row.display_name || row.username, avatarUrl: avatarFromColumns(row, row.user_id), viewedAt: row.viewed_at })) });
+    return json({ viewers: rows.map((row) => ({ userId: row.user_id, username: row.username, displayName: row.display_name || row.username, avatarUrl: avatarFromColumns(row, row.user_id), viewedAt: row.viewed_at, liked: Boolean(row.liked) })) });
   }
 
   if (action === "add-kapsule" || action === "delete-kapsule") {
