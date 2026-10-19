@@ -20,6 +20,58 @@
   const shuffle = (items) => { const result = [...items]; for (let i = result.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; };
   const tracksForGames = (tracks) => tracks.filter((track) => track?.streamUrl && track.title);
 
+  // Stage effects (neon studio, turntable, record): only classes and CSS variables, the game logic is unchanged.
+  const dailyView = document.querySelector("#dailyKafmusicView");
+  const blindView = document.querySelector("#blindtestView");
+  const blindFx = { results: [], streak: 0 };
+  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const clock = (seconds) => { const value = Math.max(0, Math.floor(Number(seconds) || 0)); return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`; };
+  function setBlindState(...states) {
+    blindView?.classList.remove("is-playing", "is-revealed", "is-correct", "is-wrong", "is-finished", "is-counting");
+    states.filter(Boolean).forEach((state) => blindView?.classList.add(state));
+  }
+  function renderBlindRounds() {
+    const row = document.querySelector("#blindRounds");
+    if (!row) return;
+    const total = blind.pool.length || 10;
+    row.innerHTML = Array.from({ length: total }, (_, index) => {
+      const result = blindFx.results[index];
+      const state = result === true ? "is-good" : result === false ? "is-bad" : index + 1 === blind.round && blind.active ? "is-now" : "";
+      return `<i class="${state}"></i>`;
+    }).join("");
+  }
+  function renderBlindStreak() {
+    const badge = document.querySelector("#blindStreak");
+    if (!badge) return;
+    badge.hidden = blindFx.streak < 2;
+    badge.textContent = `🔥 ${blindFx.streak} d’affilée`;
+    badge.classList.remove("is-bump");
+    void badge.offsetWidth;
+    if (blindFx.streak >= 2) badge.classList.add("is-bump");
+  }
+  function confetti(host, count = 26) {
+    if (!host || reducedMotion()) return;
+    const colors = ["#ff6a3d", "#ffd46a", "#7dffb0", "#8fd0ff", "#ff5c8a", "#c34dff"];
+    for (let index = 0; index < count; index += 1) {
+      const piece = document.createElement("i");
+      piece.className = "game-confetti";
+      piece.style.setProperty("--x", `${Math.random() * 100}%`);
+      piece.style.setProperty("--drift", `${(Math.random() - .5) * 180}px`);
+      piece.style.setProperty("--spin", `${(Math.random() - .5) * 900}deg`);
+      piece.style.setProperty("--delay", `${Math.random() * 300}ms`);
+      piece.style.background = colors[index % colors.length];
+      host.append(piece);
+      setTimeout(() => piece.remove(), 2600);
+    }
+  }
+  function blindGrade(score, total) {
+    const ratio = total ? score / total : 0;
+    if (ratio >= .9) return { label: "Kafmaster", stars: 3 };
+    if (ratio >= .6) return { label: "Oreille d’or", stars: 2 };
+    if (ratio >= .3) return { label: "En rodage", stars: 1 };
+    return { label: "Il faut réviser", stars: 0 };
+  }
+
   function showMessage(text) { const status = document.querySelector("#dailyStatus, #blindFeedback"); if (status) status.textContent = text; }
   function showView() { views.forEach((view) => { view.hidden = view.dataset.gameView !== requestedGame; }); }
 
@@ -40,11 +92,14 @@
     const artwork = document.querySelector("#dailyArtwork");
     const title = document.querySelector("#dailyTitle");
     const account = document.querySelector("#dailyAccount");
+    const dayLabel = document.querySelector("#dailyDay");
+    if (dayLabel) dayLabel.textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
     if (!daily.track) { title.textContent = "Catalogue indisponible"; return; }
     artwork.src = daily.track.artwork || "/assets/icons/kafmusique-du-jour.gif";
     title.textContent = daily.track.title;
     account.textContent = daily.track.account || "Immigré Production";
     try { daily.claimed = Boolean((await api(`/api/kafpoints?view=daily-kafmusic&trackId=${encodeURIComponent(daily.track.id)}`)).claimed); } catch {}
+    dailyView?.classList.toggle("is-claimed", daily.claimed);
   }
 
   async function claimDaily(sessionId) {
@@ -54,6 +109,8 @@
       await api("/api/kafpoints", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: "claim-daily-kafmusic", trackId: daily.track.id, listenSessionId: sessionId }) });
       daily.claimed = true;
       status.textContent = "Lecture terminée : +20 Kafpoints ajoutés.";
+      dailyView?.classList.add("is-claimed", "is-rewarded");
+      confetti(dailyView?.querySelector(".daily-panel"), 40);
     } catch { status.textContent = "La récompense n'a pas pu être validée."; }
   }
 
@@ -94,9 +151,18 @@
       if (audio.ended) audio.currentTime = 0;
       try { await audio.play(); daily.started = true; void startDailyListenSession(); showMessage("Lecture en cours. Ne passe pas le titre pour valider."); button.textContent = "Mettre en pause"; } catch { showMessage("Appuie à nouveau pour lancer la lecture."); }
     });
-    audio.addEventListener("timeupdate", () => { progress.style.width = `${audio.duration ? Math.min(100, audio.currentTime / audio.duration * 100) : 0}%`; void syncDailyListen(audio); });
-    audio.addEventListener("pause", () => { daily.started = false; button.textContent = "Reprendre la lecture"; });
-    audio.addEventListener("ended", () => { daily.started = false; button.textContent = "Réécouter le titre"; showMessage("Lecture terminée, validation en cours..."); void syncDailyListen(audio, true); });
+    const currentTime = document.querySelector("#dailyCurrentTime");
+    const totalTime = document.querySelector("#dailyDuration");
+    audio.addEventListener("timeupdate", () => {
+      progress.style.width = `${audio.duration ? Math.min(100, audio.currentTime / audio.duration * 100) : 0}%`;
+      if (currentTime) currentTime.textContent = clock(audio.currentTime);
+      if (totalTime && audio.duration) totalTime.textContent = clock(audio.duration);
+      dailyView?.classList.toggle("is-past-half", Boolean(audio.duration) && audio.currentTime / audio.duration >= .5);
+      void syncDailyListen(audio);
+    });
+    audio.addEventListener("playing", () => { dailyView?.classList.add("is-playing"); dailyView?.classList.remove("is-ended"); });
+    audio.addEventListener("pause", () => { daily.started = false; button.textContent = "Reprendre la lecture"; dailyView?.classList.remove("is-playing"); });
+    audio.addEventListener("ended", () => { daily.started = false; button.textContent = "Réécouter le titre"; dailyView?.classList.remove("is-playing"); dailyView?.classList.add("is-ended"); showMessage("Lecture terminée, validation en cours..."); void syncDailyListen(audio, true); });
   }
 
   function stopBlind() { blind.active = false; blind.token += 1; cancelAnimationFrame(blind.timer); clearTimeout(blind.nextTimer); document.querySelector("#blindAudio")?.pause(); }
@@ -111,6 +177,9 @@
     document.querySelector("#blindFeedback").textContent = "Écoute bien l'extrait surprise.";
     document.querySelector("#blindArtwork").src = blind.current.artwork || "/assets/logos/immigre-production-logo-poster.png";
     document.querySelector("#blindStage").classList.remove("revealed");
+    setBlindState();
+    blindView?.style.setProperty("--blind-left", "1");
+    renderBlindRounds();
     options.innerHTML = blind.options.map((track, index) => `<button type="button" data-answer="${escapeHtml(track.id)}" disabled><span>${String.fromCharCode(65 + index)}</span><strong>${escapeHtml(track.title)}</strong></button>`).join("");
     playBlindAudio();
   }
@@ -119,7 +188,7 @@
     audio.onloadedmetadata = () => { if (!blind.active || token !== blind.token) return; const duration = Number(audio.duration); if (Number.isFinite(duration) && duration > 22) { const start = Math.min(12, duration * .18); const end = Math.max(start, duration - Math.max(8, blind.duration / 1000 + 2)); audio.currentTime = start + Math.random() * Math.max(0, end - start); } audio.play().then(startBlindTimer).catch(() => showMessage("Appuie à nouveau pour lancer l'extrait.")); };
     audio.onended = () => answerBlind(""); audio.load();
   }
-  function startBlindTimer() { blind.startedAt = performance.now(); const deadline = blind.startedAt + blind.duration; const timer = document.querySelector("#blindTimer"); const update = () => { const remaining = Math.max(0, deadline - performance.now()); timer.style.width = `${remaining / blind.duration * 100}%`; if (remaining <= 0) return answerBlind(""); blind.timer = requestAnimationFrame(update); }; document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = false; }); update(); }
+  function startBlindTimer() { blind.startedAt = performance.now(); const deadline = blind.startedAt + blind.duration; const timer = document.querySelector("#blindTimer"); setBlindState("is-playing"); renderBlindRounds(); const update = () => { const remaining = Math.max(0, deadline - performance.now()); timer.style.width = `${remaining / blind.duration * 100}%`; blindView?.style.setProperty("--blind-left", (remaining / blind.duration).toFixed(3)); if (remaining <= 0) return answerBlind(""); blind.timer = requestAnimationFrame(update); }; document.querySelectorAll("#blindAnswers button").forEach((button) => { button.disabled = false; }); update(); }
   async function answerBlind(id) {
     if (!blind.active || blind.answered) return;
     const runId = blind.runId;
@@ -138,6 +207,12 @@
       if (!blind.active || blind.runId !== runId || blind.round !== round) return;
     }
     if (correct) blind.score += 1;
+    blindFx.results[blind.round - 1] = correct;
+    blindFx.streak = correct ? blindFx.streak + 1 : 0;
+    setBlindState("is-revealed", correct ? "is-correct" : "is-wrong");
+    renderBlindRounds();
+    renderBlindStreak();
+    if (correct) confetti(blindView?.querySelector(".blindtest-panel"), blindFx.streak >= 3 ? 40 : 22);
     document.querySelector("#blindScore").textContent = `${blind.score} point${blind.score > 1 ? "s" : ""}`;
     document.querySelector("#blindPrompt").textContent = blind.current.title;
     document.querySelector("#blindFeedback").textContent = correct ? "Bonne réponse !" : "Raté. Voilà le titre qu'il fallait trouver.";
@@ -150,6 +225,12 @@
     blind.active = false;
     document.querySelector("#blindAudio")?.pause();
     document.querySelector("#blindPrompt").textContent = `${blind.score} / ${blind.pool.length}`;
+    const grade = blindGrade(blind.score, blind.pool.length);
+    setBlindState("is-finished");
+    blindView?.style.setProperty("--blind-stars", `"${"★".repeat(grade.stars)}${"☆".repeat(3 - grade.stars)}"`);
+    document.querySelector("#blindFeedback").dataset.grade = grade.label;
+    renderBlindRounds();
+    if (grade.stars >= 2) confetti(blindView?.querySelector(".blindtest-panel"), 60);
     document.querySelector("#blindFeedback").textContent = blind.score >= 8 ? "Kafmaster. Tes oreilles sont homologuées." : "Partie terminée. Rejoue pour améliorer ton score.";
     document.querySelector("#blindAnswers").innerHTML = "";
     document.querySelector("#blindStart").hidden = false;
@@ -167,7 +248,7 @@
       document.querySelector("#blindFeedback").textContent = "Résultat conservé. Il sera envoyé au retour de la connexion.";
     }
   }
-  async function startBlind() { const tracks = await loadTracks(); if (tracks.length < 4) { showMessage("Les titres sont encore en préparation."); return; } const issued = await window.ImmigreGameResults.startBlind(); stopBlind(); blind.active = true; blind.round = 0; blind.score = 0; blind.runId = issued?.runId || ""; blind.userId = issued?.userId || ""; blind.pool = issued?.questions || shuffle(tracks).slice(0, 10); const feedback = document.querySelector("#blindFeedback"); let count = 3; const tick = () => { if (!blind.active) return; feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !"; if (count <= 0) return nextBlind(); count -= 1; setTimeout(tick, 700); }; tick(); }
+  async function startBlind() { const tracks = await loadTracks(); if (tracks.length < 4) { showMessage("Les titres sont encore en préparation."); return; } const issued = await window.ImmigreGameResults.startBlind(); stopBlind(); blind.active = true; blind.round = 0; blind.score = 0; blind.runId = issued?.runId || ""; blind.userId = issued?.userId || ""; blind.pool = issued?.questions || shuffle(tracks).slice(0, 10); blindFx.results = []; blindFx.streak = 0; renderBlindStreak(); document.querySelector("#blindStart").hidden = true; renderBlindRounds(); const feedback = document.querySelector("#blindFeedback"); const countdown = document.querySelector("#blindCountdown"); let count = 3; setBlindState("is-counting"); const tick = () => { if (!blind.active) return; feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !"; if (countdown) { countdown.hidden = false; const number = countdown.querySelector("strong"); number.textContent = count > 0 ? String(count) : "GO"; number.classList.remove("is-tick"); void number.offsetWidth; number.classList.add("is-tick"); } if (count <= 0) { setTimeout(() => { if (countdown) countdown.hidden = true; }, 450); return nextBlind(); } count -= 1; setTimeout(tick, 700); }; tick(); }
   function bindBlind() { document.querySelector("#blindStart").addEventListener("click", startBlind); document.querySelector("#blindAnswers").addEventListener("click", (event) => { const answer = event.target.closest("[data-answer]"); if (answer) answerBlind(answer.dataset.answer); }); document.querySelector("#blindSound").addEventListener("click", (event) => { blind.sound = !blind.sound; event.currentTarget.setAttribute("aria-pressed", String(blind.sound)); event.currentTarget.textContent = blind.sound ? "♪" : "×"; const audio = document.querySelector("#blindAudio"); audio.muted = !blind.sound; }); }
 
   function placeTarget() { const face = document.querySelector("#targetFace"); const board = document.querySelector("#targetBoard"); const rect = board.getBoundingClientRect(); face.style.left = `${16 + Math.random() * 68}%`; face.style.top = `${27 + Math.random() * 55}%`; face.hidden = false; }

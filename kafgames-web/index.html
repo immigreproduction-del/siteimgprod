@@ -8,6 +8,7 @@
     <link rel="icon" href="/assets/logos/immigre-production-logo.png" />
     <link rel="stylesheet" href="./styles.css?v=2" />
     <link rel="stylesheet" href="./v3.css?v=1" />
+    <link rel="stylesheet" href="./show.css?v=1" />
   </head>
   <body>
     <main class="games-app" id="gamesApp">
@@ -30,15 +31,23 @@
         <div class="game-heading">
           <p class="eyebrow">JEU IMMIGRÉ PRODUCTION</p>
           <h1>La Kafmusique du jour</h1>
-          <p>Écoute le titre en entier pour valider les 20 Kafpoints.</p>
+          <p>Un titre tiré chaque jour. Écoute au moins la moitié pour gagner 20 Kafpoints.</p>
         </div>
         <div class="daily-layout">
-          <div class="game-art daily-art"><img src="/assets/icons/kafmusique-du-jour.gif" alt="" decoding="async" /></div>
+          <div class="daily-record" aria-hidden="true">
+            <div class="daily-vinyl"><i></i></div>
+            <div class="daily-sleeve"><img id="dailyArtwork" src="/assets/icons/kafmusique-du-jour.gif" alt="" decoding="async" /><span class="daily-day" id="dailyDay">Aujourd’hui</span></div>
+          </div>
           <section class="game-panel daily-panel" aria-live="polite">
-            <div class="track-line"><img id="dailyArtwork" src="/assets/icons/kafmusique-du-jour.gif" alt="" loading="lazy" decoding="async" /><div><small>TITRE DU JOUR</small><strong id="dailyTitle">Chargement...</strong><span id="dailyAccount">Immigré Production</span></div></div>
-            <div class="progress"><span id="dailyProgress"></span></div>
+            <div class="daily-title-block"><small>TITRE DU JOUR</small><strong id="dailyTitle">Chargement...</strong><span id="dailyAccount">Immigré Production</span></div>
+            <div class="daily-reward"><b>+20</b><span>Kafpoints</span><em>Validé ✓</em></div>
+            <div class="daily-progress-block">
+              <div class="progress"><span id="dailyProgress"></span><i class="daily-half" aria-hidden="true"></i></div>
+              <div class="daily-time"><span id="dailyCurrentTime">0:00</span><small>Moitié = récompense</small><span id="dailyDuration">--:--</span></div>
+            </div>
+            <div class="daily-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <p class="status" id="dailyStatus">Prépare ta session.</p>
-            <div class="actions"><button class="button primary" id="dailyStart" type="button">Écouter le titre</button><a class="button secondary" href="/game">Retour à Immigré Games</a></div>
+            <div class="actions"><button class="button primary daily-play" id="dailyStart" type="button">Écouter le titre</button><a class="button secondary" href="/game">Retour à Immigré Games</a></div>
           </section>
         </div>
         <audio id="dailyAudio" preload="metadata"></audio>
@@ -52,10 +61,18 @@
         </div>
         <section class="game-panel blindtest-panel" aria-live="polite">
           <div class="blindtest-header"><div><strong id="blindRound">10 manches</strong><span id="blindScore">0 point</span></div><button class="sound-button" id="blindSound" type="button" aria-pressed="true" aria-label="Couper le son">♪</button></div>
+          <div class="blind-rounds" id="blindRounds" aria-hidden="true"></div>
+          <div class="blind-streak" id="blindStreak" aria-live="polite" hidden></div>
           <div class="blindtest-layout">
-            <div class="blind-stage" id="blindStage"><div class="disc"><span>?</span></div><img id="blindArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="Pochette masquée" loading="lazy" decoding="async" /></div>
+            <div class="blind-deck" aria-hidden="true">
+              <i class="blind-ring"></i>
+              <div class="blind-stage" id="blindStage"><div class="disc"><span>?</span></div><img id="blindArtwork" src="/assets/logos/immigre-production-logo-poster.png" alt="Pochette masquée" loading="lazy" decoding="async" /></div>
+              <i class="blind-arm"><b></b></i>
+              <div class="blind-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
             <div class="blind-main"><div class="progress"><span id="blindTimer"></span></div><h2 id="blindPrompt">Prêt à reconnaître 10 titres ?</h2><p class="status" id="blindFeedback">Les extraits commencent à des moments différents.</p><div class="answers" id="blindAnswers"></div><button class="button primary" id="blindStart" type="button">Lancer le Kafblindtest</button></div>
           </div>
+          <div class="blind-countdown" id="blindCountdown" hidden><strong></strong></div>
         </section>
         <audio id="blindAudio" preload="auto"></audio>
       </section>
@@ -73,6 +90,6 @@
       </section>
     </main>
     <script src="/game-results.js?v=2" defer></script>
-    <script src="./script.js?v=4" defer></script>
+    <script src="./script.js?v=5" defer></script>
   </body>
 </html>
