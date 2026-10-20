@@ -1,0 +1,590 @@
+{
+ "baguette": {
+  "file": "File:Boulangerie HK.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Boulangerie_HK.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "Jdm-insane-cars"
+ },
+ "oeufs": {
+  "file": "File:6-Pack-Chicken-Eggs.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:6-Pack-Chicken-Eggs.jpg",
+  "license": "Public domain",
+  "author": "Evan-Amos"
+ },
+ "papier-toilette": {
+  "file": "File:Roll of toilet paper with one sheet folded down in front.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Roll_of_toilet_paper_with_one_sheet_folded_down_in_front.jpg",
+  "license": "CC0",
+  "author": "Derrick Coetzee (User:Dcoetzee)"
+ },
+ "briquet-bic": {
+  "file": "File:BIC lighter 2008-12-31.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:BIC_lighter_2008-12-31.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "Sun Ladder"
+ },
+ "stylo-bic": {
+  "file": "File:40th Anniversary Limited Edition 4 Colours BiC Ballpoint Pen.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:40th_Anniversary_Limited_Edition_4_Colours_BiC_Ballpoint_Pen.jpg",
+  "license": "CC BY-SA 2.0",
+  "author": "Masashige MOTOE"
+ },
+ "piles-duracell": {
+  "file": "File:Duracell AA batteries-made in USA (resized).JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Duracell_AA_batteries-made_in_USA_(resized).JPG",
+  "license": "Public domain",
+  "author": "English Wikipedia user Mygoodsweaties"
+ },
+ "ampoule-led": {
+  "file": "File:LED-E27-Light-Bulb-1134-cropped.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:LED-E27-Light-Bulb-1134-cropped.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "User:Loadmaster, User:Bech"
+ },
+ "savon-marseille": {
+  "file": "File:Marius Fabre - Marseille Soap Bar 400g - paper box.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Marius_Fabre_-_Marseille_Soap_Bar_400g_-_paper_box.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Soapgrandmama"
+ },
+ "brosse-dents": {
+  "file": "File:Toothbrush x3 20050716 002.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Toothbrush_x3_20050716_002.jpg",
+  "license": "Public domain",
+  "author": "Jonas Bergsten"
+ },
+ "timbre": {
+  "file": "File:ALG 1955 MiNr0344 pm B002.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:ALG_1955_MiNr0344_pm_B002.jpg",
+  "license": "Public domain",
+  "author": "\"Ministère des PTT\" of the \"Quatrième République française\""
+ },
+ "ticket-metro": {
+  "file": "File:Ticket metro Paris.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ticket_metro_Paris.jpg",
+  "license": "Public domain",
+  "author": "Hadonos"
+ },
+ "navigo": {
+  "file": "File:Navigo Easy.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Navigo_Easy.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "James Tamim"
+ },
+ "plein-essence": {
+  "file": "File:Petrol pump mp3h0355.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Petrol_pump_mp3h0355.jpg",
+  "license": "CC BY-SA 2.0 fr",
+  "author": "Rama"
+ },
+ "coupe-barbier": {
+  "file": "File:Mid-fade 07.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Mid-fade_07.jpg",
+  "license": "CC0",
+  "author": "Classic Barbers"
+ },
+ "basic-fit": {
+  "file": "File:Logo Basic-Fit.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Basic-Fit.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Basic-Fit"
+ },
+ "permis-b": {
+  "file": "File:Voiture année 1940 devant une auto école moderne.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Voiture_ann%C3%A9e_1940_devant_une_auto_%C3%A9cole_moderne.jpg",
+  "license": "CC BY 4.0",
+  "author": "Ktmoimoi13"
+ },
+ "mouton-aid": {
+  "file": "File:Teruel black-eyed sheep, Spain.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Teruel_black-eyed_sheep,_Spain.jpg",
+  "license": "CC0",
+  "author": "Joselodos"
+ },
+ "nutella": {
+  "file": "File:Nutella ak.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Nutella_ak.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "-donald-"
+ },
+ "coca": {
+  "file": "File:Coca-Cola lime.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Coca-Cola_lime.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "E4024"
+ },
+ "red-bull": {
+  "file": "File:Red Bull energy drinks.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Red_Bull_energy_drinks.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Oto Zapletal"
+ },
+ "evian": {
+  "file": "File:Evian Bottle.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Evian_Bottle.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "James Tamim"
+ },
+ "panzani": {
+  "file": "File:PANZANI Les Creatives Tagliatelles Nouveau logo.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:PANZANI_Les_Creatives_Tagliatelles_Nouveau_logo.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "PANZANI SA"
+ },
+ "ketchup": {
+  "file": "File:Heinz Tomato Ketchup, Canada (front), 2026-02-19.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Heinz_Tomato_Ketchup,_Canada_(front),_2026-02-19.jpg",
+  "license": "Public domain",
+  "author": "Chris Woodrich"
+ },
+ "harissa": {
+  "file": "File:Harissa Sauce.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Harissa_Sauce.JPG",
+  "license": "CC0",
+  "author": "Miansari66"
+ },
+ "semoule": {
+  "file": "File:Liat Portal for Foodie Disorder - Couscous (Prepared).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Couscous_(Prepared).jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "HaJunkiyada"
+ },
+ "dattes": {
+  "file": "File:Deglet nour, La marque Algérienne en France.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Deglet_nour,_La_marque_Alg%C3%A9rienne_en_France.JPG",
+  "license": "CC BY-SA 3.0",
+  "author": "Mouh2jijel"
+ },
+ "tagada": {
+  "file": "File:Fraise Tagada.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Fraise_Tagada.jpg",
+  "license": "CC BY 2.0",
+  "author": "Aurelie et Herve"
+ },
+ "big-mac": {
+  "file": "File:Big Mac hamburger.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Big_Mac_hamburger.jpg",
+  "license": "CC0",
+  "author": "Evan-Amos"
+ },
+ "kebab": {
+  "file": "File:Donerkebab01.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Donerkebab01.jpg",
+  "license": "Public domain",
+  "author": "No machine-readable author provided. Chaluco assumed (based on copyright claims)."
+ },
+ "tacos": {
+  "file": "File:French tacos from French Tacos on London Road.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:French_tacos_from_French_Tacos_on_London_Road.jpg",
+  "license": "CC BY-SA 2.0",
+  "author": "bob walker"
+ },
+ "croissant": {
+  "file": "File:Croissants au beurre (18953292873).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Croissants_au_beurre_(18953292873).jpg",
+  "license": "CC0",
+  "author": "Herry Wibisono (herryway)"
+ },
+ "cafe-terrasse": {
+  "file": "File:Cup of espresso 02.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cup_of_espresso_02.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Kritzolina"
+ },
+ "pizza-dominos": {
+  "file": "File:BBQ Meatlovers Pizza, Domino's Pizza Karawara, 2026 (01).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:BBQ_Meatlovers_Pizza,_Domino%27s_Pizza_Karawara,_2026_(01).jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Bahnfrend"
+ },
+ "iphone-17-pro": {
+  "file": "File:IPhone 17 Pro (2025-12-28).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:IPhone_17_Pro_(2025-12-28).jpg",
+  "license": "CC0",
+  "author": "Olgierd Rudak"
+ },
+ "airpods-pro-3": {
+  "file": "File:AirPods Pro (2nd generation).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:AirPods_Pro_(2nd_generation).jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Hajoon0102"
+ },
+ "airpods-max": {
+  "file": "File:Apple airpods max with case.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Apple_airpods_max_with_case.jpg",
+  "license": "CC BY-SA 3.0 de",
+  "author": "Arne Müseler"
+ },
+ "apple-watch": {
+  "file": "File:Apple Watch Series 4 40mm space gray Aluminum.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Apple_Watch_Series_4_40mm_space_gray_Aluminum.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "— aconcagua (talk)"
+ },
+ "macbook-air": {
+  "file": "File:M2 Macbook Air Starlight model.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:M2_Macbook_Air_Starlight_model.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "KKPCW（Kyu3）"
+ },
+ "vision-pro": {
+  "file": "File:Collision 2024 - RCZ 9190 - Apple Vision Pro Headset.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Collision_2024_-_RCZ_9190_-_Apple_Vision_Pro_Headset.jpg",
+  "license": "CC BY 2.0",
+  "author": "Collision Conf"
+ },
+ "coque-iphone": {
+  "file": "File:Apple iPhone 17 Silicone Case (Black).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Apple_iPhone_17_Silicone_Case_(Black).jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "茅野ふたば"
+ },
+ "cable-usbc": {
+  "file": "File:USB-C cable connected to a powerbank.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:USB-C_cable_connected_to_a_powerbank.jpg",
+  "license": "CC BY 4.0",
+  "author": "Logant547"
+ },
+ "cle-usb": {
+  "file": "File:2015 Pendrive SanDisk 4GB.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2015_Pendrive_SanDisk_4GB.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Jacek Halicki"
+ },
+ "ps5-pro": {
+  "file": "File:PlayStation 5 Pro no disc drive.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:PlayStation_5_Pro_no_disc_drive.jpg",
+  "license": "CC BY 3.0",
+  "author": "BeatEmUps"
+ },
+ "dualsense": {
+  "file": "File:Playstation DualSense Controller.png",
+  "page": "https://commons.wikimedia.org/wiki/File:Playstation_DualSense_Controller.png",
+  "license": "CC BY-SA 4.0",
+  "author": "Alex Cochrane"
+ },
+ "switch-2": {
+  "file": "File:Nintendo Switch 2 in Docking Console.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Nintendo_Switch_2_in_Docking_Console.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Crisco 1492"
+ },
+ "manette-switch-pro": {
+  "file": "File:Nintendo-Switch-Pro-Controller-FL.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Nintendo-Switch-Pro-Controller-FL.jpg",
+  "license": "Public domain",
+  "author": "Evan-Amos"
+ },
+ "ea-fc": {
+  "file": "File:Laliga-ea-sports-fc-destacada-01-1200x900.webp",
+  "page": "https://commons.wikimedia.org/wiki/File:Laliga-ea-sports-fc-destacada-01-1200x900.webp",
+  "license": "CC BY-SA 4.0",
+  "author": "ElmoreniusOMG"
+ },
+ "ps-plus": {
+  "file": "File:PlayStation Plus second logo and wordmark.svg",
+  "page": "https://commons.wikimedia.org/wiki/File:PlayStation_Plus_second_logo_and_wordmark.svg",
+  "license": "Public domain",
+  "author": "Sony"
+ },
+ "netflix": {
+  "file": "File:Netflix 2015 logo.svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Netflix_2015_logo.svg",
+  "license": "Public domain",
+  "author": "TM/®Netflix Inc."
+ },
+ "spotify": {
+  "file": "File:Spotify New Full Logo RGB Green.png",
+  "page": "https://commons.wikimedia.org/wiki/File:Spotify_New_Full_Logo_RGB_Green.png",
+  "license": "CC0",
+  "author": "Spotify AB"
+ },
+ "gopro": {
+  "file": "File:Cyclisme & GoPro - GoPro Hero 4 (03).JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Cyclisme_%26_GoPro_-_GoPro_Hero_4_(03).JPG",
+  "license": "CC BY-SA 3.0",
+  "author": "Jérémy-Günther-Heinz Jähnick"
+ },
+ "tv-55": {
+  "file": "File:A flat-screen television.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:A_flat-screen_television.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "EvanProdromou"
+ },
+ "dyson-v15": {
+  "file": "File:Dyson Cordless Vacuum (43141478761).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dyson_Cordless_Vacuum_(43141478761).jpg",
+  "license": "CC BY 2.0",
+  "author": "Tony Webster from Minneapolis, Minnesota, United States"
+ },
+ "airfryer": {
+  "file": "File:Tabletop convection oven.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tabletop_convection_oven.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Bagoto"
+ },
+ "crocs": {
+  "file": "File:Crocs-synthetic-clogs.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Crocs-synthetic-clogs.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Skyeyemx"
+ },
+ "air-force-1": {
+  "file": "File:Air Force 1.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Air_Force_1.JPG",
+  "license": "CC0",
+  "author": "Xanor"
+ },
+ "tn": {
+  "file": "File:Nike Air Max Plus (604133-050).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Nike_Air_Max_Plus_(604133-050).jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Bojan Cvetanović"
+ },
+ "maillot-psg": {
+  "file": "File:Maillots Paris SG 2011-2012.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Maillots_Paris_SG_2011-2012.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "Mickael Denet"
+ },
+ "casquette-new-era": {
+  "file": "File:2025 World Series Champion Los Angeles Dodgers New Era 59Fifty caps NEW ERA YOKOHAMA 2026年1月25日の横浜 202601251514 IMG 4734.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2025_World_Series_Champion_Los_Angeles_Dodgers_New_Era_59Fifty_caps_NEW_ERA_YOKOHAMA_2026%E5%B9%B41%E6%9C%8825%E6%97%A5%E3%81%AE%E6%A8%AA%E6%B5%9C_202601251514_IMG_4734.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "ウィ貴公子"
+ },
+ "chaussettes": {
+  "file": "File:Björn Borg socks 3.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bj%C3%B6rn_Borg_socks_3.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "W.carter"
+ },
+ "nuptse": {
+  "file": "File:The North Face Mountain Light Triclimate Down Jacket.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:The_North_Face_Mountain_Light_Triclimate_Down_Jacket.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Adenosine Triphosphate"
+ },
+ "ray-ban": {
+  "file": "File:2023 Okulary przeciwsłoneczne Ray-Ban (1).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2023_Okulary_przeciws%C5%82oneczne_Ray-Ban_(1).jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Jacek Halicki"
+ },
+ "sauvage": {
+  "file": "File:Eau Sauvage Christian Dior.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Eau_Sauvage_Christian_Dior.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Olinone"
+ },
+ "birkin": {
+  "file": "File:Pink Birkin bag.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Pink_Birkin_bag.jpg",
+  "license": "CC BY 2.0",
+  "author": "Yvette Religioso-Ilagan from Philippines"
+ },
+ "submariner": {
+  "file": "File:Rolex-Submariner.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rolex-Submariner.jpg",
+  "license": "Public domain",
+  "author": "FrankWilliams"
+ },
+ "billy": {
+  "file": "File:IKEA Billy bookshelf (80x106 cm birch veneer).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:IKEA_Billy_bookshelf_(80x106_cm_birch_veneer).jpg",
+  "license": "Public domain",
+  "author": "Magnus Bäck"
+ },
+ "lack": {
+  "file": "File:IKEA Lack.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:IKEA_Lack.jpg",
+  "license": "CC BY 3.0",
+  "author": "Juhan Sonin"
+ },
+ "frakta": {
+  "file": "File:HK CWB Park Lane basement shop IKEA 3 size Carrier bags blue Dec-2015 DSC.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:HK_CWB_Park_Lane_basement_shop_IKEA_3_size_Carrier_bags_blue_Dec-2015_DSC.JPG",
+  "license": "CC BY-SA 4.0",
+  "author": "Hoilnawoms"
+ },
+ "tapis-priere": {
+  "file": "File:Prayer Mat.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Prayer_Mat.jpg",
+  "license": "CC0",
+  "author": "Mian09"
+ },
+ "theiere": {
+  "file": "File:Moroccan Teapots.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Moroccan_Teapots.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Mazen Munaf Al-Shekhly"
+ },
+ "tajine": {
+  "file": "File:Moroccan tajine.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Moroccan_tajine.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Yanygin Maxim"
+ },
+ "le-creuset": {
+  "file": "File:Lecreuset lamama-enzomari.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Lecreuset_lamama-enzomari.JPG",
+  "license": "CC BY-SA 3.0",
+  "author": "FiveRings"
+ },
+ "chicha": {
+  "file": "File:Hookah Shisha.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hookah_Shisha.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Hookah Shisha Kim Mã"
+ },
+ "oneblade": {
+  "file": "File:2023 Philips OneBlade (1).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2023_Philips_OneBlade_(1).jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Jacek Halicki"
+ },
+ "ghd": {
+  "file": "File:Flat iron hair straightener (51214104840).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Flat_iron_hair_straightener_(51214104840).jpg",
+  "license": "CC BY 2.0",
+  "author": "Hair Spies from US"
+ },
+ "stanley": {
+  "file": "File:Stanley Quencher in a shop.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Stanley_Quencher_in_a_shop.jpg",
+  "license": "CC BY 2.0",
+  "author": "ishmael daro"
+ },
+ "rubik": {
+  "file": "File:Rubiks cube by keqs.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rubiks_cube_by_keqs.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "Lars Karlsson (Keqs)"
+ },
+ "monopoly": {
+  "file": "File:German Monopoly board in the middle of a game.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:German_Monopoly_board_in_the_middle_of_a_game.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "Horst Frank"
+ },
+ "uno": {
+  "file": "File:Empty uno box.svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Empty_uno_box.svg",
+  "license": "CC0",
+  "author": "Estebanfer1"
+ },
+ "lego-falcon": {
+  "file": "File:Millennium falcon lego.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Millennium_falcon_lego.jpg",
+  "license": "Public domain",
+  "author": "Cappo80"
+ },
+ "labubu": {
+  "file": "File:Pop Mart Vending Machine in Cerritos, California.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Pop_Mart_Vending_Machine_in_Cerritos,_California.jpg",
+  "license": "CC BY 4.0",
+  "author": "Thelabubucollector"
+ },
+ "fidget": {
+  "file": "File:Fidget spinner red, cropped.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Fidget_spinner_red,_cropped.jpg",
+  "license": "CC0",
+  "author": "Árni Dagur"
+ },
+ "canard-bain": {
+  "file": "File:Yellow rubber duck in Rishon Lezion, August 2024 04.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Yellow_rubber_duck_in_Rishon_Lezion,_August_2024_04.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Chenspec"
+ },
+ "coussin-peteur": {
+  "file": "File:Orange whoopee cushion.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Orange_whoopee_cushion.jpg",
+  "license": "CC BY 2.0",
+  "author": "Sandra Fauconnier"
+ },
+ "pet-rock": {
+  "file": "File:Pet rock.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Pet_rock.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "Owner of Pet Rock Net"
+ },
+ "velo-elops": {
+  "file": "File:Rockrider bikes on Decathlon at SM City Cebu (2024-06-11).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rockrider_bikes_on_Decathlon_at_SM_City_Cebu_(2024-06-11).jpg",
+  "license": "CC BY 4.0",
+  "author": "Wide Awake!"
+ },
+ "trottinette-xiaomi": {
+  "file": "File:Xiaomi M365 Pro 2.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Xiaomi_M365_Pro_2.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Terminator216"
+ },
+ "sandero": {
+  "file": "File:Dacia Sandero III 1X7A0329.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dacia_Sandero_III_1X7A0329.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Alexander Migl"
+ },
+ "clio": {
+  "file": "File:Renault Clio VI IMG 4563.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Renault_Clio_VI_IMG_4563.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Alexander Migl"
+ },
+ "model-3": {
+  "file": "File:Tesla Model 3 (2023) Autofrühling Ulm IMG 9282.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023)_Autofr%C3%BChling_Ulm_IMG_9282.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Alexander-93"
+ },
+ "tmax": {
+  "file": "File:2025 Yamaha TMAX 560.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2025_Yamaha_TMAX_560.jpg",
+  "license": "CC BY 4.0",
+  "author": "Corvettec6r"
+ },
+ "ferrari-296": {
+  "file": "File:Ferrari 296 GTB 1X7A6377.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ferrari_296_GTB_1X7A6377.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Alexander Migl"
+ },
+ "jet-ski": {
+  "file": "File:Sea-Doo Spark.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sea-Doo_Spark.jpg",
+  "license": "CC BY-SA 4.0",
+  "author": "Cjp24"
+ },
+ "tour-eiffel": {
+  "file": "File:Tour Eiffel Wikimedia Commons.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg",
+  "license": "Public domain",
+  "author": "Benh LIEU SONG"
+ },
+ "disneyland": {
+  "file": "File:Sleeping Beauty Castle Disneyland Anaheim 2013.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sleeping_Beauty_Castle_Disneyland_Anaheim_2013.jpg",
+  "license": "CC BY-SA 3.0",
+  "author": "Tuxyso"
+ },
+ "billet-alger": {
+  "file": "File:Air Algérie Boeing 737-200 Gilliand-1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Air_Alg%C3%A9rie_Boeing_737-200_Gilliand-1.jpg",
+  "license": "GFDL 1.2",
+  "author": "Michel Gilliand"
+ },
+ "banane-cattelan": {
+  "file": "File:Banana duct taped to fridge as a reminder to eat less meat.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Banana_duct_taped_to_fridge_as_a_reminder_to_eat_less_meat.jpg",
+  "license": "CC0",
+  "author": "Jane023 (talk) 12:28, 24 December 2019 (UTC)"
+ },
+ "toilettes-or": {
+  "file": "File:Gold-colored toilet.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Gold-colored_toilet.jpg",
+  "license": "Public domain",
+  "author": "stu_spivack"
+ }
+}
