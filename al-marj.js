@@ -491,7 +491,7 @@
         <div class="amt-actions"><button type="button" class="amt-play" data-amt-again>REDÉPLOYER</button><button type="button" class="amt-quit" data-amt-menu>Menu</button></div>
       </section>`;
     root.addEventListener("click", (event) => {
-      if (event.target.closest("[data-amt-intro]")) return endIntro();
+      if (event.target.closest("[data-amt-intro]")) return silentIntro ? soundIntro() : endIntro();
       if (event.target.closest("[data-amt-close]")) return close();
       if (event.target.closest("[data-amt-play], [data-amt-again]")) return startGame();
       if (event.target.closest("[data-amt-menu]")) return showMenu();
@@ -1173,13 +1173,29 @@
     const video = $("[data-amt-intro-video]");
     video.currentTime = 0;
     video.muted = muted;
-    // Appelé depuis le clic d'ouverture : le son est permis. Sinon on rejoue en muet.
-    video.play().catch(() => { video.muted = true; video.play().catch(endIntro); });
+    silentIntro = false;
+    $("[data-amt-intro] > small").textContent = "Touche pour passer";
+    // Appelé depuis le clic d'ouverture : le son est permis. Sinon (ouverture directe par lien) on joue
+    // en muet, et le premier geste remet le son et le thème calé sur la vidéo, sans la relancer.
+    video.play().catch(() => {
+      if (!muted) { silentIntro = true; $("[data-amt-intro] > small").textContent = "🔊 Touche pour lancer le son"; }
+      video.muted = true;
+      video.play().catch(endIntro);
+    });
     startTheme(0);
+  }
+  let silentIntro = false;
+  function soundIntro() {
+    const video = $("[data-amt-intro-video]");
+    silentIntro = false;
+    $("[data-amt-intro] > small").textContent = "Touche pour passer";
+    video.muted = false;
+    startTheme(video.currentTime);
   }
 
   function endIntro() {
     if (root?.dataset.screen !== "intro") return;
+    silentIntro = false;
     // Fondu : la dernière image du générique s'efface dans la carte floutée du menu.
     root.classList.add("is-intro-out");
     clearTimeout(introOutTimer);
