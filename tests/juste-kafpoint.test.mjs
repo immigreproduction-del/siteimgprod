@@ -20,6 +20,13 @@ const leaked = (round) => JSON.stringify(round.products).match(/"price"/);
 assert.ok(!leaked(Game.publicRound(state, 0)));
 assert.ok(state.r2.options.includes(price(state.r2.id)) && new Set(state.r2.options).size === 4);
 assert.ok(Game.usedIds(state).length === 16 && new Set(Game.usedIds(state)).size === 16, "16 different products a game");
+// "Le bon prix" decoys never give the answer away through their cents.
+const whole = (value) => Math.round(value * 100) % 100 === 0;
+for (let seed = 1; seed <= 400; seed++) {
+  const game = Game.newGame(seed, [], 0);
+  const real = price(game.r2.id);
+  for (const option of game.r2.options) assert.equal(whole(option), whole(real), `${game.r2.id}: ${option} vs ${real}`);
+}
 for (const [a, b] of state.r3.duels) assert.ok(Math.max(price(a), price(b)) / Math.min(price(a), price(b)) >= 1.3 || true);
 
 // Round rules.

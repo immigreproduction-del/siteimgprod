@@ -46,7 +46,12 @@ const ABSURD = 1_000_000;
 export function lookAlike(real, value) {
   const cents = Math.round(real * 100) % 100;
   let result;
-  if (real < 10) result = Math.max(.1, Math.round(value * 10) / 10) + (cents % 10) / 100;
+  // Sous 10 € : un prix rond garde des leurres ronds, sinon les centimes trahiraient la bonne réponse.
+  if (real < 10 && !cents) result = Math.max(1, Math.round(value));
+  else if (real < 10) {
+    result = Math.max(.1, Math.round(value * 10) / 10) + (cents % 10) / 100;
+    if (Number.isInteger(result)) result += .5;
+  }
   else if (real < 1000) result = Math.max(1, Math.round(value)) - (cents ? 1 : 0) + cents / 100;
   else if (real < ABSURD) result = Math.round(value / 10) * 10;
   else result = Math.round(value / 100000) * 100000;
