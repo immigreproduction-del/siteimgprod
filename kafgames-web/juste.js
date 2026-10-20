@@ -482,6 +482,7 @@
   introVideo.addEventListener("error", endIntro);
   host("idle");
   setScreen("curtain");
-  void loadProfile();
+  // Comme QVGDK : un clic sur la bannière suffit, on entre directement sur le plateau (le rideau reste pour les invités).
+  void loadProfile().then(() => { if (profile?.allowed) intro(); else void enter(); });
   for (const source of new Set(Object.values(POSES).flat())) new Image().src = MEDIA + source;
 })();

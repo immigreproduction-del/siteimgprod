@@ -298,7 +298,8 @@
     showView();
     if (requestedGame === "daily-kafmusic") { bindDaily(); await setupDaily(); }
     if (requestedGame === "blindtest") { bindBlind(); void loadBlindBoard(); }
-    // Al Marj opens on a tap: browsers only allow the intro sound and the theme after a touch.
+    // Like QVGDK: the game opens straight away (if the browser holds the sound back, the intro plays muted).
+    if (requestedGame === "al-marj") window.ImmigreAlMarj?.open({ onClose: () => location.assign("/game") });
   }
   boot();
 })();

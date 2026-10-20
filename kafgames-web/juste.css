@@ -250,3 +250,11 @@
 .jw-intro.is-wide .jw-intro-screen video { object-fit: contain; }
 .jw-beta { padding: 4px 12px; border: 2px solid var(--jw-yellow); border-radius: 6px; color: var(--jw-yellow); font-size: .72rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; transform: rotate(2deg); }
 .jw-locked a { color: #fff; font-weight: 900; }
+
+/* Plein écran, comme QVGDK : le plateau prend toute la page sous la barre du haut. */
+body:has(#justeKafpointView:not([hidden])) .games-app { width: 100%; padding: 0; }
+body:has(#justeKafpointView:not([hidden])) .games-topbar { margin: 0; }
+#justeKafpointView > .game-heading, #justeKafpointView > .back-under-game { display: none; }
+#justeKafpointView .jw { display: flex; flex-direction: column; min-height: calc(100svh - 72px); margin: 0; border: 0; border-radius: 0; }
+#justeKafpointView .jw-set { flex: 1; }
+#justeKafpointView .jw-host img { max-height: min(70vh, 720px); }
