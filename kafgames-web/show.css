@@ -266,3 +266,24 @@ body.amt-open .games-app { visibility: hidden; }
 .amt[data-theme="rain"] .amt-weather { inset: -70px !important; animation-name: amt-rain-web !important; will-change: transform; }
 @keyframes amt-dust-web { from { transform: translate(0, 0); } to { transform: translate(46px, -92px); } }
 @keyframes amt-rain-web { from { transform: translate(0, 0); } to { transform: translate(-22px, 70px); } }
+
+/* Al Marj Target : sur le site, le jeu joue toutes ses animations comme dans l'app, même quand Windows demande
+   moins d'animations (sinon plus de barres de vie, plus de transitions de monde : un jeu figé). */
+@media (prefers-reduced-motion: reduce) {
+  body .amt .amt-map { animation: amt-pan 38s ease-in-out infinite alternate !important; }
+  body .amt .amt-sun { animation: amt-breathe 6s ease-in-out infinite !important; }
+  body .amt .amt-dust { animation: amt-dust-web 18s linear infinite !important; }
+  body .amt .amt-rifling { animation: amt-rifle 70s linear infinite !important; }
+  body .amt.is-shaking :is(.amt-world, .amt-field) { animation: amt-shake .4s linear !important; }
+  body .amt.is-warping .amt-world { animation: amt-warp-in .9s cubic-bezier(.6, 0, .9, .4) forwards !important; }
+  body .amt.is-warping .amt-warp-lines { animation: amt-lines .9s ease-in forwards, amt-spin 4s linear infinite !important; }
+  body .amt.is-warp-reveal .amt-world { animation: amt-warp-out 1s cubic-bezier(.1, .6, .3, 1) both !important; }
+  body .amt[data-theme="dusk"] .amt-weather { animation: amt-storm 2.6s linear infinite !important; }
+  body .amt[data-theme="snow"] .amt-weather { animation: amt-snow 5s linear infinite !important; }
+  body .amt[data-theme="rain"] .amt-weather { animation: amt-rain-web .32s linear infinite !important; }
+  body .amt[data-theme="rain"] .amt-weather::after { animation: amt-lightning 7s linear infinite !important; }
+  body .amt[data-theme="ash"] .amt-weather { animation: amt-embers 4s linear infinite !important; }
+  body .amt.is-intro-out .amt-intro { animation-duration: 1.2s !important; }
+  body .amt.is-intro-out .amt-menu > * { animation-name: amt-menu-in; animation-duration: .7s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); animation-fill-mode: both; }
+  body .amt.is-intro-out .amt-world { animation: amt-world-in 1.2s ease-out both; }
+}

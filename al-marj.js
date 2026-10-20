@@ -70,7 +70,9 @@
   const $ = (selector) => root?.querySelector(selector);
   const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
   const format = (value) => Math.round(value).toLocaleString("fr-FR");
-  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  // Sur le site, le jeu garde tous ses effets (option fullMotion) : beaucoup de PC Windows ont les animations
+  // coupées par défaut et le jeu y perdait ses transitions.
+  const reducedMotion = () => !options?.fullMotion && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const haptic = (kind) => {
     if (window.ImmigreV2Polish?.haptic) return window.ImmigreV2Polish.haptic(kind);
     try { navigator.vibrate?.(kind === "heavy" ? 40 : 10); } catch {}

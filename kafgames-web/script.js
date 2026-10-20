@@ -314,7 +314,7 @@
     if (requestedGame === "daily-kafmusic") { bindDaily(); await setupDaily(); }
     if (requestedGame === "blindtest") { bindBlind(); void loadBlindBoard(); }
     // Like QVGDK: the game opens straight away (if the browser holds the sound back, the intro plays muted).
-    if (requestedGame === "al-marj") window.ImmigreAlMarj?.open({ onClose: leave });
+    if (requestedGame === "al-marj") window.ImmigreAlMarj?.open({ onClose: leave, fullMotion: true });
   }
   boot();
 })();
