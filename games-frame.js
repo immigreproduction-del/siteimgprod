@@ -2,7 +2,7 @@
 // le clic sur la carte compte alors pour le jeu, et le navigateur laisse le son de l'intro partir tout seul
 // (une nouvelle page, elle, repart sans geste et le son serait bloqué).
 (() => {
-  const GAME = /^\/kafgames-web\/\?game=(al-marj|juste-kafpoint)$/;
+  const GAME = /^\/(al-marj-target|juste-kafpoint)\/?$/;
   let frame = null;
 
   function close(fromHistory) {
@@ -16,13 +16,14 @@
   function open(path) {
     close(true);
     frame = document.createElement("iframe");
-    frame.src = `${path}&embed=1`;
+    frame.src = `${path}?embed=1`;
     frame.allow = "autoplay; fullscreen";
     frame.title = "Immigré Games";
     frame.style.cssText = "position:fixed;inset:0;z-index:2147483000;width:100%;height:100%;border:0;background:#000";
     document.body.append(frame);
     document.documentElement.style.overflow = "hidden";
-    history.pushState({ ...(history.state || {}), gameFrame: true }, "");
+    // L'adresse du jeu s'affiche comme pour QVGDK ; retour arrière ou fermeture reviennent sur la page Jeux.
+    history.pushState({ ...(history.state || {}), gameFrame: true }, "", path);
     frame.focus();
   }
 
@@ -30,10 +31,10 @@
     const link = event.target.closest?.("a[href]");
     if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const url = new URL(link.href, location.href);
-    if (url.origin !== location.origin || !GAME.test(url.pathname + url.search)) return;
+    if (url.origin !== location.origin || !GAME.test(url.pathname)) return;
     event.preventDefault();
     event.stopPropagation();
-    open(url.pathname + url.search);
+    open(url.pathname.replace(/\/+$/, ""));
   }, true);
   addEventListener("popstate", () => close(true));
   addEventListener("message", (event) => { if (event.origin === location.origin && event.data === "immigre-game-close") close(false); });

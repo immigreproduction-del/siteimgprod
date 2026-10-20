@@ -2,7 +2,9 @@
   "use strict";
 
   const params = new URLSearchParams(location.search);
-  const requestedGame = params.get("game") || "";
+  // Chaque jeu a sa propre adresse (/al-marj-target, /juste-kafpoint), l'ancienne ?game= marche toujours.
+  const GAME_PATHS = { "/al-marj-target": "al-marj", "/juste-kafpoint": "juste-kafpoint" };
+  const requestedGame = GAME_PATHS[location.pathname.replace(/\/+$/, "")] || params.get("game") || "";
   const allowed = new Set(["luigi", "louisdegigi"]);
   const publicGames = new Set(["daily-kafmusic", "blindtest", "al-marj", "juste-kafpoint"]);
   const app = document.querySelector("#gamesApp");

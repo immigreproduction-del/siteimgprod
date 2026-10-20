@@ -507,7 +507,7 @@
   setScreen("curtain");
   // Comme QVGDK : un clic sur la bannière suffit, on entre directement sur le plateau (le rideau reste pour les invités).
   // Ce script est chargé sur toutes les pages de jeux : il ne démarre que sur celle du Juste Kafpoint.
-  if (new URLSearchParams(location.search).get("game") === "juste-kafpoint") {
+  if (location.pathname.replace(/\/+$/, "") === "/juste-kafpoint" || new URLSearchParams(location.search).get("game") === "juste-kafpoint") {
     void loadProfile().then(() => { if (profile?.allowed) intro(); else void enter(); });
     for (const source of new Set(Object.values(POSES).flat())) new Image().src = MEDIA + source;
   }
