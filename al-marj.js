@@ -463,7 +463,7 @@
       </div>
       <div class="amt-combo" data-amt-combo><b data-amt-multi>x1</b><span><i data-amt-combo-bar></i></span><small data-amt-combo-text>COMBO 0</small></div>
       <div class="amt-banner" data-amt-banner aria-live="polite"></div>
-      <section class="amt-intro" data-amt-intro aria-label="Générique"><video data-amt-intro-video src="${introVideo()}" playsinline webkit-playsinline preload="auto"></video><small>Touche pour passer</small></section>
+      <section class="amt-intro" data-amt-intro aria-label="Générique"><video data-amt-intro-video src="${introPick = introVideo(true)}" playsinline webkit-playsinline preload="auto"></video><small>Touche pour passer</small></section>
       <section class="amt-panel amt-menu">
         <header class="amt-logo">${RIFLING}<small>IMMIGRÉ GAMES<i></i>OPÉRATION</small><h1>AL MARJ<span>TARGET</span></h1><p class="amt-where">LIBYE · AFRIQUE DU NORD · 1942</p></header>
         <h2 class="amt-h">Mode de jeu</h2>
@@ -500,7 +500,7 @@
         <div class="amt-actions"><button type="button" class="amt-play" data-amt-again>REDÉPLOYER</button><button type="button" class="amt-quit" data-amt-menu>Menu</button></div>
       </section>`;
     root.addEventListener("click", (event) => {
-      if (event.target.closest("[data-amt-intro]")) return silentIntro ? soundIntro() : eggIntro ? undefined : endIntro();
+      if (event.target.closest("[data-amt-intro]")) return silentIntro ? soundIntro() : eggIntro && eggPlaying() ? undefined : endIntro();
       if (event.target.closest("[data-amt-close]")) return close();
       if (event.target.closest("[data-amt-play], [data-amt-again]")) return startGame();
       if (event.target.closest("[data-amt-menu]")) return showMenu();
@@ -1180,7 +1180,9 @@
     stopTheme(true);
     setScreen("intro");
     const video = $("[data-amt-intro-video]");
-    const src = introVideo(true);
+    // Le tirage est fait à la construction, pour que la vidéo choisie (egg compris) soit déjà préchargée.
+    const src = introPick ?? introVideo(true);
+    introPick = null;
     if (video.getAttribute("src") !== src) video.setAttribute("src", src);
     video.currentTime = 0;
     video.muted = muted;
@@ -1191,7 +1193,8 @@
     // Appelé depuis le clic d'ouverture : le son est permis. Sinon (ouverture directe par lien) on joue
     // en muet, et le premier geste remet le son et le thème calé sur la vidéo, sans la relancer.
     video.play().catch(() => {
-      if (!muted) { silentIntro = true; $("[data-amt-intro] > small").textContent = "🔊 Touche pour lancer le son"; }
+      // Pas de message : la première touche remet juste le son (le navigateur l'exige), la suivante passe.
+      if (!muted) { silentIntro = true; $("[data-amt-intro] > small").textContent = ""; }
       video.muted = true;
       video.play().catch(endIntro);
     });
@@ -1199,6 +1202,9 @@
   }
   let silentIntro = false;
   let eggIntro = false;
+  let introPick = null;
+  // Si l'egg ne se charge pas (réseau lent), on ne reste pas bloqué sur un écran noir : la touche repasse.
+  const eggPlaying = () => { const video = $("[data-amt-intro-video]"); return video.readyState >= 3 && !video.paused; };
   const skipHint = () => eggIntro ? "" : "Touche pour passer";
   function soundIntro() {
     const video = $("[data-amt-intro-video]");
