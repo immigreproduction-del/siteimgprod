@@ -9,6 +9,9 @@
   const ASSET = "/assets/minigame/";
   // Générique façon gunbarrel James Bond, avec Mr SkyJames.
   const INTRO_VIDEO = `${ASSET}al-marj-intro.mp4?v=3`;
+  // Écran large (site, tablette en paysage) : la même intro recomposée en 16:9, avec le même calage.
+  const INTRO_VIDEO_WIDE = `${ASSET}al-marj-intro-web.mp4?v=1`;
+  const introVideo = () => window.matchMedia?.("(min-width: 761px) and (min-aspect-ratio: 1/1)")?.matches ? INTRO_VIDEO_WIDE : INTRO_VIDEO;
   // Thème de James Bond pour le menu. Le fichier commence par 12 s de silence : lancé en même temps
   // que le générique (au toucher, ce qu'exige iOS), il prend le relais pile quand la musique du générique
   // s'éteint, et ses deux coups de cuivres tombent sur « AL MARJ » puis « TARGET ».
@@ -451,7 +454,7 @@
       </div>
       <div class="amt-combo" data-amt-combo><b data-amt-multi>x1</b><span><i data-amt-combo-bar></i></span><small data-amt-combo-text>COMBO 0</small></div>
       <div class="amt-banner" data-amt-banner aria-live="polite"></div>
-      <section class="amt-intro" data-amt-intro aria-label="Générique"><video data-amt-intro-video src="${INTRO_VIDEO}" playsinline webkit-playsinline preload="auto"></video><small>Touche pour passer</small></section>
+      <section class="amt-intro" data-amt-intro aria-label="Générique"><video data-amt-intro-video src="${introVideo()}" playsinline webkit-playsinline preload="auto"></video><small>Touche pour passer</small></section>
       <section class="amt-panel amt-menu">
         <header class="amt-logo">${RIFLING}<small>IMMIGRÉ GAMES<i></i>OPÉRATION</small><h1>AL MARJ<span>TARGET</span></h1><p class="amt-where">LIBYE · AFRIQUE DU NORD · 1942</p></header>
         <h2 class="amt-h">Mode de jeu</h2>
