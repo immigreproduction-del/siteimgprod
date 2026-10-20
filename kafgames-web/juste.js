@@ -164,8 +164,8 @@
     video.muted = false;
     silentIntro = false;
     $("[data-jw-video] > small").textContent = "Clic ou Entrée pour passer";
-    // Son bloqué (ouverture sans clic) : l'intro tourne en muet et le premier geste la relance
-    // depuis le début avec le son et la musique, pile ensemble.
+    // Son bloqué (ouverture sans clic) : l'intro tourne en muet et le premier geste remet le son
+    // et la musique là où en est la vidéo, sans la relancer.
     video.play().catch(() => {
       silentIntro = true;
       $("[data-jw-video] > small").textContent = "🔊 Clique pour lancer le son";
@@ -178,10 +178,8 @@
     const video = $("[data-jw-video] video");
     silentIntro = false;
     $("[data-jw-video] > small").textContent = "Clic ou Entrée pour passer";
-    try { video.currentTime = 0; } catch {}
     video.muted = false;
-    video.play().catch(() => {});
-    if (theme) { try { theme.currentTime = 0; } catch {} theme.play().catch(() => {}); }
+    if (theme?.paused) theme.play().catch(() => {});
   }
   function endIntro() {
     if (root.dataset.screen !== "intro") return;
@@ -508,6 +506,9 @@
   host("idle");
   setScreen("curtain");
   // Comme QVGDK : un clic sur la bannière suffit, on entre directement sur le plateau (le rideau reste pour les invités).
-  void loadProfile().then(() => { if (profile?.allowed) intro(); else void enter(); });
-  for (const source of new Set(Object.values(POSES).flat())) new Image().src = MEDIA + source;
+  // Ce script est chargé sur toutes les pages de jeux : il ne démarre que sur celle du Juste Kafpoint.
+  if (new URLSearchParams(location.search).get("game") === "juste-kafpoint") {
+    void loadProfile().then(() => { if (profile?.allowed) intro(); else void enter(); });
+    for (const source of new Set(Object.values(POSES).flat())) new Image().src = MEDIA + source;
+  }
 })();
