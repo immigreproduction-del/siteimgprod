@@ -133,7 +133,7 @@
   }
 
   async function loadProfile() {
-    try { profile = await api(); } catch (error) { profile = { allowed: false, error: error.message }; }
+    try { profile = await api(); } catch (error) { profile = { allowed: false, error: error.message, status: error.status }; }
     root.classList.toggle("is-locked", !profile?.allowed);
     if (profile?.allowed) renderMenu();
   }
@@ -168,7 +168,8 @@
   async function enter() {
     if (!profile?.allowed) await loadProfile();
     if (!profile?.allowed) {
-      $("[data-jw-locked]").textContent = profile?.error && profile.error !== "Le Juste Kafpoint arrive bientôt." ? profile.error : "Le Juste Kafpoint arrive bientôt sur le web. Pour l'instant, il est réservé aux testeurs.";
+      const guest = !profile?.error || profile.status === 401;
+      $("[data-jw-locked]").innerHTML = `${escape(profile?.error || "Connecte-toi pour jouer au Juste Kafpoint.")}${guest ? ' <a href="/">Se connecter</a>' : ""}`;
       return;
     }
     intro();
