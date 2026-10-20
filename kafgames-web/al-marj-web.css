@@ -143,3 +143,23 @@
 @keyframes amt-embers-web { from { transform: translate(0, 0); } to { transform: translate(70px, -180px); } }
 .amt[data-theme="ash"] .amt-world::after { background: radial-gradient(ellipse at 50% 55%, transparent 40%, rgba(0, 0, 0, .55)), linear-gradient(transparent 55%, rgba(40, 36, 34, .55)); }
 .amt[data-theme="rain"] .amt-weather::after { mix-blend-mode: normal !important; }
+
+/* ---------- Mode allégé : sans accélération graphique ----------
+   Le décor garde sa carte et ses couleurs, mais plus aucun calque plein écran animé par-dessus. */
+body.amt-lite .amt :is(.amt-sun, .amt-dust, .amt-weather) { display: none !important; }
+body.amt-lite .amt .amt-map { animation: none !important; transform: none !important; }
+body.amt-lite .amt .amt-world { transition: none !important; transform: none !important; }
+body.amt-lite .amt .amt-world::after,
+body.amt-lite .amt[data-screen="menu"]::after, body.amt-lite .amt[data-screen="end"]::after { display: none !important; }
+body.amt-lite .amt .amt-rifling { animation: none !important; }
+body.amt-lite .amt .amt-map { transition: opacity .3s; }
+/* Fin du générique : un fondu court, et le menu apparaît d'un bloc au lieu de douze animations à la fois. */
+body.amt-lite .amt.is-intro-out .amt-intro { animation: amt-lite-out .35s ease-out forwards !important; }
+@keyframes amt-lite-out { to { opacity: 0; } }
+body.amt-lite .amt[data-screen="menu"] .amt-menu.is-web .amt-col > *,
+body.amt-lite .amt[data-screen="end"] .amt-end > *,
+body.amt-lite .amt.is-intro-out .amt-menu > *,
+body.amt-lite .amt-menu.is-web .amt-col-right { animation: none !important; }
+body.amt-lite .amt[data-screen="menu"] .amt-menu, body.amt-lite .amt[data-screen="end"] .amt-end { animation: amt-lite-in .3s ease-out both !important; }
+@keyframes amt-lite-in { from { opacity: 0; } }
+body.amt-lite .amt.is-fever::after, body.amt-lite .amt.is-critical::before { animation: none !important; opacity: .85; }

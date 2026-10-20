@@ -305,11 +305,46 @@
     leave();
   }, true);
 
+  // Sans accélération graphique (désactivée dans Chrome, ou carte graphique refusée), chaque calque plein écran
+  // du décor est redessiné par le processeur : le jeu rame. On le repère via le moteur WebGL et on allège le décor.
+  function softwareRendering() {
+    try {
+      const gl = document.createElement("canvas").getContext("webgl");
+      if (!gl) return true;
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      return /swiftshader|software|basic render|llvmpipe|microsoft basic/i.test(renderer);
+    } catch { return true; }
+  }
+
+  // Filet de sécurité : si le jeu rame quand même (menu ou partie), on mesure les images et on allège tout seul.
+  function watchFrames() {
+    let times = [];
+    let last = 0;
+    const tick = (now) => {
+      if (document.body.classList.contains("amt-lite")) return;
+      const screen = document.querySelector(".amt")?.dataset.screen;
+      if (last && !document.hidden && (screen === "menu" || screen === "play")) times.push(now - last);
+      else if (screen === "intro") times = [];
+      last = now;
+      if (times.length >= 90) {
+        const slow = times.filter((time) => time > 28).length;
+        if (slow > times.length * .2) document.body.classList.add("amt-lite");
+        times = [];
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
   // Al Marj sur PC : le menu de l'app (une colonne de téléphone) est rangé en deux colonnes,
   // titre et départ à gauche, dossier de mission à droite (voir al-marj-web.css).
   function webAlMarj() {
     const menu = document.querySelector(".amt-menu");
     if (!menu || menu.classList.contains("is-web")) return;
+    if (params.get("lite") === "1" || (params.get("lite") !== "0" && softwareRendering())) document.body.classList.add("amt-lite");
+    else if (params.get("lite") !== "0") watchFrames();
     const right = new Set([".amt-legend", ".amt-tip", ".amt-tiers", ".amt-board"].map((selector) => menu.querySelector(selector)));
     const kids = [...menu.children];
     const sides = kids.map((kid, index) => right.has(kid) || (kid.matches(".amt-h") && right.has(kids[index + 1])));
