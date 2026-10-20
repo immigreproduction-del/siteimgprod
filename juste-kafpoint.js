@@ -6,8 +6,10 @@
   const INTRO_MS = 1700;
   const REVEAL_MS = 2000;
   const MEDIA = "/assets/games/kafmillion-media/";
-  const LOGO = "/assets/juste-kafpoint/ui/logo.webp?v=1";
-  const GENERIQUE_MS = 5600;
+  const LOGO = "/assets/juste-kafpoint/ui/logo.webp?v=2";
+  const INTRO_VIDEO = "/assets/juste-kafpoint/media/intro.mp4?v=1";
+  // Comme Qui veut gagner des Kafpoints : un thème au hasard sous la vidéo muette, qui continue sur le menu.
+  const THEMES = [1, 2, 3].map((index) => `/assets/juste-kafpoint/media/theme-${index}.mp3`);
   const KINDS = {
     plusmoins: { help: "Trouve le prix à l'euro près. 6 essais.", input: "keypad", line: "Plus ou moins. Six essais, pas un de plus." },
     bonprix: { help: "Un seul de ces prix est le bon.", input: "options", line: "Un seul prix est honnête. Les autres, c'est le marché noir." },
@@ -126,10 +128,8 @@
         <div class="jkp-score"><small>SCORE</small><strong data-jkp-score>0</strong></div>
         <ol class="jkp-step" data-jkp-step></ol>
       </header>
-      <section class="jkp-panel jkp-generique" data-jkp-generique aria-label="Générique">
-        <small class="jkp-presents">IMMIGRÉ GAMES présente</small>
-        <img class="jkp-generique-logo" src="${LOGO}" alt="Le Juste Kafpoint" />
-        <p class="jkp-chant"><span>Allez viens, donne ton prix !</span><span>Au bled c'est moins cher…</span><b>WALLAH C'EST TROP CHER !</b></p>
+      <section class="jkp-panel jkp-generique" aria-label="Générique">
+        <video data-jkp-video src="${INTRO_VIDEO}" muted playsinline webkit-playsinline preload="auto"></video>
         <small class="jkp-skip">Touche pour passer</small>
       </section>
       <section class="jkp-panel jkp-menu">
@@ -170,6 +170,8 @@
         <div class="jkp-actions"><button type="button" class="jkp-play" data-jkp-again>REJOUER</button><button type="button" class="jkp-quit" data-jkp-menu>Menu</button></div>
       </section>`;
     root.addEventListener("click", onClick);
+    root.querySelector("[data-jkp-video]").addEventListener("ended", endGenerique);
+    root.querySelector("[data-jkp-video]").addEventListener("error", endGenerique);
     document.body.append(root);
     // On précharge les poses pour qu'elles s'affichent sans trou.
     for (const src of new Set(Object.values(POSES).flat())) new Image().src = MEDIA + src;
@@ -210,6 +212,7 @@
 
   // ---------- Partie ----------
   async function startGame() {
+    stopTheme();
     beep("scan");
     haptic("selection");
     const button = $("[data-jkp-play]");
@@ -276,7 +279,7 @@
     run.maxi = null;
     const range = round.kind === "plusmoins" ? `<p class="jkp-range" data-jkp-range></p>` : "";
     answer.innerHTML = `${range}<output class="jkp-display" data-jkp-display><small>${label}</small><span class="jkp-flips" data-jkp-flips></span><b>€</b></output>
-      <div class="jkp-keypad">${["7", "8", "9", "4", "5", "6", "1", "2", "3", "⌫", "0", "OK"].map((key) => `<button type="button" data-jkp-key="${key}" class="${key === "OK" ? "is-ok" : key === "⌫" ? "is-back" : ""}">${key === "OK" ? "VALIDER" : key === "⌫" ? "CORR." : key}</button>`).join("")}</div>`;
+      <div class="jkp-keypad">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map((key) => `<button type="button" data-jkp-key="${key}" class="${key === "OK" ? "is-ok" : key === "⌫" ? "is-back" : ""}">${key === "OK" ? "VALIDER" : key === "⌫" ? "CORR." : key}</button>`).join("")}</div>`;
     paintDisplay();
     paintRange();
   }
@@ -517,45 +520,43 @@
     if (data.reward?.awarded) window.dispatchEvent(new CustomEvent("immigre:kafpoints-changed"));
   }
 
-  // ---------- Générique : logo, chant du bled, puis le menu ----------
-  let generiqueTimer = 0;
+  // ---------- Générique : la vidéo, puis le menu ----------
+  let theme = null;
+  let lastTheme = "";
+  function playTheme() {
+    if (!theme) {
+      theme = new Audio();
+      theme.preload = "auto";
+      theme.volume = .8;
+    }
+    const pool = THEMES.filter((source) => source !== lastTheme);
+    lastTheme = pool[Math.floor(Math.random() * pool.length)];
+    theme.src = lastTheme;
+    theme.play().catch(() => {});
+  }
+  function stopTheme() {
+    if (!theme || theme.paused) return;
+    // Petit fondu pour ne pas couper sec.
+    const player = theme;
+    const fade = setInterval(() => {
+      player.volume = Math.max(0, player.volume - .1);
+      if (player.volume > 0) return;
+      clearInterval(fade);
+      player.pause();
+      player.volume = .8;
+    }, 40);
+  }
   function generique() {
     setScreen("generique");
-    const node = $("[data-jkp-generique]");
-    node.classList.remove("is-playing");
-    void node.offsetWidth;
-    node.classList.add("is-playing");
-    fanfare();
-    clearTimeout(generiqueTimer);
-    generiqueTimer = setTimeout(endGenerique, reducedMotion() ? 1800 : GENERIQUE_MS);
+    const video = $("[data-jkp-video]");
+    try { video.currentTime = 0; } catch {}
+    video.play().catch(endGenerique);
+    playTheme();
   }
   function endGenerique() {
-    clearTimeout(generiqueTimer);
-    if (root?.dataset.screen === "generique") showMenu();
-  }
-  // Petite fanfare synthétisée : pas la musique du vrai jeu, juste un « ta-da ».
-  function fanfare() {
-    try {
-      const Context = window.AudioContext || window.webkitAudioContext;
-      if (!Context) return;
-      audio ||= new Context();
-      if (audio.state !== "running") audio.resume?.();
-      const now = audio.currentTime + .05;
-      [[523, 0, .14], [659, .15, .14], [784, .3, .14], [1047, .45, .5], [784, 1.05, .12], [1047, 1.2, .7]].forEach(([frequency, at, length]) => {
-        for (const type of ["square", "triangle"]) {
-          const oscillator = audio.createOscillator();
-          const gain = audio.createGain();
-          oscillator.type = type;
-          oscillator.frequency.value = frequency * (type === "square" ? 1 : 2);
-          gain.gain.setValueAtTime(.0001, now + at);
-          gain.gain.exponentialRampToValueAtTime(type === "square" ? .05 : .03, now + at + .02);
-          gain.gain.exponentialRampToValueAtTime(.0001, now + at + length);
-          oscillator.connect(gain).connect(audio.destination);
-          oscillator.start(now + at);
-          oscillator.stop(now + at + length + .05);
-        }
-      });
-    } catch {}
+    if (root?.dataset.screen !== "generique") return;
+    $("[data-jkp-video]")?.pause();
+    showMenu();
   }
 
   // ---------- Ouverture ----------
@@ -568,7 +569,7 @@
     void loadProfile();
   }
   function close() {
-    clearTimeout(generiqueTimer);
+    stopTheme();
     stopTimer();
     run = null;
     root?.remove();

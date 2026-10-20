@@ -41,6 +41,8 @@ function random(seed) {
 const byId = new Map(CATALOG.map((product) => [product.id, product]));
 const priceOf = (id) => byId.get(id).price;
 const ABSURD = 1_000_000;
+const DUEL_MIN_RATIO = 1.12;
+const DUEL_MAX_RATIOS = [1.8, 2.6, 4];
 
 // Un faux prix qui ressemble à un vrai : mêmes centimes, même ordre de grandeur.
 export function lookAlike(real, value) {
@@ -89,10 +91,17 @@ export function newGame(seed, recent = [], now = Date.now()) {
     [options[index], options[other]] = [options[other], options[index]];
   }
   const r4 = [take((product) => product.price < 150), take((product) => product.price < 150), take((product) => product.price < 150)];
+  // Duels serrés : deux produits de prix proches (pas une Ferrari contre un Sopalin).
+  // On élargit l'écart seulement s'il ne reste rien d'assez proche.
+  const close = (first, max) => (product) => {
+    const ratio = Math.max(product.price, first.price) / Math.min(product.price, first.price);
+    return product.price < ABSURD && ratio >= DUEL_MIN_RATIO && ratio <= max;
+  };
   const duels = [];
   for (let index = 0; index < ROUNDS[2].duels; index += 1) {
-    const first = take(() => true);
-    const second = take((product) => Math.max(product.price, first.price) / Math.min(product.price, first.price) >= 1.3);
+    const first = take((product) => product.price < ABSURD && pool.some((other) => other !== product && close(product, DUEL_MAX_RATIOS[0])(other)));
+    const max = DUEL_MAX_RATIOS.find((ratio) => pool.some(close(first, ratio))) ?? Infinity;
+    const second = take(close(first, max));
     duels.push([first.id, second.id]);
   }
   return {

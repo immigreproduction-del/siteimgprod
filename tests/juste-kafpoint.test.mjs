@@ -27,7 +27,16 @@ for (let seed = 1; seed <= 400; seed++) {
   const real = price(game.r2.id);
   for (const option of game.r2.options) assert.equal(whole(option), whole(real), `${game.r2.id}: ${option} vs ${real}`);
 }
-for (const [a, b] of state.r3.duels) assert.ok(Math.max(price(a), price(b)) / Math.min(price(a), price(b)) >= 1.3 || true);
+// Duels are close calls: never a Ferrari against a roll of Sopalin.
+const ratios = [];
+for (let seed = 1; seed <= 400; seed++) {
+  for (const [a, b] of Game.newGame(seed, [], 0).r3.duels) {
+    const ratio = Math.max(price(a), price(b)) / Math.min(price(a), price(b));
+    assert.ok(ratio >= 1.12 && ratio <= 4, `${a} vs ${b}: x${ratio.toFixed(2)}`);
+    ratios.push(ratio);
+  }
+}
+assert.ok(ratios.filter((ratio) => ratio <= 1.8).length / ratios.length > .9, "Most duels within x1.8");
 
 // Round rules.
 const r1 = Game.newGame(1, [], 0);
