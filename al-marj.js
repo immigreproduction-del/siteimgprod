@@ -8,7 +8,11 @@
   if (!Core) return;
   const ASSET = "/assets/minigame/";
   // Générique façon gunbarrel James Bond, avec Mr SkyJames.
-  const INTRO_VIDEO = `${ASSET}al-marj-intro.mp4?v=1`;
+  const INTRO_VIDEO = `${ASSET}al-marj-intro.mp4?v=3`;
+  // Thème de James Bond pour le menu : il prend le relais du générique à 12 s,
+  // ses deux coups de cuivres tombent sur « AL MARJ » puis « TARGET ».
+  const THEME = `${ASSET}al-marj-bond.m4a?v=1`;
+  const THEME_AT = 12;
   const IMAGES = { face: `${ASSET}target-face.png`, moving: `${ASSET}target-face.png`, dunk: `${ASSET}bonus-dunk.png`, sniper: `${ASSET}bonus-sniper.png` };
   const BARREL = `<svg viewBox="0 0 64 80" aria-hidden="true"><defs><linearGradient id="amtBarrel" x1="0" x2="1"><stop offset="0" stop-color="#7a130d"/><stop offset=".45" stop-color="#e2321f"/><stop offset="1" stop-color="#6d0f0a"/></linearGradient></defs><rect x="6" y="4" width="52" height="72" rx="9" fill="url(#amtBarrel)"/><rect x="4" y="16" width="56" height="5" rx="2" fill="#3b0805"/><rect x="4" y="59" width="56" height="5" rx="2" fill="#3b0805"/><path d="M32 29l9 16H23z" fill="#ffd32e" stroke="#3b0805" stroke-width="2" stroke-linejoin="round"/><rect x="31" y="34" width="2" height="6" fill="#3b0805"/><rect x="31" y="41.5" width="2" height="2" fill="#3b0805"/></svg>`;
   const HEART = `<svg viewBox="0 0 64 58" aria-hidden="true"><defs><radialGradient id="amtHeart" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3c4"/><stop offset=".5" stop-color="#ff2f6d"/><stop offset="1" stop-color="#9c0b33"/></radialGradient></defs><path d="M32 55S4 38 4 19A14 14 0 0 1 32 11a14 14 0 0 1 28 8c0 19-28 36-28 36z" fill="url(#amtHeart)" stroke="#5a0620" stroke-width="2.5"/><path d="M13 18a8 8 0 0 1 9-7" stroke="#fff" stroke-opacity=".75" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>`;
@@ -126,28 +130,33 @@
     beep.stop(now + .1);
   }
 
-  // ---------- Musique : générée en direct, elle suit la vague, le monde et les vies ----------
+  // ---------- Musique : générée en direct façon Battlefield, elle suit la vague, le monde et les vies ----------
+  // Cordes en ostinato, cuivres « braam », tambours de guerre, chœur, et un cor qui chante quand ça chauffe.
   const Music = (() => {
+    const MINOR = 0, MAJOR = 1;
     const THEMES = [
-      { root: 45, scale: [0, 1, 4, 5, 7, 8, 10], prog: [0, 0, 1, -2], lead: "square", drone: .05 },
-      { root: 43, scale: [0, 1, 4, 5, 7, 8, 10], prog: [0, 1, 0, -4], lead: "sawtooth", drone: .06 },
-      { root: 40, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, -4, -2, -5], lead: "triangle", bell: true },
-      { root: 42, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, -4, -7, -1], lead: "sawtooth" },
-      { root: 38, scale: [0, 3, 5, 7, 10], prog: [0, 0, -2, -5], lead: "square", toms: true },
-      { root: 41, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, -2, -4, -2], lead: "triangle", drone: .04, bell: true },
+      { root: 38, chords: [[0, MINOR], [-4, MAJOR], [3, MAJOR], [-2, MAJOR]], scale: [0, 1, 4, 5, 7, 8, 10] }, // Al Marj : désert
+      { root: 36, chords: [[0, MINOR], [1, MAJOR], [0, MINOR], [-2, MAJOR]], scale: [0, 1, 3, 5, 7, 8, 10] }, // Hamada
+      { root: 40, chords: [[0, MINOR], [-4, MAJOR], [-7, MINOR], [-5, MAJOR]], scale: [0, 2, 3, 5, 7, 8, 11] }, // Narvik
+      { root: 37, chords: [[0, MINOR], [-2, MAJOR], [-4, MAJOR], [-5, MAJOR]], scale: [0, 2, 3, 5, 7, 8, 10] }, // Rotterdam
+      { root: 35, chords: [[0, MINOR], [0, MINOR], [3, MAJOR], [-2, MAJOR]], scale: [0, 2, 3, 5, 7, 8, 10] }, // Iwo Jima
+      { root: 39, chords: [[0, MINOR], [-4, MAJOR], [0, MINOR], [1, MAJOR]], scale: [0, 1, 3, 5, 7, 8, 10] }, // Mercury
     ];
-    const VOLUME = .3;
+    // Le galop des cordes : dam da-da, dam da-da…
+    const GALLOP = [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1];
+    const VOLUME = .32;
     let context = null;
     let bus = null;
     let tone = null;
-    let echo = null;
+    let hall = null;
+    let grit = null;
     let white = null;
     let timer = 0;
     let step = 0;
     let nextAt = 0;
     let bpm = 104;
     let theme = THEMES[0];
-    let motif = [];
+    let melody = [];
     let level = 0;
     let critical = false;
     let playing = false;
@@ -162,37 +171,54 @@
       tone = context.createBiquadFilter();
       tone.type = "lowpass";
       tone.frequency.value = 14000;
-      bus.connect(tone).connect(context.destination);
-      echo = context.createDelay(1);
-      echo.delayTime.value = .27;
-      const feedback = context.createGain();
-      feedback.gain.value = .3;
+      const glue = context.createDynamicsCompressor();
+      glue.threshold.value = -16;
+      glue.ratio.value = 4;
+      glue.attack.value = .01;
+      glue.release.value = .25;
+      bus.connect(tone).connect(glue).connect(context.destination);
+      // Une grande salle : réverbération générée (bruit qui s'éteint).
+      hall = context.createConvolver();
+      const length = Math.round(context.sampleRate * 2.6);
+      const impulse = context.createBuffer(2, length, context.sampleRate);
+      for (let channel = 0; channel < 2; channel += 1) {
+        const data = impulse.getChannelData(channel);
+        for (let index = 0; index < length; index += 1) data[index] = (Math.random() * 2 - 1) * (1 - index / length) ** 3;
+      }
+      hall.buffer = impulse;
       const wet = context.createGain();
-      wet.gain.value = .45;
-      echo.connect(feedback).connect(echo);
-      echo.connect(wet).connect(bus);
+      wet.gain.value = .32;
+      hall.connect(wet).connect(bus);
+      // Saturation pour les cuivres.
+      grit = new Float32Array(1024);
+      for (let index = 0; index < grit.length; index += 1) { const x = index / 511.5 - 1; grit[index] = Math.tanh(x * 3.2); }
       white = context.createBuffer(1, context.sampleRate, context.sampleRate);
       const data = white.getChannelData(0);
       for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
       return true;
     }
-    function envelope(param, at, peak, decay) {
+    // Enveloppe : montée, tenue, extinction.
+    function shape(param, at, peak, attack, hold, release) {
       param.setValueAtTime(.0001, at);
-      param.exponentialRampToValueAtTime(peak, at + .006);
-      param.exponentialRampToValueAtTime(.0001, at + decay);
+      param.exponentialRampToValueAtTime(peak, at + attack);
+      param.setValueAtTime(peak, at + attack + hold);
+      param.exponentialRampToValueAtTime(.0001, at + attack + hold + release);
     }
-    function voice(type, frequency, at, decay, peak, destination = bus) {
+    function out(node, send = 0) {
+      node.connect(bus);
+      if (send) { const gain = context.createGain(); gain.gain.value = send; node.connect(gain).connect(hall); }
+    }
+    function osc(type, frequency, at, end, destination, detune = 0) {
       const oscillator = context.createOscillator();
       oscillator.type = type;
       oscillator.frequency.setValueAtTime(frequency, at);
-      const gain = context.createGain();
-      envelope(gain.gain, at, peak, decay);
-      oscillator.connect(gain).connect(destination);
+      oscillator.detune.value = detune;
+      oscillator.connect(destination);
       oscillator.start(at);
-      oscillator.stop(at + decay + .05);
+      oscillator.stop(end + .05);
       return oscillator;
     }
-    function hiss(at, decay, peak, type, frequency, q = .8) {
+    function noise(at, decay, peak, type, frequency, q = .8, send = 0) {
       const source = context.createBufferSource();
       source.buffer = white;
       const filter = context.createBiquadFilter();
@@ -200,71 +226,130 @@
       filter.frequency.value = frequency;
       filter.Q.value = q;
       const gain = context.createGain();
-      envelope(gain.gain, at, peak, decay);
-      source.connect(filter).connect(gain).connect(bus);
+      shape(gain.gain, at, peak, .004, 0, decay);
+      source.connect(filter).connect(gain);
+      out(gain, send);
       source.start(at, Math.random() * .5);
       source.stop(at + decay + .05);
       return filter;
     }
-    const kick = (at, peak = .9) => voice("sine", 150, at, .3, peak).frequency.exponentialRampToValueAtTime(42, at + .12);
-    const snare = (at) => { hiss(at, .16, .3, "bandpass", 1900, .7); voice("triangle", 190, at, .08, .16); };
-    const hat = (at, open) => hiss(at, open ? .13 : .035, .09, "highpass", 7500);
-    const tom = (at, note) => voice("sine", freq(note), at, .35, .42).frequency.exponentialRampToValueAtTime(freq(note) * .55, at + .3);
-    function bass(at, note, decay) {
-      const oscillator = context.createOscillator();
-      oscillator.type = "sawtooth";
-      oscillator.frequency.value = freq(note);
+
+    // Violoncelles et contrebasses en spiccato.
+    function strings(at, note, accent, length) {
+      const gain = context.createGain();
+      shape(gain.gain, at, accent ? .085 : .055, .006, length * .25, length * .9);
       const filter = context.createBiquadFilter();
       filter.type = "lowpass";
-      filter.Q.value = 5;
-      filter.frequency.setValueAtTime(700 + level * 380 + (critical ? 600 : 0), at);
-      filter.frequency.exponentialRampToValueAtTime(150, at + decay);
-      const gain = context.createGain();
-      envelope(gain.gain, at, .2, decay);
-      oscillator.connect(filter).connect(gain).connect(bus);
-      oscillator.start(at);
-      oscillator.stop(at + decay + .05);
+      filter.frequency.setValueAtTime(700 + level * 420 + (accent ? 700 : 0) + (critical ? 500 : 0), at);
+      filter.frequency.exponentialRampToValueAtTime(380, at + length);
+      filter.Q.value = 1.2;
+      filter.connect(gain);
+      const end = at + length * 1.3;
+      for (const detune of [-9, 0, 8]) osc("sawtooth", freq(note), at, end, filter, detune);
+      osc("sawtooth", freq(note - 12), at, end, filter, 3);
+      out(gain, .25);
     }
-    function lead(at, note, decay) {
+    // Le « braam » : un mur de cuivres saturés qui s'ouvre puis s'étouffe.
+    function braam(at, root, quality, length, peak = .07) {
+      const drive = context.createWaveShaper();
+      drive.curve = grit;
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.Q.value = 2;
+      filter.frequency.setValueAtTime(160, at);
+      filter.frequency.exponentialRampToValueAtTime(2400, at + .35);
+      filter.frequency.exponentialRampToValueAtTime(320, at + length);
       const gain = context.createGain();
-      envelope(gain.gain, at, theme.lead === "triangle" ? .1 : .055, decay);
-      const oscillator = context.createOscillator();
-      oscillator.type = theme.lead;
-      oscillator.frequency.value = freq(note);
-      oscillator.connect(gain);
-      gain.connect(bus);
-      gain.connect(echo);
-      oscillator.start(at);
-      oscillator.stop(at + decay + .05);
-      if (theme.bell) voice("sine", freq(note + 12), at, decay * 2.5, .035, echo);
+      shape(gain.gain, at, peak, .14, length * .3, length * .7);
+      drive.connect(filter).connect(gain);
+      const end = at + length + .2;
+      for (const note of [root - 24, root - 12, root - 5, root - 12 + (quality === MAJOR ? 4 : 3)]) {
+        osc("sawtooth", freq(note), at, end, drive, Math.random() * 14 - 7);
+      }
+      out(gain, .5);
     }
-    // Un petit motif par monde : toujours le même pour un monde donné.
+    // Tambour de guerre (taiko) : grave, qui résonne dans la salle.
+    function taiko(at, peak = .8, pitch = 1) {
+      const gain = context.createGain();
+      shape(gain.gain, at, peak, .004, 0, .55);
+      osc("sine", 96 * pitch, at, at + .6, gain).frequency.exponentialRampToValueAtTime(46 * pitch, at + .22);
+      out(gain, .45);
+      noise(at, .12, peak * .3, "lowpass", 700, .7, .3);
+    }
+    const snare = (at, peak = .16) => { noise(at, .14, peak, "bandpass", 2100, .8, .35); };
+    const tick = (at, peak = .05) => noise(at, .025, peak, "highpass", 8500);
+    // Chœur grave : « aah » tenu sur l'accord.
+    function choir(at, root, quality, length) {
+      const formant = context.createBiquadFilter();
+      formant.type = "bandpass";
+      formant.frequency.value = 760;
+      formant.Q.value = 1.1;
+      const gain = context.createGain();
+      shape(gain.gain, at, .05 + level * .012, length * .35, length * .3, length * .5);
+      formant.connect(gain);
+      const end = at + length * 1.2;
+      for (const note of [root, root + (quality === MAJOR ? 4 : 3), root + 7]) {
+        osc("sawtooth", freq(note), at, end, formant, -6);
+        osc("sawtooth", freq(note), at, end, formant, 6);
+      }
+      out(gain, .7);
+    }
+    // Le cor : une longue phrase héroïque, par-dessus.
+    function horn(at, note, length) {
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(500, at);
+      filter.frequency.linearRampToValueAtTime(1500 + level * 200, at + Math.min(.4, length * .5));
+      const gain = context.createGain();
+      shape(gain.gain, at, .055, .07, length * .7, length * .45);
+      filter.connect(gain);
+      const end = at + length * 1.2;
+      osc("sawtooth", freq(note), at, end, filter, -4);
+      osc("square", freq(note), at, end, filter, 5);
+      osc("sawtooth", freq(note - 12), at, end, filter, 0);
+      out(gain, .55);
+    }
+    // Une phrase de cor par monde : toujours la même pour un monde donné.
     function compose(index) {
       const next = Core.random(9001 + index * 7);
-      motif = Array.from({ length: 16 }, (_, beat) => (beat % 2 === 0 || next() < .3) && next() < .78 ? Math.floor(next() * (theme.scale.length + 3)) : null);
+      const rhythm = [[0, 6], [6, 2], [8, 8]];
+      melody = Array.from({ length: 4 }, () => rhythm.map(([at, length]) => ({ at, length, degree: Math.floor(next() * 6) })));
     }
     function play16(index, at) {
       const beat = index % 16;
       const bar = Math.floor(index / 16) % 4;
       const sixteenth = 60 / bpm / 4;
-      const root = theme.root + theme.prog[bar];
-      if (beat % 8 === 0 || (level >= 2 && beat % 4 === 0) || (level >= 3 && beat === 14 && bar % 2)) kick(at);
-      if (level >= 1 && beat % 8 === 4) snare(at);
-      if (level >= 3 && bar === 3 && beat >= 13) snare(at);
-      if (beat % 2 === 0 || level >= 2) hat(at, level >= 1 && beat % 4 === 2);
-      if (theme.toms && (beat === 6 || beat === 7 || (level >= 2 && beat === 14))) tom(at, root - 12 - (beat === 7 ? 5 : 0));
-      if (beat % 2 === 0) bass(at, root - 24 + (beat === 6 || beat === 14 ? 12 : 0), sixteenth * 1.8);
-      const degree = motif[beat];
-      if (level >= 1 && degree != null && (level >= 3 || beat % 2 === 0)) {
-        const octave = Math.floor(degree / theme.scale.length);
-        lead(at, root + 12 + theme.scale[degree % theme.scale.length] + octave * 12, sixteenth * 1.7);
+      const [offset, quality] = theme.chords[bar];
+      const root = theme.root + offset;
+      // Cordes : toujours là, plus nerveuses à chaque palier.
+      if (GALLOP[beat] || level >= 3) {
+        const note = beat >= 14 && bar === 3 ? root + 7 : (level >= 3 && beat % 8 === 6 ? root + 12 : root);
+        strings(at, note + 12, beat % 4 === 0, sixteenth);
       }
-      if (theme.drone && beat === 0) {
-        voice("triangle", freq(root - 12), at, sixteenth * 16, theme.drone);
-        voice("sine", freq(root - 5), at, sixteenth * 16, theme.drone * .6);
+      // Chœur sur chaque mesure.
+      if (beat === 0) choir(at, root + 12, quality, sixteenth * 16);
+      // Braam toutes les deux mesures, puis à chaque mesure au plus fort.
+      if (level >= 1 && beat === 0 && (bar % 2 === 0 || level >= 3)) braam(at, root, quality, sixteenth * (level >= 3 ? 14 : 24));
+      // Tambours de guerre.
+      const drums = [[0, 8], [0, 8, 11], [0, 3, 6, 8, 11, 14], [0, 3, 6, 8, 10, 11, 12, 14]][Math.min(3, level)];
+      if (drums.includes(beat) && (level >= 1 || bar % 2 === 0)) taiko(at, beat === 0 ? .85 : .55, beat % 8 === 0 ? 1 : 1.18);
+      if (level >= 2 && (beat === 4 || beat === 12)) snare(at);
+      if (level >= 3 && bar === 3 && beat >= 8) snare(at, .05 + (beat - 8) * .02);
+      if (level >= 3 && bar === 3 && beat >= 12) taiko(at, .4 + (beat - 12) * .12, 1.3);
+      // L'horloge qui fait monter la pression.
+      if (beat % 2 === 0) tick(at, beat % 4 === 0 ? .06 : .035);
+      // Le cor.
+      if (level >= 2) {
+        const phrase = melody[bar].find((item) => item.at === beat);
+        if (phrase) horn(at, root + 12 + [0, 3, 5, 7, 10, 12][phrase.degree] + (quality === MAJOR && phrase.degree === 1 ? 1 : 0), sixteenth * phrase.length);
       }
       // Dernière vie : un cœur qui bat sous la musique.
-      if (critical && (beat === 0 || beat === 3 || beat === 8 || beat === 11)) voice("sine", 55, at, .22, beat % 8 === 0 ? .75 : .5);
+      if (critical && (beat === 0 || beat === 3 || beat === 8 || beat === 11)) {
+        const gain = context.createGain();
+        shape(gain.gain, at, beat % 8 === 0 ? .75 : .5, .004, 0, .22);
+        osc("sine", 55, at, at + .25, gain);
+        gain.connect(bus);
+      }
     }
     function schedule() {
       if (!playing || !context) return;
@@ -305,14 +390,14 @@
         theme = THEMES[index % THEMES.length];
         compose(index);
       },
-      pace(nextBpm, nextLevel) { bpm = Math.min(152, nextBpm); level = nextLevel; },
+      pace(nextBpm, nextLevel) { bpm = Math.min(140, nextBpm); level = nextLevel; },
       critical(value) { critical = value; },
       mute(value) { if (playing) volume(value ? 0 : VOLUME, .15); },
       // Changement de monde : ça monte, tout s'étouffe sous le rideau, puis l'impact.
       rise(seconds) {
         if (!setup() || muted) return;
         const now = context.currentTime;
-        const filter = hiss(now, seconds + .2, .22, "bandpass", 300, 2.5);
+        const filter = noise(now, seconds + .2, .22, "bandpass", 300, 2.5, .4);
         filter.frequency.exponentialRampToValueAtTime(7000, now + seconds);
         tone.frequency.cancelScheduledValues(now);
         tone.frequency.setValueAtTime(14000, now);
@@ -325,9 +410,9 @@
         tone.frequency.setValueAtTime(420, now);
         tone.frequency.exponentialRampToValueAtTime(14000, now + .5);
         if (muted) return;
-        kick(now, 1);
-        voice("sine", 70, now, 1.1, .6).frequency.exponentialRampToValueAtTime(30, now + 1);
-        hiss(now, .9, .35, "lowpass", 1400);
+        taiko(now, 1);
+        braam(now, theme.root, MINOR, 1.6, .1);
+        noise(now, .9, .35, "lowpass", 1400, .8, .5);
       },
     };
   })();
@@ -404,6 +489,11 @@
     });
     root.querySelector("[data-amt-intro-video]").addEventListener("ended", endIntro);
     root.querySelector("[data-amt-intro-video]").addEventListener("error", endIntro);
+    // Filet de sécurité si l'image par image n'est pas dispo.
+    root.querySelector("[data-amt-intro-video]").addEventListener("timeupdate", (event) => {
+      const video = event.currentTarget;
+      if (root?.dataset.screen === "intro" && !themeOn && video.currentTime >= THEME_AT) startTheme(video.currentTime - THEME_AT);
+    });
     root.querySelector("[data-amt-field]").addEventListener("pointerdown", onShoot);
     // De nuit, la lumière suit le doigt ou la souris.
     root.addEventListener("pointermove", aim);
@@ -496,6 +586,7 @@
   async function startGame() {
     const sounds = sound();
     sounds.context?.resume?.().catch?.(() => {});
+    stopTheme();
     stopLoop();
     Music.stop(.1);
     clearField();
@@ -833,6 +924,9 @@
     muted = !muted;
     try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch {}
     Music.mute(muted);
+    if (theme && themeOn) { if (muted) theme.pause(); else { theme.muted = false; theme.play()?.catch(() => {}); } }
+    const video = $("[data-amt-intro-video]");
+    if (video) video.muted = muted;
     paintMute();
   }
   function paintMute() {
@@ -1065,22 +1159,74 @@
   function showIntro() {
     stopLoop();
     Music.stop();
+    stopTheme(true);
     setScreen("intro");
     const video = $("[data-amt-intro-video]");
     video.currentTime = 0;
     video.muted = muted;
     // Appelé depuis le clic d'ouverture : le son est permis. Sinon on rejoue en muet.
     video.play().catch(() => { video.muted = true; video.play().catch(endIntro); });
+    unlockTheme();
+    // Le thème démarre pile quand la musique du générique s'éteint.
+    const follow = () => {
+      if (root?.dataset.screen !== "intro" || themeOn) return;
+      if (video.currentTime >= THEME_AT) return startTheme(video.currentTime - THEME_AT);
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(follow);
+      else requestAnimationFrame(follow);
+    };
+    follow();
   }
 
   function endIntro() {
     if (root?.dataset.screen !== "intro") return;
     $("[data-amt-intro-video]").pause();
     showMenu();
+    if (!themeOn) startTheme(0);
+  }
+
+  // ---------- Thème du menu ----------
+  let theme = null;
+  let themeOn = false;
+  let themeFade = 0;
+  // iOS : l'élément doit être lancé une fois pendant le clic pour pouvoir jouer plus tard.
+  function unlockTheme() {
+    if (!theme) { theme = new Audio(THEME); theme.preload = "auto"; theme.loop = true; }
+    if (themeOn) return;
+    theme.muted = true;
+    const attempt = theme.play();
+    attempt?.then(() => { if (!themeOn) { theme.pause(); theme.muted = false; } }).catch(() => { theme.muted = false; });
+  }
+  function startTheme(offset = 0) {
+    if (!theme) return;
+    clearInterval(themeFade);
+    themeOn = true;
+    if (muted) return;
+    theme.muted = false;
+    try { theme.volume = .85; } catch {}
+    try { theme.currentTime = Math.max(0, offset); } catch {}
+    theme.play()?.catch(() => {});
+  }
+  // Fondu en un nombre fixe de pas : sur iOS le volume ne bouge pas, on coupe quand même à la fin.
+  function stopTheme(now = false) {
+    themeOn = false;
+    clearInterval(themeFade);
+    if (!theme) return;
+    const player = theme;
+    if (now) { player.pause(); return; }
+    let steps = 0;
+    themeFade = setInterval(() => {
+      steps += 1;
+      try { player.volume = Math.max(0, .85 - steps * .1); } catch {}
+      if (steps < 8) return;
+      clearInterval(themeFade);
+      player.pause();
+      try { player.volume = .85; } catch {}
+    }, 40);
   }
 
   function close() {
     root?.querySelector("[data-amt-intro-video]")?.pause();
+    stopTheme(true);
     stopLoop();
     Music.stop(.1);
     game = null;
