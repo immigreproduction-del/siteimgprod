@@ -15,7 +15,7 @@
   // et même calage que l'intro normale (le tir tombe au même instant), donc le thème reste synchro.
   const INTRO_EGG = `${ASSET}al-marj-intro-egg.mp4?v=3`;
   const INTRO_EGG_WIDE = `${ASSET}al-marj-intro-egg-web.mp4?v=3`;
-  const EGG_CHANCE = 1 / 10;
+  const EGG_CHANCE = 1 / 2;  // temporaire (tests), revenir à 1 / 10
   const introVideo = (draw = false) => {
     const wide = window.matchMedia?.("(min-width: 761px) and (min-aspect-ratio: 1/1)")?.matches;
     const egg = draw && (Math.random() < EGG_CHANCE || /[?&]egg\b/.test(location.search));
