@@ -12,7 +12,7 @@
   const wideIntro = () => window.matchMedia?.("(min-width: 981px)")?.matches;
   const THEMES = [1, 2, 3].map((index) => `/assets/juste-kafpoint/media/theme-${index}.mp3`);
   const ROUND_INTRO_MS = 1500;
-  const REVEAL_MS = 1800;
+  const REVEAL_MS = 900;
   const HELP = {
     plusmoins: "Trouve le prix à l'euro près. 6 essais.",
     bonprix: "Un seul de ces prix est le bon.",
@@ -333,6 +333,12 @@
     if (feedback.end) stopTimer();
     await reveal(feedback);
     if (!run) return;
+    // Fin de manche : on laisse le temps de regarder le prix, le joueur passe à la suite quand il veut.
+    // Les duels s'enchaînent sous un même chrono : il est mis en pause le temps de la pop-up.
+    if (feedback.end || data.result || feedback.kind === "duel") {
+      await proceed(feedback, data.result ? "Voir le ticket" : "Question suivante");
+      if (!run) return;
+    }
     run.busy = false;
     root.classList.remove("is-busy");
     if (data.result) return finish(data);
@@ -409,6 +415,7 @@
   }
 
   async function judge(good, points, text, juste = false, timeout = false, over = false) {
+    run.verdict = { text, tone: juste ? "juste" : good ? "good" : "bad" };
     stamp(text, juste ? "juste" : good ? "good" : "bad");
     if (!over) host(juste ? "juste" : good ? "good" : "bad", timeout ? LINES.timeout[0] : undefined);
     beep(juste ? "juste" : good ? "good" : "bad");
@@ -416,6 +423,37 @@
     if (points) float(`+${format(points)}`);
     await wait(REVEAL_MS);
     root.classList.remove("is-juste");
+  }
+
+  function proceed(feedback, label) {
+    return new Promise((resolve) => {
+      const verdict = run.verdict || { text: feedback.correct ? "Bien vu !" : "Raté !", tone: feedback.correct ? "good" : "bad" };
+      run.verdict = null;
+      const price = feedback.price != null ? `<p>Le bon prix : <b>${euros(feedback.price)}</b></p>` : feedback.total != null ? `<p>Ton caddie : <b>${euros(feedback.total)}</b></p>` : "";
+      const box = document.createElement("div");
+      box.className = `jw-next is-${verdict.tone}`;
+      box.setAttribute("role", "dialog");
+      box.innerHTML = `<strong>${escape(verdict.text)}</strong>${price}<p class="jw-next-points">${feedback.points ? `+${format(feedback.points)} pts` : "0 pt"}</p><button class="jw-cta" type="button">${label} ▶</button>`;
+      $(".jw-center").append(box);
+      const button = box.querySelector("button");
+      button.focus({ preventScroll: true });
+      const opened = performance.now();
+      stopTimer();
+      const done = () => {
+        document.removeEventListener("keydown", onKey, true);
+        box.remove();
+        if (run?.deadline) run.deadline += performance.now() - opened;
+        resolve();
+      };
+      const onKey = (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (performance.now() - opened > 400) done();
+      };
+      button.addEventListener("click", (event) => { event.stopPropagation(); done(); });
+      document.addEventListener("keydown", onKey, true);
+    });
   }
 
   function stamp(text, tone) {

@@ -252,3 +252,17 @@
   body:has(#alMarjView) .amt-intro:has(video[src*="al-marj-intro.mp4"]) small { z-index: 2; }
 }
 @keyframes amt-web-title { 0% { opacity: 0; letter-spacing: .4em; } 100% { opacity: 1; letter-spacing: .06em; } }
+
+/* Al Marj Target sur PC (web) : le décor plein écran flouté bougeait en continu sous le menu, donc le flou était
+   recalculé à chaque image et le survol des boutons ramait. Ici, hors partie le décor reste fixe, plus de modes de
+   fusion ni de flou d'arrière-plan, et les animations de fond passent par transform (sur la carte graphique). */
+body.amt-open .games-app { visibility: hidden; }
+.amt:not([data-screen="play"]):not([data-screen="count"]) :is(.amt-map, .amt-sun, .amt-dust, .amt-weather, .amt-rifling) { animation-play-state: paused !important; }
+.amt:not([data-screen="play"]):not([data-screen="count"]) .amt-weather::after { animation-play-state: paused !important; }
+.amt-sun { mix-blend-mode: normal !important; }
+.amt[data-screen="menu"]::after, .amt[data-screen="end"]::after { mix-blend-mode: normal !important; opacity: .05 !important; }
+.amt :is(.amt-close, .amt-mute, .amt-combo) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(0, 0, 0, .62) !important; }
+.amt-dust { inset: -92px !important; animation-name: amt-dust-web !important; will-change: transform; }
+.amt[data-theme="rain"] .amt-weather { inset: -70px !important; animation-name: amt-rain-web !important; will-change: transform; }
+@keyframes amt-dust-web { from { transform: translate(0, 0); } to { transform: translate(46px, -92px); } }
+@keyframes amt-rain-web { from { transform: translate(0, 0); } to { transform: translate(-22px, 70px); } }

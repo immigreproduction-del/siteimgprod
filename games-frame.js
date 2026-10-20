@@ -4,12 +4,16 @@
 (() => {
   const GAME = /^\/(al-marj-target|juste-kafpoint)\/?$/;
   let frame = null;
+  const style = document.createElement("style");
+  style.textContent = "html.game-frame-open body > :not(.game-frame) { visibility: hidden !important; } html.game-frame-open body * { animation-play-state: paused !important; }";
+  document.head.append(style);
 
   function close(fromHistory) {
     if (!frame) return;
     frame.remove();
     frame = null;
     document.documentElement.style.overflow = "";
+    document.documentElement.classList.remove("game-frame-open");
     if (!fromHistory && history.state?.gameFrame) history.back();
   }
 
@@ -19,9 +23,13 @@
     frame.src = `${path}?embed=1`;
     frame.allow = "autoplay; fullscreen";
     frame.title = "Immigré Games";
+    frame.className = "game-frame";
     frame.style.cssText = "position:fixed;inset:0;z-index:2147483000;width:100%;height:100%;border:0;background:#000";
     document.body.append(frame);
     document.documentElement.style.overflow = "hidden";
+    // Le site reste chargé derrière le jeu : on arrête de le dessiner et on coupe ce qui joue, sinon le jeu rame.
+    document.documentElement.classList.add("game-frame-open");
+    document.querySelectorAll("audio, video").forEach((media) => media.pause());
     // L'adresse du jeu s'affiche comme pour QVGDK ; retour arrière ou fermeture reviennent sur la page Jeux.
     history.pushState({ ...(history.state || {}), gameFrame: true }, "", path);
     frame.focus();
