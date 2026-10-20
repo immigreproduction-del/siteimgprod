@@ -15,7 +15,7 @@
   // et même calage que l'intro normale (le tir tombe au même instant), donc le thème reste synchro.
   const INTRO_EGG = `${ASSET}al-marj-intro-egg.mp4?v=3`;
   const INTRO_EGG_WIDE = `${ASSET}al-marj-intro-egg-web.mp4?v=3`;
-  const EGG_CHANCE = 1 / 6;
+  const EGG_CHANCE = 1 / 10;
   const introVideo = (draw = false) => {
     const wide = window.matchMedia?.("(min-width: 761px) and (min-aspect-ratio: 1/1)")?.matches;
     const egg = draw && (Math.random() < EGG_CHANCE || /[?&]egg\b/.test(location.search));
@@ -500,7 +500,7 @@
         <div class="amt-actions"><button type="button" class="amt-play" data-amt-again>REDÉPLOYER</button><button type="button" class="amt-quit" data-amt-menu>Menu</button></div>
       </section>`;
     root.addEventListener("click", (event) => {
-      if (event.target.closest("[data-amt-intro]")) return silentIntro ? soundIntro() : endIntro();
+      if (event.target.closest("[data-amt-intro]")) return silentIntro ? soundIntro() : eggIntro ? undefined : endIntro();
       if (event.target.closest("[data-amt-close]")) return close();
       if (event.target.closest("[data-amt-play], [data-amt-again]")) return startGame();
       if (event.target.closest("[data-amt-menu]")) return showMenu();
@@ -1185,7 +1185,9 @@
     video.currentTime = 0;
     video.muted = muted;
     silentIntro = false;
-    $("[data-amt-intro] > small").textContent = "Touche pour passer";
+    // L'easter egg ne se passe pas : on le regarde jusqu'au bout.
+    eggIntro = src === INTRO_EGG || src === INTRO_EGG_WIDE;
+    $("[data-amt-intro] > small").textContent = skipHint();
     // Appelé depuis le clic d'ouverture : le son est permis. Sinon (ouverture directe par lien) on joue
     // en muet, et le premier geste remet le son et le thème calé sur la vidéo, sans la relancer.
     video.play().catch(() => {
@@ -1196,10 +1198,12 @@
     startTheme(0);
   }
   let silentIntro = false;
+  let eggIntro = false;
+  const skipHint = () => eggIntro ? "" : "Touche pour passer";
   function soundIntro() {
     const video = $("[data-amt-intro-video]");
     silentIntro = false;
-    $("[data-amt-intro] > small").textContent = "Touche pour passer";
+    $("[data-amt-intro] > small").textContent = skipHint();
     video.muted = false;
     startTheme(video.currentTime);
   }
@@ -1207,6 +1211,7 @@
   function endIntro() {
     if (root?.dataset.screen !== "intro") return;
     silentIntro = false;
+    eggIntro = false;
     // Fondu : la dernière image du générique s'efface dans la carte floutée du menu.
     root.classList.add("is-intro-out");
     clearTimeout(introOutTimer);
