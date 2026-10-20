@@ -2,10 +2,29 @@
    that second, markers show them on the timeline, and a composer lets members leave their own. */
 (() => {
   "use strict";
-  const screen = document.getElementById("hubPlayerScreen");
-  const stage = screen?.querySelector(".hub-player-art-stage");
-  const timeline = screen?.querySelector(".hub-player-timeline");
-  if (!screen || !stage || !timeline) return;
+  // The app's full player by default; the website gives its own player through ImmigreKafmomentsHost.
+  const appHost = () => {
+    const screen = document.getElementById("hubPlayerScreen");
+    const stage = screen?.querySelector(".hub-player-art-stage");
+    const timeline = screen?.querySelector(".hub-player-timeline");
+    if (!screen || !stage || !timeline) return null;
+    return {
+      stage,
+      timeline,
+      extras: () => window.ImmigrePlayerExtras?.() || stage,
+      panel: screen.querySelector(".hub-full-player") || stage,
+      seek(seconds, duration) {
+        const slider = document.getElementById("hubPlayerSeek");
+        if (!slider) return;
+        slider.value = String(Math.round((seconds / duration) * 1000));
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+        slider.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+    };
+  };
+  const host = window.ImmigreKafmomentsHost?.() || appHost();
+  if (!host) return;
+  const { stage, timeline } = host;
 
   const SHOW_KEY = "immigre-kafmoments-visible";
   const KEUR_IMAGE = "/assets/daily-vote/keur-keur.png";
@@ -32,8 +51,9 @@
   button.type = "button";
   button.className = "hub-player-chip kafmoment-open";
   button.setAttribute("aria-expanded", "false");
+  button.title = "Kafmoment : réagir à cette seconde du titre";
   button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2 5.1 5.5.4-4.2 3.6 1.3 5.4L12 15.1 7.4 18l1.3-5.4L4.5 9l5.5-.4z"/></svg><span>Kafmoment</span><b hidden></b>';
-  (window.ImmigrePlayerExtras?.() || stage).prepend(button);
+  host.extras().prepend(button);
   const composer = document.createElement("div");
   composer.className = "kafmoment-composer";
   composer.hidden = true;
@@ -48,7 +68,7 @@
     </div>
     <label class="kafmoment-toggle"><input type="checkbox" data-km-visible /> <span>Voir les Kafmoments pendant l'écoute</span></label>
     <ul class="kafmoment-list" data-km-list></ul>`;
-  (screen.querySelector(".hub-full-player") || stage).append(composer);
+  host.panel.append(composer);
   const visibleBox = composer.querySelector("[data-km-visible]");
   visibleBox.checked = visible;
 
@@ -156,14 +176,7 @@
     const remover = event.target.closest("[data-km-delete]");
     if (remover) { void remove(remover.dataset.kmDelete); return; }
     const seek = event.target.closest("[data-km-seek]");
-    if (seek) {
-      const slider = document.getElementById("hubPlayerSeek");
-      if (slider && state.duration > 0) {
-        slider.value = String(Math.round((Number(seek.dataset.kmSeek) / 1000 / state.duration) * 1000));
-        slider.dispatchEvent(new Event("input", { bubbles: true }));
-        slider.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    }
+    if (seek && state.duration > 0) host.seek(Number(seek.dataset.kmSeek) / 1000, state.duration);
   });
   composer.addEventListener("pointerdown", (event) => event.stopPropagation());
   composer.querySelector("[data-km-form]").addEventListener("submit", (event) => {
@@ -178,7 +191,10 @@
     renderMarkers();
   });
 
-  window.addEventListener("immigre:authchange", (event) => { state.user = event.detail?.user || null; if (!composer.hidden) renderList(); });
+  const setUser = (event) => { state.user = event.detail?.user || null; if (!composer.hidden) renderList(); };
+  window.addEventListener("immigre:authchange", setUser);
+  window.addEventListener("immigre:site-user", setUser);
+  state.user = host.user?.() || null;
   window.addEventListener("immigre:player-progress", (event) => {
     const { trackId, current, duration, playing } = event.detail || {};
     if (!trackId) return;

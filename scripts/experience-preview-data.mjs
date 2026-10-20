@@ -110,6 +110,45 @@ function previewIdeas(status, sort) {
   return { user: previewUser, ideas, canManageIdeas: false };
 }
 
+// Kapsules and Kafmoments of the demonstration: kept in memory until the preview server stops.
+const hourAgo = (hours) => new Date(now - hours * 3600000).toISOString();
+const demoKapsules = [
+  { userId: "preview-lina", username: "lina_demo", displayName: "Lina", avatarUrl: "/assets/logos/immigre-production-logo-192.webp", items: [
+    { id: "kapsule-demo-1", mediaType: "image", mediaUrl: "/assets/app-preview/home-evening.webp?v=2", caption: "Soirée tranquille", createdAt: hourAgo(2), expiresAt: new Date(now + 22 * 3600000).toISOString(), likes: 3 },
+    { id: "kapsule-demo-2", mediaType: "image", mediaUrl: "/assets/app-preview/home-night-clear.webp?v=1", caption: "", createdAt: hourAgo(1), expiresAt: new Date(now + 23 * 3600000).toISOString(), likes: 1 },
+  ] },
+  { userId: "preview-sam", username: "sam_demo", displayName: "Sam", avatarUrl: "/assets/logos/immigre-production-logo-192.webp", items: [
+    { id: "kapsule-demo-3", mediaType: "image", mediaUrl: "/assets/app-preview/home-morning.webp?v=2", caption: "Bon matin la kommu", createdAt: hourAgo(5), expiresAt: new Date(now + 19 * 3600000).toISOString(), likes: 0 },
+  ] },
+];
+const demoMoments = new Map([["preview-track-1", [
+  { id: "moment-demo-1", trackId: "preview-track-1", userId: "preview-lina", positionMs: 4000, kind: "keur", body: "", displayName: "Lina", avatarUrl: "/assets/logos/immigre-production-logo-192.webp", createdAt: hourAgo(3) },
+  { id: "moment-demo-2", trackId: "preview-track-1", userId: "preview-sam", positionMs: 9000, kind: "text", body: "Le drop arrive", displayName: "Sam", avatarUrl: "/assets/logos/immigre-production-logo-192.webp", createdAt: hourAgo(2) },
+]]]);
+function previewSocialAction(body) {
+  if (body?.action === "add-track-moment") {
+    const list = demoMoments.get(body.trackId) || [];
+    list.push({ id: `moment-${Date.now()}`, trackId: body.trackId, userId: previewUser.id, positionMs: Number(body.positionMs) || 0, kind: body.kind, body: String(body.body || "").slice(0, 60), displayName: previewUser.displayName, avatarUrl: previewUser.avatarUrl, createdAt: new Date().toISOString() });
+    list.sort((a, b) => a.positionMs - b.positionMs);
+    demoMoments.set(body.trackId, list);
+    return { data: { moments: list } };
+  }
+  if (body?.action === "delete-track-moment") {
+    const list = (demoMoments.get(body.trackId) || []).filter((moment) => moment.id !== body.momentId);
+    demoMoments.set(body.trackId, list);
+    return { data: { moments: list } };
+  }
+  if (body?.action === "add-kapsule") {
+    let mine = demoKapsules.find((group) => group.userId === previewUser.id);
+    if (!mine) { mine = { userId: previewUser.id, username: previewUser.username, displayName: previewUser.displayName, avatarUrl: previewUser.avatarUrl, items: [] }; demoKapsules.unshift(mine); }
+    mine.items.push({ id: `kapsule-${Date.now()}`, mediaType: body.media?.type || "image", mediaUrl: body.media?.url || "", caption: String(body.caption || "").slice(0, 120), createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 24 * 3600000).toISOString(), likes: 0 });
+    return { data: { kapsules: demoKapsules } };
+  }
+  if (["view-kapsules", "like-kapsule"].includes(body?.action)) return { data: { ok: true } };
+  if (body?.action === "kapsule-viewers") return { data: { viewers: [] } };
+  return null;
+}
+
 export async function previewApi(url, method, body = null) {
   if (method === "POST" && url.pathname === "/api/products" && body?.dryRun === true) return { data: { ok: true, preview: true } };
   if (method === "POST" && url.pathname === "/api/admin-control") {
@@ -117,13 +156,14 @@ export async function previewApi(url, method, body = null) {
     if (body?.action === "dashboard") return { data: previewAdminDashboard() };
     return { status: 403, data: { error: "Cet aperçu admin est en lecture seule." } };
   }
+  if (method === "POST" && url.pathname === "/api/community") { const handled = previewSocialAction(body); if (handled) return handled; }
   if (method !== "GET") return { status: 403, data: { error: "Cet aperçu est en lecture seule. Aucune donnée réelle n’est modifiée." } };
   if (url.pathname === "/api/experience") {
     const response = await onRequestGet({ request: new Request(url, { headers: { Cookie: "immigre_session=local-preview-only" } }), env: { IMMIGRE_DB: db } });
     return { status: response.status, data: await response.json() };
   }
   if (url.pathname === "/api/tracks") return { data: { updatedAt: new Date().toISOString(), source: "preview", tracks: [
-    { id: "preview-track-1", title: "brrrougasexe", account: "Immigré Production 3", date: iso(-5), plays: 128, durationMs: 184000, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe", streamUrl: "/api/audio?source=preview-one" },
+    { id: "preview-track-1", title: "brrrougasexe", account: "Immigré Production 3", date: iso(-5), plays: 128, durationMs: 184000, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/brrrougasexe", streamUrl: "/assets/games/kafmillion-media/question-1000-kp.mp3" },
     { id: "preview-track-2", title: "No Al Marj No Party", account: "Immigré Production 3", date: iso(-4), plays: 96, durationMs: 211000, artwork: "/assets/logos/immigre-production-logo-poster.png", srcUrl: "https://soundcloud.com/immigreproduction3/namnp", streamUrl: "/api/audio?source=preview-two" },
     ...[
       ["le-prelude-delzen-10", "Le prélude d'Elzen"], ["la-commu-de-kafka-11", "La commu de Kafka"], ["son-envie-de-rager-12", "Son envie de rager"], ["roulette-all-1", "Roulette All"], ["ne-me-ban-pas-encore-2", "Ne me ban pas encore"],
@@ -136,6 +176,8 @@ export async function previewApi(url, method, body = null) {
     if (view === "personal-recap") return { data: { personalRecap: previewRecap } };
     if (view === "recent-activity") return { data: { personalRecap: previewRecap, activity: [], onlineMembers: [], popularPosts: [], summary: {}, serverTime: iso(0) } };
     if (view === "playlists") return { data: { playlists: [], user: previewUser } };
+    if (view === "kapsules") return { data: { kapsules: demoKapsules } };
+    if (view === "track-moments") return { data: { moments: demoMoments.get(url.searchParams.get("track")) || [] } };
     if (view === "community-dashboard") return { data: { members: previewMembers() } };
   }
   if (url.pathname === "/api/community-suite") {

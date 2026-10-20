@@ -146,9 +146,11 @@
     const mine = user ? kapsules.groups.find((group) => String(group.userId) === String(user.id)) : null;
     const others = kapsules.groups.filter((group) => group !== mine)
       .sort((a, b) => Number(groupSeen(a, seen)) - Number(groupSeen(b, seen)));
-    if (!user && !others.length) { row.hidden = true; row.replaceChildren(); return; }
-    const own = user
-      ? `<div class="app-kapsule is-own${mine ? "" : " is-empty"}"><button type="button" class="app-kapsule-ring${mine && !groupSeen(mine, seen) ? " is-new" : ""}" ${mine ? `data-kapsule-open="${escape(mine.userId)}"` : "data-kapsule-create"} aria-label="${mine ? "Voir tes Kapsules" : "Créer une Kapsule"}"><img src="${escape(avatarSrc(user.avatarUrl))}" alt="" loading="lazy" decoding="async" /></button><button type="button" class="app-kapsule-add" data-kapsule-create aria-label="Ajouter une Kapsule">+</button><small>Ta Kapsule</small></div>`
+    // The website only shows Kapsules: creating one stays in the app.
+    const canCreate = kit()?.canCreateKapsule !== false;
+    if ((!user || (!canCreate && !mine)) && !others.length) { row.hidden = true; row.replaceChildren(); return; }
+    const own = user && (canCreate || mine)
+      ? `<div class="app-kapsule is-own${mine ? "" : " is-empty"}"><button type="button" class="app-kapsule-ring${mine && !groupSeen(mine, seen) ? " is-new" : ""}" ${mine ? `data-kapsule-open="${escape(mine.userId)}"` : "data-kapsule-create"} aria-label="${mine ? "Voir tes Kapsules" : "Créer une Kapsule"}"><img src="${escape(avatarSrc(user.avatarUrl))}" alt="" loading="lazy" decoding="async" /></button>${canCreate ? '<button type="button" class="app-kapsule-add" data-kapsule-create aria-label="Ajouter une Kapsule">+</button>' : ""}<small>Ta Kapsule</small></div>`
       : "";
     row.innerHTML = own + others.map((group) => `<div class="app-kapsule"><button type="button" class="app-kapsule-ring${groupSeen(group, seen) ? "" : " is-new"}" data-kapsule-open="${escape(group.userId)}" aria-label="Kapsules de ${escape(group.displayName)}"><img src="${escape(avatarSrc(group.avatarUrl))}" alt="" loading="lazy" decoding="async" /></button><small>${escape(group.displayName)}</small></div>`).join("");
     row.hidden = false;
@@ -997,13 +999,16 @@
   });
 
   document.addEventListener("click", (event) => {
-    if (event.target.closest("[data-kapsule-create]")) { openComposer(); return; }
+    if (event.target.closest("[data-kapsule-create]")) { if (kit()?.canCreateKapsule !== false) openComposer(); return; }
     const open = event.target.closest("[data-kapsule-open]");
     if (open) openViewer(open.dataset.kapsuleOpen);
   });
 
   window.addEventListener("immigre:viewchange", (event) => { if (event.detail?.view === "feed") void loadKapsules(); });
   window.addEventListener("immigre:authchange", () => renderKapsules());
+  // Website (site-app-extras.js): same row on its Social page.
+  window.addEventListener("immigre:site-user", () => renderKapsules());
+  window.addEventListener("immigre:kapsules-refresh", () => void loadKapsules());
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && document.body.dataset.appScreen === "feed") void loadKapsules();
   });
@@ -1011,7 +1016,8 @@
   function setup() {
     setupShareButton();
     // The player extras row is created lazily: retry when the player opens.
-    new MutationObserver(() => setupShareButton()).observe(document.getElementById("hubPlayerScreen") || document.body, { childList: true, subtree: true });
+    const playerScreen = document.getElementById("hubPlayerScreen");
+    if (playerScreen) new MutationObserver(() => setupShareButton()).observe(playerScreen, { childList: true, subtree: true });
     void loadKapsules({ force: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup, { once: true });

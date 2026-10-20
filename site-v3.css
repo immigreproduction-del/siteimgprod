@@ -1194,3 +1194,42 @@ html.site-v3 body[data-page="social"] .social-feed > .social-post { content-visi
     transform: none;
   }
 }
+
+/* ---------- Lecteur : Vinyle et Kafmoments, comme dans l'app (site-app-extras.js) ---------- */
+html.site-v3 .global-player-extras { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+html.site-v3 .global-player-extras .hub-player-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; min-width: 26px; justify-content: center; padding: 0 6px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; background: rgba(255, 255, 255, .05); color: rgba(255, 255, 255, .86); font: inherit; font-size: .64rem; font-weight: 800; cursor: pointer; }
+/* Icônes seules : la colonne du titre est étroite. Le texte reste lu par les lecteurs d'écran. */
+html.site-v3 .global-player-extras .hub-player-chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.site-v3 .global-player-extras { flex-wrap: wrap; }
+html.site-v3 .global-player-extras .hub-player-chip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+html.site-v3 .global-player-extras .kafmoment-open svg { fill: currentColor; stroke: none; }
+html.site-v3 .global-player-extras .hub-player-chip:is([aria-pressed="true"], [aria-expanded="true"]) { border-color: rgba(255, 106, 61, .7); background: rgba(255, 106, 61, .14); color: #ff6a3d; }
+html.site-v3 .global-player-extras .kafmoment-open b { min-width: 16px; height: 16px; font-size: .58rem; }
+html.site-v3 .global-player-seek { position: relative; display: flex; flex: 1; min-width: 0; align-items: center; }
+html.site-v3 .global-player-seek > input { width: 100%; }
+html.site-v3 .global-player-seek .kafmoment-markers { top: -6px; right: 6px; left: 6px; }
+
+/* Les bulles montent juste au-dessus du lecteur ; la fenêtre Kafmoment s'ouvre au-dessus aussi. */
+html.site-v3 .global-player-moments { position: absolute; left: 0; bottom: 100%; width: min(360px, 100%); height: 170px; pointer-events: none; }
+html.site-v3 .global-player-moments .kafmoment-bubble { bottom: 10px; }
+html.site-v3 .global-music-player.is-collapsed .global-player-moments { display: none; }
+html.site-v3 .global-music-player .kafmoment-composer { left: auto; right: 0; bottom: calc(100% + 10px); width: min(400px, calc(100vw - 20px)); }
+@media (max-width: 620px) {
+  html.site-v3 .global-music-player .kafmoment-composer { left: 0; width: auto; }
+}
+
+/* Mode vinyle : la pochette devient un disque qui tourne ; on l'attrape pour scratcher. */
+html.site-v3 .global-player-disc { position: relative; display: block; flex: 0 0 auto; border-radius: 12px; touch-action: none; }
+html.site-v3 .global-music-player.is-vinyl .global-player-disc { overflow: hidden; border-radius: 50%; background: repeating-radial-gradient(circle, #111 0 2px, #1b1b1d 2px 3px); box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .8); cursor: grab; }
+html.site-v3 .global-music-player.is-vinyl .global-player-disc::after { position: absolute; inset: 0; content: ""; border-radius: 50%; background: radial-gradient(circle, #0c0d10 0 4%, transparent 4.4% 34%, rgba(255, 255, 255, .08) 34.5%, transparent 36%), conic-gradient(from 30deg, transparent 0 10%, rgba(255, 255, 255, .1) 14%, transparent 20% 60%, rgba(255, 255, 255, .08) 64%, transparent 70%); pointer-events: none; }
+html.site-v3 .global-music-player.is-vinyl .global-player-track img { display: block; border: 0; border-radius: 50%; box-shadow: none; clip-path: circle(34% at 50% 50%); }
+/* !important : styles.css ramène sinon toutes les animations à 0,01 ms en mouvement réduit. */
+html.site-v3.public-site-redesign #globalMusicPlayer.is-vinyl.is-playing .global-player-track img { animation: site-vinyl-spin 6s linear infinite !important; }
+html.site-v3.public-site-redesign #globalMusicPlayer.is-vinyl.is-scratching .global-player-track img { animation: none !important; will-change: transform; }
+html.site-v3 .global-music-player.is-scratching .global-player-disc { cursor: grabbing; transform: scale(.96); }
+@keyframes site-vinyl-spin { to { transform: rotate(360deg); } }
+
+/* Petit message des modules partagés avec l'app. */
+.site-shared-toast { position: fixed; z-index: 200; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); max-width: min(420px, calc(100vw - 32px)); padding: 10px 16px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; background: rgba(16, 17, 22, .96); color: #fff; font-size: .82rem; font-weight: 700; text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transform: translate(-50%, 8px); transition: opacity .2s, transform .2s; }
+.site-shared-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+.site-shared-toast.is-error { border-color: rgba(255, 92, 138, .5); }

@@ -609,3 +609,12 @@ html.site-v3 body[data-page="social"] .social-upload-dropzone { border: 2px dash
   html.site-v3 body[data-page="social"] .social-live-mark { animation: none; }
   html.site-v3 body[data-page="social"] :is(.social-sidebar-account, .social-sidebar-post, .social-post-action):hover { transform: none; }
 }
+
+/* Kapsules du jour (social-pulse.js), en haut du fil comme dans l'app. */
+html.site-v3 body[data-page="social"] .web-kapsules { margin: 0 0 14px; padding: 12px 14px 8px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 22px; background: rgba(255, 255, 255, .03); }
+html.site-v3 body[data-page="social"] .web-kapsules .app-kapsule-ring { --app-bg: #121318; }
+html.site-v3 body[data-page="social"] .web-kapsules .app-kapsule-add { --app-bg: #121318; cursor: pointer; }
+html.site-v3 body[data-page="social"] .web-kapsules .app-kapsule-ring:hover { filter: brightness(1.12); }
+html.site-v3 body[data-page="social"] .web-kapsules .app-kapsule { flex-basis: 72px; }
+/* Studio et visionneur Kapsule : l'app masque tout [hidden], le site non. */
+:is(.kapsule-studio, .kapsule-viewer, .app-kapsules) [hidden] { display: none !important; }

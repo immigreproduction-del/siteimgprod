@@ -1741,6 +1741,8 @@ function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDuratio
   if (globalPlayerDuration) {
     globalPlayerDuration.textContent = formatMediaTime(globalPlayerDurationSeconds);
   }
+  // Same event as the app player: Kafmoments follow the playback position.
+  window.dispatchEvent(new CustomEvent("immigre:player-progress", { detail: { trackId: String(activeTrack?.id || ""), current: globalPlayerCurrentPositionSeconds, duration: globalPlayerDurationSeconds, playing: globalPlayerIsPlaying } }));
   if (navigator.mediaSession?.setPositionState && globalPlayerDurationSeconds > 0) {
     try {
       navigator.mediaSession.setPositionState({
@@ -7157,6 +7159,25 @@ contactForm.addEventListener("submit", async (event) => {
     submitButton.textContent = "Envoyer le message";
   }
 });
+
+// What the modules shared with the app (Kapsules to watch, Kafmoments, vinyl scratch) need from the site: see site-app-extras.js.
+window.ImmigreSiteBridge = {
+  user: () => communityUser,
+  api: (body) => communityApi(body),
+  openAuth: (mode) => openAccountAuth(mode),
+  track: () => activeTrack,
+  position: () => globalPlayerCurrentPositionSeconds,
+  duration: () => globalPlayerDurationSeconds,
+  playing: () => globalPlayerIsPlaying,
+  volume: () => soundCloudVolume,
+  setSilent: (silent) => activeTrackWidget?.setVolume?.(silent ? 0 : soundCloudVolume),
+  seek: (seconds) => {
+    if (!activeTrackWidget || !(globalPlayerDurationSeconds > 0)) return;
+    const target = Math.max(0, Math.min(globalPlayerDurationSeconds, Number(seconds) || 0));
+    activeTrackWidget.seekTo(target * 1000);
+    updateGlobalPlayerProgress(target, globalPlayerDurationSeconds);
+  },
+};
 
 communityLoginButton?.addEventListener("click", () => openAccountAuth("login"));
 communityRegisterButton?.addEventListener("click", () => openAccountAuth("register"));

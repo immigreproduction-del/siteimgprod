@@ -1,4 +1,4 @@
-const SITE_CACHE = "immigre-site-v70";
+const SITE_CACHE = "immigre-site-v71";
 const IMAGE_CACHE = "immigre-site-images-v5";
 const CACHE_PREFIXES = ["immigre-site-", "immigre-images-"];
 const MAX_IMAGE_ENTRIES = 160;
@@ -20,6 +20,12 @@ const SITE_SHELL = [
   "/lib/shuffle-cycle.js",
   "/sun-times.js",
   "/site-app-features.js",
+  "/site-app-extras.js",
+  "/vinyl-scratch.js",
+  "/kafmoments.js",
+  "/kafmoments.css",
+  "/social-pulse.js",
+  "/social-pulse.css",
   "/site-kommu-suite.js",
   "/site-kommu-suite.css",
   "/music-library.js",
