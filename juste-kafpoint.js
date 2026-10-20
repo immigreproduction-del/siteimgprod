@@ -217,7 +217,7 @@
     const button = $("[data-jkp-play]");
     button.disabled = true;
     try {
-      const data = await api({ action: "start" });
+      const data = await api({ action: "start", client: 2 });
       run = { id: data.runId, score: 0, rounds: [], busy: false };
       paintScore(0);
       await openRound(data.round);

@@ -85,6 +85,8 @@ export async function onRequestPost({ request, env }) {
     let recent = [];
     try { recent = JSON.parse(row?.recent || "[]"); } catch {}
     const state = newGame(crypto.getRandomValues(new Uint32Array(1))[0], recent, now);
+    // Une app restée ouverte sur l'ancien jeu ne sait pas lire « le moins cher » : pour elle, toujours « le plus cher ».
+    if (Number(body.client) < 2) state.r3.asks = state.r3.asks.map(() => "plus");
     const id = crypto.randomUUID();
     // On abandonne les parties pas finies : une seule partie active à la fois.
     await db.prepare("UPDATE community_justekaf_runs SET status = 'abandoned', settled_at = ? WHERE user_id = ? AND status = 'active'").bind(new Date(now).toISOString(), user.id).run();
