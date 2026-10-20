@@ -7,7 +7,7 @@
   const REVEAL_MS = 2000;
   const MEDIA = "/assets/games/kafmillion-media/";
   const LOGO = "/assets/juste-kafpoint/ui/logo.webp?v=2";
-  const INTRO_VIDEO = "/assets/juste-kafpoint/media/intro.mp4?v=1";
+  const INTRO_VIDEO = "/assets/juste-kafpoint/media/intro.mp4?v=2";
   // Comme Qui veut gagner des Kafpoints : un thème au hasard sous la vidéo muette, qui continue sur le menu.
   const THEMES = [1, 2, 3].map((index) => `/assets/juste-kafpoint/media/theme-${index}.mp3`);
   const KINDS = {
@@ -529,20 +529,27 @@
       theme.preload = "auto";
       theme.volume = .8;
     }
+    clearInterval(fadeTimer);
+    theme.volume = .8;
     const pool = THEMES.filter((source) => source !== lastTheme);
     lastTheme = pool[Math.floor(Math.random() * pool.length)];
     theme.src = lastTheme;
     theme.play().catch(() => {});
   }
+  // Petit fondu, puis arrêt garanti : sur iPhone le volume ne bouge pas, on coupe donc au bout d'un nombre fixe de pas.
+  let fadeTimer = 0;
   function stopTheme() {
-    if (!theme || theme.paused) return;
-    // Petit fondu pour ne pas couper sec.
+    clearInterval(fadeTimer);
+    if (!theme) return;
     const player = theme;
-    const fade = setInterval(() => {
-      player.volume = Math.max(0, player.volume - .1);
-      if (player.volume > 0) return;
-      clearInterval(fade);
+    let steps = 0;
+    fadeTimer = setInterval(() => {
+      steps += 1;
+      try { player.volume = Math.max(0, .8 - steps * .1); } catch {}
+      if (steps < 8) return;
+      clearInterval(fadeTimer);
       player.pause();
+      try { player.currentTime = 0; } catch {}
       player.volume = .8;
     }, 40);
   }
