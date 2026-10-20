@@ -17,6 +17,12 @@
   const IMAGES = { face: `${ASSET}target-face.png`, moving: `${ASSET}target-face.png`, dunk: `${ASSET}bonus-dunk.png`, sniper: `${ASSET}bonus-sniper.png` };
   const BARREL = `<svg viewBox="0 0 64 80" aria-hidden="true"><defs><linearGradient id="amtBarrel" x1="0" x2="1"><stop offset="0" stop-color="#7a130d"/><stop offset=".45" stop-color="#e2321f"/><stop offset="1" stop-color="#6d0f0a"/></linearGradient></defs><rect x="6" y="4" width="52" height="72" rx="9" fill="url(#amtBarrel)"/><rect x="4" y="16" width="56" height="5" rx="2" fill="#3b0805"/><rect x="4" y="59" width="56" height="5" rx="2" fill="#3b0805"/><path d="M32 29l9 16H23z" fill="#ffd32e" stroke="#3b0805" stroke-width="2" stroke-linejoin="round"/><rect x="31" y="34" width="2" height="6" fill="#3b0805"/><rect x="31" y="41.5" width="2" height="2" fill="#3b0805"/></svg>`;
   const HEART = `<svg viewBox="0 0 64 58" aria-hidden="true"><defs><radialGradient id="amtHeart" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3c4"/><stop offset=".5" stop-color="#ff2f6d"/><stop offset="1" stop-color="#9c0b33"/></radialGradient></defs><path d="M32 55S4 38 4 19A14 14 0 0 1 32 11a14 14 0 0 1 28 8c0 19-28 36-28 36z" fill="url(#amtHeart)" stroke="#5a0620" stroke-width="2.5"/><path d="M13 18a8 8 0 0 1 9-7" stroke="#fff" stroke-opacity=".75" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>`;
+  // Les rayures du canon (clin d'œil au générique), en filigrane derrière le titre.
+  const RIFLING = `<svg class="amt-rifling" viewBox="-100 -100 200 200" aria-hidden="true"><circle r="97" fill="none" stroke="currentColor" stroke-width="2"/><circle r="40" fill="none" stroke="currentColor" stroke-width="1.5"/>${Array.from({ length: 8 }, (_, index) => {
+    const turn = (angle, radius) => `${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`;
+    const a = index / 8 * Math.PI * 2;
+    return `<path d="M${turn(a, 97)} Q${turn(a + .75, 70)} ${turn(a + 1.25, 40)}" fill="none" stroke="currentColor" stroke-width="3"/>`;
+  }).join("")}</svg>`;
   const WAVE_TITLES = ["", "VAGUE 2 · ÇA ACCÉLÈRE", "VAGUE 3 · DERNIER ASSAUT"];
   const COUNT_MS = 3000;
   const INF = Core.INFINITE;
@@ -447,12 +453,14 @@
       <div class="amt-banner" data-amt-banner aria-live="polite"></div>
       <section class="amt-intro" data-amt-intro aria-label="Générique"><video data-amt-intro-video src="${INTRO_VIDEO}" playsinline webkit-playsinline preload="auto"></video><small>Touche pour passer</small></section>
       <section class="amt-panel amt-menu">
-        <div class="amt-logo"><small>IMMIGRÉ GAMES</small><h1>AL MARJ<span>TARGET</span></h1></div>
+        <header class="amt-logo">${RIFLING}<small>IMMIGRÉ GAMES<i></i>OPÉRATION</small><h1>AL MARJ<span>TARGET</span></h1><p class="amt-where">LIBYE · AFRIQUE DU NORD · 1942</p></header>
+        <h2 class="amt-h">Mode de jeu</h2>
         <div class="amt-modes" role="tablist" aria-label="Mode de jeu">
-          <button type="button" role="tab" data-amt-mode="classic"><b>CLASSIQUE</b><small>45 s · 3 vagues</small></button>
-          <button type="button" role="tab" data-amt-mode="infinite"><b>INFINI</b><small>3 vies · sans fin</small></button>
+          <button type="button" role="tab" data-amt-mode="classic"><i>01</i><b>CLASSIQUE</b><small>45 s · 3 vagues</small></button>
+          <button type="button" role="tab" data-amt-mode="infinite"><i>02</i><b>INFINI</b><small>3 vies · sans fin</small></button>
         </div>
         <p class="amt-pitch" data-amt-pitch></p>
+        <h2 class="amt-h">Renseignements</h2>
         <ul class="amt-legend">
           <li><img src="${IMAGES.face}" alt="" /><b>+10</b><small>Cible</small></li>
           <li class="is-gold"><img src="${IMAGES.dunk}" alt="" /><b>+50</b><small>Dunk</small></li>
@@ -462,7 +470,8 @@
         </ul>
         <p class="amt-tip">Enchaîne sans rater : combo jusqu'à <b>x4</b>.</p>
         <div class="amt-me" data-amt-me></div>
-        <button type="button" class="amt-play" data-amt-play>JOUER</button>
+        <button type="button" class="amt-play" data-amt-play>DÉPLOYER</button>
+        <h2 class="amt-h">Objectifs</h2>
         <ol class="amt-tiers" data-amt-tiers></ol>
         <section class="amt-board"><h2 data-amt-board-title>Classement</h2><ol data-amt-board><li class="is-empty">Chargement…</li></ol></section>
       </section>
@@ -476,7 +485,7 @@
         <div class="amt-next" data-amt-next></div>
         <dl class="amt-stats" data-amt-stats></dl>
         <p class="amt-note" data-amt-note></p>
-        <div class="amt-actions"><button type="button" class="amt-play" data-amt-again>REJOUER</button><button type="button" class="amt-quit" data-amt-menu>Menu</button></div>
+        <div class="amt-actions"><button type="button" class="amt-play" data-amt-again>REDÉPLOYER</button><button type="button" class="amt-quit" data-amt-menu>Menu</button></div>
       </section>`;
     root.addEventListener("click", (event) => {
       if (event.target.closest("[data-amt-intro]")) return endIntro();
@@ -519,7 +528,7 @@
     for (const button of root.querySelectorAll("[data-amt-mode]")) button.setAttribute("aria-selected", String(button.dataset.amtMode === mode));
     const infinite = mode === "infinite";
     $("[data-amt-pitch]").textContent = infinite
-      ? "3 vies. Une tête qui s'échappe ou un baril touché te coûte une vie. Tous les 5 vagues, un nouveau monde."
+      ? "3 vies. Une tête qui s'échappe ou un baril touché te coûte une vie. Toutes les 5 vagues, un nouveau monde."
       : "45 secondes · 3 vagues. Touche tout ce qui surgit… sauf les barils.";
     $("[data-amt-tiers]").innerHTML = infinite
       ? Core.WAVE_TIERS.map((tier) => `<li><b>Vague ${tier.wave}</b><small>+${tier.kp} KP</small></li>`).join("")
