@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="./styles.css?v=2" />
     <link rel="stylesheet" href="./v3.css?v=1" />
     <link rel="stylesheet" href="./show.css?v=4" />
-    <link rel="stylesheet" href="/juste-kafpoint.css?v=4" />
+    <link rel="stylesheet" href="./juste.css?v=2" />
     <link rel="stylesheet" href="/al-marj.css?v=6" />
   </head>
   <body>
@@ -94,13 +94,54 @@
       </section>
 
       <section class="game-view" id="justeKafpointView" data-game-view="juste-kafpoint" hidden>
-        <div class="game-heading compact-heading"><p class="eyebrow">JEU IMMIGRÉ PRODUCTION</p><h1>Le Juste Kafpoint</h1><p>5 manches pour trouver le bon prix, présentées par Mr SkyJames.</p></div>
-        <button class="launch-stage" type="button" data-justekaf-open aria-label="Jouer au Juste Kafpoint">
-          <img src="/assets/juste-kafpoint/ui/banner.webp?v=2" alt="" decoding="async" />
-          <span class="launch-play" aria-hidden="true">▶</span>
-          <span class="launch-copy"><strong>Jouer au Juste Kafpoint</strong><small>Générique vidéo et musique du jeu, monte le son.</small></span>
-        </button>
-        <p class="status launch-note" id="justeKafpointNote" aria-live="polite"></p>
+        <div class="game-heading compact-heading"><p class="eyebrow">JEU IMMIGRÉ PRODUCTION · ÉDITION WEB</p><h1>Le Juste Kafpoint</h1><p>5 manches pour trouver le bon prix, présentées par Mr SkyJames.</p></div>
+        <div class="jw" id="jw" data-screen="curtain">
+          <header class="jw-bar">
+            <img class="jw-bar-logo" src="/assets/juste-kafpoint/ui/logo.webp?v=2" alt="Le Juste Kafpoint" />
+            <ol class="jw-steps" data-jw-steps aria-label="Manches"><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li></ol>
+            <div class="jw-score"><i class="jw-clock" aria-hidden="true"><span data-jw-seconds></span></i><span><small>Score</small><strong data-jw-score>0</strong></span></div>
+          </header>
+          <div class="jw-set" data-jw-set>
+            <aside class="jw-host"><img data-jw-host alt="" /><p class="jw-bubble" data-jw-line aria-live="polite"></p></aside>
+            <div class="jw-center">
+              <section class="jw-panel jw-curtain">
+                <img src="/assets/juste-kafpoint/ui/logo.webp?v=2" alt="" />
+                <p class="jw-slogan">Au bled c'est moins cher.</p>
+                <button class="jw-cta" type="button" data-jw-enter>▶ Entrer sur le plateau</button>
+                <small>Générique et musique du jeu : monte le son.</small>
+                <p class="jw-locked" data-jw-locked aria-live="polite"></p>
+              </section>
+              <section class="jw-panel jw-menu">
+                <img class="jw-menu-logo" src="/assets/juste-kafpoint/ui/logo.webp?v=2" alt="" />
+                <ol class="jw-shelf" data-jw-rounds></ol>
+                <div class="jw-me" data-jw-me></div>
+                <button class="jw-cta" type="button" data-jw-play>Jouer</button>
+                <button class="jw-link" type="button" data-jw-replay>Revoir le générique</button>
+              </section>
+              <section class="jw-panel jw-round" aria-live="assertive"><small data-jw-card-kicker></small><strong data-jw-card-title></strong><p data-jw-card-help></p></section>
+              <section class="jw-panel jw-game"><div class="jw-stage" data-jw-stage></div></section>
+              <section class="jw-panel jw-end">
+                <div class="jw-receipt">
+                  <header><b>IMMIGRÉ MARKET</b><small>Le Juste Kafpoint · caisse web</small><small data-jw-when></small></header>
+                  <ol class="jw-stats" data-jw-stats></ol>
+                  <p class="jw-total"><span>TOTAL</span><strong data-jw-final>0</strong></p>
+                  <p class="jw-note" data-jw-note></p>
+                  <i class="jw-barcode" aria-hidden="true"></i>
+                </div>
+              </section>
+            </div>
+            <aside class="jw-side">
+              <div class="jw-side-menu">
+                <h2>Paliers</h2><ol class="jw-tiers" data-jw-tiers></ol>
+                <h2>Meilleurs clients</h2><ol class="jw-board" data-jw-board><li class="is-empty">Chargement…</li></ol>
+                <p class="jw-fine" data-jw-fine></p>
+              </div>
+              <div class="jw-wall" data-jw-wall></div>
+              <div class="jw-side-end"><div class="jw-rank" data-jw-rank></div><button class="jw-cta" type="button" data-jw-again>Rejouer</button><button class="jw-link" type="button" data-jw-menu>Menu</button></div>
+            </aside>
+            <section class="jw-intro" data-jw-video hidden><i class="jw-sun" aria-hidden="true"></i><img class="jw-intro-logo" src="/assets/juste-kafpoint/ui/logo.webp?v=2" alt="" /><div class="jw-intro-screen"><video src="/assets/juste-kafpoint/media/intro.mp4?v=2" playsinline preload="none"></video></div><img class="jw-intro-host" src="/assets/games/kafmillion-media/presenter/01_pointe_camera.png" alt="" /><small>Clic ou Entrée pour passer</small></section>
+          </div>
+        </div>
         <a class="button secondary back-under-game" href="/game">Retour à Immigré Games</a>
       </section>
     </main>
@@ -108,7 +149,7 @@
     <script src="/audio-stream.js?v=3" defer></script>
     <script src="/al-marj-core.js?v=2" defer></script>
     <script src="/al-marj.js?v=10" defer></script>
-    <script src="/juste-kafpoint.js?v=5" defer></script>
-    <script src="./script.js?v=9" defer></script>
+    <script src="./juste.js?v=2" defer></script>
+    <script src="./script.js?v=10" defer></script>
   </body>
 </html>

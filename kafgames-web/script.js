@@ -298,13 +298,7 @@
     showView();
     if (requestedGame === "daily-kafmusic") { bindDaily(); await setupDaily(); }
     if (requestedGame === "blindtest") { bindBlind(); void loadBlindBoard(); }
-    // Al Marj and Le Juste Kafpoint open on a tap: browsers only allow the intro sound and the theme after a touch.
-    if (requestedGame === "juste-kafpoint") {
-      window.addEventListener("immigre:toast", (event) => {
-        const note = document.querySelector("#justeKafpointNote");
-        if (note) note.textContent = typeof event.detail === "string" ? event.detail : event.detail?.message || "";
-      });
-    }
+    // Al Marj opens on a tap: browsers only allow the intro sound and the theme after a touch.
   }
   boot();
 })();
