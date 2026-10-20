@@ -944,6 +944,7 @@ html.site-v3.public-site-redesign .web-game-banner-grid > a:nth-child(1) { --gam
 html.site-v3.public-site-redesign .web-game-banner-grid > a:nth-child(2) { --game-glow: #c34dff; }
 html.site-v3.public-site-redesign .web-game-banner-grid > a:nth-child(3) { --game-glow: #ff6a3d; }
 html.site-v3.public-site-redesign .web-game-banner-grid > a:nth-child(4) { --game-glow: #53e6a5; }
+html.site-v3.public-site-redesign .web-game-banner-grid > a:nth-child(5) { --game-glow: #2f7dff; }
 html.site-v3.public-site-redesign .web-game-banner-grid > a:hover {
   border-color: color-mix(in srgb, var(--game-glow) 60%, transparent);
   box-shadow: 0 28px 60px -24px var(--game-glow);

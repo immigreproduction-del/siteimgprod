@@ -177,3 +177,25 @@
 @media (max-width: 760px) {
   @keyframes daily-spin { from { transform: translateX(22%) rotate(0); } to { transform: translateX(22%) rotate(360deg); } }
 }
+
+/* =================== Lancement d'Al Marj Target et du Juste Kafpoint =================== */
+/* Une seule grande carte à toucher : les navigateurs ne laissent partir le son du générique qu'après un toucher. */
+.launch-stage { position: relative; display: block; width: min(100%, 860px); margin: 8px auto 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .12); border-radius: 24px; background: #0c0c11; color: #fff; text-align: left; cursor: pointer; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .9), 0 0 50px -20px var(--game, #ff6a3d); transition: transform .25s ease, box-shadow .25s ease; }
+.launch-stage img { display: block; width: 100%; aspect-ratio: 16 / 7; object-fit: cover; transition: transform .6s ease; }
+.launch-stage::after { position: absolute; inset: 0; content: ""; background: linear-gradient(0deg, rgba(8, 8, 12, .92), rgba(8, 8, 12, .1) 55%, transparent); pointer-events: none; }
+.launch-stage:hover, .launch-stage:focus-visible { transform: translateY(-3px); box-shadow: 0 34px 70px -30px rgba(0, 0, 0, .95), 0 0 70px -16px var(--game, #ff6a3d); }
+.launch-stage:hover img { transform: scale(1.03); }
+.launch-play { position: absolute; right: 22px; bottom: 18px; z-index: 3; display: grid; width: 84px; height: 84px; place-items: center; padding-left: 6px; border-radius: 50%; background: linear-gradient(135deg, var(--game, #ff6a3d), var(--game-2, #ffb347)); color: #111; font-size: 2rem; box-shadow: 0 0 0 8px rgba(255, 255, 255, .12), 0 16px 34px rgba(0, 0, 0, .6); }
+.launch-stage .launch-play { animation: launch-pulse 2.4s ease-in-out infinite !important; }
+.launch-copy { position: absolute; right: 120px; bottom: 18px; left: 22px; z-index: 2; display: grid; gap: 4px; }
+.launch-copy strong { font-size: clamp(1.15rem, 2.6vw, 1.6rem); font-weight: 950; }
+.launch-copy small { color: rgba(255, 255, 255, .72); font-size: .82rem; }
+.launch-stage[aria-disabled="true"] { cursor: default; filter: grayscale(.6); }
+.launch-note { min-height: 1.4em; margin: 12px auto 0; text-align: center; }
+#justeKafpointView { --game: #2f7dff; --game-2: #ffd32e; --game-emoji: "🏷️"; }
+@keyframes launch-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@media (max-width: 760px) {
+  .launch-stage img { aspect-ratio: 4 / 3; }
+  .launch-play { right: 14px; bottom: 14px; width: 60px; height: 60px; font-size: 1.4rem; }
+  .launch-copy { right: 90px; bottom: 14px; left: 16px; }
+}
