@@ -99,7 +99,12 @@
     theme ||= Object.assign(new Audio(), { preload: "auto", volume: .7 });
     theme.src = pick(THEMES);
     theme.loop = true;
-    theme.play().catch(() => {});
+    // Ouvert en un clic depuis le hub : sans geste sur cette page le navigateur bloque le son,
+    // la musique démarre alors au premier clic ou à la première touche.
+    theme.play().catch(() => {
+      const resume = () => { ["pointerdown", "keydown"].forEach((type) => document.removeEventListener(type, resume, true)); if (theme.paused) theme.play().catch(() => {}); };
+      ["pointerdown", "keydown"].forEach((type) => document.addEventListener(type, resume, true));
+    });
   }
   function stopTheme() { theme?.pause(); }
 
