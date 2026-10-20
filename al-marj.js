@@ -7,6 +7,8 @@
   const Core = window.AlMarjCore;
   if (!Core) return;
   const ASSET = "/assets/minigame/";
+  // Générique façon gunbarrel James Bond, avec Mr SkyJames.
+  const INTRO_VIDEO = `${ASSET}al-marj-intro.mp4?v=1`;
   const IMAGES = { face: `${ASSET}target-face.png`, moving: `${ASSET}target-face.png`, dunk: `${ASSET}bonus-dunk.png`, sniper: `${ASSET}bonus-sniper.png` };
   const BARREL = `<svg viewBox="0 0 64 80" aria-hidden="true"><defs><linearGradient id="amtBarrel" x1="0" x2="1"><stop offset="0" stop-color="#7a130d"/><stop offset=".45" stop-color="#e2321f"/><stop offset="1" stop-color="#6d0f0a"/></linearGradient></defs><rect x="6" y="4" width="52" height="72" rx="9" fill="url(#amtBarrel)"/><rect x="4" y="16" width="56" height="5" rx="2" fill="#3b0805"/><rect x="4" y="59" width="56" height="5" rx="2" fill="#3b0805"/><path d="M32 29l9 16H23z" fill="#ffd32e" stroke="#3b0805" stroke-width="2" stroke-linejoin="round"/><rect x="31" y="34" width="2" height="6" fill="#3b0805"/><rect x="31" y="41.5" width="2" height="2" fill="#3b0805"/></svg>`;
   const HEART = `<svg viewBox="0 0 64 58" aria-hidden="true"><defs><radialGradient id="amtHeart" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3c4"/><stop offset=".5" stop-color="#ff2f6d"/><stop offset="1" stop-color="#9c0b33"/></radialGradient></defs><path d="M32 55S4 38 4 19A14 14 0 0 1 32 11a14 14 0 0 1 28 8c0 19-28 36-28 36z" fill="url(#amtHeart)" stroke="#5a0620" stroke-width="2.5"/><path d="M13 18a8 8 0 0 1 9-7" stroke="#fff" stroke-opacity=".75" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>`;
@@ -357,6 +359,7 @@
       </div>
       <div class="amt-combo" data-amt-combo><b data-amt-multi>x1</b><span><i data-amt-combo-bar></i></span><small data-amt-combo-text>COMBO 0</small></div>
       <div class="amt-banner" data-amt-banner aria-live="polite"></div>
+      <section class="amt-intro" data-amt-intro aria-label="Générique"><video data-amt-intro-video src="${INTRO_VIDEO}" playsinline webkit-playsinline preload="auto"></video><small>Touche pour passer</small></section>
       <section class="amt-panel amt-menu">
         <div class="amt-logo"><small>IMMIGRÉ GAMES</small><h1>AL MARJ<span>TARGET</span></h1></div>
         <div class="amt-modes" role="tablist" aria-label="Mode de jeu">
@@ -390,6 +393,7 @@
         <div class="amt-actions"><button type="button" class="amt-play" data-amt-again>REJOUER</button><button type="button" class="amt-quit" data-amt-menu>Menu</button></div>
       </section>`;
     root.addEventListener("click", (event) => {
+      if (event.target.closest("[data-amt-intro]")) return endIntro();
       if (event.target.closest("[data-amt-close]")) return close();
       if (event.target.closest("[data-amt-play], [data-amt-again]")) return startGame();
       if (event.target.closest("[data-amt-menu]")) return showMenu();
@@ -398,6 +402,8 @@
       const modeButton = event.target.closest("[data-amt-mode]");
       if (modeButton) return setMode(modeButton.dataset.amtMode);
     });
+    root.querySelector("[data-amt-intro-video]").addEventListener("ended", endIntro);
+    root.querySelector("[data-amt-intro-video]").addEventListener("error", endIntro);
     root.querySelector("[data-amt-field]").addEventListener("pointerdown", onShoot);
     // De nuit, la lumière suit le doigt ou la souris.
     root.addEventListener("pointermove", aim);
@@ -1052,11 +1058,29 @@
     options = settings;
     if (!root?.isConnected) build();
     document.body.classList.add("amt-open");
-    showMenu();
+    showIntro();
     void loadProfile();
   }
 
+  function showIntro() {
+    stopLoop();
+    Music.stop();
+    setScreen("intro");
+    const video = $("[data-amt-intro-video]");
+    video.currentTime = 0;
+    video.muted = muted;
+    // Appelé depuis le clic d'ouverture : le son est permis. Sinon on rejoue en muet.
+    video.play().catch(() => { video.muted = true; video.play().catch(endIntro); });
+  }
+
+  function endIntro() {
+    if (root?.dataset.screen !== "intro") return;
+    $("[data-amt-intro-video]").pause();
+    showMenu();
+  }
+
   function close() {
+    root?.querySelector("[data-amt-intro-video]")?.pause();
     stopLoop();
     Music.stop(.1);
     game = null;
