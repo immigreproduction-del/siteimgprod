@@ -15,7 +15,7 @@
   // et même calage que l'intro normale (le tir tombe au même instant), donc le thème reste synchro.
   const INTRO_EGG = `${ASSET}al-marj-intro-egg.mp4?v=4`;
   const INTRO_EGG_WIDE = `${ASSET}al-marj-intro-egg-web.mp4?v=4`;
-  const EGG_CHANCE = 1 / 2;  // temporaire (tests), revenir à 1 / 10
+  const EGG_CHANCE = 1;  // temporaire (tests Android) : toujours l’egg, revenir à 1 / 10
   const introVideo = (draw = false) => {
     const wide = window.matchMedia?.("(min-width: 761px) and (min-aspect-ratio: 1/1)")?.matches;
     const egg = draw && (Math.random() < EGG_CHANCE || /[?&]egg\b/.test(location.search));
@@ -500,7 +500,7 @@
         <div class="amt-actions"><button type="button" class="amt-play" data-amt-again>REDÉPLOYER</button><button type="button" class="amt-quit" data-amt-menu>Menu</button></div>
       </section>`;
     root.addEventListener("click", (event) => {
-      if (event.target.closest("[data-amt-intro]")) return silentIntro ? soundIntro() : eggIntro && eggPlaying() ? undefined : endIntro();
+      if (event.target.closest("[data-amt-intro]")) return silentIntro ? soundIntro() : eggIntro ? undefined : endIntro();
       if (event.target.closest("[data-amt-close]")) return close();
       if (event.target.closest("[data-amt-play], [data-amt-again]")) return startGame();
       if (event.target.closest("[data-amt-menu]")) return showMenu();
@@ -1189,6 +1189,7 @@
     silentIntro = false;
     // L'easter egg ne se passe pas : on le regarde jusqu'au bout.
     eggIntro = src === INTRO_EGG || src === INTRO_EGG_WIDE;
+    watchIntro();
     $("[data-amt-intro] > small").textContent = skipHint();
     // Appelé depuis le clic d'ouverture : le son est permis. Sinon (ouverture directe par lien) on joue
     // en muet, et le premier geste remet le son et le thème calé sur la vidéo, sans la relancer.
@@ -1203,8 +1204,26 @@
   let silentIntro = false;
   let eggIntro = false;
   let introPick = null;
-  // Si l'egg ne se charge pas (réseau lent), on ne reste pas bloqué sur un écran noir : la touche repasse.
-  const eggPlaying = () => { const video = $("[data-amt-intro-video]"); return video.readyState >= 3 && !video.paused; };
+  // L'egg ne se passe jamais. Si l'image se fige (vu sur des WebView Android), on relance la lecture ;
+  // si elle reste figée trop longtemps, on rejoint le menu tout seul plutôt que de rester bloqué.
+  let introWatch = 0;
+  function watchIntro() {
+    clearInterval(introWatch);
+    const video = $("[data-amt-intro-video]");
+    let last = -1, stuckSince = performance.now();
+    introWatch = setInterval(() => {
+      if (root?.dataset.screen !== "intro") { clearInterval(introWatch); return; }
+      if (video.ended) return endIntro();
+      if (video.currentTime !== last) { last = video.currentTime; stuckSince = performance.now(); return; }
+      const stuck = performance.now() - stuckSince;
+      if (stuck > 1500) {
+        try { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + .05); } catch {}
+        last = video.currentTime;   // notre petit saut ne compte pas comme une reprise
+        video.play()?.catch(() => {});
+      }
+      if (stuck > 8000) endIntro();
+    }, 500);
+  }
   const skipHint = () => eggIntro ? "" : "Touche pour passer";
   function soundIntro() {
     const video = $("[data-amt-intro-video]");
@@ -1218,6 +1237,7 @@
     if (root?.dataset.screen !== "intro") return;
     silentIntro = false;
     eggIntro = false;
+    clearInterval(introWatch);
     // Fondu : la dernière image du générique s'efface dans la carte floutée du menu.
     root.classList.add("is-intro-out");
     clearTimeout(introOutTimer);
