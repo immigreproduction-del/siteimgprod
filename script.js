@@ -1212,7 +1212,7 @@ function setPage(pageName) {
 
   if (nextPage === "social") {
     const requestedSurface = new URLSearchParams(window.location.search).get("view");
-    setSocialSurface(requestedSurface === "hub" ? "hub" : "social", { updateUrl: false, scroll: false });
+    setSocialSurface(requestedSurface, { updateUrl: false, scroll: false });
     loadCommunityData();
     loadSocialFeed();
   }
@@ -1363,8 +1363,11 @@ function renderPrivateGameAccess() {
 }
 
 
+// Kalendar, Kafidées and Membres are rendered by site-kommu-suite.js (panels [data-social-suite-panel]).
+const SOCIAL_SURFACES = ["social", "hub", "calendar", "ideas", "members"];
+
 function setSocialSurface(surface, { updateUrl = true, scroll = true } = {}) {
-  const nextSurface = surface === "hub" ? "hub" : "social";
+  const nextSurface = SOCIAL_SURFACES.includes(surface) ? surface : "social";
   socialSurface = nextSurface;
   const isSocial = nextSurface === "social";
   document.body.dataset.socialSurface = nextSurface;
@@ -1376,12 +1379,14 @@ function setSocialSurface(surface, { updateUrl = true, scroll = true } = {}) {
   });
   if (socialTimelineSurface) socialTimelineSurface.hidden = !isSocial;
   if (socialRightSidebar) socialRightSidebar.hidden = !isSocial;
-  if (webKommuCenter) webKommuCenter.hidden = isSocial;
+  if (webKommuCenter) webKommuCenter.hidden = nextSurface !== "hub";
+  document.querySelectorAll("[data-social-suite-panel]").forEach((panel) => { panel.hidden = panel.dataset.socialSuitePanel !== nextSurface; });
+  window.dispatchEvent(new CustomEvent("immigre:social-surface", { detail: { surface: nextSurface } }));
 
   if (updateUrl && document.body.dataset.page === "social") {
     const url = new URL(window.location.href);
     if (isSocial) url.searchParams.delete("view");
-    else url.searchParams.set("view", "hub");
+    else url.searchParams.set("view", nextSurface);
     history.replaceState({ page: "social", view: nextSurface }, "", `${url.pathname}${url.search}${url.hash}`);
   }
 

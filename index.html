@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="app-runtime.css?v=4" />
     <link rel="stylesheet" href="site-v3.css?v=10" />
     <link rel="stylesheet" href="social-v3.css?v=3" />
+    <link rel="stylesheet" href="site-kommu-suite.css?v=1" />
     <link rel="stylesheet" href="admin-v3.css?v=1" />
   </head>
   <body>
@@ -347,6 +348,9 @@
                 <button type="button" data-page="home"><span class="social-nav-glyph" aria-hidden="true">⌂</span><strong>Accueil</strong></button>
                 <button type="button" class="is-current" data-social-surface="social"><span class="social-nav-glyph social-nav-feed" aria-hidden="true"></span><strong>Social</strong></button>
                 <button type="button" data-social-surface="hub"><span class="social-nav-glyph" aria-hidden="true">✦</span><strong>Hub</strong></button>
+                <button type="button" data-social-surface="calendar"><span class="social-nav-glyph" aria-hidden="true">17</span><strong>Kalendar</strong></button>
+                <button type="button" data-social-surface="ideas"><span class="social-nav-glyph" aria-hidden="true">✦</span><strong>Kafidées</strong></button>
+                <button type="button" data-social-surface="members"><span class="social-nav-glyph" aria-hidden="true">◎</span><strong>Membres</strong></button>
                 <button type="button" data-community-view-own-profile><span class="social-nav-glyph social-nav-profile" aria-hidden="true"></span><strong>Profil</strong></button>
               </nav>
               <button class="social-sidebar-post" type="button" id="socialSidebarCompose"><span aria-hidden="true">＋</span><strong>Publier</strong></button>
@@ -369,6 +373,9 @@
             <nav class="social-surface-tabs" aria-label="Espaces Social">
               <button class="is-active" type="button" data-social-surface="social" aria-pressed="true">Social</button>
               <button type="button" data-social-surface="hub" aria-pressed="false">Hub</button>
+              <button type="button" data-social-surface="calendar" aria-pressed="false">Kalendar</button>
+              <button type="button" data-social-surface="ideas" aria-pressed="false">Kafidées</button>
+              <button type="button" data-social-surface="members" aria-pressed="false">Membres</button>
             </nav>
             <div class="social-topbar-actions">
               <button class="social-notifications-button" type="button" id="socialNotificationsButton" aria-label="Ouvrir les notifications" aria-expanded="false">
@@ -425,6 +432,73 @@
                 <div id="webKommuPopular"><p class="social-sidebar-empty">Recherche des discussions...</p></div>
               </section>
             </div>
+          </section>
+
+          <section class="web-suite-panel web-calendar" data-social-suite-panel="calendar" hidden aria-labelledby="webCalendarTitle">
+            <header class="web-suite-head">
+              <div><small>DATES DE LA KOMMU</small><h2 id="webCalendarTitle">Kalendar</h2><p>Anniversaires, streams et sorties, au même endroit.</p></div>
+              <button class="web-suite-cta" type="button" id="webCalendarAdd">＋ Ajouter une date</button>
+            </header>
+            <div class="web-calendar-body">
+              <div class="web-calendar-board">
+                <div class="web-calendar-month">
+                  <button type="button" id="webCalendarPrevious" aria-label="Mois précédent">‹</button>
+                  <strong id="webCalendarMonth">Ce mois-ci</strong>
+                  <button type="button" id="webCalendarNext" aria-label="Mois suivant">›</button>
+                </div>
+                <div class="web-calendar-weekdays" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+                <div class="web-calendar-grid" id="webCalendarGrid"></div>
+                <div class="web-calendar-legend" aria-hidden="true"><span data-category="birthday">Anniversaire</span><span data-category="stream">Stream</span><span data-category="release">Sortie</span><span data-category="event">Événement</span></div>
+              </div>
+              <div class="web-calendar-day">
+                <h3 id="webCalendarSelectedTitle">Aujourd’hui</h3>
+                <div id="webCalendarEvents"><p class="social-sidebar-empty">Chargement du Kalendar...</p></div>
+                <form class="web-suite-form" id="webCalendarForm" hidden>
+                  <label>Titre<input name="title" maxlength="80" required placeholder="Ex. Anniversaire de Kamui" /></label>
+                  <div class="web-suite-form-row">
+                    <label>Date<input name="date" type="date" required /></label>
+                    <label>Heure<input name="time" type="time" /></label>
+                  </div>
+                  <label>Type<select name="category"><option value="event">Événement</option><option value="birthday">Anniversaire</option><option value="stream">Stream</option><option value="release">Sortie</option><option value="other">Autre</option></select></label>
+                  <label>Détails<textarea name="description" maxlength="400" rows="3" placeholder="Facultatif"></textarea></label>
+                  <label class="web-suite-check"><input name="repeatsYearly" type="checkbox" /> Revient chaque année</label>
+                  <p class="web-suite-form-status" aria-live="polite"></p>
+                  <div class="web-suite-form-actions"><button class="web-suite-cta" type="submit">Ajouter au Kalendar</button><button class="web-suite-ghost" type="button" id="webCalendarCancel">Annuler</button></div>
+                </form>
+              </div>
+            </div>
+          </section>
+
+          <section class="web-suite-panel web-ideas" data-social-suite-panel="ideas" hidden aria-labelledby="webIdeasTitle">
+            <header class="web-suite-head">
+              <div><small>PROPOSE ET VOTE</small><h2 id="webIdeasTitle">Kafidées</h2><p id="webIdeasCount">Les idées de la kommu pour Immigré App.</p></div>
+              <button class="web-suite-cta" type="button" id="webIdeaAdd">＋ Proposer une Kafidée</button>
+            </header>
+            <div class="web-ideas-controls">
+              <div class="web-suite-segment" role="tablist" aria-label="Statut des Kafidées">
+                <button class="is-active" type="button" role="tab" aria-selected="true" data-web-idea-status="new">À voter</button>
+                <button type="button" role="tab" aria-selected="false" data-web-idea-status="validated">Validées</button>
+              </div>
+              <div class="web-suite-segment" aria-label="Tri des Kafidées">
+                <button class="is-active" type="button" data-web-idea-sort="top">Top</button>
+                <button type="button" data-web-idea-sort="new">Récentes</button>
+              </div>
+            </div>
+            <form class="web-suite-form" id="webIdeaForm" hidden>
+              <label>Ton idée<input name="title" maxlength="100" required placeholder="Ex. Un mode soirée dans la radio" /></label>
+              <label>Détails<textarea name="description" maxlength="600" rows="3" placeholder="Explique en quelques mots"></textarea></label>
+              <p class="web-suite-form-status" aria-live="polite"></p>
+              <div class="web-suite-form-actions"><button class="web-suite-cta" type="submit">Publier</button><button class="web-suite-ghost" type="button" id="webIdeaCancel">Annuler</button></div>
+            </form>
+            <div class="web-ideas-list" id="webIdeasList"><p class="social-sidebar-empty">Chargement des Kafidées...</p></div>
+          </section>
+
+          <section class="web-suite-panel web-members" data-social-suite-panel="members" hidden aria-labelledby="webMembersTitle">
+            <header class="web-suite-head">
+              <div><small>LA KOMMU</small><h2 id="webMembersTitle">Membres</h2><p id="webMembersCount">Tous les komptes d’Immigré Social.</p></div>
+              <label class="web-members-search"><span class="sr-only">Rechercher un membre</span><input id="webMembersSearch" type="search" autocomplete="off" placeholder="Rechercher un membre..." /></label>
+            </header>
+            <div class="web-members-list" id="webMembersList"><p class="social-sidebar-empty">Chargement des membres...</p></div>
           </section>
 
           <div id="socialTimelineSurface">
@@ -1603,10 +1677,11 @@
     <script src="voice-capsules.js?v=5"></script>
     <script src="social-comfort.js?v=1"></script>
     <script src="audio-stream.js?v=3"></script>
-    <script src="script.js?v=68"></script>
+    <script src="script.js?v=69"></script>
     <script src="/admin-app-gate.js?v=2"></script>
     <script src="/sun-times.js?v=1"></script>
     <script src="site-app-features.js?v=12"></script>
+    <script src="site-kommu-suite.js?v=1"></script>
     <script src="passport-calibration-admin.js?v=3"></script>
     <script src="kafpoints-client.js?v=9"></script>
   </body>

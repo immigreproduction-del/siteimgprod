@@ -70,6 +70,46 @@ function previewAdminDashboard() {
   };
 }
 
+// Kalendar, Kafidées, Membres and Kafchampions of the web Social (site-kommu-suite.js, kafgames-web).
+function previewMembers() {
+  const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  return [
+    { ...previewUser, lastSeenAt: minutesAgo(0), status: "En train d'écouter la radio" },
+    { id: "preview-kamui", username: "kamui", displayName: "Kamui", avatarUrl: "", createdAt: iso(-120), lastSeenAt: minutesAgo(2), status: "" },
+    { id: "preview-misty", username: "mistyxo", displayName: "Mistyxo", avatarUrl: "", createdAt: iso(-200), lastSeenAt: minutesAgo(45), status: "" },
+    { id: "preview-luigi", username: "luigi", displayName: "Luigi", avatarUrl: "/assets/logos/immigre-production-logo-192.webp", createdAt: iso(-300), lastSeenAt: minutesAgo(60 * 26), status: "" },
+    { id: "preview-elzen", username: "elzen", displayName: "Elzen", avatarUrl: "", createdAt: iso(-80), lastSeenAt: "", status: "" },
+    { id: "preview-kafka", username: "kafka", displayName: "Kafka", avatarUrl: "", createdAt: iso(-60), lastSeenAt: minutesAgo(60 * 5), status: "" },
+  ].map((member) => ({ kafFrameImage: "", ...member }));
+}
+
+function previewCalendar(month) {
+  const now = new Date();
+  const safeMonth = /^\d{4}-\d{2}$/.test(month || "") ? month : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const day = (value) => `${safeMonth}-${String(value).padStart(2, "0")}`;
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const events = [
+    { id: "preview-event-1", title: "Anniversaire de Kamui", description: "Gâteau et Rocket League.", date: day(4), time: "", category: "birthday", repeatsYearly: true, author: "mistyxo", canDelete: false },
+    { id: "preview-event-2", title: "Stream du vendredi", description: "", date: day(12), time: "21:00", category: "stream", repeatsYearly: false, author: "luigi", canDelete: false },
+    { id: "preview-event-3", title: "Sortie de Summer Mix", description: "Le nouvel album sur toutes les plateformes.", date: day(18), time: "18:00", category: "release", repeatsYearly: false, author: "camille_demo", canDelete: true },
+    { id: "preview-event-4", title: "Soirée Kafblindtest", description: "", date: day(18), time: "22:00", category: "event", repeatsYearly: false, author: "kafka", canDelete: false },
+  ];
+  if (today.startsWith(safeMonth)) events.push({ id: "preview-event-today", title: "Radio de la kommu", description: "Deux stations, une seule ambiance.", date: today, time: "20:30", category: "other", repeatsYearly: false, author: "elzen", canDelete: false });
+  return { user: previewUser, events, reminders: { enabled: false, asked: true } };
+}
+
+function previewIdeas(status, sort) {
+  const comments = [{ id: "preview-comment-1", username: "kamui", displayName: "Kamui", avatarUrl: "", body: "Validé, surtout pour la nuit.", canDelete: false }];
+  const ideas = status === "validated"
+    ? [{ id: "preview-idea-v", title: "Un Kalendar partagé", description: "Pour ne plus rater les anniversaires.", author: "mistyxo", displayName: "Mistyxo", avatarUrl: "", status: "validated", votes: 9, upVotes: 10, downVotes: 1, viewerVote: 1, createdAt: iso(-40), comments: [], canDelete: false, canValidate: false }]
+    : [
+      { id: "preview-idea-1", title: "Un mode soirée dans la radio", description: "Des sons plus calmes après minuit.", author: "kafka", displayName: "Kafka", avatarUrl: "", status: "new", votes: 6, upVotes: 7, downVotes: 1, viewerVote: 0, createdAt: iso(-3), comments, canDelete: false, canValidate: false },
+      { id: "preview-idea-2", title: "Des badges pour le Kafblindtest", description: "", author: "camille_demo", displayName: "Camille", avatarUrl: previewUser.avatarUrl, status: "new", votes: 2, upVotes: 3, downVotes: 1, viewerVote: 1, createdAt: iso(-1), comments: [], canDelete: true, canValidate: false },
+    ];
+  if (sort === "new") ideas.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { user: previewUser, ideas, canManageIdeas: false };
+}
+
 export async function previewApi(url, method, body = null) {
   if (method === "POST" && url.pathname === "/api/products" && body?.dryRun === true) return { data: { ok: true, preview: true } };
   if (method === "POST" && url.pathname === "/api/admin-control") {
@@ -96,6 +136,13 @@ export async function previewApi(url, method, body = null) {
     if (view === "personal-recap") return { data: { personalRecap: previewRecap } };
     if (view === "recent-activity") return { data: { personalRecap: previewRecap, activity: [], onlineMembers: [], popularPosts: [], summary: {}, serverTime: iso(0) } };
     if (view === "playlists") return { data: { playlists: [], user: previewUser } };
+    if (view === "community-dashboard") return { data: { members: previewMembers() } };
+  }
+  if (url.pathname === "/api/community-suite") {
+    const view = url.searchParams.get("view") || "calendar";
+    if (view === "calendar") return { data: previewCalendar(url.searchParams.get("month")) };
+    if (view === "ideas") return { data: previewIdeas(url.searchParams.get("status"), url.searchParams.get("sort")) };
+    if (view === "blindtest-scores") return { data: { user: previewUser, scores: previewMembers().slice(0, 5).map((member, index) => ({ rank: index + 1, userId: member.id, username: member.username, displayName: member.displayName, avatarUrl: member.avatarUrl, kafFrameImage: "", bestScore: 10 - index * 2, bestTimeMs: 2400 + index * 900, gamesPlayed: 7 - index, updatedAt: iso(-index) })) } };
   }
   if (url.pathname === "/api/kafpoints" && !url.search) return { data: { balance: 220, lifetime: 420, today: 20, level: { level: 3, name: "Habitué de la kommu", progress: 30, next: 600 }, missions: previewRecap.missions, weeklyChallenges: [], weeklyBonus: { progress: 0, goal: 3, claimed: false }, weeklyComparison: { current: 20, previous: 0 }, shop: [], history: [], leaderboard: [], leaderboards: { all: [], daily: [], weekly: [] } } };
   return { status: 503, data: { error: "Ce service n’est pas simulé dans l’aperçu local." } };

@@ -258,11 +258,35 @@
         : data.reward?.capped
           ? "Score enregistré. Limite quotidienne de Kafpoints atteinte."
           : "Score enregistré dans le classement.";
+      void loadBlindBoard(true);
     } catch (error) {
       document.querySelector("#blindFeedback").textContent = "Résultat conservé. Il sera envoyé au retour de la connexion.";
     }
   }
   async function startBlind() { const tracks = await loadTracks(); if (tracks.length < 4) { showMessage("Les titres sont encore en préparation."); return; } const issued = await window.ImmigreGameResults.startBlind(); stopBlind(); blind.active = true; blind.round = 0; blind.score = 0; blind.runId = issued?.runId || ""; blind.userId = issued?.userId || ""; blind.pool = issued?.questions || shuffle(tracks).slice(0, 10); blindFx.results = []; blindFx.streak = 0; renderBlindStreak(); document.querySelector("#blindStart").hidden = true; renderBlindRounds(); const feedback = document.querySelector("#blindFeedback"); const countdown = document.querySelector("#blindCountdown"); let count = 3; setBlindState("is-counting"); const tick = () => { if (!blind.active) return; feedback.textContent = count > 0 ? `Début dans ${count}...` : "C'est parti !"; if (countdown) { countdown.hidden = false; const number = countdown.querySelector("strong"); number.textContent = count > 0 ? String(count) : "GO"; number.classList.remove("is-tick"); void number.offsetWidth; number.classList.add("is-tick"); } if (count <= 0) { setTimeout(() => { if (countdown) countdown.hidden = true; }, 450); return nextBlind(); } count -= 1; setTimeout(tick, 700); }; tick(); }
+  // Kafchampions: same board as the app (community-suite), kept 60 s in sessionStorage to spare D1 reads.
+  const boardCacheKey = "immigre-kafchampions";
+  const blindTime = (ms) => `${(Math.max(0, Number(ms) || 0) / 1000).toFixed(2)} s`;
+  async function loadBlindBoard(force = false) {
+    const list = document.querySelector("#blindBoard");
+    if (!list) return;
+    let data = null;
+    try { const cached = JSON.parse(sessionStorage.getItem(boardCacheKey) || "null"); if (!force && cached && Date.now() - cached.at < 60_000) data = cached.data; } catch {}
+    if (!data) {
+      try { data = await api("/api/community-suite?view=blindtest-scores", { cache: "no-store" }); try { sessionStorage.setItem(boardCacheKey, JSON.stringify({ at: Date.now(), data })); } catch {} }
+      catch (error) { list.innerHTML = `<p class="status">${escapeHtml(error.message)}</p>`; return; }
+    }
+    const scores = Array.isArray(data.scores) ? data.scores : [];
+    const me = data.user?.id || "";
+    list.innerHTML = scores.length ? scores.slice(0, 10).map((score) => {
+      const initial = escapeHtml(String(score.displayName || score.username || "K").slice(0, 1).toUpperCase());
+      const avatar = score.avatarUrl ? `<img src="${escapeHtml(score.avatarUrl)}" alt="" loading="lazy" decoding="async" />` : `<span>${initial}</span>`;
+      const frame = score.kafFrameImage ? `<img class="blind-board-frame" src="${escapeHtml(score.kafFrameImage)}" alt="" loading="lazy" decoding="async" />` : "";
+      const games = Number(score.gamesPlayed || 0);
+      return `<article class="${score.userId === me ? "is-me" : ""}" data-rank="${Number(score.rank) || ""}"><b>${Number(score.rank) || ""}</b><span class="blind-board-avatar">${avatar}${frame}</span><div><strong>${escapeHtml(score.displayName || score.username)}</strong><small>${games} partie${games > 1 ? "s" : ""}${score.bestTimeMs ? ` · ${blindTime(score.bestTimeMs)}` : ""}</small></div><em>${Number(score.bestScore || 0)}<small>/10</small></em></article>`;
+    }).join("") : `<div class="blind-board-empty"><span>?</span><strong>Aucun Kafchampion</strong><small>Le premier score t'attend.</small></div>`;
+  }
+
   function bindBlind() { document.querySelector("#blindStart").addEventListener("click", startBlind); document.querySelector("#blindAnswers").addEventListener("click", (event) => { const answer = event.target.closest("[data-answer]"); if (answer) answerBlind(answer.dataset.answer); }); document.querySelector("#blindSound").addEventListener("click", (event) => { blind.sound = !blind.sound; event.currentTarget.setAttribute("aria-pressed", String(blind.sound)); event.currentTarget.textContent = blind.sound ? "♪" : "×"; const audio = document.querySelector("#blindAudio"); audio.muted = !blind.sound; }); }
 
 
@@ -273,7 +297,7 @@
     if (!canPlay) { app.hidden = true; lock.hidden = false; return; }
     showView();
     if (requestedGame === "daily-kafmusic") { bindDaily(); await setupDaily(); }
-    if (requestedGame === "blindtest") bindBlind();
+    if (requestedGame === "blindtest") { bindBlind(); void loadBlindBoard(); }
     // Al Marj and Le Juste Kafpoint open on a tap: browsers only allow the intro sound and the theme after a touch.
     if (requestedGame === "juste-kafpoint") {
       window.addEventListener("immigre:toast", (event) => {
