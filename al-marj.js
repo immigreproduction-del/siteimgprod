@@ -596,6 +596,8 @@
     root.classList.remove("is-critical", "is-warping", "is-warp-cover", "is-warp-reveal");
     applyWorld(worldFor(0));
     setScreen("menu");
+    // Retour au menu après une partie (ou depuis la pause) : le thème James Bond repart, sans le silence du début.
+    if (!themeOn) startTheme(THEME_AT);
     renderMe();
     renderBoard();
   }

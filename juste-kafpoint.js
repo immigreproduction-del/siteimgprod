@@ -207,6 +207,8 @@
     run = null;
     setScreen("menu");
     renderMenu();
+    // Retour au menu après une partie : la musique du plateau repart.
+    if (!theme || theme.paused) playTheme();
   }
 
   // ---------- Partie ----------

@@ -150,6 +150,8 @@
     setScreen("menu");
     host("idle");
     renderMenu();
+    // Retour au menu après une partie : la musique du plateau repart.
+    if (!theme || theme.paused) playTheme();
   }
 
   // Le générique de l'app est vertical : sur le web il passe dans un écran géant au milieu du plateau.
