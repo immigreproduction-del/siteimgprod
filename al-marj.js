@@ -11,7 +11,16 @@
   const INTRO_VIDEO = `${ASSET}al-marj-intro.mp4?v=3`;
   // Écran large (site, tablette en paysage) : la même intro recomposée en 16:9, avec le même calage.
   const INTRO_VIDEO_WIDE = `${ASSET}al-marj-intro-web.mp4?v=1`;
-  const introVideo = () => window.matchMedia?.("(min-width: 761px) and (min-aspect-ratio: 1/1)")?.matches ? INTRO_VIDEO_WIDE : INTRO_VIDEO;
+  // Easter egg, de temps en temps : le gunbarrel d'un streamer qui "tire" au doigt. Même durée, même son
+  // et même calage que l'intro normale (le tir tombe au même instant), donc le thème reste synchro.
+  const INTRO_EGG = `${ASSET}al-marj-intro-egg.mp4?v=3`;
+  const INTRO_EGG_WIDE = `${ASSET}al-marj-intro-egg-web.mp4?v=3`;
+  const EGG_CHANCE = 1 / 6;
+  const introVideo = (draw = false) => {
+    const wide = window.matchMedia?.("(min-width: 761px) and (min-aspect-ratio: 1/1)")?.matches;
+    const egg = draw && (Math.random() < EGG_CHANCE || /[?&]egg\b/.test(location.search));
+    return egg ? (wide ? INTRO_EGG_WIDE : INTRO_EGG) : (wide ? INTRO_VIDEO_WIDE : INTRO_VIDEO);
+  };
   // Thème de James Bond pour le menu. Le fichier commence par 12 s de silence : lancé en même temps
   // que le générique (au toucher, ce qu'exige iOS), il prend le relais pile quand la musique du générique
   // s'éteint, et ses deux coups de cuivres tombent sur « AL MARJ » puis « TARGET ».
@@ -1171,6 +1180,8 @@
     stopTheme(true);
     setScreen("intro");
     const video = $("[data-amt-intro-video]");
+    const src = introVideo(true);
+    if (video.getAttribute("src") !== src) video.setAttribute("src", src);
     video.currentTime = 0;
     video.muted = muted;
     silentIntro = false;

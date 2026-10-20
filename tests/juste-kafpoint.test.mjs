@@ -19,7 +19,7 @@ const prices = new Set(CATALOG.map((product) => String(product.price)));
 const leaked = (round) => JSON.stringify(round.products).match(/"price"/);
 assert.ok(!leaked(Game.publicRound(state, 0)));
 assert.ok(state.r2.options.includes(price(state.r2.id)) && new Set(state.r2.options).size === 4);
-assert.ok(Game.usedIds(state).length === 16 && new Set(Game.usedIds(state)).size === 16, "16 different products a game");
+assert.ok(Game.usedIds(state).length === 17 && new Set(Game.usedIds(state)).size === 17, "17 different products a game");
 // "Le bon prix" decoys never give the answer away through their cents.
 const whole = (value) => Math.round(value * 100) % 100 === 0;
 for (let seed = 1; seed <= 400; seed++) {
@@ -32,26 +32,37 @@ const ratios = [];
 for (let seed = 1; seed <= 400; seed++) {
   for (const [a, b] of Game.newGame(seed, [], 0).r3.duels) {
     const ratio = Math.max(price(a), price(b)) / Math.min(price(a), price(b));
-    assert.ok(ratio >= 1.12 && ratio <= 4, `${a} vs ${b}: x${ratio.toFixed(2)}`);
+    assert.ok(ratio >= 1.06 && ratio <= 4, `${a} vs ${b}: x${ratio.toFixed(2)}`);
     ratios.push(ratio);
   }
 }
-assert.ok(ratios.filter((ratio) => ratio <= 1.8).length / ratios.length > .9, "Most duels within x1.8");
+assert.ok(ratios.filter((ratio) => ratio <= 1.4).length / ratios.length > .75, "Most duels within x1.4");
+// The duel question changes: sometimes the most expensive, sometimes the cheapest.
+for (let seed = 1; seed <= 50; seed++) {
+  const asks = Game.newGame(seed, [], 0).r3.asks;
+  assert.ok(asks.includes("plus") && asks.includes("moins"), `seed ${seed}: ${asks}`);
+}
+const duel = Game.newGame(3, [], 0);
+Object.assign(duel, { step: 2 });
+duel.r3.asks = ["moins", "plus", "plus", "plus", "plus"];
+const [d1, d2] = duel.r3.duels[0];
+assert.equal(Game.publicRound(duel).ask, "moins");
+assert.equal(Game.answer(structuredClone(duel), { value: price(d1) <= price(d2) ? 0 : 1 }).correct, true, "Cheapest when asked");
+assert.equal(Game.answer(structuredClone(duel), { value: price(d1) <= price(d2) ? 1 : 0 }).correct, false, "Not the dearest when asked the cheapest");
 
 // Round rules.
 const r1 = Game.newGame(1, [], 0);
 const target = Math.round(price(r1.r1.id));
-const at = (ms) => Game.LEAD_MS + ms;
-assert.equal(Game.answer(r1, { value: target - 1 }, at(1000)).hint, "plus");
-assert.equal(Game.answer(r1, { value: target + 1 }, at(2000)).hint, "moins");
-const found = Game.answer(r1, { value: target }, at(3000));
+assert.equal(Game.answer(r1, { value: target - 1 }).hint, "plus");
+assert.equal(Game.answer(r1, { value: target + 1 }).hint, "moins");
+const found = Game.answer(r1, { value: target });
 assert.equal(found.hint, "juste");
-assert.equal(found.points, 650 + 135, "3rd try, 27 s left");
-assert.equal(Game.answer(r1, { value: 0 }, at(60_000)).timeout, true, "Too late for the good price");
+assert.equal(found.points, 550, "3rd try, no timer");
+assert.ok(!("seconds" in Game.publicRound(Game.newGame(4, [], 0))), "No timer any more");
 const vitrine = Game.newGame(2, [], 0);
-Object.assign(vitrine, { step: 4, roundAt: 0 });
-assert.equal(Game.answer(structuredClone(vitrine), { value: Math.round(price(vitrine.r5.id)) + 1 }, 1000).points, 0, "Over the price: 0");
-assert.equal(Game.answer(structuredClone(vitrine), { value: Math.round(price(vitrine.r5.id)) }, 1000).points, 2500, "Exact: bonus");
+Object.assign(vitrine, { step: 4 });
+assert.equal(Game.answer(structuredClone(vitrine), { value: Math.round(price(vitrine.r5.id)) + 1 }).points, 0, "Over the price: 0");
+assert.equal(Game.answer(structuredClone(vitrine), { value: Math.round(price(vitrine.r5.id)) }).points, 2500, "Exact: bonus");
 
 // Server: only Luigi can play for now.
 const sqlite = new DatabaseSync(":memory:");
@@ -98,7 +109,7 @@ while (round) {
   let value;
   if (round.kind === "plusmoins") value = Math.round(price(current.r1.id));
   if (round.kind === "bonprix") value = current.r2.options.indexOf(price(current.r2.id));
-  if (round.kind === "duel") { const [a, b] = current.r3.duels[current.r3.index]; value = price(a) >= price(b) ? 0 : 1; }
+  if (round.kind === "duel") { const [a, b] = current.r3.duels[current.r3.index]; value = (round.ask === "moins" ? price(a) <= price(b) : price(a) >= price(b)) ? 0 : 1; }
   if (round.kind === "caddie") value = Math.round(current.r4.ids.reduce((sum, id) => sum + price(id), 0));
   if (round.kind === "vitrine") value = Math.round(price(current.r5.id));
   last = await post("token-l", { action: "answer", runId, value });

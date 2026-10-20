@@ -63,7 +63,7 @@ export async function onRequestGet({ request, env }) {
   await ensureSchema(db);
   await ensureKafpointsSchema(db);
   const [board, me] = await Promise.all([leaderboard(db), playerState(db, user.id)]);
-  return json({ allowed: true, me, leaderboard: board, tiers: TIERS, rounds: ROUNDS.map(({ kind, title, seconds }) => ({ kind, title, seconds })), pricesDate: CATALOG_DATE });
+  return json({ allowed: true, me, leaderboard: board, tiers: TIERS, rounds: ROUNDS.map(({ kind, title, note }) => ({ kind, title, note })), pricesDate: CATALOG_DATE });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -102,7 +102,7 @@ export async function onRequestPost({ request, env }) {
     if (!run) return json({ error: "Partie introuvable." }, 404);
     if (run.status !== "active") return json({ error: "Cette partie est terminée." }, 409);
     const state = JSON.parse(run.state);
-    const feedback = answer(state, { value: body.value, timeout: Boolean(body.timeout) }, now);
+    const feedback = answer(state, { value: body.value });
     if (feedback.error) return json({ error: feedback.error }, 400);
     const result = summary(state);
     const saved = await db.prepare(`UPDATE community_justekaf_runs SET state = ?, turn = turn + 1, score = ?, status = ?, settled_at = ?

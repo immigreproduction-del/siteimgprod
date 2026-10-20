@@ -97,9 +97,6 @@ body.jkp-open { overflow: hidden !important; overscroll-behavior: none; }
 
 /* ---------- Manche ---------- */
 .jkp[data-screen="game"] .jkp-game { display: flex; flex-direction: column; align-items: center; gap: 9px; }
-.jkp-timer { flex: none; height: 12px; border: 2px solid var(--white); border-radius: 999px; background: var(--navy); box-shadow: 0 0 0 2px var(--navy); overflow: hidden; }
-.jkp-timer i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--orange)); transform-origin: left; transition: transform .1s linear; }
-.jkp.is-hurry .jkp-timer i { background: var(--pink); animation: jkp-blink .4s steps(2) infinite; }
 @keyframes jkp-blink { to { opacity: .4; } }
 
 /* Mr SkyJames et sa bulle */
@@ -140,6 +137,8 @@ body.jkp-open { overflow: hidden !important; overscroll-behavior: none; }
 .jkp-cart { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: 100%; padding-inline: 3px; }
 .jkp-ask { margin: 0; font-size: 20px; text-align: center; text-shadow: 2px 2px 0 var(--navy); }
 .jkp-ask b { color: var(--gold); }
+.jkp-ask u { color: var(--gold); text-decoration: none; text-transform: uppercase; }
+.jkp-ask.is-cheap u { color: var(--pink); }
 .jkp-ask i { margin-left: 4px; padding: 2px 10px; border-radius: 999px; background: var(--pink); font-size: 14px; font-style: normal; text-shadow: none; }
 
 /* Duel */

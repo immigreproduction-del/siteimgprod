@@ -2,17 +2,15 @@
 // Le téléphone ne reçoit que les produits (nom, image), et le prix une fois la manche jouée.
 import { CATALOG } from "./_juste-kafpoint-catalog.js";
 
-export const GRACE_MS = 3000;
-// Le chrono d'une manche démarre après l'écran de transition (révélation du prix, titre de la manche).
-export const LEAD_MS = 3500;
+// Pas de chrono : on prend son temps, mais les manches sont plus serrées.
 export const ROUNDS = [
-  { kind: "plusmoins", title: "Plus ou moins", seconds: 30, tries: 6 },
-  { kind: "bonprix", title: "Le bon prix", seconds: 15 },
-  { kind: "duel", title: "Le duel", seconds: 20, duels: 5 },
-  { kind: "caddie", title: "Le caddie", seconds: 30 },
-  { kind: "vitrine", title: "La vitrine", seconds: 30 },
+  { kind: "plusmoins", title: "Plus ou moins", note: "5 essais", tries: 5 },
+  { kind: "bonprix", title: "Le bon prix", note: "1 sur 4" },
+  { kind: "duel", title: "Le duel", note: "+ ou − cher", duels: 5 },
+  { kind: "caddie", title: "Le caddie", note: "4 articles", items: 4 },
+  { kind: "vitrine", title: "La vitrine", note: "sans dépasser" },
 ];
-const TRY_POINTS = [1000, 800, 650, 500, 400, 300];
+const TRY_POINTS = [1000, 750, 550, 400, 250];
 export const TIERS = [
   { score: 1500, kp: 5, label: "Client" },
   { score: 2500, kp: 10, label: "Bon acheteur" },
@@ -41,8 +39,8 @@ function random(seed) {
 const byId = new Map(CATALOG.map((product) => [product.id, product]));
 const priceOf = (id) => byId.get(id).price;
 const ABSURD = 1_000_000;
-const DUEL_MIN_RATIO = 1.12;
-const DUEL_MAX_RATIOS = [1.8, 2.6, 4];
+const DUEL_MIN_RATIO = 1.06;
+const DUEL_MAX_RATIOS = [1.4, 1.8, 2.6, 4];
 
 // Un faux prix qui ressemble à un vrai : mêmes centimes, même ordre de grandeur.
 export function lookAlike(real, value) {
@@ -79,7 +77,8 @@ export function newGame(seed, recent = [], now = Date.now()) {
   const r1 = take((product) => product.price >= 8 && product.price <= 2000);
   const r5 = take((product) => product.price >= 300 && product.price < ABSURD);
   const r2 = take(() => true);
-  const factors = [.5, .65, .8, 1.25, 1.5, 1.8, 2.4];
+  // Leurres proches du vrai prix : il faut vraiment le connaître.
+  const factors = [.7, .8, .88, 1.14, 1.25, 1.4];
   const options = [r2.price];
   while (options.length < 4) {
     const factor = factors.length ? factors.splice(Math.floor(next() * factors.length), 1)[0] : 2 + options.length;
@@ -90,7 +89,7 @@ export function newGame(seed, recent = [], now = Date.now()) {
     const other = Math.floor(next() * (index + 1));
     [options[index], options[other]] = [options[other], options[index]];
   }
-  const r4 = [take((product) => product.price < 150), take((product) => product.price < 150), take((product) => product.price < 150)];
+  const r4 = Array.from({ length: ROUNDS[3].items }, () => take((product) => product.price < 150));
   // Duels serrés : deux produits de prix proches (pas une Ferrari contre un Sopalin).
   // On élargit l'écart seulement s'il ne reste rien d'assez proche.
   const close = (first, max) => (product) => {
@@ -104,15 +103,20 @@ export function newGame(seed, recent = [], now = Date.now()) {
     const second = take(close(first, max));
     duels.push([first.id, second.id]);
   }
+  // Tantôt « le plus cher », tantôt « le moins cher » : il faut lire la question à chaque duel.
+  const asks = ["plus", "moins", "plus", "moins", next() < .5 ? "plus" : "moins"];
+  for (let index = asks.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(next() * (index + 1));
+    [asks[index], asks[other]] = [asks[other], asks[index]];
+  }
   return {
     step: 0,
     startedAt: now,
-    roundAt: now + LEAD_MS,
     scores: [0, 0, 0, 0, 0],
     done: false,
     r1: { id: r1.id, tries: [] },
     r2: { id: r2.id, options },
-    r3: { duels, index: 0, streak: 0, picks: [] },
+    r3: { duels, asks, index: 0, streak: 0, picks: [] },
     r4: { ids: r4.map((product) => product.id) },
     r5: { id: r5.id },
   };
@@ -128,21 +132,22 @@ const show = (id) => {
 };
 
 // Ce que le téléphone voit de la manche en cours : jamais un prix pas encore joué.
-export function publicRound(state, now = Date.now()) {
+const askOf = (state) => state.r3.asks?.[state.r3.index] || "plus";
+
+export function publicRound(state) {
   if (state.done) return null;
   const round = ROUNDS[state.step];
-  const base = { index: state.step, kind: round.kind, title: round.title, seconds: round.seconds, leftMs: Math.min(round.seconds * 1000, Math.max(0, round.seconds * 1000 - (now - state.roundAt))) };
+  const base = { index: state.step, kind: round.kind, title: round.title };
   if (round.kind === "plusmoins") return { ...base, products: [show(state.r1.id)], triesLeft: round.tries - state.r1.tries.length, tries: state.r1.tries };
   if (round.kind === "bonprix") return { ...base, products: [show(state.r2.id)], options: state.r2.options };
-  if (round.kind === "duel") return { ...base, products: state.r3.duels[state.r3.index].map(show), duel: state.r3.index, duels: state.r3.duels.length, streak: state.r3.streak };
+  if (round.kind === "duel") return { ...base, products: state.r3.duels[state.r3.index].map(show), ask: askOf(state), duel: state.r3.index, duels: state.r3.duels.length, streak: state.r3.streak };
   if (round.kind === "caddie") return { ...base, products: state.r4.ids.map(show) };
   return { ...base, products: [show(state.r5.id)] };
 }
 
-function closeRound(state, points, now) {
+function closeRound(state, points) {
   state.scores[state.step] = Math.max(0, Math.round(points));
   state.step += 1;
-  state.roundAt = now + LEAD_MS;
   if (state.step >= ROUNDS.length) state.done = true;
 }
 
@@ -153,95 +158,77 @@ const whole = (value) => {
 };
 
 // Une réponse du joueur. Renvoie ce qu'il faut afficher (indice, prix révélé, points).
-export function answer(state, input = {}, now = Date.now()) {
+export function answer(state, input = {}) {
   if (state.done) return { error: "Partie terminée." };
   const round = ROUNDS[state.step];
-  const elapsed = now - state.roundAt;
-  const late = Boolean(input.timeout) || elapsed > round.seconds * 1000 + GRACE_MS;
-  const speed = (max, perSecond) => Math.min(max, Math.max(0, (round.seconds * 1000 - elapsed) / 1000) * perSecond);
   const kind = round.kind;
 
   if (kind === "plusmoins") {
     const target = Math.round(priceOf(state.r1.id));
-    const guess = late ? null : whole(input.value);
-    if (!late && guess === null) return { error: "Donne un prix." };
-    if (late) {
-      closeRound(state, 0, now);
-      return { kind, end: true, timeout: true, price: priceOf(state.r1.id), points: 0 };
-    }
+    const guess = whole(input.value);
+    if (guess === null) return { error: "Donne un prix." };
     state.r1.tries.push(guess);
     if (guess === target) {
-      const points = TRY_POINTS[state.r1.tries.length - 1] + speed(150, 5);
-      closeRound(state, points, now);
+      const points = TRY_POINTS[state.r1.tries.length - 1] ?? 0;
+      closeRound(state, points);
       return { kind, end: true, hint: "juste", guess, price: priceOf(state.r1.id), points: state.scores[0] };
     }
     const hint = guess < target ? "plus" : "moins";
     if (state.r1.tries.length >= round.tries) {
-      closeRound(state, 0, now);
+      closeRound(state, 0);
       return { kind, end: true, hint, guess, price: priceOf(state.r1.id), points: 0 };
     }
     return { kind, end: false, hint, guess, triesLeft: round.tries - state.r1.tries.length };
   }
 
   if (kind === "bonprix") {
-    const choice = late ? -1 : Math.trunc(Number(input.value));
+    const choice = Math.trunc(Number(input.value));
     const price = priceOf(state.r2.id);
     const right = state.r2.options[choice] === price;
-    closeRound(state, right ? 400 + speed(150, 10) : 0, now);
-    return { kind, end: true, timeout: late, choice, correct: right, price, answer: state.r2.options.indexOf(price), points: state.scores[1] };
+    closeRound(state, right ? 500 : 0);
+    return { kind, end: true, choice, correct: right, price, answer: state.r2.options.indexOf(price), points: state.scores[1] };
   }
 
   if (kind === "duel") {
     const pair = state.r3.duels[state.r3.index];
     const prices = pair.map(priceOf);
-    if (late) {
-      const points = state.r3.picks.reduce((sum, pick) => sum + pick.points, 0);
-      closeRound(state, points, now);
-      return { kind, end: true, timeout: true, prices, points };
-    }
+    const ask = askOf(state);
     const choice = Math.trunc(Number(input.value)) === 1 ? 1 : 0;
-    const right = prices[choice] >= prices[1 - choice];
+    const right = ask === "moins" ? prices[choice] <= prices[1 - choice] : prices[choice] >= prices[1 - choice];
     state.r3.streak = right ? state.r3.streak + 1 : 0;
     const points = right ? 50 + 50 * state.r3.streak : 0;
     state.r3.picks.push({ choice, right, points });
     state.r3.index += 1;
     const end = state.r3.index >= state.r3.duels.length;
     const sum = state.r3.picks.reduce((all, pick) => all + pick.points, 0);
-    if (end) closeRound(state, sum, now);
-    return { kind, end, choice, correct: right, prices, points, streak: state.r3.streak, roundPoints: sum };
+    if (end) closeRound(state, sum);
+    return { kind, end, ask, choice, correct: right, prices, points, streak: state.r3.streak, roundPoints: sum };
   }
 
   if (kind === "caddie") {
     const prices = state.r4.ids.map(priceOf);
     const sum = Math.round(prices.reduce((all, value) => all + value, 0) * 100) / 100;
-    const guess = late ? null : whole(input.value);
-    if (!late && guess === null) return { error: "Donne un total." };
-    let points = 0;
-    let exact = false;
-    if (guess !== null) {
-      exact = Math.abs(guess - sum) <= 1;
-      points = exact ? 1250 : 1000 * Math.max(0, 1 - 2 * (Math.abs(guess - sum) / sum));
-    }
-    closeRound(state, points, now);
-    return { kind, end: true, timeout: late, guess, prices, total: sum, exact, points: state.scores[3] };
+    const guess = whole(input.value);
+    if (guess === null) return { error: "Donne un total." };
+    const exact = Math.abs(guess - sum) <= 1;
+    const points = exact ? 1250 : 1000 * Math.max(0, 1 - 3 * (Math.abs(guess - sum) / sum));
+    closeRound(state, points);
+    return { kind, end: true, guess, prices, total: sum, exact, points: state.scores[3] };
   }
 
   const price = priceOf(state.r5.id);
-  const guess = late ? null : whole(input.value);
-  if (!late && guess === null) return { error: "Donne un prix." };
+  const guess = whole(input.value);
+  if (guess === null) return { error: "Donne un prix." };
   let points = 0;
-  let over = false;
   let exact = false;
-  if (guess !== null) {
-    over = guess > Math.round(price);
-    if (!over) {
-      const gap = price - guess;
-      exact = gap <= Math.max(1, price * .01);
-      points = 1500 * Math.max(0, 1 - 2.5 * (gap / price)) + (exact ? 1000 : 0);
-    }
+  const over = guess > Math.round(price);
+  if (!over) {
+    const gap = price - guess;
+    exact = gap <= Math.max(1, price * .01);
+    points = 1500 * Math.max(0, 1 - 3 * (gap / price)) + (exact ? 1000 : 0);
   }
-  closeRound(state, points, now);
-  return { kind, end: true, timeout: late, guess, price, over, exact, points: state.scores[4] };
+  closeRound(state, points);
+  return { kind, end: true, guess, price, over, exact, points: state.scores[4] };
 }
 
 export function summary(state) {

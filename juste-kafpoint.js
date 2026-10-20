@@ -11,9 +11,9 @@
   // Comme Qui veut gagner des Kafpoints : un thème au hasard sous la vidéo muette, qui continue sur le menu.
   const THEMES = [1, 2, 3].map((index) => `/assets/juste-kafpoint/media/theme-${index}.mp3`);
   const KINDS = {
-    plusmoins: { help: "Trouve le prix à l'euro près. 6 essais.", input: "keypad", line: "Plus ou moins. Six essais, pas un de plus." },
+    plusmoins: { help: "Trouve le prix à l'euro près. 5 essais.", input: "keypad", line: "Plus ou moins. Cinq essais, pas un de plus." },
     bonprix: { help: "Un seul de ces prix est le bon.", input: "options", line: "Un seul prix est honnête. Les autres, c'est le marché noir." },
-    duel: { help: "Touche le produit le plus cher.", input: "duel", line: "Lequel coûte le plus ? Réfléchis pas trop." },
+    duel: { help: "Le plus cher… ou le moins cher. Lis bien la question à chaque duel.", input: "duel", line: "Plus cher, moins cher… lis bien avant de toucher." },
     caddie: { help: "Le total du caddie, à l'euro près.", input: "keypad", line: "Fais le total. Comme à la caisse, sans calculette." },
     vitrine: { help: "Le plus proche possible, sans dépasser.", input: "keypad", line: "Le plus proche… mais tu dépasses pas. Sinon c'est zéro." },
   };
@@ -151,7 +151,6 @@
         <div class="jkp-screen"><i class="jkp-bulbs" aria-hidden="true"></i><small data-jkp-intro-kicker></small><strong data-jkp-intro-title></strong><p data-jkp-intro-help></p><i class="jkp-bulbs" aria-hidden="true"></i></div>
       </section>
       <section class="jkp-panel jkp-game">
-        <div class="jkp-timer"><i data-jkp-timer></i></div>
         <div class="jkp-host" data-jkp-host><img data-jkp-host-img alt="" /><p data-jkp-host-line></p></div>
         <div class="jkp-stage" data-jkp-stage></div>
         <div class="jkp-answer" data-jkp-answer></div>
@@ -182,7 +181,7 @@
 
   function renderMenu() {
     const rounds = profile?.rounds || [];
-    $("[data-jkp-rounds]").innerHTML = rounds.map((round, index) => `<li><b>${index + 1}</b><span>${escape(round.title)}</span><small>${round.seconds} s</small></li>`).join("");
+    $("[data-jkp-rounds]").innerHTML = rounds.map((round, index) => `<li><b>${index + 1}</b><span>${escape(round.title)}</span><small>${escape(round.note || "")}</small></li>`).join("");
     const trial = profile?.me?.rewards === false;
     $("[data-jkp-tiers]").innerHTML = (profile?.tiers || []).map((tier) => `<li><b>${format(tier.score)}</b><small>${trial ? escape(tier.label) : `+${tier.kp} KP`}</small></li>`).join("");
     const me = profile?.me;
@@ -205,7 +204,6 @@
   }
 
   function showMenu() {
-    stopTimer();
     run = null;
     setScreen("menu");
     renderMenu();
@@ -243,12 +241,10 @@
       beep("scan");
       await wait(INTRO_MS);
       if (!run) return;
-      run.deadline = performance.now() + round.seconds * 1000;
       host("intro", KINDS[round.kind].line);
     }
     renderRound(round);
     setScreen("game");
-    startTimer();
   }
 
   function productCard(product, extra = "") {
@@ -263,7 +259,8 @@
     const answer = $("[data-jkp-answer]");
     root.dataset.kind = round.kind;
     if (round.kind === "duel") {
-      stage.innerHTML = `<p class="jkp-ask">Le plus cher ? <b>${round.duel + 1} / ${round.duels}</b>${round.streak > 1 ? ` <i>SÉRIE x${round.streak}</i>` : ""}</p>
+      const cheap = round.ask === "moins";
+      stage.innerHTML = `<p class="jkp-ask ${cheap ? "is-cheap" : ""}">Le <u>${cheap ? "moins" : "plus"}</u> cher ? <b>${round.duel + 1} / ${round.duels}</b>${round.streak > 1 ? ` <i>SÉRIE x${round.streak}</i>` : ""}</p>
         <div class="jkp-duel">${round.products.map((product, index) => `<button type="button" class="jkp-pick" data-jkp-pick="${index}">${productCard(product)}</button>`).join('<span class="jkp-vs">OU</span>')}</div>`;
       answer.innerHTML = "";
       return;
@@ -331,13 +328,12 @@
     else if (event.key === "Enter") $('[data-jkp-key="OK"]')?.click();
   });
 
-  async function send(value, timeout = false) {
+  async function send(value) {
     if (!run || run.busy) return;
     run.busy = true;
-    if (timeout) stopTimer();
     let data;
     try {
-      data = await api({ action: "answer", runId: run.id, value, timeout });
+      data = await api({ action: "answer", runId: run.id, value });
     } catch (error) {
       run.busy = false;
       toast(error.message);
@@ -345,7 +341,6 @@
     }
     const { feedback } = data;
     paintScore(data.score);
-    if (feedback.end) stopTimer();
     await reveal(feedback);
     if (!run) return;
     run.busy = false;
@@ -388,7 +383,8 @@
         const price = node.querySelector("[data-jkp-price]");
         price.innerHTML = tag(feedback.prices[index]);
         price.classList.add("is-shown");
-        node.classList.add(feedback.prices[index] >= feedback.prices[1 - index] ? "is-right" : "is-wrong");
+        const higher = feedback.prices[index] >= feedback.prices[1 - index], lower = feedback.prices[index] <= feedback.prices[1 - index];
+        node.classList.add((feedback.ask === "moins" ? lower : higher) ? "is-right" : "is-wrong");
       });
       if (feedback.timeout) return judge(false, 0, "TEMPS ÉCOULÉ", false, true);
       if (feedback.correct) { beep("good"); haptic("success"); float(`+${feedback.points}`); host("good"); } else { beep("bad"); haptic("heavy"); host("bad"); }
@@ -461,35 +457,10 @@
     node.style.removeProperty("animation");
   }
 
-  // ---------- Chrono : à zéro, la manche est perdue ----------
-  function startTimer() {
-    stopTimer();
-    const total = run.round.seconds * 1000;
-    let lastSecond = 99;
-    const tick = () => {
-      if (!run) return;
-      const left = Math.max(0, run.deadline - performance.now());
-      $("[data-jkp-timer]").style.transform = `scaleX(${left / total})`;
-      root.classList.toggle("is-hurry", left < 5000);
-      const second = Math.ceil(left / 1000);
-      if (second !== lastSecond && second <= 5 && second > 0) beep("tick");
-      lastSecond = second;
-      if (left <= 0) { stopTimer(); if (!run.busy) void send(null, true); }
-    };
-    tick();
-    timer = setInterval(tick, 100);
-  }
-  function stopTimer() {
-    clearInterval(timer);
-    timer = 0;
-    root?.classList.remove("is-hurry");
-  }
-
   // ---------- Fin : le ticket de caisse ----------
   function finish(data) {
     const result = data.result;
     run = null;
-    stopTimer();
     setScreen("end");
     haptic("success");
     beep("scan");
@@ -578,7 +549,6 @@
   }
   function close() {
     stopTheme();
-    stopTimer();
     run = null;
     root?.remove();
     root = null;
