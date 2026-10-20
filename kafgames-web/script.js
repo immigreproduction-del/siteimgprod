@@ -305,6 +305,22 @@
     leave();
   }, true);
 
+  // Al Marj sur PC : le menu de l'app (une colonne de téléphone) est rangé en deux colonnes,
+  // titre et départ à gauche, dossier de mission à droite (voir al-marj-web.css).
+  function webAlMarj() {
+    const menu = document.querySelector(".amt-menu");
+    if (!menu || menu.classList.contains("is-web")) return;
+    const right = new Set([".amt-legend", ".amt-tip", ".amt-tiers", ".amt-board"].map((selector) => menu.querySelector(selector)));
+    const kids = [...menu.children];
+    const sides = kids.map((kid, index) => right.has(kid) || (kid.matches(".amt-h") && right.has(kids[index + 1])));
+    const columns = ["amt-col amt-col-left", "amt-col amt-col-right"].map((className) => Object.assign(document.createElement("div"), { className }));
+    kids.forEach((kid, index) => columns[sides[index] ? 1 : 0].append(kid));
+    columns.forEach((column) => [...column.children].forEach((kid, index) => kid.style.setProperty("--i", index)));
+    menu.append(...columns);
+    menu.classList.add("is-web");
+    [...(document.querySelector(".amt-end")?.children || [])].forEach((kid, index) => kid.style.setProperty("--i", index));
+  }
+
   async function boot() {
     if (!views.some((view) => view.dataset.gameView === requestedGame)) { location.replace("/game"); return; }
     let canPlay = false;
@@ -314,7 +330,7 @@
     if (requestedGame === "daily-kafmusic") { bindDaily(); await setupDaily(); }
     if (requestedGame === "blindtest") { bindBlind(); void loadBlindBoard(); }
     // Like QVGDK: the game opens straight away (if the browser holds the sound back, the intro plays muted).
-    if (requestedGame === "al-marj") window.ImmigreAlMarj?.open({ onClose: leave, fullMotion: true });
+    if (requestedGame === "al-marj") { window.ImmigreAlMarj?.open({ onClose: leave, fullMotion: true }); webAlMarj(); }
   }
   boot();
 })();

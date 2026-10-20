@@ -1,0 +1,101 @@
+/* Al Marj Target — édition web (PC). Chargée après /al-marj.css, uniquement sur le site.
+   Le jeu de l'app est pensé pour un téléphone en portrait : ici il prend la largeur d'un écran de PC,
+   avec un menu en deux colonnes, des survols, des entrées animées et une caméra qui bouge entre les écrans. */
+
+/* ---------- Clics : seule la tête compte, pas son halo ---------- */
+.amt-target::before, .amt-target::after { pointer-events: none; }
+
+/* ---------- Transitions d'écran : la caméra ---------- */
+.amt .amt-world { transition: filter .7s ease, transform 1.2s cubic-bezier(.2, .8, .2, 1); }
+.amt[data-screen="menu"] .amt-world, .amt[data-screen="end"] .amt-world { transform: scale(1.05); }
+.amt[data-screen="count"] .amt-world { transform: scale(1.015); }
+
+/* Le menu de mobile en une colonne garde son ordre sur petit écran. */
+.amt-menu.is-web > .amt-col { display: contents; }
+.amt-menu.is-web .amt-col > * { width: min(420px, 100%); }
+
+/* Entrées : chaque bloc arrive à son tour, à chaque retour au menu ou à la fin. */
+.amt[data-screen="menu"] .amt-menu.is-web .amt-col > *,
+.amt[data-screen="end"] .amt-end > * { animation: amt-web-rise .6s cubic-bezier(.2, .8, .2, 1) both !important; animation-delay: calc(var(--i, 0) * 55ms + 80ms) !important; }
+@keyframes amt-web-rise { from { opacity: 0; transform: translateY(18px); } }
+
+/* ---------- Survols (souris) ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .amt .amt-modes button { transition: border-color .2s, background .25s, transform .2s cubic-bezier(.2, .8, .2, 1); }
+  .amt .amt-modes button:hover { border-color: rgba(255, 138, 31, .5); background: linear-gradient(180deg, rgba(255, 138, 31, .12), rgba(14, 12, 10, .8) 70%); transform: translateY(-3px); }
+  .amt .amt-modes button:hover::before { background: rgba(255, 138, 31, .6); }
+
+  .amt .amt-play { overflow: hidden; isolation: isolate; transition: transform .2s cubic-bezier(.2, .8, .2, 1), background .2s, letter-spacing .35s cubic-bezier(.2, .8, .2, 1), box-shadow .3s; }
+  .amt .amt-play::before { position: absolute; inset: 0; z-index: -1; content: ""; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .5) 50%, transparent 70%); transform: translateX(-120%); transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+  .amt .amt-play:hover { background: #ff9a35; letter-spacing: .3em; box-shadow: 0 0 0 1px rgba(255, 138, 31, .7), 0 18px 44px -12px rgba(255, 138, 31, .75); transform: translateY(-2px); }
+  .amt .amt-play:hover::before { transform: translateX(120%); }
+
+  .amt .amt-legend li { transition: border-color .2s, transform .25s cubic-bezier(.2, .8, .2, 1), background .2s; }
+  .amt .amt-legend li:hover { border-color: rgba(255, 138, 31, .45); background: rgba(30, 24, 18, .85); transform: translateY(-4px); }
+  .amt .amt-legend li :is(img, svg) { transition: transform .3s cubic-bezier(.2, 1.4, .4, 1); }
+  .amt .amt-legend li:hover :is(img, svg) { transform: scale(1.14) rotate(-4deg); }
+
+  .amt .amt-board li { transition: background .2s; }
+  .amt .amt-board li:hover { background: rgba(255, 138, 31, .1); }
+  .amt .amt-quit { transition: border-color .2s, background .2s, letter-spacing .3s; }
+  .amt .amt-quit:hover { border-color: rgba(255, 138, 31, .55); background: rgba(40, 30, 20, .85); letter-spacing: .3em; }
+  .amt :is(.amt-close, .amt-mute) { transition: background .2s, transform .2s; }
+  .amt :is(.amt-close, .amt-mute):hover { background: rgba(255, 138, 31, .85) !important; color: #140d06; transform: scale(1.08); }
+
+  /* En partie : un viseur, et la cible survolée se détache. */
+  .amt[data-screen="play"] :is(.amt-field, .amt-target) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.55' stroke-width='4'%3E%3Ccircle cx='18' cy='18' r='9'/%3E%3Cpath d='M18 2v8M18 26v8M2 18h8M26 18h8'/%3E%3C/g%3E%3Cg fill='none' stroke='%23ff8a1f' stroke-width='2'%3E%3Ccircle cx='18' cy='18' r='9'/%3E%3Cpath d='M18 2v8M18 26v8M2 18h8M26 18h8'/%3E%3C/g%3E%3Ccircle cx='18' cy='18' r='1.6' fill='%23fff'/%3E%3C/svg%3E") 18 18, crosshair; }
+  .amt.is-sniper[data-screen="play"] :is(.amt-field, .amt-target) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='.55' stroke-width='4'%3E%3Ccircle cx='18' cy='18' r='9'/%3E%3Cpath d='M18 2v8M18 26v8M2 18h8M26 18h8'/%3E%3C/g%3E%3Cg fill='none' stroke='%233ec5ff' stroke-width='2'%3E%3Ccircle cx='18' cy='18' r='9'/%3E%3Cpath d='M18 2v8M18 26v8M2 18h8M26 18h8'/%3E%3C/g%3E%3Ccircle cx='18' cy='18' r='1.6' fill='%23fff'/%3E%3C/svg%3E") 18 18, crosshair; }
+  .amt-target .amt-target-body { transition: scale .12s ease-out; }
+  .amt[data-screen="play"] .amt-target:not(.is-hit):hover .amt-target-body { scale: 1.06; }
+}
+
+/* ---------- Écran de PC ---------- */
+@media (min-width: 1000px) and (min-height: 600px) {
+  /* Menu : titre et départ à gauche, dossier de mission à droite. */
+  .amt .amt-menu.is-web { padding: 84px clamp(40px, 5vw, 80px) 48px; }
+  .amt[data-screen="menu"] .amt-menu.is-web { display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 470px); justify-content: center; align-content: center; align-items: center; column-gap: clamp(48px, 6vw, 110px); min-height: 100%; }
+  .amt-menu.is-web > .amt-col { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+  .amt-menu.is-web .amt-col > * { width: 100%; }
+  .amt-menu.is-web .amt-col-right { padding: 22px 26px 24px; border: 1px solid var(--bf-line); border-top: 3px solid var(--bf-orange); background: linear-gradient(180deg, rgba(14, 12, 10, .82), rgba(14, 12, 10, .62)); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8); animation: amt-web-slide .75s cubic-bezier(.2, .8, .2, 1) .1s both !important; }
+  @keyframes amt-web-slide { from { opacity: 0; transform: translateX(48px); } }
+  .amt-menu.is-web .amt-logo { justify-items: start; padding-top: 0; text-align: left; }
+  .amt-menu.is-web .amt-logo h1 { font-size: clamp(96px, 8.4vw, 140px); }
+  .amt-menu.is-web .amt-logo h1 span { margin-left: 0; }
+  .amt-menu.is-web .amt-logo .amt-rifling { left: 30%; width: 420px; height: 420px; }
+  .amt-menu.is-web .amt-where { font-size: 13px; }
+  .amt-menu.is-web .amt-modes { gap: 12px; }
+  .amt-menu.is-web .amt-modes button { padding: 20px 18px 18px; }
+  .amt-menu.is-web .amt-modes b { font-size: 30px; }
+  .amt-menu.is-web .amt-modes small { font-size: 13px; }
+  .amt-menu.is-web .amt-pitch { text-align: left; font-size: 15px; }
+  .amt-menu.is-web .amt-tip { text-align: left; }
+  .amt-menu.is-web .amt .amt-play, .amt .amt-menu.is-web .amt-play { min-height: 74px; font-size: 32px !important; }
+  .amt-menu.is-web .amt-legend img, .amt-menu.is-web .amt-legend svg { width: 52px; height: 52px; }
+  .amt-menu.is-web .amt-legend b { font-size: 21px; }
+  .amt-menu.is-web .amt-legend small { font-size: 10px; }
+  .amt-menu.is-web .amt-tiers b { font-size: 17px; }
+  .amt-menu.is-web .amt-board ol { max-height: min(34vh, 320px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 138, 31, .5) transparent; }
+
+  /* HUD et cibles à l'échelle d'un écran de PC (sur mobile, la taille suit la largeur). */
+  .amt-hud { grid-template-columns: 48px 1fr 72px 48px; padding: 22px 30px 0; }
+  .amt-close, .amt-mute { width: 48px !important; height: 48px !important; }
+  .amt-score small { font-size: 12px; }
+  .amt-score strong { font-size: 58px; }
+  .amt-clock { width: 72px; height: 72px; }
+  .amt-clock b { font-size: 26px; }
+  .amt-combo { bottom: 28px; padding: 12px 20px; grid-template-columns: auto 180px; }
+  .amt-combo b { font-size: 28px; }
+  .amt-target { width: clamp(70px, 13.5vh, 136px); }
+  .amt-target.is-dunk { width: clamp(68px, 13vh, 128px); }
+  .amt-target.is-sniper { width: clamp(80px, 15.5vh, 156px); }
+  .amt-target.is-barrel { width: clamp(58px, 11vh, 110px); }
+  .amt-life { bottom: -14px; height: 6px; }
+
+  /* Compte à rebours et fin : plus grands, sans casser leur mise en page. */
+  .amt-count strong { font-size: clamp(150px, 26vh, 260px); }
+  .amt-count small { font-size: 18px; }
+  .amt-end > * { width: min(560px, 100%); }
+  .amt-final { font-size: clamp(110px, 17vh, 170px); }
+  .amt-stats dd { font-size: 28px; }
+  .amt-panel.amt-pause > * { width: min(480px, 100%); }
+}

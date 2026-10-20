@@ -750,8 +750,11 @@
     if (!game || root.dataset.screen !== "play") return;
     event.preventDefault();
     const t = Math.round(performance.now() - game.startAt);
-    const button = event.target.closest("[data-amt-target]");
-    const entry = button ? game.live.get(Number(button.dataset.amtTarget)) : nearest(event);
+    let button = event.target.closest("[data-amt-target]");
+    // À la souris (site), il faut viser la tête elle-même : un clic dans les coins vides de l'image ne touche pas.
+    const mouse = event.pointerType === "mouse";
+    if (button && mouse && !onShape(button, event)) button = null;
+    const entry = button ? game.live.get(Number(button.dataset.amtTarget)) : mouse ? null : nearest(event);
     if (entry && t < entry.target.at + Core.MIN_REACTION) return;
     if (!entry) {
       game.shots.push({ k: "miss", t });
@@ -811,6 +814,13 @@
     }
     paintScore();
     paintCombo();
+  }
+
+  function onShape(node, event) {
+    const box = node.getBoundingClientRect();
+    const x = (event.clientX - (box.left + box.width / 2)) / (box.width * .47);
+    const y = (event.clientY - (box.top + box.height / 2)) / (box.height * .49);
+    return x * x + y * y <= 1;
   }
 
   // Aide à la visée : un doigt est moins précis qu'une souris. Un tap juste à côté d'une cible la touche
