@@ -346,3 +346,16 @@
   #kqmGame .kqm-fx-fifty b { width: auto; height: auto; font-size: 3rem; }
 }
 #kqmGame .kqm-fx-call-buttons i { width: 52px; height: 40px; border-radius: 12px; }
+
+/* Fluidité au survol : le décor du plateau (fond filtré, anneaux aux grandes ombres, public en dizaines de
+   dégradés, sol en perspective) est peint une fois sur ses propres couches. Survoler un bouton ne repeint
+   plus que ce bouton, sur sa couche à lui. */
+#kqmGame .kqm-studio-backdrop,
+#kqmGame .kqm-studio-backdrop::before,
+#kqmGame .kqm-studio-backdrop::after,
+#kqmGame .kqm-studio-rings,
+#kqmGame .kqm-stage-floor,
+#kqmGame .kqm-studio-audience { will-change: transform; pointer-events: none; }
+#kqmGame .kqm-studio-rings i { transition: none; }
+#kqmGame :is(.kqm-primary, .kqm-secondary, .kqm-answer, .kqm-lifelines button, .kqw-round-action, .kqm-top-actions button, .kqm-theme-bonus button, .kqm-general-choice, .kqw-exit, .kqm-leaderboard-row) { will-change: transform; backface-visibility: hidden; }
+#kqmGame :is(.kqm-primary, .kqm-secondary) { transition: transform 140ms ease, filter 140ms ease; }
