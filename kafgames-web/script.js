@@ -290,6 +290,19 @@
   function bindBlind() { document.querySelector("#blindStart").addEventListener("click", startBlind); document.querySelector("#blindAnswers").addEventListener("click", (event) => { const answer = event.target.closest("[data-answer]"); if (answer) answerBlind(answer.dataset.answer); }); document.querySelector("#blindSound").addEventListener("click", (event) => { blind.sound = !blind.sound; event.currentTarget.setAttribute("aria-pressed", String(blind.sound)); event.currentTarget.textContent = blind.sound ? "♪" : "×"; const audio = document.querySelector("#blindAudio"); audio.muted = !blind.sound; }); }
 
 
+  // Ouvert par-dessus la page Jeux (games-frame.js) : « retour » ferme le calque au lieu de recharger le site dedans.
+  const embedded = params.get("embed") === "1" && window.parent !== window;
+  function leave() {
+    if (embedded) window.parent.postMessage("immigre-game-close", location.origin);
+    else location.assign("/game");
+  }
+  if (embedded) document.addEventListener("click", (event) => {
+    const link = event.target.closest?.('a[href="/game"]');
+    if (!link) return;
+    event.preventDefault();
+    leave();
+  }, true);
+
   async function boot() {
     if (!views.some((view) => view.dataset.gameView === requestedGame)) { location.replace("/game"); return; }
     let canPlay = false;
@@ -299,7 +312,7 @@
     if (requestedGame === "daily-kafmusic") { bindDaily(); await setupDaily(); }
     if (requestedGame === "blindtest") { bindBlind(); void loadBlindBoard(); }
     // Like QVGDK: the game opens straight away (if the browser holds the sound back, the intro plays muted).
-    if (requestedGame === "al-marj") window.ImmigreAlMarj?.open({ onClose: () => location.assign("/game") });
+    if (requestedGame === "al-marj") window.ImmigreAlMarj?.open({ onClose: leave });
   }
   boot();
 })();
