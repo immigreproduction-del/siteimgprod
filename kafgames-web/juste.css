@@ -270,3 +270,10 @@ body:has(#justeKafpointView:not([hidden])) .games-topbar { margin: 0; }
 .jw-next-points { font-weight: 900; opacity: .85; }
 .jw-next .jw-cta { min-height: 50px; margin-top: 8px; padding: 0 26px; font-size: 1rem !important; }
 @keyframes jw-next-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+
+/* Duel : la question change (plus cher / moins cher), elle doit sauter aux yeux. */
+.jw-ask { margin: 0 0 14px; padding: 8px 18px; border-radius: 999px; background: var(--jw-yellow); color: #2a1600; font-size: 1.1rem; font-weight: 900; text-align: center; animation: jw-in .35s cubic-bezier(.2, 1.3, .4, 1) both !important; }
+.jw-ask b { font-weight: 950; }
+.jw-ask.is-cheap { background: var(--jw-green); color: #03230f; }
+.jw-wall-title.is-cheap { color: var(--jw-green); font-size: 1rem; }
+.jw-stage:has(.jw-ask) { display: grid; justify-items: center; }

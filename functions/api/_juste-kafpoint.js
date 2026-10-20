@@ -103,8 +103,9 @@ export function newGame(seed, recent = [], now = Date.now()) {
     const second = take(close(first, max));
     duels.push([first.id, second.id]);
   }
-  // Tantôt « le plus cher », tantôt « le moins cher » : il faut lire la question à chaque duel.
-  const asks = ["plus", "moins", "plus", "moins", next() < .5 ? "plus" : "moins"];
+  // Toujours « le plus cher » : alterner avec « le moins cher » embrouillait les joueurs.
+  // (Le mélange reste pour garder le même tirage aléatoire du reste de la partie.)
+  const asks = ["plus", "plus", "plus", "plus", next() < .5 ? "plus" : "plus"];
   for (let index = asks.length - 1; index > 0; index -= 1) {
     const other = Math.floor(next() * (index + 1));
     [asks[index], asks[other]] = [asks[other], asks[index]];

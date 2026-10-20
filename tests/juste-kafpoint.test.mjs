@@ -37,10 +37,10 @@ for (let seed = 1; seed <= 400; seed++) {
   }
 }
 assert.ok(ratios.filter((ratio) => ratio <= 1.4).length / ratios.length > .75, "Most duels within x1.4");
-// The duel question changes: sometimes the most expensive, sometimes the cheapest.
+// The duel always asks for the most expensive product (mixing in "the cheapest" confused players).
 for (let seed = 1; seed <= 50; seed++) {
   const asks = Game.newGame(seed, [], 0).r3.asks;
-  assert.ok(asks.includes("plus") && asks.includes("moins"), `seed ${seed}: ${asks}`);
+  assert.ok(asks.every((ask) => ask === "plus"), `seed ${seed}: ${asks}`);
 }
 const duel = Game.newGame(3, [], 0);
 Object.assign(duel, { step: 2 });

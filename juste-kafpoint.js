@@ -13,7 +13,7 @@
   const KINDS = {
     plusmoins: { help: "Trouve le prix à l'euro près. 5 essais.", input: "keypad", line: "Plus ou moins. Cinq essais, pas un de plus." },
     bonprix: { help: "Un seul de ces prix est le bon.", input: "options", line: "Un seul prix est honnête. Les autres, c'est le marché noir." },
-    duel: { help: "Le plus cher… ou le moins cher. Lis bien la question à chaque duel.", input: "duel", line: "Plus cher, moins cher… lis bien avant de toucher." },
+    duel: { help: "Choisis à chaque fois le produit le plus cher.", input: "duel", line: "Le plus cher. Toujours le plus cher." },
     caddie: { help: "Le total du caddie, à l'euro près.", input: "keypad", line: "Fais le total. Comme à la caisse, sans calculette." },
     vitrine: { help: "Le plus proche possible, sans dépasser.", input: "keypad", line: "Le plus proche… mais tu dépasses pas. Sinon c'est zéro." },
   };

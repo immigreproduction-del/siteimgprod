@@ -16,7 +16,7 @@
   const HELP = {
     plusmoins: "Trouve le prix à l'euro près. 6 essais.",
     bonprix: "Un seul de ces prix est le bon.",
-    duel: "Choisis le produit le plus cher.",
+    duel: "Choisis à chaque fois le produit le plus cher.",
     caddie: "Le total du caddie, à l'euro près.",
     vitrine: "Le plus proche possible, sans dépasser.",
   };
@@ -254,8 +254,11 @@
     const wall = $("[data-jw-wall]");
     root.dataset.kind = round.kind;
     if (round.kind === "duel") {
-      stage.innerHTML = `<div class="jw-duel">${round.products.map((product, index) => `<button type="button" class="jw-pick" data-jw-pick="${index}"><kbd>${index ? "→" : "←"}</kbd>${productCard(product)}</button>`).join('<span class="jw-vs">OU</span>')}</div>`;
-      wall.innerHTML = `<p class="jw-wall-title">Le plus cher ?</p><p class="jw-duel-count"><b>${round.duel + 1}</b> / ${round.duels}</p>${round.streak > 1 ? `<p class="jw-streak">Série x${round.streak}</p>` : ""}<p class="jw-keys">Flèches ← → ou clic</p>`;
+      stage.innerHTML = `<p class="jw-ask${round.ask === "moins" ? " is-cheap" : ""}">Lequel est le <b>${round.ask === "moins" ? "MOINS" : "PLUS"} cher</b> ?</p><div class="jw-duel">${round.products.map((product, index) => `<button type="button" class="jw-pick" data-jw-pick="${index}"><kbd>${index ? "→" : "←"}</kbd>${productCard(product)}</button>`).join('<span class="jw-vs">OU</span>')}</div>`;
+      // La question change d'un duel à l'autre : le plus cher OU le moins cher.
+      const cheap = round.ask === "moins";
+      root.classList.toggle("is-ask-cheap", cheap);
+      wall.innerHTML = `<p class="jw-wall-title${cheap ? " is-cheap" : ""}">${cheap ? "Le MOINS cher ?" : "Le PLUS cher ?"}</p><p class="jw-duel-count"><b>${round.duel + 1}</b> / ${round.duels}</p>${round.streak > 1 ? `<p class="jw-streak">Série x${round.streak}</p>` : ""}<p class="jw-keys">Flèches ← → ou clic</p>`;
       return;
     }
     stage.innerHTML = round.kind === "caddie"
@@ -381,7 +384,9 @@
         const price = node.querySelector("[data-jw-price]");
         price.innerHTML = tag(feedback.prices[index]);
         price.classList.add("is-shown");
-        node.classList.add(feedback.prices[index] >= feedback.prices[1 - index] ? "is-right" : "is-wrong");
+        const higher = feedback.prices[index] >= feedback.prices[1 - index];
+        const lower = feedback.prices[index] <= feedback.prices[1 - index];
+        node.classList.add((feedback.ask === "moins" ? lower : higher) ? "is-right" : "is-wrong");
       });
       if (feedback.timeout) return judge(false, 0, "Temps écoulé", false, true);
       if (feedback.correct) { beep("good"); float(`+${feedback.points}`); host("good"); } else { beep("bad"); host("bad"); }
