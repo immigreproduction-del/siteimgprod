@@ -57,6 +57,7 @@
   let run = null;
   let timer = 0;
   let theme = null;
+  let silentIntro = false;
   let sound = null;
 
   async function api(body) {
@@ -102,7 +103,7 @@
     // Ouvert en un clic depuis le hub : sans geste sur cette page le navigateur bloque le son,
     // la musique démarre alors au premier clic ou à la première touche.
     theme.play().catch(() => {
-      const resume = () => { ["pointerdown", "keydown"].forEach((type) => document.removeEventListener(type, resume, true)); if (theme.paused) theme.play().catch(() => {}); };
+      const resume = () => { if (silentIntro) return; ["pointerdown", "keydown"].forEach((type) => document.removeEventListener(type, resume, true)); if (theme.paused) theme.play().catch(() => {}); };
       ["pointerdown", "keydown"].forEach((type) => document.addEventListener(type, resume, true));
     });
   }
@@ -161,11 +162,30 @@
     setScreen("intro");
     try { video.currentTime = 0; } catch {}
     video.muted = false;
-    video.play().catch(() => { video.muted = true; video.play().catch(endIntro); });
+    silentIntro = false;
+    $("[data-jw-video] > small").textContent = "Clic ou Entrée pour passer";
+    // Son bloqué (ouverture sans clic) : l'intro tourne en muet et le premier geste la relance
+    // depuis le début avec le son et la musique, pile ensemble.
+    video.play().catch(() => {
+      silentIntro = true;
+      $("[data-jw-video] > small").textContent = "🔊 Clique pour lancer le son";
+      video.muted = true;
+      video.play().catch(endIntro);
+    });
     playTheme();
+  }
+  function soundIntro() {
+    const video = $("[data-jw-video] video");
+    silentIntro = false;
+    $("[data-jw-video] > small").textContent = "Clic ou Entrée pour passer";
+    try { video.currentTime = 0; } catch {}
+    video.muted = false;
+    video.play().catch(() => {});
+    if (theme) { try { theme.currentTime = 0; } catch {} theme.play().catch(() => {}); }
   }
   function endIntro() {
     if (root.dataset.screen !== "intro") return;
+    silentIntro = false;
     $("[data-jw-video] video").pause();
     showMenu();
   }
@@ -278,7 +298,7 @@
   root.addEventListener("click", (event) => {
     const target = event.target;
     if (target.closest("[data-jw-enter]")) return void enter();
-    if (root.dataset.screen === "intro") return endIntro();
+    if (root.dataset.screen === "intro") return silentIntro ? soundIntro() : endIntro();
     if (target.closest("[data-jw-replay]")) return intro();
     if (target.closest("[data-jw-play], [data-jw-again]")) return void startGame();
     if (target.closest("[data-jw-menu]")) return showMenu();
@@ -290,7 +310,7 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    if (root.dataset.screen === "intro" && (event.key === "Escape" || event.key === " " || event.key === "Enter")) { event.preventDefault(); return endIntro(); }
+    if (root.dataset.screen === "intro" && (event.key === "Escape" || event.key === " " || event.key === "Enter")) { event.preventDefault(); return silentIntro ? soundIntro() : endIntro(); }
     if (root.dataset.screen !== "game" || !run || run.busy) return;
     if (run.round.kind === "bonprix" && /^[1-9]$/.test(event.key)) $(`[data-jw-option="${Number(event.key) - 1}"]`)?.click();
     if (run.round.kind === "duel" && (event.key === "ArrowLeft" || event.key === "ArrowRight")) { event.preventDefault(); $(`[data-jw-pick="${event.key === "ArrowLeft" ? 0 : 1}"]`)?.click(); }
