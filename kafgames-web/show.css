@@ -275,15 +275,14 @@ body.amt-open .games-app { visibility: hidden; }
   body .amt .amt-dust { animation: amt-dust-web 18s linear infinite !important; }
   body .amt .amt-rifling { animation: amt-rifle 70s linear infinite !important; }
   body .amt.is-shaking :is(.amt-world, .amt-field) { animation: amt-shake .4s linear !important; }
-  body .amt.is-warping .amt-world { animation: amt-warp-in .9s cubic-bezier(.6, 0, .9, .4) forwards !important; }
+  body .amt.is-warping .amt-world { animation: amt-warp-in-web .9s cubic-bezier(.6, 0, .9, .4) forwards !important; }
   body .amt.is-warping .amt-warp-lines { animation: amt-lines .9s ease-in forwards, amt-spin 4s linear infinite !important; }
-  body .amt.is-warp-reveal .amt-world { animation: amt-warp-out 1s cubic-bezier(.1, .6, .3, 1) both !important; }
-  body .amt[data-theme="dusk"] .amt-weather { animation: amt-storm 2.6s linear infinite !important; }
-  body .amt[data-theme="snow"] .amt-weather { animation: amt-snow 5s linear infinite !important; }
+  body .amt.is-warp-reveal .amt-world { animation: amt-warp-out-web 1s cubic-bezier(.1, .6, .3, 1) both !important; }
+  body .amt[data-theme="dusk"] .amt-weather { animation: amt-storm-web 2.6s linear infinite !important; }
+  body .amt[data-theme="snow"] .amt-weather { animation: amt-snow-web 5s linear infinite !important; }
   body .amt[data-theme="rain"] .amt-weather { animation: amt-rain-web .32s linear infinite !important; }
   body .amt[data-theme="rain"] .amt-weather::after { animation: amt-lightning 7s linear infinite !important; }
-  body .amt[data-theme="ash"] .amt-weather { animation: amt-embers 4s linear infinite !important; }
+  body .amt[data-theme="ash"] .amt-weather { animation: amt-embers-web 4s linear infinite !important; }
   body .amt.is-intro-out .amt-intro { animation-duration: 1.2s !important; }
   body .amt.is-intro-out .amt-menu > * { animation-name: amt-menu-in; animation-duration: .7s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); animation-fill-mode: both; }
-  body .amt.is-intro-out .amt-world { animation: amt-world-in 1.2s ease-out both; }
 }
