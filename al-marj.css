@@ -249,7 +249,12 @@ body.amt-open { overflow: hidden !important; overscroll-behavior: none; }
 .target-launch img { display: block; width: 100%; border-radius: 20px; box-shadow: 0 25px 60px -30px rgba(255, 106, 61, .8); }
 
 /* Son, record, pause, palier suivant, mode x4 */
-.amt-hud { grid-template-columns: 44px 1fr 40px 56px; }
+/* Son à gauche, fermeture à droite */
+.amt-hud { grid-template-columns: 40px 1fr 56px 40px; grid-template-areas: "mute score clock close"; }
+.amt-mute { grid-area: mute; }
+.amt-score { grid-area: score; }
+.amt-clock { grid-area: clock; }
+.amt-close { grid-area: close; }
 .amt-mute { width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .45); font-size: 18px !important; font-weight: 900; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .amt-mute[aria-pressed="true"] { color: rgba(255, 255, 255, .55); }
 .amt-score em { margin-top: 3px; color: rgba(255, 255, 255, .6); font-size: 10px; font-style: normal; font-weight: 900; letter-spacing: .12em; }
@@ -385,3 +390,19 @@ body.amt-open { overflow: hidden !important; overscroll-behavior: none; }
 .amt-board li.is-me { margin-top: 0; padding-top: 6px; border-top: 1px dashed rgba(236, 230, 216, .25); }
 .amt-board li.is-me span { color: var(--bf-orange); }
 @media (prefers-reduced-motion: reduce) { .amt-rifling { animation: none; } }
+
+/* Générique → menu : la vidéo se dissout dans la carte, puis le menu se pose */
+.amt.is-intro-out .amt-intro { display: block; pointer-events: none; animation: amt-intro-out 1.2s cubic-bezier(.4, 0, .2, 1) forwards; }
+.amt.is-intro-out .amt-intro small { display: none; }
+@keyframes amt-intro-out { 0% { opacity: 1; filter: blur(0); transform: scale(1); } 100% { opacity: 0; filter: blur(10px) brightness(.6); transform: scale(1.06); } }
+.amt.is-intro-out .amt-menu > * { animation: amt-menu-in .7s cubic-bezier(.2, .8, .2, 1) both; }
+.amt.is-intro-out .amt-menu > .amt-logo { animation-delay: .35s; }
+.amt.is-intro-out .amt-menu > :nth-child(n + 2) { animation-delay: .6s; }
+.amt.is-intro-out .amt-menu > :nth-child(n + 5) { animation-delay: .75s; }
+@keyframes amt-menu-in { from { opacity: 0; transform: translateY(18px); } }
+.amt.is-intro-out .amt-world { animation: amt-world-in 1.2s ease-out both; }
+@keyframes amt-world-in { from { filter: blur(0) brightness(.85) saturate(1) sepia(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .amt.is-intro-out .amt-intro { animation-duration: .3s; }
+  .amt.is-intro-out .amt-menu > *, .amt.is-intro-out .amt-world { animation: none; }
+}

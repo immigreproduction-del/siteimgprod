@@ -5,10 +5,8 @@ import { answer, newGame, publicRound, summary, usedIds, ROUNDS, TIERS } from ".
 import { CATALOG_DATE } from "./_juste-kafpoint-catalog.js";
 
 const REWARDED_PER_DAY = 3;
-// Phase d'essai : les parties ne rapportent aucun Kafpoint. Passer à true pour la version finale.
-const REWARDS_ON = false;
-// En test : seul Luigi peut jouer, les autres voient le jeu grisé.
-const TESTERS = new Set(["83171108-0177-446b-a4c1-acda5da7a07f"]);
+// Version bêta publique : les parties récompensées rapportent des Kafpoints.
+const REWARDS_ON = true;
 const RECENT = 60;
 
 function json(data, status = 200) {
@@ -30,7 +28,8 @@ async function ensureSchema(db) {
   schemaReady = true;
 }
 
-const allowed = (user) => Boolean(user && TESTERS.has(user.id));
+// Ouvert à tous les membres connectés (les prix restent sur le serveur, il faut un compte).
+const allowed = (user) => Boolean(user);
 
 async function leaderboard(db) {
   const rows = await db.prepare(`SELECT s.user_id, s.best_score, u.username, COALESCE(u.display_name, u.username) AS display_name, u.avatar_url
@@ -73,7 +72,7 @@ export async function onRequestPost({ request, env }) {
   if (!db) return json({ error: "Base communautaire indisponible." }, 503);
   const user = await authenticatedCommunityUser(request, env);
   if (!user) return json({ error: "Konnection requise." }, 401);
-  if (!allowed(user)) return json({ error: "Le Juste Kafpoint arrive bientôt." }, 403);
+  if (!allowed(user)) return json({ error: "Konnecte-toi pour jouer au Juste Kafpoint." }, 401);
   const limited = await rateLimit(request, env, { scope: "justekaf", limit: 90, windowSeconds: 60, subject: user.id });
   if (limited) return limited;
   const body = await readLimitedJson(request, 4 * 1024);

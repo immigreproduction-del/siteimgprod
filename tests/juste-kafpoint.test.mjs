@@ -81,8 +81,9 @@ const post = async (token, body) => {
   const response = await onRequestPost({ env, request: new Request(url, { method: "POST", headers: { Origin: "https://immigreprod.pages.dev", "Content-Type": "application/json", Cookie: `immigre_session=${token}` }, body: JSON.stringify(body) }) });
   return { status: response.status, data: await response.json() };
 };
-assert.equal((await get("token-m")).allowed, false);
-assert.equal((await post("token-m", { action: "start" })).status, 403, "Others see it greyed out");
+assert.equal((await get("")).allowed, false, "Guests must log in");
+assert.equal((await get("token-m")).allowed, true, "Public beta: every member can play");
+assert.equal((await post("token-m", { action: "start" })).status, 200);
 assert.equal((await get("token-l")).allowed, true);
 
 const started = await post("token-l", { action: "start" });
@@ -105,9 +106,10 @@ while (round) {
   round = last.data.round;
 }
 assert.ok(last.data.result.score >= 5500, `perfect game ${last.data.result.score}`);
-assert.equal(last.data.reward.awarded, 0, "Phase d'essai : 0 KP");
-assert.equal(last.data.me.rewards, false);
+assert.equal(last.data.reward.awarded, 50, "Perfect game: top tier KP");
+assert.equal(last.data.me.rewards, true);
+assert.equal(last.data.me.rewardsLeft, 2);
 assert.equal(last.data.leaderboard[0].displayName, "Luigi");
 assert.equal((await post("token-l", { action: "answer", runId, value: 1 })).status, 409, "A finished game can't be replayed");
 sqlite.close();
-console.log("Le Juste Kafpoint: prices stay on the server, 5 rounds scored, Luigi only.");
+console.log("Le Juste Kafpoint: prices stay on the server, 5 rounds scored, public beta with KP.");

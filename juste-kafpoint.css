@@ -243,5 +243,8 @@ body.jkp-open { overflow: hidden !important; overscroll-behavior: none; }
 
 /* ---------- Bannière dans la liste des jeux : grisée tant que le jeu est en test ---------- */
 #hubV2GamesView .hub-v2-game-list > button.is-justekaf { --game-glow: #3fc8ff; }
-#hubV2GamesView .hub-v2-game-list > button.is-justekaf.is-locked img { filter: grayscale(1) brightness(.6); }
-#hubV2GamesView .hub-v2-game-list > button.is-justekaf.is-locked::after { content: "BIENTÔT"; background: rgba(0, 0, 0, .75); color: #fff; }
+#hubV2GamesView .hub-v2-game-list > button.is-justekaf::after { content: "BÊTA"; background: #ff2f9a; color: #fff; }
+
+/* Tampon « VERSION BÊTA » sur la couverture du menu */
+.jkp-cover { position: relative; }
+.jkp-beta { position: absolute; top: 4px; right: 4px; z-index: 3; padding: 4px 10px; border: 2px solid var(--white); border-radius: 8px; background: var(--pink); color: #fff; font-size: 11px; font-weight: 900; letter-spacing: .12em; transform: rotate(8deg); box-shadow: 0 0 0 2px var(--navy), 0 6px 12px rgba(0, 0, 40, .4); }

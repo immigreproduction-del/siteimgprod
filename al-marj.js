@@ -1177,12 +1177,17 @@
 
   function endIntro() {
     if (root?.dataset.screen !== "intro") return;
-    $("[data-amt-intro-video]").pause();
+    // Fondu : la dernière image du générique s'efface dans la carte floutée du menu.
+    root.classList.add("is-intro-out");
+    clearTimeout(introOutTimer);
+    introOutTimer = setTimeout(() => { root?.classList.remove("is-intro-out"); root?.querySelector("[data-amt-intro-video]")?.pause(); }, 1300);
     showMenu();
     // Générique passé : on saute le silence, le thème démarre tout de suite.
     if (theme && theme.currentTime < THEME_AT) { try { theme.currentTime = THEME_AT; } catch {} }
     if (theme?.paused && themeOn && !muted) theme.play()?.catch(() => {});
   }
+
+  let introOutTimer = 0;
 
   // ---------- Thème du menu ----------
   let theme = null;

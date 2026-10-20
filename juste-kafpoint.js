@@ -136,6 +136,7 @@
         <div class="jkp-cover">
           <img class="jkp-cover-host" src="${MEDIA}menu.png" alt="" />
           <img class="jkp-logo" src="${LOGO}" alt="Le Juste Kafpoint" />
+          <span class="jkp-beta">VERSION BÊTA</span>
           <p class="jkp-slogan">Au bled c'est moins cher.</p>
         </div>
         <div class="jkp-frame"><i class="jkp-bulbs" aria-hidden="true"></i><ol class="jkp-rounds" data-jkp-rounds></ol><i class="jkp-bulbs" aria-hidden="true"></i></div>
@@ -584,14 +585,8 @@
     document.body.classList.remove("jkp-open");
   }
 
-  // Pendant le test, seul Luigi peut ouvrir le jeu : les autres voient le bouton grisé.
-  function paintLauncher() {
-    for (const button of document.querySelectorAll("[data-justekaf-open]")) {
-      const locked = !profile?.allowed;
-      button.classList.toggle("is-locked", locked);
-      button.setAttribute("aria-disabled", String(locked));
-    }
-  }
+  // Version bêta publique : le bouton reste ouvert, il faut juste être connecté pour jouer.
+  function paintLauncher() {}
 
   document.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-justekaf-open]");
@@ -600,7 +595,7 @@
     // Connecté entre-temps ? On revérifie avant de dire non.
     if (!profile?.allowed) await loadProfile();
     if (profile?.allowed) return open();
-    window.dispatchEvent(new CustomEvent("immigre:toast", { detail: "Le Juste Kafpoint arrive bientôt." }));
+    window.dispatchEvent(new CustomEvent("immigre:toast", { detail: "Konnecte-toi pour jouer au Juste Kafpoint." }));
   });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => void loadProfile(), { once: true });
   else void loadProfile();
