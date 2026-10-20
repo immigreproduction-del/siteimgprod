@@ -6,7 +6,10 @@
   const root = document.querySelector("#jw");
   if (!root) return;
   const MEDIA = "/assets/games/kafmillion-media/";
+  // Générique : la version 16:9 sur écran large, la verticale de l'app sur téléphone.
   const INTRO_VIDEO = "/assets/juste-kafpoint/media/intro.mp4?v=2";
+  const INTRO_WIDE = "/assets/juste-kafpoint/media/intro-web.mp4?v=1";
+  const wideIntro = () => window.matchMedia?.("(min-width: 981px)")?.matches;
   const THEMES = [1, 2, 3].map((index) => `/assets/juste-kafpoint/media/theme-${index}.mp3`);
   const ROUND_INTRO_MS = 1500;
   const REVEAL_MS = 1800;
@@ -146,6 +149,10 @@
   // Le générique de l'app est vertical : sur le web il passe dans un écran géant au milieu du plateau.
   function intro() {
     const video = $("[data-jw-video] video");
+    const wide = Boolean(wideIntro());
+    const source = new URL(wide ? INTRO_WIDE : INTRO_VIDEO, location.href).href;
+    if (video.src !== source) video.src = source;
+    $("[data-jw-video]").classList.toggle("is-wide", wide);
     setScreen("intro");
     try { video.currentTime = 0; } catch {}
     video.muted = false;
