@@ -9,9 +9,10 @@
   const ASSET = "/assets/minigame/";
   // Générique façon gunbarrel James Bond, avec Mr SkyJames.
   const INTRO_VIDEO = `${ASSET}al-marj-intro.mp4?v=3`;
-  // Thème de James Bond pour le menu : il prend le relais du générique à 12 s,
-  // ses deux coups de cuivres tombent sur « AL MARJ » puis « TARGET ».
-  const THEME = `${ASSET}al-marj-bond.m4a?v=1`;
+  // Thème de James Bond pour le menu. Le fichier commence par 12 s de silence : lancé en même temps
+  // que le générique (au toucher, ce qu'exige iOS), il prend le relais pile quand la musique du générique
+  // s'éteint, et ses deux coups de cuivres tombent sur « AL MARJ » puis « TARGET ».
+  const THEME = `${ASSET}al-marj-bond.m4a?v=2`;
   const THEME_AT = 12;
   const IMAGES = { face: `${ASSET}target-face.png`, moving: `${ASSET}target-face.png`, dunk: `${ASSET}bonus-dunk.png`, sniper: `${ASSET}bonus-sniper.png` };
   const BARREL = `<svg viewBox="0 0 64 80" aria-hidden="true"><defs><linearGradient id="amtBarrel" x1="0" x2="1"><stop offset="0" stop-color="#7a130d"/><stop offset=".45" stop-color="#e2321f"/><stop offset="1" stop-color="#6d0f0a"/></linearGradient></defs><rect x="6" y="4" width="52" height="72" rx="9" fill="url(#amtBarrel)"/><rect x="4" y="16" width="56" height="5" rx="2" fill="#3b0805"/><rect x="4" y="59" width="56" height="5" rx="2" fill="#3b0805"/><path d="M32 29l9 16H23z" fill="#ffd32e" stroke="#3b0805" stroke-width="2" stroke-linejoin="round"/><rect x="31" y="34" width="2" height="6" fill="#3b0805"/><rect x="31" y="41.5" width="2" height="2" fill="#3b0805"/></svg>`;
@@ -489,11 +490,7 @@
     });
     root.querySelector("[data-amt-intro-video]").addEventListener("ended", endIntro);
     root.querySelector("[data-amt-intro-video]").addEventListener("error", endIntro);
-    // Filet de sécurité si l'image par image n'est pas dispo.
-    root.querySelector("[data-amt-intro-video]").addEventListener("timeupdate", (event) => {
-      const video = event.currentTarget;
-      if (root?.dataset.screen === "intro" && !themeOn && video.currentTime >= THEME_AT) startTheme(video.currentTime - THEME_AT);
-    });
+    root.querySelector("[data-amt-intro-video]").addEventListener("timeupdate", (event) => { if (root?.dataset.screen === "intro") syncTheme(event.currentTarget); });
     root.querySelector("[data-amt-field]").addEventListener("pointerdown", onShoot);
     // De nuit, la lumière suit le doigt ou la souris.
     root.addEventListener("pointermove", aim);
@@ -924,7 +921,7 @@
     muted = !muted;
     try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch {}
     Music.mute(muted);
-    if (theme && themeOn) { if (muted) theme.pause(); else { theme.muted = false; theme.play()?.catch(() => {}); } }
+    if (theme && themeOn) { theme.muted = muted; if (!muted) theme.play()?.catch(() => {}); }
     const video = $("[data-amt-intro-video]");
     if (video) video.muted = muted;
     paintMute();
@@ -1166,45 +1163,40 @@
     video.muted = muted;
     // Appelé depuis le clic d'ouverture : le son est permis. Sinon on rejoue en muet.
     video.play().catch(() => { video.muted = true; video.play().catch(endIntro); });
-    unlockTheme();
-    // Le thème démarre pile quand la musique du générique s'éteint.
-    const follow = () => {
-      if (root?.dataset.screen !== "intro" || themeOn) return;
-      if (video.currentTime >= THEME_AT) return startTheme(video.currentTime - THEME_AT);
-      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(follow);
-      else requestAnimationFrame(follow);
-    };
-    follow();
+    startTheme(0);
   }
 
   function endIntro() {
     if (root?.dataset.screen !== "intro") return;
     $("[data-amt-intro-video]").pause();
     showMenu();
-    if (!themeOn) startTheme(0);
+    // Générique passé : on saute le silence, le thème démarre tout de suite.
+    if (theme && theme.currentTime < THEME_AT) { try { theme.currentTime = THEME_AT; } catch {} }
+    if (theme?.paused && themeOn && !muted) theme.play()?.catch(() => {});
   }
 
   // ---------- Thème du menu ----------
   let theme = null;
   let themeOn = false;
   let themeFade = 0;
-  // iOS : l'élément doit être lancé une fois pendant le clic pour pouvoir jouer plus tard.
-  function unlockTheme() {
-    if (!theme) { theme = new Audio(THEME); theme.preload = "auto"; theme.loop = true; }
-    if (themeOn) return;
-    theme.muted = true;
-    const attempt = theme.play();
-    attempt?.then(() => { if (!themeOn) { theme.pause(); theme.muted = false; } }).catch(() => { theme.muted = false; });
-  }
-  function startTheme(offset = 0) {
-    if (!theme) return;
+  function startTheme(at) {
+    if (!theme) {
+      theme = new Audio(THEME);
+      theme.preload = "auto";
+      // En boucle, on repart après le silence.
+      theme.addEventListener("ended", () => { if (!themeOn) return; theme.currentTime = THEME_AT; theme.play()?.catch(() => {}); });
+    }
     clearInterval(themeFade);
     themeOn = true;
-    if (muted) return;
-    theme.muted = false;
+    theme.muted = muted;
     try { theme.volume = .85; } catch {}
-    try { theme.currentTime = Math.max(0, offset); } catch {}
+    try { theme.currentTime = at; } catch {}
     theme.play()?.catch(() => {});
+  }
+  // Pendant le silence, on recale le thème sur la vidéo (la musique n'a pas encore commencé).
+  function syncTheme(video) {
+    if (!theme || !themeOn || video.currentTime > THEME_AT - .3) return;
+    if (Math.abs(theme.currentTime - video.currentTime) > .08) { try { theme.currentTime = video.currentTime; } catch {} }
   }
   // Fondu en un nombre fixe de pas : sur iOS le volume ne bouge pas, on coupe quand même à la fin.
   function stopTheme(now = false) {
