@@ -138,6 +138,8 @@
     index: -1,
     lockedIndex: -1,
     lockedChoice: -1,
+    rooms: null,
+    roomsConnection: null,
     reveal: null,
     pendingReveal: null,
     nextQuestion: null,
@@ -1636,6 +1638,7 @@
 
   async function exitImmersive() {
     if (online.active) onlineLeave();
+    hideOnline();
     state.launchToken += 1;
     state.launchPending = false;
     state.startingGame = false;
@@ -1845,20 +1848,42 @@
     }, true);
     $("#kqmOnlineOpen").addEventListener("click", () => { online.view = online.active ? "lobby" : "home"; online.error = ""; showOnline(); });
     $("#kqmOnlineCard").addEventListener("click", onlineCardClick);
-    $("#kqmOnlineCard").addEventListener("submit", (event) => {
-      event.preventDefault();
-      const code = String(new FormData(event.target).get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (code.length !== 4) { online.error = "Le code fait 4 caractères."; return renderOnlineCard(); }
-      onlineConnect(code, false);
-    });
   }
 
   function showOnline() {
-    renderOnlineCard();
     $("#kqmOnline").hidden = false;
-    requestAnimationFrame(() => $("#kqmOnlineCard input")?.focus());
+    renderOnlineCard();
   }
-  function hideOnline() { const overlay = $("#kqmOnline"); if (overlay) overlay.hidden = true; }
+  function hideOnline() {
+    const overlay = $("#kqmOnline");
+    if (overlay) overlay.hidden = true;
+    unwatchRooms();
+  }
+
+  // Liste en direct des serveurs ouverts, seulement tant que l'écran d'accueil « En ligne » est affiché.
+  function watchRooms() {
+    if (online.roomsConnection || !window.ImmigreOnline) return;
+    const connection = window.ImmigreOnline.open("/qvgdk-list", {
+      onMessage: (message) => {
+        if (online.roomsConnection !== connection || message.t !== "rooms" || !Array.isArray(message.rooms)) return;
+        online.rooms = message.rooms;
+        if (online.view === "home" && !$("#kqmOnline").hidden) renderOnlineCard();
+      },
+      onStatus: (status, detail) => {
+        if (online.roomsConnection !== connection || status !== "off") return;
+        online.roomsConnection = null;
+        online.rooms = [];
+        if (detail) online.error = detail;
+        if (online.view === "home" && !$("#kqmOnline").hidden) renderOnlineCard();
+      },
+    });
+    online.roomsConnection = connection;
+  }
+  function unwatchRooms() {
+    online.roomsConnection?.close();
+    online.roomsConnection = null;
+    online.rooms = null;
+  }
 
   function avatarHtml(player) {
     const initial = safeText(String(player.name || "?").trim().charAt(0).toUpperCase() || "?");
@@ -1880,7 +1905,7 @@
       title = "Le salon";
       const host = onlineIsHost();
       const themes = online.themes.length ? online.themes.join(" · ") : "Questions générales";
-      body = `<div class="kqm-online-code"><small>CODE DU SALON</small><strong>${safeText(online.code)}</strong><span>Donne ce code à tes potes</span></div>
+      body = `<div class="kqm-online-code"><small>SERVEUR</small><strong class="kqm-online-server">Serveur ${frenchOf(onlineName(online.host))}</strong><span>Visible dans « En ligne » : tes potes n'ont qu'à appuyer sur Rejoindre.</span></div>
         <ul class="kqm-online-lobby">${online.players.map((player) => `<li class="${player.id === online.meId ? "is-me" : ""}">${avatarHtml(player)}<strong>${safeText(player.name)}</strong>${player.id === online.host ? "<em>HÔTE</em>" : ""}${player.id === online.meId ? "<small>toi</small>" : ""}${host && player.id !== online.meId ? `<button type="button" data-online-kick="${safeText(player.id)}" aria-label="Retirer ${safeText(player.name)}">×</button>` : ""}</li>`).join("")}</ul>
         <p class="kqm-online-themes"><small>QUESTIONS</small>${safeText(themes)}${host ? ' <button type="button" data-online-themes>Changer</button>' : ""}</p>
         <div class="kqm-online-actions">${host
@@ -1888,9 +1913,20 @@
           : `<p class="kqm-online-note">En attente ${frenchOf(onlineName(online.host))} pour lancer…</p>`}
           <button class="kqm-secondary" type="button" data-online-leave>Quitter le salon</button></div>`;
     } else {
+      watchRooms();
+      const rooms = online.rooms;
+      const list = rooms === null
+        ? '<p class="kqm-online-note">Recherche des serveurs…</p>'
+        : rooms.length
+          ? `<ul class="kqm-online-lobby kqm-online-rooms">${rooms.map((room) => {
+            const open = room.phase === "lobby" && room.players < room.max;
+            const label = room.phase !== "lobby" ? "En partie" : open ? "Rejoindre" : "Complet";
+            return `<li>${avatarHtml(room.host)}<span class="kqm-online-room-info"><strong>Serveur ${frenchOf(room.host.name || "sans nom")}</strong><small>${room.players}/${room.max} joueur${room.players > 1 ? "s" : ""} · ${room.phase === "lobby" ? "en attente" : "partie en cours"}</small></span><button class="kqm-online-join-room" type="button" data-online-join="${safeText(room.code)}"${open ? "" : " disabled"}>${label}</button></li>`;
+          }).join("")}</ul>`
+          : '<p class="kqm-online-note kqm-online-empty">Aucun serveur ouvert pour l’instant. Crée le tien, les autres le verront ici.</p>';
       body = `<p class="kqm-online-note">La même partie pour tout le monde, en même temps. Chacun ses jokers, on révèle quand tout le monde a validé.</p>
-        <div class="kqm-online-actions">${lastRoom() ? `<button class="kqm-secondary" type="button" data-online-rejoin>Revenir dans le salon ${safeText(lastRoom())}</button>` : ""}<button class="kqm-primary" type="button" data-online-create><span>✦</span> CRÉER UN SALON</button></div>
-        <form class="kqm-online-join"><label for="kqmOnlineCode">Rejoindre avec un code</label><div><input id="kqmOnlineCode" name="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" /><button class="kqm-secondary" type="submit">Rejoindre</button></div></form>`;
+        <p class="kqm-online-themes kqm-online-rooms-title"><small>SERVEURS OUVERTS</small></p>${list}
+        <div class="kqm-online-actions">${lastRoom() ? `<button class="kqm-secondary" type="button" data-online-rejoin>Revenir dans ma partie</button>` : ""}<button class="kqm-primary" type="button" data-online-create><span>✦</span> CRÉER UN SERVEUR</button></div>`;
     }
     card.innerHTML = `<header><div><small>QVGDK EN LIGNE</small><h2 id="kqmOnlineTitle">${title}</h2></div><button type="button" data-online-close aria-label="${online.active ? "Quitter le salon" : "Fermer"}">×</button></header>${error}${body}`;
   }
@@ -1901,6 +1937,7 @@
     if (target.matches("[data-online-close]")) { if (online.active) onlineLeave(); hideOnline(); }
     else if (target.matches("[data-online-create]")) onlineConnect(randomCode(), true);
     else if (target.matches("[data-online-rejoin]")) onlineConnect(lastRoom(), false);
+    else if (target.matches("[data-online-join]")) onlineConnect(target.dataset.onlineJoin, false);
     else if (target.matches("[data-online-leave]")) { onlineLeave(); hideOnline(); }
     else if (target.matches("[data-online-themes]")) openThemePicker();
     else if (target.matches("[data-online-kick]")) online.connection?.send({ t: "kick", id: target.dataset.onlineKick });
@@ -1928,6 +1965,7 @@
   function onlineConnect(code, create, attempt = 0) {
     if (!window.ImmigreOnline) { online.error = "Le mode en ligne n'est pas disponible."; return renderOnlineCard(); }
     online.connection?.close();
+    unwatchRooms();
     Object.assign(online, { active: true, code, view: "connecting", error: "", phase: "", players: [], meId: "", status: "lobby", leaving: false, queue: [] });
     rememberRoom(code);
     renderOnlineCard();

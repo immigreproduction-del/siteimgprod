@@ -8,16 +8,12 @@
 .kqm-online-actions { display: grid; gap: 10px; margin-top: 18px; }
 .kqm-online-actions .kqm-primary, .kqm-online-actions .kqm-secondary { width: 100%; }
 .kqm-online-actions .kqm-online-note { margin: 0; text-align: center; color: rgba(255,255,255,.7); font-size: .7rem; }
-.kqm-online-join { display: grid; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(92,233,255,.18); }
-.kqm-online-join label { color: var(--kqm-cyan); font-size: .56rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
-.kqm-online-join div { display: flex; gap: 8px; }
-.kqm-online-join input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid rgba(255,212,95,.5); border-radius: 999px; background: rgba(3,6,22,.8); color: #fff; font: inherit; font-size: 1.1rem; font-weight: 900; letter-spacing: .3em; text-align: center; text-transform: uppercase; }
-.kqm-online-join input:focus { outline: 2px solid var(--kqm-gold); outline-offset: 2px; }
 
 .kqm-online-code { display: grid; justify-items: center; gap: 2px; margin-top: 16px; padding: 14px; border: 1px solid rgba(255,212,95,.4); border-radius: 12px; background: radial-gradient(circle at 50% 0%, rgba(25,118,255,.32), rgba(4,8,28,.8)); }
 .kqm-online-code small { color: var(--kqm-cyan); font-size: .54rem; font-weight: 900; letter-spacing: .16em; }
 .kqm-online-code strong { color: var(--kqm-gold); font-size: clamp(2rem, 9vw, 2.8rem); letter-spacing: .28em; text-indent: .28em; user-select: all; }
-.kqm-online-code span { color: rgba(255,255,255,.62); font-size: .62rem; }
+.kqm-online-code span { color: rgba(255,255,255,.62); font-size: .62rem; text-align: center; }
+.kqm-online-code .kqm-online-server { font-size: clamp(1.1rem, 5vw, 1.4rem); letter-spacing: .02em; text-indent: 0; text-align: center; user-select: auto; }
 
 .kqm-online-lobby { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
 .kqm-online-lobby li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border: 1px solid rgba(92,233,255,.18); border-radius: 10px; background: rgba(11,18,59,.66); }
@@ -26,6 +22,15 @@
 .kqm-online-lobby em { padding: 3px 8px; border-radius: 999px; background: var(--kqm-gold); color: #171124; font-size: .5rem; font-style: normal; font-weight: 950; letter-spacing: .1em; }
 .kqm-online-lobby small { color: rgba(255,255,255,.55); font-size: .6rem; }
 .kqm-online-lobby button { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid rgba(255,96,120,.4); border-radius: 50%; background: transparent; color: #ffb3c0; font-size: 1rem; }
+
+/* Serveurs ouverts */
+.kqm-online-rooms-title { margin-top: 16px; }
+.kqm-online-rooms { max-height: min(42vh, 300px); overflow-y: auto; }
+.kqm-online-room-info { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.kqm-online-room-info strong { flex: none; }
+.kqm-online-lobby .kqm-online-join-room { width: auto; height: 34px; padding: 0 14px; border: 1px solid var(--kqm-gold); border-radius: 999px; background: linear-gradient(180deg, #ffd45f, #e0a92a); color: #171124; font: inherit; font-size: .62rem; font-weight: 950; letter-spacing: .06em; text-transform: uppercase; }
+.kqm-online-lobby .kqm-online-join-room:disabled { border-color: rgba(255,255,255,.2); background: transparent; color: rgba(255,255,255,.5); }
+.kqm-online-empty { padding: 14px; border: 1px dashed rgba(92,233,255,.25); border-radius: 10px; text-align: center; }
 
 .kqm-online-themes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 12px 0 0; color: #fff; font-size: .68rem; }
 .kqm-online-themes small { color: var(--kqm-cyan); font-size: .52rem; font-weight: 900; letter-spacing: .14em; }
