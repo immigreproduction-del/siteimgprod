@@ -1,8 +1,8 @@
 /* Les Toits — à gauche de la Forêt. Le vieux quartier au crépuscule, vu d'en haut.
    Le vieil immeuble de travers et sa loge du Plateau QVGDK, la laverie et son château d'eau,
-   la corde à linge jusqu'au Studio Immigré et son antenne, le Kebab Chez Kaf et le néon KAFPOINTS.
+   la corde à linge jusqu'au Studio Immigré et son antenne, le Kafé Chez Kaf et le néon KAFPOINTS.
    Chemins : rue → bouche d'égout (vapeur) → laverie → échelle → château d'eau → corde à linge → studio
-   → antenne ; rue → benne / store → toit du kebab → passerelle du néon ; gouttière → terrasse → loge ;
+   → antenne ; rue → benne / store → toit du Kafé → passerelle du néon ; gouttière → terrasse → loge ;
    cheminée (vapeur) → très haut. */
 (() => {
   "use strict";
@@ -32,7 +32,7 @@
   const LINE = [[552, 300], [590, 318], [625, 330], [660, 334], [690, 337]];
   const STUDIO = { x1: 690, x2: 900, eave: 344, ridgeX: 795, ridge: 250 };
   const NEST = { x1: 770, x2: 820, y: 142 };
-  const KEBAB = { x1: 930, x2: 1170, roof: 460 };
+  const KAFE = { x1: 930, x2: 1170, roof: 460 };
   const BOARD = { x1: 1000, x2: 1160, top: 326, bottom: 388, walk: 398 };
   const AWNING = { x1: 958, x2: 1094, y: 562 };
   const VENT = { x1: 944, x2: 986, top: 440 };
@@ -51,7 +51,7 @@
     ...ledge([[680, 348], [STUDIO.ridgeX, STUDIO.ridge]]),
     ...ledge([[STUDIO.ridgeX, STUDIO.ridge], [910, 348]]),
     { x1: NEST.x1, x2: NEST.x2, y1: NEST.y, y2: NEST.y },
-    { x1: KEBAB.x1 - 6, x2: KEBAB.x2 + 6, y1: KEBAB.roof, y2: KEBAB.roof },
+    { x1: KAFE.x1 - 6, x2: KAFE.x2 + 6, y1: KAFE.roof, y2: KAFE.roof },
     { x1: BOARD.x1 - 6, x2: BOARD.x2 + 6, y1: BOARD.walk, y2: BOARD.walk },
     { x1: BOARD.x1 + 4, x2: BOARD.x2 - 4, y1: BOARD.top, y2: BOARD.top },
     { x1: AWNING.x1, x2: AWNING.x2, y1: AWNING.y, y2: AWNING.y },
@@ -71,7 +71,7 @@
   const chimneyOn = puff(5, 1.2, 2.6);
   const launchers = [
     { x1: MANHOLE.x - 20, x2: MANHOLE.x + 20, y1: 600, y2: STREET + 2, power: 1115, active: manholeOn },
-    { x1: VENT.x1 + 2, x2: VENT.x2 - 2, y1: 430, y2: KEBAB.roof + 2, power: 960, active: ventOn },
+    { x1: VENT.x1 + 2, x2: VENT.x2 - 2, y1: 430, y2: KAFE.roof + 2, power: 960, active: ventOn },
     { x1: CHIMNEY.x1, x2: CHIMNEY.x2, y1: 280, y2: CHIMNEY.top + 2, power: 930, active: chimneyOn },
   ];
 
@@ -169,7 +169,7 @@
     oldBuilding(ctx);
     laundry(ctx);
     studio(ctx);
-    kebab(ctx);
+    kafe(ctx);
     embankment(ctx);
   }
 
@@ -268,7 +268,7 @@
     });
     star(ctx, BOOTH.door, 250, 8, "#ffd23e");
     Ink.signText(ctx, "PLATEAU", BOOTH.door, 216, { size: 13, color: "#ffd23e", seed: 39 });
-    // Petit papier punaisé : la porte n'ouvre pas encore.
+    // Petit papier punaisé : la loge mène au plateau.
     ctx.save();
     ctx.translate(BOOTH.door + 2, 266);
     ctx.rotate(0.08);
@@ -277,7 +277,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = INK;
-    ctx.fillText("BIENTÔT", 0, 1);
+    ctx.fillText("ENTREZ ↓", 0, 1);
     ctx.restore();
   }
 
@@ -372,32 +372,32 @@
     Props.board(ctx, NEST.x1 - 4, NEST.y, NEST.x2 + 4, NEST.y, 8, 72, METAL);
   }
 
-  // Kebab Chez Kaf : façade jaune, vitrine, broche, extracteur, panneau du néon KAFPOINTS.
-  function kebab(ctx) {
-    paint(ctx, hand([[KEBAB.x1, KEBAB.roof + 2], [KEBAB.x2, KEBAB.roof], [KEBAB.x2 + 2, STREET + 6], [KEBAB.x1 - 2, STREET + 6]], { seed: 81, amp: 1, step: 18 }), {
+  // Kafé Chez Kaf : façade jaune, vitrine, machine à expresso, extracteur, panneau du néon KAFPOINTS.
+  function kafe(ctx) {
+    paint(ctx, hand([[KAFE.x1, KAFE.roof + 2], [KAFE.x2, KAFE.roof], [KAFE.x2 + 2, STREET + 6], [KAFE.x1 - 2, STREET + 6]], { seed: 81, amp: 1, step: 18 }), {
       fill: "#f2bf50", dark: "rgba(140, 70, 0, .42)", light: "rgba(255, 245, 200, .55)", shadow: [8, 0], shine: [5, 0], line: 3,
     });
-    Props.board(ctx, KEBAB.x1 - 8, KEBAB.roof, KEBAB.x2 + 8, KEBAB.roof, 11, 82, STONE);
+    Props.board(ctx, KAFE.x1 - 8, KAFE.roof, KAFE.x2 + 8, KAFE.roof, 11, 82, STONE);
     win(ctx, 952, 486, 42, 44, true, 83, "#c0392b");
     win(ctx, 1032, 484, 42, 44, false, 84, "#c0392b");
     win(ctx, 1112, 486, 42, 44, true, 85, "#c0392b");
-    // Vitrine chaude, broche qui tourne derrière (dessinée plus loin).
+    // Vitrine chaude, la machine à expresso derrière (dessinée plus loin).
     paint(ctx, hand([[964, 586], [1088, 584], [1088, STREET + 2], [964, STREET + 2]], { seed: 86, amp: 0.6 }), {
       fill: "#ffd98a", dark: "rgba(200, 90, 10, .45)", light: "rgba(255,255,255,.6)", shadow: [5, 5], shine: [4, 4], line: 2.8,
     });
     paint(ctx, hand([[1104, STREET + 2], [1104, 596], [1150, 594], [1150, STREET + 2]], { seed: 87, amp: 0.6 }), {
       fill: "#7a2a1c", dark: "rgba(0,0,0,.4)", light: "rgba(255,200,150,.25)", shadow: [4, 0], line: 2.8,
     });
-    // Enseigne en drapeau : le kebab.
+    // Enseigne en drapeau : une tasse fumante.
     stroke(ctx, [[1150, 596], [1166, 596]], { width: 5, color: INK, inner: "#8d93ad", innerWidth: 2.4 });
     paint(ctx, hand([[1144, 600], [1186, 600], [1186, 642], [1144, 642]], { seed: 88, amp: 0.4, round: 3, step: 8 }), { fill: "#fff3d6", dark: "rgba(160, 90, 20, .35)", shadow: [3, 3], line: 2.4 });
-    if (IMG.kebab) Maps.imageContain(ctx, IMG.kebab, 1148, 604, 34, 34);
+    cup(ctx, 1165, 626, 1.25);
     // Extracteur (l'hélice tourne plus loin).
-    paint(ctx, hand([[VENT.x1, KEBAB.roof], [VENT.x1 + 2, VENT.top], [VENT.x2 - 2, VENT.top - 1], [VENT.x2, KEBAB.roof]], { seed: 89, amp: 0.4 }), { ...METAL, shadow: [5, 0], shine: [3, 0], line: 2.6 });
+    paint(ctx, hand([[VENT.x1, KAFE.roof], [VENT.x1 + 2, VENT.top], [VENT.x2 - 2, VENT.top - 1], [VENT.x2, KAFE.roof]], { seed: 89, amp: 0.4 }), { ...METAL, shadow: [5, 0], shine: [3, 0], line: 2.6 });
     // Panneau du néon : pieds, passerelle, cadre (les lettres s'allument plus loin).
     for (const x of [1020, 1140]) {
-      stroke(ctx, [[x, BOARD.bottom], [x, KEBAB.roof + 2]], { width: 8, color: INK, inner: "#5a5f78", innerWidth: 4 });
-      stroke(ctx, [[x - 12, KEBAB.roof], [x + 12, BOARD.walk + 10]], { width: 4, color: INK, inner: "#5a5f78", innerWidth: 1.8 });
+      stroke(ctx, [[x, BOARD.bottom], [x, KAFE.roof + 2]], { width: 8, color: INK, inner: "#5a5f78", innerWidth: 4 });
+      stroke(ctx, [[x - 12, KAFE.roof], [x + 12, BOARD.walk + 10]], { width: 4, color: INK, inner: "#5a5f78", innerWidth: 1.8 });
     }
     Props.board(ctx, BOARD.x1 - 8, BOARD.walk, BOARD.x2 + 8, BOARD.walk, 8, 90, { fill: "#5a5f78", dark: "rgba(0,0,20,.45)", light: "rgba(200,205,240,.45)" });
     paint(ctx, hand([[BOARD.x1, BOARD.top], [BOARD.x2, BOARD.top - 1], [BOARD.x2 + 1, BOARD.bottom], [BOARD.x1 - 1, BOARD.bottom + 1]], { seed: 91, amp: 0.5 }), {
@@ -443,8 +443,8 @@
   const standing = (crowd, x1, x2, y) => crowd.filter((p) => p.body.ground && p.body.x >= x1 && p.body.x <= x2 && Math.abs(p.body.y - y) < 4);
   const justLanded = (crowd, x1, x2, y, within = 0.35) => crowd.some((p) => p.body.x >= x1 && p.body.x <= x2 && Math.abs(p.body.y - y) < 4 && p.body.time - p.body.landed < within);
 
-  // La grenouille du toit du kebab, casque sur les oreilles.
-  const FROGS = [WorldFrogs.create({ spots: [[1046, KEBAB.roof], [1096, KEBAB.roof], [1156, KEBAB.roof]], range: [960, 1160], music: true, hat: "headphones", lines: ["le kebab d'en bas il est trop bon", "monte sur le néon", "Immigré FM ça tape"] })];
+  // La grenouille du toit du Kafé, casque sur les oreilles.
+  const FROGS = [WorldFrogs.create({ spots: [[1046, KAFE.roof], [1096, KAFE.roof], [1156, KAFE.roof]], range: [960, 1160], music: true, hat: "headphones", lines: ["le Kafé d'en bas il est trop bon", "monte sur le néon", "Immigré FM ça tape"] })];
 
   let lastT = 0;
   function animate(ctx, t, crowd) {
@@ -456,7 +456,7 @@
     }
     television(ctx, t);
     washers(ctx, t);
-    rotisserie(ctx, t);
+    espresso(ctx, t);
     fan(ctx, t);
     neon(ctx, t, crowd);
     onAir(ctx, t, crowd);
@@ -531,36 +531,93 @@
     });
   }
 
-  // La broche du kebab qui tourne dans la vitrine.
-  function rotisserie(ctx, t) {
-    const x = 1012;
+  // Tasse de café : soucoupe, anse, café dedans.
+  function cup(ctx, x, y, k = 1) {
+    paint(ctx, [[x - 15 * k, y + 6 * k], [x + 15 * k, y + 6 * k], [x + 12 * k, y + 10 * k], [x - 12 * k, y + 10 * k]], { fill: "#f4f1fa", line: 2, heavy: false });
+    ctx.beginPath();
+    ctx.ellipse(x + 10 * k, y - 4 * k, 5 * k, 5.5 * k, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 3.4 * k;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.lineWidth = 1.6 * k;
+    ctx.strokeStyle = "#f4f1fa";
+    ctx.stroke();
+    paint(ctx, [[x - 10 * k, y - 12 * k], [x + 10 * k, y - 12 * k], [x + 7 * k, y + 6 * k], [x - 7 * k, y + 6 * k]], { fill: "#f4f1fa", dark: "rgba(80, 60, 120, .25)", line: 2, heavy: false });
+    ctx.fillStyle = "#5a3216";
+    ctx.beginPath();
+    ctx.ellipse(x, y - 11 * k, 8.4 * k, 2 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Machine à expresso dans la vitrine : chrome, deux becs, tasses, la vapeur monte quand elle coule.
+  function espresso(ctx, t) {
+    const x = 1026;
     ctx.save();
-    const glow = ctx.createRadialGradient(x, 628, 4, x, 628, 60);
-    glow.addColorStop(0, "rgba(255, 150, 40, .5)");
-    glow.addColorStop(1, "rgba(255, 150, 40, 0)");
+    const glow = ctx.createRadialGradient(x, 628, 4, x, 628, 64);
+    glow.addColorStop(0, "rgba(255, 190, 90, .45)");
+    glow.addColorStop(1, "rgba(255, 190, 90, 0)");
     ctx.fillStyle = glow;
-    ctx.fillRect(x - 60, 570, 120, 110);
-    const cone = [[x - 16, 600], [x + 16, 600], [x + 10, 664], [x - 10, 664]];
-    const shape = paint(ctx, cone, { fill: "#a85a2a", dark: "rgba(80, 25, 5, .5)", light: "rgba(255, 190, 120, .5)", shadow: [5, 0], shine: [3, 0], line: 2.4, heavy: false });
-    ctx.clip(shape);
-    ctx.strokeStyle = "rgba(70, 20, 5, .55)";
-    ctx.lineWidth = 2;
-    const turn = (t * 26) % 10;
-    for (let y = 596 + turn; y < 668; y += 10) {
-      ctx.beginPath();
-      ctx.moveTo(x - 18, y);
-      ctx.lineTo(x + 18, y - 4);
-      ctx.stroke();
-    }
+    ctx.fillRect(x - 64, 570, 128, 110);
     ctx.restore();
-    stroke(ctx, [[x, 592], [x, 674]], { width: 4, color: INK, inner: "#c9ccd8", innerWidth: 1.8 });
+    // Le comptoir.
+    paint(ctx, [[970, 652], [1084, 652], [1084, 664], [970, 664]], { fill: "#7a4520", dark: "rgba(40, 15, 0, .45)", line: 2.2, heavy: false });
+    // Le corps chromé et son plateau à tasses.
+    paint(ctx, [[x - 34, 604], [x + 34, 604], [x + 34, 652], [x - 34, 652]], { fill: "#c9ccd8", dark: "rgba(40, 45, 70, .4)", light: "rgba(255,255,255,.75)", shadow: [5, 0], shine: [3, 0], line: 2.4, heavy: false });
+    paint(ctx, [[x - 30, 598], [x + 30, 598], [x + 30, 604], [x - 30, 604]], { fill: "#9aa0b8", line: 2, heavy: false });
+    cup(ctx, x - 16, 594, 0.42);
+    cup(ctx, x + 2, 594, 0.42);
+    cup(ctx, x + 19, 594, 0.42);
+    ctx.fillStyle = "#c0392b";
+    ctx.fillRect(x - 30, 612, 60, 7);
+    ctx.font = '700 7px "Monde Oswald", Impact, sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff6d8";
+    ctx.fillText("KAFÉ", x, 616);
+    // Manomètre.
+    ctx.beginPath();
+    ctx.arc(x, 630, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff6d8";
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    const needle = -2.2 + Math.sin(t * 0.9) * 0.4 + 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, 630);
+    ctx.lineTo(x + Math.cos(needle) * 5, 630 + Math.sin(needle) * 5);
+    ctx.stroke();
+    // Deux becs, deux tasses ; le café coule par moments.
+    const pouring = (t % 7) < 3;
+    for (const bx of [x - 20, x + 20]) {
+      paint(ctx, [[bx - 6, 640], [bx + 6, 640], [bx + 4, 646], [bx - 4, 646]], { fill: "#3d4260", line: 1.6, heavy: false });
+      if (pouring) {
+        ctx.strokeStyle = "#5a3216";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bx, 646);
+        ctx.lineTo(bx + Math.sin(t * 9) * 0.4, 651);
+        ctx.stroke();
+      }
+      cup(ctx, bx, 657, 0.4);
+    }
+    // Vapeur au-dessus de la machine.
+    if (pouring) {
+      for (let i = 0; i < 3; i += 1) {
+        const p = (t * 0.7 + i / 3) % 1;
+        ctx.fillStyle = `rgba(255, 250, 240, ${(1 - p) * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(x + 24 + Math.sin(t * 3 + i) * 4, 596 - p * 34, 3 + p * 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   // Hélice de l'extracteur : tourne vite quand il souffle.
   function fan(ctx, t) {
     const speed = ventOn(t) ? 30 : 6;
     const x = (VENT.x1 + VENT.x2) / 2;
-    const y = (VENT.top + KEBAB.roof) / 2;
+    const y = (VENT.top + KAFE.roof) / 2;
     ctx.save();
     ctx.translate(x, y);
     ctx.beginPath();
@@ -780,7 +837,7 @@
     });
   }
 
-  // Store du kebab : on y saute, il s'enfonce et rebondit doucement.
+  // Store du Kafé : on y saute, il s'enfonce et rebondit doucement.
   let awnDip = 0;
   let awnV = 0;
   function awning(ctx, t, dt, crowd) {
@@ -810,7 +867,7 @@
     const valance = [[x1 - 10, front], [x2 + 10, front]];
     for (let x = x2 + 10; x >= x1 - 10; x -= 17) valance.push([x, front + 13], [x - 8.5, front + 16], [x - 17, front + 13]);
     paint(ctx, valance, { fill: "#e53c3c", dark: "rgba(80, 0, 0, .35)", shadow: [0, 3], line: 2.4 });
-    Ink.signText(ctx, "CHEZ KAF", (x1 + x2) / 2, front + 8, { size: 12, color: "#fff6d8", seed: 92, line: 2.6 });
+    Ink.signText(ctx, "KAFÉ CHEZ KAF", (x1 + x2) / 2, front + 8, { size: 12, color: "#fff6d8", seed: 92, line: 2.6 });
   }
 
   // Benne : le couvercle claque quand on atterrit dessus.
@@ -948,13 +1005,29 @@
     steam(ctx, t, MANHOLE.x, STREET, 300, manholeOn(t), "235, 235, 250", 0.1);
     steam(ctx, t, (VENT.x1 + VENT.x2) / 2, VENT.top, 220, ventOn(t), "240, 225, 205", 0.4);
     steam(ctx, t, (CHIMNEY.x1 + CHIMNEY.x2) / 2, CHIMNEY.top - 4, 240, chimneyOn(t), "225, 225, 240", 0.7);
-    // Une odeur de kebab qui s'échappe de l'extracteur.
-    if (ventOn(t) && IMG.kebab) {
-      const p = (t * 1.2) % 1;
-      ctx.save();
-      ctx.globalAlpha = (1 - p) * 0.8;
-      ctx.drawImage(IMG.kebab, (VENT.x1 + VENT.x2) / 2 - 10 + Math.sin(t * 4) * 8, VENT.top - 30 - p * 150, 20, 20);
-      ctx.restore();
+    // L'odeur du café qui s'échappe de l'extracteur : des grains qui montent.
+    if (ventOn(t)) {
+      for (let i = 0; i < 2; i += 1) {
+        const p = (t * 1.1 + i / 2) % 1;
+        const bx = (VENT.x1 + VENT.x2) / 2 + Math.sin(t * 4 + i * 2) * 8;
+        const by = VENT.top - 26 - p * 150;
+        ctx.save();
+        ctx.globalAlpha = (1 - p) * 0.85;
+        ctx.translate(bx, by);
+        ctx.rotate(t * 2 + i);
+        ctx.fillStyle = "#6b3e1f";
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.quadraticCurveTo(-2.5, 0, 0, 6);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     LAMPS.forEach((x, i) => {
       const flicker = i === 1 && Math.sin(t * 17) * Math.sin(t * 2.3) > 0.85 ? 0.4 : 1;

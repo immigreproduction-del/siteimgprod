@@ -937,7 +937,7 @@
         const age = now - bubble.at;
         const left = bubble.until - now;
         const pop = easeOutBack(clamp(age / 220, 0, 1));
-        const alpha = clamp(left / 450, 0, 1) * (newest ? 1 : 0.88);
+        const alpha = clamp(left / 450, 0, 1) * (newest ? 1 : 0.62);
         const bx = side > 0 ? mouthX + 20 : mouthX - 20 - w;
         const by = bottom - h;
         const anchorX = side > 0 ? bx : bx + w;
@@ -950,7 +950,7 @@
         ctx.shadowBlur = 8;
         ctx.shadowOffsetY = 2;
         roundRect(ctx, bx, by, w, h, 11);
-        ctx.fillStyle = "rgba(255, 252, 246, .97)";
+        ctx.fillStyle = "rgba(255, 252, 246, .9)";
         ctx.fill();
         ctx.shadowColor = "transparent";
         if (newest) {
