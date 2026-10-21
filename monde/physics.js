@@ -7,7 +7,8 @@
    - surfaces : segments où l'on marche (solid = sol qu'on ne traverse pas ; sinon plateforme
      qu'on traverse par en dessous). Options : bounce (rebond, vitesse en px/s), slide (toboggan),
      seat (on peut s'y asseoir avec ↓), move(t) → [dx, dy] (plateforme mobile, horloge commune).
-   - climbs : zones où l'on grimpe (liane, échelle, filet) avec ↑ / ↓.
+   - climbs : zones où l'on grimpe (liane, échelle, filet) avec ↑ / ↓. stairs : un escalier, monté
+     de dos à pied plutôt qu'à la force des bras (seulement le dessin change).
    - waters : zones d'eau où l'on nage.
    - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs. */
 (() => {
@@ -163,6 +164,7 @@
       }
     }
     if (body.climb) {
+      body.stairs = Boolean(climbZone?.stairs);
       if (!climbZone) body.climb = false;
       else if (jumpPressed) {
         body.climb = false;

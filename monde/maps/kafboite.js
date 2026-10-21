@@ -1,11 +1,13 @@
 /* La Kafboîte illustrée : la cave voûtée du château du Bon Roi devenue boîte de nuit (↓ devant la
    grande porte de Kafville). Le décor est une illustration (assets/monde/kafboite/salle.webp) ; tout ce
    qui bouge est posé par-dessus : faisceaux qui balaient la salle, boule à facettes, dalles de la piste,
-   membranes des enceintes, bougies et lanternes, néons, DJ, barman et fêtards. Les enseignes, le bandeau
-   et le médaillon sont écrits ici (l'illustration les laisse vides) : les logos restent nets.
+   membranes des enceintes, bougies et lanternes, néons, DJ Kafka, barman et fêtards. Les enseignes, le
+   bandeau et le médaillon sont écrits ici (l'illustration les laisse vides) : les logos restent nets.
+   C'est la boîte de Kafkalino : DJ Kafka aux platines, le panneau découpé de Kafkalino et sa bande, les
+   blasons du Bon Roi et du Kafky sur les bannières, « ♥ !love ♥ » sous l'enseigne, les ampoules Love.
    L'ancienne boîte dessinée (maps/boite.js) est au bout à droite, le temps de choisir laquelle on garde.
    Chemins : sol → tabourets (↓ pour s'asseoir) → comptoir → enceintes ; sol → cabine du DJ → enceintes ;
-   sol → tonneaux et guéridon. Sortie : ↓ au pied de l'escalier. */
+   sol → tonneaux et guéridon. Sortie : ↑ au pied de l'escalier, on monte les marches jusqu'à la porte. */
 (() => {
   "use strict";
 
@@ -34,7 +36,8 @@
   const FLOOR = P(790);
   const SCREEN = { x: P(675), y: P(246), w: P(388), h: P(178), fit: "cover" };
   const STOOLS = [1315, 1451, 1589];
-  const STAIRS = { x: P(110), w: P(240) };
+  // L'escalier vers la porte du château : on le monte de dos (↑), la sortie est en haut.
+  const STAIRS = { x1: P(88), x2: P(222), top: P(392) };
 
   const surfaces = [
     { x1: -40, x2: W + 40, y1: FLOOR, y2: FLOOR, solid: true },
@@ -197,6 +200,7 @@
     }
     ctx.drawImage(image, 0, 0, W, H);
     medallion(ctx);
+    crests(ctx);
     signs(ctx);
     // Le trou où passe la vidéo (screen.js la glisse sous la toile).
     ctx.clearRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
@@ -235,13 +239,39 @@
     const [px, py] = centerOf(PINK_SIGN);
     const pw = P(PINK_SIGN.x2 - PINK_SIGN.x1);
     neonText(ctx, "KAFBOÎTE", px, py - 8, { size: 44, width: pw - 22, color: PINK, core: "#ffe6f4" });
-    neonText(ctx, "IMMIGRÉ PRODUCTION", px, py + 22, { size: 11, width: pw - 40, color: PINK, core: "#fff3fa", spacing: 2.4, weight: 600 });
+    neonText(ctx, "♥ !love ♥", px, py + 23, { size: 17, width: pw - 60, color: PINK, core: "#fff3fa", spacing: 1.5 });
     const [cx, cy] = centerOf(CYAN_SIGN);
     neonText(ctx, "KAFBAR", cx, cy + 1, { size: 38, width: P(CYAN_SIGN.x2 - CYAN_SIGN.x1) - 30, color: CYAN, core: "#e9fbff", spacing: 3 });
     // Panneau de sortie au-dessus de la porte du château.
     neonText(ctx, "SORTIE", P(187.5), P(110), { size: 15, width: P(64), color: [190, 255, 200], core: "#ffffff", spacing: 1.2 });
     // Le passage vers l'ancienne boîte, au bout à droite (le temps de choisir).
     neonText(ctx, "ANCIENNE KAFBOÎTE ›", P(1545), P(886), { size: 15, width: P(240), color: GOLD, core: "#fff6dc", spacing: 1.5 });
+  }
+
+  // Les blasons du château du Bon Roi : le roi couronné et le Kafky, à la place des fleurs de lys.
+  const CRESTS = [["bonroi", 375, 203, 35], ["kafky", 619, 372, 27], ["kafky", 1111, 372, 27]];
+  function crests(ctx) {
+    for (const [key, x, y, r] of CRESTS) {
+      const image = IMG[key];
+      if (!image) continue;
+      const [cx, cy, cr] = [P(x), P(y), P(r)];
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, TAU);
+      const cloth = ctx.createRadialGradient(cx, cy - cr * 0.3, 1, cx, cy, cr);
+      cloth.addColorStop(0, "#8a1d3c");
+      cloth.addColorStop(1, "#5c0f28");
+      ctx.fillStyle = cloth;
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = "#e3a84e";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr - 2.4, 0, TAU);
+      ctx.clip();
+      ctx.drawImage(image, cx - cr * 0.95, cy - cr * 0.95, cr * 1.9, cr * 1.9);
+      ctx.restore();
+    }
   }
 
   // Le médaillon doré de la cabine : le logo Immigré Production, avec un reflet.
@@ -282,11 +312,11 @@
     danceFloor(ctx, look, beat, kick, crowd);
     fog(ctx, look, t);
     revellers(ctx, now, dt, crowd);
-    dj(ctx, image, now);
     bartender(ctx, image, t, now, dt, crowd);
     cones(ctx, image, kick);
-    deckLeds(ctx, look, beat);
     candles(ctx, look, t);
+    standee(ctx, beat, kick);
+    loveBulbs(ctx, t);
     neonPulse(ctx, look, kick, t);
     smoke(ctx, look, beat);
     lights(ctx, look, t, beat, kick);
@@ -294,6 +324,9 @@
     // Rien ne déborde sur la vidéo (sinon elle serait teintée).
     ctx.clearRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
     ticker(ctx, look, t);
+    // DJ Kafka, devant le mur et le bandeau : sa tête dépasse au-dessus des platines.
+    dj(ctx, image, now, beat, kick);
+    deckLeds(ctx, look, beat);
   }
 
   // Piste : 7 dalles × 2 rangées en perspective. Elles s'allument par motifs sur le tempo, et toujours
@@ -389,14 +422,144 @@
     ctx.drawImage(image, x1, y1, x2 - x1, y2 - y1, P(x1), P(y1), P(x2 - x1), P(y2 - y1));
   }
 
-  // DJ Kafka : casque sur les oreilles, les bras en l'air, derrière ses platines.
-  const DJ = npc({ c: 0, e: 0, h: 1 }, 1);
-  DJ.body.dance = true;
-  function dj(ctx, image, now) {
-    blink(DJ, now);
-    DJ.anim.breath += 0.016;
-    Art.drawCharacter(ctx, DJ, P(860), P(598), now);
+  // DJ Kafka : la tête du live (lunettes bleues, casque), chemise à carreaux, derrière ses platines.
+  // Il se balance, hoche la tête sur le temps et scratche.
+  const DECK_TOP = P(592);
+  function dj(ctx, image, now, beat, kick) {
+    const x = P(866) + Math.sin(beat * Math.PI) * 2.4;
+    const top = DECK_TOP - 46;
+    // Le buste, derrière les platines.
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x - 26, top, 52, 52, [17, 17, 4, 4]);
+    const shirt = ctx.createLinearGradient(x - 26, 0, x + 26, 0);
+    shirt.addColorStop(0, "#7d2a28");
+    shirt.addColorStop(0.45, "#c4473a");
+    shirt.addColorStop(1, "#6e2220");
+    ctx.fillStyle = shirt;
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = "#1a0f22";
+    ctx.stroke();
+    ctx.clip();
+    ctx.strokeStyle = "rgba(255, 226, 190, .33)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let k = -27; k <= 27; k += 9) { ctx.moveTo(x + k, top); ctx.lineTo(x + k, top + 52); }
+    for (let k = 6; k <= 52; k += 9) { ctx.moveTo(x - 26, top + k); ctx.lineTo(x + 26, top + k); }
+    ctx.stroke();
+    ctx.restore();
+    // Les platines repassent devant le buste.
     cover(ctx, image, 695, 574, 1028, 603);
+    // Les bras jusqu'aux platines ; la main gauche scratche.
+    const scratch = Math.sin(now / 110) * 4;
+    djArm(ctx, x - 20, top + 12, P(802) + scratch, DECK_TOP - 4);
+    djArm(ctx, x + 20, top + 12, P(930), DECK_TOP - 4);
+    // La tête : elle tombe sur chaque temps.
+    const face = IMG.star;
+    if (face) {
+      const size = 54;
+      ctx.drawImage(face, x - size / 2, top + 8 - size + kick * 3, size, size);
+    }
+  }
+
+  function djArm(ctx, x1, y1, x2, y2) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) / 2, Math.max(y1, y2) + 6, x2, y2);
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = "#1a0f22";
+    ctx.stroke();
+    ctx.lineWidth = 5.6;
+    ctx.strokeStyle = "#e9b48c";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x2, y2, 4.2, 0, TAU);
+    ctx.fillStyle = "#e9b48c";
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = "#1a0f22";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Le grand panneau découpé de Kafkalino et sa bande, devant les tonneaux : il se dandine en rythme.
+  // Teinté une fois pour la pénombre de la cave.
+  const STANDEE = { x: P(402), h: 150 };
+  let cutout = null;
+  function standee(ctx, beat, kick) {
+    const image = IMG.fete;
+    if (!image) return;
+    const h = STANDEE.h;
+    const w = (image.width / image.height) * h;
+    if (!cutout) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * 2);
+      canvas.height = Math.round(h * 2);
+      const g = canvas.getContext("2d");
+      g.drawImage(image, 0, 0, canvas.width, canvas.height);
+      g.globalCompositeOperation = "source-atop";
+      const light = g.createLinearGradient(0, 0, 0, canvas.height);
+      light.addColorStop(0, "rgba(255, 120, 200, .10)");
+      light.addColorStop(0.6, "rgba(40, 14, 60, .18)");
+      light.addColorStop(1, "rgba(25, 8, 40, .45)");
+      g.fillStyle = light;
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      cutout = canvas;
+    }
+    // Ombre au sol et pied en carton.
+    ctx.save();
+    ctx.translate(STANDEE.x, FLOOR);
+    ctx.scale(1, 0.16);
+    ctx.beginPath();
+    ctx.arc(0, 0, w * 0.42, 0, TAU);
+    ctx.fillStyle = "rgba(0, 0, 0, .4)";
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#7a5636";
+    ctx.beginPath();
+    ctx.moveTo(STANDEE.x + 4, FLOOR);
+    ctx.lineTo(STANDEE.x + 22, FLOOR - 46);
+    ctx.lineTo(STANDEE.x + 14, FLOOR - 48);
+    ctx.lineTo(STANDEE.x - 6, FLOOR);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(STANDEE.x, FLOOR - 2);
+    ctx.rotate(Math.sin(beat * Math.PI) * 0.03);
+    ctx.scale(1 + kick * 0.012, 1 - kick * 0.018);
+    ctx.drawImage(cutout, -w / 2, -h, w, h);
+    ctx.restore();
+  }
+
+  // Les ampoules « Love » sur les piliers, de chaque côté de l'écran : lueur rose qui vacille.
+  const BULBS = [[546, 300], [1182, 300]];
+  function loveBulbs(ctx, t) {
+    const image = IMG.love;
+    if (!image) return;
+    BULBS.forEach(([bx, by], i) => {
+      const x = P(bx);
+      const y = P(by);
+      const flick = 0.82 + 0.18 * Math.sin(t * 11 + i * 2.3) * Math.sin(t * 3.1 + i);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glow = ctx.createRadialGradient(x, y - 30, 2, x, y - 30, 90);
+      glow.addColorStop(0, `rgba(255, 120, 215, ${0.7 * flick})`);
+      glow.addColorStop(1, "rgba(255, 60, 170, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 90, y - 120, 180, 180);
+      ctx.restore();
+      // La patère, puis l'ampoule debout dessus, allumée (un second passage en « lighter »).
+      ctx.fillStyle = "#2a1a2e";
+      ctx.fillRect(x - 10, y - 2, 20, 5);
+      ctx.drawImage(image, x - 19, y - 55, 38, 54);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.45 * flick;
+      ctx.drawImage(image, x - 19, y - 55, 38, 54);
+      ctx.restore();
+    });
   }
 
   // Le barman : il tire une pinte, la fait glisser sur le comptoir, va essuyer un coin, revient.
@@ -722,14 +885,15 @@
     art: { salle: "/assets/monde/kafboite/salle.webp?v=1" },
     spawn: { x: P(300), y: FLOOR, d: 1 },
     surfaces,
-    climbs: [],
     screen: SCREEN,
     // Le KafBar : on commande devant le comptoir ou sur un tabouret ; le verre glisse depuis la tireuse.
     bar: { x1: P(1215), x2: W, top: P(605), tap: P(TAP), nozzle: P(588), slide: [P(1225), P(1655)] },
     // La cabine du DJ : devant ou sur l'estrade, on lance confettis, fumée ou lasers.
     dj: { x1: P(700), x2: P(1023), floor: FLOOR },
+    // L'escalier : ↑ en bas des marches, on monte de dos ; arrivé en haut, on passe la porte.
+    climbs: [{ x1: STAIRS.x1, x2: STAIRS.x2, y1: STAIRS.top, y2: FLOOR, stairs: true }],
     exits: [
-      { to: "kafville", door: STAIRS, spawn: { x: 194, y: 570, d: 1 } },
+      { side: "top", to: "kafville", x1: STAIRS.x1 - 20, x2: STAIRS.x2 + 20, y: STAIRS.top + 14, spawn: { x: 194, y: 570, d: 1 } },
       { side: "right", to: "vieilleboite", spawn: { x: 150, y: 600, d: 1 } },
     ],
     paintSky,

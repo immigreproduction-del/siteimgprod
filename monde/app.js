@@ -134,7 +134,8 @@
       id: person.id, name: person.name || "Anonyme", avatar: person.avatar || "", look: person.look || { c: 0, e: 0, h: 0 },
       lvl: person.lvl || 0, drink: person.drink ? drinkFrom(person.drink) : null,
       body, offsetX: 0, offsetY: 0,
-      anim: { walk: 0, climb: 0, blinkAt: performance.now() + 1500 + Math.random() * 3000, blinkUntil: 0, turn: body.d, breath: Math.random() * 6 },
+      // still : déjà immobile depuis un moment (le serveur le dit) : il dort peut-être déjà.
+      anim: { walk: 0, climb: 0, blinkAt: performance.now() + 1500 + Math.random() * 3000, blinkUntil: 0, turn: body.d, breath: Math.random() * 6, still: (person.idle || 0) / 1000 },
       bubbles: [], emote: null, joinedAt: performance.now(),
     };
   }
@@ -1040,15 +1041,19 @@
   const easeOut = (value) => 1 - (1 - value) ** 3;
 
   // Devant une porte : une petite flèche ↓ qui sautille au-dessus de la tête. Pareil en arrivant au
-  // comptoir du KafBar ou à la cabine du DJ, quelques secondes (on y reste longtemps).
+  // comptoir du KafBar ou à la cabine du DJ, quelques secondes (on y reste longtemps). Au pied d'un
+  // escalier, la flèche monte : ↑.
   function doorHint(now) {
     const me = world.me;
     if (!me || world.leaving || me.body.climb) return;
-    const door = (world.map.exits || []).find((exit) => exit.door && Maps[exit.to] && atDoor(me.body, exit.door))?.door;
+    const body = me.body;
+    const door = (world.map.exits || []).find((exit) => exit.door && Maps[exit.to] && atDoor(body, exit.door))?.door;
     const counter = !door && !Bar.isOpen() && now - world.actionAt < 5000 && (atBar(me) || atDj(me));
-    if (!door && !counter) return;
-    const x = door ? door.x : me.body.x;
-    const y = me.body.y - 92 + Math.sin(now / 160) * 4;
+    const stairs = !door && !counter && body.ground && (world.map.climbs || []).some((zone) => zone.stairs && body.x >= zone.x1 && body.x <= zone.x2 && body.y >= zone.y2 - 4);
+    if (!door && !counter && !stairs) return;
+    const x = door ? door.x : body.x;
+    const y = body.y - 92 + Math.sin(now / 160) * 4;
+    const up = stairs ? -1 : 1;
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, 13, 0, Math.PI * 2);
@@ -1058,10 +1063,10 @@
     ctx.strokeStyle = "#1a1030";
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x, y - 6);
-    ctx.lineTo(x, y + 5);
+    ctx.moveTo(x, y - 6 * up);
+    ctx.lineTo(x, y + 5 * up);
     ctx.moveTo(x - 5, y);
-    ctx.lineTo(x, y + 6);
+    ctx.lineTo(x, y + 6 * up);
     ctx.lineTo(x + 5, y);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
