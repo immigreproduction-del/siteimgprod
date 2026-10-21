@@ -1224,7 +1224,7 @@
       const fake = character({ id: "preview", name: "", look: world.look }, { x: 0, y: 0 });
       fake.body.ground = {};
       Art.drawCharacter(previewCtx, fake, preview.width / 2 / zoom, (preview.height - 20) / zoom, performance.now());
-      panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String(world.look[button.dataset.look] === Number(button.dataset.value))));
+      panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((world.look[button.dataset.look] || 0) === Number(button.dataset.value))));
     };
     const group = (key, items, label) => {
       const box = document.createElement("div");
@@ -1255,6 +1255,8 @@
     group("c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR");
     group("e", Art.EYES, "YEUX");
     group("h", Art.HATS, "CHAPEAU");
+    // Les persos dessinés (l'œuf garde la couleur, les yeux et le chapeau choisis au-dessus).
+    if (window.WorldPersos) group("p", window.WorldPersos.LIST, "PERSO");
     $("#mondeLookOpen").addEventListener("click", () => { panel.hidden = !panel.hidden; if (!panel.hidden) render(); });
     $("#mondeLookClose").addEventListener("click", () => { panel.hidden = true; });
     setInterval(() => { if (!panel.hidden) render(); }, 1000 / 30);

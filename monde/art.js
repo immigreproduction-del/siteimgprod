@@ -884,6 +884,15 @@
     const emoteAge = person.emote ? (now - person.emote.at) / 1000 : 0;
     const laughBounce = emote === 1 ? Math.abs(Math.sin(time * 14)) * 2 : 0;
     const shake = emote === 6 ? Math.sin(time * 50) * 0.8 : 0;
+    const { drink, sip, cheer, mug } = drinking(person, now, pose);
+
+    // Perso dessiné (planche de pièces) à la place de l'œuf : persos.js le dessine, on garde les effets.
+    if (window.WorldPersos?.draw(ctx, person, x, y, now, { pose, grounded, speed, turn, phase, beat, appear, emote, shake, laugh: laughBounce * SCALE, stretch, squashX, drink, sip, cheer, mug })) {
+      const top = window.WorldPersos.height(person) * stretch;
+      if (pose === "dance") danceNotes(ctx, x, y - top - 4, time, person.id);
+      if (emote >= 0) drawEmoteFx(ctx, emote, x, y - top - 8, BODY_W * SCALE, time, emoteAge);
+      return;
+    }
 
     ctx.save();
     ctx.translate(x + shake, y);
@@ -929,17 +938,8 @@
     const cx = 0;
     const cy = -BODY_H / 2;
 
-    // Un verre en main (pas en grimpant ni en nageant) : ce bras-là passe devant le corps. Une gorgée
-    // toutes les 9 s (le verre se penche vers la bouche), bras levé quand on trinque.
-    const drink = person.drink && now >= (person.drink.ready || 0) && now < person.drink.until && !back && pose !== "swim" && pose !== "slide" ? person.drink : null;
+    // Un verre en main : ce bras-là passe devant le corps.
     const holdSide = turn >= 0 ? 1 : -1;
-    let sip = 0;
-    let cheer = 0;
-    if (drink) {
-      const p = (((now - drink.at) / 1000) % 9 - 6.8) / 1.7;
-      sip = p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0;
-      if (person.tchin && now - person.tchin < 900) cheer = Math.sin(Math.PI * (now - person.tchin) / 900);
-    }
 
     // Bras : petits moignons qui balancent. Vu de dos (grimpe), ils passent devant le corps et
     // s'agrippent au-dessus de la tête, l'un après l'autre.
@@ -976,7 +976,7 @@
         ctx.translate(0, 13);
         ctx.rotate(-angle - lean - side * (1.05 * sip - 0.12 * cheer));
         const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
-        drawDrink(ctx, drink.i, side * (DRINKS[drink.i]?.glass === "mug" ? 7 : 2.5), 7, level, 0, -side);
+        drawDrink(ctx, drink.i, side * (mug ? 7 : 2.5), 7, level, 0, -side);
         ctx.restore();
       }
       ctx.beginPath();
@@ -1036,6 +1036,27 @@
   }
 
   const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10][hat] || 0;
+
+  // Un verre en main (pas en grimpant, en nageant ni sur un toboggan). Une gorgée toutes les 9 s (le
+  // verre se penche vers la bouche), bras levé quand on trinque.
+  function drinking(person, now, pose) {
+    const drink = person.drink && now >= (person.drink.ready || 0) && now < person.drink.until && pose !== "climb" && pose !== "swim" && pose !== "slide" ? person.drink : null;
+    let sip = 0;
+    let cheer = 0;
+    if (drink) {
+      const p = (((now - drink.at) / 1000) % 9 - 6.8) / 1.7;
+      sip = p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0;
+      if (person.tchin && now - person.tchin < 900) cheer = Math.sin(Math.PI * (now - person.tchin) / 900);
+    }
+    return { drink, sip, cheer, mug: DRINKS[drink?.i]?.glass === "mug" };
+  }
+
+  // Hauteur du sommet de la tête au-dessus des pieds : perso dessiné, ou œuf avec son chapeau.
+  function topOf(person) {
+    const drawn = window.WorldPersos?.height(person);
+    if (drawn) return drawn;
+    return (FEET + BODY_H + hatHeight(person.look?.h || 0)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
+  }
 
   // ---------- Pseudo et bulles ----------
 
@@ -1138,8 +1159,7 @@
     if (appear <= 0.01) return;
     ctx.save();
     ctx.globalAlpha = appear;
-    const sit = person.body.sit ? 7 * SCALE : 0;
-    const head = y + sit - (FEET + BODY_H + hatHeight(person.look?.h || 0)) * SCALE;
+    const head = y - topOf(person);
 
     const name = person.name.length > 18 ? `${person.name.slice(0, 17)}…` : person.name;
     ctx.font = `600 13px ${FONT}`;
