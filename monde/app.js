@@ -1218,10 +1218,12 @@
       const previewCtx = preview.getContext("2d");
       previewCtx.setTransform(1, 0, 0, 1, 0, 0);
       previewCtx.clearRect(0, 0, preview.width, preview.height);
-      // Agrandi pour l'aperçu (les personnages sont à la taille du monde, petits).
-      const zoom = 2.7;
-      previewCtx.setTransform(zoom, 0, 0, zoom, 0, 0);
+      // Agrandi pour l'aperçu (les personnages sont à la taille du monde, petits), moins pour les
+      // grands persos et les chapeaux hauts, qui doivent tenir en entier.
       const fake = character({ id: "preview", name: "", look: world.look }, { x: 0, y: 0 });
+      const tall = window.WorldPersos?.height(fake) || 0;
+      const zoom = tall ? Math.min(2.7, (preview.height - 36) / tall) : 2.7;
+      previewCtx.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
       Art.drawCharacter(previewCtx, fake, preview.width / 2 / zoom, (preview.height - 20) / zoom, performance.now());
       panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((world.look[button.dataset.look] || 0) === Number(button.dataset.value))));
@@ -1269,7 +1271,8 @@
     const rect = canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left) / world.scale;
     const y = (event.clientY - rect.top) / world.scale;
-    const hit = people().filter((person) => !person.isMe && Math.abs(person.body.x - x) < 32 && y < person.body.y + 6 && y > person.body.y - 72)
+    // Jusqu'en haut de la tête (les persos dessinés peuvent être plus grands que l'œuf).
+    const hit = people().filter((person) => !person.isMe && Math.abs(person.body.x - x) < 32 && y < person.body.y + 6 && y > person.body.y - Math.max(72, (window.WorldPersos?.height(person) || 0) + 8))
       .sort((left, right) => Math.abs(left.body.x - x) - Math.abs(right.body.x - x))[0];
     // Un clic sur le comptoir ou le barman, quand on est au bar : la carte.
     const bar = world.map?.bar;

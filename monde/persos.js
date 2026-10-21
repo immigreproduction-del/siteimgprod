@@ -8,7 +8,7 @@
   "use strict";
 
   const TAU = Math.PI * 2;
-  const K = 0.9;              // unités du dessin → pixels du monde (le Bonhomme : ~61 px, l'œuf : ~49)
+  const K = 0.9;              // unités du dessin → pixels du monde, multiplié par la taille de chaque perso (size)
   const SEAT = 15;            // assis : les fesses à cette hauteur au-dessus des pieds (unités du dessin)
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const ease = (u) => u * u * (3 - 2 * u);
@@ -531,7 +531,7 @@
     hat(ctx, s.look.h, { x: 1.5, y: -45, w: 23, ear: [-4.2, -31], mouth: [8.6, -25.6] }, s.t);
   }
   const bonhomme = {
-    name: "Le Bonhomme", short: "Bonhomme",
+    name: "Le Bonhomme", short: "Bonhomme", size: 1.2,
     top: (s) => (s.pose === "sit" ? 64 : 68),
     draw(ctx, s, col) {
       const skin = "#f1c19c", jeans = "#3a4870", hair = "#4b2c1b", t = s.t, sp = s.speed;
@@ -635,7 +635,7 @@
   }
   const endAngle = (pts) => { const a = pts[pts.length - 2], b = pts[pts.length - 1]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
   const haricot = {
-    name: "Le Haricot", short: "Haricot", gait: 0.85,
+    name: "Le Haricot", short: "Haricot", gait: 0.85, size: 1.22,
     top: (s) => (s.pose === "sit" ? 61 : 58),
     float(s) {
       if (s.pose === "walk") return Math.abs(Math.sin(s.dist / 24 * TAU)) * 3.5 * s.speed;
@@ -749,7 +749,7 @@
     ctx.closePath();
   }
   const fantome = {
-    name: "Le Kafantôme", short: "Kafantôme",
+    name: "Le Kafantôme", short: "Kafantôme", size: 1.16,
     float(s) {
       if (s.pose === "sit") return 0;
       let h = 7 + Math.sin(s.t * 2.6) * 2;
@@ -855,7 +855,7 @@
     ctx.restore();
   }
   const minou = {
-    name: "Le Minou", short: "Minou",
+    name: "Le Minou", short: "Minou", size: 1.32,
     top: (s) => (s.pose === "sit" ? 54 : 51),
     draw(ctx, s, col) {
       const t = s.t, sp = s.speed, light = tint(col, 0.58), dark = tint(col, -0.38);
@@ -979,7 +979,7 @@
     ctx.closePath();
   }
   const gloop = {
-    name: "Le Gloop", short: "Gloop", gait: 0.6,
+    name: "Le Gloop", short: "Gloop", gait: 0.6, size: 1.18,
     float: (s) => gloopGait(s).hop,
     top: (s) => 44 * gloopGait(s).sy + (s.pose === "sit" ? SEAT : 0),
     draw(ctx, s, col) {
@@ -1122,7 +1122,7 @@
     ctx.restore();
   }
   const bidule = {
-    name: "Le Bidule", short: "Bidule",
+    name: "Le Bidule", short: "Bidule", size: 1.25,
     top: () => 64,
     draw(ctx, s, col) {
       const t = s.t, sp = s.speed, metal = "#aeb6c4", glow = "#7dffd2", sit = s.pose === "sit";
@@ -1366,7 +1366,7 @@
   // Mochi s'assoit pour parler, danser, boire sur place... et pour faire coucou ; debout pour grimper.
   const mochiSits = (s) => ["sit", "talk", "dance", "climb"].includes(s.pose) || (s.pose === "idle" && !s.jump && (waving(s) || s.drink));
   const mochi = {
-    name: "Mochi", short: "Mochi", gait: 0.7,
+    name: "Mochi", short: "Mochi", gait: 0.7, size: 1.32,
     top: (s) => (s.pose === "sleep" ? 24 : s.pose === "sit" ? 44 + SEAT : mochiSits(s) ? 48 : 43),
     draw(ctx, s, col) {
       const fur = tint(col, 0.5);
@@ -1431,19 +1431,21 @@
     const float = ch.float ? ch.float(s) : 0;
     const head = ch.top(s);
     // Hauteur du sommet (chapeau compris) au-dessus de y, pour le pseudo, les bulles et les smileys.
-    person.anim.persoTop = (head - (sit ? SEAT : 0) + float + HAT_UP[s.look.h] * HAT_W[index] / 40) * K * g.appear;
+    person.anim.persoTop = (head - (sit ? SEAT : 0) + float + HAT_UP[s.look.h] * HAT_W[index] / 40) * K * ch.size * g.appear;
     const f = (g.turn >= 0 ? 1 : -1) * Math.max(0.15, Math.abs(g.turn));
+    // Chacun à sa taille : à peu près la même masse que l'œuf (les fins sont plus grands).
+    const k = K * ch.size;
 
     ctx.save();
     ctx.translate(x + g.shake, y - g.laugh);
     if (g.grounded && !sit) {
-      const k = Math.max(0.3, 1 - float / 40);
+      const far = Math.max(0.3, 1 - float / 40);
       ctx.beginPath();
-      ctx.ellipse(0, 1, 16 * k * g.appear, 3.8 * g.appear, 0, 0, TAU);
+      ctx.ellipse(0, 1, 14 * ch.size * far * g.appear, 3.8 * g.appear, 0, 0, TAU);
       ctx.fillStyle = "rgba(10, 6, 24, .28)";
       ctx.fill();
     }
-    ctx.scale(g.appear * K, g.appear * K);
+    ctx.scale(g.appear * k, g.appear * k);
     // Assis : y est le dessus du siège, les fesses s'y posent.
     if (sit) ctx.translate(0, SEAT);
     ctx.translate(0, -float);
@@ -1461,7 +1463,7 @@
     const index = (person?.look?.p || 0) - 1;
     const ch = CHARS[index];
     if (!ch) return 0;
-    return person.anim?.persoTop || (ch.top(REST) + HAT_UP[person.look.h || 0] * HAT_W[index] / 40) * K;
+    return person.anim?.persoTop || (ch.top(REST) + HAT_UP[person.look.h || 0] * HAT_W[index] / 40) * K * ch.size;
   }
 
   window.WorldPersos = {
