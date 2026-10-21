@@ -184,8 +184,9 @@
     // L'app Android ouvre la caméra en mode vidéo dès qu'on accepte photo ET vidéo : la photo et la vidéo
     // ont donc chacune leur bouton là-bas.
     const isAndroidNative = window.Capacitor?.getPlatform?.() === "android";
-    // Viseur intégré comme Instagram : le flux de la caméra en plein écran dans le studio. Pas dans l'app iOS,
-    // qui ne déclare pas encore l'usage de la caméra (l'accès la ferait planter).
+    // Viseur intégré comme Instagram : le flux de la caméra en plein écran dans le studio (APK Android, et
+    // iPhone via le site ajouté à l'écran d'accueil). Pas dans le projet Capacitor iOS, non distribué, qui
+    // ne déclare pas l'usage de la caméra (l'accès le ferait planter).
     const canLive = !isIosNative && window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia);
     const node = document.createElement("div");
     node.className = "kapsule-studio";
@@ -305,9 +306,12 @@
         node.classList.add("is-live");
         status.textContent = "";
         await live.play().catch(() => {});
-        // Android peut couper la caméra pendant qu'on est dans la galerie : elle revient toute seule au retour.
+        // Android (galerie) et iPhone (app quittée) coupent la caméra : elle revient toute seule une fois
+        // de retour à l'écran, pas avant (un iPhone refuse la caméra à une page cachée).
         stream.getVideoTracks()[0]?.addEventListener("ended", () => {
-          if (composer?.stream === stream && !composer.file) setTimeout(() => { if (composer?.stream === stream && !composer.file) void startLive(); }, 400);
+          const revive = () => { if (composer?.stream === stream && !composer.file) void startLive(); };
+          if (document.visibilityState === "visible") setTimeout(revive, 400);
+          else document.addEventListener("visibilitychange", revive, { once: true });
         });
       } catch (error) {
         if (composer?.node !== node || composer.liveToken !== token) return;
