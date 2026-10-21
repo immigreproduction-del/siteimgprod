@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=9" />
+    <link rel="stylesheet" href="/monde/monde.css?v=10" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -37,10 +37,6 @@
         </div>
       </header>
 
-      <aside class="monde-side" id="mondeSide" aria-label="Danse, smileys et sons">
-        <div class="monde-emotes" id="mondeEmotes" role="group" aria-label="Danse et smileys"></div>
-        <div class="monde-board" id="mondeBoard" role="group" aria-label="Soundboard"></div>
-      </aside>
 
       <main class="monde-stage" id="mondeStage">
         <canvas id="mondeCanvas" aria-label="Le monde : les personnages des joueurs se déplacent et parlent en bulles."></canvas>
@@ -54,10 +50,10 @@
             <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> marcher</li>
             <li><kbd>Espace</kbd> sauter (reste appuyé pour sauter plus haut)</li>
             <li><kbd>↑</kbd> grimper aux échelles et aux arbres, nager</li>
-            <li><kbd>↓</kbd> entrer par une porte, s'asseoir sur un banc, descendre d'une plateforme, plonger</li>
+            <li><kbd>↓</kbd> entrer par une porte, commander au KafBar ou à la cabine du DJ, s'asseoir sur un banc, descendre d'une plateforme, plonger</li>
             <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
             <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
-            <li><kbd>B</kbd> commander au KafBar (devant le comptoir de la Kafboîte) ou à la cabine du DJ (confettis, fumée, lasers) · <kbd>T</kbd> trinquer</li>
+            <li><kbd>T</kbd> trinquer avec quelqu'un qui a un verre</li>
             <li>Être actif (pas en dodo) fait monter ton niveau : +10 Kafpoints à chaque niveau.</li>
             <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
             <li>Sur téléphone ou tablette : les boutons sous la scène pour marcher, sauter, grimper et entrer.</li>
@@ -138,6 +134,9 @@
         </section>
       </main>
 
+      <!-- Le fil du tchat : un tiroir sur le bas de la scène (ordi), sous la scène (téléphone). -->
+      <ol class="monde-history" id="mondeHistory" role="log" aria-label="Tchat du lieu" hidden></ol>
+
       <!-- Manette tactile : montrée seulement sur les écrans tactiles sans souris (téléphones, tablettes). -->
       <div class="monde-move" id="mondeMove" role="group" aria-label="Se déplacer">
         <div class="monde-move-side">
@@ -152,8 +151,6 @@
       </div>
 
       <footer class="monde-bottom" id="mondeChatBox">
-        <header class="monde-chat-head"><strong>Tchat</strong><span id="mondeChatPlace"></span></header>
-        <ol class="monde-history" id="mondeHistory" role="log" aria-label="Tchat du lieu" hidden></ol>
         <form class="monde-chat" id="mondeChat" autocomplete="off">
           <button class="monde-log-open" id="mondeLogOpen" type="button" aria-label="Historique du tchat" aria-expanded="false" aria-controls="mondeHistory">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -165,6 +162,12 @@
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-6.5z" fill="currentColor"/></svg>
           </button>
         </form>
+        <!-- À côté du tchat : danse (ajoutée par app.js), smileys dans un petit menu, soundboard. -->
+        <div class="monde-side" id="mondeSide" role="toolbar" aria-label="Danse, smileys et sons">
+          <button class="monde-quick" id="mondeEmotesOpen" type="button" aria-label="Smileys" aria-expanded="false" aria-controls="mondeEmotes" title="Smileys (1 à 9)"></button>
+          <div class="monde-emotes monde-panel" id="mondeEmotes" role="group" aria-label="Smileys" hidden></div>
+          <div class="monde-board" id="mondeBoard" role="group" aria-label="Soundboard"></div>
+        </div>
       </footer>
     </div>
 
@@ -186,10 +189,10 @@
     <script src="/monde/maps/kafboite.js?v=3" defer></script>
     <script src="/monde/screen.js?v=3" defer></script>
     <script src="/monde/board.js?v=1" defer></script>
-    <script src="/monde/tour.js?v=2" defer></script>
+    <script src="/monde/tour.js?v=3" defer></script>
     <script src="/monde/hud.js?v=1" defer></script>
     <script src="/monde/bar.js?v=1" defer></script>
-    <script src="/monde/chat.js?v=1" defer></script>
-    <script src="/monde/app.js?v=17" defer></script>
+    <script src="/monde/chat.js?v=2" defer></script>
+    <script src="/monde/app.js?v=18" defer></script>
   </body>
 </html>

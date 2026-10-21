@@ -14,8 +14,8 @@
     {
       title: "Bienvenue dans le Kafmonde",
       html: touch
-        ? "Un monde en ligne : les autres joueurs sont là en même temps que toi.<br>Les boutons sous la scène : <b>‹ ›</b> marcher · <b>Sauter</b> · <b>⌃</b> grimper · <b>⌄</b> entrer par une porte ou s'asseoir."
-        : "Un monde en ligne : les autres joueurs sont là en même temps que toi.<br><kbd>←</kbd><kbd>→</kbd> marcher · <kbd>Espace</kbd> sauter · <kbd>↑</kbd> grimper · <kbd>↓</kbd> entrer par une porte ou s'asseoir.",
+        ? "Un monde en ligne : les autres joueurs sont là en même temps que toi.<br>Les boutons sous la scène : <b>‹ ›</b> marcher · <b>Sauter</b> · <b>⌃</b> grimper · <b>⌄</b> entrer par une porte, commander au bar ou s'asseoir."
+        : "Un monde en ligne : les autres joueurs sont là en même temps que toi.<br><kbd>←</kbd><kbd>→</kbd> marcher · <kbd>Espace</kbd> sauter · <kbd>↑</kbd> grimper · <kbd>↓</kbd> entrer par une porte, commander au bar ou s'asseoir.",
       targets: touch ? ["#mondeMove"] : undefined,
     },
     {
@@ -27,17 +27,17 @@
     {
       title: "Danse, smileys et sons",
       targets: ["#mondeSide"],
-      html: "<b>Danser</b> (ou <kbd>0</kbd>), les smileys (<kbd>1</kbd>…<kbd>9</kbd>) et la soundboard. Les sons, toute la carte les entend : 5 au plus toutes les 20 secondes, les pastilles se rechargent.",
+      html: "À côté du tchat : <b>Danser</b> (ou <kbd>0</kbd>), les smileys (<kbd>1</kbd>…<kbd>9</kbd>) et la soundboard. Les sons, toute la carte les entend : 5 au plus toutes les 20 secondes, les pastilles se rechargent.",
     },
     {
       title: "Parler",
-      targets: ["#mondeChatBox"],
+      targets: ["#mondeChat"],
       html: "Appuie sur <kbd>Entrée</kbd> et écris : ton message s'affiche en bulle au-dessus de ta tête, pour ceux qui sont dans le même lieu. Tape <b>:)</b> <b>:D</b> ou <b>&lt;3</b> et ton perso fait la tête qui va avec.",
     },
     {
       title: "Ton niveau et tes Kafpoints",
       targets: ["#mondeMe"],
-      html: "Bouge, parle, danse : être actif fait monter ton niveau, et chaque niveau rapporte <b>10 Kafpoints</b>. Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte : bières, cocktails, tournée générale.",
+      html: "Bouge, parle, danse : être actif fait monter ton niveau, et chaque niveau rapporte <b>10 Kafpoints</b>. Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte (flèche du bas devant le comptoir) : bières, cocktails, tournée générale.",
     },
     {
       title: "Ton perso",

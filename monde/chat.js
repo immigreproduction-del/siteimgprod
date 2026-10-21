@@ -1,15 +1,15 @@
 /* Le tchat du lieu : les bulles de chacun et ce qui s'y passe (arrivées, départs, verres, tournées,
-   niveaux). Sur un grand écran il reste ouvert à droite de la toile ; sinon c'est un tiroir au-dessus
-   du message, ouvert quand on écrit ou épinglé par le bouton. Un clic sur un pseudo ouvre sa fiche. */
+   niveaux). Sur ordi c'est un tiroir sur le bas de la scène, ouvert quand on écrit ou épinglé par le
+   bouton ; sur téléphone il reste ouvert sous la scène. Un clic sur un pseudo ouvre sa fiche. */
 (() => {
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
   const MAX = 80;
-  const state = { lines: [], muted: new Set(), unread: 0, wide: false, pinned: false, onName: null };
+  const state = { lines: [], muted: new Set(), unread: 0, always: false, pinned: false, onName: null };
 
   const list = () => $("#mondeHistory");
-  const visible = () => state.wide || state.pinned || document.activeElement === $("#mondeInput");
+  const visible = () => state.always || state.pinned || document.activeElement === $("#mondeInput");
 
   function setUnread(count) {
     state.unread = count;
@@ -106,10 +106,10 @@
     // parts : textes et pseudos ({ id, name, color }) ; tone : join, leave, drink, level, info.
     system(parts, { icon = "", tone = "info" } = {}) { add({ kind: "system", parts, icon, tone }); },
     mute(muted) { state.muted = muted; render(); },
-    setPlace(name) { $("#mondeChatPlace").textContent = name; },
-    setWide(wide) {
-      if (state.wide === wide) return;
-      state.wide = wide;
+    // Toujours ouvert (téléphone) ou en tiroir (ordi).
+    keepOpen(open) {
+      if (state.always === open) return;
+      state.always = open;
       sync();
     },
   };

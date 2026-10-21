@@ -52,7 +52,6 @@
   const stage = $("#mondeStage");
   const root = $("#monde");
   const narrow = matchMedia("(max-width: 700px)");
-  const FEED_MIN = 120;      // place libre (px) au-dessus de la scène pour y poser le tchat
 
   const world = {
     map: null,
@@ -71,6 +70,8 @@
     fade: 1,                 // fondu d'entrée/sortie de carte
     leaving: null,
     muted: new Set(),
+    downHeld: false,         // ↓ déjà enfoncé (le comptoir s'ouvre à l'appui, pas en continu)
+    actionAt: 0,             // depuis quand le bouton du moment a changé
     receipt: loadReceipt(),  // mon verre en cours (payé ou offert) : reprend sa place dans ma main partout
     gifts: new Map(),        // verres offerts pas encore remis (l'autre était parti) : id → { r, until, name }
     clinks: [],              // verres qui trinquent (éclat et « Tchin ! »)
@@ -193,7 +194,6 @@
     world.clinks = [];
     world.fx = [];
     Chat.reset();
-    Chat.setPlace(world.map.name);
     Bar.close();
     buildLayers();
     // Lieu illustré : on repeint dès que l'image est là (le fondu attend), puis on prépare les lieux voisins.
@@ -529,7 +529,7 @@
   function atDj(person) {
     const dj = world.map?.dj;
     const body = person?.body;
-    return Boolean(dj && body && body.x >= dj.x1 && body.x <= dj.x2 && !body.climb && !body.swim);
+    return Boolean(dj && body && body.x >= dj.x1 && body.x <= dj.x2 && Math.abs(body.y - dj.floor) < 30 && !body.climb && !body.swim);
   }
 
   function openBar() {
@@ -554,12 +554,13 @@
     const key = `${action}:${partner?.id || ""}`;
     if (key === world.action) return;
     world.action = key;
+    world.actionAt = now;
     const button = $("#mondeAction");
     button.hidden = !action;
     if (!action) return;
     button.dataset.action = action;
     $("#mondeActionLabel").textContent = action === "bar" ? "KafBar" : action === "dj" ? "Cabine du DJ" : `Trinquer avec ${partner.name}`;
-    $("#mondeActionKey").textContent = action === "tchin" ? "T" : "B";
+    $("#mondeActionKey").textContent = action === "tchin" ? "T" : "↓";
     const icon = $("#mondeActionIcon").getContext("2d");
     icon.setTransform(1, 0, 0, 1, 0, 0);
     icon.clearRect(0, 0, 48, 48);
@@ -613,8 +614,7 @@
 
   document.addEventListener("keydown", (event) => {
     if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !world.me) return;
-    if (event.code === "KeyB" && (atBar(world.me) || atDj(world.me))) { event.preventDefault(); openBar(); }
-    else if (event.code === "KeyT" && holding(world.me)) { event.preventDefault(); tchin(); }
+    if (event.code === "KeyT" && holding(world.me)) { event.preventDefault(); tchin(); }
   });
 
   // Les effets de la cabine du DJ, par-dessus la salle et les fêtards.
@@ -700,6 +700,7 @@
     if (world.map && world.me) {
       accumulator += dt;
       enterDoor(now);
+      enterCounter();
       world.me.body.k = world.leaving ? 0 : world.keys;
       let t = clock() - accumulator;
       while (accumulator >= STEP) {
@@ -889,6 +890,14 @@
     Sound?.play("whoosh");
   }
 
+  // Comptoir du KafBar ou cabine du DJ : ↓ devant ouvre la carte, comme on entre par une porte.
+  function enterCounter() {
+    const down = Boolean(world.keys & KEY.down);
+    const pressed = down && !world.downHeld;
+    world.downHeld = down;
+    if (pressed && !world.leaving && !Bar.isOpen() && (atBar(world.me) || atDj(world.me))) openBar();
+  }
+
   function checkExits(now) {
     const body = world.me.body;
     if (world.leaving) {
@@ -916,44 +925,22 @@
 
   // ---------- Affichage ----------
 
-  // La toile garde son 16:9. Sur ordi, la page se cale sur elle : en-tête au-dessus, colonne des
-  // smileys et des sons à gauche, le tout centré (--cw / --ch dans monde.css). Le tchat se met à
-  // droite, toujours ouvert, si la toile n'y perd presque rien (écrans larges) ; sinon dessous.
-  // Sur téléphone, elle prend la largeur de la scène ; debout, la place libre au-dessus d'elle
-  // accueille le tchat, toujours ouvert.
+  // La toile garde son 16:9 et la page se cale sur elle, centrée : l'en-tête au-dessus, la barre du
+  // tchat dessous (--cw / --ch dans monde.css). Sur téléphone, elle prend toute la largeur et le fil
+  // du tchat, toujours ouvert, remplit la place qui reste sous elle.
   function resize() {
-    let width;
-    let height;
-    let wide = false;
-    let feed = false;
-    if (narrow.matches) {
-      const rect = stage.getBoundingClientRect();
-      width = rect.width;
-      height = rect.height;
-      feed = height - H * Math.min(width / W, height / H) >= FEED_MIN;
-    } else {
-      const style = getComputedStyle(root);
-      const px = (name) => parseFloat(style[name]) || 0;
-      const gap = px("columnGap");
-      const chatW = parseFloat(style.getPropertyValue("--chat")) || 300;
-      const chatH = $("#mondeChat").offsetHeight + px("rowGap");
-      width = root.clientWidth - px("paddingLeft") - px("paddingRight") - $("#mondeSide").offsetWidth - gap;
-      height = root.clientHeight - px("paddingTop") - px("paddingBottom") - $(".monde-top").offsetHeight - px("rowGap");
-      const besides = Math.min((width - chatW - gap) / W, height / H);
-      const below = Math.min(width / W, (height - chatH) / H);
-      wide = besides >= below * 0.92;
-      if (wide) width -= chatW + gap;
-      else height -= chatH;
-    }
-    root.classList.toggle("is-wide", wide);
-    root.classList.toggle("is-feed", feed);
-    Chat.setWide(wide || feed);
+    const style = getComputedStyle(root);
+    const px = (name) => parseFloat(style[name]) || 0;
+    const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null].filter((element) => element?.offsetHeight);
+    const width = narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
+    const height = root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
+    Chat.keepOpen(narrow.matches);
     const scale = Math.min(width / W, height / H);
     if (!(scale > 0)) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const cssW = Math.floor(W * scale);
     const cssH = Math.floor(H * scale);
-    if (cssW === world.cssW && cssH === world.cssH && dpr === world.dpr) return placeAround();
+    if (cssW === world.cssW && cssH === world.cssH && dpr === world.dpr) return placeMove();
     world.cssW = cssW;
     world.cssH = cssH;
     root.style.setProperty("--cw", `${cssW}px`);
@@ -965,21 +952,7 @@
     world.scale = scale;
     world.dpr = dpr;
     buildLayers();
-    placeAround();
-  }
-
-  function placeAround() {
     placeMove();
-    placeFeed();
-  }
-
-  // Le tchat du téléphone debout : collé au-dessus de la scène, sur toute la place libre.
-  function placeFeed() {
-    const feed = $("#mondeHistory");
-    if (!root.classList.contains("is-feed")) return feed.removeAttribute("style");
-    const box = stage.getBoundingClientRect();
-    const top = canvas.getBoundingClientRect().top;
-    Object.assign(feed.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${Math.max(0, top - box.top - 8)}px` });
   }
 
   // Manette tactile hors téléphone debout (tablette, téléphone couché) : posée sur les coins bas
@@ -1066,13 +1039,15 @@
   }
   const easeOut = (value) => 1 - (1 - value) ** 3;
 
-  // Devant une porte : une petite flèche ↓ qui sautille au-dessus de la tête.
+  // Devant une porte : une petite flèche ↓ qui sautille au-dessus de la tête. Pareil en arrivant au
+  // comptoir du KafBar ou à la cabine du DJ, quelques secondes (on y reste longtemps).
   function doorHint(now) {
     const me = world.me;
     if (!me || world.leaving || me.body.climb) return;
     const door = (world.map.exits || []).find((exit) => exit.door && Maps[exit.to] && atDoor(me.body, exit.door))?.door;
-    if (!door) return;
-    const x = door.x;
+    const counter = !door && !Bar.isOpen() && now - world.actionAt < 5000 && (atBar(me) || atDj(me));
+    if (!door && !counter) return;
+    const x = door ? door.x : me.body.x;
     const y = me.body.y - 92 + Math.sin(now / 160) * 4;
     ctx.save();
     ctx.beginPath();
@@ -1178,23 +1153,38 @@
     world.sentKeys = -1;
     if (body.dance) Sound?.play("pop", { x: body.x });
   }
-  // Colonne de gauche : danse, smileys (touches 0 à 9), puis la soundboard.
+  // À côté du tchat : danse, smileys dans un petit menu (touches 0 à 9), puis la soundboard.
   function buildEmotes() {
-    const bar = $("#mondeEmotes");
+    const menu = $("#mondeEmotes");
+    const toggle = $("#mondeEmotesOpen");
+    const icon = (draw) => {
+      const surface = document.createElement("canvas");
+      surface.width = 64;
+      surface.height = 64;
+      draw(surface.getContext("2d"));
+      return surface;
+    };
     const danceButton = document.createElement("button");
     danceButton.type = "button";
     danceButton.className = "monde-dance";
     danceButton.title = "Danser (0)";
-    danceButton.dataset.key = "0";
-    const danceIcon = document.createElement("canvas");
-    danceIcon.width = 64;
-    danceIcon.height = 64;
-    Art.drawDanceIcon(danceIcon.getContext("2d"), 32, 32, 26);
+    danceButton.setAttribute("aria-label", "Danser");
     const danceLabel = document.createElement("span");
     danceLabel.textContent = "Danser";
-    danceButton.append(danceIcon, danceLabel);
+    danceButton.append(icon((surface) => Art.drawDanceIcon(surface, 32, 32, 26)), danceLabel);
     danceButton.addEventListener("click", dance);
-    bar.append(danceButton);
+    toggle.before(danceButton);
+    toggle.append(icon((surface) => Art.drawEmoteIcon(surface, 0, 32, 32, 26)));
+    const openMenu = (open) => {
+      menu.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    };
+    toggle.addEventListener("click", () => openMenu(menu.hidden));
+    // Un clic ailleurs ou Échap referme le menu.
+    document.addEventListener("pointerdown", (event) => {
+      if (!menu.hidden && !menu.contains(event.target) && !toggle.contains(event.target)) openMenu(false);
+    });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") openMenu(false); });
     Art.EMOTES.forEach((item, index) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -1206,8 +1196,8 @@
       preview.height = 64;
       Art.drawEmoteIcon(preview.getContext("2d"), index, 32, 32, 26);
       button.append(preview);
-      button.addEventListener("click", () => emote(index));
-      bar.append(button);
+      button.addEventListener("click", () => { emote(index); openMenu(false); });
+      menu.append(button);
     });
     if (Board) Board.build($("#mondeBoard"), { onPlay: soundboard });
     else $("#mondeBoard").hidden = true;
@@ -1431,6 +1421,8 @@
         else if (!person) flash("Cette personne n'est plus dans le coin.");
       },
     });
+    // Sans clavier, « Appuie sur Entrée » ne veut rien dire.
+    if (matchMedia("(hover: none) and (pointer: coarse)").matches) $("#mondeInput").placeholder = "Écris un message…";
     // Niveau, XP et Kafpoints (en haut), le KafBar et le bouton du moment.
     Hud.build();
     Hud.on("levelUp", levelUp);

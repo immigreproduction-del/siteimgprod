@@ -1,7 +1,6 @@
 /* Kafmonde — mise en page. Nuit violette de l'univers Kafkalino, or du logo Immigré, néon rose.
-   Sur ordi, tout se cale sur la toile (16:9) : en-tête au-dessus, colonne danse / smileys / sons
-   à gauche, tchat à droite sur les écrans larges (.is-wide), dessous sinon. app.js donne la taille
-   de la toile dans --cw et --ch. */
+   Une seule colonne calée sur la toile (16:9) : l'en-tête au-dessus, puis la barre du bas (le tchat,
+   la danse, les smileys et les sons). app.js donne la taille de la toile dans --cw et --ch. */
 @font-face { font-family: "Monde Oswald"; src: url("/assets/minigame/oswald-bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
 
 :root {
@@ -35,12 +34,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde {
   --cw: 960px;
   --ch: 540px;
-  --side: 92px;
-  --chat: 300px;
   display: grid;
-  grid-template-columns: var(--side) var(--cw);
+  grid-template-columns: var(--cw);
   grid-template-rows: auto var(--ch) auto;
-  grid-template-areas: "top top" "side stage" ". bottom";
+  grid-template-areas: "top" "stage" "bottom";
   justify-content: center;
   align-content: center;
   gap: 12px;
@@ -51,12 +48,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
     radial-gradient(80% 55% at 50% -12%, rgba(141, 92, 255, .24), transparent 62%),
     radial-gradient(60% 45% at 50% 112%, rgba(255, 95, 180, .12), transparent 60%),
     var(--bg);
-}
-
-.monde.is-wide {
-  grid-template-columns: var(--side) var(--cw) var(--chat);
-  grid-template-rows: auto var(--ch);
-  grid-template-areas: "top top top" "side stage chat";
 }
 
 /* ---------- En-tête ---------- */
@@ -117,33 +108,41 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-panel h2 { margin: 0 0 14px; color: var(--gold); font: 700 21px var(--sign); letter-spacing: .05em; }
 kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; border: 1px solid #4a3d66; border-bottom-width: 3px; border-radius: 6px; background: #2a2040; color: #fff; font: 700 12px var(--font); text-align: center; }
 
-/* ---------- Colonne de gauche : danse, smileys, sons ---------- */
-.monde-side { grid-area: side; align-self: start; display: flex; flex-direction: column; gap: 10px; width: var(--side); max-height: var(--ch); padding: 8px; overflow: hidden auto; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, rgba(37, 27, 58, .92), rgba(22, 16, 36, .92)); box-shadow: var(--shadow); scrollbar-width: none; }
-.monde-side::-webkit-scrollbar { display: none; }
-.monde-emotes, .monde-board-pads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.monde-emotes button { position: relative; display: grid; aspect-ratio: 1; padding: 0; place-items: center; border: 1px solid transparent; border-radius: 12px; background: rgba(255, 255, 255, .035); transition: background .12s, border-color .12s, transform .12s; }
+/* ---------- Barre du bas : le tchat, puis danse, smileys et sons ---------- */
+.monde-bottom { grid-area: bottom; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.monde-side { position: relative; display: flex; flex: none; align-items: center; gap: 4px; height: 48px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .88); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.monde-side > button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 999px; transition: background .12s, border-color .12s, transform .12s; }
+.monde-side > button:active { transform: scale(.94); }
+.monde-dance { padding: 0 14px 0 8px; border: 1px solid rgba(141, 92, 255, .55); background: linear-gradient(180deg, rgba(141, 92, 255, .4), rgba(141, 92, 255, .18)); color: #f1e9ff; font-size: 13px; font-weight: 800; }
+.monde-dance:hover { background: linear-gradient(180deg, rgba(141, 92, 255, .55), rgba(141, 92, 255, .25)); }
+.monde-dance canvas { width: 24px; height: 24px; }
+.monde-quick { width: 38px; padding: 0; border: 1px solid transparent; background: var(--surface-3); }
+.monde-quick:hover, .monde-quick[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: rgba(255, 210, 62, .14); }
+.monde-quick canvas { width: 26px; height: 26px; }
+
+/* Les smileys : un petit menu au-dessus de la barre. */
+.monde-emotes { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 7; display: grid; grid-template-columns: repeat(6, 44px); gap: 4px; padding: 8px; animation: monde-drop .15s ease-out; }
+.monde-emotes button { position: relative; display: grid; width: 44px; height: 44px; padding: 0; place-items: center; border: 1px solid transparent; border-radius: 12px; background: rgba(255, 255, 255, .035); transition: background .12s, border-color .12s, transform .12s; }
 .monde-emotes button:hover { border-color: var(--line-strong); background: var(--surface-3); transform: translateY(-1px); }
 .monde-emotes button:active { transform: scale(.92); }
-.monde-emotes canvas { width: 28px; height: 28px; }
-.monde-emotes .monde-dance { display: flex; grid-column: 1 / -1; aspect-ratio: auto; height: 40px; gap: 6px; justify-content: center; align-items: center; border-color: rgba(141, 92, 255, .55); background: linear-gradient(180deg, rgba(141, 92, 255, .4), rgba(141, 92, 255, .18)); color: #f1e9ff; font-size: 12px; font-weight: 800; }
-.monde-emotes .monde-dance:hover { background: linear-gradient(180deg, rgba(141, 92, 255, .55), rgba(141, 92, 255, .25)); }
-.monde-emotes .monde-dance canvas { width: 22px; height: 22px; }
+.monde-emotes canvas { width: 30px; height: 30px; }
 
-.monde-board { padding-top: 10px; border-top: 1px solid var(--line); }
-.monde-side-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 2px 7px; color: var(--muted); font: 700 11px var(--sign); letter-spacing: .14em; text-transform: uppercase; }
+/* La soundboard : les sons, puis les pastilles qui se rechargent (le titre « Sons » est caché). */
+.monde-board { display: flex; align-items: center; gap: 8px; padding-left: 6px; border-left: 1px solid var(--line); }
+.monde-board-pads { display: flex; gap: 4px; }
+.monde-side-title { order: 2; display: flex; margin: 0 8px 0 0; font-size: 0; }
 .monde-board-pips { display: flex; gap: 3px; }
 .monde-board-pips i { width: 6px; height: 6px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 6px rgba(255, 95, 180, .75); transition: background .3s, box-shadow .3s; }
 .monde-board-pips i.is-used { background: rgba(255, 255, 255, .14); box-shadow: none; }
-.monde-pad { height: 36px; padding: 0 4px; overflow: hidden; border: 1px solid rgba(255, 95, 180, .5); border-radius: 10px; background: linear-gradient(180deg, rgba(255, 95, 180, .32), rgba(255, 95, 180, .12)); color: #ffe8f4; font: 700 14px var(--sign); letter-spacing: .05em; text-overflow: ellipsis; white-space: nowrap; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .25); transition: filter .12s, transform .12s, opacity .2s; }
+.monde-pad { min-width: 50px; height: 38px; padding: 0 12px; overflow: hidden; border: 1px solid rgba(255, 95, 180, .5); border-radius: 999px; background: linear-gradient(180deg, rgba(255, 95, 180, .32), rgba(255, 95, 180, .12)); color: #ffe8f4; font: 700 14px var(--sign); letter-spacing: .05em; text-overflow: ellipsis; white-space: nowrap; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .25); transition: filter .12s, transform .12s, opacity .2s; }
 .monde-pad:hover { filter: brightness(1.18); transform: translateY(-1px); }
 .monde-pad.is-hit { animation: monde-pad-hit .35s ease-out; }
 @keyframes monde-pad-hit { 0% { transform: scale(.9); box-shadow: 0 0 0 0 rgba(255, 95, 180, .7); } 100% { transform: scale(1); box-shadow: 0 0 0 10px rgba(255, 95, 180, 0); } }
 .monde-board.is-empty .monde-pad { opacity: .4; filter: saturate(.3); cursor: not-allowed; }
 
-/* Les touches du clavier en petit dans le coin (seulement avec une souris). */
+/* Les touches du clavier en petit dans le coin des smileys (seulement avec une souris). */
 @media (hover: hover) and (pointer: fine) {
   .monde-emotes [data-key]::after { position: absolute; right: 4px; bottom: 2px; color: rgba(255, 255, 255, .32); font: 700 9px var(--font); content: attr(data-key); }
-  .monde-emotes .monde-dance[data-key]::after { top: 50%; bottom: auto; transform: translateY(-50%); }
 }
 
 /* ---------- Scène ---------- */
@@ -245,9 +244,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-sound-help { margin: -3px 0 3px; color: var(--muted); font-size: 12px; line-height: 1.35; }
 
 /* ---------- Tchat ---------- */
-.monde-bottom { grid-area: bottom; position: relative; min-width: 0; }
-.monde-chat-head { display: none; }
-.monde-chat { position: relative; display: flex; align-items: center; gap: 6px; height: 48px; padding: 5px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .88); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); transition: border-color .15s, box-shadow .15s; }
+.monde-chat { position: relative; display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; height: 48px; padding: 5px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .88); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); transition: border-color .15s, box-shadow .15s; }
 .monde-chat:focus-within { border-color: rgba(255, 210, 62, .55); box-shadow: 0 0 0 3px rgba(255, 210, 62, .12), 0 10px 30px rgba(0, 0, 0, .35); }
 .monde-chat input { flex: 1; min-width: 0; height: 100%; padding: 0 6px; border: 0; background: transparent; color: var(--text); font: 500 14px var(--font); outline: none; }
 .monde-chat input::placeholder { color: #7d7196; }
@@ -259,8 +256,8 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-send:hover { filter: brightness(1.06); }
 .monde-send:active { transform: scale(.96); }
 
-/* Historique, écran pas assez large : un tiroir translucide au-dessus du message. */
-.monde-history { position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 6; display: flex; flex-direction: column; gap: 2px; width: min(460px, 100%); max-height: 180px; margin: 0; padding: 8px 12px; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: rgba(20, 14, 34, .4); list-style: none; scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; transition: background .2s ease; animation: monde-drop .15s ease-out; }
+/* Historique : un tiroir translucide sur le bas de la scène, à gauche (au-dessus du message). */
+.monde-history { grid-area: stage; align-self: end; justify-self: start; z-index: 3; display: flex; flex-direction: column; gap: 2px; width: min(460px, calc(100% - 24px)); max-height: 180px; margin: 0 0 12px 12px; padding: 8px 12px; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: rgba(20, 14, 34, .4); list-style: none; scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; transition: background .2s ease; animation: monde-drop .15s ease-out; }
 .monde-history:hover { background: rgba(20, 14, 34, .85); }
 .monde-history:empty::before { color: var(--muted); font-size: 13px; content: "Personne n'a encore parlé ici."; }
 .monde-line { padding: 2px 0; color: #fff; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, .8); }
@@ -276,20 +273,6 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-line[data-tone="drink"] { color: #bdeeff; }
 .monde-line[data-tone="level"] { color: #ffe9a3; font-style: normal; font-weight: 700; }
 .monde-line[data-tone="level"] .monde-line-icon { color: var(--gold); text-shadow: 0 0 8px rgba(255, 210, 62, .8); }
-
-/* Écran large : le tchat reste ouvert dans sa colonne, à droite de la toile. */
-.monde.is-wide .monde-bottom { grid-area: chat; display: flex; flex-direction: column; height: var(--ch); min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(180deg, rgba(37, 27, 58, .92), rgba(22, 16, 36, .92)); box-shadow: var(--shadow); }
-.monde.is-wide .monde-chat-head { display: flex; flex: none; align-items: baseline; gap: 8px; min-width: 0; padding: 13px 15px 10px; border-bottom: 1px solid var(--line); }
-.monde-chat-head strong { color: var(--gold); font: 700 13px var(--sign); letter-spacing: .16em; text-transform: uppercase; }
-.monde-chat-head span { overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.monde.is-wide .monde-history { position: static; flex: 1; width: auto; max-height: none; min-height: 0; padding: 10px 14px; border: 0; border-radius: 0; background: transparent; animation: none; }
-.monde.is-wide .monde-history:empty::before { content: "Personne n'a encore parlé ici. Lance la conversation !"; }
-.monde.is-wide .monde-line { text-shadow: none; }
-.monde.is-wide .monde-chat { flex: none; margin: 8px; box-shadow: none; }
-.monde.is-wide .monde-log-open { display: none; }
-.monde.is-wide .monde-chat input { padding-left: 12px; }
-.monde.is-wide .monde-send { width: 38px; padding: 0; justify-content: center; }
-.monde.is-wide .monde-send span { display: none; }
 
 /* ---------- Écran géant de la Kafboîte : sous la toile, visible par le trou laissé dans le mur ---------- */
 .monde-stage.has-screen canvas#mondeCanvas { background: transparent; }
@@ -315,10 +298,11 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-tour-skip { height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; }
 .monde-tour-skip:hover { color: var(--text); }
 
-/* ---------- Écrans bas (ordi portable, téléphone couché) : colonne en 3 smileys de large ---------- */
+/* ---------- Écrans bas (ordi portable, téléphone couché) : barres plus fines ---------- */
 @media (min-width: 701px) and (max-height: 600px) {
-  .monde { --side: 124px; gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-  .monde-emotes, .monde-board-pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .monde { gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .monde-side { height: 42px; padding: 3px; }
+  .monde-side > button, .monde-pad { height: 34px; }
   .monde-brand-mark { width: 32px; height: 32px; }
   .monde-chat { height: 42px; padding: 3px; }
   .monde-me { height: 38px; }
@@ -331,8 +315,8 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 @media (max-width: 700px) {
   .monde {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "top" "stage" "side" "bottom";
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "top" "stage" "feed" "bottom";
     justify-content: stretch;
     align-content: stretch;
     gap: 8px;
@@ -351,16 +335,18 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-me-kp { padding-left: 0; border-left: 0; }
   .monde-action { right: 8px; bottom: 8px; height: 42px; font-size: 13px; }
 
-  .monde-side { flex-direction: row; align-items: center; align-self: auto; gap: 8px; width: auto; max-height: none; padding: 5px; overflow: auto hidden; border-radius: 14px; }
-  .monde-emotes, .monde-board-pads { display: flex; gap: 3px; }
-  .monde-emotes button, .monde-emotes .monde-dance { flex: none; width: 40px; height: 40px; aspect-ratio: auto; padding: 0; }
-  .monde-emotes .monde-dance span { display: none; }
-  .monde-emotes canvas, .monde-emotes .monde-dance canvas { width: 28px; height: 28px; }
-  /* La toile juste au-dessus des commandes, les sons en tête du bandeau (sinon cachés au bout). */
-  .monde-stage { place-items: end center; }
-  .monde-board { display: flex; flex: none; order: -1; align-items: center; gap: 6px; padding: 0 8px 0 2px; border-top: 0; border-right: 1px solid var(--line); }
-  .monde-side-title { flex-direction: column; margin: 0; font-size: 9px; }
-  .monde-pad { flex: none; min-width: 46px; height: 40px; padding: 0 8px; }
+  /* Le fil du tchat, toujours ouvert sous la scène ; les nouvelles lignes arrivent en bas. */
+  .monde-history { grid-area: feed; align-self: stretch; justify-self: stretch; width: auto; max-height: none; min-height: 0; margin: 0; padding: 10px 14px; background: rgba(20, 14, 34, .6); animation: none; }
+  .monde-history > :first-child, .monde-history:empty::before { margin-top: auto; }
+  .monde-history:empty::before { content: "Personne n'a encore parlé ici. Lance la conversation !"; }
+  .monde-log-open { display: none; }
+  .monde-chat input { padding-left: 12px; }
+  .monde-bottom { gap: 8px; }
+  .monde-side { height: 46px; padding: 3px; }
+  .monde-dance { width: 38px; padding: 0; }
+  .monde-dance span, .monde-side-title { display: none; }
+  .monde-board { padding-left: 4px; }
+  .monde-pad { min-width: 44px; padding: 0 8px; }
 
   .monde-chat { height: 46px; }
   .monde-send { width: 38px; padding: 0; justify-content: center; }
@@ -369,8 +355,8 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-sound, .monde-card, .monde-profile, .monde-bar { top: 8px; right: 8px; }
 }
 /* ---------- Manette tactile ----------
-   Seulement sur les écrans tactiles sans souris. Sur téléphone debout, une ligne sous la scène
-   (la place est libre au-dessus) ; ailleurs, posée sur les coins bas de la scène (app.js la place). */
+   Seulement sur les écrans tactiles sans souris. Sur téléphone, une ligne juste sous la scène ;
+   ailleurs, posée sur les coins bas de la scène (app.js la place). */
 .monde-move { display: none; }
 @media (hover: none) and (pointer: coarse) {
   .monde-move { position: fixed; z-index: 4; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -379,26 +365,19 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-move .monde-move-jump { width: 86px; border-color: rgba(255, 210, 62, .45); color: var(--gold); }
   .monde-move button.is-held { border-color: var(--gold); background: rgba(70, 50, 112, .95); color: var(--gold); transform: scale(.95); }
   .monde.has-move-float .monde-action { bottom: 72px; }
+  .monde.has-move-float .monde-history { margin-bottom: 72px; }
 }
 @media (hover: none) and (pointer: coarse) and (max-width: 700px) {
   .monde {
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-    grid-template-areas: "top" "stage" "move" "side" "bottom";
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "top" "stage" "move" "feed" "bottom";
   }
   .monde-move { position: static; grid-area: move; pointer-events: auto; }
   .monde-move button { background: var(--surface, rgba(25, 18, 41, .9)); }
 }
 
-/* Téléphone debout : le tchat reste ouvert dans la place libre au-dessus de la scène (app.js le
-   place). Les nouvelles lignes arrivent en bas, contre la scène. */
-.monde.is-feed .monde-history { position: fixed; bottom: auto; z-index: 1; max-height: none; padding: 10px 14px; background: rgba(20, 14, 34, .6); animation: none; }
-.monde.is-feed .monde-history > :first-child { margin-top: auto; }
-.monde.is-feed .monde-history:empty::before { margin-top: auto; content: "Personne n'a encore parlé ici. Lance la conversation !"; }
-.monde.is-feed .monde-log-open { display: none; }
-.monde.is-feed .monde-chat input { padding-left: 12px; }
-
 /* Téléphone debout : l'en-tête passe sur deux lignes (le logo et les réglages, puis mon niveau
-   et les présents du Kafmonde). La place ne manque pas : la scène est calée en bas. */
+   et les présents du Kafmonde). */
 @media (max-width: 480px) {
   .monde-top { flex-wrap: wrap; row-gap: 0; }
   .monde-top::after { order: 2; flex-basis: 100%; height: 0; content: ""; }
