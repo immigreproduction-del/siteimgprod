@@ -58,17 +58,17 @@
       applyVolume();
       if (wantedAmbience) startAmbience(wantedAmbience);
     }
-    if (audio.state === "suspended" && !document.hidden) audio.resume();
+    if (audio.state === "suspended") audio.resume();
     radio.unlocked = true;
   }
   for (const type of ["keydown", "pointerdown", "touchstart"]) window.addEventListener(type, unlock, { capture: true, passive: true });
 
-  // Onglet caché : on se tait (et on ne programme plus rien).
+  // Onglet caché : le son continue (ambiance, musiques, radio). Le jeu, lui, est en pause, donc la
+  // radio n'est plus recalée à chaque image : on le fait ici, pour passer au titre suivant à l'heure.
   document.addEventListener("visibilitychange", () => {
-    if (!audio) return;
-    if (document.hidden) audio.suspend();
-    else audio.resume();
+    if (audio && !document.hidden && audio.state === "suspended") audio.resume();
   });
+  setInterval(() => { if (document.hidden && radio.level > 0.01) radio.set(radio.level); }, 2000);
 
   function makeNoise(brown) {
     const length = audio.sampleRate * 3;
@@ -298,14 +298,14 @@
     return { stop: () => osc.stop() };
   }
 
-  // Un événement qui revient au hasard (mouette, oiseau, voiture…), tant que l'onglet est visible.
+  // Un événement qui revient au hasard (mouette, oiseau, voiture…), onglet visible ou non.
   function every(min, max, fn) {
     let timer = 0;
     let alive = true;
     const next = () => {
       timer = setTimeout(() => {
         if (!alive) return;
-        if (!document.hidden && audio.state === "running") fn();
+        if (audio.state === "running") fn();
         next();
       }, (min + Math.random() * (max - min)) * 1000);
     };
