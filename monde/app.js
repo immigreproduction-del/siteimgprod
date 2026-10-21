@@ -1,0 +1,851 @@
+/* Monde 2D en ligne — boucle d'affichage, clavier, réseau, bulles, changements de carte.
+   La physique est dans physics.js, les dessins dans art.js, les cartes dans maps.js. */
+(() => {
+  "use strict";
+
+  const { STEP, KEY, FLAG, create, step } = window.WorldPhysics;
+  const Art = window.WorldArt;
+  const Maps = window.WorldMaps;
+  const Sound = window.WorldSound;
+  const Sky = window.WorldSky;
+  const W = 1280;
+  const H = 720;
+  const LOOK_KEY = "monde-look";
+  const RESYNC_MS = 1500;           // en mouvement, un rappel de position de temps en temps
+  const BUBBLE_MS = 6500;
+  const EMOTE_MS = 3200;
+  const ASLEEP_AFTER = 30;          // secondes sans bouger ni parler avant de piquer du nez
+  const HEAR = 760;                 // au-delà, on n'entend plus les autres
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const canvas = $("#mondeCanvas");
+  // Avec transparence : le ciel est peint par-dessous le décor (destination-over), voir draw().
+  const ctx = canvas.getContext("2d");
+  const stage = $("#mondeStage");
+
+  const world = {
+    map: null,
+    mapId: "",
+    layers: null,            // décor pré-dessiné (fond, avant-plan) à la bonne résolution
+    scale: 1,
+    dpr: 1,
+    me: null,
+    people: new Map(),       // id → personnage (moi compris)
+    connection: null,
+    online: false,
+    keys: 0,
+    sentKeys: -1,
+    lastSent: 0,
+    fade: 1,                 // fondu d'entrée/sortie de carte
+    leaving: null,
+    history: [],
+    muted: new Set(),
+    admin: false,
+    look: loadLook(),
+    selected: "",
+    clockOffset: 0,          // écart avec l'horloge du serveur (plateformes mobiles synchronisées)
+  };
+
+  const clock = () => (Date.now() + world.clockOffset) / 1000;
+
+  function loadLook() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOOK_KEY) || "null");
+      if (saved && [saved.c, saved.e, saved.h].every(Number.isInteger)) return saved;
+    } catch {}
+    return { c: Math.floor(Math.random() * Art.COLORS.length), e: 0, h: 0 };
+  }
+  function saveLook() { try { localStorage.setItem(LOOK_KEY, JSON.stringify(world.look)); } catch {} }
+
+  // ---------- Personnages ----------
+
+  function character(person, state) {
+    const body = create(state);
+    body.prevX = body.x;
+    body.prevY = body.y;
+    return {
+      id: person.id, name: person.name || "Anonyme", avatar: person.avatar || "", look: person.look || { c: 0, e: 0, h: 0 },
+      body, offsetX: 0, offsetY: 0,
+      anim: { walk: 0, climb: 0, blinkAt: performance.now() + 1500 + Math.random() * 3000, blinkUntil: 0, turn: body.d, breath: Math.random() * 6 },
+      bubbles: [], emote: null, joinedAt: performance.now(),
+    };
+  }
+
+  function applyState(person, s, smooth = true) {
+    const body = person.body;
+    const beforeX = body.x + person.offsetX;
+    const beforeY = body.y + person.offsetY;
+    Object.assign(body, { x: s.x, y: s.y, vx: s.vx, vy: s.vy, d: s.d, k: s.k & (KEY.left | KEY.right | KEY.down | KEY.jump | KEY.up) });
+    body.jumpHeld = Boolean(s.k & KEY.jump);
+    body.downHeld = Boolean(s.k & KEY.down);
+    body.upHeld = Boolean(s.k & KEY.up);
+    body.climb = Boolean(s.k & FLAG.climb);
+    body.sit = Boolean(s.k & FLAG.sit);
+    body.ground = null;
+    if (s.k & FLAG.ground) {
+      // Au sol chez lui : on le pose sur la même surface ici, sans fausse retombée.
+      const ground = nearestSurface(body.x, body.y);
+      if (ground) { body.ground = ground.surface; body.y = ground.y; }
+    }
+    if (smooth) { person.offsetX = beforeX - body.x; person.offsetY = beforeY - body.y; }
+    else { person.offsetX = 0; person.offsetY = 0; body.prevX = body.x; body.prevY = body.y; }
+  }
+
+  function nearestSurface(x, y) {
+    let best = null;
+    for (const surface of world.map.surfaces) {
+      const sy = window.WorldPhysics.surfaceY(surface, x, world.map.t || clock());
+      if (sy === null || Math.abs(sy - y) > 3) continue;
+      if (!best || Math.abs(sy - y) < Math.abs(best.y - y)) best = { surface, y: sy };
+    }
+    return best;
+  }
+
+  function stateOf(body) {
+    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) };
+  }
+
+  // ---------- Réseau ----------
+
+  function connect(mapId, spawn) {
+    world.connection?.close();
+    world.people.clear();
+    world.mapId = mapId;
+    world.map = Maps[mapId];
+    world.history = [];
+    renderHistory();
+    buildLayers();
+    const start = spawn || world.map.spawn;
+    world.me = character({ id: "me", name: "", look: world.look }, { x: start.x, y: start.y, d: start.d || 1 });
+    world.me.isMe = true;
+    world.fade = 0;
+    world.leaving = null;
+    setStatus("connecting");
+    $("#mondeMapName").textContent = world.map.name;
+    document.title = `${world.map.name} — Monde`;
+    Sound?.setAmbience(mapId);
+
+    const connection = window.ImmigreOnline.open(`/world/${mapId}`, {
+      onStatus: (status, detail) => {
+        if (world.connection !== connection) return;
+        world.online = status === "online";
+        setStatus(status, detail);
+      },
+      onRefused: (message) => { if (world.connection === connection) setStatus("off", message.message); },
+      onMessage: (message) => { if (world.connection === connection) receive(message); },
+    });
+    world.connection = connection;
+  }
+
+  function send(message) { return world.connection?.send(message) || false; }
+
+  function receive(message) {
+    const now = performance.now();
+    switch (message.t) {
+      case "welcome": {
+        const me = world.me;
+        Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar });
+        world.admin = Boolean(message.admin);
+        if (Number.isFinite(message.now)) world.clockOffset = message.now - Date.now();
+        for (const [id] of world.people) if (id !== me.id) world.people.delete(id);
+        world.people.set(me.id, me);
+        for (const person of message.people) {
+          if (person.id === me.id || !person.s) continue;
+          const other = character(person, person.s);
+          applyState(other, person.s, false);
+          world.people.set(person.id, other);
+        }
+        world.history = message.history || [];
+        renderHistory();
+        send({ t: "hello", look: world.look, s: stateOf(me.body) });
+        world.sentKeys = me.body.k;
+        world.lastSent = now;
+        updateCount();
+        break;
+      }
+      case "join":
+      case "back": {
+        const person = message.player;
+        if (!person?.s || person.id === world.me.id) return;
+        const known = world.people.get(person.id);
+        if (known) { known.look = person.look; applyState(known, person.s, true); return; }
+        const other = character(person, person.s);
+        applyState(other, person.s, false);
+        if (message.t === "join") other.appear = now;
+        world.people.set(person.id, other);
+        updateCount();
+        break;
+      }
+      case "leave": {
+        const person = world.people.get(message.id);
+        if (!person || person.isMe) return;
+        person.vanish = now;
+        setTimeout(() => { if (world.people.get(message.id) === person) { world.people.delete(message.id); updateCount(); } }, 380);
+        break;
+      }
+      case "m": {
+        const person = world.people.get(message.id);
+        if (person && !person.isMe) applyState(person, message, true);
+        break;
+      }
+      case "look": {
+        const person = world.people.get(message.id);
+        if (person) person.look = message.look;
+        break;
+      }
+      case "emo": {
+        const person = world.people.get(message.id);
+        if (person && !world.muted.has(person.id)) {
+          person.emote = { e: message.e, at: now, until: now + EMOTE_MS };
+          Sound?.play("pop", { x: person.body.x, vol: hearing(person) });
+        }
+        break;
+      }
+      case "say": {
+        world.history = [...world.history, message].slice(-30);
+        if (world.muted.has(message.id)) return;
+        renderHistory();
+        if ($("#mondeHistory").hidden && message.id !== world.me?.id) setUnread(world.unread + 1);
+        const person = world.people.get(message.id);
+        if (person) addBubble(person, message.text);
+        break;
+      }
+      case "slow":
+        flash("Doucement, une bulle à la fois.");
+        break;
+    }
+  }
+
+  function addBubble(person, text) {
+    const now = performance.now();
+    person.bubbles = [...person.bubbles.filter((bubble) => bubble.until > now), { text, at: now, until: now + BUBBLE_MS + Math.min(4000, text.length * 40) }].slice(-3);
+    if (person.isMe) Sound?.play("send", { x: person.body.x });
+    else Sound?.play("blip", { x: person.body.x, vol: hearing(person) });
+  }
+
+  // Envoie mon état à chaque geste (et un rappel de temps en temps quand je bouge).
+  function syncMe(now) {
+    const body = world.me.body;
+    const moving = Math.abs(body.vx) > 1 || !body.ground || body.ground.move;
+    const changed = body.k !== world.sentKeys;
+    if (!changed && !(moving && now - world.lastSent > RESYNC_MS)) return;
+    if (!world.online) return;
+    if (send({ t: "m", ...stateOf(body) })) {
+      world.sentKeys = body.k;
+      world.lastSent = now;
+    }
+  }
+
+  // ---------- Clavier ----------
+
+  const BINDINGS = {
+    ArrowLeft: KEY.left, KeyA: KEY.left, KeyQ: KEY.left,
+    ArrowRight: KEY.right, KeyD: KEY.right,
+    ArrowDown: KEY.down, KeyS: KEY.down,
+    ArrowUp: KEY.up, KeyW: KEY.up, KeyZ: KEY.up, Space: KEY.jump,
+  };
+  const typing = () => document.activeElement === $("#mondeInput");
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !typing() && !event.repeat) {
+      event.preventDefault();
+      $("#mondeInput").focus();
+      return;
+    }
+    if (typing()) {
+      if (event.key === "Escape") $("#mondeInput").blur();
+      return;
+    }
+    const bit = BINDINGS[event.code];
+    if (!bit) return;
+    event.preventDefault();
+    world.keys |= bit;
+  });
+  document.addEventListener("keyup", (event) => {
+    const bit = BINDINGS[event.code];
+    if (bit) world.keys &= ~bit;
+  });
+  // Fenêtre quittée : on lâche tout, sinon le personnage file tout seul.
+  window.addEventListener("blur", () => { world.keys = 0; });
+  $("#mondeInput").addEventListener("focus", () => { world.keys = 0; });
+
+  $("#mondeChat").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = $("#mondeInput");
+    const text = input.value.replace(/\s+/g, " ").trim();
+    if (!text) { input.blur(); return; }
+    if (!world.online) return flash("Pas de connexion pour l'instant.");
+    if (send({ t: "say", text })) input.value = "";
+  });
+
+  // ---------- Boucle ----------
+
+  let last = performance.now();
+  let accumulator = 0;
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (world.map && world.me) {
+      accumulator += dt;
+      world.me.body.k = world.leaving ? 0 : world.keys;
+      let t = clock() - accumulator;
+      while (accumulator >= STEP) {
+        t += STEP;
+        world.map.t = t;
+        for (const person of world.people.values()) {
+          person.body.prevX = person.body.x;
+          person.body.prevY = person.body.y;
+          step(person.body, world.map);
+        }
+        if (!world.people.has(world.me.id)) {
+          world.me.body.prevX = world.me.body.x;
+          world.me.body.prevY = world.me.body.y;
+          step(world.me.body, world.map);
+        }
+        accumulator -= STEP;
+      }
+      world.map.t = clock();
+      syncMe(now);
+      checkExits(now);
+      animate(dt, now);
+      draw(now, accumulator / STEP);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function animate(dt, now) {
+    const smoothing = Math.exp(-dt / 0.12);
+    for (const person of people()) {
+      const { body, anim } = person;
+      person.offsetX *= smoothing;
+      person.offsetY *= smoothing;
+      if (Math.abs(person.offsetX) < 0.05) person.offsetX = 0;
+      if (Math.abs(person.offsetY) < 0.05) person.offsetY = 0;
+      anim.walk += body.ground ? Math.abs(body.vx) * dt * 0.052 : 0;
+      if (body.climb) anim.climb += (Math.abs(body.vy) + Math.abs(body.vx)) * dt * 0.06;
+      if (Math.abs(body.vx) < 5 && body.ground) anim.walk += (Math.round(anim.walk / Math.PI) * Math.PI - anim.walk) * Math.min(1, dt * 12);
+      anim.turn += (body.d - anim.turn) * Math.min(1, dt * 14);
+      anim.breath += dt;
+      if (now > anim.blinkAt) {
+        anim.blinkUntil = now + 130;
+        // Parfois deux clignements de suite.
+        anim.blinkAt = now + (Math.random() < 0.22 ? 260 : 1800 + Math.random() * 4200);
+      }
+      gaze(person, dt, now);
+      listen(person);
+      if (person.emote && now > person.emote.until) person.emote = null;
+      if (person.bubbles.length) person.bubbles = person.bubbles.filter((bubble) => bubble.until > now);
+    }
+    world.fade = world.leaving ? Math.max(0, world.fade - dt * 3.2) : Math.min(1, world.fade + dt * 2.6);
+    ears();
+  }
+
+  // ---------- Son ----------
+
+  // Plus on est loin, moins on entend (soi-même : toujours plein pot).
+  function hearing(person) {
+    if (person.isMe) return 1;
+    const me = world.me.body;
+    return Math.max(0, 1 - Math.hypot(person.body.x - me.x, person.body.y - me.y) / HEAR) * 0.7;
+  }
+
+  // Les gestes de chacun font du bruit : saut, atterrissage, rebond, jet, plouf.
+  const GESTURES = [["bounced", "bounce"], ["launched", "launch"], ["splashed", "splash"], ["jumped", "jump"], ["landed", "land"]];
+  function listen(person) {
+    if (!Sound) return;
+    const { body, anim } = person;
+    const heard = anim.heard || (anim.heard = Object.fromEntries(GESTURES.map(([key]) => [key, body[key]])));
+    const vol = hearing(person);
+    for (const [key, name] of GESTURES) {
+      const at = body[key];
+      if (at === heard[key]) continue;
+      // Un jet pousse à chaque pas tant qu'on est dedans : un seul son par poussée.
+      const fresh = at - heard[key] > 0.3;
+      heard[key] = at;
+      if (!fresh && key === "launched") continue;
+      if (key === "jumped" && Math.abs(body.bounced - at) < 0.05) continue;
+      if (key === "landed" && (Math.abs(body.bounced - at) < 0.05 || body.swim)) continue;
+      Sound.play(name, { x: body.x, vol, k: Math.max(0, Math.min(1, (body.landSpeed || 0) / 1100)) });
+    }
+  }
+
+  // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
+  function ears() {
+    if (!Sound) return;
+    const body = world.me.body;
+    Sound.setListener(body.x, body.y - 30);
+    const water = body.swim && world.map.waters?.find((zone) => body.x >= zone.x1 && body.x <= zone.x2);
+    Sound.setUnderwater(Boolean(water && body.y - water.y > 26));
+    let level = 0;
+    for (const antenna of world.map.radios || []) {
+      const d = Math.hypot(body.x - antenna.x, body.y - antenna.y);
+      level = Math.max(level, 1 - d / antenna.range);
+    }
+    Sound.setRadio(world.leaving ? 0 : level);
+  }
+
+  // Regard : en mouvement, devant soi. À l'arrêt, vers quelqu'un de proche (d'abord celui qui parle),
+  // sinon un coup d'œil ailleurs de temps en temps. Immobile longtemps : paupières lourdes.
+  function gaze(person, dt, now) {
+    const { body, anim } = person;
+    const moving = Math.abs(body.vx) > 20 || !body.ground || body.climb;
+    const busy = person.bubbles.length || person.emote;
+    anim.still = moving || busy ? 0 : (anim.still || 0) + dt;
+    if (moving) {
+      anim.gazeTX = body.d * 0.8;
+      anim.gazeTY = body.climb ? -0.6 : body.vy > 300 ? 0.5 : 0;
+      anim.gazeAt = now + 400;
+    } else if (now > (anim.gazeAt || 0)) {
+      let target = null;
+      let best = Infinity;
+      for (const other of world.people.values()) {
+        if (other === person) continue;
+        const d = Math.hypot(other.body.x - body.x, other.body.y - body.y) - (other.bubbles.length ? 200 : 0);
+        if (d < 260 && d < best) { best = d; target = other; }
+      }
+      if (target && Math.random() < 0.75) {
+        anim.gazeTX = Math.max(-1, Math.min(1, (target.body.x - body.x) / 90));
+        anim.gazeTY = Math.max(-0.6, Math.min(0.6, (target.body.y - body.y) / 140));
+      } else {
+        anim.gazeTX = (Math.random() * 2 - 1) * 0.9;
+        anim.gazeTY = Math.random() * -0.6 + 0.15;
+      }
+      anim.gazeAt = now + 1200 + Math.random() * 2800;
+    }
+    const k = Math.min(1, dt * 9);
+    anim.gazeX = (anim.gazeX ?? body.d) + ((anim.gazeTX ?? body.d) - (anim.gazeX ?? body.d)) * k;
+    anim.gazeY = (anim.gazeY ?? 0) + ((anim.gazeTY ?? 0) - (anim.gazeY ?? 0)) * k;
+    anim.sleepy = Math.max(0, Math.min(1, (anim.still - 14) / 3));
+    // Dodo : yeux fermés, des Z qui s'envolent, un petit ronflement de temps en temps.
+    const asleep = Math.max(0, Math.min(1, (anim.still - ASLEEP_AFTER) / 1.5));
+    if (asleep >= 1 && !(anim.asleep >= 1)) anim.snoreAt = now + 1500;
+    anim.asleep = asleep;
+    if (asleep >= 1 && now > (anim.snoreAt || 0)) {
+      Sound?.play("snore", { x: body.x, vol: hearing(person) * 0.8 });
+      anim.snoreAt = now + 4200 + Math.random() * 2000;
+    }
+  }
+
+  const people = () => {
+    const list = [...world.people.values()];
+    if (!world.people.has(world.me.id)) list.push(world.me);
+    return list;
+  };
+
+  // Sorties : marcher contre le bord d'une carte qui en a une emmène sur la carte voisine.
+  // Devant une porte, à sa hauteur (elle peut être en étage).
+  const atDoor = (body, door) => Math.abs(body.x - door.x) < door.w / 2 && (door.y === undefined || Math.abs(body.y - door.y) < 30);
+
+  function checkExits(now) {
+    const body = world.me.body;
+    if (world.leaving) {
+      if (world.fade <= 0) {
+        const { to, spawn } = world.leaving;
+        connect(to, spawn);
+      }
+      return;
+    }
+    for (const exit of world.map.exits || []) {
+      const inRange = (exit.x1 === undefined || body.x >= exit.x1) && (exit.x2 === undefined || body.x <= exit.x2);
+      const atEdge = exit.side === "left" ? body.x <= world.map.walls[0] + 0.5 && body.k & KEY.left
+        : exit.side === "right" ? body.x >= world.map.walls[1] - 0.5 && body.k & KEY.right
+        : exit.side === "bottom" ? inRange && body.y >= exit.y
+        : exit.side === "top" ? inRange && body.y <= exit.y
+        : false;
+      // Porte : ↓ devant (et à sa hauteur, si elle est en étage).
+      const inDoor = exit.door && !body.climb && body.k & KEY.down && atDoor(body, exit.door);
+      if ((atEdge || inDoor) && Maps[exit.to]) {
+        world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
+        Sound?.play("whoosh");
+        return;
+      }
+    }
+  }
+
+  // ---------- Affichage ----------
+
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    const scale = Math.min((rect.width - 32) / W, (rect.height - 4) / H);
+    if (!(scale > 0)) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = Math.round(W * scale);
+    const cssH = Math.round(H * scale);
+    canvas.style.width = `${cssW}px`;
+    canvas.style.height = `${cssH}px`;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    world.scale = scale;
+    world.dpr = dpr;
+    buildLayers();
+  }
+
+  function buildLayers() {
+    if (!world.map) return;
+    const ratio = world.scale * world.dpr;
+    const layer = (paint) => {
+      if (!paint) return null;
+      const surface = document.createElement("canvas");
+      surface.width = Math.round(W * ratio);
+      surface.height = Math.round(H * ratio);
+      const layerCtx = surface.getContext("2d");
+      layerCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      paint(layerCtx, W, H);
+      return surface;
+    };
+    world.layers = { sky: layer(world.map.paintSky), back: layer(world.map.paintBack), front: layer(world.map.paintFront) };
+  }
+
+  function draw(now, alpha) {
+    const ratio = world.scale * world.dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Le ciel est peint à la fin, par-dessous le décor (WorldSky.backdrop) : on part d'une toile vide.
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (world.layers?.sky) {
+      ctx.drawImage(world.layers.sky, 0, 0);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      world.map.animateSky?.(ctx, clock());
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    if (world.layers?.back) ctx.drawImage(world.layers.back, 0, 0);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const crowd = people();
+    world.map.animate?.(ctx, clock(), crowd);
+
+    // Les personnages, du fond vers l'avant (les plus bas devant).
+    const list = crowd.sort((left, right) => left.body.y - right.body.y || (left.isMe ? 1 : 0) - (right.isMe ? 1 : 0));
+    for (const person of list) {
+      const body = person.body;
+      const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
+      // Sur la terre, les pieds s'enfoncent un peu dans l'herbe (en douceur, pour ne pas sauter au décollage).
+      person.sink = (person.sink || 0) + ((body.ground?.sink || 0) - (person.sink || 0)) * 0.3;
+      const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
+      Art.drawCharacter(ctx, person, x, y, now);
+    }
+    // Ce qui passe devant les personnages et bouge (surface de l'eau, feuillage…).
+    world.map.animateFront?.(ctx, clock(), list);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (world.layers?.front) ctx.drawImage(world.layers.front, 0, 0);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    // Heure réelle : voile du soir et de la nuit sur le décor, puis le ciel derrière tout (pas en intérieur).
+    if (Sky && !world.map.indoor) {
+      Sky.veil(ctx);
+      Sky.backdrop(ctx, clock(), world.map.sky);
+    }
+    doorHint(now);
+    // Noms et bulles toujours lisibles, au-dessus du décor.
+    for (const person of list) {
+      const body = person.body;
+      const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
+      const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
+      Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
+    }
+    if (world.fade < 1) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = `rgba(6, 4, 18, ${1 - easeOut(world.fade)})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+  const easeOut = (value) => 1 - (1 - value) ** 3;
+
+  // Devant une porte : une petite flèche ↓ qui sautille au-dessus de la tête.
+  function doorHint(now) {
+    const me = world.me;
+    if (!me || world.leaving || me.body.climb) return;
+    const door = (world.map.exits || []).find((exit) => exit.door && Maps[exit.to] && atDoor(me.body, exit.door))?.door;
+    if (!door) return;
+    const x = door.x;
+    const y = me.body.y - 112 + Math.sin(now / 160) * 4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 211, 46, .95)";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#1a1030";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y - 6);
+    ctx.lineTo(x, y + 5);
+    ctx.moveTo(x - 5, y);
+    ctx.lineTo(x, y + 6);
+    ctx.lineTo(x + 5, y);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- Interface ----------
+
+  function setStatus(status, detail = "") {
+    const badge = $("#mondeStatus");
+    badge.dataset.status = status;
+    badge.textContent = { connecting: "Connexion…", retry: "Reconnexion…", online: "", off: detail || "Déconnecté", paused: "En pause" }[status] ?? "";
+    badge.hidden = status === "online";
+  }
+
+  function updateCount() {
+    const count = world.people.size || 1;
+    $("#mondeCount").textContent = `${count} présent${count > 1 ? "s" : ""}`;
+  }
+
+  let flashTimer = 0;
+  function flash(text) {
+    const toast = $("#mondeToast");
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { toast.hidden = true; }, 2200);
+  }
+
+  // Historique : un tiroir au-dessus du message, ouvert quand on écrit ou épinglé par le bouton.
+  world.unread = 0;
+  function setUnread(count) {
+    world.unread = count;
+    const badge = $("#mondeLogBadge");
+    badge.hidden = !count;
+    badge.textContent = count > 9 ? "9+" : String(count);
+  }
+  function buildHistory() {
+    const button = $("#mondeLogOpen");
+    const list = $("#mondeHistory");
+    const input = $("#mondeInput");
+    let pinned = false;
+    const sync = () => {
+      const open = pinned || document.activeElement === input;
+      list.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+      if (open) {
+        setUnread(0);
+        list.scrollTop = list.scrollHeight;
+      }
+    };
+    // Garde le focus dans le champ quand on clique le bouton pendant qu'on écrit.
+    button.addEventListener("pointerdown", (event) => event.preventDefault());
+    button.addEventListener("click", () => { pinned = !pinned; sync(); });
+    input.addEventListener("focus", sync);
+    input.addEventListener("blur", sync);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && pinned) { pinned = false; sync(); }
+    });
+  }
+
+  function renderHistory() {
+    const list = $("#mondeHistory");
+    const lines = world.history.filter((line) => !world.muted.has(line.id)).slice(-30);
+    list.replaceChildren(...lines.map((line) => {
+      const item = document.createElement("li");
+      const name = document.createElement("b");
+      name.textContent = line.name;
+      item.append(name, document.createTextNode(` ${line.text}`));
+      return item;
+    }));
+    list.scrollTop = list.scrollHeight;
+  }
+
+  // Smileys : barre de boutons + touches 1 à 9.
+  function emote(index) {
+    const me = world.me;
+    if (!me || !world.online) return;
+    me.emote = { e: index, at: performance.now(), until: performance.now() + EMOTE_MS };
+    Sound?.play("pop", { x: me.body.x });
+    send({ t: "emo", e: index });
+  }
+  function buildEmotes() {
+    const bar = $("#mondeEmotes");
+    Art.EMOTES.forEach((item, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.title = `${item.label}${index < 9 ? ` (${index + 1})` : ""}`;
+      button.setAttribute("aria-label", item.label);
+      const preview = document.createElement("canvas");
+      preview.width = 64;
+      preview.height = 64;
+      Art.drawEmoteIcon(preview.getContext("2d"), index, 32, 32, 26);
+      button.append(preview);
+      button.addEventListener("click", () => emote(index));
+      bar.append(button);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const index = Number(event.key) - 1;
+      if (index >= 0 && index < 9 && index < Art.EMOTES.length) emote(index);
+    });
+  }
+
+  // Apparence : couleur, yeux, chapeau. Gardée sur cet appareil.
+  function buildLook() {
+    const panel = $("#mondeLook");
+    const preview = $("#mondeLookPreview");
+    const render = () => {
+      const previewCtx = preview.getContext("2d");
+      previewCtx.setTransform(1, 0, 0, 1, 0, 0);
+      previewCtx.clearRect(0, 0, preview.width, preview.height);
+      previewCtx.setTransform(2, 0, 0, 2, 0, 0);
+      const fake = character({ id: "preview", name: "", look: world.look }, { x: 0, y: 0 });
+      fake.body.ground = {};
+      Art.drawCharacter(previewCtx, fake, preview.width / 4, preview.height / 2 - 10, performance.now());
+      panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String(world.look[button.dataset.look] === Number(button.dataset.value))));
+    };
+    const group = (key, items, label) => {
+      const box = document.createElement("div");
+      box.className = "monde-look-group";
+      const title = document.createElement("small");
+      title.textContent = label;
+      box.append(title);
+      items.forEach((item, value) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.look = key;
+        button.dataset.value = String(value);
+        button.title = item.label;
+        button.setAttribute("aria-label", item.label);
+        if (item.color) button.style.setProperty("--swatch", item.color);
+        else button.textContent = item.short || item.label;
+        button.addEventListener("click", () => {
+          world.look = { ...world.look, [key]: value };
+          saveLook();
+          if (world.me) world.me.look = world.look;
+          send({ t: "look", look: world.look });
+          render();
+        });
+        box.append(button);
+      });
+      panel.querySelector(".monde-look-options").append(box);
+    };
+    group("c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR");
+    group("e", Art.EYES, "YEUX");
+    group("h", Art.HATS, "CHAPEAU");
+    $("#mondeLookOpen").addEventListener("click", () => { panel.hidden = !panel.hidden; if (!panel.hidden) render(); });
+    $("#mondeLookClose").addEventListener("click", () => { panel.hidden = true; });
+    setInterval(() => { if (!panel.hidden) render(); }, 1000 / 30);
+  }
+
+  // Clic sur quelqu'un : sa fiche (ignorer, retirer pour un admin).
+  canvas.addEventListener("click", (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / world.scale;
+    const y = (event.clientY - rect.top) / world.scale;
+    const hit = people().filter((person) => !person.isMe && Math.abs(person.body.x - x) < 32 && y < person.body.y + 6 && y > person.body.y - 90)
+      .sort((left, right) => Math.abs(left.body.x - x) - Math.abs(right.body.x - x))[0];
+    openCard(hit || null);
+  });
+
+  function openCard(person) {
+    const card = $("#mondeCard");
+    world.selected = person?.id || "";
+    if (!person) { card.hidden = true; return; }
+    $("#mondeCardName").textContent = person.name;
+    const avatar = $("#mondeCardAvatar");
+    avatar.replaceChildren();
+    if (person.avatar) {
+      const image = document.createElement("img");
+      image.src = person.avatar;
+      image.alt = "";
+      image.addEventListener("error", () => { avatar.textContent = person.name.charAt(0).toUpperCase(); });
+      avatar.append(image);
+    } else avatar.textContent = person.name.charAt(0).toUpperCase();
+    const mute = $("#mondeCardMute");
+    mute.textContent = world.muted.has(person.id) ? "Ne plus ignorer" : "Ignorer";
+    mute.onclick = () => {
+      if (world.muted.has(person.id)) world.muted.delete(person.id);
+      else { world.muted.add(person.id); person.bubbles = []; }
+      renderHistory();
+      openCard(person);
+    };
+    const kick = $("#mondeCardKick");
+    kick.hidden = !world.admin;
+    kick.onclick = () => { send({ t: "kick", id: person.id }); openCard(null); };
+    card.hidden = false;
+  }
+  $("#mondeCardClose").addEventListener("click", () => openCard(null));
+
+  // Aide : affichée à la première visite, puis via le bouton « ? ».
+  const HELP_KEY = "monde-help-seen";
+  function buildHelp() {
+    const help = $("#mondeHelp");
+    const close = () => {
+      help.hidden = true;
+      try { localStorage.setItem(HELP_KEY, "1"); } catch {}
+      canvas.focus?.();
+    };
+    $("#mondeHelpOpen").addEventListener("click", () => { help.hidden = !help.hidden; });
+    $("#mondeHelpClose").addEventListener("click", close);
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") { close(); $("#mondeLook").hidden = true; openCard(null); } });
+    let seen = false;
+    try { seen = localStorage.getItem(HELP_KEY) === "1"; } catch {}
+    help.hidden = seen;
+  }
+
+  // Son : volume, coupure, Immigré FM. Le titre qui passe s'affiche quand on arrive près d'une antenne.
+  function buildSound() {
+    const panel = $("#mondeSound");
+    const open = $("#mondeSoundOpen");
+    const volume = $("#mondeSoundVolume");
+    const value = $("#mondeSoundValue");
+    const mute = $("#mondeSoundMute");
+    const radio = $("#mondeSoundRadio");
+    if (!Sound) { open.hidden = true; return; }
+    const render = () => {
+      const { settings } = Sound;
+      volume.value = String(Math.round(settings.volume * 100));
+      value.textContent = volume.value;
+      radio.checked = settings.radio;
+      mute.textContent = settings.muted ? "Remettre le son" : "Couper le son";
+      open.dataset.muted = String(settings.muted || settings.volume === 0);
+    };
+    open.addEventListener("click", () => {
+      panel.hidden = !panel.hidden;
+      open.setAttribute("aria-expanded", String(!panel.hidden));
+    });
+    volume.addEventListener("input", () => {
+      Sound.setVolume(Number(volume.value) / 100);
+      if (Sound.settings.muted) Sound.setMuted(false);
+      render();
+    });
+    volume.addEventListener("change", () => Sound.play("blip"));
+    mute.addEventListener("click", () => { Sound.setMuted(!Sound.settings.muted); render(); });
+    radio.addEventListener("change", () => { Sound.setRadioEnabled(radio.checked); render(); });
+    document.addEventListener("pointerdown", (event) => {
+      if (!panel.hidden && !panel.contains(event.target) && !open.contains(event.target)) {
+        panel.hidden = true;
+        open.setAttribute("aria-expanded", "false");
+      }
+    });
+    Sound.onRadioTitle((title) => flash(`Immigré FM · ${title}`));
+    render();
+  }
+
+  // Ouvert dans un cadre (app ou hub) : le bouton retour ferme le cadre au lieu de naviguer.
+  $("#mondeBack").addEventListener("click", (event) => {
+    if (window.parent === window) return;
+    event.preventDefault();
+    window.parent.postMessage("immigre-game-close", location.origin);
+  });
+
+  // ---------- Démarrage ----------
+
+  async function start() {
+    if (!window.ImmigreOnline) return setStatus("off", "Le mode en ligne n'est pas disponible.");
+    setStatus("connecting");
+    await Maps.ready;
+    $("#mondeLoading")?.remove();
+    buildEmotes();
+    buildLook();
+    buildHelp();
+    buildSound();
+    // Immigré FM suit l'horloge du serveur : même titre, même seconde pour tout le monde.
+    Sound?.setClock(() => clock() * 1000);
+    buildHistory();
+    new ResizeObserver(resize).observe(stage);
+    const wanted = new URLSearchParams(location.search).get("carte");
+    connect(Maps[wanted] ? wanted : "kafville");
+    resize();
+    requestAnimationFrame((now) => { last = now; requestAnimationFrame(frame); });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();

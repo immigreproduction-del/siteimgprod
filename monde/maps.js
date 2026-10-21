@@ -1,0 +1,77 @@
+/* Monde 2D — registre des cartes. Chaque lieu est dans son fichier (monde/maps/*.js) et s'y
+   inscrit avec WorldMaps.define({...}). Une carte fait un écran (1280 × 720), vue de côté.
+
+   Ce qu'une carte décrit (voir physics.js pour le détail) :
+   - surfaces, climbs, waters, launchers : où l'on marche, grimpe, nage, est propulsé ;
+   - exits : bords de l'écran (left/right/top/bottom) ou portes vers une autre carte ;
+   - paintSky / paintBack / paintFront : décor dessiné une fois ;
+   - animateSky / animate / animateFront : ce qui bouge, à chaque image (animate et animateFront
+     reçoivent l'heure commune et la liste des personnages, pour que le décor réagisse). */
+(() => {
+  "use strict";
+
+  const W = 1280;
+  const H = 720;
+  const SIGN = '"Monde Oswald", "Oswald", Impact, "Arial Narrow", sans-serif';
+
+  // Visuels du site réutilisés dans le décor.
+  const SOURCES = {
+    ip: "/assets/logos/immigre-production-gold.png",
+    games: "/assets/app-preview/immigre-games.webp",
+    sky: "/assets/games/kafmillion-media/presenter/10_double_pouce.png",
+    skyWave: "/assets/games/kafmillion-media/presenter/12_coeur_mains.png",
+    kafka: "/assets/games/kafmillion-callers/kafkalino.png",
+    omega: "/assets/games/kafmillion-callers/omegatron.png",
+    fafanou: "/assets/games/kafmillion-callers/fafanou.png",
+    frc: "/assets/games/kafmillion-callers/stephane-frc.png",
+    kommu: "/assets/logos/kommu-icon.png",
+    keur: "/assets/daily-vote/keur-keur-160.webp",
+    ouin: "/assets/daily-vote/ouin-ouin-160.webp",
+    kebab: "/assets/juste-kafpoint/kebab.webp",
+    qvgdk: "/assets/games/kafmillion-logo.jpg",
+  };
+  const IMG = {};
+  const load = (key, src) => new Promise((resolve) => {
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => { IMG[key] = image; resolve(); };
+    image.onerror = () => resolve();
+    image.src = src;
+  });
+
+  // Image recadrée pour remplir un cadre (photo punaisée, affiche…).
+  function imageCover(ctx, image, x, y, w, h, focusY = 0.5) {
+    if (!image) return false;
+    const scale = Math.max(w / image.width, h / image.height);
+    const sw = w / scale;
+    const sh = h / scale;
+    ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) * focusY, sw, sh, x, y, w, h);
+    return true;
+  }
+
+  // Image entière dans un cadre, posée en bas.
+  function imageContain(ctx, image, x, y, w, h) {
+    if (!image) return false;
+    const scale = Math.min(w / image.width, h / image.height);
+    const dw = image.width * scale;
+    const dh = image.height * scale;
+    ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh), dw, dh);
+    return true;
+  }
+
+  const WorldMaps = {};
+  const hidden = (name, value) => Object.defineProperty(WorldMaps, name, { enumerable: false, value });
+  hidden("define", (map) => { WorldMaps[map.id] = { height: H, walls: [14, W - 14], t: 0, ...map }; });
+  hidden("W", W);
+  hidden("H", H);
+  hidden("SIGN", SIGN);
+  hidden("IMG", IMG);
+  hidden("imageCover", imageCover);
+  hidden("imageContain", imageContain);
+
+  // Les visuels et la police des enseignes sont chargés avant le premier dessin.
+  const fontReady = document.fonts?.load(`700 40px "Monde Oswald"`).catch(() => null) || Promise.resolve();
+  hidden("ready", Promise.all([fontReady, ...Object.entries(SOURCES).map(([key, src]) => load(key, src))]));
+
+  window.WorldMaps = WorldMaps;
+})();

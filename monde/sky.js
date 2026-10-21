@@ -1,0 +1,319 @@
+/* Monde 2D — le ciel à l'heure réelle. Le soleil se lève à gauche, passe haut l'été et bas l'hiver,
+   se couche derrière le décor ; la nuit, la lune (avec sa vraie phase) prend le relais avec les étoiles.
+   app.js dessine le décor, pose le voile de la nuit dessus (WorldSky.veil), puis peint le ciel derrière
+   tout (WorldSky.backdrop) : il n'apparaît que là où le décor laisse voir le ciel.
+   ?heure=21.5 dans l'adresse fixe l'heure de départ (pratique pour voir la nuit en plein jour). */
+(() => {
+  "use strict";
+
+  const Ink = window.Ink;
+  const { INK, paint } = Ink;
+  const W = 1280;
+  const H = 720;
+  const TAU = Math.PI * 2;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+
+  // ---------- L'heure ----------
+
+  const forced = Number.parseFloat(new URLSearchParams(location.search).get("heure"));
+  const started = Date.now();
+  function localHours(date) {
+    if (Number.isFinite(forced)) return (forced + (Date.now() - started) / 3600000) % 24;
+    return date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600;
+  }
+
+  // Durée du jour selon la saison (latitude de la France : ~8 h en décembre, ~16 h en juin),
+  // midi solaire vers 12 h 50 en hiver et 13 h 50 à l'heure d'été.
+  function daylight(date) {
+    const start = new Date(date.getFullYear(), 0, 1);
+    const day = (date - start) / 86400000;
+    const length = 12 + 4 * Math.sin((TAU * (day - 80)) / 365);
+    const january = new Date(date.getFullYear(), 0, 1).getTimezoneOffset();
+    const july = new Date(date.getFullYear(), 6, 1).getTimezoneOffset();
+    const summerTime = date.getTimezoneOffset() < Math.max(january, july);
+    const noon = 12.85 + (summerTime ? 1 : 0);
+    return { rise: noon - length / 2, set: noon + length / 2, length };
+  }
+
+  // Phase de la lune : 0 nouvelle, 0,5 pleine (d'après une nouvelle lune connue).
+  function moonPhase(date) {
+    const days = (date.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
+    return (((days / 29.530588) % 1) + 1) % 1;
+  }
+
+  let cache = null;
+  function state() {
+    const moment = Date.now();
+    if (cache && moment - cache.at < 1000) return cache;
+    const date = new Date();
+    const hour = localHours(date);
+    const { rise, set, length } = daylight(date);
+    const season = clamp((length - 8) / 8, 0, 1);
+    // Hauteur du soleil, de -1 (minuit) à 1 (midi), et où il en est de sa course.
+    let altitude;
+    let dayProgress = -1;
+    let nightProgress = -1;
+    if (hour >= rise && hour <= set) {
+      dayProgress = (hour - rise) / length;
+      altitude = Math.sin(dayProgress * Math.PI);
+    } else {
+      const night = 24 - length;
+      nightProgress = (((hour - set) % 24) + 24) % 24 / night;
+      altitude = -Math.sin(nightProgress * Math.PI);
+    }
+    const horizon = 470;
+    // La course : de bord à bord, sommet plus haut l'été.
+    const arc = (progress, peak) => ({ x: lerp(50, W - 50, progress), y: horizon - Math.sin(progress * Math.PI) * (horizon - peak) });
+    // Avant le lever et après le coucher, le soleil reste un peu sous l'horizon (pour la lueur).
+    const sunProgress = dayProgress >= 0 ? dayProgress : nightProgress < 0.5 ? 1 + nightProgress * 0.2 : -(1 - nightProgress) * 0.2;
+    const sun = arc(sunProgress, lerp(190, 64, season));
+    if (dayProgress < 0) sun.y = horizon + (1 - Math.cos(Math.min(1, Math.abs(altitude) * 4) * Math.PI / 2)) * 120;
+    const moon = nightProgress >= 0 ? arc(nightProgress, lerp(80, 150, season)) : null;
+    cache = {
+      at: moment,
+      hour,
+      altitude,
+      light: smooth(-0.14, 0.22, altitude),
+      warm: altitude > -0.16 ? Math.exp(-(((altitude - 0.03) / 0.11) ** 2)) : 0,
+      sun,
+      moon,
+      phase: moonPhase(date),
+    };
+    return cache;
+  }
+
+  // ---------- Couleurs ----------
+
+  const hex = (value) => [1, 3, 5].map((i) => Number.parseInt(value.slice(i, i + 2), 16));
+  const mix = (a, b, k) => a.map((v, i) => Math.round(lerp(v, b[i], k)));
+  const css = ([r, g, b], a = 1) => `rgba(${r}, ${g}, ${b}, ${a})`;
+  // Quatre teintes du haut vers le bas (0, 45 %, 80 %, 100 % de la hauteur du ciel).
+  const NIGHT = ["#070b26", "#121a48", "#232a62", "#2f3470"].map(hex);
+  const TWILIGHT = ["#18225e", "#4b3f8c", "#b4588a", "#ff8a62"].map(hex);
+  const GOLDEN = ["#3a66c8", "#8fa6e6", "#ffb88a", "#ffd69a"].map(hex);
+  const DAY = ["#2f8fff", "#6cc4ff", "#bfe8ff", "#ffe7b0"].map(hex);
+
+  function palette(alt, day) {
+    if (alt < -0.18) return NIGHT;
+    if (alt < -0.04) return NIGHT.map((c, i) => mix(c, TWILIGHT[i], smooth(-0.18, -0.04, alt)));
+    if (alt < 0.07) return TWILIGHT.map((c, i) => mix(c, GOLDEN[i], smooth(-0.04, 0.07, alt)));
+    return GOLDEN.map((c, i) => mix(c, day[i], smooth(0.07, 0.32, alt)));
+  }
+
+  // ---------- Dessin ----------
+
+  // Le voile du soir et de la nuit, posé sur le décor seulement (source-atop).
+  function veil(ctx) {
+    const s = state();
+    ctx.save();
+    ctx.globalCompositeOperation = "source-atop";
+    if (s.warm > 0.02) {
+      ctx.fillStyle = `rgba(255, 118, 70, ${0.2 * s.warm})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    const dark = 1 - s.light;
+    if (dark > 0.01) {
+      ctx.fillStyle = `rgba(10, 14, 46, ${0.6 * dark})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+
+  const STARS = Array.from({ length: 90 }, (_, i) => {
+    const random = Ink.seeded(900 + i);
+    return [random() * W, random() * 420, 0.6 + random() * 1.5, random() * TAU];
+  });
+
+  // Le ciel, peint derrière ce qui est déjà dessiné (destination-over) : soleil ou lune, étoiles, dégradé.
+  // sky = { colors: [4 teintes de jour], bottom: hauteur du dégradé } (facultatif, propre à chaque carte).
+  function backdrop(ctx, t, sky = {}) {
+    const s = state();
+    const colors = palette(s.altitude, sky.colors ? sky.colors.map(hex) : DAY);
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-over";
+    // Du plus proche au plus loin, puisqu'on peint par-dessous.
+    if (s.altitude > -0.2) drawSun(ctx, t, s);
+    if (s.moon) drawMoon(ctx, t, s);
+    const stars = (1 - s.light) ** 1.6;
+    if (stars > 0.02) {
+      shootingStar(ctx, t, stars);
+      for (const [x, y, r, phase] of STARS) {
+        const a = stars * (0.35 + 0.65 * Math.abs(Math.sin(t * 0.8 + phase))) * (1 - y / 520);
+        ctx.fillStyle = `rgba(255, 248, 225, ${a})`;
+        ctx.fillRect(x - r / 2, y - r / 2, r, r);
+        if (r > 1.7 && a > 0.75) {
+          ctx.fillRect(x - r * 2, y - 0.4, r * 4, 0.8);
+          ctx.fillRect(x - 0.4, y - r * 2, 0.8, r * 4);
+        }
+      }
+    }
+    // Lueur du soleil bas sur l'horizon.
+    if (s.warm > 0.02) {
+      const glow = ctx.createRadialGradient(clamp(s.sun.x, 0, W), 470, 10, clamp(s.sun.x, 0, W), 470, 520);
+      glow.addColorStop(0, `rgba(255, 170, 90, ${0.55 * s.warm})`);
+      glow.addColorStop(1, "rgba(255, 150, 90, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+    }
+    const bottom = sky.bottom || 560;
+    const gradient = ctx.createLinearGradient(0, 0, 0, bottom);
+    [0, 0.45, 0.8, 1].forEach((stop, i) => gradient.addColorStop(stop, css(colors[i])));
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  function shootingStar(ctx, t, alpha) {
+    const lap = t % 23;
+    if (lap > 1.1) return;
+    const random = Ink.seeded(Math.floor(t / 23));
+    const x0 = 200 + random() * 800;
+    const y0 = 40 + random() * 120;
+    const k = lap / 1.1;
+    const x = x0 + k * 260;
+    const y = y0 + k * 110;
+    const trail = ctx.createLinearGradient(x - 90, y - 38, x, y);
+    trail.addColorStop(0, "rgba(255, 250, 230, 0)");
+    trail.addColorStop(1, `rgba(255, 250, 230, ${alpha * Math.sin(k * Math.PI)})`);
+    ctx.strokeStyle = trail;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 90, y - 38);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+
+  // Le soleil à lunettes de Kafville : rayons qui tournent, disque qui respire, plus orange quand il est bas.
+  function drawSun(ctx, t, s) {
+    const rays = Ink.sprite(ctx, "sky-sun-rays", 140, 140, (g) => {
+      g.translate(70, 70);
+      for (let i = 0; i < 12; i += 1) {
+        const a = (i / 12) * TAU;
+        const long = i % 2 ? 50 : 62;
+        const ray = [[Math.cos(a - 0.13) * 34, Math.sin(a - 0.13) * 34], [Math.cos(a) * long, Math.sin(a) * long], [Math.cos(a + 0.13) * 34, Math.sin(a + 0.13) * 34]];
+        paint(g, Ink.soften(ray, 2, true), { fill: i % 2 ? "#ffd84a" : "#ffc53a", line: 2.2, heavy: false });
+      }
+    });
+    const face = Ink.sprite(ctx, "sky-sun-face", 84, 84, (g) => {
+      g.translate(42, 42);
+      paint(g, Ink.circlesPath([[0, 0, 30]]), { fill: "#ffe15a", dark: "rgba(230, 120, 0, .45)", light: "rgba(255, 255, 220, .9)", shadow: [6, 6], shine: [5, 5], line: 3 });
+      g.fillStyle = "rgba(255, 120, 90, .45)";
+      for (const side of [-1, 1]) { g.beginPath(); g.ellipse(side * 17, 9, 6, 3.6, 0, 0, TAU); g.fill(); }
+      g.lineWidth = 2.4;
+      g.strokeStyle = INK;
+      g.beginPath();
+      g.moveTo(-6, -5);
+      g.quadraticCurveTo(0, -8, 6, -5);
+      g.stroke();
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(side * 4, -7);
+        g.lineTo(side * 19, -8);
+        g.quadraticCurveTo(side * 20, 3, side * 12, 4);
+        g.quadraticCurveTo(side * 4, 4, side * 4, -7);
+        g.closePath();
+        g.fillStyle = "#1d1430";
+        g.fill();
+        g.stroke();
+        g.beginPath();
+        g.moveTo(side * 8 - 2, -4);
+        g.lineTo(side * 8 + 3, -6);
+        g.strokeStyle = "rgba(255,255,255,.7)";
+        g.lineWidth = 1.6;
+        g.stroke();
+        g.strokeStyle = INK;
+        g.lineWidth = 2.4;
+      }
+      g.beginPath();
+      g.moveTo(-8, 12);
+      g.quadraticCurveTo(1, 19, 10, 10);
+      g.stroke();
+    });
+    const { x, y } = s.sun;
+    const breath = 1 + Math.sin(t * 1.3) * 0.02;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.save();
+    ctx.scale(breath, breath);
+    ctx.drawImage(face, -42, -42, 84, 84);
+    ctx.restore();
+    ctx.rotate(t * 0.12);
+    ctx.drawImage(rays, -70, -70, 140, 140);
+    ctx.restore();
+    const halo = ctx.createRadialGradient(x, y, 10, x, y, 240);
+    halo.addColorStop(0, `rgba(255, ${Math.round(lerp(246, 190, s.warm))}, ${Math.round(lerp(200, 120, s.warm))}, .95)`);
+    halo.addColorStop(0.25, "rgba(255, 220, 150, .35)");
+    halo.addColorStop(1, "rgba(255, 220, 140, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(x - 240, y - 240, 480, 480);
+  }
+
+  // La lune qui dort (yeux fermés), éclairée selon sa vraie phase.
+  function drawMoon(ctx, t, s) {
+    const { x, y } = s.moon;
+    const r = 30;
+    const shown = smooth(0.15, 0.6, 1 - s.light);
+    if (shown < 0.02) return;
+    ctx.save();
+    ctx.globalAlpha = shown;
+    ctx.translate(x, y + Math.sin(t * 0.6) * 2);
+    const step = Math.round(s.phase * 50);
+    const body = Ink.sprite(ctx, `sky-moon-${step}`, 76, 76, (g) => {
+      g.translate(38, 38);
+      paint(g, Ink.circlesPath([[0, 0, r]]), {
+        fill: "#fff0c8", dark: "rgba(230, 170, 110, .45)", light: "rgba(255, 255, 255, .7)", shadow: [7, 6], shine: [4, 4], line: 2.6, ink: "rgba(90, 70, 120, .85)",
+        texture: (c) => {
+          for (const [cx, cy, cr] of [[-12, -12, 7], [12, 13, 5], [10, -15, 4], [-14, 14, 4]]) {
+            c.beginPath();
+            c.arc(cx, cy, cr, 0, TAU);
+            c.fillStyle = "rgba(220, 180, 140, .5)";
+            c.fill();
+          }
+        },
+      });
+      g.lineWidth = 2.2;
+      g.strokeStyle = "rgba(60, 40, 80, .9)";
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.arc(side * 9, -2, 5, Math.PI * 0.15, Math.PI * 0.85);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(255, 140, 140, .45)";
+      for (const side of [-1, 1]) { g.beginPath(); g.ellipse(side * 15, 7, 5, 3, 0, 0, TAU); g.fill(); }
+      g.beginPath();
+      g.arc(0, 8, 4, Math.PI * 0.2, Math.PI * 0.8);
+      g.stroke();
+      phaseShadow(g, r, Math.round(s.phase * 50) / 50);
+    });
+    // Halo doux.
+    const halo = ctx.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 4.5);
+    halo.addColorStop(0, `rgba(255, 240, 200, ${0.35 * (0.3 + 0.7 * Math.sin(s.phase * Math.PI))})`);
+    halo.addColorStop(1, "rgba(255, 240, 200, 0)");
+    // On peint par-dessous : la lune, puis son halo derrière.
+    ctx.drawImage(body, -38, -38, 76, 76);
+    ctx.fillStyle = halo;
+    ctx.fillRect(-r * 4.5, -r * 4.5, r * 9, r * 9);
+    ctx.restore();
+  }
+
+  // La partie non éclairée : demi-disque côté sombre + terminateur en ellipse.
+  function phaseShadow(ctx, r, phase) {
+    const k = Math.cos(phase * TAU);
+    if (k < -0.97) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "source-atop";
+    if (phase > 0.5) ctx.scale(-1, 1);
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, true);
+    for (let a = Math.PI / 2; a >= -Math.PI / 2 - 0.001; a -= Math.PI / 24) ctx.lineTo(k * r * Math.cos(a), r * Math.sin(a));
+    ctx.closePath();
+    ctx.fillStyle = "rgba(24, 26, 70, .82)";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  window.WorldSky = { state, veil, backdrop };
+})();

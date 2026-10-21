@@ -1,0 +1,663 @@
+/* Monde 2D — le son. Tout est fabriqué dans le navigateur (WebAudio) : aucun fichier à charger.
+   - Bruitages : saut, atterrissage, rebond, plouf, vapeur, clong, klaxon, hibou, pièces…
+     Placés à gauche ou à droite selon où ça se passe, moins forts quand c'est loin.
+   - Ambiance de chaque lieu : la mer, la forêt et son ruisseau, la ville au crépuscule. Étouffée sous l'eau.
+   - Immigré FM : le lecteur SoundCloud joue les sons d'Immigré Prod (servis par SoundCloud, pas par le site),
+     de plus en plus fort à mesure qu'on s'approche d'une antenne, en pause quand on s'éloigne.
+   Volume, coupure et radio réglables ; le choix reste dans le navigateur. */
+(() => {
+  "use strict";
+
+  const STORE = "monde-sound";
+  const W = 1280;
+  const RADIO_URL = "https://soundcloud.com/immigreproduction2";
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  const settings = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (saved && typeof saved.volume === "number") return { volume: clamp(saved.volume, 0, 1), muted: Boolean(saved.muted), radio: saved.radio !== false };
+    } catch {}
+    return { volume: 0.6, muted: false, radio: true };
+  })();
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch {} };
+
+  let audio = null;
+  let master = null;
+  let muffle = null;
+  let sfxBus = null;
+  let ambBus = null;
+  let noise = null;
+  let wantedAmbience = null;
+  let ambience = null;
+  const lastPlayed = {};
+
+  // ---------- Démarrage : le navigateur n'autorise le son qu'après un geste ----------
+
+  function unlock() {
+    if (!audio) {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return;
+      audio = new Context();
+      muffle = audio.createBiquadFilter();
+      muffle.type = "lowpass";
+      muffle.frequency.value = 20000;
+      muffle.connect(audio.destination);
+      master = audio.createGain();
+      master.connect(muffle);
+      sfxBus = audio.createGain();
+      sfxBus.connect(master);
+      ambBus = audio.createGain();
+      ambBus.gain.value = 0.85;
+      ambBus.connect(master);
+      noise = { white: makeNoise(false), brown: makeNoise(true) };
+      applyVolume();
+      if (wantedAmbience) startAmbience(wantedAmbience);
+    }
+    if (audio.state === "suspended" && !document.hidden) audio.resume();
+    radio.unlocked = true;
+  }
+  for (const type of ["keydown", "pointerdown", "touchstart"]) window.addEventListener(type, unlock, { capture: true, passive: true });
+
+  // Onglet caché : on se tait (et on ne programme plus rien).
+  document.addEventListener("visibilitychange", () => {
+    if (!audio) return;
+    if (document.hidden) audio.suspend();
+    else audio.resume();
+  });
+
+  function makeNoise(brown) {
+    const length = audio.sampleRate * 3;
+    const buffer = audio.createBuffer(1, length, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < length; i += 1) {
+      const white = Math.random() * 2 - 1;
+      if (brown) {
+        last = (last + 0.02 * white) / 1.02;
+        data[i] = last * 3.5;
+      } else data[i] = white;
+    }
+    return buffer;
+  }
+
+  function applyVolume() {
+    if (master) master.gain.setTargetAtTime(settings.muted ? 0 : settings.volume ** 1.6, audio.currentTime, 0.05);
+    radio.refresh();
+  }
+
+  // ---------- Briques ----------
+
+  const now = () => audio.currentTime;
+
+  // Une sortie placée dans l'espace : à gauche ou à droite de l'écran selon x.
+  function voice(x, gain) {
+    const out = audio.createGain();
+    out.gain.value = gain;
+    if (audio.createStereoPanner) {
+      const pan = audio.createStereoPanner();
+      pan.pan.value = clamp(((x ?? W / 2) - W / 2) / (W / 2), -1, 1) * 0.75;
+      out.connect(pan);
+      pan.connect(sfxBus);
+    } else out.connect(sfxBus);
+    return out;
+  }
+
+  function tone(out, { type = "sine", f0, f1 = f0, t0 = 0, dur, vol = 0.2, attack = 0.005, filter }) {
+    const start = now() + t0;
+    const osc = audio.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, start);
+    if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, start + dur);
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(vol, start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    let node = osc;
+    if (filter) {
+      const biquad = audio.createBiquadFilter();
+      biquad.type = filter.type || "lowpass";
+      biquad.frequency.value = filter.freq;
+      biquad.Q.value = filter.q || 1;
+      osc.connect(biquad);
+      node = biquad;
+    }
+    node.connect(gain);
+    gain.connect(out);
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
+    return osc;
+  }
+
+  // Vibrato / trémolo : un oscillateur lent branché sur un réglage.
+  function wobble(param, rate, depth, t0, dur) {
+    const lfo = audio.createOscillator();
+    const amount = audio.createGain();
+    lfo.frequency.value = rate;
+    amount.gain.value = depth;
+    lfo.connect(amount);
+    amount.connect(param);
+    lfo.start(now() + t0);
+    lfo.stop(now() + t0 + dur + 0.05);
+  }
+
+  function hiss(out, { t0 = 0, dur, vol = 0.2, type = "bandpass", freq = 1000, f1, q = 1, attack = 0.01, brown = false }) {
+    const start = now() + t0;
+    const src = audio.createBufferSource();
+    src.buffer = brown ? noise.brown : noise.white;
+    src.loop = true;
+    const biquad = audio.createBiquadFilter();
+    biquad.type = type;
+    biquad.Q.value = q;
+    biquad.frequency.setValueAtTime(freq, start);
+    if (f1) biquad.frequency.exponentialRampToValueAtTime(f1, start + dur);
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(vol, start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    src.connect(biquad);
+    biquad.connect(gain);
+    gain.connect(out);
+    src.start(start, Math.random() * 2);
+    src.stop(start + dur + 0.05);
+  }
+
+  // ---------- Bruitages ----------
+
+  const SFX = {
+    jump: (o) => tone(o, { type: "triangle", f0: 250, f1: 500, dur: 0.12, vol: 0.09 }),
+    land: (o, k) => hiss(o, { dur: 0.09, vol: 0.05 + 0.2 * k, type: "lowpass", freq: 420, brown: true }),
+    bounce: (o) => {
+      const osc = tone(o, { f0: 130, f1: 620, dur: 0.42, vol: 0.3 });
+      wobble(osc.frequency, 22, 40, 0, 0.42);
+    },
+    launch: (o) => {
+      hiss(o, { dur: 0.6, vol: 0.18, type: "highpass", freq: 1800, attack: 0.02 });
+      tone(o, { f0: 180, f1: 760, dur: 0.45, vol: 0.1 });
+    },
+    splash: (o) => {
+      hiss(o, { dur: 0.55, vol: 0.3, freq: 1500, f1: 420, q: 0.7 });
+      for (let i = 0; i < 5; i += 1) tone(o, { f0: 700 + Math.random() * 900, f1: 1500 + Math.random() * 1200, t0: 0.06 + i * 0.06 + Math.random() * 0.05, dur: 0.05, vol: 0.05 });
+    },
+    plop: (o) => tone(o, { f0: 380, f1: 900, dur: 0.09, vol: 0.12 }),
+    steam: (o) => hiss(o, { dur: 1.1, vol: 0.14, type: "highpass", freq: 2600, attack: 0.1 }),
+    clong: (o) => [310, 467, 812, 1153, 1620].forEach((f, i) => tone(o, { f0: f, dur: 0.9 - i * 0.12, vol: 0.12 / (1 + i * 0.5) })),
+    honk: (o) => {
+      tone(o, { type: "square", f0: 440, dur: 0.15, vol: 0.05, filter: { freq: 1800 } });
+      tone(o, { type: "square", f0: 349, t0: 0.2, dur: 0.22, vol: 0.05, filter: { freq: 1800 } });
+    },
+    hoot: (o) => {
+      tone(o, { f0: 410, f1: 340, dur: 0.38, vol: 0.16, attack: 0.08 });
+      tone(o, { f0: 400, f1: 320, t0: 0.5, dur: 0.55, vol: 0.16, attack: 0.08 });
+    },
+    coin: (o) => {
+      tone(o, { type: "square", f0: 988, dur: 0.08, vol: 0.05, filter: { freq: 3000 } });
+      tone(o, { type: "square", f0: 1319, t0: 0.08, dur: 0.28, vol: 0.05, filter: { freq: 3000 } });
+    },
+    buzzer: (o) => tone(o, { type: "sawtooth", f0: 112, dur: 0.6, vol: 0.1, filter: { freq: 900 } }),
+    jackpot: (o) => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(o, { type: "triangle", f0: f, t0: i * 0.09, dur: 0.32, vol: 0.11 })),
+    thunk: (o) => {
+      tone(o, { f0: 520, f1: 240, dur: 0.13, vol: 0.22 });
+      hiss(o, { dur: 0.05, vol: 0.08, freq: 2200 });
+    },
+    gull: (o) => {
+      for (let i = 0; i < 2; i += 1) {
+        const osc = tone(o, { type: "sawtooth", f0: 1700, f1: 1000, t0: i * 0.24, dur: 0.2, vol: 0.05, attack: 0.02, filter: { type: "bandpass", freq: 1500, q: 2 } });
+        wobble(osc.frequency, 30, 90, i * 0.24, 0.2);
+      }
+    },
+    flap: (o) => { for (let i = 0; i < 6; i += 1) hiss(o, { t0: i * 0.065, dur: 0.05, vol: 0.09, freq: 900, q: 0.8 }); },
+    croak: (o) => {
+      for (let i = 0; i < 2; i += 1) {
+        const osc = tone(o, { type: "sawtooth", f0: 150, f1: 110, t0: i * 0.24, dur: 0.17, vol: 0.09, filter: { freq: 700, q: 4 } });
+        wobble(osc.frequency, 38, 30, i * 0.24, 0.17);
+      }
+    },
+    laugh: (o) => { for (let i = 0; i < 6; i += 1) tone(o, { type: "triangle", f0: 420 - i * 14, f1: 330 - i * 14, t0: i * 0.11, dur: 0.08, vol: 0.08, filter: { type: "bandpass", freq: 900, q: 1.5 } }); },
+    gasp: (o) => tone(o, { type: "triangle", f0: 300, f1: 760, dur: 0.18, vol: 0.08 }),
+    pop: (o) => tone(o, { f0: 600, f1: 1250, dur: 0.07, vol: 0.09 }),
+    // Le public du plateau qui applaudit : une pluie de petits claquements.
+    applause: (o) => {
+      for (let i = 0; i < 90; i += 1) {
+        const at = Math.random() * 2.2;
+        hiss(o, { t0: at, dur: 0.025, vol: 0.07 * (1 - at / 2.6), freq: 1200 + Math.random() * 2600, q: 1.3 });
+      }
+    },
+    // La mouche qui tourne autour d'une grenouille, puis le coup de langue.
+    fly: (o) => {
+      const osc = tone(o, { type: "sawtooth", f0: 205, f1: 240, dur: 1.8, vol: 0.028, attack: 0.25, filter: { type: "bandpass", freq: 900, q: 3 } });
+      wobble(osc.frequency, 17, 22, 0, 1.8);
+    },
+    slurp: (o) => {
+      tone(o, { f0: 1100, f1: 170, dur: 0.15, vol: 0.12 });
+      hiss(o, { dur: 0.08, vol: 0.05, freq: 3200 });
+    },
+    // Une bulle qui apparaît chez quelqu'un d'autre : petit « bloup ».
+    blip: (o) => {
+      tone(o, { type: "triangle", f0: 480, f1: 900, dur: 0.07, vol: 0.09 });
+      tone(o, { type: "sine", f0: 900, f1: 1100, t0: 0.06, dur: 0.05, vol: 0.05 });
+    },
+    // Mon message part : un « fwip » qui monte.
+    send: (o) => {
+      hiss(o, { dur: 0.12, vol: 0.06, freq: 1400, f1: 4200, q: 1.2, attack: 0.03 });
+      tone(o, { type: "triangle", f0: 520, f1: 1040, dur: 0.09, vol: 0.1 });
+      tone(o, { type: "triangle", f0: 1040, f1: 1560, t0: 0.08, dur: 0.08, vol: 0.07 });
+    },
+    whoosh: (o) => hiss(o, { dur: 0.7, vol: 0.16, freq: 380, f1: 2600, q: 0.8, attack: 0.2 }),
+    snore: (o) => {
+      hiss(o, { dur: 0.9, vol: 0.05, type: "lowpass", freq: 300, brown: true, attack: 0.4 });
+      tone(o, { f0: 90, f1: 70, dur: 0.9, vol: 0.03, attack: 0.4, filter: { freq: 300 } });
+    },
+  };
+
+  // Où j'ai les oreilles (mis à jour par app.js) : un bruit du décor placé en (x, y) baisse avec la distance.
+  const listener = { x: W / 2, y: 400 };
+  const HEAR = 900;
+
+  // Joue un bruitage : x pour la gauche/droite, y en plus pour atténuer avec la distance, vol de 0 à 1.
+  function play(name, { x, y, vol = 1, k = 1 } = {}) {
+    if (y !== undefined) vol *= clamp(1 - Math.hypot(x - listener.x, y - listener.y) / HEAR, 0, 1) ** 0.8;
+    if (!audio || settings.muted || vol < 0.02 || audio.state !== "running") return;
+    const at = performance.now();
+    if (at - (lastPlayed[name] || 0) < 45) return;
+    lastPlayed[name] = at;
+    SFX[name]?.(voice(x, vol), k);
+  }
+
+  // ---------- Ambiances ----------
+
+  function loop(out, { brown = true, type = "lowpass", freq = 600, q = 0.7, vol = 0.2 }) {
+    const src = audio.createBufferSource();
+    src.buffer = brown ? noise.brown : noise.white;
+    src.loop = true;
+    const biquad = audio.createBiquadFilter();
+    biquad.type = type;
+    biquad.frequency.value = freq;
+    biquad.Q.value = q;
+    const gain = audio.createGain();
+    gain.gain.value = vol;
+    src.connect(biquad);
+    biquad.connect(gain);
+    gain.connect(out);
+    src.start(0, Math.random() * 2);
+    return { src, filter: biquad, gain, stop: () => src.stop() };
+  }
+
+  function lfo(param, rate, depth) {
+    const osc = audio.createOscillator();
+    const amount = audio.createGain();
+    osc.frequency.value = rate;
+    amount.gain.value = depth;
+    osc.connect(amount);
+    amount.connect(param);
+    osc.start();
+    return { stop: () => osc.stop() };
+  }
+
+  // Un événement qui revient au hasard (mouette, oiseau, voiture…), tant que l'onglet est visible.
+  function every(min, max, fn) {
+    let timer = 0;
+    let alive = true;
+    const next = () => {
+      timer = setTimeout(() => {
+        if (!alive) return;
+        if (!document.hidden && audio.state === "running") fn();
+        next();
+      }, (min + Math.random() * (max - min)) * 1000);
+    };
+    next();
+    return { stop: () => { alive = false; clearTimeout(timer); } };
+  }
+
+  // ---------- Plateau QVGDK : les vraies musiques du jeu ----------
+
+  const MEDIA = "/assets/games/kafmillion-media/";
+  const THEMES = ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5"];
+  let music = null;
+  let jingles = 0;
+
+  // Un fichier du jeu joué dans le graphe (volume général, coupure, onglet caché).
+  function track(out, name, { vol = 1, onEnd } = {}) {
+    const element = new Audio(`${MEDIA}${name}.mp3`);
+    element.preload = "auto";
+    const source = audio.createMediaElementSource(element);
+    const gain = audio.createGain();
+    gain.gain.value = vol;
+    source.connect(gain);
+    gain.connect(out);
+    let done = false;
+    const stop = () => {
+      if (done) return;
+      done = true;
+      element.pause();
+      element.removeAttribute("src");
+      element.load();
+      source.disconnect();
+      gain.disconnect();
+    };
+    element.addEventListener("ended", () => { stop(); onEnd?.(); });
+    element.addEventListener("error", () => { stop(); onEnd?.(); });
+    element.play().catch(() => {});
+    return { element, gain, stop };
+  }
+
+  // Les thèmes du jeu, l'un après l'autre, en boucle.
+  function themes(out) {
+    const bed = audio.createGain();
+    bed.gain.value = 0.42;
+    bed.connect(out);
+    let index = Math.floor(Math.random() * THEMES.length);
+    let current = null;
+    let alive = true;
+    const next = () => {
+      if (!alive) return;
+      current = track(bed, THEMES[index % THEMES.length], { onEnd: () => setTimeout(next, 1200) });
+      index += 1;
+    };
+    next();
+    music = bed;
+    return { stop: () => { alive = false; current?.stop(); if (music === bed) music = null; } };
+  }
+
+  // Un jingle du jeu (bonne réponse, 50/50, palier…) : la musique de fond baisse le temps qu'il passe.
+  function jingle(name) {
+    if (!audio || settings.muted || audio.state !== "running") return;
+    jingles += 1;
+    music?.gain.setTargetAtTime(0.1, now(), 0.15);
+    track(sfxBus, name, {
+      vol: 0.8,
+      onEnd: () => {
+        jingles = Math.max(0, jingles - 1);
+        if (!jingles) music?.gain.setTargetAtTime(0.42, now(), 0.6);
+      },
+    });
+  }
+
+  // Petit son d'ambiance placé au hasard dans l'espace.
+  const placed = (out, gain) => {
+    const node = audio.createGain();
+    node.gain.value = gain;
+    if (audio.createStereoPanner) {
+      const pan = audio.createStereoPanner();
+      pan.pan.value = Math.random() * 1.6 - 0.8;
+      node.connect(pan);
+      pan.connect(out);
+    } else node.connect(out);
+    return node;
+  };
+
+  function birdSong(out, gain = 1) {
+    const o = placed(out, gain);
+    const base = 2200 + Math.random() * 1800;
+    const notes = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < notes; i += 1) {
+      const up = Math.random() < 0.5;
+      tone(o, { f0: base * (up ? 0.85 : 1.2), f1: base * (up ? 1.25 : 0.8), t0: i * (0.09 + Math.random() * 0.05), dur: 0.07, vol: 0.05 });
+    }
+  }
+
+  const AMBIENCES = {
+    // La mer : un grondement qui monte et descend comme les vagues, l'écume, les mouettes.
+    plage: (out) => {
+      const waves = loop(out, { freq: 650, vol: 0.32 });
+      const foam = loop(out, { brown: false, type: "bandpass", freq: 1900, q: 0.6, vol: 0.035 });
+      return [waves, foam, lfo(waves.gain.gain, 0.13, 0.2), lfo(foam.gain.gain, 0.13, 0.03), loop(out, { type: "bandpass", freq: 300, vol: 0.06 }),
+        every(5, 12, () => SFX.gull(placed(out, 0.6)))];
+    },
+    // La forêt : le vent dans les feuilles, le ruisseau qui babille, les oiseaux.
+    foret: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 520, q: 0.5, vol: 0.12 });
+      const stream = loop(out, { brown: false, type: "bandpass", freq: 2400, q: 2.2, vol: 0.035 });
+      const babble = loop(out, { brown: false, type: "bandpass", freq: 1500, q: 3, vol: 0.025 });
+      return [wind, stream, babble, lfo(wind.filter.frequency, 0.07, 160), lfo(stream.gain.gain, 6.5, 0.014), lfo(babble.gain.gain, 4.3, 0.012),
+        every(1.4, 4, () => birdSong(out)), every(14, 30, () => SFX.hoot(placed(out, 0.35)))];
+    },
+    // Les toits au crépuscule : la rumeur de la ville, une voiture qui passe, les pigeons.
+    toits: (out) => {
+      const hum = loop(out, { freq: 170, vol: 0.3 });
+      const air = loop(out, { type: "bandpass", freq: 700, q: 0.4, vol: 0.04 });
+      return [hum, air, lfo(air.filter.frequency, 0.05, 200),
+        every(5, 13, () => {
+          const o = audio.createGain();
+          o.gain.value = 1;
+          if (audio.createStereoPanner) {
+            const pan = audio.createStereoPanner();
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            pan.pan.setValueAtTime(-dir * 0.9, now());
+            pan.pan.linearRampToValueAtTime(dir * 0.9, now() + 3);
+            o.connect(pan);
+            pan.connect(out);
+          } else o.connect(out);
+          hiss(o, { dur: 3, vol: 0.09, freq: 380, f1: 520, q: 0.8, attack: 1.4, brown: true });
+        }),
+        every(8, 18, () => {
+          const o = placed(out, 0.7);
+          tone(o, { f0: 330, f1: 280, dur: 0.32, vol: 0.06, attack: 0.08 });
+          tone(o, { f0: 300, f1: 250, t0: 0.38, dur: 0.42, vol: 0.06, attack: 0.08 });
+        })];
+    },
+    // Le plateau : les thèmes du jeu et la rumeur du public.
+    plateau: (out) => {
+      const murmur = loop(out, { type: "bandpass", freq: 480, q: 0.6, vol: 0.045 });
+      return [themes(out), murmur, lfo(murmur.gain.gain, 0.15, 0.02)];
+    },
+    // Kafville : le vent tranquille et quelques oiseaux.
+    kafville: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 450, q: 0.5, vol: 0.08 });
+      return [wind, lfo(wind.filter.frequency, 0.06, 140), every(2.5, 6, () => birdSong(out, 0.6))];
+    },
+  };
+
+  function startAmbience(name) {
+    const old = ambience;
+    if (old) {
+      old.gain.gain.setTargetAtTime(0, now(), 0.5);
+      setTimeout(() => old.parts.forEach((part) => part.stop()), 2500);
+    }
+    ambience = null;
+    const make = AMBIENCES[name];
+    if (!make) return;
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(1, now(), 0.8);
+    gain.connect(ambBus);
+    ambience = { name, gain, parts: make(gain) };
+  }
+
+  function setAmbience(name) {
+    wantedAmbience = name;
+    if (audio && ambience?.name !== name) startAmbience(name);
+  }
+
+  // Sous l'eau, tout est étouffé.
+  let underwater = false;
+  function setUnderwater(value) {
+    if (!audio || value === underwater) return;
+    underwater = value;
+    muffle.frequency.setTargetAtTime(value ? 520 : 20000, now(), 0.08);
+    radio.refresh();
+  }
+
+  // ---------- Immigré FM ----------
+
+  // La grille : les sons d'Immigré Prod bout à bout, en boucle depuis le 1er janvier 2026.
+  // Tout le monde calcule le même titre et la même seconde avec l'horloge du serveur :
+  // deux joueurs au pied de l'antenne entendent exactement la même chose.
+  const PLAYLIST = [
+    ["wwj", 334926], // Wild Wild James
+    ["teamsexegaylgbtv2", 223702], // TEAM SEXE (Gay LGBT Remix) V2
+    ["ouga-x-revive-v2", 214486], // OUGA x REVIVE V2
+    ["lpsrequiem", 184246], // LPS Requiem
+    ["lpslogisticsoriginal", 225646], // LPS Logistics (original)
+    ["lpslogisticscabaretpop", 219966], // LPS Logistics (cabaret pop)
+    ["sunnywesternoutrun", 156299], // Sunny Western OutRun
+    ["cykablyat", 151366], // СУКА БЛЯТЬ
+    ["fxximmigreprod", 152295], // FXXK IMMIGRE PROD
+    ["lps2", 241926], // LPS 2
+    ["lofi-aeem-2026-remix-8", 199846], // LOFI AEEM (2026 REMIX)
+    ["epic-aeem-2026-remix-1", 164966], // EPIC AEEM (2026 REMIX)
+    ["k-kom-kanet-2026-remix-3", 189766], // K Kom Kanet (2026 REMIX)
+    ["ouga-ouga-remix-2026-6", 227206], // OUGA OUGA (REMIX 2026)
+    ["sup_nono-outrun-2026-remix-2", 238406], // Sup_NoNo OutRun (2026 REMIX)
+    ["bande-de-merde-2026-remix-7", 202206], // Bande De Merde (2026 REMIX)
+    ["lps-2026-remix-10", 258686], // LPS (2026 REMIX)
+    ["fafanou-grosse-merde-2026-remix-5", 159086], // Fafanou grosse merde (2026 REMIX)
+    ["synthwave-aeem2026-remix-4", 224203], // SYNTHWAVE AEEM (2026 REMIX)
+    ["le-bar-dansant-2026-remix-9", 202406], // Le Bar Dansant (2026 REMIX)
+  ];
+  const ON_AIR_SINCE = Date.UTC(2026, 0, 1);
+  const LOOP = PLAYLIST.reduce((sum, [, ms]) => sum + ms, 0);
+  const trackUrl = (index) => `${RADIO_URL}/${PLAYLIST[index][0]}`;
+  // Heure partagée en ms (app.js branche l'horloge du serveur ; à défaut, l'heure de l'appareil).
+  let sharedNow = () => Date.now();
+  function onAirNow(ahead = 0) {
+    let left = (((sharedNow() + ahead - ON_AIR_SINCE) % LOOP) + LOOP) % LOOP;
+    for (let index = 0; index < PLAYLIST.length; index += 1) {
+      if (left < PLAYLIST[index][1]) return { index, at: left };
+      left -= PLAYLIST[index][1];
+    }
+    return { index: 0, at: 0 };
+  }
+
+  const radio = {
+    unlocked: false,
+    level: 0,
+    frame: null,
+    widget: null,
+    ready: false,
+    playing: false,
+    quietSince: 0,
+    sentVolume: -1,
+    title: "",
+    onTitle: null,
+    loading: null,
+    track: -1,
+    switching: false,
+    checkedAt: 0,
+
+    // Niveau voulu (0 = loin de toute antenne, 1 = au pied), appelé à chaque image.
+    set(level) {
+      this.level = level;
+      if (level > 0.01 && settings.radio && !settings.muted && this.unlocked) {
+        this.quietSince = 0;
+        this.ensure();
+        if (this.ready) this.tune();
+      } else if (this.playing) {
+        if (!this.quietSince) this.quietSince = performance.now();
+        else if (performance.now() - this.quietSince > 4000) this.widget.pause();
+      }
+      this.refresh();
+    },
+
+    // Se cale sur la grille : bon titre, bonne seconde. Vérifié toutes les 5 s au plus (1 s tant que ça ne joue pas).
+    tune(force = false) {
+      if (this.switching) return;
+      const moment = performance.now();
+      if (!force && moment - this.checkedAt < (this.playing ? 5000 : 1000)) return;
+      this.checkedAt = moment;
+      const { index, at } = onAirNow();
+      if (index !== this.track) {
+        this.switching = true;
+        this.track = index;
+        this.widget.load(trackUrl(index), {
+          auto_play: false, visual: false, show_artwork: false, show_comments: false, show_user: false, show_reposts: false, hide_related: true,
+          callback: () => {
+            this.switching = false;
+            this.sentVolume = -1;
+            this.refresh();
+            if (this.level > 0.01) this.widget.play();
+          },
+        });
+        return;
+      }
+      if (!this.playing) { this.widget.play(); return; }
+      // Rattrape le direct si on a dérivé (chargement, onglet en pause…).
+      this.widget.getPosition((position) => {
+        const wanted = onAirNow().index === this.track ? onAirNow().at : null;
+        if (wanted !== null && Math.abs(position - wanted) > 2500) this.widget.seekTo(wanted);
+      });
+    },
+
+    refresh() {
+      if (!this.ready || this.switching) return;
+      const out = settings.muted || !settings.radio ? 0 : this.level ** 1.3 * settings.volume ** 1.6 * (underwater ? 0.35 : 1);
+      const volume = Math.round(out * 100);
+      if (Math.abs(volume - this.sentVolume) >= 2 || (volume === 0) !== (this.sentVolume === 0)) {
+        this.sentVolume = volume;
+        this.widget.setVolume(volume);
+      }
+    },
+
+    ensure() {
+      if (this.loading) return;
+      this.loading = loadScript("https://w.soundcloud.com/player/api.js").then(() => {
+        const frame = document.createElement("iframe");
+        frame.allow = "autoplay";
+        frame.title = "Immigré FM";
+        frame.hidden = true;
+        this.track = onAirNow().index;
+        frame.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(trackUrl(this.track))}&auto_play=false&visual=false&show_artwork=false&show_comments=false&show_user=false&show_reposts=false&hide_related=true`;
+        document.body.append(frame);
+        this.frame = frame;
+        const widget = window.SC.Widget(frame);
+        this.widget = widget;
+        const { Events } = window.SC.Widget;
+        widget.bind(Events.READY, () => {
+          this.ready = true;
+          this.sentVolume = -1;
+          widget.setVolume(0);
+          if (this.level > 0.01) this.tune(true);
+        });
+        widget.bind(Events.PLAY, () => {
+          this.playing = true;
+          this.refresh();
+          // On arrive en cours de morceau, comme à la vraie radio.
+          this.checkedAt = 0;
+          setTimeout(() => this.tune(true), 400);
+          widget.getCurrentSound((sound) => {
+            if (sound?.title && sound.title !== this.title) {
+              this.title = sound.title;
+              this.onTitle?.(sound.title);
+            }
+          });
+        });
+        widget.bind(Events.PAUSE, () => { this.playing = false; });
+        // Fin du morceau : on passe à ce que la grille diffuse maintenant.
+        widget.bind(Events.FINISH, () => {
+          this.playing = false;
+          const now = onAirNow();
+          const wait = now.index === this.track ? PLAYLIST[now.index][1] - now.at + 150 : 0;
+          setTimeout(() => this.tune(true), Math.min(wait, 3000));
+        });
+      }).catch(() => {});
+    },
+  };
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      if (window.SC?.Widget) { resolve(); return; }
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+  }
+
+  window.WorldSound = {
+    settings,
+    play,
+    setAmbience,
+    setUnderwater,
+    setRadio: (level) => radio.set(level),
+    setListener: (x, y) => { listener.x = x; listener.y = y; },
+    setClock: (fn) => { sharedNow = fn; },
+    jingle,
+    onRadioTitle: (fn) => { radio.onTitle = fn; },
+    get radioTitle() { return radio.playing ? radio.title : ""; },
+    setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },
+    setMuted(muted) { settings.muted = Boolean(muted); save(); applyVolume(); },
+    setRadioEnabled(on) { settings.radio = Boolean(on); save(); radio.refresh(); },
+  };
+})();

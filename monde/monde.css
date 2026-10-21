@@ -1,0 +1,131 @@
+/* Kafmonde — mise en page. Couleurs de l'app (sombre, orange Immigré, rose, or). */
+@font-face { font-family: "Monde Oswald"; src: url("/assets/minigame/oswald-bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
+
+:root {
+  --bg: #101114;
+  --surface: #181a1f;
+  --surface-2: #202329;
+  --line: #2f333b;
+  --text: #f7f4ef;
+  --muted: #9ea4ae;
+  --orange: #ff6a3d;
+  --pink: #ff5c8a;
+  --gold: #ffd32e;
+  --blue: #58a6ff;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sign: "Monde Oswald", "Oswald", Impact, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+
+.monde { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: radial-gradient(120% 80% at 50% 0%, #1d1530 0%, var(--bg) 60%); }
+
+/* Barre du haut */
+.monde-top { display: flex; align-items: center; gap: 14px; padding: 10px 16px; }
+.monde-brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.monde-brand-mark { display: grid; width: 36px; height: 36px; place-items: center; border: 2px solid var(--gold); border-radius: 50%; background: radial-gradient(circle at 50% 40%, #6a35d0, #3b1a8a); color: #ffe14d; font: 700 18px var(--sign); box-shadow: 0 0 14px rgba(199, 92, 255, .45); }
+.monde-brand span:last-child { display: grid; line-height: 1.1; }
+.monde-brand strong { font: 700 17px var(--sign); letter-spacing: .08em; }
+.monde-brand small { color: var(--muted); font-size: 12px; }
+.monde-brand:hover .monde-brand-mark { box-shadow: 0 0 20px rgba(255, 211, 46, .6); }
+.monde-count { margin: 0 0 0 auto; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; }
+.monde-count::before { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #50d2a0; box-shadow: 0 0 8px #50d2a0; content: ""; vertical-align: 1px; }
+.monde-top-actions { display: flex; gap: 8px; }
+
+.monde-button { min-width: 38px; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 13px; font-weight: 700; transition: background .15s, border-color .15s, transform .1s; }
+.monde-button:hover { border-color: #4a505c; background: var(--surface-2); }
+.monde-button:active { transform: scale(.96); }
+.monde-button:focus-visible, .monde-primary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.monde-danger { border-color: rgba(229, 72, 77, .5); color: #ffb3b6; }
+.monde-primary { height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ff8357, var(--orange)); color: #1a0d07; font-size: 14px; font-weight: 800; box-shadow: 0 4px 14px rgba(255, 106, 61, .3); transition: filter .15s, transform .1s; }
+.monde-primary:hover { filter: brightness(1.08); }
+.monde-primary:active { transform: scale(.97); }
+.monde-close { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); font-size: 18px; line-height: 1; }
+
+/* Scène */
+.monde-stage { position: relative; display: grid; min-width: 0; min-height: 0; overflow: hidden; place-items: center; padding: 0 16px; }
+.monde-stage canvas#mondeCanvas { position: absolute; top: 50%; left: 50%; display: block; transform: translate(-50%, -50%); border-radius: 14px; background: #120d1f; box-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .06); image-rendering: auto; }
+.monde-status { position: absolute; top: 14px; left: 50%; z-index: 3; margin: 0; padding: 7px 14px; border-radius: 999px; background: rgba(16, 12, 30, .85); color: #fff; font-size: 13px; font-weight: 700; transform: translateX(-50%); }
+.monde-status[data-status="retry"], .monde-status[data-status="connecting"] { animation: monde-pulse 1s ease-in-out infinite alternate; }
+.monde-status[data-status="off"] { background: rgba(120, 18, 40, .9); }
+@keyframes monde-pulse { to { opacity: .55; } }
+.monde-toast { position: absolute; bottom: 18px; left: 50%; z-index: 3; margin: 0; padding: 8px 14px; border-radius: 999px; background: rgba(16, 12, 30, .9); font-size: 13px; font-weight: 600; transform: translateX(-50%); }
+
+/* Historique du tchat : un tiroir qui s'ouvre au-dessus de la barre de message */
+.monde-chat { position: relative; }
+.monde-log-open { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
+.monde-log-open[aria-expanded="true"] { border-color: var(--gold); color: var(--gold); }
+.monde-log-badge { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--orange); color: #1a0d07; font-size: 10px; font-weight: 800; line-height: 17px; text-align: center; }
+.monde-history { position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 6; display: flex; flex-direction: column; gap: 2px; width: min(460px, 100%); max-height: 230px; margin: 0; padding: 10px 12px; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: rgba(20, 16, 34, .96); box-shadow: 0 14px 34px rgba(0, 0, 0, .5); list-style: none; scrollbar-width: thin; scrollbar-color: #4a4360 transparent; animation: monde-fade .15s ease-out; }
+.monde-history[hidden] { display: none; }
+.monde-history:empty::before { content: "Personne n'a encore parlé ici."; color: var(--muted); font-size: 13px; }
+.monde-history li { padding: 3px 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; color: #e8e4ee; }
+.monde-history b { color: var(--gold); font-weight: 700; }
+.monde-history b::after { content: " :"; color: var(--muted); font-weight: 500; }
+
+/* Chargement */
+.monde-loading { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: var(--bg); }
+.monde-loading span { width: 44px; height: 44px; border: 3px solid rgba(255, 211, 46, .25); border-top-color: var(--gold); border-radius: 50%; animation: monde-spin .8s linear infinite; }
+@keyframes monde-spin { to { transform: rotate(360deg); } }
+
+/* Aide */
+.monde-help { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(420px, calc(100% - 32px)); padding: 22px 24px; border: 1px solid rgba(255, 211, 46, .35); border-radius: 16px; background: rgba(20, 14, 36, .96); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); transform: translate(-50%, -50%); animation: monde-pop .25s ease-out; }
+.monde-help h2 { margin: 0 0 12px; font: 700 22px var(--sign); letter-spacing: .04em; color: var(--gold); }
+.monde-help ul { display: grid; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; color: #e8e4ee; font-size: 14px; }
+.monde-help kbd { display: inline-block; min-width: 26px; margin-right: 4px; padding: 2px 7px; border: 1px solid #4a4360; border-bottom-width: 3px; border-radius: 6px; background: #2a2340; color: #fff; font: 700 12px var(--font); text-align: center; }
+@keyframes monde-pop { from { opacity: 0; transform: translate(-50%, -46%) scale(.96); } }
+
+/* Fiche d'un joueur */
+.monde-card { position: absolute; top: 18px; right: 30px; z-index: 4; display: grid; justify-items: center; gap: 10px; width: 210px; padding: 18px 16px 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(24, 26, 31, .97); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); animation: monde-fade .18s ease-out; }
+.monde-card-avatar { display: grid; width: 64px; height: 64px; place-items: center; overflow: hidden; border: 2px solid var(--gold); border-radius: 50%; background: #2a2340; color: var(--gold); font: 700 26px var(--sign); }
+.monde-card-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.monde-card strong { max-width: 100%; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.monde-card-actions { display: grid; gap: 6px; width: 100%; }
+@keyframes monde-fade { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Apparence */
+.monde-look { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(560px, calc(100% - 32px)); padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: 16px; background: rgba(24, 26, 31, .98); box-shadow: 0 20px 60px rgba(0, 0, 0, .6); transform: translate(-50%, -50%); animation: monde-pop .22s ease-out; }
+.monde-look header h2 { margin: 0 0 14px; font: 700 20px var(--sign); letter-spacing: .04em; }
+.monde-look-body { display: grid; grid-template-columns: 160px 1fr; gap: 18px; align-items: start; }
+.monde-look-body canvas { width: 160px; height: 160px; border-radius: 12px; background: radial-gradient(circle at 50% 70%, #3b2470, #160d2e); }
+.monde-look-options { display: grid; gap: 14px; }
+.monde-look-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.monde-look-group small { flex-basis: 100%; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.monde-look-group button { min-width: 34px; height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); font-size: 15px; }
+.monde-look-group button[style] { width: 30px; min-width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); }
+.monde-look-group button[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+
+/* Barre du bas : smileys + tchat */
+.monde-bottom { display: flex; align-items: center; gap: 14px; padding: 10px 16px 14px; }
+.monde-emotes { display: flex; gap: 4px; }
+.monde-emotes button { display: grid; width: 38px; height: 38px; padding: 0; place-items: center; border: 1px solid transparent; border-radius: 10px; background: transparent; transition: background .12s, transform .12s; }
+.monde-emotes button:hover { border-color: var(--line); background: var(--surface); transform: translateY(-2px); }
+.monde-emotes button:active { transform: scale(.92); }
+.monde-emotes canvas { width: 30px; height: 30px; }
+.monde-chat { display: flex; flex: 1; gap: 8px; min-width: 0; }
+.monde-chat input { flex: 1; min-width: 0; height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: 500 14px var(--font); transition: border-color .15s; }
+.monde-chat input::placeholder { color: #6f7581; }
+.monde-chat input:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3px rgba(255, 106, 61, .18); }
+
+@media (max-width: 900px) {
+  .monde-bottom { flex-direction: column-reverse; align-items: stretch; }
+  .monde-emotes { justify-content: space-between; overflow-x: auto; }
+  .monde-look-body { grid-template-columns: 1fr; justify-items: center; }
+}
+
+/* Réglages du son */
+#mondeSoundOpen { display: grid; place-items: center; padding: 0; }
+#mondeSoundOpen .monde-sound-off { display: none; }
+#mondeSoundOpen[data-muted="true"] .monde-sound-off { display: inline; }
+#mondeSoundOpen[data-muted="true"] .monde-sound-waves { display: none; }
+.monde-sound { position: absolute; top: 18px; right: 30px; z-index: 4; display: grid; gap: 10px; width: 240px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(24, 26, 31, .97); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); animation: monde-fade .18s ease-out; }
+.monde-sound-row { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.monde-sound-row output { color: var(--text); letter-spacing: 0; }
+.monde-sound input[type="range"] { width: 100%; accent-color: var(--orange); }
+.monde-sound-check { display: flex; gap: 8px; align-items: center; color: #e8e4ee; font-size: 13px; }
+.monde-sound-check input { accent-color: var(--orange); }

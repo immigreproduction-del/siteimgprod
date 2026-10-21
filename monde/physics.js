@@ -1,0 +1,376 @@
+/* Monde 2D — physique des personnages, identique sur tous les écrans.
+   Les autres joueurs ne sont pas envoyés en continu : on reçoit leur état au moment d'un geste
+   (départ, arrêt, saut) et on rejoue la même physique ici. Pas fixe de 1/120 s pour que
+   deux écrans tombent au même pixel.
+
+   Une carte décrit :
+   - surfaces : segments où l'on marche (solid = sol qu'on ne traverse pas ; sinon plateforme
+     qu'on traverse par en dessous). Options : bounce (rebond, vitesse en px/s), slide (toboggan),
+     seat (on peut s'y asseoir avec ↓), move(t) → [dx, dy] (plateforme mobile, horloge commune).
+   - climbs : zones où l'on grimpe (liane, échelle, filet) avec ↑ / ↓.
+   - waters : zones d'eau où l'on nage.
+   - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs. */
+(() => {
+  "use strict";
+
+  const STEP = 1 / 120;
+  const GRAVITY = 2700;
+  const WALK = 250;          // px/s
+  const ACCEL = 2600;        // mise en marche et freinage, sec mais pas instantané
+  const AIR_ACCEL = 1500;
+  const JUMP = 930;          // ≈ 160 px de haut
+  const JUMP_CUT = 0.45;     // relâcher la touche tôt coupe le saut
+  const MAX_FALL = 1500;
+  const STEP_UP = 14;        // marche montée sans sauter
+  const SNAP_DOWN = 18;      // suit une pente qui descend sans « décoller »
+  const COYOTE = 0.08;       // on peut encore sauter juste après avoir quitté un rebord
+  const BUFFER = 0.1;        // saut demandé juste avant d'atterrir
+  const CLIMB = 150;         // vitesse de grimpe
+  const CLIMB_SIDE = 90;
+  const SWIM = 170;
+  const FLOAT = 24;          // profondeur des pieds quand on flotte : les yeux juste hors de l'eau
+  const SLIDE_ACCEL = 1700;
+  const SLIDE_MAX = 560;
+  const MAX_SLOPE = 2.2;     // sol plein plus raide (≈ 65°) : c'est une falaise, elle fait mur
+
+  // Touches tenues, et drapeaux d'état envoyés avec elles sur le réseau.
+  const KEY = { left: 1, right: 2, down: 4, jump: 8, up: 32 };
+  const FLAG = { ground: 16, climb: 64, sit: 128 };
+
+  // Décalage d'une plateforme mobile à l'instant t.
+  const offset = (surface, t) => (surface.move ? surface.move(t) : ZERO);
+  const ZERO = [0, 0];
+
+  // Hauteur d'une surface à l'abscisse x (segment éventuellement en pente, éventuellement mobile), ou null.
+  function surfaceY(surface, x, t = 0) {
+    const [ox, oy] = offset(surface, t);
+    const lx = x - ox;
+    if (lx < surface.x1 || lx > surface.x2) return null;
+    if (surface.y1 === surface.y2) return surface.y1 + oy;
+    return surface.y1 + (surface.y2 - surface.y1) * ((lx - surface.x1) / (surface.x2 - surface.x1)) + oy;
+  }
+
+  function create(state = {}) {
+    return {
+      x: state.x ?? 0, y: state.y ?? 0, vx: state.vx ?? 0, vy: state.vy ?? 0,
+      d: state.d === -1 ? -1 : 1, k: state.k ?? 0,
+      ground: null, air: 0, jumpBuffer: 0, dropUntil: 0, jumpHeld: false, downHeld: false, upHeld: false,
+      climb: false, sit: false, swim: false, sliding: false,
+      landed: 0, jumped: 0, bounced: 0, launched: 0, splashed: 0, time: 0,
+    };
+  }
+
+  const inside = (zone, x, y) => x >= zone.x1 && x <= zone.x2 && y >= zone.y1 && y <= zone.y2;
+  const find = (zones, x, y) => zones?.find((zone) => inside(zone, x, y)) || null;
+  const waterAt = (map, x, y) => map.waters?.find((zone) => x >= zone.x1 && x <= zone.x2 && y > zone.y && y <= zone.bottom) || null;
+
+  // Sol le plus proche sous les pieds (entre y - STEP_UP et y + range).
+  function findGround(body, map, range, t) {
+    let best = null;
+    let bestY = Infinity;
+    for (const surface of map.surfaces) {
+      if (!surface.solid && body.dropUntil > body.time) continue;
+      const y = surfaceY(surface, body.x, t);
+      if (y === null || y < body.y - STEP_UP || y > body.y + range) continue;
+      if (y < bestY) { best = surface; bestY = y; }
+    }
+    return best ? { surface: best, y: bestY } : null;
+  }
+
+  // Atterrissage : surface traversée en descendant pendant ce pas.
+  function landing(body, map, before, t) {
+    let best = null;
+    for (const surface of map.surfaces) {
+      if (!surface.solid && body.dropUntil > body.time) continue;
+      const y = surfaceY(surface, body.x, t);
+      // Un sol plein ne se traverse jamais : en tombant contre une pente raide, on remonte dessus.
+      const lift = surface.solid ? STEP_UP : surface.move ? 6 : 1;
+      if (y === null || before > y + lift || body.y < y) continue;
+      if (!best || y < best.y) best = { surface, y };
+    }
+    return best;
+  }
+
+  function land(body, ground) {
+    body.landed = body.time;
+    body.landSpeed = body.vy;
+    body.y = ground.y;
+    body.vy = 0;
+    body.ground = ground.surface;
+    bounce(body);
+  }
+
+  // Champignon, bouée, trampoline : on repart vers le haut (plus haut si on tient le saut).
+  function bounce(body) {
+    const power = body.ground?.bounce;
+    if (!power) return;
+    body.vy = -power * (body.jumpHeld ? 1.12 : 1);
+    body.ground = null;
+    body.air = COYOTE;
+    body.bounced = body.time;
+    body.jumped = body.time;
+  }
+
+  function step(body, map, dt = STEP) {
+    body.time += dt;
+    const t = map.t || 0;
+    const k = body.k;
+    const dir = (k & KEY.right ? 1 : 0) - (k & KEY.left ? 1 : 0);
+    const up = Boolean(k & KEY.up);
+    const down = Boolean(k & KEY.down);
+    const downPressed = down && !body.downHeld;
+    body.downHeld = down;
+    if (dir) body.d = dir;
+
+    const upPressed = up && !body.upHeld;
+    body.upHeld = up;
+
+    const climbZone = find(map.climbs, body.x, body.y);
+    const water = waterAt(map, body.x, body.y);
+    // ↑ fait sauter, sauf là où il sert à grimper ou à nager. Seul un nouvel appui compte : arrivé
+    // en haut d'une échelle en tenant ↑, on ne saute pas tout seul.
+    const upJumps = !climbZone && !water;
+    const jumpKey = Boolean(k & KEY.jump) || (up && upJumps);
+    const jumpPressed = (Boolean(k & KEY.jump) || (upPressed && upJumps)) && !body.jumpHeld;
+
+    // --- Assis : on se lève dès qu'on bouge ---
+    if (body.sit) {
+      if (dir || jumpKey || up || !body.ground) body.sit = false;
+      else {
+        // Assis sur quelque chose qui bouge (balançoire) : on suit.
+        if (body.ground.move) {
+          const [ax, ay] = body.ground.move(t - dt);
+          const [bx, by] = body.ground.move(t);
+          body.x += bx - ax;
+          body.y += by - ay;
+        }
+        body.jumpHeld = jumpKey;
+        return;
+      }
+    }
+
+    // --- Grimpe ---
+    if (!body.climb && climbZone && !jumpKey) {
+      const below = climbZone.y2 > body.y + 4;
+      if ((up && body.y > climbZone.y1 + 2) || (down && below && (!body.ground || downPressed))) {
+        body.climb = true;
+        body.ground = null;
+        body.vx = 0;
+        body.vy = 0;
+      }
+    }
+    if (body.climb) {
+      if (!climbZone) body.climb = false;
+      else if (jumpPressed) {
+        body.climb = false;
+        body.vy = -JUMP * 0.72;
+        body.vx = dir * WALK;
+        body.jumped = body.time;
+        body.jumpHeld = true;
+        return;
+      } else {
+        body.vx = dir * CLIMB_SIDE;
+        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB;
+        const nx = body.x + body.vx * dt;
+        if (nx < climbZone.x1 || nx > climbZone.x2) {
+          // Pousser sur le côté au bord de l'échelle : on lâche prise.
+          body.climb = false;
+          body.x = nx;
+          body.vx = dir * WALK * 0.6;
+          body.vy = 0;
+          body.jumpHeld = jumpKey;
+          return;
+        }
+        body.x = nx;
+        const before = body.y;
+        body.y += body.vy * dt;
+        if (body.y <= climbZone.y1) {
+          // En haut : si une plateforme est là, on monte dessus.
+          body.y = climbZone.y1;
+          const top = findGround(body, map, 3, t);
+          if (top && up) { body.climb = false; body.y = top.y; body.ground = top.surface; body.vy = 0; }
+        }
+        if (body.vy > 0) {
+          const floor = landing(body, map, before, t);
+          if (floor) { body.climb = false; land(body, floor); }
+        }
+        if (body.y > climbZone.y2) body.y = climbZone.y2;
+        body.jumpHeld = jumpKey;
+        return;
+      }
+    }
+
+    // --- Nage ---
+    const depth = water ? body.y - water.y : 0;
+    const swimming = Boolean(water) && depth > 8 && !(body.ground && depth < FLOAT - 6);
+    // Plouf seulement en entrant par la surface (pas en se relevant d'un siège au fond).
+    if (swimming && !body.swim && depth < 40) body.splashed = body.time;
+    body.swim = swimming;
+    if (swimming) {
+      const seat = body.ground?.seat ? body.ground : null;
+      body.ground = null;
+      body.air = 0;
+      // Pieds sur un siège au fond de l'eau, ↓ tenu (on vient de plonger dessus) : on s'y assoit.
+      // Lâcher ↓ ferait remonter avant d'avoir pu réappuyer, d'où la touche tenue et pas un nouvel appui.
+      if (seat && down && !dir && !up && !(k & KEY.jump) && Math.abs(body.vx) < 60) {
+        Object.assign(body, { sit: true, swim: false, ground: seat, vx: 0, vy: 0, jumpHeld: jumpKey });
+        return;
+      }
+      const target = dir * SWIM;
+      body.vx += Math.sign(target - body.vx) * Math.min(Math.abs(target - body.vx), 900 * dt);
+      // Flottaison : la vitesse verticale tend vers celle qui ramène les pieds à FLOAT sous la surface
+      // et ralentit en approchant (pas d'effet bouchon). ↑ sort un peu plus la tête, ↓ nage vers le fond.
+      // Juste après un saut, on laisse l'élan et la pesanteur faire.
+      const leaping = body.time - body.jumped < 0.35;
+      if (leaping) body.vy += GRAVITY * dt;
+      else {
+        const rest = up ? FLOAT - 10 : FLOAT;
+        const target = down ? 210 : Math.max(-300, Math.min(300, (rest - depth) * 7));
+        body.vy += (target - body.vy) * (1 - Math.exp(-8 * dt));
+      }
+      // Vitesse de nage limitée, sauf l'élan d'un saut pour sortir de l'eau.
+      body.vy = Math.max(leaping ? -JUMP : -420, Math.min(420, body.vy));
+      if (jumpPressed && depth < FLOAT + 34) {
+        body.vy = -JUMP * 0.86;
+        body.jumped = body.time;
+      }
+      moveX(body, map, body.vx * dt, t);
+      // Le fond remonte vers la berge : on remonte avec lui au lieu de passer dessous.
+      const bank = findGround(body, map, 0, t);
+      if (bank && bank.surface.solid && bank.y < body.y) body.y = bank.y;
+      const before = body.y;
+      body.y += body.vy * dt;
+      if (body.vy >= 0) {
+        // Pieds sur le fond : compte comme un sol, en eau peu profonde on ressort en marchant.
+        const floor = landing(body, map, before, t);
+        if (floor) { body.y = floor.y; body.vy = 0; body.ground = floor.surface; }
+      }
+      body.jumpHeld = jumpKey;
+      return;
+    }
+
+    // --- Sur la terre ferme ou en l'air ---
+    const slide = body.ground?.slide;
+    body.sliding = Boolean(slide);
+    if (slide) {
+      // On part tout seul dans le sens de la pente.
+      const slope = Math.sign(body.ground.y2 - body.ground.y1) || Math.sign(slide);
+      body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
+    } else {
+      const target = dir * WALK;
+      const accel = body.ground ? ACCEL : AIR_ACCEL;
+      // En l'air, on garde l'élan d'un toboggan ou d'un jet tant qu'on va dans le même sens.
+      const keep = !body.ground && Math.abs(body.vx) > WALK && Math.sign(body.vx) === (dir || Math.sign(body.vx));
+      if (!keep) {
+        if (body.vx < target) body.vx = Math.min(target, body.vx + accel * dt);
+        else if (body.vx > target) body.vx = Math.max(target, body.vx - accel * dt);
+      } else body.vx -= Math.sign(body.vx) * 200 * dt;
+    }
+
+    // Saut : tampon (appui un peu avant l'atterrissage) et « coyote » (un peu après le rebord).
+    if (jumpPressed) body.jumpBuffer = BUFFER;
+    body.jumpHeld = jumpKey;
+    body.jumpBuffer = Math.max(0, body.jumpBuffer - dt);
+    body.air = body.ground ? 0 : body.air + dt;
+
+    // ↓ au sol : s'asseoir sur un siège, sinon descendre d'une plateforme.
+    if (body.ground && downPressed && !jumpKey) {
+      if (body.ground.seat && Math.abs(body.vx) < 30) {
+        body.sit = true;
+        body.vx = 0;
+        return;
+      }
+      if (!body.ground.solid) {
+        body.dropUntil = body.time + 0.25;
+        body.ground = null;
+        body.y += 2;
+      }
+    }
+
+    if (body.jumpBuffer > 0 && (body.ground || body.air < COYOTE) && body.vy >= 0) {
+      body.vy = -JUMP;
+      body.ground = null;
+      body.air = COYOTE;
+      body.jumpBuffer = 0;
+      body.jumped = body.time;
+    }
+    if (!jumpKey && body.vy < -JUMP * JUMP_CUT && body.time - body.bounced > 0.3 && body.time - body.launched > 0.3) body.vy = -JUMP * JUMP_CUT;
+
+    // Jets : vapeur, geyser…
+    const jet = find(map.launchers, body.x, body.y);
+    if (jet && (!jet.active || jet.active(t)) && body.vy > -jet.power) {
+      body.vy = -jet.power;
+      body.ground = null;
+      body.air = COYOTE;
+      body.launched = body.time;
+    }
+
+    // Une plateforme mobile emporte ceux qui sont dessus.
+    if (body.ground?.move) {
+      const [ax, ay] = body.ground.move(t - dt);
+      const [bx, by] = body.ground.move(t);
+      body.x += bx - ax;
+      body.y += by - ay;
+    }
+
+    // Mouvement horizontal, bloqué par les bords de la carte et les falaises.
+    moveX(body, map, body.vx * dt, t);
+
+    if (body.ground) {
+      // Au sol : on colle à la surface (pentes, marches), sinon on tombe.
+      const ground = findGround(body, map, body.sliding ? SNAP_DOWN * 1.6 : SNAP_DOWN, t);
+      if (ground) {
+        const was = body.ground;
+        body.y = ground.y;
+        body.vy = 0;
+        body.ground = ground.surface;
+        if (ground.surface !== was && ground.surface.bounce) bounce(body);
+      } else body.ground = null;
+    }
+    if (!body.ground) {
+      const before = body.y;
+      body.vy = Math.min(MAX_FALL, body.vy + GRAVITY * dt);
+      body.y += body.vy * dt;
+      if (body.vy >= 0) {
+        const ground = landing(body, map, before, t);
+        if (ground) land(body, ground);
+      }
+      if (body.y > map.height + 400) Object.assign(body, { x: map.spawn.x, y: map.spawn.y, vx: 0, vy: 0, ground: null, climb: false });
+    }
+  }
+
+  // Haut du sol plein (le terrain) à l'abscisse x, ou Infinity s'il n'y en a pas.
+  function solidTop(map, x, t) {
+    let best = Infinity;
+    for (const surface of map.surfaces) {
+      if (!surface.solid) continue;
+      const y = surfaceY(surface, x, t);
+      if (y !== null && y < best) best = y;
+    }
+    return best;
+  }
+
+  // Avance horizontale : une pente de sol plein trop raide (falaise, rocher) arrête, comme les bords de la carte.
+  function moveX(body, map, dx, t) {
+    if (dx) {
+      const rise = body.y - solidTop(map, body.x + dx, t);
+      if (rise > Math.abs(dx) * MAX_SLOPE + 0.5) body.vx = 0;
+      else body.x += dx;
+    }
+    clampWalls(body, map);
+  }
+
+  function clampWalls(body, map) {
+    const [minX, maxX] = map.walls;
+    if (body.x < minX) { body.x = minX; body.vx = 0; }
+    if (body.x > maxX) { body.x = maxX; body.vx = 0; }
+  }
+
+  // Avance un corps de dt secondes par pas fixes (sert à rattraper le retard d'un message reçu).
+  function advance(body, map, seconds) {
+    let left = Math.min(seconds, 0.5);
+    while (left > 1e-6) { step(body, map, Math.min(STEP, left)); left -= STEP; }
+  }
+
+  window.WorldPhysics = { STEP, KEY, FLAG, WALK, JUMP, create, step, advance, surfaceY, waterAt };
+})();
