@@ -1,0 +1,738 @@
+/* La Kafboîte illustrée : la cave voûtée du château du Bon Roi devenue boîte de nuit (↓ devant la
+   grande porte de Kafville). Le décor est une illustration (assets/monde/kafboite/salle.webp) ; tout ce
+   qui bouge est posé par-dessus : faisceaux qui balaient la salle, boule à facettes, dalles de la piste,
+   membranes des enceintes, bougies et lanternes, néons, DJ, barman et fêtards. Les enseignes, le bandeau
+   et le médaillon sont écrits ici (l'illustration les laisse vides) : les logos restent nets.
+   L'ancienne boîte dessinée (maps/boite.js) est au bout à droite, le temps de choisir laquelle on garde.
+   Chemins : sol → tabourets (↓ pour s'asseoir) → comptoir → enceintes ; sol → cabine du DJ → enceintes ;
+   sol → tonneaux et guéridon. Sortie : ↓ au pied de l'escalier. */
+(() => {
+  "use strict";
+
+  const Maps = window.WorldMaps;
+  const Art = window.WorldArt;
+  const { W, H, SIGN, IMG } = Maps;
+  const TAU = Math.PI * 2;
+
+  // Les positions sont relevées sur l'illustration (1672 × 941) puis ramenées à la carte (1280 × 720).
+  const K = W / 1672;
+  const P = (v) => v * K;
+  const span = (x1, x2, y) => ({ x1: P(x1), x2: P(x2), y1: P(y), y2: P(y) });
+
+  const PINK = [255, 79, 176];
+  const CYAN = [70, 215, 255];
+  const GOLD = [255, 196, 70];
+  const VIOLET = [150, 95, 255];
+  const BLUE = [80, 125, 255];
+  const PALETTE = [PINK, CYAN, VIOLET, GOLD];
+  const rgba = ([r, g, b], a) => `rgba(${r}, ${g}, ${b}, ${a})`;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const smooth = (value) => value * value * (3 - 2 * value);
+
+  // ---------- Géométrie ----------
+
+  const FLOOR = P(790);
+  const SCREEN = { x: P(675), y: P(246), w: P(388), h: P(178), fit: "cover" };
+  const STOOLS = [1315, 1451, 1589];
+  const STAIRS = { x: P(110), w: P(240) };
+
+  const surfaces = [
+    { x1: -40, x2: W + 40, y1: FLOOR, y2: FLOOR, solid: true },
+    // Cabine du DJ (debout sur les platines).
+    span(700, 1023, 600),
+    // Enceintes : le caisson du bas (et le petit à côté), puis celui du haut.
+    span(533, 696, 539), span(539, 641, 464),
+    span(1025, 1180, 539), span(1079, 1179, 464),
+    // Comptoir du bar et tabourets.
+    span(1195, 1720, 606),
+    ...STOOLS.map((x) => ({ ...span(x - 30, x + 30, 646), seat: true })),
+    // Tonneaux et guéridon, côté escalier.
+    span(2, 66, 636), span(278, 360, 618), span(370, 435, 654), span(464, 531, 615),
+  ];
+
+  // ---------- Tempo ----------
+
+  // 120 BPM, la cadence de la danse des personnages (art.js) : les lumières tapent quand ils retombent.
+  const beatAt = (now) => now / 500;
+  const kickOf = (beat) => Math.exp(-(beat - Math.floor(beat)) * 5);
+
+  // ---------- Sprites (dessinés une fois, recopiés à chaque image) ----------
+
+  function sprite(w, h, paint, scale = 1) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(w * scale);
+    canvas.height = Math.ceil(h * scale);
+    const c = canvas.getContext("2d");
+    c.scale(scale, scale);
+    paint(c, w, h);
+    return canvas;
+  }
+
+  // Cône de lumière, pointe en haut au milieu : plusieurs couches pour des bords doux.
+  function beamSprite(color) {
+    return sprite(160, 400, (c, w, h) => {
+      for (let i = 0; i < 6; i += 1) {
+        const spread = (w / 2) * (1 - i * 0.15);
+        const g = c.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, rgba(color, 0.24));
+        g.addColorStop(0.35, rgba(color, 0.15));
+        g.addColorStop(0.75, rgba(color, 0.07));
+        g.addColorStop(1, rgba(color, 0));
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(w / 2 - 3, 0);
+        c.lineTo(w / 2 + 3, 0);
+        c.lineTo(w / 2 + spread, h);
+        c.lineTo(w / 2 - spread, h);
+        c.closePath();
+        c.fill();
+      }
+    });
+  }
+
+  function glowSprite(color, core = 0.6) {
+    return sprite(128, 128, (c, w) => {
+      const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+      g.addColorStop(0, rgba(color, core));
+      g.addColorStop(0.35, rgba(color, core * 0.35));
+      g.addColorStop(1, rgba(color, 0));
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, w);
+    });
+  }
+
+  // Tache nette renvoyée par la boule à facettes.
+  function spotSprite(color) {
+    return sprite(32, 32, (c, w) => {
+      const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+      g.addColorStop(0, rgba(color, 0.95));
+      g.addColorStop(0.5, rgba(color, 0.7));
+      g.addColorStop(1, rgba(color, 0));
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, w);
+    });
+  }
+
+  // Halo qui monte d'une dalle allumée.
+  function hazeSprite(color) {
+    return sprite(16, 64, (c, w, h) => {
+      const g = c.createLinearGradient(0, h, 0, 0);
+      g.addColorStop(0, rgba(color, 0.55));
+      g.addColorStop(1, rgba(color, 0));
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+    });
+  }
+
+  // Éclat en étoile sur la boule à facettes.
+  function starSprite() {
+    return sprite(32, 32, (c, w) => {
+      const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+      g.addColorStop(0, "rgba(255, 255, 255, 1)");
+      g.addColorStop(0.25, "rgba(255, 240, 255, .5)");
+      g.addColorStop(1, "rgba(255, 240, 255, 0)");
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(w / 2, w / 2, w / 2, 2.2, 0, 0, TAU);
+      c.ellipse(w / 2, w / 2, 2.2, w / 2, 0, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.arc(w / 2, w / 2, 4, 0, TAU);
+      c.fill();
+    }, 2);
+  }
+
+  // Reflet qui traverse la boule (elle a l'air de tourner).
+  function bandSprite() {
+    return sprite(64, 8, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, "rgba(255, 255, 255, 0)");
+      g.addColorStop(0.5, "rgba(255, 255, 255, .55)");
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+    });
+  }
+
+  // Trame de LED du bandeau défilant.
+  function ledSprite(w, h) {
+    return sprite(w, h, (c) => {
+      c.fillStyle = "rgba(4, 2, 8, .55)";
+      for (let x = 0; x < w; x += 2) c.fillRect(x + 1.3, 0, 0.7, h);
+      for (let y = 0; y < h; y += 2) c.fillRect(0, y + 1.3, w, 0.7);
+    }, 3);
+  }
+
+  let fx = null;
+  function sprites() {
+    if (fx) return fx;
+    const by = (make) => new Map([PINK, CYAN, VIOLET, GOLD, BLUE].map((color) => [color, make(color)]));
+    fx = {
+      beam: by(beamSprite),
+      glow: by((color) => glowSprite(color)),
+      pool: by((color) => glowSprite(color, 0.7)),
+      haze: by(hazeSprite),
+      spot: by(spotSprite),
+      puff: glowSprite([236, 226, 255], 0.8),
+      warm: glowSprite([255, 160, 60], 0.75),
+      flame: glowSprite([255, 236, 170], 1),
+      fog: glowSprite([200, 160, 255], 0.5),
+      star: starSprite(),
+      band: bandSprite(),
+      led: ledSprite(TICKER.w, TICKER.h),
+    };
+    return fx;
+  }
+
+  // ---------- Décor fixe : l'illustration, les enseignes, le médaillon ----------
+
+  const salle = () => Maps.boite?.img?.salle || null;
+
+  function paintSky(ctx) {
+    const image = salle();
+    if (!image) {
+      ctx.fillStyle = "#140a1e";
+      ctx.fillRect(0, 0, W, H);
+      return;
+    }
+    ctx.drawImage(image, 0, 0, W, H);
+    medallion(ctx);
+    signs(ctx);
+    // Le trou où passe la vidéo (screen.js la glisse sous la toile).
+    ctx.clearRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
+  }
+
+  // Néon : halo large, halo serré, puis le tube presque blanc. Le flou se compte en pixels de l'écran.
+  function neonText(ctx, text, x, y, { size, width, color, core, spacing = 0, weight = 700 }) {
+    ctx.save();
+    const zoom = ctx.getTransform().a;
+    let fit = size;
+    ctx.font = `${weight} ${fit}px ${SIGN}`;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = `${spacing}px`;
+    while (fit > 6 && ctx.measureText(text).width > width) {
+      fit -= 1;
+      ctx.font = `${weight} ${fit}px ${SIGN}`;
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = rgba(color, 0.95);
+    ctx.shadowColor = rgba(color, 1);
+    ctx.shadowBlur = fit * 0.7 * zoom;
+    ctx.fillText(text, x, y);
+    ctx.shadowBlur = fit * 0.25 * zoom;
+    ctx.fillText(text, x, y);
+    ctx.shadowBlur = fit * 0.1 * zoom;
+    ctx.fillStyle = core;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  const PINK_SIGN = { x1: 272, y1: 410, x2: 508, y2: 512 };
+  const CYAN_SIGN = { x1: 1322, y1: 345, x2: 1578, y2: 415 };
+  const centerOf = (box) => [P((box.x1 + box.x2) / 2), P((box.y1 + box.y2) / 2)];
+
+  function signs(ctx) {
+    const [px, py] = centerOf(PINK_SIGN);
+    const pw = P(PINK_SIGN.x2 - PINK_SIGN.x1);
+    neonText(ctx, "KAFBOÎTE", px, py - 8, { size: 44, width: pw - 22, color: PINK, core: "#ffe6f4" });
+    neonText(ctx, "IMMIGRÉ PRODUCTION", px, py + 22, { size: 11, width: pw - 40, color: PINK, core: "#fff3fa", spacing: 2.4, weight: 600 });
+    const [cx, cy] = centerOf(CYAN_SIGN);
+    neonText(ctx, "KAFBAR", cx, cy + 1, { size: 38, width: P(CYAN_SIGN.x2 - CYAN_SIGN.x1) - 30, color: CYAN, core: "#e9fbff", spacing: 3 });
+    // Panneau de sortie au-dessus de la porte du château.
+    neonText(ctx, "SORTIE", P(187.5), P(110), { size: 15, width: P(64), color: [190, 255, 200], core: "#ffffff", spacing: 1.2 });
+    // Le passage vers l'ancienne boîte, au bout à droite (le temps de choisir).
+    neonText(ctx, "ANCIENNE KAFBOÎTE ›", P(1545), P(886), { size: 15, width: P(240), color: GOLD, core: "#fff6dc", spacing: 1.5 });
+  }
+
+  // Le médaillon doré de la cabine : le logo Immigré Production, avec un reflet.
+  const MEDAL = { x: P(859), y: P(663), r: P(42) };
+  function medallion(ctx) {
+    const { x, y, r } = MEDAL;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.clip();
+    if (!Maps.imageCover(ctx, IMG.ip, x - r, y - r, r * 2, r * 2)) {
+      ctx.fillStyle = "#c9a35a";
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    const shine = ctx.createLinearGradient(x - r, y - r, x + r * 0.4, y + r);
+    shine.addColorStop(0, "rgba(255, 250, 225, .4)");
+    shine.addColorStop(0.45, "rgba(255, 250, 225, 0)");
+    shine.addColorStop(1, "rgba(60, 30, 0, .18)");
+    ctx.fillStyle = shine;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  }
+
+  // ---------- Ce qui bouge ----------
+
+  let lastNow = 0;
+
+  function animate(ctx, t, crowd) {
+    const image = salle();
+    if (!image) return;
+    const now = performance.now();
+    const dt = clamp((now - (lastNow || now)) / 1000, 0, 0.1);
+    lastNow = now;
+    const beat = beatAt(now);
+    const kick = kickOf(beat);
+    const look = sprites();
+
+    danceFloor(ctx, look, beat, kick, crowd);
+    fog(ctx, look, t);
+    revellers(ctx, now, dt, crowd);
+    dj(ctx, image, now);
+    bartender(ctx, image, t, now, dt, crowd);
+    cones(ctx, image, kick);
+    deckLeds(ctx, look, beat);
+    candles(ctx, look, t);
+    neonPulse(ctx, look, kick, t);
+    smoke(ctx, look, beat);
+    lights(ctx, look, t, beat, kick);
+    discoBall(ctx, look, t);
+    // Rien ne déborde sur la vidéo (sinon elle serait teintée).
+    ctx.clearRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
+    ticker(ctx, look, t);
+  }
+
+  // Piste : 7 dalles × 2 rangées en perspective. Elles s'allument par motifs sur le tempo, et toujours
+  // sous les pieds de ceux qui dansent dessus.
+  const EDGES = [[745, 465, 1235], [784, 433, 1270], [822, 400, 1305]];
+  const TILE_COLORS = [[CYAN, PINK, GOLD, VIOLET, PINK, GOLD, PINK], [BLUE, GOLD, CYAN, PINK, PINK, CYAN, VIOLET]];
+  const TILES = [];
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = 0; col < 7; col += 1) {
+      const corner = (r, c) => {
+        const [y, x1, x2] = EDGES[r];
+        return [P(x1 + ((x2 - x1) * c) / 7), P(y)];
+      };
+      const quad = [corner(row, col), corner(row, col + 1), corner(row + 1, col + 1), corner(row + 1, col)];
+      const mx = quad.reduce((sum, [x]) => sum + x, 0) / 4;
+      const my = quad.reduce((sum, [, y]) => sum + y, 0) / 4;
+      const path = new Path2D();
+      quad.map(([x, y]) => [mx + (x - mx) * 0.9, my + (y - my) * 0.82]).forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
+      path.closePath();
+      TILES.push({ row, col, path, color: TILE_COLORS[row][col], x1: quad[0][0], x2: quad[1][0], top: quad[0], topRight: quad[1] });
+    }
+  }
+
+  const PATTERNS = [
+    (row, col, b) => (row + col + b) % 2 === 0,
+    (row, col, b) => col === b % 7 || col === (b + 3) % 7 || col === (b + 5) % 7,
+    (row, col, b) => Math.abs(col - 3) === b % 4 || (row === b % 2 && col % 3 === 0),
+    (row, col, b) => ((col * 7 + row * 3 + b * 5) % 5) < 2,
+  ];
+
+  function danceFloor(ctx, look, beat, kick, crowd) {
+    const b = Math.floor(beat);
+    const pattern = PATTERNS[Math.floor(b / 16) % PATTERNS.length];
+    ctx.save();
+    for (const tile of TILES) {
+      const under = tile.row === 1 && crowd.some((p) => p.body.ground && Math.abs(p.body.y - FLOOR) < 3 && p.body.x >= tile.x1 && p.body.x < tile.x2);
+      const on = under || pattern(tile.row, tile.col, b);
+      if (!on) {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = "rgba(10, 4, 22, .5)";
+        ctx.fill(tile.path);
+        continue;
+      }
+      const level = under ? 0.85 : 0.3 + kick * 0.5;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = rgba(tile.color, level * 0.45);
+      ctx.fill(tile.path);
+      // Halo qui monte de la dalle (seulement depuis le bord du fond, pour ne pas voiler les persos).
+      if (tile.row === 0 || under) {
+        const [x1, y1] = tile.top;
+        const [x2] = tile.topRight;
+        ctx.globalAlpha = level * 0.55;
+        ctx.drawImage(look.haze.get(tile.color), x1, y1 - 46, x2 - x1, 50);
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+  }
+
+  // Brume qui traîne au ras du sol.
+  const FOG = [{ x: 300, w: 520, speed: 9, y: 735 }, { x: 900, w: 640, speed: -7, y: 760 }, { x: 1400, w: 480, speed: 11, y: 720 }];
+  function fog(ctx, look, t) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = 0.16;
+    for (const cloud of FOG) {
+      const loop = W + cloud.w;
+      const x = ((((P(cloud.x) + t * cloud.speed) % loop) + loop) % loop) - cloud.w / 2;
+      ctx.drawImage(look.fog, x - cloud.w / 2, P(cloud.y) - 60, cloud.w, 120);
+    }
+    ctx.restore();
+  }
+
+  // ---------- Personnages du lieu ----------
+
+  function npc(look, d = 1) {
+    return {
+      id: "", name: "", look,
+      body: { x: 0, y: 0, vx: 0, vy: 0, ground: { solid: true }, time: 9, d, landed: -9, jumped: -9, dance: false },
+      anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 0, breath: Math.random() * 6, gazeX: 0 },
+      bubbles: [], emote: null, offsetX: 0, offsetY: 0,
+    };
+  }
+
+  function blink(person, now) {
+    if (now <= person.anim.blinkAt) return;
+    person.anim.blinkUntil = now + 130;
+    person.anim.blinkAt = now + 1800 + Math.random() * 3800;
+  }
+
+  // Recopie un morceau de l'illustration par-dessus ce qu'on vient de dessiner (le perso passe derrière).
+  function cover(ctx, image, x1, y1, x2, y2) {
+    ctx.drawImage(image, x1, y1, x2 - x1, y2 - y1, P(x1), P(y1), P(x2 - x1), P(y2 - y1));
+  }
+
+  // DJ Kafka : casque sur les oreilles, les bras en l'air, derrière ses platines.
+  const DJ = npc({ c: 0, e: 0, h: 1 }, 1);
+  DJ.body.dance = true;
+  function dj(ctx, image, now) {
+    blink(DJ, now);
+    DJ.anim.breath += 0.016;
+    Art.drawCharacter(ctx, DJ, P(860), P(598), now);
+    cover(ctx, image, 695, 574, 1028, 603);
+  }
+
+  // Le barman : il tire une pinte, la fait glisser sur le comptoir, va essuyer un coin, revient.
+  // Tout suit l'horloge commune : chacun voit le même service au même moment.
+  const BARMAN = npc({ c: 8, e: 0, h: 2 }, -1);
+  const TAP = 1427;
+  const ROUND = [[0, TAP], [6, TAP], [7.6, 1570], [13, 1570], [16, 1305], [22, 1305], [23.6, TAP], [26, TAP]];
+  const CYCLE = ROUND[ROUND.length - 1][0];
+  const TAPS = [[1384, 1408], [1416, 1440], [1450, 1474]];
+  function barmanAt(t) {
+    const u = ((t % CYCLE) + CYCLE) % CYCLE;
+    for (let i = 1; i < ROUND.length; i += 1) {
+      const [t0, x0] = ROUND[i - 1];
+      const [t1, x1] = ROUND[i];
+      if (u <= t1) {
+        const k = t1 > t0 ? (u - t0) / (t1 - t0) : 1;
+        return { x: x0 + (x1 - x0) * smooth(k), vx: x0 === x1 ? 0 : (x1 - x0) / (t1 - t0) };
+      }
+    }
+    return { x: TAP, vx: 0 };
+  }
+
+  function bartender(ctx, image, t, now, dt, crowd) {
+    const { x, vx } = barmanAt(t);
+    const body = BARMAN.body;
+    body.vx = P(vx) * 1.2;
+    if (Math.abs(vx) > 1) body.d = vx > 0 ? 1 : -1;
+    BARMAN.anim.walk += Math.abs(body.vx) * dt * 0.052;
+    // De face quand il sert, de profil quand il marche.
+    const turn = Math.abs(vx) > 1 ? body.d : 0;
+    BARMAN.anim.turn += (turn - BARMAN.anim.turn) * Math.min(1, dt * 8);
+    BARMAN.anim.breath += dt;
+    // Il regarde le client le plus proche.
+    const near = crowd.reduce((best, p) => (!best || Math.abs(p.body.x - P(x)) < Math.abs(best.body.x - P(x)) ? p : best), null);
+    const gaze = near ? clamp((near.body.x - P(x)) / 120, -1, 1) : 0;
+    BARMAN.anim.gazeX = (BARMAN.anim.gazeX || 0) + (gaze - (BARMAN.anim.gazeX || 0)) * Math.min(1, dt * 4);
+    blink(BARMAN, now);
+    Art.drawCharacter(ctx, BARMAN, P(x), P(618), now);
+    cover(ctx, image, 1268, 601, 1640, 627);
+    for (const [x1, x2] of TAPS) cover(ctx, image, x1, 528, x2, 601);
+    pint(ctx, t);
+  }
+
+  // La pinte du moment : elle se remplit sous la tireuse, puis glisse vers le bout du comptoir.
+  function pint(ctx, t) {
+    const u = (((t - 23.6) % CYCLE) + CYCLE) % CYCLE;
+    if (u > 8.4) return;
+    const fill = clamp((u - 0.6) / 3.4, 0, 1);
+    const slide = smooth(clamp((u - 5) / 1.6, 0, 1));
+    const alpha = u < 0.6 ? u / 0.6 : 1 - clamp((u - 6.4) / 0.5, 0, 1);
+    if (alpha <= 0) return;
+    const x = P(TAP + (1290 - TAP) * slide);
+    const y = P(605);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    Art.drawDrink(ctx, "pression", x, y, fill);
+    ctx.restore();
+    // Le filet de bière qui coule de la tireuse.
+    if (u > 0.6 && u < 4) {
+      ctx.fillStyle = "rgba(255, 190, 60, .85)";
+      ctx.fillRect(P(TAP) - 0.9, P(588), 1.8, y - P(588) - 14 * fill);
+    }
+  }
+
+  // Fêtards en ombre chinoise au fond de la piste : ils remplissent la salle quand on est peu nombreux.
+  const DANCERS = [
+    { x: 520, look: { c: 3, e: 1, h: 3 }, d: 1, lag: 40 },
+    { x: 1215, look: { c: 1, e: 2, h: 0 }, d: -1, lag: -30 },
+    { x: 700, look: { c: 5, e: 0, h: 4 }, d: 1, lag: 70 },
+  ].map((dancer) => ({ ...dancer, person: npc(dancer.look, dancer.d), alpha: 0 }));
+  for (const dancer of DANCERS) {
+    dancer.person.body.dance = true;
+    dancer.person.anim.turn = dancer.d * 0.5;
+  }
+  let shadow = null;
+
+  function revellers(ctx, now, dt, crowd) {
+    const wanted = clamp(4 - crowd.length, 0, DANCERS.length);
+    DANCERS.forEach((dancer, i) => {
+      dancer.alpha = clamp(dancer.alpha + (i < wanted ? dt : -dt) * 1.2, 0, 1);
+      if (dancer.alpha <= 0) return;
+      blink(dancer.person, now);
+      const tile = TILES.find((item) => item.row === 0 && P(dancer.x) >= item.x1 && P(dancer.x) < item.x2);
+      silhouette(ctx, dancer.person, P(dancer.x), P(768), now + dancer.lag, tile?.color || PINK, dancer.alpha);
+    });
+  }
+
+  function silhouette(ctx, person, x, y, now, color, alpha) {
+    if (!shadow) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 180;
+      canvas.height = 200;
+      shadow = { canvas, ctx: canvas.getContext("2d") };
+    }
+    const g = shadow.ctx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.clearRect(0, 0, 180, 200);
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    Art.drawCharacter(g, person, 45, 92, now);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    // Dans la pénombre, éclairés par en dessous par la dalle sur laquelle ils dansent.
+    g.globalCompositeOperation = "source-atop";
+    const light = g.createLinearGradient(0, 200, 0, 0);
+    light.addColorStop(0, rgba(color, 0.7));
+    light.addColorStop(0.35, "rgba(30, 12, 52, .55)");
+    light.addColorStop(1, "rgba(22, 10, 40, .62)");
+    g.fillStyle = light;
+    g.fillRect(0, 0, 180, 200);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(shadow.canvas, x - 45, y - 92, 90, 100);
+    ctx.restore();
+  }
+
+  // ---------- Sono et lumières ----------
+
+  // Membranes des enceintes : on regonfle le cercle de l'illustration sur chaque temps.
+  const CONES = [[589, 499, 26], [582, 581, 46], [581, 674, 47], [1129, 500, 26], [1138, 581, 46], [1139, 675, 47]];
+  function cones(ctx, image, kick) {
+    for (const [cx, cy, r] of CONES) {
+      const s = 1 + kick * (r > 30 ? 0.075 : 0.05);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(P(cx), P(cy), P(r * s), 0, TAU);
+      ctx.clip();
+      ctx.drawImage(image, cx - r, cy - r, r * 2, r * 2, P(cx - r * s), P(cy - r * s), P(r * 2 * s), P(r * 2 * s));
+      ctx.restore();
+    }
+  }
+
+  // Petites diodes de la table de mixage.
+  const LEDS = [818, 836, 854, 872, 890, 908];
+  function deckLeds(ctx, look, beat) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    LEDS.forEach((x, i) => {
+      const on = (Math.floor(beat * 2) + i * 3) % 4 < 2;
+      ctx.globalAlpha = on ? 0.9 : 0.25;
+      ctx.drawImage(look.glow.get(i % 2 ? CYAN : PINK), P(x) - 5, P(583) - 5, 10, 10);
+    });
+    ctx.restore();
+  }
+
+  // Bougies et lanternes : halo chaud qui vacille, flamme qui danse.
+  const CANDLES = [[43, 189], [71, 210], [111, 306], [289, 278], [33, 442], [214, 514], [236, 553], [21, 593], [402, 625], [500, 585]];
+  const LANTERNS = [[1271, 371], [1614, 314], [1650, 414], [1225, 571], [1643, 575]];
+  const FLAMES = [...CANDLES.map(([x, y]) => [x, y, 1]), ...LANTERNS.map(([x, y]) => [x, y, 1.8])];
+  function candles(ctx, look, t) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    FLAMES.forEach(([x, y, size], i) => {
+      const flick = 0.72 + 0.28 * (Math.sin(t * 7.3 + i * 1.7) * 0.5 + Math.sin(t * 13.1 + i * 2.9) * 0.3 + Math.sin(t * 23 + i) * 0.2);
+      const r = 30 * size * (0.92 + flick * 0.08);
+      ctx.globalAlpha = 0.28 * flick;
+      ctx.drawImage(look.warm, P(x) - r, P(y) - r, r * 2, r * 2);
+      ctx.globalAlpha = 0.55 * flick;
+      const fw = 3.2 * size;
+      ctx.drawImage(look.flame, P(x) - fw, P(y) - fw * 1.9 + (1 - flick) * 1.5, fw * 2, fw * 3.4);
+    });
+    ctx.restore();
+  }
+
+  // Les cadres néon respirent avec la musique.
+  const FRAMES = [[PINK_SIGN, PINK], [CYAN_SIGN, CYAN], [{ x1: 665, y1: 236, x2: 1071, y2: 432 }, PINK]];
+  function neonPulse(ctx, look, kick, t) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    FRAMES.forEach(([box, color], i) => {
+      // De temps en temps, l'enseigne grésille.
+      const buzz = i < 2 && Math.sin(t * 0.37 + i * 2) > 0.985 ? 0.4 * Math.random() : 0;
+      ctx.globalAlpha = clamp(0.12 + kick * 0.2 - buzz, 0, 1);
+      const pad = 42;
+      ctx.drawImage(look.glow.get(color), P(box.x1) - pad, P(box.y1) - pad, P(box.x2 - box.x1) + pad * 2, P(box.y2 - box.y1) + pad * 2);
+    });
+    ctx.restore();
+  }
+
+  // Le « drop » : toutes les 16 mesures, deux jets de fumée de chaque côté de la cabine.
+  const JETS = [692, 1030];
+  function smoke(ctx, look, beat) {
+    const age0 = (beat % 32) / 2;
+    if (age0 > 3.4) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    JETS.forEach((jx, j) => {
+      for (let i = 0; i < 24; i += 1) {
+        const age = age0 - i * 0.05;
+        if (age < 0 || age > 2.2) continue;
+        const rise = 260 * age - 55 * age * age;
+        const r = 10 + age * 34;
+        const x = P(jx + Math.sin(i * 2.3 + j) * age * 26);
+        const y = P(735 - rise);
+        ctx.globalAlpha = 0.42 * (1 - age / 2.2);
+        ctx.drawImage(look.puff, x - r, y - r, r * 2, r * 2);
+      }
+    });
+    ctx.restore();
+  }
+
+  // Les projecteurs de la poutre : faisceaux qui balaient la piste, flaque de lumière au sol.
+  const HEADS = [
+    { x: 389, y: 96, base: 560, amp: 240, speed: 0.31, phase: 0 },
+    { x: 521, y: 112, base: 760, amp: 300, speed: 0.42, phase: 1.3 },
+    { x: 625, y: 112, base: 900, amp: 280, speed: 0.37, phase: 2.6 },
+    { x: 844, y: 112, base: 820, amp: 360, speed: 0.29, phase: 4.1 },
+    { x: 1305, y: 104, base: 1040, amp: 320, speed: 0.4, phase: 0.7 },
+    { x: 1405, y: 103, base: 1180, amp: 260, speed: 0.34, phase: 3.3 },
+  ];
+  function lights(ctx, look, t, beat, kick) {
+    const phrase = Math.floor(beat / 32);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    HEADS.forEach((head, i) => {
+      const color = PALETTE[(i + phrase) % PALETTE.length];
+      const ox = P(head.x);
+      const oy = P(head.y);
+      const tx = P(head.base + Math.sin(t * head.speed + head.phase) * head.amp);
+      const ty = P(800);
+      const dx = tx - ox;
+      const dy = ty - oy;
+      const length = Math.hypot(dx, dy);
+      // Un projecteur sur deux appuie les temps forts.
+      const strength = (i % 2 ? 0.45 + kick * 0.55 : 0.6 + kick * 0.25) * (beat % 8 < 4 || i % 3 ? 1 : 0.55);
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(Math.atan2(-dx, dy));
+      ctx.globalAlpha = Math.min(1, strength * 0.95);
+      ctx.drawImage(look.beam.get(color), -length * 0.2, 0, length * 0.4, length);
+      ctx.restore();
+      ctx.globalAlpha = Math.min(1, strength);
+      ctx.drawImage(look.pool.get(color), tx - 80, ty - 15, 160, 30);
+      ctx.globalAlpha = 0.5 + kick * 0.5;
+      ctx.drawImage(look.glow.get(color), ox - 22, oy - 22, 44, 44);
+    });
+    ctx.restore();
+  }
+
+  // La boule à facettes : un reflet qui la traverse, des éclats, et ses taches qui tournent sur les murs.
+  const BALL = { x: 1103, y: 141, r: 56 };
+  const DOTS = Array.from({ length: 30 }, (_, i) => {
+    const random = window.Ink.seeded(700 + i);
+    return { a: random() * TAU, d: 0.2 + random() * 0.8, color: PALETTE[i % PALETTE.length], size: 0.7 + random() * 0.7 };
+  });
+  const GLINTS = [[-20, -18], [14, -28], [26, 6], [-30, 14], [4, 24], [-6, -2]];
+  function discoBall(ctx, look, t) {
+    const x = P(BALL.x);
+    const y = P(BALL.y);
+    const r = P(BALL.r);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const dot of DOTS) {
+      const a = dot.a + t * 0.22;
+      const dx = BALL.x + Math.cos(a) * dot.d * 900;
+      const dy = BALL.y + 300 + Math.sin(a * 1.3) * dot.d * 330;
+      if (dx < -20 || dx > 1700 || dy < 0 || dy > 850) continue;
+      const s = 6 * dot.size;
+      ctx.globalAlpha = 0.75;
+      ctx.drawImage(look.spot.get(dot.color), P(dx) - s, P(dy) - s * 0.65, s * 2, s * 1.3);
+    }
+    // Reflet qui passe (la boule tourne).
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.clip();
+    const sweep = ((t * 0.45) % 1) * (r * 3) - r * 1.5;
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(look.band, x + sweep - r * 0.4, y - r, r * 0.8, r * 2);
+    ctx.restore();
+    GLINTS.forEach(([gx, gy], i) => {
+      const shine = Math.max(0, Math.sin(t * 3.1 + i * 1.9)) ** 6;
+      if (shine < 0.02) return;
+      const s = 14 * (0.6 + shine * 0.6);
+      ctx.globalAlpha = shine;
+      ctx.drawImage(look.star, P(BALL.x + gx) - s / 2, P(BALL.y + gy) - s / 2, s, s);
+    });
+    ctx.restore();
+  }
+
+  // Bandeau lumineux sous l'écran : le titre qui passe, en LED.
+  const TICKER = { x: P(725), y: P(459), w: P(279), h: P(29) };
+  let tickerText = { title: "", canvas: null };
+  function tickerSprite(title) {
+    if (tickerText.title === title) return tickerText.canvas;
+    const measure = document.createElement("canvas").getContext("2d");
+    const font = `600 ${Math.round(TICKER.h * 0.62)}px ${SIGN}`;
+    measure.font = font;
+    const width = Math.ceil(measure.measureText(title).width) + 8;
+    const canvas = sprite(width, TICKER.h, (c) => {
+      c.font = font;
+      c.textBaseline = "middle";
+      c.fillStyle = "#ffb3e0";
+      c.shadowColor = "#ff2e9a";
+      c.shadowBlur = 6;
+      c.fillText(title, 4, TICKER.h / 2 + 1);
+      c.shadowBlur = 0;
+      c.fillStyle = "#fff0f8";
+      c.fillText(title, 4, TICKER.h / 2 + 1);
+    }, 3);
+    tickerText = { title, canvas, width };
+    return canvas;
+  }
+
+  function ticker(ctx, look, t) {
+    const title = `♪  ${window.WorldScreen?.nowPlaying(t) || "KAFBOÎTE"}   ★   KAFBOÎTE   ★   `;
+    const canvas = tickerSprite(title);
+    const { width } = tickerText;
+    const { x, y, w, h } = TICKER;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    const offset = (t * 38) % width;
+    for (let px = x - offset; px < x + w; px += width) ctx.drawImage(canvas, px, y, width, h);
+    ctx.drawImage(look.led, x, y, w, h);
+    ctx.restore();
+  }
+
+  Maps.define({
+    id: "boite",
+    name: "La Kafboîte",
+    indoor: true,
+    art: { salle: "/assets/monde/kafboite/salle.webp?v=1" },
+    spawn: { x: P(300), y: FLOOR, d: 1 },
+    surfaces,
+    climbs: [],
+    screen: SCREEN,
+    // Le KafBar : on commande devant le comptoir ou sur un tabouret ; le verre glisse depuis la tireuse.
+    bar: { x1: P(1215), x2: W, top: P(605), tap: P(TAP), nozzle: P(588), slide: [P(1225), P(1655)] },
+    // La cabine du DJ : devant ou sur l'estrade, on lance confettis, fumée ou lasers.
+    dj: { x1: P(700), x2: P(1023), floor: FLOOR },
+    exits: [
+      { to: "kafville", door: STAIRS, spawn: { x: 194, y: 570, d: 1 } },
+      { side: "right", to: "vieilleboite", spawn: { x: 150, y: 600, d: 1 } },
+    ],
+    paintSky,
+    animate,
+  });
+})();

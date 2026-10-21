@@ -268,6 +268,21 @@
       tone(o, { type: "triangle", f0: 1040, f1: 1560, t0: 0.08, dur: 0.08, vol: 0.07 });
     },
     whoosh: (o) => hiss(o, { dur: 0.7, vol: 0.16, freq: 380, f1: 2600, q: 0.8, attack: 0.2 }),
+    // Deux verres qui se touchent : un « ting » clair, et son écho un poil plus grave.
+    clink: (o) => {
+      [2637, 3951, 5274].forEach((f, i) => tone(o, { f0: f, dur: 0.5 - i * 0.12, vol: 0.07 / (1 + i) }));
+      [2489, 3729].forEach((f, i) => tone(o, { f0: f, t0: 0.07, dur: 0.38 - i * 0.1, vol: 0.05 / (1 + i) }));
+    },
+    // La tireuse : un jet qui monte en se remplissant.
+    pour: (o) => {
+      hiss(o, { dur: 0.9, vol: 0.09, freq: 700, f1: 1700, q: 2.2, attack: 0.08 });
+      tone(o, { type: "triangle", f0: 180, f1: 260, dur: 0.85, vol: 0.03, attack: 0.1, filter: { freq: 500 } });
+    },
+    // Niveau gagné : un petit arpège qui monte, et des paillettes.
+    levelup: (o) => {
+      [523, 659, 784, 1047].forEach((f, i) => tone(o, { type: "triangle", f0: f, t0: i * 0.085, dur: 0.3 + (i === 3 ? 0.35 : 0), vol: 0.1 }));
+      [2093, 2637, 3136].forEach((f, i) => tone(o, { f0: f, t0: 0.34 + i * 0.06, dur: 0.25, vol: 0.035 }));
+    },
     snore: (o) => {
       hiss(o, { dur: 0.9, vol: 0.05, type: "lowpass", freq: 300, brown: true, attack: 0.4 });
       tone(o, { f0: 90, f1: 70, dur: 0.9, vol: 0.03, attack: 0.4, filter: { freq: 300 } });

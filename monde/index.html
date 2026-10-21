@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=7" />
+    <link rel="stylesheet" href="/monde/monde.css?v=9" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -18,6 +18,11 @@
           <span class="monde-brand-text"><strong>KAFMONDE</strong><small id="mondeMapName">Chargement…</small></span>
         </a>
         <p class="monde-count" id="mondeCount">—</p>
+        <button class="monde-me" id="mondeMe" type="button" aria-expanded="false" aria-controls="mondeProfile" hidden>
+          <span class="monde-me-ring" aria-hidden="true"><b id="mondeLevel">1</b></span>
+          <span class="monde-me-text"><strong id="mondeTitle">Touriste</strong><span class="monde-me-bar" aria-hidden="true"><i></i></span></span>
+          <span class="monde-me-kp"><canvas class="monde-coin" width="36" height="36" aria-hidden="true"></canvas><b id="mondeKp">0</b></span>
+        </button>
         <div class="monde-tools" role="toolbar" aria-label="Réglages">
           <button class="monde-tool" id="mondeSoundOpen" type="button" aria-label="Son" aria-expanded="false" aria-controls="mondeSound">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="monde-sound-waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="monde-sound-off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -51,7 +56,11 @@
             <li><kbd>↑</kbd> grimper aux échelles et aux arbres, nager</li>
             <li><kbd>↓</kbd> entrer par une porte, s'asseoir sur un banc, descendre d'une plateforme, plonger</li>
             <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
+            <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
+            <li><kbd>B</kbd> commander au KafBar (devant le comptoir de la Kafboîte) ou à la cabine du DJ (confettis, fumée, lasers) · <kbd>T</kbd> trinquer</li>
+            <li>Être actif (pas en dodo) fait monter ton niveau : +10 Kafpoints à chaque niveau.</li>
             <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
+            <li>Sur téléphone ou tablette : les boutons sous la scène pour marcher, sauter, grimper et entrer.</li>
             <li>Clique sur quelqu'un pour voir sa fiche.</li>
           </ul>
           <footer>
@@ -75,12 +84,50 @@
         <section class="monde-card monde-panel" id="mondeCard" hidden aria-label="Fiche du joueur">
           <span class="monde-card-avatar" id="mondeCardAvatar"></span>
           <strong id="mondeCardName"></strong>
+          <small class="monde-card-level" id="mondeCardLevel"></small>
           <div class="monde-card-actions">
+            <button class="monde-primary" id="mondeCardTchin" type="button" hidden>Trinquer</button>
+            <button class="monde-button" id="mondeCardGift" type="button" hidden>Offrir un verre</button>
             <button class="monde-button" id="mondeCardMute" type="button">Ignorer</button>
             <button class="monde-button monde-danger" id="mondeCardKick" type="button" hidden>Retirer 15 min</button>
           </div>
           <button class="monde-close" id="mondeCardClose" type="button" aria-label="Fermer">×</button>
         </section>
+
+        <section class="monde-profile monde-panel" id="mondeProfile" hidden aria-labelledby="mondeProfileTitle">
+          <button class="monde-close" id="mondeProfileClose" type="button" aria-label="Fermer">×</button>
+          <div class="monde-profile-head">
+            <span class="monde-me-ring monde-profile-ring" aria-hidden="true"><b id="mondeProfileLevel">1</b></span>
+            <div><small>TON NIVEAU</small><h2 id="mondeProfileTitle">Touriste</h2></div>
+          </div>
+          <div class="monde-profile-bar" aria-hidden="true"><i></i></div>
+          <p class="monde-profile-xp" id="mondeProfileXp"></p>
+          <ul class="monde-profile-facts">
+            <li id="mondeProfileRule"></li>
+            <li id="mondeProfileToday"></li>
+            <li id="mondeProfileReward"></li>
+          </ul>
+          <div class="monde-profile-wallet">
+            <canvas class="monde-coin" width="44" height="44" aria-hidden="true"></canvas>
+            <p><strong id="mondeProfileKp">0</strong> Kafpoints<small>À dépenser au KafBar, dans la Kafboîte.</small></p>
+          </div>
+        </section>
+
+        <section class="monde-bar monde-panel" id="mondeBar" hidden aria-labelledby="mondeBarTitle">
+          <header>
+            <h2 id="mondeBarTitle">KafBar</h2>
+            <p class="monde-bar-wallet"><canvas class="monde-coin" width="36" height="36" aria-hidden="true"></canvas><b id="mondeBarBalance">…</b> KP</p>
+            <button class="monde-close" id="mondeBarClose" type="button" aria-label="Fermer">×</button>
+          </header>
+          <ul class="monde-bar-menu" id="mondeBarMenu"></ul>
+          <p class="monde-bar-note" id="mondeBarNote" role="status"></p>
+        </section>
+
+        <button class="monde-action" id="mondeAction" type="button" hidden>
+          <canvas id="mondeActionIcon" width="48" height="48" aria-hidden="true"></canvas>
+          <span id="mondeActionLabel"></span>
+          <kbd id="mondeActionKey"></kbd>
+        </button>
 
         <section class="monde-look monde-panel" id="mondeLook" hidden aria-labelledby="mondeLookTitle">
           <header><h2 id="mondeLookTitle">Ton apparence</h2><button class="monde-close" id="mondeLookClose" type="button" aria-label="Fermer">×</button></header>
@@ -91,13 +138,27 @@
         </section>
       </main>
 
-      <footer class="monde-bottom">
+      <!-- Manette tactile : montrée seulement sur les écrans tactiles sans souris (téléphones, tablettes). -->
+      <div class="monde-move" id="mondeMove" role="group" aria-label="Se déplacer">
+        <div class="monde-move-side">
+          <button type="button" data-key="left" aria-label="Aller à gauche"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" data-key="right" aria-label="Aller à droite"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform: scaleX(-1)"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="monde-move-side">
+          <button type="button" data-key="down" aria-label="Entrer, s'asseoir, descendre"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform: rotate(-90deg)"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" data-key="up" aria-label="Grimper, nager"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform: rotate(90deg)"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="monde-move-jump" type="button" data-key="jump">Sauter</button>
+        </div>
+      </div>
+
+      <footer class="monde-bottom" id="mondeChatBox">
+        <header class="monde-chat-head"><strong>Tchat</strong><span id="mondeChatPlace"></span></header>
+        <ol class="monde-history" id="mondeHistory" role="log" aria-label="Tchat du lieu" hidden></ol>
         <form class="monde-chat" id="mondeChat" autocomplete="off">
           <button class="monde-log-open" id="mondeLogOpen" type="button" aria-label="Historique du tchat" aria-expanded="false" aria-controls="mondeHistory">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
             <span class="monde-log-badge" id="mondeLogBadge" hidden></span>
           </button>
-          <ol class="monde-history" id="mondeHistory" aria-label="Derniers messages" hidden></ol>
           <input id="mondeInput" maxlength="140" placeholder="Appuie sur Entrée pour parler…" enterkeyhint="send" aria-label="Message" />
           <button class="monde-send" type="submit" aria-label="Envoyer">
             <span>Envoyer</span>
@@ -109,22 +170,26 @@
 
     <script src="/online-client.js?v=3" defer></script>
     <script src="/monde/physics.js?v=6" defer></script>
-    <script src="/monde/art.js?v=10" defer></script>
+    <script src="/monde/art.js?v=11" defer></script>
     <script src="/monde/ink.js?v=2" defer></script>
     <script src="/monde/props.js?v=1" defer></script>
     <script src="/monde/sky.js?v=2" defer></script>
     <script src="/monde/frogs.js?v=4" defer></script>
-    <script src="/monde/sound.js?v=9" defer></script>
-    <script src="/monde/maps.js?v=4" defer></script>
-    <script src="/monde/maps/kafville.js?v=13" defer></script>
+    <script src="/monde/sound.js?v=10" defer></script>
+    <script src="/monde/maps.js?v=6" defer></script>
+    <script src="/monde/maps/kafville.js?v=14" defer></script>
     <script src="/monde/maps/plage.js?v=5" defer></script>
     <script src="/monde/maps/foret.js?v=3" defer></script>
     <script src="/monde/maps/toits.js?v=8" defer></script>
     <script src="/monde/maps/plateau.js?v=2" defer></script>
-    <script src="/monde/maps/boite.js?v=2" defer></script>
-    <script src="/monde/screen.js?v=2" defer></script>
+    <script src="/monde/maps/boite.js?v=4" defer></script>
+    <script src="/monde/maps/kafboite.js?v=3" defer></script>
+    <script src="/monde/screen.js?v=3" defer></script>
     <script src="/monde/board.js?v=1" defer></script>
-    <script src="/monde/tour.js?v=1" defer></script>
-    <script src="/monde/app.js?v=15" defer></script>
+    <script src="/monde/tour.js?v=2" defer></script>
+    <script src="/monde/hud.js?v=1" defer></script>
+    <script src="/monde/bar.js?v=1" defer></script>
+    <script src="/monde/chat.js?v=1" defer></script>
+    <script src="/monde/app.js?v=17" defer></script>
   </body>
 </html>

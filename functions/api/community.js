@@ -2129,6 +2129,7 @@ export async function onRequestPost({ request, env }) {
     await optionalDelete("DELETE FROM community_kafpoints_purchases WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_kafpoints_ledger WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_kafpoints_totals WHERE user_id = ?", user.id);
+    await optionalDelete("DELETE FROM community_monde_xp WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_daily_votes WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_listening_events WHERE user_id = ?", user.id);
     await optionalDelete("DELETE FROM community_idea_votes WHERE user_id = ? OR idea_id IN (SELECT id FROM community_ideas WHERE user_id = ?)", user.id, user.id);

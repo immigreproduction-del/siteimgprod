@@ -8,7 +8,11 @@
    - animateSky / animate / animateFront : ce qui bouge, à chaque image (animate et animateFront
      reçoivent l'heure commune et la liste des personnages, pour que le décor réagisse) ;
    - animateLight(ctx, t, ciel) : lumières peintes après le voile de la nuit (lampadaires…) ;
-   - screen : {x, y, w, h}, l'écran géant où passe la vidéo de screen.js (trou laissé dans paintSky). */
+   - screen : {x, y, w, h, fit}, l'écran géant où passe la vidéo de screen.js (trou laissé dans paintSky) ;
+     fit: "cover" remplit l'écran quitte à rogner le haut et le bas de la vidéo ;
+   - bar : {x1, x2, top, tap, nozzle?, slide: [x1, x2]}, le comptoir où l'on commande (de x1 à x2, sous
+     top) ; le verre servi part de la tireuse (tap) et glisse sur le comptoir (top) ;
+   - art : {clé: adresse}, les illustrations de la carte, chargées à la demande dans map.img. */
 (() => {
   "use strict";
 
@@ -40,13 +44,24 @@
     fete: "/assets/monde/kafkalino-fete.webp",
   };
   const IMG = {};
-  const load = (key, src) => new Promise((resolve) => {
+  const load = (key, src, into = IMG) => new Promise((resolve) => {
     const image = new Image();
     image.decoding = "async";
-    image.onload = () => { IMG[key] = image; resolve(); };
+    image.onload = () => { into[key] = image; resolve(); };
     image.onerror = () => resolve();
     image.src = src;
   });
+
+  // Les grandes illustrations d'une carte (map.art → map.img) : chargées seulement quand on y va,
+  // ou un peu avant (les lieux voisins). Une image manquante ne bloque rien.
+  function loadArt(map) {
+    if (!map?.art) return Promise.resolve();
+    if (!map.artReady) {
+      map.img = {};
+      map.artReady = Promise.all(Object.entries(map.art).map(([key, src]) => load(key, src, map.img))).then(() => { map.artLoaded = true; });
+    }
+    return map.artReady;
+  }
 
   // Image recadrée pour remplir un cadre (photo punaisée, affiche…).
   function imageCover(ctx, image, x, y, w, h, focusY = 0.5) {
@@ -77,6 +92,7 @@
   hidden("IMG", IMG);
   hidden("imageCover", imageCover);
   hidden("imageContain", imageContain);
+  hidden("loadArt", loadArt);
 
   // Les visuels et la police des enseignes sont chargés avant le premier dessin.
   const fontReady = document.fonts?.load(`700 40px "Monde Oswald"`).catch(() => null) || Promise.resolve();

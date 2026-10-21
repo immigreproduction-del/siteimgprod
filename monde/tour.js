@@ -6,12 +6,17 @@
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
+  // Écran tactile sans souris : on parle des boutons sous la scène, pas du clavier.
+  const touch = matchMedia("(hover: none) and (pointer: coarse)").matches;
 
   // open : panneau à ouvrir pendant l'étape (et à refermer après), en cliquant son bouton.
   const STEPS = [
     {
       title: "Bienvenue dans le Kafmonde",
-      html: "Un monde en ligne : les autres joueurs sont là en même temps que toi.<br><kbd>←</kbd><kbd>→</kbd> marcher · <kbd>Espace</kbd> sauter · <kbd>↑</kbd> grimper · <kbd>↓</kbd> entrer par une porte ou s'asseoir.",
+      html: touch
+        ? "Un monde en ligne : les autres joueurs sont là en même temps que toi.<br>Les boutons sous la scène : <b>‹ ›</b> marcher · <b>Sauter</b> · <b>⌃</b> grimper · <b>⌄</b> entrer par une porte ou s'asseoir."
+        : "Un monde en ligne : les autres joueurs sont là en même temps que toi.<br><kbd>←</kbd><kbd>→</kbd> marcher · <kbd>Espace</kbd> sauter · <kbd>↑</kbd> grimper · <kbd>↓</kbd> entrer par une porte ou s'asseoir.",
+      targets: touch ? ["#mondeMove"] : undefined,
     },
     {
       title: "Le son, c'est ici",
@@ -26,8 +31,13 @@
     },
     {
       title: "Parler",
-      targets: ["#mondeChat"],
-      html: "Appuie sur <kbd>Entrée</kbd> et écris : ton message s'affiche en bulle au-dessus de ta tête, pour ceux qui sont dans le même lieu.",
+      targets: ["#mondeChatBox"],
+      html: "Appuie sur <kbd>Entrée</kbd> et écris : ton message s'affiche en bulle au-dessus de ta tête, pour ceux qui sont dans le même lieu. Tape <b>:)</b> <b>:D</b> ou <b>&lt;3</b> et ton perso fait la tête qui va avec.",
+    },
+    {
+      title: "Ton niveau et tes Kafpoints",
+      targets: ["#mondeMe"],
+      html: "Bouge, parle, danse : être actif fait monter ton niveau, et chaque niveau rapporte <b>10 Kafpoints</b>. Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte : bières, cocktails, tournée générale.",
     },
     {
       title: "Ton perso",

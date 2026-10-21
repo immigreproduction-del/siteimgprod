@@ -149,6 +149,7 @@
     button.className = "monde-screen-sound";
     button.textContent = "🔊 Activer le son de l'écran";
     button.hidden = true;
+    holder.classList.toggle("is-cover", rect.fit === "cover");
     stage.insertBefore(holder, canvas);
     stage.appendChild(button);
     stage.classList.add("has-screen");

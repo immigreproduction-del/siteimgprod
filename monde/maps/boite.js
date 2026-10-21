@@ -1,4 +1,5 @@
-/* La Kafboîte — la boîte de nuit sous le château du Bon Roi (↓ devant la grande porte de Kafville).
+/* L'ancienne Kafboîte, la version dessinée : on y passe par le bout droit de la nouvelle (maps/kafboite.js),
+   le temps de choisir laquelle on garde. Le bord gauche ramène à la nouvelle, la porte remonte à Kafville.
    L'écran géant passe Kafkalino et les klips d'Immigré Production (screen.js : la vidéo est sous la
    toile, vue par un trou dans le mur ; même vidéo au même moment pour tout le monde). DJ Kafka aux
    platines, piste qui s'allume sous les pieds, enceintes qui cognent, boule à facettes, bar et tabourets.
@@ -124,6 +125,7 @@
     neonText(ctx, "KAFBOÎTE", 208, 120, 44, "#ff6fc4", "#ff2e9a");
     neonText(ctx, "♥ !love ♥", 208, 168, 20, "#ffd1ea", "#ff4fb0");
     neonText(ctx, "KAFBAR", 1133, 262, 36, "#62d9ff", "#1aa8ff");
+    neonText(ctx, "‹ NOUVELLE KAFBOÎTE", 150, 686, 14, "#ffd1ea", "#ff4fb0");
   }
 
   // La poutre d'éclairage au plafond et ses projecteurs.
@@ -511,15 +513,17 @@
   }
 
   Maps.define({
-    id: "boite",
-    name: "La Kafboîte",
+    id: "vieilleboite",
+    name: "L'ancienne Kafboîte",
     indoor: true,
     spawn: { x: 150, y: FLOOR },
     surfaces,
     climbs: [],
     screen: SCREEN,
+    bar: { x1: BAR.x1 - 20, x2: W, top: BAR.top, tap: 1133, slide: [BAR.x1 + 14, BAR.x2 - 14] },
     exits: [
       { to: "kafville", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 194, y: 570, d: 1 } },
+      { side: "left", to: "boite", spawn: { x: 1236, y: 600, d: -1 } },
     ],
     paintSky,
     paintBack,

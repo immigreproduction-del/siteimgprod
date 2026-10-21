@@ -124,6 +124,166 @@
     ctx.restore();
   }
 
+  // ---------- Verres du KafBar ----------
+
+  const DRINKS = {
+    pression: { glass: "mug", top: "#ffd45a", bottom: "#e08a1c", foam: "#fffaf0" },
+    brune: { glass: "mug", top: "#9a5222", bottom: "#3a1608", foam: "#f3dfc2" },
+    neon: { glass: "coupe", top: "#ff9ad6", bottom: "#ff3fa4" },
+    diabolo: { glass: "tall", top: "#a8f7c2", bottom: "#23b864" },
+  };
+  const GLASS = "rgba(220, 235, 255, .3)";
+  const GLASS_LINE = "#1f1226";
+
+  // Un verre, son pied posé en (x, y). level : ce qu'il reste à boire (0 à 1), tilt : penché (radians),
+  // handle : côté de l'anse d'une chope (1 à droite, -1 à gauche).
+  function drawDrink(ctx, item, x, y, level = 1, tilt = 0, handle = 1) {
+    const style = DRINKS[item] || DRINKS.pression;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    if (style.glass === "mug") mug(ctx, style, level, handle);
+    else if (style.glass === "coupe") coupe(ctx, style, level);
+    else tall(ctx, style, level);
+    ctx.restore();
+  }
+
+  const liquid = (ctx, style, top, bottom) => {
+    const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+    gradient.addColorStop(0, style.top);
+    gradient.addColorStop(1, style.bottom);
+    return gradient;
+  };
+
+  // Chope : anse, bière, mousse qui déborde quand elle est pleine.
+  function mug(ctx, style, level, handle) {
+    const w = 11;
+    const h = 15;
+    ctx.beginPath();
+    ctx.ellipse(handle * (w / 2 + 2.6), -h * 0.55, 3.3, 4.3, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 3.6;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.stroke();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = "rgba(230, 240, 255, .95)";
+    ctx.stroke();
+    roundRect(ctx, -w / 2, -h, w, h, 1.6);
+    ctx.fillStyle = GLASS;
+    ctx.fill();
+    if (level > 0.02) {
+      const top = -1 - (h - 2.5) * level;
+      ctx.fillStyle = liquid(ctx, style, top, 0);
+      ctx.fillRect(-w / 2 + 1, top, w - 2, -top - 1);
+      // Mousse : une bonne tête quand c'est plein, une fine couche ensuite.
+      ctx.fillStyle = style.foam;
+      ctx.beginPath();
+      if (level > 0.8) {
+        ctx.ellipse(-2.6, top, 3.4, 2.7, 0, 0, Math.PI * 2);
+        ctx.ellipse(1.6, top - 0.8, 3.9, 3.1, 0, 0, Math.PI * 2);
+        ctx.ellipse(4, top + 0.2, 2.2, 2, 0, 0, Math.PI * 2);
+      } else ctx.rect(-w / 2 + 1, top - 1, w - 2, 2);
+      ctx.fill();
+    }
+    roundRect(ctx, -w / 2, -h, w, h, 1.6);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, .6)";
+    ctx.fillRect(-w / 2 + 1.6, -h + 2.2, 1.4, h - 4.4);
+  }
+
+  // Coupe à cocktail : pied, cône, petite ombrelle et cerise.
+  function coupe(ctx, style, level) {
+    const r = 7.5;
+    const rim = -16;
+    const tip = -7;
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.beginPath();
+    ctx.ellipse(0, -0.8, 4.6, 1.5, 0, 0, Math.PI * 2);
+    ctx.moveTo(0, -1);
+    ctx.lineTo(0, tip);
+    ctx.fillStyle = "rgba(220, 235, 255, .7)";
+    ctx.fill();
+    ctx.stroke();
+    if (level > 0.02) {
+      const k = Math.sqrt(level);
+      const surface = tip + (rim - tip) * k;
+      ctx.beginPath();
+      ctx.moveTo(0, tip);
+      ctx.lineTo(r * k, surface);
+      ctx.lineTo(-r * k, surface);
+      ctx.closePath();
+      ctx.fillStyle = liquid(ctx, style, surface, tip);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, tip);
+    ctx.lineTo(r, rim);
+    ctx.lineTo(-r, rim);
+    ctx.closePath();
+    ctx.fillStyle = GLASS;
+    ctx.fill();
+    ctx.stroke();
+    if (level > 0.25) {
+      // L'ombrelle, plantée sur le bord.
+      ctx.beginPath();
+      ctx.moveTo(3, rim + 3);
+      ctx.lineTo(5.5, rim - 7);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0.5, rim - 6);
+      ctx.quadraticCurveTo(5.5, rim - 12, 10.5, rim - 6.2);
+      ctx.closePath();
+      ctx.fillStyle = "#ffd23e";
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-3, rim - 1, 2, 0, Math.PI * 2);
+      ctx.fillStyle = "#e5203a";
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Grand verre : diabolo, glaçons, paille.
+  function tall(ctx, style, level) {
+    const w = 9;
+    const h = 18;
+    ctx.beginPath();
+    ctx.moveTo(1.5, -h - 4);
+    ctx.lineTo(-1, -2);
+    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.stroke();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = "#ff5c8a";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h, w, h);
+    ctx.fillStyle = GLASS;
+    ctx.fill();
+    if (level > 0.02) {
+      const top = -1 - (h - 2.5) * level;
+      ctx.fillStyle = liquid(ctx, style, top, 0);
+      ctx.fillRect(-w / 2 + 1, top, w - 2, -top - 1);
+      ctx.fillStyle = "rgba(255, 255, 255, .7)";
+      ctx.fillRect(-3, top + 1.5, 3, 3);
+      if (level > 0.4) ctx.fillRect(0.4, top + 4.5, 2.8, 2.8);
+    }
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h, w, h);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, .6)";
+    ctx.fillRect(-w / 2 + 1.4, -h + 2, 1.3, h - 4);
+  }
+
   // ---------- Visage ----------
 
   // Expressions : 0..11 comme EMOTES, -1 = visage normal.
@@ -769,10 +929,24 @@
     const cx = 0;
     const cy = -BODY_H / 2;
 
+    // Un verre en main (pas en grimpant ni en nageant) : ce bras-là passe devant le corps. Une gorgée
+    // toutes les 9 s (le verre se penche vers la bouche), bras levé quand on trinque.
+    const drink = person.drink && now >= (person.drink.ready || 0) && now < person.drink.until && !back && pose !== "swim" && pose !== "slide" ? person.drink : null;
+    const holdSide = turn >= 0 ? 1 : -1;
+    let sip = 0;
+    let cheer = 0;
+    if (drink) {
+      const p = (((now - drink.at) / 1000) % 9 - 6.8) / 1.7;
+      sip = p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0;
+      if (person.tchin && now - person.tchin < 900) cheer = Math.sin(Math.PI * (now - person.tchin) / 900);
+    }
+
     // Bras : petits moignons qui balancent. Vu de dos (grimpe), ils passent devant le corps et
     // s'agrippent au-dessus de la tête, l'un après l'autre.
-    const arms = () => { for (const side of [-1, 1]) {
-      const wave = emote === 0 && side === (turn >= 0 ? 1 : -1) ? Math.sin(time * 12) * 0.5 - 0.9 : 0;
+    const arms = (front = false) => { for (const side of [-1, 1]) {
+      const holds = drink && side === holdSide;
+      if (holds !== front) continue;
+      const wave = emote === 0 && !holds && side === (turn >= 0 ? 1 : -1) ? Math.sin(time * 12) * 0.5 - 0.9 : 0;
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;
@@ -781,15 +955,30 @@
       else if (pose === "slide") angle = -side * 2.6 + Math.sin(time * 20) * 0.08;
       // Danse : les bras en l'air, l'un après l'autre.
       else if (pose === "dance") angle = -side * (2.05 + Math.sin(beat / 2 + (side > 0 ? 0 : Math.PI)) * 0.75);
-      else if (pose === "sit") angle = side * (0.55 + wave * side);
+      else if (pose === "sit") angle = holds ? -side * 1.15 : side * (0.55 + wave * side);
       else {
         const swing = grounded ? Math.sin(phase + (side > 0 ? Math.PI : 0)) * 0.7 * clamp(speed, 0, 1) : -0.9 * side * 0.6;
         angle = side * (0.35 + wave * side) + swing;
+        // Le verre tenu devant soi, qui balance à peine en marchant.
+        if (holds) angle = -side * 1.15 + swing * 0.25;
+      }
+      if (holds) {
+        angle += (-side * 2.3 - angle) * sip;
+        angle += (-side * 2.75 - angle) * cheer;
       }
       ctx.save();
       if (back) ctx.translate(cx + side * BODY_W * 0.36, cy - BODY_H * 0.04 - reach * 3);
       else ctx.translate(cx + side * BODY_W * 0.46, cy + BODY_H * 0.12);
       ctx.rotate(angle);
+      if (holds) {
+        // Le verre reste droit (penché vers la bouche pendant la gorgée), la main par-dessus.
+        ctx.save();
+        ctx.translate(0, 13);
+        ctx.rotate(-angle - lean - side * (1.05 * sip - 0.12 * cheer));
+        const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
+        drawDrink(ctx, drink.i, side * (DRINKS[drink.i]?.glass === "mug" ? 7 : 2.5), 7, level, 0, -side);
+        ctx.restore();
+      }
       ctx.beginPath();
       if (back) ctx.ellipse(0, 11, 5, 12, 0, 0, Math.PI * 2);
       else ctx.ellipse(0, 7, 4.5, 8, 0, 0, Math.PI * 2);
@@ -837,6 +1026,7 @@
       const blink = performance.now() < anim.blinkUntil;
       drawFace(ctx, cx, cy, BODY_W, BODY_H, look || { c: 0, e: 0, h: 0 }, emote, turn, blink, time, anim);
       drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, turn, time);
+      if (drink) arms(true);
     }
     ctx.restore();
 
@@ -961,11 +1151,14 @@
     ctx.strokeText(name, x, head - 9);
     ctx.fillStyle = person.isMe ? "#ffe08a" : "#f4eef8";
     ctx.fillText(name, x, head - 9);
+    const nameWidth = ctx.measureText(name).width;
     if (selected) {
-      const w = ctx.measureText(name).width;
       ctx.fillStyle = "#ffd32e";
-      ctx.fillRect(x - w / 2, head - 1, w, 2);
+      ctx.fillRect(x - nameWidth / 2, head - 1, nameWidth, 2);
     }
+    // Niveau du Kafmonde : une pastille dorée à gauche du pseudo.
+    if (person.lvl) levelBadge(ctx, x - nameWidth / 2 - 12, head - 9, person.lvl, 8);
+    if (person.levelUp && now - person.levelUp.at < LEVEL_UP_MS) drawLevelUp(ctx, person.levelUp, x, y, head, now);
 
     // Dodo : des Z qui montent en grossissant et s'effacent.
     const asleep = person.anim?.asleep || 0;
@@ -991,7 +1184,7 @@
     // Soundboard : un haut-parleur qui vibre à côté du pseudo, le nom du son qui s'envole.
     if (person.sound && now < person.sound.until) {
       ctx.font = `600 13px ${FONT}`;
-      drawSoundFx(ctx, person.sound, x, head, ctx.measureText(name).width, now);
+      drawSoundFx(ctx, person.sound, x, head, nameWidth + (person.lvl ? 40 : 0), now);
     }
 
     // Bulles : rose pâle, fin contour, texte foncé. Elles partent vers la droite (ou la gauche près du bord).
@@ -1036,6 +1229,201 @@
         bottom = by - 5;
       }
     }
+    ctx.restore();
+  }
+
+  function levelBadge(ctx, x, y, level, r) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    const gradient = ctx.createLinearGradient(x, y - r, x, y + r);
+    gradient.addColorStop(0, "#ffe98a");
+    gradient.addColorStop(1, "#f0a313");
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    const text = String(level);
+    ctx.font = `800 ${Math.round(r * (text.length > 2 ? 0.92 : text.length > 1 ? 1.08 : 1.25))}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#3a2100";
+    ctx.fillText(text, x, y + r * 0.08);
+    ctx.restore();
+  }
+
+  // Niveau franchi : un anneau doré qui s'élargit autour du perso, des étincelles, et « NIVEAU 7 »
+  // qui saute au-dessus du pseudo.
+  const LEVEL_UP_MS = 2800;
+  function drawLevelUp(ctx, levelUp, x, y, head, now) {
+    const age = (now - levelUp.at) / LEVEL_UP_MS;
+    const fade = clamp((1 - age) * 3, 0, 1);
+    ctx.save();
+    for (let ring = 0; ring < 2; ring += 1) {
+      const k = clamp(age * 1.6 - ring * 0.18, 0, 1);
+      if (k <= 0 || k >= 1) continue;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 24, 16 + k * 70, 8 + k * 30, 0, 0, Math.PI * 2);
+      ctx.lineWidth = 4 * (1 - k);
+      ctx.strokeStyle = `rgba(255, 214, 70, ${1 - k})`;
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fff3b0";
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (i / 10) * Math.PI * 2 + levelUp.at;
+      const r = 18 + age * 64;
+      const sx = x + Math.cos(angle) * r;
+      const sy = y - 24 + Math.sin(angle) * r * 0.55 - age * 30;
+      const size = 2.6 * (1 - age);
+      ctx.globalAlpha = fade;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - size * 2);
+      ctx.lineTo(sx + size * 0.6, sy - size * 0.6);
+      ctx.lineTo(sx + size * 2, sy);
+      ctx.lineTo(sx + size * 0.6, sy + size * 0.6);
+      ctx.lineTo(sx, sy + size * 2);
+      ctx.lineTo(sx - size * 0.6, sy + size * 0.6);
+      ctx.lineTo(sx - size * 2, sy);
+      ctx.lineTo(sx - size * 0.6, sy - size * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const pop = easeOutBack(clamp((now - levelUp.at) / 320, 0, 1));
+    const ty = head - 30 - age * 16;
+    ctx.globalAlpha = fade;
+    ctx.translate(x, ty);
+    ctx.scale(pop, pop);
+    ctx.font = `900 17px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = INK;
+    const text = `NIVEAU ${levelUp.level}`;
+    ctx.strokeText(text, 0, 0);
+    const gradient = ctx.createLinearGradient(0, -9, 0, 9);
+    gradient.addColorStop(0, "#fff6c4");
+    gradient.addColorStop(1, "#ffb81c");
+    ctx.fillStyle = gradient;
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
+  // Trinquer : un éclat entre les deux verres et « Tchin ! » qui saute (age de 0 à 1).
+  // ---------- Effets de la cabine du DJ : confettis, fumée, lasers ----------
+  // t : secondes depuis le lancement, d : durée (puis 2 s de fondu). seed : le même tirage chez
+  // tout le monde. floor : hauteur du sol, où les confettis se posent et où la fumée traîne.
+  const FX_COLORS = ["#ff5fb4", "#ffd23e", "#62d9ff", "#8dff7a", "#b48cff", "#ffffff"];
+  const LASERS = [[320, "#ff2bd6"], [540, "#3dff8a"], [740, "#2bd9ff"], [960, "#ff2bd6"]];
+  function seeded(seed) {
+    let s = (seed >>> 0) || 1;
+    return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  }
+  function drawEffect(ctx, fx, t, d, seed, floor = 640, w = 1280) {
+    if (t < 0 || t > d + 2) return;
+    const fade = Math.max(0, Math.min(1, t / 0.5, (d + 2 - t) / 2));
+    const random = seeded(seed);
+    ctx.save();
+    if (fx === "confettis") {
+      for (let i = 0; i < 220; i += 1) {
+        const x0 = random() * w;
+        const delay = random() * Math.min(d - 2, 6);
+        const speed = 110 + random() * 150;
+        const drift = 14 + random() * 36;
+        const spin = 3 + random() * 7;
+        const size = 8 + random() * 7;
+        const age = t - delay;
+        if (age < 0) continue;
+        // Arrivés au sol, ils s'y posent à plat jusqu'à la fin.
+        const fall = -20 + age * speed;
+        const landed = fall >= floor - 3;
+        const x = x0 + Math.sin((landed ? (floor + 17) / speed : age) * 2 + i) * drift;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(x, landed ? floor - 2 : fall);
+        if (!landed) {
+          ctx.rotate(age * spin);
+          ctx.scale(1, Math.cos(age * spin * 1.3));
+        }
+        ctx.fillStyle = FX_COLORS[i % FX_COLORS.length];
+        ctx.fillRect(-size / 2, landed ? -1.5 : -size * 0.28, size, landed ? 3 : size * 0.56);
+        ctx.restore();
+      }
+    } else if (fx === "fumee") {
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 14; i += 1) {
+        const r = 110 + random() * 120;
+        const x = (random() * 1.2 - 0.1) * w + Math.sin(t * 0.25 + i) * 70;
+        const y = floor - 6 - random() * 50 - Math.min(t, 6) * 3 + Math.sin(t * 0.6 + i * 2) * 8;
+        const tint = ["200, 150, 255", "160, 220, 255", "255, 190, 230"][i % 3];
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+        glow.addColorStop(0, `rgba(${tint}, ${0.55 * fade})`);
+        glow.addColorStop(1, `rgba(${tint}, 0)`);
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    } else if (fx === "laser") {
+      ctx.beginPath();
+      ctx.rect(0, 0, w, floor);
+      ctx.clip();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineCap = "round";
+      LASERS.forEach(([ox, color], i) => {
+        for (let k = 0; k < 3; k += 1) {
+          // Vers le bas, en éventail qui balaie la salle.
+          const a = Math.PI / 2 + Math.sin(t * (1.1 + i * 0.23) + k * 0.55 + i) * 0.95;
+          const x2 = ox + Math.cos(a) * 1100;
+          const y2 = 62 + Math.sin(a) * 1100;
+          ctx.strokeStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(ox, 62);
+          ctx.lineTo(x2, y2);
+          ctx.globalAlpha = fade * 0.16;
+          ctx.lineWidth = 11;
+          ctx.stroke();
+          ctx.globalAlpha = fade * 0.75;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(ox, 62, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    ctx.restore();
+  }
+
+  function drawClink(ctx, x, y, age, text = "Tchin !") {
+    const fade = clamp((1 - age) * 2.5, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#fff3b0";
+    ctx.lineWidth = 2.4;
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i / 8) * Math.PI * 2;
+      const r1 = 6 + age * 10;
+      const r2 = 11 + age * 18;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(angle) * r1, y + Math.sin(angle) * r1);
+      ctx.lineTo(x + Math.cos(angle) * r2, y + Math.sin(angle) * r2);
+      ctx.stroke();
+    }
+    const pop = easeOutBack(clamp(age * 4, 0, 1));
+    ctx.translate(x, y - 22 - age * 14);
+    ctx.scale(pop, pop);
+    ctx.font = `900 15px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = INK;
+    ctx.strokeText(text, 0, 0);
+    ctx.fillStyle = "#ffe27a";
+    ctx.fillText(text, 0, 0);
     ctx.restore();
   }
 
@@ -1107,5 +1495,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { COLORS, EYES, HATS, EMOTES, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, kafCoin, heart, roundRect, shade, FONT, INK };
+  window.WorldArt = { COLORS, EYES, HATS, EMOTES, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, levelBadge, kafCoin, heart, roundRect, shade, FONT, INK };
 })();

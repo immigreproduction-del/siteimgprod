@@ -1,5 +1,6 @@
 import { authenticatedCommunityUser, rateLimit, sameOriginError } from "./_security.js";
 import { linkedAvatarUrl } from "./_avatars.js";
+import { mondeLevel } from "./_monde.js";
 
 // Ticket d'entrée pour le serveur online (autre compte Cloudflare, sans accès à cette base) :
 // il prouve qui est le joueur pendant deux minutes, le temps d'ouvrir la connexion.
@@ -31,6 +32,7 @@ export async function onRequestPost({ request, env }) {
     sub: String(user.id),
     name: String(profile?.name || user.username || "Membre").slice(0, 40),
     avatar: linkedAvatarUrl(profile?.avatar_url, user.id).slice(0, 400),
+    lvl: await mondeLevel(env.IMMIGRE_DB, user.id),   // niveau du Kafmonde, affiché à côté du pseudo
     exp: Math.floor(Date.now() / 1000) + TICKET_SECONDS,
   }, env.ONLINE_TICKET_SECRET);
   return json({ ticket, expiresIn: TICKET_SECONDS });
