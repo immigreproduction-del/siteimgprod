@@ -788,7 +788,7 @@
     help.hidden = seen;
   }
 
-  // Son : volume, coupure, Immigré FM. Le titre qui passe s'affiche quand on arrive près d'une antenne.
+  // Son : volume du monde, volume d'Immigré FM, coupure.
   function buildSound() {
     const panel = $("#mondeSound");
     const open = $("#mondeSoundOpen");
@@ -825,7 +825,6 @@
         open.setAttribute("aria-expanded", "false");
       }
     });
-    Sound.onRadioTitle((title) => flash(`Immigré FM · ${title}`));
     render();
   }
 
