@@ -1,0 +1,136 @@
+/* Mode online : connexion aux salons temps réel (serveur sur un autre compte Cloudflare).
+   ImmigreOnline.join("nom", { onWelcome, onJoin, onLeave, onMessage, onStatus }) → salon.
+   Un ticket signé par /api/online-ticket ouvre la connexion ; reconnexion douce en cas de coupure. */
+(() => {
+  "use strict";
+
+  const SERVER = "wss://immigre-online.immigre-online.workers.dev";
+  const PING_MS = 45_000;       // le serveur coupe une connexion muette au bout d'environ 100 s
+  const HIDDEN_MS = 60_000;     // app en arrière-plan : on libère la place au bout d'une minute
+  const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
+  // Codes de fermeture du serveur après lesquels on ne revient pas tout seul.
+  const FINAL = { 4000: "Ouvert ailleurs.", 4008: "Trop de messages." };
+
+  async function ticket() {
+    const response = await fetch("/api/online-ticket", { method: "POST", credentials: "same-origin" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(data.error || "Mode online indisponible."), { status: response.status });
+    return data.ticket;
+  }
+
+  function join(name, handlers = {}) {
+    const call = (key, ...args) => { try { handlers[key]?.(...args); } catch (error) { console.error(error); } };
+    const people = new Map();
+    let socket = null;
+    let attempt = 0;
+    let retry = 0;
+    let ping = 0;
+    let hiddenTimer = 0;
+    let closed = false;
+    let me = null;
+
+    const status = (state, detail = "") => call("onStatus", state, detail);
+
+    async function connect() {
+      if (closed || socket) return;
+      status("connecting");
+      let pass;
+      try {
+        pass = await ticket();
+      } catch (error) {
+        // Pas connecté ou serveur coupé : inutile d'insister.
+        if (error.status === 401 || error.status === 503) { status("off", error.message); return; }
+        return later();
+      }
+      if (closed) return;
+      const current = new WebSocket(`${online.server}/room/${encodeURIComponent(name)}?ticket=${encodeURIComponent(pass)}`);
+      socket = current;
+      current.onopen = () => {
+        attempt = 0;
+        clearInterval(ping);
+        ping = setInterval(() => { if (current.readyState === WebSocket.OPEN) current.send("ping"); }, PING_MS);
+      };
+      current.onmessage = (event) => {
+        if (event.data === "pong") return;
+        let message;
+        try { message = JSON.parse(event.data); } catch { return; }
+        if (message.t === "welcome") {
+          me = message.me;
+          people.clear();
+          message.people.forEach((person) => people.set(person.id, person));
+          status("online");
+          call("onWelcome", message);
+        } else if (message.t === "join") {
+          people.set(message.player.id, message.player);
+          call("onJoin", message.player);
+        } else if (message.t === "leave") {
+          const person = people.get(message.id);
+          people.delete(message.id);
+          call("onLeave", person || { id: message.id });
+        } else {
+          call("onMessage", message);
+        }
+      };
+      current.onclose = (event) => {
+        if (socket !== current) return;
+        socket = null;
+        clearInterval(ping);
+        if (closed) return;
+        if (FINAL[event.code]) { closed = true; status("off", FINAL[event.code]); return; }
+        later();
+      };
+    }
+
+    function later() {
+      if (closed || document.hidden) return;
+      status("retry");
+      clearTimeout(retry);
+      retry = setTimeout(connect, RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]);
+      attempt += 1;
+    }
+
+    function drop() {
+      clearTimeout(retry);
+      clearInterval(ping);
+      const current = socket;
+      socket = null;
+      try { current?.close(1000, "Bye"); } catch {}
+    }
+
+    function visibility() {
+      clearTimeout(hiddenTimer);
+      if (document.hidden) {
+        hiddenTimer = setTimeout(() => { drop(); status("paused"); }, HIDDEN_MS);
+      } else if (!socket && !closed) {
+        attempt = 0;
+        connect();
+      }
+    }
+    document.addEventListener("visibilitychange", visibility);
+
+    const room = {
+      name,
+      get me() { return me; },
+      get people() { return [...people.values()]; },
+      get online() { return socket?.readyState === WebSocket.OPEN; },
+      send(message) {
+        if (socket?.readyState !== WebSocket.OPEN) return false;
+        socket.send(JSON.stringify(message));
+        return true;
+      },
+      react(emoji) { return room.send({ t: "react", e: emoji }); },
+      leave() {
+        closed = true;
+        clearTimeout(hiddenTimer);
+        document.removeEventListener("visibilitychange", visibility);
+        drop();
+        status("off");
+      },
+    };
+    connect();
+    return room;
+  }
+
+  const online = { server: SERVER, join };
+  window.ImmigreOnline = online;
+})();
