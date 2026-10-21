@@ -343,7 +343,11 @@
   function webAlMarj() {
     const menu = document.querySelector(".amt-menu");
     if (!menu || menu.classList.contains("is-web")) return;
-    if (params.get("lite") === "1" || (params.get("lite") !== "0" && softwareRendering())) document.body.classList.add("amt-lite");
+    // Firefox : mesuré à 16 images/s en partie avec le décor complet, même avec la carte graphique (son moteur
+    // recalcule le filtre de la carte et les calques animés au-dessus) ; fluide en mode allégé. Sa détection
+    // WebGL annonce la carte graphique même quand il dessine sans elle : on ne s'y fie pas.
+    const firefox = /firefox\//i.test(navigator.userAgent);
+    if (params.get("lite") === "1" || (params.get("lite") !== "0" && (firefox || softwareRendering()))) document.body.classList.add("amt-lite");
     else if (params.get("lite") !== "0") watchFrames();
     const right = new Set([".amt-legend", ".amt-tip", ".amt-tiers", ".amt-board"].map((selector) => menu.querySelector(selector)));
     const kids = [...menu.children];
