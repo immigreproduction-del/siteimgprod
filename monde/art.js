@@ -37,6 +37,10 @@
     { label: "Couronne", short: "♛" },
     { label: "Antenne de bobot", short: "📡" },
     { label: "Cornes", short: "😈" },
+    { label: "Nœud", short: "🎀" },
+    { label: "Fleur", short: "🌸" },
+    { label: "Auréole", short: "😇" },
+    { label: "Haut-de-forme", short: "🎩" },
   ];
   const EMOTES = [
     { label: "Sourire" },
@@ -306,6 +310,8 @@
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
+    // Cils au coin extérieur de l'œil (si l'apparence en a).
+    const eyeLashes = (x, how) => { if (look.l) lashes(ctx, x, eyeY, ex, ey, x < cx + look1 ? -1 : 1, how); };
     const lineEye = (x, curve) => {
       ctx.beginPath();
       ctx.moveTo(x - ex, eyeY + curve);
@@ -313,6 +319,7 @@
       ctx.lineWidth = 2.2;
       ctx.strokeStyle = INK;
       ctx.stroke();
+      eyeLashes(x, curve > 0 ? "up" : "down");
     };
     const roundEye = (x, pupilScale = 1, lid = 0) => {
       // Endormi : l'œil n'est plus qu'un trait arrondi.
@@ -349,6 +356,7 @@
         ctx.stroke();
       }
       ctx.restore();
+      eyeLashes(x, clamp(lid * 1.2 - 0.1, 0, 1));
     };
     const mouth = (kind) => {
       ctx.lineWidth = 2;
@@ -570,6 +578,33 @@
     }
   }
 
+  // Cils au coin extérieur d'un œil (d : -1 à gauche, 1 à droite). how : "up" (œil fermé ^), "down"
+  // (œil fermé ∪) ou la paupière (0 à 1) d'un œil ouvert.
+  function lashes(ctx, x, y, rx, ry, d, how, color = "#1a0f18") {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(0.55, rx * 0.24);
+    const len = Math.max(1.4, rx * 0.72);
+    const line = (px, py, a, l) => { ctx.moveTo(px, py); ctx.lineTo(px + d * Math.cos(a) * l, py - Math.sin(a) * l); };
+    ctx.beginPath();
+    if (how === "up") { line(x + d * rx, y + ry * 0.35, 0.3, len); line(x + d * rx * 0.62, y - ry * 0.12, 0.95, len * 0.85); }
+    else if (how === "down") { line(x + d * rx * 0.95, y + ry * 0.05, -0.55, len * 0.9); line(x + d * rx * 0.55, y + ry * 0.33, -1.0, len * 0.75); }
+    else if (how > 0.15) {
+      const yy = y - ry + ry * 2 * how;
+      const hw = rx * Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2));
+      line(x + d * hw, yy, 0.4, len);
+      line(x + d * hw * 0.55, yy, 0.95, len * 0.8);
+    } else {
+      for (let k = 0; k < 3; k += 1) {
+        const a = 0.18 + k * 0.42;
+        line(x + d * rx * Math.cos(a), y - ry * Math.sin(a), a + 0.5 - k * 0.1, len * (1 - k * 0.18));
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // ---------- Chapeaux ----------
 
   function drawHat(ctx, hat, cx, top, w, color, turn, time, back = false) {
@@ -739,6 +774,84 @@
         }
         break;
       }
+      case 8: { // Nœud sur le côté de la tête
+        ctx.save();
+        ctx.translate(cx + w * 0.24 + lean, top + w * 0.1);
+        ctx.rotate(0.3);
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(side * w * 0.1, -w * 0.2, side * w * 0.3, -w * 0.17, side * w * 0.28, 0);
+          ctx.bezierCurveTo(side * w * 0.3, w * 0.17, side * w * 0.1, w * 0.2, 0, 0);
+          ctx.closePath();
+          ctx.fillStyle = "#ff5c8a";
+          ctx.fill();
+          ctx.stroke();
+        }
+        roundRect(ctx, -w * 0.07, -w * 0.09, w * 0.14, w * 0.18, 3);
+        ctx.fillStyle = "#e23d70";
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
+      case 9: { // Fleur piquée sur le côté
+        ctx.save();
+        ctx.translate(cx + w * 0.26 + lean, top + w * 0.12);
+        ctx.rotate(Math.sin(time * 1.5) * 0.08);
+        ctx.lineWidth = 1.8;
+        for (let k = 0; k < 5; k += 1) {
+          const a = (k * Math.PI * 2) / 5 - Math.PI / 2;
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(a) * w * 0.11, Math.sin(a) * w * 0.11, w * 0.1, w * 0.075, a, 0, Math.PI * 2);
+          ctx.fillStyle = k % 2 ? "#ffc2da" : "#ffd6e6";
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, w * 0.075, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffd32e";
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
+      case 10: { // Auréole qui flotte au-dessus
+        ctx.beginPath();
+        ctx.ellipse(cx + lean, top - w * 0.2 + Math.sin(time * 2.2) * 1.4, w * 0.36, w * 0.1, 0, 0, Math.PI * 2);
+        ctx.lineWidth = 5.6;
+        ctx.strokeStyle = "#a8720e";
+        ctx.stroke();
+        ctx.shadowColor = "rgba(255, 214, 74, .95)";
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 3.4;
+        ctx.strokeStyle = "#ffd84a";
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        break;
+      }
+      case 11: { // Haut-de-forme, ruban orange
+        const y = top + w * 0.1;
+        ctx.beginPath();
+        ctx.ellipse(cx, y, w * 0.5, w * 0.1, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#23262f";
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - w * 0.3, y);
+        ctx.lineTo(cx - w * 0.32 + lean, y - w * 0.58);
+        ctx.quadraticCurveTo(cx + lean, y - w * 0.63, cx + w * 0.32 + lean, y - w * 0.58);
+        ctx.lineTo(cx + w * 0.3, y);
+        ctx.closePath();
+        ctx.fillStyle = "#2b2f3a";
+        ctx.fill();
+        ctx.stroke();
+        roundRect(ctx, cx - w * 0.305 + lean * 0.2, y - w * 0.17, w * 0.61, w * 0.12, 2);
+        ctx.fillStyle = "#ff6a3d";
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
     }
   }
 
@@ -886,7 +999,7 @@
     const shake = emote === 6 ? Math.sin(time * 50) * 0.8 : 0;
     const { drink, sip, cheer, mug } = drinking(person, now, pose);
 
-    // Perso dessiné (planche de pièces) à la place de l'œuf : persos.js le dessine, on garde les effets.
+    // Perso dessiné à la place de l'œuf : persos.js le dessine, on garde les effets.
     if (window.WorldPersos?.draw(ctx, person, x, y, now, { pose, grounded, speed, turn, phase, beat, appear, emote, shake, laugh: laughBounce * SCALE, stretch, squashX, drink, sip, cheer, mug })) {
       const top = window.WorldPersos.height(person) * stretch;
       if (pose === "dance") danceNotes(ctx, x, y - top - 4, time, person.id);
@@ -1035,7 +1148,7 @@
     if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + hatHeight(look?.h || 0)) * SCALE, BODY_W * SCALE, time, emoteAge);
   }
 
-  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10][hat] || 0;
+  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23][hat] || 0;
 
   // Un verre en main (pas en grimpant, en nageant ni sur un toboggan). Une gorgée toutes les 9 s (le
   // verre se penche vers la bouche), bras levé quand on trinque.

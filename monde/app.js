@@ -1210,7 +1210,7 @@
     });
   }
 
-  // Apparence : couleur, yeux, chapeau. Gardée sur cet appareil.
+  // Apparence : perso, couleur, yeux, cils, chapeau. Gardée sur cet appareil.
   function buildLook() {
     const panel = $("#mondeLook");
     const preview = $("#mondeLookPreview");
@@ -1252,11 +1252,13 @@
       });
       panel.querySelector(".monde-look-options").append(box);
     };
+    // Le perso d'abord (l'œuf ou un des persos dessinés), puis ce qu'il porte : tous prennent la
+    // couleur, les yeux, les cils et le chapeau choisis.
+    if (window.WorldPersos) group("p", window.WorldPersos.LIST, "PERSO");
     group("c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR");
     group("e", Art.EYES, "YEUX");
+    group("l", [{ label: "Sans cils", short: "Sans" }, { label: "Avec cils", short: "Avec" }], "CILS");
     group("h", Art.HATS, "CHAPEAU");
-    // Les persos dessinés (l'œuf garde la couleur, les yeux et le chapeau choisis au-dessus).
-    if (window.WorldPersos) group("p", window.WorldPersos.LIST, "PERSO");
     $("#mondeLookOpen").addEventListener("click", () => { panel.hidden = !panel.hidden; if (!panel.hidden) render(); });
     $("#mondeLookClose").addEventListener("click", () => { panel.hidden = true; });
     setInterval(() => { if (!panel.hidden) render(); }, 1000 / 30);
