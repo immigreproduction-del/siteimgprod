@@ -818,8 +818,8 @@
 
   function onShape(node, event) {
     const box = node.getBoundingClientRect();
-    const x = (event.clientX - (box.left + box.width / 2)) / (box.width * .47);
-    const y = (event.clientY - (box.top + box.height / 2)) / (box.height * .49);
+    const x = (event.clientX - (box.left + box.width / 2)) / (box.width * .52);
+    const y = (event.clientY - (box.top + box.height / 2)) / (box.height * .53);
     return x * x + y * y <= 1;
   }
 

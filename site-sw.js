@@ -1,4 +1,4 @@
-const SITE_CACHE = "immigre-site-v86";
+const SITE_CACHE = "immigre-site-v87";
 const IMAGE_CACHE = "immigre-site-images-v5";
 const CACHE_PREFIXES = ["immigre-site-", "immigre-images-"];
 const MAX_IMAGE_ENTRIES = 160;

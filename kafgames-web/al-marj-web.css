@@ -85,9 +85,14 @@
   .amt-clock b { font-size: 26px; }
   .amt-combo { bottom: 28px; padding: 12px 20px; grid-template-columns: auto 180px; }
   .amt-combo b { font-size: 28px; }
-  .amt-target { width: clamp(70px, 13.5vh, 136px); }
-  .amt-target.is-dunk { width: clamp(68px, 13vh, 128px); }
-  .amt-target.is-sniper { width: clamp(80px, 15.5vh, 156px); }
+  /* À la souris, viser est plus dur qu'au doigt sur un petit écran : têtes plus grosses, et un terrain resserré
+     au centre (les cibles tombent sur 72 % de sa largeur), donc moins de chemin entre deux têtes. */
+  .amt .amt-field { left: 50%; right: auto; width: min(100%, 122vh); transform: translateX(-50%); }
+  .amt[data-screen="down"] .amt-field { transform: translateX(-50%) scale(1.06); }
+  .amt-target { width: clamp(84px, 17vh, 172px); }
+  .amt-target.is-dunk { width: clamp(80px, 16vh, 160px); }
+  .amt-target.is-sniper { width: clamp(94px, 19vh, 192px); }
+  .amt-target.is-heart { width: clamp(70px, 13vh, 132px); }
   .amt-target.is-barrel { width: clamp(58px, 11vh, 110px); }
   .amt-life { bottom: -14px; height: 6px; }
 
@@ -116,12 +121,32 @@
 .amt.is-intro-out .amt-world { animation: none !important; }
 
 /* Changement de monde : la même plongée, sans flou plein écran. */
-.amt.is-warping .amt-world { animation-name: amt-warp-in-web !important; }
-.amt.is-warp-reveal .amt-world { animation-name: amt-warp-out-web !important; }
-@keyframes amt-warp-in-web { to { transform: scale(1.7) rotate(-2deg); opacity: .25; } }
-@keyframes amt-warp-out-web { from { transform: scale(1.4); opacity: .3; } }
 .amt.is-warp-cover .amt-warp-card { animation-name: amt-card-web !important; }
-@keyframes amt-card-web { from { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+@keyframes amt-card-web { from { transform: translate(-50%, -50%) scale(1.25); opacity: 0; } to { transform: translate(-50%, -50%); opacity: 1; } }
+/* Les rayons tournants (dégradé conique sous masque) faisaient tomber Firefox à 5-10 images par seconde, et animer
+   le décor (sa carte porte un filtre de couleur) le forçait à recalculer ce filtre à chaque image.
+   Le décor reste donc immobile : un voile uni s'assombrit par-dessus, puis les deux rideaux tombent et se lèvent. */
+.amt.is-warping .amt-world, .amt.is-warp-reveal .amt-world, body .amt.is-warping .amt-world, body .amt.is-warp-reveal .amt-world { animation: none !important; }
+.amt .amt-warp-lines { inset: 0; background: #0d0b0a; -webkit-mask: none; mask: none; opacity: 0; will-change: opacity; }
+.amt.is-warping .amt-warp-lines, body .amt.is-warping .amt-warp-lines { animation: amt-veil-web .9s ease-in forwards !important; }
+.amt.is-warp-cover .amt-warp-lines { opacity: 1; }
+.amt.is-warp-reveal .amt-warp-lines { animation: amt-veil-out-web .8s ease-out forwards !important; }
+@keyframes amt-veil-web { to { opacity: .85; } }
+@keyframes amt-veil-out-web { from { opacity: 1; } to { opacity: 0; } }
+.amt:is(.is-warping, .is-warp-cover, .is-warp-reveal) .amt-warp::before,
+.amt:is(.is-warping, .is-warp-cover, .is-warp-reveal) .amt-warp::after { will-change: transform; }
+.amt .amt-warp-card strong { text-shadow: 0 5px 0 rgba(0, 0, 0, .5); }
+/* Ordre : voile, puis rideaux, puis la carte du monde. */
+.amt .amt-warp::before, .amt .amt-warp::after { z-index: 1; }
+.amt .amt-warp-card { z-index: 2; }
+
+/* Effets de tir : à plusieurs cibles touchées à la suite, chacun comptait.
+   Textes de points sans halo flou, marqueur d'impact sans masque, halos des cibles fixes. */
+.amt .amt-float { text-shadow: 0 3px 0 rgba(0, 0, 0, .55) !important; }
+.amt .amt-hitmarker { -webkit-mask: none; mask: none; filter: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cg stroke-linecap='round'%3E%3Cpath d='M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7' stroke='%23000' stroke-opacity='.6' stroke-width='6'/%3E%3Cpath d='M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7' stroke='%23fff' stroke-width='3'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.amt .amt-target::before { animation: none !important; }
+.amt .amt-spark { animation-name: amt-spark-web; }
+@keyframes amt-spark-web { to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.3); opacity: 0; } }
 
 /* Têtes : une ombre au sol fixe plutôt qu'un drop-shadow recalculé pendant qu'elles bougent. */
 .amt .amt-target-body { filter: none !important; }
@@ -146,7 +171,7 @@
 
 /* ---------- Mode allégé : sans accélération graphique ----------
    Le décor garde sa carte et ses couleurs, mais plus aucun calque plein écran animé par-dessus. */
-body.amt-lite .amt :is(.amt-sun, .amt-dust, .amt-weather) { display: none !important; }
+body.amt-lite .amt :is(.amt-dust, .amt-weather) { display: none !important; }
 body.amt-lite .amt .amt-map { animation: none !important; transform: none !important; }
 body.amt-lite .amt .amt-world { transition: none !important; transform: none !important; }
 body.amt-lite .amt .amt-world::after,
@@ -163,3 +188,14 @@ body.amt-lite .amt-menu.is-web .amt-col-right { animation: none !important; }
 body.amt-lite .amt[data-screen="menu"] .amt-menu, body.amt-lite .amt[data-screen="end"] .amt-end { animation: amt-lite-in .3s ease-out both !important; }
 @keyframes amt-lite-in { from { opacity: 0; } }
 body.amt-lite .amt.is-fever::after, body.amt-lite .amt.is-critical::before { animation: none !important; opacity: .85; }
+/* La carte ne porte plus de filtre : Firefox le recalculait sous chaque cible qui bouge (une image sur deux ratée).
+   La teinte de chaque monde passe par un voile de couleur fixe (l'élément du soleil, masqué en mode allégé). */
+body.amt-lite .amt .amt-map { filter: none !important; }
+body.amt-lite .amt .amt-sun { display: block !important; top: 0; left: 0; width: 100%; height: 100%; border-radius: 0; transform: none; animation: none !important; opacity: 1 !important; background: none; }
+body.amt-lite .amt[data-theme="dusk"] .amt-sun { background: rgba(130, 60, 18, .2); }
+body.amt-lite .amt[data-theme="rain"] .amt-sun { background: rgba(8, 16, 26, .48); }
+body.amt-lite .amt[data-theme="ash"] .amt-sun { background: rgba(22, 16, 12, .25); }
+body.amt-lite .amt[data-theme="night"] .amt-sun { background: rgba(6, 14, 40, .64); }
+/* Tirs : pas d'étincelles ni de halo sous les têtes. */
+body.amt-lite .amt .amt-spark { display: none !important; }
+body.amt-lite .amt .amt-target:is(.is-face, .is-moving, .is-barrel)::before { display: none; }
