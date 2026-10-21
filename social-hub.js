@@ -1312,6 +1312,7 @@
     });
     window.Capacitor?.Plugins?.App?.addListener?.("backButton", () => {
       if (!$("#hubNativeUpdate")?.hidden) return;
+      if (window.ImmigreKapsules?.close?.()) return;
       if (!$("#hubPlayerScreen").hidden) return closePlayer();
       if (!$("#hubMoreSheet").hidden) return closeMore();
       // Same logic as the swipe: back out of menus, then to the home tab, then leave the app.

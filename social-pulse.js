@@ -169,6 +169,7 @@
   let composer = null;
   function closeComposer() {
     composer?.recording?.cancel?.();
+    composer?.stream?.getTracks().forEach((track) => track.stop());
     if (composer?.previewUrl) URL.revokeObjectURL(composer.previewUrl);
     composer?.node.remove();
     composer = null;
@@ -183,6 +184,9 @@
     // L'app Android ouvre la caméra en mode vidéo dès qu'on accepte photo ET vidéo : la photo et la vidéo
     // ont donc chacune leur bouton là-bas.
     const isAndroidNative = window.Capacitor?.getPlatform?.() === "android";
+    // Viseur intégré comme Instagram : le flux de la caméra en plein écran dans le studio. Pas dans l'app iOS,
+    // qui ne déclare pas encore l'usage de la caméra (l'accès la ferait planter).
+    const canLive = !isIosNative && window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia);
     const node = document.createElement("div");
     node.className = "kapsule-studio";
     node.setAttribute("role", "dialog");
@@ -190,15 +194,16 @@
     node.setAttribute("aria-label", "Nouvelle Kapsule");
     node.innerHTML = `
       <input type="file" accept="${isAndroidNative ? "image/*" : "image/*,video/*"}" ${isIosNative ? "" : 'capture="environment"'} data-kapsule-camera hidden />
-      ${isAndroidNative ? '<input type="file" accept="video/*" capture="environment" data-kapsule-video hidden />' : ""}
+      <input type="file" accept="video/*" ${isIosNative ? "" : 'capture="environment"'} data-kapsule-video hidden />
       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" data-kapsule-file hidden />
       <div class="kapsule-studio-stage" data-kapsule-stage>
-        <div class="kapsule-studio-empty" data-kapsule-empty>
+        <video class="kapsule-studio-live" data-kapsule-live playsinline webkit-playsinline muted autoplay hidden></video>
+        <div class="kapsule-studio-empty" data-kapsule-empty${camera && canLive ? " hidden" : ""}>
           <strong>Ta Kapsule</strong>
           <small>Visible 24 h en haut de « Pour toi »</small>
           <div class="kapsule-studio-sources">
-            <button type="button" data-kapsule-shoot><i aria-hidden="true">📷</i><b>${isAndroidNative ? "Photo" : "Appareil photo"}</b></button>
-            ${isAndroidNative ? '<button type="button" data-kapsule-film><i aria-hidden="true">🎥</i><b>Vidéo</b></button>' : ""}
+            <button type="button" data-kapsule-shoot><i aria-hidden="true">📷</i><b>Photo</b></button>
+            <button type="button" data-kapsule-film><i aria-hidden="true">🎥</i><b>Vidéo</b></button>
             <button type="button" data-kapsule-gallery><i aria-hidden="true">🖼</i><b>Galerie</b></button>
             <button type="button" data-kapsule-record><i aria-hidden="true">🎙</i><b>Vocal</b></button>
           </div>
@@ -228,6 +233,18 @@
           <button type="button" class="kapsule-studio-done" data-kapsule-draw-done>OK</button>
         </div>
       </div>
+      <footer class="kapsule-studio-cam" data-kapsule-cambar hidden>
+        <div class="kapsule-studio-modes">
+          <button type="button" data-kapsule-film><b>Vidéo</b></button>
+          <button type="button" class="is-active" disabled><b>Photo</b></button>
+          <button type="button" data-kapsule-record><b>Vocal</b></button>
+        </div>
+        <div class="kapsule-studio-shots">
+          <button type="button" class="kapsule-studio-round" data-kapsule-gallery aria-label="Galerie">🖼</button>
+          <button type="button" class="kapsule-studio-shutter" data-kapsule-snap aria-label="Prendre la photo"><i></i></button>
+          <button type="button" class="kapsule-studio-round" data-kapsule-flip aria-label="Changer de caméra">⟲</button>
+        </div>
+      </footer>
       <footer class="kapsule-studio-bottom" data-kapsule-bottom hidden>
         <button type="button" class="kapsule-studio-retake" data-kapsule-retake>Reprendre</button>
         <button type="button" class="kapsule-studio-publish" data-kapsule-publish><img src="${escape(avatarSrc(user.avatarUrl))}" alt="" /><span>Ta Kapsule</span><b>›</b></button>
@@ -235,7 +252,7 @@
       <p class="kapsule-status" data-kapsule-status role="status"></p>`;
     document.body.append(node);
     document.body.classList.add("kapsule-studio-open");
-    composer = { node, file: null, kind: "", recording: null, previewUrl: "", text: { x: .5, y: .42, color: TEXT_COLORS[0], pill: true }, strokes: [], ink: { color: TEXT_COLORS[0], size: BRUSH_SIZES[1] }, frame: null, moved: false };
+    composer = { node, file: null, kind: "", recording: null, previewUrl: "", text: { x: .5, y: .42, color: TEXT_COLORS[0], pill: true }, strokes: [], ink: { color: TEXT_COLORS[0], size: BRUSH_SIZES[1] }, frame: null, moved: false, stream: null, facing: "environment", liveFailed: false };
     const $in = (selector) => node.querySelector(selector);
     const preview = $in("[data-kapsule-preview]");
     const status = $in("[data-kapsule-status]");
@@ -258,7 +275,84 @@
       textBox.classList.toggle("has-pill", composer.text.pill);
       textBox.classList.toggle("is-dark", composer.text.color === "#111111");
     };
+    const live = $in("[data-kapsule-live]");
+    const cambar = $in("[data-kapsule-cambar]");
+    const stopLive = () => {
+      composer.liveToken = (composer.liveToken || 0) + 1;
+      composer.stream?.getTracks().forEach((track) => track.stop());
+      composer.stream = null;
+      live.srcObject = null;
+      live.hidden = true;
+      cambar.hidden = true;
+      node.classList.remove("is-live");
+    };
+    const showSources = (message = "") => {
+      $in("[data-kapsule-empty]").hidden = false;
+      status.textContent = message;
+    };
+    const startLive = async () => {
+      stopLive();
+      const token = composer.liveToken;
+      $in("[data-kapsule-empty]").hidden = true;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: composer.facing, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        if (composer?.node !== node || composer.liveToken !== token || composer.file) { stream.getTracks().forEach((track) => track.stop()); return; }
+        composer.stream = stream;
+        live.srcObject = stream;
+        live.classList.toggle("is-mirrored", composer.facing === "user");
+        live.hidden = false;
+        cambar.hidden = false;
+        node.classList.add("is-live");
+        status.textContent = "";
+        await live.play().catch(() => {});
+        // Android peut couper la caméra pendant qu'on est dans la galerie : elle revient toute seule au retour.
+        stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+          if (composer?.stream === stream && !composer.file) setTimeout(() => { if (composer?.stream === stream && !composer.file) void startLive(); }, 400);
+        });
+      } catch (error) {
+        if (composer?.node !== node || composer.liveToken !== token) return;
+        composer.liveFailed = true;
+        showSources(error?.name === "NotAllowedError" ? "Autorise l'appareil photo pour prendre ta Kapsule ici." : "");
+      }
+    };
+    // Ce que montre le viseur, à l'identique : le cadre plein écran, en miroir pour la caméra selfie.
+    const snap = async () => {
+      const width = live.videoWidth;
+      const height = live.videoHeight;
+      if (!width || !height) return;
+      const box = live.getBoundingClientRect();
+      const scale = Math.max(box.width / width, box.height / height);
+      const cropWidth = Math.round(Math.min(width, box.width / scale));
+      const cropHeight = Math.round(Math.min(height, box.height / scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = cropWidth;
+      canvas.height = cropHeight;
+      const context = canvas.getContext("2d");
+      if (composer.facing === "user") { context.translate(cropWidth, 0); context.scale(-1, 1); }
+      context.drawImage(live, (width - cropWidth) / 2, (height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+      node.classList.add("is-flash");
+      setTimeout(() => node.classList.remove("is-flash"), 200);
+      fx()?.haptic?.("light");
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", .92));
+      if (!blob || !composer || composer.node !== node) return;
+      setFile(new File([blob], "kapsule.jpg", { type: "image/jpeg" }), "image");
+    };
+    // « Reprendre » : retour au viseur, la photo et ce qu'on avait écrit dessus sont oubliés.
+    const resetMedia = () => {
+      if (composer.previewUrl) URL.revokeObjectURL(composer.previewUrl);
+      Object.assign(composer, { file: null, kind: "", previewUrl: "", strokes: [], frame: null });
+      preview.innerHTML = "";
+      preview.style.background = "";
+      caption.value = "";
+      node.classList.remove("has-media");
+      $in("[data-kapsule-tools]").hidden = true;
+      $in("[data-kapsule-bottom]").hidden = true;
+      closeEditor();
+      closeDrawing();
+      pad.redraw();
+    };
     const setFile = (file, kind) => {
+      stopLive();
       if (composer.previewUrl) URL.revokeObjectURL(composer.previewUrl);
       composer.file = file;
       composer.kind = kind;
@@ -375,17 +469,25 @@
     }
     const pickFrom = (selector) => { const input = $in(selector); input.value = ""; input.click(); };
 
-    // Le texte se déplace au doigt sur la photo.
+    // Le texte se déplace au doigt sur la photo ; un simple appui le rouvre pour le modifier.
     textBox.addEventListener("pointerdown", (event) => {
       if (node.classList.contains("is-writing") || node.classList.contains("is-drawing")) return;
       event.preventDefault();
       const stage = $in("[data-kapsule-stage]").getBoundingClientRect();
+      const start = [event.clientX, event.clientY];
+      let dragged = false;
       const move = (moveEvent) => {
+        if (!dragged && Math.hypot(moveEvent.clientX - start[0], moveEvent.clientY - start[1]) < 6) return;
+        dragged = true;
         composer.text.x = Math.min(.92, Math.max(.08, (moveEvent.clientX - stage.left) / stage.width));
         composer.text.y = Math.min(.92, Math.max(.08, (moveEvent.clientY - stage.top) / stage.height));
         paintText();
       };
-      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        if (!dragged && composer) openEditor();
+      };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
     });
@@ -395,10 +497,18 @@
     node.addEventListener("click", async (event) => {
       const target = event.target;
       if (target.closest("[data-kapsule-composer-close]")) return closeComposer();
-      if (target.closest("[data-kapsule-shoot]")) return pickFrom("[data-kapsule-camera]");
+      if (target.closest("[data-kapsule-shoot]")) return canLive && !composer.liveFailed ? void startLive() : pickFrom("[data-kapsule-camera]");
+      if (target.closest("[data-kapsule-snap]")) return void snap();
+      if (target.closest("[data-kapsule-flip]")) {
+        composer.facing = composer.facing === "user" ? "environment" : "user";
+        return void startLive();
+      }
       if (target.closest("[data-kapsule-gallery]")) return pickFrom("[data-kapsule-file]");
       if (target.closest("[data-kapsule-film]")) return pickFrom("[data-kapsule-video]");
-      if (target.closest("[data-kapsule-retake]")) return pickFrom(composer.kind === "voice" ? "[data-kapsule-file]" : composer.kind === "video" && isAndroidNative ? "[data-kapsule-video]" : "[data-kapsule-camera]");
+      if (target.closest("[data-kapsule-retake]")) {
+        if (canLive && !composer.liveFailed) { resetMedia(); return void startLive(); }
+        return pickFrom(composer.kind === "voice" ? "[data-kapsule-file]" : composer.kind === "video" ? "[data-kapsule-video]" : "[data-kapsule-camera]");
+      }
       if (target.closest("[data-kapsule-write]")) { closeDrawing(); return openEditor(); }
       if (target.closest("[data-kapsule-pen]")) return node.classList.contains("is-drawing") ? closeDrawing() : openDrawing();
       if (target.closest("[data-kapsule-draw-done]")) return closeDrawing();
@@ -491,8 +601,9 @@
     $in("[data-kapsule-camera]").addEventListener("change", onPicked);
     $in("[data-kapsule-file]").addEventListener("change", onPicked);
     $in("[data-kapsule-video]")?.addEventListener("change", onPicked);
-    // Un appui sur « + » lance directement l'appareil photo (encore dans le geste de l'utilisateur).
-    if (camera) pickFrom("[data-kapsule-camera]");
+    // Un appui sur « + » ouvre directement le viseur ; sans lui, l'appareil photo du téléphone
+    // (encore dans le geste de l'utilisateur).
+    if (camera) canLive ? void startLive() : pickFrom("[data-kapsule-camera]");
   }
 
   // Un trait lissé : courbes entre les milieux des points, pour un rendu net même avec peu de points.
@@ -883,7 +994,14 @@
     preloadAhead();
     if (node && node.tagName !== "IMG") {
       node.addEventListener("ended", () => next());
-      node.play?.().catch(() => {});
+      // Un média illisible ne bloque pas la suite.
+      node.addEventListener("error", () => setTimeout(() => { if (viewer?.media === node) next(); }, 800));
+      // Lecture avec le son refusée (vidéo) : elle repart sans le son plutôt que de rester figée.
+      node.play?.().catch(() => {
+        if (node.tagName !== "VIDEO" || viewer?.media !== node) return;
+        node.muted = true;
+        node.play().catch(() => {});
+      });
     }
     cancelAnimationFrame(viewer.frame);
     tick();
@@ -997,6 +1115,15 @@
       else if (event.key === "ArrowLeft") previous();
     } else if (composer && event.key === "Escape") closeComposer();
   });
+
+  // Bouton retour d'Android (social-hub.js) : il ferme d'abord le studio ou le visionneur.
+  window.ImmigreKapsules = {
+    close() {
+      if (viewer) { closeViewer(); return true; }
+      if (composer) { closeComposer(); return true; }
+      return false;
+    },
+  };
 
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-kapsule-create]")) { if (kit()?.canCreateKapsule !== false) openComposer(); return; }
