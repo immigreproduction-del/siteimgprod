@@ -8,6 +8,7 @@
   const Maps = window.WorldMaps;
   const Sound = window.WorldSound;
   const Sky = window.WorldSky;
+  const Board = window.WorldBoard;
   const W = 1280;
   const H = 720;
   const LOOK_KEY = "monde-look";
@@ -17,6 +18,7 @@
   const RESYNC_MS = 1500;           // en mouvement, un rappel de position de temps en temps
   const BUBBLE_MS = 6500;
   const EMOTE_MS = 3200;
+  const SOUND_MS = 1500;            // le nom d'un son de la soundboard au-dessus de la tête
   const ASLEEP_AFTER = 30;          // secondes sans bouger ni parler avant de piquer du nez
   const HEAR = 760;                 // au-delà, on n'entend plus les autres
 
@@ -26,6 +28,8 @@
   // Avec transparence : le ciel est peint par-dessous le décor (destination-over), voir draw().
   const ctx = canvas.getContext("2d");
   const stage = $("#mondeStage");
+  const root = $("#monde");
+  const narrow = matchMedia("(max-width: 700px)");
 
   const world = {
     map: null,
@@ -149,6 +153,9 @@
     $("#mondeMapName").textContent = world.map.name;
     document.title = `${world.map.name} — Monde`;
     Sound?.setAmbience(mapId);
+    // Écran géant (la Kafboîte) : la vidéo passe sous la toile, par le trou du mur.
+    if (world.map.screen) window.WorldScreen?.enter({ stage: $("#mondeStage"), canvas, rect: world.map.screen, clock });
+    else window.WorldScreen?.leave();
 
     const connection = window.ImmigreOnline.open(`/world/${mapId}`, {
       query: `tab=${TAB}`,
@@ -236,8 +243,13 @@
         if (person) addBubble(person, message.text);
         break;
       }
+      case "snd": {
+        const person = world.people.get(message.id);
+        if (person && !world.muted.has(person.id) && Board?.SOUNDS[message.s]) soundFx(person, message.s);
+        break;
+      }
       case "slow":
-        flash("Doucement, une bulle à la fois.");
+        flash(message.what === "snd" ? "Doucement avec la soundboard." : "Doucement, une bulle à la fois.");
         break;
     }
   }
@@ -364,6 +376,7 @@
       gaze(person, dt, now);
       listen(person);
       if (person.emote && now > person.emote.until) person.emote = null;
+      if (person.sound && now > person.sound.until) person.sound = null;
       if (person.bubbles.length) person.bubbles = person.bubbles.filter((bubble) => bubble.until > now);
     }
     world.fade = world.leaving ? Math.max(0, world.fade - dt * 3.2) : Math.min(1, world.fade + dt * 2.6);
@@ -402,6 +415,8 @@
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
   // Une antenne peut être un mât (y → y2) : on mesure la distance au mât entier. Plein volume à
   // `full` px, plus rien à `range`. Collé au mât, les bruits autour s'effacent.
+  // Avec une `zone` (rectangle d'écoute) : `zone.level` partout dedans, plein volume en approchant
+  // du mât (à `peak` px), et hors de la zone ça tombe vite (plus rien à `range` px du bord).
   function ears() {
     if (!Sound) return;
     const body = world.me.body;
@@ -415,7 +430,13 @@
       const y = Math.max(antenna.y, Math.min(antenna.y2 ?? antenna.y, ear));
       const d = Math.hypot(body.x - antenna.x, ear - y);
       const full = antenna.full ?? 0;
-      level = Math.max(level, clamp(1 - (d - full) / (antenna.range - full), 0, 1));
+      const { zone } = antenna;
+      if (zone) {
+        const out = Math.hypot(Math.max(zone.x1 - body.x, 0, body.x - zone.x2), Math.max(zone.y1 - ear, 0, ear - zone.y2));
+        const base = zone.level * clamp(1 - out / antenna.range, 0, 1) ** 2;
+        const mast = clamp(1 - (d - full) / (antenna.peak - full), 0, 1);
+        level = Math.max(level, base + (1 - base) * mast);
+      } else level = Math.max(level, clamp(1 - (d - full) / (antenna.range - full), 0, 1));
       focus = Math.max(focus, clamp(1 - (d - full) / 70, 0, 1));
     }
     Sound.setRadio(world.leaving ? 0 : level);
@@ -515,13 +536,32 @@
 
   // ---------- Affichage ----------
 
+  // La toile garde son 16:9. Sur ordi, la page se cale sur elle : en-tête au-dessus, colonne des
+  // smileys et des sons à gauche, tchat dessous, le tout centré (--cw / --ch dans monde.css).
+  // Sur téléphone, elle prend la largeur de la scène.
   function resize() {
-    const rect = stage.getBoundingClientRect();
-    const scale = Math.min((rect.width - 32) / W, (rect.height - 4) / H);
+    let width;
+    let height;
+    if (narrow.matches) {
+      const rect = stage.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+    } else {
+      const style = getComputedStyle(root);
+      const px = (name) => parseFloat(style[name]) || 0;
+      width = root.clientWidth - px("paddingLeft") - px("paddingRight") - $("#mondeSide").offsetWidth - px("columnGap");
+      height = root.clientHeight - px("paddingTop") - px("paddingBottom") - $(".monde-top").offsetHeight - $(".monde-bottom").offsetHeight - 2 * px("rowGap");
+    }
+    const scale = Math.min(width / W, height / H);
     if (!(scale > 0)) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cssW = Math.round(W * scale);
-    const cssH = Math.round(H * scale);
+    const cssW = Math.floor(W * scale);
+    const cssH = Math.floor(H * scale);
+    if (cssW === world.cssW && cssH === world.cssH && dpr === world.dpr) return;
+    world.cssW = cssW;
+    world.cssH = cssH;
+    root.style.setProperty("--cw", `${cssW}px`);
+    root.style.setProperty("--ch", `${cssH}px`);
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
     canvas.width = Math.round(cssW * dpr);
@@ -581,6 +621,8 @@
     // Heure réelle : voile du soir et de la nuit sur le décor, puis le ciel derrière tout (pas en intérieur).
     if (Sky && !world.map.indoor) {
       Sky.veil(ctx);
+      // Lumières de la carte (lampadaires…), peintes après le voile pour briller dans la nuit.
+      world.map.animateLight?.(ctx, clock(), Sky.state());
       Sky.backdrop(ctx, clock(), world.map.sky);
     }
     doorHint(now);
@@ -606,7 +648,7 @@
     const door = (world.map.exits || []).find((exit) => exit.door && Maps[exit.to] && atDoor(me.body, exit.door))?.door;
     if (!door) return;
     const x = door.x;
-    const y = me.body.y - 112 + Math.sin(now / 160) * 4;
+    const y = me.body.y - 92 + Math.sin(now / 160) * 4;
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, 13, 0, Math.PI * 2);
@@ -716,6 +758,20 @@
     Sound?.play("pop", { x: me.body.x });
     send({ t: "emo", e: index });
   }
+  // Soundboard : toute la carte entend le son (5 au plus par tranche de 20 s, vérifié aussi par le serveur).
+  function soundboard(index) {
+    const me = world.me;
+    if (!me || !world.online || !Board) return;
+    if (!Board.take()) return flash(`Doucement : prochain son dans ${Board.wait()} s.`);
+    soundFx(me, index);
+    send({ t: "snd", s: index });
+  }
+  function soundFx(person, index) {
+    const now = performance.now();
+    const sound = Board.SOUNDS[index];
+    person.sound = { label: sound.label, at: now, until: now + SOUND_MS };
+    Sound?.sample?.(sound.files, { x: person.body.x });
+  }
   // Danse : on danse jusqu'à ce qu'on bouge. Les autres le voient (et ceux qui arrivent aussi).
   function dance() {
     const body = world.me?.body;
@@ -724,24 +780,28 @@
     world.sentKeys = -1;
     if (body.dance) Sound?.play("pop", { x: body.x });
   }
+  // Colonne de gauche : danse, smileys (touches 0 à 9), puis la soundboard.
   function buildEmotes() {
     const bar = $("#mondeEmotes");
     const danceButton = document.createElement("button");
     danceButton.type = "button";
     danceButton.className = "monde-dance";
     danceButton.title = "Danser (0)";
-    danceButton.setAttribute("aria-label", "Danser");
+    danceButton.dataset.key = "0";
     const danceIcon = document.createElement("canvas");
     danceIcon.width = 64;
     danceIcon.height = 64;
     Art.drawDanceIcon(danceIcon.getContext("2d"), 32, 32, 26);
-    danceButton.append(danceIcon);
+    const danceLabel = document.createElement("span");
+    danceLabel.textContent = "Danser";
+    danceButton.append(danceIcon, danceLabel);
     danceButton.addEventListener("click", dance);
     bar.append(danceButton);
     Art.EMOTES.forEach((item, index) => {
       const button = document.createElement("button");
       button.type = "button";
       button.title = `${item.label}${index < 9 ? ` (${index + 1})` : ""}`;
+      if (index < 9) button.dataset.key = String(index + 1);
       button.setAttribute("aria-label", item.label);
       const preview = document.createElement("canvas");
       preview.width = 64;
@@ -751,6 +811,8 @@
       button.addEventListener("click", () => emote(index));
       bar.append(button);
     });
+    if (Board) Board.build($("#mondeBoard"), { onPlay: soundboard });
+    else $("#mondeBoard").hidden = true;
     document.addEventListener("keydown", (event) => {
       if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === "0") return dance();
@@ -767,10 +829,12 @@
       const previewCtx = preview.getContext("2d");
       previewCtx.setTransform(1, 0, 0, 1, 0, 0);
       previewCtx.clearRect(0, 0, preview.width, preview.height);
-      previewCtx.setTransform(2, 0, 0, 2, 0, 0);
+      // Agrandi pour l'aperçu (les personnages sont à la taille du monde, petits).
+      const zoom = 2.7;
+      previewCtx.setTransform(zoom, 0, 0, zoom, 0, 0);
       const fake = character({ id: "preview", name: "", look: world.look }, { x: 0, y: 0 });
       fake.body.ground = {};
-      Art.drawCharacter(previewCtx, fake, preview.width / 4, preview.height / 2 - 10, performance.now());
+      Art.drawCharacter(previewCtx, fake, preview.width / 2 / zoom, (preview.height - 20) / zoom, performance.now());
       panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String(world.look[button.dataset.look] === Number(button.dataset.value))));
     };
     const group = (key, items, label) => {
@@ -812,7 +876,7 @@
     const rect = canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left) / world.scale;
     const y = (event.clientY - rect.top) / world.scale;
-    const hit = people().filter((person) => !person.isMe && Math.abs(person.body.x - x) < 32 && y < person.body.y + 6 && y > person.body.y - 90)
+    const hit = people().filter((person) => !person.isMe && Math.abs(person.body.x - x) < 32 && y < person.body.y + 6 && y > person.body.y - 72)
       .sort((left, right) => Math.abs(left.body.x - x) - Math.abs(right.body.x - x))[0];
     openCard(hit || null);
   });
@@ -848,6 +912,17 @@
 
   // Aide : affichée à la première visite, puis via le bouton « ? ».
   const HELP_KEY = "monde-help-seen";
+  const TOUR_KEY = "monde-tuto-v1";
+  // Le tuto remplace l'ancienne aide d'arrivée : tout le monde le voit une fois, anciens compris.
+  function startTour() {
+    if (!window.WorldTour) { $("#mondeHelp").hidden = false; return; }
+    window.WorldTour.start({
+      onDone: () => {
+        try { localStorage.setItem(TOUR_KEY, "1"); localStorage.setItem(HELP_KEY, "1"); } catch {}
+        canvas.focus?.();
+      },
+    });
+  }
   function buildHelp() {
     const help = $("#mondeHelp");
     const close = () => {
@@ -857,10 +932,13 @@
     };
     $("#mondeHelpOpen").addEventListener("click", () => { help.hidden = !help.hidden; });
     $("#mondeHelpClose").addEventListener("click", close);
+    $("#mondeHelpTour").addEventListener("click", () => { help.hidden = true; startTour(); });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") { close(); $("#mondeLook").hidden = true; openCard(null); } });
     let seen = false;
-    try { seen = localStorage.getItem(HELP_KEY) === "1"; } catch {}
-    help.hidden = seen;
+    try { seen = localStorage.getItem(TOUR_KEY) === "1"; } catch {}
+    help.hidden = true;
+    // Un instant après l'arrivée, le temps que le monde s'affiche.
+    if (!seen) setTimeout(startTour, 700);
   }
 
   // Son : volume du monde, volume d'Immigré FM, coupure.
@@ -872,6 +950,8 @@
     const mute = $("#mondeSoundMute");
     const radio = $("#mondeSoundRadio");
     const radioValue = $("#mondeSoundRadioValue");
+    const board = $("#mondeSoundBoard");
+    const boardValue = $("#mondeSoundBoardValue");
     if (!Sound) { open.hidden = true; return; }
     const render = () => {
       const { settings } = Sound;
@@ -879,6 +959,8 @@
       value.textContent = volume.value;
       radio.value = String(Math.round(settings.radioVolume * 100));
       radioValue.textContent = radio.value;
+      board.value = String(Math.round(settings.boardVolume * 100));
+      boardValue.textContent = board.value;
       mute.textContent = settings.muted ? "Remettre le son" : "Couper le son";
       open.dataset.muted = String(settings.muted || settings.volume === 0);
     };
@@ -892,8 +974,16 @@
       render();
     });
     volume.addEventListener("change", () => Sound.play("blip"));
-    mute.addEventListener("click", () => { Sound.setMuted(!Sound.settings.muted); render(); });
-    radio.addEventListener("input", () => { Sound.setRadioVolume(Number(radio.value) / 100); render(); });
+    mute.addEventListener("click", () => { Sound.setMuted(!Sound.settings.muted); window.WorldScreen?.refresh(); render(); });
+    radio.addEventListener("input", () => { Sound.setRadioVolume(Number(radio.value) / 100); window.WorldScreen?.refresh(); render(); });
+    board.addEventListener("input", () => { Sound.setBoardVolume(Number(board.value) / 100); render(); });
+    // Un aperçu (pour soi seul) en lâchant le curseur.
+    board.addEventListener("change", () => { if (Board) Sound.sample?.(Board.SOUNDS[0].files); });
+    // Tant que le navigateur bloque le son (pas encore de clic ni de touche), le bouton le signale.
+    Sound.onLock?.((locked) => {
+      open.dataset.locked = String(locked);
+      open.title = locked ? "Le son démarre dès ton premier clic ou ta première touche" : "Son";
+    });
     document.addEventListener("pointerdown", (event) => {
       if (!panel.hidden && !panel.contains(event.target) && !open.contains(event.target)) {
         panel.hidden = true;
@@ -924,7 +1014,9 @@
     // Immigré FM suit l'horloge du serveur : même titre, même seconde pour tout le monde.
     Sound?.setClock(() => clock() * 1000);
     buildHistory();
-    new ResizeObserver(resize).observe(stage);
+    const watcher = new ResizeObserver(resize);
+    for (const element of [root, stage, $(".monde-top"), $(".monde-bottom"), $("#mondeSide")]) watcher.observe(element);
+    narrow.addEventListener?.("change", resize);
     const wanted = new URLSearchParams(location.search).get("carte");
     const place = Maps[wanted] ? null : loadPlace();
     if (place) connect(place.map, place.spawn);

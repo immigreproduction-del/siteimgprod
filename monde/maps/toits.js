@@ -351,13 +351,13 @@
     win(ctx, 830, 372, 44, 46, false, 64, "#3a2a5a");
     win(ctx, 716, 500, 44, 46, false, 65, "#3a2a5a");
     win(ctx, 830, 500, 44, 46, true, 66, "#3a2a5a");
-    // Porte du studio et logo IP au-dessus.
+    // Porte du studio et plaque Immigré Production au-dessus.
     paint(ctx, hand([[768, STREET + 2], [768, 600], [822, 598], [822, STREET + 2]], { seed: 67, amp: 0.6 }), {
       fill: "#2c2340", dark: "rgba(0,0,0,.4)", light: "rgba(255,255,255,.15)", shadow: [4, 0], line: 2.8,
     });
     stroke(ctx, [[812, 640], [812, 646]], { width: 5, color: INK, inner: "#ffd23e", innerWidth: 2.6 });
-    paint(ctx, hand([[760, 556], [830, 555], [831, 590], [759, 591]], { seed: 68, amp: 0.5 }), { fill: "#1f1830", line: 2.4 });
-    if (!Maps.imageContain(ctx, IMG.ip, 764, 559, 62, 28)) Ink.signText(ctx, "IMMIGRÉ", 795, 573, { size: 12, color: "#ffd23e", seed: 69 });
+    paint(ctx, hand([[760, 556], [830, 555], [831, 590], [759, 591]], { seed: 68, amp: 0.5 }), { fill: "#d6b77c", line: 2.4 });
+    if (!Maps.imageContain(ctx, IMG.plaque, 762, 558, 67, 31)) Ink.signText(ctx, "IMMIGRÉ", 795, 573, { size: 12, color: "#ffd23e", seed: 69 });
     Ink.signText(ctx, "STUDIO", 795, 618, { size: 13, color: "#fff6d8", seed: 70 });
     // Antenne : mât, parabole, nid.
     stroke(ctx, [[STUDIO.ridgeX, STUDIO.ridge + 2], [STUDIO.ridgeX, 92]], { width: 8, color: INK, inner: "#a6abc4", innerWidth: 4.4 });

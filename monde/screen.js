@@ -1,0 +1,213 @@
+/* L'écran géant de la Kafboîte : une vidéo YouTube glissée derrière la toile du monde, qui se voit par
+   un trou laissé dans le mur (les personnages, leurs bulles et les lumières passent donc devant).
+   La playlist (Kafkalino + les klips d'Immigré Production) est mélangée à partir de l'horloge commune :
+   tout le monde voit la même vidéo au même passage, sans le moindre message réseau. Les vidéos viennent
+   de YouTube (rien sur nos quotas) ; l'API YouTube n'est chargée qu'en entrant dans la boîte.
+   Volume : le curseur « Musique » (le même que la radio). Si le navigateur refuse le son, l'écran
+   joue muet et un bouton permet de l'activer. */
+(() => {
+  "use strict";
+
+  // Durées en secondes (relevées sur YouTube). Les klips sont ceux de klip-library.js (Musique > Klips).
+  const PLAYLIST = [
+    { id: "YGsvxgVvSuo", title: "Pattern song — Kafkalino", dur: 115 },
+    { id: "PyB9ag_nhfY", title: "Elle me push — Kafkalino", dur: 238 },
+    { id: "W5Q9toPL_-4", title: "OUGA x REVIVE V2 — Immigré Production", dur: 218 },
+    { id: "3TWZNspQWkE", title: "No Al Marj No Party — Immigré Production", dur: 247 },
+    { id: "xgcZTZjWse0", title: "L'armée est en marche — Immigré Production", dur: 164 },
+    { id: "VK3reWB8i5I", title: "Le médecin Sky James — Immigré Production", dur: 172 },
+    { id: "anj2C_vqH_0", title: "Sky James en folie — Immigré Production", dur: 225 },
+    { id: "0mDLuoDOMa4", title: "Une bière de pression — Immigré Production", dur: 185 },
+  ];
+  const GAP = 2; // petit noir entre deux vidéos, le temps de charger la suivante
+  const CYCLE = PLAYLIST.reduce((sum, video) => sum + video.dur + GAP, 0);
+  const DRIFT = 5; // écart toléré avec l'horloge commune avant de recaler la vidéo
+
+  // Ordre du tour n : mélange tiré de n (le même partout).
+  const orders = new Map();
+  function order(n) {
+    if (!orders.has(n)) {
+      const random = window.Ink.seeded(n * 2654435761);
+      const list = PLAYLIST.slice();
+      for (let i = list.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      orders.clear();
+      orders.set(n, list);
+    }
+    return orders.get(n);
+  }
+
+  // Ce qui passe à l'instant t (secondes de l'horloge commune) : la vidéo et où on en est (négatif = noir).
+  function slot(t) {
+    const n = Math.floor(t / CYCLE);
+    let rest = t - n * CYCLE;
+    for (const video of order(n)) {
+      if (rest < video.dur + GAP) return { video, at: rest - GAP };
+      rest -= video.dur + GAP;
+    }
+    return { video: order(n)[0], at: 0 };
+  }
+
+  let apiReady = null;
+  function loadApi() {
+    if (window.YT?.Player) return Promise.resolve(window.YT);
+    if (!apiReady) {
+      apiReady = new Promise((resolve) => {
+        const previous = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          previous?.();
+          resolve(window.YT);
+        };
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        document.head.appendChild(script);
+      });
+    }
+    return apiReady;
+  }
+
+  let screen = null;
+
+  // Pas de sous-titres sur l'écran (YouTube n'expose le module qu'une fois la lecture lancée).
+  function noCaptions(player) {
+    try {
+      player?.unloadModule?.("captions");
+    } catch {
+      // Module pas encore là : on retentera au prochain changement d'état.
+    }
+  }
+
+  const musicVolume = () => window.WorldSound?.musicVolume ?? 0.8;
+
+  // Le cadre est donné en coordonnées du monde (1280 × 720) ; on le recale sur la toile à l'écran.
+  function place() {
+    if (!screen) return;
+    const { stage, canvas, rect, holder } = screen;
+    const box = canvas.getBoundingClientRect();
+    const host = stage.getBoundingClientRect();
+    const k = box.width / 1280;
+    holder.style.left = `${box.left - host.left + rect.x * k}px`;
+    holder.style.top = `${box.top - host.top + rect.y * k}px`;
+    holder.style.width = `${rect.w * k}px`;
+    holder.style.height = `${rect.h * k}px`;
+  }
+
+  function applyVolume() {
+    const player = screen?.player;
+    if (!player?.setVolume) return;
+    const volume = musicVolume();
+    player.setVolume(Math.round(volume * 100));
+    if (volume < 0.01 || screen.silenced) player.mute();
+    else player.unMute();
+  }
+
+  // Le navigateur a bloqué le son : on joue muet, le bouton propose de l'activer.
+  function silence(on) {
+    if (!screen) return;
+    screen.silenced = on;
+    screen.button.hidden = !on;
+    applyVolume();
+  }
+
+  function sync() {
+    if (!screen) return;
+    place();
+    const player = screen.player;
+    if (!player?.loadVideoById) return;
+    const { video, at } = slot(screen.clock());
+    if (at < 0) return;
+    if (screen.current !== video.id) {
+      screen.current = video.id;
+      screen.loadedAt = performance.now();
+      player.loadVideoById({ videoId: video.id, startSeconds: Math.max(0, at) });
+      applyVolume();
+      return;
+    }
+    const state = player.getPlayerState?.();
+    const YT = window.YT;
+    if (state === YT.PlayerState.PLAYING && Math.abs((player.getCurrentTime?.() || 0) - at) > DRIFT) player.seekTo(at, true);
+    // Toujours pas parti 3 s après le chargement : lecture automatique refusée, on retente en muet.
+    // (Une vidéo finie attend la suivante, chargée ci-dessus à l'heure commune.)
+    const waiting = state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING || state === YT.PlayerState.ENDED;
+    if (!waiting && performance.now() - screen.loadedAt > 3000) {
+      if (!screen.silenced) silence(true);
+      player.playVideo();
+      screen.loadedAt = performance.now();
+    }
+  }
+
+  function enter({ stage, canvas, rect, clock }) {
+    if (screen) leave();
+    const holder = document.createElement("div");
+    holder.className = "monde-screen";
+    holder.innerHTML = '<div class="monde-screen-idle" aria-hidden="true">KAFBOÎTE</div><div class="monde-screen-video"></div>';
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "monde-screen-sound";
+    button.textContent = "🔊 Activer le son de l'écran";
+    button.hidden = true;
+    stage.insertBefore(holder, canvas);
+    stage.appendChild(button);
+    stage.classList.add("has-screen");
+    screen = { stage, canvas, rect, clock, holder, button, player: null, current: null, loadedAt: 0, silenced: false };
+    const mine = screen;
+    button.addEventListener("click", () => {
+      if (screen !== mine) return;
+      silence(false);
+      mine.player?.playVideo?.();
+    });
+    mine.onResize = () => place();
+    window.addEventListener("resize", mine.onResize);
+    place();
+    mine.timer = setInterval(sync, 1000);
+    loadApi().then((YT) => {
+      if (screen !== mine) return;
+      const { video, at } = slot(clock());
+      mine.current = video.id;
+      mine.loadedAt = performance.now();
+      mine.player = new YT.Player(holder.querySelector(".monde-screen-video"), {
+        width: "100%",
+        height: "100%",
+        videoId: video.id,
+        host: "https://www.youtube-nocookie.com",
+        playerVars: { autoplay: 1, start: Math.max(0, Math.floor(at)), controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, cc_load_policy: 0, hl: "fr", origin: window.location.origin },
+        events: {
+          onApiChange: (event) => noCaptions(event.target),
+          onReady: (event) => {
+            if (screen !== mine) return event.target.destroy?.();
+            noCaptions(event.target);
+            applyVolume();
+            event.target.playVideo();
+          },
+          onStateChange: (event) => {
+            if (screen !== mine) return;
+            noCaptions(event.target);
+            holder.classList.toggle("is-playing", event.data === YT.PlayerState.PLAYING);
+          },
+        },
+      });
+    });
+  }
+
+  function leave() {
+    if (!screen) return;
+    clearInterval(screen.timer);
+    window.removeEventListener("resize", screen.onResize);
+    screen.player?.destroy?.();
+    screen.holder.remove();
+    screen.button.remove();
+    screen.stage.classList.remove("has-screen");
+    screen = null;
+  }
+
+  window.WorldScreen = {
+    enter,
+    leave,
+    refresh: applyVolume,
+    // Titre de la vidéo en cours, pour le bandeau lumineux de la boîte.
+    nowPlaying: (t) => slot(t).video.title,
+  };
+})();

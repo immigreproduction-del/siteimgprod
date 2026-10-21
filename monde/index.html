@@ -3,29 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#101114" />
+    <meta name="theme-color" content="#0d0a16" />
     <meta name="description" content="Kafmonde : le monde en ligne de la kommu Immigré Production. Balade-toi, parle, saute de toit en toit." />
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=5" />
+    <link rel="stylesheet" href="/monde/monde.css?v=7" />
   </head>
   <body>
     <div class="monde" id="monde">
       <header class="monde-top">
         <a class="monde-brand" href="/" id="mondeBack" aria-label="Retour au site">
-          <span class="monde-brand-mark" aria-hidden="true">K</span>
-          <span><strong>KAFMONDE</strong><small id="mondeMapName">Chargement…</small></span>
+          <img class="monde-brand-mark" src="/assets/monde/immigre-logo.webp" alt="" width="40" height="40" />
+          <span class="monde-brand-text"><strong>KAFMONDE</strong><small id="mondeMapName">Chargement…</small></span>
         </a>
         <p class="monde-count" id="mondeCount">—</p>
-        <div class="monde-top-actions">
-          <button class="monde-button" id="mondeSoundOpen" type="button" aria-label="Son" aria-expanded="false" aria-controls="mondeSound">
+        <div class="monde-tools" role="toolbar" aria-label="Réglages">
+          <button class="monde-tool" id="mondeSoundOpen" type="button" aria-label="Son" aria-expanded="false" aria-controls="mondeSound">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="monde-sound-waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="monde-sound-off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <button class="monde-button" id="mondeHelpOpen" type="button" aria-label="Commandes">?</button>
-          <button class="monde-button monde-button-wide" id="mondeLookOpen" type="button">Apparence</button>
+          <button class="monde-tool" id="mondeHelpOpen" type="button" aria-label="Aide et commandes">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>
+          </button>
+          <button class="monde-tool monde-tool-wide" id="mondeLookOpen" type="button" aria-label="Apparence">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.5 4 4 6.5l1.8 4 2.2-1V20h8V9.5l2.2 1 1.8-4L15.5 4a3.5 3.5 0 0 1-7 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span>Apparence</span>
+          </button>
         </div>
       </header>
+
+      <aside class="monde-side" id="mondeSide" aria-label="Danse, smileys et sons">
+        <div class="monde-emotes" id="mondeEmotes" role="group" aria-label="Danse et smileys"></div>
+        <div class="monde-board" id="mondeBoard" role="group" aria-label="Soundboard"></div>
+      </aside>
 
       <main class="monde-stage" id="mondeStage">
         <canvas id="mondeCanvas" aria-label="Le monde : les personnages des joueurs se déplacent et parlent en bulles."></canvas>
@@ -33,30 +43,36 @@
         <p class="monde-toast" id="mondeToast" role="status" hidden></p>
         <div class="monde-loading" id="mondeLoading" aria-hidden="true"><span></span></div>
 
-        <section class="monde-help" id="mondeHelp" hidden aria-labelledby="mondeHelpTitle">
-          <h2 id="mondeHelpTitle">Bienvenue dans le Kafmonde</h2>
+        <section class="monde-help monde-panel" id="mondeHelp" hidden aria-labelledby="mondeHelpTitle">
+          <h2 id="mondeHelpTitle">Les commandes</h2>
           <ul>
             <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> marcher</li>
             <li><kbd>Espace</kbd> sauter (reste appuyé pour sauter plus haut)</li>
             <li><kbd>↑</kbd> grimper aux échelles et aux arbres, nager</li>
             <li><kbd>↓</kbd> entrer par une porte, s'asseoir sur un banc, descendre d'une plateforme, plonger</li>
-            <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys</li>
+            <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
             <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
             <li>Clique sur quelqu'un pour voir sa fiche.</li>
           </ul>
-          <button class="monde-primary" id="mondeHelpClose" type="button">C'est parti</button>
+          <footer>
+            <button class="monde-button" id="mondeHelpTour" type="button">Revoir le tuto</button>
+            <button class="monde-primary" id="mondeHelpClose" type="button">C'est parti</button>
+          </footer>
         </section>
 
-        <section class="monde-sound" id="mondeSound" hidden aria-label="Réglages du son">
+        <section class="monde-sound monde-panel" id="mondeSound" hidden aria-label="Réglages du son">
           <label class="monde-sound-row" for="mondeSoundVolume"><span>Sons du monde</span><output id="mondeSoundValue">60</output></label>
           <input id="mondeSoundVolume" type="range" min="0" max="100" step="1" value="60" />
-          <label class="monde-sound-row" for="mondeSoundRadio"><span>Immigré FM</span><output id="mondeSoundRadioValue">80</output></label>
+          <label class="monde-sound-row" for="mondeSoundRadio"><span>Musique</span><output id="mondeSoundRadioValue">80</output></label>
           <input id="mondeSoundRadio" type="range" min="0" max="100" step="1" value="80" aria-describedby="mondeSoundRadioHelp" />
-          <p class="monde-sound-help" id="mondeSoundRadioHelp">La radio des antennes. À 0, elle est coupée.</p>
+          <p class="monde-sound-help" id="mondeSoundRadioHelp">Immigré FM aux antennes et l'écran de la Kafboîte. À 0, coupée.</p>
+          <label class="monde-sound-row" for="mondeSoundBoard"><span>Soundboard</span><output id="mondeSoundBoardValue">70</output></label>
+          <input id="mondeSoundBoard" type="range" min="0" max="100" step="1" value="70" aria-describedby="mondeSoundBoardHelp" />
+          <p class="monde-sound-help" id="mondeSoundBoardHelp">Les sons lancés par les joueurs. À 0, tu ne les entends plus.</p>
           <button class="monde-button" id="mondeSoundMute" type="button">Couper le son</button>
         </section>
 
-        <section class="monde-card" id="mondeCard" hidden aria-label="Fiche du joueur">
+        <section class="monde-card monde-panel" id="mondeCard" hidden aria-label="Fiche du joueur">
           <span class="monde-card-avatar" id="mondeCardAvatar"></span>
           <strong id="mondeCardName"></strong>
           <div class="monde-card-actions">
@@ -66,7 +82,7 @@
           <button class="monde-close" id="mondeCardClose" type="button" aria-label="Fermer">×</button>
         </section>
 
-        <section class="monde-look" id="mondeLook" hidden aria-labelledby="mondeLookTitle">
+        <section class="monde-look monde-panel" id="mondeLook" hidden aria-labelledby="mondeLookTitle">
           <header><h2 id="mondeLookTitle">Ton apparence</h2><button class="monde-close" id="mondeLookClose" type="button" aria-label="Fermer">×</button></header>
           <div class="monde-look-body">
             <canvas id="mondeLookPreview" width="240" height="240" aria-hidden="true"></canvas>
@@ -76,33 +92,39 @@
       </main>
 
       <footer class="monde-bottom">
-        <div class="monde-emotes" id="mondeEmotes" aria-label="Smileys"></div>
         <form class="monde-chat" id="mondeChat" autocomplete="off">
-          <button class="monde-button monde-log-open" id="mondeLogOpen" type="button" aria-label="Historique du tchat" aria-expanded="false" aria-controls="mondeHistory">
+          <button class="monde-log-open" id="mondeLogOpen" type="button" aria-label="Historique du tchat" aria-expanded="false" aria-controls="mondeHistory">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
             <span class="monde-log-badge" id="mondeLogBadge" hidden></span>
           </button>
           <ol class="monde-history" id="mondeHistory" aria-label="Derniers messages" hidden></ol>
           <input id="mondeInput" maxlength="140" placeholder="Appuie sur Entrée pour parler…" enterkeyhint="send" aria-label="Message" />
-          <button class="monde-primary" type="submit">Envoyer</button>
+          <button class="monde-send" type="submit" aria-label="Envoyer">
+            <span>Envoyer</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-6.5z" fill="currentColor"/></svg>
+          </button>
         </form>
       </footer>
     </div>
 
     <script src="/online-client.js?v=3" defer></script>
-    <script src="/monde/physics.js?v=5" defer></script>
-    <script src="/monde/art.js?v=8" defer></script>
+    <script src="/monde/physics.js?v=6" defer></script>
+    <script src="/monde/art.js?v=10" defer></script>
     <script src="/monde/ink.js?v=2" defer></script>
     <script src="/monde/props.js?v=1" defer></script>
     <script src="/monde/sky.js?v=2" defer></script>
-    <script src="/monde/frogs.js?v=3" defer></script>
-    <script src="/monde/sound.js?v=7" defer></script>
-    <script src="/monde/maps.js?v=2" defer></script>
-    <script src="/monde/maps/kafville.js?v=11" defer></script>
-    <script src="/monde/maps/plage.js?v=4" defer></script>
+    <script src="/monde/frogs.js?v=4" defer></script>
+    <script src="/monde/sound.js?v=9" defer></script>
+    <script src="/monde/maps.js?v=4" defer></script>
+    <script src="/monde/maps/kafville.js?v=13" defer></script>
+    <script src="/monde/maps/plage.js?v=5" defer></script>
     <script src="/monde/maps/foret.js?v=3" defer></script>
-    <script src="/monde/maps/toits.js?v=7" defer></script>
+    <script src="/monde/maps/toits.js?v=8" defer></script>
     <script src="/monde/maps/plateau.js?v=2" defer></script>
-    <script src="/monde/app.js?v=13" defer></script>
+    <script src="/monde/maps/boite.js?v=2" defer></script>
+    <script src="/monde/screen.js?v=2" defer></script>
+    <script src="/monde/board.js?v=1" defer></script>
+    <script src="/monde/tour.js?v=1" defer></script>
+    <script src="/monde/app.js?v=15" defer></script>
   </body>
 </html>

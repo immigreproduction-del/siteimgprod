@@ -4,7 +4,9 @@
    - Ambiance de chaque lieu : la mer, la forêt et son ruisseau, la ville au crépuscule. Étouffée sous l'eau.
    - Immigré FM : le lecteur SoundCloud joue les sons d'Immigré Prod (servis par SoundCloud, pas par le site),
      de plus en plus fort à mesure qu'on s'approche d'une antenne, en pause quand on s'éloigne.
-   Volume, coupure et volume de la radio réglables ; le choix reste dans le navigateur. */
+   - Soundboard : de vrais petits fichiers (assets/monde/soundboard), avec leur propre volume.
+   Volume, coupure et volume de la radio réglables ; le choix reste dans le navigateur.
+   Le son démarre dès le chargement quand le navigateur l'autorise, sinon au premier clic ou à la première touche. */
 (() => {
   "use strict";
 
@@ -19,10 +21,11 @@
       if (saved && typeof saved.volume === "number") {
         // radioVolume a remplacé l'ancienne case « radio » : décochée, elle vaut 0.
         const radioVolume = typeof saved.radioVolume === "number" ? clamp(saved.radioVolume, 0, 1) : saved.radio === false ? 0 : 0.8;
-        return { volume: clamp(saved.volume, 0, 1), muted: Boolean(saved.muted), radioVolume };
+        const boardVolume = typeof saved.boardVolume === "number" ? clamp(saved.boardVolume, 0, 1) : 0.7;
+        return { volume: clamp(saved.volume, 0, 1), muted: Boolean(saved.muted), radioVolume, boardVolume };
       }
     } catch {}
-    return { volume: 0.6, muted: false, radioVolume: 0.8 };
+    return { volume: 0.6, muted: false, radioVolume: 0.8, boardVolume: 0.7 };
   })();
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch {} };
 
@@ -31,14 +34,24 @@
   let muffle = null;
   let sfxBus = null;
   let ambBus = null;
+  let boardBus = null;
   let noise = null;
   let wantedAmbience = null;
   let ambience = null;
   const lastPlayed = {};
 
-  // ---------- Démarrage : le navigateur n'autorise le son qu'après un geste ----------
+  // ---------- Démarrage ----------
+  // Les navigateurs bloquent le son tant que la page n'a reçu ni clic ni touche, sauf s'ils l'autorisent
+  // d'avance (arrivé d'un clic sur le site, appli installée, site autorisé dans Firefox). On tente donc
+  // dès le chargement, puis à chaque geste tant que c'est bloqué.
+  const lockWatchers = new Set();
+  const locked = () => !audio || audio.state !== "running";
+  const notifyLock = () => {
+    if (!locked()) radio.unlocked = true;
+    for (const watcher of lockWatchers) watcher(locked());
+  };
 
-  function unlock() {
+  function unlock(event) {
     if (!audio) {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) return;
@@ -54,14 +67,20 @@
       ambBus = audio.createGain();
       ambBus.gain.value = 0.85;
       ambBus.connect(master);
+      // La soundboard passe à côté du volume du monde : elle a son propre réglage.
+      boardBus = audio.createGain();
+      boardBus.connect(muffle);
       noise = { white: makeNoise(false), brown: makeNoise(true) };
+      audio.onstatechange = notifyLock;
       applyVolume();
       if (wantedAmbience) startAmbience(wantedAmbience);
     }
-    if (audio.state === "suspended") audio.resume();
-    radio.unlocked = true;
+    if (audio.state === "suspended") audio.resume().catch(() => {});
+    if (event) radio.unlocked = true;
+    notifyLock();
   }
-  for (const type of ["keydown", "pointerdown", "touchstart"]) window.addEventListener(type, unlock, { capture: true, passive: true });
+  for (const type of ["keydown", "pointerdown", "pointerup", "touchend", "click"]) window.addEventListener(type, unlock, { capture: true, passive: true });
+  try { unlock(); } catch {}
 
   // Onglet caché : le son continue (ambiance, musiques, radio). Le jeu, lui, est en pause, donc la
   // radio n'est plus recalée à chaque image : on le fait ici, pour passer au titre suivant à l'heure.
@@ -87,6 +106,7 @@
 
   function applyVolume() {
     if (master) master.gain.setTargetAtTime(settings.muted ? 0 : settings.volume ** 1.6, audio.currentTime, 0.05);
+    if (boardBus) boardBus.gain.setTargetAtTime(settings.muted ? 0 : settings.boardVolume ** 1.6, audio.currentTime, 0.05);
     radio.refresh();
   }
 
@@ -95,15 +115,15 @@
   const now = () => audio.currentTime;
 
   // Une sortie placée dans l'espace : à gauche ou à droite de l'écran selon x.
-  function voice(x, gain) {
+  function voice(x, gain, bus = sfxBus) {
     const out = audio.createGain();
     out.gain.value = gain;
     if (audio.createStereoPanner) {
       const pan = audio.createStereoPanner();
       pan.pan.value = clamp(((x ?? W / 2) - W / 2) / (W / 2), -1, 1) * 0.75;
       out.connect(pan);
-      pan.connect(sfxBus);
-    } else out.connect(sfxBus);
+      pan.connect(bus);
+    } else out.connect(bus);
     return out;
   }
 
@@ -266,6 +286,43 @@
     if (at - (lastPlayed[name] || 0) < 45) return;
     lastPlayed[name] = at;
     SFX[name]?.(voice(x, vol), k);
+  }
+
+  // ---------- Soundboard ----------
+  // files : Ogg Opus d'abord (léger), puis la copie AAC pour les iPhone qui ne lisent pas l'Ogg.
+  const samples = new Map();
+  let boardVoices = 0;
+
+  function loadSample(files) {
+    const key = files[0];
+    if (!samples.has(key)) {
+      samples.set(key, (async () => {
+        for (const url of files) {
+          try {
+            const response = await fetch(url);
+            if (!response.ok) continue;
+            const data = await response.arrayBuffer();
+            return await new Promise((resolve, reject) => audio.decodeAudioData(data, resolve, reject));
+          } catch {}
+        }
+        return null;
+      })());
+    }
+    return samples.get(key);
+  }
+
+  // Toute la carte l'entend au même volume, à gauche ou à droite selon x. Six à la fois au plus.
+  function sample(files, { x } = {}) {
+    if (!audio || settings.muted || settings.boardVolume <= 0 || audio.state !== "running" || boardVoices >= 6) return;
+    boardVoices += 1;
+    loadSample(files).then((buffer) => {
+      if (!buffer || audio.state !== "running") { boardVoices -= 1; return; }
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(voice(x, 0.9, boardBus));
+      source.onended = () => { boardVoices -= 1; };
+      source.start();
+    }, () => { boardVoices -= 1; });
   }
 
   // ---------- Ambiances ----------
@@ -675,5 +732,14 @@
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },
     setMuted(muted) { settings.muted = Boolean(muted); save(); applyVolume(); },
     setRadioVolume(volume) { settings.radioVolume = clamp(volume, 0, 1); save(); radio.refresh(); },
+    setBoardVolume(volume) { settings.boardVolume = clamp(volume, 0, 1); save(); applyVolume(); },
+    sample,
+    // Charge les sons d'avance (une fois le son débloqué), pour qu'ils partent sans attendre.
+    preload(list) { if (audio) list.forEach(loadSample); },
+    // Bloqué tant que le navigateur n'a pas laissé démarrer le son ; fn(bloqué) à chaque changement.
+    get locked() { return locked(); },
+    onLock(fn) { lockWatchers.add(fn); fn(locked()); },
+    // Volume de la musique (radio et écran de la Kafboîte), 0 si le son est coupé.
+    get musicVolume() { return settings.muted ? 0 : settings.radioVolume; },
   };
 })();

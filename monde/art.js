@@ -675,8 +675,8 @@
   const BODY_W = 40;
   const BODY_H = 46;
   const FEET = 6;
-  // Taille d'affichage : le dessin est fait à l'échelle 1, puis agrandi.
-  const SCALE = 1.3;
+  // Taille d'affichage : le dessin est fait à l'échelle 1, puis ramené à la taille du monde (portes, bancs, lampadaires).
+  const SCALE = 0.95;
 
   function drawCharacter(ctx, person, x, y, now) {
     const { body, anim, look } = person;
@@ -988,6 +988,12 @@
       }
     }
 
+    // Soundboard : un haut-parleur qui vibre à côté du pseudo, le nom du son qui s'envole.
+    if (person.sound && now < person.sound.until) {
+      ctx.font = `600 13px ${FONT}`;
+      drawSoundFx(ctx, person.sound, x, head, ctx.measureText(name).width, now);
+    }
+
     // Bulles : rose pâle, fin contour, texte foncé. Elles partent vers la droite (ou la gauche près du bord).
     const bubbles = person.bubbles;
     if (bubbles.length) {
@@ -1030,6 +1036,53 @@
         bottom = by - 5;
       }
     }
+    ctx.restore();
+  }
+
+  function drawSoundFx(ctx, sound, x, head, nameWidth, now) {
+    const age = (now - sound.at) / (sound.until - sound.at);
+    const fade = clamp((1 - age) * 4, 0, 1);
+    ctx.save();
+    // Haut-parleur rose à gauche du pseudo, deux ondes qui pulsent.
+    const sx = x - nameWidth / 2 - 13;
+    const sy = head - 9;
+    ctx.globalAlpha *= fade;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(sx - 6, sy - 3);
+    ctx.lineTo(sx - 3, sy - 3);
+    ctx.lineTo(sx + 1, sy - 6.5);
+    ctx.lineTo(sx + 1, sy + 6.5);
+    ctx.lineTo(sx - 3, sy + 3);
+    ctx.lineTo(sx - 6, sy + 3);
+    ctx.closePath();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = "#ff5fb4";
+    ctx.fill();
+    for (let i = 0; i < 2; i += 1) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 90 - i * 1.4);
+      ctx.beginPath();
+      ctx.arc(sx + 1, sy, 5 + i * 4, -0.8, 0.8);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = `rgba(255, 95, 180, ${0.45 + pulse * 0.55})`;
+      ctx.stroke();
+    }
+    // Le nom du son jaillit au-dessus de la tête et monte en s'effaçant.
+    const pop = easeOutBack(clamp(age * 6, 0, 1));
+    ctx.translate(x, head - 30 - age * 30);
+    ctx.scale(pop, pop);
+    ctx.rotate(Math.sin(sound.at) * 0.12);
+    ctx.font = `900 21px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = INK;
+    ctx.strokeText(sound.label, 0, 0);
+    ctx.fillStyle = "#ffd23e";
+    ctx.fillText(sound.label, 0, 0);
     ctx.restore();
   }
 

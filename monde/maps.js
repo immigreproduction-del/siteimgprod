@@ -6,7 +6,9 @@
    - exits : bords de l'écran (left/right/top/bottom) ou portes vers une autre carte ;
    - paintSky / paintBack / paintFront : décor dessiné une fois ;
    - animateSky / animate / animateFront : ce qui bouge, à chaque image (animate et animateFront
-     reçoivent l'heure commune et la liste des personnages, pour que le décor réagisse). */
+     reçoivent l'heure commune et la liste des personnages, pour que le décor réagisse) ;
+   - animateLight(ctx, t, ciel) : lumières peintes après le voile de la nuit (lampadaires…) ;
+   - screen : {x, y, w, h}, l'écran géant où passe la vidéo de screen.js (trou laissé dans paintSky). */
 (() => {
   "use strict";
 
@@ -16,7 +18,8 @@
 
   // Visuels du site réutilisés dans le décor.
   const SOURCES = {
-    ip: "/assets/logos/immigre-production-gold.png",
+    ip: "/assets/monde/immigre-logo.webp",
+    plaque: "/assets/monde/immigre-plaque.webp",
     games: "/assets/app-preview/immigre-games.webp",
     sky: "/assets/games/kafmillion-media/presenter/10_double_pouce.png",
     skyWave: "/assets/games/kafmillion-media/presenter/12_coeur_mains.png",
@@ -29,6 +32,12 @@
     ouin: "/assets/daily-vote/ouin-ouin-160.webp",
     kebab: "/assets/juste-kafpoint/kebab.webp",
     qvgdk: "/assets/games/kafmillion-logo.jpg",
+    love: "/assets/monde/ampoule-love.png",
+    bonroi: "/assets/emotes/kafkalino/kafkalBonroi.png",
+    kafky: "/assets/emotes/kafkalino/kafkalKafky.png",
+    star: "/assets/emotes/kafkalino/kafkalStar.png",
+    tchin: "/assets/emotes/kafkalino/kafkalTchinetchine.png",
+    fete: "/assets/monde/kafkalino-fete.webp",
   };
   const IMG = {};
   const load = (key, src) => new Promise((resolve) => {

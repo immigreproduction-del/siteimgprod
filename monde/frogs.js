@@ -74,8 +74,8 @@
       frog.until = t + duration;
       frog.act = null;
       frog.fly = null;
+      // Pas de son quand elle parle : on croirait qu'un joueur vient d'écrire.
       talk(t, LINES[mode]);
-      sfx({ laugh: "laugh", thumb: "croak", monka: "gasp" }[mode], frog.x, frog.y);
     };
     const moving = () => Boolean(frog.hop || frog.path.length);
 
@@ -221,7 +221,6 @@
         if (frog.mode === "idle") {
           if (!moving()) frog.face = Math.sign(frog.reply.x - frog.x) || frog.face;
           talk(t, frog.reply.lines);
-          if (Math.random() < 0.4) sfx("croak", frog.x, frog.y);
         }
         frog.reply = null;
       }
@@ -268,7 +267,6 @@
       if (frog.mode === "sleep" && nearest && best < 220) {
         frog.mode = "idle";
         talk(t, LINES.wake);
-        sfx("croak", frog.x, frog.y);
         frog.nextAct = t + 1.2;
       }
       if ((frog.mode === "laugh" || frog.mode === "thumb" || frog.mode === "monka") && t > frog.until && frog.fleeFrom === undefined) frog.mode = "idle";

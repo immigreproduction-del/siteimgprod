@@ -28,7 +28,7 @@
   const CLIMB = 150;         // vitesse de grimpe
   const CLIMB_SIDE = 90;
   const SWIM = 170;
-  const FLOAT = 24;          // profondeur des pieds quand on flotte : les yeux juste hors de l'eau
+  const FLOAT = 18;          // profondeur des pieds quand on flotte : les yeux juste hors de l'eau
   const SLIDE_ACCEL = 1700;
   const SLIDE_MAX = 560;
   const MAX_SLOPE = 2.2;     // sol plein plus raide (≈ 65°) : c'est une falaise, elle fait mur
