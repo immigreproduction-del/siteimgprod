@@ -4,7 +4,7 @@
    - Ambiance de chaque lieu : la mer, la forêt et son ruisseau, la ville au crépuscule. Étouffée sous l'eau.
    - Immigré FM : le lecteur SoundCloud joue les sons d'Immigré Prod (servis par SoundCloud, pas par le site),
      de plus en plus fort à mesure qu'on s'approche d'une antenne, en pause quand on s'éloigne.
-   Volume, coupure et radio réglables ; le choix reste dans le navigateur. */
+   Volume, coupure et volume de la radio réglables ; le choix reste dans le navigateur. */
 (() => {
   "use strict";
 
@@ -16,9 +16,13 @@
   const settings = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE) || "null");
-      if (saved && typeof saved.volume === "number") return { volume: clamp(saved.volume, 0, 1), muted: Boolean(saved.muted), radio: saved.radio !== false };
+      if (saved && typeof saved.volume === "number") {
+        // radioVolume a remplacé l'ancienne case « radio » : décochée, elle vaut 0.
+        const radioVolume = typeof saved.radioVolume === "number" ? clamp(saved.radioVolume, 0, 1) : saved.radio === false ? 0 : 0.8;
+        return { volume: clamp(saved.volume, 0, 1), muted: Boolean(saved.muted), radioVolume };
+      }
     } catch {}
-    return { volume: 0.6, muted: false, radio: true };
+    return { volume: 0.6, muted: false, radioVolume: 0.8 };
   })();
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch {} };
 
@@ -469,6 +473,17 @@
     if (audio && ambience?.name !== name) startAmbience(name);
   }
 
+  // Collé à une antenne, on n'entend plus que la radio : l'ambiance et les bruits autour s'effacent.
+  let focus = 0;
+  function setFocus(value) {
+    if (!audio) return;
+    const wanted = settings.radioVolume > 0 && !settings.muted ? clamp(value, 0, 1) : 0;
+    if (Math.abs(wanted - focus) < 0.02) return;
+    focus = wanted;
+    ambBus.gain.setTargetAtTime(0.85 * (1 - focus), now(), 0.3);
+    sfxBus.gain.setTargetAtTime(1 - 0.85 * focus, now(), 0.3);
+  }
+
   // Sous l'eau, tout est étouffé.
   let underwater = false;
   function setUnderwater(value) {
@@ -538,7 +553,7 @@
     // Niveau voulu (0 = loin de toute antenne, 1 = au pied), appelé à chaque image.
     set(level) {
       this.level = level;
-      if (level > 0.01 && settings.radio && !settings.muted && this.unlocked) {
+      if (level > 0.01 && settings.radioVolume > 0 && !settings.muted && this.unlocked) {
         this.quietSince = 0;
         this.ensure();
         if (this.ready) this.tune();
@@ -580,7 +595,7 @@
 
     refresh() {
       if (!this.ready || this.switching) return;
-      const out = settings.muted || !settings.radio ? 0 : this.level ** 1.3 * settings.volume ** 1.6 * (underwater ? 0.35 : 1);
+      const out = settings.muted ? 0 : this.level ** 1.3 * settings.radioVolume ** 1.4 * (underwater ? 0.35 : 1);
       const volume = Math.round(out * 100);
       if (Math.abs(volume - this.sentVolume) >= 2 || (volume === 0) !== (this.sentVolume === 0)) {
         this.sentVolume = volume;
@@ -651,6 +666,7 @@
     setAmbience,
     setUnderwater,
     setRadio: (level) => radio.set(level),
+    setFocus,
     setListener: (x, y) => { listener.x = x; listener.y = y; },
     setClock: (fn) => { sharedNow = fn; },
     jingle,
@@ -658,6 +674,6 @@
     get radioTitle() { return radio.playing ? radio.title : ""; },
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },
     setMuted(muted) { settings.muted = Boolean(muted); save(); applyVolume(); },
-    setRadioEnabled(on) { settings.radio = Boolean(on); save(); radio.refresh(); },
+    setRadioVolume(volume) { settings.radioVolume = clamp(volume, 0, 1); save(); radio.refresh(); },
   };
 })();

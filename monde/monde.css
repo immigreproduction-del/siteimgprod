@@ -129,5 +129,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-sound-row { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .monde-sound-row output { color: var(--text); letter-spacing: 0; }
 .monde-sound input[type="range"] { width: 100%; accent-color: var(--orange); }
+.monde-sound-help { margin: -4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
 .monde-sound-check { display: flex; gap: 8px; align-items: center; color: #e8e4ee; font-size: 13px; }
 .monde-sound-check input { accent-color: var(--orange); }

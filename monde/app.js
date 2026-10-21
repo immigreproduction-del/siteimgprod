@@ -18,6 +18,7 @@
   const HEAR = 760;                 // au-delà, on n'entend plus les autres
 
   const $ = (selector, root = document) => root.querySelector(selector);
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const canvas = $("#mondeCanvas");
   // Avec transparence : le ciel est peint par-dessous le décor (destination-over), voir draw().
   const ctx = canvas.getContext("2d");
@@ -371,6 +372,8 @@
   }
 
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
+  // Une antenne peut être un mât (y → y2) : on mesure la distance au mât entier. Plein volume à
+  // `full` px, plus rien à `range`. Collé au mât, les bruits autour s'effacent.
   function ears() {
     if (!Sound) return;
     const body = world.me.body;
@@ -378,11 +381,17 @@
     const water = body.swim && world.map.waters?.find((zone) => body.x >= zone.x1 && body.x <= zone.x2);
     Sound.setUnderwater(Boolean(water && body.y - water.y > 26));
     let level = 0;
+    let focus = 0;
     for (const antenna of world.map.radios || []) {
-      const d = Math.hypot(body.x - antenna.x, body.y - antenna.y);
-      level = Math.max(level, 1 - d / antenna.range);
+      const ear = body.y - 30;
+      const y = Math.max(antenna.y, Math.min(antenna.y2 ?? antenna.y, ear));
+      const d = Math.hypot(body.x - antenna.x, ear - y);
+      const full = antenna.full ?? 0;
+      level = Math.max(level, clamp(1 - (d - full) / (antenna.range - full), 0, 1));
+      focus = Math.max(focus, clamp(1 - (d - full) / 70, 0, 1));
     }
     Sound.setRadio(world.leaving ? 0 : level);
+    Sound.setFocus?.(world.leaving ? 0 : focus);
   }
 
   // Regard : en mouvement, devant soi. À l'arrêt, vers quelqu'un de proche (d'abord celui qui parle),
@@ -787,12 +796,14 @@
     const value = $("#mondeSoundValue");
     const mute = $("#mondeSoundMute");
     const radio = $("#mondeSoundRadio");
+    const radioValue = $("#mondeSoundRadioValue");
     if (!Sound) { open.hidden = true; return; }
     const render = () => {
       const { settings } = Sound;
       volume.value = String(Math.round(settings.volume * 100));
       value.textContent = volume.value;
-      radio.checked = settings.radio;
+      radio.value = String(Math.round(settings.radioVolume * 100));
+      radioValue.textContent = radio.value;
       mute.textContent = settings.muted ? "Remettre le son" : "Couper le son";
       open.dataset.muted = String(settings.muted || settings.volume === 0);
     };
@@ -807,7 +818,7 @@
     });
     volume.addEventListener("change", () => Sound.play("blip"));
     mute.addEventListener("click", () => { Sound.setMuted(!Sound.settings.muted); render(); });
-    radio.addEventListener("change", () => { Sound.setRadioEnabled(radio.checked); render(); });
+    radio.addEventListener("input", () => { Sound.setRadioVolume(Number(radio.value) / 100); render(); });
     document.addEventListener("pointerdown", (event) => {
       if (!panel.hidden && !panel.contains(event.target) && !open.contains(event.target)) {
         panel.hidden = true;
