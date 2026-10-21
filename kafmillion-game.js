@@ -124,6 +124,32 @@
     playerName: "Candidat",
     finalAudioPreloads: [],
   };
+  // Mode en ligne : même question pour tous, révélée quand chacun a validé (serveur immigre-online).
+  const online = {
+    active: false,
+    connection: null,
+    code: "",
+    host: "",
+    phase: "",
+    players: [],
+    themes: [],
+    meId: "",
+    status: "lobby",
+    index: -1,
+    lockedIndex: -1,
+    lockedChoice: -1,
+    reveal: null,
+    pendingReveal: null,
+    nextQuestion: null,
+    pendingEnd: null,
+    animating: false,
+    queue: [],
+    standings: null,
+    rewards: null,
+    view: "home",
+    error: "",
+    leaving: false,
+  };
 
   const game = $("#kqmGame");
   const cuePlayer = new Audio();
@@ -243,6 +269,7 @@
         ? `<strong>Mode bonus activé</strong><span>${[...state.selectedThemes].join(" · ")} · ${countLabel}</span>`
         : `<strong>Jeu principal · Général activé</strong><span>${countLabel} · questions générales uniquement</span>`;
     }
+    if (online.active && online.phase === "lobby" && online.host === online.meId) online.connection?.send({ t: "themes", themes: [...state.selectedThemes] });
   }
   const armPausableTimer = (record) => {
     record.startedAt = Date.now();
@@ -491,6 +518,7 @@
     resumeAudio("background", backgroundPlayer);
     resumeAudio("introTheme", introThemePlayer);
     resumeAudio("introVideo", $("#kqmIntroVideo"));
+    flushOnlineQueue();
   }
 
   function applyAccess(user) {
@@ -890,7 +918,7 @@
   }
 
   function isActiveRound() {
-    return state.experienceOpen && game.dataset.screen === "question" && !state.resultSubmitted;
+    return state.experienceOpen && game.dataset.screen === "question" && (online.active || !state.resultSubmitted);
   }
 
   function hideExitConfirmation() {
@@ -904,7 +932,9 @@
     const confirmation = $("#kqmExitConfirmation");
     if (!confirmation) return false;
     const remainingAfter = state.rewardStatus.remaining;
-    const label = remainingAfter === 1 ? "Il te restera 1 partie rémunérable." : `Il te restera ${remainingAfter} parties rémunérables.`;
+    const label = online.active
+      ? `Tu quittes le salon et repars avec ${state.gain.toLocaleString("fr-FR")} KP.`
+      : remainingAfter === 1 ? "Il te restera 1 partie rémunérable." : `Il te restera ${remainingAfter} parties rémunérables.`;
     $("#kqmExitConfirmationRemaining").textContent = label;
     confirmation.hidden = false;
     document.body.classList.add("kqm-exit-confirmation-open");
@@ -913,7 +943,8 @@
 
   async function confirmExitFromGame() {
     hideExitConfirmation();
-    if (isActiveRound()) {
+    if (online.active) onlineLeave();
+    else if (isActiveRound()) {
       state.outcome = "quit";
       stopAllAudio();
       await submitGameReward(0);
@@ -944,7 +975,8 @@
   }
 
   async function submitGameReward(gain, runId = state.runId, attempt = 0) {
-    if (!runId || state.resultSubmitted) return;
+    // En ligne, c'est le serveur de la partie qui envoie les résultats de tout le monde.
+    if (online.active || !runId || state.resultSubmitted) return;
     state.resultSubmitted = true;
     try {
       const response = await fetch("/api/kafpoints", {
@@ -988,6 +1020,7 @@
   }
 
   function finish(reason, gain, result = gain >= 1000 ? "victory" : "defeat") {
+    if (online.active) return onlineAfterMyResult(gain, result);
     clearTimers();
     stopAllAudio();
     hideFinalResult();
@@ -1021,6 +1054,7 @@
   }
 
   function advanceAfterCorrect() {
+    if (online.active) return onlineReady();
     state.questionIndex += 1;
     if (state.questionIndex >= QUESTIONS.length) finish("Tu as franchi toute la pyramide des gains.", 1000, "victory");
     else renderQuestion();
@@ -1077,6 +1111,7 @@
   }
 
   async function revealAnswer(index, item, buttons, selected) {
+    if (online.active) return onlineAwaitReveal(index, item, buttons, selected);
     const round = state.questionIndex;
     const runId = state.runId;
     try {
@@ -1096,6 +1131,10 @@
       setMood("wrong", "Connexion interrompue. Sélectionne à nouveau ta réponse pour réessayer.");
       return;
     }
+    showAnswerResult(index, item, buttons, selected);
+  }
+
+  function showAnswerResult(index, item, buttons, selected) {
     if (isFinalQuestion()) {
       revealFinalAnswer(index, item, buttons, selected);
       return;
@@ -1171,7 +1210,7 @@
       chooseAbandonAnswer(index);
       return;
     }
-    if (!canPlay() || state.locked || state.jokerBusy) return;
+    if (!canPlay() || state.locked || state.jokerBusy || !onlineCanAct()) return;
     const item = QUESTIONS[state.questionIndex];
     const buttons = $$(".kqm-answer", $("#kqmAnswers"));
     const selected = buttons[index];
@@ -1180,6 +1219,7 @@
     game.dataset.phase = "answerSelected";
     selected.classList.add("is-selected");
     if (questionTier() === 1) {
+      onlineLock(index);
       stopBackground();
       game.classList.add("is-suspense");
       setHostDialogue("suspense", { mood: "suspense", hostState: "suspense" });
@@ -1217,6 +1257,7 @@
       state.locked = false;
       return;
     }
+    onlineLock(index);
     const finalQuestion = isFinalQuestion();
     if (finalQuestion) {
       setMood("suspense", "Le choix est définitif. Le plateau retient son souffle…", "suspense");
@@ -1253,18 +1294,23 @@
     else setHostDialogue("changeAnswer", { mood: questionTier() === 2 ? "neutral" : "hard", hostState: "waiting" });
   }
 
-  function useFifty() {
+  // remote : résultat calculé par le serveur en ligne (la bonne réponse n'est pas sur le téléphone).
+  function useFifty(remote = null) {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.fifty || game.dataset.screen !== "question") return;
+    if (online.active && !remote) return onlineJoker("fifty");
     const item = QUESTIONS[state.questionIndex];
     const correct = item.correct;
-    const wrong = activeAnswerIndexes().filter((index) => index !== correct);
-    const configuredWrong = wrong.includes(item.fiftyWrong) ? item.fiftyWrong : null;
-    const protectedSuggestion = wrong.includes(state.phoneSuggestion)
-      ? state.phoneSuggestion
-      : configuredWrong;
-    const removableFirst = shuffle(wrong.filter((index) => index !== protectedSuggestion));
-    const fallback = protectedSuggestion === null ? [] : [protectedSuggestion];
-    const removed = [...removableFirst, ...fallback].slice(0, Math.min(2, wrong.length));
+    let removed = remote?.removed;
+    if (!remote) {
+      const wrong = activeAnswerIndexes().filter((index) => index !== correct);
+      const configuredWrong = wrong.includes(item.fiftyWrong) ? item.fiftyWrong : null;
+      const protectedSuggestion = wrong.includes(state.phoneSuggestion)
+        ? state.phoneSuggestion
+        : configuredWrong;
+      const removableFirst = shuffle(wrong.filter((index) => index !== protectedSuggestion));
+      const fallback = protectedSuggestion === null ? [] : [protectedSuggestion];
+      removed = [...removableFirst, ...fallback].slice(0, Math.min(2, wrong.length));
+    }
     state.used.fifty = true;
     state.jokerBusy = true;
     game.dataset.phase = "lifeline";
@@ -1283,7 +1329,7 @@
       });
       if (state.audienceValues) {
         const active = activeAnswerIndexes();
-        state.audienceValues = audiencePercentages(correct, active);
+        state.audienceValues = remote ? remote.audience || state.audienceValues : audiencePercentages(correct, active);
         renderAudienceChart(state.audienceValues, active);
       }
       playEffect("fifty", { volume: .92, resumeBackground: true, onEnded: () => {
@@ -1363,10 +1409,11 @@
     chart.hidden = false;
   }
 
-  function useAudience() {
+  function useAudience(remote = null) {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.audience || game.dataset.screen !== "question") return;
+    if (online.active && !remote) return onlineJoker("audience");
     const activeIndexes = activeAnswerIndexes();
-    const values = audiencePercentages(QUESTIONS[state.questionIndex].correct, activeIndexes);
+    const values = remote ? remote.values : audiencePercentages(QUESTIONS[state.questionIndex].correct, activeIndexes);
     state.audienceValues = values;
     state.used.audience = true;
     state.jokerBusy = true;
@@ -1451,13 +1498,15 @@
     return `${line} (${item.answers[suggestion]})`;
   }
 
-  function usePhone() {
+  function usePhone(remote = null) {
     if (!canPlay() || state.locked || state.jokerBusy || state.used.phone || game.dataset.screen !== "question") return;
+    if (online.active && !remote) return onlineJoker("phone");
     const item = QUESTIONS[state.questionIndex];
     const activeIndexes = activeAnswerIndexes();
-    const phoneChoice = choosePhoneSuggestion(item, activeIndexes);
+    const phoneChoice = remote ? { index: remote.suggestion, confidence: 1 } : choosePhoneSuggestion(item, activeIndexes);
     const suggestion = phoneChoice.index;
-    const member = PHONE_MEMBERS[Math.floor(Math.random() * PHONE_MEMBERS.length)];
+    const member = remote?.member || PHONE_MEMBERS[Math.floor(Math.random() * PHONE_MEMBERS.length)];
+    const answerLine = remote ? remote.line : phoneAnswerLine(item, suggestion, phoneChoice.confidence);
     state.phoneSuggestion = suggestion;
     state.used.phone = true;
     state.jokerBusy = true;
@@ -1478,7 +1527,7 @@
       stopCue();
       hideJokerOverlay();
       const hint = $("#kqmFriendHint");
-      hint.innerHTML = `<img src="${member.image}" alt="" /><small>${member.name.toUpperCase()} AU TÉLÉPHONE</small><strong>« ${phoneAnswerLine(item, suggestion, phoneChoice.confidence)} »</strong>`;
+      hint.innerHTML = `<img src="${safeText(member.image)}" alt="" /><small>${safeText(member.name.toUpperCase())} AU TÉLÉPHONE</small><strong>« ${safeText(answerLine)} »</strong>`;
       hint.hidden = false;
       state.jokerBusy = false;
       state.locked = false;
@@ -1586,6 +1635,7 @@
   }
 
   async function exitImmersive() {
+    if (online.active) onlineLeave();
     state.launchToken += 1;
     state.launchPending = false;
     state.startingGame = false;
@@ -1739,7 +1789,7 @@
   }
 
   function abandonGame() {
-    if (!canPlay() || state.locked || state.jokerBusy || state.abandonQuestion || game.dataset.screen !== "question") return;
+    if (!canPlay() || state.locked || state.jokerBusy || state.abandonQuestion || game.dataset.screen !== "question" || !onlineCanAct()) return;
     clearPendingAnswer();
     state.abandonOpen = true;
     game.dataset.phase = "quitting";
@@ -1758,6 +1808,7 @@
   function confirmAbandon() {
     if (!state.abandonOpen || game.dataset.screen !== "question") return;
     hideAbandonConfirmation();
+    if (online.active) return onlineQuit();
     state.abandonQuestion = true;
     state.pendingAnswer = null;
     state.locked = false;
@@ -1770,6 +1821,489 @@
     });
   }
 
+  // ---------- Mode en ligne ----------
+  // Le serveur garde les bonnes réponses et calcule les jokers. Le téléphone joue la même mise en scène
+  // qu'en solo : il verrouille sa réponse tout de suite, puis attend la révélation commune.
+  const ONLINE_CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const onlineName = (id) => online.players.find((player) => player.id === id)?.name || "Un candidat";
+  // « de Bob », « d'Alice » (déjà échappé).
+  const frenchOf = (name) => (/^[aeiouyàâéèêëîïôûüœ]/i.test(name) ? "d'" : "de ") + safeText(name);
+  const onlineIsHost = () => online.host === online.meId;
+  const onlineCanAct = () => !online.active || (online.phase === "question" && online.status === "playing" && online.lockedIndex !== state.questionIndex);
+  const listNames = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
+
+  function onlineUi() {
+    if ($("#kqmOnline")) return;
+    $("#kqmStart").insertAdjacentHTML("afterend", '<button class="kqm-primary kqm-online-open" id="kqmOnlineOpen" type="button"><span aria-hidden="true">✦</span> EN LIGNE</button>');
+    $(".kqm-question-meta").insertAdjacentHTML("afterend", '<div class="kqm-online-players" id="kqmOnlinePlayers" hidden></div>');
+    $("#kqmFinishScreen .kqm-finish-actions").insertAdjacentHTML("beforebegin", '<ol class="kqm-online-standings" id="kqmOnlineStandings" hidden></ol><p class="kqm-online-rewards" id="kqmOnlineRewards" hidden></p>');
+    game.insertAdjacentHTML("beforeend", '<section class="kqm-rules kqm-online" id="kqmOnline" hidden role="dialog" aria-modal="true" aria-labelledby="kqmOnlineTitle"><div class="kqm-rules-backdrop"></div><div class="kqm-rules-card kqm-online-card" id="kqmOnlineCard"></div></section>');
+    // Avatar introuvable : l'initiale prend sa place (pas de onerror en ligne, la CSP l'interdit).
+    game.addEventListener("error", (event) => {
+      const image = event.target;
+      if (image instanceof HTMLImageElement && image.parentElement?.matches(".kqm-online-avatar")) image.replaceWith(document.createTextNode(image.parentElement.dataset.initial || "?"));
+    }, true);
+    $("#kqmOnlineOpen").addEventListener("click", () => { online.view = online.active ? "lobby" : "home"; online.error = ""; showOnline(); });
+    $("#kqmOnlineCard").addEventListener("click", onlineCardClick);
+    $("#kqmOnlineCard").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const code = String(new FormData(event.target).get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length !== 4) { online.error = "Le code fait 4 caractères."; return renderOnlineCard(); }
+      onlineConnect(code, false);
+    });
+  }
+
+  function showOnline() {
+    renderOnlineCard();
+    $("#kqmOnline").hidden = false;
+    requestAnimationFrame(() => $("#kqmOnlineCard input")?.focus());
+  }
+  function hideOnline() { const overlay = $("#kqmOnline"); if (overlay) overlay.hidden = true; }
+
+  function avatarHtml(player) {
+    const initial = safeText(String(player.name || "?").trim().charAt(0).toUpperCase() || "?");
+    return player.avatar
+      ? `<span class="kqm-online-avatar" data-initial="${initial}"><img src="${safeText(player.avatar)}" alt="" loading="lazy" /></span>`
+      : `<span class="kqm-online-avatar">${initial}</span>`;
+  }
+
+  function renderOnlineCard() {
+    const card = $("#kqmOnlineCard");
+    if (!card) return;
+    const error = online.error ? `<p class="kqm-online-error" role="alert">${safeText(online.error)}</p>` : "";
+    let title = "Jouer avec la kommu";
+    let body = "";
+    if (online.view === "connecting") {
+      title = "Connexion…";
+      body = '<p class="kqm-online-note">On rejoint le plateau.</p>';
+    } else if (online.view === "lobby") {
+      title = "Le salon";
+      const host = onlineIsHost();
+      const themes = online.themes.length ? online.themes.join(" · ") : "Questions générales";
+      body = `<div class="kqm-online-code"><small>CODE DU SALON</small><strong>${safeText(online.code)}</strong><span>Donne ce code à tes potes</span></div>
+        <ul class="kqm-online-lobby">${online.players.map((player) => `<li class="${player.id === online.meId ? "is-me" : ""}">${avatarHtml(player)}<strong>${safeText(player.name)}</strong>${player.id === online.host ? "<em>HÔTE</em>" : ""}${player.id === online.meId ? "<small>toi</small>" : ""}${host && player.id !== online.meId ? `<button type="button" data-online-kick="${safeText(player.id)}" aria-label="Retirer ${safeText(player.name)}">×</button>` : ""}</li>`).join("")}</ul>
+        <p class="kqm-online-themes"><small>QUESTIONS</small>${safeText(themes)}${host ? ' <button type="button" data-online-themes>Changer</button>' : ""}</p>
+        <div class="kqm-online-actions">${host
+          ? `<button class="kqm-primary" type="button" data-online-start><span>▶</span> LANCER LA PARTIE · ${online.players.length} joueur${online.players.length > 1 ? "s" : ""}</button>`
+          : `<p class="kqm-online-note">En attente ${frenchOf(onlineName(online.host))} pour lancer…</p>`}
+          <button class="kqm-secondary" type="button" data-online-leave>Quitter le salon</button></div>`;
+    } else {
+      body = `<p class="kqm-online-note">La même partie pour tout le monde, en même temps. Chacun ses jokers, on révèle quand tout le monde a validé.</p>
+        <div class="kqm-online-actions">${lastRoom() ? `<button class="kqm-secondary" type="button" data-online-rejoin>Revenir dans le salon ${safeText(lastRoom())}</button>` : ""}<button class="kqm-primary" type="button" data-online-create><span>✦</span> CRÉER UN SALON</button></div>
+        <form class="kqm-online-join"><label for="kqmOnlineCode">Rejoindre avec un code</label><div><input id="kqmOnlineCode" name="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" /><button class="kqm-secondary" type="submit">Rejoindre</button></div></form>`;
+    }
+    card.innerHTML = `<header><div><small>QVGDK EN LIGNE</small><h2 id="kqmOnlineTitle">${title}</h2></div><button type="button" data-online-close aria-label="${online.active ? "Quitter le salon" : "Fermer"}">×</button></header>${error}${body}`;
+  }
+
+  function onlineCardClick(event) {
+    const target = event.target.closest("button");
+    if (!target) return;
+    if (target.matches("[data-online-close]")) { if (online.active) onlineLeave(); hideOnline(); }
+    else if (target.matches("[data-online-create]")) onlineConnect(randomCode(), true);
+    else if (target.matches("[data-online-rejoin]")) onlineConnect(lastRoom(), false);
+    else if (target.matches("[data-online-leave]")) { onlineLeave(); hideOnline(); }
+    else if (target.matches("[data-online-themes]")) openThemePicker();
+    else if (target.matches("[data-online-kick]")) online.connection?.send({ t: "kick", id: target.dataset.onlineKick });
+    else if (target.matches("[data-online-start]")) {
+      target.disabled = true;
+      online.connection?.send({ t: "themes", themes: [...state.selectedThemes] });
+      online.connection?.send({ t: "start" });
+    }
+  }
+
+  // Dernier salon rejoint : permet de revenir après un rechargement de la page en pleine partie.
+  const ONLINE_ROOM_KEY = "kqm-online-room";
+  function rememberRoom(code) {
+    try { code ? sessionStorage.setItem(ONLINE_ROOM_KEY, JSON.stringify({ code, at: Date.now() })) : sessionStorage.removeItem(ONLINE_ROOM_KEY); } catch {}
+  }
+  function lastRoom() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(ONLINE_ROOM_KEY) || "null");
+      return saved && /^[A-Z0-9]{4}$/.test(saved.code) && Date.now() - saved.at < 2 * 3600_000 ? saved.code : "";
+    } catch { return ""; }
+  }
+
+  const randomCode = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => ONLINE_CODE_LETTERS[value % ONLINE_CODE_LETTERS.length]).join("");
+
+  function onlineConnect(code, create, attempt = 0) {
+    if (!window.ImmigreOnline) { online.error = "Le mode en ligne n'est pas disponible."; return renderOnlineCard(); }
+    online.connection?.close();
+    Object.assign(online, { active: true, code, view: "connecting", error: "", phase: "", players: [], meId: "", status: "lobby", leaving: false, queue: [] });
+    rememberRoom(code);
+    renderOnlineCard();
+    const connection = window.ImmigreOnline.open(`/qvgdk/${code}`, {
+      onMessage: (message) => { if (online.connection === connection) onlineMessage(message); },
+      onRefused: (message) => {
+        if (online.connection !== connection) return;
+        online.connection = null;
+        rememberRoom("");
+        // Code tiré au sort déjà utilisé : on en prend un autre.
+        if (message.code === 4009 && create && attempt < 5) return onlineConnect(randomCode(), true, attempt + 1);
+        onlineReset(message.message || "Connexion refusée.");
+      },
+      onStatus: (status, detail) => {
+        if (online.connection !== connection) return;
+        if (status === "off" && !online.leaving) { online.connection = null; onlineReset(detail || "Connexion au salon perdue."); }
+        game.classList.toggle("is-online-retrying", status === "retry" || status === "connecting");
+      },
+    }, { create });
+    online.connection = connection;
+  }
+
+  // Fin du mode en ligne (départ, refus, coupure définitive) : retour au menu solo.
+  function onlineReset(message = "") {
+    const wasPlaying = game.dataset.screen !== "menu";
+    Object.assign(online, { active: false, connection: null, phase: "", players: [], status: "lobby", index: -1, lockedIndex: -1, lockedChoice: -1, reveal: null, pendingReveal: null, nextQuestion: null, pendingEnd: null, animating: false, queue: [], standings: null, rewards: null, view: "home", error: message });
+    $("#kqmOnlinePlayers").hidden = true;
+    $("#kqmOnlineStandings").hidden = true;
+    $("#kqmOnlineRewards").hidden = true;
+    game.classList.remove("is-online", "is-online-retrying");
+    $("#kqmPlayAgain").disabled = false;
+    $("#kqmPlayAgain").textContent = "Rejouer";
+    $("#kqmRestart").textContent = "Retour au menu";
+    if (wasPlaying && state.experienceOpen) resetToMenu();
+    if (message && state.experienceOpen) showOnline();
+    else renderOnlineCard();
+  }
+
+  function onlineLeave() {
+    if (!online.active) return;
+    online.leaving = true;
+    rememberRoom("");
+    online.connection?.send({ t: "leave" });
+    const connection = online.connection;
+    online.connection = null;
+    setTimeout(() => connection?.close(), 150);
+    onlineReset();
+  }
+
+  function onlineAgain() {
+    if (onlineIsHost()) online.connection?.send({ t: "again" });
+  }
+
+  function onlineMessage(message) {
+    // App en pause : on rejouera les messages au retour, pour ne pas lancer de son dans le vide.
+    if (state.lifecycleSuspended) { online.queue.push(message); return; }
+    if (message.players) online.players = message.players;
+    if (message.host) online.host = message.host;
+    if (message.t === "state" || message.t === "question") {
+      online.code = message.code || online.code;
+      online.phase = message.phase;
+      online.themes = message.themes || [];
+      if (message.me) { online.meId = message.me.id; online.status = message.me.status; }
+    }
+    switch (message.t) {
+      case "state": return onlineState(message);
+      case "question":
+        if (online.animating) { online.nextQuestion = message; return; }
+        return onlineShowQuestion(message);
+      case "players":
+        online.status = online.players.find((player) => player.id === online.meId)?.status || online.status;
+        renderOnlinePlayers();
+        if (online.phase === "lobby") renderOnlineCard();
+        if (online.pendingReveal) setMood("suspense", onlineWaitingLine(), "waiting");
+        return;
+      case "themes":
+        online.themes = message.themes;
+        return renderOnlineCard();
+      case "joker":
+        if (message.index !== state.questionIndex) return;
+        state.jokerBusy = false;
+        if (message.k === "fifty") return useFifty(message);
+        if (message.k === "audience") return useAudience(message);
+        return usePhone(message);
+      case "reveal": return onlineReveal(message);
+      case "end":
+        online.phase = "end";
+        if (online.animating) { online.pendingEnd = message; return; }
+        return onlineShowEnd(message);
+      case "rewards":
+        online.rewards = message.rewards;
+        renderOnlineRewards();
+        void loadRewardStatus();
+        window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
+        return;
+      case "error":
+        state.jokerBusy = false;
+        window.dispatchEvent(new CustomEvent("immigre:toast", { detail: { message: message.message, tone: "error" } }));
+    }
+  }
+
+  function flushOnlineQueue() {
+    if (!online.active || !online.queue.length) return;
+    const queued = online.queue.splice(0);
+    queued.forEach(onlineMessage);
+  }
+
+  // Arrivée dans le salon ou reconnexion : on se remet là où en est la partie.
+  function onlineState(message) {
+    game.classList.add("is-online");
+    if (message.phase === "lobby") {
+      if (game.dataset.screen !== "menu") { clearTimers(); stopAllAudio(); showMenu(); }
+      $("#kqmOnlinePlayers").hidden = true;
+      online.view = "lobby";
+      online.animating = false;
+      return showOnline();
+    }
+    hideOnline();
+    if (message.phase === "question") {
+      // Réponse donnée pendant une coupure : on la renvoie et on la garde affichée.
+      if (online.lockedIndex === message.index && !message.me?.locked && message.me?.status === "playing" && online.lockedChoice >= 0
+        && online.connection?.send({ t: "answer", i: online.lockedChoice, index: message.index })) {
+        message = { ...message, me: { ...message.me, locked: true, choice: online.lockedChoice } };
+      }
+      return onlineShowQuestion(message);
+    }
+    if (message.phase === "reveal") {
+      onlineShowQuestion({ ...message, t: "question" });
+      online.pendingReveal = null;
+      return onlineSpectatorReveal(message.reveal);
+    }
+    if (message.phase === "end") {
+      onlineShowEnd(message);
+      if (message.rewards) { online.rewards = message.rewards; renderOnlineRewards(); }
+    }
+  }
+
+  function onlineEnterGame() {
+    hideOnline();
+    closeThemePicker(false);
+    clearTimers();
+    stopAllAudio();
+    QUESTIONS = Array.from({ length: 15 }, () => null);
+    state.questionIndex = 0;
+    state.gain = 0;
+    state.securedGain = 0;
+    state.resultSubmitted = true;
+    state.correctAnswers = 0;
+    state.outcome = "defeat";
+    state.runId = "";
+    resetJokers();
+    game.classList.add("is-entering-game");
+    showScreen("question");
+    enterImmersive();
+    later(() => game.classList.remove("is-entering-game"), 760);
+  }
+
+  function onlineShowQuestion(message) {
+    const question = message.question;
+    if (!question) return;
+    if (game.dataset.screen !== "question" || !QUESTIONS.length || QUESTIONS.length !== 15) onlineEnterGame();
+    hideOnline();
+    const me = online.players.find((player) => player.id === online.meId);
+    QUESTIONS[question.index] = question;
+    state.questionIndex = question.index;
+    online.index = question.index;
+    online.reveal = null;
+    online.pendingReveal = null;
+    online.animating = false;
+    if (message.me) {
+      online.status = message.me.status;
+      state.used = { fifty: Boolean(message.me.used?.fifty), audience: Boolean(message.me.used?.audience), phone: Boolean(message.me.used?.phone) };
+    }
+    state.gain = me?.gain || 0;
+    state.securedGain = state.gain >= 200 ? 200 : state.gain >= 20 ? 20 : 0;
+    state.correctAnswers = me?.correct || 0;
+    renderQuestion();
+    [["fifty", "#kqmFifty"], ["audience", "#kqmAudienceButton"], ["phone", "#kqmPhone"]].forEach(([key, selector]) => {
+      $(selector).classList.toggle("is-used", state.used[key]);
+      $(selector).disabled = state.used[key] || online.status !== "playing";
+    });
+    $("#kqmQuit").disabled = online.status !== "playing";
+    (message.me?.removed || []).forEach((index) => {
+      state.removedAnswers.add(index);
+      $(`.kqm-answer[data-answer="${index}"]`)?.classList.add("is-removed");
+    });
+    if (message.me?.locked && online.status === "playing" && Number.isInteger(message.me.choice)) {
+      online.lockedIndex = question.index;
+      $(`.kqm-answer[data-answer="${message.me.choice}"]`)?.classList.add("is-selected");
+      state.locked = true;
+      const buttons = $$(".kqm-answer", $("#kqmAnswers"));
+      online.pendingReveal = { index: message.me.choice, item: question, buttons, selected: buttons[message.me.choice] };
+      setMood("suspense", onlineWaitingLine(), "waiting");
+    } else if (online.lockedIndex !== question.index) online.lockedIndex = -1;
+    if (online.status !== "playing") {
+      const line = online.status === "won" ? "Kafmillionnaire ! Regarde les autres finir." : online.status === "quit" ? `Tu as sécurisé ${state.gain.toLocaleString("fr-FR")} KP. Place au spectacle.` : "Tu es éliminé. Regarde la suite depuis le public.";
+      setMood("neutral", line, "idle");
+    }
+    renderOnlinePlayers();
+  }
+
+  function onlineLock(index) {
+    if (!online.active) return;
+    online.lockedIndex = state.questionIndex;
+    online.lockedChoice = index;
+    ["#kqmFifty", "#kqmAudienceButton", "#kqmPhone", "#kqmQuit"].forEach((selector) => { $(selector).disabled = true; });
+    if (!online.connection?.send({ t: "answer", i: index, index: state.questionIndex })) {
+      window.dispatchEvent(new CustomEvent("immigre:toast", { detail: { message: "Connexion fragile : ta réponse partira dès le retour du réseau.", tone: "error" } }));
+    }
+  }
+
+  function onlineJoker(kind) {
+    if (!onlineCanAct()) return;
+    state.jokerBusy = true;
+    if (!online.connection?.send({ t: "joker", k: kind, index: state.questionIndex })) {
+      state.jokerBusy = false;
+      window.dispatchEvent(new CustomEvent("immigre:toast", { detail: { message: "Connexion perdue, réessaie dans un instant.", tone: "error" } }));
+    }
+  }
+
+  function onlineQuit() {
+    if (!online.connection?.send({ t: "quit", index: state.questionIndex })) return;
+    online.status = "quit";
+    online.lockedIndex = state.questionIndex;
+    state.locked = true;
+    state.abandonOpen = false;
+    ["#kqmFifty", "#kqmAudienceButton", "#kqmPhone", "#kqmQuit"].forEach((selector) => { $(selector).disabled = true; });
+    game.dataset.phase = "quitting";
+    setHostDialogue("quit", { mood: "neutral", hostState: "quit", vars: { amount: state.gain.toLocaleString("fr-FR") } });
+    playEffect("abandon", { volume: .94 });
+    renderOnlinePlayers();
+  }
+
+  function onlineWaitingLine() {
+    const waiting = online.players.filter((player) => player.status === "playing" && !player.locked && player.id !== online.meId).map((player) => player.name);
+    return waiting.length ? `Réponse verrouillée. On attend ${listNames(waiting)}…` : "Tout le monde a validé. Le plateau retient son souffle…";
+  }
+
+  // Appelé quand ma propre mise en scène (dernier mot) est finie : on révèle si le serveur a parlé.
+  function onlineAwaitReveal(index, item, buttons, selected) {
+    const pending = { index, item, buttons, selected };
+    if (online.reveal?.index === state.questionIndex) return onlineApplyReveal(pending, online.reveal);
+    online.pendingReveal = pending;
+    game.dataset.phase = isFinalQuestion() ? "finalSuspense" : "suspense";
+    setMood("suspense", onlineWaitingLine(), "waiting");
+  }
+
+  function onlineReveal(message) {
+    online.phase = "reveal";
+    online.reveal = message;
+    online.status = online.players.find((player) => player.id === online.meId)?.status || online.status;
+    renderOnlinePlayers();
+    if (message.index !== state.questionIndex) return;
+    if (online.pendingReveal) {
+      const pending = online.pendingReveal;
+      online.pendingReveal = null;
+      return onlineApplyReveal(pending, message);
+    }
+    // Ma réponse est verrouillée mais le suspense joue encore : onlineAwaitReveal prendra le relais.
+    if (online.lockedIndex === message.index && message.results[online.meId]) return;
+    onlineSpectatorReveal(message);
+  }
+
+  function onlineApplyReveal(pending, reveal) {
+    online.animating = true;
+    pending.item.correct = reveal.correct;
+    showAnswerResult(pending.index, pending.item, pending.buttons, pending.selected);
+  }
+
+  // Éliminés, partis ou reconnectés : on montre la bonne réponse et le bilan de la question.
+  function onlineSpectatorReveal(reveal) {
+    if (!reveal) return;
+    online.animating = true;
+    const buttons = $$(".kqm-answer", $("#kqmAnswers"));
+    buttons[reveal.correct]?.classList.add("is-correct");
+    buttons.forEach((button) => { button.disabled = true; });
+    const found = Object.entries(reveal.results).filter(([, result]) => result.ok).map(([id]) => onlineName(id));
+    const missed = Object.entries(reveal.results).filter(([, result]) => !result.ok).map(([id]) => onlineName(id));
+    const line = [found.length ? `${listNames(found)} ${found.length > 1 ? "passent" : "passe"} !` : "", missed.length ? `${listNames(missed)} ${missed.length > 1 ? "tombent" : "tombe"}.` : ""].filter(Boolean).join(" ");
+    setMood(missed.length && !found.length ? "wrong" : "correct", line || `La bonne réponse était ${LETTERS[reveal.correct]}.`, found.length ? "correct" : "wrong");
+    later(onlineReady, 3200);
+  }
+
+  // Mon résultat est tombé (éliminé, parti, Kafmillionnaire) : je reste sur le plateau en spectateur.
+  function onlineAfterMyResult(gain, result) {
+    state.gain = Math.max(0, Number(gain || 0));
+    online.status = result === "victory" ? "won" : result === "quit" ? "quit" : "out";
+    ["#kqmFifty", "#kqmAudienceButton", "#kqmPhone", "#kqmQuit"].forEach((selector) => { $(selector).disabled = true; });
+    if (result !== "victory") setMood("neutral", `Tu sécurises ${state.gain.toLocaleString("fr-FR")} KP. Reste pour voir la suite.`, "idle");
+    onlineReady();
+  }
+
+  function onlineReady() {
+    if (!online.active) return;
+    online.animating = false;
+    online.connection?.send({ t: "ready", index: online.index });
+    if (online.pendingEnd) {
+      const end = online.pendingEnd;
+      online.pendingEnd = null;
+      return onlineShowEnd(end);
+    }
+    if (online.nextQuestion) {
+      const next = online.nextQuestion;
+      online.nextQuestion = null;
+      return onlineShowQuestion(next);
+    }
+    if (online.phase === "reveal" && online.status === "playing") setMood("neutral", "Les autres candidats découvrent leur sort…", "idle");
+  }
+
+  function renderOnlinePlayers() {
+    const strip = $("#kqmOnlinePlayers");
+    if (!strip) return;
+    strip.hidden = !online.active || game.dataset.screen !== "question";
+    if (strip.hidden) return;
+    const label = (player) => !player.connected ? "déconnecté"
+      : player.status === "won" ? "Kafmillionnaire"
+      : player.status === "out" ? "éliminé"
+      : player.status === "quit" ? "s'arrête"
+      : online.phase === "question" ? player.locked ? "a validé" : "réfléchit…" : "en jeu";
+    strip.innerHTML = online.players.map((player) => `<div class="kqm-online-player is-${safeText(player.status)}${player.locked ? " is-locked" : ""}${player.id === online.meId ? " is-me" : ""}${player.connected ? "" : " is-away"}">${avatarHtml(player)}<span><strong>${safeText(player.name)}</strong><small>${label(player)}</small></span><b>${Number(player.gain || 0).toLocaleString("fr-FR")}</b></div>`).join("");
+  }
+
+  function onlineShowEnd(message) {
+    online.phase = "end";
+    online.standings = message.standings || [];
+    clearTimers();
+    stopAllAudio();
+    hideFinalResult();
+    hideJokerOverlay();
+    clearPendingAnswer();
+    hideAbandonConfirmation();
+    hideOnline();
+    const mine = online.standings.find((row) => row.id === online.meId) || { rank: online.standings.length, gain: state.gain };
+    const winner = online.standings[0];
+    state.gain = mine.gain;
+    state.locked = true;
+    showScreen("finish");
+    const victory = mine.rank === 1;
+    game.dataset.result = victory ? "victory" : "defeat";
+    game.dataset.phase = victory ? "victory" : "defeat";
+    $("#kqmFinishEyebrow").textContent = `${mine.rank}${mine.rank === 1 ? "ER" : "E"} SUR ${online.standings.length}`;
+    $("#kqmFinishTitle").textContent = `Tu repars avec ${mine.gain.toLocaleString("fr-FR")} KP`;
+    $("#kqmFinishCopy").textContent = victory
+      ? online.standings.length > 1 ? "Personne n'a fait mieux sur le plateau." : "Partie terminée."
+      : `${winner?.name || "Le gagnant"} remporte la partie avec ${Number(winner?.gain || 0).toLocaleString("fr-FR")} KP.`;
+    $("#kqmFinalAchievement").hidden = mine.gain < 1000;
+    $("#kqmQuestionCounter").textContent = "FIN";
+    $("#kqmOnlinePlayers").hidden = true;
+    const standings = $("#kqmOnlineStandings");
+    standings.hidden = false;
+    standings.innerHTML = online.standings.map((row) => `<li class="${row.id === online.meId ? "is-me" : ""} is-rank-${Math.min(4, row.rank)}"><b>${row.rank}</b>${avatarHtml(row)}<span><strong>${safeText(row.name)}</strong><small>${row.correct}/15 · ${{ won: "Kafmillionnaire", out: "éliminé", quit: "s'est arrêté" }[row.status] || "fin"}</small></span><em>${Number(row.gain).toLocaleString("fr-FR")} KP</em></li>`).join("");
+    renderOnlineRewards();
+    $("#kqmPlayAgain").textContent = onlineIsHost() ? "Revanche" : "En attente de l'hôte";
+    $("#kqmPlayAgain").disabled = !onlineIsHost();
+    $("#kqmRestart").textContent = "Quitter le salon";
+    setHostDialogue(victory ? "victory" : "defeat", {
+      mood: victory ? "correct" : "wrong",
+      hostState: victory ? "victory" : "wrong",
+      vars: { amount: mine.gain.toLocaleString("fr-FR"), safeAmount: mine.gain.toLocaleString("fr-FR") },
+    });
+    renderLadder();
+  }
+
+  function renderOnlineRewards() {
+    const line = $("#kqmOnlineRewards");
+    if (!line || online.phase !== "end") return;
+    line.hidden = false;
+    const mine = online.rewards?.[online.meId];
+    line.textContent = !online.rewards ? "Crédit des Kafpoints en cours…"
+      : online.rewards.error ? online.rewards.error
+      : !mine ? "Kafpoints indisponibles pour cette partie."
+      : mine.awarded > 0 ? `+${mine.awarded.toLocaleString("fr-FR")} KP crédités sur ton compte.`
+      : mine.gain > 0 ? "Limite de parties récompensées atteinte aujourd'hui : partie enregistrée sans KP."
+      : "Partie enregistrée dans ton historique.";
+  }
+
   $("#kqmAnswers").addEventListener("click", (event) => {
     const answer = event.target.closest("[data-answer]");
     if (answer) chooseAnswer(Number(answer.dataset.answer));
@@ -1777,11 +2311,11 @@
   $("#kqmAnswerConfirm").addEventListener("click", confirmPendingAnswer);
   $("#kqmAnswerChange").addEventListener("click", changePendingAnswer);
   $("#kqmStart").addEventListener("click", startGame);
-  $("#kqmPlayAgain").addEventListener("click", startGame);
-  $("#kqmRestart").addEventListener("click", resetToMenu);
-  $("#kqmFifty").addEventListener("click", useFifty);
-  $("#kqmAudienceButton").addEventListener("click", useAudience);
-  $("#kqmPhone").addEventListener("click", usePhone);
+  $("#kqmPlayAgain").addEventListener("click", () => online.active ? onlineAgain() : startGame());
+  $("#kqmRestart").addEventListener("click", () => { if (online.active) onlineLeave(); resetToMenu(); });
+  $("#kqmFifty").addEventListener("click", () => useFifty());
+  $("#kqmAudienceButton").addEventListener("click", () => useAudience());
+  $("#kqmPhone").addEventListener("click", () => usePhone());
   $("#kqmQuit").addEventListener("click", abandonGame);
   $("#kqmAbandonCancel").addEventListener("click", cancelAbandon);
   $("#kqmAbandonConfirm").addEventListener("click", confirmAbandon);
@@ -1884,6 +2418,7 @@
   fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } }).then((response) => response.ok ? response.json() : null).then((data) => { applyAccess(data?.user || null); if (data?.user) void loadRewardStatus(); }).catch(() => {});
   setSoundEnabled(true);
   state.selectedThemes = readSelectedThemes();
+  onlineUi();
   resetToMenu();
 
   window.ImmigreKafmillion = {

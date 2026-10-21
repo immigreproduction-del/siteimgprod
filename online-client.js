@@ -1,5 +1,6 @@
 /* Mode online : connexion aux salons temps réel (serveur sur un autre compte Cloudflare).
-   ImmigreOnline.join("nom", { onWelcome, onJoin, onLeave, onMessage, onStatus }) → salon.
+   ImmigreOnline.join("nom", { onWelcome, onJoin, onLeave, onMessage, onStatus }) → salon générique.
+   ImmigreOnline.open("/qvgdk/ABCD", { onMessage, onStatus }, { create: true }) → connexion brute d'un jeu.
    Un ticket signé par /api/online-ticket ouvre la connexion ; reconnexion douce en cas de coupure. */
 (() => {
   "use strict";
@@ -9,7 +10,7 @@
   const HIDDEN_MS = 60_000;     // app en arrière-plan : on libère la place au bout d'une minute
   const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
   // Codes de fermeture du serveur après lesquels on ne revient pas tout seul.
-  const FINAL = { 4000: "Ouvert ailleurs.", 4008: "Trop de messages." };
+  const FINAL = { 4000: "Ouvert ailleurs.", 4001: "Retiré du salon.", 4008: "Trop de messages." };
 
   async function ticket() {
     const response = await fetch("/api/online-ticket", { method: "POST", credentials: "same-origin" });
@@ -18,18 +19,26 @@
     return data.ticket;
   }
 
-  function join(name, handlers = {}) {
+  // Connexion qui se rétablit toute seule. « refused » (salon introuvable, complet…) arrête tout.
+  function open(path, handlers = {}, options = {}) {
     const call = (key, ...args) => { try { handlers[key]?.(...args); } catch (error) { console.error(error); } };
-    const people = new Map();
     let socket = null;
     let attempt = 0;
     let retry = 0;
     let ping = 0;
     let hiddenTimer = 0;
     let closed = false;
-    let me = null;
+    let first = true;
 
     const status = (state, detail = "") => call("onStatus", state, detail);
+
+    function stop(detail) {
+      closed = true;
+      clearTimeout(hiddenTimer);
+      document.removeEventListener("visibilitychange", visibility);
+      drop();
+      status("off", detail);
+    }
 
     async function connect() {
       if (closed || socket) return;
@@ -39,14 +48,18 @@
         pass = await ticket();
       } catch (error) {
         // Pas connecté ou serveur coupé : inutile d'insister.
-        if (error.status === 401 || error.status === 503) { status("off", error.message); return; }
+        if (error.status === 401 || error.status === 503) return stop(error.message);
         return later();
       }
       if (closed) return;
-      const current = new WebSocket(`${online.server}/room/${encodeURIComponent(name)}?ticket=${encodeURIComponent(pass)}`);
+      // Seule la toute première connexion crée le salon : une reconnexion le rejoint.
+      const extra = first && options.create ? "&create=1" : "";
+      const current = new WebSocket(`${online.server}${path}?ticket=${encodeURIComponent(pass)}${extra}`);
       socket = current;
       current.onopen = () => {
         attempt = 0;
+        first = false;
+        status("online");
         clearInterval(ping);
         ping = setInterval(() => { if (current.readyState === WebSocket.OPEN) current.send("ping"); }, PING_MS);
       };
@@ -54,29 +67,18 @@
         if (event.data === "pong") return;
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
-        if (message.t === "welcome") {
-          me = message.me;
-          people.clear();
-          message.people.forEach((person) => people.set(person.id, person));
-          status("online");
-          call("onWelcome", message);
-        } else if (message.t === "join") {
-          people.set(message.player.id, message.player);
-          call("onJoin", message.player);
-        } else if (message.t === "leave") {
-          const person = people.get(message.id);
-          people.delete(message.id);
-          call("onLeave", person || { id: message.id });
-        } else {
-          call("onMessage", message);
+        if (message.t === "refused") {
+          call("onRefused", message);
+          return stop(message.message);
         }
+        call("onMessage", message);
       };
       current.onclose = (event) => {
         if (socket !== current) return;
         socket = null;
         clearInterval(ping);
         if (closed) return;
-        if (FINAL[event.code]) { closed = true; status("off", FINAL[event.code]); return; }
+        if (FINAL[event.code]) return stop(FINAL[event.code]);
         later();
       };
     }
@@ -107,30 +109,57 @@
       }
     }
     document.addEventListener("visibilitychange", visibility);
+    // Au tour suivant : l'appelant a le temps de ranger la connexion renvoyée avant le premier statut.
+    queueMicrotask(connect);
 
-    const room = {
-      name,
-      get me() { return me; },
-      get people() { return [...people.values()]; },
+    return {
       get online() { return socket?.readyState === WebSocket.OPEN; },
       send(message) {
         if (socket?.readyState !== WebSocket.OPEN) return false;
         socket.send(JSON.stringify(message));
         return true;
       },
-      react(emoji) { return room.send({ t: "react", e: emoji }); },
-      leave() {
-        closed = true;
-        clearTimeout(hiddenTimer);
-        document.removeEventListener("visibilitychange", visibility);
-        drop();
-        status("off");
-      },
+      close() { if (!closed) stop(""); },
     };
-    connect();
+  }
+
+  function join(name, handlers = {}) {
+    const call = (key, ...args) => { try { handlers[key]?.(...args); } catch (error) { console.error(error); } };
+    const people = new Map();
+    let me = null;
+    const connection = open(`/room/${encodeURIComponent(name)}`, {
+      onStatus: (state, detail) => { if (state !== "online") call("onStatus", state, detail); },
+      onMessage(message) {
+        if (message.t === "welcome") {
+          me = message.me;
+          people.clear();
+          message.people.forEach((person) => people.set(person.id, person));
+          call("onStatus", "online");
+          call("onWelcome", message);
+        } else if (message.t === "join") {
+          people.set(message.player.id, message.player);
+          call("onJoin", message.player);
+        } else if (message.t === "leave") {
+          const person = people.get(message.id);
+          people.delete(message.id);
+          call("onLeave", person || { id: message.id });
+        } else {
+          call("onMessage", message);
+        }
+      },
+    });
+    const room = {
+      name,
+      get me() { return me; },
+      get people() { return [...people.values()]; },
+      get online() { return connection.online; },
+      send: connection.send,
+      react(emoji) { return connection.send({ t: "react", e: emoji }); },
+      leave() { connection.close(); },
+    };
     return room;
   }
 
-  const online = { server: SERVER, join };
+  const online = { server: SERVER, open, join };
   window.ImmigreOnline = online;
 })();
