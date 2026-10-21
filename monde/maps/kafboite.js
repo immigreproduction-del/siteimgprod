@@ -7,7 +7,8 @@
    blasons du Bon Roi et du Kafky sur les bannières, « ♥ !love ♥ » sous l'enseigne, les ampoules Love.
    L'ancienne boîte dessinée (maps/boite.js) est au bout à droite, le temps de choisir laquelle on garde.
    Chemins : sol → tabourets (↓ pour s'asseoir) → comptoir → enceintes ; sol → cabine du DJ → enceintes ;
-   sol → tonneaux et guéridon. Sortie : ↑ au pied de l'escalier, on monte les marches jusqu'à la porte. */
+   sol → tonneaux et guéridon. L'escalier se monte à pied, en deux volées (← vers le mur, puis → jusqu'à
+   la porte) ; en haut, ↓ devant la porte pour sortir. On arrive de Kafville par là. */
 (() => {
   "use strict";
 
@@ -36,11 +37,21 @@
   const FLOOR = P(790);
   const SCREEN = { x: P(675), y: P(246), w: P(388), h: P(178), fit: "cover" };
   const STOOLS = [1315, 1451, 1589];
-  // L'escalier vers la porte du château : on le monte de dos (↑), la sortie est en haut.
-  const STAIRS = { x1: P(88), x2: P(222), top: P(392) };
+  // L'escalier vers la porte du château, en deux volées qui suivent les marches dessinées : du pied
+  // de la rampe jusqu'au mur à gauche, puis demi-tour jusqu'à la porte. Au palier, la seconde volée
+  // part 2 px plus haut (pour savoir laquelle on suit). Bouts arrondis au dixième, comme les positions
+  // envoyées aux autres : arrêté au bout d'une volée, on y reste aussi sur leur écran.
+  const tenth = (v) => Math.round(P(v) * 10) / 10;
+  const LANDING = { x: tenth(40), y: tenth(566) };
+  const DOOR = { x: tenth(175), y: tenth(364) };
+  const FLIGHTS = [
+    { x1: LANDING.x, y1: LANDING.y + 1, x2: tenth(300), y2: FLOOR, stairs: true },
+    { x1: LANDING.x, y1: LANDING.y - 1, x2: DOOR.x, y2: DOOR.y, stairs: true },
+  ];
 
   const surfaces = [
     { x1: -40, x2: W + 40, y1: FLOOR, y2: FLOOR, solid: true },
+    ...FLIGHTS,
     // Cabine du DJ (debout sur les platines).
     span(700, 1023, 600),
     // Enceintes : le caisson du bas (et le petit à côté), puis celui du haut.
@@ -890,10 +901,8 @@
     bar: { x1: P(1215), x2: W, top: P(605), tap: P(TAP), nozzle: P(588), slide: [P(1225), P(1655)] },
     // La cabine du DJ : devant ou sur l'estrade, on lance confettis, fumée ou lasers.
     dj: { x1: P(700), x2: P(1023), floor: FLOOR },
-    // L'escalier : ↑ en bas des marches, on monte de dos ; arrivé en haut, on passe la porte.
-    climbs: [{ x1: STAIRS.x1, x2: STAIRS.x2, y1: STAIRS.top, y2: FLOOR, stairs: true }],
     exits: [
-      { side: "top", to: "kafville", x1: STAIRS.x1 - 20, x2: STAIRS.x2 + 20, y: STAIRS.top + 14, spawn: { x: 194, y: 570, d: 1 } },
+      { to: "kafville", door: { x: DOOR.x - P(20), w: P(110), y: DOOR.y }, spawn: { x: 194, y: 570, d: 1 } },
       { side: "right", to: "vieilleboite", spawn: { x: 150, y: 600, d: 1 } },
     ],
     paintSky,

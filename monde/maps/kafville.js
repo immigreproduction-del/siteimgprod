@@ -1733,7 +1733,8 @@
       { side: "left", to: "foret", spawn: { x: 1236, y: 594, d: -1 } },
       { side: "right", to: "plage", spawn: { x: 44, y: 548, d: 1 } },
       { to: "plateau", door: { x: STUDIO_DOOR.x, w: STUDIO_DOOR.w }, spawn: { x: 1176, y: 630, d: -1 } },
-      { to: "boite", door: { x: GATE.x, w: GATE.w } },
+      // On arrive dans la Kafboîte en haut de son escalier, devant la porte, et on descend.
+      { to: "boite", door: { x: GATE.x, w: GATE.w }, spawn: { x: 132, y: 278, d: -1 } },
     ],
     paintSky,
     animateSky,

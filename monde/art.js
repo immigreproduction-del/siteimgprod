@@ -853,7 +853,7 @@
     if (appear <= 0.01) return;
 
     // Posture du moment : grimpe, nage, assis, toboggan, ou rien de spécial.
-    const pose = body.climb ? (body.stairs ? "stairs" : "climb") : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? "slide" : body.dance && grounded ? "dance" : "";
+    const pose = body.climb ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? "slide" : body.dance && grounded ? "dance" : "";
     // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
     const beat = time * Math.PI * 4;
 
@@ -869,14 +869,11 @@
     if (pose === "dance") stretch += Math.cos(beat) * 0.06;
     const squashX = 1 / Math.sqrt(stretch);
 
-    const phase = pose === "climb" || pose === "stairs" ? anim.climb : anim.walk;
-    const bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? Math.abs(Math.sin(beat / 2)) * 5 : pose === "stairs" ? Math.abs(Math.sin(phase)) * 2.2 : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
-    // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre. Dans un escalier aussi,
-    // mais à pied : les bras ballants, une marche après l'autre.
-    const back = pose === "climb" || pose === "stairs";
-    const grip = pose === "climb";
+    const phase = pose === "climb" ? anim.climb : anim.walk;
+    const bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? Math.abs(Math.sin(beat / 2)) * 5 : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
+    // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre.
+    const back = pose === "climb";
     const lean = pose === "climb" ? Math.sin(phase) * 0.06
-      : pose === "stairs" ? Math.sin(phase) * 0.04
       : pose === "sit" ? 0
       : pose === "swim" ? clamp(body.vx / 170, -1, 1) * 0.18
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
@@ -907,7 +904,6 @@
       let fx;
       let lift;
       if (pose === "climb") { fx = side * 10; lift = 3 + Math.max(0, Math.sin(phase + other)) * 9; }
-      else if (pose === "stairs") { fx = side * 8; lift = Math.max(0, Math.sin(phase + other)) * 7; }
       else if (pose === "swim") { fx = side * 7 - turn * 3; lift = 3 + Math.sin(time * 11 + other) * 3; }
       else if (pose === "sit") { fx = side * 5 + turn * 11; lift = 5; }
       else if (pose === "slide") { fx = side * 6 + turn * 10; lift = 4; }
@@ -955,7 +951,6 @@
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;
       if (pose === "climb") angle = -side * (Math.PI - 0.32 + reach * 0.16);
-      else if (pose === "stairs") angle = side * 0.3 + Math.sin(phase + (side > 0 ? 0 : Math.PI)) * 0.35;
       else if (pose === "swim") angle = -side * (1.2 + Math.sin(time * 7 + (side > 0 ? 0 : Math.PI)) * 0.8);
       else if (pose === "slide") angle = -side * 2.6 + Math.sin(time * 20) * 0.08;
       // Danse : les bras en l'air, l'un après l'autre.
@@ -972,7 +967,7 @@
         angle += (-side * 2.75 - angle) * cheer;
       }
       ctx.save();
-      if (grip) ctx.translate(cx + side * BODY_W * 0.36, cy - BODY_H * 0.04 - reach * 3);
+      if (back) ctx.translate(cx + side * BODY_W * 0.36, cy - BODY_H * 0.04 - reach * 3);
       else ctx.translate(cx + side * BODY_W * 0.46, cy + BODY_H * 0.12);
       ctx.rotate(angle);
       if (holds) {
@@ -985,14 +980,14 @@
         ctx.restore();
       }
       ctx.beginPath();
-      if (grip) ctx.ellipse(0, 11, 5, 12, 0, 0, Math.PI * 2);
+      if (back) ctx.ellipse(0, 11, 5, 12, 0, 0, Math.PI * 2);
       else ctx.ellipse(0, 7, 4.5, 8, 0, 0, Math.PI * 2);
       ctx.fillStyle = shade(color, -0.12);
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
       ctx.stroke();
-      if (grip) {
+      if (back) {
         // Main serrée sur la prise.
         ctx.beginPath();
         ctx.ellipse(0, 21, 5.5, 4.5, 0, 0, Math.PI * 2);

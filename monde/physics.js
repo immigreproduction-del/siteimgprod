@@ -6,9 +6,11 @@
    Une carte décrit :
    - surfaces : segments où l'on marche (solid = sol qu'on ne traverse pas ; sinon plateforme
      qu'on traverse par en dessous). Options : bounce (rebond, vitesse en px/s), slide (toboggan),
-     seat (on peut s'y asseoir avec ↓), move(t) → [dx, dy] (plateforme mobile, horloge commune).
-   - climbs : zones où l'on grimpe (liane, échelle, filet) avec ↑ / ↓. stairs : un escalier, monté
-     de dos à pied plutôt qu'à la force des bras (seulement le dessin change).
+     seat (on peut s'y asseoir avec ↓), move(t) → [dx, dy] (plateforme mobile, horloge commune),
+     stairs (volée d'escalier : on la suit jusqu'au bout, à vitesse de marche le long des marches,
+     sans en tomber ni la traverser avec ↓ ; au palier où deux volées se rejoignent, faire demi-tour
+     prend l'autre volée, pour monter ou descendre en zigzag).
+   - climbs : zones où l'on grimpe (liane, échelle, filet) avec ↑ / ↓.
    - waters : zones d'eau où l'on nage.
    - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs. */
 (() => {
@@ -164,7 +166,6 @@
       }
     }
     if (body.climb) {
-      body.stairs = Boolean(climbZone?.stairs);
       if (!climbZone) body.climb = false;
       else if (jumpPressed) {
         body.climb = false;
@@ -255,6 +256,7 @@
     }
 
     // --- Sur la terre ferme ou en l'air ---
+    if (body.ground?.stairs) turnOnLanding(body, map, dir);
     const slide = body.ground?.slide;
     body.sliding = Boolean(slide);
     if (slide) {
@@ -262,7 +264,7 @@
       const slope = Math.sign(body.ground.y2 - body.ground.y1) || Math.sign(slide);
       body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
     } else {
-      const target = dir * WALK;
+      const target = dir * WALK * (body.ground?.stairs ? pace(body.ground) : 1);
       const accel = body.ground ? ACCEL : AIR_ACCEL;
       // En l'air, on garde l'élan d'un toboggan ou d'un jet tant qu'on va dans le même sens.
       const keep = !body.ground && Math.abs(body.vx) > WALK && Math.sign(body.vx) === (dir || Math.sign(body.vx));
@@ -285,7 +287,7 @@
         body.vx = 0;
         return;
       }
-      if (!body.ground.solid) {
+      if (!body.ground.solid && !body.ground.stairs) {
         body.dropUntil = body.time + 0.25;
         body.ground = null;
         body.y += 2;
@@ -322,14 +324,22 @@
     moveX(body, map, body.vx * dt, t);
 
     if (body.ground) {
-      // Au sol : on colle à la surface (pentes, marches), sinon on tombe.
-      const ground = findGround(body, map, body.sliding ? SNAP_DOWN * 1.6 : SNAP_DOWN, t);
+      // Au sol : on colle à la surface (pentes, marches), sinon on tombe. Dans un escalier, on suit
+      // sa volée tant qu'elle continue, même si une autre passe juste au-dessus (au palier).
+      const flight = body.ground.stairs ? surfaceY(body.ground, body.x, t) : null;
+      const ground = flight !== null ? { surface: body.ground, y: flight } : findGround(body, map, body.sliding ? SNAP_DOWN * 1.6 : SNAP_DOWN, t);
       if (ground) {
         const was = body.ground;
         body.y = ground.y;
         body.vy = 0;
         body.ground = ground.surface;
         if (ground.surface !== was && ground.surface.bounce) bounce(body);
+      } else if (body.ground.stairs) {
+        // Bout d'une volée sans suite (palier, mur) : on s'arrête au bord au lieu de tomber.
+        const edge = body.x < body.ground.x1 ? body.ground.x1 : body.ground.x2;
+        body.x = edge;
+        body.y = surfaceY(body.ground, edge, t);
+        body.vx = 0;
       } else body.ground = null;
     }
     if (!body.ground) {
@@ -342,6 +352,27 @@
       }
       if (body.y > map.height + 400) Object.assign(body, { x: map.spawn.x, y: map.spawn.y, vx: 0, vy: 0, ground: null, climb: false });
     }
+  }
+
+  // Vitesse dans un escalier : on marche à vitesse normale le long des marches, donc moins vite en
+  // largeur quand c'est raide.
+  const pace = (flight) => {
+    const slope = (flight.y2 - flight.y1) / (flight.x2 - flight.x1);
+    return 1 / Math.sqrt(1 + slope * slope);
+  };
+
+  // Palier : arrêté au bout d'une volée, repartir dans l'autre sens fait prendre la volée qui part du
+  // même palier (quelques pixels plus haut ou plus bas, pour que les autres écrans sachent laquelle
+  // on suit). Seulement depuis l'arrêt : celui qui vient d'en changer ne rebascule pas.
+  function turnOnLanding(body, map, dir) {
+    const flight = body.ground;
+    if (!dir || body.vx * dir > 0) return;
+    const left = dir > 0 && Math.abs(body.x - flight.x1) < 0.5;
+    const right = dir < 0 && Math.abs(body.x - flight.x2) < 0.5;
+    if (!left && !right) return;
+    const [end, high] = left ? ["x1", "y1"] : ["x2", "y2"];
+    const next = map.surfaces.find((other) => other !== flight && other.stairs && Math.abs(other[end] - flight[end]) < 1 && Math.abs(other[high] - flight[high]) < 4);
+    if (next) body.ground = next;
   }
 
   // Haut du sol plein (le terrain) à l'abscisse x, ou Infinity s'il n'y en a pas.
