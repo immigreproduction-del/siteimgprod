@@ -35,7 +35,7 @@
 
   // Touches tenues, et drapeaux d'état envoyés avec elles sur le réseau.
   const KEY = { left: 1, right: 2, down: 4, jump: 8, up: 32 };
-  const FLAG = { ground: 16, climb: 64, sit: 128 };
+  const FLAG = { ground: 16, climb: 64, sit: 128, dance: 256 };
 
   // Décalage d'une plateforme mobile à l'instant t.
   const offset = (surface, t) => (surface.move ? surface.move(t) : ZERO);
@@ -132,6 +132,9 @@
     const upJumps = !climbZone && !water;
     const jumpKey = Boolean(k & KEY.jump) || (up && upJumps);
     const jumpPressed = (Boolean(k & KEY.jump) || (upPressed && upJumps)) && !body.jumpHeld;
+
+    // --- Danse : on s'arrête dès qu'on bouge ou qu'on quitte le sol ---
+    if (body.dance && (dir || jumpKey || up || k & KEY.down || !body.ground || body.sit)) body.dance = false;
 
     // --- Assis : on se lève dès qu'on bouge ---
     if (body.sit) {

@@ -53,6 +53,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-status { position: absolute; top: 14px; left: 50%; z-index: 3; margin: 0; padding: 7px 14px; border-radius: 999px; background: rgba(16, 12, 30, .85); color: #fff; font-size: 13px; font-weight: 700; transform: translateX(-50%); }
 .monde-status[data-status="retry"], .monde-status[data-status="connecting"] { animation: monde-pulse 1s ease-in-out infinite alternate; }
 .monde-status[data-status="off"] { background: rgba(120, 18, 40, .9); }
+.monde-status-here { margin-left: 6px; padding: 3px 10px; border: 0; border-radius: 999px; background: #ffd23e; color: #1a1420; font: 800 12px var(--font); cursor: pointer; }
 @keyframes monde-pulse { to { opacity: .55; } }
 .monde-toast { position: absolute; bottom: 18px; left: 50%; z-index: 3; margin: 0; padding: 8px 14px; border-radius: 999px; background: rgba(16, 12, 30, .9); font-size: 13px; font-weight: 600; transform: translateX(-50%); }
 
@@ -109,6 +110,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-emotes button:hover { border-color: var(--line); background: var(--surface); transform: translateY(-2px); }
 .monde-emotes button:active { transform: scale(.92); }
 .monde-emotes canvas { width: 30px; height: 30px; }
+.monde-emotes .monde-dance { margin-right: 6px; border-color: rgba(183, 124, 255, .35); background: rgba(183, 124, 255, .12); }
 .monde-chat { display: flex; flex: 1; gap: 8px; min-width: 0; }
 .monde-chat input { flex: 1; min-width: 0; height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: 500 14px var(--font); transition: border-color .15s; }
 .monde-chat input::placeholder { color: #6f7581; }

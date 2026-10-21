@@ -53,7 +53,7 @@
       }
       if (closed) return;
       // Seule la toute première connexion crée le salon : une reconnexion le rejoint.
-      const extra = first && options.create ? "&create=1" : "";
+      const extra = (first && options.create ? "&create=1" : "") + (options.query ? `&${options.query}` : "");
       const current = new WebSocket(`${online.server}${path}?ticket=${encodeURIComponent(pass)}${extra}`);
       socket = current;
       current.onopen = () => {

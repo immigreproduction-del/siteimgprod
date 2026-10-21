@@ -693,7 +693,9 @@
     if (appear <= 0.01) return;
 
     // Posture du moment : grimpe, nage, assis, toboggan, ou rien de spécial.
-    const pose = body.climb ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? "slide" : "";
+    const pose = body.climb ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? "slide" : body.dance && grounded ? "dance" : "";
+    // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
+    const beat = time * Math.PI * 4;
 
     // Étirement / écrasement.
     let stretch = 1;
@@ -704,16 +706,18 @@
     if (sinceJump < 0.12) stretch += Math.sin(Math.PI * sinceJump / 0.12) * 0.08;
     if ((grounded || pose === "swim") && speed < 0.05) stretch += Math.sin(anim.breath * 2.6) * 0.018;
     if (pose === "sit") stretch -= 0.06;
+    if (pose === "dance") stretch += Math.cos(beat) * 0.06;
     const squashX = 1 / Math.sqrt(stretch);
 
     const phase = pose === "climb" ? anim.climb : anim.walk;
-    const bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
+    const bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? Math.abs(Math.sin(beat / 2)) * 5 : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
     // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre.
     const back = pose === "climb";
     const lean = pose === "climb" ? Math.sin(phase) * 0.06
       : pose === "sit" ? 0
       : pose === "swim" ? clamp(body.vx / 170, -1, 1) * 0.18
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
+      : pose === "dance" ? Math.sin(beat / 2) * 0.17
       : clamp(body.vx / 250, -1, 1) * 0.09;
 
     const emote = person.emote && now < person.emote.until ? person.emote.e : -1;
@@ -743,6 +747,7 @@
       else if (pose === "swim") { fx = side * 7 - turn * 3; lift = 3 + Math.sin(time * 11 + other) * 3; }
       else if (pose === "sit") { fx = side * 5 + turn * 11; lift = 5; }
       else if (pose === "slide") { fx = side * 6 + turn * 10; lift = 4; }
+      else if (pose === "dance") { fx = side * 9 + Math.sin(beat / 2) * 4; lift = Math.max(0, Math.sin(beat / 2 + other)) * 7; }
       else {
         const swing = grounded ? Math.sin(phase + other) : 0;
         lift = grounded ? Math.max(0, Math.cos(phase + other)) * 4 * clamp(speed, 0, 1) : 3;
@@ -774,6 +779,8 @@
       if (pose === "climb") angle = -side * (Math.PI - 0.32 + reach * 0.16);
       else if (pose === "swim") angle = -side * (1.2 + Math.sin(time * 7 + (side > 0 ? 0 : Math.PI)) * 0.8);
       else if (pose === "slide") angle = -side * 2.6 + Math.sin(time * 20) * 0.08;
+      // Danse : les bras en l'air, l'un après l'autre.
+      else if (pose === "dance") angle = -side * (2.05 + Math.sin(beat / 2 + (side > 0 ? 0 : Math.PI)) * 0.75);
       else if (pose === "sit") angle = side * (0.55 + wave * side);
       else {
         const swing = grounded ? Math.sin(phase + (side > 0 ? Math.PI : 0)) * 0.7 * clamp(speed, 0, 1) : -0.9 * side * 0.6;
@@ -834,6 +841,7 @@
     ctx.restore();
 
     // Effets d'humeur (non déformés).
+    if (pose === "dance") danceNotes(ctx, x, y - (FEET + BODY_H + 4 + hatHeight(look?.h || 0)) * SCALE, time, person.id);
     if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + hatHeight(look?.h || 0)) * SCALE, BODY_W * SCALE, time, emoteAge);
   }
 
@@ -842,6 +850,53 @@
   // ---------- Pseudo et bulles ----------
 
   const wrapCache = new Map();
+  // Deux petites notes qui s'envolent au-dessus de celui qui danse.
+  function danceNotes(ctx, x, top, time, id = "") {
+    const seed = [...String(id)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+    ctx.save();
+    ctx.font = `800 16px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    for (let i = 0; i < 2; i += 1) {
+      const p = (time * 0.55 + i / 2 + seed * 0.13) % 1;
+      const side = (i + seed) % 2 ? 1 : -1;
+      ctx.globalAlpha = Math.sin(p * Math.PI);
+      const nx = x + side * (14 + p * 12) + Math.sin(time * 5 + i) * 3;
+      const ny = top - p * 38;
+      const note = i ? "♫" : "♪";
+      ctx.strokeText(note, nx, ny);
+      ctx.fillStyle = i ? "#ffd23e" : "#b77cff";
+      ctx.fillText(note, nx, ny);
+    }
+    ctx.restore();
+  }
+
+  // Icône du bouton danse : la même pastille que les smileys, avec deux notes.
+  function drawDanceIcon(ctx, cx, cy, r) {
+    ctx.save();
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    const gradient = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    gradient.addColorStop(0, "#b77cff");
+    gradient.addColorStop(1, "#ff6a3d");
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.lineWidth = r * 0.12;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.font = `800 ${Math.round(r * 1.3)}px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = r * 0.16;
+    ctx.strokeText("♫", cx, cy + r * 0.06);
+    ctx.fillStyle = "#fff6d8";
+    ctx.fillText("♫", cx, cy + r * 0.06);
+    ctx.restore();
+  }
+
   function wrap(ctx, text, max) {
     const key = `${text}|${max}`;
     if (wrapCache.has(key)) return wrapCache.get(key);
@@ -866,7 +921,26 @@
     return lines;
   }
 
-  // Pseudo au-dessus de la tête (juste le texte, cerné d'encre), bulles qui sortent de la bouche sur le côté.
+  // Bulle de dialogue : rectangle arrondi et sa petite pointe sur le bord du bas, en un seul tracé
+  // (le contour fait tout le tour, pointe comprise).
+  function bubblePath(ctx, x, y, w, h, r, tail) {
+    const bottom = y + h;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, bottom, r);
+    ctx.arcTo(x + w, bottom, x, bottom, r);
+    if (tail) {
+      ctx.lineTo(tail.x + 6, bottom);
+      ctx.lineTo(tail.tipX, tail.tipY);
+      ctx.lineTo(tail.x - 4, bottom);
+    }
+    ctx.arcTo(x, bottom, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // Pseudo au-dessus de la tête (juste le texte, cerné d'encre) ; la bulle au-dessus du pseudo,
+  // décalée sur le côté, sa pointe vers la tête. Les plus anciennes s'empilent au-dessus et pâlissent.
   function drawLabel(ctx, person, x, y, now, selected) {
     let appear = 1;
     if (person.appear) appear = clamp((now - person.appear) / 300, 0, 1);
@@ -878,14 +952,14 @@
     const head = y + sit - (FEET + BODY_H + hatHeight(person.look?.h || 0)) * SCALE;
 
     const name = person.name.length > 18 ? `${person.name.slice(0, 17)}…` : person.name;
-    ctx.font = `800 12px ${FONT}`;
+    ctx.font = `600 13px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = "rgba(14, 10, 26, .9)";
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = "rgba(30, 20, 40, .85)";
     ctx.strokeText(name, x, head - 9);
-    ctx.fillStyle = person.isMe ? "#ffe08a" : "#ffffff";
+    ctx.fillStyle = person.isMe ? "#ffe08a" : "#f4eef8";
     ctx.fillText(name, x, head - 9);
     if (selected) {
       const w = ctx.measureText(name).width;
@@ -914,59 +988,46 @@
       }
     }
 
-    // Bulles : la plus récente part de la bouche, du côté où l'on regarde (ou du côté où il y a la place).
+    // Bulles : rose pâle, fin contour, texte foncé. Elles partent vers la droite (ou la gauche près du bord).
     const bubbles = person.bubbles;
     if (bubbles.length) {
-      ctx.font = `600 13px ${FONT}`;
-      const turn = clamp(person.anim?.turn ?? 1, -1, 1);
-      const mouthX = x + turn * BODY_W * 0.22 * SCALE;
-      const mouthY = y + sit - (FEET + BODY_H * 0.37) * SCALE;
+      ctx.font = `500 13.5px ${FONT}`;
       const sizes = bubbles.map((bubble) => {
-        const lines = wrap(ctx, bubble.text, 190);
-        return { lines, w: Math.min(214, Math.max(...lines.map((line) => ctx.measureText(line).width)) + 18), h: lines.length * 16 + 10 };
+        const lines = wrap(ctx, bubble.text, 200);
+        return { lines, w: Math.min(224, Math.max(...lines.map((line) => ctx.measureText(line).width)) + 20), h: lines.length * 17 + 10 };
       });
       const widest = Math.max(...sizes.map((size) => size.w));
-      let side = turn >= 0 ? 1 : -1;
-      if (side > 0 && mouthX + 20 + widest > 1276) side = -1;
-      else if (side < 0 && mouthX - 20 - widest < 4) side = 1;
-      let bottom = mouthY + 12;
+      const right = x - 22 + widest <= 1276;
+      const tipY = head - 22;
+      let bottom = tipY - 9;
       for (let i = bubbles.length - 1; i >= 0; i -= 1) {
         const bubble = bubbles[i];
         const { lines, w, h } = sizes[i];
         const newest = i === bubbles.length - 1;
-        const age = now - bubble.at;
-        const left = bubble.until - now;
-        const pop = easeOutBack(clamp(age / 220, 0, 1));
-        const alpha = clamp(left / 450, 0, 1) * (newest ? 1 : 0.62);
-        const bx = side > 0 ? mouthX + 20 : mouthX - 20 - w;
+        const pop = easeOutBack(clamp((now - bubble.at) / 220, 0, 1));
+        const alpha = clamp((bubble.until - now) / 450, 0, 1) * (newest ? 1 : 0.6);
+        const bx = clamp(right ? x - 22 : x + 22 - w, 4, 1276 - w);
         const by = bottom - h;
-        const anchorX = side > 0 ? bx : bx + w;
+        const tail = newest ? { x: clamp(right ? x - 2 : x + 2, bx + 12, bx + w - 12), tipX: x + (right ? -6 : 6), tipY } : null;
+        const pivotX = tail ? tail.x : bx + w / 2;
         ctx.save();
         ctx.globalAlpha = appear * alpha;
-        ctx.translate(anchorX, bottom - 8);
+        ctx.translate(pivotX, bottom);
         ctx.scale(pop, pop);
-        ctx.translate(-anchorX, -(bottom - 8));
-        ctx.shadowColor = "rgba(8, 4, 20, .35)";
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 2;
-        roundRect(ctx, bx, by, w, h, 11);
-        ctx.fillStyle = "rgba(255, 252, 246, .9)";
+        ctx.translate(-pivotX, -bottom);
+        bubblePath(ctx, bx, by, w, h, 9, tail);
+        ctx.fillStyle = "rgba(240, 222, 238, .95)";
         ctx.fill();
-        ctx.shadowColor = "transparent";
-        if (newest) {
-          // La pointe vient de la bouche.
-          ctx.beginPath();
-          ctx.moveTo(anchorX, bottom - 16);
-          ctx.lineTo(mouthX + side * 6, mouthY + 1);
-          ctx.lineTo(anchorX, bottom - 6);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.fillStyle = "#17131c";
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#5b4a60";
+        ctx.stroke();
+        ctx.fillStyle = "#2a2230";
         ctx.textAlign = "left";
-        lines.forEach((line, index) => ctx.fillText(line, bx + 9, by + 5 + 8 + index * 16 + 1));
+        ctx.textBaseline = "middle";
+        lines.forEach((line, index) => ctx.fillText(line, bx + 10, by + 5 + 8.5 + index * 17));
         ctx.restore();
-        bottom = by - 6;
+        bottom = by - 5;
       }
     }
     ctx.restore();
@@ -993,5 +1054,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { COLORS, EYES, HATS, EMOTES, drawCharacter, drawLabel, drawEmoteIcon, kafCoin, heart, roundRect, shade, FONT, INK };
+  window.WorldArt = { COLORS, EYES, HATS, EMOTES, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, kafCoin, heart, roundRect, shade, FONT, INK };
 })();

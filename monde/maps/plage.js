@@ -1471,7 +1471,8 @@
     climbs,
     waters: [SEA],
     // Le Micro-Phare émet Immigré FM : on l'entend de plus en plus fort en s'en approchant.
-    radios: [{ x: PHARE.x, y: PHARE.head, range: 950 }],
+    // Le micro du phare : plein volume sur toute la galerie (et là, la mer se tait), puis ça s'éloigne.
+    radios: [{ x: PHARE.x, y: PHARE.head - 26, y2: PHARE.gallery, full: 70, range: 950 }],
     exits: [
       { side: "left", to: "kafville", spawn: { x: 1240, y: 578, d: -1 } },
       { side: "right", to: "oasis", spawn: { x: 44, y: 560, d: 1 } },

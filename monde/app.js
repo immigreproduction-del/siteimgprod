@@ -11,6 +11,9 @@
   const W = 1280;
   const H = 720;
   const LOOK_KEY = "monde-look";
+  // Cette page : le serveur n'en garde qu'une en ligne par compte (une nouvelle page coupe l'ancienne).
+  const TAB = Array.from(crypto.getRandomValues(new Uint8Array(9)), (byte) => (byte % 36).toString(36)).join("");
+  const PLACE_KEY = "monde-place";      // où j'étais en partant (carte et position), sur cet appareil
   const RESYNC_MS = 1500;           // en mouvement, un rappel de position de temps en temps
   const BUBBLE_MS = 6500;
   const EMOTE_MS = 3200;
@@ -54,7 +57,27 @@
       const saved = JSON.parse(localStorage.getItem(LOOK_KEY) || "null");
       if (saved && [saved.c, saved.e, saved.h].every(Number.isInteger)) return saved;
     } catch {}
-    return { c: Math.floor(Math.random() * Art.COLORS.length), e: 0, h: 0 };
+    const look = { c: Math.floor(Math.random() * Art.COLORS.length), e: 0, h: 0 };
+    try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch {}
+    return look;
+  }
+
+  // Dernier endroit où je me tenais : on y revient à la prochaine visite (rien n'est envoyé au serveur).
+  function loadPlace() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PLACE_KEY) || "null");
+      const map = saved && Maps[saved.map];
+      if (!map || ![saved.x, saved.y].every(Number.isFinite)) return null;
+      if (saved.x < map.walls[0] || saved.x > map.walls[1] || saved.y < 0 || saved.y > H) return null;
+      return { map: saved.map, spawn: { x: saved.x, y: saved.y - 2, d: saved.d === -1 ? -1 : 1 } };
+    } catch { return null; }
+  }
+  let placeSavedAt = 0;
+  function savePlace(now, force = false) {
+    const body = world.me?.body;
+    if (!body || world.leaving || (!force && (now - placeSavedAt < 2000 || !body.ground || body.ground.move))) return;
+    placeSavedAt = now;
+    try { localStorage.setItem(PLACE_KEY, JSON.stringify({ map: world.mapId, x: Math.round(body.x), y: Math.round(body.y), d: body.d })); } catch {}
   }
   function saveLook() { try { localStorage.setItem(LOOK_KEY, JSON.stringify(world.look)); } catch {} }
 
@@ -82,6 +105,7 @@
     body.upHeld = Boolean(s.k & KEY.up);
     body.climb = Boolean(s.k & FLAG.climb);
     body.sit = Boolean(s.k & FLAG.sit);
+    body.dance = Boolean(s.k & FLAG.dance);
     body.ground = null;
     if (s.k & FLAG.ground) {
       // Au sol chez lui : on le pose sur la même surface ici, sans fausse retombée.
@@ -103,7 +127,7 @@
   }
 
   function stateOf(body) {
-    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) };
+    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) };
   }
 
   // ---------- Réseau ----------
@@ -127,6 +151,7 @@
     Sound?.setAmbience(mapId);
 
     const connection = window.ImmigreOnline.open(`/world/${mapId}`, {
+      query: `tab=${TAB}`,
       onStatus: (status, detail) => {
         if (world.connection !== connection) return;
         world.online = status === "online";
@@ -289,6 +314,7 @@
     last = now;
     if (world.map && world.me) {
       accumulator += dt;
+      enterDoor(now);
       world.me.body.k = world.leaving ? 0 : world.keys;
       let t = clock() - accumulator;
       while (accumulator >= STEP) {
@@ -299,7 +325,8 @@
           person.body.prevY = person.body.y;
           step(person.body, world.map);
         }
-        if (!world.people.has(world.me.id)) {
+        // En partant, on reste figé pendant le fondu.
+        if (!world.people.has(world.me.id) && !world.leaving) {
           world.me.body.prevX = world.me.body.x;
           world.me.body.prevY = world.me.body.y;
           step(world.me.body, world.map);
@@ -308,6 +335,7 @@
       }
       world.map.t = clock();
       syncMe(now);
+      savePlace(now);
       checkExits(now);
       animate(dt, now);
       draw(now, accumulator / STEP);
@@ -446,6 +474,20 @@
   // Devant une porte, à sa hauteur (elle peut être en étage).
   const atDoor = (body, door) => Math.abs(body.x - door.x) < door.w / 2 && (door.y === undefined || Math.abs(body.y - door.y) < 30);
 
+  // Porte : ↓ devant (et à sa hauteur, si elle est en étage). Vérifié avant la physique pour que
+  // ↓ ne fasse pas d'abord descendre de la plateforme : on entre sans tomber.
+  function enterDoor(now) {
+    const body = world.me.body;
+    if (world.leaving || !(world.keys & KEY.down) || body.climb) return;
+    const exit = (world.map.exits || []).find((item) => item.door && Maps[item.to] && atDoor(body, item.door));
+    if (!exit) return;
+    savePlace(now, true);
+    world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
+    body.vx = 0;
+    body.vy = 0;
+    Sound?.play("whoosh");
+  }
+
   function checkExits(now) {
     const body = world.me.body;
     if (world.leaving) {
@@ -462,9 +504,8 @@
         : exit.side === "bottom" ? inRange && body.y >= exit.y
         : exit.side === "top" ? inRange && body.y <= exit.y
         : false;
-      // Porte : ↓ devant (et à sa hauteur, si elle est en étage).
-      const inDoor = exit.door && !body.climb && body.k & KEY.down && atDoor(body, exit.door);
-      if ((atEdge || inDoor) && Maps[exit.to]) {
+      if (atEdge && Maps[exit.to]) {
+        savePlace(now, true);
         world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
         Sound?.play("whoosh");
         return;
@@ -593,6 +634,19 @@
     badge.dataset.status = status;
     badge.textContent = { connecting: "Connexion…", retry: "Reconnexion…", online: "", off: detail || "Déconnecté", paused: "En pause" }[status] ?? "";
     badge.hidden = status === "online";
+    // Ouvert dans une autre page : on peut reprendre ici (c'est alors l'autre page qui s'arrête).
+    if (status === "off" && detail === "Ouvert ailleurs.") {
+      badge.textContent = "Le Kafmonde est ouvert dans une autre page. ";
+      const here = document.createElement("button");
+      here.type = "button";
+      here.className = "monde-status-here";
+      here.textContent = "Jouer ici";
+      here.addEventListener("click", () => {
+        const body = world.me?.body;
+        connect(world.mapId, body ? { x: body.x, y: body.y - 2, d: body.d } : undefined);
+      });
+      badge.append(here);
+    }
   }
 
   function updateCount() {
@@ -662,8 +716,28 @@
     Sound?.play("pop", { x: me.body.x });
     send({ t: "emo", e: index });
   }
+  // Danse : on danse jusqu'à ce qu'on bouge. Les autres le voient (et ceux qui arrivent aussi).
+  function dance() {
+    const body = world.me?.body;
+    if (!body || !world.online || !body.ground || body.climb || body.swim) return;
+    body.dance = !body.dance;
+    world.sentKeys = -1;
+    if (body.dance) Sound?.play("pop", { x: body.x });
+  }
   function buildEmotes() {
     const bar = $("#mondeEmotes");
+    const danceButton = document.createElement("button");
+    danceButton.type = "button";
+    danceButton.className = "monde-dance";
+    danceButton.title = "Danser (0)";
+    danceButton.setAttribute("aria-label", "Danser");
+    const danceIcon = document.createElement("canvas");
+    danceIcon.width = 64;
+    danceIcon.height = 64;
+    Art.drawDanceIcon(danceIcon.getContext("2d"), 32, 32, 26);
+    danceButton.append(danceIcon);
+    danceButton.addEventListener("click", dance);
+    bar.append(danceButton);
     Art.EMOTES.forEach((item, index) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -679,6 +753,7 @@
     });
     document.addEventListener("keydown", (event) => {
       if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "0") return dance();
       const index = Number(event.key) - 1;
       if (index >= 0 && index < 9 && index < Art.EMOTES.length) emote(index);
     });
@@ -851,7 +926,10 @@
     buildHistory();
     new ResizeObserver(resize).observe(stage);
     const wanted = new URLSearchParams(location.search).get("carte");
-    connect(Maps[wanted] ? wanted : "kafville");
+    const place = Maps[wanted] ? null : loadPlace();
+    if (place) connect(place.map, place.spawn);
+    else connect(Maps[wanted] ? wanted : "kafville");
+    addEventListener("pagehide", () => savePlace(performance.now(), true));
     resize();
     requestAnimationFrame((now) => { last = now; requestAnimationFrame(frame); });
   }
