@@ -355,7 +355,7 @@
     surfaces,
     climbs,
     exits: [
-      { side: "left", to: "kafville", spawn: { x: 165, y: 427, d: 1 } },
+      { side: "left", to: "kafville", spawn: { x: 185, y: 442, d: 1 } },
       { side: "right", to: "kafkuisine", spawn: { x: 40, y: 655, d: 1 } },
     ],
     paintSky,
