@@ -1,12 +1,13 @@
-/* Le tchat du lieu : les bulles de chacun et ce qui s'y passe (arrivées, départs, verres, tournées,
-   niveaux). Sur ordi c'est un tiroir sur le bas de la scène, ouvert quand on écrit ou épinglé par le
-   bouton ; sur téléphone il reste ouvert sous la scène. Un clic sur un pseudo ouvre sa fiche. */
+/* Le tchat du lieu : les bulles de chacun et ce qui s'y passe (arrivées, départs, gestes, amis), et
+   les chuchotements (que soi seul voit). Sur ordi c'est un tiroir sur le bas de la scène, ouvert quand
+   on écrit ou épinglé par le bouton ; sur téléphone il reste ouvert sous la scène. Un clic sur un
+   pseudo ouvre sa fiche ; sur un chuchotement, on lui répond. */
 (() => {
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
   const MAX = 80;
-  const state = { lines: [], muted: new Set(), unread: 0, always: false, pinned: false, onName: null };
+  const state = { lines: [], muted: new Set(), unread: 0, always: false, pinned: false, onName: null, onWhisper: null };
 
   const list = () => $("#mondeHistory");
   const visible = () => state.always || state.pinned || document.activeElement === $("#mondeInput");
@@ -28,13 +29,13 @@
     }
   }
 
-  function nameButton(id, name, color) {
+  function nameButton(id, name, color, onClick = () => state.onName?.(id)) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "monde-line-name";
     button.textContent = name;
     if (color) button.style.setProperty("--c", color);
-    button.addEventListener("click", () => state.onName?.(id));
+    button.addEventListener("click", onClick);
     return button;
   }
 
@@ -43,6 +44,19 @@
     item.className = "monde-line";
     if (line.kind === "say") {
       item.append(nameButton(line.id, line.name, line.color), document.createTextNode(` ${line.text}`));
+      return item;
+    }
+    // Chuchotement : reçu (« Bobette te chuchote ») ou envoyé (« À Bobette »). Le pseudo sert à répondre.
+    if (line.kind === "wsp") {
+      item.classList.add("is-whisper");
+      const name = nameButton(line.id, line.name, line.color, () => state.onWhisper?.({ id: line.id, name: line.name }));
+      name.title = `Chuchoter à ${line.name}`;
+      const icon = document.createElement("span");
+      icon.className = "monde-line-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "🤫";
+      if (line.mine) item.append(icon, document.createTextNode("À "), name, document.createTextNode(` : ${line.text}`));
+      else item.append(icon, name, document.createTextNode(` te chuchote : ${line.text}`));
       return item;
     }
     // Ligne du lieu : des bouts de texte et des pseudos cliquables.
@@ -56,12 +70,23 @@
       item.append(icon);
     }
     const text = document.createElement("span");
-    for (const part of line.parts) text.append(typeof part === "string" ? document.createTextNode(part) : nameButton(part.id, part.name, part.color));
+    for (const part of line.parts) {
+      if (typeof part === "string") text.append(document.createTextNode(part));
+      // Un petit bouton dans la ligne (accepter une demande d'ami…).
+      else if (part.action) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "monde-line-action";
+        button.textContent = part.action;
+        button.addEventListener("click", () => { if (part.onClick() !== false) button.disabled = true; });
+        text.append(" ", button);
+      } else text.append(nameButton(part.id, part.name, part.color));
+    }
     item.append(text);
     return item;
   }
 
-  const hidden = (line) => line.kind === "say" && state.muted.has(line.id);
+  const hidden = (line) => (line.kind === "say" || line.kind === "wsp") && !line.mine && state.muted.has(line.id);
 
   function render() {
     list().replaceChildren(...state.lines.filter((line) => !hidden(line)).map(lineElement));
@@ -78,12 +103,13 @@
     box.append(lineElement(line));
     while (box.children.length > MAX) box.firstChild.remove();
     if (follow) box.scrollTop = box.scrollHeight;
-    if (line.kind === "say" && !line.mine && !visible()) setUnread(state.unread + 1);
+    if ((line.kind === "say" || line.kind === "wsp" || line.loud) && !line.mine && !visible()) setUnread(state.unread + 1);
   }
 
   window.WorldChat = {
-    build({ onName }) {
+    build({ onName, onWhisper }) {
       state.onName = onName;
+      state.onWhisper = onWhisper;
       const button = $("#mondeLogOpen");
       const input = $("#mondeInput");
       // Garde le focus dans le champ quand on clique le bouton pendant qu'on écrit.
@@ -96,15 +122,22 @@
       });
       sync();
     },
-    // En arrivant dans un lieu : les dernières bulles gardées par le serveur.
+    // En arrivant dans un lieu : les dernières bulles gardées par le serveur. Les chuchotements
+    // suivent d'un lieu à l'autre (le serveur ne les garde pas).
     reset(lines = [], colorOf = () => "") {
-      state.lines = lines.map((line) => ({ kind: "say", ...line, color: colorOf(line.id) }));
+      const whispers = state.lines.filter((line) => line.kind === "wsp").slice(-10);
+      state.lines = [...lines.map((line) => ({ kind: "say", ...line, color: colorOf(line.id) })), ...whispers];
       setUnread(0);
       render();
     },
+    // Un chuchotement, reçu ou envoyé (mine : « À … »).
+    whisper(line, { color = "", mine = false } = {}) { add({ kind: "wsp", ...line, color, mine }); },
+    // Ouvert (on lit les lignes en direct) ou replié.
+    isOpen: () => visible(),
     say(line, { color = "", mine = false } = {}) { add({ kind: "say", ...line, color, mine }); },
-    // parts : textes et pseudos ({ id, name, color }) ; tone : join, leave, info.
-    system(parts, { icon = "", tone = "info" } = {}) { add({ kind: "system", parts, icon, tone }); },
+    // parts : textes, pseudos ({ id, name, color }) et boutons ({ action, onClick }) ; tone : join,
+    // leave, info, friend. loud : compte comme un message pas lu.
+    system(parts, { icon = "", tone = "info", loud = false } = {}) { add({ kind: "system", parts, icon, tone, loud }); },
     mute(muted) { state.muted = muted; render(); },
     // Toujours ouvert (téléphone) ou en tiroir (ordi).
     keepOpen(open) {

@@ -332,6 +332,24 @@
       hiss(o, { dur: 0.9, vol: 0.05, type: "lowpass", freq: 300, brown: true, attack: 0.4 });
       tone(o, { f0: 90, f1: 70, dur: 0.9, vol: 0.03, attack: 0.4, filter: { freq: 300 } });
     },
+    // Un chuchotement reçu : un « pssst » et une petite note.
+    psst: (o) => {
+      hiss(o, { dur: 0.08, vol: 0.05, type: "highpass", freq: 4200, attack: 0.02 });
+      hiss(o, { t0: 0.11, dur: 0.32, vol: 0.06, type: "highpass", freq: 3800, attack: 0.08 });
+      tone(o, { type: "triangle", f0: 1320, t0: 0.42, dur: 0.18, vol: 0.05 });
+    },
+    // Halloween : le rire de la citrouille, les chauves-souris, le bonbon croqué, le sort, le fantôme.
+    cackle: (o) => { for (let i = 0; i < 7; i += 1) vocal(o, { t0: i * 0.12, dur: 0.1, f0: 620 - i * 18, f1: 540 - i * 18, from: [700, 1200, 2600], to: [640, 1100, 2500], vol: 0.11 }); },
+    squeak: (o) => { for (let i = 0; i < 3; i += 1) tone(o, { f0: 3200 + Math.random() * 900, f1: 2400, t0: i * 0.09 + Math.random() * 0.03, dur: 0.04, vol: 0.04 }); },
+    crunch: (o) => { for (let i = 0; i < 4; i += 1) hiss(o, { t0: i * 0.07, dur: 0.05, vol: 0.12, freq: 1800 + Math.random() * 1500, q: 0.9 }); },
+    spell: (o) => {
+      [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(o, { type: "triangle", f0: f, t0: i * 0.06, dur: 0.35, vol: 0.06 }));
+      hiss(o, { dur: 0.6, vol: 0.06, type: "highpass", freq: 5000, attack: 0.05 });
+    },
+    boo: (o) => {
+      const osc = vocal(o, { dur: 1.1, f0: 300, f1: 220, from: [300, 700, 2400], to: [350, 650, 2300], vol: 0.14 });
+      wobble(osc.frequency, 6, 18, 0, 1.1);
+    },
   };
 
   // Où j'ai les oreilles (mis à jour par app.js) : un bruit du décor placé en (x, y) baisse avec la distance.

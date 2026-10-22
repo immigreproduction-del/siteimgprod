@@ -37,7 +37,7 @@
     {
       title: "Ton XP et tes Kafpoints",
       targets: ["#mondeMe"],
-      html: "Bouge, parle, danse : chaque minute active te rapporte <b>1 XP</b> (au dodo, rien). Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte (flèche du bas devant le comptoir) : bières, cocktails, tournée générale.",
+      html: "Bouge, parle, danse : trois minutes éveillées te rapportent <b>1 XP</b> (au dodo, rien). Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte (flèche du bas devant le comptoir) : bières, cocktails, tournée générale.",
     },
     {
       title: "Ton perso",

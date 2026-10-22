@@ -7,8 +7,8 @@ import { ensureKafpointsSchema, kafDay } from "./_kafpoints.js";
 // signé que le serveur online vérifie avant de mettre le verre dans la main du joueur. Pareil pour
 // les effets de la cabine du DJ (confettis, fumée, lasers), que toute la salle voit.
 
-export const UNITS_PER_XP = 2;     // une minute éveillée (deux tranches de 30 s : bouger, parler, danser…) = 1 XP
-export const DAILY_UNITS = 240;    // au plus 2 h d'activité comptées par jour (120 XP)
+export const UNITS_PER_XP = 6;     // trois minutes éveillées (six tranches de 30 s : bouger, parler, danser…) = 1 XP ; au dodo, rien
+export const DAILY_UNITS = 240;    // au plus 2 h d'activité comptées par jour (40 XP)
 export const DRINK_SECONDS = 240;  // un verre reste en main 4 minutes
 const ROUND_SECONDS = 60;          // une tournée se donne tout de suite, dans le lieu où on l'a payée
 
@@ -83,7 +83,7 @@ export async function mondeXp(db, userId) {
 }
 
 // Tranches d'activité d'un joueur, dans la limite du jour : 1 XP chaque fois que le total du jour passe
-// un nombre pair de tranches. Tout est calculé dans la requête, pour que deux lieux qui envoient en même
+// un multiple de UNITS_PER_XP. Tout est calculé dans la requête, pour que deux lieux qui envoient en même
 // temps ne dépassent pas la limite ni ne comptent deux fois la même minute.
 export async function addActivity(db, userId, units) {
   const day = kafDay();

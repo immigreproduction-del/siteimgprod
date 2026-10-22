@@ -290,8 +290,8 @@
   // ---------------------------------------------------------------- chapeaux et accessoires de tête
   // Dessinés de trois quarts, le visage vers la droite, dans des unités où la tête fait 40 de large :
   // A = { x, y : le haut de la tête, w : sa largeur, ear : l'oreille visible, mouth : la bouche } (coordonnées du perso).
-  const HAT_UP = [0, 3, 7, 19, 11, 10, 26, 11, 4, 4, 13, 27];   // hauteur au-dessus du crâne (unités du chapeau)
-  const HAT_COVER = new Set([2, 3, 4, 5, 6, 11]);              // ceux qui cachent une mèche, une antenne...
+  const HAT_UP = [0, 3, 7, 19, 11, 10, 26, 11, 4, 4, 13, 27, 35, 22];   // hauteur au-dessus du crâne (unités du chapeau)
+  const HAT_COVER = new Set([2, 3, 4, 5, 6, 11, 12, 13]);              // ceux qui cachent une mèche, une antenne...
   function hat(ctx, h, A, t) {
     if (!h) return;
     const u = A.w / 40, ex = (A.ear[0] - A.x) / u, ey = (A.ear[1] - A.y) / u, mx = (A.mouth[0] - A.x) / u, my = (A.mouth[1] - A.y) / u;
@@ -410,6 +410,9 @@
         ctx.restore();
         break;
       }
+      case 12: case 13: // Halloween : chapeau de sorcière, citrouille (dessinés par art.js)
+        window.WorldArt?.halloweenHat(ctx, h, t);
+        break;
     }
     ctx.restore();
   }

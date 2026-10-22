@@ -60,7 +60,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-brand small { display: flex; align-items: center; gap: 6px; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .monde-brand small::before { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 6px var(--pink); content: ""; }
 
-.monde-count { flex: none; margin: 0 0 0 auto; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.monde-count { flex: none; margin: 0 0 0 auto; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; transition: border-color .15s, color .15s, background .15s; }
+/* Le nombre de présents ouvre le plan. */
+.monde-count:hover, .monde-count[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: var(--surface-2); color: var(--text); }
 .monde-count::before { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); content: ""; vertical-align: 1px; }
 
 .monde-tools { display: flex; flex: none; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); }
@@ -80,6 +82,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-coin { flex: none; width: 18px; height: 18px; }
 /* Nouveauté pas encore ouverte : un point doré qui clignote. */
 .monde-me[data-fresh="true"]::after { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--bg), 0 0 10px var(--gold); content: ""; animation: monde-blink 1.2s ease-in-out infinite; }
+
+/* Des demandes d'ami en attente : leur nombre sur le bouton des amis. */
+.monde-tool-badge { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--pink); color: #2a0718; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
 
 #mondeSoundOpen .monde-sound-off { display: none; }
 #mondeSoundOpen[data-muted="true"] .monde-sound-off { display: inline; }
@@ -163,6 +168,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 @keyframes monde-fade { from { opacity: 0; transform: translate(-50%, 4px); } }
 @keyframes monde-drop { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes monde-pop { from { opacity: 0; transform: translate(-50%, -46%) scale(.96); } }
+@keyframes monde-rise { from { opacity: 0; transform: translateY(14px); } }
 
 /* Aide */
 .monde-help { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 22px 24px 20px; overflow: auto; transform: translate(-50%, -50%); animation: monde-pop .25s ease-out; }
@@ -247,6 +253,56 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-look-page { display: grid; gap: 14px; }
 .monde-look-page[hidden] { display: none; }
 
+/* Amis : demandes reçues, la liste (en ligne d'abord, avec leur lieu), demandes envoyées */
+.monde-friends { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; flex-direction: column; width: min(320px, calc(100% - 20px)); max-height: calc(100% - 20px); padding: 16px 14px 12px; animation: monde-drop .18s ease-out; }
+.monde-friends h2 { margin: 0 40px 10px 4px; }
+.monde-friends-body { display: grid; gap: 12px; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; }
+.monde-friends h3, .monde-plan h3 { margin: 0 4px 6px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.monde-friends ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.monde-friend { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 6px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .03); }
+.monde-friend-avatar { position: relative; display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: var(--surface-3); color: var(--gold); font: 700 15px var(--sign); }
+.monde-friend-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.monde-friend[data-online="true"] .monde-friend-avatar::after { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--surface), 0 0 6px var(--green); content: ""; }
+.monde-friend-text { display: grid; flex: 1; min-width: 0; }
+.monde-friend-text strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.monde-friend-text small { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.monde-friend[data-online="true"] small { color: #9fe8c9; }
+.monde-friend-act { flex: none; min-width: 30px; height: 30px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 800; }
+.monde-friend-act:hover { background: var(--surface-3); color: var(--text); }
+.monde-friend-act.is-yes { border: 0; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; }
+.monde-friend-act.is-sure { border-color: rgba(255, 107, 122, .6); color: #ffb3bb; }
+.monde-friends-empty { margin: 4px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.monde-panel-note { margin: 10px 4px 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* Le plan : la grande rue en miniatures collées, le Plateau au-dessus, les intérieurs en dessous */
+.monde-plan { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(760px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px 20px 16px; overflow: auto; transform: translate(-50%, -50%); animation: monde-pop .22s ease-out; }
+.monde-plan h2 { margin: 0 40px 2px 0; }
+.monde-plan-sum { margin: 0 40px 14px 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.monde-plan-row { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.monde-plan-row.is-above { margin-bottom: 10px; }
+.monde-plan-row.is-street { gap: 2px; margin-bottom: 16px; padding: 2px; border-radius: 14px; background: rgba(255, 255, 255, .08); }
+.monde-plan-row.is-inside { gap: 8px; }
+.monde-plan-place { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #120d1f; box-shadow: 0 0 0 1px var(--line); }
+.monde-plan-row.is-street .monde-plan-place { border-radius: 3px; }
+.monde-plan-row.is-street .monde-plan-place:first-child { border-radius: 12px 3px 3px 12px; }
+.monde-plan-row.is-street .monde-plan-place:last-child { border-radius: 3px 12px 12px 3px; }
+.monde-plan-place canvas { display: block; width: 100%; height: 100%; }
+.monde-plan-place[data-empty="true"] canvas { filter: saturate(.55) brightness(.75); }
+.monde-plan-place[data-here="true"] { z-index: 1; box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(255, 210, 62, .45); }
+/* Un fil entre le Plateau et les Toits, juste en dessous. */
+.monde-plan-row.is-above .monde-plan-place { overflow: visible; }
+.monde-plan-row.is-above .monde-plan-place canvas { border-radius: 10px; }
+.monde-plan-row.is-above .monde-plan-place::after { position: absolute; top: 100%; left: 50%; width: 2px; height: 12px; background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .45) 0 3px, transparent 3px 6px); content: ""; }
+.monde-plan-name { position: absolute; right: 0; bottom: 0; left: 0; padding: 14px 7px 5px; overflow: hidden; background: linear-gradient(180deg, transparent, rgba(8, 5, 16, .85)); color: #fff; font: 700 13px/1.1 var(--sign); letter-spacing: .04em; text-overflow: ellipsis; white-space: nowrap; }
+.monde-plan-row.is-above .monde-plan-name { border-radius: 0 0 10px 10px; }
+.monde-plan-count { position: absolute; top: 5px; right: 5px; display: flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: rgba(12, 8, 24, .85); color: #fff; font-size: 12px; font-weight: 800; }
+.monde-plan-count::before { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); content: ""; }
+.monde-plan-faces { position: absolute; bottom: 24px; left: 6px; display: flex; }
+.monde-plan-face { display: grid; width: 22px; height: 22px; margin-right: -5px; place-items: center; overflow: hidden; border: 2px solid var(--green); border-radius: 50%; background: var(--surface-3); color: var(--gold); font: 700 11px var(--sign); }
+.monde-plan-face img { width: 100%; height: 100%; object-fit: cover; }
+.monde-plan-face.is-more { width: auto; min-width: 22px; padding: 0 4px; border-color: var(--line-strong); border-radius: 999px; color: #fff; font: 800 10px var(--font); }
+.monde-plan-you { position: absolute; top: 5px; left: 5px; padding: 2px 8px; border-radius: 999px; background: var(--gold); color: #2a1900; font-size: 11px; font-weight: 800; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+
 /* Son */
 .monde-sound { position: absolute; top: 10px; right: 10px; z-index: 4; display: grid; gap: 9px; width: 256px; padding: 16px; animation: monde-drop .18s ease-out; }
 .monde-sound-row { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
@@ -274,13 +330,27 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-line { padding: 2px 0; color: #fff; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, .8); }
 .monde-line-name { padding: 0; border: 0; border-radius: 4px; background: none; color: var(--c, var(--gold)); font: inherit; font-weight: 700; text-shadow: inherit; }
 .monde-line-name:hover { text-decoration: underline; }
-.monde-line:not(.is-system) > .monde-line-name::after { color: var(--muted); font-weight: 500; content: " :"; }
+.monde-line:not(.is-system, .is-whisper) > .monde-line-name::after { color: var(--muted); font-weight: 500; content: " :"; }
 /* Ce qui se passe dans le lieu : plus discret que les bulles. */
 .monde-line.is-system { display: flex; align-items: baseline; gap: 6px; color: var(--muted); font-size: 12px; font-style: italic; }
 .monde-line.is-system .monde-line-name { font-style: normal; }
 .monde-line-icon { flex: none; font-style: normal; }
 .monde-line[data-tone="join"]::before, .monde-line[data-tone="leave"]::before { flex: none; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); content: ""; }
 .monde-line[data-tone="leave"]::before { background: #6c6182; box-shadow: none; }
+.monde-line[data-tone="friend"] { color: #d9c9ff; }
+.monde-line-action { margin-left: 2px; padding: 1px 9px; border: 0; border-radius: 999px; background: var(--gold); color: #2a1900; font: 800 11px var(--font); font-style: normal; text-shadow: none; vertical-align: 1px; }
+.monde-line-action:disabled { opacity: .45; cursor: default; }
+/* Chuchotements : violets, en italique, seul celui à qui ils sont adressés les voit. */
+.monde-line.is-whisper { color: #e7d6ff; font-style: italic; }
+.monde-line.is-whisper .monde-line-name { font-style: normal; }
+.monde-line.is-whisper .monde-line-icon { margin-right: 5px; font-style: normal; }
+
+/* Le champ du tchat en mode chuchotement : l'étiquette « À Bobette » devant. */
+.monde-whisper { display: inline-flex; flex: none; align-items: center; gap: 5px; max-width: 45%; height: 30px; padding: 0 4px 0 10px; border: 1px solid rgba(141, 92, 255, .6); border-radius: 999px; background: rgba(141, 92, 255, .22); color: #eadcff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.monde-whisper b { overflow: hidden; text-overflow: ellipsis; }
+.monde-whisper button { display: grid; flex: none; width: 22px; height: 22px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); font-size: 14px; line-height: 1; }
+.monde-whisper button:hover { background: rgba(255, 255, 255, .22); }
+.monde-chat:has(.monde-whisper:not([hidden])) { border-color: rgba(141, 92, 255, .55); }
 
 /* ---------- Écran géant de la Kafboîte : sous la toile, visible par le trou laissé dans le mur ---------- */
 .monde-stage.has-screen canvas#mondeCanvas { background: transparent; }
@@ -359,7 +429,16 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-send { width: 38px; padding: 0; justify-content: center; }
   .monde-send span { display: none; }
   .monde-look-body { grid-template-columns: 1fr; justify-items: center; }
-  .monde-sound, .monde-card, .monde-profile, .monde-bar { top: 8px; right: 8px; }
+  .monde-sound, .monde-card, .monde-profile, .monde-bar, .monde-friends { top: 8px; right: 8px; }
+  /* Le plan et les amis : la scène est trop petite, ils remontent du bas de l'écran. */
+  .monde-plan, .monde-friends { position: fixed; top: auto; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); left: max(10px, env(safe-area-inset-left)); z-index: 20; width: auto; max-height: min(72dvh, calc(100dvh - 110px)); background: #181127; transform: none; animation: monde-rise .2s ease-out; }
+  .monde-plan { padding: 14px 12px 12px; }
+  .monde-plan-name { padding: 10px 4px 3px; font-size: 10px; }
+  .monde-plan-you { top: 3px; left: 3px; padding: 1px 5px; font-size: 9px; }
+  .monde-plan-count { top: 3px; right: 3px; padding: 1px 5px; font-size: 10px; }
+  .monde-plan-faces { bottom: 16px; left: 3px; }
+  .monde-plan-face { width: 18px; height: 18px; font-size: 9px; }
+  .monde-whisper { max-width: 40%; padding-left: 8px; font-size: 12px; }
 }
 /* ---------- Manette tactile ----------
    Seulement sur les écrans tactiles sans souris. Sur téléphone, une ligne juste sous la scène ;

@@ -1,7 +1,7 @@
 /* Mon XP dans le Kafmonde et mes Kafpoints, en haut de l'écran, avec la fiche détaillée.
    L'XP est un simple nombre, sans niveaux (comme sur Blablaland). Elle vient du serveur online :
-   chaque tranche de 30 s où l'on fait quelque chose compte (message « act »), une minute éveillée
-   rapporte 1 XP, le site crédite par paquets et renvoie le compte exact (message « xp »). Entre deux,
+   seul le temps éveillé compte, par tranches de 30 s (message « act »), et trois minutes éveillées
+   rapportent 1 XP, le site crédite par paquets et renvoie le compte exact (message « xp »). Entre deux,
    on avance ici, pour que le compteur bouge tout de suite. Les règles sont celles de
    functions/api/_monde.js. */
 (() => {
@@ -14,7 +14,7 @@
   const state = {
     ready: false, xp: 0, today: 0, balance: 0, menu: [],
     pending: 0,              // tranches comptées ici mais pas encore confirmées par le site
-    rules: { unitsPerXp: 2, unitSeconds: 30, dailyUnits: 240, drinkSeconds: 240 },
+    rules: { unitsPerXp: 6, unitSeconds: 30, dailyUnits: 240, drinkSeconds: 240 },
   };
   const handlers = { change: [] };
   const emit = (name, value) => handlers[name].forEach((handler) => handler(value));
@@ -32,12 +32,14 @@
     }
   }
 
-  // Une tranche comptée par le serveur (rien au-delà des 2 h du jour) : 1 XP toutes les deux.
-  function unit() {
-    if (!state.ready || state.today >= state.rules.dailyUnits) return;
-    state.today += 1;
-    state.pending += 1;
-    if (state.today % state.rules.unitsPerXp === 0) state.xp += 1;
+  // Des tranches comptées par le serveur (rien au-delà des 2 h du jour) : 1 XP toutes les unitsPerXp.
+  function unit(count = 1) {
+    if (!state.ready) return;
+    for (let i = 0; i < count && state.today < state.rules.dailyUnits; i += 1) {
+      state.today += 1;
+      state.pending += 1;
+      if (state.today % state.rules.unitsPerXp === 0) state.xp += 1;
+    }
     render();
   }
 
@@ -74,7 +76,7 @@
       ? `Aujourd'hui : les ${minutes(state.rules.dailyUnits)} sont faites, l'XP reprend demain.`
       : `Aujourd'hui : ${minutes(state.today)} d'activité comptées sur ${minutes(state.rules.dailyUnits)}.`;
     const minute = (state.rules.unitsPerXp * state.rules.unitSeconds) / 60;
-    $("#mondeProfileRule").textContent = `Bouge, parle, danse, trinque : chaque ${minute === 1 ? "minute" : `${minute} min`} éveillée rapporte 1 XP. Au dodo, rien.`;
+    $("#mondeProfileRule").textContent = `Bouge, parle, danse, trinque : ${minute === 1 ? "chaque minute éveillée rapporte" : `${minute} minutes éveillées rapportent`} 1 XP. Au dodo, rien.`;
     $("#mondeProfileKp").textContent = number.format(state.balance);
     emit("change", state);
   }

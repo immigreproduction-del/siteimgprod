@@ -13,6 +13,9 @@
   const Bar = window.WorldBar;
   const Chat = window.WorldChat;
   const Gestes = window.WorldGestes;
+  const Amis = window.WorldAmis;
+  const Plan = window.WorldPlan;
+  const Fete = window.WorldFete;
   const W = 1280;
   const H = 720;
   const LOOK_KEY = "monde-look";
@@ -65,6 +68,7 @@
     me: null,
     people: new Map(),       // id → personnage (moi compris)
     population: 0,           // joueurs dans tout le Kafmonde (toutes cartes), donné par le serveur
+    mapCounts: {},           // et sur chaque carte (id → présents), pour le plan
     connection: null,
     online: false,
     keys: 0,
@@ -298,6 +302,9 @@
           world.people.set(person.id, other);
         }
         Chat.reset(message.history || [], (id) => colorOf(world.people.get(id)));
+        // Mes amis et mes demandes en attente (le serveur les a lus en m'ouvrant la porte).
+        Amis?.welcome(message);
+        Fete?.welcome();
         // idle : déjà immobile depuis un moment (reconnexion en plein dodo) ; le lieu le redit à ceux qui arrivent.
         send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000) });
         world.sentMoving = true;
@@ -345,11 +352,12 @@
       // Le total du Kafmonde a changé (quelqu'un est arrivé ou parti, n'importe où).
       case "pop":
         world.population = Number.isInteger(message.n) ? message.n : 0;
+        if (message.maps && typeof message.maps === "object") world.mapCounts = message.maps;
         updateCount();
         break;
-      // Une tranche de 30 s d'activité vient d'être comptée.
+      // Des tranches de 30 s éveillées viennent d'être comptées.
       case "act":
-        Hud.unit();
+        Hud.unit(Number.isInteger(message.n) && message.n > 0 ? message.n : 1);
         break;
       // Le compte exact d'XP, après un envoi au site.
       case "xp":
@@ -459,9 +467,18 @@
         if (person && !world.muted.has(person.id) && Board?.SOUNDS[message.s]) soundFx(person, message.s);
         break;
       }
-      case "slow":
-        flash(message.what === "snd" ? "Doucement avec la soundboard." : "Doucement, une bulle à la fois.");
+      // Halloween : bonbon ou sort tiré par quelqu'un devant une citrouille.
+      case "sort": {
+        const person = world.people.get(message.id);
+        if (person && !world.muted.has(person.id)) Fete?.cast(person, message.k, now);
         break;
+      }
+      case "slow":
+        flash(message.what === "snd" ? "Doucement avec la soundboard." : message.what === "social" ? "Doucement, une chose à la fois." : "Doucement, une bulle à la fois.");
+        break;
+      // Amis, chuchotements (amis.js).
+      default:
+        Amis?.receive(message);
     }
   }
 
@@ -549,6 +566,8 @@
     const text = input.value.replace(/\s+/g, " ").trim();
     if (!text) { input.blur(); return; }
     if (!world.online) return flash("Pas de connexion pour l'instant.");
+    // Chuchoté (étiquette « À … » devant le champ, ou « /r ») : seul l'autre le voit.
+    if (Amis?.submit(text)) { input.value = ""; return; }
     if (!send({ t: "say", text })) return;
     input.value = "";
     // Un smiley tapé : le visage suit, comme avec le bouton.
@@ -668,6 +687,7 @@
   document.addEventListener("keydown", (event) => {
     if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !world.me) return;
     if (event.code === "KeyT" && holding(world.me)) { event.preventDefault(); tchin(); }
+    if (event.key === "m" || event.key === "M") { event.preventDefault(); Plan?.toggle(); }
   });
 
   // Les effets de la cabine du DJ, par-dessus la salle et les fêtards.
@@ -1077,11 +1097,13 @@
     const crowd = people();
     world.map.animate?.(ctx, clock(), crowd);
     drawServes(now);
+    // Les fêtes (Halloween…) : citrouilles et décor de saison, derrière les joueurs.
+    Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
 
     // Les lumières de la carte (vitres, arche, néons…) sont peintes à la fin, par-dessus tout : les
     // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
     // sur un calque à part, qui sert ensuite à les remettre par-dessus les lumières.
-    const lit = Boolean(Sky && !world.map.indoor && world.map.animateLight && Sky.state().light < 0.8);
+    const lit = Boolean(Sky && !world.map.indoor && (world.map.animateLight || Fete?.on()) && Sky.state().light < 0.8);
     const peopleCtx = lit ? spare("people") : ctx;
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
@@ -1093,7 +1115,8 @@
       // Sur la terre, les pieds s'enfoncent un peu dans l'herbe (en douceur, pour ne pas sauter au décollage).
       person.sink = (person.sink || 0) + ((body.ground?.sink || 0) - (person.sink || 0)) * 0.3;
       const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
-      Art.drawCharacter(peopleCtx, person, x, y, now);
+      if (Fete) Fete.person(peopleCtx, person, x, y, now);
+      else Art.drawCharacter(peopleCtx, person, x, y, now);
     }
     if (lit) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1126,6 +1149,7 @@
       }
       // Lumières de la carte (lampadaires…), peintes après le voile pour briller dans la nuit.
       world.map.animateLight?.(ctx, clock(), Sky.state());
+      Fete?.light(ctx, clock(), now, world.map, Sky.state());
       if (shade) {
         shade.globalCompositeOperation = "destination-in";
         shade.drawImage(peopleCtx.canvas, 0, 0);
@@ -1146,13 +1170,17 @@
     for (const person of list) {
       const body = person.body;
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
-      const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
+      const feet = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
+      Fete?.over(ctx, person, x, feet, now);
+      // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
+      const y = Fete ? Fete.labelY(person, feet, now) : feet;
       Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
       if (person.gesture && Gestes) {
         const target = person.gesture.to ? world.people.get(person.gesture.to) : null;
         Gestes.fx(ctx, person, x, y, y - Art.topOf(person), now, target && { x: target.body.x, top: target.body.y - Art.topOf(target) });
       }
     }
+    Fete?.top(ctx, now, world.me);
     drawClinks(now);
     if (world.fade < 1) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1222,7 +1250,8 @@
     const count = Math.max(world.population, here);
     const badge = $("#mondeCount");
     badge.textContent = `${count} présent${count > 1 ? "s" : ""}`;
-    badge.title = `${count} dans le Kafmonde, dont ${here} ici`;
+    badge.title = `${count} dans le Kafmonde, dont ${here} ici. Le plan (M)`;
+    Plan?.update();
   }
 
   let flashTimer = 0;
@@ -1517,6 +1546,16 @@
       image.addEventListener("error", () => { avatar.textContent = person.name.charAt(0).toUpperCase(); });
       avatar.append(image);
     } else avatar.textContent = person.name.charAt(0).toUpperCase();
+    // Chuchoter, et devenir amis (il faut être au même endroit pour le demander).
+    const whisper = $("#mondeCardWhisper");
+    whisper.hidden = !Amis || person.isMe;
+    whisper.onclick = () => { openCard(null); Amis.whisperTo(person); };
+    const friend = $("#mondeCardFriend");
+    const relation = Amis?.relation(person.id) || "";
+    friend.hidden = !Amis || person.isMe;
+    friend.disabled = relation === "friend" || relation === "sent";
+    friend.textContent = { friend: "Dans tes amis ✓", sent: "Demande envoyée", asking: "Accepter sa demande d'ami" }[relation] || "Ajouter en ami";
+    friend.onclick = () => Amis.ask(person);
     const mute = $("#mondeCardMute");
     mute.textContent = world.muted.has(person.id) ? "Ne plus ignorer" : "Ignorer";
     mute.onclick = () => {
@@ -1653,9 +1692,34 @@
         if (person && !person.isMe) openCard(person);
         else if (!person) flash("Cette personne n'est plus dans le coin.");
       },
+      onWhisper: (person) => Amis?.whisperTo(person),
     });
     // Sans clavier, « Appuie sur Entrée » ne veut rien dire.
     if (matchMedia("(hover: none) and (pointer: coarse)").matches) $("#mondeInput").placeholder = "Écris un message…";
+    const placeholder = $("#mondeInput").placeholder;
+    // Amis et chuchotements, puis le plan (le nombre de présents en haut, ou M).
+    Amis?.build({
+      send, flash, placeholder: () => placeholder,
+      online: () => world.online,
+      me: () => world.me,
+      people: () => world.people,
+      muted: () => world.muted,
+      colorOf: (id) => colorOf(world.people.get(id)),
+      mapName: (id) => Maps[id]?.name || "quelque part",
+      mapId: () => world.mapId,
+    });
+    Fete?.build({ send, me: () => world.me });
+    Plan?.build({
+      counts: () => world.mapCounts,
+      total: () => Math.max(world.population, world.people.size || 1),
+      mapId: () => world.mapId,
+      hereCount: () => world.people.size || 1,
+      friends: () => Amis?.friends() || [],
+      refreshFriends: () => Amis?.refresh() || Promise.resolve([]),
+      clock,
+    });
+    // La fiche ouverte suit les nouvelles (demande envoyée, amis acceptés).
+    Amis?.on("change", () => { if (world.selected) openCard(world.people.get(world.selected) || null); });
     // XP et Kafpoints (en haut), le KafBar et le bouton du moment.
     Hud.build();
     Hud.on("change", (state) => { if (world.me) world.me.xp = state.xp; });

@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=12" />
+    <link rel="stylesheet" href="/monde/monde.css?v=14" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -17,13 +17,17 @@
           <img class="monde-brand-mark" src="/assets/monde/immigre-logo.webp" alt="" width="40" height="40" />
           <span class="monde-brand-text"><strong>KAFMONDE</strong><small id="mondeMapName">Chargement…</small></span>
         </a>
-        <p class="monde-count" id="mondeCount">—</p>
+        <button class="monde-count" id="mondeCount" type="button" aria-expanded="false" aria-controls="mondePlan" title="Le plan du Kafmonde (M)">—</button>
         <button class="monde-me" id="mondeMe" type="button" aria-expanded="false" aria-controls="mondeProfile" hidden>
           <span class="monde-me-ring" aria-hidden="true"><b>XP</b></span>
           <span class="monde-me-text"><strong id="mondeXp">0</strong></span>
           <span class="monde-me-kp"><canvas class="monde-coin" width="36" height="36" aria-hidden="true"></canvas><b id="mondeKp">0</b></span>
         </button>
         <div class="monde-tools" role="toolbar" aria-label="Réglages">
+          <button class="monde-tool" id="mondeFriendsOpen" type="button" aria-label="Amis" aria-expanded="false" aria-controls="mondeFriends" title="Tes amis">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.8a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.5 3.5 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span class="monde-tool-badge" id="mondeFriendsBadge" hidden></span>
+          </button>
           <button class="monde-tool" id="mondeSoundOpen" type="button" aria-label="Son" aria-expanded="false" aria-controls="mondeSound">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="monde-sound-waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="monde-sound-off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
@@ -55,10 +59,13 @@
             <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
             <li><kbd>T</kbd> trinquer avec quelqu'un qui a un verre</li>
             <li>Gestes (coucou, doigt, bisou, bravo, prout) : bouton 👋 en bas à droite, ils vont au joueur le plus proche.</li>
-            <li>Être actif (pas en dodo) te fait gagner de l'XP : 1 XP par minute.</li>
+            <li>Être éveillé (pas en dodo) te fait gagner de l'XP : 1 XP toutes les 3 minutes.</li>
             <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
             <li>Sur téléphone ou tablette : les boutons sous la scène pour marcher, sauter, grimper et entrer.</li>
-            <li>Clique sur quelqu'un pour voir sa fiche.</li>
+            <li>Clique sur quelqu'un pour voir sa fiche : chuchoter, l'ajouter en ami.</li>
+            <li>Tape <b>/r</b> suivi de ton message pour répondre au dernier qui t'a chuchoté.</li>
+            <li><kbd>M</kbd> ou le nombre de présents en haut : le plan du Kafmonde, avec tes amis.</li>
+            <li id="mondeHelpFete" hidden>Halloween : <kbd>↓</kbd> devant une citrouille, bonbon ou un sort.</li>
           </ul>
           <footer>
             <button class="monde-button" id="mondeHelpTour" type="button">Revoir le tuto</button>
@@ -86,6 +93,8 @@
           <div class="monde-card-actions">
             <button class="monde-primary" id="mondeCardTchin" type="button" hidden>Trinquer</button>
             <button class="monde-button" id="mondeCardGift" type="button" hidden>Offrir un verre</button>
+            <button class="monde-button" id="mondeCardWhisper" type="button">Chuchoter</button>
+            <button class="monde-button" id="mondeCardFriend" type="button">Ajouter en ami</button>
             <button class="monde-button" id="mondeCardMute" type="button">Ignorer</button>
             <button class="monde-button monde-danger" id="mondeCardKick" type="button" hidden>Retirer 15 min</button>
           </div>
@@ -106,6 +115,21 @@
             <canvas class="monde-coin" width="44" height="44" aria-hidden="true"></canvas>
             <p><strong id="mondeProfileKp">0</strong> Kafpoints<small>À dépenser au KafBar, dans la Kafboîte.</small></p>
           </div>
+        </section>
+
+        <section class="monde-friends monde-panel" id="mondeFriends" hidden aria-labelledby="mondeFriendsTitle">
+          <button class="monde-close" id="mondeFriendsClose" type="button" aria-label="Fermer">×</button>
+          <h2 id="mondeFriendsTitle">Tes amis</h2>
+          <div class="monde-friends-body" id="mondeFriendsBody"></div>
+          <p class="monde-panel-note">Pas de raccourci : pour rejoindre un ami, c'est à pied.</p>
+        </section>
+
+        <section class="monde-plan monde-panel" id="mondePlan" hidden aria-labelledby="mondePlanTitle">
+          <button class="monde-close" id="mondePlanClose" type="button" aria-label="Fermer">×</button>
+          <h2 id="mondePlanTitle">Le Kafmonde</h2>
+          <p class="monde-plan-sum" id="mondePlanSum"></p>
+          <div class="monde-plan-body" id="mondePlanBody"></div>
+          <p class="monde-panel-note">Pas de raccourci : pour rejoindre quelqu'un, c'est à pied.</p>
         </section>
 
         <section class="monde-bar monde-panel" id="mondeBar" hidden aria-labelledby="mondeBarTitle">
@@ -155,6 +179,7 @@
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
             <span class="monde-log-badge" id="mondeLogBadge" hidden></span>
           </button>
+          <span class="monde-whisper" id="mondeWhisper" hidden><span aria-hidden="true">🤫</span>À <b id="mondeWhisperName"></b><button type="button" id="mondeWhisperClose" aria-label="Arrêter de chuchoter" title="Arrêter de chuchoter (Échap)">×</button></span>
           <input id="mondeInput" maxlength="140" placeholder="Appuie sur Entrée pour parler…" enterkeyhint="send" aria-label="Message" />
           <button class="monde-send" type="submit" aria-label="Envoyer">
             <span>Envoyer</span>
@@ -172,15 +197,15 @@
 
     <script src="/online-client.js?v=3" defer></script>
     <script src="/monde/physics.js?v=9" defer></script>
-    <script src="/monde/art.js?v=17" defer></script>
-    <script src="/monde/persos.js?v=5" defer></script>
+    <script src="/monde/art.js?v=18" defer></script>
+    <script src="/monde/persos.js?v=6" defer></script>
     <script src="/monde/parts.js?v=1" defer></script>
     <script src="/monde/gestes.js?v=2" defer></script>
     <script src="/monde/ink.js?v=2" defer></script>
     <script src="/monde/props.js?v=1" defer></script>
     <script src="/monde/sky.js?v=2" defer></script>
-    <script src="/monde/frogs.js?v=5" defer></script>
-    <script src="/monde/sound.js?v=12" defer></script>
+    <script src="/monde/frogs.js?v=6" defer></script>
+    <script src="/monde/sound.js?v=13" defer></script>
     <script src="/monde/maps.js?v=6" defer></script>
     <script src="/monde/maps/kafville.js?v=24" defer></script>
     <script src="/monde/maps/plage.js?v=12" defer></script>
@@ -194,10 +219,13 @@
     <script src="/monde/maps/kafkuisine.js?v=4" defer></script>
     <script src="/monde/screen.js?v=3" defer></script>
     <script src="/monde/board.js?v=1" defer></script>
-    <script src="/monde/tour.js?v=5" defer></script>
-    <script src="/monde/hud.js?v=2" defer></script>
+    <script src="/monde/tour.js?v=6" defer></script>
+    <script src="/monde/hud.js?v=3" defer></script>
     <script src="/monde/bar.js?v=2" defer></script>
-    <script src="/monde/chat.js?v=3" defer></script>
-    <script src="/monde/app.js?v=26" defer></script>
+    <script src="/monde/chat.js?v=4" defer></script>
+    <script src="/monde/amis.js?v=1" defer></script>
+    <script src="/monde/plan.js?v=1" defer></script>
+    <script src="/monde/fete.js?v=1" defer></script>
+    <script src="/monde/app.js?v=28" defer></script>
   </body>
 </html>

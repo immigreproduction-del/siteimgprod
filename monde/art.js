@@ -35,6 +35,8 @@
     { label: "Fleur", short: "🌸" },
     { label: "Auréole", short: "😇" },
     { label: "Haut-de-forme", short: "🎩" },
+    { label: "Chapeau de sorcière", short: "🧙" },
+    { label: "Citrouille", short: "🎃" },
   ];
   const EMOTES = [
     { label: "Sourire" },
@@ -1043,7 +1045,138 @@
         ctx.stroke();
         break;
       }
+      case 12: case 13: // Halloween : chapeau de sorcière, citrouille
+        ctx.save();
+        ctx.translate(cx + lean, top + w * 0.2);
+        ctx.scale(w / 40, w / 40);
+        halloweenHat(ctx, hat, time);
+        ctx.restore();
+        break;
     }
+  }
+
+  // Les chapeaux d'Halloween, sur 40 unités de large, le haut du crâne vers y = -10 (persos.js s'en
+  // sert aussi, à son échelle).
+  function halloweenHat(ctx, hat, time) {
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = INK;
+    if (hat === 12) {
+      const sway = Math.sin(time * 2.1) * 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 5, 25, 5.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#2d1f45";
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-13, 5);
+      ctx.quadraticCurveTo(-10, -14, -2, -27);
+      ctx.quadraticCurveTo(6, -36, 17, -31 + sway);
+      ctx.quadraticCurveTo(9, -29, 5, -22);
+      ctx.quadraticCurveTo(9, -8, 13, 5);
+      ctx.quadraticCurveTo(0, 8, -13, 5);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(-13, 0, 13, 0);
+      g.addColorStop(0, "#7a55b8");
+      g.addColorStop(0.5, "#4f3184");
+      g.addColorStop(1, "#2d1a52");
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-12.2, -1);
+      ctx.quadraticCurveTo(0, 1.5, 12.2, -1);
+      ctx.lineTo(12.8, 3.8);
+      ctx.quadraticCurveTo(0, 6.6, -12.8, 3.8);
+      ctx.closePath();
+      ctx.fillStyle = "#ff7a1a";
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      roundRect(ctx, -3.2, -0.6, 6.4, 5.6, 1.2);
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "#ffd32e";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-8, -6);
+      ctx.quadraticCurveTo(-5, -16, -1, -23);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "rgba(255,255,255,.2)";
+      ctx.stroke();
+    } else pumpkin(ctx, 1, -9, 11.5, 1, 0.35);
+    ctx.restore();
+  }
+
+  // Citrouille, centrée en (x, y), r de demi-largeur. face : visage taillé (2 : le visage seul, pour le
+  // rallumer par-dessus le voile du soir) ; glow (0 à 1) : la bougie dedans (le visage passe du creux
+  // sombre au jaune qui brille).
+  function pumpkin(ctx, x, y, r, face = 1, glow = 0) {
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(1.3, r * 0.1);
+    if (face !== 2) {
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.1, y - r * 0.6);
+      ctx.quadraticCurveTo(x - r * 0.08, y - r * 0.92, x + r * 0.2, y - r * 1.02);
+      ctx.lineTo(x + r * 0.24, y - r * 0.86);
+      ctx.quadraticCurveTo(x + r * 0.1, y - r * 0.8, x + r * 0.12, y - r * 0.6);
+      ctx.closePath();
+      ctx.fillStyle = "#5f8f2c";
+      ctx.fill();
+      ctx.stroke();
+      for (const [dx, rx, light, dark] of [[-0.4, 0.62, "#f08a2c", "#c4520f"], [0.4, 0.62, "#f08a2c", "#c4520f"], [0, 0.56, "#ffa043", "#de6414"]]) {
+        ctx.beginPath();
+        ctx.ellipse(x + dx * r, y, rx * r, 0.74 * r, 0, 0, Math.PI * 2);
+        const g = ctx.createLinearGradient(x + dx * r, y - r * 0.7, x + dx * r, y + r * 0.7);
+        g.addColorStop(0, light);
+        g.addColorStop(1, dark);
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.ellipse(x - r * 0.18, y - r * 0.42, r * 0.14, r * 0.07, -0.4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,.45)";
+      ctx.fill();
+    }
+    if (face) {
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        const ex = x + side * r * 0.3;
+        const ey = y - r * 0.14;
+        ctx.moveTo(ex - r * 0.15, ey + r * 0.1);
+        ctx.lineTo(ex + r * 0.15, ey + r * 0.1);
+        ctx.lineTo(ex + side * r * 0.04, ey - r * 0.17);
+        ctx.closePath();
+      }
+      ctx.moveTo(x - r * 0.07, y + r * 0.1);
+      ctx.lineTo(x + r * 0.07, y + r * 0.1);
+      ctx.lineTo(x, y - r * 0.02);
+      ctx.closePath();
+      ctx.moveTo(x - r * 0.46, y + r * 0.2);
+      ctx.quadraticCurveTo(x, y + r * 0.66, x + r * 0.46, y + r * 0.2);
+      for (const [px, py] of [[0.3, 0.33], [0.17, 0.24], [0.04, 0.36], [-0.1, 0.26], [-0.22, 0.36], [-0.34, 0.27]]) ctx.lineTo(x + px * r, y + py * r);
+      ctx.closePath();
+      const k = clamp(glow, 0, 1);
+      ctx.fillStyle = k > 0.05 ? `rgb(${Math.round(70 + 185 * k)}, ${Math.round(30 + 180 * k)}, ${Math.round(10 + 70 * k)})` : "#3d1c08";
+      if (k > 0.3) {
+        ctx.shadowColor = "rgba(255, 170, 40, .9)";
+        ctx.shadowBlur = r * 0.6 * k;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      // Allumée, le bord du visage est orange brûlé : un trait noir la ternirait.
+      ctx.lineWidth = Math.max(1, r * 0.06);
+      if (k > 0.3) ctx.strokeStyle = "#8a3c06";
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // ---------- Décorations d'humeur au-dessus de la tête ----------
@@ -1365,7 +1498,7 @@
     if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
   }
 
-  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23][hat] || 0;
+  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23, 26, 14][hat] || 0;
   // Ce qui dépasse du crâne de l'œuf : le chapeau ou des oreilles hautes.
   const crownHeight = (look) => Math.max(hatHeight(look?.h || 0), (window.WorldParts?.rise(look) || 0) * BODY_W / 40);
 
@@ -1766,5 +1899,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { topOf, COLORS, HATS, EMOTES, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, kafCoin, heart, roundRect, shade, FONT, INK };
+  window.WorldArt = { topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, kafCoin, heart, roundRect, shade, FONT, INK };
 })();
