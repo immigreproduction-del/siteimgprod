@@ -1,8 +1,9 @@
 /* Kafville — la carte d'accueil, au pays de Kafkalino. Le décor est une illustration
    (assets/monde/kafville/place.webp) dont le ciel est découpé : le vrai ciel de jour et de nuit passe
    derrière, avec ses nuages et la montgolfière Kafky. Tout ce qui bouge ou s'écrit est posé par-dessus :
-   les lettres KAFKALINO plantées sur la colline lilas, le décibelmètre du rageux et la roue du
-   kaf'rageux, les panneaux keur keur / ouin ouin de l'îlot du vote du jour et sa pièce qui tourne, la
+   les lettres KAFKALINO plantées sur la colline lilas, le décibelmètre (il mesure le bruit qu'on fait
+   autour de lui) et, en dessous, la roue du kaf'rageux, qui n'a rien à voir avec lui, les panneaux
+   keur keur / ouin ouin de l'îlot du vote du jour et sa pièce qui tourne, la
    bouteille à la mer, la balançoire sous l'arbre en fleurs, la façade de la Kafboîte (enseigne au néon,
    « ♥ !love », affiche de la fête), le panneau du live, les ampoules du Love pendues aux lampadaires,
    Pepe, la grenouille, l'oiseau sur la couronne et le ver de terre.
@@ -580,21 +581,55 @@
   // La grenouille, casquette vissée, entre la mare et l'arbre.
   const FROGS = [WorldFrogs.create({ spots: [1100, 1150, 1210].map((x) => [P(x), gy(P(x))]), ground: gy, range: [P(1085), P(1235)], hat: "cap", lines: ["bienvenue à Kafville", "t'as tapé !présent ?", "le Bon Roi te regarde", "la Kafboîte, c'est à droite"] })];
 
-  // Décibelmètre : un fond qui respire, plus fort quand ça saute ou danse autour, et une crise de rage
-  // de temps en temps (même moment pour tout le monde : l'horloge est commune).
-  const RAGE_EVERY = 47;
-  let decibels = 58;
-  function decibelTarget(t, crowd) {
-    let level = 56 + Math.sin(t * 0.7) * 5 + Math.sin(t * 2.3) * 2;
-    for (const person of crowd) {
-      const body = person.body;
-      if (Math.abs(body.x - P((METER.x1 + METER.x2) / 2)) > 320) continue;
-      level += 4;
-      if (body.vy < -250) level += 14;
-      if (body.dance) level += 8;
+  // Le décibelmètre mesure le bruit qu'on fait autour de lui (il n'a rien à voir avec la roue du
+  // kaf'rageux, en dessous) : un fond calme qui respire, puis chacun ajoute son bruit, d'autant plus
+  // qu'il est près. Passer, courir, sauter, retomber, danser, plonger, parler (ÉCRIRE EN MAJUSCULES
+  // crie bien plus fort, les « ! » en rajoutent), un smiley, un son de la soundboard. Bulles, sons et
+  // gestes sont partagés : tout le monde voit à peu près le même chiffre.
+  const METER_X = P((METER.x1 + METER.x2) / 2);
+  const HEARING = 460;
+  let decibels = 40;
+  let peak = { value: 40, at: 0 };
+
+  // Au moins 4 lettres, presque toutes en capitales.
+  function shouting(text) {
+    const letters = [...text.replace(/[^\p{L}]/gu, "")];
+    if (letters.length < 4) return false;
+    return letters.filter((ch) => ch !== ch.toLowerCase()).length / letters.length > 0.7;
+  }
+
+  // Les dates des bulles, smileys et sons sont en millisecondes (performance.now()), celles du corps en
+  // secondes (son horloge à lui).
+  function noiseOf(person, now) {
+    const body = person.body;
+    const near = clamp(1 - Math.hypot(body.x - METER_X, (body.y - gy(METER_X)) * 0.8) / HEARING, 0, 1);
+    if (!near) return 0;
+    const since = (time) => (time ? body.time - time : 99);
+    let level = 3;
+    if (body.ground && Math.abs(body.vx) > 60) level += 5;
+    if (body.vy < -250) level += 10;
+    if (since(body.landed) < 0.25) level += 9;
+    if (body.dance) level += 10;
+    if (since(body.splashed) < 0.6) level += 14;
+    for (const bubble of person.bubbles || []) {
+      const age = (now - bubble.at) / 1000;
+      if (age > 4) continue;
+      const bangs = Math.min(3, (bubble.text.match(/!/g) || []).length) * 3;
+      level += ((shouting(bubble.text) ? 36 : 14) + bangs) * Math.exp(-age / 1.4);
     }
-    if (t % RAGE_EVERY < 3.2) level = Math.max(level, 112 + Math.sin(t * 9) * 6);
-    return Math.min(level, 130);
+    if (person.emote) level += 6 * Math.exp(-(now - person.emote.at) / 1200);
+    if (person.sound) level += 30 * Math.exp(-(now - person.sound.at) / 1400);
+    return level * near;
+  }
+
+  // Comme un vrai : il monte d'un coup et redescend doucement ; le trait du maximum reste 2 s.
+  function decibelUpdate(t, dt, crowd) {
+    const now = performance.now();
+    let target = 40 + Math.sin(t * 0.7) * 2.5 + Math.sin(t * 2.3) * 1.2;
+    for (const person of crowd) target += noiseOf(person, now);
+    target = Math.min(target, 130);
+    decibels += (target - decibels) * Math.min(1, dt * (target > decibels ? 7 : 1.6));
+    if (decibels >= peak.value || t - peak.at > 2) peak = { value: decibels, at: t };
   }
 
   const SEGMENTS = { a: [0, 0, 1, 0], b: [1, 0, 1, 1], c: [1, 1, 1, 2], d: [0, 2, 1, 2], e: [0, 1, 0, 2], f: [0, 0, 0, 1], g: [0, 1, 1, 1] };
@@ -614,13 +649,12 @@
     c.lineCap = "butt";
   }
 
-  function decibelDisplay(c, t, dt, crowd) {
-    decibels += (decibelTarget(t, crowd) - decibels) * Math.min(1, dt * 4);
+  function decibelDisplay(c, t) {
     const value = Math.round(decibels);
-    const rage = t % RAGE_EVERY < 3.2;
+    const loud = value >= 100;
     const { x1, x2, y1 } = SCREEN;
-    centered(c, `800 10px ${SIGN}`, rage && Math.floor(t * 6) % 2 === 0 ? "#ff3b3b" : "#ff9ccf");
-    c.fillText(rage ? "RAGE !!!" : "DÉCIBELMÈTRE", (x1 + x2) / 2, y1 + 8);
+    centered(c, `800 10px ${SIGN}`, loud && Math.floor(t * 6) % 2 === 0 ? "#ff3b3b" : "#ff9ccf");
+    c.fillText(loud ? "TROP FORT !!!" : "DÉCIBELMÈTRE", (x1 + x2) / 2, y1 + 8);
     const digits = String(value).padStart(3, " ").split("").map((ch) => (ch === " " ? null : Number(ch)));
     digits.forEach((digit, i) => sevenSeg(c, digit, x1 + 10 + i * 28, y1 + 17, 20, 34, "#ff2a2a", "rgba(255, 42, 42, .1)"));
     centered(c, `800 15px ${SIGN}`, "#ff2a2a");
@@ -630,10 +664,12 @@
     c.fillStyle = `rgba(255, 30, 30, ${0.06 + (value / 130) * 0.08})`;
     c.fillRect(x1 + 6, y1 + 14, 92, 40);
     c.restore();
-    // Barre de niveau, du vert au rouge.
-    const lit = Math.round(((clamp(value, 40, 125) - 40) / 85) * 14);
+    // Barre de niveau, du vert au rouge, et le trait du maximum.
+    const segment = (db) => Math.round(((clamp(db, 35, 125) - 35) / 90) * 14);
+    const lit = segment(value);
+    const top = segment(peak.value) - 1;
     for (let i = 0; i < 14; i += 1) {
-      c.fillStyle = i < lit ? `hsl(${120 - i * 9}, 95%, 55%)` : "rgba(255, 255, 255, .08)";
+      c.fillStyle = i < lit || (i === top && top >= lit) ? `hsl(${120 - i * 9}, 95%, 55%)` : "rgba(255, 255, 255, .08)";
       c.fillRect(x1 + 8 + i * 8.6, y1 + 55, 6.2, 5);
     }
   }
@@ -1107,7 +1143,8 @@
 
     onImage(ctx, (c) => {
       prisoner(c, t);
-      decibelDisplay(c, t, dt, crowd);
+      decibelUpdate(t, dt, crowd);
+      decibelDisplay(c, t);
       wheel(c, t);
       HOOKS.forEach((hook, i) => loveBulb(c, hook, t, i, false));
 
@@ -1280,7 +1317,7 @@
       });
       c.globalAlpha = on;
       // Les écrans : le décibelmètre et le panneau du live restent vifs dans le noir.
-      decibelDisplay(c, t, 0, lastCrowd);
+      decibelDisplay(c, t);
       c.globalAlpha = on * 0.88;
       billboard(c);
       c.globalAlpha = on;
