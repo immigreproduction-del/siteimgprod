@@ -1062,7 +1062,7 @@
     // L'antenne du Studio Immigré émet Immigré FM, seulement pour qui s'y colle (le mât, du faîte à la pointe).
     radios: [{ x: STUDIO.ridgeX, y: 100, y2: STUDIO.ridge, full: 40, range: 170 }],
     exits: [
-      { side: "right", to: "foret", spawn: { x: 44, y: 524, d: 1 } },
+      { side: "right", to: "foret", spawn: { x: 44, y: 498, d: 1 } },
       { to: "plateau", door: { x: BOOTH.door, y: OLD.terrace, w: 36 }, spawn: { x: 80, y: 630, d: 1 } },
     ],
     sky: { bottom: 640 },

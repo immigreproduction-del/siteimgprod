@@ -83,21 +83,23 @@
   const SWING_HALF = 28;
 
   const throneSeat = span(THRONE.x1, THRONE.x2, THRONE.y, { seat: true });
+  const ISLAND = span(738, 1022, 436);                     // l'îlot du vote du jour
+  const COIN_TOP = span(COIN.x - 15, COIN.x + 15, COIN.y - COIN.r);
+  const BRANCHES = [span(1065, 1295, 490), span(1300, 1445, 405)];
   const surfaces = [
     ...land.surfaces,
     span(-30, 428, 354),                                   // chemin de ronde
     span(140, 322, 240),                                   // haut du donjon
     throneSeat,                                            // le trône du Bon Roi
     span(METER.x1, METER.x2, METER.top),                   // sur le décibelmètre
-    span(738, 1022, 436),                                  // l'îlot du vote du jour
+    ISLAND,
     span(848, 918, 402),                                   // le socle de la pièce
-    span(COIN.x - 15, COIN.x + 15, COIN.y - COIN.r),       // sur la pièce
+    COIN_TOP,                                              // sur la pièce
     span(822, 856, 774),                                   // nénuphar
     // Bouée Kafky trampoline. Le ponton, juste derrière elle sur l'image, reste un décor : il
     // rattraperait ceux qui retombent avant la bouée.
     span(PIG.x1, PIG.x2, PIG.y, { bounce: 1320 }),
-    span(1065, 1295, 490),                                 // branche basse
-    span(1300, 1445, 405),                                 // branche haute
+    ...BRANCHES,                                           // branche basse, branche haute
     { x1: SWING.x - SWING_HALF, x2: SWING.x + SWING_HALF, y1: SWING.y + SWING.rope, y2: SWING.y + SWING.rope, seat: true, move: swingOffset },
     span(1430, 1612, 559, { bounce: 980 }),                // auvent de la Kafboîte
     span(1445, 1652, 481),                                 // toit de la Kafboîte
@@ -393,7 +395,6 @@
     onImage(ctx, (c) => {
       c.drawImage(hillLetters.day, HILL.x, HILL.y, HILL.w, HILL.h);
       castleSigns(c);
-      chalkboard(c);
       voteSigns(c);
       clubFront(c);
       billboard(c);
@@ -449,16 +450,33 @@
     Ink.signText(c, "APPARTAKAF", GATE.x, 402.5, { size: 14, color: night ? "#ffe6a0" : "#ffd23e", seed: 63 });
   }
 
-  // Le tableau de l'école : « si tu es là, tape !présent ».
-  function chalkboard(c) {
+  // Le tableau de l'école : « si tu es là, tape !présent ». ↓ devant : son nom s'y écrit à la craie,
+  // « présent ! » en dessous, le temps de quelques secondes (voir boardUse).
+  let board = null;
+  function chalkboard(c, t) {
     c.save();
     c.translate(333, 540);
     c.rotate(0.114);
-    centered(c, `700 10px ${SIGN}`, "rgba(255, 255, 255, .88)");
-    c.fillText("si tu es là", 0, -17);
-    c.fillText("tape →", 0, -4);
-    centered(c, `800 13px ${SIGN}`, "#ffd1ea");
-    c.fillText("!présent", 0, 12);
+    const age = board ? t - board.at : 99;
+    if (age < 8) {
+      // La craie avance de gauche à droite.
+      c.beginPath();
+      c.rect(-40, -30, 80 * Math.min(1, age / 0.8), 60);
+      c.clip();
+      let size = 12;
+      c.font = `700 ${size}px ${SIGN}`;
+      while (size > 7 && c.measureText(board.name).width > 62) c.font = `700 ${(size -= 1)}px ${SIGN}`;
+      centered(c, c.font, "rgba(255, 255, 255, .9)");
+      c.fillText(board.name, 0, -9);
+      centered(c, `800 13px ${SIGN}`, "#ffd1ea");
+      c.fillText("présent !", 0, 9);
+    } else {
+      centered(c, `700 10px ${SIGN}`, "rgba(255, 255, 255, .88)");
+      c.fillText("si tu es là", 0, -17);
+      c.fillText("tape →", 0, -4);
+      centered(c, `800 13px ${SIGN}`, "#ffd1ea");
+      c.fillText("!présent", 0, 12);
+    }
     c.restore();
   }
 
@@ -537,6 +555,166 @@
     }
     if (IMG.kafka) Maps.imageContain(c, IMG.kafka, 0, 2, 198, 112);
     c.restore();
+  }
+
+  // ---------- Le live Twitch de Kafkalino, dans le panneau ----------
+  // Quand Kafkalino est en direct sur Twitch, son live passe dans le panneau, sans le son (un bouton
+  // l'active, au volume du curseur « Musique »). Le lecteur Twitch (rien sur nos quotas) n'est chargé
+  // que sur cette carte et dit lui-même si la chaîne est en ligne ; hors ligne, on le recharge de temps
+  // en temps (Twitch ne prévient pas toujours quand le live commence). Twitch veut un lecteur d'au
+  // moins 400 × 300 : on le fait à cette taille, réduit au panneau et posé par-dessus la toile.
+  // Pour essayer avec une autre chaîne en direct : ?live=nom_de_la_chaine dans l'adresse.
+  const LIVE = { channel: new URLSearchParams(location.search).get("live") || "kafkalino", x: 1421, y: 169, w: 196, h: 112, tilt: -0.061, size: [534, 300] };
+  const LIVE_RETRY = 5 * 60 * 1000;
+  let twitchApi = null;
+  let live = null;
+  let liveSeen = 0;
+
+  function loadTwitch() {
+    if (window.Twitch?.Player) return Promise.resolve(window.Twitch);
+    if (!twitchApi) {
+      twitchApi = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://player.twitch.tv/js/embed/v1.js";
+        script.async = true;
+        script.onload = () => (window.Twitch?.Player ? resolve(window.Twitch) : reject(new Error("Twitch")));
+        script.onerror = () => {
+          twitchApi = null;
+          reject(new Error("Twitch"));
+        };
+        document.head.appendChild(script);
+      });
+    }
+    return twitchApi;
+  }
+
+  // Le panneau suit la toile à l'écran : coordonnées de l'image → monde → pixels de la page.
+  function livePlace(mine) {
+    const box = mine.canvas.getBoundingClientRect();
+    const host = mine.stage.getBoundingClientRect();
+    const k = box.width / W;
+    const width = P(LIVE.w) * k;
+    const height = P(LIVE.h) * k;
+    Object.assign(mine.holder.style, {
+      left: `${box.left - host.left + P(LIVE.x) * k}px`,
+      top: `${box.top - host.top + P(LIVE.y) * k}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+    });
+    const [pw, ph] = LIVE.size;
+    const zoom = Math.max(width / pw, height / ph);
+    mine.frame.style.transform = `translate(${(width - pw * zoom) / 2}px, ${(height - ph * zoom) / 2}px) scale(${zoom})`;
+    // Le badge seulement si le panneau est assez grand pour qu'il ne cache pas le live (pas sur téléphone).
+    mine.badge.hidden = height < 60;
+    mine.badge.style.font = `800 ${height * 0.1}px/1.25 ${SIGN}`;
+  }
+
+  // Son : coupé tant qu'on n'a pas cliqué « Écouter », puis au volume de la musique (0 si tout est coupé).
+  function liveVolume(mine) {
+    if (!mine.player || !mine.online) return;
+    const volume = window.WorldSound?.musicVolume ?? 0.8;
+    const heard = mine.listening && volume > 0.01;
+    if (heard === mine.heard && Math.abs(volume - mine.volume) < 0.01) return;
+    mine.heard = heard;
+    mine.volume = volume;
+    mine.player.setVolume(volume);
+    mine.player.setMuted(!heard);
+  }
+
+  function liveButton(mine) {
+    mine.button.hidden = !mine.online;
+    mine.button.textContent = mine.listening ? "🔇 Couper le live" : "🔊 Écouter le live";
+  }
+
+  function liveOnline(mine, online) {
+    if (live !== mine || mine.online === online) return;
+    mine.online = online;
+    mine.holder.style.opacity = online ? "1" : "0";
+    if (online) mine.player.play();
+    else mine.listening = false;
+    mine.heard = null;
+    liveButton(mine);
+    liveVolume(mine);
+  }
+
+  function liveLoad(mine) {
+    mine.checked = Date.now();
+    loadTwitch()
+      .then((Twitch) => {
+        if (live !== mine) return;
+        const [width, height] = LIVE.size;
+        const player = new Twitch.Player(mine.frame, { channel: LIVE.channel, width, height, autoplay: true, muted: true, parent: [location.hostname] });
+        mine.player = player;
+        player.addEventListener(Twitch.Player.ONLINE, () => liveOnline(mine, true));
+        player.addEventListener(Twitch.Player.PLAYING, () => liveOnline(mine, true));
+        player.addEventListener(Twitch.Player.OFFLINE, () => liveOnline(mine, false));
+        player.addEventListener(Twitch.Player.ENDED, () => liveOnline(mine, false));
+      })
+      .catch(() => {});
+  }
+
+  function liveLeave() {
+    if (!live) return;
+    clearInterval(live.timer);
+    window.removeEventListener("resize", live.onResize);
+    live.player?.destroy();
+    live.holder.remove();
+    live.button.remove();
+    live = null;
+  }
+
+  // Chaque seconde : on a quitté la carte (plus d'image depuis un moment, onglet visible) ? On range tout.
+  function liveTick() {
+    const mine = live;
+    if (!mine) return;
+    if (!document.hidden && performance.now() - liveSeen > 2500) return liveLeave();
+    livePlace(mine);
+    liveVolume(mine);
+    if (!mine.online && mine.player && !document.hidden && Date.now() - mine.checked > LIVE_RETRY) {
+      mine.player.destroy();
+      mine.player = null;
+      liveLoad(mine);
+    }
+  }
+
+  function liveEnter() {
+    const stage = document.getElementById("mondeStage");
+    const canvas = document.getElementById("mondeCanvas");
+    if (!stage || !canvas) return;
+    const holder = document.createElement("div");
+    Object.assign(holder.style, { position: "absolute", overflow: "hidden", pointerEvents: "none", background: "#0e0e10", borderRadius: "2px", transformOrigin: "0 0", transform: `rotate(${LIVE.tilt}rad)`, opacity: "0", transition: "opacity .8s" });
+    const frame = document.createElement("div");
+    Object.assign(frame.style, { position: "absolute", left: "0", top: "0", width: `${LIVE.size[0]}px`, height: `${LIVE.size[1]}px`, transformOrigin: "0 0" });
+    const badge = document.createElement("span");
+    badge.textContent = "● EN DIRECT";
+    Object.assign(badge.style, { position: "absolute", left: "4%", top: "6%", padding: "0 .45em", borderRadius: "999px", background: "#e91916", color: "#fff", letterSpacing: ".04em", whiteSpace: "nowrap" });
+    holder.append(frame, badge);
+    canvas.after(holder);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "monde-screen-sound";
+    button.hidden = true;
+    stage.appendChild(button);
+    const mine = { stage, canvas, holder, frame, badge, button, player: null, online: false, listening: false, heard: null, volume: -1, checked: 0 };
+    live = mine;
+    button.addEventListener("click", () => {
+      if (live !== mine || !mine.player) return;
+      mine.listening = !mine.listening;
+      mine.player.play();
+      liveButton(mine);
+      liveVolume(mine);
+    });
+    mine.onResize = () => livePlace(mine);
+    window.addEventListener("resize", mine.onResize);
+    mine.timer = setInterval(liveTick, 1000);
+    livePlace(mine);
+    liveLoad(mine);
+  }
+
+  // Appelé à chaque image tant qu'on est à Kafville.
+  function liveFrame() {
+    liveSeen = performance.now();
+    if (!live) liveEnter();
   }
 
   // ---------- Trésors enterrés, vus en coupe dans la terre ----------
@@ -671,19 +849,47 @@
     }
   }
 
-  // La roue du kaf'rageux : elle tourne doucement, puis toutes les 30 s on la lance (même tirage pour tous).
+  // La roue du kaf'rageux : elle tourne doucement, toutes les 30 s elle se lance toute seule (même tirage
+  // pour tous), et ↓ devant la lance aussitôt (voir wheelUse). Chaque lancer part de là où elle est et
+  // s'arrête sur l'angle tiré : chez tout le monde, la même case.
   const WHEEL_SLOTS = [["OUIN", "#ffd23e"], ["KEUR", "#ff4fa3"], ["PRISON", "#8e69ff"], ["LOVE", "#ff9ccf"], ["KAFWAR", "#62d9ff"], ["CHOUINE", "#ff6a3d"]];
   const SPIN_EVERY = 30;
   const SPIN_TIME = 6;
+  const DRIFT = 0.04;
   const stopAngle = (n) => seeded(n * 7919 + 13)() * TAU;
+  let spin = null;
+  let spinRound = null;
   function wheelAngle(t) {
+    if (!spin) return stopAngle(Math.floor(t / SPIN_EVERY) - 1) + (t % SPIN_EVERY) * DRIFT;
+    const phase = t - spin.at;
+    if (phase >= SPIN_TIME) return spin.to + (phase - SPIN_TIME) * DRIFT;
+    const k = Math.max(0, phase) / SPIN_TIME;
+    return spin.from + (spin.to - spin.from) * (1 - (1 - k) ** 3);
+  }
+  const wheelSpinning = (t) => Boolean(spin && t - spin.at < SPIN_TIME);
+  function spinTo(t, target, by) {
+    const from = wheelAngle(t);
+    spin = { from, to: from + 4 * TAU + ((((target - from) % TAU) + TAU) % TAU), at: t, by, told: false };
+  }
+  // La case sous le curseur (en haut) quand la roue est à l'angle a.
+  function slotAt(a) {
+    const local = ((((-Math.PI / 2 - a) % TAU) + TAU) % TAU);
+    return WHEEL_SLOTS[Math.floor(local / (TAU / WHEEL_SLOTS.length)) % WHEEL_SLOTS.length];
+  }
+  // Le lancer des 30 s, sauf si quelqu'un vient de la lancer ; à la fin d'un lancer à la main, la case
+  // gagnée s'affiche sur la roue.
+  const WHEEL_SOUND = { OUIN: "honk", KEUR: "jackpot", PRISON: "buzzer", LOVE: "jackpot", KAFWAR: "clong", CHOUINE: "honk" };
+  function wheelUpdate(t) {
     const n = Math.floor(t / SPIN_EVERY);
-    const phase = t - n * SPIN_EVERY;
-    const from = stopAngle(n - 1);
-    const to = stopAngle(n) + 5 * TAU;
-    if (phase >= SPIN_TIME) return to + (phase - SPIN_TIME) * 0.04;
-    const k = phase / SPIN_TIME;
-    return from + (to - from) * (1 - (1 - k) ** 3);
+    if (spinRound !== null && n !== spinRound && (!spin || t - spin.at > SPIN_EVERY - SPIN_TIME)) spinTo(t, stopAngle(n), null);
+    spinRound = n;
+    if (spin?.by && !spin.told && t - spin.at >= SPIN_TIME) {
+      spin.told = true;
+      const [label, color] = slotAt(spin.to);
+      note("wheel", P(WHEEL.x), P(WHEEL.y) + 14, `${label} !`, t, { big: true, color, dur: 3.2 });
+      sfx(WHEEL_SOUND[label], WHEEL.x, WHEEL.y);
+      if (label === "PRISON") jailShake(t, "encore un pour le cachot !");
+    }
   }
 
   // Le disque est redessiné par-dessus celui de l'image (même rayon), le cerceau rose reste celui de l'image.
@@ -721,8 +927,7 @@
     c.restore();
     paint(c, circlesPath([[x, y, 7.5]]), { fill: "#ffd23e", dark: "rgba(150, 90, 0, .5)", light: "rgba(255, 250, 200, .85)", shine: [2, 2], line: 2.2, heavy: false });
     // Le curseur rose en haut (il tressaute quand les cases défilent), posé sur celui de l'image.
-    const spinning = t % SPIN_EVERY < SPIN_TIME;
-    const tick = spinning ? Math.abs(Math.sin((angle * WHEEL_SLOTS.length) / 2)) * 0.16 : 0;
+    const tick = wheelSpinning(t) ? Math.abs(Math.sin((angle * WHEEL_SLOTS.length) / 2)) * 0.16 : 0;
     c.save();
     c.translate(x, 582);
     c.rotate(tick);
@@ -731,7 +936,14 @@
   }
 
   // Les ampoules du Love : culot en laiton, filament en cœur ; elles se balancent un peu au bout du crochet.
-  const bulbAngle = (t, i) => Math.sin(t * 1.3 + i * 2) * 0.08;
+  // ↓ au pied d'un lampadaire : son ampoule s'allume (un moment, le jour), se balance et lâche des cœurs.
+  const lampAt = [-99, -99];
+  const lampLit = (i, t) => t - lampAt[i] < 15;
+  const bulbAngle = (t, i) => {
+    const since = t - lampAt[i];
+    const kick = since >= 0 && since < 4 ? 0.4 * Math.exp(-since * 1.2) * Math.sin(since * 7) : 0;
+    return Math.sin(t * 1.3 + i * 2) * 0.08 + kick;
+  };
   function bulbCenter([x, y], t, i) {
     const a = bulbAngle(t, i);
     return [x - Math.sin(a) * 26, y + Math.cos(a) * 26];
@@ -775,8 +987,11 @@
   }
 
   // Deux lanternes de fer de part et d'autre de l'arche de l'Appartakaf : éteintes le jour, une vraie
-  // flamme la nuit.
+  // flamme la nuit. ↓ dessous : le jour on l'allume un moment, la nuit la flamme s'emballe.
   const LANTERNS = [[154, 428], [278, 428]];
+  const lanternAt = [-99, -99];
+  const lanternLit = (i, t) => t - lanternAt[i] < 30;
+  const lanternBoost = (i, t) => clamp(1 - (t - lanternAt[i]) / 3, 0, 1) * 0.7;
   function lantern(c, [x, y], t, i, lit) {
     c.save();
     c.translate(x, y);
@@ -809,7 +1024,7 @@
     c.fillStyle = "#fff6ea";
     c.fillRect(-1.6, 3, 3.2, 5.5);
     if (lit) {
-      const f = flame(t, i);
+      const f = flame(t, i) * (1 + lanternBoost(i, t));
       c.save();
       c.translate(0, 3);
       c.scale(f, 1.1 * f + 0.1 * Math.sin(t * 17 + i));
@@ -875,15 +1090,31 @@
     }
   }
 
-  // Les yeux du prisonnier, qui clignent au fond du cachot.
+  // Les yeux du prisonnier, qui clignent au fond du cachot. ↓ devant : il agrippe les barreaux, les
+  // secoue et réclame (voir jailUse).
+  let jail = null;
   function prisoner(c, t) {
-    const blink = t % 4.3 < 0.15;
-    const look = Math.sin(t * 0.6) * 4;
+    const since = jail ? t - jail.at : 99;
+    const shaking = since >= 0 && since < 1.4;
+    const shake = shaking ? Math.sin(since * 38) * 1.6 * (1 - since / 1.4) : 0;
+    const blink = !shaking && t % 4.3 < 0.15;
+    const look = shaking ? 0 : Math.sin(t * 0.6) * 4;
     c.fillStyle = "#ffe36b";
     for (const dx of [-7, 7]) {
       c.beginPath();
-      c.ellipse(108 + dx + look, 482, 3.4, blink ? 0.7 : 3.4, 0, 0, TAU);
+      c.ellipse(108 + dx + look + shake, 482, 3.4, blink ? 0.7 : shaking ? 4 : 3.4, 0, 0, TAU);
       c.fill();
+    }
+    if (!shaking) return;
+    // Ses deux mains sur les barreaux.
+    for (const hx of [97, 119]) {
+      c.beginPath();
+      c.ellipse(hx + shake, 494, 3.6, 4.4, 0, 0, TAU);
+      c.fillStyle = "#f2d6b8";
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = INK;
+      c.stroke();
     }
   }
 
@@ -969,8 +1200,9 @@
   }
 
   // Bouteille à la mer (!bouteille) : elle dérive doucement à gauche de la bouée, un message dedans.
+  const bottleX = (t) => P(850) + Math.sin(t * 0.13) * 30;
   function bottle(ctx, t) {
-    const x = P(850) + Math.sin(t * 0.13) * 30;
+    const x = bottleX(t);
     const y = Props.surface(WATER, x, t, 1) + 2;
     ctx.save();
     ctx.translate(x, y);
@@ -1236,21 +1468,311 @@
     }
   }
 
+  // ---------- Ce qu'on peut faire avec le décor ----------
+  // Les touches de chacun partent avec ses gestes : un appui sur ↓ devant un objet se voit donc chez tout
+  // le monde, sans message de plus. Sur le sol de Kafville, ↓ ne sert à rien d'autre (pas de siège, pas
+  // de plateforme à traverser) et aucun objet n'est devant une porte. Sur l'îlot, les branches ou la
+  // pièce, ↓ ferait descendre : là, on saute ou on atterrit. Les tirages (roue, phrases) viennent de qui
+  // a appuyé et d'où (sa position part avec la touche) : les mêmes partout.
+  const KEY = window.WorldPhysics.KEY;
+  const hash = (text) => {
+    let h = 2166136261;
+    for (const char of String(text)) h = Math.imul(h ^ char.codePointAt(0), 16777619);
+    return h >>> 0;
+  };
+  const luck = (person, t, salt = 0) => seeded(hash(person.id) + Math.round(person.body.x * 10) * 31 + Math.floor(t / 20) * 977 + salt)();
+  const pick = (list, person, t, salt) => list[Math.floor(luck(person, t, salt) * list.length)];
+
+  // Un bruitage placé dans le décor (coordonnées de l'image).
+  const sfx = (name, x, y, vol = 1) => window.WorldSound?.play(name, { x: P(x), y: P(y), vol });
+
+  // Petites bulles de texte posées dans le décor (coordonnées du monde), une par objet.
+  const notes = new Map();
+  function note(key, x, y, text, t, { big = false, color = "#5b4a60", dur = 3 } = {}) {
+    notes.set(key, { x, y, text, at: t, big, color, dur });
+  }
+  function drawNotes(ctx, t) {
+    for (const [key, n] of notes) {
+      const age = t - n.at;
+      if (age > n.dur) {
+        notes.delete(key);
+        continue;
+      }
+      if (age < 0) continue;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, age * 6, (n.dur - age) * 3);
+      ctx.font = n.big ? `800 17px ${SIGN}` : `500 12px ${Art.FONT}`;
+      const w = ctx.measureText(n.text).width + (n.big ? 22 : 18);
+      const h = n.big ? 28 : 22;
+      const pop = n.big ? 1 + 0.25 * Math.max(0, 1 - age * 4) : 1;
+      ctx.translate(clamp(n.x, w / 2 + 4, W - w / 2 - 4), n.y - h / 2);
+      ctx.scale(pop, pop);
+      Art.roundRect(ctx, -w / 2, -h / 2, w, h, n.big ? 12 : 9);
+      ctx.fillStyle = n.big ? "rgba(32, 16, 44, .92)" : "rgba(240, 222, 238, .95)";
+      ctx.fill();
+      ctx.lineWidth = n.big ? 2.4 : 1.4;
+      ctx.strokeStyle = n.color;
+      ctx.stroke();
+      ctx.fillStyle = n.big ? n.color : "#2a2230";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(n.text, 0, 1);
+      ctx.restore();
+    }
+  }
+
+  // Ce qui s'envole, tombe ou gicle (coordonnées de l'image) : cœurs, larmes, pétales, mottes, étincelles.
+  const bits = [];
+  const BITS = {
+    heart: { life: 1.6, gravity: -60, drag: 1.5 },
+    tear: { life: 1.2, gravity: 420, drag: 0.5 },
+    petal: { life: 3.2, gravity: 26, drag: 2.2 },
+    clod: { life: 1.1, gravity: 900, drag: 0.3 },
+    spark: { life: 0.9, gravity: 0, drag: 3 },
+  };
+  function burst(kind, x, y, count, t, { spread = 60, up = 90, area = 0 } = {}) {
+    for (let i = 0; i < count; i += 1) {
+      bits.push({
+        kind, at: t,
+        x: x + (Math.random() - 0.5) * area, y: y + (Math.random() - 0.5) * area * 0.4,
+        vx: (Math.random() - 0.5) * spread, vy: -up * (0.5 + Math.random() * 0.7),
+        spin: (Math.random() - 0.5) * 6, size: 0.7 + Math.random() * 0.6, seed: Math.random() * TAU,
+      });
+    }
+  }
+  function drawBits(c, t, dt) {
+    for (let i = bits.length - 1; i >= 0; i -= 1) {
+      const b = bits[i];
+      const kind = BITS[b.kind];
+      const age = t - b.at;
+      if (age > kind.life || age < 0) {
+        if (age > kind.life) bits.splice(i, 1);
+        continue;
+      }
+      b.vx *= Math.exp(-kind.drag * dt);
+      b.vy = b.vy * Math.exp(-kind.drag * dt) + kind.gravity * dt;
+      b.x += (b.vx + (b.kind === "petal" ? Math.sin(t * 3 + b.seed) * 22 : 0)) * dt;
+      b.y += b.vy * dt;
+      c.save();
+      c.globalAlpha = Math.min(1, (kind.life - age) * 2.5);
+      c.translate(b.x, b.y);
+      c.rotate(b.spin * age);
+      c.scale(b.size, b.size);
+      if (b.kind === "heart") {
+        heart(c, 0, 0, 5);
+        c.fillStyle = "#ff4fa3";
+        c.fill();
+        c.lineWidth = 1.3;
+        c.strokeStyle = INK;
+        c.stroke();
+      } else if (b.kind === "tear") {
+        c.beginPath();
+        c.moveTo(0, -5);
+        c.quadraticCurveTo(4, 1, 0, 4);
+        c.quadraticCurveTo(-4, 1, 0, -5);
+        c.fillStyle = "#7fd0ff";
+        c.fill();
+        c.lineWidth = 1.1;
+        c.strokeStyle = INK;
+        c.stroke();
+      } else if (b.kind === "petal") {
+        c.beginPath();
+        c.ellipse(0, 0, 4.2, 2.4, 0, 0, TAU);
+        c.fillStyle = "#ffc3e1";
+        c.fill();
+        c.lineWidth = 0.9;
+        c.strokeStyle = "#b8467e";
+        c.stroke();
+      } else if (b.kind === "clod") {
+        c.beginPath();
+        c.arc(0, 0, 3.2, 0, TAU);
+        c.fillStyle = "#7a4a22";
+        c.fill();
+        c.lineWidth = 1;
+        c.strokeStyle = INK;
+        c.stroke();
+      } else sparkle(c, 0, 0, 6);
+      c.restore();
+    }
+  }
+
+  // --- Les objets ---
+
+  const JAIL_LINES = ["libérez-moi !", "j'ai rien fait…", "c'est la roue qui a dit PRISON", "une bière et je parle", "le Bon Roi m'a oublié", "y a du wifi ici ?"];
+  function jailShake(t, line) {
+    jail = { at: t };
+    note("jail", P(110), P(452), line, t, { dur: 2.8 });
+    sfx("clong", 110, 490, 0.8);
+  }
+  const DIG_LINES = ["rien… pour l'instant", "un pommier va pousser ici", "c'est la butte du pommier", "faut attendre qu'il pousse"];
+  const BOTTLE_LINES = ["« tape !bouteille »", "un message pour toi : !bouteille", "!bouteille, qu'il dit"];
+
+  // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image.
+  const USES = [
+    { x: 110, half: 24, use: (p, t) => jailShake(t, pick(JAIL_LINES, p, t, 1)) },
+    ...LANTERNS.map(([x, y], i) => ({
+      x, half: 14,
+      use: (p, t) => {
+        lanternAt[i] = t;
+        sfx("whoosh", x, y, 0.45);
+        burst("spark", x, y + 3, 5, t, { spread: 50, up: 40 });
+      },
+    })),
+    {
+      x: 333, half: 26,
+      use: (p, t) => {
+        board = { name: p.name || "quelqu'un", at: t };
+        sfx("send", 333, 540, 0.7);
+      },
+    },
+    {
+      x: 400, half: 14,
+      use: (p, t) => {
+        PEPE.said = t;
+        PEPE.line = pick(PEPE_LINES, p, t, 2);
+        if (Math.abs(p.body.x - PEPE.x) > 2) PEPE.face = Math.sign(p.body.x - PEPE.x);
+        sfx("blip", 400, 600);
+      },
+    },
+    {
+      x: 480, half: 40,
+      use: (p, t) => {
+        burst("clod", p.body.x / K, gy(p.body.x) / K, 9, t, { spread: 160, up: 260 });
+        note("dig", p.body.x, gy(p.body.x) - 70, pick(DIG_LINES, p, t, 3), t, { dur: 2.6 });
+        sfx("thunk", p.body.x / K, 640);
+      },
+    },
+    {
+      x: WHEEL.x, half: 26,
+      use: (p, t) => {
+        if (wheelSpinning(t)) return;
+        spinTo(t, luck(p, t, 4) * TAU, p.id);
+        sfx("whoosh", WHEEL.x, WHEEL.y, 0.7);
+      },
+    },
+    ...HOOKS.map(([x, y], i) => ({
+      x, half: 12,
+      use: (p, t) => {
+        lampAt[i] = t;
+        burst("heart", x, y + 27, 6, t, { spread: 70, up: 50 });
+        sfx("clink", x, y + 27, 0.8);
+      },
+    })),
+  ];
+
+  const frog = FROGS[0].state;
+  const FROG_LINES = ["croâ.", "touche pas ma casquette", "t'as pas une mouche ?", "je surveille la mare", "Kafville, c'est chez moi"];
+
+  // L'objet devant lequel on se tient (au sol, à l'arrêt), ou null.
+  function useAt(person) {
+    const body = person.body;
+    if (!body.ground || !land.surfaces.includes(body.ground) || body.sit || body.climb || body.swim || Math.abs(body.vx) > 60) return null;
+    const x = body.x / K;
+    const spot = USES.find((u) => Math.abs(x - u.x) <= u.half);
+    if (spot) return spot;
+    if (Math.abs(body.x - frog.x) < 30) {
+      return {
+        x: frog.x / K,
+        use: (p, t) => {
+          frog.say = pick(FROG_LINES, p, t, 5);
+          frog.sayUntil = t + 2.4;
+          sfx("croak", frog.x / K, frog.y / K);
+        },
+      };
+    }
+    return null;
+  }
+
+  // Sauter sous un panneau du vote : un cœur pour keur keur, des larmes pour ouin ouin.
+  function vote(sign, t) {
+    const keur = sign.key === "keur";
+    burst(keur ? "heart" : "tear", sign.x, sign.y - 4, 7, t, { spread: 90, up: keur ? 60 : 120, area: 30 });
+    sfx(keur ? "mwah" : "honk", sign.x, sign.y, 0.6);
+  }
+
+  // Atterrir sur la pièce la fait tourner à toute vitesse (elle garde l'angle où elle en est).
+  let coinSpin = { base: 0, at: -99 };
+  const coinOffset = (t) => coinSpin.base + 16 * (1 - Math.exp(-Math.max(0, t - coinSpin.at) * 1.4));
+
+  const seen = new WeakMap();
+  let bottleAt = -99;
+  function uses(t, crowd) {
+    for (const person of crowd) {
+      const body = person.body;
+      const was = seen.get(person) || { down: true, jumped: body.jumped, landed: body.landed };
+      const down = Boolean(body.k & KEY.down);
+      if (down && !was.down) useAt(person)?.use(person, t);
+      // Un saut qui part de l'îlot, sous un panneau.
+      if (body.jumped !== was.jumped && Math.abs(body.y - ISLAND.y1) < 24) {
+        const sign = SIGNS.find((s) => Math.abs(body.x / K - s.x) < 34);
+        if (sign) vote(sign, t);
+      }
+      if (body.landed !== was.landed && body.ground) {
+        if (body.ground === COIN_TOP) {
+          coinSpin = { base: coinOffset(t), at: t };
+          burst("spark", COIN.x, COIN.y, 6, t, { spread: 90, up: 70, area: 30 });
+          sfx("coin", COIN.x, COIN.y);
+        } else if (BRANCHES.includes(body.ground)) {
+          burst("petal", body.x / K, body.ground.y1 / K - 90, 12, t, { spread: 60, up: 0, area: 140 });
+          sfx("flap", body.x / K, body.ground.y1 / K, 0.5);
+        }
+      }
+      seen.set(person, { down, jumped: body.jumped, landed: body.landed });
+      // Qui nage jusqu'à la bouteille à la mer en lit le message.
+      if (body.swim && t - bottleAt > 8 && Math.abs(body.x - bottleX(t)) < 26) {
+        bottleAt = t;
+        note("bottle", bottleX(t), WATER.y - 34, pick(BOTTLE_LINES, person, t, 6), t, { dur: 3.2 });
+        sfx("plop", bottleX(t) / K, WATER.y / K);
+      }
+    }
+  }
+
+  // La petite flèche ↓ au-dessus de ma tête, devant un objet (comme devant une porte).
+  function useHint(ctx, t, crowd) {
+    const me = crowd.find((p) => p.isMe);
+    const spot = me && useAt(me);
+    if (!spot) return;
+    const x = P(spot.x);
+    const y = me.body.y - 92 + Math.sin(t * 6) * 4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, TAU);
+    ctx.fillStyle = "rgba(255, 211, 46, .95)";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#1a1030";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y - 6);
+    ctx.lineTo(x, y + 5);
+    ctx.moveTo(x - 5, y);
+    ctx.lineTo(x, y + 6);
+    ctx.lineTo(x + 5, y);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
   let lastT = 0;
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
+    liveFrame();
+    uses(t, crowd);
+    wheelUpdate(t);
 
     onImage(ctx, (c) => {
       prisoner(c, t);
+      chalkboard(c, t);
       garland(c, t, false);
-      LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, false));
+      LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, lanternLit(i, t)));
       decibelUpdate(t, dt, crowd);
       decibelDisplay(c, t);
       wheel(c, t);
-      HOOKS.forEach((hook, i) => loveBulb(c, hook, t, i, false));
+      HOOKS.forEach((hook, i) => loveBulb(c, hook, t, i, lampLit(i, t)));
 
       // Quelqu'un sur le trône du Bon Roi : ça scintille.
       if (crowd.some((p) => p.body.sit && p.body.ground === throneSeat)) {
@@ -1263,7 +1785,7 @@
       }
 
       // Pièce Kafpoints qui tourne sur son socle.
-      const turn = Math.cos(t * 1.4);
+      const turn = Math.cos(t * 1.4 + coinOffset(t));
       c.save();
       c.translate(COIN.x, COIN.y);
       c.scale(Math.max(0.1, Math.abs(turn)), 1);
@@ -1345,6 +1867,13 @@
       }
     }
     Props.water(ctx, t, dt, crowd, WATER, land.samples, { colors: [CLEAR, CLEAR], line: CLEAR, glints: 0 });
+    // Ce qu'on fait avec le décor : cœurs, pétales, mottes… puis les bulles et la flèche ↓ (la nuit,
+    // c'est light qui les dessine, par-dessus le voile).
+    onImage(ctx, (c) => drawBits(c, t, dt));
+    if (nightOn < 0.01) {
+      drawNotes(ctx, t);
+      useHint(ctx, t, crowd);
+    }
   }
 
   // ---------- La nuit : Kafville éclairée ----------
@@ -1430,8 +1959,11 @@
   // Peint après le voile de la nuit. D'abord le champ de lumière, puis de petits halos en « screen » autour
   // des sources, puis les sources elles-mêmes, nettes : les vraies vitres de l'image, l'arche, les
   // lanternes et la guirlande du château, les néons, les ampoules, les écrans. Tout s'allume au crépuscule.
+  // La nuit du dernier passage de light : animateFront lui laisse alors les bulles.
+  let nightOn = 0;
   function light(ctx, t, sky) {
     const on = smooth(0.22, 0.6, 1 - sky.light);
+    nightOn = on;
     if (on < 0.01) return;
     const image = place();
     if (image && !lightField) lightField = buildLightField(image);
@@ -1446,10 +1978,14 @@
       c.globalCompositeOperation = "screen";
       CASTLE_WINDOWS.forEach(([x, y, w, h]) => glow(c, x + w / 2, y + h / 2, h * 0.8, 0.3 * on, WARM_LIGHT));
       glow(c, GATE.x, 540, 60, 0.22 * on, WARM_LIGHT);
-      LANTERNS.forEach(([x, y], i) => glow(c, x, y + 4, 30, 0.5 * on * flame(t, i), WARM_LIGHT));
+      LANTERNS.forEach(([x, y], i) => {
+        const boost = 1 + lanternBoost(i, t);
+        glow(c, x, y + 4, 30 * boost, Math.min(0.9, 0.5 * on * flame(t, i) * boost), WARM_LIGHT);
+      });
       HOOKS.forEach((hook, i) => {
         const [cx, cy] = bulbCenter(hook, t, i);
-        glow(c, cx, cy, 36, 0.42 * flicker(t, i) * on, BULB_LIGHT);
+        const flash = 1 + 1.2 * Math.exp(-Math.max(0, t - lampAt[i]) * 2);
+        glow(c, cx, cy, 36 * Math.min(1.5, flash), Math.min(0.9, 0.42 * flicker(t, i) * on * flash), BULB_LIGHT);
       });
       const kick = clubKick(t);
       PORTHOLES.forEach(([x, y]) => glow(c, x, y, 17, (0.25 + 0.25 * kick) * on, PINK_LIGHT));
@@ -1492,6 +2028,9 @@
       marqueeBulbs(c, t, true);
       portholes(c, t, lastCrowd, true);
     });
+    // Les bulles et l'indice ↓ passent au-dessus du voile de la nuit.
+    drawNotes(ctx, t);
+    useHint(ctx, t, lastCrowd);
   }
 
   Maps.define({
@@ -1504,7 +2043,7 @@
     waters: [WATER],
     sky: SKY,
     exits: [
-      { side: "left", to: "foret", spawn: { x: 1236, y: 594, d: -1 } },
+      { side: "left", to: "foret", spawn: { x: 1236, y: 524, d: -1 } },
       { side: "right", to: "plage", spawn: { x: 44, y: 507, d: 1 } },
       // On arrive dans la Kafboîte en haut de son escalier, devant la porte, et on descend.
       { to: "boite", door: { x: P(CLUB_DOOR.x), w: P(CLUB_DOOR.w), y: P(CLUB_DOOR.y) }, spawn: { x: 132, y: 278, d: -1 } },
