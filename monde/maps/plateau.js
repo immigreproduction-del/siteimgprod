@@ -398,7 +398,9 @@
     if (phase.kind === "ask") {
       const last = phase.i === QUIZ.count - 1;
       cue(`ask${phase.i}`, startOf(game, phase.i), () => {
-        sound()?.jingle(last ? "question-1000-kp" : "nouvelle-question");
+        // Le même court jingle pour toutes (celui de la question à 1000 du jeu dure près de 5 minutes :
+        // il couvrait la fin de la partie et suivait les joueurs hors du plateau).
+        sound()?.jingle("nouvelle-question");
         say(last ? "Dernière question !" : `Question ${phase.i + 1} !`, last ? "evil" : "think", now, 3);
       });
       cue(`hurry${phase.i}`, lockOf(game, phase.i) - 5, () => say("Plus que 5 secondes…", "stop", now, 3));
