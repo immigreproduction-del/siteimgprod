@@ -64,6 +64,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Le nombre de présents ouvre le plan. */
 .monde-count:hover, .monde-count[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: var(--surface-2); color: var(--text); }
 .monde-count::before { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); content: ""; vertical-align: 1px; }
+/* Kafkalino en direct : vers sa chaîne Twitch. */
+.monde-live { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: #e91916; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-decoration: none; text-transform: uppercase; white-space: nowrap; box-shadow: 0 0 16px rgba(233, 25, 22, .5); }
+.monde-live::before { width: 7px; height: 7px; border-radius: 50%; background: #fff; content: ""; animation: monde-blink 1.2s ease-in-out infinite; }
+.monde-live:hover { filter: brightness(1.12); }
 
 .monde-tools { display: flex; flex: none; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); }
 .monde-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; transition: background .15s, color .15s; }
@@ -106,7 +110,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-primary { height: 38px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font-size: 14px; font-weight: 800; box-shadow: 0 4px 16px rgba(255, 184, 28, .28), inset 0 -2px 0 rgba(0, 0, 0, .12); transition: filter .15s, transform .1s; }
 .monde-primary:hover { filter: brightness(1.06); }
 .monde-primary:active { transform: scale(.97); }
-:is(.monde-button, .monde-primary, .monde-tool, .monde-side button, .monde-send, .monde-log-open, .monde-close, .monde-brand, .monde-me, .monde-action, .monde-bar-item, .monde-line-name):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+:is(.monde-button, .monde-primary, .monde-tool, .monde-side button, .monde-send, .monde-log-open, .monde-close, .monde-brand, .monde-me, .monde-live, .monde-action, .monde-bar-item, .monde-line-name):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .monde-close { position: absolute; top: 10px; right: 10px; display: grid; width: 30px; height: 30px; padding: 0; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 18px; line-height: 1; }
 .monde-close:hover { color: var(--text); background: var(--surface-3); }
 
@@ -306,6 +310,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-plan-face { display: grid; width: 22px; height: 22px; margin-right: -5px; place-items: center; overflow: hidden; border: 2px solid var(--green); border-radius: 50%; background: var(--surface-3); color: var(--gold); font: 700 11px var(--sign); }
 .monde-plan-face img { width: 100%; height: 100%; object-fit: cover; }
 .monde-plan-face.is-more { width: auto; min-width: 22px; padding: 0 4px; border-color: var(--line-strong); border-radius: 999px; color: #fff; font: 800 10px var(--font); }
+.monde-plan-live { position: absolute; right: 5px; bottom: 24px; padding: 2px 7px; border-radius: 999px; background: #e91916; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 0 10px rgba(233, 25, 22, .55); }
 .monde-plan-you { position: absolute; top: 5px; left: 5px; padding: 2px 8px; border-radius: 999px; background: var(--gold); color: #2a1900; font-size: 11px; font-weight: 800; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
 
 /* Son */
@@ -450,6 +455,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-plan-name { padding: 10px 4px 3px; font-size: 10px; }
   .monde-plan-you { top: 3px; left: 3px; padding: 1px 5px; font-size: 9px; }
   .monde-plan-count { top: 3px; right: 3px; padding: 1px 5px; font-size: 10px; }
+  .monde-plan-live { right: 3px; bottom: 20px; padding: 1px 5px; font-size: 8px; }
   .monde-plan-faces { bottom: 16px; left: 3px; }
   .monde-plan-face { width: 18px; height: 18px; font-size: 9px; }
   .monde-whisper { max-width: 40%; padding-left: 8px; font-size: 12px; }
@@ -486,6 +492,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-me-text { display: grid; }
   .monde-me-bar { width: 84px; }
   .monde-count { order: 4; margin-top: 7px; }
+  .monde-live { order: 4; margin-top: 7px; padding: 5px 9px; }
 }
 
 /* ---------- Nouvelle version : en grand, puis le jeu s'actualise tout seul ---------- */

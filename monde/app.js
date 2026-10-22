@@ -371,6 +371,7 @@
       case "pop":
         world.population = Number.isInteger(message.n) ? message.n : 0;
         if (message.maps && typeof message.maps === "object") world.mapCounts = message.maps;
+        if ("live" in message) setLive(message.live);
         updateCount();
         break;
       // Des tranches de 30 s éveillées viennent d'être comptées.
@@ -1277,13 +1278,34 @@
     Plan?.update();
   }
 
+  // Kafkalino en direct : le serveur du jeu le dit à tout le monde (message « pop »). Le badge en haut (vers
+  // sa chaîne Twitch), une annonce quand le live commence ou en arrivant pendant, la mention sur le plan,
+  // et Kafville qui s'allume (kafville.js lit WorldLive). null : on ne sait pas (hors ligne).
+  const WorldLive = (window.WorldLive = { on: null });
+  let liveTold = false;
+  function setLive(value) {
+    const on = typeof value === "boolean" ? value : null;
+    if (on === WorldLive.on) return;
+    const starting = WorldLive.on === false;
+    WorldLive.on = on;
+    $("#mondeLive").hidden = on !== true;
+    if (on === false) liveTold = false;
+    if (on && !liveTold) {
+      liveTold = true;
+      const here = world.mapId === "kafville";
+      if (starting) flash(here ? "Kafkalino lance le live, sur l'écran géant !" : "Kafkalino lance le live ! Va voir l'écran de Kafville.", 6000);
+      else flash(here ? "Kafkalino est en live sur l'écran géant !" : "Kafkalino est en live sur l'écran de Kafville !", 6000);
+    }
+    Plan?.update();
+  }
+
   let flashTimer = 0;
-  function flash(text) {
+  function flash(text, ms = 2200) {
     const toast = $("#mondeToast");
     toast.textContent = text;
     toast.hidden = false;
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => { toast.hidden = true; }, 2200);
+    flashTimer = setTimeout(() => { toast.hidden = true; }, ms);
   }
 
   // Smileys : barre de boutons + touches 1 à 9.
@@ -1817,6 +1839,7 @@
       hereCount: () => world.people.size || 1,
       friends: () => Amis?.friends() || [],
       refreshFriends: () => Amis?.refresh() || Promise.resolve([]),
+      live: () => WorldLive.on === true,
       clock,
     });
     // La fiche ouverte suit les nouvelles (demande envoyée, amis acceptés).

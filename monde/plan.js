@@ -96,6 +96,14 @@
       badge.setAttribute("aria-label", `${count} présent${count > 1 ? "s" : ""}`);
       item.append(badge);
     }
+    // Kafkalino en direct : son live passe sur l'écran géant de Kafville.
+    if (id === "kafville" && options.live?.()) {
+      const tag = document.createElement("span");
+      tag.className = "monde-plan-live";
+      tag.textContent = "En direct";
+      item.title += " — Kafkalino en direct sur l'écran géant";
+      item.append(tag);
+    }
     if (mates.length) {
       const faces = document.createElement("span");
       faces.className = "monde-plan-faces";
@@ -169,7 +177,7 @@
   const toggle = () => (isOpen() ? close() : open());
 
   // options : counts() (id → présents), total(), mapId(), hereCount(), friends() ([{ id, name, avatar, map }]),
-  // refreshFriends() (promesse), clock() (secondes, l'heure commune).
+  // refreshFriends() (promesse), live() (Kafkalino en direct), clock() (secondes, l'heure commune).
   function build(config) {
     options = config;
     $("#mondeCount").addEventListener("click", toggle);

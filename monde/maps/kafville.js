@@ -350,7 +350,39 @@
     { x: 300, y: 130, s: 0.55, speed: 11, seed: 21 },
   ];
 
+  // Kafkalino en direct (WorldLive, voir app.js) : deux projecteurs, violet Twitch et rose, balaient le ciel
+  // depuis derrière la colline KAFKALINO, sous les nuages ; plus forts la nuit. Le décor cache leur pied.
+  const BEAMS = [
+    { x: 760, rgb: "145, 70, 255", phase: 0, speed: 0.42 },
+    { x: 1000, rgb: "255, 95, 180", phase: 2.2, speed: 0.35 },
+  ];
+  function searchlights(ctx, t) {
+    const night = 1 - (window.WorldSky?.state?.().light ?? 1);
+    const strength = 0.25 + 0.45 * clamp(night, 0, 1);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const beam of BEAMS) {
+      const x = P(beam.x);
+      const y = P(790);
+      const angle = -Math.PI / 2 + Math.sin(t * beam.speed + beam.phase) * 0.5;
+      const reach = 1100;
+      const spread = 0.085;
+      const glow = ctx.createLinearGradient(x, y, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach);
+      glow.addColorStop(0, `rgba(${beam.rgb}, ${strength})`);
+      glow.addColorStop(1, `rgba(${beam.rgb}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(angle - spread) * reach, y + Math.sin(angle - spread) * reach);
+      ctx.lineTo(x + Math.cos(angle + spread) * reach, y + Math.sin(angle + spread) * reach);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function animateSky(ctx, t) {
+    if (window.WorldLive?.on) searchlights(ctx, t);
     for (const cloud of CLOUDS) {
       const x = ((cloud.x + t * cloud.speed) % (W + 320)) - 160;
       Ink.cloud(ctx, x, cloud.y, cloud.s, { seed: cloud.seed, fill: "#fff5fa", dark: "rgba(240, 160, 210, .5)", ink: "rgba(170, 80, 140, .5)" });
@@ -570,10 +602,22 @@
   // panneau, deux fois (la première, il demande confirmation) : on ne vote pas par accident, et ça ne
   // se change plus. La plaque du flanc tire la jauge vers le camp en tête, le panneau en tête porte la
   // couronne, l'autre a son petit nuage de pluie, et un panneau saute à chaque voix qu'il prend.
+  // Un vote réussi part aussi aux autres joueurs du lieu (objet partagé « vote ») : leur jauge bouge
+  // tout de suite, le panneau saute chez eux, avec le nom de celui qui a voté.
   const VOTE_API = "/api/community";
   const VOTE_STALE = 90 * 1000;
-  const votes = { data: null, at: 0, busy: false, frame: 0, refetch: 0, armed: null, result: null, told: -99, shown: { keur: 0, ouin: 0 }, seen: { keur: null, ouin: null }, bump: { keur: -99, ouin: -99 } };
+  const votes = { data: null, at: 0, busy: false, frame: 0, armed: null, result: null, told: -99, shown: { keur: 0, ouin: 0 }, seen: { keur: null, ouin: null }, bump: { keur: -99, ouin: -99 } };
   const signOf = (key) => SIGNS.find((s) => s.key === key);
+
+  // Des chiffres reçus (du site ou d'un joueur). Dans une même journée ils ne font que monter : une
+  // lecture partie juste avant un vote ne fait pas redescendre la jauge.
+  function voteTake(data) {
+    const old = votes.data;
+    if (old?.counts && data.day === old.day) {
+      for (const sign of SIGNS) data.counts[sign.key] = Math.max(Number(data.counts[sign.key]) || 0, Number(old.counts[sign.key]) || 0);
+    }
+    votes.data = data;
+  }
 
   function voteLoad() {
     if (votes.busy) return;
@@ -581,7 +625,7 @@
     fetch(`${VOTE_API}?view=daily-votes`, { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (data?.counts) votes.data = data;
+        if (data?.counts) voteTake(data);
       })
       .catch(() => {})
       .finally(() => {
@@ -602,8 +646,9 @@
     })
       .then(async (response) => ({ status: response.status, data: await response.json().catch(() => null) }))
       .then(({ status, data }) => {
-        if (data?.counts) votes.data = data;
+        if (data?.counts) voteTake(data);
         votes.result = { status, key, kafpoints: Number(data?.kafpointsAwarded) || 0 };
+        if (status === 200 && data?.counts) Maps.share?.("vote", { d: String(data.day || ""), k: key, keur: Number(data.counts.keur) || 0, ouin: Number(data.counts.ouin) || 0 }, true);
       })
       .catch(() => {
         votes.result = { status: 0, key };
@@ -614,16 +659,12 @@
       });
   }
 
-  // Chaque image : relire en arrivant (la carte n'était plus dessinée), après un vote vu chez quelqu'un,
-  // et dire ce qu'a répondu le site à mon vote.
+  // Chaque image : relire en arrivant (la carte n'était plus dessinée), et dire ce qu'a répondu le site
+  // à mon vote.
   function voteUpdate(t, dt) {
     const now = performance.now();
     if (now - votes.frame > 2500 && Date.now() - votes.at > VOTE_STALE) voteLoad();
     votes.frame = now;
-    if (votes.refetch && t >= votes.refetch && !votes.busy) {
-      votes.refetch = 0;
-      voteLoad();
-    }
     const counts = votes.data?.counts;
     for (const sign of SIGNS) {
       const target = counts ? Number(counts[sign.key]) || 0 : 0;
@@ -658,17 +699,9 @@
   }
 
   // Un saut sous un panneau, depuis l'îlot. Chez tout le monde : le cœur ou les larmes. Le mien : la
-  // demande de confirmation, puis le vote. Celui d'un autre, deux fois de suite : il vient sans doute de
-  // voter, on relira les chiffres dans un instant.
-  const taps = new WeakMap();
+  // demande de confirmation, puis le vote (celui d'un autre arrive par voteShared).
   function voteTap(person, sign, t) {
-    const last = taps.get(person);
-    const again = Boolean(last && last.key === sign.key && t - last.at < 6);
-    taps.set(person, again ? null : { key: sign.key, at: t });
-    if (!person.isMe) {
-      if (again && !votes.refetch && Date.now() - votes.at > 15000) votes.refetch = t + 2.5;
-      return;
-    }
+    if (!person.isMe) return;
     const x = P(sign.x);
     const y = P(sign.y - 70);
     const data = votes.data;
@@ -702,6 +735,40 @@
     const mine = signOf(userChoice);
     const score = `${counts.keur} keur · ${counts.ouin} ouin`;
     note("vote", P(PLAQUE.x), ISLAND.y1 - P(150), mine ? `${score} · t'as voté ${mine.name}` : `${score} · saute sous ton panneau`, t, { dur: 3.6 });
+  }
+
+  // Le vote d'un autre joueur, relayé par le lieu (le mien me revient aussi : déjà compté). Des chiffres
+  // d'un autre jour que les miens font relire le site ; sinon la jauge suit, son panneau saute (voir
+  // voteUpdate) et on voit qui a voté.
+  const voteCount = (n) => (Number.isInteger(n) && n >= 0 && n < 1e6 ? n : null);
+  function voteShared(state, person, t) {
+    const sign = signOf(state.k);
+    const counts = { keur: voteCount(state.keur), ouin: voteCount(state.ouin) };
+    if (person?.isMe || !sign || counts.keur === null || counts.ouin === null || typeof state.d !== "string") return;
+    if (votes.data && state.d !== votes.data.day) {
+      voteLoad();
+      return;
+    }
+    // Pas encore lu le site : ces chiffres en attendant, et mon vote à moi avec la lecture.
+    if (!votes.data) voteLoad();
+    voteTake({ ...(votes.data || { day: state.d }), counts });
+    note(`vote-${sign.key}`, P(sign.x), P(sign.y - 98), `${String(person?.name || "quelqu'un").slice(0, 18)} : +1 ${sign.name}`, t, { color: sign.color, dur: 3.2 });
+    sfx(sign.key === "keur" ? "jackpot" : "honk", sign.x, sign.y, 0.7);
+  }
+
+  // ---------- Les objets partagés ----------
+
+  function onShare(o, state, at, person, t) {
+    if (o === "vote") voteShared(state, person, t);
+  }
+
+  // En arrivant : le dernier vote gardé par le lieu, s'il est du même jour que mes chiffres (sinon la
+  // lecture du site en arrivant suffit).
+  function shared(props) {
+    const state = props.vote?.s;
+    if (!state || !votes.data || state.d !== votes.data.day) return;
+    const counts = { keur: voteCount(state.keur), ouin: voteCount(state.ouin) };
+    if (counts.keur !== null && counts.ouin !== null) voteTake({ ...votes.data, counts });
   }
 
   // Une petite couronne dorée (le camp en tête).
@@ -876,6 +943,7 @@
   const LIVE = { channel: new URLSearchParams(location.search).get("live") || "kafkalino", quad: BILLBOARD, size: [534, 300] };
   const LIVE_RETRY = 5 * 60 * 1000;
   const LIVE_ASK = 2 * 60 * 1000;
+  const LIVE_RELOAD = 60 * 1000;
   let twitchApi = null;
   let live = null;
   let liveSeen = 0;
@@ -959,6 +1027,29 @@
     liveVolume(mine);
   }
 
+  // En direct ou pas : le Kafmonde le sait (le serveur du jeu le demande pour tout le monde, WorldLive,
+  // voir app.js) et le lecteur Twitch suit. Sans lui (hors ligne, autre chaîne pour essayer) : /api/live
+  // de temps en temps. En direct d'après le serveur mais rien à l'écran : on relance au plus une fois par minute.
+  function liveCheck(mine) {
+    if (mine.online || document.hidden) return;
+    const known = LIVE.channel === "kafkalino" ? window.WorldLive?.on : null;
+    if (typeof known === "boolean") {
+      if (known && !mine.player && Date.now() - mine.checked > LIVE_RELOAD) {
+        mine.checked = Date.now();
+        liveStart(mine);
+      } else if (!known && mine.player) {
+        mine.player.destroy();
+        mine.player = null;
+      }
+      return;
+    }
+    if (Date.now() - mine.checked > (mine.player || mine.blind ? LIVE_RETRY : LIVE_ASK)) {
+      mine.player?.destroy();
+      mine.player = null;
+      liveLoad(mine);
+    }
+  }
+
   // D'abord /api/live (une petite réponse, gardée 2 min par Cloudflare) : le lecteur Twitch ne se charge
   // que si la chaîne est en direct, ou si on ne sait pas. Hors ligne, rien n'est chargé.
   function liveLoad(mine) {
@@ -1006,12 +1097,7 @@
     if (!document.hidden && performance.now() - liveSeen > 2500) return liveLeave();
     livePlace(mine);
     liveVolume(mine);
-    // Hors ligne : on redemande de temps en temps (lecteur chargé pour rien : on le recharge plus rarement).
-    if (!mine.online && !document.hidden && Date.now() - mine.checked > (mine.player || mine.blind ? LIVE_RETRY : LIVE_ASK)) {
-      mine.player?.destroy();
-      mine.player = null;
-      liveLoad(mine);
-    }
+    liveCheck(mine);
   }
 
   function liveEnter() {
@@ -1045,7 +1131,7 @@
     window.addEventListener("resize", mine.onResize);
     mine.timer = setInterval(liveTick, 1000);
     livePlace(mine);
-    liveLoad(mine);
+    liveCheck(mine);
   }
 
   // Appelé à chaque image tant qu'on est à Kafville.
@@ -2123,10 +2209,10 @@
     if (Math.abs(body.x - frog.x) < 30) {
       return {
         x: frog.x / K,
+        // Pas de son quand elle parle (comme dans frogs.js) : on croirait qu'un joueur vient d'écrire.
         use: (p, t) => {
           frog.say = pick(FROG_LINES, p, t, 5);
           frog.sayUntil = t + 2.4;
-          sfx("croak", frog.x / K, frog.y / K);
         },
       };
     }
@@ -2547,5 +2633,7 @@
     animate,
     animateFront,
     animateLight: light,
+    onShare,
+    shared,
   });
 })();
