@@ -34,13 +34,16 @@
 
   // ---------- Le décor, carte par carte ----------
 
-  // Citrouilles : [x, hauteur du sol à peu près, demi-largeur, posée telle quelle]. Elles se posent sur
-  // la surface la plus proche (sauf la dernière option : sur un comptoir, une étagère…) ; seules celles
-  // posées sur un sol plein se servent avec ↓ (sur une plateforme, ↓ fait descendre). Loin des portes,
-  // des comptoirs et des objets qui servent déjà avec ↓.
+  // Citrouilles : [x, hauteur du sol à peu près, demi-largeur, posée telle quelle, décor seulement].
+  // Elles se posent sur la surface la plus proche (sauf « posée telle quelle » : sur un comptoir, une
+  // étagère…) ; seules celles posées sur un sol plein se servent avec ↓ (sur une plateforme, ↓ fait
+  // descendre), et pas celles « décor seulement ». Loin des portes, des comptoirs et des objets qui
+  // servent déjà avec ↓.
   const PUMPKINS = {
     kafville: [[330, 480, 21], [890, 549, 20], [1080, 511, 19], [700, 334, 15], [80, 271, 15]],
-    plage: [[480, 521, 20], [1180, 392, 21], [116, 478, 12, true], [596, 277, 13]],
+    // Plage : de x 107 à 520, ↓ sert déjà (KafBar, ballon, château de sable, seau, pièce) et le sable sec
+    // s'arrête vers 530 : celle du sable n'est qu'un décor ; on tente sa chance sur la falaise.
+    plage: [[528, 522, 16, false, true], [1180, 392, 21], [116, 478, 12, true], [596, 277, 13]],
     foret: [[320, 519, 20], [470, 524, 17], [1150, 539, 20], [226, 251, 14]],
     toits: [[130, 680, 20], [640, 680, 21], [1080, 680, 20], [330, 280, 14], [1150, 460, 14]],
     plateau: [[150, 641, 20], [960, 642, 21], [1000, 250, 14]],
@@ -72,7 +75,7 @@
   let placed = { map: null, list: [] };
   function pumpkins(map, id) {
     if (placed.map === map) return placed.list;
-    const list = (PUMPKINS[id] || []).map(([x, y, r, fixed], index) => {
+    const list = (PUMPKINS[id] || []).map(([x, y, r, fixed, decor], index) => {
       let best = null;
       for (const surface of fixed ? [] : map.surfaces || []) {
         if (surface.move) continue;
@@ -82,7 +85,7 @@
         if (!best || d < best.d || (d === best.d && surface.solid)) best = { d, y: sy, surface };
       }
       const close = best && best.d < 40;
-      return { x, y: close ? best.y : y, r, solid: Boolean(close && (best.surface.solid || best.surface.stairs)), seed: index * 1.7 + x * 0.013, react: null, say: null };
+      return { x, y: close ? best.y : y, r, solid: Boolean(!decor && close && (best.surface.solid || best.surface.stairs)), seed: index * 1.7 + x * 0.013, react: null, say: null };
     });
     placed = { map, list };
     return list;
@@ -144,7 +147,7 @@
   function facing(person) {
     const body = person.body;
     if (!body.ground?.solid || body.sit || body.climb || body.swim || Math.abs(body.vx) > 60) return null;
-    return placed.list.find((item) => item.solid && Math.abs(item.x - body.x) < item.r + 20 && Math.abs(item.y - body.y) < 24) || null;
+    return placed.list.find((item) => item.solid && Math.abs(item.x - body.x) < item.r + 14 && Math.abs(item.y - body.y) < 24) || null;
   }
 
   function cast(person, k, now, pumpkin = null) {
