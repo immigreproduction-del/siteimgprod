@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=15" />
+    <link rel="stylesheet" href="/monde/monde.css?v=16" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -37,6 +37,9 @@
           <button class="monde-tool monde-refresh" id="mondeRefresh" type="button" aria-label="Actualiser le jeu" title="Actualiser le jeu (sans perdre ta place)">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18.6 3.2v4.4h-4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="monde-refresh-dot" aria-hidden="true"></span>
+          </button>
+          <button class="monde-tool" id="mondeAppliOpen" type="button" aria-label="L'appli Windows" aria-expanded="false" aria-controls="mondeAppli" title="Le Kafmonde sur ton PC" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v10.5M7.5 10l4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 16.5V19h14v-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <button class="monde-tool monde-tool-wide" id="mondeLookOpen" type="button" aria-label="Apparence">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.5 4 4 6.5l1.8 4 2.2-1V20h8V9.5l2.2 1 1.8-4L15.5 4a3.5 3.5 0 0 1-7 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
@@ -70,12 +73,26 @@
             <li>Tape <b>/r</b> suivi de ton message pour répondre au dernier qui t'a chuchoté.</li>
             <li><kbd>M</kbd> ou le nombre de présents en haut : le plan du Kafmonde, avec tes amis.</li>
             <li>Le bouton ⟳ en haut recharge le jeu sans perdre ta place ; un point rose dessus : une nouvelle version est en ligne.</li>
+            <li id="mondeHelpAppli" hidden>Le Kafmonde existe en appli Windows, dans sa propre fenêtre : bouton ⬇ en haut.</li>
             <li id="mondeHelpFete" hidden>Halloween : <kbd>↓</kbd> devant une citrouille, bonbon ou un sort.</li>
           </ul>
           <footer>
             <button class="monde-button" id="mondeHelpTour" type="button">Revoir le tuto</button>
             <button class="monde-primary" id="mondeHelpClose" type="button">C'est parti</button>
           </footer>
+        </section>
+
+        <section class="monde-appli monde-panel" id="mondeAppli" hidden aria-labelledby="mondeAppliTitle">
+          <div class="monde-appli-head">
+            <img src="/monde/appli-icone.png" alt="" width="56" height="56" />
+            <div><h2 id="mondeAppliTitle">Le Kafmonde sur ton PC</h2><p>L'appli Windows : le jeu dans sa propre fenêtre, sans navigateur.</p></div>
+          </div>
+          <ul>
+            <li>Ton kompte reste connecté, <kbd>F11</kbd> pour le plein écran.</li>
+            <li>Les mises à jour du jeu arrivent toutes seules : rien à réinstaller.</li>
+          </ul>
+          <a class="monde-primary monde-appli-get" href="https://github.com/immigreproduction-del/kafmonde/releases/latest/download/Kafmonde-Setup.exe">Télécharger pour Windows</a>
+          <p class="monde-appli-note">Environ 100 Mo. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : clique sur « Informations complémentaires » puis « Exécuter quand même ».</p>
         </section>
 
         <section class="monde-sound monde-panel" id="mondeSound" hidden aria-label="Réglages du son">
@@ -231,6 +248,6 @@
     <script src="/monde/amis.js?v=1" defer></script>
     <script src="/monde/plan.js?v=1" defer></script>
     <script src="/monde/fete.js?v=2" defer></script>
-    <script src="/monde/app.js?v=29" defer></script>
+    <script src="/monde/app.js?v=30" defer></script>
   </body>
 </html>

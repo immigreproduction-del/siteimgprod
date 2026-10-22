@@ -1647,6 +1647,20 @@
     });
   }
 
+  // L'appli Windows du Kafmonde (dossier kafmonde-app, Releases GitHub) : proposée sur un ordinateur Windows,
+  // pas sur téléphone ni dans l'appli elle-même (Electron).
+  function buildAppli() {
+    const open = $("#mondeAppliOpen"), panel = $("#mondeAppli");
+    const agent = navigator.userAgent;
+    if (!open || !panel || !/Windows/.test(agent) || /Electron/.test(agent) || matchMedia("(pointer: coarse)").matches) return;
+    open.hidden = false;
+    $("#mondeHelpAppli").hidden = false;
+    const show = (on) => { panel.hidden = !on; open.setAttribute("aria-expanded", String(on)); };
+    open.addEventListener("click", () => show(panel.hidden));
+    document.addEventListener("pointerdown", (event) => { if (!panel.hidden && !panel.contains(event.target) && !open.contains(event.target)) show(false); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") show(false); });
+  }
+
   function buildSound() {
     const panel = $("#mondeSound");
     const open = $("#mondeSoundOpen");
@@ -1716,6 +1730,7 @@
     buildLook();
     buildHelp();
     buildRefresh();
+    buildAppli();
     buildSound();
     // Immigré FM suit l'horloge du serveur : même titre, même seconde pour tout le monde.
     Sound?.setClock(() => clock() * 1000);
