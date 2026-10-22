@@ -3,7 +3,7 @@
    derrière, avec ses nuages et la montgolfière Kafky. Tout ce qui bouge ou s'écrit est posé par-dessus :
    les lettres KAFKALINO plantées sur la colline lilas, le décibelmètre (il mesure le bruit qu'on fait
    autour de lui) et, en dessous, la roue du kaf'rageux, qui n'a rien à voir avec lui, les panneaux
-   keur keur / ouin ouin de l'îlot du vote du jour et sa pièce qui tourne, la
+   keur keur / ouin ouin de l'îlot du vote du jour (branchés sur le vrai vote du site) et sa pièce qui tourne, la
    bouteille à la mer, la balançoire sous l'arbre en fleurs, la façade de la Kafboîte (enseigne au néon,
    « ♥ !love », affiche de la fête), le panneau du live, les ampoules du Love pendues aux lampadaires,
    Pepe, la grenouille, l'oiseau sur la couronne et le ver de terre.
@@ -13,7 +13,7 @@
    bâtiment de droite à la Kafboîte (↓ devant).
    Chemins : échelle → remparts → trône / haut du donjon ; sol → décibelmètre → îlot → socle → pièce ;
    mare → bouée Kafky → îlot ; tronc → branches → passerelle du panneau ; auvent de la Kafboîte → toit → échelle.
-   Le pommier poussera sur la butte de terre retournée, entre le tableau et le décibelmètre. */
+   Le pommier pousse sur la butte de terre retournée, entre le tableau et le décibelmètre. */
 (() => {
   "use strict";
 
@@ -48,32 +48,40 @@
 
   // ---------- Géométrie (partagée par la physique et le dessin) ----------
 
-  // Le sol : le pied du château, la pente vers la mare, le fond de la mare, la remontée vers l'arbre et le studio.
-  const GROUND = [[-50, 532], [0, 532], [60, 533], [110, 534], [150, 545], [180, 554], [220, 562], [260, 572], [300, 583], [350, 596], [400, 618], [450, 632], [500, 645], [550, 657], [600, 670], [630, 683], [660, 694], [675, 702], [690, 728], [705, 738], [740, 748], [760, 758], [775, 785], [790, 812], [810, 838], [840, 858], [900, 868], [960, 868], [1010, 860], [1045, 836], [1062, 802], [1078, 772], [1090, 758], [1120, 742], [1150, 728], [1200, 712], [1250, 702], [1300, 692], [1350, 678], [1400, 668], [1450, 667], [1520, 667], [1580, 668], [1620, 660], [1672, 652], [1720, 652]];
+  // Le sol : le chemin qui descend de la grande porte, le champ, la mare (son fond), la remontée vers
+  // l'arbre et la Kafboîte.
+  const GROUND = [[-50, 592], [0, 592], [50, 595], [100, 594], [150, 589], [200, 582], [240, 579], [280, 588], [320, 606], [360, 630], [400, 651], [450, 660], [500, 664], [550, 667], [600, 671], [650, 676], [680, 690], [700, 706], [722, 720], [742, 728], [756, 740], [766, 760], [776, 795], [788, 835], [802, 862], [830, 874], [900, 878], [980, 877], [1040, 870], [1062, 860], [1080, 845], [1095, 815], [1108, 785], [1118, 760], [1128, 735], [1140, 716], [1160, 707], [1200, 700], [1250, 692], [1300, 686], [1350, 681], [1400, 678], [1450, 676], [1520, 676], [1570, 679], [1620, 684], [1672, 688], [1720, 688]];
   const land = terrain(GROUND.map(([x, y]) => [P(x), P(y)]));
   const gy = land.heightAt;
 
-  const WATER = { x1: P(778), x2: P(1068), y: P(775), bottom: P(880) };
-  const THRONE = { x1: 205, x2: 250, y: 344, back: [222, 325] };
-  const GATE = { x: 215, w: 80, y: 560 };
-  const METER = { x1: 607, x2: 768, top: 504 };
-  const SCREEN = { x1: 622, x2: 757, y1: 515, y2: 578 };
-  const WHEEL = { x: 683, y: 643, r: 39.5 };
-  const COIN = { x: 883, y: 376, r: 24 };
-  const PIG = { x1: 925, x2: 1018, y: 773, cx: 970, cy: 790 };
-  // La Kafboîte : sa porte, l'enseigne sur le bandeau crème, le néon « ♥ !love » sur la lucarne du
-  // milieu, les deux hublots de la porte et le panneau à gauche où l'on colle l'affiche de la fête.
-  const CLUB_DOOR = { x: 1527, w: 76, y: 665 };
-  const MARQUEE = { x1: 1452, x2: 1615, y1: 538, y2: 558 };
-  const LOVE_SIGN = [1522, 512];
-  const PORTHOLES = [[1507, 609], [1542, 609]];
-  const POSTER = [[1445, 612], [1477, 611], [1478, 652], [1446, 653]];
-  // Écran du panneau du live (coins relevés sur l'image) et la ligne de ses ampoules, sur le cadre.
-  const BILLBOARD = [[1421, 169], [1617, 157], [1617, 267], [1422, 281]];
-  // Crochets sous les volutes des deux lampadaires de la mare : on y pend les ampoules du Love.
-  const HOOKS = [[731, 654], [1072, 634]];
+  const WATER = { x1: P(700), x2: P(1135), y: P(760), bottom: P(885) };
+  const THRONE = { x1: 222, x2: 262, y: 350, back: [241, 322] };
+  const GATE = { x: 242, w: 80, y: 580 };
+  const METER = { x1: 588, x2: 728, top: 497 };
+  const SCREEN = { x1: 600, x2: 717.5, y1: 510, y2: 565 };
+  const WHEEL = { x: 657.5, y: 630, r: 40 };
+  const COIN = { x: 875, y: 368, r: 24 };
+  const PIG = { x1: 928, x2: 1036, y: 750, cx: 982, cy: 765 };
+  // La Kafboîte : sa porte, l'enseigne sur le bandeau crème, le néon « ♥ !love » planté sur le toit,
+  // les deux hublots de la porte et le cadre à droite où l'on colle l'affiche de la fête.
+  const CLUB_DOOR = { x: 1490, w: 76, y: 676 };
+  const MARQUEE = { x1: 1445, x2: 1555, y1: 513, y2: 540 };
+  const LOVE_SIGN = [1500, 468];
+  const PORTHOLES = [[1470, 617], [1509, 617]];
+  const POSTER = [[1539, 603], [1571, 603], [1571, 649], [1539, 649]];
+  // Le panneau du live, agrandi : on repeint celui de l'illustration (découpé dans l'image, la même
+  // finesse) 1,25 fois plus grand, posé au même endroit sur ses poteaux. BOARD_CUT : le panneau, ses
+  // poteaux du haut et ses lianes, sans ce qui est dessous ; SCREEN_QUAD : l'écran sombre (coins relevés).
+  const BIG = { x: 1501, y: 287, k: 1.25 };
+  const big = ([x, y]) => [BIG.x + (x - BIG.x) * BIG.k, BIG.y + (y - BIG.y) * BIG.k];
+  const BOARD_CUT = [[1360, 112], [1642, 112], [1642, 281], [1617, 281], [1387, 292], [1360, 293]];
+  const BILLBOARD = [[1403, 164], [1598, 146], [1600, 260], [1404, 272]].map(big);
+  // Crochets au bout des volutes des deux lampadaires de la mare (on y pend les ampoules du Love) et le
+  // pied de chaque lampadaire, où l'on se tient pour allumer la sienne.
+  const HOOKS = [[780, 618], [1097, 622]];
+  const LAMP_FEET = [744, 1136];
 
-  const SWING = { x: P(1162), y: P(508), rope: P(165) };
+  const SWING = { x: P(1172), y: P(522), rope: P(134) };
   const swingAngle = (t) => 0.3 * Math.sin(t * 1.9);
   // Décalage de la planche par rapport au repos : un pendule remonte en bout de course.
   const swingOffset = (t) => {
@@ -83,34 +91,34 @@
   const SWING_HALF = 28;
 
   const throneSeat = span(THRONE.x1, THRONE.x2, THRONE.y, { seat: true });
-  const ISLAND = span(738, 1022, 436);                     // l'îlot du vote du jour
-  const RAMPART = span(-30, 428, 354);
+  const ISLAND = span(728, 1012, 428);                     // l'îlot du vote du jour
+  const RAMPART = span(-30, 445, 362);
   const COIN_TOP = span(COIN.x - 15, COIN.x + 15, COIN.y - COIN.r);
-  const BRANCHES = [span(1065, 1295, 490), span(1300, 1445, 405)];
+  const BRANCHES = [span(1032, 1235, 486), span(1305, 1440, 417)];
   const surfaces = [
     ...land.surfaces,
     RAMPART,                                               // chemin de ronde
-    span(140, 322, 240),                                   // haut du donjon
+    span(158, 330, 240),                                   // haut du donjon
     throneSeat,                                            // le trône du Bon Roi
     span(METER.x1, METER.x2, METER.top),                   // sur le décibelmètre
     ISLAND,
-    span(848, 918, 402),                                   // le socle de la pièce
+    span(838, 912, 392),                                   // le socle de la pièce
     COIN_TOP,                                              // sur la pièce
-    span(822, 856, 774),                                   // nénuphar
+    span(797, 845, 758),                                   // nénuphar
     // Bouée Kafky trampoline. Le ponton, juste derrière elle sur l'image, reste un décor : il
     // rattraperait ceux qui retombent avant la bouée.
     span(PIG.x1, PIG.x2, PIG.y, { bounce: 1320 }),
     ...BRANCHES,                                           // branche basse, branche haute
     { x1: SWING.x - SWING_HALF, x2: SWING.x + SWING_HALF, y1: SWING.y + SWING.rope, y2: SWING.y + SWING.rope, seat: true, move: swingOffset },
-    span(1430, 1612, 559, { bounce: 980 }),                // auvent de la Kafboîte
-    span(1445, 1652, 481),                                 // toit de la Kafboîte
-    span(1360, 1720, 331),                                 // passerelle du panneau
+    span(1392, 1582, 551, { bounce: 980 }),                // auvent de la Kafboîte
+    span(1410, 1660, 490),                                 // toit de la Kafboîte
+    span(1345, 1720, 328),                                 // passerelle du panneau
   ];
 
   const climbs = [
-    { x1: P(38), x2: P(82), y1: P(352), y2: P(535) },      // échelle du château
-    { x1: P(1245), x2: P(1300), y1: P(488), y2: P(700) },  // tronc de l'arbre en fleurs
-    { x1: P(1612), x2: P(1650), y1: P(329), y2: P(657) },  // échelle de la Kafboîte au panneau
+    { x1: P(50), x2: P(96), y1: P(360), y2: P(596) },      // échelle du château
+    { x1: P(1248), x2: P(1300), y1: P(484), y2: P(692) },  // tronc de l'arbre en fleurs
+    { x1: P(1590), x2: P(1628), y1: P(326), y2: P(684) },  // échelle de la Kafboîte au panneau
   ];
 
   // ---------- Petits outils ----------
@@ -145,7 +153,7 @@
     }
     return out;
   }
-  const BILLBOARD_BULBS = around([[1411, 160], [1624, 145], [1626, 273], [1412, 285]], 28);
+  const BILLBOARD_BULBS = around([[1395, 155], [1608, 137], [1609, 270], [1396, 282]].map(big), 30);
   const MARQUEE_BULBS = around([[MARQUEE.x1, MARQUEE.y1], [MARQUEE.x2, MARQUEE.y1], [MARQUEE.x2, MARQUEE.y2], [MARQUEE.x1, MARQUEE.y2]], 30);
 
   // ---------- Les lettres KAFKALINO, plantées sur la colline lilas, sous l'îlot ----------
@@ -160,25 +168,27 @@
     N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
     O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
   };
-  const PX = 4.2;
-  // Crête de la colline lilas (relevée sur l'image) : les lettres suivent la pente, juste en dessous.
-  const RIDGE = [[760, 605], [800, 585], [830, 574], [860, 565], [890, 561], [920, 559], [950, 561], [980, 567], [1010, 576], [1040, 587], [1070, 595]];
+  const PX = 3.8;
+  const HALF = PX * 2.5;
+  // Crête de la colline lilas (relevée sur l'image) : les lettres suivent la pente, juste en dessous,
+  // entre l'arbre vert de gauche et le lampadaire de droite.
+  const RIDGE = [[790, 580], [805, 572], [830, 563], [860, 555], [885, 549], [910, 545], [935, 544], [960, 544], [985, 545], [1010, 547], [1035, 551], [1060, 557], [1080, 563], [1100, 570], [1120, 578]];
   const ridgeAt = (x) => {
     for (let i = 1; i < RIDGE.length; i += 1) if (RIDGE[i][0] >= x) return lerp(RIDGE[i - 1][1], RIDGE[i][1], (x - RIDGE[i - 1][0]) / (RIDGE[i][0] - RIDGE[i - 1][0]));
     return RIDGE[RIDGE.length - 1][1];
   };
   const LETTERS = [..."KAFKALINO"].map((char, i) => {
-    const x = 796 + i * 27;
-    return { char, x, base: ridgeAt(x + 10.5) + 40 + [0, 1, -1, 1, 0, 1, -1, 1, 0][i], tilt: [-0.04, 0.03, -0.02, 0.05, -0.03, 0.02, 0.04, -0.03, 0.02][i] };
+    const x = 885 + i * 22.8;
+    return { char, x, base: ridgeAt(x + HALF) + 30 + [0, 1, -1, 1, 0, 1, -1, 1, 0][i], tilt: [-0.04, 0.03, -0.02, 0.05, -0.03, 0.02, 0.04, -0.03, 0.02][i] };
   });
   // La zone de l'image où sont les lettres.
-  const HILL = { x: 780, y: 550, w: 280, h: 100 };
+  const HILL = { x: 880, y: 530, w: 230, h: 80 };
 
   function pixelLetters(c, { fill, edge, shine, posts }) {
     for (const letter of LETTERS) {
       const rows = GLYPHS[letter.char];
       c.save();
-      c.translate(letter.x + 10.5, letter.base);
+      c.translate(letter.x + HALF, letter.base);
       c.rotate(letter.tilt);
       if (posts) {
         // Les pieds de l'échafaudage, plantés dans la colline.
@@ -191,7 +201,7 @@
         c.lineTo(7, 7);
         c.stroke();
       }
-      c.translate(-10.5, -rows.length * PX);
+      c.translate(-HALF, -rows.length * PX);
       if (edge) {
         c.fillStyle = edge;
         rows.forEach((row, r) => [...row].forEach((on, k) => on === "1" && c.fillRect(k * PX - 1.2, r * PX - 1.2, PX + 2.4, PX + 2.4)));
@@ -286,8 +296,8 @@
   const YELLOW_GLASS = (r, g, b) => r > 200 && g > 150 && b < 150 && r - b > 80;
   const BLUE_GLASS = (r, g, b) => b > 170 && g > 150 && r < 190;
   const ARCH_DARK = (r, g, b) => g < 56 && r < 190 && b > 38;
-  const CASTLE_WINDOWS = [[58, 279, 18, 27], [376, 304, 18, 31], [342, 452, 21, 38]];
-  const ARCH = [172, 450, 84, 110];
+  const CASTLE_WINDOWS = [[78, 265, 30, 50], [383, 293, 34, 44], [375, 443, 32, 52]];
+  const ARCH = [197, 452, 92, 116];
   let glass = null;
   function buildGlass(image) {
     const pink = (r, g, b) => {
@@ -394,13 +404,38 @@
     if (!hillLetters) hillLetters = buildLetters(image);
     if (!glass) glass = buildGlass(image);
     onImage(ctx, (c) => {
+      bigBoard(c, image);
       c.drawImage(hillLetters.day, HILL.x, HILL.y, HILL.w, HILL.h);
       castleSigns(c);
+      arrows(c);
       voteSigns(c);
       clubFront(c);
       billboard(c);
       buried(c);
     });
+  }
+
+  // Le panneau du live de l'image, repeint plus grand par-dessus lui-même (voir BIG). L'image est deux
+  // fois plus fine que la carte : agrandi d'un quart, il reste net.
+  function bigBoard(c, image) {
+    const s = pixels(image);
+    const xs = BOARD_CUT.map(([x]) => x);
+    const ys = BOARD_CUT.map(([, y]) => y);
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    const [w, h] = [Math.max(...xs) - x, Math.max(...ys) - y];
+    c.save();
+    c.translate(BIG.x, BIG.y);
+    c.scale(BIG.k, BIG.k);
+    c.translate(-BIG.x, -BIG.y);
+    c.clip(Ink.pathOf(BOARD_CUT));
+    c.drawImage(image, x * s, y * s, w * s, h * s, x, y, w, h);
+    c.restore();
+  }
+
+  // Les deux flèches de bois des bords : où elles mènent.
+  function arrows(c) {
+    Ink.signText(c, "FORÊT", 57, 559, { size: 11.5, color: "#fff4e0", seed: 31, line: 3.4 });
+    Ink.signText(c, "PLAGE", 1615, 650, { size: 12, color: "#fff4e0", seed: 32, line: 3.4 });
   }
 
   // Sans l'image (réseau coupé) : un sol tout simple, pour qu'on puisse quand même marcher.
@@ -423,23 +458,23 @@
     banner(c);
     bonRoi(c);
     gateSign(c, false);
-    paint(c, hand([[86, 508], [134, 507], [134, 522], [86, 523]], { seed: 65, amp: 0.3 }), { fill: "#e9e4f0", dark: "rgba(0,0,0,.2)", line: 2, heavy: false });
-    centered(c, `800 11px ${SIGN}`, "#d8263a");
+    paint(c, hand([[105, 428], [159, 427], [159, 443], [105, 444]], { seed: 65, amp: 0.3 }), { fill: "#e9e4f0", dark: "rgba(0,0,0,.2)", line: 2, heavy: false });
+    centered(c, `800 12px ${SIGN}`, "#d8263a");
     c.lineWidth = 3;
     c.strokeStyle = "#fff";
-    c.strokeText("!PRISON", 110, 515.5);
-    c.fillText("!PRISON", 110, 515.5);
+    c.strokeText("!PRISON", 132, 436);
+    c.fillText("!PRISON", 132, 436);
   }
 
   // La bannière du donjon, sur deux lignes pour remplir le tissu : BON ROI en gros et doré.
   function banner(c) {
-    Ink.signText(c, "CHÂTEAU DU", 229, 275, { size: 16, color: "#fff4fa", seed: 45, line: 4.2 });
-    Ink.signText(c, "BON ROI", 229, 292.5, { size: 21, color: "#ffe14d", seed: 46, line: 5 });
+    Ink.signText(c, "CHÂTEAU DU", 247, 269, { size: 16, color: "#fff4fa", seed: 45, line: 4.2 });
+    Ink.signText(c, "BON ROI", 247, 287, { size: 21, color: "#ffe14d", seed: 46, line: 5 });
   }
 
   // Le Bon Roi (l'emote entière, couronne comprise) assis sur son trône, cerné de sombre pour ressortir
   // sur le velours rouge.
-  const BON_ROI = [228, 325];
+  const BON_ROI = [241, 324];
   function bonRoi(c) {
     if (!IMG.bonroi) return;
     c.save();
@@ -452,8 +487,8 @@
   // Plaque dorée au-dessus de l'arche : l'appartement de Kafkalino. La nuit, la lueur de l'arche
   // l'éclaire par en dessous (voir light).
   function gateSign(c, night) {
-    if (!night) paint(c, hand([[164, 386], [268, 384], [268, 420], [164, 422]], { seed: 63, amp: 0.4, round: 3 }), { fill: "#3a1838", dark: "rgba(0,0,0,.4)", light: "rgba(255, 210, 120, .25)", shadow: [3, 3], line: 2.6 });
-    Ink.signText(c, "APPARTAKAF", 216, 403, { size: 18, color: night ? "#ffe6a0" : "#ffd23e", seed: 63, line: 4 });
+    if (!night) paint(c, hand([[195, 410], [301, 409], [301, 442], [195, 443]], { seed: 63, amp: 0.4, round: 3 }), { fill: "#3a1838", dark: "rgba(0,0,0,.4)", light: "rgba(255, 210, 120, .25)", shadow: [3, 3], line: 2.6 });
+    Ink.signText(c, "APPARTAKAF", 248, 426, { size: 18, color: night ? "#ffe6a0" : "#ffd23e", seed: 63, line: 4 });
   }
 
   // Le tableau de l'école : « si tu es là, tape !présent ». ↓ devant : son nom s'y écrit à la craie,
@@ -461,8 +496,8 @@
   let board = null;
   function chalkboard(c, t) {
     c.save();
-    c.translate(333, 540);
-    c.rotate(0.114);
+    c.translate(377, 545);
+    c.rotate(0.17);
     const age = board ? t - board.at : 99;
     if (age < 8) {
       // La craie avance de gauche à droite.
@@ -488,18 +523,20 @@
 
   // L'îlot du vote du jour : keur keur et ouin ouin sur les deux panneaux, la plaque sur le flanc.
   // Les panneaux de l'illustration sont trop petits pour lire les emotes de loin : on en repeint de plus
-  // grands par-dessus (même cadre, même planche), un peu remontés sur leur poteau.
+  // grands par-dessus (même cadre, même planche), un peu remontés sur leur poteau. Ils sautent quand
+  // leur camp prend une voix (voir voteDecor).
   const SIGNS = [
-    { key: "keur", x: 794, y: 364, tilt: -0.158, frame: "#d84671", panel: "#3f1838" },
-    { key: "ouin", x: 996, y: 366, tilt: 0.21, frame: "#d78654", panel: "#fed28d" },
+    { key: "keur", name: "keur keur", x: 780, y: 360, tilt: -0.19, frame: "#d84671", panel: "#3f1838", color: "#ff4fa3" },
+    { key: "ouin", name: "ouin ouin", x: 983, y: 364, tilt: 0.24, frame: "#d78654", panel: "#fed28d", color: "#ffd23e" },
   ];
   const BOARD = { w: 104, h: 80, rise: 15 };
-  function voteBoard(c, sign, night) {
+  function voteBoard(c, sign, night, pop = 1) {
     const { w, h } = BOARD;
     const box = (m) => [[-w / 2 + m, -h / 2 + m], [w / 2 - m, -h / 2 + m], [w / 2 - m, h / 2 - m], [-w / 2 + m, h / 2 - m]];
     c.save();
     c.translate(sign.x, sign.y - BOARD.rise);
     c.rotate(sign.tilt);
+    c.scale(pop, pop);
     if (!night) {
       paint(c, hand(box(0), { seed: sign.x, amp: 0.5, round: 5 }), { fill: sign.frame, dark: "rgba(0,0,0,.28)", light: "rgba(255,255,255,.2)", shadow: [2, 3], line: 2.8 });
       paint(c, hand(box(8), { seed: sign.x + 1, amp: 0.3, round: 2 }), { fill: sign.panel, line: 1.8, heavy: false });
@@ -513,28 +550,278 @@
     if (IMG[sign.key]) Maps.imageContain(c, IMG[sign.key], -w / 2 + 9, -h / 2 + 9, w - 18, h - 18);
     c.restore();
   }
+  // La plaque du flanc (le bois et le titre ; la jauge, elle, bouge : voir voteGauge).
+  const PLAQUE = { x: 872, y: 490 };
   function voteSigns(c) {
-    SIGNS.forEach((sign) => voteBoard(c, sign, false));
-    paint(c, hand([[826, 466], [934, 463], [933, 489], [827, 492]], { seed: 115, amp: 0.8 }), { ...WOOD, fill: "#7a4423", shadow: [0, 4], shine: [0, 3], line: 2.6 });
+    paint(c, hand([[794, 465], [950, 463], [949, 516], [795, 517]], { seed: 115, amp: 0.8 }), { ...WOOD, fill: "#7a4423", shadow: [0, 4], shine: [0, 3], line: 2.6 });
     for (const side of [-1, 1]) {
       c.beginPath();
-      c.arc(880 + side * 46, 477, 2, 0, TAU);
+      c.arc(PLAQUE.x + side * 70, 474, 2, 0, TAU);
       c.fillStyle = "#d9c6a0";
       c.fill();
     }
-    Ink.signText(c, "VOTE DU JOUR", 880, 477, { size: 14, color: "#ffe9a8", seed: 114 });
+    plaqueTitle(c);
+  }
+
+  // ---------- Le vote du jour du site, sur l'îlot ----------
+  // Le même vote que sur le site (keur keur ou ouin ouin, un par jour, 5 Kafpoints), mêmes chiffres. On
+  // les lit en arrivant à Kafville (si la dernière lecture a plus d'une minute et demie), en posant le
+  // pied sur l'îlot et après un vote vu sur l'îlot : jamais en boucle. On vote en sautant sous son
+  // panneau, deux fois (la première, il demande confirmation) : on ne vote pas par accident, et ça ne
+  // se change plus. La plaque du flanc tire la jauge vers le camp en tête, le panneau en tête porte la
+  // couronne, l'autre a son petit nuage de pluie, et un panneau saute à chaque voix qu'il prend.
+  const VOTE_API = "/api/community";
+  const VOTE_STALE = 90 * 1000;
+  const votes = { data: null, at: 0, busy: false, frame: 0, refetch: 0, armed: null, result: null, told: -99, shown: { keur: 0, ouin: 0 }, seen: { keur: null, ouin: null }, bump: { keur: -99, ouin: -99 } };
+  const signOf = (key) => SIGNS.find((s) => s.key === key);
+
+  function voteLoad() {
+    if (votes.busy) return;
+    votes.busy = true;
+    fetch(`${VOTE_API}?view=daily-votes`, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data?.counts) votes.data = data;
+      })
+      .catch(() => {})
+      .finally(() => {
+        votes.busy = false;
+        votes.at = Date.now();
+      });
+  }
+
+  // Le vote, et la réponse du site : le nouveau compte, ou pourquoi ça n'a pas pris (déjà voté : 409,
+  // pas connecté : 401).
+  function voteSend(key) {
+    votes.busy = true;
+    fetch(VOTE_API, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ action: "daily-vote", choice: key }),
+    })
+      .then(async (response) => ({ status: response.status, data: await response.json().catch(() => null) }))
+      .then(({ status, data }) => {
+        if (data?.counts) votes.data = data;
+        votes.result = { status, key, kafpoints: Number(data?.kafpointsAwarded) || 0 };
+      })
+      .catch(() => {
+        votes.result = { status: 0, key };
+      })
+      .finally(() => {
+        votes.busy = false;
+        votes.at = Date.now();
+      });
+  }
+
+  // Chaque image : relire en arrivant (la carte n'était plus dessinée), après un vote vu chez quelqu'un,
+  // et dire ce qu'a répondu le site à mon vote.
+  function voteUpdate(t, dt) {
+    const now = performance.now();
+    if (now - votes.frame > 2500 && Date.now() - votes.at > VOTE_STALE) voteLoad();
+    votes.frame = now;
+    if (votes.refetch && t >= votes.refetch && !votes.busy) {
+      votes.refetch = 0;
+      voteLoad();
+    }
+    const counts = votes.data?.counts;
+    for (const sign of SIGNS) {
+      const target = counts ? Number(counts[sign.key]) || 0 : 0;
+      votes.shown[sign.key] += (target - votes.shown[sign.key]) * Math.min(1, dt * 4);
+      if (!counts) continue;
+      const before = votes.seen[sign.key];
+      if (before !== null && target > before) {
+        votes.bump[sign.key] = t;
+        burst(sign.key === "keur" ? "heart" : "tear", sign.x, sign.y - 40, 8, t, { spread: 110, up: 90, area: 40 });
+      }
+      votes.seen[sign.key] = target;
+    }
+    const result = votes.result;
+    if (!result) return;
+    votes.result = null;
+    const sign = signOf(result.key);
+    const x = P(sign.x);
+    const y = P(sign.y - 70);
+    if (result.status === 200) {
+      note("vote", x, y, `+1 ${sign.name.toUpperCase()} !`, t, { big: true, color: sign.color, dur: 3.4 });
+      if (result.kafpoints > 0) note("vote-kp", P(PLAQUE.x), ISLAND.y1 - P(105), `+${result.kafpoints} Kafpoints`, t + 0.6, { big: true, color: "#ffd23e", dur: 3 });
+      burst("spark", sign.x, sign.y - 20, 10, t, { spread: 140, up: 110, area: 40 });
+      sfx(sign.key === "keur" ? "jackpot" : "honk", sign.x, sign.y);
+    } else if (result.status === 409) {
+      const mine = signOf(votes.data?.userChoice);
+      note("vote", x, y, mine ? `t'as déjà voté ${mine.name} aujourd'hui` : "t'as déjà voté aujourd'hui", t, { dur: 3 });
+    } else if (result.status === 401) {
+      note("vote", x, y, "connecte-toi sur le site pour voter", t, { dur: 3.2 });
+    } else {
+      note("vote", x, y, "le vote ne répond pas… réessaie", t, { dur: 3 });
+    }
+  }
+
+  // Un saut sous un panneau, depuis l'îlot. Chez tout le monde : le cœur ou les larmes. Le mien : la
+  // demande de confirmation, puis le vote. Celui d'un autre, deux fois de suite : il vient sans doute de
+  // voter, on relira les chiffres dans un instant.
+  const taps = new WeakMap();
+  function voteTap(person, sign, t) {
+    const last = taps.get(person);
+    const again = Boolean(last && last.key === sign.key && t - last.at < 6);
+    taps.set(person, again ? null : { key: sign.key, at: t });
+    if (!person.isMe) {
+      if (again && !votes.refetch && Date.now() - votes.at > 15000) votes.refetch = t + 2.5;
+      return;
+    }
+    const x = P(sign.x);
+    const y = P(sign.y - 70);
+    const data = votes.data;
+    if (!data) {
+      voteLoad();
+      note("vote", x, y, "le vote du site arrive…", t, { dur: 2 });
+      return;
+    }
+    const mine = signOf(data.userChoice);
+    if (mine) {
+      if (t - votes.told > 4) note("vote", x, y, `t'as déjà voté ${mine.name} aujourd'hui`, t, { dur: 3 });
+      votes.told = t;
+      return;
+    }
+    if (votes.armed?.key === sign.key && t - votes.armed.at < 6) {
+      votes.armed = null;
+      if (!votes.busy) voteSend(sign.key);
+      return;
+    }
+    votes.armed = { key: sign.key, at: t };
+    note("vote", x, y, `resaute pour voter ${sign.name}`, t, { dur: 6 });
+    sfx("blip", sign.x, sign.y, 0.6);
+  }
+
+  // En posant le pied sur l'îlot : les chiffres frais, et où on en est.
+  function voteLanding(t) {
+    if (Date.now() - votes.at > VOTE_STALE) voteLoad();
+    if (t - votes.told < 20 || !votes.data) return;
+    votes.told = t;
+    const { counts, userChoice } = votes.data;
+    const mine = signOf(userChoice);
+    const score = `${counts.keur} keur · ${counts.ouin} ouin`;
+    note("vote", P(PLAQUE.x), ISLAND.y1 - P(150), mine ? `${score} · t'as voté ${mine.name}` : `${score} · saute sous ton panneau`, t, { dur: 3.6 });
+  }
+
+  // Une petite couronne dorée (le camp en tête).
+  function crown(c, x, y, tilt) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(tilt);
+    c.scale(1.5, 1.5);
+    paint(c, [[-13, 6], [-14, -6], [-7, 0], [0, -10], [7, 0], [14, -6], [13, 6]], { fill: "#ffd23e", dark: "rgba(160, 100, 0, .45)", light: "rgba(255, 250, 210, .8)", line: 2, heavy: false });
+    for (const [jx, jy, color] of [[-14, -7, "#ff4fa3"], [0, -11, "#ff4fa3"], [14, -7, "#ff4fa3"], [0, 2, "#62d9ff"]]) {
+      c.beginPath();
+      c.arc(jx, jy, 2.2, 0, TAU);
+      c.fillStyle = color;
+      c.fill();
+      c.lineWidth = 1;
+      c.strokeStyle = INK;
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // Le petit nuage de pluie (le camp derrière).
+  function rainCloud(c, x, y, t) {
+    c.save();
+    c.lineCap = "round";
+    for (let i = 0; i < 5; i += 1) {
+      const k = (t * 1.6 + i * 0.37) % 1;
+      const dx = -12 + i * 6;
+      c.strokeStyle = `rgba(110, 180, 255, ${(0.9 * (1 - k)).toFixed(3)})`;
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(x + dx, y + 8 + k * 22);
+      c.lineTo(x + dx - 1, y + 13 + k * 22);
+      c.stroke();
+    }
+    paint(c, circlesPath([[x - 11, y + 2, 8], [x, y - 4, 10.5], [x + 11, y + 2, 8], [x, y + 4, 9]]), { fill: "#c3bfd2", dark: "rgba(70, 60, 100, .35)", light: "rgba(255, 255, 255, .6)", line: 2, heavy: false });
+    c.restore();
+  }
+
+  // Les deux panneaux (qui sautent quand leur camp prend une voix), la couronne et le nuage, mon panneau
+  // « armé » qui attend le second saut.
+  function voteDecor(c, t, night) {
+    const counts = votes.data?.counts;
+    const lead = counts && counts.keur !== counts.ouin ? (counts.keur > counts.ouin ? "keur" : "ouin") : null;
+    for (const sign of SIGNS) {
+      const age = t - votes.bump[sign.key];
+      const pop = age >= 0 && age < 1.2 ? 1 + 0.18 * Math.exp(-age * 4) * Math.abs(Math.cos(age * 9)) : 1;
+      const armed = votes.armed?.key === sign.key && t - votes.armed.at < 6;
+      if (armed && !night) {
+        c.save();
+        c.translate(sign.x, sign.y - BOARD.rise);
+        c.rotate(sign.tilt);
+        c.globalAlpha *= 0.55 + 0.45 * Math.sin(t * 9);
+        Art.roundRect(c, -BOARD.w / 2 - 5, -BOARD.h / 2 - 5, BOARD.w + 10, BOARD.h + 10, 9);
+        c.lineWidth = 4;
+        c.strokeStyle = sign.color;
+        c.stroke();
+        c.restore();
+      }
+      voteBoard(c, sign, night, pop);
+      if (!lead) continue;
+      const [ux, uy] = [Math.sin(sign.tilt), -Math.cos(sign.tilt)];
+      const top = (BOARD.h / 2) * pop;
+      const [x, y] = [sign.x + ux * (top + 14), sign.y - BOARD.rise + uy * (top + 14)];
+      if (sign.key === lead) crown(c, x, y + Math.sin(t * 2.4) * 1.5, sign.tilt);
+      else if (!night) rainCloud(c, x + ux * 14, y + uy * 14, t);
+    }
+  }
+
+  // Le titre de la plaque (repeint la nuit avec la jauge).
+  const plaqueTitle = (c) => Ink.signText(c, "VOTE DU JOUR", PLAQUE.x, 476, { size: 13, color: "#ffe9a8", seed: 114, line: 3.6 });
+
+  // La jauge de la plaque : rose à gauche (keur keur), jaune à droite (ouin ouin), la frontière tirée vers
+  // le camp en tête, les comptes au bout ; les chiffres défilent quand ils changent.
+  function voteGauge(c) {
+    const [x1, x2, y, h] = [806, 938, 500, 16];
+    const keur = votes.shown.keur;
+    const ouin = votes.shown.ouin;
+    const total = keur + ouin;
+    const split = votes.data && total > 0.5 ? clamp(keur / total, 0.14, 0.86) : 0.5;
+    const mid = lerp(x1, x2, split);
+    c.save();
+    Art.roundRect(c, x1, y - h / 2, x2 - x1, h, h / 2);
+    c.clip();
+    c.fillStyle = votes.data ? "#ff4fa3" : "#8a6a7c";
+    c.fillRect(x1, y - h / 2, mid - x1, h);
+    c.fillStyle = votes.data ? "#ffd23e" : "#a89a7a";
+    c.fillRect(mid, y - h / 2, x2 - mid, h);
+    c.restore();
+    Art.roundRect(c, x1, y - h / 2, x2 - x1, h, h / 2);
+    c.lineWidth = 2;
+    c.strokeStyle = INK;
+    c.stroke();
+    if (votes.data) {
+      heart(c, mid, y + 0.5, 5.2);
+      c.fillStyle = "#fff6fb";
+      c.fill();
+      c.lineWidth = 1.4;
+      c.stroke();
+    }
+    c.font = `800 13px ${SIGN}`;
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    c.fillStyle = "#ffffff";
+    c.fillText(votes.data ? String(Math.round(keur)) : "…", x1 + 6, y + 0.5);
+    c.textAlign = "right";
+    c.fillStyle = "#3a2410";
+    c.fillText(votes.data ? String(Math.round(ouin)) : "…", x2 - 6, y + 0.5);
   }
 
   // La Kafboîte : le bandeau devient une enseigne au néon (tubes éteints le jour, allumés la nuit, voir
-  // clubLights et light) et l'affiche de la fête est collée à gauche de la porte.
+  // clubLights et light) et l'affiche de la fête est collée à droite de la porte.
   function clubFront(c) {
     const { x1, x2, y1, y2 } = MARQUEE;
     paint(c, hand([[x1, y1], [x2, y1 - 1], [x2, y2], [x1, y2 + 1]], { seed: 84, amp: 0.5, round: 2 }), { fill: "#24112e", dark: "rgba(0,0,0,.4)", light: "rgba(255, 120, 210, .22)", shadow: [3, 3], line: 2.6 });
     clubName(c, false);
     paint(c, hand(POSTER, { seed: 90, amp: 0.5 }), { fill: "#ff5fb4", dark: "rgba(120, 0, 70, .45)", light: "rgba(255, 220, 240, .4)", shadow: [2, 2], line: 2.2 });
-    if (IMG.fete) Maps.imageContain(c, IMG.fete, 1447, 613, 30, 31);
-    centered(c, `800 6.5px ${SIGN}`, "#fff3fa");
-    c.fillText("CE SOIR", 1461.5, 648);
+    if (IMG.fete) Maps.imageContain(c, IMG.fete, 1541, 605, 28, 31);
+    centered(c, `800 7px ${SIGN}`, "#fff3fa");
+    c.fillText("CE SOIR", 1555, 643);
   }
 
   // « KAFBOÎTE » en tubes de néon : rose pâle et éteint le jour, blanc rosé et brillant la nuit.
@@ -555,7 +842,8 @@
     c.clip(Ink.pathOf(BILLBOARD));
     const [ox, oy] = BILLBOARD[0];
     c.translate(ox, oy);
-    c.rotate(-0.061);
+    c.rotate(-0.077);
+    c.scale(BIG.k, BIG.k);
     const glow = c.createRadialGradient(98, 50, 8, 98, 50, 150);
     glow.addColorStop(0, "#c08bff");
     glow.addColorStop(0.55, "#9146ff");
@@ -585,7 +873,7 @@
   // en temps (Twitch ne prévient pas toujours quand le live commence). Twitch veut un lecteur d'au
   // moins 400 × 300 : on le fait à cette taille, réduit au panneau et posé par-dessus la toile.
   // Pour essayer avec une autre chaîne en direct : ?live=nom_de_la_chaine dans l'adresse.
-  const LIVE = { channel: new URLSearchParams(location.search).get("live") || "kafkalino", x: 1421, y: 169, w: 196, h: 112, tilt: -0.061, size: [534, 300] };
+  const LIVE = { channel: new URLSearchParams(location.search).get("live") || "kafkalino", quad: BILLBOARD, size: [534, 300] };
   const LIVE_RETRY = 5 * 60 * 1000;
   let twitchApi = null;
   let live = null;
@@ -609,18 +897,25 @@
     return twitchApi;
   }
 
-  // Le panneau suit la toile à l'écran : coordonnées de l'image → monde → pixels de la page.
+  // Le panneau suit la toile à l'écran : coordonnées de l'image → monde → pixels de la page. L'écran de
+  // l'image n'est pas tout à fait un rectangle : le lecteur prend le parallélogramme le plus proche de
+  // ses quatre coins (penché et un peu biaisé comme lui).
   function livePlace(mine) {
     const box = mine.canvas.getBoundingClientRect();
     const host = mine.stage.getBoundingClientRect();
     const k = box.width / W;
-    const width = P(LIVE.w) * k;
-    const height = P(LIVE.h) * k;
+    const [tl, tr, br, bl] = LIVE.quad.map(([x, y]) => [box.left - host.left + P(x) * k, box.top - host.top + P(y) * k]);
+    const u = [(tr[0] - tl[0] + br[0] - bl[0]) / 2, (tr[1] - tl[1] + br[1] - bl[1]) / 2];
+    const v = [(bl[0] - tl[0] + br[0] - tr[0]) / 2, (bl[1] - tl[1] + br[1] - tr[1]) / 2];
+    const center = [(tl[0] + tr[0] + br[0] + bl[0]) / 4, (tl[1] + tr[1] + br[1] + bl[1]) / 4];
+    const width = Math.hypot(...u);
+    const height = Math.hypot(...v);
     Object.assign(mine.holder.style, {
-      left: `${box.left - host.left + P(LIVE.x) * k}px`,
-      top: `${box.top - host.top + P(LIVE.y) * k}px`,
+      left: `${center[0] - (u[0] + v[0]) / 2}px`,
+      top: `${center[1] - (u[1] + v[1]) / 2}px`,
       width: `${width}px`,
       height: `${height}px`,
+      transform: `matrix(${u[0] / width}, ${u[1] / width}, ${v[0] / height}, ${v[1] / height}, 0, 0)`,
     });
     const [pw, ph] = LIVE.size;
     const zoom = Math.max(width / pw, height / ph);
@@ -703,7 +998,7 @@
     const canvas = document.getElementById("mondeCanvas");
     if (!stage || !canvas) return;
     const holder = document.createElement("div");
-    Object.assign(holder.style, { position: "absolute", overflow: "hidden", pointerEvents: "none", background: "#0e0e10", borderRadius: "2px", transformOrigin: "0 0", transform: `rotate(${LIVE.tilt}rad)`, opacity: "0", transition: "opacity .8s" });
+    Object.assign(holder.style, { position: "absolute", overflow: "hidden", pointerEvents: "none", background: "#0e0e10", borderRadius: "2px", transformOrigin: "0 0", opacity: "0", transition: "opacity .8s" });
     const frame = document.createElement("div");
     Object.assign(frame.style, { position: "absolute", left: "0", top: "0", width: `${LIVE.size[0]}px`, height: `${LIVE.size[1]}px`, transformOrigin: "0 0" });
     const badge = document.createElement("span");
@@ -742,7 +1037,7 @@
 
   const HOLLOW = "rgba(70, 35, 12, .3)";
   // Galerie du ver de terre (il s'y promène, voir worm).
-  const WORM_PATH = spline([[1340, 905], [1380, 893], [1420, 900], [1460, 885], [1490, 872]], 6);
+  const WORM_PATH = spline([[1445, 905], [1480, 896], [1515, 900], [1550, 886], [1585, 878]], 6);
   const WORM = WORM_PATH.map(([x, y]) => [P(x), P(y)]);
   const WORM_LEN = [0];
   for (let i = 1; i < WORM.length; i += 1) WORM_LEN.push(WORM_LEN[i - 1] + Math.hypot(WORM[i][0] - WORM[i - 1][0], WORM[i][1] - WORM[i - 1][1]));
@@ -751,31 +1046,31 @@
     // L'étiquette Immigré Production sur le vinyle, et une vraie pièce Kafpoints.
     c.save();
     c.beginPath();
-    c.arc(211, 842, 12, 0, TAU);
+    c.arc(160, 817, 15.5, 0, TAU);
     c.fillStyle = "#120c10";
     c.fill();
     if (IMG.ip) {
       c.save();
       c.clip();
-      Maps.imageCover(c, IMG.ip, 199, 830, 24, 24, 0.45);
+      Maps.imageCover(c, IMG.ip, 144.5, 801.5, 31, 31, 0.45);
       c.restore();
     }
     c.lineWidth = 2;
     c.strokeStyle = "#ffd23e";
     c.stroke();
     c.restore();
-    Art.kafCoin(c, 1574, 848, 22);
+    Art.kafCoin(c, 1571, 827, 24.5);
     stroke(c, WORM_PATH, { width: 18, color: HOLLOW });
   }
 
   // ---------- Ce qui bouge ----------
 
-  const BUTTERFLIES = [{ x: P(470), y: P(560), color: "#ff5c8a" }, { x: P(1130), y: P(640), color: "#ff9ccf" }, { x: P(290), y: P(500), color: "#c77dff" }].map((b) => ({ ...b, home: [b.x, b.y], vx: 0, vy: 0, flee: 0 }));
+  const BUTTERFLIES = [{ x: P(520), y: P(600), color: "#ff5c8a" }, { x: P(1185), y: P(630), color: "#ff9ccf" }, { x: P(300), y: P(545), color: "#c77dff" }].map((b) => ({ ...b, home: [b.x, b.y], vx: 0, vy: 0, flee: 0 }));
   // L'oiseau sur la boule du haut de la couronne.
-  const BIRD = Props.perchedBird([P(230), P(143)], { flee: [180, -120], back: [-30, 80] });
+  const BIRD = Props.perchedBird([P(242), P(138)], { flee: [180, -120], back: [-30, 80] });
 
   // La grenouille, casquette vissée, entre la mare et l'arbre.
-  const FROGS = [WorldFrogs.create({ spots: [1100, 1150, 1210].map((x) => [P(x), gy(P(x))]), ground: gy, range: [P(1085), P(1235)], hat: "cap", lines: ["bienvenue à Kafville", "t'as tapé !présent ?", "le Bon Roi te regarde", "la Kafboîte, c'est à droite"] })];
+  const FROGS = [WorldFrogs.create({ spots: [1150, 1185, 1220].map((x) => [P(x), gy(P(x))]), ground: gy, range: [P(1138), P(1236)], hat: "cap", lines: ["bienvenue à Kafville", "t'as tapé !présent ?", "le Bon Roi te regarde", "la Kafboîte, c'est à droite"] })];
 
   // Le décibelmètre mesure le bruit qu'on fait autour de lui (il n'a rien à voir avec la roue du
   // kaf'rageux, en dessous) : un fond calme qui respire, puis chacun ajoute son bruit, d'autant plus
@@ -845,10 +1140,18 @@
     c.lineCap = "butt";
   }
 
+  // Dessiné pour un écran de 135 de large, ramené à celui de l'image.
   function decibelDisplay(c, t) {
+    c.save();
+    c.translate(SCREEN.x1, SCREEN.y1);
+    c.scale((SCREEN.x2 - SCREEN.x1) / 135, (SCREEN.x2 - SCREEN.x1) / 135);
+    decibelFace(c, t);
+    c.restore();
+  }
+  function decibelFace(c, t) {
     const value = Math.round(decibels);
     const loud = value >= 100;
-    const { x1, x2, y1 } = SCREEN;
+    const [x1, x2, y1] = [0, 135, 0];
     centered(c, `800 10px ${SIGN}`, loud && Math.floor(t * 6) % 2 === 0 ? "#ff3b3b" : "#ff9ccf");
     c.fillText(loud ? "TROP FORT !!!" : "DÉCIBELMÈTRE", (x1 + x2) / 2, y1 + 8);
     const digits = String(value).padStart(3, " ").split("").map((ch) => (ch === " " ? null : Number(ch)));
@@ -950,9 +1253,9 @@
     // Le curseur rose en haut (il tressaute quand les cases défilent), posé sur celui de l'image.
     const tick = wheelSpinning(t) ? Math.abs(Math.sin((angle * WHEEL_SLOTS.length) / 2)) * 0.16 : 0;
     c.save();
-    c.translate(x, 582);
+    c.translate(x, 572);
     c.rotate(tick);
-    paint(c, [[-13.5, 0], [13.5, 0], [0, 27]], { fill: "#ff3d93", dark: "rgba(140, 10, 70, .45)", light: "rgba(255, 220, 240, .6)", line: 2.4, heavy: false });
+    paint(c, [[-12.5, 0], [12.5, 0], [0, 25]], { fill: "#ff3d93", dark: "rgba(140, 10, 70, .45)", light: "rgba(255, 220, 240, .6)", line: 2.4, heavy: false });
     c.restore();
   }
 
@@ -1009,7 +1312,7 @@
 
   // Deux lanternes de fer de part et d'autre de l'arche de l'Appartakaf : éteintes le jour, une vraie
   // flamme la nuit. ↓ dessous : le jour on l'allume un moment, la nuit la flamme s'emballe.
-  const LANTERNS = [[154, 428], [278, 428]];
+  const LANTERNS = [[176, 432], [320, 432]];
   const lanternAt = [-99, -99];
   const lanternLit = (i, t) => t - lanternAt[i] < 30;
   const lanternBoost = (i, t) => clamp(1 - (t - lanternAt[i]) / 3, 0, 1) * 0.7;
@@ -1069,7 +1372,7 @@
   // Kafkuisine (on en ressort par son Velux). Le haut d'une échelle, le couvercle relevé, un peu de
   // vapeur de la cuisine ; la nuit, la lumière de la cuisine monte du trou. Le couvercle claque quand
   // quelqu'un y descend.
-  const HATCH = { x: 330, y: 354, w: 30 };
+  const HATCH = { x: 330, y: 362, w: 30 };
   let hatchAt = -99;
   function hatch(c, t) {
     const wood = "#9b6238";
@@ -1119,7 +1422,7 @@
 
   // Une guirlande d'ampoules en festons sous les créneaux du château : pastel le jour, la nuit elles
   // s'allument (or et rose) et scintillent chacune à son rythme.
-  const GARLAND_HOOKS = [8, 72, 136, 200, 264, 328, 392, 420].map((x) => [x, x < 330 ? 364 : 366]);
+  const GARLAND_HOOKS = [8, 72, 136, 200, 264, 328, 392, 440].map((x) => [x, x < 300 ? 382 : 384]);
   const GARLAND = [];
   for (let i = 1; i < GARLAND_HOOKS.length; i += 1) {
     const [a, b] = [GARLAND_HOOKS[i - 1], GARLAND_HOOKS[i]];
@@ -1175,14 +1478,14 @@
     c.fillStyle = "#ffe36b";
     for (const dx of [-7, 7]) {
       c.beginPath();
-      c.ellipse(108 + dx + look + shake, 482, 3.4, blink ? 0.7 : shaking ? 4 : 3.4, 0, 0, TAU);
+      c.ellipse(132 + dx + look + shake, 476, 3.4, blink ? 0.7 : shaking ? 4 : 3.4, 0, 0, TAU);
       c.fill();
     }
     if (!shaking) return;
     // Ses deux mains sur les barreaux.
-    for (const hx of [97, 119]) {
+    for (const hx of [121, 143]) {
       c.beginPath();
-      c.ellipse(hx + shake, 494, 3.6, 4.4, 0, 0, TAU);
+      c.ellipse(hx + shake, 490, 3.6, 4.4, 0, 0, TAU);
       c.fillStyle = "#f2d6b8";
       c.fill();
       c.lineWidth = 1.4;
@@ -1211,10 +1514,12 @@
   const marqueeBulbs = (c, t, night) => chaser(c, MARQUEE_BULBS, t, { night, colors: MARQUEE_COLORS, step: -0.5, size: 2.8 });
   const billboardBulbs = (c, t, night) => chaser(c, BILLBOARD_BULBS, t, { night, colors: BILLBOARD_COLORS, step: 1, size: 3.4 });
 
-  // Le néon « ♥ !love » sur la lucarne du milieu, allumé jour et nuit : un cadre en tube rose, le mot,
+  // Le néon « ♥ !love » planté sur le toit, allumé jour et nuit : un cadre en tube rose, le mot,
   // et le cœur qui bat (boum-boum). Plus vif la nuit.
   function loveSign(c, t, night) {
     const [ox, oy] = LOVE_SIGN;
+    // Ses deux pieds, plantés dans l'herbe du toit.
+    if (!night) for (const dx of [-22, 22]) stroke(c, [[ox + dx, oy + 10], [ox + dx, 491]], { width: 3.6, color: INK, inner: "#5a4a63", innerWidth: 1.8 });
     if (!night) paint(c, hand([[ox - 34, oy - 12], [ox + 34, oy - 13], [ox + 34, oy + 12], [ox - 34, oy + 13]], { seed: 91, amp: 0.3, round: 4 }), { fill: "#1d0d26", dark: "rgba(0,0,0,.4)", shadow: [2, 2], line: 2.4, heavy: false });
     const phase = t % 1.1;
     const beat = phase < 0.12 || (phase > 0.22 && phase < 0.34);
@@ -1272,8 +1577,8 @@
     }
   }
 
-  // Bouteille à la mer (!bouteille) : elle dérive doucement à gauche de la bouée, un message dedans.
-  const bottleX = (t) => P(850) + Math.sin(t * 0.13) * 30;
+  // Bouteille à la mer (!bouteille) : elle dérive doucement entre la bouée et les rochers, un message dedans.
+  const bottleX = (t) => P(1060) + Math.sin(t * 0.13) * 5;
   function bottle(ctx, t) {
     const x = bottleX(t);
     const y = Props.surface(WATER, x, t, 1) + 2;
@@ -1356,9 +1661,60 @@
     ctx.restore();
   }
 
-  // Pepe, planté entre le tableau et la butte du pommier : pull bleu au canard, pantalon rouge, paupières
-  // lourdes. Il se tourne vers qui passe et lâche une phrase (chacun voit la sienne, rien ne passe par le réseau).
-  const PEPE = { x: P(400), face: -1, said: -99, line: "", near: false };
+  // La butte du pommier : ↓ dessus, « LE POMMIER POUSSE », une pousse sort de terre, déplie ses deux
+  // feuilles, montre une toute petite pomme, puis rentre (il n'est pas encore prêt).
+  // La pousse sort à côté de qui creuse (pas derrière lui), du côté où il reste le plus de butte.
+  const POMMIER = { x: 452, y: 648 };
+  let sprouting = { at: -99, x: POMMIER.x };
+  function sproutAt(person, t) {
+    const x = person.body.x / K;
+    sprouting = { at: t, x: clamp(x < POMMIER.x ? x + 36 : x - 36, 398, 506) };
+  }
+  function sprout(c, t) {
+    const age = t - sprouting.at;
+    if (age < 0 || age > 3.4) return;
+    const grow = smooth(0, 0.6, age) * (1 - smooth(2.6, 3.4, age));
+    if (grow < 0.01) return;
+    const h = 32 * grow;
+    c.save();
+    c.translate(sprouting.x, POMMIER.y);
+    c.rotate(Math.sin(t * 3) * 0.08);
+    stroke(c, [[0, 0], [1.5, -h * 0.5], [0, -h]], { width: 4.4, color: INK, inner: "#5fb04a", innerWidth: 2.4 });
+    for (const side of [-1, 1]) {
+      c.save();
+      c.translate(0, -h * 0.78);
+      c.rotate(side * (0.9 - 0.45 * grow));
+      c.scale(grow, grow);
+      c.beginPath();
+      c.ellipse(side * 8, 0, 8.5, 4.4, 0, 0, TAU);
+      c.fillStyle = "#7ddc5a";
+      c.fill();
+      c.lineWidth = 1.6;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.restore();
+    }
+    const apple = smooth(0.5, 0.8, age) * (1 - smooth(2.4, 2.7, age));
+    if (apple > 0.01) {
+      c.beginPath();
+      c.arc(0, -h - 4 * apple, 4.6 * apple, 0, TAU);
+      c.fillStyle = "#ff3b4a";
+      c.fill();
+      c.lineWidth = 1.5;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.beginPath();
+      c.arc(-1.4 * apple, -h - 5.5 * apple, 1.3 * apple, 0, TAU);
+      c.fillStyle = "rgba(255, 255, 255, .8)";
+      c.fill();
+    }
+    c.restore();
+  }
+
+  // Pepe, planté entre la butte du pommier et le décibelmètre : pull bleu au canard, pantalon rouge,
+  // paupières lourdes. Il se tourne vers qui passe et lâche une phrase (chacun voit la sienne, rien ne
+  // passe par le réseau).
+  const PEPE = { x: P(548), face: -1, said: -99, line: "", near: false };
   const PEPE_LINES = ["feels good man", "t'as tapé !présent ?", "la roue a dit PRISON", "le Bon Roi dort pas", "ça chouine ici"];
   const PEPE_SCALE = 0.4;
 
@@ -1674,15 +2030,14 @@
   const JAIL_LINES = ["libérez-moi !", "j'ai rien fait…", "c'est la roue qui a dit PRISON", "une bière et je parle", "le Bon Roi m'a oublié", "y a du wifi ici ?"];
   function jailShake(t, line) {
     jail = { at: t };
-    note("jail", P(110), P(452), line, t, { dur: 2.8 });
-    sfx("clong", 110, 490, 0.8);
+    note("jail", P(132), P(442), line, t, { dur: 2.8 });
+    sfx("clong", 132, 482, 0.8);
   }
-  const DIG_LINES = ["rien… pour l'instant", "un pommier va pousser ici", "c'est la butte du pommier", "faut attendre qu'il pousse"];
   const BOTTLE_LINES = ["« tape !bouteille »", "un message pour toi : !bouteille", "!bouteille, qu'il dit"];
 
   // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image.
   const USES = [
-    { x: 110, half: 24, use: (p, t) => jailShake(t, pick(JAIL_LINES, p, t, 1)) },
+    { x: 132, half: 20, use: (p, t) => jailShake(t, pick(JAIL_LINES, p, t, 1)) },
     ...LANTERNS.map(([x, y], i) => ({
       x, half: 14,
       use: (p, t) => {
@@ -1692,27 +2047,28 @@
       },
     })),
     {
-      x: 333, half: 26,
+      x: 378, half: 30,
       use: (p, t) => {
         board = { name: p.name || "quelqu'un", at: t };
-        sfx("send", 333, 540, 0.7);
+        sfx("send", 378, 545, 0.7);
       },
     },
     {
-      x: 400, half: 14,
+      x: 548, half: 14,
       use: (p, t) => {
         PEPE.said = t;
         PEPE.line = pick(PEPE_LINES, p, t, 2);
         if (Math.abs(p.body.x - PEPE.x) > 2) PEPE.face = Math.sign(p.body.x - PEPE.x);
-        sfx("blip", 400, 600);
+        sfx("blip", 548, 620);
       },
     },
     {
-      x: 480, half: 40,
+      x: POMMIER.x, half: 40,
       use: (p, t) => {
+        sproutAt(p, t);
         burst("clod", p.body.x / K, gy(p.body.x) / K, 9, t, { spread: 160, up: 260 });
-        note("dig", p.body.x, gy(p.body.x) - 70, pick(DIG_LINES, p, t, 3), t, { dur: 2.6 });
-        sfx("thunk", p.body.x / K, 640);
+        note("dig", P(POMMIER.x), gy(P(POMMIER.x)) - 110, "LE POMMIER POUSSE", t, { big: true, color: "#8fe36a", dur: 3.2 });
+        sfx("thunk", p.body.x / K, POMMIER.y);
       },
     },
     {
@@ -1724,7 +2080,7 @@
       },
     },
     ...HOOKS.map(([x, y], i) => ({
-      x, half: 12,
+      x: LAMP_FEET[i], half: 12,
       use: (p, t) => {
         lampAt[i] = t;
         burst("heart", x, y + 27, 6, t, { spread: 70, up: 50 });
@@ -1756,11 +2112,13 @@
     return null;
   }
 
-  // Sauter sous un panneau du vote : un cœur pour keur keur, des larmes pour ouin ouin.
-  function vote(sign, t) {
+  // Sauter sous un panneau du vote : un cœur pour keur keur, des larmes pour ouin ouin (et le vote du
+  // site, voir voteTap).
+  function vote(person, sign, t) {
     const keur = sign.key === "keur";
     burst(keur ? "heart" : "tear", sign.x, sign.y - 4, 7, t, { spread: 90, up: keur ? 60 : 120, area: 30 });
     sfx(keur ? "mwah" : "honk", sign.x, sign.y, 0.6);
+    voteTap(person, sign, t);
   }
 
   // Atterrir sur la pièce la fait tourner à toute vitesse (elle garde l'angle où elle en est).
@@ -1797,9 +2155,10 @@
       // Un saut qui part de l'îlot, sous un panneau.
       if (body.jumped !== was.jumped && Math.abs(body.y - ISLAND.y1) < 24) {
         const sign = SIGNS.find((s) => Math.abs(body.x / K - s.x) < 34);
-        if (sign) vote(sign, t);
+        if (sign) vote(person, sign, t);
       }
       if (body.landed !== was.landed && body.ground) {
+        if (body.ground === ISLAND && person.isMe) voteLanding(t);
         if (body.ground === COIN_TOP) {
           const from = coinOffset(t);
           coinSpin = { from, to: Math.ceil(from / TAU + 2.5) * TAU, at: t };
@@ -1821,25 +2180,30 @@
   }
 
   // La petite flèche ↓ au-dessus de ma tête, devant un objet (comme devant une porte).
+  // Sur l'îlot, sous un panneau, tant que je n'ai pas voté aujourd'hui : une flèche ↑ (saute !) à ses couleurs.
   function useHint(ctx, t, crowd) {
     const me = crowd.find((p) => p.isMe);
-    const spot = me && useAt(me);
-    if (!spot) return;
-    const x = P(spot.x);
-    const y = me.body.y - 92 + Math.sin(t * 6) * 4;
+    if (!me) return;
+    const spot = useAt(me);
+    const body = me.body;
+    const sign = !spot && body.ground === ISLAND && votes.data && !votes.data.userChoice && SIGNS.find((s) => Math.abs(body.x / K - s.x) < 34);
+    if (!spot && !sign) return;
+    const x = spot ? P(spot.x) : body.x;
+    const y = body.y - 92 + Math.sin(t * 6) * 4;
+    const up = sign ? -1 : 1;
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, 13, 0, TAU);
-    ctx.fillStyle = "rgba(255, 211, 46, .95)";
+    ctx.fillStyle = sign ? sign.color : "rgba(255, 211, 46, .95)";
     ctx.fill();
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = "#1a1030";
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x, y - 6);
-    ctx.lineTo(x, y + 5);
+    ctx.moveTo(x, y - 6 * up);
+    ctx.lineTo(x, y + 5 * up);
     ctx.moveTo(x - 5, y);
-    ctx.lineTo(x, y + 6);
+    ctx.lineTo(x, y + 6 * up);
     ctx.lineTo(x + 5, y);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -1856,10 +2220,14 @@
     liveFrame();
     uses(t, crowd);
     wheelUpdate(t);
+    voteUpdate(t, dt);
 
     onImage(ctx, (c) => {
       prisoner(c, t);
       chalkboard(c, t);
+      sprout(c, t);
+      voteDecor(c, t, false);
+      voteGauge(c);
       garland(c, t, false);
       LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, lanternLit(i, t)));
       hatch(c, t);
@@ -1997,23 +2365,23 @@
   const MOON = [50, 56, 84];
   const NIGHT_LIGHTS = [
     // Le château mis en lumière : projecteurs chauds au pied des murs, la couronne dorée, les fenêtres.
-    [55, 575, 250, WARM_LIGHT, 0.3, 1.6],
-    [215, 590, 230, WARM_LIGHT, 0.34, 1.5],
-    [385, 575, 250, WARM_LIGHT, 0.3, 1.6],
-    [232, 195, 115, GOLD_LIGHT, 0.32, 1],
-    [67, 292, 70, WARM_LIGHT, 0.22, 1],
-    [385, 320, 70, WARM_LIGHT, 0.22, 1],
-    [352, 471, 70, WARM_LIGHT, 0.2, 1],
+    [60, 610, 250, WARM_LIGHT, 0.3, 1.6],
+    [242, 600, 230, WARM_LIGHT, 0.34, 1.5],
+    [410, 610, 250, WARM_LIGHT, 0.3, 1.6],
+    [245, 185, 115, GOLD_LIGHT, 0.32, 1],
+    [92, 290, 70, WARM_LIGHT, 0.22, 1],
+    [400, 315, 70, WARM_LIGHT, 0.22, 1],
+    [391, 468, 70, WARM_LIGHT, 0.2, 1],
     // Les ampoules du Love, le décibelmètre, les lettres KAFKALINO, l'îlot et sa pièce.
-    [731, 690, 190, PINK_LIGHT, 0.36, 1],
-    [1072, 670, 190, PINK_LIGHT, 0.36, 1],
-    [690, 548, 120, RED_LIGHT, 0.22, 1],
-    [905, 600, 170, PINK_LIGHT, 0.24, 0.8],
-    [883, 380, 90, GOLD_LIGHT, 0.2, 1],
+    [780, 660, 190, PINK_LIGHT, 0.36, 1],
+    [1097, 665, 190, PINK_LIGHT, 0.36, 1],
+    [658, 538, 120, RED_LIGHT, 0.22, 1],
+    [990, 575, 170, PINK_LIGHT, 0.24, 0.8],
+    [875, 372, 90, GOLD_LIGHT, 0.2, 1],
     // La Kafboîte et le panneau du live.
-    [1527, 615, 210, PINK_LIGHT, 0.36, 1],
-    [1533, 548, 130, GOLD_LIGHT, 0.2, 1],
-    [1519, 230, 250, PURPLE_LIGHT, 0.3, 1.1],
+    [1490, 625, 210, PINK_LIGHT, 0.36, 1],
+    [1500, 527, 130, GOLD_LIGHT, 0.2, 1],
+    [1501, 200, 260, PURPLE_LIGHT, 0.3, 1.1],
   ];
   let lightField = null;
   function buildLightField(image) {
@@ -2065,7 +2433,7 @@
     onImage(ctx, (c) => {
       c.globalCompositeOperation = "screen";
       CASTLE_WINDOWS.forEach(([x, y, w, h]) => glow(c, x + w / 2, y + h / 2, h * 0.8, 0.3 * on, WARM_LIGHT));
-      glow(c, GATE.x, 540, 60, 0.22 * on, WARM_LIGHT);
+      glow(c, GATE.x, 515, 60, 0.22 * on, WARM_LIGHT);
       glow(c, HATCH.x, HATCH.y - 6, 24, 0.5 * on, WARM_LIGHT);
       LANTERNS.forEach(([x, y], i) => {
         const boost = 1 + lanternBoost(i, t);
@@ -2079,7 +2447,7 @@
       const kick = clubKick(t);
       PORTHOLES.forEach(([x, y]) => glow(c, x, y, 17, (0.25 + 0.25 * kick) * on, PINK_LIGHT));
       glow(c, LOVE_SIGN[0], LOVE_SIGN[1], 44, 0.4 * on, PINK_LIGHT);
-      glow(c, 1519, 216, 125, 0.14 * on, PURPLE_LIGHT);
+      glow(c, 1501, 200, 140, 0.14 * on, PURPLE_LIGHT);
 
       c.globalCompositeOperation = "source-over";
       c.globalAlpha = on;
@@ -2094,7 +2462,10 @@
       c.globalAlpha = on * 0.9;
       banner(c);
       bonRoi(c);
-      SIGNS.forEach((sign) => voteBoard(c, sign, true));
+      arrows(c);
+      voteDecor(c, t, true);
+      plaqueTitle(c);
+      voteGauge(c);
       coin(c, t);
       c.globalAlpha = on;
       garland(c, t, true);
@@ -2132,8 +2503,8 @@
   Maps.define({
     id: "kafville",
     name: "Kafville",
-    art: { place: "/assets/monde/kafville/place.webp?v=3" },
-    spawn: { x: P(330), y: gy(P(330)) },
+    art: { place: "/assets/monde/kafville/place.webp?v=4" },
+    spawn: { x: P(300), y: gy(P(300)) },
     surfaces,
     climbs,
     waters: [WATER],

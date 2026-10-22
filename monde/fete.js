@@ -41,7 +41,7 @@
   // descendre), et pas celles « décor seulement ». Loin des portes, des comptoirs et des objets qui
   // servent déjà avec ↓.
   const PUMPKINS = {
-    kafville: [[330, 480, 21], [890, 549, 20], [1080, 511, 19], [700, 334, 15], [80, 271, 15]],
+    kafville: [[457, 513, 20], [890, 541, 20], [1080, 519, 19], [700, 328, 15], [80, 277, 15]],
     // Plage : de x 107 à 520, ↓ sert déjà (KafBar, ballon, château de sable, seau, pièce) et le sable sec
     // s'arrête vers 530 : celle du sable n'est qu'un décor ; on tente sa chance sur la falaise.
     plage: [[528, 522, 16, false, true], [1180, 392, 21], [116, 478, 12, true], [596, 277, 13]],
