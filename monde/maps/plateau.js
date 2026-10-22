@@ -1,11 +1,20 @@
 /* Le Plateau — l'intérieur du studio TV de « Qui veut gagner des Kafpoints ».
-   On y entre par la porte du studio de Kafville (à droite) ou par la loge des Toits (à gauche).
-   L'écran rond au logo du jeu, les gradins et leur public, les deux fauteuils (Mr SkyJames et le
-   candidat), le buzzer doré, la grue caméra qui balance sa nacelle, la passerelle de la régie.
-   Mr SkyJames se balade sur le plateau à l'heure commune (tout le monde le voit au même endroit) ;
-   ses réactions au buzzer et au fauteuil du candidat, elles, sont jouées chez chacun.
-   Musique : les thèmes du jeu (WorldSound, ambiance « plateau ») et ses jingles au buzzer.
-   Chemins : sol → gradins ; scène → buzzer (saute dessus) ; sol → nacelle de la grue → passerelle ; échelle → passerelle. */
+   On y entre par la loge des Toits (la porte de gauche, la seule).
+   Le décor est une illustration (assets/monde/plateau/studio.webp) : l'écran rond et sa couronne
+   d'ampoules, les gradins de velours rouge, le pupitre du présentateur, le buzzer, les quatre pupitres
+   de réponse, la grue caméra, la régie et son échelle. Tout ce qui bouge est posé par-dessus : le logo
+   du jeu et le quiz sur l'écran, les ampoules (chenillard, puis chrono), le public, les lettres A B C D,
+   le petit voyant de la caméra, Mr SkyJames qui passe derrière son pupitre.
+   Le quiz se joue à plusieurs : on saute sur le buzzer pour dire qu'on est prêt, la partie part quand
+   tout le monde ici l'est (ou 20 s après le premier). Cinq questions de la vraie banque du jeu, les
+   mêmes pour tout le monde au même moment ; on répond en se tenant sur le pupitre de sa réponse, et
+   tout se bloque à la fin du temps. Mr SkyJames présente, le tableau de gauche garde les scores.
+   Tout passe par les objets partagés du lieu (Maps.share) : « quiz » (qui joue, quand ça part) et
+   « r0 »…« r7 » (les réponses de chaque candidat, à l'heure du serveur). Hors ligne, on joue seul.
+   Hors partie, Mr SkyJames se balade sur la scène à l'heure commune (tout le monde le voit au même endroit).
+   Musique : les thèmes du jeu (WorldSound, ambiance « plateau ») et ses jingles pendant le quiz.
+   Chemins : sol → marche des gradins → scène → pupitres et buzzer (saute dessus) ; marche → rangées du
+   public ; sol → caisses → bras de la grue → passerelle de la régie ; échelle → passerelle. */
 (() => {
   "use strict";
 
@@ -14,62 +23,73 @@
   const Art = window.WorldArt;
   const Props = window.Props;
   const { sparkle } = Props;
-  const { W, H, IMG } = Maps;
-  const { INK, paint, hand, stroke, vertical, terrain, seeded, lerp, circlesPath } = Ink;
+  const { W, H, SIGN, IMG } = Maps;
+  const { INK, paint, hand, stroke, seeded, lerp, circlesPath } = Ink;
   const TAU = Math.PI * 2;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const ease = (p) => p * p * (3 - 2 * p);
   const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
   const sound = () => window.WorldSound;
 
   // ---------- Géométrie ----------
 
-  const FLOOR = 640;
-  const STAGE = { x1: 460, x2: 820, y: 606 };
-  const land = terrain([[-40, FLOOR], [420, FLOOR], [STAGE.x1, STAGE.y], [STAGE.x2, STAGE.y], [860, FLOOR], [1320, FLOOR]], { step: 4, every: 10 });
-  const gy = land.heightAt;
+  // Les positions sont relevées sur l'illustration (1672 × 941) puis ramenées à la carte (1280 × 720).
+  const K = W / 1672;
+  const P = (v) => v * K;
+  const span = (x1, x2, y, more) => ({ x1: P(x1), x2: P(x2), y1: P(y), y2: P(y), ...more });
 
-  const SCREEN = { x: 640, y: 292, r: 150 };
-  const TIERS = [
-    { x1: 170, x2: 420, y: 598 },
-    { x1: 170, x2: 340, y: 556 },
-    { x1: 170, x2: 262, y: 514 },
+  const FLOOR = P(754);
+  const STAGE = P(665);
+  // L'écran (l'ovale bleu dans la couronne) et ses ampoules, de bas à gauche jusqu'en bas à droite par le haut.
+  const SCREEN = { x: P(836), y: P(370), rx: P(249), ry: P(203) };
+  const BULBS = [
+    [662, 557], [625, 523], [597, 480], [577, 427], [572, 370], [585, 311], [614, 259], [650, 220],
+    [692, 191], [736, 170], [783, 157], [833, 153], [881, 156], [929, 168], [976, 190], [1018, 219],
+    [1055, 258], [1084, 311], [1097, 371], [1091, 429], [1070, 481], [1041, 523], [1002, 558],
+  ].map(([x, y]) => [P(x), P(y)]);
+  // Les rangées des gradins : le dessus de la marche (on s'y assoit), le haut des dossiers, le public dessiné.
+  const ROWS = [
+    { x1: 195, x2: 405, y: 608, back: 544, fans: [210, 262, 316] },
+    { x1: 110, x2: 338, y: 536, back: 476, fans: [124, 230] },
+    { x1: 10, x2: 240, y: 466, back: 424, fans: [65, 161] },
+    { x1: 0, x2: 165, y: 418, back: 392, fans: [] },
   ];
-  const HOST_CHAIR = { x: 560, seat: 572 };
-  const HOT_SEAT = { x: 720, seat: 572 };
-  const BUZZER = { x: 640, top: 584 };
-  const GANTRY = { x1: 900, x2: 1266, y: 250 };
-  const LADDER = { x1: 1238, x2: 1260 };
-  const DOOR_LEFT = { x: 80, w: 56 };
-  const DOOR_RIGHT = { x: 1176, w: 56 };
+  const BUZZER = { x: P(650), top: P(576) };
+  // Les pupitres de réponse, à droite du buzzer. On répond debout dessus ; la lettre va sur leur face.
+  const PODIUMS = [761, 864.5, 968, 1072].map((x, i) => ({ x: P(x), top: P(577), half: P(44), face: P(608), letter: "ABCD"[i] }));
+  // Le pupitre du présentateur : sa place pendant une partie, et son contour pour passer derrière.
+  const LECTERN = { x: P(571.5), box: [517, 532, 626, 666] };
+  const LECTERN_SHAPE = [[538, 532], [596, 532], [596, 545], [626, 545], [626, 563], [619, 563], [615, 647], [614, 666], [529, 666], [530, 647], [526, 563], [517, 563], [517, 545], [538, 545]]
+    .map(([x, y]) => [P(x), P(y)]);
+  const CATWALK = P(397);
+  const LADDER = { x1: P(1585), x2: P(1640) };
+  const DOOR = { x: P(60), w: P(82) };
+  const BOARD = { x1: 172, x2: 398, y: 110 };
+  // Le voyant de la caméra (la grue est dessinée, elle ne bouge pas).
+  const VOYANT = { x: P(1214.5), y: P(544.5) };
 
-  // La grue : un bras qui pivote lentement, sa nacelle suit (plateforme mobile sur l'horloge commune).
-  const CRANE = { x: 1104, y: 430, arm: 214 };
-  const craneAngle = (t) => -0.12 + Math.sin(t * 0.32) * 0.48;
-  const craneEnd = (t) => {
-    const a = craneAngle(t);
-    return [CRANE.x - Math.cos(a) * CRANE.arm, CRANE.y - Math.sin(a) * CRANE.arm];
-  };
-  const [restX, restY] = craneEnd(0);
-  const craneMove = (t) => {
-    const [x, y] = craneEnd(t);
-    return [x - restX, y - restY];
-  };
-
-  const hotSeat = { x1: HOT_SEAT.x - 14, x2: HOT_SEAT.x + 14, y1: HOT_SEAT.seat, y2: HOT_SEAT.seat, seat: true };
-  const buzzer = { x1: BUZZER.x - 17, x2: BUZZER.x + 17, y1: BUZZER.top, y2: BUZZER.top };
+  const buzzer = { x1: BUZZER.x - 15, x2: BUZZER.x + 15, y1: BUZZER.top, y2: BUZZER.top };
+  const podiums = PODIUMS.map((p) => ({ x1: p.x - p.half, x2: p.x + p.half, y1: p.top, y2: p.top }));
 
   const surfaces = [
-    ...land.surfaces,
-    ...TIERS.map((tier) => ({ x1: tier.x1, x2: tier.x2, y1: tier.y, y2: tier.y, seat: true })),
-    { x1: HOST_CHAIR.x - 14, x2: HOST_CHAIR.x + 14, y1: HOST_CHAIR.seat, y2: HOST_CHAIR.seat, seat: true },
-    hotSeat,
+    { x1: -40, x2: W + 40, y1: FLOOR, y2: FLOOR, solid: true },
+    // La marche au pied des gradins, puis les rangées du public.
+    span(257, 487, 679),
+    ...ROWS.map((row) => span(row.x1, row.x2, row.y, { seat: true })),
+    // La marche devant la scène, la scène ronde, ce qui est posé dessus.
+    span(588, 1102, 693),
+    span(470, 1225, 665),
+    ...podiums,
     buzzer,
-    { x1: restX - 26, x2: restX + 26, y1: restY + 14, y2: restY + 14, move: craneMove },
-    { x1: GANTRY.x1, x2: GANTRY.x2, y1: GANTRY.y, y2: GANTRY.y },
+    // Les caisses de matériel, le bras de la grue, la passerelle de la régie.
+    span(1311, 1352, 648),
+    span(1472, 1555, 633),
+    { x1: P(1222), y1: P(478), x2: P(1420), y2: P(566) },
+    { x1: P(1279), x2: W + 40, y1: CATWALK, y2: CATWALK },
   ];
 
   const climbs = [
-    { x1: LADDER.x1, x2: LADDER.x2, y1: GANTRY.y + 2, y2: FLOOR + 2 },
+    { x1: LADDER.x1, x2: LADDER.x2, y1: CATWALK + 2, y2: FLOOR + 2 },
   ];
 
   // ---------- Mr SkyJames ----------
@@ -92,8 +112,8 @@
   // Ce qu'il raconte en se baladant (une réplique par arrêt, la même pour tout le monde).
   const TALK = [
     ["Bonsoir et bienvenue dans Qui veut gagner des Kafpoints !", "heart"],
-    ["Ce soir, 1 000 Kafpoints sont en jeu.", "money"],
-    ["Installe-toi dans le fauteuil, on commence.", "side"],
+    ["Cinq questions. Un seul gagnant.", "money"],
+    ["Saute sur le buzzer si t'es prêt.", "side"],
     ["Le plateau se tait…", "shush"],
     ["C'est votre dernière kafouille ?", "evil"],
     ["Toute la salle retient son souffle.", "surprise"],
@@ -105,345 +125,523 @@
     ["Lunettes. Plateau. Classe.", "cool"],
     ["Le casque, c'est pour la régie.", "headset"],
   ];
-  const STOPS = [500, 560, 640, 720, 800, 900, 1000];
+  // Ses arrêts sur la scène : son pupitre, entre les pupitres de réponse, au bout (jamais devant le buzzer).
+  const STOPS = [LECTERN.x, P(813), P(916), P(1020), P(1150)];
   const LEG = 12;
   const stopAt = (n) => STOPS[Math.floor(seeded(n * 7 + 3)() * STOPS.length)];
+  // Derrière son pupitre, il monte sur une petite marche : on le voit dépasser.
+  const hostY = (x) => STAGE - 30 * ease(clamp(1 - Math.abs(x - LECTERN.x) / 40, 0, 1));
 
   // Où il est à l'instant t : chaque tranche de 12 s, il marche d'un arrêt au suivant puis parle.
-  function host(t) {
+  function wander(t) {
     const n = Math.floor(t / LEG);
     const k = t - n * LEG;
     const from = stopAt(n);
-    const to = stopAt(n + 1) === from ? STOPS[(STOPS.indexOf(from) + 3) % STOPS.length] : stopAt(n + 1);
+    const to = stopAt(n + 1) === from ? STOPS[(STOPS.indexOf(from) + 2) % STOPS.length] : stopAt(n + 1);
     const walk = clamp(Math.abs(to - from) / 75, 1.5, 6);
     const p = clamp(k / walk, 0, 1);
-    const eased = p * p * (3 - 2 * p);
-    const x = lerp(from, to, eased);
+    const x = lerp(from, to, ease(p));
     const [text, pose] = TALK[Math.floor(seeded(n * 13 + 5)() * TALK.length)];
     return {
-      x, y: gy(x), walking: p < 1, dir: Math.sign(to - from) || 1, step: k,
+      x, y: hostY(x), walking: p < 1, dir: Math.sign(to - from) || 1, step: k,
       line: k > walk + 0.4 && k < walk + 5 ? text : "", pose: p < 1 ? "thumb" : pose,
     };
   }
 
-  // ---------- Fond (intérieur : pas de ciel, le studio est toujours éclairé) ----------
+  // Pendant une partie, il rejoint son pupitre, face aux candidats, puis y retourne flâner.
+  function host(t, phase) {
+    const free = wander(t);
+    const game = quiz.game;
+    if (!game) return free;
+    const from = game.f / 1000;
+    const to = finishAt(game) + QUIZ.results;
+    if (t < from || t > to + 3) return free;
+    const going = clamp((t - from) / 2.5, 0, 1);
+    const leaving = clamp((t - to) / 3, 0, 1);
+    const k = ease(going) * (1 - ease(leaving));
+    const x = lerp(free.x, LECTERN.x, k);
+    const walking = (going > 0 && going < 1) || (leaving > 0 && leaving < 1);
+    const pose = { lobby: "point", ask: "think", reveal: "evil", results: "win" }[phase.kind] || "thumb";
+    // À sa place, ses bulles s'ouvrent vers la gauche, au-dessus du public, pas sur les candidats.
+    return { x, y: hostY(x), walking, dir: leaving > 0 ? Math.sign(free.x - LECTERN.x) || 1 : Math.sign(LECTERN.x - free.x) || 1, step: t, line: "", pose: walking ? "thumb" : pose, side: k > 0.9 ? -1 : 0 };
+  }
+
+  // ---------- Décor fixe : l'illustration ----------
+
+  const studio = () => Maps.plateau?.img?.studio || null;
 
   function paintSky(ctx) {
-    ctx.fillStyle = vertical(ctx, 0, H, [[0, "#0a0824"], [0.5, "#1c1450"], [1, "#2a1a62"]]);
-    ctx.fillRect(0, 0, W, H);
-    // Arches de lumière bleue derrière l'écran.
-    for (let i = 0; i < 9; i += 1) {
-      const a = Math.PI + (i / 8) * Math.PI;
-      ctx.save();
-      ctx.translate(SCREEN.x, SCREEN.y + 40);
-      ctx.rotate(a + Math.PI / 2);
-      const beam = ctx.createLinearGradient(0, 0, 0, -620);
-      beam.addColorStop(0, "rgba(80, 120, 255, .28)");
-      beam.addColorStop(1, "rgba(80, 120, 255, 0)");
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(-18, 0);
-      ctx.lineTo(18, 0);
-      ctx.lineTo(70, -620);
-      ctx.lineTo(-70, -620);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    const image = studio();
+    if (!image) {
+      ctx.fillStyle = "#140c3a";
+      ctx.fillRect(0, 0, W, H);
+      return;
     }
-    // Panneaux du mur du fond.
-    const random = seeded(4);
-    for (let x = 0; x < W; x += 80) {
-      ctx.fillStyle = `rgba(120, 100, 255, ${0.04 + random() * 0.05})`;
-      ctx.fillRect(x + 4, 90, 72, 470);
-    }
-    // Rampe de projecteurs en haut.
-    ctx.fillStyle = "#3a3a52";
-    ctx.fillRect(0, 34, W, 12);
-    ctx.fillRect(0, 62, W, 8);
-    ctx.strokeStyle = "#55557a";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (let x = 0; x < W; x += 28) {
-      ctx.moveTo(x, 46);
-      ctx.lineTo(x + 14, 62);
-      ctx.lineTo(x + 28, 46);
-    }
-    ctx.stroke();
+    ctx.drawImage(image, 0, 0, W, H);
+    // Le panneau vert au-dessus de la porte.
+    ctx.font = `700 12px ${SIGN}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#0d4a24";
+    ctx.fillText("TOITS", P(63), P(568));
   }
 
-  // ---------- Décor fixe ----------
+  // ---------- Le quiz ----------
 
-  function paintBack(ctx) {
-    screenFrame(ctx);
-    gantry(ctx);
-    doors(ctx);
-    bleachers(ctx);
-    floor(ctx);
-    stage(ctx);
-    craneBase(ctx);
+  // ask : temps pour répondre ; reveal : la réponse (show : le suspense avant qu'elle s'allume) ;
+  // wait : le plus longtemps qu'on attend les retardataires ; ready : le compte à rebours quand tout le
+  // monde est prêt ; grace : ce qu'une réponse peut mettre à arriver au lieu après la fin du temps.
+  const QUIZ = { count: 5, ask: 15, reveal: 5, show: 1.4, wait: 20, ready: 4, results: 10, max: 8, grace: 0.6 };
+  const LEVELS = [0, 1, 3, 5, 8];
+  const BANK_URL = "/assets/data/kafmillion-questions-fr.json?v=1";   // celle du vrai jeu (même cache)
+  const STEP = QUIZ.ask + QUIZ.reveal;
+  // La récompense, créditée par le serveur online à la fin (3 parties récompensées par jour).
+  const REWARD_LINES = ["10 Kafpoints par bonne réponse", "+50 au gagnant (à 2 ou plus)"];
+
+  // La banque de questions, chargée en arrivant sur le plateau (pas avant : elle est lourde).
+  const bank = { state: "idle", levels: null, retry: 0 };
+  function loadBank(now) {
+    if (bank.state !== "idle" || now < bank.retry) return;
+    bank.state = "loading";
+    fetch(BANK_URL)
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then((data) => {
+        if (!data?.levels?.[0]?.length) throw new Error("banque vide");
+        bank.levels = data.levels;
+        bank.state = "ready";
+      })
+      .catch(() => { bank.state = "idle"; bank.retry = performance.now() / 1000 + 10; });
   }
 
-  function screenFrame(ctx) {
-    const { x, y, r } = SCREEN;
-    paint(ctx, circlesPath([[x, y, r + 22]]), { fill: "#2c2a48", dark: "rgba(0,0,0,.5)", light: "rgba(200, 200, 255, .3)", shadow: [8, 8], shine: [4, 4], line: 3.4 });
-    paint(ctx, circlesPath([[x, y, r + 6]]), { fill: "#0b0a1e", line: 3, heavy: false });
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, TAU);
-    ctx.clip();
-    const glow = ctx.createRadialGradient(x, y, 10, x, y, r);
-    glow.addColorStop(0, "#3a4fd8");
-    glow.addColorStop(1, "#140f48");
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    if (IMG.qvgdk) Maps.imageCover(ctx, IMG.qvgdk, x - r, y - r, r * 2, r * 2, 0.5);
-    ctx.restore();
-    // Le pied de l'écran.
-    paint(ctx, hand([[x - 30, y + r + 18], [x + 30, y + r + 18], [x + 44, STAGE.y - 2], [x - 44, STAGE.y - 2]], { seed: 6, amp: 0.4 }), { fill: "#2c2a48", dark: "rgba(0,0,0,.45)", shadow: [5, 0], line: 3 });
-  }
+  // Pseudo court d'un joueur (les ids du site sont trop longs pour l'objet partagé).
+  const hash = (text) => {
+    let h = 2166136261;
+    for (const char of String(text)) h = Math.imul(h ^ char.codePointAt(0), 16777619);
+    return h >>> 0;
+  };
+  const tags = new Map();
+  const tag = (id) => {
+    if (!tags.has(id)) tags.set(id, hash(id).toString(36));
+    return tags.get(id);
+  };
 
-  function gantry(ctx) {
-    // Passerelle de la régie et sa vitre, l'échelle qui y monte.
-    paint(ctx, hand([[GANTRY.x1 + 40, 120], [GANTRY.x2 - 10, 116], [GANTRY.x2 - 8, GANTRY.y - 8], [GANTRY.x1 + 42, GANTRY.y - 6]], { seed: 21, amp: 0.8 }), { fill: "#241c4a", dark: "rgba(0,0,0,.45)", light: "rgba(160, 150, 255, .3)", shadow: [5, 5], line: 3 });
-    const glass = hand([[GANTRY.x1 + 60, 136], [GANTRY.x2 - 30, 133], [GANTRY.x2 - 28, 214], [GANTRY.x1 + 62, 216]], { seed: 22, amp: 0.5 });
-    paint(ctx, glass, { fill: "#16305a", light: "rgba(160, 220, 255, .45)", shine: [6, 6], line: 2.6 });
-    ctx.save();
-    ctx.clip(Ink.pathOf(glass));
-    // Les écrans de la régie.
-    const random = seeded(23);
-    for (let x = GANTRY.x1 + 74; x < GANTRY.x2 - 50; x += 44) {
-      ctx.fillStyle = ["#2fd6a0", "#5aa0ff", "#ffd23e", "#ff6a8a"][Math.floor(random() * 4)];
-      ctx.globalAlpha = 0.55;
-      ctx.fillRect(x, 160 + random() * 12, 34, 22);
+  // Les cinq questions d'une partie : tirées de son nom, donc les mêmes chez tout le monde.
+  const picked = new Map();
+  function questionsOf(g) {
+    if (!bank.levels) return null;
+    if (!picked.has(g)) {
+      const random = seeded(hash(g));
+      picked.set(g, LEVELS.map((level) => {
+        const list = (bank.levels[level] || bank.levels[0]).filter((q) => q.answers?.length === 4);
+        const q = list[Math.floor(random() * list.length)];
+        return { text: q.question, answers: q.answers, correct: q.correct };
+      }));
     }
-    ctx.restore();
-    Ink.signText(ctx, "RÉGIE", (GANTRY.x1 + GANTRY.x2) / 2 + 20, 100, { size: 18, color: "#9fb4ff", seed: 24 });
-    Props.board(ctx, GANTRY.x1 - 4, GANTRY.y + 4, GANTRY.x2 + 6, GANTRY.y - 2, 12, 25, { fill: "#6a6f8c", dark: "rgba(20, 20, 50, .5)", light: "rgba(230, 235, 255, .5)" });
-    for (let x = GANTRY.x1 + 6; x < GANTRY.x2; x += 30) stroke(ctx, [[x, GANTRY.y - 2], [x, GANTRY.y - 26]], { width: 3, color: INK, inner: "#9aa0c0", innerWidth: 1.4 });
-    stroke(ctx, [[GANTRY.x1, GANTRY.y - 26], [GANTRY.x2, GANTRY.y - 26]], { width: 4, color: INK, inner: "#9aa0c0", innerWidth: 2 });
-    Props.ladder(ctx, LADDER.x1, GANTRY.y - 4, LADDER.x2, FLOOR, 26);
+    return picked.get(g);
   }
 
-  function doors(ctx) {
-    for (const [door, label, seed] of [[DOOR_LEFT, "LES TOITS", 30], [DOOR_RIGHT, "KAFVILLE", 31]]) {
-      const x = door.x;
-      paint(ctx, hand([[x - 32, FLOOR + 2], [x - 32, FLOOR - 112], [x + 32, FLOOR - 114], [x + 32, FLOOR + 2]], { seed, amp: 0.6 }), { fill: "#3a2a20", dark: "rgba(0,0,0,.5)", shadow: [4, 0], line: 3 });
-      paint(ctx, hand([[x - 25, FLOOR], [x - 25, FLOOR - 104], [x + 25, FLOOR - 105], [x + 25, FLOOR]], { seed: seed + 2, amp: 0.4 }), { fill: "#5a3a8a", dark: "rgba(0,0,0,.4)", light: "rgba(200, 170, 255, .3)", shadow: [3, 0], line: 2.4 });
-      paint(ctx, circlesPath([[x + 14, FLOOR - 50, 4]]), { fill: "#ffd23e", line: 1.8, heavy: false });
-      // Panneau vert de sortie.
-      paint(ctx, hand([[x - 38, FLOOR - 146], [x + 38, FLOOR - 147], [x + 38, FLOOR - 124], [x - 38, FLOOR - 123]], { seed: seed + 4, amp: 0.3 }), { fill: "#1fae5a", dark: "rgba(0, 60, 20, .4)", line: 2.2 });
-      Ink.signText(ctx, label, x, FLOOR - 135, { size: 13, color: "#eafff0", seed: seed + 5 });
+  const quiz = {
+    game: null,         // { g, f, go, p } : la partie (f, go : heure du serveur en ms ; p : pseudos des candidats)
+    answers: [],        // par place : une réponse par question (-1 : rien)
+    mine: null,         // mes réponses à moi : { g, slot, a, sent, at }
+    want: 0,            // quand j'ai sauté sur le buzzer (je me réinscris si mon inscription s'est perdue)
+    retry: 0,
+    heard: new Set(),   // ce que cette partie a déjà joué ici (jingles, répliques)
+    names: new Map(),   // pseudo → nom, gardé même quand le joueur est parti
+    paid: null,         // ce que le site a crédité à la fin (objet « paid » posé par le serveur) : { g, k: { pseudo: Kafpoints }, c: [pseudos plafonnés] }
+    me: null,
+  };
+
+  const startOf = (game, i) => game.go / 1000 + i * STEP;
+  const lockOf = (game, i) => startOf(game, i) + QUIZ.ask;
+  const finishAt = (game) => startOf(game, QUIZ.count);
+
+  function phaseAt(t) {
+    const game = quiz.game;
+    if (!game) return { kind: "idle" };
+    if (t < game.go / 1000) return { kind: "lobby", left: game.go / 1000 - t };
+    const i = Math.floor((t - game.go / 1000) / STEP);
+    if (i < QUIZ.count) {
+      const k = t - startOf(game, i);
+      return k < QUIZ.ask ? { kind: "ask", i, k, left: QUIZ.ask - k } : { kind: "reveal", i, k: k - QUIZ.ask };
     }
+    const k = t - finishAt(game);
+    return k < QUIZ.results ? { kind: "results", k } : { kind: "idle" };
   }
 
-  function bleachers(ctx) {
-    // Les gradins : marches de bois, sièges de velours rouge.
-    for (let i = TIERS.length - 1; i >= 0; i -= 1) {
-      const tier = TIERS[i];
-      const bottom = i === 0 ? FLOOR + 2 : TIERS[i - 1].y + 4;
-      paint(ctx, hand([[tier.x1 - 4, tier.y], [tier.x2, tier.y - 1], [tier.x2 + 2, bottom], [tier.x1 - 4, bottom]], { seed: 40 + i, amp: 0.6 }), {
-        fill: "#5a2a3a", dark: "rgba(20, 0, 10, .5)", light: "rgba(255, 160, 180, .3)", shadow: [6, 0], line: 3,
-        texture: (c) => Ink.planks(c, tier.x1, tier.x2, tier.y, bottom, { gap: 18, seed: 44 + i, color: "rgba(0, 0, 0, .25)" }),
-      });
-      Props.board(ctx, tier.x1 - 8, tier.y + 3, tier.x2 + 4, tier.y - 3, 10, 48 + i, { fill: "#b8233a", dark: "rgba(80, 0, 10, .5)", light: "rgba(255, 180, 190, .5)" });
-    }
-    Ink.signText(ctx, "PUBLIC", 300, 470, { size: 16, color: "#ff9fb2", seed: 47 });
-  }
+  // Combien de bonnes réponses sont déjà dévoilées.
+  const revealedAt = (game, t) => {
+    let n = 0;
+    while (n < QUIZ.count && t >= lockOf(game, n) + QUIZ.show) n += 1;
+    return n;
+  };
 
-  function floor(ctx) {
-    ctx.fillStyle = vertical(ctx, FLOOR, H, [[0, "#241a4a"], [1, "#0e0a24"]]);
-    ctx.fillRect(0, FLOOR, W, H - FLOOR);
-    // Reflets brillants du sol.
-    for (let x = 30; x < W; x += 90) {
-      const shine = ctx.createLinearGradient(0, FLOOR, 0, H);
-      shine.addColorStop(0, "rgba(160, 150, 255, .16)");
-      shine.addColorStop(1, "rgba(160, 150, 255, 0)");
-      ctx.fillStyle = shine;
-      ctx.fillRect(x, FLOOR + 2, 22, H - FLOOR);
-    }
-    stroke(ctx, [[-10, FLOOR], [W + 10, FLOOR]], { width: 4, color: INK, inner: "#6a5acd", innerWidth: 2 });
-  }
-
-  function stage(ctx) {
-    // La scène ronde : un plateau sombre, liseré doré, rampes douces de chaque côté.
-    const top = [];
-    for (let x = 420; x <= 860; x += 6) top.push([x, gy(x)]);
-    paint(ctx, [...top, [860, FLOOR + 4], [420, FLOOR + 4]], {
-      fill: "#1a1440", dark: "rgba(0,0,0,.5)", light: "rgba(150, 140, 255, .35)", shadow: [0, 8], shine: [0, 3], line: 3,
+  function standings(t) {
+    const game = quiz.game;
+    const questions = game && questionsOf(game.g);
+    if (!game) return [];
+    const shown = questions ? revealedAt(game, t) : 0;
+    return game.p.map((id, slot) => {
+      let score = 0;
+      for (let i = 0; i < shown; i += 1) if (quiz.answers[slot]?.[i] === questions[i].correct) score += 1;
+      return { id, slot, score, name: quiz.names.get(id) || "?" };
     });
-    stroke(ctx, top, { width: 5, color: INK, inner: "#ffd23e", innerWidth: 2.4 });
-    // Anneaux lumineux vus de profil.
-    for (const [rx, color] of [[150, "rgba(90, 160, 255, .5)"], [100, "rgba(255, 211, 46, .45)"], [52, "rgba(90, 160, 255, .55)"]]) {
-      ctx.beginPath();
-      ctx.ellipse(640, STAGE.y + 2, rx, 5, 0, 0, TAU);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
+  }
+
+  function cleanGame(s) {
+    const ok = s && typeof s.g === "string" && /^[a-z0-9]{1,12}$/.test(s.g) && Number.isFinite(s.f) && Number.isFinite(s.go)
+      && s.go >= s.f && s.go - s.f <= 60_000 && Array.isArray(s.p) && s.p.length >= 1 && s.p.length <= QUIZ.max
+      && s.p.every((id) => typeof id === "string" && /^[a-z0-9]{1,8}$/.test(id));
+    return ok ? { g: s.g, f: s.f, go: s.go, p: [...s.p] } : null;
+  }
+
+  function setGame(game) {
+    if (game.g !== quiz.game?.g) {
+      quiz.answers = [];
+      quiz.heard = new Set();
+      quiz.paid = null;
+      if (quiz.mine?.g !== game.g) quiz.mine = null;
     }
-    // Fauteuils : celui de Mr SkyJames (bleu) et le fauteuil du candidat (doré).
-    chair(ctx, HOST_CHAIR.x, HOST_CHAIR.seat, "#2a4fd8", 1);
-    chair(ctx, HOT_SEAT.x, HOT_SEAT.seat, "#e0a020", -1);
-    // La console entre les deux, ses deux écrans.
-    paint(ctx, hand([[606, STAGE.y], [612, 556], [668, 556], [674, STAGE.y]], { seed: 60, amp: 0.4 }), { fill: "#2c2a48", dark: "rgba(0,0,0,.45)", light: "rgba(200, 200, 255, .3)", shadow: [4, 0], line: 2.8 });
-    for (const sx of [624, 656]) paint(ctx, hand([[sx - 9, 540], [sx + 9, 540], [sx + 11, 556], [sx - 11, 556]], { seed: sx, amp: 0.3 }), { fill: "#5aa0ff", light: "rgba(255,255,255,.6)", shine: [2, 2], line: 2, heavy: false });
+    quiz.game = game;
   }
 
-  function chair(ctx, x, seat, color, face) {
-    stroke(ctx, [[x, seat + 4], [x, STAGE.y - 1]], { width: 7, color: INK, inner: "#c9cfe0", innerWidth: 3.6 });
-    paint(ctx, hand([[x - 16, STAGE.y], [x + 16, STAGE.y], [x + 12, STAGE.y - 5], [x - 12, STAGE.y - 5]], { seed: x, amp: 0.2 }), { fill: "#c9cfe0", line: 2, heavy: false });
-    paint(ctx, hand([[x - 17, seat], [x + 17, seat], [x + 15, seat + 8], [x - 15, seat + 8]], { seed: x + 1, amp: 0.3 }), { fill: color, dark: "rgba(0,0,0,.35)", light: "rgba(255,255,255,.4)", shadow: [2, 2], shine: [2, 2], line: 2.6 });
-    const back = x + face * 15;
-    paint(ctx, hand([[back - 4, seat + 2], [back + 4, seat + 2], [back + 6, seat - 38], [back - 2, seat - 40]], { seed: x + 2, amp: 0.3 }), { fill: color, dark: "rgba(0,0,0,.35)", light: "rgba(255,255,255,.35)", shadow: [2, 0], line: 2.4 });
+  // Les réponses d'une place (a : un caractère par question, « - » pour rien). Une réponse ne compte que
+  // si elle est arrivée au lieu avant la fin de son temps ; en arrivant en cours de partie, on reprend tout.
+  function takeAnswers(slot, state, at, catchUp) {
+    const game = quiz.game;
+    if (!game || state.g !== game.g || slot >= game.p.length || typeof state.a !== "string") return;
+    const list = quiz.answers[slot] || (quiz.answers[slot] = Array(QUIZ.count).fill(-1));
+    state.a.slice(0, QUIZ.count).split("").forEach((char, i) => {
+      if (catchUp || at <= lockOf(game, i) + QUIZ.grace) list[i] = "0123".includes(char) ? Number(char) : -1;
+    });
   }
 
-  function craneBase(ctx) {
-    paint(ctx, hand([[CRANE.x - 40, FLOOR], [CRANE.x + 40, FLOOR], [CRANE.x + 30, FLOOR - 24], [CRANE.x - 30, FLOOR - 24]], { seed: 70, amp: 0.4 }), { fill: "#3a3a52", dark: "rgba(0,0,0,.45)", shadow: [4, 0], line: 3 });
-    for (const wx of [CRANE.x - 28, CRANE.x + 28]) paint(ctx, circlesPath([[wx, FLOOR - 4, 7]]), { fill: "#1a1a24", line: 2.2, heavy: false });
-    paint(ctx, hand([[CRANE.x - 9, FLOOR - 24], [CRANE.x + 9, FLOOR - 24], [CRANE.x + 7, CRANE.y], [CRANE.x - 7, CRANE.y]], { seed: 71, amp: 0.3 }), { fill: "#4a4a66", dark: "rgba(0,0,0,.4)", light: "rgba(220, 220, 255, .35)", shadow: [3, 0], line: 2.6 });
+  // En ligne, le lieu renvoie tout à tout le monde (moi compris) ; hors ligne, on s'applique tout seul.
+  // Gardés (keep) : le lieu s'endort dès que personne ne bouge, et n'oublie pas la partie pour autant.
+  function share(o, state, me, t) {
+    if (!Maps.share?.(o, state, true)) onShare(o, state, t, me, t);
   }
 
-  function paintFront(ctx) {
-    // Le bord du sol au premier plan.
-    ctx.fillStyle = "rgba(6, 4, 20, .45)";
-    ctx.fillRect(0, H - 14, W, 14);
+  const newGameId = () => Math.floor(Math.random() * 36 ** 6).toString(36);
+
+  // J'atterris sur le buzzer : je suis prêt.
+  function join(me, crowd, t) {
+    const phase = phaseAt(t);
+    const refuse = (text) => {
+      quiz.want = 0;
+      note(text);
+    };
+    if (phase.kind === "ask" || phase.kind === "reveal" || (phase.kind === "results" && phase.k < 5)) return refuse("Partie en cours… attends la suivante.");
+    if (bank.state !== "ready") return refuse("Les questions arrivent… resaute dans un instant.");
+    const id = tag(me.id);
+    const game = phase.kind === "lobby" ? quiz.game : null;
+    if (game?.p.includes(id)) return refuse("T'es prêt. On attend les autres.");
+    if (game && game.p.length >= QUIZ.max) return refuse("Complet ! Prochaine partie.");
+    quiz.want ||= t;
+    quiz.retry = t + 1 + Math.random() * 0.6;
+    const now = Math.round(t * 1000);
+    const next = game ? { ...game, p: [...game.p, id] } : { g: newGameId(), f: now, go: now + QUIZ.wait * 1000, p: [id] };
+    // Tout le monde ici est prêt : on part tout de suite, le temps d'un compte à rebours.
+    if (crowd.every((person) => next.p.includes(tag(person.id)))) next.go = Math.min(next.go, Math.max(next.f, now + QUIZ.ready * 1000));
+    share("quiz", next, me, t);
+  }
+
+  // Le pupitre sous mes pieds (ou juste en dessous, si je saute sur place).
+  function podiumUnder(body) {
+    const i = podiums.indexOf(body.ground);
+    if (i >= 0) return i;
+    return podiums.findIndex((p) => !body.ground && body.x >= p.x1 && body.x <= p.x2 && body.y <= p.y1 && body.y > p.y1 - 170);
+  }
+
+  // À chaque image : mon inscription, mes réponses, et ce que la partie fait entendre ici.
+  function tick(t, now, crowd) {
+    const me = crowd.find((person) => person.isMe) || null;
+    quiz.me = me;
+    for (const person of crowd) quiz.names.set(tag(person.id), person.name || "?");
+    const phase = phaseAt(t);
+    if (me) {
+      const body = me.body;
+      if (body.ground === buzzer && show.lastLand !== null && body.landed !== show.lastLand) join(me, crowd, t);
+      show.lastLand = body.landed;
+      const id = tag(me.id);
+      const game = quiz.game;
+      // Mon inscription perdue (deux joueurs au même instant : le lieu n'a gardé que l'autre) : je recommence.
+      if (quiz.want && phase.kind === "lobby" && game.p.includes(id)) quiz.want = 0;
+      else if (quiz.want && t - quiz.want > 6) quiz.want = 0;
+      else if (quiz.want && t > quiz.retry) join(me, crowd, t);
+      const slot = game ? game.p.indexOf(id) : -1;
+      if (phase.kind === "ask" && slot >= 0) {
+        if (quiz.mine?.g !== game.g) quiz.mine = { g: game.g, slot, a: [...(quiz.answers[slot] || Array(QUIZ.count).fill(-1))], sent: "", at: -9 };
+        const mine = quiz.mine;
+        mine.slot = slot;
+        mine.a[phase.i] = podiumUnder(body);
+        const text = mine.a.slice(0, phase.i + 1).map((c) => (c < 0 ? "-" : String(c))).join("");
+        if (text !== mine.sent && t - mine.at > 0.15) {
+          mine.sent = text;
+          mine.at = t;
+          share(`r${slot}`, { g: game.g, a: text }, me, t);
+        }
+      }
+    }
+    if (quiz.game) cues(t, now, phase);
+  }
+
+  // Les moments de la partie : chacun ne se joue qu'une fois, et seulement s'il vient d'arriver.
+  function cues(t, now, phase) {
+    const game = quiz.game;
+    const cue = (key, at, play) => {
+      if (quiz.heard.has(key) || t < at) return;
+      quiz.heard.add(key);
+      if (t - at < 1.5) play();
+    };
+    const questions = questionsOf(game.g);
+    if (phase.kind === "ask") {
+      const last = phase.i === QUIZ.count - 1;
+      cue(`ask${phase.i}`, startOf(game, phase.i), () => {
+        sound()?.jingle(last ? "question-1000-kp" : "nouvelle-question");
+        say(last ? "Dernière question !" : `Question ${phase.i + 1} !`, last ? "evil" : "think", now, 3);
+      });
+      cue(`hurry${phase.i}`, lockOf(game, phase.i) - 5, () => say("Plus que 5 secondes…", "stop", now, 3));
+    } else if (phase.kind === "reveal" && questions) {
+      const i = phase.i;
+      cue(`lock${i}`, lockOf(game, i), () => {
+        sound()?.jingle("dernier-mot");
+        say("Les réponses sont bloquées.", "shush", now, 1.6);
+      });
+      cue(`show${i}`, lockOf(game, i) + QUIZ.show, () => {
+        const correct = questions[i].correct;
+        const winners = game.p.filter((id, slot) => quiz.answers[slot]?.[i] === correct);
+        const mineSlot = quiz.me ? game.p.indexOf(tag(quiz.me.id)) : -1;
+        const good = mineSlot >= 0 ? quiz.answers[mineSlot]?.[i] === correct : winners.length > 0;
+        sound()?.jingle(good ? "reponse-bonne" : "reponse-perdue");
+        say(`C'était la ${"ABCD"[correct]} : ${questions[i].answers[correct]}`, winners.length ? "win" : "surprise", now, 3.4);
+        show.flash = { color: good ? "#3ad07a" : "#ff4d5a", until: now + 1.4 };
+        for (const id of game.p) show.pops.push({ id, good: winners.includes(id), until: now + 2.4 });
+        if (winners.length) {
+          cheer(now, 2.4);
+          confetti(now, 40, PODIUMS[correct].x, 120);
+        }
+      });
+    } else if (phase.kind === "results") {
+      cue("results", finishAt(game), () => {
+        const table = standings(t);
+        const best = Math.max(0, ...table.map((row) => row.score));
+        const top = table.filter((row) => row.score === best && best > 0);
+        sound()?.jingle(top.length ? "gagne-1000-kp" : "perdu");
+        if (top.length) {
+          say(top.length === 1 ? `Bravo ${top[0].name} !` : `Égalité ! Bravo ${top.map((row) => row.name).join(" et ")} !`, "win", now, 5);
+          cheer(now, 4);
+          confetti(now, 120);
+        } else say("Zéro partout. Sérieux ?", "stop", now, 4);
+      });
+    }
+  }
+
+  // Les objets partagés du lieu : la partie et les réponses.
+  function onShare(o, state, at, person, t) {
+    const now = performance.now() / 1000;
+    if (o === "quiz") {
+      const game = cleanGame(state);
+      if (!game) return;
+      const before = quiz.game?.g === game.g ? quiz.game.p.length : 0;
+      setGame(game);
+      if (game.p.length > before && t < game.go / 1000) {
+        const mine = person?.isMe;
+        const hurried = game.go - game.f < QUIZ.wait * 1000;
+        if (!before && hurried) {
+          sound()?.jingle("transition");
+          say("Seul sur le plateau ? Courageux.", "evil", now, 3.4);
+        } else if (!before) {
+          sound()?.jingle("transition");
+          say(mine ? "Un candidat ! Qui d'autre ?" : `${quiz.names.get(game.p[0]) || "Quelqu'un"} est prêt. Qui d'autre ?`, "point", now, 3.4);
+        } else if (hurried) say("Tout le monde est prêt. C'est parti !", "thumbs", now, 3);
+        else say(pick(["Encore un candidat !", "Ça se remplit !", "Bienvenue sur le plateau !"]), "heart", now, 2.6);
+        cheer(now, 1.4);
+      }
+    } else if (/^r[0-7]$/.test(o) && state) takeAnswers(Number(o[1]), state, at, false);
+    else if (o === "paid") {
+      // Le serveur a réglé la partie : les Kafpoints sont crédités sur le site.
+      const paid = cleanPaid(state);
+      if (!paid || paid.g !== quiz.game?.g) return;
+      quiz.paid = paid;
+      const id = quiz.me ? tag(quiz.me.id) : null;
+      if (id && paid.k[id] > 0) {
+        note(`+${paid.k[id]} Kafpoints !`, 4);
+        sound()?.play("coin");
+        window.WorldHud?.load?.();
+      } else if (id && paid.c.includes(id)) note("Plafond du jour atteint : pas de Kafpoints cette fois.", 4);
+    }
+  }
+
+  // En arrivant : la partie en cours (ou la dernière) et toutes ses réponses, sans rien rejouer.
+  function shared(props, t) {
+    quiz.game = null;
+    quiz.answers = [];
+    quiz.mine = null;
+    quiz.want = 0;
+    quiz.heard = new Set();
+    show.pops = [];
+    const game = props.quiz?.s ? cleanGame(props.quiz.s) : null;
+    if (!game) return;
+    setGame(game);
+    for (let slot = 0; slot < game.p.length; slot += 1) {
+      const entry = props[`r${slot}`];
+      if (entry?.s && Number.isFinite(entry.at)) takeAnswers(slot, entry.s, entry.at / 1000, true);
+    }
+    quiz.heard = new Set(["results"]);
+    for (let i = 0; i < QUIZ.count; i += 1) {
+      for (const [key, at] of [[`ask${i}`, startOf(game, i)], [`hurry${i}`, lockOf(game, i) - 5], [`lock${i}`, lockOf(game, i)], [`show${i}`, lockOf(game, i) + QUIZ.show]]) {
+        if (t >= at) quiz.heard.add(key);
+      }
+    }
+    if (t < finishAt(game)) quiz.heard.delete("results");
+    const paid = props.paid?.s ? cleanPaid(props.paid.s) : null;
+    if (paid?.g === game.g) quiz.paid = paid;
+  }
+
+  function cleanPaid(s) {
+    if (!s || typeof s.g !== "string" || !s.k || typeof s.k !== "object" || Array.isArray(s.k)) return null;
+    const k = {};
+    for (const [id, n] of Object.entries(s.k)) if (/^[a-z0-9]{1,8}$/.test(id) && Number.isInteger(n) && n >= 0 && n <= 1000) k[id] = n;
+    return { g: s.g, k, c: Array.isArray(s.c) ? s.c.filter((id) => typeof id === "string") : [] };
   }
 
   // ---------- Ce qui bouge ----------
 
-  // Le public : des petites têtes rondes qui se dandinent, applaudissent quand ça se passe.
+  // Le public : des petits bonshommes ronds assis dans les fauteuils, qui se dandinent et applaudissent
+  // quand ça se passe.
   const AUDIENCE = (() => {
     const random = seeded(77);
     const colors = ["#ff8fae", "#7fd0ff", "#ffd23e", "#9be37a", "#c49cff", "#ffb38a", "#6fe0c8"];
-    const spots = [[198, 0], [262, 0], [300, 0], [392, 0], [192, 1], [236, 1], [312, 1], [204, 2], [244, 2]];
-    return spots.map(([x, tier]) => ({ x, y: TIERS[tier].y, color: pick(colors, random), phase: random() * TAU, size: 0.85 + random() * 0.25 }));
+    return ROWS.flatMap((row) => row.fans.map((x) => ({
+      x: P(x), seat: P(row.y), back: P(row.back), color: pick(colors, random), phase: random() * TAU, size: 0.85 + random() * 0.2,
+    })));
   })();
 
   const show = {
     applause: 0,         // fin des applaudissements (horloge locale, s)
     flash: null,         // { color, until }
-    card: 0,             // fin de l'affichage « question » sur l'écran
-    reaction: null,      // { text, pose, until }
+    reaction: null,      // ce que dit Mr SkyJames : { text, pose, until }
+    note: null,          // un mot pour moi seul, au-dessus de ma tête : { text, until }
+    pops: [],            // « +1 » ou croix rouge au-dessus des candidats : { id, good, until }
     confetti: [],
-    buzzAt: 0,
-    seated: false,
-    lastLand: new WeakMap(),
+    lastLand: null,
   };
 
-  const BUZZES = [
-    ["reponse-bonne", "C'est la bonne réponse !", "win", "#3ad07a", true],
-    ["reponse-perdue", "Malheureusement… ce n'était pas la bonne réponse.", "stop", "#ff4d5a", false],
-    ["fifty", "On enlève deux mauvaises réponses.", "idea", "#5aa0ff", false],
-    ["appel-ami", "On appelle un ami ?", "point", "#5aa0ff", false],
-    ["vote-public", "Le public a voté !", "side", "#c49cff", true],
-    ["palier-1", "Palier atteint ! Ceux-là sont à toi.", "thumbs", "#ffd23e", true],
-    ["palier-2", "Deuxième palier !", "thumbs", "#ffd23e", true],
-    ["dernier-mot", "C'est votre dernière kafouille ?", "evil", "#ff8a3d", false],
-    ["transition", "On continue !", "thumb", "#5aa0ff", false],
-    ["gagne-1000-kp", "1 000 KAFPOINTS !!!", "win", "#ffd23e", true],
-    ["perdu", "Dommage… la partie s'arrête ici.", "surprise", "#ff4d5a", false],
-  ];
-
+  function say(text, pose, now, seconds) {
+    show.reaction = { text, pose, until: now + seconds };
+  }
+  function note(text, seconds = 2.4) {
+    show.note = { text, until: performance.now() / 1000 + seconds };
+  }
   function cheer(now, seconds) {
     show.applause = Math.max(show.applause, now + seconds);
     sound()?.play("applause", { x: 300 });
   }
-  function confetti(now, count) {
+  function confetti(now, count, x = 640, spread = 440) {
     for (let i = 0; i < count; i += 1) {
-      show.confetti.push({ x: 200 + Math.random() * 880, y: -10 - Math.random() * 120, vx: (Math.random() - 0.5) * 60, vy: 60 + Math.random() * 80, spin: Math.random() * TAU, color: pick(["#ffd23e", "#ff6a8a", "#5aa0ff", "#3ad07a", "#fff"]), until: now + 5 });
+      show.confetti.push({ x: x - spread + Math.random() * spread * 2, y: -10 - Math.random() * 120, vx: (Math.random() - 0.5) * 60, vy: 60 + Math.random() * 80, spin: Math.random() * TAU, color: pick(["#ffd23e", "#ff6a8a", "#5aa0ff", "#3ad07a", "#fff"]), until: now + 5 });
     }
-  }
-
-  // Le buzzer : quelqu'un atterrit dessus → un jingle du jeu, la réaction de Mr SkyJames, la salle suit.
-  function react(now, crowd) {
-    for (const person of crowd) {
-      const body = person.body;
-      const last = show.lastLand.get(body);
-      show.lastLand.set(body, body.landed);
-      if (body.ground === buzzer && last !== undefined && body.landed !== last && now - show.buzzAt > 4) {
-        show.buzzAt = now;
-        const [jingle, text, pose, color, good] = pick(BUZZES);
-        sound()?.jingle(jingle);
-        show.reaction = { text, pose, until: now + 4 };
-        show.flash = { color, until: now + 1.4 };
-        if (good) setTimeout(() => cheer(performance.now() / 1000, 3), 900);
-        if (jingle === "gagne-1000-kp" || jingle === "reponse-bonne") confetti(now, jingle === "gagne-1000-kp" ? 120 : 50);
-      }
-    }
-    // Quelqu'un s'installe dans le fauteuil du candidat : nouvelle question.
-    const seated = crowd.some((person) => person.body.sit && person.body.ground === hotSeat);
-    if (seated && !show.seated) {
-      sound()?.jingle("nouvelle-question");
-      show.card = now + 7;
-      show.reaction = { text: pick(["Voici ta première question.", "Installe-toi. La partie va commencer.", "Bonsoir ! On joue pour 1 000 Kafpoints."]), pose: "point", until: now + 4 };
-      cheer(now, 2);
-    }
-    show.seated = seated;
   }
 
   function animate(ctx, t, crowd) {
     const now = performance.now() / 1000;
-    react(now, crowd);
-    screen(ctx, t, now);
+    loadBank(now);
+    tick(t, now, crowd);
+    const phase = phaseAt(t);
+    screen(ctx, t, now, phase);
     onAir(ctx, t, now);
     audience(ctx, t, now);
+    scoreboard(ctx, t, phase);
+    podiumStands(ctx, t, phase);
     buzzerButton(ctx, t, crowd);
-    crane(ctx, t);
-    skyJames(ctx, t, now);
+    voyant(ctx, t);
+    graphic(ctx, t, phase);
+    skyJames(ctx, t, now, phase);
+    lectern(ctx);
+    readySign(ctx, t, crowd, phase);
   }
 
-  // L'écran rond : couronne de lumières en chenillard, la carte « question » quand quelqu'un s'assoit.
-  function screen(ctx, t, now) {
-    const { x, y, r } = SCREEN;
+  // L'écran : le logo du jeu (assombri pendant une partie) ; la couronne d'ampoules en chenillard, qui
+  // devient le chrono pendant une question (elles s'éteignent une à une, rouges les 5 dernières secondes).
+  function screen(ctx, t, now, phase) {
+    const { x, y, rx, ry } = SCREEN;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+    ctx.clip();
+    if (IMG.qvgdk) {
+      const size = ry * 2.12;
+      ctx.drawImage(IMG.qvgdk, x - size / 2, y - size / 2, size, size);
+      // Les bords carrés du logo fondus dans le bleu de l'écran.
+      const fade = ctx.createRadialGradient(x, y, size * 0.455, x, y, size * 0.5);
+      fade.addColorStop(0, "rgba(13, 31, 100, 0)");
+      fade.addColorStop(1, "rgba(13, 31, 100, 1)");
+      ctx.fillStyle = fade;
+      ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+    }
+    if (phase.kind !== "idle") {
+      ctx.fillStyle = "rgba(8, 10, 40, .82)";
+      ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+    }
+    ctx.restore();
+
     const flash = show.flash && now < show.flash.until ? show.flash : null;
-    for (let i = 0; i < 40; i += 1) {
-      const a = (i / 40) * TAU;
-      const on = flash ? Math.floor(now * 10) % 2 === 0 : Math.floor(t * 8 + i) % 5 === 0;
+    const lit = phase.kind === "ask" ? Math.ceil((phase.left / QUIZ.ask) * BULBS.length) : 0;
+    const bulbs = BULBS.map(([bx, by], i) => {
+      // Hors partie : chenillard doux, les ampoules éteintes à peine voilées.
+      let on = Math.floor(t * 8 + i) % 5 === 0;
+      let color = "#fff3b0";
+      let dim = 0.35;
+      if (flash) {
+        on = Math.floor(now * 10) % 2 === 0;
+        color = flash.color;
+        dim = 0.7;
+      } else if (phase.kind === "ask") {
+        on = i < lit;
+        color = phase.left < 5 ? "#ff4d5a" : "#ffd23e";
+        dim = 0.8;
+      } else if (phase.kind === "lobby") on = Math.floor(t * 16 + i) % 4 === 0;
+      else if (phase.kind === "reveal") {
+        on = Math.floor(t * 3) % 2 === 0;
+        color = "#ff8a3d";
+        dim = 0.6;
+      }
+      return { bx, by, on, color, dim };
+    });
+    for (const { bx, by, on, dim } of bulbs) {
+      if (on) continue;
       ctx.beginPath();
-      ctx.arc(x + Math.cos(a) * (r + 14), y + Math.sin(a) * (r + 14), on ? 3.6 : 2.6, 0, TAU);
-      ctx.fillStyle = on ? flash?.color || "#fff3b0" : "#5a5a7a";
+      ctx.arc(bx, by, 8.6, 0, TAU);
+      ctx.fillStyle = `rgba(18, 10, 40, ${dim})`;
       ctx.fill();
     }
-    if (now < show.card) {
-      const k = clamp((show.card - now) / 0.4, 0, 1) * clamp((7 - (show.card - now)) / 0.4, 0, 1);
-      ctx.save();
-      ctx.globalAlpha = k;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, TAU);
-      ctx.clip();
-      ctx.fillStyle = "rgba(10, 8, 40, .82)";
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-      ctx.font = `800 17px ${Art.FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#ffd23e";
-      ctx.fillText("QUESTION 1 · 10 KP", x, y - 62);
-      ctx.fillStyle = "#fff";
-      ctx.font = `700 14px ${Art.FONT}`;
-      ctx.fillText("Combien de sauces dans", x, y - 32);
-      ctx.fillText("un kebab de Kafville ?", x, y - 14);
-      ["A : une", "B : deux", "C : trois", "D : blanche"].forEach((answer, i) => {
-        const ax = x + (i % 2 ? 58 : -58);
-        const ay = y + 22 + Math.floor(i / 2) * 32;
-        Art.roundRect(ctx, ax - 52, ay - 12, 104, 24, 12);
-        ctx.fillStyle = "#1d2a8a";
+    for (const { bx, by, on, color } of bulbs) {
+      if (!on) continue;
+      if (color !== "#fff3b0") {
+        ctx.beginPath();
+        ctx.arc(bx, by, 6.6, 0, TAU);
+        ctx.fillStyle = color;
         ctx.fill();
-        ctx.strokeStyle = "#8fb0ff";
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        ctx.fillStyle = "#fff";
-        ctx.font = `700 12px ${Art.FONT}`;
-        ctx.fillText(answer, ax, ay + 0.5);
-      });
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const glow = ctx.createRadialGradient(bx, by, 2, bx, by, 18);
+      glow.addColorStop(0, `${color}cc`);
+      glow.addColorStop(1, `${color}00`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(bx - 18, by - 18, 36, 36);
       ctx.restore();
     }
   }
 
-  // ON AIR au-dessus de l'écran (rouge qui clignote) et APPLAUDISSEZ qui s'allume avec la salle.
+  // ON AIR entre les projecteurs du haut (rouge qui clignote) et APPLAUDISSEZ, au-dessus des gradins,
+  // qui s'allume avec la salle.
   function onAir(ctx, t, now) {
     const lit = Math.cos((t * TAU) / 1.3) > -0.2;
-    sign(ctx, SCREEN.x, 96, "ON AIR", lit ? "#ee2a35" : "#4a2028", lit ? "#fff6d8" : "#a8737a", lit);
+    sign(ctx, SCREEN.x, 58, "ON AIR", lit ? "#ee2a35" : "#4a2028", lit ? "#fff6d8" : "#a8737a", lit);
     const clap = now < show.applause && Math.floor(now * 4) % 2 === 0;
-    sign(ctx, 300, 410, "APPLAUDISSEZ !", clap ? "#ffd23e" : "#3a3420", clap ? "#2a1a00" : "#7a6a40", clap);
+    sign(ctx, 92, 292, "APPLAUDISSEZ !", clap ? "#ffd23e" : "#3a3420", clap ? "#2a1a00" : "#7a6a40", clap);
   }
   function sign(ctx, x, y, text, fill, color, glow) {
     ctx.font = `800 14px ${Art.FONT}`;
@@ -472,8 +670,16 @@
     for (const fan of AUDIENCE) {
       const bob = clapping ? Math.abs(Math.sin(t * 9 + fan.phase)) * 6 : Math.sin(t * 1.6 + fan.phase) * 1.4;
       const s = fan.size;
+      // Le corps, assis contre le dossier ; la tête juste au-dessus.
+      const top = fan.back + 12;
+      Art.roundRect(ctx, fan.x - 13 * s, top, 26 * s, fan.seat - 2 - top, 9 * s);
+      ctx.fillStyle = Art.shade(fan.color, -0.35);
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
       ctx.save();
-      ctx.translate(fan.x, fan.y - bob);
+      ctx.translate(fan.x, fan.back + 20 - bob);
       ctx.scale(s, s);
       paint(ctx, circlesPath([[0, -16, 15]]), { fill: fan.color, dark: "rgba(0,0,0,.3)", light: "rgba(255,255,255,.45)", shadow: [3, 3], shine: [3, 3], line: 2.4 });
       for (const side of [-1, 1]) {
@@ -504,51 +710,182 @@
     }
   }
 
+  // Le tableau des candidats, pendu à la rampe au-dessus des gradins : qui est prêt, puis les scores.
+  function scoreboard(ctx, t, phase) {
+    if (phase.kind === "idle") return;
+    const rows = standings(t);
+    if (phase.kind === "results" || phase.kind === "reveal" || phase.kind === "ask") rows.sort((a, b) => b.score - a.score || a.slot - b.slot);
+    const best = Math.max(0, ...rows.map((row) => row.score));
+    const { x1, x2, y } = BOARD;
+    const h = 40 + rows.length * 22;
+    for (const cx of [x1 + 20, x2 - 20]) stroke(ctx, [[cx, 30], [cx, y]], { width: 3, color: INK, inner: "#9aa0c0", innerWidth: 1.2 });
+    Art.roundRect(ctx, x1, y, x2 - x1, h, 10);
+    ctx.fillStyle = "rgba(10, 12, 50, .92)";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    Art.roundRect(ctx, x1 + 4, y + 4, x2 - x1 - 8, h - 8, 7);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "#c9a24a";
+    ctx.stroke();
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    ctx.font = `800 13px ${Art.FONT}`;
+    ctx.fillStyle = "#ffd23e";
+    ctx.fillText(phase.kind === "lobby" ? "CANDIDATS" : "SCORES", (x1 + x2) / 2, y + 20);
+    const myId = quiz.me ? tag(quiz.me.id) : null;
+    rows.forEach((row, n) => {
+      const ry = y + 42 + n * 22;
+      if (row.id === myId) {
+        ctx.fillStyle = "rgba(255, 211, 46, .14)";
+        ctx.fillRect(x1 + 8, ry - 10, x2 - x1 - 16, 20);
+      }
+      // Les Kafpoints crédités, une fois la partie réglée par le serveur.
+      const won = quiz.paid?.g === quiz.game.g ? quiz.paid.k[row.id] : 0;
+      ctx.textAlign = "left";
+      ctx.font = `700 13px ${Art.FONT}`;
+      ctx.fillStyle = "#fff";
+      const lead = phase.kind !== "lobby" && best > 0 && row.score === best ? "★ " : "";
+      ctx.fillText(clip(ctx, lead + row.name, x2 - x1 - (won > 0 ? 112 : 70)), x1 + 14, ry);
+      ctx.textAlign = "right";
+      ctx.font = `800 13px ${Art.FONT}`;
+      ctx.fillStyle = phase.kind === "lobby" ? "#3ad07a" : "#ffd23e";
+      ctx.fillText(phase.kind === "lobby" ? "PRÊT" : `${row.score}`, x2 - 14, ry);
+      if (won > 0) {
+        ctx.font = `800 11px ${Art.FONT}`;
+        ctx.fillStyle = "#3ad07a";
+        ctx.fillText(`+${won} KP`, x2 - 32, ry);
+      }
+    });
+  }
+
+  // Les pupitres : la lettre sur leur face ; ils s'allument pendant la question, ma réponse en orange,
+  // la bonne en vert quand elle tombe.
+  function podiumStands(ctx, t, phase) {
+    const questions = quiz.game && questionsOf(quiz.game.g);
+    const playing = (phase.kind === "ask" || phase.kind === "reveal") && questions;
+    const shown = playing && phase.kind === "reveal" && phase.k >= QUIZ.show;
+    const correct = playing ? questions[phase.i].correct : -1;
+    const mine = playing && quiz.mine?.g === quiz.game.g ? quiz.mine.a[phase.i] : -1;
+    PODIUMS.forEach((p, i) => {
+      let face = null;
+      let glow = null;
+      if (shown && i === correct) {
+        face = Math.floor(t * 6) % 2 ? "#2fbf6a" : "#3ad07a";
+        glow = "#3ad07a";
+      } else if (shown) face = "rgba(10, 12, 40, .75)";
+      else if (playing && i === mine) {
+        face = "#ff8a3d";
+        glow = "#ff8a3d";
+      } else if (phase.kind === "ask") {
+        face = `rgb(${40 + Math.sin(t * 3 + i) * 10}, ${70 + Math.sin(t * 3 + i) * 15}, 200)`;
+        glow = "#5a8cff";
+      }
+      if (glow) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const halo = ctx.createRadialGradient(p.x, p.face, 4, p.x, p.face, 56);
+        halo.addColorStop(0, `${glow}55`);
+        halo.addColorStop(1, `${glow}00`);
+        ctx.fillStyle = halo;
+        ctx.fillRect(p.x - 56, p.face - 56, 112, 112);
+        ctx.restore();
+      }
+      if (face) {
+        Art.roundRect(ctx, p.x - 24, p.face - 12.5, 48, 25, 4);
+        ctx.fillStyle = face;
+        ctx.fill();
+      }
+      ctx.font = `900 17px ${Art.FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = INK;
+      ctx.strokeText(p.letter, p.x, p.face + 1);
+      ctx.fillStyle = face || shown ? "#fff" : "#ffd23e";
+      ctx.fillText(p.letter, p.x, p.face + 1);
+    });
+  }
+
+  // Le buzzer de l'illustration : il rougeoie, et s'allume franchement quand quelqu'un est dessus.
   function buzzerButton(ctx, t, crowd) {
     const pressed = crowd.some((p) => p.body.ground === buzzer);
     const x = BUZZER.x;
-    paint(ctx, hand([[x - 14, STAGE.y], [x + 14, STAGE.y], [x + 11, BUZZER.top + 8], [x - 11, BUZZER.top + 8]], { seed: 80, amp: 0.3 }), { fill: "#2c2a48", dark: "rgba(0,0,0,.4)", line: 2.4 });
-    const dip = pressed ? 4 : 0;
-    ctx.beginPath();
-    ctx.ellipse(x, BUZZER.top + 8, 19, 6, 0, 0, TAU);
-    ctx.fillStyle = "#c9a24a";
-    ctx.fill();
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(x, BUZZER.top + 2 + dip, 15, 8 - dip * 0.6, 0, Math.PI, TAU);
-    ctx.lineTo(x + 15, BUZZER.top + 7);
-    ctx.ellipse(x, BUZZER.top + 7, 15, 4, 0, 0, Math.PI);
-    ctx.closePath();
+    const y = BUZZER.top + 8;
     const pulse = 0.5 + 0.5 * Math.sin(t * 4);
-    ctx.fillStyle = `rgb(${Math.round(220 + pulse * 35)}, ${Math.round(40 + pulse * 30)}, 50)`;
-    ctx.fill();
-    ctx.stroke();
-    if (!pressed) sparkle(ctx, x + 8, BUZZER.top - 8, 4 + pulse * 2);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const r = pressed ? 46 : 26 + pulse * 6;
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, r);
+    glow.addColorStop(0, pressed ? "rgba(255, 120, 110, .9)" : `rgba(255, 60, 60, ${0.25 + pulse * 0.25})`);
+    glow.addColorStop(1, "rgba(255, 40, 40, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+    if (!pressed) sparkle(ctx, x + 8, BUZZER.top - 2, 4 + pulse * 2);
   }
 
-  function crane(ctx, t) {
-    const [ex, ey] = craneEnd(t);
-    // Le bras, le contrepoids, la nacelle avec sa caméra.
-    const back = [CRANE.x + Math.cos(craneAngle(t)) * 52, CRANE.y + Math.sin(craneAngle(t)) * 52];
-    stroke(ctx, [back, [ex, ey]], { width: 10, color: INK, inner: "#6a6f8c", innerWidth: 6 });
-    paint(ctx, circlesPath([[back[0], back[1], 12]]), { fill: "#2a2a3a", line: 2.4, heavy: false });
-    paint(ctx, circlesPath([[CRANE.x, CRANE.y, 8]]), { fill: "#9aa0c0", line: 2.4, heavy: false });
-    stroke(ctx, [[ex, ey], [ex, ey + 12]], { width: 5, color: INK, inner: "#9aa0c0", innerWidth: 2.4 });
-    paint(ctx, hand([[ex - 28, ey + 12], [ex + 28, ey + 12], [ex + 24, ey + 22], [ex - 24, ey + 22]], { seed: 72, amp: 0.3 }), { fill: "#6a6f8c", dark: "rgba(0,0,0,.4)", light: "rgba(230, 235, 255, .5)", line: 2.6 });
-    // La caméra, objectif tourné vers la scène, voyant rouge.
-    paint(ctx, hand([[ex - 4, ey - 18], [ex + 22, ey - 18], [ex + 22, ey - 2], [ex - 4, ey - 2]], { seed: 73, amp: 0.3 }), { fill: "#1a1a24", light: "rgba(200, 200, 255, .3)", line: 2.4 });
-    paint(ctx, hand([[ex - 18, ey - 15], [ex - 4, ey - 17], [ex - 4, ey - 3], [ex - 18, ey - 5]], { seed: 74, amp: 0.2 }), { fill: "#2a2a3a", line: 2.2, heavy: false });
+  // « PRÊT ? » qui sautille au-dessus du buzzer, tant qu'on peut encore s'inscrire et que je ne le suis pas.
+  function readySign(ctx, t, crowd, phase) {
+    const x = BUZZER.x;
+    const pressed = crowd.some((p) => p.body.ground === buzzer);
+    const open = phase.kind === "idle" || phase.kind === "lobby" || (phase.kind === "results" && phase.k >= 5);
+    const ready = phase.kind === "lobby" && quiz.me && quiz.game.p.includes(tag(quiz.me.id));
+    if (open && !ready && !pressed) {
+      const bob = Math.abs(Math.sin(t * 3.2)) * 6;
+      sign(ctx, x, BUZZER.top - 44 - bob, "PRÊT ?", "#ffd23e", "#2a1a00", true);
+      ctx.beginPath();
+      ctx.moveTo(x - 7, BUZZER.top - 28 - bob);
+      ctx.lineTo(x + 7, BUZZER.top - 28 - bob);
+      ctx.lineTo(x, BUZZER.top - 19 - bob);
+      ctx.closePath();
+      ctx.fillStyle = "#ffd23e";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+  }
+
+  // Le petit voyant rouge de la caméra : on tourne.
+  function voyant(ctx, t) {
+    const { x, y } = VOYANT;
+    const on = Math.floor(t * 1.25) % 2 === 0;
     ctx.beginPath();
-    ctx.arc(ex + 16, ey - 14, 2.4, 0, TAU);
-    ctx.fillStyle = Math.floor(t * 2) % 2 ? "#ff3a3a" : "#5a1a1a";
+    ctx.arc(x, y, 2.6, 0, TAU);
+    ctx.fillStyle = on ? "#ff4a4a" : "#3a0f14";
     ctx.fill();
+    if (!on) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const glow = ctx.createRadialGradient(x, y, 1, x, y, 11);
+    glow.addColorStop(0, "rgba(255, 70, 70, .9)");
+    glow.addColorStop(1, "rgba(255, 40, 40, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 11, y - 11, 22, 22);
+    ctx.restore();
+  }
+
+  // Le pupitre de l'illustration, redessiné par-dessus Mr SkyJames : il passe derrière.
+  function lectern(ctx) {
+    const image = studio();
+    if (!image) return;
+    const s = image.width / 1672;
+    const [x1, y1, x2, y2] = LECTERN.box;
+    ctx.save();
+    ctx.beginPath();
+    LECTERN_SHAPE.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(image, x1 * s, y1 * s, (x2 - x1) * s, (y2 - y1) * s, P(x1), P(y1), P(x2 - x1), P(y2 - y1));
+    ctx.restore();
   }
 
   // Mr SkyJames : sa photo du jeu (selon ce qu'il dit) posée sur des jambes de costume qui marchent.
-  function skyJames(ctx, t, now) {
-    const me = host(t);
+  function skyJames(ctx, t, now, phase) {
+    const me = host(t, phase);
     const reaction = show.reaction && now < show.reaction.until ? show.reaction : null;
     const pose = POSES[reaction?.pose || me.pose] || POSES.thumb || IMG.sky;
     const swing = me.walking ? Math.sin(me.step * 9) : 0;
@@ -593,23 +930,38 @@
     ctx.fillText("Mr SkyJames", x, head - 8);
     ctx.restore();
     const text = reaction?.text || me.line;
-    if (text) say(ctx, text, x, head - 22);
+    if (text) bubble(ctx, text, x, head - 22, me.side || 0);
   }
 
-  function say(ctx, text, x, bottom) {
-    ctx.save();
-    ctx.font = `700 13px ${Art.FONT}`;
-    const words = text.split(" ");
+  // Les lignes d'un texte coupé à une largeur donnée (police déjà posée sur ctx).
+  function wrap(ctx, text, max) {
     const lines = [];
     let line = "";
+    // Espace insécable devant ? ! : ; » (et après «) : jamais un « ? » tout seul en début de ligne.
+    const words = String(text).replace(/ ([?!:;»])/g, " $1").replace(/« /g, "« ").split(" ");
     for (const word of words) {
       const next = line ? `${line} ${word}` : word;
-      if (ctx.measureText(next).width > 200 && line) { lines.push(line); line = word; } else line = next;
+      if (ctx.measureText(next).width > max && line) { lines.push(line); line = word; } else line = next;
     }
     lines.push(line);
+    return lines;
+  }
+  // Un texte raccourci (…) pour tenir dans une largeur.
+  function clip(ctx, text, max) {
+    if (ctx.measureText(text).width <= max) return text;
+    let cut = text;
+    while (cut.length > 1 && ctx.measureText(`${cut}…`).width > max) cut = cut.slice(0, -1);
+    return `${cut}…`;
+  }
+
+  // side : -1 pour une bulle qui s'ouvre vers la gauche de celui qui parle.
+  function bubble(ctx, text, x, bottom, side = 0) {
+    ctx.save();
+    ctx.font = `700 13px ${Art.FONT}`;
+    const lines = wrap(ctx, text, 200);
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 20;
     const h = lines.length * 16 + 12;
-    const bx = clamp(x - w / 2, 6, W - w - 6);
+    const bx = clamp(side < 0 ? x - w + 30 : x - w / 2, 6, W - w - 6);
     Art.roundRect(ctx, bx, bottom - h, w, h, 11);
     ctx.fillStyle = "rgba(255, 252, 246, .97)";
     ctx.fill();
@@ -628,40 +980,259 @@
     ctx.restore();
   }
 
-  // Devant les personnages : les faisceaux des projecteurs qui balaient, les confettis.
+  // Un losange du jeu (bouts pointus), comme à la télé.
+  function lozenge(ctx, x, y, w, h, fill, line, width = 2) {
+    const n = Math.min(h / 2, w / 4);
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, y);
+    ctx.lineTo(x - w / 2 + n, y - h / 2);
+    ctx.lineTo(x + w / 2 - n, y - h / 2);
+    ctx.lineTo(x + w / 2, y);
+    ctx.lineTo(x + w / 2 - n, y + h / 2);
+    ctx.lineTo(x - w / 2 + n, y + h / 2);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = width;
+    ctx.strokeStyle = line;
+    ctx.stroke();
+  }
+
+  // L'habillage du jeu par-dessus l'écran : l'attente des candidats, la question et ses quatre
+  // réponses, le chrono, puis le vainqueur.
+  function graphic(ctx, t, phase) {
+    const game = quiz.game;
+    if (!game || phase.kind === "idle") return;
+    const cx = SCREEN.x;
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (phase.kind === "lobby") {
+      const left = Math.ceil(phase.left);
+      lozenge(ctx, cx, 176, 320, 42, "rgba(13, 20, 80, .94)", "#c9d4ff", 2.4);
+      ctx.font = `900 19px ${Art.FONT}`;
+      ctx.fillStyle = "#ffd23e";
+      ctx.fillText("QUI VEUT JOUER ?", cx, 177);
+      lozenge(ctx, cx, 222, 300, 30, "rgba(13, 20, 80, .94)", "#8fb0ff");
+      ctx.font = `700 13px ${Art.FONT}`;
+      ctx.fillStyle = "#fff";
+      const count = `${game.p.length} candidat${game.p.length > 1 ? "s" : ""}`;
+      ctx.fillText(`${count} · début dans ${left} s`, cx, 223);
+      if (phase.left <= 3.2) {
+        ctx.beginPath();
+        ctx.arc(cx, 280, 38, 0, TAU);
+        ctx.fillStyle = "rgba(13, 20, 80, .94)";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ffd23e";
+        ctx.stroke();
+        ctx.font = `900 60px ${Art.FONT}`;
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = INK;
+        ctx.strokeText(String(left), cx, 282);
+        ctx.fillStyle = "#ffd23e";
+        ctx.fillText(String(left), cx, 282);
+      } else {
+        lozenge(ctx, cx, 260, 250, 26, "rgba(60, 40, 0, .94)", "#ffd23e");
+        ctx.font = `700 12px ${Art.FONT}`;
+        ctx.fillStyle = "#ffd23e";
+        ctx.fillText("Saute sur le buzzer pour jouer", cx, 261);
+        lozenge(ctx, cx, 302, 290, 40, "rgba(8, 44, 26, .95)", "#3ad07a");
+        ctx.fillStyle = "#b8ffd6";
+        REWARD_LINES.forEach((line, i) => ctx.fillText(line, cx, 296 + i * 14));
+      }
+    } else if (phase.kind === "ask" || phase.kind === "reveal") {
+      const questions = questionsOf(game.g);
+      if (!questions) {
+        lozenge(ctx, cx, 230, 320, 40, "rgba(13, 20, 80, .94)", "#c9d4ff");
+        ctx.font = `700 14px ${Art.FONT}`;
+        ctx.fillStyle = "#fff";
+        ctx.fillText("Les questions arrivent…", cx, 231);
+      } else questionCard(ctx, t, phase, questions[phase.i]);
+    } else if (phase.kind === "results") {
+      const table = standings(t);
+      const best = Math.max(0, ...table.map((row) => row.score));
+      const top = table.filter((row) => row.score === best && best > 0);
+      lozenge(ctx, cx, 206, 350, 46, "rgba(60, 40, 0, .94)", "#ffd23e", 3);
+      ctx.font = `900 19px ${Art.FONT}`;
+      ctx.fillStyle = "#ffd23e";
+      ctx.fillText(clip(ctx, top.length ? `BRAVO ${top.map((row) => row.name).join(" & ").toUpperCase()} !` : "PERSONNE N'A GAGNÉ", 290), cx, 207);
+      lozenge(ctx, cx, 258, 290, 30, "rgba(13, 20, 80, .94)", "#8fb0ff");
+      ctx.font = `700 13px ${Art.FONT}`;
+      ctx.fillStyle = "#fff";
+      ctx.fillText(top.length ? `${best} bonne${best > 1 ? "s" : ""} réponse${best > 1 ? "s" : ""} sur ${QUIZ.count}` : `0 sur ${QUIZ.count}… on recommence ?`, cx, 259);
+    }
+    ctx.restore();
+  }
+
+  // Tout tient dans l'écran ovale, au-dessus des têtes des candidats debout sur leur pupitre.
+  const CARD = { head: 156, question: 210, answers: [266, 302], gap: 95 };
+  // Demi-largeur de l'écran à une hauteur donnée (pour les filets qui le traversent).
+  const screenHalf = (y) => SCREEN.rx * Math.sqrt(Math.max(0, 1 - ((y - SCREEN.y) / SCREEN.ry) ** 2));
+
+  function questionCard(ctx, t, phase, question) {
+    const cx = SCREEN.x;
+    const shown = phase.kind === "reveal" && phase.k >= QUIZ.show;
+    const mine = quiz.mine?.g === quiz.game.g ? quiz.mine.a[phase.i] : -1;
+    // Les filets qui traversent l'écran, derrière les losanges.
+    ctx.strokeStyle = "rgba(201, 212, 255, .7)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (const y of [CARD.question, ...CARD.answers]) {
+      const half = screenHalf(y) - 4;
+      ctx.moveTo(cx - half, y);
+      ctx.lineTo(cx + half, y);
+    }
+    ctx.stroke();
+    // Le numéro et, pendant qu'on répond, le chrono à côté.
+    const ask = phase.kind === "ask";
+    const hx = ask ? cx - 18 : cx;
+    lozenge(ctx, hx, CARD.head, 156, 24, "rgba(60, 40, 0, .94)", "#ffd23e");
+    ctx.font = `800 12px ${Art.FONT}`;
+    ctx.fillStyle = "#ffd23e";
+    ctx.fillText(`QUESTION ${phase.i + 1} / ${QUIZ.count}`, hx, CARD.head + 1);
+    if (ask) {
+      const left = Math.ceil(phase.left);
+      ctx.beginPath();
+      ctx.arc(cx + 80, CARD.head, 15, 0, TAU);
+      ctx.fillStyle = phase.left < 5 ? "#ee2a35" : "#0d1450";
+      ctx.fill();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = "#ffd23e";
+      ctx.stroke();
+      ctx.font = `900 14px ${Art.FONT}`;
+      ctx.fillStyle = "#fff";
+      ctx.fillText(String(left), cx + 80, CARD.head + 1);
+    }
+    // La question (jusqu'à quatre lignes, la police rapetisse si besoin).
+    let size = 15;
+    let lines;
+    do {
+      size -= 1;
+      ctx.font = `700 ${size}px ${Art.FONT}`;
+      lines = wrap(ctx, question.text, 276);
+    } while (lines.length > 3 && size > 11);
+    const qh = lines.length * (size + 4) + 14;
+    lozenge(ctx, cx, CARD.question, 340, Math.max(40, qh), "rgba(13, 20, 80, .95)", "#c9d4ff", 2.4);
+    ctx.fillStyle = "#fff";
+    lines.forEach((line, i) => ctx.fillText(line, cx, CARD.question + (i - (lines.length - 1) / 2) * (size + 4)));
+    // Les quatre réponses, deux par ligne.
+    question.answers.forEach((answer, i) => {
+      const ax = cx + (i % 2 ? CARD.gap : -CARD.gap);
+      const ay = CARD.answers[i < 2 ? 0 : 1];
+      let fill = "rgba(13, 20, 80, .95)";
+      let ink = "#fff";
+      if (shown && i === question.correct) fill = Math.floor(t * 6) % 2 ? "#2fbf6a" : "#3ad07a";
+      else if (i === mine && phase.kind === "ask") fill = "#ff8a3d";
+      else if (i === mine) { fill = "#ff8a3d"; ink = "#2a1200"; }
+      else if (shown) ink = "#7f86b8";
+      lozenge(ctx, ax, ay, 186, 30, fill, "#c9d4ff");
+      ctx.textAlign = "left";
+      ctx.font = `800 12px ${Art.FONT}`;
+      ctx.fillStyle = shown && i === question.correct ? "#fff" : "#ffd23e";
+      ctx.fillText(`${"ABCD"[i]} :`, ax - 76, ay + 1);
+      // Combien de candidats l'ont choisie (une fois la bonne dévoilée).
+      const count = shown ? quiz.game.p.filter((id, slot) => quiz.answers[slot]?.[phase.i] === i).length : 0;
+      const room = count ? 112 : 132;
+      let fit = 12;
+      ctx.font = `700 ${fit}px ${Art.FONT}`;
+      while (fit > 10 && ctx.measureText(String(answer)).width > room) {
+        fit -= 1;
+        ctx.font = `700 ${fit}px ${Art.FONT}`;
+      }
+      ctx.fillStyle = ink;
+      ctx.fillText(clip(ctx, String(answer), room), ax - 57, ay + 1);
+      if (count) {
+        ctx.textAlign = "right";
+        ctx.font = `800 11px ${Art.FONT}`;
+        ctx.fillStyle = "#fff";
+        ctx.fillText(`×${count}`, ax + 80, ay + 1);
+      }
+      ctx.textAlign = "center";
+    });
+  }
+
+  // Devant les personnages : les faisceaux des projecteurs qui balaient, les « +1 », mon petit mot, les confettis.
   let lastFront = 0;
-  function animateFront(ctx, t) {
+  function animateFront(ctx, t, list) {
     const now = performance.now() / 1000;
     const dt = Math.min(0.1, Math.max(0, now - lastFront));
     lastFront = now;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const flash = show.flash && now < show.flash.until ? show.flash.color : null;
-    [[160, 0.7], [420, 1.3], [860, 2.1], [1120, 2.9]].forEach(([x, phase], i) => {
+    // Quatre projecteurs de la rampe (ceux de l'illustration) balaient la salle.
+    [[172, 0.7], [605, 1.3], [1068, 2.1], [1510, 2.9]].forEach(([spot, phase], i) => {
+      const x = P(spot);
+      const y = P(86);
       const a = Math.sin(t * 0.5 + phase) * 0.45;
       const tx = x + Math.sin(a) * 600;
-      const beam = ctx.createLinearGradient(x, 70, tx, FLOOR);
+      const beam = ctx.createLinearGradient(x, y, tx, FLOOR);
       const color = flash || ["#5a8cff", "#ff6ad5", "#ffd23e", "#5affd0"][i];
       beam.addColorStop(0, `${color}38`);
       beam.addColorStop(1, `${color}00`);
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(x - 8, 70);
-      ctx.lineTo(x + 8, 70);
+      ctx.moveTo(x - 7, y);
+      ctx.lineTo(x + 7, y);
       ctx.lineTo(tx + 70, FLOOR);
       ctx.lineTo(tx - 70, FLOOR);
       ctx.closePath();
       ctx.fill();
     });
     ctx.restore();
-    // Les projecteurs eux-mêmes, accrochés à la rampe.
-    for (const x of [160, 420, 860, 1120]) {
-      paint(ctx, hand([[x - 12, 64], [x + 12, 64], [x + 9, 82], [x - 9, 82]], { seed: x, amp: 0.2 }), { fill: "#2a2a3a", line: 2.2, heavy: false });
-      ctx.beginPath();
-      ctx.ellipse(x, 82, 8, 3, 0, 0, TAU);
-      ctx.fillStyle = "#fff6c8";
-      ctx.fill();
+    // Au-dessus de chaque candidat, quand la réponse tombe : « +1 » qui monte, ou une croix rouge. Puis mon petit mot.
+    show.pops = show.pops.filter((pop) => now < pop.until);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    for (const pop of show.pops) {
+      const person = list.find((p) => tag(p.id) === pop.id);
+      if (!person) continue;
+      const k = 1 - (pop.until - now) / 2.4;
+      const px = person.body.x;
+      const py = person.body.y - 110 - (pop.good ? k * 30 : 0);
+      ctx.globalAlpha = clamp((pop.until - now) / 0.5, 0, 1);
+      if (pop.good) {
+        ctx.font = `900 22px ${Art.FONT}`;
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = INK;
+        ctx.strokeText("+1", px, py);
+        ctx.fillStyle = "#3ad07a";
+        ctx.fillText("+1", px, py);
+      } else {
+        const s = 8 * (1 + 0.25 * Math.max(0, 1 - k * 4));
+        for (const [width, color] of [[7, INK], [3.6, "#ff4d5a"]]) {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(px - s, py - s);
+          ctx.lineTo(px + s, py + s);
+          ctx.moveTo(px + s, py - s);
+          ctx.lineTo(px - s, py + s);
+          ctx.stroke();
+        }
+      }
     }
+    ctx.globalAlpha = 1;
+    const me = list.find((p) => p.isMe);
+    if (me && show.note && now < show.note.until) {
+      ctx.font = `700 13px ${Art.FONT}`;
+      const w = ctx.measureText(show.note.text).width + 20;
+      const bx = clamp(me.body.x - w / 2, 6, W - w - 6);
+      const by = me.body.y - 150;
+      Art.roundRect(ctx, bx, by - 13, w, 26, 9);
+      ctx.fillStyle = "rgba(13, 20, 80, .94)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffd23e";
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.fillText(show.note.text, bx + w / 2, by + 1);
+    }
+    ctx.restore();
     // Confettis.
     show.confetti = show.confetti.filter((bit) => now < bit.until && bit.y < H + 20);
     for (const bit of show.confetti) {
@@ -683,17 +1254,17 @@
     id: "plateau",
     name: "Le Plateau",
     indoor: true,
-    spawn: { x: DOOR_RIGHT.x, y: FLOOR },
+    spawn: { x: DOOR.x + 40, y: FLOOR },
     surfaces,
     climbs,
     exits: [
-      { to: "toits", door: { x: DOOR_LEFT.x, w: DOOR_LEFT.w }, spawn: { x: 253, y: 280, d: 1 } },
-      { to: "kafville", door: { x: DOOR_RIGHT.x, w: DOOR_RIGHT.w }, spawn: { x: 1166, y: 508, d: -1 } },
+      { to: "toits", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 253, y: 280, d: 1 } },
     ],
+    art: { studio: "/assets/monde/plateau/studio.webp?v=1" },
     paintSky,
-    paintBack,
-    paintFront,
     animate,
     animateFront,
+    shared,
+    onShare,
   });
 })();
