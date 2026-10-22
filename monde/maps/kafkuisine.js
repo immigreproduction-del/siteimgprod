@@ -3,19 +3,27 @@
    faire sortir l'interface du stream (pseudo, SUBGOAL) par le haut. Les persos y sont minuscules et
    tout ce qu'on voit se piétine.
    Chemins : carrelage → paniers du chariot → poignée → couvercle de la poubelle (ou d'un bond sur sa
-   pédale) → radiateur → rebord de la fenêtre de toit → son cadre ; radiateur → sac de courses → plan de
-   travail. Le plan de travail se gagne aussi en grimpant au torchon (↑) : égouttoir → manche de la poêle
-   → saladiers ; évier → planche à découper → cafetière (↓ pour s'y asseoir) → blender → hotte ; planche →
-   bord du plan de travail → plaques de cuisson. Bord gauche : le Kafkanap. */
+   pédale) → radiateur → rebord de la fenêtre de toit → son cadre, d'où l'on saute dehors, sur le
+   chemin de ronde du château ; radiateur → sac de courses → plan de travail. Le plan de travail se
+   gagne aussi en grimpant au torchon (↑, et ↓ pour en redescendre) : égouttoir → manche de la poêle
+   → saladiers ; évier → planche à découper → cafetière → blender → hotte ; planche → bord du plan
+   de travail → plaques de cuisson. Bord gauche : le Kafkanap.
+   Ce qui sert : ↓ devant le ventilateur, le chariot ou la poubelle, et sur les plaques ; s'asseoir
+   (↓) dans l'évier fait couler le robinet ; sur la cafetière, elle se lance et la carte du Kafkafé
+   s'ouvre (café ou soupe) ; sur le blender, il tourne ; sur la hotte, elle s'allume. Le robinet
+   goutte tout seul. */
 (() => {
   "use strict";
 
   const Maps = window.WorldMaps;
   const { W, H } = Maps;
+  const A = window.Appartakaf;
+  const { TAU } = A;
 
   // La photo fait 1920 × 1080. On en garde une bande 16:9 sous l'interface du stream (y ≥ 120),
   // ramenée à la carte : 1 px de carte = 4/3 px de photo. Les positions ci-dessous sont en px de carte.
   const CROP = { x: 0, y: 120, w: (960 * 16) / 9, h: 960 };
+  const photo = () => Maps.kafkuisine?.img?.photo;
 
   // Une ligne brisée (de gauche à droite) → ses segments de surface.
   const path = (points, extra = {}) => points.slice(1).map(([x2, y2], i) => {
@@ -32,10 +40,18 @@
   const WALL = { x: 700, top: 470 };
   const HOB = 652;
 
+  const floor = { x1: -40, x2: WALL.x, y1: FLOOR, y2: FLOOR, solid: true };
+  const hobLane = { x1: WALL.x + 2, x2: W + 40, y1: HOB, y2: HOB, solid: true };
+  const pedal = { x1: 362, x2: 382, y1: 599, y2: 599, bounce: 1180 };
+  const sinkSeat = { x1: 694, x2: 888, y1: 425, y2: 425, seat: true };
+  const coffeeSeat = { x1: 898, x2: 946, y1: 312, y2: 312, seat: true };
+  const soupSeats = path([[948, 326], [1030, 321]], { seat: true });
+  const hoodSeats = path([[896, 178], [W + 40, 312]], { seat: true });
+
   const surfaces = [
-    { x1: -40, x2: WALL.x, y1: FLOOR, y2: FLOOR, solid: true },
+    floor,
     { x1: WALL.x, x2: WALL.x + 2, y1: WALL.top, y2: WALL.top, solid: true },
-    { x1: WALL.x + 2, x2: W + 40, y1: HOB, y2: HOB, solid: true },
+    hobLane,
     // Le ventilateur.
     { x1: 22, x2: 78, y1: 451, y2: 451 },
     // Le chariot : trois paniers, le saladier du haut, la râpe et la poignée en bois.
@@ -47,7 +63,7 @@
     ...path([[85, 346], [243, 332]]),
     // La poubelle : couvercle bombé, et sa pédale qui fait rebondir jusque dessus.
     ...path([[280, 385], [305, 368], [330, 362], [355, 366], [383, 384]]),
-    { x1: 362, x2: 382, y1: 599, y2: 599, bounce: 1180 },
+    pedal,
     // Le radiateur, puis le sac de courses dans la caisse bleue.
     { x1: 386, x2: 495, y1: 348, y2: 348 },
     ...path([[468, 430], [572, 425]]),
@@ -59,30 +75,408 @@
     ...path([[548, 273], [615, 272]]),
     ...path([[722, 232], [745, 219], [765, 216], [788, 222]]),
     ...path([[612, 152], [638, 139], [665, 134], [690, 137], [712, 150]]),
-    // Le fond de l'évier, la planche à découper (son bord du fond, puis celui de droite qui descend).
-    { x1: 694, x2: 888, y1: 425, y2: 425 },
+    // Le fond de l'évier (on s'y assoit), la planche à découper (son bord du fond, puis celui de droite
+    // qui descend).
+    sinkSeat,
     ...path([[707, 452], [860, 437], [968, 553]]),
-    // La cafetière (on s'assoit dessus), le couvercle du blender, la hotte.
-    { x1: 898, x2: 946, y1: 312, y2: 312, seat: true },
-    ...path([[948, 326], [1030, 321]]),
-    ...path([[896, 178], [W + 40, 312]]),
+    // La cafetière, le couvercle du blender, la hotte : on s'assoit dessus.
+    coffeeSeat,
+    ...soupSeats,
+    ...hoodSeats,
     // Le plan de travail sous le blender, puis son bord le long du mur jusqu'au-dessus des plaques.
     ...path([[972, 522], [1095, 522], [1225, 622]]),
   ];
 
-  // Le torchon pendu au tiroir : on y grimpe (↑) jusqu'au plan de travail.
-  const climbs = [{ x1: 628, x2: 678, y1: 333, y2: FLOOR + 2 }];
+  // Le torchon pendu au tiroir : on y grimpe (↑) jusqu'au plan de travail. Le haut de la zone est 3 px
+  // sous le plan de travail : ↓ là-haut fait passer à travers, et l'on se raccroche au torchon.
+  const climbs = [{ x1: 628, x2: 678, y1: 336, y2: FLOOR + 2 }];
+
+  // ---------- Les objets ----------
+
+  const notes = A.bubbles();
+  const watch = A.watcher();
+  // Un bruit qui revient tant que l'objet tourne : le premier tout de suite, puis tous les « every ».
+  const loop = (state, name, x, y, vol, every, t) => {
+    if (t < state.next) return;
+    state.next = t + every;
+    A.sfx(name, x, y, vol);
+  };
+
+  // La poubelle : sa pédale (d'un bond) ou ↓ devant soulève le couvercle, qui retombe : « clong ».
+  const BIN = {
+    lid: [[274, 396], [279, 383], [304, 364], [330, 357], [356, 361], [385, 380], [394, 394], [394, 424], [274, 424]],
+    hinge: [394, 424],
+    mouth: { x: 334, y: 417, rx: 59, ry: 8 },
+  };
+  const bin = { at: -99, closed: true };
+
+  function openBin(t) {
+    if (t - bin.at < 1.3) bin.at = t - 0.1;
+    else {
+      bin.at = t;
+      A.sfx("thunk", 334, 400, 0.4);
+    }
+    bin.closed = false;
+  }
+
+  function drawBin(ctx, t, image) {
+    const a = t - bin.at;
+    if (!bin.closed && a >= 1.45) {
+      bin.closed = true;
+      A.sfx("clong", 334, 400);
+    }
+    const open = a < 0 ? 0 : a < 0.1 ? a / 0.1 : a < 1.3 ? 1 : Math.max(0, 1 - (a - 1.3) / 0.15);
+    if (!open || !image) return;
+    ctx.save();
+    // L'intérieur, sombre, sous le couvercle levé.
+    ctx.beginPath();
+    ctx.ellipse(BIN.mouth.x, BIN.mouth.y, BIN.mouth.rx, BIN.mouth.ry * open, 0, 0, TAU);
+    ctx.fillStyle = "#1c1a19";
+    ctx.fill();
+    const [hx, hy] = BIN.hinge;
+    ctx.translate(hx, hy - 22 * open);
+    ctx.rotate(-0.16 * open);
+    ctx.translate(-hx, -hy);
+    ctx.beginPath();
+    BIN.lid.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.clip();
+    A.patch(ctx, image, CROP, 272, 352, 124, 74);
+    ctx.restore();
+  }
+
+  // Le chariot : ↓ devant le fait trembler, et tout ce qu'il porte tinte.
+  const CART = { x: 82, y: 322, w: 202, h: 326 };
+  let cartAt = -99;
+
+  function rattle(t) {
+    if (t - cartAt < 0.5) return;
+    cartAt = t;
+    A.sfx("clink", 180, 480);
+  }
+
+  function drawCart(ctx, t, image) {
+    const a = t - cartAt;
+    if (a < 0 || a > 0.6 || !image) return;
+    const shake = Math.sin(a * 70) * 2.2 * (1 - a / 0.6);
+    A.patch(ctx, image, CROP, CART.x, CART.y, CART.w, CART.h, CART.x + shake, CART.y);
+  }
+
+  // Le ventilateur : ↓ devant l'allume (trente secondes) ou l'éteint ; il vibre et souffle vers la droite.
+  const FAN = { x: 8, y: 438, w: 78, h: 80, head: [46, 478] };
+  const fan = { until: -99, next: 0 };
+
+  function toggleFan(t) {
+    fan.until = t < fan.until ? t : t + 30;
+    fan.next = t;
+    A.sfx("pop", FAN.head[0], FAN.head[1], 0.6);
+  }
+
+  function drawFan(ctx, t, image) {
+    if (t >= fan.until || !image) return;
+    loop(fan, "whoosh", FAN.head[0], FAN.head[1], 0.25, 1.6, t);
+    A.patch(ctx, image, CROP, FAN.x, FAN.y, FAN.w, FAN.h, FAN.x + Math.sin(t * 90) * 0.8, FAN.y);
+  }
+
+  function drawWind(ctx, t) {
+    if (t >= fan.until) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 7; i += 1) {
+      const p = (t * 1.1 + i / 7) % 1;
+      const x = 88 + p * 300;
+      const y = 470 + Math.sin(i * 2.1) * 30 + Math.sin(p * 6 + i) * 6;
+      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.55;
+      ctx.strokeStyle = "#f4fbff";
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 22, y - 6, x + 44, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Le robinet : il coule tant que quelqu'un est assis dans l'évier ; sinon il goutte, de temps en temps.
+  const TAP = { x: 802, y: 343, bottom: 427 };
+  const tap = { next: 0, running: false };
+  const DRIP = 4.7;
+
+  function drawTap(ctx, t, running) {
+    if (running) {
+      if (!tap.running) tap.next = t;
+      loop(tap, "pour", TAP.x, TAP.y, 0.45, 0.85, t);
+      ctx.save();
+      const wobble = Math.sin(t * 31) * 0.6;
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = "rgba(214, 236, 255, 1)";
+      ctx.fillRect(TAP.x - 2.5 + wobble, TAP.y, 5, TAP.bottom - TAP.y);
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 4; i += 1) {
+        const y = TAP.y + (((t * 260 + i * 23) % (TAP.bottom - TAP.y)));
+        ctx.fillRect(TAP.x - 1 + wobble, y, 2, 7);
+      }
+      // L'eau qui rejaillit au fond de l'évier.
+      for (let i = 0; i < 6; i += 1) {
+        const p = (t * 2.4 + i / 6) % 1;
+        const side = i % 2 ? 1 : -1;
+        ctx.globalAlpha = (1 - p) * 0.8;
+        ctx.beginPath();
+        ctx.arc(TAP.x + side * (4 + p * 16 + i), TAP.bottom - 2 - Math.sin(p * Math.PI) * 10, 1.6, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      // Une goutte se forme, tombe, fait « ploc » (le même rythme chez tout le monde).
+      const k = t % DRIP;
+      const last = t - k;
+      ctx.save();
+      ctx.fillStyle = "rgba(225, 242, 255, .85)";
+      if (k < 0.6) {
+        ctx.beginPath();
+        ctx.arc(TAP.x, TAP.y + 1, 1 + 1.6 * (k / 0.6), 0, TAU);
+        ctx.fill();
+      } else if (k < 0.85) {
+        const f = (k - 0.6) / 0.25;
+        ctx.beginPath();
+        ctx.ellipse(TAP.x, TAP.y + f * f * (TAP.bottom - TAP.y), 2, 3, 0, 0, TAU);
+        ctx.fill();
+      } else if (k < 1.4) {
+        const f = (k - 0.85) / 0.55;
+        ctx.globalAlpha = 1 - f;
+        ctx.strokeStyle = "rgba(225, 242, 255, .9)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(TAP.x, TAP.bottom, 3 + f * 14, 1 + f * 3, 0, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (k >= 0.85 && tap.drip !== last) {
+        tap.drip = last;
+        A.sfx("plop", TAP.x, TAP.bottom, 0.18);
+      }
+    }
+    tap.running = running;
+  }
+
+  // La cafetière : quelqu'un s'assoit dessus, elle gargouille et fume (la vapeur passe devant lui, sur
+  // le bord gauche du couvercle).
+  const COFFEE = { x: 921, y: 302, steam: 904 };
+  const coffee = { next: 0, running: false };
+
+  function runCoffee(t, running) {
+    if (!running) {
+      coffee.running = false;
+      return;
+    }
+    if (!coffee.running) {
+      coffee.running = true;
+      coffee.next = t + 1;
+      A.sfx("pour", COFFEE.x, COFFEE.y, 0.5);
+    }
+    loop(coffee, "steam", COFFEE.x, COFFEE.y, 0.3, 2.4, t);
+  }
+
+  function steam(ctx, t, x, y) {
+    ctx.save();
+    for (let i = 0; i < 5; i += 1) {
+      const p = (t * 0.55 + i / 5) % 1;
+      const r = 6 + p * 16;
+      const px = x + Math.sin(p * 5 + i * 1.7) * 8;
+      const py = y - 8 - p * 80;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, `rgba(255, 255, 255, ${0.42 * (1 - p)})`);
+      g.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+    ctx.restore();
+  }
+
+  // Le blender à soupe : quelqu'un s'assoit sur son couvercle, il tourne (il tremble et vrombit).
+  const SOUP = { x: 936, y: 290, w: 134, h: 240, mid: [1003, 420] };
+  const soup = { next: 0, running: false };
+
+  function drawSoup(ctx, t, running, image) {
+    if (!running || !image) {
+      soup.running = false;
+      return;
+    }
+    if (!soup.running) {
+      soup.running = true;
+      soup.next = t;
+    }
+    loop(soup, "buzzer", SOUP.mid[0], SOUP.mid[1], 0.3, 0.5, t);
+    A.patch(ctx, image, CROP, SOUP.x, SOUP.y, SOUP.w, SOUP.h, SOUP.x + Math.sin(t * 97) * 1.3, SOUP.y + Math.cos(t * 83) * 0.8);
+  }
+
+  function drawSoupLines(ctx, t, running) {
+    if (!running) return;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, .7)";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i += 1) {
+        const x = SOUP.mid[0] + side * (78 + i * 7);
+        const y = 370 + i * 30 + Math.sin(t * 40 + i) * 2;
+        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 25 + i * 2);
+        ctx.beginPath();
+        ctx.moveTo(x, y - 7);
+        ctx.quadraticCurveTo(x + side * 4, y, x, y + 7);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // La hotte : quelqu'un s'assoit dessus, elle s'allume (lumière sur le plan de travail) et souffle.
+  const hood = { next: 0, level: 0, running: false };
+  const HOOD_LIGHT = [[905, 232], [1270, 404], [1280, 720], [850, 720]];
+
+  function drawHood(ctx, t, running) {
+    if (running) {
+      if (!hood.running) hood.next = t;
+      loop(hood, "whoosh", 1090, 300, 0.2, 0.75, t);
+    }
+    hood.running = running;
+    if (hood.level < 0.01) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const g = ctx.createLinearGradient(0, 240, 0, 720);
+    g.addColorStop(0, `rgba(255, 244, 214, ${0.34 * hood.level})`);
+    g.addColorStop(1, `rgba(255, 244, 214, ${0.06 * hood.level})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    HOOD_LIGHT.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fill();
+    // Les ampoules sous la hotte.
+    ctx.strokeStyle = `rgba(255, 250, 230, ${0.85 * hood.level})`;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "rgba(255, 240, 200, .9)";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(990, 276);
+    ctx.lineTo(1200, 375);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Les plaques : ↓ dessus les allume (vingt secondes) ou les éteint ; elles rougissent, et ça grésille.
+  const ZONES = [{ x: 935, y: 645, rx: 62, ry: 40 }, { x: 1100, y: 600, rx: 74, ry: 44 }];
+  const hob = { until: -99, level: 0 };
+  const onHob = (body) => body.ground === hobLane && body.x >= 820;
+
+  function toggleHob(t) {
+    hob.until = t < hob.until ? t : t + 20;
+    if (t < hob.until) A.sfx("steam", 1020, 630, 0.6);
+  }
+
+  function drawHob(ctx, t) {
+    if (hob.level < 0.01) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (const [i, z] of ZONES.entries()) {
+      const pulse = 0.85 + 0.15 * Math.sin(t * 2.2 + i);
+      const g = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.rx);
+      g.addColorStop(0, `rgba(255, 60, 20, ${0.18 * hob.level * pulse})`);
+      g.addColorStop(0.75, `rgba(255, 40, 10, ${0.42 * hob.level * pulse})`);
+      g.addColorStop(1, "rgba(255, 30, 0, 0)");
+      ctx.save();
+      ctx.translate(z.x, z.y);
+      ctx.scale(1, z.ry / z.rx);
+      ctx.translate(-z.x, -z.y);
+      ctx.fillStyle = g;
+      ctx.fillRect(z.x - z.rx, z.y - z.rx, z.rx * 2, z.rx * 2);
+      ctx.restore();
+      ctx.strokeStyle = `rgba(255, 90, 40, ${0.75 * hob.level * pulse})`;
+      ctx.lineWidth = 2.4;
+      for (const k of [1, 0.66]) {
+        ctx.beginPath();
+        ctx.ellipse(z.x, z.y, z.rx * k * 0.92, z.ry * k * 0.92, 0, 0, TAU);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // ↓ debout devant un objet : ce qu'il fait, ou null.
+  function useAt(body) {
+    if (body.ground === floor) {
+      if (body.x <= 90) return toggleFan;
+      if (body.x >= 95 && body.x <= 274) return rattle;
+      if (body.x >= 282 && body.x <= 392) return openBin;
+    }
+    if (onHob(body)) return toggleHob;
+    return null;
+  }
+
+  // ---------- Le soir ----------
+  // La cuisine s'assombrit avec l'heure ; la hotte et les plaques y font des trous de lumière.
+  const veil = A.veil();
+
+  let lastT = 0;
+  function animate(ctx, t, crowd) {
+    const dt = Math.min(0.1, Math.max(0, t - lastT));
+    lastT = t;
+    watch(crowd, {
+      down: (person) => useAt(person.body)?.(t),
+      bounce: (person) => {
+        const body = person.body;
+        if (body.x >= pedal.x1 - 8 && body.x <= pedal.x2 + 8 && body.y > 540) openBin(t);
+      },
+      land: (person, ground) => {
+        if (t < hob.until && onHob(person.body)) {
+          notes.say(`aie-${person.id}`, person.body.x, person.body.y - 70, "Aïe ! Ça brûle !", t, { dur: 1.6 });
+          A.sfx("gasp", person.body.x, person.body.y, 0.7);
+        }
+      },
+    });
+    const hoodOn = A.seated(crowd, hoodSeats);
+    const ease = 1 - Math.exp(-dt * 6);
+    hood.level += ((hoodOn ? 1 : 0) - hood.level) * ease;
+    hob.level += ((t < hob.until ? 1 : 0) - hob.level) * (1 - Math.exp(-dt * 1.8));
+
+    const image = photo();
+    const soupOn = A.seated(crowd, soupSeats);
+    drawCart(ctx, t, image);
+    drawFan(ctx, t, image);
+    drawBin(ctx, t, image);
+    drawSoup(ctx, t, soupOn, image);
+
+    const dark = A.night();
+    veil(ctx, "#0f0e18", 0.55 * dark, [
+      { x: 1080, y: 520, r: 380, k: 0.85 * hood.level },
+      { x: 1020, y: 625, r: 220, k: 0.5 * hob.level },
+    ]);
+    drawHood(ctx, t, hoodOn);
+    drawHob(ctx, t);
+    drawTap(ctx, t, A.seated(crowd, [sinkSeat]));
+    runCoffee(t, A.seated(crowd, [coffeeSeat]));
+    drawSoupLines(ctx, t, soupOn);
+    drawWind(ctx, t);
+  }
+
+  // Devant les persos : la vapeur de la cafetière, les bulles, et les flèches au-dessus de ma tête.
+  const SEATS = [sinkSeat, coffeeSeat, ...soupSeats, ...hoodSeats];
+  function animateFront(ctx, t, crowd) {
+    if (coffee.running) steam(ctx, t, COFFEE.steam, COFFEE.y);
+    notes.draw(ctx, t);
+    A.hints(ctx, t, crowd, climbs, (me) => Boolean(useAt(me.body)) || SEATS.includes(me.body.ground));
+  }
 
   // ---------- Décor ----------
 
   function paintSky(ctx) {
-    const photo = Maps.kafkuisine?.img?.photo;
-    if (!photo) {
+    const image = photo();
+    if (!image) {
       ctx.fillStyle = "#3a3d38";
       ctx.fillRect(0, 0, W, H);
       return;
     }
-    ctx.drawImage(photo, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, W, H);
+    ctx.drawImage(image, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, W, H);
   }
 
   Maps.define({
@@ -93,7 +487,15 @@
     spawn: { x: 40, y: FLOOR, d: 1 },
     surfaces,
     climbs,
-    exits: [{ side: "left", to: "kafkanap", spawn: { x: 1240, y: 690, d: -1 } }],
+    // Le Kafkafé : assis sur la cafetière (↓), on commande un café ou une soupe ; la tasse part du bec.
+    bar: { x1: 898, x2: 946, top: 300, tap: 922, slide: [898, 946], menu: "kafkafe" },
+    exits: [
+      { side: "left", to: "kafkanap", spawn: { x: 1240, y: 690, d: -1 } },
+      // D'un saut depuis le cadre de la fenêtre de toit : dehors, sur le chemin de ronde du château.
+      { side: "top", x1: 262, x2: 490, y: 50, to: "kafville", spawn: { x: 290, y: 271, d: -1 } },
+    ],
     paintSky,
+    animate,
+    animateFront,
   });
 })();
