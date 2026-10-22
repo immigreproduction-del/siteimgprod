@@ -1,6 +1,14 @@
 /* La Plage illustrée — à droite de Kafville. Le décor est une illustration (assets/monde/plage/plage.webp) ;
    la mer au loin est à part (mer.webp), pour que le voilier et le reflet du soleil passent derrière la
-   plage. Tout ce qui bouge est posé par-dessus : la guirlande du Kaf'Bar, les noix de coco, la mouette
+   plage. Le comptoir du Kaf'Bar est un vrai bar (bar.js) : on y commande ses verres, servis par le
+   barman, un Minou qui accueille, secoue son shaker, essuie et fredonne.
+   Le décor s'utilise (flèche ↓ au-dessus de la tête quand c'est possible) : ↓ au seau pour bâtir un
+   château de sable (sauter dessus le rase), ↓ à la fenêtre du phare pour toquer, ↓ à côté d'une noix de
+   coco tombée pour la boire, ↓ sur le crabe enterré pour le déloger ; s'asseoir au transat ou dans le
+   pédalo (qui part en balade) ; atterrir sur la pièce en sable (elle passe à l'or), sur le micro (larsen)
+   ou sur le toit du bar (la guirlande se balance) ; rebondir sur le parasol (la toile gondole) ; le
+   toboggan fait whoosh et gicle.
+   Tout ce qui bouge est posé par-dessus : la guirlande du Kaf'Bar, les noix de coco, la mouette
    et le kebab, le crabe, la grenouille du ponton, le grand toboggan et son eau qui coule, le tremplin,
    le drapeau keur keur / ouin ouin, le pédalo, la vie sous l'eau (banc de poissons, tortue, méduses,
    pieuvre cachée derrière son rocher), les ondes et le faisceau du Micro-Phare. Les enseignes sont
@@ -15,6 +23,7 @@
   const Maps = window.WorldMaps;
   const Ink = window.Ink;
   const Props = window.Props;
+  const Art = window.WorldArt;
   const Physics = window.WorldPhysics;
   const { WOOD, post, board, railing, ladder, near, note, sparkle } = Props;
   const { W, H, SIGN, IMG } = Maps;
@@ -65,7 +74,23 @@
   const STOOLS = [216, 288, 358].map(P);
   const STOOL_Y = P(641);
   const CROWN = span(248, 414, 266);
+  // Le comptoir du Kaf'Bar, où l'on commande (carte des verres de bar.js, payée en Kafpoints). Le
+  // barman sert là où il se trouve : tap suit sa position (voir bartender).
+  const BAR = { x1: P(140), x2: P(425), top: P(623), tap: P(282), slide: [P(165), P(400)] };
+  const BARMAN_Y = P(655);
+  const BARMAN_RANGE = [P(180), P(392)];
   const PARASOL = span(505, 595, 478, { bounce: 1120 });
+  const ROOFS = [...ledge(ROOF_L), ...ledge(ROOF_R)];
+  const TRANSAT = span(530, 572, 652, { seat: true });
+  const SAND_COIN = span(604, 646, 598);
+  // La pièce en sable (son disque dans l'illustration), le seau et la pelle juste à droite, et la place
+  // du château de sable qu'on bâtit avec, entre le transat et le seau.
+  const COIN = { x: P(624), y: P(633), rx: P(43), ry: P(39) };
+  const BUCKET = { x: P(632), half: P(16) };
+  const CASTLE = { x: P(590), y: gy(P(590)), half: P(34), scale: 1.2 };
+  // La fenêtre du Micro-Phare, au pied de la tour (arrondie en haut, croisillon au milieu). On toque en se
+  // tenant juste à sa gauche, pour qu'elle reste visible.
+  const DOOR = { x: P(1510), half: P(18), win: [P(1537), P(458), P(30), P(35)] };
   const PIER = span(672, 1071, 657);
   const BOLLARD = span(802, 834, 614);
   const SPRING = span(1022, 1068, 653, { bounce: 1180 });
@@ -78,6 +103,7 @@
   const AWNING = at([[664, 304], [740, 270], [816, 304]]);
   const MAST = { x: P(740), top: P(222) };
   const CHUTE = at([[800, 362], [825, 371], [850, 388], [874, 412], [897, 442], [920, 474], [945, 505], [972, 533], [1002, 557], [1032, 577], [1060, 595], [1082, 615], [1100, 642], [1114, 676], [1126, 712], [1136, 742]]);
+  const CHUTE_SPEED = 230;                // px/s le long de la glissière : on a le temps de profiter
   const CHUTE_POSTS = [[P(905), PIER.y1 + 3], [P(1012), PIER.y1 + 3], [P(1094), P(790)]];
   // Là où la glissière entre dans l'eau (pour l'écume).
   const CHUTE_DIVE = (() => { let x = CHUTE[0][0]; while (lineAt(CHUTE, x) < SEA_Y) x += 1; return x; })();
@@ -85,26 +111,28 @@
   const GALLERY = span(1458, 1646, 268);
   const MIC = { x: P(1553), y: P(187), top: span(1526, 1580, 142) };
 
-  // Le pédalo dérive et tangue (horloge commune : tout le monde le voit au même endroit).
-  const pedaloMove = (t) => [Math.sin(t * 0.5) * 6, Math.sin(t * 1.3) * 3];
+  // Le pédalo dérive et tangue (horloge commune : tout le monde le voit au même endroit). Quand quelqu'un
+  // y est assis, il pédale : power monte doucement et le pédalo part en balade d'un bout à l'autre de la
+  // baie, toujours sur l'horloge commune (chacun voit le même assis, power redescend à 0 après).
+  const ride = { power: 0, spin: 0 };
+  const pedaloMove = (t) => [Math.sin(t * 0.5) * 6 + Math.sin(t * 1.1) * 30 * ride.power, Math.sin(t * 1.3) * 3];
   const pedal = (x1, x2, y1, y2, extra = {}) => ({ x1: PEDALO.x + x1, x2: PEDALO.x + x2, y1: PEDALO.y + y1, y2: PEDALO.y + y2, move: pedaloMove, ...extra });
 
   const surfaces = [
     ...land.surfaces,
-    ...ledge(ROOF_L),
-    ...ledge(ROOF_R),
+    ...ROOFS,
     ...COUNTER,
     ...STOOLS.map((x) => ({ x1: x - P(19), x2: x + P(19), y1: STOOL_Y, y2: STOOL_Y, seat: true })),
     CROWN,
     PARASOL,
-    span(530, 572, 652, { seat: true }),                                                  // transat
-    span(604, 646, 598),                                                                  // pièce en sable
+    TRANSAT,
+    SAND_COIN,
     { x1: P(646), x2: P(676), y1: P(679), y2: P(657) },                                   // marche du sable au ponton
     PIER,
     BOLLARD,
     DECK,                                                                                 // plateforme du toboggan
     ...ledge(AWNING),                                                                     // son toit rayé
-    ...CHUTE.slice(1).map(([x, y], i) => ({ x1: CHUTE[i][0], y1: CHUTE[i][1], x2: x, y2: y, slide: true })),
+    ...CHUTE.slice(1).map(([x, y], i) => ({ x1: CHUTE[i][0], y1: CHUTE[i][1], x2: x, y2: y, slide: true, slideSpeed: CHUTE_SPEED })),
     SPRING,
     pedal(-50, 28, 0, 0),                                                                 // pont du pédalo
     pedal(-40, -14, -12, -12, { seat: true }),                                            // siège
@@ -324,15 +352,15 @@
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffd23e";
     ctx.fillText("MENU KP", P(189), P(566));
-    ctx.font = `700 8px ${SIGN}`;
-    [["COCO", "2"], ["KEUR", "5"], ["OUIN", "3"]].forEach(([name, price], i) => {
+    ctx.font = `700 7px ${SIGN}`;
+    [["BIÈRE", "10"], ["NÉON", "15"], ["DIABOLO", "5"]].forEach(([name, price], i) => {
       const y = P(582 + i * 14);
       ctx.textAlign = "left";
       ctx.fillStyle = "#f4f0e6";
-      ctx.fillText(name, P(168), y);
+      ctx.fillText(name, P(166), y);
       ctx.textAlign = "right";
       ctx.fillStyle = "#ffd23e";
-      ctx.fillText(price, P(210), y);
+      ctx.fillText(price, P(209), y);
     });
     ctx.restore();
     // Affiche de QVGDK : Mr SkyJames.
@@ -383,10 +411,16 @@
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
+    uses(t, dt, crowd);
+    parasolPop(ctx, t);
+    goldCoin(ctx, t);
+    sandCastle(ctx, t);
+    lighthouseWindow(ctx, t);
     for (const frog of FROGS) {
       frog.update(dt, t, crowd);
       frog.draw(ctx, t);
     }
+    bartender(ctx, t, dt, crowd);
     barLights(ctx, t);
     watchCrown(t, crowd);
     coconuts(ctx, t, dt, crowd);
@@ -400,7 +434,7 @@
     school(ctx, t, dt, crowd);
     jellies(ctx, t, dt, crowd);
     jumpingFish(ctx, t);
-    pedalo(ctx, t, crowd);
+    pedalo(ctx, t, dt, crowd);
     micro(ctx, t);
   }
 
@@ -409,9 +443,13 @@
   const BULBS = [];
   for (let x = P(140); x <= P(424); x += 14) BULBS.push([x, lineAt(ROOF, x) + P(36) + Math.abs(Math.sin(BULBS.length * Math.PI / 2)) * 4]);
   const bulbOn = (t, i) => 0.55 + 0.45 * Math.sin(t * 3 + i * 1.7);
+  let roofAt = -99;
   function barLights(ctx, t) {
-    stroke(ctx, BULBS, { width: 1.6, color: INK });
-    BULBS.forEach(([x, y], i) => {
+    // Quelqu'un atterrit sur le toit : la guirlande se balance.
+    const swing = Math.exp(-Math.max(0, t - roofAt) * 2.5);
+    const bulbs = swing < 0.02 ? BULBS : BULBS.map(([x, y], i) => [x + Math.sin(t * 9 + i * 0.8) * 2 * swing, y + Math.abs(Math.sin(t * 12 + i)) * 5 * swing]);
+    stroke(ctx, bulbs, { width: 1.6, color: INK });
+    bulbs.forEach(([x, y], i) => {
       ctx.beginPath();
       ctx.arc(x, y + 4, 3.4, 0, TAU);
       ctx.fillStyle = BULB_COLORS[i % 4];
@@ -613,7 +651,7 @@
   // Crabe : marche en crabe, fuit quand on approche, s'enterre s'il est coincé.
   const CRAB_MIN = P(440);
   const CRAB_MAX = SHORE - 6;
-  const crabState = { x: P(640), dir: 1, mode: "walk", target: P(600), hide: 0, sunk: 0, until: 0 };
+  const crabState = { x: P(640), dir: 1, mode: "walk", target: P(600), hide: 0, sunk: 0, until: 0, leap: null };
   function crab(ctx, t, dt, crowd) {
     const c = crabState;
     let threat = null;
@@ -622,7 +660,15 @@
       if (Math.abs(b.x - c.x) < 90 && Math.abs(b.y - gy(c.x)) < 70) threat = b;
     }
     let speed = 0;
-    if (threat && c.mode !== "hidden") {
+    let hop = 0;
+    // Déterré (voir digCrab) : il saute par-dessus celui qui l'a dérangé, pinces en l'air.
+    if (c.leap && t - c.leap.at < 0.6) {
+      const u = (t - c.leap.at) / 0.6;
+      c.x = lerp(c.leap.from, c.leap.to, u);
+      c.dir = Math.sign(c.leap.to - c.leap.from) || 1;
+      hop = Math.sin(u * Math.PI) * 46;
+      speed = 1;
+    } else if (threat && c.mode !== "hidden") {
       const away = Math.sign(c.x - threat.x) || 1;
       const nx = c.x + away * 140 * dt;
       if (nx < CRAB_MIN || nx > CRAB_MAX) { c.mode = "hidden"; c.until = t + 3; }
@@ -636,7 +682,7 @@
       if (Math.abs(c.target - c.x) > 3) { c.x += step; c.dir = Math.sign(step); speed = 0.5; }
     }
     c.sunk += ((c.mode === "hidden" ? 1 : 0) - c.sunk) * Math.min(1, dt * 6);
-    const y = gy(c.x) - 6 + c.sunk * 9;
+    const y = gy(c.x) - 6 + c.sunk * 9 - hop;
     ctx.save();
     ctx.beginPath();
     ctx.rect(c.x - 30, y - 40, 60, gy(c.x) - y + 40 + 1);
@@ -682,6 +728,563 @@
     ctx.restore();
   }
 
+  // ---------- Le barman du Kaf'Bar ----------
+
+  // Un Minou caramel avec une fleur, derrière le comptoir. Il accueille ceux qui s'approchent, vient
+  // devant ceux qui s'assoient, secoue son shaker quand quelqu'un commande (le verre part de devant lui
+  // et glisse jusqu'au client), essuie le comptoir et fredonne quand il n'y a personne.
+  const BARMAN = {
+    id: "", name: "", look: { c: 11, e: 0, h: 9, p: 4 },
+    body: { x: BAR.tap, y: BARMAN_Y, vx: 0, vy: 0, ground: { solid: true }, time: 9, d: 1, landed: -9, jumped: -9 },
+    anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: 0, gazeX: 0 },
+    bubbles: [], emote: null, offsetX: 0, offsetY: 0,
+  };
+  const barman = { target: BAR.tap, say: "", sayAt: 0, sayUntil: 0, shake: -9, hum: -9, idleAt: 8, wipeDir: 1, wipeAt: 0, seen: new WeakMap(), served: new WeakMap(), sat: new WeakSet() };
+  const BARMAN_LINES = {
+    hello: ["Bienvenue au Kaf'Bar !", "Salut ! Tu bois quoi ?", "Installe-toi !", "Ça dit quoi ?", "Il fait soif, hein ?"],
+    seated: ["Bien installé ?", "Le meilleur tabouret.", "Je m'occupe de toi."],
+    idle: ["keur keur", "Qui veut un verre ?", "Il est où mon kebab ?", "Ça glisse, le toboggan ?", "Belle journée."],
+    served: { pression: "Une pression, une !", brune: "La brune du château.", neon: "Avec son ombrelle !", diabolo: "Diabolo bien frais.", tournee: "Tournée générale !" },
+  };
+  const pickLine = (list) => list[Math.floor(Math.random() * list.length)];
+  const barmanSays = (t, text, force = false) => {
+    if (!force && t < barman.sayUntil) return;
+    barman.say = text;
+    barman.sayAt = t;
+    barman.sayUntil = t + 2.6;
+  };
+  const atCounter = (person) => {
+    const b = person.body;
+    return b.x >= BAR.x1 && b.x <= BAR.x2 && b.y > BAR.top + 8 && !b.swim && !b.climb;
+  };
+
+  function bartender(ctx, t, dt, crowd) {
+    const now = performance.now();
+    const clients = crowd.filter(atCounter);
+    // Une commande servie ici (app.js pose drink.serve) : il secoue le shaker et annonce le verre.
+    let serving = null;
+    for (const person of crowd) {
+      const serve = person.drink?.serve;
+      if (!serve || now - serve > 1800) continue;
+      serving = person;
+      if (barman.served.get(person) !== serve) {
+        barman.served.set(person, serve);
+        barman.shake = t;
+        barmanSays(t, BARMAN_LINES.served[person.drink.i] || "Et voilà !", true);
+      }
+    }
+    // Les nouveaux venus au comptoir, et ceux qui s'assoient sur un tabouret.
+    for (const person of clients) {
+      const last = barman.seen.get(person);
+      if (last === undefined || t - last > 90) barmanSays(t, person.isMe ? "Salut ! ↓ pour la carte." : pickLine(BARMAN_LINES.hello));
+      barman.seen.set(person, t);
+      if (person.body.sit && !barman.sat.has(person)) {
+        barman.sat.add(person);
+        barmanSays(t, pickLine(BARMAN_LINES.seated));
+      } else if (!person.body.sit) barman.sat.delete(person);
+    }
+    // Où aller : il ne bouge pas en secouant ; sinon devant un client (assis d'abord), sinon il essuie
+    // le comptoir d'un bout à l'autre et fredonne de temps en temps.
+    const shaking = t - barman.shake < 0.9;
+    const body = BARMAN.body;
+    if (!shaking) {
+      const seated = clients.filter((p) => p.body.sit);
+      const pool = seated.length ? seated : clients;
+      if (pool.length) {
+        const client = pool.reduce((best, p) => (Math.abs(p.body.x - body.x) < Math.abs(best.body.x - body.x) ? p : best));
+        // À côté du client (du côté du milieu du comptoir), pour qu'on les voie tous les deux.
+        const mid = (BARMAN_RANGE[0] + BARMAN_RANGE[1]) / 2;
+        barman.target = clamp(client.body.x + (client.body.x > mid ? -34 : 34), BARMAN_RANGE[0], BARMAN_RANGE[1]);
+      } else if (t > barman.wipeAt) {
+        barman.wipeDir = -barman.wipeDir;
+        barman.target = barman.wipeDir > 0 ? BARMAN_RANGE[1] - 10 : BARMAN_RANGE[0] + 10;
+        barman.wipeAt = t + 7 + Math.random() * 4;
+      }
+      if (!clients.length && t > barman.idleAt) {
+        barman.idleAt = t + 12 + Math.random() * 10;
+        if (Math.random() < 0.35) barmanSays(t, pickLine(BARMAN_LINES.idle));
+        else barman.hum = t;
+      }
+    }
+    const gap = barman.target - body.x;
+    const speed = clients.length ? 90 : 34;
+    body.vx = Math.abs(gap) < 2 || shaking ? 0 : Math.sign(gap) * Math.min(speed, Math.abs(gap) * 4);
+    body.x = clamp(body.x + body.vx * dt, BARMAN_RANGE[0], BARMAN_RANGE[1]);
+    BARMAN.anim.walk += Math.abs(body.vx) * dt * 0.052;
+    BARMAN.anim.breath += dt;
+    // Tourné vers où il marche, sinon vers le client le plus proche (un perso dessiné est toujours de
+    // trois quarts : turn ±1, il se retourne en passant par 0).
+    const near = crowd.reduce((best, p) => (!best || Math.abs(p.body.x - body.x) < Math.abs(best.body.x - body.x) ? p : best), null);
+    const close = near && Math.abs(near.body.x - body.x) < 260;
+    if (Math.abs(body.vx) > 4) body.d = body.vx > 0 ? 1 : -1;
+    else if (close && Math.abs(near.body.x - body.x) > 8) body.d = near.body.x > body.x ? 1 : -1;
+    BARMAN.anim.turn += (body.d - BARMAN.anim.turn) * Math.min(1, dt * 8);
+    const gaze = close ? clamp((near.body.x - body.x) / 120, -1, 1) : 0;
+    BARMAN.anim.gazeX += (gaze - BARMAN.anim.gazeX) * Math.min(1, dt * 4);
+    if (now > BARMAN.anim.blinkAt) {
+      BARMAN.anim.blinkUntil = now + 130;
+      BARMAN.anim.blinkAt = now + 1800 + Math.random() * 3800;
+    }
+    // Le verre commandé part de devant lui.
+    BAR.tap = body.x + (serving ? Math.sign(serving.body.x - body.x || 1) * 10 : 0);
+    Art.drawCharacter(ctx, BARMAN, body.x, BARMAN_Y, now);
+    // Le comptoir repasse devant lui (ses jambes sont derrière).
+    const { decor } = art();
+    if (decor) {
+      const k = decor.width / 1672;
+      ctx.drawImage(decor, 140 * k, 621 * k, 290 * k, 86 * k, P(140), P(621), P(290), P(86));
+    }
+    // Shaker secoué au-dessus du comptoir, ou chiffon qui frotte quand il n'y a personne.
+    if (shaking) shaker(ctx, body.x + body.d * 14, BAR.top - 22, t - barman.shake);
+    else if (!clients.length && Math.abs(body.vx) > 4) {
+      ctx.save();
+      ctx.translate(body.x + body.d * 12, BAR.top - 1);
+      ctx.rotate(Math.sin(t * 9) * 0.25);
+      paint(ctx, hand([[-7, -3], [7, -4], [8, 2], [-6, 3]], { seed: 191, amp: 0.4 }), { fill: "#e9f6ff", dark: "rgba(40, 90, 140, .3)", shadow: [0, 2], line: 1.8, heavy: false });
+      ctx.restore();
+    }
+    // Il fredonne : deux notes qui montent.
+    const hum = t - barman.hum;
+    if (hum < 3) for (let i = 0; i < 2; i += 1) {
+      const u = hum - i * 0.8;
+      if (u > 0 && u < 2) note(ctx, body.x + 14 + u * 10, BARMAN_Y - 70 - u * 22, 1 - u / 2, i);
+    }
+    barmanBubble(ctx, t, body.x);
+  }
+
+  // Le shaker : il saute et penche pendant qu'on le secoue, puis se pose.
+  function shaker(ctx, x, y, age) {
+    const k = Math.min(1, age / 0.6);
+    const shake = (1 - k) * Math.sin(age * 40);
+    ctx.save();
+    ctx.translate(x, y - Math.abs(shake) * 8);
+    ctx.rotate(shake * 0.5);
+    paint(ctx, hand([[-5, -14], [5, -14], [6, 10], [-6, 10]], { seed: 192, amp: 0.3, round: 2 }), { fill: "#d9e1ea", dark: "rgba(40, 50, 70, .45)", light: "rgba(255, 255, 255, .8)", shadow: [3, 0], shine: [2, 0], line: 2 });
+    paint(ctx, hand([[-4, -19], [4, -19], [5, -14], [-5, -14]], { seed: 193, amp: 0.2 }), { fill: "#ff5c8a", line: 1.8, heavy: false });
+    ctx.restore();
+  }
+
+  function barmanBubble(ctx, t, x) {
+    if (!barman.say || t > barman.sayUntil) return;
+    const age = t - barman.sayAt;
+    const y = BARMAN_Y - (BARMAN.anim.persoTop || 62) - 22 - Math.min(1, age * 6) * 4;
+    bubble(ctx, x, y, barman.say, clamp((barman.sayUntil - t) * 3, 0, 1));
+  }
+
+  // Bulle de texte claire centrée en y, la pointe vers (x, y + 15).
+  function bubble(ctx, x, y, text, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `700 12px ${Art.FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const w = ctx.measureText(text).width + 14;
+    const bx = clamp(x, w / 2 + 4, W - w / 2 - 4);
+    Art.roundRect(ctx, bx - w / 2, y - 10, w, 20, 9);
+    ctx.fillStyle = "rgba(255, 252, 246, .96)";
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "rgba(120, 60, 20, .6)";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y + 9);
+    ctx.lineTo(x, y + 15);
+    ctx.lineTo(x + 5, y + 9);
+    ctx.fillStyle = "rgba(255, 252, 246, .96)";
+    ctx.fill();
+    ctx.fillStyle = "#4a2410";
+    ctx.fillText(text, bx, y + 0.5);
+    ctx.restore();
+  }
+
+  // ---------- Ce qu'on fait avec le décor ----------
+  // Comme à Kafville : les touches de chacun partent avec ses gestes, donc un appui sur ↓ devant un objet
+  // se voit chez tout le monde sans message de plus, et les tirages viennent de qui a appuyé et d'où (les
+  // mêmes partout). ↓ ne sert à ça que sur le sable et en haut de la falaise : sur le ponton, les toits et
+  // les plateformes il fait descendre, sur un siège il fait s'asseoir, au comptoir il ouvre la carte.
+  // Le reste réagit quand on y atterrit, qu'on s'y assoit, qu'on y rebondit ou qu'on y glisse.
+  const KEY = Physics.KEY;
+  const hash = (text) => {
+    let h = 2166136261;
+    for (const char of String(text)) h = Math.imul(h ^ char.codePointAt(0), 16777619);
+    return h >>> 0;
+  };
+  const luck = (person, t, salt = 0) => Ink.seeded(hash(person.id) + Math.round(person.body.x * 10) * 31 + Math.floor(t / 20) * 977 + salt)();
+  const pick = (list, person, t, salt) => list[Math.floor(luck(person, t, salt) * list.length)];
+
+  const LINES = {
+    coco: ["lait de coco !", "slurp.", "bien fraîche, la coco", "ça vaut une pression"],
+    crab: ["clac clac !", "touche pas à mon trou", "pince !", "mais laisse-moi"],
+    transat: ["aaah, les vacances", "réveillez-moi pour l'apéro", "personne me dérange", "crème solaire ?"],
+    pedalo: ["pouet pouet", "en avant !", "cap sur le phare", "ça pédale fort"],
+    radio: ["On est en direct !", "Immigré FM, j'écoute ?", "Pas de dédicace sans bière.", "Chut, ça enregistre.", "Qui c'est ?", "Repasse après l'émission."],
+  };
+
+  // Haut de la tête (le pseudo est juste au-dessus) : les bulles et la flèche passent plus haut.
+  const headY = (person) => person.body.y - (window.WorldPersos?.height(person) || 62);
+
+  // Petites bulles posées dans le décor, une par objet (at peut être dans le futur : une réponse).
+  const talks = new Map();
+  const talk = (key, x, y, text, t, dur = 2.6) => talks.set(key, { x, y, text, at: t, dur });
+  function drawTalks(ctx, t) {
+    for (const [key, n] of talks) {
+      const age = t - n.at;
+      if (age > n.dur) talks.delete(key);
+      else if (age >= 0) bubble(ctx, n.x, n.y - Math.min(1, age * 6) * 4, n.text, clamp(Math.min(age * 6, (n.dur - age) * 3), 0, 1));
+    }
+  }
+
+  // Ce qui gicle ou s'envole : sable, étincelles, coques de coco, lait, brins de paille.
+  const bits = [];
+  const BITS = {
+    sand: { colors: ["#f3cf86", "#e2b467", "#fbe3a6"], gravity: 900, life: 0.9, size: 2.6 },
+    spark: { colors: ["#ffd23e", "#fff6a0", "#ff5c8a"], gravity: -40, life: 1, size: 5 },
+    coco: { colors: ["#7a4a26"], gravity: 1100, life: 1.1, size: 6 },
+    milk: { colors: ["#fffaf0", "#efe8da"], gravity: 900, life: 0.7, size: 2.2 },
+    spray: { colors: ["#ffffff", "#bff0ff"], gravity: 900, life: 0.5, size: 2.6 },
+    straw: { colors: ["#e8c36a", "#c99a45"], gravity: 160, life: 1.6, size: 5 },
+  };
+  function burst(kind, x, y, count, { spread = 80, up = 120 } = {}) {
+    const spec = BITS[kind];
+    for (let i = 0; i < count; i += 1) {
+      bits.push({ kind, x: x + (Math.random() - 0.5) * 8, y, vx: (Math.random() - 0.5) * spread * 2, vy: -up * (0.5 + Math.random() * 0.7), life: spec.life * (0.7 + Math.random() * 0.5), color: spec.colors[i % spec.colors.length], spin: Math.random() * TAU });
+    }
+  }
+  function drawBits(ctx, dt) {
+    for (let i = bits.length - 1; i >= 0; i -= 1) {
+      const b = bits[i];
+      const spec = BITS[b.kind];
+      b.life -= dt;
+      if (b.life <= 0) { bits.splice(i, 1); continue; }
+      b.vy += spec.gravity * dt;
+      b.vx *= Math.exp(-(b.kind === "straw" ? 2 : 0.4) * dt);
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.spin += (b.vx * dt) / 12;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, b.life * 3);
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.spin);
+      if (b.kind === "spark") sparkle(ctx, 0, 0, spec.size, b.color);
+      else if (b.kind === "straw") stroke(ctx, [[-spec.size, 0], [spec.size, 0]], { width: 2, color: b.color });
+      else {
+        ctx.beginPath();
+        if (b.kind === "coco") ctx.arc(0, 0, spec.size, 0, Math.PI);
+        else ctx.arc(0, 0, spec.size, 0, TAU);
+        ctx.closePath();
+        ctx.fillStyle = b.color;
+        ctx.fill();
+        if (b.kind === "spray" || b.kind === "milk") {
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = b.kind === "spray" ? "rgba(30, 120, 200, .6)" : "rgba(120, 90, 50, .5)";
+          ctx.stroke();
+        } else if (b.kind === "coco") {
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+          ctx.fillStyle = "#fffaf0";
+          ctx.fillRect(-spec.size + 2, 0, spec.size * 2 - 4, 1.6);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // Ce que fait ↓ là où l'on se tient (au sol, à l'arrêt), ou null.
+  function useAt(person) {
+    const b = person.body;
+    if (!b.ground || !land.surfaces.includes(b.ground) || b.sit || b.climb || b.swim || Math.abs(b.vx) > 60 || atCounter(person)) return null;
+    const nut = nuts.find((n) => n.state === "free" && n.grounded && Math.abs(n.x - b.x) < 26 && Math.abs(n.y - b.y) < 24);
+    if (nut) return { x: nut.x, use: (p, t) => crackNut(nut, p, t) };
+    if (crabState.mode === "hidden" && Math.abs(crabState.x - b.x) < 36) return { x: crabState.x, use: digCrab };
+    if (Math.abs(b.x - BUCKET.x) <= BUCKET.half) return { x: BUCKET.x, use: buildCastle };
+    if (Math.abs(b.x - DOOR.x) <= DOOR.half) return { x: DOOR.x, use: knock };
+    return null;
+  }
+
+  const seen = new WeakMap();
+  function uses(t, dt, crowd) {
+    for (const person of crowd) {
+      const b = person.body;
+      const was = seen.get(person) || { down: true, landed: b.landed, bounced: b.bounced, sit: b.sit, slide: true };
+      const down = Boolean(b.k & KEY.down);
+      const slide = Boolean(b.ground?.slide);
+      if (down && !was.down) useAt(person)?.use(person, t);
+      if (b.landed !== was.landed && b.ground) landedOn(person, b.ground, t);
+      if (b.bounced !== was.bounced && b.x > PARASOL.x1 - 8 && b.x < PARASOL.x2 + 8 && Math.abs(b.y - PARASOL.y1) < 30) parasolAt = t;
+      if (b.sit && !was.sit) satOn(person, t);
+      // Le grand toboggan : un whoosh au départ, et l'eau gicle derrière tout le long.
+      if (slide && !was.slide) sfx("whoosh", b.x, b.y);
+      if (slide && Math.random() < dt * 30) burst("spray", b.x - b.d * 10, b.y - 4, 1, { spread: 40, up: 160 });
+      seen.set(person, { down, landed: b.landed, bounced: b.bounced, sit: b.sit, slide });
+    }
+  }
+
+  function landedOn(person, ground, t) {
+    const b = person.body;
+    if (ground === SAND_COIN) {
+      coinAt = t;
+      burst("spark", COIN.x, COIN.y - COIN.ry, 6, { spread: 90, up: 60 });
+      sfx("coin", COIN.x, COIN.y);
+    } else if (ground === MIC.top) {
+      if (t - micAt < 1.5) return;
+      micAt = t;
+      talk("micro", MIC.x - 66, MIC.y - 6, "ALLÔ ?", t, 1.6);
+      sfx("bleep", MIC.x, MIC.y);
+    } else if (ROOFS.includes(ground)) {
+      roofAt = t;
+      burst("straw", b.x, b.y + 4, 5, { spread: 60, up: 40 });
+    } else if (castle.stage && land.surfaces.includes(ground) && Math.abs(b.x - CASTLE.x) < CASTLE.half) wreckCastle();
+  }
+
+  function satOn(person, t) {
+    const b = person.body;
+    if (b.ground === TRANSAT) talk("transat", b.x, headY(person) - 48, pick(LINES.transat, person, t, 8), t);
+    else if (b.ground?.move === pedaloMove) {
+      talk("pedalo", b.x, headY(person) - 48, pick(LINES.pedalo, person, t, 9), t);
+      sfx("honk", b.x, b.y);
+    }
+  }
+
+  // Le seau et la pelle : un étage de château par appui, jusqu'au drapeau keur keur. Sauter dessus le
+  // rase ; laissé seul, il s'effrite un étage à la fois au bout de 3 minutes.
+  const castle = { stage: 0, at: -99 };
+  function buildCastle(person, t) {
+    const done = castle.stage >= 4;
+    if (!done) castle.stage += 1;
+    castle.at = t;
+    burst("sand", CASTLE.x, CASTLE.y - 12, 8, { spread: 70, up: 170 });
+    // Fini : des étincelles autour du drapeau et une petite fanfare.
+    if (castle.stage === 4) burst("spark", CASTLE.x, CASTLE.y - 70, done ? 3 : 8, { spread: 80, up: 60 });
+    sfx(castle.stage === 4 && !done ? "levelup" : "thunk", CASTLE.x, CASTLE.y);
+  }
+  function wreckCastle() {
+    castle.stage = 0;
+    burst("sand", CASTLE.x, CASTLE.y - 14, 22, { spread: 150, up: 280 });
+    sfx("thunk", CASTLE.x, CASTLE.y);
+  }
+
+  const SAND = { fill: "#f3cf86", dark: "rgba(170, 110, 40, .45)", light: "rgba(255, 246, 214, .7)", shadow: [3, 2], shine: [2, 2], line: 2.2 };
+  // Une tour moulée au seau : tronc de cône, rainure du seau, trois créneaux.
+  function sandTower(g, x, base, w1, w2, h, seed) {
+    paint(g, hand([[x - w1 / 2, base], [x + w1 / 2, base], [x + w2 / 2, base - h], [x - w2 / 2, base - h]], { seed, amp: 0.4, round: 1.5 }), SAND);
+    for (const dx of [-w2 / 2 + 2.5, 0, w2 / 2 - 2.5]) {
+      paint(g, hand([[x + dx - 2.4, base - h + 1], [x + dx + 2.4, base - h + 1], [x + dx + 2.2, base - h - 4], [x + dx - 2.2, base - h - 4]], { seed: seed + 7, amp: 0.2 }), { ...SAND, shadow: [1, 1], shine: [1, 1], line: 1.8, heavy: false });
+    }
+    const y = base - h * 0.4;
+    const half = lerp(w1, w2, 0.4) / 2 - 1.5;
+    stroke(g, [[x - half, y], [x + half, y]], { width: 1.2, color: "rgba(150, 95, 35, .5)" });
+  }
+  const castleSprite = (ctx, stage) => Ink.sprite(ctx, `plage-castle-${stage}`, 76, 64, (g) => {
+    g.translate(38, 60);
+    paint(g, hand([[-32, 2], [32, 2], [24, -4], [-24, -4]], { seed: 200, amp: 0.5, round: 2 }), { ...SAND, heavy: false });
+    if (stage >= 2) {
+      paint(g, hand([[-22, -2], [22, -2], [22, -11], [-22, -11]], { seed: 201, amp: 0.3 }), SAND);
+      sandTower(g, -22, 0, 16, 12, 17, 202);
+      sandTower(g, 22, 0, 16, 12, 17, 203);
+    }
+    sandTower(g, 0, 0, 24, 18, 21, 204);
+    if (stage >= 3) sandTower(g, 0, -22, 14, 10, 12, 205);
+    // Porte, et à la fin un coquillage rose.
+    g.beginPath();
+    g.moveTo(-4, 0);
+    g.lineTo(-4, -6);
+    g.arc(0, -6, 4, Math.PI, 0);
+    g.lineTo(4, 0);
+    g.closePath();
+    g.fillStyle = "#9a6630";
+    g.fill();
+    if (stage >= 4) {
+      paint(g, hand([[-4, -15], [4, -15], [3, -10], [-3, -10]], { seed: 206, amp: 0.3, round: 2 }), { fill: "#ffb3c8", line: 1.6, heavy: false });
+    }
+  });
+  function sandCastle(ctx, t) {
+    if (castle.stage && t - castle.at > 180) {
+      castle.stage -= 1;
+      castle.at = t - 170;
+      burst("sand", CASTLE.x, CASTLE.y - 16, 6, { spread: 50, up: 60 });
+    }
+    if (!castle.stage) return;
+    const image = castleSprite(ctx, castle.stage);
+    const age = t - castle.at;
+    const pop = age < 0.35 ? 1 + 0.14 * Math.sin((age / 0.35) * Math.PI) : 1;
+    ctx.save();
+    ctx.translate(CASTLE.x, CASTLE.y + 2);
+    ctx.scale(pop * CASTLE.scale, CASTLE.scale / pop);
+    ctx.drawImage(image, -38, -60, 76, 64);
+    // Le drapeau keur keur en haut du donjon.
+    if (castle.stage >= 4) {
+      const top = -60;
+      stroke(ctx, [[0, top + 22], [0, top]], { width: 3, color: INK, inner: "#f3ead8", innerWidth: 1.2 });
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i += 1) ctx.lineTo((i / 6) * 14, top + 1 + Math.sin(i - t * 8) * 1.4 * (i / 6));
+      for (let i = 6; i >= 0; i -= 1) ctx.lineTo((i / 6) * 14, top + 9 + Math.sin(i - t * 8) * 1.4 * (i / 6));
+      ctx.closePath();
+      ctx.fillStyle = "#ff5c8a";
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // La pièce en sable : atterrir dessus la change en or un instant (teinte dorée, reflet qui passe).
+  let coinAt = -99;
+  function goldCoin(ctx, t) {
+    const age = t - coinAt;
+    if (age > 2.2) return;
+    const a = Math.min(1, age * 8) * clamp((2.2 - age) / 0.8, 0, 1);
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(COIN.x, COIN.y, COIN.rx, COIN.ry, 0, 0, TAU);
+    ctx.clip();
+    ctx.globalAlpha = a;
+    ctx.globalCompositeOperation = "color";
+    ctx.fillStyle = "#ffc21a";
+    ctx.fillRect(COIN.x - COIN.rx, COIN.y - COIN.ry, COIN.rx * 2, COIN.ry * 2);
+    ctx.globalCompositeOperation = "source-over";
+    const sweep = lerp(-COIN.rx * 1.8, COIN.rx * 1.8, clamp(age / 0.9, 0, 1));
+    ctx.fillStyle = "rgba(255, 255, 230, .6)";
+    ctx.beginPath();
+    ctx.moveTo(COIN.x + sweep - 6, COIN.y - COIN.ry);
+    ctx.lineTo(COIN.x + sweep + 8, COIN.y - COIN.ry);
+    ctx.lineTo(COIN.x + sweep - 8, COIN.y + COIN.ry);
+    ctx.lineTo(COIN.x + sweep - 22, COIN.y + COIN.ry);
+    ctx.fill();
+    ctx.restore();
+    for (let i = 0; i < 4; i += 1) {
+      const angle = t * 2 + (i * TAU) / 4;
+      sparkle(ctx, COIN.x + Math.cos(angle) * (COIN.rx + 6), COIN.y + Math.sin(angle) * (COIN.ry + 6), 5 * a, "#fff6a0");
+    }
+  }
+
+  // Le parasol : rebondir dessus fait gondoler la toile. On redessine ce bout de l'illustration, jamais
+  // plus petit, pour que l'original reste caché dessous (coordonnées de l'image, ax : axe du mât).
+  const CANOPY = { x: 463, y: 458, w: 177, h: 72, ax: 551 };
+  let parasolAt = -99;
+  function parasolPop(ctx, t) {
+    const age = t - parasolAt;
+    const { decor } = art();
+    if (age > 1 || !decor) return;
+    const s = Math.sin(age * 22) * Math.exp(-age * 5);
+    const k = decor.width / 1672;
+    ctx.save();
+    ctx.translate(P(CANOPY.ax), P(CANOPY.y + CANOPY.h));
+    ctx.scale(1 + Math.max(0, s) * 0.12, 1 + Math.max(0, -s) * 0.14);
+    ctx.drawImage(decor, CANOPY.x * k, CANOPY.y * k, CANOPY.w * k, CANOPY.h * k, P(CANOPY.x - CANOPY.ax), -P(CANOPY.h), P(CANOPY.w), P(CANOPY.h));
+    ctx.restore();
+  }
+
+  // Une noix de coco tombée : ↓ à côté, on l'ouvre et on la boit.
+  function crackNut(nut, person, t) {
+    Object.assign(nut, { state: "gone", since: t });
+    burst("coco", nut.x, nut.y, 2, { spread: 60, up: 220 });
+    burst("milk", nut.x, nut.y - 4, 8, { spread: 50, up: 180 });
+    talk("coco", person.body.x, headY(person) - 48, pick(LINES.coco, person, t, 3), t);
+    sfx("slurp", nut.x, nut.y);
+  }
+
+  // Le crabe enterré : ↓ à côté, il jaillit du sable et saute par-dessus celui qui l'a dérangé.
+  function digCrab(person, t) {
+    const c = crabState;
+    const side = Math.sign(c.x - person.body.x) || 1;
+    c.leap = { at: t, from: c.x, to: clamp(person.body.x - side * 70, CRAB_MIN, CRAB_MAX) };
+    c.mode = "walk";
+    c.target = c.leap.to;
+    burst("sand", c.x, gy(c.x) - 2, 10, { spread: 90, up: 200 });
+    talk("crabe", c.leap.to, gy(c.leap.to) - 40, pick(LINES.crab, person, t, 4), t + 0.5, 1.8);
+    sfx("pop", c.x, gy(c.x));
+  }
+
+  // La fenêtre du Micro-Phare : ↓ devant, on toque ; l'animateur passe la tête, casque sur les
+  // oreilles, et répond.
+  let knockAt = -99;
+  function knock(person, t) {
+    if (t - knockAt < 3.6) return;
+    knockAt = t;
+    talk("phare", P(1552), P(330), pick(LINES.radio, person, t, 7), t + 0.7, 2.6);
+    sfx("thunk", P(1552), P(474));
+  }
+  function lighthouseWindow(ctx, t) {
+    const age = t - knockAt;
+    if (age > 3.6) return;
+    const up = smooth(0.35, 0.75, age) * (1 - smooth(3, 3.5, age));
+    const [x, y, w, h] = DOOR.win;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + w / 2);
+    ctx.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = `rgba(255, 236, 160, ${0.5 * (1 - smooth(0, 0.4, age) * 0.4)})`;
+    ctx.fillRect(x, y, w, h);
+    // Tête et casque, qui montent du bas de la fenêtre.
+    const hx = x + w / 2;
+    const hy = y + h + 6 - up * 20;
+    ctx.fillStyle = "#3a2448";
+    ctx.beginPath();
+    ctx.ellipse(hx, hy + 14, 13, 8, 0, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(hx, hy, 8, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(hx, hy, 10, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = "#ff5c8a";
+    ctx.stroke();
+    ctx.fillStyle = "#ff5c8a";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(hx + side * 9, hy + 1, 2.6, 4, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#fff6e0";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(hx + side * 3, hy - 1, 1.5, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+    // Le croisillon de la fenêtre repasse devant.
+    stroke(ctx, [[x + w / 2, y + 1], [x + w / 2, y + h]], { width: 2.4, color: "#5a3a1a" });
+    stroke(ctx, [[x + 1, y + h * 0.55], [x + w - 1, y + h * 0.55]], { width: 2.4, color: "#5a3a1a" });
+  }
+
+  // La petite flèche ↓ au-dessus de ma tête, devant ce qui s'utilise (comme à Kafville), et sur un siège
+  // où l'on peut s'asseoir (au comptoir, le bouton KafBar suffit).
+  function useHint(ctx, t, crowd) {
+    const me = crowd.find((p) => p.isMe);
+    if (!me) return;
+    const b = me.body;
+    const spot = useAt(me);
+    const seat = b.ground?.seat && !b.sit && !atCounter(me) && Math.abs(b.vx) < 60;
+    if (!spot && !seat) return;
+    const x = spot ? spot.x : b.x;
+    const y = headY(me) - 34 + Math.sin(t * 6) * 4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, TAU);
+    ctx.fillStyle = "rgba(255, 211, 46, .95)";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#1a1030";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y - 6);
+    ctx.lineTo(x, y + 5);
+    ctx.moveTo(x - 5, y);
+    ctx.lineTo(x, y + 6);
+    ctx.lineTo(x + 5, y);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Tremplin au bout du ponton : plie et vibre quand on rebondit dessus.
   function springboard(ctx, t, crowd) {
     const { x1, x2, y1: y } = SPRING;
@@ -716,7 +1319,7 @@
     ctx.strokeStyle = "rgba(255, 255, 255, .8)";
     ctx.lineWidth = 2.2;
     for (let i = 0; i < 10; i += 1) {
-      const s = (t * 230 + (i * total) / 10 + (i % 3) * 9) % total;
+      const s = (t * CHUTE_SPEED + (i * total) / 10 + (i % 3) * 9) % total;
       const [x1, y1] = chutePoint(s);
       const [x2, y2] = chutePoint(Math.min(total, s + 11));
       if (y2 > SEA_Y) continue;
@@ -766,8 +1369,9 @@
     ctx.stroke();
   }
 
-  // Le pédalo Keur Keur : coque rose et siège. Roue à aubes qui tourne quand on y est assis.
-  function pedalo(ctx, t, crowd) {
+  // Le pédalo Keur Keur : coque rose et siège. Assis dedans, on pédale : la roue à aubes s'emballe, fait
+  // gicler l'eau et laisse des ronds derrière, et le pédalo part en balade (voir pedaloMove).
+  function pedalo(ctx, t, dt, crowd) {
     const [dx, dy] = pedaloMove(t);
     const image = Ink.sprite(ctx, "plage-pedalo-2", 122, 72, (g) => {
       g.translate(72, 42);
@@ -786,8 +1390,22 @@
     const x = PEDALO.x + dx;
     const y = PEDALO.y + dy;
     const seated = crowd.some((p) => p.body.sit && p.body.ground && p.body.ground.move === pedaloMove);
+    ride.power += ((seated ? 1 : 0) - ride.power) * Math.min(1, dt * 0.9);
+    ride.spin += dt * (0.8 + 6 * ride.power);
+    if (ride.power > 0.05) {
+      for (let i = 0; i < 3; i += 1) {
+        const u = (t * 0.8 + i / 3) % 1;
+        const rx = x - 70 - u * 26;
+        ctx.beginPath();
+        ctx.ellipse(rx, Props.surface(SEA, rx, t, 2.2) + 1, 8 + u * 14, 2.2, 0, 0, TAU);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.7 * (1 - u) * ride.power})`;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+      if (Math.random() < dt * 14 * ride.power) burst("spray", x - 66, y + 2, 1, { spread: 50, up: 180 });
+    }
     // Roue à aubes à l'arrière.
-    const spin = t * (seated ? 6 : 0.8);
+    const spin = ride.spin;
     ctx.save();
     ctx.translate(x - 66, y + 10);
     for (let i = 0; i < 6; i += 1) {
@@ -1130,9 +1748,23 @@
 
   // ---------- Le Micro-Phare ----------
 
-  // Ondes radio et notes qui sortent du micro, lumière rouge de l'antenne.
+  // Ondes radio et notes qui sortent du micro, lumière rouge de l'antenne. Atterrir sur le micro fait
+  // un larsen : de grands cercles dorés et roses partent tout autour (voir landedOn).
+  let micAt = -99;
   function micro(ctx, t) {
     const { x, y } = MIC;
+    const boom = t - micAt;
+    if (boom < 1.4) {
+      for (let i = 0; i < 3; i += 1) {
+        const p = boom / 1.4 - i * 0.15;
+        if (p <= 0 || p >= 1) continue;
+        ctx.beginPath();
+        ctx.arc(x, y, 30 + p * 220, 0, TAU);
+        ctx.strokeStyle = i % 2 ? `rgba(255, 92, 138, ${0.7 * (1 - p)})` : `rgba(255, 210, 62, ${0.8 * (1 - p)})`;
+        ctx.lineWidth = 4 * (1 - p) + 1;
+        ctx.stroke();
+      }
+    }
     for (let i = 0; i < 3; i += 1) {
       const p = (t * 0.4 + i / 3) % 1;
       ctx.beginPath();
@@ -1258,6 +1890,10 @@
       ctx.fillStyle = `rgba(220, 245, 255, ${Math.min(1, s.life * 2)})`;
       ctx.fill();
     }
+    // Ce qu'on fait avec le décor : sable, coco, étincelles, puis les bulles et la flèche ↓.
+    drawBits(ctx, dt);
+    drawTalks(ctx, t);
+    useHint(ctx, t, crowd);
   }
 
   Maps.define({
@@ -1268,6 +1904,7 @@
     surfaces,
     climbs,
     waters: [SEA],
+    bar: BAR,
     // Le micro du phare émet Immigré FM : fort sur toute la falaise (dès le belvédère), à fond contre
     // le micro, faible le long du toboggan.
     radios: [{ x: MIC.x, y: MIC.top.y1, y2: GALLERY.y1, full: 40, peak: 230, range: 520, zone: { x1: LANDING.x1 - 12, x2: 1300, y1: 60, y2: LANDING.y1 + 14, level: 0.9 } }],

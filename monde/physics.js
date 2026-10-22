@@ -5,7 +5,8 @@
 
    Une carte décrit :
    - surfaces : segments où l'on marche (solid = sol qu'on ne traverse pas ; sinon plateforme
-     qu'on traverse par en dessous). Options : bounce (rebond, vitesse en px/s), slide (toboggan),
+     qu'on traverse par en dessous). Options : bounce (rebond, vitesse en px/s), slide (toboggan ;
+     slideSpeed, en px/s le long de la pente, pour un toboggan plus lent que d'habitude),
      seat (on peut s'y asseoir avec ↓), move(t) → [dx, dy] (plateforme mobile, horloge commune),
      stairs (volée d'escalier : on la suit jusqu'au bout, à vitesse de marche le long des marches,
      sans en tomber ni la traverser avec ↓ ; au palier où deux volées se rejoignent, faire demi-tour
@@ -261,8 +262,14 @@
     body.sliding = Boolean(slide);
     if (slide) {
       // On part tout seul dans le sens de la pente.
-      const slope = Math.sign(body.ground.y2 - body.ground.y1) || Math.sign(slide);
-      body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
+      const { x1, x2, y1, y2, slideSpeed } = body.ground;
+      const slope = Math.sign(y2 - y1) || Math.sign(slide);
+      if (slideSpeed) {
+        // Toboggan lent : vitesse plafonnée le long de la pente (plus la pente est raide, moins on
+        // avance en largeur), et départ plus doux.
+        const max = slideSpeed / Math.hypot(1, (y2 - y1) / Math.max(1, x2 - x1));
+        body.vx = Math.max(-max, Math.min(max, body.vx + slope * SLIDE_ACCEL * 0.35 * dt));
+      } else body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
     } else {
       const target = dir * WALK * (body.ground?.stairs ? pace(body.ground) : 1);
       const accel = body.ground ? ACCEL : AIR_ACCEL;
