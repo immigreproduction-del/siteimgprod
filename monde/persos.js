@@ -561,7 +561,7 @@
       tube(ctx, arms[1], 3.4, limb, true);
       const hand = arms[1][arms[1].length - 1];
       if (s.drink) cup(ctx, s, hand[0] + 0.6, hand[1] + 1.4, -s.sip * 0.9 - rot);
-      if (flips(s)) finger(ctx, s, hand[0], hand[1], "#ffffff", 1.1); else glove(ctx, hand[0], hand[1], "#ffffff");
+      if (flips(s)) finger(ctx, s, hand[0], hand[1], "#ffffff", 1.5); else glove(ctx, hand[0], hand[1], "#ffffff");
       ctx.restore();
       ctx.restore();
     },
@@ -646,7 +646,7 @@
       const hand = toward(12.5, -23, arms[1], 6.5);
       if (s.drink) cup(ctx, s, hand[0] + 0.6, hand[1] + 1, -s.sip * 0.9 - tilt - spin);
       tube(ctx, [[12.5, -23], hand], 5.5, pale);
-      if (flips(s)) finger(ctx, s, hand[0], hand[1] - 1, pale, 1.15);
+      if (flips(s)) finger(ctx, s, hand[0], hand[1] - 1, pale, 1.6);
       ctx.restore();
     },
   };
@@ -789,7 +789,7 @@
       const na = chain(1.8, -13.5, A[1].a, 5.6, A[1].a + A[1].e, 5.2);
       tube(ctx, na, 3.8, col);
       if (s.drink) cup(ctx, s, na[2][0] + 0.6, na[2][1] + 1.2, -s.sip * 0.9 - lean);
-      if (flips(s)) finger(ctx, s, na[2][0], na[2][1], light, 1); else ball(ctx, light, na[2][0], na[2][1], 2.2, 2);
+      if (flips(s)) finger(ctx, s, na[2][0], na[2][1], light, 1.4); else ball(ctx, light, na[2][0], na[2][1], 2.2, 2);
       ctx.restore();
       ctx.restore();
     },
@@ -892,7 +892,7 @@
           ctx.restore();
         }
         tube(ctx, [[17, -9], e], 4.6, col);
-        if (flips(s)) finger(ctx, s, e[0], e[1] - 1, col, 1.15);
+        if (flips(s)) finger(ctx, s, e[0], e[1] - 1, col, 1.6);
       }
       ctx.restore();
       if (g.splash > 0) for (let k = 0; k < 5; k++) {
@@ -1085,7 +1085,7 @@
       tube(ctx, near, 2.6, metal);
       ball(ctx, metal, near[1][0], near[1][1], 1.4, 1.4, 0, 0.7);
       if (s.drink) cup(ctx, s, near[2][0] + 0.4, near[2][1] + 2.4, -s.sip * 0.9 - lean);
-      if (flips(s)) finger(ctx, s, near[2][0], near[2][1], metal, 1.05); else claw(ctx, ...near[2], A[1].a + A[1].e);
+      if (flips(s)) finger(ctx, s, near[2][0], near[2][1], metal, 1.45); else claw(ctx, ...near[2], A[1].a + A[1].e);
       ctx.restore();
     },
   };
@@ -1226,7 +1226,7 @@
       raised(shoulderN, mix(1.45 + s.sip * 0.4, 2.6, s.cheer), fur, white);
     } else if (paws) {
       const e = raised(shoulderN, paws[1], fur, white);
-      if (flips(s)) finger(ctx, s, e[0], e[1], white, 1);
+      if (flips(s)) finger(ctx, s, e[0], e[1], white, 1.4);
     }
     ctx.restore();
   }

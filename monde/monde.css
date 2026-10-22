@@ -110,9 +110,9 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-side { position: relative; display: flex; flex: none; align-items: center; gap: 4px; height: 48px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .88); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .monde-side > button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 999px; transition: background .12s, border-color .12s, transform .12s; }
 .monde-side > button:active { transform: scale(.94); }
-.monde-dance { padding: 0 14px 0 8px; border: 1px solid rgba(141, 92, 255, .55); background: linear-gradient(180deg, rgba(141, 92, 255, .4), rgba(141, 92, 255, .18)); color: #f1e9ff; font-size: 13px; font-weight: 800; }
+.monde-dance { width: 38px; padding: 0; border: 1px solid rgba(141, 92, 255, .55); background: linear-gradient(180deg, rgba(141, 92, 255, .4), rgba(141, 92, 255, .18)); color: #f1e9ff; font-size: 13px; font-weight: 800; }
 .monde-dance:hover { background: linear-gradient(180deg, rgba(141, 92, 255, .55), rgba(141, 92, 255, .25)); }
-.monde-dance canvas { width: 24px; height: 24px; }
+.monde-dance canvas { width: 26px; height: 26px; }
 .monde-quick { width: 38px; padding: 0; border: 1px solid transparent; background: var(--surface-3); }
 .monde-quick:hover, .monde-quick[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: rgba(255, 210, 62, .14); }
 .monde-quick canvas { width: 26px; height: 26px; }
@@ -123,8 +123,11 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-emotes button:hover { border-color: var(--line-strong); background: var(--surface-3); transform: translateY(-1px); }
 .monde-emotes button:active { transform: scale(.92); }
 .monde-emotes canvas { width: 30px; height: 30px; }
-.monde-emotes-title { grid-column: 1 / -1; padding: 6px 2px 0; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
-.monde-emotes .monde-geste { font-size: 22px; line-height: 1; }
+.monde-gestes-open { font-size: 20px; line-height: 1; }
+.monde-gestes { grid-template-columns: repeat(5, 58px); }
+.monde-gestes button { width: 58px; height: 58px; align-content: center; gap: 3px; }
+.monde-gestes span { font-size: 24px; line-height: 1; }
+.monde-gestes small { color: var(--muted); font-size: 10px; font-weight: 800; }
 
 /* La soundboard : les sons, puis les pastilles qui se rechargent (le titre « Sons » est caché). */
 .monde-board { display: flex; align-items: center; gap: 8px; padding-left: 6px; border-left: 1px solid var(--line); }
@@ -278,9 +281,6 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-line-icon { flex: none; font-style: normal; }
 .monde-line[data-tone="join"]::before, .monde-line[data-tone="leave"]::before { flex: none; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); content: ""; }
 .monde-line[data-tone="leave"]::before { background: #6c6182; box-shadow: none; }
-.monde-line[data-tone="drink"] { color: #bdeeff; }
-.monde-line[data-tone="level"] { color: #ffe9a3; font-style: normal; font-weight: 700; }
-.monde-line[data-tone="level"] .monde-line-icon { color: var(--gold); text-shadow: 0 0 8px rgba(255, 210, 62, .8); }
 
 /* ---------- Écran géant de la Kafboîte : sous la toile, visible par le trou laissé dans le mur ---------- */
 .monde-stage.has-screen canvas#mondeCanvas { background: transparent; }
@@ -351,8 +351,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-chat input { padding-left: 12px; }
   .monde-bottom { gap: 8px; }
   .monde-side { height: 46px; padding: 3px; }
-  .monde-dance { width: 38px; padding: 0; }
-  .monde-dance span, .monde-side-title { display: none; }
+  .monde-side-title { display: none; }
   .monde-board { padding-left: 4px; }
   .monde-pad { min-width: 44px; padding: 0 8px; }
 

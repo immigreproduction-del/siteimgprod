@@ -7,13 +7,14 @@
   "use strict";
 
   const TAU = Math.PI * 2;
-  // id : la pose (persos.js, art.js) ; sound : le bruitage ; ms : sa durée ; to : la ligne du tchat quand il est adressé.
+  // id : la pose (persos.js, art.js) ; tag : le nom court du menu ; sound : le bruitage ; ms : sa durée ;
+  // to : la ligne du tchat quand il est adressé.
   const LIST = [
-    { id: "wave", label: "Coucou", short: "👋", sound: "hey", ms: 1800, to: "fait coucou à" },
-    { id: "finger", label: "Doigt d'honneur", short: "🖕", sound: "bleep", ms: 2400, to: "fait un doigt d'honneur à" },
-    { id: "kiss", label: "Bisou", short: "😘", sound: "mwah", ms: 1900, to: "fait un bisou à" },
-    { id: "clap", label: "Bravo", short: "👏", sound: "clap", ms: 1700, to: "applaudit" },
-    { id: "fart", label: "Prout", short: "💨", sound: "prout", ms: 2300, to: "pète au nez de" },
+    { id: "wave", label: "Coucou", tag: "Coucou", short: "👋", sound: "hey", ms: 1800, to: "fait coucou à" },
+    { id: "finger", label: "Doigt d'honneur", tag: "Doigt", short: "🖕", sound: "bleep", ms: 2400, to: "fait un doigt d'honneur à" },
+    { id: "kiss", label: "Bisou", tag: "Bisou", short: "😘", sound: "mwah", ms: 1900, to: "fait un bisou à" },
+    { id: "clap", label: "Bravo", tag: "Bravo", short: "👏", sound: "clap", ms: 2000, to: "applaudit" },
+    { id: "fart", label: "Prout", tag: "Prout", short: "💨", sound: "prout", ms: 2300, to: "pète au nez de" },
   ];
   const easeOutBack = (u) => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -35,8 +36,8 @@
     ctx.restore();
   }
 
-  // Ce qui accompagne le geste, au-dessus du décor : la bulle « Hey ! », les cœurs du bisou (vers
-  // celui à qui il est adressé), les mains qui applaudissent, le nuage du prout.
+  // Ce qui accompagne le geste, au-dessus du décor : le grand doigt d'honneur, la bulle « Hey ! », les
+  // cœurs du bisou (vers celui à qui il est adressé), les mains qui applaudissent, le nuage du prout.
   // top : le haut de la tête ; to : { x, top } de celui à qui c'est adressé.
   function fx(ctx, person, x, y, top, now, to) {
     const id = active(person, now);
@@ -47,7 +48,16 @@
     const fade = clamp((1 - life) / 0.25, 0, 1);
     ctx.save();
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    if (id === "wave") {
+    if (id === "finger") {
+      // Un grand doigt qui surgit à côté de la tête et tremble de rage (celui de la main est petit de loin).
+      const pop = easeOutBack(clamp(age / 0.25, 0, 1));
+      const color = Art.COLORS[person.look?.c]?.body || Art.COLORS[0].body;
+      ctx.globalAlpha = fade;
+      ctx.translate(x + face * 36 + Math.sin(age * 40) * 0.8, top + 22);
+      ctx.rotate(0.18 * face);
+      ctx.scale(pop, pop);
+      hand(ctx, 0, 0, Math.PI, color, 2.6);
+    } else if (id === "wave") {
       const pop = easeOutBack(clamp(age / 0.3, 0, 1));
       // À côté de la tête, sous le pseudo.
       ctx.translate(x + face * 38, top + 12 - age * 5); ctx.rotate(-0.12 * face); ctx.scale(pop, pop);

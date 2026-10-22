@@ -12,12 +12,16 @@ export const DAILY_UNITS = 240;    // au plus 2 h d'activité comptées par jour
 export const DRINK_SECONDS = 240;  // un verre reste en main 4 minutes
 const ROUND_SECONDS = 60;          // une tournée se donne tout de suite, dans le lieu où on l'a payée
 
+// bar : le comptoir qui le sert (map.bar.menu côté monde) ; sans bar, c'est le KafBar.
 export const DRINKS = Object.freeze([
   { id: "pression", name: "Pression Immigré", detail: "La blonde de la maison, bien fraîche.", cost: 10 },
   { id: "brune", name: "Brune du Château", detail: "Brassée dans la cave. Ronde, caramel.", cost: 12 },
   { id: "neon", name: "Cocktail Néon", detail: "Rose, pétillant, avec sa petite ombrelle.", cost: 15 },
   { id: "diabolo", name: "Diabolo menthe", detail: "Sans alcool, toujours stylé.", cost: 5 },
   { id: "tournee", name: "Tournée générale", detail: "Une pression pour toute la salle.", cost: 60, round: true },
+  // Le Kafkafé : la cafetière de la Kafkuisine, dans l'Appartakaf.
+  { id: "cafe", name: "Kafé serré", detail: "Une tasse fumante, de quoi tenir toute la nuit.", cost: 5, bar: "kafkafe" },
+  { id: "soupe", name: "Soupe maison", detail: "Un bol bien chaud, tout droit de la soupière.", cost: 8, bar: "kafkafe" },
 ]);
 
 // La cabine du DJ de la Kafboîte : un effet payé une fois, pour toute la salle.

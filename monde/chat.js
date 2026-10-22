@@ -103,7 +103,7 @@
       render();
     },
     say(line, { color = "", mine = false } = {}) { add({ kind: "say", ...line, color, mine }); },
-    // parts : textes et pseudos ({ id, name, color }) ; tone : join, leave, drink, level, info.
+    // parts : textes et pseudos ({ id, name, color }) ; tone : join, leave, info.
     system(parts, { icon = "", tone = "info" } = {}) { add({ kind: "system", parts, icon, tone }); },
     mute(muted) { state.muted = muted; render(); },
     // Toujours ouvert (téléphone) ou en tiroir (ordi).

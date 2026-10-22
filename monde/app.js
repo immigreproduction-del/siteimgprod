@@ -28,9 +28,11 @@
   const HEAR = 760;                 // au-delà, on n'entend plus les autres
   const SERVE_MS = 1800;            // le verre commandé : rempli, glissé sur le comptoir, attrapé
   const CLINK_MS = 1000;
+  const ARRIVE_MS = 2500;           // en arrivant sur une carte, le noir attend l'accueil du lieu au plus ce temps-là
   const FX_SECONDS = { confettis: 10, fumee: 20, laser: 15 };   // effets de la cabine du DJ (comme sur le site)
   const TCHIN_REACH = 150;          // pour trinquer, assez près (le serveur tolère un peu plus)
-  const DRINK_NAMES = { pression: "une Pression Immigré", brune: "une Brune du Château", neon: "un Cocktail Néon", diabolo: "un Diabolo menthe" };
+  const GESTURE_REACH = 280;        // un geste s'adresse tout seul au joueur le plus proche, jusqu'à cette distance
+  const GESTURE_LIMIT = { max: 4, window: 20_000 };   // pas de flood : 4 gestes par 20 s (le serveur vérifie aussi)
   // Smileys tapés dans le tchat : le visage suit (dans cet ordre, « >:( » avant « :( »).
   const TYPED_EMOTES = [
     [/(^|\s)(>:-?\(|grr+)(?=\s|[!.?]|$)/i, 6],
@@ -212,6 +214,10 @@
   // ---------- Réseau ----------
 
   function connect(mapId, spawn) {
+    // Le lieu d'arrivée a pu être ouvert pendant le fondu (leave) : on reprend sa connexion.
+    let next = world.next;
+    world.next = null;
+    if (next && next.mapId !== mapId) { next.connection.close(); next = null; }
     world.connection?.close();
     world.people.clear();
     world.mapId = mapId;
@@ -229,12 +235,14 @@
     });
     const start = arrival(world.map, spawn || world.map.spawn);
     const before = world.me;
-    world.me = character({ id: "me", name: "", look: world.look, xp: before?.xp }, { x: start.x, y: start.y, d: start.d || 1 });
+    world.me = character({ id: "me", name: before?.name, avatar: before?.avatar, look: world.look, xp: before?.xp }, { x: start.x, y: start.y, d: start.d || 1 });
     world.me.isMe = true;
     // Mon verre payé me suit d'un lieu à l'autre (le serveur le confirme avec le reçu, à l'arrivée).
     if (holding(before) && world.receipt?.until > Date.now()) world.me.drink = { ...before.drink, serve: 0, ready: 0 };
     world.fade = 0;
     world.leaving = null;
+    // La carte reste dans le noir jusqu'à l'accueil du lieu, pour arriver avec les joueurs déjà là.
+    world.arriving = performance.now();
     setStatus("connecting");
     $("#mondeMapName").textContent = world.map.name;
     document.title = `${world.map.name} — Monde`;
@@ -243,17 +251,31 @@
     if (world.map.screen) window.WorldScreen?.enter({ stage: $("#mondeStage"), canvas, rect: world.map.screen, clock });
     else window.WorldScreen?.leave();
 
-    const connection = window.ImmigreOnline.open(`/world/${mapId}`, {
+    next = next || open(mapId);
+    world.connection = next.connection;
+    if (next.status) {
+      world.online = next.status[0] === "online";
+      setStatus(...next.status);
+    }
+    for (const message of next.messages.splice(0)) receive(message);
+  }
+
+  // Connexion à un lieu. Ouverte d'avance (pendant le fondu du départ), elle garde son état et ses
+  // messages (l'accueil, les joueurs déjà là) jusqu'à ce que connect() la reprenne.
+  function open(mapId) {
+    const next = { mapId, messages: [], status: null };
+    const live = () => world.connection === next.connection;
+    next.connection = window.ImmigreOnline.open(`/world/${mapId}`, {
       query: `tab=${TAB}`,
       onStatus: (status, detail) => {
-        if (world.connection !== connection) return;
+        if (!live()) { next.status = [status, detail]; return; }
         world.online = status === "online";
         setStatus(status, detail);
       },
-      onRefused: (message) => { if (world.connection === connection) setStatus("off", message.message); },
-      onMessage: (message) => { if (world.connection === connection) receive(message); },
+      onRefused: (message) => { if (live()) setStatus("off", message.message); },
+      onMessage: (message) => { if (live()) receive(message); else next.messages.push(message); },
     });
-    world.connection = connection;
+    return next;
   }
 
   function send(message) { return world.connection?.send(message) || false; }
@@ -263,6 +285,7 @@
     switch (message.t) {
       case "welcome": {
         const me = world.me;
+        world.arriving = 0;
         Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, xp: Math.max(message.me.xp || 0, Hud.state.ready ? Hud.state.xp : 0) });
         world.admin = Boolean(message.admin);
         if (Number.isFinite(message.now)) world.clockOffset = message.now - Date.now();
@@ -345,15 +368,13 @@
         // Tout juste commandé au comptoir d'ici : le barman le sert. Sinon, il arrive dans la main.
         const served = message.fresh && bar && person.body.x >= bar.x1 - 40;
         person.drink = drinkFrom(message, served ? now : 0);
-        // Un verre offert : celui qui l'a payé n'a plus à le garder, et tout le lieu le voit.
+        // Un verre offert : celui qui l'a payé n'a plus à le garder, et tout le lieu le voit (pas le
+        // tchat : les verres et les effets du bar n'y sont plus écrits, c'était envahissant).
         const giver = message.from ? world.people.get(message.from) : null;
         if (message.from === world.me.id) world.gifts.delete(person.id);
         if (giver) {
-          Chat.system([who(giver), ` offre ${DRINK_NAMES[message.i] || "un verre"} à `, who(person), "."], { icon: "🎁", tone: "drink" });
           world.clinks.push({ x: person.body.x, y: person.body.y - 70, at: now + (served ? SERVE_MS : 0), text: "Cadeau !" });
           if (!served) Sound?.play("clink", { x: person.body.x, vol: person.isMe || giver.isMe ? 1 : hearing(person) });
-        } else if (message.fresh) {
-          Chat.system([who(person), ` prend ${DRINK_NAMES[message.i] || "un verre"}.`], { icon: "🍺", tone: "drink" });
         }
         if (served) Sound?.play("pour", { x: bar.tap, vol: person.isMe || giver?.isMe ? 1 : hearing(person) });
         break;
@@ -369,9 +390,6 @@
         const seconds = FX_SECONDS[message.fx];
         if (!seconds) return;
         world.fx.push({ fx: message.fx, at: now, until: now + (seconds + 2) * 1000, seconds, seed: message.seed | 0 });
-        const person = world.people.get(message.id);
-        const name = (Hud.state.effects || []).find((effect) => effect.id === message.fx)?.name || "un effet";
-        if (person) Chat.system([who(person), ` lance : ${name} !`], { icon: "✨", tone: "drink" });
         Sound?.play("jackpot");
         break;
       }
@@ -388,7 +406,6 @@
           if (person) person.drink = drinkFrom(message);
         }
         const host = world.people.get(message.id);
-        Chat.system([host ? who(host) : message.name, " offre une tournée générale !"], { icon: "🍻", tone: "drink" });
         Sound?.play("jackpot", { x: host?.body.x, vol: host ? Math.max(0.4, hearing(host)) : 0.6 });
         if (host) world.clinks.push({ x: host.body.x, y: host.body.y - 70, at: now, text: "Tournée !" });
         break;
@@ -403,7 +420,6 @@
         const y = Math.min(a.body.y, b ? b.body.y : a.body.y) - 46;
         world.clinks.push({ x, y, at: now + 180, text: b ? "Tchin !" : "Santé !" });
         setTimeout(() => Sound?.play("clink", { x, vol: a.isMe || b?.isMe ? 1 : hearing(a) }), 180);
-        if (b) Chat.system([who(a), " et ", who(b), " trinquent."], { icon: "🍻", tone: "drink" });
         break;
       }
       case "m": {
@@ -570,8 +586,8 @@
 
   function openBar() {
     if (atDj(world.me) && !atBar(world.me)) return Bar.toggle({ counter: "dj" });
-    if (!atBar(world.me)) return flash("Approche-toi du comptoir du KafBar.");
-    Bar.toggle();
+    if (!atBar(world.me)) return flash(world.map?.bar ? `Approche-toi du comptoir du ${Bar.counter(world.map.bar.menu).title}.` : "Il n'y a pas de comptoir ici.");
+    Bar.toggle({ menu: world.map.bar.menu });
   }
 
   function tchin(partner = world.partner) {
@@ -595,13 +611,14 @@
     button.hidden = !action;
     if (!action) return;
     button.dataset.action = action;
-    $("#mondeActionLabel").textContent = action === "bar" ? "KafBar" : action === "dj" ? "Cabine du DJ" : `Trinquer avec ${partner.name}`;
+    const place = Bar.counter(world.map.bar?.menu);
+    $("#mondeActionLabel").textContent = action === "bar" ? place.title : action === "dj" ? "Cabine du DJ" : `Trinquer avec ${partner.name}`;
     $("#mondeActionKey").textContent = action === "tchin" ? "T" : "↓";
     const icon = $("#mondeActionIcon").getContext("2d");
     icon.setTransform(1, 0, 0, 1, 0, 0);
     icon.clearRect(0, 0, 48, 48);
     icon.setTransform(1.9, 0, 0, 1.9, 0, 0);
-    if (action === "bar") Art.drawDrink(icon, "pression", 12.6, 21.5, 1, 0, 1);
+    if (action === "bar") Art.drawDrink(icon, place.icon, 12.6, 21.5, 1, 0, 1);
     else if (action === "dj") drawVinyl(icon);
     else {
       Art.drawDrink(icon, world.me.drink.i, 8, 21.5, 0.8, 0.25, -1);
@@ -796,7 +813,7 @@
       if (person.sound && now > person.sound.until) person.sound = null;
       if (person.bubbles.length) person.bubbles = person.bubbles.filter((bubble) => bubble.until > now);
     }
-    const loading = world.map.art && !world.map.artLoaded;
+    const loading = (world.map.art && !world.map.artLoaded) || (world.arriving && now - world.arriving < ARRIVE_MS);
     world.fade = world.leaving ? Math.max(0, world.fade - dt * 3.2) : loading ? 0 : Math.min(1, world.fade + dt * 2.6);
     ears();
   }
@@ -923,11 +940,21 @@
     if (world.leaving || !(world.keys & KEY.down) || body.climb) return;
     const exit = (world.map.exits || []).find((item) => item.door && Maps[item.to] && atDoor(body, item.door));
     if (!exit) return;
-    savePlace(now, true);
-    world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
+    leave(exit, now);
     body.vx = 0;
     body.vy = 0;
+  }
+
+  // Départ vers un autre lieu : on s'y connecte et on charge son illustration pendant le fondu,
+  // pour arriver sur une carte prête, avec les joueurs déjà là.
+  function leave(exit, now) {
+    savePlace(now, true);
+    world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
     Sound?.play("whoosh");
+    Maps.loadArt(Maps[exit.to]);
+    if (world.next?.mapId === exit.to) return;
+    world.next?.connection.close();
+    world.next = open(exit.to);
   }
 
   // Comptoir du KafBar ou cabine du DJ : ↓ devant ouvre la carte, comme on entre par une porte.
@@ -954,12 +981,7 @@
         : exit.side === "bottom" ? inRange && body.y >= exit.y
         : exit.side === "top" ? inRange && body.y <= exit.y
         : false;
-      if (atEdge && Maps[exit.to]) {
-        savePlace(now, true);
-        world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
-        Sound?.play("whoosh");
-        return;
-      }
+      if (atEdge && Maps[exit.to]) return leave(exit, now);
     }
   }
 
@@ -1173,6 +1195,8 @@
   // ---------- Interface ----------
 
   function setStatus(status, detail = "") {
+    // Pas de lieu (hors ligne, refusé) : inutile d'attendre son accueil dans le noir.
+    if (status === "off") world.arriving = 0;
     const badge = $("#mondeStatus");
     badge.dataset.status = status;
     badge.textContent = { connecting: "Connexion…", retry: "Reconnexion…", online: "", off: detail || "Déconnecté", paused: "En pause" }[status] ?? "";
@@ -1218,14 +1242,30 @@
     Sound?.play("pop", { x: me.body.x });
     send({ t: "emo", e: index });
   }
-  // Geste (coucou, doigt, bisou, bravo, prout), adressé à quelqu'un si on l'a choisi sur sa fiche :
-  // on se tourne vers lui, et la ligne s'écrit dans le tchat.
+  // Le joueur le plus proche (pas trop loin, à peu près à la même hauteur) : celui à qui va un geste.
+  function nearestTo(me) {
+    let best = null;
+    for (const person of world.people.values()) {
+      if (person === me || person.vanish || world.muted.has(person.id)) continue;
+      const dx = Math.abs(person.body.x - me.body.x);
+      if (dx <= GESTURE_REACH && Math.abs(person.body.y - me.body.y) < 140 && (!best || dx < Math.abs(best.body.x - me.body.x))) best = person;
+    }
+    return best;
+  }
+
+  // Geste (coucou, doigt, bisou, bravo, prout), adressé à quelqu'un : celui choisi sur sa fiche, sinon
+  // le plus proche. On se tourne vers lui, et la ligne s'écrit dans le tchat.
   function gesture(index, target = null) {
     const me = world.me;
     if (!me || !world.online || !Gestes?.LIST[index]) return;
     const now = performance.now();
-    if (now - (world.gestureAt || 0) < 1300) return;
-    world.gestureAt = now;
+    // Un geste à la fois (le précédent va jusqu'au bout), et pas plus de GESTURE_LIMIT.max d'affilée.
+    if (me.gesture && now < me.gesture.until) return;
+    const recent = (world.gestureTimes || []).filter((at) => now - at < GESTURE_LIMIT.window);
+    world.gestureTimes = recent;
+    if (recent.length >= GESTURE_LIMIT.max) return flash(`Doucement : prochain geste dans ${Math.ceil((GESTURE_LIMIT.window - (now - recent[0])) / 1000)} s.`);
+    recent.push(now);
+    target = target || nearestTo(me);
     if (target) {
       const d = target.body.x >= me.body.x ? 1 : -1;
       if (me.body.d !== d && !me.body.climb) { me.body.d = d; world.sentKeys = -1; }
@@ -1277,22 +1317,28 @@
     danceButton.className = "monde-dance";
     danceButton.title = "Danser (0)";
     danceButton.setAttribute("aria-label", "Danser");
-    const danceLabel = document.createElement("span");
-    danceLabel.textContent = "Danser";
-    danceButton.append(icon((surface) => Art.drawDanceIcon(surface, 32, 32, 26)), danceLabel);
+    danceButton.append(icon((surface) => Art.drawDanceIcon(surface, 32, 32, 26)));
     danceButton.addEventListener("click", dance);
     toggle.before(danceButton);
     toggle.append(icon((surface) => Art.drawEmoteIcon(surface, 0, 32, 32, 26)));
-    const openMenu = (open) => {
-      menu.hidden = !open;
-      toggle.setAttribute("aria-expanded", String(open));
+    // Les petits menus (smileys, gestes) : un seul ouvert à la fois ; un clic ailleurs ou Échap les referme.
+    const menus = [];
+    const openMenu = (panel, open = true) => {
+      for (const [button, item] of menus) {
+        const shown = open && item === panel;
+        item.hidden = !shown;
+        button.setAttribute("aria-expanded", String(shown));
+      }
     };
-    toggle.addEventListener("click", () => openMenu(menu.hidden));
-    // Un clic ailleurs ou Échap referme le menu.
+    const addMenu = (button, panel) => {
+      menus.push([button, panel]);
+      button.addEventListener("click", () => openMenu(panel, panel.hidden));
+    };
+    addMenu(toggle, menu);
     document.addEventListener("pointerdown", (event) => {
-      if (!menu.hidden && !menu.contains(event.target) && !toggle.contains(event.target)) openMenu(false);
+      if (!menus.some(([button, panel]) => !panel.hidden && (panel.contains(event.target) || button.contains(event.target)))) openMenu(null);
     });
-    document.addEventListener("keydown", (event) => { if (event.key === "Escape") openMenu(false); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") openMenu(null); });
     Art.EMOTES.forEach((item, index) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -1304,24 +1350,37 @@
       preview.height = 64;
       Art.drawEmoteIcon(preview.getContext("2d"), index, 32, 32, 26);
       button.append(preview);
-      button.addEventListener("click", () => { emote(index); openMenu(false); });
+      button.addEventListener("click", () => { emote(index); openMenu(null); });
       menu.append(button);
     });
+    // Les gestes ont leur bouton : adressés tout seuls au joueur le plus proche, sans passer par sa fiche.
     if (Gestes) {
-      const title = document.createElement("small");
-      title.className = "monde-emotes-title";
-      title.textContent = "GESTES";
-      menu.append(title);
+      const gestesToggle = document.createElement("button");
+      gestesToggle.type = "button";
+      gestesToggle.className = "monde-quick monde-gestes-open";
+      gestesToggle.title = "Gestes (au joueur le plus proche)";
+      gestesToggle.setAttribute("aria-label", "Gestes");
+      gestesToggle.textContent = Gestes.LIST[0].short;
+      const gestesMenu = document.createElement("div");
+      gestesMenu.className = "monde-emotes monde-gestes monde-panel";
+      gestesMenu.setAttribute("role", "group");
+      gestesMenu.setAttribute("aria-label", "Gestes");
+      gestesMenu.hidden = true;
       Gestes.LIST.forEach((item, index) => {
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "monde-geste";
         button.title = item.label;
         button.setAttribute("aria-label", item.label);
-        button.textContent = item.short;
-        button.addEventListener("click", () => { gesture(index); openMenu(false); });
-        menu.append(button);
+        const emoji = document.createElement("span");
+        emoji.textContent = item.short;
+        const tag = document.createElement("small");
+        tag.textContent = item.tag;
+        button.append(emoji, tag);
+        button.addEventListener("click", () => { gesture(index); openMenu(null); });
+        gestesMenu.append(button);
       });
+      toggle.after(gestesToggle, gestesMenu);
+      addMenu(gestesToggle, gestesMenu);
     }
     if (Board) Board.build($("#mondeBoard"), { onPlay: soundboard });
     else $("#mondeBoard").hidden = true;
@@ -1447,8 +1506,8 @@
     const gift = $("#mondeCardGift");
     gift.hidden = !(world.map?.bar && Hud.state.ready && !person.isMe);
     gift.disabled = holding(person);
-    gift.textContent = holding(person) ? "A déjà un verre" : "Offrir un verre";
-    gift.onclick = () => { openCard(null); Bar.open({ to: { id: person.id, name: person.name } }); };
+    gift.textContent = holding(person) ? "A déjà les mains prises" : Bar.counter(world.map?.bar?.menu).offer;
+    gift.onclick = () => { openCard(null); Bar.open({ to: { id: person.id, name: person.name }, menu: world.map?.bar?.menu }); };
     const avatar = $("#mondeCardAvatar");
     avatar.replaceChildren();
     if (person.avatar) {

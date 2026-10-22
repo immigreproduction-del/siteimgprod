@@ -1,7 +1,9 @@
 /* Le KafBar : la carte des verres, payés en Kafpoints. Le site encaisse et renvoie un reçu signé ;
    app.js le passe au serveur online, qui met le verre dans la main du joueur (tout le lieu le voit).
    Ouvert depuis la fiche d'un joueur, la carte sert à lui offrir un verre (sans la tournée).
-   À la cabine du DJ de la Kafboîte, c'est la carte des effets (confettis, fumée, lasers). */
+   À la cabine du DJ de la Kafboîte, c'est la carte des effets (confettis, fumée, lasers).
+   Chaque comptoir a sa carte (map.bar.menu) : le KafBar par défaut, le Kafkafé (café, soupe) sur la
+   cafetière de la Kafkuisine. */
 (() => {
   "use strict";
 
@@ -13,6 +15,14 @@
   let busy = "";
   let gift = null;          // { id, name } : le verre est pour quelqu'un d'autre
   let counter = "bar";      // « bar » ou « dj »
+  let menuId = "kafbar";    // la carte du comptoir (voir COUNTERS)
+
+  // Les comptoirs : leur nom, ce qu'on y lit en attendant, le verre de leur bouton et celui de la fiche.
+  const COUNTERS = {
+    kafbar: { title: "KafBar", icon: "pression", offer: "Offrir un verre", wait: "Le barman prépare ta commande…", served: "Servi au comptoir.", full: "Finis d'abord ton verre." },
+    kafkafe: { title: "Kafkafé", icon: "cafe", offer: "Offrir un café", wait: "La cafetière chauffe…", served: "Servi tout chaud.", full: "Finis d'abord ce que tu as en main." },
+  };
+  const counterOf = (id) => COUNTERS[id] || COUNTERS.kafbar;
 
   // Le verre en grand (la tournée : deux chopes qui trinquent).
   function icon(id) {
@@ -87,10 +97,10 @@
   function render() {
     const { menu, effects = [], balance, ready } = Hud.state;
     $("#mondeBarBalance").textContent = ready ? Hud.format(balance) : "…";
-    $("#mondeBarTitle").textContent = counter === "dj" ? "Cabine du DJ" : gift ? `Offrir à ${gift.name}` : "KafBar";
+    $("#mondeBarTitle").textContent = counter === "dj" ? "Cabine du DJ" : gift ? `Offrir à ${gift.name}` : counterOf(menuId).title;
     $("#mondeBar").dataset.gift = String(Boolean(gift));
     $("#mondeBar").dataset.counter = counter;
-    const items = counter === "dj" ? effects : menu.filter((drink) => !gift || !drink.round);
+    const items = counter === "dj" ? effects : menu.filter((drink) => (drink.bar || "kafbar") === menuId && (!gift || !drink.round));
     $("#mondeBarMenu").replaceChildren(...items.map((drink) => {
       const item = document.createElement("li");
       const button = document.createElement("button");
@@ -118,10 +128,11 @@
   async function order(drink) {
     if (busy) return;
     const dj = counter === "dj";
-    if (!dj && !gift && !drink.round && options.holding()) return note("Finis d'abord ton verre.", true);
+    const place = counterOf(menuId);
+    if (!dj && !gift && !drink.round && options.holding()) return note(place.full, true);
     const to = gift;
     busy = drink.id;
-    note(dj ? "Le DJ prépare son effet…" : to ? `Le barman prépare le verre de ${to.name}…` : drink.round ? "Le barman sort les chopes pour tout le monde…" : "Le barman prépare ta commande…");
+    note(dj ? "Le DJ prépare son effet…" : to ? (menuId === "kafbar" ? `Le barman prépare le verre de ${to.name}…` : `La cafetière chauffe pour ${to.name}…`) : drink.round ? "Le barman sort les chopes pour tout le monde…" : place.wait);
     render();
     try {
       const response = await fetch("/api/monde", {
@@ -147,14 +158,16 @@
 
   const isOpen = () => !$("#mondeBar").hidden;
 
-  // config.to : { id, name } pour offrir le verre à quelqu'un ; config.counter : « dj » pour la cabine.
+  // config.to : { id, name } pour offrir le verre à quelqu'un ; config.counter : « dj » pour la cabine ;
+  // config.menu : la carte du comptoir (map.bar.menu, le KafBar sinon).
   function open(config = {}) {
     counter = config.counter === "dj" ? "dj" : "bar";
     gift = counter === "bar" ? config.to || null : null;
+    menuId = COUNTERS[config.menu] ? config.menu : "kafbar";
     $("#mondeBar").hidden = false;
     const minutes = Math.round(Hud.state.rules.drinkSeconds / 60);
     if (counter === "dj") note("Payé une fois, vu par toute la salle.");
-    else note(gift ? `${gift.name} le reçoit tout de suite dans sa main. Un verre dure ${minutes} minutes.` : `Servi au comptoir. Un verre dure ${minutes} minutes.`);
+    else note(gift ? `${gift.name} le reçoit tout de suite dans sa main. Ça dure ${minutes} minutes.` : `${counterOf(menuId).served} Ça dure ${minutes} minutes.`);
     render();
     // Le solde a pu bouger ailleurs (missions, autre page) : on le relit en ouvrant.
     Hud.load().then(() => { if (isOpen() && !busy) render(); });
@@ -174,5 +187,5 @@
 
   // Ce qui est ouvert : « bar », « gift », « dj » ou rien.
   const mode = () => (!isOpen() ? "" : counter === "dj" ? "dj" : gift ? "gift" : "bar");
-  window.WorldBar = { build, open, close, isOpen, mode, toggle: (config) => (isOpen() ? close() : open(config)) };
+  window.WorldBar = { build, open, close, isOpen, mode, toggle: (config) => (isOpen() ? close() : open(config)), counter: counterOf };
 })();

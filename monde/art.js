@@ -129,6 +129,9 @@
     brune: { glass: "mug", top: "#9a5222", bottom: "#3a1608", foam: "#f3dfc2" },
     neon: { glass: "coupe", top: "#ff9ad6", bottom: "#ff3fa4" },
     diabolo: { glass: "tall", top: "#a8f7c2", bottom: "#23b864" },
+    // Le Kafkafé (la cafetière de la Kafkuisine).
+    cafe: { glass: "cup", top: "#7a4221", bottom: "#3b1a09", foam: "#c99357", body: "#fff6ec", band: "#ff6fa8" },
+    soupe: { glass: "bowl", top: "#ffa04a", bottom: "#e0661c", body: "#5b8fe8", rim: "#eef4ff" },
   };
   const GLASS = "rgba(220, 235, 255, .3)";
   const GLASS_LINE = "#1f1226";
@@ -144,8 +147,168 @@
     ctx.lineCap = "round";
     if (style.glass === "mug") mug(ctx, style, level, handle);
     else if (style.glass === "coupe") coupe(ctx, style, level);
+    else if (style.glass === "cup") cup(ctx, style, level, handle);
+    else if (style.glass === "bowl") bowl(ctx, style, level);
     else tall(ctx, style, level);
     ctx.restore();
+  }
+
+  // De la vapeur qui ondule au-dessus d'une boisson chaude (moins quand il n'en reste plus beaucoup).
+  function steam(ctx, y, spread, level) {
+    if (level < 0.05) return;
+    const t = performance.now() / 1000;
+    ctx.save();
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = "rgba(255, 255, 255, .78)";
+    for (let k = 0; k < 3; k += 1) {
+      const x0 = (k - 1) * spread;
+      const rise = (t * 0.9 + k * 0.37) % 1;
+      ctx.globalAlpha = Math.min(1, level * 1.5) * Math.sin(Math.PI * rise);
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i += 1) {
+        const yy = y - 1 - i * 1.6 - rise * 3;
+        const xx = x0 + Math.sin(t * 4 + i * 0.9 + k * 2) * 1.2;
+        if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Tasse de café : soucoupe, anse, bande rose, crème sur le dessus, vapeur.
+  function cup(ctx, style, level, handle) {
+    const rim = -11;
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 8, 1.9, 0, 0, Math.PI * 2);
+    ctx.fillStyle = style.body;
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(handle * 6.4, -6.8, 2.6, 2.9, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 3.6;
+    ctx.stroke();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = style.body;
+    ctx.stroke();
+    const body = () => {
+      ctx.beginPath();
+      ctx.moveTo(-5.6, rim);
+      ctx.quadraticCurveTo(-5.4, -2.2, -2.6, -1.8);
+      ctx.lineTo(2.6, -1.8);
+      ctx.quadraticCurveTo(5.4, -2.2, 5.6, rim);
+      ctx.closePath();
+    };
+    body();
+    ctx.fillStyle = style.body;
+    ctx.fill();
+    ctx.save();
+    body();
+    ctx.clip();
+    ctx.fillStyle = style.band;
+    ctx.fillRect(-6, -7.6, 12, 2.2);
+    ctx.restore();
+    body();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.stroke();
+    // L'ouverture, et le café dedans (plus bas quand on a bu).
+    ctx.beginPath();
+    ctx.ellipse(0, rim, 5.6, 1.7, 0, 0, Math.PI * 2);
+    ctx.fillStyle = shade(style.body, -0.12);
+    ctx.fill();
+    if (level > 0.02) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, rim, 5.6, 1.7, 0, 0, Math.PI * 2);
+      ctx.clip();
+      const surface = rim + (1 - level) * 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, surface, 4.8, 1.3, 0, 0, Math.PI * 2);
+      ctx.fillStyle = liquid(ctx, style, surface - 1.3, surface + 1.3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-0.6, surface - 0.2, 2.6, 0.7, 0, 0, Math.PI * 2);
+      ctx.fillStyle = style.foam;
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, rim, 5.6, 1.7, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, .7)";
+    ctx.fillRect(-4.2, rim + 2.4, 1.2, 4.2);
+    steam(ctx, rim - 1, 2.4, level);
+  }
+
+  // Bol de soupe : bol bleu à bord blanc, soupe orange avec des herbes et des croûtons, cuillère, vapeur.
+  function bowl(ctx, style, level) {
+    const rim = -9;
+    const w = 8.4;
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = GLASS_LINE;
+    // La cuillère, plantée dans la soupe (derrière le bord de devant).
+    ctx.beginPath();
+    ctx.moveTo(1.5, rim);
+    ctx.lineTo(6.5, rim - 8.5);
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "#d9dee8";
+    ctx.stroke();
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.lineWidth = 1.5;
+    // Le pied, puis le bol.
+    roundRect(ctx, -3.4, -2.2, 6.8, 2.2, 0.8);
+    ctx.fillStyle = shade(style.body, -0.2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-w, rim);
+    ctx.bezierCurveTo(-w, -3.6, -4.2, -2, 0, -2);
+    ctx.bezierCurveTo(4.2, -2, w, -3.6, w, rim);
+    ctx.closePath();
+    const glaze = ctx.createLinearGradient(-w, 0, w, 0);
+    glaze.addColorStop(0, shade(style.body, 0.25));
+    glaze.addColorStop(1, shade(style.body, -0.18));
+    ctx.fillStyle = glaze;
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, .55)";
+    ctx.beginPath();
+    ctx.ellipse(-5, -5.6, 1, 2, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    // L'ouverture : le bord blanc, et la soupe dedans.
+    ctx.beginPath();
+    ctx.ellipse(0, rim, w, 2.3, 0, 0, Math.PI * 2);
+    ctx.fillStyle = style.rim;
+    ctx.fill();
+    if (level > 0.02) {
+      const surface = rim + (1 - level) * 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, surface, w - 1.3, 1.6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = liquid(ctx, style, surface - 1.6, surface + 1.6);
+      ctx.fill();
+      ctx.fillStyle = "#4caf50";
+      for (const [x, y] of [[-3.8, -0.3], [-0.6, 0.6], [3.4, -0.2]]) ctx.fillRect(x, surface + y, 1, 0.8);
+      ctx.fillStyle = "#f3d28a";
+      for (const [x, y] of [[-1.8, -0.5], [2.2, 0.4]]) ctx.fillRect(x, surface + y, 1.4, 1.2);
+      // La cuillère qui ressort de la soupe.
+      ctx.beginPath();
+      ctx.moveTo(1.5, rim);
+      ctx.lineTo(3.4, rim - 3.2);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#d9dee8";
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, rim, w, 2.3, 0, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.stroke();
+    steam(ctx, rim - 1.5, 3, level);
   }
 
   const liquid = (ctx, style, top, bottom) => {
@@ -1150,7 +1313,7 @@
       ctx.strokeStyle = INK;
       ctx.stroke();
       // Le doigt d'honneur au bout du bras, tourné vers le haut.
-      if (raised && gesture === "finger" && !back) window.WorldGestes.hand(ctx, 0, 14, Math.PI + angle + lean, shade(color, -0.12), 1.5);
+      if (raised && gesture === "finger" && !back) window.WorldGestes.hand(ctx, 0, 14, Math.PI + angle + lean, shade(color, -0.12), 2);
       if (back) {
         // Main serrée sur la prise.
         ctx.beginPath();

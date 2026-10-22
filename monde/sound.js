@@ -71,6 +71,8 @@
       boardBus = audio.createGain();
       boardBus.connect(muffle);
       noise = { white: makeNoise(false), brown: makeNoise(true) };
+      // Les sons des gestes, prêts avant le premier (après le chargement de tout ce fichier).
+      setTimeout(preloadClips, 0);
       audio.onstatechange = notifyLock;
       applyVolume();
       if (wantedAmbience) startAmbience(wantedAmbience);
@@ -220,28 +222,18 @@
   // ---------- Bruitages ----------
 
   const SFX = {
-    // Les gestes : un « hey ! » tout mignon, le bip de censure, un bisou, des applaudissements, un prout.
-    hey: (o) => {
-      hiss(o, { dur: 0.08, vol: 0.06, freq: 2400, q: 0.8, attack: 0.02 });
-      vocal(o, { t0: 0.05, dur: 0.34, f0: 470, f1: 660, from: [620, 1900, 2700], to: [330, 2500, 3200], vol: 0.2 });
-    },
+    // Les gestes : un « hey ! » tout mignon (un vrai fichier), le bip de censure, un bisou, des
+    // applaudissements, un prout.
+    hey: (o) => clip(o, `${CLIPS}hey.mp3`, 0.9),
     bleep: (o) => tone(o, { f0: 1000, dur: 0.5, vol: 0.07, attack: 0.004 }),
     mwah: (o) => {
       tone(o, { f0: 1900, f1: 500, dur: 0.035, vol: 0.12 });
       hiss(o, { dur: 0.03, vol: 0.06, freq: 3000, q: 1 });
       vocal(o, { t0: 0.07, dur: 0.3, f0: 430, f1: 370, from: [320, 760, 2300], to: [760, 1220, 2600], vol: 0.16 });
     },
-    clap: (o) => {
-      for (let i = 0; i < 5; i += 1) {
-        hiss(o, { t0: i * 0.29, dur: 0.045, vol: 0.22, freq: 1500 + (i % 2) * 400, q: 0.9, attack: 0.003 });
-        tone(o, { f0: 180, f1: 120, t0: i * 0.29, dur: 0.05, vol: 0.06 });
-      }
-    },
-    prout: (o) => {
-      const osc = tone(o, { type: "sawtooth", f0: 105, f1: 62, dur: 0.62, vol: 0.13, attack: 0.02, filter: { freq: 520, q: 2 } });
-      wobble(osc.frequency, 19, 28, 0, 0.62);
-      hiss(o, { dur: 0.5, vol: 0.05, type: "lowpass", freq: 380, brown: true, attack: 0.02 });
-    },
+    clap: (o) => clip(o, `${CLIPS}bravo.mp3`, 0.9, { from: 0.25, max: 2 }),
+    // Un des deux prouts, au hasard.
+    prout: (o) => (Math.random() < 0.5 ? clip(o, `${CLIPS}prout1.mp3`) : clip(o, `${CLIPS}prout2.mp3`, 1, { from: 0.45, max: 2 })),
     jump: (o) => tone(o, { type: "triangle", f0: 250, f1: 500, dur: 0.12, vol: 0.09 }),
     land: (o, k) => hiss(o, { dur: 0.09, vol: 0.05 + 0.2 * k, type: "lowpass", freq: 420, brown: true }),
     bounce: (o) => {
@@ -377,6 +369,30 @@
       })());
     }
     return samples.get(key);
+  }
+
+  // De vrais petits fichiers son joués comme des bruitages (les gestes : hey, bravo, prouts) : volume
+  // et côté de celui qui le fait. from : où commencer dans le fichier ; max : durée gardée (fondu à la fin).
+  const CLIPS = "/assets/monde/gestes/";
+  const CLIP_FILES = ["hey", "bravo", "prout1", "prout2"];
+  function preloadClips() { for (const name of CLIP_FILES) loadSample([`${CLIPS}${name}.mp3`]); }
+  function clip(out, url, vol = 1, { from = 0, max = 0 } = {}) {
+    loadSample([url]).then((buffer) => {
+      if (!buffer || audio.state !== "running") return;
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      const gain = audio.createGain();
+      const start = now();
+      const length = max || buffer.duration - from;
+      gain.gain.setValueAtTime(vol, start);
+      if (max) {
+        gain.gain.setValueAtTime(vol, start + Math.max(0, length - 0.25));
+        gain.gain.linearRampToValueAtTime(0.0001, start + length);
+      }
+      source.connect(gain);
+      gain.connect(out);
+      source.start(start, from, length);
+    }, () => {});
   }
 
   // Toute la carte l'entend au même volume, à gauche ou à droite selon x. Six à la fois au plus.
