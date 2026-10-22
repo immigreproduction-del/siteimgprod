@@ -417,24 +417,11 @@
     ctx.stroke();
   }
 
-  // Le château du Bon Roi : la bannière du donjon, son portrait sur le trône, la plaque de l'Appartakaf
-  // au-dessus de la grande porte, celle du cachot.
+  // Le château du Bon Roi : la bannière du donjon, le Bon Roi en personne sur son trône, la plaque de
+  // l'Appartakaf au-dessus de la grande porte, celle du cachot. Tout est écrit gros, pour se lire de loin.
   function castleSigns(c) {
-    Ink.signText(c, "CHÂTEAU DU BON ROI", 225, 288, { size: 14, color: "#ffe9f4", seed: 45 });
-    const [tx, ty] = THRONE.back;
-    c.save();
-    c.beginPath();
-    c.arc(tx, ty, 10, 0, TAU);
-    c.fillStyle = "#ffe9f4";
-    c.fill();
-    c.clip();
-    if (IMG.bonroi) Maps.imageCover(c, IMG.bonroi, tx - 10, ty - 10, 20, 20);
-    c.restore();
-    c.beginPath();
-    c.arc(tx, ty, 10, 0, TAU);
-    c.lineWidth = 2.4;
-    c.strokeStyle = "#ffd23e";
-    c.stroke();
+    banner(c);
+    bonRoi(c);
     gateSign(c, false);
     paint(c, hand([[86, 508], [134, 507], [134, 522], [86, 523]], { seed: 65, amp: 0.3 }), { fill: "#e9e4f0", dark: "rgba(0,0,0,.2)", line: 2, heavy: false });
     centered(c, `800 11px ${SIGN}`, "#d8263a");
@@ -444,11 +431,29 @@
     c.fillText("!PRISON", 110, 515.5);
   }
 
+  // La bannière du donjon, sur deux lignes pour remplir le tissu : BON ROI en gros et doré.
+  function banner(c) {
+    Ink.signText(c, "CHÂTEAU DU", 229, 275, { size: 16, color: "#fff4fa", seed: 45, line: 4.2 });
+    Ink.signText(c, "BON ROI", 229, 292.5, { size: 21, color: "#ffe14d", seed: 46, line: 5 });
+  }
+
+  // Le Bon Roi (l'emote entière, couronne comprise) assis sur son trône, cerné de sombre pour ressortir
+  // sur le velours rouge.
+  const BON_ROI = [228, 325];
+  function bonRoi(c) {
+    if (!IMG.bonroi) return;
+    c.save();
+    c.shadowColor = "rgba(30, 8, 26, .85)";
+    c.shadowBlur = 2.5;
+    Maps.imageContain(c, IMG.bonroi, BON_ROI[0] - 23, BON_ROI[1] - 23, 46, 46);
+    c.restore();
+  }
+
   // Plaque dorée au-dessus de l'arche : l'appartement de Kafkalino. La nuit, la lueur de l'arche
   // l'éclaire par en dessous (voir light).
   function gateSign(c, night) {
-    if (!night) paint(c, hand([[170, 392], [260, 390], [260, 413], [170, 415]], { seed: 63, amp: 0.4, round: 3 }), { fill: "#3a1838", dark: "rgba(0,0,0,.4)", light: "rgba(255, 210, 120, .25)", shadow: [3, 3], line: 2.6 });
-    Ink.signText(c, "APPARTAKAF", GATE.x, 402.5, { size: 14, color: night ? "#ffe6a0" : "#ffd23e", seed: 63 });
+    if (!night) paint(c, hand([[164, 386], [268, 384], [268, 420], [164, 422]], { seed: 63, amp: 0.4, round: 3 }), { fill: "#3a1838", dark: "rgba(0,0,0,.4)", light: "rgba(255, 210, 120, .25)", shadow: [3, 3], line: 2.6 });
+    Ink.signText(c, "APPARTAKAF", 216, 403, { size: 18, color: night ? "#ffe6a0" : "#ffd23e", seed: 63, line: 4 });
   }
 
   // Le tableau de l'école : « si tu es là, tape !présent ». ↓ devant : son nom s'y écrit à la craie,
@@ -482,19 +487,34 @@
   }
 
   // L'îlot du vote du jour : keur keur et ouin ouin sur les deux panneaux, la plaque sur le flanc.
+  // Les panneaux de l'illustration sont trop petits pour lire les emotes de loin : on en repeint de plus
+  // grands par-dessus (même cadre, même planche), un peu remontés sur leur poteau.
   const SIGNS = [
-    { key: "keur", x: 794, y: 364, w: 76, h: 38, tilt: -0.158 },
-    { key: "ouin", x: 996, y: 366, w: 66, h: 32, tilt: 0.21 },
+    { key: "keur", x: 794, y: 364, tilt: -0.158, frame: "#d84671", panel: "#3f1838" },
+    { key: "ouin", x: 996, y: 366, tilt: 0.21, frame: "#d78654", panel: "#fed28d" },
   ];
-  function voteSigns(c) {
-    for (const sign of SIGNS) {
-      if (!IMG[sign.key]) continue;
-      c.save();
-      c.translate(sign.x, sign.y);
-      c.rotate(sign.tilt);
-      Maps.imageContain(c, IMG[sign.key], -sign.w / 2, -sign.h / 2 + 1, sign.w, sign.h - 2);
-      c.restore();
+  const BOARD = { w: 104, h: 80, rise: 15 };
+  function voteBoard(c, sign, night) {
+    const { w, h } = BOARD;
+    const box = (m) => [[-w / 2 + m, -h / 2 + m], [w / 2 - m, -h / 2 + m], [w / 2 - m, h / 2 - m], [-w / 2 + m, h / 2 - m]];
+    c.save();
+    c.translate(sign.x, sign.y - BOARD.rise);
+    c.rotate(sign.tilt);
+    if (!night) {
+      paint(c, hand(box(0), { seed: sign.x, amp: 0.5, round: 5 }), { fill: sign.frame, dark: "rgba(0,0,0,.28)", light: "rgba(255,255,255,.2)", shadow: [2, 3], line: 2.8 });
+      paint(c, hand(box(8), { seed: sign.x + 1, amp: 0.3, round: 2 }), { fill: sign.panel, line: 1.8, heavy: false });
+      for (const [x, y] of box(4)) {
+        c.beginPath();
+        c.arc(x, y, 1.6, 0, TAU);
+        c.fillStyle = INK;
+        c.fill();
+      }
     }
+    if (IMG[sign.key]) Maps.imageContain(c, IMG[sign.key], -w / 2 + 9, -h / 2 + 9, w - 18, h - 18);
+    c.restore();
+  }
+  function voteSigns(c) {
+    SIGNS.forEach((sign) => voteBoard(c, sign, false));
     paint(c, hand([[826, 466], [934, 463], [933, 489], [827, 492]], { seed: 115, amp: 0.8 }), { ...WOOD, fill: "#7a4423", shadow: [0, 4], shine: [0, 3], line: 2.6 });
     for (const side of [-1, 1]) {
       c.beginPath();
@@ -1744,8 +1764,22 @@
   }
 
   // Atterrir sur la pièce la fait tourner à toute vitesse (elle garde l'angle où elle en est).
-  let coinSpin = { base: 0, at: -99 };
-  const coinOffset = (t) => coinSpin.base + 16 * (1 - Math.exp(-Math.max(0, t - coinSpin.at) * 1.4));
+  let coinSpin = { from: 0, to: 0, at: -99 };
+  const coinOffset = (t) => coinSpin.from + (coinSpin.to - coinSpin.from) * (1 - Math.exp(-Math.max(0, t - coinSpin.at) * 1.4));
+  // Pièce Kafpoints qui tourne sur son socle : de face presque tout le temps (on lit le K), un tour en
+  // une seconde toutes les 4 s.
+  function coin(c, t) {
+    c.save();
+    c.translate(COIN.x, COIN.y);
+    c.scale(Math.max(0.1, Math.abs(Math.cos(coinTurn(t)))), 1);
+    Art.kafCoin(c, 0, 0, COIN.r);
+    c.restore();
+  }
+  function coinTurn(t) {
+    const u = t / 4;
+    const k = clamp(((u % 1) - 0.75) / 0.25, 0, 1);
+    return TAU * (Math.floor(u) + k * k * (3 - 2 * k)) + coinOffset(t);
+  }
 
   const seen = new WeakMap();
   let bottleAt = -99;
@@ -1767,7 +1801,8 @@
       }
       if (body.landed !== was.landed && body.ground) {
         if (body.ground === COIN_TOP) {
-          coinSpin = { base: coinOffset(t), at: t };
+          const from = coinOffset(t);
+          coinSpin = { from, to: Math.ceil(from / TAU + 2.5) * TAU, at: t };
           burst("spark", COIN.x, COIN.y, 6, t, { spread: 90, up: 70, area: 30 });
           sfx("coin", COIN.x, COIN.y);
         } else if (BRANCHES.includes(body.ground)) {
@@ -1843,13 +1878,7 @@
         c.restore();
       }
 
-      // Pièce Kafpoints qui tourne sur son socle.
-      const turn = Math.cos(t * 1.4 + coinOffset(t));
-      c.save();
-      c.translate(COIN.x, COIN.y);
-      c.scale(Math.max(0.1, Math.abs(turn)), 1);
-      Art.kafCoin(c, 0, 0, COIN.r);
-      c.restore();
+      coin(c, t);
       const shine = (t * 0.6) % 3;
       if (shine < 0.4) {
         c.save();
@@ -2061,6 +2090,13 @@
         c.globalAlpha = on;
       }
       gateSign(c, true);
+      // La bannière, le Bon Roi et les emotes du vote restent lisibles dans le noir.
+      c.globalAlpha = on * 0.9;
+      banner(c);
+      bonRoi(c);
+      SIGNS.forEach((sign) => voteBoard(c, sign, true));
+      coin(c, t);
+      c.globalAlpha = on;
       garland(c, t, true);
       LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, true));
       // Les lettres KAFKALINO s'allument en néon.
