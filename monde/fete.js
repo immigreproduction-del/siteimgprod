@@ -2,7 +2,8 @@
    s'allume le soir, toujours dedans), des toiles d'araignée, des chauves-souris (en vol la nuit dehors,
    pendues au plafond dedans), de la brume au ras du sol la nuit, et les grenouilles en chapeau de
    sorcière (frogs.js). Devant une citrouille, ↓ : « bonbon ou un sort ». Le tirage part au serveur, qui
-   le montre à tout le lieu (un toutes les 10 s par joueur).
+   le montre à tout le lieu (un toutes les 10 s par joueur). Un sort en cours suit le joueur d'un lieu
+   à l'autre, et ceux qui arrivent le voient aussi.
    ?fete=halloween l'affiche hors saison, ?fete=non le cache. */
 (() => {
   "use strict";
@@ -177,7 +178,8 @@
     }
     lastTrick = now;
     const k = draw();
-    options.send?.({ t: "sort", k });
+    // ms : sa durée, pour que le lieu le montre à ceux qui arrivent (et au lieu suivant si l'on part).
+    options.send?.({ t: "sort", k, ms: TRICKS[k].ms });
     cast(me, k, now, pumpkin);
   }
 
@@ -189,6 +191,21 @@
       return null;
     }
     return spell;
+  }
+
+  // Un sort en cours, tel qu'on le donne au lieu (ce qu'il en reste, depuis quand) : il suit le joueur
+  // d'une carte à l'autre. Le bonbon et le raté sont trop courts pour le suivre.
+  function carry(person, now) {
+    const spell = person && active(person, now);
+    return spell && spell.k !== CANDY && spell.k !== 6 ? { k: spell.k, left: Math.round(spell.until - now), age: Math.round(now - spell.at) } : null;
+  }
+
+  // Un sort tel que le lieu le décrit, sur l'horloge de cette page : sans bruit ni mot de citrouille,
+  // il était déjà lancé ailleurs.
+  function wear(person, spell, now) {
+    const trick = TRICKS[spell?.k];
+    if (!person || !trick || !(spell.left > 0)) return;
+    person.spell = { k: spell.k, at: now - Math.max(0, spell.age || 0), until: now + Math.min(spell.left, trick.ms) };
   }
 
   // ---------- Dessins ----------
@@ -699,5 +716,5 @@
     if (help) help.hidden = !on();
   }
 
-  window.WorldFete = { build, on, back, light, person, labelY, over, top, cast, welcome };
+  window.WorldFete = { build, on, back, light, person, labelY, over, top, cast, carry, wear, welcome };
 })();

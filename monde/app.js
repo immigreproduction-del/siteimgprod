@@ -243,6 +243,8 @@
     world.me.isMe = true;
     // Mon verre payé me suit d'un lieu à l'autre (le serveur le confirme avec le reçu, à l'arrivée).
     if (holding(before) && world.receipt?.until > Date.now()) world.me.drink = { ...before.drink, serve: 0, ready: 0 };
+    // Mon sort d'Halloween aussi (tête de citrouille, fantôme…) : le lieu d'arrivée le montre aux autres.
+    Fete?.wear(world.me, Fete.carry(before, performance.now()), performance.now());
     world.fade = 0;
     world.leaving = null;
     // La carte reste dans le noir jusqu'à l'accueil du lieu, pour arriver avec les joueurs déjà là.
@@ -304,6 +306,7 @@
           if (person.id === me.id || !person.s) continue;
           const other = character(person, person.s);
           applyState(other, person.s, false);
+          if (!world.muted.has(person.id)) Fete?.wear(other, person.spell, now);
           world.people.set(person.id, other);
         }
         Chat.reset(message.history || [], (id) => colorOf(world.people.get(id)));
@@ -312,7 +315,9 @@
         Amis?.welcome(message);
         Fete?.welcome();
         // idle : déjà immobile depuis un moment (reconnexion en plein dodo) ; le lieu le redit à ceux qui arrivent.
-        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000) });
+        // spell : mon sort en cours, venu avec moi d'un autre lieu.
+        const spell = Fete?.carry(me, now);
+        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }) });
         world.sentMoving = true;
         // Mon verre payé, toujours en cours : il reprend sa place dans ma main ici aussi.
         if (world.receipt?.until > Date.now()) send({ t: "drink", r: world.receipt.r, again: true });
@@ -330,14 +335,18 @@
         const person = message.player;
         if (!person?.s || person.id === world.me.id) return;
         const known = world.people.get(person.id);
+        // Son sort en cours (tête de citrouille, fantôme…), venu avec lui d'un autre lieu.
+        const spell = world.muted.has(person.id) ? null : person.spell;
         if (known) {
           // Revenu juste après être parti (page rechargée) : on annule sa disparition en cours.
           Object.assign(known, { look: person.look, xp: person.xp ?? known.xp, drink: person.drink ? drinkFrom(person.drink) : null, vanish: 0 });
+          Fete?.wear(known, spell, now);
           applyState(known, person.s, true);
           return;
         }
         const other = character(person, person.s);
         applyState(other, person.s, false);
+        Fete?.wear(other, spell, now);
         if (message.t === "join") {
           other.appear = now;
           Chat.system([who(other), " arrive."], { tone: "join" });
