@@ -233,6 +233,8 @@
     buildLayers();
     // Lieu illustré : on repeint dès que l'image est là (le fondu attend), puis on prépare les lieux voisins.
     const map = world.map;
+    Maps.keepArt?.([mapId, ...(map.exits || []).map((exit) => exit.to)]);
+    checkVersion();
     Maps.loadArt(map).then(() => {
       if (world.map === map && map.art) buildLayers();
       setTimeout(() => { for (const exit of map.exits || []) Maps.loadArt(Maps[exit.to]); }, 2500);
@@ -271,8 +273,9 @@
   function open(mapId) {
     const next = { mapId, messages: [], status: null };
     const live = () => world.connection === next.connection;
+    // tab : cette page (une reconnexion d'ici n'est pas « une autre page ») ; background : on reste
+    // dans le Kafmonde même onglet caché ou appli réduite.
     next.connection = window.ImmigreOnline.open(`/world/${mapId}`, {
-      query: `tab=${TAB}`,
       onStatus: (status, detail) => {
         if (!live()) { next.status = [status, detail]; return; }
         world.online = status === "online";
@@ -280,7 +283,7 @@
       },
       onRefused: (message) => { if (live()) setStatus("off", message.message); },
       onMessage: (message) => { if (live()) receive(message); else next.messages.push(message); },
-    });
+    }, { query: `tab=${TAB}`, background: true });
     return next;
   }
 
@@ -1636,8 +1639,40 @@
 
   // Son : volume du monde, volume d'Immigré FM, coupure.
   // Bouton ⟳ : recharge le jeu sans perdre sa place (gardée au pagehide), pour prendre une mise à jour sans tout fermer.
-  // Il s'allume quand une nouvelle version est en ligne : la page du jeu (statique, elle ne coûte rien au serveur du jeu)
-  // cite un script ou un style ?v= que celle-ci n'a pas. On regarde toutes les 5 minutes, et en revenant sur l'onglet.
+  // Une nouvelle version en ligne (la page du jeu, statique, elle ne coûte rien au serveur du jeu, cite un script ou un
+  // style ?v= que celle-ci n'a pas) s'affiche en grand, puis le jeu s'actualise tout seul : sur le site comme dans
+  // l'appli Windows, tout le monde passe à la nouvelle version. On regarde toutes les 2 minutes, en revenant sur
+  // l'onglet et en changeant de lieu.
+  const UPDATE_WAIT = 10;
+  const UPDATE_KEY = "monde-maj";
+  let checkVersion = () => {};
+  function reloadGame() {
+    // Sans ?carte= : on revient là où on était, pas sur la carte du lien.
+    const url = new URL(location.href);
+    if (url.searchParams.has("carte")) { url.searchParams.delete("carte"); location.replace(url); }
+    else location.reload();
+  }
+  // Déjà actualisé pour une nouvelle version il y a peu (la page en ligne n'avait pas encore suivi) : seulement le
+  // bouton ⟳ qui s'allume, pour ne jamais recharger en boucle.
+  function announceUpdate() {
+    let last = 0;
+    try { last = Number(sessionStorage.getItem(UPDATE_KEY)) || 0; } catch {}
+    if (Date.now() - last < 3 * 60000) { flash("Nouvelle version du Kafmonde : clique sur ⟳ pour l'avoir."); return; }
+    const screen = $("#mondeUpdate");
+    const count = $("#mondeUpdateCount");
+    let left = UPDATE_WAIT;
+    const go = () => {
+      clearInterval(timer);
+      try { sessionStorage.setItem(UPDATE_KEY, String(Date.now())); } catch {}
+      reloadGame();
+    };
+    const tick = () => { count.textContent = String(Math.max(left, 0)); if (left-- <= 0) go(); };
+    const timer = setInterval(tick, 1000);
+    tick();
+    screen.hidden = false;
+    $("#mondeUpdateNow").addEventListener("click", go, { once: true });
+    $("#mondeUpdateNow").focus();
+  }
   function buildRefresh() {
     const button = $("#mondeRefresh");
     if (!button) return;
@@ -1653,17 +1688,15 @@
         fresh = true;
         button.classList.add("is-new");
         button.title = "Nouvelle version du Kafmonde : actualiser";
-        flash("Nouvelle version du Kafmonde : clique sur ⟳ pour l'avoir.");
+        announceUpdate();
       } catch {}
     };
-    setInterval(check, 5 * 60000);
+    checkVersion = check;
+    setInterval(check, 2 * 60000);
     document.addEventListener("visibilitychange", check);
     button.addEventListener("click", () => {
       button.classList.add("is-spinning");
-      // Sans ?carte= : on revient là où on était, pas sur la carte du lien.
-      const url = new URL(location.href);
-      if (url.searchParams.has("carte")) { url.searchParams.delete("carte"); location.replace(url); }
-      else location.reload();
+      reloadGame();
     });
   }
 

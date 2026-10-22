@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=16" />
+    <link rel="stylesheet" href="/monde/monde.css?v=17" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -54,6 +54,17 @@
         <p class="monde-status" id="mondeStatus" data-status="connecting">Connexion…</p>
         <p class="monde-toast" id="mondeToast" role="status" hidden></p>
         <div class="monde-loading" id="mondeLoading" aria-hidden="true"><span></span></div>
+
+        <section class="monde-update" id="mondeUpdate" role="alertdialog" aria-modal="true" aria-labelledby="mondeUpdateTitle" aria-describedby="mondeUpdateText" hidden>
+          <div class="monde-update-card monde-panel">
+            <img class="monde-update-logo" src="/monde/appli-icone.png" alt="" width="96" height="96" />
+            <h2 id="mondeUpdateTitle">Nouvelle version</h2>
+            <p id="mondeUpdateText">Le Kafmonde vient d'être mis à jour. Il s'actualise tout seul, tu gardes ta place.</p>
+            <p class="monde-update-count">Actualisation dans <b id="mondeUpdateCount">10</b> s</p>
+            <span class="monde-update-bar" aria-hidden="true"><i></i></span>
+            <button class="monde-primary monde-update-now" id="mondeUpdateNow" type="button">Actualiser maintenant</button>
+          </div>
+        </section>
 
         <section class="monde-help monde-panel" id="mondeHelp" hidden aria-labelledby="mondeHelpTitle">
           <h2 id="mondeHelpTitle">Les commandes</h2>
@@ -217,7 +228,7 @@
       </footer>
     </div>
 
-    <script src="/online-client.js?v=3" defer></script>
+    <script src="/online-client.js?v=4" defer></script>
     <script src="/monde/physics.js?v=9" defer></script>
     <script src="/monde/art.js?v=19" defer></script>
     <script src="/monde/persos.js?v=7" defer></script>
@@ -228,8 +239,8 @@
     <script src="/monde/sky.js?v=2" defer></script>
     <script src="/monde/frogs.js?v=6" defer></script>
     <script src="/monde/sound.js?v=14" defer></script>
-    <script src="/monde/maps.js?v=6" defer></script>
-    <script src="/monde/maps/kafville.js?v=25" defer></script>
+    <script src="/monde/maps.js?v=7" defer></script>
+    <script src="/monde/maps/kafville.js?v=26" defer></script>
     <script src="/monde/maps/plage.js?v=14" defer></script>
     <script src="/monde/maps/foret.js?v=5" defer></script>
     <script src="/monde/maps/toits.js?v=9" defer></script>
@@ -239,15 +250,15 @@
     <script src="/monde/maps/appartakaf.js?v=1" defer></script>
     <script src="/monde/maps/kafkanap.js?v=3" defer></script>
     <script src="/monde/maps/kafkuisine.js?v=5" defer></script>
-    <script src="/monde/screen.js?v=3" defer></script>
+    <script src="/monde/screen.js?v=4" defer></script>
     <script src="/monde/board.js?v=1" defer></script>
     <script src="/monde/tour.js?v=6" defer></script>
     <script src="/monde/hud.js?v=3" defer></script>
     <script src="/monde/bar.js?v=2" defer></script>
     <script src="/monde/chat.js?v=4" defer></script>
     <script src="/monde/amis.js?v=1" defer></script>
-    <script src="/monde/plan.js?v=1" defer></script>
+    <script src="/monde/plan.js?v=2" defer></script>
     <script src="/monde/fete.js?v=4" defer></script>
-    <script src="/monde/app.js?v=32" defer></script>
+    <script src="/monde/app.js?v=33" defer></script>
   </body>
 </html>

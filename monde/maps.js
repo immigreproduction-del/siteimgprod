@@ -63,6 +63,20 @@
     return map.artReady;
   }
 
+  // Les illustrations des lieux loin d'ici (ni ce lieu ni ses voisins) rendent leur mémoire : une grande
+  // image décodée pèse jusqu'à 24 Mo. Elles se rechargent si l'on y revient. Sans liste : la dernière donnée.
+  let kept = new Set();
+  function keepArt(ids) {
+    if (ids) kept = new Set(ids);
+    for (const map of Object.values(WorldMaps)) {
+      // Seulement les images arrivées : une image en route remplirait l'ancien map.img.
+      if (!map?.artLoaded || kept.has(map.id)) continue;
+      map.img = {};
+      map.artReady = null;
+      map.artLoaded = false;
+    }
+  }
+
   // Image recadrée pour remplir un cadre (photo punaisée, affiche…).
   function imageCover(ctx, image, x, y, w, h, focusY = 0.5) {
     if (!image) return false;
@@ -93,6 +107,7 @@
   hidden("imageCover", imageCover);
   hidden("imageContain", imageContain);
   hidden("loadArt", loadArt);
+  hidden("keepArt", keepArt);
 
   // Les visuels et la police des enseignes sont chargés avant le premier dessin.
   const fontReady = document.fonts?.load(`700 40px "Monde Oswald"`).catch(() => null) || Promise.resolve();

@@ -53,8 +53,8 @@
       canvas.setAttribute("aria-hidden", "true");
       thumbs.set(id, canvas);
       paint(canvas, map);
-      // Lieu illustré : on repeint quand son image est là.
-      if (map.art && !map.artLoaded) Maps.loadArt(map).then(() => paint(canvas, map));
+      // Lieu illustré : on repeint quand son image est là, puis elle repart (la vignette suffit).
+      if (map.art && !map.artLoaded) Maps.loadArt(map).then(() => { paint(canvas, map); setTimeout(() => Maps.keepArt?.(), 0); });
     }
     return canvas;
   }

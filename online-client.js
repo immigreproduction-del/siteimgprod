@@ -7,7 +7,7 @@
 
   const SERVER = "wss://immigre-online.immigre-online.workers.dev";
   const PING_MS = 45_000;       // le serveur coupe une connexion muette au bout d'environ 100 s
-  const HIDDEN_MS = 60_000;     // app en arrière-plan : on libère la place au bout d'une minute
+  const HIDDEN_MS = 60_000;     // app en arrière-plan : on libère la place au bout d'une minute (sauf options.background)
   const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
   // Codes de fermeture du serveur après lesquels on ne revient pas tout seul.
   const FINAL = { 4000: "Ouvert ailleurs.", 4001: "Retiré du salon.", 4008: "Trop de messages." };
@@ -20,6 +20,7 @@
   }
 
   // Connexion qui se rétablit toute seule. « refused » (salon introuvable, complet…) arrête tout.
+  // options.background : reste connecté (et se reconnecte) même quand la page est cachée.
   function open(path, handlers = {}, options = {}) {
     const call = (key, ...args) => { try { handlers[key]?.(...args); } catch (error) { console.error(error); } };
     let socket = null;
@@ -84,7 +85,7 @@
     }
 
     function later() {
-      if (closed || document.hidden) return;
+      if (closed || (document.hidden && !options.background)) return;
       status("retry");
       clearTimeout(retry);
       retry = setTimeout(connect, RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]);
@@ -102,6 +103,7 @@
     function visibility() {
       clearTimeout(hiddenTimer);
       if (document.hidden) {
+        if (options.background) return;
         hiddenTimer = setTimeout(() => { drop(); status("paused"); }, HIDDEN_MS);
       } else if (!socket && !closed) {
         attempt = 0;

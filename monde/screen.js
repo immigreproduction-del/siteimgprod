@@ -104,12 +104,25 @@
     else player.unMute();
   }
 
-  // Le navigateur a bloqué le son : on joue muet, le bouton propose de l'activer.
+  // Le navigateur a bloqué le son : on joue muet, le bouton propose de l'activer. Le son revient aussi
+  // tout seul au prochain clic ou à la prochaine touche (le navigateur l'autorise alors).
   function silence(on) {
     if (!screen) return;
     screen.silenced = on;
     screen.button.hidden = !on;
     applyVolume();
+    if (on) {
+      const mine = screen;
+      const wake = () => {
+        removeEventListener("pointerdown", wake, true);
+        removeEventListener("keydown", wake, true);
+        if (screen !== mine || !mine.silenced) return;
+        silence(false);
+        mine.player?.playVideo?.();
+      };
+      addEventListener("pointerdown", wake, true);
+      addEventListener("keydown", wake, true);
+    }
   }
 
   function sync() {
@@ -122,18 +135,22 @@
     if (screen.current !== video.id) {
       screen.current = video.id;
       screen.loadedAt = performance.now();
+      screen.tries = 0;
       player.loadVideoById({ videoId: video.id, startSeconds: Math.max(0, at) });
       applyVolume();
       return;
     }
     const state = player.getPlayerState?.();
     const YT = window.YT;
+    if (state === YT.PlayerState.PLAYING) screen.tries = 0;
     if (state === YT.PlayerState.PLAYING && Math.abs((player.getCurrentTime?.() || 0) - at) > DRIFT) player.seekTo(at, true);
-    // Toujours pas parti 3 s après le chargement : lecture automatique refusée, on retente en muet.
+    // Pas parti 3 s après le chargement (ou arrêté en route) : on relance, avec le son. Seulement après
+    // deux relances pour rien, c'est que le navigateur refuse le son : on retente en muet.
     // (Une vidéo finie attend la suivante, chargée ci-dessus à l'heure commune.)
     const waiting = state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING || state === YT.PlayerState.ENDED;
     if (!waiting && performance.now() - screen.loadedAt > 3000) {
-      if (!screen.silenced) silence(true);
+      screen.tries += 1;
+      if (screen.tries > 2 && !screen.silenced) silence(true);
       player.playVideo();
       screen.loadedAt = performance.now();
     }
@@ -153,7 +170,7 @@
     stage.insertBefore(holder, canvas);
     stage.appendChild(button);
     stage.classList.add("has-screen");
-    screen = { stage, canvas, rect, clock, holder, button, player: null, current: null, loadedAt: 0, silenced: false };
+    screen = { stage, canvas, rect, clock, holder, button, player: null, current: null, loadedAt: 0, tries: 0, silenced: false };
     const mine = screen;
     button.addEventListener("click", () => {
       if (screen !== mine) return;
@@ -187,6 +204,11 @@
             if (screen !== mine) return;
             noCaptions(event.target);
             holder.classList.toggle("is-playing", event.data === YT.PlayerState.PLAYING);
+          },
+          // Vidéo qui ne charge pas (réseau, YouTube) : on la recharge au prochain passage, 5 s plus tard.
+          onError: () => {
+            if (screen !== mine) return;
+            setTimeout(() => { if (screen === mine) mine.current = null; }, 5000);
           },
         },
       });

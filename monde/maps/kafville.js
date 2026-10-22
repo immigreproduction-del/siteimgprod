@@ -875,6 +875,7 @@
   // Pour essayer avec une autre chaîne en direct : ?live=nom_de_la_chaine dans l'adresse.
   const LIVE = { channel: new URLSearchParams(location.search).get("live") || "kafkalino", quad: BILLBOARD, size: [534, 300] };
   const LIVE_RETRY = 5 * 60 * 1000;
+  const LIVE_ASK = 2 * 60 * 1000;
   let twitchApi = null;
   let live = null;
   let liveSeen = 0;
@@ -947,15 +948,34 @@
     mine.online = online;
     mine.holder.style.opacity = online ? "1" : "0";
     if (online) mine.player.play();
-    else mine.listening = false;
+    else {
+      mine.listening = false;
+      // Le lecteur coûte des centaines de Mo : hors ligne, on le range (liveTick redemandera).
+      mine.player?.destroy();
+      mine.player = null;
+    }
     mine.heard = null;
     liveButton(mine);
     liveVolume(mine);
   }
 
+  // D'abord /api/live (une petite réponse, gardée 2 min par Cloudflare) : le lecteur Twitch ne se charge
+  // que si la chaîne est en direct, ou si on ne sait pas. Hors ligne, rien n'est chargé.
   function liveLoad(mine) {
     mine.checked = Date.now();
-    loadTwitch()
+    fetch(`/api/live?channel=${encodeURIComponent(LIVE.channel)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((status) => {
+        // Sans réponse claire, on charge le lecteur comme avant (et on redemande moins souvent).
+        mine.blind = typeof status?.live !== "boolean";
+        if (live !== mine || mine.player || status?.live === false) return;
+        return liveStart(mine);
+      });
+  }
+
+  function liveStart(mine) {
+    return loadTwitch()
       .then((Twitch) => {
         if (live !== mine) return;
         const [width, height] = LIVE.size;
@@ -986,8 +1006,9 @@
     if (!document.hidden && performance.now() - liveSeen > 2500) return liveLeave();
     livePlace(mine);
     liveVolume(mine);
-    if (!mine.online && mine.player && !document.hidden && Date.now() - mine.checked > LIVE_RETRY) {
-      mine.player.destroy();
+    // Hors ligne : on redemande de temps en temps (lecteur chargé pour rien : on le recharge plus rarement).
+    if (!mine.online && !document.hidden && Date.now() - mine.checked > (mine.player || mine.blind ? LIVE_RETRY : LIVE_ASK)) {
+      mine.player?.destroy();
       mine.player = null;
       liveLoad(mine);
     }
