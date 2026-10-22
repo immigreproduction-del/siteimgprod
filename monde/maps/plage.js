@@ -1,11 +1,13 @@
 /* La Plage illustrée — à droite de Kafville. Le décor est une illustration (assets/monde/plage/plage.webp) ;
    la mer au loin est à part (mer.webp), pour que le voilier et le reflet du soleil passent derrière la
    plage. Tout ce qui bouge est posé par-dessus : la guirlande du Kaf'Bar, les noix de coco, la mouette
-   et le kebab, le crabe, la grenouille du ponton, le tremplin, le drapeau keur keur / ouin ouin, le
-   pédalo, la vie sous l'eau (banc de poissons, tortue, méduses, pieuvre cachée derrière son rocher), les
-   ondes et le faisceau du Micro-Phare. Les enseignes sont écrites ici (l'illustration les laisse vides).
+   et le kebab, le crabe, la grenouille du ponton, le grand toboggan et son eau qui coule, le tremplin,
+   le drapeau keur keur / ouin ouin, le pédalo, la vie sous l'eau (banc de poissons, tortue, méduses,
+   pieuvre cachée derrière son rocher), les ondes et le faisceau du Micro-Phare. Les enseignes sont
+   écrites ici (l'illustration les laisse vides).
    Chemins : tabouret → comptoir → toit → tronc → couronne du palmier ; parasol (rebond) → palmier ;
-   sable → ponton → échelle → grand plongeoir ; tremplin (rebond) → pédalo → toboggan ;
+   sable → ponton → échelle de la tour → plateforme → toit rayé ; plateforme → toboggan → plouf ;
+   tremplin (rebond) → toboggan ; mer → pédalo ;
    mer → échelle de corde → belvédère → falaise → échelle du phare → galerie → haut du micro. */
 (() => {
   "use strict";
@@ -14,9 +16,9 @@
   const Ink = window.Ink;
   const Props = window.Props;
   const Physics = window.WorldPhysics;
-  const { WOOD, near, note, sparkle } = Props;
+  const { WOOD, post, board, railing, ladder, near, note, sparkle } = Props;
   const { W, H, SIGN, IMG } = Maps;
-  const { INK, paint, hand, stroke, terrain, ledge, vertical, lerp } = Ink;
+  const { INK, paint, hand, stroke, spline, tube, pathOf, terrain, ledge, vertical, lerp } = Ink;
   const TAU = Math.PI * 2;
   const sfx = (name, x, y) => window.WorldSound?.play(name, { x, y });
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -66,19 +68,26 @@
   const PARASOL = span(505, 595, 478, { bounce: 1120 });
   const PIER = span(672, 1071, 657);
   const BOLLARD = span(802, 834, 614);
-  const BOARD = span(920, 1111, 441);
-  const MAST = { x: P(941), top: P(392) };
   const SPRING = span(1022, 1068, 653, { bounce: 1180 });
   const POSTS = [742, 817, 902, 982, 1052].map(P);
-  const PEDALO = { x: P(1205), y: SEA_Y - 8 };
+  const PEDALO = { x: P(1262), y: SEA_Y - 8 };
+  // Le grand toboggan : une tour au début du ponton (échelle, plateforme, toit rayé et son mât), puis la
+  // glissière qui passe au-dessus du ponton et finit dans la mer.
+  const TOWER = { x1: P(676), x2: P(800), legs: [P(688), P(792)], ladder: [P(726), P(756)] };
+  const DECK = span(676, 800, 362);
+  const AWNING = at([[664, 304], [740, 270], [816, 304]]);
+  const MAST = { x: P(740), top: P(222) };
+  const CHUTE = at([[800, 362], [825, 371], [850, 388], [874, 412], [897, 442], [920, 474], [945, 505], [972, 533], [1002, 557], [1032, 577], [1060, 595], [1082, 615], [1100, 642], [1114, 676], [1126, 712], [1136, 742]]);
+  const CHUTE_POSTS = [[P(905), PIER.y1 + 3], [P(1012), PIER.y1 + 3], [P(1094), P(790)]];
+  // Là où la glissière entre dans l'eau (pour l'écume).
+  const CHUTE_DIVE = (() => { let x = CHUTE[0][0]; while (lineAt(CHUTE, x) < SEA_Y) x += 1; return x; })();
   const LANDING = span(1310, 1452, 514);
   const GALLERY = span(1458, 1646, 268);
   const MIC = { x: P(1553), y: P(187), top: span(1526, 1580, 142) };
 
   // Le pédalo dérive et tangue (horloge commune : tout le monde le voit au même endroit).
-  const pedaloMove = (t) => [Math.sin(t * 0.5) * 10, Math.sin(t * 1.3) * 3];
+  const pedaloMove = (t) => [Math.sin(t * 0.5) * 6, Math.sin(t * 1.3) * 3];
   const pedal = (x1, x2, y1, y2, extra = {}) => ({ x1: PEDALO.x + x1, x2: PEDALO.x + x2, y1: PEDALO.y + y1, y2: PEDALO.y + y2, move: pedaloMove, ...extra });
-  const SLIDE = [[24, -34], [40, -29], [56, -18], [70, -7], [82, -1]];
 
   const surfaces = [
     ...land.surfaces,
@@ -93,12 +102,12 @@
     { x1: P(646), x2: P(676), y1: P(679), y2: P(657) },                                   // marche du sable au ponton
     PIER,
     BOLLARD,
-    BOARD,                                                                                // grand plongeoir
+    DECK,                                                                                 // plateforme du toboggan
+    ...ledge(AWNING),                                                                     // son toit rayé
+    ...CHUTE.slice(1).map(([x, y], i) => ({ x1: CHUTE[i][0], y1: CHUTE[i][1], x2: x, y2: y, slide: true })),
     SPRING,
-    pedal(-50, 46, 0, 0),                                                                 // pont du pédalo
+    pedal(-50, 28, 0, 0),                                                                 // pont du pédalo
     pedal(-40, -14, -12, -12, { seat: true }),                                            // siège
-    pedal(4, 24, -34, -34),                                                               // haut du toboggan
-    ...SLIDE.slice(1).map(([x, y], i) => pedal(SLIDE[i][0], x, SLIDE[i][1], y, { slide: true })),
     LANDING,                                                                              // belvédère
     span(1363, 1420, 484),                                                                // sa rambarde
     GALLERY,
@@ -107,7 +116,7 @@
 
   const climbs = [
     { x1: P(300), x2: P(345), y1: CROWN.y1, y2: P(440) },             // tronc du palmier, du toit à la couronne
-    { x1: P(925), x2: P(962), y1: BOARD.y1, y2: PIER.y1 },            // échelle du plongeoir
+    { x1: P(722), x2: P(760), y1: DECK.y1, y2: PIER.y1 },             // échelle de la tour du toboggan
     { x1: P(1316), x2: P(1360), y1: LANDING.y1, y2: P(840) },         // échelle de corde
     { x1: P(1608), x2: P(1640), y1: GALLERY.y1, y2: gy(P(1624)) + 2 }, // échelle du phare
   ];
@@ -206,6 +215,103 @@
     if (!decor) return;
     ctx.drawImage(decor, 0, 0, W, H);
     signs(ctx);
+    slideTower(ctx);
+  }
+
+  // Le grand toboggan, posé sur le ponton : supports, tour en bois, échelle, plateforme, toit rayé
+  // rose et blanc avec son mât, puis la glissière bleue qui plonge dans la mer.
+  function slideTower(ctx) {
+    const [l, r] = TOWER.legs;
+    const [a, b] = TOWER.ladder;
+    const deck = DECK.y1;
+    const foot = PIER.y1 + 3;
+    // Supports de la glissière, derrière elle (celui de la mer descend sous l'eau).
+    CHUTE_POSTS.forEach(([x, bottom], i) => post(ctx, x, lineAt(CHUTE, x) + 10, bottom, 10, 171 + i));
+    // Pieds de derrière (plus sombres), croisillons, pieds de devant, échelle.
+    for (const x of [l + 9, r + 9]) post(ctx, x, deck + 6, foot - 3, 9, 174 + x, "#6b3a1a");
+    const brace = { width: 7, color: INK, inner: "#a8692f", innerWidth: 3.6 };
+    for (const [y1, y2] of [[deck + 24, deck + 112], [deck + 112, foot - 14]]) {
+      stroke(ctx, [[l, y1], [r, y2]], brace);
+      stroke(ctx, [[r, y1], [l, y2]], brace);
+    }
+    post(ctx, l, deck, foot, 12, 176);
+    post(ctx, r, deck, foot, 12, 177);
+    ladder(ctx, a, deck - 2, b, foot);
+    // Plateforme et petite rambarde côté plage.
+    board(ctx, TOWER.x1, deck, TOWER.x2, deck, 12, 178);
+    railing(ctx, TOWER.x1 + 2, TOWER.x1 + 34, deck, 24, 179);
+    // Poteaux du toit, toit rayé (bord festonné), mât.
+    const [eaveL, ridge, eaveR] = AWNING;
+    for (const x of [l + 4, r - 4]) post(ctx, x, eaveL[1] + 4, deck, 7, 181 + x, "#f3ead8");
+    const scallops = [];
+    for (let i = 0; i <= 8; i += 1) {
+      const x = lerp(eaveR[0], eaveL[0], i / 8);
+      scallops.push([x, eaveR[1] + 8], ...(i < 8 ? [[x - (eaveR[0] - eaveL[0]) / 16, eaveR[1] + 15]] : []));
+    }
+    const roof = Ink.soften([eaveL, ridge, eaveR, ...scallops], 1, true);
+    paint(ctx, roof, { fill: "#ff5c8a", dark: "rgba(120, 10, 40, .4)", light: "rgba(255, 220, 230, .5)", shadow: [0, 4], shine: [0, 2], line: 0 });
+    ctx.save();
+    ctx.clip(pathOf(roof));
+    ctx.fillStyle = "rgba(255, 250, 240, .92)";
+    const stripe = (eaveR[0] - eaveL[0]) / 8;
+    for (let i = 0; i < 8; i += 2) {
+      const x = eaveL[0] + i * stripe;
+      ctx.beginPath();
+      ctx.moveTo(ridge[0], ridge[1] - 4);
+      ctx.lineTo(x, eaveL[1] + 20);
+      ctx.lineTo(x + stripe, eaveL[1] + 20);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    paint(ctx, roof, { line: 2.6 });
+    stroke(ctx, [[MAST.x, ridge[1] + 2], [MAST.x, MAST.top]], { width: 5, color: INK, inner: "#f3ead8", innerWidth: 2.4 });
+    ctx.beginPath();
+    ctx.arc(MAST.x, MAST.top - 3, 4.5, 0, TAU);
+    ctx.fillStyle = "#ffd23e";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    // La glissière : un tube dont le bord du haut suit la ligne où l'on glisse.
+    const line = spline(CHUTE, 6);
+    const width = 26;
+    // Ligne parallèle à la glissière, décalée vers le dessous.
+    const below = (offset) => line.map(([x, y], i) => {
+      const p = line[Math.max(0, i - 1)];
+      const n = line[Math.min(line.length - 1, i + 1)];
+      const dx = n[0] - p[0];
+      const dy = n[1] - p[1];
+      const len = Math.hypot(dx, dy) || 1;
+      return [x - (dy / len) * offset, y + (dx / len) * offset];
+    });
+    const center = below(width / 2 - 4);
+    const chute = tube(center, width);
+    paint(ctx, chute, { fill: "#5fd0ff", dark: "rgba(10, 70, 140, .45)", light: "rgba(230, 250, 255, .7)", shadow: [0, 4], shine: [0, 2], line: 0 });
+    stroke(ctx, below(width - 9), { width: 4, color: "#ff5c8a" });
+    paint(ctx, chute, { line: 2.8 });
+    // Jointures des tronçons et reflet du rebord.
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(10, 60, 120, .35)";
+    ctx.lineWidth = 2;
+    for (let i = 6; i < center.length - 3; i += 7) {
+      const [x, y] = center[i];
+      const [nx, ny] = center[i + 1];
+      const len = Math.hypot(nx - x, ny - y) || 1;
+      const ux = -(ny - y) / len;
+      const uy = (nx - x) / len;
+      ctx.beginPath();
+      ctx.moveTo(x - ux * (width / 2 - 2), y - uy * (width / 2 - 2));
+      ctx.lineTo(x + ux * (width / 2 - 2), y + uy * (width / 2 - 2));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(255, 255, 255, .8)";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + 2) : ctx.moveTo(x, y + 2)));
+    ctx.stroke();
+    ctx.restore();
   }
 
   function signs(ctx) {
@@ -272,7 +378,7 @@
   };
 
   // La grenouille du ponton, lunettes de soleil sur le nez.
-  const FROGS = [WorldFrogs.create({ spots: [[P(700), PIER.y1], [P(860), PIER.y1], [P(1000), PIER.y1]], range: [P(690), P(1010)], music: true, hat: "shades", lines: ["la mer est bonne ?", "saute du plongeoir, t'oses pas"] })];
+  const FROGS = [WorldFrogs.create({ spots: [[P(700), PIER.y1], [P(860), PIER.y1], [P(1000), PIER.y1]], range: [P(690), P(1010)], music: true, hat: "shades", lines: ["la mer est bonne ?", "le grand toboggan, t'oses pas"] })];
 
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
@@ -286,6 +392,7 @@
     coconuts(ctx, t, dt, crowd);
     kebabAndGull(ctx, t, dt, crowd);
     crab(ctx, t, dt, crowd);
+    chuteWater(ctx, t);
     springboard(ctx, t, crowd);
     bathingFlag(ctx, t, dt, crowd);
     octopus(ctx, t, dt, crowd);
@@ -592,7 +699,36 @@
     ctx.restore();
   }
 
-  // Drapeau de baignade en haut du mât du plongeoir : ouin ouin quand personne ne se baigne, keur keur sinon.
+  // L'eau qui dévale la glissière : des traits clairs qui descendent jusqu'à la mer.
+  const CHUTE_LINE = spline(CHUTE, 6);
+  const CHUTE_AT = [0];
+  for (let i = 1; i < CHUTE_LINE.length; i += 1) CHUTE_AT.push(CHUTE_AT[i - 1] + Math.hypot(CHUTE_LINE[i][0] - CHUTE_LINE[i - 1][0], CHUTE_LINE[i][1] - CHUTE_LINE[i - 1][1]));
+  const chutePoint = (s) => {
+    let i = 1;
+    while (i < CHUTE_AT.length - 1 && CHUTE_AT[i] < s) i += 1;
+    const u = clamp((s - CHUTE_AT[i - 1]) / (CHUTE_AT[i] - CHUTE_AT[i - 1] || 1), 0, 1);
+    return [lerp(CHUTE_LINE[i - 1][0], CHUTE_LINE[i][0], u), lerp(CHUTE_LINE[i - 1][1], CHUTE_LINE[i][1], u)];
+  };
+  function chuteWater(ctx, t) {
+    const total = CHUTE_AT[CHUTE_AT.length - 1];
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(255, 255, 255, .8)";
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < 10; i += 1) {
+      const s = (t * 230 + (i * total) / 10 + (i % 3) * 9) % total;
+      const [x1, y1] = chutePoint(s);
+      const [x2, y2] = chutePoint(Math.min(total, s + 11));
+      if (y2 > SEA_Y) continue;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1 + 5);
+      ctx.lineTo(x2, y2 + 5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Drapeau de baignade en haut du mât du toboggan : ouin ouin quand personne ne se baigne, keur keur sinon.
   let flagMix = 0;
   function bathingFlag(ctx, t, dt, crowd) {
     const swimming = crowd.some((p) => p.body.swim);
@@ -630,30 +766,22 @@
     ctx.stroke();
   }
 
-  // Le pédalo Keur Keur : coque rose, siège, toboggan. Roue à aubes qui tourne quand on y est assis.
+  // Le pédalo Keur Keur : coque rose et siège. Roue à aubes qui tourne quand on y est assis.
   function pedalo(ctx, t, crowd) {
     const [dx, dy] = pedaloMove(t);
-    const image = Ink.sprite(ctx, "plage-pedalo", 170, 96, (g) => {
-      g.translate(64, 62);
-      // Toboggan et sa tour.
-      for (const x of [6, 22]) stroke(g, [[x, -34], [x, 0]], { width: 5, color: INK, inner: "#f7f2ea", innerWidth: 2.4 });
-      for (let y = -28; y < 0; y += 8) stroke(g, [[6, y], [22, y]], { width: 3.4, color: INK, inner: "#f7f2ea", innerWidth: 1.4 });
-      paint(g, hand([[2, -38], [26, -38], [26, -32], [2, -32]], { seed: 151, amp: 0.2 }), { fill: "#f7f2ea", dark: "rgba(0,0,0,.2)", shadow: [0, 2], line: 2.2 });
-      const top = SLIDE.map(([x, y]) => [x, y]);
-      const chute = [...top, [86, 3], ...top.slice().reverse().map(([x, y]) => [x - 2, y + 7])];
-      paint(g, Ink.soften(chute, 1, true), { fill: "#62d9ff", dark: "rgba(10, 60, 120, .45)", light: "rgba(230, 250, 255, .7)", shadow: [0, 3], shine: [0, 2], line: 2.6 });
-      stroke(g, [[50, -16], [50, 0]], { width: 4, color: INK, inner: "#f7f2ea", innerWidth: 1.8 });
+    const image = Ink.sprite(ctx, "plage-pedalo-2", 122, 72, (g) => {
+      g.translate(72, 42);
       // Siège et dossier.
       paint(g, hand([[-46, -36], [-38, -38], [-34, -10], [-42, -8]], { seed: 152, amp: 0.3, round: 2 }), { fill: "#f7f2ea", dark: "rgba(0,0,0,.2)", shadow: [3, 0], line: 2.4 });
       paint(g, hand([[-42, -14], [-12, -14], [-12, -8], [-42, -8]], { seed: 153, amp: 0.2, round: 2 }), { fill: "#ff5c8a", dark: "rgba(120,10,40,.4)", light: "rgba(255,220,230,.5)", shadow: [0, 2], shine: [0, 1], line: 2.2 });
       stroke(g, [[-27, -8], [-27, 0]], { width: 4, color: INK, inner: "#f7f2ea", innerWidth: 1.8 });
       // Pont.
-      paint(g, hand([[-52, -1], [48, -1], [48, 5], [-52, 5]], { seed: 154, amp: 0.3 }), { ...WOOD, shadow: [0, 2], line: 2.4 });
+      paint(g, hand([[-52, -1], [30, -1], [30, 5], [-52, 5]], { seed: 154, amp: 0.3 }), { ...WOOD, shadow: [0, 2], line: 2.4 });
       // Flotteur rose (à moitié dans l'eau).
-      const hull = hand([[-62, 4], [56, 4], [64, 10], [54, 24], [-56, 24], [-66, 12]], { seed: 155, amp: 0.6, round: 2 });
+      const hull = hand([[-62, 4], [34, 4], [42, 10], [32, 24], [-56, 24], [-66, 12]], { seed: 155, amp: 0.6, round: 2 });
       paint(g, hull, { fill: "#ff5c8a", dark: "rgba(120, 10, 40, .5)", light: "rgba(255, 220, 230, .6)", shadow: [0, 5], shine: [0, 3], line: 2.8 });
-      if (IMG.keur) Maps.imageContain(g, IMG.keur, -8, 4, 18, 18);
-      Ink.signText(g, "KEUR KEUR", 30, 14, { size: 10, color: "#fff3cf", seed: 156, line: 2.4 });
+      if (IMG.keur) Maps.imageContain(g, IMG.keur, -48, 4, 18, 18);
+      Ink.signText(g, "KEUR KEUR", 4, 14, { size: 10, color: "#fff3cf", seed: 156, line: 2.4 });
     });
     const x = PEDALO.x + dx;
     const y = PEDALO.y + dy;
@@ -674,7 +802,7 @@
     ctx.strokeStyle = INK;
     ctx.stroke();
     ctx.restore();
-    ctx.drawImage(image, x - 64, y - 62, 170, 96);
+    ctx.drawImage(image, x - 72, y - 42, 122, 72);
   }
 
   // ---------- La vie sous l'eau ----------
@@ -1094,7 +1222,7 @@
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.stroke();
-    for (const x of [SEA.x2 - 6, ...POSTS]) {
+    for (const x of [SEA.x2 - 6, ...POSTS, CHUTE_DIVE, CHUTE_POSTS[2][0]]) {
       ctx.beginPath();
       ctx.ellipse(x, Props.surface(SEA, x, t, 2.2) + 1, 9 + Math.sin(t * 2 + x) * 2, 2.4, 0, 0, TAU);
       ctx.strokeStyle = "rgba(255, 255, 255, .7)";
@@ -1135,13 +1263,13 @@
   Maps.define({
     id: "plage",
     name: "La Plage",
-    art: { decor: "/assets/monde/plage/plage.webp?v=1", mer: "/assets/monde/plage/mer.webp?v=1" },
+    art: { decor: "/assets/monde/plage/plage.webp?v=2", mer: "/assets/monde/plage/mer.webp?v=2" },
     spawn: { x: P(440), y: gy(P(440)) - 2 },
     surfaces,
     climbs,
     waters: [SEA],
     // Le micro du phare émet Immigré FM : fort sur toute la falaise (dès le belvédère), à fond contre
-    // le micro, faible au plongeoir.
+    // le micro, faible le long du toboggan.
     radios: [{ x: MIC.x, y: MIC.top.y1, y2: GALLERY.y1, full: 40, peak: 230, range: 520, zone: { x1: LANDING.x1 - 12, x2: 1300, y1: 60, y2: LANDING.y1 + 14, level: 0.9 } }],
     exits: [
       { side: "left", to: "kafville", spawn: { x: 1240, y: 502, d: -1 } },
