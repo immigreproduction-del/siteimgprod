@@ -37,6 +37,8 @@
   const P = (v) => v * K;
   const span = (x1, x2, y, extra = {}) => ({ x1: P(x1), x2: P(x2), y1: P(y), y2: P(y), ...extra });
   const place = () => Maps.kafville?.img?.place || null;
+  // Le fichier est agrandi (×2, contours encrés) : ses pixels sont plus petits que les coordonnées relevées.
+  const pixels = (image) => (image.naturalWidth || image.width) / 1672;
   function onImage(ctx, draw) {
     ctx.save();
     ctx.scale(K, K);
@@ -212,7 +214,8 @@
       probe.width = w;
       probe.height = h;
       const pc = probe.getContext("2d", { willReadFrequently: true });
-      pc.drawImage(image, x, y, w, h, 0, 0, w, h);
+      const s = pixels(image);
+      pc.drawImage(image, x * s, y * s, w * s, h * s, 0, 0, w, h);
       const data = pc.getImageData(0, 0, w, h);
       const px = data.data;
       for (let i = 0; i < px.length; i += 4) {
@@ -252,15 +255,16 @@
   // ---------- Les vitres de l'image, à rallumer la nuit ----------
 
   // Pixels d'une zone de l'image gardés selon leur couleur (le reste devient transparent), recolorés au
-  // besoin : la vitre ou le hublot à sa forme exacte. null si l'image ne se lit pas.
+  // besoin : la vitre ou le hublot à sa forme exacte, à la finesse du fichier. null si l'image ne se lit pas.
   function pickPixels(image, [x, y, w, h], keep, recolor) {
     try {
+      const s = pixels(image);
       const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = Math.round(w * s);
+      canvas.height = Math.round(h * s);
       const g = canvas.getContext("2d", { willReadFrequently: true });
-      g.drawImage(image, x, y, w, h, 0, 0, w, h);
-      const data = g.getImageData(0, 0, w, h);
+      g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      const data = g.getImageData(0, 0, canvas.width, canvas.height);
       const px = data.data;
       for (let i = 0; i < px.length; i += 4) {
         const [r, gr, b] = [px[i], px[i + 1], px[i + 2]];
@@ -299,23 +303,24 @@
   function archLight(image) {
     const piece = pickPixels(image, ARCH, ARCH_DARK, () => [255, 186, 112]);
     if (!piece) return null;
+    const { width, height } = piece.canvas;
     const g = piece.canvas.getContext("2d");
-    const fade = g.createLinearGradient(0, 0, 0, piece.h);
+    const fade = g.createLinearGradient(0, 0, 0, height);
     fade.addColorStop(0, "rgba(0, 0, 0, .05)");
     fade.addColorStop(0.45, "rgba(0, 0, 0, .4)");
     fade.addColorStop(1, "rgba(0, 0, 0, 1)");
     g.globalCompositeOperation = "destination-in";
     g.fillStyle = fade;
-    g.fillRect(0, 0, piece.w, piece.h);
+    g.fillRect(0, 0, width, height);
     const soft = document.createElement("canvas");
-    soft.width = piece.w;
-    soft.height = piece.h;
+    soft.width = width;
+    soft.height = height;
     const s = soft.getContext("2d");
-    s.filter = "blur(1.2px)";
+    s.filter = `blur(${(1.2 * width) / piece.w}px)`;
     s.drawImage(piece.canvas, 0, 0);
     return { ...piece, canvas: soft };
   }
-  const drawPicked = (c, piece) => piece && c.drawImage(piece.canvas, piece.x, piece.y);
+  const drawPicked = (c, piece) => piece && c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
 
   // ---------- Ciel ----------
 
@@ -381,6 +386,7 @@
       fallback(ctx);
       return;
     }
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, H);
     if (!hillLetters) hillLetters = buildLetters(image);
     if (!glass) glass = buildGlass(image);
@@ -504,14 +510,14 @@
     c.shadowBlur = 0;
   }
 
-  // Le panneau du live : Kafkalino en grand, sur fond violet Twitch.
+  // Le panneau du live : juste Kafkalino, bras ouverts, en grand sur fond violet Twitch.
   function billboard(c) {
     c.save();
     c.clip(Ink.pathOf(BILLBOARD));
     const [ox, oy] = BILLBOARD[0];
     c.translate(ox, oy);
     c.rotate(-0.061);
-    const glow = c.createRadialGradient(140, 56, 8, 140, 56, 150);
+    const glow = c.createRadialGradient(98, 50, 8, 98, 50, 150);
     glow.addColorStop(0, "#c08bff");
     glow.addColorStop(0.55, "#9146ff");
     glow.addColorStop(1, "#5a20b8");
@@ -520,7 +526,7 @@
     c.fillStyle = "rgba(255, 255, 255, .08)";
     for (let i = 0; i < 12; i += 1) {
       c.save();
-      c.translate(140, 56);
+      c.translate(98, 50);
       c.rotate((i / 12) * TAU);
       c.beginPath();
       c.moveTo(0, 0);
@@ -529,16 +535,7 @@
       c.fill();
       c.restore();
     }
-    if (IMG.kafka) Maps.imageContain(c, IMG.kafka, 118, 6, 76, 107);
-    Ink.signText(c, "KAFKALINO", 60, 20, { size: 19, color: "#ff8fd0", seed: 93 });
-    paint(c, hand([[10, 34], [46, 33], [46, 48], [10, 49]], { seed: 94, amp: 0.3, round: 3 }), { fill: "#eb0400", line: 1.8, heavy: false });
-    centered(c, `800 9px ${SIGN}`, "#fff");
-    c.fillText("● LIVE", 28, 41.5);
-    Ink.signText(c, "sur twitch", 78, 41.5, { size: 10, color: "#ffffff", seed: 95 });
-    Ink.signText(c, "le rageux le plus", 58, 62, { size: 10, color: "#ffe9f4", seed: 96 });
-    Ink.signText(c, "doux de twitch ♥", 58, 76, { size: 10, color: "#ffe9f4", seed: 97 });
-    paint(c, hand([[18, 86], [86, 85], [86, 106], [18, 107]], { seed: 98, amp: 0.3 }), { fill: "#d6b77c", line: 1.8, heavy: false });
-    Maps.imageContain(c, IMG.plaque, 20, 87, 64, 19);
+    if (IMG.kafka) Maps.imageContain(c, IMG.kafka, 0, 2, 198, 112);
     c.restore();
   }
 
@@ -777,6 +774,107 @@
     c.restore();
   }
 
+  // Deux lanternes de fer de part et d'autre de l'arche de l'Appartakaf : éteintes le jour, une vraie
+  // flamme la nuit.
+  const LANTERNS = [[154, 428], [278, 428]];
+  function lantern(c, [x, y], t, i, lit) {
+    c.save();
+    c.translate(x, y);
+    c.lineJoin = "round";
+    const iron = "#3a2742";
+    // La patte fixée au mur et le crochet.
+    c.fillStyle = iron;
+    c.fillRect(-3.5, -24, 7, 6);
+    stroke(c, [[0, -18], [0, -13]], { width: 2, color: INK });
+    // Le toit pointu et sa boule.
+    paint(c, [[-9, -6], [9, -6], [0, -15]], { fill: iron, line: 1.8, heavy: false });
+    c.beginPath();
+    c.arc(0, -15.5, 1.8, 0, TAU);
+    c.fillStyle = iron;
+    c.fill();
+    // La cage vitrée.
+    c.beginPath();
+    c.rect(-6.5, -6, 13, 15);
+    if (lit) {
+      const inside = c.createRadialGradient(0, 4, 1, 0, 3, 11);
+      inside.addColorStop(0, "#fff4c8");
+      inside.addColorStop(1, "#ffb347");
+      c.fillStyle = inside;
+    } else c.fillStyle = "rgba(255, 238, 196, .8)";
+    c.fill();
+    c.lineWidth = 1.8;
+    c.strokeStyle = INK;
+    c.stroke();
+    // La bougie, et sa flamme la nuit.
+    c.fillStyle = "#fff6ea";
+    c.fillRect(-1.6, 3, 3.2, 5.5);
+    if (lit) {
+      const f = flame(t, i);
+      c.save();
+      c.translate(0, 3);
+      c.scale(f, 1.1 * f + 0.1 * Math.sin(t * 17 + i));
+      c.beginPath();
+      c.moveTo(0, -6.5);
+      c.quadraticCurveTo(3, -2, 0, 0);
+      c.quadraticCurveTo(-3, -2, 0, -6.5);
+      c.fillStyle = "#fff8d0";
+      c.shadowColor = "#ffa630";
+      c.shadowBlur = 6;
+      c.fill();
+      c.restore();
+    }
+    // Les montants, devant la flamme, et le pied.
+    stroke(c, [[0, -6], [0, 2]], { width: 1.2, color: INK });
+    paint(c, [[-7.5, 9], [7.5, 9], [4, 13], [-4, 13]], { fill: iron, line: 1.6, heavy: false });
+    c.restore();
+  }
+
+  // Une guirlande d'ampoules en festons sous les créneaux du château : pastel le jour, la nuit elles
+  // s'allument (or et rose) et scintillent chacune à son rythme.
+  const GARLAND_HOOKS = [8, 72, 136, 200, 264, 328, 392, 420].map((x) => [x, x < 330 ? 364 : 366]);
+  const GARLAND = [];
+  for (let i = 1; i < GARLAND_HOOKS.length; i += 1) {
+    const [a, b] = [GARLAND_HOOKS[i - 1], GARLAND_HOOKS[i]];
+    const sag = 7 + (b[0] - a[0]) * 0.03;
+    const at = (k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k) + sag * 4 * k * (1 - k)];
+    GARLAND.push({ a, b, sag, bulbs: (b[0] - a[0] > 40 ? [0.25, 0.5, 0.75] : [0.5]).map(at) });
+  }
+  function garland(c, t, lit) {
+    if (!lit) {
+      c.beginPath();
+      for (const { a, b, sag } of GARLAND) {
+        c.moveTo(a[0], a[1]);
+        c.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag * 2, b[0], b[1]);
+      }
+      c.lineWidth = 1.3;
+      c.strokeStyle = "rgba(40, 20, 40, .85)";
+      c.stroke();
+    }
+    let n = 0;
+    for (const { bulbs } of GARLAND) {
+      for (const [x, y] of bulbs) {
+        const warm = n % 2 === 0;
+        const twinkle = 0.7 + 0.3 * Math.sin(t * (1.3 + (n % 5) * 0.37) + n * 1.7);
+        if (lit) {
+          c.save();
+          c.globalAlpha *= twinkle;
+          glow(c, x, y + 2, 9, 0.6, warm ? WARM_LIGHT : PINK_LIGHT);
+          c.restore();
+        }
+        c.beginPath();
+        c.ellipse(x, y + 2.4, 2.4, 3, 0, 0, TAU);
+        c.fillStyle = lit ? (warm ? "#fff2c2" : "#ffd6ef") : warm ? "#ffe7a6" : "#ffc2e2";
+        c.fill();
+        if (!lit) {
+          c.lineWidth = 0.9;
+          c.strokeStyle = INK;
+          c.stroke();
+        }
+        n += 1;
+      }
+    }
+  }
+
   // Les yeux du prisonnier, qui clignent au fond du cachot.
   function prisoner(c, t) {
     const blink = t % 4.3 < 0.15;
@@ -809,22 +907,26 @@
   const marqueeBulbs = (c, t, night) => chaser(c, MARQUEE_BULBS, t, { night, colors: MARQUEE_COLORS, step: -0.5, size: 2.8 });
   const billboardBulbs = (c, t, night) => chaser(c, BILLBOARD_BULBS, t, { night, colors: BILLBOARD_COLORS, step: 1, size: 3.4 });
 
-  // Le néon « ♥ !love » sur la lucarne du milieu : le mot reste allumé, le cœur bat (boum-boum).
+  // Le néon « ♥ !love » sur la lucarne du milieu, allumé jour et nuit : un cadre en tube rose, le mot,
+  // et le cœur qui bat (boum-boum). Plus vif la nuit.
   function loveSign(c, t, night) {
     const [ox, oy] = LOVE_SIGN;
-    if (!night) paint(c, hand([[ox - 22, oy - 8], [ox + 22, oy - 9], [ox + 22, oy + 8], [ox - 22, oy + 9]], { seed: 91, amp: 0.3 }), { fill: "#24112e", line: 2, heavy: false });
+    if (!night) paint(c, hand([[ox - 34, oy - 12], [ox + 34, oy - 13], [ox + 34, oy + 12], [ox - 34, oy + 13]], { seed: 91, amp: 0.3, round: 4 }), { fill: "#1d0d26", dark: "rgba(0,0,0,.4)", shadow: [2, 2], line: 2.4, heavy: false });
     const phase = t % 1.1;
     const beat = phase < 0.12 || (phase > 0.22 && phase < 0.34);
-    if (night) {
-      c.shadowColor = "#ff2fa8";
-      c.shadowBlur = 6;
-    }
-    heart(c, ox - 13, oy + 0.5, beat ? 4.6 : 3.8);
-    c.fillStyle = night ? (beat ? "#fff0fa" : "#ffb3dd") : beat ? "#ff9fd4" : "#ff4fa3";
+    c.save();
+    c.shadowColor = "#ff2fa8";
+    c.shadowBlur = night ? 9 : 5;
+    Art.roundRect(c, ox - 30, oy - 9, 60, 18, 6);
+    c.lineWidth = 1.6;
+    c.strokeStyle = night ? "#ffc6e8" : "#ff6fc4";
+    c.stroke();
+    heart(c, ox - 18, oy + 0.5, beat ? 5.6 : 4.6);
+    c.fillStyle = night ? (beat ? "#ffffff" : "#ffc6e8") : beat ? "#ffb8e0" : "#ff4fb0";
     c.fill();
-    centered(c, `800 10px ${SIGN}`, night ? "#ffe2f3" : "#ff8fcf");
-    c.fillText("!love", ox + 5, oy + 1);
-    c.shadowBlur = 0;
+    centered(c, `800 14px ${SIGN}`, night ? "#fff0fa" : "#ffd0ec");
+    c.fillText("!love", ox + 7, oy + 1.5);
+    c.restore();
   }
 
   // Le son de la boîte à travers la porte : un coup de grosse caisse à 124 BPM (1 au coup, puis retombe).
@@ -1143,6 +1245,8 @@
 
     onImage(ctx, (c) => {
       prisoner(c, t);
+      garland(c, t, false);
+      LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, false));
       decibelUpdate(t, dt, crowd);
       decibelDisplay(c, t);
       wheel(c, t);
@@ -1235,20 +1339,23 @@
         ctx.save();
         ctx.clip(pond);
         ctx.globalAlpha = 0.8;
-        ctx.drawImage(image, left / K, WATER.y / K, 72 / K, h / K, left, WATER.y, 72, h);
+        const s = pixels(image) / K;
+        ctx.drawImage(image, left * s, WATER.y * s, 72 * s, h * s, left, WATER.y, 72, h);
         ctx.restore();
       }
     }
     Props.water(ctx, t, dt, crowd, WATER, land.samples, { colors: [CLEAR, CLEAR], line: CLEAR, glints: 0 });
   }
 
-  // ---------- La nuit : fenêtres, néons, ampoules et écrans s'allument ----------
+  // ---------- La nuit : Kafville éclairée ----------
 
   // Petit grésillement, comme le néon de l'ampoule : léger frémissement et, de temps en temps, un raté.
   function flicker(t, i) {
     const miss = (t * 0.37 + i * 0.29) % 1 < 0.025 ? 0.45 : 1;
     return (0.9 + 0.1 * Math.sin(t * 19 + i * 2.1)) * miss;
   }
+  // Une flamme : ça danse plus vite et plus doucement qu'un néon.
+  const flame = (t, i) => 0.85 + 0.1 * Math.sin(t * 11 + i * 3) + 0.05 * Math.sin(t * 23 + i);
 
   function glow(c, x, y, r, alpha, [red, green, blue]) {
     const g = c.createRadialGradient(x, y, 2, x, y, r);
@@ -1261,38 +1368,93 @@
   const PINK_LIGHT = [255, 100, 205];
   const BULB_LIGHT = [255, 150, 225];
   const WARM_LIGHT = [255, 200, 110];
+  const GOLD_LIGHT = [255, 210, 120];
+  const RED_LIGHT = [255, 70, 70];
+  const PURPLE_LIGHT = [170, 120, 255];
 
-  // Tache de lumière aplatie, posée sur le sol sous une lampe.
-  function groundPool(c, x, y, r, alpha, color) {
-    c.save();
-    c.translate(x, y);
-    c.scale(1, 0.2);
-    glow(c, 0, 0, r, alpha, color);
-    c.restore();
+  // Ce que les lumières éclairent vraiment. Le voile de la nuit assombrit tout ; ce champ de lumière,
+  // posé par-dessus en « color-dodge », multiplie les couleurs du décor (la lune un peu partout, beaucoup
+  // plus près des lampes) : le décor retrouve ses couleurs là où c'est éclairé, sans voile de brouillard,
+  // et les personnages qui passent dans la lumière s'éclairent aussi. Valeurs gardées sous ~0,6 (au-delà,
+  // ça brûle). [x, y, rayon, couleur, force, étirement vertical], en coordonnées de l'image.
+  const MOON = [50, 56, 84];
+  const NIGHT_LIGHTS = [
+    // Le château mis en lumière : projecteurs chauds au pied des murs, la couronne dorée, les fenêtres.
+    [55, 575, 250, WARM_LIGHT, 0.3, 1.6],
+    [215, 590, 230, WARM_LIGHT, 0.34, 1.5],
+    [385, 575, 250, WARM_LIGHT, 0.3, 1.6],
+    [232, 195, 115, GOLD_LIGHT, 0.32, 1],
+    [67, 292, 70, WARM_LIGHT, 0.22, 1],
+    [385, 320, 70, WARM_LIGHT, 0.22, 1],
+    [352, 471, 70, WARM_LIGHT, 0.2, 1],
+    // Les ampoules du Love, le décibelmètre, les lettres KAFKALINO, l'îlot et sa pièce.
+    [731, 690, 190, PINK_LIGHT, 0.36, 1],
+    [1072, 670, 190, PINK_LIGHT, 0.36, 1],
+    [690, 548, 120, RED_LIGHT, 0.22, 1],
+    [905, 600, 170, PINK_LIGHT, 0.24, 0.8],
+    [883, 380, 90, GOLD_LIGHT, 0.2, 1],
+    // La Kafboîte et le panneau du live.
+    [1527, 615, 210, PINK_LIGHT, 0.36, 1],
+    [1533, 548, 130, GOLD_LIGHT, 0.2, 1],
+    [1519, 230, 250, PURPLE_LIGHT, 0.3, 1.1],
+  ];
+  let lightField = null;
+  function buildLightField(image) {
+    const field = document.createElement("canvas");
+    field.width = W;
+    field.height = H;
+    const g = field.getContext("2d");
+    g.fillStyle = `rgb(${MOON.join(", ")})`;
+    g.fillRect(0, 0, W, H);
+    g.scale(K, K);
+    g.globalCompositeOperation = "lighter";
+    for (const [x, y, r, [red, green, blue], force, stretch] of [...NIGHT_LIGHTS, ...LANTERNS.map(([x, y]) => [x, y + 10, 120, WARM_LIGHT, 0.32, 1])]) {
+      g.save();
+      g.translate(x, y);
+      g.scale(1, stretch);
+      const pool = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      pool.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${force})`);
+      pool.addColorStop(0.45, `rgba(${red}, ${green}, ${blue}, ${force * 0.55})`);
+      pool.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+      g.fillStyle = pool;
+      g.fillRect(-r, -r, r * 2, r * 2);
+      g.restore();
+    }
+    // Seulement sur le décor : le ciel garde sa nuit.
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(image, 0, 0, W, H);
+    return field;
   }
 
-  // Peint après le voile de la nuit (donc pas assombri). D'abord des halos serrés en « screen » autour de
-  // chaque source, puis les sources elles-mêmes, nettes : les vraies vitres de l'image, l'arche, les
-  // néons, les ampoules, les écrans. Rien de jour ; tout s'allume au crépuscule.
+  // Peint après le voile de la nuit. D'abord le champ de lumière, puis de petits halos en « screen » autour
+  // des sources, puis les sources elles-mêmes, nettes : les vraies vitres de l'image, l'arche, les
+  // lanternes et la guirlande du château, les néons, les ampoules, les écrans. Tout s'allume au crépuscule.
   function light(ctx, t, sky) {
     const on = smooth(0.22, 0.6, 1 - sky.light);
     if (on < 0.01) return;
+    const image = place();
+    if (image && !lightField) lightField = buildLightField(image);
+    if (lightField) {
+      ctx.save();
+      ctx.globalCompositeOperation = "color-dodge";
+      ctx.globalAlpha = on;
+      ctx.drawImage(lightField, 0, 0, W, H);
+      ctx.restore();
+    }
     onImage(ctx, (c) => {
       c.globalCompositeOperation = "screen";
-      CASTLE_WINDOWS.forEach(([x, y, w, h]) => glow(c, x + w / 2, y + h / 2, h * 0.9, 0.38 * on, WARM_LIGHT));
-      glow(c, GATE.x, 540, 62, 0.28 * on, WARM_LIGHT);
-      groundPool(c, GATE.x, 563, 70, 0.4 * on, WARM_LIGHT);
+      CASTLE_WINDOWS.forEach(([x, y, w, h]) => glow(c, x + w / 2, y + h / 2, h * 0.8, 0.3 * on, WARM_LIGHT));
+      glow(c, GATE.x, 540, 60, 0.22 * on, WARM_LIGHT);
+      LANTERNS.forEach(([x, y], i) => glow(c, x, y + 4, 30, 0.5 * on * flame(t, i), WARM_LIGHT));
       HOOKS.forEach((hook, i) => {
-        const f = flicker(t, i) * on;
         const [cx, cy] = bulbCenter(hook, t, i);
-        glow(c, cx, cy, 38, 0.42 * f, BULB_LIGHT);
-        groundPool(c, cx, gy(P(hook[0])) / K + 3, 60, 0.3 * f, PINK_LIGHT);
+        glow(c, cx, cy, 36, 0.42 * flicker(t, i) * on, BULB_LIGHT);
       });
       const kick = clubKick(t);
       PORTHOLES.forEach(([x, y]) => glow(c, x, y, 17, (0.25 + 0.25 * kick) * on, PINK_LIGHT));
-      glow(c, LOVE_SIGN[0], LOVE_SIGN[1], 34, 0.3 * on, PINK_LIGHT);
-      // Le panneau du live : l'écran rayonne un peu autour de lui.
-      glow(c, 1519, 216, 125, 0.16 * on, [170, 110, 255]);
+      glow(c, LOVE_SIGN[0], LOVE_SIGN[1], 44, 0.4 * on, PINK_LIGHT);
+      glow(c, 1519, 216, 125, 0.14 * on, PURPLE_LIGHT);
 
       c.globalCompositeOperation = "source-over";
       c.globalAlpha = on;
@@ -1303,6 +1465,8 @@
         c.globalAlpha = on;
       }
       gateSign(c, true);
+      garland(c, t, true);
+      LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, true));
       // Les lettres KAFKALINO s'allument en néon.
       if (hillLetters) {
         c.globalAlpha = on * (0.88 + 0.12 * flicker(t, 9));
@@ -1318,7 +1482,7 @@
       c.globalAlpha = on;
       // Les écrans : le décibelmètre et le panneau du live restent vifs dans le noir.
       decibelDisplay(c, t);
-      c.globalAlpha = on * 0.88;
+      c.globalAlpha = on * 0.9;
       billboard(c);
       c.globalAlpha = on;
       billboardBulbs(c, t, true);
@@ -1333,7 +1497,7 @@
   Maps.define({
     id: "kafville",
     name: "Kafville",
-    art: { place: "/assets/monde/kafville/place.webp?v=1" },
+    art: { place: "/assets/monde/kafville/place.webp?v=2" },
     spawn: { x: P(330), y: gy(P(330)) },
     surfaces,
     climbs,
