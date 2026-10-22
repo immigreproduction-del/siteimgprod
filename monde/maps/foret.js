@@ -534,7 +534,7 @@
     waters: [STREAM],
     exits: [
       { side: "left", to: "toits", spawn: { x: 1236, y: 624, d: -1 } },
-      { side: "right", to: "kafville", spawn: { x: 44, y: 592, d: 1 } },
+      { side: "right", to: "kafville", spawn: { x: 44, y: 404, d: 1 } },
     ],
     sky: SKY,
     paintSky,

@@ -522,7 +522,7 @@
     screen: SCREEN,
     bar: { x1: BAR.x1 - 20, x2: W, top: BAR.top, tap: 1133, slide: [BAR.x1 + 14, BAR.x2 - 14] },
     exits: [
-      { to: "kafville", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 194, y: 570, d: 1 } },
+      { to: "kafville", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 165, y: 427, d: 1 } },
       { side: "left", to: "boite", spawn: { x: 1236, y: 600, d: -1 } },
     ],
     paintSky,

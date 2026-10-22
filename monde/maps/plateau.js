@@ -688,7 +688,7 @@
     climbs,
     exits: [
       { to: "toits", door: { x: DOOR_LEFT.x, w: DOOR_LEFT.w }, spawn: { x: 253, y: 280, d: 1 } },
-      { to: "kafville", door: { x: DOOR_RIGHT.x, w: DOOR_RIGHT.w }, spawn: { x: 1187, y: 560, d: -1 } },
+      { to: "kafville", door: { x: DOOR_RIGHT.x, w: DOOR_RIGHT.w }, spawn: { x: 1166, y: 508, d: -1 } },
     ],
     paintSky,
     paintBack,

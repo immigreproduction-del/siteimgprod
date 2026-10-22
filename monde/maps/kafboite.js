@@ -902,7 +902,7 @@
     // La cabine du DJ : devant ou sur l'estrade, on lance confettis, fumée ou lasers.
     dj: { x1: P(700), x2: P(1023), floor: FLOOR },
     exits: [
-      { to: "kafville", door: { x: DOOR.x - P(20), w: P(110), y: DOOR.y }, spawn: { x: 194, y: 570, d: 1 } },
+      { to: "kafville", door: { x: DOOR.x - P(20), w: P(110), y: DOOR.y }, spawn: { x: 165, y: 427, d: 1 } },
       { side: "right", to: "vieilleboite", spawn: { x: 150, y: 600, d: 1 } },
     ],
     paintSky,
