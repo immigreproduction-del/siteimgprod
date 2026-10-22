@@ -84,11 +84,12 @@
 
   const throneSeat = span(THRONE.x1, THRONE.x2, THRONE.y, { seat: true });
   const ISLAND = span(738, 1022, 436);                     // l'îlot du vote du jour
+  const RAMPART = span(-30, 428, 354);
   const COIN_TOP = span(COIN.x - 15, COIN.x + 15, COIN.y - COIN.r);
   const BRANCHES = [span(1065, 1295, 490), span(1300, 1445, 405)];
   const surfaces = [
     ...land.surfaces,
-    span(-30, 428, 354),                                   // chemin de ronde
+    RAMPART,                                               // chemin de ronde
     span(140, 322, 240),                                   // haut du donjon
     throneSeat,                                            // le trône du Bon Roi
     span(METER.x1, METER.x2, METER.top),                   // sur le décibelmètre
@@ -1044,6 +1045,58 @@
     c.restore();
   }
 
+  // La trappe du chemin de ronde, entre la tour du Bon Roi et la tourelle de droite : elle descend à la
+  // Kafkuisine (on en ressort par son Velux). Le haut d'une échelle, le couvercle relevé, un peu de
+  // vapeur de la cuisine ; la nuit, la lumière de la cuisine monte du trou. Le couvercle claque quand
+  // quelqu'un y descend.
+  const HATCH = { x: 330, y: 354, w: 30 };
+  let hatchAt = -99;
+  function hatch(c, t) {
+    const wood = "#9b6238";
+    const dark = "#6e4226";
+    c.save();
+    c.translate(HATCH.x, HATCH.y);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    // La vapeur de la cuisine, derrière tout le reste.
+    for (let i = 0; i < 3; i += 1) {
+      const k = (t * 0.32 + i / 3) % 1;
+      c.beginPath();
+      c.arc(Math.sin(k * 5 + i * 2) * 4, -4 - k * 34, 2.5 + k * 4.5, 0, TAU);
+      c.fillStyle = `rgba(255, 255, 255, ${(0.42 * Math.sin(k * Math.PI)).toFixed(3)})`;
+      c.fill();
+    }
+    // La bouche de la trappe, vue d'un peu au-dessus, avec son cadre de bois.
+    c.beginPath();
+    c.ellipse(0, 0, 13.5, 4.2, 0, 0, TAU);
+    c.fillStyle = "#2a1626";
+    c.fill();
+    c.lineWidth = 2.2;
+    c.strokeStyle = dark;
+    c.stroke();
+    // Le haut de l'échelle qui sort du trou.
+    for (const x of [-5.5, 5.5]) paint(c, [[x - 1.3, 2], [x + 1.3, 2], [x + 1.3, -15], [x - 1.3, -15]], { fill: wood, line: 1.3, heavy: false });
+    for (const y of [-2.5, -10]) paint(c, [[-5, y - 1], [5, y - 1], [5, y + 1], [-5, y + 1]], { fill: "#c08a55", line: 1.1, heavy: false });
+    // Le couvercle relevé, charnière à droite ; il bat un moment quand on passe.
+    const since = t - hatchAt;
+    const kick = since < 1.6 ? 0.45 * Math.exp(-since * 2.6) * Math.sin(since * 16) : 0;
+    c.save();
+    c.translate(12.5, -0.5);
+    c.rotate(1.85 + kick);
+    paint(c, [[-26, -2.6], [0, -2.6], [0, 2.6], [-26, 2.6]], { fill: wood, line: 1.6, heavy: false });
+    stroke(c, [[-17.5, -2.4], [-17.5, 2.4]], { width: 0.9, color: dark });
+    stroke(c, [[-9, -2.4], [-9, 2.4]], { width: 0.9, color: dark });
+    c.fillStyle = "#3a2742";
+    c.fillRect(-5.5, -3, 3.2, 6);
+    c.beginPath();
+    c.arc(-21, -4.6, 2, 0, TAU);
+    c.lineWidth = 1.2;
+    c.strokeStyle = "#3a2742";
+    c.stroke();
+    c.restore();
+    c.restore();
+  }
+
   // Une guirlande d'ampoules en festons sous les créneaux du château : pastel le jour, la nuit elles
   // s'allument (or et rose) et scintillent chacune à son rythme.
   const GARLAND_HOOKS = [8, 72, 136, 200, 264, 328, 392, 420].map((x) => [x, x < 330 ? 364 : 366]);
@@ -1701,7 +1754,12 @@
       const body = person.body;
       const was = seen.get(person) || { down: true, jumped: body.jumped, landed: body.landed };
       const down = Boolean(body.k & KEY.down);
-      if (down && !was.down) useAt(person)?.use(person, t);
+      if (down && !was.down) {
+        if (body.ground === RAMPART && Math.abs(body.x / K - HATCH.x) < HATCH.w / 2) {
+          hatchAt = t;
+          sfx("thunk", HATCH.x, HATCH.y, 0.6);
+        } else useAt(person)?.use(person, t);
+      }
       // Un saut qui part de l'îlot, sous un panneau.
       if (body.jumped !== was.jumped && Math.abs(body.y - ISLAND.y1) < 24) {
         const sign = SIGNS.find((s) => Math.abs(body.x / K - s.x) < 34);
@@ -1769,6 +1827,7 @@
       chalkboard(c, t);
       garland(c, t, false);
       LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, lanternLit(i, t)));
+      hatch(c, t);
       decibelUpdate(t, dt, crowd);
       decibelDisplay(c, t);
       wheel(c, t);
@@ -1978,6 +2037,7 @@
       c.globalCompositeOperation = "screen";
       CASTLE_WINDOWS.forEach(([x, y, w, h]) => glow(c, x + w / 2, y + h / 2, h * 0.8, 0.3 * on, WARM_LIGHT));
       glow(c, GATE.x, 540, 60, 0.22 * on, WARM_LIGHT);
+      glow(c, HATCH.x, HATCH.y - 6, 24, 0.5 * on, WARM_LIGHT);
       LANTERNS.forEach(([x, y], i) => {
         const boost = 1 + lanternBoost(i, t);
         glow(c, x, y + 4, 30 * boost, Math.min(0.9, 0.5 * on * flame(t, i) * boost), WARM_LIGHT);
@@ -2050,6 +2110,8 @@
       // L'Appartakaf (cartes à part) : la porte ne s'ouvre qu'une fois la carte chargée. On arrive
       // au bord gauche du Kafkanap (valeur provisoire, en attendant ses surfaces).
       { to: "kafkanap", door: { x: P(GATE.x), w: P(GATE.w), y: P(GATE.y) }, spawn: { x: 90, y: 600, d: 1 } },
+      // La trappe du chemin de ronde descend à la Kafkuisine : on arrive sous le Velux.
+      { to: "kafkuisine", door: { x: P(HATCH.x), w: P(HATCH.w), y: P(HATCH.y) }, spawn: { x: 380, y: 170, d: 1 } },
     ],
     paintSky,
     animateSky,
