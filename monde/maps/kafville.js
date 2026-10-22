@@ -1497,7 +1497,7 @@
   Maps.define({
     id: "kafville",
     name: "Kafville",
-    art: { place: "/assets/monde/kafville/place.webp?v=2" },
+    art: { place: "/assets/monde/kafville/place.webp?v=3" },
     spawn: { x: P(330), y: gy(P(330)) },
     surfaces,
     climbs,
