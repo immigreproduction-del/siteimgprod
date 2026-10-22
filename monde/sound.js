@@ -654,10 +654,12 @@
 
   // ---------- Immigré FM ----------
 
-  // La grille : les sons d'Immigré Prod bout à bout, en boucle depuis le 1er janvier 2026.
-  // Tout le monde calcule le même titre et la même seconde avec l'horloge du serveur :
-  // deux joueurs au pied de l'antenne entendent exactement la même chose.
-  const PLAYLIST = [
+  // La grille : tous les sons d'Immigré Prod (les trois comptes SoundCloud, lus dans /api/tracks),
+  // bout à bout depuis le 1er janvier 2026. Chaque tour passe tous les titres une fois, dans un ordre
+  // mélangé différent à chaque tour. Tout le monde calcule le même titre et la même seconde avec
+  // l'horloge du serveur : deux joueurs au pied de l'antenne entendent exactement la même chose.
+  // Sans le catalogue (site injoignable), la radio se rabat sur cette liste.
+  let PLAYLIST = [
     ["wwj", 334926], // Wild Wild James
     ["teamsexegaylgbtv2", 223702], // TEAM SEXE (Gay LGBT Remix) V2
     ["ouga-x-revive-v2", 214486], // OUGA x REVIVE V2
@@ -678,15 +680,65 @@
     ["fafanou-grosse-merde-2026-remix-5", 159086], // Fafanou grosse merde (2026 REMIX)
     ["synthwave-aeem2026-remix-4", 224203], // SYNTHWAVE AEEM (2026 REMIX)
     ["le-bar-dansant-2026-remix-9", 202406], // Le Bar Dansant (2026 REMIX)
-  ];
+  ].map(([slug, ms]) => [`${RADIO_URL}/${slug}`, ms]);
   const ON_AIR_SINCE = Date.UTC(2026, 0, 1);
-  const LOOP = PLAYLIST.reduce((sum, [, ms]) => sum + ms, 0);
-  const trackUrl = (index) => `${RADIO_URL}/${PLAYLIST[index][0]}`;
+  let LOOP = PLAYLIST.reduce((sum, [, ms]) => sum + ms, 0);
+  const trackUrl = (index) => PLAYLIST[index][0];
+
+  // Le catalogue complet, lu une fois. Trié par numéro SoundCloud : la même liste chez tout le monde.
+  let catalog = null;
+  function loadCatalog() {
+    catalog ||= fetch("/api/tracks")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        const tracks = (data?.tracks || [])
+          .filter((track) => /^https:\/\/soundcloud\.com\//.test(track.srcUrl || "") && Number(track.durationMs) > 30000)
+          .sort((a, b) => String(a.soundcloudId).localeCompare(String(b.soundcloudId), "en", { numeric: true }));
+        if (tracks.length < 2) return;
+        PLAYLIST = tracks.map((track) => [track.srcUrl, Number(track.durationMs)]);
+        LOOP = PLAYLIST.reduce((sum, [, ms]) => sum + ms, 0);
+        order = null;
+      })
+      .catch(() => {});
+    return catalog;
+  }
+
+  // L'ordre d'un tour : un mélange tiré du numéro du tour (le même pour tous). Le premier titre
+  // d'un tour n'est jamais le dernier du tour d'avant.
+  function shuffled(round) {
+    let seed = (round * 2654435761 + 12345) >>> 0;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const list = PLAYLIST.map((_, index) => index);
+    for (let i = list.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+  let order = null;
+  function orderOf(round) {
+    if (order?.round !== round) {
+      const list = shuffled(round);
+      const before = shuffled(round - 1);
+      if (list.length > 1 && list[0] === before[before.length - 1]) [list[0], list[1]] = [list[1], list[0]];
+      order = { round, list };
+    }
+    return order.list;
+  }
+
   // Heure partagée en ms (app.js branche l'horloge du serveur ; à défaut, l'heure de l'appareil).
   let sharedNow = () => Date.now();
   function onAirNow(ahead = 0) {
-    let left = (((sharedNow() + ahead - ON_AIR_SINCE) % LOOP) + LOOP) % LOOP;
-    for (let index = 0; index < PLAYLIST.length; index += 1) {
+    const since = sharedNow() + ahead - ON_AIR_SINCE;
+    const round = Math.floor(since / LOOP);
+    let left = since - round * LOOP;
+    for (const index of orderOf(round)) {
       if (left < PLAYLIST[index][1]) return { index, at: left };
       left -= PLAYLIST[index][1];
     }
@@ -764,7 +816,7 @@
 
     ensure() {
       if (this.loading) return;
-      this.loading = loadScript("https://w.soundcloud.com/player/api.js").then(() => {
+      this.loading = Promise.all([loadScript("https://w.soundcloud.com/player/api.js"), loadCatalog()]).then(() => {
         const frame = document.createElement("iframe");
         frame.allow = "autoplay";
         frame.title = "Immigré FM";
