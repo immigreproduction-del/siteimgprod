@@ -491,8 +491,8 @@
     bar: { x1: 898, x2: 946, top: 300, tap: 922, slide: [898, 946], menu: "kafkafe" },
     exits: [
       { side: "left", to: "kafkanap", spawn: { x: 1240, y: 690, d: -1 } },
-      // D'un saut depuis le cadre de la fenêtre de toit : dehors, sur le chemin de ronde du château.
-      { side: "top", x1: 262, x2: 490, y: 50, to: "kafville", spawn: { x: 290, y: 271, d: -1 } },
+      // D'un saut depuis le cadre de la fenêtre de toit : dehors, par la trappe du chemin de ronde.
+      { side: "top", x1: 262, x2: 490, y: 50, to: "kafville", spawn: { x: 253, y: 271, d: -1 } },
     ],
     paintSky,
     animate,
