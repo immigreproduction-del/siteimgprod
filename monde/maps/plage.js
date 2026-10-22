@@ -29,7 +29,7 @@
   const { W, H, SIGN, IMG } = Maps;
   const { INK, paint, hand, stroke, spline, tube, pathOf, terrain, ledge, vertical, lerp } = Ink;
   const TAU = Math.PI * 2;
-  const sfx = (name, x, y) => window.WorldSound?.play(name, { x, y });
+  const sfx = (name, x, y, vol) => window.WorldSound?.play(name, { x, y, vol });
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const smooth = (a, b, v) => {
     const k = clamp((v - a) / (b - a), 0, 1);
@@ -95,6 +95,24 @@
   const BOLLARD = span(802, 834, 614);
   const SPRING = span(1022, 1068, 653, { bounce: 1180 });
   const POSTS = [742, 817, 902, 982, 1052].map(P);
+  // Le feu de camp, entre le panneau KAFVILLE et le bar : une bûche à gauche, le rocher du décor à droite
+  // (log : on y fait griller une guimauve). On arrive de Kafville juste à gauche de la bûche.
+  const FIRE = { x: P(100), y: gy(P(100)) };
+  const LOG = { x1: P(56), x2: P(86), y1: gy(P(71)) - 9, y2: gy(P(71)) - 9, seat: true, log: true };
+  const ROCK_SEAT = { x1: P(122), x2: P(139), y1: P(672), y2: P(672), seat: true, log: true };
+  // La tortue de mer traverse la baie, aller et retour (horloge commune). Sa carapace est un siège au
+  // fond de l'eau : on plonge dessus en tenant ↓ et elle nous emmène.
+  const TURTLE = { x1: P(830), x2: P(1290), y: P(796), period: 56 };
+  const turtleAt = (t) => {
+    const u = (t % TURTLE.period) / TURTLE.period;
+    const going = u < 0.5;
+    return { x: lerp(TURTLE.x1, TURTLE.x2, smooth(0, 1, going ? u * 2 : (1 - u) * 2)), y: TURTLE.y + Math.sin(t * 0.7) * 8, dir: going ? 1 : -1 };
+  };
+  const turtleMove = (t) => {
+    const at = turtleAt(t);
+    return [at.x - TURTLE.x1, at.y - TURTLE.y];
+  };
+  const SHELL = { x1: TURTLE.x1 - 20, x2: TURTLE.x1 + 20, y1: TURTLE.y - 17, y2: TURTLE.y - 17, seat: true, move: turtleMove };
   const PEDALO = { x: P(1262), y: SEA_Y - 8 };
   // Le grand toboggan : une tour au début du ponton (échelle, plateforme, toit rayé et son mât), puis la
   // glissière qui passe au-dessus du ponton et finit dans la mer.
@@ -127,6 +145,8 @@
     PARASOL,
     TRANSAT,
     SAND_COIN,
+    LOG,
+    ROCK_SEAT,
     { x1: P(646), x2: P(676), y1: P(679), y2: P(657) },                                   // marche du sable au ponton
     PIER,
     BOLLARD,
@@ -136,6 +156,7 @@
     SPRING,
     pedal(-50, 28, 0, 0),                                                                 // pont du pédalo
     pedal(-40, -14, -12, -12, { seat: true }),                                            // siège
+    SHELL,                                                                                // carapace de la tortue
     LANDING,                                                                              // belvédère
     span(1363, 1420, 484),                                                                // sa rambarde
     GALLERY,
@@ -244,6 +265,8 @@
     ctx.drawImage(decor, 0, 0, W, H);
     signs(ctx);
     slideTower(ctx);
+    campfireBack(ctx);
+    oasisSign(ctx);
   }
 
   // Le grand toboggan, posé sur le ponton : supports, tour en bois, échelle, plateforme, toit rayé
@@ -416,6 +439,8 @@
     goldCoin(ctx, t);
     sandCastle(ctx, t);
     lighthouseWindow(ctx, t);
+    campfire(ctx, t, dt);
+    beachBall(ctx, t, dt, crowd);
     for (const frog of FROGS) {
       frog.update(dt, t, crowd);
       frog.draw(ctx, t);
@@ -917,6 +942,8 @@
     crab: ["clac clac !", "touche pas à mon trou", "pince !", "mais laisse-moi"],
     transat: ["aaah, les vacances", "réveillez-moi pour l'apéro", "personne me dérange", "crème solaire ?"],
     pedalo: ["pouet pouet", "en avant !", "cap sur le phare", "ça pédale fort"],
+    turtle: ["en route, la tortue !", "tortue express", "on va où, là ?", "plus vite !"],
+    oasis: ["l'Oasis, c'est pour bientôt", "pas encore ouvert par là", "bientôt, l'Oasis"],
     radio: ["On est en direct !", "Immigré FM, j'écoute ?", "Pas de dédicace sans bière.", "Chut, ça enregistre.", "Qui c'est ?", "Repasse après l'émission."],
   };
 
@@ -942,6 +969,7 @@
     coco: { colors: ["#7a4a26"], gravity: 1100, life: 1.1, size: 6 },
     milk: { colors: ["#fffaf0", "#efe8da"], gravity: 900, life: 0.7, size: 2.2 },
     spray: { colors: ["#ffffff", "#bff0ff"], gravity: 900, life: 0.5, size: 2.6 },
+    ember: { colors: ["#ffd23e", "#ffb13b", "#ff6a3d"], gravity: -50, life: 1.4, size: 1.8 },
     straw: { colors: ["#e8c36a", "#c99a45"], gravity: 160, life: 1.6, size: 5 },
   };
   function burst(kind, x, y, count, { spread = 80, up = 120 } = {}) {
@@ -997,12 +1025,15 @@
     const nut = nuts.find((n) => n.state === "free" && n.grounded && Math.abs(n.x - b.x) < 26 && Math.abs(n.y - b.y) < 24);
     if (nut) return { x: nut.x, use: (p, t) => crackNut(nut, p, t) };
     if (crabState.mode === "hidden" && Math.abs(crabState.x - b.x) < 36) return { x: crabState.x, use: digCrab };
+    if (ball.state === "ground" && Math.abs(ball.x - b.x) < 28 && Math.abs(ball.y + BALL.r - b.y) < 20) return { x: ball.x, use: lobBall };
+    if (Math.abs(b.x - FIRE.x) <= P(12)) return { x: FIRE.x, use: stokeFire };
     if (Math.abs(b.x - BUCKET.x) <= BUCKET.half) return { x: BUCKET.x, use: buildCastle };
     if (Math.abs(b.x - DOOR.x) <= DOOR.half) return { x: DOOR.x, use: knock };
     return null;
   }
 
   const seen = new WeakMap();
+  let oasisAt = -99;
   function uses(t, dt, crowd) {
     for (const person of crowd) {
       const b = person.body;
@@ -1016,6 +1047,11 @@
       // Le grand toboggan : un whoosh au départ, et l'eau gicle derrière tout le long.
       if (slide && !was.slide) sfx("whoosh", b.x, b.y);
       if (slide && Math.random() < dt * 30) burst("spray", b.x - b.d * 10, b.y - 4, 1, { spread: 40, up: 160 });
+      // Au bord droit, vers l'Oasis qui n'existe pas encore.
+      if (b.k & KEY.right && b.ground && b.x >= W - 15 && t - oasisAt > 8) {
+        oasisAt = t;
+        talk("oasis", b.x, headY(person) - 48, pick(LINES.oasis, person, t, 11), t);
+      }
       seen.set(person, { down, landed: b.landed, bounced: b.bounced, sit: b.sit, slide });
     }
   }
@@ -1040,6 +1076,7 @@
   function satOn(person, t) {
     const b = person.body;
     if (b.ground === TRANSAT) talk("transat", b.x, headY(person) - 48, pick(LINES.transat, person, t, 8), t);
+    else if (b.ground === SHELL) talk("tortue", b.x, headY(person) - 48, pick(LINES.turtle, person, t, 10), t);
     else if (b.ground?.move === pedaloMove) {
       talk("pedalo", b.x, headY(person) - 48, pick(LINES.pedalo, person, t, 9), t);
       sfx("honk", b.x, b.y);
@@ -1254,6 +1291,338 @@
     stroke(ctx, [[x + 1, y + h * 0.55], [x + w - 1, y + h * 0.55]], { width: 2.4, color: "#5a3a1a" });
   }
 
+  // ---------- Le feu de camp ----------
+  // Il s'allume tout seul le soir. Le jour, ↓ devant l'allume un moment ; quand il brûle, ↓ y jette une
+  // bûche (les flammes montent, gerbe d'étincelles). Assis sur la bûche ou le rocher quand il brûle, on
+  // fait griller une guimauve : dorée (elle brille), puis brune, puis elle prend feu et on en pique une
+  // autre.
+  const fire = { litUntil: -99, boost: -99, crackle: 0 };
+  const fireLevel = (t) => {
+    const sky = window.WorldSky?.state();
+    const night = sky ? smooth(0.35, 0.65, 1 - sky.light) : 0;
+    return Math.max(night, clamp((fire.litUntil - t) / 5, 0, 1));
+  };
+  function stokeFire(person, t) {
+    if (fireLevel(t) < 0.3) fire.litUntil = t + 90;
+    fire.boost = t;
+    burst("ember", FIRE.x, FIRE.y - 16, 12, { spread: 60, up: 140 });
+    sfx("whoosh", FIRE.x, FIRE.y, 0.6);
+  }
+
+  // La bûche et le foyer (galets, bois noirci), dans le décor fixe.
+  function campfireBack(ctx) {
+    const y = LOG.y1 + 6;
+    paint(ctx, hand([[LOG.x1, y - 6], [LOG.x2, y - 6], [LOG.x2 + 1, y + 6], [LOG.x1 - 1, y + 6]], { seed: 231, amp: 0.5, round: 5 }), { ...WOOD, shadow: [0, 3], shine: [0, 2], line: 2.4 });
+    stroke(ctx, [[LOG.x1 + 6, y - 1], [LOG.x2 - 8, y - 2]], { width: 1.4, color: "rgba(90, 40, 10, .45)" });
+    // Le bout coupé et ses cernes.
+    ctx.beginPath();
+    ctx.ellipse(LOG.x1, y, 4.5, 6.5, 0, 0, TAU);
+    ctx.fillStyle = "#e8c38a";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(LOG.x1, y, 2.2, 3.4, 0, 0, TAU);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "rgba(140, 80, 30, .7)";
+    ctx.stroke();
+    const { x, y: ground } = FIRE;
+    for (const [a, b] of [[[-13, -2], [10, -9]], [[-10, -9], [13, -2]]]) stroke(ctx, [[x + a[0], ground + a[1]], [x + b[0], ground + b[1]]], { width: 7, color: INK, inner: "#5a3018", innerWidth: 4.2 });
+    [[-19, 0], [-11, 2], [-3, 3], [5, 3], [13, 2], [20, 0]].forEach(([dx, dy], i) => {
+      paint(ctx, hand([[x + dx - 4.5, ground + dy + 2], [x + dx + 4.5, ground + dy + 2], [x + dx + 3.5, ground + dy - 3.5], [x + dx - 3.5, ground + dy - 3.5]], { seed: 220 + i, amp: 0.5, round: 2 }), { fill: "#aba5ba", dark: "rgba(40, 30, 60, .4)", light: "rgba(255, 255, 255, .5)", shadow: [1, 2], shine: [1, 1], line: 1.8, heavy: false });
+    });
+  }
+
+  // Les flammes (trois couches qui dansent), les étincelles et le crépitement ; éteint, les braises fument.
+  function campfire(ctx, t, dt) {
+    const level = fireLevel(t);
+    const { x, y } = FIRE;
+    if (level < 0.02) {
+      for (let i = 0; i < 3; i += 1) {
+        const u = (t * 0.25 + i / 3) % 1;
+        ctx.beginPath();
+        ctx.arc(x + Math.sin(u * 5 + i) * 5, y - 10 - u * 46, 3 + u * 6, 0, TAU);
+        ctx.fillStyle = `rgba(200, 195, 210, ${0.35 * (1 - u)})`;
+        ctx.fill();
+      }
+      return;
+    }
+    flames(ctx, t, level, true);
+    if (Math.random() < dt * 5 * level) burst("ember", x + (Math.random() - 0.5) * 12, y - 12, 1, { spread: 20, up: 70 });
+    fire.crackle -= dt;
+    if (fire.crackle < 0) {
+      fire.crackle = 0.8 + Math.random() * 2.2;
+      sfx("pop", x, y, 0.25 * level);
+    }
+  }
+
+  // Les trois flammes (rouge, orange, jaune) ; redessinées la nuit dans la lumière pour rester vives.
+  function flames(ctx, t, level, outline) {
+    const { x, y } = FIRE;
+    const boost = Math.exp(-Math.max(0, t - fire.boost) * 1.6);
+    const h = (26 + Math.sin(t * 9) * 3 + Math.sin(t * 14.3 + 1) * 2) * level * (1 + boost * 0.8);
+    [[1, "#ff6a3d"], [0.7, "#ffb13b"], [0.42, "#fff1a8"]].forEach(([k, color], i) => {
+      const w = 14 * k * (0.6 + level * 0.4);
+      const tip = h * k;
+      const sway = Math.sin(t * 6 + i) * 3 * k;
+      const base = y - 6;
+      ctx.beginPath();
+      ctx.moveTo(x - w, base);
+      ctx.bezierCurveTo(x - w, base - tip * 0.5, x - w * 0.3 + sway, base - tip * 0.7, x + sway * 1.4, base - tip);
+      ctx.bezierCurveTo(x + w * 0.3 + sway, base - tip * 0.7, x + w, base - tip * 0.5, x + w, base);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      if (!i && outline) {
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = "rgba(110, 30, 10, .85)";
+        ctx.stroke();
+      }
+    });
+  }
+
+  // Les guimauves de ceux qui sont assis au coin du feu (le bâton part de leur main vers les flammes).
+  const toasts = new WeakMap();
+  const MALLOW = ["#fffaf0", "#f2c46b", "#9a5a2a", "#2a1a12"];
+  const mix = (a, b, k) => {
+    const ca = parseInt(a.slice(1), 16);
+    const cb = parseInt(b.slice(1), 16);
+    const channel = (shift) => Math.round(((ca >> shift) & 255) * (1 - k) + ((cb >> shift) & 255) * k);
+    return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+  };
+  function marshmallows(ctx, t, crowd) {
+    const level = fireLevel(t);
+    for (const person of crowd) {
+      const b = person.body;
+      if (!b.sit || !b.ground?.log || level < 0.2) {
+        toasts.delete(person);
+        continue;
+      }
+      if (!toasts.has(person)) toasts.set(person, t);
+      const u = (t - toasts.get(person)) / 14;
+      const side = Math.sign(FIRE.x - b.x) || 1;
+      const tip = [FIRE.x - side * 3, FIRE.y - 40];
+      // Trop grillée : elle flambe un instant, puis on en pique une autre.
+      if (u > 1.1) {
+        toasts.set(person, t);
+        burst("ember", tip[0], tip[1], 6, { spread: 40, up: 60 });
+        sfx("pop", tip[0], tip[1], 0.5);
+        continue;
+      }
+      const grip = [b.x + side * 9, b.y - 18];
+      stroke(ctx, [grip, tip], { width: 3.4, color: INK, inner: "#c99a5a", innerWidth: 1.6 });
+      const k = clamp(u, 0, 0.999) * 3;
+      const i = Math.floor(k);
+      ctx.save();
+      ctx.translate(tip[0], tip[1]);
+      ctx.rotate(Math.atan2(tip[1] - grip[1], tip[0] - grip[0]));
+      Art.roundRect(ctx, -4, -5, 12, 10, 3.5);
+      ctx.fillStyle = mix(MALLOW[i], MALLOW[i + 1], k - i);
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.restore();
+      // Pile dorée : elle brille. Brûlée : une petite flamme dessus.
+      if (u > 0.42 && u < 0.58) sparkle(ctx, tip[0] + 7, tip[1] - 8, 5 * Math.sin(((u - 0.42) / 0.16) * Math.PI), "#fff6a0");
+      if (u > 1) {
+        ctx.beginPath();
+        ctx.moveTo(tip[0] - 4, tip[1] - 3);
+        ctx.quadraticCurveTo(tip[0] + Math.sin(t * 20) * 2, tip[1] - 16, tip[0] + 4, tip[1] - 3);
+        ctx.fillStyle = "#ffb13b";
+        ctx.fill();
+      }
+    }
+  }
+
+  // ---------- Le ballon de plage ----------
+  // On le pousse en marchant dedans, on le reprend de la tête quand il retombe, on le chasse en lui
+  // tombant dessus, et ↓ à côté le lance en l'air. Il rebondit, roule, flotte et revient au rivage.
+  // Chaque écran le fait vivre de son côté (les coups viennent des gestes de chacun, donc à peu près
+  // pareil partout) ; resté 40 s loin de chez lui, il y retombe, ce qui remet tout le monde d'accord.
+  const BALL = { home: P(452), r: 10 };
+  const ball = { x: BALL.home, y: gy(BALL.home) - BALL.r, vx: 0, vy: 0, spin: 0, state: "ground", still: 0, hit: -9, back: -9 };
+  // Le sol sous le ballon (au plus une marche au-dessus de lui) : les plateformes se traversent par en dessous.
+  const floorAt = (x, bottom, t) => {
+    let best = Infinity;
+    for (const s of surfaces) {
+      if (s === SHELL) continue;
+      const y = Physics.surfaceY(s, x, t);
+      if (y !== null && y >= bottom - 14 && y < best) best = y;
+    }
+    return best;
+  };
+  function hitBall(vx, vy, t) {
+    Object.assign(ball, { vx, vy, state: "air", hit: t, still: 0 });
+    sfx("bounce", ball.x, ball.y, 0.5);
+  }
+  function lobBall(person, t) {
+    hitBall((ball.x - person.body.x) * 1.5, -640, t);
+  }
+
+  function ballStep(dt, t, crowd) {
+    const r = BALL.r;
+    if (t - ball.hit > 0.2) {
+      for (const person of crowd) {
+        const b = person.body;
+        const dx = ball.x - b.x;
+        const head = headY(person);
+        if (Math.abs(dx) > r + 14 || ball.y < head - r - 6 || ball.y > b.y + 2) continue;
+        if (ball.y < head + 12) {
+          if (ball.vy <= 0 && b.vy > -100) continue;
+          hitBall(b.vx * 0.5 + dx * 6, -560, t);
+        } else if (Math.sign(dx) === Math.sign(b.vx) && Math.abs(b.vx) > 40) {
+          hitBall(Math.sign(b.vx) * (80 + Math.abs(b.vx) * 0.32), -150 - Math.abs(b.vx) * 0.32, t);
+        } else if (!b.ground && b.vy > 120) hitBall(Math.sign(dx || 1) * 200, -200, t);
+        else continue;
+        break;
+      }
+    }
+    if (ball.state === "float") {
+      const top = Props.surface(SEA, ball.x, t, 2.2);
+      ball.vy += ((top - r * 0.4 - ball.y) * 30 - ball.vy * 4) * dt;
+      ball.vx += (-14 - ball.vx) * dt * 0.6;
+      for (const person of crowd) if (person.body.swim && Math.abs(person.body.x - ball.x) < 26) ball.vx += Math.sign(ball.x - person.body.x) * 320 * dt;
+      ball.x += ball.vx * dt;
+      if (ball.x > SEA.x2 - r) Object.assign(ball, { x: SEA.x2 - r, vx: Math.min(0, ball.vx) });
+      ball.y += ball.vy * dt;
+      // Revenu au bord : il roule sur le sable.
+      if (ball.x < SHORE + 4) Object.assign(ball, { state: "ground", x: SHORE - 6, y: gy(SHORE - 6) - r, vx: -30, vy: 0 });
+    } else if (ball.state === "ground") {
+      const nx = ball.x + ball.vx * dt;
+      const next = floorAt(nx, ball.y + r, t);
+      if (nx > SHORE && nx < SEA.x2 && next - r > SEA_Y) {
+        // Il a roulé jusqu'à l'eau : il flotte.
+        Object.assign(ball, { state: "float", x: nx, vy: 0 });
+      } else if (next > ball.y + r + 12) {
+        ball.state = "air";
+        ball.x = nx;
+      } else {
+        const slope = (floorAt(nx + 2, next, t) - floorAt(nx - 2, next, t)) / 4;
+        ball.vx += (Number.isFinite(slope) ? slope : 0) * 700 * dt;
+        ball.vx *= Math.exp(-2 * dt);
+        if (Math.abs(ball.vx) < 4) ball.vx = 0;
+        ball.x = nx;
+        ball.y = next - r;
+      }
+    } else {
+      ball.vy = Math.min(1100, ball.vy + 900 * dt);
+      ball.x += ball.vx * dt;
+      const before = ball.y;
+      ball.y += ball.vy * dt;
+      if (ball.x > SHORE && ball.x < SEA.x2 && ball.y > SEA_Y) {
+        ball.state = "float";
+        ball.vy *= 0.3;
+        splash(ball.x, SEA_Y, 6, 400);
+        sfx("plop", ball.x, SEA_Y);
+      } else if (ball.vy >= 0) {
+        for (const s of surfaces) {
+          if (s === SHELL) continue;
+          const y = Physics.surfaceY(s, ball.x, t);
+          if (y === null || before + r > y + 2 || ball.y + r < y) continue;
+          ball.y = y - r;
+          if (s.bounce) ball.vy = -s.bounce * 0.6;
+          else if (ball.vy > 140) {
+            sfx("bounce", ball.x, ball.y, Math.min(0.5, ball.vy / 1400));
+            ball.vy = -ball.vy * 0.6;
+            ball.vx *= 0.8;
+          } else Object.assign(ball, { vy: 0, state: "ground" });
+          break;
+        }
+      }
+    }
+    const left = 14 + r;
+    const right = W - 14 - r;
+    if (ball.x < left || ball.x > right) {
+      ball.x = clamp(ball.x, left, right);
+      ball.vx = -ball.vx * 0.6;
+    }
+    ball.spin += (ball.vx * dt) / r;
+    // Resté longtemps loin de chez lui (ou perdu) : il y retombe.
+    ball.still = ball.state !== "air" && Math.abs(ball.vx) < 6 ? ball.still + dt : 0;
+    if ((ball.still > 40 && Math.abs(ball.x - BALL.home) > 40) || ball.y > H + 60) {
+      Object.assign(ball, { x: BALL.home, y: gy(BALL.home) - r - 60, vx: 0, vy: 0, state: "air", still: 0, back: t });
+    }
+  }
+
+  const BALL_COLORS = ["#ff5c8a", "#fff6e8", "#ffd23e", "#fff6e8", "#62d9ff", "#fff6e8"];
+  function beachBall(ctx, t, dt, crowd) {
+    const steps = Math.ceil(dt / Physics.STEP);
+    for (let i = 0; i < steps; i += 1) ballStep(Math.min(Physics.STEP, dt), t, crowd);
+    const { x, y } = ball;
+    const r = BALL.r;
+    // Son ombre sur le sable (plus petite quand il est haut).
+    if (ball.state !== "float") {
+      const floor = floorAt(x, y + r, t);
+      const high = floor - y - r;
+      if (Number.isFinite(floor) && high < 140) {
+        ctx.beginPath();
+        ctx.ellipse(x, floor - 1, r * (1 - high / 200), 2.6, 0, 0, TAU);
+        ctx.fillStyle = `rgba(90, 50, 20, ${0.25 * (1 - high / 140)})`;
+        ctx.fill();
+      }
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ball.spin);
+    BALL_COLORS.forEach((color, i) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r, (i * TAU) / 6, ((i + 1) * TAU) / 6);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    });
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.6, 0, TAU);
+    ctx.fillStyle = "#fff6e8";
+    ctx.fill();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x - 3.5, y - 4, 3.2, 1.8, -0.6, 0, TAU);
+    ctx.fillStyle = "rgba(255, 255, 255, .75)";
+    ctx.fill();
+    if (t - ball.back < 0.5) sparkle(ctx, x + 10, y - 10, 8 * (1 - (t - ball.back) / 0.5));
+  }
+
+  // ---------- Le bord droit ----------
+  // L'Oasis n'est pas encore là : un panneau fléché sur la falaise, avec son étiquette « bientôt ».
+  function oasisSign(ctx) {
+    const x = P(1652);
+    const ground = gy(x);
+    post(ctx, x, ground - 46, ground + 3, 8, 241);
+    const y = ground - 38;
+    const x0 = P(1600);
+    paint(ctx, hand([[x0, y - 10], [x + 6, y - 10], [x + 16, y], [x + 6, y + 10], [x0, y + 10]], { seed: 242, amp: 0.6, step: 14 }), { fill: "#f3dcae", dark: "rgba(110, 60, 20, .35)", light: "rgba(255, 255, 255, .5)", shadow: [0, 3], shine: [0, 2], line: 2.4 });
+    ctx.save();
+    ctx.fillStyle = INK;
+    ctx.font = `700 12px ${SIGN}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("OASIS", (x0 + x + 6) / 2, y + 1);
+    ctx.restore();
+    // L'étiquette, pendue à deux ficelles.
+    const tx = (x0 + x + 6) / 2;
+    const ty = y + 22;
+    for (const side of [-1, 1]) stroke(ctx, [[tx + side * 14, y + 9], [tx + side * 14, ty - 6]], { width: 1.4, color: INK });
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(-0.06);
+    paint(ctx, hand([[-24, -7], [24, -7], [24, 7], [-24, 7]], { seed: 243, amp: 0.4, round: 2 }), { fill: "#ff5c8a", dark: "rgba(120, 10, 40, .4)", light: "rgba(255, 220, 230, .5)", shadow: [0, 2], shine: [0, 1], line: 2 });
+    ctx.fillStyle = "#fff6e0";
+    ctx.font = `700 10px ${SIGN}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("bientôt", 0, 1);
+    ctx.restore();
+  }
+
   // La petite flèche ↓ au-dessus de ma tête, devant ce qui s'utilise (comme à Kafville), et sur un siège
   // où l'on peut s'asseoir (au comptoir, le bouton KafBar suffit).
   function useHint(ctx, t, crowd) {
@@ -1262,8 +1631,10 @@
     const b = me.body;
     const spot = useAt(me);
     const seat = b.ground?.seat && !b.sit && !atCounter(me) && Math.abs(b.vx) < 60;
-    if (!spot && !seat) return;
-    const x = spot ? spot.x : b.x;
+    const shell = turtleAt(t);
+    const dive = b.swim && Math.abs(b.x - shell.x) < 30 && b.y < shell.y - 17;
+    if (!spot && !seat && !dive) return;
+    const x = spot ? spot.x : dive ? shell.x : b.x;
     const y = headY(me) - 34 + Math.sin(t * 6) * 4;
     ctx.save();
     ctx.beginPath();
@@ -1540,17 +1911,13 @@
     for (const [sx, sy, r] of [[-6, -13, 2.2], [4, -15, 1.6], [9, -10, 1.4]]) { g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fill(); }
   });
 
-  // Tortue de mer : traverse lentement, aller et retour (horloge commune), et rentre la tête quand
-  // un nageur s'approche.
-  const TURTLE = { x1: P(830), x2: P(1290), y: P(796), period: 56 };
+  // Tortue de mer : traverse lentement (voir turtleAt) et rentre la tête quand un nageur s'approche,
+  // sauf si quelqu'un est assis sur sa carapace : là, elle se balade fièrement.
   let turtleShy = 0;
   function turtle(ctx, t, dt, crowd) {
-    const u = (t % TURTLE.period) / TURTLE.period;
-    const going = u < 0.5;
-    const x = lerp(TURTLE.x1, TURTLE.x2, smooth(0, 1, going ? u * 2 : (1 - u) * 2));
-    const y = TURTLE.y + Math.sin(t * 0.7) * 8;
-    const dir = going ? 1 : -1;
-    turtleShy += ((swimmerDistance(crowd, x, y) < 80 ? 1 : 0) - turtleShy) * Math.min(1, dt * 5);
+    const { x, y, dir } = turtleAt(t);
+    const riding = crowd.some((p) => p.body.sit && p.body.ground === SHELL);
+    turtleShy += ((!riding && swimmerDistance(crowd, x, y) < 80 ? 1 : 0) - turtleShy) * Math.min(1, dt * 5);
     const paddle = Math.sin(t * 2.2);
     // Le sprite se prépare avant de retourner la toile (il est fait à l'échelle de la toile).
     const shell = turtleShell(ctx);
@@ -1821,6 +2188,13 @@
     if (night > 0.01) {
       glow(ctx, P(1551), P(474), 46, 0.6 * night, "255, 200, 110");
       glow(ctx, P(282), P(600), 130, 0.3 * night, "255, 170, 90");
+      const flame = fireLevel(t);
+      if (flame > 0.02) {
+        glow(ctx, FIRE.x, FIRE.y - 18, 150, 0.5 * flame * night * (0.85 + 0.15 * Math.sin(t * 11)), "255, 140, 50");
+        ctx.globalAlpha = night;
+        flames(ctx, t, flame, false);
+        ctx.globalAlpha = 1;
+      }
       for (const j of JELLIES) glow(ctx, j.at[0], j.at[1], 34, (0.35 + 0.15 * Math.sin(t * 3 + j.phase)) * night, j.rgb);
       BULBS.forEach(([bx, by], i) => glow(ctx, bx, by + 4, 16, 0.55 * night * bulbOn(t, i), ["255, 210, 62", "255, 92, 138", "98, 217, 255", "143, 227, 107"][i % 4]));
     }
@@ -1891,6 +2265,7 @@
       ctx.fill();
     }
     // Ce qu'on fait avec le décor : sable, coco, étincelles, puis les bulles et la flèche ↓.
+    marshmallows(ctx, t, crowd);
     drawBits(ctx, dt);
     drawTalks(ctx, t);
     useHint(ctx, t, crowd);
