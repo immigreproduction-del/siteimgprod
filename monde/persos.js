@@ -152,7 +152,9 @@
     ctx.save();
     oval(ctx, x, y, rx, ry);
     if (o.kind === "ghost" || o.kind === "bead") {
-      const eg = ctx.createLinearGradient(0, y - ry, 0, y + ry); eg.addColorStop(0, "#2b2040"); eg.addColorStop(1, "#0d0816");
+      // Tout noirs, ou de la couleur choisie, très sombre.
+      const eg = ctx.createLinearGradient(0, y - ry, 0, y + ry);
+      eg.addColorStop(0, o.tinted ? tint(o.iris, -0.3) : "#2b2040"); eg.addColorStop(1, o.tinted ? tint(o.iris, -0.78) : "#0d0816");
       ctx.fillStyle = eg; ctx.fill(); ctx.clip();
       if (m === "spiral") spiral(ctx, x, y, rx, ry, o.t, d, "rgba(255,255,255,.9)");
       else {
@@ -256,10 +258,13 @@
     // Des yeux d'animaux choisis dans l'apparence : ils remplacent ceux du perso.
     const animal = window.WorldParts?.EYES[look.e];
     const kind = animal?.kind ? { kind: animal.kind, iris: animal.iris || o.iris, size: animal.size, pupil: animal.pupil } : null;
+    // La couleur des yeux choisie remplace celle du perso ou de l'animal ; des yeux presque tout pupille s'ouvrent un peu pour la montrer.
+    const ec = window.WorldParts?.iris?.(look), size = (kind ? kind.size : o.size) || 0.7;
+    const color = ec ? { iris: ec, tinted: true, ...(size < 0.6 ? { size: 0.64, pupil: 0.5 } : null) } : null;
     if (F?.eyes !== "cool") E.forEach(([x, y, rx, ry], i) => {
       let mode = F ? F.eyes : null;
       if (mode === "wink") mode = i ? "shut" : null;
-      eye(ctx, x, y, rx, ry, { ...o, ...kind, closed: o.closed && !F, mode, t, out: i ? 1 : -1, mal: look.e === 1, lash: look.l });
+      eye(ctx, x, y, rx, ry, { ...o, ...kind, ...color, closed: o.closed && !F, mode, t, out: i ? 1 : -1, mal: look.e === 1, lash: look.l });
     });
     else window.WorldParts?.glasses(ctx, "dark", E, false, o.frame);
     if (F?.brows) brows(ctx, E, F.brows, o.browColor);
@@ -709,7 +714,7 @@
       const t = s.t, sp = s.speed, light = tint(col, 0.58), dark = tint(col, -0.38);
       let L = [{ a: 0.12, k: 0.45, f: 0.15 }, { a: 0.18, k: 0.45, f: 0.15 }];
       let A = [{ a: -0.15, e: 0.5 }, { a: 0.2, e: 0.6 }];
-      let lean = 0.04, head = 0, hipY = null, hipX = 0, tail = { a: -2.5, curl: 0.24, amp: 0.15, sp: 2.4 }, ears = 0, look = s.gaze;
+      let lean = 0.04, head = 0, hipY = null, hipX = 0, tail = { a: -2.3, curl: -0.13, amp: 0.15, sp: 2.4 }, ears = 0, look = s.gaze;
       if (s.pose === "walk") {
         // Pas de loup, à quatre pattes ou presque ; on s'y met en douceur quand on ralentit.
         const th = s.dist / 36 * TAU, w = clamp(sp * 3, 0, 1);
@@ -718,7 +723,7 @@
           L[i] = { a: mix(L[i].a, 0.3 + 0.55 * Math.sin(q) * sp, w), k: mix(L[i].k, 0.75 + 0.6 * pos(Math.cos(q)) * sp, w), f: mix(L[i].f, 0.55, w) };
           A[i] = { a: mix(A[i].a, 1.05 + 0.15 * Math.sin(q) * sp, w), e: mix(A[i].e, 1.15, w) };
         });
-        lean = 0.3 * sp + 0.04; head = -0.22 * sp; tail = { a: -2.25, curl: 0.3, amp: 0.25, sp: 4 }; look = [mix(look[0], 0.5, w), look[1]];
+        lean = 0.3 * sp + 0.04; head = -0.22 * sp; tail = { a: -2.2, curl: -0.14, amp: 0.22, sp: 4 }; look = [mix(look[0], 0.5, w), look[1]];
       }
       if (s.jump) {
         const j = s.jump;
@@ -739,7 +744,7 @@
         const b = s.beat, side = Math.sin(b / 2), k = 0.5 + 0.5 * clamp(side * 2.5, -1, 1);
         L = [{ a: 0.05 - 0.12 * side, k: 0.3 + 0.3 * Math.abs(side), f: 0.1 }, { a: 0.15 - 0.12 * side, k: 0.3 + 0.3 * Math.abs(side), f: 0.1 }];
         A = [{ a: 0.2 * k - 2.3 * (1 - k), e: 0.6 * k - 0.3 * (1 - k) }, { a: 1.85 * k + 0.5 * (1 - k), e: 0.35 * k + 0.7 * (1 - k) }];
-        lean = side * 0.1; head = Math.sin(b) * 0.12; tail = { a: -2.3, curl: 0.3, amp: 0.5, sp: 6 };
+        lean = side * 0.1; head = Math.sin(b) * 0.12; tail = { a: -2.3, curl: -0.12, amp: 0.45, sp: 6 };
       }
       if (s.pose === "climb") {
         const r = reach(s);
@@ -991,7 +996,8 @@
     name: "Le Bidule", short: "Bidule", size: 1.25,
     top: () => 64,
     draw(ctx, s, col) {
-      const t = s.t, sp = s.speed, metal = "#aeb6c4", glow = "#7dffd2", sit = s.pose === "sit";
+      // L'écran prend la couleur des yeux choisie.
+      const ec = window.WorldParts?.iris?.(s.look), t = s.t, sp = s.speed, metal = "#aeb6c4", glow = ec ? tint(ec, 0.3) : "#7dffd2", sit = s.pose === "sit";
       let lean = 0, spin = s.dist / 6.5, A = [{ a: -0.25, e: 0.6 }, { a: 0.3, e: 0.7 }], head = Math.sin(t * 0.9) * 0.03, ant = Math.sin(t * 3) * 0.06, flame = 0, susp = 0, face = "smile", dust = 0;
       if (s.pose === "walk") { lean = 0.15 * sp; ant = -0.4 * sp + Math.sin(t * 11) * 0.1 * sp; dust = s.swim ? 0 : sp; A = [{ a: -0.6 * sp - 0.2, e: 0.9 }, { a: -0.3 * sp + 0.3, e: 1.0 }]; head = -0.05 * sp; }
       if (s.jump) {
@@ -1159,8 +1165,8 @@
     const leg = (ph) => ({ a: 0.55 * Math.sin(th + ph) * sp, len: 7.6 - 2.4 * pos(Math.cos(th + ph)) * sp });
     let legs = { fb: leg(0), ff: leg(Math.PI), nb: leg(Math.PI), nf: leg(0) };
     let bob = Math.abs(Math.sin(th)) * 1.5 * sp, tilt = 0, sx = 1, sy = 1 + Math.sin(t * 2.4) * 0.02, look = s.gaze;
-    let tail = { a: -2.55, curl: 0.3, amp: 0.18, sp: 3 }, headTilt = Math.sin(t * 0.9) * 0.05, ears = t % 5.3 < 0.18 ? 0.35 : 0;
-    if (s.pose === "walk") { tail = { a: -2.45, curl: 0.32, amp: 0.3, sp: 7 }; headTilt = -Math.sin(th * 2) * 0.04 * sp; }
+    let tail = { a: -2.4, curl: -0.12, amp: 0.18, sp: 3 }, headTilt = Math.sin(t * 0.9) * 0.05, ears = t % 5.3 < 0.18 ? 0.35 : 0;
+    if (s.pose === "walk") { tail = { a: -2.3, curl: -0.13, amp: 0.28, sp: 7 }; headTilt = -Math.sin(th * 2) * 0.04 * sp; }
     if (s.jump) {
       const j = s.jump;
       if (j.stage !== "air") {
@@ -1207,7 +1213,7 @@
     ctx.save();
     if (p === "sit") ctx.translate(0, -SEAT);
     ctx.translate(0, -hop - 2); ctx.rotate(sway); ctx.translate(0, 2);
-    if (stand) mochiTail(ctx, s, -8, -8, (i) => -2.6 + 0.28 * i + tail.amp * Math.sin(t * tail.sp - i * 0.7), fur);
+    if (stand) mochiTail(ctx, s, -8, -8, (i) => -2.45 - 0.12 * i + tail.amp * Math.sin(t * tail.sp - i * 0.7), fur);
     const shoulderF = [-0.5, by - 5], shoulderN = [4.5, by - 5];
     const raised = (sh, a, fill, pf) => { const e = toward(sh[0], sh[1], a, 7); tube(ctx, [sh, e], 4, fill); ball(ctx, pf, e[0], e[1], 2.3, 2.1, 0, 1); return e; };
     if (paws && typeof paws[0] === "number") raised(shoulderF, paws[0], tint(fur, -0.15), tint(white, -0.08));
@@ -1260,7 +1266,7 @@
   const CHARS = [null, haricot, fantome, minou, gloop, bidule, mochi];
   const HAT_W = [23, 24, 27, 21, 21, 27, 22];   // largeur de tête de chaque perso, pour la hauteur du chapeau
   // L'apparence complète, chaque choix à 0 quand il manque.
-  const LOOK_KEYS = ["c", "e", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc"];
+  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc"];
   const lookOf = (look = {}) => { const o = { l: Boolean(look.l) }; for (const key of LOOK_KEYS) o[key] = look[key] || 0; return o; };
   const REST = { t: 0, pose: "idle", speed: 0, dist: 0, jump: null, beat: 0, open: 0, look: lookOf() };
   // Ce qui dépasse du crâne : le chapeau ou des oreilles hautes (unités de chapeau).

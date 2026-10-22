@@ -496,39 +496,43 @@
       ctx.save();
       ctx.clip();
       const animal = window.WorldParts?.EYES[look.e];
+      // La couleur des yeux choisie dans l'apparence, sinon celle de l'animal.
+      const chosen = window.WorldParts?.iris?.(look);
       if (animal?.kind === "bead") {
-        // Souris : l'œil tout noir, qui brille.
-        ctx.fillStyle = INK;
+        // Souris : l'œil tout noir (ou de la couleur choisie, très sombre), qui brille.
+        ctx.fillStyle = chosen ? shade(chosen, -0.6) : INK;
         ctx.fillRect(x - ex * 1.2, eyeY - ey * 1.2, ex * 2.4, ey * 2.4);
         ctx.beginPath();
         ctx.arc(x + pupil * 0.5 - ex * 0.3, eyeY - ey * 0.38 + pupilY * 0.5, ex * 0.32, 0, Math.PI * 2);
         ctx.fillStyle = "#fff";
         ctx.fill();
-      } else if (animal?.iris) {
-        // Iris de couleur et pupille de l'animal : fente (chat), barre (chèvre), ronde.
-        const ir = ex * (animal.kind === "kawaii" ? 0.92 : 0.8) * pupilScale;
+      } else if (animal?.iris || chosen) {
+        // Iris de couleur et pupille de l'animal : fente (chat), barre (chèvre), ronde ; des yeux ronds de couleur sinon.
+        const kind = animal?.iris ? animal.kind : "round";
+        const tone = chosen || animal.iris;
+        const ir = ex * (kind === "kawaii" ? 0.92 : animal?.iris ? 0.8 : 0.72) * pupilScale;
         const ix = x + pupil * 0.8;
         const iy = eyeY + ey * 0.08 + pupilY;
         const iris = ctx.createRadialGradient(ix - ir * 0.3, iy - ir * 0.35, ir * 0.1, ix, iy, ir);
-        iris.addColorStop(0, shade(animal.iris, 0.35));
-        iris.addColorStop(1, shade(animal.iris, -0.4));
+        iris.addColorStop(0, shade(tone, 0.35));
+        iris.addColorStop(1, shade(tone, -0.4));
         ctx.beginPath();
         ctx.arc(ix, iy, ir, 0, Math.PI * 2);
         ctx.fillStyle = iris;
         ctx.fill();
-        if (animal.kind === "bar") roundRect(ctx, ix - ir * 0.75, iy - ir * 0.2, ir * 1.5, ir * 0.4, ir * 0.2);
+        if (kind === "bar") roundRect(ctx, ix - ir * 0.75, iy - ir * 0.2, ir * 1.5, ir * 0.4, ir * 0.2);
         else {
           ctx.beginPath();
-          if (animal.kind === "slit") ctx.ellipse(ix, iy, ir * 0.2, ir * 0.86, 0, 0, Math.PI * 2);
-          else ctx.arc(ix, iy, ir * (animal.kind === "kawaii" ? 0.62 : animal.pupil || 0.5), 0, Math.PI * 2);
+          if (kind === "slit") ctx.ellipse(ix, iy, ir * 0.2, ir * 0.86, 0, 0, Math.PI * 2);
+          else ctx.arc(ix, iy, ir * (kind === "kawaii" ? 0.62 : animal?.pupil || 0.5), 0, Math.PI * 2);
         }
         ctx.fillStyle = INK;
         ctx.fill();
         ctx.fillStyle = "#fff";
         ctx.beginPath();
-        ctx.arc(ix - ir * 0.32, iy - ir * 0.38, ir * (animal.kind === "kawaii" ? 0.34 : 0.24), 0, Math.PI * 2);
+        ctx.arc(ix - ir * 0.32, iy - ir * 0.38, ir * (kind === "kawaii" ? 0.34 : 0.24), 0, Math.PI * 2);
         ctx.fill();
-        if (animal.kind === "kawaii") {
+        if (kind === "kawaii") {
           ctx.beginPath();
           ctx.arc(ix + ir * 0.34, iy + ir * 0.34, ir * 0.14, 0, Math.PI * 2);
           ctx.fill();

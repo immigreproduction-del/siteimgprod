@@ -23,6 +23,22 @@
     { label: "Chèvre", short: "🐐", kind: "bar", iris: "#e8b23a", size: 0.86 },
     { label: "Hibou", short: "🦉", kind: "round", iris: "#ff9a1f", size: 0.95, pupil: 0.6 },
   ];
+  // Couleur des yeux : « Naturel » garde celle du perso (ou des yeux d'animaux choisis).
+  const IRIS = [
+    { label: "Naturel", body: "" },
+    { label: "Marron", body: "#7a4a26" },
+    { label: "Noisette", body: "#a8782f" },
+    { label: "Vert", body: "#3fae5a" },
+    { label: "Citron", body: "#bfe03f" },
+    { label: "Bleu", body: "#3d8fe0" },
+    { label: "Turquoise", body: "#3fd0c9" },
+    { label: "Gris", body: "#8a93a6" },
+    { label: "Violet", body: "#9a5ce0" },
+    { label: "Rose", body: "#ff6fae" },
+    { label: "Rouge", body: "#e0383e" },
+    { label: "Or", body: "#f2b62a" },
+  ];
+  const iris = (look) => (look?.ec > 0 && IRIS[look.ec]?.body) || "";
   // Oreilles : at dit où elles se plantent (voir EAR_AT), rise ce qu'elles dépassent du crâne (unités de chapeau).
   const EARS = [
     { label: "Aucune", short: "—" },
@@ -315,6 +331,8 @@
     const kind = s.look.q, def = TAILS[kind];
     if (!kind || !def) return;
     const fill = paint(s.look.qc, def.natural || col), t = s.t, walk = s.pose === "walk" ? s.speed || 0 : 0;
+    // Une queue qui part vers le haut se relève encore (chat, diable) ; vers le bas (assis, couché), elle s'enroule devant.
+    const rise = Math.cos(T.a) < 0 ? (Math.sin(T.a) < 0 ? -1 : 1) : 0;
     const line = (n, len, a0, curl, amp, sp, ph = 0.6) => {
       const p = [[0, 0]];
       for (let i = 0; i < n; i++) p.push(toward(p[i][0], p[i][1], a0 + curl * i + amp * Math.sin(t * sp - i * ph), len));
@@ -328,7 +346,7 @@
     ctx.save(); ctx.translate(T.x, T.y); ctx.scale(T.u || 1, T.u || 1);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
     switch (kind) {
-      case 1: taper(ctx, line(9, 2.7, T.a, 0.24, 0.15 + 0.12 * walk, 2.4 + 2 * walk), 4.4, 2.6, fill); break;
+      case 1: taper(ctx, line(9, 2.7, T.a, rise ? 0.17 * rise : 0.24, 0.15 + 0.12 * walk, 2.4 + 2 * walk), 4.4, 2.6, fill); break;
       case 2: { // chien : courte, elle remue vite
         const wag = Math.sin(t * (walk ? 16 : 9)) * 0.35;
         taper(ctx, line(5, 2.5, T.a + 0.35 + wag, 0.12, 0, 0), 4.2, 2.4, fill);
@@ -355,7 +373,7 @@
       case 5: taper(ctx, line(12, 2.6, T.a, 0.1, 0.22 + 0.1 * walk, 3 + 2 * walk), 2.2, 0.8, fill); break;
       case 6: fluff(line(6, 2.9, T.a + 0.15, 0.17, 0.1 + 0.08 * walk, 2.4 + 2 * walk), [2.3, 3.5, 4.4, 4.8, 4.4, 3.2, 1.9], fill, 2); break;
       case 7: { // diable : fine, avec un fer de lance au bout
-        const pts = line(8, 2.8, T.a, 0.28, 0.2, 3);
+        const pts = line(8, 2.8, T.a, rise ? 0.2 * rise : 0.28, 0.2, 3);
         taper(ctx, pts, 1.9, 1.4, fill);
         const e = pts[pts.length - 1], b = pts[pts.length - 2], dir = Math.atan2(e[1] - b[1], e[0] - b[0]);
         ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(dir);
@@ -380,5 +398,7 @@
     tail,
     glasses,
     rise,
+    IRIS,
+    iris,
   };
 })();

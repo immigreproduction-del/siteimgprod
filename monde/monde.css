@@ -70,6 +70,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-tool:hover { background: var(--surface-3); color: var(--text); }
 .monde-tool[aria-expanded="true"] { background: var(--surface-3); color: var(--gold); }
 .monde-tool-wide { padding: 0 13px 0 10px; }
+/* Actualiser : un point qui pulse quand une nouvelle version est en ligne ; la flèche tourne au clic. */
+.monde-refresh-dot { position: absolute; top: 4px; right: 4px; display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 2px var(--surface); animation: monde-pulse .9s ease-in-out infinite alternate; }
+.monde-refresh.is-new { color: var(--gold); }
+.monde-refresh.is-new .monde-refresh-dot { display: block; }
+.monde-refresh.is-spinning svg { animation: monde-spin .7s linear infinite; }
 /* Mon niveau (anneau d'XP), mon titre et mes Kafpoints. */
 .monde-me { position: relative; display: flex; flex: none; align-items: center; gap: 10px; height: 42px; padding: 3px 13px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); color: var(--text); transition: border-color .15s, background .15s; }
 .monde-me:hover, .monde-me[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: var(--surface-2); }

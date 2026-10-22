@@ -1472,7 +1472,7 @@
     const paint = Parts ? Parts.PAINT.map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })) : [];
     const pages = [
       ["Perso", [["p", window.WorldPersos?.LIST || [], "PERSO"], ["c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR"]]],
-      ["Yeux", [["e", Parts?.EYES || [], "YEUX"], ["l", [{ label: "Sans cils", short: "Sans" }, { label: "Avec cils", short: "Avec" }], "CILS"]]],
+      ["Yeux", [["e", Parts?.EYES || [], "YEUX"], ["ec", (Parts?.IRIS || []).map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })), "LEUR COULEUR"], ["l", [{ label: "Sans cils", short: "Sans" }, { label: "Avec cils", short: "Avec" }], "CILS"]]],
       ["Oreilles", [["o", Parts?.EARS || [], "OREILLES"], ["oc", paint, "LEUR COULEUR"]]],
       ["Nez", [["n", Parts?.NOSES || [], "NEZ OU MOUSTACHE"], ["nc", paint, "SA COULEUR"]]],
       ["Queue", [["q", Parts?.TAILS || [], "QUEUE"], ["qc", paint, "SA COULEUR"]]],
@@ -1615,6 +1615,38 @@
   }
 
   // Son : volume du monde, volume d'Immigré FM, coupure.
+  // Bouton ⟳ : recharge le jeu sans perdre sa place (gardée au pagehide), pour prendre une mise à jour sans tout fermer.
+  // Il s'allume quand une nouvelle version est en ligne : la page du jeu (statique, elle ne coûte rien au serveur du jeu)
+  // cite un script ou un style ?v= que celle-ci n'a pas. On regarde toutes les 5 minutes, et en revenant sur l'onglet.
+  function buildRefresh() {
+    const button = $("#mondeRefresh");
+    if (!button) return;
+    const loaded = new Set([...document.querySelectorAll("script[src], link[href]")].map((element) => element.getAttribute("src") || element.getAttribute("href")));
+    let checkedAt = 0, fresh = false;
+    const check = async () => {
+      if (fresh || document.hidden || Date.now() - checkedAt < 60000) return;
+      checkedAt = Date.now();
+      try {
+        const page = await (await fetch(location.pathname, { cache: "no-store" })).text();
+        const cited = [...page.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)].map((match) => match[1]);
+        if (!cited.length || cited.every((url) => loaded.has(url))) return;
+        fresh = true;
+        button.classList.add("is-new");
+        button.title = "Nouvelle version du Kafmonde : actualiser";
+        flash("Nouvelle version du Kafmonde : clique sur ⟳ pour l'avoir.");
+      } catch {}
+    };
+    setInterval(check, 5 * 60000);
+    document.addEventListener("visibilitychange", check);
+    button.addEventListener("click", () => {
+      button.classList.add("is-spinning");
+      // Sans ?carte= : on revient là où on était, pas sur la carte du lien.
+      const url = new URL(location.href);
+      if (url.searchParams.has("carte")) { url.searchParams.delete("carte"); location.replace(url); }
+      else location.reload();
+    });
+  }
+
   function buildSound() {
     const panel = $("#mondeSound");
     const open = $("#mondeSoundOpen");
@@ -1683,6 +1715,7 @@
     buildEmotes();
     buildLook();
     buildHelp();
+    buildRefresh();
     buildSound();
     // Immigré FM suit l'horloge du serveur : même titre, même seconde pour tout le monde.
     Sound?.setClock(() => clock() * 1000);
