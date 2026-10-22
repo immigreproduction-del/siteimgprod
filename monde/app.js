@@ -181,6 +181,21 @@
     return best;
   }
 
+  // Point d'arrivée sur une carte (sortie, porte, dernier endroit gardé) : s'il est passé sous le
+  // sol (carte redessinée, sol remonté), on le remet sur la surface la plus proche au lieu de
+  // laisser tomber dans le vide. Plus haut que le sol, on tombe simplement dessus.
+  function arrival(map, start) {
+    const { surfaceY, waterAt } = window.WorldPhysics;
+    if (waterAt(map, start.x, start.y)) return start;
+    let best = null;
+    for (const surface of map.surfaces) {
+      if (surface.move) continue;
+      const y = surfaceY(surface, start.x, 0);
+      if (y !== null && (best === null || Math.abs(y - start.y) < Math.abs(best - start.y))) best = y;
+    }
+    return best !== null && best < start.y ? { ...start, y: best - 2 } : start;
+  }
+
   function stateOf(body) {
     return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) };
   }
@@ -203,7 +218,7 @@
       if (world.map === map && map.art) buildLayers();
       setTimeout(() => { for (const exit of map.exits || []) Maps.loadArt(Maps[exit.to]); }, 2500);
     });
-    const start = spawn || world.map.spawn;
+    const start = arrival(world.map, spawn || world.map.spawn);
     const before = world.me;
     world.me = character({ id: "me", name: "", look: world.look, lvl: before?.lvl }, { x: start.x, y: start.y, d: start.d || 1 });
     world.me.isMe = true;
