@@ -47,7 +47,7 @@
     {
       title: "Besoin d'un rappel ?",
       targets: ["#mondeHelpOpen"],
-      html: "Toutes les commandes sont sur le <b>?</b>, et tu peux y revoir ce tuto. Bonne visite… La Kafboîte est derrière la grande porte du château.",
+      html: "Toutes les commandes sont sur le <b>?</b>, et tu peux y revoir ce tuto. Bonne visite… La Kafboîte est dans le bâtiment de droite, à Kafville.",
     },
   ];
 
