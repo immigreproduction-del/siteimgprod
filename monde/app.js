@@ -284,6 +284,11 @@
 
   function send(message) { return world.connection?.send(message) || false; }
 
+  // Les objets d'une carte (le ballon de la plage…) : celui qui en bouge un partage son nouvel état
+  // (o : le nom de l'objet, s : son état, keep : à retrouver en revenant). Le lieu le relaie aux
+  // autres avec son heure (map.onShare) et le redonne à ceux qui arrivent (map.shared).
+  Maps.share = (o, s, keep = false) => world.online && send({ t: "prop", o, s, ...(keep && { keep: true }) });
+
   function receive(message) {
     const now = performance.now();
     switch (message.t) {
@@ -302,6 +307,7 @@
           world.people.set(person.id, other);
         }
         Chat.reset(message.history || [], (id) => colorOf(world.people.get(id)));
+        world.map.shared?.(message.props || {}, clock());
         // Mes amis et mes demandes en attente (le serveur les a lus en m'ouvrant la porte).
         Amis?.welcome(message);
         Fete?.welcome();
@@ -471,6 +477,11 @@
       case "sort": {
         const person = world.people.get(message.id);
         if (person && !world.muted.has(person.id)) Fete?.cast(person, message.k, now);
+        break;
+      }
+      // Un objet de la carte bougé (par un autre, ou mon propre coup que le lieu me renvoie).
+      case "prop": {
+        if (typeof message.o === "string" && message.s && typeof message.s === "object" && Number.isFinite(message.at)) world.map.onShare?.(message.o, message.s, message.at / 1000, world.people.get(message.id) || null, clock());
         break;
       }
       case "slow":

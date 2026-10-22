@@ -493,7 +493,7 @@
     for (const person of crowd) {
       const b = person.body;
       const on = b.ground === CROWN;
-      if (on && !onCrown.get(person) && b.time - b.landed < 0.1) dropCoconut(t);
+      if (on && !onCrown.get(person) && b.time - b.landed < 0.1 && person.isMe) dropCoconut(t);
       onCrown.set(person, on);
     }
   }
@@ -505,22 +505,51 @@
   function dropCoconut(t) {
     const nut = nuts.find((n) => n.state === "tree");
     if (!nut) return;
-    Object.assign(nut, { state: "free", since: t, vx: (Math.random() - 0.3) * 80, vy: 0, grounded: false });
+    Object.assign(nut, { state: "free", since: t, vx: (Math.random() - 0.3) * 80, vy: 0, grounded: false, beached: false });
+    shareNut(nut, t, "drop");
+  }
+
+  // Une noix partagée : son état, son âge et ce qui vient de lui arriver (e : drop, kick, push, crack).
+  const NUT_STATES = ["tree", "free", "float", "gone"];
+  const shareNut = (nut, t, e) => (nut.mine = true) && share(`nut${nuts.indexOf(nut)}`, { e, st: nut.state, x: round1(nut.x), y: round1(nut.y), vx: Math.round(nut.vx), vy: Math.round(nut.vy), g: nut.grounded ? 1 : 0, b: nut.beached ? 1 : 0, age: round1(t - nut.since), ...(nut.line !== undefined && { l: nut.line }) });
+  function setNut(nut, state, at) {
+    if (!NUT_STATES.includes(state.st)) return false;
+    Object.assign(nut, {
+      state: state.st, x: num(state.x, 0, W, nut.home[0]), y: num(state.y, -300, H + 100, nut.home[1]), vx: num(state.vx, -2000, 2000, 0), vy: num(state.vy, -3000, 3000, 0),
+      grounded: Boolean(state.g), beached: Boolean(state.b), since: at - num(state.age, 0, 600, 0), kicked: at,
+    });
+    return true;
+  }
+  // Une noix bougée par un autre : elle repart de là (rattrapée de la latence), avec son effet.
+  function nutShared(nut, state, at, person, t) {
+    const was = nut.state;
+    if (!setNut(nut, state, at)) return;
+    nut.mine = false;
+    catchUp((u, dt) => nutTick(nut, u, dt, []), at, Math.min(t, at + 1));
+    if (state.e === "kick") sfx("thunk", nut.x, nut.y);
+    if (state.e === "crack" && was !== "gone") nutCracked(nut, person, num(state.l, 0, LINES.coco.length - 1, 0), t);
+  }
+
+  // Une noix pas sur l'arbre : elle avance, puis disparaît (bue, perdue) et repousse au bout de 6 s.
+  function nutTick(nut, t, dt, crowd) {
+    if (nut.state === "tree") return;
+    if (nut.state === "gone") {
+      if (t - nut.since > 6) Object.assign(nut, { state: "tree", grow: t });
+      return;
+    }
+    const steps = Math.max(1, Math.round(dt / Physics.STEP));
+    for (let i = 0; i < steps; i += 1) nutStep(nut, dt / steps, t, crowd);
+    const life = t - nut.since;
+    if ((nut.state === "float" && life > 25) || life > 50) Object.assign(nut, { state: "gone", since: t });
   }
 
   function coconuts(ctx, t, dt, crowd) {
-    const steps = Math.ceil(dt / Physics.STEP);
     for (const nut of nuts) {
+      nutTick(nut, t, dt, crowd);
+      if (nut.state === "gone") continue;
       if (nut.state === "tree") {
         nut.x = nut.home[0] + Math.sin(t * 1.1) * 2;
         nut.y = nut.home[1];
-      } else if (nut.state === "gone") {
-        if (t - nut.since > 6) Object.assign(nut, { state: "tree", grow: t });
-        continue;
-      } else {
-        for (let i = 0; i < steps; i += 1) nutStep(nut, Math.min(Physics.STEP, dt), t, crowd);
-        const life = t - nut.since;
-        if ((nut.state === "float" && life > 25) || life > 50) { nut.state = "gone"; nut.since = t; continue; }
       }
       const grow = nut.grow ? Math.min(1, (t - nut.grow) / 0.6) : 1;
       ctx.save();
@@ -545,16 +574,18 @@
   }
 
   function nutStep(nut, dt, t, crowd) {
-    // Coup de pied de quelqu'un qui passe en marchant.
+    // Mon coup de pied en passant (ceux des autres arrivent par leur message).
     for (const person of crowd) {
       const b = person.body;
-      if (nut.state === "float" || t - nut.kicked < 0.35 || Math.abs(b.vx) < 40) continue;
+      if (!person.isMe || nut.state === "float" || t - nut.kicked < 0.35 || Math.abs(b.vx) < 40) continue;
       if (Math.abs(b.x - nut.x) < 20 && nut.y > b.y - 30 && nut.y < b.y + 8) {
         nut.vx = Math.sign(b.vx) * (220 + Math.abs(b.vx) * 0.6);
         nut.vy = -260;
         nut.grounded = false;
+        nut.beached = false;
         nut.kicked = t;
         sfx("thunk", nut.x, nut.y);
+        shareNut(nut, t, "kick");
       }
     }
     if (nut.state === "float") {
@@ -564,7 +595,13 @@
       nut.x += nut.vx * dt;
       nut.y += nut.vy * dt;
       nut.spin += nut.vx * dt / 8;
-      for (const person of crowd) if (person.body.swim && Math.abs(person.body.x - nut.x) < 24) nut.vx += Math.sign(nut.x - person.body.x) * 300 * dt;
+      // Je la pousse en nageant dedans.
+      for (const person of crowd) {
+        if (!person.isMe || !person.body.swim || Math.abs(person.body.x - nut.x) > 24 || t - nut.kicked < 0.4) continue;
+        nut.vx = (Math.sign(nut.x - person.body.x) || 1) * 150;
+        nut.kicked = t;
+        shareNut(nut, t, "push");
+      }
       // Revenue au bord : elle s'échoue sur le sable.
       if (nut.x < SHORE + 4) Object.assign(nut, { state: "free", grounded: true, x: SHORE - 4, y: gy(SHORE - 4) - 6, vx: 0, vy: 0, beached: true });
       nut.x = Math.min(SEA.x2 - 10, nut.x);
@@ -702,7 +739,13 @@
       if (threat) c.until = t + 3;
       else if (t > c.until) c.mode = "walk";
     } else {
-      if (Math.abs(c.target - c.x) < 3) c.target = t % 9 < 3 ? c.x : CRAB_MIN + 20 + Math.random() * (CRAB_MAX - CRAB_MIN - 40);
+      // Un nouveau but toutes les 6 s, tiré de l'horloge commune : le même chez tout le monde.
+      const slot = Math.floor(t / 6);
+      if (slot !== c.slot) {
+        c.slot = slot;
+        const roll = Ink.seeded(slot * 7919 + 13)();
+        if (roll > 0.3) c.target = CRAB_MIN + 20 + ((roll - 0.3) / 0.7) * (CRAB_MAX - CRAB_MIN - 40);
+      }
       const step = Math.sign(c.target - c.x) * 38 * dt;
       if (Math.abs(c.target - c.x) > 3) { c.x += step; c.dir = Math.sign(step); speed = 0.5; }
     }
@@ -928,6 +971,9 @@
   // mêmes partout). ↓ ne sert à ça que sur le sable et en haut de la falaise : sur le ponton, les toits et
   // les plateformes il fait descendre, sur un siège il fait s'asseoir, au comptoir il ouvre la carte.
   // Le reste réagit quand on y atterrit, qu'on s'y assoit, qu'on y rebondit ou qu'on y glisse.
+  // Ce qui garde un état (ballon, noix de coco, château, feu, crabe) ne bouge que chez celui qui le
+  // touche, qui le partage (Maps.share) : le lieu le relaie aux autres (onShare) et le redonne à ceux
+  // qui arrivent (shared). Tout le monde voit la même chose, et le ballon reste où on l'a laissé.
   const KEY = Physics.KEY;
   const hash = (text) => {
     let h = 2166136261;
@@ -936,6 +982,16 @@
   };
   const luck = (person, t, salt = 0) => Ink.seeded(hash(person.id) + Math.round(person.body.x * 10) * 31 + Math.floor(t / 20) * 977 + salt)();
   const pick = (list, person, t, salt) => list[Math.floor(luck(person, t, salt) * list.length)];
+  const pickAt = (list, person, t, salt) => Math.floor(luck(person, t, salt) * list.length);
+
+  const share = (o, state, keep = false) => window.WorldMaps.share?.(o, state, keep);
+  // Un nombre reçu d'un autre joueur, borné (sinon fallback).
+  const num = (value, min, max, fallback = null) => (Number.isFinite(value) ? clamp(value, min, max) : fallback);
+  const round1 = (value) => Math.round(value * 10) / 10;
+  // Rattrape le temps écoulé depuis un état reçu (tick(t, dt) par pas de 0,1 s) ; stop : déjà au repos.
+  function catchUp(tick, from, to, stop = () => false) {
+    for (let u = from; u < to && !stop(); u += 0.1) tick(u + Math.min(0.1, to - u), Math.min(0.1, to - u));
+  }
 
   const LINES = {
     coco: ["lait de coco !", "slurp.", "bien fraîche, la coco", "ça vaut une pression"],
@@ -944,6 +1000,7 @@
     pedalo: ["pouet pouet", "en avant !", "cap sur le phare", "ça pédale fort"],
     turtle: ["en route, la tortue !", "tortue express", "on va où, là ?", "plus vite !"],
     oasis: ["l'Oasis, c'est pour bientôt", "pas encore ouvert par là", "bientôt, l'Oasis"],
+    zap: ["bzzzt !", "ça pique !", "aïe aïe aïe", "méduse 1, moi 0", "je brille, là ?"],
     radio: ["On est en direct !", "Immigré FM, j'écoute ?", "Pas de dédicace sans bière.", "Chut, ça enregistre.", "Qui c'est ?", "Repasse après l'émission."],
   };
 
@@ -1023,11 +1080,11 @@
     const b = person.body;
     if (!b.ground || !land.surfaces.includes(b.ground) || b.sit || b.climb || b.swim || Math.abs(b.vx) > 60 || atCounter(person)) return null;
     const nut = nuts.find((n) => n.state === "free" && n.grounded && Math.abs(n.x - b.x) < 26 && Math.abs(n.y - b.y) < 24);
-    if (nut) return { x: nut.x, use: (p, t) => crackNut(nut, p, t) };
-    if (crabState.mode === "hidden" && Math.abs(crabState.x - b.x) < 36) return { x: crabState.x, use: digCrab };
-    if (ball.state === "ground" && Math.abs(ball.x - b.x) < 28 && Math.abs(ball.y + BALL.r - b.y) < 20) return { x: ball.x, use: lobBall };
-    if (Math.abs(b.x - FIRE.x) <= P(12)) return { x: FIRE.x, use: stokeFire };
-    if (Math.abs(b.x - BUCKET.x) <= BUCKET.half) return { x: BUCKET.x, use: buildCastle };
+    if (nut) return { x: nut.x, use: (p, t) => crackNut(nut, p, t), shared: true };
+    if (crabState.mode === "hidden" && Math.abs(crabState.x - b.x) < 36) return { x: crabState.x, use: digCrab, shared: true };
+    if (ball.state === "ground" && Math.abs(ball.x - b.x) < 28 && Math.abs(ball.y + BALL.r - b.y) < 20) return { x: ball.x, use: lobBall, shared: true };
+    if (Math.abs(b.x - FIRE.x) <= P(12)) return { x: FIRE.x, use: stokeFire, shared: true };
+    if (Math.abs(b.x - BUCKET.x) <= BUCKET.half) return { x: BUCKET.x, use: buildCastle, shared: true };
     if (Math.abs(b.x - DOOR.x) <= DOOR.half) return { x: DOOR.x, use: knock };
     return null;
   }
@@ -1040,7 +1097,9 @@
       const was = seen.get(person) || { down: true, landed: b.landed, bounced: b.bounced, sit: b.sit, slide: true };
       const down = Boolean(b.k & KEY.down);
       const slide = Boolean(b.ground?.slide);
-      if (down && !was.down) useAt(person)?.use(person, t);
+      // Les objets partagés : seulement mes appuis, ceux des autres arrivent par leur message.
+      const spot = down && !was.down ? useAt(person) : null;
+      if (spot && (person.isMe || !spot.shared)) spot.use(person, t);
       if (b.landed !== was.landed && b.ground) landedOn(person, b.ground, t);
       if (b.bounced !== was.bounced && b.x > PARASOL.x1 - 8 && b.x < PARASOL.x2 + 8 && Math.abs(b.y - PARASOL.y1) < 30) parasolAt = t;
       if (b.sit && !was.sit) satOn(person, t);
@@ -1070,7 +1129,7 @@
     } else if (ROOFS.includes(ground)) {
       roofAt = t;
       burst("straw", b.x, b.y + 4, 5, { spread: 60, up: 40 });
-    } else if (castle.stage && land.surfaces.includes(ground) && Math.abs(b.x - CASTLE.x) < CASTLE.half) wreckCastle();
+    } else if (person.isMe && castle.stage && land.surfaces.includes(ground) && Math.abs(b.x - CASTLE.x) < CASTLE.half) wreckCastle(t);
   }
 
   function satOn(person, t) {
@@ -1087,18 +1146,35 @@
   // rase ; laissé seul, il s'effrite un étage à la fois au bout de 3 minutes.
   const castle = { stage: 0, at: -99 };
   function buildCastle(person, t) {
-    const done = castle.stage >= 4;
-    if (!done) castle.stage += 1;
+    setCastle(Math.min(4, castle.stage + 1), t);
+    share("castle", { n: castle.stage }, true);
+  }
+  function wreckCastle(t) {
+    setCastle(0, t);
+    share("castle", { n: 0 }, true);
+  }
+  // Le château passe à n étages (0 : rasé), par moi ou par un autre, avec son effet.
+  function setCastle(n, t) {
+    const before = castle.stage;
+    castle.stage = n;
     castle.at = t;
+    if (!n) {
+      if (before) burst("sand", CASTLE.x, CASTLE.y - 14, 22, { spread: 150, up: 280 });
+      if (before) sfx("thunk", CASTLE.x, CASTLE.y);
+      return;
+    }
     burst("sand", CASTLE.x, CASTLE.y - 12, 8, { spread: 70, up: 170 });
     // Fini : des étincelles autour du drapeau et une petite fanfare.
-    if (castle.stage === 4) burst("spark", CASTLE.x, CASTLE.y - 70, done ? 3 : 8, { spread: 80, up: 60 });
-    sfx(castle.stage === 4 && !done ? "levelup" : "thunk", CASTLE.x, CASTLE.y);
+    if (n === 4) burst("spark", CASTLE.x, CASTLE.y - 70, before === 4 ? 3 : 8, { spread: 80, up: 60 });
+    sfx(n === 4 && before < 4 ? "levelup" : "thunk", CASTLE.x, CASTLE.y);
   }
-  function wreckCastle() {
-    castle.stage = 0;
-    burst("sand", CASTLE.x, CASTLE.y - 14, 22, { spread: 150, up: 280 });
-    sfx("thunk", CASTLE.x, CASTLE.y);
+  // L'effritement : 3 minutes après le dernier coup de pelle, un étage, puis un toutes les 10 s.
+  function erodeCastle(t, quiet = false) {
+    while (castle.stage && t - castle.at > 180) {
+      castle.stage -= 1;
+      castle.at += 10;
+      if (!quiet) burst("sand", CASTLE.x, CASTLE.y - 16, 6, { spread: 50, up: 60 });
+    }
   }
 
   const SAND = { fill: "#f3cf86", dark: "rgba(170, 110, 40, .45)", light: "rgba(255, 246, 214, .7)", shadow: [3, 2], shine: [2, 2], line: 2.2 };
@@ -1136,11 +1212,7 @@
     }
   });
   function sandCastle(ctx, t) {
-    if (castle.stage && t - castle.at > 180) {
-      castle.stage -= 1;
-      castle.at = t - 170;
-      burst("sand", CASTLE.x, CASTLE.y - 16, 6, { spread: 50, up: 60 });
-    }
+    erodeCastle(t);
     if (!castle.stage) return;
     const image = castleSprite(ctx, castle.stage);
     const age = t - castle.at;
@@ -1215,10 +1287,15 @@
 
   // Une noix de coco tombée : ↓ à côté, on l'ouvre et on la boit.
   function crackNut(nut, person, t) {
-    Object.assign(nut, { state: "gone", since: t });
+    Object.assign(nut, { state: "gone", since: t, line: pickAt(LINES.coco, person, t, 3) });
+    shareNut(nut, t, "crack");
+    nutCracked(nut, person, nut.line, t);
+    delete nut.line;
+  }
+  function nutCracked(nut, person, line, t) {
     burst("coco", nut.x, nut.y, 2, { spread: 60, up: 220 });
     burst("milk", nut.x, nut.y - 4, 8, { spread: 50, up: 180 });
-    talk("coco", person.body.x, headY(person) - 48, pick(LINES.coco, person, t, 3), t);
+    if (person) talk("coco", person.body.x, headY(person) - 48, LINES.coco[line], t);
     sfx("slurp", nut.x, nut.y);
   }
 
@@ -1226,12 +1303,20 @@
   function digCrab(person, t) {
     const c = crabState;
     const side = Math.sign(c.x - person.body.x) || 1;
-    c.leap = { at: t, from: c.x, to: clamp(person.body.x - side * 70, CRAB_MIN, CRAB_MAX) };
+    const to = clamp(person.body.x - side * 70, CRAB_MIN, CRAB_MAX);
+    const line = pickAt(LINES.crab, person, t, 4);
+    share("crab", { from: round1(c.x), to: round1(to), l: line });
+    crabLeap(c.x, to, line, t);
+  }
+  function crabLeap(from, to, line, t) {
+    const c = crabState;
+    c.x = from;
+    c.leap = { at: t, from, to };
     c.mode = "walk";
-    c.target = c.leap.to;
-    burst("sand", c.x, gy(c.x) - 2, 10, { spread: 90, up: 200 });
-    talk("crabe", c.leap.to, gy(c.leap.to) - 40, pick(LINES.crab, person, t, 4), t + 0.5, 1.8);
-    sfx("pop", c.x, gy(c.x));
+    c.target = to;
+    burst("sand", from, gy(from) - 2, 10, { spread: 90, up: 200 });
+    talk("crabe", to, gy(to) - 40, LINES.crab[line], t + 0.5, 1.8);
+    sfx("pop", from, gy(from));
   }
 
   // La fenêtre du Micro-Phare : ↓ devant, on toque ; l'animateur passe la tête, casque sur les
@@ -1303,7 +1388,11 @@
     return Math.max(night, clamp((fire.litUntil - t) / 5, 0, 1));
   };
   function stokeFire(person, t) {
-    if (fireLevel(t) < 0.3) fire.litUntil = t + 90;
+    fireStoked(fireLevel(t) < 0.3 ? t + 90 : fire.litUntil, t);
+    share("fire", { until: round1(fire.litUntil), boost: round1(t) });
+  }
+  function fireStoked(until, t) {
+    fire.litUntil = until;
     fire.boost = t;
     burst("ember", FIRE.x, FIRE.y - 16, 12, { spread: 60, up: 140 });
     sfx("whoosh", FIRE.x, FIRE.y, 0.6);
@@ -1439,10 +1528,27 @@
   // ---------- Le ballon de plage ----------
   // On le pousse en marchant dedans, on le reprend de la tête quand il retombe, on le chasse en lui
   // tombant dessus, et ↓ à côté le lance en l'air. Il rebondit, roule, flotte et revient au rivage.
-  // Chaque écran le fait vivre de son côté (les coups viennent des gestes de chacun, donc à peu près
-  // pareil partout) ; resté 40 s loin de chez lui, il y retombe, ce qui remet tout le monde d'accord.
+  // Seuls mes coups le bougent chez moi : chaque coup part au lieu (partagé, gardé), les autres le
+  // reprennent de là ; arrêté, je redis où il est. Il reste où on l'a laissé, même en revenant plus tard.
   const BALL = { home: P(452), r: 10 };
-  const ball = { x: BALL.home, y: gy(BALL.home) - BALL.r, vx: 0, vy: 0, spin: 0, state: "ground", still: 0, hit: -9, back: -9 };
+  const BALL_STATES = ["ground", "air", "float"];
+  const ball = { x: BALL.home, y: gy(BALL.home) - BALL.r, vx: 0, vy: 0, spin: 0, state: "ground", hit: -9, back: -9, mine: false, told: true, ox: 0, oy: 0 };
+  const ballState = () => ({ st: ball.state, x: round1(ball.x), y: round1(ball.y), vx: Math.round(ball.vx), vy: Math.round(ball.vy) });
+  const ballResting = () => ball.state === "ground" && ball.vx === 0;
+  function setBall(state) {
+    if (!BALL_STATES.includes(state.st)) return false;
+    Object.assign(ball, { state: state.st, x: num(state.x, 0, W, BALL.home), y: num(state.y, -300, H + 100, gy(BALL.home) - BALL.r), vx: num(state.vx, -2000, 2000, 0), vy: num(state.vy, -3000, 3000, 0) });
+    return true;
+  }
+  // Un coup d'un autre : le ballon repart de son état (rattrapé de la latence), sans saut à l'écran.
+  function ballShared(state, at, t) {
+    const [x, y] = [ball.x + ball.ox, ball.y + ball.oy];
+    if (!setBall(state)) return;
+    Object.assign(ball, { mine: false, told: true, hit: at });
+    catchUp((u, dt) => ballSteps(dt, u, []), at, Math.min(t, at + 1));
+    Object.assign(ball, { ox: x - ball.x, oy: y - ball.y });
+    if (state.st === "air") sfx("bounce", ball.x, ball.y, 0.5);
+  }
   // Le sol sous le ballon (au plus une marche au-dessus de lui) : les plateformes se traversent par en dessous.
   const floorAt = (x, bottom, t) => {
     let best = Infinity;
@@ -1453,9 +1559,10 @@
     }
     return best;
   };
-  function hitBall(vx, vy, t) {
-    Object.assign(ball, { vx, vy, state: "air", hit: t, still: 0 });
-    sfx("bounce", ball.x, ball.y, 0.5);
+  function hitBall(vx, vy, t, state = "air") {
+    Object.assign(ball, { vx, vy, state, hit: t, mine: true, told: false });
+    if (state === "air") sfx("bounce", ball.x, ball.y, 0.5);
+    share("ball", ballState(), true);
   }
   function lobBall(person, t) {
     hitBall((ball.x - person.body.x) * 1.5, -640, t);
@@ -1465,6 +1572,7 @@
     const r = BALL.r;
     if (t - ball.hit > 0.2) {
       for (const person of crowd) {
+        if (!person.isMe) continue;
         const b = person.body;
         const dx = ball.x - b.x;
         const head = headY(person);
@@ -1483,7 +1591,10 @@
       const top = Props.surface(SEA, ball.x, t, 2.2);
       ball.vy += ((top - r * 0.4 - ball.y) * 30 - ball.vy * 4) * dt;
       ball.vx += (-14 - ball.vx) * dt * 0.6;
-      for (const person of crowd) if (person.body.swim && Math.abs(person.body.x - ball.x) < 26) ball.vx += Math.sign(ball.x - person.body.x) * 320 * dt;
+      // Je le pousse en nageant dedans.
+      for (const person of crowd) {
+        if (person.isMe && person.body.swim && Math.abs(person.body.x - ball.x) < 26 && t - ball.hit > 0.4) hitBall((Math.sign(ball.x - person.body.x) || 1) * 170, ball.vy, t, "float");
+      }
       ball.x += ball.vx * dt;
       if (ball.x > SEA.x2 - r) Object.assign(ball, { x: SEA.x2 - r, vx: Math.min(0, ball.vx) });
       ball.y += ball.vy * dt;
@@ -1539,18 +1650,28 @@
       ball.vx = -ball.vx * 0.6;
     }
     ball.spin += (ball.vx * dt) / r;
-    // Resté longtemps loin de chez lui (ou perdu) : il y retombe.
-    ball.still = ball.state !== "air" && Math.abs(ball.vx) < 6 ? ball.still + dt : 0;
-    if ((ball.still > 40 && Math.abs(ball.x - BALL.home) > 40) || ball.y > H + 60) {
-      Object.assign(ball, { x: BALL.home, y: gy(BALL.home) - r - 60, vx: 0, vy: 0, state: "air", still: 0, back: t });
-    }
+    // Perdu (passé sous la carte) : il retombe chez lui.
+    if (ball.y > H + 60) Object.assign(ball, { x: BALL.home, y: gy(BALL.home) - r - 60, vx: 0, vy: 0, state: "air", back: t });
+  }
+  function ballSteps(dt, t, crowd) {
+    const steps = Math.max(1, Math.round(dt / Physics.STEP));
+    for (let i = 0; i < steps; i += 1) ballStep(dt / steps, t, crowd);
   }
 
   const BALL_COLORS = ["#ff5c8a", "#fff6e8", "#ffd23e", "#fff6e8", "#62d9ff", "#fff6e8"];
   function beachBall(ctx, t, dt, crowd) {
-    const steps = Math.ceil(dt / Physics.STEP);
-    for (let i = 0; i < steps; i += 1) ballStep(Math.min(Physics.STEP, dt), t, crowd);
-    const { x, y } = ball;
+    ballSteps(dt, t, crowd);
+    // Arrêté après mon coup : je redis où il est, pour ceux qui arriveront.
+    if (ball.mine && !ball.told && ballResting()) {
+      ball.told = true;
+      share("ball", ballState(), true);
+    }
+    // Repris d'un autre : l'écart avec ce que j'affichais fond en un instant.
+    const fade = Math.exp(-dt * 10);
+    ball.ox *= fade;
+    ball.oy *= fade;
+    const x = ball.x + ball.ox;
+    const y = ball.y + ball.oy;
     const r = BALL.r;
     // Son ombre sur le sable (plus petite quand il est haut).
     if (ball.state !== "float") {
@@ -1589,6 +1710,52 @@
     ctx.fillStyle = "rgba(255, 255, 255, .75)";
     ctx.fill();
     if (t - ball.back < 0.5) sparkle(ctx, x + 10, y - 10, 8 * (1 - (t - ball.back) / 0.5));
+  }
+
+  // ---------- Les objets partagés ----------
+
+  // En arrivant : l'état gardé par le lieu, rattrapé jusqu'à maintenant (sans bruit). Ce qui n'y est
+  // pas n'a pas bougé : la noix est sur l'arbre, le château pas construit, le feu éteint.
+  function shared(props, t) {
+    const entry = (o) => (props[o]?.s && Number.isFinite(props[o].at) ? { state: props[o].s, at: Math.min(t, props[o].at / 1000) } : null);
+    const ballEntry = entry("ball");
+    Object.assign(ball, { x: BALL.home, y: gy(BALL.home) - BALL.r, vx: 0, vy: 0, state: "ground", mine: false, told: true, ox: 0, oy: 0 });
+    if (ballEntry && setBall(ballEntry.state)) catchUp((u, dt) => ballSteps(dt, u, []), ballEntry.at, Math.min(t, ballEntry.at + 120), ballResting);
+    nuts.forEach((nut, i) => {
+      const nutEntry = entry(`nut${i}`);
+      Object.assign(nut, { state: "tree", x: nut.home[0], y: nut.home[1], vx: 0, vy: 0, grounded: false, beached: false });
+      if (nutEntry && t - nutEntry.at < 70 && setNut(nut, nutEntry.state, nutEntry.at)) catchUp((u, dt) => nutTick(nut, u, dt, []), nutEntry.at, t);
+    });
+    const castleEntry = entry("castle");
+    Object.assign(castle, { stage: castleEntry ? num(castleEntry.state.n, 0, 4, 0) : 0, at: castleEntry ? castleEntry.at - 1 : -99 });
+    erodeCastle(t, true);
+    const fireEntry = entry("fire");
+    fire.litUntil = fireEntry ? num(fireEntry.state.until, t - 200, t + 200, -99) : -99;
+  }
+
+  // Un objet bougé (at : quand, à l'heure commune). Le lieu me renvoie aussi mes propres coups : le
+  // ballon et les noix finissent ainsi partout sur le dernier coup reçu par le lieu, même quand deux
+  // joueurs tapent en même temps. Mon coup revenu tel quel (rien reçu d'autre entre-temps) est ignoré.
+  function onShare(o, state, at, person, t) {
+    at = Math.min(t, at);
+    const echo = Boolean(person?.isMe);
+    const nut = /^nut[0-2]$/.test(o) ? nuts[Number(o[3])] : null;
+    if (o === "ball") {
+      if (!echo || !ball.mine) ballShared(state, at, t);
+    } else if (nut) {
+      if (!echo || !nut.mine) nutShared(nut, state, at, person, t);
+    } else if (echo) return;
+    else if (o === "castle") {
+      const n = num(state.n, 0, 4, null);
+      if (n !== null) setCastle(n, at);
+    } else if (o === "fire") {
+      const until = num(state.until, t - 200, t + 200, null);
+      if (until !== null) fireStoked(until, at);
+    } else if (o === "crab") {
+      const from = num(state.from, CRAB_MIN - 40, CRAB_MAX + 40, null);
+      const to = num(state.to, CRAB_MIN, CRAB_MAX, null);
+      if (from !== null && to !== null) crabLeap(from, to, num(state.l, 0, LINES.crab.length - 1, 0), at);
+    }
   }
 
   // ---------- Le bord droit ----------
@@ -2034,7 +2201,7 @@
         if (d < 34) {
           j.vx += (dx / d) * 900 * dt;
           j.vy += (dy / d) * 900 * dt;
-          if (t - j.zap > 1.2) j.zap = t;
+          if (t - (zaps.get(person)?.at ?? -9) > 2) zap(person, j, x, y, t);
         }
       }
       j.vx += (-j.ox * 5 - j.vx * 2) * dt;
@@ -2059,6 +2226,128 @@
       ctx.restore();
       if (t - j.zap < 0.4) sparkle(ctx, x + 12, y - 12, 8 * (1 - (t - j.zap) / 0.4), "#fff6a0");
     }
+  }
+
+  // Toucher une méduse en nageant : décharge ! On clignote en squelette au milieu des éclairs, on est
+  // repoussé, puis on ressort tout fumant. Chacun voit les méduses et les nageurs au même endroit :
+  // la décharge part chez tout le monde en même temps, sans message.
+  const zaps = new WeakMap();
+  const ZAP = 0.9;
+  function zap(person, j, x, y, t) {
+    const b = person.body;
+    const dx = b.x - x;
+    const dy = b.y - 28 - y;
+    const d = Math.hypot(dx, dy) || 1;
+    zaps.set(person, { at: t, jelly: j });
+    j.zap = t;
+    b.vx = (dx / d) * 380;
+    b.vy = (dy / d) * 380 - 140;
+    talk(`zap-${person.id}`, b.x + (dx / d) * 70, headY(person) - 48, pick(LINES.zap, person, t, 12), t + ZAP, 2);
+    sfx("buzzer", x, y, 0.9);
+    sfx("pop", x, y, 0.5);
+  }
+
+  // Un éclair en zigzag de (x1, y1) à (x2, y2), jaune cerné d'encre.
+  function bolt(ctx, x1, y1, x2, y2, seed, width = 2.2) {
+    const rnd = Ink.seeded(seed);
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const points = [[x1, y1]];
+    for (let i = 1; i < 5; i += 1) {
+      const off = (rnd() - 0.5) * len * 0.4;
+      points.push([lerp(x1, x2, i / 5) - ((y2 - y1) / len) * off, lerp(y1, y2, i / 5) + ((x2 - x1) / len) * off]);
+    }
+    points.push([x2, y2]);
+    stroke(ctx, points, { width: width + 2.8, color: INK, inner: "#ffe14a", innerWidth: width });
+  }
+
+  // Le nageur électrocuté : une image sur deux en radio (silhouette sombre, os blancs, bras en l'air),
+  // l'autre dans les éclairs ; ensuite, de la fumée qui monte de la tête.
+  function shocks(ctx, t, crowd) {
+    for (const person of crowd) {
+      const z = zaps.get(person);
+      if (!z) continue;
+      const age = t - z.at;
+      if (age > ZAP + 1.6) {
+        zaps.delete(person);
+        continue;
+      }
+      const b = person.body;
+      const top = headY(person);
+      const h = b.y - top;
+      const frame = Math.floor(age / 0.07);
+      if (age < ZAP) {
+        const shake = Math.sin(t * 90) * 2;
+        if (frame % 2 === 0) xray(ctx, b.x + shake, top, h, t);
+        else {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          glow(ctx, b.x, top + h * 0.5, h * 0.9, 0.7, "255, 236, 90");
+          ctx.restore();
+          for (let i = 0; i < 4; i += 1) {
+            const a = (i / 4) * TAU + frame;
+            bolt(ctx, b.x + Math.cos(a) * h * 0.25, top + h * 0.5 + Math.sin(a) * h * 0.35, b.x + Math.cos(a) * h * 0.75, top + h * 0.5 + Math.sin(a) * h * 0.7, frame * 31 + i);
+          }
+        }
+        const [jx, jy] = z.jelly.at;
+        if (frame % 3 !== 2) bolt(ctx, jx, jy, b.x, top + h * 0.55, frame * 17 + 5, 1.8);
+        continue;
+      }
+      // Tout fumant : trois petits nuages gris qui montent de la tête.
+      const u = (age - ZAP) / 1.6;
+      for (let i = 0; i < 3; i += 1) {
+        const k = clamp(u * 1.4 - i * 0.2, 0, 1);
+        if (!k) continue;
+        ctx.beginPath();
+        ctx.arc(b.x + (i - 1) * 8 + Math.sin(k * 6 + i) * 3, top + 6 - k * 40, 5 + k * 8, 0, TAU);
+        ctx.fillStyle = `rgba(80, 80, 92, ${0.8 * (1 - k)})`;
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = `rgba(40, 40, 50, ${0.5 * (1 - k)})`;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // La radio : silhouette bleu nuit et squelette blanc qui tremble, bras levés.
+  function xray(ctx, x, top, h, t) {
+    const jit = (i) => Math.sin(t * 70 + i * 2.1) * 1.4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x, top + h * 0.52, h * 0.3, h * 0.54, 0, 0, TAU);
+    ctx.fillStyle = "#1d2a6b";
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    const bone = (points) => stroke(ctx, points, { width: 3.4, color: "#0d1440", inner: "#f4f7ff", innerWidth: 2 });
+    // Les bras en l'air, la colonne, les côtes, le bassin, les jambes.
+    for (const side of [-1, 1]) {
+      bone([[x + side * h * 0.12, top + h * 0.44], [x + side * h * 0.24 + jit(side), top + h * 0.3], [x + side * h * 0.3 + jit(side + 3), top + h * 0.12]]);
+      bone([[x + side * h * 0.06, top + h * 0.76], [x + side * h * 0.1 + jit(side + 5), top + h * 0.88], [x + side * h * 0.12, top + h - 3]]);
+    }
+    bone([[x, top + h * 0.36], [x + jit(1), top + h * 0.74]]);
+    for (let i = 0; i < 3; i += 1) {
+      const y = top + h * (0.45 + i * 0.08);
+      bone([[x - h * 0.13, y + 2], [x - h * 0.06, y - 1], [x + h * 0.06, y - 1], [x + h * 0.13, y + 2]]);
+    }
+    bone([[x - h * 0.1, top + h * 0.74], [x, top + h * 0.78], [x + h * 0.1, top + h * 0.74]]);
+    // Le crâne : deux orbites et des dents.
+    const skull = top + h * 0.2;
+    ctx.beginPath();
+    ctx.arc(x + jit(7), skull, h * 0.15, 0, TAU);
+    ctx.fillStyle = "#f4f7ff";
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = "#0d1440";
+    ctx.stroke();
+    ctx.fillStyle = "#0d1440";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(x + jit(7) + side * h * 0.055, skull - h * 0.01, h * 0.04, 0, TAU);
+      ctx.fill();
+    }
+    for (let i = -2; i <= 2; i += 1) ctx.fillRect(x + jit(7) + i * h * 0.03 - 0.6, skull + h * 0.07, 1.2, h * 0.04);
+    ctx.restore();
   }
 
   const jellyBell = (ctx, color) => Ink.sprite(ctx, `plage-jelly-${color}`, 34, 24, (g) => {
@@ -2265,6 +2554,7 @@
       ctx.fill();
     }
     // Ce qu'on fait avec le décor : sable, coco, étincelles, puis les bulles et la flèche ↓.
+    shocks(ctx, t, crowd);
     marshmallows(ctx, t, crowd);
     drawBits(ctx, dt);
     drawTalks(ctx, t);
@@ -2294,5 +2584,7 @@
     animate,
     animateFront,
     animateLight: light,
+    shared,
+    onShare,
   });
 })();
