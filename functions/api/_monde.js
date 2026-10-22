@@ -45,7 +45,7 @@ export async function ensureMondeSchema(db) {
   schemaReady = true;
 }
 
-async function balanceOf(db, userId) {
+export async function balanceOf(db, userId) {
   const row = await db.prepare(`SELECT COALESCE((SELECT total FROM community_kafpoints_totals WHERE user_id = ?), 0)
     - COALESCE((SELECT SUM(cost) FROM community_kafpoints_purchases WHERE user_id = ?), 0) AS balance`).bind(userId, userId).first();
   return Math.max(0, Number(row?.balance || 0));
