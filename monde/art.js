@@ -22,12 +22,6 @@
     { label: "Nuit", body: "#3b3f4a" },
     { label: "Caramel", body: "#c07a45" },
   ];
-  const EYES = [
-    { label: "Ronds", short: "◉" },
-    { label: "Malicieux", short: "◒" },
-    { label: "Lunettes", short: "⌐" },
-    { label: "Lunettes bleues", short: "▬" },
-  ];
   const HATS = [
     { label: "Aucun", short: "—" },
     { label: "Casque gamer", short: "🎧" },
@@ -336,14 +330,54 @@
       ctx.stroke();
       ctx.save();
       ctx.clip();
-      ctx.beginPath();
-      ctx.arc(x + pupil, eyeY + ey * 0.1 + pupilY, ex * 0.5 * pupilScale, 0, Math.PI * 2);
-      ctx.fillStyle = INK;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x + pupil - ex * 0.2, eyeY - ey * 0.14 + pupilY, ex * 0.18, 0, Math.PI * 2);
-      ctx.fillStyle = "#fff";
-      ctx.fill();
+      const animal = window.WorldParts?.EYES[look.e];
+      if (animal?.kind === "bead") {
+        // Souris : l'œil tout noir, qui brille.
+        ctx.fillStyle = INK;
+        ctx.fillRect(x - ex * 1.2, eyeY - ey * 1.2, ex * 2.4, ey * 2.4);
+        ctx.beginPath();
+        ctx.arc(x + pupil * 0.5 - ex * 0.3, eyeY - ey * 0.38 + pupilY * 0.5, ex * 0.32, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+      } else if (animal?.iris) {
+        // Iris de couleur et pupille de l'animal : fente (chat), barre (chèvre), ronde.
+        const ir = ex * (animal.kind === "kawaii" ? 0.92 : 0.8) * pupilScale;
+        const ix = x + pupil * 0.8;
+        const iy = eyeY + ey * 0.08 + pupilY;
+        const iris = ctx.createRadialGradient(ix - ir * 0.3, iy - ir * 0.35, ir * 0.1, ix, iy, ir);
+        iris.addColorStop(0, shade(animal.iris, 0.35));
+        iris.addColorStop(1, shade(animal.iris, -0.4));
+        ctx.beginPath();
+        ctx.arc(ix, iy, ir, 0, Math.PI * 2);
+        ctx.fillStyle = iris;
+        ctx.fill();
+        if (animal.kind === "bar") roundRect(ctx, ix - ir * 0.75, iy - ir * 0.2, ir * 1.5, ir * 0.4, ir * 0.2);
+        else {
+          ctx.beginPath();
+          if (animal.kind === "slit") ctx.ellipse(ix, iy, ir * 0.2, ir * 0.86, 0, 0, Math.PI * 2);
+          else ctx.arc(ix, iy, ir * (animal.kind === "kawaii" ? 0.62 : animal.pupil || 0.5), 0, Math.PI * 2);
+        }
+        ctx.fillStyle = INK;
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(ix - ir * 0.32, iy - ir * 0.38, ir * (animal.kind === "kawaii" ? 0.34 : 0.24), 0, Math.PI * 2);
+        ctx.fill();
+        if (animal.kind === "kawaii") {
+          ctx.beginPath();
+          ctx.arc(ix + ir * 0.34, iy + ir * 0.34, ir * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.beginPath();
+        ctx.arc(x + pupil, eyeY + ey * 0.1 + pupilY, ex * 0.5 * pupilScale, 0, Math.PI * 2);
+        ctx.fillStyle = INK;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x + pupil - ex * 0.2, eyeY - ey * 0.14 + pupilY, ex * 0.18, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+      }
       lid = Math.max(lid, sleepy);
       if (lid > 0) {
         ctx.fillStyle = shade(color, -0.12);
@@ -430,33 +464,26 @@
         ctx.fill();
       }
     };
-    const glasses = (dark) => {
+    // Les lunettes noires du smiley Stylé (les autres lunettes sont des accessoires, voir parts.js).
+    const glasses = () => {
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
-      if (dark) {
-        for (const x of [left, right]) {
-          roundRect(ctx, x - ex * 1.35, eyeY - ey * 0.85, ex * 2.7, ey * 1.6, ey * 0.5);
-          const gradient = ctx.createLinearGradient(x, eyeY - ey, x, eyeY + ey);
-          gradient.addColorStop(0, look.e === 3 && expression !== 8 ? "#7ff2ff" : "#4a4f63");
-          gradient.addColorStop(1, look.e === 3 && expression !== 8 ? "#1576c9" : "#111218");
-          ctx.fillStyle = gradient;
-          ctx.fill();
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(x - ex * 0.8, eyeY - ey * 0.4);
-          ctx.lineTo(x - ex * 0.1, eyeY - ey * 0.4);
-          ctx.strokeStyle = "rgba(255,255,255,.7)";
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2;
-        }
-      } else {
-        for (const x of [left, right]) {
-          ctx.beginPath();
-          ctx.arc(x, eyeY, ex * 1.4, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+      for (const x of [left, right]) {
+        roundRect(ctx, x - ex * 1.35, eyeY - ey * 0.85, ex * 2.7, ey * 1.6, ey * 0.5);
+        const gradient = ctx.createLinearGradient(x, eyeY - ey, x, eyeY + ey);
+        gradient.addColorStop(0, "#4a4f63");
+        gradient.addColorStop(1, "#111218");
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - ex * 0.8, eyeY - ey * 0.4);
+        ctx.lineTo(x - ex * 0.1, eyeY - ey * 0.4);
+        ctx.strokeStyle = "rgba(255,255,255,.7)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
       }
       ctx.beginPath();
       ctx.moveTo(left + ex * 1.3, eyeY - ey * 0.2);
@@ -464,18 +491,16 @@
       ctx.stroke();
     };
 
-    const sunglasses = look.e === 3;
     const eyeStyle = () => {
-      if (sunglasses) return glasses(true);
       if (blink) { lineEye(left, 0); lineEye(right, 0); }
       else { roundEye(left, 1, look.e === 1 ? 0.42 : 0); roundEye(right, 1, look.e === 1 ? 0.42 : 0); }
-      if (look.e === 2) glasses(false);
     };
 
     switch (expression) {
       case 0: eyeStyle(); cheeks(0.25); mouth("grin"); break;
       case 1:
-        if (sunglasses) glasses(true); else { lineEye(left, 3); lineEye(right, 3); }
+        lineEye(left, 3);
+        lineEye(right, 3);
         cheeks(0.35);
         mouth("laugh");
         break;
@@ -493,7 +518,8 @@
         mouth("smile");
         break;
       case 3:
-        if (sunglasses) glasses(true); else { lineEye(left, -2.5); lineEye(right, -2.5); }
+        lineEye(left, -2.5);
+        lineEye(right, -2.5);
         brows(-0.35, 1);
         mouth("wavy");
         // Larmes qui coulent en boucle.
@@ -507,29 +533,31 @@
         }
         break;
       case 4:
-        if (sunglasses) glasses(true);
-        else if (turn >= 0) { roundEye(left, 1, look.e === 1 ? 0.42 : 0); lineEye(right, 2.5); }
+        if (turn >= 0) { roundEye(left, 1, look.e === 1 ? 0.42 : 0); lineEye(right, 2.5); }
         else { lineEye(left, 2.5); roundEye(right, 1, look.e === 1 ? 0.42 : 0); }
         cheeks(0.25);
         mouth("smirk");
         break;
       case 5:
-        if (sunglasses) glasses(true); else { roundEye(left, 0.45); roundEye(right, 0.45); }
+        roundEye(left, 0.45);
+        roundEye(right, 0.45);
         brows(0, 4);
         mouth("o");
         break;
       case 6:
-        if (sunglasses) glasses(true); else { roundEye(left, 0.8, 0.3); roundEye(right, 0.8, 0.3); }
+        roundEye(left, 0.8, 0.3);
+        roundEye(right, 0.8, 0.3);
         brows(0.45, -1);
         mouth("angry");
         break;
       case 7:
-        if (sunglasses) glasses(true); else { lineEye(left, 2.5); lineEye(right, 2.5); }
+        lineEye(left, 2.5);
+        lineEye(right, 2.5);
         cheeks(0.75);
         mouth("smile");
         break;
       case 8:
-        glasses(true);
+        glasses();
         mouth("smirk");
         break;
       case 9:
@@ -998,9 +1026,11 @@
     const laughBounce = emote === 1 ? Math.abs(Math.sin(time * 14)) * 2 : 0;
     const shake = emote === 6 ? Math.sin(time * 50) * 0.8 : 0;
     const { drink, sip, cheer, mug } = drinking(person, now, pose);
+    // Un geste en cours (coucou, doigt, bisou...) : voir gestes.js.
+    const gesture = window.WorldGestes?.active(person, now) || null;
 
     // Perso dessiné à la place de l'œuf : persos.js le dessine, on garde les effets.
-    if (window.WorldPersos?.draw(ctx, person, x, y, now, { pose, grounded, speed, turn, phase, beat, appear, emote, shake, laugh: laughBounce * SCALE, stretch, squashX, drink, sip, cheer, mug })) {
+    if (window.WorldPersos?.draw(ctx, person, x, y, now, { pose, grounded, speed, turn, phase, beat, appear, emote, gesture, shake, laugh: laughBounce * SCALE, stretch, squashX, drink, sip, cheer, mug })) {
       const top = window.WorldPersos.height(person) * stretch;
       if (pose === "dance") danceNotes(ctx, x, y - top - 4, time, person.id);
       if (emote >= 0) drawEmoteFx(ctx, emote, x, y - top - 8, BODY_W * SCALE, time, emoteAge);
@@ -1054,12 +1084,31 @@
     // Un verre en main : ce bras-là passe devant le corps.
     const holdSide = turn >= 0 ? 1 : -1;
 
+    // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
+    const Parts = window.WorldParts;
+    const ps = { t: time, look: look || {}, em: emote, pose: grounded && speed > 0.05 ? "walk" : "idle", speed: clamp(speed, 0, 1) };
+    const look1 = turn * BODY_W * 0.11;
+    const eyeAt = (side) => [cx + side * BODY_W * 0.2 + look1, cy - BODY_H * 0.1, BODY_W * 0.13, BODY_W * 0.16];
+    const head = { x: cx + look1 * 0.5, y: cy - BODY_H * 0.04, rx: BODY_W / 2, ry: BODY_H / 2, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [cx + look1 * 0.9, cy + BODY_H * 0.13, BODY_W * 0.1] };
+    const tail = () => {
+      ctx.save();
+      ctx.scale(back ? 1 : holdSide, 1);
+      Parts?.tail(ctx, ps, back ? { x: 0, y: cy + BODY_H * 0.3, a: Math.PI * 0.8, u: 1.3 } : { x: -BODY_W * 0.4, y: cy + BODY_H * 0.26, a: -2.1, u: 1.3 }, color);
+      ctx.restore();
+    };
+    if (!back) {
+      tail();
+      Parts?.back(ctx, ps, head, color);
+    }
+
     // Bras : petits moignons qui balancent. Vu de dos (grimpe), ils passent devant le corps et
     // s'agrippent au-dessus de la tête, l'un après l'autre.
     const arms = (front = false) => { for (const side of [-1, 1]) {
-      const holds = drink && side === holdSide;
+      const holds = Boolean(drink) && side === holdSide;
       if (holds !== front) continue;
-      const wave = emote === 0 && !holds && side === (turn >= 0 ? 1 : -1) ? Math.sin(time * 12) * 0.5 - 0.9 : 0;
+      // Coucou (smiley Sourire, gestes coucou et bisou) ou doigt d'honneur : le bras du devant se lève.
+      const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger") && !holds && side === (turn >= 0 ? 1 : -1);
+      const wave = !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : Math.sin(time * 12) * 0.4 - 2.75;
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;
@@ -1068,10 +1117,10 @@
       else if (pose === "slide") angle = -side * 2.6 + Math.sin(time * 20) * 0.08;
       // Danse : les bras en l'air, l'un après l'autre.
       else if (pose === "dance") angle = -side * (2.05 + Math.sin(beat / 2 + (side > 0 ? 0 : Math.PI)) * 0.75);
-      else if (pose === "sit") angle = holds ? -side * 1.15 : side * (0.55 + wave * side);
+      else if (pose === "sit") angle = holds ? -side * 1.15 : side * (0.55 + wave);
       else {
         const swing = grounded ? Math.sin(phase + (side > 0 ? Math.PI : 0)) * 0.7 * clamp(speed, 0, 1) : -0.9 * side * 0.6;
-        angle = side * (0.35 + wave * side) + swing;
+        angle = side * (0.35 + wave) + swing;
         // Le verre tenu devant soi, qui balance à peine en marchant.
         if (holds) angle = -side * 1.15 + swing * 0.25;
       }
@@ -1100,6 +1149,8 @@
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
       ctx.stroke();
+      // Le doigt d'honneur au bout du bras, tourné vers le haut.
+      if (raised && gesture === "finger" && !back) window.WorldGestes.hand(ctx, 0, 14, Math.PI + angle + lean, shade(color, -0.12), 1.5);
       if (back) {
         // Main serrée sur la prise.
         ctx.beginPath();
@@ -1133,22 +1184,27 @@
     ctx.fill();
 
     if (back) {
+      Parts?.back(ctx, ps, head, color);
+      tail();
       drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, 0, time, true);
       arms();
     } else {
       const blink = performance.now() < anim.blinkUntil;
       drawFace(ctx, cx, cy, BODY_W, BODY_H, look || { c: 0, e: 0, h: 0 }, emote, turn, blink, time, anim);
+      Parts?.front(ctx, ps, head, color);
       drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, turn, time);
       if (drink) arms(true);
     }
     ctx.restore();
 
     // Effets d'humeur (non déformés).
-    if (pose === "dance") danceNotes(ctx, x, y - (FEET + BODY_H + 4 + hatHeight(look?.h || 0)) * SCALE, time, person.id);
-    if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + hatHeight(look?.h || 0)) * SCALE, BODY_W * SCALE, time, emoteAge);
+    if (pose === "dance") danceNotes(ctx, x, y - (FEET + BODY_H + 4 + crownHeight(look)) * SCALE, time, person.id);
+    if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
   }
 
   const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23][hat] || 0;
+  // Ce qui dépasse du crâne de l'œuf : le chapeau ou des oreilles hautes.
+  const crownHeight = (look) => Math.max(hatHeight(look?.h || 0), (window.WorldParts?.rise(look) || 0) * BODY_W / 40);
 
   // Un verre en main (pas en grimpant, en nageant ni sur un toboggan). Une gorgée toutes les 9 s (le
   // verre se penche vers la bouche), bras levé quand on trinque.
@@ -1168,7 +1224,7 @@
   function topOf(person) {
     const drawn = window.WorldPersos?.height(person);
     if (drawn) return drawn;
-    return (FEET + BODY_H + hatHeight(person.look?.h || 0)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
+    return (FEET + BODY_H + crownHeight(person.look)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
   }
 
   // ---------- Pseudo et bulles ----------
@@ -1289,9 +1345,6 @@
       ctx.fillStyle = "#ffd32e";
       ctx.fillRect(x - nameWidth / 2, head - 1, nameWidth, 2);
     }
-    // Niveau du Kafmonde : une pastille dorée à gauche du pseudo.
-    if (person.lvl) levelBadge(ctx, x - nameWidth / 2 - 12, head - 9, person.lvl, 8);
-    if (person.levelUp && now - person.levelUp.at < LEVEL_UP_MS) drawLevelUp(ctx, person.levelUp, x, y, head, now);
 
     // Dodo : des Z qui montent en grossissant et s'effacent.
     const asleep = person.anim?.asleep || 0;
@@ -1317,7 +1370,7 @@
     // Soundboard : un haut-parleur qui vibre à côté du pseudo, le nom du son qui s'envole.
     if (person.sound && now < person.sound.until) {
       ctx.font = `600 13px ${FONT}`;
-      drawSoundFx(ctx, person.sound, x, head, nameWidth + (person.lvl ? 40 : 0), now);
+      drawSoundFx(ctx, person.sound, x, head, nameWidth, now);
     }
 
     // Bulles : rose pâle, fin contour, texte foncé. Elles partent vers la droite (ou la gauche près du bord).
@@ -1362,84 +1415,6 @@
         bottom = by - 5;
       }
     }
-    ctx.restore();
-  }
-
-  function levelBadge(ctx, x, y, level, r) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    const gradient = ctx.createLinearGradient(x, y - r, x, y + r);
-    gradient.addColorStop(0, "#ffe98a");
-    gradient.addColorStop(1, "#f0a313");
-    ctx.fillStyle = gradient;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    const text = String(level);
-    ctx.font = `800 ${Math.round(r * (text.length > 2 ? 0.92 : text.length > 1 ? 1.08 : 1.25))}px ${FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#3a2100";
-    ctx.fillText(text, x, y + r * 0.08);
-    ctx.restore();
-  }
-
-  // Niveau franchi : un anneau doré qui s'élargit autour du perso, des étincelles, et « NIVEAU 7 »
-  // qui saute au-dessus du pseudo.
-  const LEVEL_UP_MS = 2800;
-  function drawLevelUp(ctx, levelUp, x, y, head, now) {
-    const age = (now - levelUp.at) / LEVEL_UP_MS;
-    const fade = clamp((1 - age) * 3, 0, 1);
-    ctx.save();
-    for (let ring = 0; ring < 2; ring += 1) {
-      const k = clamp(age * 1.6 - ring * 0.18, 0, 1);
-      if (k <= 0 || k >= 1) continue;
-      ctx.beginPath();
-      ctx.ellipse(x, y - 24, 16 + k * 70, 8 + k * 30, 0, 0, Math.PI * 2);
-      ctx.lineWidth = 4 * (1 - k);
-      ctx.strokeStyle = `rgba(255, 214, 70, ${1 - k})`;
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#fff3b0";
-    for (let i = 0; i < 10; i += 1) {
-      const angle = (i / 10) * Math.PI * 2 + levelUp.at;
-      const r = 18 + age * 64;
-      const sx = x + Math.cos(angle) * r;
-      const sy = y - 24 + Math.sin(angle) * r * 0.55 - age * 30;
-      const size = 2.6 * (1 - age);
-      ctx.globalAlpha = fade;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - size * 2);
-      ctx.lineTo(sx + size * 0.6, sy - size * 0.6);
-      ctx.lineTo(sx + size * 2, sy);
-      ctx.lineTo(sx + size * 0.6, sy + size * 0.6);
-      ctx.lineTo(sx, sy + size * 2);
-      ctx.lineTo(sx - size * 0.6, sy + size * 0.6);
-      ctx.lineTo(sx - size * 2, sy);
-      ctx.lineTo(sx - size * 0.6, sy - size * 0.6);
-      ctx.closePath();
-      ctx.fill();
-    }
-    const pop = easeOutBack(clamp((now - levelUp.at) / 320, 0, 1));
-    const ty = head - 30 - age * 16;
-    ctx.globalAlpha = fade;
-    ctx.translate(x, ty);
-    ctx.scale(pop, pop);
-    ctx.font = `900 17px ${FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = INK;
-    const text = `NIVEAU ${levelUp.level}`;
-    ctx.strokeText(text, 0, 0);
-    const gradient = ctx.createLinearGradient(0, -9, 0, 9);
-    gradient.addColorStop(0, "#fff6c4");
-    gradient.addColorStop(1, "#ffb81c");
-    ctx.fillStyle = gradient;
-    ctx.fillText(text, 0, 0);
     ctx.restore();
   }
 
@@ -1628,5 +1603,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { COLORS, EYES, HATS, EMOTES, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, levelBadge, kafCoin, heart, roundRect, shade, FONT, INK };
+  window.WorldArt = { topOf, COLORS, HATS, EMOTES, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, kafCoin, heart, roundRect, shade, FONT, INK };
 })();

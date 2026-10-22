@@ -1,33 +1,23 @@
-/* Mon niveau dans le Kafmonde et mes Kafpoints, en haut de l'écran, avec la fiche détaillée.
-   L'XP vient du serveur online : chaque tranche de 30 s où l'on fait quelque chose compte (message
-   « act »), le site crédite par paquets et renvoie le compte exact (message « xp »). Entre deux, on
-   avance ici, pour que la barre bouge tout de suite. Les règles sont celles de functions/api/_monde.js. */
+/* Mon XP dans le Kafmonde et mes Kafpoints, en haut de l'écran, avec la fiche détaillée.
+   L'XP est un simple nombre, sans niveaux (comme sur Blablaland). Elle vient du serveur online :
+   chaque tranche de 30 s où l'on fait quelque chose compte (message « act »), une minute éveillée
+   rapporte 1 XP, le site crédite par paquets et renvoie le compte exact (message « xp »). Entre deux,
+   on avance ici, pour que le compteur bouge tout de suite. Les règles sont celles de
+   functions/api/_monde.js. */
 (() => {
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
-  const SEEN_KEY = "monde-niveaux-vu";
-  const TITLES = [[30, "Kafmonarque"], [20, "Légende du Kafmonde"], [15, "Roi de la piste"], [10, "Pilier de comptoir"], [5, "Habitué"], [3, "Kafvillois"], [1, "Touriste"]];
-  const stepXp = (level) => 100 + 50 * (level - 1);
+  const SEEN_KEY = "monde-xp-vu";
   const number = new Intl.NumberFormat("fr-FR");
 
   const state = {
-    ready: false, xp: 0, level: 1, into: 0, need: 100, title: "Touriste", today: 0, balance: 0, menu: [],
+    ready: false, xp: 0, today: 0, balance: 0, menu: [],
     pending: 0,              // tranches comptées ici mais pas encore confirmées par le site
-    rules: { xpPerUnit: 5, unitSeconds: 30, dailyUnits: 240, levelReward: 10, drinkSeconds: 240 },
+    rules: { unitsPerXp: 2, unitSeconds: 30, dailyUnits: 240, drinkSeconds: 240 },
   };
-  const handlers = { levelUp: [], reward: [], change: [] };
+  const handlers = { change: [] };
   const emit = (name, value) => handlers[name].forEach((handler) => handler(value));
-
-  function levelOf(xp) {
-    let level = 1;
-    let floor = 0;
-    while (xp >= floor + stepXp(level) && level < 500) {
-      floor += stepXp(level);
-      level += 1;
-    }
-    return { level, xp, into: xp - floor, need: stepXp(level), title: TITLES.find(([min]) => level >= min)[1] };
-  }
 
   async function load() {
     try {
@@ -42,32 +32,22 @@
     }
   }
 
-  function setXp(xp) {
-    const before = state.level;
-    Object.assign(state, levelOf(xp));
-    if (state.level > before) emit("levelUp", state.level);
-    render();
-  }
-
-  // Une tranche comptée par le serveur (rien au-delà des 2 h du jour).
+  // Une tranche comptée par le serveur (rien au-delà des 2 h du jour) : 1 XP toutes les deux.
   function unit() {
     if (!state.ready || state.today >= state.rules.dailyUnits) return;
     state.today += 1;
     state.pending += 1;
-    setXp(state.xp + state.rules.xpPerUnit);
+    if (state.today % state.rules.unitsPerXp === 0) state.xp += 1;
+    render();
   }
 
-  // Le compte exact, renvoyé par le site après un paquet (avec les Kafpoints des niveaux franchis).
+  // Le compte exact, renvoyé par le site après un paquet.
   function confirm(result) {
     if (!state.ready || !Number.isFinite(result?.xp)) return;
     if (Number.isFinite(result.today)) state.today = result.today;
     state.pending = 0;
-    setXp(Math.max(result.xp, 0));
-    if (result.kp > 0) {
-      state.balance += result.kp;
-      emit("reward", result);
-      render();
-    }
+    state.xp = Math.max(result.xp, 0);
+    render();
   }
 
   function setBalance(balance) {
@@ -85,23 +65,16 @@
     const chip = $("#mondeMe");
     if (!chip || !state.ready) return;
     chip.hidden = false;
-    const progress = Math.max(0, Math.min(1, state.into / state.need));
-    chip.style.setProperty("--p", progress.toFixed(3));
-    $("#mondeLevel").textContent = String(state.level);
-    $("#mondeTitle").textContent = state.title;
+    $("#mondeXp").textContent = number.format(state.xp);
     $("#mondeKp").textContent = number.format(state.balance);
-    chip.setAttribute("aria-label", `Niveau ${state.level}, ${state.title}. ${number.format(state.balance)} Kafpoints.`);
-    const panel = $("#mondeProfile");
-    panel.style.setProperty("--p", progress.toFixed(3));
-    $("#mondeProfileLevel").textContent = String(state.level);
-    $("#mondeProfileTitle").textContent = state.title;
-    $("#mondeProfileXp").textContent = `${number.format(state.into)} / ${number.format(state.need)} XP avant le niveau ${state.level + 1}`;
+    chip.setAttribute("aria-label", `${number.format(state.xp)} XP. ${number.format(state.balance)} Kafpoints.`);
+    $("#mondeProfileXp").textContent = number.format(state.xp);
     const capped = state.today >= state.rules.dailyUnits;
     $("#mondeProfileToday").textContent = capped
       ? `Aujourd'hui : les ${minutes(state.rules.dailyUnits)} sont faites, l'XP reprend demain.`
       : `Aujourd'hui : ${minutes(state.today)} d'activité comptées sur ${minutes(state.rules.dailyUnits)}.`;
-    $("#mondeProfileRule").textContent = `Bouge, parle, danse, trinque : chaque demi-minute éveillée rapporte ${state.rules.xpPerUnit} XP. Au dodo, rien.`;
-    $("#mondeProfileReward").textContent = `Chaque niveau te donne ${state.rules.levelReward} Kafpoints.`;
+    const minute = (state.rules.unitsPerXp * state.rules.unitSeconds) / 60;
+    $("#mondeProfileRule").textContent = `Bouge, parle, danse, trinque : chaque ${minute === 1 ? "minute" : `${minute} min`} éveillée rapporte 1 XP. Au dodo, rien.`;
     $("#mondeProfileKp").textContent = number.format(state.balance);
     emit("change", state);
   }
@@ -130,8 +103,7 @@
   }
 
   window.WorldHud = {
-    state, build, load, unit, confirm, setBalance, levelOf,
-    titleOf: (level) => TITLES.find(([min]) => level >= min)[1],
+    state, build, load, unit, confirm, setBalance,
     on: (name, handler) => handlers[name]?.push(handler),
     format: (value) => number.format(value),
   };

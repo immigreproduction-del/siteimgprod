@@ -18,6 +18,9 @@
   const between = (min, max) => min + Math.random() * (max - min);
   const sfx = (name, x, y) => window.WorldSound?.play(name, { x, y });
 
+  // Taille des grenouilles par rapport à leur dessin : bien plus petites que les joueurs.
+  const SIZE = 0.5;
+
   const SKIN = "#6fb24a";
   const SKIN_DARK = "#4a8a32";
   const LIPS = "#b9583e";
@@ -181,7 +184,7 @@
     function flyAt(t) {
       const a = frog.act;
       const k = t - a.at;
-      return [frog.x + frog.face * (30 + Math.sin(k * 5.3) * 16) + Math.sin(k * 11) * 3, frog.y - 74 + Math.sin(k * 10.6) * 9 - Math.cos(k * 3) * 6];
+      return [frog.x + frog.face * (30 + Math.sin(k * 5.3) * 16) * SIZE + Math.sin(k * 11) * 3, frog.y + (-74 + Math.sin(k * 10.6) * 9 - Math.cos(k * 3) * 6) * SIZE];
     }
 
     // ---------- Mise à jour ----------
@@ -231,13 +234,13 @@
       if (frog.act?.type === "fly" && !frog.act.eaten) {
         const [fx, fy] = flyAt(t);
         tx = clamp((fx - frog.x) / 40, -1, 1);
-        ty = clamp((fy - (frog.y - 56)) / 20, -1, 1);
+        ty = clamp((fy - (frog.y - 56 * SIZE)) / (20 * SIZE), -1, 1);
       } else if (frog.act?.type === "look") {
         tx = Math.sin((t - frog.act.at) * 3);
         ty = -0.2;
       } else if (nearest && best < 380) {
         tx = clamp((nearest.x - frog.x) / 120, -1, 1);
-        ty = clamp((nearest.y - 30 - (frog.y - 50)) / 160, -1, 1);
+        ty = clamp((nearest.y - 30 - (frog.y - 50 * SIZE)) / 160, -1, 1);
       } else {
         tx = Math.sin(t * 0.4) * 0.5;
         ty = 0.2;
@@ -333,7 +336,8 @@
       const breathe = frog.mode === "sleep" ? Math.sin(t * 1.6) * 0.03 : Math.sin(t * 2.4) * 0.015;
       ctx.save();
       // Sur la terre (herbe), les pieds s'enfoncent un peu, comme les joueurs.
-      ctx.translate(x + shake + Math.sin(beat / 2) * 3 * dance, y + (ground ? 4 : 0));
+      ctx.translate(x + shake + Math.sin(beat / 2) * 3 * dance, y + (ground ? 2.5 : 0));
+      ctx.scale(SIZE, SIZE);
       if (!frog.hop) {
         ctx.beginPath();
         ctx.ellipse(0, 1, 18, 4, 0, 0, TAU);
@@ -594,8 +598,8 @@
       const reach = Math.sin(k * Math.PI);
       // La cible en coordonnées de la grenouille (la tête est dessinée tournée vers la gauche).
       const [fx, fy] = act.target;
-      const lx = (fx - frog.x) * (frog.face > 0 ? -1 : 1);
-      const ly = fy - frog.y;
+      const lx = (fx - frog.x) * (frog.face > 0 ? -1 : 1) / SIZE;
+      const ly = (fy - frog.y) / SIZE;
       const ox = -14;
       const oy = -35;
       const tx = lerp(ox, lx, reach);
@@ -681,7 +685,7 @@
       ctx.textBaseline = "middle";
       const w = ctx.measureText(frog.say).width + 14;
       const bx = clamp(frog.x, w / 2 + 4, 1276 - w / 2);
-      const by = frog.y - 92 - Math.min(1, age * 6) * 4;
+      const by = frog.y - 74 * SIZE - 22 - Math.min(1, age * 6) * 4;
       Art.roundRect(ctx, bx - w / 2, by - 10, w, 20, 9);
       ctx.fillStyle = "rgba(255, 252, 246, .96)";
       ctx.fill();
@@ -707,9 +711,9 @@
         const p = (t / 2.6 + i / 3) % 1;
         ctx.globalAlpha = Math.min(1, p * 4) * (1 - p);
         ctx.strokeStyle = INK;
-        ctx.strokeText("z", frog.x + 16 + p * 18, frog.y - 66 - p * 30);
+        ctx.strokeText("z", frog.x + 16 * SIZE + p * 18, frog.y - 66 * SIZE - p * 30);
         ctx.fillStyle = "#d6f5c4";
-        ctx.fillText("z", frog.x + 16 + p * 18, frog.y - 66 - p * 30);
+        ctx.fillText("z", frog.x + 16 * SIZE + p * 18, frog.y - 66 * SIZE - p * 30);
       }
       ctx.restore();
     }

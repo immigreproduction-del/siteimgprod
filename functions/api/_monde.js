@@ -1,14 +1,14 @@
-import { awardKafpoints, ensureKafpointsSchema, kafDay } from "./_kafpoints.js";
+import { ensureKafpointsSchema, kafDay } from "./_kafpoints.js";
 
-// Kafmonde : les niveaux gagnés en étant actif dans le monde, et la carte du KafBar payée en Kafpoints.
+// Kafmonde : l'XP gagnée en étant actif dans le monde (un simple nombre, sans niveaux, comme sur
+// Blablaland), et la carte du KafBar payée en Kafpoints.
 // L'activité est comptée par le serveur online (autre compte Cloudflare) par tranches de 30 s
 // éveillées, puis envoyée ici signée avec le secret des tickets. Une commande au bar renvoie un reçu
 // signé que le serveur online vérifie avant de mettre le verre dans la main du joueur. Pareil pour
 // les effets de la cabine du DJ (confettis, fumée, lasers), que toute la salle voit.
 
-export const XP_PER_UNIT = 5;      // 30 s éveillé (bouger, parler, danser…) = 5 XP
-export const DAILY_UNITS = 240;    // au plus 2 h d'activité comptées par jour
-export const LEVEL_REWARD = 10;    // Kafpoints offerts à chaque niveau
+export const UNITS_PER_XP = 2;     // une minute éveillée (deux tranches de 30 s : bouger, parler, danser…) = 1 XP
+export const DAILY_UNITS = 240;    // au plus 2 h d'activité comptées par jour (120 XP)
 export const DRINK_SECONDS = 240;  // un verre reste en main 4 minutes
 const ROUND_SECONDS = 60;          // une tournée se donne tout de suite, dans le lieu où on l'a payée
 
@@ -28,27 +28,15 @@ export const EFFECTS = Object.freeze([
 ]);
 const EFFECT_SECONDS = 60;         // un effet se lance tout de suite, dans le lieu où on l'a payé
 
-const TITLES = [[30, "Kafmonarque"], [20, "Légende du Kafmonde"], [15, "Roi de la piste"], [10, "Pilier de comptoir"], [5, "Habitué"], [3, "Kafvillois"], [1, "Touriste"]];
 const MAP_ID = /^[a-z]{2,24}$/;
 const USER_ID = /^[A-Za-z0-9-]{1,64}$/;
 
-// XP pour passer du niveau n au suivant : 100, puis 150, 200, 250…
-const stepXp = (level) => 100 + 50 * (level - 1);
-
-export function levelOf(xp) {
-  let level = 1;
-  let floor = 0;
-  while (xp >= floor + stepXp(level) && level < 500) {
-    floor += stepXp(level);
-    level += 1;
-  }
-  return { level, xp, into: xp - floor, need: stepXp(level), title: TITLES.find(([min]) => level >= min)[1] };
-}
-
+// L'XP vit dans community_monde_exp. L'ancienne table (community_monde_xp, du temps des niveaux)
+// n'est plus lue : tout le monde est reparti de zéro le 22 octobre 2026.
 let schemaReady = false;
 export async function ensureMondeSchema(db) {
   if (schemaReady) return;
-  await db.prepare("CREATE TABLE IF NOT EXISTS community_monde_xp (user_id TEXT PRIMARY KEY, xp INTEGER NOT NULL DEFAULT 0, day TEXT NOT NULL DEFAULT '', day_units INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS community_monde_exp (user_id TEXT PRIMARY KEY, xp INTEGER NOT NULL DEFAULT 0, day TEXT NOT NULL DEFAULT '', day_units INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS community_monde_batches (batch_id TEXT PRIMARY KEY, results_json TEXT NOT NULL, created_at TEXT NOT NULL)").run();
   schemaReady = true;
 }
@@ -60,57 +48,53 @@ async function balanceOf(db, userId) {
 }
 
 function progress(row, day = kafDay()) {
-  return { ...levelOf(Number(row?.xp || 0)), today: row?.day === day ? Number(row.day_units || 0) : 0 };
+  return { xp: Number(row?.xp || 0), today: row?.day === day ? Number(row.day_units || 0) : 0 };
 }
 
-// Ce que la page du monde affiche : niveau, XP, solde et la carte du bar.
+// Ce que la page du monde affiche : XP, solde et la carte du bar.
 export async function mondeState(db, userId) {
   await ensureKafpointsSchema(db);
   await ensureMondeSchema(db);
   const [row, balance] = await Promise.all([
-    db.prepare("SELECT xp, day, day_units FROM community_monde_xp WHERE user_id = ?").bind(userId).first(),
+    db.prepare("SELECT xp, day, day_units FROM community_monde_exp WHERE user_id = ?").bind(userId).first(),
     balanceOf(db, userId),
   ]);
   return {
     ...progress(row), balance,
-    rules: { xpPerUnit: XP_PER_UNIT, unitSeconds: 30, dailyUnits: DAILY_UNITS, levelReward: LEVEL_REWARD, drinkSeconds: DRINK_SECONDS },
+    rules: { unitsPerXp: UNITS_PER_XP, unitSeconds: 30, dailyUnits: DAILY_UNITS, drinkSeconds: DRINK_SECONDS },
     menu: DRINKS,
     effects: EFFECTS,
   };
 }
 
-// Niveau glissé dans le ticket d'entrée : les autres le voient à côté du pseudo.
-export async function mondeLevel(db, userId) {
+// XP glissée dans le ticket d'entrée : les autres la voient sur la fiche du joueur.
+export async function mondeXp(db, userId) {
   try {
     await ensureMondeSchema(db);
-    const row = await db.prepare("SELECT xp FROM community_monde_xp WHERE user_id = ?").bind(userId).first();
-    return levelOf(Number(row?.xp || 0)).level;
+    const row = await db.prepare("SELECT xp FROM community_monde_exp WHERE user_id = ?").bind(userId).first();
+    return Number(row?.xp || 0);
   } catch {
-    return 1;
+    return 0;
   }
 }
 
-// Tranches d'activité d'un joueur : XP dans la limite du jour (calculée dans la requête, pour que deux
-// lieux qui envoient en même temps ne la dépassent pas), puis les Kafpoints des niveaux franchis.
+// Tranches d'activité d'un joueur, dans la limite du jour : 1 XP chaque fois que le total du jour passe
+// un nombre pair de tranches. Tout est calculé dans la requête, pour que deux lieux qui envoient en même
+// temps ne dépassent pas la limite ni ne comptent deux fois la même minute.
 export async function addActivity(db, userId, units) {
   const day = kafDay();
-  const before = Number((await db.prepare("SELECT xp FROM community_monde_xp WHERE user_id = ?").bind(userId).first())?.xp || 0);
-  const row = await db.prepare(`INSERT INTO community_monde_xp (user_id, xp, day, day_units, updated_at) VALUES (?1, MIN(?2, ?3) * ?4, ?5, MIN(?2, ?3), ?6)
+  const before = Number((await db.prepare("SELECT xp FROM community_monde_exp WHERE user_id = ?").bind(userId).first())?.xp || 0);
+  const kept = "CASE WHEN day = ?4 THEN day_units ELSE 0 END";
+  const added = `MAX(0, MIN(CAST(?2 AS INTEGER), CAST(?3 AS INTEGER) - ${kept}))`;
+  const row = await db.prepare(`INSERT INTO community_monde_exp (user_id, xp, day, day_units, updated_at)
+    VALUES (?1, MIN(CAST(?2 AS INTEGER), CAST(?3 AS INTEGER)) / ${UNITS_PER_XP}, ?4, MIN(CAST(?2 AS INTEGER), CAST(?3 AS INTEGER)), ?5)
     ON CONFLICT(user_id) DO UPDATE SET
-      xp = xp + MAX(0, MIN(?2, ?3 - CASE WHEN day = ?5 THEN day_units ELSE 0 END)) * ?4,
-      day_units = CASE WHEN day = ?5 THEN day_units ELSE 0 END + MAX(0, MIN(?2, ?3 - CASE WHEN day = ?5 THEN day_units ELSE 0 END)),
-      day = ?5, updated_at = ?6
-    RETURNING xp, day, day_units`).bind(userId, units, DAILY_UNITS, XP_PER_UNIT, day, new Date().toISOString()).first();
+      xp = xp + (${kept} + ${added}) / ${UNITS_PER_XP} - ${kept} / ${UNITS_PER_XP},
+      day_units = ${kept} + ${added},
+      day = ?4, updated_at = ?5
+    RETURNING xp, day, day_units`).bind(userId, units, DAILY_UNITS, day, new Date().toISOString()).first();
   const after = progress(row, day);
-  const up = [];
-  let kp = 0;
-  for (let level = levelOf(before).level + 1; level <= after.level; level += 1) {
-    up.push(level);
-    // Une seule fois par niveau, même si l'envoi est rejoué.
-    const { awarded } = await awardKafpoints(db, { userId, action: "monde-level", referenceKey: `level-${level}`, points: LEVEL_REWARD, label: `Kafmonde : niveau ${level}` });
-    kp += awarded;
-  }
-  return { ...after, gained: Math.max(0, after.xp - before), up, kp };
+  return { ...after, gained: Math.max(0, after.xp - before) };
 }
 
 // Commande au KafBar : payée seulement si le solde suffit au moment d'écrire (comme la Kafboutique).

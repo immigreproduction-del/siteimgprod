@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=10" />
+    <link rel="stylesheet" href="/monde/monde.css?v=11" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -19,8 +19,8 @@
         </a>
         <p class="monde-count" id="mondeCount">—</p>
         <button class="monde-me" id="mondeMe" type="button" aria-expanded="false" aria-controls="mondeProfile" hidden>
-          <span class="monde-me-ring" aria-hidden="true"><b id="mondeLevel">1</b></span>
-          <span class="monde-me-text"><strong id="mondeTitle">Touriste</strong><span class="monde-me-bar" aria-hidden="true"><i></i></span></span>
+          <span class="monde-me-ring" aria-hidden="true"><b>XP</b></span>
+          <span class="monde-me-text"><strong id="mondeXp">0</strong></span>
           <span class="monde-me-kp"><canvas class="monde-coin" width="36" height="36" aria-hidden="true"></canvas><b id="mondeKp">0</b></span>
         </button>
         <div class="monde-tools" role="toolbar" aria-label="Réglages">
@@ -54,7 +54,8 @@
             <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
             <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
             <li><kbd>T</kbd> trinquer avec quelqu'un qui a un verre</li>
-            <li>Être actif (pas en dodo) fait monter ton niveau : +10 Kafpoints à chaque niveau.</li>
+            <li>Gestes (coucou, bisou, bravo…) dans le menu des smileys, ou sur la fiche de quelqu'un pour les lui adresser.</li>
+            <li>Être actif (pas en dodo) te fait gagner de l'XP : 1 XP par minute.</li>
             <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
             <li>Sur téléphone ou tablette : les boutons sous la scène pour marcher, sauter, grimper et entrer.</li>
             <li>Clique sur quelqu'un pour voir sa fiche.</li>
@@ -81,6 +82,7 @@
           <span class="monde-card-avatar" id="mondeCardAvatar"></span>
           <strong id="mondeCardName"></strong>
           <small class="monde-card-level" id="mondeCardLevel"></small>
+          <div class="monde-card-gestes" id="mondeCardGestes" role="group" aria-label="Gestes"></div>
           <div class="monde-card-actions">
             <button class="monde-primary" id="mondeCardTchin" type="button" hidden>Trinquer</button>
             <button class="monde-button" id="mondeCardGift" type="button" hidden>Offrir un verre</button>
@@ -93,15 +95,12 @@
         <section class="monde-profile monde-panel" id="mondeProfile" hidden aria-labelledby="mondeProfileTitle">
           <button class="monde-close" id="mondeProfileClose" type="button" aria-label="Fermer">×</button>
           <div class="monde-profile-head">
-            <span class="monde-me-ring monde-profile-ring" aria-hidden="true"><b id="mondeProfileLevel">1</b></span>
-            <div><small>TON NIVEAU</small><h2 id="mondeProfileTitle">Touriste</h2></div>
+            <span class="monde-me-ring monde-profile-ring" aria-hidden="true"><b>XP</b></span>
+            <div><small>TON EXPÉRIENCE</small><h2 id="mondeProfileTitle"><span id="mondeProfileXp">0</span> XP</h2></div>
           </div>
-          <div class="monde-profile-bar" aria-hidden="true"><i></i></div>
-          <p class="monde-profile-xp" id="mondeProfileXp"></p>
           <ul class="monde-profile-facts">
             <li id="mondeProfileRule"></li>
             <li id="mondeProfileToday"></li>
-            <li id="mondeProfileReward"></li>
           </ul>
           <div class="monde-profile-wallet">
             <canvas class="monde-coin" width="44" height="44" aria-hidden="true"></canvas>
@@ -173,13 +172,15 @@
 
     <script src="/online-client.js?v=3" defer></script>
     <script src="/monde/physics.js?v=8" defer></script>
-    <script src="/monde/art.js?v=15" defer></script>
-    <script src="/monde/persos.js?v=3" defer></script>
+    <script src="/monde/art.js?v=16" defer></script>
+    <script src="/monde/persos.js?v=4" defer></script>
+    <script src="/monde/parts.js?v=1" defer></script>
+    <script src="/monde/gestes.js?v=1" defer></script>
     <script src="/monde/ink.js?v=2" defer></script>
     <script src="/monde/props.js?v=1" defer></script>
     <script src="/monde/sky.js?v=2" defer></script>
-    <script src="/monde/frogs.js?v=4" defer></script>
-    <script src="/monde/sound.js?v=10" defer></script>
+    <script src="/monde/frogs.js?v=5" defer></script>
+    <script src="/monde/sound.js?v=11" defer></script>
     <script src="/monde/maps.js?v=6" defer></script>
     <script src="/monde/maps/kafville.js?v=20" defer></script>
     <script src="/monde/maps/plage.js?v=7" defer></script>
@@ -192,10 +193,10 @@
     <script src="/monde/maps/kafkuisine.js?v=1" defer></script>
     <script src="/monde/screen.js?v=3" defer></script>
     <script src="/monde/board.js?v=1" defer></script>
-    <script src="/monde/tour.js?v=4" defer></script>
-    <script src="/monde/hud.js?v=1" defer></script>
+    <script src="/monde/tour.js?v=5" defer></script>
+    <script src="/monde/hud.js?v=2" defer></script>
     <script src="/monde/bar.js?v=1" defer></script>
     <script src="/monde/chat.js?v=2" defer></script>
-    <script src="/monde/app.js?v=24" defer></script>
+    <script src="/monde/app.js?v=25" defer></script>
   </body>
 </html>

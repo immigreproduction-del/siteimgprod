@@ -35,14 +35,14 @@
       html: "Appuie sur <kbd>Entrée</kbd> et écris : ton message s'affiche en bulle au-dessus de ta tête, pour ceux qui sont dans le même lieu. Tape <b>:)</b> <b>:D</b> ou <b>&lt;3</b> et ton perso fait la tête qui va avec.",
     },
     {
-      title: "Ton niveau et tes Kafpoints",
+      title: "Ton XP et tes Kafpoints",
       targets: ["#mondeMe"],
-      html: "Bouge, parle, danse : être actif fait monter ton niveau, et chaque niveau rapporte <b>10 Kafpoints</b>. Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte (flèche du bas devant le comptoir) : bières, cocktails, tournée générale.",
+      html: "Bouge, parle, danse : chaque minute active te rapporte <b>1 XP</b> (au dodo, rien). Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte (flèche du bas devant le comptoir) : bières, cocktails, tournée générale.",
     },
     {
       title: "Ton perso",
       targets: ["#mondeLookOpen"],
-      html: "Change sa couleur, ses yeux et son chapeau. C'est gardé sur cet appareil.",
+      html: "Choisis ton perso, sa couleur, ses yeux, des oreilles, un nez, une queue, des accessoires et un chapeau. C'est gardé sur cet appareil.",
     },
     {
       title: "Besoin d'un rappel ?",

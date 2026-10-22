@@ -71,14 +71,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Mon niveau (anneau d'XP), mon titre et mes Kafpoints. */
 .monde-me { position: relative; display: flex; flex: none; align-items: center; gap: 10px; height: 42px; padding: 3px 13px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); color: var(--text); transition: border-color .15s, background .15s; }
 .monde-me:hover, .monde-me[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: var(--surface-2); }
-.monde-me-ring { position: relative; display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: conic-gradient(var(--gold) calc(var(--p, 0) * 360deg), rgba(255, 255, 255, .12) 0); }
+.monde-me-ring { position: relative; display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: conic-gradient(from 200deg, var(--gold-2), #fff0a8, var(--gold), var(--gold-2)); }
 .monde-me-ring::before { position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4d3680, #1b1230); content: ""; }
-.monde-me-ring b { position: relative; color: var(--gold); font: 700 15px/1 var(--sign); }
+.monde-me-ring b { position: relative; color: var(--gold); font: 700 12px/1 var(--sign); letter-spacing: .04em; }
 .monde-me-text { display: grid; gap: 5px; min-width: 0; text-align: left; }
-.monde-me-text strong { overflow: hidden; font-size: 12px; font-weight: 800; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
-.monde-me-bar, .monde-profile-bar { display: block; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .1); }
-.monde-me-bar { width: 96px; height: 5px; }
-.monde-me-bar i, .monde-profile-bar i { display: block; width: calc(var(--p, 0) * 100%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-2), #fff0a8); box-shadow: 0 0 8px rgba(255, 210, 62, .6); transition: width .6s ease; }
+.monde-me-text strong { overflow: hidden; font: 700 16px/1 var(--sign); letter-spacing: .02em; text-overflow: ellipsis; white-space: nowrap; }
 .monde-me-kp { display: flex; align-items: center; gap: 6px; padding-left: 11px; border-left: 1px solid var(--line); color: var(--gold); font-size: 13px; font-weight: 800; white-space: nowrap; }
 .monde-coin { flex: none; width: 18px; height: 18px; }
 /* Nouveauté pas encore ouverte : un point doré qui clignote. */
@@ -126,6 +123,8 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-emotes button:hover { border-color: var(--line-strong); background: var(--surface-3); transform: translateY(-1px); }
 .monde-emotes button:active { transform: scale(.92); }
 .monde-emotes canvas { width: 30px; height: 30px; }
+.monde-emotes-title { grid-column: 1 / -1; padding: 6px 2px 0; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.monde-emotes .monde-geste { font-size: 22px; line-height: 1; }
 
 /* La soundboard : les sons, puis les pastilles qui se rechargent (le titre « Sons » est caché). */
 .monde-board { display: flex; align-items: center; gap: 8px; padding-left: 6px; border-left: 1px solid var(--line); }
@@ -174,17 +173,20 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-card strong { max-width: 100%; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .monde-card-level { margin-top: -6px; color: var(--gold); font-size: 12px; font-weight: 700; }
 .monde-card-actions { display: grid; gap: 6px; width: 100%; }
+.monde-card-gestes { display: flex; justify-content: center; gap: 4px; width: 100%; }
+.monde-card-gestes[hidden] { display: none; }
+.monde-card-gestes button { display: grid; width: 34px; height: 34px; padding: 0; place-items: center; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); font-size: 18px; line-height: 1; }
+.monde-card-gestes button:hover { background: var(--surface-3); }
+.monde-card-gestes button:active { transform: scale(.92); }
 
 /* Ma fiche : niveau, XP, ce qui en rapporte, Kafpoints */
 .monde-profile { position: absolute; top: 10px; right: 10px; z-index: 5; display: grid; gap: 12px; width: min(300px, calc(100% - 20px)); max-height: calc(100% - 20px); padding: 18px 18px 16px; overflow: auto; animation: monde-drop .18s ease-out; }
 .monde-profile-head { display: flex; align-items: center; gap: 13px; padding-right: 30px; }
 .monde-profile-ring { width: 60px; height: 60px; box-shadow: 0 0 22px rgba(255, 210, 62, .25); }
 .monde-profile-ring::before { inset: 5px; }
-.monde-profile-ring b { font-size: 26px; }
+.monde-profile-ring b { font-size: 20px; }
 .monde-profile-head small { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .16em; }
 .monde-profile h2 { margin: 2px 0 0; font-size: 23px; line-height: 1.1; }
-.monde-profile-bar { height: 8px; }
-.monde-profile-xp { margin: -5px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; }
 .monde-profile-facts { display: grid; gap: 8px; margin: 0; padding: 0; color: #e8e2f3; font-size: 13px; line-height: 1.4; list-style: none; }
 .monde-profile-facts li { position: relative; padding-left: 14px; }
 .monde-profile-facts li::before { position: absolute; top: .55em; left: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); content: ""; }
@@ -235,6 +237,12 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-look-group button:hover { background: var(--surface-3); }
 .monde-look-group button[style] { width: 30px; min-width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); }
 .monde-look-group button[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.monde-look-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.monde-look-tabs button { height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 700; }
+.monde-look-tabs button:hover { background: var(--surface-3); color: inherit; }
+.monde-look-tabs button[aria-selected="true"] { border-color: var(--gold); background: var(--surface-3); color: var(--gold); }
+.monde-look-page { display: grid; gap: 14px; }
+.monde-look-page[hidden] { display: none; }
 
 /* Son */
 .monde-sound { position: absolute; top: 10px; right: 10px; z-index: 4; display: grid; gap: 9px; width: 256px; padding: 16px; animation: monde-drop .18s ease-out; }

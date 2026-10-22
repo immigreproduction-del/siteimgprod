@@ -12,6 +12,7 @@
   const Hud = window.WorldHud;
   const Bar = window.WorldBar;
   const Chat = window.WorldChat;
+  const Gestes = window.WorldGestes;
   const W = 1280;
   const H = 720;
   const LOOK_KEY = "monde-look";
@@ -98,7 +99,15 @@
   function loadLook() {
     try {
       const saved = JSON.parse(localStorage.getItem(LOOK_KEY) || "null");
-      if (saved && [saved.c, saved.e, saved.h].every(Number.isInteger)) return saved;
+      if (saved && [saved.c, saved.e, saved.h].every(Number.isInteger)) {
+        // Avant : les lunettes étaient des yeux (2 et 3, maintenant des accessoires) et le Bonhomme (1) un perso.
+        if (!saved.v) {
+          if (saved.e === 2 || saved.e === 3) { saved.a = saved.e - 1; saved.e = 0; }
+          saved.v = 2;
+        }
+        if (saved.p === 1) saved.p = 0;
+        return saved;
+      }
     } catch {}
     const look = { c: Math.floor(Math.random() * Art.COLORS.length), e: 0, h: 0 };
     try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch {}
@@ -132,10 +141,10 @@
     body.prevY = body.y;
     return {
       id: person.id, name: person.name || "Anonyme", avatar: person.avatar || "", look: person.look || { c: 0, e: 0, h: 0 },
-      lvl: person.lvl || 0, drink: person.drink ? drinkFrom(person.drink) : null,
+      xp: person.xp || 0, drink: person.drink ? drinkFrom(person.drink) : null,
       body, offsetX: 0, offsetY: 0,
       // still : déjà immobile depuis un moment (le serveur le dit) : il dort peut-être déjà.
-      anim: { walk: 0, climb: 0, blinkAt: performance.now() + 1500 + Math.random() * 3000, blinkUntil: 0, turn: body.d, breath: Math.random() * 6, still: (person.idle || 0) / 1000 },
+      anim: { walk: 0, climb: 0, blinkAt: performance.now() + 1500 + Math.random() * 3000, blinkUntil: 0, turn: body.d, breath: Math.random() * 6, still: (person.idle || 0) / 1000, settling: person.idle > 2000 },
       bubbles: [], emote: null, joinedAt: performance.now(),
     };
   }
@@ -220,7 +229,7 @@
     });
     const start = arrival(world.map, spawn || world.map.spawn);
     const before = world.me;
-    world.me = character({ id: "me", name: "", look: world.look, lvl: before?.lvl }, { x: start.x, y: start.y, d: start.d || 1 });
+    world.me = character({ id: "me", name: "", look: world.look, xp: before?.xp }, { x: start.x, y: start.y, d: start.d || 1 });
     world.me.isMe = true;
     // Mon verre payé me suit d'un lieu à l'autre (le serveur le confirme avec le reçu, à l'arrivée).
     if (holding(before) && world.receipt?.until > Date.now()) world.me.drink = { ...before.drink, serve: 0, ready: 0 };
@@ -254,7 +263,7 @@
     switch (message.t) {
       case "welcome": {
         const me = world.me;
-        Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, lvl: Math.max(message.me.lvl || 1, Hud.state.ready ? Hud.state.level : 0) });
+        Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, xp: Math.max(message.me.xp || 0, Hud.state.ready ? Hud.state.xp : 0) });
         world.admin = Boolean(message.admin);
         if (Number.isFinite(message.now)) world.clockOffset = message.now - Date.now();
         for (const [id] of world.people) if (id !== me.id) world.people.delete(id);
@@ -266,12 +275,14 @@
           world.people.set(person.id, other);
         }
         Chat.reset(message.history || [], (id) => colorOf(world.people.get(id)));
-        send({ t: "hello", look: world.look, s: stateOf(me.body) });
+        // idle : déjà immobile depuis un moment (reconnexion en plein dodo) ; le lieu le redit à ceux qui arrivent.
+        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000) });
+        world.sentMoving = true;
         // Mon verre payé, toujours en cours : il reprend sa place dans ma main ici aussi.
         if (world.receipt?.until > Date.now()) send({ t: "drink", r: world.receipt.r, again: true });
         deliverGifts();
         // Des tranches pas encore confirmées : le lieu d'avant les a envoyées en nous voyant partir,
-        // mais sa réponse (XP exacte, Kafpoints d'un niveau) ne nous trouve plus. On relit au site.
+        // mais sa réponse (XP exacte) ne nous trouve plus. On relit au site.
         if (Hud.state.pending) setTimeout(() => Hud.load(), 4000);
         world.sentKeys = me.body.k;
         world.lastSent = now;
@@ -285,7 +296,7 @@
         const known = world.people.get(person.id);
         if (known) {
           // Revenu juste après être parti (page rechargée) : on annule sa disparition en cours.
-          Object.assign(known, { look: person.look, lvl: person.lvl || known.lvl, drink: person.drink ? drinkFrom(person.drink) : null, vanish: 0 });
+          Object.assign(known, { look: person.look, xp: person.xp ?? known.xp, drink: person.drink ? drinkFrom(person.drink) : null, vanish: 0 });
           applyState(known, person.s, true);
           return;
         }
@@ -321,13 +332,10 @@
       case "xp":
         Hud.confirm(message);
         break;
-      case "lvl": {
+      // L'XP de quelqu'un d'ici vient d'être comptée (pour sa fiche).
+      case "pxp": {
         const person = world.people.get(message.id);
-        if (!person || person.isMe || !(message.level > (person.lvl || 0))) return;
-        person.lvl = message.level;
-        person.levelUp = { at: now, level: message.level };
-        Sound?.play("levelup", { x: person.body.x, vol: hearing(person) });
-        Chat.system([who(person), ` passe niveau ${message.level} !`], { icon: "★", tone: "level" });
+        if (person && !person.isMe && Number.isFinite(message.xp)) person.xp = message.xp;
         break;
       }
       case "drink": {
@@ -416,6 +424,14 @@
         }
         break;
       }
+      case "ges": {
+        const person = world.people.get(message.id);
+        if (!person || world.muted.has(person.id) || !Gestes?.LIST[message.g]) break;
+        startGesture(person, message.g, message.to, now);
+        const target = message.to ? world.people.get(message.to) : null;
+        if (target) Chat.system([who(person), ` ${Gestes.LIST[message.g].to} `, who(target), "."], { icon: Gestes.LIST[message.g].short });
+        break;
+      }
       case "say": {
         const person = world.people.get(message.id);
         Chat.say(message, { color: colorOf(person), mine: message.id === world.me?.id });
@@ -445,11 +461,15 @@
     const body = world.me.body;
     const moving = Math.abs(body.vx) > 1 || !body.ground || body.ground.move;
     const changed = body.k !== world.sentKeys;
-    if (!changed && !(moving && now - world.lastSent > RESYNC_MS)) return;
+    // Arrêté (glissade finie, retombé) : un dernier envoi, pour que ceux qui arrivent me voient au
+    // repos. Sinon ils rejouent ma glissade, et je ne dors plus pour eux même si je dors depuis longtemps.
+    const settled = !moving && world.sentMoving;
+    if (!changed && !settled && !(moving && now - world.lastSent > RESYNC_MS)) return;
     if (!world.online) return;
     if (send({ t: "m", ...stateOf(body) })) {
       world.sentKeys = body.k;
       world.lastSent = now;
+      world.sentMoving = moving;
     }
   }
 
@@ -772,6 +792,7 @@
       gaze(person, dt, now);
       listen(person);
       if (person.emote && now > person.emote.until) person.emote = null;
+      if (person.gesture && now > person.gesture.until) person.gesture = null;
       if (person.sound && now > person.sound.until) person.sound = null;
       if (person.bubbles.length) person.bubbles = person.bubbles.filter((bubble) => bubble.until > now);
     }
@@ -844,8 +865,11 @@
   // sinon un coup d'œil ailleurs de temps en temps. Immobile longtemps : paupières lourdes.
   function gaze(person, dt, now) {
     const { body, anim } = person;
-    const moving = Math.abs(body.vx) > 20 || !body.ground || body.climb;
-    const busy = person.bubbles.length || person.emote;
+    // Trouvé déjà immobile en arrivant : il finit de glisser ou de retomber sans se réveiller,
+    // jusqu'à ce qu'il touche vraiment une touche.
+    if (anim.settling && body.k & (KEY.left | KEY.right | KEY.jump | KEY.up | KEY.down)) anim.settling = false;
+    const moving = !anim.settling && (Math.abs(body.vx) > 20 || !body.ground || body.climb);
+    const busy = person.bubbles.length || person.emote || person.gesture;
     anim.still = moving || busy ? 0 : (anim.still || 0) + dt;
     if (moving) {
       anim.gazeTX = body.d * 0.8;
@@ -998,6 +1022,23 @@
     world.layers = { sky: layer(world.map.paintSky), back: layer(world.map.paintBack), front: layer(world.map.paintFront) };
   }
 
+  // Calques de travail de la taille de la toile, vidés à chaque fois qu'on les reprend.
+  const spares = {};
+  function spare(name) {
+    const layer = spares[name] || (spares[name] = document.createElement("canvas").getContext("2d"));
+    const surface = layer.canvas;
+    if (surface.width !== canvas.width || surface.height !== canvas.height) {
+      surface.width = canvas.width;
+      surface.height = canvas.height;
+    } else {
+      layer.setTransform(1, 0, 0, 1, 0, 0);
+      layer.clearRect(0, 0, surface.width, surface.height);
+    }
+    layer.globalCompositeOperation = "source-over";
+    layer.globalAlpha = 1;
+    return layer;
+  }
+
   function draw(now, alpha) {
     const ratio = world.scale * world.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1015,6 +1056,13 @@
     world.map.animate?.(ctx, clock(), crowd);
     drawServes(now);
 
+    // Les lumières de la carte (vitres, arche, néons…) sont peintes à la fin, par-dessus tout : les
+    // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
+    // sur un calque à part, qui sert ensuite à les remettre par-dessus les lumières.
+    const lit = Boolean(Sky && !world.map.indoor && world.map.animateLight && Sky.state().light < 0.8);
+    const peopleCtx = lit ? spare("people") : ctx;
+    if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
     // Les personnages, du fond vers l'avant (les plus bas devant).
     const list = crowd.sort((left, right) => left.body.y - right.body.y || (left.isMe ? 1 : 0) - (right.isMe ? 1 : 0));
     for (const person of list) {
@@ -1023,19 +1071,52 @@
       // Sur la terre, les pieds s'enfoncent un peu dans l'herbe (en douceur, pour ne pas sauter au décollage).
       person.sink = (person.sink || 0) + ((body.ground?.sink || 0) - (person.sink || 0)) * 0.3;
       const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
-      Art.drawCharacter(ctx, person, x, y, now);
+      Art.drawCharacter(peopleCtx, person, x, y, now);
+    }
+    if (lit) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(peopleCtx.canvas, 0, 0);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
     // Ce qui passe devant les personnages et bouge (surface de l'eau, feuillage…).
     world.map.animateFront?.(ctx, clock(), list);
     drawEffects(now);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (world.layers?.front) ctx.drawImage(world.layers.front, 0, 0);
+    if (world.layers?.front) {
+      ctx.drawImage(world.layers.front, 0, 0);
+      // Caché derrière le décor de devant : ce bout-là n'a pas à repasser devant les lumières.
+      if (lit) {
+        peopleCtx.setTransform(1, 0, 0, 1, 0, 0);
+        peopleCtx.globalCompositeOperation = "destination-out";
+        peopleCtx.drawImage(world.layers.front, 0, 0);
+        peopleCtx.globalCompositeOperation = "source-over";
+      }
+    }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     // Heure réelle : voile du soir et de la nuit sur le décor, puis le ciel derrière tout (pas en intérieur).
     if (Sky && !world.map.indoor) {
       Sky.veil(ctx);
+      // Les persos tels qu'ils sont sous le voile, avant les lumières.
+      const shade = lit ? spare("shade") : null;
+      if (shade) {
+        shade.setTransform(1, 0, 0, 1, 0, 0);
+        shade.drawImage(canvas, 0, 0);
+      }
       // Lumières de la carte (lampadaires…), peintes après le voile pour briller dans la nuit.
       world.map.animateLight?.(ctx, clock(), Sky.state());
+      if (shade) {
+        shade.globalCompositeOperation = "destination-in";
+        shade.drawImage(peopleCtx.canvas, 0, 0);
+        shade.globalCompositeOperation = "source-over";
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(shade.canvas, 0, 0);
+        // Un peu de leur vraie couleur par-dessus : la lumière de la carte ne les éclaire plus, ils
+        // resteraient plus sombres que le décor autour.
+        ctx.globalAlpha = 0.35 * Math.min(1, (0.8 - Sky.state().light) / 0.5);
+        ctx.drawImage(peopleCtx.canvas, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      }
       Sky.backdrop(ctx, clock(), world.map.sky);
     }
     doorHint(now);
@@ -1045,6 +1126,10 @@
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
       const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
       Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
+      if (person.gesture && Gestes) {
+        const target = person.gesture.to ? world.people.get(person.gesture.to) : null;
+        Gestes.fx(ctx, person, x, y, y - Art.topOf(person), now, target && { x: target.body.x, top: target.body.y - Art.topOf(target) });
+      }
     }
     drawClinks(now);
     if (world.fade < 1) {
@@ -1125,20 +1210,6 @@
     flashTimer = setTimeout(() => { toast.hidden = true; }, 2200);
   }
 
-  // Niveau gagné (vu ici tout de suite ; les autres le voient quand le site l'a compté).
-  function levelUp(level) {
-    const me = world.me;
-    if (!me) return;
-    me.lvl = level;
-    me.levelUp = { at: performance.now(), level };
-    Sound?.play("levelup");
-    Chat.system([`Tu passes niveau ${level} : ${Hud.state.title} !`], { icon: "★", tone: "level" });
-  }
-  function levelReward(result) {
-    Sound?.play("coin");
-    flash(`+${result.kp} Kafpoints pour le niveau ${result.up?.at(-1) ?? result.level}`);
-  }
-
   // Smileys : barre de boutons + touches 1 à 9.
   function emote(index) {
     const me = world.me;
@@ -1146,6 +1217,27 @@
     me.emote = { e: index, at: performance.now(), until: performance.now() + EMOTE_MS };
     Sound?.play("pop", { x: me.body.x });
     send({ t: "emo", e: index });
+  }
+  // Geste (coucou, doigt, bisou, bravo, prout), adressé à quelqu'un si on l'a choisi sur sa fiche :
+  // on se tourne vers lui, et la ligne s'écrit dans le tchat.
+  function gesture(index, target = null) {
+    const me = world.me;
+    if (!me || !world.online || !Gestes?.LIST[index]) return;
+    const now = performance.now();
+    if (now - (world.gestureAt || 0) < 1300) return;
+    world.gestureAt = now;
+    if (target) {
+      const d = target.body.x >= me.body.x ? 1 : -1;
+      if (me.body.d !== d && !me.body.climb) { me.body.d = d; world.sentKeys = -1; }
+      Chat.system([who(me), ` ${Gestes.LIST[index].to} `, who(target), "."], { icon: Gestes.LIST[index].short });
+    }
+    startGesture(me, index, target?.id, now);
+    send({ t: "ges", g: index, ...(target && { to: target.id }) });
+  }
+  function startGesture(person, index, to, now) {
+    const def = Gestes.LIST[index];
+    person.gesture = { g: index, to: to || "", at: now, until: now + def.ms };
+    Sound?.play(def.sound, { x: person.body.x, vol: person.isMe ? 1 : hearing(person) });
   }
   // Soundboard : toute la carte entend le son (5 au plus par tranche de 20 s, vérifié aussi par le serveur).
   function soundboard(index) {
@@ -1215,6 +1307,22 @@
       button.addEventListener("click", () => { emote(index); openMenu(false); });
       menu.append(button);
     });
+    if (Gestes) {
+      const title = document.createElement("small");
+      title.className = "monde-emotes-title";
+      title.textContent = "GESTES";
+      menu.append(title);
+      Gestes.LIST.forEach((item, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "monde-geste";
+        button.title = item.label;
+        button.setAttribute("aria-label", item.label);
+        button.textContent = item.short;
+        button.addEventListener("click", () => { gesture(index); openMenu(false); });
+        menu.append(button);
+      });
+    }
     if (Board) Board.build($("#mondeBoard"), { onPlay: soundboard });
     else $("#mondeBoard").hidden = true;
     document.addEventListener("keydown", (event) => {
@@ -1225,7 +1333,8 @@
     });
   }
 
-  // Apparence : perso, couleur, yeux, cils, chapeau. Gardée sur cet appareil.
+  // Apparence, en onglets : perso et couleur, yeux et cils, oreilles, nez, queue (chacun avec sa couleur),
+  // accessoires, chapeau. Gardée sur cet appareil.
   function buildLook() {
     const panel = $("#mondeLook");
     const preview = $("#mondeLookPreview");
@@ -1243,13 +1352,14 @@
       Art.drawCharacter(previewCtx, fake, preview.width / 2 / zoom, (preview.height - 20) / zoom, performance.now());
       panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((world.look[button.dataset.look] || 0) === Number(button.dataset.value))));
     };
-    const group = (key, items, label) => {
+    const group = (page, key, items, label) => {
       const box = document.createElement("div");
       box.className = "monde-look-group";
       const title = document.createElement("small");
       title.textContent = label;
       box.append(title);
-      items.forEach((item, value) => {
+      items.forEach((item, index) => {
+        const value = item.value ?? index;
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.look = key;
@@ -1267,15 +1377,44 @@
         });
         box.append(button);
       });
-      panel.querySelector(".monde-look-options").append(box);
+      page.append(box);
     };
-    // Le perso d'abord (l'œuf ou un des persos dessinés), puis ce qu'il porte : tous prennent la
-    // couleur, les yeux, les cils et le chapeau choisis.
-    if (window.WorldPersos) group("p", window.WorldPersos.LIST, "PERSO");
-    group("c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR");
-    group("e", Art.EYES, "YEUX");
-    group("l", [{ label: "Sans cils", short: "Sans" }, { label: "Avec cils", short: "Avec" }], "CILS");
-    group("h", Art.HATS, "CHAPEAU");
+    // Le perso d'abord (l'œuf ou un des persos dessinés), puis ce qu'il porte : tous prennent tout le reste.
+    const Parts = window.WorldParts;
+    const paint = Parts ? Parts.PAINT.map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })) : [];
+    const pages = [
+      ["Perso", [["p", window.WorldPersos?.LIST || [], "PERSO"], ["c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR"]]],
+      ["Yeux", [["e", Parts?.EYES || [], "YEUX"], ["l", [{ label: "Sans cils", short: "Sans" }, { label: "Avec cils", short: "Avec" }], "CILS"]]],
+      ["Oreilles", [["o", Parts?.EARS || [], "OREILLES"], ["oc", paint, "LEUR COULEUR"]]],
+      ["Nez", [["n", Parts?.NOSES || [], "NEZ OU MOUSTACHE"], ["nc", paint, "SA COULEUR"]]],
+      ["Queue", [["q", Parts?.TAILS || [], "QUEUE"], ["qc", paint, "SA COULEUR"]]],
+      ["Accessoires", [["a", Parts?.WEAR || [], "ACCESSOIRES"]]],
+      ["Chapeau", [["h", Art.HATS, "CHAPEAU"]]],
+    ];
+    const options = panel.querySelector(".monde-look-options");
+    const tabs = document.createElement("div");
+    tabs.className = "monde-look-tabs";
+    tabs.setAttribute("role", "tablist");
+    options.append(tabs);
+    const show = (name) => {
+      for (const tab of tabs.children) tab.setAttribute("aria-selected", String(tab.textContent === name));
+      for (const page of options.querySelectorAll(".monde-look-page")) page.hidden = page.dataset.page !== name;
+    };
+    for (const [name, groups] of pages) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.setAttribute("role", "tab");
+      tab.textContent = name;
+      tab.addEventListener("click", () => show(name));
+      tabs.append(tab);
+      const page = document.createElement("div");
+      page.className = "monde-look-page";
+      page.dataset.page = name;
+      page.setAttribute("role", "tabpanel");
+      options.append(page);
+      for (const [key, items, label] of groups) group(page, key, items, label);
+    }
+    show("Perso");
     $("#mondeLookOpen").addEventListener("click", () => { panel.hidden = !panel.hidden; if (!panel.hidden) render(); });
     $("#mondeLookClose").addEventListener("click", () => { panel.hidden = true; });
     setInterval(() => { if (!panel.hidden) render(); }, 1000 / 30);
@@ -1300,7 +1439,7 @@
     world.selected = person?.id || "";
     if (!person) { card.hidden = true; return; }
     $("#mondeCardName").textContent = person.name;
-    $("#mondeCardLevel").textContent = person.lvl ? `Niveau ${person.lvl} · ${Hud.titleOf(person.lvl)}` : "";
+    $("#mondeCardLevel").textContent = `${Hud.format(person.xp || 0)} XP`;
     const cheers = $("#mondeCardTchin");
     cheers.hidden = !(holding(world.me) && holding(person));
     cheers.onclick = () => { tchin(person); openCard(null); };
@@ -1327,6 +1466,18 @@
       Chat.mute(world.muted);
       openCard(person);
     };
+    const gestes = $("#mondeCardGestes");
+    gestes.replaceChildren();
+    gestes.hidden = !Gestes || person.isMe;
+    Gestes?.LIST.forEach((item, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = item.short;
+      button.title = `${item.label} à ${person.name}`;
+      button.setAttribute("aria-label", button.title);
+      button.addEventListener("click", () => gesture(index, person));
+      gestes.append(button);
+    });
     const kick = $("#mondeCardKick");
     kick.hidden = !world.admin;
     kick.onclick = () => { send({ t: "kick", id: person.id }); openCard(null); };
@@ -1446,11 +1597,9 @@
     });
     // Sans clavier, « Appuie sur Entrée » ne veut rien dire.
     if (matchMedia("(hover: none) and (pointer: coarse)").matches) $("#mondeInput").placeholder = "Écris un message…";
-    // Niveau, XP et Kafpoints (en haut), le KafBar et le bouton du moment.
+    // XP et Kafpoints (en haut), le KafBar et le bouton du moment.
     Hud.build();
-    Hud.on("levelUp", levelUp);
-    Hud.on("reward", levelReward);
-    Hud.on("change", (state) => { if (world.me && state.level > (world.me.lvl || 0)) world.me.lvl = state.level; });
+    Hud.on("change", (state) => { if (world.me) world.me.xp = state.xp; });
     Hud.load();
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));

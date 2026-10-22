@@ -186,9 +186,62 @@
     src.stop(start + dur + 0.05);
   }
 
+  // Une petite voix : des dents de scie passées dans trois filtres de voyelle (formants) qui glissent
+  // d'une voyelle à l'autre (from → to : [F1, F2, F3]).
+  function vocal(out, { t0 = 0, dur, f0, f1 = f0, from, to = from, vol = 0.14 }) {
+    const start = now() + t0;
+    const osc = audio.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(f0, start);
+    osc.frequency.exponentialRampToValueAtTime(f1, start + dur);
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(vol, start + 0.03);
+    gain.gain.setValueAtTime(vol, start + dur * 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    [[7, 1], [11, 0.7], [12, 0.4]].forEach(([q, level], k) => {
+      const formant = audio.createBiquadFilter();
+      formant.type = "bandpass";
+      formant.Q.value = q;
+      formant.frequency.setValueAtTime(from[k], start);
+      formant.frequency.linearRampToValueAtTime(to[k], start + dur);
+      const amount = audio.createGain();
+      amount.gain.value = level;
+      osc.connect(formant);
+      formant.connect(amount);
+      amount.connect(gain);
+    });
+    gain.connect(out);
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
+    return osc;
+  }
+
   // ---------- Bruitages ----------
 
   const SFX = {
+    // Les gestes : un « hey ! » tout mignon, le bip de censure, un bisou, des applaudissements, un prout.
+    hey: (o) => {
+      hiss(o, { dur: 0.08, vol: 0.06, freq: 2400, q: 0.8, attack: 0.02 });
+      vocal(o, { t0: 0.05, dur: 0.34, f0: 470, f1: 660, from: [620, 1900, 2700], to: [330, 2500, 3200], vol: 0.2 });
+    },
+    bleep: (o) => tone(o, { f0: 1000, dur: 0.5, vol: 0.07, attack: 0.004 }),
+    mwah: (o) => {
+      tone(o, { f0: 1900, f1: 500, dur: 0.035, vol: 0.12 });
+      hiss(o, { dur: 0.03, vol: 0.06, freq: 3000, q: 1 });
+      vocal(o, { t0: 0.07, dur: 0.3, f0: 430, f1: 370, from: [320, 760, 2300], to: [760, 1220, 2600], vol: 0.16 });
+    },
+    clap: (o) => {
+      for (let i = 0; i < 5; i += 1) {
+        hiss(o, { t0: i * 0.29, dur: 0.045, vol: 0.22, freq: 1500 + (i % 2) * 400, q: 0.9, attack: 0.003 });
+        tone(o, { f0: 180, f1: 120, t0: i * 0.29, dur: 0.05, vol: 0.06 });
+      }
+    },
+    prout: (o) => {
+      const osc = tone(o, { type: "sawtooth", f0: 105, f1: 62, dur: 0.62, vol: 0.13, attack: 0.02, filter: { freq: 520, q: 2 } });
+      wobble(osc.frequency, 19, 28, 0, 0.62);
+      hiss(o, { dur: 0.5, vol: 0.05, type: "lowpass", freq: 380, brown: true, attack: 0.02 });
+    },
     jump: (o) => tone(o, { type: "triangle", f0: 250, f1: 500, dur: 0.12, vol: 0.09 }),
     land: (o, k) => hiss(o, { dur: 0.09, vol: 0.05 + 0.2 * k, type: "lowpass", freq: 420, brown: true }),
     bounce: (o) => {

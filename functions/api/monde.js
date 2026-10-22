@@ -1,7 +1,7 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { mondeState, orderDrink, orderEffect, signOnline } from "./_monde.js";
 
-// Kafmonde : GET = mon niveau, mon solde de Kafpoints et la carte du KafBar ; POST = commander un verre.
+// Kafmonde : GET = mon XP, mon solde de Kafpoints et la carte du KafBar ; POST = commander un verre.
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 }
