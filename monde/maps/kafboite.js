@@ -1,5 +1,5 @@
-/* La Kafboîte illustrée : la cave voûtée du château du Bon Roi devenue boîte de nuit (↓ devant la
-   grande porte de Kafville). Le décor est une illustration (assets/monde/kafboite/salle.webp) ; tout ce
+/* La Kafboîte illustrée : une cave voûtée devenue boîte de nuit, sous le bâtiment de droite de
+   Kafville (↓ devant sa porte). Le décor est une illustration (assets/monde/kafboite/salle.webp) ; tout ce
    qui bouge est posé par-dessus : faisceaux qui balaient la salle, boule à facettes, dalles de la piste,
    membranes des enceintes, bougies et lanternes, néons, DJ Kafka, barman et fêtards. Les enseignes, le
    bandeau et le médaillon sont écrits ici (l'illustration les laisse vides) : les logos restent nets.
@@ -37,7 +37,7 @@
   const FLOOR = P(790);
   const SCREEN = { x: P(675), y: P(246), w: P(388), h: P(178), fit: "cover" };
   const STOOLS = [1315, 1451, 1589];
-  // L'escalier vers la porte du château, en deux volées qui suivent les marches dessinées : du pied
+  // L'escalier vers la porte de la rue, en deux volées qui suivent les marches dessinées : du pied
   // de la rampe jusqu'au mur à gauche, puis demi-tour jusqu'à la porte. Au palier, la seconde volée
   // part 2 px plus haut (pour savoir laquelle on suit). Bouts arrondis au dixième, comme les positions
   // envoyées aux autres : arrêté au bout d'une volée, on y reste aussi sur leur écran.
@@ -253,7 +253,7 @@
     neonText(ctx, "♥ !love ♥", px, py + 23, { size: 17, width: pw - 60, color: PINK, core: "#fff3fa", spacing: 1.5 });
     const [cx, cy] = centerOf(CYAN_SIGN);
     neonText(ctx, "KAFBAR", cx, cy + 1, { size: 38, width: P(CYAN_SIGN.x2 - CYAN_SIGN.x1) - 30, color: CYAN, core: "#e9fbff", spacing: 3 });
-    // Panneau de sortie au-dessus de la porte du château.
+    // Panneau de sortie au-dessus de la porte de la rue.
     neonText(ctx, "SORTIE", P(187.5), P(110), { size: 15, width: P(64), color: [190, 255, 200], core: "#ffffff", spacing: 1.2 });
     // Le passage vers l'ancienne boîte, au bout à droite (le temps de choisir).
     neonText(ctx, "ANCIENNE KAFBOÎTE ›", P(1545), P(886), { size: 15, width: P(240), color: GOLD, core: "#fff6dc", spacing: 1.5 });
@@ -902,7 +902,7 @@
     // La cabine du DJ : devant ou sur l'estrade, on lance confettis, fumée ou lasers.
     dj: { x1: P(700), x2: P(1023), floor: FLOOR },
     exits: [
-      { to: "kafville", door: { x: DOOR.x - P(20), w: P(110), y: DOOR.y }, spawn: { x: 165, y: 427, d: 1 } },
+      { to: "kafville", door: { x: DOOR.x - P(20), w: P(110), y: DOOR.y }, spawn: { x: 1166, y: 508, d: -1 } },
       { side: "right", to: "vieilleboite", spawn: { x: 150, y: 600, d: 1 } },
     ],
     paintSky,

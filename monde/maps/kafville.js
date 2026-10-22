@@ -3,12 +3,15 @@
    derrière, avec ses nuages et la montgolfière Kafky. Tout ce qui bouge ou s'écrit est posé par-dessus :
    les lettres KAFKALINO plantées sur la colline lilas, le décibelmètre du rageux et la roue du
    kaf'rageux, les panneaux keur keur / ouin ouin de l'îlot du vote du jour et sa pièce qui tourne, la
-   bouteille à la mer, la balançoire sous l'arbre en fleurs, la marquise du studio QVGDK, le panneau du
-   live, les ampoules du Love pendues aux lampadaires (la nuit elles éclairent en rose), Pepe, la
-   grenouille, l'oiseau sur la couronne et le ver de terre.
-   Portes : la grande porte du château mène à la Kafboîte, celle du studio au plateau (↓ devant).
+   bouteille à la mer, la balançoire sous l'arbre en fleurs, la façade de la Kafboîte (enseigne au néon,
+   « ♥ !love », affiche de la fête), le panneau du live, les ampoules du Love pendues aux lampadaires,
+   Pepe, la grenouille, l'oiseau sur la couronne et le ver de terre.
+   La nuit, ce sont les vraies vitres de l'image qui s'allument (découpées par couleur), plus les néons,
+   les ampoules et les écrans : des lumières nettes, pas de brouillard.
+   Portes : la grande porte du château mène à l'Appartakaf (l'appartement de Kafkalino), celle du
+   bâtiment de droite à la Kafboîte (↓ devant).
    Chemins : échelle → remparts → trône / haut du donjon ; sol → décibelmètre → îlot → socle → pièce ;
-   mare → bouée Kafky → îlot ; tronc → branches → passerelle du panneau ; auvent du studio → toit → échelle.
+   mare → bouée Kafky → îlot ; tronc → branches → passerelle du panneau ; auvent de la Kafboîte → toit → échelle.
    Le pommier poussera sur la butte de terre retournée, entre le tableau et le décibelmètre. */
 (() => {
   "use strict";
@@ -55,10 +58,13 @@
   const WHEEL = { x: 683, y: 643, r: 39.5 };
   const COIN = { x: 883, y: 376, r: 24 };
   const PIG = { x1: 925, x2: 1018, y: 773, cx: 970, cy: 790 };
-  const STUDIO_DOOR = { x: 1527, w: 76, y: 665 };
+  // La Kafboîte : sa porte, l'enseigne sur le bandeau crème, le néon « ♥ !love » sur la lucarne du
+  // milieu, les deux hublots de la porte et le panneau à gauche où l'on colle l'affiche de la fête.
+  const CLUB_DOOR = { x: 1527, w: 76, y: 665 };
   const MARQUEE = { x1: 1452, x2: 1615, y1: 538, y2: 558 };
-  const ON_AIR = [1522, 512];
-  const PORTHOLES = [[1507, 610], [1543, 610]];
+  const LOVE_SIGN = [1522, 512];
+  const PORTHOLES = [[1507, 609], [1542, 609]];
+  const POSTER = [[1445, 612], [1477, 611], [1478, 652], [1446, 653]];
   // Écran du panneau du live (coins relevés sur l'image) et la ligne de ses ampoules, sur le cadre.
   const BILLBOARD = [[1421, 169], [1617, 157], [1617, 267], [1422, 281]];
   // Crochets sous les volutes des deux lampadaires de la mare : on y pend les ampoules du Love.
@@ -90,15 +96,15 @@
     span(1065, 1295, 490),                                 // branche basse
     span(1300, 1445, 405),                                 // branche haute
     { x1: SWING.x - SWING_HALF, x2: SWING.x + SWING_HALF, y1: SWING.y + SWING.rope, y2: SWING.y + SWING.rope, seat: true, move: swingOffset },
-    span(1430, 1612, 559, { bounce: 980 }),                // auvent du studio
-    span(1445, 1652, 481),                                 // toit du studio
+    span(1430, 1612, 559, { bounce: 980 }),                // auvent de la Kafboîte
+    span(1445, 1652, 481),                                 // toit de la Kafboîte
     span(1360, 1720, 331),                                 // passerelle du panneau
   ];
 
   const climbs = [
     { x1: P(38), x2: P(82), y1: P(352), y2: P(535) },      // échelle du château
     { x1: P(1245), x2: P(1300), y1: P(488), y2: P(700) },  // tronc de l'arbre en fleurs
-    { x1: P(1612), x2: P(1650), y1: P(329), y2: P(657) },  // échelle du studio au panneau
+    { x1: P(1612), x2: P(1650), y1: P(329), y2: P(657) },  // échelle de la Kafboîte au panneau
   ];
 
   // ---------- Petits outils ----------
@@ -242,6 +248,74 @@
     };
   }
 
+  // ---------- Les vitres de l'image, à rallumer la nuit ----------
+
+  // Pixels d'une zone de l'image gardés selon leur couleur (le reste devient transparent), recolorés au
+  // besoin : la vitre ou le hublot à sa forme exacte. null si l'image ne se lit pas.
+  function pickPixels(image, [x, y, w, h], keep, recolor) {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      g.drawImage(image, x, y, w, h, 0, 0, w, h);
+      const data = g.getImageData(0, 0, w, h);
+      const px = data.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const [r, gr, b] = [px[i], px[i + 1], px[i + 2]];
+        if (px[i + 3] < 110 || !keep(r, gr, b)) px[i + 3] = 0;
+        else if (recolor) [px[i], px[i + 1], px[i + 2]] = recolor(r, gr, b);
+      }
+      g.putImageData(data, 0, 0);
+      return { canvas, x, y, w, h };
+    } catch {
+      return null;
+    }
+  }
+
+  // Vitres jaunes des trois fenêtres du château, hublots bleus de la porte de la Kafboîte (repeints en
+  // rose : la boîte est allumée derrière), fond violet de l'arche de l'Appartakaf.
+  const YELLOW_GLASS = (r, g, b) => r > 200 && g > 150 && b < 150 && r - b > 80;
+  const BLUE_GLASS = (r, g, b) => b > 170 && g > 150 && r < 190;
+  const ARCH_DARK = (r, g, b) => g < 56 && r < 190 && b > 38;
+  const CASTLE_WINDOWS = [[58, 279, 18, 27], [376, 304, 18, 31], [342, 452, 21, 38]];
+  const ARCH = [172, 450, 84, 110];
+  let glass = null;
+  function buildGlass(image) {
+    const pink = (r, g, b) => {
+      const l = (r + g + b) / 3;
+      return [255, 70 + l * 0.42, 180 + l * 0.25];
+    };
+    return {
+      windows: CASTLE_WINDOWS.map((box) => pickPixels(image, box, YELLOW_GLASS, (r, g, b) => [255, Math.min(255, g + 28), Math.min(200, b + 70)])).filter(Boolean),
+      portholes: PORTHOLES.map(([x, y]) => pickPixels(image, [x - 11, y - 10, 22, 20], BLUE_GLASS, pink)).filter(Boolean),
+      arch: archLight(image),
+    };
+  }
+
+  // Le fond de l'arche, éclairé de l'intérieur : chaud en bas (la lumière vient du couloir), presque
+  // rien en haut, bords adoucis.
+  function archLight(image) {
+    const piece = pickPixels(image, ARCH, ARCH_DARK, () => [255, 186, 112]);
+    if (!piece) return null;
+    const g = piece.canvas.getContext("2d");
+    const fade = g.createLinearGradient(0, 0, 0, piece.h);
+    fade.addColorStop(0, "rgba(0, 0, 0, .05)");
+    fade.addColorStop(0.45, "rgba(0, 0, 0, .4)");
+    fade.addColorStop(1, "rgba(0, 0, 0, 1)");
+    g.globalCompositeOperation = "destination-in";
+    g.fillStyle = fade;
+    g.fillRect(0, 0, piece.w, piece.h);
+    const soft = document.createElement("canvas");
+    soft.width = piece.w;
+    soft.height = piece.h;
+    const s = soft.getContext("2d");
+    s.filter = "blur(1.2px)";
+    s.drawImage(piece.canvas, 0, 0);
+    return { ...piece, canvas: soft };
+  }
+  const drawPicked = (c, piece) => piece && c.drawImage(piece.canvas, piece.x, piece.y);
+
   // ---------- Ciel ----------
 
   const SKY = { colors: ["#7a9dff", "#b6b8ff", "#ffc4e2", "#ffe0ee"], bottom: 480 };
@@ -308,12 +382,13 @@
     }
     ctx.drawImage(image, 0, 0, W, H);
     if (!hillLetters) hillLetters = buildLetters(image);
+    if (!glass) glass = buildGlass(image);
     onImage(ctx, (c) => {
       c.drawImage(hillLetters.day, HILL.x, HILL.y, HILL.w, HILL.h);
       castleSigns(c);
       chalkboard(c);
       voteSigns(c);
-      studioFront(c);
+      clubFront(c);
       billboard(c);
       buried(c);
     });
@@ -333,8 +408,8 @@
     ctx.stroke();
   }
 
-  // Le château du Bon Roi : la bannière du donjon, son portrait sur le trône, l'enseigne de la Kafboîte
-  // au-dessus de la grande porte, la plaque du cachot.
+  // Le château du Bon Roi : la bannière du donjon, son portrait sur le trône, la plaque de l'Appartakaf
+  // au-dessus de la grande porte, celle du cachot.
   function castleSigns(c) {
     Ink.signText(c, "CHÂTEAU DU BON ROI", 225, 288, { size: 14, color: "#ffe9f4", seed: 45 });
     const [tx, ty] = THRONE.back;
@@ -360,16 +435,11 @@
     c.fillText("!PRISON", 110, 515.5);
   }
 
-  // Panneau néon au-dessus de l'arche (rallumé plus vif la nuit, voir light).
+  // Plaque dorée au-dessus de l'arche : l'appartement de Kafkalino. La nuit, la lueur de l'arche
+  // l'éclaire par en dessous (voir light).
   function gateSign(c, night) {
-    if (!night) paint(c, hand([[172, 392], [258, 390], [258, 413], [172, 415]], { seed: 63, amp: 0.4, round: 3 }), { fill: "#1b0f2a", dark: "rgba(0,0,0,.4)", shadow: [3, 3], line: 2.6 });
-    centered(c, `800 15px ${SIGN}`, night ? "#ffc2e8" : "#ff6fc4");
-    if (night) {
-      c.shadowColor = "#ff3fae";
-      c.shadowBlur = 10;
-    }
-    c.fillText("LA KAFBOÎTE", GATE.x, 402.5);
-    c.shadowBlur = 0;
+    if (!night) paint(c, hand([[170, 392], [260, 390], [260, 413], [170, 415]], { seed: 63, amp: 0.4, round: 3 }), { fill: "#3a1838", dark: "rgba(0,0,0,.4)", light: "rgba(255, 210, 120, .25)", shadow: [3, 3], line: 2.6 });
+    Ink.signText(c, "APPARTAKAF", GATE.x, 402.5, { size: 14, color: night ? "#ffe6a0" : "#ffd23e", seed: 63 });
   }
 
   // Le tableau de l'école : « si tu es là, tape !présent ».
@@ -409,14 +479,28 @@
     Ink.signText(c, "VOTE DU JOUR", 880, 477, { size: 14, color: "#ffe9a8", seed: 114 });
   }
 
-  // Le studio TV de « Qui veut gagner des Kafpoints » : la marquise (ses ampoules chenillent, voir
-  // studioLights) et la petite affiche de Mr SkyJames à gauche de la porte.
-  function studioFront(c) {
+  // La Kafboîte : le bandeau devient une enseigne au néon (tubes éteints le jour, allumés la nuit, voir
+  // clubLights et light) et l'affiche de la fête est collée à gauche de la porte.
+  function clubFront(c) {
     const { x1, x2, y1, y2 } = MARQUEE;
-    paint(c, hand([[x1, y1], [x2, y1 - 1], [x2, y2], [x1, y2 + 1]], { seed: 84, amp: 0.5, round: 2 }), { fill: "#1d1238", dark: "rgba(0,0,0,.4)", light: "rgba(160, 130, 255, .3)", shadow: [3, 3], line: 2.6 });
-    Ink.signText(c, "STUDIO QVGDK", (x1 + x2) / 2, (y1 + y2) / 2 + 0.5, { size: 15, color: "#ffd23e", seed: 85 });
-    paint(c, hand([[1445, 612], [1477, 611], [1478, 652], [1446, 653]], { seed: 90, amp: 0.5 }), { fill: "#11a0d8", dark: "rgba(0, 30, 80, .45)", shadow: [2, 2], line: 2.2 });
-    if (IMG.sky) Maps.imageContain(c, IMG.sky, 1447, 614, 29, 37);
+    paint(c, hand([[x1, y1], [x2, y1 - 1], [x2, y2], [x1, y2 + 1]], { seed: 84, amp: 0.5, round: 2 }), { fill: "#24112e", dark: "rgba(0,0,0,.4)", light: "rgba(255, 120, 210, .22)", shadow: [3, 3], line: 2.6 });
+    clubName(c, false);
+    paint(c, hand(POSTER, { seed: 90, amp: 0.5 }), { fill: "#ff5fb4", dark: "rgba(120, 0, 70, .45)", light: "rgba(255, 220, 240, .4)", shadow: [2, 2], line: 2.2 });
+    if (IMG.fete) Maps.imageContain(c, IMG.fete, 1447, 613, 30, 31);
+    centered(c, `800 6.5px ${SIGN}`, "#fff3fa");
+    c.fillText("CE SOIR", 1461.5, 648);
+  }
+
+  // « KAFBOÎTE » en tubes de néon : rose pâle et éteint le jour, blanc rosé et brillant la nuit.
+  function clubName(c, lit) {
+    const { x1, x2, y1, y2 } = MARQUEE;
+    centered(c, `800 15px ${SIGN}`, lit ? "#ffe2f3" : "#ff8fcf");
+    if (lit) {
+      c.shadowColor = "#ff2fa8";
+      c.shadowBlur = 7;
+    }
+    c.fillText("KAFBOÎTE", (x1 + x2) / 2, (y1 + y2) / 2 + 1);
+    c.shadowBlur = 0;
   }
 
   // Le panneau du live : Kafkalino en grand, sur fond violet Twitch.
@@ -494,7 +578,7 @@
   const BIRD = Props.perchedBird([P(230), P(143)], { flee: [180, -120], back: [-30, 80] });
 
   // La grenouille, casquette vissée, entre la mare et l'arbre.
-  const FROGS = [WorldFrogs.create({ spots: [1100, 1150, 1210].map((x) => [P(x), gy(P(x))]), ground: gy, range: [P(1085), P(1235)], hat: "cap", lines: ["bienvenue à Kafville", "t'as tapé !présent ?", "le Bon Roi te regarde", "la boîte est au château"] })];
+  const FROGS = [WorldFrogs.create({ spots: [1100, 1150, 1210].map((x) => [P(x), gy(P(x))]), ground: gy, range: [P(1085), P(1235)], hat: "cap", lines: ["bienvenue à Kafville", "t'as tapé !présent ?", "le Bon Roi te regarde", "la Kafboîte, c'est à droite"] })];
 
   // Décibelmètre : un fond qui respire, plus fort quand ça saute ou danse autour, et une crise de rage
   // de temps en temps (même moment pour tout le monde : l'horloge est commune).
@@ -627,7 +711,7 @@
     paint(c, hand([[-5, 8], [5, 8], [5.5, 15], [-5.5, 15]], { seed: 7 + i, amp: 0.2 }), { fill: "#c9a24a", light: "rgba(255, 240, 180, .6)", shine: [1, 1], line: 1.8, heavy: false });
     c.beginPath();
     c.arc(0, 27, 12.5, 0, TAU);
-    c.fillStyle = lit ? "rgba(255, 190, 235, .55)" : "rgba(255, 225, 245, .45)";
+    c.fillStyle = lit ? "rgba(255, 150, 215, .9)" : "rgba(255, 225, 245, .45)";
     c.fill();
     c.lineWidth = 2;
     c.strokeStyle = INK;
@@ -642,17 +726,17 @@
     c.lineWidth = 1;
     c.stroke();
     heart(c, 0, 28, 6);
-    c.strokeStyle = lit ? "#fff0fa" : "#ff4fb4";
-    c.lineWidth = lit ? 2.4 : 1.8;
+    c.strokeStyle = lit ? "#fff6fc" : "#ff4fb4";
+    c.lineWidth = lit ? 2.2 : 1.8;
     if (lit) {
-      c.shadowColor = "#ff3fae";
-      c.shadowBlur = 8;
+      c.shadowColor = "#ffffff";
+      c.shadowBlur = 5;
     }
     c.stroke();
     c.shadowBlur = 0;
     c.beginPath();
     c.ellipse(-5, 21, 2.6, 4.4, 0.5, 0, TAU);
-    c.fillStyle = "rgba(255, 255, 255, .7)";
+    c.fillStyle = lit ? "rgba(255, 255, 255, .55)" : "rgba(255, 255, 255, .7)";
     c.fill();
     c.restore();
   }
@@ -669,69 +753,63 @@
     }
   }
 
-  // Marquise : ampoules en chenillard (la nuit, seules les allumées, plus vives) ; ON AIR qui clignote ;
-  // hublots éclairés quand quelqu'un approche de la porte.
-  function marqueeBulbs(c, t, night) {
-    MARQUEE_BULBS.forEach(([x, y], i) => {
-      const on = Math.floor(t * 6 - i * 0.5) % 3 === 0;
+  // Ampoules en chenillard (marquise de la Kafboîte, cadre du panneau du live). Le jour, des perles
+  // allumées ou éteintes ; la nuit (par-dessus le voile), seulement les allumées : un point vif, un
+  // petit halo serré. colors : [allumée, éteinte, teinte du halo] par ampoule, en boucle.
+  function chaser(c, bulbs, t, { night, colors, step, size }) {
+    bulbs.forEach(([x, y], i) => {
+      const on = Math.floor(t * 6 + i * step + 300) % 3 === 0;
       if (night && !on) return;
+      const [lit, dim, halo] = colors[i % colors.length];
+      if (night) glow(c, x, y, size * 3, 0.6, halo);
       c.beginPath();
-      c.arc(x, y, on ? 3.2 : 2.6, 0, TAU);
-      c.fillStyle = on ? "#fff3b0" : "#8a6a2a";
+      c.arc(x, y, on ? size : size * 0.8, 0, TAU);
+      c.fillStyle = on ? lit : dim;
       c.fill();
-      if (on) {
-        c.fillStyle = night ? "rgba(255, 220, 120, .6)" : "rgba(255, 220, 120, .35)";
-        c.beginPath();
-        c.arc(x, y, night ? 10 : 7, 0, TAU);
-        c.fill();
-      }
     });
   }
+  const MARQUEE_COLORS = [["#ffe9f6", "#8e3f6c", [255, 90, 200]], ["#fff1b8", "#8a6a2a", [255, 200, 90]]];
+  const BILLBOARD_COLORS = [["#ffe0f2", "#9a4a78", [255, 110, 210]]];
+  const marqueeBulbs = (c, t, night) => chaser(c, MARQUEE_BULBS, t, { night, colors: MARQUEE_COLORS, step: -0.5, size: 2.8 });
+  const billboardBulbs = (c, t, night) => chaser(c, BILLBOARD_BULBS, t, { night, colors: BILLBOARD_COLORS, step: 1, size: 3.4 });
 
-  function studioLights(c, t, crowd) {
+  // Le néon « ♥ !love » sur la lucarne du milieu : le mot reste allumé, le cœur bat (boum-boum).
+  function loveSign(c, t, night) {
+    const [ox, oy] = LOVE_SIGN;
+    if (!night) paint(c, hand([[ox - 22, oy - 8], [ox + 22, oy - 9], [ox + 22, oy + 8], [ox - 22, oy + 9]], { seed: 91, amp: 0.3 }), { fill: "#24112e", line: 2, heavy: false });
+    const phase = t % 1.1;
+    const beat = phase < 0.12 || (phase > 0.22 && phase < 0.34);
+    if (night) {
+      c.shadowColor = "#ff2fa8";
+      c.shadowBlur = 6;
+    }
+    heart(c, ox - 13, oy + 0.5, beat ? 4.6 : 3.8);
+    c.fillStyle = night ? (beat ? "#fff0fa" : "#ffb3dd") : beat ? "#ff9fd4" : "#ff4fa3";
+    c.fill();
+    centered(c, `800 10px ${SIGN}`, night ? "#ffe2f3" : "#ff8fcf");
+    c.fillText("!love", ox + 5, oy + 1);
+    c.shadowBlur = 0;
+  }
+
+  // Le son de la boîte à travers la porte : un coup de grosse caisse à 124 BPM (1 au coup, puis retombe).
+  const clubKick = (t) => Math.exp(-((t * 124) / 60 % 1) * 5);
+
+  // Les hublots de la porte : roses quand quelqu'un s'approche (la boîte est allumée derrière),
+  // toujours roses la nuit, et ils battent avec la musique.
+  function portholes(c, t, crowd, night) {
+    if (!glass) return;
+    const door = P(CLUB_DOOR.x);
+    if (!night && !crowd.some((p) => Math.abs(p.body.x - door) < 40 && Math.abs(p.body.y - gy(door)) < 20)) return;
+    c.save();
+    c.globalAlpha *= 0.8 + 0.2 * clubKick(t);
+    glass.portholes.forEach((piece) => drawPicked(c, piece));
+    c.restore();
+  }
+
+  function clubLights(c, t, crowd) {
     marqueeBulbs(c, t, false);
-    const lit = Math.cos((t * TAU) / 1.3) > -0.2;
-    const [ox, oy] = ON_AIR;
-    paint(c, hand([[ox - 21, oy - 7], [ox + 21, oy - 8], [ox + 21, oy + 7], [ox - 21, oy + 8]], { seed: 91, amp: 0.3 }), { fill: lit ? "#ee2a35" : "#5a2730", line: 2, heavy: false });
-    centered(c, `800 10px ${Art.FONT}`, lit ? "#fff6d8" : "#a8737a");
-    c.fillText("ON AIR", ox, oy + 0.5);
-    if (lit) {
-      const glow = c.createRadialGradient(ox, oy, 4, ox, oy, 44);
-      glow.addColorStop(0, "rgba(255, 60, 60, .35)");
-      glow.addColorStop(1, "rgba(255, 60, 60, 0)");
-      c.fillStyle = glow;
-      c.fillRect(ox - 44, oy - 44, 88, 88);
-    }
-    const door = P(STUDIO_DOOR.x);
-    if (crowd.some((p) => Math.abs(p.body.x - door) < 40 && Math.abs(p.body.y - gy(door)) < 20)) {
-      c.fillStyle = "rgba(255, 240, 160, .55)";
-      for (const [x, y] of PORTHOLES) {
-        c.beginPath();
-        c.arc(x, y, 7, 0, TAU);
-        c.fill();
-      }
-    }
-  }
-
-  // Ampoules roses du cadre du panneau du live.
-  function billboardBulbs(c, t, night) {
-    BILLBOARD_BULBS.forEach(([x, y], i) => {
-      const on = Math.floor(t * 6 + i) % 3 === 0;
-      if (night && !on) return;
-      c.beginPath();
-      c.arc(x, y, 4, 0, TAU);
-      c.fillStyle = on ? "#ffd1ea" : "#9a4a78";
-      c.fill();
-      c.lineWidth = 1.5;
-      c.strokeStyle = INK;
-      c.stroke();
-      if (night) {
-        c.beginPath();
-        c.arc(x, y, 10, 0, TAU);
-        c.fillStyle = "rgba(255, 120, 210, .4)";
-        c.fill();
-      }
-    });
+    loveSign(c, t, false);
+    portholes(c, t, crowd, false);
   }
 
   // Bouée Kafky : quand quelqu'un rebondit dessus, des ronds dans l'eau autour du cochon.
@@ -1059,7 +1137,7 @@
       }
 
       pigRipples(c, crowd);
-      studioLights(c, t, crowd);
+      clubLights(c, t, crowd);
       billboardBulbs(c, t, false);
     });
 
@@ -1127,7 +1205,7 @@
     Props.water(ctx, t, dt, crowd, WATER, land.samples, { colors: [CLEAR, CLEAR], line: CLEAR, glints: 0 });
   }
 
-  // ---------- La nuit : les ampoules du Love éclairent Kafville en rose ----------
+  // ---------- La nuit : fenêtres, néons, ampoules et écrans s'allument ----------
 
   // Petit grésillement, comme le néon de l'ampoule : léger frémissement et, de temps en temps, un raté.
   function flicker(t, i) {
@@ -1144,59 +1222,74 @@
     c.fillRect(x - r, y - r, r * 2, r * 2);
   }
   const PINK_LIGHT = [255, 100, 205];
+  const BULB_LIGHT = [255, 150, 225];
   const WARM_LIGHT = [255, 200, 110];
 
-  function groundPool(c, x, y, r, alpha) {
+  // Tache de lumière aplatie, posée sur le sol sous une lampe.
+  function groundPool(c, x, y, r, alpha, color) {
     c.save();
     c.translate(x, y);
-    c.scale(1, 0.22);
-    glow(c, 0, 0, r, alpha, PINK_LIGHT);
+    c.scale(1, 0.2);
+    glow(c, 0, 0, r, alpha, color);
     c.restore();
   }
 
-  // Fenêtres du château, petites lampes du studio.
-  const WINDOWS = [[65, 290, 40], [383, 318, 40], [352, 471, 36], [1473, 515, 18], [1573, 520, 18], [1463, 599, 16], [1587, 605, 14]];
-
-  // Peint après le voile de la nuit (donc pas assombri) : lueurs en « screen », puis les lumières
-  // elles-mêmes, bien vives. Rien de jour ; tout s'allume au crépuscule.
+  // Peint après le voile de la nuit (donc pas assombri). D'abord des halos serrés en « screen » autour de
+  // chaque source, puis les sources elles-mêmes, nettes : les vraies vitres de l'image, l'arche, les
+  // néons, les ampoules, les écrans. Rien de jour ; tout s'allume au crépuscule.
   function light(ctx, t, sky) {
     const on = smooth(0.22, 0.6, 1 - sky.light);
     if (on < 0.01) return;
     onImage(ctx, (c) => {
       c.globalCompositeOperation = "screen";
+      CASTLE_WINDOWS.forEach(([x, y, w, h]) => glow(c, x + w / 2, y + h / 2, h * 0.9, 0.38 * on, WARM_LIGHT));
+      glow(c, GATE.x, 540, 62, 0.28 * on, WARM_LIGHT);
+      groundPool(c, GATE.x, 563, 70, 0.4 * on, WARM_LIGHT);
       HOOKS.forEach((hook, i) => {
         const f = flicker(t, i) * on;
         const [cx, cy] = bulbCenter(hook, t, i);
-        glow(c, cx, cy, 250, 0.62 * f, PINK_LIGHT);
-        groundPool(c, hook[0], gy(P(hook[0])) / K + 4, 190, 0.7 * f);
+        glow(c, cx, cy, 38, 0.42 * f, BULB_LIGHT);
+        groundPool(c, cx, gy(P(hook[0])) / K + 3, 60, 0.3 * f, PINK_LIGHT);
       });
-      // La grande porte : la boîte de nuit éclaire l'arche.
-      glow(c, GATE.x, 520, 90, 0.45 * on, PINK_LIGHT);
-      groundPool(c, GATE.x, 563, 150, 0.5 * on);
-      for (const [x, y, r] of WINDOWS) glow(c, x, y, r, 0.6 * on, WARM_LIGHT);
-      // L'écran du panneau du live éclaire autour de lui.
-      glow(c, 1519, 220, 170, 0.3 * on, [170, 110, 255]);
+      const kick = clubKick(t);
+      PORTHOLES.forEach(([x, y]) => glow(c, x, y, 17, (0.25 + 0.25 * kick) * on, PINK_LIGHT));
+      glow(c, LOVE_SIGN[0], LOVE_SIGN[1], 34, 0.3 * on, PINK_LIGHT);
+      // Le panneau du live : l'écran rayonne un peu autour de lui.
+      glow(c, 1519, 216, 125, 0.16 * on, [170, 110, 255]);
 
       c.globalCompositeOperation = "source-over";
+      c.globalAlpha = on;
+      if (glass) {
+        glass.windows.forEach((piece) => drawPicked(c, piece));
+        c.globalAlpha = on * 0.9;
+        drawPicked(c, glass.arch);
+        c.globalAlpha = on;
+      }
+      gateSign(c, true);
       // Les lettres KAFKALINO s'allument en néon.
       if (hillLetters) {
-        c.globalAlpha = on * (0.85 + 0.15 * flicker(t, 9));
+        c.globalAlpha = on * (0.88 + 0.12 * flicker(t, 9));
         c.shadowColor = "#ff3fae";
-        c.shadowBlur = 12;
+        c.shadowBlur = 6;
         c.drawImage(hillLetters.neon, HILL.x, HILL.y, HILL.w, HILL.h);
         c.shadowBlur = 0;
       }
-      c.globalAlpha = on;
-      gateSign(c, true);
       HOOKS.forEach((hook, i) => {
-        c.globalAlpha = on * flicker(t, i);
+        c.globalAlpha = on * (0.75 + 0.25 * flicker(t, i));
         loveBulb(c, hook, t, i, true);
       });
-      // L'écran du décibelmètre et les ampoules restent vifs dans le noir.
       c.globalAlpha = on;
+      // Les écrans : le décibelmètre et le panneau du live restent vifs dans le noir.
       decibelDisplay(c, t, 0, lastCrowd);
-      marqueeBulbs(c, t, true);
+      c.globalAlpha = on * 0.88;
+      billboard(c);
+      c.globalAlpha = on;
       billboardBulbs(c, t, true);
+      // La Kafboîte : enseigne, « ♥ !love », chenillard et hublots.
+      clubName(c, true);
+      loveSign(c, t, true);
+      marqueeBulbs(c, t, true);
+      portholes(c, t, lastCrowd, true);
     });
   }
 
@@ -1211,10 +1304,12 @@
     sky: SKY,
     exits: [
       { side: "left", to: "foret", spawn: { x: 1236, y: 594, d: -1 } },
-      { side: "right", to: "plage", spawn: { x: 44, y: 548, d: 1 } },
-      { to: "plateau", door: { x: P(STUDIO_DOOR.x), w: P(STUDIO_DOOR.w), y: P(STUDIO_DOOR.y) }, spawn: { x: 1176, y: 630, d: -1 } },
+      { side: "right", to: "plage", spawn: { x: 44, y: 507, d: 1 } },
       // On arrive dans la Kafboîte en haut de son escalier, devant la porte, et on descend.
-      { to: "boite", door: { x: P(GATE.x), w: P(GATE.w), y: P(GATE.y) }, spawn: { x: 132, y: 278, d: -1 } },
+      { to: "boite", door: { x: P(CLUB_DOOR.x), w: P(CLUB_DOOR.w), y: P(CLUB_DOOR.y) }, spawn: { x: 132, y: 278, d: -1 } },
+      // L'Appartakaf (cartes à part) : la porte ne s'ouvre qu'une fois la carte chargée. On arrive
+      // au bord gauche du Kafkanap (valeur provisoire, en attendant ses surfaces).
+      { to: "kafkanap", door: { x: P(GATE.x), w: P(GATE.w), y: P(GATE.y) }, spawn: { x: 90, y: 600, d: 1 } },
     ],
     paintSky,
     animateSky,

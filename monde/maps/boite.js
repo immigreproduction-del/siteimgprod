@@ -163,7 +163,7 @@
 
   function exitDoor(ctx) {
     const { x } = DOOR;
-    // Escalier qui remonte vers le château.
+    // Escalier qui remonte vers la rue.
     for (let i = 0; i < 6; i += 1) {
       paint(ctx, hand([[x - 28 + i * 2, FLOOR - 16 - i * 18], [x + 28 - i * 2, FLOOR - 16 - i * 18], [x + 28 - i * 2, FLOOR - 4 - i * 18], [x - 28 + i * 2, FLOOR - 4 - i * 18]], { seed: 10 + i, amp: 0.2 }), { fill: "#5a3a6e", line: 1.8, heavy: false });
     }
@@ -522,7 +522,7 @@
     screen: SCREEN,
     bar: { x1: BAR.x1 - 20, x2: W, top: BAR.top, tap: 1133, slide: [BAR.x1 + 14, BAR.x2 - 14] },
     exits: [
-      { to: "kafville", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 165, y: 427, d: 1 } },
+      { to: "kafville", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 1166, y: 508, d: -1 } },
       { side: "left", to: "boite", spawn: { x: 1236, y: 600, d: -1 } },
     ],
     paintSky,
