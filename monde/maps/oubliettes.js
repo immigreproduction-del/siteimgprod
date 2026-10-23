@@ -4,7 +4,7 @@
    Le décor est une illustration (assets/monde/oubliettes/salle.webp) dont la petite fenêtre est découpée :
    le vrai ciel de jour et de nuit passe derrière ses barreaux. Tout ce qui bouge est posé par-dessus :
    - le prisonnier, une emote de Kafkalino qui change toutes les deux heures (la même chez tout le monde,
-     tirée de l'horloge commune) : la Rizvoulution et sa pancarte NO, le Killer, ennemi public n°1, et
+     tirée de l'horloge commune) : la Rizvolution et sa pancarte NO, le Killer, ennemi public n°1, et
      Tocar, le fou du roi enfermé pour une blague. Il fait les cent pas, parle, pleure (Pleur) de temps
      en temps ; ↓ devant les barreaux les secoue et il supplie (Pliz). Stopchouine en pancarte sur la porte ;
    - le levier, à droite de la cellule : la porte s'ouvre 10 s, le prisonnier sort faire un tour… et rentre ;
@@ -147,7 +147,7 @@
   // Ses têtes : les emotes de Kafkalino, chargées en arrivant ici. Killer et Pleur sont des photos
   // carrées : on leur arrondit les coins.
   const FACE_FILES = {
-    rizvoulution: "Rizvoulution.gif", killer: "Killer.png", tocar: "Tocar.png",
+    rizvolution: "Rizvoulution.gif", killer: "Killer.png", tocar: "Tocar.png",
     pliz: "Pliz.png", pleur: "Pleur.png", stopchouine: "Stopchouine.png",
   };
   const SQUARE = new Set(["killer", "pleur"]);
@@ -168,9 +168,9 @@
 
   const PRISONERS = [
     {
-      face: "rizvoulution",
-      lines: ["À bas le Bon Roi !", "La rizvoulution est en marche.", "Du riz pour tout le monde !", "NO. NO. NO.", "Libérez le riz !", "Un jour, ce cachot sera à nous."],
-      out: "LA RIZVOULUTION !", back: "Bon… demain, la rizvoulution.",
+      face: "rizvolution",
+      lines: ["À bas le Bon Roi !", "La rizvolution est en marche.", "Du riz pour tout le monde !", "NO. NO. NO.", "Libérez le riz !", "Un jour, ce cachot sera à nous."],
+      out: "LA RIZVOLUTION !", back: "Bon… demain, la rizvolution.",
     },
     {
       face: "killer",
@@ -186,7 +186,7 @@
   const PLIZ_LINES = ["Pliz…", "Sors-moi de là, pliz.", "Le levier… pliz…", "T'as pas un Kafpoint ?", "Je serai sage, promis."];
   const PLEUR_LINES = ["Ouin ouin…", "Personne ne vient jamais…", "Le Bon Roi m'a oublié.", "Même pas un keur keur…"];
 
-  // Un prisonnier toutes les deux heures. ?prisonnier=killer (ou rizvoulution, tocar) en force un.
+  // Un prisonnier toutes les deux heures. ?prisonnier=killer (ou rizvolution, tocar) en force un.
   const SHIFT = 2 * 3600;
   const FORCED = PRISONERS.findIndex((p) => p.face === new URLSearchParams(location.search).get("prisonnier"));
   const prisonerAt = (t) => PRISONERS[FORCED >= 0 ? FORCED : Math.floor(t / SHIFT) % PRISONERS.length];
