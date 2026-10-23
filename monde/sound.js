@@ -523,17 +523,29 @@
   }
 
   // Un jingle du jeu (bonne réponse, 50/50, palier…) : la musique de fond baisse le temps qu'il passe.
+  // Ceux en cours s'arrêtent quand on change de lieu (stopJingles) : ils ne suivent pas le joueur.
+  const playing = new Set();
   function jingle(name) {
     if (!audio || settings.muted || audio.state !== "running") return;
     jingles += 1;
     music?.gain.setTargetAtTime(0.1, now(), 0.15);
-    track(sfxBus, name, {
+    const handle = track(sfxBus, name, {
       vol: 0.8,
       onEnd: () => {
+        playing.delete(handle);
         jingles = Math.max(0, jingles - 1);
         if (!jingles) music?.gain.setTargetAtTime(0.42, now(), 0.6);
       },
     });
+    playing.add(handle);
+  }
+  function stopJingles() {
+    for (const handle of playing) {
+      handle.gain.gain.setTargetAtTime(0, now(), 0.08);
+      setTimeout(handle.stop, 400);
+    }
+    playing.clear();
+    jingles = 0;
   }
 
   // Petit son d'ambiance placé au hasard dans l'espace.
@@ -628,6 +640,7 @@
   }
 
   function setAmbience(name) {
+    if (name !== wantedAmbience) stopJingles();
     wantedAmbience = name;
     if (audio && ambience?.name !== name) startAmbience(name);
   }

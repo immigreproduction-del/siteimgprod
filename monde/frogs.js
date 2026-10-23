@@ -70,10 +70,23 @@
       act: null, nextAct: 2 + Math.random() * 3,
       blinkAt: 2, gx: 0, gy: 0, lonely: 0,
       say: null, sayUntil: 0, nextTalk: 8 + Math.random() * 8,
-      reply: null, hiAt: -99, fly: null,
+      reply: null, hiAt: -99, fly: null, noiseAt: -99,
     };
     const seen = new WeakMap();
-    const talk = (t, list) => { frog.say = pick(list); frog.sayUntil = t + 2.4; };
+    // Aucun bruit quand elle parle (on croirait qu'un joueur vient d'écrire) : rien pendant sa bulle ni
+    // quand elle s'apprête à répondre, et un mot qui suivrait de près un de ses bruits n'est pas dit.
+    const speaking = (t) => t < frog.sayUntil + 1.5 || Boolean(frog.reply);
+    const noise = (t, name, x = frog.x, y = frog.y) => {
+      if (speaking(t)) return;
+      frog.noiseAt = t;
+      sfx(name, x, y);
+    };
+    const talk = (t, list) => {
+      if (t - frog.noiseAt < 2) return false;
+      frog.say = pick(list);
+      frog.sayUntil = t + 2.4;
+      return true;
+    };
     const react = (t, mode, duration) => {
       frog.mode = mode;
       frog.since = t;
@@ -133,7 +146,7 @@
           frog.landed = t;
           frog.landBig = big;
           frog.rest = t + (frog.path[0]?.pause ?? 0);
-          if (big || (!frog.path.length && Math.random() < 0.3)) sfx(big ? "thunk" : "croak", frog.x, frog.y);
+          if (big || (!frog.path.length && Math.random() < 0.3)) noise(t, big ? "thunk" : "croak");
         }
       }
       if (!frog.hop && frog.path.length && t >= frog.rest) startHop(t, frog.path.shift());
@@ -164,10 +177,11 @@
         frog.followAt = t;
         frog.followed = idler;
       } else if (choice === "fly") {
-        begin(t, "fly", 3.2, { strike: 2.3, buzz: false });
+        // Si elle va dire « miam » après, toute la chasse se fait sans bruit (ni mouche ni langue).
+        begin(t, "fly", 3.2, { strike: 2.3, buzz: false, line: Math.random() < 0.6 });
       } else if (choice === "croak") {
         begin(t, "croak", 1.5);
-        sfx("croak", frog.x, frog.y);
+        noise(t, "croak");
       } else if (choice === "look") {
         begin(t, "look", 2.1, { face0: frog.face });
       } else if (choice === "yawn") {
@@ -281,17 +295,17 @@
       const act = frog.act;
       if (act) {
         if (act.type === "fly") {
-          if (!act.buzz) { act.buzz = true; sfx("fly", frog.x, frog.y - 70); }
+          if (!act.buzz) { act.buzz = true; if (!act.line) noise(t, "fly", frog.x, frog.y - 70); }
           if (!act.eaten && t - act.at >= act.strike) {
             act.eaten = true;
             act.tongueAt = t;
             act.target = flyAt(t);
-            sfx("slurp", frog.x, frog.y);
+            if (!act.line) noise(t, "slurp");
           }
-          if (act.eaten && !act.said && t - act.tongueAt > 0.35) { act.said = true; if (Math.random() < 0.6) talk(t, LINES.eat); }
+          if (act.eaten && !act.said && t - act.tongueAt > 0.35) { act.said = true; if (act.line) talk(t, LINES.eat); }
         } else if (act.type === "croak" && !act.second && t - act.at > 0.72) {
           act.second = true;
-          sfx("croak", frog.x, frog.y);
+          noise(t, "croak");
         } else if (act.type === "look") {
           const k = t - act.at;
           frog.face = k > 0.7 && k < 1.4 ? -act.face0 : act.face0;
@@ -312,8 +326,9 @@
       if (frog.mode === "idle") {
         frog.nextTalk -= dt;
         if (frog.nextTalk <= 0) {
-          if (nearest && best < 260) talk(t, [...LINES.idle, ...lines, ...(spooky() ? LINES.halloween : [])]);
-          frog.nextTalk = 10 + Math.random() * 12;
+          // Retenue par un de ses bruits : elle le redira dans un instant.
+          const held = Boolean(nearest && best < 260) && !talk(t, [...LINES.idle, ...lines, ...(spooky() ? LINES.halloween : [])]);
+          frog.nextTalk = held ? 2.5 : 10 + Math.random() * 12;
         }
       }
       if (t > frog.blinkAt) { frog.blinkUntil = t + 0.13; frog.blinkAt = t + 2 + Math.random() * 4; }
