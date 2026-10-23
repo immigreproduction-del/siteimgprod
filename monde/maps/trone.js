@@ -114,8 +114,8 @@
   // cadre, le dessus du cadre où l'on peut monter).
   const PORTRAITS = [
     { key: "roi", x1: 849, y1: 158, x2: 1005, y2: 311, top: span(832, 1024, 141), face: "bonroi", head: 112, bg: ["#7d1730", "#2c0716"], mantle: "#b3132b", name: "ROI DES BOBOTS" },
-    { key: "dore", x1: 1250, y1: 160, x2: 1339, y2: 299, top: span(1239, 1349, 151), face: "dore", head: 70, bg: ["#3d2a6e", "#140b2c"], mantle: "#5a2bb0", name: "LE DORÉ" },
-    { key: "beau", x1: 1474, y1: 160, x2: 1565, y2: 299, top: span(1466, 1575, 151), face: "beau", head: 70, bg: ["#1d4a5e", "#0a1824"], mantle: "#1f6e4a", name: "LE BEAU" },
+    { key: "dore", x1: 1250, y1: 160, x2: 1339, y2: 299, top: span(1239, 1349, 151), face: "dore", photo: "ancetre1", neck: 0.5, head: 70, bg: ["#3d2a6e", "#140b2c"], mantle: "#5a2bb0", name: "LE MASQUÉ" },
+    { key: "beau", x1: 1474, y1: 160, x2: 1565, y2: 299, top: span(1466, 1575, 151), face: "beau", photo: "ancetre2", neck: 0.66, head: 70, bg: ["#1d4a5e", "#0a1824"], mantle: "#1f6e4a", name: "LE BEAU" },
   ];
 
   // Les trois armures, dans leurs niches sous la galerie : le centre du casque, l'endroit où ↓ sert devant,
@@ -247,6 +247,22 @@
       }
     }
     return FACES;
+  }
+
+  // Les photos des ancêtres de la galerie (têtes et épaules, recadrées).
+  const PHOTOS = {};
+  let photosAsked = false;
+  function photos() {
+    if (!photosAsked) {
+      photosAsked = true;
+      for (const key of ["ancetre1", "ancetre2"]) {
+        const image = new Image();
+        image.decoding = "async";
+        image.onload = () => { PHOTOS[key] = image; };
+        image.src = `/assets/monde/trone/${key}.webp?v=1`;
+      }
+    }
+    return PHOTOS;
   }
 
   // ---------- Découpes (faites une fois, l'image arrivée) ----------
@@ -959,7 +975,10 @@
     }
     // Le manteau, et son col d'hermine (blanc, petites queues noires).
     const sway = playing(t) ? Math.sin((t - music.at) * 4.4 + i) * 0.06 : 0;
-    const neck = y1 + h * 0.79;
+    const photo = photos()[p.photo];
+    // Une photo : la tête et les épaules, sous un manteau qui monte plus haut (un tableau, pas un cliché).
+    if (photo) c.drawImage(photo, x1, y1, w, h);
+    const neck = y1 + h * (photo ? p.neck : 0.79);
     c.beginPath();
     c.moveTo(x1 - 4, y2 + 4);
     c.quadraticCurveTo(x1 + w * 0.08, neck, cx, neck - h * 0.02);
@@ -979,7 +998,7 @@
     c.fillStyle = "#1c1420";
     for (let k = -2; k <= 2; k += 1) c.fillRect(cx + k * w * 0.11 - 1, neck + h * 0.02, 2, 3.4);
     // La tête : l'emote, qui se balance quand le gramophone joue.
-    if (face) {
+    if (face && !photo) {
       const size = p.head;
       c.save();
       c.translate(cx, y1 + h * 0.41);
