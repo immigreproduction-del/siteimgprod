@@ -1,9 +1,32 @@
-/* Les Toits — à gauche de la Forêt. Le vieux quartier au crépuscule, vu d'en haut.
-   Le vieil immeuble de travers et sa loge du Plateau QVGDK, la laverie et son château d'eau,
-   la corde à linge jusqu'au Studio Immigré et son antenne, le Kafé Chez Kaf et le néon KAFPOINTS.
-   Chemins : rue → bouche d'égout (vapeur) → laverie → échelle → château d'eau → corde à linge → studio
-   → antenne ; rue → benne / store → toit du Kafé → passerelle du néon ; gouttière → terrasse → loge ;
-   cheminée (vapeur) → très haut. */
+/* Les Toits — à gauche de la Forêt, là où la rue finit contre un mur de briques. Le décor est une
+   illustration (assets/monde/toits/toits.webp) dont le ciel est découpé : le vrai ciel de jour et de nuit
+   passe derrière. Le code y écrit les enseignes (PLATEAU, LAVERIE, la plaque Immigré, KAFÉ CHEZ KAF,
+   KAFPOINTS, LA FORÊT) et dessine ce qui bouge : la corde à linge et son linge, le panneau ON AIR et le
+   voyant du mât, le néon KAFPOINTS, le linge qui tourne dans les hublots, la vapeur de l'égout et de la
+   laverie, la télé du vieux monsieur, les pigeons, la grenouille du Kafé, le livreur.
+   Tout le décor réagit (ce que chacun fait se voit chez tous) :
+   - ↓ devant : la benne (un chat sort la tête), la porte du vieil immeuble (le vieux monsieur râle, sa
+     télé s'affole), les hublots de la laverie (la machine s'emballe, des bulles sortent sous la porte),
+     la plaque d'égout (un écho remonte), la porte de la laverie, la porte du studio (ON AIR s'affole),
+     la vitrine du Kafé (l'expresso coule, une tasse fume sur la table), la porte du Kafé, le réverbère
+     (il grésille), la flèche LA FORÊT ;
+   - s'asseoir (↓) : les chaises du Kafé (une tasse arrive), les rebords de fenêtre, le pilier du coin, le
+     bord du toit, l'étoile de la loge, les bords de la plateforme de l'antenne et du panneau, la flèche ;
+   - atterrir : la benne (CLONG), les paliers de l'escalier de secours (ils sonnent ; de la benne au toit,
+     le temps s'affiche), l'étoile, l'antenne râteau (la télé passe en neige), le toit de tôle, le château
+     d'eau (il éclabousse), la corde (le linge danse, une chaussette tombe parfois), la table, les chaises,
+     le réverbère, la flèche, les rebords de fenêtre (on te le fait remarquer) ;
+   - sans touche : les jets de vapeur (égout, laverie) propulsent ; monter sur le panneau allume tout le
+     néon et fait pleuvoir des pièces ; monter à l'antenne passe ON AIR en direct (Immigré FM s'y entend) ;
+     le store rebondit ; les pigeons s'envolent ; le livreur klaxonne.
+   La nuit, les fenêtres, les vitrines, le réverbère, le néon, ON AIR et l'étoile s'allument, et le
+   projecteur du Plateau balaie le ciel.
+   Chemins : rue → benne → escalier de secours → toit → loge du Plateau, étoile, antenne râteau ;
+   rue → corniche de la vitrine → panneau LAVERIE → toit de la laverie (ou l'échelle, ou la vapeur de
+   l'égout) → château d'eau → corde à linge → toit du studio → pylône → plateforme → mât ; rue → rebords
+   de fenêtre du studio → toit ; toit du studio → toit du Kafé → rambarde → panneau KAFPOINTS (ou son
+   échelle) ; rue → table → store (rebond) → rebords → toit du Kafé ; réverbère ; marches → talus de la
+   Forêt. */
 (() => {
   "use strict";
 
@@ -11,929 +34,911 @@
   const Ink = window.Ink;
   const Art = window.WorldArt;
   const Props = window.Props;
-  const { near, sparkle } = Props;
-  const { W, H, IMG } = Maps;
-  const { INK, paint, hand, tube, spline, terrain, ledge, stroke, vertical, seeded, lerp } = Ink;
+  const Physics = window.WorldPhysics;
+  const { sparkle } = Props;
+  const { W, IMG, SIGN } = Maps;
+  const { INK, seeded, lerp } = Ink;
   const TAU = Math.PI * 2;
-  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  const sfx = (name, x, y) => window.WorldSound?.play(name, { x, y });
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const smooth = (a, b, v) => {
+    const k = clamp((v - a) / (b - a), 0, 1);
+    return k * k * (3 - 2 * k);
+  };
 
-  // ---------- Géométrie ----------
+  // Les positions sont relevées sur l'illustration (1672 × 941) puis ramenées à la carte (1280 × 720).
+  // Ce qui est posé sur l'image se dessine directement en coordonnées de l'image (onImage).
+  const K = W / 1672;
+  const P = (v) => v * K;
+  const at = (points) => points.map(([x, y]) => [P(x), P(y)]);
+  const span = (x1, x2, y, extra = {}) => ({ x1: P(x1), x2: P(x2), y1: P(y), y2: P(y), ...extra });
+  const slope = (x1, y1, x2, y2) => ({ x1: P(x1), y1: P(y1), x2: P(x2), y2: P(y2) });
+  // Plateforme qui suit une ligne (pente de toit, corde) : on la traverse par en dessous.
+  const ledge = (points, extra = {}) => Ink.ledge(at(points)).map((s) => Object.assign(s, extra));
+  const place = () => Maps.toits?.img?.place || null;
+  // Le fichier est agrandi (×2) : ses pixels sont plus petits que les coordonnées relevées.
+  const pixels = (image) => (image.naturalWidth || image.width) / 1672;
+  function onImage(ctx, draw) {
+    ctx.save();
+    ctx.scale(K, K);
+    draw(ctx);
+    ctx.restore();
+  }
 
-  const STREET = 680;
-  const land = terrain([[-40, STREET], [400, STREET], [800, STREET], [1110, STREET], [1160, 672], [1200, 650], [1240, 626], [1280, 612], [1320, 608]]);
-  const gy = land.heightAt;
+  // ---------- Géométrie (partagée par la physique et le dessin) ----------
 
-  const OLD = { x1: 30, x2: 370, eave: 404, peakX: 180, terrace: 280 };
-  const BOOTH = { x1: 214, x2: 292, roof: 196, door: 253 };
-  const CHIMNEY = { x1: 76, x2: 108, top: 300 };
-  const LOW = { x1: 420, x2: 650, roof: 430 };
-  const TANK = { x1: 456, x2: 556, top: 296, bottom: 362 };
-  const LINE = [[552, 300], [590, 318], [625, 330], [660, 334], [690, 337]];
-  const STUDIO = { x1: 690, x2: 900, eave: 344, ridgeX: 795, ridge: 250 };
-  const NEST = { x1: 770, x2: 820, y: 142 };
-  const KAFE = { x1: 930, x2: 1170, roof: 460 };
-  const BOARD = { x1: 1000, x2: 1160, top: 326, bottom: 388, walk: 398 };
-  const AWNING = { x1: 958, x2: 1094, y: 562 };
-  const VENT = { x1: 944, x2: 986, top: 440 };
-  const BIN = { x1: 742, x2: 806, top: 622 };
-  const MANHOLE = { x: 600 };
+  // Le sol : la rue (les pieds au milieu du trottoir), puis les marches qui montent au talus de la Forêt.
+  // En segments droits : une courbe lissée écraserait les marches en un mur.
+  const STREET = 824;
+  const GROUND = at([[-50, STREET], [1470, STREET], [1492, 818], [1510, 800], [1530, 778], [1548, 752], [1562, 727], [1574, 705], [1600, 697], [1640, 694], [1720, 694]]);
+  const land = { surfaces: GROUND.slice(1).map(([x2, y2], i) => ({ x1: GROUND[i][0], y1: GROUND[i][1], x2, y2, solid: true, sink: 5 })) };
+
+  // La benne et l'escalier de secours du vieil immeuble : quatre volées en zigzag, de la benne au toit, et
+  // trois paliers. On monte en marchant (au palier, on fait demi-tour) ; pour redescendre, ↓ fait passer à
+  // travers, ou l'on saute.
+  const BIN = { x: 133, y: 728, shape: [[46, 716], [60, 702], [100, 688], [160, 688], [175, 704], [214, 708], [222, 716], [220, 834], [46, 834]] };
+  const BIN_LID = span(52, 214, BIN.y);
+  const LANDINGS = [span(285, 398, 581), span(108, 205, 478), span(285, 398, 383)];
+  const LANDING_ART = [[282, 573, 120, 22], [104, 470, 106, 22], [282, 375, 120, 22]];
+  const FLIGHTS = [slope(140, 728, 285, 581), slope(205, 478, 285, 581), slope(205, 478, 285, 383), slope(200, 287, 285, 383)];
+
+  // Le vieil immeuble : son toit-terrasse (le palier du haut en fait partie), le pilier de pierre contre le
+  // mur, la loge du Plateau QVGDK (sa porte, son toit, l'étoile), la vieille antenne râteau, la porte d'en
+  // bas et les fenêtres (la télé du vieux monsieur est derrière la deuxième).
+  const ROOF = span(108, 432, 287);
+  const ROOF_EDGE = span(432, 470, 287, { seat: true });
+  const PILLAR = span(68, 108, 263, { seat: true });
+  const LOGE = { door: 315, floor: 287 };
+  const LOGE_ROOF = span(195, 405, 180);
+  const STAR = { x: 298, y: 150, rect: [264, 118, 68, 64], top: span(279, 318, 147, { seat: true }) };
+  const AERIAL = { shape: [[356, 98], [464, 98], [464, 142], [400, 142], [400, 178], [386, 178], [386, 142], [356, 142]], bar: ledge([[364, 108], [456, 128]]) };
+  const OLD_DOOR = { x: 324 };
+  const OLD_WINDOWS = [[146, 356, 44, 78], [325, 452, 46, 68], [143, 556, 47, 80]];
+  const TV = OLD_WINDOWS[1];
+
+  // La laverie : la corniche au-dessus de la vitrine, le panneau, le toit de tôle, la sortie d'air chaud des
+  // sèche-linge (un jet), l'échelle, le château d'eau, les hublots, la porte et la plaque d'égout devant.
+  const LAV_LEDGE = span(460, 692, 643);
+  const LAV_SIGN = span(525, 697, 589);
+  const LAV_ROOF = span(438, 808, 556);
+  const VENT = { x1: 482, x2: 536, y: 535 };
+  const VENT_TOP = span(VENT.x1, VENT.x2, VENT.y);
+  const LADDER = { x1: 748, x2: 780, top: 484, bottom: 626 };
+  const TANK = { x: 674, rect: [608, 384, 132, 132], drip: [700, 512], cap: ledge([[615, 422], [645, 405], [668, 394], [684, 394], [708, 406], [733, 421]]) };
+  const WASHERS = [[499, 739], [571, 739], [645, 739]];
+  const LAV_DOOR = { x: 740 };
+  const MANHOLE = { x: 557, y: 821, rect: [502, 806, 110, 32] };
+
+  // La corde à linge, du château d'eau au toit du studio : on marche dessus, elle ploie.
+  const ROPE = [[733, 423], [760, 434], [788, 439], [816, 436], [846, 430]];
+  const ROPE_SURFACES = ledge(ROPE);
+
+  // Le studio Immigré : les pentes et le faîte du toit d'ardoise, les rebords de fenêtre, le pylône (ON AIR
+  // y est accroché), sa plateforme et le mât d'Immigré FM.
+  const STUDIO = { door: 910 };
+  const STUDIO_RIDGE = span(887, 1010, 366);
+  const STUDIO_ROOF = [...ledge([[806, 494], [887, 366]]), STUDIO_RIDGE, ...ledge([[1010, 366], [1078, 492]])];
+  const STUDIO_SILLS = [span(884, 940, 603, { seat: true }), span(983, 1037, 603, { seat: true }), span(983, 1037, 741, { seat: true })];
+  const TOWER = { x1: 918, x2: 990, top: 250, bottom: 366 };
+  const DECK = [span(897, 918, 249, { seat: true }), span(918, 990, 249), span(990, 1008, 249, { seat: true })];
+  const MAST = { x: 936, top: 165, lamp: 160 };
+  const ON_AIR = { x: 954, y: 300, w: 86, h: 28 };
+  const STUDIO_WINDOWS = [[887, 535, 52, 70], [987, 535, 52, 70], [987, 668, 52, 74], [955, 420, 36, 52]];
+
+  // Le Kafé Chez Kaf : son toit, la rambarde, le panneau KAFPOINTS (son échelle à gauche), les rebords de
+  // fenêtre, le store (il fait rebondir), la table et les deux chaises de la terrasse.
+  const CAFE = { roof: 467, door: 1352, shop: 1212 };
+  const CAFE_ROOF = span(1098, 1425, CAFE.roof);
+  const RAIL = span(1100, 1420, 424);
+  const BOARD = { top: 300, panel: [1150, 312, 265, 93], lamps: [1180, 1286, 1392] };
+  const BOARD_TOP = [span(1112, 1395, BOARD.top), span(1395, 1428, BOARD.top, { seat: true })];
+  const BOARD_LADDER = { x1: 1110, x2: 1137 };
+  const CAFE_SILLS = [span(1167, 1233, 582, { seat: true }), span(1300, 1366, 582, { seat: true })];
+  const AWNING = { rect: [1120, 600, 306, 78] };
+  const AWNING_TOP = span(1127, 1418, 610, { bounce: 980 });
+  const TABLE = { x: 1214, y: 754, shape: [[1170, 748], [1258, 748], [1258, 766], [1224, 766], [1224, 808], [1240, 820], [1188, 820], [1204, 808], [1204, 766], [1170, 766]] };
+  const TABLE_TOP = span(1172, 1256, TABLE.y);
+  const CHAIRS = [
+    { x: 1153, cup: 1190, shape: [[1120, 746], [1160, 746], [1162, 777], [1186, 777], [1186, 828], [1120, 828]] },
+    { x: 1273, cup: 1240, shape: [[1270, 742], [1310, 742], [1310, 830], [1238, 830], [1238, 775], [1268, 775]] },
+  ];
+  const CHAIR_SEATS = [span(1124, 1182, 785, { seat: true }), span(1244, 1302, 782, { seat: true })];
+  const CAFE_WINDOWS = [[1175, 515, 55, 68], [1309, 515, 55, 68]];
+  const CAFE_SHOPS = [[1140, 668, 152, 82], [1336, 703, 32, 36]];
+
+  // Le réverbère au pied des marches, et la flèche de la Forêt plantée dans le talus.
+  const LAMP = { x: 1470, y: 585, shape: [[1462, 544], [1478, 544], [1502, 568], [1494, 578], [1490, 608], [1450, 608], [1446, 578], [1438, 568]], top: span(1450, 1490, 556) };
+  const ARROW = { x: 1604, shape: [[1550, 606], [1622, 600], [1624, 592], [1658, 628], [1624, 664], [1622, 654], [1596, 654], [1596, 696], [1578, 696], [1578, 658], [1550, 658]], top: span(1556, 1628, 612, { seat: true }) };
 
   const surfaces = [
     ...land.surfaces,
-    ...ledge([[24, 404], [OLD.peakX, OLD.terrace]]),
-    { x1: OLD.peakX, x2: 382, y1: OLD.terrace, y2: OLD.terrace },
-    { x1: BOOTH.x1 - 6, x2: BOOTH.x2 + 6, y1: BOOTH.roof, y2: BOOTH.roof },
-    { x1: CHIMNEY.x1 - 2, x2: CHIMNEY.x2 + 2, y1: CHIMNEY.top, y2: CHIMNEY.top },
-    { x1: LOW.x1 - 4, x2: LOW.x2 + 4, y1: LOW.roof, y2: LOW.roof },
-    { x1: TANK.x1 - 2, x2: TANK.x2 - 4, y1: TANK.top, y2: TANK.top },
-    ...ledge(LINE),
-    ...ledge([[680, 348], [STUDIO.ridgeX, STUDIO.ridge]]),
-    ...ledge([[STUDIO.ridgeX, STUDIO.ridge], [910, 348]]),
-    { x1: NEST.x1, x2: NEST.x2, y1: NEST.y, y2: NEST.y },
-    { x1: KAFE.x1 - 6, x2: KAFE.x2 + 6, y1: KAFE.roof, y2: KAFE.roof },
-    { x1: BOARD.x1 - 6, x2: BOARD.x2 + 6, y1: BOARD.walk, y2: BOARD.walk },
-    { x1: BOARD.x1 + 4, x2: BOARD.x2 - 4, y1: BOARD.top, y2: BOARD.top },
-    { x1: AWNING.x1, x2: AWNING.x2, y1: AWNING.y, y2: AWNING.y },
-    { x1: BIN.x1, x2: BIN.x2, y1: BIN.top, y2: BIN.top },
+    BIN_LID, ...FLIGHTS, ...LANDINGS,
+    ROOF, ROOF_EDGE, PILLAR, LOGE_ROOF, STAR.top, ...AERIAL.bar,
+    LAV_LEDGE, LAV_SIGN, LAV_ROOF, VENT_TOP, ...TANK.cap, ...ROPE_SURFACES,
+    ...STUDIO_ROOF, ...STUDIO_SILLS, ...DECK,
+    CAFE_ROOF, RAIL, ...BOARD_TOP, ...CAFE_SILLS, AWNING_TOP, TABLE_TOP, ...CHAIR_SEATS,
+    LAMP.top, ARROW.top,
   ];
 
+  // Échelle de la laverie (du mur jusqu'au-dessus du toit, vers le château d'eau), pylône de l'antenne
+  // (jusqu'à sa plateforme), mât (au-dessus), échelle du panneau KAFPOINTS.
   const climbs = [
-    { x1: 368, x2: 388, y1: OLD.terrace + 2, y2: STREET + 2 },      // gouttière du vieil immeuble
-    { x1: 496, x2: 520, y1: TANK.top + 2, y2: LOW.roof + 2 },       // échelle du château d'eau
-    { x1: 786, x2: 804, y1: NEST.y + 2, y2: 266 },                  // mât de l'antenne
+    { x1: P(LADDER.x1), x2: P(LADDER.x2), y1: P(LADDER.top), y2: P(LADDER.bottom) },
+    { x1: P(TOWER.x1), x2: P(TOWER.x2), y1: P(TOWER.top), y2: P(TOWER.bottom) },
+    { x1: P(MAST.x - 9), x2: P(MAST.x + 9), y1: P(MAST.top), y2: P(TOWER.top) },
+    { x1: P(BOARD_LADDER.x1), x2: P(BOARD_LADDER.x2), y1: P(BOARD.top), y2: P(CAFE.roof) },
   ];
 
-  // Jets de vapeur, sur l'horloge commune : tout le monde les voit souffler en même temps.
+  // Les jets de vapeur, sur l'horloge commune : tout le monde les voit souffler en même temps. L'égout
+  // envoie sur le toit de la laverie ; la sortie d'air chaud, jusqu'au toit du vieil immeuble.
   const puff = (period, on, offset) => (t) => ((t + offset) % period) < on;
-  const manholeOn = puff(4.2, 1.1, 0);
-  const ventOn = puff(3.4, 0.9, 1.3);
-  const chimneyOn = puff(5, 1.2, 2.6);
+  const manholeOn = puff(4.4, 1.1, 0);
+  const ventOn = puff(3.6, 0.9, 1.7);
   const launchers = [
-    { x1: MANHOLE.x - 20, x2: MANHOLE.x + 20, y1: 600, y2: STREET + 2, power: 1115, active: manholeOn },
-    { x1: VENT.x1 + 2, x2: VENT.x2 - 2, y1: 430, y2: KAFE.roof + 2, power: 960, active: ventOn },
-    { x1: CHIMNEY.x1, x2: CHIMNEY.x2, y1: 280, y2: CHIMNEY.top + 2, power: 930, active: chimneyOn },
+    { x1: P(MANHOLE.x - 34), x2: P(MANHOLE.x + 34), y1: P(760), y2: P(STREET + 3), power: 1100, active: manholeOn },
+    { x1: P(VENT.x1 + 4), x2: P(VENT.x2 - 4), y1: P(505), y2: P(VENT.y + 3), power: 1060, active: ventOn },
   ];
 
-  // ---------- Ciel : crépuscule, ville lointaine, lune ----------
+  // ---------- Petits outils ----------
 
-  const ring = (x, y, r, n = 28) => Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * TAU) * r, y + Math.sin((i / n) * TAU) * r]);
+  function heart(c, x, y, s) {
+    c.beginPath();
+    c.moveTo(x, y + s * 0.9);
+    c.bezierCurveTo(x - s * 1.4, y - s * 0.1, x - s * 0.7, y - s * 1.1, x, y - s * 0.35);
+    c.bezierCurveTo(x + s * 0.7, y - s * 1.1, x + s * 1.4, y - s * 0.1, x, y + s * 0.9);
+    c.closePath();
+  }
 
-  function skyline(ctx, base, minH, maxH, color, lights, seed) {
-    const random = seeded(seed);
-    ctx.fillStyle = color;
-    for (let x = -20; x < W + 20;) {
-      const w = 46 + random() * 70;
-      const h = minH + random() * (maxH - minH);
-      const top = base - h;
-      ctx.beginPath();
-      ctx.rect(x, top, w, h + 200);
-      const kind = random();
-      if (kind < 0.18) {
-        ctx.moveTo(x - 4, top);
-        ctx.lineTo(x + w / 2, top - 26);
-        ctx.lineTo(x + w + 4, top);
-      } else if (kind < 0.3) {
-        ctx.rect(x + w * 0.3, top - 22, w * 0.36, 22);
-        ctx.rect(x + w * 0.46, top - 50, 3, 28);
-      } else if (kind < 0.38) {
-        ctx.rect(x + w * 0.2, top - 30, 6, 30);
-        ctx.rect(x + w * 0.6, top - 18, 6, 18);
+  // Pixels d'une zone de l'image gardés selon leur couleur (le reste devient transparent), recolorés au
+  // besoin : la vitre à sa forme exacte, à la finesse du fichier. null si l'image ne se lit pas.
+  function pickPixels(image, [x, y, w, h], keep, recolor) {
+    try {
+      const s = pixels(image);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * s);
+      canvas.height = Math.round(h * s);
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      const data = g.getImageData(0, 0, canvas.width, canvas.height);
+      const px = data.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const [r, gr, b] = [px[i], px[i + 1], px[i + 2]];
+        if (px[i + 3] < 110 || !keep(r, gr, b)) px[i + 3] = 0;
+        else if (recolor) [px[i], px[i + 1], px[i + 2]] = recolor(r, gr, b);
       }
-      ctx.fill();
-      ctx.save();
-      ctx.fillStyle = lights;
-      for (let wy = top + 10; wy < base - 8; wy += 16) {
-        for (let wx = x + 7; wx < x + w - 9; wx += 13) if (random() < 0.22) ctx.fillRect(wx, wy, 5, 7);
+      g.putImageData(data, 0, 0);
+      return { canvas, x, y, w, h };
+    } catch {
+      return null;
+    }
+  }
+  const drawPicked = (c, piece) => piece && c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
+
+  // Un objet de l'image découpé tel quel : son rectangle, l'ovale qu'il contient (round) ou un contour
+  // (shape, en coordonnées de l'image, le rectangle en est déduit). null si l'image ne se lit pas.
+  function cutPiece(image, { rect = null, round = false, shape = null }) {
+    try {
+      const xs = shape ? shape.map(([px]) => px) : [];
+      const ys = shape ? shape.map(([, py]) => py) : [];
+      const [x, y, w, h] = rect || [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+      const s = pixels(image);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * s);
+      canvas.height = Math.round(h * s);
+      const g = canvas.getContext("2d");
+      if (round || shape) {
+        g.beginPath();
+        if (round) g.ellipse(canvas.width / 2, canvas.height / 2, canvas.width / 2, canvas.height / 2, 0, 0, TAU);
+        else shape.forEach(([px, py], i) => (i ? g.lineTo : g.moveTo).call(g, (px - x) * s, (py - y) * s));
+        g.closePath();
+        g.clip();
       }
-      ctx.restore();
-      x += w + random() * 10;
+      g.drawImage(image, x * s, y * s, w * s, h * s, 0, 0, canvas.width, canvas.height);
+      return { canvas, x, y, w, h };
+    } catch {
+      return null;
     }
   }
 
-  // Ciel, étoiles et lune à l'heure réelle (sky.js) ; ici la ville au loin et sa brume.
-  function paintSky(ctx) {
-    skyline(ctx, 600, 120, 280, "#6a4c8c", "rgba(255, 214, 150, .45)", 11);
-    skyline(ctx, 650, 80, 210, "#4a3670", "rgba(255, 210, 130, .75)", 12);
-    // Brume chaude au ras des toits lointains.
-    ctx.fillStyle = vertical(ctx, 470, 660, [[0, "rgba(255, 170, 120, 0)"], [1, "rgba(255, 150, 110, .35)"]]);
-    ctx.fillRect(0, 470, W, 190);
+  // « Boing » : l'objet s'étire en hauteur, puis s'élargit, de moins en moins. Il ne rapetisse jamais et
+  // reste ancré en bas (ou en haut, s'il est pendu) : sa copie recouvre toujours l'original de l'image.
+  // draw (facultatif) dessine ce qui est posé dessus (texte) et suit le même mouvement.
+  const kicks = new Map();
+  const kick = (key, t) => kicks.set(key, t);
+  const kicked = (key, t, within) => t - (kicks.get(key) ?? -99) < within;
+  function boing(c, piece, key, t, amount = 0.2, { top = false, draw = null } = {}) {
+    const age = t - (kicks.get(key) ?? -99);
+    const live = piece && age >= 0 && age < 1.3;
+    if (!live && !draw) return;
+    c.save();
+    if (live) {
+      const e = Math.exp(-age * 3.6);
+      const wave = Math.sin(age * 20);
+      const ax = piece.x + piece.w / 2;
+      const ay = top ? piece.y : piece.y + piece.h;
+      c.translate(ax, ay);
+      c.scale(1 + amount * 0.55 * Math.max(0, -wave) * e, 1 + amount * Math.max(0, wave) * e);
+      c.translate(-ax, -ay);
+      c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
+    }
+    draw?.(c);
+    c.restore();
   }
+
+  // Ce que l'image donne une fois chargée : ses vitres (à rallumer la nuit), la vitre de la télé, et les
+  // objets découpés qui font « boing ».
+  const GLASS = (r, g, b) => r > 232 && g > 212 && b < 180;
+  const SHOP = (r, g, b) => r > 222 && g > 120 && b < 150 && r - b > 100;
+  const warmer = (r, g, b) => [255, Math.min(255, g + 20), Math.min(210, b + 60)];
+  let picked = null;
+  function readArt(image) {
+    const glass = (rect, keep = GLASS) => pickPixels(image, rect, keep, warmer);
+    const cut = (item) => cutPiece(image, item);
+    return {
+      windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS, [733, 693, 22, 36]].map((rect) => glass(rect)).filter(Boolean),
+      shops: [[466, 652, 226, 50], ...CAFE_SHOPS].map((rect) => glass(rect, SHOP)).filter(Boolean),
+      tv: pickPixels(image, TV, GLASS, (r, g) => [90 + (g - 212) * 0.8, 170 + (g - 212) * 0.6, 255]),
+      lampGlass: pickPixels(image, [1448, 562, 46, 44], GLASS),
+      lampOff: pickPixels(image, [1448, 562, 46, 44], GLASS, (r, g, b) => [r * 0.42, g * 0.4, b * 0.5]),
+      bin: cut({ shape: BIN.shape }),
+      landings: LANDING_ART.map((rect) => cut({ rect })),
+      star: cut({ rect: STAR.rect }),
+      aerial: cut({ shape: AERIAL.shape }),
+      tank: cut({ rect: TANK.rect }),
+      awning: cut({ rect: AWNING.rect }),
+      table: cut({ shape: TABLE.shape }),
+      chairs: CHAIRS.map((chair) => cut({ shape: chair.shape })),
+      lamp: cut({ shape: LAMP.shape }),
+      arrow: cut({ shape: ARROW.shape }),
+      manhole: cut({ rect: MANHOLE.rect, round: true }),
+    };
+  }
+
+  // ---------- Ciel ----------
+
+  const SKY = { colors: ["#5f86e6", "#9bb7f2", "#ffc8b4", "#ffe2d2"], bottom: P(760) };
+  function paintSky() {}
 
   // Un avion qui passe (les étoiles et la lune sont dans sky.js).
   function animateSky(ctx, t) {
     const lap = (t % 46) / 46;
-    if (lap < 0.6) {
-      const x = -40 + lap / 0.6 * (W + 80);
-      const y = 70 + lap * 40;
-      ctx.fillStyle = "rgba(255, 255, 255, .7)";
-      ctx.fillRect(x, y, 3, 2);
-      if ((t * 2) % 1 < 0.2) {
-        ctx.fillStyle = "#ff5a5a";
-        ctx.beginPath();
-        ctx.arc(x + 1, y + 1, 2.4, 0, TAU);
-        ctx.fill();
+    if (lap >= 0.6) return;
+    const x = -40 + (lap / 0.6) * (W + 80);
+    const y = 50 + lap * 40;
+    ctx.fillStyle = "rgba(255, 255, 255, .7)";
+    ctx.fillRect(x, y, 3, 2);
+    if ((t * 2) % 1 < 0.2) {
+      ctx.fillStyle = "#ff5a5a";
+      ctx.beginPath();
+      ctx.arc(x + 1, y + 1, 2.4, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // ---------- Décor fixe : l'illustration et ce qu'on écrit dessus ----------
+
+  function paintBack(ctx) {
+    const image = place();
+    if (!image) {
+      fallback(ctx);
+      return;
+    }
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, W, Maps.H);
+    if (!picked) picked = readArt(image);
+    onImage(ctx, (c) => signs(c));
+  }
+
+  // Sans l'image (pas encore chargée, ou introuvable) : la rue et les toits en aplats.
+  function fallback(ctx) {
+    ctx.fillStyle = "#3a2f4a";
+    for (const [x1, y1, x2] of [[70, 287, 470], [438, 556, 808], [806, 366, 1078], [1085, 467, 1425]]) ctx.fillRect(P(x1), P(y1), P(x2 - x1), P(STREET - y1));
+    ctx.fillStyle = "#a497b6";
+    ctx.fillRect(0, P(STREET), W, Maps.H - P(STREET));
+  }
+
+  // Une petite plaque peinte (fond, liseré, texte).
+  function plaque(c, x, y, w, h, text, { fill, color, size = 14 }) {
+    c.save();
+    Art.roundRect(c, x - w / 2, y - h / 2, w, h, 4);
+    c.fillStyle = fill;
+    c.fill();
+    c.lineWidth = 2.4;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.font = `700 ${size}px ${SIGN}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = color;
+    c.fillText(text, x, y + 1);
+    c.restore();
+  }
+
+  function signs(c) {
+    // La loge du Plateau : sa plaque à gauche de la porte, un papier punaisé à droite.
+    plaque(c, 243, 240, 78, 24, "PLATEAU", { fill: "#2b1d52", color: "#ffd23e" });
+    c.save();
+    c.translate(371, 254);
+    c.rotate(0.07);
+    plaque(c, 0, 0, 38, 22, "ENTREZ ↓", { fill: "#fff6d8", color: INK, size: 8 });
+    c.restore();
+    Ink.signText(c, "LAVERIE", 611, 611, { size: 30, color: "#5cc8ff", seed: 48, line: 3 });
+    // La plaque Immigré Production, entre la fenêtre et l'arche de la porte du studio.
+    if (!Maps.imageContain(c, IMG.plaque, 874, 618, 72, 28)) Ink.signText(c, "IMMIGRÉ", STUDIO.door, 632, { size: 15, color: "#ffd23e", seed: 69 });
+    Ink.signText(c, "KAFÉ CHEZ KAF", 1262, 482, { size: 19, color: "#ff5a4f", seed: 92, line: 3 });
+  }
+
+  // ---------- Bulles et petites particules ----------
+
+  // Ce que dit le décor (le vieux monsieur, le chat, le studio…), en coordonnées de la carte. Une nouvelle
+  // bulle de la même clé remplace l'autre.
+  const notes = new Map();
+  function note(key, x, y, text, t, { big = false, color = "#5b4a60", dur = 3 } = {}) {
+    notes.set(key, { x, y, text, at: t, big, color, dur });
+  }
+  function drawNotes(ctx, t) {
+    for (const [key, n] of notes) {
+      const age = t - n.at;
+      if (age > n.dur) {
+        notes.delete(key);
+        continue;
+      }
+      if (age < 0) continue;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, age * 6, (n.dur - age) * 3);
+      ctx.font = n.big ? `800 17px ${SIGN}` : `500 12px ${Art.FONT}`;
+      const w = ctx.measureText(n.text).width + (n.big ? 22 : 18);
+      const h = n.big ? 28 : 22;
+      const pop = n.big ? 1 + 0.25 * Math.max(0, 1 - age * 4) : 1;
+      ctx.translate(clamp(n.x, w / 2 + 4, W - w / 2 - 4), Math.max(h, n.y - h / 2));
+      ctx.scale(pop, pop);
+      Art.roundRect(ctx, -w / 2, -h / 2, w, h, n.big ? 12 : 9);
+      ctx.fillStyle = n.big ? "rgba(32, 16, 44, .92)" : "rgba(240, 222, 238, .95)";
+      ctx.fill();
+      ctx.lineWidth = n.big ? 2.4 : 1.4;
+      ctx.strokeStyle = n.color;
+      ctx.stroke();
+      ctx.fillStyle = n.big ? n.color : "#2a2230";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(n.text, 0, 1);
+      ctx.restore();
+    }
+  }
+
+  // Bulles de savon, vapeur, poussière, étincelles, grains de café, en coordonnées de l'image.
+  const bits = [];
+  const BITS = {
+    bubble: { life: 2.6, gravity: -40, drag: 1.2 },
+    steam: { life: 1.4, gravity: -46, drag: 2 },
+    dust: { life: 0.9, gravity: 60, drag: 3 },
+    spark: { life: 0.8, gravity: 0, drag: 2 },
+    drop: { life: 0.9, gravity: 900, drag: 0.5 },
+    bean: { life: 1.6, gravity: -30, drag: 1.5 },
+  };
+  function burst(kind, x, y, count, t, { spread = 60, up = 90, area = 0, vx = 0 } = {}) {
+    if (bits.length > 400) return;
+    for (let i = 0; i < count; i += 1) {
+      bits.push({
+        kind, at: t,
+        x: x + (Math.random() - 0.5) * area, y: y + (Math.random() - 0.5) * area * 0.4,
+        vx: vx + (Math.random() - 0.5) * spread, vy: -up * (0.5 + Math.random() * 0.7),
+        spin: (Math.random() - 0.5) * 6, size: 0.7 + Math.random() * 0.6, seed: Math.random() * TAU,
+      });
+    }
+  }
+  function drawBits(c, t, dt) {
+    for (let i = bits.length - 1; i >= 0; i -= 1) {
+      const b = bits[i];
+      const kind = BITS[b.kind];
+      const age = t - b.at;
+      if (age > kind.life || age < 0) {
+        if (age >= 0) bits.splice(i, 1);
+        continue;
+      }
+      b.vx *= Math.exp(-kind.drag * dt);
+      b.vy = b.vy * Math.exp(-kind.drag * dt) + kind.gravity * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.kind === "bubble" || b.kind === "bean") b.x += Math.sin(age * 5 + b.seed) * 14 * dt;
+      c.save();
+      c.globalAlpha = Math.min(1, (kind.life - age) * 2.5);
+      c.translate(b.x, b.y);
+      c.rotate(b.spin * age);
+      c.scale(b.size, b.size);
+      if (b.kind === "bubble") {
+        c.beginPath();
+        c.arc(0, 0, 4.5, 0, TAU);
+        c.fillStyle = "rgba(220, 245, 255, .3)";
+        c.fill();
+        c.lineWidth = 1.2;
+        c.strokeStyle = "rgba(255, 255, 255, .9)";
+        c.stroke();
+        c.fillStyle = "rgba(255, 255, 255, .9)";
+        c.fillRect(-2, -2.4, 1.6, 1.6);
+      } else if (b.kind === "steam" || b.kind === "dust") {
+        c.globalAlpha *= b.kind === "dust" ? 0.5 : 0.45;
+        c.beginPath();
+        c.arc(0, 0, 3 + age * (b.kind === "dust" ? 12 : 10), 0, TAU);
+        c.fillStyle = b.kind === "dust" ? "#d9c8d6" : "#ffffff";
+        c.fill();
+      } else if (b.kind === "drop") {
+        c.beginPath();
+        c.ellipse(0, 0, 2.6, 3.6, 0, 0, TAU);
+        c.fillStyle = "#8fd8ff";
+        c.fill();
+      } else if (b.kind === "bean") {
+        c.beginPath();
+        c.ellipse(0, 0, 4.5, 6, 0, 0, TAU);
+        c.fillStyle = "#6b3e1f";
+        c.fill();
+        c.lineWidth = 1.2;
+        c.strokeStyle = INK;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(0, -4.5);
+        c.quadraticCurveTo(-2, 0, 0, 4.5);
+        c.stroke();
+      } else sparkle(c, 0, 0, 7);
+      c.restore();
+    }
+  }
+
+  // ---------- Ce qui bouge sur l'image ----------
+
+  // La télé du vieux monsieur : QVGDK en boucle, lumière bleue qui saute. Elle s'affole quand on toque
+  // chez lui, passe en neige quand on atterrit sur son antenne.
+  let tvAt = -99;
+  let snowAt = -99;
+  let snowCanvas = null;
+  function tv(c, t, alpha = 1) {
+    const piece = picked?.tv;
+    if (!piece) return;
+    const busy = t - tvAt < 4 ? 0.25 * Math.sin(t * 37) : 0;
+    c.save();
+    c.globalAlpha = alpha * clamp(0.55 + 0.3 * Math.sin(t * 13) * Math.sin(t * 5.3) + busy, 0.15, 1);
+    drawPicked(c, piece);
+    c.restore();
+    if (t - snowAt > 2.4) return;
+    // La neige : du bruit gris, découpé à la forme de la vitre.
+    const { width, height } = piece.canvas;
+    if (!snowCanvas) {
+      snowCanvas = document.createElement("canvas");
+      snowCanvas.width = width;
+      snowCanvas.height = height;
+    }
+    const g = snowCanvas.getContext("2d");
+    g.globalCompositeOperation = "source-over";
+    g.clearRect(0, 0, width, height);
+    for (let y = 0; y < height; y += 3) {
+      for (let x = 0; x < width; x += 3) {
+        const v = 90 + Math.random() * 165;
+        g.fillStyle = `rgb(${v}, ${v}, ${v})`;
+        g.fillRect(x, y, 3, 3);
+      }
+    }
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(piece.canvas, 0, 0);
+    c.save();
+    c.globalAlpha = alpha * 0.9;
+    c.drawImage(snowCanvas, piece.x, piece.y, piece.w, piece.h);
+    c.restore();
+  }
+
+  // Les hublots de la laverie : le linge tourne ; une machine lancée (↓ devant) s'emballe un moment.
+  const washAt = [-99, -99, -99];
+  function washers(c, t) {
+    WASHERS.forEach(([x, y], i) => {
+      const age = t - washAt[i];
+      const spin = t * (2.2 + i * 0.6) + i * 2 + (age >= 0 ? 30 * (1 - Math.exp(-0.6 * age)) : 0);
+      c.save();
+      c.beginPath();
+      c.arc(x, y, 16, 0, TAU);
+      c.clip();
+      c.fillStyle = "rgba(40, 110, 200, .55)";
+      c.fillRect(x - 16, y - 16, 32, 32);
+      ["#ff5c8a", "#ffd23e", "#8a5cf0", "#5fd0c8"].forEach((color, k) => {
+        const a = spin + (k * TAU) / 4;
+        c.beginPath();
+        c.ellipse(x + Math.cos(a) * 7, y + 3 + Math.sin(a) * 6, 7, 4, a, 0, TAU);
+        c.fillStyle = color;
+        c.fill();
+        c.lineWidth = 1;
+        c.strokeStyle = "rgba(20, 20, 50, .5)";
+        c.stroke();
+      });
+      // L'eau qui ballotte, plus fort quand ça s'emballe.
+      const slosh = Math.sin(t * 3 + i) * 3 + (age >= 0 && age < 5 ? Math.sin(t * 14) * 4 * Math.exp(-age * 0.5) : 0);
+      c.beginPath();
+      c.moveTo(x - 17, y + 7 + slosh);
+      c.quadraticCurveTo(x, y + 3 - slosh, x + 17, y + 7 - slosh);
+      c.lineTo(x + 17, y + 17);
+      c.lineTo(x - 17, y + 17);
+      c.fillStyle = "rgba(120, 200, 255, .45)";
+      c.fill();
+      c.fillStyle = "rgba(255, 255, 255, .55)";
+      c.beginPath();
+      c.ellipse(x - 6, y - 7, 5, 2.4, -0.6, 0, TAU);
+      c.fill();
+      c.restore();
+    });
+    // Une machine lancée fait mousser : des bulles sortent sous la porte.
+    if (Math.max(...washAt) > t - 3.5 && Math.random() < 0.35) burst("bubble", LAV_DOOR.x + (Math.random() - 0.5) * 50, 798, 1, t, { spread: 50, up: 40 });
+  }
+
+  // La plaque d'égout : le couvercle saute quand la vapeur monte, ou quand quelqu'un y crie.
+  let echoAt = -99;
+  function manhole(c, t) {
+    const echo = t - echoAt < 0.8 ? Math.abs(Math.sin((t - echoAt) * 16)) * 7 * (1 - (t - echoAt) / 0.8) : 0;
+    const lift = manholeOn(t) ? 6 + Math.abs(Math.sin(t * 40)) * 5 : echo;
+    if (lift < 0.5 || !picked?.manhole) return;
+    c.beginPath();
+    c.ellipse(MANHOLE.x, MANHOLE.y, 50, 12, 0, 0, TAU);
+    c.fillStyle = "#1c1630";
+    c.fill();
+    c.save();
+    c.translate(MANHOLE.x, MANHOLE.y - lift);
+    c.rotate(manholeOn(t) ? Math.sin(t * 23) * 0.04 : 0);
+    c.translate(-MANHOLE.x, -MANHOLE.y);
+    drawPicked(c, picked.manhole);
+    c.restore();
+  }
+
+  // Le château d'eau goutte ; il éclabousse quand on lui atterrit dessus.
+  let splashAt = -99;
+  function tank(c, t) {
+    boing(c, picked?.tank, "tank", t, 0.12);
+    const p = (t % 1.8) / 1.8;
+    const [x, y] = TANK.drip;
+    if (p < 0.7) {
+      c.beginPath();
+      c.ellipse(x, y + (p / 0.7) ** 2 * (LAV_ROOF.y1 / K - y - 4), 3, 4.2, 0, 0, TAU);
+      c.fillStyle = "#8fd8ff";
+      c.fill();
+    } else {
+      const k = (p - 0.7) / 0.3;
+      c.strokeStyle = `rgba(150, 220, 255, ${1 - k})`;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(x, LAV_ROOF.y1 / K - 1, 5 + k * 12, 2 + k * 2.5, 0, Math.PI, TAU);
+      c.stroke();
+    }
+  }
+
+  // La corde à linge : elle ploie sous les pieds, le linge danse au vent et quand on passe ; une chaussette
+  // tombe parfois quand on atterrit dessus, et revient sur la corde un peu plus tard.
+  const CLOTHES = [
+    { x: 752, kind: "shirt", color: "#8a5cf0", w: 30, h: 28 },
+    { x: 775, kind: "sock", color: "#ffd23e", w: 10, h: 22 },
+    { x: 789, kind: "sock", color: "#ff5c8a", w: 10, h: 22 },
+    { x: 809, kind: "towel", color: "#5fd0c8", w: 24, h: 34 },
+    { x: 831, kind: "shirt", color: "#ff8a3d", w: 26, h: 26 },
+  ].map((c) => ({ ...c, swing: 0, v: 0, fell: -99, floor: 0 }));
+  const ropeAt = (x) => {
+    for (let i = 1; i < ROPE.length; i += 1) if (x <= ROPE[i][0]) return lerp(ROPE[i - 1][1], ROPE[i][1], (x - ROPE[i - 1][0]) / (ROPE[i][0] - ROPE[i - 1][0]));
+    return ROPE[ROPE.length - 1][1];
+  };
+  let sag = 0;
+  let sagX = 790;
+  let sagV = 0;
+  let windAt = -99;
+  const onRope = (body) => ROPE_SURFACES.includes(body.ground);
+  function clothesline(c, t, dt, crowd) {
+    const walker = crowd.find((p) => onRope(p.body));
+    sagV += (((walker ? 5 : 0) - sag) * 60 - sagV * 6) * dt;
+    sag += sagV * dt;
+    if (walker) sagX = walker.body.x / K;
+    const dip = (x) => {
+      const k = Math.max(0, 1 - Math.abs(x - sagX) / 80);
+      return sag * k * k * (3 - 2 * k);
+    };
+    const points = [];
+    for (let x = ROPE[0][0]; x <= ROPE[ROPE.length - 1][0]; x += 6) points.push([x, ropeAt(x) + dip(x)]);
+    points.push([ROPE[ROPE.length - 1][0], ropeAt(ROPE[ROPE.length - 1][0])]);
+    for (const cloth of CLOTHES) {
+      const near = walker && Math.abs(walker.body.x / K - cloth.x) < 26 ? walker.body.vx * 0.003 : 0;
+      const gust = t - windAt < 1.2 ? Math.sin((t - windAt) * 9) * Math.exp(-(t - windAt) * 2) * 2 : 0;
+      cloth.v += (-cloth.swing * 30 - cloth.v * 2.5 + near * 60 + gust) * dt;
+      cloth.swing += cloth.v * dt;
+      const age = t - cloth.fell;
+      if (age >= 0 && age < 12) {
+        fallen(c, cloth, age);
+        continue;
+      }
+      const wind = Math.sin(t * 1.3 + cloth.x * 0.05) * 0.08 + Math.sin(t * 3.1 + cloth.x) * 0.03;
+      c.save();
+      c.translate(cloth.x, ropeAt(cloth.x) + dip(cloth.x) + 1);
+      c.rotate(cloth.swing + wind);
+      garment(c, cloth);
+      c.restore();
+    }
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.beginPath();
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.lineWidth = 4.6;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.lineWidth = 2;
+    c.strokeStyle = "#f2ead8";
+    c.stroke();
+    for (const cloth of CLOTHES) {
+      if (t - cloth.fell >= 0 && t - cloth.fell < 12) continue;
+      const y = ropeAt(cloth.x) + dip(cloth.x);
+      for (const dx of cloth.kind === "sock" ? [0] : [-cloth.w / 2 + 4, cloth.w / 2 - 4]) {
+        c.fillStyle = "#c98a4a";
+        c.strokeStyle = INK;
+        c.lineWidth = 1.4;
+        c.fillRect(cloth.x + dx - 2, y - 4, 4, 9);
+        c.strokeRect(cloth.x + dx - 2, y - 4, 4, 9);
+      }
+    }
+  }
+  // La chaussette tombée : elle descend en virevoltant jusqu'au toit d'en dessous, y reste, puis s'efface.
+  function fallen(c, cloth, age) {
+    const top = ropeAt(cloth.x);
+    const fall = Math.min(1, age / 0.9);
+    const y = lerp(top, cloth.floor - 6, fall * fall);
+    c.save();
+    c.globalAlpha = clamp((12 - age) * 0.8, 0, 1);
+    c.translate(cloth.x + Math.sin(age * 7) * 8 * (1 - fall), y);
+    c.rotate(fall < 1 ? age * 6 : 1.4);
+    garment(c, cloth);
+    c.restore();
+  }
+  function garment(c, cloth) {
+    const { w, h, color } = cloth;
+    let shape;
+    if (cloth.kind === "shirt") shape = [[-w / 2, 0], [w / 2, 0], [w / 2 + 7, 8], [w / 2 - 1, 12], [w / 2 - 2, h], [-w / 2 + 2, h], [-w / 2 + 1, 12], [-w / 2 - 7, 8]];
+    else if (cloth.kind === "sock") shape = [[-w / 2, 0], [w / 2, 0], [w / 2, h - 6], [w / 2 + 7, h - 2], [w / 2 + 6, h + 3], [-w / 2, h + 1]];
+    else shape = [[-w / 2, 0], [w / 2, 0], [w / 2 - 1, h], [-w / 2 + 1, h]];
+    Ink.paint(c, Ink.soften(shape, 1), {
+      fill: color, dark: "rgba(0, 0, 40, .3)", light: "rgba(255, 255, 255, .4)", shadow: [3, 3], shine: [2, 2], line: 2.2,
+      texture: cloth.kind === "towel" ? (g) => { g.fillStyle = "rgba(255,255,255,.55)"; for (let y = 7; y < h; y += 9) g.fillRect(-w / 2, y, w, 3); }
+        : cloth.kind === "shirt" ? (g) => { heart(g, 0, h * 0.5, 6); g.fillStyle = "rgba(255,255,255,.8)"; g.fill(); } : undefined,
+    });
+  }
+
+  // ON AIR, accroché au pylône : il clignote en permanence (la radio tourne), plus vite quand quelqu'un
+  // monte à l'antenne ou toque au studio. Le voyant du mât clignote ; en direct, des ondes en partent.
+  let airOn = 0;
+  let airAt = -99;
+  const upTheMast = (crowd) => crowd.some((p) => {
+    const x = p.body.x / K;
+    const y = p.body.y / K;
+    return x > 890 && x < 1012 && y < TOWER.top + 4 && (p.body.climb || DECK.includes(p.body.ground));
+  });
+  const airBlink = (t) => {
+    const period = 1.3 - Math.max(airOn, t - airAt < 4 ? 1 : 0) * 0.85;
+    return clamp((0.5 + 0.5 * Math.cos((t / period) * TAU) - 0.3) * 3, 0, 1);
+  };
+  function onAir(c, t, lit = 1) {
+    const { x, y, w, h } = ON_AIR;
+    // Deux chaînettes jusqu'à la plateforme.
+    if (lit === 1) {
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      for (const dx of [-w / 2 + 10, w / 2 - 10]) {
+        c.beginPath();
+        c.moveTo(x + dx, TOWER.top + 4);
+        c.lineTo(x + dx, y - h / 2);
+        c.stroke();
+      }
+    }
+    const blink = airBlink(t);
+    c.save();
+    Art.roundRect(c, x - w / 2, y - h / 2, w, h, 5);
+    c.fillStyle = blink > 0.5 ? "#ee2a35" : "#5a2730";
+    c.globalAlpha = lit;
+    c.fill();
+    c.lineWidth = 2.6;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.restore();
+    c.save();
+    c.globalAlpha = lit;
+    Ink.signText(c, "ON AIR", x, y + 1, { size: 17, color: blink > 0.5 ? "#fff6d8" : "#a8737a", seed: 73, line: 2.6 });
+    c.restore();
+    // Le voyant rouge au bout du mât.
+    const on = (t % 1.4) < 0.5 || airOn > 0.5;
+    c.beginPath();
+    c.arc(MAST.x, MAST.lamp, 6, 0, TAU);
+    c.fillStyle = on ? "#ff4d4d" : "#6a2a2a";
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = INK;
+    c.stroke();
+    if (airOn > 0.3) {
+      for (let i = 0; i < 3; i += 1) {
+        const p = (t * 0.8 + i / 3) % 1;
+        c.beginPath();
+        c.arc(MAST.x, MAST.lamp, 14 + p * 90, -Math.PI * 0.85, -Math.PI * 0.15);
+        c.strokeStyle = `rgba(255, 120, 140, ${(1 - p) * 0.7 * airOn})`;
+        c.lineWidth = 3.4;
+        c.stroke();
       }
     }
   }
 
-  // ---------- Décor fixe ----------
-
-  const PLASTER = { fill: "#eab07c", dark: "rgba(120, 50, 30, .42)", light: "rgba(255, 230, 190, .5)" };
-  const SLATE = { fill: "#4a4f86", dark: "rgba(20, 20, 60, .5)", light: "rgba(170, 180, 255, .45)" };
-  const STONE = { fill: "#b8aab8", dark: "rgba(60, 40, 70, .4)", light: "rgba(255, 245, 255, .5)" };
-  const METAL = { fill: "#7a8099", dark: "rgba(20, 20, 50, .45)", light: "rgba(230, 235, 255, .55)" };
-
-  function bricks(c, x0, x1, y0, y1, { w = 26, h = 12, color = "rgba(90, 20, 20, .32)" } = {}) {
+  // Le néon KAFPOINTS du panneau : une lettre grésille ; tout s'allume (et il pleut des pièces) quand
+  // quelqu'un monte sur le panneau ou sur la rambarde.
+  const NEON = "KAFPOINTS";
+  let neonFull = 0;
+  let neonLit = false;
+  const onBoard = (crowd) => crowd.some((p) => BOARD_TOP.includes(p.body.ground) || p.body.ground === RAIL);
+  function neon(c, t, night = 0) {
+    const [px, py, pw, ph] = BOARD.panel;
     c.save();
-    c.strokeStyle = color;
-    c.lineWidth = 1.6;
-    for (let y = y0, row = 0; y < y1; y += h, row += 1) {
+    c.font = `700 62px ${SIGN}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const widths = [...NEON].map((ch) => c.measureText(ch).width);
+    const gap = 5;
+    const total = widths.reduce((a, b) => a + b, 0) + (NEON.length - 1) * gap;
+    const fit = Math.min(1, (pw - 24) / total);
+    c.translate(px + pw / 2, py + ph / 2 + 3);
+    c.scale(fit, 1);
+    let cursor = -total / 2;
+    [...NEON].forEach((ch, i) => {
+      const cx = cursor + widths[i] / 2;
+      cursor += widths[i] + gap;
+      // Le « I » est fatigué : il grésille, sauf quand quelqu'un est là.
+      const broken = i === 5 && neonFull < 0.5;
+      const buzz = broken ? (Math.sin(t * 31) * Math.sin(t * 7.7) > 0.2 ? 1 : 0.12) : 1;
+      const on = buzz * (0.55 + 0.25 * neonFull + 0.2 * night);
+      const pink = i < 3;
+      c.shadowColor = pink ? "#ff5cc8" : "#5ce8ff";
+      c.shadowBlur = (8 + 18 * night) * on + 12 * neonFull;
+      c.lineWidth = 6;
+      c.strokeStyle = `rgba(20, 10, 40, ${0.55 + 0.4 * (1 - on)})`;
+      c.strokeText(ch, cx, 0);
+      c.fillStyle = pink ? `rgba(255, ${130 + 90 * on}, 230, ${0.35 + 0.65 * on})` : `rgba(${140 + 90 * on}, 250, 255, ${0.35 + 0.65 * on})`;
+      c.fillText(ch, cx, 0);
+    });
+    c.restore();
+  }
+  function coinRain(c, t) {
+    if (neonFull < 0.3) return;
+    const [px, py, pw] = BOARD.panel;
+    for (let i = 0; i < 7; i += 1) {
+      const p = (t * 0.7 + i / 7) % 1;
+      const x = px + 20 + ((i * 71) % (pw - 40));
+      Art.kafCoin(c, x + Math.sin(t * 3 + i) * 8, py - 22 - p * 90, 9 * neonFull);
+      if (p < 0.2) sparkle(c, x, py - 14, 7 * neonFull);
+    }
+  }
+
+  // Le chat de la benne : il sort la tête quand on toque (↓ devant), regarde qui l'a dérangé, et replonge.
+  let catAt = -99;
+  let catLook = 1;
+  function cat(c, t) {
+    const age = t - catAt;
+    if (age < 0 || age > 3.2) return;
+    const rise = smooth(0, 0.3, age) * (1 - smooth(2.7, 3.2, age));
+    const x = 190;
+    const y = 727 - rise * 28;
+    c.save();
+    c.beginPath();
+    c.rect(150, 600, 80, 122);
+    c.clip();
+    c.fillStyle = "#1d1828";
+    c.strokeStyle = INK;
+    c.lineWidth = 2;
+    for (const side of [-1, 1]) {
       c.beginPath();
-      c.moveTo(x0, y);
-      c.lineTo(x1, y);
-      for (let x = x0 + (row % 2) * w / 2; x < x1; x += w) {
-        c.moveTo(x, y);
-        c.lineTo(x, y + h);
-      }
+      c.moveTo(x + side * 5, y - 11);
+      c.lineTo(x + side * 13, y - 22);
+      c.lineTo(x + side * 15, y - 6);
+      c.closePath();
+      c.fill();
       c.stroke();
+    }
+    c.beginPath();
+    c.ellipse(x, y, 16, 13, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    // Les yeux jaunes, qui clignent une fois.
+    const blink = age > 1.4 && age < 1.55;
+    for (const side of [-1, 1]) {
+      const ex = x + side * 6 + catLook * 1.5;
+      c.fillStyle = "#ffd23e";
+      c.beginPath();
+      c.ellipse(ex, y - 1, 4, blink ? 0.6 : 4, 0, 0, TAU);
+      c.fill();
+      if (!blink) {
+        c.fillStyle = INK;
+        c.fillRect(ex - 0.8 + catLook, y - 4, 1.6, 6);
+      }
     }
     c.restore();
   }
 
-  const win = (ctx, x, y, w, h, lit, seed, frame = "#6a3f8f") =>
-    Ink.windowPane(ctx, [[x, y + 1], [x + w, y], [x + w + 1, y + h], [x + 1, y + h + 1]], { lit, frame, seed });
-
-  function paintBack(ctx) {
-    street(ctx);
-    oldBuilding(ctx);
-    laundry(ctx);
-    studio(ctx);
-    kafe(ctx);
-    embankment(ctx);
-  }
-
-  function street(ctx) {
-    ctx.fillStyle = vertical(ctx, STREET, H, [[0, "#3e3555"], [1, "#2a2340"]]);
-    ctx.fillRect(-10, STREET, 1150, H - STREET + 10);
-    // Trottoir, bordure, joints.
-    paint(ctx, [[-10, STREET], [1150, STREET], [1150, STREET + 12], [-10, STREET + 12]], { ...STONE, fill: "#a497b6", shadow: [0, 4], shine: [0, 2], line: 2.4 });
-    ctx.strokeStyle = "rgba(40, 30, 60, .45)";
-    ctx.lineWidth = 1.6;
-    for (let x = 30; x < 1140; x += 64) {
-      ctx.beginPath();
-      ctx.moveTo(x, STREET + 2);
-      ctx.lineTo(x - 2, STREET + 11);
-      ctx.stroke();
+  // La table de la terrasse : une tasse fume devant chaque chaise occupée, et au milieu quand l'expresso
+  // vient de couler (↓ devant la vitrine).
+  let espressoAt = -99;
+  const seated = [false, false];
+  function cupOn(c, x, y, t, i) {
+    c.save();
+    c.translate(x, y);
+    Ink.paint(c, [[-11, 0], [11, 0], [9, 3], [-9, 3]], { fill: "#f4f1fa", line: 1.6, heavy: false });
+    c.beginPath();
+    c.ellipse(8, -6, 4, 4.4, 0, 0, TAU);
+    c.lineWidth = 3;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.lineWidth = 1.4;
+    c.strokeStyle = "#f4f1fa";
+    c.stroke();
+    Ink.paint(c, [[-7, -12], [7, -12], [5, 0], [-5, 0]], { fill: "#f4f1fa", dark: "rgba(80, 60, 120, .25)", line: 1.6, heavy: false });
+    c.fillStyle = "#5a3216";
+    c.beginPath();
+    c.ellipse(0, -11, 6, 1.6, 0, 0, TAU);
+    c.fill();
+    for (let k = 0; k < 2; k += 1) {
+      const p = (t * 0.6 + k / 2 + i * 0.3) % 1;
+      c.strokeStyle = `rgba(255, 255, 255, ${(1 - p) * 0.8})`;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(-2 + k * 4, -15 - p * 24);
+      c.quadraticCurveTo(2 + k * 4 + Math.sin(t * 3 + k) * 4, -21 - p * 24, -2 + k * 4, -27 - p * 24);
+      c.stroke();
     }
-    // Lignes de la chaussée.
-    ctx.fillStyle = "rgba(255, 230, 170, .55)";
-    for (let x = 20; x < 1120; x += 90) ctx.fillRect(x, STREET + 26, 44, 4);
-    // Plaque d'égout (le couvercle est animé).
-    ctx.beginPath();
-    ctx.ellipse(MANHOLE.x, STREET + 6, 26, 6, 0, 0, TAU);
-    ctx.fillStyle = "#1c1630";
-    ctx.fill();
+    c.restore();
   }
-
-  // Vieil immeuble de guingois : façade crépie qui s'écaille, toit pentu, terrasse, loge du Plateau.
-  function oldBuilding(ctx) {
-    const body = hand([[34, STREET + 6], [28, 408], [OLD.peakX, 290], [374, 290], [370, STREET + 6]], { seed: 21, amp: 1.6, round: 1, step: 18 });
-    paint(ctx, body, {
-      ...PLASTER, shadow: [9, 0], shine: [5, 0], line: 3,
-      texture: (c) => {
-        // Plaques de crépi tombées, briques dessous.
-        for (const [x, y, w, h] of [[52, 470, 54, 30], [250, 600, 70, 36], [300, 330, 40, 26], [90, 590, 40, 22]]) {
-          const patch = paint(c, hand([[x, y], [x + w, y - 3], [x + w + 4, y + h], [x - 2, y + h + 2]], { seed: x, amp: 2, round: 2 }), { fill: "#c66a52", line: 1.6, heavy: false });
-          c.save();
-          c.clip(patch);
-          bricks(c, x - 4, x + w + 6, y - 4, y + h + 4, { w: 18, h: 9 });
-          c.restore();
-        }
-        c.strokeStyle = "rgba(110, 50, 30, .45)";
-        c.lineWidth = 1.6;
-        c.beginPath();
-        c.moveTo(120, 410);
-        c.lineTo(132, 436);
-        c.lineTo(126, 452);
-        c.moveTo(336, 520);
-        c.lineTo(322, 548);
-        c.stroke();
+  function terrace(c, t) {
+    boing(c, picked?.table, "table", t, 0.16, {
+      draw: (g) => {
+        CHAIRS.forEach((chair, i) => { if (seated[i]) cupOn(g, chair.cup, TABLE.y - 2, t, i); });
+        if (t - espressoAt < 12) cupOn(g, TABLE.x, TABLE.y - 2, t, 2);
       },
     });
-    // Toit d'ardoises sur la pente.
-    paint(ctx, tube(spline([[16, 410], [OLD.peakX + 6, 280]], 10), 18, 18), { ...SLATE, shadow: [0, 6], shine: [0, 3], line: 2.8, texture: (c) => Ink.tiles(c, 0, 200, 270, 420, { size: 14, color: "rgba(20, 20, 60, .45)", light: "rgba(190, 200, 255, .4)" }) });
-    // Parapet de la terrasse.
-    Props.board(ctx, OLD.peakX - 4, OLD.terrace, 386, OLD.terrace, 12, 22, STONE);
-    // Fenêtres (celle du milieu a la télé allumée, animée plus loin).
-    win(ctx, 200, 304, 40, 44, true, 23);
-    win(ctx, 304, 302, 40, 44, false, 24);
-    win(ctx, 60, 420, 40, 48, false, 25);
-    win(ctx, 150, 418, 42, 50, false, 26);
-    win(ctx, 250, 416, 40, 48, true, 27);
-    win(ctx, 60, 512, 40, 48, true, 28);
-    win(ctx, 300, 508, 40, 48, false, 29);
-    // Porte d'entrée en bois, perron.
-    paint(ctx, hand([[164, STREET + 2], [164, 612], [178, 596], [208, 594], [222, 610], [222, STREET + 2]], { seed: 30, amp: 0.8 }), {
-      fill: "#5a3420", dark: "rgba(0,0,0,.4)", light: "rgba(255,200,140,.25)", shadow: [5, 0], shine: [3, 2], line: 2.8,
-      texture: (c) => Ink.planks(c, 160, 226, 590, STREET, { gap: 14, seed: 31, color: "rgba(0,0,0,.35)" }),
-    });
-    // Tag sur le mur.
-    Ink.signText(ctx, "OUIN OUIN", 96, 640, { size: 17, color: "#7fd4ff", tilt: -0.08, seed: 32, line: 3 });
-    ctx.save();
-    ctx.translate(290, 650);
-    Art.heart(ctx, 0, 0, 22);
-    ctx.fillStyle = "#ff5c8a";
-    ctx.fill();
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.restore();
-    Ink.signText(ctx, "KEUR", 290, 676 - 30, { size: 10, color: "#fff", seed: 33, line: 2 });
-    // Gouttière (on y grimpe).
-    stroke(ctx, [[378, OLD.terrace + 4], [376, 420], [379, 560], [377, STREET]], { width: 9, color: INK, inner: "#9aa0b8", innerWidth: 5 });
-    for (let y = 320; y < STREET; y += 70) stroke(ctx, [[370, y], [386, y]], { width: 5, color: INK, inner: "#6f7590", innerWidth: 2.4 });
-    // Cheminée de briques.
-    paint(ctx, hand([[CHIMNEY.x1 + 2, CHIMNEY.top + 6], [CHIMNEY.x2 - 2, CHIMNEY.top + 6], [CHIMNEY.x2, 362], [CHIMNEY.x1, 362]], { seed: 34, amp: 0.8 }), {
-      fill: "#c25a44", dark: "rgba(80, 20, 10, .45)", shadow: [5, 0], line: 2.6, texture: (c) => bricks(c, CHIMNEY.x1, CHIMNEY.x2, CHIMNEY.top + 6, 362, { w: 16, h: 9 }),
-    });
-    Props.board(ctx, CHIMNEY.x1 - 4, CHIMNEY.top, CHIMNEY.x2 + 4, CHIMNEY.top, 8, 35, STONE);
-    // Loge du Plateau QVGDK, posée sur la terrasse.
-    paint(ctx, hand([[BOOTH.x1, OLD.terrace + 2], [BOOTH.x1 + 2, BOOTH.roof + 4], [BOOTH.x2, BOOTH.roof + 2], [BOOTH.x2 - 1, OLD.terrace + 2]], { seed: 36, amp: 0.8 }), {
-      fill: "#5d3f95", dark: "rgba(20, 0, 50, .45)", light: "rgba(220, 190, 255, .4)", shadow: [6, 0], shine: [3, 0], line: 2.8,
-    });
-    Props.board(ctx, BOOTH.x1 - 8, BOOTH.roof, BOOTH.x2 + 8, BOOTH.roof, 9, 37, { fill: "#3a2766", dark: "rgba(0,0,0,.4)", light: "rgba(200,170,255,.4)" });
-    paint(ctx, hand([[BOOTH.door - 16, OLD.terrace], [BOOTH.door - 16, 232], [BOOTH.door + 16, 231], [BOOTH.door + 16, OLD.terrace]], { seed: 38, amp: 0.5 }), {
-      fill: "#2b1d52", dark: "rgba(0,0,0,.4)", light: "rgba(255,255,255,.15)", shadow: [3, 0], line: 2.4,
-    });
-    star(ctx, BOOTH.door, 250, 8, "#ffd23e");
-    Ink.signText(ctx, "PLATEAU", BOOTH.door, 216, { size: 13, color: "#ffd23e", seed: 39 });
-    // Petit papier punaisé : la loge mène au plateau.
-    ctx.save();
-    ctx.translate(BOOTH.door + 2, 266);
-    ctx.rotate(0.08);
-    paint(ctx, [[-17, -7], [17, -8], [18, 8], [-16, 9]], { fill: "#fff6d8", line: 1.6, heavy: false });
-    ctx.font = '700 8px "Monde Oswald", Impact, sans-serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = INK;
-    ctx.fillText("ENTREZ ↓", 0, 1);
-    ctx.restore();
+    CHAIRS.forEach((_, i) => boing(c, picked?.chairs[i], `chair${i}`, t, 0.12));
   }
 
-  function star(ctx, x, y, r, color) {
-    const points = [];
-    for (let i = 0; i < 10; i += 1) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      const rr = i % 2 ? r * 0.45 : r;
-      points.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
-    }
-    paint(ctx, points, { fill: color, line: 1.8, heavy: false });
+  // Le réverbère : il grésille (↓ devant, ou quand on lui saute dessus) et s'éteint un instant.
+  let lampAt = -99;
+  const lampOn = (t) => {
+    const age = t - lampAt;
+    if (age < 0 || age > 1.8) return 1;
+    return Math.sin(age * 47) > 0.3 && age < 0.9 ? 1 : age > 1.5 ? 1 : 0.1;
+  };
+  function lamp(c, t) {
+    boing(c, picked?.lamp, "lamp", t, 0.14);
+    if (lampOn(t) < 0.5) drawPicked(c, picked?.lampOff);
   }
 
-  // Laverie et château d'eau.
-  function laundry(ctx) {
-    paint(ctx, hand([[LOW.x1, LOW.roof + 2], [LOW.x2, LOW.roof], [LOW.x2 + 2, STREET + 6], [LOW.x1 - 2, STREET + 6]], { seed: 41, amp: 1, step: 18 }), {
-      fill: "#86b2cf", dark: "rgba(20, 40, 90, .42)", light: "rgba(230, 245, 255, .5)", shadow: [8, 0], shine: [5, 0], line: 3,
-      texture: (c) => {
-        c.strokeStyle = "rgba(30, 60, 110, .3)";
-        c.lineWidth = 1.6;
-        for (let y = LOW.roof + 14; y < 560; y += 11) {
-          c.beginPath();
-          c.moveTo(LOW.x1, y);
-          c.lineTo(LOW.x2, y + 1);
-          c.stroke();
-        }
-      },
-    });
-    Props.board(ctx, LOW.x1 - 6, LOW.roof, LOW.x2 + 6, LOW.roof, 11, 42, STONE);
-    win(ctx, 450, 466, 44, 46, true, 43, "#2f6d9a");
-    win(ctx, 522, 464, 44, 46, false, 44, "#2f6d9a");
-    win(ctx, 594, 466, 44, 46, true, 45, "#2f6d9a");
-    // Devanture de la laverie (les hublots tournent, plus loin).
-    paint(ctx, hand([[438, 584], [632, 582], [632, STREET + 2], [438, STREET + 2]], { seed: 46, amp: 0.6 }), {
-      fill: "#cfeeff", dark: "rgba(40, 90, 150, .35)", light: "rgba(255,255,255,.7)", shadow: [5, 5], shine: [4, 4], line: 2.8,
-    });
-    Props.board(ctx, 446, 556, 624, 555, 22, 47, { fill: "#2f6d9a", dark: "rgba(0,0,30,.4)", light: "rgba(160,210,255,.45)" });
-    Ink.signText(ctx, "LAVERIE", 535, 567, { size: 16, color: "#fff6d8", seed: 48 });
-    // Château d'eau : pieds, croisillons, cuve en douelles, cerclages, échelle.
-    for (const x of [466, 490, 522, 546]) Props.post(ctx, x, TANK.bottom - 2, LOW.roof + 2, 9, x, "#7a4a2a");
-    stroke(ctx, [[466, 372], [546, 424]], { width: 5, color: INK, inner: "#9a6a3a", innerWidth: 2.4 });
-    stroke(ctx, [[546, 372], [466, 424]], { width: 5, color: INK, inner: "#9a6a3a", innerWidth: 2.4 });
-    paint(ctx, hand([[TANK.x1, TANK.top + 4], [TANK.x2, TANK.top + 2], [TANK.x2 - 4, TANK.bottom], [TANK.x1 + 4, TANK.bottom + 1]], { seed: 49, amp: 0.8 }), {
-      fill: "#b3743c", dark: "rgba(80, 30, 5, .45)", light: "rgba(255, 210, 150, .4)", shadow: [8, 0], shine: [4, 0], line: 3,
-      texture: (c) => Ink.planks(c, TANK.x1, TANK.x2, TANK.top, TANK.bottom, { gap: 12, seed: 50, color: "rgba(70, 30, 5, .4)" }),
-    });
-    for (const y of [314, 344]) stroke(ctx, [[TANK.x1 + 1, y], [TANK.x2 - 1, y - 1]], { width: 5, color: INK, inner: "#8d93ad", innerWidth: 2.6 });
-    Props.board(ctx, TANK.x1 - 4, TANK.top, TANK.x2 + 2, TANK.top, 7, 51, { fill: "#6b3f22", dark: "rgba(0,0,0,.4)", light: "rgba(255,200,150,.3)" });
-    Props.ladder(ctx, 500, TANK.top + 2, 518, LOW.roof + 2, { rung: "#c9ccd8", rail: "#8d93ad" });
-    // Poteau qui tient la corde à linge.
-    Props.post(ctx, 552, 286, TANK.top + 2, 6, 52, "#6b3f22");
-  }
-
-  // Studio Immigré : briques, toit pointu, œil-de-bœuf, antenne et son nid.
-  function studio(ctx) {
-    paint(ctx, hand([[STUDIO.x1, STUDIO.eave], [STUDIO.ridgeX, STUDIO.ridge + 8], [STUDIO.x2, STUDIO.eave], [STUDIO.x2 + 1, STREET + 6], [STUDIO.x1 - 1, STREET + 6]], { seed: 61, amp: 1, step: 18 }), {
-      fill: "#c95b4c", dark: "rgba(80, 15, 15, .45)", light: "rgba(255, 200, 170, .45)", shadow: [8, 0], shine: [5, 0], line: 3,
-      texture: (c) => bricks(c, STUDIO.x1, STUDIO.x2, STUDIO.ridge, STREET),
-    });
-    for (const line of [[[676, 352], [STUDIO.ridgeX + 4, STUDIO.ridge - 4]], [[STUDIO.ridgeX - 4, STUDIO.ridge - 4], [914, 352]]]) {
-      paint(ctx, tube(spline(line, 10), 17, 17), { ...SLATE, shadow: [0, 6], shine: [0, 3], line: 2.8, texture: (c) => Ink.tiles(c, 660, 930, 230, 370, { size: 14, color: "rgba(20, 20, 60, .45)", light: "rgba(190, 200, 255, .4)" }) });
-    }
-    // Œil-de-bœuf : un micro en ombre chinoise.
-    paint(ctx, ring(795, 300, 20), { fill: "#ffcf7a", dark: "rgba(200, 90, 20, .5)", shadow: [3, 3], line: 2.6 });
-    ctx.fillStyle = "rgba(60, 20, 30, .85)";
-    ctx.beginPath();
-    ctx.ellipse(795, 294, 5, 8, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillRect(793.5, 300, 3, 12);
-    win(ctx, 716, 372, 44, 46, true, 63, "#3a2a5a");
-    win(ctx, 830, 372, 44, 46, false, 64, "#3a2a5a");
-    win(ctx, 716, 500, 44, 46, false, 65, "#3a2a5a");
-    win(ctx, 830, 500, 44, 46, true, 66, "#3a2a5a");
-    // Porte du studio et plaque Immigré Production au-dessus.
-    paint(ctx, hand([[768, STREET + 2], [768, 600], [822, 598], [822, STREET + 2]], { seed: 67, amp: 0.6 }), {
-      fill: "#2c2340", dark: "rgba(0,0,0,.4)", light: "rgba(255,255,255,.15)", shadow: [4, 0], line: 2.8,
-    });
-    stroke(ctx, [[812, 640], [812, 646]], { width: 5, color: INK, inner: "#ffd23e", innerWidth: 2.6 });
-    paint(ctx, hand([[760, 556], [830, 555], [831, 590], [759, 591]], { seed: 68, amp: 0.5 }), { fill: "#d6b77c", line: 2.4 });
-    if (!Maps.imageContain(ctx, IMG.plaque, 762, 558, 67, 31)) Ink.signText(ctx, "IMMIGRÉ", 795, 573, { size: 12, color: "#ffd23e", seed: 69 });
-    Ink.signText(ctx, "STUDIO", 795, 618, { size: 13, color: "#fff6d8", seed: 70 });
-    // Antenne : mât, parabole, nid.
-    stroke(ctx, [[STUDIO.ridgeX, STUDIO.ridge + 2], [STUDIO.ridgeX, 92]], { width: 8, color: INK, inner: "#a6abc4", innerWidth: 4.4 });
-    for (let y = 230; y > 100; y -= 22) stroke(ctx, [[STUDIO.ridgeX - 7, y], [STUDIO.ridgeX + 7, y]], { width: 4, color: INK, inner: "#a6abc4", innerWidth: 1.8 });
-    stroke(ctx, [[STUDIO.ridgeX, 110], [STUDIO.ridgeX - 26, 98]], { width: 4, color: INK, inner: "#a6abc4", innerWidth: 1.8 });
-    stroke(ctx, [[STUDIO.ridgeX, 110], [STUDIO.ridgeX + 26, 98]], { width: 4, color: INK, inner: "#a6abc4", innerWidth: 1.8 });
-    ctx.save();
-    ctx.translate(816, 206);
-    ctx.rotate(-0.5);
-    paint(ctx, hand([[-4, -18], [8, -14], [10, 14], [-4, 18]], { seed: 71, amp: 0.3, round: 3, step: 6 }), { ...METAL, fill: "#d9dcea", shadow: [3, 0], line: 2.4 });
-    ctx.restore();
-    Props.board(ctx, NEST.x1 - 4, NEST.y, NEST.x2 + 4, NEST.y, 8, 72, METAL);
-  }
-
-  // Kafé Chez Kaf : façade jaune, vitrine, machine à expresso, extracteur, panneau du néon KAFPOINTS.
-  function kafe(ctx) {
-    paint(ctx, hand([[KAFE.x1, KAFE.roof + 2], [KAFE.x2, KAFE.roof], [KAFE.x2 + 2, STREET + 6], [KAFE.x1 - 2, STREET + 6]], { seed: 81, amp: 1, step: 18 }), {
-      fill: "#f2bf50", dark: "rgba(140, 70, 0, .42)", light: "rgba(255, 245, 200, .55)", shadow: [8, 0], shine: [5, 0], line: 3,
-    });
-    Props.board(ctx, KAFE.x1 - 8, KAFE.roof, KAFE.x2 + 8, KAFE.roof, 11, 82, STONE);
-    win(ctx, 952, 486, 42, 44, true, 83, "#c0392b");
-    win(ctx, 1032, 484, 42, 44, false, 84, "#c0392b");
-    win(ctx, 1112, 486, 42, 44, true, 85, "#c0392b");
-    // Vitrine chaude, la machine à expresso derrière (dessinée plus loin).
-    paint(ctx, hand([[964, 586], [1088, 584], [1088, STREET + 2], [964, STREET + 2]], { seed: 86, amp: 0.6 }), {
-      fill: "#ffd98a", dark: "rgba(200, 90, 10, .45)", light: "rgba(255,255,255,.6)", shadow: [5, 5], shine: [4, 4], line: 2.8,
-    });
-    paint(ctx, hand([[1104, STREET + 2], [1104, 596], [1150, 594], [1150, STREET + 2]], { seed: 87, amp: 0.6 }), {
-      fill: "#7a2a1c", dark: "rgba(0,0,0,.4)", light: "rgba(255,200,150,.25)", shadow: [4, 0], line: 2.8,
-    });
-    // Enseigne en drapeau : une tasse fumante.
-    stroke(ctx, [[1150, 596], [1166, 596]], { width: 5, color: INK, inner: "#8d93ad", innerWidth: 2.4 });
-    paint(ctx, hand([[1144, 600], [1186, 600], [1186, 642], [1144, 642]], { seed: 88, amp: 0.4, round: 3, step: 8 }), { fill: "#fff3d6", dark: "rgba(160, 90, 20, .35)", shadow: [3, 3], line: 2.4 });
-    cup(ctx, 1165, 626, 1.25);
-    // Extracteur (l'hélice tourne plus loin).
-    paint(ctx, hand([[VENT.x1, KAFE.roof], [VENT.x1 + 2, VENT.top], [VENT.x2 - 2, VENT.top - 1], [VENT.x2, KAFE.roof]], { seed: 89, amp: 0.4 }), { ...METAL, shadow: [5, 0], shine: [3, 0], line: 2.6 });
-    // Panneau du néon : pieds, passerelle, cadre (les lettres s'allument plus loin).
-    for (const x of [1020, 1140]) {
-      stroke(ctx, [[x, BOARD.bottom], [x, KAFE.roof + 2]], { width: 8, color: INK, inner: "#5a5f78", innerWidth: 4 });
-      stroke(ctx, [[x - 12, KAFE.roof], [x + 12, BOARD.walk + 10]], { width: 4, color: INK, inner: "#5a5f78", innerWidth: 1.8 });
-    }
-    Props.board(ctx, BOARD.x1 - 8, BOARD.walk, BOARD.x2 + 8, BOARD.walk, 8, 90, { fill: "#5a5f78", dark: "rgba(0,0,20,.45)", light: "rgba(200,205,240,.45)" });
-    paint(ctx, hand([[BOARD.x1, BOARD.top], [BOARD.x2, BOARD.top - 1], [BOARD.x2 + 1, BOARD.bottom], [BOARD.x1 - 1, BOARD.bottom + 1]], { seed: 91, amp: 0.5 }), {
-      fill: "#2b2245", dark: "rgba(0,0,0,.4)", light: "rgba(150, 120, 220, .35)", shadow: [5, 5], shine: [3, 3], line: 3,
+  // La flèche de la Forêt : son texte suit son « boing ».
+  function arrow(c, t) {
+    boing(c, picked?.arrow, "arrow", t, 0.18, {
+      draw: (g) => Ink.signText(g, "LA FORÊT", 1588, 630, { size: 15, color: "#fff3cf", seed: 51, line: 2.6 }),
     });
   }
 
-  // Le talus vers la Forêt, avec son muret.
-  function embankment(ctx) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(1118, 0, 200, H);
-    ctx.clip();
-    Ink.ground(ctx, land, { seed: 101, gems: false, vines: 0.2 });
-    ctx.restore();
-    const random = seeded(102);
-    for (let y = STREET - 6; y < H; y += 14) {
-      for (let x = 1108 + (y % 28 ? 7 : 0); x < 1136; x += 15) {
-        paint(ctx, hand([[x, y], [x + 13, y - 1], [x + 14, y + 12], [x, y + 13]], { seed: x + y, amp: 0.8, round: 2 }), { ...STONE, fill: random() < 0.5 ? "#a99cb4" : "#b9adc2", shadow: [2, 2], shine: [1.5, 1.5], line: 1.8, heavy: false });
-      }
-    }
-    Props.signpost(ctx, 1196, gy(1196), [{ text: "LA FORÊT", dir: 1, color: "#c8f0a0" }], { seed: 103 });
-  }
-
-  // Devant : réverbères (la lumière est animée).
-  const LAMPS = [312, 884];
-  function paintFront(ctx) {
-    for (const x of LAMPS) {
-      stroke(ctx, [[x, STREET + 8], [x, 540], [x + 4, 510], [x + 18, 498], [x + 30, 500]], { width: 9, color: INK, inner: "#3d4260", innerWidth: 5 });
-      paint(ctx, hand([[x + 20, 498], [x + 42, 498], [x + 38, 510], [x + 24, 510]], { seed: x, amp: 0.3 }), { fill: "#2b2f48", line: 2.4 });
-    }
-  }
-
-  // ---------- Ce qui bouge ----------
+  // ---------- Ce qui bouge sur la carte : pigeons, grenouille, livreur ----------
 
   const PIGEON = { body: "#9aa0b8", wing: "#6f7590", beak: "#ffb13b" };
   const PIGEONS = [
-    Props.perchedBird([STUDIO.ridgeX + 14, STUDIO.ridge + 2], { flee: [-170, -130], back: [1000, 60], face: 1, colors: PIGEON }),
-    Props.perchedBird([BOOTH.x2 - 10, BOOTH.roof - 9], { flee: [150, -140], back: [520, 40], colors: PIGEON }),
+    Props.perchedBird([P(965), STUDIO_RIDGE.y1 + 1], { flee: [-170, -130], back: [P(1100), 50], face: 1, colors: PIGEON }),
+    Props.perchedBird([P(1262), P(BOARD.top) + 1], { flee: [160, -140], back: [P(1500), 40], colors: PIGEON }),
+    Props.perchedBird([P(228), LOGE_ROOF.y1 + 1], { flee: [-150, -150], back: [P(80), 30], face: 1, colors: PIGEON }),
   ];
 
-  // Qui se tient où : sur une surface donnée (à 4 px près), ou vient d'y atterrir.
-  const standing = (crowd, x1, x2, y) => crowd.filter((p) => p.body.ground && p.body.x >= x1 && p.body.x <= x2 && Math.abs(p.body.y - y) < 4);
-  const justLanded = (crowd, x1, x2, y, within = 0.35) => crowd.some((p) => p.body.x >= x1 && p.body.x <= x2 && Math.abs(p.body.y - y) < 4 && p.body.time - p.body.landed < within);
-
   // La grenouille du toit du Kafé, casque sur les oreilles.
-  const FROGS = [WorldFrogs.create({ spots: [[1046, KAFE.roof], [1096, KAFE.roof], [1156, KAFE.roof]], range: [960, 1160], music: true, hat: "headphones", lines: ["le Kafé d'en bas il est trop bon", "monte sur le néon", "Immigré FM ça tape"] })];
-
-  let lastT = 0;
-  function animate(ctx, t, crowd) {
-    const dt = Math.min(0.1, Math.max(0, t - lastT));
-    lastT = t;
-    for (const frog of FROGS) {
-      frog.update(dt, t, crowd);
-      frog.draw(ctx, t);
-    }
-    television(ctx, t);
-    washers(ctx, t);
-    espresso(ctx, t);
-    fan(ctx, t);
-    neon(ctx, t, crowd);
-    onAir(ctx, t, crowd);
-    waterDrip(ctx, t, crowd);
-    clothesline(ctx, t, dt, crowd);
-    awning(ctx, t, dt, crowd);
-    bin(ctx, t, dt, crowd);
-    manhole(ctx, t);
-    scooter(ctx, t, crowd);
-    for (const bird of PIGEONS) {
-      bird.update(dt, t, crowd);
-      bird.draw(ctx, t);
-    }
-  }
-
-  // La télé du vieux monsieur : QVGDK en boucle, lumière bleue qui saute.
-  function television(ctx, t) {
-    const flicker = 0.75 + 0.25 * Math.sin(t * 13) * Math.sin(t * 5.3);
-    ctx.save();
-    ctx.fillStyle = "#1d2350";
-    ctx.fillRect(159, 427, 25, 33);
-    ctx.globalAlpha = flicker;
-    if (!Maps.imageCover(ctx, IMG.qvgdk, 162, 436, 19, 15)) {
-      ctx.fillStyle = "#6fa8ff";
-      ctx.fillRect(162, 436, 19, 15);
-    }
-    const glow = ctx.createRadialGradient(171, 444, 2, 171, 444, 34);
-    glow.addColorStop(0, `rgba(140, 190, 255, ${0.45 * flicker})`);
-    glow.addColorStop(1, "rgba(140, 190, 255, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(137, 410, 68, 68);
-    ctx.restore();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(161.5, 435.5, 20, 16);
-  }
-
-  // Hublots de la laverie : le linge tourne.
-  function washers(ctx, t) {
-    [470, 535, 600].forEach((x, i) => {
-      const y = 634;
-      ctx.beginPath();
-      ctx.arc(x, y, 19, 0, TAU);
-      ctx.fillStyle = "#f2f4fa";
-      ctx.fill();
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, 13, 0, TAU);
-      ctx.fillStyle = "#5fa8e6";
-      ctx.fill();
-      ctx.clip();
-      const spin = t * (3 + i) + i;
-      ["#ff5c8a", "#ffd23e", "#8a5cf0"].forEach((color, k) => {
-        const a = spin + (k * TAU) / 3;
-        ctx.beginPath();
-        ctx.ellipse(x + Math.cos(a) * 6, y + 4 + Math.sin(a) * 5, 6, 3.5, a, 0, TAU);
-        ctx.fillStyle = color;
-        ctx.fill();
-      });
-      ctx.fillStyle = "rgba(255, 255, 255, .45)";
-      ctx.beginPath();
-      ctx.ellipse(x - 5, y - 6, 5, 2.5, -0.6, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-      ctx.beginPath();
-      ctx.arc(x, y, 13, 0, TAU);
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    });
-  }
-
-  // Tasse de café : soucoupe, anse, café dedans.
-  function cup(ctx, x, y, k = 1) {
-    paint(ctx, [[x - 15 * k, y + 6 * k], [x + 15 * k, y + 6 * k], [x + 12 * k, y + 10 * k], [x - 12 * k, y + 10 * k]], { fill: "#f4f1fa", line: 2, heavy: false });
-    ctx.beginPath();
-    ctx.ellipse(x + 10 * k, y - 4 * k, 5 * k, 5.5 * k, 0, 0, Math.PI * 2);
-    ctx.lineWidth = 3.4 * k;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.lineWidth = 1.6 * k;
-    ctx.strokeStyle = "#f4f1fa";
-    ctx.stroke();
-    paint(ctx, [[x - 10 * k, y - 12 * k], [x + 10 * k, y - 12 * k], [x + 7 * k, y + 6 * k], [x - 7 * k, y + 6 * k]], { fill: "#f4f1fa", dark: "rgba(80, 60, 120, .25)", line: 2, heavy: false });
-    ctx.fillStyle = "#5a3216";
-    ctx.beginPath();
-    ctx.ellipse(x, y - 11 * k, 8.4 * k, 2 * k, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Machine à expresso dans la vitrine : chrome, deux becs, tasses, la vapeur monte quand elle coule.
-  function espresso(ctx, t) {
-    const x = 1026;
-    ctx.save();
-    const glow = ctx.createRadialGradient(x, 628, 4, x, 628, 64);
-    glow.addColorStop(0, "rgba(255, 190, 90, .45)");
-    glow.addColorStop(1, "rgba(255, 190, 90, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - 64, 570, 128, 110);
-    ctx.restore();
-    // Le comptoir.
-    paint(ctx, [[970, 652], [1084, 652], [1084, 664], [970, 664]], { fill: "#7a4520", dark: "rgba(40, 15, 0, .45)", line: 2.2, heavy: false });
-    // Le corps chromé et son plateau à tasses.
-    paint(ctx, [[x - 34, 604], [x + 34, 604], [x + 34, 652], [x - 34, 652]], { fill: "#c9ccd8", dark: "rgba(40, 45, 70, .4)", light: "rgba(255,255,255,.75)", shadow: [5, 0], shine: [3, 0], line: 2.4, heavy: false });
-    paint(ctx, [[x - 30, 598], [x + 30, 598], [x + 30, 604], [x - 30, 604]], { fill: "#9aa0b8", line: 2, heavy: false });
-    cup(ctx, x - 16, 594, 0.42);
-    cup(ctx, x + 2, 594, 0.42);
-    cup(ctx, x + 19, 594, 0.42);
-    ctx.fillStyle = "#c0392b";
-    ctx.fillRect(x - 30, 612, 60, 7);
-    ctx.font = '700 7px "Monde Oswald", Impact, sans-serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fff6d8";
-    ctx.fillText("KAFÉ", x, 616);
-    // Manomètre.
-    ctx.beginPath();
-    ctx.arc(x, 630, 6, 0, Math.PI * 2);
-    ctx.fillStyle = "#fff6d8";
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    const needle = -2.2 + Math.sin(t * 0.9) * 0.4 + 1.6;
-    ctx.beginPath();
-    ctx.moveTo(x, 630);
-    ctx.lineTo(x + Math.cos(needle) * 5, 630 + Math.sin(needle) * 5);
-    ctx.stroke();
-    // Deux becs, deux tasses ; le café coule par moments.
-    const pouring = (t % 7) < 3;
-    for (const bx of [x - 20, x + 20]) {
-      paint(ctx, [[bx - 6, 640], [bx + 6, 640], [bx + 4, 646], [bx - 4, 646]], { fill: "#3d4260", line: 1.6, heavy: false });
-      if (pouring) {
-        ctx.strokeStyle = "#5a3216";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(bx, 646);
-        ctx.lineTo(bx + Math.sin(t * 9) * 0.4, 651);
-        ctx.stroke();
-      }
-      cup(ctx, bx, 657, 0.4);
-    }
-    // Vapeur au-dessus de la machine.
-    if (pouring) {
-      for (let i = 0; i < 3; i += 1) {
-        const p = (t * 0.7 + i / 3) % 1;
-        ctx.fillStyle = `rgba(255, 250, 240, ${(1 - p) * 0.45})`;
-        ctx.beginPath();
-        ctx.arc(x + 24 + Math.sin(t * 3 + i) * 4, 596 - p * 34, 3 + p * 6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-
-  // Hélice de l'extracteur : tourne vite quand il souffle.
-  function fan(ctx, t) {
-    const speed = ventOn(t) ? 30 : 6;
-    const x = (VENT.x1 + VENT.x2) / 2;
-    const y = (VENT.top + KAFE.roof) / 2;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.beginPath();
-    ctx.arc(0, 0, 8.5, 0, TAU);
-    ctx.fillStyle = "#2b2f48";
-    ctx.fill();
-    ctx.rotate(t * speed);
-    ctx.strokeStyle = "#c9ccd8";
-    ctx.lineWidth = 2.4;
-    for (let i = 0; i < 3; i += 1) {
-      ctx.rotate(TAU / 3);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(7, 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Néon KAFPOINTS : une lettre grésille ; tout s'allume (et ça pleut des pièces) quand on monte dessus.
-  const NEON = "KAFPOINTS";
-  let neonFull = 0;
-  let neonLit = false;
-  function neon(ctx, t, crowd) {
-    const up = standing(crowd, BOARD.x1 - 6, BOARD.x2 + 6, BOARD.walk).length + standing(crowd, BOARD.x1, BOARD.x2, BOARD.top).length;
-    if (up && !neonLit) sfx("coin", (BOARD.x1 + BOARD.x2) / 2, BOARD.top);
-    neonLit = Boolean(up);
-    neonFull += ((up ? 1 : 0) - neonFull) * 0.08;
-    ctx.save();
-    ctx.font = '700 38px "Monde Oswald", Impact, sans-serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const widths = [...NEON].map((ch) => ctx.measureText(ch).width);
-    const total = widths.reduce((a, b) => a + b, 0) + (NEON.length - 1) * 2;
-    let cursor = (BOARD.x1 + BOARD.x2) / 2 - total / 2;
-    const y = (BOARD.top + BOARD.bottom) / 2 + 2;
-    [...NEON].forEach((ch, i) => {
-      const cx = cursor + widths[i] / 2;
-      cursor += widths[i] + 2;
-      // Le « I » est fatigué : il grésille, sauf quand quelqu'un est là.
-      const broken = i === 5 && neonFull < 0.5;
-      const buzz = broken ? (Math.sin(t * 31) * Math.sin(t * 7.7) > 0.2 ? 1 : 0.12) : 1;
-      const on = buzz * (0.75 + 0.25 * neonFull);
-      ctx.shadowColor = i < 3 ? "#ff5cc8" : "#5ce8ff";
-      ctx.shadowBlur = 14 * on + 10 * neonFull;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = `rgba(20, 10, 40, ${0.6 + 0.4 * (1 - on)})`;
-      ctx.strokeText(ch, cx, y);
-      ctx.fillStyle = i < 3 ? `rgba(255, ${140 + 80 * on}, 230, ${0.25 + 0.75 * on})` : `rgba(${150 + 80 * on}, 250, 255, ${0.25 + 0.75 * on})`;
-      ctx.fillText(ch, cx, y);
-    });
-    ctx.restore();
-    if (neonFull > 0.3) {
-      for (let i = 0; i < 6; i += 1) {
-        const p = (t * 0.7 + i / 6) % 1;
-        const x = BOARD.x1 + 14 + ((i * 53) % (BOARD.x2 - BOARD.x1 - 28));
-        Art.kafCoin(ctx, x + Math.sin(t * 3 + i) * 6, BOARD.top - 10 - p * 60, 6 * neonFull);
-        if (p < 0.2) sparkle(ctx, x, BOARD.top - 8, 5 * neonFull);
-      }
-    }
-  }
-
-  // ON AIR : le panneau clignote en rouge en permanence (la radio tourne) ; plus vite quand quelqu'un monte à l'antenne.
-  let airOn = 0;
-  function onAir(ctx, t, crowd) {
-    const up = crowd.some((p) => p.body.x >= NEST.x1 - 10 && p.body.x <= NEST.x2 + 10 && p.body.y < 268 && (p.body.climb || Math.abs(p.body.y - NEST.y) < 4));
-    airOn += ((up ? 1 : 0) - airOn) * 0.1;
-    const x = STUDIO.ridgeX;
-    const y = 466;
-    const period = 1.3 - airOn * 0.7;
-    const lit = clamp((0.5 + 0.5 * Math.cos((t / period) * TAU) - 0.3) * 3, 0, 1);
-    const sign = [[x - 42, y - 14], [x + 42, y - 15], [x + 43, y + 14], [x - 41, y + 15]];
-    paint(ctx, sign, { fill: "#5a2730", dark: "rgba(0,0,0,.35)", light: "rgba(255,200,200,.35)", shadow: [3, 3], shine: [2, 2], line: 2.6 });
-    if (lit > 0.01) {
-      ctx.save();
-      ctx.globalAlpha = lit;
-      paint(ctx, sign, { fill: "#ee2a35", dark: "rgba(0,0,0,.25)", light: "rgba(255,220,220,.5)", shadow: [0, 0], shine: [2, 2], line: 2.6 });
-      const glow = ctx.createRadialGradient(x, y, 6, x, y, 90 + airOn * 30);
-      glow.addColorStop(0, `rgba(255, 50, 60, ${0.32 + 0.2 * airOn})`);
-      glow.addColorStop(1, "rgba(255, 50, 60, 0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - 120, y - 120, 240, 240);
-      ctx.restore();
-    }
-    Ink.signText(ctx, "ON AIR", x, y + 1, { size: 17, color: lit > 0.5 ? "#fff6d8" : "#a8737a", seed: 73 });
-    // Lampe du mât : clignote toujours, ondes radio quand c'est en direct.
-    const blink = (t % 1.4) < 0.5 || airOn > 0.5;
-    ctx.beginPath();
-    ctx.arc(x, 88, 5, 0, TAU);
-    ctx.fillStyle = blink ? "#ff4d4d" : "#6a2a2a";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    if (blink) {
-      const halo = ctx.createRadialGradient(x, 88, 2, x, 88, 22);
-      halo.addColorStop(0, "rgba(255, 80, 80, .6)");
-      halo.addColorStop(1, "rgba(255, 80, 80, 0)");
-      ctx.fillStyle = halo;
-      ctx.fillRect(x - 22, 66, 44, 44);
-    }
-    if (airOn > 0.3) {
-      for (let i = 0; i < 3; i += 1) {
-        const p = (t * 0.8 + i / 3) % 1;
-        ctx.beginPath();
-        ctx.arc(x, 88, 12 + p * 70, -Math.PI * 0.85, -Math.PI * 0.15);
-        ctx.strokeStyle = `rgba(255, 120, 140, ${(1 - p) * 0.7 * airOn})`;
-        ctx.lineWidth = 3;
-        ctx.stroke();
-      }
-    }
-  }
-
-  // Le château d'eau goutte ; s'il reçoit quelqu'un sur le toit, il éclabousse.
-  let splashAt = -10;
-  function waterDrip(ctx, t, crowd) {
-    const p = (t % 1.8) / 1.8;
-    const x = 540;
-    if (p < 0.7) {
-      const y = TANK.bottom + 2 + (p / 0.7) ** 2 * (LOW.roof - TANK.bottom - 4);
-      ctx.beginPath();
-      ctx.ellipse(x, y, 2.4, 3.4, 0, 0, TAU);
-      ctx.fillStyle = "#8fd8ff";
-      ctx.fill();
-    } else {
-      const k = (p - 0.7) / 0.3;
-      ctx.strokeStyle = `rgba(150, 220, 255, ${1 - k})`;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(x, LOW.roof - 1, 4 + k * 10, 1.5 + k * 2, 0, Math.PI, TAU);
-      ctx.stroke();
-    }
-    if (justLanded(crowd, TANK.x1, TANK.x2, TANK.top, 0.05) && t - splashAt > 0.3) {
-      splashAt = t;
-      sfx("plop", 506, TANK.top);
-    }
-    const since = t - splashAt;
-    if (since < 0.6) {
-      for (let i = 0; i < 7; i += 1) {
-        const a = -Math.PI * (0.15 + (i / 6) * 0.7);
-        const r = since * 160;
-        ctx.beginPath();
-        ctx.arc(506 + Math.cos(a) * r * 0.9, TANK.top - 2 + Math.sin(a) * r + since * since * 500, 2.4, 0, TAU);
-        ctx.fillStyle = `rgba(150, 220, 255, ${1 - since / 0.6})`;
-        ctx.fill();
-      }
-    }
-  }
-
-  // Corde à linge : elle ploie sous les pieds, le linge danse au vent et quand on passe.
-  const CLOTHES = [
-    { x: 576, kind: "shirt", color: "#8a5cf0", w: 26, h: 24 },
-    { x: 604, kind: "sock", color: "#ffd23e", w: 9, h: 18 },
-    { x: 616, kind: "sock", color: "#ff5c8a", w: 9, h: 18 },
-    { x: 642, kind: "towel", color: "#5fd0c8", w: 22, h: 30 },
-    { x: 672, kind: "shirt", color: "#ff8a3d", w: 24, h: 22 },
-  ].map((c) => ({ ...c, swing: 0, v: 0 }));
-  const lineAt = (x) => {
-    for (let i = 1; i < LINE.length; i += 1) if (x <= LINE[i][0]) return lerp(LINE[i - 1][1], LINE[i][1], (x - LINE[i - 1][0]) / (LINE[i][0] - LINE[i - 1][0]));
-    return LINE[LINE.length - 1][1];
-  };
-  let sag = 0;
-  let sagX = 620;
-  let sagV = 0;
-  function clothesline(ctx, t, dt, crowd) {
-    // La corde descend un peu sous celui qui marche dessus (2 px : on reste les pieds dessus).
-    const walker = crowd.find((p) => p.body.ground && p.body.x > LINE[0][0] + 4 && p.body.x < LINE[LINE.length - 1][0] - 2 && Math.abs(p.body.y - lineAt(p.body.x)) < 4);
-    const target = walker ? 3 : 0;
-    sagV += ((target - sag) * 60 - sagV * 6) * dt;
-    sag += sagV * dt;
-    if (walker) sagX = walker.body.x;
-    const points = [];
-    for (let x = LINE[0][0]; x <= LINE[LINE.length - 1][0]; x += 6) {
-      const k = Math.max(0, 1 - Math.abs(x - sagX) / 70);
-      points.push([x, lineAt(x) + sag * k * k * (3 - 2 * k)]);
-    }
-    for (const c of CLOTHES) {
-      const push = walker && Math.abs(walker.body.x - c.x) < 22 ? walker.body.vx * 0.002 : 0;
-      c.v += (-c.swing * 30 - c.v * 2.5 + push * 60) * dt;
-      c.swing += c.v * dt;
-      const wind = Math.sin(t * 1.3 + c.x * 0.05) * 0.08 + Math.sin(t * 3.1 + c.x) * 0.03;
-      const k = Math.max(0, 1 - Math.abs(c.x - sagX) / 70);
-      const y = lineAt(c.x) + sag * k * k * (3 - 2 * k);
-      ctx.save();
-      ctx.translate(c.x, y + 1);
-      ctx.rotate(c.swing + wind);
-      cloth(ctx, c);
-      ctx.restore();
-    }
-    stroke(ctx, points, { width: 3.4, color: INK, inner: "#f2ead8", innerWidth: 1.4 });
-    for (const c of CLOTHES) {
-      const y = lineAt(c.x);
-      for (const dx of c.kind === "sock" ? [0] : [-c.w / 2 + 3, c.w / 2 - 3]) {
-        ctx.fillStyle = "#c98a4a";
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(c.x + dx - 1.5, y - 3, 3, 7);
-        ctx.strokeRect(c.x + dx - 1.5, y - 3, 3, 7);
-      }
-    }
-  }
-
-  function cloth(ctx, c) {
-    const { w, h, color } = c;
-    let shape;
-    if (c.kind === "shirt") {
-      shape = [[-w / 2, 0], [w / 2, 0], [w / 2 + 6, 7], [w / 2 - 1, 10], [w / 2 - 2, h], [-w / 2 + 2, h], [-w / 2 + 1, 10], [-w / 2 - 6, 7]];
-    } else if (c.kind === "sock") {
-      shape = [[-w / 2, 0], [w / 2, 0], [w / 2, h - 5], [w / 2 + 6, h - 2], [w / 2 + 5, h + 2], [-w / 2, h + 1]];
-    } else {
-      shape = [[-w / 2, 0], [w / 2, 0], [w / 2 - 1, h], [-w / 2 + 1, h]];
-    }
-    paint(ctx, Ink.soften(shape, 1), {
-      fill: color, dark: "rgba(0, 0, 40, .3)", light: "rgba(255, 255, 255, .4)", shadow: [3, 3], shine: [2, 2], line: 2,
-      texture: c.kind === "towel" ? (g) => { g.fillStyle = "rgba(255,255,255,.55)"; for (let y = 6; y < h; y += 8) g.fillRect(-w / 2, y, w, 3); }
-        : c.kind === "shirt" ? (g) => { Art.heart(g, 0, h * 0.5, 9); g.fillStyle = "rgba(255,255,255,.75)"; g.fill(); } : undefined,
-    });
-  }
-
-  // Store du Kafé : on y saute, il s'enfonce et rebondit doucement.
-  let awnDip = 0;
-  let awnV = 0;
-  function awning(ctx, t, dt, crowd) {
-    if (justLanded(crowd, AWNING.x1, AWNING.x2, AWNING.y, 0.04)) awnV += 60;
-    awnV += (-awnDip * 260 - awnV * 9) * dt;
-    awnDip += awnV * dt;
-    const d = Math.max(-2, Math.min(6, awnDip));
-    const { x1, x2, y } = AWNING;
-    const top = [[x1 - 4, y - 4], [x2 + 4, y - 4]];
-    const front = y + 16 + d;
-    const shape = [...top, [x2 + 10, front], [x1 - 10, front]];
-    paint(ctx, shape, {
-      fill: "#fff3e6", dark: "rgba(120, 20, 20, .3)", shadow: [0, 4], line: 2.6,
-      texture: (c) => {
-        c.fillStyle = "#e53c3c";
-        for (let x = x1 - 12; x < x2 + 12; x += 20) {
-          c.beginPath();
-          c.moveTo(x, y - 4);
-          c.lineTo(x + 10, y - 4);
-          c.lineTo(x + 10 + (x - (x1 + x2) / 2) * 0.05, front);
-          c.lineTo(x + (x - (x1 + x2) / 2) * 0.05, front);
-          c.fill();
-        }
-      },
-    });
-    // Lambrequin festonné avec le nom.
-    const valance = [[x1 - 10, front], [x2 + 10, front]];
-    for (let x = x2 + 10; x >= x1 - 10; x -= 17) valance.push([x, front + 13], [x - 8.5, front + 16], [x - 17, front + 13]);
-    paint(ctx, valance, { fill: "#e53c3c", dark: "rgba(80, 0, 0, .35)", shadow: [0, 3], line: 2.4 });
-    Ink.signText(ctx, "KAFÉ CHEZ KAF", (x1 + x2) / 2, front + 8, { size: 12, color: "#fff6d8", seed: 92, line: 2.6 });
-  }
-
-  // Benne : le couvercle claque quand on atterrit dessus.
-  let clangAt = -10;
-  function bin(ctx, t, dt, crowd) {
-    if (justLanded(crowd, BIN.x1, BIN.x2, BIN.top, 0.04) && t - clangAt > 0.3) {
-      clangAt = t;
-      sfx("clong", (BIN.x1 + BIN.x2) / 2, BIN.top);
-    }
-    const since = t - clangAt;
-    const lift = since < 0.5 ? Math.sin(since * 30) * (0.5 - since) * 6 : 0;
-    paint(ctx, hand([[BIN.x1 + 2, BIN.top + 6], [BIN.x2 - 2, BIN.top + 5], [BIN.x2, STREET + 2], [BIN.x1, STREET + 3]], { seed: 93, amp: 0.6 }), {
-      fill: "#3f8f5a", dark: "rgba(0, 40, 10, .45)", light: "rgba(180, 255, 200, .35)", shadow: [6, 0], shine: [3, 0], line: 2.8,
-      texture: (c) => { c.strokeStyle = "rgba(0, 40, 10, .35)"; c.lineWidth = 2; for (let x = BIN.x1 + 12; x < BIN.x2; x += 12) { c.beginPath(); c.moveTo(x, BIN.top + 10); c.lineTo(x, STREET - 4); c.stroke(); } },
-    });
-    for (const x of [BIN.x1 + 8, BIN.x2 - 8]) {
-      ctx.beginPath();
-      ctx.arc(x, STREET + 2, 4, 0, TAU);
-      ctx.fillStyle = "#2b2f48";
-      ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-    }
-    ctx.save();
-    ctx.translate(BIN.x1, BIN.top + 4);
-    ctx.rotate(-Math.abs(lift) * 0.02);
-    paint(ctx, [[-3, -4 - Math.abs(lift)], [BIN.x2 - BIN.x1 + 3, -4], [BIN.x2 - BIN.x1 + 4, 3], [-4, 3]], { fill: "#2f6e45", dark: "rgba(0,0,0,.35)", shadow: [0, 3], line: 2.4 });
-    ctx.restore();
-    if (since < 0.7) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, (0.7 - since) * 3);
-      Ink.signText(ctx, "CLONG !", (BIN.x1 + BIN.x2) / 2, BIN.top - 30 - since * 30, { size: 14, color: "#c8f0a0", seed: 94 });
-      ctx.restore();
-    }
-  }
-
-  // Couvercle de la bouche d'égout : il saute quand la vapeur monte.
-  function manhole(ctx, t) {
-    const active = manholeOn(t);
-    const lift = active ? 5 + Math.abs(Math.sin(t * 40)) * 4 : 0;
-    ctx.beginPath();
-    ctx.ellipse(MANHOLE.x, STREET + 4 - lift, 24, 5.5, active ? Math.sin(t * 23) * 0.05 : 0, 0, TAU);
-    ctx.fillStyle = "#5a5f78";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(20, 20, 40, .5)";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(MANHOLE.x, STREET + 4 - lift, 14, 3, 0, 0, TAU);
-    ctx.stroke();
-  }
+  const FROGS = [WorldFrogs.create({
+    spots: [[P(1150), P(CAFE.roof)], [P(1250), P(CAFE.roof)], [P(1360), P(CAFE.roof)]],
+    range: [P(1110), P(1405)], music: true, hat: "headphones",
+    lines: ["le Kafé d'en bas il est trop bon", "monte sur le panneau", "Immigré FM ça tape", "t'as vu le linge ?"],
+  })];
 
   // Le livreur de Kaf'Livraison passe de temps en temps ; il klaxonne si on est sur son chemin.
-  let honkAt = -10;
+  let honkAt = -99;
   function scooter(ctx, t, crowd) {
     const lap = (t % 30) / 30;
     if (lap > 0.22) return;
     const x = -80 + (lap / 0.22) * (W + 160);
-    const y = STREET + 2;
+    const y = P(STREET) + 2;
     const bump = Math.abs(Math.sin(t * 18)) * 1.2;
     ctx.save();
     ctx.translate(x, y - bump);
-    // Phare devant.
     const beam = ctx.createLinearGradient(30, 0, 150, 0);
     beam.addColorStop(0, "rgba(255, 240, 180, .45)");
     beam.addColorStop(1, "rgba(255, 240, 180, 0)");
@@ -953,30 +958,358 @@
       ctx.strokeStyle = INK;
       ctx.stroke();
     }
-    paint(ctx, [[-30, -14], [-10, -20], [14, -20], [26, -34], [32, -34], [30, -14], [20, -8], [-26, -8]], { fill: "#5ce8ff", dark: "rgba(0, 60, 90, .4)", light: "rgba(255,255,255,.5)", shadow: [0, 3], shine: [0, 2], line: 2.4 });
-    // Le livreur : une petite boule casquée.
-    paint(ctx, Ink.soften([[-14, -20], [6, -20], [8, -40], [-4, -50], [-16, -40]], 2), { fill: "#ffb36b", dark: "rgba(140, 60, 0, .35)", shadow: [3, 3], line: 2.2 });
-    paint(ctx, Ink.soften([[-16, -42], [-4, -54], [10, -44], [-4, -42]], 2), { fill: "#e53c3c", line: 2.2 });
+    Ink.paint(ctx, [[-30, -14], [-10, -20], [14, -20], [26, -34], [32, -34], [30, -14], [20, -8], [-26, -8]], { fill: "#5ce8ff", dark: "rgba(0, 60, 90, .4)", light: "rgba(255,255,255,.5)", shadow: [0, 3], shine: [0, 2], line: 2.4 });
+    Ink.paint(ctx, Ink.soften([[-14, -20], [6, -20], [8, -40], [-4, -50], [-16, -40]], 2), { fill: "#ffb36b", dark: "rgba(140, 60, 0, .35)", shadow: [3, 3], line: 2.2 });
+    Ink.paint(ctx, Ink.soften([[-16, -42], [-4, -54], [10, -44], [-4, -42]], 2), { fill: "#e53c3c", line: 2.2 });
     ctx.fillStyle = INK;
     ctx.fillRect(1, -38, 2.4, 3.4);
-    // Caisse de livraison.
-    paint(ctx, [[-40, -46], [-16, -46], [-16, -18], [-40, -18]], { fill: "#ffd23e", dark: "rgba(140, 80, 0, .35)", shadow: [3, 3], line: 2.4 });
-    ctx.font = '700 9px "Monde Oswald", Impact, sans-serif';
+    Ink.paint(ctx, [[-40, -46], [-16, -46], [-16, -18], [-40, -18]], { fill: "#ffd23e", dark: "rgba(140, 80, 0, .35)", shadow: [3, 3], line: 2.4 });
+    ctx.font = `700 9px ${SIGN}`;
     ctx.textAlign = "center";
     ctx.fillStyle = INK;
     ctx.fillText("KAF", -28, -29);
     ctx.restore();
-    const ahead = crowd.some((p) => p.body.y > STREET - 6 && p.body.x - x > 30 && p.body.x - x < 140);
+    const ahead = crowd.some((p) => p.body.y > P(STREET) - 6 && p.body.x - x > 30 && p.body.x - x < 140);
     if (ahead && t - honkAt > 3) {
       honkAt = t;
-      sfx("honk", x, y);
+      window.WorldSound?.play("honk", { x, y });
     }
     if (ahead) Ink.signText(ctx, "POUET POUET", x + 10, y - 76, { size: 14, color: "#fff6d8", seed: 95, tilt: -0.05 });
   }
 
-  // ---------- Devant : vapeur, lumière des réverbères ----------
+  // ---------- Ce qu'on peut faire avec le décor ----------
+  // Les touches de chacun partent avec ses gestes : un appui sur ↓ devant la benne se voit chez tout le
+  // monde, sans message de plus, comme s'asseoir sur une chaise ou atterrir sur un palier. Les tirages (les
+  // phrases, la chaussette qui tombe) viennent de qui l'a fait et d'où : les mêmes partout.
+  const KEY = Physics.KEY;
+  const hash = (text) => {
+    let h = 2166136261;
+    for (const char of String(text)) h = Math.imul(h ^ char.codePointAt(0), 16777619);
+    return h >>> 0;
+  };
+  const luck = (person, t, salt = 0) => seeded(hash(person.id) + Math.round(person.body.x * 10) * 31 + Math.floor(t / 20) * 977 + salt)();
+  const pick = (list, person, t, salt) => list[Math.floor(luck(person, t, salt) * list.length)];
 
-  function steam(ctx, t, x, base, height, active, tint, seed) {
+  // Un bruitage placé dans le décor (coordonnées de l'image).
+  const sfx = (name, x, y, vol = 1) => window.WorldSound?.play(name, { x: P(x), y: P(y), vol });
+  // Une bulle au-dessus d'un point de l'image.
+  const say = (key, x, y, text, t, opts) => note(key, P(x), P(y), text, t, opts);
+
+  const pending = [];
+  const later = (when, fn) => pending.push({ at: when, fn });
+  function runLater(t) {
+    for (let i = pending.length - 1; i >= 0; i -= 1) {
+      if (t >= pending[i].at) pending.splice(i, 1)[0].fn();
+    }
+  }
+  const knock = (x, y, t) => {
+    sfx("thunk", x, y, 0.5);
+    later(t + 0.2, () => sfx("thunk", x, y, 0.45));
+  };
+
+  const OLD_LINES = ["baisse le son, c'est QVGDK", "qui c'est ?", "j'ai déjà donné", "c'est pas l'heure", "laissez-moi regarder ma télé"];
+  const AERIAL_LINES = ["L'ANTENNE !", "qui touche à mon antenne ?!", "ça capte plus là"];
+  const CAT_LINES = ["mrrr.", "mrraou ?", "…", "pfff."];
+  const LAUNDRY_LINES = ["fermé, ça essore", "on lave pas les Kafpoints", "repasse après le rinçage"];
+  const STUDIO_LINES = ["chut, on enregistre", "on est en direct là", "pas maintenant, ça tourne"];
+  const SILL_STUDIO = ["descends de la fenêtre, on enregistre", "y'a quelqu'un sur la fenêtre ?"];
+  const CAFE_LINES = ["c'est ouvert, assieds-toi dehors", "un kafé ? installe-toi", "on fait que des kafés ici"];
+  const SILL_CAFE = ["ma fenêtre c'est pas une terrasse", "descends de là toi"];
+  const ESPRESSO_LINES = ["un kafé serré, un", "et un kafé, un !", "attention c'est chaud"];
+  const FOREST_LINES = ["la Forêt, c'est tout droit", "par là, la Forêt", "suis la flèche"];
+
+  // ↓ devant (debout dans la rue) : x et la demi-largeur de la zone, en coordonnées de l'image.
+  const USES = [
+    {
+      x: BIN.x, half: 52, use: (p, t) => {
+        catAt = t;
+        catLook = Math.sign(p.body.x / K - 190) || 1;
+        kick("bin", t);
+        sfx("squeak", 190, 700, 0.5);
+        say("cat", 190, 650, pick(CAT_LINES, p, t, 1), t + 0.4, { dur: 2.4 });
+      },
+    },
+    {
+      x: OLD_DOOR.x, half: 26, use: (p, t) => {
+        knock(OLD_DOOR.x, 760, t);
+        tvAt = t + 0.4;
+        say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(OLD_LINES, p, t, 2), t + 0.5, { dur: 2.8 });
+      },
+    },
+    { x: 494, half: 28, use: (p, t) => wash(0, t) },
+    {
+      x: MANHOLE.x, half: 32, use: (p, t) => {
+        echoAt = t;
+        sfx("psst", MANHOLE.x, MANHOLE.y, 0.6);
+        say("echo", MANHOLE.x, 760, "ouin ouin…", t + 0.5, { dur: 2.4, color: "#7fd4ff" });
+      },
+    },
+    { x: 641, half: 50, use: (p, t) => wash(2, t) },
+    {
+      x: LAV_DOOR.x, half: 30, use: (p, t) => {
+        knock(LAV_DOOR.x, 740, t);
+        say("laundry", LAV_DOOR.x, 670, pick(LAUNDRY_LINES, p, t, 3), t + 0.5, { dur: 2.6 });
+      },
+    },
+    {
+      x: STUDIO.door, half: 32, use: (p, t) => {
+        knock(STUDIO.door, 740, t);
+        airAt = t;
+        say("studio", STUDIO.door, 600, pick(STUDIO_LINES, p, t, 4), t + 0.5, { dur: 2.6 });
+      },
+    },
+    {
+      x: CAFE.shop, half: 76, use: (p, t) => {
+        espressoAt = t;
+        sfx("pour", CAFE.shop, 700, 0.6);
+        burst("steam", CAFE.shop - 30, 690, 6, t, { spread: 40, up: 50, area: 50 });
+        burst("bean", CAFE.shop, 670, 2, t, { spread: 50, up: 60 });
+        say("cafe", CAFE.shop, 640, pick(ESPRESSO_LINES, p, t, 5), t + 0.3, { dur: 2.4 });
+      },
+    },
+    {
+      x: CAFE.door, half: 30, use: (p, t) => {
+        knock(CAFE.door, 740, t);
+        say("cafe", CAFE.door, 660, pick(CAFE_LINES, p, t, 6), t + 0.5, { dur: 2.6 });
+      },
+    },
+    {
+      x: LAMP.x, half: 18, use: (p, t) => {
+        lampAt = t;
+        sfx("buzzer", LAMP.x, LAMP.y, 0.25);
+        burst("spark", LAMP.x, LAMP.y + 10, 4, t, { spread: 80, up: 40 });
+      },
+    },
+    {
+      x: ARROW.x, half: 42, use: (p, t) => {
+        kick("arrow", t);
+        sfx("thunk", ARROW.x, 640, 0.35);
+        say("arrow", ARROW.x, 560, pick(FOREST_LINES, p, t, 7), t, { dur: 2.4 });
+      },
+    },
+  ];
+
+  // Une machine de la laverie lancée : le hublot s'emballe, ça mousse sous la porte.
+  function wash(i, t) {
+    washAt[i] = t;
+    sfx("whoosh", WASHERS[i][0], WASHERS[i][1], 0.35);
+    later(t + 0.6, () => burst("bubble", LAV_DOOR.x, 796, 6, t + 0.6, { spread: 60, up: 50, area: 40 }));
+  }
+
+  // L'objet devant lequel on se tient (debout dans la rue, à l'arrêt), ou null.
+  function useAt(person) {
+    const body = person.body;
+    if (!body.ground || !land.surfaces.includes(body.ground) || body.sit || body.climb || Math.abs(body.vx) > 60) return null;
+    const x = body.x / K;
+    return USES.find((u) => Math.abs(x - u.x) <= u.half) || null;
+  }
+
+  // L'escalier de secours : chaque palier sonne sous les pieds ; de la benne au toit d'une traite, le
+  // temps s'affiche.
+  const climbsOf = new WeakMap();
+  function stairs(person, ground, t) {
+    const i = LANDINGS.indexOf(ground);
+    if (i >= 0) {
+      kick(`landing${i}`, t);
+      sfx("clink", (ground.x1 + ground.x2) / 2 / K, ground.y1 / K, 0.3);
+      const run = climbsOf.get(person);
+      if (i === 0) climbsOf.set(person, { step: 1, at: t });
+      else if (run && run.step === i) run.step = i + 1;
+      return;
+    }
+    const run = climbsOf.get(person);
+    if (ground === ROOF && run?.step === 3) {
+      const time = t - run.at;
+      climbsOf.delete(person);
+      if (time < 30) {
+        sfx(time < 6 ? "jackpot" : "coin", person.body.x / K, LOGE.floor);
+        note(`stairs-${person.id}`, person.body.x, person.body.y - 96, `escalier : ${time.toFixed(1).replace(".", ",")} s`, t, { big: true, color: "#ffd23e", dur: 3 });
+      }
+    } else if (land.surfaces.includes(ground)) climbsOf.delete(person);
+  }
+
+  // Ce qui se passe quand on atterrit sur quelque chose (même instant chez tout le monde : body.landed).
+  let sillAt = -99;
+  let clongAt = -99;
+  function landedOn(person, ground, t) {
+    const body = person.body;
+    const x = body.x / K;
+    const y = body.y / K;
+    if (ground === BIN_LID) {
+      kick("bin", t);
+      if (t - clongAt > 0.3) {
+        clongAt = t;
+        sfx("clong", BIN.x, BIN.y);
+      }
+    } else if (ground === STAR.top || ground === LOGE_ROOF) {
+      kick("star", t);
+      if (ground === STAR.top) {
+        sfx("coin", STAR.x, STAR.y, 0.6);
+        burst("spark", STAR.x, STAR.y, 6, t, { spread: 120, up: 60, area: 30 });
+      }
+    } else if (AERIAL.bar.includes(ground)) {
+      kick("aerial", t);
+      snowAt = t;
+      sfx("buzzer", TV[0], TV[1], 0.2);
+      say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(AERIAL_LINES, person, t, 8), t + 0.3, { dur: 2.4, color: "#e53c3c" });
+    } else if (ground === LAV_ROOF && (body.landSpeed || 0) > 380) {
+      sfx("thunk", x, y, 0.6);
+      burst("dust", x, y - 2, 4, t, { spread: 90, up: 14, area: 18 });
+    } else if (TANK.cap.includes(ground)) {
+      kick("tank", t);
+      splashAt = t;
+      sfx("plop", x, y);
+      burst("drop", TANK.x, 420, 9, t, { spread: 260, up: 220, area: 80 });
+    } else if (ROPE_SURFACES.includes(ground)) {
+      windAt = t;
+      sfx("flap", x, y, 0.4);
+      // Une chaussette tombe parfois sur le toit d'en dessous.
+      const sock = CLOTHES[1 + Math.floor(luck(person, t, 9) * 2)];
+      if (luck(person, t, 10) < 0.4 && t - sock.fell > 12) {
+        sock.fell = t;
+        sock.floor = floorBelow(sock.x, ropeAt(sock.x), t);
+      }
+    } else if (ground === TABLE_TOP) {
+      kick("table", t);
+      sfx("clink", x, y, 0.5);
+    } else if (CHAIR_SEATS.includes(ground)) {
+      kick(`chair${CHAIR_SEATS.indexOf(ground)}`, t);
+      sfx("squeak", x, y, 0.3);
+    } else if (ground === LAMP.top) {
+      kick("lamp", t);
+      lampAt = t;
+      sfx("clink", x, y, 0.4);
+    } else if (ground === ARROW.top) {
+      kick("arrow", t);
+      sfx("thunk", x, y, 0.35);
+    } else if (STUDIO_SILLS.includes(ground) && t - sillAt > 6) {
+      sillAt = t;
+      say("studio", STUDIO.door, 600, pick(SILL_STUDIO, person, t, 11), t + 0.3, { dur: 2.6 });
+    } else if (CAFE_SILLS.includes(ground) && t - sillAt > 6) {
+      sillAt = t;
+      say("cafe", CAFE.shop + 60, 520, pick(SILL_CAFE, person, t, 12), t + 0.3, { dur: 2.6 });
+    } else if (BOARD_TOP.includes(ground)) sfx("clink", x, y, 0.3);
+    else if (STUDIO_ROOF.includes(ground) && (body.landSpeed || 0) > 300) burst("dust", x, y - 2, 3, t, { spread: 70, up: 12, area: 14 });
+    if (land.surfaces.includes(ground) && (body.landSpeed || 0) > 520) burst("dust", x, y - 2, 4, t, { spread: 80, up: 12, area: 16 });
+  }
+
+  // Ce qu'il y a sous un point de l'image (pour la chaussette qui tombe).
+  function floorBelow(x, y, t) {
+    let best = Infinity;
+    for (const surface of surfaces) {
+      const sy = Physics.surfaceY(surface, P(x), t);
+      if (sy !== null && sy > P(y) + 2 && sy < best) best = sy;
+    }
+    return best / K;
+  }
+
+  const seen = new WeakMap();
+  function uses(t, crowd) {
+    for (const person of crowd) {
+      const body = person.body;
+      const was = seen.get(person) || { down: true, landed: body.landed, bounced: body.bounced, ground: body.ground, sit: body.sit };
+      const down = Boolean(body.k & KEY.down);
+      if (down && !was.down) useAt(person)?.use(person, t);
+      if (body.landed !== was.landed && body.ground) landedOn(person, body.ground, t);
+      if (body.ground !== was.ground && body.ground) stairs(person, body.ground, t);
+      // Le store (le trampoline d'ici) s'enfonce et remonte à chaque rebond.
+      if (body.bounced !== was.bounced) kick("awning", t);
+      seen.set(person, { down, landed: body.landed, bounced: body.bounced, ground: body.ground, sit: body.sit });
+    }
+    // Une tasse devant chaque chaise occupée.
+    CHAIR_SEATS.forEach((seat, i) => {
+      const now = crowd.some((p) => p.body.sit && p.body.ground === seat);
+      if (now && !seated[i]) sfx("clink", CHAIRS[i].cup, TABLE.y, 0.4);
+      seated[i] = now;
+    });
+    // Le néon s'allume en entier quand quelqu'un est sur le panneau ; ON AIR passe en direct à l'antenne.
+    const up = onBoard(crowd);
+    if (up && !neonLit) sfx("coin", 1282, BOARD.top);
+    neonLit = up;
+    neonFull += ((up ? 1 : 0) - neonFull) * 0.08;
+    airOn += ((upTheMast(crowd) ? 1 : 0) - airOn) * 0.1;
+  }
+
+  // La petite flèche au-dessus de ma tête : ↓ devant un objet, ↑ au pied d'une échelle ou du pylône.
+  function useHint(ctx, t, crowd) {
+    const me = crowd.find((p) => p.isMe);
+    if (!me) return;
+    const body = me.body;
+    const spot = useAt(me);
+    const climb = !spot && !body.climb && body.ground && !body.sit && climbs.some((z) => body.x >= z.x1 && body.x <= z.x2 && body.y > z.y1 + 30 && body.y <= z.y2 + 4);
+    if (!spot && !climb) return;
+    const x = spot ? clamp(body.x, P(spot.x - spot.half), P(spot.x + spot.half)) : body.x;
+    const y = body.y - 92 + Math.sin(t * 6) * 4;
+    const up = climb ? -1 : 1;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, TAU);
+    ctx.fillStyle = climb ? "rgba(140, 230, 110, .95)" : "rgba(255, 211, 46, .95)";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#1a1030";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y - 6 * up);
+    ctx.lineTo(x, y + 5 * up);
+    ctx.moveTo(x - 5, y);
+    ctx.lineTo(x, y + 6 * up);
+    ctx.lineTo(x + 5, y);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- Animation ----------
+
+  let lastT = 0;
+  let lastCrowd = [];
+  function animate(ctx, t, crowd) {
+    const dt = Math.min(0.1, Math.max(0, t - lastT));
+    lastT = t;
+    lastCrowd = crowd;
+    uses(t, crowd);
+    runLater(t);
+    onImage(ctx, (c) => {
+      tv(c, t);
+      washers(c, t);
+      manhole(c, t);
+      LANDING_ART.forEach((_, i) => boing(c, picked?.landings[i], `landing${i}`, t, 0.14));
+      boing(c, picked?.star, "star", t, 0.3);
+      boing(c, picked?.aerial, "aerial", t, 0.2);
+      tank(c, t);
+      clothesline(c, t, dt, crowd);
+      onAir(c, t);
+      neon(c, t);
+      coinRain(c, t);
+      boing(c, picked?.bin, "bin", t, 0.08);
+      cat(c, t);
+      boing(c, picked?.awning, "awning", t, 0.2, { top: true });
+      terrace(c, t);
+      lamp(c, t);
+      arrow(c, t);
+      if (t - clongAt < 0.7) {
+        c.save();
+        c.globalAlpha = Math.min(1, (0.7 - (t - clongAt)) * 3);
+        Ink.signText(c, "CLONG !", BIN.x, BIN.y - 50 - (t - clongAt) * 40, { size: 20, color: "#c8f0a0", seed: 94 });
+        c.restore();
+      }
+    });
+    for (const frog of FROGS) {
+      frog.update(dt, t, crowd);
+      frog.draw(ctx, t);
+    }
+    for (const bird of PIGEONS) {
+      bird.update(dt, t, crowd);
+      bird.draw(ctx, t);
+    }
+    scooter(ctx, t, crowd);
+  }
+
+  // ---------- Devant : la vapeur, les particules ----------
+
+  function steam(ctx, t, x, base, height, active, seed) {
     const n = active ? 9 : 3;
     for (let i = 0; i < n; i += 1) {
       const p = (t * (active ? 1.6 : 0.4) + i / n + seed) % 1;
@@ -985,7 +1318,7 @@
       const wob = Math.sin(t * 2 + i * 1.7 + seed * 10) * (4 + p * 12);
       ctx.beginPath();
       ctx.arc(x + wob, y, r, 0, TAU);
-      ctx.fillStyle = `rgba(${tint}, ${(1 - p) * (active ? 0.55 : 0.25)})`;
+      ctx.fillStyle = `rgba(240, 240, 250, ${(1 - p) * (active ? 0.55 : 0.25)})`;
       ctx.fill();
     }
   }
@@ -995,82 +1328,172 @@
   function hissing(t) {
     launchers.forEach((jet, i) => {
       const on = jet.active(t);
-      if (on && !jetsOn[i]) sfx("steam", (jet.x1 + jet.x2) / 2, jet.y2);
+      if (on && !jetsOn[i]) window.WorldSound?.play("steam", { x: (jet.x1 + jet.x2) / 2, y: jet.y2 });
       jetsOn[i] = on;
     });
   }
 
+  let frontT = 0;
   function animateFront(ctx, t, crowd) {
+    const dt = Math.min(0.1, Math.max(0, t - frontT));
+    frontT = t;
     hissing(t);
-    steam(ctx, t, MANHOLE.x, STREET, 300, manholeOn(t), "235, 235, 250", 0.1);
-    steam(ctx, t, (VENT.x1 + VENT.x2) / 2, VENT.top, 220, ventOn(t), "240, 225, 205", 0.4);
-    steam(ctx, t, (CHIMNEY.x1 + CHIMNEY.x2) / 2, CHIMNEY.top - 4, 240, chimneyOn(t), "225, 225, 240", 0.7);
-    // L'odeur du café qui s'échappe de l'extracteur : des grains qui montent.
-    if (ventOn(t)) {
-      for (let i = 0; i < 2; i += 1) {
-        const p = (t * 1.1 + i / 2) % 1;
-        const bx = (VENT.x1 + VENT.x2) / 2 + Math.sin(t * 4 + i * 2) * 8;
-        const by = VENT.top - 26 - p * 150;
-        ctx.save();
-        ctx.globalAlpha = (1 - p) * 0.85;
-        ctx.translate(bx, by);
-        ctx.rotate(t * 2 + i);
-        ctx.fillStyle = "#6b3e1f";
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 6, 8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, -6);
-        ctx.quadraticCurveTo(-2.5, 0, 0, 6);
-        ctx.stroke();
-        ctx.restore();
-      }
+    steam(ctx, t, P(MANHOLE.x), P(MANHOLE.y - 4), 300, manholeOn(t), 0.1);
+    steam(ctx, t, P((VENT.x1 + VENT.x2) / 2), P(VENT.y - 2), 240, ventOn(t), 0.6);
+    onImage(ctx, (c) => drawBits(c, t, dt));
+    if (nightOn < 0.01) {
+      drawNotes(ctx, t);
+      useHint(ctx, t, crowd);
     }
-    LAMPS.forEach((x, i) => {
-      const flicker = i === 1 && Math.sin(t * 17) * Math.sin(t * 2.3) > 0.85 ? 0.4 : 1;
-      const cx = x + 31;
-      const glow = ctx.createRadialGradient(cx, 512, 4, cx, 512, 130);
-      glow.addColorStop(0, `rgba(255, 220, 140, ${0.5 * flicker})`);
-      glow.addColorStop(1, "rgba(255, 220, 140, 0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(cx - 130, 382, 260, 260);
-      ctx.beginPath();
-      ctx.moveTo(cx - 10, 510);
-      ctx.lineTo(cx + 10, 510);
-      ctx.lineTo(cx + 60, STREET + 6);
-      ctx.lineTo(cx - 60, STREET + 6);
-      ctx.closePath();
-      ctx.fillStyle = `rgba(255, 220, 140, ${0.12 * flicker})`;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(cx, 511, 9, 3.4, 0, 0, TAU);
-      ctx.fillStyle = `rgba(255, 245, 200, ${flicker})`;
-      ctx.fill();
+  }
+
+  // ---------- La nuit ----------
+
+  function glow(c, x, y, r, alpha, [red, green, blue]) {
+    const g = c.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha})`);
+    g.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.4})`);
+    g.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const WARM_LIGHT = [255, 200, 110];
+  const GOLD_LIGHT = [255, 210, 120];
+  const RED_LIGHT = [255, 60, 70];
+  const PINK_LIGHT = [255, 100, 205];
+  const BLUE_LIGHT = [120, 180, 255];
+
+  const MOON = [50, 56, 84];
+  // [x, y, rayon, couleur, force, étirement vertical], en coordonnées de l'image.
+  const NIGHT_LIGHTS = [
+    [LAMP.x, 650, 220, WARM_LIGHT, 0.34, 1.1],
+    [CAFE.shop, 720, 190, WARM_LIGHT, 0.32, 0.7],
+    [580, 690, 180, WARM_LIGHT, 0.26, 0.6],
+    [1282, 370, 210, PINK_LIGHT, 0.22, 0.6],
+    [ON_AIR.x, ON_AIR.y, 100, RED_LIGHT, 0.22, 1],
+    [STAR.x, STAR.y, 110, GOLD_LIGHT, 0.24, 1],
+    [TV[0] + 23, TV[1] + 34, 90, BLUE_LIGHT, 0.24, 1],
+    ...[...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map(([x, y, w, h]) => [x + w / 2, y + h / 2, 70, WARM_LIGHT, 0.16, 1]),
+  ];
+  let lightField = null;
+  function buildLightField(image) {
+    const field = document.createElement("canvas");
+    field.width = W;
+    field.height = Maps.H;
+    const g = field.getContext("2d");
+    g.fillStyle = `rgb(${MOON.join(", ")})`;
+    g.fillRect(0, 0, W, Maps.H);
+    g.scale(K, K);
+    g.globalCompositeOperation = "lighter";
+    for (const [x, y, r, [red, green, blue], force, stretch] of NIGHT_LIGHTS) {
+      g.save();
+      g.translate(x, y);
+      g.scale(1, stretch);
+      const pool = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      pool.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${force})`);
+      pool.addColorStop(0.45, `rgba(${red}, ${green}, ${blue}, ${force * 0.55})`);
+      pool.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+      g.fillStyle = pool;
+      g.fillRect(-r, -r, r * 2, r * 2);
+      g.restore();
+    }
+    // Seulement sur le décor : le ciel garde sa nuit.
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(image, 0, 0, W, Maps.H);
+    return field;
+  }
+
+  // Le projecteur du Plateau : depuis le toit de la loge, il balaie le ciel.
+  function searchlight(ctx, t, on) {
+    const x = P(STAR.x);
+    const y = P(LOGE_ROOF.y1 / K);
+    const a = -Math.PI / 2 + Math.sin(t * 0.32) * 0.5;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    const beam = ctx.createLinearGradient(0, 0, 900, 0);
+    beam.addColorStop(0, `rgba(255, 236, 170, ${0.22 * on})`);
+    beam.addColorStop(1, "rgba(255, 236, 170, 0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.lineTo(900, -70);
+    ctx.lineTo(900, 70);
+    ctx.lineTo(0, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Peint après le voile de la nuit : le champ de lumière, le projecteur, puis les sources, nettes.
+  let nightOn = 0;
+  function light(ctx, t, sky) {
+    const on = smooth(0.22, 0.6, 1 - sky.light);
+    nightOn = on;
+    if (on < 0.01) return;
+    const image = place();
+    if (image && !lightField) lightField = buildLightField(image);
+    if (lightField) {
+      ctx.save();
+      ctx.globalCompositeOperation = "color-dodge";
+      ctx.globalAlpha = on;
+      ctx.drawImage(lightField, 0, 0, W, Maps.H);
+      ctx.restore();
+    }
+    searchlight(ctx, t, on);
+    const lit = lampOn(t);
+    onImage(ctx, (c) => {
+      c.globalCompositeOperation = "screen";
+      glow(c, LAMP.x, LAMP.y, 70, 0.6 * on * lit, WARM_LIGHT);
+      BOARD.lamps.forEach((x) => glow(c, x, BOARD.top + 2, 40, 0.5 * on, WARM_LIGHT));
+      glow(c, ON_AIR.x, ON_AIR.y, 60, 0.4 * on * airBlink(t), RED_LIGHT);
+      glow(c, MAST.x, MAST.lamp, 26, (t % 1.4) < 0.5 || airOn > 0.5 ? 0.7 * on : 0, RED_LIGHT);
+      glow(c, STAR.x, STAR.y, 48, 0.5 * on, GOLD_LIGHT);
+      glow(c, 1282, 360, 150, 0.22 * on * (0.7 + 0.3 * neonFull), PINK_LIGHT);
+
+      c.globalCompositeOperation = "source-over";
+      c.globalAlpha = on;
+      if (picked) {
+        picked.windows.forEach((piece) => drawPicked(c, piece));
+        picked.shops.forEach((piece) => drawPicked(c, piece));
+        if (lit > 0.5) drawPicked(c, picked.lampGlass);
+      }
+      tv(c, t, on);
+      // Les enseignes restent lisibles dans le noir.
+      c.globalAlpha = on * 0.75;
+      signs(c);
+      c.globalAlpha = on;
+      onAir(c, t, on);
+      neon(c, t, on);
+      coinRain(c, t);
     });
+    drawNotes(ctx, t);
+    useHint(ctx, t, lastCrowd);
   }
 
   Maps.define({
     id: "toits",
     name: "Les Toits",
-    spawn: { x: 1236, y: gy(1236) - 2 },
+    art: { place: "/assets/monde/toits/toits.webp?v=1" },
+    spawn: { x: P(1000), y: P(STREET) - 2 },
     surfaces,
     climbs,
     launchers,
-    // L'antenne du Studio Immigré émet Immigré FM, seulement pour qui s'y colle (le mât, du faîte à la pointe).
-    radios: [{ x: STUDIO.ridgeX, y: 100, y2: STUDIO.ridge, full: 40, range: 170 }],
+    // L'antenne du studio Immigré émet Immigré FM, seulement pour qui s'y colle (le mât, de la plateforme à la pointe).
+    radios: [{ x: P(MAST.x), y: P(MAST.top), y2: P(TOWER.top), full: 40, range: 170 }],
+    sky: SKY,
     exits: [
       { side: "right", to: "foret", spawn: { x: 44, y: 498, d: 1 } },
-      { to: "plateau", door: { x: BOOTH.door, y: OLD.terrace, w: 36 }, spawn: { x: 80, y: 630, d: 1 } },
+      // La loge, sur le toit du vieil immeuble, mène au Plateau QVGDK.
+      { to: "plateau", door: { x: P(LOGE.door), y: P(LOGE.floor), w: P(46) }, spawn: { x: 80, y: 630, d: 1 } },
     ],
-    sky: { bottom: 640 },
     paintSky,
     animateSky,
     paintBack,
-    paintFront,
     animate,
     animateFront,
+    animateLight: light,
   });
 })();

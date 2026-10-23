@@ -1260,7 +1260,7 @@
     surfaces,
     climbs,
     exits: [
-      { to: "toits", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 253, y: 280, d: 1 } },
+      { to: "toits", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 240, y: 218, d: 1 } },
     ],
     art: { studio: "/assets/monde/plateau/studio.webp?v=1" },
     paintSky,
