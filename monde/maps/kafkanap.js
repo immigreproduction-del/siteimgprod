@@ -7,7 +7,8 @@
    (↓ pour s'y asseoir : il claque) ; coin du dossier → lampe boule (↓ dessus : on l'allume ou
    l'éteint) ; dossier → accoudoir droit → parquet.
    Ce qui vit : la LED derrière le canapé change lentement de couleur ; le soir, la pièce s'assombrit
-   et la lampe s'allume toute seule. Bord gauche : Kafville ; bord droit : la Kafkuisine. */
+   et la lampe s'allume toute seule. Bord gauche : Kafville ; bord droit : la Kafkuisine ; ↓ sur le
+   parquet, juste avant : le Kafsetup. */
 (() => {
   "use strict";
 
@@ -357,6 +358,7 @@
     exits: [
       { side: "left", to: "kafville", spawn: { x: 185, y: 442, d: 1 } },
       { side: "right", to: "kafkuisine", spawn: { x: 40, y: 655, d: 1 } },
+      { to: "kafsetup", door: { x: 1241, w: 44, y: 690 }, spawn: { x: 815, y: 583, d: -1 } },
     ],
     paintSky,
     animate,

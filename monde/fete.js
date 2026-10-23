@@ -52,6 +52,7 @@
     boite: [[300, 605, 20], [860, 605, 20], [1230, 464, 14]],
     kafkanap: [[400, 632, 22], [880, 624, 22]],
     kafkuisine: [[520, 655, 20], [600, 333, 13], [440, 348, 13]],
+    kafsetup: [[150, 568, 20], [960, 585, 20], [1110, 585, 19], [425, 188, 12]],
   };
   // Toiles d'araignée : [x, y du coin, taille, sens en x, sens en y].
   const WEBS = {
@@ -64,6 +65,7 @@
     boite: [[0, 0, 120, 1, 1], [W, 0, 120, -1, 1]],
     kafkanap: [[0, 0, 110, 1, 1], [W, 0, 90, -1, 1]],
     kafkuisine: [[0, 0, 100, 1, 1], [W, 0, 120, -1, 1]],
+    kafsetup: [[0, 0, 110, 1, 1], [W, 0, 80, -1, 1]],
   };
   // Chauves-souris pendues au plafond, dedans : [x, y du point d'accroche].
   const ROOSTS = {
