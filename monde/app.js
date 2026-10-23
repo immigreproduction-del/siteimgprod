@@ -16,6 +16,7 @@
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
   const Fete = window.WorldFete;
+  const Duels = window.WorldDuels;
   const W = 1280;
   const H = 720;
   const LOOK_KEY = "monde-look";
@@ -317,6 +318,8 @@
         // Mes amis et mes demandes en attente (le serveur les a lus en m'ouvrant la porte).
         Amis?.welcome(message);
         Fete?.welcome();
+        // Les défis en cours dans ce lieu (morpion, chifoumi).
+        Duels?.welcome(message.duels || []);
         // idle : déjà immobile depuis un moment (reconnexion en plein dodo) ; le lieu le redit à ceux qui arrivent.
         // spell : mon sort en cours, venu avec moi d'un autre lieu.
         const spell = Fete?.carry(me, now);
@@ -499,6 +502,11 @@
         if (typeof message.o === "string" && message.s && typeof message.s === "object" && Number.isFinite(message.at)) world.map.onShare?.(message.o, message.s, message.at / 1000, world.people.get(message.id) || null, clock());
         break;
       }
+      // Un défi lancé, accepté, joué ou fini (duels.js).
+      case "duel":
+      case "duel-no":
+        Duels?.receive(message);
+        break;
       case "slow":
         flash(message.what === "snd" ? "Doucement avec la soundboard." : message.what === "social" ? "Doucement, une chose à la fois." : "Doucement, une bulle à la fois.");
         break;
@@ -1623,6 +1631,14 @@
       button.addEventListener("click", () => gesture(index, person));
       gestes.append(button);
     });
+    // Défier au morpion ou au chifoumi : quelqu'un du même lieu, une partie à la fois.
+    $("#mondeCardDuel").hidden = !Duels || person.isMe || !world.online;
+    for (const [id, game] of [["#mondeCardMorpion", "morpion"], ["#mondeCardChifoumi", "chifoumi"]]) {
+      const button = $(id);
+      button.disabled = Boolean(Duels?.busy());
+      button.title = button.disabled ? "Finis d'abord ta partie" : `Défier ${person.name}`;
+      button.onclick = () => { openCard(null); Duels.challenge(person, game); };
+    }
     const kick = $("#mondeCardKick");
     kick.hidden = !world.admin;
     kick.onclick = () => { send({ t: "kick", id: person.id }); openCard(null); };
@@ -1834,6 +1850,14 @@
       mapId: () => world.mapId,
     });
     Fete?.build({ send, me: () => world.me });
+    // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
+    Duels?.build({
+      send, flash,
+      me: () => world.me,
+      people: () => world.people,
+      sound: (name) => Sound.play(name),
+      announce: (parts, icon) => Chat.system(parts.map((part) => (typeof part === "string" ? part : who(world.people.get(part.id) || part))), { icon }),
+    });
     Plan?.build({
       counts: () => world.mapCounts,
       total: () => Math.max(world.population, world.people.size || 1),

@@ -196,6 +196,38 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-card-gestes button { display: grid; width: 34px; height: 34px; padding: 0; place-items: center; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); font-size: 18px; line-height: 1; }
 .monde-card-gestes button:hover { background: var(--surface-3); }
 .monde-card-gestes button:active { transform: scale(.92); }
+.monde-card-duel { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
+.monde-card-duel[hidden] { display: none; }
+.monde-card-duel span { flex-basis: 100%; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-align: center; text-transform: uppercase; }
+.monde-card-duel .monde-button { flex: 1; padding: 0 8px; }
+.monde-card-duel .monde-button:disabled { opacity: .5; cursor: default; }
+
+/* ---------- Défis : morpion et chifoumi (duels.js), en haut à gauche de la scène ---------- */
+.monde-duel { position: absolute; top: 10px; left: 10px; z-index: 4; display: grid; justify-items: center; gap: 10px; width: 236px; padding: 16px 16px 14px; text-align: center; animation: monde-drop .18s ease-out; }
+.monde-duel[hidden] { display: none; }
+.monde-duel[data-state="ask"] { border-color: rgba(255, 210, 62, .45); }
+.monde-duel h3 { margin: 0; color: var(--gold); font: 700 18px var(--sign); letter-spacing: .04em; }
+.monde-duel-status { margin: -4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.monde-duel-body { display: grid; justify-items: center; gap: 8px; width: 100%; }
+.monde-duel-grid { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 56px; gap: 5px; }
+.monde-duel-grid button { padding: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); color: var(--text); font: 700 30px var(--sign); line-height: 1; transition: background .12s, border-color .12s, transform .1s; }
+.monde-duel-grid button:not(:disabled):hover { border-color: rgba(255, 210, 62, .45); background: var(--surface-3); }
+.monde-duel-grid button:not(:disabled):active { transform: scale(.94); }
+.monde-duel-grid .is-x { color: var(--pink); }
+.monde-duel-grid .is-o { color: #62d9ff; }
+.monde-duel-grid .is-row { border-color: var(--gold); background: rgba(255, 210, 62, .16); box-shadow: 0 0 12px rgba(255, 210, 62, .35); }
+.monde-duel-score { font: 700 30px var(--sign); letter-spacing: .06em; }
+.monde-duel-last { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.monde-duel-hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.monde-duel-hands button { display: grid; gap: 3px; padding: 8px 2px 6px; place-items: center; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: 11px; font-weight: 700; transition: background .12s, border-color .12s, transform .1s; }
+.monde-duel-hands button span { font-size: 26px; line-height: 1; }
+.monde-duel-hands button:not(:disabled):hover { border-color: rgba(255, 210, 62, .45); background: var(--surface-3); }
+.monde-duel-hands button:not(:disabled):active { transform: scale(.94); }
+.monde-duel-hands button:disabled { opacity: .45; }
+.monde-duel-hands .is-mine, .monde-duel-hands .is-mine:disabled { border-color: var(--gold); background: rgba(255, 210, 62, .16); opacity: 1; }
+.monde-duel :is(.monde-duel-grid, .monde-duel-hands) button:disabled { cursor: default; }
+.monde-duel :is(.monde-duel-grid, .monde-duel-hands) button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.monde-duel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
 
 /* Ma fiche : niveau, XP, ce qui en rapporte, Kafpoints */
 .monde-profile { position: absolute; top: 10px; right: 10px; z-index: 5; display: grid; gap: 12px; width: min(300px, calc(100% - 20px)); max-height: calc(100% - 20px); padding: 18px 18px 16px; overflow: auto; animation: monde-drop .18s ease-out; }
@@ -449,9 +481,15 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-send span { display: none; }
   .monde-look-body { grid-template-columns: 1fr; justify-items: center; }
   .monde-sound, .monde-card, .monde-profile, .monde-bar, .monde-friends { top: 8px; right: 8px; }
+  /* La fiche déborde de la petite scène : elle passe devant la manette tactile (ses boutons Défier). */
+  .monde-card { z-index: 6; }
   /* Le plan et les amis : la scène est trop petite, ils remontent du bas de l'écran. */
   .monde-plan, .monde-friends { position: fixed; top: auto; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); left: max(10px, env(safe-area-inset-left)); z-index: 20; width: auto; max-height: min(72dvh, calc(100dvh - 110px)); background: #181127; transform: none; animation: monde-rise .2s ease-out; }
   .monde-plan { padding: 14px 12px 12px; }
+  /* Un défi aussi : posé sur le fil du tchat (la barre du tchat reste libre), avec des cases assez grandes pour le doigt. */
+  .monde-duel { position: fixed; top: auto; right: max(10px, env(safe-area-inset-right)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 54px); left: max(10px, env(safe-area-inset-left)); z-index: 20; width: auto; max-height: calc(100dvh - 84px); overflow: auto; background: #181127; animation: monde-rise .2s ease-out; }
+  .monde-duel-grid { grid-template-columns: repeat(3, 64px); grid-auto-rows: 64px; }
+  .monde-duel-hands { max-width: 320px; }
   .monde-plan-name { padding: 10px 4px 3px; font-size: 10px; }
   .monde-plan-you { top: 3px; left: 3px; padding: 1px 5px; font-size: 9px; }
   .monde-plan-count { top: 3px; right: 3px; padding: 1px 5px; font-size: 10px; }

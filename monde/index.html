@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=18" />
+    <link rel="stylesheet" href="/monde/monde.css?v=19" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -124,6 +124,11 @@
           <strong id="mondeCardName"></strong>
           <small class="monde-card-level" id="mondeCardLevel"></small>
           <div class="monde-card-gestes" id="mondeCardGestes" role="group" aria-label="Gestes"></div>
+          <div class="monde-card-duel" id="mondeCardDuel" role="group" aria-labelledby="mondeCardDuelLabel">
+            <span id="mondeCardDuelLabel">Défier</span>
+            <button class="monde-button" id="mondeCardMorpion" type="button">⭕ Morpion</button>
+            <button class="monde-button" id="mondeCardChifoumi" type="button">✊ Chifoumi</button>
+          </div>
           <div class="monde-card-actions">
             <button class="monde-primary" id="mondeCardTchin" type="button" hidden>Trinquer</button>
             <button class="monde-button" id="mondeCardGift" type="button" hidden>Offrir un verre</button>
@@ -262,7 +267,8 @@
     <script src="/monde/chat.js?v=4" defer></script>
     <script src="/monde/amis.js?v=1" defer></script>
     <script src="/monde/plan.js?v=4" defer></script>
+    <script src="/monde/duels.js?v=1" defer></script>
     <script src="/monde/fete.js?v=7" defer></script>
-    <script src="/monde/app.js?v=35" defer></script>
+    <script src="/monde/app.js?v=36" defer></script>
   </body>
 </html>
