@@ -296,6 +296,15 @@
   // autres avec son heure (map.onShare) et le redonne à ceux qui arrivent (map.shared).
   Maps.share = (o, s, keep = false) => world.online && send({ t: "prop", o, s, ...(keep && { keep: true }) });
 
+  // Une canette gratuite du frigo du studio (color : 0 à 4) : le serveur la met dans ma main, comme un verre du
+  // KafBar (tout le lieu la voit, on peut trinquer), et son reçu me suit de lieu en lieu. Rend un message si
+  // elle ne part pas, sinon rien.
+  Maps.soda = (color) => {
+    if (!world.online) return "hors ligne";
+    if (holding(world.me)) return "ton verre d'abord";
+    return send({ t: "soda", c: color }) ? "" : "hors ligne";
+  };
+
   function receive(message) {
     const now = performance.now();
     switch (message.t) {

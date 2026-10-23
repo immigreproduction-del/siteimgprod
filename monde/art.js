@@ -139,6 +139,12 @@
     kebab: { glass: "kebab", sauce: "#ff5f9e" },
     kebabalg: { glass: "kebab", sauce: "#ffa21f" },
     the: { glass: "tea", top: "#f2ad45", bottom: "#b8601a" },
+    // Les canettes du frigo du studio (soda0 à soda4, gratuites).
+    soda0: { glass: "can", body: "#ff5fb4" },
+    soda1: { glass: "can", body: "#ffd23e" },
+    soda2: { glass: "can", body: "#ff9a3c" },
+    soda3: { glass: "can", body: "#7dff6a" },
+    soda4: { glass: "can", body: "#4fe0ff" },
   };
   const GLASS = "rgba(220, 235, 255, .3)";
   const GLASS_LINE = "#1f1226";
@@ -158,8 +164,42 @@
     else if (style.glass === "bowl") bowl(ctx, style, level);
     else if (style.glass === "kebab") kebab(ctx, style, level);
     else if (style.glass === "tea") tea(ctx, style, level);
+    else if (style.glass === "can") can(ctx, style, level);
     else tall(ctx, style, level);
     ctx.restore();
+  }
+
+  // Une canette de soda : le corps de sa couleur, une bande claire, le dessus en alu avec sa languette. Elle ne
+  // se vide pas à l'œil ; quand il n'en reste presque plus (level), le haut s'assombrit.
+  function can(ctx, style, level) {
+    const w = 8.6;
+    const h = 15;
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = GLASS_LINE;
+    roundRect(ctx, -w / 2, -h, w, h, 2.2);
+    ctx.fillStyle = style.body;
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, .55)";
+    ctx.fillRect(-w / 2 + 1.2, -h * 0.62, w - 2.4, 3.2);
+    ctx.fillStyle = "rgba(255, 255, 255, .7)";
+    ctx.fillRect(-w / 2 + 1.1, -h + 2.2, 1.2, h - 5);
+    ctx.fillStyle = "#e6e8f2";
+    ctx.beginPath();
+    ctx.ellipse(0, -h, w / 2, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.beginPath();
+    ctx.moveTo(-1.6, -h - 0.2);
+    ctx.lineTo(1.6, -h - 0.2);
+    ctx.stroke();
+    if (level < 0.35) {
+      ctx.fillStyle = "rgba(20, 8, 30, .22)";
+      roundRect(ctx, -w / 2, -h, w, h * 0.4, 2.2);
+      ctx.fill();
+    }
   }
 
   // De la vapeur qui ondule au-dessus d'une boisson chaude (moins quand il n'en reste plus beaucoup).

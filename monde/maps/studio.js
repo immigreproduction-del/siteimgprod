@@ -15,7 +15,7 @@
      s'affolent), la platine de gauche et celle de droite (scratch), les pads (un motif), le caisson (BOOM) ;
    - s'asseoir : le fauteuil (il pivote, et la régie s'ouvre), le tabouret sous le clavier (un petit saut :
      le beatmaker joue tant qu'on y est), le canapé et ses accoudoirs, le rebord de la fenêtre, le poteau
-     de la mezzanine, devant le frigo (une canette) ;
+     de la mezzanine, devant le frigo (une vraie canette, qu'on garde en main comme un verre du KafBar) ;
    - atterrir : l'étagère (la flight case s'ouvre, le carton saute, la plante, ON AIR grésille dessous), le
      portemanteau, les enceintes (la membrane cogne), l'ampli, la console (les LED s'affolent), le pot à
      crayons (ils volent), le fauteuil, l'écran (on te le fait remarquer), la cabine, la médaille (elle
@@ -116,7 +116,9 @@
   // La cabine : le haut de son cadre, la médaille dorée posée dessus, la vitre, le micro, le casque pendu,
   // les deux spots du plafond.
   const BOOTH = { top: span(992, 1378, 432), glass: [1012, 452, 346, 206], mic: [1153, 545], phones: [1303, 553], spots: [[1085, 460], [1238, 460]] };
-  const MEDAL = { x: 1187, y: 390, r: 46, top: span(1165, 1209, 345) };
+  // La médaille : le centre et le rayon mesurés sur l'illustration (r : le bord extérieur, face : le disque
+  // doré à l'intérieur du liseré sombre, où se pose le logo).
+  const MEDAL = { x: 1188, y: 392.75, r: 49, face: 39, top: span(1165, 1209, 345) };
 
   // Le coin beatmaking : les deux platines, les pads (5 × 3), le petit moniteur derrière, le clavier, le
   // tabouret, la lampe de bureau, l'étagère de droite et son bac de vinyles, le caisson de basse (un
@@ -880,18 +882,18 @@
 
   // La médaille dorée : le logo d'Immigré, un reflet qui passe ; elle tourne quand on lui saute dessus.
   function medal(c, t) {
-    const { x, y, r } = MEDAL;
+    const { x, y, face } = MEDAL;
     const age = since("medal", t);
     const turn = age < 1.6 ? (1 - Math.exp(-age * 3)) * TAU * 2 : 0;
     c.save();
     c.beginPath();
-    c.arc(x, y, r - 3, 0, TAU);
+    c.arc(x, y, face - 0.5, 0, TAU);
     c.clip();
     c.translate(x, y);
     c.rotate(turn);
-    if (IMG.ip) c.drawImage(IMG.ip, -r + 4, -r + 4, (r - 4) * 2, (r - 4) * 2);
+    if (IMG.ip) c.drawImage(IMG.ip, -face, -face, face * 2, face * 2);
     c.restore();
-    shine(c, x, y, r - 3, t, 11);
+    shine(c, x, y, face - 0.5, t, 11);
   }
 
   // Un reflet qui balaie un disque doré, de temps en temps (period s), ou tout de suite (kicked).
@@ -1250,8 +1252,13 @@
       fridgeAt = t;
       sfx("pschitt", FRIDGE.x, 250);
       burst("mist", FRIDGE.x, 240, 6, t, { spread: 80, up: 10, area: 60 });
-      burst("can", FRIDGE.x, 280, 1, t, { vx: (x < FRIDGE.x ? -1 : 1) * 60, spread: 20, up: 200, color: PAD_COLORS[Math.floor(luck(person, t, 9) * 5)] });
-      say("fridge", FRIDGE.x, 130, pickOf(FRIDGE_LINES, person, t, 9), t + 0.3, { dur: 2 });
+      // Une vraie canette (gratuite) : le serveur la met en main, tout le studio la voit, et elle nous suit
+      // d'un lieu à l'autre comme un verre du KafBar. Pas deux verres : celui qu'on a d'abord.
+      const full = Boolean(person.drink && performance.now() < person.drink.until);
+      const color = Math.floor(luck(person, t, 9) * 5);
+      if (!full) burst("can", FRIDGE.x, 280, 1, t, { vx: (x < FRIDGE.x ? -1 : 1) * 60, spread: 20, up: 200, color: PAD_COLORS[color] });
+      const refused = person.isMe ? (full ? "ton verre d'abord" : Maps.soda?.(color)) : "";
+      say("fridge", FRIDGE.x, 130, refused || pickOf(FRIDGE_LINES, person, t, 9), t + 0.3, { dur: 2 });
     } else if (surface === STOOL) sfx("squeak", x, 730, 0.3);
   }
 
@@ -1461,34 +1468,6 @@
 
   // ---------- Devant : la canette, les particules, la nuit, les bulles ----------
 
-  // Accroupi devant le frigo : une canette en main, et une gorgée de temps en temps.
-  const sips = new WeakMap();
-  function cans(ctx, t, crowd) {
-    for (const person of crowd) {
-      const body = person.body;
-      if (!body.sit || body.ground !== FRIDGE_SPOT) continue;
-      const x = body.x + body.d * 14;
-      const y = body.y - 28;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(body.d * 0.15);
-      Art.roundRect(ctx, -4.5, -8, 9, 16, 2.5);
-      ctx.fillStyle = PAD_COLORS[hash(person.id) % 5];
-      ctx.fill();
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.fillStyle = "#e8e8f0";
-      ctx.fillRect(-3.5, -7, 7, 2);
-      ctx.restore();
-      const last = sips.get(person) ?? t;
-      if (t - last > 3.5) {
-        sips.set(person, t);
-        window.WorldSound?.play("slurp", { x: body.x, y: body.y, vol: 0.5 });
-      } else if (!sips.has(person)) sips.set(person, t);
-    }
-  }
-
   // Le soir, le studio se tamise (derrière les persos) : un voile bleu nuit, troué par les lampes,
   // l'écran, le frigo, la cabine, ON AIR.
   let veilCanvas = null;
@@ -1548,7 +1527,6 @@
   function animateFront(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
-    cans(ctx, t, crowd);
     onImage(ctx, (c) => drawBits(c, t, dt));
     drawNotes(ctx, t);
     useHint(ctx, t, crowd);
