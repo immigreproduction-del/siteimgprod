@@ -11,6 +11,12 @@
   const HANDS = { p: { label: "Pierre", icon: "✊" }, f: { label: "Feuille", icon: "✋" }, c: { label: "Ciseaux", icon: "✌️" } };
   const ASK_MS = 25 * 1000;     // sans réponse, le défi tombe
   const SHOW_MS = 12 * 1000;    // une partie finie reste affichée
+  // Une manche de chifoumi se joue en spectacle : chi… fou… mi ! (trois secousses des poings), les mains
+  // s'ouvrent, la gagnante écrase l'autre (à égalité, elles se cognent), puis seulement le score bouge.
+  const SHAKE_MS = 450;
+  const REVEAL_AT = 3 * SHAKE_MS;
+  const STRIKE_AT = REVEAL_AT + 450;
+  const ROUND_MS = STRIKE_AT + 1150;
   const NO = {
     absent: "Cette personne n'est plus dans le coin.",
     occupé: "Déjà en plein défi, réessaie tout à l'heure.",
@@ -25,6 +31,7 @@
   let dropped = "";             // le défi que je viens d'annuler ou de refuser : pas d'écran de fin
   let askTimer = 0;
   let closeTimer = 0;
+  let show = null;              // { id, round, timers } : la manche de chifoumi en train de se jouer à l'écran
 
   const meId = () => options?.me()?.id || "";
   const sideOf = (duel) => (duel.a === meId() ? "a" : duel.b === meId() ? "b" : "");
@@ -66,9 +73,12 @@
     if (!duel?.id) return;
     const before = duels.get(duel.id) || null;
     duels.set(duel.id, duel);
+    // Une manche de chifoumi vient de tomber : le t'chat et l'écran de fin attendent qu'elle soit jouée.
+    const fresh = !quiet && duel.g === "chifoumi" && before?.st === "play" && Boolean(duel.last) && duel.last.round !== before.last?.round;
+    const wait = fresh ? ROUND_MS : 0;
     if (duel.st === "end") {
-      if (!quiet && before?.st === "play" && duel.win !== null && duel.win !== undefined) announce(duel);
-      setTimeout(() => { if (duels.get(duel.id) === duel) duels.delete(duel.id); }, SHOW_MS + 1000);
+      if (!quiet && before?.st === "play" && duel.win !== null && duel.win !== undefined) setTimeout(() => announce(duel), wait);
+      setTimeout(() => { if (duels.get(duel.id) === duel) duels.delete(duel.id); }, SHOW_MS + wait + 1000);
     }
     const side = sideOf(duel);
     if (!side) return;
@@ -77,11 +87,12 @@
     const shown = duels.get(mine);
     if (duel.st === "end" && mine && mine !== duel.id && shown && shown.st !== "end") return;
     mine = duel.id;
-    if (!quiet) cue(before, duel, side);
+    if (fresh) play(duel, side);
+    else if (!quiet) cue(before, duel, side);
     clearTimeout(askTimer);
     if (duel.st === "ask" && side === "a") askTimer = setTimeout(() => act(duel, "no", { late: true }), ASK_MS);
     clearTimeout(closeTimer);
-    if (duel.st === "end") closeTimer = setTimeout(() => { if (mine === duel.id) close(); }, SHOW_MS);
+    if (duel.st === "end") closeTimer = setTimeout(() => { if (mine === duel.id) close(); }, SHOW_MS + wait);
     render();
   }
 
@@ -108,12 +119,66 @@
       if (duel.g === "morpion") {
         if (before?.cells && before.cells !== duel.cells) sound("plop");
         if (duel.turn === side && before?.turn !== side) setTimeout(() => sound("blip"), 150);
-      } else if (duel.last && duel.last.round !== before?.last?.round) sound("pop");
-    } else if (before && before.st !== "end") {
-      if (duel.win === side) sound("jackpot");
-      else if (duel.win === "") sound("pop");
-      else if (duel.win) sound("honk");
-    }
+      }
+    } else if (before && before.st !== "end") ending(duel, side);
+  }
+  function ending(duel, side) {
+    if (duel.win === side) options.sound("jackpot");
+    else if (duel.win === "") options.sound("pop");
+    else if (duel.win) options.sound("honk");
+  }
+
+  // La manche jouée à l'écran. Les deux choix n'arrivent qu'ici, une fois les deux mains jouées.
+  function play(duel, side) {
+    stop();
+    const last = duel.last;
+    const result = last.w === "" ? "tie" : last.w === side ? "win" : "lose";
+    show = { id: duel.id, round: last.round, timers: [] };
+    const ring = () => panel()?.querySelector(".monde-duel-arena");
+    const chant = (text) => { const node = ring()?.querySelector(".monde-duel-chant"); if (node) node.textContent = text; };
+    const at = (ms, step) => show.timers.push(setTimeout(step, ms));
+    options.sound("thunk");
+    at(SHAKE_MS, () => { chant("fou…"); options.sound("thunk"); });
+    at(2 * SHAKE_MS, () => { chant("mi !"); options.sound("whoosh"); });
+    at(REVEAL_AT, () => {
+      const node = ring();
+      if (!node) return;
+      node.querySelector(".is-me i").textContent = HANDS[last[side]].icon;
+      node.querySelector(".is-them i").textContent = HANDS[last[side === "a" ? "b" : "a"]].icon;
+      node.dataset.phase = "show";
+      options.sound("pop");
+    });
+    at(STRIKE_AT, () => {
+      const node = ring();
+      if (node) Object.assign(node.dataset, { phase: "strike", result });
+      chant(result === "tie" ? "Égalité !" : result === "win" ? "Pour toi !" : `Pour ${otherName(duel, side)}`);
+      options.sound(result === "tie" ? "clong" : "crunch");
+    });
+    at(ROUND_MS, () => {
+      show = null;
+      render();
+      if (last.w) panel()?.querySelector(".monde-duel-score")?.classList.add("is-bump");
+      if (duel.st === "end" && mine === duel.id) ending(duel, side);
+    });
+  }
+  function stop() {
+    for (const timer of show?.timers || []) clearTimeout(timer);
+    show = null;
+  }
+
+  // Les deux poings face à face, pour la manche en train de se jouer.
+  function arena(duel, side) {
+    const node = el("div", "monde-duel-arena");
+    node.dataset.phase = "shake";
+    const fighter = (who, label) => {
+      const box = el("div", `monde-duel-fighter is-${who}`);
+      const hand = el("span", "monde-duel-hand");
+      hand.append(el("i", "", HANDS.p.icon));
+      box.append(hand, el("small", "", label));
+      return box;
+    };
+    node.append(fighter("me", "Toi"), el("b", "monde-duel-chant", "Chi…"), fighter("them", otherName(duel, side)));
+    return node;
   }
 
   // ---------- Le panneau ----------
@@ -122,6 +187,7 @@
 
   function close() {
     clearTimeout(closeTimer);
+    stop();
     mine = "";
     panel().hidden = true;
   }
@@ -174,12 +240,16 @@
     return node;
   }
 
-  // Le score du chifoumi, de mon côté d'abord, et la dernière manche jouée.
-  function score(duel, side) {
+  // Le score du chifoumi, de mon côté d'abord, et la dernière manche jouée. Pendant que la manche
+  // se joue à l'écran (before), le score d'avant elle.
+  function score(duel, side, before = false) {
     const other = side === "a" ? "b" : "a";
-    const [mineScore, theirs] = side === "a" ? duel.score : [...duel.score].reverse();
-    const nodes = [el("div", "monde-duel-score", `${mineScore} – ${theirs}`)];
     const last = duel.last;
+    const points = [...duel.score];
+    if (before && last?.w) points[last.w === "a" ? 0 : 1] -= 1;
+    const [mineScore, theirs] = side === "a" ? points : points.reverse();
+    const nodes = [el("div", "monde-duel-score", `${mineScore} – ${theirs}`)];
+    if (before) return nodes;
     if (last && HANDS[last[side]] && HANDS[last[other]]) {
       const verdict = last.w === "" ? "égalité" : last.w === side ? "pour toi !" : `pour ${otherName(duel, side)}`;
       nodes.push(el("p", "monde-duel-last", `Manche ${last.round} : ${HANDS[last[side]].icon} contre ${HANDS[last[other]].icon}, ${verdict}`));
@@ -193,12 +263,18 @@
     if (!root || !duel) { if (root) root.hidden = true; return; }
     const side = sideOf(duel);
     const name = otherName(duel, side);
+    // La manche se joue à l'écran : rien ne bouge avant la fin (l'autre peut déjà choisir la suivante).
+    if (show?.id === duel.id && root.querySelector(".monde-duel-arena")) return;
     const title = el("h3");
     const status = el("p", "monde-duel-status");
     const body = el("div", "monde-duel-body");
     const actions = el("div", "monde-duel-actions");
 
-    if (duel.st === "ask" && side === "a") {
+    if (show?.id === duel.id) {
+      title.textContent = `Chifoumi contre ${name}`;
+      status.textContent = `Manche ${show.round}`;
+      body.append(...score(duel, side, true), arena(duel, side));
+    } else if (duel.st === "ask" && side === "a") {
       title.textContent = `Défi ${duel.g === "morpion" ? "au morpion" : "au chifoumi"}`;
       status.textContent = `${name} doit répondre…`;
       actions.append(button("Annuler", "monde-button", () => drop(duel)));
@@ -251,6 +327,7 @@
   function welcome(list) {
     duels.clear();
     clearTimeout(askTimer);
+    stop();
     close();
     for (const duel of Array.isArray(list) ? list : []) take(duel, true);
   }
