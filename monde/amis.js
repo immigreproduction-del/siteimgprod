@@ -2,6 +2,9 @@
    Amis : on demande depuis la fiche de quelqu'un (il faut être au même endroit) ; l'autre accepte depuis
    le tchat ou sa liste. La liste dit où sont ses amis en ligne, sans raccourci pour les rejoindre : il
    faut y aller à pied. Un ami qui arrive dans le Kafmonde est annoncé dans le tchat.
+   En haut, « Amis » dit combien sont en ligne : la liste est demandée une fois en arrivant (puis si elle
+   date de plus de 5 minutes en changeant de lieu), et le serveur prévient quand un ami arrive (fr-on) ou
+   s'en va pour de bon (fr-off). Rien n'est redemandé en continu.
    Chuchoter : à quelqu'un d'ici (sa fiche) ou à un ami où qu'il soit (la liste). Le champ du tchat passe
    en mode chuchotement (l'étiquette « À Bobette » devant) jusqu'à ce qu'on la ferme ; « /r message »
    répond au dernier qui a chuchoté. Le serveur ne garde rien. */
@@ -10,6 +13,7 @@
 
   const $ = (selector) => document.querySelector(selector);
   const LIST_MS = 5000;       // la liste détaillée est redemandée au plus toutes les 5 s
+  const STALE_MS = 5 * 60_000; // en changeant de lieu, une liste plus vieille que ça est redemandée
   const state = {
     friends: new Set(),
     asks: new Map(),          // demandes reçues : id → nom
@@ -21,6 +25,7 @@
     last: null,               // le dernier qui m'a chuchoté
     greeted: false,           // les demandes en attente déjà signalées pour cette page
     removing: "",             // l'ami dont on confirme le retrait
+    shown: -1,                // le nombre d'amis en ligne affiché en haut
   };
   let options = null;
   const handlers = { change: [] };
@@ -58,6 +63,7 @@
       window.WorldChat.system([`${state.asks.size > 1 ? `${state.asks.size} personnes veulent` : "Quelqu'un veut"} être ton ami : regarde dans `, { action: "tes amis", onClick: () => { open(); return false; } }, "."], { icon: "🤝", tone: "friend", loud: true });
     }
     state.greeted = true;
+    if (state.listAt && performance.now() - state.listAt > STALE_MS) state.listAt = 0;
     changed();
   }
 
@@ -101,8 +107,16 @@
         if (!state.friends.has(message.id)) return true;
         Chat.system([who(message.id, message.name), ` vient d'arriver dans le Kafmonde, ${at(options.mapName(message.map))}.`], { icon: "🟢", tone: "friend" });
         window.WorldSound?.play("blip");
-        state.listAt = 0;
+        place(message.id, message.map || "", message.name);
         break;
+      // Un ami est parti du Kafmonde (depuis 2 minutes : pas un simple rechargement).
+      case "fr-off": {
+        const friend = state.list.find((item) => item.id === message.id);
+        if (!state.friends.has(message.id) || !friend?.map) return true;
+        place(message.id, "");
+        Chat.system([who(message.id, friend.name), " a quitté le Kafmonde."], { icon: "⚪", tone: "friend" });
+        break;
+      }
       case "friends":
         state.list = message.friends || [];
         state.listAt = performance.now();
@@ -130,6 +144,15 @@
     changed();
     return true;
   }
+
+  // Un ami de la liste est maintenant là (map) ou hors ligne ("").
+  function place(id, map, name = "") {
+    const friend = state.list.find((item) => item.id === id);
+    if (friend) friend.map = map;
+    else state.list.push({ id, name: name || nameOf(id), avatar: options.people().get(id)?.avatar || "", map });
+  }
+
+  const online = () => state.list.filter((friend) => friend.map && state.friends.has(friend.id));
 
   // La liste détaillée (où sont mes amis), redemandée si elle date un peu.
   function refresh(force = false) {
@@ -268,26 +291,31 @@
     const known = new Map(state.list.map((friend) => [friend.id, friend]));
     const friends = [...state.friends].map((id) => known.get(id) || { id, name: nameOf(id), avatar: "", map: "", unknown: true });
     friends.sort((a, b) => (b.map ? 1 : 0) - (a.map ? 1 : 0) || a.name.localeCompare(b.name, "fr"));
-    if (friends.length) {
-      parts.push(section(`Tes amis (${friends.length})`, friends.map((friend) => {
-        const here = friend.map === options.mapId();
-        const status = friend.unknown ? "…" : friend.map ? cap(`${here ? "ici, " : ""}${at(options.mapName(friend.map))}`) : "Hors ligne";
-        const confirm = state.removing === friend.id;
-        return row(friend, status, [
-          ...(friend.map ? [button("🤫", `Chuchoter à ${friend.name}`, () => { close(); whisperTo(friend); })] : []),
-          button(confirm ? "Sûr ?" : "✕", confirm ? `Confirmer : retirer ${friend.name} de tes amis` : `Retirer ${friend.name} de tes amis`, () => {
-            if (state.removing !== friend.id) {
-              state.removing = friend.id;
-              render();
-              setTimeout(() => { if (state.removing === friend.id) { state.removing = ""; render(); } }, 3000);
-              return;
-            }
-            state.removing = "";
-            drop(friend.id);
-          }, confirm ? "is-sure" : ""),
-        ], Boolean(friend.map));
-      })));
-    }
+    const line = (friend) => {
+      const here = friend.map === options.mapId();
+      const status = friend.unknown ? "…" : friend.map ? (here ? "Ici, avec toi" : cap(at(options.mapName(friend.map)))) : "Hors ligne";
+      const confirm = state.removing === friend.id;
+      return row(friend, status, [
+        ...(friend.map ? [button("🤫", `Chuchoter à ${friend.name}`, () => { close(); whisperTo(friend); })] : []),
+        button(confirm ? "Sûr ?" : "✕", confirm ? `Confirmer : retirer ${friend.name} de tes amis` : `Retirer ${friend.name} de tes amis`, () => {
+          if (state.removing !== friend.id) {
+            state.removing = friend.id;
+            render();
+            setTimeout(() => { if (state.removing === friend.id) { state.removing = ""; render(); } }, 3000);
+            return;
+          }
+          state.removing = "";
+          drop(friend.id);
+        }, confirm ? "is-sure" : ""),
+      ], Boolean(friend.map));
+    };
+    const on = friends.filter((friend) => friend.map);
+    const off = friends.filter((friend) => !friend.map);
+    if (on.length) parts.push(section(`En ligne (${on.length})`, on.map(line)));
+    if (off.length) parts.push(section(`Hors ligne (${off.length})`, off.map(line)));
+    const sum = $("#mondeFriendsSum");
+    sum.hidden = !friends.length;
+    sum.replaceChildren(...(friends.length ? [Object.assign(document.createElement("b"), { textContent: `${on.length} en ligne` }), ` sur ${friends.length} ami${friends.length > 1 ? "s" : ""}`] : []));
     if (state.sent.size) {
       parts.push(section("Demandes envoyées", [...state.sent].map((id) => row({ id, name: nameOf(id), avatar: options.people().get(id)?.avatar }, "En attente", [
         button("Annuler", `Annuler la demande à ${nameOf(id)}`, () => drop(id)),
@@ -306,10 +334,29 @@
     const badge = $("#mondeFriendsBadge");
     badge.hidden = !state.asks.size;
     badge.textContent = String(state.asks.size);
+    pill();
     render();
-    // Un nouvel ami pendant que la liste est ouverte : on va chercher où il est.
-    if (isOpen() && !state.listAt) refresh().then(render);
+    // Pas encore de liste (arrivée, nouvel ami) : on va chercher où ils sont, juste après (en entrant dans un
+    // lieu, le serveur n'écoute qu'après notre « hello »). La réponse (« friends ») repasse ici.
+    if (!state.listAt && state.friends.size) setTimeout(() => { if (!state.listAt && !state.waiting.length) refresh(); }, 0);
     emit();
+  }
+
+  // « Amis · 3 en ligne », en haut. Le compteur s'allume quand un ami arrive.
+  function pill() {
+    const button = $("#mondeFriendsOpen");
+    const known = Boolean(state.listAt) || !state.friends.size;
+    const count = known ? online().length : -1;
+    $("#mondeFriendsCount").textContent = count < 0 ? "…" : String(count);
+    button.dataset.online = String(count > 0);
+    const asks = state.asks.size ? `, ${state.asks.size} demande${state.asks.size > 1 ? "s" : ""} reçue${state.asks.size > 1 ? "s" : ""}` : "";
+    button.setAttribute("aria-label", `Tes amis : ${count < 0 ? "…" : count} en ligne${asks}`);
+    if (count > state.shown && state.shown >= 0) {
+      button.classList.remove("is-pulse");
+      void button.offsetWidth;
+      button.classList.add("is-pulse");
+    }
+    if (count >= 0) state.shown = count;
   }
 
   function open() {
@@ -330,6 +377,8 @@
     options = config;
     $("#mondeFriendsOpen").addEventListener("click", () => (isOpen() ? close() : open()));
     $("#mondeFriendsClose").addEventListener("click", close);
+    $("#mondeFriendsPlan").addEventListener("click", () => { close(); window.WorldPlan?.open(); });
+    $("#mondeFriendsOpen").addEventListener("animationend", (event) => { if (event.target === event.currentTarget) event.currentTarget.classList.remove("is-pulse"); });
     $("#mondeWhisperClose").addEventListener("click", () => { stopWhisper(); $("#mondeInput").focus(); });
     $("#mondeInput").addEventListener("keydown", (event) => {
       // Échap dans un champ vide : on arrête de chuchoter.
@@ -342,7 +391,7 @@
   }
 
   window.WorldAmis = {
-    build, welcome, receive, relation, refresh, ask, accept, drop, whisperTo, stopWhisper, submit, at,
+    build, welcome, receive, relation, refresh, ask, accept, drop, whisperTo, stopWhisper, submit, at, open, close,
     friends: () => state.list.filter((friend) => state.friends.has(friend.id)),
     isFriend: (id) => state.friends.has(id),
     on: (name, handler) => handlers[name]?.push(handler),

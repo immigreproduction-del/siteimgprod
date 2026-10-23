@@ -40,6 +40,13 @@
       html: "Bouge, parle, danse : trois minutes éveillées te rapportent <b>1 XP</b> (au dodo, rien). Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte (flèche du bas devant le comptoir) : bières, cocktails, tournée générale.",
     },
     {
+      title: "Le plan et tes amis",
+      targets: ["#mondeNav"],
+      html: touch
+        ? "<b>Plan</b> : tous les lieux du Kafmonde, combien de monde dans chacun, et où sont tes amis. <b>Amis</b> : combien sont en ligne. Touche quelqu'un dans le jeu pour l'ajouter en ami."
+        : "<b>Plan</b> (ou <kbd>M</kbd>) : tous les lieux du Kafmonde, combien de monde dans chacun, et où sont tes amis. <b>Amis</b> : combien sont en ligne. Clique sur quelqu'un dans le jeu pour l'ajouter en ami.",
+    },
+    {
       title: "Ton perso",
       targets: ["#mondeLookOpen"],
       html: "Choisis ton perso, sa couleur, ses yeux, des oreilles, un nez, une queue, des accessoires et un chapeau. C'est gardé sur cet appareil.",

@@ -89,7 +89,7 @@
     name.className = "monde-plan-name";
     name.textContent = map.name;
     item.append(thumb(id), name);
-    if (count) {
+    if (count && !here) {
       const badge = document.createElement("span");
       badge.className = "monde-plan-count";
       badge.textContent = String(count);
@@ -119,7 +119,7 @@
     if (here) {
       const you = document.createElement("span");
       you.className = "monde-plan-you";
-      you.textContent = "Tu es ici";
+      you.textContent = count > 1 ? `Tu es ici · ${count}` : "Tu es ici";
       item.append(you);
     }
     return item;
@@ -131,10 +131,11 @@
     if (!isOpen()) return;
     const counts = options.counts();
     const friends = options.friends();
-    const known = (id) => Boolean(Maps[id]);
+    // Seulement les lieux (Maps porte aussi des outils, comme share).
+    const known = (id) => Boolean(Maps[id]?.name);
     const street = STREET.filter(known);
     const placed = new Set([...street, ...Object.keys(ABOVE), ...INSIDE]);
-    const inside = [...INSIDE.filter(known), ...Object.keys(Maps).filter((id) => !placed.has(id))];
+    const inside = [...INSIDE.filter(known), ...Object.keys(Maps).filter((id) => known(id) && !placed.has(id))];
 
     const top = document.createElement("ul");
     top.className = "monde-plan-row is-above";
@@ -182,6 +183,7 @@
     options = config;
     $("#mondeCount").addEventListener("click", toggle);
     $("#mondePlanClose").addEventListener("click", close);
+    $("#mondePlanFriends")?.addEventListener("click", () => { close(); window.WorldAmis?.open(); });
     document.addEventListener("pointerdown", (event) => {
       if (isOpen() && !$("#mondePlan").contains(event.target) && !$("#mondeCount").contains(event.target)) close();
     });

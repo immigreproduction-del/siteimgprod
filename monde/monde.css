@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- En-tête ---------- */
 .monde-top { grid-area: top; display: flex; align-items: center; gap: 12px; min-width: 0; }
-.monde-brand { display: flex; align-items: center; gap: 11px; min-width: 0; color: inherit; text-decoration: none; }
+.monde-brand { display: flex; align-items: center; gap: 11px; min-width: 0; margin-right: auto; color: inherit; text-decoration: none; }
 .monde-brand-mark { flex: none; width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 210, 62, .5), 0 0 16px rgba(255, 184, 28, .35); transition: box-shadow .2s, transform .2s; }
 .monde-brand:hover .monde-brand-mark { box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(255, 210, 62, .6); transform: rotate(-8deg); }
 .monde-brand-text { display: grid; min-width: 0; line-height: 1.15; }
@@ -60,10 +60,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-brand small { display: flex; align-items: center; gap: 6px; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .monde-brand small::before { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 6px var(--pink); content: ""; }
 
-.monde-count { flex: none; margin: 0 0 0 auto; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; transition: border-color .15s, color .15s, background .15s; }
-/* Le nombre de présents ouvre le plan. */
-.monde-count:hover, .monde-count[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: var(--surface-2); color: var(--text); }
-.monde-count::before { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); content: ""; vertical-align: 1px; }
+/* Le plan (présents dans tout le Kafmonde) et les amis (combien en ligne), sur deux lignes comme le logo. */
+.monde-nav { display: flex; flex: none; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); }
+.monde-pill { position: relative; display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 13px 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); transition: background .15s, color .15s; }
+.monde-pill:hover { background: var(--surface-3); color: var(--text); }
+.monde-pill[aria-expanded="true"] { background: var(--surface-3); color: var(--gold); }
+.monde-pill:active { transform: scale(.96); }
+.monde-pill svg { flex: none; }
+.monde-pill-text { display: grid; gap: 3px; text-align: left; line-height: 1; }
+.monde-pill-text strong { color: var(--text); font: 700 13px/1 var(--sign); letter-spacing: .08em; text-transform: uppercase; }
+.monde-pill[aria-expanded="true"] .monde-pill-text strong { color: var(--gold); }
+.monde-pill-text small { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.monde-pill-text b { color: var(--text); font-weight: 800; }
+.monde-pill-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+.monde-pill[data-online="false"] .monde-pill-dot { background: #6f6585; box-shadow: none; }
+.monde-pill[data-online="false"] .monde-pill-text b { color: var(--muted); }
+/* Un ami vient d'arriver : le compteur s'allume un instant. */
+.monde-pill.is-pulse { animation: monde-pill-pulse 1.4s ease-out; }
+.monde-pill.is-pulse .monde-pill-dot { animation: monde-blink .35s ease-in-out 4; }
+@keyframes monde-pill-pulse { 0% { box-shadow: 0 0 0 0 rgba(80, 210, 160, .7); background: rgba(80, 210, 160, .22); } 100% { box-shadow: 0 0 0 12px rgba(80, 210, 160, 0); } }
 /* Kafkalino en direct : vers sa chaîne Twitch. */
 .monde-live { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: #e91916; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-decoration: none; text-transform: uppercase; white-space: nowrap; box-shadow: 0 0 16px rgba(233, 25, 22, .5); }
 .monde-live::before { width: 7px; height: 7px; border-radius: 50%; background: #fff; content: ""; animation: monde-blink 1.2s ease-in-out infinite; }
@@ -110,7 +125,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-primary { height: 38px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font-size: 14px; font-weight: 800; box-shadow: 0 4px 16px rgba(255, 184, 28, .28), inset 0 -2px 0 rgba(0, 0, 0, .12); transition: filter .15s, transform .1s; }
 .monde-primary:hover { filter: brightness(1.06); }
 .monde-primary:active { transform: scale(.97); }
-:is(.monde-button, .monde-primary, .monde-tool, .monde-side button, .monde-send, .monde-log-open, .monde-close, .monde-brand, .monde-me, .monde-live, .monde-action, .monde-bar-item, .monde-line-name):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+:is(.monde-button, .monde-primary, .monde-tool, .monde-pill, .monde-side button, .monde-send, .monde-log-open, .monde-close, .monde-brand, .monde-me, .monde-live, .monde-action, .monde-bar-item, .monde-line-name):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .monde-close { position: absolute; top: 10px; right: 10px; display: grid; width: 30px; height: 30px; padding: 0; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 18px; line-height: 1; }
 .monde-close:hover { color: var(--text); background: var(--surface-3); }
 
@@ -181,7 +196,8 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 
 /* Aide */
 .monde-help { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 22px 24px 20px; overflow: auto; transform: translate(-50%, -50%); animation: monde-pop .25s ease-out; }
-.monde-help ul { display: grid; gap: 9px; margin: 0 0 18px; padding: 0; list-style: none; color: #e8e2f3; font-size: 14px; line-height: 1.45; }
+.monde-help ul { display: grid; gap: 7px; margin: 0 0 16px; padding: 0; list-style: none; color: #e8e2f3; font-size: 14px; line-height: 1.45; }
+.monde-help h3 { margin: 0 0 7px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .monde-help footer { display: flex; justify-content: space-between; gap: 10px; }
 
 /* Fiche d'un joueur */
@@ -325,7 +341,9 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 
 /* Amis : demandes reçues, la liste (en ligne d'abord, avec leur lieu), demandes envoyées */
 .monde-friends { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; flex-direction: column; width: min(320px, calc(100% - 20px)); max-height: calc(100% - 20px); padding: 16px 14px 12px; animation: monde-drop .18s ease-out; }
-.monde-friends h2 { margin: 0 40px 10px 4px; }
+.monde-friends h2 { margin: 0 40px 2px 4px; }
+.monde-friends-sum { margin: 0 40px 12px 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.monde-friends-sum b { color: #9fe8c9; }
 .monde-friends-body { display: grid; gap: 12px; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; }
 .monde-friends h3, .monde-plan h3 { margin: 0 4px 6px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .monde-friends ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -343,6 +361,9 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-friend-act.is-sure { border-color: rgba(255, 107, 122, .6); color: #ffb3bb; }
 .monde-friends-empty { margin: 4px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .monde-panel-note { margin: 10px 4px 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.monde-panel-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 10px; }
+.monde-panel-foot .monde-panel-note { flex: 1 1 180px; margin: 0 4px; }
+.monde-panel-foot .monde-button { flex: none; height: 32px; padding: 0 13px; font-size: 12px; }
 
 /* Le plan : la grande rue en miniatures collées, le Plateau au-dessus, les intérieurs en dessous */
 .monde-plan { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(760px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px 20px 16px; overflow: auto; transform: translate(-50%, -50%); animation: monde-pop .22s ease-out; }
@@ -372,7 +393,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-plan-face img { width: 100%; height: 100%; object-fit: cover; }
 .monde-plan-face.is-more { width: auto; min-width: 22px; padding: 0 4px; border-color: var(--line-strong); border-radius: 999px; color: #fff; font: 800 10px var(--font); }
 .monde-plan-live { position: absolute; right: 5px; bottom: 24px; padding: 2px 7px; border-radius: 999px; background: #e91916; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 0 10px rgba(233, 25, 22, .55); }
-.monde-plan-you { position: absolute; top: 5px; left: 5px; padding: 2px 8px; border-radius: 999px; background: var(--gold); color: #2a1900; font-size: 11px; font-weight: 800; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.monde-plan-you { position: absolute; top: 5px; left: 5px; max-width: calc(100% - 10px); overflow: hidden; padding: 2px 8px; border-radius: 999px; background: var(--gold); color: #2a1900; font-size: 11px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
 
 /* Son */
 .monde-sound { position: absolute; top: 10px; right: 10px; z-index: 4; display: grid; gap: 9px; width: 256px; padding: 16px; animation: monde-drop .18s ease-out; }
@@ -483,7 +504,9 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-top { gap: 8px; }
   .monde-brand-mark { width: 34px; height: 34px; }
   .monde-brand strong { font-size: 17px; }
-  .monde-count { padding: 6px 10px; font-size: 11px; }
+  .monde-pill { gap: 6px; height: 32px; padding: 0 10px 0 9px; }
+  .monde-pill-text strong, .monde-pill-unit { display: none; }
+  .monde-pill-text small { font-size: 13px; }
   .monde-tool-wide { padding: 0 8px; }
   .monde-tool-wide span { display: none; }
   .monde-me { gap: 7px; height: 38px; padding-right: 10px; }
@@ -558,7 +581,10 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-me { order: 3; margin-top: 7px; }
   .monde-me-text { display: grid; }
   .monde-me-bar { width: 84px; }
-  .monde-count { order: 4; margin-top: 7px; }
+  .monde-nav { order: 4; margin-top: 7px; margin-left: auto; }
+  /* Sur cette deuxième ligne il y a la place : « PLAN ● 3 », « AMIS ● 1 ». */
+  .monde-pill-text { display: flex; align-items: center; gap: 7px; }
+  .monde-pill-text strong { display: block; font-size: 12px; }
   .monde-live { order: 4; margin-top: 7px; padding: 5px 9px; }
 }
 

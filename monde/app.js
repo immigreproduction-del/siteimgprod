@@ -1289,8 +1289,10 @@
     const here = world.people.size || 1;
     const count = Math.max(world.population, here);
     const badge = $("#mondeCount");
-    badge.textContent = `${count} présent${count > 1 ? "s" : ""}`;
+    $("#mondeCountN").textContent = String(count);
+    $("#mondeCountUnit").textContent = ` présent${count > 1 ? "s" : ""}`;
     badge.title = `${count} dans le Kafmonde, dont ${here} ici. Le plan (M)`;
+    badge.setAttribute("aria-label", `Le plan du Kafmonde : ${count} présent${count > 1 ? "s" : ""}`);
     Plan?.update();
   }
 

@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=20" />
+    <link rel="stylesheet" href="/monde/monde.css?v=21" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -17,22 +17,29 @@
           <img class="monde-brand-mark" src="/assets/monde/immigre-logo.webp" alt="" width="40" height="40" />
           <span class="monde-brand-text"><strong>KAFMONDE</strong><small id="mondeMapName">Chargement…</small></span>
         </a>
-        <button class="monde-count" id="mondeCount" type="button" aria-expanded="false" aria-controls="mondePlan" title="Le plan du Kafmonde (M)">—</button>
         <a class="monde-live" id="mondeLive" href="https://www.twitch.tv/kafkalino" target="_blank" rel="noopener" title="Kafkalino est en direct sur Twitch : son live passe sur l'écran géant de Kafville" hidden>En direct</a>
+        <!-- Le plan (avec le nombre de présents dans tout le Kafmonde) et les amis (combien sont en ligne). -->
+        <nav class="monde-nav" id="mondeNav" aria-label="Le Kafmonde et tes amis">
+          <button class="monde-pill" id="mondeCount" type="button" aria-expanded="false" aria-controls="mondePlan" title="Le plan du Kafmonde (M)">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <span class="monde-pill-text"><strong>Plan</strong><small><i class="monde-pill-dot" aria-hidden="true"></i><b id="mondeCountN">…</b><span class="monde-pill-unit" id="mondeCountUnit"> présent</span></small></span>
+          </button>
+          <button class="monde-pill" id="mondeFriendsOpen" type="button" aria-expanded="false" aria-controls="mondeFriends" title="Tes amis" data-online="false">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.8a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.5 3.5 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span class="monde-pill-text"><strong>Amis</strong><small><i class="monde-pill-dot" aria-hidden="true"></i><b id="mondeFriendsCount">…</b><span class="monde-pill-unit"> en ligne</span></small></span>
+            <span class="monde-tool-badge" id="mondeFriendsBadge" hidden></span>
+          </button>
+        </nav>
         <button class="monde-me" id="mondeMe" type="button" aria-expanded="false" aria-controls="mondeProfile" hidden>
           <span class="monde-me-ring" aria-hidden="true"><b>XP</b></span>
           <span class="monde-me-text"><strong id="mondeXp">0</strong></span>
           <span class="monde-me-kp"><canvas class="monde-coin" width="36" height="36" aria-hidden="true"></canvas><b id="mondeKp">0</b></span>
         </button>
         <div class="monde-tools" role="toolbar" aria-label="Réglages">
-          <button class="monde-tool" id="mondeFriendsOpen" type="button" aria-label="Amis" aria-expanded="false" aria-controls="mondeFriends" title="Tes amis">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.8a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.5 3.5 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <span class="monde-tool-badge" id="mondeFriendsBadge" hidden></span>
-          </button>
-          <button class="monde-tool" id="mondeSoundOpen" type="button" aria-label="Son" aria-expanded="false" aria-controls="mondeSound">
+          <button class="monde-tool" id="mondeSoundOpen" type="button" aria-label="Son" aria-expanded="false" aria-controls="mondeSound" title="Le son">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="monde-sound-waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="monde-sound-off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
-          <button class="monde-tool" id="mondeHelpOpen" type="button" aria-label="Aide et commandes">
+          <button class="monde-tool" id="mondeHelpOpen" type="button" aria-label="Aide et commandes" title="Les commandes et le tuto">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>
           </button>
           <button class="monde-tool monde-refresh" id="mondeRefresh" type="button" aria-label="Actualiser le jeu" title="Actualiser le jeu (sans perdre ta place)">
@@ -42,7 +49,7 @@
           <button class="monde-tool" id="mondeAppliOpen" type="button" aria-label="L'appli Windows" aria-expanded="false" aria-controls="mondeAppli" title="Le Kafmonde sur ton PC" hidden>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v10.5M7.5 10l4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 16.5V19h14v-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
-          <button class="monde-tool monde-tool-wide" id="mondeLookOpen" type="button" aria-label="Apparence">
+          <button class="monde-tool monde-tool-wide" id="mondeLookOpen" type="button" aria-label="Apparence" title="Ton perso">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.5 4 4 6.5l1.8 4 2.2-1V20h8V9.5l2.2 1 1.8-4L15.5 4a3.5 3.5 0 0 1-7 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
             <span>Apparence</span>
           </button>
@@ -69,21 +76,30 @@
 
         <section class="monde-help monde-panel" id="mondeHelp" hidden aria-labelledby="mondeHelpTitle">
           <h2 id="mondeHelpTitle">Les commandes</h2>
+          <h3>Bouger</h3>
           <ul>
-            <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> marcher</li>
-            <li><kbd>Espace</kbd> sauter (reste appuyé pour sauter plus haut)</li>
+            <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> marcher · <kbd>Espace</kbd> sauter (reste appuyé pour sauter plus haut)</li>
             <li><kbd>↑</kbd> grimper aux échelles et aux arbres, nager</li>
-            <li><kbd>↓</kbd> entrer par une porte, commander au KafBar ou à la cabine du DJ, s'asseoir sur un banc, descendre d'une plateforme, plonger</li>
-            <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
-            <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
-            <li><kbd>T</kbd> trinquer avec quelqu'un qui a un verre</li>
-            <li>Gestes (coucou, doigt, bisou, bravo, prout) : bouton 👋 en bas à droite, ils vont au joueur le plus proche.</li>
-            <li>Être éveillé (pas en dodo) te fait gagner de l'XP : 1 XP toutes les 3 minutes.</li>
+            <li><kbd>↓</kbd> entrer par une porte, s'asseoir, descendre d'une plateforme, plonger. Une flèche jaune montre ce qui réagit à <kbd>↓</kbd>.</li>
             <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
             <li>Sur téléphone ou tablette : les boutons sous la scène pour marcher, sauter, grimper et entrer.</li>
-            <li>Clique sur quelqu'un pour voir sa fiche : chuchoter, l'ajouter en ami.</li>
-            <li>Tape <b>/r</b> suivi de ton message pour répondre au dernier qui t'a chuchoté.</li>
-            <li><kbd>M</kbd> ou le nombre de présents en haut : le plan du Kafmonde, avec tes amis.</li>
+          </ul>
+          <h3>Parler et s'amuser</h3>
+          <ul>
+            <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
+            <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
+            <li>KafBar, cabine du DJ, Kebab des Sables : <kbd>↓</kbd> devant le comptoir, ça se paie en Kafpoints. <kbd>T</kbd> trinquer avec quelqu'un qui a un verre.</li>
+            <li>Gestes (coucou, doigt, bisou, bravo, prout) : bouton 👋 en bas à droite, ils vont au joueur le plus proche.</li>
+          </ul>
+          <h3>Avec les autres</h3>
+          <ul>
+            <li>Clique sur quelqu'un pour voir sa fiche : chuchoter, le défier au morpion ou au chifoumi, l'ajouter en ami.</li>
+            <li><b>Amis</b> en haut : combien sont en ligne, et où. Entre amis, on se chuchote de partout ; tape <b>/r</b> suivi de ton message pour répondre au dernier qui t'a chuchoté.</li>
+            <li><b>Plan</b> en haut, ou <kbd>M</kbd> : tous les lieux du Kafmonde, combien de monde dans chacun, où sont tes amis.</li>
+          </ul>
+          <h3>Ton Kafmonde</h3>
+          <ul>
+            <li>Être éveillé (pas en dodo) te fait gagner de l'XP : 1 XP toutes les 3 minutes.</li>
             <li>Le bouton ⟳ en haut recharge le jeu sans perdre ta place ; un point rose dessus : une nouvelle version est en ligne.</li>
             <li id="mondeHelpAppli" hidden>Le Kafmonde existe en appli Windows, dans sa propre fenêtre : bouton ⬇ en haut.</li>
             <li id="mondeHelpFete" hidden>Halloween : <kbd>↓</kbd> devant une citrouille, bonbon ou un sort.</li>
@@ -160,8 +176,12 @@
         <section class="monde-friends monde-panel" id="mondeFriends" hidden aria-labelledby="mondeFriendsTitle">
           <button class="monde-close" id="mondeFriendsClose" type="button" aria-label="Fermer">×</button>
           <h2 id="mondeFriendsTitle">Tes amis</h2>
+          <p class="monde-friends-sum" id="mondeFriendsSum"></p>
           <div class="monde-friends-body" id="mondeFriendsBody"></div>
-          <p class="monde-panel-note">Pas de raccourci : pour rejoindre un ami, c'est à pied.</p>
+          <footer class="monde-panel-foot">
+            <p class="monde-panel-note">Pas de raccourci : pour rejoindre un ami, c'est à pied.</p>
+            <button class="monde-button" id="mondeFriendsPlan" type="button">Voir le plan</button>
+          </footer>
         </section>
 
         <section class="monde-plan monde-panel" id="mondePlan" hidden aria-labelledby="mondePlanTitle">
@@ -169,7 +189,10 @@
           <h2 id="mondePlanTitle">Le Kafmonde</h2>
           <p class="monde-plan-sum" id="mondePlanSum"></p>
           <div class="monde-plan-body" id="mondePlanBody"></div>
-          <p class="monde-panel-note">Pas de raccourci : pour rejoindre quelqu'un, c'est à pied.</p>
+          <footer class="monde-panel-foot">
+            <p class="monde-panel-note">Pas de raccourci : pour rejoindre quelqu'un, c'est à pied.</p>
+            <button class="monde-button" id="mondePlanFriends" type="button">Tes amis</button>
+          </footer>
         </section>
 
         <section class="monde-bar monde-panel" id="mondeBar" hidden aria-labelledby="mondeBarTitle">
@@ -262,15 +285,15 @@
     <script src="/monde/maps/oubliettes.js?v=2" defer></script>
     <script src="/monde/screen.js?v=4" defer></script>
     <script src="/monde/board.js?v=1" defer></script>
-    <script src="/monde/tour.js?v=6" defer></script>
+    <script src="/monde/tour.js?v=7" defer></script>
     <script src="/monde/hud.js?v=3" defer></script>
     <script src="/monde/bar.js?v=3" defer></script>
     <script src="/monde/chat.js?v=4" defer></script>
-    <script src="/monde/amis.js?v=1" defer></script>
-    <script src="/monde/plan.js?v=4" defer></script>
+    <script src="/monde/amis.js?v=2" defer></script>
+    <script src="/monde/plan.js?v=5" defer></script>
     <script src="/monde/duels.js?v=2" defer></script>
     <script src="/monde/fete.js?v=8" defer></script>
     <script src="/monde/noel.js?v=1" defer></script>
-    <script src="/monde/app.js?v=37" defer></script>
+    <script src="/monde/app.js?v=38" defer></script>
   </body>
 </html>
