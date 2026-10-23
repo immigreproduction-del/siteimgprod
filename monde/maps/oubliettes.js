@@ -1,0 +1,1202 @@
+/* Les Oubliettes du Bon Roi — le cachot sous le château rose de Kafville. On y descend par la grille au
+   sol, devant la fenêtre du cachot de Kafville : on arrive au pied de l'échelle, et l'on ressort en la
+   remontant jusqu'à la grille du plafond.
+   Le décor est une illustration (assets/monde/oubliettes/salle.webp) dont la petite fenêtre est découpée :
+   le vrai ciel de jour et de nuit passe derrière ses barreaux. Tout ce qui bouge est posé par-dessus :
+   - le prisonnier, une emote de Kafkalino qui change toutes les deux heures (la même chez tout le monde,
+     tirée de l'horloge commune) : la Rizvoulution et sa pancarte NO, le Killer, ennemi public n°1, et
+     Tocar, le fou du roi enfermé pour une blague. Il fait les cent pas, parle, pleure (Pleur) de temps
+     en temps ; ↓ devant les barreaux les secoue et il supplie (Pliz). Stopchouine en pancarte sur la porte ;
+   - le levier, à droite de la cellule : la porte s'ouvre 10 s, le prisonnier sort faire un tour… et rentre ;
+   - les flammes des trois torches, les chaînes pendues aux anneaux du plafond (on s'y assoit, elles se
+     balancent), la goutte qui tombe de la grille, le jour qui passe par la grille ;
+   - l'oubliette : qui tombe dans le trou est oublié, et revient par la grille du plafond ;
+   - le coffre-fort du Bon Roi : ↓ devant, il est fermé (c'est là qu'il garde ses Kafpoints).
+   Tout se voit chez tout le monde : les touches partent avec les gestes, les tirages viennent de qui a
+   appuyé et de l'heure commune.
+   Chemins : sol → caisse → marche → rebord → caisse du haut ; échelle → grille (sortie vers Kafville) ;
+   sol → pierres en saillie → corniche (sa porte est condamnée : bientôt) ; pierres → haut du mur →
+   dessus de la cellule → chaînes. */
+(() => {
+  "use strict";
+
+  const Maps = window.WorldMaps;
+  const Ink = window.Ink;
+  const Art = window.WorldArt;
+  const { sparkle } = window.Props;
+  const { W, SIGN, IMG } = Maps;
+  const { INK, seeded, lerp } = Ink;
+  const KEY = window.WorldPhysics.KEY;
+  const TAU = Math.PI * 2;
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const ease = (v) => {
+    const k = clamp(v, 0, 1);
+    return k * k * (3 - 2 * k);
+  };
+
+  // Les positions sont relevées sur l'illustration (1672 × 941) puis ramenées à la carte (1280 × 720).
+  // Ce qui est posé sur l'image se dessine directement en coordonnées de l'image (onImage).
+  const K = W / 1672;
+  const P = (v) => v * K;
+  const span = (x1, x2, y, extra = {}) => ({ x1: P(x1), x2: P(x2), y1: P(y), y2: P(y), ...extra });
+  const salle = () => Maps.oubliettes?.img?.salle || null;
+  // Le fichier est agrandi (×2) : ses pixels sont plus petits que les coordonnées relevées.
+  const pixels = (image) => (image.naturalWidth || image.width) / 1672;
+  function onImage(ctx, draw) {
+    ctx.save();
+    ctx.scale(K, K);
+    draw(ctx);
+    ctx.restore();
+  }
+  // Recopie un morceau de l'illustration par-dessus ce qu'on vient de dessiner (qui passe derrière).
+  function cover(c, image, x1, y1, x2, y2) {
+    const s = pixels(image);
+    c.drawImage(image, x1 * s, y1 * s, (x2 - x1) * s, (y2 - y1) * s, x1, y1, x2 - x1, y2 - y1);
+  }
+
+  // ---------- Géométrie (partagée par la physique et le dessin) ----------
+
+  const FLOOR = 742;
+  // L'oubliette : le trou noir (ellipse) et la brèche du sol où l'on tombe, un peu plus étroite
+  // que le trou pour qu'un saut pris au bord passe toujours.
+  const PIT = { x: 450, y: 727, rx: 114, ry: 15, x1: 370, x2: 530 };
+  // La grille ronde du plafond et l'échelle qui y monte ; en haut, on sort.
+  const GRATE = { x: 140, y: 73, rx: 106, ry: 27 };
+  const LADDER = { x1: 84, x2: 141, top: 178, x: 112 };
+  // La petite fenêtre à barreaux (découpée dans l'image).
+  const SKYLIGHT = { x1: 750, y1: 204, x2: 844, y2: 286 };
+  // La cellule (ses barreaux), son sol, et la porte (charnière à gauche, le passage à droite).
+  const CELL = { x1: 496, y1: 412, x2: 1182, y2: 736, floor: 718 };
+  const CELL_FLOOR = CELL.floor;
+  const DOOR = { x1: 728, y1: 470, x2: 916, y2: 736, hinge: 744, way: 852 };
+  const LEVER = { x: 1106 };
+  const VAULT = { x: 1550, y: 597, r: 57 };
+  const ARCH = { x1: 1537, x2: 1610, top: 168, x: 1573 };
+  const TORCHES = [[268, 320], [371, 352], [1188, 294]];
+  // Les chaînes : pendues sous les trois anneaux, une planche au bout. Elles se balancent à l'heure
+  // commune (comme la balançoire de Kafville), donc au même endroit chez tout le monde.
+  const CHAIN = { top: 124, rope: 134, half: 24 };
+  const SWINGS = [587, 848, 1114].map((x, i) => {
+    const angle = (t) => 0.2 * Math.sin(t * (1.45 + i * 0.17) + i * 2.1);
+    const offset = (t) => {
+      const a = angle(t);
+      return [Math.sin(a) * P(CHAIN.rope), -P(CHAIN.rope) * (1 - Math.cos(a))];
+    };
+    return { x, angle, seat: { ...span(x - CHAIN.half, x + CHAIN.half, CHAIN.top + CHAIN.rope), seat: true, move: offset } };
+  });
+
+  // Le sol, coupé par l'oubliette.
+  const FLOORS = [
+    { x1: -40, x2: P(PIT.x1), y1: P(FLOOR), y2: P(FLOOR), solid: true },
+    { x1: P(PIT.x2), x2: W + 40, y1: P(FLOOR), y2: P(FLOOR), solid: true },
+  ];
+  const CORNICHE = span(1394, 1720, 289);
+  const SEATS = SWINGS.map((s) => s.seat);
+  const surfaces = [
+    ...FLOORS,
+    // À gauche : tonneaux, caisses, le rebord de pierre et sa marche (l'échelle passe devant).
+    span(16, 80, 532),                                     // tonneau du haut
+    span(148, 216, 551),                                   // tonneau du milieu
+    span(149, 256, 636),                                   // caisse
+    span(244, 398, 591),                                   // marche sous le rebord
+    span(148, 326, 501),                                   // rebord
+    span(158, 252, 428),                                   // caisse sur le rebord
+    span(253, 279, 456),                                   // petit tonneau
+    span(488, 1178, 363),                                  // dessus de la cellule
+    // À droite : les pierres en saillie jusqu'à la corniche, le haut du mur, le bloc devant le coffre.
+    span(1140, 1238, 658), span(1165, 1277, 580), span(1217, 1352, 502), span(1280, 1392, 414), span(1333, 1443, 353),
+    span(1175, 1288, 403),
+    span(1361, 1444, 671),
+    CORNICHE,
+    span(1630, 1720, 256),                                 // la pierre au bout de la corniche
+    ...SEATS,
+  ];
+
+  const climbs = [{ x1: P(LADDER.x1), x2: P(LADDER.x2), y1: P(LADDER.top), y2: P(FLOOR) + 2 }];
+
+  // Qui tombe dans l'oubliette repasse par la grille du plafond (la physique le remet au point de
+  // départ de la carte une fois loin sous l'écran, chez tout le monde).
+  const RESPAWN = { x: P(LADDER.x), y: P(232), d: 1 };
+  const inPit = (body) => body.x > P(PIT.x1) && body.x < P(PIT.x2) && body.y > P(FLOOR) + 6;
+
+  // ---------- Décor fixe : l'illustration ----------
+
+  function paintSky(ctx) {
+    const image = salle();
+    if (!image) {
+      ctx.fillStyle = "#2a1236";
+      ctx.fillRect(0, 0, W, Maps.H);
+      return;
+    }
+    ctx.drawImage(image, 0, 0, W, Maps.H);
+  }
+
+  // Le vrai ciel derrière la petite fenêtre : peint par-dessous l'illustration, il n'apparaît que là.
+  function animateSky(ctx, t) {
+    if (!salle() || !window.WorldSky) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(P(SKYLIGHT.x1), P(SKYLIGHT.y1), P(SKYLIGHT.x2 - SKYLIGHT.x1), P(SKYLIGHT.y2 - SKYLIGHT.y1));
+    ctx.clip();
+    window.WorldSky.backdrop(ctx, t);
+    ctx.restore();
+  }
+
+  // ---------- Le prisonnier ----------
+
+  // Ses têtes : les emotes de Kafkalino, chargées en arrivant ici. Killer et Pleur sont des photos
+  // carrées : on leur arrondit les coins.
+  const FACE_FILES = {
+    rizvoulution: "Rizvoulution.gif", killer: "Killer.png", tocar: "Tocar.png",
+    pliz: "Pliz.png", pleur: "Pleur.png", stopchouine: "Stopchouine.png",
+  };
+  const SQUARE = new Set(["killer", "pleur"]);
+  const FACES = {};
+  let facesAsked = false;
+  function faces() {
+    if (!facesAsked) {
+      facesAsked = true;
+      for (const [key, file] of Object.entries(FACE_FILES)) {
+        const image = new Image();
+        image.decoding = "async";
+        image.onload = () => { FACES[key] = image; };
+        image.src = `/assets/emotes/kafkalino/kafkal${file}`;
+      }
+    }
+    return FACES;
+  }
+
+  const PRISONERS = [
+    {
+      face: "rizvoulution",
+      lines: ["À bas le Bon Roi !", "La rizvoulution est en marche.", "Du riz pour tout le monde !", "NO. NO. NO.", "Libérez le riz !", "Un jour, ce cachot sera à nous."],
+      out: "LA RIZVOULUTION !", back: "Bon… demain, la rizvoulution.",
+    },
+    {
+      face: "killer",
+      lines: ["Ennemi public n°1. Enchanté.", "Ces barreaux ? Du carton.", "Je m'évade mardi.", "Regarde pas mes lunettes.", "Le Kafmonde tremble encore.", "Ils m'ont eu. Une fois."],
+      out: "Trop facile.", back: "J'ai oublié mes lunettes de rechange.",
+    },
+    {
+      face: "tocar",
+      lines: ["C'était drôle pourtant.", "Toc toc ? … Personne ?", "Le Bon Roi n'a aucun humour.", "Ma blague était parfaite.", "Une blague, et paf : cachot.", "Tu la connais, celle du Kafky ?"],
+      out: "Ta-daaa !", back: "Personne ne rit dehors non plus.",
+    },
+  ];
+  const PLIZ_LINES = ["Pliz…", "Sors-moi de là, pliz.", "Le levier… pliz…", "T'as pas un Kafpoint ?", "Je serai sage, promis."];
+  const PLEUR_LINES = ["Ouin ouin…", "Personne ne vient jamais…", "Le Bon Roi m'a oublié.", "Même pas un keur keur…"];
+
+  // Un prisonnier toutes les deux heures. ?prisonnier=killer (ou rizvoulution, tocar) en force un.
+  const SHIFT = 2 * 3600;
+  const FORCED = PRISONERS.findIndex((p) => p.face === new URLSearchParams(location.search).get("prisonnier"));
+  const prisonerAt = (t) => PRISONERS[FORCED >= 0 ? FORCED : Math.floor(t / SHIFT) % PRISONERS.length];
+
+  // Les cent pas dans la cellule (devant le banc, derrière la porte, devant la paillasse) : un arrêt
+  // toutes les 10 s, tiré de l'heure, puis une réplique.
+  const PACE = [640, 712, 796, 940, 1012];
+  const LEG = 10;
+  function stroll(t) {
+    const n = Math.floor(t / LEG);
+    const from = PACE[Math.floor(seeded(n * 31 + 7)() * PACE.length)];
+    const to = PACE[Math.floor(seeded((n + 1) * 31 + 7)() * PACE.length)];
+    const walk = Math.abs(to - from) / 70;
+    const k = t - n * LEG;
+    const p = walk ? clamp(k / walk, 0, 1) : 1;
+    return { x: lerp(from, to, ease(p)), walking: p > 0 && p < 1, dir: Math.sign(to - from) || 1, n, talk: k - walk - 0.6 };
+  }
+
+  const OPEN = 10;
+  const door = { at: -99 };
+  const shake = { at: -99, line: "" };
+  const doorOpen = (t) => t - door.at >= 0 && t - door.at < OPEN;
+
+  // La porte ouverte : il s'approche, sort, fait deux bonds de joie dans le couloir… et rentre.
+  function escape(t, s, who) {
+    const base = stroll(door.at).x;
+    const st = { who, x: base, y: CELL_FLOOR, walking: false, dir: 1, face: who.face, hop: 0, outside: false, line: "", grip: false, cheer: false };
+    const seg = (a, b) => clamp((s - a) / (b - a), 0, 1);
+    if (s < 0.8) st.dir = Math.sign(DOOR.way - base) || 1;
+    else if (s < 1.8) Object.assign(st, { x: lerp(base, DOOR.way, ease(seg(0.8, 1.8))), walking: true, dir: Math.sign(DOOR.way - base) || 1 });
+    else if (s < 2.4) {
+      const k = seg(1.8, 2.4);
+      Object.assign(st, { x: lerp(DOOR.way, 866, k), y: lerp(CELL_FLOOR, FLOOR, ease(k)), walking: true, outside: k > 0.5 });
+    } else if (s < 4.2) Object.assign(st, { x: lerp(866, 960, ease(seg(2.4, 4.2))), y: FLOOR, walking: true, outside: true });
+    else if (s < 6.4) {
+      const hopping = s < 5.4;
+      Object.assign(st, { x: 960, y: FLOOR, outside: true, cheer: hopping, hop: hopping ? Math.abs(Math.sin(((s - 4.2) * Math.PI) / 0.6)) * 22 : 0 });
+    } else if (s < 8.2) Object.assign(st, { x: lerp(960, 866, ease(seg(6.4, 8.2))), y: FLOOR, walking: true, outside: true, dir: -1 });
+    else if (s < 8.8) {
+      const k = seg(8.2, 8.8);
+      Object.assign(st, { x: lerp(866, DOOR.way, k), y: lerp(FLOOR, CELL_FLOOR, ease(k)), walking: true, outside: k < 0.5, dir: -1 });
+    } else Object.assign(st, { x: lerp(DOOR.way, 796, ease(seg(8.8, 9.5))), walking: s < 9.5, dir: -1 });
+    if (s >= 2.4 && s < 5.6) st.line = who.out;
+    else if (s >= 6.2 && s < 9.4) st.line = who.back;
+    return st;
+  }
+
+  function prisonerState(t) {
+    const who = prisonerAt(t);
+    if (doorOpen(t)) return escape(t, t - door.at, who);
+    const walk = stroll(t);
+    const st = { who, x: walk.x, y: CELL_FLOOR, walking: walk.walking, dir: walk.dir, face: who.face, hop: 0, outside: false, line: "", grip: false, cheer: false };
+    // Les barreaux secoués : il s'y agrippe et supplie.
+    const shaken = t - shake.at;
+    if (shaken >= 0 && shaken < 2.8) return Object.assign(st, { face: "pliz", line: shake.line, grip: true, walking: false });
+    if (walk.talk >= 0 && walk.talk < 3.6) {
+      const sad = seeded(walk.n * 13 + 5)() < 0.22;
+      const list = sad ? PLEUR_LINES : who.lines;
+      st.line = list[Math.floor(seeded(walk.n * 17 + 3)() * list.length)];
+      if (sad) Object.assign(st, { face: "pleur", sad: true });
+    }
+    return st;
+  }
+
+  const SKIN = "#f2d6b8";
+  const HEAD = 86;
+
+  // Un petit bonhomme en tenue rayée, la tête en emote. Les pieds en (x, y), en coordonnées de l'image.
+  function drawPrisoner(c, st, t) {
+    const look = faces();
+    const head = look[st.face] || look[st.who.face];
+    const step = st.walking ? Math.sin(t * 9) : 0;
+    const bob = st.walking ? Math.abs(step) * 2 : Math.sin(t * 2.1) * 0.8;
+    c.save();
+    // Son ombre reste au sol quand il saute.
+    c.beginPath();
+    c.ellipse(st.x, st.y, 24 - st.hop * 0.3, 5, 0, 0, TAU);
+    c.fillStyle = "rgba(30, 6, 36, .3)";
+    c.fill();
+    c.translate(st.x, st.y - st.hop);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    // Les jambes, rayées elles aussi.
+    for (const side of [-1, 1]) {
+      const swing = step * side * 4;
+      c.save();
+      c.translate(side * 8 + swing, -20);
+      stripes(c, -5, 0, 10, 18, 4.5);
+      c.beginPath();
+      c.ellipse(1.5 * (st.dir || 1), 18, 6.5, 3.6, 0, 0, TAU);
+      c.fillStyle = "#2b2233";
+      c.fill();
+      c.restore();
+    }
+    // Le corps.
+    c.save();
+    c.translate(0, -bob);
+    stripes(c, -20, -60, 40, 44, 6);
+    // Le numéro de matricule.
+    c.fillStyle = "#fff6dc";
+    Art.roundRect(c, 4, -50, 13, 8, 2);
+    c.fill();
+    c.lineWidth = 1;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.fillStyle = INK;
+    c.font = `700 6px ${SIGN}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("K-01", 10.5, -45.6);
+    // Les bras : ballants, agrippés aux barreaux, ou levés de joie.
+    const sway = st.walking ? step * 5 : Math.sin(t * 2.1) * 1.5;
+    for (const side of [-1, 1]) {
+      const hand = st.grip ? [side * 15, -70] : st.cheer ? [side * 28, -84] : [side * 25 - sway * side, -26];
+      c.beginPath();
+      c.moveTo(side * 17, -54);
+      c.quadraticCurveTo(side * 27, (-54 + hand[1]) / 2, hand[0], hand[1]);
+      c.lineWidth = 8;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.lineWidth = 5;
+      c.strokeStyle = "#f4f0ea";
+      c.stroke();
+      c.beginPath();
+      c.arc(hand[0], hand[1], 4.4, 0, TAU);
+      c.fillStyle = SKIN;
+      c.fill();
+      c.lineWidth = 1.6;
+      c.strokeStyle = INK;
+      c.stroke();
+    }
+    // La tête : elle hoche quand il parle, tremble quand il supplie.
+    const nod = st.line ? Math.sin(t * 9) * 1.6 : 0;
+    const tremble = st.grip ? Math.sin(t * 40) * 1.2 : 0;
+    const top = -58 - HEAD + 8 + nod;
+    if (head) {
+      c.save();
+      c.translate(tremble, 0);
+      if (SQUARE.has(st.face)) {
+        Art.roundRect(c, -HEAD / 2, top, HEAD, HEAD, HEAD * 0.3);
+        c.save();
+        c.clip();
+        c.drawImage(head, -HEAD / 2, top, HEAD, HEAD);
+        c.restore();
+        c.lineWidth = 2.4;
+        c.strokeStyle = INK;
+        c.stroke();
+      } else c.drawImage(head, -HEAD / 2, top, HEAD, HEAD);
+      c.restore();
+    }
+    // Il pleure : deux larmes qui coulent en boucle.
+    if (st.sad) {
+      for (const side of [-1, 1]) {
+        const k = (t * 1.4 + (side > 0 ? 0.5 : 0)) % 1;
+        tearDrop(c, side * 13, top + HEAD * 0.55 + k * 26, 1 - k);
+      }
+    }
+    c.restore();
+    c.restore();
+  }
+
+  // Tissu rayé noir et blanc (le costume du bagnard), avec son contour.
+  function stripes(c, x, y, w, h, band) {
+    c.save();
+    Art.roundRect(c, x, y, w, h, Math.min(8, w / 2));
+    c.fillStyle = "#f4f0ea";
+    c.fill();
+    c.clip();
+    c.fillStyle = "#2b2233";
+    for (let k = y + band; k < y + h; k += band * 2) c.fillRect(x, k, w, band);
+    c.restore();
+    Art.roundRect(c, x, y, w, h, Math.min(8, w / 2));
+    c.lineWidth = 2.2;
+    c.strokeStyle = INK;
+    c.stroke();
+  }
+
+  function tearDrop(c, x, y, alpha) {
+    c.save();
+    c.globalAlpha *= alpha;
+    c.beginPath();
+    c.moveTo(x, y - 5);
+    c.quadraticCurveTo(x + 4, y + 1, x, y + 4);
+    c.quadraticCurveTo(x - 4, y + 1, x, y - 5);
+    c.fillStyle = "#7fd0ff";
+    c.fill();
+    c.lineWidth = 1.1;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.restore();
+  }
+
+  // ---------- La cellule et sa porte ----------
+
+  // Découpées dans l'illustration une fois l'image arrivée : les barreaux (repeints devant le prisonnier),
+  // la grille de la porte seule (elle s'ouvre, elle tremble) et le fond de la cellule derrière la porte,
+  // grille effacée (chaque trou bouché avec les couleurs voisines, dans le sens où il est le plus court).
+  // Est « barreau » ce qui est sombre et terne et tient en long. La porte, elle, est prise pièce par
+  // pièce : l'arche, les deux montants, le rail du bas, la traverse, la serrure et ses quatre barreaux.
+  const GATE = { x: 822.5, y: 580, rx: 87, ry: 92, inX: 67.5, inY: 72, x1: 735, x2: 909, y2: 729 };
+  const GATE_PIECES = [
+    [736, 580, 755, 729], [889, 580, 908, 729], [736, 713, 908, 729], [755, 593, 854, 607], [854, 593, 901, 652],
+    [766.5, 500, 780, 713], [801, 500, 814.5, 713], [834, 500, 848, 713], [866, 500, 879.5, 713],
+  ];
+  const EDGE = 2;
+  const oval = (x, y, rx, ry) => ((x - GATE.x) / rx) ** 2 + ((y - GATE.y) / ry) ** 2;
+  // Dans le contour de la porte (l'arche posée sur un rectangle).
+  const inGate = (x, y) => (y >= GATE.y ? x >= GATE.x1 - EDGE && x <= GATE.x2 + EDGE && y <= GATE.y2 + EDGE : oval(x, y, GATE.rx + EDGE, GATE.ry + EDGE) <= 1);
+  // Sur le métal de la porte (pas dans les jours entre les barreaux).
+  const onGate = (x, y) => inGate(x, y)
+    && ((y < GATE.y + EDGE && oval(x, y, GATE.inX - EDGE, GATE.inY - EDGE) >= 1)
+      || GATE_PIECES.some(([x1, y1, x2, y2]) => x >= x1 - EDGE && x <= x2 + EDGE && y >= y1 - EDGE && y <= y2 + EDGE));
+  let cut = null;
+  function cellCut(image) {
+    if (cut?.image === image) return cut;
+    const s = pixels(image);
+    const w = Math.round((CELL.x2 - CELL.x1) * s);
+    const h = Math.round((CELL.y2 - CELL.y1) * s);
+    const work = document.createElement("canvas");
+    work.width = w;
+    work.height = h;
+    const g = work.getContext("2d", { willReadFrequently: true });
+    g.drawImage(image, CELL.x1 * s, CELL.y1 * s, w, h, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    const n = w * h;
+    const sat = new Float32Array(n);
+    const dull = new Uint8Array(n);
+    for (let i = 0; i < n; i += 1) {
+      const max = Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+      const min = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+      sat[i] = max ? (max - min) / max : 0;
+      dull[i] = max < 70 || (sat[i] < 0.5 && max < 150) ? 1 : 0;
+    }
+    const grid = new Uint8Array(n);
+    const run = Math.round(24 * s);
+    for (let x = 0; x < w; x += 1) {
+      let y = 0;
+      while (y < h) {
+        if (!dull[y * w + x]) { y += 1; continue; }
+        let end = y;
+        while (end < h && dull[end * w + x]) end += 1;
+        if (end - y >= run) for (let k = y; k < end; k += 1) grid[k * w + x] = 1;
+        y = end;
+      }
+    }
+    const rect = ([x1, y1, x2, y2]) => [Math.max(0, Math.round((x1 - CELL.x1) * s)), Math.max(0, Math.round((y1 - CELL.y1) * s)), Math.min(w, Math.round((x2 - CELL.x1) * s)), Math.min(h, Math.round((y2 - CELL.y1) * s))];
+    // La porte : son contour (« inside ») et son métal (« metal »), qui part avec elle quand elle s'ouvre.
+    const inside = new Uint8Array(n);
+    const metal = new Uint8Array(n);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const ix = CELL.x1 + (x + 0.5) / s;
+        const iy = CELL.y1 + (y + 0.5) / s;
+        if (!inGate(ix, iy)) continue;
+        inside[y * w + x] = 1;
+        if (onGate(ix, iy)) metal[y * w + x] = 1;
+      }
+    }
+
+    // Les barreaux seuls (hors de la porte), avec un liseré adouci.
+    const grill = g.createImageData(w, h);
+    const hole = new Uint8Array(n);
+    const reach = Math.max(1, Math.round(s));
+    for (let i = 0; i < n; i += 1) {
+      if (!grid[i] || inside[i]) continue;
+      for (let c = 0; c < 4; c += 1) grill.data[i * 4 + c] = c < 3 ? d[i * 4 + c] : 255;
+      const x = i % w;
+      const y = (i - x) / w;
+      for (let dy = -reach; dy <= reach; dy += 1) {
+        for (let dx = -reach; dx <= reach; dx += 1) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx >= 0 && yy >= 0 && xx < w && yy < h) hole[yy * w + xx] = 1;
+        }
+      }
+    }
+    for (let i = 0; i < n; i += 1) {
+      if (grid[i] || !hole[i] || inside[i] || sat[i] > 0.62) continue;
+      for (let c = 0; c < 3; c += 1) grill.data[i * 4 + c] = d[i * 4 + c];
+      grill.data[i * 4 + 3] = 140;
+    }
+
+    // Le fond derrière la porte : on bouche chaque trou laissé par son métal, en ligne et en colonne, et
+    // l'on garde le plus court. On ne prend la couleur que sur le mur, jamais sur un barreau voisin.
+    const [dx1, dy1, dx2, dy2] = rect([DOOR.x1, DOOR.y1, DOOR.x2, DOOR.y2]);
+    const behind = g.createImageData(w, h);
+    const out = behind.data;
+    out.set(d);
+    const cost = new Float32Array(n).fill(Infinity);
+    const put = (i, a, b, k, price) => {
+      if (price >= cost[i]) return;
+      cost[i] = price;
+      for (let c = 0; c < 3; c += 1) out[i * 4 + c] = a < 0 ? d[b * 4 + c] : b < 0 ? d[a * 4 + c] : d[a * 4 + c] + (d[b * 4 + c] - d[a * 4 + c]) * k;
+    };
+    const fill = (from, to, start, end, index) => {
+      for (let line = from; line < to; line += 1) {
+        let p = start;
+        while (p < end) {
+          if (!metal[index(line, p)]) { p += 1; continue; }
+          let stop = p;
+          while (stop < end && metal[index(line, stop)]) stop += 1;
+          const a = p > start && !dull[index(line, p - 1)] ? index(line, p - 1) : -1;
+          const b = stop < end && !dull[index(line, stop)] ? index(line, stop) : -1;
+          const size = stop - p + 1;
+          if (a >= 0 || b >= 0) for (let k = p; k < stop; k += 1) put(index(line, k), a, b, (k - p + 1) / size, a >= 0 && b >= 0 ? size : size * 3);
+          p = stop;
+        }
+      }
+    };
+    fill(dy1, dy2, dx1, dx2, (y, x) => y * w + x);
+    fill(dx1, dx2, dy1, dy2, (x, y) => y * w + x);
+    // Puis on lisse les raccords : chaque pixel bouché prend, plusieurs fois de suite, la moyenne de ses
+    // voisins (le mur ou ce qui est déjà bouché, jamais un barreau).
+    const spots = [];
+    for (let y = dy1; y < dy2; y += 1) for (let x = dx1; x < dx2; x += 1) if (metal[y * w + x]) spots.push(y * w + x);
+    for (let pass = 0; pass < 60; pass += 1) {
+      for (const i of spots) {
+        let r = 0;
+        let gr = 0;
+        let b = 0;
+        let k = 0;
+        for (const j of [i - 1, i + 1, i - w, i + w]) {
+          if (j < 0 || j >= n || (!metal[j] && dull[j])) continue;
+          r += out[j * 4];
+          gr += out[j * 4 + 1];
+          b += out[j * 4 + 2];
+          k += 1;
+        }
+        if (!k) continue;
+        out[i * 4] = r / k;
+        out[i * 4 + 1] = gr / k;
+        out[i * 4 + 2] = b / k;
+      }
+    }
+    // La porte seule : son métal tel qu'il est peint.
+    const gate = g.createImageData(w, h);
+    for (let i = 0; i < n; i += 1) {
+      if (!metal[i]) continue;
+      for (let c = 0; c < 3; c += 1) gate.data[i * 4 + c] = d[i * 4 + c];
+      gate.data[i * 4 + 3] = 255;
+    }
+
+    // Trois calques : les barreaux sans la porte, la porte seule, le fond derrière la porte.
+    const layer = (data, x1, y1, x2, y2, keep) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = x2 - x1;
+      canvas.height = y2 - y1;
+      const part = new ImageData(canvas.width, canvas.height);
+      for (let y = y1; y < y2; y += 1) {
+        for (let x = x1; x < x2; x += 1) {
+          const i = y * w + x;
+          if (!keep(x, y)) continue;
+          const o = ((y - y1) * canvas.width + (x - x1)) * 4;
+          for (let c = 0; c < 4; c += 1) part.data[o + c] = data[i * 4 + c];
+        }
+      }
+      canvas.getContext("2d").putImageData(part, 0, 0);
+      return canvas;
+    };
+    cut = {
+      image,
+      bars: layer(grill.data, 0, 0, w, h, () => true),
+      leaf: layer(gate.data, dx1, dy1, dx2, dy2, () => true),
+      behind: layer(out, dx1, dy1, dx2, dy2, () => true),
+    };
+    return cut;
+  }
+
+  // Ouverture de la porte (en radians) : elle pivote vers nous, sur sa charnière de gauche.
+  function doorAngle(t) {
+    const s = t - door.at;
+    if (s < 0 || s > OPEN) return 0;
+    return 1.2 * ease(s / 0.8) * (1 - ease((s - 9.3) / 0.7));
+  }
+
+  // La pancarte Stopchouine, pendue à la porte par une ficelle.
+  function placard(c, t, swing) {
+    const image = faces().stopchouine;
+    const x = 822;
+    const y = 520;
+    c.save();
+    c.translate(x, 500);
+    c.rotate(0.04 + swing);
+    c.strokeStyle = "rgba(60, 40, 30, .9)";
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(-14, 22);
+    c.lineTo(0, 0);
+    c.lineTo(14, 22);
+    c.stroke();
+    c.translate(0, y - 500);
+    Art.roundRect(c, -22, 0, 44, 42, 4);
+    c.fillStyle = "#f3e2bd";
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = INK;
+    c.stroke();
+    if (image) c.drawImage(image, -18, 3, 36, 36);
+    c.beginPath();
+    c.arc(0, 3, 1.8, 0, TAU);
+    c.fillStyle = "#6e6a7a";
+    c.fill();
+    c.restore();
+  }
+
+  // La cellule : le fond (porte ouverte), le prisonnier, les barreaux, la porte et sa pancarte, ou le
+  // prisonnier devant quand il est sorti.
+  let speech = null;
+  function cell(c, image, t) {
+    const parts = cellCut(image);
+    const st = prisonerState(t);
+    const angle = doorAngle(t);
+    const shaken = t - shake.at;
+    const rattle = shaken >= 0 && shaken < 1.2 ? Math.sin(shaken * 42) * 2.2 * (1 - shaken / 1.2) : 0;
+    const box = [DOOR.x1, DOOR.y1, DOOR.x2 - DOOR.x1, DOOR.y2 - DOOR.y1];
+    if (angle > 0.001 || rattle) c.drawImage(parts.behind, ...box);
+    if (!st.outside) {
+      drawPrisoner(c, st, t);
+      c.drawImage(parts.bars, CELL.x1, CELL.y1, CELL.x2 - CELL.x1, CELL.y2 - CELL.y1);
+    }
+    c.save();
+    if (angle > 0.001) {
+      c.translate(DOOR.hinge, 0);
+      c.scale(Math.cos(angle), 1);
+      c.translate(-DOOR.hinge, 0);
+    }
+    c.translate(rattle, 0);
+    c.drawImage(parts.leaf, ...box);
+    placard(c, t, rattle * 0.06 + (angle > 0.001 ? Math.sin(t * 6) * 0.04 : 0));
+    c.restore();
+    if (st.outside) drawPrisoner(c, st, t);
+    speech = st.line ? { x: P(st.x), y: P(st.y - st.hop - 140), text: st.line } : null;
+  }
+
+  // ---------- Le reste du décor ----------
+
+  // Le levier, planté au sol à droite de la cellule : tiré, la porte s'ouvre 10 s.
+  function lever(c, t) {
+    const s = t - door.at;
+    const pulled = s >= 0 && s < OPEN ? ease(s / 0.25) * (1 - ease((s - 9.5) / 0.5)) : 0;
+    c.save();
+    c.translate(LEVER.x, FLOOR - 4);
+    c.lineJoin = "round";
+    // Le socle et sa fente.
+    Art.roundRect(c, -18, -18, 36, 18, 5);
+    c.fillStyle = "#6f5d7c";
+    c.fill();
+    c.lineWidth = 2.2;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.fillStyle = "#2a1f33";
+    c.fillRect(-11, -18, 22, 4);
+    // Le manche et sa boule rouge.
+    c.save();
+    c.translate(0, -16);
+    c.rotate(lerp(-0.62, 0.62, pulled));
+    c.beginPath();
+    c.rect(-3, -50, 6, 50);
+    c.fillStyle = "#9095ab";
+    c.fill();
+    c.lineWidth = 2;
+    c.stroke();
+    c.beginPath();
+    c.arc(0, -54, 7.5, 0, TAU);
+    c.fillStyle = "#e8423f";
+    c.fill();
+    c.lineWidth = 2.2;
+    c.stroke();
+    c.beginPath();
+    c.arc(-2.4, -56.5, 2.2, 0, TAU);
+    c.fillStyle = "rgba(255, 255, 255, .75)";
+    c.fill();
+    c.restore();
+    c.beginPath();
+    c.arc(0, -16, 4, 0, TAU);
+    c.fillStyle = "#3a3048";
+    c.fill();
+    c.restore();
+  }
+
+  // La roue du coffre-fort : touchée, elle force un peu et revient (c'est fermé).
+  const vault = { at: -99 };
+  function vaultWheel(c, image, t) {
+    const s = t - vault.at;
+    if (s < 0 || s > 2.4) return;
+    const turn = 0.32 * Math.exp(-s * 2.2) * Math.sin(s * 14);
+    c.save();
+    c.beginPath();
+    c.arc(VAULT.x, VAULT.y, VAULT.r, 0, TAU);
+    c.clip();
+    c.translate(VAULT.x, VAULT.y);
+    c.rotate(turn);
+    c.translate(-VAULT.x, -VAULT.y);
+    cover(c, image, VAULT.x - VAULT.r - 6, VAULT.y - VAULT.r - 6, VAULT.x + VAULT.r + 6, VAULT.y + VAULT.r + 6);
+    c.restore();
+  }
+
+  // Le médaillon du Bon Roi, vissé sur la porte du coffre.
+  function crest(c) {
+    const image = IMG.bonroi;
+    if (!image) return;
+    const [x, y, r] = [1558, 474, 21];
+    c.save();
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    const plate = c.createRadialGradient(x - 5, y - 7, 2, x, y, r);
+    plate.addColorStop(0, "#ffe9a3");
+    plate.addColorStop(1, "#c98a1c");
+    c.fillStyle = plate;
+    c.fill();
+    c.lineWidth = 2.4;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.beginPath();
+    c.arc(x, y, r - 3.5, 0, TAU);
+    c.clip();
+    c.drawImage(image, x - r + 2, y - r + 3, (r - 2) * 2, (r - 2) * 2);
+    c.restore();
+  }
+
+  // La porte en arche de la corniche, condamnée pour l'instant : deux planches et un mot.
+  function boarded(c) {
+    const wood = "#9b6238";
+    const plank = (x1, y1, x2, y2) => {
+      const a = Math.atan2(y2 - y1, x2 - x1);
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      c.save();
+      c.translate(x1, y1);
+      c.rotate(a);
+      Art.roundRect(c, 0, -6, len, 12, 2);
+      c.fillStyle = wood;
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.strokeStyle = "rgba(60, 30, 10, .45)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(6, -1.5);
+      c.lineTo(len - 10, -2);
+      c.stroke();
+      for (const k of [7, len - 7]) {
+        c.beginPath();
+        c.arc(k, 0, 1.8, 0, TAU);
+        c.fillStyle = "#3a3048";
+        c.fill();
+      }
+      c.restore();
+    };
+    plank(ARCH.x1 - 6, 206, ARCH.x2 + 6, 238);
+    plank(ARCH.x1 - 6, 258, ARCH.x2 + 6, 226);
+    c.save();
+    c.translate(ARCH.x, 186);
+    c.rotate(-0.06);
+    Art.roundRect(c, -28, -10, 56, 20, 3);
+    c.fillStyle = "#f3e2bd";
+    c.fill();
+    c.lineWidth = 1.8;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.fillStyle = "#6b2a4a";
+    c.font = `700 12px ${SIGN}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("BIENTÔT", 0, 1);
+    c.restore();
+  }
+
+  // Les flammes des torches : trois couches qui dansent, des braises qui montent, une lueur sur le mur.
+  const flick = (t, i) => 0.82 + 0.1 * Math.sin(t * 9.3 + i * 1.7) + 0.08 * Math.sin(t * 14.1 + i * 2.9);
+  function torches(c, image, t) {
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    TORCHES.forEach(([x, y], i) => {
+      const glow = c.createRadialGradient(x, y - 18, 4, x, y - 18, 110);
+      glow.addColorStop(0, `rgba(255, 170, 70, ${0.36 * flick(t, i)})`);
+      glow.addColorStop(1, "rgba(255, 120, 40, 0)");
+      c.fillStyle = glow;
+      c.fillRect(x - 110, y - 128, 220, 220);
+    });
+    c.restore();
+    TORCHES.forEach(([x, y], i) => {
+      const sway = 2.4 * Math.sin(t * 7.7 + i * 2) + 1.1 * Math.sin(t * 19 + i);
+      const h = 36 * (0.92 + 0.12 * Math.sin(t * 10.3 + i * 1.3) + 0.05 * Math.sin(t * 23 + i));
+      tongue(c, x, y + 3, 12, h, sway, "#ff7a1a", true);
+      tongue(c, x, y + 3, 8, h * 0.72, sway * 0.8, "#ffc43a");
+      tongue(c, x, y + 3, 4, h * 0.42, sway * 0.5, "#fff4c8");
+      // Des braises qui s'envolent.
+      for (let k = 0; k < 3; k += 1) {
+        const life = (t * 0.7 + k / 3 + i * 0.37) % 1;
+        const ex = x + Math.sin(life * 7 + k * 2 + i) * 7 + sway * life;
+        const ey = y - 14 - life * 54;
+        c.globalAlpha = (1 - life) * 0.9;
+        c.fillStyle = k % 2 ? "#ffd27a" : "#ff9a3a";
+        c.fillRect(ex - 1.2, ey - 1.2, 2.4, 2.4);
+      }
+      c.globalAlpha = 1;
+      // Le bord de la coupe repasse devant le pied de la flamme.
+      if (image) cover(c, image, x - 36, y + 3, x + 36, y + 14);
+    });
+  }
+
+  function tongue(c, x, y, w, h, sway, color, outline = false) {
+    c.beginPath();
+    c.moveTo(x - w, y);
+    c.bezierCurveTo(x - w, y - h * 0.45, x + sway - w * 0.35, y - h * 0.72, x + sway, y - h);
+    c.bezierCurveTo(x + sway + w * 0.35, y - h * 0.72, x + w, y - h * 0.45, x + w, y);
+    c.quadraticCurveTo(x, y + w * 0.5, x - w, y);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+    if (outline) {
+      c.lineWidth = 1.6;
+      c.strokeStyle = "rgba(90, 30, 10, .55)";
+      c.stroke();
+    }
+  }
+
+  // Les chaînes et leur planche.
+  function chains(c, t) {
+    for (const swing of SWINGS) {
+      const a = swing.angle(t);
+      const top = [swing.x, CHAIN.top];
+      const seat = [swing.x + Math.sin(a) * CHAIN.rope, CHAIN.top + Math.cos(a) * CHAIN.rope];
+      const along = [Math.cos(a), -Math.sin(a)];
+      const ends = [-1, 1].map((side) => [seat[0] + along[0] * (CHAIN.half - 4) * side, seat[1] + along[1] * (CHAIN.half - 4) * side - 4]);
+      for (const end of ends) chain(c, top, end);
+      c.save();
+      c.translate(seat[0], seat[1]);
+      c.rotate(-a * 0.5);
+      Art.roundRect(c, -CHAIN.half - 2, -1, CHAIN.half * 2 + 4, 9, 3);
+      c.fillStyle = "#8a5632";
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.fillStyle = "rgba(255, 220, 170, .35)";
+      c.fillRect(-CHAIN.half + 1, 0.5, CHAIN.half * 2 - 2, 2);
+      c.restore();
+    }
+  }
+
+  // Une chaîne de maillons, de a à b.
+  function chain(c, a, b) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    const count = Math.max(2, Math.round(len / 7.5));
+    c.save();
+    c.translate(a[0], a[1]);
+    c.rotate(Math.atan2(dy, dx));
+    for (let i = 0; i < count; i += 1) {
+      const x = ((i + 0.5) / count) * len;
+      c.beginPath();
+      if (i % 2) c.ellipse(x, 0, 4.6, 1.6, 0, 0, TAU);
+      else c.ellipse(x, 0, 4.6, 3.2, 0, 0, TAU);
+      c.lineWidth = 3.6;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.lineWidth = 1.8;
+      c.strokeStyle = i % 2 ? "#7c7894" : "#a29fb8";
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // Le jour qui tombe de la grille (bleuté et faible la nuit) ; la nuit, la grille s'assombrit.
+  function grateLight(c) {
+    const day = window.WorldSky?.state().light ?? 1;
+    const [r, g, b] = day > 0.4 ? [255, 236, 170] : [150, 170, 255];
+    c.save();
+    c.globalCompositeOperation = "screen";
+    for (let i = 0; i < 4; i += 1) {
+      const spread = 1 - i * 0.2;
+      const beam = c.createLinearGradient(0, GRATE.y, 0, FLOOR);
+      beam.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.035 + 0.035 * day})`);
+      beam.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      c.fillStyle = beam;
+      c.beginPath();
+      c.moveTo(GRATE.x - 86 * spread, GRATE.y + 12);
+      c.lineTo(GRATE.x + 86 * spread, GRATE.y + 12);
+      c.lineTo(GRATE.x + 40 + 130 * spread, FLOOR);
+      c.lineTo(GRATE.x + 40 - 150 * spread, FLOOR);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+    if (day < 0.98) {
+      c.save();
+      c.beginPath();
+      c.ellipse(GRATE.x, GRATE.y, GRATE.rx, GRATE.ry, 0, 0, TAU);
+      c.clip();
+      c.fillStyle = `rgba(14, 18, 52, ${(0.66 * (1 - day)).toFixed(3)})`;
+      c.fillRect(GRATE.x - GRATE.rx, GRATE.y - GRATE.ry, GRATE.rx * 2, GRATE.ry * 2);
+      c.restore();
+    }
+  }
+
+  // Une goutte qui tombe de la grille sur la caisse, toutes les 5,3 s (plic).
+  const DRIP = { x: 230, from: 100, to: 636, every: 5.3 };
+  let dripHeard = -1;
+  function drip(c, t) {
+    const n = Math.floor(t / DRIP.every);
+    const k = t - n * DRIP.every;
+    const fall = Math.sqrt((2 * (DRIP.to - DRIP.from)) / 3500);
+    c.save();
+    c.fillStyle = "#9fdcff";
+    c.strokeStyle = INK;
+    c.lineWidth = 1;
+    if (k < 1.4) {
+      // Elle grossit au bord de la grille.
+      const r = 1 + ease(k / 1.4) * 2.2;
+      c.beginPath();
+      c.ellipse(DRIP.x, DRIP.from + r, r * 0.8, r, 0, 0, TAU);
+      c.fill();
+      c.stroke();
+    } else if (k < 1.4 + fall) {
+      const s = k - 1.4;
+      const y = DRIP.from + 3 + 0.5 * 3500 * s * s;
+      c.beginPath();
+      c.moveTo(DRIP.x, y - 6);
+      c.quadraticCurveTo(DRIP.x + 3, y + 1, DRIP.x, y + 3);
+      c.quadraticCurveTo(DRIP.x - 3, y + 1, DRIP.x, y - 6);
+      c.fill();
+      c.stroke();
+    } else if (k < 1.4 + fall + 0.35) {
+      if (dripHeard !== n) {
+        dripHeard = n;
+        sfx("plop", DRIP.x, DRIP.to, 0.22);
+      }
+      const s = (k - 1.4 - fall) / 0.35;
+      c.globalAlpha = 1 - s;
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        c.arc(DRIP.x + side * (3 + s * 9), DRIP.to - 2 - Math.sin(s * Math.PI) * 7, 1.6, 0, TAU);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+
+  // ---------- Bulles, éclats ----------
+
+  // Un bruitage placé dans le décor (coordonnées de l'image).
+  const sfx = (name, x, y, vol = 1) => window.WorldSound?.play(name, { x: P(x), y: P(y), vol });
+
+  function bubble(ctx, x, y, text, alpha, { big = false, color = "#5b4a60", pop = 1, tail = false } = {}) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = big ? `800 17px ${SIGN}` : `500 12px ${Art.FONT}`;
+    const w = ctx.measureText(text).width + (big ? 22 : 18);
+    const h = big ? 28 : 22;
+    ctx.translate(clamp(x, w / 2 + 4, W - w / 2 - 4), y - h / 2);
+    ctx.scale(pop, pop);
+    Art.roundRect(ctx, -w / 2, -h / 2, w, h, big ? 12 : 9);
+    ctx.fillStyle = big ? "rgba(32, 16, 44, .92)" : "rgba(240, 222, 238, .95)";
+    ctx.fill();
+    ctx.lineWidth = big ? 2.4 : 1.4;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    if (tail) {
+      ctx.beginPath();
+      ctx.moveTo(-6, h / 2 - 0.5);
+      ctx.lineTo(0, h / 2 + 7);
+      ctx.lineTo(6, h / 2 - 0.5);
+      ctx.fillStyle = "rgba(240, 222, 238, .95)";
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(-5, h / 2 - 2, 10, 2.4);
+    }
+    ctx.fillStyle = big ? color : "#2a2230";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 0, 1);
+    ctx.restore();
+  }
+
+  // Petites bulles de texte posées dans le décor (coordonnées du monde), une par objet.
+  const notes = new Map();
+  function note(key, x, y, text, t, { big = false, color = "#5b4a60", dur = 3 } = {}) {
+    notes.set(key, { x, y, text, at: t, big, color, dur });
+  }
+  function drawNotes(ctx, t) {
+    for (const [key, n] of notes) {
+      const age = t - n.at;
+      if (age > n.dur) {
+        notes.delete(key);
+        continue;
+      }
+      if (age < 0) continue;
+      const pop = n.big ? 1 + 0.25 * Math.max(0, 1 - age * 4) : 1;
+      bubble(ctx, n.x, n.y, n.text, Math.min(1, age * 6, (n.dur - age) * 3), { big: n.big, color: n.color, pop });
+    }
+  }
+
+  // Ce qui gicle (coordonnées de l'image) : étincelles, larmes.
+  const bits = [];
+  const BITS = { spark: { life: 0.9, gravity: 0, drag: 3 }, tear: { life: 1.2, gravity: 420, drag: 0.5 } };
+  function burst(kind, x, y, count, t, { spread = 60, up = 90, area = 0 } = {}) {
+    for (let i = 0; i < count; i += 1) {
+      bits.push({
+        kind, at: t,
+        x: x + (Math.random() - 0.5) * area, y: y + (Math.random() - 0.5) * area * 0.4,
+        vx: (Math.random() - 0.5) * spread, vy: -up * (0.5 + Math.random() * 0.7),
+        spin: (Math.random() - 0.5) * 6, size: 0.7 + Math.random() * 0.6,
+      });
+    }
+  }
+  function drawBits(c, t, dt) {
+    for (let i = bits.length - 1; i >= 0; i -= 1) {
+      const b = bits[i];
+      const kind = BITS[b.kind];
+      const age = t - b.at;
+      if (age > kind.life || age < 0) {
+        if (age > kind.life) bits.splice(i, 1);
+        continue;
+      }
+      b.vx *= Math.exp(-kind.drag * dt);
+      b.vy = b.vy * Math.exp(-kind.drag * dt) + kind.gravity * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      c.save();
+      c.globalAlpha = Math.min(1, (kind.life - age) * 2.5);
+      c.translate(b.x, b.y);
+      c.rotate(b.spin * age);
+      c.scale(b.size, b.size);
+      if (b.kind === "tear") tearDrop(c, 0, 0, 1);
+      else sparkle(c, 0, 0, 6);
+      c.restore();
+    }
+  }
+
+  // ---------- Ce qu'on peut faire avec le décor ----------
+  // Les touches de chacun partent avec ses gestes : un appui sur ↓ devant un objet se voit donc chez tout
+  // le monde. Au sol, ↓ ne sert à rien d'autre (pas de siège, pas de plateforme à traverser). Les tirages
+  // viennent de qui a appuyé et d'où (sa position part avec la touche) : les mêmes partout.
+  const hash = (text) => {
+    let h = 2166136261;
+    for (const char of String(text)) h = Math.imul(h ^ char.codePointAt(0), 16777619);
+    return h >>> 0;
+  };
+  const luck = (person, t, salt = 0) => seeded(hash(person.id) + Math.round(person.body.x * 10) * 31 + Math.floor(t / 20) * 977 + salt)();
+  const pick = (list, person, t, salt) => list[Math.floor(luck(person, t, salt) * list.length)];
+
+  const VAULT_LINES = ["Fermé. Le Bon Roi y garde ses Kafpoints.", "Fermé à double tour : les Kafpoints du Bon Roi.", "Fermé. Ici dorment les Kafpoints du Bon Roi."];
+
+  // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image (le levier d'abord).
+  const USES = [
+    {
+      x: LEVER.x, half: 20,
+      use: (p, t) => {
+        sfx("thunk", LEVER.x, FLOOR - 40, 0.7);
+        if (doorOpen(t)) return;
+        door.at = t;
+        sfx("clong", DOOR.way, 600, 0.55);
+        note("lever", P(LEVER.x), P(FLOOR - 120), "CLAC !", t, { big: true, color: "#ffd23e", dur: 1.4 });
+      },
+    },
+    {
+      x: 840, half: 236,
+      use: (p, t) => {
+        if (doorOpen(t)) return;
+        shake.at = t;
+        shake.line = pick(PLIZ_LINES, p, t, 1);
+        sfx("clong", 822, 600, 0.7);
+      },
+    },
+    {
+      x: VAULT.x, half: 92,
+      use: (p, t) => {
+        vault.at = t;
+        sfx("thunk", VAULT.x, VAULT.y, 0.8);
+        sfx("coin", VAULT.x, VAULT.y, 0.35);
+        burst("spark", VAULT.x, VAULT.y, 6, t, { spread: 90, up: 60, area: 60 });
+        note("vault", P(VAULT.x), P(VAULT.y - VAULT.r - 70), pick(VAULT_LINES, p, t, 3), t, { dur: 3.4 });
+      },
+    },
+  ];
+
+  // L'objet devant lequel on se tient (au sol, à l'arrêt), ou null.
+  function useAt(person) {
+    const body = person.body;
+    if (!body.ground || !FLOORS.includes(body.ground) || body.sit || body.climb || Math.abs(body.vx) > 60) return null;
+    const x = body.x / K;
+    return USES.find((u) => Math.abs(x - u.x) <= u.half) || null;
+  }
+
+  const seen = new WeakMap();
+  function uses(t, crowd) {
+    for (const person of crowd) {
+      const body = person.body;
+      const pit = inPit(body);
+      const was = seen.get(person) || { down: true, landed: body.landed, pit };
+      const down = Boolean(body.k & KEY.down);
+      if (down && !was.down) useAt(person)?.use(person, t);
+      if (body.landed !== was.landed && body.ground) {
+        if (SEATS.includes(body.ground)) sfx("clink", body.x / K, body.y / K, 0.6);
+        else if (body.ground === CORNICHE && Math.abs(body.x / K - ARCH.x) < 50) note("arch", P(ARCH.x), P(ARCH.top - 10), "Bientôt…", t, { dur: 2.2 });
+      }
+      // L'oubliette : on tombe, puis la physique nous rend par la grille du plafond.
+      if (pit && !was.pit) {
+        sfx("whoosh", PIT.x, FLOOR, 0.7);
+        note("pit", P(PIT.x), P(FLOOR - 40), "Aaaah…", t, { dur: 1.4 });
+      }
+      const back = was.pit && !pit && body.y < P(FLOOR - 200);
+      if (back) {
+        sfx("pop", LADDER.x, 200, 0.8);
+        note("forgot", P(LADDER.x + 120), P(250), "On t'a oublié.", t, { dur: 3 });
+      }
+      seen.set(person, { down, landed: body.landed, pit: pit || (was.pit && !back) });
+    }
+  }
+
+  // La petite flèche ↓ au-dessus de ma tête, devant un objet (comme devant une porte).
+  function useHint(ctx, t, crowd) {
+    const me = crowd.find((p) => p.isMe);
+    const spot = me && useAt(me);
+    if (!spot) return;
+    const x = me.body.x;
+    const y = me.body.y - 92 + Math.sin(t * 6) * 4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, TAU);
+    ctx.fillStyle = "rgba(255, 211, 46, .95)";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#1a1030";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y - 6);
+    ctx.lineTo(x, y + 5);
+    ctx.moveTo(x - 5, y);
+    ctx.lineTo(x, y + 6);
+    ctx.lineTo(x + 5, y);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- Ce qui bouge ----------
+
+  function animate(ctx, t, crowd) {
+    uses(t, crowd);
+    const image = salle();
+    if (!image) return;
+    onImage(ctx, (c) => {
+      grateLight(c);
+      torches(c, image, t);
+      crest(c);
+      vaultWheel(c, image, t);
+      boarded(c);
+      cell(c, image, t);
+      lever(c, t);
+      chains(c, t);
+      drip(c, t);
+    });
+  }
+
+  // Devant les personnages : qui tombe dans l'oubliette passe derrière son bord ; la lueur des torches
+  // les éclaire un peu ; puis les éclats, les bulles et la flèche ↓.
+  let frontT = 0;
+  function animateFront(ctx, t, crowd) {
+    const dt = Math.min(0.1, Math.max(0, t - frontT));
+    frontT = t;
+    const image = salle();
+    onImage(ctx, (c) => {
+      if (image && crowd.some((p) => inPit(p.body))) {
+        c.save();
+        c.beginPath();
+        c.ellipse(PIT.x, PIT.y, PIT.rx, PIT.ry, 0, Math.PI, 0, true);
+        c.lineTo(PIT.x + PIT.rx, 941);
+        c.lineTo(PIT.x - PIT.rx, 941);
+        c.closePath();
+        c.clip();
+        cover(c, image, PIT.x - PIT.rx, PIT.y - 2, PIT.x + PIT.rx, 941);
+        c.restore();
+      }
+      c.save();
+      c.globalCompositeOperation = "screen";
+      TORCHES.forEach(([x, y], i) => {
+        const light = c.createRadialGradient(x, y + 40, 10, x, y + 40, 230);
+        light.addColorStop(0, `rgba(255, 150, 60, ${0.13 * flick(t, i)})`);
+        light.addColorStop(1, "rgba(255, 120, 40, 0)");
+        c.fillStyle = light;
+        c.fillRect(x - 230, y - 190, 460, 460);
+      });
+      c.restore();
+      drawBits(c, t, dt);
+    });
+    drawNotes(ctx, t);
+    if (speech) bubble(ctx, speech.x, speech.y, speech.text, 1, { tail: true });
+    useHint(ctx, t, crowd);
+  }
+
+  Maps.define({
+    id: "oubliettes",
+    name: "Les Oubliettes",
+    indoor: true,
+    art: { salle: "/assets/monde/oubliettes/salle.webp?v=1" },
+    spawn: RESPAWN,
+    surfaces,
+    climbs,
+    exits: [
+      // En haut de l'échelle, par la grille du plafond : on ressort sur la grille de Kafville.
+      { side: "top", x1: P(60), x2: P(165), y: P(LADDER.top) + 2, to: "kafville", spawn: { x: 101, y: 452, d: 1 } },
+    ],
+    paintSky,
+    animateSky,
+    animate,
+    animateFront,
+  });
+})();
