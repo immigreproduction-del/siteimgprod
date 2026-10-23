@@ -1,7 +1,7 @@
 import { linkedAvatarUrl } from "./_avatars.js";
 import { adminRequestIdentity, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, grantKafmillionPersonalBonus, kafDay, kafDayStart } from "./_kafpoints.js";
-import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, parseAdminDetails } from "./_admin-control.js";
+import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, MONDE_SEASON_CACHE, MONDE_SEASONS, mondeSeason, parseAdminDetails } from "./_admin-control.js";
 import { cloudinaryProviders, destroyCloudinaryAsset } from "./_cloudinary.js";
 import { fcmConfigured, pushConfigured, sendPushToUser } from "./push.js";
 import { seasonConfig } from "./_experience.js";
@@ -343,7 +343,7 @@ async function dashboard(db, env, search = "") {
     activityTrend(db),
   ]);
   const kapsules = await safeFirst(db, "SELECT COUNT(*) AS count FROM community_kapsules WHERE expires_at > ?", [new Date().toISOString()]);
-  const [users, activeUsers, posts, listens, games, kafpoints, pushDevices, operations, audits, settings, missionControl, members, personalQvgdkGrants] = await Promise.all([
+  const [users, activeUsers, posts, listens, games, kafpoints, pushDevices, operations, audits, settings, missionControl, members, personalQvgdkGrants, season] = await Promise.all([
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_users"),
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_users WHERE last_seen_at >= ?", [activeSince]),
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_posts WHERE created_at >= ?", [dayStart]),
@@ -359,6 +359,7 @@ async function dashboard(db, env, search = "") {
     adminMissionControl(db),
     memberRows(db, search),
     activePersonalQvgdkGrants(db),
+    mondeSeason(db),
   ]);
   return {
     stats: {
@@ -377,6 +378,7 @@ async function dashboard(db, env, search = "") {
     trend,
     delivery: { webPush: pushConfigured(env), firebase: fcmConfigured(env) },
     settings,
+    mondeSeason: season || "auto",
     missionControl,
     missionCatalog: dailyMissionCatalog().map(({ id, label, hint, destination, points, goal, rewardLabel }) => ({ id, label, hint, destination, points, goal, rewardLabel })),
     suggestedMissions: dailyMissionsForDate(missionControl.day || kafDay()).map((mission) => mission.id),
@@ -505,6 +507,21 @@ export async function onRequestPost({ request, env }) {
       ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
       .bind(JSON.stringify({ kafmillionDailyLimit }), actor, now).run();
     await audit(db, actor, "game-control-updated", "settings", "game-control", { kafmillionDailyLimit });
+    return json({ ok: true, dashboard: await dashboard(db, env) });
+  }
+
+  // La saison du Kafmonde : le jeu la reçoit en moins de 3 minutes (cache effacé ici, puis le serveur
+  // du jeu la redemande avec le live).
+  if (action === "set-monde-season") {
+    const season = String(body.season || "");
+    if (!MONDE_SEASONS.includes(season)) return json({ error: "Saison inconnue." }, 400);
+    const now = new Date().toISOString();
+    await db.prepare(`INSERT INTO community_admin_settings (setting_key, value_json, updated_by, updated_at)
+      VALUES ('monde-season', ?, ?, ?)
+      ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+      .bind(JSON.stringify({ season }), actor, now).run();
+    await audit(db, actor, "monde-season-updated", "settings", "monde-season", { season });
+    await caches.default.delete(new Request(MONDE_SEASON_CACHE)).catch(() => {});
     return json({ ok: true, dashboard: await dashboard(db, env) });
   }
 

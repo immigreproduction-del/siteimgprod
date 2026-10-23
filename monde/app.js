@@ -372,6 +372,8 @@
         world.population = Number.isInteger(message.n) ? message.n : 0;
         if (message.maps && typeof message.maps === "object") world.mapCounts = message.maps;
         if ("live" in message) setLive(message.live);
+        // La saison choisie dans le centre de contrôle (Automatique, Normal, Halloween, Noël).
+        if (message.season) Fete?.choose(message.season);
         updateCount();
         break;
       // Des tranches de 30 s éveillées viennent d'être comptées.

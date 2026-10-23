@@ -74,6 +74,21 @@ export async function adminGameSettings(db) {
   };
 }
 
+// La saison du Kafmonde choisie dans le centre de contrôle : auto (selon la date), normal, halloween ou noel.
+export const MONDE_SEASONS = Object.freeze(["auto", "normal", "halloween", "noel"]);
+export const MONDE_SEASON_CACHE = "https://cache.immigreprod/monde-season";
+
+// null si la base ne répond pas (le jeu garde alors la saison qu'il connaît).
+export async function mondeSeason(db) {
+  try {
+    const row = await db.prepare("SELECT value_json FROM community_admin_settings WHERE setting_key = 'monde-season'").bind().first();
+    const season = parseJson(row?.value_json, {}).season;
+    return MONDE_SEASONS.includes(season) ? season : "auto";
+  } catch {
+    return null;
+  }
+}
+
 export async function adminMissionControl(db) {
   await ensureAdminControlSchema(db);
   const row = await db.prepare("SELECT value_json FROM community_admin_settings WHERE setting_key = 'mission-control'").bind().first();

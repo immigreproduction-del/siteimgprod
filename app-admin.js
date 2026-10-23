@@ -13,8 +13,20 @@
     "game-control-updated": "🕹️ Réglages des jeux", "daily-missions-updated": "🎯 Missions programmées",
     "operation-created": "⚡ Opération créée", "operation-active": "⚡ Opération reprise", "operation-paused": "⏸️ Opération en pause",
     "operation-cancelled": "✖️ Opération annulée", "member-notified": "✉️ Message envoyé", "member-muted": "🔇 Membre en sourdine",
-    "member-unmuted": "🔊 Sourdine levée", "content-removed": "🛡️ Contenu supprimé",
+    "member-unmuted": "🔊 Sourdine levée", "content-removed": "🛡️ Contenu supprimé", "monde-season-updated": "🎃 Saison du Kafmonde",
   };
+  const SEASONS = { auto: "Automatique", normal: "Normal", halloween: "Halloween", noel: "Noël" };
+
+  // La saison que le Kafmonde affiche (même calendrier que monde/fete.js) : Halloween du 20 octobre au
+  // 2 novembre, Noël du 1er décembre au 6 janvier.
+  function seasonNow(season, date = new Date()) {
+    if (season !== "auto") return season;
+    const month = date.getMonth();
+    const day = date.getDate();
+    if ((month === 9 && day >= 20) || (month === 10 && day <= 2)) return "halloween";
+    if (month === 11 || (month === 0 && day <= 6)) return "noel";
+    return "normal";
+  }
 
   function timeAgo(value) {
     const elapsed = Date.now() - new Date(value || 0).getTime();
@@ -83,7 +95,7 @@
     $("#appAdminAudit").innerHTML = audits.length ? audits.map((entry) => {
       const details = entry.details || {};
       const who = details.username || (Array.isArray(details.usernames) ? details.usernames.join(", ") : "") || details.title || "";
-      const extra = details.points ? ` · ${details.points > 0 ? "+" : ""}${details.points} KP` : details.games ? ` · ${details.games} partie(s)` : "";
+      const extra = details.points ? ` · ${details.points > 0 ? "+" : ""}${details.points} KP` : details.games ? ` · ${details.games} partie(s)` : SEASONS[details.season] ? ` · ${SEASONS[details.season]}` : "";
       return `<article><strong>${escapeHtml(AUDIT_LABELS[entry.action] || entry.action || "Action admin")}</strong><small>${escapeHtml(who)}${escapeHtml(extra)}${who || extra ? " · " : ""}${escapeHtml(dateLabel(entry.createdAt))}</small></article>`;
     }).join("") : `<article><p>Aucune action récente.</p></article>`;
 
@@ -91,6 +103,10 @@
     const games = $("#appAdminGamesForm");
     if (games?.elements?.kafmillionDailyLimit && dashboard.settings) games.elements.kafmillionDailyLimit.value = dashboard.settings.kafmillionDailyLimit || 3;
     renderMissionPicker();
+    const season = SEASONS[dashboard.mondeSeason] ? dashboard.mondeSeason : "auto";
+    $$("[data-monde-season]").forEach((button) => button.classList.toggle("is-active", button.dataset.mondeSeason === season));
+    const shown = seasonNow(season);
+    $("#appAdminSeasonNow").textContent = `Dans le jeu en ce moment : ${SEASONS[shown]}${season === "auto" ? " (automatique)" : ""}.${shown === "noel" ? " Le décor de Noël n’est pas encore prêt : d’ici là, le jeu reste comme en Normal." : ""}`;
 
     const operations = dashboard.operations || [];
     $("#appAdminOperations").innerHTML = operations.length ? operations.map((operation) => {
@@ -461,6 +477,13 @@
     if (!window.confirm(`Offrir ${fields.games.value} partie(s) à ${fields.members.value} ?`)) return;
     const ok = await mutation({ action: "grant-kafmillion-personal-bonus", members: fields.members.value, games: Number(fields.games.value), reason: fields.reason.value.trim(), endsAt }, "Parties offertes.", form.querySelector("[type=submit]"));
     if (ok) { fields.members.value = ""; fields.reason.value = ""; }
+  });
+
+  $("#appAdminSeasonChoices").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-monde-season]");
+    if (!button || button.classList.contains("is-active")) return;
+    const season = button.dataset.mondeSeason;
+    await mutation({ action: "set-monde-season", season }, `Saison du Kafmonde : ${SEASONS[season]}. Le jeu suit en moins de 3 minutes.`, button);
   });
 
   $("#appAdminGamesForm").addEventListener("submit", async (event) => {

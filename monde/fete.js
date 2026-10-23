@@ -1,10 +1,11 @@
-/* Kafmonde — Halloween, du 20 octobre au 2 novembre. Des citrouilles dans chaque lieu (la bougie
+/* Kafmonde — Halloween (en automatique du 20 octobre au 2 novembre, ou choisi par Luigi dans le centre de
+   contrôle de l'app, voir « La saison »). Des citrouilles dans chaque lieu (la bougie
    s'allume le soir, toujours dedans), des toiles d'araignée, des chauves-souris (en vol la nuit dehors,
    pendues au plafond dedans), de la brume au ras du sol la nuit, et les grenouilles en chapeau de
    sorcière (frogs.js). Devant une citrouille, ↓ : « bonbon ou un sort ». Le tirage part au serveur, qui
    le montre à tout le lieu (un toutes les 10 s par joueur). Un sort en cours suit le joueur d'un lieu
    à l'autre, et ceux qui arrivent le voient aussi.
-   ?fete=halloween l'affiche hors saison, ?fete=non le cache. */
+   ?fete=halloween l'affiche hors saison, ?fete=non le cache (?fete=noel, ?fete=normal aussi). */
 (() => {
   "use strict";
 
@@ -18,19 +19,43 @@
 
   // ---------- La saison ----------
 
+  // Choisie par Luigi dans le centre de contrôle de l'app (Automatique, Normal, Halloween, Noël) : le serveur
+  // la donne avec les comptes du Kafmonde (choose), au plus 2 minutes après, et ce navigateur la garde pour
+  // la prochaine visite. Automatique : Halloween du 20 octobre au 2 novembre, Noël du 1er décembre au 6 janvier.
+  const SEASONS = ["auto", "normal", "halloween", "noel"];
+  const STORE = "kafmonde-saison";
   const forced = new URLSearchParams(location.search).get("fete");
-  let season = { at: -Infinity, on: false };
-  function on() {
-    if (forced === "non") return false;
-    if (forced === "halloween") return true;
+  let chosen = "auto";
+  try {
+    const kept = localStorage.getItem(STORE);
+    if (SEASONS.includes(kept)) chosen = kept;
+  } catch {}
+  let dated = { at: -Infinity, name: "normal" };
+  function season() {
+    if (forced === "non") return "normal";
+    if (SEASONS.includes(forced) && forced !== "auto") return forced;
+    if (chosen !== "auto") return chosen;
     const moment = Date.now();
-    if (moment - season.at > 60000) {
+    if (moment - dated.at > 60000) {
       const date = new Date();
       const month = date.getMonth();
       const day = date.getDate();
-      season = { at: moment, on: (month === 9 && day >= 20) || (month === 10 && day <= 2) };
+      const name = (month === 9 && day >= 20) || (month === 10 && day <= 2) ? "halloween" : month === 11 || (month === 0 && day <= 6) ? "noel" : "normal";
+      dated = { at: moment, name };
     }
-    return season.on;
+    return dated.name;
+  }
+  const on = () => season() === "halloween";
+
+  // Luigi vient de changer la saison (ou on l'apprend en arrivant) : le décor suit tout de suite.
+  function choose(value) {
+    if (!SEASONS.includes(value) || value === chosen) return;
+    const before = on();
+    chosen = value;
+    try { localStorage.setItem(STORE, value); } catch {}
+    const help = document.getElementById("mondeHelpFete");
+    if (help) help.hidden = !on();
+    if (on() && !before) welcome();
   }
 
   // ---------- Le décor, carte par carte ----------
@@ -718,5 +743,5 @@
     if (help) help.hidden = !on();
   }
 
-  window.WorldFete = { build, on, back, light, person, labelY, over, top, cast, carry, wear, welcome };
+  window.WorldFete = { build, on, season, choose, back, light, person, labelY, over, top, cast, carry, wear, welcome };
 })();

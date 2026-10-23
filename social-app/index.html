@@ -550,6 +550,7 @@
               <div class="app-admin-list app-admin-moderation" id="appAdminModeration"><article><p>Chargement des derniers contenus…</p></article></div>
             </section>
             <section class="app-admin-panel" data-app-admin-panel="animation" hidden>
+              <section class="app-admin-card app-admin-form"><h2>🎃 Saison du Kafmonde</h2><p class="app-admin-help">Le décor du jeu. Automatique : Halloween du 20 octobre au 2 novembre, Noël du 1er décembre au 6 janvier. Le jeu suit en moins de 3 minutes, sans recharger.</p><div class="app-admin-chips" id="appAdminSeasonChoices"><button type="button" data-monde-season="auto">Automatique</button><button type="button" data-monde-season="normal">Normal</button><button type="button" data-monde-season="halloween">🎃 Halloween</button><button type="button" data-monde-season="noel">🎄 Noël</button></div><p class="app-admin-help" id="appAdminSeasonNow"></p></section>
               <form class="app-admin-card app-admin-form" id="appAdminMissionsForm"><h2>🎯 Missions du jour</h2><p class="app-admin-help">Coche exactement 5 missions pour le jour choisi. Sans choix, la rotation automatique s’applique.</p><label>Jour<input name="day" type="date" required /></label><div class="app-admin-missions" id="appAdminMissionPicker"></div><button class="app-button" type="submit">Programmer ces missions</button></form>
               <form class="app-admin-card app-admin-form" id="appAdminGiftForm"><h2>🎮 Offrir des parties QVGDK</h2><p class="app-admin-help">Des parties rémunérées en plus, pour un ou plusieurs membres.</p><label>Membres <small>(séparés par des virgules)</small><input name="members" maxlength="400" required placeholder="fafanou, karim" /></label><div class="app-admin-form-row"><label>Parties<input name="games" type="number" min="1" max="20" value="3" required /></label><label>Valables (jours)<input name="days" type="number" min="1" max="31" value="7" required /></label></div><label>Raison<input name="reason" maxlength="120" minlength="5" required placeholder="Ex. Merci pour le live" /></label><button class="app-button" type="submit">Offrir les parties</button></form>
               <form class="app-admin-card app-admin-form" id="appAdminGamesForm"><h2>🕹️ Réglages des jeux</h2><label>Parties QVGDK rémunérées par jour<input name="kafmillionDailyLimit" type="number" min="1" max="20" required /></label><button class="app-button app-button-small" type="submit">Enregistrer</button></form>
@@ -931,7 +932,7 @@
     <script src="/voice-capsules.js?v=7" defer></script>
     <script src="/social-comfort.js?v=2" defer></script>
     <script src="/social-app.js?v=120" defer></script>
-    <script src="/app-admin.js?v=4" defer></script>
+    <script src="/app-admin.js?v=5" defer></script>
     <script src="/music-library.js?v=2" defer></script>
     <script src="/klip-library.js?v=1" defer></script>
     <script src="/audio-stream.js?v=2" defer></script>
