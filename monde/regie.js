@@ -51,9 +51,33 @@
     return titles.get(id);
   }
 
+  const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+  // La barre de position : où en est la vidéo, et le saut (le glissé ne bouge pas la barre pendant qu'on la tient).
+  let dragging = false;
+  function renderSeek() {
+    const box = panel.querySelector(".monde-regie-seek");
+    const pos = options.position?.();
+    box.hidden = !pos;
+    if (!pos) return;
+    const bar = panel.querySelector(".monde-regie-bar");
+    bar.disabled = !pos.dur;
+    bar.max = String(Math.max(1, Math.floor(pos.dur)));
+    if (!dragging) bar.value = String(Math.min(Math.floor(pos.at), Number(bar.max)));
+    panel.querySelector(".monde-regie-time").textContent = pos.dur ? `${clock(Number(bar.value))} / ${clock(pos.dur)}` : clock(pos.at);
+    const play = panel.querySelector(".monde-regie-play");
+    play.textContent = pos.paused ? "▶" : "⏸";
+    play.setAttribute("aria-label", pos.paused ? "Reprendre la lecture" : "Mettre en pause");
+  }
+  function jump(to) {
+    const error = options.seek(Math.max(0, to));
+    if (error) note(error, true);
+    setTimeout(render, 600);
+  }
+
   let shown = "";
   function render() {
     if (!panel || panel.hidden || !options) return;
+    renderSeek();
     const title = options.title() || "";
     const by = options.by() || "";
     const queue = options.queue() || [];
@@ -107,6 +131,18 @@
         <button class="monde-close" type="button" aria-label="Fermer">×</button>
       </header>
       <p class="monde-regie-now">À l'écran : <b>…</b><small class="monde-regie-by"></small></p>
+      <div class="monde-regie-seek" hidden>
+        <div class="monde-regie-track">
+          <input class="monde-regie-bar" type="range" min="0" max="1" step="1" value="0" aria-label="Position dans la vidéo" />
+          <span class="monde-regie-time" aria-live="off">0:00</span>
+        </div>
+        <div class="monde-regie-keys">
+          <button class="monde-regie-start" type="button" aria-label="Revenir au début">⏮</button>
+          <button class="monde-regie-back" type="button" aria-label="Reculer de 10 secondes">−10 s</button>
+          <button class="monde-regie-play" type="button" aria-label="Pause">⏸</button>
+          <button class="monde-regie-fwd" type="button" aria-label="Avancer de 10 secondes">+10 s</button>
+        </div>
+      </div>
       <form class="monde-regie-form">
         <input class="monde-regie-link" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Colle un lien YouTube" aria-label="Lien YouTube" />
         <button class="monde-regie-go" type="submit">Lancer</button>
@@ -129,6 +165,23 @@
       if (!id) return note("Ce lien n'est pas une vidéo YouTube.", true);
       launch(id);
     });
+    const bar = panel.querySelector(".monde-regie-bar");
+    panel.querySelector(".monde-regie-start").addEventListener("click", () => jump(0));
+    panel.querySelector(".monde-regie-play").addEventListener("click", () => {
+      const error = options.toggle();
+      if (error) note(error, true);
+      setTimeout(render, 600);
+    });
+    panel.querySelector(".monde-regie-back").addEventListener("click", () => jump((options.position?.()?.at || 0) - 10));
+    panel.querySelector(".monde-regie-fwd").addEventListener("click", () => jump((options.position?.()?.at || 0) + 10));
+    bar.addEventListener("input", () => {
+      dragging = true;
+      panel.querySelector(".monde-regie-time").textContent = `${clock(Number(bar.value))} / ${clock(options.position?.()?.dur || 0)}`;
+    });
+    bar.addEventListener("change", () => {
+      dragging = false;
+      jump(Number(bar.value));
+    });
     panel.querySelector(".monde-regie-skip").addEventListener("click", () => {
       const error = options.skip();
       if (error) return note(error, true);
@@ -149,11 +202,13 @@
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
   }
 
-  // config : { title(), by(), queue() → [{ id, name }] (à suivre), add(id) → message d'erreur ou rien,
+  // config : { title(), by(), queue() → [{ id, name }] (à suivre), position() → { at, dur, paused } en secondes (ou null),
+  // add(id) → message d'erreur ou rien, seek(secondes) → pareil, toggle() (pause / lecture) → pareil,
   // skip() → pareil, stop() → pareil }.
   function open(config) {
     options = config;
     shown = null;
+    dragging = false;
     build();
     panel.hidden = false;
     note("");

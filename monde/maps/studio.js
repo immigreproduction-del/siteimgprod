@@ -663,7 +663,7 @@
   let marqueeText = "";
   function marquee(c, t) {
     const title = window.WorldScreen?.nowPlaying(t) || "";
-    const by = playingNow()?.name ? ` · lancé par ${playingNow().name}` : "";
+    const by = playingNow()?.name ? ` · lancé par ${playingNow().name}${head.paused != null ? " · en pause" : ""}` : "";
     const idle = { halloween: "IMMIGRÉ PRODUCTION · NUIT D'HALLOWEEN", noel: "IMMIGRÉ PRODUCTION · JOYEUX NOËL" }[season()] || "IMMIGRÉ PRODUCTION · STUDIO";
     marqueeText = title ? `♪ ${title}${by}` : idle;
     const [x, y, w, h] = [488, 546, 210, 22];
@@ -1334,7 +1334,7 @@
   const QUEUE_MAX = 6;
   const cleanName = (value) => String(value || "").replace(/[\u0000-\u001f|]/g, "").slice(0, 12);
   let queue = [];   // [{ id, name }]
-  let head = { at: 0, dur: 0, done: false };
+  let head = { at: 0, dur: 0, done: false, paused: null };
   let waiting = null;   // ma vidéo envoyée, pas encore vue dans la file : { id, tries }
   let nextAt = 0;
   function setQueue(s, at) {
@@ -1346,7 +1346,11 @@
     }
     const start = Number.isFinite(s?.t) ? s.t : at;
     if (!queue.length || !Number.isFinite(start)) queue = [];
-    else if (start !== head.at || queue[0].id !== head.id) head = { id: queue[0].id, at: start, dur: 0, done: false };
+    else {
+      if (start !== head.at || queue[0].id !== head.id) head = { id: queue[0].id, at: start, dur: queue[0].id === head.id ? head.dur : 0, done: false };
+      // En pause : s.p est l'endroit où elle est figée (en secondes) ; sans p, elle joue.
+      head.paused = Number.isFinite(s?.p) && s.p >= 0 ? s.p : null;
+    }
     nextAt = 0;
   }
   const playingNow = () => (queue.length && !head.done ? queue[0] : null);
@@ -1356,9 +1360,10 @@
   let shareAt = -99;
   let me = null;
   // Ce que j'envoie : la file entière (la première garde son heure de départ si elle ne change pas).
-  function write(list, what, keepHead) {
+  function write(list, what, keepHead, start = head.at, paused = null) {
     const state = { q: list.map((v) => v.id).join(" "), n: list.map((v) => v.name).join("|"), w: what, b: cleanName(me?.name) };
-    if (keepHead && list.length) state.t = Math.round(head.at * 10) / 10;
+    if (keepHead && list.length) state.t = Math.round(start * 10) / 10;
+    if (keepHead && list.length && paused != null) state.p = Math.round(paused * 10) / 10;
     return Boolean(Maps.share?.("ecran", state, true));
   }
   function add(id) {
@@ -1366,7 +1371,7 @@
     if (performance.now() - shareAt < 6000) return "Doucement : une vidéo toutes les 6 secondes.";
     const live = rest();
     if (live.length >= QUEUE_MAX) return `La file est pleine (${QUEUE_MAX} vidéos) : attends qu'une passe.`;
-    if (!write([...live, { id, name: cleanName(me?.name) }], "add", !head.done && live.length > 0)) return "Hors ligne : personne ne la verrait.";
+    if (!write([...live, { id, name: cleanName(me?.name) }], "add", !head.done && live.length > 0, head.at, head.paused)) return "Hors ligne : personne ne la verrait.";
     shareAt = performance.now();
     waiting = { id, tries: 0 };
     return "";
@@ -1384,12 +1389,38 @@
     write(queue.slice(1), "next", false);
   }
   const offline = (sent) => (sent ? "" : "Hors ligne : personne ne la verrait.");
+  // Où en est la vidéo qui passe, en secondes, et sa durée (0 tant qu'on ne la connaît pas) : la barre de la régie.
+  function position() {
+    if (!playingNow()) return null;
+    return { at: head.paused ?? Math.max(0, lastT - head.at), dur: head.dur, paused: head.paused != null };
+  }
+  // Avancer ou reculer : même vidéo, un autre départ sur l'horloge commune ; tout le studio saute au même endroit.
+  let seekAt = -99;
+  function seek(to) {
+    if (!playingNow()) return "";
+    if (performance.now() - seekAt < 800) return "Doucement.";
+    seekAt = performance.now();
+    const pos = Math.max(0, head.dur ? Math.min(to, head.dur - 1) : to);
+    // En pause, elle reste en pause, à son nouvel endroit.
+    return offline(write(queue, "seek", true, head.paused != null ? head.at : lastT - pos, head.paused != null ? pos : null));
+  }
+  // Pause : tout le studio la fige au même endroit ; lecture : elle repart de là, au même moment pour tous.
+  function toggle() {
+    if (!playingNow()) return "";
+    if (performance.now() - seekAt < 800) return "Doucement.";
+    seekAt = performance.now();
+    if (head.paused != null) return offline(write(queue, "play", true, lastT - head.paused));
+    return offline(write(queue, "pause", true, head.at, Math.max(0, lastT - head.at)));
+  }
   function openRegie() {
     window.WorldRegie?.open({
       title: () => window.WorldScreen?.nowPlaying(lastT) || "",
       by: () => (playingNow() ? playingNow().name || "quelqu'un" : ""),
       queue: () => (playingNow() ? queue.slice(1) : []),
       add,
+      position,
+      seek,
+      toggle,
       skip: () => (playingNow() ? offline(write(queue.slice(1), "skip", false)) : ""),
       stop: () => (queue.length ? offline(write([], "stop", false)) : ""),
     });
@@ -1402,7 +1433,8 @@
       const now = playingNow();
       if (!now) return null;
       const at = t - head.at;
-      if (at > (head.dur ? head.dur + 2 : 4 * 3600)) return null;
+      if (head.paused == null && at > (head.dur ? head.dur + 2 : 4 * 3600)) return null;
+      if (head.paused != null) return { video: { id: now.id, picked: true }, at: head.paused, paused: true };
       return { video: { id: now.id, picked: true }, at };
     },
     duration: (id, seconds) => { if (head.id === id) head.dur = seconds; },
@@ -1544,6 +1576,9 @@
     if (s?.w === "add" || s?.v) tell(queue.length > 1 ? `♪ ${who} ajoute une vidéo à la file (${queue.length - 1}e à suivre)` : `♪ ${who} lance une vidéo`);
     else if (s?.w === "skip") tell(queue.length ? `${who} passe à la suivante` : `${who} coupe la musique`, 2.6);
     else if (s?.w === "next") { if (queue.length) tell(`♪ au tour de la vidéo de ${queue[0].name || "quelqu'un"}`, 2.6); }
+    else if (s?.w === "seek") tell(`${who} déplace la vidéo`, 2);
+    else if (s?.w === "pause") tell(`${who} met en pause`, 2);
+    else if (s?.w === "play") tell(`${who} relance la vidéo`, 2);
     else if (!queue.length && s?.b) tell(`${who} coupe la musique`, 2.6);
     if (waiting) {
       if (queue.some((v) => v.id === waiting.id)) waiting = null;
@@ -1557,7 +1592,7 @@
         }, 400 + Math.random() * 900);
       } else waiting = null;
     }
-    if (person && s?.w !== "next") kick("console", lastT);
+    if (person && !["next", "seek", "pause", "play"].includes(s?.w)) kick("console", lastT);
   }
   // En arrivant : la file de la régie (si la première passe encore, l'écran la reprend où elle en est).
   function shared(props) {

@@ -316,6 +316,16 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-regie-now { margin: 0 4px 10px; color: var(--text); font-size: 13px; line-height: 1.35; }
 .monde-regie-now b { color: #ffe27a; }
 .monde-regie-now small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.monde-regie-seek { display: grid; gap: 6px; margin: 0 2px 10px; }
+.monde-regie-seek[hidden] { display: none; }
+.monde-regie-track { display: flex; gap: 6px; align-items: center; }
+.monde-regie-keys { display: flex; gap: 6px; }
+.monde-regie-keys button { flex: 1 1 0; height: 32px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: rgba(255, 255, 255, .06); color: var(--text); font: 600 12px var(--font); }
+.monde-regie-keys button:hover { background: rgba(255, 255, 255, .12); }
+.monde-regie-keys .monde-regie-play { border-color: rgba(255, 210, 62, .55); color: #ffe27a; font-size: 14px; }
+.monde-regie-bar { flex: 1 1 auto; min-width: 0; height: 24px; accent-color: var(--gold); cursor: pointer; }
+.monde-regie-bar:disabled { opacity: .45; cursor: default; }
+.monde-regie-time { flex: none; min-width: 64px; color: var(--muted); font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; }
 .monde-regie-form { display: flex; gap: 6px; margin: 0 2px; }
 /* 16 px : Safari ne zoome pas la page en entrant dans le champ. */
 .monde-regie-link { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(0, 0, 0, .3); color: var(--text); font: 500 16px var(--font); outline: none; }
@@ -333,7 +343,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-regie-actions button { flex: 1 1 0; }
 .monde-regie-skip, .monde-regie-stop { flex: none; height: 34px; margin-top: 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--text); font: 600 13px var(--font); }
 :is(.monde-regie-skip, .monde-regie-stop):hover { background: rgba(255, 255, 255, .12); }
-:is(.monde-regie-go, .monde-regie-skip, .monde-regie-stop, .monde-regie-link):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+:is(.monde-regie-go, .monde-regie-skip, .monde-regie-stop, .monde-regie-link, .monde-regie-keys button, .monde-regie-bar):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* Le bouton du moment (commander, trinquer), en bas à droite de la scène */
 .monde-action { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px 0 6px; border: 1px solid rgba(98, 217, 255, .6); border-radius: 999px; background: linear-gradient(180deg, rgba(52, 36, 84, .96), rgba(26, 18, 44, .96)); color: #eafaff; font-size: 14px; font-weight: 800; box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 20px rgba(98, 217, 255, .28); animation: monde-action-in .25s ease-out; transition: filter .15s, transform .1s; }
@@ -482,7 +492,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-screen { position: absolute; overflow: hidden; background: #07040d; pointer-events: none; }
 .monde-screen-video, .monde-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .monde-screen-idle { position: absolute; inset: 0; display: grid; place-items: center; color: #ff6fc4; font: 800 clamp(14px, 3.4vw, 40px)/1 var(--sign); letter-spacing: .12em; text-shadow: 0 0 18px rgba(255, 80, 190, .8); animation: monde-screen-pulse 1.6s ease-in-out infinite; }
-.monde-screen.is-playing .monde-screen-idle { display: none; }
+.monde-screen.is-playing .monde-screen-idle, .monde-screen.is-paused .monde-screen-idle { display: none; }
 /* Écran éteint (rien de lancé à la régie du studio) : seulement l'écran d'attente. */
 .monde-screen.is-off .monde-screen-video, .monde-screen.is-off iframe { visibility: hidden; }
 .monde-screen.is-studio .monde-screen-idle { color: var(--gold); text-shadow: 0 0 18px rgba(255, 170, 50, .8); }

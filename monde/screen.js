@@ -65,7 +65,7 @@
     if (!screen.current) return;
     screen.current = null;
     screen.player?.stopVideo?.();
-    screen.holder.classList.remove("is-playing");
+    screen.holder.classList.remove("is-playing", "is-paused");
   }
 
   let apiReady = null;
@@ -151,7 +151,7 @@
     const now = playing(screen.clock());
     if (!now) return off();
     screen.holder.classList.remove("is-off");
-    const { video, at } = now;
+    const { video, at, paused } = now;
     if (at < 0) return;
     if (screen.current !== video.id) {
       screen.current = video.id;
@@ -166,6 +166,13 @@
     const state = player.getPlayerState?.();
     const YT = window.YT;
     if (state === YT.PlayerState.PLAYING) screen.tries = 0;
+    // En pause (le lieu l'a figée à `at`) : elle s'arrête là où il dit, et attend sans qu'on la relance.
+    if (paused) {
+      if (state === YT.PlayerState.PLAYING) player.pauseVideo();
+      else if (state === YT.PlayerState.PAUSED && Math.abs((player.getCurrentTime?.() || 0) - at) > 0.5) player.seekTo(at, true);
+      screen.settled = false;
+      return;
+    }
     // Une vidéo choisie par le lieu : il apprend sa durée en la voyant partir, et sa fin (celles de la vidéo
     // vraiment chargée : juste après un changement, le lecteur parle encore de la précédente).
     const loaded = player.getVideoData?.()?.video_id === video.id && performance.now() - screen.loadedAt > 3000;
@@ -243,6 +250,7 @@
             if (screen !== mine) return;
             noCaptions(event.target);
             holder.classList.toggle("is-playing", event.data === YT.PlayerState.PLAYING);
+            holder.classList.toggle("is-paused", event.data === YT.PlayerState.PAUSED);
           },
           // Vidéo qui ne charge pas (réseau, YouTube) : on la recharge au prochain passage, 5 s plus tard.
           // Celle choisie par le lieu : il le sait (introuvable, privée, ou refusée hors de YouTube).
