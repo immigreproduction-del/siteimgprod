@@ -166,12 +166,14 @@
     const state = player.getPlayerState?.();
     const YT = window.YT;
     if (state === YT.PlayerState.PLAYING) screen.tries = 0;
-    // Une vidéo choisie par le lieu : il apprend sa durée en la voyant partir, et sa fin.
-    if (video.picked && state === YT.PlayerState.PLAYING && !screen.timed && player.getDuration?.() > 0) {
+    // Une vidéo choisie par le lieu : il apprend sa durée en la voyant partir, et sa fin (celles de la vidéo
+    // vraiment chargée : juste après un changement, le lecteur parle encore de la précédente).
+    const loaded = player.getVideoData?.()?.video_id === video.id && performance.now() - screen.loadedAt > 3000;
+    if (video.picked && loaded && state === YT.PlayerState.PLAYING && !screen.timed && player.getDuration?.() > 0) {
       screen.timed = true;
       screen.rect.duration?.(video.id, player.getDuration());
     }
-    if (video.picked && state === YT.PlayerState.ENDED) screen.rect.ended?.(video.id);
+    if (video.picked && loaded && state === YT.PlayerState.ENDED) screen.rect.ended?.(video.id);
     // Recalée si elle s'écarte de l'heure commune ; et une fois, dès qu'elle part, au tiers de seconde
     // près (le départ, lui, se fait à la seconde entière).
     const drift = Math.abs((player.getCurrentTime?.() || 0) - at);

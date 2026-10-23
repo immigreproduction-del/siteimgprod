@@ -661,7 +661,7 @@
   let marqueeText = "";
   function marquee(c, t) {
     const title = window.WorldScreen?.nowPlaying(t) || "";
-    const by = pick && !pick.done && pick.name ? ` · lancé par ${pick.name}` : "";
+    const by = playingNow()?.name ? ` · lancé par ${playingNow().name}` : "";
     const idle = { halloween: "IMMIGRÉ PRODUCTION · NUIT D'HALLOWEEN", noel: "IMMIGRÉ PRODUCTION · JOYEUX NOËL" }[season()] || "IMMIGRÉ PRODUCTION · STUDIO";
     marqueeText = title ? `♪ ${title}${by}` : idle;
     const [x, y, w, h] = [488, 546, 210, 22];
@@ -1317,31 +1317,74 @@
 
   // ---------- La régie : ce que passe le grand écran ----------
 
-  // Le choix de la régie, tel que le lieu l'a relayé : la vidéo, l'heure de départ (horloge commune), qui
-  // l'a lancée ; sa durée et sa fin, quand l'écran les apprend.
-  let pick = null;
+  // La file de la régie, telle que le lieu l'a relayée : les vidéos dans l'ordre (la première passe),
+  // qui a mis chacune, et l'heure où la première est partie (horloge commune). Tout tient dans un seul
+  // objet partagé « ecran » : { q: "id id …", n: "nom|nom|…", t: départ de la première (sinon l'heure du
+  // lieu à la réception), w: ce qui vient de se passer (add, next, skip, stop), b: qui l'a fait }.
+  // Quand la première finit (ou refuse de passer), le premier du studio dans l'ordre des identifiants
+  // passe à la suivante pour tout le monde ; s'il n'est plus là, le suivant le fait un peu après.
   const ID = /^[\w-]{11}$/;
-  const cleanName = (value) => String(value || "").replace(/[\u0000-\u001f]/g, "").slice(0, 24);
-  function setPick(s, at) {
-    const id = typeof s?.v === "string" && ID.test(s.v) ? s.v : "";
-    pick = id && Number.isFinite(at) ? { id, at, name: cleanName(s.n), dur: 0, done: false } : null;
+  const QUEUE_MAX = 6;
+  const cleanName = (value) => String(value || "").replace(/[\u0000-\u001f|]/g, "").slice(0, 12);
+  let queue = [];   // [{ id, name }]
+  let head = { at: 0, dur: 0, done: false };
+  let waiting = null;   // ma vidéo envoyée, pas encore vue dans la file : { id, tries }
+  let nextAt = 0;
+  function setQueue(s, at) {
+    queue = [];
+    if (typeof s?.v === "string" && ID.test(s.v)) queue = [{ id: s.v, name: cleanName(s.n) }];   // l'ancien format
+    else if (typeof s?.q === "string") {
+      const names = typeof s.n === "string" ? s.n.split("|") : [];
+      queue = s.q.split(" ").filter((id) => ID.test(id)).slice(0, QUEUE_MAX).map((id, i) => ({ id, name: cleanName(names[i]) }));
+    }
+    const start = Number.isFinite(s?.t) ? s.t : at;
+    if (!queue.length || !Number.isFinite(start)) queue = [];
+    else if (start !== head.at || queue[0].id !== head.id) head = { id: queue[0].id, at: start, dur: 0, done: false };
+    nextAt = 0;
   }
+  const playingNow = () => (queue.length && !head.done ? queue[0] : null);
+  // La file encore à passer (sans la première si elle est finie) ; garder son heure seulement si elle passe.
+  const rest = () => (head.done ? queue.slice(1) : queue);
   let lastT = 0;
   let shareAt = -99;
   let me = null;
-  function share(state) {
+  // Ce que j'envoie : la file entière (la première garde son heure de départ si elle ne change pas).
+  function write(list, what, keepHead) {
+    const state = { q: list.map((v) => v.id).join(" "), n: list.map((v) => v.name).join("|"), w: what, b: cleanName(me?.name) };
+    if (keepHead && list.length) state.t = Math.round(head.at * 10) / 10;
+    return Boolean(Maps.share?.("ecran", state, true));
+  }
+  function add(id) {
     if (!Maps.share) return "Hors ligne : personne ne la verrait.";
     if (performance.now() - shareAt < 6000) return "Doucement : une vidéo toutes les 6 secondes.";
-    if (!Maps.share("ecran", state, true)) return "Hors ligne : personne ne la verrait.";
+    const live = rest();
+    if (live.length >= QUEUE_MAX) return `La file est pleine (${QUEUE_MAX} vidéos) : attends qu'une passe.`;
+    if (!write([...live, { id, name: cleanName(me?.name) }], "add", !head.done && live.length > 0)) return "Hors ligne : personne ne la verrait.";
     shareAt = performance.now();
+    waiting = { id, tries: 0 };
     return "";
   }
+  // La première est finie : qui passe à la suivante, et quand (le premier tout de suite, les autres en
+  // renfort s'il n'est plus là).
+  function advance(t, crowd) {
+    if (!queue.length) return;
+    if (!head.done && !(head.dur && t - head.at > head.dur + 3)) return;
+    const ids = crowd.map((p) => String(p.id)).sort();
+    const rank = Math.max(0, ids.indexOf(String(me?.id)));
+    if (!nextAt) nextAt = t + 0.5 + rank * 2.5;
+    if (t < nextAt) return;
+    nextAt = t + 6;
+    write(queue.slice(1), "next", false);
+  }
+  const offline = (sent) => (sent ? "" : "Hors ligne : personne ne la verrait.");
   function openRegie() {
     window.WorldRegie?.open({
       title: () => window.WorldScreen?.nowPlaying(lastT) || "",
-      by: () => (pick && !pick.done ? pick.name || "quelqu'un" : ""),
-      pick: (id) => share({ v: id, n: cleanName(me?.name) }),
-      stop: () => share({ v: "", n: cleanName(me?.name) }),
+      by: () => (playingNow() ? playingNow().name || "quelqu'un" : ""),
+      queue: () => (playingNow() ? queue.slice(1) : []),
+      add,
+      skip: () => (playingNow() ? offline(write(queue.slice(1), "skip", false)) : ""),
+      stop: () => (queue.length ? offline(write([], "stop", false)) : ""),
     });
   }
 
@@ -1349,16 +1392,17 @@
     x: P(SCREEN.x), y: P(SCREEN.y), w: P(SCREEN.w), h: P(SCREEN.h), fit: "cover",
     idle: "IMMIGRÉ", quiet: true, drift: 1.5,
     pick: (t) => {
-      if (!pick || pick.done) return null;
-      const at = t - pick.at;
-      if (at > (pick.dur ? pick.dur + 2 : 4 * 3600)) return null;
-      return { video: { id: pick.id, picked: true }, at };
+      const now = playingNow();
+      if (!now) return null;
+      const at = t - head.at;
+      if (at > (head.dur ? head.dur + 2 : 4 * 3600)) return null;
+      return { video: { id: now.id, picked: true }, at };
     },
-    duration: (id, seconds) => { if (pick?.id === id) pick.dur = seconds; },
-    ended: (id) => { if (pick?.id === id) pick.done = true; },
+    duration: (id, seconds) => { if (head.id === id) head.dur = seconds; },
+    ended: (id) => { if (head.id === id) head.done = true; },
     failed: (id) => {
-      if (pick?.id !== id || pick.done) return;
-      pick.done = true;
+      if (head.id !== id || head.done) return;
+      head.done = true;
       say("regie", 594, 300, "cette vidéo refuse de passer ici", lastT, { dur: 3, color: "#c8282e" });
     },
   };
@@ -1371,6 +1415,7 @@
     frameT = t;
     lastT = t;
     me = crowd.find((p) => p.isMe) || me;
+    advance(t, crowd);
     uses(t, crowd);
     runLater(t);
     // La régie se referme quand on s'éloigne de la console.
@@ -1511,19 +1556,38 @@
 
   // ---------- Le lieu ----------
 
-  // Le choix de la régie, relayé par le lieu (le mien compris) : « lancé par … » au-dessus de l'écran.
+  // La file de la régie, relayée par le lieu (la mienne comprise) : ce qui vient de se passer s'affiche
+  // au-dessus de l'écran. Ma vidéo perdue (deux ajouts au même moment : le dernier arrivé gagne) repart.
   function onShare(o, s, at, person) {
     if (o !== "ecran") return;
-    setPick(s, at);
-    if (pick) note("regie", P(SCREEN.x + SCREEN.w / 2), P(SCREEN.y) - 14, `♪ ${pick.name || "quelqu'un"} lance une vidéo`, lastT, { big: true, color: "#ffd23e", dur: 3 });
-    else if (s?.n) note("regie", P(SCREEN.x + SCREEN.w / 2), P(SCREEN.y) - 14, `${cleanName(s.n) || "quelqu'un"} coupe la musique`, lastT, { big: true, color: "#ffd23e", dur: 2.6 });
-    if (person) kick("console", lastT);
+    setQueue(s, at);
+    const who = cleanName(s?.b) || cleanName(s?.n) || "quelqu'un";
+    const tell = (text, dur = 3) => note("regie", P(SCREEN.x + SCREEN.w / 2), P(SCREEN.y) - 14, text, lastT, { big: true, color: "#ffd23e", dur });
+    if (s?.w === "add" || s?.v) tell(queue.length > 1 ? `♪ ${who} ajoute une vidéo à la file (${queue.length - 1}e à suivre)` : `♪ ${who} lance une vidéo`);
+    else if (s?.w === "skip") tell(queue.length ? `${who} passe à la suivante` : `${who} coupe la musique`, 2.6);
+    else if (s?.w === "next") { if (queue.length) tell(`♪ au tour de la vidéo de ${queue[0].name || "quelqu'un"}`, 2.6); }
+    else if (!queue.length && s?.b) tell(`${who} coupe la musique`, 2.6);
+    if (waiting) {
+      if (queue.some((v) => v.id === waiting.id)) waiting = null;
+      else if (s?.w !== "stop" && waiting.tries < 2) {
+        const mine = waiting;
+        mine.tries += 1;
+        setTimeout(() => {
+          if (waiting !== mine || queue.some((v) => v.id === mine.id)) return;
+          const live = rest();
+          if (live.length < QUEUE_MAX) write([...live, { id: mine.id, name: cleanName(me?.name) }], "add", !head.done && live.length > 0);
+        }, 400 + Math.random() * 900);
+      } else waiting = null;
+    }
+    if (person && s?.w !== "next") kick("console", lastT);
   }
-  // En arrivant : ce que la régie avait lancé (s'il passe encore, l'écran le reprend où il en est).
+  // En arrivant : la file de la régie (si la première passe encore, l'écran la reprend où elle en est).
   function shared(props) {
     const entry = props.ecran;
-    pick = null;
-    if (entry?.s && Number.isFinite(entry.at)) setPick(entry.s, entry.at / 1000);
+    queue = [];
+    head = { at: 0, dur: 0, done: false };
+    waiting = null;
+    if (entry?.s && Number.isFinite(entry.at)) setQueue(entry.s, entry.at / 1000);
   }
 
   Maps.define({
