@@ -4,9 +4,18 @@
    Tout ce que l'image n'a pas est posé par-dessus : l'enseigne du Kebab des Sables et son menu à la craie,
    la broche qui tourne, la guirlande sous l'auvent, les flèches PLAGE et BIENTÔT, la liane de la falaise,
    l'eau du bassin qui ondule (reflets, poissons), l'ampoule Love pendue sous l'arche.
-   Le décor s'utilise : ↓ au comptoir, ou s'asseoir sur un tabouret, te fait servir un kebab ; atterrir sur
-   une palme fait tomber des dattes ; la grande dune lisse est un toboggan ; ↓ sous l'arche allume
-   l'ampoule. La nuit, l'échoppe, son enseigne, la guirlande, l'ampoule et le bassin s'allument.
+   Tout le décor réagit (ce que chacun fait se voit chez tous) :
+   - ↓ devant un objet : l'ardoise (le menu du jour), la broche (un kebab), les gobelets (un thé), les sauces
+     (la bouteille gicle), la petite vitre (on toque, deux yeux regardent), l'ampoule sous l'arche, les deux
+     flèches ; au bord de l'eau, sur la berge droite, ↓ lance une pièce dans le bassin (un vœu) ;
+   - s'asseoir sur un tabouret, c'est commander un kebab ;
+   - atterrir : sur une palme (dattes et feuilles), un tabouret, le comptoir (les gobelets sautent, le
+     vendeur râle), le tonneau, le toit ou l'enseigne (les lettres sautent, les lampes s'allument, la
+     guirlande se balance), le petit auvent (il rebondit), le dessus de l'arche (l'ampoule se balance) ;
+   - passer : les touffes d'herbe se froissent, le coquillage et l'étoile de mer font boing, la liane se
+     balance sous qui grimpe, les algues font des bulles quand on nage, les poissons s'enfuient ;
+   - la grande dune lisse est un toboggan.
+   La nuit, l'échoppe, son enseigne, la guirlande, l'ampoule, les pièces et le bassin s'allument.
    Chemins : falaise → dune-toboggan → terrasse ; terrasse → sentier de la dune → liane → falaise (retour à
    la Plage) ; tabouret ou tonneau → toit → enseigne ; tonneau → petit auvent (rebond) → couronne du premier
    palmier ; corniche → rocher → palme basse → palme droite → couronne du second palmier → sa palme droite
@@ -81,6 +90,25 @@
   const DONER = { x1: 405, x2: 443, y1: 489, y2: 544, tex: [414, 490, 20, 53] };
   const DONER_SHAPE = [[407, 494], [411, 490], [437, 490], [441, 494], [442, 506], [440, 522], [438, 536], [434, 543], [414, 543], [410, 536], [407, 522], [406, 506]];
   const SIDE_WINDOW = [533, 485, 22, 50];
+  // Ce qui réagit dans l'échoppe et autour : l'ardoise, les trois sauces de l'étagère (de gauche à droite),
+  // les gobelets du comptoir, le tonneau, les tabourets, les deux lampes de l'enseigne, le petit auvent.
+  // Chaque objet est découpé de l'image (rectangle, ovale ou contour) et fait « boing » par-dessus l'original.
+  const SLATE = { rect: [332, 485, 48, 62], top: true };
+  const SAUCES = [
+    { x: 476.5, rect: [470, 494, 14, 28], color: "#ff5f9e", line: "samouraï !" },
+    { x: 490.5, rect: [484, 494, 14, 28], color: "#ffa21f", line: "algérienne !" },
+    { x: 504.5, rect: [498, 494, 14, 28], color: "#43c04c", line: "la sauce secrète… chut" },
+  ];
+  const CUPS = [[451, 528, 22, 25], [474, 531, 20, 22], [494, 535, 18, 18]].map((rect) => ({ rect }));
+  const BARREL_ART = { rect: [537, 533, 57, 83] };
+  const STOOL_ART = [[336, 381], [401, 446], [464, 509]].map(([x1, x2]) => ({ rect: [x1, 569, x2 - x1, 53] }));
+  const LAMPS = [[351, 356], [507, 355.5]].map(([x, y]) => ({ x, y, rect: [x - 11, y - 11, 22, 22], round: true }));
+  const SIDE_AWNING = { rect: [526, 444, 151, 40], shape: [[527, 456], [541, 447], [650, 445], [673, 455], [676, 483], [527, 483]] };
+  // Devant : le coquillage et l'étoile de mer dans le sable, sous la terrasse ; les deux flèches de bois.
+  const SHELL = { x: 416, rect: [393, 686, 46, 33], round: true };
+  const STAR = { x: 485, rect: [462, 692, 46, 34], round: true };
+  const PLAGE_SIGN = { rect: [18, 336, 88, 70] };
+  const SOON_SIGN = { rect: [1586, 588, 84, 78] };
 
   // Au bord du bassin : la corniche de grès (au-dessus de l'eau) et le gros rocher gris.
   const LEDGE = span(566, 655, 636);
@@ -109,6 +137,10 @@
   const ARCH_TOP = span(1312, 1566, 486);
   // L'ampoule Love pendue sous l'arche (son crochet), et où l'on se tient pour l'allumer.
   const BULB = { x: 1430, y: 548, cord: 18 };
+  // Les algues du bassin (d'où montent les bulles) et les touffes d'herbe qu'on froisse en passant
+  // (x1, x2 et le sol où l'on marche).
+  const SEAWEED = [[585, 752], [660, 760], [785, 760], [822, 762], [875, 778], [1128, 774], [1180, 780]];
+  const TUFTS = [[4, 40, 406], [78, 152, 406], [565, 612, 636], [1210, 1255, 618], [1245, 1300, 580], [1288, 1312, 533], [1350, 1400, 486], [1470, 1570, 486], [1384, 1412, 676], [1524, 1546, 684], [1640, 1672, 666]];
 
   const surfaces = [
     ...land.surfaces,
@@ -165,6 +197,54 @@
   }
   const drawPicked = (c, piece) => piece && c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
 
+  // Un objet de l'image découpé tel quel : son rectangle, ou l'ovale qu'il contient (round), ou un contour
+  // (shape, en coordonnées de l'image). null si l'image ne se lit pas.
+  function cutPiece(image, { rect: [x, y, w, h], round = false, shape = null }) {
+    try {
+      const s = pixels(image);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * s);
+      canvas.height = Math.round(h * s);
+      const g = canvas.getContext("2d");
+      if (round || shape) {
+        g.beginPath();
+        if (round) g.ellipse(canvas.width / 2, canvas.height / 2, canvas.width / 2, canvas.height / 2, 0, 0, TAU);
+        else shape.forEach(([px, py], i) => (i ? g.lineTo : g.moveTo).call(g, (px - x) * s, (py - y) * s));
+        g.closePath();
+        g.clip();
+      }
+      g.drawImage(image, x * s, y * s, w * s, h * s, 0, 0, canvas.width, canvas.height);
+      return { canvas, x, y, w, h };
+    } catch {
+      return null;
+    }
+  }
+
+  // « Boing » : l'objet s'étire en hauteur, puis s'élargit, de moins en moins. Il ne rapetisse jamais et
+  // reste ancré en bas (ou en haut, s'il est pendu) : sa copie recouvre toujours l'original de l'image.
+  // draw (facultatif) dessine ce qui est posé dessus (texte, yeux) et suit le même mouvement ; art: false
+  // ne bouge que lui (la nuit, la copie de l'objet est déjà passée sous le voile).
+  const kicks = new Map();
+  const kick = (key, t) => kicks.set(key, t);
+  function boing(c, piece, key, t, amount = 0.2, { top = false, draw = null, art = true } = {}) {
+    const age = t - (kicks.get(key) ?? -99);
+    const live = piece && age >= 0 && age < 1.3;
+    if (!live && !draw) return;
+    c.save();
+    if (live) {
+      const e = Math.exp(-age * 3.6);
+      const wave = Math.sin(age * 20);
+      const ax = piece.x + piece.w / 2;
+      const ay = top ? piece.y : piece.y + piece.h;
+      c.translate(ax, ay);
+      c.scale(1 + amount * 0.55 * Math.max(0, -wave) * e, 1 + amount * Math.max(0, wave) * e);
+      c.translate(-ax, -ay);
+      if (art) c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
+    }
+    draw?.(c);
+    c.restore();
+  }
+
   // Ce que l'image donne une fois chargée : l'eau du bassin (pour les reflets), les rochers de devant (ils
   // cachent ceux qui nagent derrière), la vitre violette de l'échoppe, la texture de la broche.
   const WATER_BLUE = (r, g, b) => b > 110 && b > r + 70 && g > 60;
@@ -181,11 +261,23 @@
       mask.height = water.h;
       mask.getContext("2d").drawImage(water.canvas, 0, 0, water.w, water.h);
     }
+    const cut = (item) => cutPiece(image, item);
     return {
       mask,
       rocks: pickPixels(image, [1186, 690, 100, 116], FRONT_ROCK),
       window: pickPixels(image, SIDE_WINDOW, PURPLE_GLASS, () => [255, 196, 228]),
       doner: donerTexture(image),
+      slate: cut(SLATE),
+      sauces: SAUCES.map(cut),
+      cups: CUPS.map(cut),
+      barrel: cut(BARREL_ART),
+      stools: STOOL_ART.map(cut),
+      lamps: LAMPS.map(cut),
+      awning: cut(SIDE_AWNING),
+      shell: cut(SHELL),
+      star: cut(STAR),
+      plage: cut(PLAGE_SIGN),
+      soon: cut(SOON_SIGN),
     };
   }
 
@@ -293,12 +385,7 @@
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, Maps.H);
     if (!picked) picked = readArt(image);
-    onImage(ctx, (c) => {
-      shopSign(c);
-      menu(c);
-      arrows(c);
-      vine(c);
-    });
+    // L'enseigne, le menu, les flèches et la liane bougent : ils se dessinent à chaque image (animate).
   }
 
   // Sans l'image (réseau coupé) : un sol tout simple, pour qu'on puisse quand même marcher.
@@ -315,10 +402,61 @@
     ctx.stroke();
   }
 
-  // L'enseigne vide du bandeau : KEBAB en gros, DES SABLES dessous.
-  function shopSign(c) {
-    Ink.signText(c, "KEBAB", SIGNBOARD.x, 386, { size: 21, color: "#9b4dff", seed: 61, line: 4 });
-    Ink.signText(c, "DES SABLES", SIGNBOARD.x, 403, { size: 12, color: "#ffb02e", seed: 62, line: 3.2 });
+  // Comme Ink.signText (même tremblé, même graine), mais chaque lettre peut sauter : lift(i) la monte.
+  function letters(c, text, x, y, { size, color, seed, line }, lift) {
+    const random = seeded(seed);
+    const chars = [...text];
+    c.save();
+    c.translate(x, y);
+    c.font = `700 ${size}px "Monde Oswald", Impact, sans-serif`;
+    c.textBaseline = "middle";
+    c.textAlign = "center";
+    c.lineJoin = "round";
+    c.lineWidth = line;
+    c.strokeStyle = INK;
+    c.fillStyle = color;
+    const widths = chars.map((ch) => c.measureText(ch).width);
+    let cursor = -widths.reduce((a, b) => a + b, 0) / 2;
+    chars.forEach((ch, i) => {
+      const dy = (random() - 0.5) * size * 0.08;
+      const rot = (random() - 0.5) * 0.08;
+      c.save();
+      c.translate(cursor + widths[i] / 2, dy - lift(i));
+      c.rotate(rot);
+      c.strokeText(ch, 0, 0);
+      c.fillText(ch, 0, 0);
+      c.restore();
+      cursor += widths[i];
+    });
+    c.restore();
+  }
+
+  // L'enseigne vide du bandeau : KEBAB en gros, DES SABLES dessous. Atterrir dessus fait sauter les lettres
+  // une à une, et les deux lampes font boing en s'allumant.
+  let signAt = -99;
+  const hop = (t, i, size) => {
+    const age = t - signAt - i * 0.07;
+    return age > 0 && age < 0.45 ? Math.sin((age / 0.45) * Math.PI) * size : 0;
+  };
+  function shopSign(c, t) {
+    letters(c, "KEBAB", SIGNBOARD.x, 386, { size: 21, color: "#9b4dff", seed: 61, line: 4 }, (i) => hop(t, i, 7));
+    letters(c, "DES SABLES", SIGNBOARD.x, 403, { size: 12, color: "#ffb02e", seed: 62, line: 3.2 }, (i) => hop(t, i + 3, 4));
+  }
+  function lamps(c, t, art = true) {
+    LAMPS.forEach((lamp, i) => {
+      boing(c, picked?.lamps[i], `lamp${i}`, t, 0.3, { art });
+      const age = t - signAt;
+      if (age < 0 || age > 1.4) return;
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      glow(c, lamp.x, lamp.y, 26, 0.55 * (1 - age / 1.4), GOLD_LIGHT);
+      c.restore();
+    });
+  }
+
+  // L'ardoise pendue à ses ficelles, avec le menu : ↓ devant la fait balancer (boing vers le bas).
+  function slate(c, t, { art = true, text = true } = {}) {
+    boing(c, picked?.slate, "slate", t, 0.12, { top: true, art, draw: text ? menu : null });
   }
 
   // Le menu à la craie sur l'ardoise : le mot, un kebab griffonné.
@@ -351,24 +489,30 @@
     c.restore();
   }
 
-  // Les deux flèches de bois des bords : où elles mènent.
-  function arrows(c) {
-    Ink.signText(c, "PLAGE", 78, 365, { size: 13, color: "#fff4e0", seed: 63, line: 3.4 });
-    Ink.signText(c, "BIENTÔT", 1616, 618, { size: 11.5, color: "#fff4e0", seed: 64, line: 3.2 });
+  // Les deux flèches de bois des bords : où elles mènent. ↓ devant les fait boing (le mot avec).
+  function arrows(c, t, art = true) {
+    boing(c, picked?.plage, "plage", t, 0.14, { art, draw: (g) => Ink.signText(g, "PLAGE", 78, 365, { size: 13, color: "#fff4e0", seed: 63, line: 3.4 }) });
+    boing(c, picked?.soon, "soon", t, 0.14, { art, draw: (g) => Ink.signText(g, "BIENTÔT", 1616, 618, { size: 11.5, color: "#fff4e0", seed: 64, line: 3.2 }) });
   }
 
   // La liane qui pend de la lèvre d'herbe jusqu'au pied du sentier : on y grimpe pour rentrer à la Plage.
+  // Elle se balance sous ceux qui grimpent (plus fort vers le bas) et perd des feuilles.
   const VINE_TOP = 418;
   const VINE_BOTTOM = 566;
-  const vineX = (y) => 157 + Math.sin(y * 0.055) * 2.4 + ((y - VINE_TOP) / (VINE_BOTTOM - VINE_TOP)) * 2;
-  function vine(c) {
+  let vineAt = -99;
+  const vineX = (y, t = 0) => {
+    const depth = (y - VINE_TOP) / (VINE_BOTTOM - VINE_TOP);
+    const sway = 3.5 * Math.exp(-Math.max(0, t - vineAt) * 1.4) * depth * Math.sin(t * 4.5 - depth * 1.2);
+    return 157 + Math.sin(y * 0.055) * 2.4 + depth * 2 + sway;
+  };
+  function vine(c, t) {
     const points = [];
-    for (let y = VINE_TOP; y <= VINE_BOTTOM; y += 4) points.push([vineX(y), y]);
+    for (let y = VINE_TOP; y <= VINE_BOTTOM; y += 4) points.push([vineX(y, t), y]);
     Ink.stroke(c, points, { width: 3.4, color: INK, inner: "#3f8f2e", innerWidth: 1.8 });
     for (let y = VINE_TOP + 8, i = 0; y < VINE_BOTTOM - 2; y += 11, i += 1) {
       const side = i % 2 ? 1 : -1;
       c.save();
-      c.translate(vineX(y) + side * 4, y);
+      c.translate(vineX(y, t) + side * 4, y);
       c.rotate(side * 0.7);
       c.beginPath();
       c.ellipse(0, 0, 4.6, 2.6, 0, 0, TAU);
@@ -520,7 +664,7 @@
     const x = clamp(person.body.x / K + (person.body.d || 1) * 30, COUNTER.x1 + 12, COUNTER.x2 - 12);
     served.set(person.id, { at: t, x, bites: 0 });
     boosts = [...boosts.filter((b) => t - b < 6), t];
-    note("kebab", P(SIGNBOARD.x), P(470), pick(KEBAB_LINES, person, t, 1), t, { dur: 2.6 });
+    stallNote(SIGNBOARD.x, pick(KEBAB_LINES, person, t, 1), t);
     sfx("clink", x, COUNTER.y, 0.8);
     sfx("steam", DONER.x1 + 19, 515, 0.3);
     burst("spark", DONER.x1 + 19, 500, 5, t, { spread: 60, up: 40, area: 20 });
@@ -558,24 +702,35 @@
   }
   const GARLAND_COLORS = ["#ffe9a8", "#ffb3e0", "#b8f0ff"];
   const GARLAND_LIGHTS = [[255, 215, 120], [255, 120, 205], [120, 220, 255]];
+  // Atterrir sur le toit ou l'enseigne la secoue : les festons se balancent et, le jour, clignotent.
+  let garlandAt = -99;
   function garland(c, t, lit) {
+    const age = t - garlandAt;
+    const amp = age >= 0 ? 5 * Math.exp(-age * 1.6) : 0;
+    const sway = (i) => amp * Math.sin(age * 8 - i * 0.55);
+    const blink = !lit && age >= 0 && age < 1.6 && Math.sin(age * 18) > 0;
     c.save();
     c.beginPath();
     for (let i = 1; i < GARLAND_HOOKS.length; i += 1) {
       const [x0, y0] = GARLAND_HOOKS[i - 1];
       const [x1, y1] = GARLAND_HOOKS[i];
+      const mid = (i - 1) * 3 + 1;
       c.moveTo(x0, y0);
-      c.quadraticCurveTo((x0 + x1) / 2, y0 + 14, x1, y1);
+      c.quadraticCurveTo((x0 + x1) / 2 + sway(mid) * 2, y0 + 14 + Math.abs(sway(mid)) * 0.6, x1, y1);
     }
     c.strokeStyle = "rgba(40, 22, 30, .85)";
     c.lineWidth = 1.1;
     c.stroke();
-    GARLAND.forEach(([x, y], i) => {
-      const on = lit ? 0.75 + 0.25 * Math.sin(t * 2.4 + i * 1.7) : 0;
-      if (lit) glow(c, x, y + 2, 9, 0.5 * on, GARLAND_LIGHTS[i % 3]);
+    GARLAND.forEach(([gx, gy], i) => {
+      // Les ampoules du milieu d'un feston bougent plus que celles près des crochets.
+      const reach = i % 3 === 1 ? 1 : 0.6;
+      const x = gx + sway(i) * reach;
+      const y = gy + Math.abs(sway(i)) * 0.3 * reach;
+      const on = lit ? 0.75 + 0.25 * Math.sin(t * 2.4 + i * 1.7) : blink ? 0.8 : 0;
+      if (on) glow(c, x, y + 2, 9, 0.5 * on, GARLAND_LIGHTS[i % 3]);
       c.beginPath();
       c.ellipse(x, y + 2.2, 2.2, 2.9, 0, 0, TAU);
-      c.fillStyle = lit ? "#fffaf0" : GARLAND_COLORS[i % 3];
+      c.fillStyle = on ? "#fffaf0" : GARLAND_COLORS[i % 3];
       c.fill();
       c.lineWidth = 0.9;
       c.strokeStyle = INK;
@@ -587,9 +742,12 @@
   // ---------- L'ampoule Love, sous l'arche ----------
   // Elle se balance un peu au bout de son fil. ↓ dessous : elle s'allume un moment, le jour, et lâche des
   // cœurs ; la nuit elle est toujours allumée et s'emballe.
+  // Atterrir sur le dessus de l'arche la fait aussi se balancer (sans l'allumer).
   let bulbAt = -99;
+  let bulbNudge = -99;
   const bulbLit = (t) => t - bulbAt < 15;
-  const bulbAngle = (t) => Math.sin(t * 1.3) * 0.08 + Math.exp(-Math.max(0, t - bulbAt) * 1.2) * Math.sin((t - bulbAt) * 9) * 0.35;
+  const swing = (t, at, force) => Math.exp(-Math.max(0, t - at) * 1.2) * Math.sin((t - at) * 9) * force;
+  const bulbAngle = (t) => Math.sin(t * 1.3) * 0.08 + swing(t, bulbAt, 0.35) + swing(t, bulbNudge, 0.25);
   function bulbCenter(t) {
     const a = bulbAngle(t);
     const r = BULB.cord + 9;
@@ -735,14 +893,21 @@
     spark: { life: 0.9, gravity: 0, drag: 3 },
     crumb: { life: 0.8, gravity: 520, drag: 0.6 },
     sand: { life: 0.55, gravity: 640, drag: 1.4 },
+    dust: { life: 0.7, gravity: -12, drag: 3.5 },
+    leaf: { life: 2.2, gravity: 45, drag: 2.4 },
+    bubble: { life: 3, gravity: -40, drag: 1.2 },
+    chalk: { life: 0.9, gravity: 30, drag: 3 },
+    sauce: { life: 0.65, gravity: 650, drag: 0.3 },
+    steam: { life: 1.4, gravity: -36, drag: 2 },
   };
-  function burst(kind, x, y, count, t, { spread = 60, up = 90, area = 0, vx = 0 } = {}) {
+  function burst(kind, x, y, count, t, { spread = 60, up = 90, area = 0, vx = 0, color = null } = {}) {
+    if (bits.length > 400) return;
     for (let i = 0; i < count; i += 1) {
       bits.push({
-        kind, at: t,
+        kind, at: t, color,
         x: x + (Math.random() - 0.5) * area, y: y + (Math.random() - 0.5) * area * 0.4,
         vx: vx + (Math.random() - 0.5) * spread, vy: -up * (0.5 + Math.random() * 0.7),
-        spin: (Math.random() - 0.5) * 6, size: 0.7 + Math.random() * 0.6,
+        spin: (Math.random() - 0.5) * 6, size: 0.7 + Math.random() * 0.6, seed: Math.random() * TAU,
       });
     }
   }
@@ -751,20 +916,57 @@
       const b = bits[i];
       const kind = BITS[b.kind];
       const age = t - b.at;
-      if (age > kind.life || age < 0) {
-        if (age > kind.life) bits.splice(i, 1);
+      // Une bulle crève en arrivant à la surface du bassin.
+      if (age > kind.life || age < 0 || (b.kind === "bubble" && b.y < WATER.y / K + 2)) {
+        if (age >= 0) bits.splice(i, 1);
         continue;
       }
       b.vx *= Math.exp(-kind.drag * dt);
       b.vy = b.vy * Math.exp(-kind.drag * dt) + kind.gravity * dt;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      // Les feuilles et les bulles ondulent en chemin.
+      if (b.kind === "leaf") b.x += Math.sin(age * 4 + b.seed) * 26 * dt;
+      if (b.kind === "bubble") b.x += Math.sin(age * 6 + b.seed) * 10 * dt;
       c.save();
       c.globalAlpha = Math.min(1, (kind.life - age) * 2.5);
       c.translate(b.x, b.y);
-      c.rotate(b.spin * age);
+      if (b.kind !== "bubble") c.rotate(b.spin * age);
       c.scale(b.size, b.size);
-      if (b.kind === "heart") {
+      if (b.kind === "leaf") {
+        c.beginPath();
+        c.ellipse(0, 0, 4.4, 2.2, 0, 0, TAU);
+        c.fillStyle = b.size > 1 ? "#6ccc4c" : "#8fdc5a";
+        c.fill();
+        c.lineWidth = 0.9;
+        c.strokeStyle = INK;
+        c.stroke();
+      } else if (b.kind === "bubble") {
+        c.beginPath();
+        c.arc(0, 0, 2.4, 0, TAU);
+        c.fillStyle = "rgba(220, 250, 255, .25)";
+        c.fill();
+        c.lineWidth = 0.9;
+        c.strokeStyle = "rgba(240, 255, 255, .85)";
+        c.stroke();
+      } else if (b.kind === "dust" || b.kind === "steam") {
+        c.globalAlpha *= b.kind === "dust" ? 0.55 : 0.4;
+        c.beginPath();
+        c.arc(0, 0, 2.2 + age * (b.kind === "dust" ? 9 : 6), 0, TAU);
+        c.fillStyle = b.kind === "dust" ? "#f6d7a0" : "#ffffff";
+        c.fill();
+      } else if (b.kind === "chalk") {
+        c.fillStyle = "rgba(250, 250, 244, .8)";
+        c.fillRect(-1, -1, 2, 2);
+      } else if (b.kind === "sauce") {
+        c.beginPath();
+        c.arc(0, 0, 2.5, 0, TAU);
+        c.fillStyle = b.color;
+        c.fill();
+        c.lineWidth = 0.6;
+        c.strokeStyle = INK;
+        c.stroke();
+      } else if (b.kind === "heart") {
         heart(c, 0, 0, 5);
         c.fillStyle = "#ff4fa3";
         c.fill();
@@ -801,6 +1003,7 @@
     const body = person.body;
     sfx("flap", body.x / K, body.y / K, 0.45);
     const clusters = DATES.filter((d) => d.palm === palm);
+    burst("leaf", body.x / K, body.y / K - 6, 5, t, { spread: 90, up: 70, area: 50 });
     const count = 2 + Math.floor(luck(person, t, 3) * 3);
     for (let i = 0; i < count; i += 1) {
       const cluster = clusters[i % clusters.length];
@@ -916,9 +1119,197 @@
   // Un bruitage placé dans le décor (coordonnées de l'image).
   const sfx = (name, x, y, vol = 1) => window.WorldSound?.play(name, { x: P(x), y: P(y), vol });
 
-  // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image (debout sur le sable).
+  // Ce qui se passe un peu plus tard (le second « toc », la gorgée après le thé).
+  const pending = [];
+  const later = (at, fn) => pending.push({ at, fn });
+  function runLater(t) {
+    for (let i = pending.length - 1; i >= 0; i -= 1) {
+      if (t >= pending[i].at) pending.splice(i, 1)[0].fn();
+    }
+  }
+
+  // Les bulles de l'échoppe partagent une place (une nouvelle remplace l'autre), sur l'auvent, au-dessus de
+  // l'objet (la flèche ↓ est juste dessous).
+  const stallNote = (x, text, t, dur = 2.6) => note("stall", P(x), P(455), text, t, { dur });
+
+  // L'ardoise : ↓ devant, elle se balance, la craie s'effrite et le menu du jour s'affiche.
+  const MENU_LINES = ["plat du jour : kebab", "entrée kebab, dessert kebab", "frites maison, sauce au choix", "menu étudiant : un kebab", "ici on paie en keur keur"];
+  function readMenu(p, t) {
+    kick("slate", t);
+    burst("chalk", CHALK.x, CHALK.y + 22, 8, t, { spread: 50, up: 30, area: 26 });
+    stallNote(CHALK.x, pick(MENU_LINES, p, t, 21), t, 2.8);
+    sfx("squeak", CHALK.x, CHALK.y + 20, 0.35);
+  }
+
+  // Les gobelets : ↓ devant, le grand gobelet fait boing et un verre de thé à la menthe se remplit sur le
+  // comptoir, à côté de qui l'a demandé (comme le kebab) ; il fume, une gorgée, il n'y a plus rien.
+  const DRINK_LINES = ["un thé à la menthe", "attention, c'est chaud", "l'eau de l'oasis, ça rafraîchit", "un verre, un !"];
+  const TEA = { fill: 0.6, sip: 1.8, end: 3.2 };
+  const teas = new Map();
+  function drink(p, t) {
+    const x = clamp(p.body.x / K + (p.body.d || 1) * 26, COUNTER.x1 + 10, COUNTER.x2 - 10);
+    teas.set(p.id, { at: t, x });
+    kick("cup0", t);
+    stallNote(461, pick(DRINK_LINES, p, t, 22), t);
+    sfx("pour", x, COUNTER.y, 0.6);
+    later(t + TEA.sip, () => sfx("slurp", x, COUNTER.y, 0.4));
+  }
+  function drawTeas(c, t) {
+    for (const [id, k] of teas) {
+      const age = t - k.at;
+      if (age < 0) continue;
+      if (age > TEA.end) {
+        teas.delete(id);
+        continue;
+      }
+      const fill = age < TEA.fill ? age / TEA.fill : age > TEA.sip ? Math.max(0, 1 - (age - TEA.sip) / 0.5) : 1;
+      if (fill > 0.4 && Math.random() < 0.12) burst("steam", k.x, COUNTER.y - 20, 1, t, { spread: 10, up: 20 });
+      c.save();
+      c.globalAlpha = Math.min(1, age * 6, (TEA.end - age) * 3);
+      c.translate(k.x, COUNTER.y);
+      c.scale(1.4, 1.4);
+      // Le thé ambré jusqu'à son niveau, la feuille de menthe qui flotte, puis le verre et son reflet.
+      const level = 12 * fill;
+      if (level > 0.3) {
+        c.beginPath();
+        c.moveTo(-3.5, 0);
+        c.lineTo(3.5, 0);
+        c.lineTo(3.5 + level * 0.083, -level);
+        c.lineTo(-3.5 - level * 0.083, -level);
+        c.closePath();
+        c.fillStyle = "#d9822b";
+        c.fill();
+      }
+      if (fill > 0.4) {
+        c.beginPath();
+        c.ellipse(1.2, -level - 0.8, 2.6, 1.2, -0.5, 0, TAU);
+        c.fillStyle = "#5fd35a";
+        c.fill();
+        c.lineWidth = 0.6;
+        c.strokeStyle = INK;
+        c.stroke();
+      }
+      c.beginPath();
+      c.moveTo(-4.6, -14);
+      c.lineTo(-3.5, 0);
+      c.lineTo(3.5, 0);
+      c.lineTo(4.6, -14);
+      c.fillStyle = "rgba(230, 250, 255, .25)";
+      c.fill();
+      c.lineWidth = 1.1;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(-2.6, -11);
+      c.lineTo(-2, -3);
+      c.strokeStyle = "rgba(255, 255, 255, .8)";
+      c.lineWidth = 0.9;
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  // Les sauces : ↓ devant la bouteille la plus proche, elle fait boing et gicle sur le comptoir, où il reste
+  // une tache un moment.
+  const splots = [];
+  function squeeze(p, t) {
+    const x = p.body.x / K;
+    const i = x < 483.5 ? 0 : x < 497.5 ? 1 : 2;
+    const sauce = SAUCES[i];
+    kick(`sauce${i}`, t);
+    burst("sauce", sauce.x, 496, 7, t, { spread: 50, up: 110, color: sauce.color });
+    splots.push({ x: sauce.x + (luck(p, t, 23) - 0.5) * 14, color: sauce.color, at: t + 0.3, r: 3 + luck(p, t, 24) * 2 });
+    if (splots.length > 8) splots.shift();
+    stallNote(sauce.x, sauce.line, t);
+    sfx("slurp", sauce.x, 500, 0.5);
+    later(t + 0.3, () => sfx("pop", sauce.x, COUNTER.y, 0.35));
+  }
+  function drawSplots(c, t) {
+    for (let i = splots.length - 1; i >= 0; i -= 1) {
+      const s = splots[i];
+      const age = t - s.at;
+      if (age < 0) continue;
+      if (age > 9) {
+        splots.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = Math.min(1, (9 - age) * 0.8);
+      c.beginPath();
+      c.ellipse(s.x, COUNTER.y + 0.5, s.r * Math.min(1, age * 8), s.r * 0.45, 0, 0, TAU);
+      c.fillStyle = s.color;
+      c.fill();
+      c.lineWidth = 0.8;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  // La petite vitre violette, sur le côté : ↓ devant, on toque… et deux yeux regardent qui c'est.
+  const WINDOW_LINES = ["qui toque ?", "c'est fermé de ce côté", "passe par devant", "chut, je compte les frites", "on t'a vu"];
+  let knockAt = -99;
+  function knock(p, t) {
+    knockAt = t;
+    sfx("thunk", 544, 505, 0.5);
+    later(t + 0.2, () => sfx("thunk", 544, 505, 0.45));
+    stallNote(544, pick(WINDOW_LINES, p, t, 25), t + 0.5);
+  }
+  function eyes(c, t) {
+    const age = t - knockAt;
+    if (age < 0.3 || age > 3) return;
+    const open = smooth(0.3, 0.45, age) * (1 - smooth(2.7, 3, age));
+    const blink = Math.abs(age - 1.6) < 0.08 ? 0.15 : 1;
+    const look = smooth(0.5, 0.9, age) * 1.8;
+    c.save();
+    // Une ombre derrière la vitre…
+    c.globalAlpha *= 0.55 * open;
+    Art.roundRect(c, 536, 496, 13, 36, 6);
+    c.fillStyle = "#2a1240";
+    c.fill();
+    c.restore();
+    for (const ex of [539.5, 547.5]) {
+      c.beginPath();
+      c.ellipse(ex, 505, 3.1, 4 * open * blink, 0, 0, TAU);
+      c.fillStyle = "#fffaf0";
+      c.fill();
+      c.lineWidth = 0.9;
+      c.strokeStyle = INK;
+      c.stroke();
+      if (open * blink < 0.5) continue;
+      c.beginPath();
+      c.arc(ex, 505 + look, 1.6, 0, TAU);
+      c.fillStyle = INK;
+      c.fill();
+    }
+  }
+
+  // Les flèches de bois : ↓ devant, elle fait boing et dit où elle mène.
+  const PLAGE_LINES = ["la Plage, c'est par là", "la mer, le Kafbar, les crabes", "la Plage : tout droit, à gauche"];
+  const EDGE_LINES = ["la suite, c'est bientôt", "pas encore ouvert par là", "bientôt, promis"];
+  function plageSign(p, t) {
+    kick("plage", t);
+    note("plage", P(62), P(326), pick(PLAGE_LINES, p, t, 26), t, { dur: 2.8 });
+    sfx("gull", 62, 360, 0.45);
+  }
+  function soonSign(p, t) {
+    kick("soon", t);
+    note("edge", P(1610), P(574), pick(EDGE_LINES, p, t, 27), t, { dur: 2.8 });
+    sfx("blip", 1624, 610, 0.5);
+  }
+
+  // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image (debout sur le sable). Le long du
+  // comptoir, chaque objet a sa place : l'ardoise, la broche (un kebab), le thé, les sauces, la vitre.
+  // Le long du comptoir, la flèche se met au bord de l'auvent : au-dessus de la tête, elle cacherait l'ardoise,
+  // la broche et les bouteilles.
   const USES = [
-    { x: (COUNTER.x1 + COUNTER.x2) / 2, half: (COUNTER.x2 - COUNTER.x1) / 2, use: serve },
+    { x: 62, half: 30, use: plageSign },
+    { x: 357, half: 27, hintY: 472, use: readMenu },
+    { x: 418, half: 34, hintY: 472, use: serve },
+    { x: 462, half: 10, hintY: 472, use: drink },
+    { x: 492, half: 20, hintY: 472, use: squeeze },
+    // Devant la vitre, la flèche se met à côté : au-dessus de la tête, elle cacherait les yeux.
+    { x: 544, half: 13, hint: [568, 503], use: knock },
     {
       // La flèche se met à côté de l'ampoule : au-dessus de la tête, elle la cacherait.
       x: BULB.x, half: 24, hint: [BULB.x + 34, BULB.y + BULB.cord + 9],
@@ -929,6 +1320,9 @@
         sfx("clink", x, y, 0.8);
       },
     },
+    // Sur la berge droite, au bord de l'eau : un vœu (la pièce part vers le bassin).
+    { x: 1300, half: 22, use: (p, t) => toss(p, t) },
+    { x: 1624, half: 22, use: soonSign },
   ];
 
   // L'objet devant lequel on se tient (au sol, à l'arrêt), ou null.
@@ -939,35 +1333,199 @@
     return USES.find((u) => Math.abs(x - u.x) <= u.half) || null;
   }
 
-  const EDGE_LINES = ["la suite, c'est bientôt", "pas encore ouvert par là", "bientôt, promis"];
+  // Les vœux : ↓ sur la berge droite lance une pièce vers le bassin (pas depuis la corniche ni le rocher :
+  // ↓ y fait sauter dans l'eau). Elle fait plouf, coule en se balançant et reste briller au fond un moment.
+  const WISH_LINES = ["fais un vœu", "plouf, un vœu", "un vœu pour Kafkalino", "vœu noté", "garde-le secret"];
+  const coins = [];
+  function toss(person, t) {
+    const body = person.body;
+    coins.push({ x: body.x / K - 8, y: body.y / K - 50, vx: -(110 + luck(person, t, 28) * 70), vy: -230, at: t, state: "air", spin: 0 });
+    if (coins.length > 14) coins.shift();
+    note(`wish-${person.id}`, body.x, body.y - 96, pick(WISH_LINES, person, t, 29), t, { dur: 2.4 });
+    sfx("coin", body.x / K, body.y / K, 0.5);
+  }
+  function drawCoins(c, t, dt) {
+    for (let i = coins.length - 1; i >= 0; i -= 1) {
+      const k = coins[i];
+      if (t < k.at) continue;
+      if (k.state === "air") {
+        k.vy += 700 * dt;
+        k.x += k.vx * dt;
+        k.y += k.vy * dt;
+        k.spin += dt * 14;
+        if (k.y >= WATER.y / K && k.x > 580 && k.x < 1260) {
+          k.state = "sink";
+          k.y = WATER.y / K;
+          k.floor = floorBelow(k.x, k.y + 6, t).y - 4;
+          sfx("plop", k.x, k.y, 0.5);
+          burst("spark", k.x, k.y, 4, t, { spread: 50, up: 40 });
+          burst("bubble", k.x, k.y + 10, 3, t, { spread: 10, up: 10, area: 8 });
+        } else if (k.y > 941) {
+          coins.splice(i, 1);
+          continue;
+        }
+      } else if (k.state === "sink") {
+        k.y += 34 * dt;
+        k.x += Math.sin((t - k.at) * 3) * 8 * dt;
+        k.spin += dt * 3;
+        if (k.y >= k.floor) {
+          k.y = k.floor;
+          k.state = "rest";
+          k.rest = t;
+        }
+      } else if (t - k.rest > 90) {
+        coins.splice(i, 1);
+        continue;
+      }
+      c.save();
+      c.globalAlpha = k.state === "air" ? 1 : 0.8;
+      c.translate(k.x, k.y);
+      c.scale(Math.max(0.15, Math.abs(Math.cos(k.spin))), 1);
+      Art.kafCoin(c, 0, 0, 7);
+      c.restore();
+      if (k.state === "rest" && (t - k.rest + i * 0.7) % 3 < 0.35) sparkle(c, k.x + 3, k.y - 3, 5);
+    }
+  }
+
+  // Les bulles des algues : une de temps en temps (même horloge pour tout le monde), une gerbe quand on nage
+  // à travers.
+  const weedSeen = SEAWEED.map(() => -1);
+  const weedStir = SEAWEED.map(() => -99);
+  function seaweed(t, crowd) {
+    SEAWEED.forEach(([x, y], i) => {
+      const n = Math.floor(t * 0.3 + i * 0.37);
+      if (n !== weedSeen[i]) {
+        if (weedSeen[i] >= 0) burst("bubble", x, y, 1, t, { spread: 8, up: 12, area: 10 });
+        weedSeen[i] = n;
+      }
+      if (t - weedStir[i] < 0.6) return;
+      if (crowd.some((p) => p.body.swim && Math.abs(p.body.x / K - x) < 40 && p.body.y / K > WATER.y / K + 10)) {
+        weedStir[i] = t;
+        burst("bubble", x, y - 10, 4, t, { spread: 16, up: 18, area: 16 });
+        burst("leaf", x, y - 20, 1, t, { spread: 30, up: 10 });
+      }
+    });
+  }
+
+  // Les touffes d'herbe et les buissons qu'on froisse en passant (quelques feuilles, un bruissement).
+  const tuftAt = TUFTS.map(() => -99);
+  function rustle(person, t) {
+    const body = person.body;
+    if (!body.ground || Math.abs(body.vx) < 40) return;
+    const x = body.x / K;
+    const y = body.y / K;
+    TUFTS.forEach(([x1, x2, ty], i) => {
+      if (x < x1 || x > x2 || Math.abs(y - ty) > 12 || t - tuftAt[i] < 0.35) return;
+      const sound = t - tuftAt[i] > 1;
+      tuftAt[i] = t;
+      burst("leaf", x, ty - 16, 2, t, { spread: 60, up: 70, area: 14 });
+      if (sound) sfx("flap", x, ty, 0.12);
+    });
+  }
+
+  // Ce qui se passe quand on atterrit sur quelque chose (même instant chez tout le monde : body.landed).
+  let counterAt = -99;
+  const COUNTER_LINES = ["les pieds sur le comptoir ?!", "descends de là", "on mange pas debout sur le comptoir"];
+  const SANDY = [...land.surfaces, LIP, ...STEPS, BANK, LEDGE, ROCK, ARCH_TOP];
+  function landedOn(person, ground, t) {
+    const body = person.body;
+    const x = body.x / K;
+    const y = body.y / K;
+    if (PALM1.includes(ground)) shake(1, person, t);
+    else if (PALM2.includes(ground)) shake(2, person, t);
+    else if (STOOLS.includes(ground)) {
+      kick(`stool${STOOLS.indexOf(ground)}`, t);
+      sfx("squeak", x, y, 0.3);
+    } else if (COUNTER_TOPS.includes(ground)) {
+      CUPS.forEach((_, i) => kick(`cup${i}`, t + i * 0.06));
+      sfx("clink", x, y, 0.45);
+      if (t - counterAt > 6) {
+        counterAt = t;
+        stallNote(x, pick(COUNTER_LINES, person, t, 30), t);
+      }
+    } else if (ground === BARREL) {
+      kick("barrel", t);
+      sfx("thunk", x, y, 0.5);
+      burst("dust", 565, 612, 5, t, { spread: 70, up: 15, area: 40 });
+    } else if (ground === SIGN_TOP) {
+      signAt = t;
+      garlandAt = t;
+      LAMPS.forEach((_, i) => kick(`lamp${i}`, t + i * 0.1));
+      sfx("clong", x, y, 0.3);
+    } else if (ground === ROOF) {
+      garlandAt = t;
+      burst("sand", x, 472, 6, t, { spread: 50, up: 10, area: 40 });
+      sfx("flap", x, y, 0.25);
+    } else if (ground === ARCH_TOP) {
+      bulbNudge = t;
+      burst("leaf", x, y - 12, 4, t, { spread: 80, up: 80, area: 30 });
+    }
+    // Un atterrissage un peu fort sur le sable ou la pierre soulève un nuage.
+    if (SANDY.includes(ground) && (body.landSpeed || 0) > 260) burst("dust", x, y - 2, 4, t, { spread: 80, up: 12, area: 16 });
+  }
+
+  // Le coquillage et l'étoile de mer, dans le sable sous la terrasse : ils font boing quand on passe au-dessus.
+  let shellAt = -99;
+  let starAt = -99;
+  function stir(person, t) {
+    const body = person.body;
+    if (!body.ground || Math.abs(body.vx) < 40 || Math.abs(body.y / K - 618) > 6) return;
+    const x = body.x / K;
+    if (Math.abs(x - SHELL.x) < 20 && t - shellAt > 1.2) {
+      shellAt = t;
+      kick("shell", t);
+      burst("spark", SHELL.x, 694, 2, t, { spread: 40, up: 30 });
+      sfx("pop", SHELL.x, 700, 0.2);
+    }
+    if (Math.abs(x - STAR.x) < 20 && t - starAt > 1.2) {
+      starAt = t;
+      kick("star", t);
+      burst("spark", STAR.x, 700, 2, t, { spread: 40, up: 30 });
+      sfx("squeak", STAR.x, 708, 0.2);
+    }
+  }
+
   const seen = new WeakMap();
   let edgeAt = -99;
+  let leafAt = -99;
   function uses(t, crowd) {
     for (const person of crowd) {
       const body = person.body;
-      const was = seen.get(person) || { down: true, landed: body.landed, sit: body.sit, sliding: body.sliding };
+      const was = seen.get(person) || { down: true, landed: body.landed, bounced: body.bounced, sit: body.sit, sliding: body.sliding };
       const down = Boolean(body.k & KEY.down);
       if (down && !was.down) useAt(person)?.use(person, t);
       // S'asseoir sur un tabouret, c'est commander.
       if (body.sit && !was.sit && STOOLS.includes(body.ground)) serve(person, t);
-      if (body.landed !== was.landed && body.ground) {
-        if (PALM1.includes(body.ground)) shake(1, person, t);
-        else if (PALM2.includes(body.ground)) shake(2, person, t);
+      if (body.landed !== was.landed && body.ground) landedOn(person, body.ground, t);
+      // Le petit auvent (le seul trampoline ici) s'enfonce et remonte à chaque rebond.
+      if (body.bounced !== was.bounced) {
+        kick("awning", t);
+        burst("sand", body.x / K, 482, 5, t, { spread: 50, up: 10, area: 50 });
       }
       // Le toboggan : whoosh au départ, puis une gerbe de sable derrière soi.
       if (body.sliding && !was.sliding) sfx("whoosh", body.x / K, body.y / K, 0.55);
       if (body.sliding && Math.random() < 0.6) burst("sand", body.x / K - 6, body.y / K - 2, 1, t, { spread: 50, up: 120, vx: -Math.sign(body.vx || 1) * 60 });
+      // La liane se balance sous qui grimpe, et perd une feuille quand il bouge.
+      if (body.climb) {
+        vineAt = t;
+        if (Math.abs(body.vy) > 20 && t - leafAt > 0.35) {
+          leafAt = t;
+          burst("leaf", vineX(body.y / K - 30, t), body.y / K - 30, 1, t, { spread: 40, up: 20 });
+        }
+      }
+      rustle(person, t);
+      stir(person, t);
       // Le bord droit : la suite de la rue n'est pas encore ouverte.
       if (body.k & KEY.right && body.ground && body.x >= W - 15 && t - edgeAt > 8) {
         edgeAt = t;
         note("edge", body.x - 70, body.y - 96, pick(EDGE_LINES, person, t, 11), t, { dur: 2.8 });
       }
-      seen.set(person, { down, landed: body.landed, sit: body.sit, sliding: body.sliding });
+      seen.set(person, { down, landed: body.landed, bounced: body.bounced, sit: body.sit, sliding: body.sliding });
     }
+    seaweed(t, crowd);
   }
 
-  // La petite flèche au-dessus de ma tête : ↓ devant le comptoir, l'ampoule ou debout sur un tabouret,
-  // ↑ au pied de la liane.
+  // La petite flèche au-dessus de ma tête : ↓ devant un objet ou sur un tabouret, ↑ au pied de la liane.
   function useHint(ctx, t, crowd) {
     const me = crowd.find((p) => p.isMe);
     if (!me) return;
@@ -977,7 +1535,7 @@
     const climb = !spot && !body.climb && body.ground && land.surfaces.includes(body.ground) && body.x >= VINE.x1 && body.x <= VINE.x2 && body.y > VINE.y1 + 40;
     if (!spot && !stool && !climb) return;
     const x = spot?.hint ? P(spot.hint[0]) : spot ? clamp(body.x, P(spot.x - spot.half), P(spot.x + spot.half)) : body.x;
-    const y = (spot?.hint ? P(spot.hint[1]) : body.y - 92) + Math.sin(t * 6) * 4;
+    const y = (spot?.hint ? P(spot.hint[1]) : spot?.hintY ? P(spot.hintY) : body.y - 92) + Math.sin(t * 6) * 4;
     const up = climb ? -1 : 1;
     ctx.save();
     ctx.beginPath();
@@ -1014,16 +1572,38 @@
     lastT = t;
     lastCrowd = crowd;
     uses(t, crowd);
+    runLater(t);
     wind(t);
     onImage(ctx, (c) => {
+      arrows(c, t);
+      vine(c, t);
+      boing(c, picked?.shell, "shell", t, 0.3);
+      boing(c, picked?.star, "star", t, 0.35);
+      slate(c, t);
+      inside(c, t);
       doner(c, t);
+      eyes(c, t);
+      boing(c, picked?.barrel, "barrel", t, 0.16);
+      STOOL_ART.forEach((_, i) => boing(c, picked?.stools[i], `stool${i}`, t, 0.2));
+      boing(c, picked?.awning, "awning", t, 0.3);
+      lamps(c, t);
+      shopSign(c, t);
       garland(c, t, false);
       loveBulb(c, t, bulbLit(t));
       ripples(c, t, 0.35);
       fishes(c, t, dt, crowd);
+      drawCoins(c, t, dt);
       servings(c, t);
+      drawTeas(c, t);
       drawDates(c, t, dt);
     });
+  }
+
+  // Dans l'échoppe : les sauces et les gobelets (quand ils font boing), les taches de sauce sur le comptoir.
+  function inside(c, t, art = true) {
+    SAUCES.forEach((_, i) => boing(c, picked?.sauces[i], `sauce${i}`, t, 0.3, { art }));
+    CUPS.forEach((_, i) => boing(c, picked?.cups[i], `cup${i}`, t, 0.25, { art }));
+    drawSplots(c, t);
   }
 
   let frontT = 0;
@@ -1164,20 +1744,31 @@
         c.globalAlpha = 0.75 * on;
         c.drawImage(image, 340 * s, 364 * s, 180 * s, 50 * s, 340, 364, 180, 50);
       }
+      // Ce qui bouge dans l'échoppe, repeint avec elle (sinon l'image d'origine passerait par-dessus).
+      c.globalAlpha = 0.5 * on;
+      slate(c, t, { text: false });
+      inside(c, t);
       c.globalAlpha = on;
       drawPicked(c, picked?.window);
+      eyes(c, t);
       c.globalAlpha = on * 0.85;
       doner(c, t);
       c.globalAlpha = on;
-      shopSign(c);
+      lamps(c, t, false);
+      shopSign(c, t);
       c.globalAlpha = on * 0.8;
-      menu(c);
+      slate(c, t, { art: false });
       c.globalAlpha = on * 0.9;
-      arrows(c);
+      arrows(c, t, false);
       c.globalAlpha = on;
       garland(c, t, true);
       loveBulb(c, t, true);
       servings(c, t);
+      drawTeas(c, t);
+      // Les pièces des vœux brillent au fond du bassin.
+      c.globalCompositeOperation = "screen";
+      for (const k of coins) if (k.state === "rest") glow(c, k.x, k.y, 9, 0.5 * on * (0.7 + 0.3 * Math.sin(t * 3 + k.x)), GOLD_LIGHT);
+      c.globalCompositeOperation = "source-over";
       fireflies(c, t, on);
     });
     // Les bulles et la flèche passent au-dessus du voile de la nuit.
