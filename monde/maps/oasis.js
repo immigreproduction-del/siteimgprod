@@ -5,10 +5,12 @@
    la broche qui tourne, la guirlande sous l'auvent, les flèches PLAGE et BIENTÔT, la liane de la falaise,
    l'eau du bassin qui ondule (reflets, poissons), l'ampoule Love pendue sous l'arche.
    Tout le décor réagit (ce que chacun fait se voit chez tous) :
-   - ↓ devant un objet : l'ardoise (le menu du jour), la broche (un kebab), les gobelets (un thé), les sauces
-     (la bouteille gicle), la petite vitre (on toque, deux yeux regardent), l'ampoule sous l'arche, les deux
-     flèches ; au bord de l'eau, sur la berge droite, ↓ lance une pièce dans le bassin (un vœu) ;
-   - s'asseoir sur un tabouret, c'est commander un kebab ;
+   - ↓ devant le comptoir (ou sur un tabouret) ouvre la carte du Kebab des Sables, comme au KafBar : kebab
+     samouraï, kebab algérienne ou thé à la menthe, payés en Kafpoints. L'ardoise se balance quand on lit la
+     carte ; à chaque commande, la broche s'emballe, la bouteille de la sauce gicle ou le gobelet saute, le
+     vendeur lance une phrase, et la commande glisse sur le comptoir jusqu'à la main ;
+   - ↓ devant un objet : la petite vitre (on toque, deux yeux regardent), l'ampoule sous l'arche, les deux
+     flèches ; devant le panneau VŒUX, sur la berge droite, ↓ lance une pièce dans le bassin ;
    - atterrir : sur une palme (dattes et feuilles), un tabouret, le comptoir (les gobelets sautent, le
      vendeur râle), le tonneau, le toit ou l'enseigne (les lettres sautent, les lampes s'allument, la
      guirlande se balance), le petit auvent (il rebondit), le dessus de l'arche (l'ampoule se balance) ;
@@ -72,8 +74,9 @@
   // son flanc (on le remonte à pied) ; un saut depuis le sentier retombe sur la crête… et ça glisse.
   const CREST = [[154, 528], [200, 537], [250, 560], [282, 578], [318, 597]];
   const SLIDE = ledge(CREST, { slide: 1 });
-  // La liane qui pend de la falaise, au-dessus du pied du sentier.
-  const VINE = { x1: P(142), x2: P(163), y1: P(404), y2: P(566) };
+  // La liane qui pend de la falaise, au-dessus du pied du sentier. La zone ne mord pas dans la paroi : lâcher
+  // prise à gauche y ferait passer à travers la roche (voir outOfCliff).
+  const VINE = { x1: P(154), x2: P(166), y1: P(404), y2: P(566) };
 
   // L'échoppe du Kebab des Sables. Le comptoir n'est praticable qu'entre les tabourets : au-dessus d'un
   // tabouret, on retombe dessus (et s'y asseoir, c'est commander).
@@ -95,9 +98,9 @@
   // Chaque objet est découpé de l'image (rectangle, ovale ou contour) et fait « boing » par-dessus l'original.
   const SLATE = { rect: [332, 485, 48, 62], top: true };
   const SAUCES = [
-    { x: 476.5, rect: [470, 494, 14, 28], color: "#ff5f9e", line: "samouraï !" },
-    { x: 490.5, rect: [484, 494, 14, 28], color: "#ffa21f", line: "algérienne !" },
-    { x: 504.5, rect: [498, 494, 14, 28], color: "#43c04c", line: "la sauce secrète… chut" },
+    { x: 476.5, rect: [470, 494, 14, 28], color: "#ff5f9e" },
+    { x: 490.5, rect: [484, 494, 14, 28], color: "#ffa21f" },
+    { x: 504.5, rect: [498, 494, 14, 28], color: "#43c04c" },
   ];
   const CUPS = [[451, 528, 22, 25], [474, 531, 20, 22], [494, 535, 18, 18]].map((rect) => ({ rect }));
   const BARREL_ART = { rect: [537, 533, 57, 83] };
@@ -109,6 +112,8 @@
   const STAR = { x: 485, rect: [462, 692, 46, 34], round: true };
   const PLAGE_SIGN = { rect: [18, 336, 88, 70] };
   const SOON_SIGN = { rect: [1586, 588, 84, 78] };
+  // Le panneau VŒUX, planté sur la berge droite (poteau, pied), et où l'on se tient pour lancer une pièce.
+  const WISH = { post: 1368, y: 667, spot: 1290 };
 
   // Au bord du bassin : la corniche de grès (au-dessus de l'eau) et le gros rocher gris.
   const LEDGE = span(566, 655, 636);
@@ -653,45 +658,24 @@
     c.restore();
   }
 
-  // Les kebabs servis : il glisse de la broche au comptoir devant celui qui a commandé, puis trois bouchées
-  // (crunch, miettes) et il n'y a plus rien.
-  const KEBAB_LINES = ["un kebab, un !", "sauce blanche ?", "salade tomate oignon ?", "harissa ou samouraï ?", "avec des frites ?", "cadeau de la maison", "le meilleur des sables", "chaud devant !"];
-  const SERVE_SLIDE = 0.6;
-  const BITES = [1.4, 2.1, 2.8];
-  const served = new Map();
-  function serve(person, t) {
-    // Posé à côté de lui, du côté où il regarde (au-dessus de lui, son pseudo le cacherait).
-    const x = clamp(person.body.x / K + (person.body.d || 1) * 30, COUNTER.x1 + 12, COUNTER.x2 - 12);
-    served.set(person.id, { at: t, x, bites: 0 });
+  // Une commande de la carte : la broche s'emballe et fume, la bouteille de la sauce choisie gicle (ou le
+  // grand gobelet saute pour un thé), et le vendeur lance une phrase. La commande elle-même glisse sur le
+  // comptoir jusqu'à la main (c'est le moteur qui la dessine, comme au KafBar).
+  const KEBAB_LINES = ["un kebab, un !", "salade tomate oignon ?", "chaud devant !", "le meilleur des sables", "et une sauce, une !", "bon appétit"];
+  const TEA_LINES = ["un thé à la menthe", "attention, c'est chaud", "bien sucré, comme il faut", "un verre, un !"];
+  const SAUCE_OF = { kebab: 0, kebabalg: 1 };
+  function served(person, item, t) {
     boosts = [...boosts.filter((b) => t - b < 6), t];
-    stallNote(SIGNBOARD.x, pick(KEBAB_LINES, person, t, 1), t);
-    sfx("clink", x, COUNTER.y, 0.8);
-    sfx("steam", DONER.x1 + 19, 515, 0.3);
     burst("spark", DONER.x1 + 19, 500, 5, t, { spread: 60, up: 40, area: 20 });
-  }
-  function servings(c, t) {
-    for (const [id, k] of served) {
-      const age = t - k.at;
-      if (age < 0) continue;
-      if (age > BITES[2] + 0.6) {
-        served.delete(id);
-        continue;
-      }
-      while (k.bites < BITES.length && age >= BITES[k.bites]) {
-        k.bites += 1;
-        sfx("crunch", k.x, COUNTER.y, 0.6);
-        burst("crumb", k.x, COUNTER.y - 14, 5, t, { spread: 70, up: 60, area: 10 });
-      }
-      const slide = smooth(0, SERVE_SLIDE, age);
-      const x = lerp(DONER.x1 + 19, k.x, slide);
-      const hop = Math.sin(slide * Math.PI) * 10;
-      c.save();
-      c.globalAlpha = Math.min(1, age * 6, (BITES[2] + 0.6 - age) * 4);
-      kebab(c, x, COUNTER.y - hop, 1.3, k.bites);
-      c.restore();
+    sfx("steam", DONER.x1 + 19, 515, 0.3);
+    if (item in SAUCE_OF) {
+      later(t + 0.35, () => squirt(SAUCE_OF[item], person, t + 0.35));
+      stallNote(SIGNBOARD.x, pick(KEBAB_LINES, person, t, 1), t);
+    } else {
+      kick("cup0", t);
+      stallNote(461, pick(TEA_LINES, person, t, 22), t);
     }
   }
-
   // La guirlande sous le grand auvent : des festons de petites ampoules, pastel le jour, allumées la nuit.
   const GARLAND_HOOKS = [290, 349, 407, 466, 524].map((x) => [x, 479]);
   const GARLAND = [];
@@ -1132,95 +1116,22 @@
   // l'objet (la flèche ↓ est juste dessous).
   const stallNote = (x, text, t, dur = 2.6) => note("stall", P(x), P(455), text, t, { dur });
 
-  // L'ardoise : ↓ devant, elle se balance, la craie s'effrite et le menu du jour s'affiche.
-  const MENU_LINES = ["plat du jour : kebab", "entrée kebab, dessert kebab", "frites maison, sauce au choix", "menu étudiant : un kebab", "ici on paie en keur keur"];
-  function readMenu(p, t) {
+  // L'ardoise : quand quelqu'un ouvre la carte (↓ devant le comptoir), elle se balance et la craie s'effrite.
+  function readMenu(t) {
     kick("slate", t);
     burst("chalk", CHALK.x, CHALK.y + 22, 8, t, { spread: 50, up: 30, area: 26 });
-    stallNote(CHALK.x, pick(MENU_LINES, p, t, 21), t, 2.8);
     sfx("squeak", CHALK.x, CHALK.y + 20, 0.35);
   }
 
-  // Les gobelets : ↓ devant, le grand gobelet fait boing et un verre de thé à la menthe se remplit sur le
-  // comptoir, à côté de qui l'a demandé (comme le kebab) ; il fume, une gorgée, il n'y a plus rien.
-  const DRINK_LINES = ["un thé à la menthe", "attention, c'est chaud", "l'eau de l'oasis, ça rafraîchit", "un verre, un !"];
-  const TEA = { fill: 0.6, sip: 1.8, end: 3.2 };
-  const teas = new Map();
-  function drink(p, t) {
-    const x = clamp(p.body.x / K + (p.body.d || 1) * 26, COUNTER.x1 + 10, COUNTER.x2 - 10);
-    teas.set(p.id, { at: t, x });
-    kick("cup0", t);
-    stallNote(461, pick(DRINK_LINES, p, t, 22), t);
-    sfx("pour", x, COUNTER.y, 0.6);
-    later(t + TEA.sip, () => sfx("slurp", x, COUNTER.y, 0.4));
-  }
-  function drawTeas(c, t) {
-    for (const [id, k] of teas) {
-      const age = t - k.at;
-      if (age < 0) continue;
-      if (age > TEA.end) {
-        teas.delete(id);
-        continue;
-      }
-      const fill = age < TEA.fill ? age / TEA.fill : age > TEA.sip ? Math.max(0, 1 - (age - TEA.sip) / 0.5) : 1;
-      if (fill > 0.4 && Math.random() < 0.12) burst("steam", k.x, COUNTER.y - 20, 1, t, { spread: 10, up: 20 });
-      c.save();
-      c.globalAlpha = Math.min(1, age * 6, (TEA.end - age) * 3);
-      c.translate(k.x, COUNTER.y);
-      c.scale(1.4, 1.4);
-      // Le thé ambré jusqu'à son niveau, la feuille de menthe qui flotte, puis le verre et son reflet.
-      const level = 12 * fill;
-      if (level > 0.3) {
-        c.beginPath();
-        c.moveTo(-3.5, 0);
-        c.lineTo(3.5, 0);
-        c.lineTo(3.5 + level * 0.083, -level);
-        c.lineTo(-3.5 - level * 0.083, -level);
-        c.closePath();
-        c.fillStyle = "#d9822b";
-        c.fill();
-      }
-      if (fill > 0.4) {
-        c.beginPath();
-        c.ellipse(1.2, -level - 0.8, 2.6, 1.2, -0.5, 0, TAU);
-        c.fillStyle = "#5fd35a";
-        c.fill();
-        c.lineWidth = 0.6;
-        c.strokeStyle = INK;
-        c.stroke();
-      }
-      c.beginPath();
-      c.moveTo(-4.6, -14);
-      c.lineTo(-3.5, 0);
-      c.lineTo(3.5, 0);
-      c.lineTo(4.6, -14);
-      c.fillStyle = "rgba(230, 250, 255, .25)";
-      c.fill();
-      c.lineWidth = 1.1;
-      c.strokeStyle = INK;
-      c.stroke();
-      c.beginPath();
-      c.moveTo(-2.6, -11);
-      c.lineTo(-2, -3);
-      c.strokeStyle = "rgba(255, 255, 255, .8)";
-      c.lineWidth = 0.9;
-      c.stroke();
-      c.restore();
-    }
-  }
-
-  // Les sauces : ↓ devant la bouteille la plus proche, elle fait boing et gicle sur le comptoir, où il reste
-  // une tache un moment.
+  // Les sauces : la bouteille du kebab commandé fait boing et gicle sur le comptoir, où il reste une tache un
+  // moment.
   const splots = [];
-  function squeeze(p, t) {
-    const x = p.body.x / K;
-    const i = x < 483.5 ? 0 : x < 497.5 ? 1 : 2;
+  function squirt(i, p, t) {
     const sauce = SAUCES[i];
     kick(`sauce${i}`, t);
     burst("sauce", sauce.x, 496, 7, t, { spread: 50, up: 110, color: sauce.color });
     splots.push({ x: sauce.x + (luck(p, t, 23) - 0.5) * 14, color: sauce.color, at: t + 0.3, r: 3 + luck(p, t, 24) * 2 });
     if (splots.length > 8) splots.shift();
-    stallNote(sauce.x, sauce.line, t);
     sfx("slurp", sauce.x, 500, 0.5);
     later(t + 0.3, () => sfx("pop", sauce.x, COUNTER.y, 0.35));
   }
@@ -1298,16 +1209,10 @@
     sfx("blip", 1624, 610, 0.5);
   }
 
-  // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image (debout sur le sable). Le long du
-  // comptoir, chaque objet a sa place : l'ardoise, la broche (un kebab), le thé, les sauces, la vitre.
-  // Le long du comptoir, la flèche se met au bord de l'auvent : au-dessus de la tête, elle cacherait l'ardoise,
-  // la broche et les bouteilles.
+  // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image (debout sur le sable). Le comptoir
+  // n'y est pas : ↓ devant lui ouvre la carte (map.bar, comme au KafBar).
   const USES = [
     { x: 62, half: 30, use: plageSign },
-    { x: 357, half: 27, hintY: 472, use: readMenu },
-    { x: 418, half: 34, hintY: 472, use: serve },
-    { x: 462, half: 10, hintY: 472, use: drink },
-    { x: 492, half: 20, hintY: 472, use: squeeze },
     // Devant la vitre, la flèche se met à côté : au-dessus de la tête, elle cacherait les yeux.
     { x: 544, half: 13, hint: [568, 503], use: knock },
     {
@@ -1320,10 +1225,14 @@
         sfx("clink", x, y, 0.8);
       },
     },
-    // Sur la berge droite, au bord de l'eau : un vœu (la pièce part vers le bassin).
-    { x: 1300, half: 22, use: (p, t) => toss(p, t) },
+    // Devant le panneau VŒUX, sur la berge droite : la pièce part vers le bassin.
+    { x: WISH.spot, half: 21, use: (p, t) => toss(p, t) },
     { x: 1624, half: 22, use: soonSign },
   ];
+
+  // Devant le comptoir, au sol ou sur un tabouret : là où ↓ ouvre la carte (map.bar, plus bas).
+  const BAR = { x1: P(305), x2: P(528), top: P(COUNTER.y), tap: P(DONER.x1 + 19), slide: [P(320), P(520)], menu: "kafkebab" };
+  const atCounter = (body) => body.x >= BAR.x1 && body.x <= BAR.x2 && body.y > BAR.top + 8 && !body.climb && !body.swim;
 
   // L'objet devant lequel on se tient (au sol, à l'arrêt), ou null.
   function useAt(person) {
@@ -1333,8 +1242,9 @@
     return USES.find((u) => Math.abs(x - u.x) <= u.half) || null;
   }
 
-  // Les vœux : ↓ sur la berge droite lance une pièce vers le bassin (pas depuis la corniche ni le rocher :
-  // ↓ y fait sauter dans l'eau). Elle fait plouf, coule en se balançant et reste briller au fond un moment.
+  // Les vœux : ↓ devant le panneau VŒUX, sur la berge droite, lance une pièce vers le bassin (pas depuis la
+  // corniche ni le rocher : ↓ y fait sauter dans l'eau). Elle fait plouf, coule en se balançant et reste
+  // briller au fond un moment.
   const WISH_LINES = ["fais un vœu", "plouf, un vœu", "un vœu pour Kafkalino", "vœu noté", "garde-le secret"];
   const coins = [];
   function toss(person, t) {
@@ -1342,6 +1252,7 @@
     coins.push({ x: body.x / K - 8, y: body.y / K - 50, vx: -(110 + luck(person, t, 28) * 70), vy: -230, at: t, state: "air", spin: 0 });
     if (coins.length > 14) coins.shift();
     note(`wish-${person.id}`, body.x, body.y - 96, pick(WISH_LINES, person, t, 29), t, { dur: 2.4 });
+    kick("wish", t);
     sfx("coin", body.x / K, body.y / K, 0.5);
   }
   function drawCoins(c, t, dt) {
@@ -1387,6 +1298,52 @@
     }
   }
 
+  // Le panneau VŒUX : une flèche de bois plantée sur la berge, tournée vers le bassin, une pièce dessus. Il
+  // fait boing à chaque pièce lancée.
+  function wishSign(c, t) {
+    const age = t - (kicks.get("wish") ?? -99);
+    const wobble = age >= 0 && age < 1.3 ? Math.sin(age * 20) * Math.exp(-age * 3.6) * 0.12 : 0;
+    c.save();
+    c.translate(WISH.post, WISH.y);
+    c.rotate(wobble);
+    c.scale(1.2, 1.2);
+    c.lineJoin = "round";
+    c.lineWidth = 2.2;
+    c.strokeStyle = INK;
+    c.beginPath();
+    c.rect(-2.6, -36, 5.2, 38);
+    c.fillStyle = "#9a5a2a";
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-36, -46);
+    c.lineTo(-25, -58);
+    c.lineTo(27, -58);
+    c.lineTo(27, -34);
+    c.lineTo(-25, -34);
+    c.closePath();
+    c.fillStyle = "#d58c45";
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = "rgba(255, 230, 170, .35)";
+    c.fillRect(-36, -58, 64, 6);
+    c.strokeStyle = "rgba(120, 60, 20, .35)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(-20, -40);
+    c.lineTo(22, -40);
+    c.moveTo(-14, -52);
+    c.lineTo(10, -52);
+    c.stroke();
+    c.restore();
+    c.lineWidth = 2.4;
+    c.stroke();
+    Art.kafCoin(c, -18, -46, 6);
+    Ink.signText(c, "VŒUX", 6, -46, { size: 13, color: "#fff4e0", seed: 65, line: 3.4 });
+    c.restore();
+  }
+
   // Les bulles des algues : une de temps en temps (même horloge pour tout le monde), une gerbe quand on nage
   // à travers.
   const weedSeen = SEAWEED.map(() => -1);
@@ -1405,6 +1362,19 @@
         burst("leaf", x, y - 20, 1, t, { spread: 30, up: 10 });
       }
     });
+  }
+
+  // La paroi de la falaise, le long de la liane : qui lâche prise ou saute du côté du mur se retrouverait dans
+  // la roche, sous le sol (et tomberait dans le vide), ou collé à la paroi. Il retombe au pied de la falaise.
+  function groundAt(x) {
+    const s = land.surfaces.find((q) => x >= q.x1 && x <= q.x2);
+    return s ? s.y1 + ((s.y2 - s.y1) * (x - s.x1)) / (s.x2 - s.x1) : Infinity;
+  }
+  function outOfCliff(body) {
+    if (body.climb || body.swim || body.x < P(100) || body.x > P(159) || body.y > P(580)) return;
+    const inside = !body.ground && body.y > groundAt(body.x) + 10;
+    const onWall = land.surfaces.includes(body.ground) && body.y > P(425);
+    if (inside || onWall) Object.assign(body, { x: P(160), vx: 0, ground: null });
   }
 
   // Les touffes d'herbe et les buissons qu'on froisse en passant (quelques feuilles, un bruissement).
@@ -1491,11 +1461,15 @@
   function uses(t, crowd) {
     for (const person of crowd) {
       const body = person.body;
-      const was = seen.get(person) || { down: true, landed: body.landed, bounced: body.bounced, sit: body.sit, sliding: body.sliding };
+      const order = person.drink?.serve || 0;
+      const was = seen.get(person) || { down: true, landed: body.landed, bounced: body.bounced, sit: body.sit, sliding: body.sliding, order };
       const down = Boolean(body.k & KEY.down);
-      if (down && !was.down) useAt(person)?.use(person, t);
-      // S'asseoir sur un tabouret, c'est commander.
-      if (body.sit && !was.sit && STOOLS.includes(body.ground)) serve(person, t);
+      if (down && !was.down) {
+        if (atCounter(body)) readMenu(t);
+        else useAt(person)?.use(person, t);
+      }
+      // Une commande vient d'être servie (le moteur pose drink.serve) : l'échoppe s'active.
+      if (order && order !== was.order) served(person, person.drink.i, t);
       if (body.landed !== was.landed && body.ground) landedOn(person, body.ground, t);
       // Le petit auvent (le seul trampoline ici) s'enfonce et remonte à chaque rebond.
       if (body.bounced !== was.bounced) {
@@ -1513,6 +1487,7 @@
           burst("leaf", vineX(body.y / K - 30, t), body.y / K - 30, 1, t, { spread: 40, up: 20 });
         }
       }
+      outOfCliff(body);
       rustle(person, t);
       stir(person, t);
       // Le bord droit : la suite de la rue n'est pas encore ouverte.
@@ -1520,20 +1495,20 @@
         edgeAt = t;
         note("edge", body.x - 70, body.y - 96, pick(EDGE_LINES, person, t, 11), t, { dur: 2.8 });
       }
-      seen.set(person, { down, landed: body.landed, bounced: body.bounced, sit: body.sit, sliding: body.sliding });
+      seen.set(person, { down, landed: body.landed, bounced: body.bounced, sit: body.sit, sliding: body.sliding, order });
     }
     seaweed(t, crowd);
   }
 
-  // La petite flèche au-dessus de ma tête : ↓ devant un objet ou sur un tabouret, ↑ au pied de la liane.
+  // La petite flèche au-dessus de ma tête : ↓ devant un objet, ↑ au pied de la liane (celle du comptoir, c'est
+  // le moteur qui la montre, comme au KafBar).
   function useHint(ctx, t, crowd) {
     const me = crowd.find((p) => p.isMe);
     if (!me) return;
     const body = me.body;
     const spot = useAt(me);
-    const stool = !spot && !body.sit && STOOLS.includes(body.ground) && Math.abs(body.vx) < 60;
     const climb = !spot && !body.climb && body.ground && land.surfaces.includes(body.ground) && body.x >= VINE.x1 && body.x <= VINE.x2 && body.y > VINE.y1 + 40;
-    if (!spot && !stool && !climb) return;
+    if (!spot && !climb) return;
     const x = spot?.hint ? P(spot.hint[0]) : spot ? clamp(body.x, P(spot.x - spot.half), P(spot.x + spot.half)) : body.x;
     const y = (spot?.hint ? P(spot.hint[1]) : spot?.hintY ? P(spot.hintY) : body.y - 92) + Math.sin(t * 6) * 4;
     const up = climb ? -1 : 1;
@@ -1576,6 +1551,7 @@
     wind(t);
     onImage(ctx, (c) => {
       arrows(c, t);
+      wishSign(c, t);
       vine(c, t);
       boing(c, picked?.shell, "shell", t, 0.3);
       boing(c, picked?.star, "star", t, 0.35);
@@ -1593,8 +1569,6 @@
       ripples(c, t, 0.35);
       fishes(c, t, dt, crowd);
       drawCoins(c, t, dt);
-      servings(c, t);
-      drawTeas(c, t);
       drawDates(c, t, dt);
     });
   }
@@ -1763,8 +1737,9 @@
       c.globalAlpha = on;
       garland(c, t, true);
       loveBulb(c, t, true);
-      servings(c, t);
-      drawTeas(c, t);
+      c.globalAlpha = on * 0.9;
+      wishSign(c, t);
+      c.globalAlpha = on;
       // Les pièces des vœux brillent au fond du bassin.
       c.globalCompositeOperation = "screen";
       for (const k of coins) if (k.state === "rest") glow(c, k.x, k.y, 9, 0.5 * on * (0.7 + 0.3 * Math.sin(t * 3 + k.x)), GOLD_LIGHT);
@@ -1784,6 +1759,7 @@
     surfaces,
     climbs,
     waters: [WATER],
+    bar: BAR,
     sky: SKY,
     exits: [
       // Retour sur le haut de la falaise de la Plage, au bord droit.

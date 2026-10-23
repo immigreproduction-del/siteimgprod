@@ -22,6 +22,10 @@ export const DRINKS = Object.freeze([
   // Le Kafkafé : la cafetière de la Kafkuisine, dans l'Appartakaf.
   { id: "cafe", name: "Kafé serré", detail: "Une tasse fumante, de quoi tenir toute la nuit.", cost: 5, bar: "kafkafe" },
   { id: "soupe", name: "Soupe maison", detail: "Un bol bien chaud, tout droit de la soupière.", cost: 8, bar: "kafkafe" },
+  // Le Kebab des Sables : l'échoppe de l'Oasis.
+  { id: "kebab", name: "Kebab samouraï", detail: "Salade, tomate, oignon, et la sauce rose qui pique.", cost: 8, bar: "kafkebab" },
+  { id: "kebabalg", name: "Kebab algérienne", detail: "Le même, avec la sauce orange de la maison.", cost: 8, bar: "kafkebab" },
+  { id: "the", name: "Thé à la menthe", detail: "Bien sucré, servi brûlant dans son petit verre.", cost: 4, bar: "kafkebab" },
 ]);
 
 // La cabine du DJ de la Kafboîte : un effet payé une fois, pour toute la salle.

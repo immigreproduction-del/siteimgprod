@@ -3,7 +3,7 @@
    Ouvert depuis la fiche d'un joueur, la carte sert à lui offrir un verre (sans la tournée).
    À la cabine du DJ de la Kafboîte, c'est la carte des effets (confettis, fumée, lasers).
    Chaque comptoir a sa carte (map.bar.menu) : le KafBar par défaut, le Kafkafé (café, soupe) sur la
-   cafetière de la Kafkuisine. */
+   cafetière de la Kafkuisine, le Kebab des Sables (kebabs, thé) à l'échoppe de l'Oasis. */
 (() => {
   "use strict";
 
@@ -17,10 +17,12 @@
   let counter = "bar";      // « bar » ou « dj »
   let menuId = "kafbar";    // la carte du comptoir (voir COUNTERS)
 
-  // Les comptoirs : leur nom, ce qu'on y lit en attendant, le verre de leur bouton et celui de la fiche.
+  // Les comptoirs : leur nom, ce qu'on y lit en attendant (pour soi, pour quelqu'un), le verre de leur
+  // bouton et celui de la fiche.
   const COUNTERS = {
-    kafbar: { title: "KafBar", icon: "pression", offer: "Offrir un verre", wait: "Le barman prépare ta commande…", served: "Servi au comptoir.", full: "Finis d'abord ton verre." },
-    kafkafe: { title: "Kafkafé", icon: "cafe", offer: "Offrir un café", wait: "La cafetière chauffe…", served: "Servi tout chaud.", full: "Finis d'abord ce que tu as en main." },
+    kafbar: { title: "KafBar", icon: "pression", offer: "Offrir un verre", wait: "Le barman prépare ta commande…", waitFor: "Le barman prépare le verre de", served: "Servi au comptoir.", full: "Finis d'abord ton verre." },
+    kafkafe: { title: "Kafkafé", icon: "cafe", offer: "Offrir un café", wait: "La cafetière chauffe…", waitFor: "La cafetière chauffe pour", served: "Servi tout chaud.", full: "Finis d'abord ce que tu as en main." },
+    kafkebab: { title: "Kebab des Sables", icon: "kebab", offer: "Offrir un kebab", wait: "La broche tourne…", waitFor: "La broche tourne pour", served: "Servi sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
   };
   const counterOf = (id) => COUNTERS[id] || COUNTERS.kafbar;
 
@@ -132,7 +134,7 @@
     if (!dj && !gift && !drink.round && options.holding()) return note(place.full, true);
     const to = gift;
     busy = drink.id;
-    note(dj ? "Le DJ prépare son effet…" : to ? (menuId === "kafbar" ? `Le barman prépare le verre de ${to.name}…` : `La cafetière chauffe pour ${to.name}…`) : drink.round ? "Le barman sort les chopes pour tout le monde…" : place.wait);
+    note(dj ? "Le DJ prépare son effet…" : to ? `${place.waitFor} ${to.name}…` : drink.round ? "Le barman sort les chopes pour tout le monde…" : place.wait);
     render();
     try {
       const response = await fetch("/api/monde", {

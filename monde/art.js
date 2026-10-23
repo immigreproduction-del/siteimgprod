@@ -134,6 +134,10 @@
     // Le Kafkafé (la cafetière de la Kafkuisine).
     cafe: { glass: "cup", top: "#7a4221", bottom: "#3b1a09", foam: "#c99357", body: "#fff6ec", band: "#ff6fa8" },
     soupe: { glass: "bowl", top: "#ffa04a", bottom: "#e0661c", body: "#5b8fe8", rim: "#eef4ff" },
+    // Le Kebab des Sables (l'échoppe de l'Oasis) : deux kebabs, une sauce chacun, et le thé à la menthe.
+    kebab: { glass: "kebab", sauce: "#ff5f9e" },
+    kebabalg: { glass: "kebab", sauce: "#ffa21f" },
+    the: { glass: "tea", top: "#f2ad45", bottom: "#b8601a" },
   };
   const GLASS = "rgba(220, 235, 255, .3)";
   const GLASS_LINE = "#1f1226";
@@ -151,6 +155,8 @@
     else if (style.glass === "coupe") coupe(ctx, style, level);
     else if (style.glass === "cup") cup(ctx, style, level, handle);
     else if (style.glass === "bowl") bowl(ctx, style, level);
+    else if (style.glass === "kebab") kebab(ctx, style, level);
+    else if (style.glass === "tea") tea(ctx, style, level);
     else tall(ctx, style, level);
     ctx.restore();
   }
@@ -311,6 +317,137 @@
     ctx.strokeStyle = GLASS_LINE;
     ctx.stroke();
     steam(ctx, rim - 1.5, 3, level);
+  }
+
+  // Kebab : le pain en demi-lune, la viande, la salade, la tomate et un filet de sauce, dans son papier à
+  // bande violette. Il s'entame par le haut, une bouchée à la fois (level : ce qu'il en reste).
+  function kebab(ctx, style, level) {
+    const bites = Math.min(3, Math.floor((1 - level) * 4));
+    ctx.save();
+    ctx.scale(0.62, 0.62);
+    if (bites) {
+      const cut = -27 + bites * 6;
+      ctx.beginPath();
+      ctx.moveTo(-15, 2);
+      ctx.lineTo(-15, cut);
+      for (let i = 0; i < 3; i += 1) ctx.arc(-10 + i * 10, cut, 5, Math.PI, 0, true);
+      ctx.lineTo(15, cut);
+      ctx.lineTo(15, 2);
+      ctx.closePath();
+      ctx.clip();
+    }
+    ctx.strokeStyle = GLASS_LINE;
+    const blob = (x, y, r, fill) => {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    };
+    blob(-7, -20, 4.2, "#7fd34f");
+    blob(7, -20, 4.2, "#7fd34f");
+    blob(0, -23, 4.8, "#8fe05a");
+    blob(-3, -19, 4, "#a8552a");
+    blob(4, -18.5, 4, "#9a4a22");
+    blob(-1, -17, 2.4, "#ff4f4f");
+    // Le filet de sauce sur la garniture.
+    ctx.beginPath();
+    ctx.moveTo(-8, -20);
+    ctx.quadraticCurveTo(-4.5, -25.5, -1, -20.5);
+    ctx.quadraticCurveTo(2.5, -25.5, 6.5, -20.5);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = style.sauce;
+    ctx.stroke();
+    ctx.strokeStyle = GLASS_LINE;
+    // Le pain, et la sauce qui coule dessus.
+    ctx.beginPath();
+    ctx.arc(0, -16, 11, 0, Math.PI);
+    ctx.closePath();
+    ctx.fillStyle = "#eab36a";
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -16, 7.5, 0.25, Math.PI - 0.25);
+    ctx.strokeStyle = "rgba(255, 236, 190, .8)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(1, -16.5);
+    ctx.quadraticCurveTo(3.5, -12, 2.5, -10);
+    ctx.quadraticCurveTo(1.2, -11, 1, -16.5);
+    ctx.fillStyle = style.sauce;
+    ctx.fill();
+    // Le papier.
+    ctx.beginPath();
+    ctx.moveTo(-11, -10);
+    ctx.lineTo(11, -10);
+    ctx.lineTo(8, 1);
+    ctx.lineTo(-8, 1);
+    ctx.closePath();
+    ctx.fillStyle = "#fff6ea";
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.stroke();
+    ctx.fillStyle = "#9b4dff";
+    ctx.fillRect(-10, -6.5, 20, 2.6);
+    ctx.restore();
+    steam(ctx, (-27 + bites * 6) * 0.62 - 1, 2.4, level * 0.7);
+  }
+
+  // Thé à la menthe : petit verre évasé à filet doré, thé ambré, un brin de menthe, vapeur.
+  function tea(ctx, style, level) {
+    const rim = -14;
+    const shape = () => {
+      ctx.beginPath();
+      ctx.moveTo(-5, rim);
+      ctx.quadraticCurveTo(-3.1, -7, -3.4, -2);
+      ctx.quadraticCurveTo(-3.4, 0, 0, 0);
+      ctx.quadraticCurveTo(3.4, 0, 3.4, -2);
+      ctx.quadraticCurveTo(3.1, -7, 5, rim);
+      ctx.closePath();
+    };
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = GLASS_LINE;
+    shape();
+    ctx.fillStyle = GLASS;
+    ctx.fill();
+    ctx.save();
+    shape();
+    ctx.clip();
+    if (level > 0.02) {
+      const surface = rim + 2 + (1 - level) * 10;
+      ctx.fillStyle = liquid(ctx, style, surface, 0);
+      ctx.fillRect(-6, surface, 12, 1 - surface);
+    }
+    ctx.fillStyle = "#f2c14e";
+    ctx.fillRect(-6, rim + 1.4, 12, 1.5);
+    ctx.restore();
+    shape();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, .7)";
+    ctx.fillRect(-2.7, rim + 4.5, 1, 6);
+    // Le brin de menthe qui dépasse.
+    if (level > 0.02) {
+      ctx.beginPath();
+      ctx.moveTo(0.5, rim + 4);
+      ctx.lineTo(2.4, rim - 2.6);
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = "#2f8a2c";
+      ctx.stroke();
+      for (const [x, y, a] of [[1.2, rim - 0.6, -0.9], [3.4, rim - 2.2, 0.5]]) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, 2.2, 1.1, a, 0, Math.PI * 2);
+        ctx.fillStyle = "#5fd35a";
+        ctx.fill();
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = GLASS_LINE;
+        ctx.stroke();
+      }
+    }
+    steam(ctx, rim - 1, 2, level);
   }
 
   const liquid = (ctx, style, top, bottom) => {
