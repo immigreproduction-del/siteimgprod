@@ -1,5 +1,5 @@
 /* La régie du studio Immigré : ↓ devant la console ouvre ce panneau, où l'on choisit ce que passe le grand
-   écran. Un lien YouTube collé, ou un des klips d'Immigré Production. Le choix part une seule fois au lieu
+   écran : un lien YouTube collé (rien d'autre, pas de liste toute faite). Le choix part une seule fois au lieu
    (Maps.share), qui le relaie avec son heure : tout le studio voit et entend la même vidéo au même moment,
    ceux qui entrent après compris (screen.js se recale dessus). Rien n'est demandé au serveur ensuite.
    Les touches du jeu ne passent pas par le champ : on y tape sans faire marcher son perso. */
@@ -41,8 +41,8 @@
     if (!panel || panel.hidden || !options) return;
     const title = options.title() || "";
     const by = options.by() || "";
-    panel.querySelector(".monde-regie-now b").textContent = title || "…";
-    panel.querySelector(".monde-regie-by").textContent = by ? `lancé par ${by}` : "la playlist Immigré";
+    panel.querySelector(".monde-regie-now b").textContent = title || (by ? "…" : "rien");
+    panel.querySelector(".monde-regie-by").textContent = by ? `lancé par ${by}` : "l'écran est éteint";
     panel.querySelector(".monde-regie-stop").hidden = !by;
   }
 
@@ -72,9 +72,7 @@
         <button class="monde-regie-go" type="submit">Lancer</button>
       </form>
       <p class="monde-regie-hint">Tout le studio la voit et l'entend en même temps, ceux qui arrivent aussi.</p>
-      <h3 class="monde-regie-list-title">Les klips Immigré</h3>
-      <ul class="monde-bar-menu monde-regie-list"></ul>
-      <button class="monde-regie-stop" type="button" hidden>Remettre la playlist Immigré</button>
+      <button class="monde-regie-stop" type="button" hidden>Couper la musique</button>
       <p class="monde-bar-note" role="status"></p>`;
     const stage = document.querySelector("#mondeStage") || document.body;
     stage.appendChild(panel);
@@ -89,7 +87,7 @@
     panel.querySelector(".monde-regie-stop").addEventListener("click", () => {
       const error = options.stop();
       if (error) return note(error, true);
-      note("Retour à la playlist Immigré.");
+      note("Musique coupée pour tout le studio.");
       setTimeout(render, 600);
     });
     // Le jeu écoute le clavier sur toute la page : ce qu'on tape ici ne le regarde pas (Échap ferme).
@@ -100,35 +98,10 @@
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
   }
 
-  function list() {
-    panel.querySelector(".monde-regie-list").replaceChildren(...options.list.map((video) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "monde-bar-item monde-regie-item";
-      const [name, artist] = video.title.split(" — ");
-      const text = document.createElement("span");
-      text.className = "monde-bar-text";
-      const strong = document.createElement("strong");
-      strong.textContent = name;
-      const small = document.createElement("small");
-      small.textContent = artist || "";
-      text.append(strong, small);
-      const play = document.createElement("span");
-      play.className = "monde-bar-price";
-      play.textContent = "▶";
-      button.append(text, play);
-      button.addEventListener("click", () => launch(video.id));
-      item.append(button);
-      return item;
-    }));
-  }
-
-  // config : { title(), by(), pick(id) → message d'erreur ou rien, stop() → pareil, list: [{id, title}] }.
+  // config : { title(), by(), pick(id) → message d'erreur ou rien, stop() → pareil }.
   function open(config) {
     options = config;
     build();
-    list();
     panel.hidden = false;
     note("");
     render();

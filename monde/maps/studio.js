@@ -5,8 +5,8 @@
    des disques d'or, ON AIR, le bandeau du titre) et fait vivre le reste : les VU-mètres et les LED de la
    console, les membranes des enceintes et du caisson, les platines, les pads, les lampes, le frigo, la
    grenouille ingé son de la mezzanine.
-   Le grand écran passe la playlist d'Immigré ; ↓ devant la console ouvre la régie (regie.js), où l'on colle
-   un lien YouTube : il part une fois au lieu (Maps.share), qui le relaie avec son heure, et tout le studio
+   Le grand écran reste éteint tant que personne n'a rien lancé (pas de musique en continu, ce n'est pas la
+   boîte) ; ↓ devant la console ouvre la régie (regie.js), où l'on colle un lien YouTube : il part une fois au lieu (Maps.share), qui le relaie avec son heure, et tout le studio
    voit et entend la même vidéo au même moment, ceux qui entrent ensuite compris.
    Tout réagit, et ce que chacun fait se voit chez tous (touches, sauts, atterrissages et sièges partent
    avec les gestes ; les tirages viennent de qui l'a fait et d'où) :
@@ -1342,13 +1342,12 @@
       by: () => (pick && !pick.done ? pick.name || "quelqu'un" : ""),
       pick: (id) => share({ v: id, n: cleanName(me?.name) }),
       stop: () => share({ v: "", n: cleanName(me?.name) }),
-      list: window.WorldScreen?.playlist || [],
     });
   }
 
   const SCREEN_RECT = {
     x: P(SCREEN.x), y: P(SCREEN.y), w: P(SCREEN.w), h: P(SCREEN.h), fit: "cover",
-    idle: "IMMIGRÉ", shift: 1789, drift: 1.5,
+    idle: "IMMIGRÉ", quiet: true, drift: 1.5,
     pick: (t) => {
       if (!pick || pick.done) return null;
       const at = t - pick.at;
@@ -1517,7 +1516,7 @@
     if (o !== "ecran") return;
     setPick(s, at);
     if (pick) note("regie", P(SCREEN.x + SCREEN.w / 2), P(SCREEN.y) - 14, `♪ ${pick.name || "quelqu'un"} lance une vidéo`, lastT, { big: true, color: "#ffd23e", dur: 3 });
-    else if (s?.n) note("regie", P(SCREEN.x + SCREEN.w / 2), P(SCREEN.y) - 14, `retour à la playlist Immigré`, lastT, { big: true, color: "#ffd23e", dur: 2.6 });
+    else if (s?.n) note("regie", P(SCREEN.x + SCREEN.w / 2), P(SCREEN.y) - 14, `${cleanName(s.n) || "quelqu'un"} coupe la musique`, lastT, { big: true, color: "#ffd23e", dur: 2.6 });
     if (person) kick("console", lastT);
   }
   // En arrivant : ce que la régie avait lancé (s'il passe encore, l'écran le reprend où il en est).

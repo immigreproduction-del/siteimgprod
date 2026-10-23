@@ -5,8 +5,9 @@
    de YouTube (rien sur nos quotas) ; l'API YouTube n'est chargée qu'en entrant dans la boîte.
    Volume : le curseur « Musique » (le même que la radio). Si le navigateur refuse le son, l'écran
    joue muet et un bouton permet de l'activer.
-   Un lieu peut aussi choisir ce qui passe (map.screen.pick(t) → { video, at }, sinon la playlist) : le
-   grand écran du studio Immigré passe la vidéo lancée à la régie. Il apprend sa durée (duration), sa
+   Un lieu peut aussi choisir ce qui passe (map.screen.pick(t) → { video, at }, sinon la playlist, ou rien
+   avec rect.quiet) : le grand écran du studio Immigré passe la vidéo lancée à la régie, et reste éteint
+   quand personne n'en a lancé. Il apprend sa durée (duration), sa
    fin (ended) ou son refus (failed), et se recale plus serré (drift). */
 (() => {
   "use strict";
@@ -54,8 +55,18 @@
   }
 
   // Ce que passe l'écran du lieu à l'instant t : son choix à lui s'il en a un, sinon la playlist (décalée
-  // de rect.shift secondes, pour ne pas passer la même chose que la Kafboîte au même moment).
-  const playing = (t) => screen?.rect.pick?.(t) || slot(t + (screen?.rect.shift || 0));
+  // de rect.shift secondes, pour ne pas passer la même chose que la Kafboîte au même moment) ; rien
+  // (null) pour un écran qui ne passe que ce qu'on lui choisit (rect.quiet).
+  const playing = (t) => screen?.rect.pick?.(t) || (screen?.rect.quiet ? null : slot(t + (screen?.rect.shift || 0)));
+
+  // Rien à passer : l'écran s'éteint (la vidéo s'arrête et disparaît, l'écran d'attente revient).
+  function off() {
+    screen.holder.classList.add("is-off");
+    if (!screen.current) return;
+    screen.current = null;
+    screen.player?.stopVideo?.();
+    screen.holder.classList.remove("is-playing");
+  }
 
   let apiReady = null;
   function loadApi() {
@@ -137,7 +148,10 @@
     place();
     const player = screen.player;
     if (!player?.loadVideoById) return;
-    const { video, at } = playing(screen.clock());
+    const now = playing(screen.clock());
+    if (!now) return off();
+    screen.holder.classList.remove("is-off");
+    const { video, at } = now;
     if (at < 0) return;
     if (screen.current !== video.id) {
       screen.current = video.id;
@@ -204,13 +218,15 @@
     mine.timer = setInterval(sync, 1000);
     loadApi().then((YT) => {
       if (screen !== mine) return;
-      const { video, at } = playing(clock());
-      mine.current = video.id;
+      // Un écran éteint (rien de lancé) prépare quand même son lecteur, vide.
+      const { video, at } = playing(clock()) || { video: null, at: 0 };
+      mine.current = video?.id || null;
       mine.loadedAt = performance.now();
+      if (!video) holder.classList.add("is-off");
       mine.player = new YT.Player(holder.querySelector(".monde-screen-video"), {
         width: "100%",
         height: "100%",
-        videoId: video.id,
+        ...(video ? { videoId: video.id } : {}),
         host: "https://www.youtube-nocookie.com",
         playerVars: { autoplay: 1, start: Math.max(0, Math.floor(at)), controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, iv_load_policy: 3, cc_load_policy: 0, hl: "fr", origin: window.location.origin },
         events: {
@@ -219,7 +235,7 @@
             if (screen !== mine) return event.target.destroy?.();
             noCaptions(event.target);
             applyVolume();
-            event.target.playVideo();
+            if (mine.current) event.target.playVideo();
           },
           onStateChange: (event) => {
             if (screen !== mine) return;
@@ -231,7 +247,8 @@
           onError: (event) => {
             if (screen !== mine) return;
             const id = mine.current;
-            if (id && playing(clock()).video.id === id && playing(clock()).video.picked) mine.rect.failed?.(id, event.data);
+            const now = playing(clock());
+            if (id && now?.video.id === id && now.video.picked) mine.rect.failed?.(id, event.data);
             setTimeout(() => { if (screen === mine) mine.current = null; }, 5000);
           },
         },
@@ -258,14 +275,14 @@
     // Titre de la vidéo en cours, pour le bandeau lumineux de la boîte (celui que donne YouTube pour une
     // vidéo choisie au studio, une fois chargée).
     nowPlaying(t) {
-      const { video } = playing(t);
+      const now = playing(t);
+      if (!now) return "";
+      const { video } = now;
       if (video.title) return video.title;
       const data = screen?.current === video.id ? screen.player?.getVideoData?.() : null;
       return data?.video_id === video.id ? data.title || "" : "";
     },
     // La vidéo tourne vraiment (pas en chargement, ni en pause) : la salle peut danser dessus.
     playing: () => Boolean(screen?.holder.classList.contains("is-playing")),
-    // Les klips d'Immigré Production et de Kafkalino, pour la régie du studio.
-    playlist: PLAYLIST.map(({ id, title }) => ({ id, title })),
   };
 })();
