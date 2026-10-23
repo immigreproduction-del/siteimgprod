@@ -259,7 +259,7 @@
         const image = new Image();
         image.decoding = "async";
         image.onload = () => { PHOTOS[key] = image; };
-        image.src = `/assets/monde/trone/${key}.webp?v=1`;
+        image.src = `/assets/monde/trone/${key}.webp?v=2`;
       }
     }
     return PHOTOS;
@@ -976,8 +976,6 @@
     // Le manteau, et son col d'hermine (blanc, petites queues noires).
     const sway = playing(t) ? Math.sin((t - music.at) * 4.4 + i) * 0.06 : 0;
     const photo = photos()[p.photo];
-    // Une photo : la tête et les épaules, sous un manteau qui monte plus haut (un tableau, pas un cliché).
-    if (photo) c.drawImage(photo, x1, y1, w, h);
     const neck = y1 + h * (photo ? p.neck : 0.79);
     c.beginPath();
     c.moveTo(x1 - 4, y2 + 4);
@@ -997,6 +995,13 @@
     c.stroke();
     c.fillStyle = "#1c1420";
     for (let k = -2; k <= 2; k += 1) c.fillRect(cx + k * w * 0.11 - 1, neck + h * 0.02, 2, 3.4);
+    // Une photo : en entier, sur son fond noir, au lieu du manteau et de l'emote.
+    if (photo) {
+      c.fillStyle = "#050205";
+      c.fillRect(x1, y1, w, h);
+      const ph = Math.min(h - 14, w * (photo.naturalHeight / photo.naturalWidth));
+      c.drawImage(photo, cx - (ph * photo.naturalWidth) / photo.naturalHeight / 2, y1 + (h - 14 - ph) / 2 + 2, (ph * photo.naturalWidth) / photo.naturalHeight, ph);
+    }
     // La tête : l'emote, qui se balance quand le gramophone joue.
     if (face && !photo) {
       const size = p.head;
