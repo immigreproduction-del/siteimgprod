@@ -87,6 +87,10 @@
     kafkanap: [[400, 632, 22], [880, 624, 22]],
     kafkuisine: [[520, 655, 20], [600, 333, 13], [440, 348, 13]],
     kafsetup: [[150, 568, 20], [960, 585, 20], [1110, 585, 19], [425, 188, 12]],
+    // Salle du trône : ↓ sert devant le banquet, la trappe et les armures ; on tente sa chance au pied de
+    // la lanterne, entre la chaise et l'estrade, et au pied de l'estrade à droite. En décor : au bout de
+    // la table du banquet, et sur la galerie.
+    trone: [[112, 568, 18], [600, 568, 16], [806, 568, 18], [178, 488, 12, true, true], [1033, 302, 14, false, true]],
     // Studio : ↓ sert presque partout au sol (portemanteau, racks, console, micro, platines, pads,
     // caisson) ; on tente sa chance entre la porte et le portemanteau, et au pied de la cabine, à droite
     // de l'échelle. En décor : sur la flight case, le haut de l'écran, le haut de la cabine, le frigo.
@@ -104,6 +108,7 @@
     kafkanap: [[0, 0, 110, 1, 1], [W, 0, 90, -1, 1]],
     kafkuisine: [[0, 0, 100, 1, 1], [W, 0, 120, -1, 1]],
     kafsetup: [[0, 0, 110, 1, 1], [W, 0, 80, -1, 1]],
+    trone: [[0, 0, 100, 1, 1], [W, 0, 110, -1, 1]],
     studio: [[0, 0, 110, 1, 1], [W, 0, 90, -1, 1], [W, 268, 70, -1, 1]],
   };
   // Chauves-souris pendues au plafond, dedans : [x, y du point d'accroche].
@@ -111,6 +116,7 @@
     plateau: [[330, 26], [1010, 30]],
     vieilleboite: [[460, 22], [820, 22], [1100, 24]],
     boite: [[560, 48], [1040, 48]],
+    trone: [[300, 34], [700, 26], [1090, 50]],
     studio: [[300, 26], [1000, 22], [1180, 270]],
   };
 

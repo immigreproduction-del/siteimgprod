@@ -15,7 +15,7 @@
    Tout se voit chez tout le monde : les touches partent avec les gestes, les tirages viennent de qui a
    appuyé et de l'heure commune.
    Chemins : sol → caisse → marche → rebord → caisse du haut ; échelle → grille (sortie vers Kafville) ;
-   sol → pierres en saillie → corniche (sa porte est condamnée : bientôt) ; pierres → haut du mur →
+   sol → pierres en saillie → corniche (sa porte en arche monte à la Salle du trône) ; pierres → haut du mur →
    dessus de la cellule → chaînes. */
 (() => {
   "use strict";
@@ -707,8 +707,35 @@
     c.restore();
   }
 
-  // La porte en arche de la corniche, condamnée pour l'instant : deux planches et un mot.
-  function boarded(c) {
+  // La porte en arche de la corniche, qui monte à la Salle du trône : ses deux planches sont tombées (l'une
+  // couchée sur la corniche, l'autre appuyée au mur), la lumière des bougies du roi descend l'escalier, et
+  // l'ancien écriteau « bientôt », pendu à un seul clou, dit maintenant où l'on va.
+  function boarded(c, t) {
+    const glow = 0.85 + 0.08 * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 12.1 + 1);
+    const r = (ARCH.x2 - ARCH.x1) / 2;
+    c.save();
+    c.beginPath();
+    c.moveTo(ARCH.x1, 289);
+    c.lineTo(ARCH.x1, ARCH.top + r);
+    c.arc(ARCH.x, ARCH.top + r, r, Math.PI, 0);
+    c.lineTo(ARCH.x2, 289);
+    c.closePath();
+    c.clip();
+    c.globalCompositeOperation = "screen";
+    const light = c.createLinearGradient(0, ARCH.top, 0, 289);
+    light.addColorStop(0, `rgba(255, 196, 90, ${0.55 * glow})`);
+    light.addColorStop(1, `rgba(255, 120, 60, ${0.18 * glow})`);
+    c.fillStyle = light;
+    c.fillRect(ARCH.x1, ARCH.top, ARCH.x2 - ARCH.x1, 289 - ARCH.top);
+    c.restore();
+    c.save();
+    c.globalCompositeOperation = "screen";
+    const spill = c.createRadialGradient(ARCH.x, 280, 4, ARCH.x, 280, 90);
+    spill.addColorStop(0, `rgba(255, 180, 80, ${0.22 * glow})`);
+    spill.addColorStop(1, "rgba(255, 150, 60, 0)");
+    c.fillStyle = spill;
+    c.fillRect(ARCH.x - 90, 190, 180, 120);
+    c.restore();
     const wood = "#9b6238";
     const plank = (x1, y1, x2, y2) => {
       const a = Math.atan2(y2 - y1, x2 - x1);
@@ -736,12 +763,13 @@
       }
       c.restore();
     };
-    plank(ARCH.x1 - 6, 206, ARCH.x2 + 6, 238);
-    plank(ARCH.x1 - 6, 258, ARCH.x2 + 6, 226);
+    plank(ARCH.x1 - 30, 287, ARCH.x1 - 9, 213);
+    plank(ARCH.x2 + 4, 283, ARCH.x2 + 72, 285);
+    // L'écriteau, pendu à un seul clou : il se balance un peu, une flèche vers l'escalier.
     c.save();
-    c.translate(ARCH.x, 186);
-    c.rotate(-0.06);
-    Art.roundRect(c, -28, -10, 56, 20, 3);
+    c.translate(ARCH.x - 30, 180);
+    c.rotate(0.26 + 0.04 * Math.sin(t * 1.7));
+    Art.roundRect(c, 0, -3, 62, 20, 3);
     c.fillStyle = "#f3e2bd";
     c.fill();
     c.lineWidth = 1.8;
@@ -751,7 +779,22 @@
     c.font = `700 12px ${SIGN}`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText("BIENTÔT", 0, 1);
+    c.fillText("LE TRÔNE", 26, 8);
+    c.beginPath();
+    c.moveTo(54, 13);
+    c.lineTo(54, 2);
+    c.moveTo(50, 6);
+    c.lineTo(54, 1.5);
+    c.lineTo(58, 6);
+    c.lineWidth = 2;
+    c.strokeStyle = "#6b2a4a";
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.stroke();
+    c.beginPath();
+    c.arc(3, 0, 2, 0, TAU);
+    c.fillStyle = "#3a3048";
+    c.fill();
     c.restore();
   }
 
@@ -1084,7 +1127,7 @@
       if (down && !was.down) useAt(person)?.use(person, t);
       if (body.landed !== was.landed && body.ground) {
         if (SEATS.includes(body.ground)) sfx("clink", body.x / K, body.y / K, 0.6);
-        else if (body.ground === CORNICHE && Math.abs(body.x / K - ARCH.x) < 50) note("arch", P(ARCH.x), P(ARCH.top - 10), "Bientôt…", t, { dur: 2.2 });
+        else if (body.ground === CORNICHE && Math.abs(body.x / K - ARCH.x) < 50) note("arch", P(ARCH.x), P(ARCH.top - 10), "Le roi reçoit, là-haut.", t, { dur: 2.2 });
       }
       // L'oubliette : on tombe, puis la physique nous rend par la grille du plafond.
       if (pit && !was.pit) {
@@ -1138,7 +1181,7 @@
       torches(c, image, t);
       crest(c);
       vaultWheel(c, image, t);
-      boarded(c);
+      boarded(c, t);
       cell(c, image, t);
       lever(c, t);
       chains(c, t);
@@ -1193,6 +1236,8 @@
     exits: [
       // En haut de l'échelle, par la grille du plafond : on ressort sur la grille de Kafville.
       { side: "top", x1: P(60), x2: P(165), y: P(LADDER.top) + 2, to: "kafville", spawn: { x: 101, y: 452, d: 1 } },
+      // ↓ devant l'arche de la corniche : on monte à la Salle du trône, au pied de son escalier.
+      { to: "trone", door: { x: P(ARCH.x), w: P(ARCH.x2 - ARCH.x1), y: CORNICHE.y1 }, spawn: { x: 77, y: 568, d: 1 } },
     ],
     paintSky,
     animateSky,

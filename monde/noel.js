@@ -53,6 +53,9 @@
     kafkuisine: [{ x: 520, y: 655, h: 100 }],
     kafsetup: [{ x: 1110, y: 585, h: 100 }],
     oubliettes: [{ x: 915, y: 568, h: 78, kind: "sad" }],
+    // Salle du trône : au pied de l'estrade, à droite (la trappe sert jusqu'à x 763, la première armure à
+    // partir de 886) ; un petit sur la galerie.
+    trone: [{ x: 806, y: 568, h: 130, reach: 22 }, { x: 1033, y: 302, h: 48, decor: true }],
     // Studio : au pied de la cabine, à droite de l'échelle (le micro sert à partir de x 800).
     studio: [{ x: 773, y: 637, h: 118, reach: 20 }],
   };
@@ -72,6 +75,8 @@
     kafkuisine: [{ at: [[262, 176], [376, 184], [490, 174]] }, { at: [[898, 182], [1090, 248], [1280, 300]] }],
     kafsetup: [{ at: [[652, 18], [776, 30], [900, 18]] }],
     oubliettes: [{ at: [[382, 300], [640, 312], [898, 300]], sad: true }],
+    // Salle du trône : au-dessus des fenêtres, de pilier en pilier, et le long de la rambarde de la galerie.
+    trone: [{ at: [[122, 160], [240, 150], [360, 162], [480, 150], [553, 160]] }, { at: [[850, 266], [985, 276], [1120, 266], [1262, 274]] }],
     // Studio : le long du plafond au-dessus des affiches, et sous la mezzanine, de part et d'autre de la
     // médaille dorée.
     studio: [{ at: [[0, 30], [120, 40], [240, 32], [360, 42], [480, 34], [600, 42]] }, { at: [[645, 262], [760, 270], [878, 262]] }, { at: [[945, 262], [1060, 270], [1170, 262], [1280, 268]] }],
