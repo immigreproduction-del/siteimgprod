@@ -350,6 +350,27 @@
       const osc = vocal(o, { dur: 1.1, f0: 300, f1: 220, from: [300, 700, 2400], to: [350, 650, 2300], vol: 0.14 });
       wobble(osc.frequency, 6, 18, 0, 1.1);
     },
+    // Noël : le papier du paquet qu'on déchire, les grelots, le frisson, la boule de neige qui s'écrase.
+    unwrap: (o) => {
+      hiss(o, { dur: 0.22, vol: 0.12, freq: 2600, f1: 4200, q: 0.7, attack: 0.02 });
+      for (let i = 0; i < 4; i += 1) hiss(o, { t0: 0.05 + i * 0.05 + Math.random() * 0.02, dur: 0.04, vol: 0.08, freq: 3000 + Math.random() * 2000, q: 1.4 });
+      [1568, 2093].forEach((f, i) => tone(o, { type: "triangle", f0: f, t0: 0.26 + i * 0.07, dur: 0.22, vol: 0.05 }));
+    },
+    jingle: (o) => {
+      for (let i = 0; i < 8; i += 1) {
+        const f = [2637, 3136, 2794, 3520][i % 4] * (1 + (Math.random() - 0.5) * 0.02);
+        tone(o, { type: "triangle", f0: f, t0: i * 0.055 + Math.random() * 0.015, dur: 0.16, vol: 0.045 });
+        tone(o, { f0: f * 2.01, t0: i * 0.055, dur: 0.08, vol: 0.015 });
+      }
+    },
+    brr: (o) => {
+      const osc = vocal(o, { dur: 0.75, f0: 240, f1: 210, from: [400, 1000, 2400], to: [320, 900, 2300], vol: 0.1 });
+      wobble(osc.frequency, 24, 26, 0, 0.75);
+    },
+    splat: (o) => {
+      hiss(o, { dur: 0.2, vol: 0.18, type: "lowpass", freq: 1400, f1: 300, brown: true, attack: 0.005 });
+      tone(o, { f0: 170, f1: 60, dur: 0.13, vol: 0.12 });
+    },
   };
 
   // Où j'ai les oreilles (mis à jour par app.js) : un bruit du décor placé en (x, y) baisse avec la distance.

@@ -38,8 +38,11 @@
     follow: ["tu fais quoi ?", "je te suis", "t'attends quelqu'un ?"],
     // Pendant Halloween (fete.js), en plus des autres.
     halloween: ["bouh", "bonbon ou un sort ?", "la citrouille m'a ensorcelée", "j'ai vu un fantôme", "joyeux Halloween", "t'as eu un bonbon ?"],
+    // Pendant Noël (noel.js), en plus des autres.
+    noel: ["il fait trop froid pour une grenouille", "j'ai demandé un kebab au Père Noël", "t'as ouvert ton cadeau ?", "joyeux Kafnoël", "je vais hiberner moi", "keur keur sous le sapin"],
   };
   const spooky = () => Boolean(window.WorldFete?.on());
+  const wintry = () => Boolean(window.WorldNoel?.on());
   // Un mot qui fait réagir dans le tchat.
   const TRIGGERS = [
     [/kebab/i, ["kebab ?!", "sauce blanche", "j'ai faim"]],
@@ -327,7 +330,7 @@
         frog.nextTalk -= dt;
         if (frog.nextTalk <= 0) {
           // Retenue par un de ses bruits : elle le redira dans un instant.
-          const held = Boolean(nearest && best < 260) && !talk(t, [...LINES.idle, ...lines, ...(spooky() ? LINES.halloween : [])]);
+          const held = Boolean(nearest && best < 260) && !talk(t, [...LINES.idle, ...lines, ...(spooky() ? LINES.halloween : []), ...(wintry() ? LINES.noel : [])]);
           frog.nextTalk = held ? 2.5 : 10 + Math.random() * 12;
         }
       }
@@ -503,6 +506,7 @@
         eye(ctx, ex, ey, mode, closed, side, t);
       }
       if (spooky()) witch(ctx, t);
+      else if (wintry()) bonnet(ctx, t);
       else if (hat) hatOn(ctx, t);
       mouth(ctx, mode, t);
       tongue(ctx, t);
@@ -669,6 +673,16 @@
       ctx.translate(0, -56);
       ctx.scale(1.05, 1.05);
       Art.halloweenHat(ctx, 12, t + frog.x * 0.01);
+      ctx.restore();
+    }
+
+    // Noël : toutes en bonnet (les lunettes noires restent aussi).
+    function bonnet(ctx, t) {
+      if (hat === "shades") hatOn(ctx, t);
+      ctx.save();
+      ctx.translate(0, -58);
+      ctx.scale(1.1, 1.1);
+      Art.noelHat(ctx, t + frog.x * 0.01);
       ctx.restore();
     }
 

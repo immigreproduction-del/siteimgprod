@@ -106,7 +106,7 @@
     const season = SEASONS[dashboard.mondeSeason] ? dashboard.mondeSeason : "auto";
     $$("[data-monde-season]").forEach((button) => button.classList.toggle("is-active", button.dataset.mondeSeason === season));
     const shown = seasonNow(season);
-    $("#appAdminSeasonNow").textContent = `Dans le jeu en ce moment : ${SEASONS[shown]}${season === "auto" ? " (automatique)" : ""}.${shown === "noel" ? " Le décor de Noël n’est pas encore prêt : d’ici là, le jeu reste comme en Normal." : ""}`;
+    $("#appAdminSeasonNow").textContent = `Dans le jeu en ce moment : ${SEASONS[shown]}${season === "auto" ? " (automatique)" : ""}.`;
 
     const operations = dashboard.operations || [];
     $("#appAdminOperations").innerHTML = operations.length ? operations.map((operation) => {

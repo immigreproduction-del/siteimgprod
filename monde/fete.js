@@ -47,15 +47,24 @@
   }
   const on = () => season() === "halloween";
 
+  // La ligne de l'aide qui va avec la saison (Halloween ou Noël).
+  function helps() {
+    for (const [id, name] of [["mondeHelpFete", "halloween"], ["mondeHelpNoel", "noel"]]) {
+      const help = document.getElementById(id);
+      if (help) help.hidden = season() !== name;
+    }
+  }
+
   // Luigi vient de changer la saison (ou on l'apprend en arrivant) : le décor suit tout de suite.
   function choose(value) {
     if (!SEASONS.includes(value) || value === chosen) return;
-    const before = on();
+    const before = season();
     chosen = value;
     try { localStorage.setItem(STORE, value); } catch {}
-    const help = document.getElementById("mondeHelpFete");
-    if (help) help.hidden = !on();
-    if (on() && !before) welcome();
+    helps();
+    if (season() === before) return;
+    welcome();
+    window.WorldNoel?.welcome();
   }
 
   // ---------- Le décor, carte par carte ----------
@@ -132,6 +141,11 @@
     { text: "Une araignée !", weight: 1, ms: 15000, sound: "squeak" },
   ];
   const CANDY = 0, HEAD = 1, BATS = 2, GHOST = 3, GREEN = 4, TINY = 5, SPIDER = 7;
+  // Les cadeaux de Noël (noel.js) prennent la suite des sorts, de k = 8 à 15 : même chemin par le serveur,
+  // et ils suivent eux aussi le joueur d'un lieu à l'autre.
+  const GIFT = TRICKS.length;
+  const Noel = () => window.WorldNoel;
+  const listed = (k) => (k >= GIFT ? Noel()?.GIFTS[k - GIFT] : TRICKS[k]);
   const GAP = 10500;   // le serveur en accepte un toutes les 10 s
   const HEAR = 760;
   const FANTOME = 3;   // look.p du perso Fantôme (persos.js)
@@ -179,6 +193,7 @@
   }
 
   function cast(person, k, now, pumpkin = null) {
+    if (k >= GIFT) return Noel()?.cast(person, k, now);
     const trick = TRICKS[k];
     if (!person || !trick) return;
     person.spell = { k, at: now, until: now + trick.ms };
@@ -221,16 +236,16 @@
   }
 
   // Un sort en cours, tel qu'on le donne au lieu (ce qu'il en reste, depuis quand) : il suit le joueur
-  // d'une carte à l'autre. Le bonbon et le raté sont trop courts pour le suivre.
+  // d'une carte à l'autre. Le bonbon, le raté (et les petits cadeaux de Noël) sont trop courts pour le suivre.
   function carry(person, now) {
     const spell = person && active(person, now);
-    return spell && spell.k !== CANDY && spell.k !== 6 ? { k: spell.k, left: Math.round(spell.until - now), age: Math.round(now - spell.at) } : null;
+    return spell && listed(spell.k)?.ms > 2000 ? { k: spell.k, left: Math.round(spell.until - now), age: Math.round(now - spell.at) } : null;
   }
 
   // Un sort tel que le lieu le décrit, sur l'horloge de cette page : sans bruit ni mot de citrouille,
   // il était déjà lancé ailleurs.
   function wear(person, spell, now) {
-    const trick = TRICKS[spell?.k];
+    const trick = listed(spell?.k);
     if (!person || !trick || !(spell.left > 0)) return;
     person.spell = { k: spell.k, at: now - Math.max(0, spell.age || 0), until: now + Math.min(spell.left, trick.ms) };
   }
@@ -447,7 +462,8 @@
     ctx.restore();
   }
 
-  // Petit mot qui monte au-dessus d'une citrouille ou d'un joueur.
+  // Petit mot qui monte au-dessus d'une citrouille ou d'un joueur (ou d'un sapin, noel.js).
+  const TONES = { candy: "#ff8fd0", wait: "#fff6e0", spell: "#ffb347", gift: "#ffe066", cold: "#bfe8ff" };
   function words(ctx, text, x, y, age, tone) {
     const life = 1.9;
     if (age > life) return false;
@@ -463,7 +479,7 @@
     ctx.translate(clamp(x, 70, W - 70), y - age * 16);
     ctx.scale(pop, pop);
     ctx.strokeText(text, 0, 0);
-    ctx.fillStyle = tone === "candy" ? "#ff8fd0" : tone === "wait" ? "#fff6e0" : "#ffb347";
+    ctx.fillStyle = TONES[tone] || TONES.spell;
     ctx.fillText(text, 0, 0);
     ctx.restore();
     return true;
@@ -625,8 +641,9 @@
   const hover = (spell, now) => (10 + Math.sin(now / 380) * 5) * Math.min(ease((now - spell.at) / 400), ease((spell.until - now) / 400));
 
   function person(ctx, who, x, y, now) {
-    const spell = on() ? active(who, now) : null;
-    if (!spell || spell.k === CANDY || spell.k === 6) return Art.drawCharacter(ctx, who, x, y, now);
+    const spell = active(who, now);
+    if (spell?.k >= GIFT && Noel()?.on()) return Noel().person(ctx, who, x, y, now, spell);
+    if (!on() || !spell || spell.k >= GIFT || spell.k === CANDY || spell.k === 6) return Art.drawCharacter(ctx, who, x, y, now);
     switch (spell.k) {
       case GHOST: {
         const work = layer(ctx, x, y);
@@ -670,8 +687,9 @@
 
   // Où poser le pseudo et les bulles : plus bas quand on a rétréci, plus haut quand on flotte.
   function labelY(who, y, now) {
-    const spell = on() ? active(who, now) : null;
-    if (!spell) return y;
+    const spell = active(who, now);
+    if (spell?.k >= GIFT) return Noel()?.on() ? Noel().labelY(who, y, now, spell) : y;
+    if (!on() || !spell) return y;
     if (spell.k === TINY) return y + Art.topOf(who) * (1 - shrink(spell, now));
     if (spell.k === GHOST) return y - hover(spell, now) - Art.topOf(ghostOf(who)) + Art.topOf(who);
     return y;
@@ -679,6 +697,7 @@
 
   // Par-dessus le joueur : bonbon qui monte, chauves-souris qui tournent, araignée au bout de son fil.
   function over(ctx, who, x, y, now) {
+    Noel()?.over(ctx, who, x, y, now, active(who, now));
     if (!on()) return;
     if (who.spellSay && !words(ctx, who.spellSay.text, x, labelY(who, y, now) - Art.topOf(who) - 56, (now - who.spellSay.at) / 1000, "spell")) who.spellSay = null;
     const spell = active(who, now);
@@ -739,9 +758,11 @@
 
   function build(given) {
     options = given || {};
-    const help = document.getElementById("mondeHelpFete");
-    if (help) help.hidden = !on();
+    helps();
   }
 
-  window.WorldFete = { build, on, season, choose, back, light, person, labelY, over, top, cast, carry, wear, welcome };
+  // Les outils de dessin que noel.js reprend : petit mot, flèche ↓, calque pour teinter un joueur.
+  const tools = { words, chip, layer, tint, stamp };
+
+  window.WorldFete = { build, on, season, choose, back, light, person, labelY, over, top, cast, carry, wear, welcome, tools };
 })();

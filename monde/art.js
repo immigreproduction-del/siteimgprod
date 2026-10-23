@@ -37,6 +37,7 @@
     { label: "Haut-de-forme", short: "🎩" },
     { label: "Chapeau de sorcière", short: "🧙" },
     { label: "Citrouille", short: "🎃" },
+    { label: "Bonnet de Noël", short: "🎅" },
   ];
   const EMOTES = [
     { label: "Sourire" },
@@ -1284,7 +1285,68 @@
         halloweenHat(ctx, hat, time);
         ctx.restore();
         break;
+      case 14: // Noël : bonnet
+        ctx.save();
+        ctx.translate(cx + lean, top + w * 0.2);
+        ctx.scale(w / 40, w / 40);
+        noelHat(ctx, time);
+        ctx.restore();
+        break;
     }
+  }
+
+  // Le bonnet de Noël, à la même échelle que les chapeaux d'Halloween (persos.js, les grenouilles et le
+  // décor de noel.js s'en servent aussi) : la pointe retombe sur le côté, le pompon se balance.
+  function noelHat(ctx, time) {
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = INK;
+    const sway = Math.sin(time * 2.4) * 1.6;
+    const tip = { x: 18 + sway, y: -13 + Math.abs(sway) * 0.4 };
+    ctx.beginPath();
+    ctx.moveTo(-14, 1);
+    ctx.quadraticCurveTo(-13, -19, 1, -26);
+    ctx.quadraticCurveTo(13, -31, tip.x, tip.y);
+    ctx.quadraticCurveTo(9, -18, 13, 1);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(-14, 0, 14, 0);
+    g.addColorStop(0, "#ff5a5f");
+    g.addColorStop(0.55, "#e0262f");
+    g.addColorStop(1, "#a8141d");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-8, -3);
+    ctx.quadraticCurveTo(-6.5, -14, -0.5, -20);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = "rgba(255,255,255,.28)";
+    ctx.stroke();
+    // La bande de fourrure, en petites bosses.
+    ctx.beginPath();
+    ctx.moveTo(-16, 1);
+    for (let i = 0; i <= 6; i += 1) ctx.quadraticCurveTo(-16 + i * 5.33 - 2.66, -4.2, -16 + i * 5.33, -1.6 + (i % 2) * 0.8);
+    ctx.quadraticCurveTo(18.5, 3, 16, 6.5);
+    for (let i = 6; i >= 0; i -= 1) ctx.quadraticCurveTo(-16 + i * 5.33 + 2.66, 9.4, -16 + i * 5.33, 7 - (i % 2) * 0.6);
+    ctx.quadraticCurveTo(-18.5, 4, -16, 1);
+    ctx.closePath();
+    ctx.fillStyle = "#f7f4ef";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(tip.x + 1, tip.y + 2.5, 4.6, 0, Math.PI * 2);
+    ctx.fillStyle = "#f7f4ef";
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(tip.x - 0.4, tip.y + 1.2, 1.6, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    ctx.fill();
+    ctx.restore();
   }
 
   // Les chapeaux d'Halloween, sur 40 unités de large, le haut du crâne vers y = -10 (persos.js s'en
@@ -1730,7 +1792,7 @@
     if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
   }
 
-  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23, 26, 14][hat] || 0;
+  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23, 26, 14, 18][hat] || 0;
   // Ce qui dépasse du crâne de l'œuf : le chapeau ou des oreilles hautes.
   const crownHeight = (look) => Math.max(hatHeight(look?.h || 0), (window.WorldParts?.rise(look) || 0) * BODY_W / 40);
 
@@ -2131,5 +2193,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, kafCoin, heart, roundRect, shade, FONT, INK };
+  window.WorldArt = { topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, kafCoin, heart, roundRect, shade, FONT, INK };
 })();

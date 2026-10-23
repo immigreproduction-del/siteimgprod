@@ -16,6 +16,7 @@
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
   const Fete = window.WorldFete;
+  const Noel = window.WorldNoel;
   const Duels = window.WorldDuels;
   const W = 1280;
   const H = 720;
@@ -318,6 +319,7 @@
         // Mes amis et mes demandes en attente (le serveur les a lus en m'ouvrant la porte).
         Amis?.welcome(message);
         Fete?.welcome();
+        Noel?.welcome();
         // Les défis en cours dans ce lieu (morpion, chifoumi).
         Duels?.welcome(message.duels || []);
         // idle : déjà immobile depuis un moment (reconnexion en plein dodo) ; le lieu le redit à ceux qui arrivent.
@@ -491,7 +493,8 @@
         if (person && !world.muted.has(person.id) && Board?.SOUNDS[message.s]) soundFx(person, message.s);
         break;
       }
-      // Halloween : bonbon ou sort tiré par quelqu'un devant une citrouille.
+      // Halloween : bonbon ou sort tiré par quelqu'un devant une citrouille (ou, à Noël, le paquet ouvert
+      // devant un sapin : fete.js le passe à noel.js).
       case "sort": {
         const person = world.people.get(message.id);
         if (person && !world.muted.has(person.id)) Fete?.cast(person, message.k, now);
@@ -1131,13 +1134,14 @@
     const crowd = people();
     world.map.animate?.(ctx, clock(), crowd);
     drawServes(now);
-    // Les fêtes (Halloween…) : citrouilles et décor de saison, derrière les joueurs.
+    // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
+    Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
 
     // Les lumières de la carte (vitres, arche, néons…) sont peintes à la fin, par-dessus tout : les
     // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
     // sur un calque à part, qui sert ensuite à les remettre par-dessus les lumières.
-    const lit = Boolean(Sky && !world.map.indoor && (world.map.animateLight || Fete?.on()) && Sky.state().light < 0.8);
+    const lit = Boolean(Sky && !world.map.indoor && (world.map.animateLight || Fete?.on() || Noel?.on()) && Sky.state().light < 0.8);
     const peopleCtx = lit ? spare("people") : ctx;
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
@@ -1184,6 +1188,7 @@
       // Lumières de la carte (lampadaires…), peintes après le voile pour briller dans la nuit.
       world.map.animateLight?.(ctx, clock(), Sky.state());
       Fete?.light(ctx, clock(), now, world.map, Sky.state());
+      Noel?.light(ctx, clock(), now, world.map, Sky.state());
       if (shade) {
         shade.globalCompositeOperation = "destination-in";
         shade.drawImage(peopleCtx.canvas, 0, 0);
@@ -1215,6 +1220,7 @@
       }
     }
     Fete?.top(ctx, now, world.me);
+    Noel?.top(ctx, now, world.me);
     drawClinks(now);
     if (world.fade < 1) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1850,6 +1856,7 @@
       mapId: () => world.mapId,
     });
     Fete?.build({ send, me: () => world.me });
+    Noel?.build({ send, me: () => world.me });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({
       send, flash,
