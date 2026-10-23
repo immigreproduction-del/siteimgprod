@@ -112,8 +112,9 @@
   const STAR = { x: 485, rect: [462, 692, 46, 34], round: true };
   const PLAGE_SIGN = { rect: [18, 336, 88, 70] };
   const SOON_SIGN = { rect: [1586, 588, 84, 78] };
-  // Le panneau VŒUX, planté sur la berge droite (poteau, pied), et où l'on se tient pour lancer une pièce.
-  const WISH = { post: 1368, y: 665, spot: 1298 };
+  // Le panneau VŒUX, planté sur la berge droite (poteau, pied), et où l'on se tient pour lancer une pièce :
+  // de la fin de la berge de grès jusque devant le panneau.
+  const WISH = { post: 1368, y: 665, spot: 1343, half: 61 };
 
   // Au bord du bassin : la corniche de grès (au-dessus de l'eau) et le gros rocher gris.
   const LEDGE = span(566, 655, 636);
@@ -1227,7 +1228,7 @@
       },
     },
     // Devant le panneau VŒUX, sur la berge droite : la pièce part vers le bassin.
-    { x: WISH.spot, half: 17, use: (p, t) => toss(p, t) },
+    { x: WISH.spot, half: WISH.half, use: (p, t) => toss(p, t) },
     { x: 1624, half: 22, use: soonSign },
   ];
 
@@ -1250,7 +1251,11 @@
   const coins = [];
   function toss(person, t) {
     const body = person.body;
-    coins.push({ x: body.x / K - 8, y: body.y / K - 50, vx: -(110 + luck(person, t, 28) * 70), vy: -230, at: t, state: "air", spin: 0 });
+    const [x, y] = [body.x / K - 8, body.y / K - 50];
+    // Elle retombe dans le bassin d'où qu'on la lance : le temps de sa chute fixe sa vitesse.
+    const fall = (230 + Math.sqrt(230 * 230 + 1400 * (WATER.y / K - y))) / 700;
+    const aim = 1130 + luck(person, t, 28) * 90;
+    coins.push({ x, y, vx: (aim - x) / fall, vy: -230, at: t, state: "air", spin: 0 });
     if (coins.length > 14) coins.shift();
     note(`wish-${person.id}`, body.x, body.y - 96, pick(WISH_LINES, person, t, 29), t, { dur: 2.4 });
     kick("wish", t);
