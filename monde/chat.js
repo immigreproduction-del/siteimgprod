@@ -19,6 +19,63 @@
     badge.textContent = count > 9 ? "9+" : String(count);
   }
 
+  // Onglet ou fenêtre pas au premier plan : un message manqué se voit dans l'onglet (« (2) Nouveau message »,
+  // qui clignote, et une pastille sur l'icône) jusqu'au retour sur la page.
+  const away = { count: 0, timer: 0, flip: false, title: "", icon: null, iconHref: "" };
+  const isAway = () => document.hidden || !document.hasFocus();
+
+  function dotIcon(href) {
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 64;
+        const c = canvas.getContext("2d");
+        c.drawImage(image, 0, 0, 64, 64);
+        c.fillStyle = "#ff3d7f";
+        c.strokeStyle = "#fff";
+        c.lineWidth = 5;
+        c.beginPath();
+        c.arc(47, 17, 14, 0, Math.PI * 2);
+        c.stroke();
+        c.fill();
+        try { resolve(canvas.toDataURL("image/png")); } catch { resolve(""); }
+      };
+      image.onerror = () => resolve("");
+      image.src = href;
+    });
+  }
+
+  function awayTitle() {
+    document.title = away.flip ? `(${away.count}) ${away.count > 1 ? "Nouveaux messages" : "Nouveau message"}` : away.title;
+  }
+
+  async function missed() {
+    if (!away.count) {
+      away.title = document.title;
+      away.flip = true;
+      away.timer = setInterval(() => { away.flip = !away.flip; awayTitle(); }, 1200);
+      away.icon = document.querySelector('link[rel="icon"]');
+      if (away.icon) {
+        away.iconHref = away.icon.href;
+        dotIcon(away.iconHref).then((href) => { if (href && away.count && away.icon) away.icon.href = href; });
+      }
+    }
+    away.count++;
+    away.flip = true;
+    awayTitle();
+  }
+
+  function back() {
+    if (!away.count || isAway()) return;
+    clearInterval(away.timer);
+    away.count = 0;
+    document.title = away.title;
+    if (away.icon && away.iconHref) away.icon.href = away.iconHref;
+  }
+  document.addEventListener("visibilitychange", back);
+  window.addEventListener("focus", back);
+
   function sync() {
     const open = visible();
     list().hidden = !open;
@@ -103,10 +160,14 @@
     box.append(lineElement(line));
     while (box.children.length > MAX) box.firstChild.remove();
     if (follow) box.scrollTop = box.scrollHeight;
-    if ((line.kind === "say" || line.kind === "wsp" || line.loud) && !line.mine && !visible()) setUnread(state.unread + 1);
+    const notable = (line.kind === "say" || line.kind === "wsp" || line.loud) && !line.mine;
+    if (notable && !visible()) setUnread(state.unread + 1);
+    if (notable && isAway()) missed();
   }
 
   window.WorldChat = {
+    // Le titre de la page (le nom du lieu) : mis de côté pendant qu'un message manqué clignote.
+    setTitle(title) { if (away.count) away.title = title; else document.title = title; },
     build({ onName, onWhisper }) {
       state.onName = onName;
       state.onWhisper = onWhisper;

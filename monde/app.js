@@ -255,7 +255,7 @@
     world.arriving = performance.now();
     setStatus("connecting");
     $("#mondeMapName").textContent = world.map.name;
-    document.title = `${world.map.name} — Monde`;
+    Chat.setTitle(`${world.map.name} — Monde`);
     Sound?.setAmbience(mapId);
     // Écran géant (la Kafboîte) : la vidéo passe sous la toile, par le trou du mur.
     if (world.map.screen) window.WorldScreen?.enter({ stage: $("#mondeStage"), canvas, rect: world.map.screen, clock });
@@ -532,7 +532,8 @@
     const now = performance.now();
     person.bubbles = [...person.bubbles.filter((bubble) => bubble.until > now), { text, at: now, until: now + BUBBLE_MS + Math.min(4000, text.length * 40) }].slice(-3);
     if (person.isMe) Sound?.play("send", { x: person.body.x });
-    else Sound?.play("blip", { x: person.body.x, vol: hearing(person) });
+    // Quelqu'un d'autre parle : la clochette, toujours bien audible (même de loin) ; onglet caché : à fond.
+    else Sound?.play("chime", { x: person.body.x, vol: document.hidden ? 1 : Math.max(0.65, hearing(person)) });
   }
 
   // Envoie mon état à chaque geste (et un rappel de temps en temps quand je bouge).

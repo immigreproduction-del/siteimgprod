@@ -306,6 +306,13 @@
       tone(o, { type: "triangle", f0: 480, f1: 900, dur: 0.07, vol: 0.09 });
       tone(o, { type: "sine", f0: 900, f1: 1100, t0: 0.06, dur: 0.05, vol: 0.05 });
     },
+    // Un message de quelqu'un d'autre : deux notes de clochette, bien audibles (le « blip » se perdait).
+    chime: (o) => {
+      tone(o, { type: "sine", f0: 784, dur: 0.32, vol: 0.2, attack: 0.004 });
+      tone(o, { type: "sine", f0: 1568, dur: 0.22, vol: 0.06, attack: 0.004 });
+      tone(o, { type: "sine", f0: 1175, t0: 0.11, dur: 0.5, vol: 0.22, attack: 0.004 });
+      tone(o, { type: "sine", f0: 2350, t0: 0.11, dur: 0.3, vol: 0.06, attack: 0.004 });
+    },
     // Mon message part : un « fwip » qui monte.
     send: (o) => {
       hiss(o, { dur: 0.12, vol: 0.06, freq: 1400, f1: 4200, q: 1.2, attack: 0.03 });
