@@ -37,7 +37,7 @@
     { label: "Haut-de-forme", short: "🎩" },
     { label: "Chapeau de sorcière", short: "🧙" },
     { label: "Citrouille", short: "🎃" },
-    { label: "Bonnet de Noël", short: "🎅" },
+    { label: "Bonnet de Noël", short: "🎅", season: "noel" },
   ];
   const EMOTES = [
     { label: "Sourire" },
@@ -1325,7 +1325,8 @@
         halloweenHat(ctx, hat, time);
         ctx.restore();
         break;
-      case 14: // Noël : bonnet
+      case 14: // Noël : bonnet (hors saison, rien : il n'existe pas encore)
+        if (window.WorldFete?.season() !== "noel") break;
         ctx.save();
         ctx.translate(cx + lean, top + w * 0.2);
         ctx.scale(w / 40, w / 40);

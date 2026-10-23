@@ -418,8 +418,8 @@
       case 12: case 13: // Halloween : chapeau de sorcière, citrouille (dessinés par art.js)
         window.WorldArt?.halloweenHat(ctx, h, t);
         break;
-      case 14: // Noël : bonnet (dessiné par art.js)
-        window.WorldArt?.noelHat(ctx, t);
+      case 14: // Noël : bonnet (dessiné par art.js), seulement pendant la saison
+        if (window.WorldFete?.season() === "noel") window.WorldArt?.noelHat(ctx, t);
         break;
     }
     ctx.restore();

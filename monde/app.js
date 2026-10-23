@@ -867,6 +867,13 @@
       if (body.climb) anim.climb += (Math.abs(body.vy) + Math.abs(body.vx)) * dt * 0.06;
       if (Math.abs(body.vx) < 5 && body.ground) anim.walk += (Math.round(anim.walk / Math.PI) * Math.PI - anim.walk) * Math.min(1, dt * 12);
       anim.turn += (body.d - anim.turn) * Math.min(1, dt * 14);
+      // Hors saison, le bonnet de Noël n'existe pas : on le retire à celui qui le portait encore.
+      if (person.isMe && person.look?.h === 14 && Fete?.season() !== "noel") {
+        world.look = { ...world.look, h: 0 };
+        saveLook();
+        person.look = world.look;
+        send({ t: "look", look: world.look });
+      }
       anim.breath += dt;
       if (now > anim.blinkAt) {
         anim.blinkUntil = now + 130;
@@ -1527,6 +1534,7 @@
       previewCtx.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
       Art.drawCharacter(previewCtx, fake, preview.width / 2 / zoom, (preview.height - 20) / zoom, performance.now());
+      panel.querySelectorAll("[data-season]").forEach((button) => { button.hidden = Fete?.season() !== button.dataset.season; });
       panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((world.look[button.dataset.look] || 0) === Number(button.dataset.value))));
     };
     const group = (page, key, items, label) => {
@@ -1543,6 +1551,8 @@
         button.dataset.value = String(value);
         button.title = item.label;
         button.setAttribute("aria-label", item.label);
+        // Un objet de saison (le bonnet de Noël) n'est proposé que pendant sa saison.
+        if (item.season) { button.dataset.season = item.season; button.hidden = Fete?.season() !== item.season; }
         if (item.color) button.style.setProperty("--swatch", item.color);
         else button.textContent = item.short || item.label;
         button.addEventListener("click", () => {
