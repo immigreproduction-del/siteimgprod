@@ -339,6 +339,12 @@
       hiss(o, { dur: 0.9, vol: 0.05, type: "lowpass", freq: 300, brown: true, attack: 0.4 });
       tone(o, { f0: 90, f1: 70, dur: 0.9, vol: 0.03, attack: 0.4, filter: { freq: 300 } });
     },
+    // Le ventre qui gargouille : un grondement grave qui roule, deux fois.
+    gurgle: (o) => {
+      tone(o, { f0: 110, f1: 62, dur: 0.5, vol: 0.09, attack: 0.08, filter: { freq: 260 } });
+      tone(o, { f0: 84, f1: 140, t0: 0.38, dur: 0.45, vol: 0.08, attack: 0.1, filter: { freq: 240 } });
+      hiss(o, { dur: 0.7, vol: 0.035, type: "lowpass", freq: 420, brown: true, attack: 0.2 });
+    },
     // Un chuchotement reçu : un « pssst » et une petite note.
     psst: (o) => {
       hiss(o, { dur: 0.08, vol: 0.05, type: "highpass", freq: 4200, attack: 0.02 });

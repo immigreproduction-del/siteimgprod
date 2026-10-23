@@ -3,7 +3,7 @@
 (() => {
   "use strict";
 
-  const { STEP, KEY, FLAG, create, step } = window.WorldPhysics;
+  const { STEP, KEY, FLAG, TIRED_SHIFT, PACE, JUMP_PACE, create, step } = window.WorldPhysics;
   const Art = window.WorldArt;
   const Maps = window.WorldMaps;
   const Sound = window.WorldSound;
@@ -12,6 +12,7 @@
   const Hud = window.WorldHud;
   const Bar = window.WorldBar;
   const Chat = window.WorldChat;
+  const Needs = window.WorldNeeds;
   const Gestes = window.WorldGestes;
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
@@ -29,6 +30,7 @@
   const BUBBLE_MS = 6500;
 
   const SOUND_MS = 1500;            // le nom d'un son de la soundboard au-dessus de la tête
+  const TIRED_EYES = [0, 0.5, 0.8, 1];  // paupières mi-closes selon la fatigue (faim, soif)
   const ASLEEP_AFTER = 30;          // secondes sans bouger ni parler avant de piquer du nez
   const HEAR = 760;                 // au-delà, on n'entend plus les autres
   const SERVE_MS = 1800;            // le verre commandé : rempli, glissé sur le comptoir, attrapé
@@ -178,6 +180,10 @@
     body.climb = Boolean(s.k & FLAG.climb);
     body.sit = Boolean(s.k & FLAG.sit);
     body.dance = Boolean(s.k & FLAG.dance);
+    // Affamé ou assoiffé : il va plus lentement ici aussi (physics.js), et il a l'air fatigué.
+    person.tier = (s.k >> TIRED_SHIFT) & 3;
+    body.pace = PACE[person.tier];
+    body.jumpPace = JUMP_PACE[person.tier];
     body.ground = null;
     if (s.k & FLAG.ground) {
       // Au sol chez lui : on le pose sur la même surface ici, sans fausse retombée.
@@ -214,7 +220,7 @@
   }
 
   function stateOf(body) {
-    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) };
+    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) | ((body.tier || 0) << TIRED_SHIFT) };
   }
 
   // ---------- Réseau ----------
@@ -296,6 +302,9 @@
   // autres avec son heure (map.onShare) et le redonne à ceux qui arrivent (map.shared).
   Maps.share = (o, s, keep = false) => world.online && send({ t: "prop", o, s, ...(keep && { keep: true }) });
 
+  // De quoi manger ou boire trouvé dans un lieu (le banquet du Trône…) : { f: faim, t: soif } en points sur 100.
+  Maps.nourish = (gain) => Needs?.give(gain);
+
   // Une canette gratuite du frigo du studio (color : 0 à 4) : le serveur la met dans ma main, comme un verre du
   // KafBar (tout le lieu la voit, on peut trinquer), et son reçu me suit de lieu en lieu. Rend un message si
   // elle ne part pas, sinon rien.
@@ -311,6 +320,7 @@
       case "welcome": {
         const me = world.me;
         world.arriving = 0;
+        Needs?.start(message.me.id);
         Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, xp: Math.max(message.me.xp || 0, Hud.state.ready ? Hud.state.xp : 0) });
         world.admin = Boolean(message.admin);
         if (Number.isFinite(message.now)) world.clockOffset = message.now - Date.now();
@@ -411,6 +421,8 @@
         // Tout juste commandé au comptoir d'ici : le barman le sert. Sinon, il arrive dans la main.
         const served = message.fresh && bar && person.body.x >= bar.x1 - 40;
         person.drink = drinkFrom(message, served ? now : 0);
+        // Mon verre ou mon plat, tout juste servi : ça remplit la soif ou la faim (une seule fois par verre).
+        if (person.isMe && message.age < 20_000) Needs?.consume(message.i, Math.round((Date.now() - message.age) / 1000));
         // Un verre offert : celui qui l'a payé n'a plus à le garder, et tout le lieu le voit (pas le
         // tchat : les verres et les effets du bar n'y sont plus écrits, c'était envahissant).
         const giver = message.from ? world.people.get(message.from) : null;
@@ -540,7 +552,7 @@
   function syncMe(now) {
     const body = world.me.body;
     const moving = Math.abs(body.vx) > 1 || !body.ground || body.ground.move;
-    const changed = body.k !== world.sentKeys;
+    const changed = body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier;
     // Arrêté (glissade finie, retombé) : un dernier envoi, pour que ceux qui arrivent me voient au
     // repos. Sinon ils rejouent ma glissade, et je ne dors plus pour eux même si je dors depuis longtemps.
     const settled = !moving && world.sentMoving;
@@ -548,6 +560,7 @@
     if (!world.online) return;
     if (send({ t: "m", ...stateOf(body) })) {
       world.sentKeys = body.k;
+      world.sentTier = body.tier || 0;
       world.lastSent = now;
       world.sentMoving = moving;
     }
@@ -845,6 +858,7 @@
         const { x, y, d = 1 } = world.map.spawn;
         Object.assign(world.me.body, { x, y, prevX: x, prevY: y, vx: 0, vy: 0, d });
       }
+      needs(dt);
       syncMe(now);
       savePlace(now);
       checkExits(now);
@@ -853,6 +867,19 @@
       draw(now, accumulator / STEP);
     }
     requestAnimationFrame(frame);
+  }
+
+  // La faim et la soif suivent mon activité : éveillé ou en dodo, en marche ou planté là, un saut de plus.
+  function needs(dt) {
+    const me = world.me;
+    // Le corps est refait à chaque lieu : on lui remet sa fatigue à chaque image.
+    const level = Needs ? Needs.tier() : 0;
+    me.tier = me.body.tier = level;
+    me.body.pace = PACE[level];
+    me.body.jumpPace = JUMP_PACE[level];
+    const jumps = me.body.jumped !== world.lastJumped ? 1 : 0;
+    world.lastJumped = me.body.jumped;
+    Needs?.tick(dt, { awake: (me.anim.still || 0) < ASLEEP_AFTER, moving: Math.abs(me.body.vx) > 20 || !me.body.ground || me.body.climb, jumps });
   }
 
   function animate(dt, now) {
@@ -986,7 +1013,7 @@
     const k = Math.min(1, dt * 9);
     anim.gazeX = (anim.gazeX ?? body.d) + ((anim.gazeTX ?? body.d) - (anim.gazeX ?? body.d)) * k;
     anim.gazeY = (anim.gazeY ?? 0) + ((anim.gazeTY ?? 0) - (anim.gazeY ?? 0)) * k;
-    anim.sleepy = Math.max(0, Math.min(1, (anim.still - 14) / 3));
+    anim.sleepy = Math.max(0, Math.min(1, (anim.still - 14) / 3), TIRED_EYES[person.tier || 0]);
     // Dodo : yeux fermés, des Z qui s'envolent, un petit ronflement de temps en temps.
     const asleep = Math.max(0, Math.min(1, (anim.still - ASLEEP_AFTER) / 1.5));
     if (asleep >= 1 && !(anim.asleep >= 1)) anim.snoreAt = now + 1500;
@@ -1919,6 +1946,20 @@
     Hud.build();
     Hud.on("change", (state) => { if (world.me) world.me.xp = state.xp; });
     Hud.load();
+    Needs?.build({
+      // Une bulle rien que pour moi (le ventre qui gargouille), sans le « fwip » d'un message envoyé.
+      murmur: (text) => { const me = world.me; if (me) me.bubbles = [...me.bubbles.filter((bubble) => bubble.until > performance.now()), { text, at: performance.now(), until: performance.now() + 3500 }].slice(-3); },
+      flash,
+      sound: (name) => Sound?.play(name, { x: world.me.body.x }),
+      change: (level) => {
+        const me = world.me;
+        if (!me) return;
+        me.tier = level;
+        me.body.tier = level;
+        me.body.pace = PACE[level];
+        me.body.jumpPace = JUMP_PACE[level];
+      },
+    });
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));
     const watcher = new ResizeObserver(resize);

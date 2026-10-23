@@ -40,6 +40,11 @@
   // Touches tenues, et drapeaux d'état envoyés avec elles sur le réseau.
   const KEY = { left: 1, right: 2, down: 4, jump: 8, up: 32 };
   const FLAG = { ground: 16, climb: 64, sit: 128, dance: 256 };
+  // Faim et soif : le niveau de fatigue (0 en forme, 3 épuisé) voyage sur deux bits des drapeaux (512 et 1024),
+  // pour que chacun rejoue la lenteur des autres. Marche, grimpe et nage ×PACE, saut ×JUMP_PACE.
+  const TIRED_SHIFT = 9;
+  const PACE = [1, 0.75, 0.4, 0.3];
+  const JUMP_PACE = [1, 0.95, 0.85, 0.75];
 
   // Décalage d'une plateforme mobile à l'instant t.
   const offset = (surface, t) => (surface.move ? surface.move(t) : ZERO);
@@ -61,6 +66,7 @@
       ground: null, air: 0, jumpBuffer: 0, dropUntil: 0, jumpHeld: false, downHeld: false, upHeld: false,
       climb: false, sit: false, swim: false, sliding: false,
       landed: 0, jumped: 0, bounced: 0, launched: 0, splashed: 0, time: 0,
+      pace: 1, jumpPace: 1,   // faim et soif (besoins.js) : marche, grimpe et nage plus lentement, saute moins haut
     };
   }
 
@@ -176,8 +182,8 @@
         body.jumpHeld = true;
         return;
       } else {
-        body.vx = dir * CLIMB_SIDE;
-        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB;
+        body.vx = dir * CLIMB_SIDE * (body.pace || 1);
+        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * (body.pace || 1);
         const nx = body.x + body.vx * dt;
         if (nx < climbZone.x1 || nx > climbZone.x2) {
           // Pousser sur le côté au bord de l'échelle : on lâche prise.
@@ -223,7 +229,7 @@
         Object.assign(body, { sit: true, swim: false, ground: seat, vx: 0, vy: 0, jumpHeld: jumpKey });
         return;
       }
-      const target = dir * SWIM;
+      const target = dir * SWIM * (body.pace || 1);
       body.vx += Math.sign(target - body.vx) * Math.min(Math.abs(target - body.vx), 900 * dt);
       // Flottaison : la vitesse verticale tend vers celle qui ramène les pieds à FLOAT sous la surface
       // et ralentit en approchant (pas d'effet bouchon). ↑ sort un peu plus la tête, ↓ nage vers le fond.
@@ -271,7 +277,7 @@
         body.vx = Math.max(-max, Math.min(max, body.vx + slope * SLIDE_ACCEL * 0.35 * dt));
       } else body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
     } else {
-      const target = dir * WALK * (body.ground?.stairs ? pace(body.ground) : 1);
+      const target = dir * WALK * (body.pace || 1) * (body.ground?.stairs ? pace(body.ground) : 1);
       const accel = body.ground ? ACCEL : AIR_ACCEL;
       // En l'air, on garde l'élan d'un toboggan ou d'un jet tant qu'on va dans le même sens.
       const keep = !body.ground && Math.abs(body.vx) > WALK && Math.sign(body.vx) === (dir || Math.sign(body.vx));
@@ -302,7 +308,7 @@
     }
 
     if (body.jumpBuffer > 0 && (body.ground || body.air < COYOTE) && body.vy >= 0) {
-      body.vy = -JUMP;
+      body.vy = -JUMP * (body.jumpPace || 1);
       body.ground = null;
       body.air = COYOTE;
       body.jumpBuffer = 0;
@@ -415,5 +421,5 @@
     while (left > 1e-6) { step(body, map, Math.min(STEP, left)); left -= STEP; }
   }
 
-  window.WorldPhysics = { STEP, KEY, FLAG, WALK, JUMP, create, step, advance, surfaceY, waterAt };
+  window.WorldPhysics = { STEP, KEY, FLAG, TIRED_SHIFT, PACE, JUMP_PACE, WALK, JUMP, create, step, advance, surfaceY, waterAt };
 })();

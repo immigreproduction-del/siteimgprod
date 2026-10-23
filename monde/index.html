@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=26" />
+    <link rel="stylesheet" href="/monde/monde.css?v=27" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -35,6 +35,17 @@
           <span class="monde-me-text"><strong id="mondeXp">0</strong></span>
           <span class="monde-me-kp"><canvas class="monde-coin" width="36" height="36" aria-hidden="true"></canvas><b id="mondeKp">0</b></span>
         </button>
+        <!-- Faim et soif (besoins.js) : deux petites jauges ; le chiffre au survol ou au toucher. -->
+        <div class="monde-needs" id="mondeNeeds" hidden aria-label="Faim et soif">
+          <span class="monde-need" id="mondeNeedFood" data-need="food" data-level="0" tabindex="0" role="img" aria-label="Faim">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 15c0-5 4-9 9-9s9 4 9 9z" fill="currentColor"/><path d="M2.5 17.5h19v2.5h-19z" fill="currentColor"/></svg>
+            <span class="monde-need-bar"><i></i></span>
+          </span>
+          <span class="monde-need" id="mondeNeedThirst" data-need="thirst" data-level="0" tabindex="0" role="img" aria-label="Soif">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3c3.2 4.2 6 7.4 6 11a6 6 0 0 1-12 0c0-3.6 2.8-6.8 6-11z" fill="currentColor"/></svg>
+            <span class="monde-need-bar"><i></i></span>
+          </span>
+        </div>
         <div class="monde-tools" role="toolbar" aria-label="Réglages">
           <button class="monde-tool" id="mondeSoundOpen" type="button" aria-label="Son" aria-expanded="false" aria-controls="mondeSound" title="Le son">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="monde-sound-waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="monde-sound-off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -100,6 +111,7 @@
           <h3>Ton Kafmonde</h3>
           <ul>
             <li>Être éveillé (pas en dodo) te fait gagner de l'XP : 1 XP toutes les 3 minutes.</li>
+            <li>Les deux jauges en haut, <b>faim</b> et <b>soif</b>, baissent quand tu joues. Presque vides, tu traînes. Bois un verre ou mange au KafBar ou au Kebab des Sables, prends une canette gratuite au frigo du studio, ou une cuisse au banquet du Trône. Pas de game over : même épuisé, on avance, très lentement.</li>
             <li>Le bouton ⟳ en haut recharge le jeu sans perdre ta place ; un point rose dessus : une nouvelle version est en ligne.</li>
             <li id="mondeHelpAppli" hidden>Le Kafmonde existe en appli Windows, dans sa propre fenêtre : bouton ⬇ en haut.</li>
             <li id="mondeHelpFete" hidden>Halloween : <kbd>↓</kbd> devant une citrouille, bonbon ou un sort.</li>
@@ -259,7 +271,7 @@
     </div>
 
     <script src="/online-client.js?v=4" defer></script>
-    <script src="/monde/physics.js?v=9" defer></script>
+    <script src="/monde/physics.js?v=10" defer></script>
     <script src="/monde/art.js?v=25" defer></script>
     <script src="/monde/persos.js?v=9" defer></script>
     <script src="/monde/parts.js?v=2" defer></script>
@@ -268,7 +280,7 @@
     <script src="/monde/props.js?v=1" defer></script>
     <script src="/monde/sky.js?v=2" defer></script>
     <script src="/monde/frogs.js?v=8" defer></script>
-    <script src="/monde/sound.js?v=18" defer></script>
+    <script src="/monde/sound.js?v=19" defer></script>
     <script src="/monde/maps.js?v=7" defer></script>
     <script src="/monde/maps/kafville.js?v=28" defer></script>
     <script src="/monde/maps/plage.js?v=14" defer></script>
@@ -283,12 +295,12 @@
     <script src="/monde/maps/kafkuisine.js?v=5" defer></script>
     <script src="/monde/maps/kafsetup.js?v=2" defer></script>
     <script src="/monde/maps/oubliettes.js?v=3" defer></script>
-    <script src="/monde/maps/trone.js?v=3" defer></script>
+    <script src="/monde/maps/trone.js?v=4" defer></script>
     <script src="/monde/maps/studio.js?v=6" defer></script>
     <script src="/monde/screen.js?v=9" defer></script>
     <script src="/monde/regie.js?v=5" defer></script>
     <script src="/monde/board.js?v=1" defer></script>
-    <script src="/monde/tour.js?v=7" defer></script>
+    <script src="/monde/tour.js?v=8" defer></script>
     <script src="/monde/hud.js?v=3" defer></script>
     <script src="/monde/bar.js?v=3" defer></script>
     <script src="/monde/chat.js?v=5" defer></script>
@@ -297,6 +309,7 @@
     <script src="/monde/duels.js?v=2" defer></script>
     <script src="/monde/fete.js?v=10" defer></script>
     <script src="/monde/noel.js?v=4" defer></script>
-    <script src="/monde/app.js?v=42" defer></script>
+    <script src="/monde/besoins.js?v=1" defer></script>
+    <script src="/monde/app.js?v=43" defer></script>
   </body>
 </html>

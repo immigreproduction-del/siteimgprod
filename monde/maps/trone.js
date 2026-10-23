@@ -1443,6 +1443,8 @@
 
   // Une cuisse de poulet en main, 40 s (on la mange en trois bouchées).
   function serve(person, t) {
+    // Une cuisse qui rassasie un peu (faim, besoins.js), mais pas deux fois pendant qu'on la tient.
+    if (person.isMe && !(holders.get(person.id)?.until > t)) Maps.nourish?.({ f: 18 });
     holders.set(person.id, { at: t, until: t + 40 });
     DISHES.poulet.at = t;
     sfx("pop", 396, 600, 0.6);

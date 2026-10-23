@@ -96,6 +96,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .monde-refresh.is-spinning svg { animation: monde-spin .7s linear infinite; }
 /* Mon niveau (anneau d'XP), mon titre et mes Kafpoints. */
 .monde-me { position: relative; display: flex; flex: none; align-items: center; gap: 10px; height: 42px; padding: 3px 13px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); color: var(--text); transition: border-color .15s, background .15s; }
+.monde-needs { display: flex; flex: none; align-items: center; gap: 8px; }
+/* Faim et soif : une icône et une jauge qui se vide ; le chiffre au survol, au clavier ou au toucher. */
+.monde-need { position: relative; display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 8px 0 7px; border: 1px solid var(--line); border-radius: 999px; background: rgba(25, 18, 41, .8); color: #ffc45e; }
+.monde-need[data-need="thirst"] { color: #5fd0ff; }
+.monde-need svg { flex: none; }
+.monde-need-bar { display: block; width: 38px; height: 7px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .14); }
+.monde-need-bar i { display: block; height: 100%; border-radius: inherit; background: currentColor; transition: width .6s ease-out; }
+.monde-need[data-level="1"] { color: #ff9a3c; }
+.monde-need[data-level="2"], .monde-need[data-level="3"] { color: #ff4d6d; animation: monde-need-warn 1.1s ease-in-out infinite; }
+.monde-need[data-level="3"] { border-color: #ff4d6d; }
+.monde-need.is-gain { animation: monde-need-gain .9s ease-out; }
+.monde-need::after { position: absolute; top: calc(100% + 6px); left: 50%; z-index: 6; padding: 3px 8px; border-radius: 8px; background: var(--surface-3); color: var(--text); font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); content: attr(data-label); opacity: 0; pointer-events: none; transform: translateX(-50%); transition: opacity .12s; }
+.monde-need:hover::after, .monde-need:focus-visible::after, .monde-need[data-show="true"]::after { opacity: 1; }
+@keyframes monde-need-warn { 50% { box-shadow: 0 0 0 3px rgba(255, 77, 109, .35); } }
+@keyframes monde-need-gain { 0% { box-shadow: 0 0 0 0 rgba(120, 255, 170, .8); background: rgba(120, 255, 170, .28); } 100% { box-shadow: 0 0 0 10px rgba(120, 255, 170, 0); } }
 .monde-me:hover, .monde-me[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: var(--surface-2); }
 .monde-me-ring { position: relative; display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: conic-gradient(from 200deg, var(--gold-2), #fff0a8, var(--gold), var(--gold-2)); }
 .monde-me-ring::before { position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4d3680, #1b1230); content: ""; }
@@ -612,6 +627,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 /* Téléphone debout : l'en-tête passe sur deux lignes (le logo et les réglages, puis mon niveau
    et les présents du Kafmonde). */
 @media (max-width: 480px) {
+  .monde-needs { order: 3; margin-top: 7px; }
   .monde-top { flex-wrap: wrap; row-gap: 0; }
   .monde-top::after { order: 2; flex-basis: 100%; height: 0; content: ""; }
   .monde-tools { order: 1; margin-left: auto; }

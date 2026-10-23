@@ -40,6 +40,11 @@
       html: "Bouge, parle, danse : trois minutes éveillées te rapportent <b>1 XP</b> (au dodo, rien). Tes Kafpoints se dépensent au <b>KafBar</b> de la Kafboîte (flèche du bas devant le comptoir) : bières, cocktails, tournée générale.",
     },
     {
+      title: "Faim et soif",
+      targets: ["#mondeNeeds"],
+      html: "Tout le monde a faim et soif : les deux jauges se vident quand tu joues. Presque vides, tu traînes, et les autres le voient. Un verre ou un plat au <b>KafBar</b> ou au <b>Kebab des Sables</b> les remplit ; il y a aussi des canettes gratuites au frigo du studio, et une cuisse de poulet au banquet du Trône.",
+    },
+    {
       title: "Le plan et tes amis",
       targets: ["#mondeNav"],
       html: touch
