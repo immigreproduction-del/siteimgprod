@@ -87,6 +87,10 @@
     kafkanap: [[400, 632, 22], [880, 624, 22]],
     kafkuisine: [[520, 655, 20], [600, 333, 13], [440, 348, 13]],
     kafsetup: [[150, 568, 20], [960, 585, 20], [1110, 585, 19], [425, 188, 12]],
+    // Studio : ↓ sert presque partout au sol (portemanteau, racks, console, micro, platines, pads,
+    // caisson) ; on tente sa chance entre la porte et le portemanteau, et au pied de la cabine, à droite
+    // de l'échelle. En décor : sur la flight case, le haut de l'écran, le haut de la cabine, le frigo.
+    studio: [[178, 637, 10], [773, 637, 18], [149, 217, 12, true, true], [567, 260, 12, true, true], [811, 330, 13, true, true], [1193, 112, 11, true, true]],
   };
   // Toiles d'araignée : [x, y du coin, taille, sens en x, sens en y].
   const WEBS = {
@@ -100,12 +104,14 @@
     kafkanap: [[0, 0, 110, 1, 1], [W, 0, 90, -1, 1]],
     kafkuisine: [[0, 0, 100, 1, 1], [W, 0, 120, -1, 1]],
     kafsetup: [[0, 0, 110, 1, 1], [W, 0, 80, -1, 1]],
+    studio: [[0, 0, 110, 1, 1], [W, 0, 90, -1, 1], [W, 268, 70, -1, 1]],
   };
   // Chauves-souris pendues au plafond, dedans : [x, y du point d'accroche].
   const ROOSTS = {
     plateau: [[330, 26], [1010, 30]],
     vieilleboite: [[460, 22], [820, 22], [1100, 24]],
     boite: [[560, 48], [1040, 48]],
+    studio: [[300, 26], [1000, 22], [1180, 270]],
   };
 
   // Les citrouilles posées sur la carte, et leurs états (réaction, petit mot).

@@ -4,7 +4,10 @@
    tout le monde voit la même vidéo au même passage, sans le moindre message réseau. Les vidéos viennent
    de YouTube (rien sur nos quotas) ; l'API YouTube n'est chargée qu'en entrant dans la boîte.
    Volume : le curseur « Musique » (le même que la radio). Si le navigateur refuse le son, l'écran
-   joue muet et un bouton permet de l'activer. */
+   joue muet et un bouton permet de l'activer.
+   Un lieu peut aussi choisir ce qui passe (map.screen.pick(t) → { video, at }, sinon la playlist) : le
+   grand écran du studio Immigré passe la vidéo lancée à la régie. Il apprend sa durée (duration), sa
+   fin (ended) ou son refus (failed), et se recale plus serré (drift). */
 (() => {
   "use strict";
 
@@ -49,6 +52,10 @@
     }
     return { video: order(n)[0], at: 0 };
   }
+
+  // Ce que passe l'écran du lieu à l'instant t : son choix à lui s'il en a un, sinon la playlist (décalée
+  // de rect.shift secondes, pour ne pas passer la même chose que la Kafboîte au même moment).
+  const playing = (t) => screen?.rect.pick?.(t) || slot(t + (screen?.rect.shift || 0));
 
   let apiReady = null;
   function loadApi() {
@@ -130,12 +137,14 @@
     place();
     const player = screen.player;
     if (!player?.loadVideoById) return;
-    const { video, at } = slot(screen.clock());
+    const { video, at } = playing(screen.clock());
     if (at < 0) return;
     if (screen.current !== video.id) {
       screen.current = video.id;
       screen.loadedAt = performance.now();
       screen.tries = 0;
+      screen.timed = false;
+      screen.settled = false;
       player.loadVideoById({ videoId: video.id, startSeconds: Math.max(0, at) });
       applyVolume();
       return;
@@ -143,7 +152,17 @@
     const state = player.getPlayerState?.();
     const YT = window.YT;
     if (state === YT.PlayerState.PLAYING) screen.tries = 0;
-    if (state === YT.PlayerState.PLAYING && Math.abs((player.getCurrentTime?.() || 0) - at) > DRIFT) player.seekTo(at, true);
+    // Une vidéo choisie par le lieu : il apprend sa durée en la voyant partir, et sa fin.
+    if (video.picked && state === YT.PlayerState.PLAYING && !screen.timed && player.getDuration?.() > 0) {
+      screen.timed = true;
+      screen.rect.duration?.(video.id, player.getDuration());
+    }
+    if (video.picked && state === YT.PlayerState.ENDED) screen.rect.ended?.(video.id);
+    // Recalée si elle s'écarte de l'heure commune ; et une fois, dès qu'elle part, au tiers de seconde
+    // près (le départ, lui, se fait à la seconde entière).
+    const drift = Math.abs((player.getCurrentTime?.() || 0) - at);
+    if (state === YT.PlayerState.PLAYING && (drift > (screen.rect.drift ?? DRIFT) || (!screen.settled && drift > 0.3))) player.seekTo(at, true);
+    if (state === YT.PlayerState.PLAYING) screen.settled = true;
     // Pas parti 3 s après le chargement (ou arrêté en route) : on relance, avec le son. Seulement après
     // deux relances pour rien, c'est que le navigateur refuse le son : on retente en muet.
     // (Une vidéo finie attend la suivante, chargée ci-dessus à l'heure commune.)
@@ -160,7 +179,9 @@
     if (screen) leave();
     const holder = document.createElement("div");
     holder.className = "monde-screen";
-    holder.innerHTML = '<div class="monde-screen-idle" aria-hidden="true">KAFBOÎTE</div><div class="monde-screen-video"></div>';
+    holder.innerHTML = '<div class="monde-screen-idle" aria-hidden="true"></div><div class="monde-screen-video"></div>';
+    holder.querySelector(".monde-screen-idle").textContent = rect.idle || "KAFBOÎTE";
+    holder.classList.toggle("is-studio", Boolean(rect.idle));
     const button = document.createElement("button");
     button.type = "button";
     button.className = "monde-screen-sound";
@@ -183,7 +204,7 @@
     mine.timer = setInterval(sync, 1000);
     loadApi().then((YT) => {
       if (screen !== mine) return;
-      const { video, at } = slot(clock());
+      const { video, at } = playing(clock());
       mine.current = video.id;
       mine.loadedAt = performance.now();
       mine.player = new YT.Player(holder.querySelector(".monde-screen-video"), {
@@ -206,8 +227,11 @@
             holder.classList.toggle("is-playing", event.data === YT.PlayerState.PLAYING);
           },
           // Vidéo qui ne charge pas (réseau, YouTube) : on la recharge au prochain passage, 5 s plus tard.
-          onError: () => {
+          // Celle choisie par le lieu : il le sait (introuvable, privée, ou refusée hors de YouTube).
+          onError: (event) => {
             if (screen !== mine) return;
+            const id = mine.current;
+            if (id && playing(clock()).video.id === id && playing(clock()).video.picked) mine.rect.failed?.(id, event.data);
             setTimeout(() => { if (screen === mine) mine.current = null; }, 5000);
           },
         },
@@ -224,13 +248,24 @@
     screen.button.remove();
     screen.stage.classList.remove("has-screen");
     screen = null;
+    window.WorldRegie?.close();
   }
 
   window.WorldScreen = {
     enter,
     leave,
     refresh: applyVolume,
-    // Titre de la vidéo en cours, pour le bandeau lumineux de la boîte.
-    nowPlaying: (t) => slot(t).video.title,
+    // Titre de la vidéo en cours, pour le bandeau lumineux de la boîte (celui que donne YouTube pour une
+    // vidéo choisie au studio, une fois chargée).
+    nowPlaying(t) {
+      const { video } = playing(t);
+      if (video.title) return video.title;
+      const data = screen?.current === video.id ? screen.player?.getVideoData?.() : null;
+      return data?.video_id === video.id ? data.title || "" : "";
+    },
+    // La vidéo tourne vraiment (pas en chargement, ni en pause) : la salle peut danser dessus.
+    playing: () => Boolean(screen?.holder.classList.contains("is-playing")),
+    // Les klips d'Immigré Production et de Kafkalino, pour la régie du studio.
+    playlist: PLAYLIST.map(({ id, title }) => ({ id, title })),
   };
 })();

@@ -53,6 +53,8 @@
     kafkuisine: [{ x: 520, y: 655, h: 100 }],
     kafsetup: [{ x: 1110, y: 585, h: 100 }],
     oubliettes: [{ x: 915, y: 568, h: 78, kind: "sad" }],
+    // Studio : au pied de la cabine, à droite de l'échelle (le micro sert à partir de x 800).
+    studio: [{ x: 773, y: 637, h: 118, reach: 20 }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
@@ -70,6 +72,9 @@
     kafkuisine: [{ at: [[262, 176], [376, 184], [490, 174]] }, { at: [[898, 182], [1090, 248], [1280, 300]] }],
     kafsetup: [{ at: [[652, 18], [776, 30], [900, 18]] }],
     oubliettes: [{ at: [[382, 300], [640, 312], [898, 300]], sad: true }],
+    // Studio : le long du plafond au-dessus des affiches, et sous la mezzanine, de part et d'autre de la
+    // médaille dorée.
+    studio: [{ at: [[0, 30], [120, 40], [240, 32], [360, 42], [480, 34], [600, 42]] }, { at: [[645, 262], [760, 270], [878, 262]] }, { at: [[945, 262], [1060, 270], [1170, 262], [1280, 268]] }],
   };
 
   // Dehors : la neige qui tombe (melt : les flocons fondent entre ces deux hauteurs) et la neige tenue au
@@ -85,6 +90,7 @@
   const WINDOWS = {
     kafkuisine: [[252, 30], [498, 30], [488, 160], [262, 164]],
     oubliettes: [[582, 160], [598, 150], [622, 148], [640, 156], [642, 214], [582, 214]],
+    studio: [[1078, 78], [1134, 78], [1134, 173], [1078, 173]],   // la fenêtre de la mezzanine
   };
 
   // ---------- Les sapins posés ----------
@@ -1007,6 +1013,14 @@
     kafsetup: (ctx, t) => {
       hatOn(ctx, 56, 420, 66, -0.25, t);
       hatOn(ctx, 352, 30, 92, 0.12, t);
+    },
+    // Un bonnet sur la médaille dorée de la cabine, un sur le micro, un sur le portemanteau ; les
+    // chaussettes pendues à la rambarde de la mezzanine, sous la fenêtre.
+    studio: (ctx, t) => {
+      hatOn(ctx, 905, 268, 44, -0.2, t);
+      hatOn(ctx, 884, 393, 20, 0.15, t);
+      hatOn(ctx, 205, 386, 26, 0.1, t);
+      [[1064, "#e0262f"], [1092, "#2f8f43"], [1120, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 202, t, i * 1.3, color));
     },
   };
 

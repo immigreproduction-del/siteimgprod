@@ -7,7 +7,8 @@
    Tout le décor réagit (ce que chacun fait se voit chez tous) :
    - ↓ devant : la benne (un chat sort la tête), la porte du vieil immeuble (le vieux monsieur râle, sa
      télé s'affole), les hublots de la laverie (la machine s'emballe, des bulles sortent sous la porte),
-     la plaque d'égout (un écho remonte), la porte de la laverie, la porte du studio (ON AIR s'affole),
+     la plaque d'égout (un écho remonte), la porte de la laverie, la porte du studio (on entre au studio
+     Immigré, et ON AIR s'affole),
      la vitrine du Kafé (l'expresso coule, une tasse fume sur la table), la porte du Kafé, le réverbère
      (il grésille), la flèche LA FORÊT ;
    - s'asseoir (↓) : les chaises du Kafé (une tasse arrive), les rebords de fenêtre, le pilier du coin, le
@@ -699,7 +700,7 @@
   }
 
   // ON AIR, accroché au pylône : il clignote en permanence (la radio tourne), plus vite quand quelqu'un
-  // monte à l'antenne ou toque au studio. Le voyant du mât clignote ; en direct, des ondes en partent.
+  // monte à l'antenne ou entre au studio. Le voyant du mât clignote ; en direct, des ondes en partent.
   let airOn = 0;
   let airAt = -99;
   const upTheMast = (crowd) => crowd.some((p) => {
@@ -1011,7 +1012,6 @@
   const AERIAL_LINES = ["L'ANTENNE !", "qui touche à mon antenne ?!", "ça capte plus là"];
   const CAT_LINES = ["mrrr.", "mrraou ?", "…", "pfff."];
   const LAUNDRY_LINES = ["fermé, ça essore", "on lave pas les Kafpoints", "repasse après le rinçage"];
-  const STUDIO_LINES = ["chut, on enregistre", "on est en direct là", "pas maintenant, ça tourne"];
   const SILL_STUDIO = ["descends de la fenêtre, on enregistre", "y'a quelqu'un sur la fenêtre ?"];
   const CAFE_LINES = ["c'est ouvert, assieds-toi dehors", "un kafé ? installe-toi", "on fait que des kafés ici"];
   const SILL_CAFE = ["ma fenêtre c'est pas une terrasse", "descends de là toi"];
@@ -1051,13 +1051,8 @@
         say("laundry", LAV_DOOR.x, 670, pick(LAUNDRY_LINES, p, t, 3), t + 0.5, { dur: 2.6 });
       },
     },
-    {
-      x: STUDIO.door, half: 32, use: (p, t) => {
-        knock(STUDIO.door, 740, t);
-        airAt = t;
-        say("studio", STUDIO.door, 600, pick(STUDIO_LINES, p, t, 4), t + 0.5, { dur: 2.6 });
-      },
-    },
+    // La porte du studio mène dedans (exits) : quand quelqu'un y entre, ON AIR s'affole chez tout le monde.
+    { x: STUDIO.door, half: 32, door: true, use: (p, t) => { airAt = t; } },
     {
       x: CAFE.shop, half: 76, use: (p, t) => {
         espressoAt = t;
@@ -1235,7 +1230,8 @@
     const me = crowd.find((p) => p.isMe);
     if (!me) return;
     const body = me.body;
-    const spot = useAt(me);
+    // Devant la porte du studio, c'est la flèche de la porte qui s'affiche.
+    const spot = useAt(me)?.door ? null : useAt(me);
     const climb = !spot && !body.climb && body.ground && !body.sit && climbs.some((z) => body.x >= z.x1 && body.x <= z.x2 && body.y > z.y1 + 30 && body.y <= z.y2 + 4);
     if (!spot && !climb) return;
     const x = spot ? clamp(body.x, P(spot.x - spot.half), P(spot.x + spot.half)) : body.x;
@@ -1488,6 +1484,8 @@
       { side: "right", to: "foret", spawn: { x: 44, y: 498, d: 1 } },
       // La loge, sur le toit du vieil immeuble, mène au Plateau QVGDK.
       { to: "plateau", door: { x: P(LOGE.door), y: P(LOGE.floor), w: P(46) }, spawn: { x: 80, y: 630, d: 1 } },
+      // La porte capitonnée du studio Immigré : on entre au studio, juste devant elle.
+      { to: "studio", door: { x: P(STUDIO.door), y: P(STREET), w: P(64) }, spawn: { x: 162, y: 635, d: 1 } },
     ],
     paintSky,
     animateSky,

@@ -371,6 +371,59 @@
       hiss(o, { dur: 0.2, vol: 0.18, type: "lowpass", freq: 1400, f1: 300, brown: true, attack: 0.005 });
       tone(o, { f0: 170, f1: 60, dur: 0.13, vol: 0.12 });
     },
+    // Le studio Immigré : la batterie des pads et du beatmaker (k choisit le pad), le scratch des platines,
+    // la voix de la cabine (k : la hauteur de la note), le clavier sous les pieds (k : la touche), le
+    // caisson de basse, la canette du frigo, le larsen du rack et l'écho.
+    kick: (o) => {
+      tone(o, { f0: 150, f1: 42, dur: 0.32, vol: 0.34, attack: 0.002 });
+      hiss(o, { dur: 0.02, vol: 0.05, type: "highpass", freq: 3000 });
+    },
+    snare: (o) => {
+      hiss(o, { dur: 0.16, vol: 0.16, freq: 1900, q: 0.7, attack: 0.002 });
+      tone(o, { type: "triangle", f0: 230, f1: 170, dur: 0.1, vol: 0.1, attack: 0.002 });
+    },
+    hat: (o) => hiss(o, { dur: 0.05, vol: 0.07, type: "highpass", freq: 7500, attack: 0.002 }),
+    pad: (o, k) => {
+      const which = Math.floor(clamp(k, 0, 0.999) * 8);
+      if (which === 0) SFX.kick(o);
+      else if (which === 1) SFX.snare(o);
+      else if (which === 2) SFX.hat(o);
+      else if (which === 3) { for (let i = 0; i < 3; i += 1) hiss(o, { t0: i * 0.012, dur: 0.09, vol: 0.12, freq: 1300, q: 1.2, attack: 0.002 }); }
+      else if (which === 4) tone(o, { type: "sawtooth", f0: 55, dur: 0.4, vol: 0.13, attack: 0.004, filter: { freq: 320 } });
+      else if (which === 5) [262, 330, 392].forEach((f) => tone(o, { type: "square", f0: f, dur: 0.22, vol: 0.035, attack: 0.004, filter: { freq: 1800 } }));
+      else if (which === 6) vocal(o, { dur: 0.18, f0: 300, f1: 250, from: [700, 1200, 2600], to: [600, 1000, 2500], vol: 0.12 });
+      else tone(o, { type: "square", f0: 560, f1: 545, dur: 0.16, vol: 0.05, filter: { type: "bandpass", freq: 800, q: 3 } });
+    },
+    scratch: (o) => {
+      hiss(o, { dur: 0.11, vol: 0.14, freq: 500, f1: 2600, q: 2.5, attack: 0.005 });
+      hiss(o, { t0: 0.12, dur: 0.09, vol: 0.12, freq: 2400, f1: 450, q: 2.5, attack: 0.005 });
+      hiss(o, { t0: 0.24, dur: 0.07, vol: 0.1, freq: 600, f1: 2000, q: 2.5, attack: 0.005 });
+    },
+    note: (o, k) => {
+      const f = 196 * 2 ** (Math.round(clamp(k, 0, 1) * 19) / 12);
+      const voiced = vocal(o, { dur: 0.42, f0: f, f1: f * 1.01, from: [800, 1150, 2900], to: [700, 1100, 2800], vol: 0.13 });
+      wobble(voiced.frequency, 5.5, f * 0.018, 0.14, 0.28);
+    },
+    key: (o, k) => {
+      const f = 262 * 2 ** (Math.round(clamp(k, 0, 1) * 36) / 12);
+      tone(o, { type: "triangle", f0: f, dur: 0.7, vol: 0.1, attack: 0.004 });
+      tone(o, { f0: f * 2, dur: 0.25, vol: 0.025, attack: 0.004 });
+    },
+    boom: (o) => {
+      tone(o, { f0: 92, f1: 30, dur: 0.95, vol: 0.5, attack: 0.004 });
+      hiss(o, { dur: 0.5, vol: 0.12, type: "lowpass", freq: 260, brown: true, attack: 0.004 });
+    },
+    pschitt: (o) => {
+      tone(o, { f0: 900, f1: 1700, dur: 0.05, vol: 0.08 });
+      hiss(o, { t0: 0.03, dur: 0.5, vol: 0.16, type: "highpass", freq: 3200, attack: 0.01 });
+    },
+    larsen: (o) => {
+      tone(o, { f0: 2300, f1: 3400, dur: 1.1, vol: 0.05, attack: 0.35 });
+      tone(o, { f0: 1150, f1: 1700, dur: 1.1, vol: 0.02, attack: 0.4 });
+    },
+    echo: (o) => {
+      for (let i = 0; i < 4; i += 1) vocal(o, { t0: i * 0.32, dur: 0.24, f0: 260, f1: 230, from: [650, 1100, 2500], to: [400, 800, 2400], vol: 0.13 * 0.55 ** i });
+    },
   };
 
   // Où j'ai les oreilles (mis à jour par app.js) : un bruit du décor placé en (x, y) baisse avec la distance.
@@ -641,6 +694,19 @@
     kafville: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 450, q: 0.5, vol: 0.08 });
       return [wind, lfo(wind.filter.frequency, 0.06, 140), every(2.5, 6, () => birdSong(out, 0.6))];
+    },
+    // Le studio Immigré : le ronron des machines et de la clim, le frigo qui se relance, un relais qui
+    // claque dans un rack, le métronome oublié dans la cabine.
+    studio: (out) => {
+      const hum = loop(out, { freq: 130, vol: 0.07 });
+      const air = loop(out, { type: "bandpass", freq: 950, q: 0.5, vol: 0.014 });
+      return [hum, air, lfo(air.gain.gain, 0.07, 0.006),
+        every(16, 34, () => tone(placed(out, 0.6), { type: "square", f0: 58, f1: 61, dur: 2.6, vol: 0.018, attack: 0.5, filter: { freq: 180 } })),
+        every(7, 18, () => hiss(placed(out, 0.5), { dur: 0.025, vol: 0.05, type: "highpass", freq: 2600 })),
+        every(24, 50, () => {
+          const o = placed(out, 0.25);
+          for (let i = 0; i < 4; i += 1) tone(o, { f0: i ? 1500 : 2000, t0: i * 0.5, dur: 0.03, vol: 0.05 });
+        })];
     },
   };
 
