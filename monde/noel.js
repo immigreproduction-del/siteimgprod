@@ -5,7 +5,7 @@
    d'ampoules et des paquets au pied. Des guirlandes lumineuses courent dans le décor (elles brillent le
    soir dehors, tout le temps dedans), et chaque lieu a son petit plus : le bonhomme de sable à lunettes
    de la Plage, le palmier décoré et la broche en bonnet de l'Oasis, la couronne du QG Kommu, les
-   chaussettes sur la corde à linge des Toits, la banderole du Plateau, la bûche de la Kafkuisine, les
+   chaussettes sur l'escalier de secours des Toits, la banderole du Plateau, la bûche de la Kafkuisine, les
    bonnets de Kafki et de la statue du Kafsetup, le petit sapin triste des Oubliettes. Les grenouilles et
    les joueurs ont leur bonnet de Noël (art.js, frogs.js).
    Devant un sapin, ↓ : on ouvre un paquet. Le tirage part au serveur comme les sorts d'Halloween (k de 8
@@ -43,7 +43,9 @@
     // Sous l'arche : la berge devant le palmier sert déjà (le panneau VŒUX, l'ampoule).
     oasis: [{ x: 1168, y: 510, h: 100, kind: "pile" }],
     foret: [{ x: 108, y: 512, h: 120 }, { x: 335, y: 255, h: 46, decor: true }],
-    toits: [{ x: 362, y: 680, h: 118 }, { x: 345, y: 280, h: 46, decor: true }, { x: 1150, y: 460, h: 46, decor: true }],
+    // Dans la rue, entre la vieille porte et les hublots de la laverie ; en haut, sur la corniche à droite
+    // de la loge du Plateau et au bout du toit du Kafé.
+    toits: [{ x: 314, y: 631, h: 118, reach: 28 }, { x: 338, y: 220, h: 44, decor: true, fixed: true }, { x: 1074, y: 358, h: 46, decor: true }],
     plateau: [{ x: 960, y: 577, h: 130 }, { x: 1100, y: 304, h: 48, decor: true }],
     vieilleboite: [{ x: 820, y: 640, h: 118 }],
     boite: [{ x: 880, y: 605, h: 125, reach: 44 }],   // le bar commence à x 930
@@ -60,7 +62,7 @@
     plage: [{ at: [[1120, 198], [1190, 202], [1256, 198]] }],
     oasis: [{ at: [[1006, 378], [1100, 384], [1196, 378]] }],
     foret: [{ at: [[124, 178], [226, 176], [326, 176]] }, { at: [[258, 344], [332, 338], [404, 346]] }],
-    toits: [{ at: [[934, 562], [1018, 566], [1102, 562]] }, { at: [[440, 552], [536, 556], [630, 552]] }],
+    toits: [{ at: [[343, 440], [450, 446], [556, 440]] }, { at: [[624, 392], [720, 396], [819, 392]] }, { at: [[842, 385], [965, 389], [1087, 385]] }],
     plateau: [{ at: [[362, 512], [500, 520], [650, 524], [800, 520], [940, 512]] }],
     vieilleboite: [{ at: [[0, 34], [214, 42], [428, 34], [640, 42], [852, 34], [1066, 42], [1280, 34]] }, { at: [[1004, 556], [1132, 562], [1262, 556]] }],
     boite: [{ at: [[270, 30], [482, 36], [700, 30], [916, 36], [1130, 30]] }, { at: [[914, 470], [1092, 476], [1270, 470]] }],
@@ -71,11 +73,11 @@
   };
 
   // Dehors : la neige qui tombe (melt : les flocons fondent entre ces deux hauteurs) et la neige tenue au
-  // sol (cover).
+  // sol (cover ; bare : de x à x, pas de neige, comme sur un escalier tracé en pente).
   const OUTSIDE = {
     kafville: { cover: true },
     foret: { cover: true },
-    toits: { cover: true },
+    toits: { cover: true, bare: [[1125, 1225]] },   // l'escalier qui monte au talus de la Forêt
     plage: {},
     oasis: { melt: [130, 290] },
   };
@@ -752,7 +754,7 @@
     ctx.restore();
   }
 
-  // Une chaussette de Noël pendue à la corde à linge, qui se balance au vent.
+  // Une chaussette de Noël pendue par une pince à linge, qui se balance au vent.
   function stocking(ctx, x, y, t, seed, color) {
     ctx.save();
     ctx.translate(x, y);
@@ -996,13 +998,9 @@
       hatOn(ctx, 325, 374, 30, 0.05, t);
     },
     foret: (ctx, t) => wreath(ctx, 262, 212, 25, t),
+    // Les chaussettes, sur la rambarde du palier de l'escalier de secours (la corde à linge a déjà son linge).
     toits: (ctx, t) => {
-      const line = [[552, 300], [590, 318], [625, 330], [660, 334], [690, 337]];
-      const at = (x) => {
-        for (let i = 1; i < line.length; i += 1) if (x <= line[i][0]) return lerp(line[i - 1][1], line[i][1], (x - line[i - 1][0]) / (line[i][0] - line[i - 1][0]));
-        return line[line.length - 1][1];
-      };
-      [[582, "#e0262f"], [631, "#2f8f43"], [684, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, at(x) + 2, t, i * 1.3, color));
+      [[240, "#e0262f"], [263, "#2f8f43"], [286, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 263, t, i * 1.3, color));
     },
     plateau: (ctx, t) => banner(ctx, 440, 598, 400, 30, t),
     kafkuisine: (ctx, t) => buche(ctx, 440, 347, t),
@@ -1060,7 +1058,7 @@
   // La neige tenue : une bande blanche, bosselée, sur les sols et les plateformes du lieu (pas les
   // toboggans, les plateformes qui bougent, les pentes raides ni le fond de l'eau). Calculée une fois.
   let covered = { map: null };
-  function cover(map) {
+  function cover(map, bare = []) {
     if (covered.map === map) return covered;
     const line = new Path2D();
     const bumps = [];
@@ -1070,6 +1068,7 @@
       if (s.move || s.slide || dx < 3 || Math.abs(s.y2 - s.y1) / dx > 1.1) continue;
       const mx = (s.x1 + s.x2) / 2;
       const my = (s.y1 + s.y2) / 2;
+      if (bare.some(([x1, x2]) => mx > x1 && mx < x2)) continue;
       // Ni au fond de l'eau, ni sur ce qui flotte (bouée, nénuphars).
       if (waters.some((w) => mx > w.x1 && mx < w.x2 && my > w.y - 20)) continue;
       line.moveTo(s.x1, s.y1 - 1.5);
@@ -1083,8 +1082,8 @@
     return covered;
   }
 
-  function drawCover(ctx, map) {
-    const { line, bumps } = cover(map);
+  function drawCover(ctx, map, bare) {
+    const { line, bumps } = cover(map, bare);
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -1118,7 +1117,7 @@
     if (!on() || !map) return;
     const list = trees(map, id);
     const outside = !map.indoor && OUTSIDE[id];
-    if (outside?.cover) drawCover(ctx, map);
+    if (outside?.cover) drawCover(ctx, map, outside.bare);
     if (WINDOWS[id]) snowfall(ctx, t, { box: WINDOWS[id], count: id === "oubliettes" ? 8 : 26 });
     const indoor = Boolean(map.indoor);
     for (const garland of GARLANDS[id] || []) drawGarland(ctx, garland, t, indoor ? 0.6 : 0);
