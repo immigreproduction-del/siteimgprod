@@ -62,7 +62,7 @@
 
   // Le sol : le haut de la falaise (on arrive de la Plage), sa paroi, le sentier qui monte sur le flanc de la
   // grande dune, la terrasse de l'échoppe, le bassin (son fond), la berge, puis le sable jusqu'au bord droit.
-  const GROUND = [[-50, 406], [0, 406], [70, 405], [130, 406], [148, 408], [152, 430], [154, 480], [156, 540], [158, 559], [175, 563], [200, 571], [250, 591], [285, 606], [305, 614], [322, 618], [360, 618], [440, 618], [545, 618], [563, 621], [569, 634], [573, 665], [578, 705], [586, 745], [600, 776], [625, 795], [660, 801], [760, 803], [880, 806], [1000, 805], [1120, 801], [1185, 797], [1212, 782], [1234, 755], [1250, 722], [1260, 697], [1270, 680], [1290, 670], [1340, 663], [1380, 667], [1420, 678], [1460, 684], [1520, 684], [1570, 678], [1620, 668], [1672, 664], [1720, 664]];
+  const GROUND = [[-50, 406], [0, 406], [70, 405], [130, 406], [148, 408], [152, 430], [154, 480], [156, 540], [158, 559], [175, 563], [200, 571], [250, 591], [285, 606], [305, 614], [322, 618], [360, 618], [440, 618], [545, 618], [563, 621], [569, 634], [573, 665], [578, 705], [586, 745], [600, 776], [625, 795], [660, 801], [760, 803], [880, 806], [1000, 805], [1120, 801], [1185, 797], [1212, 782], [1234, 755], [1250, 722], [1262, 692], [1272, 660], [1290, 655], [1340, 661], [1380, 667], [1420, 678], [1460, 684], [1520, 684], [1570, 678], [1620, 668], [1672, 664], [1720, 664]];
   const land = Ink.terrain(at(GROUND));
   const gy = land.heightAt;
 
@@ -113,7 +113,7 @@
   const PLAGE_SIGN = { rect: [18, 336, 88, 70] };
   const SOON_SIGN = { rect: [1586, 588, 84, 78] };
   // Le panneau VŒUX, planté sur la berge droite (poteau, pied), et où l'on se tient pour lancer une pièce.
-  const WISH = { post: 1368, y: 667, spot: 1290 };
+  const WISH = { post: 1368, y: 665, spot: 1298 };
 
   // Au bord du bassin : la corniche de grès (au-dessus de l'eau) et le gros rocher gris.
   const LEDGE = span(566, 655, 636);
@@ -136,8 +136,9 @@
     { palm: 2, x: 1190, y: 462, w: 30, h: 34 },
   ];
 
-  // À droite : la berge de grès au-dessus de l'eau, les rochers en marches, le dessus de l'arche.
-  const BANK = span(1100, 1208, 655);
+  // À droite : la berge de grès au-dessus de l'eau (elle rejoint le sable de la rive droite), les rochers en
+  // marches, le dessus de l'arche.
+  const BANK = span(1100, 1280, 655);
   const STEPS = [span(1166, 1256, 618), span(1212, 1304, 580), span(1268, 1350, 533)];
   const ARCH_TOP = span(1312, 1566, 486);
   // L'ampoule Love pendue sous l'arche (son crochet), et où l'on se tient pour l'allumer.
@@ -1226,7 +1227,7 @@
       },
     },
     // Devant le panneau VŒUX, sur la berge droite : la pièce part vers le bassin.
-    { x: WISH.spot, half: 21, use: (p, t) => toss(p, t) },
+    { x: WISH.spot, half: 17, use: (p, t) => toss(p, t) },
     { x: 1624, half: 22, use: soonSign },
   ];
 
