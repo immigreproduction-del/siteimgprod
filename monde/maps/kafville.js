@@ -10,7 +10,7 @@
    La nuit, ce sont les vraies vitres de l'image qui s'allument (découpées par couleur), plus les néons,
    les ampoules et les écrans : des lumières nettes, pas de brouillard.
    Portes : la grande porte du château mène à l'Appartakaf (l'appartement de Kafkalino), celle du
-   bâtiment de droite à la Kafboîte (↓ devant).
+   bâtiment de droite à la Kafboîte, la grille au sol devant le cachot aux Oubliettes du Bon Roi (↓ devant).
    Chemins : échelle → remparts → trône / haut du donjon ; sol → décibelmètre → îlot → socle → pièce ;
    mare → bouée Kafky → îlot ; tronc → branches → passerelle du panneau ; auvent de la Kafboîte → toit → échelle.
    Le pommier pousse sur la butte de terre retournée, entre le tableau et le décibelmètre. */
@@ -1527,6 +1527,45 @@
     c.restore();
   }
 
+  // La grille au sol devant le cachot : elle descend aux Oubliettes du Bon Roi (on en remonte par leur
+  // échelle). Elle claque quand quelqu'un y passe, et le prisonnier secoue ses barreaux ; la nuit, la
+  // lueur des torches monte entre les barres.
+  const GRATE = { x: 132, y: 591, w: 40 };
+  let grateAt = -99;
+  function grate(c, t) {
+    const iron = "#56506a";
+    const since = t - grateAt;
+    const jolt = since < 1.2 ? Math.abs(Math.sin(since * 14)) * 2.6 * Math.exp(-since * 3) : 0;
+    c.save();
+    c.translate(GRATE.x, GRATE.y + 1);
+    c.lineCap = "round";
+    // Le rebord de pierre et le trou, vus d'un peu au-dessus.
+    c.beginPath();
+    c.ellipse(0, 0, 21, 7, 0, 0, TAU);
+    c.fillStyle = "#c79ab8";
+    c.fill();
+    c.lineWidth = 1.8;
+    c.strokeStyle = "#3a2742";
+    c.stroke();
+    c.beginPath();
+    c.ellipse(0, 0.5, 16.5, 5, 0, 0, TAU);
+    c.fillStyle = "#1d1222";
+    c.fill();
+    // La grille, qui saute un peu quand on passe.
+    c.translate(0, -jolt);
+    for (const x of [-11, -5.5, 0, 5.5, 11]) {
+      const h = 5 * Math.sqrt(1 - (x / 16.5) ** 2);
+      stroke(c, [[x, -h + 0.5], [x, h + 0.5]], { width: 1.8, color: iron });
+    }
+    stroke(c, [[-15.6, 0.5], [15.6, 0.5]], { width: 1.6, color: iron });
+    c.beginPath();
+    c.ellipse(0, 0.5, 16.5, 5, 0, 0, TAU);
+    c.lineWidth = 2;
+    c.strokeStyle = iron;
+    c.stroke();
+    c.restore();
+  }
+
   // Une guirlande d'ampoules en festons sous les créneaux du château : pastel le jour, la nuit elles
   // s'allument (or et rose) et scintillent chacune à son rythme.
   const GARLAND_HOOKS = [8, 72, 136, 200, 264, 328, 392, 440].map((x) => [x, x < 300 ? 382 : 384]);
@@ -2142,9 +2181,9 @@
   }
   const BOTTLE_LINES = ["« tape !bouteille »", "un message pour toi : !bouteille", "!bouteille, qu'il dit"];
 
-  // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image.
+  // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image. (Devant le cachot, ↓ descend
+  // par la grille : voir uses.)
   const USES = [
-    { x: 132, half: 20, use: (p, t) => jailShake(t, pick(JAIL_LINES, p, t, 1)) },
     ...LANTERNS.map(([x, y], i) => ({
       x, half: 14,
       use: (p, t) => {
@@ -2257,6 +2296,9 @@
         if (body.ground === RAMPART && Math.abs(body.x / K - HATCH.x) < HATCH.w / 2) {
           hatchAt = t;
           sfx("thunk", HATCH.x, HATCH.y, 0.6);
+        } else if (land.surfaces.includes(body.ground) && Math.abs(body.x / K - GRATE.x) < GRATE.w / 2) {
+          grateAt = t;
+          jailShake(t, pick(JAIL_LINES, person, t, 1));
         } else useAt(person)?.use(person, t);
       }
       // Un saut qui part de l'îlot, sous un panneau.
@@ -2338,6 +2380,7 @@
       garland(c, t, false);
       LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, lanternLit(i, t)));
       hatch(c, t);
+      grate(c, t);
       decibelUpdate(t, dt, crowd);
       decibelDisplay(c, t);
       wheel(c, t);
@@ -2542,6 +2585,7 @@
       CASTLE_WINDOWS.forEach(([x, y, w, h]) => glow(c, x + w / 2, y + h / 2, h * 0.8, 0.3 * on, WARM_LIGHT));
       glow(c, GATE.x, 515, 60, 0.22 * on, WARM_LIGHT);
       glow(c, HATCH.x, HATCH.y - 6, 24, 0.5 * on, WARM_LIGHT);
+      glow(c, GRATE.x, GRATE.y - 3, 22, 0.4 * on, WARM_LIGHT);
       LANTERNS.forEach(([x, y], i) => {
         const boost = 1 + lanternBoost(i, t);
         glow(c, x, y + 4, 30 * boost, Math.min(0.9, 0.5 * on * flame(t, i) * boost), WARM_LIGHT);
@@ -2626,6 +2670,8 @@
       { to: "kafkanap", door: { x: P(GATE.x), w: P(GATE.w), y: P(GATE.y) }, spawn: { x: 90, y: 600, d: 1 } },
       // La trappe du chemin de ronde descend à la Kafkuisine : on arrive sous le Velux.
       { to: "kafkuisine", door: { x: P(HATCH.x), w: P(HATCH.w), y: P(HATCH.y) }, spawn: { x: 380, y: 170, d: 1 } },
+      // La grille devant le cachot descend aux Oubliettes du Bon Roi : on arrive au pied de leur échelle.
+      { to: "oubliettes", door: { x: P(GRATE.x), w: P(GRATE.w), y: P(GRATE.y) }, spawn: { x: 86, y: 568, d: 1 } },
     ],
     paintSky,
     animateSky,
