@@ -8,7 +8,7 @@
    manette, souris ; pied du bureau (↑) → souris ; boîte noire → poignée de la porte. À droite :
    micro, boîte blanche → enceinte → boule à facettes → boîte d'Elden Ring → guirlande (↑) →
    interrupteur, ou le grand lampadaire (attention, il chauffe) ; plinthe LED ; pied du lampadaire.
-   Ce qui sert : le décibelmètre suit le bruit de la pièce ; s'asseoir (↓) sur l'ampoule l'allume, sur
+   Ce qui sert : le décibelmètre mesure le bruit qu'on fait ; s'asseoir (↓) sur l'ampoule l'allume, sur
    la webcam lance le live, sur la statue (ou sur son nez) la fait parler, sur la manette la fait
    vibrer, sur la souris la fait cliquer, sur le micro fait un essai de voix, sur la boule à facettes
    lance la fête, sur la boîte d'Elden Ring découvre un site de grâce, sur l'interrupteur éteint le
@@ -124,23 +124,64 @@
 
   const SEATS = surfaces.filter((s) => s.seat);
 
-  // ---------- Le bruit de la pièce ----------
-  // Le décibelmètre affiche 45.5 au calme (la photo telle quelle). Atterrir, rebondir, parler dans le
-  // micro… font monter le chiffre, qui redescend tout seul ; il change quatre fois par seconde.
+  // ---------- Le décibelmètre ----------
+  // Il mesure pour de vrai le bruit qu'on fait dans la pièce, comme celui de Kafville : un fond calme
+  // qui respire, puis chacun ajoute son bruit, d'autant plus qu'il est près. Passer, courir, sauter,
+  // retomber, danser, parler (ÉCRIRE EN MAJUSCULES crie bien plus fort, les « ! » en rajoutent), un
+  // smiley, un son de la soundboard ; et ce qu'on fait sonner ici (le micro, la boule à facettes…).
+  // Bulles, sons et gestes sont partagés : tout le monde voit à peu près le même chiffre. Il monte d'un
+  // coup, redescend doucement, et l'affichage change quatre fois par seconde (au-delà de 99.9 : trois
+  // chiffres, sans la virgule).
   const METER = { x: 49, y: 253, w: 168, h: 70 };
   const DIGITS = [{ x: 52, w: 42 }, { x: 110, w: 40 }, { x: 170, w: 40 }];
   const DOT = { x: 158, y: 317 };
   const SEGMENTS = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"];
-  const meter = { level: 0, shown: 45.5, next: 0, loudAt: -99 };
-  const noise = (db) => { meter.level = Math.min(55, meter.level + db); };
+  const EAR = { x: 130, y: 290 };
+  const HEARING = 650;
+  const meter = { db: 44, kick: 0, shown: 44, next: 0, loudAt: -99 };
+  const noise = (db) => { meter.kick = Math.min(60, meter.kick + db); };
 
-  function stepMeter(t, dt) {
-    meter.level *= Math.exp(-dt * 0.55);
-    if (meter.level < 0.05) meter.level = 0;
+  // Au moins 4 lettres, presque toutes en capitales.
+  function shouting(text) {
+    const letters = [...text.replace(/[^\p{L}]/gu, "")];
+    if (letters.length < 4) return false;
+    return letters.filter((ch) => ch !== ch.toLowerCase()).length / letters.length > 0.7;
+  }
+
+  // Les dates des bulles, smileys et sons sont en millisecondes (performance.now()), celles du corps en
+  // secondes (son horloge à lui).
+  function noiseOf(person, now) {
+    const body = person.body;
+    const near = clamp(1 - Math.hypot(body.x - EAR.x, (body.y - EAR.y) * 0.8) / HEARING, 0, 1);
+    if (!near) return 0;
+    const since = (time) => (time ? body.time - time : 99);
+    let level = 3;
+    if (body.ground && Math.abs(body.vx) > 60) level += 5;
+    if (body.vy < -250) level += 10;
+    if (since(body.landed) < 0.25) level += 9;
+    if (body.dance) level += 10;
+    for (const bubble of person.bubbles || []) {
+      const age = (now - bubble.at) / 1000;
+      if (age > 4) continue;
+      const bangs = Math.min(3, (bubble.text.match(/!/g) || []).length) * 3;
+      level += ((shouting(bubble.text) ? 36 : 14) + bangs) * Math.exp(-age / 1.4);
+    }
+    if (person.emote) level += 6 * Math.exp(-(now - person.emote.at) / 1200);
+    if (person.sound) level += 30 * Math.exp(-(now - person.sound.at) / 1400);
+    return level * near;
+  }
+
+  function stepMeter(t, dt, crowd) {
+    const now = performance.now();
+    meter.kick *= Math.exp(-dt * 0.55);
+    // La fête de la boule à facettes et la musique du casque font du bruit tant qu'elles durent.
+    let target = 44 + Math.sin(t * 0.7) * 2.5 + Math.sin(t * 2.3) * 1.2 + meter.kick + 14 * disco.level + (t < music.until ? 6 : 0);
+    for (const person of crowd) target += noiseOf(person, now);
+    target = Math.min(target, 128);
+    meter.db += (target - meter.db) * Math.min(1, dt * (target > meter.db ? 7 : 1.6));
     if (t < meter.next) return;
     meter.next = t + 0.25;
-    const jitter = meter.level > 0.3 ? (Math.random() - 0.5) * Math.min(3, meter.level * 0.2) : 0;
-    meter.shown = Math.min(99.9, Math.round((45.5 + meter.level + jitter) * 10) / 10);
+    meter.shown = Math.round(meter.db * 10) / 10;
     if (meter.shown >= 85 && t - meter.loudAt > 4) {
       meter.loudAt = t;
       A.sfx("bleep", 130, 288, 0.5);
@@ -164,8 +205,8 @@
   }
 
   function drawMeter(ctx) {
-    if (Math.abs(meter.shown - 45.5) < 0.05) return;
-    const text = meter.shown.toFixed(1).padStart(4, " ");
+    const big = meter.shown >= 99.95;
+    const digits = big ? String(Math.round(meter.shown)).split("") : meter.shown.toFixed(1).padStart(4, " ").replace(".", "").split("");
     ctx.save();
     // L'écran noir par-dessus les chiffres de la photo, puis les nouveaux chiffres.
     ctx.fillStyle = "rgb(26, 9, 8)";
@@ -177,15 +218,17 @@
     ctx.lineWidth = 6.5;
     ctx.lineCap = "round";
     ctx.beginPath();
-    [text[0], text[1], text[3]].forEach((ch, i) => {
+    digits.forEach((ch, i) => {
       if (ch === " ") return;
       const { x, w } = DIGITS[i];
       for (const name of SEGMENTS[Number(ch)]) segment(ctx, x + 3, METER.y + 5, w - 6, 60, name);
     });
     ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(DOT.x, DOT.y, 3.4, 0, TAU);
-    ctx.fill();
+    if (!big) {
+      ctx.beginPath();
+      ctx.arc(DOT.x, DOT.y, 3.4, 0, TAU);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -574,7 +617,6 @@
       down: (person) => { if (onPhones(person.body)) playMusic(t); },
       land: (person, surface) => {
         const speed = person.body.landSpeed || 0;
-        noise(Math.min(9, speed / 260));
         if (speed >= 1400) died(person, t);
         else if (padSeats.includes(surface)) rumble(t);
         else if (surface === mouseSeat) click(t);
@@ -583,7 +625,6 @@
       },
       bounce: (person) => {
         const { x, y } = person.body;
-        noise(4);
         if (x < 130 && y < 450) squeeze(t);
       },
       sit: (person, surface) => {
@@ -604,7 +645,7 @@
     lamp.level += ((lampOff(t) ? 0 : 1) - lamp.level) * ease;
     disco.level += ((t - disco.at < 20 ? 1 : 0) - disco.level) * (1 - Math.exp(-dt * 3));
     dark += (Math.max(A.night(), 1 - lamp.level) - dark) * ease;
-    stepMeter(t, dt);
+    stepMeter(t, dt, crowd);
 
     drawKafki(ctx, t);
     drawMeter(ctx);
