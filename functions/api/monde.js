@@ -1,7 +1,8 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { mondeState, orderDrink, orderEffect, signOnline } from "./_monde.js";
+import { makeWish, mondeState, orderDrink, orderEffect, signOnline } from "./_monde.js";
 
-// Kafmonde : GET = mon XP, mon solde de Kafpoints et la carte du KafBar ; POST = commander un verre.
+// Kafmonde : GET = mon XP, mon solde de Kafpoints et la carte du KafBar ; POST = commander un verre, un
+// effet du DJ, ou payer un vœu dans le bassin de l'Oasis.
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 }
@@ -18,11 +19,14 @@ export async function onRequestPost({ request, env }) {
   if (!env.IMMIGRE_DB || !env.ONLINE_TICKET_SECRET) return json({ error: "Le KafBar est fermé pour l'instant." }, 503);
   const user = await authenticatedCommunityUser(request, env);
   if (!user) return json({ error: "Konnection requise." }, 401);
-  const limited = await rateLimit(request, env, { scope: "monde-bar", limit: 12, windowSeconds: 60, subject: user.id });
-  if (limited) return json({ error: "Doucement au comptoir." }, 429);
   const body = await readLimitedJson(request, 2048);
-  if (body.action !== "order" && body.action !== "effect") return json({ error: "Action inconnue." }, 400);
+  if (body.action !== "order" && body.action !== "effect" && body.action !== "wish") return json({ error: "Action inconnue." }, 400);
+  // Les vœux ont leur propre limite : jeter des pièces ne ferme pas le bar.
+  const wish = body.action === "wish";
+  const limited = await rateLimit(request, env, { scope: wish ? "monde-wish" : "monde-bar", limit: 12, windowSeconds: 60, subject: user.id });
+  if (limited) return json({ error: wish ? "Doucement avec les pièces." : "Doucement au comptoir." }, 429);
   try {
+    if (wish) return json({ ok: true, ...(await makeWish(env.IMMIGRE_DB, user.id)) });
     if (body.action === "effect") {
       const { effect, receipt, balance } = await orderEffect(env.IMMIGRE_DB, user.id, String(body.item || ""), String(body.map || ""));
       return json({ ok: true, item: effect.id, balance, receipt: await signOnline(receipt, env.ONLINE_TICKET_SECRET) });

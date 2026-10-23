@@ -374,7 +374,11 @@
     canvas.height = Math.round(h * 2);
     const g = canvas.getContext("2d");
     g.scale(2, 2);
-    kebab(g, w / 2, h - 2, s);
+    // Le même kebab que celui qu'on tient en main, en géant.
+    g.translate(w / 2, h - 3);
+    g.scale(s * 1.35, s * 1.35);
+    Art.drawDrink(g, "kebab", 0, 0, 1);
+    g.setTransform(2, 0, 0, 2, 0, 0);
     g.globalCompositeOperation = "source-atop";
     g.fillStyle = "rgba(190, 220, 255, .35)";
     g.fillRect(0, 0, w, h);
@@ -539,67 +543,6 @@
   }
 
   // ---------- Le Kebab des Sables ----------
-
-  // Un kebab dessiné (posé sur son bas, en x, y) : le pain en demi-lune, la viande, la salade, la tomate et
-  // la sauce blanche, dans son papier. bitten : 0 à 3 bouchées (le haut part en festons).
-  function kebab(c, x, y, s = 1, bitten = 0) {
-    c.save();
-    c.translate(x, y);
-    c.scale(s, s);
-    if (bitten) {
-      const cut = -27 + bitten * 6;
-      c.beginPath();
-      c.moveTo(-15, 2);
-      c.lineTo(-15, cut);
-      for (let i = 0; i < 3; i += 1) c.arc(-10 + i * 10, cut, 5, Math.PI, 0, true);
-      c.lineTo(15, cut);
-      c.lineTo(15, 2);
-      c.closePath();
-      c.clip();
-    }
-    // La garniture qui dépasse.
-    const blob = (bx, by, r, fill) => {
-      c.beginPath();
-      c.arc(bx, by, r, 0, TAU);
-      c.fillStyle = fill;
-      c.fill();
-      c.lineWidth = 1.1;
-      c.strokeStyle = INK;
-      c.stroke();
-    };
-    blob(-7, -20, 4.2, "#7fd34f");
-    blob(7, -20, 4.2, "#7fd34f");
-    blob(0, -23, 4.8, "#8fe05a");
-    blob(-3, -19, 4, "#a8552a");
-    blob(4, -18.5, 4, "#9a4a22");
-    blob(-1, -17, 2.4, "#ff4f4f");
-    // Le pain.
-    c.beginPath();
-    c.arc(0, -16, 11, 0, Math.PI);
-    c.closePath();
-    c.fillStyle = "#eab36a";
-    c.fill();
-    c.lineWidth = 1.4;
-    c.strokeStyle = INK;
-    c.stroke();
-    c.beginPath();
-    c.arc(0, -16, 7.5, 0.25, Math.PI - 0.25);
-    c.strokeStyle = "rgba(255, 236, 190, .8)";
-    c.lineWidth = 1.2;
-    c.stroke();
-    // La sauce blanche qui coule.
-    c.beginPath();
-    c.moveTo(1, -16.5);
-    c.quadraticCurveTo(3.5, -12, 2.5, -10);
-    c.quadraticCurveTo(1.2, -11, 1, -16.5);
-    c.fillStyle = "#fffaf0";
-    c.fill();
-    // Le papier, avec sa bande violette.
-    paint(c, [[-11, -10], [11, -10], [8, 1], [-8, 1]], { fill: "#fff6ea", dark: "rgba(160, 120, 90, .3)", line: 1.4, heavy: false });
-    c.fillStyle = "#9b4dff";
-    c.fillRect(-10, -6.5, 20, 2.6);
-    c.restore();
-  }
 
   // La broche tourne : une bande de viande de l'image (et son miroir, pour faire le tour sans couture)
   // défile en tranches verticales, plus vite au milieu qu'aux bords, comme sur un cylindre. Elle s'emballe
@@ -1228,7 +1171,7 @@
       },
     },
     // Devant le panneau VŒUX, sur la berge droite : la pièce part vers le bassin.
-    { x: WISH.spot, half: WISH.half, use: (p, t) => toss(p, t) },
+    { x: WISH.spot, half: WISH.half, use: wish },
     { x: 1624, half: 22, use: soonSign },
   ];
 
@@ -1249,6 +1192,41 @@
   // briller au fond un moment.
   const WISH_LINES = ["fais un vœu", "plouf, un vœu", "un vœu pour Kafkalino", "vœu noté", "garde-le secret"];
   const coins = [];
+  // Un vœu coûte 1 Kafpoint (WISH_COST côté site), pris sur mon solde : la pièce part tout de suite et le
+  // site débite derrière. Chez les autres, elle part avec ma touche ↓. Une pièce toutes les 6 s au plus.
+  const WISH_COST = 1;
+  const WISH_GAP = 6;
+  const wishedAt = new Map();
+  function wish(person, t) {
+    if (t - (wishedAt.get(person.id) ?? -99) < WISH_GAP) return;
+    if (person.isMe) {
+      const hud = window.WorldHud;
+      const why = !hud?.state.ready ? "Konnecte-toi pour faire un vœu." : hud.state.balance < WISH_COST ? "Il te faut 1 Kafpoint pour faire un vœu." : "";
+      if (why) return note(`wish-${person.id}`, person.body.x, person.body.y - 122, why, t, { dur: 2.8 });
+      hud.setBalance(hud.state.balance - WISH_COST);
+      payWish();
+    }
+    wishedAt.set(person.id, t);
+    toss(person, t);
+  }
+  async function payWish() {
+    try {
+      const response = await fetch("/api/monde", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "wish" }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Le vœu n'est pas passé. Réessaie.");
+      window.WorldHud.setBalance(data.balance);
+    } catch (error) {
+      // Pas payé : le vrai solde revient, et je le lis au-dessus de ma tête.
+      window.WorldHud.load();
+      const me = lastCrowd.find((p) => p.isMe);
+      if (me) note(`wish-${me.id}`, me.body.x, me.body.y - 122, error.message, lastT, { dur: 3 });
+    }
+  }
   function toss(person, t) {
     const body = person.body;
     const [x, y] = [body.x / K - 8, body.y / K - 50];
@@ -1257,7 +1235,9 @@
     const aim = 1130 + luck(person, t, 28) * 90;
     coins.push({ x, y, vx: (aim - x) / fall, vy: -230, at: t, state: "air", spin: 0 });
     if (coins.length > 14) coins.shift();
-    note(`wish-${person.id}`, body.x, body.y - 96, pick(WISH_LINES, person, t, 29), t, { dur: 2.4 });
+    // Chez moi, la bulle rappelle ce que ça m'a coûté.
+    const line = pick(WISH_LINES, person, t, 29);
+    note(`wish-${person.id}`, body.x, body.y - 122, person.isMe ? `${line} · −${WISH_COST} Kafpoint` : line, t, { dur: 2.4 });
     kick("wish", t);
     sfx("coin", body.x / K, body.y / K, 0.5);
   }

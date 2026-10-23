@@ -5,7 +5,8 @@ import { ensureKafpointsSchema, kafDay } from "./_kafpoints.js";
 // L'activité est comptée par le serveur online (autre compte Cloudflare) par tranches de 30 s
 // éveillées, puis envoyée ici signée avec le secret des tickets. Une commande au bar renvoie un reçu
 // signé que le serveur online vérifie avant de mettre le verre dans la main du joueur. Pareil pour
-// les effets de la cabine du DJ (confettis, fumée, lasers), que toute la salle voit.
+// les effets de la cabine du DJ (confettis, fumée, lasers), que toute la salle voit. Les vœux de l'Oasis
+// (une pièce jetée dans le bassin) se paient aussi ici, sans reçu : la pièce part avec la touche ↓.
 
 export const UNITS_PER_XP = 6;     // trois minutes éveillées (six tranches de 30 s : bouger, parler, danser…) = 1 XP ; au dodo, rien
 export const DAILY_UNITS = 240;    // au plus 2 h d'activité comptées par jour (40 XP)
@@ -139,6 +140,15 @@ export async function orderEffect(db, userId, effectId, mapId) {
   const now = Math.floor(Date.now() / 1000);
   const receipt = { typ: "fx", sub: String(userId), item: effect.id, id, iat: now, exp: now + EFFECT_SECONDS, map: mapId };
   return { effect, receipt, balance: await balanceOf(db, userId) };
+}
+
+// Un vœu dans le bassin de l'Oasis : une pièce jetée, 1 Kafpoint.
+export const WISH_COST = 1;
+export async function makeWish(db, userId) {
+  await ensureKafpointsSchema(db);
+  const id = crypto.randomUUID();
+  if (!(await buy(db, userId, id, `oasis:voeu:${id}`, WISH_COST, "Oasis : un vœu dans le bassin"))) throw new Error("Il te faut 1 Kafpoint pour faire un vœu.");
+  return { balance: await balanceOf(db, userId) };
 }
 
 // Achat en Kafpoints, écrit seulement si le solde suffit (vérification et écriture d'un seul coup).

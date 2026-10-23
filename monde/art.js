@@ -319,82 +319,173 @@
     steam(ctx, rim - 1.5, 3, level);
   }
 
-  // Kebab : le pain en demi-lune, la viande, la salade, la tomate et un filet de sauce, dans son papier à
-  // bande violette. Il s'entame par le haut, une bouchée à la fois (level : ce qu'il en reste).
+  // Kebab : une pita en demi-lune, penchée, d'où déborde la garniture (copeaux de viande, salade, tomates,
+  // un filet de sauce), le bas emballé dans son papier au bord déchiré. Il s'entame par le coin du haut,
+  // une bouchée à la fois (level : ce qu'il en reste). Le mirage de l'Oasis le dessine aussi, en géant.
   function kebab(ctx, style, level) {
     const bites = Math.min(3, Math.floor((1 - level) * 4));
+    const half = 10;     // demi-largeur de l'ouverture
+    const top = -10;     // l'ouverture
+    const depth = 9.6;   // du bord jusqu'au dos du pain
     ctx.save();
-    ctx.scale(0.62, 0.62);
-    if (bites) {
-      const cut = -27 + bites * 6;
-      ctx.beginPath();
-      ctx.moveTo(-15, 2);
-      ctx.lineTo(-15, cut);
-      for (let i = 0; i < 3; i += 1) ctx.arc(-10 + i * 10, cut, 5, Math.PI, 0, true);
-      ctx.lineTo(15, cut);
-      ctx.lineTo(15, 2);
-      ctx.closePath();
-      ctx.clip();
-    }
+    ctx.scale(0.95, 0.95);
+    ctx.rotate(-0.36);
     ctx.strokeStyle = GLASS_LINE;
-    const blob = (x, y, r, fill) => {
+    // Les bouchées : un rond de moins à chaque fois, en avançant depuis le coin.
+    for (let k = 0; k < bites; k += 1) {
       ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-    };
-    blob(-7, -20, 4.2, "#7fd34f");
-    blob(7, -20, 4.2, "#7fd34f");
-    blob(0, -23, 4.8, "#8fe05a");
-    blob(-3, -19, 4, "#a8552a");
-    blob(4, -18.5, 4, "#9a4a22");
-    blob(-1, -17, 2.4, "#ff4f4f");
-    // Le filet de sauce sur la garniture.
+      ctx.rect(-20, -34, 40, 38);
+      ctx.arc(9.6 - k * 4, top - 3.6 + k * 2.2, 4.4, 0, Math.PI * 2);
+      ctx.clip("evenodd");
+    }
+    // Le bord du pain, derrière la garniture.
     ctx.beginPath();
-    ctx.moveTo(-8, -20);
-    ctx.quadraticCurveTo(-4.5, -25.5, -1, -20.5);
-    ctx.quadraticCurveTo(2.5, -25.5, 6.5, -20.5);
-    ctx.lineWidth = 2.2;
+    ctx.moveTo(-half, top);
+    ctx.quadraticCurveTo(0, top - 3.6, half, top);
+    ctx.closePath();
+    ctx.fillStyle = "#e3a14f";
+    ctx.fill();
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    const leaf = (x, y, r, a) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.beginPath();
+      for (let i = 0; i <= 10; i += 1) {
+        const angle = Math.PI + (i / 10) * Math.PI;
+        const rr = i % 2 ? r * 0.68 : r;
+        ctx.lineTo(Math.cos(angle) * rr, Math.sin(angle) * rr * 0.9);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#6fd04a";
+      ctx.fill();
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+      ctx.restore();
+    };
+    // Des copeaux de viande froissés, grillés sur le bord.
+    const shaving = (x, y, a, color, k) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.scale(k, k);
+      ctx.beginPath();
+      ctx.moveTo(-2.4, 0.9);
+      ctx.quadraticCurveTo(-2.2, -1.5, -0.6, -1.1);
+      ctx.quadraticCurveTo(0.4, -2.2, 1.6, -1.3);
+      ctx.quadraticCurveTo(2.8, -0.6, 2.3, 0.8);
+      ctx.quadraticCurveTo(0.9, 1.6, 0, 0.9);
+      ctx.quadraticCurveTo(-1.2, 1.7, -2.4, 0.9);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 0.75 / k;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-1.7, -0.4);
+      ctx.quadraticCurveTo(0.2, -1.1, 1.7, -0.6);
+      ctx.strokeStyle = "rgba(255, 190, 130, .75)";
+      ctx.lineWidth = 0.5 / k;
+      ctx.stroke();
+      ctx.restore();
+    };
+    leaf(-2.6, top - 1.2, 3.4, -0.1);
+    leaf(3.2, top - 1.4, 3.4, 0.15);
+    shaving(-4.4, top - 2.4, -0.3, "#8a4318", 1.3);
+    shaving(-0.4, top - 3.2, -0.05, "#a5552a", 1.4);
+    shaving(3.8, top - 2.6, 0.25, "#7a3912", 1.3);
+    shaving(1.6, top - 1.2, 0.1, "#94491d", 1.2);
+    shaving(-2.4, top - 1, -0.15, "#9c4c22", 1.15);
+    leaf(-half + 1.6, top - 0.6, 3, -0.7);
+    leaf(half - 1.4, top - 0.8, 3, 0.7);
+    // Les rondelles de tomate.
+    for (const [x, y, a] of [[-6.2, top - 0.2, -0.3], [6.4, top - 0.4, 0.35], [0.4, top - 0.2, 0]]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.arc(0, 0, 1.7, Math.PI, 0);
+      ctx.closePath();
+      ctx.fillStyle = "#ff4c3b";
+      ctx.fill();
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      ctx.fillStyle = "#ffd2a8";
+      ctx.fillRect(-0.85, -0.95, 0.5, 0.5);
+      ctx.fillRect(0.3, -1, 0.5, 0.5);
+      ctx.restore();
+    }
+    // Le filet de sauce de la maison.
+    ctx.beginPath();
+    ctx.moveTo(-6.6, top - 3);
+    ctx.bezierCurveTo(-4.6, top - 5, -2.8, top - 1.8, -0.6, top - 3.8);
+    ctx.bezierCurveTo(1.6, top - 5.6, 3.4, top - 2.2, 6, top - 3.4);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.lineWidth = 0.8;
     ctx.strokeStyle = style.sauce;
     ctx.stroke();
     ctx.strokeStyle = GLASS_LINE;
-    // Le pain, et la sauce qui coule dessus.
-    ctx.beginPath();
-    ctx.arc(0, -16, 11, 0, Math.PI);
-    ctx.closePath();
-    ctx.fillStyle = "#eab36a";
+    // Le pain, devant : doré, grillé par endroits, une goutte de sauce qui coule.
+    const bread = () => {
+      ctx.beginPath();
+      ctx.moveTo(-half, top);
+      ctx.quadraticCurveTo(0, top + 1.8, half, top);
+      ctx.bezierCurveTo(half + 0.2, top + depth * 0.6, 5.6, top + depth, 0, top + depth);
+      ctx.bezierCurveTo(-5.6, top + depth, -half - 0.2, top + depth * 0.6, -half, top);
+      ctx.closePath();
+    };
+    bread();
+    const crust = ctx.createLinearGradient(0, top, 0, top + depth);
+    crust.addColorStop(0, "#fbd27e");
+    crust.addColorStop(1, "#d6893a");
+    ctx.fillStyle = crust;
     ctx.fill();
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    ctx.fillStyle = "rgba(166, 92, 28, .5)";
+    for (const [x, y] of [[-6, top + 2.6], [-2.4, top + 2.2], [1.8, top + 2.8], [5.6, top + 2.2], [-0.4, top + 4.4], [3.8, top + 4.6]]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, 0.9, 0.5, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(0, -16, 7.5, 0.25, Math.PI - 0.25);
-    ctx.strokeStyle = "rgba(255, 236, 190, .8)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(1, -16.5);
-    ctx.quadraticCurveTo(3.5, -12, 2.5, -10);
-    ctx.quadraticCurveTo(1.2, -11, 1, -16.5);
+    ctx.moveTo(-2.4, top + 1.2);
+    ctx.quadraticCurveTo(-1.5, top + 3.2, -2.2, top + 4.2);
+    ctx.quadraticCurveTo(-3, top + 3.4, -2.4, top + 1.2);
     ctx.fillStyle = style.sauce;
     ctx.fill();
-    // Le papier.
+    // Le papier, serré sur le bas du pain, au bord déchiré, avec deux plis.
+    const tear = [];
+    for (let i = 0; i <= 10; i += 1) tear.push([-half - 1 + i * ((2 * half + 2) / 10), top + 6.4 - i * 0.3 + (i % 2 ? 0.6 : 0)]);
+    const torn = () => tear.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.save();
+    bread();
+    ctx.clip();
     ctx.beginPath();
-    ctx.moveTo(-11, -10);
-    ctx.lineTo(11, -10);
-    ctx.lineTo(8, 1);
-    ctx.lineTo(-8, 1);
+    torn();
+    ctx.lineTo(half + 2, top + 14);
+    ctx.lineTo(-half - 2, top + 14);
     ctx.closePath();
-    ctx.fillStyle = "#fff6ea";
+    ctx.fillStyle = "#fbf7f2";
     ctx.fill();
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = GLASS_LINE;
+    ctx.beginPath();
+    ctx.moveTo(-1.6, top + 7.2);
+    ctx.lineTo(-1.1, top + 9.4);
+    ctx.moveTo(3, top + 6.9);
+    ctx.lineTo(3.4, top + 8.8);
+    ctx.lineWidth = 0.55;
+    ctx.strokeStyle = "rgba(120, 100, 130, .45)";
     ctx.stroke();
-    ctx.fillStyle = "#9b4dff";
-    ctx.fillRect(-10, -6.5, 20, 2.6);
+    ctx.strokeStyle = GLASS_LINE;
+    ctx.beginPath();
+    torn();
+    ctx.lineWidth = 0.95;
+    ctx.stroke();
     ctx.restore();
-    steam(ctx, (-27 + bites * 6) * 0.62 - 1, 2.4, level * 0.7);
+    bread();
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Thé à la menthe : petit verre évasé à filet doré, thé ambré, un brin de menthe, vapeur.
