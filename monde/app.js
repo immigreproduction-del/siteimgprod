@@ -27,7 +27,7 @@
   const RECEIPT_KEY = "monde-verre";    // le reçu de mon verre en cours, pour cet onglet
   const RESYNC_MS = 1500;           // en mouvement, un rappel de position de temps en temps
   const BUBBLE_MS = 6500;
-  const EMOTE_MS = 3200;
+
   const SOUND_MS = 1500;            // le nom d'un son de la soundboard au-dessus de la tête
   const ASLEEP_AFTER = 30;          // secondes sans bouger ni parler avant de piquer du nez
   const HEAR = 760;                 // au-delà, on n'entend plus les autres
@@ -469,7 +469,7 @@
       case "emo": {
         const person = world.people.get(message.id);
         if (person && !world.muted.has(person.id)) {
-          person.emote = { e: message.e, at: now, until: now + EMOTE_MS };
+          person.emote = held(person, message.e, now);
           Sound?.play("pop", { x: person.body.x, vol: hearing(person) });
         }
         break;
@@ -865,7 +865,7 @@
       }
       gaze(person, dt, now);
       listen(person);
-      if (person.emote && now > person.emote.until) person.emote = null;
+      if (person.emote && emoteOver(person, now)) person.emote = null;
       if (person.gesture && now > person.gesture.until) person.gesture = null;
       if (person.sound && now > person.sound.until) person.sound = null;
       if (person.bubbles.length) person.bubbles = person.bubbles.filter((bubble) => bubble.until > now);
@@ -1326,11 +1326,27 @@
     flashTimer = setTimeout(() => { toast.hidden = true; }, ms);
   }
 
+  // Le visage reste jusqu'à ce que le perso bouge (une touche, un pas, une échelle) ; le plafond ci-dessous n'est
+  // que pour un perso qu'on ne verrait jamais bouger (veille, hors champ).
+  const EMOTE_MAX_MS = 10 * 60_000;
+  function held(person, e, now) {
+    const { x, y } = person.body;
+    return { e, at: now, until: now + EMOTE_MAX_MS, x, y };
+  }
+  function emoteOver(person, now) {
+    const { emote, body } = person;
+    if (now > emote.until) return true;
+    // 250 ms de grâce : la touche qui a lancé le smiley peut encore être enfoncée.
+    if (now - emote.at < 250) return false;
+    return Boolean(body.k & (KEY.left | KEY.right | KEY.jump | KEY.up)) || body.climb
+      || Math.abs(body.x - emote.x) > 8 || Math.abs(body.y - emote.y) > 8;
+  }
+
   // Smileys : barre de boutons + touches 1 à 9.
   function emote(index) {
     const me = world.me;
     if (!me || !world.online) return;
-    me.emote = { e: index, at: performance.now(), until: performance.now() + EMOTE_MS };
+    me.emote = held(me, index, performance.now());
     Sound?.play("pop", { x: me.body.x });
     send({ t: "emo", e: index });
   }
