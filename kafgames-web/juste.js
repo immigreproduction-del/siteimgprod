@@ -542,7 +542,7 @@
     host(result.tier ? "rich" : "bad", result.tier ? "Ça, c'est un client fidèle." : "Reviens quand t'auras révisé les prix.");
     if (data.me) profile.me = data.me;
     if (data.leaderboard) profile.leaderboard = data.leaderboard;
-    if (data.reward?.awarded) window.dispatchEvent(new CustomEvent("immigre:kafpoints-changed"));
+    window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
   }
 
   const introVideo = $("[data-jw-video] video");

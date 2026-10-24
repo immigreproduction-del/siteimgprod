@@ -2863,13 +2863,15 @@ function webKommuActivityLabel(entry) {
   if (entry.type === "playlist") return `a créé ${entry.name || "une playlist"}`;
   if (entry.type === "blindtest") return `a atteint ${Number(entry.best_score || 0)}/10 au Kafblindtest`;
   if (entry.type === "kafmillion") return `a terminé une partie avec ${Number(entry.correct_answers || 0)} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
+  if (entry.type === "justekaf") return `a fait ${Number(entry.score || 0).toLocaleString("fr-FR")} pts au Juste Kafpoint`;
+  if (entry.type === "almarj") return `a fait ${Number(entry.score || 0).toLocaleString("fr-FR")} pts à Al Marj Target${entry.mode === "infinite" ? " (mode infini)" : ""}`;
   if (entry.type === "comment") return "a répondu à un tweet";
   return "vient de publier un tweet";
 }
 
 function webKommuActivityMeta(entry) {
   if (["listen", "playlist"].includes(entry.type)) return { className: "music", glyph: "♫" };
-  if (["blindtest", "kafmillion"].includes(entry.type)) return { className: "games", glyph: entry.type === "kafmillion" ? "K" : "?" };
+  if (["blindtest", "kafmillion", "justekaf", "almarj"].includes(entry.type)) return { className: "games", glyph: entry.type === "kafmillion" ? "K" : entry.type === "justekaf" ? "€" : entry.type === "almarj" ? "◎" : "?" };
   if (entry.type === "comment") return { className: "comment", glyph: "↳" };
   return { className: "social", glyph: "✎" };
 }
@@ -2901,7 +2903,7 @@ function renderWebKommuCenter() {
 
   const cleanedActivity = cleanWebKommuActivity(socialRecentActivity);
   webKommuActivity.innerHTML = cleanedActivity.length ? cleanedActivity.slice(0, 10).map((entry, index) => {
-    const target = entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" || entry.type === "kafmillion" ? "game" : "social";
+    const target = entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" || entry.type === "kafmillion" || entry.type === "justekaf" || entry.type === "almarj" ? "game" : "social";
     const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
     const meta = webKommuActivityMeta(entry);
     return `<button type="button" class="web-kommu-activity-row is-${meta.className}" data-page="${target}"${postId ? ` data-web-kommu-post="${escapeHtml(postId)}"` : ""} style="--web-kommu-delay:${Math.min(index, 8) * 40}ms">${webKommuAvatar(entry)}<i class="web-kommu-kind" aria-hidden="true">${meta.glyph}</i><span><strong>${escapeHtml(entry.displayName || entry.username || "La kommu")}</strong><small>${escapeHtml(webKommuActivityLabel(entry))}</small></span><time>${escapeHtml(webKommuRelativeTime(entry.createdAt))}</time></button>`;
@@ -3648,6 +3650,7 @@ async function uploadSocialCommentMedia(file, { voice = false } = {}) {
   if (!response.ok || !data.secure_url) throw new Error(data.error?.message || "Upload impossible.");
   return { url: data.secure_url, type: mediaKind, publicId: data.public_id || "" };
 }
+
 
 function shareCurrentTrackToSocial() {
   if (!communityUser) {

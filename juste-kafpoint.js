@@ -491,7 +491,7 @@
     $("[data-jkp-end-host]").src = MEDIA + pick(result.tier ? POSES.rich : POSES.bad);
     if (data.me) profile.me = data.me;
     if (data.leaderboard) profile.leaderboard = data.leaderboard;
-    if (data.reward?.awarded) window.dispatchEvent(new CustomEvent("immigre:kafpoints-changed"));
+    window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
   }
 
   // ---------- Générique : la vidéo, puis le menu ----------

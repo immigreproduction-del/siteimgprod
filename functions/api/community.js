@@ -1581,7 +1581,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const onlineSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     const activitySince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const popularSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts] = await Promise.all([
+    const [posts, comments, playlists, listens, blindtests, kafmillionRuns, onlineMembers, postCountRows, commentCountRows, listenCountRows, popularPosts, justeRuns, almarjRuns] = await Promise.all([
       read(`SELECT p.id, p.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
         FROM community_posts p JOIN community_users u ON u.id=p.user_id WHERE p.repost_of IS NULL ORDER BY p.created_at DESC LIMIT 10`),
       read(`SELECT c.id, c.post_id, c.created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
@@ -1606,9 +1606,14 @@ export async function onRequestGet({ request, env, waitUntil }) {
         FROM community_posts p JOIN community_users u ON u.id=p.user_id
         WHERE p.repost_of IS NULL AND p.created_at >= ?
         ORDER BY ((like_count * 2) + (comment_count * 2) + reaction_count) DESC, p.created_at DESC LIMIT 3`, popularSince),
+      // Juste Kafpoint et Al Marj Target : chaque partie terminée (le score est vérifié par le serveur).
+      read(`SELECT r.id, r.score, r.settled_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+        FROM community_justekaf_runs r JOIN community_users u ON u.id=r.user_id WHERE r.status = 'settled' AND r.settled_at IS NOT NULL ORDER BY r.settled_at DESC LIMIT 8`),
+      read(`SELECT r.id, r.score, r.mode, r.settled_at AS created_at, u.id AS user_id, u.username, COALESCE(u.display_name,u.username) AS display_name, u.avatar_url
+        FROM community_almarj_runs r JOIN community_users u ON u.id=r.user_id WHERE r.status = 'settled' AND r.settled_at IS NOT NULL ORDER BY r.settled_at DESC LIMIT 8`),
     ]);
     const frameByUser = await equippedFrameMap(env.IMMIGRE_DB, [
-      ...posts, ...comments, ...playlists, ...listens, ...blindtests, ...kafmillionRuns, ...onlineMembers, ...popularPosts,
+      ...posts, ...comments, ...playlists, ...listens, ...blindtests, ...kafmillionRuns, ...justeRuns, ...almarjRuns, ...onlineMembers, ...popularPosts,
     ].map((entry) => entry.user_id));
     // The raw inline avatar never leaves the server: avatarUrl links to it (see linkedAvatarUrl).
     const decorate = (rows, type) => rows.map(({ avatar_url: avatar, ...entry }) => ({ ...entry, avatar_url: undefined, type, userId: entry.user_id, displayName: entry.display_name, avatarUrl: linkedAvatarUrl(avatar, entry.user_id), ...frameFor(frameByUser, entry.user_id), createdAt: entry.created_at }));
@@ -1629,7 +1634,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
         commentCount: Number(entry.comment_count || 0),
         reactionCount: Number(entry.reaction_count || 0),
       })) : undefined,
-      activity: [...decorate(posts, "post"), ...(kommuCenterEnabled ? decorate(comments, "comment") : []), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest"), ...decorate(kafmillionRuns, "kafmillion")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 48),
+      activity: [...decorate(posts, "post"), ...(kommuCenterEnabled ? decorate(comments, "comment") : []), ...decorate(playlists, "playlist"), ...decorate(listens, "listen"), ...decorate(blindtests, "blindtest"), ...decorate(kafmillionRuns, "kafmillion"), ...decorate(justeRuns, "justekaf"), ...decorate(almarjRuns, "almarj")].sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 48),
     });
   }
 

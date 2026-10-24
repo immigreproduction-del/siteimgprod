@@ -1161,7 +1161,7 @@
       parts.push(`Parties récompensées restantes : ${profile.me?.rewardsLeft ?? 0}.`);
       note.textContent = parts.join(" ");
       note.classList.toggle("is-good", Boolean(awarded || data.record));
-      if (awarded) window.dispatchEvent(new CustomEvent("immigre:kafpoints-changed"));
+      window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     } catch (error) {
       note.textContent = `Score non enregistré : ${error.message}`;
       note.classList.add("is-bad");

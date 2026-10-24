@@ -334,9 +334,12 @@
     if (entry.type === "playlist") return `a créé la playlist ${entry.name || "sans nom"}`;
     if (entry.type === "blindtest") return `a atteint ${entry.best_score || 0}/10 au Kafblindtest`;
     if (entry.type === "kafmillion") return `a terminé une partie avec ${entry.correct_answers || 0} bonne${Number(entry.correct_answers || 0) > 1 ? "s" : ""} réponse${Number(entry.correct_answers || 0) > 1 ? "s" : ""}`;
+    if (entry.type === "justekaf") return `a fait ${gameScore(entry)} pts au Juste Kafpoint`;
+    if (entry.type === "almarj") return `a fait ${gameScore(entry)} pts à Al Marj Target${entry.mode === "infinite" ? " (mode infini)" : ""}`;
     if (entry.type === "comment") return "a répondu à un tweet";
     return "vient de publier sur le Social";
   }
+  const gameScore = (entry) => Number(entry.score || 0).toLocaleString("fr-FR");
 
   function placeDailyKafmusic(view = state.activeView) {
     const card = $("#hubDailyKafmusic");
@@ -383,7 +386,7 @@
   }
   function activityMeta(entry) {
     if (["listen", "playlist"].includes(entry.type)) return { className: "music", glyph: "♫" };
-    if (["blindtest", "kafmillion"].includes(entry.type)) return { className: "games", glyph: entry.type === "kafmillion" ? "K" : "?" };
+    if (["blindtest", "kafmillion", "justekaf", "almarj"].includes(entry.type)) return { className: "games", glyph: entry.type === "kafmillion" ? "K" : entry.type === "justekaf" ? "€" : entry.type === "almarj" ? "◎" : "?" };
     if (entry.type === "comment") return { className: "comment", glyph: "↳" };
     return { className: "social", glyph: "✎" };
   }
@@ -418,9 +421,9 @@
       const close = oldest && Math.abs(new Date(oldest.createdAt) - new Date(entry.createdAt)) < 3 * 3600_000;
       const sameMember = last && String(last.items[0].userId) === String(entry.userId);
       // Games played together (several members, close in time) also become one row.
-      const sharedGame = last && ["kafmillion", "blindtest"].includes(entry.type) && oldest && Math.abs(new Date(oldest.createdAt) - new Date(entry.createdAt)) < 45 * 60_000;
+      const sharedGame = last && ["kafmillion", "blindtest", "justekaf", "almarj"].includes(entry.type) && oldest && Math.abs(new Date(oldest.createdAt) - new Date(entry.createdAt)) < 45 * 60_000;
       if (last && last.items[0].type === entry.type && close && (sameMember || sharedGame)
-        && activityDayLabel(last.items[0].createdAt) === activityDayLabel(entry.createdAt) && ["listen", "kafmillion", "blindtest", "comment"].includes(entry.type)) {
+        && activityDayLabel(last.items[0].createdAt) === activityDayLabel(entry.createdAt) && ["listen", "kafmillion", "blindtest", "comment", "justekaf", "almarj"].includes(entry.type)) {
         last.items.push(entry);
       } else {
         groups.push({ items: [entry] });
@@ -439,10 +442,14 @@
       const who = members.length === 2 ? `avec ${members[1]}` : `avec ${members.length - 1} membres`;
       if (entry.type === "kafmillion") return `${count} parties de QVGDK ${who}`;
       if (entry.type === "blindtest") return `${count} blindtests ${who}`;
+      if (entry.type === "justekaf") return `${count} parties de Juste Kafpoint ${who}`;
+      if (entry.type === "almarj") return `${count} parties d'Al Marj Target ${who}`;
     }
     if (entry.type === "listen") return `a écouté ${count} titres`;
     if (entry.type === "kafmillion") return `a joué ${count} parties de QVGDK`;
     if (entry.type === "blindtest") return `a joué ${count} blindtests`;
+    if (entry.type === "justekaf") return `a joué ${count} parties de Juste Kafpoint`;
+    if (entry.type === "almarj") return `a joué ${count} parties d'Al Marj Target`;
     if (entry.type === "comment") return `a répondu ${count} fois`;
     return activityLabel(entry);
   }
@@ -458,6 +465,11 @@
       const best = Number(top.correct_answers || 0);
       const by = groupMembers(group).length > 1 ? ` (${top.displayName || top.username})` : "";
       return `Meilleure partie : ${best} bonne${best > 1 ? "s" : ""} réponse${best > 1 ? "s" : ""}${by}`;
+    }
+    if (entry.type === "justekaf" || entry.type === "almarj") {
+      const top = group.items.reduce((winner, item) => Number(item.score || 0) > Number(winner.score || 0) ? item : winner, group.items[0]);
+      const by = groupMembers(group).length > 1 ? ` (${top.displayName || top.username})` : "";
+      return `Meilleur score : ${gameScore(top)} pts${by}`;
     }
     return "";
   }
@@ -531,13 +543,13 @@
     const onlineIds = new Set(state.onlineMembers.map((member) => String(member.id)));
     $("#hubLiveMemberCount").textContent = String(state.onlineMembers.length);
     members.innerHTML = state.onlineMembers.length ? state.onlineMembers.map((member, index) => `<button type="button" data-app-profile-id="${escapeHtml(member.id)}" data-app-profile-username="${escapeHtml(member.username)}" style="--hub-entry-delay:${Math.min(index, 8) * 35}ms"><span class="hub-live-avatar">${liveAvatarMarkup(member)}<b aria-label="En ligne"></b></span><strong>${escapeHtml(member.displayName || member.username)}</strong><small>@${escapeHtml(member.username)}</small></button>`).join("") : `<div class="hub-live-empty"><span>○</span><strong>Personne n'est visible en ligne</strong><small>Les membres qui partagent leur activité apparaîtront ici.</small></div>`;
-    const filteredActivity = cleanedActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : state.activityFilter === "music" ? ["listen", "playlist"].includes(entry.type) : ["blindtest", "kafmillion"].includes(entry.type)));
+    const filteredActivity = cleanedActivity.filter((entry) => state.activityFilter === "all" || (state.activityFilter === "social" ? ["post", "comment"].includes(entry.type) : state.activityFilter === "music" ? ["listen", "playlist"].includes(entry.type) : ["blindtest", "kafmillion", "justekaf", "almarj"].includes(entry.type)));
     const groups = groupActivity(filteredActivity).slice(0, 12);
     let previousDay = "";
     list.innerHTML = groups.length ? groups.map((group, index) => {
       const entry = group.items[0];
       const postId = entry.type === "post" ? entry.id : entry.type === "comment" ? entry.post_id : "";
-      const destination = postId ? `data-hub-open-post="${escapeHtml(postId)}"` : `data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : entry.type === "kafmillion" ? "kafmillion" : "feed"}"`;
+      const destination = postId ? `data-hub-open-post="${escapeHtml(postId)}"` : `data-app-view="${entry.type === "listen" || entry.type === "playlist" ? "music" : entry.type === "blindtest" ? "blindtest" : entry.type === "kafmillion" ? "kafmillion" : entry.type === "justekaf" || entry.type === "almarj" ? "games" : "feed"}"`;
       const meta = activityMeta(entry);
       const day = activityDayLabel(entry.createdAt);
       const separator = day !== previousDay ? `<p class="hub-live-day">${escapeHtml(day)}</p>` : "";
