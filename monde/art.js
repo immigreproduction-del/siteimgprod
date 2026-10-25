@@ -1638,6 +1638,9 @@
     if (sinceJump < 0.12) stretch += Math.sin(Math.PI * sinceJump / 0.12) * 0.08;
     if ((grounded || pose === "swim") && speed < 0.05) stretch += Math.sin(anim.breath * 2.6) * 0.018;
     if (pose === "sit") stretch -= 0.06;
+    // Affamé ou assoiffé : le dos s'affaisse, et la respiration pèse.
+    const tired = person.tier || 0;
+    if (tired && pose !== "dance") stretch -= [0, 0.04, 0.09, 0.15][tired] + Math.sin(anim.breath * 1.6) * 0.012 * tired;
     if (pose === "dance") stretch += Math.cos(beat) * 0.06;
     const squashX = 1 / Math.sqrt(stretch);
 
@@ -1650,7 +1653,7 @@
       : pose === "swim" ? clamp(body.vx / 170, -1, 1) * 0.18
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
       : pose === "dance" ? Math.sin(beat / 2) * 0.17
-      : clamp(body.vx / 250, -1, 1) * 0.09;
+      : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.05, 0.12, 0.2][person.tier] : 0);
 
     const emote = person.emote && now < person.emote.until ? person.emote.e : -1;
     const emoteAge = person.emote ? (now - person.emote.at) / 1000 : 0;
