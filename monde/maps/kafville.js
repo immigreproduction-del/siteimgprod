@@ -13,7 +13,8 @@
    bâtiment de droite à la Kafboîte, la grille au sol devant le cachot aux Oubliettes du Bon Roi (↓ devant).
    Chemins : échelle → remparts → trône / haut du donjon ; sol → décibelmètre → îlot → socle → pièce ;
    mare → bouée Kafky → îlot ; tronc → branches → passerelle du panneau ; auvent de la Kafboîte → toit → échelle.
-   Le pommier pousse sur la butte de terre retournée, entre le tableau et le décibelmètre. */
+   Le pommier pousse pour de vrai sur la butte de terre retournée (planté le 25 octobre 2026, adulte en dix jours
+   et demi, un cap par jour), entre le tableau et le décibelmètre. */
 (() => {
   "use strict";
 
@@ -1807,54 +1808,175 @@
     ctx.restore();
   }
 
-  // La butte du pommier : ↓ dessus, « LE POMMIER POUSSE », une pousse sort de terre, déplie ses deux
-  // feuilles, montre une toute petite pomme, puis rentre (il n'est pas encore prêt).
-  // La pousse sort à côté de qui creuse (pas derrière lui), du côté où il reste le plus de butte.
-  const POMMIER = { x: 452, y: 648 };
-  let sprouting = { at: -99, x: POMMIER.x };
-  function sproutAt(person, t) {
-    const x = person.body.x / K;
-    sprouting = { at: t, x: clamp(x < POMMIER.x ? x + 36 : x - 36, 398, 506) };
-  }
-  function sprout(c, t) {
-    const age = t - sprouting.at;
-    if (age < 0 || age > 3.4) return;
-    const grow = smooth(0, 0.6, age) * (1 - smooth(2.6, 3.4, age));
-    if (grow < 0.01) return;
-    const h = 32 * grow;
-    c.save();
-    c.translate(sprouting.x, POMMIER.y);
-    c.rotate(Math.sin(t * 3) * 0.08);
-    stroke(c, [[0, 0], [1.5, -h * 0.5], [0, -h]], { width: 4.4, color: INK, inner: "#5fb04a", innerWidth: 2.4 });
-    for (const side of [-1, 1]) {
-      c.save();
-      c.translate(0, -h * 0.78);
-      c.rotate(side * (0.9 - 0.45 * grow));
-      c.scale(grow, grow);
+  // Le pommier : planté le 25 octobre 2026 sur la butte de terre retournée, il pousse pour de vrai, le même
+  // pour tout le monde (l'âge vient de l'horloge, rien n'est demandé au serveur). Chaque jour (à minuit,
+  // heure de Paris) il passe un cap : pousse, feuilles, tige, tronc, branches, couronne, fleurs, petites
+  // pommes vertes, et adulte au bout d'une semaine et demie, couvert de pommes rouges. ↓ dessus : il dit où
+  // il en est, et une fois adulte, une pomme tombe (elle cale un peu la faim, une toutes les 20 minutes).
+  const POMMIER = { x: 478, y: 648 };
+  const PLANTED = Date.UTC(2026, 9, 24, 22);   // minuit à Paris, le 25 octobre 2026
+  const DAY = 86400_000;
+  const GROWN = 10.5;                         // jours pour être adulte
+  const APPLE_EVERY = 20 * 60_000;
+  const APPLE_STORE = "monde-pommier";
+  const treeAge = () => Math.max(0, (Date.now() - PLANTED) / DAY);
+  let shaken = -99;
+  let falling = null;   // { at, x, y } : la pomme qui tombe
+
+  // Les étapes, une par jour : h hauteur du tronc, w son épaisseur, crown rayon du feuillage, leaves paires de
+  // feuilles sur la tige (avant le tronc), flowers fleurs, green / red pommes.
+  const STAGES = [
+    { h: 9, w: 2.2, leaves: 1 },
+    { h: 18, w: 2.6, leaves: 2 },
+    { h: 30, w: 3, leaves: 3 },
+    { h: 42, w: 4, leaves: 4 },
+    { h: 54, w: 6, crown: 18, branches: 2 },
+    { h: 66, w: 7.5, crown: 28, branches: 2 },
+    { h: 78, w: 9, crown: 37, branches: 3 },
+    { h: 86, w: 10, crown: 43, branches: 3, flowers: 6 },
+    { h: 92, w: 11, crown: 48, branches: 3, flowers: 12 },
+    { h: 96, w: 11.5, crown: 51, branches: 3, flowers: 4, green: 6 },
+    { h: 98, w: 12, crown: 53, branches: 3, green: 4, red: 4 },
+    { h: 100, w: 12.5, crown: 55, branches: 3, red: 9 },
+  ];
+  const stageOf = (age) => (age >= GROWN ? STAGES.length - 1 : Math.min(STAGES.length - 2, Math.floor(age)));
+
+  // Les touffes du feuillage et les places des fleurs et des pommes, toujours les mêmes.
+  const BLOBS = [[0, -0.15, 0.62], [-0.48, 0.12, 0.5], [0.5, 0.1, 0.52], [-0.22, -0.55, 0.5], [0.28, -0.52, 0.52], [0, 0.28, 0.5], [-0.62, -0.2, 0.38], [0.66, -0.22, 0.38]];
+  const SPOTS = [[-0.4, 0.2], [0.42, 0.28], [0.05, 0.42], [-0.15, -0.35], [0.35, -0.3], [-0.6, -0.12], [0.62, 0.02], [0.18, 0.05], [-0.3, -0.62], [0.25, -0.7], [-0.05, -0.05], [0.5, -0.55]];
+
+  function blossom(c, x, y, r) {
+    c.fillStyle = "#fff4f8";
+    for (let i = 0; i < 5; i++) {
       c.beginPath();
-      c.ellipse(side * 8, 0, 8.5, 4.4, 0, 0, TAU);
-      c.fillStyle = "#7ddc5a";
+      c.arc(x + Math.cos(i * TAU / 5) * r * 0.6, y + Math.sin(i * TAU / 5) * r * 0.6, r * 0.55, 0, TAU);
       c.fill();
-      c.lineWidth = 1.6;
-      c.strokeStyle = INK;
-      c.stroke();
+    }
+    c.beginPath();
+    c.arc(x, y, r * 0.35, 0, TAU);
+    c.fillStyle = "#ffd84a";
+    c.fill();
+  }
+  function fruit(c, x, y, r, color) {
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fillStyle = color;
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.beginPath();
+    c.arc(x - r * 0.32, y - r * 0.32, r * 0.28, 0, TAU);
+    c.fillStyle = "rgba(255, 255, 255, .75)";
+    c.fill();
+    stroke(c, [[x, y - r], [x + 1, y - r - 3.5]], { width: 1.6, color: "#5a3a1c" });
+  }
+
+  function tree(c, t) {
+    const stage = STAGES[stageOf(treeAge())];
+    const sway = Math.sin(t * 1.3) * 0.02 + Math.max(0, 1 - (t - shaken) / 1.2) * Math.sin((t - shaken) * 30) * 0.05;
+    c.save();
+    c.translate(POMMIER.x, POMMIER.y);
+    // Un petit monticule de terre fraîche au pied.
+    c.beginPath();
+    c.ellipse(0, 1, 9 + stage.w * 1.2, 4, 0, Math.PI, TAU);
+    c.fillStyle = "#6b4426";
+    c.fill();
+    c.rotate(sway);
+    const { h, w } = stage;
+    if (!stage.crown) {
+      // Encore une tige verte, avec ses paires de feuilles.
+      stroke(c, [[0, 0], [1.5, -h * 0.5], [0, -h]], { width: w + 2.2, color: INK, inner: "#5fb04a", innerWidth: w });
+      for (let n = 0; n < stage.leaves; n++) {
+        const y = -h * (n === stage.leaves - 1 ? 0.95 : 0.35 + 0.5 * n / Math.max(1, stage.leaves - 1));
+        const size = 0.7 + 0.12 * stage.leaves - n * 0.05;
+        for (const side of [-1, 1]) {
+          c.save();
+          c.translate(side * 0.5, y);
+          c.rotate(side * (0.5 + Math.sin(t * 2 + n) * 0.05));
+          c.beginPath();
+          c.ellipse(side * 8 * size, 0, 8.5 * size, 4.2 * size, 0, 0, TAU);
+          c.fillStyle = "#7ddc5a";
+          c.fill();
+          c.lineWidth = 1.5;
+          c.strokeStyle = INK;
+          c.stroke();
+          c.restore();
+        }
+      }
+      c.restore();
+      return;
+    }
+    // Un vrai tronc, des branches, et la couronne de feuilles.
+    const R = stage.crown;
+    const cy = -h;
+    stroke(c, [[0, 0], [-w * 0.15, -h * 0.45], [w * 0.1, cy + R * 0.3]], { width: w + 3, color: INK, inner: "#8a5a32", innerWidth: w });
+    for (let n = 0; n < stage.branches; n++) {
+      const side = n % 2 ? 1 : -1;
+      const y = -h * (0.55 + n * 0.12);
+      stroke(c, [[0, y], [side * R * 0.35, y - R * 0.3], [side * R * 0.6, y - R * 0.45]], { width: w * 0.45 + 2.5, color: INK, inner: "#8a5a32", innerWidth: w * 0.45 });
+    }
+    c.beginPath();
+    for (const [bx, by, br] of BLOBS) {
+      c.moveTo(bx * R + br * R, cy + by * R);
+      c.arc(bx * R, cy + by * R, br * R, 0, TAU);
+    }
+    c.lineWidth = 4;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.fillStyle = "#5cbf47";
+    c.fill();
+    c.beginPath();
+    for (const [bx, by, br] of BLOBS) {
+      c.moveTo(bx * R + br * R * 0.5, cy + by * R - br * R * 0.25);
+      c.arc(bx * R - br * R * 0.1, cy + by * R - br * R * 0.25, br * R * 0.6, 0, TAU);
+    }
+    c.fillStyle = "#7ddc5a";
+    c.fill();
+    let spot = 0;
+    const at = () => SPOTS[spot % SPOTS.length];
+    for (let n = 0; n < (stage.flowers || 0); n++, spot++) blossom(c, at()[0] * R, cy + at()[1] * R, 3.4);
+    for (let n = 0; n < (stage.green || 0); n++, spot++) fruit(c, at()[0] * R, cy + at()[1] * R + 3, 3.6, "#9be05a");
+    for (let n = 0; n < (stage.red || 0); n++, spot++) fruit(c, at()[0] * R, cy + at()[1] * R + 3, 5, "#ff3b4a");
+    c.restore();
+    // La pomme cueillie tombe au pied de l'arbre, rebondit, et s'efface.
+    if (falling) {
+      const age = t - falling.at;
+      if (age > 1.6) { falling = null; return; }
+      const fall = Math.min(1, age / 0.55);
+      const y = falling.y + (POMMIER.y - 6 - falling.y) * fall * fall - (age > 0.55 ? Math.sin(Math.min(1, (age - 0.55) / 0.3) * Math.PI) * 6 : 0);
+      c.save();
+      c.globalAlpha = 1 - smooth(1.2, 1.6, age);
+      fruit(c, falling.x, y, 5, "#ff3b4a");
       c.restore();
     }
-    const apple = smooth(0.5, 0.8, age) * (1 - smooth(2.4, 2.7, age));
-    if (apple > 0.01) {
-      c.beginPath();
-      c.arc(0, -h - 4 * apple, 4.6 * apple, 0, TAU);
-      c.fillStyle = "#ff3b4a";
-      c.fill();
-      c.lineWidth = 1.5;
-      c.strokeStyle = INK;
-      c.stroke();
-      c.beginPath();
-      c.arc(-1.4 * apple, -h - 5.5 * apple, 1.3 * apple, 0, TAU);
-      c.fillStyle = "rgba(255, 255, 255, .8)";
-      c.fill();
+  }
+
+  // ↓ sur la butte : l'arbre frissonne et dit où il en est ; adulte, il lâche une pomme (pas plus d'une
+  // toutes les 20 minutes par joueur, gardé sur l'appareil).
+  function pommier(p, t) {
+    shaken = t;
+    const age = treeAge();
+    const stage = STAGES[stageOf(age)];
+    let text;
+    if (age >= GROWN) {
+      let last = 0;
+      try { last = Number(localStorage.getItem(APPLE_STORE)) || 0; } catch {}
+      if (p.isMe && Date.now() - last < APPLE_EVERY) text = "PLUS DE POMME À PORTÉE, REVIENS PLUS TARD";
+      else {
+        text = "UNE POMME !";
+        const spot = SPOTS[Math.floor(t * 7) % stage.red] || SPOTS[0];
+        falling = { at: t, x: POMMIER.x + spot[0] * stage.crown, y: POMMIER.y - stage.h + spot[1] * stage.crown + 3 };
+        if (p.isMe) {
+          try { localStorage.setItem(APPLE_STORE, String(Date.now())); } catch {}
+          Maps.nourish?.({ f: 15 });
+        }
+      }
+    } else {
+      const left = Math.ceil(GROWN - age);
+      text = `LE POMMIER POUSSE · JOUR ${Math.floor(age) + 1}, ENCORE ${left} JOUR${left > 1 ? "S" : ""}`;
     }
-    c.restore();
+    note("dig", P(POMMIER.x), gy(P(POMMIER.x)) - 110 - P(stage.h + (stage.crown || 0)), text, t, { big: true, color: "#8fe36a", dur: 3.2 });
   }
 
   // Pepe, planté entre la butte du pommier et le décibelmètre : pull bleu au canard, pantalon rouge,
@@ -2211,9 +2333,8 @@
     {
       x: POMMIER.x, half: 40,
       use: (p, t) => {
-        sproutAt(p, t);
-        burst("clod", p.body.x / K, gy(p.body.x) / K, 9, t, { spread: 160, up: 260 });
-        note("dig", P(POMMIER.x), gy(P(POMMIER.x)) - 110, "LE POMMIER POUSSE", t, { big: true, color: "#8fe36a", dur: 3.2 });
+        pommier(p, t);
+        burst("clod", p.body.x / K, gy(p.body.x) / K, 5, t, { spread: 120, up: 160 });
         sfx("thunk", p.body.x / K, POMMIER.y);
       },
     },
@@ -2374,7 +2495,7 @@
     onImage(ctx, (c) => {
       prisoner(c, t);
       chalkboard(c, t);
-      sprout(c, t);
+      tree(c, t);
       voteDecor(c, t, false);
       voteGauge(c);
       garland(c, t, false);
