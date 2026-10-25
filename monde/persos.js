@@ -433,6 +433,10 @@
     for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(1.6, -5); ctx.quadraticCurveTo(1.6, -1.6, 5, -1.6); ctx.stroke(); }
     ctx.restore();
   }
+  // La main de devant (celle du verre), en pixels de la toile : retenue pendant le dessin du perso pour qu'un
+  // objet tenu (l'arrosoir, arrosoir.js) y soit accroché, quelle que soit la pose.
+  let grip = null;
+  const gripAt = (ctx, [x, y]) => { const m = ctx.getTransform(); grip = { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }; };
   // Le verre du jeu, tenu en (x, y) : il reste droit (penché vers la bouche pendant la gorgée).
   function cup(ctx, s, x, y, tilt, k = 0.85) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(k, k);
@@ -571,6 +575,7 @@
       hat(ctx, s.look.h, { x: 1.5, y: -55.5, w: 24, ear: [-8.5, -43], mouth: [8.2, -38.4] }, t);
       tube(ctx, arms[1], 3.4, limb, true);
       const hand = arms[1][arms[1].length - 1];
+      gripAt(ctx, hand);
       if (s.drink) cup(ctx, s, hand[0] + 0.6, hand[1] + 1.4, -s.sip * 0.9 - rot);
       if (flips(s)) finger(ctx, s, hand[0], hand[1], "#ffffff", 1.5); else glove(ctx, hand[0], hand[1], "#ffffff");
       ctx.restore();
@@ -655,6 +660,7 @@
       parts().front(ctx, s, H, pale);
       hat(ctx, s.look.h, { x: 0.5, y: -49, w: 27, ear: [-10.5, -37], mouth: [7.6, -28] }, t);
       const hand = toward(12.5, -23, arms[1], 6.5);
+      gripAt(ctx, hand);
       if (s.drink) cup(ctx, s, hand[0] + 0.6, hand[1] + 1, -s.sip * 0.9 - tilt - spin);
       tube(ctx, [[12.5, -23], hand], 5.5, pale);
       if (flips(s)) finger(ctx, s, hand[0], hand[1] - 1, pale, 1.6);
@@ -799,6 +805,7 @@
       ctx.restore();
       const na = chain(1.8, -13.5, A[1].a, 5.6, A[1].a + A[1].e, 5.2);
       tube(ctx, na, 3.8, col);
+      gripAt(ctx, na[2]);
       if (s.drink) cup(ctx, s, na[2][0] + 0.6, na[2][1] + 1.2, -s.sip * 0.9 - lean);
       if (flips(s)) finger(ctx, s, na[2][0], na[2][1], light, 1.4); else ball(ctx, light, na[2][0], na[2][1], 2.2, 2);
       ctx.restore();
@@ -897,6 +904,7 @@
       ctx.restore();
       if (armLen) {
         const e = toward(17, -9, arms[1], armLen);
+        gripAt(ctx, e);
         if (s.drink) {
           ctx.save(); ctx.translate(e[0], e[1]); ctx.scale(1 / g.sx, 1 / g.sy);
           cup(ctx, s, 0.6, 1, -s.sip * 0.9 - g.lean);
@@ -1096,6 +1104,7 @@
       const near = chain(6, -27.5, A[1].a, 6, A[1].a + A[1].e, 5.5);
       tube(ctx, near, 2.6, metal);
       ball(ctx, metal, near[1][0], near[1][1], 1.4, 1.4, 0, 0.7);
+      gripAt(ctx, near[2]);
       if (s.drink) cup(ctx, s, near[2][0] + 0.4, near[2][1] + 2.4, -s.sip * 0.9 - lean);
       if (flips(s)) finger(ctx, s, near[2][0], near[2][1], metal, 1.45); else claw(ctx, ...near[2], A[1].a + A[1].e);
       ctx.restore();
@@ -1197,7 +1206,8 @@
     ctx.beginPath(); ctx.moveTo(2.8, -16.2); ctx.quadraticCurveTo(6.2, -12.4, 9.6, -12.8); ctx.lineWidth = 2.4; ctx.strokeStyle = "#ff4f7b"; ctx.lineCap = "round"; ctx.stroke();
     mochiHead(ctx, 10, -22.5, s, fur, col, { tilt: headTilt - s.sip * 0.15, ears, look });
     bell(ctx, 7.6, -11.2, Math.sin(t * 6) * 0.3);
-    // En marchant avec un verre : elle le porte dans la gueule.
+    // En marchant avec un verre (ou l'arrosoir) : elle le porte dans la gueule.
+    gripAt(ctx, [15.5, -5.5]);
     if (s.drink) cup(ctx, s, 15.5, -5.5 - s.sip * 2, 0.1 - s.sip * 0.5, 0.6);
     ctx.restore();
   }
@@ -1230,6 +1240,7 @@
     if (!stand) mochiTail(ctx, s, -8.5, -5, (i) => 0.35 + 0.27 * i + tail.amp * 0.3 * Math.sin(t * tail.sp - i * 0.7), fur);
     ctx.beginPath(); ctx.moveTo(-5, by - 8.5); ctx.quadraticCurveTo(0, by - 6, 5.5, by - 8.6); ctx.lineWidth = 2.4; ctx.strokeStyle = "#ff4f7b"; ctx.lineCap = "round"; ctx.stroke();
     mochiHead(ctx, 3, by - 18, s, fur, col, { tilt, ears, look, open, happy, lick });
+    gripAt(ctx, [11, by - 12]);   // assise : l'arrosoir dans la gueule
     bell(ctx, 1, by - 8.4, Math.sin(t * 6) * 0.3);
     if (paws?.[0] === "hold") {
       raised(shoulderF, mix(1.55, 2.5, s.cheer), tint(fur, -0.15), tint(white, -0.08));
@@ -1354,7 +1365,9 @@
       ctx.scale(1, [1, 0.95, 0.88, 0.8][tired]);
       ctx.filter = window.WorldArt.NEED_FILTER[tired];
     }
+    grip = null;
     ch.draw(ctx, s, col);
+    person.anim.hand = grip && { ...grip, at: now };
     if (s.em === 6) vein(ctx, s.t, 12, 7.5 - head);
     ctx.restore();
     return true;

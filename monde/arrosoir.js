@@ -151,7 +151,7 @@
 
   // Porté : l'anse dans la main, du côté où le personnage regarde (le bec devant lui). En versant, il penche
   // le bec vers le bas et l'eau tombe en pluie fine.
-  const HELD = 0.62;
+  const HELD = 0.8;
   function drawHeld(ctx, person, x, y, now) {
     if (!holds(person)) return;
     const t = now / 1000;
@@ -161,9 +161,15 @@
     const pouring = clock() - pourStart < 2.4;
     const walk = body.ground ? Math.sin((person.anim?.walk || 0) * 2) * Math.min(1, Math.abs(body.vx) / 250) * 0.08 : 0;
     const tilt = pouring ? 0.85 : walk;
-    // La main : au flanc, à mi-hauteur.
-    const hx = x + side * (tall * 0.36 + 3);
-    const hy = y - tall * 0.42;
+    // La main : celle que le perso vient de dessiner (persos.js, en pixels de la toile, ramenée ici), sinon
+    // au flanc, à mi-hauteur (l'œuf).
+    let hx = x + side * (tall * 0.36 + 3);
+    let hy = y - tall * 0.42;
+    const grip = person.anim?.hand;
+    if (grip && grip.at === now) {
+      const m = ctx.getTransform().invertSelf();
+      [hx, hy] = [m.a * grip.x + m.c * grip.y + m.e, m.b * grip.x + m.d * grip.y + m.f];
+    }
     ctx.save();
     ctx.translate(hx, hy);
     ctx.scale(side * HELD, HELD);
