@@ -1,9 +1,10 @@
 /* Kafmonde — le sac à dos et les produits du supermarché. Chaque produit a son dessin (le même dans le rayon,
    dans le sac et dans le décor) et ce qu'il rend à la faim et à la soif (f, t : un salé donne soif, un sucre
-   cale un peu). Les rayons du supermarché (maps/supermarche.js) l'ouvrent avec openShelf(rayon) : on y prend
-   ce qu'on veut, gratuitement, dans la limite du sac. Le sac se rouvre n'importe où (bouton en haut, près des
-   jauges) : manger ou boire un produit remplit les jauges (besoins.js), un produit à la fois.
-   Tout reste sur l'appareil, par compte, comme les jauges : rien n'est demandé au serveur. */
+   cale un peu). Les rayons du supermarché (maps/supermarche.js) l'ouvrent avec openShelf(rayon) : chaque produit
+   se paie en Kafpoints (le site encaisse, les prix sont ceux de functions/api/_monde.js) et file dans le sac,
+   dans la limite de sa place. Le sac se rouvre n'importe où (bouton en haut, près des jauges) : manger ou boire
+   un produit remplit les jauges (besoins.js), un produit à la fois.
+   Le contenu du sac reste sur l'appareil, par compte, comme les jauges ; seul l'achat passe par le site. */
 (() => {
   "use strict";
 
@@ -301,6 +302,8 @@
 
   // ---------- Le sac ----------
 
+  const Hud = () => window.WorldHud;
+  let busy = false;
   const state = { id: "", items: {}, ready: false, shelf: "" };
   let hooks = { flash: () => {}, sound: () => {} };
 
@@ -325,15 +328,45 @@
     render();
   }
 
-  // Prendre un produit : refusé si le sac est plein (ou si on en a déjà assez). Renvoie le motif du refus, ou "".
-  function add(id) {
+  // De la place pour ce produit ? Renvoie le motif du refus, ou "".
+  function room(id) {
     if (!PRODUCTS[id] || !state.ready) return "Pas de sac pour l'instant.";
     if (total() >= MAX_ALL) return "Ton sac est plein.";
     if (count(id) >= MAX_EACH) return `Tu as déjà ${MAX_EACH} ${PRODUCTS[id].name.toLowerCase()}.`;
-    state.items[id] = count(id) + 1;
-    save();
-    render();
     return "";
+  }
+
+  const priceOf = (id) => Number(Hud()?.state.shop?.[id]) || 0;
+
+  // Acheter un produit : le site encaisse (solde vérifié côté serveur), puis il entre dans le sac. Renvoie le motif du refus, ou "".
+  async function buy(id) {
+    if (busy) return "Un instant…";
+    const refused = room(id);
+    if (refused) return refused;
+    const hud = Hud();
+    const price = priceOf(id);
+    if (!hud?.state.ready || !price) return "Le supermarché est fermé pour l'instant.";
+    if (hud.state.balance < price) return `Il te faut ${price} Kafpoint${price > 1 ? "s" : ""}.`;
+    busy = true;
+    try {
+      const response = await fetch("/api/monde", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "buy", item: id }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) return data.error || "La caisse ne répond pas. Réessaie.";
+      hud.setBalance(data.balance);
+      state.items[id] = count(id) + 1;
+      save();
+      return "";
+    } catch {
+      return "La caisse ne répond pas. Réessaie.";
+    } finally {
+      busy = false;
+      render();
+    }
   }
 
   const sign = (value) => (value > 0 ? `+${value}` : `−${Math.abs(value)}`);
@@ -413,23 +446,27 @@
     const shelf = SHELVES[state.shelf];
     if (!shelf) return;
     $("#mondeShelfTitle").textContent = shelf.title;
-    $("#mondeShelfCap").textContent = `Sac ${total()} / ${MAX_ALL}`;
+    const hud = Hud();
+    $("#mondeShelfCap").textContent = `Sac ${total()}/${MAX_ALL}${hud?.state.ready ? ` · ${hud.format(hud.state.balance)} KP` : ""}`;
     const list = $("#mondeShelfList");
     list.replaceChildren();
     for (const id of shelf.items) {
       const own = count(id);
+      const price = priceOf(id);
       list.append(row({
         id,
-        label: "Prendre",
+        label: price ? `${price} KP` : "—",
         badge: own ? `×${own}` : "",
-        disabled: total() >= MAX_ALL || own >= MAX_EACH,
-        action: () => {
-          const refused = add(id);
+        disabled: busy || !price || total() >= MAX_ALL || own >= MAX_EACH || (Hud()?.state.balance ?? 0) < price,
+        action: async () => {
+          const refused = await buy(id);
           const note = $("#mondeShelfNote");
           note.dataset.error = String(Boolean(refused));
-          note.textContent = refused || `${PRODUCTS[id].name} dans le sac.`;
-          if (!refused) hooks.sound("pop");
-          shelfTaken?.(id);
+          note.textContent = refused || `${PRODUCTS[id].name} : ${price} KP. Dans le sac.`;
+          if (!refused) {
+            hooks.sound("coin");
+            shelfTaken?.(id);
+          }
         },
       }));
     }
@@ -455,7 +492,7 @@
     shelfTaken = taken || null;
     $("#mondeBag").hidden = true;
     $("#mondeShelf").hidden = false;
-    $("#mondeShelfNote").textContent = "C'est gratuit. Le sac contient 20 produits au plus, 6 de chaque.";
+    $("#mondeShelfNote").textContent = "Chaque produit se paie en Kafpoints. Le sac contient 20 produits au plus, 6 de chaque.";
     $("#mondeShelfNote").dataset.error = "false";
     renderShelf();
   }
@@ -476,7 +513,8 @@
       closeShelf();
     });
     render();
+    Hud()?.on?.("change", () => { if (shelfOpen()) renderShelf(); });
   }
 
-  window.WorldInventory = { build, start, add, use, count, total, icon, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), products: PRODUCTS, shelves: SHELVES };
+  window.WorldInventory = { build, start, buy, use, count, total, icon, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), products: PRODUCTS, shelves: SHELVES };
 })();

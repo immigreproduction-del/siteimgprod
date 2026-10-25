@@ -35,6 +35,15 @@ export const EFFECTS = Object.freeze([
   { id: "fumee", name: "Machine à fumée", detail: "Un brouillard bas sur la piste, ambiance club.", cost: 10, seconds: 20 },
   { id: "laser", name: "Show laser", detail: "Des rayons qui balaient la salle en rythme.", cost: 20, seconds: 15 },
 ]);
+// Le supermarché (monde/maps/supermarche.js) : le prix de chaque produit du sac, en Kafpoints. Les produits eux-mêmes
+// (noms, faim et soif rendues) vivent côté monde, dans inventaire.js ; ici seulement ce qu'ils coûtent.
+export const SHOP = Object.freeze({
+  "eau-s": 2, "eau-m": 3, "eau-g": 5, "jus-pomme": 3, "jus-tomate": 3, "jus-orange": 3, lait: 3, cola: 3, "the-glace": 3,
+  "sirop-menthe": 2, "sirop-grenadine": 2, pizza: 6, glace: 3, "glace-baton": 2, chips: 3, bonbons: 1, compote: 2,
+  conserve: 3, saucisson: 4, biscuits: 2, baguette: 2, tarte: 6, muffin: 3, pomme: 1, banane: 1, orange: 1, tomate: 1,
+  carotte: 1, salade: 2, fromage: 4, yaourt: 2,
+});
+
 const EFFECT_SECONDS = 60;         // un effet se lance tout de suite, dans le lieu où on l'a payé
 
 const MAP_ID = /^[a-z]{2,24}$/;
@@ -73,6 +82,7 @@ export async function mondeState(db, userId) {
     rules: { unitsPerXp: UNITS_PER_XP, unitSeconds: 30, dailyUnits: DAILY_UNITS, drinkSeconds: DRINK_SECONDS },
     menu: DRINKS,
     effects: EFFECTS,
+    shop: SHOP,
   };
 }
 
@@ -140,6 +150,16 @@ export async function orderEffect(db, userId, effectId, mapId) {
   const now = Math.floor(Date.now() / 1000);
   const receipt = { typ: "fx", sub: String(userId), item: effect.id, id, iat: now, exp: now + EFFECT_SECONDS, map: mapId };
   return { effect, receipt, balance: await balanceOf(db, userId) };
+}
+
+// Un produit du supermarché : payé au prix de SHOP ; le sac, lui, reste sur l'appareil.
+export async function buyProduct(db, userId, productId) {
+  await ensureKafpointsSchema(db);
+  const cost = Object.hasOwn(SHOP, productId) ? SHOP[productId] : 0;
+  if (!cost) throw new Error("Ce produit n'est pas en rayon.");
+  const id = crypto.randomUUID();
+  if (!(await buy(db, userId, id, `supermarche:${productId}:${id}`, cost, `Supermarché : ${productId}`))) throw new Error(`Il te faut ${cost} Kafpoint${cost > 1 ? "s" : ""} pour ça.`);
+  return { balance: await balanceOf(db, userId), cost };
 }
 
 // Un vœu dans le bassin de l'Oasis : une pièce jetée, 1 Kafpoint.
