@@ -674,6 +674,8 @@
   function animateFront(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
+    // L'arrosoir du pommier de Kafville : posé au bord du plancher de la cabane, à remplir dans la mare.
+    window.WorldArrosoir?.frame(ctx, t, crowd, { map: "foret", rest: { x: P(262), y: P(FLOOR_Y) - 2, half: 24 }, pond: { x1: STREAM.x1, x2: STREAM.x2, y: STREAM.y } });
     const image = decor();
     if (image) {
       const brook = pathOf(BROOK);
