@@ -43,8 +43,8 @@
   // Faim et soif : le niveau de fatigue (0 en forme, 3 épuisé) voyage sur deux bits des drapeaux (512 et 1024),
   // pour que chacun rejoue la lenteur des autres. Marche, grimpe et nage ×PACE, saut ×JUMP_PACE.
   const TIRED_SHIFT = 9;
-  const PACE = [1, 0.6, 0.28, 0.1];
-  const JUMP_PACE = [1, 0.9, 0.72, 0.5];
+  const PACE = [1, 0.4, 0.15, 0.05];
+  const JUMP_PACE = [1, 0.8, 0.55, 0.35];
 
   // Décalage d'une plateforme mobile à l'instant t.
   const offset = (surface, t) => (surface.move ? surface.move(t) : ZERO);
