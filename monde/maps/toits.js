@@ -1,13 +1,14 @@
 /* Les Toits — à gauche de la Forêt, là où la rue finit contre un mur de briques. Le décor est une
    illustration (assets/monde/toits/toits.webp) dont le ciel est découpé : le vrai ciel de jour et de nuit
-   passe derrière. Le code y écrit les enseignes (PLATEAU, LAVERIE, la plaque Immigré, KAFÉ CHEZ KAF,
+   passe derrière. Le code y écrit les enseignes (PLATEAU, SUPERMARCHÉ, la plaque Immigré, KAFÉ CHEZ KAF,
    KAFPOINTS, LA FORÊT) et dessine ce qui bouge : la corde à linge et son linge, le panneau ON AIR et le
-   voyant du mât, le néon KAFPOINTS, le linge qui tourne dans les hublots, la vapeur de l'égout et de la
-   laverie, la télé du vieux monsieur, les pigeons, la grenouille du Kafé, le livreur.
+   voyant du mât, le néon KAFPOINTS, la vitrine du supermarché (l'ancienne laverie : ses rayons remplacent
+   les machines), la vapeur de l'égout et de la clim, la télé du vieux monsieur, les pigeons, la grenouille
+   du Kafé, le livreur.
    Tout le décor réagit (ce que chacun fait se voit chez tous) :
    - ↓ devant : la benne (un chat sort la tête), la porte du vieil immeuble (le vieux monsieur râle, sa
-     télé s'affole), les hublots de la laverie (la machine s'emballe, des bulles sortent sous la porte),
-     la plaque d'égout (un écho remonte), la porte de la laverie, la porte du studio (on entre au studio
+     télé s'affole), la vitrine du supermarché (un produit saute du rayon, l'affiche PROMO bat), la
+     plaque d'égout (un écho remonte), la porte du supermarché (on y entre), la porte du studio (on entre au studio
      Immigré, et ON AIR s'affole),
      la vitrine du Kafé (l'expresso coule, une tasse fume sur la table), la porte du Kafé, le réverbère
      (il grésille), la flèche LA FORÊT ;
@@ -17,13 +18,13 @@
      le temps s'affiche), l'étoile, l'antenne râteau (la télé passe en neige), le toit de tôle, le château
      d'eau (il éclabousse), la corde (le linge danse, une chaussette tombe parfois), la table, les chaises,
      le réverbère, la flèche, les rebords de fenêtre (on te le fait remarquer) ;
-   - sans touche : les jets de vapeur (égout, laverie) propulsent ; monter sur le panneau allume tout le
+   - sans touche : les jets de vapeur (égout, clim du supermarché) propulsent ; monter sur le panneau allume tout le
      néon et fait pleuvoir des pièces ; monter à l'antenne passe ON AIR en direct (Immigré FM s'y entend) ;
      le store rebondit ; les pigeons s'envolent ; le livreur klaxonne.
    La nuit, les fenêtres, les vitrines, le réverbère, le néon, ON AIR et l'étoile s'allument, et le
    projecteur du Plateau balaie le ciel.
    Chemins : rue → benne → escalier de secours → toit → loge du Plateau, étoile, antenne râteau ;
-   rue → corniche de la vitrine → panneau LAVERIE → toit de la laverie (ou l'échelle, ou la vapeur de
+   rue → corniche de la vitrine → enseigne SUPERMARCHÉ → toit du supermarché (ou l'échelle, ou la vapeur de
    l'égout) → château d'eau → corde à linge → toit du studio → pylône → plateforme → mât ; rue → rebords
    de fenêtre du studio → toit ; toit du studio → toit du Kafé → rambarde → panneau KAFPOINTS (ou son
    échelle) ; rue → table → store (rebond) → rebords → toit du Kafé ; réverbère ; marches → talus de la
@@ -96,8 +97,9 @@
   const OLD_WINDOWS = [[146, 356, 44, 78], [325, 452, 46, 68], [143, 556, 47, 80]];
   const TV = OLD_WINDOWS[1];
 
-  // La laverie : la corniche au-dessus de la vitrine, le panneau, le toit de tôle, la sortie d'air chaud des
-  // sèche-linge (un jet), l'échelle, le château d'eau, les hublots, la porte et la plaque d'égout devant.
+  // Le supermarché (l'ancienne laverie de l'illustration, LAV_ dans le code) : la corniche au-dessus de la
+  // vitrine, l'enseigne, le toit de tôle, la sortie de la clim (un jet), l'échelle, le château d'eau, la
+  // vitrine et ses trois rayons (peints par-dessus les machines à laver), la porte et la plaque d'égout devant.
   const LAV_LEDGE = span(460, 692, 643);
   const LAV_SIGN = span(525, 697, 589);
   const LAV_ROOF = span(438, 808, 556);
@@ -105,7 +107,9 @@
   const VENT_TOP = span(VENT.x1, VENT.x2, VENT.y);
   const LADDER = { x1: 748, x2: 780, top: 484, bottom: 626 };
   const TANK = { x: 674, rect: [608, 384, 132, 132], drip: [700, 512], cap: ledge([[615, 422], [645, 405], [668, 394], [684, 394], [708, 406], [733, 421]]) };
-  const WASHERS = [[499, 739], [571, 739], [645, 739]];
+  const VITRINE = { x: 472, y: 656, w: 211, h: 119 };
+  const SHELVES = [{ x1: 478, x2: 546 }, { x1: 552, x2: 612 }, { x1: 618, x2: 677 }];
+  const SHELF_ROWS = [700, 731, 764];
   const LAV_DOOR = { x: 740 };
   const MANHOLE = { x: 557, y: 821, rect: [502, 806, 110, 32] };
 
@@ -160,7 +164,7 @@
     LAMP.top, ARROW.top,
   ];
 
-  // Échelle de la laverie (du mur jusqu'au-dessus du toit, vers le château d'eau), pylône de l'antenne
+  // Échelle du supermarché (du mur jusqu'au-dessus du toit, vers le château d'eau), pylône de l'antenne
   // (jusqu'à sa plateforme), mât (au-dessus), échelle du panneau KAFPOINTS.
   const climbs = [
     { x1: P(LADDER.x1), x2: P(LADDER.x2), y1: P(LADDER.top), y2: P(LADDER.bottom) },
@@ -170,7 +174,7 @@
   ];
 
   // Les jets de vapeur, sur l'horloge commune : tout le monde les voit souffler en même temps. L'égout
-  // envoie sur le toit de la laverie ; la sortie d'air chaud, jusqu'au toit du vieil immeuble.
+  // envoie sur le toit du supermarché ; la sortie de la clim, jusqu'au toit du vieil immeuble.
   const puff = (period, on, offset) => (t) => ((t + offset) % period) < on;
   const manholeOn = puff(4.4, 1.1, 0);
   const ventOn = puff(3.6, 0.9, 1.7);
@@ -276,7 +280,7 @@
     const cut = (item) => cutPiece(image, item);
     return {
       windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS, [733, 693, 22, 36]].map((rect) => glass(rect)).filter(Boolean),
-      shops: [[466, 652, 226, 50], ...CAFE_SHOPS].map((rect) => glass(rect, SHOP)).filter(Boolean),
+      shops: CAFE_SHOPS.map((rect) => glass(rect, SHOP)).filter(Boolean),
       tv: pickPixels(image, TV, GLASS, (r, g) => [90 + (g - 212) * 0.8, 170 + (g - 212) * 0.6, 255]),
       lampGlass: pickPixels(image, [1448, 562, 46, 44], GLASS),
       lampOff: pickPixels(image, [1448, 562, 46, 44], GLASS, (r, g, b) => [r * 0.42, g * 0.4, b * 0.5]),
@@ -326,7 +330,10 @@
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, Maps.H);
     if (!picked) picked = readArt(image);
-    onImage(ctx, (c) => signs(c));
+    onImage(ctx, (c) => {
+      drawStore(c);
+      signs(c);
+    });
   }
 
   // Sans l'image (pas encore chargée, ou introuvable) : la rue et les toits en aplats.
@@ -362,7 +369,7 @@
     c.rotate(0.07);
     plaque(c, 0, 0, 38, 22, "ENTREZ ↓", { fill: "#fff6d8", color: INK, size: 8 });
     c.restore();
-    Ink.signText(c, "LAVERIE", 611, 611, { size: 30, color: "#5cc8ff", seed: 48, line: 3 });
+    Ink.signText(c, "SUPERMARCHÉ", 611, 611, { size: 25, color: "#4cc764", seed: 48, line: 3 });
     // La plaque Immigré Production, entre la fenêtre et l'arche de la porte du studio.
     if (!Maps.imageContain(c, IMG.plaque, 874, 618, 72, 28)) Ink.signText(c, "IMMIGRÉ", STUDIO.door, 632, { size: 15, color: "#ffd23e", seed: 69 });
     Ink.signText(c, "KAFÉ CHEZ KAF", 1262, 482, { size: 19, color: "#ff5a4f", seed: 92, line: 3 });
@@ -525,45 +532,180 @@
     c.restore();
   }
 
-  // Les hublots de la laverie : le linge tourne ; une machine lancée (↓ devant) s'emballe un moment.
-  const washAt = [-99, -99, -99];
-  function washers(c, t) {
-    WASHERS.forEach(([x, y], i) => {
-      const age = t - washAt[i];
-      const spin = t * (2.2 + i * 0.6) + i * 2 + (age >= 0 ? 30 * (1 - Math.exp(-0.6 * age)) : 0);
+  // La vitrine du supermarché, peinte une fois par-dessus les machines à laver de l'illustration : le mur du
+  // fond, trois rayons garnis, l'étoile -50 % collée sur la vitre, le reflet ; l'affiche PROMO par-dessus.
+  const PRODUCTS = ["#ff5a4f", "#ffd23e", "#4cc764", "#5cc8ff", "#8a5cf0", "#ff8a3d", "#f4f1fa", "#ff7ab8"];
+  function product(c, kind, x, base, color) {
+    c.save();
+    c.lineWidth = 1.3;
+    c.strokeStyle = INK;
+    c.fillStyle = color;
+    if (kind === 0) {
+      // Une conserve et sa bande claire.
+      c.fillRect(x - 3.5, base - 10, 7, 10);
+      c.strokeRect(x - 3.5, base - 10, 7, 10);
+      c.fillStyle = "rgba(255, 255, 255, .7)";
+      c.fillRect(x - 3.5, base - 7, 7, 3);
+    } else if (kind === 1) {
+      // Une boîte de céréales.
+      c.fillRect(x - 5, base - 15, 10, 15);
+      c.strokeRect(x - 5, base - 15, 10, 15);
+      c.fillStyle = "rgba(255, 255, 255, .75)";
+      c.beginPath();
+      c.arc(x, base - 9, 2.6, 0, TAU);
+      c.fill();
+    } else if (kind === 2) {
+      // Une bouteille.
+      c.beginPath();
+      [[-3, 0], [-3, -10], [-1.4, -13], [-1.4, -17], [1.4, -17], [1.4, -13], [3, -10], [3, 0]].forEach(([dx, dy], i) => (i ? c.lineTo : c.moveTo).call(c, x + dx, base + dy));
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else {
+      // Des fruits en tas.
+      for (const [dx, dy] of [[-3, -3.5], [3, -3.5], [0, -8.5]]) {
+        c.beginPath();
+        c.arc(x + dx, base + dy, 3.4, 0, TAU);
+        c.fill();
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+  // Ce qu'il y a sur chaque étagère : tiré une fois pour toutes, le même chez tout le monde.
+  const STOCK = SHELVES.map((shelf, i) => SHELF_ROWS.map((base, row) => {
+    const random = seeded(31 + i * 7 + row * 3);
+    const items = [];
+    for (let x = shelf.x1 + 7; x < shelf.x2 - 5; x += 10 + Math.floor(random() * 3)) {
+      items.push({ x, kind: Math.floor(random() * 4), color: PRODUCTS[Math.floor(random() * PRODUCTS.length)] });
+    }
+    return { base, items };
+  }));
+  const AISLES = [["FRAIS", "#4cc764"], ["BOISSONS", "#3aa0e0"], ["ÉPICERIE", "#ff8a3d"]];
+  let storeCanvas = null;
+  function storeFront() {
+    if (storeCanvas) return storeCanvas;
+    const { x, y, w, h } = VITRINE;
+    const s = 2;
+    storeCanvas = document.createElement("canvas");
+    storeCanvas.width = w * s;
+    storeCanvas.height = h * s;
+    const c = storeCanvas.getContext("2d");
+    c.scale(s, s);
+    c.translate(-x, -y);
+    // Le mur du fond, éclairé par les néons du plafond.
+    const wall = c.createLinearGradient(0, y, 0, y + h);
+    wall.addColorStop(0, "#fff1b8");
+    wall.addColorStop(0.55, "#ffd66b");
+    wall.addColorStop(1, "#e9a94a");
+    c.fillStyle = wall;
+    c.fillRect(x, y, w, h);
+    c.fillStyle = "rgba(255, 255, 255, .8)";
+    for (const lx of [512, 645]) c.fillRect(lx - 18, y + 3, 36, 3);
+    c.lineWidth = 1.6;
+    c.strokeStyle = INK;
+    SHELVES.forEach((shelf, i) => {
+      // Le rayon et son panneau.
+      c.fillStyle = "#e8e2f2";
+      c.fillRect(shelf.x1, y + 28, shelf.x2 - shelf.x1, h - 28);
+      c.strokeRect(shelf.x1, y + 28, shelf.x2 - shelf.x1, h - 28);
+      const [label, color] = AISLES[i];
+      c.fillStyle = color;
+      c.fillRect(shelf.x1 + 6, y + 13, shelf.x2 - shelf.x1 - 12, 11);
+      c.strokeRect(shelf.x1 + 6, y + 13, shelf.x2 - shelf.x1 - 12, 11);
+      c.font = `700 8px ${SIGN}`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = "#fff6d8";
+      c.fillText(label, (shelf.x1 + shelf.x2) / 2, y + 19);
+      STOCK[i].forEach(({ base, items }) => {
+        items.forEach((item) => product(c, item.kind, item.x, base, item.color));
+        c.fillStyle = "#c98a4a";
+        c.fillRect(shelf.x1, base, shelf.x2 - shelf.x1, 3.4);
+        c.strokeRect(shelf.x1, base, shelf.x2 - shelf.x1, 3.4);
+        // Une étiquette de prix (en Kafpoints, évidemment).
+        c.fillStyle = "#ffd23e";
+        c.fillRect(shelf.x1 + 5 + ((base * 7) % 30), base + 0.7, 9, 3);
+      });
+    });
+    // L'étoile -50 %, collée sur la vitre (l'affiche PROMO est dessinée à part : elle bat).
+    c.save();
+    c.translate(663, 745);
+    c.beginPath();
+    for (let k = 0; k < 24; k += 1) {
+      const r = k % 2 ? 9 : 13;
+      const a = (k / 24) * TAU;
+      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath();
+    c.fillStyle = "#ffd23e";
+    c.fill();
+    c.stroke();
+    c.font = `700 8px ${SIGN}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#e53c3c";
+    c.fillText("-50%", 0, 0.5);
+    c.restore();
+    // Le reflet de la vitre.
+    c.fillStyle = "rgba(255, 255, 255, .2)";
+    c.beginPath();
+    c.moveTo(x + 40, y);
+    c.lineTo(x + 66, y);
+    c.lineTo(x + 18, y + h);
+    c.lineTo(x - 8, y + h);
+    c.closePath();
+    c.fill();
+    return storeCanvas;
+  }
+  // L'affiche PROMO, pendue par le haut (elle bat quand on toque à la vitre).
+  function promo(c, swing) {
+    c.save();
+    c.translate(500, 704);
+    c.rotate(-0.08 + swing);
+    plaque(c, 0, 9, 38, 17, "PROMO", { fill: "#e53c3c", color: "#fff6d8", size: 10 });
+    c.restore();
+  }
+  function drawStore(c) {
+    const { x, y, w, h } = VITRINE;
+    c.drawImage(storeFront(), x, y, w, h);
+    promo(c, 0);
+  }
+
+  // ↓ devant un rayon : un produit de l'étagère du haut saute et retombe à sa place ; l'affiche bat.
+  const hopAt = SHELVES.map(() => -99);
+  const hopItem = SHELVES.map(() => 0);
+  let promoAt = -99;
+  function store(c, t) {
+    SHELVES.forEach((shelf, i) => {
+      const age = t - hopAt[i];
+      if (age < 0 || age > 0.7) return;
+      const row = STOCK[i][0];
+      const item = row.items[hopItem[i] % row.items.length];
+      const k = age / 0.7;
       c.save();
       c.beginPath();
-      c.arc(x, y, 16, 0, TAU);
+      c.rect(VITRINE.x, VITRINE.y, VITRINE.w, VITRINE.h);
       c.clip();
-      c.fillStyle = "rgba(40, 110, 200, .55)";
-      c.fillRect(x - 16, y - 16, 32, 32);
-      ["#ff5c8a", "#ffd23e", "#8a5cf0", "#5fd0c8"].forEach((color, k) => {
-        const a = spin + (k * TAU) / 4;
-        c.beginPath();
-        c.ellipse(x + Math.cos(a) * 7, y + 3 + Math.sin(a) * 6, 7, 4, a, 0, TAU);
-        c.fillStyle = color;
-        c.fill();
-        c.lineWidth = 1;
-        c.strokeStyle = "rgba(20, 20, 50, .5)";
-        c.stroke();
-      });
-      // L'eau qui ballotte, plus fort quand ça s'emballe.
-      const slosh = Math.sin(t * 3 + i) * 3 + (age >= 0 && age < 5 ? Math.sin(t * 14) * 4 * Math.exp(-age * 0.5) : 0);
-      c.beginPath();
-      c.moveTo(x - 17, y + 7 + slosh);
-      c.quadraticCurveTo(x, y + 3 - slosh, x + 17, y + 7 - slosh);
-      c.lineTo(x + 17, y + 17);
-      c.lineTo(x - 17, y + 17);
-      c.fillStyle = "rgba(120, 200, 255, .45)";
-      c.fill();
-      c.fillStyle = "rgba(255, 255, 255, .55)";
-      c.beginPath();
-      c.ellipse(x - 6, y - 7, 5, 2.4, -0.6, 0, TAU);
-      c.fill();
+      // Sa place vide pendant le saut, puis le produit en l'air.
+      c.fillStyle = "#ffe594";
+      c.fillRect(item.x - 6, row.base - 18, 12, 18);
+      c.translate(item.x, row.base - Math.sin(k * Math.PI) * 24);
+      c.rotate(Math.sin(k * Math.PI) * 0.5 * (i % 2 ? -1 : 1));
+      product(c, item.kind, 0, 0, item.color);
       c.restore();
     });
-    // Une machine lancée fait mousser : des bulles sortent sous la porte.
-    if (Math.max(...washAt) > t - 3.5 && Math.random() < 0.35) burst("bubble", LAV_DOOR.x + (Math.random() - 0.5) * 50, 798, 1, t, { spread: 50, up: 40 });
+    const age = t - promoAt;
+    if (age >= 0 && age < 1.2) {
+      // Sa place sur la vitre, puis l'affiche qui bat.
+      c.save();
+      c.beginPath();
+      c.rect(476, 700, 50, 32);
+      c.clip();
+      c.drawImage(storeFront(), VITRINE.x, VITRINE.y, VITRINE.w, VITRINE.h);
+      c.restore();
+      promo(c, Math.sin(age * 18) * 0.3 * Math.exp(-age * 3));
+    }
   }
 
   // La plaque d'égout : le couvercle saute quand la vapeur monte, ou quand quelqu'un y crie.
@@ -1011,7 +1153,7 @@
   const OLD_LINES = ["baisse le son, c'est QVGDK", "qui c'est ?", "j'ai déjà donné", "c'est pas l'heure", "laissez-moi regarder ma télé"];
   const AERIAL_LINES = ["L'ANTENNE !", "qui touche à mon antenne ?!", "ça capte plus là"];
   const CAT_LINES = ["mrrr.", "mrraou ?", "…", "pfff."];
-  const LAUNDRY_LINES = ["fermé, ça essore", "on lave pas les Kafpoints", "repasse après le rinçage"];
+  const STORE_LINES = ["on touche avec les yeux", "-50 % sur les kebabs surgelés", "le rayon frais, c'est au fond", "ici on paie en Kafpoints", "pas de chariot sur le trottoir"];
   const SILL_STUDIO = ["descends de la fenêtre, on enregistre", "y'a quelqu'un sur la fenêtre ?"];
   const CAFE_LINES = ["c'est ouvert, assieds-toi dehors", "un kafé ? installe-toi", "on fait que des kafés ici"];
   const SILL_CAFE = ["ma fenêtre c'est pas une terrasse", "descends de là toi"];
@@ -1036,7 +1178,7 @@
         say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(OLD_LINES, p, t, 2), t + 0.5, { dur: 2.8 });
       },
     },
-    { x: 494, half: 28, use: (p, t) => wash(0, t) },
+    { x: 494, half: 28, use: (p, t) => shop(0, p, t) },
     {
       x: MANHOLE.x, half: 32, use: (p, t) => {
         echoAt = t;
@@ -1044,13 +1186,9 @@
         say("echo", MANHOLE.x, 760, "ouin ouin…", t + 0.5, { dur: 2.4, color: "#7fd4ff" });
       },
     },
-    { x: 641, half: 50, use: (p, t) => wash(2, t) },
-    {
-      x: LAV_DOOR.x, half: 30, door: true, use: (p, t) => {
-        knock(LAV_DOOR.x, 740, t);
-        say("laundry", LAV_DOOR.x, 670, pick(LAUNDRY_LINES, p, t, 3), t + 0.5, { dur: 2.6 });
-      },
-    },
+    { x: 641, half: 50, use: (p, t) => shop(2, p, t) },
+    // La porte du supermarché mène dedans (exits) : son carillon sonne chez tout le monde.
+    { x: LAV_DOOR.x, half: 30, door: true, use: () => sfx("bleep", LAV_DOOR.x, 740, 0.4) },
     // La porte du studio mène dedans (exits) : quand quelqu'un y entre, ON AIR s'affole chez tout le monde.
     { x: STUDIO.door, half: 32, door: true, use: (p, t) => { airAt = t; } },
     {
@@ -1084,11 +1222,13 @@
     },
   ];
 
-  // Une machine de la laverie lancée : le hublot s'emballe, ça mousse sous la porte.
-  function wash(i, t) {
-    washAt[i] = t;
-    sfx("whoosh", WASHERS[i][0], WASHERS[i][1], 0.35);
-    later(t + 0.6, () => burst("bubble", LAV_DOOR.x, 796, 6, t + 0.6, { spread: 60, up: 50, area: 40 }));
+  // On toque à la vitrine du supermarché : un produit saute du rayon, l'affiche bat, quelqu'un répond.
+  function shop(i, person, t) {
+    hopAt[i] = t;
+    hopItem[i] = Math.floor(luck(person, t, 13) * 8);
+    promoAt = t;
+    sfx("blip", (SHELVES[i].x1 + SHELVES[i].x2) / 2, 700, 0.4);
+    say("store", 578, 640, pick(STORE_LINES, person, t, 3), t + 0.3, { dur: 2.6 });
   }
 
   // L'objet devant lequel on se tient (debout dans la rue, à l'arrêt), ou null.
@@ -1269,7 +1409,7 @@
     runLater(t);
     onImage(ctx, (c) => {
       tv(c, t);
-      washers(c, t);
+      store(c, t);
       manhole(c, t);
       LANDING_ART.forEach((_, i) => boing(c, picked?.landings[i], `landing${i}`, t, 0.14));
       boing(c, picked?.star, "star", t, 0.3);
@@ -1454,6 +1594,7 @@
       if (picked) {
         picked.windows.forEach((piece) => drawPicked(c, piece));
         picked.shops.forEach((piece) => drawPicked(c, piece));
+        drawStore(c);
         if (lit > 0.5) drawPicked(c, picked.lampGlass);
       }
       tv(c, t, on);
@@ -1486,7 +1627,7 @@
       { to: "plateau", door: { x: P(LOGE.door), y: P(LOGE.floor), w: P(46) }, spawn: { x: 80, y: 630, d: 1 } },
       // La porte capitonnée du studio Immigré : on entre au studio, juste devant elle.
       { to: "studio", door: { x: P(STUDIO.door), y: P(STREET), w: P(64) }, spawn: { x: 162, y: 635, d: 1 } },
-      // La porte de la laverie ne lave plus rien : derrière, c'est le supermarché, qu'on découvre à gauche de l'allée.
+      // La porte du supermarché : on le découvre à gauche de l'allée.
       { to: "supermarche", door: { x: P(LAV_DOOR.x), y: P(STREET), w: P(60) }, spawn: { x: 120, y: 605, d: 1 } },
     ],
     paintSky,
