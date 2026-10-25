@@ -1653,7 +1653,7 @@
     const time = now / 1000;
     const color = COLORS[look?.c]?.body || COLORS[0].body;
     const grounded = Boolean(body.ground);
-    const speed = Math.abs(body.vx) / 250;
+    const speed = Math.hypot(body.vx, body.aisle ? body.vy * 1.4 : 0) / 250;
     const turn = clamp(anim.turn, -1, 1);
 
     // Apparition (pop) et départ (rétrécit).
@@ -1663,7 +1663,8 @@
     if (appear <= 0.01) return;
 
     // Posture du moment : grimpe, nage, assis, toboggan, ou rien de spécial.
-    const pose = body.climb ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? "slide" : body.dance && grounded ? "dance" : "";
+    // Dans une allée en profondeur (physics.js, walk), on marche, on ne grimpe pas.
+    const pose = body.climb && !body.aisle ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? "slide" : body.dance && grounded ? "dance" : "";
     // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
     const beat = time * Math.PI * 4;
 

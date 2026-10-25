@@ -353,6 +353,41 @@
     },
     // Halloween : le rire de la citrouille, les chauves-souris, le bonbon croqué, le sort, le fantôme.
     cackle: (o) => { for (let i = 0; i < 7; i += 1) vocal(o, { t0: i * 0.12, dur: 0.1, f0: 620 - i * 18, f1: 540 - i * 18, from: [700, 1200, 2600], to: [640, 1100, 2500], vol: 0.11 }); },
+    // Le supermarché : le bip du scanner de caisse, un chariot qui cahote, le haut-parleur (ding-dong puis une
+    // voix nasillarde qu'on ne comprend jamais), un client qui marmonne.
+    beep: (o) => tone(o, { type: "square", f0: 1960, dur: 0.09, vol: 0.05, attack: 0.002, filter: { freq: 3200 } }),
+    cart: (o) => {
+      hiss(o, { dur: 0.9, vol: 0.05, freq: 900, f1: 600, q: 0.7, attack: 0.08, brown: true });
+      for (let i = 0; i < 6; i += 1) tone(o, { type: "square", f0: 900 + Math.random() * 1400, t0: i * 0.12 + Math.random() * 0.05, dur: 0.03, vol: 0.025, filter: { freq: 2600 } });
+    },
+    pa: (o) => {
+      const radio = audio.createBiquadFilter();
+      radio.type = "bandpass";
+      radio.frequency.value = 1400;
+      radio.Q.value = 0.6;
+      radio.connect(o);
+      tone(o, { f0: 659, dur: 0.6, vol: 0.13, attack: 0.004 });
+      tone(o, { f0: 523, t0: 0.42, dur: 0.9, vol: 0.13, attack: 0.004 });
+      const vowels = [[700, 1200, 2600], [400, 2000, 2700], [300, 900, 2300], [600, 1000, 2400], [350, 1700, 2500]];
+      let at = 1.25;
+      for (let i = 0; i < 14; i += 1) {
+        const dur = 0.09 + Math.random() * 0.12;
+        const f = 190 + Math.random() * 50 - i * 2;
+        vocal(radio, { t0: at, dur, f0: f, f1: f * 0.94, from: vowels[i % 5], to: vowels[(i * 3 + 1) % 5], vol: 0.2 });
+        at += dur + (i % 4 === 3 ? 0.18 : 0.03);
+      }
+      hiss(radio, { t0: 1.2, dur: at - 1.1, vol: 0.015, freq: 2000, q: 0.5, attack: 0.05 });
+    },
+    chatter: (o, k = 1) => {
+      const base = (k > 1 ? 330 : 210) + Math.random() * 60;
+      const vowels = [[700, 1200, 2600], [400, 2000, 2700], [300, 900, 2300], [600, 1000, 2400]];
+      let at = 0;
+      for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i += 1) {
+        const dur = 0.08 + Math.random() * 0.1;
+        vocal(o, { t0: at, dur, f0: base, f1: base * (0.9 + Math.random() * 0.2), from: vowels[i % 4], to: vowels[(i + 2) % 4], vol: 0.06 });
+        at += dur + 0.03;
+      }
+    },
     squeak: (o) => { for (let i = 0; i < 3; i += 1) tone(o, { f0: 3200 + Math.random() * 900, f1: 2400, t0: i * 0.09 + Math.random() * 0.03, dur: 0.04, vol: 0.04 }); },
     crunch: (o) => { for (let i = 0; i < 4; i += 1) hiss(o, { t0: i * 0.07, dur: 0.05, vol: 0.12, freq: 1800 + Math.random() * 1500, q: 0.9 }); },
     spell: (o) => {
@@ -658,7 +693,85 @@
     }
   }
 
+  // La musique d'ascenseur du supermarché : quatre accords (Do, La mineur, Ré mineur, Sol), une basse, des
+  // accords au clavier sur les contretemps et une petite mélodie, joués mesure après mesure, comme sortis du plafond.
+  const midi = (m) => 440 * 2 ** ((m - 69) / 12);
+  const MUZAK = {
+    beat: 60 / 92,
+    chords: [[36, [60, 64, 67, 71]], [33, [57, 60, 64, 67]], [38, [57, 60, 62, 65]], [31, [59, 62, 65, 67]]],
+    melody: [
+      [[0, 76, 1], [1, 79, 1], [2, 76, 0.5], [2.5, 74, 0.5], [3, 72, 1]], [[0, 71, 2], [2, 72, 1], [3, 74, 1]],
+      [[0, 76, 1.5], [1.5, 72, 0.5], [2, 69, 2]], [[0, 67, 1], [1, 69, 1], [2, 72, 2]],
+      [[0, 74, 1], [1, 77, 1], [2, 76, 1], [3, 74, 1]], [[0, 72, 2], [2, 69, 2]],
+      [[0, 71, 1], [1, 74, 1], [2, 77, 1], [3, 76, 0.5], [3.5, 74, 0.5]], [[0, 71, 3], [3, 74, 1]],
+    ],
+  };
+  function muzak(out) {
+    const speaker = audio.createBiquadFilter();
+    speaker.type = "bandpass";
+    speaker.frequency.value = 1100;
+    speaker.Q.value = 0.35;
+    const gain = audio.createGain();
+    gain.gain.value = 0.9;
+    speaker.connect(gain);
+    gain.connect(out);
+    const { beat } = MUZAK;
+    let bar = 0;
+    let alive = true;
+    let timer = 0;
+    const play = () => {
+      if (!alive) return;
+      if (audio.state === "running") {
+        const [bass, chord] = MUZAK.chords[Math.floor(bar / 2) % 4];
+        for (const b of [0, 2]) tone(speaker, { f0: midi(bass + (b ? 7 : 0) + 12), t0: b * beat, dur: beat * 0.9, vol: 0.07, attack: 0.01 });
+        for (const b of [1, 3]) chord.forEach((m) => tone(speaker, { type: "triangle", f0: midi(m), t0: b * beat + 0.02, dur: beat * 0.55, vol: 0.016, attack: 0.008, filter: { freq: 1800 } }));
+        for (const [b, m, d] of MUZAK.melody[bar % 8]) {
+          tone(speaker, { f0: midi(m), t0: b * beat, dur: d * beat * 0.95, vol: 0.04, attack: 0.02 });
+          tone(speaker, { type: "triangle", f0: midi(m + 12), t0: b * beat, dur: d * beat * 0.6, vol: 0.006, attack: 0.02 });
+        }
+      }
+      bar += 1;
+      timer = setTimeout(play, beat * 4 * 1000);
+    };
+    play();
+    return { stop: () => { alive = false; clearTimeout(timer); gain.gain.setTargetAtTime(0, now(), 0.2); } };
+  }
+
   const AMBIENCES = {
+    // Le supermarché : le ronron des frigos, le grésillement des néons, la musique d'ascenseur, la rumeur des
+    // clients, les bips des caisses, un chariot, une roue qui grince, le compresseur qui se relance, une boîte qui tombe.
+    supermarche: (out) => {
+      const fridge = loop(out, { freq: 115, vol: 0.2 });
+      const air = loop(out, { type: "bandpass", freq: 850, q: 0.5, vol: 0.022 });
+      const crowd = loop(out, { type: "bandpass", freq: 470, q: 0.7, vol: 0.05 });
+      const neon = audio.createOscillator();
+      neon.type = "sawtooth";
+      neon.frequency.value = 100;
+      const neonFilter = audio.createBiquadFilter();
+      neonFilter.type = "bandpass";
+      neonFilter.frequency.value = 400;
+      neonFilter.Q.value = 3;
+      const neonGain = audio.createGain();
+      neonGain.gain.value = 0.004;
+      neon.connect(neonFilter);
+      neonFilter.connect(neonGain);
+      neonGain.connect(out);
+      neon.start();
+      return [fridge, air, crowd, { stop: () => neon.stop() }, muzak(out), lfo(crowd.gain.gain, 0.09, 0.025), lfo(fridge.gain.gain, 0.03, 0.05),
+        every(2, 5.5, () => {
+          const o = placed(out, 0.45);
+          for (let i = 0; i < 1 + Math.floor(Math.random() * 3); i += 1) tone(o, { type: "square", f0: 1960, t0: i * (0.5 + Math.random() * 0.4), dur: 0.09, vol: 0.05, attack: 0.002, filter: { freq: 3200 } });
+        }),
+        every(6, 14, () => SFX.cart(placed(out, 0.5))),
+        every(3, 8, () => SFX.chatter(placed(out, 0.4), Math.random() < 0.3 ? 2 : 1)),
+        every(9, 20, () => SFX.squeak(placed(out, 0.35))),
+        every(18, 36, () => tone(placed(out, 0.7), { type: "square", f0: 52, f1: 55, dur: 2.4, vol: 0.02, attack: 0.4, filter: { freq: 160 } })),
+        every(25, 50, () => SFX.clong(placed(out, 0.25))),
+        every(11, 24, () => {
+          const o = placed(out, 0.3);
+          for (let i = 0; i < 6; i += 1) hiss(o, { t0: i * 0.28, dur: 0.03, vol: 0.05, type: "highpass", freq: 2500 });
+        })];
+    },
     // La mer : un grondement qui monte et descend comme les vagues, l'écume, les mouettes.
     plage: (out) => {
       const waves = loop(out, { freq: 650, vol: 0.32 });

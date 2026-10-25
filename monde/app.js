@@ -906,9 +906,11 @@
       person.offsetY *= smoothing;
       if (Math.abs(person.offsetX) < 0.05) person.offsetX = 0;
       if (Math.abs(person.offsetY) < 0.05) person.offsetY = 0;
-      anim.walk += body.ground ? Math.abs(body.vx) * dt * 0.052 : 0;
-      if (body.climb) anim.climb += (Math.abs(body.vy) + Math.abs(body.vx)) * dt * 0.06;
-      if (Math.abs(body.vx) < 5 && body.ground) anim.walk += (Math.round(anim.walk / Math.PI) * Math.PI - anim.walk) * Math.min(1, dt * 12);
+      // Dans une allée en profondeur (physics.js, walk), avancer vers le fond fait aussi marcher.
+      const deep = body.aisle ? Math.abs(body.vy) * 1.4 : 0;
+      anim.walk += body.ground ? (Math.abs(body.vx) + deep) * dt * 0.052 : 0;
+      if (body.climb && !body.aisle) anim.climb += (Math.abs(body.vy) + Math.abs(body.vx)) * dt * 0.06;
+      if (Math.abs(body.vx) < 5 && deep < 5 && body.ground) anim.walk += (Math.round(anim.walk / Math.PI) * Math.PI - anim.walk) * Math.min(1, dt * 12);
       anim.turn += (body.d - anim.turn) * Math.min(1, dt * 14);
       // Hors saison, le bonnet de Noël n'existe pas : on le retire à celui qui le portait encore.
       if (person.isMe && person.look?.h === 14 && Fete?.season() !== "noel") {
@@ -1213,9 +1215,19 @@
       // Sur la terre, les pieds s'enfoncent un peu dans l'herbe (en douceur, pour ne pas sauter au décollage).
       person.sink = (person.sink || 0) + ((body.ground?.sink || 0) - (person.sink || 0)) * 0.3;
       const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
+      // Au fond d'une allée en profondeur, on rapetisse (map.depth) ; le pseudo et les bulles suivent (plus bas).
+      const depth = body.aisle ? world.map.depth?.(y) || 1 : 1;
+      person.depthScale = depth;
+      if (depth !== 1) {
+        peopleCtx.save();
+        peopleCtx.translate(x, y);
+        peopleCtx.scale(depth, depth);
+        peopleCtx.translate(-x, -y);
+      }
       if (Fete) Fete.person(peopleCtx, person, x, y, now);
       else Art.drawCharacter(peopleCtx, person, x, y, now);
       Arrosoir?.drawHeld(peopleCtx, person, x, y, now);
+      if (depth !== 1) peopleCtx.restore();
     }
     if (lit) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1273,7 +1285,8 @@
       const feet = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
       Fete?.over(ctx, person, x, feet, now);
       // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
-      const y = Fete ? Fete.labelY(person, feet, now) : feet;
+      // Au fond d'une allée, la tête est plus bas (perso rapetissé) : le pseudo descend d'autant.
+      const y = (Fete ? Fete.labelY(person, feet, now) : feet) + Art.topOf(person) * (1 - (person.depthScale || 1));
       Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
       if (person.gesture && Gestes) {
         const target = person.gesture.to ? world.people.get(person.gesture.to) : null;

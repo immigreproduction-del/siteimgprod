@@ -11,7 +11,10 @@
      stairs (volée d'escalier : on la suit jusqu'au bout, à vitesse de marche le long des marches,
      sans en tomber ni la traverser avec ↓ ; au palier où deux volées se rejoignent, faire demi-tour
      prend l'autre volée, pour monter ou descendre en zigzag).
-   - climbs : zones où l'on grimpe (liane, échelle, filet) avec ↑ / ↓.
+   - climbs : zones où l'on grimpe (liane, échelle, filet) avec ↑ / ↓. walk : une allée qui s'enfonce dans
+     le décor (2,5D) : depuis le sol, ↑ y entre, ↑ / ↓ avancent en profondeur et ← / → de côté, sans gravité
+     ni saut ; edges(y) → [x1, x2] les bords à cette profondeur, scale(y) la taille (et la vitesse) au loin,
+     floor la surface prêtée aux pieds (pour marcher comme au sol) ; revenu en bas, on retrouve le sol.
    - waters : zones d'eau où l'on nage.
    - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs. */
 (() => {
@@ -162,8 +165,33 @@
       }
     }
 
+    // --- Allée en profondeur (zone de grimpe walk) : depuis le sol, ↑ y entre ---
+    body.aisle = false;
+    if (climbZone?.walk && (body.climb || (up && body.ground && !jumpKey))) {
+      const s = climbZone.scale ? climbZone.scale(body.y) : 1;
+      const pace = body.pace || 1;
+      body.climb = true;
+      body.aisle = true;
+      body.sit = false;
+      body.vx = dir * WALK * 0.7 * s * pace;
+      body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * 0.85 * s * pace;
+      body.y = Math.max(climbZone.y1, body.y + body.vy * dt);
+      const [lo, hi] = climbZone.edges ? climbZone.edges(body.y) : [climbZone.x1, climbZone.x2];
+      body.x = Math.max(lo, Math.min(hi, body.x + body.vx * dt));
+      if (body.y >= climbZone.y2) {
+        // Revenu au bord de l'allée : on reprend pied sur le sol.
+        body.y = climbZone.y2;
+        body.climb = false;
+        body.aisle = false;
+        const floor = findGround(body, map, 4, t);
+        if (floor) { body.y = floor.y; body.ground = floor.surface; body.vy = 0; }
+      } else body.ground = climbZone.floor || null;
+      body.jumpHeld = jumpKey;
+      return;
+    }
+
     // --- Grimpe ---
-    if (!body.climb && climbZone && !jumpKey) {
+    if (!body.climb && climbZone && !climbZone.walk && !jumpKey) {
       const below = climbZone.y2 > body.y + 4;
       if ((up && body.y > climbZone.y1 + 2) || (down && below && (!body.ground || downPressed))) {
         body.climb = true;
