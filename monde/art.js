@@ -1611,6 +1611,9 @@
   const SCALE = 0.95;
 
   // Faim ou soif : une goutte de sueur qui coule du front et, à bout, des étoiles qui tournent autour de la tête.
+  // Affamé ou assoiffé : les couleurs se ternissent, le teint passe au gris.
+  const NEED_FILTER = ["none", "saturate(.75) brightness(.97)", "saturate(.45) brightness(.88)", "saturate(.2) brightness(.78)"];
+
   function needFx(ctx, person, x, topY, time) {
     const tier = person.tier || 0;
     if (!tier || person.body?.sit) return;
@@ -1675,7 +1678,7 @@
     if (pose === "sit") stretch -= 0.06;
     // Affamé ou assoiffé : le dos s'affaisse, et la respiration pèse.
     const tired = person.tier || 0;
-    if (tired && pose !== "dance") stretch -= [0, 0.04, 0.09, 0.15][tired] + Math.sin(anim.breath * 1.6) * 0.012 * tired;
+    if (tired && pose !== "dance") stretch -= [0, 0.08, 0.17, 0.26][tired] + Math.sin(anim.breath * 1.6) * 0.02 * tired;
     if (pose === "dance") stretch += Math.cos(beat) * 0.06;
     const squashX = 1 / Math.sqrt(stretch);
 
@@ -1688,7 +1691,7 @@
       : pose === "swim" ? clamp(body.vx / 170, -1, 1) * 0.18
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
       : pose === "dance" ? Math.sin(beat / 2) * 0.17
-      : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.08, 0.2, 0.32][person.tier] + Math.sin(time * 1.7) * 0.025 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.012 : 0) : 0);
+      : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.16, 0.36, 0.55][person.tier] + Math.sin(time * 1.7) * 0.04 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.02 : 0) : 0);
 
     const emote = person.emote && now < person.emote.until ? person.emote.e : -1;
     const emoteAge = person.emote ? (now - person.emote.at) / 1000 : 0;
@@ -1708,6 +1711,7 @@
     }
 
     ctx.save();
+    if (person.tier) ctx.filter = NEED_FILTER[person.tier];
     ctx.translate(x + shake, y);
     ctx.scale(appear * SCALE, appear * SCALE);
 
@@ -2274,5 +2278,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, kafCoin, heart, roundRect, shade, FONT, INK };
+  window.WorldArt = { topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
 })();

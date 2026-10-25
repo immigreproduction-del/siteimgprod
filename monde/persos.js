@@ -1350,8 +1350,9 @@
     // Affamé ou assoiffé : voûté vers l'avant, tassé, qui tangue (et tremble tout à fait à bout).
     const tired = person.tier || 0;
     if (tired && !sit) {
-      ctx.rotate([0, 0.08, 0.2, 0.32][tired] + Math.sin(s.t * 1.7) * 0.025 * tired + (tired === 3 ? Math.sin(s.t * 23) * 0.012 : 0));
-      ctx.scale(1, [1, 0.98, 0.94, 0.88][tired]);
+      ctx.rotate([0, 0.16, 0.38, 0.58][tired] + Math.sin(s.t * 1.7) * 0.04 * tired + (tired === 3 ? Math.sin(s.t * 23) * 0.02 : 0));
+      ctx.scale(1, [1, 0.95, 0.88, 0.8][tired]);
+      ctx.filter = window.WorldArt.NEED_FILTER[tired];
     }
     ch.draw(ctx, s, col);
     if (s.em === 6) vein(ctx, s.t, 12, 7.5 - head);
