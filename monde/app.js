@@ -532,7 +532,7 @@
         Arrosoir?.receive(message.s);
         break;
       case "tree-ok":
-        Arrosoir?.done(message.a);
+        Arrosoir?.done(message.a, message.s);
         break;
       case "tree-no":
         Arrosoir?.refused(message.why);

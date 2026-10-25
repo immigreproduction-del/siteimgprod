@@ -2089,7 +2089,7 @@
   // toutes les 20 minutes par joueur, gardé sur l'appareil).
   function pommier(p, t) {
     shaken = t;
-    // L'arrosoir plein à la main : c'est arrosoir.js qui arrose (serveur), pas de message ici.
+    // L'arrosoir plein à la main : c'est arrosoir.js qui arrose (ou dit pourquoi pas encore), pas de message ici.
     if (window.WorldArrosoir?.holds(p) && window.WorldArrosoir.state()?.can?.full) return;
     const age = treeAge();
     const stage = STAGES[stageOf(age)];
@@ -2108,10 +2108,7 @@
         }
       }
     } else {
-      const s = window.WorldArrosoir?.state();
-      text = s
-        ? `ARROSAGES ${s.w}/${s.need} · AUJOURD'HUI ${Math.min(s.today, s.per)}/${s.per}${s.today >= s.per ? " · IL A ASSEZ BU" : " · IL A SOIF"}`
-        : "LE POMMIER A BESOIN D'ÊTRE ARROSÉ";
+      text = window.WorldArrosoir?.status() || "LE POMMIER A BESOIN D'ÊTRE ARROSÉ";
     }
     note("dig", P(POMMIER.x), gy(P(POMMIER.x)) - 110 - P(stage.h + (stage.crown || 0)), text, t, { big: true, color: "#8fe36a", dur: 3.2 });
   }

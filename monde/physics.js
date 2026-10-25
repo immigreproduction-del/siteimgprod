@@ -7,7 +7,7 @@
    - surfaces : segments où l'on marche (solid = sol qu'on ne traverse pas ; sinon plateforme
      qu'on traverse par en dessous). Options : bounce (rebond, vitesse en px/s), slide (toboggan ;
      slideSpeed, en px/s le long de la pente, pour un toboggan plus lent que d'habitude),
-     seat (on peut s'y asseoir avec ↓), move(t) → [dx, dy] (plateforme mobile, horloge commune),
+     seat (on peut s'y asseoir avec ↓), keep (↓ n'en fait pas descendre : il sert à un objet posé là), move(t) → [dx, dy] (plateforme mobile, horloge commune),
      stairs (volée d'escalier : on la suit jusqu'au bout, à vitesse de marche le long des marches,
      sans en tomber ni la traverser avec ↓ ; au palier où deux volées se rejoignent, faire demi-tour
      prend l'autre volée, pour monter ou descendre en zigzag).
@@ -300,7 +300,7 @@
         body.vx = 0;
         return;
       }
-      if (!body.ground.solid && !body.ground.stairs) {
+      if (!body.ground.solid && !body.ground.stairs && !body.ground.keep) {
         body.dropUntil = body.time + 0.25;
         body.ground = null;
         body.y += 2;

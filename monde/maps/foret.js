@@ -88,7 +88,8 @@
 
   const surfaces = [
     ...land.surfaces,
-    span(166, 245, FLOOR_Y, { seat: true }),       // bord du plancher, jambes dans le vide
+    span(166, 212, FLOOR_Y, { seat: true }),       // bord du plancher, jambes dans le vide
+    span(212, 245, FLOOR_Y, { keep: true }),       // la place de l'arrosoir du pommier (arrosoir.js) : ↓ le prend, sans faire tomber
     span(245, 330, FLOOR_Y),                       // haut de l'échelle
     DOORSTEP,
     RAIL,
@@ -674,8 +675,9 @@
   function animateFront(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
-    // L'arrosoir du pommier de Kafville : posé au bord du plancher de la cabane, à remplir dans la mare.
-    window.WorldArrosoir?.frame(ctx, t, crowd, { map: "foret", rest: { x: P(262), y: P(FLOOR_Y) - 2, half: 24 }, pond: { x1: STREAM.x1, x2: STREAM.x2, y: STREAM.y } });
+    // L'arrosoir du pommier de Kafville : posé au bord du plancher de la cabane (pas sur le siège, pour que ↓
+    // le prenne sans s'asseoir), à remplir dans la mare juste en dessous.
+    window.WorldArrosoir?.frame(ctx, t, crowd, { map: "foret", rest: { x: P(229), y: P(FLOOR_Y), half: 16 }, pond: { x1: STREAM.x1, x2: STREAM.x2, y: STREAM.y } });
     const image = decor();
     if (image) {
       const brook = pathOf(BROOK);
