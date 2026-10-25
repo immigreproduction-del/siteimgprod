@@ -1,7 +1,7 @@
 /* Kafmonde — la faim et la soif : deux jauges de 100 à 0, en haut près de l'XP. Tout est calculé ici, sur
    l'horloge de la page (rien n'est demandé au serveur) et gardé sur l'appareil, par compte. Elles baissent
-   quand on est éveillé (moins en restant planté là, bien moins en dodo, un peu plus à chaque saut) ; la page
-   cachée ne compte pas. Après une longue absence on revient affamé et assoiffé, mais jamais à zéro d'un coup.
+   quand on est éveillé (moins en restant planté là, un peu moins en dodo, un peu plus à chaque saut). Page fermée
+   ou cachée, ça coule aussi (40 % du temps) : après une longue absence on revient affamé et assoiffé, mais jamais à zéro d'un coup.
    Plus c'est vide, plus on traîne : le niveau de fatigue (0 à 3) règle la marche et le saut (physics.js), et
    voyage avec l'état du perso pour que chacun voie les autres ralentir. Jamais de mort, jamais de blocage :
    même épuisé on avance, à 30 % de la vitesse. Boire et manger remplissent : les verres et plats du bar, du
@@ -12,8 +12,8 @@
   const $ = (selector) => document.querySelector(selector);
   const STORE = "monde-besoins";
   const FULL = { food: 65 * 60, thirst: 40 * 60 };   // secondes éveillé en marchant pour tout vider
-  const AWAY = 0.15;                                  // une absence compte pour 15 % du temps écoulé
-  const AWAY_FLOOR = 30;                              // en revenant, jamais en dessous de ça (si on était au-dessus)
+  const AWAY = 0.4;                                   // une absence (page fermée ou cachée) compte pour 40 % du temps écoulé
+  const AWAY_FLOOR = 8;                               // en revenant, jamais en dessous de ça (si on était au-dessus)
   const JUMP_COST = 0.2;                              // points perdus par saut
   const LEVELS = [25, 10, 0.5];                       // sous 25 % : traîne ; sous 10 % : ultra ralenti ; vide : épuisé
   const NAMES = { food: "Faim", thirst: "Soif" };
@@ -46,7 +46,7 @@
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(`${STORE}-${state.id}`) || "null"); } catch {}
     if (saved && Number.isFinite(saved.f) && Number.isFinite(saved.t)) {
-      const away = Math.max(0, Math.min(12 * 3600, (Date.now() - (saved.at || Date.now())) / 1000));
+      const away = Math.max(0, Math.min(24 * 3600, (Date.now() - (saved.at || Date.now())) / 1000));
       const lose = (value, full) => (value <= AWAY_FLOOR ? value : Math.max(AWAY_FLOOR, value - (away / full) * 100 * AWAY));
       state.food = clamp(lose(saved.f, FULL.food));
       state.thirst = clamp(lose(saved.t, FULL.thirst));
@@ -65,7 +65,7 @@
   // Une image de jeu : awake (pas en dodo), moving (en marche), jumps (sauts depuis la dernière image).
   function tick(dt, { awake = true, moving = false, jumps = 0 } = {}) {
     if (!state.ready) return;
-    const rate = (awake ? (moving ? 1 : 0.5) : 0.15) * dt;
+    const rate = (awake ? (moving ? 1 : 0.5) : 0.4) * dt;
     state.food = clamp(state.food - (rate * 100) / FULL.food - jumps * JUMP_COST * 0.5);
     state.thirst = clamp(state.thirst - (rate * 100) / FULL.thirst - jumps * JUMP_COST);
     const now = performance.now();
@@ -86,6 +86,21 @@
     }
     if (Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) render();
   }
+
+  // La page était cachée (autre onglet, téléphone verrouillé) : le temps passé compte comme une absence.
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (!hiddenAt || !state.ready) return;
+    const away = Math.min(24 * 3600, (Date.now() - hiddenAt) / 1000);
+    hiddenAt = 0;
+    if (state.food > AWAY_FLOOR) state.food = clamp(Math.max(AWAY_FLOOR, state.food - (away / FULL.food) * 100 * AWAY));
+    if (state.thirst > AWAY_FLOOR) state.thirst = clamp(Math.max(AWAY_FLOOR, state.thirst - (away / FULL.thirst) * 100 * AWAY));
+    state.tier = tier();
+    save();
+    render();
+    hooks.change(state.tier);
+  });
 
   function give({ f = 0, t = 0 }) {
     if (!state.ready) return;
