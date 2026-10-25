@@ -1046,7 +1046,7 @@
     },
     { x: 641, half: 50, use: (p, t) => wash(2, t) },
     {
-      x: LAV_DOOR.x, half: 30, use: (p, t) => {
+      x: LAV_DOOR.x, half: 30, door: true, use: (p, t) => {
         knock(LAV_DOOR.x, 740, t);
         say("laundry", LAV_DOOR.x, 670, pick(LAUNDRY_LINES, p, t, 3), t + 0.5, { dur: 2.6 });
       },
@@ -1486,6 +1486,8 @@
       { to: "plateau", door: { x: P(LOGE.door), y: P(LOGE.floor), w: P(46) }, spawn: { x: 80, y: 630, d: 1 } },
       // La porte capitonnée du studio Immigré : on entre au studio, juste devant elle.
       { to: "studio", door: { x: P(STUDIO.door), y: P(STREET), w: P(64) }, spawn: { x: 162, y: 635, d: 1 } },
+      // La porte de la laverie ne lave plus rien : derrière, c'est le supermarché, qu'on découvre à gauche de l'allée.
+      { to: "supermarche", door: { x: P(LAV_DOOR.x), y: P(STREET), w: P(60) }, spawn: { x: 120, y: 605, d: 1 } },
     ],
     paintSky,
     animateSky,

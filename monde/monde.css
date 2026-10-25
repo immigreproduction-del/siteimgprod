@@ -325,6 +325,15 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-bar-price { padding: 6px 10px; border-radius: 999px; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
 .monde-bar-note { margin: 10px 4px 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .monde-bar-note[data-error="true"] { color: #ffb3d7; }
+/* Le sac à dos (inventaire.js) et les rayons du supermarché : mêmes lignes que le KafBar, d'autres couleurs. */
+.monde-bag { position: relative; color: #ffb86b; cursor: pointer; }
+.monde-bag-count { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--pink); color: #fff; font-size: 11px; font-weight: 800; line-height: 17px; text-align: center; }
+.monde-shelf { border-color: rgba(120, 230, 150, .4); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 34px rgba(120, 230, 150, .14); }
+.monde-shelf h2 { color: #aaf3bf; text-shadow: 0 0 14px rgba(120, 230, 150, .6); }
+.monde-shelf .monde-bar-item:hover:not(:disabled) { border-color: rgba(120, 230, 150, .6); background: rgba(120, 230, 150, .1); }
+.monde-bag-panel { border-color: rgba(255, 184, 107, .45); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 34px rgba(255, 150, 60, .14); }
+.monde-bag-panel h2 { color: #ffd2a0; text-shadow: 0 0 14px rgba(255, 150, 60, .6); }
+.monde-bag-panel .monde-bar-item:hover:not(:disabled) { border-color: rgba(255, 184, 107, .65); background: rgba(255, 184, 107, .1); }
 /* La régie du studio Immigré (regie.js) : ce que passe le grand écran, pour tout le studio. */
 .monde-regie { border-color: rgba(255, 210, 62, .45); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 34px rgba(255, 180, 60, .16); }
 .monde-regie h2 { color: var(--gold); text-shadow: 0 0 14px rgba(255, 170, 50, .7); }

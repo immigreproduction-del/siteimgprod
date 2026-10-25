@@ -13,6 +13,7 @@
   const Bar = window.WorldBar;
   const Chat = window.WorldChat;
   const Needs = window.WorldNeeds;
+  const Inventory = window.WorldInventory;
   const Gestes = window.WorldGestes;
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
@@ -321,6 +322,7 @@
         const me = world.me;
         world.arriving = 0;
         Needs?.start(message.me.id);
+        Inventory?.start(message.me.id);
         Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, xp: Math.max(message.me.xp || 0, Hud.state.ready ? Hud.state.xp : 0) });
         world.admin = Boolean(message.admin);
         if (Number.isFinite(message.now)) world.clockOffset = message.now - Date.now();
@@ -1960,6 +1962,7 @@
         me.body.jumpPace = JUMP_PACE[level];
       },
     });
+    Inventory?.build({ flash, sound: (name) => Sound?.play(name, { x: world.me?.body.x }) });
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));
     const watcher = new ResizeObserver(resize);
