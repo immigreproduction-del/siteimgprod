@@ -1610,6 +1610,41 @@
   // Taille d'affichage : le dessin est fait à l'échelle 1, puis ramené à la taille du monde (portes, bancs, lampadaires).
   const SCALE = 0.95;
 
+  // Faim ou soif : une goutte de sueur qui coule du front et, à bout, des étoiles qui tournent autour de la tête.
+  function needFx(ctx, person, x, topY, time) {
+    const tier = person.tier || 0;
+    if (!tier || person.body?.sit) return;
+    const side = person.body?.d >= 0 ? 1 : -1;
+    const seed = (person.id?.length || 3) * 1.7;
+    ctx.save();
+    ctx.lineWidth = 1.6;
+    for (let n = 0; n < Math.min(tier, 2); n++) {
+      const u = (time * 0.55 + n * 0.5 + seed) % 1;
+      const dx = side * (13 + n * 6) + (n ? -side * 22 : 0);
+      const dy = topY + 8 + u * 18;
+      ctx.globalAlpha = Math.sin(Math.PI * u) * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x + dx, dy - 5);
+      ctx.quadraticCurveTo(x + dx + 3.5, dy + 1, x + dx, dy + 3);
+      ctx.quadraticCurveTo(x + dx - 3.5, dy + 1, x + dx, dy - 5);
+      ctx.fillStyle = "#8fd3ff";
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    if (tier === 3) {
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = "#ffd84a";
+      for (let n = 0; n < 3; n++) {
+        const a = time * 2.4 + n * 2.09;
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(a) * 17, topY - 6 + Math.sin(a) * 4.5, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawCharacter(ctx, person, x, y, now) {
     const { body, anim, look } = person;
     const time = now / 1000;
@@ -1653,7 +1688,7 @@
       : pose === "swim" ? clamp(body.vx / 170, -1, 1) * 0.18
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
       : pose === "dance" ? Math.sin(beat / 2) * 0.17
-      : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.05, 0.12, 0.2][person.tier] : 0);
+      : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.08, 0.2, 0.32][person.tier] + Math.sin(time * 1.7) * 0.025 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.012 : 0) : 0);
 
     const emote = person.emote && now < person.emote.until ? person.emote.e : -1;
     const emoteAge = person.emote ? (now - person.emote.at) / 1000 : 0;
@@ -1667,6 +1702,7 @@
     if (window.WorldPersos?.draw(ctx, person, x, y, now, { pose, grounded, speed, turn, phase, beat, appear, emote, gesture, shake, laugh: laughBounce * SCALE, stretch, squashX, drink, sip, cheer, mug })) {
       const top = window.WorldPersos.height(person) * stretch;
       if (pose === "dance") danceNotes(ctx, x, y - top - 4, time, person.id);
+      needFx(ctx, person, x, y - top, time);
       if (emote >= 0) drawEmoteFx(ctx, emote, x, y - top - 8, BODY_W * SCALE, time, emoteAge);
       return;
     }
@@ -1833,6 +1869,7 @@
 
     // Effets d'humeur (non déformés).
     if (pose === "dance") danceNotes(ctx, x, y - (FEET + BODY_H + 4 + crownHeight(look)) * SCALE, time, person.id);
+    needFx(ctx, person, x, y - (FEET + BODY_H + crownHeight(look)) * SCALE, time);
     if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
   }
 

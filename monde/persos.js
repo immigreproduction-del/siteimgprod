@@ -1347,6 +1347,12 @@
     ctx.scale(f, 1);
     // À la nage : penché en avant, comme à plat ventre dans l'eau.
     if (s.swim) { ctx.translate(0, -20); ctx.rotate(0.5); ctx.translate(0, 20); }
+    // Affamé ou assoiffé : voûté vers l'avant, tassé, qui tangue (et tremble tout à fait à bout).
+    const tired = person.tier || 0;
+    if (tired && !sit) {
+      ctx.rotate([0, 0.08, 0.2, 0.32][tired] + Math.sin(s.t * 1.7) * 0.025 * tired + (tired === 3 ? Math.sin(s.t * 23) * 0.012 : 0));
+      ctx.scale(1, [1, 0.98, 0.94, 0.88][tired]);
+    }
     ch.draw(ctx, s, col);
     if (s.em === 6) vein(ctx, s.t, 12, 7.5 - head);
     ctx.restore();
