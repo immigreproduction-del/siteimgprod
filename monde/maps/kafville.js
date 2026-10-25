@@ -1813,6 +1813,7 @@
   // heure de Paris) il passe un cap : pousse, feuilles, tige, tronc, branches, couronne, fleurs, petites
   // pommes vertes, et adulte au bout d'une semaine et demie, couvert de pommes rouges. ↓ dessus : il dit où
   // il en est, et une fois adulte, une pomme tombe (elle cale un peu la faim, une toutes les 20 minutes).
+  // Dessiné comme le cerisier de l'illustration : feuillage en touffes à trois tons, tronc évasé, encre épaisse.
   const POMMIER = { x: 478, y: 648 };
   const PLANTED = Date.UTC(2026, 9, 24, 22);   // minuit à Paris, le 25 octobre 2026
   const DAY = 86400_000;
@@ -1820,124 +1821,243 @@
   const APPLE_EVERY = 20 * 60_000;
   const APPLE_STORE = "monde-pommier";
   const treeAge = () => Math.max(0, (Date.now() - PLANTED) / DAY);
+  const LEAF = { dark: "#2e8a3c", mid: "#4cb848", light: "#86d957", shine: "#c6f27e" };
+  const BARK = { base: "#8b5a2f", dark: "#5e3a1c", light: "#b5804a" };
   let shaken = -99;
   let falling = null;   // { at, x, y } : la pomme qui tombe
 
   // Les étapes, une par jour : h hauteur du tronc, w son épaisseur, crown rayon du feuillage, leaves paires de
   // feuilles sur la tige (avant le tronc), flowers fleurs, green / red pommes.
   const STAGES = [
-    { h: 9, w: 2.2, leaves: 1 },
-    { h: 18, w: 2.6, leaves: 2 },
-    { h: 30, w: 3, leaves: 3 },
-    { h: 42, w: 4, leaves: 4 },
-    { h: 54, w: 6, crown: 18, branches: 2 },
-    { h: 66, w: 7.5, crown: 28, branches: 2 },
-    { h: 78, w: 9, crown: 37, branches: 3 },
-    { h: 86, w: 10, crown: 43, branches: 3, flowers: 6 },
-    { h: 92, w: 11, crown: 48, branches: 3, flowers: 12 },
-    { h: 96, w: 11.5, crown: 51, branches: 3, flowers: 4, green: 6 },
-    { h: 98, w: 12, crown: 53, branches: 3, green: 4, red: 4 },
-    { h: 100, w: 12.5, crown: 55, branches: 3, red: 9 },
+    { h: 10, w: 2.4, leaves: 1 },
+    { h: 18, w: 2.8, leaves: 2 },
+    { h: 28, w: 3.2, leaves: 3 },
+    { h: 40, w: 4.5, leaves: 4 },
+    { h: 50, w: 6, crown: 22 },
+    { h: 62, w: 7.5, crown: 31 },
+    { h: 72, w: 9, crown: 39 },
+    { h: 80, w: 10, crown: 45, flowers: 7 },
+    { h: 86, w: 11, crown: 50, flowers: 14 },
+    { h: 90, w: 12, crown: 54, flowers: 5, green: 7 },
+    { h: 93, w: 12.5, crown: 57, green: 4, red: 5 },
+    { h: 95, w: 13, crown: 60, red: 11 },
   ];
   const stageOf = (age) => (age >= GROWN ? STAGES.length - 1 : Math.min(STAGES.length - 2, Math.floor(age)));
 
-  // Les touffes du feuillage et les places des fleurs et des pommes, toujours les mêmes.
-  const BLOBS = [[0, -0.15, 0.62], [-0.48, 0.12, 0.5], [0.5, 0.1, 0.52], [-0.22, -0.55, 0.5], [0.28, -0.52, 0.52], [0, 0.28, 0.5], [-0.62, -0.2, 0.38], [0.66, -0.22, 0.38]];
-  const SPOTS = [[-0.4, 0.2], [0.42, 0.28], [0.05, 0.42], [-0.15, -0.35], [0.35, -0.3], [-0.6, -0.12], [0.62, 0.02], [0.18, 0.05], [-0.3, -0.62], [0.25, -0.7], [-0.05, -0.05], [0.5, -0.55]];
+  // Les touffes du feuillage (x, y, rayon, en fractions du rayon de la couronne) : un gros nuage bosselé,
+  // plus large en bas. Et les places des fleurs et des pommes, toujours les mêmes.
+  const PUFFS = [
+    [0, -0.05, 0.55], [-0.45, 0.18, 0.42], [0.47, 0.16, 0.44], [-0.28, -0.42, 0.42], [0.3, -0.45, 0.43],
+    [0, -0.7, 0.36], [-0.72, -0.08, 0.32], [0.74, -0.1, 0.33], [-0.18, 0.36, 0.38], [0.22, 0.38, 0.38],
+    [-0.62, -0.45, 0.26], [0.6, -0.5, 0.27], [-0.78, 0.28, 0.24], [0.8, 0.26, 0.25],
+  ];
+  const SPOTS = [[-0.42, 0.22], [0.44, 0.3], [0.04, 0.44], [-0.2, -0.32], [0.36, -0.22], [-0.64, -0.08], [0.66, 0.04], [0.16, 0.06], [-0.3, -0.62], [0.24, -0.66], [-0.06, -0.12], [0.55, -0.48], [-0.55, 0.42], [0.02, -0.5]];
 
-  function blossom(c, x, y, r) {
-    c.fillStyle = "#fff4f8";
-    for (let i = 0; i < 5; i++) {
-      c.beginPath();
-      c.arc(x + Math.cos(i * TAU / 5) * r * 0.6, y + Math.sin(i * TAU / 5) * r * 0.6, r * 0.55, 0, TAU);
-      c.fill();
-    }
+  // Une feuille pointue avec sa nervure.
+  function leaf(c, len, wide) {
     c.beginPath();
-    c.arc(x, y, r * 0.35, 0, TAU);
-    c.fillStyle = "#ffd84a";
+    c.moveTo(0, 0);
+    c.quadraticCurveTo(len * 0.45, -wide, len, 0);
+    c.quadraticCurveTo(len * 0.45, wide, 0, 0);
+    c.fillStyle = LEAF.light;
     c.fill();
-  }
-  function fruit(c, x, y, r, color) {
-    c.beginPath();
-    c.arc(x, y, r, 0, TAU);
-    c.fillStyle = color;
-    c.fill();
-    c.lineWidth = 1.5;
+    c.lineWidth = 1.6;
     c.strokeStyle = INK;
     c.stroke();
     c.beginPath();
-    c.arc(x - r * 0.32, y - r * 0.32, r * 0.28, 0, TAU);
-    c.fillStyle = "rgba(255, 255, 255, .75)";
+    c.moveTo(len * 0.12, 0);
+    c.quadraticCurveTo(len * 0.5, -wide * 0.15, len * 0.85, 0);
+    c.lineWidth = 0.9;
+    c.strokeStyle = LEAF.dark;
+    c.stroke();
+  }
+  function blossom(c, x, y, r) {
+    c.lineWidth = 1;
+    c.strokeStyle = INK;
+    for (let i = 0; i < 5; i++) {
+      c.beginPath();
+      c.arc(x + Math.cos(i * TAU / 5 - 0.3) * r * 0.62, y + Math.sin(i * TAU / 5 - 0.3) * r * 0.62, r * 0.5, 0, TAU);
+      c.fillStyle = i % 2 ? "#ffe3ee" : "#fff8fb";
+      c.fill();
+      c.stroke();
+    }
+    c.beginPath();
+    c.arc(x, y, r * 0.32, 0, TAU);
+    c.fillStyle = "#ffcf3a";
     c.fill();
-    stroke(c, [[x, y - r], [x + 1, y - r - 3.5]], { width: 1.6, color: "#5a3a1c" });
+  }
+  function fruit(c, x, y, r, ripe) {
+    c.beginPath();
+    c.moveTo(x, y - r * 0.7);
+    c.bezierCurveTo(x + r * 0.5, y - r * 1.15, x + r * 1.25, y - r * 0.7, x + r * 1.05, y + r * 0.2);
+    c.bezierCurveTo(x + r * 0.9, y + r * 1.05, x + r * 0.2, y + r * 1.05, x, y + r * 0.85);
+    c.bezierCurveTo(x - r * 0.2, y + r * 1.05, x - r * 0.9, y + r * 1.05, x - r * 1.05, y + r * 0.2);
+    c.bezierCurveTo(x - r * 1.25, y - r * 0.7, x - r * 0.5, y - r * 1.15, x, y - r * 0.7);
+    c.fillStyle = ripe ? "#e8263a" : "#a6dc4c";
+    c.fill();
+    c.lineWidth = 1.6;
+    c.strokeStyle = INK;
+    c.stroke();
+    // Ombre à droite, reflet à gauche.
+    c.save();
+    c.clip();
+    c.beginPath();
+    c.arc(x + r * 0.75, y + r * 0.45, r * 0.9, 0, TAU);
+    c.fillStyle = ripe ? "#b5162a" : "#7fb83a";
+    c.fill();
+    c.restore();
+    c.beginPath();
+    c.ellipse(x - r * 0.45, y - r * 0.2, r * 0.22, r * 0.36, -0.4, 0, TAU);
+    c.fillStyle = "rgba(255, 255, 255, .8)";
+    c.fill();
+    stroke(c, [[x, y - r * 0.6], [x + r * 0.15, y - r * 1.25]], { width: 1.8, color: "#4a2e14" });
+    c.save();
+    c.translate(x + r * 0.15, y - r * 1.1);
+    c.rotate(-0.5);
+    c.scale(0.8, 0.8);
+    leaf(c, r * 1.3, r * 0.5);
+    c.restore();
+  }
+
+  // Le tronc : évasé au pied, qui s'affine en montant, ombré à droite, quelques traits d'écorce.
+  function trunk(c, h, w, top) {
+    const bot = w * 0.95;
+    const up = w * 0.45;
+    const path = new Path2D();
+    path.moveTo(-bot - w * 0.5, 0);
+    path.quadraticCurveTo(-bot * 0.6, -h * 0.08, -bot * 0.55, -h * 0.25);
+    path.bezierCurveTo(-up * 1.3, -h * 0.55, -up * 0.6, -h * 0.75, -up, top);
+    path.lineTo(up, top);
+    path.bezierCurveTo(up * 1.4, -h * 0.75, up * 0.7, -h * 0.5, bot * 0.55, -h * 0.25);
+    path.quadraticCurveTo(bot * 0.6, -h * 0.08, bot + w * 0.5, 0);
+    path.closePath();
+    c.fillStyle = BARK.base;
+    c.fill(path);
+    c.save();
+    c.clip(path);
+    c.fillStyle = BARK.dark;
+    c.fillRect(w * 0.15, top, w * 2, -top + 2);
+    c.fillStyle = BARK.light;
+    c.fillRect(-w * 0.55, top, w * 0.22, -top);
+    c.lineWidth = 1.2;
+    c.strokeStyle = BARK.dark;
+    for (let n = 0; n < 4; n++) {
+      const y = -h * (0.18 + n * 0.17);
+      c.beginPath();
+      c.moveTo(-w * 0.35 + (n % 2) * w * 0.3, y);
+      c.quadraticCurveTo(-w * 0.1, y - 5, -w * 0.2 + (n % 2) * w * 0.3, y - 10);
+      c.stroke();
+    }
+    c.restore();
+    c.lineWidth = 2.6;
+    c.lineJoin = "round";
+    c.strokeStyle = INK;
+    c.stroke(path);
+  }
+
+  // Le feuillage : contour d'encre, base sombre, touffes moyennes décalées vers le haut, reflets clairs,
+  // et de petites virgules de feuilles pour la texture.
+  function crown(c, R, cy, t) {
+    const breathe = 1 + Math.sin(t * 1.1) * 0.012;
+    const puff = (k, dx, dy, grow) => {
+      c.beginPath();
+      for (const [px, py, pr] of PUFFS) {
+        const x = px * R * breathe + dx * pr * R;
+        const y = cy + py * R + dy * pr * R;
+        const r = pr * R * grow + k;
+        c.moveTo(x + r, y);
+        c.arc(x, y, r, 0, TAU);
+      }
+    };
+    puff(2.6, 0, 0, 1);
+    c.fillStyle = INK;
+    c.fill();
+    puff(0, 0, 0, 1);
+    c.fillStyle = LEAF.dark;
+    c.fill();
+    puff(0, -0.12, -0.2, 0.8);
+    c.fillStyle = LEAF.mid;
+    c.fill();
+    puff(0, -0.3, -0.42, 0.42);
+    c.fillStyle = LEAF.light;
+    c.fill();
+    puff(0, -0.45, -0.58, 0.16);
+    c.fillStyle = LEAF.shine;
+    c.fill();
+    // Petites courbes de feuilles dans l'ombre du bas.
+    c.lineWidth = 1.4;
+    c.strokeStyle = "rgba(20, 70, 30, .55)";
+    for (const [px, py, pr] of PUFFS) {
+      if (py < 0) continue;
+      const x = px * R;
+      const y = cy + py * R + pr * R * 0.45;
+      c.beginPath();
+      c.arc(x, y - pr * R * 0.2, pr * R * 0.35, 0.3, Math.PI - 0.3);
+      c.stroke();
+    }
   }
 
   function tree(c, t) {
     const stage = STAGES[stageOf(treeAge())];
-    const sway = Math.sin(t * 1.3) * 0.02 + Math.max(0, 1 - (t - shaken) / 1.2) * Math.sin((t - shaken) * 30) * 0.05;
+    const { h, w } = stage;
+    const sway = Math.sin(t * 1.3) * 0.015 + Math.max(0, 1 - (t - shaken) / 1.2) * Math.sin((t - shaken) * 30) * 0.045;
     c.save();
     c.translate(POMMIER.x, POMMIER.y);
-    // Un petit monticule de terre fraîche au pied.
+    // L'ombre du feuillage au sol, puis un petit monticule de terre fraîche au pied.
+    if (stage.crown) {
+      c.beginPath();
+      c.ellipse(4, 2, stage.crown * 0.85, 6, 0, 0, TAU);
+      c.fillStyle = "rgba(30, 20, 10, .22)";
+      c.fill();
+    }
     c.beginPath();
-    c.ellipse(0, 1, 9 + stage.w * 1.2, 4, 0, Math.PI, TAU);
-    c.fillStyle = "#6b4426";
+    c.moveTo(-12 - w * 1.6, 2);
+    c.quadraticCurveTo(0, -7 - w * 0.3, 12 + w * 1.6, 2);
+    c.closePath();
+    c.fillStyle = "#6e4527";
     c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.fillStyle = "#94603a";
+    for (const [dx, dy] of [[-6, -2], [3, -3.5], [8, -1]]) {
+      c.beginPath();
+      c.arc(dx * (1 + w * 0.08), dy, 1.4, 0, TAU);
+      c.fill();
+    }
     c.rotate(sway);
-    const { h, w } = stage;
     if (!stage.crown) {
-      // Encore une tige verte, avec ses paires de feuilles.
-      stroke(c, [[0, 0], [1.5, -h * 0.5], [0, -h]], { width: w + 2.2, color: INK, inner: "#5fb04a", innerWidth: w });
+      // Encore une tige verte, avec ses paires de feuilles pointues.
+      stroke(c, [[0, 0], [1.5, -h * 0.5], [0, -h]], { width: w + 2.4, color: INK, inner: "#5fae45", innerWidth: w });
       for (let n = 0; n < stage.leaves; n++) {
-        const y = -h * (n === stage.leaves - 1 ? 0.95 : 0.35 + 0.5 * n / Math.max(1, stage.leaves - 1));
-        const size = 0.7 + 0.12 * stage.leaves - n * 0.05;
+        const last = n === stage.leaves - 1;
+        const y = last ? -h : -h * (0.3 + 0.55 * n / Math.max(1, stage.leaves - 1));
+        const size = 6 + stage.leaves * 1.6 - n * 0.8;
         for (const side of [-1, 1]) {
           c.save();
-          c.translate(side * 0.5, y);
-          c.rotate(side * (0.5 + Math.sin(t * 2 + n) * 0.05));
-          c.beginPath();
-          c.ellipse(side * 8 * size, 0, 8.5 * size, 4.2 * size, 0, 0, TAU);
-          c.fillStyle = "#7ddc5a";
-          c.fill();
-          c.lineWidth = 1.5;
-          c.strokeStyle = INK;
-          c.stroke();
+          c.translate(0, y);
+          c.rotate(side > 0 ? -0.55 - (last ? 0.35 : 0) + Math.sin(t * 2 + n) * 0.06 : Math.PI + 0.55 + (last ? 0.35 : 0) + Math.sin(t * 2 + n) * 0.06);
+          leaf(c, size * 1.7, size * 0.6);
           c.restore();
         }
       }
       c.restore();
       return;
     }
-    // Un vrai tronc, des branches, et la couronne de feuilles.
+    // Le tronc, deux branches qui plongent dans le feuillage, puis la couronne.
     const R = stage.crown;
     const cy = -h;
-    stroke(c, [[0, 0], [-w * 0.15, -h * 0.45], [w * 0.1, cy + R * 0.3]], { width: w + 3, color: INK, inner: "#8a5a32", innerWidth: w });
-    for (let n = 0; n < stage.branches; n++) {
-      const side = n % 2 ? 1 : -1;
-      const y = -h * (0.55 + n * 0.12);
-      stroke(c, [[0, y], [side * R * 0.35, y - R * 0.3], [side * R * 0.6, y - R * 0.45]], { width: w * 0.45 + 2.5, color: INK, inner: "#8a5a32", innerWidth: w * 0.45 });
+    trunk(c, h, w, cy + R * 0.2);
+    for (const side of [-1, 1]) {
+      const y = -h * 0.62;
+      stroke(c, [[side * w * 0.2, y], [side * R * 0.3, y - R * 0.25], [side * R * 0.5, y - R * 0.5]], { width: w * 0.4 + 3, color: INK, inner: BARK.base, innerWidth: w * 0.4 });
     }
-    c.beginPath();
-    for (const [bx, by, br] of BLOBS) {
-      c.moveTo(bx * R + br * R, cy + by * R);
-      c.arc(bx * R, cy + by * R, br * R, 0, TAU);
-    }
-    c.lineWidth = 4;
-    c.strokeStyle = INK;
-    c.stroke();
-    c.fillStyle = "#5cbf47";
-    c.fill();
-    c.beginPath();
-    for (const [bx, by, br] of BLOBS) {
-      c.moveTo(bx * R + br * R * 0.5, cy + by * R - br * R * 0.25);
-      c.arc(bx * R - br * R * 0.1, cy + by * R - br * R * 0.25, br * R * 0.6, 0, TAU);
-    }
-    c.fillStyle = "#7ddc5a";
-    c.fill();
+    crown(c, R, cy, t);
     let spot = 0;
     const at = () => SPOTS[spot % SPOTS.length];
-    for (let n = 0; n < (stage.flowers || 0); n++, spot++) blossom(c, at()[0] * R, cy + at()[1] * R, 3.4);
-    for (let n = 0; n < (stage.green || 0); n++, spot++) fruit(c, at()[0] * R, cy + at()[1] * R + 3, 3.6, "#9be05a");
-    for (let n = 0; n < (stage.red || 0); n++, spot++) fruit(c, at()[0] * R, cy + at()[1] * R + 3, 5, "#ff3b4a");
+    for (let n = 0; n < (stage.flowers || 0); n++, spot++) blossom(c, at()[0] * R, cy + at()[1] * R, 3.6);
+    for (let n = 0; n < (stage.green || 0); n++, spot++) fruit(c, at()[0] * R, cy + at()[1] * R + 3, 3.6, false);
+    for (let n = 0; n < (stage.red || 0); n++, spot++) fruit(c, at()[0] * R, cy + at()[1] * R + 3, 5.2, true);
     c.restore();
     // La pomme cueillie tombe au pied de l'arbre, rebondit, et s'efface.
     if (falling) {
@@ -1947,7 +2067,7 @@
       const y = falling.y + (POMMIER.y - 6 - falling.y) * fall * fall - (age > 0.55 ? Math.sin(Math.min(1, (age - 0.55) / 0.3) * Math.PI) * 6 : 0);
       c.save();
       c.globalAlpha = 1 - smooth(1.2, 1.6, age);
-      fruit(c, falling.x, y, 5, "#ff3b4a");
+      fruit(c, falling.x, y, 5.2, true);
       c.restore();
     }
   }
