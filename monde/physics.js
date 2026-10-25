@@ -66,7 +66,7 @@
     return {
       x: state.x ?? 0, y: state.y ?? 0, vx: state.vx ?? 0, vy: state.vy ?? 0,
       d: state.d === -1 ? -1 : 1, k: state.k ?? 0,
-      ground: null, air: 0, jumpBuffer: 0, dropUntil: 0, jumpHeld: false, downHeld: false, upHeld: false,
+      ground: null, air: 0, jumpBuffer: 0, dropUntil: 0, dropY: 0, jumpHeld: false, downHeld: false, upHeld: false,
       climb: false, sit: false, swim: false, sliding: false,
       landed: 0, jumped: 0, bounced: 0, launched: 0, splashed: 0, time: 0,
       pace: 1, jumpPace: 1,   // faim et soif (besoins.js) : marche, grimpe et nage plus lentement, saute moins haut
@@ -77,14 +77,18 @@
   const find = (zones, x, y) => zones?.find((zone) => inside(zone, x, y)) || null;
   const waterAt = (map, x, y) => map.waters?.find((zone) => x >= zone.x1 && x <= zone.x2 && y > zone.y && y <= zone.bottom) || null;
 
+  // Juste après ↓ sur une plateforme : on traverse celle qu'on quitte (et ses bouts voisins, à la même hauteur
+  // à DROP_GAP près), pas celles d'en dessous, sur lesquelles on atterrit.
+  const DROP_GAP = 12;
+  const passing = (body, surface, y) => !surface.solid && body.dropUntil > body.time && y <= body.dropY + DROP_GAP;
+
   // Sol le plus proche sous les pieds (entre y - STEP_UP et y + range).
   function findGround(body, map, range, t) {
     let best = null;
     let bestY = Infinity;
     for (const surface of map.surfaces) {
-      if (!surface.solid && body.dropUntil > body.time) continue;
       const y = surfaceY(surface, body.x, t);
-      if (y === null || y < body.y - STEP_UP || y > body.y + range) continue;
+      if (y === null || y < body.y - STEP_UP || y > body.y + range || passing(body, surface, y)) continue;
       if (y < bestY) { best = surface; bestY = y; }
     }
     return best ? { surface: best, y: bestY } : null;
@@ -94,11 +98,10 @@
   function landing(body, map, before, t) {
     let best = null;
     for (const surface of map.surfaces) {
-      if (!surface.solid && body.dropUntil > body.time) continue;
       const y = surfaceY(surface, body.x, t);
       // Un sol plein ne se traverse jamais : en tombant contre une pente raide, on remonte dessus.
       const lift = surface.solid ? STEP_UP : surface.move ? 6 : 1;
-      if (y === null || before > y + lift || body.y < y) continue;
+      if (y === null || before > y + lift || body.y < y || passing(body, surface, y)) continue;
       if (!best || y < best.y) best = { surface, y };
     }
     return best;
@@ -330,6 +333,7 @@
       }
       if (!body.ground.solid && !body.ground.stairs && !body.ground.keep) {
         body.dropUntil = body.time + 0.25;
+        body.dropY = body.y;
         body.ground = null;
         body.y += 2;
       }

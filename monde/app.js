@@ -643,9 +643,11 @@
     if (!text) { input.blur(); return; }
     if (!world.online) return flash("Pas de connexion pour l'instant.");
     // Chuchoté (étiquette « À … » devant le champ, ou « /r ») : seul l'autre le voit.
-    if (Amis?.submit(text)) { input.value = ""; return; }
+    // Envoyé : on quitte le champ (le tchat se replie), les flèches refont marcher sans repasser par Entrée.
+    if (Amis?.submit(text)) { input.value = ""; input.blur(); return; }
     if (!send({ t: "say", text })) return;
     input.value = "";
+    input.blur();
     // Un smiley tapé : le visage suit, comme avec le bouton.
     const typed = TYPED_EMOTES.find(([pattern]) => pattern.test(text));
     if (typed) emote(typed[1]);
