@@ -740,7 +740,11 @@
   const AMBIENCES = {
     // Le supermarché : le ronron des frigos, le grésillement des néons, la musique d'ascenseur, la rumeur des
     // clients, les bips des caisses, un chariot, une roue qui grince, le compresseur qui se relance, une boîte qui tombe.
-    supermarche: (out) => {
+    supermarche: (bus) => {
+      // Tout un peu plus fort que les autres ambiances : un magasin, ça s'entend.
+      const out = audio.createGain();
+      out.gain.value = 1.8;
+      out.connect(bus);
       const fridge = loop(out, { freq: 115, vol: 0.2 });
       const air = loop(out, { type: "bandpass", freq: 850, q: 0.5, vol: 0.022 });
       const crowd = loop(out, { type: "bandpass", freq: 470, q: 0.7, vol: 0.05 });
