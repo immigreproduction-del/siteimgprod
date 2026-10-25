@@ -14,6 +14,7 @@
   const Chat = window.WorldChat;
   const Needs = window.WorldNeeds;
   const Inventory = window.WorldInventory;
+  const Arrosoir = window.WorldArrosoir;
   const Gestes = window.WorldGestes;
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
@@ -301,6 +302,8 @@
   // Les objets d'une carte (le ballon de la plage…) : celui qui en bouge un partage son nouvel état
   // (o : le nom de l'objet, s : son état, keep : à retrouver en revenant). Le lieu le relaie aux
   // autres avec son heure (map.onShare) et le redonne à ceux qui arrivent (map.shared).
+  // Le pommier et l'arrosoir (arrosoir.js, serveur tree.js) : un geste (take, fill, water, drop) ; vrai si envoyé.
+  Maps.treeAct = (a) => Boolean(world.online && send({ t: "tree", a }));
   Maps.share = (o, s, keep = false) => world.online && send({ t: "prop", o, s, ...(keep && { keep: true }) });
 
   // De quoi manger ou boire trouvé dans un lieu (le banquet du Trône…) : { f: faim, t: soif } en points sur 100.
@@ -337,6 +340,7 @@
         }
         Chat.reset(message.history || [], (id) => colorOf(world.people.get(id)));
         world.map.shared?.(message.props || {}, clock());
+        Arrosoir?.receive(message.tree, true);
         // Mes amis et mes demandes en attente (le serveur les a lus en m'ouvrant la porte).
         Amis?.welcome(message);
         Fete?.welcome();
@@ -523,6 +527,16 @@
         if (person && !world.muted.has(person.id)) Fete?.cast(person, message.k, now);
         break;
       }
+      // Le pommier ou l'arrosoir a changé (pour tout le monde), ou mon geste est accepté / refusé.
+      case "tree":
+        Arrosoir?.receive(message.s);
+        break;
+      case "tree-ok":
+        Arrosoir?.done(message.a);
+        break;
+      case "tree-no":
+        Arrosoir?.refused(message.why);
+        break;
       // Un objet de la carte bougé (par un autre, ou mon propre coup que le lieu me renvoie).
       case "prop": {
         if (typeof message.o === "string" && message.s && typeof message.s === "object" && Number.isFinite(message.at)) world.map.onShare?.(message.o, message.s, message.at / 1000, world.people.get(message.id) || null, clock());
@@ -1201,6 +1215,7 @@
       const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
       if (Fete) Fete.person(peopleCtx, person, x, y, now);
       else Art.drawCharacter(peopleCtx, person, x, y, now);
+      Arrosoir?.drawHeld(peopleCtx, person, x, y, now);
     }
     if (lit) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);

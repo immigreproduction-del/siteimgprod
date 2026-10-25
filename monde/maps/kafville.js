@@ -1809,18 +1809,18 @@
   }
 
   // Le pommier : planté le 25 octobre 2026 sur la butte de terre retournée, il pousse pour de vrai, le même
-  // pour tout le monde (l'âge vient de l'horloge, rien n'est demandé au serveur). Chaque jour (à minuit,
-  // heure de Paris) il passe un cap : pousse, feuilles, tige, tronc, branches, couronne, fleurs, petites
-  // pommes vertes, et adulte au bout d'une semaine et demie, couvert de pommes rouges. ↓ dessus : il dit où
-  // il en est, et une fois adulte, une pomme tombe (elle cale un peu la faim, une toutes les 20 minutes).
+  // pour tout le monde, mais seulement si on l'arrose (32 arrosages, 3 par jour au plus pour tout le Kafmonde :
+  // arrosoir.js et le serveur du jeu). Tous les trois arrosages il passe un cap : pousse, feuilles, tige, tronc,
+  // branches, couronne, fleurs, petites pommes vertes, puis adulte, couvert de pommes rouges. ↓ dessus avec
+  // l'arrosoir plein : on l'arrose ; sans : il dit où il en est ; adulte, une pomme tombe (elle cale un peu
+  // la faim, une toutes les 20 minutes).
   // Dessiné comme le cerisier de l'illustration : feuillage en touffes à trois tons, tronc évasé, encre épaisse.
   const POMMIER = { x: 478, y: 648 };
-  const PLANTED = Date.UTC(2026, 9, 24, 22);   // minuit à Paris, le 25 octobre 2026
-  const DAY = 86400_000;
   const GROWN = 10.5;                         // jours pour être adulte
   const APPLE_EVERY = 20 * 60_000;
   const APPLE_STORE = "monde-pommier";
-  const treeAge = () => Math.max(0, (Date.now() - PLANTED) / DAY);
+  // Il ne pousse que si on l'arrose (arrosoir.js, serveur tree.js) : trois arrosages valent un jour.
+  const treeAge = () => window.WorldArrosoir?.age() || 0;
   const LEAF = { dark: "#2e8a3c", mid: "#4cb848", light: "#86d957", shine: "#c6f27e" };
   const BARK = { base: "#8b5a2f", dark: "#5e3a1c", light: "#b5804a" };
   let shaken = -99;
@@ -2000,6 +2000,10 @@
   function tree(c, t) {
     const stage = STAGES[stageOf(treeAge())];
     const { h, w } = stage;
+    const Can = window.WorldArrosoir;
+    // La terre mouillée par le dernier arrosage, qui sèche en deux heures, et l'eau qui tombe pendant qu'on verse.
+    const since = Can ? Can.sinceWater() : Infinity;
+    const wet = since < 7200 ? 1 - since / 7200 : 0;
     const sway = Math.sin(t * 1.3) * 0.015 + Math.max(0, 1 - (t - shaken) / 1.2) * Math.sin((t - shaken) * 30) * 0.045;
     c.save();
     c.translate(POMMIER.x, POMMIER.y);
@@ -2014,16 +2018,25 @@
     c.moveTo(-12 - w * 1.6, 2);
     c.quadraticCurveTo(0, -7 - w * 0.3, 12 + w * 1.6, 2);
     c.closePath();
-    c.fillStyle = "#6e4527";
+    c.fillStyle = wet ? `rgb(${110 - 38 * wet}, ${69 - 24 * wet}, ${39 - 14 * wet})` : "#6e4527";
     c.fill();
     c.lineWidth = 2;
     c.strokeStyle = INK;
     c.stroke();
-    c.fillStyle = "#94603a";
+    c.fillStyle = wet ? `rgba(120, 190, 240, ${0.45 * wet})` : "#94603a";
     for (const [dx, dy] of [[-6, -2], [3, -3.5], [8, -1]]) {
       c.beginPath();
       c.arc(dx * (1 + w * 0.08), dy, 1.4, 0, TAU);
       c.fill();
+    }
+    if (since < 2.4) {
+      for (let n = 0; n < 12; n++) {
+        const u = (t * 1.6 + n / 12) % 1;
+        c.beginPath();
+        c.arc(((n * 7) % 5 - 2) * 9, -stage.h - 30 + u * (stage.h + 28), 2 - u * 0.5, 0, TAU);
+        c.fillStyle = `rgba(110, 195, 255, ${(1 - smooth(1.6, 2.4, since)) * 0.85})`;
+        c.fill();
+      }
     }
     c.rotate(sway);
     if (!stage.crown) {
@@ -2076,6 +2089,8 @@
   // toutes les 20 minutes par joueur, gardé sur l'appareil).
   function pommier(p, t) {
     shaken = t;
+    // L'arrosoir plein à la main : c'est arrosoir.js qui arrose (serveur), pas de message ici.
+    if (window.WorldArrosoir?.holds(p) && window.WorldArrosoir.state()?.can?.full) return;
     const age = treeAge();
     const stage = STAGES[stageOf(age)];
     let text;
@@ -2093,8 +2108,10 @@
         }
       }
     } else {
-      const left = Math.ceil(GROWN - age);
-      text = `LE POMMIER POUSSE · JOUR ${Math.floor(age) + 1}, ENCORE ${left} JOUR${left > 1 ? "S" : ""}`;
+      const s = window.WorldArrosoir?.state();
+      text = s
+        ? `ARROSAGES ${s.w}/${s.need} · AUJOURD'HUI ${Math.min(s.today, s.per)}/${s.per}${s.today >= s.per ? " · IL A ASSEZ BU" : " · IL A SOIF"}`
+        : "LE POMMIER A BESOIN D'ÊTRE ARROSÉ";
     }
     note("dig", P(POMMIER.x), gy(P(POMMIER.x)) - 110 - P(stage.h + (stage.crown || 0)), text, t, { big: true, color: "#8fe36a", dur: 3.2 });
   }
@@ -2601,6 +2618,11 @@
     ctx.restore();
   }
 
+  // L'arrosoir : ↓ sur la butte quand il est plein (arrosoir.js).
+  function arrosoir(ctx, t, crowd) {
+    window.WorldArrosoir?.frame(ctx, t, crowd, { map: "kafville", tree: { x: P(POMMIER.x), half: P(44) } });
+  }
+
   let lastT = 0;
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
@@ -2720,6 +2742,7 @@
     if (nightOn < 0.01) {
       drawNotes(ctx, t);
       useHint(ctx, t, crowd);
+      arrosoir(ctx, t, crowd);
     }
   }
 
@@ -2890,6 +2913,7 @@
     // Les bulles et l'indice ↓ passent au-dessus du voile de la nuit.
     drawNotes(ctx, t);
     useHint(ctx, t, lastCrowd);
+    arrosoir(ctx, t, lastCrowd);
   }
 
   Maps.define({
