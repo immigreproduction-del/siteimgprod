@@ -1957,7 +1957,7 @@
 
   // Le feuillage : contour d'encre, base sombre, touffes moyennes décalées vers le haut, reflets clairs,
   // et de petites virgules de feuilles pour la texture.
-  function crown(c, R, cy, t) {
+  function foliage(c, R, cy, t) {
     const breathe = 1 + Math.sin(t * 1.1) * 0.012;
     const puff = (k, dx, dy, grow) => {
       c.beginPath();
@@ -2052,7 +2052,7 @@
       const y = -h * 0.62;
       stroke(c, [[side * w * 0.2, y], [side * R * 0.3, y - R * 0.25], [side * R * 0.5, y - R * 0.5]], { width: w * 0.4 + 3, color: INK, inner: BARK.base, innerWidth: w * 0.4 });
     }
-    crown(c, R, cy, t);
+    foliage(c, R, cy, t);
     let spot = 0;
     const at = () => SPOTS[spot % SPOTS.length];
     for (let n = 0; n < (stage.flowers || 0); n++, spot++) blossom(c, at()[0] * R, cy + at()[1] * R, 3.6);
