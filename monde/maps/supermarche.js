@@ -1,17 +1,18 @@
 /* Le Supermarché — derrière la porte de la laverie, sur les Toits : on y arrive par le bord gauche (↓ devant la
    porte de la laverie pour entrer, le bord gauche de l'écran pour ressortir).
    Le décor est une illustration (assets/monde/supermarche/salle.webp) ; tout ce qui bouge est posé par-dessus.
-   2,5D : on marche dans l'allée du premier plan, et devant la grande allée du milieu, ↑ y entre (physics.js,
-   zone walk) : ↑ / ↓ avancent vers le fond ou reviennent, ← / → vont de côté, et l'on rapetisse en s'éloignant
-   (map.depth). Au fond, ↑ encore : le rayon frais.
-   Ce qui sert (↓ debout devant, la flèche jaune le dit) :
+   Tout le magasin est en 2,5D (physics.js, zone walk auto) : sur le carrelage, ← / → vont de côté et ↑ / ↓
+   vers le fond ou vers l'écran, et l'on rapetisse en s'éloignant (map.depth) ; la grande allée du milieu
+   s'enfonce jusqu'au fond, où ↑ encore ouvre le rayon frais. Sauter fait un petit bond, sauf contre les rayons
+   du fond : un vrai saut, pour grimper sur le décor comme avant.
+   Ce qui sert (↑ contre le rayon, la flèche jaune le dit) :
    - le frigo des boissons, le congélateur, l'épicerie, les fruits et légumes : un rayon s'ouvre (inventaire.js),
      chaque produit se paie en Kafpoints et file dans le sac, et le décor réagit (lumière froide, buée, un
      produit qui saute). Manger ou boire depuis le sac (bouton en haut) remplit les jauges de faim et de soif ;
-   - la palette (↓ pour s'y asseoir) : la boulangerie, baguettes et tarte aux courges ;
+   - la palette (↓ pour s'y asseoir, après un saut) : la boulangerie, baguettes et tarte aux courges ;
    - les caisses : bip, rayon rouge, ticket ; les chariots : ils tremblent. S'asseoir (↓) sur les couvercles du
      congélateur, les comptoirs, les chariots et le bord du bac de fruits ;
-   - les clients : ↓ à côté d'eux, ils répondent.
+   - les clients : leur rentrer dedans les fait parler.
    La vie du magasin, la même chez tout le monde (réglée sur l'heure commune) : des clients poussent leur chariot
    jusqu'au fond de l'allée puis passent en caisse, un gamin court aux bonbons, le magasinier remplit les rayons,
    la caissière bipe derrière son comptoir, le sol mouillé fait glisser ; une annonce passe au haut-parleur
@@ -67,12 +68,16 @@
     const k = (640 - y) / (640 - BACK);
     return [706 + (786 - 706) * k, 998 + (896 - 998) * k];
   };
-  const scaleAt = (y) => clamp((y - 360) / (FLOOR - 360), 0.3, 1);
-  const AISLE = {
-    x1: P(700), x2: P(1002), y1: P(BACK), y2: P(FLOOR) + 1, walk: true, floor,
-    edges: (y) => edgesAt(y / K).map(P),
+  // Le carrelage de devant va du pied des rayons (FLOOR) jusqu'au bas de l'image : on y grandit un peu.
+  const FRONT = 920;
+  const scaleAt = (y) => (y > FLOOR ? 1 + 0.12 * Math.min(1, (y - FLOOR) / (FRONT - FLOOR)) : clamp((y - 360) / (FLOOR - 360), 0.3, 1));
+  const ZONE = {
+    x1: 0, x2: W, y1: P(BACK), y2: P(FRONT), walk: true, auto: true, stay: true, back: P(FLOOR), floor,
+    edges: (y) => (y >= P(FLOOR) - 0.01 ? [14, W - 14] : edgesAt(y / K).map(P)),
     scale: (y) => scaleAt(y / K),
   };
+  const inAisle = (x) => x >= P(700) && x <= P(1002);
+  const laneOf = (body) => (body.hop ? body.lane : body.y);
   const SEATS = [...lidLeft, ...lidRight, pallet, crate, counterOne, counterTwo, cartRail, fridgeTop];
 
   const surfaces = [
@@ -104,7 +109,6 @@
     { id: "caisse", x1: 1245, x2: 1500, lines: ["Bip.", "Carte de fidélité ? Non ? Bip.", "Article inconnu."] },
     { id: "chariots", x1: 1500, x2: 1720, lines: ["Un chariot, ça se secoue.", "Il en manque un.", "Clong."] },
   ];
-  const spotAt = (body) => (body.ground === floor ? SPOTS.find((s) => body.x >= P(s.x1) && body.x < P(s.x2)) || null : null);
 
   const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const pick = (list, person, t) => list[(hash(person.id) + Math.floor(t / 2)) % list.length];
@@ -113,7 +117,10 @@
 
   // Le rayon frais, au fond de l'allée (↑ encore une fois arrivé tout au fond).
   const FRAIS = { id: "frais", shelf: "frais", at: [840, 430], lines: ["Le frais, au fond.", "Ça sent la cave à fromage.", "Il fait frais, ici."] };
-  const atBack = (body) => body.aisle && body.y <= P(BACK) + 1.5;
+  const atBack = (body) => body.aisle && laneOf(body) <= P(BACK) + 1.5;
+  // Contre les rayons du fond (hors de l'allée) : le rayon devant soi.
+  const shelfAt = (body) => (body.aisle && laneOf(body) <= P(FLOOR) + 1 && !inAisle(body.x)
+    ? SPOTS.find((spot) => body.x >= P(spot.x1) && body.x < P(spot.x2)) || null : null);
 
   const fx = { frigo: -9, congelo: -9, epicerie: -9, frais: -9, primeurs: -9, caisse: -9, chariots: -9, lid: -9, pallet: -9 };
   const puffs = [];
@@ -161,7 +168,8 @@
       case "caisse":
         sfx("blip", x, FLOOR, 0.7);
         sfx("chime", x, FLOOR, 0.3);
-        break;
+        talk(person, CASHIER, t);
+        return;
       case "chariots":
         sfx("cart", x, FLOOR, 0.6);
         break;
@@ -225,17 +233,17 @@
   const NPCS = [
     {
       id: "mamie", name: "Mamie Kafette", look: { c: 5, e: 1, h: 0, p: persoOf(3) }, speed: 70, cart: ["lait", "baguette", "pomme"], offset: 0,
-      path: [[-80, 800, 0], [300, 800, 2.5, "Encore des pizzas…"], [850, 795, 0], [850, 640, 0], [830, 528, 6, "Le lait a encore augmenté."], [880, 660, 0], [1290, 806, 4.5, "Bonjour madame la caissière."], [-90, 812, 30]],
+      path: [[-80, 880, 0], [300, 880, 2.5, "Encore des pizzas…"], [850, 840, 0], [850, 640, 0], [830, 528, 6, "Le lait a encore augmenté."], [880, 660, 0], [1100, 870, 0], [1290, 806, 4.5, "Bonjour madame la caissière."], [-90, 905, 30]],
       talk: ["Laisse-moi passer, jeune.", "De mon temps, le kebab coûtait 1 Kafpoint.", "Tu as vu le prix du lait ?"],
     },
     {
       id: "gamin", name: "Petit Kafou", look: { c: 2, e: 0, h: 1, p: persoOf(1) }, speed: 170, kid: true, offset: 21,
-      path: [[700, 524, 0], [830, 528, 0], [900, 700, 0], [1120, 805, 2, "Une pomme !"], [560, 806, 2.5, "DES BONBONS !"], [800, 770, 0], [830, 528, 0], [690, 524, 40]],
+      path: [[700, 524, 0], [830, 528, 0], [900, 700, 0], [1120, 812, 2, "Une pomme !"], [570, 812, 2.5, "DES BONBONS !"], [700, 900, 0], [800, 790, 0], [830, 528, 0], [690, 524, 40]],
       talk: ["Tu me donnes des Kafpoints ?", "Ma mère est au fond.", "J'ai pas volé de bonbons."],
     },
     {
       id: "cadet", name: "Monsieur Kafé", look: { c: 7, e: 2, h: 3, p: persoOf(5) }, speed: 85, cart: ["pizza", "cola", "chips", "chips"], offset: 47,
-      path: [[990, 524, 0], [880, 528, 0], [870, 760, 0], [1100, 806, 3, "Pas de kebab en rayon ?"], [1320, 808, 4, "Je paie en Kafpoints."], [-90, 814, 26]],
+      path: [[990, 524, 0], [880, 528, 0], [870, 760, 0], [1100, 905, 3, "Pas de kebab en rayon ?"], [1320, 815, 4, "Je paie en Kafpoints."], [-90, 860, 26]],
       talk: ["Tu connais le code wifi ?", "Je cherche les chips au paprika.", "Ce magasin est trop grand."],
     },
   ];
@@ -296,7 +304,7 @@
       const at = npcAt(n, t);
       const s = scaleAt(at.y);
       pose(n, at.moving, at.d, at.moving ? n.speed * (n.kid ? 1.8 : 1.4) : 0, dt);
-      where.set(n.id, { x: P(at.x), y: P(at.y), s, aisle: at.y < 770, d: at.d });
+      where.set(n.id, { x: P(at.x), y: P(at.y), s, d: at.d });
       // Arrivé à une pause qui a sa phrase : il la dit (une fois par tour), avec sa petite voix.
       const key = `${at.lap}-${n.legs.indexOf(at.leg)}`;
       if (!at.moving && at.leg.line && n.said !== key) {
@@ -413,13 +421,20 @@
   const inFront = (w, crowd) => crowd.some((p) => p.body.y < w.y - 2 && Math.abs(p.body.x - w.x) < 50 * w.s);
   const walkers = () => [CLERK, ...NPCS].filter((n) => where.get(n.id)).sort((l, r) => where.get(l.id).y - where.get(r.id).y);
 
-  // ↓ à côté d'un client (sur le sol de devant), ou devant la caissière : il répond.
-  function npcNear(body) {
-    if (body.ground !== floor) return null;
-    return [...NPCS, CASHIER].find((n) => {
-      const w = where.get(n.id);
-      return w && !w.aisle && Math.abs(w.x - body.x) < 34;
-    }) || null;
+  // Rentrer dans un client (à la même profondeur) : il répond, pas plus d'une fois toutes les 6 s.
+  const talked = new Map();
+  function bumps(crowd, t) {
+    for (const person of crowd) {
+      if (!person.body.aisle) continue;
+      const lane = laneOf(person.body);
+      for (const n of [CLERK, ...NPCS]) {
+        const w = where.get(n.id);
+        if (!w || Math.abs(w.x - person.body.x) > 26 * w.s || Math.abs(w.y - lane) > 12 * w.s) continue;
+        if (t - (talked.get(n.id) ?? -9) < 6) continue;
+        talked.set(n.id, t);
+        talk(person, n, t);
+      }
+    }
   }
   function talk(person, n, t) {
     const w = where.get(n.id);
@@ -429,24 +444,24 @@
 
   // ---------- Le sol mouillé ----------
   // Une flaque qui brille et le petit panneau jaune ; la traverser en courant fait glisser.
-  const WET = { x1: 560, x2: 700, y: 806, cone: 640 };
+  const WET = { x: 600, y: 870, rx: 78, ry: 16, cone: [690, 858] };
   const slipped = new Map();
   function wetFloor(c, t) {
     c.save();
     c.globalAlpha = 0.45;
     c.fillStyle = "#cfe8ff";
     c.beginPath();
-    c.ellipse((WET.x1 + WET.x2) / 2, WET.y + 6, (WET.x2 - WET.x1) / 2, 11, 0, 0, TAU);
+    c.ellipse(WET.x, WET.y, WET.rx, WET.ry, 0, 0, TAU);
     c.fill();
     c.globalAlpha = 0.85;
     c.fillStyle = "#fff";
     const glint = (t * 0.6) % 1;
     c.beginPath();
-    c.ellipse(WET.x1 + 20 + glint * (WET.x2 - WET.x1 - 40), WET.y + 4, 9, 2.2, 0, 0, TAU);
+    c.ellipse(WET.x - WET.rx + 22 + glint * (WET.rx * 2 - 44), WET.y - 3, 10, 2.4, 0, 0, TAU);
     c.fill();
     c.restore();
     c.save();
-    c.translate(WET.cone, WET.y - 4);
+    c.translate(...WET.cone);
     c.lineJoin = "round";
     c.fillStyle = "#ffd23e";
     c.strokeStyle = "#2a1d33";
@@ -470,38 +485,35 @@
   function slips(crowd, t) {
     for (const p of crowd) {
       const b = p.body;
-      if (b.ground !== floor || Math.abs(b.vx) < 150 || b.x < P(WET.x1) || b.x > P(WET.x2)) continue;
+      const dx = (b.x / K - WET.x) / WET.rx;
+      const dy = (b.y / K - WET.y) / (WET.ry * 2.2);   // un peu plus large que la flaque dessinée : on la sent passer
+      if (!b.aisle || b.hop || Math.hypot(b.vx, b.vy * 1.4) < 150 || dx * dx + dy * dy > 1) continue;
       if (t - (slipped.get(p.id) ?? -9) < 5) continue;
       slipped.set(p.id, t);
-      sfx("squeak", b.x / K, FLOOR, 0.8);
-      burst("drop", b.x / K, FLOOR - 4, 6, t, { spread: 30, up: 120 });
-      say(`slip-${p.id}`, b.x / K, b.y / K - 118, ["Oups.", "Ça glisse.", "Sol mouillé. Noté."][hash(p.id + Math.floor(t)) % 3], t, { dur: 1.6 });
+      sfx("squeak", b.x / K, b.y / K, 0.8);
+      burst("drop", b.x / K, b.y / K - 4, 6, t, { spread: 30, up: 120 });
+      say(`slip-${p.id}`, b.x / K, b.y / K - 118 * scaleAt(b.y / K), ["Oups.", "Ça glisse.", "Sol mouillé. Noté."][hash(p.id + Math.floor(t)) % 3], t, { dur: 1.6 });
     }
   }
 
   // ---------- Dessin ----------
 
   let lastT = 0;
-  const backPressed = new Map();
+  const upHeld = new Map();
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     watch(crowd, {
-      down: (person) => {
-        const near = npcNear(person.body);
-        if (near) return talk(person, near, t);
-        const spot = spotAt(person.body);
-        if (spot) useSpot(person, spot, t);
-      },
       sit: (person, ground) => sitOn(person, ground, t),
     });
-    // Tout au fond de l'allée, ↑ encore une fois : le rayon frais.
+    // ↑ contre un rayon (au fond du carrelage, ou tout au fond de l'allée) : il s'ouvre.
     for (const person of crowd) {
       const up = Boolean(person.body.k & window.WorldPhysics.KEY.up);
-      const back = atBack(person.body);
-      const was = backPressed.get(person.id);
-      if (back && was?.back && up && !was.up) useSpot(person, FRAIS, t);
-      backPressed.set(person.id, { up, back });
+      if (up && !upHeld.get(person.id) && !person.body.hop) {
+        const spot = atBack(person.body) ? FRAIS : shelfAt(person.body);
+        if (spot) useSpot(person, spot, t);
+      }
+      upHeld.set(person.id, up);
     }
 
     // L'annonce du haut-parleur : toutes les 50 s, pour tout le monde (l'heure est commune).
@@ -515,6 +527,7 @@
 
     updateNpcs(t, dt);
     slips(crowd, t);
+    bumps(crowd, t);
     const now = performance.now();
     onImage(ctx, (c) => {
       lights(c, t);
@@ -672,10 +685,13 @@
     const now = performance.now();
     for (const n of walkers()) if (inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
     bubbles.draw(ctx, t);
-    A.hints(ctx, t, crowd, [AISLE], (me) => Boolean(spotAt(me.body) || npcNear(me.body)) || SEATS.includes(me.body.ground));
-    // Tout au fond de l'allée : ↑ ouvre le rayon frais.
+    A.hints(ctx, t, crowd, [], (me) => SEATS.includes(me.body.ground));
+    // Contre un rayon (ou tout au fond de l'allée), immobile : ↑ l'ouvre.
     const me = crowd.find((p) => p.isMe);
-    if (me && atBack(me.body) && Math.abs(me.body.vx) < 30) A.chip(ctx, me.body.x, me.body.y - 92 * scaleAt(me.body.y / K) + Math.sin(t * 6) * 4, -1);
+    const b = me?.body;
+    if (b && !b.hop && Math.abs(b.vx) < 30 && Math.abs(b.vy) < 30 && (atBack(b) || shelfAt(b))) {
+      A.chip(ctx, b.x, b.y - 92 * scaleAt(b.y / K) + Math.sin(t * 6) * 4, -1);
+    }
   }
 
   function paintSky(ctx) {
@@ -703,7 +719,7 @@
     art: { salle: "/assets/monde/supermarche/salle.webp?v=1" },
     spawn: { x: P(150), y: P(FLOOR), d: 1 },
     surfaces,
-    climbs: [AISLE],
+    climbs: [ZONE],
     depth: (y) => scaleAt(y / K),
     exits: [
       // Le bord gauche : on ressort devant la porte de la laverie, sur les Toits.

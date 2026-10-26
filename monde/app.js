@@ -1218,7 +1218,7 @@
       person.sink = (person.sink || 0) + ((body.ground?.sink || 0) - (person.sink || 0)) * 0.3;
       const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
       // Au fond d'une allée en profondeur, on rapetisse (map.depth) ; le pseudo et les bulles suivent (plus bas).
-      const depth = body.aisle ? world.map.depth?.(y) || 1 : 1;
+      const depth = body.aisle ? world.map.depth?.(body.hop ? body.lane : y) || 1 : 1;
       person.depthScale = depth;
       if (depth !== 1) {
         peopleCtx.save();

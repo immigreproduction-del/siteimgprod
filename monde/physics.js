@@ -15,6 +15,9 @@
      le décor (2,5D) : depuis le sol, ↑ y entre, ↑ / ↓ avancent en profondeur et ← / → de côté, sans gravité
      ni saut ; edges(y) → [x1, x2] les bords à cette profondeur, scale(y) la taille (et la vitesse) au loin,
      floor la surface prêtée aux pieds (pour marcher comme au sol) ; revenu en bas, on retrouve le sol.
+     auto : tout un sol en profondeur, où l'on est dès qu'on a les pieds sur floor (stay : on n'en sort pas
+     par le bas) ; Sauter y fait un petit bond sur place, sauf contre le fond (y = back) : un vrai saut,
+     vers les plateformes du décor.
    - waters : zones d'eau où l'on nage.
    - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs. */
 (() => {
@@ -74,7 +77,13 @@
   }
 
   const inside = (zone, x, y) => x >= zone.x1 && x <= zone.x2 && y >= zone.y1 && y <= zone.y2;
-  const find = (zones, x, y) => zones?.find((zone) => inside(zone, x, y)) || null;
+  // Une allée en profondeur (walk) n'occupe que l'espace entre ses bords à cette profondeur.
+  const within = (zone, x, y) => {
+    if (!zone.edges) return true;
+    const [lo, hi] = zone.edges(y);
+    return x >= lo - 0.5 && x <= hi + 0.5;
+  };
+  const find = (zones, x, y) => zones?.find((zone) => inside(zone, x, y) && within(zone, x, y)) || null;
   const waterAt = (map, x, y) => map.waters?.find((zone) => x >= zone.x1 && x <= zone.x2 && y > zone.y && y <= zone.bottom) || null;
 
   // Juste après ↓ sur une plateforme : on traverse celle qu'on quitte (et ses bouts voisins, à la même hauteur
@@ -141,7 +150,8 @@
     const upPressed = up && !body.upHeld;
     body.upHeld = up;
 
-    const climbZone = find(map.climbs, body.x, body.y);
+    // Pendant un petit bond dans une allée en profondeur, on reste à la profondeur de ses pieds (lane).
+    const climbZone = find(map.climbs, body.x, body.hop ? body.lane : body.y);
     const water = waterAt(map, body.x, body.y);
     // ↑ fait sauter, sauf là où il sert à grimper ou à nager. Seul un nouvel appui compte : arrivé
     // en haut d'une échelle en tenant ↑, on ne saute pas tout seul.
@@ -168,29 +178,61 @@
       }
     }
 
-    // --- Allée en profondeur (zone de grimpe walk) : depuis le sol, ↑ y entre ---
+    // --- Allée en profondeur (zone de grimpe walk) : depuis le sol, ↑ y entre (ou on y est d'office : auto) ---
     body.aisle = false;
-    if (climbZone?.walk && (body.climb || (up && body.ground && !jumpKey))) {
-      const s = climbZone.scale ? climbZone.scale(body.y) : 1;
-      const pace = body.pace || 1;
-      body.climb = true;
-      body.aisle = true;
-      body.sit = false;
-      body.vx = dir * WALK * 0.7 * s * pace;
-      body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * 0.85 * s * pace;
-      body.y = Math.max(climbZone.y1, body.y + body.vy * dt);
-      const [lo, hi] = climbZone.edges ? climbZone.edges(body.y) : [climbZone.x1, climbZone.x2];
-      body.x = Math.max(lo, Math.min(hi, body.x + body.vx * dt));
-      if (body.y >= climbZone.y2) {
-        // Revenu au bord de l'allée : on reprend pied sur le sol.
-        body.y = climbZone.y2;
+    const onFloor = body.ground && (climbZone?.auto ? body.ground === climbZone.floor : up && !jumpKey);
+    if (climbZone?.walk && (body.climb || onFloor)) {
+      const jumpNow = Boolean(k & KEY.jump) && !body.jumpHeld;
+      if (jumpNow && !body.hop && climbZone.back !== undefined && body.y <= climbZone.back + 1) {
+        // Contre le fond : un vrai saut, depuis le sol du décor (la suite du pas s'en charge).
         body.climb = false;
-        body.aisle = false;
-        const floor = findGround(body, map, 4, t);
-        if (floor) { body.y = floor.y; body.ground = floor.surface; body.vy = 0; }
-      } else body.ground = climbZone.floor || null;
-      body.jumpHeld = jumpKey;
-      return;
+        body.y = climbZone.back;
+        body.ground = climbZone.floor;
+      } else {
+        const s = climbZone.scale ? climbZone.scale(body.y) : 1;
+        const pace = body.pace || 1;
+        body.climb = true;
+        body.aisle = true;
+        body.sit = false;
+        if (!body.hop) body.lane = body.y;
+        // Sauter, ailleurs : un petit bond sur place (la profondeur ne change pas).
+        if (jumpNow && !body.hop && climbZone.auto) {
+          body.hop = true;
+          body.hopZ = 0;
+          body.hopV = JUMP * 0.55 * (body.jumpPace || 1);
+          body.jumped = body.time;
+        }
+        body.vx = dir * WALK * (climbZone.auto ? 1 : 0.7) * s * pace;
+        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * 0.85 * s * pace;
+        const lane = body.lane;
+        let next = Math.max(climbZone.y1, Math.min(climbZone.stay ? climbZone.y2 : Infinity, lane + body.vy * dt));
+        // Hors de l'allée, le fond est un mur (les rayons) : on y bute.
+        if (!within(climbZone, body.x, next)) next = lane;
+        const [lo, hi] = climbZone.edges ? climbZone.edges(next) : [climbZone.x1, climbZone.x2];
+        body.x = Math.max(lo, Math.min(hi, body.x + body.vx * dt));
+        body.lane = next;
+        if (body.hop) {
+          body.hopV -= GRAVITY * dt;
+          body.hopZ += body.hopV * dt;
+          if (body.hopZ <= 0) {
+            body.hop = false;
+            body.hopZ = 0;
+            body.landed = body.time;
+            body.landSpeed = -body.hopV;
+          }
+        }
+        body.y = next - (body.hopZ || 0);
+        if (!climbZone.stay && next >= climbZone.y2) {
+          // Revenu au bord de l'allée : on reprend pied sur le sol.
+          body.y = climbZone.y2;
+          body.climb = false;
+          body.aisle = false;
+          const floor = findGround(body, map, 4, t);
+          if (floor) { body.y = floor.y; body.ground = floor.surface; body.vy = 0; }
+        } else body.ground = body.hop ? null : climbZone.floor || null;
+        body.jumpHeld = jumpKey;
+        return;
+      }
     }
 
     // --- Grimpe ---
