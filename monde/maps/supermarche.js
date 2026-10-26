@@ -50,7 +50,14 @@
   // ---------- Géométrie ----------
 
   const FLOOR = 790;
-  const floor = { x1: -40, x2: W + 40, y1: P(FLOOR), y2: P(FLOOR), solid: true };
+  // Le fond du carrelage suit le pied des meubles (x, y de l'illustration) : congélateurs en biais, palette de
+  // la boulangerie et étal de fruits plus en retrait, comptoir, cartons et chariots qui avancent. L'allée du
+  // milieu (706 → 998) s'enfonce, elle, jusqu'au fond (backAt plus bas).
+  const BACK_LEFT = [[0, 800], [40, 795], [230, 762], [236, 705], [410, 682], [440, 668], [650, 668], [700, 648], [706, 640]];
+  const BACK_RIGHT = [[998, 640], [1004, 648], [1240, 652], [1250, 665], [1296, 665], [1300, 790], [1440, 800], [1480, 826], [1672, 850]];
+  // Le sol où l'on retombe d'un saut : ce même contour (et l'entrée de l'allée).
+  const floors = path([...BACK_LEFT, ...BACK_RIGHT], { solid: true });
+  const floor = floors[0];
 
   const lidLeft = path([[12, 578], [120, 566], [222, 600]], { seat: true });
   const lidRight = path([[232, 545], [330, 533], [408, 560]], { seat: true });
@@ -70,10 +77,31 @@
   };
   // Le carrelage de devant va du pied des rayons (FLOOR) jusqu'au bas de l'image : on y grandit un peu.
   const FRONT = 920;
-  const scaleAt = (y) => (y > FLOOR ? 1 + 0.12 * Math.min(1, (y - FLOOR) / (FRONT - FLOOR)) : clamp((y - 360) / (FLOOR - 360), 0.3, 1));
+  // La taille selon la profondeur : à peine plus petit au pied des meubles, beaucoup plus au fond de l'allée.
+  const scaleAt = (y) => (y >= FLOOR ? 1 + 0.12 * Math.min(1, (y - FLOOR) / (FRONT - FLOOR))
+    : y >= 640 ? 0.85 + 0.15 * (y - 640) / (FLOOR - 640)
+      : 0.33 + 0.52 * clamp((y - BACK) / (640 - BACK), 0, 1));
+  const lerpLine = (points, x) => {
+    for (let i = 1; i < points.length; i += 1) {
+      const [x1, y1] = points[i - 1];
+      const [x2, y2] = points[i];
+      if (x <= x2) return y1 + (y2 - y1) * clamp((x - x1) / (x2 - x1 || 1), 0, 1);
+    }
+    return points[points.length - 1][1];
+  };
+  // Le fond à cette abscisse (illustration) : le contour des meubles, ou la profondeur de l'allée entre ses bords.
+  const backAt = (x) => {
+    if (x < 706) return lerpLine(BACK_LEFT, x);
+    if (x > 998) return lerpLine(BACK_RIGHT, x);
+    if (x < 786) return 640 - (640 - BACK) * (x - 706) / 80;
+    if (x > 896) return 640 - (640 - BACK) * (998 - x) / 102;
+    return BACK;
+  };
   const ZONE = {
-    x1: 0, x2: W, y1: P(BACK), y2: P(FRONT), walk: true, auto: true, stay: true, back: P(FLOOR), floor,
-    edges: (y) => (y >= P(FLOOR) - 0.01 ? [14, W - 14] : edgesAt(y / K).map(P)),
+    x1: 14, x2: W - 14, y1: P(BACK), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
+    back: (x) => P(backAt(x / K)),
+    // Un vrai saut (vers les plateformes) depuis le pied des meubles, pas du fond de l'allée.
+    leap: (x) => !inAisle(x),
     scale: (y) => scaleAt(y / K),
   };
   const inAisle = (x) => x >= P(700) && x <= P(1002);
@@ -81,7 +109,7 @@
   const SEATS = [...lidLeft, ...lidRight, pallet, crate, counterOne, counterTwo, cartRail, fridgeTop];
 
   const surfaces = [
-    floor,
+    ...floors,
     // Le côté gauche : caisse en bois, couvercles du congélateur, rayon de chips (planches), auvent du frigo, plantes et cartons.
     span(0, 24, 640),
     ...lidLeft, ...lidRight,
@@ -119,7 +147,7 @@
   const FRAIS = { id: "frais", shelf: "frais", at: [840, 430], lines: ["Le frais, au fond.", "Ça sent la cave à fromage.", "Il fait frais, ici."] };
   const atBack = (body) => body.aisle && laneOf(body) <= P(BACK) + 1.5;
   // Contre les rayons du fond (hors de l'allée) : le rayon devant soi.
-  const shelfAt = (body) => (body.aisle && laneOf(body) <= P(FLOOR) + 1 && !inAisle(body.x)
+  const shelfAt = (body) => (body.aisle && laneOf(body) <= P(backAt(body.x / K)) + 1.5 && !inAisle(body.x)
     ? SPOTS.find((spot) => body.x >= P(spot.x1) && body.x < P(spot.x2)) || null : null);
 
   const fx = { frigo: -9, congelo: -9, epicerie: -9, frais: -9, primeurs: -9, caisse: -9, chariots: -9, lid: -9, pallet: -9 };
@@ -233,12 +261,12 @@
   const NPCS = [
     {
       id: "mamie", name: "Mamie Kafette", look: { c: 5, e: 1, h: 0, p: persoOf(3) }, speed: 70, cart: ["lait", "baguette", "pomme"], offset: 0,
-      path: [[-80, 880, 0], [300, 880, 2.5, "Encore des pizzas…"], [850, 840, 0], [850, 640, 0], [830, 528, 6, "Le lait a encore augmenté."], [880, 660, 0], [1100, 870, 0], [1290, 806, 4.5, "Bonjour madame la caissière."], [-90, 905, 30]],
+      path: [[-80, 880, 0], [150, 808, 2.5, "Encore des pizzas…"], [850, 840, 0], [850, 640, 0], [830, 528, 6, "Le lait a encore augmenté."], [880, 660, 0], [1100, 870, 0], [1290, 806, 4.5, "Bonjour madame la caissière."], [-90, 905, 30]],
       talk: ["Laisse-moi passer, jeune.", "De mon temps, le kebab coûtait 1 Kafpoint.", "Tu as vu le prix du lait ?"],
     },
     {
       id: "gamin", name: "Petit Kafou", look: { c: 2, e: 0, h: 1, p: persoOf(1) }, speed: 170, kid: true, offset: 21,
-      path: [[700, 524, 0], [830, 528, 0], [900, 700, 0], [1120, 812, 2, "Une pomme !"], [570, 812, 2.5, "DES BONBONS !"], [700, 900, 0], [800, 790, 0], [830, 528, 0], [690, 524, 40]],
+      path: [[700, 524, 0], [830, 528, 0], [900, 700, 0], [1120, 672, 2, "Une pomme !"], [560, 690, 2.5, "DES BONBONS !"], [700, 900, 0], [800, 790, 0], [830, 528, 0], [690, 524, 40]],
       talk: ["Tu me donnes des Kafpoints ?", "Ma mère est au fond.", "J'ai pas volé de bonbons."],
     },
     {
@@ -720,7 +748,7 @@
     spawn: { x: P(150), y: P(FLOOR), d: 1 },
     surfaces,
     climbs: [ZONE],
-    depth: (y) => scaleAt(y / K),
+    depth: (y, body) => scaleAt(y === null ? backAt(body.x / K) : y / K),
     exits: [
       // Le bord gauche : on ressort devant la porte de la laverie, sur les Toits.
       { side: "left", to: "toits", spawn: { x: 567, y: 631, d: 1 } },
