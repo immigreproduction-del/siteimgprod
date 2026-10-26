@@ -11,10 +11,10 @@
 
   const $ = (selector) => document.querySelector(selector);
   const STORE = "monde-besoins";
-  const FULL = { food: 65 * 60, thirst: 40 * 60 };   // secondes éveillé en marchant pour tout vider
-  const AWAY = 0.4;                                   // une absence (page fermée ou cachée) compte pour 40 % du temps écoulé
+  const FULL = { food: 105 * 60, thirst: 65 * 60 };   // secondes éveillé en marchant pour tout vider
+  const AWAY = 0.25;                                  // une absence (page fermée ou cachée) compte pour 25 % du temps écoulé
   const AWAY_FLOOR = 8;                               // en revenant, jamais en dessous de ça (si on était au-dessus)
-  const JUMP_COST = 0.2;                              // points perdus par saut
+  const JUMP_COST = 0.12;                             // points perdus par saut
   const LEVELS = [25, 10, 0.5];                       // sous 25 % : traîne ; sous 10 % : ultra ralenti ; vide : épuisé
   const NAMES = { food: "Faim", thirst: "Soif" };
 
