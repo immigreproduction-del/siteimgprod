@@ -1102,7 +1102,7 @@
   function livePlace(mine) {
     const box = mine.canvas.getBoundingClientRect();
     const host = mine.stage.getBoundingClientRect();
-    mine.catcher.hidden = mine.big;
+    if (mine.big) mine.catcher.hidden = true;
     // Tant que le live ne tourne pas (Twitch attend souvent un clic), un grand « ▶ » lisible cache son message minuscule.
     mine.cover.hidden = mine.playing;
     mine.holder.style.pointerEvents = mine.online ? "auto" : "none";
@@ -1150,6 +1150,9 @@
     // Assez grand (l'écran volant) : le lecteur à sa vraie taille, donc net ; sinon Twitch veut au moins
     // 400 × 300 : on le fait à cette taille et on le réduit.
     const sharp = width >= 400 && height >= 225;
+    // L'écran volant est assez grand pour qu'on clique directement sur le lecteur Twitch (son « Commencer à
+    // regarder », sa lecture) : pas de grand écran au premier clic. Le petit panneau, lui, s'ouvre en grand.
+    mine.catcher.hidden = sharp;
     const [pw, ph] = sharp ? [width, height] : LIVE.size;
     Object.assign(mine.frame.style, { width: `${pw}px`, height: `${ph}px` });
     const zoom = sharp ? 1 : Math.max(width / pw, height / ph);
@@ -1288,6 +1291,7 @@
     window.removeEventListener("keydown", live.onKey);
     window.removeEventListener("pointerdown", live.onFirst, true);
     window.removeEventListener("keydown", live.onFirst, true);
+    window.removeEventListener("blur", live.onBlur);
     live.holder.remove();
     live.bar.remove();
     live.shade.remove();
@@ -1369,6 +1373,15 @@
     };
     window.addEventListener("pointerdown", mine.onFirst, true);
     window.addEventListener("keydown", mine.onFirst, true);
+    // Un clic dans le lecteur Twitch ne passe pas par la page, mais lui retire le focus : c'est aussi un
+    // premier geste. Puis on rend le clavier au jeu (sinon les flèches iraient au lecteur).
+    mine.onBlur = () => setTimeout(() => {
+      const frame = document.activeElement;
+      if (live !== mine || !(frame instanceof HTMLIFrameElement) || !mine.holder.contains(frame)) return;
+      mine.onFirst();
+      setTimeout(() => frame.blur(), 300);
+    }, 0);
+    window.addEventListener("blur", mine.onBlur);
     slider.addEventListener("input", () => {
       if (live !== mine) return;
       mine.level = Number(slider.value) / 100;
