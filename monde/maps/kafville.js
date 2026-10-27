@@ -1055,13 +1055,28 @@
     c.beginPath();
     screen.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
     c.closePath();
+    // Le live passe sous la toile : on y laisse un trou, et les persos se dessinent ensuite par-dessus.
+    c.save();
+    if (holed()) c.globalCompositeOperation = "destination-out";
     c.fillStyle = "#0e0e10";
     c.fill();
+    c.restore();
     c.lineWidth = 2.4;
     c.strokeStyle = "#ff5fb4";
     c.stroke();
     chaser(c, bulbs, t, { night: false, colors: SCREEN_COLORS, step: 1, size: 3.2 });
   }
+
+  // Le trou de l'écran volant, demandé par le moteur à chaque image pour ne pas y peindre le ciel (qui se
+  // peint à la fin, sous ce qui est déjà dessiné). Tant que le moteur ne le demande pas, pas de trou :
+  // le live reste posé par-dessus la toile, comme avant.
+  let holeAsked = -1e9;
+  const holeQuad = () => inset(screenQuad(lastT), SKY_SCREEN.bezel).map(([x, y]) => [P(x), P(y)]);
+  function skyHole() {
+    holeAsked = performance.now();
+    return live && !live.big && airMix > 0.01 ? holeQuad() : null;
+  }
+  const holed = () => Boolean(live && !live.big && airMix > 0.01 && performance.now() - holeAsked < 1000);
 
   // ---------- Le live Twitch de Kafkalino, dans le panneau ----------
   // Quand Kafkalino est en direct sur Twitch, son live passe dans le panneau, sans le son (un bouton
@@ -1126,7 +1141,11 @@
       mine.placed = "";
       return;
     }
-    Object.assign(mine.holder.style, { zIndex: "", borderRadius: "2px", boxShadow: "none" });
+    // Sous la toile (trouée) quand le moteur le permet, pour que les persos passent devant ; sinon par-dessus.
+    const under = holed();
+    mine.stage.classList.toggle("has-screen", under);
+    Object.assign(mine.holder.style, { zIndex: under ? "" : "1", borderRadius: "2px", boxShadow: "none" });
+    if (!under) mine.canvas.style.pointerEvents = "";
     mine.frame.querySelector("iframe")?.setAttribute("style", "width:100%;height:100%;border:0");
     const k = box.width / W;
     const quad = airMix > 0.01 ? inset(screenQuad(lastT), SKY_SCREEN.bezel) : LIVE.quad;
@@ -1137,7 +1156,7 @@
     const width = Math.hypot(...u);
     const height = Math.hypot(...v);
     // Rien n'a bougé : on ne touche pas au lecteur (chaque retouche refait la mise en page de la page).
-    const key = [tl, tr, br, bl].flat().map(Math.round).join() + mine.playing;
+    const key = [tl, tr, br, bl].flat().map(Math.round).join() + mine.playing + under;
     if (key === mine.placed) return;
     mine.placed = key;
     Object.assign(mine.holder.style, {
@@ -1296,6 +1315,10 @@
     window.removeEventListener("pointerdown", live.onFirst, true);
     window.removeEventListener("keydown", live.onFirst, true);
     window.removeEventListener("blur", live.onBlur);
+    window.removeEventListener("focus", live.onFocus);
+    live.stage.removeEventListener("pointermove", live.onHover);
+    live.stage.classList.remove("has-screen");
+    live.canvas.style.pointerEvents = "";
     live.holder.remove();
     live.bar.remove();
     live.shade.remove();
@@ -1306,7 +1329,9 @@
   function liveTick() {
     const mine = live;
     if (!mine) return;
-    if (!document.hidden && performance.now() - liveSeen > 2500) return liveLeave();
+    // Une autre fenêtre devant : le navigateur ne dessine plus le jeu, ce n'est pas un départ de la carte
+    // (sinon le live serait détruit, donc en pause au retour).
+    if (!document.hidden && document.hasFocus() && performance.now() - liveSeen > 2500) return liveLeave();
     livePlace(mine);
     liveVolume(mine);
     liveCheck(mine);
@@ -1329,7 +1354,8 @@
     Object.assign(cover.style, { position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 6%", textAlign: "center", background: "rgba(14, 10, 22, .92)", color: "#ffe9f4", textShadow: "0 0 12px rgba(255, 80, 190, .8)" });
     catcher.append(cover);
     holder.append(frame, catcher);
-    canvas.after(holder);
+    // Avant la toile : sans z-index, la toile passe devant (écran sous le trou) ; avec, il passe devant elle.
+    canvas.before(holder);
     // Le voile derrière le grand écran : un clic dessus le referme.
     const shade = document.createElement("div");
     shade.hidden = true;
@@ -1386,6 +1412,17 @@
       setTimeout(() => frame.blur(), 300);
     }, 0);
     window.addEventListener("blur", mine.onBlur);
+    // Retour d'une autre fenêtre : le jeu se redessine, ce n'était pas un départ de la carte.
+    mine.onFocus = () => (liveSeen = performance.now());
+    window.addEventListener("focus", mine.onFocus);
+    // Écran sous la toile : la souris au-dessus de l'écran laisse passer les clics jusqu'au lecteur Twitch.
+    mine.onHover = (event) => {
+      if (live !== mine) return;
+      const box = holder.getBoundingClientRect();
+      const over = holed() && mine.online && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      canvas.style.pointerEvents = over ? "none" : "";
+    };
+    stage.addEventListener("pointermove", mine.onHover);
     slider.addEventListener("input", () => {
       if (live !== mine) return;
       mine.level = Number(slider.value) / 100;
@@ -3109,6 +3146,19 @@
   // lanternes et la guirlande du château, les néons, les ampoules, les écrans. Tout s'allume au crépuscule.
   // La nuit du dernier passage de light : animateFront lui laisse alors les bulles.
   let nightOn = 0;
+  // Les lumières de la nuit (le calque « color-dodge » repeindrait le décor) ne touchent pas au trou de l'écran.
+  function lightAround(ctx, t, sky) {
+    if (!holed()) return light(ctx, t, sky);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-10, -10, W + 20, H + 20);
+    holeQuad().forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.clip("evenodd");
+    light(ctx, t, sky);
+    ctx.restore();
+  }
+
   function light(ctx, t, sky) {
     const on = smooth(0.22, 0.6, 1 - sky.light);
     nightOn = on;
@@ -3222,7 +3272,8 @@
     paintBack,
     animate,
     animateFront,
-    animateLight: light,
+    animateLight: lightAround,
+    skyHole,
     onShare,
     shared,
   });
