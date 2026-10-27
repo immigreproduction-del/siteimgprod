@@ -973,6 +973,31 @@
   function livePlace(mine) {
     const box = mine.canvas.getBoundingClientRect();
     const host = mine.stage.getBoundingClientRect();
+    mine.catcher.hidden = mine.big;
+    mine.holder.style.pointerEvents = mine.online ? "auto" : "none";
+    // Grand écran : le même lecteur (sans le recharger), à plat au milieu de la scène, à sa vraie taille
+    // pour rester net, avec ses propres commandes Twitch.
+    if (mine.big) {
+      const width = Math.min(box.width * 0.86, box.height * 0.8 * 16 / 9);
+      const height = width * 9 / 16;
+      Object.assign(mine.holder.style, {
+        left: `${box.left - host.left + (box.width - width) / 2}px`,
+        top: `${box.top - host.top + (box.height - height) / 2}px`,
+        width: `${width}px`,
+        height: `${height}px`,
+        transform: "none",
+        zIndex: "6",
+        borderRadius: "12px",
+        boxShadow: "0 0 0 2px rgba(255, 95, 180, .7), 0 24px 70px rgba(0, 0, 0, .7)",
+      });
+      Object.assign(mine.frame.style, { width: `${width}px`, height: `${height}px`, transform: "none" });
+      mine.frame.querySelector("iframe")?.setAttribute("style", "width:100%;height:100%;border:0");
+      mine.badge.hidden = true;
+      return;
+    }
+    Object.assign(mine.holder.style, { zIndex: "", borderRadius: "2px", boxShadow: "none" });
+    Object.assign(mine.frame.style, { width: `${LIVE.size[0]}px`, height: `${LIVE.size[1]}px` });
+    mine.frame.querySelector("iframe")?.setAttribute("style", "width:100%;height:100%;border:0");
     const k = box.width / W;
     const [tl, tr, br, bl] = LIVE.quad.map(([x, y]) => [box.left - host.left + P(x) * k, box.top - host.top + P(y) * k]);
     const u = [(tr[0] - tl[0] + br[0] - bl[0]) / 2, (tr[1] - tl[1] + br[1] - bl[1]) / 2];
@@ -995,10 +1020,11 @@
     mine.badge.style.font = `800 ${height * 0.1}px/1.25 ${SIGN}`;
   }
 
-  // Son : coupé tant qu'on n'a pas cliqué « Écouter », puis au volume de la musique (0 si tout est coupé).
+  // Son : coupé tant qu'on n'a pas cliqué « Écouter », puis au volume de son curseur (gardé sur l'appareil).
+  const LIVE_LEVEL = "monde-live-volume";
   function liveVolume(mine) {
     if (!mine.player || !mine.online) return;
-    const volume = window.WorldSound?.musicVolume ?? 0.8;
+    const volume = mine.level;
     const heard = mine.listening && volume > 0.01;
     if (heard === mine.heard && Math.abs(volume - mine.volume) < 0.01) return;
     mine.heard = heard;
@@ -1008,8 +1034,26 @@
   }
 
   function liveButton(mine) {
-    mine.button.hidden = !mine.online;
-    mine.button.textContent = mine.listening ? "🔇 Couper le live" : "🔊 Écouter le live";
+    mine.bar.hidden = !mine.online;
+    mine.button.textContent = mine.listening ? "🔇 Couper" : "🔊 Écouter";
+    mine.bigButton.textContent = mine.big ? "✕ Petit écran" : "📺 Grand écran";
+    mine.slider.value = String(Math.round(mine.level * 100));
+  }
+
+  // Grand écran ou retour dans le panneau. En grand, on entend le live et on peut cliquer dans le lecteur
+  // (Twitch y demande parfois un clic « Commencer à regarder » avant de diffuser).
+  function liveBig(mine, big) {
+    if (live !== mine || mine.big === big) return;
+    mine.big = big;
+    mine.shade.hidden = !big;
+    if (big && mine.player) {
+      mine.listening = true;
+      mine.player.play();
+    }
+    mine.heard = null;
+    liveButton(mine);
+    livePlace(mine);
+    liveVolume(mine);
   }
 
   function liveOnline(mine, online) {
@@ -1019,6 +1063,8 @@
     if (online) mine.player.play();
     else {
       mine.listening = false;
+      mine.big = false;
+      mine.shade.hidden = true;
       // Le lecteur coûte des centaines de Mo : hors ligne, on le range (liveTick redemandera).
       mine.player?.destroy();
       mine.player = null;
@@ -1086,8 +1132,10 @@
     clearInterval(live.timer);
     window.removeEventListener("resize", live.onResize);
     live.player?.destroy();
+    window.removeEventListener("keydown", live.onKey);
     live.holder.remove();
-    live.button.remove();
+    live.bar.remove();
+    live.shade.remove();
     live = null;
   }
 
@@ -1112,14 +1160,39 @@
     const badge = document.createElement("span");
     badge.textContent = "● EN DIRECT";
     Object.assign(badge.style, { position: "absolute", left: "4%", top: "6%", padding: "0 .45em", borderRadius: "999px", background: "#e91916", color: "#fff", letterSpacing: ".04em", whiteSpace: "nowrap" });
-    holder.append(frame, badge);
+    // Dans le panneau, un clic sur le live l'ouvre en grand (le lecteur, trop petit, ne reçoit pas les clics).
+    const catcher = document.createElement("div");
+    catcher.title = "Regarder en grand";
+    Object.assign(catcher.style, { position: "absolute", inset: "0", cursor: "zoom-in" });
+    holder.append(frame, badge, catcher);
     canvas.after(holder);
-    const button = document.createElement("button");
+    // Le voile derrière le grand écran : un clic dessus le referme.
+    const shade = document.createElement("div");
+    shade.hidden = true;
+    Object.assign(shade.style, { position: "absolute", inset: "0", zIndex: "5", background: "rgba(8, 4, 16, .72)", cursor: "zoom-out" });
+    holder.before(shade);
+    // Les commandes : écouter / couper, le volume du live, grand écran.
+    const bar = document.createElement("div");
+    bar.hidden = true;
+    Object.assign(bar.style, { position: "absolute", top: "12px", left: "50%", zIndex: "7", display: "flex", alignItems: "center", gap: "8px", transform: "translateX(-50%)" });
+    const tool = (tag) => {
+      const node = document.createElement(tag);
+      node.className = "monde-screen-sound";
+      Object.assign(node.style, { position: "static", transform: "none" });
+      return node;
+    };
+    const button = tool("button");
     button.type = "button";
-    button.className = "monde-screen-sound";
-    button.hidden = true;
-    stage.appendChild(button);
-    const mine = { stage, canvas, holder, frame, badge, button, player: null, online: false, listening: false, heard: null, volume: -1, checked: 0 };
+    const slider = tool("input");
+    Object.assign(slider, { type: "range", min: "0", max: "100", step: "1", title: "Volume du live" });
+    Object.assign(slider.style, { width: "120px", padding: "8px 10px", accentColor: "#ff5fb4" });
+    const bigButton = tool("button");
+    bigButton.type = "button";
+    bar.append(button, slider, bigButton);
+    stage.appendChild(bar);
+    let level = 0.8;
+    try { level = Math.min(1, Math.max(0, Number(localStorage.getItem(LIVE_LEVEL) ?? 0.8))); } catch {}
+    const mine = { stage, canvas, holder, frame, badge, catcher, shade, bar, button, slider, bigButton, player: null, online: false, listening: false, big: false, level, heard: null, volume: -1, checked: 0 };
     live = mine;
     button.addEventListener("click", () => {
       if (live !== mine || !mine.player) return;
@@ -1128,6 +1201,24 @@
       liveButton(mine);
       liveVolume(mine);
     });
+    slider.addEventListener("input", () => {
+      if (live !== mine) return;
+      mine.level = Number(slider.value) / 100;
+      try { localStorage.setItem(LIVE_LEVEL, String(mine.level)); } catch {}
+      if (mine.level > 0.01 && !mine.listening && mine.player) {
+        mine.listening = true;
+        mine.player.play();
+      }
+      liveButton(mine);
+      liveVolume(mine);
+    });
+    bigButton.addEventListener("click", () => liveBig(mine, !mine.big));
+    catcher.addEventListener("click", () => liveBig(mine, true));
+    shade.addEventListener("click", () => liveBig(mine, false));
+    mine.onKey = (event) => {
+      if (event.key === "Escape" && mine.big) liveBig(mine, false);
+    };
+    window.addEventListener("keydown", mine.onKey);
     mine.onResize = () => livePlace(mine);
     window.addEventListener("resize", mine.onResize);
     mine.timer = setInterval(liveTick, 1000);
