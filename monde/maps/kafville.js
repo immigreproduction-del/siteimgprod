@@ -95,6 +95,7 @@
   const ISLAND = span(728, 1012, 428);                     // l'îlot du vote du jour
   const RAMPART = span(-30, 445, 362);
   const COIN_TOP = span(COIN.x - 15, COIN.x + 15, COIN.y - COIN.r);
+  const SOCLE = span(838, 912, 392);
   const BRANCHES = [span(1032, 1235, 486), span(1305, 1440, 417)];
   const surfaces = [
     ...land.surfaces,
@@ -103,7 +104,7 @@
     throneSeat,                                            // le trône du Bon Roi
     span(METER.x1, METER.x2, METER.top),                   // sur le décibelmètre
     ISLAND,
-    span(838, 912, 392),                                   // le socle de la pièce
+    SOCLE,                                                 // le socle de la pièce
     COIN_TOP,                                              // sur la pièce
     span(797, 845, 758),                                   // nénuphar
     // Bouée Kafky trampoline. Le ponton, juste derrière elle sur l'image, reste un décor : il
@@ -566,10 +567,11 @@
   function voteBoard(c, sign, night, pop = 1) {
     const { w, h } = BOARD;
     const box = (m) => [[-w / 2 + m, -h / 2 + m], [w / 2 - m, -h / 2 + m], [w / 2 - m, h / 2 - m], [-w / 2 + m, h / 2 - m]];
+    const spot = spotOf(sign);
     c.save();
-    c.translate(sign.x, sign.y - BOARD.rise);
-    c.rotate(sign.tilt);
-    c.scale(pop, pop);
+    c.translate(spot.x, spot.y);
+    c.rotate(spot.tilt);
+    c.scale(pop * spot.k, pop * spot.k);
     if (!night) {
       paint(c, hand(box(0), { seed: sign.x, amp: 0.5, round: 5 }), { fill: sign.frame, dark: "rgba(0,0,0,.28)", light: "rgba(255,255,255,.2)", shadow: [2, 3], line: 2.8 });
       paint(c, hand(box(8), { seed: sign.x + 1, amp: 0.3, round: 2 }), { fill: sign.panel, line: 1.8, heavy: false });
@@ -674,7 +676,7 @@
       const before = votes.seen[sign.key];
       if (before !== null && target > before) {
         votes.bump[sign.key] = t;
-        burst(sign.key === "keur" ? "heart" : "tear", sign.x, sign.y - 40, 8, t, { spread: 110, up: 90, area: 40 });
+        burst(sign.key === "keur" ? "heart" : "tear", spotOf(sign).x, (spotOf(sign).y + BOARD.rise) - 40, 8, t, { spread: 110, up: 90, area: 40 });
       }
       votes.seen[sign.key] = target;
     }
@@ -682,13 +684,13 @@
     if (!result) return;
     votes.result = null;
     const sign = signOf(result.key);
-    const x = P(sign.x);
-    const y = P(sign.y - 70);
+    const x = P(spotOf(sign).x);
+    const y = P((spotOf(sign).y + BOARD.rise) - 70);
     if (result.status === 200) {
       note("vote", x, y, `+1 ${sign.name.toUpperCase()} !`, t, { big: true, color: sign.color, dur: 3.4 });
       if (result.kafpoints > 0) note("vote-kp", P(PLAQUE.x), ISLAND.y1 - P(105), `+${result.kafpoints} Kafpoints`, t + 0.6, { big: true, color: "#ffd23e", dur: 3 });
-      burst("spark", sign.x, sign.y - 20, 10, t, { spread: 140, up: 110, area: 40 });
-      sfx(sign.key === "keur" ? "jackpot" : "honk", sign.x, sign.y);
+      burst("spark", spotOf(sign).x, (spotOf(sign).y + BOARD.rise) - 20, 10, t, { spread: 140, up: 110, area: 40 });
+      sfx(sign.key === "keur" ? "jackpot" : "honk", spotOf(sign).x, (spotOf(sign).y + BOARD.rise));
     } else if (result.status === 409) {
       const mine = signOf(votes.data?.userChoice);
       note("vote", x, y, mine ? `t'as déjà voté ${mine.name} aujourd'hui` : "t'as déjà voté aujourd'hui", t, { dur: 3 });
@@ -703,8 +705,8 @@
   // demande de confirmation, puis le vote (celui d'un autre arrive par voteShared).
   function voteTap(person, sign, t) {
     if (!person.isMe) return;
-    const x = P(sign.x);
-    const y = P(sign.y - 70);
+    const x = P(spotOf(sign).x);
+    const y = P((spotOf(sign).y + BOARD.rise) - 70);
     const data = votes.data;
     if (!data) {
       voteLoad();
@@ -724,7 +726,7 @@
     }
     votes.armed = { key: sign.key, at: t };
     note("vote", x, y, `resaute pour voter ${sign.name}`, t, { dur: 6 });
-    sfx("blip", sign.x, sign.y, 0.6);
+    sfx("blip", spotOf(sign).x, (spotOf(sign).y + BOARD.rise), 0.6);
   }
 
   // En posant le pied sur l'îlot : les chiffres frais, et où on en est.
@@ -753,8 +755,8 @@
     // Pas encore lu le site : ces chiffres en attendant, et mon vote à moi avec la lecture.
     if (!votes.data) voteLoad();
     voteTake({ ...(votes.data || { day: state.d }), counts });
-    note(`vote-${sign.key}`, P(sign.x), P(sign.y - 98), `${String(person?.name || "quelqu'un").slice(0, 18)} : +1 ${sign.name}`, t, { color: sign.color, dur: 3.2 });
-    sfx(sign.key === "keur" ? "jackpot" : "honk", sign.x, sign.y, 0.7);
+    note(`vote-${sign.key}`, P(spotOf(sign).x), P((spotOf(sign).y + BOARD.rise) - 98), `${String(person?.name || "quelqu'un").slice(0, 18)} : +1 ${sign.name}`, t, { color: sign.color, dur: 3.2 });
+    sfx(sign.key === "keur" ? "jackpot" : "honk", spotOf(sign).x, (spotOf(sign).y + BOARD.rise), 0.7);
   }
 
   // ---------- Les objets partagés ----------
@@ -818,10 +820,13 @@
       const age = t - votes.bump[sign.key];
       const pop = age >= 0 && age < 1.2 ? 1 + 0.18 * Math.exp(-age * 4) * Math.abs(Math.cos(age * 9)) : 1;
       const armed = votes.armed?.key === sign.key && t - votes.armed.at < 6;
+      const spot = spotOf(sign);
+      if (!night && spot.post) stroke(c, [[spot.x, spot.y + 20], [spot.x, spot.post]], { width: 7, color: INK, inner: "#8a5530", innerWidth: 4 });
       if (armed && !night) {
         c.save();
-        c.translate(sign.x, sign.y - BOARD.rise);
-        c.rotate(sign.tilt);
+        c.translate(spot.x, spot.y);
+        c.rotate(spot.tilt);
+        c.scale(spot.k, spot.k);
         c.globalAlpha *= 0.55 + 0.45 * Math.sin(t * 9);
         Art.roundRect(c, -BOARD.w / 2 - 5, -BOARD.h / 2 - 5, BOARD.w + 10, BOARD.h + 10, 9);
         c.lineWidth = 4;
@@ -831,10 +836,10 @@
       }
       voteBoard(c, sign, night, pop);
       if (!lead) continue;
-      const [ux, uy] = [Math.sin(sign.tilt), -Math.cos(sign.tilt)];
-      const top = (BOARD.h / 2) * pop;
-      const [x, y] = [sign.x + ux * (top + 14), sign.y - BOARD.rise + uy * (top + 14)];
-      if (sign.key === lead) crown(c, x, y + Math.sin(t * 2.4) * 1.5, sign.tilt);
+      const [ux, uy] = [Math.sin(spot.tilt), -Math.cos(spot.tilt)];
+      const top = (BOARD.h / 2) * pop * spot.k;
+      const [x, y] = [spot.x + ux * (top + 14), spot.y + uy * (top + 14)];
+      if (sign.key === lead) crown(c, x, y + Math.sin(t * 2.4) * 1.5, spot.tilt);
       else if (!night) rainCloud(c, x + ux * 14, y + uy * 14, t);
     }
   }
@@ -934,6 +939,117 @@
     c.restore();
   }
 
+  // ---------- L'écran volant, quand Kafkalino est en direct ----------
+  // En direct, les panneaux keur keur / ouin ouin descendent au bord de la mare (on y vote en sautant
+  // dessous, depuis le sol) et un écran géant, porté par deux montgolfières Kafky, descend au-dessus de
+  // l'îlot : le live y passe en grand, net (le lecteur est à sa vraie taille). La pièce et son socle
+  // s'effacent derrière lui, leurs surfaces aussi. Fin du direct : l'écran remonte, tout revient.
+  // Même chose chez tout le monde : c'est le serveur du jeu qui dit si Kafkalino est en direct (WorldLive).
+  const SKY_SCREEN = { x1: 456, x2: 1300, y1: 10, y2: 484, bezel: 12 };
+  const BANK = { keur: { x: 1226, tilt: -0.08, k: 0.75 }, ouin: { x: 1302, tilt: 0.08, k: 0.75 } };
+  const SCREEN_COLORS = [["#ffe0f2", "#9a4a78", [255, 110, 210]], ["#fff1b8", "#8a6a2a", [255, 200, 90]]];
+  const onAir = () => (LIVE.channel === "kafkalino" ? window.WorldLive?.on === true : Boolean(live?.online));
+  const HIDDEN = [SOCLE, COIN_TOP].map((surface) => ({ surface, x1: surface.x1, x2: surface.x2 }));
+  let airMix = 0;
+  const airEase = () => smooth(0, 1, airMix);
+  const aired = () => airMix > 0.5;
+
+  // L'écran descend (ou remonte) en trois secondes ; à mi-course la pièce et son socle disparaissent.
+  function airUpdate(dt) {
+    const target = onAir() ? 1 : 0;
+    airMix = target > airMix ? Math.min(target, airMix + dt / 3) : Math.max(target, airMix - dt / 3);
+    for (const hidden of HIDDEN) {
+      hidden.surface.x1 = aired() ? -9999 : hidden.x1;
+      hidden.surface.x2 = aired() ? -9998 : hidden.x2;
+    }
+  }
+
+  // Où est un panneau du vote : sur l'îlot, au bord de la mare, ou entre les deux (un saut en arc).
+  // post : le bas de son poteau au bord de la mare.
+  function spotOf(sign) {
+    const e = airEase();
+    const home = { x: sign.x, y: sign.y - BOARD.rise, tilt: sign.tilt, k: 1, post: 0 };
+    if (e <= 0) return home;
+    const bank = BANK[sign.key];
+    const ground = gy(P(bank.x)) / K;
+    return {
+      x: lerp(home.x, bank.x, e),
+      y: lerp(home.y, ground - 58, e) - Math.sin(e * Math.PI) * 120,
+      tilt: lerp(home.tilt, bank.tilt, e),
+      k: lerp(1, bank.k, e),
+      post: e > 0.97 ? ground + 3 : 0,
+    };
+  }
+
+  // Les coins de l'écran (le cadre compris), là où il en est : il descend du ciel puis se balance un peu.
+  function screenQuad(t) {
+    const e = airEase();
+    const dy = -(1 - e) * 470 + Math.sin(t * 0.7) * 2.5 * e;
+    const { x1, x2, y1, y2 } = SKY_SCREEN;
+    return [[x1, y1 + dy], [x2, y1 + dy], [x2, y2 + dy], [x1, y2 + dy]];
+  }
+  const inset = (quad, m) => [[quad[0][0] + m, quad[0][1] + m], [quad[1][0] - m, quad[1][1] + m], [quad[2][0] - m, quad[2][1] - m], [quad[3][0] + m, quad[3][1] - m]];
+
+  // Une montgolfière Kafky : tête de cochon rose, oreilles, groin, et sa petite nacelle.
+  function pigBalloon(c, x, y) {
+    c.save();
+    c.translate(x, y);
+    c.lineJoin = "round";
+    for (const side of [-1, 1]) paint(c, [[side * 9, -18], [side * 21, -27], [side * 19, -10]], { fill: "#f59ac0", line: 2.2, heavy: false });
+    c.beginPath();
+    c.arc(0, 0, 23, 0, TAU);
+    c.fillStyle = "#ffb3d1";
+    c.fill();
+    c.lineWidth = 2.6;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.beginPath();
+    c.ellipse(0, 6, 9, 6.5, 0, 0, TAU);
+    c.fillStyle = "#f58ab4";
+    c.fill();
+    c.lineWidth = 1.8;
+    c.stroke();
+    c.fillStyle = INK;
+    for (const dx of [-3.2, 3.2]) {
+      c.beginPath();
+      c.ellipse(dx, 6, 1.6, 2.4, 0, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.arc(dx * 2.6, -5, 2.2, 0, TAU);
+      c.fill();
+    }
+    paint(c, [[-8, 30], [8, 30], [6, 40], [-6, 40]], { fill: "#9b6238", line: 1.8, heavy: false });
+    for (const side of [-1, 1]) stroke(c, [[side * 13, 19], [side * 7, 30]], { width: 1.4, color: "#5a3a22" });
+    c.restore();
+  }
+
+  // L'écran : cordes et montgolfières, cadre violet sombre à liseré rose, ampoules qui courent, l'écran
+  // noir (le live passe par-dessus). La nuit, seules les ampoules sont repeintes, allumées.
+  function skyScreen(c, t, night) {
+    if (airMix <= 0) return;
+    const quad = screenQuad(t);
+    const bulbs = around(inset(quad, 6), 44);
+    if (night) return chaser(c, bulbs, t, { night: true, colors: SCREEN_COLORS, step: 1, size: 3.6 });
+    const [[x1, y1], , [x2]] = quad;
+    for (const [ax, bx] of [[x1 + 10, x1 - 34], [x2 - 10, x2 + 34]]) {
+      const by = y1 + 26 + Math.sin(t * 1.1 + bx) * 4;
+      stroke(c, [[ax, y1 + 3], [bx - 7, by + 30]], { width: 1.8, color: "#5a3a22" });
+      stroke(c, [[ax, y1 + 3], [bx + 7, by + 30]], { width: 1.8, color: "#5a3a22" });
+      pigBalloon(c, bx, by);
+    }
+    paint(c, hand(quad, { seed: 404, amp: 0.4, round: 10 }), { fill: "#2a1638", dark: "rgba(0,0,0,.35)", light: "rgba(255,255,255,.12)", shadow: [3, 5], line: 3 });
+    const screen = inset(quad, SKY_SCREEN.bezel);
+    c.beginPath();
+    screen.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fillStyle = "#0e0e10";
+    c.fill();
+    c.lineWidth = 2.4;
+    c.strokeStyle = "#ff5fb4";
+    c.stroke();
+    chaser(c, bulbs, t, { night: false, colors: SCREEN_COLORS, step: 1, size: 3.2 });
+  }
+
   // ---------- Le live Twitch de Kafkalino, dans le panneau ----------
   // Quand Kafkalino est en direct sur Twitch, son live passe dans le panneau, sans le son (un bouton
   // l'active, au volume du curseur « Musique »). Le lecteur Twitch (rien sur nos quotas) n'est chargé
@@ -998,10 +1114,10 @@
       return;
     }
     Object.assign(mine.holder.style, { zIndex: "", borderRadius: "2px", boxShadow: "none" });
-    Object.assign(mine.frame.style, { width: `${LIVE.size[0]}px`, height: `${LIVE.size[1]}px` });
     mine.frame.querySelector("iframe")?.setAttribute("style", "width:100%;height:100%;border:0");
     const k = box.width / W;
-    const [tl, tr, br, bl] = LIVE.quad.map(([x, y]) => [box.left - host.left + P(x) * k, box.top - host.top + P(y) * k]);
+    const quad = airMix > 0.01 ? inset(screenQuad(lastT), SKY_SCREEN.bezel) : LIVE.quad;
+    const [tl, tr, br, bl] = quad.map(([x, y]) => [box.left - host.left + P(x) * k, box.top - host.top + P(y) * k]);
     const u = [(tr[0] - tl[0] + br[0] - bl[0]) / 2, (tr[1] - tl[1] + br[1] - bl[1]) / 2];
     const v = [(bl[0] - tl[0] + br[0] - tr[0]) / 2, (bl[1] - tl[1] + br[1] - tr[1]) / 2];
     const center = [(tl[0] + tr[0] + br[0] + bl[0]) / 4, (tl[1] + tr[1] + br[1] + bl[1]) / 4];
@@ -1014,8 +1130,12 @@
       height: `${height}px`,
       transform: `matrix(${u[0] / width}, ${u[1] / width}, ${v[0] / height}, ${v[1] / height}, 0, 0)`,
     });
-    const [pw, ph] = LIVE.size;
-    const zoom = Math.max(width / pw, height / ph);
+    // Assez grand (l'écran volant) : le lecteur à sa vraie taille, donc net ; sinon Twitch veut au moins
+    // 400 × 300 : on le fait à cette taille et on le réduit.
+    const sharp = width >= 400 && height >= 225;
+    const [pw, ph] = sharp ? [width, height] : LIVE.size;
+    Object.assign(mine.frame.style, { width: `${pw}px`, height: `${ph}px` });
+    const zoom = sharp ? 1 : Math.max(width / pw, height / ph);
     mine.frame.style.transform = `translate(${(width - pw * zoom) / 2}px, ${(height - ph * zoom) / 2}px) scale(${zoom})`;
     // Le badge seulement si le panneau est assez grand pour qu'il ne cache pas le live (pas sur téléphone).
     mine.badge.hidden = height < 60;
@@ -1150,6 +1270,8 @@
     window.removeEventListener("resize", live.onResize);
     live.player?.destroy();
     window.removeEventListener("keydown", live.onKey);
+    window.removeEventListener("pointerdown", live.onFirst, true);
+    window.removeEventListener("keydown", live.onFirst, true);
     live.holder.remove();
     live.bar.remove();
     live.shade.remove();
@@ -1195,7 +1317,7 @@
     // Les commandes : écouter / couper, le volume du live, grand écran.
     const bar = document.createElement("div");
     bar.hidden = true;
-    Object.assign(bar.style, { position: "absolute", top: "12px", left: "50%", zIndex: "7", display: "flex", alignItems: "center", gap: "8px", transform: "translateX(-50%)" });
+    Object.assign(bar.style, { position: "absolute", bottom: "12px", left: "12px", zIndex: "7", display: "flex", alignItems: "center", gap: "8px" });
     const tool = (tag) => {
       const node = document.createElement(tag);
       node.className = "monde-screen-sound";
@@ -1218,10 +1340,22 @@
     button.addEventListener("click", () => {
       if (live !== mine || !mine.player) return;
       mine.listening = !mine.listening;
+      mine.muted = !mine.listening;
       mine.player.play();
       liveButton(mine);
       liveVolume(mine);
     });
+    // Le navigateur ne laisse pas une page jouer du son avant un geste : le premier clic ou la première
+    // touche dans le jeu allume le son du live (sauf si on l'a coupé soi-même).
+    mine.onFirst = () => {
+      if (live !== mine || mine.listening || mine.muted || !mine.player || !mine.online) return;
+      mine.listening = true;
+      mine.player.play();
+      liveButton(mine);
+      liveVolume(mine);
+    };
+    window.addEventListener("pointerdown", mine.onFirst, true);
+    window.addEventListener("keydown", mine.onFirst, true);
     slider.addEventListener("input", () => {
       if (live !== mine) return;
       mine.level = Number(slider.value) / 100;
@@ -1251,6 +1385,7 @@
   function liveFrame() {
     liveSeen = performance.now();
     if (!live) liveEnter();
+    else if (airMix > 0) livePlace(live);
   }
 
   // ---------- Trésors enterrés, vus en coupe dans la terre ----------
@@ -2629,8 +2764,8 @@
   // site, voir voteTap).
   function vote(person, sign, t) {
     const keur = sign.key === "keur";
-    burst(keur ? "heart" : "tear", sign.x, sign.y - 4, 7, t, { spread: 90, up: keur ? 60 : 120, area: 30 });
-    sfx(keur ? "mwah" : "honk", sign.x, sign.y, 0.6);
+    burst(keur ? "heart" : "tear", spotOf(sign).x, (spotOf(sign).y + BOARD.rise) - 4, 7, t, { spread: 90, up: keur ? 60 : 120, area: 30 });
+    sfx(keur ? "mwah" : "honk", spotOf(sign).x, (spotOf(sign).y + BOARD.rise), 0.6);
     voteTap(person, sign, t);
   }
 
@@ -2669,8 +2804,9 @@
         } else useAt(person)?.use(person, t);
       }
       // Un saut qui part de l'îlot, sous un panneau.
-      if (body.jumped !== was.jumped && Math.abs(body.y - ISLAND.y1) < 24) {
-        const sign = SIGNS.find((s) => Math.abs(body.x / K - s.x) < 34);
+      const from = aired() ? gy(body.x) : ISLAND.y1;
+      if (body.jumped !== was.jumped && Math.abs(body.y - from) < 24) {
+        const sign = SIGNS.find((s) => Math.abs(body.x / K - spotOf(s).x) < 34);
         if (sign) vote(person, sign, t);
       }
       if (body.landed !== was.landed && body.ground) {
@@ -2702,7 +2838,8 @@
     if (!me) return;
     const spot = useAt(me);
     const body = me.body;
-    const sign = !spot && body.ground === ISLAND && votes.data && !votes.data.userChoice && SIGNS.find((s) => Math.abs(body.x / K - s.x) < 34);
+    const footing = aired() ? land.surfaces.includes(body.ground) : body.ground === ISLAND;
+    const sign = !spot && footing && votes.data && !votes.data.userChoice && SIGNS.find((s) => Math.abs(body.x / K - spotOf(s).x) < 34);
     if (!spot && !sign) return;
     const x = spot ? P(spot.x) : body.x;
     const y = body.y - 92 + Math.sin(t * 6) * 4;
@@ -2742,11 +2879,13 @@
     uses(t, crowd);
     wheelUpdate(t);
     voteUpdate(t, dt);
+    airUpdate(dt);
 
     onImage(ctx, (c) => {
       prisoner(c, t);
       chalkboard(c, t);
       tree(c, t);
+      skyScreen(c, t, false);
       voteDecor(c, t, false);
       voteGauge(c);
       garland(c, t, false);
@@ -2768,9 +2907,9 @@
         c.restore();
       }
 
-      coin(c, t);
+      if (!aired()) coin(c, t);
       const shine = (t * 0.6) % 3;
-      if (shine < 0.4) {
+      if (shine < 0.4 && !aired()) {
         c.save();
         c.globalAlpha = Math.sin((shine / 0.4) * Math.PI);
         sparkle(c, COIN.x + 14, COIN.y - 17, 10);
@@ -2987,10 +3126,11 @@
       banner(c);
       bonRoi(c);
       arrows(c);
+      skyScreen(c, t, true);
       voteDecor(c, t, true);
       plaqueTitle(c);
       voteGauge(c);
-      coin(c, t);
+      if (!aired()) coin(c, t);
       c.globalAlpha = on;
       garland(c, t, true);
       LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, true));
