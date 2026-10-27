@@ -71,9 +71,9 @@
   const PORTHOLES = [[1470, 617], [1509, 617]];
   const POSTER = [[1539, 603], [1571, 603], [1571, 649], [1539, 649]];
   // Le panneau du live, agrandi : on repeint celui de l'illustration (découpé dans l'image, la même
-  // finesse) 1,25 fois plus grand, posé au même endroit sur ses poteaux. BOARD_CUT : le panneau, ses
+  // finesse) 1,45 fois plus grand, sur ses poteaux, poussé un peu à gauche pour tenir dans l'image. BOARD_CUT : le panneau, ses
   // poteaux du haut et ses lianes, sans ce qui est dessous ; SCREEN_QUAD : l'écran sombre (coins relevés).
-  const BIG = { x: 1501, y: 287, k: 1.25 };
+  const BIG = { x: 1575, y: 287, k: 1.45 };
   const big = ([x, y]) => [BIG.x + (x - BIG.x) * BIG.k, BIG.y + (y - BIG.y) * BIG.k];
   const BOARD_CUT = [[1360, 112], [1642, 112], [1642, 281], [1617, 281], [1387, 292], [1360, 293]];
   const BILLBOARD = [[1403, 164], [1598, 146], [1600, 260], [1404, 272]].map(big);
@@ -974,6 +974,8 @@
     const box = mine.canvas.getBoundingClientRect();
     const host = mine.stage.getBoundingClientRect();
     mine.catcher.hidden = mine.big;
+    // Tant que le live ne tourne pas (Twitch attend souvent un clic), un grand « ▶ » lisible cache son message minuscule.
+    mine.cover.hidden = mine.playing;
     mine.holder.style.pointerEvents = mine.online ? "auto" : "none";
     // Grand écran : le même lecteur (sans le recharger), à plat au milieu de la scène, à sa vraie taille
     // pour rester net, avec ses propres commandes Twitch.
@@ -1018,6 +1020,7 @@
     // Le badge seulement si le panneau est assez grand pour qu'il ne cache pas le live (pas sur téléphone).
     mine.badge.hidden = height < 60;
     mine.badge.style.font = `800 ${height * 0.1}px/1.25 ${SIGN}`;
+    mine.cover.style.font = `800 ${Math.max(12, height * 0.13)}px/1.2 ${SIGN}`;
   }
 
   // Son : coupé tant qu'on n'a pas cliqué « Écouter », puis au volume de son curseur (gardé sur l'appareil).
@@ -1064,6 +1067,7 @@
     else {
       mine.listening = false;
       mine.big = false;
+      mine.playing = false;
       mine.shade.hidden = true;
       // Le lecteur coûte des centaines de Mo : hors ligne, on le range (liveTick redemandera).
       mine.player?.destroy();
@@ -1112,6 +1116,13 @@
       });
   }
 
+  // La meilleure qualité proposée (« source » si elle y est) : le panneau est grand, l'image doit être nette.
+  function liveBest(player) {
+    const list = player.getQualities?.() || [];
+    const best = list.find((q) => q.group === "chunked") || list.find((q) => q.group && q.group !== "auto");
+    if (best && player.getQuality?.() !== best.group) player.setQuality(best.group);
+  }
+
   function liveStart(mine) {
     return loadTwitch()
       .then((Twitch) => {
@@ -1119,8 +1130,14 @@
         const [width, height] = LIVE.size;
         const player = new Twitch.Player(mine.frame, { channel: LIVE.channel, width, height, autoplay: true, muted: true, parent: [location.hostname] });
         mine.player = player;
+        mine.playing = false;
         player.addEventListener(Twitch.Player.ONLINE, () => liveOnline(mine, true));
-        player.addEventListener(Twitch.Player.PLAYING, () => liveOnline(mine, true));
+        player.addEventListener(Twitch.Player.PLAYING, () => {
+          mine.playing = true;
+          liveBest(player);
+          setTimeout(() => liveBest(player), 4000);
+          liveOnline(mine, true);
+        });
         player.addEventListener(Twitch.Player.OFFLINE, () => liveOnline(mine, false));
         player.addEventListener(Twitch.Player.ENDED, () => liveOnline(mine, false));
       })
@@ -1164,6 +1181,10 @@
     const catcher = document.createElement("div");
     catcher.title = "Regarder en grand";
     Object.assign(catcher.style, { position: "absolute", inset: "0", cursor: "zoom-in" });
+    const cover = document.createElement("div");
+    cover.textContent = "▶ Clique pour lancer le live";
+    Object.assign(cover.style, { position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 6%", textAlign: "center", background: "rgba(14, 10, 22, .92)", color: "#ffe9f4", textShadow: "0 0 12px rgba(255, 80, 190, .8)" });
+    catcher.append(cover);
     holder.append(frame, badge, catcher);
     canvas.after(holder);
     // Le voile derrière le grand écran : un clic dessus le referme.
@@ -1192,7 +1213,7 @@
     stage.appendChild(bar);
     let level = 0.8;
     try { level = Math.min(1, Math.max(0, Number(localStorage.getItem(LIVE_LEVEL) ?? 0.8))); } catch {}
-    const mine = { stage, canvas, holder, frame, badge, catcher, shade, bar, button, slider, bigButton, player: null, online: false, listening: false, big: false, level, heard: null, volume: -1, checked: 0 };
+    const mine = { stage, canvas, holder, frame, badge, catcher, cover, shade, bar, button, slider, bigButton, player: null, online: false, playing: false, listening: false, big: false, level, heard: null, volume: -1, checked: 0 };
     live = mine;
     button.addEventListener("click", () => {
       if (live !== mine || !mine.player) return;
