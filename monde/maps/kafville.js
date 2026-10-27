@@ -981,17 +981,18 @@
     };
   }
 
-  // Les coins de l'écran (le cadre compris), là où il en est : il descend du ciel puis se balance un peu.
+  // Les coins de l'écran (le cadre compris), là où il en est : il descend du ciel puis reste immobile
+  // (le lecteur Twitch le suit : le bouger à chaque image ferait ramer tout l'ordinateur).
   function screenQuad(t) {
     const e = airEase();
-    const dy = -(1 - e) * 470 + Math.sin(t * 0.7) * 2.5 * e;
+    const dy = -(1 - e) * 470;
     const { x1, x2, y1, y2 } = SKY_SCREEN;
     return [[x1, y1 + dy], [x2, y1 + dy], [x2, y2 + dy], [x1, y2 + dy]];
   }
   const inset = (quad, m) => [[quad[0][0] + m, quad[0][1] + m], [quad[1][0] - m, quad[1][1] + m], [quad[2][0] - m, quad[2][1] - m], [quad[3][0] + m, quad[3][1] - m]];
 
   // Une montgolfière Kafky : tête de cochon rose, oreilles, groin, et sa petite nacelle.
-  function pigBalloon(c, x, y) {
+  function screenBalloon(c, x, y) {
     c.save();
     c.translate(x, y);
     c.lineJoin = "round";
@@ -1030,14 +1031,26 @@
     const quad = screenQuad(t);
     const bulbs = around(inset(quad, 6), 44);
     if (night) return chaser(c, bulbs, t, { night: true, colors: SCREEN_COLORS, step: 1, size: 3.6 });
-    const [[x1, y1], , [x2]] = quad;
+    const [[x1, y1], , [x2, y2]] = quad;
     for (const [ax, bx] of [[x1 + 10, x1 - 34], [x2 - 10, x2 + 34]]) {
       const by = y1 + 26 + Math.sin(t * 1.1 + bx) * 4;
       stroke(c, [[ax, y1 + 3], [bx - 7, by + 30]], { width: 1.8, color: "#5a3a22" });
       stroke(c, [[ax, y1 + 3], [bx + 7, by + 30]], { width: 1.8, color: "#5a3a22" });
-      pigBalloon(c, bx, by);
+      screenBalloon(c, bx, by);
     }
-    paint(c, hand(quad, { seed: 404, amp: 0.4, round: 10 }), { fill: "#2a1638", dark: "rgba(0,0,0,.35)", light: "rgba(255,255,255,.12)", shadow: [3, 5], line: 3 });
+    // Un simple rectangle arrondi : le cadre fait la moitié de la carte et se repeint à chaque image,
+    // les ombres découpées de paint() coûtaient à elles seules 15 ms par image.
+    c.save();
+    Art.roundRect(c, x1 + 3, y1 + 5, x2 - x1, y2 - y1, 10);
+    c.fillStyle = "rgba(0, 0, 0, .28)";
+    c.fill();
+    Art.roundRect(c, x1, y1, x2 - x1, y2 - y1, 10);
+    c.fillStyle = "#2a1638";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.restore();
     const screen = inset(quad, SKY_SCREEN.bezel);
     c.beginPath();
     screen.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
@@ -1110,7 +1123,7 @@
       });
       Object.assign(mine.frame.style, { width: `${width}px`, height: `${height}px`, transform: "none" });
       mine.frame.querySelector("iframe")?.setAttribute("style", "width:100%;height:100%;border:0");
-      mine.badge.hidden = true;
+      mine.placed = "";
       return;
     }
     Object.assign(mine.holder.style, { zIndex: "", borderRadius: "2px", boxShadow: "none" });
@@ -1123,6 +1136,10 @@
     const center = [(tl[0] + tr[0] + br[0] + bl[0]) / 4, (tl[1] + tr[1] + br[1] + bl[1]) / 4];
     const width = Math.hypot(...u);
     const height = Math.hypot(...v);
+    // Rien n'a bougé : on ne touche pas au lecteur (chaque retouche refait la mise en page de la page).
+    const key = [tl, tr, br, bl].flat().map(Math.round).join() + mine.playing;
+    if (key === mine.placed) return;
+    mine.placed = key;
     Object.assign(mine.holder.style, {
       left: `${center[0] - (u[0] + v[0]) / 2}px`,
       top: `${center[1] - (u[1] + v[1]) / 2}px`,
@@ -1137,9 +1154,6 @@
     Object.assign(mine.frame.style, { width: `${pw}px`, height: `${ph}px` });
     const zoom = sharp ? 1 : Math.max(width / pw, height / ph);
     mine.frame.style.transform = `translate(${(width - pw * zoom) / 2}px, ${(height - ph * zoom) / 2}px) scale(${zoom})`;
-    // Le badge seulement si le panneau est assez grand pour qu'il ne cache pas le live (pas sur téléphone).
-    mine.badge.hidden = height < 60;
-    mine.badge.style.font = `800 ${height * 0.1}px/1.25 ${SIGN}`;
     mine.cover.style.font = `800 ${Math.max(12, height * 0.13)}px/1.2 ${SIGN}`;
   }
 
@@ -1236,10 +1250,12 @@
       });
   }
 
-  // La meilleure qualité proposée (« source » si elle y est) : le panneau est grand, l'image doit être nette.
+  // Une image nette sans faire ramer l'ordinateur : la meilleure qualité jusqu'à 720p (la « source » en
+  // 1080p60 se décode lourdement pour un écran qui fait la moitié de la carte).
   function liveBest(player) {
-    const list = player.getQualities?.() || [];
-    const best = list.find((q) => q.group === "chunked") || list.find((q) => q.group && q.group !== "auto");
+    const list = (player.getQualities?.() || []).filter((q) => q.group && q.group !== "auto");
+    const lines = (q) => parseInt(q.name, 10) || 0;
+    const best = list.filter((q) => lines(q) && lines(q) <= 720).sort((a, b) => lines(b) - lines(a) || b.name.localeCompare(a.name))[0] || list.at(-1);
     if (best && player.getQuality?.() !== best.group) player.setQuality(best.group);
   }
 
@@ -1296,9 +1312,6 @@
     Object.assign(holder.style, { position: "absolute", overflow: "hidden", pointerEvents: "none", background: "#0e0e10", borderRadius: "2px", transformOrigin: "0 0", opacity: "0", transition: "opacity .8s" });
     const frame = document.createElement("div");
     Object.assign(frame.style, { position: "absolute", left: "0", top: "0", width: `${LIVE.size[0]}px`, height: `${LIVE.size[1]}px`, transformOrigin: "0 0" });
-    const badge = document.createElement("span");
-    badge.textContent = "● EN DIRECT";
-    Object.assign(badge.style, { position: "absolute", left: "4%", top: "6%", padding: "0 .45em", borderRadius: "999px", background: "#e91916", color: "#fff", letterSpacing: ".04em", whiteSpace: "nowrap" });
     // Dans le panneau, un clic sur le live l'ouvre en grand (le lecteur, trop petit, ne reçoit pas les clics).
     const catcher = document.createElement("div");
     catcher.title = "Regarder en grand";
@@ -1307,7 +1320,7 @@
     cover.textContent = "▶ Clique pour lancer le live";
     Object.assign(cover.style, { position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 6%", textAlign: "center", background: "rgba(14, 10, 22, .92)", color: "#ffe9f4", textShadow: "0 0 12px rgba(255, 80, 190, .8)" });
     catcher.append(cover);
-    holder.append(frame, badge, catcher);
+    holder.append(frame, catcher);
     canvas.after(holder);
     // Le voile derrière le grand écran : un clic dessus le referme.
     const shade = document.createElement("div");
@@ -1335,7 +1348,7 @@
     stage.appendChild(bar);
     let level = 0.8;
     try { level = Math.min(1, Math.max(0, Number(localStorage.getItem(LIVE_LEVEL) ?? 0.8))); } catch {}
-    const mine = { stage, canvas, holder, frame, badge, catcher, cover, shade, bar, button, slider, bigButton, player: null, online: false, playing: false, listening: false, big: false, level, heard: null, volume: -1, checked: 0 };
+    const mine = { stage, canvas, holder, frame, catcher, cover, shade, bar, button, slider, bigButton, player: null, online: false, playing: false, listening: false, big: false, level, heard: null, volume: -1, checked: 0 };
     live = mine;
     button.addEventListener("click", () => {
       if (live !== mine || !mine.player) return;
@@ -1385,7 +1398,7 @@
   function liveFrame() {
     liveSeen = performance.now();
     if (!live) liveEnter();
-    else if (airMix > 0) livePlace(live);
+    else if (airMix > 0 && airMix < 1) livePlace(live);
   }
 
   // ---------- Trésors enterrés, vus en coupe dans la terre ----------
