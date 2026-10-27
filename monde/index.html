@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=28" />
+    <link rel="stylesheet" href="/monde/monde.css?v=29" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -149,6 +149,8 @@
           <label class="monde-sound-row" for="mondeSoundBoard"><span>Soundboard</span><output id="mondeSoundBoardValue">70</output></label>
           <input id="mondeSoundBoard" type="range" min="0" max="100" step="1" value="70" aria-describedby="mondeSoundBoardHelp" />
           <p class="monde-sound-help" id="mondeSoundBoardHelp">Les sons lancés par les joueurs. À 0, tu ne les entends plus.</p>
+          <label class="monde-sound-row" for="mondeSoundAlerts"><span>Sons des messages</span><input id="mondeSoundAlerts" type="checkbox" checked aria-describedby="mondeSoundAlertsHelp" /></label>
+          <p class="monde-sound-help" id="mondeSoundAlertsHelp">La clochette quand quelqu'un écrit ou te chuchote. Gardée même son coupé, et si le jeu est en arrière-plan.</p>
           <button class="monde-button" id="mondeSoundMute" type="button">Couper le son</button>
         </section>
 
@@ -304,7 +306,7 @@
     <script src="/monde/props.js?v=1" defer></script>
     <script src="/monde/sky.js?v=2" defer></script>
     <script src="/monde/frogs.js?v=8" defer></script>
-    <script src="/monde/sound.js?v=21" defer></script>
+    <script src="/monde/sound.js?v=22" defer></script>
     <script src="/monde/maps.js?v=7" defer></script>
     <script src="/monde/maps/kafville.js?v=33" defer></script>
     <script src="/monde/maps/plage.js?v=14" defer></script>
@@ -337,6 +339,6 @@
     <script src="/monde/besoins.js?v=3" defer></script>
     <script src="/monde/inventaire.js?v=2" defer></script>
     <script src="/monde/arrosoir.js?v=3" defer></script>
-    <script src="/monde/app.js?v=50" defer></script>
+    <script src="/monde/app.js?v=51" defer></script>
   </body>
 </html>

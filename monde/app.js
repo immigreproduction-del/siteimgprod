@@ -1868,6 +1868,7 @@
     const radioValue = $("#mondeSoundRadioValue");
     const board = $("#mondeSoundBoard");
     const boardValue = $("#mondeSoundBoardValue");
+    const alerts = $("#mondeSoundAlerts");
     if (!Sound) { open.hidden = true; return; }
     const render = () => {
       const { settings } = Sound;
@@ -1877,7 +1878,8 @@
       radioValue.textContent = radio.value;
       board.value = String(Math.round(settings.boardVolume * 100));
       boardValue.textContent = board.value;
-      mute.textContent = settings.muted ? "Remettre le son" : "Couper le son";
+      alerts.checked = settings.alerts;
+      mute.textContent = settings.muted ? "Remettre le son" : settings.alerts ? "Couper le son (sauf les messages)" : "Couper le son";
       open.dataset.muted = String(settings.muted || settings.volume === 0);
     };
     open.addEventListener("click", () => {
@@ -1893,6 +1895,7 @@
     mute.addEventListener("click", () => { Sound.setMuted(!Sound.settings.muted); window.WorldScreen?.refresh(); render(); });
     radio.addEventListener("input", () => { Sound.setRadioVolume(Number(radio.value) / 100); window.WorldScreen?.refresh(); render(); });
     board.addEventListener("input", () => { Sound.setBoardVolume(Number(board.value) / 100); render(); });
+    alerts.addEventListener("change", () => { Sound.setAlerts(alerts.checked); if (alerts.checked) Sound.play("chime"); render(); });
     // Un aperçu (pour soi seul) en lâchant le curseur.
     board.addEventListener("change", () => { if (Board) Sound.sample?.(Board.SOUNDS[0].files); });
     // Tant que le navigateur bloque le son (pas encore de clic ni de touche), le bouton le signale.

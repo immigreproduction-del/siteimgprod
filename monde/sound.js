@@ -22,10 +22,10 @@
         // radioVolume a remplacé l'ancienne case « radio » : décochée, elle vaut 0.
         const radioVolume = typeof saved.radioVolume === "number" ? clamp(saved.radioVolume, 0, 1) : saved.radio === false ? 0 : 0.8;
         const boardVolume = typeof saved.boardVolume === "number" ? clamp(saved.boardVolume, 0, 1) : 0.7;
-        return { volume: clamp(saved.volume, 0, 1), muted: Boolean(saved.muted), radioVolume, boardVolume };
+        return { volume: clamp(saved.volume, 0, 1), muted: Boolean(saved.muted), radioVolume, boardVolume, alerts: saved.alerts !== false };
       }
     } catch {}
-    return { volume: 0.6, muted: false, radioVolume: 0.8, boardVolume: 0.7 };
+    return { volume: 0.6, muted: false, radioVolume: 0.8, boardVolume: 0.7, alerts: true };
   })();
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch {} };
 
@@ -35,6 +35,7 @@
   let sfxBus = null;
   let ambBus = null;
   let boardBus = null;
+  let alertBus = null;
   let noise = null;
   let wantedAmbience = null;
   let ambience = null;
@@ -70,6 +71,9 @@
       // La soundboard passe à côté du volume du monde : elle a son propre réglage.
       boardBus = audio.createGain();
       boardBus.connect(muffle);
+      // Les sons de messages (clochette, chuchotement) ont leur propre sortie : le son coupé ne les touche pas.
+      alertBus = audio.createGain();
+      alertBus.connect(audio.destination);
       noise = { white: makeNoise(false), brown: makeNoise(true) };
       // Les sons des gestes, prêts avant le premier (après le chargement de tout ce fichier).
       setTimeout(preloadClips, 0);
@@ -479,13 +483,16 @@
   const HEAR = 900;
 
   // Joue un bruitage : x pour la gauche/droite, y en plus pour atténuer avec la distance, vol de 0 à 1.
+  // Les sons d'un message reçu (message, chuchotement) : gardés, si on le veut, quand le son est coupé ou à 0.
+  const ALERTS = new Set(["chime", "psst"]);
   function play(name, { x, y, vol = 1, k = 1 } = {}) {
     if (y !== undefined) vol *= clamp(1 - Math.hypot(x - listener.x, y - listener.y) / HEAR, 0, 1) ** 0.8;
-    if (!audio || settings.muted || vol < 0.02 || audio.state !== "running") return;
+    const alert = ALERTS.has(name) && settings.alerts && (settings.muted || settings.volume === 0);
+    if (!audio || (settings.muted && !alert) || vol < 0.02 || audio.state !== "running") return;
     const at = performance.now();
     if (at - (lastPlayed[name] || 0) < 45) return;
     lastPlayed[name] = at;
-    SFX[name]?.(voice(x, vol), k);
+    SFX[name]?.(voice(x, vol, alert ? alertBus : sfxBus), k);
   }
 
   // ---------- Soundboard ----------
@@ -1115,6 +1122,7 @@
     get radioTitle() { return radio.playing ? radio.title : ""; },
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },
     setMuted(muted) { settings.muted = Boolean(muted); save(); applyVolume(); },
+    setAlerts(on) { settings.alerts = Boolean(on); save(); },
     setRadioVolume(volume) { settings.radioVolume = clamp(volume, 0, 1); save(); radio.refresh(); },
     setBoardVolume(volume) { settings.boardVolume = clamp(volume, 0, 1); save(); applyVolume(); },
     sample,
