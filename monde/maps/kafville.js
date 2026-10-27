@@ -1270,11 +1270,14 @@
         const player = new Twitch.Player(mine.frame, { channel: LIVE.channel, width, height, autoplay: true, muted: true, parent: [location.hostname] });
         mine.player = player;
         mine.playing = false;
+        mine.bestLater?.forEach(clearTimeout);
+        mine.bestLater = null;
         player.addEventListener(Twitch.Player.ONLINE, () => liveOnline(mine, true));
         player.addEventListener(Twitch.Player.PLAYING, () => {
           mine.playing = true;
-          liveBest(player);
-          setTimeout(() => liveBest(player), 4000);
+          // Pas de changement de qualité au début : Twitch y passe souvent une pub, qu'un changement de
+          // qualité fige. On attend qu'elle soit passée (jusqu'à une minute et demie).
+          if (!mine.bestLater) mine.bestLater = [40, 100].map((s) => setTimeout(() => live === mine && mine.player === player && liveBest(player), s * 1000));
           liveOnline(mine, true);
         });
         player.addEventListener(Twitch.Player.OFFLINE, () => liveOnline(mine, false));
@@ -1286,6 +1289,7 @@
   function liveLeave() {
     if (!live) return;
     clearInterval(live.timer);
+    live.bestLater?.forEach(clearTimeout);
     window.removeEventListener("resize", live.onResize);
     live.player?.destroy();
     window.removeEventListener("keydown", live.onKey);
