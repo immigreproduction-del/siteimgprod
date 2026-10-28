@@ -11,7 +11,7 @@
    - les flammes des trois torches, les chaînes pendues aux anneaux du plafond (on s'y assoit, elles se
      balancent), la goutte qui tombe de la grille, le jour qui passe par la grille ;
    - l'oubliette : qui tombe dans le trou est oublié, et revient par la grille du plafond ;
-   - le coffre-fort du Bon Roi : ↓ devant, il est fermé (c'est là qu'il garde ses Kafpoints).
+   - le coffre-fort du Bon Roi : ↓ devant, on entre dans la salle de ses Kafpoints.
    Tout se voit chez tout le monde : les touches partent avec les gestes, les tirages viennent de qui a
    appuyé et de l'heure commune.
    Chemins : sol → caisse → marche → rebord → caisse du haut ; échelle → grille (sortie vers Kafville) ;
@@ -1097,16 +1097,6 @@
         sfx("clong", 822, 600, 0.7);
       },
     },
-    {
-      x: VAULT.x, half: 92,
-      use: (p, t) => {
-        vault.at = t;
-        sfx("thunk", VAULT.x, VAULT.y, 0.8);
-        sfx("coin", VAULT.x, VAULT.y, 0.35);
-        burst("spark", VAULT.x, VAULT.y, 6, t, { spread: 90, up: 60, area: 60 });
-        note("vault", P(VAULT.x), P(VAULT.y - VAULT.r - 70), pick(VAULT_LINES, p, t, 3), t, { dur: 3.4 });
-      },
-    },
   ];
 
   // L'objet devant lequel on se tient (au sol, à l'arrêt), ou null.
@@ -1234,6 +1224,7 @@
     surfaces,
     climbs,
     exits: [
+      { to: "coffre", door: { x: P(VAULT.x), w: P(120), y: P(FLOOR) }, spawn: { x: 135, y: 526, d: 1 } },
       // En haut de l'échelle, par la grille du plafond : on ressort sur la grille de Kafville.
       { side: "top", x1: P(60), x2: P(165), y: P(LADDER.top) + 2, to: "kafville", spawn: { x: 101, y: 452, d: 1 } },
       // ↓ devant l'arche de la corniche : on monte à la Salle du trône, au pied de son escalier.

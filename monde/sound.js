@@ -745,6 +745,14 @@
   }
 
   const AMBIENCES = {
+    // Salle du coffre : ronron discret de la machine, eau en contrebas et pièces qui tintent.
+    coffre: (out) => {
+      const machine = loop(out, { freq: 125, vol: 0.045 });
+      const water = loop(out, { type: "bandpass", freq: 900, q: 0.5, vol: 0.025 });
+      return [machine, water, lfo(machine.gain.gain, 0.14, 0.015),
+        every(5, 11, () => SFX.coin(placed(out, 0.18))),
+        every(12, 22, () => SFX.clong(placed(out, 0.12)))];
+    },
     // Le supermarché : le ronron des frigos, le grésillement des néons, la musique d'ascenseur, la rumeur des
     // clients, les bips des caisses, un chariot, une roue qui grince, le compresseur qui se relance, une boîte qui tombe.
     supermarche: (bus) => {
