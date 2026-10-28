@@ -1280,7 +1280,19 @@
         ctx.globalAlpha = 1;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       }
+      // Un lecteur sous la toile (le live de Kafville) : le ciel ne bouche pas son trou, et tout ce qui
+      // est peint avant (persos, bulles, effets) passe devant lui.
+      const hole = world.map.skyHole?.();
+      if (hole) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-10, -10, W + 20, H + 20);
+        hole.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath();
+        ctx.clip("evenodd");
+      }
       Sky.backdrop(ctx, clock(), world.map.sky);
+      if (hole) ctx.restore();
     }
     doorHint(now);
     // Noms et bulles toujours lisibles, au-dessus du décor.

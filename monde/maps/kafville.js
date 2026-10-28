@@ -125,6 +125,31 @@
 
   // ---------- Petits outils ----------
 
+  // Un dessin flouté de lumière (shadowBlur) : peint une fois sur un calque, à deux fois sa taille, puis
+  // recopié à chaque image. Le flou recalculé à chaque image coûtait cher, surtout dans Firefox.
+  // [x, y, w, h] : ce qu'occupe le dessin, dans les coordonnées où il est peint.
+  const bakes = new Map();
+  function baked(c, key, [x, y, w, h], draw) {
+    let layer = bakes.get(key);
+    if (!layer) {
+      const pad = 14;
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil((w + pad * 2) * 2);
+      canvas.height = Math.ceil((h + pad * 2) * 2);
+      const g = canvas.getContext("2d");
+      // Le flou se compte en pixels du calque : deux fois plus, pour le même rendu une fois réduit.
+      const blur = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "shadowBlur");
+      Object.defineProperty(g, "shadowBlur", { get: () => blur.get.call(g) / 2, set: (value) => blur.set.call(g, value * 2) });
+      g.scale(2, 2);
+      g.translate(pad - x, pad - y);
+      draw(g);
+      layer = { canvas, pad };
+      bakes.set(key, layer);
+    }
+    c.drawImage(layer.canvas, x - layer.pad, y - layer.pad, w + layer.pad * 2, h + layer.pad * 2);
+  }
+  const fontReady = () => document.fonts?.check?.(`800 15px ${SIGN}`) !== false;
+
   function heart(c, x, y, s) {
     c.beginPath();
     c.moveTo(x, y + s * 0.9);
@@ -511,11 +536,11 @@
   const BON_ROI = [241, 324];
   function bonRoi(c) {
     if (!IMG.bonroi) return;
-    c.save();
-    c.shadowColor = "rgba(30, 8, 26, .85)";
-    c.shadowBlur = 2.5;
-    Maps.imageContain(c, IMG.bonroi, BON_ROI[0] - 23, BON_ROI[1] - 23, 46, 46);
-    c.restore();
+    baked(c, "bonroi", [BON_ROI[0] - 23, BON_ROI[1] - 23, 46, 46], (g) => {
+      g.shadowColor = "rgba(30, 8, 26, .85)";
+      g.shadowBlur = 2.5;
+      Maps.imageContain(g, IMG.bonroi, BON_ROI[0] - 23, BON_ROI[1] - 23, 46, 46);
+    });
   }
 
   // Plaque dorée au-dessus de l'arche : l'appartement de Kafkalino. La nuit, la lueur de l'arche
@@ -900,13 +925,20 @@
   // « KAFBOÎTE » en tubes de néon : rose pâle et éteint le jour, blanc rosé et brillant la nuit.
   function clubName(c, lit) {
     const { x1, x2, y1, y2 } = MARQUEE;
-    centered(c, `800 15px ${SIGN}`, lit ? "#ffe2f3" : "#ff8fcf");
-    if (lit) {
-      c.shadowColor = "#ff2fa8";
-      c.shadowBlur = 7;
-    }
-    c.fillText("KAFBOÎTE", (x1 + x2) / 2, (y1 + y2) / 2 + 1);
-    c.shadowBlur = 0;
+    const write = (g) => {
+      centered(g, `800 15px ${SIGN}`, lit ? "#ffe2f3" : "#ff8fcf");
+      g.fillText("KAFBOÎTE", (x1 + x2) / 2, (y1 + y2) / 2 + 1);
+    };
+    if (!lit) return write(c);
+    const glowing = (g) => {
+      g.shadowColor = "#ff2fa8";
+      g.shadowBlur = 7;
+      write(g);
+      g.shadowBlur = 0;
+    };
+    // Pas de calque tant que la police des enseignes n'est pas chargée (il garderait la police de secours).
+    if (!fontReady()) return glowing(c);
+    baked(c, "club-name", [x1, y1, x2 - x1, y2 - y1], glowing);
   }
 
   // Le panneau du live : juste Kafkalino, bras ouverts, en grand sur fond violet Twitch.
@@ -1717,15 +1749,21 @@
     c.strokeStyle = "rgba(90, 40, 70, .6)";
     c.lineWidth = 1;
     c.stroke();
-    heart(c, 0, 28, 6);
-    c.strokeStyle = lit ? "#fff6fc" : "#ff4fb4";
-    c.lineWidth = lit ? 2.2 : 1.8;
     if (lit) {
-      c.shadowColor = "#ffffff";
-      c.shadowBlur = 5;
+      baked(c, "bulb-heart", [-9, 21, 18, 13], (g) => {
+        heart(g, 0, 28, 6);
+        g.strokeStyle = "#fff6fc";
+        g.lineWidth = 2.2;
+        g.shadowColor = "#ffffff";
+        g.shadowBlur = 5;
+        g.stroke();
+      });
+    } else {
+      heart(c, 0, 28, 6);
+      c.strokeStyle = "#ff4fb4";
+      c.lineWidth = 1.8;
+      c.stroke();
     }
-    c.stroke();
-    c.shadowBlur = 0;
     c.beginPath();
     c.ellipse(-5, 21, 2.6, 4.4, 0.5, 0, TAU);
     c.fillStyle = lit ? "rgba(255, 255, 255, .55)" : "rgba(255, 255, 255, .7)";
@@ -1775,14 +1813,16 @@
       c.save();
       c.translate(0, 3);
       c.scale(f, 1.1 * f + 0.1 * Math.sin(t * 17 + i));
-      c.beginPath();
-      c.moveTo(0, -6.5);
-      c.quadraticCurveTo(3, -2, 0, 0);
-      c.quadraticCurveTo(-3, -2, 0, -6.5);
-      c.fillStyle = "#fff8d0";
-      c.shadowColor = "#ffa630";
-      c.shadowBlur = 6;
-      c.fill();
+      baked(c, "flame", [-3, -7, 6, 7], (g) => {
+        g.beginPath();
+        g.moveTo(0, -6.5);
+        g.quadraticCurveTo(3, -2, 0, 0);
+        g.quadraticCurveTo(-3, -2, 0, -6.5);
+        g.fillStyle = "#fff8d0";
+        g.shadowColor = "#ffa630";
+        g.shadowBlur = 6;
+        g.fill();
+      });
       c.restore();
     }
     // Les montants, devant la flamme, et le pied.
@@ -1985,19 +2025,24 @@
     if (!night) paint(c, hand([[ox - 34, oy - 12], [ox + 34, oy - 13], [ox + 34, oy + 12], [ox - 34, oy + 13]], { seed: 91, amp: 0.3, round: 4 }), { fill: "#1d0d26", dark: "rgba(0,0,0,.4)", shadow: [2, 2], line: 2.4, heavy: false });
     const phase = t % 1.1;
     const beat = phase < 0.12 || (phase > 0.22 && phase < 0.34);
-    c.save();
-    c.shadowColor = "#ff2fa8";
-    c.shadowBlur = night ? 9 : 5;
-    Art.roundRect(c, ox - 30, oy - 9, 60, 18, 6);
-    c.lineWidth = 1.6;
-    c.strokeStyle = night ? "#ffc6e8" : "#ff6fc4";
-    c.stroke();
-    heart(c, ox - 18, oy + 0.5, beat ? 5.6 : 4.6);
-    c.fillStyle = night ? (beat ? "#ffffff" : "#ffc6e8") : beat ? "#ffb8e0" : "#ff4fb0";
-    c.fill();
-    centered(c, `800 14px ${SIGN}`, night ? "#fff0fa" : "#ffd0ec");
-    c.fillText("!love", ox + 7, oy + 1.5);
-    c.restore();
+    // Le néon (cadre, cœur, « !love ») : quatre états seulement (jour ou nuit, cœur qui bat ou pas).
+    const neon = (g) => {
+      g.save();
+      g.shadowColor = "#ff2fa8";
+      g.shadowBlur = night ? 9 : 5;
+      Art.roundRect(g, ox - 30, oy - 9, 60, 18, 6);
+      g.lineWidth = 1.6;
+      g.strokeStyle = night ? "#ffc6e8" : "#ff6fc4";
+      g.stroke();
+      heart(g, ox - 18, oy + 0.5, beat ? 5.6 : 4.6);
+      g.fillStyle = night ? (beat ? "#ffffff" : "#ffc6e8") : beat ? "#ffb8e0" : "#ff4fb0";
+      g.fill();
+      centered(g, `800 14px ${SIGN}`, night ? "#fff0fa" : "#ffd0ec");
+      g.fillText("!love", ox + 7, oy + 1.5);
+      g.restore();
+    };
+    if (!fontReady()) return neon(c);
+    baked(c, `love-${night}-${beat}`, [ox - 31, oy - 10, 62, 20], neon);
   }
 
   // Le son de la boîte à travers la porte : un coup de grosse caisse à 124 BPM (1 au coup, puis retombe).
@@ -3072,13 +3117,28 @@
   // Une flamme : ça danse plus vite et plus doucement qu'un néon.
   const flame = (t, i) => 0.85 + 0.1 * Math.sin(t * 11 + i * 3) + 0.05 * Math.sin(t * 23 + i);
 
-  function glow(c, x, y, r, alpha, [red, green, blue]) {
-    const g = c.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha})`);
-    g.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.4})`);
-    g.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
-    c.fillStyle = g;
-    c.fillRect(x - r, y - r, r * 2, r * 2);
+  // Un halo : le même dégradé pour chaque couleur, peint une fois sur un petit calque puis recopié à la
+  // taille et à la force voulues (une soixantaine de dégradés recréés à chaque image, la nuit).
+  const halos = new Map();
+  function glow(c, x, y, r, alpha, color) {
+    let halo = halos.get(color);
+    if (!halo) {
+      const [red, green, blue] = color;
+      halo = document.createElement("canvas");
+      halo.width = halo.height = 128;
+      const g = halo.getContext("2d");
+      const fade = g.createRadialGradient(64, 64, 1, 64, 64, 64);
+      fade.addColorStop(0, `rgb(${red}, ${green}, ${blue})`);
+      fade.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, .4)`);
+      fade.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+      g.fillStyle = fade;
+      g.fillRect(0, 0, 128, 128);
+      halos.set(color, halo);
+    }
+    const before = c.globalAlpha;
+    c.globalAlpha = before * Math.min(1, alpha);
+    c.drawImage(halo, x - r, y - r, r * 2, r * 2);
+    c.globalAlpha = before;
   }
   const PINK_LIGHT = [255, 100, 205];
   const BULB_LIGHT = [255, 150, 225];
@@ -3218,10 +3278,11 @@
       // Les lettres KAFKALINO s'allument en néon.
       if (hillLetters) {
         c.globalAlpha = on * (0.88 + 0.12 * flicker(t, 9));
-        c.shadowColor = "#ff3fae";
-        c.shadowBlur = 6;
-        c.drawImage(hillLetters.neon, HILL.x, HILL.y, HILL.w, HILL.h);
-        c.shadowBlur = 0;
+        baked(c, "hill-neon", [HILL.x, HILL.y, HILL.w, HILL.h], (g) => {
+          g.shadowColor = "#ff3fae";
+          g.shadowBlur = 6;
+          g.drawImage(hillLetters.neon, HILL.x, HILL.y, HILL.w, HILL.h);
+        });
       }
       HOOKS.forEach((hook, i) => {
         c.globalAlpha = on * (0.75 + 0.25 * flicker(t, i));
