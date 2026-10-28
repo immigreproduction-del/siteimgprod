@@ -1224,7 +1224,8 @@
     surfaces,
     climbs,
     exits: [
-      { to: "coffre", door: { x: P(VAULT.x), w: P(120), y: P(FLOOR) }, spawn: { x: 135, y: 526, d: 1 } },
+      // ↓ devant le coffre-fort : on entre dans le Koffre, devant sa porte entrouverte.
+      { to: "coffre", door: { x: P(VAULT.x), w: P(120), y: P(FLOOR) }, spawn: { x: 142, y: 548, d: 1 } },
       // En haut de l'échelle, par la grille du plafond : on ressort sur la grille de Kafville.
       { side: "top", x1: P(60), x2: P(165), y: P(LADDER.top) + 2, to: "kafville", spawn: { x: 101, y: 452, d: 1 } },
       // ↓ devant l'arche de la corniche : on monte à la Salle du trône, au pied de son escalier.

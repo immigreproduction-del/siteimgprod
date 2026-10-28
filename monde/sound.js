@@ -745,13 +745,27 @@
   }
 
   const AMBIENCES = {
-    // Salle du coffre : ronron discret de la machine, eau en contrebas et pièces qui tintent.
+    // Le Koffre : le torrent sous les arcades (un grondement qui enfle, le courant qui siffle, l'écume, des
+    // glouglous et des gouttes), la goulotte qui déverse ses pièces, une pièce qui tinte, la voûte qui résonne.
     coffre: (out) => {
-      const machine = loop(out, { freq: 125, vol: 0.045 });
-      const water = loop(out, { type: "bandpass", freq: 900, q: 0.5, vol: 0.025 });
-      return [machine, water, lfo(machine.gain.gain, 0.14, 0.015),
-        every(5, 11, () => SFX.coin(placed(out, 0.18))),
-        every(12, 22, () => SFX.clong(placed(out, 0.12)))];
+      const roar = loop(out, { freq: 380, vol: 0.34 });
+      const rush = loop(out, { brown: false, type: "bandpass", freq: 1100, q: 0.6, vol: 0.07 });
+      const spray = loop(out, { brown: false, type: "highpass", freq: 3600, vol: 0.016 });
+      const gurgle = loop(out, { brown: false, type: "bandpass", freq: 620, q: 4, vol: 0.05 });
+      const pour = loop(out, { brown: false, type: "bandpass", freq: 5200, q: 5, vol: 0.022 });
+      return [roar, rush, spray, gurgle, pour,
+        lfo(roar.gain.gain, 0.11, 0.09), lfo(rush.filter.frequency, 0.23, 320), lfo(spray.gain.gain, 7.3, 0.008),
+        lfo(gurgle.filter.frequency, 3.1, 260), lfo(gurgle.gain.gain, 1.7, 0.03), lfo(pour.gain.gain, 11, 0.012),
+        every(0.5, 1.8, () => {
+          const f = 300 + Math.random() * 500;
+          tone(placed(out, 0.5), { f0: f, f1: f * (1.8 + Math.random()), dur: 0.06 + Math.random() * 0.05, vol: 0.05 });
+        }),
+        every(3, 8, () => {
+          const o = placed(out, 0.22);
+          for (let i = 0; i < 2 + Math.floor(Math.random() * 4); i += 1) tone(o, { f0: 2600 + Math.random() * 2400, t0: i * (0.05 + Math.random() * 0.09), dur: 0.16, vol: 0.04 });
+        }),
+        every(9, 20, () => SFX.coin(placed(out, 0.14))),
+        every(16, 34, () => SFX.clong(placed(out, 0.08)))];
     },
     // Le supermarché : le ronron des frigos, le grésillement des néons, la musique d'ascenseur, la rumeur des
     // clients, les bips des caisses, un chariot, une roue qui grince, le compresseur qui se relance, une boîte qui tombe.
