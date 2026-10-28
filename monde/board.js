@@ -9,6 +9,7 @@
   // Fichiers : <id>.ogg (Ogg Opus) et <id>.m4a (AAC, pour les iPhone qui ne lisent pas l'Ogg).
   const SOUNDS = [
     { id: "ah", label: "AH", title: "AH !" },
+    { id: "baltrink", label: "BALTRINK", title: "Baltrink" },
   ].map((sound) => ({ ...sound, files: [`${DIR}${sound.id}.ogg`, `${DIR}${sound.id}.m4a`] }));
 
   const LIMIT = { max: 5, window: 20_000 };
