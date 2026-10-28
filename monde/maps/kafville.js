@@ -1361,10 +1361,11 @@
     shade.hidden = true;
     Object.assign(shade.style, { position: "absolute", inset: "0", zIndex: "5", background: "rgba(8, 4, 16, .72)", cursor: "zoom-out" });
     holder.before(shade);
-    // Les commandes : écouter / couper, le volume du live, grand écran.
+    // Les commandes : écouter / couper, le volume du live, grand écran. En haut à gauche : en bas, elles
+    // cachaient le tchat ; au milieu, l'état de la connexion.
     const bar = document.createElement("div");
     bar.hidden = true;
-    Object.assign(bar.style, { position: "absolute", bottom: "12px", left: "12px", zIndex: "7", display: "flex", alignItems: "center", gap: "8px" });
+    Object.assign(bar.style, { position: "absolute", top: "12px", left: "12px", zIndex: "7", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", maxWidth: "calc(100% - 24px)" });
     const tool = (tag) => {
       const node = document.createElement(tag);
       node.className = "monde-screen-sound";
@@ -3274,6 +3275,7 @@
     animateFront,
     animateLight: lightAround,
     skyHole,
+    leave: liveLeave,
     onShare,
     shared,
   });

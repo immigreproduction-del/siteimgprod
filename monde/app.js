@@ -234,6 +234,8 @@
     if (next && next.mapId !== mapId) { next.connection.close(); next = null; }
     world.connection?.close();
     world.people.clear();
+    // La carte quittée range tout de suite ce qu'elle a posé hors de la toile (le live de Kafville).
+    if (world.map && world.map !== Maps[mapId]) world.map.leave?.();
     world.mapId = mapId;
     world.map = Maps[mapId];
     world.clinks = [];

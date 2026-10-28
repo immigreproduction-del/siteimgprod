@@ -8,6 +8,7 @@
    - animateSky / animate / animateFront : ce qui bouge, à chaque image (animate et animateFront
      reçoivent l'heure commune et la liste des personnages, pour que le décor réagisse) ;
    - animateLight(ctx, t, ciel) : lumières peintes après le voile de la nuit (lampadaires…) ;
+   - leave() : appelé quand on quitte la carte, pour ranger ce qu'elle a posé hors de la toile ;
    - screen : {x, y, w, h, fit}, l'écran géant où passe la vidéo de screen.js (trou laissé dans paintSky) ;
      fit: "cover" remplit l'écran quitte à rogner le haut et le bas de la vidéo ;
    - bar : {x1, x2, top, tap, nozzle?, slide: [x1, x2]}, le comptoir où l'on commande (de x1 à x2, sous
