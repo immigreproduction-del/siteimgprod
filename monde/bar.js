@@ -18,13 +18,13 @@
   let menuId = "kafbar";    // la carte du comptoir (voir COUNTERS)
 
   // Les comptoirs : leur nom, ce qu'on y lit en attendant (pour soi, pour quelqu'un), le verre de leur
-  // bouton et celui de la fiche.
+  // bouton et celui de la fiche ; order range la carte (les cafés ensemble, puis les thés…).
   const COUNTERS = {
     kafbar: { title: "KafBar", icon: "pression", offer: "Offrir un verre", wait: "Le barman prépare ta commande…", waitFor: "Le barman prépare le verre de", served: "Servi au comptoir.", full: "Finis d'abord ton verre." },
     kafkafe: { title: "Kafkafé", icon: "cafe", offer: "Offrir un café", wait: "La cafetière chauffe…", waitFor: "La cafetière chauffe pour", served: "Servi tout chaud.", full: "Finis d'abord ce que tu as en main." },
     kafkebab: { title: "Kebab des Sables", icon: "kebab", offer: "Offrir un kebab", wait: "La broche tourne…", waitFor: "La broche tourne pour", served: "Servi sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
-    kafe: { title: "Kafé Chez Kaf", icon: "cappu-vanille", offer: "Offrir un kafé", wait: "La machine siffle…", waitFor: "La machine siffle pour", served: "Servi au comptoir, à boire sur place.", full: "Finis d'abord ce que tu as en main." },
-    kafevitrine: { title: "Vitrine du Kafé", icon: "croissant", offer: "Offrir une douceur", wait: "Kafette sort une assiette…", waitFor: "Kafette sort une assiette pour", served: "À manger sur place.", full: "Finis d'abord ce que tu as en main." },
+    kafe: { title: "Kafé Chez Kaf", icon: "cappu-vanille", order: ["cafe", "cappu-vanille", "cappu-noisette", "cappu-pistache", "macchiato", "the", "the-cannelle", "chocolat"], offer: "Offrir un kafé", wait: "La machine siffle…", waitFor: "La machine siffle pour", served: "Servi au comptoir, à boire sur place.", full: "Finis d'abord ce que tu as en main." },
+    kafevitrine: { title: "Vitrine du Kafé", icon: "croissant", order: ["croissant", "cookie", "muffin", "fraisier", "fondant"], offer: "Offrir une douceur", wait: "Kafette sort une assiette…", waitFor: "Kafette sort une assiette pour", served: "À manger sur place.", full: "Finis d'abord ce que tu as en main." },
   };
   const counterOf = (id) => COUNTERS[id] || COUNTERS.kafbar;
 
@@ -106,6 +106,8 @@
     $("#mondeBar").dataset.counter = counter;
     // Une boisson est à son comptoir (bar), et parfois à d'autres aussi (also).
     const items = counter === "dj" ? effects : menu.filter((drink) => ((drink.bar || "kafbar") === menuId || drink.also?.includes(menuId)) && (!gift || !drink.round));
+    const order = counter === "dj" ? null : counterOf(menuId).order;
+    if (order) items.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
     $("#mondeBarMenu").replaceChildren(...items.map((drink) => {
       const item = document.createElement("li");
       const button = document.createElement("button");
