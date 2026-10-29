@@ -156,9 +156,10 @@
     // Pendant un petit bond dans une allée en profondeur, on reste à la profondeur de ses pieds (lane).
     const climbZone = find(map.climbs, body.x, body.hop ? body.lane : body.y);
     const water = waterAt(map, body.x, body.y);
-    // ↑ fait sauter, sauf là où il sert à grimper ou à nager. Seul un nouvel appui compte : arrivé
-    // en haut d'une échelle en tenant ↑, on ne saute pas tout seul.
-    const upJumps = !climbZone && !water;
+    // ↑ fait sauter, sauf là où il sert à grimper. Dans l'eau aussi, comme Espace : on bondit hors de
+    // l'eau près de la surface. Seul un nouvel appui compte : arrivé en haut d'une échelle en tenant ↑,
+    // on ne saute pas tout seul.
+    const upJumps = !climbZone;
     const jumpKey = Boolean(k & KEY.jump) || (up && upJumps);
     const jumpPressed = (Boolean(k & KEY.jump) || (upPressed && upJumps)) && !body.jumpHeld;
 
@@ -190,8 +191,19 @@
     if (climbZone?.walk && (body.climb || onFloor || caught)) {
       const jumpNow = Boolean(k & KEY.jump) && !body.jumpHeld;
       const backY = backOf(climbZone, body.x);
-      if (jumpNow && !body.hop && backY !== undefined && body.y <= backY + 1.5 && (!climbZone.leap || climbZone.leap(body.x))) {
+      const atBack = !body.hop && backY !== undefined && body.y <= backY + 1.5 && (!climbZone.leap || climbZone.leap(body.x));
+      // ↑ jusqu'au fond saute aussi, comme Espace : un saut par appui (relâcher ↑ pour ressauter), sinon
+      // ↑ tenu ferait rebondir sans fin à chaque retombée contre le fond.
+      if (!up) body.upLeapt = false;
+      const upLeap = up && !body.upLeapt && atBack;
+      if ((jumpNow || upLeap) && atBack) {
         // Contre le fond : un vrai saut, depuis le sol du décor (la suite du pas s'en charge).
+        if (upLeap) {
+          body.upLeapt = true;
+          body.jumpBuffer = BUFFER;
+        }
+        // Encore lancé vers le fond (↑ tenu) : le saut ne part que d'un perso posé.
+        body.vy = Math.max(0, body.vy);
         body.climb = false;
         body.y = backY;
         body.ground = climbZone.floors?.find((f) => body.x >= f.x1 && body.x <= f.x2) || climbZone.floor;
