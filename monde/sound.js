@@ -483,6 +483,25 @@
     echo: (o) => {
       for (let i = 0; i < 4; i += 1) vocal(o, { t0: i * 0.32, dur: 0.24, f0: 260, f1: 230, from: [650, 1100, 2500], to: [400, 800, 2400], vol: 0.13 * 0.55 ** i });
     },
+    // Le Grand Erg : le treuil du puits qui grince (du bois), le vautour, la pelle dans le sable, le feu de camp qui
+    // crépite, le serpent de la jarre, les clochettes de la caravane, tout au loin.
+    grince: (o) => {
+      const osc = tone(o, { type: "sawtooth", f0: 120, f1: 84, dur: 0.7, vol: 0.05, attack: 0.08, filter: { type: "bandpass", freq: 620, q: 6 } });
+      wobble(osc.frequency, 13, 18, 0, 0.7);
+    },
+    caw: (o) => {
+      for (let i = 0; i < 2; i += 1) {
+        const osc = tone(o, { type: "sawtooth", f0: 520, f1: 260, t0: i * 0.32, dur: 0.26, vol: 0.06, attack: 0.02, filter: { type: "bandpass", freq: 900, q: 1.6 } });
+        wobble(osc.frequency, 45, 60, i * 0.32, 0.26);
+      }
+    },
+    dig: (o) => {
+      hiss(o, { dur: 0.16, vol: 0.16, type: "lowpass", freq: 1600, f1: 500, brown: true, attack: 0.01 });
+      hiss(o, { t0: 0.05, dur: 0.22, vol: 0.06, type: "highpass", freq: 3000, attack: 0.02 });
+    },
+    crackle: (o) => { for (let i = 0; i < 5; i += 1) hiss(o, { t0: Math.random() * 0.5, dur: 0.02 + Math.random() * 0.03, vol: 0.05 + Math.random() * 0.05, type: "highpass", freq: 1800 + Math.random() * 2500, attack: 0.002 }); },
+    sss: (o) => hiss(o, { dur: 0.9, vol: 0.07, type: "highpass", freq: 4200, attack: 0.15 }),
+    bell: (o) => [523, 784, 1046].forEach((f, i) => tone(o, { type: "triangle", f0: f, dur: 1.1 - i * 0.25, vol: 0.05 / (1 + i) })),
   };
 
   // Où j'ai les oreilles (mis à jour par app.js) : un bruit du décor placé en (x, y) baisse avec la distance.
@@ -836,6 +855,30 @@
       const foam = loop(out, { brown: false, type: "bandpass", freq: 1900, q: 0.6, vol: 0.035 });
       return [waves, foam, lfo(waves.gain.gain, 0.13, 0.2), lfo(foam.gain.gain, 0.13, 0.03), loop(out, { type: "bandpass", freq: 300, vol: 0.06 }),
         every(5, 12, () => SFX.gull(placed(out, 0.6)))];
+    },
+    // Le Grand Erg : le vent sur le sable, qui enfle à chaque rafale et rugit dans la tempête de sable (la même pour
+    // tous : erg.js la calcule sur l'horloge commune), le sable qui crépite, un sifflement au loin, et la nuit,
+    // les grillons.
+    erg: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 380, q: 0.6, vol: 0.09 });
+      const high = loop(out, { brown: false, type: "highpass", freq: 4200, vol: 0.006 });
+      const roar = loop(out, { type: "bandpass", freq: 520, q: 0.5, vol: 0 });
+      const grit = loop(out, { brown: false, type: "bandpass", freq: 2600, q: 0.7, vol: 0 });
+      return [wind, high, roar, grit, lfo(wind.filter.frequency, 0.09, 120),
+        every(0.4, 0.4, () => {
+          const air = window.WorldMaps?.erg?.weather?.(sharedNow() / 1000);
+          if (!air) return;
+          wind.gain.gain.setTargetAtTime(0.09 + 0.08 * air.gust, now(), 0.3);
+          roar.gain.gain.setTargetAtTime(0.32 * air.storm, now(), 0.6);
+          grit.gain.gain.setTargetAtTime(0.06 * air.storm + 0.02 * air.gust, now(), 0.4);
+        }),
+        every(1.5, 4, () => {
+          if ((window.WorldSky?.state?.().light ?? 1) > 0.35) return;
+          const o = placed(out, 0.5);
+          const f = 4300 + Math.random() * 500;
+          for (let i = 0; i < 3; i += 1) tone(o, { f0: f, t0: i * 0.07, dur: 0.035, vol: 0.02 });
+        }),
+        every(9, 22, () => hiss(placed(out, 0.4), { dur: 1.8, vol: 0.03, type: "bandpass", freq: 1500, f1: 2200, q: 4, attack: 0.6 }))];
     },
     // La forêt : le vent dans les feuilles, le ruisseau qui babille, les oiseaux.
     foret: (out) => {

@@ -2,7 +2,7 @@
    (assets/monde/oasis/place.webp) dont le ciel est découpé : le vrai ciel de jour et de nuit passe
    derrière, avec quelques nuages et, au loin, le mirage du Kebab Géant, qui s'efface quand on s'en approche.
    Tout ce que l'image n'a pas est posé par-dessus : l'enseigne du Kebab des Sables et son menu à la craie,
-   la broche qui tourne, la guirlande sous l'auvent, les flèches PLAGE et BIENTÔT, la liane de la falaise,
+   la broche qui tourne, la guirlande sous l'auvent, les flèches PLAGE et GRAND ERG, la liane de la falaise,
    l'eau du bassin qui ondule (reflets, poissons), l'ampoule Love pendue sous l'arche.
    Tout le décor réagit (ce que chacun fait se voit chez tous) :
    - ↓ devant le comptoir (ou sur un tabouret) ouvre la carte du Kebab des Sables, comme au KafBar : kebab
@@ -21,7 +21,8 @@
    Chemins : falaise → dune-toboggan → terrasse ; terrasse → sentier de la dune → liane → falaise (retour à
    la Plage) ; tabouret ou tonneau → toit → enseigne ; tonneau → petit auvent (rebond) → couronne du premier
    palmier ; corniche → rocher → palme basse → palme droite → couronne du second palmier → sa palme droite
-   → dessus de l'arche ; bassin → berge → rochers en marches → arche. Le bord droit est fermé (bientôt). */
+   → dessus de l'arche ; bassin → berge → rochers en marches → arche. Le bord droit mène au Grand Erg, la
+   suite de la grande rue (le sable rejoint le sien à la même hauteur). */
 (() => {
   "use strict";
 
@@ -62,7 +63,7 @@
 
   // Le sol : le haut de la falaise (on arrive de la Plage), sa paroi, le sentier qui monte sur le flanc de la
   // grande dune, la terrasse de l'échoppe, le bassin (son fond), la berge, puis le sable jusqu'au bord droit.
-  const GROUND = [[-50, 406], [0, 406], [70, 405], [130, 406], [148, 408], [152, 430], [154, 480], [156, 540], [158, 559], [175, 563], [200, 571], [250, 591], [285, 606], [305, 614], [322, 618], [360, 618], [440, 618], [545, 618], [563, 621], [569, 634], [573, 665], [578, 705], [586, 745], [600, 776], [625, 795], [660, 801], [760, 803], [880, 806], [1000, 805], [1120, 801], [1185, 797], [1212, 782], [1234, 755], [1250, 722], [1262, 692], [1272, 660], [1290, 655], [1340, 661], [1380, 667], [1420, 678], [1460, 684], [1520, 684], [1570, 678], [1620, 668], [1672, 664], [1720, 664]];
+  const GROUND = [[-50, 406], [0, 406], [70, 405], [130, 406], [148, 408], [152, 430], [154, 480], [156, 540], [158, 559], [175, 563], [200, 571], [250, 591], [285, 606], [305, 614], [322, 618], [360, 618], [440, 618], [545, 618], [563, 621], [569, 634], [573, 665], [578, 705], [586, 745], [600, 776], [625, 795], [660, 801], [760, 803], [880, 806], [1000, 805], [1120, 801], [1185, 797], [1212, 782], [1234, 755], [1250, 722], [1262, 692], [1272, 660], [1290, 655], [1340, 661], [1380, 667], [1420, 678], [1460, 684], [1520, 684], [1570, 678], [1620, 668], [1672, 672], [1720, 672]];
   const land = Ink.terrain(at(GROUND));
   const gy = land.heightAt;
 
@@ -503,7 +504,7 @@
   // Les deux flèches de bois des bords : où elles mènent. ↓ devant les fait boing (le mot avec).
   function arrows(c, t, art = true) {
     boing(c, picked?.plage, "plage", t, 0.14, { art, draw: (g) => Ink.signText(g, "PLAGE", 78, 365, { size: 13, color: "#fff4e0", seed: 63, line: 3.4 }) });
-    boing(c, picked?.soon, "soon", t, 0.14, { art, draw: (g) => Ink.signText(g, "BIENTÔT", 1616, 618, { size: 11.5, color: "#fff4e0", seed: 64, line: 3.2 }) });
+    boing(c, picked?.soon, "soon", t, 0.14, { art, draw: (g) => Ink.signText(g, "GRAND ERG", 1616, 618, { size: 11, color: "#fff4e0", seed: 64, line: 3.2 }) });
   }
 
   // La liane qui pend de la lèvre d'herbe jusqu'au pied du sentier : on y grimpe pour rentrer à la Plage.
@@ -1142,7 +1143,7 @@
 
   // Les flèches de bois : ↓ devant, elle fait boing et dit où elle mène.
   const PLAGE_LINES = ["la Plage, c'est par là", "la mer, le Kafbar, les crabes", "la Plage : tout droit, à gauche"];
-  const EDGE_LINES = ["la suite, c'est bientôt", "pas encore ouvert par là", "bientôt, promis"];
+  const EDGE_LINES = ["le Grand Erg, c'est par là", "du sable, des dunes, un puits", "le désert : tout droit, à droite"];
   function plageSign(p, t) {
     kick("plage", t);
     note("plage", P(62), P(326), pick(PLAGE_LINES, p, t, 26), t, { dur: 2.8 });
@@ -1442,7 +1443,6 @@
   }
 
   const seen = new WeakMap();
-  let edgeAt = -99;
   let leafAt = -99;
   function uses(t, crowd) {
     for (const person of crowd) {
@@ -1476,11 +1476,6 @@
       outOfCliff(body);
       rustle(person, t);
       stir(person, t);
-      // Le bord droit : la suite de la rue n'est pas encore ouverte.
-      if (body.k & KEY.right && body.ground && body.x >= W - 15 && t - edgeAt > 8) {
-        edgeAt = t;
-        note("edge", body.x - 70, body.y - 96, pick(EDGE_LINES, person, t, 11), t, { dur: 2.8 });
-      }
       seen.set(person, { down, landed: body.landed, bounced: body.bounced, sit: body.sit, sliding: body.sliding, order });
     }
     seaweed(t, crowd);
@@ -1750,6 +1745,8 @@
     exits: [
       // Retour sur le haut de la falaise de la Plage, au bord droit.
       { side: "left", to: "plage", spawn: { x: 1240, y: 390, d: -1 } },
+      // La suite de la grande rue : le Grand Erg, sur le sable de son bord gauche.
+      { side: "right", to: "erg", spawn: { x: 36, y: 526, d: 1 } },
     ],
     paintSky,
     animateSky,
