@@ -1,63 +1,19 @@
-/* Kafmonde — le plan : tous les lieux en miniature, combien de monde dans chacun, où sont tes amis et
+/* Kafmonde — le plan : tous les lieux, combien de monde dans chacun, où sont tes amis et
    où tu es. Pas de raccourci : on y va à pied. Les comptes viennent du serveur (message « pop », à
-   chaque arrivée ou départ), les amis de leur liste (redemandée en ouvrant le plan). Chaque miniature
-   est le vrai décor de la carte, dessiné une fois à l'heure qu'il est. */
+   chaque arrivée ou départ), les amis de leur liste (tenue à jour en direct). Seulement les noms : le plan
+   ne dévoile pas les décors, on les découvre en y allant. */
 (() => {
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
   const Maps = window.WorldMaps;
-  const THUMB = { w: 320, h: 180 };
   // Le Kafmonde vu de loin : la grande rue dans l'ordre où on y marche (de gauche à droite), le Plateau
   // au-dessus des Toits, puis ce qui se visite à l'intérieur. Un lieu pas encore placé ici va avec
   // les intérieurs.
   const STREET = ["gare", "toits", "foret", "kafville", "plage", "oasis", "erg", "armadillo"];
   const ABOVE = { plateau: "toits" };
   const INSIDE = ["boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "kafe", "egouts"];
-  const thumbs = new Map();
   let options = null;
-
-  // Le décor d'une carte en petit, à l'heure qu'il est (voile du soir, ciel derrière).
-  function paint(canvas, map) {
-    const c = canvas.getContext("2d");
-    const k = canvas.width / Maps.W;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, canvas.width, canvas.height);
-    c.setTransform(k, 0, 0, k, 0, 0);
-    for (const layer of [map.paintSky, map.paintBack, map.paintFront]) {
-      if (!layer) continue;
-      c.save();
-      try { layer(c, Maps.W, Maps.H); } catch {}
-      c.restore();
-    }
-    const Sky = window.WorldSky;
-    if (Sky && !map.indoor) {
-      Sky.veil(c);
-      Sky.backdrop(c, options.clock(), map.sky);
-    }
-    // Ce que le décor laisse vide (intérieurs) : la nuit du Kafmonde.
-    c.save();
-    c.globalCompositeOperation = "destination-over";
-    c.fillStyle = "#120d1f";
-    c.fillRect(0, 0, Maps.W, Maps.H);
-    c.restore();
-  }
-
-  function thumb(id) {
-    const map = Maps[id];
-    let canvas = thumbs.get(id);
-    if (!canvas) {
-      canvas = document.createElement("canvas");
-      canvas.width = THUMB.w;
-      canvas.height = THUMB.h;
-      canvas.setAttribute("aria-hidden", "true");
-      thumbs.set(id, canvas);
-      paint(canvas, map);
-      // Lieu illustré : on repeint quand son image est là, puis elle repart (la vignette suffit).
-      if (map.art && !map.artLoaded) Maps.loadArt(map).then(() => { paint(canvas, map); setTimeout(() => Maps.keepArt?.(), 0); });
-    }
-    return canvas;
-  }
 
   function face(friend) {
     const dot = document.createElement("span");
@@ -74,7 +30,7 @@
     return dot;
   }
 
-  // Un lieu : sa miniature, son nom, combien y sont, les amis qui y sont, et « Tu es ici ».
+  // Un lieu : son nom, combien y sont, les amis qui y sont, et « Tu es ici ».
   function place(id, counts, friends) {
     const map = Maps[id];
     const item = document.createElement("li");
@@ -88,7 +44,7 @@
     const name = document.createElement("span");
     name.className = "monde-plan-name";
     name.textContent = map.name;
-    item.append(thumb(id), name);
+    item.append(name);
     if (count && !here) {
       const badge = document.createElement("span");
       badge.className = "monde-plan-count";
@@ -154,7 +110,7 @@
     title.textContent = "À l'intérieur";
     const rooms = document.createElement("ul");
     rooms.className = "monde-plan-row is-inside";
-    rooms.style.setProperty("--n", 4);
+    rooms.style.setProperty("--n", 6);
     rooms.append(...inside.map((id) => place(id, counts, friends)));
     $("#mondePlanBody").replaceChildren(top, road, title, rooms);
 
@@ -164,8 +120,6 @@
   }
 
   function open() {
-    // Les miniatures à l'heure qu'il est : redessinées à chaque ouverture.
-    for (const [id, canvas] of thumbs) paint(canvas, Maps[id]);
     $("#mondePlan").hidden = false;
     $("#mondeCount").setAttribute("aria-expanded", "true");
     render();
@@ -178,7 +132,7 @@
   const toggle = () => (isOpen() ? close() : open());
 
   // options : counts() (id → présents), total(), mapId(), hereCount(), friends() ([{ id, name, avatar, map }]),
-  // refreshFriends() (promesse), live() (Kafkalino en direct), clock() (secondes, l'heure commune).
+  // refreshFriends() (promesse), live() (Kafkalino en direct).
   function build(config) {
     options = config;
     $("#mondeCount").addEventListener("click", toggle);
