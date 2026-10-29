@@ -32,9 +32,11 @@
 
   // Kafsapins : x, sol à peu près (y), hauteur (h). Ils se posent sur la surface la plus proche (sauf
   // fixed : sur un comptoir, un rebord…) ; ceux posés sur un sol plein se servent avec ↓, pas ceux
-  // « decor ». kind : pile (seulement les paquets, au pied du palmier de l'Oasis) ou sad (le petit
-  // sapin triste des Oubliettes). Loin des portes et des objets qui servent déjà avec ↓ ; reach : la
-  // demi-largeur où ↓ sert, plus étroite quand un autre ↓ est juste à côté.
+  // « decor ». kind : pile (seulement les paquets, au pied du palmier de l'Oasis), sad (le petit
+  // sapin triste des Oubliettes) ou cactus (le sapin du désert). Loin des portes et des objets qui servent
+  // déjà avec ↓ ; reach : la demi-largeur où ↓ sert, plus étroite quand un autre ↓ est juste à côté. open :
+  // il sert même posé sur un sol qui n'est pas plein (le sable du Grand Erg, les sols en 2,5D : là, il
+  // se pose contre le fond, à la profondeur y, et ↓ sert quand on est collé à lui).
   const TREES = {
     // La grenouille de l'entrée se promène jusqu'à x 946 (↓ lui parle) : ↓ pour le sapin commence après.
     kafville: [{ x: 1005, y: 512, h: 150, reach: 28 }, { x: 702, y: 328, h: 58, decor: true }, { x: 84, y: 277, h: 52, decor: true }],
@@ -58,6 +60,20 @@
     trone: [{ x: 806, y: 568, h: 130, reach: 22 }, { x: 1033, y: 302, h: 48, decor: true }],
     // Studio : au pied de la cabine, à droite de l'échelle (le micro sert à partir de x 800).
     studio: [{ x: 773, y: 637, h: 118, reach: 20 }],
+    // Le Koffre : tout le sol sert déjà (les sacs, la montagne de pièces, la balance…), sauf ce petit
+    // passage entre le seau de pièces et le pied de la montagne.
+    coffre: [{ x: 444, y: 548, h: 112, reach: 14 }],
+    // Les Égouts : les passerelles ne sont pas pleines (↓ y fait descendre) : deux petits sapins de décor.
+    egouts: [{ x: 70, y: 300, h: 56, decor: true }, { x: 1100, y: 300, h: 50, decor: true }],
+    // Le Kafé : devant la scène, après le comptoir (↓ y sert jusqu'à x 922) et avant l'escalier.
+    kafe: [{ x: 1010, y: 617, h: 124, reach: 28 }],
+    // Le Grand Erg : un cactus, entre la clé enterrée et la jarre.
+    erg: [{ x: 392, y: 535, h: 104, reach: 24, kind: "cactus", open: true }],
+    // En 2,5D, contre le fond : Armadillo (devant le porche, à droite des marches), la Gare (devant la
+    // grille, entre le kiosque à journaux et les bagages), le Supermarché (au pied du rayon des chips).
+    armadillo: [{ x: 720, y: 573, h: 118, reach: 26, kind: "cactus", open: true, fixed: true }],
+    gare: [{ x: 885, y: 511, h: 104, reach: 26, open: true, fixed: true }],
+    supermarche: [{ x: 300, y: 527, h: 104, reach: 26, open: true, fixed: true }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
@@ -80,6 +96,20 @@
     // Studio : le long du plafond au-dessus des affiches, et sous la mezzanine, de part et d'autre de la
     // médaille dorée.
     studio: [{ at: [[0, 30], [120, 40], [240, 32], [360, 42], [480, 34], [600, 42]] }, { at: [[645, 262], [760, 270], [878, 262]] }, { at: [[945, 262], [1060, 270], [1170, 262], [1280, 268]] }],
+    // Le Koffre : le long de la balustrade du balcon aux sacs.
+    coffre: [{ at: [[42, 138], [185, 164], [330, 186]] }],
+    // Les Égouts : sur le gros tuyau vert, de collier en collier.
+    egouts: [{ at: [[192, 332], [350, 336], [505, 330], [645, 334], [830, 330], [960, 334], [1040, 330]] }],
+    // Le Kafé : sous le bord de la mezzanine.
+    kafe: [{ at: [[836, 262], [990, 268], [1150, 262]] }],
+    // Le Grand Erg : sur les deux branches de l'arbre mort, et sur la traverse du puits.
+    erg: [{ at: [[968, 398], [1030, 404], [1088, 410]] }, { at: [[1120, 396], [1170, 392], [1214, 394]] }, { at: [[680, 416], [732, 420], [784, 416]] }],
+    // Armadillo : sous l'auvent du porche, de poteau en poteau, et le long du fil télégraphique.
+    armadillo: [{ at: [[188, 268], [408, 286], [578, 298], [742, 310]] }, { at: [[492, 150], [745, 118], [1000, 78]] }],
+    // La Gare : la rambarde de la passerelle, et sous le store du kiosque.
+    gare: [{ at: [[768, 268], [838, 272], [905, 268], [972, 272], [1038, 268]] }, { at: [[128, 414], [214, 418], [300, 414]] }],
+    // Le Supermarché : sous le store du frigo des boissons.
+    supermarche: [{ at: [[4, 150], [120, 172], [244, 196]] }],
   };
 
   // Dehors : la neige qui tombe (melt : les flocons fondent entre ces deux hauteurs) et la neige tenue au
@@ -90,9 +120,16 @@
     toits: { cover: true, bare: [[1125, 1225]] },   // l'escalier qui monte au talus de la Forêt
     plage: {},
     oasis: { melt: [130, 290] },
+    erg: { melt: [150, 330] },
+    armadillo: { melt: [170, 380] },
+    gare: {},
   };
-  // Dedans, la neige qu'on voit tomber par une fenêtre : son contour.
+  // Dedans, la neige qu'on voit tomber par une fenêtre : son contour (ou plusieurs).
   const WINDOWS = {
+    // Les Égouts : par les deux grilles rondes du plafond, dans leurs rais de lumière.
+    egouts: [[[244, 34], [378, 34], [418, 292], [236, 292]], [[792, 44], [932, 44], [958, 328], [782, 328]]],
+    // Le Kafé : la grande vitrine sur la rue, sous le store.
+    kafe: [[130, 252], [240, 300], [240, 424], [130, 424]],
     kafkuisine: [[252, 30], [498, 30], [488, 160], [262, 164]],
     oubliettes: [[582, 160], [598, 150], [622, 148], [640, 156], [642, 214], [582, 214]],
     studio: [[1078, 78], [1134, 78], [1134, 173], [1078, 173]],   // la fenêtre de la mezzanine
@@ -114,9 +151,12 @@
       }
       const close = best && best.d < 40;
       const reach = spot.reach || Math.min(spot.h * 0.3, 40) + 14;
-      return { ...spot, y: close ? best.y : spot.y, reach, solid: Boolean(!spot.decor && close && (best.surface.solid || best.surface.stairs)), seed: index * 1.7 + spot.x * 0.013, react: null, say: null };
+      const solid = !spot.decor && (spot.open || (close && (best.surface.solid || best.surface.stairs)));
+      return { ...spot, y: close ? best.y : spot.y, reach, solid: Boolean(solid), seed: index * 1.7 + spot.x * 0.013, react: null, say: null };
     });
-    placed = { map, id, list };
+    // Un sol en 2,5D (on y va aussi en profondeur) : ↓ y fait avancer, et sert devant un sapin.
+    const walk = Boolean(map.climbs?.some((zone) => zone.walk && zone.auto));
+    placed = { map, id, list, walk };
     return list;
   }
 
@@ -177,7 +217,13 @@
   // Devant un sapin qui se sert : ↓ pour ouvrir un paquet.
   function facing(person) {
     const body = person.body;
-    if (!body.ground?.solid || body.sit || body.climb || body.swim || Math.abs(body.vx) > 60) return null;
+    if (!(body.ground || (placed.walk && body.climb)) || body.sit || body.swim || body.hop || Math.abs(body.vx) > 60) return null;
+    // En 2,5D, on est toujours « en train de grimper » l'allée : ailleurs, il faut un sol plein (ou un sapin
+    // posé sur le sable, open).
+    if (!placed.walk && (body.climb || !body.ground.solid)) {
+      const tree = placed.list.find((item) => item.open && item.solid && Math.abs(item.x - body.x) < item.reach && Math.abs(item.y - body.y) < 24);
+      return body.climb ? null : tree || null;
+    }
     return placed.list.find((item) => item.solid && Math.abs(item.x - body.x) < item.reach && Math.abs(item.y - body.y) < 24) || null;
   }
 
@@ -609,6 +655,126 @@
     ctx.restore();
   }
 
+  // Le sapin du désert : un grand cactus à deux bras, une guirlande qui fait des zigzags, des boules aux
+  // bras, l'étoile Kafky en haut et les paquets au pied. Même repère que le sapin (100 de haut).
+  const CACTUS_BULBS = [[-9, -14], [9, -24], [-9, -34], [9, -46], [-9, -58], [9, -70], [-7, -81], [-33, -54], [-33, -64], [29, -64], [29, -74]]
+    .map(([x, y], i) => ({ x, y, color: BULBS[i % BULBS.length], i }));
+  const CACTUS_BAUBLES = [[-26, -33, "keur"], [21, -47, "coin"], [0, -40, "ouin"]];
+  function cactusShape(ctx) {
+    ctx.beginPath();
+    // Le tronc, arrondi en haut.
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(-12, -40);
+    // Le bras gauche : il part du tronc, coude, et monte.
+    ctx.lineTo(-27, -40);
+    ctx.quadraticCurveTo(-41, -40, -41, -54);
+    ctx.lineTo(-41, -66);
+    ctx.arc(-33, -66, 8, Math.PI, 0);
+    ctx.lineTo(-25, -54);
+    ctx.quadraticCurveTo(-25, -50, -21, -50);
+    ctx.lineTo(-12, -50);
+    ctx.lineTo(-12, -84);
+    ctx.arc(0, -84, 12, Math.PI, 0);
+    // Le bras droit, plus haut.
+    ctx.lineTo(12, -62);
+    ctx.lineTo(18, -62);
+    ctx.quadraticCurveTo(21, -62, 21, -66);
+    ctx.lineTo(21, -76);
+    ctx.arc(29, -76, 8, Math.PI, 0);
+    ctx.lineTo(37, -64);
+    ctx.quadraticCurveTo(37, -52, 25, -52);
+    ctx.lineTo(12, -52);
+    ctx.lineTo(12, 0);
+    ctx.closePath();
+  }
+  function cactus(ctx, item, t, now, indoor) {
+    const shake = reaction(item, now);
+    ctx.save();
+    const u = frame(ctx, item, shake);
+    const line = clamp(2.6 * Math.sqrt(u), 1.6, 3.2) / u;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    // L'ombre et le petit tas de sable.
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 34, 4.5, 0, 0, TAU);
+    ctx.fillStyle = "rgba(10, 6, 24, .22)";
+    ctx.fill();
+    cactusShape(ctx);
+    const g = ctx.createLinearGradient(-41, 0, 37, 0);
+    g.addColorStop(0, "#3f9e4c");
+    g.addColorStop(0.5, "#5fc266");
+    g.addColorStop(1, "#2f7f3d");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = line;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    // Les côtes et les épines.
+    ctx.save();
+    cactusShape(ctx);
+    ctx.clip();
+    ctx.beginPath();
+    for (const x of [-5, 5]) {
+      ctx.moveTo(x, -2);
+      ctx.lineTo(x, -88);
+    }
+    ctx.moveTo(-33, -44);
+    ctx.lineTo(-33, -70);
+    ctx.moveTo(29, -56);
+    ctx.lineTo(29, -80);
+    ctx.lineWidth = Math.max(0.8, line * 0.5);
+    ctx.strokeStyle = "rgba(20, 70, 30, .55)";
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    for (let i = 0; i < 9; i += 1) {
+      const y = -8 - i * 9;
+      ctx.moveTo(-12, y);
+      ctx.lineTo(-15.5, y - 1.5);
+      ctx.moveTo(12, y - 4);
+      ctx.lineTo(15.5, y - 5.5);
+    }
+    ctx.lineWidth = Math.max(0.6, line * 0.35);
+    ctx.strokeStyle = "#f4ead0";
+    ctx.stroke();
+    // La guirlande en zigzag sur le tronc, puis un bout sur chaque bras.
+    ctx.beginPath();
+    CACTUS_BULBS.slice(0, 7).forEach((b, i) => (i ? ctx.lineTo(b.x, b.y - 2) : ctx.moveTo(b.x, b.y - 2)));
+    ctx.moveTo(-33, -50);
+    ctx.lineTo(-33, -68);
+    ctx.moveTo(29, -60);
+    ctx.lineTo(29, -78);
+    ctx.lineWidth = Math.max(0.8, line * 0.45);
+    ctx.strokeStyle = "#1d3a24";
+    ctx.stroke();
+    for (const b of CACTUS_BULBS) bulb(ctx, b.x, b.y, b.color, glowOf(b.i, t), 1.1);
+    CACTUS_BAUBLES.forEach(([x, y, kind], i) => bauble(ctx, x, y, 5.2, kind, t, item.seed + i));
+    star(ctx, 0, -101, 22, t, shake.spin);
+    PRESENTS.forEach(([x, w, h, box, ribbon], i) => present(ctx, x, 0, w, h, box, ribbon, i === 0 ? shake.lid : 0));
+    if (indoor) {
+      ctx.globalCompositeOperation = "lighter";
+      for (const b of CACTUS_BULBS) halo(ctx, b.x, b.y + 3, b.color, glowOf(b.i, t) * 0.8, 12);
+    }
+    ctx.restore();
+  }
+  function lightCactus(ctx, item, t, now, night) {
+    const shake = reaction(item, now);
+    ctx.save();
+    frame(ctx, item, shake);
+    ctx.globalAlpha = night;
+    for (const b of CACTUS_BULBS) {
+      const glow = glowOf(b.i, t);
+      if (glow > 0.2) bulb(ctx, b.x, b.y, b.color, glow, 1.1);
+    }
+    star(ctx, 0, -101, 22, t, shake.spin);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "lighter";
+    for (const b of CACTUS_BULBS) halo(ctx, b.x, b.y + 3, b.color, glowOf(b.i, t) * night, 13);
+    ctx.translate(0, -6);
+    starGlow(ctx, t, night);
+    ctx.restore();
+  }
+
   // Les paquets seuls (au pied du palmier de l'Oasis), un peu plus gros.
   function pile(ctx, item, now) {
     const shake = reaction(item, now);
@@ -1027,6 +1193,25 @@
       hatOn(ctx, 205, 386, 26, 0.1, t);
       [[1064, "#e0262f"], [1092, "#2f8f43"], [1120, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 202, t, i * 1.3, color));
     },
+    // Le Koffre : un bonnet sur la pièce K géante, et des chaussettes pendues à la balustrade.
+    coffre: (ctx, t) => {
+      hatOn(ctx, 697, 224, 92, -0.08, t);
+      [[96, "#e0262f"], [150, "#2f8f43"], [204, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 150 + (x - 42) * 0.18, t, i * 1.3, color));
+    },
+    // Le Kafé : un bonnet sur Kafky, l'employé du mois, et une bûche sur le guéridon.
+    kafe: (ctx, t) => {
+      hatOn(ctx, 318, 334, 28, -0.15, t);
+      buche(ctx, 306, 468, t);
+    },
+    // Armadillo : une couronne sur la porte du docteur, un bonnet sur la cloche du poteau.
+    armadillo: (ctx, t) => {
+      wreath(ctx, 452, 362, 15, t);
+      hatOn(ctx, 1077, 88, 22, 0.1, t);
+    },
+    // La Gare : une couronne autour de l'horloge.
+    gare: (ctx, t) => wreath(ctx, 432, 222, 47, t),
+    // Le Supermarché : une bûche à côté de la tarte, sur la palette de la boulangerie.
+    supermarche: (ctx, t) => buche(ctx, 474, 452, t),
   };
 
   // ---------- La neige ----------
@@ -1137,13 +1322,18 @@
     const list = trees(map, id);
     const outside = !map.indoor && OUTSIDE[id];
     if (outside?.cover) drawCover(ctx, map, outside.bare);
-    if (WINDOWS[id]) snowfall(ctx, t, { box: WINDOWS[id], count: id === "oubliettes" ? 8 : 26 });
+    const windows = WINDOWS[id];
+    if (windows) {
+      const count = id === "oubliettes" ? 8 : id === "egouts" ? 14 : 26;
+      for (const box of Array.isArray(windows[0][0]) ? windows : [windows]) snowfall(ctx, t, { box, count });
+    }
     const indoor = Boolean(map.indoor);
     for (const garland of GARLANDS[id] || []) drawGarland(ctx, garland, t, indoor ? 0.6 : 0);
     EXTRAS[id]?.(ctx, t, now);
     for (const item of list) {
       if (item.kind === "pile") pile(ctx, item, now);
       else if (item.kind === "sad") sad(ctx, item, t, now);
+      else if (item.kind === "cactus") cactus(ctx, item, t, now, indoor);
       else sapin(ctx, item, t, now, Boolean(outside?.cover), indoor);
     }
     const me = crowd.find((person) => person.isMe);
@@ -1164,7 +1354,10 @@
     if (night > 0 && id) {
       for (const garland of GARLANDS[id] || []) lightGarland(ctx, garland, t, night);
       if (id === "oasis") lightGarland(ctx, PALM_GARLAND, t, night);
-      for (const item of placed.list) if (!item.kind) lightSapin(ctx, item, t, now, night);
+      for (const item of placed.list) {
+        if (!item.kind) lightSapin(ctx, item, t, now, night);
+        else if (item.kind === "cactus") lightCactus(ctx, item, t, now, night);
+      }
     }
     const outside = id && OUTSIDE[id];
     if (outside) snowfall(ctx, t, { melt: outside.melt, light: sky.light });
