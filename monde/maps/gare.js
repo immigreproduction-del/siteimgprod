@@ -8,7 +8,7 @@
    Le train, le même pour tout le monde (réglé sur l'heure commune) : toutes les trois minutes, l'annonce, la
    cloche, il entre en gare en ralentissant, s'arrête, ouvre ses portes, des voyageurs descendent et montent,
    le chef de gare siffle, il repart. ↓ au bord du quai devant une porte ouverte : on monte, et il emmène au
-   Grand Erg (un petit trajet à la fenêtre, puis on y arrive). Deux fois sur trois, un train de marchandises
+   Armadillo (un petit trajet à la fenêtre, puis on y arrive). Deux fois sur trois, un train de marchandises
    passe entre deux, sans s'arrêter, dans un grand souffle. Le tableau des départs donne l'heure du prochain
    train et les lieux du Kafmonde avec le monde qui y est (WorldPlan.counts).
    Ce qui sert (↑ contre le décor, la flèche jaune le dit) : le panneau du futur City stade (un ballon passe
@@ -1140,7 +1140,7 @@
     npc("mamie", "Mamie Kafette", { c: 8, e: 1, h: 3, p: persoOf(6) }, {
       when: (n) => n % 2 === 1, bag: "#8e69ff",
       keys: [[-86, 1720, 694], [-85.4, 1660, 694], [-62, 770, 708, { say: "Pourvu qu'il y ait de la place." }], [-15, 770, 708], [-12.5, 732, 721], [-12, 732, 722, { board: true }]],
-      talk: ["De mon temps, le train était à vapeur. Ah, il l'est encore.", "Aide-moi avec ma valise, jeune.", "Le Grand Erg, c'est pour mes rhumatismes.", "Tu as mangé, au moins ?", "J'ai des bonbons. Pas pour toi.", "Mon petit-fils fait du Rocket League. Je ne sais pas ce que c'est."],
+      talk: ["De mon temps, le train était à vapeur. Ah, il l'est encore.", "Aide-moi avec ma valise, jeune.", "Armadillo, c'est pour mes rhumatismes.", "Tu as mangé, au moins ?", "J'ai des bonbons. Pas pour toi.", "Mon petit-fils fait du Rocket League. Je ne sais pas ce que c'est."],
     }),
     npc("retard", "Le retardataire", { c: 0, e: 5, h: 2, p: persoOf(2) }, {
       when: (n) => n % 2 === 0, bag: "#50d2a0", run: true,
@@ -1654,8 +1654,8 @@
     "LE TRAIN ARRIVE À L'HEURE. ENQUÊTE.",
   ];
   const CLERK_LINES = [
-    "Un aller pour le Grand Erg. C'est offert.",
-    "Retour ? On ne revient jamais vraiment du Grand Erg.",
+    "Un aller pour Armadillo. C'est offert.",
+    "Retour ? On ne revient jamais vraiment d'Armadillo.",
     "Composte ton billet. Ou pas. Personne ne vérifie.",
     "Carte de réduction ? Non ? Plein tarif : rien.",
     "Le prochain part à {heure}. Le suivant, trois minutes après.",
@@ -1808,8 +1808,8 @@
   function edge(person, t, train, fresh) {
     const door = doorFacing(person.body, train);
     if (door >= 0) {
-      if (!Maps.erg) {
-        if (fresh && once(person, "noerg", t, 4)) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), "Le Grand Erg n'est pas encore relié. Bientôt.", t, { dur: 2.6 });
+      if (!Maps.armagare) {
+        if (fresh && once(person, "noerg", t, 4)) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), "Armadillo n'est pas encore relié. Bientôt.", t, { dur: 2.6 });
         return;
       }
       if (aboard.has(person.id)) return;
@@ -1843,13 +1843,12 @@
     }
   }
 
-  // ---------- Le trajet jusqu'au Grand Erg (une scène par-dessus la toile, rien que pour moi) ----------
+  // ---------- Le trajet jusqu'à Armadillo (une scène par-dessus la toile, rien que pour moi) ----------
 
-  // On descend du train à son arrêt du Grand Erg (la carte de l'Erg le garde libre : map.stop).
-  const ergSpawn = () => {
-    const stop = Maps.erg?.stop;
-    return stop ? { x: (stop.x1 + stop.x2) / 2, y: stop.y - 2, d: 1 } : { x: 150, y: 420, d: 1 };
-  };
+  // On descend du train sur le quai de la gare d'Armadillo, devant le train à l'arrêt (au milieu du quai).
+  const KP = 1280 / 2000;
+  const armaSpawn = () => ({ x: 1000 * KP, y: 838 * KP, d: -1 });
+  const ARMADILLO_NAME = "Armadillo";
   const trip = { departure: null, go: false, layer: null, raf: 0, started: 0 };
   // Le trajet ne commence qu'une fois le train sorti de la gare (T.leave) : on le voit partir en entier.
   const TRIP = { before: T.leave, length: 6 };
@@ -1918,6 +1917,7 @@
   }
 
   // La scène : un compartiment, la fenêtre où défilent les lieux du Kafmonde jusqu'aux dunes, et toi assis.
+  // (le trajet traverse l'Erg : Armadillo est juste après)
   const STAGES = ["toits", "foret", "kafville", "plage", "oasis", "erg"];
   function drawTrip(layer, age, me) {
     placeLayer(layer);
@@ -2027,7 +2027,7 @@
     }
     c.restore();
     // Le panneau de destination, en haut.
-    Ink.signText(c, `DIRECTION : ${(Maps.erg?.name || "le Grand Erg").toUpperCase()}`, W / 2, 62, { size: 40, color: "#ffd23e", seed: 5, line: 6 });
+    Ink.signText(c, `DIRECTION : ${ARMADILLO_NAME.toUpperCase()}`, W / 2, 62, { size: 40, color: "#ffd23e", seed: 5, line: 6 });
     if (age > TRIP.length - 0.4) {
       c.fillStyle = `rgba(6, 4, 18, ${clamp((age - TRIP.length + 0.4) / 0.6, 0, 1)})`;
       c.fillRect(0, 0, W, H);
@@ -2107,7 +2107,7 @@
     const train = passenger(t);
     const counts = window.WorldPlan?.counts?.() || {};
     let status = "VOIE 1 · À L'HEURE";
-    if (!Maps.erg) status = "VOIE 1 · BIENTÔT";
+    if (!Maps.armagare) status = "VOIE 1 · BIENTÔT";
     else if (train?.state === "quai") status = train.phase < T.close ? "EMBARQUEMENT IMMÉDIAT" : "DÉPART";
     else if (train?.state === "arrive") status = "ENTRE EN GARE";
     else if (train?.state === "depart") status = "PARTI · PROCHAIN À " + hhmm(next);
@@ -2115,7 +2115,7 @@
     const list = PLACES.filter((id) => Maps[id]);
     const page = list.length ? list[Math.floor(t / 4) % list.length] : null;
     return [
-      { left: hhmm(train?.state === "quai" || train?.state === "arrive" ? train.departure : next), mid: placeName("erg") === "ERG" ? "GRAND ERG" : placeName("erg"), right: players(counts.erg || 0) },
+      { left: hhmm(train?.state === "quai" || train?.state === "arrive" ? train.departure : next), mid: "ARMADILLO", right: players(counts.armagare || 0) },
       { mid: status },
       page ? { left: "À PIED", mid: placeName(page), right: players(counts[page] || 0) } : { mid: "" },
     ];
@@ -2519,7 +2519,7 @@
     if ((wrapped ? phase + PERIOD - prev : phase - prev) > 2) return;
     const passed = (at) => (wrapped ? prev < at || phase >= at : prev < at && phase >= at);
     const n = Math.floor(t / PERIOD);
-    const erg = (Maps.erg?.name || "le Grand Erg").replace(/^L/, "l");
+    const erg = "la gare d'Armadillo";
     if (passed(T.announce)) {
       sfx("annonce", 836, undefined, 0.85);
       say("annonce", 836, 70, `Le train pour ${erg} entre en gare, voie 1.`, t + 1.2, { big: true, dur: 5, color: "#ffe27a" });
@@ -2660,7 +2660,7 @@
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#2a1418";
-        ctx.fillText(`GARE → ${placeName("erg") === "ERG" ? "GRAND ERG" : placeName("erg")}`, -42, -8);
+        ctx.fillText("GARE → ARMADILLO", -42, -8);
         ctx.font = `600 10px ${Maps.SIGN}`;
         ctx.fillText(`${hhmm(nextDeparture(ticketHeld.at))} · VOIE 1 · 0 KP`, -42, 9);
         ctx.restore();
@@ -2774,7 +2774,7 @@
     const b = me?.body;
     if (!b || b.hop || Math.abs(b.vx) > 30 || aboard.has(me.id)) return;
     const y = b.y - 92 * scaleAt(laneOf(b) / K) + Math.sin(t * 6) * 4;
-    if (atFront(b) && doorFacing(b, train) >= 0 && Maps.erg) A.chip(ctx, b.x, y, 1);
+    if (atFront(b) && doorFacing(b, train) >= 0 && Maps.armagare) A.chip(ctx, b.x, y, 1);
     else if (Math.abs(b.vy) < 30 && spotAt(b) && spotAt(b).id !== "arche") A.chip(ctx, b.x, y, -1);
   }
 
@@ -2883,7 +2883,7 @@
   // ---------- La carte ----------
 
   // Monter dans le train : une sortie par le bas qui ne s'ouvre que pour moi, quand le trajet est fini.
-  const TRAIN_EXIT = { side: "bottom", to: "erg", get spawn() { return ergSpawn(); }, get y() { return trip.go ? -1e6 : 1e9; } };
+  const TRAIN_EXIT = { side: "bottom", to: "armagare", get spawn() { return armaSpawn(); }, get y() { return trip.go ? -1e6 : 1e9; } };
 
   Maps.define({
     id: "gare",
