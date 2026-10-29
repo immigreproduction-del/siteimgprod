@@ -106,8 +106,8 @@
     $("#mondeBar").dataset.counter = counter;
     // Une boisson est à son comptoir (bar), et parfois à d'autres aussi (also).
     const items = counter === "dj" ? effects : menu.filter((drink) => ((drink.bar || "kafbar") === menuId || drink.also?.includes(menuId)) && (!gift || !drink.round));
-    const order = counter === "dj" ? null : counterOf(menuId).order;
-    if (order) items.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+    const rank = counter === "dj" ? null : counterOf(menuId).order;
+    if (rank) items.sort((a, b) => (rank.indexOf(a.id) + 1 || 99) - (rank.indexOf(b.id) + 1 || 99));
     $("#mondeBarMenu").replaceChildren(...items.map((drink) => {
       const item = document.createElement("li");
       const button = document.createElement("button");

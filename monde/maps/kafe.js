@@ -18,8 +18,8 @@
    - ↓ sur le comptoir devant la machine (un jet de vapeur), sur les tasses du haut, devant les bocaux (le
      couvercle saute) ; s'asseoir (↓) sur la banquette, la chaise et le tabouret libres, les tables, le bord de la
      scène, le tabouret du poète, la rambarde, le canapé, l'enseigne ; une lampe se balance quand on y atterrit.
-   Le coin banquette est le coin douillet : coussins (qui s'enfoncent quand on s'assoit à côté), bougies
-   qui vacillent sur les tables, guirlande d'ampoules au-dessus de la fenêtre, et le chat roulé en boule qui dort
+   Le coin banquette est le coin douillet : coussins (qui s'enfoncent quand on s'assoit à côté), une bougie
+   qui vacille sur la table, guirlande d'ampoules au-dessus de la fenêtre, et le chat roulé en boule qui dort
    au bout (il ronfle si on lui saute dessus).
    La vie du Kafé : la barista va de la machine au moulin, à la caisse et à la vitrine (et court à la machine ou à
    la vitrine quand quelqu'un commande) ; dans la vitrine, les croissants fument, une pâtisserie se gonfle à tour
@@ -199,7 +199,8 @@
   const BENCH_POET = span(470, 514, 650);
   const BENCH_BACK = span(170, 512, 563);
   const CHAIRS = [span(216, 292, 676, { seat: true }), span(370, 447, 676, { seat: true })];
-  const TABLES = [span(244, 352, 616, { seat: true }), span(380, 484, 610, { seat: true })];
+  // Une seule table devant la banquette (celle de gauche a été retirée du décor : la banquette se voit en entier).
+  const TABLES = [span(380, 484, 610, { seat: true })];
   const COUNTER = { x1: 505, x2: 1215, top: 616 };
   const COUNTER_MACHINE = span(724, 930, COUNTER.top, { keep: true });
   const COUNTER_JARS = span(1090, 1196, COUNTER.top, { keep: true });
@@ -1290,8 +1291,6 @@
     onImage(ctx, (c) => {
       c.save();
       c.beginPath();
-      c.ellipse(298, 625, 58, 13, 0, 0, TAU);
-      c.rect(287, 597, 23, 26);
       c.ellipse(432, 619, 56, 13, 0, 0, TAU);
       c.rect(423, 619, 17, 99);
       c.rect(362, 624, 43, 50);
@@ -1522,8 +1521,8 @@
     { x: 230, y: 606, w: 34, h: 28, a: -0.14, fill: "#f2b33d", dark: "#c98a1e" },
     { x: 362, y: 600, w: 30, h: 26, a: 0.12, fill: "#e8697d", dark: "#b84358" },
   ];
-  // Les bougies dans leur pot, sur les deux tables (pied du pot).
-  const CANDLES = [[272, 616], [448, 609]];
+  // La bougie dans son pot, sur la table (pied du pot).
+  const CANDLES = [[448, 609]];
   // La guirlande d'ampoules : au-dessus de la fenêtre, puis le long du mur (départ, arrivée, creux, ampoules).
   const GARLANDS = [[170, 272, 330, 266, 24, 7], [342, 262, 512, 272, 22, 7]];
   const BULB_COLORS = ["255, 214, 130", "255, 150, 170", "255, 236, 200"];
@@ -2089,7 +2088,7 @@
     id: "kafe",
     name: "Kafé Chez Kaf",
     indoor: true,
-    art: { salle: "/assets/monde/kafe/salle.webp?v=1" },
+    art: { salle: "/assets/monde/kafe/salle.webp?v=2" },
     spawn: { x: P(150), y: P(FLOOR_Y), d: 1 },
     walls: [P(DOOR.x), W - 14],
     surfaces,
