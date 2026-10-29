@@ -1242,6 +1242,13 @@
     }
     // Ce qui passe devant les personnages et bouge (surface de l'eau, feuillage…).
     world.map.animateFront?.(ctx, clock(), list);
+    // Ce qui les cache en bougeant (le train de la Gare) : effacé aussi du calque qui repasse devant les lumières.
+    if (lit && world.map.hideFront) {
+      peopleCtx.save();
+      peopleCtx.globalCompositeOperation = "destination-out";
+      world.map.hideFront(peopleCtx, clock());
+      peopleCtx.restore();
+    }
     drawEffects(now);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (world.layers?.front) {

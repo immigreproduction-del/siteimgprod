@@ -121,6 +121,9 @@
     x1: 14, x2: W - 14, y1: P(DEEP), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
     back: (x) => P(backAt(x / K)),
     scale: (y) => scaleAt(y / K),
+    // ↑ au fond sert l'objet devant soi (guichet, distributeur, pied de l'escalier…) là où la flèche jaune le
+    // montre : il n'y fait pas sauter. Sous l'arche, il saute comme ailleurs.
+    upLeap: (x) => (spotFor(x / K)?.id ?? "arche") === "arche",
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
   const atBack = (body) => body.aisle && laneOf(body) <= P(backAt(body.x / K)) + 1.5;
@@ -190,7 +193,8 @@
     { id: "escalier", x1: 1462, x2: 1590 },
     { id: "arche", x1: 1590, x2: 1720 },
   ];
-  const spotAt = (body) => (atBack(body) ? SPOTS.find((s) => body.x / K >= s.x1 && body.x / K < s.x2) || null : null);
+  const spotFor = (x) => SPOTS.find((s) => x >= s.x1 && x < s.x2) || null;
+  const spotAt = (body) => (atBack(body) ? spotFor(body.x / K) : null);
 
   // ---------- Le train ----------
 
@@ -863,7 +867,7 @@
 
   // ---------- Le train à l'écran ----------
 
-  function drawPassengerTrain(c, train, t, crowd) {
+  function drawPassengerTrain(c, train, t, crowd, mask) {
     const sp = trainSprites();
     const head = train.head;
     const angle = (head / 32) % TAU;
@@ -910,7 +914,7 @@
     c.strokeStyle = INK;
     c.lineWidth = 1.5;
     c.stroke();
-    driver(c, loco, t, train);
+    if (!mask) driver(c, loco, t, train);
     // Ceux qui sont montés : à une vitre, près de leur porte.
     for (const person of crowd) {
       const ride = aboard.get(person.id);
@@ -2549,26 +2553,18 @@
       if (goods) drawFreight(c, goods, t);
       drawParticles(c, t, dt);
     });
-    // Ceux qui sont cachés derrière un train : leur silhouette, en transparence (la mienne un peu plus).
-    if (train || goods) {
-      const x1 = train ? carLeft(train.head, CARS - 1) : goods.head;
-      const x2 = train ? train.head : goods.head + F_LENGTH;
-      for (const person of crowd) {
-        const body = person.body;
-        const x = body.x / K;
-        if (x < x1 || x > x2 || body.y < P(560) || person.vanish || aboard.has(person.id)) continue;
-        const s = body.aisle ? scaleAt(laneOf(body) / K) : scaleAt(backAt(x));
-        ctx.save();
-        ctx.globalAlpha = person.isMe ? 0.45 : 0.32;
-        ctx.translate(body.x, body.y);
-        ctx.scale(s, s);
-        Art()?.drawCharacter(ctx, person, 0, 0, now);
-        ctx.restore();
-      }
-    }
     drawCards(ctx, t, crowd);
     bubbles.draw(ctx, t);
     hints(ctx, t, crowd);
+  }
+  // Le soir, le moteur repeint les persos par-dessus les lumières : le train qui passe devant eux les
+  // efface de ce calque-là (le moteur y dessine en destination-out), sinon on les verrait à travers.
+  function hideFront(ctx) {
+    if (!train && !goods) return;
+    onImage(ctx, (c) => {
+      if (train) drawPassengerTrain(c, train, lastT, [], true);
+      if (goods) drawFreight(c, goods, lastT);
+    });
   }
 
   // Les flèches de ma tête : ↓ sur un siège, ↑ contre ce qui sert, ↓ au bord du quai devant une porte ouverte.
@@ -2706,6 +2702,7 @@
     animateSky,
     animate,
     animateFront,
+    hideFront,
     animateLight,
     leave,
   });
