@@ -5,7 +5,7 @@
    KAFPOINTS, LA FORÊT) et dessine ce qui bouge : la corde à linge et son linge, le panneau ON AIR et le
    voyant du mât, le néon KAFPOINTS, la vitrine du supermarché (l'ancienne laverie : ses rayons remplacent
    les machines), la vapeur de l'égout et de la clim, la télé du vieux monsieur, les pigeons, la grenouille
-   du Kafé, le livreur.
+   du Kafé.
    Tout le décor réagit (ce que chacun fait se voit chez tous) :
    - ↓ devant : la benne (un chat sort la tête), la porte du vieil immeuble (le vieux monsieur râle, sa
      télé s'affole), la vitrine du supermarché (un produit saute du rayon, l'affiche PROMO bat), la
@@ -22,7 +22,7 @@
      le réverbère, la flèche, les rebords de fenêtre (on te le fait remarquer) ;
    - sans touche : les jets de vapeur (égout, clim du supermarché) propulsent ; monter sur le panneau allume tout le
      néon et fait pleuvoir des pièces ; monter à l'antenne passe ON AIR en direct (Immigré FM s'y entend) ;
-     le store rebondit ; les pigeons s'envolent ; le livreur klaxonne.
+     le store rebondit ; les pigeons s'envolent.
    La nuit, les fenêtres, les vitrines, le réverbère, le néon, ON AIR et l'étoile s'allument, et le
    projecteur du Plateau balaie le ciel.
    Chemins : rue → benne → escalier de secours → toit → loge du Plateau, étoile, antenne râteau ;
@@ -1160,7 +1160,7 @@
     });
   }
 
-  // ---------- Ce qui bouge sur la carte : pigeons, grenouille, livreur ----------
+  // ---------- Ce qui bouge sur la carte : pigeons, grenouille ----------
 
   const PIGEON = { body: "#9aa0b8", wing: "#6f7590", beak: "#ffb13b" };
   const PIGEONS = [
@@ -1175,54 +1175,6 @@
     range: [P(1110), P(1405)], music: true, hat: "headphones",
     lines: ["le Kafé d'en bas il est trop bon", "monte sur le panneau", "Immigré FM ça tape", "t'as vu le linge ?"],
   })];
-
-  // Le livreur de Kaf'Livraison passe de temps en temps ; il klaxonne si on est sur son chemin.
-  let honkAt = -99;
-  function scooter(ctx, t, crowd) {
-    const lap = (t % 30) / 30;
-    if (lap > 0.22) return;
-    const x = -80 + (lap / 0.22) * (W + 160);
-    const y = P(STREET) + 2;
-    const bump = Math.abs(Math.sin(t * 18)) * 1.2;
-    ctx.save();
-    ctx.translate(x, y - bump);
-    const beam = ctx.createLinearGradient(30, 0, 150, 0);
-    beam.addColorStop(0, "rgba(255, 240, 180, .45)");
-    beam.addColorStop(1, "rgba(255, 240, 180, 0)");
-    ctx.fillStyle = beam;
-    ctx.beginPath();
-    ctx.moveTo(30, -22);
-    ctx.lineTo(150, -40);
-    ctx.lineTo(150, 0);
-    ctx.closePath();
-    ctx.fill();
-    for (const wx of [-22, 22]) {
-      ctx.beginPath();
-      ctx.arc(wx, -8, 8, 0, TAU);
-      ctx.fillStyle = "#2b2f48";
-      ctx.fill();
-      ctx.lineWidth = 2.4;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-    }
-    Ink.paint(ctx, [[-30, -14], [-10, -20], [14, -20], [26, -34], [32, -34], [30, -14], [20, -8], [-26, -8]], { fill: "#5ce8ff", dark: "rgba(0, 60, 90, .4)", light: "rgba(255,255,255,.5)", shadow: [0, 3], shine: [0, 2], line: 2.4 });
-    Ink.paint(ctx, Ink.soften([[-14, -20], [6, -20], [8, -40], [-4, -50], [-16, -40]], 2), { fill: "#ffb36b", dark: "rgba(140, 60, 0, .35)", shadow: [3, 3], line: 2.2 });
-    Ink.paint(ctx, Ink.soften([[-16, -42], [-4, -54], [10, -44], [-4, -42]], 2), { fill: "#e53c3c", line: 2.2 });
-    ctx.fillStyle = INK;
-    ctx.fillRect(1, -38, 2.4, 3.4);
-    Ink.paint(ctx, [[-40, -46], [-16, -46], [-16, -18], [-40, -18]], { fill: "#ffd23e", dark: "rgba(140, 80, 0, .35)", shadow: [3, 3], line: 2.4 });
-    ctx.font = `700 9px ${SIGN}`;
-    ctx.textAlign = "center";
-    ctx.fillStyle = INK;
-    ctx.fillText("KAF", -28, -29);
-    ctx.restore();
-    const ahead = crowd.some((p) => p.body.y > P(STREET) - 6 && p.body.x - x > 30 && p.body.x - x < 140);
-    if (ahead && t - honkAt > 3) {
-      honkAt = t;
-      window.WorldSound?.play("honk", { x, y });
-    }
-    if (ahead) Ink.signText(ctx, "POUET POUET", x + 10, y - 76, { size: 14, color: "#fff6d8", seed: 95, tilt: -0.05 });
-  }
 
   // ---------- Ce qu'on peut faire avec le décor ----------
   // Les touches de chacun partent avec ses gestes : un appui sur ↓ devant la benne se voit chez tout le
@@ -1547,7 +1499,6 @@
       bird.update(dt, t, crowd);
       bird.draw(ctx, t);
     }
-    scooter(ctx, t, crowd);
   }
 
   // ---------- Devant : la vapeur, les particules ----------
