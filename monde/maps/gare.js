@@ -1036,7 +1036,7 @@
   }
   const DRIVER = npc("mecanicien", "Le mécanicien", { c: 10, e: 0, h: 2, p: persoOf(2) });
   const CHIEF = npc("chef", "Le chef de gare", { c: 3, e: 2, h: 2, p: persoOf(5), a: 5 }, {
-    talk: ["Le train part à l'heure. Toi, je ne sais pas.", "Pas de photos pendant le service.", "Derrière la bande jaune.", "Mon sifflet a plus d'autorité que toi."],
+    talk: ["Le train part à l'heure. Toi, je ne sais pas.", "Pas de photos pendant le service.", "Derrière la bande jaune.", "Mon sifflet a plus d'autorité que toi.", "Trente ans de service. Jamais un retard.", "Le quai n'est pas une piste de danse.", "Le dormeur ? Il a un abonnement."],
   });
   const CLERK = npc("guichetier", "Le guichetier", { c: 8, e: 1, h: 0, p: persoOf(4), a: 1 });
   const VENDOR = npc("vendeur", "Le vendeur de journaux", { c: 11, e: 0, h: 4, p: persoOf(3) });
@@ -1048,31 +1048,135 @@
     npc("valise", "Madame Valise", { c: 1, e: 1, h: 9, p: persoOf(3) }, {
       when: () => true, bag: "#e5484d",
       keys: [[-20.4, 732, 722, { pop: true }], [-19.4, 742, 706], [-14, 1000, 698, { say: "Enfin arrivée." }], [-5, 1660, 690], [-4.4, 1720, 690]],
-      talk: ["Pardon, je suis pressée.", "Ma valise a plus de tampons que moi.", "Vous êtes dans le passage."],
+      talk: ["Pardon, je suis pressée.", "Ma valise a plus de tampons que moi.", "Vous êtes dans le passage.", "J'ai tout rangé par couleur. Sauf moi.", "On se connaît ? Non ? Tant mieux.", "Si vous voyez un taxi, criez."],
     }),
     npc("touriste", "Le touriste", { c: 6, e: 4, h: 4, p: persoOf(5), a: 1 }, {
       when: (n) => n % 3 !== 1, bag: "#ffd32e",
       keys: [[-20, 1172, 722, { pop: true }], [-19, 1160, 704], [-15, 1110, 700, { say: "Le Kafmonde… enfin." }], [-6, 1110, 700], [12, 300, 696, { say: "Un journal, s'il vous plaît." }],
         [18, 300, 696], [33, 1660, 692], [33.6, 1720, 692]],
-      talk: ["C'est par où, Kafville ?", "Belle gare. Un peu rose.", "Je prends des photos. De tout."],
+      talk: ["C'est par où, Kafville ?", "Belle gare. Un peu rose.", "Je prends des photos. De tout.", "Vous êtes d'ici ? Vous avez de la chance.", "On m'a dit que le Kafé était un incontournable.", "Il faut un visa pour l'Oasis ?"],
     }),
     npc("presse", "Monsieur Pressé", { c: 10, e: 2, h: 11, p: persoOf(4) }, {
       when: () => true, bag: "#3b3f4a",
       keys: [[-64, 1720, 696], [-63.4, 1660, 696], [-52, 1180, 700, { say: "Il est en retard, ce train." }], [-19, 1180, 702], [-17, 1172, 721], [-16.4, 1172, 722, { board: true }]],
-      talk: ["Je n'ai pas le temps.", "Mon train. MON train.", "Excusez-moi, je suis attendu."],
+      talk: ["Je n'ai pas le temps.", "Mon train. MON train.", "Excusez-moi, je suis attendu.", "Mon agenda est plein jusqu'à jeudi.", "Je dors dans le train. C'est rentable.", "Pardon. Pardon. PARDON."],
     }),
     npc("mamie", "Mamie Kafette", { c: 8, e: 1, h: 3, p: persoOf(6) }, {
       when: (n) => n % 2 === 1, bag: "#8e69ff",
       keys: [[-86, 1720, 694], [-85.4, 1660, 694], [-62, 770, 708, { say: "Pourvu qu'il y ait de la place." }], [-15, 770, 708], [-12.5, 732, 721], [-12, 732, 722, { board: true }]],
-      talk: ["De mon temps, le train était à vapeur. Ah, il l'est encore.", "Aide-moi avec ma valise, jeune.", "Le Grand Erg, c'est pour mes rhumatismes."],
+      talk: ["De mon temps, le train était à vapeur. Ah, il l'est encore.", "Aide-moi avec ma valise, jeune.", "Le Grand Erg, c'est pour mes rhumatismes.", "Tu as mangé, au moins ?", "J'ai des bonbons. Pas pour toi.", "Mon petit-fils fait du Rocket League. Je ne sais pas ce que c'est."],
     }),
     npc("retard", "Le retardataire", { c: 0, e: 5, h: 2, p: persoOf(2) }, {
       when: (n) => n % 2 === 0, bag: "#50d2a0", run: true,
       keys: [[-6.6, 1720, 712], [-6.2, 1660, 712, { say: "ATTENDEEEZ !" }], [-3.3, 972, 718], [-3, 962, 721, { say: "NOOON !", emote: 6 }], [6, 962, 718, { say: "Le prochain est dans trois minutes." }],
         [9, 962, 712], [22, 1660, 696, { say: "J'irai à pied." }], [22.6, 1720, 696]],
-      talk: ["Il était là, il y a une seconde.", "Je cours tout le temps.", "Ne me parle pas de ce train."],
+      talk: ["Il était là, il y a une seconde.", "Je cours tout le temps.", "Ne me parle pas de ce train.", "Mon réveil est en retard, pas moi.", "Un jour, je l'aurai.", "J'ai couru depuis la plage. Pour rien."],
+    }),
+    // Les bavards : deux qui s'assoient sur le banc à côté du dormeur, deux qui discutent debout au kiosque.
+    npc("leon", "Léon", { c: 4, e: 0, h: 6, p: persoOf(0) }, {
+      when: () => true, seat: [-74, 72], face: 1,
+      keys: [[-90, 1720, 696], [-89.4, 1660, 696], [-76, 760, 700], [74, 760, 700], [88, 1660, 694], [88.6, 1720, 694]],
+      talk: ["On discute, là.", "Assieds-toi, il y a de la place. Presque.", "Tu nous écoutes ?", "Le banc est complet. Le dormeur compte double."],
+    }),
+    npc("zoe", "Zoé", { c: 9, e: 2, h: 8, p: persoOf(6) }, {
+      when: () => true, seat: [-73, 72], face: -1,
+      keys: [[-89, 1720, 698], [-88.4, 1660, 698], [-75, 796, 702], [74, 796, 702], [88.5, 1660, 696], [89.1, 1720, 696]],
+      talk: ["Chut, il dort à côté.", "On parle de tout et de rien. Surtout de rien.", "Tu veux un bout de banc ?", "Pardon, on refait le monde."],
+    }),
+    npc("farid", "Farid", { c: 2, e: 1, h: 5, p: persoOf(2) }, {
+      when: () => true, face: 1,
+      keys: [[-62, 1720, 702], [-61.4, 1660, 702], [-48, 334, 704], [62, 334, 704], [80, 1660, 700], [80.6, 1720, 700]],
+      talk: ["On attend quelqu'un.", "Le kiosque a tout. Sauf ce que je cherche.", "Tu as l'heure ? Ah, l'horloge.", "On parle affaires. Petites affaires."],
+    }),
+    npc("nina", "Nina", { c: 7, e: 3, h: 1, p: persoOf(4) }, {
+      when: () => true, face: -1,
+      keys: [[-61, 1720, 704], [-60.4, 1660, 704], [-47, 376, 706], [62, 376, 706], [80.5, 1660, 702], [81.1, 1720, 702]],
+      talk: ["Il me raconte sa vie. Encore.", "Tu tombes bien, il commençait à radoter.", "On ne prend pas le train. On regarde.", "Reste, c'est le meilleur moment."],
     }),
   ];
+  const BY_ID = Object.fromEntries(TRAVELERS.map((n) => [n.id, n]));
+  const DUOS = [
+    { a: BY_ID.leon, b: BY_ID.zoe, lane: 0 },
+    { a: BY_ID.farid, b: BY_ID.nina, lane: 1 },
+  ];
+  // Leurs conversations : chaque réplique répond à la précédente (a, b, a, b…). Une conversation par créneau,
+  // prise dans un paquet battu sur l'horloge commune (le même pour tous) : aucune ne revient avant la fin du paquet.
+  const DIALOGUES = [
+    ["Tu prends le train ?", "Non. Je regarde les gens qui le prennent.", "C'est un loisir, ça ?", "Le meilleur. Et c'est gratuit."],
+    ["Il fait doux ce soir.", "Il fait doux tous les soirs ici.", "Alors pourquoi tu le dis ?", "Pour remplir le silence."],
+    ["Tu as goûté le kafé de Chez Kaf ?", "Trois fois aujourd'hui.", "Ça va ton cœur ?", "Il bat plus vite. Il est content."],
+    ["Le chef de gare m'a regardé de travers.", "Il regarde tout le monde de travers.", "Même le train ?", "Surtout le train."],
+    ["J'ai rêvé que j'étais un pigeon.", "Et alors ?", "Je mangeais des miettes de croissant. C'était bien.", "Tu devrais consulter.", "Un pigeon ?"],
+    ["Tu crois qu'il y a vraiment du sable au Grand Erg ?", "Il y a même un wagon de sable qui y va.", "Ils apportent du sable dans le désert ?", "Faut croire qu'il en manquait."],
+    ["Combien t'as de Kafpoints ?", "Ça ne se demande pas.", "Moi j'en ai deux cents.", "Moi aussi. Enfin, presque. Vingt."],
+    ["Le dormeur, il est là depuis quand ?", "Depuis que je viens ici.", "Et tu viens depuis quand ?", "Depuis qu'il dort."],
+    ["Si tu pouvais aller n'importe où ?", "La plage.", "C'est à quatre pas.", "Justement. Pas besoin de train."],
+    ["Tu as entendu l'annonce ?", "Personne ne comprend les annonces.", "Moi si.", "Elle disait quoi ?", "Aucune idée. Mais je l'ai entendue."],
+    ["Je vais me mettre au sport.", "Lequel ?", "Courir après les trains.", "Le retardataire fait ça tous les jours.", "Et il est en forme ?", "Il est surtout en retard."],
+    ["Tu as vu la nouvelle lampe ?", "Laquelle ?", "Celle qui grésille.", "Elles grésillent toutes.", "C'est ça qui est beau."],
+    ["Les Toits, tu y montes parfois ?", "Pour voir le coucher de soleil.", "Romantique.", "Non, il y a une antenne. Je capte mieux."],
+    ["J'ai perdu mon billet.", "Tu n'en avais pas.", "C'est pour ça que je l'ai perdu.", "Logique imparable."],
+    ["Il paraît qu'ils ouvrent un City stade.", "Le panneau le dit depuis longtemps.", "Bientôt, c'est quand ?", "Bientôt, c'est bientôt."],
+    ["Tu préfères le jour ou la nuit ?", "La nuit. Les lampes sont jolies.", "Moi le jour. On voit les pigeons.", "On voit les pigeons la nuit aussi.", "Pas pareil. Ils dorment."],
+    ["J'ai fait des crêpes ce matin.", "Et tu n'en as pas gardé ?", "J'en ai gardé.", "Où ?", "Dans mon ventre."],
+    ["Tu crois que le mécanicien connaît le chemin ?", "Il y a des rails.", "Oui mais s'il se trompe de rail ?", "Il n'y en a qu'un.", "Ah. Ça me rassure."],
+    ["J'écris un livre.", "Sur quoi ?", "Sur un banc de gare.", "Ça parle de quoi ?", "De deux personnes qui parlent sur un banc.", "Je crois que je l'ai déjà lu."],
+    ["Il y a des grenouilles qui parlent à Kafville.", "Des grenouilles ?", "Elles donnent des conseils.", "Bons ?", "Ça dépend du jour."],
+    ["Tu as faim ?", "Toujours.", "Il y a des pommes à Kafville.", "Il faut attendre que l'arbre pousse.", "Alors j'attends ici."],
+    ["Mon oncle travaillait aux chemins de fer.", "Il faisait quoi ?", "Il disait au train de partir.", "Comme le chef de gare ?", "En moins poli."],
+    ["Je n'ai jamais pris ce train.", "Moi non plus.", "On vient quand même tous les jours.", "C'est notre train de vie."],
+    ["Tu as entendu le fret passer ?", "Il a failli m'emporter ma casquette.", "Tu n'as pas de casquette.", "Plus maintenant."],
+    ["Si les pigeons avaient des Kafpoints ?", "Ils achèteraient du pain.", "Et après ?", "Plus de pain."],
+    ["J'ai vu un tatou hier.", "À la gare ?", "Au-delà du Grand Erg.", "Il t'a dit quelque chose ?", "Rien. Très poli."],
+    ["Tu crois que la mer est froide ?", "À la plage ? Elle est tiède.", "Tu y es allé ?", "Non, mais elle a l'air tiède."],
+    ["Pourquoi la gare est rose ?", "Parce que le gris, c'est triste.", "Et le bleu ?", "Le bleu, c'est le ciel. Faut pas lui voler."],
+    ["Le photomaton m'a raté.", "Tu as bougé.", "J'ai cligné.", "Quatre fois ?", "J'étais ému."],
+    ["Tu as déjà vu le chef de gare sourire ?", "Une fois.", "Quand ?", "Le train était à l'heure.", "Donc tous les jours ?", "Il a dû oublier de le refaire."],
+    ["J'ai envie de partir loin.", "Le Grand Erg ?", "Plus loin.", "Il n'y a rien plus loin.", "Justement, c'est calme."],
+    ["Tu connais Misty ?", "Tout le monde connaît Misty.", "Elle passe parfois par ici ?", "On ne sait jamais où elle est. C'est ça, son charme."],
+    ["On m'a dit que le Kafé a une platine.", "Avec des vrais disques.", "Du jazz ?", "Et de la bossa. Et du silence, quand le disque est fini."],
+    ["Tu as compris comment marche la valise de Madame Valise ?", "Elle roule toute seule.", "Elle a des roulettes.", "C'est ce que je dis."],
+    ["J'apprends la flûte.", "Ici ?", "Le sifflet du chef m'inspire.", "Il ne fait qu'une note.", "On commence par une."],
+    ["Il fait combien de wagons, le train ?", "Trois.", "Et la loco ?", "Elle ne compte pas, elle tire.", "C'est injuste pour elle."],
+    ["Tu as rangé ta chambre ?", "J'ai déménagé à la gare.", "Pour ne pas ranger ?", "Le banc ne se range pas."],
+    ["Tu crois aux fantômes ?", "Seulement à la nuit tombée.", "Il fait nuit.", "Alors j'y crois.", "Et maintenant ?", "Je me rapproche de toi."],
+    ["Tu as une idée pour ce soir ?", "On reste là.", "Encore ?", "C'est une tradition.", "Depuis quand ?", "Depuis hier."],
+    ["J'ai acheté un journal.", "Il dit quoi ?", "Que le train est parti à l'heure.", "C'est une nouvelle ?", "Chez nous, oui."],
+    ["Le distributeur m'a donné deux canettes.", "Tu as payé ?", "Une fois.", "C'est ta journée.", "Non, c'est celle du distributeur. Il est généreux."],
+    ["Tu sais siffler ?", "Comme le chef ?", "Comme n'importe qui.", "Alors non.", "Moi non plus. On est deux."],
+  ];
+  let deck = { epoch: -1, order: [] };
+  function dialogueAt(k) {
+    const size = DIALOGUES.length;
+    const epoch = Math.floor(k / size);
+    if (deck.epoch !== epoch) {
+      const random = Ink.seeded(epoch * 7919 + 13);
+      const order = DIALOGUES.map((_, i) => i);
+      for (let i = order.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      deck = { epoch, order };
+    }
+    return DIALOGUES[deck.order[((k % size) + size) % size]];
+  }
+  const CHAT_SLOT = 26;
+  const LINE_GAP = 3.4;
+  // Un duo installé (ni l'un ni l'autre en marche) dit la réplique du moment, chacun la sienne à son tour.
+  function chatter(duo, t) {
+    const wa = where.get(duo.a.id);
+    const wb = where.get(duo.b.id);
+    if (!wa || !wb || wa.moving || wb.moving) return;
+    const slot = Math.floor(t / CHAT_SLOT);
+    const line = Math.floor((t - slot * CHAT_SLOT) / LINE_GAP);
+    const lines = dialogueAt(slot * 2 + duo.lane);
+    if (line >= lines.length || duo.said === slot * 100 + line) return;
+    duo.said = slot * 100 + line;
+    const speaker = line % 2 ? duo.b : duo.a;
+    const w = line % 2 ? wb : wa;
+    say(`pnj-${speaker.id}`, w.x / K, w.y / K - topOf(speaker.person) * w.s / K - 30, lines[line], t, { dur: LINE_GAP - 0.3 });
+    sfx("chatter", w.x / K, w.y / K, 0.35);
+  }
   const WALKERS = [CHIEF, ...TRAVELERS];
   // Le chef de gare, sur le tour du train (phase) : à son poste près de l'arche, il fait sa ronde, rejoint le
   // bord du quai quand le train arrive, lève sa palette et siffle, salue le départ, revient.
@@ -1126,10 +1230,14 @@
         person.emote = null;
       }
       if (last[3]?.board && tau > last[0] - 0.4 && !person.vanish) person.vanish = now;
-      const s = scaleAt(at.y);
+      // Arrêté : il se tourne vers celui avec qui il parle, et s'assoit s'il a sa place sur le banc.
+      const seated = Boolean(traveler.seat && !at.moving && tau >= traveler.seat[0] && tau <= traveler.seat[1]);
+      person.body.sit = seated;
+      const y = seated ? 650 : at.y;
+      const s = seated ? 0.96 : scaleAt(at.y);
       const speed = at.speed * K * (traveler.run ? 1.2 : 1.6);
-      pose(traveler, at.moving, at.d || person.body.d, speed, dt);
-      where.set(traveler.id, { x: P(at.x), y: P(at.y), s, d: person.body.d, bag: traveler.bag, moving: at.moving });
+      pose(traveler, at.moving, at.moving ? at.d || person.body.d : traveler.face || at.d || person.body.d, speed, dt);
+      where.set(traveler.id, { x: P(at.x), y: P(y), s, d: person.body.d, bag: traveler.bag, moving: at.moving });
       // Arrivé à un point qui a sa phrase : il la dit.
       if (lastTau !== null && tau >= lastTau && tau - lastTau < 1) {
         for (const key of traveler.keys) {
@@ -1144,6 +1252,7 @@
       if (traveler.bag && at.moving && Math.floor(t / 0.9) !== Math.floor((t - dt) / 0.9)) sfx("clac", at.x, at.y, 0.12);
     }
     lastTau = tau;
+    for (const duo of DUOS) chatter(duo, t);
 
     // Le chef de gare.
     const phase = t - Math.floor(t / PERIOD) * PERIOD;
@@ -1301,7 +1410,9 @@
   function talk(person, n, t) {
     const w = where.get(n.id);
     if (!w) return;
-    say(`pnj-${n.id}`, w.x / K, w.y / K - topOf(n.person) * w.s / K - 30, pick(n.talk, person, t), t, { dur: 2.6 });
+    // Ses phrases à tour de rôle : aucune ne revient avant qu'il les ait toutes dites.
+    n.told = (n.told ?? hash(n.id)) + 1;
+    say(`pnj-${n.id}`, w.x / K, w.y / K - topOf(n.person) * w.s / K - 30, n.talk[n.told % n.talk.length], t, { dur: 2.6 });
     sfx("chatter", w.x / K, w.y / K, 0.8);
   }
 
