@@ -1671,7 +1671,7 @@
       // Le bord gauche : retour au Grand Erg, sur le sable de son bord droit.
       { side: "left", to: "erg", spawn: { x: 1240, y: 538, d: -1 } },
       // Le bord droit : la gare d'Armadillo, sur le ballast entre les rails.
-      { side: "right", to: "armagare", spawn: { x: 40, y: 644, d: 1 } },
+      { side: "right", to: "armagare", spawn: { x: 40, y: 535, d: 1 } },
     ],
     paintSky() {},
     animateSky,

@@ -1301,7 +1301,61 @@
     kafeKick?.();
   }
 
+  // ---------- La musique d'une zone (plusieurs lieux voisins) ----------
+  // Armadillo et sa gare partagent une musique western (assets/monde/musique/western, 1 h 56 en boucle) : elle continue
+  // d'un lieu à l'autre sans couper, calée sur l'horloge commune (tout le monde en entend le même passage, dans les deux
+  // cartes), et reste basse, en fond, sous les bruits du lieu.
+  const ZONE_MUSIC = { armadillo: "western", armagare: "western" };
+  const ZONE_TRACKS = { western: { length: 6960.2, vol: 0.2 } };
+  let zoneMusic = null;
+  function setZoneMusic(place) {
+    const name = ZONE_MUSIC[place] || null;
+    if (zoneMusic?.name === name) return;
+    const old = zoneMusic;
+    zoneMusic = null;
+    if (old) {
+      clearInterval(old.timer);
+      old.gain.gain.setTargetAtTime(0, now(), 0.7);
+      setTimeout(old.stop, 3000);
+    }
+    if (!name) return;
+    const { length, vol } = ZONE_TRACKS[name];
+    // En M4A (AAC mono, index en tête) : on saute tout de suite au bon passage, même à 1 h 30, sans tout charger.
+    const element = new Audio(`/assets/monde/musique/${name}.m4a?v=1`);
+    element.preload = "auto";
+    element.loop = true;
+    const source = audio.createMediaElementSource(element);
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(vol, now(), 1.2);
+    source.connect(gain);
+    gain.connect(ambBus);
+    // Où en est le morceau sur l'horloge commune ; on y recale le lecteur s'il a dérivé de plus d'une seconde.
+    const due = () => (((sharedNow() / 1000) % length) + length) % length;
+    const sync = () => {
+      if (element.readyState < 1) return;
+      const off = Math.abs(element.currentTime - due());
+      if (Math.min(off, length - off) > 1) { try { element.currentTime = due(); } catch {} }
+    };
+    element.addEventListener("loadedmetadata", sync, { once: true });
+    element.play().catch(() => {});
+    const handle = {
+      name,
+      gain,
+      timer: setInterval(() => { sync(); if (element.paused && audio.state === "running") element.play().catch(() => {}); }, 15000),
+      stop: () => {
+        element.pause();
+        element.removeAttribute("src");
+        element.load();
+        source.disconnect();
+        gain.disconnect();
+      },
+    };
+    zoneMusic = handle;
+  }
+
   function startAmbience(name) {
+    setZoneMusic(name);
     const old = ambience;
     if (old) {
       old.gain.gain.setTargetAtTime(0, now(), 0.5);
