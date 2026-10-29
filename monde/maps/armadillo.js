@@ -17,6 +17,7 @@
    le patient attend en gémissant (et joue de l'harmonica la nuit), un cowboy passe en faisant sonner ses éperons, le tatou
    sort de sous le porche, les boules d'herbe sèche roulent avec le vent, les vautours tournent, les corbeaux gardent la
    citerne, la chaleur fait onduler les mesas ; la nuit, les fenêtres s'allument et un coyote hurle sur la mesa.
+   Le bord droit mène à la gare d'Armadillo (la flèche GARE, au bout de la plateforme).
    Le son : sound.js, ambiance « armadillo » (vent, cigales ou grillons, harmonica au loin, coyote). */
 (() => {
   "use strict";
@@ -299,7 +300,7 @@
     { id: "dessous", level: "dirt", x1: 112, x2: 1150 },
     { id: "poteau", level: "dirt", x1: 1338, x2: 1402 },
     { id: "panneau", level: "dirt", x1: 0, x2: 112, lines: ["ARMADILLO. Population : variable.", "Bienvenue. Ou pas.", "Quelqu'un a gravé « RIP » dessous."] },
-    { id: "bientot", level: "dirt", x1: 1590, x2: 1680, lines: ["L'Ouest continue. Bientôt.", "Par là, il n'y a encore rien.", "La piste se perd. Pour l'instant."] },
+    { id: "bientot", level: "dirt", x1: 1590, x2: 1680, lines: ["La gare. Juste derrière.", "Par là, les rails. Et le train, peut-être.", "GARE. Quelqu'un a ajouté « enfin »."] },
   ];
   function spotFor(x, lane) {
     if (lane > backAt(x, lane) + 1.5) return null;
@@ -1385,7 +1386,7 @@
       c.stroke();
       Ink.signText(c, "GRAND ERG", -6, 22, { size: 14, color: "#fff2c4", seed: 33 });
       c.restore();
-      // Au bout de la plateforme, à droite : la suite de l'Ouest, bientôt.
+      // Au bout de la plateforme, à droite : la flèche vers la gare (c'était le panneau « bientôt »).
       c.save();
       c.translate(1640, 728);
       c.fillStyle = "#6a4426";
@@ -1404,7 +1405,7 @@
       c.fillStyle = "#9a6438";
       c.fill();
       c.stroke();
-      Ink.signText(c, "BIENTÔT", -6, -72, { size: 15, color: "#fff2c4", seed: 37 });
+      Ink.signText(c, "GARE", -6, -72, { size: 15, color: "#fff2c4", seed: 37 });
       c.restore();
       // « FRAGILE » au pochoir sur la caisse.
       c.save();
@@ -1433,6 +1434,8 @@
     exits: [
       // Le bord gauche : retour au Grand Erg, sur le sable de son bord droit.
       { side: "left", to: "erg", spawn: { x: 1240, y: 538, d: -1 } },
+      // Le bord droit : la gare d'Armadillo, sur le ballast entre les rails.
+      { side: "right", to: "armagare", spawn: { x: 40, y: 644, d: 1 } },
     ],
     paintSky() {},
     animateSky,

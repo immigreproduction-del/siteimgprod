@@ -611,6 +611,14 @@
         hiss(o, { t0: i * 0.16, dur: 0.04, vol: 0.08, type: "lowpass", freq: 900, brown: true, attack: 0.002 });
       }
     },
+    // Le sifflet à vapeur de la loco d'Armadillo : trois notes qui frottent, un souffle dessous.
+    vapeur: (o) => {
+      [440, 554, 659].forEach((f) => {
+        const osc = tone(o, { type: "sawtooth", f0: f * 0.94, f1: f, dur: 1.5, vol: 0.035, attack: 0.08, filter: { type: "bandpass", freq: f * 2, q: 2 } });
+        wobble(osc.frequency, 5, 6, 0, 1.5);
+      });
+      hiss(o, { dur: 1.6, vol: 0.08, type: "bandpass", freq: 2200, q: 1.2, attack: 0.05 });
+    },
     corbeau: (o) => {
       for (let i = 0; i < 3; i += 1) {
         const osc = tone(o, { type: "sawtooth", f0: 480, f1: 300, t0: i * 0.24, dur: 0.18, vol: 0.05, attack: 0.015, filter: { type: "bandpass", freq: 850, q: 1.8 } });
@@ -1081,6 +1089,21 @@
         every(14, 30, () => SFX.grincement(placed(out, 0.3))),
         every(16, 34, () => { if (!isNight()) SFX.corbeau(placed(out, 0.3)); }),
         every(30, 55, () => { if (isNight()) SFX.hurlement(placed(out, 0.2)); }),
+        every(10, 22, () => hiss(placed(out, 0.4), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
+    },
+    // La gare d'Armadillo : le vent, les cigales, le télégraphe qui cliquette, la vapeur au loin, un corbeau.
+    armagare: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 380, q: 0.6, vol: 0.07 });
+      const cicadas = loop(out, { brown: false, type: "bandpass", freq: 5000, q: 6, vol: 0 });
+      const isNight = () => (window.WorldSky?.state?.().light ?? 1) < 0.35;
+      return [wind, cicadas, lfo(wind.filter.frequency, 0.09, 140), lfo(wind.gain.gain, 0.05, 0.03),
+        every(0.5, 0.5, () => cicadas.gain.gain.setTargetAtTime(isNight() ? 0 : 0.011, now(), 0.8)),
+        every(7, 16, () => {
+          const o = placed(out, 0.4);
+          for (let i = 0; i < 7; i += 1) tone(o, { type: "square", f0: 900, t0: i * 0.11 + (i % 3 ? 0 : 0.05), dur: i % 2 ? 0.05 : 0.12, vol: 0.008 });
+        }),
+        every(18, 40, () => { if (!isNight()) SFX.corbeau(placed(out, 0.25)); }),
+        every(26, 50, () => { if (isNight()) SFX.hurlement(placed(out, 0.15)); }),
         every(10, 22, () => hiss(placed(out, 0.4), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
     },
     // La forêt : le vent dans les feuilles, le ruisseau qui babille, les oiseaux.
