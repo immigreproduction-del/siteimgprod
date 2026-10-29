@@ -431,6 +431,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-plan-row.is-above { margin-bottom: 10px; }
 .monde-plan-row.is-street { gap: 2px; margin-bottom: 16px; padding: 2px; border-radius: 14px; background: rgba(255, 255, 255, .08); }
 .monde-plan-row.is-inside { gap: 8px; }
+.monde-plan-name.monde-plan-name { white-space: normal; text-overflow: clip; }
 .monde-plan-place { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #120d1f; box-shadow: 0 0 0 1px var(--line); }
 .monde-plan-row.is-street .monde-plan-place { border-radius: 3px; }
 .monde-plan-row.is-street .monde-plan-place:first-child { border-radius: 12px 3px 3px 12px; }

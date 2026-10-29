@@ -154,7 +154,7 @@
     title.textContent = "À l'intérieur";
     const rooms = document.createElement("ul");
     rooms.className = "monde-plan-row is-inside";
-    rooms.style.setProperty("--n", Math.max(4, inside.length));
+    rooms.style.setProperty("--n", 4);
     rooms.append(...inside.map((id) => place(id, counts, friends)));
     $("#mondePlanBody").replaceChildren(top, road, title, rooms);
 

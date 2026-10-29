@@ -4,7 +4,7 @@
    faut y aller à pied. Un ami qui arrive dans le Kafmonde est annoncé dans le tchat.
    En haut, « Amis » dit combien sont en ligne : la liste est demandée une fois en arrivant (puis si elle
    date de plus de 5 minutes en changeant de lieu), et le serveur prévient quand un ami arrive (fr-on) ou
-   s'en va pour de bon (fr-off). Rien n'est redemandé en continu.
+   s'en va pour de bon (fr-off) ou change de lieu (fr-at). Rien n'est redemandé en continu.
    Chuchoter : à quelqu'un d'ici (sa fiche) ou à un ami où qu'il soit (la liste). Le champ du tchat passe
    en mode chuchotement (l'étiquette « À Bobette » devant) jusqu'à ce qu'on la ferme ; « /r message »
    répond au dernier qui a chuchoté. Le serveur ne garde rien. */
@@ -108,6 +108,11 @@
         Chat.system([who(message.id, message.name), ` vient d'arriver dans le Kafmonde, ${at(options.mapName(message.map))}.`], { icon: "🟢", tone: "friend" });
         window.WorldSound?.play("blip");
         place(message.id, message.map || "", message.name);
+        break;
+      // Un ami a changé de lieu : la liste et le plan suivent en direct.
+      case "fr-at":
+        if (!state.friends.has(message.id)) return true;
+        place(message.id, message.map || "");
         break;
       // Un ami est parti du Kafmonde (depuis 2 minutes : pas un simple rechargement).
       case "fr-off": {

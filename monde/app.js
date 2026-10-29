@@ -2011,7 +2011,7 @@
       clock,
     });
     // La fiche ouverte suit les nouvelles (demande envoyée, amis acceptés).
-    Amis?.on("change", () => { if (world.selected) openCard(world.people.get(world.selected) || null); });
+    Amis?.on("change", () => { Plan?.update(); if (world.selected) openCard(world.people.get(world.selected) || null); });
     // XP et Kafpoints (en haut), le KafBar et le bouton du moment.
     Hud.build();
     Hud.on("change", (state) => { if (world.me) world.me.xp = state.xp; });
