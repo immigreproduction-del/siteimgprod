@@ -197,7 +197,8 @@
   const BENCH_CAT = span(168, 214, 650);
   const BENCH = span(214, 470, 650, { seat: true });
   const BENCH_POET = span(470, 514, 650);
-  const BENCH_BACK = span(170, 512, 563);
+  // Le dossier suit la courbe du haut de la banquette (plus bas vers la fenêtre, à gauche).
+  const BENCH_BACK = path([[168, 584], [200, 573], [250, 564], [300, 562], [512, 562]]);
   const CHAIRS = [span(370, 447, 676, { seat: true })];
   // Une seule table devant la banquette (celle de gauche a été retirée du décor : la banquette se voit en entier).
   const TABLES = [span(380, 484, 610, { seat: true })];
@@ -255,7 +256,7 @@
   const SEATS = [BENCH, ...CHAIRS, ...TABLES, STOOL, MARQUEE_TOP, STAGE_FLOOR[0], STAGE_FLOOR[2], STAGE_STOOL, RAIL, SOFA];
   const KEEPS = [COUNTER_MACHINE, COUNTER_JARS, MACHINE_TOP, MIC, DECK, DEV_SPOT];
   const surfaces = [
-    FLOOR, BENCH_CAT, BENCH, BENCH_POET, BENCH_BACK, ...CHAIRS, ...TABLES,
+    FLOOR, BENCH_CAT, BENCH, BENCH_POET, ...BENCH_BACK, ...CHAIRS, ...TABLES,
     ...COUNTER_TOP, CASE_TOP, MACHINE_TOP, GRINDER_TOP, REGISTER_TOP, JARS_TOP, STOOL, STOOL_REGULAR,
     ...SHELVES, CHALK_TOP, MARQUEE_TOP, BEAM, ...LAMP_TOPS,
     ...STAGE_FLOOR, STAGE_STOOL, SPEAKER, ...MEZZ_FLOOR, RAIL, SOFA_READER, SOFA, ...FLIGHTS,
