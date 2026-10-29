@@ -311,6 +311,82 @@
   const drawPiece = (c, piece) => piece && c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
 
   const BELL_ART = [662, 392, 82, 132];
+  // La cloche seule (dorée, cernée de noir) et le mur qu'elle cache : quand elle se balance, c'est elle qui
+  // bouge, pas le rectangle autour. On part de son or (rempli de proche en proche), on prend son contour,
+  // puis le mur dessous est comblé en dégradé d'un bord à l'autre de la cloche.
+  function bellPieces(image) {
+    try {
+      const s = pixels(image);
+      const [x, y, w, h] = BELL_ART;
+      const W = Math.round(w * s);
+      const H = Math.round(h * s);
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      g.drawImage(image, x * s, y * s, W, H, 0, 0, W, H);
+      const data = g.getImageData(0, 0, W, H);
+      const px = data.data;
+      const gold = (p) => px[p * 4] > 120 && px[p * 4 + 1] > 50 && px[p * 4 + 1] - px[p * 4 + 2] > 40;
+      const dark = (p) => px[p * 4] + px[p * 4 + 1] + px[p * 4 + 2] < 150;
+      const limit = Math.round(74 * s);        // au-delà : la fenêtre allumée
+      const core = new Uint8Array(W * H);
+      const stack = [Math.round(H * 0.38) * W + Math.round(W / 2)];
+      while (stack.length) {
+        const p = stack.pop();
+        const px0 = p % W;
+        const py0 = (p / W) | 0;
+        if (px0 < 0 || px0 >= limit || py0 < 0 || py0 >= H || core[p] || !gold(p)) continue;
+        core[p] = 1;
+        stack.push(p - 1, p + 1, p - W, p + W);
+      }
+      const R = Math.round(2.5 * s);
+      const near = new Uint8Array(W * H);
+      for (let p = 0; p < W * H; p += 1) {
+        if (!core[p]) continue;
+        const cx = p % W;
+        const cy = (p / W) | 0;
+        for (let dy = -R; dy <= R; dy += 1) for (let dx = -R; dx <= R; dx += 1) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx >= 0 && nx < Math.min(W, limit) && ny >= 0 && ny < H) near[ny * W + nx] = 1;
+        }
+      }
+      const mask = new Uint8Array(W * H);
+      for (let p = 0; p < W * H; p += 1) mask[p] = near[p] && (core[p] || gold(p) || dark(p)) ? 1 : 0;
+      // Le mur sous la cloche : chaque rang masqué est comblé d'un bord à l'autre.
+      const patch = document.createElement("canvas");
+      patch.width = W;
+      patch.height = H;
+      const pg = patch.getContext("2d");
+      const fill = pg.createImageData(W, H);
+      for (let row = 0; row < H; row += 1) {
+        let a = 0;
+        while (a < W) {
+          if (!mask[row * W + a]) { a += 1; continue; }
+          let b = a;
+          while (b + 1 < W && mask[row * W + b + 1]) b += 1;
+          const left = Math.max(0, a - 3);
+          const right = Math.min(W - 1, b + 3);
+          const lp = (row * W + (mask[row * W + left] ? right : left)) * 4;
+          const rp = (row * W + (mask[row * W + right] ? left : right)) * 4;
+          for (let c = a; c <= b; c += 1) {
+            const k = b > a ? (c - a) / (b - a) : 0;
+            const o = (row * W + c) * 4;
+            for (let ch = 0; ch < 3; ch += 1) fill.data[o + ch] = px[lp + ch] + (px[rp + ch] - px[lp + ch]) * k;
+            fill.data[o + 3] = 255;
+          }
+          a = b + 1;
+        }
+      }
+      pg.putImageData(fill, 0, 0);
+      for (let p = 0; p < W * H; p += 1) if (!mask[p]) px[p * 4 + 3] = 0;
+      g.putImageData(data, 0, 0);
+      return { bell: { canvas, x, y, w, h }, bellHole: { canvas: patch, x, y, w, h } };
+    } catch {
+      return { bell: cutPiece(image, BELL_ART), bellHole: null };
+    }
+  }
   const BELL_PIVOT = [702, 404];
   const CART_ART = [1246, 560, 166, 146];
   const AWNING_ART = [150, 444, 252, 122];
@@ -333,7 +409,7 @@
   function readArt(image) {
     const cut = (rect) => cutPiece(image, rect);
     return {
-      bell: cut(BELL_ART),
+      ...bellPieces(image),
       cart: cut(CART_ART),
       awning: cut(AWNING_ART),
       sign: cut(SIGN_ART),
@@ -2272,6 +2348,7 @@
     const bellAge = since("bell", t);
     if (bellAge >= 0 && bellAge < 3) {
       const swing = Math.sin(bellAge * 7) * 0.32 * Math.exp(-bellAge * 1.1);
+      drawPiece(c, picked.bellHole);
       c.save();
       c.translate(...BELL_PIVOT);
       c.rotate(swing);
