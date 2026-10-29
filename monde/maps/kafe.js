@@ -407,9 +407,10 @@
   const POET_PERIOD = 240;
   const POET_GO = 196;
   const POET_SEAT = [490, 650];
-  const POET_MIC = [1314, STAGE.y];
+  // Il dit ses poèmes assis sur le tabouret de la scène, à côté du micro, tourné vers la salle.
+  const POET_MIC = [1391, 560];
   // Le trajet aller : [x, y, durée jusqu'au point suivant, saut ?].
-  const POET_PATH = [[POET_SEAT[0], POET_SEAT[1], 0.6, true], [520, FLOOR_Y, 6, false], [1236, FLOOR_Y, 0.7, true], [1262, STAGE.y, 0.6, false], [POET_MIC[0], POET_MIC[1]]];
+  const POET_PATH = [[POET_SEAT[0], POET_SEAT[1], 0.6, true], [520, FLOOR_Y, 6, false], [1236, FLOOR_Y, 0.7, true], [1262, STAGE.y, 0.9, false], [1376, STAGE.y, 0.5, true], [POET_MIC[0], POET_MIC[1]]];
   const POET_TRIP = POET_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
   const POET_SHOW = 22;
   function along(points, time) {
@@ -1393,7 +1394,7 @@
     drawPerson(ctx, REGULAR, reg.x, reg.y, SCALE, now);
   }
   function drawPoet(ctx, now) {
-    pose(POET, { moving: poet.moving, d: poet.d, speed: 140, sit: poet.state === "seat", dt: 0 });
+    pose(POET, { moving: poet.moving, d: poet.d, speed: 140, sit: poet.state === "seat" || poet.state === "show", dt: 0 });
     POET.body.ground = poet.air ? null : {};
     drawPerson(ctx, POET, poet.x, poet.y, SCALE, now);
   }
