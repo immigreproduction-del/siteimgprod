@@ -2553,6 +2553,11 @@
       if (goods) drawFreight(c, goods, t);
       drawParticles(c, t, dt);
     });
+    if (!lightsOn) overlays(ctx, t, crowd);
+  }
+  // Billets, bulles et flèches : le soir, peints après les lumières (animateLight), sinon les halos passent dessus.
+  let lightsOn = false;
+  function overlays(ctx, t, crowd) {
     drawCards(ctx, t, crowd);
     bubbles.draw(ctx, t);
     hints(ctx, t, crowd);
@@ -2602,7 +2607,8 @@
   }
   function animateLight(ctx, t, sky) {
     const on = smooth(0.22, 0.6, 1 - sky.light);
-    if (on < 0.01) return;
+    lightsOn = on >= 0.01;
+    if (!lightsOn) return;
     if (!lightField) lightField = buildLightField();
     ctx.save();
     ctx.globalCompositeOperation = "color-dodge";
@@ -2664,6 +2670,7 @@
       }
       if (goods) glow(c, goods.head - 4, 640, 80, 0.8 * on, [255, 240, 190]);
     });
+    overlays(ctx, t, lastCrowd || []);
   }
   const LAMP_KEYS = { applique: 1, lampadaire: 2, lampadaire2: 3 };
 
