@@ -546,11 +546,26 @@
     }
   }
 
+  // Pendant une partie (des questions aux résultats), palier-2 remplace les thèmes, à la même seconde pour
+  // tout le monde ici, candidat ou non. Le moteur l'oublie quand on quitte le lieu : après une absence
+  // (plus d'image depuis une seconde), on le redemande.
+  const music = { game: null, seen: 0 };
+  function gameMusic(now, phase) {
+    if (now - music.seen > 1) music.game = null;
+    music.seen = now;
+    const game = phase.kind === "ask" || phase.kind === "reveal" || phase.kind === "results" ? quiz.game : null;
+    const key = game ? game.g : "";
+    if (key === music.game) return;
+    music.game = key;
+    sound()?.gameMusic?.(game ? "palier-2" : null, game ? game.go : 0);
+  }
+
   function animate(ctx, t, crowd) {
     const now = performance.now() / 1000;
     loadBank(now);
     tick(t, now, crowd);
     const phase = phaseAt(t);
+    gameMusic(now, phase);
     screen(ctx, t, now, phase);
     onAir(ctx, t, now);
     audience(ctx, t, now);
