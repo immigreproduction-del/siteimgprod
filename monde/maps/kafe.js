@@ -18,7 +18,7 @@
    - ↓ sur le comptoir devant la machine (un jet de vapeur), sur les tasses du haut, devant les bocaux (le
      couvercle saute) ; s'asseoir (↓) sur la banquette, la chaise et le tabouret libres, les tables, le bord de la
      scène, le tabouret du poète, la rambarde, le canapé, l'enseigne ; une lampe se balance quand on y atterrit.
-   Le coin banquette est le coin douillet : coussins (qui s'enfoncent quand on s'assoit à côté), une bougie
+   Le coin banquette est le coin douillet : gros coussin orange, une bougie
    qui vacille sur la table, guirlande d'ampoules au-dessus de la fenêtre, et le chat roulé en boule qui dort
    au bout (il ronfle si on lui saute dessus).
    La vie du Kafé : la barista va de la machine au moulin, à la caisse et à la vitrine (et court à la machine ou à
@@ -198,7 +198,7 @@
   const BENCH = span(214, 470, 650, { seat: true });
   const BENCH_POET = span(470, 514, 650);
   const BENCH_BACK = span(170, 512, 563);
-  const CHAIRS = [span(216, 292, 676, { seat: true }), span(370, 447, 676, { seat: true })];
+  const CHAIRS = [span(370, 447, 676, { seat: true })];
   // Une seule table devant la banquette (celle de gauche a été retirée du décor : la banquette se voit en entier).
   const TABLES = [span(380, 484, 610, { seat: true })];
   const COUNTER = { x1: 505, x2: 1215, top: 616 };
@@ -1516,11 +1516,6 @@
   // la tête quand on le dérange (poke).
   const CAT = { x: 192, y: 650 };
   const moka = { poke: -9 };
-  // Deux coussins posés contre le dossier (ils s'enfoncent quand quelqu'un s'assoit tout près).
-  const CUSHIONS = [
-    { x: 230, y: 606, w: 34, h: 28, a: -0.14, fill: "#f2b33d", dark: "#c98a1e" },
-    { x: 362, y: 600, w: 30, h: 26, a: 0.12, fill: "#e8697d", dark: "#b84358" },
-  ];
   // La bougie dans son pot, sur la table (pied du pot).
   const CANDLES = [[448, 609]];
   // La guirlande d'ampoules : au-dessus de la fenêtre, puis le long du mur (départ, arrivée, creux, ampoules).
@@ -1625,46 +1620,6 @@
       c.globalAlpha = 1;
     }
   }
-  function cushions(c, t, crowd) {
-    CUSHIONS.forEach((cushion) => {
-      const near = crowd.some((p) => p.body.ground === BENCH && p.body.sit && Math.abs(p.body.x / K - cushion.x) < 46);
-      cushion.k = (cushion.k || 0) + ((near ? 1 : 0) - (cushion.k || 0)) * 0.15;
-      const squash = cushion.k * 0.16;
-      c.save();
-      c.translate(cushion.x, cushion.y + cushion.h / 2);
-      c.rotate(cushion.a);
-      c.scale(1 + squash, 1 - squash);
-      const { w, h } = cushion;
-      c.beginPath();
-      c.moveTo(-w / 2, -h);
-      c.quadraticCurveTo(0, -h - 4, w / 2, -h);
-      c.quadraticCurveTo(w / 2 + 4, -h / 2, w / 2, 0);
-      c.quadraticCurveTo(0, 4, -w / 2, 0);
-      c.quadraticCurveTo(-w / 2 - 4, -h / 2, -w / 2, -h);
-      c.closePath();
-      c.fillStyle = cushion.fill;
-      c.fill();
-      c.lineWidth = 2.2;
-      c.strokeStyle = "#2a1424";
-      c.stroke();
-      // Le bouton capitonné et ses plis.
-      c.strokeStyle = cushion.dark;
-      c.lineWidth = 1.4;
-      c.beginPath();
-      for (const [dx, dy] of [[-7, -6], [7, -6], [-7, 6], [7, 6]]) {
-        c.moveTo(0, -h / 2);
-        c.lineTo(dx, -h / 2 + dy);
-      }
-      c.stroke();
-      c.beginPath();
-      c.arc(0, -h / 2, 2, 0, TAU);
-      c.fillStyle = cushion.dark;
-      c.fill();
-      c.fillStyle = "rgba(255, 255, 255, .35)";
-      c.fillRect(-w / 2 + 4, -h + 3, w * 0.35, 2.5);
-      c.restore();
-    });
-  }
   // Une bougie dans son pot de verre : la flamme vacille, la lueur chaude s'étend le soir.
   function candles(c, t, dark) {
     CANDLES.forEach(([x, y], i) => {
@@ -1745,7 +1700,6 @@
     c.globalCompositeOperation = "lighter";
     shine(c, "255, 186, 110", 340, 610, 190, 0.08 + 0.16 * dark, 0.55);
     c.restore();
-    cushions(c, t, crowd);
     drawCat(c, t);
     candles(c, t, dark);
     garland(c, t, dark);
@@ -2088,7 +2042,7 @@
     id: "kafe",
     name: "Kafé Chez Kaf",
     indoor: true,
-    art: { salle: "/assets/monde/kafe/salle.webp?v=2" },
+    art: { salle: "/assets/monde/kafe/salle.webp?v=3" },
     spawn: { x: P(150), y: P(FLOOR_Y), d: 1 },
     walls: [P(DOOR.x), W - 14],
     surfaces,
