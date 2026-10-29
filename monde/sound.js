@@ -1302,11 +1302,14 @@
   }
 
   // ---------- La musique d'une zone (plusieurs lieux voisins) ----------
-  // Armadillo et sa gare partagent une musique western (assets/monde/musique/western, 1 h 56 en boucle) : elle continue
-  // d'un lieu à l'autre sans couper, calée sur l'horloge commune (tout le monde en entend le même passage, dans les deux
-  // cartes), et reste basse, en fond, sous les bruits du lieu.
+  // Armadillo et sa gare partagent une musique western (1 h 56 en boucle) : elle continue d'un lieu à l'autre sans
+  // couper, calée sur l'horloge commune (tout le monde en entend le même passage, dans les deux cartes), et reste basse,
+  // en fond, sous les bruits du lieu. Le serveur du site ne sert pas les fichiers par morceaux (pas de « Range ») : on
+  // ne peut pas sauter au milieu d'un long fichier. Elle est donc découpée en minutes (assets/monde/musique/western/
+  // 000.m4a…, chacune déborde d'une seconde sur la suivante) : on ne charge que la minute en cours et la suivante, et on
+  // les enchaîne en fondu sur cette seconde commune.
   const ZONE_MUSIC = { armadillo: "western", armagare: "western" };
-  const ZONE_TRACKS = { western: { length: 6960.2, vol: 0.2 } };
+  const ZONE_TRACKS = { western: { chunks: 116, chunk: 60, vol: 0.2 } };
   let zoneMusic = null;
   function setZoneMusic(place) {
     const name = ZONE_MUSIC[place] || null;
@@ -1314,43 +1317,65 @@
     const old = zoneMusic;
     zoneMusic = null;
     if (old) {
+      old.alive = false;
       clearInterval(old.timer);
       old.gain.gain.setTargetAtTime(0, now(), 0.7);
-      setTimeout(old.stop, 3000);
+      setTimeout(() => { old.sources.forEach((s) => { try { s.stop(); } catch {} }); old.gain.disconnect(); }, 3000);
     }
     if (!name) return;
-    const { length, vol } = ZONE_TRACKS[name];
-    // En M4A (AAC mono, index en tête) : on saute tout de suite au bon passage, même à 1 h 30, sans tout charger.
-    const element = new Audio(`/assets/monde/musique/${name}.m4a?v=1`);
-    element.preload = "auto";
-    element.loop = true;
-    const source = audio.createMediaElementSource(element);
+    const { chunks, chunk, vol } = ZONE_TRACKS[name];
     const gain = audio.createGain();
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(vol, now(), 1.2);
-    source.connect(gain);
     gain.connect(ambBus);
-    // Où en est le morceau sur l'horloge commune ; on y recale le lecteur s'il a dérivé de plus d'une seconde.
-    const due = () => (((sharedNow() / 1000) % length) + length) % length;
-    const sync = () => {
-      if (element.readyState < 1) return;
-      const off = Math.abs(element.currentTime - due());
-      if (Math.min(off, length - off) > 1) { try { element.currentTime = due(); } catch {} }
+    const handle = { name, gain, alive: true, sources: new Set(), buffers: new Map(), planned: new Set(), timer: 0 };
+    const load = (i) => {
+      if (!handle.buffers.has(i)) {
+        handle.buffers.set(i, fetch(`/assets/monde/musique/${name}/${String(i).padStart(3, "0")}.m4a?v=1`)
+          .then((r) => r.arrayBuffer())
+          .then((data) => new Promise((resolve, reject) => audio.decodeAudioData(data, resolve, reject)))
+          .catch(() => { handle.buffers.delete(i); return null; }));
+      }
+      return handle.buffers.get(i);
     };
-    element.addEventListener("loadedmetadata", sync, { once: true });
-    element.play().catch(() => {});
-    const handle = {
-      name,
-      gain,
-      timer: setInterval(() => { sync(); if (element.paused && audio.state === "running") element.play().catch(() => {}); }, 15000),
-      stop: () => {
-        element.pause();
-        element.removeAttribute("src");
-        element.load();
-        source.disconnect();
-        gain.disconnect();
-      },
+    // La minute k (depuis le début des temps) : elle commence à k × chunk secondes de l'horloge commune.
+    const play = async (k) => {
+      if (handle.planned.has(k)) return;
+      handle.planned.add(k);
+      const buffer = await load(((k % chunks) + chunks) % chunks);
+      if (!buffer || !handle.alive) { handle.planned.delete(k); return; }
+      const shared = sharedNow() / 1000;
+      const offset = shared - k * chunk;
+      if (offset >= buffer.duration - 0.05) return;
+      const at = now() + Math.max(0, -offset);
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      const fade = audio.createGain();
+      // Fondu d'entrée sur la seconde commune (ou court, si on arrive au milieu), de sortie sur la dernière.
+      const from = Math.max(0, offset);
+      fade.gain.setValueAtTime(0, at);
+      fade.gain.linearRampToValueAtTime(1, at + (from < 1 ? 1 - from : 0.3));
+      const end = at + (buffer.duration - from);
+      fade.gain.setValueAtTime(1, Math.max(at + 1, end - 1));
+      fade.gain.linearRampToValueAtTime(0, end);
+      source.connect(fade);
+      fade.connect(gain);
+      source.start(at, from);
+      handle.sources.add(source);
+      source.onended = () => { handle.sources.delete(source); fade.disconnect(); };
     };
+    const tick = () => {
+      if (!handle.alive) return;
+      const k = Math.floor(sharedNow() / 1000 / chunk);
+      play(k);
+      // La suivante, préparée à l'avance (chargée, décodée, programmée) ; on oublie les anciennes.
+      if (sharedNow() / 1000 - k * chunk > chunk - 25) play(k + 1);
+      else load(((k + 1) % chunks + chunks) % chunks);
+      for (const key of handle.planned) if (key < k - 1) handle.planned.delete(key);
+      for (const i of handle.buffers.keys()) if (i !== k % chunks && i !== (k + 1) % chunks) handle.buffers.delete(i);
+    };
+    handle.timer = setInterval(tick, 2000);
+    tick();
     zoneMusic = handle;
   }
 
