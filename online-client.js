@@ -12,11 +12,28 @@
   // Codes de fermeture du serveur après lesquels on ne revient pas tout seul.
   const FINAL = { 4000: "Ouvert ailleurs.", 4001: "Retiré du salon.", 4008: "Trop de messages." };
 
+  // Un ticket vaut 2 minutes et sert plusieurs fois : on le garde 90 s, pour qu'un changement de lieu ou
+  // une reconnexion n'attende pas un aller-retour au site.
+  const KEEP_MS = 90_000;
+  let kept = null;              // { ticket, at } ou la promesse en cours
   async function ticket() {
-    const response = await fetch("/api/online-ticket", { method: "POST", credentials: "same-origin" });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(data.error || "Mode online indisponible."), { status: response.status });
-    return data.ticket;
+    if (kept?.ticket && Date.now() - kept.at < KEEP_MS) return kept.ticket;
+    if (kept?.pending) return kept.pending;
+    const pending = (async () => {
+      const response = await fetch("/api/online-ticket", { method: "POST", credentials: "same-origin" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw Object.assign(new Error(data.error || "Mode online indisponible."), { status: response.status });
+      return data.ticket;
+    })();
+    kept = { pending };
+    try {
+      const value = await pending;
+      kept = { ticket: value, at: Date.now() };
+      return value;
+    } catch (error) {
+      kept = null;
+      throw error;
+    }
   }
 
   // Connexion qui se rétablit toute seule. « refused » (salon introuvable, complet…) arrête tout.
