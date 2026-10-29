@@ -10,7 +10,8 @@
    - le levier, à droite de la cellule : la porte s'ouvre 10 s, le prisonnier sort faire un tour… et rentre ;
    - les flammes des trois torches, les chaînes pendues aux anneaux du plafond (on s'y assoit, elles se
      balancent), la goutte qui tombe de la grille, le jour qui passe par la grille ;
-   - l'oubliette : qui tombe dans le trou est oublié, et revient par la grille du plafond ;
+   - l'oubliette : qui tombe dans le trou est oublié… et recraché par une cascade, dans les Égouts (une lueur
+     verte monte du fond) ; des Égouts, la grille de fer forgé ramène au bord du trou ;
    - le coffre-fort du Bon Roi : ↓ devant, on entre dans la salle de ses Kafpoints.
    Tout se voit chez tout le monde : les touches partent avec les gestes, les tirages viennent de qui a
    appuyé et de l'heure commune.
@@ -114,8 +115,8 @@
 
   const climbs = [{ x1: P(LADDER.x1), x2: P(LADDER.x2), y1: P(LADDER.top), y2: P(FLOOR) + 2 }];
 
-  // Qui tombe dans l'oubliette repasse par la grille du plafond (la physique le remet au point de
-  // départ de la carte une fois loin sous l'écran, chez tout le monde).
+  // Qui tombe dans l'oubliette file aux Égouts (exits). Sans eux, il repasse par la grille du plafond (la
+  // physique le remet au point de départ de la carte une fois loin sous l'écran, chez tout le monde).
   const RESPAWN = { x: P(LADDER.x), y: P(232), d: 1 };
   const inPit = (body) => body.x > P(PIT.x1) && body.x < P(PIT.x2) && body.y > P(FLOOR) + 6;
 
@@ -1119,7 +1120,7 @@
         if (SEATS.includes(body.ground)) sfx("clink", body.x / K, body.y / K, 0.6);
         else if (body.ground === CORNICHE && Math.abs(body.x / K - ARCH.x) < 50) note("arch", P(ARCH.x), P(ARCH.top - 10), "Le roi reçoit, là-haut.", t, { dur: 2.2 });
       }
-      // L'oubliette : on tombe, puis la physique nous rend par la grille du plafond.
+      // L'oubliette : on tombe (jusqu'aux Égouts, ou la physique nous rend par la grille du plafond).
       if (pit && !was.pit) {
         sfx("whoosh", PIT.x, FLOOR, 0.7);
         note("pit", P(PIT.x), P(FLOOR - 40), "Aaaah…", t, { dur: 1.4 });
@@ -1176,7 +1177,32 @@
       lever(c, t);
       chains(c, t);
       drip(c, t);
+      sewer(c, t);
     });
+  }
+
+  // Au fond de l'oubliette, la lueur verte des Égouts, qui respire (le halo est peint une fois).
+  let sewerGlow = null;
+  function sewer(c, t) {
+    if (!sewerGlow) {
+      sewerGlow = document.createElement("canvas");
+      sewerGlow.width = 96;
+      sewerGlow.height = 96;
+      const g = sewerGlow.getContext("2d");
+      const light = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+      light.addColorStop(0, "rgba(120, 255, 100, .6)");
+      light.addColorStop(1, "rgba(120, 255, 100, 0)");
+      g.fillStyle = light;
+      g.fillRect(0, 0, 96, 96);
+    }
+    c.save();
+    c.beginPath();
+    c.ellipse(PIT.x, PIT.y, PIT.rx - 8, PIT.ry - 3, 0, 0, TAU);
+    c.clip();
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 0.3 + 0.12 * Math.sin(t * 1.3) + 0.05 * Math.sin(t * 4.1);
+    c.drawImage(sewerGlow, PIT.x - 90, PIT.y - 12, 180, 36);
+    c.restore();
   }
 
   // Devant les personnages : qui tombe dans l'oubliette passe derrière son bord ; la lueur des torches
@@ -1230,6 +1256,8 @@
       { side: "top", x1: P(60), x2: P(165), y: P(LADDER.top) + 2, to: "kafville", spawn: { x: 101, y: 452, d: 1 } },
       // ↓ devant l'arche de la corniche : on monte à la Salle du trône, au pied de son escalier.
       { to: "trone", door: { x: P(ARCH.x), w: P(ARCH.x2 - ARCH.x1), y: CORNICHE.y1 }, spawn: { x: 77, y: 568, d: 1 } },
+      // Au fond de l'oubliette : on est recraché dans les Égouts, par la cascade de droite.
+      { side: "bottom", x1: P(PIT.x1), x2: P(PIT.x2), y: P(FLOOR + 80), to: "egouts", spawn: { x: 1132, y: 520, d: -1 } },
     ],
     paintSky,
     animateSky,

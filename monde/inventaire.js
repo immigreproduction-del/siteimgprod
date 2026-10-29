@@ -378,6 +378,17 @@
     return parts.join(" · ");
   }
 
+  // Un produit trouvé (repêché dans les Égouts…) : il entre dans le sac sans passer par la caisse. Renvoie le
+  // motif du refus, ou "".
+  function give(id) {
+    const refused = room(id);
+    if (refused) return refused;
+    state.items[id] = count(id) + 1;
+    save();
+    render();
+    return "";
+  }
+
   // Manger ou boire un produit du sac : les jauges se remplissent (ou se vident un peu, pour un salé).
   function use(id) {
     const p = PRODUCTS[id];
@@ -516,5 +527,5 @@
     Hud()?.on?.("change", () => { if (shelfOpen()) renderShelf(); });
   }
 
-  window.WorldInventory = { build, start, buy, use, count, total, icon, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), products: PRODUCTS, shelves: SHELVES };
+  window.WorldInventory = { build, start, buy, give, use, count, total, icon, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), products: PRODUCTS, shelves: SHELVES };
 })();

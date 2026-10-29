@@ -393,6 +393,13 @@
       }
     },
     squeak: (o) => { for (let i = 0; i < 3; i += 1) tone(o, { f0: 3200 + Math.random() * 900, f1: 2400, t0: i * 0.09 + Math.random() * 0.03, dur: 0.04, vol: 0.04 }); },
+    // Le canard en caoutchouc qu'on presse : l'air qui rentre, puis qui ressort.
+    pouet: (o) => {
+      tone(o, { type: "square", f0: 1350, f1: 1750, dur: 0.11, vol: 0.05, attack: 0.01, filter: { type: "bandpass", freq: 1600, q: 3 } });
+      tone(o, { type: "square", f0: 1650, f1: 1150, t0: 0.13, dur: 0.16, vol: 0.05, attack: 0.01, filter: { type: "bandpass", freq: 1400, q: 3 } });
+    },
+    // Une vanne rouillée qu'on tourne : trois grincements.
+    creak: (o) => { for (let i = 0; i < 3; i += 1) tone(o, { type: "sawtooth", f0: 190 + i * 35, f1: 150 + i * 50, t0: i * 0.22, dur: 0.2, vol: 0.05, attack: 0.03, filter: { type: "bandpass", freq: 900, q: 4 } }); },
     crunch: (o) => { for (let i = 0; i < 4; i += 1) hiss(o, { t0: i * 0.07, dur: 0.05, vol: 0.12, freq: 1800 + Math.random() * 1500, q: 0.9 }); },
     spell: (o) => {
       [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(o, { type: "triangle", f0: f, t0: i * 0.06, dur: 0.35, vol: 0.06 }));
@@ -766,6 +773,24 @@
         }),
         every(9, 20, () => SFX.coin(placed(out, 0.14))),
         every(16, 34, () => SFX.clong(placed(out, 0.08)))];
+    },
+    // Les Égouts : le canal qui file, les trois cascades, leur bruine, le clapotis, les gouttes qui tombent dans
+    // l'eau, un tuyau qui gémit, un rat, un tuyau qui sonne, une voiture qui passe sur la grille, là-haut.
+    egouts: (out) => {
+      const flow = loop(out, { freq: 260, vol: 0.3 });
+      const falls = loop(out, { brown: false, type: "bandpass", freq: 900, q: 0.6, vol: 0.06 });
+      const spray = loop(out, { brown: false, type: "highpass", freq: 3200, vol: 0.012 });
+      const lap = loop(out, { brown: false, type: "bandpass", freq: 520, q: 3, vol: 0.04 });
+      return [flow, falls, spray, lap,
+        lfo(flow.gain.gain, 0.07, 0.06), lfo(falls.filter.frequency, 0.19, 220), lfo(lap.filter.frequency, 1.3, 180), lfo(lap.gain.gain, 0.9, 0.02),
+        every(0.6, 2.2, () => {
+          const f = 500 + Math.random() * 700;
+          tone(placed(out, 0.4), { f0: f, f1: f * 2.2, dur: 0.07, vol: 0.05 });
+        }),
+        every(14, 30, () => tone(placed(out, 0.5), { type: "sawtooth", f0: 70 + Math.random() * 30, f1: 55, dur: 1.8, vol: 0.03, attack: 0.5, filter: { freq: 240 } })),
+        every(10, 24, () => SFX.squeak(placed(out, 0.4))),
+        every(18, 40, () => SFX.clong(placed(out, 0.1))),
+        every(12, 28, () => hiss(placed(out, 0.3), { dur: 1.6, vol: 0.06, type: "lowpass", freq: 220, attack: 0.6, brown: true }))];
     },
     // Le supermarché : le ronron des frigos, le grésillement des néons, la musique d'ascenseur, la rumeur des
     // clients, les bips des caisses, un chariot, une roue qui grince, le compresseur qui se relance, une boîte qui tombe.

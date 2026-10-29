@@ -8,7 +8,7 @@
    Tout le décor réagit (ce que chacun fait se voit chez tous) :
    - ↓ devant : la benne (un chat sort la tête), la porte du vieil immeuble (le vieux monsieur râle, sa
      télé s'affole), la vitrine du supermarché (un produit saute du rayon, l'affiche PROMO bat), la
-     plaque d'égout (un écho remonte), la porte du supermarché (on y entre), la porte du studio (on entre au studio
+     plaque d'égout (on descend aux Égouts, un écho remonte), la porte du supermarché (on y entre), la porte du studio (on entre au studio
      Immigré, et ON AIR s'affole),
      la vitrine du Kafé (l'expresso coule, une tasse fume sur la table), la porte du Kafé, le réverbère
      (il grésille), la flèche LA FORÊT ;
@@ -1179,10 +1179,12 @@
       },
     },
     { x: 494, half: 28, use: (p, t) => shop(0, p, t) },
+    // La plaque d'égout mène aux Égouts (exits) : le couvercle saute, la plaque sonne, un écho remonte.
     {
-      x: MANHOLE.x, half: 32, use: (p, t) => {
+      x: MANHOLE.x, half: 32, door: true, use: (p, t) => {
         echoAt = t;
         sfx("psst", MANHOLE.x, MANHOLE.y, 0.6);
+        sfx("clong", MANHOLE.x, MANHOLE.y, 0.3);
         say("echo", MANHOLE.x, 760, "ouin ouin…", t + 0.5, { dur: 2.4, color: "#7fd4ff" });
       },
     },
@@ -1629,6 +1631,8 @@
       { to: "studio", door: { x: P(STUDIO.door), y: P(STREET), w: P(64) }, spawn: { x: 162, y: 635, d: 1 } },
       // La porte du supermarché : on le découvre à gauche de l'allée.
       { to: "supermarche", door: { x: P(LAV_DOOR.x), y: P(STREET), w: P(60) }, spawn: { x: 120, y: 605, d: 1 } },
+      // La plaque d'égout : on descend aux Égouts, au pied de l'échelle.
+      { to: "egouts", door: { x: P(MANHOLE.x), y: P(STREET), w: P(64) }, spawn: { x: 256, y: 302, d: 1 } },
     ],
     paintSky,
     animateSky,
