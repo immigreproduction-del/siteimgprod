@@ -357,6 +357,66 @@
     },
     // Halloween : le rire de la citrouille, les chauves-souris, le bonbon croqué, le sort, le fantôme.
     cackle: (o) => { for (let i = 0; i < 7; i += 1) vocal(o, { t0: i * 0.12, dur: 0.1, f0: 620 - i * 18, f1: 540 - i * 18, from: [700, 1200, 2600], to: [640, 1100, 2500], vol: 0.11 }); },
+    // La gare : l'annonce (trois notes puis une voix qu'on ne comprend pas), la cloche du quai, le sifflet du chef
+    // de gare, le klaxon du train, ses freins, ses portes, le tchou de la loco, le roulement et les joints des
+    // rails, le flash du photomaton, la canette du distributeur, un pigeon, le billet imprimé au guichet.
+    annonce: (o) => {
+      const radio = audio.createBiquadFilter();
+      radio.type = "bandpass";
+      radio.frequency.value = 1300;
+      radio.Q.value = 0.6;
+      radio.connect(o);
+      [523, 659, 784].forEach((f, i) => tone(o, { f0: f, t0: i * 0.3, dur: 0.75, vol: 0.12, attack: 0.004 }));
+      const vowels = [[700, 1200, 2600], [400, 2000, 2700], [300, 900, 2300], [600, 1000, 2400], [350, 1700, 2500]];
+      let at = 1.35;
+      for (let i = 0; i < 18; i += 1) {
+        const dur = 0.08 + Math.random() * 0.12;
+        const f = 175 + Math.random() * 45 - i * 1.5;
+        vocal(radio, { t0: at, dur, f0: f, f1: f * 0.93, from: vowels[i % 5], to: vowels[(i * 3 + 2) % 5], vol: 0.2 });
+        at += dur + (i % 5 === 4 ? 0.2 : 0.03);
+      }
+      hiss(radio, { t0: 1.3, dur: at - 1.2, vol: 0.015, freq: 2000, q: 0.5, attack: 0.05 });
+    },
+    cloche: (o) => [196, 392, 523, 784, 1046].forEach((f, i) => tone(o, { f0: f * (1 + (i % 2) * 0.004), dur: 2.4 - i * 0.3, vol: 0.14 / (1 + i * 0.6), attack: 0.003 })),
+    sifflet: (o) => {
+      const osc = tone(o, { f0: 2900, dur: 0.75, vol: 0.06, attack: 0.02 });
+      wobble(osc.frequency, 32, 180, 0, 0.75);
+      hiss(o, { dur: 0.75, vol: 0.03, type: "highpass", freq: 3000 });
+    },
+    klaxon: (o) => [311, 392, 466].forEach((f) => tone(o, { type: "sawtooth", f0: f, dur: 1.1, vol: 0.045, attack: 0.06, filter: { freq: 1400 } })),
+    freins: (o) => {
+      const osc = tone(o, { f0: 3400, f1: 2600, dur: 2.2, vol: 0.03, attack: 0.2 });
+      wobble(osc.frequency, 13, 60, 0, 2.2);
+      hiss(o, { dur: 2.2, vol: 0.05, type: "highpass", freq: 2400, attack: 0.3 });
+    },
+    portes: (o) => {
+      hiss(o, { dur: 0.5, vol: 0.09, type: "highpass", freq: 1800, attack: 0.02 });
+      tone(o, { f0: 140, f1: 90, t0: 0.45, dur: 0.15, vol: 0.12 });
+    },
+    tchou: (o) => hiss(o, { dur: 0.32, vol: 0.12, type: "bandpass", freq: 900, f1: 500, q: 0.8, attack: 0.015 }),
+    roulement: (o) => hiss(o, { dur: 1.6, vol: 0.2, type: "lowpass", freq: 260, brown: true, attack: 0.3 }),
+    clac: (o) => {
+      tone(o, { type: "triangle", f0: 180, f1: 90, dur: 0.07, vol: 0.12 });
+      tone(o, { type: "triangle", f0: 170, f1: 85, t0: 0.11, dur: 0.07, vol: 0.1 });
+    },
+    flash: (o) => {
+      tone(o, { f0: 1800, f1: 5200, dur: 0.35, vol: 0.025, attack: 0.25 });
+      hiss(o, { t0: 0.36, dur: 0.06, vol: 0.12, type: "highpass", freq: 3000, attack: 0.002 });
+    },
+    canette: (o) => {
+      tone(o, { f0: 220, f1: 160, dur: 0.12, vol: 0.14 });
+      tone(o, { f0: 240, f1: 170, t0: 0.18, dur: 0.1, vol: 0.1 });
+      [1900, 2600].forEach((f, i) => tone(o, { f0: f, t0: 0.32 + i * 0.05, dur: 0.18, vol: 0.03 }));
+      hiss(o, { t0: 0.6, dur: 0.25, vol: 0.06, type: "highpass", freq: 3500 });
+    },
+    roucou: (o) => {
+      tone(o, { f0: 330, f1: 280, dur: 0.32, vol: 0.06, attack: 0.08 });
+      tone(o, { f0: 300, f1: 250, t0: 0.38, dur: 0.42, vol: 0.06, attack: 0.08 });
+    },
+    ticket: (o) => {
+      for (let i = 0; i < 8; i += 1) tone(o, { type: "square", f0: 1400 + (i % 2) * 300, t0: i * 0.05, dur: 0.03, vol: 0.02, filter: { freq: 2400 } });
+      tone(o, { f0: 160, f1: 90, t0: 0.45, dur: 0.12, vol: 0.14 });
+    },
     // Le supermarché : le bip du scanner de caisse, un chariot qui cahote, le haut-parleur (ding-dong puis une
     // voix nasillarde qu'on ne comprend jamais), un client qui marmonne.
     beep: (o) => tone(o, { type: "square", f0: 1960, dur: 0.09, vol: 0.05, attack: 0.002, filter: { freq: 3200 } }),
@@ -926,6 +986,24 @@
           tone(o, { f0: 330, f1: 280, dur: 0.32, vol: 0.06, attack: 0.08 });
           tone(o, { f0: 300, f1: 250, t0: 0.38, dur: 0.42, vol: 0.06, attack: 0.08 });
         })];
+    },
+    // La gare : la rumeur de la ville derrière l'arche, les voyageurs, une valise qui roule sur le quai, les
+    // pigeons, un train au loin, le haut-parleur qui grésille.
+    gare: (out) => {
+      const hum = loop(out, { freq: 160, vol: 0.24 });
+      const crowd = loop(out, { type: "bandpass", freq: 480, q: 0.7, vol: 0.035 });
+      return [hum, crowd, lfo(crowd.gain.gain, 0.08, 0.015),
+        every(4, 10, () => SFX.chatter(placed(out, 0.35), Math.random() < 0.3 ? 2 : 1)),
+        every(7, 16, () => SFX.roucou(placed(out, 0.6))),
+        every(9, 20, () => {
+          const o = placed(out, 0.4);
+          for (let i = 0; i < 10; i += 1) tone(o, { type: "triangle", f0: 120 + Math.random() * 30, t0: i * 0.16, dur: 0.05, vol: 0.03 });
+        }),
+        every(25, 50, () => {
+          const o = placed(out, 0.18);
+          [233, 294].forEach((f) => tone(o, { type: "sawtooth", f0: f, dur: 1.4, vol: 0.03, attack: 0.3, filter: { freq: 700 } }));
+        }),
+        every(14, 30, () => hiss(placed(out, 0.3), { dur: 0.4, vol: 0.02, type: "bandpass", freq: 2200, q: 2 }))];
     },
     // Le plateau : les thèmes du jeu et la rumeur du public.
     plateau: (out) => {

@@ -1,4 +1,5 @@
-/* Les Toits — à gauche de la Forêt, là où la rue finit contre un mur de briques. Le décor est une
+/* Les Toits — à gauche de la Forêt, là où la rue finit contre un mur de briques percé d'une arche (elle
+   mène à la Gare). Le décor est une
    illustration (assets/monde/toits/toits.webp) dont le ciel est découpé : le vrai ciel de jour et de nuit
    passe derrière. Le code y écrit les enseignes (PLATEAU, SUPERMARCHÉ, la plaque Immigré, KAFÉ CHEZ KAF,
    KAFPOINTS, LA FORÊT) et dessine ce qui bouge : la corde à linge et son linge, le panneau ON AIR et le
@@ -334,7 +335,109 @@
     onImage(ctx, (c) => {
       drawStore(c);
       signs(c);
+      passage(c);
     });
+  }
+
+  // L'arche percée dans le mur de briques, à gauche : on y voit le quai de la Gare (le bord gauche y mène).
+  // Le ciel passe par le haut de l'ouverture ; la benne verte reste devant.
+  function passage(c) {
+    const opening = () => {
+      c.beginPath();
+      c.moveTo(4, 826);
+      c.lineTo(4, 700);
+      c.arc(25, 700, 21, Math.PI, 0);
+      c.lineTo(46, 826);
+      c.closePath();
+    };
+    c.save();
+    c.beginPath();
+    c.rect(-10, 600, 72, 114);
+    c.rect(-10, 714, 58, 26);
+    c.rect(-10, 740, 66, 86);
+    c.clip();
+    c.lineJoin = "round";
+    c.save();
+    opening();
+    c.clip();
+    c.globalCompositeOperation = "destination-out";
+    c.fillRect(0, 670, 50, 160);
+    c.globalCompositeOperation = "source-over";
+    // Au fond : le mur rose de la gare, l'escalier de la passerelle, un lampadaire, le quai et sa bande jaune.
+    c.fillStyle = "#df97b6";
+    c.fillRect(0, 728, 50, 76);
+    c.strokeStyle = "rgba(120, 40, 80, .35)";
+    c.lineWidth = 1.5;
+    for (const y of [746, 764, 782]) {
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(50, y);
+      c.stroke();
+    }
+    c.fillStyle = "#2b3150";
+    c.beginPath();
+    c.moveTo(0, 804);
+    c.lineTo(0, 744);
+    c.lineTo(24, 804);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = "#4a5378";
+    for (let i = 1; i < 6; i += 1) {
+      c.beginPath();
+      c.moveTo(0, 744 + i * 10);
+      c.lineTo(i * 4, 744 + i * 10);
+      c.stroke();
+    }
+    c.fillStyle = "#2f6a5a";
+    c.fillRect(35, 744, 3, 60);
+    c.beginPath();
+    c.arc(36.5, 741, 4.5, 0, TAU);
+    c.fillStyle = "#ffe9a8";
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.fillStyle = "#b7a3d4";
+    c.fillRect(0, 802, 50, 26);
+    c.fillStyle = "#f2c230";
+    c.fillRect(0, 811, 50, 5);
+    c.fillStyle = "rgba(40, 20, 50, .25)";
+    c.fillRect(0, 802, 50, 3);
+    // L'ombre du tunnel sur le pourtour.
+    opening();
+    c.lineWidth = 10;
+    c.strokeStyle = "rgba(70, 25, 60, .45)";
+    c.stroke();
+    c.restore();
+    // Les claveaux de l'arche et les pierres des piédroits, comme le pilier rose d'à côté.
+    const stone = (draw, fill) => {
+      draw();
+      c.fillStyle = fill;
+      c.fill();
+      c.lineWidth = 2.5;
+      c.strokeStyle = INK;
+      c.stroke();
+    };
+    const STONES = 7;
+    for (let i = 0; i < STONES; i += 1) {
+      const a1 = Math.PI + (i / STONES) * Math.PI;
+      const a2 = Math.PI + ((i + 1) / STONES) * Math.PI;
+      const out = i === 3 ? 36 : 33;
+      stone(() => {
+        c.beginPath();
+        c.arc(25, 700, 21, a1, a2);
+        c.arc(25, 700, out, a2, a1, true);
+        c.closePath();
+      }, i % 2 ? "#eab3c2" : "#f3c3cf");
+    }
+    for (let y = 700, i = 0; y < 824; y += 25, i += 1) {
+      const h = Math.min(25, 826 - y);
+      stone(() => { c.beginPath(); c.roundRect(46, y, i % 2 ? 9 : 12, h, 3); }, i % 2 ? "#f3c3cf" : "#eab3c2");
+      stone(() => { c.beginPath(); c.roundRect(-8, y, i % 2 ? 12 : 9, h, 3); }, i % 2 ? "#eab3c2" : "#f3c3cf");
+    }
+    c.restore();
+    // La plaque verte, au-dessus de l'arche.
+    plaque(c, 31, 652, 54, 17, "← GARE", { fill: "#2f6656", color: "#ffd23e", size: 10 });
   }
 
   // Sans l'image (pas encore chargée, ou introuvable) : la rue et les toits en aplats.
@@ -1513,6 +1616,7 @@
     [ON_AIR.x, ON_AIR.y, 100, RED_LIGHT, 0.22, 1],
     [STAR.x, STAR.y, 110, GOLD_LIGHT, 0.24, 1],
     [TV[0] + 23, TV[1] + 34, 90, BLUE_LIGHT, 0.24, 1],
+    [30, 760, 80, WARM_LIGHT, 0.2, 1],
     ...[...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map(([x, y, w, h]) => [x + w / 2, y + h / 2, 70, WARM_LIGHT, 0.16, 1]),
   ];
   let lightField = null;
@@ -1627,6 +1731,8 @@
     sky: SKY,
     exits: [
       { side: "right", to: "foret", spawn: { x: 44, y: 498, d: 1 } },
+      // L'arche du mur de briques : on arrive sur le quai de la Gare, sous son arche rose.
+      { side: "left", to: "gare", spawn: { x: W - 34, y: P(705), d: -1 } },
       // La loge, sur le toit du vieil immeuble, mène au Plateau QVGDK.
       { to: "plateau", door: { x: P(LOGE.door), y: P(LOGE.floor), w: P(46) }, spawn: { x: 80, y: 630, d: 1 } },
       // La porte capitonnée du studio Immigré : on entre au studio, juste devant elle.
