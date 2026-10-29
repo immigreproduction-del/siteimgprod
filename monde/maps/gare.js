@@ -2521,7 +2521,7 @@
     const n = Math.floor(t / PERIOD);
     const erg = "la gare d'Armadillo";
     if (passed(T.announce)) {
-      sfx("sncf", 836, undefined, 0.85);
+      sfx("sncf", 836, undefined, 1);
       say("annonce", 836, 70, `Le train pour ${erg} entre en gare, voie 1.`, t + 2.6, { big: true, dur: 5, color: "#ffe27a" });
       say("annonce2", 836, 70, "Éloignez-vous de la bordure du quai.", t + 8.6, { big: true, dur: 4, color: "#ffe27a" });
     }

@@ -1755,7 +1755,7 @@
     const dest = (Maps.gare?.name || "la Gare").replace(/^L/, "l");
     if (passed(T.announce)) {
       say("pnj-chef", cx, cy, `Train pour ${dest}, en approche !`, t, { dur: 3.4 });
-      sfx("annonce", cx, 700, 0.5);
+      sfx("sncf", cx, 700, 1);
     }
     if (passed(T.whistleFar)) sfx("vapeur", 2000, 900, 0.35);
     if (passed(T.bell)) sfx("cloche", 1200, 600, 0.6);

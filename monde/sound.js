@@ -385,7 +385,7 @@
         tone(o, { f0: f, t0: at, dur: 1.1, vol: 0.13, attack: 0.004 });
         tone(o, { f0: f * 2, t0: at, dur: 0.5, vol: 0.04, attack: 0.004 });
       });
-      clip(o, "/assets/monde/gare/annonce.mp3", 0.9, { delay: 2.3 });
+      clip(o, "/assets/monde/gare/annonce.mp3", 1.6, { delay: 2.3 });
     },
     cloche: (o) => [196, 392, 523, 784, 1046].forEach((f, i) => tone(o, { f0: f * (1 + (i % 2) * 0.004), dur: 2.4 - i * 0.3, vol: 0.14 / (1 + i * 0.6), attack: 0.003 })),
     sifflet: (o) => {
