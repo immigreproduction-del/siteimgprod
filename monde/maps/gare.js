@@ -1146,6 +1146,8 @@
     ["Tu sais siffler ?", "Comme le chef ?", "Comme n'importe qui.", "Alors non.", "Moi non plus. On est deux."],
   ];
   let deck = { epoch: -1, order: [] };
+  // Les bulles qui viennent toutes seules (bavards, voyageurs qui arrivent) : une seule à la fois à l'écran.
+  let ambientUntil = -1;
   function dialogueAt(k) {
     const size = DIALOGUES.length;
     const epoch = Math.floor(k / size);
@@ -1160,7 +1162,8 @@
     }
     return DIALOGUES[deck.order[((k % size) + size) % size]];
   }
-  const CHAT_SLOT = 26;
+  // Un seul duo parle à la fois (un créneau sur deux chacun), puis un silence avant la conversation suivante.
+  const CHAT_SLOT = 40;
   const LINE_GAP = 3.4;
   // Un duo installé (ni l'un ni l'autre en marche) dit la réplique du moment, chacun la sienne à son tour.
   function chatter(duo, t) {
@@ -1168,12 +1171,14 @@
     const wb = where.get(duo.b.id);
     if (!wa || !wb || wa.moving || wb.moving) return;
     const slot = Math.floor(t / CHAT_SLOT);
+    if (slot % DUOS.length !== duo.lane) return;
     const line = Math.floor((t - slot * CHAT_SLOT) / LINE_GAP);
-    const lines = dialogueAt(slot * 2 + duo.lane);
-    if (line >= lines.length || duo.said === slot * 100 + line) return;
+    const lines = dialogueAt(slot);
+    if (line >= lines.length || duo.said === slot * 100 + line || t < ambientUntil - 0.3) return;
     duo.said = slot * 100 + line;
     const speaker = line % 2 ? duo.b : duo.a;
     const w = line % 2 ? wb : wa;
+    ambientUntil = t + LINE_GAP;
     say(`pnj-${speaker.id}`, w.x / K, w.y / K - topOf(speaker.person) * w.s / K - 30, lines[line], t, { dur: LINE_GAP - 0.3 });
     sfx("chatter", w.x / K, w.y / K, 0.35);
   }
@@ -1241,7 +1246,8 @@
       // Arrivé à un point qui a sa phrase : il la dit.
       if (lastTau !== null && tau >= lastTau && tau - lastTau < 1) {
         for (const key of traveler.keys) {
-          if (key[3]?.say && lastTau < key[0] && tau >= key[0]) {
+          if (key[3]?.say && lastTau < key[0] && tau >= key[0] && t >= ambientUntil) {
+            ambientUntil = t + 3;
             say(`pnj-${traveler.id}`, at.x, at.y - topOf(person) * s / K - 30, key[3].say, t, { dur: 2.8 });
             sfx("chatter", at.x, at.y, 0.7);
             if (key[3].emote !== undefined) person.emote = { e: key[3].emote, at: now, until: now + 2500 };
