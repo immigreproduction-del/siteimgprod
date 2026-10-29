@@ -18,7 +18,7 @@
    - ↓ sur le comptoir devant la machine (un jet de vapeur), sur les tasses du haut, devant les bocaux (le
      couvercle saute) ; s'asseoir (↓) sur la banquette, la chaise et le tabouret libres, les tables, le bord de la
      scène, le tabouret du poète, la rambarde, le canapé, l'enseigne ; une lampe se balance quand on y atterrit.
-   Le coin banquette est le coin douillet : coussins (qui s'enfoncent quand on s'assoit à côté), plaid, bougies
+   Le coin banquette est le coin douillet : coussins (qui s'enfoncent quand on s'assoit à côté), bougies
    qui vacillent sur les tables, guirlande d'ampoules au-dessus de la fenêtre, et le chat roulé en boule qui dort
    au bout (il ronfle si on lui saute dessus).
    La vie du Kafé : la barista va de la machine au moulin, à la caisse et à la vitrine (et court à la machine ou à
@@ -1517,7 +1517,7 @@
   // la tête quand on le dérange (poke).
   const CAT = { x: 192, y: 650 };
   const moka = { poke: -9 };
-  // Deux coussins posés contre le dossier (ils s'enfoncent quand quelqu'un s'assoit tout près), un plaid sur le dossier.
+  // Deux coussins posés contre le dossier (ils s'enfoncent quand quelqu'un s'assoit tout près).
   const CUSHIONS = [
     { x: 230, y: 606, w: 34, h: 28, a: -0.14, fill: "#f2b33d", dark: "#c98a1e" },
     { x: 362, y: 600, w: 30, h: 26, a: 0.12, fill: "#e8697d", dark: "#b84358" },
@@ -1666,55 +1666,6 @@
       c.restore();
     });
   }
-  // Le plaid tricoté, jeté sur le dossier : crème à bandes rouges, ses franges.
-  function plaid(c) {
-    c.save();
-    c.lineJoin = "round";
-    c.beginPath();
-    c.moveTo(268, 556);
-    c.quadraticCurveTo(300, 549, 334, 553);
-    c.lineTo(340, 598);
-    c.quadraticCurveTo(320, 604, 302, 599);
-    c.quadraticCurveTo(284, 594, 264, 602);
-    c.closePath();
-    c.fillStyle = "#f6ead2";
-    c.fill();
-    c.save();
-    c.clip();
-    c.fillStyle = "#d8423f";
-    c.fillRect(250, 566, 100, 6);
-    c.fillRect(250, 584, 100, 4);
-    c.strokeStyle = "rgba(160, 120, 80, .35)";
-    c.lineWidth = 1;
-    for (let x = 270; x < 340; x += 6) {
-      c.beginPath();
-      c.moveTo(x, 552);
-      c.lineTo(x + 2, 604);
-      c.stroke();
-    }
-    c.restore();
-    c.lineWidth = 2;
-    c.strokeStyle = "#2a1424";
-    c.stroke();
-    // Le pli du dessus, sur le dossier.
-    c.beginPath();
-    c.moveTo(268, 556);
-    c.quadraticCurveTo(300, 547, 334, 553);
-    c.quadraticCurveTo(302, 561, 268, 556);
-    c.fillStyle = "#e8dcc0";
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "#e8dcc0";
-    c.lineWidth = 1.5;
-    c.beginPath();
-    for (let x = 268; x < 340; x += 4) {
-      const y = x < 302 ? 600 + (302 - x) * 0.05 : 600 - (x - 302) * 0.04;
-      c.moveTo(x, y);
-      c.lineTo(x + 0.5, y + 5);
-    }
-    c.stroke();
-    c.restore();
-  }
   // Une bougie dans son pot de verre : la flamme vacille, la lueur chaude s'étend le soir.
   function candles(c, t, dark) {
     CANDLES.forEach(([x, y], i) => {
@@ -1795,7 +1746,6 @@
     c.globalCompositeOperation = "lighter";
     shine(c, "255, 186, 110", 340, 610, 190, 0.08 + 0.16 * dark, 0.55);
     c.restore();
-    plaid(c);
     cushions(c, t, crowd);
     drawCat(c, t);
     candles(c, t, dark);
