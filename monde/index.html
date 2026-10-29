@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=31" />
+    <link rel="stylesheet" href="/monde/monde.css?v=32" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -75,6 +75,7 @@
       <main class="monde-stage" id="mondeStage">
         <canvas id="mondeCanvas" aria-label="Le monde : les personnages des joueurs se déplacent et parlent en bulles."></canvas>
         <p class="monde-status" id="mondeStatus" data-status="connecting">Connexion…</p>
+        <p class="monde-net" id="mondeNet" hidden></p>
         <p class="monde-toast" id="mondeToast" role="status" hidden></p>
         <div class="monde-loading" id="mondeLoading" aria-hidden="true"><span></span></div>
 
@@ -151,6 +152,8 @@
           <p class="monde-sound-help" id="mondeSoundBoardHelp">Les sons lancés par les joueurs. À 0, tu ne les entends plus.</p>
           <label class="monde-sound-row" for="mondeSoundAlerts"><span>Sons des messages</span><input id="mondeSoundAlerts" type="checkbox" checked aria-describedby="mondeSoundAlertsHelp" /></label>
           <p class="monde-sound-help" id="mondeSoundAlertsHelp">La clochette quand quelqu'un écrit ou te chuchote. Gardée même son coupé, et si le jeu est en arrière-plan.</p>
+          <label class="monde-sound-row" for="mondeNetShow"><span>Afficher la connexion</span><input id="mondeNetShow" type="checkbox" aria-describedby="mondeNetHelp" /></label>
+          <p class="monde-sound-help" id="mondeNetHelp">Le ping jusqu'au serveur du jeu et le temps d'arrivée dans un lieu.</p>
           <button class="monde-button" id="mondeSoundMute" type="button">Couper le son</button>
         </section>
 
@@ -296,7 +299,7 @@
       </footer>
     </div>
 
-    <script src="/online-client.js?v=4" defer></script>
+    <script src="/online-client.js?v=5" defer></script>
     <script src="/monde/physics.js?v=19" defer></script>
     <script src="/monde/art.js?v=30" defer></script>
     <script src="/monde/persos.js?v=12" defer></script>
@@ -347,6 +350,6 @@
     <script src="/monde/besoins.js?v=4" defer></script>
     <script src="/monde/inventaire.js?v=5" defer></script>
     <script src="/monde/arrosoir.js?v=3" defer></script>
-    <script src="/monde/app.js?v=58" defer></script>
+    <script src="/monde/app.js?v=59" defer></script>
   </body>
 </html>

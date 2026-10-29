@@ -195,6 +195,11 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-stage { grid-area: stage; position: relative; display: grid; min-width: 0; min-height: 0; place-items: center; }
 .monde-stage canvas#mondeCanvas { position: relative; display: block; border-radius: var(--radius); background: #120d1f; box-shadow: var(--shadow), 0 0 0 1px rgba(255, 255, 255, .07); }
 .monde-status { position: absolute; top: 12px; left: 50%; z-index: 3; margin: 0; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(16, 11, 28, .88); color: #fff; font-size: 13px; font-weight: 700; transform: translateX(-50%); }
+.monde-net { position: absolute; top: 12px; right: 12px; z-index: 3; margin: 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: rgba(16, 11, 28, .82); color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+.monde-net::before { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--muted); vertical-align: 1px; content: ""; }
+.monde-net[data-tone="good"]::before { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.monde-net[data-tone="slow"]::before { background: var(--gold); }
+.monde-net[data-tone="bad"]::before { background: #ff4d4d; box-shadow: 0 0 6px #ff4d4d; }
 .monde-status[data-status="retry"], .monde-status[data-status="connecting"] { animation: monde-pulse 1s ease-in-out infinite alternate; }
 .monde-status[data-status="off"] { background: rgba(120, 18, 40, .92); }
 .monde-status-here { margin-left: 6px; padding: 3px 10px; border: 0; border-radius: 999px; background: var(--gold); color: #1a1420; font: 800 12px var(--font); cursor: pointer; }

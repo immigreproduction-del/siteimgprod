@@ -263,6 +263,7 @@
     world.leaving = null;
     // La carte reste dans le noir jusqu'à l'accueil du lieu, pour arriver avec les joueurs déjà là.
     world.arriving = performance.now();
+    Net.joining(world.arriving);
     setStatus("connecting");
     $("#mondeMapName").textContent = world.map.name;
     Chat.setTitle(`${world.map.name} — Monde`);
@@ -295,6 +296,7 @@
       },
       onRefused: (message) => { if (live()) setStatus("off", message.message); },
       onMessage: (message) => { if (live()) receive(message); else next.messages.push(message); },
+      onPing: (ms) => { if (live()) Net.ping(ms); },
     }, { query: `tab=${TAB}`, background: true });
     return next;
   }
@@ -325,6 +327,7 @@
     switch (message.t) {
       case "welcome": {
         const me = world.me;
+        Net.joined();
         world.arriving = 0;
         Needs?.start(message.me.id);
         Inventory?.start(message.me.id);
@@ -1946,6 +1949,46 @@
     render();
   }
 
+  // Connexion (case à cocher du panneau son) : l'aller-retour jusqu'au serveur du jeu, mesuré toutes les 5 s,
+  // et le temps qu'a pris l'arrivée dans le lieu (ticket du site, ouverture, accueil). Pour voir d'où vient
+  // un retard : un ping bas mais une arrivée lente, c'est le site ou l'ouverture, pas la ligne.
+  const Net = (() => {
+    const KEY = "monde-connexion";
+    let shown = false, ms = 0, joinAt = 0, joinMs = 0, timer = 0;
+    const badge = () => $("#mondeNet");
+    const render = () => {
+      const el = badge();
+      if (!el) return;
+      el.hidden = !shown;
+      if (!shown) return;
+      el.dataset.tone = !ms ? "wait" : ms < 150 ? "good" : ms < 400 ? "slow" : "bad";
+      const join = joinMs ? ` · arrivée ${(joinMs / 1000).toFixed(1).replace(".", ",")} s` : "";
+      el.textContent = `${ms ? `Ping ${ms} ms` : "Ping…"}${join}`;
+      el.title = "Aller-retour jusqu'au serveur du jeu, et temps de la dernière arrivée dans un lieu";
+    };
+    const measure = () => { if (!document.hidden) world.connection?.ping?.(); };
+    function show(on) {
+      shown = on;
+      try { localStorage.setItem(KEY, on ? "1" : "0"); } catch {}
+      clearInterval(timer);
+      if (on) { measure(); timer = setInterval(measure, 5000); }
+      render();
+    }
+    function build() {
+      const box = $("#mondeNetShow");
+      let saved = false;
+      try { saved = localStorage.getItem(KEY) === "1"; } catch {}
+      if (box) { box.checked = saved; box.addEventListener("change", () => show(box.checked)); }
+      show(saved);
+    }
+    return {
+      build,
+      ping(value) { ms = value; render(); },
+      joining(at) { joinAt = at; },
+      joined() { if (joinAt) { joinMs = performance.now() - joinAt; joinAt = 0; render(); if (shown) setTimeout(measure, 300); } },
+    };
+  })();
+
   // Ouvert dans un cadre (app ou hub) : le bouton retour ferme le cadre au lieu de naviguer.
   $("#mondeBack").addEventListener("click", (event) => {
     if (window.parent === window) return;
@@ -1966,6 +2009,7 @@
     buildRefresh();
     buildAppli();
     buildSound();
+    Net.build();
     // Immigré FM suit l'horloge du serveur : même titre, même seconde pour tout le monde.
     Sound?.setClock(() => clock() * 1000);
     Chat.build({

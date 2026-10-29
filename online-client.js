@@ -30,6 +30,7 @@
     let hiddenTimer = 0;
     let closed = false;
     let first = true;
+    let pingAt = 0;               // l'heure du dernier « ping » envoyé, pour mesurer l'aller-retour
 
     const status = (state, detail = "") => call("onStatus", state, detail);
 
@@ -62,10 +63,14 @@
         first = false;
         status("online");
         clearInterval(ping);
-        ping = setInterval(() => { if (current.readyState === WebSocket.OPEN) current.send("ping"); }, PING_MS);
+        ping = setInterval(() => { if (current.readyState === WebSocket.OPEN) { pingAt = performance.now(); current.send("ping"); } }, PING_MS);
       };
       current.onmessage = (event) => {
-        if (event.data === "pong") return;
+        if (event.data === "pong") {
+          if (pingAt) call("onPing", Math.round(performance.now() - pingAt));
+          pingAt = 0;
+          return;
+        }
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.t === "refused") {
@@ -119,6 +124,13 @@
       send(message) {
         if (socket?.readyState !== WebSocket.OPEN) return false;
         socket.send(JSON.stringify(message));
+        return true;
+      },
+      // Mesure l'aller-retour jusqu'au serveur (handlers.onPing reçoit les millisecondes).
+      ping() {
+        if (socket?.readyState !== WebSocket.OPEN || pingAt) return false;
+        pingAt = performance.now();
+        socket.send("ping");
         return true;
       },
       close() { if (!closed) stop(""); },
