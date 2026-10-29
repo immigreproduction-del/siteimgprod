@@ -1550,7 +1550,7 @@
       if (!person) { aboard.delete(id); continue; }
       const moved = Math.abs(person.body.x - ride.x) > 2 || Math.abs(laneOf(person.body) - ride.lane) > 2;
       const open = train && train.state === "quai" && train.phase < T.close;
-      if ((moved && open) || t - ride.at > 70 || (!train && t - ride.at > 30)) {
+      if ((moved && open) || t - ride.at > 70 || (!train && !trip.departure && t - ride.at > 30)) {
         aboard.delete(id);
         person.vanish = 0;
         person.appear = performance.now();
@@ -1560,7 +1560,8 @@
 
   // ---------- Le trajet jusqu'à la Gare (une scène par-dessus la toile, rien que pour moi) ----------
   const trip = { departure: null, go: false, layer: null, raf: 0, started: 0 };
-  const TRIP = { before: 1.5, length: 6.5 };
+  // Le trajet commence quand la queue du train a quitté l'écran (T.leave après le départ) : on le voit partir en entier.
+  const TRIP = { before: T.leave, length: 6.5 };
   function tripLayer() {
     if (trip.layer) return trip.layer;
     const stage = document.getElementById("mondeStage");
