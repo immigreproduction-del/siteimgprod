@@ -746,16 +746,29 @@
 
   const MEDIA = "/assets/games/kafmillion-media/";
   const THEMES = ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5"];
+  // Durée de chaque thème (mesurée, en secondes) et pause entre deux : le cycle revient toutes les CYCLE secondes.
+  const THEME_LENGTH = [60.0, 35.0, 24.0, 38.5, 24.2];
+  const THEME_GAP = 1.2;
+  const CYCLE = THEME_LENGTH.reduce((sum, length) => sum + length + THEME_GAP, 0);
   let music = null;
   let jingles = 0;
+  // La musique de la partie en cours (WorldSound.gameMusic) : { name, at }, at = départ de la partie (ms, horloge commune).
+  let gameWant = null;
+  let themeCtl = null;
 
   // Un fichier du jeu joué dans le graphe (volume général, coupure, onglet caché).
-  function track(out, name, { vol = 1, onEnd } = {}) {
+  // seek(durée) : où commencer (secondes), calculé quand la durée est connue ; loop : en boucle ; fade : montée en secondes.
+  function track(out, name, { vol = 1, onEnd, seek, loop = false, fade = 0 } = {}) {
     const element = new Audio(`${MEDIA}${name}.mp3`);
     element.preload = "auto";
+    element.loop = loop;
+    if (seek) element.addEventListener("loadedmetadata", () => { try { element.currentTime = Math.max(0, seek(element.duration)); } catch {} }, { once: true });
     const source = audio.createMediaElementSource(element);
     const gain = audio.createGain();
-    gain.gain.value = vol;
+    if (fade) {
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(vol, now(), fade / 3);
+    } else gain.gain.value = vol;
     source.connect(gain);
     gain.connect(out);
     let done = false;
@@ -774,22 +787,77 @@
     return { element, gain, stop };
   }
 
-  // Les thèmes du jeu, l'un après l'autre, en boucle.
+  // Les thèmes du jeu, l'un après l'autre, en boucle, calés sur l'horloge commune : à chaque instant tout le monde
+  // entend le même morceau au même endroit (comme Immigré FM). Pendant une partie (gameMusic), c'est son morceau à elle,
+  // lui aussi calé sur le départ de la partie, qui joue à la place.
   function themes(out) {
     const bed = audio.createGain();
     bed.gain.value = 0.42;
     bed.connect(out);
-    let index = Math.floor(Math.random() * THEMES.length);
     let current = null;
+    let game = null;
+    let timer = 0;
+    let ended = -1;
     let alive = true;
-    const next = () => {
-      if (!alive) return;
-      current = track(bed, THEMES[index % THEMES.length], { onEnd: () => setTimeout(next, 1200) });
-      index += 1;
+    const clearTimer = () => { clearTimeout(timer); timer = 0; };
+    const nextTheme = () => {
+      timer = 0;
+      if (!alive || gameWant || current) return;
+      const seconds = sharedNow() / 1000;
+      const cycleStart = Math.floor(seconds / CYCLE) * CYCLE;
+      let start = cycleStart;
+      let index = 0;
+      while (index < THEMES.length - 1 && seconds >= start + THEME_LENGTH[index] + THEME_GAP) { start += THEME_LENGTH[index] + THEME_GAP; index += 1; }
+      const into = seconds - start;
+      const slotEnd = start + THEME_LENGTH[index] + THEME_GAP;
+      // Dans la pause entre deux thèmes (ou thème déjà fini, plus court que prévu) : on attend le suivant.
+      if (into >= THEME_LENGTH[index] || index === ended) {
+        timer = setTimeout(nextTheme, Math.max(50, (slotEnd - seconds) * 1000 + 30));
+        return;
+      }
+      const handle = track(bed, THEMES[index], {
+        seek: () => sharedNow() / 1000 - start,
+        onEnd: () => { if (current === handle) current = null; ended = index; if (alive) nextTheme(); },
+      });
+      current = handle;
     };
-    next();
+    const stopThemes = () => { clearTimer(); const handle = current; current = null; handle?.stop(); };
+    // La partie démarre ou finit : on passe de ses thèmes à son morceau, ou l'inverse, en fondu.
+    const apply = () => {
+      if (!alive) return;
+      if (gameWant && (!game || game.name !== gameWant.name || game.at !== gameWant.at)) {
+        stopGame();
+        stopThemes();
+        const { name, at } = gameWant;
+        const handle = track(bed, name, { loop: true, fade: 0.8, seek: (length) => (length > 0 ? Math.max(0, (sharedNow() - at) / 1000) % length : 0) });
+        game = { name, at, handle };
+      } else if (!gameWant) {
+        stopGame();
+        ended = -1;
+        if (!current && !timer) nextTheme();
+      }
+    };
+    const stopGame = () => {
+      if (!game) return;
+      const { handle } = game;
+      game = null;
+      handle.gain.gain.setTargetAtTime(0, now(), 0.25);
+      setTimeout(handle.stop, 1200);
+    };
+    themeCtl = { apply };
     music = bed;
-    return { stop: () => { alive = false; current?.stop(); if (music === bed) music = null; } };
+    apply();
+    return {
+      stop: () => {
+        alive = false;
+        clearTimer();
+        current?.stop();
+        game?.handle.stop();
+        game = null;
+        if (themeCtl?.apply === apply) themeCtl = null;
+        if (music === bed) music = null;
+      },
+    };
   }
 
   // Un jingle du jeu (bonne réponse, 50/50, palier…) : la musique de fond baisse le temps qu'il passe.
@@ -1227,7 +1295,11 @@
   }
 
   function setAmbience(name) {
-    if (name !== wantedAmbience) stopJingles();
+    if (name !== wantedAmbience) {
+      stopJingles();
+      // On quitte le Plateau : la musique de sa partie ne le suit pas (l'ancienne ambiance met 2,5 s à s'éteindre).
+      if (wantedAmbience === "plateau") { gameWant = null; themeCtl = null; }
+    }
     wantedAmbience = name;
     if (audio && ambience?.name !== name) startAmbience(name);
   }
@@ -1480,6 +1552,9 @@
     setFocus,
     setListener: (x, y) => { listener.x = x; listener.y = y; },
     setClock: (fn) => { sharedNow = fn; },
+    // La musique d'une partie du Plateau (name : « palier-2 », startedAt : départ en ms sur l'horloge commune), ou
+    // null quand elle finit : les thèmes reprennent. Oubliée en quittant le lieu : à rappeler en arrivant en pleine partie.
+    gameMusic(name, startedAt) { gameWant = name ? { name, at: Number(startedAt) || sharedNow() } : null; themeCtl?.apply(); },
     jingle,
     setRecord,
     onRadioTitle: (fn) => { radio.onTitle = fn; },
