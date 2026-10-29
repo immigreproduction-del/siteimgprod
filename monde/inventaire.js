@@ -184,7 +184,8 @@
     paint(c, circle(32, 34, 21), "#d9a05b");
     for (const [x, y] of [[24, 26], [38, 30], [28, 42], [42, 42], [33, 20]]) paint(c, circle(x, y, 3.2), "#5a3420", 1.6);
   };
-  // La vitrine du Kafé : un croissant doré et une part de fraisier.
+  // Un croissant doré et une part de fraisier : ils ne se vendent plus en sac (au Kafé, tout se mange sur place),
+  // mais ceux déjà achetés restent dans les sacs.
   const croissant = (c) => {
     paint(c, poly([[6, 40], [14, 26], [26, 18], [38, 18], [50, 26], [58, 40], [46, 34], [32, 31], [18, 34]]), "#f0a03c");
     paint(c, poly([[20, 33], [26, 20], [38, 20], [44, 33], [32, 30]]), "#f7bf5a", 2.2);
@@ -290,7 +291,7 @@
     yaourt: { name: "Yaourt", f: 12, t: 8, draw: yogurt },
   };
 
-  // Les rayons du supermarché, dans l'ordre où l'on y passe, puis la vitrine du Kafé Chez Kaf.
+  // Les rayons du supermarché, dans l'ordre où l'on y passe.
   const SHELVES = {
     frigo: { title: "Boissons", items: ["eau-s", "eau-m", "eau-g", "jus-pomme", "jus-tomate", "jus-orange", "lait", "cola", "the-glace", "sirop-menthe", "sirop-grenadine"] },
     congelo: { title: "Congélateur", items: ["pizza", "glace", "glace-baton"] },
@@ -298,7 +299,6 @@
     boulangerie: { title: "Boulangerie", items: ["baguette", "tarte", "biscuits", "muffin"] },
     primeurs: { title: "Primeurs", items: ["pomme", "banane", "orange", "tomate", "carotte", "salade"] },
     frais: { title: "Rayon frais", items: ["fromage", "yaourt", "lait"] },
-    patisserie: { title: "Vitrine du Kafé", items: ["croissant", "fraisier", "muffin", "tarte", "biscuits"] },
   };
 
   // Le dessin d'un produit, en grand (une fois, puis recopié).

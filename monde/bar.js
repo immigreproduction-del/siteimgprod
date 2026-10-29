@@ -23,7 +23,8 @@
     kafbar: { title: "KafBar", icon: "pression", offer: "Offrir un verre", wait: "Le barman prépare ta commande…", waitFor: "Le barman prépare le verre de", served: "Servi au comptoir.", full: "Finis d'abord ton verre." },
     kafkafe: { title: "Kafkafé", icon: "cafe", offer: "Offrir un café", wait: "La cafetière chauffe…", waitFor: "La cafetière chauffe pour", served: "Servi tout chaud.", full: "Finis d'abord ce que tu as en main." },
     kafkebab: { title: "Kebab des Sables", icon: "kebab", offer: "Offrir un kebab", wait: "La broche tourne…", waitFor: "La broche tourne pour", served: "Servi sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
-    kafe: { title: "Kafé Chez Kaf", icon: "cafe", offer: "Offrir un kafé", wait: "La machine siffle…", waitFor: "La machine siffle pour", served: "Servi au comptoir.", full: "Finis d'abord ce que tu as en main." },
+    kafe: { title: "Kafé Chez Kaf", icon: "cappu-vanille", offer: "Offrir un kafé", wait: "La machine siffle…", waitFor: "La machine siffle pour", served: "Servi au comptoir, à boire sur place.", full: "Finis d'abord ce que tu as en main." },
+    kafevitrine: { title: "Vitrine du Kafé", icon: "croissant", offer: "Offrir une douceur", wait: "Kafette sort une assiette…", waitFor: "Kafette sort une assiette pour", served: "À manger sur place.", full: "Finis d'abord ce que tu as en main." },
   };
   const counterOf = (id) => COUNTERS[id] || COUNTERS.kafbar;
 

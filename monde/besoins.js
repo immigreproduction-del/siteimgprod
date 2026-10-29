@@ -22,6 +22,10 @@
   const GAIN = {
     pression: { t: 22 }, brune: { t: 18, f: 8 }, neon: { t: 25 }, diabolo: { t: 40 }, tournee: { t: 22 },
     cafe: { t: 18, f: 4 }, soupe: { f: 32, t: 10 }, kebab: { f: 55 }, kebabalg: { f: 55 }, the: { t: 35 },
+    // Le Kafé Chez Kaf : ses boissons chaudes, puis ses pâtisseries (mangées sur place, en main).
+    "cappu-pistache": { t: 22, f: 6 }, "cappu-vanille": { t: 22, f: 6 }, "cappu-noisette": { t: 22, f: 6 }, chocolat: { t: 20, f: 12 },
+    macchiato: { t: 22, f: 6 }, "the-cannelle": { t: 35 },
+    croissant: { f: 22 }, cookie: { f: 16 }, muffin: { f: 24 }, fraisier: { f: 28, t: 4 }, fondant: { f: 30 },
     soda0: { t: 25 }, soda1: { t: 25 }, soda2: { t: 25 }, soda3: { t: 25 }, soda4: { t: 25 },
   };
 

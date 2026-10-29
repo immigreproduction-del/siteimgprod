@@ -28,6 +28,19 @@ export const DRINKS = Object.freeze([
   { id: "kebab", name: "Kebab samouraï", detail: "Salade, tomate, oignon, et la sauce rose qui pique.", cost: 8, bar: "kafkebab" },
   { id: "kebabalg", name: "Kebab algérienne", detail: "Le même, avec la sauce orange de la maison.", cost: 8, bar: "kafkebab" },
   { id: "the", name: "Thé à la menthe", detail: "Bien sucré, servi brûlant dans son petit verre.", cost: 4, bar: "kafkebab", also: ["kafe"] },
+  // Le Kafé Chez Kaf (sur les Toits) : la machine du comptoir, puis la vitrine à pâtisseries (kafevitrine). Tout se
+  // prend sur place, en main, comme un verre : rien ne va dans le sac.
+  { id: "cappu-pistache", name: "Cappuccino pistache", detail: "Mousse épaisse, éclats de pistache dessus.", cost: 6, bar: "kafe" },
+  { id: "cappu-vanille", name: "Cappuccino vanille", detail: "Doux, avec sa gousse et un cœur dans la mousse.", cost: 6, bar: "kafe" },
+  { id: "cappu-noisette", name: "Cappuccino noisette", detail: "Noisettes grillées, comme au coin du feu.", cost: 6, bar: "kafe" },
+  { id: "chocolat", name: "Chocolat chaud", detail: "Épais, chantilly et guimauves.", cost: 5, bar: "kafe" },
+  { id: "macchiato", name: "Macchiato caramel", detail: "Lait, kafé, mousse, et un filet de caramel.", cost: 6, bar: "kafe" },
+  { id: "the-cannelle", name: "Thé à la cannelle", detail: "Une tasse ambrée, son bâton de cannelle.", cost: 4, bar: "kafe" },
+  { id: "croissant", name: "Croissant", detail: "Tout chaud, il s'effeuille à chaque bouchée.", cost: 2, bar: "kafevitrine" },
+  { id: "cookie", name: "Cookie", detail: "Pépites de chocolat, encore moelleux.", cost: 2, bar: "kafevitrine" },
+  { id: "muffin", name: "Muffin", detail: "Myrtilles, et le dessus qui craque.", cost: 3, bar: "kafevitrine" },
+  { id: "fraisier", name: "Part de fraisier", detail: "Fraises, crème, et une fraise sur le dessus.", cost: 4, bar: "kafevitrine" },
+  { id: "fondant", name: "Fondant au chocolat", detail: "Le cœur coule. Toujours.", cost: 4, bar: "kafevitrine" },
 ]);
 
 // La cabine du DJ de la Kafboîte : un effet payé une fois, pour toute la salle.
@@ -36,14 +49,13 @@ export const EFFECTS = Object.freeze([
   { id: "fumee", name: "Machine à fumée", detail: "Un brouillard bas sur la piste, ambiance club.", cost: 10, seconds: 20 },
   { id: "laser", name: "Show laser", detail: "Des rayons qui balaient la salle en rythme.", cost: 20, seconds: 15 },
 ]);
-// Le supermarché (monde/maps/supermarche.js) et la vitrine du Kafé (monde/maps/kafe.js) : le prix de chaque produit
-// du sac, en Kafpoints. Les produits eux-mêmes (noms, faim et soif rendues) vivent côté monde, dans inventaire.js ;
-// ici seulement ce qu'ils coûtent.
+// Le supermarché (monde/maps/supermarche.js) : le prix de chaque produit du sac, en Kafpoints. Les produits eux-mêmes
+// (noms, faim et soif rendues) vivent côté monde, dans inventaire.js ; ici seulement ce qu'ils coûtent.
 export const SHOP = Object.freeze({
   "eau-s": 2, "eau-m": 3, "eau-g": 5, "jus-pomme": 3, "jus-tomate": 3, "jus-orange": 3, lait: 3, cola: 3, "the-glace": 3,
   "sirop-menthe": 2, "sirop-grenadine": 2, pizza: 6, glace: 3, "glace-baton": 2, chips: 3, bonbons: 1, compote: 2,
   conserve: 3, saucisson: 4, biscuits: 2, baguette: 2, tarte: 6, muffin: 3, pomme: 1, banane: 1, orange: 1, tomate: 1,
-  carotte: 1, salade: 2, fromage: 4, yaourt: 2, croissant: 2, fraisier: 4,
+  carotte: 1, salade: 2, fromage: 4, yaourt: 2,
 });
 
 const EFFECT_SECONDS = 60;         // un effet se lance tout de suite, dans le lieu où on l'a payé

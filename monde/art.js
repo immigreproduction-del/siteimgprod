@@ -146,6 +146,13 @@
     soda3: { glass: "can", body: "#7dff6a" },
     soda4: { glass: "can", body: "#4fe0ff" },
   };
+  // Les verres et plats dessinés dans un autre fichier (la carte du Kafé Chez Kaf, kafe-carte.js) : leurs styles
+  // rejoignent DRINKS, leur dessin GLASSES (style.glass → fonction).
+  const GLASSES = {};
+  function defineDrinks(styles, glasses) {
+    Object.assign(DRINKS, styles);
+    Object.assign(GLASSES, glasses);
+  }
   const GLASS = "rgba(220, 235, 255, .3)";
   const GLASS_LINE = "#1f1226";
 
@@ -165,6 +172,7 @@
     else if (style.glass === "kebab") kebab(ctx, style, level);
     else if (style.glass === "tea") tea(ctx, style, level);
     else if (style.glass === "can") can(ctx, style, level);
+    else if (GLASSES[style.glass]) GLASSES[style.glass](ctx, style, level, handle);
     else tall(ctx, style, level);
     ctx.restore();
   }
@@ -2279,5 +2287,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
+  window.WorldArt = { topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
 })();

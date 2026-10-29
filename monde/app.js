@@ -703,8 +703,10 @@
     world.partner = partner;
     const open = Bar.mode();
     if ((open === "bar" && !atBar(world.me)) || (open === "dj" && !atDj(world.me))) Bar.close();
-    const key = `${action}:${partner?.id || ""}`;
+    // Un même comptoir peut changer de carte selon l'endroit (la vitrine puis la machine du Kafé) : on ferme et on renomme.
+    const key = `${action}:${partner?.id || ""}:${action === "bar" ? world.map.bar?.menu || "" : ""}`;
     if (key === world.action) return;
+    if (open === "bar" && action === "bar") Bar.close();
     world.action = key;
     world.actionAt = now;
     const button = $("#mondeAction");
