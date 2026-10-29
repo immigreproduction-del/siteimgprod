@@ -2545,13 +2545,13 @@
     }
     if (passed(T.close)) sfx("portes", 836, undefined, 0.6);
     if (passed(T.horn)) sfx("klaxon", 1600, undefined, 0.7);
-    // Le départ : un vrai enregistrement (pistons qui démarrent, sifflet), lancé 3 s avant que les roues
-    // tournent : il commence par la mise en pression. La loco fume au rythme des pistons.
-    if (passed(PERIOD - 3)) sfx("depart", STOP - 50, undefined, 1);
-    if (train && train.state === "depart") {
-      const beat = Math.floor(Math.sqrt(train.phase * 9));
+    // Le départ : le tchou de la loco, de plus en plus vite. Il commence 3 s avant que les roues tournent.
+    const pulling = train && train.state === "depart" ? train.phase + 3 : phase >= PERIOD - 3 ? phase - PERIOD + 3 : -1;
+    if (pulling >= 0) {
+      const beat = Math.floor(Math.sqrt(pulling * 9));
       if (beat !== timeline.beat) {
         timeline.beat = beat;
+        sfx("tchou", (train ? train.head : STOP) - 50, undefined, 0.7);
         puff(train.head - 46, 552, 2, t);
       }
     }
