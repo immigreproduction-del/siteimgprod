@@ -337,14 +337,14 @@
   REGULAR.drink = { i: "cafe", at: performance.now(), until: performance.now() + 1e10, ready: 0 };
 
   const LINES = {
-    barista: ["Un kafé ?", "On ne s'assoit pas sur le comptoir.", "La machine siffle. C'est normal.", "Le fraisier est frais. Presque.", "Les pourboires, c'est en Kafpoints.", "Le fondant coule. C'est fait exprès."],
+    barista: ["Un kafé ?", "On ne s'assoit pas sur le comptoir.", "La machine siffle. C'est normal.", "Le fraisier est frais. Presque.", "Les pourboires, c'est en Kafpoints.", "Le fondant coule. C'est fait exprès.", "Qui a laissé une tasse sur la scène ?", "Le lait mousse mieux le soir.", "Moka a encore dormi sur la caisse.", "Trois cappuccinos, deux noisette. Logique.", "Le cookie du jour est celui d'hier.", "Je connais ta commande avant toi.", "Le sucre est sur la table. Il l'a toujours été.", "Je ferme les yeux, j'entends le moulin.", "Personne ne vole les cuillères. Elles partent seules."],
     order: ["Un kafé, ça marche.", "Ça arrive.", "La machine chauffe.", "Tout de suite."],
     plate: ["Tout chaud.", "Je te sers ça.", "Sur place, hein.", "Bonne dégustation."],
     cat: ["Il dort. Laisse-le.", "Le chat est là depuis l'ouverture.", "Ne réveille pas Moka."],
-    regular: ["Comme d'habitude.", "Je viens ici depuis l'ouverture.", "Le kafé était meilleur avant.", "Ne touche pas à mon tabouret.", "Le poète va encore lire. Courage.", "Je ne rentre jamais chez moi."],
-    reader: ["Rien de neuf dans le journal.", "Encore un article sur Kafkalino.", "Les nouvelles sont froides. Comme le kafé.", "Chut. Je lis.", "Il y a ton nom en page trois."],
-    dev: ["Ça compile.", "Ça marche chez moi.", "Qui a touché à la prod ?", "Je code le Kafmonde. J'essaie.", "Ne regarde pas mon écran."],
-    poet: ["Hmm. Une rime en -kaf…", "Ce soir, je lis.", "Ne me dérange pas, j'écris.", "Tu veux un poème ? Attends ton tour."],
+    regular: ["Comme d'habitude.", "Je viens ici depuis l'ouverture.", "Le kafé était meilleur avant.", "Ne touche pas à mon tabouret.", "Le poète va encore lire. Courage.", "Je ne rentre jamais chez moi.", "J'ai vu un pigeon prendre le train.", "Ma tasse a un nom. Je ne le dirai pas.", "Ce tabouret me connaît mieux que ma mère.", "Il fait toujours la même heure, ici.", "Un jour, je goûterai le thé.", "J'ai déjà tout vu. Deux fois.", "Le chat m'a regardé. On est d'accord.", "Je compte les tasses. On en est à mille.", "Mon parapluie a un trou. Il me ressemble."],
+    reader: ["Rien de neuf dans le journal.", "Encore un article sur Kafkalino.", "Les nouvelles sont froides. Comme le kafé.", "Chut. Je lis.", "Il y a ton nom en page trois.", "Les mots croisés sont trop faciles.", "L'horoscope dit : reste assis.", "Un pigeon a volé une baguette. Une brève.", "Météo : il pleuvra sur les Toits.", "Je relis l'article sur la Gare.", "On parle du Kafé en page six.", "Les petites annonces sont les meilleures.", "Une grenouille a gagné un concours de silence.", "Je garde le supplément pour demain.", "Ce journal sent le kafé. Il a vécu."],
+    dev: ["Ça compile.", "Ça marche chez moi.", "Qui a touché à la prod ?", "Je code le Kafmonde. J'essaie.", "Ne regarde pas mon écran.", "Encore un point-virgule.", "J'ai réparé un bug. Il en est né deux.", "Mon portable chauffe plus que la machine.", "Il est quelle heure ? Peu importe.", "Je pousse ou je ne pousse pas ?", "Un cookie, et je finis ce fichier.", "La platine, c'est moi. Ne le dis à personne.", "Ça ne plante pas. Ça réfléchit.", "J'ai mis une grenouille. Elle ne dira rien.", "Mode nuit activé. Comme dehors."],
+    poet: ["Hmm. Une rime en -kaf…", "Ce soir, je lis.", "Ne me dérange pas, j'écris.", "Tu veux un poème ? Attends ton tour.", "La tasse est vide. Le carnet aussi.", "J'ai trouvé un vers. Je l'ai perdu.", "Le silence aussi est un poème.", "Agrafe. Ça rime, finalement.", "Le ventilateur me souffle des idées.", "Je compte les syllabes du menu.", "La banquette rouge m'inspire.", "Un haïku sur le fondant, peut-être.", "Ne lis pas par-dessus mon épaule.", "Le chat est mon seul lecteur fidèle.", "Les Toits, la nuit. Tout est là."],
     taken: ["C'est pris.", "Place occupée.", "Pousse-toi.", "Il y a quelqu'un, là."],
     react: ["Mmh.", "Profond.", "Encore !", "Je n'ai rien compris. J'aime bien.", "Chut, j'écoute.", "Pas mal."],
     bravo: ["Bravo.", "Pas mal.", "Encore !", "Je n'écoutais pas. Bravo."],
@@ -354,6 +354,20 @@
     ["Une tasse, une table.", "Une chaise vide en face.", "Elle était là hier.", "Elle sera là demain.", "C'est tout. Merci."],
     ["Kafkalino m'a dit…", "« Ne monte pas sur scène. »", "Je suis monté.", "Il n'a rien dit.", "Bonne soirée."],
     ["La nuit, sur les Toits,", "les chats savent tout.", "Les pigeons aussi.", "Moi, je sais le kafé.", "Fin."],
+    ["Le moulin tourne.", "Les grains ne disent rien.", "Ils deviennent poudre.", "Puis kafé.", "Puis nous. Merci."],
+    ["Moka dort.", "Moka rêve de croissants.", "Moka ne paie jamais.", "Moka a raison.", "Fin."],
+    ["J'ai compté les marches.", "Dix-sept jusqu'à la mezzanine.", "Dix-huit en redescendant.", "Quelqu'un en a ajouté une.", "Je surveille."],
+    ["Le dev est là-haut.", "Il parle à son écran.", "L'écran lui répond en rouge.", "C'est une histoire d'amour.", "Compliquée."],
+    ["Un pigeon, une baguette,", "un train qui part.", "Personne n'a rien vu.", "Sauf l'habitué.", "On ne le croit jamais."],
+    ["La pluie sur les Toits,", "c'est le public des chats.", "Ils applaudissent avec les gouttières.", "Ce soir, c'est vous.", "Faites mieux qu'eux."],
+    ["Le fondant coule.", "Le temps aussi.", "Les deux tachent la nappe.", "Il n'y a pas de nappe.", "C'est ça, la poésie."],
+    ["Trois cappuccinos.", "Pistache, vanille, noisette.", "Trois amis qui ne se parlent pas.", "Dans la même tasse, ils s'entendraient.", "Pensez-y."],
+    ["Je suis monté ici", "pour vous dire une chose.", "Je l'ai oubliée en montant.", "Elle reviendra.", "Applaudissez quand même."],
+    ["Kafkalino passe parfois.", "Il ne commande rien.", "Il regarde la scène.", "Il hoche la tête.", "C'est mon seul prix."],
+    ["La grenouille du dev", "ouvre la bouche.", "Rien ne sort.", "C'est le poème le plus juste du soir.", "Je m'incline."],
+    ["L'ardoise dit : kafé serré, cinq.", "Moi, je dis : vie serrée, zéro.", "La barista dit : tais-toi.", "Elle a raison.", "Merci."],
+    ["Le ventilateur tourne,", "il tourne depuis l'ouverture.", "Il n'a jamais rien dit.", "Je l'admire.", "Je vais essayer."],
+    ["La nuit tombe sur la Gare.", "Le dernier train siffle.", "Ici, c'est la machine qui siffle.", "Personne ne part.", "Tant mieux."],
   ];
 
   // La barista : de poste en poste derrière le comptoir, réglée sur l'heure commune. Devant la machine, elle se
@@ -418,16 +432,127 @@
   function poetAt(t) {
     const lap = Math.floor(t / POET_PERIOD);
     const local = t - lap * POET_PERIOD;
-    const poem = POEMS[lap % POEMS.length];
+    const poem = deal(POEMS, lap);
     if (local < POET_GO) return { state: "seat", x: POET_SEAT[0], y: POET_SEAT[1], d: -1, lap, poem };
     const go = local - POET_GO;
     if (go < POET_TRIP) return { state: "walk", ...along(POET_PATH, go), lap, poem };
-    if (go < POET_TRIP + POET_SHOW) return { state: "show", x: POET_MIC[0], y: POET_MIC[1], d: 1, since: go - POET_TRIP, lap, poem };
+    if (go < POET_TRIP + POET_SHOW) return { state: "show", x: POET_MIC[0], y: POET_MIC[1], d: -1, since: go - POET_TRIP, lap, poem };
     const back = go - POET_TRIP - POET_SHOW;
     if (back < POET_TRIP) return { state: "walk", ...along(BACKWARD, back), lap, poem };
     return { state: "seat", x: POET_SEAT[0], y: POET_SEAT[1], d: -1, lap, poem };
   }
   let poet = poetAt(0);
+
+  // ---------- Les conversations (heure commune : tout le monde voit la même) ----------
+  // Toutes les 80 s une scène : l'habitué descend de son tabouret et va s'asseoir à côté du poète sur la banquette,
+  // ou le développeur rejoint le lecteur sur le canapé de la mezzanine, ou l'habitué discute avec la barista au
+  // comptoir. Les répliques alternent (a, b, a, b…). Chaque liste est battue comme un jeu de cartes : on ne revoit
+  // une conversation qu'une fois toutes les autres passées. Le poète part au micro à 196 s de son tour de 240 s :
+  // la banquette n'a donc de scène qu'au premier créneau de chaque tour.
+  const TALKS = {
+    // L'habitué (a) et le poète (b), sur la banquette.
+    bench: [
+      ["Je peux ?", "La banquette est à tout le monde.", "Pas le tabouret. Le tabouret, c'est à moi.", "Je sais. Tout le monde sait.", "Tu lis quoi, ce soir ?", "Un poème sur toi.", "Sur moi ? Il fait combien de vers ?", "Un seul. « Il est encore là. »", "Pas mal. C'est vrai."],
+      ["Tu as vu le chat ?", "Moka dort depuis trois jours.", "Il se réveille pour les croissants.", "Comme toi.", "Moi, je me réveille pour le kafé.", "Et tu dors entre les deux ?", "Je dors pendant tes poèmes.", "Je sais. Je t'entends ronfler au deuxième vers."],
+      ["Il pleut sur les Toits.", "Il pleut toujours sur les Toits.", "Non. Mardi, il faisait beau.", "Tu te souviens du mardi ?", "Je me souviens de tous les mardis.", "Tu devrais écrire, toi.", "Écrire quoi ? Le temps qu'il fait ?", "C'est ce que je fais. Et on m'applaudit."],
+      ["Tu as déjà gagné au QVGDK ?", "Une fois. Une question sur les pigeons.", "Et tu as répondu quoi ?", "« Ils savent tout. »", "C'était la bonne réponse ?", "Non. Mais Kafkalino a ri.", "Ça vaut des points, ça ?", "Ça vaut plus que des points."],
+      ["Ta rime en -kaf, tu l'as trouvée ?", "Toujours pas.", "Carafe.", "Ça ne rime pas.", "Girafe.", "Ça rime à moitié.", "Agrafe.", "…Je la garde. Merci.", "Tu me dois un kafé."],
+      ["Ils ont changé la musique.", "C'est le disque de bossa.", "Avant, c'était mieux.", "Avant quoi ?", "Avant qu'ils changent la musique.", "Tu dis ça de tout.", "Parce que c'est vrai de tout.", "Même du fondant ?", "Non. Le fondant, c'est mieux maintenant."],
+      ["Tu habites où, au fait ?", "Au-dessus de la laverie.", "Ça sent la lessive ?", "Ça sent la lessive et le kafé.", "Le paradis, quoi.", "Un paradis qui fait du bruit à six heures.", "Moi, j'habite ici.", "Je sais. On le sait tous."],
+      ["J'ai vu un pigeon porter une baguette.", "Entière ?", "Entière. Il volait de travers.", "Il allait où ?", "Vers la Gare.", "Il prenait le train.", "Un pigeon ne prend pas le train.", "Ce pigeon-là, si."],
+      ["Tu as goûté le macchiato ?", "Trop de caramel.", "Il n'y a jamais trop de caramel.", "Il y a toujours trop de caramel.", "On ne sera jamais d'accord.", "C'est pour ça qu'on s'assoit ensemble.", "…C'est beau, ce que tu dis.", "Je sais. Je le garde pour ce soir."],
+      ["Il y a du monde, ce soir.", "Trois personnes et un chat.", "C'est du monde, pour ici.", "Tu comptes le chat ?", "Toujours, le chat.", "Et le dev, là-haut ?", "Le dev ne compte pas. Il ne descend jamais.", "Il descendra quand ça compilera."],
+      ["Tu crois qu'on est filmés ?", "Par qui ?", "Par le stream. On ne sait jamais.", "Alors souris.", "Je souris.", "On ne voit pas la différence.", "C'est mon sourire de l'intérieur.", "Il est très bien caché."],
+      ["Tu te souviens de l'ouverture ?", "Il n'y avait qu'une chaise.", "Et c'était la mienne.", "Tu l'as gardée ?", "Elle est devenue un tabouret.", "Les chaises grandissent ?", "Les miennes, oui.", "Je mettrai ça dans un poème.", "Mets-y le tabouret. Il le mérite."],
+    ],
+    // Le développeur (a) et le lecteur (b), sur le canapé de la mezzanine.
+    mezz: [
+      ["Je peux m'asseoir ? Ma batterie est morte.", "Il y a une prise derrière le canapé.", "Tu me sauves la vie.", "Je te sauve la soirée. C'est différent.", "Qu'est-ce que tu lis ?", "Un article sur toi.", "Sur moi ?", "« Le Kafmonde plante encore. »", "…Je vais remonter coder."],
+      ["Tu sais ce qu'est un bug ?", "Une petite bête.", "Une petite bête dans mon code.", "Tu as essayé de la nourrir ?", "J'ai essayé de la tuer.", "Et alors ?", "Elle a fait des petits.", "Comme dans le journal. Rubrique jardin."],
+      ["Ça fait combien de temps que tu lis ce journal ?", "Depuis ce matin.", "Il fait six pages.", "Je relis.", "Pourquoi ?", "Les nouvelles changent quand on les relit.", "Ce n'est pas comme ça que ça marche.", "Chez moi, si."],
+      ["Tu as entendu le poète, hier ?", "Le poème sur la chaise vide ?", "Oui. J'ai failli pleurer.", "Moi aussi. De rire.", "C'était triste, pourtant.", "C'était triste et drôle.", "Comme un bug en prod.", "Je ne sais pas ce que c'est. Mais oui."],
+      ["Tu crois que je devrais dormir ?", "Il est quelle heure pour toi ?", "Aucune idée. Mon écran dit 14 h.", "Il fait nuit dehors.", "Mon écran a tort, alors.", "Ou c'est la nuit qui se trompe.", "Je vais signaler le bug à la nuit."],
+      ["Qu'est-ce qu'il y a page trois ?", "Un concours de grenouilles.", "Elles chantent ?", "Non. Elles ouvrent la bouche et rien ne sort.", "C'est un concours de quoi, alors ?", "De silence.", "Qui a gagné ?", "Toutes. Personne n'a rien entendu."],
+      ["Tu as vu la platine ?", "Elle tourne toute seule.", "C'est moi qui l'ai codée.", "Elle est en panne une fois sur quatre.", "Elle n'est pas en panne. Le disque est fini.", "Ça revient au même.", "Pas du tout. C'est voulu.", "Écris ça dans le journal. Personne ne te croira."],
+      ["On me demande un mode sombre.", "Ici ? Il fait déjà nuit.", "Pour le menu.", "Mets des bougies dans le menu.", "On ne met pas de bougies dans un menu.", "Pourquoi pas ?", "…Je note l'idée.", "Je veux être crédité. Page trois."],
+      ["Tu lis toujours en papier ?", "Le papier ne plante jamais.", "Le papier brûle.", "Pas ici. Ici, il y a du kafé.", "Le kafé, ça brûle aussi.", "Seulement la langue.", "Tu as réponse à tout.", "C'est dans le journal. Rubrique réponses."],
+      ["Le mot de passe du wifi, c'est quoi ?", "Il est écrit sur l'ardoise.", "C'est la carte, l'ardoise.", "Lis entre les lignes.", "« Kafé serré, 5 KP » ?", "Essaie.", "…Ça marche.", "Le monde est bien fait."],
+      ["Tu viens d'où, toi ?", "De la Forêt. Il y a longtemps.", "Pourquoi tu es parti ?", "Pas de journaux dans les arbres.", "Il y a des feuilles.", "Les feuilles ne parlent pas de moi.", "Ici non plus.", "Pas encore. Je patiente."],
+      ["J'ai mis une grenouille dans le Kafmonde.", "Elle fait quoi ?", "Elle parle.", "Et on l'entend ?", "Non. Elle est muette quand elle parle.", "C'est un bug ?", "C'est une décision.", "Les meilleures décisions ressemblent à des bugs."],
+    ],
+    // L'habitué (a) et la barista (b), au comptoir.
+    bar: [
+      ["Comme d'habitude.", "Tu n'as même pas fini ta tasse.", "C'est pour la suivante.", "La suivante attendra.", "L'habitude n'attend pas.", "L'habitude va payer, alors.", "…Je vais finir ma tasse."],
+      ["Il est bon, ce kafé.", "Merci.", "Meilleur qu'hier.", "C'est le même.", "Alors c'est moi qui suis meilleur.", "Ça, je n'en suis pas sûre.", "Moi non plus. Mais le kafé, si."],
+      ["Tu as changé le grain ?", "Non.", "La tasse, alors.", "Non plus.", "Il y a quelque chose de changé.", "Tu as coupé ta moustache.", "…Ah. C'est ça.", "Ça te va bien. Presque."],
+      ["Le fondant, il coule vraiment ?", "Toujours.", "Même froid ?", "Il n'est jamais froid. Il n'a pas le temps.", "Mets-m'en un de côté.", "Il n'y a pas de côté, ici.", "Alors devant moi.", "Ça, je peux."],
+      ["C'est calme, ce soir.", "C'est toi qui fais fuir les gens.", "Moi ? Je suis charmant.", "Tu racontes la même histoire depuis l'ouverture.", "Elle est bien, mon histoire.", "Celle du pigeon et de la baguette ?", "Il prenait le train, ce pigeon.", "Je sais. Je sais."],
+      ["Tu as vu le dev descendre ?", "Jamais.", "Il mange quoi, là-haut ?", "Des cookies. Je les lui monte.", "Tu montes l'escalier pour lui ?", "Il paie en Kafpoints.", "Et moi, je paie en quoi ?", "En histoires. Trop d'histoires."],
+      ["Je pourrais travailler ici.", "Tu travailles ici. Tu ne pars jamais.", "Je veux dire derrière le comptoir.", "Tu sais faire un cappuccino ?", "Je sais en boire un.", "C'est la moitié du métier.", "Et l'autre moitié ?", "Ne pas boire ceux des clients."],
+      ["La machine siffle bizarre.", "Elle siffle comme d'habitude.", "Non. Elle siffle en fa.", "Tu as l'oreille, maintenant ?", "Le poète m'a appris.", "Il t'a appris quoi d'autre ?", "Rien. Il n'écoute que lui.", "Ça, c'est vrai."],
+      ["Un thé, pour changer ?", "Toi ? Un thé ?", "Je suis capable de changer.", "Depuis quand ?", "Depuis maintenant.", "Menthe ou cannelle ?", "…Un kafé, en fait.", "Je le savais."],
+      ["Tu fermes à quelle heure ?", "On ne ferme pas.", "Jamais ?", "Jamais. Le Kafmonde ne dort pas.", "Et toi, tu dors quand ?", "Quand tu rentres chez toi.", "Donc jamais.", "Voilà."],
+      ["Les Kafpoints, ça se mange ?", "Non.", "Dommage. J'en ai plein.", "Échange-les contre un croissant.", "Un croissant pour combien ?", "Deux.", "J'en ai deux cents.", "Ça fait cent croissants. Assieds-toi."],
+      ["Quelqu'un a laissé un parapluie.", "C'est le tien.", "Le mien est noir.", "Celui-là aussi.", "Le mien a un trou.", "Regarde.", "…Il a un trou.", "Bon retour à la maison, parapluie."],
+    ],
+  };
+  const SLOT = 80;
+  // Un ordre de passage fixé pour chaque tour du jeu de cartes (le même pour tous), sans répétition dans un tour.
+  function deal(list, n) {
+    const round = Math.floor(n / list.length);
+    const order = list.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = hash(`${round}-${i}`) % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return list[order[n % list.length]];
+  }
+  // La scène du créneau : son genre, ses répliques, depuis quand elle dure.
+  function sceneAt(t) {
+    const slot = Math.floor(t / SLOT);
+    const lap = Math.floor(slot / 3);
+    const kind = slot % 3 === 0 ? "bench" : (slot % 3 === 1) === (lap % 2 === 0) ? "bar" : "mezz";
+    return { kind, slot, lines: deal(TALKS[kind], lap), local: t - slot * SLOT };
+  }
+  // Une réplique toutes les 3,8 s, après l'arrivée ; puis chacun retourne à sa place.
+  const TALK = { start: { bench: 8, mezz: 4.5, bar: 3 }, gap: 3.8, back: 52 };
+  const speakers = { bench: ["regular", "poet"], mezz: ["dev", "reader"], bar: ["regular", "barista"] };
+  // L'habitué : son tabouret → le carrelage → la banquette, à côté du poète (et retour).
+  const REG_STOOL = [1140, 657];
+  const REG_PATH = [[REG_STOOL[0], REG_STOOL[1], 0.6, true], [1150, FLOOR_Y, 5.2, false], [420, FLOOR_Y, 0.6, true], [410, 650]];
+  const REG_BACK = [...REG_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? REG_PATH[list.length - 2 - i].slice(2) : [])]);
+  const REG_TRIP = REG_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
+  // Le développeur : son portable → le canapé, à côté du lecteur (et retour).
+  const DEV_HOME = [1196, MEZZ.y];
+  const DEV_PATH = [[DEV_HOME[0], DEV_HOME[1], 1.9, false], [1462, MEZZ.y, 0.5, true], [1480, 292]];
+  const DEV_BACK = [...DEV_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? DEV_PATH[list.length - 2 - i].slice(2) : [])]);
+  const DEV_TRIP = DEV_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
+  function travel(path, back, trip, local, home) {
+    if (local < trip) return { state: "walk", ...along(path, local) };
+    if (local < TALK.back) { const [x, y] = path[path.length - 1]; return { state: "away", x, y, moving: false, air: false }; }
+    if (local < TALK.back + trip) return { state: "walk", ...along(back, local - TALK.back) };
+    return { state: "home", x: home[0], y: home[1], moving: false, air: false };
+  }
+  // Où sont l'habitué et le développeur à l'instant t.
+  function regularAt(scene) {
+    if (scene.kind !== "bench") return { state: "home", x: REG_STOOL[0], y: REG_STOOL[1], d: -1 };
+    const at = travel(REG_PATH, REG_BACK, REG_TRIP, scene.local, REG_STOOL);
+    return { ...at, d: at.state === "away" ? 1 : at.state === "home" ? -1 : at.d };
+  }
+  function devAt(scene) {
+    if (scene.kind !== "mezz") return { state: "home", x: DEV_HOME[0], y: DEV_HOME[1], d: 1 };
+    const at = travel(DEV_PATH, DEV_BACK, DEV_TRIP, scene.local, DEV_HOME);
+    return { ...at, d: at.state === "away" ? -1 : at.state === "home" ? 1 : at.d };
+  }
+  // La réplique du moment (index), ou -1.
+  function lineAt(scene) {
+    const k = Math.floor((scene.local - TALK.start[scene.kind]) / TALK.gap);
+    return k >= 0 && k < scene.lines.length && TALK.start[scene.kind] + k * TALK.gap < TALK.back - 2 ? k : -1;
+  }
+  let scene = sceneAt(0);
+  let reg = regularAt(scene);
+  let dev = devAt(scene);
+  let lastLine = "";
 
   // Les passants, derrière la vitrine : un toutes les 13 s, parfois un chat.
   const PASSERS = [
@@ -1231,8 +1356,9 @@
   const DEV_AT = [1196, MEZZ.y];
   function drawDev(ctx, t, now) {
     const [x, y] = DEV_AT;
-    pose(DEV, { d: 1, sit: true });
-    drawPerson(ctx, DEV, x, y, SCALE, now);
+    pose(DEV, { moving: dev.moving, d: dev.d, speed: 140, sit: dev.state !== "walk" });
+    DEV.body.ground = dev.air ? null : {};
+    drawPerson(ctx, DEV, dev.x, dev.y, SCALE, now);
     const bug = t - fx.bug < 1.8 || (t % 47) < 1.5;
     onImage(ctx, (c) => {
       c.save();
@@ -1262,9 +1388,9 @@
     });
   }
   function drawRegular(ctx, now) {
-    const [x, y] = [1140, 657];
-    pose(REGULAR, { d: -1, sit: true });
-    drawPerson(ctx, REGULAR, x, y, SCALE, now);
+    pose(REGULAR, { moving: reg.moving, d: reg.d, speed: 140, sit: reg.state !== "walk" });
+    REGULAR.body.ground = reg.air ? null : {};
+    drawPerson(ctx, REGULAR, reg.x, reg.y, SCALE, now);
   }
   function drawPoet(ctx, now) {
     pose(POET, { moving: poet.moving, d: poet.d, speed: 140, sit: poet.state === "seat", dt: 0 });
@@ -1326,9 +1452,9 @@
   function npcSay(who, text, t, dur = 2.6) {
     const where = {
       barista: [barista.x, headOf(BARISTA, BARISTA_FEET, BARISTA_SCALE) - 28],
-      regular: [1140, headOf(REGULAR, 657, SCALE) - 28],
+      regular: [reg.x, headOf(REGULAR, reg.y, SCALE) - 28],
       reader: [READER_AT[0], headOf(READER, READER_AT[1], SCALE) - 30],
-      dev: [DEV_AT[0], headOf(DEV, DEV_AT[1], SCALE) - 30],
+      dev: [dev.x, headOf(DEV, dev.y, SCALE) - 30],
       poet: [poet.x, headOf(POET, poet.y, SCALE) - 30],
       cat: [CAT.x, CAT.y - 50],
     }[who];
@@ -1439,7 +1565,7 @@
         talked.set("cat-barista", t);
         npcSay("barista", pick(LINES.cat, `${person.id}-${Math.floor(t)}`), t + 0.8);
       }
-    } else if (ground === SOFA_READER || ground === STOOL_REGULAR || (ground === BENCH_POET && poet.state === "seat")) {
+    } else if (ground === SOFA_READER || (ground === STOOL_REGULAR && reg.state === "home") || (ground === BENCH_POET && poet.state === "seat")) {
       const who = ground === SOFA_READER ? "reader" : ground === STOOL_REGULAR ? "regular" : "poet";
       if (t - (talked.get(`taken-${who}`) ?? -9) > 4) {
         talked.set(`taken-${who}`, t);
@@ -1766,6 +1892,8 @@
   let lastT = 0;
   function life(t, dt, crowd) {
     const now = performance.now();
+    scene = sceneAt(t);
+    const chatting = scene.kind === "bar" && scene.local > 1 && scene.local < TALK.back;
     // Une commande en cours (le verre se remplit) : la barista va à la machine et le dit.
     let order = null;
     for (const person of crowd) {
@@ -1790,7 +1918,8 @@
       if (now < (drink.ready || 0)) order = person;
     }
     const busy = order || t - barista.orderAt < 3;
-    const plan = !busy ? routineAt(t) : barista.orderCase ? { x: 600, act: "case", since: t - barista.orderAt, key: `order-${barista.orderAt}` }
+    // Une conversation au comptoir : la barista vient près du tabouret de l'habitué (et essuie, sans rien dire).
+    const plan = !busy ? (chatting ? { x: 1075, act: "wipe", since: scene.local, key: `talk-${scene.slot}`, quiet: true } : routineAt(t)) : barista.orderCase ? { x: 600, act: "case", since: t - barista.orderAt, key: `order-${barista.orderAt}` }
       : { x: 745, act: "pull", since: t - barista.orderAt, key: `order-${barista.orderAt}` };
     const dx = plan.x - barista.x;
     const step = 210 * dt;
@@ -1806,7 +1935,7 @@
         const sounds = { pull: ["pour", 822, 0.35], froth: ["steam", 735, 0.45], grind: ["grind", 953, 0.5], till: ["kaching", 1047, 0.5] };
         const sound = sounds[plan.act];
         if (sound && !firstFrame) sfx(sound[0], sound[1], 560, sound[2]);
-        if (plan.act === "wipe" && hash(plan.key) % 3 === 0) npcSay("barista", pick(LINES.barista, plan.key), t);
+        if (plan.act === "wipe" && !plan.quiet && hash(plan.key) % 3 === 0) npcSay("barista", pick(LINES.barista, plan.key), t);
       }
       if (plan.act === "till") barista.d = 1;
       else if (plan.act === "case") barista.d = -1;
@@ -1837,11 +1966,27 @@
       person.body.time += dt;
       person.anim.breath += dt;
     }
-    // Les clients parlent d'eux-mêmes de temps en temps (un à la fois).
+    // L'habitué et le développeur vont rejoindre quelqu'un, puis reviennent.
+    reg = regularAt(scene);
+    dev = devAt(scene);
+    for (const [person, at] of [[REGULAR, reg], [DEV, dev]]) {
+      person.anim.walk += at.moving ? 140 * dt * 0.052 : 0;
+      person.anim.turn += (at.d - person.anim.turn) * Math.min(1, dt * 8);
+    }
+    // La conversation : une réplique à la fois, chacun son tour.
+    const k = lineAt(scene);
+    const lineKey = `${scene.slot}-${k}`;
+    if (k >= 0 && lineKey !== lastLine) {
+      lastLine = lineKey;
+      if (!firstFrame) npcSay(speakers[scene.kind][k % 2], scene.lines[k], t, 3.5);
+    }
+    // Hors conversation, les clients parlent d'eux-mêmes de temps en temps (un à la fois, jamais deux fois
+    // la même phrase avant d'avoir tout dit).
     const chat = Math.floor(t / 23);
     if (chat !== Math.floor((t - dt) / 23) && !firstFrame) {
       const who = ["regular", "reader", "dev", "regular", "poet", "barista"][chat % 6];
-      if (who !== "poet" || poet.state === "seat") npcSay(who, pick(LINES[who], `${who}-${chat}`), t);
+      const talking = scene.local < TALK.back + 7 && speakers[scene.kind].includes(who);
+      if (!talking && (who !== "poet" || poet.state === "seat")) npcSay(who, deal(LINES[who], who === "regular" ? Math.floor(chat / 6) * 2 + (chat % 6 === 3 ? 1 : 0) : Math.floor(chat / 6)), t);
     }
     // Le développeur tape par petites rafales.
     if (Math.floor(t / 9) !== Math.floor((t - dt) / 9) && !firstFrame) for (let i = 0; i < 3; i += 1) setTimeout(() => sfx("key", 320, 640, 0.12), i * 90);
