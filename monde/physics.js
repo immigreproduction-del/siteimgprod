@@ -79,9 +79,11 @@
 
   const inside = (zone, x, y) => x >= zone.x1 && x <= zone.x2 && y >= zone.y1 && y <= zone.y2;
   // Une allée en profondeur (walk) n'occupe que l'espace devant son fond (back(x)) ou entre ses bords à cette profondeur.
-  const backOf = (zone, x) => (typeof zone.back === "function" ? zone.back(x) : zone.back);
+  // back(x, y) peut dépendre de la profondeur où l'on est : un sol à plusieurs niveaux (le plancher d'un porche
+  // au-dessus de la terre, reliés par des marches), où le fond change selon qu'on est en haut ou en bas.
+  const backOf = (zone, x, y) => (typeof zone.back === "function" ? zone.back(x, y) : zone.back);
   const within = (zone, x, y) => {
-    if (typeof zone.back === "function") return y >= zone.back(x) - 0.5;
+    if (typeof zone.back === "function") return y >= zone.back(x, y) - 0.5;
     if (!zone.edges) return true;
     const [lo, hi] = zone.edges(y);
     return x >= lo - 0.5 && x <= hi + 0.5;
@@ -187,15 +189,16 @@
     const onFloor = body.ground && (climbZone?.auto ? body.ground === climbZone.floor || climbZone.floors?.includes(body.ground) : up && !jumpKey);
     // Dans un sol en profondeur, on ne tombe jamais plus bas que lui : en retombant (ou en arrivant) devant le
     // fond, on y reprend pied à la profondeur où l'on est.
-    const caught = climbZone?.auto && !body.climb && body.vy >= 0 && body.y >= backOf(climbZone, body.x) + 0.5;
+    const caught = climbZone?.auto && !body.climb && body.vy >= 0 && body.y >= backOf(climbZone, body.x, body.y) + 0.5;
     if (climbZone?.walk && (body.climb || onFloor || caught)) {
       const jumpNow = Boolean(k & KEY.jump) && !body.jumpHeld;
-      const backY = backOf(climbZone, body.x);
+      const backY = backOf(climbZone, body.x, body.hop ? body.lane : body.y);
       const atBack = !body.hop && backY !== undefined && body.y <= backY + 1.5 && (!climbZone.leap || climbZone.leap(body.x));
       // ↑ jusqu'au fond saute aussi, comme Espace : un saut par appui (relâcher ↑ pour ressauter), sinon
       // ↑ tenu ferait rebondir sans fin à chaque retombée contre le fond.
       if (!up) body.upLeapt = false;
-      const upLeap = up && !body.upLeapt && atBack;
+      // upLeap(x, y) : une carte peut garder ↑ pour un objet du fond (frapper à une porte…) là où il y en a un.
+      const upLeap = up && !body.upLeapt && atBack && (!climbZone.upLeap || climbZone.upLeap(body.x, body.y));
       if ((jumpNow || upLeap) && atBack) {
         // Contre le fond : un vrai saut, depuis le sol du décor (la suite du pas s'en charge).
         if (upLeap) {
@@ -228,9 +231,11 @@
         if (typeof climbZone.back === "function") {
           // Le fond suit le pied des meubles : on y bute en avançant, on le longe de côté, et un meuble qui
           // avance plus que ça arrête de côté.
-          next = Math.max(next, climbZone.back(body.x));
+          next = Math.max(next, climbZone.back(body.x, lane));
+          // Hors du sol (le soubassement sous un plancher) : on reste au bord.
+          if (!within(climbZone, body.x, next)) next = lane;
           const nx = Math.max(climbZone.x1, Math.min(climbZone.x2, body.x + body.vx * dt));
-          const wall = climbZone.back(nx);
+          const wall = climbZone.back(nx, next);
           if (wall > next + 4) body.vx = 0;
           else {
             body.x = nx;

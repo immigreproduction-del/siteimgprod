@@ -577,6 +577,46 @@
     crackle: (o) => { for (let i = 0; i < 5; i += 1) hiss(o, { t0: Math.random() * 0.5, dur: 0.02 + Math.random() * 0.03, vol: 0.05 + Math.random() * 0.05, type: "highpass", freq: 1800 + Math.random() * 2500, attack: 0.002 }); },
     sss: (o) => hiss(o, { dur: 0.9, vol: 0.07, type: "highpass", freq: 4200, attack: 0.15 }),
     bell: (o) => [523, 784, 1046].forEach((f, i) => tone(o, { type: "triangle", f0: f, dur: 1.1 - i * 0.25, vol: 0.05 / (1 + i) })),
+    // Armadillo : la cloche du poteau, l'enseigne qui grince, l'harmonica, le coyote, le patient, les éperons, la porte,
+    // les corbeaux de la citerne.
+    tintement: (o) => [740, 1110, 1480, 2220].forEach((f, i) => tone(o, { type: i ? "sine" : "triangle", f0: f * (1 + i * 0.003), dur: 1.6 - i * 0.3, vol: 0.09 / (1 + i * 0.7), attack: 0.002 })),
+    grincement: (o) => {
+      for (let i = 0; i < 2; i += 1) {
+        const osc = tone(o, { type: "sawtooth", f0: 340 - i * 60, f1: 260 - i * 40, t0: i * 0.42, dur: 0.38, vol: 0.04, attack: 0.06, filter: { type: "bandpass", freq: 1100, q: 7 } });
+        wobble(osc.frequency, 9, 22, i * 0.42, 0.38);
+      }
+    },
+    harmonica: (o) => {
+      [[392, 494], [440, 523], [392, 494], [330, 392], [294, 370]].forEach(([a, b], i) => {
+        const t0 = i * 0.34 + (i === 4 ? 0.2 : 0);
+        const dur = i === 4 ? 0.9 : 0.3;
+        for (const f of [a, b]) {
+          const osc = tone(o, { type: "sawtooth", f0: f, t0, dur, vol: 0.022, attack: 0.05, filter: { type: "bandpass", freq: 1300, q: 1.1 } });
+          wobble(osc.frequency, 5.5, f * 0.012, t0, dur);
+        }
+      });
+    },
+    hurlement: (o) => {
+      const osc = tone(o, { type: "triangle", f0: 420, f1: 820, dur: 0.7, vol: 0.06, attack: 0.15 });
+      wobble(osc.frequency, 6, 14, 0, 0.7);
+      const tail = tone(o, { type: "triangle", f0: 820, f1: 560, t0: 0.68, dur: 1.3, vol: 0.06, attack: 0.02 });
+      wobble(tail.frequency, 6, 18, 0.68, 1.3);
+      for (let i = 0; i < 3; i += 1) tone(o, { type: "triangle", f0: 900 + i * 60, f1: 700, t0: 2.1 + i * 0.16, dur: 0.1, vol: 0.035 });
+    },
+    gemissement: (o) => vocal(o, { dur: 0.9, f0: 150, f1: 112, from: [520, 900, 2400], to: [420, 760, 2300], vol: 0.1 }),
+    eperons: (o) => [3800, 5200].forEach((f, i) => tone(o, { type: "triangle", f0: f, t0: i * 0.05, dur: 0.18, vol: 0.025, attack: 0.002 })),
+    toctoc: (o) => {
+      for (let i = 0; i < 3; i += 1) {
+        tone(o, { type: "triangle", f0: 190, f1: 120, t0: i * 0.16, dur: 0.08, vol: 0.16 });
+        hiss(o, { t0: i * 0.16, dur: 0.04, vol: 0.08, type: "lowpass", freq: 900, brown: true, attack: 0.002 });
+      }
+    },
+    corbeau: (o) => {
+      for (let i = 0; i < 3; i += 1) {
+        const osc = tone(o, { type: "sawtooth", f0: 480, f1: 300, t0: i * 0.24, dur: 0.18, vol: 0.05, attack: 0.015, filter: { type: "bandpass", freq: 850, q: 1.8 } });
+        wobble(osc.frequency, 50, 70, i * 0.24, 0.18);
+      }
+    },
   };
 
   // Où j'ai les oreilles (mis à jour par app.js) : un bruit du décor placé en (x, y) baisse avec la distance.
@@ -954,6 +994,26 @@
           for (let i = 0; i < 3; i += 1) tone(o, { f0: f, t0: i * 0.07, dur: 0.035, vol: 0.02 });
         }),
         every(9, 22, () => hiss(placed(out, 0.4), { dur: 1.8, vol: 0.03, type: "bandpass", freq: 1500, f1: 2200, q: 4, attack: 0.6 }))];
+    },
+    // Armadillo : le vent chaud, les cigales le jour et les grillons la nuit, un harmonica au loin, une planche qui
+    // craque, un corbeau, et la nuit le coyote.
+    armadillo: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 420, q: 0.6, vol: 0.07 });
+      const cicadas = loop(out, { brown: false, type: "bandpass", freq: 5200, q: 6, vol: 0 });
+      const isNight = () => (window.WorldSky?.state?.().light ?? 1) < 0.35;
+      return [wind, cicadas, lfo(wind.filter.frequency, 0.08, 140), lfo(wind.gain.gain, 0.05, 0.03),
+        every(0.5, 0.5, () => cicadas.gain.gain.setTargetAtTime(isNight() ? 0 : 0.012, now(), 0.8)),
+        every(1.5, 4, () => {
+          if (!isNight()) return;
+          const o = placed(out, 0.5);
+          const f = 4100 + Math.random() * 400;
+          for (let i = 0; i < 3; i += 1) tone(o, { f0: f, t0: i * 0.08, dur: 0.04, vol: 0.018 });
+        }),
+        every(28, 60, () => SFX.harmonica(placed(out, 0.25))),
+        every(14, 30, () => SFX.grincement(placed(out, 0.3))),
+        every(16, 34, () => { if (!isNight()) SFX.corbeau(placed(out, 0.3)); }),
+        every(30, 55, () => { if (isNight()) SFX.hurlement(placed(out, 0.2)); }),
+        every(10, 22, () => hiss(placed(out, 0.4), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
     },
     // La forêt : le vent dans les feuilles, le ruisseau qui babille, les oiseaux.
     foret: (out) => {

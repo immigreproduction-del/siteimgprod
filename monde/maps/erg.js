@@ -24,14 +24,14 @@
    - l'arbre mort : on toque au tronc ; au-dessus de la jarre enterrée (en coupe sous le sol) : on tape ;
    - les reflets dans le sable (trois par jour, ailleurs chaque jour) : on creuse, trois coups, et on
      déterre quelque chose ;
-   - la flèche BIENTÔT, qui fait un tour sur son poteau.
+   - la flèche ARMADILLO, qui fait un tour sur son poteau.
    Passer : on laisse des traces de pas que le vent efface. Atterrir : la colonne grince, la charrette
    craque, les tapis roulés font trampoline, l'arbre perd ses brindilles. La grande dune et la petite sont
    des toboggans.
    Chemins : sol → petite dune → bloc de gauche ; petite dune (toboggan) → bloc du bas → bloc du haut →
    grande dune → toboggan → treuil du puits ; dalle herbue → chapiteau de la colonne ; margelle → treuil ;
    charrette → tapis (rebond) → branches ; socle → branches de l'arbre → sa pointe.
-   Le bord gauche mène à l'Oasis. Le bord droit est fermé (bientôt) : le vent repousse qui insiste.
+   Le bord gauche mène à l'Oasis, le bord droit à Armadillo.
    Entre la colonne et le puits, rien ne réagit : la place est gardée pour l'arrivée du train (stop). */
 (() => {
   "use strict";
@@ -704,15 +704,11 @@
     c.restore();
   }
 
-  // Tout au bout, à droite de la mesa : quelque chose brille de temps en temps, très loin. Ce qui vient après.
-  // Il brille plus fort quand le vent repousse quelqu'un au bord.
-  let teaseAt = -99;
+  // Tout au bout, à droite de la mesa : quelque chose brille de temps en temps, très loin (la cloche d'Armadillo).
   function beyond(c, t) {
     const k = (t % 7.3) / 7.3;
     const blink = k < 0.06 ? Math.sin((k / 0.06) * Math.PI) : 0;
-    const age = t - teaseAt;
-    const flash = age >= 0 ? Math.exp(-age * 1.6) : 0;
-    const pulse = Math.max(blink * 0.8, flash) * (1 - air.storm);
+    const pulse = blink * 0.8 * (1 - air.storm);
     if (pulse < 0.03) return;
     c.save();
     c.globalAlpha = pulse;
@@ -2355,9 +2351,9 @@
     c.globalAlpha = before;
   }
 
-  // ---------- La flèche BIENTÔT ----------
+  // ---------- La flèche ARMADILLO (c'était « BIENTÔT ») ----------
   // ↓ devant : elle fait un tour sur son poteau. Le vent la fait trembler, la tempête la secoue dans tous les
-  // sens ; quand le vent repousse quelqu'un au bord, elle fait deux tours.
+  // sens.
   const POST = { x: 1615, w: 14, top: 634, bottom: 686 };
   let spinAt = -99;
   let spinTurns = 1;
@@ -2370,7 +2366,7 @@
     return angle + Math.sin(t * 2.1) * 0.1 * air.gust + Math.sin(t * 6.3) * 1.3 * air.storm;
   }
   function signText(c) {
-    Ink.signText(c, "BIENTÔT", 1612, 660, { size: 12, color: "#fff4e0", seed: 91, line: 3.2 });
+    Ink.signText(c, "ARMADILLO", 1612, 660, { size: 11, color: "#fff4e0", seed: 91, line: 3.2 });
   }
   function sign(c, t) {
     const angle = signAngle(t);
@@ -2391,32 +2387,13 @@
     if (k > 0.25) signText(c);
     c.restore();
   }
-  const SOON_LINES = ["la suite, c'est bientôt", "par là : pas encore ouvert", "bientôt, promis", "le vent garde le passage"];
+  const SOON_LINES = ["par là : Armadillo", "le docteur est par là", "Armadillo, tout droit", "là-bas, on soigne les coups de soleil"];
   function soonSign(person, t) {
     spinAt = t;
     spinTurns = 1;
     sfx("whoosh", 1615, 650, 0.3);
     note("edge", P(1600), P(552), pick(SOON_LINES, person, t, 52), t, { dur: 2.8 });
   }
-  // Le bord droit : on ne passe pas encore. Qui insiste se fait repousser par une bourrasque de sable (la
-  // flèche tourne, et tout au loin, quelque chose brille).
-  const EDGE_LINES = ["Le vent dit non.", "Par là, le désert n'est pas fini.", "Même les chameaux font demi-tour.", "Bientôt. Pas maintenant.", "Il y a quelque chose, là-bas…", "Interdit de doubler le vent."];
-  const pushedAt = new Map();
-  function edge(person, t) {
-    const body = person.body;
-    if (!(body.k & KEY.right) || body.x < Maps.erg.walls[1] - 0.5 || body.climb || body.sit) return;
-    if (t - (pushedAt.get(person.id) ?? -99) < 1.1) return;
-    pushedAt.set(person.id, t);
-    // Seul mon écran me pousse (les autres reçoivent ma position) ; la flèche et le sable, tout le monde les voit.
-    if (person.isMe) Object.assign(body, { vx: -520, vy: body.ground ? -420 : Math.min(body.vy, -160), ground: null });
-    spinAt = t;
-    spinTurns = 2;
-    teaseAt = t;
-    burst("grain", 1672, body.y / K - 50, 26, t, { spread: 60, up: 30, vx: -320, area: 70 });
-    sfx("whoosh", 1640, body.y / K, 0.6);
-    note("edge", body.x - 90, body.y - 112, pick(EDGE_LINES, person, t, 51), t, { dur: 2.6 });
-  }
-
   // ---------- Ce qu'on peut faire avec le décor ----------
   // Les touches de chacun partent avec ses gestes : un appui sur ↓ devant le puits se voit chez tout le monde,
   // comme atterrir sur la colonne ou glisser sur la dune. ↓ devant : x et la demi-largeur de la zone, en
@@ -2490,7 +2467,6 @@
       // Les dunes : whoosh au départ, puis une gerbe de sable derrière soi.
       if (body.sliding && !was.sliding) sfx("whoosh", body.x / K, body.y / K, 0.55);
       if (body.sliding && Math.random() < 0.7) burst("sand", body.x / K - 6, body.y / K - 2, 1, t, { spread: 50, up: 120, vx: -Math.sign(body.vx || 1) * 60 });
-      edge(person, t);
       seen.set(person, { down, landed: body.landed, bounced: body.bounced, sliding: body.sliding });
     }
   }
@@ -2929,6 +2905,8 @@
     exits: [
       // Retour à l'Oasis, sur le sable du bord droit.
       { side: "left", to: "oasis", spawn: { x: 1240, y: 514, d: -1 } },
+      // Armadillo, sur la terre battue devant le dispensaire.
+      { side: "right", to: "armadillo", spawn: { x: 40, y: 635, d: 1 } },
     ],
     // L'arrêt du train (la Gare choisit l'endroit exact) : x1, x2 et le sol, en coordonnées de la carte.
     stop: TRAIN_STOP,
