@@ -550,7 +550,21 @@
     const k = Math.floor((scene.local - TALK.start[scene.kind]) / TALK.gap);
     return k >= 0 && k < scene.lines.length && TALK.start[scene.kind] + k * TALK.gap < TALK.back - 2 ? k : -1;
   }
+  // Le lecteur se lève de temps en temps (hors conversation sur le canapé) : il longe la rambarde en lisant,
+  // s'arrête au-dessus de la salle, puis retourne s'asseoir.
+  const READ_PATH = [[1428, 292, 0.5, true], [1404, MEZZ.y, 3.4, false], [1300, MEZZ.y]];
+  const READ_BACK = [...READ_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? READ_PATH[list.length - 2 - i].slice(2) : [])]);
+  const READ_TRIP = READ_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
+  function readerAt(scene) {
+    const local = scene.local - 12;
+    if (scene.kind === "mezz" || local < 0) return { state: "home", x: 1428, y: 292, d: 1 };
+    if (local < READ_TRIP) return { state: "walk", ...along(READ_PATH, local) };
+    if (local < 40) return { state: "away", x: 1300, y: MEZZ.y, d: Math.floor(local / 9) % 2 ? 1 : -1 };
+    if (local < 40 + READ_TRIP) return { state: "walk", ...along(READ_BACK, local - 40) };
+    return { state: "home", x: 1428, y: 292, d: 1 };
+  }
   let scene = sceneAt(0);
+  let rd = readerAt(scene);
   let reg = regularAt(scene);
   let dev = devAt(scene);
   let lastLine = "";
@@ -1338,9 +1352,10 @@
   // Le lecteur, sur le bout gauche du canapé de la mezzanine.
   const READER_AT = [1428, 292];
   function drawReader(ctx, t, now) {
-    const [x, y] = READER_AT;
+    const { x, y } = rd;
     const s = SCALE;
-    pose(READER, { d: 1, sit: true });
+    pose(READER, { moving: rd.moving, d: rd.d, speed: 140, sit: rd.state === "home" });
+    READER.body.ground = rd.air ? null : {};
     drawPerson(ctx, READER, x, y, s, now);
     const top = topOf(READER);
     const turn = (t % 18) / 0.6;
@@ -1415,6 +1430,12 @@
     const seated = crowd.some((p) => [BENCH, BENCH_CAT, BENCH_POET].includes(p.body.ground));
     const front = crowd.some((p) => p.body.ground === FLOOR && p.body.x > P(200) && p.body.x < P(470));
     if (!seated || front) return;
+    benchProps(ctx);
+  }
+  // La table et la chaise devant la banquette, redessinées par-dessus ceux qui y sont assis.
+  function benchProps(ctx) {
+    const image = salle();
+    if (!image) return;
     onImage(ctx, (c) => {
       c.save();
       c.beginPath();
@@ -1454,7 +1475,7 @@
     const where = {
       barista: [barista.x, headOf(BARISTA, BARISTA_FEET, BARISTA_SCALE) - 28],
       regular: [reg.x, headOf(REGULAR, reg.y, SCALE) - 28],
-      reader: [READER_AT[0], headOf(READER, READER_AT[1], SCALE) - 30],
+      reader: [rd.x, headOf(READER, rd.y, SCALE) - 30],
       dev: [dev.x, headOf(DEV, dev.y, SCALE) - 30],
       poet: [poet.x, headOf(POET, poet.y, SCALE) - 30],
       cat: [CAT.x, CAT.y - 50],
@@ -1566,7 +1587,7 @@
         talked.set("cat-barista", t);
         npcSay("barista", pick(LINES.cat, `${person.id}-${Math.floor(t)}`), t + 0.8);
       }
-    } else if (ground === SOFA_READER || (ground === STOOL_REGULAR && reg.state === "home") || (ground === BENCH_POET && poet.state === "seat")) {
+    } else if ((ground === SOFA_READER && rd.state === "home") || (ground === STOOL_REGULAR && reg.state === "home") || (ground === BENCH_POET && poet.state === "seat")) {
       const who = ground === SOFA_READER ? "reader" : ground === STOOL_REGULAR ? "regular" : "poet";
       if (t - (talked.get(`taken-${who}`) ?? -9) > 4) {
         talked.set(`taken-${who}`, t);
@@ -1970,7 +1991,8 @@
     // L'habitué et le développeur vont rejoindre quelqu'un, puis reviennent.
     reg = regularAt(scene);
     dev = devAt(scene);
-    for (const [person, at] of [[REGULAR, reg], [DEV, dev]]) {
+    rd = readerAt(scene);
+    for (const [person, at] of [[REGULAR, reg], [DEV, dev], [READER, rd]]) {
       person.anim.walk += at.moving ? 140 * dt * 0.052 : 0;
       person.anim.turn += (at.d - person.anim.turn) * Math.min(1, dt * 8);
     }
@@ -2140,6 +2162,8 @@
     drawReader(ctx, t, now);
     drawDev(ctx, t, now);
     drawPoet(ctx, now);
+    // Les PNJ assis sur la banquette passent derrière la table et la chaise (les joueurs sont dessinés après).
+    if (reg.state === "away" || poet.state === "seat") benchProps(ctx);
     onImage(ctx, (c) => drawBits(c, t, dt));
     firstFrame = false;
   }
