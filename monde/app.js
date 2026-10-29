@@ -657,11 +657,12 @@
 
   // ---------- KafBar et verres ----------
 
-  // Devant le comptoir (au sol ou sur un tabouret), pas dessus.
+  // Devant le comptoir (au sol ou sur un tabouret), pas dessus. Une carte peut dire elle-même d'où l'on y
+  // arrive (bar.reach) : contre le comptoir au fond d'un sol en profondeur, par exemple.
   function atBar(person) {
     const bar = world.map?.bar;
     const body = person?.body;
-    return Boolean(bar && body && body.x >= bar.x1 && body.x <= bar.x2 && body.y > bar.top + 8 && !body.climb && !body.swim);
+    return Boolean(bar && body && body.x >= bar.x1 && body.x <= bar.x2 && body.y > bar.top + 8 && !body.swim && (bar.reach ? bar.reach(body) : !body.climb));
   }
 
   // Quelqu'un tout près avec un verre, pour trinquer.

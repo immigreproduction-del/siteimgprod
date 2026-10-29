@@ -23,6 +23,7 @@
     kafbar: { title: "KafBar", icon: "pression", offer: "Offrir un verre", wait: "Le barman prépare ta commande…", waitFor: "Le barman prépare le verre de", served: "Servi au comptoir.", full: "Finis d'abord ton verre." },
     kafkafe: { title: "Kafkafé", icon: "cafe", offer: "Offrir un café", wait: "La cafetière chauffe…", waitFor: "La cafetière chauffe pour", served: "Servi tout chaud.", full: "Finis d'abord ce que tu as en main." },
     kafkebab: { title: "Kebab des Sables", icon: "kebab", offer: "Offrir un kebab", wait: "La broche tourne…", waitFor: "La broche tourne pour", served: "Servi sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
+    kafe: { title: "Kafé Chez Kaf", icon: "cafe", offer: "Offrir un kafé", wait: "La machine siffle…", waitFor: "La machine siffle pour", served: "Servi au comptoir.", full: "Finis d'abord ce que tu as en main." },
   };
   const counterOf = (id) => COUNTERS[id] || COUNTERS.kafbar;
 
@@ -102,7 +103,8 @@
     $("#mondeBarTitle").textContent = counter === "dj" ? "Cabine du DJ" : gift ? `Offrir à ${gift.name}` : counterOf(menuId).title;
     $("#mondeBar").dataset.gift = String(Boolean(gift));
     $("#mondeBar").dataset.counter = counter;
-    const items = counter === "dj" ? effects : menu.filter((drink) => (drink.bar || "kafbar") === menuId && (!gift || !drink.round));
+    // Une boisson est à son comptoir (bar), et parfois à d'autres aussi (also).
+    const items = counter === "dj" ? effects : menu.filter((drink) => ((drink.bar || "kafbar") === menuId || drink.also?.includes(menuId)) && (!gift || !drink.round));
     $("#mondeBarMenu").replaceChildren(...items.map((drink) => {
       const item = document.createElement("li");
       const button = document.createElement("button");

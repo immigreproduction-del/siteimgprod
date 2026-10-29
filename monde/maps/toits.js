@@ -10,7 +10,8 @@
      télé s'affole), la vitrine du supermarché (un produit saute du rayon, l'affiche PROMO bat), la
      plaque d'égout (on descend aux Égouts, un écho remonte), la porte du supermarché (on y entre), la porte du studio (on entre au studio
      Immigré, et ON AIR s'affole),
-     la vitrine du Kafé (l'expresso coule, une tasse fume sur la table), la porte du Kafé, le réverbère
+     la vitrine du Kafé (l'expresso coule, une tasse fume sur la table), la porte du Kafé (on entre au Kafé
+     Chez Kaf, sa clochette tinte), le réverbère
      (il grésille), la flèche LA FORÊT ;
    - s'asseoir (↓) : les chaises du Kafé (une tasse arrive), les rebords de fenêtre, le pilier du coin, le
      bord du toit, l'étoile de la loge, les bords de la plateforme de l'antenne et du panneau, la flèche ;
@@ -1155,7 +1156,7 @@
   const CAT_LINES = ["mrrr.", "mrraou ?", "…", "pfff."];
   const STORE_LINES = ["on touche avec les yeux", "-50 % sur les kebabs surgelés", "le rayon frais, c'est au fond", "ici on paie en Kafpoints", "pas de chariot sur le trottoir"];
   const SILL_STUDIO = ["descends de la fenêtre, on enregistre", "y'a quelqu'un sur la fenêtre ?"];
-  const CAFE_LINES = ["c'est ouvert, assieds-toi dehors", "un kafé ? installe-toi", "on fait que des kafés ici"];
+  const CAFE_LINES = ["c'est ouvert, entre", "un kafé ? entre donc", "on fait que des kafés ici"];
   const SILL_CAFE = ["ma fenêtre c'est pas une terrasse", "descends de là toi"];
   const ESPRESSO_LINES = ["un kafé serré, un", "et un kafé, un !", "attention c'est chaud"];
   const FOREST_LINES = ["la Forêt, c'est tout droit", "par là, la Forêt", "suis la flèche"];
@@ -1202,10 +1203,11 @@
         say("cafe", CAFE.shop, 640, pick(ESPRESSO_LINES, p, t, 5), t + 0.3, { dur: 2.4 });
       },
     },
+    // La porte du Kafé mène dedans (exits) : sa clochette tinte et la barista salue, chez tout le monde.
     {
-      x: CAFE.door, half: 30, use: (p, t) => {
-        knock(CAFE.door, 740, t);
-        say("cafe", CAFE.door, 660, pick(CAFE_LINES, p, t, 6), t + 0.5, { dur: 2.6 });
+      x: CAFE.door, half: 30, door: true, use: (p, t) => {
+        sfx("doorbell", CAFE.door, 740, 0.5);
+        say("cafe", CAFE.door, 660, pick(CAFE_LINES, p, t, 6), t + 0.2, { dur: 2.6 });
       },
     },
     {
@@ -1633,6 +1635,8 @@
       { to: "supermarche", door: { x: P(LAV_DOOR.x), y: P(STREET), w: P(60) }, spawn: { x: 120, y: 605, d: 1 } },
       // La plaque d'égout : on descend aux Égouts, au pied de l'échelle.
       { to: "egouts", door: { x: P(MANHOLE.x), y: P(STREET), w: P(64) }, spawn: { x: 256, y: 302, d: 1 } },
+      // La porte du Kafé Chez Kaf : on entre juste devant la porte vitrée.
+      { to: "kafe", door: { x: P(CAFE.door), y: P(STREET), w: P(60) }, spawn: { x: 130, y: 613, d: 1 } },
     ],
     paintSky,
     animateSky,

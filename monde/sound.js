@@ -480,6 +480,21 @@
       tone(o, { f0: 2300, f1: 3400, dur: 1.1, vol: 0.05, attack: 0.35 });
       tone(o, { f0: 1150, f1: 1700, dur: 1.1, vol: 0.02, attack: 0.4 });
     },
+    // Le Kafé Chez Kaf : la clochette de la porte, le moulin à café, la caisse enregistreuse.
+    doorbell: (o) => {
+      for (let i = 0; i < 3; i += 1) [1568, 2093, 3136].forEach((f, j) => tone(o, { f0: f * (1 + i * 0.003), t0: i * 0.09, dur: 0.6 - j * 0.15, vol: 0.06 / (1 + j) / (1 + i * 0.5), attack: 0.002 }));
+    },
+    grind: (o) => {
+      const osc = tone(o, { type: "sawtooth", f0: 95, f1: 110, dur: 2.4, vol: 0.035, attack: 0.08, filter: { type: "bandpass", freq: 700, q: 2 } });
+      wobble(osc.frequency, 31, 6, 0, 2.4);
+      hiss(o, { dur: 2.4, vol: 0.05, type: "bandpass", freq: 2600, q: 1.4, attack: 0.08 });
+    },
+    kaching: (o) => {
+      hiss(o, { dur: 0.08, vol: 0.12, type: "highpass", freq: 2500, attack: 0.002 });
+      tone(o, { f0: 1760, t0: 0.12, dur: 0.7, vol: 0.09, attack: 0.002 });
+      tone(o, { f0: 2637, t0: 0.12, dur: 0.5, vol: 0.05, attack: 0.002 });
+      tone(o, { type: "triangle", f0: 180, f1: 120, t0: 0.18, dur: 0.12, vol: 0.12 });
+    },
     echo: (o) => {
       for (let i = 0; i < 4; i += 1) vocal(o, { t0: i * 0.32, dur: 0.24, f0: 260, f1: 230, from: [650, 1100, 2500], to: [400, 800, 2400], vol: 0.13 * 0.55 ** i });
     },
@@ -935,7 +950,127 @@
           for (let i = 0; i < 4; i += 1) tone(o, { f0: i ? 1500 : 2000, t0: i * 0.5, dur: 0.03, vol: 0.05 });
         })];
     },
+    // Le Kafé Chez Kaf : la salle qui papote, les tasses et les cuillères, la machine qui siffle, le ventilateur,
+    // et le disque de la platine (kafeDeck).
+    kafe: (bus) => {
+      const out = audio.createGain();
+      out.gain.value = 1.3;
+      out.connect(bus);
+      const room = loop(out, { type: "bandpass", freq: 480, q: 0.7, vol: 0.045 });
+      const fan = loop(out, { freq: 95, vol: 0.06 });
+      return [room, fan, kafeDeck(out), lfo(room.gain.gain, 0.08, 0.02), lfo(fan.gain.gain, 1.7, 0.012),
+        every(3, 8, () => SFX.chatter(placed(out, 0.35), Math.random() < 0.3 ? 2 : 1)),
+        every(4, 10, () => SFX.clink(placed(out, 0.18))),
+        every(6, 14, () => {
+          const o = placed(out, 0.3);
+          for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i += 1) tone(o, { f0: 3400 + Math.random() * 900, t0: i * 0.11, dur: 0.12, vol: 0.02 });
+        }),
+        every(20, 40, () => SFX.steam(placed(out, 0.25)))];
+    },
   };
+
+  // ---------- La platine du Kafé Chez Kaf ----------
+  // Le disque posé (maps/kafe.js le choisit, setRecord) : un jazz contrebasse et balais, une bossa, un lo-fi
+  // feutré, puis le silence (le bras tourne dans le sillon de fin). Joué mesure après mesure, avec le souffle
+  // et les craquements du vinyle par-dessus.
+  let kafeRecord = 0;
+  let kafeKick = null;
+  const DISCS = [
+    // Jazz : ii-V-I-VI en fa, une ligne de basse qui marche, la ride en swing, le piano en Charleston.
+    {
+      bpm: 96,
+      chords: [[43, [58, 62, 65, 69], 3], [48, [58, 62, 64, 69], 4], [41, [57, 60, 64, 67], 4], [50, [54, 60, 64, 69], 4]],
+      melody: [[[0, 72, 1], [1.66, 74, 0.34], [2, 77, 1.5]], [[0.66, 76, 0.34], [1, 74, 1], [2, 72, 2]], [[0, 69, 1.5], [2, 72, 0.66], [2.66, 74, 1.34]], [[0, 72, 3]],
+        [[0, 77, 0.66], [0.66, 79, 0.34], [1, 81, 2]], [[0, 79, 1], [1, 77, 1], [2, 74, 2]], [[0, 76, 1], [1.66, 72, 2.34]], []],
+      bar(o, bar, beat) {
+        const [root, chord, third] = this.chords[bar % 4];
+        const next = this.chords[(bar + 1) % 4][0];
+        [root, root + third, root + 7, next + (bar % 2 ? 1 : -1)].forEach((m, b) => tone(o, { type: "triangle", f0: midi(m + 12), t0: b * beat, dur: beat * 0.9, vol: 0.075, attack: 0.01, filter: { freq: 650 } }));
+        for (const b of [0, 1, 1.66, 2, 3, 3.66]) hiss(o, { t0: b * beat, dur: 0.18, vol: b % 1 ? 0.012 : 0.02, type: "highpass", freq: 6500, attack: 0.002 });
+        for (const b of [0, 1.5]) chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: b * beat + 0.02, dur: beat * 0.45, vol: 0.013, attack: 0.006, filter: { freq: 1600 } }));
+        for (const [b, m, d] of this.melody[bar % 8]) tone(o, { f0: midi(m), t0: b * beat, dur: d * beat * 0.92, vol: 0.032, attack: 0.03 });
+      },
+    },
+    // Bossa : la basse fondamentale-quinte, la guitare qui syncope, le cercle de baguette sur le bord, le shaker.
+    {
+      bpm: 120,
+      chords: [[45, [55, 60, 64, 67]], [50, [54, 60, 64, 69]], [43, [54, 59, 62, 67]], [40, [56, 59, 62, 65]]],
+      melody: [[[0, 76, 1.5], [1.5, 74, 0.5], [2, 72, 2]], [[0.5, 74, 1], [1.5, 72, 0.5], [2, 69, 2]], [[0, 71, 1], [1, 74, 1], [2, 79, 2]], [[0, 76, 4]]],
+      bar(o, bar, beat) {
+        const [root, chord] = this.chords[Math.floor(bar / 2) % 4];
+        for (const [b, m, d] of [[0, root, 1.4], [1.5, root + 7, 0.45], [2, root, 1.4], [3.5, root + 7, 0.45]]) tone(o, { f0: midi(m + 12), t0: b * beat, dur: d * beat, vol: 0.08, attack: 0.01, filter: { freq: 500 } });
+        for (const b of bar % 2 ? [0.5, 1, 2, 2.75, 3.5] : [0, 0.75, 1.5, 2.5, 3]) chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: b * beat + 0.01, dur: beat * 0.32, vol: 0.011, attack: 0.004, filter: { freq: 2200 } }));
+        for (const b of [0, 0.75, 1.5, 2.5, 3]) hiss(o, { t0: b * beat, dur: 0.03, vol: 0.035, freq: 2100, q: 4, attack: 0.002 });
+        for (let b = 0; b < 4; b += 0.5) hiss(o, { t0: b * beat, dur: 0.06, vol: b % 1 ? 0.013 : 0.007, type: "highpass", freq: 6000, attack: 0.01 });
+        if (bar % 2 === 0) for (const [b, m, d] of this.melody[(bar / 2) % 4]) tone(o, { f0: midi(m), t0: b * beat, dur: d * beat * 0.9, vol: 0.03, attack: 0.03 });
+      },
+    },
+    // Lo-fi : des accords feutrés qui traînent, une basse ronde, la grosse caisse et la caisse claire au ralenti.
+    {
+      bpm: 74,
+      chords: [[41, [52, 57, 60, 64]], [40, [52, 55, 59, 62]], [38, [53, 57, 60, 64]], [36, [52, 55, 59, 62]]],
+      bar(o, bar, beat) {
+        const [root, chord] = this.chords[bar % 4];
+        chord.forEach((m, i) => tone(o, { type: "triangle", f0: midi(m), t0: i * 0.03, dur: beat * 3.8, vol: 0.013, attack: 0.25, filter: { freq: 900 } }));
+        for (const [b, d] of [[0, 1.8], [2.5, 1.2]]) tone(o, { f0: midi(root + 12), t0: b * beat, dur: d * beat, vol: 0.085, attack: 0.02, filter: { freq: 380 } });
+        for (const b of bar % 2 ? [0, 1.75, 2.5] : [0, 2.5]) tone(o, { f0: 120, f1: 45, t0: b * beat, dur: 0.28, vol: 0.12, attack: 0.002 });
+        for (const b of [1, 3]) hiss(o, { t0: b * beat, dur: 0.13, vol: 0.05, freq: 1400, q: 0.8, attack: 0.003 });
+        for (let b = 0; b < 4; b += 0.5) hiss(o, { t0: (b + (b % 1 ? 0.08 : 0)) * beat, dur: 0.035, vol: 0.011, type: "highpass", freq: 7000, attack: 0.002 });
+        if (bar % 4 === 3) [0, 0.5, 1.5].forEach((b, i) => tone(o, { f0: midi(chord[(i + bar) % 4] + 12), t0: b * beat, dur: beat * 0.9, vol: 0.022, attack: 0.01 }));
+      },
+    },
+    // Le silence : le bras tourne dans le sillon de fin, un petit choc à chaque tour.
+    {
+      bpm: 33,
+      bar(o) { tone(o, { f0: 75, f1: 60, dur: 0.07, vol: 0.05, attack: 0.002 }); hiss(o, { dur: 0.04, vol: 0.02, type: "lowpass", freq: 900, brown: true }); },
+    },
+  ];
+  function kafeDeck(out) {
+    const speaker = audio.createBiquadFilter();
+    speaker.type = "lowpass";
+    speaker.frequency.value = 4200;
+    const gain = audio.createGain();
+    gain.gain.value = 0.85;
+    speaker.connect(gain);
+    gain.connect(out);
+    const surface = loop(gain, { brown: false, type: "highpass", freq: 5200, vol: 0.005 });
+    let bar = 0;
+    let disc = -1;
+    let alive = true;
+    let timer = 0;
+    const play = () => {
+      if (!alive) return;
+      clearTimeout(timer);
+      if (disc !== kafeRecord) {
+        disc = kafeRecord;
+        bar = 0;
+      }
+      const style = DISCS[disc] || DISCS[3];
+      const beat = 60 / style.bpm;
+      if (audio.state === "running") style.bar(speaker, bar, beat);
+      bar += 1;
+      timer = setTimeout(play, beat * (disc === 3 ? 1 : 4) * 1000);
+    };
+    play();
+    kafeKick = play;
+    const crackle = every(0.2, 1.1, () => hiss(gain, { dur: 0.008 + Math.random() * 0.014, vol: 0.012 + Math.random() * 0.025, type: "highpass", freq: 1800 + Math.random() * 3200, attack: 0.001 }));
+    return {
+      stop: () => {
+        alive = false;
+        clearTimeout(timer);
+        if (kafeKick === play) kafeKick = null;
+        surface.stop();
+        crackle.stop();
+        gain.gain.setTargetAtTime(0, now(), 0.2);
+      },
+    };
+  }
+  // Un autre disque : il part tout de suite (la mesure en cours finit sous le scratch).
+  function setRecord(n) {
+    if (n === kafeRecord) return;
+    kafeRecord = n;
+    kafeKick?.();
+  }
 
   function startAmbience(name) {
     const old = ambience;
@@ -1208,6 +1343,7 @@
     setListener: (x, y) => { listener.x = x; listener.y = y; },
     setClock: (fn) => { sharedNow = fn; },
     jingle,
+    setRecord,
     onRadioTitle: (fn) => { radio.onTitle = fn; },
     get radioTitle() { return radio.playing ? radio.title : ""; },
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },

@@ -13,7 +13,7 @@
   // les intérieurs.
   const STREET = ["toits", "foret", "kafville", "plage", "oasis", "erg"];
   const ABOVE = { plateau: "toits" };
-  const INSIDE = ["boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "egouts"];
+  const INSIDE = ["boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "kafe", "egouts"];
   const thumbs = new Map();
   let options = null;
 

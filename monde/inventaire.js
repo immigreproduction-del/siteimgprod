@@ -184,6 +184,23 @@
     paint(c, circle(32, 34, 21), "#d9a05b");
     for (const [x, y] of [[24, 26], [38, 30], [28, 42], [42, 42], [33, 20]]) paint(c, circle(x, y, 3.2), "#5a3420", 1.6);
   };
+  // La vitrine du Kafé : un croissant doré et une part de fraisier.
+  const croissant = (c) => {
+    paint(c, poly([[6, 40], [14, 26], [26, 18], [38, 18], [50, 26], [58, 40], [46, 34], [32, 31], [18, 34]]), "#f0a03c");
+    paint(c, poly([[20, 33], [26, 20], [38, 20], [44, 33], [32, 30]]), "#f7bf5a", 2.2);
+    for (const [x1, x2] of [[20, 24], [31, 33], [42, 40]]) line(c, [[x1, 22], [x2, 32]], "#b8661c", 2.2);
+    shine(c, 27, 22, 9, 3);
+  };
+  const fraisier = (c) => {
+    paint(c, poly([[8, 50], [56, 38], [56, 52], [8, 60]]), "#f3e2c0");
+    paint(c, poly([[8, 50], [56, 38], [56, 42], [8, 54]]), "#ff9ac0", 2);
+    paint(c, poly([[8, 36], [56, 24], [56, 38], [8, 50]]), "#fff6e8");
+    for (const [x, y] of [[16, 42], [30, 38], [44, 35]]) paint(c, ell(x, y, 5, 4), "#ee3b4f", 1.6);
+    paint(c, poly([[8, 36], [56, 24], [48, 18], [4, 30]]), "#ff7aa8", 2.4);
+    paint(c, circle(34, 16, 7), "#ee3b4f", 2.2);
+    paint(c, poly([[30, 10], [34, 6], [38, 10], [34, 12]]), "#58b84a", 1.6);
+    shine(c, 30, 12, 3, 4);
+  };
   const muffin = (c) => {
     paint(c, poly([[15, 36], [49, 36], [44, 58], [20, 58]]), "#d9a05b");
     for (const x of [24, 32, 40]) line(c, [[x, 38], [x - 1, 56]], "#a86f2f", 2);
@@ -261,6 +278,8 @@
     tarte: { name: "Tarte aux courges", f: 48, t: -2, draw: pie },
     biscuits: { name: "Biscuits", f: 18, t: -3, draw: cookie },
     muffin: { name: "Muffin", f: 22, t: -2, draw: muffin },
+    croissant: { name: "Croissant", f: 18, t: -3, draw: croissant },
+    fraisier: { name: "Part de fraisier", f: 26, t: -2, draw: fraisier },
     pomme: { name: "Pomme", f: 13, t: 7, draw: apple("#e8362f") },
     banane: { name: "Banane", f: 17, t: 2, draw: banana },
     orange: { name: "Orange", f: 12, t: 12, draw: orange },
@@ -271,7 +290,7 @@
     yaourt: { name: "Yaourt", f: 12, t: 8, draw: yogurt },
   };
 
-  // Les rayons du supermarché, dans l'ordre où l'on y passe.
+  // Les rayons du supermarché, dans l'ordre où l'on y passe, puis la vitrine du Kafé Chez Kaf.
   const SHELVES = {
     frigo: { title: "Boissons", items: ["eau-s", "eau-m", "eau-g", "jus-pomme", "jus-tomate", "jus-orange", "lait", "cola", "the-glace", "sirop-menthe", "sirop-grenadine"] },
     congelo: { title: "Congélateur", items: ["pizza", "glace", "glace-baton"] },
@@ -279,6 +298,7 @@
     boulangerie: { title: "Boulangerie", items: ["baguette", "tarte", "biscuits", "muffin"] },
     primeurs: { title: "Primeurs", items: ["pomme", "banane", "orange", "tomate", "carotte", "salade"] },
     frais: { title: "Rayon frais", items: ["fromage", "yaourt", "lait"] },
+    patisserie: { title: "Vitrine du Kafé", items: ["croissant", "fraisier", "muffin", "tarte", "biscuits"] },
   };
 
   // Le dessin d'un produit, en grand (une fois, puis recopié).

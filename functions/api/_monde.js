@@ -20,13 +20,14 @@ export const DRINKS = Object.freeze([
   { id: "neon", name: "Cocktail Néon", detail: "Rose, pétillant, avec sa petite ombrelle.", cost: 15 },
   { id: "diabolo", name: "Diabolo menthe", detail: "Sans alcool, toujours stylé.", cost: 5 },
   { id: "tournee", name: "Tournée générale", detail: "Une pression pour toute la salle.", cost: 60, round: true },
-  // Le Kafkafé : la cafetière de la Kafkuisine, dans l'Appartakaf.
-  { id: "cafe", name: "Kafé serré", detail: "Une tasse fumante, de quoi tenir toute la nuit.", cost: 5, bar: "kafkafe" },
+  // Le Kafkafé : la cafetière de la Kafkuisine, dans l'Appartakaf. also : les autres comptoirs qui le servent
+  // aussi (le Kafé Chez Kaf, sur les Toits, sert le kafé et le thé).
+  { id: "cafe", name: "Kafé serré", detail: "Une tasse fumante, de quoi tenir toute la nuit.", cost: 5, bar: "kafkafe", also: ["kafe"] },
   { id: "soupe", name: "Soupe maison", detail: "Un bol bien chaud, tout droit de la soupière.", cost: 8, bar: "kafkafe" },
   // Le Kebab des Sables : l'échoppe de l'Oasis.
   { id: "kebab", name: "Kebab samouraï", detail: "Salade, tomate, oignon, et la sauce rose qui pique.", cost: 8, bar: "kafkebab" },
   { id: "kebabalg", name: "Kebab algérienne", detail: "Le même, avec la sauce orange de la maison.", cost: 8, bar: "kafkebab" },
-  { id: "the", name: "Thé à la menthe", detail: "Bien sucré, servi brûlant dans son petit verre.", cost: 4, bar: "kafkebab" },
+  { id: "the", name: "Thé à la menthe", detail: "Bien sucré, servi brûlant dans son petit verre.", cost: 4, bar: "kafkebab", also: ["kafe"] },
 ]);
 
 // La cabine du DJ de la Kafboîte : un effet payé une fois, pour toute la salle.
@@ -35,13 +36,14 @@ export const EFFECTS = Object.freeze([
   { id: "fumee", name: "Machine à fumée", detail: "Un brouillard bas sur la piste, ambiance club.", cost: 10, seconds: 20 },
   { id: "laser", name: "Show laser", detail: "Des rayons qui balaient la salle en rythme.", cost: 20, seconds: 15 },
 ]);
-// Le supermarché (monde/maps/supermarche.js) : le prix de chaque produit du sac, en Kafpoints. Les produits eux-mêmes
-// (noms, faim et soif rendues) vivent côté monde, dans inventaire.js ; ici seulement ce qu'ils coûtent.
+// Le supermarché (monde/maps/supermarche.js) et la vitrine du Kafé (monde/maps/kafe.js) : le prix de chaque produit
+// du sac, en Kafpoints. Les produits eux-mêmes (noms, faim et soif rendues) vivent côté monde, dans inventaire.js ;
+// ici seulement ce qu'ils coûtent.
 export const SHOP = Object.freeze({
   "eau-s": 2, "eau-m": 3, "eau-g": 5, "jus-pomme": 3, "jus-tomate": 3, "jus-orange": 3, lait: 3, cola: 3, "the-glace": 3,
   "sirop-menthe": 2, "sirop-grenadine": 2, pizza: 6, glace: 3, "glace-baton": 2, chips: 3, bonbons: 1, compote: 2,
   conserve: 3, saucisson: 4, biscuits: 2, baguette: 2, tarte: 6, muffin: 3, pomme: 1, banane: 1, orange: 1, tomate: 1,
-  carotte: 1, salade: 2, fromage: 4, yaourt: 2,
+  carotte: 1, salade: 2, fromage: 4, yaourt: 2, croissant: 2, fraisier: 4,
 });
 
 const EFFECT_SECONDS = 60;         // un effet se lance tout de suite, dans le lieu où on l'a payé
