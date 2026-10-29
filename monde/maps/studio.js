@@ -257,9 +257,11 @@
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, Maps.H);
     if (!picked) picked = readArt(image);
+    if (leaf === undefined) leaf = readLeaf(image);
     onImage(ctx, (c) => {
       posters(c);
       plaques(c);
+      if (leaf) c.drawImage(leaf.canvas, leaf.x, leaf.y, leaf.w, leaf.h);
     });
     // Le trou où passe la vidéo (screen.js la glisse sous la toile).
     ctx.clearRect(P(SCREEN.x), P(SCREEN.y), P(SCREEN.w), P(SCREEN.h));
@@ -285,6 +287,53 @@
     ctx.clip();
     window.WorldSky.backdrop(ctx, t);
     ctx.restore();
+  }
+
+  // Dans l'illustration, les feuilles de la plante de l'étagère passent devant le cadre de la première affiche ;
+  // l'affiche peinte par-dessus les recouvrait. On garde donc les pixels verts de l'original, avec leur liseré
+  // sombre, pour les repeindre par-dessus l'affiche (undefined : pas encore lu, null : illisible).
+  const LEAF = [60, 200, 120, 90];
+  let leaf;
+  function readLeaf(image) {
+    try {
+      const [x, y, w, h] = LEAF;
+      const s = pixels(image);
+      const cw = Math.round(w * s);
+      const ch = Math.round(h * s);
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const g = canvas.getContext("2d");
+      g.drawImage(image, x * s, y * s, w * s, h * s, 0, 0, cw, ch);
+      const data = g.getImageData(0, 0, cw, ch);
+      const px = data.data;
+      const green = new Uint8Array(cw * ch);
+      for (let i = 0; i < green.length; i += 1) {
+        const r = px[i * 4];
+        const gr = px[i * 4 + 1];
+        const b = px[i * 4 + 2];
+        if (gr > 60 && gr > r * 1.12 && gr > b * 1.15) green[i] = 1;
+      }
+      const keep = new Uint8Array(cw * ch);
+      const reach = Math.ceil(1.5 * s);
+      for (let j = 0; j < ch; j += 1) {
+        for (let i = 0; i < cw; i += 1) {
+          if (!green[j * cw + i]) continue;
+          for (let dj = -reach; dj <= reach; dj += 1) {
+            for (let di = -reach; di <= reach; di += 1) {
+              const jj = j + dj;
+              const ii = i + di;
+              if (jj >= 0 && jj < ch && ii >= 0 && ii < cw && di * di + dj * dj <= reach * reach) keep[jj * cw + ii] = 1;
+            }
+          }
+        }
+      }
+      for (let i = 0; i < keep.length; i += 1) px[i * 4 + 3] = keep[i] ? 255 : 0;
+      g.putImageData(data, 0, 0);
+      return { canvas, x, y, w, h };
+    } catch {
+      return null;
+    }
   }
 
   // Les trois affiches du mur : la maison, puis deux sons d'Immigré Production.
