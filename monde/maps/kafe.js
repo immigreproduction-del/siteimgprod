@@ -1181,26 +1181,9 @@
       if (Math.random() < 0.5) puff("grain", 953, 566, t, { n: 1, spread: 6, vy: 40, life: 0.5, r: 1.6 });
     }
     // La caisse : l'écran affiche le prix (le tiroir sort après, devant la barista : till()).
-    const till = act === "till" ? since : t - fx.till;
-    if (till >= 0 && till < 2.6) {
-      c.save();
-      c.fillStyle = "rgba(10, 30, 18, .92)";
-      c.fillRect(1022, 512, 50, 20);
-      c.fillStyle = "#7dff9a";
-      c.font = `700 13px ${SIGN}`;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText(till < 1.3 ? "5 KP" : "MERCI", 1047, 523);
-      c.restore();
-    }
+    tillScreen(c, t, act, since);
     // La vitrine : la lumière chaude respire, un reflet passe sur la vitre.
-    const caseLit = act === "case" ? 0.12 : 0;
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    c.fillStyle = `rgba(255, 200, 120, ${0.04 + caseLit + 0.025 * Math.sin(t * 1.3)})`;
-    c.fillRect(522, 512, 184, 92);
-    c.restore();
-    sweep(c, (g) => { g.beginPath(); g.rect(518, 508, 192, 98); }, 518, 710, 508, 606, ((t + 3) % 7) / 1.6, 0.35);
+    caseLight(c, t, act);
     sweep(c, (g) => { g.beginPath(); Art.roundRect(g, 712, 478, 208, 96, 16); }, 712, 920, 478, 574, (t % 9) / 1.8, 0.3);
     // Le bocal à cookies : son couvercle saute.
     const jar = t - fx.jar;
@@ -1212,6 +1195,31 @@
     }
   }
 
+  // L'écran de la caisse (le prix, puis MERCI).
+  function tillScreen(c, t, act, since) {
+    const till = act === "till" ? since : t - fx.till;
+    if (till >= 0 && till < 2.6) {
+      c.save();
+      c.fillStyle = "rgba(10, 30, 18, .92)";
+      c.fillRect(1022, 512, 50, 20);
+      c.fillStyle = "#7dff9a";
+      c.font = `700 13px ${SIGN}`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(till < 1.3 ? "5 KP" : "MERCI", 1047, 523);
+      c.restore();
+  }
+  }
+  // La lumière de la vitrine et le reflet sur la vitre.
+  function caseLight(c, t, act) {
+    const caseLit = act === "case" ? 0.12 : 0;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.fillStyle = `rgba(255, 200, 120, ${0.04 + caseLit + 0.025 * Math.sin(t * 1.3)})`;
+    c.fillRect(522, 512, 184, 92);
+    c.restore();
+    sweep(c, (g) => { g.beginPath(); g.rect(518, 508, 192, 98); }, 518, 710, 508, 606, ((t + 3) % 7) / 1.6, 0.35);
+  }
   // Le tiroir-caisse qui sort, plein de pièces.
   function drawer(c, t) {
     const till = barista.act === "till" ? barista.since : t - fx.till;
@@ -1419,6 +1427,16 @@
     drawPerson(ctx, BARISTA, barista.x, BARISTA_FEET, BARISTA_SCALE, now);
     if (image) onImage(ctx, (c) => {
       patch(c, image, 500, 608, 720, 150);
+      // Elle passe aussi derrière la vitrine à gâteaux et la caisse : on les repeint, avec leur vie.
+      if (barista.x < 760) {
+        patch(c, image, 510, 500, 212, 110);
+        caseLight(c, lastT, barista.act);
+        vitrine(c, lastT);
+      }
+      if (barista.x > 950 && barista.x < 1150) {
+        patch(c, image, 998, 500, 100, 110);
+        tillScreen(c, lastT, barista.act, barista.since);
+      }
       drawer(c, lastT);
     });
   }
