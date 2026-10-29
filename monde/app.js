@@ -1814,25 +1814,35 @@
   const UPDATE_WAIT = 10;
   const UPDATE_KEY = "monde-maj";
   let checkVersion = () => {};
-  function reloadGame() {
-    // Sans ?carte= : on revient là où on était, pas sur la carte du lien.
+  function reloadGame(bust = false) {
+    // Sans ?carte= : on revient là où on était, pas sur la carte du lien. ?maj= force une page neuve.
     const url = new URL(location.href);
-    if (url.searchParams.has("carte")) { url.searchParams.delete("carte"); location.replace(url); }
+    url.searchParams.delete("maj");
+    if (bust) url.searchParams.set("maj", Date.now().toString(36));
+    if (bust || url.searchParams.has("carte")) { url.searchParams.delete("carte"); location.replace(url); }
     else location.reload();
   }
-  // Déjà actualisé pour une nouvelle version il y a peu (la page en ligne n'avait pas encore suivi) : seulement le
-  // bouton ⟳ qui s'allume, pour ne jamais recharger en boucle.
-  function announceUpdate() {
-    let last = 0;
-    try { last = Number(sessionStorage.getItem(UPDATE_KEY)) || 0; } catch {}
-    if (Date.now() - last < 3 * 60000) { flash("Nouvelle version du Kafmonde : clique sur ⟳ pour l'avoir."); return; }
+  // Le ?maj= a fait son travail : on le retire de l'adresse.
+  if (new URL(location.href).searchParams.has("maj")) {
+    const url = new URL(location.href);
+    url.searchParams.delete("maj");
+    history.replaceState(history.state, "", url);
+  }
+  // Toute nouvelle version s'annonce en grand. Si l'actualisation a ramené l'ancienne page (le CDN n'avait pas
+  // encore suivi), on retente en contournant le cache ; au troisième essai pour la même version, on attend
+  // 3 minutes avant de réessayer, pour ne jamais recharger en boucle.
+  function announceUpdate(version) {
+    let tried = { version: "", count: 0, at: 0 };
+    try { tried = JSON.parse(sessionStorage.getItem(UPDATE_KEY)) || tried; } catch {}
+    const again = tried.version === version ? tried.count : 0;
+    if (again >= 2 && Date.now() - tried.at < 3 * 60000) return false;
     const screen = $("#mondeUpdate");
     const count = $("#mondeUpdateCount");
     let left = UPDATE_WAIT;
     const go = () => {
       clearInterval(timer);
-      try { sessionStorage.setItem(UPDATE_KEY, String(Date.now())); } catch {}
-      reloadGame();
+      try { sessionStorage.setItem(UPDATE_KEY, JSON.stringify({ version, count: again >= 2 ? 1 : again + 1, at: Date.now() })); } catch {}
+      reloadGame(again > 0);
     };
     const tick = () => { count.textContent = String(Math.max(left, 0)); if (left-- <= 0) go(); };
     const timer = setInterval(tick, 1000);
@@ -1840,6 +1850,7 @@
     screen.hidden = false;
     $("#mondeUpdateNow").addEventListener("click", go, { once: true });
     $("#mondeUpdateNow").focus();
+    return true;
   }
   function buildRefresh() {
     const button = $("#mondeRefresh");
@@ -1853,10 +1864,9 @@
         const page = await (await fetch(location.pathname, { cache: "no-store" })).text();
         const cited = [...page.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)].map((match) => match[1]);
         if (!cited.length || cited.every((url) => loaded.has(url))) return;
-        fresh = true;
         button.classList.add("is-new");
         button.title = "Nouvelle version du Kafmonde : actualiser";
-        announceUpdate();
+        fresh = announceUpdate(cited.join(" "));
       } catch {}
     };
     checkVersion = check;
