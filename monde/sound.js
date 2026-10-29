@@ -379,6 +379,14 @@
       }
       hiss(radio, { t0: 1.3, dur: at - 1.2, vol: 0.015, freq: 2000, q: 0.5, attack: 0.05 });
     },
+    // L'arrivée d'un train en gare : le jingle à trois notes, puis la vraie annonce (fichier de Luigi).
+    sncf: (o) => {
+      [[659, 0], [523, 0.42], [784, 0.84]].forEach(([f, at]) => {
+        tone(o, { f0: f, t0: at, dur: 1.1, vol: 0.13, attack: 0.004 });
+        tone(o, { f0: f * 2, t0: at, dur: 0.5, vol: 0.04, attack: 0.004 });
+      });
+      clip(o, "/assets/monde/gare/annonce.mp3", 0.9, { delay: 2.3 });
+    },
     cloche: (o) => [196, 392, 523, 784, 1046].forEach((f, i) => tone(o, { f0: f * (1 + (i % 2) * 0.004), dur: 2.4 - i * 0.3, vol: 0.14 / (1 + i * 0.6), attack: 0.003 })),
     sifflet: (o) => {
       const osc = tone(o, { f0: 2900, dur: 0.75, vol: 0.06, attack: 0.02 });
@@ -674,13 +682,13 @@
   const CLIPS = "/assets/monde/gestes/";
   const CLIP_FILES = ["hey", "bravo", "prout1", "prout2"];
   function preloadClips() { for (const name of CLIP_FILES) loadSample([`${CLIPS}${name}.mp3`]); }
-  function clip(out, url, vol = 1, { from = 0, max = 0 } = {}) {
+  function clip(out, url, vol = 1, { from = 0, max = 0, delay = 0 } = {}) {
     loadSample([url]).then((buffer) => {
       if (!buffer || audio.state !== "running") return;
       const source = audio.createBufferSource();
       source.buffer = buffer;
       const gain = audio.createGain();
-      const start = now();
+      const start = now() + delay;
       const length = max || buffer.duration - from;
       gain.gain.setValueAtTime(vol, start);
       if (max) {

@@ -201,7 +201,7 @@
   // Toutes les 3 minutes (heure commune) : départ à chaque multiple de PERIOD. phase = secondes depuis le départ
   // précédent. L'annonce, la cloche, l'entrée en gare (il ralentit), l'arrêt, les portes, le sifflet, le départ.
   const PERIOD = 180;
-  const T = { announce: 136, bell: 142, arrive: 148, stop: 157, open: 158.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
+  const T = { announce: 130, bell: 142, arrive: 148, stop: 157, open: 158.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
   const RAIL_Y = 858;          // le rail de devant, où roulent les roues
   const LOCO = 360;
   const CAR = 430;
@@ -2521,9 +2521,9 @@
     const n = Math.floor(t / PERIOD);
     const erg = "la gare d'Armadillo";
     if (passed(T.announce)) {
-      sfx("annonce", 836, undefined, 0.85);
-      say("annonce", 836, 70, `Le train pour ${erg} entre en gare, voie 1.`, t + 1.2, { big: true, dur: 5, color: "#ffe27a" });
-      say("annonce2", 836, 70, "Éloignez-vous de la bordure du quai.", t + 6.4, { big: true, dur: 4, color: "#ffe27a" });
+      sfx("sncf", 836, undefined, 0.85);
+      say("annonce", 836, 70, `Le train pour ${erg} entre en gare, voie 1.`, t + 2.6, { big: true, dur: 5, color: "#ffe27a" });
+      say("annonce2", 836, 70, "Éloignez-vous de la bordure du quai.", t + 8.6, { big: true, dur: 4, color: "#ffe27a" });
     }
     for (const at of [T.bell, T.bell + 0.9, T.bell + 1.8]) if (passed(at)) ring(t);
     if (passed(T.arrive)) sfx("klaxon", 40, undefined, 0.8);
