@@ -1770,6 +1770,8 @@
     if (passed(T.open)) sfx("portes", DOORS[1], 800, 0.4);
     if (passed(T.call)) say("pnj-chef", cx, cy, `En voiture ! Départ pour ${dest} à ${hhmm(nextDeparture(t))}.`, t, { dur: 3.4 });
     if (passed(T.whistle)) sfx("sifflet", cx, 700, 0.8);
+    // Le départ : un vrai enregistrement (pistons qui démarrent, sifflet), à la hauteur de la loco.
+    if (passed(0)) sfx("depart", trainX(STOP), 800, 1);
     if (passed(T.close)) sfx("portes", DOORS[2], 800, 0.4);
     if (passed(T.cry)) {
       const [x, y] = chimneyAt(STOP);
@@ -1783,7 +1785,6 @@
       const [x, y] = chimneyAt(train.head);
       if (Math.floor(phase / every) !== Math.floor(prev / every)) {
         puff(x, y, strong ? 2 : 1, t, { size: strong ? 1.1 : 0.8, vy: -110, vx: train.state === "depart" ? 80 : -20, color: "235, 235, 240" });
-        if (strong && train.state === "depart") sfx("tchou", x, 900, 0.5);
       }
       if (train.state === "quai" && Math.floor(phase / 3.2) !== Math.floor(prev / 3.2)) {
         const [sx, sy] = cylinderAt(train.head);

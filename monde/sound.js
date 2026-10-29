@@ -237,6 +237,8 @@
     },
     clap: (o) => clip(o, `${CLIPS}bravo.mp3`, 0.9, { from: 0.25, max: 2 }),
     // Un des deux prouts, au hasard.
+    // Le vrai départ d'une loco à vapeur : les premiers coups de piston et le sifflet.
+    depart: (o) => clip(o, "/assets/monde/sons/train-depart.m4a", 0.9),
     prout: (o) => (Math.random() < 0.5 ? clip(o, `${CLIPS}prout1.mp3`) : clip(o, `${CLIPS}prout2.mp3`, 1, { from: 0.45, max: 2 })),
     jump: (o) => tone(o, { type: "triangle", f0: 250, f1: 500, dur: 0.12, vol: 0.09 }),
     land: (o, k) => hiss(o, { dur: 0.09, vol: 0.05 + 0.2 * k, type: "lowpass", freq: 420, brown: true }),
