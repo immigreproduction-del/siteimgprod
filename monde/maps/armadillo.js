@@ -59,7 +59,7 @@
   const STEP = { x1: 1388, x2: 1454 };
   const FRONT = 936;
   // Le pied du soubassement, de la clôture, du poteau et de la plateforme : le fond de la terre.
-  const DIRT = [[0, 694], [60, 700], [104, 712], [112, 748], [1150, 748], [1158, 724], [1344, 724], [1350, 738], [1390, 738], [1396, 724], [1672, 724]];
+  const DIRT = [[0, 694], [50, 700], [150, 748], [1110, 748], [1170, 724], [1320, 724], [1346, 738], [1394, 738], [1420, 724], [1672, 724]];
   const lerpLine = (points, x) => {
     for (let i = 1; i < points.length; i += 1) {
       const [x1, y1] = points[i - 1];
@@ -203,7 +203,7 @@
   // Le docteur : toutes les 80 s, il sort fumer sa pipe sur le porche (la porte s'ouvre, il va jusqu'au patient), puis
   // rentre. La porte : 0 fermée, 1 grande ouverte.
   const DOC_PERIOD = 80;
-  const DOOR = { x: 555, y: 440, w: 77, h: 177, panes: [563, 455, 40, 72] };
+  const DOOR = { x: 550, y: 441, w: 82, h: 177 };
   const DOC_SPOT = 500;
   const DOC_LINES = ["Suivant. Dans une heure.", "Respirez. Pas trop.", "La chaleur, ça tue. Moi, je soigne.", "Patience. C'est dans le nom.", "Ne mourez pas sur mon porche.", "Une saignée, peut-être."];
   function doctorAt(t) {
@@ -634,7 +634,123 @@
     }
   }
 
-  // La porte qui s'ouvre (gonds à droite) : on voit l'intérieur, chaud et sombre.
+  // La porte qui s'ouvre vers l'intérieur (gonds à droite) : derrière, le cabinet du docteur, peint une fois sur un
+  // calque (le mur de planches, le plancher, l'armoire à fioles, la planche d'anatomie, la lampe et sa lueur).
+  let cabinet = null;
+  function interior() {
+    if (cabinet) return cabinet;
+    const S = 3;
+    const w = DOOR.w;
+    const h = DOOR.h;
+    const canvas = document.createElement("canvas");
+    canvas.width = w * S;
+    canvas.height = h * S;
+    const c = canvas.getContext("2d");
+    c.scale(S, S);
+    c.lineJoin = c.lineCap = "round";
+    const ink = "#1c0f0a";
+    // Le mur du fond : des planches chaudes, plus sombres vers le haut.
+    const wall = c.createLinearGradient(0, 0, 0, h);
+    wall.addColorStop(0, "#3a2015");
+    wall.addColorStop(0.55, "#7a4a2a");
+    wall.addColorStop(1, "#5a331d");
+    c.fillStyle = wall;
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = "rgba(28, 15, 10, .45)";
+    c.lineWidth = 1;
+    for (let x = 9; x < w; x += 13) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 0.5, h * 0.76); c.stroke(); }
+    // Le plancher, en perspective vers le fond.
+    const floorY = h * 0.76;
+    c.fillStyle = "#4a2a18";
+    c.fillRect(0, floorY, w, h - floorY);
+    c.strokeStyle = "rgba(20, 10, 6, .5)";
+    for (let i = -4; i <= 8; i += 1) { c.beginPath(); c.moveTo(w / 2 + i * 6, floorY); c.lineTo(w / 2 + i * 22, h); c.stroke(); }
+    c.fillStyle = "rgba(0, 0, 0, .35)";
+    c.fillRect(0, floorY - 1.5, w, 3);
+    // La planche d'anatomie, punaisée au mur : un squelette tout simple.
+    c.fillStyle = "#e9d8b0";
+    c.strokeStyle = ink;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.rect(w - 34, 26, 24, 40);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "#5a4636";
+    c.lineWidth = 1.3;
+    const sx = w - 22;
+    c.beginPath();
+    c.arc(sx, 34, 3.2, 0, TAU);
+    c.moveTo(sx, 37.5); c.lineTo(sx, 54);
+    for (let r = 0; r < 3; r += 1) { c.moveTo(sx - 5, 41 + r * 3); c.lineTo(sx + 5, 41 + r * 3); }
+    c.moveTo(sx - 7, 44); c.lineTo(sx - 5, 40); c.moveTo(sx + 7, 44); c.lineTo(sx + 5, 40);
+    c.moveTo(sx, 54); c.lineTo(sx - 4, 63); c.moveTo(sx, 54); c.lineTo(sx + 4, 63);
+    c.stroke();
+    // L'armoire à fioles, à gauche : deux étagères et des flacons de couleur.
+    c.fillStyle = "#3b2114";
+    c.strokeStyle = ink;
+    c.lineWidth = 1.8;
+    c.beginPath();
+    c.rect(4, 40, 32, floorY - 40);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#6b4026";
+    for (const y of [62, 88, 114]) c.fillRect(6, y, 28, 3);
+    const bottles = [["#5fae6a", 9, 62, 6, 10], ["#c7743a", 17, 62, 5, 13], ["#6f8fd6", 25, 62, 6, 8], ["#e2c25a", 10, 88, 5, 9], ["#b0473f", 18, 88, 7, 12], ["#7ac0b5", 27, 88, 4, 7], ["#d8d0c0", 12, 114, 9, 6]];
+    for (const [color, x, base, bw, bh] of bottles) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.rect(x, base - bh, bw, bh);
+      c.rect(x + bw / 2 - 1, base - bh - 3, 2, 3);
+      c.fill();
+      c.strokeStyle = ink;
+      c.lineWidth = 1;
+      c.stroke();
+      c.fillStyle = "rgba(255, 255, 255, .45)";
+      c.fillRect(x + 1, base - bh + 1, 1.2, bh - 2);
+    }
+    // La table d'examen, au fond à droite, et son drap.
+    c.fillStyle = "#2a160d";
+    c.fillRect(w - 40, floorY - 18, 3, 18);
+    c.fillRect(w - 8, floorY - 18, 3, 18);
+    c.fillStyle = "#d9cdb6";
+    c.strokeStyle = ink;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.rect(w - 44, floorY - 24, 42, 7);
+    c.fill();
+    c.stroke();
+    // La lampe à pétrole posée sur l'armoire, et sa lueur sur le mur.
+    const glowG = c.createRadialGradient(22, 34, 0, 22, 34, 70);
+    glowG.addColorStop(0, "rgba(255, 210, 130, .75)");
+    glowG.addColorStop(0.4, "rgba(255, 170, 80, .25)");
+    glowG.addColorStop(1, "rgba(255, 150, 60, 0)");
+    c.fillStyle = glowG;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = "#3a2a1a";
+    c.fillRect(17, 36, 10, 4);
+    c.fillStyle = "#ffd98a";
+    c.strokeStyle = ink;
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.ellipse(22, 30, 4, 6, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    // L'embrasure : l'ombre du chambranle sur les côtés et en haut (la pièce est en retrait).
+    const side = c.createLinearGradient(0, 0, w, 0);
+    side.addColorStop(0, "rgba(12, 6, 4, .55)");
+    side.addColorStop(0.12, "rgba(12, 6, 4, 0)");
+    side.addColorStop(0.88, "rgba(12, 6, 4, 0)");
+    side.addColorStop(1, "rgba(12, 6, 4, .6)");
+    c.fillStyle = side;
+    c.fillRect(0, 0, w, h);
+    const top = c.createLinearGradient(0, 0, 0, 30);
+    top.addColorStop(0, "rgba(12, 6, 4, .7)");
+    top.addColorStop(1, "rgba(12, 6, 4, 0)");
+    c.fillStyle = top;
+    c.fillRect(0, 0, w, 30);
+    cabinet = canvas;
+    return canvas;
+  }
   function door(c, t, open) {
     const knock = t - fx.door;
     const rattle = knock >= 0 && knock < 0.8 ? Math.sin(knock * 40) * 1.2 * (1 - knock / 0.8) : 0;
@@ -642,25 +758,52 @@
     if (!image) return;
     const s = (image.naturalWidth || image.width) / 1672;
     if (open < 0.02) {
-      if (rattle) c.drawImage(image, DOOR.x * s, DOOR.y * s, DOOR.w * s, DOOR.h * s, DOOR.x + rattle, DOOR.y, DOOR.w, DOOR.h);
+      if (rattle) {
+        c.drawImage(interior(), DOOR.x, DOOR.y, DOOR.w, DOOR.h);
+        c.drawImage(image, DOOR.x * s, DOOR.y * s, DOOR.w * s, DOOR.h * s, DOOR.x + rattle, DOOR.y, DOOR.w, DOOR.h);
+      }
       return;
     }
-    const n = A.night();
-    c.save();
-    c.fillStyle = "#24140e";
-    c.fillRect(DOOR.x, DOOR.y, DOOR.w, DOOR.h);
-    // Le fond du cabinet : une lampe, une étagère.
-    glow(c, DOOR.x + 30, DOOR.y + 70, 70, 0.35 + 0.5 * n, WARM);
-    c.fillStyle = "#3a2216";
-    c.fillRect(DOOR.x + 6, DOOR.y + 60, DOOR.w - 12, 5);
-    c.fillStyle = "#7a5a3a";
-    for (let i = 0; i < 4; i += 1) c.fillRect(DOOR.x + 12 + i * 15, DOOR.y + 48, 6, 12);
-    c.restore();
-    // Le battant, tourné vers l'intérieur : il se resserre contre son gond.
-    const w = DOOR.w * (1 - 0.78 * open);
-    c.drawImage(image, DOOR.x * s, DOOR.y * s, DOOR.w * s, DOOR.h * s, DOOR.x + DOOR.w - w, DOOR.y, w, DOOR.h);
-    c.fillStyle = `rgba(20, 10, 6, ${0.35 * open})`;
-    c.fillRect(DOOR.x + DOOR.w - w, DOOR.y, w, DOOR.h);
+    c.drawImage(interior(), DOOR.x, DOOR.y, DOOR.w, DOOR.h);
+    // Le battant tourne vers l'intérieur autour de ses gonds (à droite) : il se resserre, son bord libre recule (un
+    // peu plus court, la perspective) et passe dans l'ombre. On le dessine en tranches verticales.
+    const angle = open * 1.25;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const hinge = DOOR.x + DOOR.w;
+    const width = DOOR.w * cos;
+    const SLICES = 12;
+    for (let i = 0; i < SLICES; i += 1) {
+      const u0 = i / SLICES;
+      const u1 = (i + 1) / SLICES;
+      // u : 0 au bord libre (à gauche), 1 au gond.
+      const shrink = 0.1 * sin * (1 - (u0 + u1) / 2);
+      const h = DOOR.h * (1 - shrink);
+      const y = DOOR.y + (DOOR.h - h) / 2;
+      const x0 = hinge - width * (1 - u0);
+      const x1 = hinge - width * (1 - u1);
+      c.drawImage(image, (DOOR.x + DOOR.w * u0) * s, DOOR.y * s, (DOOR.w / SLICES) * s, DOOR.h * s, x0, y, x1 - x0 + 0.6, h);
+    }
+    // Le battant passe dans l'ombre en tournant.
+    c.fillStyle = `rgba(24, 12, 7, ${0.45 * sin})`;
+    c.beginPath();
+    c.moveTo(hinge - width, DOOR.y + DOOR.h * 0.05 * sin);
+    c.lineTo(hinge, DOOR.y);
+    c.lineTo(hinge, DOOR.y + DOOR.h);
+    c.lineTo(hinge - width, DOOR.y + DOOR.h * (1 - 0.05 * sin));
+    c.closePath();
+    c.fill();
+    // L'épaisseur du battant, sur son bord libre (le bois clair de la tranche).
+    const edge = 4 * sin;
+    if (edge > 0.5) {
+      c.fillStyle = "#b07a4a";
+      c.strokeStyle = "#1c0f0a";
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.rect(hinge - width - edge, DOOR.y + DOOR.h * 0.05 * sin, edge, DOOR.h * (1 - 0.1 * sin));
+      c.fill();
+      c.stroke();
+    }
   }
 
   // La lanterne vacille (et s'emballe quand on la tape).
@@ -930,6 +1073,7 @@
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
+    maskCtx().clearRect(0, 0, W, Maps.H || 720);
     const now = performance.now();
     const n = A.night();
     const day = 1 - n;
@@ -1067,6 +1211,8 @@
       }
       const n = w.id === "docteur" ? DOCTOR : w.id === "patient" ? PATIENT : COWBOY;
       drawPerson(ctx, n, w.x, w.y, w.s, now);
+      // Leur silhouette, pour que les vitres allumées (peintes après la nuit) passent derrière eux.
+      if (w.id !== "cowboy") drawPerson(maskCtx(), n, w.x, w.y, w.s * 1.04, now);
       const head = P(w.y) - topOf(n.person) * w.s;
       if (w.id === "cowboy") cowboyHat(ctx, P(w.x) + w.d * 1.5 * w.s, head + 8 * w.s, w.s, w.d);
       if (w.id === "patient") bandage(ctx, P(w.x) + 2 * w.s, head + 12 * w.s, w.s);
@@ -1251,7 +1397,90 @@
 
   // ---------- La nuit ----------
   // Les fenêtres et la porte s'allument, la lanterne éclaire le porche, des yeux brillent sous le plancher.
-  const PANES = [[367, 465, 72, 66], [563, 455, 40, 72], [765, 455, 46, 90], [1012, 472, 56, 76]];
+  // vitres.webp : le verre des fenêtres et des carreaux de la porte, découpé pixel par pixel et déjà allumé.
+  const VITRES = { x: 356, y: 448, w: 724, h: 112 };
+  const WINDOWS = [[362, 460, 82, 80], [756, 448, 62, 102], [1004, 466, 72, 90]];
+  // L'ombre de Mr SkyJames passe derrière la fenêtre de gauche : ses photos du jeu, en silhouette (peintes une fois).
+  const SKY_POSES = ["13_tasse", "04_reflexion", "05_machiavelique", "14_surprise", "11_chut", "16_lunettes", "08_argent", "15_idee_tempe"];
+  const shadows = [];
+  SKY_POSES.forEach((file, index) => {
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => {
+      // Réduite à 160 px de haut, un peu floue (une ombre portée sur un rideau), une fois pour toutes.
+      const h = 160;
+      const w = Math.round((image.width / image.height) * h);
+      const pad = 6;
+      const canvas = document.createElement("canvas");
+      canvas.width = w + pad * 2;
+      canvas.height = h + pad * 2;
+      const c = canvas.getContext("2d");
+      c.filter = "blur(1.6px)";
+      c.drawImage(image, pad, pad, w, h);
+      c.filter = "none";
+      c.globalCompositeOperation = "source-in";
+      c.fillStyle = "#341608";
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      shadows[index] = canvas;
+    };
+    image.src = `/assets/games/kafmillion-media/presenter/${file}.png`;
+  });
+  // Un passage toutes les 23 s : il arrive de la gauche, s'arrête au milieu de la fenêtre (une pose par passage),
+  // repart vers la droite. Le même pour tout le monde (l'horloge commune).
+  const SKY_PERIOD = 23;
+  function skyJamesAt(t) {
+    const round = Math.floor(t / SKY_PERIOD);
+    const local = t - round * SKY_PERIOD;
+    if (local > 15) return null;
+    const walk = (a, b, k) => a + (b - a) * smooth(0, 1, k);
+    const x = local < 4 ? walk(318, 400, local / 4) : local < 11 ? 400 : walk(400, 486, (local - 11) / 4);
+    const moving = local < 4 || local >= 11;
+    return { x, bob: moving ? Math.abs(Math.sin(local * 5)) * 3 : Math.sin(local * 1.5) * 0.8, pose: shadows[round % SKY_POSES.length] || shadows.find(Boolean), flip: local >= 11 };
+  }
+  // Les personnages du lieu, en silhouette (carte entière, 1 px par unité) : de quoi trouer les vitres devant eux.
+  let mask = null;
+  function maskCtx() {
+    if (!mask) {
+      mask = document.createElement("canvas");
+      mask.width = W;
+      mask.height = Maps.H || 720;
+    }
+    return mask.getContext("2d");
+  }
+  let lit = null;
+  let pane = null;
+  function windowWithShadow(c, glass, alpha, t) {
+    const sj = skyJamesAt(t);
+    if (!sj?.pose) return;
+    const [wx, wy, ww, wh] = WINDOWS[0];
+    const S = 2;
+    if (!pane) {
+      pane = document.createElement("canvas");
+      pane.width = ww * S;
+      pane.height = wh * S;
+    }
+    const p = pane.getContext("2d");
+    p.globalCompositeOperation = "source-over";
+    p.clearRect(0, 0, pane.width, pane.height);
+    const gs = (glass.naturalWidth || glass.width) / VITRES.w;
+    p.drawImage(glass, (wx - VITRES.x) * gs, (wy - VITRES.y) * gs, ww * gs, wh * gs, 0, 0, pane.width, pane.height);
+    // L'ombre ne se pose que sur le verre allumé (les montants restent devant lui).
+    p.globalCompositeOperation = "source-atop";
+    p.globalAlpha = 0.82;
+    // Toute la photo tient dans la fenêtre : la tête, les épaules et le geste se lisent.
+    const h = 74;
+    const w = (sj.pose.width / sj.pose.height) * h;
+    p.save();
+    p.scale(S, S);
+    p.translate(sj.x - wx, 18 + sj.bob);
+    if (sj.flip) p.scale(-1, 1);
+    p.drawImage(sj.pose, -w / 2, 0, w, h);
+    p.restore();
+    p.globalAlpha = 1;
+    c.globalAlpha = alpha;
+    c.drawImage(pane, wx, wy, ww, wh);
+    c.globalAlpha = 1;
+  }
   function light(ctx, t, sky) {
     const on = smooth(0.25, 0.65, 1 - sky.light);
     if (on < 0.01) {
@@ -1262,12 +1491,6 @@
       c.save();
       c.globalCompositeOperation = "lighter";
       const doc = doctorAt(t);
-      PANES.forEach(([x, y, w, h], i) => {
-        const flick = 0.85 + 0.15 * Math.sin(t * 3 + i * 2);
-        c.fillStyle = `rgba(255, 170, 70, ${0.42 * on * flick})`;
-        c.fillRect(x, y, w, h);
-        glow(c, x + w / 2, y + h / 2, Math.max(w, h) * 1.1, 0.35 * on * flick, WARM);
-      });
       // La porte ouverte jette sa lumière sur le porche.
       if (doc.door > 0.05) glow(c, DOOR.x + DOOR.w / 2, 625, 110, 0.5 * on * doc.door, WARM, 0.25);
       lantern(c, t, 1);
@@ -1282,24 +1505,36 @@
       // Les yeux du coyote.
       glow(c, 1584, 306, 4, 0.8 * on, EYES);
       c.restore();
-      // Une silhouette passe derrière la fenêtre de droite quand le docteur est à l'intérieur.
-      if (!doc.out) {
-        const k = ((t % 17) / 17);
-        if (k < 0.5) {
-          c.save();
-          c.beginPath();
-          c.rect(765, 455, 46, 90);
-          c.clip();
-          c.fillStyle = `rgba(30, 14, 10, ${0.6 * on})`;
-          const sx = 740 + k * 2 * 100;
-          c.beginPath();
-          c.arc(sx, 488, 11, 0, TAU);
-          c.fill();
-          c.beginPath();
-          c.ellipse(sx, 535, 22, 34, 0, 0, TAU);
-          c.fill();
-          c.restore();
+      // Le verre allumé (la porte ouverte n'a plus ses carreaux), puis la lueur qui déborde autour.
+      const glass = art().vitres;
+      if (glass) {
+        const flick = 0.9 + 0.1 * Math.sin(t * 2.3) * Math.sin(t * 0.9);
+        // Sur un calque à part, à 2 px par unité : le verre, l'ombre de SkyJames, puis les trous des personnages.
+        const R = 2;
+        if (!lit) {
+          lit = document.createElement("canvas");
+          lit.width = VITRES.w * R;
+          lit.height = VITRES.h * R;
         }
+        const l = lit.getContext("2d");
+        l.setTransform(1, 0, 0, 1, 0, 0);
+        l.globalCompositeOperation = "source-over";
+        l.clearRect(0, 0, lit.width, lit.height);
+        l.setTransform(R, 0, 0, R, -VITRES.x * R, -VITRES.y * R);
+        l.drawImage(glass, VITRES.x, VITRES.y, VITRES.w, VITRES.h);
+        windowWithShadow(l, glass, 1, t);
+        l.globalCompositeOperation = "destination-out";
+        // La porte ouverte n'a plus ses carreaux.
+        if (doc.door > 0.02) l.fillRect(DOOR.x, VITRES.y, DOOR.w, VITRES.h);
+        l.drawImage(mask || maskCtx().canvas, P(VITRES.x), P(VITRES.y), P(VITRES.w), P(VITRES.h), VITRES.x, VITRES.y, VITRES.w, VITRES.h);
+        c.globalAlpha = on * flick;
+        c.drawImage(lit, VITRES.x, VITRES.y, VITRES.w, VITRES.h);
+        c.globalAlpha = 1;
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        for (const [x, y, w, h] of WINDOWS) glow(c, x + w / 2, y + h / 2, Math.max(w, h) * 0.9, 0.16 * on * flick, WARM);
+        if (doc.door < 0.02) glow(c, 589, 492, 46, 0.14 * on * flick, WARM);
+        c.restore();
       }
     });
     overlay(ctx, t);
@@ -1421,12 +1656,13 @@
     id: "armadillo",
     name: "Armadillo",
     art: {
-      decor: "/assets/monde/armadillo/armadillo.webp?v=1",
-      devant: "/assets/monde/armadillo/devant.webp?v=1",
+      decor: "/assets/monde/armadillo/armadillo.webp?v=2",
+      devant: "/assets/monde/armadillo/devant.webp?v=2",
       cloche: "/assets/monde/armadillo/cloche.webp?v=1",
       enseigne: "/assets/monde/armadillo/enseigne.webp?v=1",
+      vitres: "/assets/monde/armadillo/vitres.webp?v=1",
     },
-    spawn: { x: P(80), y: P(830), d: 1 },
+    spawn: { x: P(60), y: P(890), d: 1 },
     surfaces,
     climbs: [LADDER, ZONE],
     depth: (y, body) => scaleAt(y === null ? Math.min(backAt(body.x / K, 0), body.y / K) : y / K),

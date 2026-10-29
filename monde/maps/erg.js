@@ -2905,8 +2905,8 @@
     exits: [
       // Retour à l'Oasis, sur le sable du bord droit.
       { side: "left", to: "oasis", spawn: { x: 1240, y: 514, d: -1 } },
-      // Armadillo, sur la terre battue devant le dispensaire.
-      { side: "right", to: "armadillo", spawn: { x: 40, y: 635, d: 1 } },
+      // Armadillo, en bas à gauche, sur la terre battue devant le dispensaire.
+      { side: "right", to: "armadillo", spawn: { x: 40, y: 681, d: 1 } },
     ],
     // L'arrêt du train (la Gare choisit l'endroit exact) : x1, x2 et le sol, en coordonnées de la carte.
     stop: TRAIN_STOP,

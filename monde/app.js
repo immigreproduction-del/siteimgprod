@@ -212,6 +212,8 @@
   function arrival(map, start) {
     const { surfaceY, waterAt } = window.WorldPhysics;
     if (waterAt(map, start.x, start.y)) return start;
+    // Dans un sol en profondeur (walk + auto), le point d'arrivée est une profondeur où l'on tient déjà debout.
+    if (map.climbs?.some((z) => z.walk && z.auto && start.x >= z.x1 && start.x <= z.x2 && start.y >= z.y1 && start.y <= z.y2)) return start;
     let best = null;
     for (const surface of map.surfaces) {
       if (surface.move) continue;
