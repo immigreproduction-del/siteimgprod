@@ -1835,7 +1835,7 @@
       const moved = Math.abs(person.body.x - ride.x) > 2 || Math.abs(laneOf(person.body) - ride.lane) > 2;
       const open = train && train.state === "quai" && train.phase < T.close;
       const stale = t - ride.at > 70;
-      if ((moved && open) || stale || (!train && t - ride.at > 30)) {
+      if ((moved && open) || stale || (!train && !trip.departure && t - ride.at > 30)) {
         aboard.delete(id);
         person.vanish = 0;
         person.appear = performance.now();
@@ -1851,7 +1851,8 @@
     return stop ? { x: (stop.x1 + stop.x2) / 2, y: stop.y - 2, d: 1 } : { x: 150, y: 420, d: 1 };
   };
   const trip = { departure: null, go: false, layer: null, raf: 0, started: 0 };
-  const TRIP = { before: 1.6, length: 6 };
+  // Le trajet ne commence qu'une fois le train sorti de la gare (T.leave) : on le voit partir en entier.
+  const TRIP = { before: T.leave, length: 6 };
   function planTrip(t, train) {
     if (trip.departure || !train) return;
     trip.departure = train.departure;
