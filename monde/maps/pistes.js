@@ -1335,8 +1335,13 @@
   }
   function animateFront(ctx, t, crowd) {
     const chair = chairAt(t);
+    inFront(ctx, chair, crowd);
+    drawParts(ctx, ["breath", "snow"]);
+  }
+  // Ce qui repasse devant les gens : la barre du siège, puis les rambardes devant ceux qui sont derrière (les
+  // passagers du siège, ceux qui montent l'escalier).
+  function inFront(ctx, chair, crowd) {
     chairBar(ctx, chair, ridersOf(chair, crowd));
-    // Les rambardes repassent devant ceux qui sont derrière : les passagers du siège, ceux qui montent l'escalier.
     const behind = (test) => crowd.filter((p) => test(p.body)).map((p) => {
       const x = p.body.x + (p.offsetX || 0);
       const y = p.body.y + (p.offsetY || 0);
@@ -1345,7 +1350,10 @@
     });
     railOver(ctx, "railDeck", behind((b) => b.ground === CHAIR));
     railOver(ctx, "railStairs", behind((b) => STAIRS.includes(b.ground)));
-    drawParts(ctx, ["breath", "snow"]);
+  }
+  // La nuit, les gens sont repeints par-dessus les lumières : ce qui passe devant eux est effacé de ce calque-là.
+  function hideFront(ctx, t) {
+    inFront(ctx, chairAt(t), lastCrowd);
   }
 
   // ---------- La nuit ----------
@@ -1463,6 +1471,7 @@
     paintBack,
     animate,
     animateFront,
+    hideFront,
     animateLight,
     leave,
   });
