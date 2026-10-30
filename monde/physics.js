@@ -32,7 +32,10 @@
      nous y pose (body.ground = elle) ; on y reste ensuite comme sur une autre (une perche de tire-fesse).
    - slip (option de surface) : une pente qu'on ne remonte pas (au-delà de SLIP_MIN) : à pied, on glisse en arrière
      (SLIP_BACK) en pédalant dans le vide ; à skis ou en luge, on ne peut plus pousser vers le haut ; en sautant, on
-     ne gagne rien vers le haut (body.slipSlope garde la pente quittée). */
+     ne gagne rien vers le haut (body.slipSlope garde la pente quittée).
+   - ice (option de surface) : de la glace, où tout le monde glisse sans rien aux pieds (GEAR.glace) : on garde son
+     élan, on dérape en faisant demi-tour (body.braking), on tombe si l'on fait demi-tour trop vite (tumble) ou si
+     l'on atterrit trop dur. En l'air, on se pilote comme d'habitude. */
 (() => {
   "use strict";
 
@@ -62,6 +65,9 @@
   const GEAR = {
     ski: { pull: 1300, friction: 70, drag: 0.0007, brake: 1100, push: 900, pushMax: 260, max: 820, jump: 0.62, crash: 620 },
     luge: { pull: 1450, friction: 45, drag: 0.0005, brake: 420, push: 700, pushMax: 170, max: 900, jump: 0.3, crash: 740 },
+    // La glace (surfaces ice), à pied : on pousse lentement, on garde son élan, on freine mal ; tumble, la vitesse au-delà
+    // de laquelle un demi-tour fait tomber ; fall, ce qui retient pendant la chute (on glisse encore sur les fesses).
+    glace: { pull: 300, friction: 160, drag: 0.0003, brake: 330, push: 560, pushMax: 430, max: 720, jump: 0.95, crash: 950, tumble: 340, fall: 170 },
   };
   const CRASH_T = 1.3;
   const LAUNCH = 90;          // décollage : saut de pente (sens de la glisse) × vitesse au-delà duquel on quitte le sol
@@ -149,7 +155,7 @@
     body.landed = body.time;
     body.landSpeed = body.vy;
     // Équipé, sur la neige : un impact trop dur (perpendiculaire à la pente) fait tomber.
-    const gear = body.gear && ground.surface.glide ? GEAR[body.gear] : null;
+    const gear = body.gear && ground.surface.glide ? GEAR[body.gear] : !body.gear && ground.surface.ice ? GEAR.glace : null;
     if (gear) {
       const s = slopeOf(ground.surface);
       if ((body.vy - s * body.vx) / Math.hypot(1, s) > gear.crash) {
@@ -176,12 +182,13 @@
     // glide: un nombre > 1, c'est de la neige plus lente (une route tassée) : la friction est multipliée d'autant.
     let hold = gear.friction * (body.ground.glide > 1 ? body.ground.glide : 1) + gear.drag * body.vx * body.vx;
     body.braking = Boolean(dir && sign && dir !== sign && Math.abs(body.vx) > 30);
+    if (body.braking && gear.tumble && Math.abs(body.vx) > gear.tumble && body.time - (body.crash ?? -9) >= CRASH_T) body.crash = body.time;
     if (body.braking) hold += gear.brake;
     else if (dir && body.vx * dir < gear.pushMax && !(dir * slipOf(body.ground) < 0)) {
       body.vx += dir * gear.push * dt;
       hold = dir === sign ? 0 : hold;
     }
-    if (body.time - (body.crash ?? -9) < CRASH_T) hold += 900;
+    if (body.time - (body.crash ?? -9) < CRASH_T) hold += gear.fall ?? 900;
     body.vx -= sign * Math.min(Math.abs(body.vx), hold * dt);
     body.vx = Math.max(-gear.max, Math.min(gear.max, body.vx));
   }
@@ -434,8 +441,8 @@
     if (body.ground?.stairs) turnOnLanding(body, map, dir);
     const slide = body.ground?.slide;
     // Équipé sur la neige, ou en l'air juste après (on garde l'élan de la glisse).
-    const gear = body.gear ? GEAR[body.gear] : null;
-    const gliding = gear && (body.ground ? body.ground.glide : body.airGlide);
+    const gear = body.gear ? GEAR[body.gear] : body.ground?.ice ? GEAR.glace : null;
+    const gliding = gear && (body.ground ? body.ground.glide || (body.ground.ice && gear === GEAR.glace) : body.airGlide);
     body.airGlide = Boolean(gliding);
     body.braking = false;
     body.sliding = Boolean(slide) || Boolean(gliding && body.gear === "luge");

@@ -11,6 +11,10 @@
      trop dur fait tomber (body.crash = body.time, CRASH_T secondes au sol) ; la carte pose et retire body.gear ;
    - surfaces slip : une pente qu'on ne remonte ni à pied (on glisse en arrière) ni en poussant ; surfaces hold : une
      plateforme où seule la carte nous pose (body.ground), jamais en tombant dessus (voir physics.js) ;
+   - surfaces ice : la glace, où tout le monde glisse à pied (GEAR.glace de physics.js : élan, dérapage au demi-tour,
+     chute si l'on fait demi-tour trop vite ou si l'on atterrit trop dur) ; rien à poser, la surface suffit ;
+   - walls : [x min, x max], les bords que personne ne franchit (physics.js les impose à chaque pas, à toute hauteur,
+     saut, glisse et rebond compris) ; un lieu peut resserrer le sien pour faire d'un objet du décor un bout du monde ;
    - exits : bords de l'écran (left/right/top/bottom) ou portes vers une autre carte ;
    - paintSky / paintBack / paintFront : décor dessiné une fois ;
    - animateSky / animate / animateFront : ce qui bouge, à chaque image (animate et animateFront

@@ -522,6 +522,12 @@
       hiss(o, { dur: 0.2, vol: 0.18, type: "lowpass", freq: 1400, f1: 300, brown: true, attack: 0.005 });
       tone(o, { f0: 170, f1: 60, dur: 0.13, vol: 0.12 });
     },
+    // La glace du Lac gelé qui craque : un claquement sec, puis le « piou » qui file sous la glace.
+    craque: (o) => {
+      hiss(o, { dur: 0.05, vol: 0.2, type: "highpass", freq: 2400, attack: 0.002 });
+      hiss(o, { t0: 0.03, dur: 0.12, vol: 0.08, type: "bandpass", freq: 900, q: 2, attack: 0.003 });
+      tone(o, { f0: 2600, f1: 380, t0: 0.02, dur: 0.32, vol: 0.06, attack: 0.004 });
+    },
     // Le studio Immigré : la batterie des pads et du beatmaker (k choisit le pad), le scratch des platines,
     // la voix de la cabine (k : la hauteur de la note), le clavier sous les pieds (k : la touche), le
     // caisson de basse, la canette du frigo, le larsen du rack et l'écho.
@@ -1216,6 +1222,28 @@
         }),
         every(3, 6, () => { if (map()?.lift?.(sharedNow() / 1000)?.moving) SFX.grincement(placed(out, 0.12)); }),
         every(10, 24, () => hiss(placed(out, 0.4), { dur: 2.6, vol: 0.04, type: "bandpass", freq: 700, f1: 1300, q: 1.5, attack: 1.1 }))];
+    },
+    // Le Lac gelé : le vent qui descend de la cascade, la glace qui chante au loin (des « piou » qui filent), le
+    // crépitement du poêle près de la cabane, et le chuintement de ma glisse, qui crisse quand je dérape.
+    lac: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 280, q: 0.6, vol: 0.06 });
+      const swish = loop(out, { brown: false, type: "bandpass", freq: 2200, q: 1.2, vol: 0 });
+      const map = () => window.WorldMaps?.lac;
+      return [wind, swish, lfo(wind.filter.frequency, 0.06, 110), lfo(wind.gain.gain, 0.05, 0.025),
+        every(0.08, 0.08, () => {
+          const g = map()?.glide?.() || {};
+          const speed = g.air ? 0 : Math.min(1, (g.speed || 0) / 500);
+          swish.gain.gain.setTargetAtTime((g.braking ? 0.08 : 0.03) * speed, now(), 0.06);
+          swish.filter.frequency.setTargetAtTime(g.braking ? 4200 : 1800 + speed * 1200, now(), 0.08);
+        }),
+        every(6, 16, () => {
+          const o = placed(out, 0.25);
+          const f = 1800 + Math.random() * 1600;
+          tone(o, { f0: f, f1: f * 0.18, dur: 0.6 + Math.random() * 0.5, vol: 0.025, attack: 0.01 });
+          if (Math.random() < 0.4) tone(o, { f0: f * 0.8, f1: f * 0.12, t0: 0.25, dur: 0.7, vol: 0.018, attack: 0.01 });
+        }),
+        every(2, 5, () => SFX.crackle(placed(out, 0.08))),
+        every(14, 30, () => { if ((window.WorldSky?.state?.().light ?? 1) < 0.4) SFX.hoot(placed(out, 0.25)); })];
     },
     // Les Pistes : le vent sur la pente, le moteur du tire-fesse qui ronronne et ses perches qui claquent au départ
     // (sur l'horloge commune : piste.js donne l'écart entre deux perches), et le chuintement de ma glisse, plus fort
