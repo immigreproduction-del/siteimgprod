@@ -1886,15 +1886,23 @@
     if (!myRide) return;
     const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
     const coming = train ? train.state !== "depart" : phase > T.arrive - 25 && phase < T.arrive;
-    const open = train && train.state === "quai" && train.phase > T.open + 0.3 + (myRide.door % 3) * 0.35;
+    const open = train && train.state === "quai" && (train.doors > 0.5 || train.phase > T.open + 0.3 + (myRide.door % 3) * 0.35);
     const body = me.body;
-    if (!coming || open || t - (myRide.since ??= t) > 60) {
-      body.sit = false;
-      body.x -= 6;
+    // Une touche de déplacement descend tout de suite : on ne reste jamais coincé assis (30 s au plus).
+    const wants = body.k & (KEY.left | KEY.right | KEY.up | KEY.down | KEY.jump);
+    if (!coming || open || wants || t - (myRide.since ??= t) > 30) {
+      Object.assign(body, { sit: false, vx: 0, vy: 0 });
+      if (!wants) body.x -= 6;
       myRide = null;
+      const ride = aboard.get(me.id);
+      if (ride?.arriving) {
+        aboard.delete(me.id);
+        me.vanish = 0;
+        me.appear = performance.now();
+      }
       return;
     }
-    Object.assign(body, { x: P(DOORS[myRide.door]), vx: 0, vy: 0, sit: true });
+    Object.assign(body, { x: P(DOORS[myRide.door]), y: P(FRONT), vx: 0, vy: 0, sit: true });
   }
   // Ma porte d'arrivée, pour la gare d'où je pars : sur le quai, juste devant elle.
   const trainDoor = (i) => ({ x: P(DOORS[i % DOORS.length]), y: P(FRONT), d: -1 });
