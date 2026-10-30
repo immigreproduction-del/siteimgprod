@@ -64,7 +64,9 @@
   // qui sont trop en avance.
   const waiting = [];
   let sayNow = 0;
+  let away = false;
   const say = (key, x, y, text, at, extra) => {
+    if (away) return;
     if (at - sayNow > 0.8) waiting.push({ key, x, y, text, at, extra });
     else bubbles.say(key, P(x), P(y), text, at, extra);
   };
@@ -2345,9 +2347,28 @@
   let lastCrowd = [];
   let train = null;
   let goods = null;
+  // Onglet en arrière-plan ou fenêtre réduite : le navigateur n'anime plus la carte, mais le son continue.
+  // Un minuteur reprend alors la frise du train (sans bulles), pour qu'on entende l'annonce, la cloche, le
+  // départ. Les navigateurs le ralentissent à une fois par seconde : assez pour des sons à heure fixe.
+  let lastFrame = 0;
+  let skew = 0;
+  let here = false;
+  let awayTimer = 0;
+  function awayTick() {
+    if (!here || performance.now() - lastFrame < 600) return;
+    const t = Date.now() / 1000 + skew;
+    train = passenger(t);
+    goods = freight(t);
+    away = true;
+    try { timeline(t, lastCrowd); } finally { away = false; }
+  }
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
+    lastFrame = performance.now();
+    skew = t - Date.now() / 1000;
+    here = true;
+    awayTimer ||= setInterval(awayTick, 500);
     flushSays(t);
     lastCrowd = crowd;
     train = passenger(t);
@@ -2577,7 +2598,7 @@
     if (prev === null) return;
     const wrapped = phase < prev;
     // L'horloge a sauté (onglet en veille, resynchronisation) : on ne rejoue pas tout ce qu'on a manqué.
-    if ((wrapped ? phase + PERIOD - prev : phase - prev) > 2) return;
+    if ((wrapped ? phase + PERIOD - prev : phase - prev) > (away ? 5 : 2)) return;
     const passed = (at) => (wrapped ? prev < at || phase >= at : prev < at && phase >= at);
     const n = Math.floor(t / PERIOD);
     const erg = "la gare d'Armadillo";
@@ -2586,7 +2607,9 @@
       say("annonce", 836, 70, `Le train pour ${erg} entre en gare, voie 1.`, t + 2.6, { big: true, dur: 5, color: "#ffe27a" });
       say("annonce2", 836, 70, "Éloignez-vous de la bordure du quai.", t + 8.6, { big: true, dur: 4, color: "#ffe27a" });
     }
-    for (const at of [T.bell, T.bell + 0.9, T.bell + 1.8]) if (passed(at)) ring(t);
+    // En arrière-plan, le minuteur ne passe qu'une fois par seconde : les trois coups partent d'un bloc.
+    if (away && passed(T.bell)) [0, 900, 1800].forEach((ms) => setTimeout(() => sfx("cloche", 702, 460, 0.9), ms));
+    else if (!away) for (const at of [T.bell, T.bell + 0.9, T.bell + 1.8]) if (passed(at)) ring(t);
     if (passed(T.arrive)) sfx("klaxon", 40, undefined, 0.8);
     if (passed(T.arrive + 5.5)) sfx("freins", 1200, undefined, 0.7);
     if (passed(T.stop)) {
@@ -2933,6 +2956,7 @@
 
   // Partir de la gare : le trajet s'efface, ceux qu'on avait fait monter redeviennent visibles.
   function leave() {
+    here = false;
     endTrip(true);
     for (const id of aboard.keys()) {
       const person = lastCrowd.find((p) => p.id === id);
