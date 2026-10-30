@@ -1,19 +1,18 @@
 /* Le Pied des pistes — tout à gauche de la rue, avant la Gare Kafville : là où la ville s'arrête et où commencent
    les montagnes. Le décor est une illustration (assets/monde/pistes/pistes.webp) dont le ciel est découpé : le vrai
    ciel de jour et de nuit passe derrière.
-   Le télésiège, le même pour tout le monde (horloge commune, un tour de 40 s) : son siège unique (telesiege.webp,
+   Le télésiège, le même pour tout le monde (horloge commune, un tour d'environ 16 s) : son siège (telesiege.webp,
    découpé dans l'illustration) descend le câble depuis le haut de l'écran, passe la poulie et vient se poser sur la
-   barre des lampes, sous la grande roue, au ras de la terrasse. Il attend 10 s, repart et remonte le câble jusqu'à
-   sortir de l'écran. Le siège est une plateforme mobile (physics.js, move) : qui s'y assoit monte pour de vrai, et
-   les autres le voient monter. ↓ sur la terrasse sous le siège à quai : on saute dedans ; ↓ assis à quai : on
-   descend. La carte d'en haut n'existe pas encore : là-haut, le siège fait demi-tour et redescend avec ses
-   passagers (une bulle le dit). La sortie du haut (UP_TO) est déjà là : elle s'ouvrira toute seule le jour où la
-   carte existera (WorldMaps.sommet).
+   barre des lampes, sous la grande roue, au ras de la terrasse. Il attend 6 s, repart et remonte le câble jusqu'à
+   sortir de l'écran. Une seule place par siège. Le siège est une plateforme mobile (physics.js, move) : qui s'y
+   assoit monte pour de vrai, et les autres le voient monter. ↓ sur la terrasse sous le siège à quai : on saute
+   dedans ; ↓ assis à quai : on descend. En haut de l'écran, la sortie (UP_TO) mène au Télésiège, la montée ; sans
+   cette carte, le siège fait demi-tour et redescend avec ses passagers (une bulle le dit).
    Ce qui vit : la fumée des cheminées, les fenêtres chaudes le soir (lumieres.webp), la poulie et
    le câble qui tournent avec le siège, les stalactites qui gouttent, le chasse-neige qui passe sur le trottoir (il
    bouscule), une dameuse au loin sur la montagne, la buée de chacun dans le froid, les empreintes dans la neige.
-   Deux skieurs, Gaston et Inès, montent ensemble un tour sur trois, redescendent, vont s'asseoir sous l'abribus et
-   reviennent : leurs conversations ne se répètent pas (un paquet battu sur l'horloge commune). Marcel loue des
+   Deux skieurs, Gaston et Inès, montent l'un après l'autre (une place par siège), redescendent, vont s'asseoir
+   sous l'abribus et reviennent : leurs conversations ne se répètent pas (un paquet battu sur l'horloge commune). Marcel loue des
    skis au guichet (↓ devant la vitrine : on repart avec une paire sur le dos, ↓ encore : on la rend), le liftier
    veille dans sa cabine.
    Ce qui sert (↓, la flèche jaune le dit) : le siège, la cabine du liftier, les planches sous la terrasse, la porte
@@ -140,17 +139,19 @@
     return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, tx: (x1 - x0) / n, ty: (y1 - y0) / n };
   }
 
-  // Le tour (horloge commune) : descente, à quai, montée, là-haut.
-  const CYCLE = 40;
-  const SPEED = 75;                    // px/s sur le câble
-  const BRAKE_D = 90;                  // il freine sur les 90 derniers px (et accélère sur les 90 premiers)
+  // Le tour (horloge commune) : descente, à quai, montée, là-haut. Un tour d'environ 16 s : qui rate le siège
+  // n'attend pas plus de 10 s le suivant.
+  const SPEED = 150;                   // px/s sur le câble
+  const BRAKE_D = 70;                  // il freine sur les 70 derniers px (et accélère sur les 70 premiers)
   const BRAKE_T = (2 * BRAKE_D) / SPEED;
   const DECEL = (SPEED * SPEED) / (2 * BRAKE_D);
   const RUN = (ROUTE.L - BRAKE_D) / SPEED + BRAKE_T;
-  const WAIT = 10;
+  const WAIT = 6;
+  const TURN = 0.4;                    // là-haut, hors de l'écran : il fait demi-tour
   const ARRIVE = RUN;                  // à quai
   const DEPART = RUN + WAIT;           // il repart
   const GONE = 2 * RUN + WAIT;         // sorti en haut
+  const CYCLE = GONE + TURN;
   function lift(t) {
     const n = Math.floor(t / CYCLE);
     const u = t - n * CYCLE;
@@ -576,9 +577,11 @@
   }
   const SKI_COLORS = [["#ff7a1a", "#ffb01f"], ["#3c7bff", "#7ab0ff"], ["#e8384f", "#ff8aa0"], ["#20c08a", "#7ee0b8"], ["#9b5cff", "#c9a5ff"], ["#ffd23e", "#ff9f1c"]];
 
-  // Gaston et Inès : un tour sur trois, ils montent ensemble ; ils redescendent au tour suivant, vont s'asseoir sous
-  // l'abribus, bavardent, puis repartent faire la queue. Trajets en points [τ, x, y] sur trois tours (120 s).
-  const SUPER = CYCLE * 3;
+  // Gaston et Inès : une place par siège, alors ils montent l'un après l'autre. Gaston prend le siège du tour 0 et
+  // redescend au tour 1, où Inès le remplace ; elle redescend au tour 2. Ils vont s'asseoir sous l'abribus,
+  // bavardent, puis repartent faire la queue. Trajets en points [τ, x, y] sur huit tours (environ 130 s).
+  const SUPER = CYCLE * 8;
+  const SKIER_TURNS = [0, 1];          // les tours où un skieur prend le siège (le siège leur est réservé)
   const STAIRS_PATH = [[402, GROUND_Y], [340, 540], [196, 428]];
   function walkKeys(start, points, speed) {
     const keys = [[start, ...points[0]]];
@@ -589,17 +592,19 @@
     }
     return keys;
   }
-  function skierPlan(slot, spotX, benchX, lag) {
-    // Arrivée à quai à τ = 10,2 ; ils sautent dans le siège, il repart à 20,2 et revient au tour suivant (50,2).
-    const off = 52 + lag;
+  function skierPlan(turn, spotX, benchX, hop, lag) {
+    // Au quai du tour `turn`, il saute dans le siège (hop s après l'arrivée) ; le siège revient au tour suivant, il
+    // en descend aussitôt (avant que l'autre ne monte).
+    const hopIn = turn * CYCLE + ARRIVE + hop;
+    const off = (turn + 1) * CYCLE + ARRIVE + 0.3;
     const down = walkKeys(off + 0.6, [[spotX, 428], ...STAIRS_PATH.slice().reverse(), [benchX, GROUND_Y]], 72);
     const sitAt = down[down.length - 1][0];
-    const up = walkKeys(SUPER - 16.5 + lag, [[benchX, GROUND_Y], ...STAIRS_PATH, [spotX, 428]], 72);
-    return { slot, spotX, benchX, hopIn: ARRIVE + 0.9 + lag, hopOut: off, down, sitAt, standAt: up[0][0], up };
+    const up = walkKeys(SUPER - 28 + lag, [[benchX, GROUND_Y], ...STAIRS_PATH, [spotX, 428]], 72);
+    return { slot: 0, spotX, benchX, hopIn, hopOut: off, down, sitAt, standAt: up[0][0], up };
   }
   const skiers = [
-    { ...npc("gaston", "Gaston", { c: 6, e: 2, h: 4, p: persoOf(3), a: 1 }), skis: SKI_COLORS[0], plan: skierPlan(-30, 316, 1062, 0) },
-    { ...npc("ines", "Inès", { c: 9, e: 1, h: 8, p: persoOf(6) }), skis: SKI_COLORS[4], plan: skierPlan(14, 350, 1104, 0.5) },
+    { ...npc("gaston", "Gaston", { c: 6, e: 2, h: 4, p: persoOf(3), a: 1 }), skis: SKI_COLORS[0], plan: skierPlan(0, 330, 1062, 0.9, 0) },
+    { ...npc("ines", "Inès", { c: 9, e: 1, h: 8, p: persoOf(6) }), skis: SKI_COLORS[4], plan: skierPlan(1, 376, 1104, 1.5, 0.5) },
   ];
   function track(keys, tau) {
     if (tau < keys[0][0] || tau > keys[keys.length - 1][0]) return null;
@@ -654,21 +659,22 @@
     ["Tu fais du snow depuis longtemps ?", "Depuis que je suis tombée en ski.", "C'était quand ?", "La première fois que j'en ai fait."],
     ["Il paraît qu'il y a un chalet tout en haut.", "Avec une cheminée ?", "Et une fondue.", "Arrête, j'ai faim."],
     ["Le chasse-neige est passé trois fois ce matin.", "Il chassait quoi ?", "La neige.", "Il l'a eue ?", "Pas toute. Regarde."],
-    ["Tu as remarqué ? Il n'y a qu'un seul siège.", "C'est pour qu'on se connaisse mieux.", "Je te connais déjà.", "Alors c'est raté."],
+    ["Tu as remarqué ? Une seule place par siège.", "C'est pour qu'on se parle moins.", "Ça marche ?", "Pas pendant la queue."],
     ["Le moniteur ne vient pas aujourd'hui ?", "Il est coincé en haut.", "Il n'y a rien, en haut.", "Voilà pourquoi il est coincé."],
     ["Si je tombe du télésiège, tu me rattrapes ?", "Je filme.", "C'est gentil.", "C'est pour les Kafpoints."],
     ["Tu as pris ton forfait ?", "Le liftier ne vérifie jamais.", "Et s'il vérifie ?", "Je lui montre ma carte de la Gare.", "Ça marche ?", "Il est trop poli pour dire non."],
   ];
   // Dans le siège : deux répliques, en montant ou en redescendant.
+  // Seul dans le siège : une réplique en montant, une en redescendant (pour l'autre, resté en bas).
   const RIDES = [
-    ["Accroche-toi.", "Je suis accrochée depuis 1998."],
-    ["On arrive bientôt ?", "On redescend bientôt."],
-    ["Regarde, on voit la gare !", "On voit surtout le câble."],
-    ["Ça balance un peu, non ?", "C'est toi qui balances."],
-    ["Tu as pensé aux bâtons ?", "Pour quoi faire ? On redescend assis."],
-    ["Les pistes ouvrent quand ?", "Le panneau dit bientôt."],
-    ["J'ai le vertige.", "On est à trois mètres."],
-    ["Tu crois qu'il y a quelqu'un là-haut ?", "Le moniteur. Coincé."],
+    ["À tout de suite, en haut !", "Déjà redescendu. J'ai oublié mes gants."],
+    ["Une place par siège. C'est du luxe.", "C'était haut. Je ne regardais pas."],
+    ["Si je ne redescends pas, garde mes skis.", "Me revoilà. Rends-moi mes skis."],
+    ["Ça balance. C'est normal ? C'est normal.", "Ça balançait. C'était normal."],
+    ["Le liftier m'a fait un clin d'œil. Ou il avait froid.", "Le liftier a toujours froid."],
+    ["Je n'ai pas peur. Je regarde juste en l'air.", "Tu as vu ? Je n'ai pas eu peur."],
+    ["Il me reste une moufle. Une seule.", "J'ai retrouvé l'autre moufle. Elle était dans la première."],
+    ["Garde-moi une place sur le banc !", "Elle est où, ma place sur le banc ?"],
   ];
   const decks = new Map();
   function dealt(list, k, salt) {
@@ -698,6 +704,7 @@
     let lines = null;
     let from = 0;
     let key = "";
+    let speaker = null;
     if (a.bench && b.bench) {
       lines = dealt(DIALOGUES, k * 2, 13);
       from = skiers[1].plan.sitAt + 1.5;
@@ -706,11 +713,17 @@
       lines = dealt(DIALOGUES, k * 2 + 1, 13).slice(0, 2);
       from = SUPER - 7.5;
       key = `queue-${k}`;
-    } else if (a.ride && b.ride) {
-      const going = tau < CYCLE;
-      lines = dealt(RIDES, k * 2 + (going ? 0 : 1), 29);
-      from = going ? DEPART + 1.2 : CYCLE + 3;
-      key = `siege-${k}-${going}`;
+    } else {
+      // Seul dans le siège, en vue : une réplique au départ (en montant), une en arrivant (en redescendant).
+      const rider = skiers.findIndex((s) => s.at.ride);
+      if (rider >= 0) {
+        const turn = Math.floor(tau / CYCLE);
+        const going = turn === rider;
+        lines = [dealt(RIDES, k * 2 + rider, 29)[going ? 0 : 1]];
+        from = turn * CYCLE + (going ? DEPART + 0.6 : RUN - 2.5);
+        key = `siege-${k}-${rider}-${going}`;
+        speaker = skiers[rider];
+      }
     }
     if (!lines) return;
     const line = Math.floor((tau - from) / LINE_GAP);
@@ -719,7 +732,7 @@
     if (spoken.has(id)) return;
     spoken.add(id);
     if (spoken.size > 60) spoken.delete(spoken.values().next().value);
-    const who = line % 2 ? skiers[1] : skiers[0];
+    const who = speaker || (line % 2 ? skiers[1] : skiers[0]);
     const w = who.at;
     if (w.y < 30) return;
     say(`pnj-${who.id}`, w.x, w.y - topOf(who.person) - 30, lines[line], t, { dur: LINE_GAP - 0.3 });
@@ -1057,6 +1070,14 @@
           say(key, b.x, y, chair.phase === "stop" ? "Trop tard, il repart." : `Le siège arrive dans ${wait} s.`, t, { dur: 2 });
           return;
         }
+        // Une place par siège : déjà pris (un joueur, un skieur), ou réservé au skieur de ce tour.
+        const turn = Math.floor((((t % SUPER) + SUPER) % SUPER) / CYCLE);
+        const taken = lastCrowd.some((p) => p !== person && (p.body.ground === CHAIR || boarding.has(p)))
+          || skiers.some((s) => s.at?.ride || s.at?.air) || SKIER_TURNS.includes(turn);
+        if (taken) {
+          say(key, b.x, y, `Siège pris. Le suivant dans ${Math.ceil(CYCLE - chair.u + ARRIVE)} s.`, t, { dur: 2 });
+          return;
+        }
         if (Math.abs(b.x - center) > 44) {
           say(key, b.x, y, "Mets-toi juste dessous.", t, { dur: 1.8 });
           return;
@@ -1150,7 +1171,11 @@
           sfx("clac", b.x, b.y, 0.5);
         } else if (b.ground || t - boarding.get(person) > 1.2) boarding.delete(person);
       }
-      if (now.sit && !was?.sit) riding.set(person, chair.n);
+      if (now.sit && !was?.sit) {
+        riding.set(person, chair.n);
+        // Le Télésiège range ses passagers dans l'ordre où ils se sont assis ici.
+        if (person.isMe) Maps.telesiege?.boarded?.(t);
+      }
       if (now.on) {
         // Accroché au siège : sa place sur l'assise, gardée. Onglet en arrière-plan, le jeu s'arrête et le siège
         // file sans lui (la physique ne rattrape que le dernier pas) : au retour, il est remis à sa place, là où
