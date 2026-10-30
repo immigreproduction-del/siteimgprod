@@ -988,7 +988,8 @@
   // Bruits de pas : une carte qui le dit (map.steps : "snow", ou (body) => "snow" | null selon l'endroit)
   // fait craquer chaque pas de ceux qui marchent au sol. Un pas tous les STRIDE px parcourus (≈ 4 pas/s en marchant).
   const STRIDE = 60;
-  const STEP_SOUNDS = { snow: "snowstep" };
+  // Coupé pour l'instant (le son ne plaisait pas) : remettre { snow: "snowstep" } pour les réentendre.
+  const STEP_SOUNDS = {};
   function footsteps(person, vol) {
     const { body, anim } = person;
     const steps = world.map.steps;
