@@ -32,7 +32,7 @@
    - hold (option de surface) : une plateforme qu'on ne rejoint ni en tombant ni en marchant : seulement si la carte
      nous y pose (body.ground = elle) ; on y reste ensuite comme sur une autre (une perche de tire-fesse).
    - slip (option de surface) : une pente qu'on ne remonte pas (au-delà de SLIP_MIN) : à pied, on glisse en arrière
-     (SLIP_BACK) en pédalant dans le vide ; à skis ou en luge, on ne peut plus pousser vers le haut ; en sautant, on
+     (SLIP_BACK) en pédalant dans le vide, et sans bouger on glisse aussi jusqu'en bas ; à skis ou en luge, on ne peut plus pousser vers le haut ; en sautant, on
      ne gagne rien vers le haut (body.slipSlope garde la pente quittée).
    - ice (option de surface) : de la glace, où tout le monde glisse sans rien aux pieds (GEAR.glace) : on garde son
      élan, on dérape en faisant demi-tour (body.braking), on tombe si l'on fait demi-tour trop vite (tumble) ou si
@@ -462,8 +462,8 @@
         const max = slideSpeed / Math.hypot(1, (y2 - y1) / Math.max(1, x2 - x1));
         body.vx = Math.max(-max, Math.min(max, body.vx + slope * SLIDE_ACCEL * 0.35 * dt));
       } else body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
-    } else if (uphill && body.ground) {
-      // Une pente qu'on ne remonte pas : on pédale, et on glisse en arrière.
+    } else if (body.ground && body.slipSlope && (uphill || !dir)) {
+      // Une pente qu'on ne remonte pas : on pédale (ou on reste planté), et on glisse en arrière jusqu'en bas.
       body.vx = Math.sign(body.slipSlope) * SLIP_BACK;
     } else {
       const blow = map.wind ? map.wind(body.x, body.y, t) : 0;

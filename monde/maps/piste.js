@@ -72,12 +72,14 @@
   const ROAD = span(0, W, ROAD_Y, { solid: true, glide: 16 });              // la route du bas : neige tassée, on y ralentit
   const PLATEAU = path([[14, 234], [100, 236], [150, 240]], { glide: true, keep: true });   // l'arrivée, devant la cabane
   // La piste : le mur du départ, la première bosse (on décolle de son bord), la table de la seconde (on décolle
-  // encore), puis la longue pente jusqu'à la route.
+  // encore), puis la longue pente. Elle s'arrête un peu au-dessus de la route (plus haut qu'une marche) : en bas, on
+  // saute sur la route ; sur la route, on passe dessous vers le lac. Qui saute dessus depuis la route y retombe et
+  // glisse en arrière (slip).
   const LANE_PTS = [
     [150, 240], [175, 252], [200, 270], [225, 293], [250, 317], [270, 334], [285, 341], [300, 342], [320, 343], [336, 346],
     [342, 352], [352, 364], [364, 380], [378, 397], [392, 413], [406, 427], [420, 437], [434, 441], [455, 441], [480, 442],
     [505, 445], [512, 450], [520, 457], [532, 468], [546, 481], [560, 493], [576, 503], [595, 511], [640, 528], [700, 555],
-    [760, 582], [820, 610], [870, 632], [900, 645], [925, ROAD_Y],
+    [760, 582], [820, 610], [870, 632],
   ];
   const LANE = path(LANE_PTS, { glide: true, keep: true, slip: true });     // on ne la remonte pas : seulement en tire-fesse
   const laneY = (x) => lineY(LANE_PTS, x);
@@ -1239,6 +1241,15 @@
         if (t - rescuerSpoke > 20) {
           rescuerSpoke = t;
           say("secouriste", 1155, 500, "« Rien de cassé ? »", t + 1.4, { dur: 2.4 });
+        }
+      }
+      // Une porte de slalom qu'on frôle en glissant : le fanion tremble et claque.
+      if (b.ground && Math.abs(b.vx) > 120) {
+        for (const f of FLAGS) {
+          if (b.x >= f.x1 - 6 && b.x <= f.x2 + 6 && Math.abs(b.y - f.base) < 40 && t - f.hit > 1.2) {
+            f.hit = t;
+            sfx("flap", b.x, b.y, person.isMe ? 0.4 : 0.15);
+          }
         }
       }
       if (!was) continue;
