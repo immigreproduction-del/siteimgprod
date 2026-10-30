@@ -52,7 +52,7 @@
   const GRAVITY = 2700;
 
   // La carte d'en haut (le domaine skiable), quand elle existera : le télésiège y emmènera.
-  const UP_TO = "sommet";
+  const UP_TO = "telesiege";             // la montée en télésiège (sa propre carte)
   const summit = () => Maps[UP_TO] || null;
 
   // ---------- Le décor où l'on marche (relevé sur l'illustration, en px de carte) ----------
@@ -1461,10 +1461,12 @@
       // La Gare Kafville, au bout du trottoir : on arrive sur le quai, au pied de la palissade.
       { side: "right", to: "gare", spawn: { x: 44, y: 538, d: 1 } },
       // Le haut de l'écran, dans le siège : la carte d'en haut (elle n'existe pas encore, la sortie attend).
-      { side: "top", to: UP_TO, y: -30 },
+      { side: "top", to: UP_TO, y: -30, spawn: { x: 640, y: 300, d: -1 } },
     ],
     // Où en est le télésiège à l'instant t (horloge commune) : sound.js le lit (le câble qui grince).
     lift: (t) => lift(t),
+    // Où débarque celui qui redescend de la carte du télésiège : sur le quai, sous la roue.
+    liftLanding: { x: 337, y: 428, d: 1 },
     plow: (t) => plow(t),
     paintSky,
     paintBack,
