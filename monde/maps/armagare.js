@@ -178,7 +178,7 @@
   // celui de la ligne (ligne.js) : chaque passage se décrit sur PERIOD s qui finissent au départ (phase).
   const LINE = window.KafLine;
   const PERIOD = LINE.PERIOD;
-  const T = { announce: 88, whistleFar: 94, bell: 97, arrive: 100, stop: 111, open: 112.5, call: 164, whistle: 170, close: 172, shut: 173, cry: 174.5, leave: 12 };
+  const T = { announce: 137, whistleFar: 143, bell: 146, arrive: 149, stop: 160, open: 161.5, call: 166, whistle: 173, close: 176.4, shut: 177.4, cry: 178.6, leave: 12 };
   const G = 2000 / 1672;
   const RAIL = 996;              // le rail de devant, ici (où roulent les roues)
   const RAIL_Y = 858;            // le même, à la Gare
@@ -860,12 +860,12 @@
   const TRAVELERS = [
     npc("prospectrice", "La prospectrice", { c: 6, e: 1, h: 4, p: persoOf(3) }, {
       when: (n) => n % 2 === 0,
-      keys: [[113.2, DOORS[1], EDGE, { pop: true }], [114, DOORS[1] + 20, EDGE - 4], [120, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [126, 1560, 796], [130, 1610, HAUTE + 2], [168, 1660, HAUTE + 2, { say: "Je garde mon foin, merci." }], [178, 1660, HAUTE + 2]],
+      keys: [[162.2, DOORS[1], EDGE, { pop: true }], [163, DOORS[1] + 20, EDGE - 4], [169, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [175, 1560, 796], [179.5, 1610, HAUTE + 2]],
       talk: ["J'ai trouvé une pépite. C'était une dent.", "Le désert, ça creuse.", "Mon pic a plus de vécu que toi.", "On m'a promis un filon. On m'a menti.", "Tu sens ? Ça sent la fortune. Ou le crottin.", "Je repars demain. Comme hier."],
     }),
     npc("joueur", "Le joueur de cartes", { c: 10, e: 2, h: 11, p: persoOf(4) }, {
       when: (n) => n % 2 === 1,
-      keys: [[113.6, DOORS[2], EDGE, { pop: true }], [114.4, DOORS[2] - 16, EDGE - 4], [120, 840, MID - 6, { say: "Quelqu'un pour une partie ? Non ?" }], [160, 840, MID - 6], [166, 470, 800], [178, 470, 800]],
+      keys: [[162.6, DOORS[2], EDGE, { pop: true }], [163.4, DOORS[2] - 16, EDGE - 4], [168, 840, MID - 6, { say: "Quelqu'un pour une partie ? Non ?" }], [179.5, 840, MID - 6]],
       talk: ["Un as dans la manche. Deux, en fait.", "Je ne triche pas. Je devine fort.", "Tu as une tête à perdre au poker.", "Le shérif ne joue plus avec moi. Bizarre.", "Mise ta montre. Je plaisante. Ou pas.", "La chance, ça se travaille."],
     }),
     npc("dame", "La dame au carpetbag", { c: 1, e: 1, h: 9, p: persoOf(2) }, {
@@ -914,7 +914,7 @@
     return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, moving, d: Math.sign(x1 - x0), speed: Math.hypot(x1 - x0, y1 - y0) / (t1 - t0 || 1) };
   }
   // Le chef de gare : devant la porte, puis au bord du quai pendant l'arrêt (en tête du train), puis il revient.
-  const CHIEF_KEYS = [[0, 1110, 790], [12, 1110, 790], [20, 960, 800], [60, 960, 800], [70, 1110, 790], [116, 1110, 790], [122, 900, 806], [140, 900, 806], [146, 720, 834], [160, 720, 834], [166, 980, 806], [180, 980, 806]];
+  const CHIEF_KEYS = [[0, 1110, 790], [12, 1110, 790], [20, 960, 800], [60, 960, 800], [70, 1110, 790], [130, 1110, 790], [136, 900, 806], [148, 900, 806], [154, 720, 834], [172, 720, 834], [177, 980, 806], [180, 980, 806]];
 
   // id → { x, y (px de carte), d, s (la taille, selon la profondeur) }
   const where = new Map();

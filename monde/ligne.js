@@ -13,7 +13,7 @@
   const PERIOD = 180;
   const HOLD = 48;
   // Pour chaque gare : de l'entrée du train (T.arrive) à son départ, et le temps qu'il met à sortir de l'écran.
-  const STOPS = { gare: { dwell: 43, leave: 10 }, armagare: { dwell: 80, leave: 12 } };
+  const STOPS = { gare: { dwell: 29, leave: 10 }, armagare: { dwell: 31, leave: 12 } };
   const TRAVEL = 23;           // d'une gare à l'autre, de l'écran quitté à l'entrée dans l'autre
   const PAUSE = 120;           // sans train, après le dernier arrêt d'un sens
   // dir : 1 vers la droite, -1 vers la gauche. null : la pause.

@@ -213,7 +213,7 @@
   // ralentit), l'arrêt, les portes, le sifflet, le départ.
   const LINE = window.KafLine;
   const PERIOD = LINE.PERIOD;
-  const T = { announce: 116, bell: 131, arrive: 137, stop: 146, open: 147.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
+  const T = { announce: 130, bell: 145, arrive: 151, stop: 160, open: 161.2, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
   const RAIL_Y = 858;          // le rail de devant, où roulent les roues
   const LOCO = 360;
   const CAR = 430;
@@ -1171,12 +1171,12 @@
   const TRAVELERS = [
     npc("valise", "Madame Valise", { c: 1, e: 1, h: 9, p: persoOf(3) }, {
       when: () => true, bag: "#e5484d",
-      keys: [[-20.4, 732, 722, { pop: true }], [-19.4, 742, 706], [-14, 1000, 698, { say: "Enfin arrivée." }], [-5, 1660, 690], [-4.4, 1720, 690]],
+      keys: [[-18.2, 732, 722, { pop: true }], [-17.2, 742, 706], [-13, 1000, 698, { say: "Enfin arrivée." }], [-5, 1660, 690], [-4.4, 1720, 690]],
       talk: ["Pardon, je suis pressée.", "Ma valise a plus de tampons que moi.", "Vous êtes dans le passage.", "J'ai tout rangé par couleur. Sauf moi.", "On se connaît ? Non ? Tant mieux.", "Si vous voyez un taxi, criez."],
     }),
     npc("touriste", "Le touriste", { c: 6, e: 4, h: 4, p: persoOf(5), a: 1 }, {
       when: (n) => n % 3 !== 1, bag: "#ffd32e",
-      keys: [[-20, 1172, 722, { pop: true }], [-19, 1160, 704], [-15, 1110, 700, { say: "Le Kafmonde… enfin." }], [-6, 1110, 700], [12, 300, 696, { say: "Un journal, s'il vous plaît." }],
+      keys: [[-17.8, 1172, 722, { pop: true }], [-16.8, 1160, 704], [-14, 1110, 700, { say: "Le Kafmonde… enfin." }], [-6, 1110, 700], [12, 300, 696, { say: "Un journal, s'il vous plaît." }],
         [18, 300, 696], [33, 1660, 692], [33.6, 1720, 692]],
       talk: ["C'est par où, Kafville ?", "Belle gare. Un peu rose.", "Je prends des photos. De tout.", "Vous êtes d'ici ? Vous avez de la chance.", "On m'a dit que le Kafé était un incontournable.", "Il faut un visa pour l'Oasis ?"],
     }),
