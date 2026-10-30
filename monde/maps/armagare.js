@@ -11,10 +11,12 @@
      vers la traverse du poteau télégraphique ;
    - plateforme haute des bagages → bottes de foin → toit du wagon (ou l'échelle du wagon) ;
    - tonneau, clôture, ou l'échelle du château d'eau → passerelle → poutre du pied, bec, toit de la cuve.
-   Le train, le même qu'à la Gare (la loco verte KAF EXPRESS et ses trois voitures KAFRAIL), dans le même sens,
-   sur l'horloge commune (tour de 180 s, le même pour tout le monde) : le chef de gare annonce, la cloche sonne, il
-   entre par la gauche, freine, s'arrête la loco au bout du quai, à droite, on ouvre les portes, des voyageurs
-   descendent, d'autres montent ; le chef siffle, il repart vers la droite, vers la Gare Kafville. ↓ au bord du quai devant une porte ouverte : on monte (on se voit à la vitre), et l'on arrive à la
+   Le train, le même qu'à la Gare (la loco verte KAF EXPRESS et ses trois voitures KAFRAIL), sur l'horaire de la
+   ligne (ligne.js, l'heure commune, le même pour tout le monde) : il passe deux fois par tour. À l'aller, il vient
+   de Kafville par la gauche : terminus, on descend, il repart vers la droite, vers nulle part. Au retour, il arrive
+   de nulle part par la droite et repart vers la gauche, vers la Gare Kafville : c'est celui qu'on prend. À chaque
+   passage, le chef de gare annonce, la cloche sonne, il entre, freine, s'arrête la loco au bout du quai, on ouvre
+   les portes, des voyageurs descendent, d'autres montent ; le chef siffle, il repart. ↓ au bord du quai devant une porte ouverte : on monte (on se voit à la vitre), et l'on arrive à la
    Gare. Le tableau des départs, cloué au pied du château d'eau, donne l'heure du prochain train.
    Ce qui sert (↑ contre le décor au fond du quai ; ↓ sur les plateformes ; la flèche jaune le dit) : le tableau, les
    lanternes, le guichet, la porte (le télégraphiste répond), la fenêtre du télégraphe, les sacs, les caisses, le
@@ -171,13 +173,11 @@
 
   // ---------- Le train ----------
   // Le même train qu'à la Gare : ses dessins sont repris tels quels (en px de l'illustration de la Gare, 1672 de large :
-  // G les ramène à celle-ci), dans le même sens : il entre par la gauche et repart à droite. head = le nez de la loco,
-  // à droite ; les voitures suivent à sa gauche. Tous les PERIOD secondes (heure commune) : départ à chaque multiple de
-  // PERIOD. phase = secondes depuis le dernier départ.
-  const PERIOD = 180;
-  // Un seul train fait la navette : il part de la Gare de Kafville à chaque multiple de PERIOD, arrive ici 23 s
-  // après être sorti de là-bas, attend, repart OFFSET s après et rentre à Kafville 23 s après être sorti d'ici.
-  const OFFSET = 113;
+  // G les ramène à celle-ci). Il est décrit comme à l'aller (il entre par la gauche et repart à droite ; head = le nez
+  // de la loco, à droite ; les voitures suivent à sa gauche), et retourné au retour (heading -1, MIR). L'horaire est
+  // celui de la ligne (ligne.js) : chaque passage se décrit sur PERIOD s qui finissent au départ (phase).
+  const LINE = window.KafLine;
+  const PERIOD = LINE.PERIOD;
   const T = { announce: 88, whistleFar: 94, bell: 97, arrive: 100, stop: 111, open: 112.5, call: 164, whistle: 170, close: 172, shut: 173, cry: 174.5, leave: 12 };
   const G = 2000 / 1672;
   const RAIL = 996;              // le rail de devant, ici (où roulent les roues)
@@ -194,33 +194,51 @@
   const DOOR_AT = [110, 320];    // les deux portes de chaque voiture, depuis son bout gauche
   const DOOR_W = 64;
   const carLeft = (head, i) => head - LOCO - (i + 1) * (CAR + GAP);
+  // Le sens du passage du moment (ou du prochain) : 1 à l'aller (vers la droite), -1 au retour (tout est retourné
+  // autour du milieu de l'écran : MIR en px de la Gare, mx en px d'ici).
+  let heading = 1;
+  const MIR = (x) => (heading < 0 ? 1672 - x : x);
+  const mx = (x) => (heading < 0 ? 2000 - x : x);
   // Du repère du train (Gare) à celui de cette carte : x × G, et le rail de la Gare posé sur celui d'ici.
-  const trainX = (x) => x * G;
+  const trainX = (x) => MIR(x) * G;
   const trainY = (y) => RAIL - (RAIL_Y - y) * G;
-  // Les portes à l'arrêt, ici (en px de cette illustration) : celles qu'on voit à l'écran.
-  const DOORS = [];
-  for (let i = 0; i < CARS; i += 1) for (const o of DOOR_AT) DOORS.push(trainX(carLeft(STOP, i) + o));
-  while (DOORS[DOORS.length - 1] < 10) DOORS.pop();
+  // Les portes à l'arrêt, ici (en px de cette illustration), à l'aller ; au retour, retournées.
+  const EAST_DOORS = [];
+  for (let i = 0; i < CARS; i += 1) for (const o of DOOR_AT) EAST_DOORS.push((carLeft(STOP, i) + o) * G);
+  const doorsFor = (dir) => (dir < 0 ? EAST_DOORS.map((x) => 2000 - x) : EAST_DOORS);
+  let DOORS = doorsFor(heading);
+  function setHeading(dir) {
+    if (dir === heading) return;
+    heading = dir;
+    DOORS = doorsFor(dir);
+    placeDoorKeys();
+  }
   function passenger(t) {
-    const n = Math.floor((t - OFFSET) / PERIOD);
-    const phase = t - OFFSET - n * PERIOD;
-    if (phase < T.leave) return { head: STOP + 0.5 * PULL * phase * phase, speed: PULL * phase, doors: 0, phase, state: "depart", departure: n * PERIOD + OFFSET };
+    const v = LINE.visit("armagare", t);
+    setHeading(v.dir);
+    const phase = v.phase;
+    if (phase < T.leave) return { head: STOP + 0.5 * PULL * phase * phase, speed: PULL * phase, doors: 0, phase, state: "depart", departure: v.departure, dir: v.dir, to: v.to };
     if (phase < T.arrive) return null;
-    const departure = (n + 1) * PERIOD + OFFSET;
+    const departure = v.departure;
     if (phase < T.stop) {
       const k = (phase - T.arrive) / (T.stop - T.arrive);
-      return { head: START + (STOP - START) * (1 - (1 - k) ** 2), speed: (2 * (STOP - START) / (T.stop - T.arrive)) * (1 - k), doors: 0, phase, state: "arrive", departure };
+      return { head: START + (STOP - START) * (1 - (1 - k) ** 2), speed: (2 * (STOP - START) / (T.stop - T.arrive)) * (1 - k), doors: 0, phase, state: "arrive", departure, dir: v.dir, to: v.to };
     }
     const doors = phase < T.open - 0.8 ? 0 : phase < T.open ? (phase - (T.open - 0.8)) / 0.8
       : phase < T.close ? 1 : phase < T.shut ? 1 - (phase - T.close) / (T.shut - T.close) : 0;
-    return { head: STOP, speed: 0, doors, phase, state: "quai", departure };
+    return { head: STOP, speed: 0, doors, phase, state: "quai", departure, dir: v.dir, to: v.to };
   }
-  const nextDeparture = (t) => (Math.floor((t - OFFSET) / PERIOD) + 1) * PERIOD + OFFSET;
+  // Le prochain départ (vers Kafville : dir -1).
+  const nextDeparture = (t, dir) => LINE.next("armagare", t, dir).at;
   function onTrain(c, draw) {
     c.save();
     c.translate(0, RAIL);
     c.scale(G, G);
     c.translate(0, -RAIL_Y);
+    if (heading < 0) {
+      c.translate(1672, 0);
+      c.scale(-1, 1);
+    }
     draw(c);
     c.restore();
   }
@@ -228,6 +246,7 @@
   // ---------- Les dessins du train (une fois, en px de la Gare × RES) ----------
   const RES = 1.6;
   const INK = Ink.INK;
+  let backwardText = false;
   function sprite(w, h, draw, res = 1) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(w * res);
@@ -236,6 +255,14 @@
     c.scale(res, res);
     c.lineJoin = "round";
     c.lineCap = "round";
+    // Les sprites du train du retour : leurs inscriptions sont écrites à l'envers, pour se lire à l'endroit une fois
+    // le train retourné.
+    if (backwardText) {
+      for (const name of ["fillText", "strokeText"]) {
+        const write = c[name].bind(c);
+        c[name] = (text, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); write(text, 0, 0); c.restore(); };
+      }
+    }
     draw(c);
     return canvas;
   }
@@ -527,14 +554,19 @@
       inkT(c, "#3e3746", 2.5);
     }, RES);
   }
+  // Un jeu de sprites par sens.
   const sprites = {};
   const trainSprites = () => {
-    if (!sprites.loco) {
-      sprites.loco = locoSprite();
-      sprites.cars = Array.from({ length: CARS }, (_, i) => carSprite(i));
-      sprites.empty = Array.from({ length: CARS }, (_, i) => carSprite(i, true));
+    if (!sprites[heading]) {
+      backwardText = heading < 0;
+      sprites[heading] = {
+        loco: locoSprite(),
+        cars: Array.from({ length: CARS }, (_, i) => carSprite(i)),
+        empty: Array.from({ length: CARS }, (_, i) => carSprite(i, true)),
+      };
+      backwardText = false;
     }
-    return sprites;
+    return sprites[heading];
   };
 
   // Une roue : jante, rayons qui tournent (angle), moyeu.
@@ -805,7 +837,7 @@
   const DRIVER = npc("mecanicien", "Le mécanicien", { c: 10, e: 0, h: 2, p: persoOf(2) });
   const CHIEF = npc("chef", "Le chef de gare", { c: 3, e: 2, h: 2, p: persoOf(5), a: 5 }, {
     talk: [
-      "Le train de Kafville passe toutes les trois minutes. Pile.",
+      "Le train passe dans un sens, puis dans l'autre. Pile à l'heure.",
       "Ici, on attend. C'est le métier.",
       "Le télégraphe dit qu'il fait beau ailleurs. Ici aussi.",
       "Les rails, c'est pour le train. Le quai, c'est pour toi.",
@@ -851,6 +883,16 @@
   // Vient-il ce tour-ci (D, le début du tour) ? Décidé pour tout son trajet : couché, il ne disparaît pas en chemin,
   // il ne revient pas au tour suivant (et revient au matin, peu à peu, chacun à son heure).
   const comes = (n, D) => !asleep(n.id, D);
+  // Leurs points près d'une porte sont relevés pour le train de l'aller : au retour, ils suivent la porte retournée.
+  function placeDoorKeys() {
+    for (const traveler of TRAVELERS) {
+      for (const key of traveler.keys) {
+        key.east ??= key[1];
+        const i = EAST_DOORS.findIndex((d) => Math.abs(d - key.east) <= 24);
+        if (i >= 0) key[1] = DOORS[i] + (key.east - EAST_DOORS[i]) * heading;
+      }
+    }
+  }
   // Les échanges du chef avec les voyageurs, un par tour (dans l'ordre : jamais le même deux tours de suite).
   const EXCHANGES = [
     [["chef", "Billet ?"], ["dame", "Dans mon sac. Quelque part."], ["chef", "Je vous crois. Montez."]],
@@ -891,11 +933,12 @@
   let lastTau = null;
   let chatUntil = 0;
   function updateNpcs(t, dt) {
-    const n = Math.floor((t - OFFSET) / PERIOD);
-    const tau = t - OFFSET - n * PERIOD;
+    const v = LINE.visit("armagare", t);
+    const n = v.n;
+    const tau = v.phase;
     const now = performance.now();
     for (const traveler of TRAVELERS) {
-      const at = traveler.when(n) && comes(traveler, OFFSET + n * PERIOD) ? track(traveler.keys, tau) : null;
+      const at = traveler.when(n) && comes(traveler, v.departure) ? track(traveler.keys, tau) : null;
       const person = traveler.person;
       if (!at) {
         where.delete(traveler.id);
@@ -1083,9 +1126,9 @@
       case "tableau": {
         kick("tableau", t);
         sfx("clac", 270, 600, 0.4);
-        const left = nextDeparture(t) - t;
-        const text = train?.state === "quai" && train.phase < T.close ? "Le train est à quai. Il part à " + hhmm(train.departure) + ". Monte !"
-          : `Prochain train pour la Gare Kafville : ${hhmm(nextDeparture(t))}. Dans ${inWords(left)}.`;
+        const left = nextDeparture(t, -1) - t;
+        const text = train?.to === "gare" && train.state === "quai" && train.phase < T.close ? "Le train est à quai. Il part à " + hhmm(train.departure) + ". Monte !"
+          : `Prochain train pour la Gare Kafville : ${hhmm(nextDeparture(t, -1))}. Dans ${inWords(left)}.`;
         say(key, x, y, text, t, { dur: 3 });
         break;
       }
@@ -1125,7 +1168,7 @@
         say(key, x, y, "La vanne grince. L'eau tombe du bec.", t, { dur: 2.4 });
         break;
       case "horloge":
-        say(key, x, y, nextLine(person, "horloge").replace("{heure}", hhmm(t)).replace("{depart}", hhmm(nextDeparture(t))), t, { dur: 2.6 });
+        say(key, x, y, nextLine(person, "horloge").replace("{heure}", hhmm(t)).replace("{depart}", hhmm(nextDeparture(t, -1))), t, { dur: 2.6 });
         sfx("clac", 1222, 400, 0.4);
         break;
       case "enseigne": sfx("thunk", x, 420, 0.4); tell("enseigne"); break;
@@ -1344,10 +1387,13 @@
   const SLATE = { x: 186, y: 578, w: 170, h: 92 };
   const board = { canvas: null, rows: [], key: "" };
   function boardRows(t, train) {
-    const next = nextDeparture(t);
+    const next = nextDeparture(t, -1);
     let time = hhmm(next);
     let status = "À L'HEURE";
-    if (train?.state === "quai") {
+    // Le train de l'aller vient de Kafville : terminus, il ne prend personne.
+    if (train && train.to !== "gare") {
+      status = train.state === "arrive" ? "ARRIVÉE DE KAFVILLE" : train.state === "quai" ? "TERMINUS" : "PARTI";
+    } else if (train?.state === "quai") {
       time = hhmm(train.departure);
       status = train.phase < T.close ? "À QUAI · EN VOITURE" : "DÉPART";
     } else if (train?.state === "arrive") {
@@ -1355,11 +1401,11 @@
       status = "ENTRE EN GARE";
     } else if (train?.state === "depart") status = "PARTI";
     else if (next - t < PERIOD - T.announce) status = "EN APPROCHE";
-    const left = (train?.state === "quai" || train?.state === "arrive" ? train.departure : next) - t;
-    const soon = train?.state === "depart" ? "PROCHAIN : " + hhmm(next) : left < 60 ? `DANS ${Math.max(1, Math.ceil(left))} S` : `DANS ${Math.floor(left / 60)} MIN ${String(Math.floor(left % 60)).padStart(2, "0")}`;
+    const left = (train?.to === "gare" && (train.state === "quai" || train.state === "arrive") ? train.departure : next) - t;
+    const soon = train?.state === "depart" && train.to === "gare" ? "PROCHAIN : " + hhmm(next) : left < 60 ? `DANS ${Math.max(1, Math.ceil(left))} S` : `DANS ${Math.floor(left / 60)} MIN ${String(Math.floor(left % 60)).padStart(2, "0")}`;
     return [{ left: (Maps.gare?.name || "Gare Kafville").toUpperCase(), right: time }, { mid: status }, { mid: soon, still: true }];
   }
-  const CHALK = { "À QUAI · EN VOITURE": "#9dffb8", "ENTRE EN GARE": "#ffe27a", "EN APPROCHE": "#ffe27a", "DÉPART": "#ff9a8a", "PARTI": "#ffb4c8" };
+  const CHALK = { "ARRIVÉE DE KAFVILLE": "#ffe27a", "TERMINUS": "#ff9a8a", "À QUAI · EN VOITURE": "#9dffb8", "ENTRE EN GARE": "#ffe27a", "EN APPROCHE": "#ffe27a", "DÉPART": "#ff9a8a", "PARTI": "#ffb4c8" };
   function drawBoard(c, t, train) {
     const now = performance.now();
     const rows = boardRows(t, train);
@@ -1536,6 +1582,10 @@
   function edge(person, t, train, fresh) {
     const door = doorFacing(person.body, train);
     if (door >= 0) {
+      if (train.to !== "gare") {
+        if (fresh && once(person, "terminus", t, 4)) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), `Terminus. Pour Kafville : ${hhmm(nextDeparture(t, -1))}.`, t, { dur: 2.6 });
+        return;
+      }
       if (aboard.has(person.id)) return;
       aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body) });
       person.vanish = performance.now();
@@ -1548,7 +1598,7 @@
     }
     if (!fresh || !once(person, "edge", t, 3)) return;
     // Pas de porte : on regarde la voie, et l'on entend s'il vient un train.
-    const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
+    const phase = LINE.visit("armagare", t).phase;
     const key = train ? "bord" : phase > T.announce - 20 ? "railSoon" : "rail";
     say(`edge-${person.id}`, person.body.x / K, lineAbove(person), nextLine(person, key), t, { dur: 2.4 });
   }
@@ -1783,7 +1833,7 @@
       myRide = ride && ride.to === "armagare" && performance.now() - ride.at < 30000 ? { door: ride.door % DOORS.length } : null;
     }
     if (!myRide) return;
-    const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
+    const phase = LINE.visit("armagare", t).phase;
     const coming = train ? train.state !== "depart" : phase > T.arrive - 25 && phase < T.arrive;
     const open = train && train.state === "quai" && (train.doors > 0.5 || train.phase > T.open + 0.3 + (myRide.door % 3) * 0.35);
     const body = me.body;
@@ -1804,7 +1854,7 @@
     Object.assign(body, { x: P(DOORS[myRide.door]), y: P(FRONT), vx: 0, vy: 0, sit: true });
   }
   // Ma porte d'arrivée, pour la gare d'où je pars : sur le quai, juste devant elle.
-  const trainDoor = (i) => ({ x: P(DOORS[i % DOORS.length]), y: P(FRONT), d: -1 });
+  const trainDoor = (i) => ({ x: P(doorsFor(LINE.arriving("armagare"))[i % DOORS.length]), y: P(FRONT), d: -1 });
 
   // ---------- Le déroulé du tour : annonces, cloche, sifflets, vapeur ----------
   // Des points de la loco, ici (x selon son nez) : le haut de la cheminée, les cylindres, le phare.
@@ -1813,7 +1863,8 @@
   const lampAt = (head) => [trainX(head - 6), trainY(609)];
   let prevPhase = null;
   function timeline(t, crowd, train) {
-    const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
+    const v = LINE.visit("armagare", t);
+    const phase = v.phase;
     const prev = prevPhase;
     prevPhase = phase;
     if (prev === null) return;
@@ -1824,14 +1875,15 @@
     const cx = chief ? chief.x / K : 1000;
     const cy = chief ? chief.y / K - 170 : 630;
     const dest = `la ${Maps.gare?.name || "Gare Kafville"}`;
+    const retour = v.to === "gare";
     if (passed(T.announce)) {
-      say("pnj-chef", cx, cy, `Train pour ${dest}, en approche !`, t, { dur: 3.4 });
+      say("pnj-chef", cx, cy, retour ? `Train pour ${dest}, en approche !` : "Train de Kafville, en approche ! Terminus.", t, { dur: 3.4 });
       sfx("annonce", cx, 700, 0.5);
     }
-    if (passed(T.whistleFar)) sfx("vapeur", 2000, 900, 0.35);
+    if (passed(T.whistleFar)) sfx("vapeur", mx(0), 900, 0.35);
     if (passed(T.bell)) sfx("cloche", 1200, 600, 0.6);
-    if (passed(T.arrive)) sfx("roulement", 1800, 980, 0.8);
-    if (passed(T.arrive + 6)) sfx("freins", 900, 980, 0.8);
+    if (passed(T.arrive)) sfx("roulement", mx(200), 980, 0.8);
+    if (passed(T.arrive + 6)) sfx("freins", mx(1100), 980, 0.8);
     if (passed(T.stop)) {
       const [x, y] = cylinderAt(STOP);
       sfx("steam", x, 950, 0.8);
@@ -1839,7 +1891,7 @@
       puff(x + 120, y, 8, t, { size: 1.2, vx: 60, vy: -30, color: "245, 245, 250", life: 2.6 });
     }
     if (passed(T.open)) sfx("portes", DOORS[1], 800, 0.4);
-    if (passed(T.call)) say("pnj-chef", cx, cy, `En voiture ! Départ pour ${dest} à ${hhmm(nextDeparture(t))}.`, t, { dur: 3.4 });
+    if (passed(T.call)) say("pnj-chef", cx, cy, retour ? `En voiture ! Départ pour ${dest} à ${hhmm(v.departure)}.` : "Terminus ! Il repart à vide.", t, { dur: 3.4 });
     if (passed(T.whistle)) sfx("sifflet", cx, 700, 0.8);
     // Le départ : un vrai enregistrement (pistons qui démarrent, sifflet), à la hauteur de la loco, lancé
     // 3 s avant que les roues tournent : il commence par la mise en pression.
@@ -1856,7 +1908,7 @@
       const every = strong ? 0.18 : 0.6;
       const [x, y] = chimneyAt(train.head);
       if (Math.floor(phase / every) !== Math.floor(prev / every)) {
-        puff(x, y, strong ? 2 : 1, t, { size: strong ? 1.1 : 0.8, vy: -110, vx: train.state === "depart" ? -80 : -20, color: "235, 235, 240" });
+        puff(x, y, strong ? 2 : 1, t, { size: strong ? 1.1 : 0.8, vy: -110, vx: (train.state === "depart" ? -80 : -20) * heading, color: "235, 235, 240" });
       }
       if (train.state === "quai" && Math.floor(phase / 3.2) !== Math.floor(prev / 3.2)) {
         const [sx, sy] = cylinderAt(train.head);
@@ -2046,17 +2098,17 @@
       glow(c, 1108, 660, 70, 0.3 * on, "255, 170, 80");
       glow(c, CLOCK.x, CLOCK.y, 70, 0.3 * on, "255, 230, 170");
       glow(c, SLATE.x + SLATE.w / 2, SLATE.y + SLATE.h / 2, 110, 0.18 * on, "255, 220, 160");
-      // Le phare de la loco (son faisceau devant elle, vers la droite) et les vitres du train.
+      // Le phare de la loco (son faisceau devant elle) et les vitres du train.
       if (train) {
         const [hx, hy] = lampAt(train.head);
         glow(c, hx, hy, 90, 0.9 * on, "255, 240, 190");
         c.globalAlpha = 0.25 * on;
         c.fillStyle = "rgb(255, 240, 190)";
         c.beginPath();
-        c.moveTo(hx - 4, hy - 8);
-        c.lineTo(hx + 500, hy - 80);
-        c.lineTo(hx + 500, hy + 100);
-        c.lineTo(hx - 4, hy + 8);
+        c.moveTo(hx - 4 * heading, hy - 8);
+        c.lineTo(hx + 500 * heading, hy - 80);
+        c.lineTo(hx + 500 * heading, hy + 100);
+        c.lineTo(hx - 4 * heading, hy + 8);
         c.closePath();
         c.fill();
         for (let i = 0; i < CARS; i += 1) {

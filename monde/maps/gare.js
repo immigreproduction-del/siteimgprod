@@ -5,10 +5,12 @@
    vers les bâtiments ou vers la bande jaune, on rapetisse un peu au fond, on passe devant et derrière les
    autres, et l'on s'enfonce sous l'arche du guichet et le long de la balustrade. Sauter fait un petit bond,
    sauf au pied du décor : un vrai saut, pour grimper.
-   Le train, le même pour tout le monde (réglé sur l'heure commune) : toutes les trois minutes, l'annonce, la
-   cloche, il entre en gare en ralentissant, s'arrête, ouvre ses portes, des voyageurs descendent et montent,
-   le chef de gare siffle, il repart. ↓ au bord du quai devant une porte ouverte : on monte, et il emmène au
-   Armadillo (un petit trajet à la fenêtre, puis on y arrive). Deux fois sur trois, un train de marchandises
+   Le train, le même pour tout le monde (l'horaire de la ligne, ligne.js, sur l'heure commune) : il passe dans un
+   sens puis dans l'autre. À chaque passage, l'annonce, la cloche, il entre en gare en ralentissant, s'arrête,
+   ouvre ses portes, des voyageurs descendent et montent, le chef de gare siffle, il repart. À l'aller (entré par
+   la gauche, il repart vers la droite), ↓ au bord du quai devant une porte ouverte : on monte, et il emmène à
+   Armadillo (un petit trajet à la fenêtre, puis on y arrive dans le train). Au retour, il vient d'Armadillo par
+   la droite, on en descend, et il repart vers la gauche sans personne. Deux fois sur trois, un train de marchandises
    passe entre deux, sans s'arrêter, dans un grand souffle. Le tableau des départs donne l'heure du prochain
    train et les lieux du Kafmonde avec le monde qui y est (WorldPlan.counts).
    Le bord gauche mène au Pied des pistes, par le trottoir.
@@ -205,10 +207,12 @@
 
   // ---------- Le train ----------
 
-  // Toutes les 3 minutes (heure commune) : départ à chaque multiple de PERIOD. phase = secondes depuis le départ
-  // précédent. L'annonce, la cloche, l'entrée en gare (il ralentit), l'arrêt, les portes, le sifflet, le départ.
-  const PERIOD = 180;
-  const OFFSET = 0;            // la navette part d'ici à chaque multiple de PERIOD (Armadillo : décalée)
+  // L'horaire est celui de la ligne (ligne.js) : le train passe ici deux fois par tour, vers la droite à l'aller
+  // (il va à Armadillo), vers la gauche au retour (il en revient, puis s'en va vers nulle part). Chaque passage se
+  // décrit sur PERIOD s qui finissent au départ (phase, de ligne.js) : l'annonce, la cloche, l'entrée en gare (il
+  // ralentit), l'arrêt, les portes, le sifflet, le départ.
+  const LINE = window.KafLine;
+  const PERIOD = LINE.PERIOD;
   const T = { announce: 116, bell: 131, arrive: 137, stop: 146, open: 147.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
   const RAIL_Y = 858;          // le rail de devant, où roulent les roues
   const LOCO = 360;
@@ -227,31 +231,43 @@
     for (let i = 0; i < CARS; i += 1) for (const o of DOOR_AT) list.push(carLeft(head, i) + o);
     return list;
   };
-  // Le train roule de droite à gauche : il entre par la droite et repart vers la gauche. Son mouvement et ses
-  // sprites sont décrits comme s'il allait vers la droite (head : le nez de la loco), puis tout est retourné
-  // autour du milieu de la gare au dessin (MIR), les portes et les sons aussi.
-  const MIR = (x) => 1672 - x;
-  const mirrored = (c) => { c.translate(1672, 0); c.scale(-1, 1); };
-  const DOORS = doorsOf(STOP).map(MIR);
+  // Son mouvement et ses sprites sont décrits comme s'il allait vers la droite (head : le nez de la loco). Au retour
+  // (heading -1), il entre par la droite et repart vers la gauche : tout est retourné autour du milieu de la gare au
+  // dessin (MIR), les portes et les sons aussi.
+  let heading = 1;
+  const MIR = (x) => (heading < 0 ? 1672 - x : x);
+  const mirrored = (c) => { if (heading < 0) { c.translate(1672, 0); c.scale(-1, 1); } };
+  const EAST_DOORS = doorsOf(STOP);
+  const doorsFor = (dir) => (dir < 0 ? EAST_DOORS.map((x) => 1672 - x) : EAST_DOORS);
+  let DOORS = doorsFor(heading);
+  // Le passage du moment (ou le prochain) donne le sens : les portes et les voyageurs du décor le suivent.
+  function setHeading(dir) {
+    if (dir === heading) return;
+    heading = dir;
+    DOORS = doorsFor(dir);
+    placeDoorKeys();
+  }
 
   function passenger(t) {
-    const n = Math.floor(t / PERIOD);
-    const phase = t - n * PERIOD;
-    if (phase < T.leave) return { head: STOP + 0.5 * PULL * phase * phase, speed: PULL * phase, doors: 0, phase, state: "depart", departure: n * PERIOD };
+    const v = LINE.visit("gare", t);
+    setHeading(v.dir);
+    const phase = v.phase;
+    if (phase < T.leave) return { head: STOP + 0.5 * PULL * phase * phase, speed: PULL * phase, doors: 0, phase, state: "depart", departure: v.departure, dir: v.dir, to: v.to };
     if (phase < T.arrive) return null;
-    const departure = (n + 1) * PERIOD;
+    const departure = v.departure;
     if (phase < T.stop) {
       const k = (phase - T.arrive) / (T.stop - T.arrive);
-      return { head: START + (STOP - START) * (1 - (1 - k) ** 2), speed: (2 * (STOP - START) / (T.stop - T.arrive)) * (1 - k), doors: 0, phase, state: "arrive", departure };
+      return { head: START + (STOP - START) * (1 - (1 - k) ** 2), speed: (2 * (STOP - START) / (T.stop - T.arrive)) * (1 - k), doors: 0, phase, state: "arrive", departure, dir: v.dir, to: v.to };
     }
     const doors = phase < T.open - 0.8 ? 0 : phase < T.open ? (phase - (T.open - 0.8)) / 0.8
       : phase < T.close ? 1 : phase < T.shut ? 1 - (phase - T.close) / (T.shut - T.close) : 0;
-    return { head: STOP, speed: 0, doors, phase, state: "quai", departure };
+    return { head: STOP, speed: 0, doors, phase, state: "quai", departure, dir: v.dir, to: v.to };
   }
-  const nextDeparture = (t) => (Math.floor(t / PERIOD) + 1) * PERIOD;
+  // Le prochain départ (vers Armadillo : dir 1).
+  const nextDeparture = (t, dir) => LINE.next("gare", t, dir).at;
 
-  // Le train de marchandises : deux fois sur trois, 80 s après le départ du train de voyageurs, de droite à
-  // gauche, sans s'arrêter (le nez à gauche).
+  // Le train de marchandises : deux passages sur trois, 100 s avant que le train de voyageurs reparte (phase 80,
+  // la gare est alors vide), de droite à gauche, sans s'arrêter (le nez à gauche).
   const FREIGHT = { at: 80, call: 72, speed: 1500 };
   const F_LOCO = 300;
   const WAGON = 320;
@@ -259,9 +275,9 @@
   const F_LENGTH = F_LOCO + WAGONS.length * (WAGON + GAP);
   const freightRuns = (n) => n % 3 !== 2;
   function freight(t) {
-    const n = Math.floor(t / PERIOD);
-    if (!freightRuns(n)) return null;
-    const tau = t - n * PERIOD - FREIGHT.at;
+    const v = LINE.visit("gare", t);
+    if (!freightRuns(v.n)) return null;
+    const tau = v.phase - FREIGHT.at;
     if (tau < 0 || tau > (1672 + 80 + F_LENGTH) / FREIGHT.speed) return null;
     return { head: 1672 + 40 - FREIGHT.speed * tau, tau };
   }
@@ -931,23 +947,23 @@
     });
   }
 
-  let sprites = null;
+  // Un jeu de sprites par sens : au retour, leurs inscriptions sont écrites à l'envers (le train est retourné).
+  const sprites = {};
+  let freightSprites = null;
   const trainSprites = () => {
-    if (!sprites) {
-      backwardText = true;
+    if (!sprites[heading]) {
+      backwardText = heading < 0;
       const loco = locoSprite();
       const cars = Array.from({ length: CARS }, (_, i) => carSprite(i));
       const empty = Array.from({ length: CARS }, (_, i) => carSprite(i, true));
       backwardText = false;
-      sprites = {
-        loco,
-        cars,
-        empty,
+      freightSprites ||= {
         floco: freightLocoSprite(),
         wagons: Object.fromEntries([...new Set(WAGONS)].map((kind) => [kind, wagonSprite(kind)])),
       };
+      sprites[heading] = { loco, cars, empty, ...freightSprites };
     }
-    return sprites;
+    return sprites[heading];
   };
 
   // Une roue : jante, rayons qui tournent (angle), moyeu.
@@ -1176,7 +1192,7 @@
     }),
     npc("retard", "Le retardataire", { c: 0, e: 5, h: 2, p: persoOf(2) }, {
       when: (n) => n % 2 === 0, bag: "#50d2a0", run: true,
-      keys: [[-6.6, 1720, 712], [-6.2, 1660, 712, { say: "ATTENDEEEZ !" }], [-3.3, 972, 718], [-3, 962, 721, { say: "NOOON !", emote: 6 }], [6, 962, 718, { say: "Le prochain est dans trois minutes." }],
+      keys: [[-6.6, 1720, 712], [-6.2, 1660, 712, { say: "ATTENDEEEZ !" }], [-3.3, 972, 718], [-3, 962, 721, { say: "NOOON !", emote: 6 }], [6, 962, 718, { say: "Le prochain, c'est dans un bon moment." }],
         [9, 962, 712], [22, 1660, 696, { say: "J'irai à pied." }], [22.6, 1720, 696]],
       talk: ["Il était là, il y a une seconde.", "Je cours tout le temps.", "Ne me parle pas de ce train.", "Mon réveil est en retard, pas moi.", "Un jour, je l'aurai.", "J'ai couru depuis la plage. Pour rien."],
     }),
@@ -1206,6 +1222,16 @@
   // Vient-il pour le départ D ? Décidé une fois pour tout son trajet : couché, il ne disparaît pas en chemin, il ne
   // revient simplement pas au tour suivant (et revient au matin). Les deux d'un duo se couchent ensemble (bed).
   const comes = (n, D) => !asleep(n.bed || n.id, D);
+  // Leurs points près d'une porte sont relevés pour le train de l'aller : au retour, ils suivent la porte retournée.
+  function placeDoorKeys() {
+    for (const traveler of TRAVELERS) {
+      for (const key of traveler.keys) {
+        key.east ??= key[1];
+        const i = EAST_DOORS.findIndex((d) => Math.abs(d - key.east) <= 16);
+        if (i >= 0) key[1] = DOORS[i] + (key.east - EAST_DOORS[i]) * heading;
+      }
+    }
+  }
   // Ceux dont parlent les conversations : couchés, on ne parle pas d'eux.
   const NAMED = [["Valise", BY_ID.valise], ["retardataire", BY_ID.retard]];
   const DUOS = [
@@ -1329,9 +1355,10 @@
 
   let lastTau = null;
   function updateNpcs(t, dt) {
-    const D = Math.round(t / PERIOD) * PERIOD;
+    const near = LINE.nearest("gare", t);
+    const D = near.at;
     const tau = t - D;
-    const n = Math.round(D / PERIOD);
+    const n = near.n;
     const now = performance.now();
     for (const traveler of TRAVELERS) {
       const at = traveler.when(n) && comes(traveler, D) ? track(traveler.keys, tau) : null;
@@ -1376,7 +1403,7 @@
     for (const duo of DUOS) chatter(duo, t);
 
     // Le chef de gare.
-    const phase = t - Math.floor(t / PERIOD) * PERIOD;
+    const phase = LINE.visit("gare", t).phase;
     const chief = track(CHIEF_KEYS, phase);
     const cs = scaleAt(chief.y);
     pose(CHIEF, chief.moving, chief.moving ? chief.d : phase >= 151 || phase < 9 ? -1 : 1, chief.speed * K * 1.6, dt);
@@ -1704,7 +1731,7 @@
     "Retour ? On ne revient jamais vraiment d'Armadillo.",
     "Composte ton billet. Ou pas. Personne ne vérifie.",
     "Carte de réduction ? Non ? Plein tarif : rien.",
-    "Le prochain part à {heure}. Le suivant, trois minutes après.",
+    "Le prochain pour Armadillo part à {heure}. Ne le ratez pas, le suivant se fait attendre.",
     "Guichet fermé. Ah non, c'est moi. Bonjour.",
   ];
   const VIEW_LINES = ["On voit les Toits d'ici.", "Une mouette. Ou un pigeon. Noté.", "Le Kafé est juste derrière.", "Joli. Un peu trop rose."];
@@ -1743,7 +1770,7 @@
           say("guichetier", 596, 520, pick(["Mmh… servez-vous.", "Zzz… Composté. Zzz…", "Le guichet dort. Moi aussi."], person, t), t, { dur: 2.6 });
           break;
         }
-        say("guichetier", 596, 520, CLERK_LINES[Math.floor(t * 3 + hash(person.id)) % CLERK_LINES.length].replace("{heure}", hhmm(nextDeparture(t))), t, { dur: 3.2 });
+        say("guichetier", 596, 520, CLERK_LINES[Math.floor(t * 3 + hash(person.id)) % CLERK_LINES.length].replace("{heure}", hhmm(nextDeparture(t, 1))), t, { dur: 3.2 });
         sfx("chatter", 596, 600, 0.6);
         break;
       case "applique":
@@ -1868,8 +1895,12 @@
         if (fresh && once(person, "noerg", t, 4)) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), "Armadillo n'est pas encore relié. Bientôt.", t, { dur: 2.6 });
         return;
       }
+      if (train.to !== "armagare") {
+        if (fresh && once(person, "terminus", t, 4)) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), `Terminus. Pour Armadillo : ${hhmm(nextDeparture(t, 1))}.`, t, { dur: 2.6 });
+        return;
+      }
       if (aboard.has(person.id)) return;
-      aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), departure: nextDeparture(t) });
+      aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), departure: train.departure });
       person.vanish = performance.now();
       sfx("portes", DOORS[door], 700, 0.35);
       if (person.isMe) {
@@ -1936,7 +1967,7 @@
       myRide = ride && ride.to === "gare" && performance.now() - ride.at < 30000 ? { door: ride.door % DOORS.length } : null;
     }
     if (!myRide) return;
-    const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
+    const phase = LINE.visit("gare", t).phase;
     const coming = train ? train.state !== "depart" : phase > T.arrive - 25 && phase < T.arrive;
     const open = train && train.state === "quai" && (train.doors > 0.5 || train.phase > T.open + 0.3 + (myRide.door % 3) * 0.35);
     const body = me.body;
@@ -1957,7 +1988,7 @@
     Object.assign(body, { x: P(DOORS[myRide.door]), y: P(FRONT), vx: 0, vy: 0, sit: true });
   }
   // Ma porte d'arrivée, pour la gare d'où je pars : sur le quai, juste devant elle.
-  const trainDoor = (i) => ({ x: P(DOORS[i % DOORS.length]), y: P(FRONT), d: -1 });
+  const trainDoor = (i) => ({ x: P(doorsFor(LINE.arriving("gare"))[i % DOORS.length]), y: P(FRONT), d: -1 });
 
   // ---------- Le trajet jusqu'à Armadillo (une scène par-dessus la toile, rien que pour moi) ----------
 
@@ -2223,11 +2254,13 @@
   const players = (n) => (n > 1 ? `${n} JOUEURS` : n === 1 ? "1 JOUEUR" : "PERSONNE");
   const placeName = (id) => (Maps[id]?.name || id).toUpperCase().replace(/^(LE |LA |LES |L')/, "");
   function boardRows(t) {
-    const next = nextDeparture(t);
+    const next = nextDeparture(t, 1);
     const train = passenger(t);
     const counts = window.WorldPlan?.counts?.() || {};
     let status = "VOIE 1 · À L'HEURE";
     if (!Maps.armagare) status = "VOIE 1 · BIENTÔT";
+    // Le train du retour vient d'Armadillo et ne prend personne.
+    else if (train?.dir < 0) status = train.state === "arrive" ? "ARRIVÉE D'ARMADILLO" : train.state === "quai" ? "TERMINUS · DESCENTE" : "SANS VOYAGEURS";
     else if (train?.state === "quai") status = train.phase < T.close ? "EMBARQUEMENT IMMÉDIAT" : "DÉPART";
     else if (train?.state === "arrive") status = "ENTRE EN GARE";
     else if (train?.state === "depart") status = "PARTI · PROCHAIN À " + hhmm(next);
@@ -2235,7 +2268,7 @@
     const list = PLACES.filter((id) => Maps[id]);
     const page = list.length ? list[Math.floor(t / 4) % list.length] : null;
     return [
-      { left: hhmm(train?.state === "quai" || train?.state === "arrive" ? train.departure : next), mid: "ARMADILLO", right: players(counts.armagare || 0) },
+      { left: hhmm(next), mid: "ARMADILLO", right: players(counts.armagare || 0) },
       { mid: status },
       page ? { left: "À PIED", mid: placeName(page), right: players(counts[page] || 0) } : { mid: "" },
     ];
@@ -2679,7 +2712,8 @@
 
   // Les sons et les annonces du train, au fil du tour (chacun les entend au même moment).
   function timeline(t, crowd) {
-    const phase = t - Math.floor(t / PERIOD) * PERIOD;
+    const v = LINE.visit("gare", t);
+    const phase = v.phase;
     const prev = lastPhase;
     lastPhase = phase;
     if (prev === null) return;
@@ -2687,11 +2721,12 @@
     // L'horloge a sauté (onglet en veille, resynchronisation) : on ne rejoue pas tout ce qu'on a manqué.
     if ((wrapped ? phase + PERIOD - prev : phase - prev) > (away ? 5 : 2)) return;
     const passed = (at) => (wrapped ? prev < at || phase >= at : prev < at && phase >= at);
-    const n = Math.floor(t / PERIOD);
+    const n = v.n;
     const erg = "la gare d'Armadillo";
+    const aller = v.dir > 0;
     if (passed(T.announce)) {
       sfx("sncf", 836, undefined, 1);
-      say("annonce", 836, 70, `Le train pour ${erg} entre en gare, voie 1.`, t + 2.6, { big: true, dur: 5, color: "#ffe27a" });
+      say("annonce", 836, 70, aller ? `Le train pour ${erg} entre en gare, voie 1.` : `Le train en provenance de ${erg} entre en gare, voie 1.`, t + 2.6, { big: true, dur: 5, color: "#ffe27a" });
       say("annonce2", 836, 70, "Éloignez-vous de la bordure du quai.", t + 8.6, { big: true, dur: 4, color: "#ffe27a" });
     }
     // En arrière-plan, le minuteur ne passe qu'une fois par seconde : les trois coups partent d'un bloc.
@@ -2704,7 +2739,7 @@
       wake(t, "C'est mon train ?… Non.");
     }
     if (passed(T.open - 0.8)) sfx("portes", 836, undefined, 0.6);
-    if (passed(T.open + 0.5)) say("annonce", 836, 70, `Gare Kafville. Départ pour ${erg} à ${hhmm((n + 1) * PERIOD)}.`, t, { big: true, dur: 4.5, color: "#ffe27a" });
+    if (passed(T.open + 0.5)) say("annonce", 836, 70, aller ? `Gare Kafville. Départ pour ${erg} à ${hhmm(v.departure)}.` : "Gare Kafville. Terminus, tout le monde descend.", t, { big: true, dur: 4.5, color: "#ffe27a" });
     if (passed(T.call)) {
       sfx("chime", 836, undefined, 0.5);
       say("annonce", 836, 70, "Attention au départ. Les portes vont se fermer.", t, { big: true, dur: 4, color: "#ffe27a" });
@@ -2834,7 +2869,7 @@
         ctx.fillStyle = "#2a1418";
         ctx.fillText("KAFVILLE → ARMADILLO", -42, -8);
         ctx.font = `600 10px ${Maps.SIGN}`;
-        ctx.fillText(`${hhmm(nextDeparture(ticketHeld.at))} · VOIE 1 · 0 KP`, -42, 9);
+        ctx.fillText(`${hhmm(nextDeparture(ticketHeld.at, 1))} · VOIE 1 · 0 KP`, -42, 9);
         ctx.restore();
       }
     }
