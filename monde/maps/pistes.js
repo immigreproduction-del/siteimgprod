@@ -1,6 +1,6 @@
 /* Le Pied des pistes — tout à gauche de la rue, avant la Gare Kafville : là où la ville s'arrête et où commencent
    les montagnes. Le décor est une illustration (assets/monde/pistes/pistes.webp) dont le ciel est découpé : le vrai
-   ciel de jour et de nuit passe derrière. Il neige.
+   ciel de jour et de nuit passe derrière.
    Le télésiège, le même pour tout le monde (horloge commune, un tour de 40 s) : son siège unique (telesiege.webp,
    découpé dans l'illustration) descend le câble depuis le haut de l'écran, passe la poulie et vient se poser sur la
    barre des lampes, sous la grande roue, au ras de la terrasse. Il attend 10 s, repart et remonte le câble jusqu'à
@@ -9,7 +9,7 @@
    descend. La carte d'en haut n'existe pas encore : là-haut, le siège fait demi-tour et redescend avec ses
    passagers (une bulle le dit). La sortie du haut (UP_TO) est déjà là : elle s'ouvrira toute seule le jour où la
    carte existera (WorldMaps.sommet).
-   Ce qui vit : la neige qui tombe, la fumée des cheminées, les fenêtres chaudes le soir (lumieres.webp), la poulie et
+   Ce qui vit : la fumée des cheminées, les fenêtres chaudes le soir (lumieres.webp), la poulie et
    le câble qui tournent avec le siège, les stalactites qui gouttent, le chasse-neige qui passe sur le trottoir (il
    bouscule), une dameuse au loin sur la montagne, la buée de chacun dans le froid, les empreintes dans la neige.
    Deux skieurs, Gaston et Inès, montent ensemble un tour sur trois, redescendent, vont s'asseoir sous l'abribus et
@@ -18,10 +18,12 @@
    veille dans sa cabine.
    Ce qui sert (↓, la flèche jaune le dit) : le siège, la cabine du liftier, les planches sous la terrasse, la porte
    du chalet, le guichet, le râtelier à skis, le tonneau de sel, l'affiche de l'abribus, le réverbère, les sapins
-   (leur neige tombe sur toi). S'asseoir (↓) : le banc et son dossier, les marches et la palissade du chalet, la
-   rambarde, le toit de la cabine, le haut de la poulie, les cheminées, les lampes, le tonneau, le siège.
-   Chemins : trottoir → escalier → terrasse → rambarde → siège ; terrasse → toit de la cabine → haut de la poulie ;
-   trottoir → palissade → store (rebond) → toit du chalet → cheminées ; trottoir → banc → dossier → toit de
+   (leur neige tombe sur toi). S'asseoir (↓) : le banc et son dossier, les marches du chalet, le toit de la cabine, le haut de la poulie, les cheminées, les lampes, le tonneau, le siège.
+   On ne monte ni ne s'assoit sur les rambardes : celle de la terrasse et la rampe de l'escalier passent même devant
+   ceux qui sont derrière (rail-deck.webp, rail-stairs.webp, découpées dans l'illustration) — le siège à quai et ses
+   passagers, ceux qui montent l'escalier.
+   Chemins : trottoir → escalier → terrasse → siège ; terrasse → toit de la cabine → haut de la poulie ;
+   trottoir → comptoir de la vitrine → store (rebond) → toit du chalet → cheminées ; trottoir → banc → dossier → toit de
    l'abribus → réverbère. Le bord droit ramène à la Gare Kafville. */
 (() => {
   "use strict";
@@ -63,7 +65,6 @@
   const DECK = span(190, 282, 428);                               // au-dessus de l'escalier : ↓ y descend
   const BOARD = span(282, 404, 428, { keep: true });              // la plateforme d'embarquement, sous le siège
   const DECK_END = span(404, 546, 428, { keep: true });           // devant la cabine du liftier
-  const RAIL = span(86, 538, 391, { seat: true });                // le haut de la rambarde
   const STAIRS = [
     slope(190, 428, 340, 540, { stairs: true, seat: true }),
     slope(340, 540, 402, GROUND_Y, { stairs: true, seat: true }),
@@ -75,7 +76,6 @@
   const CHIMNEY_SMALL = span(569, 617, 327, { seat: true });
   const AWNING = span(676, 861, 418, { bounce: 880 });            // le store rayé rebondit
   const SILL = span(698, 806, 532);                               // le comptoir de la vitrine
-  const FENCE = [span(572, 600, 556, { seat: true }), span(680, 946, 560, { seat: true })];
   const STEPS = span(600, 680, 588, { seat: true });              // les marches de la porte
   const WALL_LAMP = span(613, 645, 405, { seat: true });
   const LAMP_SMALL = span(940, 972, 462, { seat: true });
@@ -227,8 +227,8 @@
   const WALL = span(-700, WALL_X, -3000, { solid: true });
 
   const surfaces = [
-    GROUND, WALL, LANDING, DECK, BOARD, DECK_END, RAIL, ...STAIRS, BOOTH_ROOF, WHEEL_TOP, ...ROOF, CHIMNEY, CHIMNEY_SMALL,
-    AWNING, SILL, ...FENCE, STEPS, WALL_LAMP, LAMP_SMALL, BARREL, ...SHELTER, BENCH, BENCH_BACK, LAMP_BIG, CHAIR,
+    GROUND, WALL, LANDING, DECK, BOARD, DECK_END, ...STAIRS, BOOTH_ROOF, WHEEL_TOP, ...ROOF, CHIMNEY, CHIMNEY_SMALL,
+    AWNING, SILL, STEPS, WALL_LAMP, LAMP_SMALL, BARREL, ...SHELTER, BENCH, BENCH_BACK, LAMP_BIG, CHAIR,
   ];
 
   // ---------- Petits outils de dessin ----------
@@ -304,36 +304,6 @@
       const r = p.r * (1 + p.grow * k);
       glow(c, p.x, p.y, r, p.alpha * Math.sin(Math.PI * Math.min(1, k * 1.25 + 0.05)), p.kind === "breath" ? BREATH : SMOKE);
     }
-    c.globalAlpha = 1;
-  }
-
-  // ---------- La neige qui tombe ----------
-
-  // Trois rangs : au loin (dans le ciel, derrière le décor), au milieu (sur le décor), devant (sur les persos).
-  const FLAKES = [
-    { n: 110, size: [0.7, 1.3], speed: [16, 26], alpha: 0.55, sway: 6 },
-    { n: 90, size: [1, 2], speed: [26, 44], alpha: 0.75, sway: 10 },
-    { n: 46, size: [1.8, 3.2], speed: [52, 80], alpha: 0.9, sway: 16 },
-  ].map((row, r) => ({
-    ...row,
-    flakes: Array.from({ length: row.n }, (_, i) => {
-      const seed = r * 1000 + i;
-      return { x: frac(seed * 1.3) * W, y: frac(seed * 2.7) * (H + 40), size: row.size[0] + frac(seed * 3.9) * (row.size[1] - row.size[0]), speed: row.speed[0] + frac(seed * 5.1) * (row.speed[1] - row.speed[0]), phase: frac(seed * 7.7) * TAU };
-    }),
-  }));
-  function snow(c, t, row) {
-    const { flakes, alpha, sway } = FLAKES[row];
-    const drift = Math.sin(t * 0.13) * 14 - 8;   // la brise : un peu vers la gauche, puis moins
-    c.fillStyle = "#ffffff";
-    c.globalAlpha = alpha;
-    c.beginPath();
-    for (const f of flakes) {
-      const y = ((f.y + t * f.speed) % (H + 40)) - 20;
-      const x = ((((f.x + t * drift + Math.sin(t * 0.9 + f.phase) * sway) % W) + W) % W);
-      c.moveTo(x + f.size, y);
-      c.arc(x, y, f.size, 0, TAU);
-    }
-    c.fill();
     c.globalAlpha = 1;
   }
 
@@ -476,6 +446,20 @@
   }
 
   // ---------- Le siège ----------
+
+  // Une rambarde découpée de l'illustration, redessinée seulement dans ces rectangles (ce qui passe derrière).
+  const RAILS = { railDeck: [84, 374, 540, 425], railStairs: [176, 380, 352, 608] };
+  function railOver(c, key, rects) {
+    const image = img()[key];
+    if (!image || !rects.length) return;
+    const [x1, y1, x2, y2] = RAILS[key];
+    c.save();
+    c.beginPath();
+    for (const [x, y, w, h] of rects) c.rect(x, y, w, h);
+    c.clip();
+    c.drawImage(image, x1, y1, x2 - x1, y2 - y1);
+    c.restore();
+  }
 
   function drawChair(c, chair) {
     const image = img().chair;
@@ -1278,9 +1262,6 @@
     ctx.drawImage(image, 0, 0, W, H);
   }
   // Dans le ciel, derrière le décor : la neige au loin.
-  function animateSky(ctx, t) {
-    snow(ctx, t, 0);
-  }
 
   let lastT = null;
   let lastCrowd = [];
@@ -1293,7 +1274,6 @@
     const cold = A.night();
 
     drawGroomer(ctx, t);
-    snow(ctx, t, 1);
     chimneys(t, dt);
     stepParts(dt);
     drawParts(ctx, ["smoke"]);
@@ -1322,6 +1302,7 @@
     for (const s of skiers) if (!s.ride && s.at.y < 440) drawSkier(ctx, s, now, t, cold);
     drawChair(ctx, chair);
     for (const s of skiers) if (s.ride || s.at.y >= 440) drawSkier(ctx, s, now, t, cold);
+    railOver(ctx, "railDeck", [[chair.grip.x - 100, chair.grip.y, 200, 175]]);
 
     // Les skis loués, sur le dos des joueurs (derrière eux).
     for (const person of crowd) {
@@ -1355,8 +1336,16 @@
   function animateFront(ctx, t, crowd) {
     const chair = chairAt(t);
     chairBar(ctx, chair, ridersOf(chair, crowd));
+    // Les rambardes repassent devant ceux qui sont derrière : les passagers du siège, ceux qui montent l'escalier.
+    const behind = (test) => crowd.filter((p) => test(p.body)).map((p) => {
+      const x = p.body.x + (p.offsetX || 0);
+      const y = p.body.y + (p.offsetY || 0);
+      const top = topOf(p) + 30;
+      return [x - 40, y - top, 80, top + 12];
+    });
+    railOver(ctx, "railDeck", behind((b) => b.ground === CHAIR));
+    railOver(ctx, "railStairs", behind((b) => STAIRS.includes(b.ground)));
     drawParts(ctx, ["breath", "snow"]);
-    snow(ctx, t, 2);
   }
 
   // ---------- La nuit ----------
@@ -1452,6 +1441,8 @@
       decor: "/assets/monde/pistes/pistes.webp?v=1",
       chair: "/assets/monde/pistes/telesiege.webp?v=1",
       lights: "/assets/monde/pistes/lumieres.webp?v=1",
+      railDeck: "/assets/monde/pistes/rail-deck.webp?v=1",
+      railStairs: "/assets/monde/pistes/rail-stairs.webp?v=1",
     },
     spawn: { x: 1200, y: GROUND_Y - 2, d: -1 },
     surfaces,
@@ -1470,7 +1461,6 @@
     plow: (t) => plow(t),
     paintSky,
     paintBack,
-    animateSky,
     animate,
     animateFront,
     animateLight,
