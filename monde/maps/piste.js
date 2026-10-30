@@ -21,7 +21,8 @@
    S'asseoir (↓) : le banc sous la fenêtre, le rocher, le haut des toits, le réverbère, la grande roue.
    Chemins : route → échelle → quai → tire-fesse → plateau ; plateau → toit de la cabane → grande roue ; route →
    barrière → toit du poste de secours → réverbère. Le bord droit ramène à la Station ; la route du bas, à gauche,
-   mènera au Lac gelé (WorldMaps.lac : la sortie s'ouvrira toute seule). */
+   mènera au Lac gelé et le bord gauche du plateau, au Sommet (WorldMaps.lac, WorldMaps.sommet : les sorties
+   s'ouvrent toutes seules, les panneaux « bientôt » perdent leur planche). */
 (() => {
   "use strict";
 
@@ -63,6 +64,7 @@
   // Les lieux voisins : la Station à droite (en ce moment même construite), le Lac gelé plus tard à gauche.
   const RIGHT_TO = "station";
   const LEFT_TO = "lac";
+  const TOP_TO = "sommet";             // le sentier de crête, à gauche du plateau du haut
 
   // ---------- Le décor où l'on marche (relevé sur l'illustration, en px de carte) ----------
 
@@ -594,6 +596,37 @@
     }
     c.restore();
   }
+  // Le panneau du Sommet, au bord gauche du plateau : une flèche vers le sentier de crête (et « bientôt » tant qu'il
+  // n'existe pas).
+  const SUMMIT = { x: 30, base: 236, hit: -99 };
+  function drawSummitSign(c, t) {
+    const open = Boolean(Maps[TOP_TO]);
+    const age = t - SUMMIT.hit;
+    const wob = age >= 0 && age < 1.2 ? Math.sin(age * 16) * 0.06 * (1 - age / 1.2) : 0;
+    c.save();
+    c.translate(SUMMIT.x, SUMMIT.base);
+    c.rotate(wob);
+    post(c, 0, -62, 0);
+    c.beginPath();
+    c.moveTo(-26, -52);
+    c.lineTo(-14, -64);
+    c.lineTo(34, -64);
+    c.lineTo(34, -40);
+    c.lineTo(-14, -40);
+    c.closePath();
+    c.fillStyle = open ? "#3a7bd5" : "#7d8bb0";
+    c.fill();
+    c.lineWidth = 2.2;
+    c.strokeStyle = INK;
+    c.stroke();
+    text(c, "SOMMET", 6, -51.5, 12);
+    snowCap(c, 4, -64, 56);
+    if (!open) {
+      plank(c, -18, -36, 46, 15, "#f4ecd8");
+      text(c, "BIENTÔT", 5, -28, 10, "#3a2416", 700);
+    }
+    c.restore();
+  }
   // Le panneau du tire-fesse, au bout du quai.
   const DEPART_SIGN = { x: 846, base: 541 };
   function drawDepartSign(c, t) {
@@ -1020,6 +1053,7 @@
     { id: "secours", x1: 1128, x2: 1182, on: [ROAD] },
     { id: "luge", x1: 1182, x2: 1228, on: [ROAD] },
     { id: "reverbere", x1: 1230, x2: 1266, on: [ROAD] },
+    { id: "sommet", x1: 14, x2: 60, on: PLATEAU },
     { id: "perchman", x1: 66, x2: 146, on: PLATEAU },
     { id: "bosse", x1: 285, x2: 336, on: LANE },
     { id: "bosse", x1: 434, x2: 505, on: LANE },
@@ -1029,6 +1063,8 @@
     : SPOTS.find((s) => s.on.includes(body.ground) && body.x >= s.x1 && body.x < s.x2) || null);
 
   const LINES = {
+    sommet: ["Le sentier de crête. Tout droit, à gauche.", "Plus haut, il n'y a que le vent.", "Ça grimpe encore ? Évidemment."],
+    sommetSoon: ["Le sentier est sous la neige. Plus tard.", "Le Sommet se fait attendre.", "Pas encore. Même la neige hésite."],
     lac: ["Le lac gèle. Reviens plus tard.", "On attend qu'il soit assez dur pour toi.", "Pas encore de glace. Juste de l'eau très froide.", "Le panneau ment rarement."],
     sapin: ["Brr ! La neige du sapin.", "Elle était perchée. Elle est dans ton cou.", "Le sapin s'est secoué. Pas toi."],
     skis: ["Des skis. Ils sont à toi. Pour l'instant.", "Fartés au beurre. Ça glisse.", "Pas de bâtons. Tu tiendras.", "Les pointes devant. Toujours."],
@@ -1102,6 +1138,11 @@
       case "perchman":
         sfx("toctoc", 108, 190, 0.5);
         say("perchman", 108, 120, lineFor("perchman", person), t + 0.4, { dur: 2.8 });
+        return;
+      case "sommet":
+        SUMMIT.hit = t;
+        sfx("clac", SUMMIT.x, SUMMIT.base - 50, 0.3);
+        say(key, b.x, y, lineFor(Maps[TOP_TO] ? "sommet" : "sommetSoon", person), t, { dur: 2.6 });
         return;
       case "lac":
         LAKE.hit = t;
@@ -1192,8 +1233,9 @@
     }
   }
 
-  // Le plateau s'arrête à la cabane : à gauche, on ne descend que par la route du bas.
+  // Tant que le Sommet n'existe pas, le plateau s'arrête à son panneau : à gauche, on ne part que par la route du bas.
   function keepOnPlateau(crowd) {
+    if (Maps[TOP_TO]) return;
     for (const person of crowd) {
       const b = person.body;
       if (b.y < 300 && b.x < 40) {
@@ -1246,6 +1288,7 @@
     ...FLAGS.map((f) => ({ base: f.base, box: [f.x1 - 14, f.top - 8, f.x2 + 14, f.base + 2], draw: (c, t) => drawFlag(c, f, t) })),
     { base: DEPART_SIGN.base + 14, box: [DEPART_SIGN.x - 42, DEPART_SIGN.base - 92, DEPART_SIGN.x + 42, DEPART_SIGN.base + 12], draw: drawDepartSign },
     { base: LAKE.base + 6, box: [LAKE.x - 62, LAKE.base - 104, LAKE.x + 50, LAKE.base + 2], draw: drawLakeSign },
+    { base: SUMMIT.base + 4, box: [SUMMIT.x - 30, SUMMIT.base - 70, SUMMIT.x + 38, SUMMIT.base + 2], draw: drawSummitSign },
   ];
   // Le rectangle d'un perso (pour repasser ce qui est devant lui), ses pieds, et qui il est.
   function figures(crowd, npcs) {
@@ -1568,6 +1611,12 @@
     lastT = null;
   }
 
+  // Suis-je en haut (le plateau, où part le sentier du Sommet) ? null tant que je ne suis pas là.
+  const high = () => {
+    const me = lastCrowd.find((p) => p.isMe);
+    return me ? me.body.y < 300 : null;
+  };
+
   // ctxRef : le contexte du dessin en cours (les PNJ se dessinent dans la liste triée par profondeur).
   const draw = (ctx, t, crowd) => {
     ctxRef = ctx;
@@ -1583,13 +1632,18 @@
     climbs: [LADDER],
     sky: { colors: ["#6d86c8", "#a3b6e4", "#e6c7e6", "#f2dcef"], bottom: 460 },
     exits: [
-      // La Station, au bout de la route à droite ; le Lac gelé, par la route du bas à gauche (pas encore là).
+      // La Station, au bout de la route à droite. À gauche, deux chemins sur le même bord : du plateau du haut, le
+      // sentier du Sommet ; de la route du bas, le Lac gelé. app.js ne regarde pas la hauteur pour un bord : chaque
+      // sortie ne donne sa carte que si l'on est à sa hauteur (avant d'être là, les deux, pour précharger).
       { side: "right", to: RIGHT_TO, get spawn() { return Maps[RIGHT_TO]?.fromPiste; } },
-      { side: "left", to: LEFT_TO, get spawn() { return Maps[LEFT_TO]?.fromPiste; } },
+      { side: "left", get to() { return high() === false ? null : TOP_TO; }, get spawn() { return Maps[TOP_TO]?.fromPiste; } },
+      { side: "left", get to() { return high() === true ? null : LEFT_TO; }, get spawn() { return Maps[LEFT_TO]?.fromPiste; } },
     ],
-    // Où arrive celui qui vient de la Station (par la droite) ou du Lac (par la route du bas, à gauche).
+    // Où arrive celui qui vient de la Station (par la droite), du Lac (par la route du bas, à gauche) ou du Sommet
+    // (par le sentier, au bord gauche du plateau).
     fromStation: { x: 1236, y: ROAD_Y - 2, d: -1 },
     fromLac: { x: 44, y: ROAD_Y - 2, d: 1 },
+    fromSommet: { x: 30, y: 234, d: 1 },
     // Le tire-fesse sur l'horloge commune (sound.js : le cliquetis des perches) et ma glisse (le chuintement).
     tow: { speed: SPEED, interval: INTERVAL },
     glide: () => glideState,
