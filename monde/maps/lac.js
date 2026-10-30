@@ -486,8 +486,21 @@
   const CYCLE = 240;
   const BEHIND = 604;                // la profondeur où il marche (derrière ceux qui passent sur la glace)
   const PORCH = { x: 905, y: 566 };
+  // La nuit, il dort dans la cabane. On décide par tour entier (au début de chaque tour, sur l'horloge commune) : le
+  // tour d'avant la nuit, il rentre faire son café et ne ressort pas ; le tour du réveil, il reste couché, se fait un
+  // café et ne sort qu'à la fin. Il ne disparaît donc jamais sous nos yeux.
+  const sleeps = (n) => Boolean(window.WorldSky?.asleep?.("firmin", n * CYCLE));
+  const ZZZ = { x: 985, y: 486 };
   function firminAt(t) {
     const k = mod(t, CYCLE);
+    const n = Math.floor(t / CYCLE);
+    const bed = { x: 975, y: 540, d: 1, phase: "dort", k };
+    if (sleeps(n)) return bed;
+    if (sleeps(n - 1) && k < 171) return bed;
+    if (sleeps(n + 1) && k >= 205) return bed;
+    return dayAt(k);
+  }
+  function dayAt(k) {
     const walk = (u, from, to) => ({ x: from + (to - from) * u, y: BEHIND, moving: true, d: Math.sign(to - from) });
     if (k < 150) return { x: STOOL.x, y: STOOL.y, sit: true, d: -1, phase: "peche", k };
     if (k < 153) return { x: STOOL.x + 6, y: BEHIND, d: 1, phase: "debout", k };
@@ -569,6 +582,7 @@
     chute: ["« Joli. Tu veux un coussin ? »", "« La glace t'a eu. Elle a le temps, elle. »", "« Les fesses d'abord. C'est la technique. »"],
     nuit: ["« Il fait nuit. Regarde en haut, pas moi. »", "« La nuit, Gérard remonte. Je le sais. »"],
     gerard: ["« Tu… tu as eu Gérard ? Remets-le. Doucement. »", "« Gérard ! Tu vas bien, mon vieux ? »"],
+    dort: ["« Zzz… Gérard… »", "« … Mmh ? Il fait nuit. Va dormir. »", "« Zzz… la sortie… à droite… »", "« On frappe pas chez les gens à cette heure-là. »", "« … Ronf. »"],
     dedans: ["« Entrez pas, c'est le bazar ! »", "« Je fais chauffer le café. Deux minutes. »", "« Qui c'est ? … Ah. Toi. »", "« La porte est gelée. Moi aussi. J'arrive. »", "« C'est fermé. C'est toujours fermé. »"],
     marche: ["« Pas maintenant, je vais au chaud. »", "« Je reviens. Garde le trou. »", "« Le café n'attend pas. »"],
   };
@@ -983,8 +997,8 @@
         sfx("toctoc", 915, 530, 0.7);
         say(key, b.x, y, lineFor("porte", person, LINES), t, { dur: 1.4 });
         const f = firminAt(t);
-        const inside = f.phase === "dedans" || f.phase === "entre" || f.phase === "sort";
-        say("firmin", inside ? 975 : f.x, inside ? 470 : f.y - 90, inside ? contextLine("dedans", person) : "« C'est vide. Je suis là, moi. »", t + 0.9, { dur: 2.6 });
+        const inside = f.phase === "dedans" || f.phase === "dort" || f.phase === "entre" || f.phase === "sort";
+        say("firmin", inside ? 975 : f.x, inside ? 470 : f.y - 90, inside ? contextLine(f.phase === "dort" ? "dort" : "dedans", person) : "« C'est vide. Je suis là, moi. »", t + 0.9, { dur: 2.6 });
         return;
       }
       case "fenetre":
@@ -1256,7 +1270,7 @@
     c.rect(WINDOW.x1, WINDOW.y1, WINDOW.x2 - WINDOW.x1, WINDOW.y2 - WINDOW.y1);
     c.clip();
     c.globalCompositeOperation = "lighter";
-    glow(c, WINDOW.x1 + 14, WINDOW.y2 - 4, 26, 0.18 * flame, WARM);
+    glow(c, WINDOW.x1 + 14, WINDOW.y2 - 4, 26, (f.phase === "dort" ? 0.07 : 0.18) * flame, WARM);
     c.globalCompositeOperation = "source-over";
     if (f.phase === "dedans") {
       const k = f.k - 171;
@@ -1284,7 +1298,7 @@
   let smokeAcc = 0;
   function chimney(dt, t) {
     const f = firminAt(t);
-    smokeAcc += dt * (f.phase === "dedans" ? 3.2 : 1.4);
+    smokeAcc += dt * (f.phase === "dedans" ? 3.2 : f.phase === "dort" ? 0.6 : 1.4);
     while (smokeAcc > 1) {
       smokeAcc -= 1;
       puff(CHIMNEY_TOP.x + (Math.random() - 0.5) * 6, CHIMNEY_TOP.y, { kind: "smoke", vx: -8 - Math.random() * 6, vy: -22 - Math.random() * 10, life: 4 + Math.random() * 2, r: 4, grow: 2.2 });
@@ -1300,6 +1314,19 @@
     FIRMIN.x = f.x;
     FIRMIN.y = f.y;
     if (f.phase === "dedans") return null;
+    if (f.phase === "dort") {
+      // Il ronfle : des « z » sortent de la fenêtre.
+      return { x: ZZZ.x, y: WINDOW.y2, draw: () => {
+        const c = ctxRef;
+        c.save();
+        for (let i = 0; i < 3; i += 1) {
+          const age = mod(t * 0.45 + i / 3, 1);
+          c.globalAlpha = Math.sin(age * Math.PI) * 0.85;
+          Ink.signText(c, "z", ZZZ.x + age * 18 + Math.sin(age * 6 + i) * 3, ZZZ.y - age * 34, { size: 12 + age * 9, color: "#fff2c4", seed: 5 + i });
+        }
+        c.restore();
+      } };
+    }
     const lean = f.sit ? Math.sin(t * 0.6) * 0.03 : f.phase === "debout" ? -0.06 : 0;
     pose(FIRMIN, { vx: f.moving ? 60 * (f.d || 1) : 0, d: f.d, dt, sit: Boolean(f.sit), lean });
     // Ses prises : le poisson jaillit du trou (seulement en direct, pas en rattrapant une absence).
