@@ -693,7 +693,8 @@
     const seat = seatAt(ride.k, t);
     if (seat.line) {
       const p = pointAt(seat.line, seat.d);
-      if (ride.lastD !== null && ride.lastLine === seat.line) {
+      // Au retour d'arrière-plan, le siège a sauté plus loin : on ne rejoue pas les poulies passées sans nous.
+      if (ride.lastD !== null && ride.lastLine === seat.line && Math.abs(seat.d - ride.lastD) < seat.speed * 0.5) {
         for (const pulley of seat.line.pulleys) {
           if ((ride.lastD - pulley) * (seat.d - pulley) <= 0 && ride.lastD !== seat.d) {
             sfx("clac", p.x, 0.5 + 0.5 * p.s);
