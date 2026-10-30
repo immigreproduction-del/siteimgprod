@@ -24,6 +24,7 @@
   const W = 1280;
   const H = 720;
   const LOOK_KEY = "monde-look";
+  const LOOK_AUTO_KEY = "monde-look-auto";   // l'apparence est encore celle tirée au hasard
   // Cette page : le serveur n'en garde qu'une en ligne par compte (une nouvelle page coupe l'ancienne).
   const TAB = Array.from(crypto.getRandomValues(new Uint8Array(9)), (byte) => (byte % 36).toString(36)).join("");
   const PLACE_KEY = "monde-place";      // où j'étais en partant (carte et position), sur cet appareil
@@ -121,8 +122,9 @@
         return saved;
       }
     } catch {}
+    // Tirée au hasard, et marquée comme telle : une apparence choisie sur un autre appareil passe devant (compte.js).
     const look = { c: Math.floor(Math.random() * Art.COLORS.length), e: 0, h: 0 };
-    try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch {}
+    try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); localStorage.setItem(LOOK_AUTO_KEY, "1"); } catch {}
     return look;
   }
 
@@ -143,7 +145,13 @@
     placeSavedAt = now;
     try { localStorage.setItem(PLACE_KEY, JSON.stringify({ map: world.mapId, x: Math.round(body.x), y: Math.round(body.y), d: body.d })); } catch {}
   }
-  function saveLook() { try { localStorage.setItem(LOOK_KEY, JSON.stringify(world.look)); } catch {} }
+  // picked : choisie dans l'apparence (elle n'est plus tirée au hasard).
+  function saveLook(picked = false) {
+    try {
+      localStorage.setItem(LOOK_KEY, JSON.stringify(world.look));
+      if (picked) localStorage.removeItem(LOOK_AUTO_KEY);
+    } catch {}
+  }
 
   // ---------- Personnages ----------
 
@@ -1675,7 +1683,7 @@
         else button.textContent = item.short || item.label;
         button.addEventListener("click", () => {
           world.look = { ...world.look, [key]: value };
-          saveLook();
+          saveLook(true);
           if (world.me) world.me.look = world.look;
           send({ t: "look", look: world.look });
           render();
@@ -2033,6 +2041,9 @@
     if (!window.ImmigreOnline) return setStatus("off", "Le mode en ligne n'est pas disponible.");
     setStatus("connecting");
     await Maps.ready;
+    // Ma sauvegarde du compte (apparence, sac, jauges, dernier endroit) arrive avant qu'on lise quoi que ce soit.
+    await window.WorldCompte?.sync();
+    world.look = loadLook();
     $("#mondeLoading")?.remove();
     buildEmotes();
     buildLook();
