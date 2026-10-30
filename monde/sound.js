@@ -1057,6 +1057,32 @@
       return [waves, foam, lfo(waves.gain.gain, 0.13, 0.2), lfo(foam.gain.gain, 0.13, 0.03), loop(out, { type: "bandpass", freq: 300, vol: 0.06 }),
         every(5, 12, () => SFX.gull(placed(out, 0.6)))];
     },
+    // Le Sahara : la tempête de vent. Un souffle de fond qui enfle à chaque rafale (la même pour tous : sahara.js
+    // la calcule sur l'horloge commune), un sifflement aigu qui monte avec elle et ne tient jamais la même note,
+    // le sable qui crépite contre soi, et dans les accalmies, presque rien.
+    sahara: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 340, q: 0.6, vol: 0.06 });
+      const whistle = loop(out, { brown: false, type: "bandpass", freq: 900, q: 9, vol: 0 });
+      const grit = loop(out, { brown: false, type: "bandpass", freq: 2800, q: 0.7, vol: 0 });
+      let pitch = 900;
+      return [wind, whistle, grit, lfo(wind.filter.frequency, 0.07, 90),
+        every(0.35, 0.6, () => {
+          const air = window.WorldMaps?.sahara?.weather?.(sharedNow() / 1000);
+          if (!air) return;
+          const g = air.gust;
+          wind.gain.gain.setTargetAtTime(0.05 + 0.2 * g, now(), 0.35);
+          wind.filter.frequency.setTargetAtTime(300 + 260 * g, now(), 0.5);
+          grit.gain.gain.setTargetAtTime(0.035 * g * g, now(), 0.4);
+          // Le sifflement erre d'une note à l'autre, plus haut et plus fort au cœur de la rafale.
+          pitch += (700 + 1100 * g + (Math.random() - 0.5) * 500 - pitch) * 0.35;
+          whistle.filter.frequency.setTargetAtTime(pitch, now(), 0.25);
+          whistle.gain.gain.setTargetAtTime(0.022 * Math.max(0, g - 0.25) * (0.6 + Math.random() * 0.4), now(), 0.3);
+        }),
+        every(4, 11, () => {
+          const g = window.WorldMaps?.sahara?.weather?.(sharedNow() / 1000)?.gust || 0;
+          if (g > 0.3) hiss(placed(out, 0.5), { dur: 1.2 + Math.random(), vol: 0.02 * g, type: "bandpass", freq: 1200 + Math.random() * 900, f1: 1800 + Math.random() * 1200, q: 6, attack: 0.4 });
+        })];
+    },
     // Le Grand Erg : le vent sur le sable, qui enfle à chaque rafale et rugit dans la tempête de sable (la même pour
     // tous : erg.js la calcule sur l'horloge commune), le sable qui crépite, un sifflement au loin, et la nuit,
     // les grillons.

@@ -1,5 +1,5 @@
-/* Armadillo — le dispensaire du Dr E.J. Paulson, à la sortie du Grand Erg : on y arrive par le bord gauche (le bord
-   droit de l'Erg). Premier lieu de la région western.
+/* Armadillo — le dispensaire du Dr E.J. Paulson, à la sortie du Sahara : on y arrive par le bord gauche (le bord
+   droit du Sahara). Premier lieu de la région western.
    Le décor est une illustration (assets/monde/armadillo/armadillo.webp, ciel détouré : le vrai ciel passe derrière) ;
    la cloche, l'enseigne au caducée, les fils et tout ce qui vit sont posés par-dessus. devant.webp garde les poteaux du
    porche, le poteau télégraphique, les buissons et les rochers : ils repassent devant qui est derrière eux.
@@ -1668,8 +1668,8 @@
     depth: (y, body) => scaleAt(y === null ? Math.min(backAt(body.x / K, 0), body.y / K) : y / K),
     sky: { colors: ["#3d8fe8", "#86c2f6", "#ffd6a6", "#ffeacc"], bottom: P(480) },
     exits: [
-      // Le bord gauche : retour au Grand Erg, sur le sable de son bord droit.
-      { side: "left", to: "erg", spawn: { x: 1240, y: 538, d: -1 } },
+      // Le bord gauche : retour au Sahara, sur le sable de son bord droit.
+      { side: "left", to: "sahara", spawn: { x: 1240, y: 518, d: -1 } },
       // Le bord droit : la gare d'Armadillo, sur le ballast entre les rails.
       { side: "right", to: "armagare", spawn: { x: 40, y: 535, d: 1 } },
     ],

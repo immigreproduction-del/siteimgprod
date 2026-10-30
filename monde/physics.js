@@ -20,7 +20,9 @@
      meuble ; on longe ce contour et on bute de côté contre un meuble qui avance). Sauter y saute sur place et
      retombe à la même profondeur, sauf contre le fond (leap(x) le permet) : un vrai saut, vers les plateformes.
    - waters : zones d'eau où l'on nage.
-   - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs. */
+   - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs.
+   - wind(x, y, t) → px/s : un vent (négatif : vers la gauche) qui s'ajoute à la marche et aux sauts, sur
+     l'horloge commune. Au sol, à l'arrêt, seule une rafale (au-delà de 100 px/s) fait glisser, et à moitié. */
 (() => {
   "use strict";
 
@@ -387,7 +389,8 @@
         body.vx = Math.max(-max, Math.min(max, body.vx + slope * SLIDE_ACCEL * 0.35 * dt));
       } else body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
     } else {
-      const target = dir * WALK * (body.pace || 1) * (body.ground?.stairs ? pace(body.ground) : 1);
+      const blow = map.wind ? map.wind(body.x, body.y, t) : 0;
+      const target = dir * WALK * (body.pace || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
       const accel = body.ground ? ACCEL : AIR_ACCEL;
       // En l'air, on garde l'élan d'un toboggan ou d'un jet tant qu'on va dans le même sens.
       const keep = !body.ground && Math.abs(body.vx) > WALK && Math.sign(body.vx) === (dir || Math.sign(body.vx));

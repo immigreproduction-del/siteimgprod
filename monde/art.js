@@ -1656,7 +1656,18 @@
     ctx.restore();
   }
 
+  // Penché face au vent (person.windLean, posé par une carte venteuse) : tout le perso tourne autour des pieds.
   function drawCharacter(ctx, person, x, y, now) {
+    if (!person.windLean) return drawBody(ctx, person, x, y, now);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(person.windLean);
+    ctx.translate(-x, -y);
+    drawBody(ctx, person, x, y, now);
+    ctx.restore();
+  }
+
+  function drawBody(ctx, person, x, y, now) {
     const { body, anim, look } = person;
     const time = now / 1000;
     const color = COLORS[look?.c]?.body || COLORS[0].body;

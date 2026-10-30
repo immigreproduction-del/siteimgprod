@@ -24,14 +24,14 @@
    - l'arbre mort : on toque au tronc ; au-dessus de la jarre enterrée (en coupe sous le sol) : on tape ;
    - les reflets dans le sable (trois par jour, ailleurs chaque jour) : on creuse, trois coups, et on
      déterre quelque chose ;
-   - la flèche ARMADILLO, qui fait un tour sur son poteau.
+   - la flèche SAHARA, qui fait un tour sur son poteau.
    Passer : on laisse des traces de pas que le vent efface. Atterrir : la colonne grince, la charrette
    craque, les tapis roulés font trampoline, l'arbre perd ses brindilles. La grande dune et la petite sont
    des toboggans.
    Chemins : sol → petite dune → bloc de gauche ; petite dune (toboggan) → bloc du bas → bloc du haut →
    grande dune → toboggan → treuil du puits ; dalle herbue → chapiteau de la colonne ; margelle → treuil ;
    charrette → tapis (rebond) → branches ; socle → branches de l'arbre → sa pointe.
-   Le bord gauche mène à l'Oasis, le bord droit à Armadillo.
+   Le bord gauche mène à l'Oasis, le bord droit au Sahara (puis Armadillo).
    Entre la colonne et le puits, rien ne réagit : la place est gardée pour l'arrivée du train (stop). */
 (() => {
   "use strict";
@@ -2351,7 +2351,7 @@
     c.globalAlpha = before;
   }
 
-  // ---------- La flèche ARMADILLO (c'était « BIENTÔT ») ----------
+  // ---------- La flèche SAHARA (c'était « BIENTÔT », puis « ARMADILLO ») ----------
   // ↓ devant : elle fait un tour sur son poteau. Le vent la fait trembler, la tempête la secoue dans tous les
   // sens.
   const POST = { x: 1615, w: 14, top: 634, bottom: 686 };
@@ -2366,7 +2366,7 @@
     return angle + Math.sin(t * 2.1) * 0.1 * air.gust + Math.sin(t * 6.3) * 1.3 * air.storm;
   }
   function signText(c) {
-    Ink.signText(c, "ARMADILLO", 1612, 660, { size: 11, color: "#fff4e0", seed: 91, line: 3.2 });
+    Ink.signText(c, "SAHARA", 1612, 660, { size: 13, color: "#fff4e0", seed: 91, line: 3.2 });
   }
   function sign(c, t) {
     const angle = signAngle(t);
@@ -2387,7 +2387,7 @@
     if (k > 0.25) signText(c);
     c.restore();
   }
-  const SOON_LINES = ["par là : Armadillo", "le docteur est par là", "Armadillo, tout droit", "là-bas, on soigne les coups de soleil"];
+  const SOON_LINES = ["par là : le Sahara", "attention, ça souffle", "le Sahara, puis Armadillo", "tiens ton chapeau, là-bas"];
   function soonSign(person, t) {
     spinAt = t;
     spinTurns = 1;
@@ -2905,8 +2905,8 @@
     exits: [
       // Retour à l'Oasis, sur le sable du bord droit.
       { side: "left", to: "oasis", spawn: { x: 1240, y: 514, d: -1 } },
-      // Armadillo, en bas à gauche, sur la terre battue devant le dispensaire.
-      { side: "right", to: "armadillo", spawn: { x: 40, y: 681, d: 1 } },
+      // Le Sahara, sur le sable du bord gauche.
+      { side: "right", to: "sahara", spawn: { x: 40, y: 485, d: 1 } },
     ],
     // L'arrêt du train (la Gare choisit l'endroit exact) : x1, x2 et le sol, en coordonnées de la carte.
     stop: TRAIN_STOP,

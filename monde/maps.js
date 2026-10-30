@@ -3,6 +3,9 @@
 
    Ce qu'une carte décrit (voir physics.js pour le détail) :
    - surfaces, climbs, waters, launchers : où l'on marche, grimpe, nage, est propulsé ;
+   - wind(x, y, t) → px/s : le vent qui pousse les persos (physics.js), négatif vers la gauche, sur l'horloge commune ;
+     une carte qui en a un peut pencher les persos en posant person.windLean (radians, + : la tête vers la droite),
+     qu'elle remet à 0 dans leave() ;
    - exits : bords de l'écran (left/right/top/bottom) ou portes vers une autre carte ;
    - paintSky / paintBack / paintFront : décor dessiné une fois ;
    - animateSky / animate / animateFront : ce qui bouge, à chaque image (animate et animateFront
