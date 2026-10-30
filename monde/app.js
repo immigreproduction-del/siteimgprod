@@ -982,6 +982,27 @@
       if (key === "landed" && (Math.abs(body.bounced - at) < 0.05 || body.swim)) continue;
       Sound.play(name, { x: body.x, vol, k: Math.max(0, Math.min(1, (body.landSpeed || 0) / 1100)) });
     }
+    footsteps(person, vol);
+  }
+
+  // Bruits de pas : une carte qui le dit (map.steps : "snow", ou (body) => "snow" | null selon l'endroit)
+  // fait craquer chaque pas de ceux qui marchent au sol. Un pas tous les STRIDE px parcourus.
+  const STRIDE = 34;
+  const STEP_SOUNDS = { snow: "snowstep" };
+  function footsteps(person, vol) {
+    const { body, anim } = person;
+    const steps = world.map.steps;
+    const last = anim.stepX ?? body.x;
+    anim.stepX = body.x;
+    // Skis ou luge sur une neige de glisse : ça file, pas de pas.
+    if (!steps || !body.ground || body.swim || body.sit || (body.gear && body.ground.glide) || vol <= 0) { anim.stride = 0; return; }
+    const kind = typeof steps === "function" ? steps(body) : steps;
+    const name = STEP_SOUNDS[kind];
+    if (!name) return;
+    anim.stride = (anim.stride || 0) + Math.abs(body.x - last);
+    if (anim.stride < STRIDE) return;
+    anim.stride = 0;
+    Sound.play(name, { x: body.x, vol: vol * 0.9, k: Math.min(1, Math.abs(body.vx) / 400) });
   }
 
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.

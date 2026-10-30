@@ -471,6 +471,17 @@
     // Une vanne rouillée qu'on tourne : trois grincements.
     creak: (o) => { for (let i = 0; i < 3; i += 1) tone(o, { type: "sawtooth", f0: 190 + i * 35, f1: 150 + i * 50, t0: i * 0.22, dur: 0.2, vol: 0.05, attack: 0.03, filter: { type: "bandpass", freq: 900, q: 4 } }); },
     crunch: (o) => { for (let i = 0; i < 4; i += 1) hiss(o, { t0: i * 0.07, dur: 0.05, vol: 0.12, freq: 1800 + Math.random() * 1500, q: 0.9 }); },
+    // Un pas dans la neige : le pied qui tasse (souffle sourd) et la neige qui craque en grains (crouch).
+    // Jamais deux pas pareils ; k (0 à 1) : poudreuse légère → neige croûtée qui craque plus.
+    snowstep: (o, k = 0.5) => {
+      const len = 0.13 + Math.random() * 0.06;
+      hiss(o, { dur: len, vol: 0.05, type: "lowpass", freq: 700 + Math.random() * 300, q: 0.7, attack: 0.012, brown: true });
+      hiss(o, { dur: len * 0.9, vol: 0.035, freq: 1100 + Math.random() * 500, f1: 600, q: 1.2, attack: 0.008 });
+      const grains = 5 + Math.floor(Math.random() * 4 + k * 4);
+      for (let i = 0; i < grains; i += 1) {
+        hiss(o, { t0: (i / grains) * len * 0.85 + Math.random() * 0.012, dur: 0.012 + Math.random() * 0.012, vol: 0.03 + k * 0.03 + Math.random() * 0.02, freq: 1800 + Math.random() * 2600, q: 2.5, attack: 0.002 });
+      }
+    },
     spell: (o) => {
       [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(o, { type: "triangle", f0: f, t0: i * 0.06, dur: 0.35, vol: 0.06 }));
       hiss(o, { dur: 0.6, vol: 0.06, type: "highpass", freq: 5000, attack: 0.05 });

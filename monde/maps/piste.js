@@ -1434,7 +1434,6 @@
       if (gliding && Math.abs(b.vx) > 8) leaveMark(person.id, x, y, b.gear === "luge" ? "luge" : "ski", t);
       else if (!gliding && Math.abs(b.vx) > 30) {
         leaveMark(person.id, x, y, "pas", t);
-        if (person.isMe && lastMark.get(person.id)?.x === x) sfx("crunch", x, y, 0.04);
       }
       if (gliding && b.braking && Math.random() < dt * 40) spray(x + Math.sign(b.vx) * 14, y, Math.sign(b.vx), clamp(Math.abs(b.vx) / 500, 0.3, 1), 3);
       else if (gliding && Math.abs(b.vx) > 420 && Math.random() < dt * 12) spray(x - Math.sign(b.vx) * 10, y, -Math.sign(b.vx), 0.3, 1);
@@ -1625,6 +1624,7 @@
 
   Maps.define({
     id: "piste",
+    steps: (b) => (SNOWY.has(b.ground) ? "snow" : null),
     name: "Les Pistes",
     art: { decor: "/assets/monde/piste/piste.webp?v=1" },
     spawn: { x: 1236, y: ROAD_Y - 2, d: -1 },

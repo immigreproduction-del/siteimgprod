@@ -948,7 +948,6 @@
       lastPrint.set(person, { x: b.x, foot });
       prints.push({ x: b.x + (foot ? 2 : -2), y: b.y + (foot ? 1.2 : -0.4), at: t, d: Math.sign(b.vx) });
       if (prints.length > 200) prints.shift();
-      if (person.isMe) sfx("crunch", b.x, b.y, 0.05);
     }
   }
   function drawPrints(c, t) {
@@ -1459,6 +1458,7 @@
 
   Maps.define({
     id: "pistes",
+    steps: (b) => (SNOWY.has(b.ground) ? "snow" : null),
     name: "Le Pied des pistes",
     art: {
       decor: "/assets/monde/pistes/pistes.webp?v=1",

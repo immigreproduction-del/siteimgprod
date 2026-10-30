@@ -16,6 +16,7 @@
    - animateLight(ctx, t, ciel) : lumières peintes après le voile de la nuit (lampadaires…) ;
    - hideFront(ctx, t) : le soir, ce qui passe devant les persos en bougeant (un train), dessiné en
      destination-out sur leur calque, pour qu'ils ne repassent pas devant en reprenant leurs couleurs ;
+   - steps : le bruit des pas au sol, "snow" (neige qui craque), ou (body) => "snow" | null selon l'endroit ;
    - leave() : appelé quand on quitte la carte, pour ranger ce qu'elle a posé hors de la toile ;
    - screen : {x, y, w, h, fit}, l'écran géant où passe la vidéo de screen.js (trou laissé dans paintSky) ;
      fit: "cover" remplit l'écran quitte à rogner le haut et le bas de la vidéo ;

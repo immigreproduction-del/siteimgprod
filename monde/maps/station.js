@@ -869,7 +869,6 @@
       lastPrint.set(person, { x: b.x, y: b.y, foot });
       prints.push({ x: b.x + (foot ? 2 : -2), y: b.y + (foot ? 1.2 : -0.4), at: t, d: Math.sign(b.vx) });
       if (prints.length > 260) prints.shift();
-      if (person.isMe) sfx("crunch", b.x, b.y, 0.05);
     }
   }
   function drawPrints(c, t) {
@@ -1659,6 +1658,7 @@
 
   Maps.define({
     id: "station",
+    steps: (b) => (SNOWY.has(b.ground) && !b.ground.stairs ? "snow" : null),
     name: "La Station",
     art: {
       decor: "/assets/monde/station/station.webp?v=1",
