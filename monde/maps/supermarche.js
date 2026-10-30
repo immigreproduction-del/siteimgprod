@@ -303,6 +303,14 @@
     n.period = total;
   }
 
+  // La nuit (1 h–8 h), le magasin reste ouvert mais se vide : chaque tour d'un client est un passage, qui n'a
+  // lieu que si ce client-là est debout au début du tour (dehors ou au fond, on ne le voit ni partir ni arriver).
+  // Le magasinier s'endort debout devant son rayon ; la caissière, seule à tenir, a les paupières lourdes.
+  const Sky = () => window.WorldSky;
+  const visit = (n, lap) => !Sky()?.asleep(`${n.person.id}-${lap}`, lap * n.period - n.offset);
+  const clerk = { y: 0, at: -9, dozing: false };
+  const nap = (k, on, dt) => clamp((k || 0) + (on ? dt * 0.5 : -dt * 2), 0, 1);
+
   // Où est ce client à l'heure t : position, sens, s'il marche, et le bout de trajet en cours.
   function npcAt(n, t) {
     const lap = Math.floor((t + n.offset) / n.period);
@@ -330,6 +338,7 @@
   function updateNpcs(t, dt) {
     for (const n of NPCS) {
       const at = npcAt(n, t);
+      if (!visit(n, at.lap)) { where.delete(n.id); continue; }
       const s = scaleAt(at.y);
       pose(n, at.moving, at.d, at.moving ? n.speed * (n.kid ? 1.8 : 1.4) : 0, dt);
       where.set(n.id, { x: P(at.x), y: P(at.y), s, d: at.d });
@@ -346,19 +355,28 @@
       // Un chariot qui roule grince de temps en temps.
       if (n.cart && at.moving && Math.floor(t / 2.7) !== Math.floor((t - dt) / 2.7)) sfx("cart", at.x, at.y, 0.25 * s);
     }
-    // Le magasinier va et vient devant le rayon de gauche, au milieu de l'allée.
+    // Le magasinier va et vient devant le rayon de gauche, au milieu de l'allée ; la nuit, il s'arrête à mi-chemin
+    // et s'endort debout (il rejoint son va-et-vient au réveil).
     const swing = Math.cos(t * 0.21);
-    const cy = 560 + 60 * (Math.sin(t * 0.21) + 1) / 2;
+    clerk.dozing = Boolean(Sky()?.asleep(CLERK.person.id, t));
+    const goal = clerk.dozing ? 590 : 560 + 60 * (Math.sin(t * 0.21) + 1) / 2;
+    if (t - clerk.at > 1) clerk.y = goal;
+    clerk.at = t;
+    const gap = goal - clerk.y;
+    clerk.y += Math.sign(gap) * Math.min(Math.abs(gap), 12 * dt);
+    const cy = clerk.y;
     const cs = scaleAt(cy);
-    pose(CLERK, Math.abs(swing) > 0.35, -1, 30, dt);
+    pose(CLERK, clerk.dozing ? Math.abs(gap) > 0.5 : Math.abs(swing) > 0.35, -1, 30, dt);
+    CLERK.person.anim.asleep = nap(CLERK.person.anim.asleep, clerk.dozing && Math.abs(gap) < 0.5, dt);
     const cx = edgesAt(cy)[0] + 14;
     where.set(CLERK.id, { x: P(cx), y: P(cy), s: cs, aisle: true, d: -1 });
-    if (Math.floor(t / 23) !== Math.floor((t - dt) / 23)) {
+    if (Math.floor(t / 23) !== Math.floor((t - dt) / 23) && !clerk.dozing) {
       say("pnj-magasinier", cx, cy - topOf(CLERK.person) * cs / K - 30, CLERK.talk[Math.floor(t / 23) % CLERK.talk.length], t, { dur: 2.4 });
       sfx("thunk", cx, cy, 0.25);
     }
     // La caissière se tourne vers le tapis puis vers le client.
     pose(CASHIER, false, Math.sin(t * 0.7) > 0 ? 1 : -1, 0, dt);
+    CASHIER.person.anim.sleepy = 1 - (Sky()?.bustle(t) ?? 1);
     where.set(CASHIER.id, { x: P(1282), y: P(522), s: 1.5, d: CASHIER.person.body.d });
   }
 
@@ -466,7 +484,8 @@
   }
   function talk(person, n, t) {
     const w = where.get(n.id);
-    say(`pnj-${n.id}`, w.x / K, w.y / K - topOf(n.person) * w.s / K - 30, pick(n.talk, person, t), t, { dur: 2.6 });
+    const lines = n === CLERK && clerk.dozing ? ["Zzz…", "Mmh… rupture de stock…", "Je ne dors pas. Je range."] : n.talk;
+    say(`pnj-${n.id}`, w.x / K, w.y / K - topOf(n.person) * w.s / K - 30, pick(lines, person, t), t, { dur: 2.6 });
     sfx("chatter", w.x / K, w.y / K, 0.8);
   }
 

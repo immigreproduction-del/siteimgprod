@@ -402,7 +402,28 @@
     const k = (local - leg.walkStart) / (leg.end - leg.walkStart || 1);
     return { x: leg.x + (leg.to - leg.x) * k, act: null, since: 0, key: "" };
   }
-  const barista = { x: 745, d: 1, act: null, since: 0, key: "", orderAt: -9, orderFor: "" };
+  const barista = { x: 745, d: 1, act: null, since: 0, key: "", orderAt: -9, orderFor: "", wokeAt: -99 };
+
+  // ---------- La nuit (1 h–8 h) ----------
+  // Le Kafé ne ferme pas, mais il se vide : le poète et le lecteur rentrent dormir, l'habitué s'endort sur son
+  // tabouret, la barista somnole au comptoir. Le dev, lui, ne dort jamais. Tout se décide au début d'un créneau
+  // de conversation (80 s, heure commune), quand chacun est à sa place : on part par la porte, on revient le matin.
+  const SLOT = 80;
+  const dort = (person, t) => Boolean(window.WorldSky?.asleep(person.id, t));
+  // "here" (là tout le créneau), "out" (il s'en va), "in" (il arrive), "gone" (chez lui).
+  function nightOf(person, t) {
+    const start = Math.floor(t / SLOT) * SLOT;
+    const now = dort(person, start);
+    const was = dort(person, start - SLOT);
+    return now ? (was ? "gone" : "out") : was ? "in" : "here";
+  }
+  const reverse = (path) => [...path].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? path[list.length - 2 - i].slice(2) : [])]);
+  // Le chemin de la porte : en partant (out) ou en arrivant (in, à l'envers) ; null une fois rentré chez soi.
+  function doorway(out, night, local) {
+    const trip = out.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
+    if (local < trip) return { state: "walk", ...along(night === "out" ? out : reverse(out), local) };
+    return night === "out" ? { state: "gone", x: out[0][0], y: out[0][1], d: 1, moving: false, air: false } : null;
+  }
 
   // Le poète : assis au bout de la banquette, il monte au micro toutes les quatre minutes (heure commune).
   const POET_PERIOD = 240;
@@ -431,10 +452,15 @@
   }
   const BACKWARD = [...POET_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? POET_PATH[list.length - 2 - i].slice(2) : [])]);
   // Où est le poète : assis, en route, au micro, ou sur le retour.
+  // La nuit, il rentre par la porte (son tour de 240 s fait trois créneaux : il est assis à chaque début).
+  const POET_OUT = [[POET_SEAT[0], POET_SEAT[1], 0.6, true], [520, FLOOR_Y, 2.9, false], [DOOR.x + 12, FLOOR_Y]];
   function poetAt(t) {
     const lap = Math.floor(t / POET_PERIOD);
     const local = t - lap * POET_PERIOD;
     const poem = deal(POEMS, lap);
+    const night = nightOf(POET, t);
+    if (night === "gone") return { state: "gone", x: POET_SEAT[0], y: POET_SEAT[1], d: -1, lap, poem };
+    if (night !== "here") return { ...(doorway(POET_OUT, night, t % SLOT) || { state: "seat", x: POET_SEAT[0], y: POET_SEAT[1], d: -1 }), lap, poem };
     if (local < POET_GO) return { state: "seat", x: POET_SEAT[0], y: POET_SEAT[1], d: -1, lap, poem };
     const go = local - POET_GO;
     if (go < POET_TRIP) return { state: "walk", ...along(POET_PATH, go), lap, poem };
@@ -498,7 +524,6 @@
       ["Quelqu'un a laissé un parapluie.", "C'est le tien.", "Le mien est noir.", "Celui-là aussi.", "Le mien a un trou.", "Regarde.", "…Il a un trou.", "Bon retour à la maison, parapluie."],
     ],
   };
-  const SLOT = 80;
   // Un ordre de passage fixé pour chaque tour du jeu de cartes (le même pour tous), sans répétition dans un tour.
   function deal(list, n) {
     const round = Math.floor(n / list.length);
@@ -514,7 +539,12 @@
     const slot = Math.floor(t / SLOT);
     const lap = Math.floor(slot / 3);
     const kind = slot % 3 === 0 ? "bench" : (slot % 3 === 1) === (lap % 2 === 0) ? "bar" : "mezz";
-    return { kind, slot, lines: deal(TALKS[kind], lap), local: t - slot * SLOT };
+    // La nuit, pas de scène si l'un des deux dort, est parti ou va et vient par la porte.
+    const start = slot * SLOT;
+    const regular = !dort(REGULAR, start);
+    const off = kind === "bench" ? !regular || nightOf(POET, start) !== "here"
+      : kind === "bar" ? !regular || dort(BARISTA, start) : nightOf(READER, start) !== "here";
+    return { kind, slot, off, lines: deal(TALKS[kind], lap), local: t - slot * SLOT };
   }
   // Une réplique toutes les 3,8 s, après l'arrivée ; puis chacun retourne à sa place.
   const TALK = { start: { bench: 8, mezz: 4.5, bar: 3 }, gap: 3.8, back: 52 };
@@ -537,17 +567,18 @@
   }
   // Où sont l'habitué et le développeur à l'instant t.
   function regularAt(scene) {
-    if (scene.kind !== "bench") return { state: "home", x: REG_STOOL[0], y: REG_STOOL[1], d: -1 };
+    if (scene.kind !== "bench" || scene.off) return { state: "home", x: REG_STOOL[0], y: REG_STOOL[1], d: -1 };
     const at = travel(REG_PATH, REG_BACK, REG_TRIP, scene.local, REG_STOOL);
     return { ...at, d: at.state === "away" ? 1 : at.state === "home" ? -1 : at.d };
   }
   function devAt(scene) {
-    if (scene.kind !== "mezz") return { state: "home", x: DEV_HOME[0], y: DEV_HOME[1], d: 1 };
+    if (scene.kind !== "mezz" || scene.off) return { state: "home", x: DEV_HOME[0], y: DEV_HOME[1], d: 1 };
     const at = travel(DEV_PATH, DEV_BACK, DEV_TRIP, scene.local, DEV_HOME);
     return { ...at, d: at.state === "away" ? -1 : at.state === "home" ? 1 : at.d };
   }
   // La réplique du moment (index), ou -1.
   function lineAt(scene) {
+    if (scene.off) return -1;
     const k = Math.floor((scene.local - TALK.start[scene.kind]) / TALK.gap);
     return k >= 0 && k < scene.lines.length && TALK.start[scene.kind] + k * TALK.gap < TALK.back - 2 ? k : -1;
   }
@@ -556,7 +587,12 @@
   const READ_PATH = [[1428, 292, 0.5, true], [1404, MEZZ.y, 3.4, false], [1300, MEZZ.y]];
   const READ_BACK = [...READ_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? READ_PATH[list.length - 2 - i].slice(2) : [])]);
   const READ_TRIP = READ_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
+  // La nuit, il descend l'escalier et sort par la porte (le matin, l'inverse).
+  const READ_OUT = [[1428, 292, 0.5, true], [1446, MEZZ.y, 0.5, false], [1514, MEZZ.y, 1.8, false], [LANDING.x, LANDING.y, 2.4, false], [1431, FLOOR_Y, 9.4, false], [DOOR.x + 12, FLOOR_Y]];
   function readerAt(scene) {
+    const night = nightOf(READER, scene.slot * SLOT);
+    if (night === "gone") return { state: "gone", x: 1428, y: 292, d: 1 };
+    if (night !== "here") return doorway(READ_OUT, night, scene.local) || { state: "home", x: 1428, y: 292, d: 1 };
     const local = scene.local - 12;
     if (scene.kind === "mezz" || local < 0) return { state: "home", x: 1428, y: 292, d: 1 };
     if (local < READ_TRIP) return { state: "walk", ...along(READ_PATH, local) };
@@ -570,7 +606,8 @@
   let dev = devAt(scene);
   let lastLine = "";
 
-  // Les passants, derrière la vitrine : un toutes les 13 s, parfois un chat.
+  // Les passants, derrière la vitrine : un toutes les 13 s, parfois un chat. La nuit, la rue se vide (les chats
+  // restent : ils ne dorment pas, eux).
   const PASSERS = [
     npc("passant-0", "", { c: 0, e: 0, h: 2, p: persoOf(0) }),
     npc("passant-1", "", { c: 1, e: 1, h: 9, p: persoOf(2) }),
@@ -728,6 +765,7 @@
         onImage(ctx, (c) => cat(c, x, STREET.y, d, t));
         continue;
       }
+      if (window.WorldSky?.asleep(`rue-${k}`, k * STREET.slot)) continue;
       const person = PASSERS[(h >> 5) % PASSERS.length];
       pose(person, { moving: true, d, speed: speed * 4, dt });
       drawPerson(ctx, person, x, STREET.y, STREET.s, now);
@@ -1405,6 +1443,7 @@
   // Le lecteur, sur le bout gauche du canapé de la mezzanine.
   const READER_AT = [1428, 292];
   function drawReader(ctx, t, now) {
+    if (rd.state === "gone") return;
     const { x, y } = rd;
     const s = SCALE;
     pose(READER, { moving: rd.moving, d: rd.d, speed: 140, sit: rd.state === "home" });
@@ -1462,6 +1501,7 @@
     drawPerson(ctx, REGULAR, reg.x, reg.y, SCALE, now);
   }
   function drawPoet(ctx, now) {
+    if (poet.state === "gone") return;
     pose(POET, { moving: poet.moving, d: poet.d, speed: 140, sit: poet.state === "seat" || poet.state === "show", dt: 0 });
     POET.body.ground = poet.air ? null : {};
     drawPerson(ctx, POET, poet.x, poet.y, SCALE, now);
@@ -1534,7 +1574,21 @@
     { id: "regular", x1: 1100, x2: 1205 },
   ];
   const spotAt = (body) => (body.ground === FLOOR && !body.sit ? FLOOR_SPOTS.find((s) => body.x >= P(s.x1) && body.x < P(s.x2)) || null : null);
+  // Qui dort ou n'est pas là (la nuit) : il ne parle pas de lui-même.
+  const resting = (who) => (who === "poet" && poet.state === "gone") || (who === "reader" && rd.state === "gone")
+    || (who === "regular" && reg.sleep) || (who === "barista" && barista.act === "doze");
+  // S'endormir ou se réveiller en douceur (anim.asleep de 0 à 1 : les yeux, les Z).
+  const nap = (k, on, dt) => Math.max(0, Math.min(1, (k || 0) + (on ? dt * 0.5 : -dt * 2)));
+  // Quelqu'un passe la porte (un PNJ qui rentre chez lui ou revient) : la clochette.
+  function ring(t) {
+    bell = { at: t };
+    sfx("doorbell", DOOR.x, 420, 0.7);
+  }
   function npcSay(who, text, t, dur = 2.6) {
+    // Parti : rien. L'habitué endormi ronfle ; la barista se réveille pour répondre.
+    if ((who === "poet" && poet.state === "gone") || (who === "reader" && rd.state === "gone")) return;
+    if (who === "regular" && reg.sleep) text = "Zzz…";
+    if (who === "barista" && barista.act === "doze") barista.wokeAt = t;
     const where = {
       barista: [barista.x, headOf(BARISTA, BARISTA_FEET, BARISTA_SCALE) - 28],
       regular: [reg.x, headOf(REGULAR, reg.y, SCALE) - 28],
@@ -1978,7 +2032,7 @@
   function life(t, dt, crowd) {
     const now = performance.now();
     scene = sceneAt(t);
-    const chatting = scene.kind === "bar" && scene.local > 1 && scene.local < TALK.back;
+    const chatting = scene.kind === "bar" && !scene.off && scene.local > 1 && scene.local < TALK.back;
     // Une commande en cours (le verre se remplit) : la barista va à la machine et le dit.
     let order = null;
     for (const person of crowd) {
@@ -2003,8 +2057,10 @@
       if (now < (drink.ready || 0)) order = person;
     }
     const busy = order || t - barista.orderAt < 3;
+    // La nuit, sans commande, elle somnole accoudée au milieu du comptoir ; un client la réveille un moment.
+    const doze = !busy && !chatting && dort(BARISTA, t) && t - barista.wokeAt > 12;
     // Une conversation au comptoir : la barista vient près du tabouret de l'habitué (et essuie, sans rien dire).
-    const plan = !busy ? (chatting ? { x: 1075, act: "wipe", since: scene.local, key: `talk-${scene.slot}`, quiet: true } : routineAt(t)) : barista.orderCase ? { x: 600, act: "case", since: t - barista.orderAt, key: `order-${barista.orderAt}` }
+    const plan = !busy ? (chatting ? { x: 1075, act: "wipe", since: scene.local, key: `talk-${scene.slot}`, quiet: true } : doze ? { x: 905, act: "doze", since: 0, key: "doze" } : routineAt(t)) : barista.orderCase ? { x: 600, act: "case", since: t - barista.orderAt, key: `order-${barista.orderAt}` }
       : { x: 745, act: "pull", since: t - barista.orderAt, key: `order-${barista.orderAt}` };
     const dx = plan.x - barista.x;
     const step = 210 * dt;
@@ -2027,6 +2083,7 @@
       else if (plan.act) barista.d = plan.x < 800 ? 1 : -1;
     }
     pose(BARISTA, { moving: Math.abs(dx) > 1.5, d: barista.d, speed: 180, dt });
+    BARISTA.anim.asleep = nap(BARISTA.anim.asleep, barista.act === "doze", dt);
     // Le poète.
     const before = poet;
     poet = poetAt(t);
@@ -2047,6 +2104,7 @@
       }
     }
     if (before.state === "show" && poet.state === "walk" && !firstFrame) applause(t);
+    if ((before.state === "gone") !== (poet.state === "gone") && !firstFrame) ring(t);
     for (const person of [REGULAR, READER, DEV]) {
       person.body.time += dt;
       person.anim.breath += dt;
@@ -2054,7 +2112,12 @@
     // L'habitué et le développeur vont rejoindre quelqu'un, puis reviennent.
     reg = regularAt(scene);
     dev = devAt(scene);
+    const was = rd;
     rd = readerAt(scene);
+    if ((was.state === "gone") !== (rd.state === "gone") && !firstFrame) ring(t);
+    // La nuit, l'habitué ne rentre pas : il s'endort sur son tabouret.
+    reg.sleep = dort(REGULAR, scene.slot * SLOT);
+    REGULAR.anim.asleep = nap(REGULAR.anim.asleep, reg.sleep, dt);
     for (const [person, at] of [[REGULAR, reg], [DEV, dev], [READER, rd]]) {
       person.anim.walk += at.moving ? 140 * dt * 0.052 : 0;
       person.anim.turn += (at.d - person.anim.turn) * Math.min(1, dt * 8);
@@ -2071,8 +2134,8 @@
     const chat = Math.floor(t / 23);
     if (chat !== Math.floor((t - dt) / 23) && !firstFrame) {
       const who = ["regular", "reader", "dev", "regular", "poet", "barista"][chat % 6];
-      const talking = scene.local < TALK.back + 7 && speakers[scene.kind].includes(who);
-      if (!talking && (who !== "poet" || poet.state === "seat")) npcSay(who, deal(LINES[who], who === "regular" ? Math.floor(chat / 6) * 2 + (chat % 6 === 3 ? 1 : 0) : Math.floor(chat / 6)), t);
+      const talking = !scene.off && scene.local < TALK.back + 7 && speakers[scene.kind].includes(who);
+      if (!talking && !resting(who) && (who !== "poet" || poet.state === "seat")) npcSay(who, deal(LINES[who], who === "regular" ? Math.floor(chat / 6) * 2 + (chat % 6 === 3 ? 1 : 0) : Math.floor(chat / 6)), t);
     }
     // Le développeur tape par petites rafales.
     if (Math.floor(t / 9) !== Math.floor((t - dt) / 9) && !firstFrame) for (let i = 0; i < 3; i += 1) setTimeout(() => sfx("key", 320, 640, 0.12), i * 90);
@@ -2091,7 +2154,7 @@
           if (t - stage.reacted > 6 && Math.random() < 0.6) {
             stage.reacted = t;
             const who = ["regular", "reader", "dev", "barista"][Math.floor(Math.random() * 4)];
-            setTimeout(() => npcSay(who, pick(LINES.react, `${who}-${t}`), lastT), 1200);
+            if (!resting(who)) setTimeout(() => npcSay(who, pick(LINES.react, `${who}-${t}`), lastT), 1200);
           }
         }
       }

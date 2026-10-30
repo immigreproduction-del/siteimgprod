@@ -800,18 +800,20 @@
 
   // Un Minou caramel avec une fleur, derrière le comptoir. Il accueille ceux qui s'approchent, vient
   // devant ceux qui s'assoient, secoue son shaker quand quelqu'un commande (le verre part de devant lui
-  // et glisse jusqu'au client), essuie le comptoir et fredonne quand il n'y a personne.
+  // et glisse jusqu'au client), essuie le comptoir et fredonne quand il n'y a personne. La nuit (WorldSky.asleep),
+  // il s'endort accoudé au comptoir dès qu'il n'a plus de client ; un client le réveille.
   const BARMAN = {
     id: "", name: "", look: { c: 11, e: 0, h: 9, p: 4 },
     body: { x: BAR.tap, y: BARMAN_Y, vx: 0, vy: 0, ground: { solid: true }, time: 9, d: 1, landed: -9, jumped: -9 },
-    anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: 0, gazeX: 0 },
+    anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: 0, gazeX: 0, asleep: 0 },
     bubbles: [], emote: null, offsetX: 0, offsetY: 0,
   };
-  const barman = { target: BAR.tap, say: "", sayAt: 0, sayUntil: 0, shake: -9, hum: -9, idleAt: 8, wipeDir: 1, wipeAt: 0, seen: new WeakMap(), served: new WeakMap(), sat: new WeakSet() };
+  const barman = { target: BAR.tap, say: "", sayAt: 0, sayUntil: 0, shake: -9, hum: -9, idleAt: 8, wipeDir: 1, wipeAt: 0, busy: -99, seen: new WeakMap(), served: new WeakMap(), sat: new WeakSet() };
   const BARMAN_LINES = {
     hello: ["Bienvenue au Kaf'Bar !", "Salut ! Tu bois quoi ?", "Installe-toi !", "Ça dit quoi ?", "Il fait soif, hein ?"],
     seated: ["Bien installé ?", "Le meilleur tabouret.", "Je m'occupe de toi."],
     idle: ["keur keur", "Qui veut un verre ?", "Il est où mon kebab ?", "Ça glisse, le toboggan ?", "Belle journée."],
+    woken: ["Hein ? … Ah, un client.", "Je dormais pas. Tu bois quoi ?", "Mmh… c'est ouvert, c'est ouvert.", "Quelle heure il est ?"],
     served: { pression: "Une pression, une !", brune: "La brune du château.", neon: "Avec son ombrelle !", diabolo: "Diabolo bien frais.", tournee: "Tournée générale !" },
   };
   const pickLine = (list) => list[Math.floor(Math.random() * list.length)];
@@ -841,10 +843,17 @@
         barmanSays(t, BARMAN_LINES.served[person.drink.i] || "Et voilà !", true);
       }
     }
+    // La nuit, sans client depuis 10 s, il pique du nez ; un client ou une commande le réveille.
+    const woken = Boolean(clients.length || serving);
+    if (woken) barman.busy = t;
+    const dozing = Boolean(window.WorldSky?.asleep("barman", t)) && t - barman.busy > 10;
+    const groggy = woken && BARMAN.anim.asleep > 0.5;
+    BARMAN.anim.asleep = woken ? 0 : clamp(BARMAN.anim.asleep + (dozing ? dt / 2 : -dt), 0, 1);
     // Les nouveaux venus au comptoir, et ceux qui s'assoient sur un tabouret.
     for (const person of clients) {
       const last = barman.seen.get(person);
-      if (last === undefined || t - last > 90) barmanSays(t, person.isMe ? "Salut ! ↓ pour la carte." : pickLine(BARMAN_LINES.hello));
+      if (groggy) barmanSays(t, pickLine(BARMAN_LINES.woken), true);
+      else if (last === undefined || t - last > 90) barmanSays(t, person.isMe ? "Salut ! ↓ pour la carte." : pickLine(BARMAN_LINES.hello));
       barman.seen.set(person, t);
       if (person.body.sit && !barman.sat.has(person)) {
         barman.sat.add(person);
@@ -863,12 +872,13 @@
         // À côté du client (du côté du milieu du comptoir), pour qu'on les voie tous les deux.
         const mid = (BARMAN_RANGE[0] + BARMAN_RANGE[1]) / 2;
         barman.target = clamp(client.body.x + (client.body.x > mid ? -34 : 34), BARMAN_RANGE[0], BARMAN_RANGE[1]);
-      } else if (t > barman.wipeAt) {
+      } else if (dozing) barman.target = body.x;
+      else if (t > barman.wipeAt) {
         barman.wipeDir = -barman.wipeDir;
         barman.target = barman.wipeDir > 0 ? BARMAN_RANGE[1] - 10 : BARMAN_RANGE[0] + 10;
         barman.wipeAt = t + 7 + Math.random() * 4;
       }
-      if (!clients.length && t > barman.idleAt) {
+      if (!clients.length && !dozing && t > barman.idleAt) {
         barman.idleAt = t + 12 + Math.random() * 10;
         if (Math.random() < 0.35) barmanSays(t, pickLine(BARMAN_LINES.idle));
         else barman.hum = t;

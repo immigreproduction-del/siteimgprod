@@ -19,6 +19,8 @@
    Deux bandes de skieurs rentrent des pistes, skis sur l'épaule : Solène et Bertrand s'installent sur la terrasse de
    gauche puis repartent skier ; Jo et Kevin prennent la terrasse de droite puis redescendent en télésiège. Leurs
    conversations ne se répètent pas (un paquet battu sur l'horloge commune). La liftière veille dans sa cabine.
+   La nuit (sky.js), chacun va se coucher à son heure : les terrasses se vident, un couche-tard monte parfois seul,
+   et la liftière somnole.
    Ce qui sert (↓, la flèche jaune le dit) : la porte du chalet (bientôt : la sortie « chalet » est prête, elle
    s'ouvrira toute seule), les tables des terrasses (un chocolat chaud), les parasols (on y rebondit, leur neige
    tombe), les fenêtres, les jardinières et les lanternes du balcon, les cheminées, le réverbère, le grand sapin, la
@@ -50,6 +52,10 @@
   };
   const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const sfx = (name, x, y, vol = 1) => A.sfx(name, x, y, vol);
+  // Le dodo du Kafmonde (sky.js) : qui dort à l'instant t, et la part des gens debout.
+  const Sky = () => window.WorldSky;
+  const asleep = (seed, t) => Boolean(Sky()?.asleep?.(seed, t));
+  const bustle = (t) => Sky()?.bustle?.(t) ?? 1;
   const span = (x1, x2, y, extra = {}) => ({ x1, x2, y1: y, y2: y, ...extra });
   const slope = (x1, y1, x2, y2, extra = {}) => ({ x1, y1, x2, y2, ...extra });
   const path = (points, extra = {}) => points.slice(1).map(([x2, y2], i) => slope(points[i][0], points[i][1], x2, y2, extra));
@@ -702,6 +708,7 @@
     },
     {
       ...npc("jo", "Mamie Jo", { c: 11, e: 0, h: 9, p: persoOf(7), a: 3 }), skis: SKI_COLORS[5], face: 1, group: 1, off: 0, plant: 606,
+      owl: true,     // Mamie Jo ne dort jamais : la nuit, elle monte parfois seule à sa terrasse
       keys: journey([
         { to: [G, GROUND_Y] }, { to: [588, GROUND_Y], act: "walk", skis: "shoulder" }, { to: [588, GROUND_Y], act: "wait", dur: 1.2, skis: "plant" },
         { to: [440, SEATED], act: "hop", dur: 0.8, skis: "planted" }, { to: [440, SEATED], act: "sit", until: 140, skis: "planted" },
@@ -726,12 +733,24 @@
       ]),
     },
   ];
+  // Monte-t-il à la Station au tour k ? Pas s'il dort ; la nuit, même un couche-tard n'y vient que de temps en
+  // temps (seul, si l'autre dort). Décidé au début du tour, quand il est encore sur les pistes.
+  function comes(n, k) {
+    n.comes ??= new Map();
+    if (!n.comes.has(k)) {
+      const t0 = k * CYCLE - n.off;
+      if (n.comes.size > 8) n.comes.clear();
+      n.comes.set(k, (n.owl || !asleep(n.id, t0)) && frac(k * 0.53 + n.group * 3.1) < bustle(t0) * 1.2 + 0.25);
+    }
+    return n.comes.get(k);
+  }
   // Où en est chacun : son cycle (k), son temps dans le cycle (tau), sa position.
   function crewAt(n, t) {
     const tt = t + n.off;
     const k = Math.floor(tt / CYCLE);
     const tau = tt - k * CYCLE;
     n.t0 = t - tau;
+    if (!comes(n, k)) return { off: true, k, tau };
     return { ...where(n.keys, tau, n), k, tau };
   }
 
@@ -812,7 +831,7 @@
       const [a, b] = crew.filter((n) => n.group === group);
       const pa = a.at;
       const pb = b.at;
-      if (!pa || !pb || pa.off) continue;
+      if (!pa || !pb || pa.off || pb.off) continue;
       const tau = pa.tau;
       const k = pa.k;
       // À table : une conversation toutes les 24 s.
@@ -840,11 +859,13 @@
   const BOOTH = { x1: 878, x2: 995, y1: 438, y2: 500 };
   let liftieWave = -99;
   function drawLiftie(c, t, now) {
-    // Elle va d'une vitre à l'autre, et regarde le siège qui arrive à la terrasse.
-    const x = 935 + Math.sin(t * 0.17) * 22;
-    const near = Array.from({ length: COUNT }, (_, k) => chairAt(k, t)).find((ch) => ch.part === "front");
+    // Elle va d'une vitre à l'autre, et regarde le siège qui arrive à la terrasse. La nuit, elle somnole.
+    const dozing = asleep(LIFTIE.id, t);
+    const x = dozing ? 946 : 935 + Math.sin(t * 0.17) * 22;
+    const near = dozing ? null : Array.from({ length: COUNT }, (_, k) => chairAt(k, t)).find((ch) => ch.part === "front");
     const d = near ? Math.sign(near.seatX - x) || 1 : 1;
     pose(LIFTIE, { moving: false, d }, 1 / 60);
+    LIFTIE.person.anim.asleep = dozing ? 1 : 0;
     const wave = t - liftieWave < 1 ? -Math.abs(Math.sin((t - liftieWave) * 9)) * 4 : 0;
     c.save();
     c.beginPath();
@@ -852,6 +873,25 @@
     c.clip();
     c.globalAlpha = 0.92;
     drawPerson(c, LIFTIE, x, 524 + wave, 0.9, now);
+    c.restore();
+    if (dozing) snooze(c, x + 14, 470, now);
+  }
+  // Les z qui montent en grossissant au-dessus d'un dormeur.
+  function snooze(c, x, y, now) {
+    c.save();
+    c.font = `800 12px ${Art()?.FONT || "sans-serif"}`;
+    c.lineWidth = 3;
+    c.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = (now / 2400 + i / 3) % 1;
+      c.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      const zx = x + p * 16 + Math.sin(p * 6 + i) * 3;
+      const zy = y - p * 30;
+      c.strokeStyle = INK;
+      c.strokeText("z", zx, zy);
+      c.fillStyle = "#f2f6ff";
+      c.fillText("z", zx, zy);
+    }
     c.restore();
   }
 
@@ -1018,6 +1058,7 @@
     sapin: ["Brr ! La neige du sapin.", "Elle était perchée. Elle est dans ton cou.", "Le sapin s'est secoué. Pas toi."],
     barriere: ["Elle tient debout grâce à la neige.", "Une barrière. Pour les sapins qui fuguent.", "Un piquet bouge. Il est vivant."],
     cabine: ["Bras dedans en montant, jambes dehors en descendant.", "Le siège ne s'arrête pas. Toi, si.", "Je compte les sièges. Il y en a six. Toujours.", "La roue tourne. Moi aussi, dans ma cabine.", "En bas, Marcel loue des skis. Ici, on les use."],
+    cabineNuit: ["« Mmh… six sièges… toujours… »", "Elle dort. La roue, non.", "« Zzz… Bras dedans… »"],
     panneau: ["« ← Pistes de ski. » La neige sent la descente.", "« Pistes de ski : vertes, bleues, rouges, et la noire. »", "Une flèche. Elle ne dit pas jusqu'où."],
     ange: ["Un ange. Un peu tordu.", "Un ange dans la neige. Avec une aile plus courte.", "Tu fais l'ange. La neige fait la tête."],
     off: ["Terminus. Tout le monde descend.", "Pieds sur la planche. Ça tient.", "En haut ! La vue t'attend.", "Bienvenue à la Station."],
@@ -1106,7 +1147,7 @@
         return;
       case "cabine":
         liftieWave = t;
-        say("liftiere", 935, 410, lineFor("cabine", person), t, { dur: 2.8 });
+        say("liftiere", 935, 410, lineFor(asleep(LIFTIE.id, t) ? "cabineNuit" : "cabine", person), t, { dur: 2.8 });
         sfx("toctoc", 935, 470, 0.4);
         return;
       case "panneau":

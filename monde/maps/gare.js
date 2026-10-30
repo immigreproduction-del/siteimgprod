@@ -60,6 +60,10 @@
   };
   const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const pick = (list, person, t) => list[(hash(person.id) + Math.floor(t / 2)) % list.length];
+  // La nuit, les gens du décor dorment (sky.js) ; seed propre à la gare (le chef d'Armadillo a ses heures à lui).
+  const asleep = (seed, t) => Boolean(window.WorldSky?.asleep?.(`gare-${seed}`, t));
+  // Les voyageurs aux vitres du train : les mêmes ici et à Armadillo (c'est le même train).
+  const riding = (car, D) => !window.WorldSky?.asleep?.(`train-voiture${car}`, D);
   const bubbles = A.bubbles();
   // Une bulle prévue plus tard (une annonce en deux temps) attend son heure : les bulles jettent celles
   // qui sont trop en avance.
@@ -529,7 +533,7 @@
     c.restore();
   }
 
-  function carSprite(index) {
+  function carSprite(index, empty = false) {
     return sprite(CAR + 8, 300, (c) => {
       c.translate(4, -TOP);
       // Le châssis, les coffres et les cadres des bogies (les roues tournent à part).
@@ -592,7 +596,7 @@
         inked(c, "#5d6a77", 2);
       }
       // Les vitres : trouées (on voit le quai derrière), un voile de verre et un reflet. Quelques voyageurs.
-      const riders = [[], [[1, "#58a6ff", 2, 1], [3, "#ffd32e", 0, -1]], [[0, "#ff5c8a", 1, 1], [2, "#50d2a0", 2, -1]]][index] || [];
+      const riders = empty ? [] : [[], [[1, "#58a6ff", 2, 1], [3, "#ffd32e", 0, -1]], [[0, "#ff5c8a", 1, 1], [2, "#50d2a0", 2, -1]]][index] || [];
       c.globalCompositeOperation = "destination-out";
       for (const [x1, x2] of WINDOWS) {
         rr(c, x1, WIN_Y[0], x2 - x1, WIN_Y[1] - WIN_Y[0], 9);
@@ -919,6 +923,7 @@
       sprites = {
         loco: locoSprite(),
         cars: Array.from({ length: CARS }, (_, i) => carSprite(i)),
+        empty: Array.from({ length: CARS }, (_, i) => carSprite(i, true)),
         floco: freightLocoSprite(),
         wagons: Object.fromEntries([...new Set(WAGONS)].map((kind) => [kind, wagonSprite(kind)])),
       };
@@ -966,7 +971,8 @@
           c.fillRect(x - DOOR_W / 2, DOOR_Y[0], DOOR_W, 5);
         }
       }
-      c.drawImage(sp.cars[i], left - 4, TOP + shake, CAR + 8, 300);
+      // La nuit, les voyageurs des vitres sont couchés : la voiture roule vide (sauf un couche-tard).
+      c.drawImage(riding(i, train.departure) ? sp.cars[i] : sp.empty[i], left - 4, TOP + shake, CAR + 8, 300);
       for (const dx of DOOR_AT) doorPanels(c, left + dx, train.doors, shake);
       for (const bx of [70, CAR - 70]) for (const wx of [-30, 30]) wheel(c, left + bx + wx, RAIL_Y - 20, 20, angle * 1.6);
       // L'attelage avec la voiture suivante.
@@ -1154,27 +1160,32 @@
     }),
     // Les bavards : deux qui s'assoient sur le banc à côté du dormeur, deux qui discutent debout au kiosque.
     npc("leon", "Léon", { c: 4, e: 0, h: 6, p: persoOf(0) }, {
-      when: () => true, seat: [-74, 72], face: 1,
+      when: () => true, bed: "banc", seat: [-74, 72], face: 1,
       keys: [[-90, 1720, 696], [-89.4, 1660, 696], [-76, 760, 700], [74, 760, 700], [88, 1660, 694], [88.6, 1720, 694]],
       talk: ["On discute, là.", "Assieds-toi, il y a de la place. Presque.", "Tu nous écoutes ?", "Le banc est complet. Le dormeur compte double."],
     }),
     npc("zoe", "Zoé", { c: 9, e: 2, h: 8, p: persoOf(6) }, {
-      when: () => true, seat: [-73, 72], face: -1,
+      when: () => true, bed: "banc", seat: [-73, 72], face: -1,
       keys: [[-89, 1720, 698], [-88.4, 1660, 698], [-75, 796, 702], [74, 796, 702], [88.5, 1660, 696], [89.1, 1720, 696]],
       talk: ["Chut, il dort à côté.", "On parle de tout et de rien. Surtout de rien.", "Tu veux un bout de banc ?", "Pardon, on refait le monde."],
     }),
     npc("farid", "Farid", { c: 2, e: 1, h: 5, p: persoOf(2) }, {
-      when: () => true, face: 1,
+      when: () => true, bed: "kiosque", face: 1,
       keys: [[-62, 1720, 702], [-61.4, 1660, 702], [-48, 334, 704], [62, 334, 704], [80, 1660, 700], [80.6, 1720, 700]],
       talk: ["On attend quelqu'un.", "Le kiosque a tout. Sauf ce que je cherche.", "Tu as l'heure ? Ah, l'horloge.", "On parle affaires. Petites affaires."],
     }),
     npc("nina", "Nina", { c: 7, e: 3, h: 1, p: persoOf(4) }, {
-      when: () => true, face: -1,
+      when: () => true, bed: "kiosque", face: -1,
       keys: [[-61, 1720, 704], [-60.4, 1660, 704], [-47, 376, 706], [62, 376, 706], [80.5, 1660, 702], [81.1, 1720, 702]],
       talk: ["Il me raconte sa vie. Encore.", "Tu tombes bien, il commençait à radoter.", "On ne prend pas le train. On regarde.", "Reste, c'est le meilleur moment."],
     }),
   ];
   const BY_ID = Object.fromEntries(TRAVELERS.map((n) => [n.id, n]));
+  // Vient-il pour le départ D ? Décidé une fois pour tout son trajet : couché, il ne disparaît pas en chemin, il ne
+  // revient simplement pas au tour suivant (et revient au matin). Les deux d'un duo se couchent ensemble (bed).
+  const comes = (n, D) => !asleep(n.bed || n.id, D);
+  // Ceux dont parlent les conversations : couchés, on ne parle pas d'eux.
+  const NAMED = [["Valise", BY_ID.valise], ["retardataire", BY_ID.retard]];
   const DUOS = [
     { a: BY_ID.leon, b: BY_ID.zoe, lane: 0 },
     { a: BY_ID.farid, b: BY_ID.nina, lane: 1 },
@@ -1254,6 +1265,8 @@
     if (slot % DUOS.length !== duo.lane) return;
     const line = Math.floor((t - slot * CHAT_SLOT) / LINE_GAP);
     const lines = dialogueAt(slot);
+    const all = lines.join(" ");
+    if (NAMED.some(([name, n]) => all.includes(name) && !comes(n, slot * CHAT_SLOT))) return;
     if (line >= lines.length || duo.said === slot * 100 + line || t < ambientUntil - 0.3) return;
     duo.said = slot * 100 + line;
     const speaker = line % 2 ? duo.b : duo.a;
@@ -1299,7 +1312,7 @@
     const n = Math.round(D / PERIOD);
     const now = performance.now();
     for (const traveler of TRAVELERS) {
-      const at = traveler.when(n) ? track(traveler.keys, tau) : null;
+      const at = traveler.when(n) && comes(traveler, D) ? track(traveler.keys, tau) : null;
       const person = traveler.person;
       if (!at) {
         where.delete(traveler.id);
@@ -1349,7 +1362,11 @@
     if (phase >= 2 && phase < 4 && !(CHIEF.person.gesture && now < CHIEF.person.gesture.until)) CHIEF.person.gesture = { g: 0, until: now + 1800 };
 
     // Le guichetier se tourne vers la vitre puis vers ses papiers ; le vendeur aussi ; le dormeur dort.
-    pose(CLERK, false, Math.sin(t * 0.5) > 0 ? -1 : 1, 0, dt);
+    // La nuit, le kiosque ferme (le vendeur est rentré) et le guichetier pique du nez derrière sa vitre.
+    CLERK.dozing = asleep(CLERK.id, t);
+    VENDOR.gone = asleep(VENDOR.id, t);
+    pose(CLERK, false, CLERK.dozing ? 1 : Math.sin(t * 0.5) > 0 ? -1 : 1, 0, dt);
+    CLERK.person.anim.asleep = CLERK.dozing && t - (CLERK.wokeAt ?? -99) > 3.2 ? 1 : 0;
     pose(VENDOR, false, Math.sin(t * 0.37 + 1) > 0 ? 1 : -1, 0, dt);
     pose(SLEEPER, false, 1, 0, dt);
     SLEEPER.person.body.sit = true;
@@ -1436,23 +1453,26 @@
     art.drawCharacter(ctx, CLERK.person, 0, 0, now);
     ctx.restore();
     if (picked?.counter) onImage(ctx, (g) => drawPiece(g, picked.counter));
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(P(248), P(546), P(76), P(76));
-    ctx.clip();
-    ctx.translate(P(286), P(668));
-    ctx.scale(0.85, 0.85);
-    art.drawCharacter(ctx, VENDOR.person, 0, 0, now);
-    ctx.restore();
+    if (CLERK.person.anim.asleep) snores(ctx, P(596), P(Math.min(668, 603 - 64 + clerkTop)) - topOf(CLERK.person) * 0.92, now);
+    if (!VENDOR.gone) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(P(248), P(546), P(76), P(76));
+      ctx.clip();
+      ctx.translate(P(286), P(668));
+      ctx.scale(0.85, 0.85);
+      art.drawCharacter(ctx, VENDOR.person, 0, 0, now);
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(P(SLEEPER_X), P(650));
     ctx.scale(0.96, 0.96);
     art.drawCharacter(ctx, SLEEPER.person, 0, 0, now);
     ctx.restore();
-    // Ses Z qui montent en grossissant (comme au-dessus d'un joueur endormi).
-    const asleep = SLEEPER.person.anim.asleep || 0;
-    if (!asleep) return;
-    const head = P(650) - topOf(SLEEPER.person) * 0.96;
+    if (SLEEPER.person.anim.asleep) snores(ctx, P(SLEEPER_X), P(650) - topOf(SLEEPER.person) * 0.96, now);
+  }
+  // Les Z qui montent en grossissant au-dessus d'une tête (comme au-dessus d'un joueur endormi).
+  function snores(ctx, x, head, now) {
     ctx.save();
     ctx.font = `800 15px ${Art().FONT}`;
     ctx.lineWidth = 3.5;
@@ -1462,7 +1482,7 @@
       const size = 0.7 + p * 0.7;
       ctx.save();
       ctx.globalAlpha = Math.min(1, p * 4) * (1 - p);
-      ctx.translate(P(SLEEPER_X) + 14 + p * 20 + Math.sin(p * 6 + i) * 4, head - 8 - p * 32);
+      ctx.translate(x + 14 + p * 20 + Math.sin(p * 6 + i) * 4, head - 8 - p * 32);
       ctx.scale(size, size);
       ctx.rotate(-0.2);
       ctx.strokeStyle = INK;
@@ -1682,6 +1702,10 @@
         say(key, x, y, pick(SIGN_LINES, person, t), t, { dur: 2.6 });
         break;
       case "kiosque":
+        if (VENDOR.gone) {
+          say(key, x, y, pick(["Fermé. Le rideau est tiré.", "Plus de Kafjournal. Il dort.", "Le kiosque rouvre au matin."], person, t), t, { dur: 2.4 });
+          break;
+        }
         fx.paper = { at: t, text: HEADLINES[Math.floor(t * 7 + hash(person.id)) % HEADLINES.length] };
         sfx("unwrap", 286, 600, 0.7);
         say("vendeur", 286, 520, "Et un Kafjournal !", t, { dur: 2 });
@@ -1691,6 +1715,12 @@
         fx.ticket = { at: t, id: person.id, mine: person.isMe };
         if (person.isMe) ticketHeld = { at: t };
         sfx("ticket", 560, 620, 0.8);
+        // Endormi : le billet sort quand même, il ne se réveille qu'à moitié.
+        if (CLERK.dozing) {
+          CLERK.wokeAt = t;
+          say("guichetier", 596, 520, pick(["Mmh… servez-vous.", "Zzz… Composté. Zzz…", "Le guichet dort. Moi aussi."], person, t), t, { dur: 2.6 });
+          break;
+        }
         say("guichetier", 596, 520, CLERK_LINES[Math.floor(t * 3 + hash(person.id)) % CLERK_LINES.length].replace("{heure}", hhmm(nextDeparture(t))), t, { dur: 3.2 });
         sfx("chatter", 596, 600, 0.6);
         break;

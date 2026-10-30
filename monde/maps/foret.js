@@ -271,6 +271,8 @@
   const daisyAt = DAISIES.map(() => -9);
   let doorAt = -9;
   const DOOR_LINES = ["Qui est là ?", "Mot de passe ?", "Réunion de la kommu, repasse plus tard.", "Y a personne.", "C'est pour quoi ?", "Chut, on est en live."];
+  // La nuit (WorldSky.asleep), la kommu dort : on répond à moitié, ou pas du tout.
+  const DOOR_NIGHT = ["Zzz…", "Mmh… quoi ?", "Chut, tout le monde dort.", "Repasse demain."];
 
   function watch(t, crowd) {
     for (const person of crowd) {
@@ -317,7 +319,7 @@
       const atDoor = b.sit && b.ground === DOORSTEP && b.x > DOOR.x1 - 10 && b.x < DOOR.x2 + 10;
       if (atDoor && !seen.knocked) {
         sfx("thunk", DOOR.x, DOOR.y);
-        if (t - doorAt > 4) say(t, pick(DOOR_LINES), DOOR.x, DOOR.y - 38, { delay: 0.9 });
+        if (t - doorAt > 4) say(t, pick(window.WorldSky?.asleep("kommu du QG", t) ? DOOR_NIGHT : DOOR_LINES), DOOR.x, DOOR.y - 38, { delay: 0.9 });
         doorAt = t;
       }
       seen.knocked = atDoor;

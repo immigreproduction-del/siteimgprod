@@ -1969,13 +1969,14 @@
   }
 
   // Les yeux du prisonnier, qui clignent au fond du cachot. ↓ devant : il agrippe les barreaux, les
-  // secoue et réclame (voir jailUse).
+  // secoue et réclame (voir jailUse). La nuit, il dort (le même qu'aux Oubliettes) : yeux fermés.
   let jail = null;
+  const jailAsleep = (t) => Boolean(window.WorldSky?.asleep("prisonnier", t));
   function prisoner(c, t) {
     const since = jail ? t - jail.at : 99;
     const shaking = since >= 0 && since < 1.4;
     const shake = shaking ? Math.sin(since * 38) * 1.6 * (1 - since / 1.4) : 0;
-    const blink = !shaking && t % 4.3 < 0.15;
+    const blink = !shaking && (t % 4.3 < 0.15 || (jailAsleep(t) && since > 4));
     const look = shaking ? 0 : Math.sin(t * 0.6) * 4;
     c.fillStyle = "#ffe36b";
     for (const dx of [-7, 7]) {
@@ -2475,12 +2476,18 @@
 
   // Pepe, planté entre la butte du pommier et le décibelmètre : pull bleu au canard, pantalon rouge,
   // paupières lourdes. Il se tourne vers qui passe et lâche une phrase (chacun voit la sienne, rien ne
-  // passe par le réseau).
+  // passe par le réseau). La nuit (WorldSky.asleep), il dort debout : yeux fermés, des Z, plus un mot.
   const PEPE = { x: P(548), face: -1, said: -99, line: "", near: false };
   const PEPE_LINES = ["feels good man", "t'as tapé !présent ?", "la roue a dit PRISON", "le Bon Roi dort pas", "ça chouine ici"];
+  const PEPE_NIGHT = ["zzz…", "mmh… feels good man…", "…cinq minutes…", "zzz… PRISON… zzz"];
+  const pepeAsleep = (t) => Boolean(window.WorldSky?.asleep("pepe", t));
   const PEPE_SCALE = 0.4;
 
   function pepeUpdate(t, crowd) {
+    if (pepeAsleep(t)) {
+      PEPE.near = false;
+      return;
+    }
     const ground = gy(PEPE.x);
     let closest = null;
     for (const person of crowd) {
@@ -2496,10 +2503,33 @@
     PEPE.near = close;
   }
 
+  // Des Z qui montent en grossissant et s'effacent (comme le dodo des joueurs, art.js).
+  function snore(ctx, x, y, t) {
+    ctx.save();
+    ctx.font = `800 15px ${Art.FONT}`;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = (t / 2.4 + i / 3) % 1;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      ctx.translate(x + p * 20 + Math.sin(p * 6 + i) * 4, y - p * 32);
+      ctx.scale(0.7 + p * 0.7, 0.7 + p * 0.7);
+      ctx.rotate(-0.2);
+      ctx.strokeStyle = INK;
+      ctx.strokeText("Z", 0, 0);
+      ctx.fillStyle = "#f2f6ff";
+      ctx.fillText("Z", 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function pepe(ctx, t) {
     const ground = gy(PEPE.x) + 2;
     const breath = Math.sin(t * 2.2) * 0.012;
-    const blink = t % 5.1 < 0.14;
+    const asleep = pepeAsleep(t);
+    const blink = asleep || t % 5.1 < 0.14;
     ctx.save();
     ctx.translate(PEPE.x, ground);
     ctx.scale(PEPE_SCALE * -PEPE.face, PEPE_SCALE * (1 + breath));
@@ -2634,6 +2664,7 @@
     ctx.quadraticCurveTo(-12, -110, 12, -106);
     line(2);
     ctx.restore();
+    if (asleep) snore(ctx, PEPE.x + 10, ground - 140 * PEPE_SCALE, t);
 
     // Sa phrase, dans une bulle comme celles des joueurs.
     const age = t - PEPE.said;
@@ -2790,6 +2821,7 @@
   // --- Les objets ---
 
   const JAIL_LINES = ["libérez-moi !", "j'ai rien fait…", "c'est la roue qui a dit PRISON", "une bière et je parle", "le Bon Roi m'a oublié", "y a du wifi ici ?"];
+  const JAIL_NIGHT = ["mmh… quoi ?", "laisse-moi dormir…", "il est quelle heure ?", "zzz… libérez… zzz"];
   function jailShake(t, line) {
     jail = { at: t };
     note("jail", P(132), P(442), line, t, { dur: 2.8 });
@@ -2819,7 +2851,7 @@
       x: 548, half: 14,
       use: (p, t) => {
         PEPE.said = t;
-        PEPE.line = pick(PEPE_LINES, p, t, 2);
+        PEPE.line = pick(pepeAsleep(t) ? PEPE_NIGHT : PEPE_LINES, p, t, 2);
         if (Math.abs(p.body.x - PEPE.x) > 2) PEPE.face = Math.sign(p.body.x - PEPE.x);
         sfx("blip", 548, 620);
       },
@@ -2913,7 +2945,7 @@
           sfx("thunk", HATCH.x, HATCH.y, 0.6);
         } else if (land.surfaces.includes(body.ground) && Math.abs(body.x / K - GRATE.x) < GRATE.w / 2) {
           grateAt = t;
-          jailShake(t, pick(JAIL_LINES, person, t, 1));
+          jailShake(t, pick(jailAsleep(t) ? JAIL_NIGHT : JAIL_LINES, person, t, 1));
         } else useAt(person)?.use(person, t);
       }
       // Un saut qui part de l'îlot, sous un panneau.

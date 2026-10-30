@@ -218,15 +218,21 @@
 
   // ---------- Les débits ----------
   // Chaque cascade respire toute seule ; ouvrir sa vanne la fait doubler ; toutes les deux minutes et demie,
-  // quelqu'un tire la chasse là-haut et tout déborde un moment.
+  // quelqu'un tire la chasse là-haut et tout déborde un moment. La nuit, là-haut, on dort : moins de chasses
+  // (une sur deux, une sur dix… selon WorldSky.bustle à l'heure de chacune).
   const FLUSH = 150;
-  const flushing = (t) => ((t % FLUSH) + FLUSH) % FLUSH < 9;
+  let flushMemo = { n: null, on: true };
+  const flushOn = (n) => {
+    if (flushMemo.n !== n) flushMemo = { n, on: seeded(n * 31 + 9)() < (window.WorldSky?.bustle(n * FLUSH) ?? 1) };
+    return flushMemo.on;
+  };
+  const flushing = (t) => ((t % FLUSH) + FLUSH) % FLUSH < 9 && flushOn(Math.floor(t / FLUSH));
   const VALVE_TIME = 12;
   const surge = [-99, -99, -99];
   function flowOf(i, t) {
     let f = 1 + 0.16 * Math.sin(t * (0.31 + i * 0.07) + i * 2.1) + 0.07 * Math.sin(t * 1.7 + i);
     const k = ((t % FLUSH) + FLUSH) % FLUSH;
-    if (k < 9) f += 0.9 * Math.min(1, k / 1.2) * Math.min(1, (9 - k) / 2.5);
+    if (k < 9 && flushOn(Math.floor(t / FLUSH))) f += 0.9 * Math.min(1, k / 1.2) * Math.min(1, (9 - k) / 2.5);
     const age = t - (surge[i] - VALVE_TIME);
     if (age > 0 && t < surge[i]) f += 0.85 * Math.min(1, age / 0.8) * Math.min(1, (surge[i] - t) / 2);
     return f;
@@ -1913,7 +1919,7 @@
   let lastFlush = null;
   function flushSounds(t) {
     const n = Math.floor(t / FLUSH);
-    if (lastFlush !== null && n !== lastFlush) {
+    if (lastFlush !== null && n !== lastFlush && flushOn(n)) {
       sfx("whoosh", 836, 300, 0.8);
       sfx("gurgle", 836, 600, 0.7);
       say("flush", 836, 70, "Quelqu'un a tiré la chasse, là-haut.", t, { big: true, dur: 4, color: "#9cff7a" });

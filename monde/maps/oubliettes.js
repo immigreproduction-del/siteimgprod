@@ -193,18 +193,24 @@
   const prisonerAt = (t) => PRISONERS[FORCED >= 0 ? FORCED : Math.floor(t / SHIFT) % PRISONERS.length];
 
   // Les cent pas dans la cellule (devant le banc, derrière la porte, devant la paillasse) : un arrêt
-  // toutes les 10 s, tiré de l'heure, puis une réplique.
+  // toutes les 10 s, tiré de l'heure, puis une réplique. La nuit (WorldSky.asleep), il va à la paillasse
+  // et y dort debout ; au réveil, il reprend ses cent pas.
   const PACE = [640, 712, 796, 940, 1012];
+  const BED = 1012;
   const LEG = 10;
+  const asleep = (t) => Boolean(window.WorldSky?.asleep("prisonnier", t));
+  const stopAt = (n) => (asleep(n * LEG) ? BED : PACE[Math.floor(seeded(n * 31 + 7)() * PACE.length)]);
   function stroll(t) {
     const n = Math.floor(t / LEG);
-    const from = PACE[Math.floor(seeded(n * 31 + 7)() * PACE.length)];
-    const to = PACE[Math.floor(seeded((n + 1) * 31 + 7)() * PACE.length)];
+    const from = stopAt(n);
+    const to = stopAt(n + 1);
     const walk = Math.abs(to - from) / 70;
     const k = t - n * LEG;
     const p = walk ? clamp(k / walk, 0, 1) : 1;
-    return { x: lerp(from, to, ease(p)), walking: p > 0 && p < 1, dir: Math.sign(to - from) || 1, n, talk: k - walk - 0.6 };
+    const sleep = from === BED && to === BED && asleep(n * LEG);
+    return { x: lerp(from, to, ease(p)), walking: p > 0 && p < 1, dir: Math.sign(to - from) || 1, n, talk: sleep ? -1 : k - walk - 0.6, sleep };
   }
+  const SLEEPY_LINES = ["Hein ? … Quoi ?", "Laisse-moi dormir…", "Il est quelle heure ?", "Reviens demain. Zzz."];
 
   const OPEN = 10;
   const door = { at: -99 };
@@ -239,10 +245,10 @@
     const who = prisonerAt(t);
     if (doorOpen(t)) return escape(t, t - door.at, who);
     const walk = stroll(t);
-    const st = { who, x: walk.x, y: CELL_FLOOR, walking: walk.walking, dir: walk.dir, face: who.face, hop: 0, outside: false, line: "", grip: false, cheer: false };
+    const st = { who, x: walk.x, y: CELL_FLOOR, walking: walk.walking, dir: walk.dir, face: who.face, hop: 0, outside: false, line: "", grip: false, cheer: false, sleep: walk.sleep };
     // Les barreaux secoués : il s'y agrippe et supplie.
     const shaken = t - shake.at;
-    if (shaken >= 0 && shaken < 2.8) return Object.assign(st, { face: "pliz", line: shake.line, grip: true, walking: false });
+    if (shaken >= 0 && shaken < 2.8) return Object.assign(st, { face: "pliz", line: shake.line, grip: true, walking: false, sleep: false });
     if (walk.talk >= 0 && walk.talk < 3.6) {
       const sad = seeded(walk.n * 13 + 5)() < 0.22;
       const list = sad ? PLEUR_LINES : who.lines;
@@ -260,7 +266,7 @@
     const look = faces();
     const head = look[st.face] || look[st.who.face];
     const step = st.walking ? Math.sin(t * 9) : 0;
-    const bob = st.walking ? Math.abs(step) * 2 : Math.sin(t * 2.1) * 0.8;
+    const bob = st.walking ? Math.abs(step) * 2 : st.sleep ? Math.sin(t * 1.2) * 1.4 : Math.sin(t * 2.1) * 0.8;
     c.save();
     // Son ombre reste au sol quand il saute.
     c.beginPath();
@@ -299,7 +305,7 @@
     c.textBaseline = "middle";
     c.fillText("K-01", 10.5, -45.6);
     // Les bras : ballants, agrippés aux barreaux, ou levés de joie.
-    const sway = st.walking ? step * 5 : Math.sin(t * 2.1) * 1.5;
+    const sway = st.walking ? step * 5 : st.sleep ? 0 : Math.sin(t * 2.1) * 1.5;
     for (const side of [-1, 1]) {
       const hand = st.grip ? [side * 15, -70] : st.cheer ? [side * 28, -84] : [side * 25 - sway * side, -26];
       c.beginPath();
@@ -326,6 +332,12 @@
     if (head) {
       c.save();
       c.translate(tremble, 0);
+      // Endormi : la tête tombe sur l'épaule.
+      if (st.sleep) {
+        c.translate(0, top + HEAD);
+        c.rotate(-0.3 + Math.sin(t * 1.2) * 0.03);
+        c.translate(0, -top - HEAD);
+      }
       if (SQUARE.has(st.face)) {
         Art.roundRect(c, -HEAD / 2, top, HEAD, HEAD, HEAD * 0.3);
         c.save();
@@ -338,6 +350,7 @@
       } else c.drawImage(head, -HEAD / 2, top, HEAD, HEAD);
       c.restore();
     }
+    if (st.sleep) snore(c, 30, top + 10, t);
     // Il pleure : deux larmes qui coulent en boucle.
     if (st.sad) {
       for (const side of [-1, 1]) {
@@ -346,6 +359,28 @@
       }
     }
     c.restore();
+    c.restore();
+  }
+
+  // Des Z qui montent en grossissant et s'effacent (comme le dodo des joueurs, art.js).
+  function snore(c, x, y, t) {
+    c.save();
+    c.font = `800 26px ${Art.FONT}`;
+    c.lineWidth = 4.5;
+    c.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = (t / 2.4 + i / 3) % 1;
+      c.save();
+      c.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      c.translate(x + p * 30 + Math.sin(p * 6 + i) * 6, y - p * 50);
+      c.scale(0.7 + p * 0.7, 0.7 + p * 0.7);
+      c.rotate(-0.2);
+      c.strokeStyle = INK;
+      c.strokeText("Z", 0, 0);
+      c.fillStyle = "#f2f6ff";
+      c.fillText("Z", 0, 0);
+      c.restore();
+    }
     c.restore();
   }
 
@@ -1094,7 +1129,7 @@
       use: (p, t) => {
         if (doorOpen(t)) return;
         shake.at = t;
-        shake.line = pick(PLIZ_LINES, p, t, 1);
+        shake.line = pick(asleep(t) ? SLEEPY_LINES : PLIZ_LINES, p, t, 1);
         sfx("clong", 822, 600, 0.7);
       },
     },

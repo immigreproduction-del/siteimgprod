@@ -15,7 +15,8 @@
    Ce qui vit : la neige qui tombe, la buée de chacun, les traces de pas, de skis et de luge qui s'effacent, les
    fanions qui flottent au vent, la grande roue et la poulie qui tournent avec le câble, deux skieurs qui montent en
    tire-fesse et redescendent en slalom (leur descente est jouée par la même physique), un moniteur et trois
-   enfants en chasse-neige, le perchman dans sa cabane, la secouriste qui surveille les chutes.
+   enfants en chasse-neige, le perchman dans sa cabane, la secouriste qui surveille les chutes. Le cours n'a lieu que
+   le jour ; la nuit (sky.js), les skieurs vont se coucher, un couche-tard fait parfois un tour, le perchman somnole.
    Ce qui sert (↓, la flèche jaune le dit) : le quai du tire-fesse, le râtelier à skis, la luge, la porte du poste de
    secours, le réverbère, la cabane du perchman, les fanions, les deux bosses, les sapins, le panneau du lac.
    S'asseoir (↓) : le banc sous la fenêtre, le rocher, le haut des toits, le réverbère, la grande roue.
@@ -47,6 +48,11 @@
   const mod = (a, n) => ((a % n) + n) % n;
   const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const sfx = (name, x, y, vol = 1) => A.sfx(name, x, y, vol);
+  // Le dodo du Kafmonde (sky.js) : qui dort à l'instant t, la part des gens debout, l'heure de Paris.
+  const Sky = () => window.WorldSky;
+  const asleep = (seed, t) => Boolean(Sky()?.asleep?.(seed, t));
+  const bustle = (t) => Sky()?.bustle?.(t) ?? 1;
+  const parisHour = (t) => Sky()?.parisHour?.(t) ?? 12;
   const span = (x1, x2, y, extra = {}) => ({ x1, x2, y1: y, y2: y, ...extra });
   const slope = (x1, y1, x2, y2, extra = {}) => ({ x1, y1, x2, y2, ...extra });
   const path = (points, extra = {}) => points.slice(1).map(([x2, y2], i) => slope(points[i][0], points[i][1], x2, y2, extra));
@@ -959,11 +965,39 @@
     }
     return s.plan;
   }
-  // Où est un skieur à l'instant t : sur sa perche, en descente, à pied, sur l'échelle, sur le quai.
+  // Fait-il le tour n ? Pas s'il dort (décidé au moment de s'accrocher) ; la nuit, même un couche-tard n'en fait
+  // qu'un de temps en temps.
+  function runs(s, n) {
+    s.runs ??= new Map();
+    if (!s.runs.has(n)) {
+      const t0 = planOf(s).start + n * planOf(s).period;
+      if (s.runs.size > 8) s.runs.clear();
+      s.runs.set(n, !asleep(s.person.id, t0) && frac(n * 0.73 + s.offset) < bustle(t0) * 1.2 + 0.25);
+    }
+    return s.runs.get(n);
+  }
+  const OFF_X = W + 50;                // hors de l'écran, par la route de la Station
+  // Où est un skieur à l'instant t : sur sa perche, en descente, à pied, sur l'échelle, sur le quai ; null s'il n'est
+  // pas là. Il arrive de la Station par la route avant son premier tour et y repart après son dernier.
   function skierAt(s, t) {
     const p = planOf(s);
     const tau = mod(t - p.start, p.period);
     const hookAt = t - tau;
+    const n = Math.round((hookAt - p.start) / p.period);
+    const stopX = STOP_X(p);
+    const ladderX = (LADDER.x1 + LADDER.x2) / 2;
+    if (!runs(s, n)) {
+      if (!runs(s, n + 1)) return null;
+      const walk = (OFF_X - ladderX) / 70;
+      let k = tau - (p.period - walk - p.climb - p.toSpot - 4);
+      if (k < 0) return null;
+      if (k < walk) return { phase: "walk", x: OFF_X + (ladderX - OFF_X) * (k / walk), y: ROAD_Y, d: -1, moving: true };
+      k -= walk;
+      if (k < p.climb) return { phase: "climb", x: ladderX, y: ROAD_Y - (ROAD_Y - LADDER.y1) * (k / p.climb), d: -1 };
+      k -= p.climb;
+      if (k < p.toSpot) return { phase: "walk", x: ladderX + (p.spotX - ladderX) * (k / p.toSpot), y: LADDER.y1, d: -1, moving: true };
+      return { phase: "wait", x: p.spotX, y: LADDER.y1, d: -1 };
+    }
     if (tau < RIDE) {
       const perch = mod(-Math.round(hookAt / INTERVAL), COUNT);
       const at = trackAt(tau * SPEED);
@@ -982,8 +1016,11 @@
       };
     }
     k -= ds.duration;
-    const stopX = STOP_X(p);
-    const ladderX = (LADDER.x1 + LADDER.x2) / 2;
+    if (!runs(s, n + 1)) {
+      // Son dernier tour : il rentre à la Station, skis sur l'épaule.
+      const home = (OFF_X - stopX) / 70;
+      return k < home ? { phase: "walk", x: stopX + (OFF_X - stopX) * (k / home), y: ROAD_Y, d: 1, moving: true } : null;
+    }
     if (k < p.walk) return { phase: "walk", x: stopX + (ladderX - stopX) * (k / p.walk), y: ROAD_Y, d: -1, moving: true };
     k -= p.walk;
     if (k < p.climb) return { phase: "climb", x: ladderX, y: ROAD_Y - (ROAD_Y - LADDER.y1) * (k / p.climb), d: -1 };
@@ -1002,12 +1039,37 @@
   const LESSON = { from: 590, to: 790, down: 16, pauseDown: 4, up: 26, pauseUp: 6 };
   LESSON.period = LESSON.down + LESSON.pauseDown + LESSON.up + LESSON.pauseUp;
   const DEPTH = 22;          // le groupe est un peu plus près de nous que la ligne des joueurs
+  // Le cours n'a lieu que le jour (de 9 h à 17 h 30, heure de Paris) : tout le groupe ensemble, un seul horaire.
+  // Le premier tour, ils arrivent de la Station par la route ; après le dernier, ils y redescendent.
+  const classes = new Map();
+  function classOn(n) {
+    if (!classes.has(n)) {
+      const h = parisHour(n * LESSON.period);
+      if (classes.size > 8) classes.clear();
+      classes.set(n, h >= 9 && h < 17.5);
+    }
+    return classes.get(n);
+  }
   function lessonAt(t, slot) {
     const n = Math.floor(t / LESSON.period);
     const k = mod(t, LESSON.period);
     const len = LESSON.to - LESSON.from;
-    // Le moniteur descend à reculons devant eux (il les regarde) ; à la remontée, il ouvre la marche.
     const lag = slot * 34;
+    if (!classOn(n)) {
+      if (!classOn(n + 1)) return null;
+      // Ils arrivent en canard par la route, le moniteur devant, et remontent jusqu'au départ du cours.
+      const u = clamp(k / (LESSON.period - LESSON.pauseUp), 0, 1);
+      const x = OFF_X + 60 + (LESSON.from - OFF_X - 60) * u + lag;
+      return { x, y: laneY(x) + DEPTH, moving: u < 1, d: u < 1 || slot ? -1 : 1, up: u < 1, n, k };
+    }
+    if (!classOn(n + 1) && k >= LESSON.down + LESSON.pauseDown) {
+      // Fin du cours : ils glissent jusqu'à la route et rentrent à la Station.
+      const u = (k - LESSON.down - LESSON.pauseDown) / (LESSON.up - 2);
+      if (u >= 1) return null;
+      const x = LESSON.to - lag + (OFF_X + 60 - LESSON.to) * u;
+      return { x, y: laneY(x) + DEPTH, moving: true, d: 1, up: false, n, k };
+    }
+    // Le moniteur descend à reculons devant eux (il les regarde) ; à la remontée, il ouvre la marche.
     let x;
     let moving = false;
     let d;
@@ -1037,27 +1099,46 @@
 
   // Le perchman, dans la cabane d'en haut : une silhouette derrière la vitre. La secouriste, dans son poste.
   const HUT_WINDOW = { x1: 80, x2: 136, y1: 150, y2: 191 };
+  // La nuit, il somnole sur sa chaise, la tête tombée, et ses z montent devant la vitre.
   function drawPerchman(c, t) {
     const k = mod(t, 23);
-    const x = 96 + (k < 9 ? k * 3 : k < 14 ? 27 : 27 - (k - 14) * 3);
+    const dozing = asleep("perchman", t);
+    const x = dozing ? 104 : 96 + (k < 9 ? k * 3 : k < 14 ? 27 : 27 - (k - 14) * 3);
+    const nod = dozing ? 5 + Math.sin(t * 0.9) * 0.8 : 0;
     c.save();
     c.beginPath();
     c.rect(HUT_WINDOW.x1, HUT_WINDOW.y1, HUT_WINDOW.x2 - HUT_WINDOW.x1, HUT_WINDOW.y2 - HUT_WINDOW.y1);
     c.clip();
     c.fillStyle = "rgba(70, 30, 20, .55)";
     c.beginPath();
-    c.arc(x, 172 + Math.sin(t * 1.3) * 0.8, 7.5, 0, TAU);
+    c.arc(x + nod * 0.5, 172 + nod + (dozing ? 0 : Math.sin(t * 1.3) * 0.8), 7.5, 0, TAU);
     c.fill();
     c.beginPath();
     c.ellipse(x, 194, 15, 11, 0, Math.PI, 0);
     c.fill();
     // Le bonnet et son pompon.
     c.beginPath();
-    c.arc(x, 167, 7, Math.PI, 0);
+    c.arc(x + nod * 0.5, 167 + nod, 7, Math.PI, 0);
     c.fill();
     c.beginPath();
-    c.arc(x, 158.5, 2.6, 0, TAU);
+    c.arc(x + nod * 0.9, 158.5 + nod, 2.6, 0, TAU);
     c.fill();
+    c.restore();
+    if (!dozing) return;
+    c.save();
+    c.font = `800 11px ${Art()?.FONT || "sans-serif"}`;
+    c.lineWidth = 3;
+    c.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = mod(t / 2.4 + i / 3, 1);
+      c.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      const zx = 122 + p * 16 + Math.sin(p * 6 + i) * 3;
+      const zy = 168 - p * 30;
+      c.strokeStyle = INK;
+      c.strokeText("z", zx, zy);
+      c.fillStyle = "#f2f6ff";
+      c.fillText("z", zx, zy);
+    }
     c.restore();
   }
 
@@ -1096,6 +1177,7 @@
     secours: ["« Rien de cassé ? Alors file. »", "« Le chocolat, c'est pour les blessés. »", "« Tombe d'abord. On verra après. »", "« J'ai vu ta dernière chute. Joli. »"],
     reverbere: ["Il grésille.", "Lampe chaude, mains froides.", "Il éclaire la piste. Un peu."],
     perchman: ["« Une fesse par perche. »", "« Tu lâches en haut. Pas avant. »", "« J'ai vu des gens monter à l'envers. »", "« Le câble tourne. Moi aussi, un peu. »", "« Pas de luge sur la perche. Enfin… si. »"],
+    perchmanNuit: ["« Mmh… une fesse… par perche… »", "« Zzz… Je ne dors pas. »", "« Le câble tourne tout seul, la nuit. »"],
     bosse: ["Ici, on décolle. Ou on tombe.", "La bosse. Elle a déjà vu des gens pleurer.", "Plus vite, plus haut. Plus mal."],
     fanion: ["Porte ratée.", "Tu as touché le fanion. Pénalité morale.", "Il flotte. Toi, tu traînes.", "Le slalom, c'est autour. Pas dedans."],
     hook: ["Accroché.", "La perche t'a choisi.", "Ne lâche pas.", "Ça tire !"],
@@ -1160,7 +1242,7 @@
         return;
       case "perchman":
         sfx("toctoc", 108, 190, 0.5);
-        say("perchman", 108, 120, lineFor("perchman", person), t + 0.4, { dur: 2.8 });
+        say("perchman", 108, 120, lineFor(asleep("perchman", t) ? "perchmanNuit" : "perchman", person), t + 0.4, { dur: 2.8 });
         return;
       case "sommet":
         SUMMIT.hit = t;
@@ -1381,7 +1463,7 @@
     // Le câble et les perches (derrière tout ce qui est sur la piste).
     const riders = new Set();
     for (const person of crowd) if (onPerch(person.body)) riders.add(person.body.ground.perch);
-    for (const s of SKIERS) if (s.at.phase === "ride") riders.add(s.at.perch);
+    for (const s of SKIERS) if (s.at?.phase === "ride") riders.add(s.at.perch);
     drawCable(ctx, t);
     drawPerches(ctx, t, dt, riders);
 
@@ -1576,6 +1658,7 @@
 
   // Un skieur du lieu, selon sa phase (ce qu'il faut dessiner, à quelle profondeur).
   function skierDraw(s, at, t, dt, now, cold) {
+    if (!at) return null;
     const n = s;
     const id = s.person.id;
     if (at.phase === "ride") {
@@ -1609,7 +1692,7 @@
         breathe(id, at.x + 2, y - 32, 1, t, cold);
       } };
     }
-    pose(n, { vx: at.moving ? -70 : 0, d: at.d, dt });
+    pose(n, { vx: at.moving ? 70 * at.d : 0, d: at.d, dt });
     if (at.phase === "walk" && at.y === ROAD_Y) leaveMark(id, at.x, at.y, "pas", t);
     return { x: at.x, y: at.y, s: 1, draw: () => {
       drawSkisCarried(ctxRef, at.x, at.y, at.d, s.skis);
@@ -1624,6 +1707,7 @@
     const group = [COACH, ...KIDS];
     group.forEach((n, slot) => {
       const at = lessonAt(t, slot);
+      if (!at) return;
       const s = slot ? 0.66 : 1;
       const climbing = at.up;
       const angle = Math.atan((laneY(at.x + 4) - laneY(at.x - 4)) / 8);
@@ -1639,10 +1723,11 @@
     });
     // Ce qu'ils disent : une phrase par moment, la même chez tout le monde.
     const c0 = lessonAt(t, 0);
+    if (!c0) return list;
     const beat = Math.floor(t / 7);
     if (beat !== lessonBeat) {
       lessonBeat = beat;
-      if (frac(beat * 1.37) < 0.45) {
+      if (frac(beat * 1.37) < 0.45 && classOn(c0.n)) {
         const slot = frac(beat * 2.11) < 0.55 ? 0 : 1 + (beat % 3);
         const at = lessonAt(t, slot);
         const s = slot ? 0.66 : 1;
@@ -1654,10 +1739,9 @@
     // Le coup de sifflet du moniteur au départ de chaque descente.
     const lesson = Math.floor(t / LESSON.period);
     if (lesson !== lessonRun) {
-      if (lessonRun !== -1) sfx("sifflet", c0.x, c0.y, 0.35);
+      if (lessonRun !== -1 && classOn(lesson)) sfx("sifflet", c0.x, c0.y, 0.35);
       lessonRun = lesson;
     }
-    void c0;
     return list;
   }
   let lessonBeat = -1;

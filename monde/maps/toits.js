@@ -598,13 +598,15 @@
   // ---------- Ce qui bouge sur l'image ----------
 
   // La télé du vieux monsieur : QVGDK en boucle, lumière bleue qui saute. Elle s'affole quand on toque
-  // chez lui, passe en neige quand on atterrit sur son antenne.
+  // chez lui, passe en neige quand on atterrit sur son antenne. La nuit, il dort (WorldSky.asleep) : télé
+  // éteinte, sauf une minute quand on le réveille.
+  const oldAsleep = (t) => Boolean(window.WorldSky?.asleep("vieux monsieur", t));
   let tvAt = -99;
   let snowAt = -99;
   let snowCanvas = null;
   function tv(c, t, alpha = 1) {
     const piece = picked?.tv;
-    if (!piece) return;
+    if (!piece || (oldAsleep(t) && t - tvAt > 60 && t - snowAt > 2.4)) return;
     const busy = t - tvAt < 4 ? 0.25 * Math.sin(t * 37) : 0;
     c.save();
     c.globalAlpha = alpha * clamp(0.55 + 0.3 * Math.sin(t * 13) * Math.sin(t * 5.3) + busy, 0.15, 1);
@@ -1207,6 +1209,7 @@
   };
 
   const OLD_LINES = ["baisse le son, c'est QVGDK", "qui c'est ?", "j'ai déjà donné", "c'est pas l'heure", "laissez-moi regarder ma télé"];
+  const OLD_NIGHT = ["il est quelle heure, là ?!", "on dort, ici !", "rentre chez toi", "qui sonne à cette heure-ci ?"];
   const AERIAL_LINES = ["L'ANTENNE !", "qui touche à mon antenne ?!", "ça capte plus là"];
   const CAT_LINES = ["mrrr.", "mrraou ?", "…", "pfff."];
   const STORE_LINES = ["on touche avec les yeux", "-50 % sur les kebabs surgelés", "le rayon frais, c'est au fond", "ici on paie en Kafpoints", "pas de chariot sur le trottoir"];
@@ -1230,8 +1233,9 @@
     {
       x: OLD_DOOR.x, half: 26, use: (p, t) => {
         knock(OLD_DOOR.x, 760, t);
+        const woken = oldAsleep(t) && t - tvAt > 60;
         tvAt = t + 0.4;
-        say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(OLD_LINES, p, t, 2), t + 0.5, { dur: 2.8 });
+        say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(woken ? OLD_NIGHT : OLD_LINES, p, t, 2), t + 0.5, { dur: 2.8 });
       },
     },
     { x: 494, half: 28, use: (p, t) => shop(0, p, t) },
@@ -1345,7 +1349,7 @@
       kick("aerial", t);
       snowAt = t;
       sfx("buzzer", TV[0], TV[1], 0.2);
-      say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(AERIAL_LINES, person, t, 8), t + 0.3, { dur: 2.4, color: "#e53c3c" });
+      if (!oldAsleep(t) || t - tvAt < 60) say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(AERIAL_LINES, person, t, 8), t + 0.3, { dur: 2.4, color: "#e53c3c" });
     } else if (ground === LAV_ROOF && (body.landSpeed || 0) > 380) {
       sfx("thunk", x, y, 0.6);
       burst("dust", x, y - 2, 4, t, { spread: 90, up: 14, area: 18 });

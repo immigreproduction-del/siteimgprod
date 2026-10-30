@@ -57,6 +57,10 @@
   const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const rand = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  // La nuit, les gens du décor dorment (sky.js) ; seed propre à cette gare (son chef n'est pas celui de Kafville).
+  const asleep = (seed, t) => Boolean(window.WorldSky?.asleep?.(`armagare-${seed}`, t));
+  // Les voyageurs aux vitres du train : les mêmes qu'à la Gare (c'est le même train).
+  const riding = (car, D) => !window.WorldSky?.asleep?.(`train-voiture${car}`, D);
   const bubbles = A.bubbles();
   const say = (key, x, y, text, t, extra) => bubbles.say(key, P(x), P(y), text, t, extra);
   function rr(c, x, y, w, h, r) {
@@ -277,7 +281,7 @@
     c.restore();
   }
 
-  function carSprite(index) {
+  function carSprite(index, empty = false) {
     return sprite(CAR + 8, 300, (c) => {
       c.translate(4, -TOP);
       // Le châssis, les coffres et les cadres des bogies (les roues tournent à part).
@@ -340,7 +344,7 @@
         inkT(c, "#5d6a77", 2);
       }
       // Les vitres : trouées (on voit le quai derrière), un voile de verre et un reflet. Quelques voyageurs.
-      const riders = [[[2, "#ff9b3d", 1, -1]], [[1, "#58a6ff", 2, 1], [3, "#ffd32e", 0, -1]], [[0, "#ff5c8a", 1, 1], [2, "#50d2a0", 2, -1]]][index] || [];
+      const riders = empty ? [] : [[[2, "#ff9b3d", 1, -1]], [[1, "#58a6ff", 2, 1], [3, "#ffd32e", 0, -1]], [[0, "#ff5c8a", 1, 1], [2, "#50d2a0", 2, -1]]][index] || [];
       c.globalCompositeOperation = "destination-out";
       for (const [x1, x2] of WINDOWS) {
         rr(c, x1, WIN_Y[0], x2 - x1, WIN_Y[1] - WIN_Y[0], 9);
@@ -531,6 +535,7 @@
     if (!sprites.loco) {
       sprites.loco = locoSprite();
       sprites.cars = Array.from({ length: CARS }, (_, i) => carSprite(i));
+      sprites.empty = Array.from({ length: CARS }, (_, i) => carSprite(i, true));
     }
     return sprites;
   };
@@ -598,7 +603,8 @@
             c.fillRect(x - DOOR_W / 2, DOOR_Y[0], DOOR_W, 5);
           }
         }
-        c.drawImage(sp.cars[i], left - 4, TOP + shake, CAR + 8, 300);
+        // La nuit, les voyageurs des vitres sont couchés : la voiture roule vide (sauf un couche-tard).
+        c.drawImage(riding(i, train.departure) ? sp.cars[i] : sp.empty[i], left - 4, TOP + shake, CAR + 8, 300);
         for (const dx of DOOR_AT) doorPanels(c, left + dx, train.doors, shake);
         for (const bx of [70, CAR - 70]) for (const wx of [-30, 30]) wheel(c, left + bx + wx, RAIL_Y - 20, 20, angle * 1.6);
         // L'attelage avec ce qui la précède.
@@ -845,6 +851,9 @@
       talk: ["Mon cheval est parti avec un autre cowboy.", "Je marche. C'est plus honnête.", "La ville est derrière. Elle me suit pas.", "Les rails, c'est la route des gens pressés.", "Howdy. Ça veut dire « laisse-moi »."],
     }),
   ];
+  // Vient-il ce tour-ci (D, le début du tour) ? Décidé pour tout son trajet : couché, il ne disparaît pas en chemin,
+  // il ne revient pas au tour suivant (et revient au matin, peu à peu, chacun à son heure).
+  const comes = (n, D) => !asleep(n.id, D);
   // Les échanges du chef avec les voyageurs, un par tour (dans l'ordre : jamais le même deux tours de suite).
   const EXCHANGES = [
     [["chef", "Billet ?"], ["dame", "Dans mon sac. Quelque part."], ["chef", "Je vous crois. Montez."]],
@@ -889,7 +898,7 @@
     const tau = t - OFFSET - n * PERIOD;
     const now = performance.now();
     for (const traveler of TRAVELERS) {
-      const at = traveler.when(n) ? track(traveler.keys, tau) : null;
+      const at = traveler.when(n) && comes(traveler, OFFSET + n * PERIOD) ? track(traveler.keys, tau) : null;
       const person = traveler.person;
       if (!at) {
         where.delete(traveler.id);
@@ -920,8 +929,8 @@
     const chief = track(CHIEF_KEYS, tau);
     pose(CHIEF, chief.moving, chief.moving && chief.d ? chief.d : tau > 120 && tau < 172 ? -1 : 1, chief.speed * K, dt);
     where.set(CHIEF.id, { x: P(chief.x), y: P(chief.y), d: CHIEF.person.body.d, s: sizeAt(chief.y), whistle: tau >= T.whistle && tau < T.whistle + 1.4 });
-    // Pendant l'arrêt : l'échange du tour, réplique après réplique.
-    if (lastTau !== null && tau >= lastTau && tau - lastTau < 1) {
+    // Pendant l'arrêt : l'échange du tour, réplique après réplique (pas de dame, couchée : le chef se tait).
+    if (lastTau !== null && tau >= lastTau && tau - lastTau < 1 && where.has("dame")) {
       const lines = EXCHANGES[n % EXCHANGES.length];
       lines.forEach(([who, text], i) => {
         const at = 148 + i * 3;
@@ -1034,6 +1043,8 @@
     sacs: ["Du grain. Ou de l'or. Plutôt du grain.", "Le sac éternue de la farine.", "« A. ROSS ». Il ne viendra pas les chercher.", "Ça bouge dedans. Non. Si."],
     guichet: ["Un billet pour Kafville ? C'est gratuit. Le Far West est généreux aujourd'hui.", "Le guichet est fermé. Les barreaux, c'est pour les bandits.", "« Revenez dans cinq minutes. » Depuis 1887.", "Un billet ? Montez, c'est tout."],
     porte: ["Toc toc. « C'EST FERMÉ. » — le télégraphiste", "Toc toc. « Si c'est encore le chien, non. »", "Toc toc. « Le télégraphe est occupé. Par moi. »", "Toc toc. Silence. Puis : « …non. »"],
+    porteNuit: ["Toc toc. Rien. Un ronflement derrière la porte.", "Toc toc. « Mmh… demain. »", "Toc toc. Le télégraphiste dort. Le chien aussi."],
+    fenetreNuit: ["Le télégraphiste dort, la joue sur sa machine.", "La lampe est basse. Il ronfle en morse.", "Personne au télégraphe. Les messages attendront."],
     fenetre: ["Le télégraphiste tape. Ti-ti-taa.", "Il lit un message. Il rit tout seul.", "« Pas de nouvelles. Bonnes nouvelles. »", "Il te fait signe de partir. Gentiment."],
     caisses: ["« DYNAMITE ». Ah. On marche doucement.", "Des boîtes de haricots. Le menu du soir.", "Ça cliquette. Des fers à cheval.", "« FRAGILE ». Écrit à la hache."],
     tonneau: ["Bonk. Vide.", "Bonk. Plein. De quoi ?", "Ça sent le whisky. Ou le pétrole.", "Une araignée en sort. Elle n'est pas contente."],
@@ -1088,8 +1099,13 @@
         break;
       case "sacs": kick("sacs", t); puff(704, 720, 3, t, { size: 0.6, color: "250, 245, 230", vy: -40 }); sfx("thunk", x, 720, 0.4); tell("sacs"); break;
       case "guichet": sfx("ticket", x, 640, 0.7); tell("guichet"); break;
-      case "porte": sfx("toctoc", x, 680, 0.8); say(key, x, y, nextLine(person, "porte"), t + 0.6, { dur: 3 }); break;
-      case "fenetre": kick("morse", t); tell("fenetre"); break;
+      // La nuit, le télégraphiste dort : il ne répond plus, il ne tape plus.
+      case "porte": sfx("toctoc", x, 680, 0.8); say(key, x, y, nextLine(person, asleep("telegraphiste", t) ? "porteNuit" : "porte"), t + 0.6, { dur: 3 }); break;
+      case "fenetre":
+        if (asleep("telegraphiste", t)) { tell("fenetreNuit"); break; }
+        kick("morse", t);
+        tell("fenetre");
+        break;
       case "caisses": kick("caisses", t); sfx("thunk", x, 700, 0.5); tell("caisses"); break;
       case "tonneau": kick("tonneau", t); sfx("thunk", x, 700, 0.6); tell("tonneau"); break;
       case "chariot": kick("chariot", t); sfx("squeak", x, 700, 0.6); tell("chariot"); break;
@@ -1947,8 +1963,8 @@
         c.fill();
         c.restore();
       }
-      // Le télégraphe : des points et des traits qui s'allument dans la fenêtre bleue.
-      const morse = since("morse", t) < 3 || Math.sin(t * 0.21) > 0.93;
+      // Le télégraphe : des points et des traits qui s'allument dans la fenêtre bleue (pas la nuit : il dort).
+      const morse = since("morse", t) < 3 || (Math.sin(t * 0.21) > 0.93 && !asleep("telegraphiste", t));
       if (morse && Math.sin(t * 13) * Math.sin(t * 3.1) > 0.2) {
         c.fillStyle = "rgba(255, 230, 140, .55)";
         c.fillRect(1214, 600, 52, 30);

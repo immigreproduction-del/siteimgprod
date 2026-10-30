@@ -1436,6 +1436,9 @@
   ];
   const FORCED = PRISONERS.findIndex((p) => p.face === new URLSearchParams(location.search).get("prisonnier"));
   const prisonerAt = (t) => PRISONERS[FORCED >= 0 ? FORCED : Math.floor(t / 7200) % PRISONERS.length];
+  // La nuit, il dort (WorldSky.asleep, comme aux Oubliettes) : on le réveille en toquant, il ne crie plus.
+  const prisonerAsleep = (t) => Boolean(window.WorldSky?.asleep("prisonnier", t));
+  const SLEEPY_KNOCK = ["…zzz… hein ? Quoi ?", "Il est quelle heure, là ?", "Laissez-moi dormir…"];
 
   const ARMOR_LINES = ["Halte !", "Rien à signaler.", "Vive le roi Kafkalino !", "Je ne bouge pas. Jamais.", "Garde à vous.", "C'est vide, là-dedans. Ou pas."];
   const MIC_LINES = ["Un, deux… Oyez, oyez !", "Oyez ! Le roi est dehors.", "Un, deux… ça marche ?"];
@@ -1461,7 +1464,7 @@
         const who = prisonerAt(t);
         sfx("thunk", TRAP.x, TRAP.y, 0.5);
         note("knock", P(TRAP.x), P(TRAP.y - 110), "Toc toc.", t, { dur: 1.2 });
-        note("below", P(TRAP.x), P(TRAP.y - 110), pick(who.knock, p, t, 7), t, { at: t + 1.1, dur: 3, face: who.face, muffled: true });
+        note("below", P(TRAP.x), P(TRAP.y - 110), pick(prisonerAsleep(t) ? SLEEPY_KNOCK : who.knock, p, t, 7), t, { at: t + 1.1, dur: 3, face: who.face, muffled: true });
       },
     },
     ...ARMORS.map((a, i) => ({
@@ -1724,7 +1727,7 @@
     const every = 83;
     const n = Math.floor(t / every);
     const s = t - n * every;
-    if (s < 30 || s > 30.1 || seeded(n * 5 + 1)() > 0.55) return;
+    if (s < 30 || s > 30.1 || seeded(n * 5 + 1)() > 0.55 || prisonerAsleep(t)) return;
     const who = prisonerAt(t);
     note("far", P(70), P(470), who.far[Math.floor(seeded(n * 5 + 2)() * who.far.length)], t, { dur: 3.4, face: who.face, muffled: true });
   }

@@ -575,7 +575,7 @@
   // La caravane, tout au loin : elle arrive de la droite et marche sur la ligne des dunes lointaines
   // (derrière le décor : l'arbre et la mesa la cachent par endroits), puis disparaît derrière la grande
   // dune. Un passage toutes les 5 minutes, au même endroit pour tout le monde. Ses clochettes s'entendent à
-  // peine.
+  // peine. La nuit, le caravanier dort (WorldSky.asleep, tiré au départ de chaque passage) : pas de caravane.
   const CREST = [[1730, 487], [1650, 484], [1600, 489], [1550, 492], [1500, 494], [1460, 501], [1400, 506], [1340, 510], [1270, 516], [1200, 521], [1140, 527], [1100, 522], [1060, 508], [1020, 492], [980, 480], [940, 477], [900, 464], [860, 449], [820, 443], [780, 451], [740, 461], [690, 470], [620, 478]];
   const CREST_AT = [0];
   for (let i = 1; i < CREST.length; i += 1) CREST_AT.push(CREST_AT[i - 1] + Math.hypot(CREST[i][0] - CREST[i - 1][0], CREST[i][1] - CREST[i - 1][1]));
@@ -599,6 +599,8 @@
   function caravan(c, t) {
     const fade = 1 - air.storm;
     if (fade < 0.02) return;
+    const lap = Math.floor(t / CARAVAN.lap);
+    if (window.WorldSky?.asleep(`caravane${lap}`, lap * CARAVAN.lap)) return;
     const lead = (t % CARAVAN.lap) * CARAVAN.speed;
     let shown = null;
     c.save();

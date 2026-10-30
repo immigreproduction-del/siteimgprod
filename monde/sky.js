@@ -315,5 +315,47 @@
     ctx.restore();
   }
 
-  window.WorldSky = { state, veil, backdrop };
+  // ---------- Le dodo du Kafmonde ----------
+  // De 1 h à 8 h (heure de Paris, sur l'horloge commune t, en secondes), presque tous les gens du décor dorment.
+  // Chacun a ses heures, tirées de son nom (seed) : couché entre 23 h 45 et 1 h 45, levé entre 7 h et 9 h,
+  // pour que les lieux se vident et se remplissent peu à peu, pareil chez tout le monde. Un sur dix, couche-tard,
+  // ne dort pas. ?heure= (voir plus haut) vaut aussi ici.
+  const PARIS = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+  let parisAt = { m: -1, h: 0 };
+  function parisHour(t) {
+    if (Number.isFinite(forced)) return localHours(new Date());
+    const m = Math.floor(t / 60);
+    if (m !== parisAt.m) {
+      const parts = {};
+      for (const part of PARIS.formatToParts(new Date(m * 60000))) parts[part.type] = part.value;
+      parisAt = { m, h: (Number(parts.hour) % 24) + Number(parts.minute) / 60 };
+    }
+    return parisAt.h;
+  }
+  const hash = (text) => {
+    let h = 2166136261;
+    for (const ch of String(text)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return ((h >>> 0) % 10007) / 10007;
+  };
+  function asleep(seed, t) {
+    if (hash(`${seed}·tard`) < 0.1) return false;
+    const bed = 23.75 + hash(`${seed}·lit`) * 2;
+    const up = 31 + hash(`${seed}·réveil`) * 2;
+    let h = parisHour(t);
+    if (h < 12) h += 24;
+    return h >= bed && h < up;
+  }
+  // Part des gens debout (1 le jour, 0,1 au cœur de la nuit), pour régler une foule ou un flux.
+  let bustleAt = { m: -1, k: 1 };
+  function bustle(t) {
+    const m = Math.floor(t / 60);
+    if (m !== bustleAt.m) {
+      let up = 0;
+      for (let i = 0; i < 60; i += 1) if (!asleep(`foule${i}`, t)) up += 1;
+      bustleAt = { m, k: up / 60 };
+    }
+    return bustleAt.k;
+  }
+
+  window.WorldSky = { state, veil, backdrop, asleep, bustle, parisHour };
 })();

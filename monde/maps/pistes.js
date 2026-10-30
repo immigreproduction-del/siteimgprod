@@ -14,7 +14,8 @@
    Deux skieurs, Gaston et Inès, montent l'un après l'autre (une place par siège), redescendent, vont s'asseoir
    sous l'abribus et reviennent : leurs conversations ne se répètent pas (un paquet battu sur l'horloge commune). Marcel loue des
    skis au guichet (↓ devant la vitrine : on repart avec une paire sur le dos, ↓ encore : on la rend), le liftier
-   veille dans sa cabine.
+   veille dans sa cabine. La nuit (sky.js), les skieurs rentrent se coucher (vers la Gare), Marcel aussi, et le
+   liftier somnole.
    Ce qui sert (↓, la flèche jaune le dit) : le siège, la cabine du liftier, les planches sous la terrasse, la porte
    du chalet, le guichet, le râtelier à skis, le tonneau de sel, l'affiche de l'abribus, le réverbère, les sapins
    (leur neige tombe sur toi). S'asseoir (↓) : le banc et son dossier, les marches du chalet, le toit de la cabine, le haut de la poulie, les cheminées, les lampes, le tonneau, le siège.
@@ -47,6 +48,10 @@
   };
   const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const sfx = (name, x, y, vol = 1) => A.sfx(name, x, y, vol);
+  // Le dodo du Kafmonde (sky.js) : qui dort à l'instant t, et la part des gens debout.
+  const Sky = () => window.WorldSky;
+  const asleep = (seed, t) => Boolean(Sky()?.asleep?.(seed, t));
+  const bustle = (t) => Sky()?.bustle?.(t) ?? 1;
   const span = (x1, x2, y, extra = {}) => ({ x1, x2, y1: y, y2: y, ...extra });
   const slope = (x1, y1, x2, y2, extra = {}) => ({ x1, y1, x2, y2, ...extra });
   const path = (points, extra = {}) => points.slice(1).map(([x2, y2], i) => slope(points[i][0], points[i][1], x2, y2, extra));
@@ -615,11 +620,37 @@
     const k = t1 > t0 ? clamp((tau - t0) / (t1 - t0), 0, 1) : 1;
     return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, moving: k > 0 && k < 1, d: Math.sign(x1 - x0) || 0 };
   }
-  // Où est un skieur à l'instant t : sur le quai, dans le siège (ride), en marche, sur le banc (sit).
+  // Est-il là au tour k (du quai au banc de l'abribus) ? Pas s'il dort ; la nuit, même un couche-tard ne monte
+  // que de temps en temps. Décidé au début du tour, le même pour tous.
+  function here(s, k) {
+    s.here ??= new Map();
+    if (!s.here.has(k)) {
+      if (s.here.size > 8) s.here.clear();
+      s.here.set(k, !asleep(s.id, k * SUPER) && frac(k * 0.37 + hash(s.id) % 97) < bustle(k * SUPER) * 1.2 + 0.25);
+    }
+    return s.here.get(k);
+  }
+  const OFF_X = W + 50;                  // hors de l'écran, vers la Gare
+  // Où est un skieur à l'instant t : sur le quai, dans le siège (ride), en marche, sur le banc (sit) ; null s'il
+  // n'est pas là. Il arrive de la Gare jusqu'au banc avant son premier tour, et y repart après son dernier.
   function skierAt(s, t) {
     const p = s.plan;
     const tau = ((t % SUPER) + SUPER) % SUPER;
     const k = Math.floor(t / SUPER);
+    const sitting = { x: p.benchX, y: BENCH.y1, sit: true, bench: true, d: s === skiers[0] ? 1 : -1, k };
+    if (tau >= p.standAt ? !here(s, k + 1) : !here(s, k)) {
+      const walk = (OFF_X - p.benchX) / 72;
+      if (tau >= p.standAt) {
+        // Fini pour aujourd'hui : il se lève et rentre vers la Gare.
+        if (!here(s, k)) return null;
+        const f = (tau - p.standAt) / walk;
+        return f < 1 ? { x: p.benchX + (OFF_X - p.benchX) * f, y: GROUND_Y, moving: true, d: 1, k } : null;
+      }
+      if (!here(s, k + 1) || tau < p.sitAt - 1 - walk) return null;
+      // Il arrive de la Gare et s'assoit sur le banc avant de faire la queue.
+      const f = (tau - (p.sitAt - 1 - walk)) / walk;
+      return f < 1 ? { x: OFF_X + (p.benchX - OFF_X) * f, y: GROUND_Y, moving: true, d: -1, k } : sitting;
+    }
     const hop = (from, to, at) => {
       // Un petit bond entre le quai et le siège (0,4 s).
       const f = clamp((tau - at) / 0.4, 0, 1);
@@ -638,7 +669,7 @@
       return { ...hop(seat, { x: p.spotX, y: 428 }, p.hopOut), k };
     }
     if (tau >= p.down[0][0] && tau <= p.sitAt) return { ...track(p.down, tau), k };
-    if (tau > p.sitAt && tau < p.standAt) return { x: p.benchX, y: BENCH.y1, sit: true, bench: true, d: s === skiers[0] ? 1 : -1, k };
+    if (tau > p.sitAt && tau < p.standAt) return sitting;
     const up = track(p.up, tau >= p.standAt ? tau : tau + SUPER);
     if (up) return { ...up, k };
     return { x: p.spotX, y: 428, moving: false, d: 1, wait: true, k };
@@ -752,24 +783,48 @@
     const d = near ? Math.sign(near.body.x - x) || 1 : Math.cos(t * 0.21) >= 0 ? 1 : -1;
     return { x, y: 566 + (t - renterGreets < 0.6 ? -Math.sin(((t - renterGreets) / 0.6) * Math.PI) * 5 : 0), d, moving: !near };
   }
+  // La nuit, Marcel est couché (la vitrine est vide) et le liftier somnole dans sa cabine.
   function drawLocals(c, t, crowd, now) {
-    const r = renterAt(t, crowd);
-    pose(RENTER, r.moving, r.d, 20, 1 / 60);
-    c.save();
-    c.beginPath();
-    c.rect(SHOP.x1, SHOP.y1, SHOP.x2 - SHOP.x1, SHOP.y2 - SHOP.y1);
-    c.clip();
-    drawPerson(c, RENTER, r.x, r.y, 0.92, now);
-    c.restore();
-    // Le liftier regarde le siège.
+    if (!asleep(RENTER.id, t)) {
+      const r = renterAt(t, crowd);
+      pose(RENTER, r.moving, r.d, 20, 1 / 60);
+      c.save();
+      c.beginPath();
+      c.rect(SHOP.x1, SHOP.y1, SHOP.x2 - SHOP.x1, SHOP.y2 - SHOP.y1);
+      c.clip();
+      drawPerson(c, RENTER, r.x, r.y, 0.92, now);
+      c.restore();
+    }
+    // Le liftier regarde le siège (ou dort).
     const chair = chairAt(t);
-    const d = chair.grip.x < 488 ? -1 : 1;
+    const dozing = asleep(LIFTIE.id, t);
+    const d = dozing ? 1 : chair.grip.x < 488 ? -1 : 1;
     pose(LIFTIE, false, d, 0, 1 / 60);
+    LIFTIE.person.anim.asleep = dozing ? 1 : 0;
     c.save();
     c.beginPath();
     c.rect(CABIN.x1, CABIN.y1, CABIN.x2 - CABIN.x1, CABIN.y2 - CABIN.y1);
     c.clip();
     drawPerson(c, LIFTIE, 489, 392, 0.72, now);
+    c.restore();
+    if (dozing) snooze(c, 500, 342, now);
+  }
+  // Les z qui montent en grossissant au-dessus d'un dormeur.
+  function snooze(c, x, y, now) {
+    c.save();
+    c.font = `800 11px ${Art()?.FONT || "sans-serif"}`;
+    c.lineWidth = 3;
+    c.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = (now / 2400 + i / 3) % 1;
+      c.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      const zx = x + p * 16 + Math.sin(p * 6 + i) * 3;
+      const zy = y - p * 30;
+      c.strokeStyle = INK;
+      c.strokeText("z", zx, zy);
+      c.fillStyle = "#f2f6ff";
+      c.fillText("z", zx, zy);
+    }
     c.restore();
   }
 
@@ -1026,10 +1081,13 @@
 
   const LINES = {
     cabine: ["Garde les bras dedans.", "Il monte, il redescend. C'est tout.", "Là-haut ? Rien. Pour l'instant.", "Un seul siège. On fait la queue.", "Je compte les tours. J'en suis à beaucoup.", "Pas de luge dans le télésiège."],
+    cabineNuit: ["« Mmh… les bras… dedans… »", "Il dort. Le siège tourne quand même.", "« Zzz… Siège à quai… zzz. »"],
     planches: ["Les planches du loueur. Pas touche.", "Une planche est fendue. Noté.", "Elles sentent la cire.", "Trop grande pour toi."],
     porte: ["« C'est fermé. Passe au guichet. »", "« Qui est là ? » « Toi. » « Ah. »", "Personne ne répond. Ça sent la fondue.", "« On ne dérange pas un loueur qui mange. »"],
     rent: ["Des skis ? Les pistes sont fermées. Je loue quand même.", "Du 42 ? J'ai que du 38. Ça ira.", "Caution : un Kafpoint. Ou ton bonnet.", "Ils sont fartés. Au beurre demi-sel.", "Rends-les avant la fonte des neiges.", "Le forfait est offert. Les pistes, elles, ne sont pas finies."],
     back: ["Déjà fini ? Tu n'es même pas monté.", "Ils sont secs. Tu n'as pas skié, avoue.", "Merci. Rayon « presque neufs ».", "Retour accepté. Caution gardée. Je plaisante."],
+    rentNuit: ["Marcel dort. Une paire traîne sur le comptoir. Prise.", "Le guichet est vide. Les skis, non.", "Personne pour la caution. Personne n'a rien vu."],
+    backNuit: ["Rendus. Marcel les trouvera demain.", "Posés sur le comptoir, sans bruit."],
     skis: ["Des skis à louer. C'est au guichet.", "Ils claquent. Ils sont vivants.", "Pas de bâtons. Économies.", "Les orange vont plus vite. Paraît-il."],
     tonneau: ["Du sel. Pour la route. Pas pour les frites.", "Un tonneau de gros sel.", "Grâce à lui, ça glisse moins."],
     affiche: ["« Navette Gare Kafville : à pied, deux minutes. »", "« Les pistes ouvrent bientôt. » Encore.", "« Perdu : un pompon. Récompense. »"],
@@ -1088,7 +1146,7 @@
         return;
       }
       case "cabine":
-        say(`liftier`, 489, 300, lineFor("cabine", person), t, { dur: 2.6 });
+        say(`liftier`, 489, 300, lineFor(asleep(LIFTIE.id, t) ? "cabineNuit" : "cabine", person), t, { dur: 2.6 });
         sfx("toctoc", 489, 340, 0.4);
         return;
       case "planches":
@@ -1106,11 +1164,11 @@
         if (rented.has(person.id)) {
           rented.delete(person.id);
           sfx("clac", 752, 520, 0.6);
-          say("loueur", 752, 440, lineFor("back", person), t, { dur: 2.8 });
+          say("loueur", 752, 440, lineFor(asleep(RENTER.id, t) ? "backNuit" : "back", person), t, { dur: 2.8 });
         } else {
           rented.set(person.id, SKI_COLORS[(hash(person.id) + (used.get(`rent|${person.id}`) || 0)) % SKI_COLORS.length]);
           sfx("kaching", 752, 520, 0.4);
-          say("loueur", 752, 440, lineFor("rent", person), t, { dur: 3 });
+          say("loueur", 752, 440, lineFor(asleep(RENTER.id, t) ? "rentNuit" : "rent", person), t, { dur: 3 });
         }
         return;
       }
@@ -1217,6 +1275,7 @@
   // Le liftier annonce le siège à quai et le départ, et la cloche sonne (s'il y a du monde pour l'entendre).
   let announced = "";
   function liftier(t, chair, crowd) {
+    if (asleep(LIFTIE.id, t)) return;
     const onBoard = crowd.some((p) => p.body.ground === BOARD || p.body.ground === DECK_END || p.body.ground === DECK)
       || crowd.some((p) => p.body.ground === CHAIR) || skiers.some((s) => s.at?.ride || s.at?.wait);
     if (!onBoard) return;
@@ -1327,17 +1386,18 @@
     for (const s of skiers) {
       const at = skierAt(s, t);
       s.at = at;
-      s.ride = Boolean(at.ride);
+      s.ride = Boolean(at?.ride);
+      if (!at) continue;
       const body = s.person.body;
       body.sit = Boolean(at.sit);
       pose(s, Boolean(at.moving), at.d || body.d, 72, dt);
     }
     chatter(t);
-    for (const s of skiers) if (!s.ride && s.at.y < 440) drawSkier(ctx, s, now, t, cold);
+    for (const s of skiers) if (s.at && !s.ride && s.at.y < 440) drawSkier(ctx, s, now, t, cold);
     drawChair(ctx, chair);
-    for (const s of skiers) if (s.ride || s.at.y >= 440) drawSkier(ctx, s, now, t, cold);
+    for (const s of skiers) if (s.at && (s.ride || s.at.y >= 440)) drawSkier(ctx, s, now, t, cold);
     // Le siège, et les skieurs qui attendent sur la terrasse, derrière la rambarde.
-    const waiting = skiers.filter((s) => !s.ride && s.at.y < 440).map((s) => [s.at.x - 40, s.at.y - topOf(s.person) - 30, 80, topOf(s.person) + 42]);
+    const waiting = skiers.filter((s) => s.at && !s.ride && s.at.y < 440).map((s) => [s.at.x - 40, s.at.y - topOf(s.person) - 30, 80, topOf(s.person) + 42]);
     railOver(ctx, "railDeck", [[chair.grip.x - 100, chair.grip.y, 200, 175], ...waiting]);
 
     // Les skis loués, sur le dos des joueurs (derrière eux).

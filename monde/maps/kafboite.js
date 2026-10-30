@@ -322,7 +322,7 @@
 
     danceFloor(ctx, look, beat, kick, crowd);
     fog(ctx, look, t);
-    revellers(ctx, now, dt, crowd);
+    revellers(ctx, t, now, dt, crowd);
     bartender(ctx, image, t, now, dt, crowd);
     cones(ctx, image, kick);
     candles(ctx, look, t);
@@ -573,8 +573,16 @@
     });
   }
 
+  // ---------- La nuit ----------
+  // Une boîte se couche tard : chacun a ici les heures du reste du Kafmonde, décalées d'une heure et demie
+  // (couché entre 1 h 15 et 3 h 15, levé vers 9 h). Après 3 h, la piste est presque vide.
+  const LATE = 5400;
+  const asleep = (seed, t) => Boolean(window.WorldSky?.asleep(seed, t - LATE));
+  const nap = (k, on, dt) => clamp((k || 0) + (on ? dt * 0.5 : -dt * 2), 0, 1);
+
   // Le barman : il tire une pinte, la fait glisser sur le comptoir, va essuyer un coin, revient.
-  // Tout suit l'horloge commune : chacun voit le même service au même moment.
+  // Tout suit l'horloge commune : chacun voit le même service au même moment. Quand il dort, il somnole debout
+  // derrière la tireuse ; un client qui s'approche du comptoir le réveille.
   const BARMAN = npc({ c: 8, e: 0, h: 2 }, -1);
   const TAP = 1427;
   const ROUND = [[0, TAP], [6, TAP], [7.6, 1570], [13, 1570], [16, 1305], [22, 1305], [23.6, TAP], [26, TAP]];
@@ -593,8 +601,20 @@
     return { x: TAP, vx: 0 };
   }
 
+  const barman = { x: TAP, at: -9 };
   function bartender(ctx, image, t, now, dt, crowd) {
-    const { x, vx } = barmanAt(t);
+    const service = barmanAt(t);
+    const close = crowd.some((p) => p.body.x > P(1240) && p.body.y > P(520));
+    const dozing = asleep("pnj-barman", t) && !close;
+    const goal = dozing ? TAP : service.x;
+    if (t - barman.at > 1) barman.x = goal;
+    barman.at = t;
+    const gap = goal - barman.x;
+    const step = Math.min(Math.abs(gap), 220 * dt);
+    barman.x += Math.sign(gap) * step;
+    const x = barman.x;
+    const vx = Math.abs(gap) > 0.5 ? Math.sign(gap) * step / (dt || 1) : 0;
+    BARMAN.anim.asleep = nap(BARMAN.anim.asleep, dozing && Math.abs(gap) < 0.5, dt);
     const body = BARMAN.body;
     body.vx = P(vx) * 1.2;
     if (Math.abs(vx) > 1) body.d = vx > 0 ? 1 : -1;
@@ -611,7 +631,7 @@
     Art.drawCharacter(ctx, BARMAN, P(x), P(618), now);
     cover(ctx, image, 1268, 601, 1640, 627);
     for (const [x1, x2] of TAPS) cover(ctx, image, x1, 528, x2, 601);
-    pint(ctx, t);
+    if (!dozing) pint(ctx, t);
   }
 
   // La pinte du moment : elle se remplit sous la tireuse, puis glisse vers le bout du comptoir.
@@ -635,7 +655,8 @@
     }
   }
 
-  // Fêtards en ombre chinoise au fond de la piste : ils remplissent la salle quand on est peu nombreux.
+  // Fêtards en ombre chinoise au fond de la piste : ils remplissent la salle quand on est peu nombreux. Ceux qui
+  // rentrent se coucher s'effacent doucement.
   const DANCERS = [
     { x: 520, look: { c: 3, e: 1, h: 3 }, d: 1, lag: 40 },
     { x: 1215, look: { c: 1, e: 2, h: 0 }, d: -1, lag: -30 },
@@ -647,10 +668,12 @@
   }
   let shadow = null;
 
-  function revellers(ctx, now, dt, crowd) {
+  function revellers(ctx, t, now, dt, crowd) {
     const wanted = clamp(4 - crowd.length, 0, DANCERS.length);
-    DANCERS.forEach((dancer, i) => {
-      dancer.alpha = clamp(dancer.alpha + (i < wanted ? dt : -dt) * 1.2, 0, 1);
+    const up = DANCERS.filter((dancer, i) => !asleep(`pnj-danseur-${i}`, t));
+    DANCERS.forEach((dancer) => {
+      const on = up.indexOf(dancer);
+      dancer.alpha = clamp(dancer.alpha + (on >= 0 && on < wanted ? 1.2 : on < 0 ? -0.4 : -1.2) * dt, 0, 1);
       if (dancer.alpha <= 0) return;
       blink(dancer.person, now);
       const tile = TILES.find((item) => item.row === 0 && P(dancer.x) >= item.x1 && P(dancer.x) < item.x2);

@@ -794,6 +794,12 @@
     return { stop: () => osc.stop() };
   }
 
+  // La part des gens debout (WorldSky.bustle : 1 le jour, ~0,1 entre 1 h et 8 h) : la nuit, les bruits de foule
+  // (bavardages, rires, caddies…) se font rares et la rumeur baisse.
+  const awake = () => window.WorldSky?.bustle?.(sharedNow() / 1000) ?? 1;
+  const lively = (fn) => () => { if (Math.random() < awake()) fn(); };
+  const hush = (loopNode, vol) => every(5, 5, () => loopNode.gain.gain.setTargetAtTime(vol * (0.2 + 0.8 * awake()), now(), 2));
+
   // Un événement qui revient au hasard (mouette, oiseau, voiture…), onglet visible ou non.
   function every(min, max, fn) {
     let timer = 0;
@@ -1089,8 +1095,8 @@
           const o = placed(out, 0.45);
           for (let i = 0; i < 1 + Math.floor(Math.random() * 3); i += 1) tone(o, { type: "square", f0: 1960, t0: i * (0.5 + Math.random() * 0.4), dur: 0.09, vol: 0.05, attack: 0.002, filter: { freq: 3200 } });
         }),
-        every(6, 14, () => SFX.cart(placed(out, 0.5))),
-        every(3, 8, () => SFX.chatter(placed(out, 0.4), Math.random() < 0.3 ? 2 : 1)),
+        every(6, 14, lively(() => SFX.cart(placed(out, 0.5)))),
+        every(3, 8, lively(() => SFX.chatter(placed(out, 0.4), Math.random() < 0.3 ? 2 : 1))), hush(crowd, 0.05),
         every(9, 20, () => SFX.squeak(placed(out, 0.35))),
         every(18, 36, () => tone(placed(out, 0.7), { type: "square", f0: 52, f1: 55, dur: 2.4, vol: 0.02, attack: 0.4, filter: { freq: 160 } })),
         every(25, 50, () => SFX.clong(placed(out, 0.25))),
@@ -1222,7 +1228,7 @@
           }
         }),
         every(12, 26, () => { if (!isNight()) SFX.clink(placed(out, 0.12)); }),
-        every(9, 20, () => { if (!isNight()) SFX.chatter(placed(out, 0.18), 1); }),
+        every(9, 20, lively(() => { if (!isNight()) SFX.chatter(placed(out, 0.18), 1); })),
         every(10, 24, () => hiss(placed(out, 0.4), { dur: 2.4, vol: 0.035, type: "bandpass", freq: 650, f1: 1200, q: 1.5, attack: 1 }))];
     },
     // Le Pied des pistes : le vent froid qui siffle par moments, le câble du télésiège qui grince quand le siège
@@ -1309,8 +1315,8 @@
         }),
         every(9, 22, () => hiss(placed(out, 0.4), { dur: 2.4, vol: 0.04, type: "bandpass", freq: 650, f1: 1250, q: 1.5, attack: 1 })),
         // La vie au loin : un skieur qui passe sur une autre piste, des enfants qui rient, un fanion qui claque.
-        every(7, 16, () => { const o = placed(out, 0.25); for (let i = 0; i < 3; i += 1) hiss(o, { t0: i * 0.45, dur: 0.4, vol: 0.06, freq: 1000, f1: 2000, q: 1, attack: 0.08 }); }),
-        every(18, 40, () => SFX.laugh(placed(out, 0.12))),
+        every(7, 16, lively(() => { const o = placed(out, 0.25); for (let i = 0; i < 3; i += 1) hiss(o, { t0: i * 0.45, dur: 0.4, vol: 0.06, freq: 1000, f1: 2000, q: 1, attack: 0.08 }); })),
+        every(18, 40, lively(() => SFX.laugh(placed(out, 0.12)))),
         every(6, 14, () => SFX.flap(placed(out, 0.12)))];
     },
     // La forêt : le vent dans les feuilles, le ruisseau qui babille, les oiseaux.
@@ -1350,8 +1356,8 @@
     gare: (out) => {
       const hum = loop(out, { freq: 160, vol: 0.24 });
       const crowd = loop(out, { type: "bandpass", freq: 480, q: 0.7, vol: 0.035 });
-      return [hum, crowd, lfo(crowd.gain.gain, 0.08, 0.015),
-        every(4, 10, () => SFX.chatter(placed(out, 0.35), Math.random() < 0.3 ? 2 : 1)),
+      return [hum, crowd, lfo(crowd.gain.gain, 0.08, 0.015), hush(crowd, 0.035),
+        every(4, 10, lively(() => SFX.chatter(placed(out, 0.35), Math.random() < 0.3 ? 2 : 1))),
         every(7, 16, () => SFX.roucou(placed(out, 0.6))),
         every(9, 20, () => {
           const o = placed(out, 0.4);
@@ -1394,9 +1400,9 @@
       out.connect(bus);
       const room = loop(out, { type: "bandpass", freq: 480, q: 0.7, vol: 0.045 });
       const fan = loop(out, { freq: 95, vol: 0.06 });
-      return [room, fan, kafeDeck(out), lfo(room.gain.gain, 0.08, 0.02), lfo(fan.gain.gain, 1.7, 0.012),
-        every(3, 8, () => SFX.chatter(placed(out, 0.35), Math.random() < 0.3 ? 2 : 1)),
-        every(4, 10, () => SFX.clink(placed(out, 0.18))),
+      return [room, fan, kafeDeck(out), lfo(room.gain.gain, 0.08, 0.02), lfo(fan.gain.gain, 1.7, 0.012), hush(room, 0.045),
+        every(3, 8, lively(() => SFX.chatter(placed(out, 0.35), Math.random() < 0.3 ? 2 : 1))),
+        every(4, 10, lively(() => SFX.clink(placed(out, 0.18)))),
         every(6, 14, () => {
           const o = placed(out, 0.3);
           for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i += 1) tone(o, { f0: 3400 + Math.random() * 900, t0: i * 0.11, dur: 0.12, vol: 0.02 });

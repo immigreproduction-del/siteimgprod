@@ -126,25 +126,29 @@
     ["Le casque, c'est pour la régie.", "headset"],
   ];
   // Ses arrêts sur la scène : son pupitre, entre les pupitres de réponse, au bout (jamais devant le buzzer).
+  // La nuit (WorldSky.asleep), il descend de la scène par la droite et sort ; il revient le matin, ou pour
+  // présenter une partie.
   const STOPS = [LECTERN.x, P(813), P(916), P(1020), P(1150)];
+  const OFF = W + 90;
   const LEG = 12;
-  const stopAt = (n) => STOPS[Math.floor(seeded(n * 7 + 3)() * STOPS.length)];
-  // Derrière son pupitre, il monte sur une petite marche : on le voit dépasser.
-  const hostY = (x) => STAGE - 30 * ease(clamp(1 - Math.abs(x - LECTERN.x) / 40, 0, 1));
+  const stopAt = (n) => (window.WorldSky?.asleep("Mr SkyJames", n * LEG) ? OFF : STOPS[Math.floor(seeded(n * 7 + 3)() * STOPS.length)]);
+  // Derrière son pupitre, il monte sur une petite marche : on le voit dépasser. Au bout de la scène, il en descend.
+  const hostY = (x) => STAGE - 30 * ease(clamp(1 - Math.abs(x - LECTERN.x) / 40, 0, 1)) + (FLOOR - STAGE) * ease(clamp((x - P(1225)) / P(40), 0, 1));
 
   // Où il est à l'instant t : chaque tranche de 12 s, il marche d'un arrêt au suivant puis parle.
   function wander(t) {
     const n = Math.floor(t / LEG);
     const k = t - n * LEG;
     const from = stopAt(n);
-    const to = stopAt(n + 1) === from ? STOPS[(STOPS.indexOf(from) + 2) % STOPS.length] : stopAt(n + 1);
-    const walk = clamp(Math.abs(to - from) / 75, 1.5, 6);
+    const next = stopAt(n + 1);
+    const to = next === from && from !== OFF ? STOPS[(STOPS.indexOf(from) + 2) % STOPS.length] : next;
+    const walk = clamp(Math.abs(to - from) / 75, 1.5, from === OFF || to === OFF ? 9 : 6);
     const p = clamp(k / walk, 0, 1);
     const x = lerp(from, to, ease(p));
     const [text, pose] = TALK[Math.floor(seeded(n * 13 + 5)() * TALK.length)];
     return {
       x, y: hostY(x), walking: p < 1, dir: Math.sign(to - from) || 1, step: k,
-      line: k > walk + 0.4 && k < walk + 5 ? text : "", pose: p < 1 ? "thumb" : pose,
+      line: to !== OFF && k > walk + 0.4 && k < walk + 5 ? text : "", pose: p < 1 ? "thumb" : pose,
     };
   }
 
@@ -155,9 +159,11 @@
     if (!game) return free;
     const from = game.f / 1000;
     const to = finishAt(game) + QUIZ.results;
-    if (t < from || t > to + 3) return free;
-    const going = clamp((t - from) / 2.5, 0, 1);
-    const leaving = clamp((t - to) / 3, 0, 1);
+    if (t < from || t > to + 6) return free;
+    // De la coulisse (la nuit), le chemin est plus long.
+    const run = clamp(Math.abs(free.x - LECTERN.x) / 150, 2.5, 6);
+    const going = clamp((t - from) / run, 0, 1);
+    const leaving = clamp((t - to) / run, 0, 1);
     const k = ease(going) * (1 - ease(leaving));
     const x = lerp(free.x, LECTERN.x, k);
     const walking = (going > 0 && going < 1) || (leaving > 0 && leaving < 1);
@@ -511,14 +517,15 @@
   // ---------- Ce qui bouge ----------
 
   // Le public : des petits bonshommes ronds assis dans les fauteuils, qui se dandinent et applaudissent
-  // quand ça se passe.
+  // quand ça se passe. La nuit, chacun rentre se coucher à son heure (WorldSky.asleep) : il s'efface.
   const AUDIENCE = (() => {
     const random = seeded(77);
     const colors = ["#ff8fae", "#7fd0ff", "#ffd23e", "#9be37a", "#c49cff", "#ffb38a", "#6fe0c8"];
     return ROWS.flatMap((row) => row.fans.map((x) => ({
       x: P(x), seat: P(row.y), back: P(row.back), color: pick(colors, random), phase: random() * TAU, size: 0.85 + random() * 0.2,
-    })));
+    }))).map((fan, i) => ({ ...fan, seed: `public${i}`, here: -1 }));
   })();
+  let audienceAt = 0;
 
   const show = {
     applause: 0,         // fin des applaudissements (horloge locale, s)
@@ -684,7 +691,14 @@
 
   function audience(ctx, t, now) {
     const clapping = now < show.applause;
+    const dt = clamp(now - audienceAt, 0, 0.1);
+    audienceAt = now;
     for (const fan of AUDIENCE) {
+      const there = window.WorldSky?.asleep(fan.seed, t) ? 0 : 1;
+      fan.here = fan.here < 0 ? there : clamp(fan.here + Math.sign(there - fan.here) * dt / 3, 0, 1);
+      if (fan.here < 0.01) continue;
+      ctx.save();
+      ctx.globalAlpha *= fan.here;
       const bob = clapping ? Math.abs(Math.sin(t * 9 + fan.phase)) * 6 : Math.sin(t * 1.6 + fan.phase) * 1.4;
       const s = fan.size;
       // Le corps, assis contre le dossier ; la tête juste au-dessus.
@@ -723,6 +737,7 @@
           ctx.stroke();
         }
       }
+      ctx.restore();
       ctx.restore();
     }
   }

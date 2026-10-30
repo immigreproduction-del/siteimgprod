@@ -49,6 +49,8 @@
   const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const pick = (list, person, t) => list[(hash(person.id) + Math.floor(t / 2)) % list.length];
   const rand = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  // La nuit, les gens du lieu dorment (sky.js) ; seed propre au lieu (le cowboy de la gare est un autre).
+  const asleep = (seed, t) => Boolean(window.WorldSky?.asleep?.(`armadillo-${seed}`, t));
 
   // ---------- Géométrie ----------
   // Trois niveaux : la terre devant, le plancher du porche (reliés par les marches), la plateforme de droite (reliée
@@ -208,6 +210,8 @@
   const DOC_LINES = ["Suivant. Dans une heure.", "Respirez. Pas trop.", "La chaleur, ça tue. Moi, je soigne.", "Patience. C'est dans le nom.", "Ne mourez pas sur mon porche.", "Une saignée, peut-être."];
   function doctorAt(t) {
     const local = ((t % DOC_PERIOD) + DOC_PERIOD) % DOC_PERIOD;
+    // Couché : il ne sort plus fumer (décidé au début de chaque sortie : il ne disparaît pas sur le porche).
+    if (asleep("docteur", t - local)) return { door: 0, out: false, local, asleep: true };
     const door = local < 1.2 ? local / 1.2 : local < 3.6 ? 1 : local < 4.6 ? 1 - (local - 3.6) : local < 20 ? 0
       : local < 21.2 ? (local - 20) / 1.2 : local < 23.6 ? 1 : local < 24.6 ? 1 - (local - 23.6) : 0;
     if (local < 1.2 || local >= 24) return { door: clamp(door, 0, 1), out: false, local };
@@ -232,6 +236,8 @@
   function cowboyAt(t) {
     const local = ((t + 13) % COW_PERIOD + COW_PERIOD) % COW_PERIOD;
     const lap = Math.floor((t + 13) / COW_PERIOD);
+    // Couché, il ne passe plus (décidé au début du tour : il finit toujours sa traversée).
+    if (asleep("cowboy", lap * COW_PERIOD - 13)) return null;
     const [a, b, c] = COW_PATH;
     const t1 = Math.hypot(b[0] - a[0], b[1] - a[1]) / COW_SPEED;
     const t2 = t1 + b[2];
@@ -334,11 +340,17 @@
         sfx("toctoc", 594, 560, 0.8);
         const doc = doctorAt(t);
         const line = doc.out ? "Je suis juste là. Derrière toi."
+          : doc.asleep ? pick(["Zzz…", "Mmh… Revenez au matin.", "Rrr… pchhh…", "…Qui meurt ? Personne ? Bonne nuit."], person, t)
           : pick(["Fermé.", "Le docteur ne reçoit pas.", "Repassez quand vous serez mourant.", "Qui est là ? …Non.", "Revenez demain. Ou jamais.", "Je suis en pleine opération."], person, t);
         say("porte", 594, 420, line, t + 0.6, { dur: 2.6 });
         return;
       }
       case "patient":
+        if (PATIENT.dozing) {
+          PATIENT.wokeAt = t;
+          say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(["Hein ?… Laisse-moi dormir.", "Zzz… Docteur ?…", "Je dormais. Enfin, j'essayais."], person, t), t, { dur: 2.6 });
+          return;
+        }
         sfx("gemissement", PATIENT_AT.x, PATIENT_AT.y, 0.8);
         say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(["Fais la queue.", "Tu es là pour quoi, toi ?", "J'étais là avant.", "Ne me touche pas. Tout fait mal.", "Il paraît qu'il a fait médecine. Par correspondance."], person, t), t, { dur: 2.6 });
         return;
@@ -408,7 +420,9 @@
     const x = person.body.x / K;
     if (ground === benchLeft) {
       sfx("thunk", x, 578, 0.3);
-      say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(["Il y a de la place. À peine.", "Tu attends le doc, toi aussi ?", "Pousse-toi un peu."], person, t), t + 0.4, { dur: 2.4 });
+      if (PATIENT.dozing) PATIENT.wokeAt = t + 0.4;
+      const lines = PATIENT.dozing ? ["Mmh… doucement, le banc.", "Je dormais.", "Chut. Il dort, lui aussi."] : ["Il y a de la place. À peine.", "Tu attends le doc, toi aussi ?", "Pousse-toi un peu."];
+      say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(lines, person, t), t + 0.4, { dur: 2.4 });
     } else if (ground === benchRight) {
       sfx("thunk", x, 578, 0.3);
       say(`banc-${person.id}`, x, 480, pick(["Le banc est chaud.", "On attend. On attend.", "Vue sur rien. J'adore."], person, t), t, { dur: 2.2 });
@@ -1095,13 +1109,17 @@
       if (doc.smoking && Math.floor(t / 2.1) !== Math.floor((t - dt) / 2.1)) puff("smoke", doc.x + doc.d * 16, doc.y - 70, t, { n: 2, spread: 4, up: 26, r: 6, life: 2.2, vx: -8 });
     } else where.delete("docteur");
 
-    // Le patient : un gémissement toutes les 11 s ; la nuit, l'harmonica.
-    pose(PATIENT, false, Math.sin(t * 0.13) > 0.6 ? 1 : -1, 0, dt);
+    // Le patient : un gémissement toutes les 11 s ; le soir, l'harmonica ; au cœur de la nuit, il dort sur son banc
+    // (réveillé un instant si on le dérange).
+    PATIENT.dozing = asleep("patient", t);
+    pose(PATIENT, false, PATIENT.dozing ? 1 : Math.sin(t * 0.13) > 0.6 ? 1 : -1, 0, dt);
     PATIENT.person.body.sit = true;
+    PATIENT.person.anim.asleep = PATIENT.dozing && t - (PATIENT.wokeAt ?? -99) > 3.2 ? 1 : 0;
     where.set("patient", { x: PATIENT_AT.x, y: PATIENT_AT.y, s: scaleAt(PORCH.back), d: PATIENT.person.body.d, bench: true });
     const moan = Math.floor(t / 11);
     if (moan !== lastMoan) {
-      if (lastMoan !== null) {
+      if (lastMoan !== null && PATIENT.person.anim.asleep) sfx("snore", PATIENT_AT.x, PATIENT_AT.y, 0.3);
+      else if (lastMoan !== null && !PATIENT.dozing) {
         if (n > 0.55 && moan % 2) {
           sfx("harmonica", PATIENT_AT.x, PATIENT_AT.y, 0.6);
           lastHarmonica = t;
@@ -1216,6 +1234,7 @@
       const head = P(w.y) - topOf(n.person) * w.s;
       if (w.id === "cowboy") cowboyHat(ctx, P(w.x) + w.d * 1.5 * w.s, head + 8 * w.s, w.s, w.d);
       if (w.id === "patient") bandage(ctx, P(w.x) + 2 * w.s, head + 12 * w.s, w.s);
+      if (w.id === "patient" && n.person.anim.asleep) snores(ctx, P(w.x), head, w.s, now);
       if (w.id === "docteur") {
         // La pipe.
         ctx.save();
@@ -1235,6 +1254,29 @@
         ctx.restore();
       }
     }
+  }
+
+  // Les Z qui montent en grossissant au-dessus d'un dormeur (comme au-dessus d'un joueur endormi).
+  function snores(ctx, x, head, s, now) {
+    ctx.save();
+    ctx.font = `800 15px ${window.WorldArt?.FONT || "sans-serif"}`;
+    ctx.lineWidth = 3.5;
+    ctx.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = (now / 2400 + i / 3) % 1;
+      const size = (0.7 + p * 0.7) * s;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      ctx.translate(x + (14 + p * 20 + Math.sin(p * 6 + i) * 4) * s, head - (8 + p * 32) * s);
+      ctx.scale(size, size);
+      ctx.rotate(-0.2);
+      ctx.strokeStyle = Ink.INK;
+      ctx.strokeText("Z", 0, 0);
+      ctx.fillStyle = "#f2f6ff";
+      ctx.fillText("Z", 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   // Rentrer dans le cowboy ou le docteur : il répond, pas plus d'une fois toutes les 6 s.
@@ -1431,7 +1473,7 @@
   function skyJamesAt(t) {
     const round = Math.floor(t / SKY_PERIOD);
     const local = t - round * SKY_PERIOD;
-    if (local > 15) return null;
+    if (local > 15 || asleep("skyjames", round * SKY_PERIOD)) return null;
     const walk = (a, b, k) => a + (b - a) * smooth(0, 1, k);
     const x = local < 4 ? walk(318, 400, local / 4) : local < 11 ? 400 : walk(400, 486, (local - 11) / 4);
     const moving = local < 4 || local >= 11;
