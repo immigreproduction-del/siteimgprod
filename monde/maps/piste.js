@@ -21,7 +21,7 @@
    S'asseoir (↓) : le banc sous la fenêtre, le rocher, le haut des toits, le réverbère, la grande roue.
    Chemins : route → échelle → quai → tire-fesse → plateau ; plateau → toit de la cabane → grande roue ; route →
    barrière → toit du poste de secours → réverbère. Le bord droit ramène à la Station ; la route du bas, à gauche,
-   mènera au Lac gelé et le bord gauche du plateau, au Sommet (WorldMaps.lac, WorldMaps.sommet : les sorties
+   mène au Lac gelé et le bord gauche du plateau, au Sommet (WorldMaps.lac, WorldMaps.sommet : les sorties
    s'ouvrent toutes seules, les panneaux « bientôt » perdent leur planche). */
 (() => {
   "use strict";
@@ -61,7 +61,7 @@
     return points[points.length - 1][1];
   }
 
-  // Les lieux voisins : la Station à droite (en ce moment même construite), le Lac gelé plus tard à gauche.
+  // Les lieux voisins : la Station à droite, le Lac gelé à gauche (par la route du bas).
   const RIGHT_TO = "station";
   const LEFT_TO = "lac";
   const TOP_TO = "sommet";             // le sentier de crête, à gauche du plateau du haut
@@ -1084,6 +1084,7 @@
   const LINES = {
     sommet: ["Le sentier de crête. Tout droit, à gauche.", "Plus haut, il n'y a que le vent.", "Ça grimpe encore ? Évidemment."],
     sommetSoon: ["Le sentier est sous la neige. Plus tard.", "Le Sommet se fait attendre.", "Pas encore. Même la neige hésite."],
+    lacOpen: ["Le lac est gelé. Enfin.", "Par là. Ça glisse.", "Le pêcheur t'attend. Il ne le dira pas.", "Au bout du lac, un panneau. Ne discute pas avec lui."],
     lac: ["Le lac gèle. Reviens plus tard.", "On attend qu'il soit assez dur pour toi.", "Pas encore de glace. Juste de l'eau très froide.", "Le panneau ment rarement."],
     sapin: ["Brr ! La neige du sapin.", "Elle était perchée. Elle est dans ton cou.", "Le sapin s'est secoué. Pas toi."],
     skis: ["Des skis. Ils sont à toi. Pour l'instant.", "Fartés au beurre. Ça glisse.", "Pas de bâtons. Tu tiendras.", "Les pointes devant. Toujours."],
@@ -1167,7 +1168,7 @@
       case "lac":
         LAKE.hit = t;
         sfx("clac", LAKE.x, LAKE.base - 60, 0.3);
-        say(key, b.x, y, lineFor("lac", person), t, { dur: 2.6 });
+        say(key, b.x, y, lineFor(Maps[LEFT_TO] ? "lacOpen" : "lac", person), t, { dur: 2.6 });
         return;
       case "sapin":
         fx.tree.push({ x: b.x, y: spot.y, at: t, floor: b.y });
