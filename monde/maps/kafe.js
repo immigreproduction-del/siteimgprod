@@ -659,6 +659,16 @@
     c.closePath();
   };
 
+  // Les fenêtres des façades d'en face (relevées sur l'illustration) : la vitre, ses croisillons.
+  const FACADE_WINDOWS = [
+    { x1: 85, y1: 487, x2: 103, y2: 510, pane: (c) => c.rect(85, 487, 18, 23), bars: [[94, 487, 94, 510], [85, 495, 103, 495]] },
+    {
+      x1: 182, y1: 482, x2: 205, y2: 526,
+      pane: (c) => { c.moveTo(182, 526); c.lineTo(182, 493); c.arc(193.5, 493, 11.5, Math.PI, 0); c.lineTo(205, 526); c.closePath(); },
+      bars: [[193.5, 482, 193.5, 526], [182, 506, 205, 506]],
+    },
+    { x1: 278, y1: 494, x2: 288, y2: 512, pane: (c) => c.rect(278, 494, 10, 18), bars: [[283, 494, 283, 512]] },
+  ];
   // Un petit chat noir qui trottine sur le trottoir d'en face.
   function cat(c, x, y, d, t) {
     c.save();
@@ -749,17 +759,33 @@
         c.clip();
         c.globalCompositeOperation = "lighter";
         const flick = 0.94 + 0.06 * Math.sin(t * 3.1);
-        // Les fenêtres d'en face : une lueur douce, plus claire au centre, qui s'éteint vers les bords.
-        const lit = (x, y, w, h, a) => {
-          const g = c.createRadialGradient(x + w / 2, y + h / 2, 1, x + w / 2, y + h / 2, Math.max(w, h) * 0.8);
-          g.addColorStop(0, `rgba(255, 214, 130, ${0.5 * a * dark})`);
-          g.addColorStop(1, `rgba(255, 150, 70, ${0.14 * a * dark})`);
+        // Les fenêtres d'en face s'allument dans leur vrai cadre : une pièce chaude derrière la vitre, les croisillons
+        // par-dessus, et une lueur qui déborde à peine sur la façade.
+        c.globalCompositeOperation = "source-over";
+        FACADE_WINDOWS.forEach((w, i) => {
+          if (i === 2 && Math.sin(t * 0.05) < -0.3) return;
+          const a = dark * (i === 1 ? 0.95 : 0.85) * (0.96 + 0.04 * Math.sin(t * 1.3 + i * 2));
+          c.save();
+          c.beginPath();
+          w.pane(c);
+          c.clip();
+          const g = c.createLinearGradient(0, w.y1, 0, w.y2);
+          g.addColorStop(0, `rgba(255, 222, 150, ${a})`);
+          g.addColorStop(1, `rgba(232, 140, 64, ${a})`);
           c.fillStyle = g;
-          c.fillRect(x + 1, y + 1, w - 2, h - 2);
-        };
-        lit(181, 484, 24, 34, 1);
-        lit(81, 481, 24, 31, 1);
-        if (Math.sin(t * 0.05) > -0.3) lit(240, 498, 20, 46, 0.9);
+          c.fillRect(w.x1, w.y1, w.x2 - w.x1, w.y2 - w.y1);
+          c.strokeStyle = `rgba(70, 44, 64, ${0.9 * dark})`;
+          c.lineWidth = 1.6;
+          c.beginPath();
+          w.bars.forEach(([x1, y1, x2, y2]) => { c.moveTo(x1, y1); c.lineTo(x2, y2); });
+          c.stroke();
+          c.restore();
+          c.save();
+          c.globalCompositeOperation = "lighter";
+          shine(c, "255, 190, 110", (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2, (w.x2 - w.x1) * 1.1, 0.22 * dark);
+          c.restore();
+        });
+        c.globalCompositeOperation = "lighter";
         // Le réverbère : une petite flamme et un halo discret.
         shine(c, "255, 214, 120", 289, 429, 26, 0.38 * dark * flick);
         shine(c, "255, 238, 190", 289, 429, 9, 0.7 * dark * flick);
