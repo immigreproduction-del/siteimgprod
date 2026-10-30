@@ -12,6 +12,8 @@
   // les intérieurs.
   const STREET = ["pistes", "gare", "toits", "foret", "kafville", "plage", "oasis", "erg", "sahara", "armadillo", "armagare"];
   const ABOVE = { plateau: "toits" };
+  // La montagne, en haut du télésiège (de gauche à droite) : une rangée à part, au-dessus de la rue.
+  const MOUNTAIN = ["lac", "piste", "station", "sommet"];
   const INSIDE = ["boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "kafe", "egouts"];
   let options = null;
 
@@ -90,7 +92,8 @@
     // Seulement les lieux (Maps porte aussi des outils, comme share), pas les trajets (le Télésiège : map.trip).
     const known = (id) => Boolean(Maps[id]?.name) && !Maps[id].trip;
     const street = STREET.filter(known);
-    const placed = new Set([...street, ...Object.keys(ABOVE), ...INSIDE]);
+    const mountain = MOUNTAIN.filter(known);
+    const placed = new Set([...street, ...Object.keys(ABOVE), ...MOUNTAIN, ...INSIDE]);
     const inside = [...INSIDE.filter(known), ...Object.keys(Maps).filter((id) => known(id) && !placed.has(id))];
 
     const top = document.createElement("ul");
@@ -112,7 +115,17 @@
     rooms.className = "monde-plan-row is-inside";
     rooms.style.setProperty("--n", 6);
     rooms.append(...inside.map((id) => place(id, counts, friends)));
-    $("#mondePlanBody").replaceChildren(top, road, title, rooms);
+    const peaks = [];
+    if (mountain.length) {
+      const heading = document.createElement("h3");
+      heading.textContent = "Montagne";
+      const row = document.createElement("ul");
+      row.className = "monde-plan-row is-street";
+      row.style.setProperty("--n", mountain.length);
+      row.append(...mountain.map((id) => place(id, counts, friends)));
+      peaks.push(heading, row);
+    }
+    $("#mondePlanBody").replaceChildren(...peaks, top, road, title, rooms);
 
     const total = Math.max(options.total(), 1);
     const online = friends.filter((friend) => friend.map).length;

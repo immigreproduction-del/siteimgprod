@@ -1153,6 +1153,29 @@
         every(26, 50, () => { if (isNight()) SFX.hurlement(placed(out, 0.15)); }),
         every(10, 22, () => hiss(placed(out, 0.4), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
     },
+    // La Station : un vent plus doux, le ronron de la grande roue du télésiège, le clac d'une pince quand un siège
+    // quitte le câble (le même pour tous : station.js le calcule sur l'horloge commune), les tasses et les voix de
+    // la terrasse au loin. La nuit, le vent seul et la roue.
+    station: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 340, q: 0.6, vol: 0.06 });
+      const drive = loop(out, { freq: 58, vol: 0.18 });
+      const map = () => window.WorldMaps?.station;
+      const isNight = () => (window.WorldSky?.state?.().light ?? 1) < 0.35;
+      let last = "";
+      return [wind, drive, lfo(wind.filter.frequency, 0.05, 110), lfo(wind.gain.gain, 0.035, 0.025), lfo(drive.gain.gain, 0.4, 0.04),
+        every(0.4, 0.4, () => {
+          const s = sharedNow() / 1000;
+          const grip = map()?.chairs?.(s)?.find((c) => c.part === "front" && c.u - 10 < 0.4);
+          const key = grip ? `${grip.k}-${Math.floor(s / 36)}` : "";
+          if (key && key !== last) {
+            last = key;
+            SFX.clac(placed(out, 0.18));
+          }
+        }),
+        every(12, 26, () => { if (!isNight()) SFX.clink(placed(out, 0.12)); }),
+        every(9, 20, () => { if (!isNight()) SFX.chatter(placed(out, 0.18), 1); }),
+        every(10, 24, () => hiss(placed(out, 0.4), { dur: 2.4, vol: 0.035, type: "bandpass", freq: 650, f1: 1200, q: 1.5, attack: 1 }))];
+    },
     // Le Pied des pistes : le vent froid qui siffle par moments, le câble du télésiège qui grince quand le siège
     // roule (le même pour tous : pistes.js le calcule sur l'horloge commune), le chasse-neige qui ronronne en
     // passant, et la nuit, plus rien que le vent.

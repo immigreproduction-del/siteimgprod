@@ -1,4 +1,4 @@
-/* Le Télésiège — la traversée entre le Pied des pistes et le sommet. Pas un lieu : un trajet. On ne bouge pas,
+/* Le Télésiège — la traversée entre le Pied des pistes et la Station. Pas un lieu : un trajet. On ne bouge pas,
    on est assis sur un siège qui monte le long de la pente enneigée, au-dessus des sapins, et l'on regarde.
    Dessiné sur une illustration (assets/monde/telesiege/telesiege.webp) : la pente, trois pylônes et le chalet,
    le ciel découpé (le vrai ciel passe derrière) et les câbles peints effacés : ils sont redessinés ici, avec leur
@@ -19,9 +19,9 @@
    - Ce qui s'entend : sound.js, ambiance « telesiege » (vent, grincement du câble, ronron de la poulie).
 
    En bas : on monte depuis le Pied des pistes (sortie vers « telesiege », spawn boardUp), on y revient à la fin de
-   la descente (Maps.pistes.liftLanding, sinon son spawn). En haut : tant que le sommet (carte « sommet ») n'existe
-   pas, le siège fait le tour de la poulie et redescend, et le haut-parleur du chalet s'excuse. Le jour où il
-   existe, la montée y mène (Maps.sommet.liftLanding, sinon son spawn), et l'on en redescend avec boardDown. */
+   la descente (Maps.pistes.liftLanding, sinon son spawn). En haut : la montée mène à la Station (carte « station »,
+   Maps.station.liftLanding : on y arrive assis sur un de ses sièges), et l'on en redescend avec boardDown. Si la
+   Station manquait, le siège ferait le tour de la poulie et redescendrait, et le haut-parleur du chalet s'excuserait. */
 (() => {
   "use strict";
 
@@ -354,7 +354,7 @@
 
   // Mon trajet : le siège pris en arrivant, quand il finit, et où l'on descend.
   const ride = { person: null, k: 0, up: true, end: 0, to: null, go: null, lastD: null, said: 0, line: 0 };
-  const summit = () => Boolean(Maps.sommet?.name);
+  const summit = () => Boolean(Maps.station?.name);
   const bottomMap = () => (Maps.pistes?.name ? "pistes" : "gare");
 
   function board(me, t) {
@@ -368,15 +368,15 @@
       const d = mod(phaseOf(i, t) - start + 3, LOOP) - 3;
       if (d >= -3 && d < 3) { k = i; lead = d; }
     }
-    // Montée sans sommet : tour de poulie et redescente (un tour presque complet).
+    // Montée sans Station : tour de poulie et redescente (un tour presque complet).
     const toTop = up && summit();
     const span = toTop ? RIDE + 1 : up ? 2 * RIDE + TURN + 1 : RIDE + 1;
-    Object.assign(ride, { person: me, k, up, end: t + span - lead, to: toTop ? "sommet" : "bottom", go: null, lastD: null, said: 0, line: hash(`${t | 0}`) });
+    Object.assign(ride, { person: me, k, up, end: t + span - lead, to: toTop ? "station" : "bottom", go: null, lastD: null, said: 0, line: hash(`${t | 0}`) });
     const code = codeOf(k, up);
     Object.assign(me.body, { x: code.x, y: code.y, prevX: code.x, prevY: code.y, vx: 0, vy: 0, d: up ? -1 : 1 });
   }
 
-  // Le haut-parleur du chalet, quand on arrive en haut et que le sommet n'est pas ouvert.
+  // Le haut-parleur du chalet, quand on arrive en haut et que la Station n'est pas ouverte.
   const ANNOUNCES = [
     "Le sommet ouvre bientôt. Demi-tour !",
     "La raclette chauffe encore. On redescend.",
@@ -704,7 +704,7 @@
       ride.lastD = seat.d;
       ride.lastLine = seat.line;
     }
-    // En haut, sommet fermé : le haut-parleur du chalet.
+    // En haut, Station fermée : le haut-parleur du chalet.
     if (ride.up && ride.to === "bottom") {
       const ph = phaseOf(ride.k, t);
       if (ph > RIDE - 5 && ph < RIDE + TURN + 4) {
@@ -717,7 +717,7 @@
     }
     // Mon siège n'est pas encore à l'écran (il arrive de la gare, hors champ) : on me le dit.
     if (!me.onSeat && !ride.said && t < ride.end - 30) caption(ctx, ride.up ? "Ton siège arrive…" : "Ton siège fait le tour de la poulie…");
-    if (!ride.go && t >= ride.end) ride.go = ride.to === "sommet" ? "sommet" : "bottom";
+    if (!ride.go && t >= ride.end) ride.go = ride.to === "station" ? "station" : "bottom";
   }
 
   function caption(ctx, text) {
@@ -826,9 +826,9 @@
   };
   const TOP_EXIT = {
     side: "bottom",
-    to: "sommet",
-    get spawn() { return Maps.sommet?.liftLanding || Maps.sommet?.spawn; },
-    get y() { return ride.go === "sommet" ? -1e6 : 1e9; },
+    to: "station",
+    get spawn() { return Maps.station?.liftLanding || Maps.station?.spawn; },
+    get y() { return ride.go === "station" ? -1e6 : 1e9; },
   };
 
   Maps.define({
@@ -839,7 +839,7 @@
     // On ne bouge pas, et la carte dessine elle-même les passagers sur leurs sièges (app.js).
     still: true,
     drawsPeople: true,
-    // Où les cartes voisines nous envoient : monter depuis le Pied des pistes, descendre depuis le sommet.
+    // Où les cartes voisines nous envoient : monter depuis le Pied des pistes, descendre depuis la Station.
     boardUp: { ...codeOf(0, true), d: -1 },
     boardDown: { ...codeOf(0, false), d: 1 },
     art: { decor: "/assets/monde/telesiege/telesiege.webp?v=1" },
