@@ -674,7 +674,8 @@
 
   // Solène et Bertrand rentrent des pistes (par la gauche), plantent leurs skis, s'installent sur la terrasse de
   // gauche, puis repartent skier. Jo et Kevin prennent la terrasse de droite, puis montent à la plateforme et
-  // redescendent en télésiège (sur le siège 0, à l'heure : 216 s = 6 tours de télésiège).
+  // redescendent en télésiège (Jo sur le siège 0, Kevin sur le suivant, 6 s plus tard : un passager par siège ;
+  // 216 s = 6 tours de télésiège).
   const CYCLE = 216;
   const G = -60;
   // Attablés, on est assis sur les chaises de la terrasse : le buste au-dessus de la barrière.
@@ -707,7 +708,7 @@
         { to: [596, GROUND_Y], act: "hop", dur: 0.8, skis: "planted" }, { to: [596, GROUND_Y], act: "wait", dur: 1, skis: "shoulder" },
         { to: [1150, GROUND_Y], act: "walk", skis: "shoulder" }, { to: [1042, 533], act: "walk", speed: 46, skis: "shoulder" },
         { to: [1012, 533], act: "walk", skis: "shoulder" }, { to: [1012, 533], act: "wait", until: 159.6, skis: "shoulder" },
-        { to: [1012, 533], act: "board", dur: 0.45, chair: 0, slot: -16 }, { to: [1012, 533], act: "ride", until: 172, chair: 0, slot: -16 },
+        { to: [1012, 533], act: "board", dur: 0.45, chair: 0, slot: -8 }, { to: [1012, 533], act: "ride", until: 172, chair: 0, slot: -8 },
         { to: [G, GROUND_Y], act: "off", until: CYCLE },
       ]),
     },
@@ -719,8 +720,8 @@
         { to: [548, SEATED], act: "sit", until: 140.5, skis: "planted" }, { to: [614, GROUND_Y], act: "hop", dur: 0.8, skis: "planted" },
         { to: [614, GROUND_Y], act: "wait", dur: 0.8, skis: "shoulder" }, { to: [1150, GROUND_Y], act: "walk", skis: "shoulder" },
         { to: [1042, 533], act: "walk", speed: 46, skis: "shoulder" }, { to: [1036, 533], act: "walk", skis: "shoulder" },
-        { to: [1036, 533], act: "wait", until: 159.6, skis: "shoulder" },
-        { to: [1036, 533], act: "board", dur: 0.45, chair: 0, slot: 14 }, { to: [1036, 533], act: "ride", until: 172, chair: 0, slot: 14 },
+        { to: [1036, 533], act: "wait", until: 165.6, skis: "shoulder" },
+        { to: [1036, 533], act: "board", dur: 0.45, chair: 5, slot: -8 }, { to: [1036, 533], act: "ride", until: 178, chair: 5, slot: -8 },
         { to: [G, GROUND_Y], act: "off", until: CYCLE },
       ]),
     },
@@ -969,18 +970,32 @@
   ];
   const spotFor = (body) => (!body.ground || body.sit || body.climb || Math.abs(body.vx) > 60 ? null
     : SPOTS.find((s) => s.on === body.ground && body.x >= s.x1 && body.x < s.x2) || null);
-  // Le siège qui passe à hauteur d'embarquement, devant moi (ou null).
-  function boardable(body, t) {
+  // Un seul passager par siège : pris si quelqu'un d'autre y est assis, ou si un skieur du lieu y monte.
+  function taken(k, t, body) {
+    if (lastCrowd.some((p) => p.body !== body && chairOf(p.body) === k)) return true;
+    return crew.some((n) => {
+      const tau = mod(t + n.off, CYCLE);
+      return n.keys.some((key) => (key.act === "board" || key.act === "ride") && key.chair === k && tau >= key.t0 - 2 && tau < key.t1);
+    });
+  }
+  // Le siège libre qui passe à hauteur d'embarquement, devant moi (ou null ; taken dit s'il y en a un, mais pris).
+  function boardable(body, t, seen) {
     for (let k = 0; k < COUNT; k += 1) {
       const c = chairAt(k, t);
-      if (inBoard(c.u) && Math.abs(body.x - (c.seatX + SEAT_MID)) < 40) return c;
+      if (!inBoard(c.u) || Math.abs(body.x - (c.seatX + SEAT_MID)) >= 40) continue;
+      if (!taken(k, t, body)) return c;
+      if (seen) seen.taken = true;
     }
     return null;
   }
-  function nextBoard(t) {
+  // Dans combien de secondes le prochain siège libre.
+  function nextBoard(t, body) {
     let best = Infinity;
-    for (let k = 0; k < COUNT; k += 1) best = Math.min(best, mod(BOARD[0] - phaseOf(k, t), LOOP));
-    return Math.ceil(best);
+    for (let k = 0; k < COUNT; k += 1) {
+      const w = mod(BOARD[0] - phaseOf(k, t), LOOP);
+      if (!taken(k, t + w, body)) best = Math.min(best, w);
+    }
+    return Math.max(1, Math.ceil(best === Infinity ? GAP : best));
   }
 
   const LINES = {
@@ -1023,9 +1038,10 @@
     const y = above(person);
     switch (spot.id) {
       case "embarquer": {
-        const c = boardable(b, t);
+        const seen = {};
+        const c = boardable(b, t, seen);
         if (!c) {
-          say(key, b.x, y, `Prochain siège dans ${nextBoard(t)} s.`, t, { dur: 2 });
+          say(key, b.x, y, `${seen.taken ? "Celui-là est pris. " : ""}Prochain siège dans ${nextBoard(t, b)} s.`, t, { dur: 2 });
           return;
         }
         // Un petit bond dans le siège : l'atterrissage sur l'assise fait s'asseoir (uses).
@@ -1162,8 +1178,9 @@
       for (let i = 0; i < COUNT; i += 1) {
         const u = phaseOf(i, t);
         const w = u <= ENTER ? ENTER - u : LOOP - u + ENTER;
-        if (w < wait) { wait = w; best = i; }
+        if (w < wait && !taken(i, t, b)) { wait = w; best = i; }
       }
+      if (best === null) return;
       const c = chairAt(best, t);
       Object.assign(b, { x: c.seatX + SEAT_MID, y: c.seatY, prevX: c.seatX + SEAT_MID, prevY: c.seatY, vx: 0, vy: 0, d: -1, ground: CHAIRS[best], sit: true, air: 0 });
       boarding.delete(me);
@@ -1178,6 +1195,11 @@
     }
     if (k !== null) {
       const c = chairAt(k, t);
+      // Monté depuis le quai : le Télésiège range les passagers dans l'ordre d'embarquement.
+      if (boarding.has(me) && ride.board !== boarding.get(me)) {
+        ride.board = boarding.get(me);
+        Maps[LIFT_TO]?.boarded?.(t);
+      }
       if (c.part === "down" && c.seatX > W + 40) ride.go = true;
     }
   }
@@ -1654,6 +1676,7 @@
     breathAt.clear();
     ride.go = false;
     ride.k = null;
+    ride.board = null;
   }
 
   Maps.define({
