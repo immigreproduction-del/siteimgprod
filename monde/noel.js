@@ -74,6 +74,20 @@
     armadillo: [{ x: 720, y: 573, h: 118, reach: 26, kind: "cactus", open: true, fixed: true }],
     gare: [{ x: 885, y: 511, h: 104, reach: 26, open: true, fixed: true }],
     supermarche: [{ x: 300, y: 527, h: 104, reach: 26, open: true, fixed: true }],
+    // Le Sahara : un cactus au creux des dunes, loin du panneau ensablé (↓ y sert de x 598 à 690), et un
+    // petit sur la dune du fond.
+    sahara: [{ x: 930, y: 483, h: 100, reach: 24, kind: "cactus" }, { x: 1004, y: 330, h: 44, decor: true, kind: "cactus" }],
+    // La gare d'Armadillo : contre le fond du quai, entre les caisses et les sacs (↓ au bord du quai, c'est le train).
+    armagare: [{ x: 395, y: 494, h: 104, reach: 24, kind: "cactus", open: true, fixed: true }],
+    // La montagne : là où ↓ ne sert à rien d'autre. Le Pied des pistes : au pied de l'escalier du télésiège,
+    // avant les planches ; la Station : entre les marches de la porte et la terrasse de droite ; les Pistes :
+    // sur la route, entre le panneau du Lac gelé et les sapins ; le Lac gelé : sur la berge, entre les
+    // rochers et le banc ; le Sommet : au bord du sentier, en contrebas de la pointe.
+    pistes: [{ x: 430, y: 618, h: 104, reach: 20 }],
+    station: [{ x: 396, y: 646, h: 96, reach: 12 }],
+    piste: [{ x: 175, y: 652, h: 100, reach: 22 }],
+    lac: [{ x: 1160, y: 618, h: 104, reach: 22 }],
+    sommet: [{ x: 760, y: 470, h: 72, reach: 22, open: true, fixed: true }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
@@ -110,10 +124,25 @@
     gare: [{ at: [[768, 268], [838, 272], [905, 268], [972, 272], [1038, 268]] }, { at: [[128, 414], [214, 418], [300, 414]] }],
     // Le Supermarché : sous le store du frigo des boissons.
     supermarche: [{ at: [[4, 150], [120, 172], [244, 196]] }],
+    // La gare d'Armadillo : sous l'auvent du quai, et sur la rambarde du château d'eau.
+    armagare: [{ at: [[345, 346], [470, 352], [585, 352], [700, 352], [815, 352], [900, 346]] }, { at: [[12, 140], [120, 146], [225, 140]] }],
+    // Le Pied des pistes : le long du toit de la boutique, sous l'abri, et sur la rambarde du quai du télésiège.
+    pistes: [{ at: [[548, 404], [650, 335], [750, 272], [850, 338], [958, 410]] }, { at: [[985, 480], [1080, 486], [1180, 480]] }, { at: [[90, 388], [300, 392], [540, 388]] }],
+    // La Station : sous le bord du grand toit, et le long de la rambarde du balcon.
+    station: [{ at: [[40, 335], [180, 262], [330, 190], [480, 262], [625, 340]] }, { at: [[30, 388], [170, 394], [310, 388], [450, 394], [590, 388]] }],
+    // Les Pistes : le toit du poste de secours, et le balcon du chalet du haut.
+    piste: [{ at: [[1032, 505], [1125, 468], [1215, 505]] }, { at: [[50, 195], [120, 200], [190, 195]] }],
+    // Le Lac gelé : la barrière du ponton, et le bord du toit de la cabane.
+    lac: [{ at: [[640, 532], [700, 536], [760, 532], [820, 536], [880, 532]] }, { at: [[852, 488], [965, 432], [1084, 490]] }],
+    // Le Sommet : le dossier du banc.
+    sommet: [{ at: [[392, 252], [430, 256], [468, 252]] }],
+    // Le Télésiège : les bras des deux pylônes.
+    telesiege: [{ at: [[178, 74], [255, 82], [330, 74]] }, { at: [[772, 370], [842, 378], [912, 370]] }],
   };
 
   // Dehors : la neige qui tombe (melt : les flocons fondent entre ces deux hauteurs) et la neige tenue au
-  // sol (cover ; bare : de x à x, pas de neige, comme sur un escalier tracé en pente).
+  // sol (cover ; bare : de x à x, pas de neige, comme sur un escalier tracé en pente). snowy : la montagne est
+  // déjà sous la neige, les sapins aussi ; snow: false : le lieu fait déjà tomber sa propre neige.
   const OUTSIDE = {
     kafville: { cover: true },
     foret: { cover: true },
@@ -123,7 +152,18 @@
     erg: { melt: [150, 330] },
     armadillo: { melt: [170, 380] },
     gare: {},
+    sahara: { melt: [140, 300] },
+    armagare: { melt: [170, 380] },
+    pistes: { snowy: true },
+    sommet: { snowy: true },
+    station: { snowy: true, snow: false },
+    piste: { snowy: true, snow: false },
+    lac: { snowy: true, snow: false },
+    telesiege: { snow: false },
   };
+  // Un lieu dehors qui n'est encore dans aucune liste (une carte toute neuve) : au moins la neige qui tombe.
+  const known = (id) => [TREES, GARLANDS, OUTSIDE, WINDOWS].some((table) => id in table);
+  const outsideOf = (id, map) => (map.indoor ? null : OUTSIDE[id] || (id && !known(id) ? {} : null));
   // Dedans, la neige qu'on voit tomber par une fenêtre : son contour (ou plusieurs).
   const WINDOWS = {
     // Les Égouts : par les deux grilles rondes du plafond, dans leurs rais de lumière.
@@ -1212,6 +1252,34 @@
     gare: (ctx, t) => wreath(ctx, 432, 222, 47, t),
     // Le Supermarché : une bûche à côté de la tarte, sur la palette de la boulangerie.
     supermarche: (ctx, t) => buche(ctx, 474, 452, t),
+    // Le Sahara : un bonnet perdu, que la tempête fait rouler d'un bout à l'autre des dunes.
+    sahara: (ctx, t) => {
+      const k = (t % 26) / 13;
+      if (k >= 1) return;
+      const x = W + 60 - k * (W + 120);
+      hatOn(ctx, x, 474 + Math.sin(x * 0.012) * 18 - Math.abs(Math.sin(t * 4.2)) * 34, 30, -t * 5, t);
+    },
+    // La gare d'Armadillo : une couronne autour de l'horloge, un bonnet sur le toit du château d'eau.
+    armagare: (ctx, t) => {
+      wreath(ctx, 782, 262, 38, t);
+      hatOn(ctx, 140, 26, 56, -0.1, t);
+    },
+    // Le Pied des pistes : une couronne sur la porte de la boutique, un bonnet sur la cabine du perchman.
+    pistes: (ctx, t) => {
+      wreath(ctx, 628, 500, 12, t);
+      hatOn(ctx, 492, 282, 40, 0.08, t);
+    },
+    // La Station : une couronne sur la porte du chalet, un bonnet sur le réverbère.
+    station: (ctx, t) => {
+      wreath(ctx, 318, 512, 13, t);
+      hatOn(ctx, 662, 397, 26, 0.1, t);
+    },
+    // Les Pistes : un bonnet sur le réverbère du poste de secours.
+    piste: (ctx, t) => hatOn(ctx, 1243, 440, 24, 0.1, t),
+    // Le Lac gelé : une couronne sur la porte de la cabane.
+    lac: (ctx, t) => wreath(ctx, 915, 515, 12, t),
+    // Le Sommet : un bonnet sur le cairn.
+    sommet: (ctx, t) => hatOn(ctx, 363, 252, 22, -0.12, t),
   };
 
   // ---------- La neige ----------
@@ -1320,7 +1388,7 @@
   function back(ctx, t, now, id, map, crowd) {
     if (!on() || !map) return;
     const list = trees(map, id);
-    const outside = !map.indoor && OUTSIDE[id];
+    const outside = outsideOf(id, map);
     if (outside?.cover) drawCover(ctx, map, outside.bare);
     const windows = WINDOWS[id];
     if (windows) {
@@ -1334,7 +1402,7 @@
       if (item.kind === "pile") pile(ctx, item, now);
       else if (item.kind === "sad") sad(ctx, item, t, now);
       else if (item.kind === "cactus") cactus(ctx, item, t, now, indoor);
-      else sapin(ctx, item, t, now, Boolean(outside?.cover), indoor);
+      else sapin(ctx, item, t, now, Boolean(outside?.cover || outside?.snowy), indoor);
     }
     const me = crowd.find((person) => person.isMe);
     if (!me) return;
@@ -1359,8 +1427,8 @@
         else if (item.kind === "cactus") lightCactus(ctx, item, t, now, night);
       }
     }
-    const outside = id && OUTSIDE[id];
-    if (outside) snowfall(ctx, t, { melt: outside.melt, light: sky.light });
+    const outside = id && outsideOf(id, map);
+    if (outside && outside.snow !== false) snowfall(ctx, t, { melt: outside.melt, light: sky.light });
   }
 
   // ---------- Les cadeaux sur les joueurs ----------
