@@ -1182,12 +1182,12 @@
     }),
     npc("presse", "Monsieur Pressé", { c: 10, e: 2, h: 11, p: persoOf(4) }, {
       when: () => true, bag: "#3b3f4a",
-      keys: [[-64, 1720, 696], [-63.4, 1660, 696], [-52, 1180, 700, { say: "Il est en retard, ce train." }], [-19, 1180, 702], [-17, 1172, 721], [-16.4, 1172, 722, { board: true }]],
+      keys: [[-56, 1720, 696], [-55.4, 1660, 696], [-44, 1180, 700, { say: "Il est en retard, ce train." }], [-19, 1180, 702], [-17, 1172, 721], [-16.4, 1172, 722, { board: true }]],
       talk: ["Je n'ai pas le temps.", "Mon train. MON train.", "Excusez-moi, je suis attendu.", "Mon agenda est plein jusqu'à jeudi.", "Je dors dans le train. C'est rentable.", "Pardon. Pardon. PARDON."],
     }),
     npc("mamie", "Mamie Kafette", { c: 8, e: 1, h: 3, p: persoOf(6) }, {
       when: (n) => n % 2 === 1, bag: "#8e69ff",
-      keys: [[-86, 1720, 694], [-85.4, 1660, 694], [-62, 770, 708, { say: "Pourvu qu'il y ait de la place." }], [-15, 770, 708], [-12.5, 732, 721], [-12, 732, 722, { board: true }]],
+      keys: [[-56, 1720, 694], [-55.4, 1660, 694], [-36, 770, 708, { say: "Pourvu qu'il y ait de la place." }], [-15, 770, 708], [-12.5, 732, 721], [-12, 732, 722, { board: true }]],
       talk: ["De mon temps, le train était à vapeur. Ah, il l'est encore.", "Aide-moi avec ma valise, jeune.", "Armadillo, c'est pour mes rhumatismes.", "Tu as mangé, au moins ?", "J'ai des bonbons. Pas pour toi.", "Mon petit-fils fait du Rocket League. Je ne sais pas ce que c'est."],
     }),
     npc("retard", "Le retardataire", { c: 0, e: 5, h: 2, p: persoOf(2) }, {
@@ -1209,12 +1209,12 @@
     }),
     npc("farid", "Farid", { c: 2, e: 1, h: 5, p: persoOf(2) }, {
       when: () => true, bed: "kiosque", face: 1,
-      keys: [[-62, 1720, 702], [-61.4, 1660, 702], [-48, 334, 704], [62, 334, 704], [80, 1660, 700], [80.6, 1720, 700]],
+      keys: [[-80, 1720, 702], [-79.4, 1660, 702], [-66, 334, 704], [62, 334, 704], [80, 1660, 700], [80.6, 1720, 700]],
       talk: ["On attend quelqu'un.", "Le kiosque a tout. Sauf ce que je cherche.", "Tu as l'heure ? Ah, l'horloge.", "On parle affaires. Petites affaires."],
     }),
     npc("nina", "Nina", { c: 7, e: 3, h: 1, p: persoOf(4) }, {
       when: () => true, bed: "kiosque", face: -1,
-      keys: [[-61, 1720, 704], [-60.4, 1660, 704], [-47, 376, 706], [62, 376, 706], [80.5, 1660, 702], [81.1, 1720, 702]],
+      keys: [[-79, 1720, 704], [-78.4, 1660, 704], [-65, 376, 706], [62, 376, 706], [80.5, 1660, 702], [81.1, 1720, 702]],
       talk: ["Il me raconte sa vie. Encore.", "Tu tombes bien, il commençait à radoter.", "On ne prend pas le train. On regarde.", "Reste, c'est le meilleur moment."],
     }),
   ];

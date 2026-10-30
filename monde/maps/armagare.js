@@ -937,8 +937,10 @@
     const n = v.n;
     const tau = v.phase;
     const now = performance.now();
+    // Entre deux passages rapprochés, la phase saute d'un coup à skipped : qui commence avant ne vient pas.
+    const skipped = PERIOD - (v.gap - T.leave);
     for (const traveler of TRAVELERS) {
-      const at = traveler.when(n) && comes(traveler, v.departure) ? track(traveler.keys, tau) : null;
+      const at = traveler.when(n) && traveler.keys[0][0] >= skipped && comes(traveler, v.departure) ? track(traveler.keys, tau) : null;
       const person = traveler.person;
       if (!at) {
         where.delete(traveler.id);

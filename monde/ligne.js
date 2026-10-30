@@ -2,20 +2,21 @@
    un seul horaire, sur l'horloge commune (tout le monde voit le même train au même moment). Le tour :
    - l'aller : il arrive de nulle part par la gauche, s'arrête à Kafville, repart vers la droite ; 23 s après être
      sorti de l'écran, il entre à Armadillo par la gauche, s'arrête, repart vers la droite, vers nulle part ;
-   - deux minutes sans train ;
+   - 1 min 15 sans train ;
    - le retour : il arrive de nulle part par la droite à Armadillo, s'arrête, repart vers la gauche ; 23 s après,
      il entre à Kafville par la droite, s'arrête, repart vers la gauche, vers nulle part ;
-   - deux minutes sans train, et ça recommence.
+   - 1 min 15 sans train, et ça recommence.
    Chaque gare décrit un passage dans son repère à elle (gare.js, armagare.js) : PERIOD s qui finissent au départ,
    phase = PERIOD - (temps jusqu'au départ), puis les T.leave s où il sort de l'écran (phase 0 → T.leave). Entre
-   deux passages, phase attend à HOLD (personne ne bouge ni ne parle) plutôt que de sauter. */
+   deux passages, phase attend à HOLD (personne ne bouge ni ne parle) plutôt que de sauter ; quand deux passages se
+   suivent de près, elle saute directement, une fois le train sorti, à ce que le suivant demande (gap : leur écart). */
 (() => {
   const PERIOD = 180;
   const HOLD = 48;
   // Pour chaque gare : de l'entrée du train (T.arrive) à son départ, et le temps qu'il met à sortir de l'écran.
   const STOPS = { gare: { dwell: 29, leave: 10 }, armagare: { dwell: 31, leave: 12 } };
   const TRAVEL = 23;           // d'une gare à l'autre, de l'écran quitté à l'entrée dans l'autre
-  const PAUSE = 120;           // sans train, après le dernier arrêt d'un sens
+  const PAUSE = 75;            // sans train, après le dernier arrêt d'un sens
   // dir : 1 vers la droite, -1 vers la gauche. null : la pause.
   const LEGS = [["gare", 1], ["armagare", 1], null, ["armagare", -1], ["gare", -1], null];
 
@@ -55,9 +56,10 @@
   function visit(id, t) {
     const { prev, next } = around(id, t);
     const since = t - prev.at;
-    if (since < STOPS[id].leave) return { phase: since, departure: prev.at, dir: prev.dir, to: prev.to, n: prev.n };
+    const gap = next.at - prev.at;
+    if (since < STOPS[id].leave) return { phase: since, departure: prev.at, dir: prev.dir, to: prev.to, n: prev.n, gap };
     const phase = Math.max(Math.min(since, HOLD), PERIOD - (next.at - t));
-    return { phase, departure: next.at, dir: next.dir, to: next.to, n: next.n };
+    return { phase, departure: next.at, dir: next.dir, to: next.to, n: next.n, gap };
   }
 
   // Le prochain départ d'une gare (dans un sens donné, si dir).
