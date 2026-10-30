@@ -1814,7 +1814,7 @@
         return;
       }
       if (aboard.has(person.id)) return;
-      aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body) });
+      aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), departure: nextDeparture(t) });
       person.vanish = performance.now();
       sfx("portes", DOORS[door], 700, 0.35);
       if (person.isMe) {
@@ -1834,6 +1834,8 @@
       const person = crowd.find((p) => p.id === id);
       if (!ids.has(id) || !person) { aboard.delete(id); continue; }
       if (ride.arriving) continue;
+      // Onglet en arrière-plan pendant le départ : le jeu s'arrête, et au retour le train est déjà parti. On reste dedans.
+      if (ride.departure && t >= ride.departure - 2 && t < ride.departure + TRIP.before + TRIP.length + 30) continue;
       const moved = Math.abs(person.body.x - ride.x) > 2 || Math.abs(laneOf(person.body) - ride.lane) > 2;
       const open = train && train.state === "quai" && train.phase < T.close;
       const stale = t - ride.at > 70;
@@ -2380,6 +2382,8 @@
     updateArrivals(crowd, t, train);
     if (me && aboard.has(me.id) && train?.state === "quai" && train.phase >= T.shut) planTrip(t, train);
     if (me && aboard.has(me.id) && train?.state === "depart") planTrip(t, { departure: train.departure });
+    const myRide = me && aboard.get(me.id);
+    if (myRide?.departure && t >= myRide.departure) planTrip(t, { departure: myRide.departure });
     tripTick(t, me);
 
     updateNpcs(t, dt);
