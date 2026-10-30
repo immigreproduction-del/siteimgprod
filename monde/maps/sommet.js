@@ -53,8 +53,10 @@
   const FRONT = 570;    // le premier plan, au bord des nuages
   // Les bords du sentier à chaque profondeur [y, gauche, droite] : il monte en biais vers la pointe.
   const EDGES = [
-    [298, 322, 552], [320, 345, 568], [345, 395, 590], [370, 440, 610], [395, 480, 640], [420, 520, 660], [445, 560, 790],
-    [470, 600, 880], [490, 640, 1010], [510, 760, 1060], [530, 940, 1120], [550, 990, W - 14], [570, 1030, W - 14],
+    [298, 340, 552], [320, 345, 568], [345, 395, 590], [370, 440, 610], [395, 480, 640], [420, 520, 660], [435, 545, 860],
+    // Au milieu, le sentier passe par-dessus le tas de neige (les traces y montent), pas à travers.
+    [445, 600, 960], [455, 690, 1010], [470, 945, 1040], [490, 1000, 1070], [510, 1035, 1130], [530, 1075, 1190],
+    [550, 1120, W - 14], [570, 1150, W - 14],
   ];
   function edgesAt(y) {
     if (y <= EDGES[0][0]) return [EDGES[0][1], EDGES[0][2]];
@@ -73,26 +75,27 @@
   const scaleAt = (y) => 0.38 + 0.5 * clamp((y - BACK) / (FRONT - BACK), 0, 1);
 
   // La pointe, vue de côté. Le bord, le cairn et la longue-vue gardent ↓ (keep) ; sous le banc, ↓ redescend.
-  const EDGE = span(322, 346, TOP, { keep: true });
-  const CAIRN_TOP = span(346, 382, TOP, { keep: true });
+  // La neige descend un peu vers la corniche : le sol la suit, pour ne pas flotter au-dessus du vide.
+  const EDGE = { x1: 340, x2: 352, y1: 294, y2: 291, keep: true };
+  const CAIRN_TOP = { x1: 352, x2: 382, y1: 291, y2: TOP, keep: true };
   const UNDER_BENCH = span(382, 488, TOP);
   const SCOPE = span(488, 550, TOP, { keep: true });
   const BENCH = span(392, 466, 268, { seat: true });
   const SUMMIT = [EDGE, CAIRN_TOP, UNDER_BENCH, SCOPE];
   // Le sol du fond du sentier : on y retombe en redescendant de la pointe, et l'on y reprend le sentier.
-  const FLOOR = span(318, 556, BACK, { solid: true });
+  const FLOOR = span(340, 556, BACK, { solid: true });
 
   // Ce qui sert au fond du sentier, avec ↑ (là, ↑ ne fait pas sauter sur la pointe).
   const BACK_SPOTS = [
-    { id: "glace", x1: 318, x2: 346 },
-    { id: "cairn", x1: 346, x2: 382 },
+    { id: "glace", x1: 340, x2: 352 },
+    { id: "cairn", x1: 352, x2: 382 },
   ];
   const backSpotAt = (x) => BACK_SPOTS.find((s) => x >= s.x1 && x < s.x2) || null;
   const laneOf = (b) => (b.hop ? b.lane : b.y);
   const atBack = (b) => b.aisle && !b.hop && laneOf(b) <= BACK + 1.5;
 
   const ZONE = {
-    x1: 318, x2: W - 14, y1: BACK, y2: FRONT, walk: true, auto: true, stay: true, follow: true, floor: FLOOR,
+    x1: 340, x2: W - 14, y1: BACK, y2: FRONT, walk: true, auto: true, stay: true, follow: true, floor: FLOOR,
     back: BACK, edges: edgesAt,
     leap: () => true,
     // ↑ au fond saute sur la pointe, sauf sous la corniche et devant le cairn : là, ↑ s'en sert.
@@ -301,7 +304,10 @@
     { base: 432, poly: [[664, 410], [680, 385], [720, 376], [760, 391], [769, 431], [664, 433]] },
     { base: 528, poly: [[542, 403], [560, 440], [576, 470], [596, 515], [591, 531], [504, 531], [499, 515], [517, 470], [528, 440]] },
     { base: 542, poly: [[688, 470], [702, 498], [712, 518], [724, 498], [746, 540], [700, 549], [654, 546], [664, 510], [676, 488]] },
-    { base: 556, poly: [[800, 520], [812, 480], [840, 452], [880, 440], [917, 443], [940, 470], [962, 478], [985, 513], [1000, 503], [1013, 523], [1031, 560], [1000, 576], [860, 581], [818, 562]] },
+    // Les trois sapins devant le tas de neige (on passe par-dessus le tas, derrière eux).
+    { base: 556, poly: [[919, 446], [935, 478], [948, 510], [952, 568], [885, 568], [889, 510], [903, 478]] },
+    { base: 556, poly: [[962, 481], [974, 510], [986, 541], [983, 562], [942, 562], [946, 538], [952, 510]] },
+    { base: 556, poly: [[1012, 523], [1030, 562], [995, 562]] },
     { base: 522, poly: [[1115, 403], [1136, 440], [1151, 470], [1169, 515], [1120, 526], [1087, 521], [1094, 480], [1104, 440]] },
   ];
   for (const o of OCCLUDERS) {
@@ -1451,7 +1457,7 @@
     name: "Le Sommet",
     art: { decor: "/assets/monde/sommet/sommet.webp?v=1" },
     spawn: { x: 1250, y: 562, d: -1 },
-    walls: [322, W - 14],
+    walls: [340, W - 14],  // pas plus loin : au-delà, la corniche surplombe le vide
     surfaces,
     climbs: [ZONE],
     depth: (y, body) => scaleAt(y ?? body.y),
