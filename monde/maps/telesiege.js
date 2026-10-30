@@ -10,8 +10,8 @@
      passagers rapetissent vers le fond, et ralentissent à l'écran (même vitesse vraie tout du long).
    - 14 sièges tournent en boucle sur l'horloge commune (tout le monde voit les mêmes) : 36 s de montée à l'écran,
      6 s pour faire le tour de la poulie là-haut (hors de l'écran), 36 s de descente, 6 s de tour en bas.
-   - Chaque passager est assis sur un siège : son corps (body.x, body.y) ne sert qu'à dire lequel, pour les autres
-     (x = 100 + 60 × numéro du siège, y = 300 à la montée, 400 à la descente). La carte le dessine elle-même
+   - Un passager par siège, dans l'ordre où l'on est monté : son corps (body.x, body.y, body.d) ne sert qu'à dire
+     aux autres quel départ il prend et quand il s'est assis (voir « Les passagers »). La carte le dessine elle-même
      (drawsPeople) et fait suivre son pseudo et ses bulles (offsetX / offsetY). Pas de déplacements (still) ;
      le tchat, les smileys et les sons restent là.
    - Au passage de chaque poulie, le siège tressaute et l'on entend un « clac ». Le vent le balance un peu.
@@ -344,36 +344,98 @@
 
   // ---------- Les passagers ----------
 
-  // Le siège d'un passager, d'après son corps (voir en tête) ; null si ce n'en est pas un.
-  const codeOf = (k, up) => ({ x: 100 + k * 60, y: up ? 300 : 400 });
-  function seatOfBody(body) {
-    const k = Math.round((body.x - 100) / 60);
-    if (k < 0 || k >= SEATS || Math.abs(body.x - (100 + k * 60)) > 6) return null;
-    return k;
+  // Un passager par siège, dans l'ordre où l'on est monté. Les départs se suivent toutes les GAP secondes : le
+  // départ j part à T = j × GAP (de la gare d'en bas pour la montée, du tour de poulie d'en haut pour la descente)
+  // sur le siège mod(-j, 14) ou mod(7 - j, 14). Chaque passager publie dans son corps (relayé par le serveur) :
+  //   x = 105 + 10 × (j mod 400)        le départ qu'il prend ;
+  //   y = -1100 + (dixièmes de s mod 18000) / 10   l'heure commune où il s'est assis (sous H + 80 : plus bas, le jeu
+  //                                       croirait qu'on est tombé de la carte), au Pied des pistes, à la
+  //                                       Station, ou en arrivant ici) ;
+  //   d = -1 à la montée, +1 à la descente.
+  // Tous les clients rangent les passagers de la même façon (par heure d'embarquement, puis par id) et donnent à
+  // chacun le premier départ libre après celui du précédent : le premier monté est devant, le deuxième juste
+  // derrière, etc. Un siège déjà à l'écran ne change plus de passager.
+  const START = { up: 0, down: RIDE + TURN };
+  const departAt = (j) => j * GAP;
+  const seatOfDepart = (j, up) => mod((up ? START.up : START.down) / GAP - j, SEATS);
+  // Le nombre entier ≡ v (mod n) le plus proche de near.
+  const unwrap = (v, n, near) => v + n * Math.round((near - v) / n);
+  const codeOf = (j, tb) => ({ x: 105 + mod(j, 400) * 10, y: -1100 + mod(Math.round(tb * 10), 18000) / 10 });
+  function readCode(body, t) {
+    const n = (body.x - 105) / 10;
+    if (Math.abs(n - Math.round(n)) > 0.02 || n < -0.01 || n > 399.01 || Math.abs(body.d) !== 1) return null;
+    const v = Math.round((body.y + 1100) * 10);
+    if (v < 0 || v >= 18000) return null;
+    return { j: unwrap(Math.round(n), 400, t / GAP), tb: unwrap(v, 18000, t * 10) / 10, up: body.d < 0 };
   }
 
-  // Mon trajet : le siège pris en arrivant, quand il finit, et où l'on descend.
-  const ride = { person: null, k: 0, up: true, end: 0, to: null, go: null, lastD: null, said: 0, line: 0 };
+  // Le départ de chacun (par id), gardé d'une image à l'autre : un siège parti ne change plus de passager.
+  const assigned = new Map();
+  function assign(crowd, t) {
+    const lists = { up: [], down: [] };
+    for (const person of crowd) {
+      const code = readCode(person.body, t);
+      if (code) (code.up ? lists.up : lists.down).push({ person, ...code });
+    }
+    const out = new Map();
+    for (const [key, list] of Object.entries(lists)) {
+      list.sort((a, b) => a.tb - b.tb || String(a.person.id).localeCompare(String(b.person.id)));
+      const taken = new Set();
+      const kept = list.filter((r) => {
+        const held = assigned.get(r.person.id);
+        // Parti (ou sur le point d'apparaître) : il garde son siège, les autres font avec.
+        return held && held.up === (key === "up") && t > departAt(held.j) - 2;
+      });
+      for (const r of kept) taken.add(assigned.get(r.person.id).j);
+      let last = -Infinity;
+      for (const r of list) {
+        let j;
+        if (kept.includes(r)) j = assigned.get(r.person.id).j;
+        else {
+          j = Math.max(r.j, last + 1);
+          while (taken.has(j)) j += 1;
+          taken.add(j);
+        }
+        last = Math.max(last, j);
+        out.set(r.person.id, { j, up: key === "up" });
+      }
+    }
+    assigned.clear();
+    for (const [id, a] of out) assigned.set(id, a);
+    return out;
+  }
+
+  // Mon trajet : mon départ, quand il finit, et où l'on descend.
+  const ride = { person: null, j: 0, k: 0, up: true, tb: 0, end: 0, to: null, go: null, lastD: null, said: 0, line: 0 };
   const summit = () => Boolean(Maps.station?.name);
   const bottomMap = () => (Maps.pistes?.name ? "pistes" : "gare");
+  // Les cartes d'où l'on embarque (Pied des pistes, Station) disent quand on s'est assis : c'est l'ordre de passage.
+  let seatedAt = -1e9;
+  function boarded(t) { seatedAt = t; }
 
   function board(me, t) {
     const up = me.body.y < 350;
-    // Le siège qui arrive : à la montée, celui qui entre dans l'écran en bas à droite dans les 3 s (ou qui vient
-    // d'y entrer) ; à la descente, celui qui sort du tour de poulie là-haut.
-    const start = up ? 0 : RIDE + TURN;
-    let k = 0;
-    let lead = 0;
-    for (let i = 0; i < SEATS; i += 1) {
-      const d = mod(phaseOf(i, t) - start + 3, LOOP) - 3;
-      if (d >= -3 && d < 3) { k = i; lead = d; }
+    // Le premier départ qui n'est pas déjà passé (on a 1,5 s pour s'installer).
+    const j = Math.ceil((t - 1.5) / GAP);
+    const tb = t - seatedAt < 90 ? seatedAt : t;
+    seatedAt = -1e9;
+    Object.assign(ride, { person: me, j, up, tb, to: up && summit() ? "station" : "bottom", go: null, lastD: null, said: 0, line: hash(`${t | 0}`) });
+    publish(me, j);
+  }
+  function publish(me, j) {
+    const code = codeOf(j, ride.tb);
+    Object.assign(me.body, { x: code.x, y: code.y, prevX: code.x, prevY: code.y, vx: 0, vy: 0, d: ride.up ? -1 : 1 });
+  }
+  // Mon départ, tel que tout le monde le calcule : si quelqu'un est monté avant moi sur le même, je prends le suivant.
+  function settle(me, mine) {
+    if (mine && mine.j !== ride.j) {
+      ride.j = mine.j;
+      publish(me, mine.j);
     }
+    ride.k = seatOfDepart(ride.j, ride.up);
     // Montée sans Station : tour de poulie et redescente (un tour presque complet).
-    const toTop = up && summit();
-    const span = toTop ? RIDE + 1 : up ? 2 * RIDE + TURN + 1 : RIDE + 1;
-    Object.assign(ride, { person: me, k, up, end: t + span - lead, to: toTop ? "station" : "bottom", go: null, lastD: null, said: 0, line: hash(`${t | 0}`) });
-    const code = codeOf(k, up);
-    Object.assign(me.body, { x: code.x, y: code.y, prevX: code.x, prevY: code.y, vx: 0, vy: 0, d: up ? -1 : 1 });
+    const span = ride.to === "station" ? RIDE + 1 : ride.up ? 2 * RIDE + TURN + 1 : RIDE + 1;
+    ride.end = departAt(ride.j) + span;
   }
 
   // Le haut-parleur du chalet, quand on arrive en haut et que la Station n'est pas ouverte.
@@ -646,16 +708,19 @@
     const now = performance.now();
     const me = crowd.find((person) => person.isMe);
     if (me && ride.person !== me) board(me, t);
-    // Qui est sur quel siège.
+    // Qui est sur quel siège : un par siège, et seulement pendant son trajet (le siège d'avant ou d'après est vide).
+    const seats = assign(crowd, t);
+    if (me) settle(me, seats.get(me.id));
     const bySeat = new Map();
     for (const person of crowd) {
       person.onSeat = false;
-      const k = seatOfBody(person.body);
-      if (k === null) continue;
-      if (!bySeat.has(k)) bySeat.set(k, []);
-      bySeat.get(k).push(person);
+      const a = seats.get(person.id);
+      if (!a) continue;
+      const since = t - departAt(a.j);
+      const span = a.up ? 2 * RIDE + TURN + 1 : RIDE + 1;
+      if (since < -1 || since > span) continue;
+      bySeat.set(seatOfDepart(a.j, a.up), [person]);
     }
-    for (const list of bySeat.values()) list.sort((a, b) => (a.isMe ? 1 : 0) - (b.isMe ? 1 : 0) || String(a.id).localeCompare(String(b.id)));
 
     drawSnow(ctx, t, false);
     drawSkiers(ctx, t);
@@ -717,7 +782,8 @@
       }
     }
     // Mon siège n'est pas encore à l'écran (il arrive de la gare, hors champ) : on me le dit.
-    if (!me.onSeat && !ride.said && t < ride.end - 30) caption(ctx, ride.up ? "Ton siège arrive…" : "Ton siège fait le tour de la poulie…");
+    const wait = Math.ceil(departAt(ride.j) + (ride.up ? 1.7 : 0.5) - t);
+    if (!me.onSeat && wait > 0) caption(ctx, wait > 1 ? `Ton siège arrive dans ${wait} s` : "Ton siège arrive…");
     if (!ride.go && t >= ride.end) ride.go = ride.to === "station" ? "station" : "bottom";
   }
 
@@ -841,10 +907,13 @@
     still: true,
     drawsPeople: true,
     // Où les cartes voisines nous envoient : monter depuis le Pied des pistes, descendre depuis la Station.
-    boardUp: { ...codeOf(0, true), d: -1 },
-    boardDown: { ...codeOf(0, false), d: 1 },
+    // (x = 640 n'est le code d'aucun départ : on n'a pas de siège avant d'en avoir pris un.)
+    boardUp: { x: 640, y: 300, d: -1 },
+    boardDown: { x: 640, y: 400, d: 1 },
+    // Elles appellent boarded(t) quand on s'assoit chez elles : l'ordre de passage ici.
+    boarded,
     art: { decor: "/assets/monde/telesiege/telesiege.webp?v=1" },
-    spawn: { ...codeOf(0, true), d: -1 },
+    spawn: { x: 640, y: 300, d: -1 },
     surfaces: [],
     walls: [0, W],
     sky: { colors: ["#6f9be8", "#a9c4f2", "#dfe9f8", "#eef3fb"], bottom: 470 },
