@@ -11,11 +11,10 @@
      vers la traverse du poteau télégraphique ;
    - plateforme haute des bagages → bottes de foin → toit du wagon (ou l'échelle du wagon) ;
    - tonneau, clôture, ou l'échelle du château d'eau → passerelle → poutre du pied, bec, toit de la cuve.
-   Le train, le même qu'à la Gare (la loco verte KAF EXPRESS et ses trois voitures KAFRAIL), tourné vers la gauche,
+   Le train, le même qu'à la Gare (la loco verte KAF EXPRESS et ses trois voitures KAFRAIL), dans le même sens,
    sur l'horloge commune (tour de 180 s, le même pour tout le monde) : le chef de gare annonce, la cloche sonne, il
-   entre par la droite, freine, s'arrête le dôme sous le bec du château d'eau (la corde se balance, l'eau coule), on
-   ouvre les portes, des voyageurs descendent, d'autres montent ; le chef siffle, il repart vers la gauche, vers la
-   Gare du Kafmonde. ↓ au bord du quai devant une porte ouverte : on monte (on se voit à la vitre), et l'on arrive à la
+   entre par la gauche, freine, s'arrête la loco au bout du quai, à droite, on ouvre les portes, des voyageurs
+   descendent, d'autres montent ; le chef siffle, il repart vers la droite, vers la Gare Kafville. ↓ au bord du quai devant une porte ouverte : on monte (on se voit à la vitre), et l'on arrive à la
    Gare. Le tableau des départs, cloué au pied du château d'eau, donne l'heure du prochain train.
    Ce qui sert (↑ contre le décor au fond du quai ; ↓ sur les plateformes ; la flèche jaune le dit) : le tableau, les
    lanternes, le guichet, la porte (le télégraphiste répond), la fenêtre du télégraphe, les sacs, les caisses, le
@@ -172,14 +171,14 @@
 
   // ---------- Le train ----------
   // Le même train qu'à la Gare : ses dessins sont repris tels quels (en px de l'illustration de la Gare, 1672 de large :
-  // G les ramène à celle-ci), la loco seulement retournée, puisqu'ici il roule vers la gauche. head = le nez de la loco,
-  // à gauche ; les voitures suivent à sa droite. Tous les PERIOD secondes (heure commune) : départ à chaque multiple de
+  // G les ramène à celle-ci), dans le même sens : il entre par la gauche et repart à droite. head = le nez de la loco,
+  // à droite ; les voitures suivent à sa gauche. Tous les PERIOD secondes (heure commune) : départ à chaque multiple de
   // PERIOD. phase = secondes depuis le dernier départ.
   const PERIOD = 180;
   // Un seul train fait la navette : il part de la Gare de Kafville à chaque multiple de PERIOD, arrive ici 23 s
   // après être sorti de là-bas, attend, repart OFFSET s après et rentre à Kafville 23 s après être sorti d'ici.
   const OFFSET = 113;
-  const T = { announce: 88, whistleFar: 94, bell: 97, arrive: 100, stop: 111, open: 112.5, water: 114, waterEnd: 131, call: 164, whistle: 170, close: 172, shut: 173, cry: 174.5, leave: 12 };
+  const T = { announce: 88, whistleFar: 94, bell: 97, arrive: 100, stop: 111, open: 112.5, call: 164, whistle: 170, close: 172, shut: 173, cry: 174.5, leave: 12 };
   const G = 2000 / 1672;
   const RAIL = 996;              // le rail de devant, ici (où roulent les roues)
   const RAIL_Y = 858;            // le même, à la Gare
@@ -189,28 +188,28 @@
   const GAP = 10;
   const CARS = 3;
   const LENGTH = LOCO + CARS * (CAR + GAP);
-  const STOP = 271;              // le nez à l'arrêt (Gare) : le dôme sous le bec du château d'eau
-  const START = 1700;            // hors de l'écran, à droite
-  const PULL = (2 * (STOP + LENGTH + 60)) / (T.leave * T.leave);
+  const STOP = 1660;             // le nez à l'arrêt (Gare) : la loco au bout du quai, les voitures tout le long
+  const START = -40;             // hors de l'écran, à gauche
+  const PULL = (2 * (1672 + 60 + LENGTH - STOP)) / (T.leave * T.leave);
   const DOOR_AT = [110, 320];    // les deux portes de chaque voiture, depuis son bout gauche
   const DOOR_W = 64;
-  const carLeft = (head, i) => head + LOCO + GAP + i * (CAR + GAP);
+  const carLeft = (head, i) => head - LOCO - (i + 1) * (CAR + GAP);
   // Du repère du train (Gare) à celui de cette carte : x × G, et le rail de la Gare posé sur celui d'ici.
   const trainX = (x) => x * G;
   const trainY = (y) => RAIL - (RAIL_Y - y) * G;
   // Les portes à l'arrêt, ici (en px de cette illustration) : celles qu'on voit à l'écran.
   const DOORS = [];
   for (let i = 0; i < CARS; i += 1) for (const o of DOOR_AT) DOORS.push(trainX(carLeft(STOP, i) + o));
-  while (DOORS[DOORS.length - 1] > 1990) DOORS.pop();
+  while (DOORS[DOORS.length - 1] < 10) DOORS.pop();
   function passenger(t) {
     const n = Math.floor((t - OFFSET) / PERIOD);
     const phase = t - OFFSET - n * PERIOD;
-    if (phase < T.leave) return { head: STOP - 0.5 * PULL * phase * phase, speed: PULL * phase, doors: 0, phase, state: "depart", departure: n * PERIOD + OFFSET };
+    if (phase < T.leave) return { head: STOP + 0.5 * PULL * phase * phase, speed: PULL * phase, doors: 0, phase, state: "depart", departure: n * PERIOD + OFFSET };
     if (phase < T.arrive) return null;
     const departure = (n + 1) * PERIOD + OFFSET;
     if (phase < T.stop) {
       const k = (phase - T.arrive) / (T.stop - T.arrive);
-      return { head: START + (STOP - START) * (1 - (1 - k) ** 2), speed: (2 * (START - STOP) / (T.stop - T.arrive)) * (1 - k), doors: 0, phase, state: "arrive", departure };
+      return { head: START + (STOP - START) * (1 - (1 - k) ** 2), speed: (2 * (STOP - START) / (T.stop - T.arrive)) * (1 - k), doors: 0, phase, state: "arrive", departure };
     }
     const doors = phase < T.open - 0.8 ? 0 : phase < T.open ? (phase - (T.open - 0.8)) / 0.8
       : phase < T.close ? 1 : phase < T.shut ? 1 - (phase - T.close) / (T.shut - T.close) : 0;
@@ -414,18 +413,16 @@
     }, RES);
   }
 
-  // La loco de la Gare, retournée (le nez à gauche) ; ses plaques restent à l'endroit. Dans le dessin, le nez est à
-  // NOSE px du bord gauche ; un point x de la loco de la Gare (son nez à LOCO) y est à fromNose(x) du nez.
-  const NOSE = 52;
-  const fromNose = (x) => LOCO - x;
+  // La loco de la Gare (le nez à droite, à LOCO de l'arrière). Dans le dessin, l'arrière est à BACK px du bord
+  // gauche ; un point x de la loco de la Gare est à onLoco(head, x) quand son nez est en head.
+  const BACK = 8;
+  const onLoco = (head, x) => head - LOCO + x;
   function locoSprite() {
     return sprite(LOCO + 60, 300, (c) => {
-      c.translate(NOSE + LOCO, -TOP);
-      c.scale(-1, 1);
+      c.translate(BACK, -TOP);
       const plate = (text, x, y, size, color) => {
         c.save();
         c.translate(x, y);
-        c.scale(-1, 1);
         c.font = `700 ${size}px ${Maps.SIGN}`;
         c.textAlign = "center";
         c.textBaseline = "middle";
@@ -607,15 +604,15 @@
         c.drawImage(riding(i, train.departure) ? sp.cars[i] : sp.empty[i], left - 4, TOP + shake, CAR + 8, 300);
         for (const dx of DOOR_AT) doorPanels(c, left + dx, train.doors, shake);
         for (const bx of [70, CAR - 70]) for (const wx of [-30, 30]) wheel(c, left + bx + wx, RAIL_Y - 20, 20, angle * 1.6);
-        // L'attelage avec ce qui la précède.
+        // L'attelage avec ce qui la précède (à droite).
         c.fillStyle = STEEL;
-        c.fillRect(left - GAP - 2, 764, GAP + 4, 8);
+        c.fillRect(left + CAR - 2, 764, GAP + 4, 8);
       }
       // La loco : la caisse, puis les roues motrices et la bielle.
-      const drivers = [150, 222, 294].map((x) => head + fromNose(x));
-      c.drawImage(sp.loco, head - NOSE, TOP + shake, LOCO + 60, 300);
-      wheel(c, head + fromNose(54), RAIL_Y - 22, 22, angle * 1.45);
-      wheel(c, head + fromNose(336), RAIL_Y - 17, 17, angle * 1.9);
+      const drivers = [150, 222, 294].map((x) => onLoco(head, x));
+      c.drawImage(sp.loco, head - LOCO - BACK, TOP + shake, LOCO + 60, 300);
+      wheel(c, onLoco(head, 54), RAIL_Y - 22, 22, angle * 1.45);
+      wheel(c, onLoco(head, 336), RAIL_Y - 17, 17, angle * 1.9);
       for (const x of drivers) wheel(c, x, RAIL_Y - 32, 32, angle, "#a83a30");
       const pin = (x) => [x - Math.cos(angle) * 15, RAIL_Y - 32 + Math.sin(angle) * 15];
       const [ax, ay] = pin(drivers[0]);
@@ -625,7 +622,7 @@
       c.strokeStyle = "#c9c3cf";
       c.lineWidth = 6;
       c.beginPath();
-      c.moveTo(head + fromNose(314), 781);
+      c.moveTo(onLoco(head, 314), 781);
       c.lineTo(bx, by);
       c.stroke();
       c.strokeStyle = INK;
@@ -645,11 +642,11 @@
     const person = DRIVER.person;
     const art = Art();
     if (!art) return;
-    person.body.d = -1;
-    person.anim.turn = -1;
+    person.body.d = 1;
+    person.anim.turn = 1;
     person.anim.breath += 0.016;
     if (train.state === "depart" && train.phase < 3 && !(person.gesture && performance.now() < person.gesture.until)) person.gesture = { g: 0, until: performance.now() + 1800 };
-    const x = head + fromNose(90);
+    const x = onLoco(head, 20);
     c.save();
     rr(c, x, 594, 70, 58, 10);
     c.clip();
@@ -663,7 +660,7 @@
     const art = Art();
     if (!art) return;
     const [x1, x2] = WINDOWS[side === 0 ? 0 : 3];
-    const ghost = { ...person, body: { ...person.body, vx: 0, vy: 0, sit: true, ground: {}, aisle: false, climb: false, hop: false, d: train.speed > 0 ? -1 : 1 }, vanish: 0, appear: 0 };
+    const ghost = { ...person, body: { ...person.body, vx: 0, vy: 0, sit: true, ground: {}, aisle: false, climb: false, hop: false, d: train.speed > 0 ? 1 : -1 }, vanish: 0, appear: 0 };
     c.save();
     rr(c, carX + x1, WIN_Y[0] + shake, x2 - x1, WIN_Y[1] - WIN_Y[0], 9);
     c.clip();
@@ -1122,7 +1119,6 @@
         } else say(key, x, y, "La pompe grince. Un filet d'eau.", t + 0.8, { dur: 2.2 });
         break;
       case "vanne":
-        if (train && train.state === "quai" && train.phase > T.water - 1 && train.phase < T.waterEnd) { say(key, x, y, "La loco boit déjà.", t, { dur: 2 }); break; }
         kick("vanne", t);
         sfx("grince", 340, 260, 0.6);
         sfx("pour", 490, 400, 0.8);
@@ -1253,10 +1249,6 @@
   function ropeAngle(t, train) {
     let a = Math.sin(t * 1.3) * 0.05 * windAt(t);
     if (since("vanne", t) < 4) a += Math.sin(since("vanne", t) * 6) * 0.2 * (1 - since("vanne", t) / 4);
-    if (train && train.state === "quai") {
-      const k = smooth(T.water - 2, T.water, train.phase) * (1 - smooth(T.waterEnd, T.waterEnd + 2, train.phase));
-      a += k * (0.35 + Math.sin(t * 2) * 0.06);
-    }
     if (train && train.state !== "quai") a += Math.sin(t * 5) * 0.08;
     return a;
   }
@@ -1273,16 +1265,14 @@
     c.restore();
   }
   let lastDrop = 0;
-  // L'eau tombe sur le dôme de la loco quand elle fait le plein, sinon sur les caisses sous le bec.
-  const DOME_TOP = trainY(612);
+  // L'eau tombe sur les caisses sous le bec.
   const CRATE_TOP = 684;
   function water(c, t, train, dt) {
-    // Le bec goutte tout le temps ; la vanne ou l'arrêt du train le font couler.
-    const filling = train && train.state === "quai" && train.phase > T.water && train.phase < T.waterEnd;
-    const pouring = filling || since("vanne", t) < 3.5;
+    // Le bec goutte tout le temps ; la vanne le fait couler.
+    const pouring = since("vanne", t) < 3.5;
     const end = [490, 156];
     if (pouring) {
-      const floor = filling ? DOME_TOP : CRATE_TOP;
+      const floor = CRATE_TOP;
       c.save();
       c.strokeStyle = "rgba(130, 200, 255, .85)";
       c.lineWidth = 12 + Math.sin(t * 20) * 2;
@@ -1296,11 +1286,11 @@
       c.stroke();
       c.restore();
       if (Math.random() < dt * 30) splashes.push({ x: end[0] + 6, y: floor, vx: (Math.random() - 0.5) * 220, vy: -160 - Math.random() * 120, life: 0.5 });
-      if (!filling && Math.random() < dt * 4) puff(end[0] + 6, floor - 4, 1, t, { size: 0.4, vy: -10, color: "220, 240, 255", life: 0.8 });
-      if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) sfx("pour", 490, 600, filling ? 0.3 : 0.5);
+      if (Math.random() < dt * 4) puff(end[0] + 6, floor - 4, 1, t, { size: 0.4, vy: -10, color: "220, 240, 255", life: 0.8 });
+      if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) sfx("pour", 490, 600, 0.5);
     } else if (t - lastDrop > 2.6 + rand(Math.floor(t)) * 3) {
       lastDrop = t;
-      drops.push({ x: end[0] + 4, y: end[1] + 4, vx: 0, vy: 0, floor: train && train.state === "quai" ? DOME_TOP : CRATE_TOP });
+      drops.push({ x: end[0] + 4, y: end[1] + 4, vx: 0, vy: 0, floor: CRATE_TOP });
     }
   }
 
@@ -1818,9 +1808,9 @@
 
   // ---------- Le déroulé du tour : annonces, cloche, sifflets, vapeur ----------
   // Des points de la loco, ici (x selon son nez) : le haut de la cheminée, les cylindres, le phare.
-  const chimneyAt = (head) => [trainX(head + 45), trainY(552)];
-  const cylinderAt = (head) => [trainX(head + fromNose(314)), trainY(800)];
-  const lampAt = (head) => [trainX(head + 6), trainY(609)];
+  const chimneyAt = (head) => [trainX(head - 45), trainY(552)];
+  const cylinderAt = (head) => [trainX(onLoco(head, 314)), trainY(800)];
+  const lampAt = (head) => [trainX(head - 6), trainY(609)];
   let prevPhase = null;
   function timeline(t, crowd, train) {
     const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
@@ -1866,7 +1856,7 @@
       const every = strong ? 0.18 : 0.6;
       const [x, y] = chimneyAt(train.head);
       if (Math.floor(phase / every) !== Math.floor(prev / every)) {
-        puff(x, y, strong ? 2 : 1, t, { size: strong ? 1.1 : 0.8, vy: -110, vx: train.state === "depart" ? 80 : -20, color: "235, 235, 240" });
+        puff(x, y, strong ? 2 : 1, t, { size: strong ? 1.1 : 0.8, vy: -110, vx: train.state === "depart" ? -80 : -20, color: "235, 235, 240" });
       }
       if (train.state === "quai" && Math.floor(phase / 3.2) !== Math.floor(prev / 3.2)) {
         const [sx, sy] = cylinderAt(train.head);
@@ -2056,17 +2046,17 @@
       glow(c, 1108, 660, 70, 0.3 * on, "255, 170, 80");
       glow(c, CLOCK.x, CLOCK.y, 70, 0.3 * on, "255, 230, 170");
       glow(c, SLATE.x + SLATE.w / 2, SLATE.y + SLATE.h / 2, 110, 0.18 * on, "255, 220, 160");
-      // Le phare de la loco (son faisceau devant elle, vers la gauche) et les vitres du train.
+      // Le phare de la loco (son faisceau devant elle, vers la droite) et les vitres du train.
       if (train) {
         const [hx, hy] = lampAt(train.head);
         glow(c, hx, hy, 90, 0.9 * on, "255, 240, 190");
         c.globalAlpha = 0.25 * on;
         c.fillStyle = "rgb(255, 240, 190)";
         c.beginPath();
-        c.moveTo(hx + 4, hy - 8);
-        c.lineTo(hx - 500, hy - 80);
-        c.lineTo(hx - 500, hy + 100);
-        c.lineTo(hx + 4, hy + 8);
+        c.moveTo(hx - 4, hy - 8);
+        c.lineTo(hx + 500, hy - 80);
+        c.lineTo(hx + 500, hy + 100);
+        c.lineTo(hx - 4, hy + 8);
         c.closePath();
         c.fill();
         for (let i = 0; i < CARS; i += 1) {
