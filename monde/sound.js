@@ -237,8 +237,6 @@
     },
     clap: (o) => clip(o, `${CLIPS}bravo.mp3`, 0.9, { from: 0.25, max: 2 }),
     // Un des deux prouts, au hasard.
-    // Le vrai départ d'une loco à vapeur : les premiers coups de piston et le sifflet.
-    depart: (o) => clip(o, "/assets/monde/sons/train-depart.m4a", 0.9),
     prout: (o) => (Math.random() < 0.5 ? clip(o, `${CLIPS}prout1.mp3`) : clip(o, `${CLIPS}prout2.mp3`, 1, { from: 0.45, max: 2 })),
     jump: (o) => tone(o, { type: "triangle", f0: 250, f1: 500, dur: 0.12, vol: 0.09 }),
     land: (o, k) => hiss(o, { dur: 0.09, vol: 0.05 + 0.2 * k, type: "lowpass", freq: 420, brown: true }),
@@ -385,7 +383,7 @@
         tone(o, { f0: f, t0: at, dur: 1.1, vol: 0.13, attack: 0.004 });
         tone(o, { f0: f * 2, t0: at, dur: 0.5, vol: 0.04, attack: 0.004 });
       });
-      clip(o, "/assets/monde/gare/annonce.mp3", 0.3, { delay: 2.3 });
+      clip(o, "/assets/monde/gare/annonce.mp3", 0.9, { delay: 2.3 });
     },
     cloche: (o) => [196, 392, 523, 784, 1046].forEach((f, i) => tone(o, { f0: f * (1 + (i % 2) * 0.004), dur: 2.4 - i * 0.3, vol: 0.14 / (1 + i * 0.6), attack: 0.003 })),
     sifflet: (o) => {
@@ -621,14 +619,6 @@
         hiss(o, { t0: i * 0.16, dur: 0.04, vol: 0.08, type: "lowpass", freq: 900, brown: true, attack: 0.002 });
       }
     },
-    // Le sifflet à vapeur de la loco d'Armadillo : trois notes qui frottent, un souffle dessous.
-    vapeur: (o) => {
-      [440, 554, 659].forEach((f) => {
-        const osc = tone(o, { type: "sawtooth", f0: f * 0.94, f1: f, dur: 1.5, vol: 0.035, attack: 0.08, filter: { type: "bandpass", freq: f * 2, q: 2 } });
-        wobble(osc.frequency, 5, 6, 0, 1.5);
-      });
-      hiss(o, { dur: 1.6, vol: 0.08, type: "bandpass", freq: 2200, q: 1.2, attack: 0.05 });
-    },
     corbeau: (o) => {
       for (let i = 0; i < 3; i += 1) {
         const osc = tone(o, { type: "sawtooth", f0: 480, f1: 300, t0: i * 0.24, dur: 0.18, vol: 0.05, attack: 0.015, filter: { type: "bandpass", freq: 850, q: 1.8 } });
@@ -764,29 +754,16 @@
 
   const MEDIA = "/assets/games/kafmillion-media/";
   const THEMES = ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5"];
-  // Durée de chaque thème (mesurée, en secondes) et pause entre deux : le cycle revient toutes les CYCLE secondes.
-  const THEME_LENGTH = [60.0, 35.0, 24.0, 38.5, 24.2];
-  const THEME_GAP = 1.2;
-  const CYCLE = THEME_LENGTH.reduce((sum, length) => sum + length + THEME_GAP, 0);
   let music = null;
   let jingles = 0;
-  // La musique de la partie en cours (WorldSound.gameMusic) : { name, at }, at = départ de la partie (ms, horloge commune).
-  let gameWant = null;
-  let themeCtl = null;
 
   // Un fichier du jeu joué dans le graphe (volume général, coupure, onglet caché).
-  // seek(durée) : où commencer (secondes), calculé quand la durée est connue ; loop : en boucle ; fade : montée en secondes.
-  function track(out, name, { vol = 1, onEnd, seek, loop = false, fade = 0 } = {}) {
+  function track(out, name, { vol = 1, onEnd } = {}) {
     const element = new Audio(`${MEDIA}${name}.mp3`);
     element.preload = "auto";
-    element.loop = loop;
-    if (seek) element.addEventListener("loadedmetadata", () => { try { element.currentTime = Math.max(0, seek(element.duration)); } catch {} }, { once: true });
     const source = audio.createMediaElementSource(element);
     const gain = audio.createGain();
-    if (fade) {
-      gain.gain.value = 0;
-      gain.gain.setTargetAtTime(vol, now(), fade / 3);
-    } else gain.gain.value = vol;
+    gain.gain.value = vol;
     source.connect(gain);
     gain.connect(out);
     let done = false;
@@ -805,77 +782,22 @@
     return { element, gain, stop };
   }
 
-  // Les thèmes du jeu, l'un après l'autre, en boucle, calés sur l'horloge commune : à chaque instant tout le monde
-  // entend le même morceau au même endroit (comme Immigré FM). Pendant une partie (gameMusic), c'est son morceau à elle,
-  // lui aussi calé sur le départ de la partie, qui joue à la place.
+  // Les thèmes du jeu, l'un après l'autre, en boucle.
   function themes(out) {
     const bed = audio.createGain();
     bed.gain.value = 0.42;
     bed.connect(out);
+    let index = Math.floor(Math.random() * THEMES.length);
     let current = null;
-    let game = null;
-    let timer = 0;
-    let ended = -1;
     let alive = true;
-    const clearTimer = () => { clearTimeout(timer); timer = 0; };
-    const nextTheme = () => {
-      timer = 0;
-      if (!alive || gameWant || current) return;
-      const seconds = sharedNow() / 1000;
-      const cycleStart = Math.floor(seconds / CYCLE) * CYCLE;
-      let start = cycleStart;
-      let index = 0;
-      while (index < THEMES.length - 1 && seconds >= start + THEME_LENGTH[index] + THEME_GAP) { start += THEME_LENGTH[index] + THEME_GAP; index += 1; }
-      const into = seconds - start;
-      const slotEnd = start + THEME_LENGTH[index] + THEME_GAP;
-      // Dans la pause entre deux thèmes (ou thème déjà fini, plus court que prévu) : on attend le suivant.
-      if (into >= THEME_LENGTH[index] || index === ended) {
-        timer = setTimeout(nextTheme, Math.max(50, (slotEnd - seconds) * 1000 + 30));
-        return;
-      }
-      const handle = track(bed, THEMES[index], {
-        seek: () => sharedNow() / 1000 - start,
-        onEnd: () => { if (current === handle) current = null; ended = index; if (alive) nextTheme(); },
-      });
-      current = handle;
-    };
-    const stopThemes = () => { clearTimer(); const handle = current; current = null; handle?.stop(); };
-    // La partie démarre ou finit : on passe de ses thèmes à son morceau, ou l'inverse, en fondu.
-    const apply = () => {
+    const next = () => {
       if (!alive) return;
-      if (gameWant && (!game || game.name !== gameWant.name || game.at !== gameWant.at)) {
-        stopGame();
-        stopThemes();
-        const { name, at } = gameWant;
-        const handle = track(bed, name, { loop: true, fade: 0.8, seek: (length) => (length > 0 ? Math.max(0, (sharedNow() - at) / 1000) % length : 0) });
-        game = { name, at, handle };
-      } else if (!gameWant) {
-        stopGame();
-        ended = -1;
-        if (!current && !timer) nextTheme();
-      }
+      current = track(bed, THEMES[index % THEMES.length], { onEnd: () => setTimeout(next, 1200) });
+      index += 1;
     };
-    const stopGame = () => {
-      if (!game) return;
-      const { handle } = game;
-      game = null;
-      handle.gain.gain.setTargetAtTime(0, now(), 0.25);
-      setTimeout(handle.stop, 1200);
-    };
-    themeCtl = { apply };
+    next();
     music = bed;
-    apply();
-    return {
-      stop: () => {
-        alive = false;
-        clearTimer();
-        current?.stop();
-        game?.handle.stop();
-        game = null;
-        if (themeCtl?.apply === apply) themeCtl = null;
-        if (music === bed) music = null;
-      },
-    };
+    return { stop: () => { alive = false; current?.stop(); if (music === bed) music = null; } };
   }
 
   // Un jingle du jeu (bonne réponse, 50/50, palier…) : la musique de fond baisse le temps qu'il passe.
@@ -1101,21 +1023,6 @@
         every(30, 55, () => { if (isNight()) SFX.hurlement(placed(out, 0.2)); }),
         every(10, 22, () => hiss(placed(out, 0.4), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
     },
-    // La gare d'Armadillo : le vent, les cigales, le télégraphe qui cliquette, la vapeur au loin, un corbeau.
-    armagare: (out) => {
-      const wind = loop(out, { type: "bandpass", freq: 380, q: 0.6, vol: 0.07 });
-      const cicadas = loop(out, { brown: false, type: "bandpass", freq: 5000, q: 6, vol: 0 });
-      const isNight = () => (window.WorldSky?.state?.().light ?? 1) < 0.35;
-      return [wind, cicadas, lfo(wind.filter.frequency, 0.09, 140), lfo(wind.gain.gain, 0.05, 0.03),
-        every(0.5, 0.5, () => cicadas.gain.gain.setTargetAtTime(isNight() ? 0 : 0.011, now(), 0.8)),
-        every(7, 16, () => {
-          const o = placed(out, 0.4);
-          for (let i = 0; i < 7; i += 1) tone(o, { type: "square", f0: 900, t0: i * 0.11 + (i % 3 ? 0 : 0.05), dur: i % 2 ? 0.05 : 0.12, vol: 0.008 });
-        }),
-        every(18, 40, () => { if (!isNight()) SFX.corbeau(placed(out, 0.25)); }),
-        every(26, 50, () => { if (isNight()) SFX.hurlement(placed(out, 0.15)); }),
-        every(10, 22, () => hiss(placed(out, 0.4), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
-    },
     // La forêt : le vent dans les feuilles, le ruisseau qui babille, les oiseaux.
     foret: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 520, q: 0.5, vol: 0.12 });
@@ -1264,6 +1171,57 @@
       bar(o) { tone(o, { f0: 75, f1: 60, dur: 0.07, vol: 0.05, attack: 0.002 }); hiss(o, { dur: 0.04, vol: 0.02, type: "lowpass", freq: 900, brown: true }); },
     },
   ];
+  // Quatre autres disques (après le silence, qui garde son numéro) : une bossa du matin, un lo-fi sous la pluie,
+  // une rêverie de boîte à musique et un jazz lent de fin de nuit.
+  DISCS.push(
+    // Bossa du matin : la même danse que la bossa, en majeur, plus claire et plus vive.
+    {
+      ...DISCS[1],
+      bpm: 112,
+      chords: [[48, [55, 59, 64, 67]], [45, [55, 60, 64, 67]], [50, [53, 57, 60, 65]], [43, [53, 59, 62, 65]]],
+      melody: [[[0, 79, 1], [1, 83, 1.5], [2.5, 81, 1.5]], [[0, 84, 1.5], [1.5, 81, 0.5], [2, 79, 2]], [[0.5, 77, 1], [1.5, 81, 1], [2.5, 84, 1.5]], [[0, 83, 2], [2, 79, 2]]],
+    },
+    // Lo-fi sous la pluie : le lo-fi feutré, avec l'eau qui tombe en continu.
+    {
+      ...DISCS[2],
+      bpm: 68,
+      chords: [[45, [52, 55, 59, 64]], [41, [53, 57, 60, 64]], [48, [52, 55, 60, 64]], [43, [50, 55, 59, 62]]],
+      bar(o, bar, beat) {
+        DISCS[2].bar.call(this, o, bar, beat);
+        hiss(o, { dur: beat * 4, vol: 0.022, type: "highpass", freq: 3800, attack: 0.4 });
+        for (let i = 0; i < 6; i += 1) hiss(o, { t0: Math.random() * beat * 4, dur: 0.03, vol: 0.018, type: "highpass", freq: 5000 + Math.random() * 2500, attack: 0.002 });
+      },
+    },
+    // Rêverie : des nappes qui flottent, une boîte à musique dans l'aigu, presque pas de basse, aucun tambour.
+    {
+      bpm: 60,
+      chords: [[41, [57, 60, 64, 69]], [40, [55, 59, 64, 67]], [38, [57, 62, 65, 69]], [36, [55, 59, 64, 71]]],
+      bar(o, bar, beat) {
+        const [root, chord] = this.chords[bar % 4];
+        chord.forEach((m, i) => tone(o, { type: "triangle", f0: midi(m), t0: i * 0.12, dur: beat * 4.4, vol: 0.012, attack: 1.1, filter: { freq: 1100 } }));
+        tone(o, { f0: midi(root + 12), dur: beat * 3.6, vol: 0.06, attack: 0.3, filter: { freq: 320 } });
+        const notes = [...chord, chord[1] + 12, chord[2] + 12];
+        [0, 0.5, 1.5, 2, 3, 3.5].forEach((b, i) => {
+          if ((bar * 3 + i) % 4 === 3) return;
+          tone(o, { f0: midi(notes[(i * 2 + bar) % notes.length] + 12), t0: b * beat, dur: beat * 1.4, vol: 0.022, attack: 0.004, filter: { freq: 3200 } });
+        });
+      },
+    },
+    // Nuit bleue : un jazz de fin de nuit, la basse lente, les balais à peine posés, quelques notes de piano.
+    {
+      bpm: 62,
+      chords: [[38, [53, 57, 60, 64]], [43, [53, 57, 59, 64]], [36, [55, 59, 62, 64]], [45, [55, 60, 64, 67]]],
+      melody: [[[0, 72, 2], [2.5, 69, 1.5]], [[0.5, 71, 1.5], [2, 67, 2]], [[0, 71, 1], [1, 74, 3]], [[1, 72, 1], [2, 69, 2]]],
+      bar(o, bar, beat) {
+        const [root, chord] = this.chords[bar % 4];
+        const next = this.chords[(bar + 1) % 4][0];
+        [root, root + 4, root + 7, next + 1].forEach((m, b) => tone(o, { type: "triangle", f0: midi(m + 12), t0: b * beat, dur: beat * 0.95, vol: 0.07, attack: 0.012, filter: { freq: 520 } }));
+        for (let b = 0; b < 4; b += 1) hiss(o, { t0: b * beat, dur: 0.5, vol: 0.01, type: "highpass", freq: 6500, attack: 0.08 });
+        for (const b of [0, 2.5]) chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: b * beat + 0.02, dur: beat * 1.3, vol: 0.014, attack: 0.01, filter: { freq: 1500 } }));
+        for (const [b, m, d] of this.melody[bar % 4]) tone(o, { f0: midi(m), t0: b * beat, dur: d * beat * 0.9, vol: 0.03, attack: 0.04 });
+      },
+    },
+  );
   function kafeDeck(out) {
     const speaker = audio.createBiquadFilter();
     speaker.type = "lowpass";
@@ -1311,86 +1269,7 @@
     kafeKick?.();
   }
 
-  // ---------- La musique d'une zone (plusieurs lieux voisins) ----------
-  // Armadillo et sa gare partagent une musique western (1 h 56 en boucle) : elle continue d'un lieu à l'autre sans
-  // couper, calée sur l'horloge commune (tout le monde en entend le même passage, dans les deux cartes), et reste basse,
-  // en fond, sous les bruits du lieu. Le serveur du site ne sert pas les fichiers par morceaux (pas de « Range ») : on
-  // ne peut pas sauter au milieu d'un long fichier. Elle est donc découpée en minutes (assets/monde/musique/western/
-  // 000.m4a…, chacune déborde d'une seconde sur la suivante) : on ne charge que la minute en cours et la suivante, et on
-  // les enchaîne en fondu sur cette seconde commune.
-  const ZONE_MUSIC = { armadillo: "western", armagare: "western" };
-  const ZONE_TRACKS = { western: { chunks: 116, chunk: 60, vol: 0.2 } };
-  let zoneMusic = null;
-  function setZoneMusic(place) {
-    const name = ZONE_MUSIC[place] || null;
-    if (zoneMusic?.name === name) return;
-    const old = zoneMusic;
-    zoneMusic = null;
-    if (old) {
-      old.alive = false;
-      clearInterval(old.timer);
-      old.gain.gain.setTargetAtTime(0, now(), 0.7);
-      setTimeout(() => { old.sources.forEach((s) => { try { s.stop(); } catch {} }); old.gain.disconnect(); }, 3000);
-    }
-    if (!name) return;
-    const { chunks, chunk, vol } = ZONE_TRACKS[name];
-    const gain = audio.createGain();
-    gain.gain.value = 0;
-    gain.gain.setTargetAtTime(vol, now(), 1.2);
-    gain.connect(ambBus);
-    const handle = { name, gain, alive: true, sources: new Set(), buffers: new Map(), planned: new Set(), timer: 0 };
-    const load = (i) => {
-      if (!handle.buffers.has(i)) {
-        handle.buffers.set(i, fetch(`/assets/monde/musique/${name}/${String(i).padStart(3, "0")}.m4a?v=1`)
-          .then((r) => r.arrayBuffer())
-          .then((data) => new Promise((resolve, reject) => audio.decodeAudioData(data, resolve, reject)))
-          .catch(() => { handle.buffers.delete(i); return null; }));
-      }
-      return handle.buffers.get(i);
-    };
-    // La minute k (depuis le début des temps) : elle commence à k × chunk secondes de l'horloge commune.
-    const play = async (k) => {
-      if (handle.planned.has(k)) return;
-      handle.planned.add(k);
-      const buffer = await load(((k % chunks) + chunks) % chunks);
-      if (!buffer || !handle.alive) { handle.planned.delete(k); return; }
-      const shared = sharedNow() / 1000;
-      const offset = shared - k * chunk;
-      if (offset >= buffer.duration - 0.05) return;
-      const at = now() + Math.max(0, -offset);
-      const source = audio.createBufferSource();
-      source.buffer = buffer;
-      const fade = audio.createGain();
-      // Fondu d'entrée sur la seconde commune (ou court, si on arrive au milieu), de sortie sur la dernière.
-      const from = Math.max(0, offset);
-      fade.gain.setValueAtTime(0, at);
-      fade.gain.linearRampToValueAtTime(1, at + (from < 1 ? 1 - from : 0.3));
-      const end = at + (buffer.duration - from);
-      fade.gain.setValueAtTime(1, Math.max(at + 1, end - 1));
-      fade.gain.linearRampToValueAtTime(0, end);
-      source.connect(fade);
-      fade.connect(gain);
-      source.start(at, from);
-      handle.sources.add(source);
-      source.onended = () => { handle.sources.delete(source); fade.disconnect(); };
-    };
-    const tick = () => {
-      if (!handle.alive) return;
-      const k = Math.floor(sharedNow() / 1000 / chunk);
-      play(k);
-      // La suivante, préparée à l'avance (chargée, décodée, programmée) ; on oublie les anciennes.
-      if (sharedNow() / 1000 - k * chunk > chunk - 25) play(k + 1);
-      else load(((k + 1) % chunks + chunks) % chunks);
-      for (const key of handle.planned) if (key < k - 1) handle.planned.delete(key);
-      for (const i of handle.buffers.keys()) if (i !== k % chunks && i !== (k + 1) % chunks) handle.buffers.delete(i);
-    };
-    handle.timer = setInterval(tick, 2000);
-    tick();
-    zoneMusic = handle;
-  }
-
   function startAmbience(name) {
-    setZoneMusic(name);
     const old = ambience;
     if (old) {
       old.gain.gain.setTargetAtTime(0, now(), 0.5);
@@ -1407,11 +1286,7 @@
   }
 
   function setAmbience(name) {
-    if (name !== wantedAmbience) {
-      stopJingles();
-      // On quitte le Plateau : la musique de sa partie ne le suit pas (l'ancienne ambiance met 2,5 s à s'éteindre).
-      if (wantedAmbience === "plateau") { gameWant = null; themeCtl = null; }
-    }
+    if (name !== wantedAmbience) stopJingles();
     wantedAmbience = name;
     if (audio && ambience?.name !== name) startAmbience(name);
   }
@@ -1664,9 +1539,6 @@
     setFocus,
     setListener: (x, y) => { listener.x = x; listener.y = y; },
     setClock: (fn) => { sharedNow = fn; },
-    // La musique d'une partie du Plateau (name : « palier-2 », startedAt : départ en ms sur l'horloge commune), ou
-    // null quand elle finit : les thèmes reprennent. Oubliée en quittant le lieu : à rappeler en arrivant en pleine partie.
-    gameMusic(name, startedAt) { gameWant = name ? { name, at: Number(startedAt) || sharedNow() } : null; themeCtl?.apply(); },
     jingle,
     setRecord,
     onRadioTitle: (fn) => { radio.onTitle = fn; },

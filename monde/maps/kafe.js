@@ -593,6 +593,10 @@
     { name: "BOSSA KAFKALINO", bpm: 120 },
     { name: "LO-FI POUR RÊVER", bpm: 74 },
     { name: null, bpm: 0 },
+    { name: "BOSSA DU MATIN", bpm: 112 },
+    { name: "LO-FI SOUS LA PLUIE", bpm: 68 },
+    { name: "RÊVERIE", bpm: 60 },
+    { name: "NUIT BLEUE", bpm: 62 },
   ];
   let changes = 0;
   let record = -1;
@@ -728,7 +732,7 @@
       DOOR_GLASS(c);
       archPath(c);
       if (dark > 0.02) {
-        c.fillStyle = `rgba(14, 18, 62, ${0.62 * dark})`;
+        c.fillStyle = `rgba(14, 18, 62, ${0.52 * dark})`;
         c.fill();
       }
       if (warm > 0.02) {
@@ -738,14 +742,28 @@
       c.restore();
       if (dark > 0.05) {
         c.save();
+        c.beginPath();
+        glass(c);
+        DOOR_GLASS(c);
+        archPath(c);
+        c.clip();
         c.globalCompositeOperation = "lighter";
-        const flick = 0.92 + 0.08 * Math.sin(t * 3.1);
-        c.fillStyle = `rgba(255, 196, 92, ${0.55 * dark})`;
-        c.fillRect(181, 484, 24, 34);
-        c.fillRect(81, 481, 24, 31);
-        if (Math.sin(t * 0.05) > -0.3) c.fillRect(240, 498, 20, 46);
-        shine(c, "255, 214, 120", 289, 429, 46, 0.75 * dark * flick);
-        shine(c, "255, 214, 120", 289, 556, 34, 0.35 * dark * flick, 0.3);
+        const flick = 0.94 + 0.06 * Math.sin(t * 3.1);
+        // Les fenêtres d'en face : une lueur douce, plus claire au centre, qui s'éteint vers les bords.
+        const lit = (x, y, w, h, a) => {
+          const g = c.createRadialGradient(x + w / 2, y + h / 2, 1, x + w / 2, y + h / 2, Math.max(w, h) * 0.8);
+          g.addColorStop(0, `rgba(255, 214, 130, ${0.5 * a * dark})`);
+          g.addColorStop(1, `rgba(255, 150, 70, ${0.14 * a * dark})`);
+          c.fillStyle = g;
+          c.fillRect(x + 1, y + 1, w - 2, h - 2);
+        };
+        lit(181, 484, 24, 34, 1);
+        lit(81, 481, 24, 31, 1);
+        if (Math.sin(t * 0.05) > -0.3) lit(240, 498, 20, 46, 0.9);
+        // Le réverbère : une petite flamme et un halo discret.
+        shine(c, "255, 214, 120", 289, 429, 26, 0.38 * dark * flick);
+        shine(c, "255, 238, 190", 289, 429, 9, 0.7 * dark * flick);
+        shine(c, "255, 200, 110", 289, 556, 28, 0.2 * dark * flick, 0.25);
         // Deux étoiles dans l'œil-de-bœuf.
         c.fillStyle = `rgba(255, 250, 220, ${0.8 * dark * (0.6 + 0.4 * Math.sin(t * 2.3))})`;
         c.fillRect(1203, 170, 2, 2);
