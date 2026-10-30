@@ -20,8 +20,8 @@
    du chalet, le guichet, le râtelier à skis, le tonneau de sel, l'affiche de l'abribus, le réverbère, les sapins
    (leur neige tombe sur toi). S'asseoir (↓) : le banc et son dossier, les marches du chalet, le toit de la cabine, le haut de la poulie, les cheminées, les lampes, le tonneau, le siège.
    On ne monte ni ne s'assoit sur les rambardes : celle de la terrasse et la rampe de l'escalier passent même devant
-   ceux qui sont derrière (rail-deck.webp, rail-stairs.webp, découpées dans l'illustration) — le siège à quai et ses
-   passagers, ceux qui montent l'escalier.
+   ceux qui sont derrière (rail-deck.webp, rail-stairs.webp, découpées dans l'illustration) — ceux qui sont sur la
+   terrasse, le siège à quai et ses passagers, ceux qui montent l'escalier.
    Chemins : trottoir → escalier → terrasse → siège ; terrasse → toit de la cabine → haut de la poulie ;
    trottoir → comptoir de la vitrine → store (rebond) → toit du chalet → cheminées ; trottoir → banc → dossier → toit de
    l'abribus → réverbère. Le bord droit ramène à la Gare Kafville. */
@@ -1302,7 +1302,9 @@
     for (const s of skiers) if (!s.ride && s.at.y < 440) drawSkier(ctx, s, now, t, cold);
     drawChair(ctx, chair);
     for (const s of skiers) if (s.ride || s.at.y >= 440) drawSkier(ctx, s, now, t, cold);
-    railOver(ctx, "railDeck", [[chair.grip.x - 100, chair.grip.y, 200, 175]]);
+    // Le siège, et les skieurs qui attendent sur la terrasse, derrière la rambarde.
+    const waiting = skiers.filter((s) => !s.ride && s.at.y < 440).map((s) => [s.at.x - 40, s.at.y - topOf(s.person) - 30, 80, topOf(s.person) + 42]);
+    railOver(ctx, "railDeck", [[chair.grip.x - 100, chair.grip.y, 200, 175], ...waiting]);
 
     // Les skis loués, sur le dos des joueurs (derrière eux).
     for (const person of crowd) {
@@ -1348,9 +1350,12 @@
       const top = topOf(p) + 30;
       return [x - 40, y - top, 80, top + 12];
     });
-    railOver(ctx, "railDeck", behind((b) => b.ground === CHAIR));
+    railOver(ctx, "railDeck", behind(onDeck));
     railOver(ctx, "railStairs", behind((b) => STAIRS.includes(b.ground)));
   }
+  // Derrière la rambarde du fond : ceux qui sont sur la terrasse (ou sautent au-dessus), et les passagers du siège.
+  const DECKS = [LANDING, DECK, BOARD, DECK_END];
+  const onDeck = (b) => b.ground === CHAIR || DECKS.includes(b.ground) || (!b.ground && b.x > 80 && b.x < 546 && b.y < 432 && b.y > 330);
   // La nuit, les gens sont repeints par-dessus les lumières : ce qui passe devant eux est effacé de ce calque-là.
   function hideFront(ctx, t) {
     inFront(ctx, chairAt(t), lastCrowd);
