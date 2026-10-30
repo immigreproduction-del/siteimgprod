@@ -14,7 +14,8 @@
    - climbs : zones où l'on grimpe (liane, échelle, filet) avec ↑ / ↓. walk : une allée qui s'enfonce dans
      le décor (2,5D) : depuis le sol, ↑ y entre, ↑ / ↓ avancent en profondeur et ← / → de côté, sans gravité
      ni saut ; edges(y) → [x1, x2] les bords à cette profondeur, scale(y) la taille (et la vitesse) au loin,
-     floor la surface prêtée aux pieds (pour marcher comme au sol) ; revenu en bas, on retrouve le sol.
+     floor la surface prêtée aux pieds (pour marcher comme au sol) ; revenu en bas, on retrouve le sol. follow : ↑ / ↓
+     suivent une allée en biais (on glisse le long de ses bords au lieu d'y buter).
      auto : tout un sol en profondeur, où l'on est dès qu'on a les pieds sur floor ou l'un des floors (stay :
      on n'en sort pas par le bas). back : la profondeur du fond (un nombre, ou back(x) → y : le pied de chaque
      meuble ; on longe ce contour et on bute de côté contre un meuble qui avance). Sauter y saute sur place et
@@ -307,8 +308,9 @@
             next = Math.max(next, wall);
           }
         } else {
-          // Hors de l'allée, le fond est un mur (les rayons) : on y bute.
-          if (!within(climbZone, body.x, next)) next = lane;
+          // Hors de l'allée, le fond est un mur (les rayons) : on y bute. follow : une allée en biais (un sentier qui
+          // monte en diagonale), ↑ / ↓ la suivent et l'on glisse de côté le long de son bord.
+          if (!climbZone.follow && !within(climbZone, body.x, next)) next = lane;
           const [lo, hi] = climbZone.edges ? climbZone.edges(next) : [climbZone.x1, climbZone.x2];
           body.x = Math.max(lo, Math.min(hi, body.x + body.vx * dt));
         }

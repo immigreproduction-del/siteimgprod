@@ -1245,6 +1245,24 @@
         every(2, 5, () => SFX.crackle(placed(out, 0.08))),
         every(14, 30, () => { if ((window.WorldSky?.state?.().light ?? 1) < 0.4) SFX.hoot(placed(out, 0.25)); })];
     },
+    // Le Sommet : rien que le vent, discret. Un souffle de fond qui enfle avec les rafales (les mêmes pour tous :
+    // sommet.js les calcule sur l'horloge commune), un sifflement fin sur la corniche qui ne tient jamais la même
+    // note, et de loin en loin une bouffée qui passe.
+    sommet: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 280, q: 0.6, vol: 0.04 });
+      const whistle = loop(out, { brown: false, type: "bandpass", freq: 1500, q: 11, vol: 0 });
+      let pitch = 1500;
+      return [wind, whistle, lfo(wind.filter.frequency, 0.05, 70),
+        every(0.35, 0.5, () => {
+          const g = window.WorldMaps?.sommet?.gust?.(sharedNow() / 1000) ?? 0.4;
+          wind.gain.gain.setTargetAtTime(0.03 + 0.07 * g, now(), 0.4);
+          wind.filter.frequency.setTargetAtTime(240 + 200 * g, now(), 0.6);
+          pitch += (1200 + 900 * g + (Math.random() - 0.5) * 300 - pitch) * 0.3;
+          whistle.filter.frequency.setTargetAtTime(pitch, now(), 0.5);
+          whistle.gain.gain.setTargetAtTime(g > 0.6 ? 0.006 * (g - 0.6) / 0.4 : 0, now(), 0.6);
+        }),
+        every(12, 26, () => hiss(placed(out, 0.3), { dur: 2.4, vol: 0.03, type: "bandpass", freq: 600, f1: 1100, q: 1.4, attack: 1 }))];
+    },
     // Les Pistes : le vent sur la pente, le moteur du tire-fesse qui ronronne et ses perches qui claquent au départ
     // (sur l'horloge commune : piste.js donne l'écart entre deux perches), et le chuintement de ma glisse, plus fort
     // avec la vitesse, qui râpe quand je freine et se tait quand je décolle.
