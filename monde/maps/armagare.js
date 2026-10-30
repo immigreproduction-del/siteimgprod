@@ -172,7 +172,10 @@
   // à gauche ; les voitures suivent à sa droite. Tous les PERIOD secondes (heure commune) : départ à chaque multiple de
   // PERIOD. phase = secondes depuis le dernier départ.
   const PERIOD = 180;
-  const T = { announce: 118, whistleFar: 124, bell: 127, arrive: 130, stop: 141, open: 142.5, water: 144, waterEnd: 161, call: 164, whistle: 170, close: 172, shut: 173, cry: 174.5, leave: 12 };
+  // Un seul train fait la navette : il part de la Gare de Kafville à chaque multiple de PERIOD, arrive ici 23 s
+  // après être sorti de là-bas, attend, repart OFFSET s après et rentre à Kafville 23 s après être sorti d'ici.
+  const OFFSET = 113;
+  const T = { announce: 88, whistleFar: 94, bell: 97, arrive: 100, stop: 111, open: 112.5, water: 114, waterEnd: 131, call: 164, whistle: 170, close: 172, shut: 173, cry: 174.5, leave: 12 };
   const G = 2000 / 1672;
   const RAIL = 996;              // le rail de devant, ici (où roulent les roues)
   const RAIL_Y = 858;            // le même, à la Gare
@@ -196,11 +199,11 @@
   for (let i = 0; i < CARS; i += 1) for (const o of DOOR_AT) DOORS.push(trainX(carLeft(STOP, i) + o));
   while (DOORS[DOORS.length - 1] > 1990) DOORS.pop();
   function passenger(t) {
-    const n = Math.floor(t / PERIOD);
-    const phase = t - n * PERIOD;
-    if (phase < T.leave) return { head: STOP - 0.5 * PULL * phase * phase, speed: PULL * phase, doors: 0, phase, state: "depart", departure: n * PERIOD };
+    const n = Math.floor((t - OFFSET) / PERIOD);
+    const phase = t - OFFSET - n * PERIOD;
+    if (phase < T.leave) return { head: STOP - 0.5 * PULL * phase * phase, speed: PULL * phase, doors: 0, phase, state: "depart", departure: n * PERIOD + OFFSET };
     if (phase < T.arrive) return null;
-    const departure = (n + 1) * PERIOD;
+    const departure = (n + 1) * PERIOD + OFFSET;
     if (phase < T.stop) {
       const k = (phase - T.arrive) / (T.stop - T.arrive);
       return { head: START + (STOP - START) * (1 - (1 - k) ** 2), speed: (2 * (START - STOP) / (T.stop - T.arrive)) * (1 - k), doors: 0, phase, state: "arrive", departure };
@@ -209,7 +212,7 @@
       : phase < T.close ? 1 : phase < T.shut ? 1 - (phase - T.close) / (T.shut - T.close) : 0;
     return { head: STOP, speed: 0, doors, phase, state: "quai", departure };
   }
-  const nextDeparture = (t) => (Math.floor(t / PERIOD) + 1) * PERIOD;
+  const nextDeparture = (t) => (Math.floor((t - OFFSET) / PERIOD) + 1) * PERIOD + OFFSET;
   function onTrain(c, draw) {
     c.save();
     c.translate(0, RAIL);
@@ -799,7 +802,7 @@
   const DRIVER = npc("mecanicien", "Le mécanicien", { c: 10, e: 0, h: 2, p: persoOf(2) });
   const CHIEF = npc("chef", "Le chef de gare", { c: 3, e: 2, h: 2, p: persoOf(5), a: 5 }, {
     talk: [
-      "Le train de la Gare passe toutes les trois minutes. Pile.",
+      "Le train de Kafville passe toutes les trois minutes. Pile.",
       "Ici, on attend. C'est le métier.",
       "Le télégraphe dit qu'il fait beau ailleurs. Ici aussi.",
       "Les rails, c'est pour le train. Le quai, c'est pour toi.",
@@ -822,18 +825,18 @@
   const TRAVELERS = [
     npc("prospectrice", "La prospectrice", { c: 6, e: 1, h: 4, p: persoOf(3) }, {
       when: (n) => n % 2 === 0,
-      keys: [[143.2, DOORS[1], EDGE, { pop: true }], [144, DOORS[1] + 20, EDGE - 4], [150, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [156, 1560, 796], [160, 1610, HAUTE + 2], [168, 1660, HAUTE + 2, { say: "Je garde mon foin, merci." }], [178, 1660, HAUTE + 2]],
+      keys: [[113.2, DOORS[1], EDGE, { pop: true }], [114, DOORS[1] + 20, EDGE - 4], [120, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [126, 1560, 796], [130, 1610, HAUTE + 2], [168, 1660, HAUTE + 2, { say: "Je garde mon foin, merci." }], [178, 1660, HAUTE + 2]],
       talk: ["J'ai trouvé une pépite. C'était une dent.", "Le désert, ça creuse.", "Mon pic a plus de vécu que toi.", "On m'a promis un filon. On m'a menti.", "Tu sens ? Ça sent la fortune. Ou le crottin.", "Je repars demain. Comme hier."],
     }),
     npc("joueur", "Le joueur de cartes", { c: 10, e: 2, h: 11, p: persoOf(4) }, {
       when: (n) => n % 2 === 1,
-      keys: [[143.6, DOORS[2], EDGE, { pop: true }], [144.4, DOORS[2] - 16, EDGE - 4], [150, 840, MID - 6, { say: "Quelqu'un pour une partie ? Non ?" }], [160, 840, MID - 6], [166, 470, 800], [178, 470, 800]],
+      keys: [[113.6, DOORS[2], EDGE, { pop: true }], [114.4, DOORS[2] - 16, EDGE - 4], [120, 840, MID - 6, { say: "Quelqu'un pour une partie ? Non ?" }], [160, 840, MID - 6], [166, 470, 800], [178, 470, 800]],
       talk: ["Un as dans la manche. Deux, en fait.", "Je ne triche pas. Je devine fort.", "Tu as une tête à perdre au poker.", "Le shérif ne joue plus avec moi. Bizarre.", "Mise ta montre. Je plaisante. Ou pas.", "La chance, ça se travaille."],
     }),
     npc("dame", "La dame au carpetbag", { c: 1, e: 1, h: 9, p: persoOf(2) }, {
       when: () => true,
-      keys: [[114, -40, 832], [122, 230, 824, { say: "Il est en retard, ce train ?" }], [126, 230, 824], [136, 560, 806], [158, 560, 806], [163, DOORS[0], EDGE, { say: "Enfin. La civilisation." }], [164.5, DOORS[0], EDGE, { board: true }]],
-      talk: ["Je vais voir ma sœur à la Gare. Elle déteste le sable.", "On m'a dit que le Kafé y était charmant.", "Mon sac pèse plus lourd que mes regrets.", "Ne me suivez pas.", "Le docteur m'a dit de partir. Loin.", "Vous avez de la poussière. Partout."],
+      keys: [[84, -40, 832], [92, 230, 824, { say: "Il est en retard, ce train ?" }], [96, 230, 824], [106, 560, 806], [158, 560, 806], [163, DOORS[0], EDGE, { say: "Enfin. La civilisation." }], [164.5, DOORS[0], EDGE, { board: true }]],
+      talk: ["Je vais voir ma sœur à Kafville. Elle déteste le sable.", "On m'a dit que le Kafé y était charmant.", "Mon sac pèse plus lourd que mes regrets.", "Ne me suivez pas.", "Le docteur m'a dit de partir. Loin.", "Vous avez de la poussière. Partout."],
     }),
     // Le cowboy longe la voie, sur le ballast, quand aucun train ne vient (lui, il a l'habitude).
     npc("cowboy", "Le cowboy fatigué", { c: 5, e: 3, h: 2, p: persoOf(1) }, {
@@ -882,8 +885,8 @@
   let lastTau = null;
   let chatUntil = 0;
   function updateNpcs(t, dt) {
-    const n = Math.floor(t / PERIOD);
-    const tau = t - n * PERIOD;
+    const n = Math.floor((t - OFFSET) / PERIOD);
+    const tau = t - OFFSET - n * PERIOD;
     const now = performance.now();
     for (const traveler of TRAVELERS) {
       const at = traveler.when(n) ? track(traveler.keys, tau) : null;
@@ -1029,7 +1032,7 @@
   const LINES = {
     lanterne: ["Clink. Elle se balance.", "Chaude. Très chaude.", "Un papillon de nuit attend son tour.", "Le verre est fêlé. La flamme s'en fiche."],
     sacs: ["Du grain. Ou de l'or. Plutôt du grain.", "Le sac éternue de la farine.", "« A. ROSS ». Il ne viendra pas les chercher.", "Ça bouge dedans. Non. Si."],
-    guichet: ["Un billet pour la Gare ? C'est gratuit. Le Far West est généreux aujourd'hui.", "Le guichet est fermé. Les barreaux, c'est pour les bandits.", "« Revenez dans cinq minutes. » Depuis 1887.", "Un billet ? Montez, c'est tout."],
+    guichet: ["Un billet pour Kafville ? C'est gratuit. Le Far West est généreux aujourd'hui.", "Le guichet est fermé. Les barreaux, c'est pour les bandits.", "« Revenez dans cinq minutes. » Depuis 1887.", "Un billet ? Montez, c'est tout."],
     porte: ["Toc toc. « C'EST FERMÉ. » — le télégraphiste", "Toc toc. « Si c'est encore le chien, non. »", "Toc toc. « Le télégraphe est occupé. Par moi. »", "Toc toc. Silence. Puis : « …non. »"],
     fenetre: ["Le télégraphiste tape. Ti-ti-taa.", "Il lit un message. Il rit tout seul.", "« Pas de nouvelles. Bonnes nouvelles. »", "Il te fait signe de partir. Gentiment."],
     caisses: ["« DYNAMITE ». Ah. On marche doucement.", "Des boîtes de haricots. Le menu du soir.", "Ça cliquette. Des fers à cheval.", "« FRAGILE ». Écrit à la hache."],
@@ -1074,7 +1077,7 @@
         sfx("clac", 270, 600, 0.4);
         const left = nextDeparture(t) - t;
         const text = train?.state === "quai" && train.phase < T.close ? "Le train est à quai. Il part à " + hhmm(train.departure) + ". Monte !"
-          : `Prochain train pour la Gare : ${hhmm(nextDeparture(t))}. Dans ${inWords(left)}.`;
+          : `Prochain train pour la Gare Kafville : ${hhmm(nextDeparture(t))}. Dans ${inWords(left)}.`;
         say(key, x, y, text, t, { dur: 3 });
         break;
       }
@@ -1348,7 +1351,7 @@
     else if (next - t < PERIOD - T.announce) status = "EN APPROCHE";
     const left = (train?.state === "quai" || train?.state === "arrive" ? train.departure : next) - t;
     const soon = train?.state === "depart" ? "PROCHAIN : " + hhmm(next) : left < 60 ? `DANS ${Math.max(1, Math.ceil(left))} S` : `DANS ${Math.floor(left / 60)} MIN ${String(Math.floor(left % 60)).padStart(2, "0")}`;
-    return [{ left: (Maps.gare?.name || "La Gare").toUpperCase(), right: time }, { mid: status }, { mid: soon, still: true }];
+    return [{ left: (Maps.gare?.name || "Gare Kafville").toUpperCase(), right: time }, { mid: status }, { mid: soon, still: true }];
   }
   const CHALK = { "À QUAI · EN VOITURE": "#9dffb8", "ENTRE EN GARE": "#ffe27a", "EN APPROCHE": "#ffe27a", "DÉPART": "#ff9a8a", "PARTI": "#ffb4c8" };
   function drawBoard(c, t, train) {
@@ -1533,13 +1536,13 @@
       sfx("portes", DOORS[door], 800, 0.4);
       if (person.isMe) {
         const w = where.get(CHIEF.id);
-        say("pnj-chef", w ? w.x / K : 900, (w ? w.y / K : MID) - 170, Maps.gare ? "En voiture. Direction la Gare." : "En voiture.", t, { dur: 2.6 });
+        say("pnj-chef", w ? w.x / K : 900, (w ? w.y / K : MID) - 170, Maps.gare ? "En voiture. Direction Gare Kafville." : "En voiture.", t, { dur: 2.6 });
       }
       return;
     }
     if (!fresh || !once(person, "edge", t, 3)) return;
     // Pas de porte : on regarde la voie, et l'on entend s'il vient un train.
-    const phase = t - Math.floor(t / PERIOD) * PERIOD;
+    const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
     const key = train ? "bord" : phase > T.announce - 20 ? "railSoon" : "rail";
     say(`edge-${person.id}`, person.body.x / K, lineAbove(person), nextLine(person, key), t, { dur: 2.4 });
   }
@@ -1548,6 +1551,7 @@
     for (const [id, ride] of aboard) {
       const person = crowd.find((p) => p.id === id);
       if (!person) { aboard.delete(id); continue; }
+      if (ride.arriving) continue;
       const moved = Math.abs(person.body.x - ride.x) > 2 || Math.abs(laneOf(person.body) - ride.lane) > 2;
       const open = train && train.state === "quai" && train.phase < T.close;
       if ((moved && open) || t - ride.at > 70 || (!train && !trip.departure && t - ride.at > 30)) {
@@ -1561,7 +1565,7 @@
   // ---------- Le trajet jusqu'à la Gare (une scène par-dessus la toile, rien que pour moi) ----------
   const trip = { departure: null, go: false, layer: null, raf: 0, started: 0 };
   // Le trajet commence quand la queue du train a quitté l'écran (T.leave après le départ) : on le voit partir en entier.
-  const TRIP = { before: T.leave, length: 6.5 };
+  const TRIP = { before: T.leave, length: 10 };
   function tripLayer() {
     if (trip.layer) return trip.layer;
     const stage = document.getElementById("mondeStage");
@@ -1616,7 +1620,11 @@
       };
       loop();
     }
-    if (age > TRIP.length) trip.go = true;
+    if (age > TRIP.length && !trip.go) {
+      trip.go = true;
+      const ride = me && aboard.get(me.id);
+      window.KafmondeTrain = { to: "gare", door: ride ? ride.car * 2 + ride.side : 2, at: performance.now() };
+    }
   }
   // La scène : par la fenêtre du wagon, le désert qui défile (mesas, cactus, poteaux), puis la ville au loin.
   function drawTrip(layer, age, me) {
@@ -1727,13 +1735,62 @@
       c.restore();
     }
     c.restore();
-    Ink.signText(c, `DIRECTION : ${(Maps.gare?.name || "la Gare").toUpperCase()}`, W / 2, 62, { size: 40, color: "#ffd23e", seed: 5, line: 6 });
+    Ink.signText(c, `DIRECTION : ${(Maps.gare?.name || "Gare Kafville").toUpperCase()}`, W / 2, 62, { size: 40, color: "#ffd23e", seed: 5, line: 6 });
     if (age > TRIP.length - 0.4) {
       c.fillStyle = `rgba(6, 4, 18, ${clamp((age - TRIP.length + 0.4) / 0.6, 0, 1)})`;
       c.fillRect(0, 0, W, H);
     }
     if (Math.floor(age / 0.7) !== Math.floor((age - 0.017) / 0.7)) window.WorldSound?.play("clac", { x: W / 2, vol: 0.5 });
   }
+
+  // ---------- Arriver en train ----------
+  // Le voyageur arrive assis à la fenêtre du train qui entre en gare, puis descend tout seul à sa porte quand
+  // elles s'ouvrent. Chez les autres, on le reconnaît ainsi : assis au bord du quai, pile devant une porte,
+  // pendant que le train approche ou attend (il ne peut pas s'y asseoir autrement).
+  let myRide;                  // mon arrivée en cours : { door } ; undefined tant qu'on n'a pas regardé
+  function arrivingDoor(person, train) {
+    const body = person.body;
+    if (!body.sit || body.y < P(FRONT) - 2 || (train && train.state === "depart")) return -1;
+    return DOORS.findIndex((d) => Math.abs(P(d) - body.x) < 3);
+  }
+  function updateArrivals(crowd, t, train) {
+    const now = performance.now();
+    for (const person of crowd) {
+      const door = arrivingDoor(person, train);
+      const ride = aboard.get(person.id);
+      if (door >= 0 && !ride) {
+        aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), arriving: true });
+        person.vanish = now;
+      } else if (door < 0 && ride?.arriving) {
+        aboard.delete(person.id);
+        person.vanish = 0;
+        person.appear = now;
+      }
+    }
+  }
+  // Moi : assis dans le train jusqu'à l'ouverture des portes (un peu après les autres selon la porte), puis debout.
+  function myArrival(me, t, train) {
+    if (!me) return;
+    if (myRide === undefined) {
+      const ride = window.KafmondeTrain;
+      window.KafmondeTrain = null;
+      myRide = ride && ride.to === "armagare" && performance.now() - ride.at < 30000 ? { door: ride.door % DOORS.length } : null;
+    }
+    if (!myRide) return;
+    const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
+    const coming = train ? train.state !== "depart" : phase > T.arrive - 25 && phase < T.arrive;
+    const open = train && train.state === "quai" && train.phase > T.open + 0.3 + (myRide.door % 3) * 0.35;
+    const body = me.body;
+    if (!coming || open || t - (myRide.since ??= t) > 60) {
+      body.sit = false;
+      body.x += 6;
+      myRide = null;
+      return;
+    }
+    Object.assign(body, { x: P(DOORS[myRide.door]), vx: 0, vy: 0, sit: true });
+  }
+  // Ma porte d'arrivée, pour la gare d'où je pars : sur le quai, juste devant elle.
+  const trainDoor = (i) => ({ x: P(DOORS[i % DOORS.length]), y: P(FRONT), d: -1 });
 
   // ---------- Le déroulé du tour : annonces, cloche, sifflets, vapeur ----------
   // Des points de la loco, ici (x selon son nez) : le haut de la cheminée, les cylindres, le phare.
@@ -1742,7 +1799,7 @@
   const lampAt = (head) => [trainX(head + 6), trainY(609)];
   let prevPhase = null;
   function timeline(t, crowd, train) {
-    const phase = t - Math.floor(t / PERIOD) * PERIOD;
+    const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
     const prev = prevPhase;
     prevPhase = phase;
     if (prev === null) return;
@@ -1752,7 +1809,7 @@
     const chief = where.get(CHIEF.id);
     const cx = chief ? chief.x / K : 1000;
     const cy = chief ? chief.y / K - 170 : 630;
-    const dest = (Maps.gare?.name || "la Gare").replace(/^L/, "l");
+    const dest = `la ${Maps.gare?.name || "Gare Kafville"}`;
     if (passed(T.announce)) {
       say("pnj-chef", cx, cy, `Train pour ${dest}, en approche !`, t, { dur: 3.4 });
       sfx("annonce", cx, 700, 0.5);
@@ -1856,6 +1913,8 @@
     bumps(crowd, t);
     updateAboard(crowd, t, train);
     const me = crowd.find((p) => p.isMe);
+    myArrival(me, t, train);
+    updateArrivals(crowd, t, train);
     if (me && aboard.has(me.id) && train && !trip.departure && (train.state === "depart" || train.phase >= T.shut)) trip.departure = train.departure;
     tripTick(t, me);
 
@@ -2004,15 +2063,17 @@
       if (person) person.vanish = 0;
     }
     aboard.clear();
+    myRide = undefined;
   }
 
   // ---------- La carte ----------
   // Monter dans le train : une sortie par le bas qui ne s'ouvre que pour moi, quand le trajet est fini. On descend
   // sur le quai de la Gare du Kafmonde.
-  const TRAIN_EXIT = { side: "bottom", to: "gare", spawn: { x: 689, y: 536, d: -1 }, get y() { return trip.go ? -1e6 : 1e9; } };
+  const TRAIN_EXIT = { side: "bottom", to: "gare", get spawn() { return Maps.gare?.trainDoor?.(window.KafmondeTrain?.door ?? 2) || { x: 689, y: 536, d: -1 }; }, get y() { return trip.go ? -1e6 : 1e9; } };
 
   Maps.define({
     id: "armagare",
+    trainDoor,
     name: "Gare d'Armadillo",
     art: { decor: "/assets/monde/armadillo-gare/gare.webp?v=1" },
     // On arrive à gauche, dans la terre au pied du château d'eau.

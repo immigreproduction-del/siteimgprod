@@ -201,6 +201,7 @@
   // Toutes les 3 minutes (heure commune) : départ à chaque multiple de PERIOD. phase = secondes depuis le départ
   // précédent. L'annonce, la cloche, l'entrée en gare (il ralentit), l'arrêt, les portes, le sifflet, le départ.
   const PERIOD = 180;
+  const OFFSET = 0;            // la navette part d'ici à chaque multiple de PERIOD (Armadillo : décalée)
   const T = { announce: 130, bell: 142, arrive: 148, stop: 157, open: 158.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
   const RAIL_Y = 858;          // le rail de devant, où roulent les roues
   const LOCO = 360;
@@ -1832,6 +1833,7 @@
     for (const [id, ride] of aboard) {
       const person = crowd.find((p) => p.id === id);
       if (!ids.has(id) || !person) { aboard.delete(id); continue; }
+      if (ride.arriving) continue;
       const moved = Math.abs(person.body.x - ride.x) > 2 || Math.abs(laneOf(person.body) - ride.lane) > 2;
       const open = train && train.state === "quai" && train.phase < T.close;
       const stale = t - ride.at > 70;
@@ -1843,6 +1845,55 @@
     }
   }
 
+  // ---------- Arriver en train ----------
+  // Le voyageur arrive assis à la fenêtre du train qui entre en gare, puis descend tout seul à sa porte quand
+  // elles s'ouvrent. Chez les autres, on le reconnaît ainsi : assis au bord du quai, pile devant une porte,
+  // pendant que le train approche ou attend (il ne peut pas s'y asseoir autrement).
+  let myRide;                  // mon arrivée en cours : { door } ; undefined tant qu'on n'a pas regardé
+  function arrivingDoor(person, train) {
+    const body = person.body;
+    if (!body.sit || body.y < P(FRONT) - 2 || (train && train.state === "depart")) return -1;
+    return DOORS.findIndex((d) => Math.abs(P(d) - body.x) < 3);
+  }
+  function updateArrivals(crowd, t, train) {
+    const now = performance.now();
+    for (const person of crowd) {
+      const door = arrivingDoor(person, train);
+      const ride = aboard.get(person.id);
+      if (door >= 0 && !ride) {
+        aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), arriving: true });
+        person.vanish = now;
+      } else if (door < 0 && ride?.arriving) {
+        aboard.delete(person.id);
+        person.vanish = 0;
+        person.appear = now;
+      }
+    }
+  }
+  // Moi : assis dans le train jusqu'à l'ouverture des portes (un peu après les autres selon la porte), puis debout.
+  function myArrival(me, t, train) {
+    if (!me) return;
+    if (myRide === undefined) {
+      const ride = window.KafmondeTrain;
+      window.KafmondeTrain = null;
+      myRide = ride && ride.to === "gare" && performance.now() - ride.at < 30000 ? { door: ride.door % DOORS.length } : null;
+    }
+    if (!myRide) return;
+    const phase = t - OFFSET - Math.floor((t - OFFSET) / PERIOD) * PERIOD;
+    const coming = train ? train.state !== "depart" : phase > T.arrive - 25 && phase < T.arrive;
+    const open = train && train.state === "quai" && train.phase > T.open + 0.3 + (myRide.door % 3) * 0.35;
+    const body = me.body;
+    if (!coming || open || t - (myRide.since ??= t) > 60) {
+      body.sit = false;
+      body.x -= 6;
+      myRide = null;
+      return;
+    }
+    Object.assign(body, { x: P(DOORS[myRide.door]), vx: 0, vy: 0, sit: true });
+  }
+  // Ma porte d'arrivée, pour la gare d'où je pars : sur le quai, juste devant elle.
+  const trainDoor = (i) => ({ x: P(DOORS[i % DOORS.length]), y: P(FRONT), d: -1 });
+
   // ---------- Le trajet jusqu'à Armadillo (une scène par-dessus la toile, rien que pour moi) ----------
 
   // On descend du train sur le quai de la gare d'Armadillo, devant le train à l'arrêt (au milieu du quai).
@@ -1851,7 +1902,7 @@
   const ARMADILLO_NAME = "Armadillo";
   const trip = { departure: null, go: false, layer: null, raf: 0, started: 0 };
   // Le trajet ne commence qu'une fois le train sorti de la gare (T.leave) : on le voit partir en entier.
-  const TRIP = { before: T.leave, length: 6 };
+  const TRIP = { before: T.leave, length: 10 };
   function planTrip(t, train) {
     if (trip.departure || !train) return;
     trip.departure = train.departure;
@@ -1913,7 +1964,11 @@
       };
       loop();
     }
-    if (age > TRIP.length) trip.go = true;
+    if (age > TRIP.length && !trip.go) {
+      trip.go = true;
+      const ride = me && aboard.get(me.id);
+      window.KafmondeTrain = { to: "armagare", door: ride ? ride.car * 2 + ride.side : 1, at: performance.now() };
+    }
   }
 
   // La scène : un compartiment, la fenêtre où défilent les lieux du Kafmonde jusqu'aux dunes, et toi assis.
@@ -2177,7 +2232,7 @@
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#ffd98a";
-    c.fillText("GARE DU KAFMONDE · DÉPARTS", 1179, 513);
+    c.fillText("GARE KAFVILLE · DÉPARTS", 1179, 513);
     c.restore();
   }
 
@@ -2321,6 +2376,8 @@
     }
     updateAboard(crowd, t, train);
     const me = crowd.find((p) => p.isMe);
+    myArrival(me, t, train);
+    updateArrivals(crowd, t, train);
     if (me && aboard.has(me.id) && train?.state === "quai" && train.phase >= T.shut) planTrip(t, train);
     if (me && aboard.has(me.id) && train?.state === "depart") planTrip(t, { departure: train.departure });
     tripTick(t, me);
@@ -2533,7 +2590,7 @@
       wake(t, "C'est mon train ?… Non.");
     }
     if (passed(T.open - 0.8)) sfx("portes", 836, undefined, 0.6);
-    if (passed(T.open + 0.5)) say("annonce", 836, 70, `Gare du Kafmonde. Départ pour ${erg} à ${hhmm((n + 1) * PERIOD)}.`, t, { big: true, dur: 4.5, color: "#ffe27a" });
+    if (passed(T.open + 0.5)) say("annonce", 836, 70, `Gare Kafville. Départ pour ${erg} à ${hhmm((n + 1) * PERIOD)}.`, t, { big: true, dur: 4.5, color: "#ffe27a" });
     if (passed(T.call)) {
       sfx("chime", 836, undefined, 0.5);
       say("annonce", 836, 70, "Attention au départ. Les portes vont se fermer.", t, { big: true, dur: 4, color: "#ffe27a" });
@@ -2661,7 +2718,7 @@
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#2a1418";
-        ctx.fillText("GARE → ARMADILLO", -42, -8);
+        ctx.fillText("KAFVILLE → ARMADILLO", -42, -8);
         ctx.font = `600 10px ${Maps.SIGN}`;
         ctx.fillText(`${hhmm(nextDeparture(ticketHeld.at))} · VOIE 1 · 0 KP`, -42, 9);
         ctx.restore();
@@ -2878,17 +2935,19 @@
       if (person) person.vanish = 0;
     }
     aboard.clear();
+    myRide = undefined;
     ticketHeld = null;
   }
 
   // ---------- La carte ----------
 
   // Monter dans le train : une sortie par le bas qui ne s'ouvre que pour moi, quand le trajet est fini.
-  const TRAIN_EXIT = { side: "bottom", to: "armagare", get spawn() { return armaSpawn(); }, get y() { return trip.go ? -1e6 : 1e9; } };
+  const TRAIN_EXIT = { side: "bottom", to: "armagare", get spawn() { return Maps.armagare?.trainDoor?.(window.KafmondeTrain?.door ?? 1) || armaSpawn(); }, get y() { return trip.go ? -1e6 : 1e9; } };
 
   Maps.define({
     id: "gare",
-    name: "La Gare",
+    trainDoor,
+    name: "Gare Kafville",
     art: { scene: "/assets/monde/gare/gare.webp?v=1" },
     spawn: { x: P(1560), y: P(700), d: -1 },
     surfaces,
