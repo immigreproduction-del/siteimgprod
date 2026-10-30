@@ -789,6 +789,12 @@
     ["O", "Une étoile filante !"], ["M", "Fais un vœu."], ["O", "C'est fait."], ["M", "Ne dis rien, ça marche pas sinon."], ["O", "Je voulais un sandwich."], ["M", "Bon. Raté."], [null], [null],
     ["O", "On redescend quand ?"], ["M", "Quand la Lune nous le dira."], ["O", "Elle ne parle pas, Marcel."], ["M", "Justement. On a le temps."], [null], [null], [null],
   ];
+  // La nuit, chacun s'endort sur le banc à son heure (WorldSky.asleep, tirée de son nom) : qui veille parle bas, seul.
+  const SOLO = {
+    O: [["O", "Il ronfle comme le vent."], [null], [null], ["O", "Dors, Marcel. Je surveille les étoiles."], [null], [null], [null]],
+    M: [["M", "Elle dort. Parle moins fort."], [null], [null], ["M", "Je garde le vide. Quelqu'un doit le faire."], [null], [null], [null]],
+  };
+  const asleep = (n, t) => Boolean(window.WorldSky?.asleep?.(n.id, t));
   // Ce qu'ils disent à qui s'assoit à côté d'eux (chacun entend la suite, sans répétition).
   const GREET = [
     ["M", "Pousse-toi pas, il y a de la place."], ["O", "Bienvenue au bout du monde."], ["M", "Tu es monté à pied ? Respect."],
@@ -800,7 +806,8 @@
   let lastLine = -1;
   function hikers(c, t, dt, now, s) {
     const night = s.light < 0.35;
-    const talk = night ? NIGHT_TALK : DAY_TALK;
+    const awake = Object.keys(HIKERS).filter((key) => !asleep(HIKERS[key], t));
+    const talk = awake.length === 2 ? (night ? NIGHT_TALK : DAY_TALK) : awake.length === 1 ? SOLO[awake[0]] : [[null]];
     const slot = Math.floor(t / SLOT);
     const [who, text] = talk[mod(slot, talk.length)];
     const start = slot * SLOT;
@@ -810,6 +817,7 @@
       const speaking = who === key && t - start < 4.5;
       b.d = speaking ? (key === "O" ? 1 : -1) : -1;
       b.time += dt;
+      n.person.anim.asleep = awake.includes(key) ? 0 : 1;
       n.person.anim.turn += (b.d - n.person.anim.turn) * Math.min(1, dt * 6);
       n.person.anim.breath += dt;
       n.person.windLean = 0.04 * gust(t);
@@ -823,6 +831,7 @@
         c.restore();
       }
       breathe(n.person.id, n.x + b.d * 4, BENCH.y1 - topOf(n.person) * sz * 0.72, b.d, sz, t);
+      if (!awake.includes(key)) snooze(c, n.x + 4, BENCH.y1 - topOf(n.person) * sz - 2, now + n.x * 37);
     }
     if (text && t > greetUntil) {
       const n = HIKERS[who];
@@ -831,8 +840,29 @@
     }
     lastLine = slot;
   }
+  // Des petits z qui montent au-dessus d'un randonneur endormi.
+  function snooze(c, x, y, now) {
+    c.save();
+    c.font = `800 9px ${Art()?.FONT || "sans-serif"}`;
+    c.lineWidth = 2.5;
+    c.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = (now / 2400 + i / 3) % 1;
+      c.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      const zx = x + p * 10 + Math.sin(p * 6 + i) * 2;
+      const zy = y - p * 18;
+      c.strokeStyle = INK;
+      c.strokeText("z", zx, zy);
+      c.fillStyle = "#f2f6ff";
+      c.fillText("z", zx, zy);
+    }
+    c.restore();
+  }
   function greet(person, t) {
-    const n = greeted.get(person.id) ?? hash(person.id);
+    // Endormis tous les deux, personne ne salue ; sinon, la prochaine phrase de qui veille.
+    if (asleep(ODETTE, t) && asleep(MARCEL, t)) return;
+    let n = greeted.get(person.id) ?? hash(person.id);
+    while (asleep(HIKERS[GREET[n % GREET.length][0]], t)) n += 1;
     greeted.set(person.id, n + 1);
     const [who, text] = GREET[n % GREET.length];
     const h = HIKERS[who];
