@@ -1126,7 +1126,8 @@
 
   const seen = new WeakMap();
   const boarding = new WeakMap();
-  const riding = new WeakMap();      // person → numéro du tour où il a pris le siège
+  const riding = new WeakMap();
+  const seatAt = new WeakMap();      // person → sa place sur l'assise (là où il serait le siège au repos)      // person → numéro du tour où il a pris le siège
   function uses(t, crowd) {
     const chair = chairAt(t);
     for (const person of crowd) {
@@ -1151,6 +1152,15 @@
         } else if (b.ground || t - boarding.get(person) > 1.2) boarding.delete(person);
       }
       if (now.sit && !was?.sit) riding.set(person, chair.n);
+      if (now.on) {
+        // Accroché au siège : sa place sur l'assise, gardée. Onglet en arrière-plan, le jeu s'arrête et le siège
+        // file sans lui (la physique ne rattrape que le dernier pas) : au retour, il est remis à sa place, là où
+        // le siège est maintenant — en haut, la sortie l'emmène au Télésiège, comme s'il n'avait pas lâché.
+        const [mx, my] = CHAIR.move(t);
+        if (!now.sit || !was?.sit || !seatAt.has(person)) seatAt.set(person, [b.x - mx, b.y - my]);   // debout, il marche : on suit
+        const [sx, sy] = seatAt.get(person);
+        if (Math.abs(b.x - sx - mx) > 3 || Math.abs(b.y - sy - my) > 3) Object.assign(b, { x: sx + mx, y: sy + my, prevX: sx + mx, prevY: sy + my, vx: 0, vy: 0 });
+      } else seatAt.delete(person);
       if (!was) continue;
       const pressed = now.down && !was.down;
       if (!pressed) continue;
