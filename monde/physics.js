@@ -22,7 +22,12 @@
    - waters : zones d'eau où l'on nage.
    - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs.
    - wind(x, y, t) → px/s : un vent (négatif : vers la gauche) qui s'ajoute à la marche et aux sauts, sur
-     l'horloge commune. Au sol, à l'arrêt, seule une rafale (au-delà de 100 px/s) fait glisser, et à moitié. */
+     l'horloge commune. Au sol, à l'arrêt, seule une rafale (au-delà de 100 px/s) fait glisser, et à moitié.
+   - glide (option de surface) : de la neige où l'on glisse vraiment quand on est équipé (body.gear : "ski" ou
+     "luge", posé par la carte, envoyé aux autres avec les drapeaux). La pente accélère, ← / → freinent (body.braking)
+     ou poussent, un changement de pente franc à pleine vitesse fait décoller, un atterrissage trop dur fait tomber
+     (body.crash : l'heure de la chute ; on se relève au bout de CRASH_T). glide: 8 (un nombre > 1) : une neige tassée
+     où l'on ralentit d'autant plus vite. Sans équipement, c'est un sol ordinaire. */
 (() => {
   "use strict";
 
@@ -45,10 +50,20 @@
   const SLIDE_ACCEL = 1700;
   const SLIDE_MAX = 560;
   const MAX_SLOPE = 2.2;     // sol plein plus raide (≈ 65°) : c'est une falaise, elle fait mur
+  // La glisse (surfaces glide, body.gear) : pull, la pente qui entraîne (px/s²) ; friction et drag (× v²) qui
+  // retiennent ; brake, ← / → contre le sens de la glisse ; push et pushMax, avancer à plat ou remonter un peu ;
+  // jump, la part d'un saut normal ; crash, la vitesse d'impact (perpendiculaire à la pente) qui fait tomber.
+  // Les skis se pilotent (chasse-neige, pas de patineur, petits sauts) ; la luge file, freine mal et ne saute pas.
+  const GEAR = {
+    ski: { pull: 1300, friction: 70, drag: 0.0007, brake: 1100, push: 900, pushMax: 260, max: 820, jump: 0.62, crash: 620 },
+    luge: { pull: 1450, friction: 45, drag: 0.0005, brake: 420, push: 700, pushMax: 170, max: 900, jump: 0.3, crash: 740 },
+  };
+  const CRASH_T = 1.3;
+  const LAUNCH = 90;          // décollage : saut de pente (sens de la glisse) × vitesse au-delà duquel on quitte le sol
 
   // Touches tenues, et drapeaux d'état envoyés avec elles sur le réseau.
   const KEY = { left: 1, right: 2, down: 4, jump: 8, up: 32 };
-  const FLAG = { ground: 16, climb: 64, sit: 128, dance: 256 };
+  const FLAG = { ground: 16, climb: 64, sit: 128, dance: 256, ski: 2048, luge: 4096 };
   // Faim et soif : le niveau de fatigue (0 en forme, 3 épuisé) voyage sur deux bits des drapeaux (512 et 1024),
   // pour que chacun rejoue la lenteur des autres. Marche, grimpe et nage ×PACE, saut ×JUMP_PACE.
   const TIRED_SHIFT = 9;
@@ -126,10 +141,38 @@
   function land(body, ground) {
     body.landed = body.time;
     body.landSpeed = body.vy;
+    // Équipé, sur la neige : un impact trop dur (perpendiculaire à la pente) fait tomber.
+    const gear = body.gear && ground.surface.glide ? GEAR[body.gear] : null;
+    if (gear) {
+      const s = slopeOf(ground.surface);
+      if ((body.vy - s * body.vx) / Math.hypot(1, s) > gear.crash) {
+        body.crash = body.time;
+        body.vx *= 0.35;
+      }
+    }
     body.y = ground.y;
     body.vy = 0;
     body.ground = ground.surface;
     bounce(body);
+  }
+  const slopeOf = (surface) => (surface.x2 > surface.x1 ? (surface.y2 - surface.y1) / (surface.x2 - surface.x1) : 0);
+
+  // Glisse sur la neige (surface glide, body.gear) : voir GEAR.
+  function glideStep(body, gear, dir, dt) {
+    const s = slopeOf(body.ground);
+    body.vx += gear.pull * (s / (1 + s * s)) * dt;
+    const sign = Math.sign(body.vx);
+    // glide: un nombre > 1, c'est de la neige plus lente (une route tassée) : la friction est multipliée d'autant.
+    let hold = gear.friction * (body.ground.glide > 1 ? body.ground.glide : 1) + gear.drag * body.vx * body.vx;
+    body.braking = Boolean(dir && sign && dir !== sign && Math.abs(body.vx) > 30);
+    if (body.braking) hold += gear.brake;
+    else if (dir && body.vx * dir < gear.pushMax) {
+      body.vx += dir * gear.push * dt;
+      hold = dir === sign ? 0 : hold;
+    }
+    if (body.time - (body.crash ?? -9) < CRASH_T) hold += 900;
+    body.vx -= sign * Math.min(Math.abs(body.vx), hold * dt);
+    body.vx = Math.max(-gear.max, Math.min(gear.max, body.vx));
   }
 
   // Champignon, bouée, trampoline : on repart vers le haut (plus haut si on tient le saut).
@@ -146,7 +189,9 @@
   function step(body, map, dt = STEP) {
     body.time += dt;
     const t = map.t || 0;
-    const k = body.k;
+    // Tombé à skis ou en luge : plus de touches le temps de se relever.
+    const fallen = body.time - (body.crash ?? -9) < CRASH_T;
+    const k = fallen ? 0 : body.k;
     const dir = (k & KEY.right ? 1 : 0) - (k & KEY.left ? 1 : 0);
     const up = Boolean(k & KEY.up);
     const down = Boolean(k & KEY.down);
@@ -377,8 +422,15 @@
     // --- Sur la terre ferme ou en l'air ---
     if (body.ground?.stairs) turnOnLanding(body, map, dir);
     const slide = body.ground?.slide;
-    body.sliding = Boolean(slide);
-    if (slide) {
+    // Équipé sur la neige, ou en l'air juste après (on garde l'élan de la glisse).
+    const gear = body.gear ? GEAR[body.gear] : null;
+    const gliding = gear && (body.ground ? body.ground.glide : body.airGlide);
+    body.airGlide = Boolean(gliding);
+    body.braking = false;
+    body.sliding = Boolean(slide) || Boolean(gliding && body.gear === "luge");
+    if (gliding && body.ground) glideStep(body, gear, dir, dt);
+    else if (gliding) body.vx -= Math.sign(body.vx) * Math.min(Math.abs(body.vx), 30 * dt);
+    else if (slide) {
       // On part tout seul dans le sens de la pente.
       const { x1, x2, y1, y2, slideSpeed } = body.ground;
       const slope = Math.sign(y2 - y1) || Math.sign(slide);
@@ -422,7 +474,7 @@
     }
 
     if (body.jumpBuffer > 0 && (body.ground || body.air < COYOTE) && body.vy >= 0) {
-      body.vy = -JUMP * (body.jumpPace || 1);
+      body.vy = -JUMP * (body.jumpPace || 1) * (gliding ? gear.jump : 1);
       body.ground = null;
       body.air = COYOTE;
       body.jumpBuffer = 0;
@@ -448,6 +500,7 @@
     }
 
     // Mouvement horizontal, bloqué par les bords de la carte et les falaises.
+    const from = body.ground && gliding ? { x: body.x, y: body.y, s: slopeOf(body.ground) } : null;
     moveX(body, map, body.vx * dt, t);
 
     if (body.ground) {
@@ -455,7 +508,15 @@
       // sa volée tant qu'elle continue, même si une autre passe juste au-dessus (au palier).
       const flight = body.ground.stairs ? surfaceY(body.ground, body.x, t) : null;
       const ground = flight !== null ? { surface: body.ground, y: flight } : findGround(body, map, body.sliding ? SNAP_DOWN * 1.6 : SNAP_DOWN, t);
-      if (ground) {
+      // En glissant, une bosse franchie vite fait décoller : on part dans le prolongement de la pente quittée.
+      const lip = from && ground && ground.surface !== body.ground ? (slopeOf(ground.surface) - from.s) * Math.sign(body.vx) : 0;
+      if (lip * Math.abs(body.vx) > LAUNCH && Math.abs(body.vx) > 180) {
+        body.y = from.y + from.s * (body.x - from.x);
+        body.vy = body.vx * from.s;
+        body.ground = null;
+        body.jumped = body.time;
+        body.lip = body.time;
+      } else if (ground) {
         const was = body.ground;
         body.y = ground.y;
         body.vy = 0;
@@ -467,7 +528,10 @@
         body.x = edge;
         body.y = surfaceY(body.ground, edge, t);
         body.vx = 0;
-      } else body.ground = null;
+      } else {
+        body.ground = null;
+        if (from) body.vy = body.vx * from.s;
+      }
     }
     if (!body.ground) {
       const before = body.y;
@@ -535,5 +599,5 @@
     while (left > 1e-6) { step(body, map, Math.min(STEP, left)); left -= STEP; }
   }
 
-  window.WorldPhysics = { STEP, KEY, FLAG, TIRED_SHIFT, PACE, JUMP_PACE, WALK, JUMP, create, step, advance, surfaceY, waterAt };
+  window.WorldPhysics = { STEP, KEY, FLAG, TIRED_SHIFT, PACE, JUMP_PACE, WALK, JUMP, GEAR, CRASH_T, create, step, advance, surfaceY, waterAt };
 })();

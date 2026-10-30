@@ -1195,6 +1195,31 @@
         every(3, 6, () => { if (map()?.lift?.(sharedNow() / 1000)?.moving) SFX.grincement(placed(out, 0.12)); }),
         every(10, 24, () => hiss(placed(out, 0.4), { dur: 2.6, vol: 0.04, type: "bandpass", freq: 700, f1: 1300, q: 1.5, attack: 1.1 }))];
     },
+    // Les Pistes : le vent sur la pente, le moteur du tire-fesse qui ronronne et ses perches qui claquent au départ
+    // (sur l'horloge commune : piste.js donne l'écart entre deux perches), et le chuintement de ma glisse, plus fort
+    // avec la vitesse, qui râpe quand je freine et se tait quand je décolle.
+    piste: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 320, q: 0.6, vol: 0.07 });
+      const motor = loop(out, { type: "lowpass", freq: 110, vol: 0.06 });
+      const swish = loop(out, { brown: false, type: "bandpass", freq: 1400, q: 0.9, vol: 0 });
+      const map = () => window.WorldMaps?.piste;
+      let lastPerch = -1;
+      return [wind, motor, swish, lfo(wind.filter.frequency, 0.07, 130), lfo(wind.gain.gain, 0.05, 0.03),
+        every(0.08, 0.08, () => {
+          const g = map()?.glide?.() || {};
+          const speed = g.air ? 0 : Math.min(1, (g.speed || 0) / 700);
+          swish.gain.gain.setTargetAtTime((g.braking ? 0.09 : 0.05) * speed * (g.gear === "luge" ? 0.7 : 1), now(), 0.06);
+          swish.filter.frequency.setTargetAtTime(g.braking ? 2600 : 900 + speed * 900, now(), 0.08);
+          const tow = map()?.tow;
+          if (!tow) return;
+          const n = Math.floor(sharedNow() / 1000 / tow.interval);
+          if (n !== lastPerch) {
+            if (lastPerch >= 0) SFX.clac(placed(out, 0.08));
+            lastPerch = n;
+          }
+        }),
+        every(9, 22, () => hiss(placed(out, 0.4), { dur: 2.4, vol: 0.04, type: "bandpass", freq: 650, f1: 1250, q: 1.5, attack: 1 }))];
+    },
     // La forêt : le vent dans les feuilles, le ruisseau qui babille, les oiseaux.
     foret: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 520, q: 0.5, vol: 0.12 });

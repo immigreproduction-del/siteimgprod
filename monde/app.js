@@ -182,6 +182,8 @@
     body.climb = Boolean(s.k & FLAG.climb);
     body.sit = Boolean(s.k & FLAG.sit);
     body.dance = Boolean(s.k & FLAG.dance);
+    // À skis ou en luge (physics.js, glide) : posé par la carte chez lui, il glisse ici aussi.
+    body.gear = s.k & FLAG.ski ? "ski" : s.k & FLAG.luge ? "luge" : null;
     // Affamé ou assoiffé : il va plus lentement ici aussi (physics.js), et il a l'air fatigué.
     person.tier = (s.k >> TIRED_SHIFT) & 3;
     body.pace = PACE[person.tier];
@@ -224,7 +226,7 @@
   }
 
   function stateOf(body) {
-    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) | ((body.tier || 0) << TIRED_SHIFT) };
+    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) | ((body.tier || 0) << TIRED_SHIFT) | (body.gear === "ski" ? FLAG.ski : body.gear === "luge" ? FLAG.luge : 0) };
   }
 
   // ---------- Réseau ----------
@@ -575,7 +577,7 @@
   function syncMe(now) {
     const body = world.me.body;
     const moving = Math.abs(body.vx) > 1 || !body.ground || body.ground.move;
-    const changed = body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier;
+    const changed = body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier || (body.gear || null) !== world.sentGear;
     // Arrêté (glissade finie, retombé) : un dernier envoi, pour que ceux qui arrivent me voient au
     // repos. Sinon ils rejouent ma glissade, et je ne dors plus pour eux même si je dors depuis longtemps.
     const settled = !moving && world.sentMoving;
@@ -584,6 +586,7 @@
     if (send({ t: "m", ...stateOf(body) })) {
       world.sentKeys = body.k;
       world.sentTier = body.tier || 0;
+      world.sentGear = body.gear || null;
       world.lastSent = now;
       world.sentMoving = moving;
     }
