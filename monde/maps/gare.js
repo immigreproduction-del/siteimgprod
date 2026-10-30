@@ -11,7 +11,8 @@
    Armadillo (un petit trajet à la fenêtre, puis on y arrive). Deux fois sur trois, un train de marchandises
    passe entre deux, sans s'arrêter, dans un grand souffle. Le tableau des départs donne l'heure du prochain
    train et les lieux du Kafmonde avec le monde qui y est (WorldPlan.counts).
-   Ce qui sert (↑ contre le décor, la flèche jaune le dit) : le panneau du futur City stade (un ballon passe
+   Le bord gauche mène au Pied des pistes, par le trottoir.
+   Ce qui sert (↑ contre le décor, la flèche jaune le dit) : le panneau des pistes (une boule de neige passe
    par-dessus la palissade), le kiosque (un journal et sa une), le guichet (un billet et une réplique), la
    corde de la cloche, le distributeur (une canette tombe et désaltère), le Photomaton (trois flashs, puis la
    bande de photos de ton perso), la balustrade (la vue), le chariot à bagages (il roule), les lampes (elles
@@ -133,7 +134,7 @@
 
   // ---------- Le décor où l'on grimpe ----------
 
-  const SIGN_TOP = span(28, 146, 568, { seat: true });       // le panneau du futur City stade
+  const SIGN_TOP = span(28, 146, 568, { seat: true });       // le panneau des pistes
   const FENCE_TOP = span(0, 152, 458, { seat: true });       // le haut de la palissade
   const AWNING = span(168, 392, 552, { bounce: 1000 });      // le store rayé du kiosque rebondit
   const KIOSK_ROOF = span(160, 400, 443, { seat: true });    // le toit-terrasse du kiosque
@@ -1195,7 +1196,7 @@
     ["Tu as vu la nouvelle lampe ?", "Laquelle ?", "Celle qui grésille.", "Elles grésillent toutes.", "C'est ça qui est beau."],
     ["Les Toits, tu y montes parfois ?", "Pour voir le coucher de soleil.", "Romantique.", "Non, il y a une antenne. Je capte mieux."],
     ["J'ai perdu mon billet.", "Tu n'en avais pas.", "C'est pour ça que je l'ai perdu.", "Logique imparable."],
-    ["Il paraît qu'ils ouvrent un City stade.", "Le panneau le dit depuis longtemps.", "Bientôt, c'est quand ?", "Bientôt, c'est bientôt."],
+    ["Il paraît qu'on peut monter skier.", "Le télésiège marche, oui.", "Et les pistes ?", "Bientôt, c'est bientôt."],
     ["Tu préfères le jour ou la nuit ?", "La nuit. Les lampes sont jolies.", "Moi le jour. On voit les pigeons.", "On voit les pigeons la nuit aussi.", "Pas pareil. Ils dorment."],
     ["J'ai fait des crêpes ce matin.", "Et tu n'en as pas gardé ?", "J'en ai gardé.", "Où ?", "Dans mon ventre."],
     ["Tu crois que le mécanicien connaît le chemin ?", "Il y a des rails.", "Oui mais s'il se trompe de rail ?", "Il n'y en a qu'un.", "Ah. Ça me rassure."],
@@ -1646,14 +1647,14 @@
   // Au-dessus de la tête, du pseudo et de la flèche jaune (en px de l'image).
   const lineAbove = (person) => person.body.y / K - topOf(person) * scaleAt(person.body.y / K) / K - 70;
 
-  const SIGN_LINES = ["Le City stade ouvre bientôt.", "Interdit de jouer ici. Pour l'instant.", "Le ballon est revenu tout seul.", "Les gradins chauffent déjà."];
+  const SIGN_LINES = ["Les pistes, c'est à gauche.", "Le télésiège est juste là.", "Une boule de neige ? D'où elle sort ?", "Ça sent la raclette, par là."];
   const HEADLINES = [
     "KAFKALINO PERD ENCORE AU KAFMILLION",
     "LE GRAND ERG MANQUE D'EAU",
     "UN PIGEON ÉLU CHEF DE GARE",
     "LE PRIX DU KEBAB EN KAFPOINTS S'ENVOLE",
     "LES GRENOUILLES PARLENT. EN SILENCE.",
-    "LE CITY STADE OUVRE BIENTÔT",
+    "LES PISTES OUVRENT BIENTÔT",
     "LE TRAIN ARRIVE À L'HEURE. ENQUÊTE.",
   ];
   const CLERK_LINES = [
@@ -1779,8 +1780,8 @@
       kick("cart", t);
       sfx("squeak", x, 600, 0.6);
       say(key, x, y, pick(["Assis sur les valises de quelqu'un.", "Elles ne sont pas à moi. Noté."], person, t), t, { dur: 2.2 });
-    } else if (ground === SIGN_TOP) say(key, x, y, "Assis sur le futur City stade.", t, { dur: 2 });
-    else if (ground === FENCE_TOP) say(key, x, y, "Derrière la palissade : un chantier. Et un ballon.", t, { dur: 2.6 });
+    } else if (ground === SIGN_TOP) say(key, x, y, "Assis sur le panneau des pistes.", t, { dur: 2 });
+    else if (ground === FENCE_TOP) say(key, x, y, "Derrière la palissade : de la neige. Beaucoup.", t, { dur: 2.6 });
     else if (ground === KNOB) say(key, x, y, "Au-dessus de l'heure.", t, { dur: 2 });
     else if (ground === RAIL) say(key, x, y, pick(VIEW_LINES, person, t), t, { dur: 2.2 });
     else if (ground === DECK) say(key, x, y, "Le meilleur endroit pour voir passer les trains.", t, { dur: 2.4 });
@@ -2310,12 +2311,23 @@
     if (!picked) picked = readArt(image);
     onImage(ctx, (c) => {
       clockFace(c);
-      // Le panneau du City stade, sur la planche vide (il annonce ce qui viendra derrière la palissade).
+      // Le panneau des pistes, sur la planche vide : une flèche vers la gauche, le Pied des pistes et son télésiège.
       c.save();
       c.translate(84, 594);
       c.rotate(-0.02);
-      Ink.signText(c, "CITY STADE", 0, -9, { size: 21, color: "#fff2c4", seed: 31, line: 4 });
-      Ink.signText(c, "BIENTÔT", 0, 14, { size: 15, color: "#ffd23e", seed: 32, line: 3.4 });
+      c.beginPath();
+      c.moveTo(-50, -9);
+      c.lineTo(-36, -22);
+      c.lineTo(-36, -15);
+      c.lineTo(-24, -15);
+      c.lineTo(-24, -3);
+      c.lineTo(-36, -3);
+      c.lineTo(-36, 4);
+      c.closePath();
+      c.lineJoin = "round";
+      inked(c, "#ffd23e", 3);
+      Ink.signText(c, "PISTES", 14, -9, { size: 21, color: "#fff2c4", seed: 31, line: 4 });
+      Ink.signText(c, "TÉLÉSIÈGE", 0, 14, { size: 14, color: "#ffd23e", seed: 32, line: 3.4 });
       c.restore();
     });
   }
@@ -2506,7 +2518,7 @@
       glow(c, x, y, on ? 46 : 26, on ? 0.6 : 0.5, on ? WARM : [40, 30, 50]);
       c.restore();
     }
-    // Le ballon passe par-dessus la palissade, rebondit sur le quai et file.
+    // Une boule de neige passe par-dessus la palissade (elle vient des pistes) et s'écrase sur le quai.
     const ball = fx.ball;
     if (ball) {
       const age = t - ball.at;
@@ -2523,17 +2535,32 @@
           by = 712 - Math.abs(Math.sin(k * 5)) * 70 * Math.exp(-k * 1.2);
         }
         c.save();
-        c.translate(bx, by);
-        c.rotate(age * 8);
-        c.beginPath();
-        c.arc(0, 0, 13, 0, TAU);
-        inked(c, "#fff", 2.5);
-        c.fillStyle = INK;
-        c.beginPath();
-        for (let i = 0; i < 5; i += 1) c.arc(Math.cos((i * TAU) / 5) * 7, Math.sin((i * TAU) / 5) * 7, 3, 0, TAU);
-        c.fill();
+        if (age < 1) {
+          c.translate(bx, by);
+          c.rotate(age * 8);
+          c.beginPath();
+          c.arc(0, 0, 13, 0, TAU);
+          inked(c, "#fbfdff", 2.5);
+          c.fillStyle = "rgba(150, 170, 230, .45)";
+          c.beginPath();
+          c.arc(4, 4, 7, 0, TAU);
+          c.fill();
+        } else {
+          // Écrasée : une tache de neige qui fond.
+          const k = Math.min(1, (age - 1) / 2.2);
+          c.globalAlpha = 1 - k * k;
+          c.translate(160, 714);
+          c.beginPath();
+          c.ellipse(0, 0, 26, 7, 0, 0, TAU);
+          inked(c, "#fbfdff", 2);
+          for (let i = 0; i < 6; i += 1) {
+            c.beginPath();
+            c.arc(Math.cos(i * 1.1) * 30, -4 - Math.abs(Math.sin(i * 1.7)) * 8, 3.5, 0, TAU);
+            inked(c, "#fbfdff", 1.6);
+          }
+        }
         c.restore();
-        if (age > 1 && age - 0.02 < 1) sfx("bounce", bx, by, 0.5);
+        if (age > 1 && age - 0.02 < 1) sfx("splat", 160, 714, 0.5);
       }
     }
     // La canette tombe dans le distributeur, saute dans les mains.
@@ -2985,6 +3012,8 @@
     exits: [
       // L'arche du mur rose : on ressort au pied du mur des Toits, par le passage.
       { side: "right", to: "toits", spawn: { x: 40, y: P(824) - 2, d: 1 } },
+      // Le bord gauche, le long de la palissade : le Pied des pistes, au bout de son trottoir.
+      { side: "left", to: "pistes", spawn: { x: 1240, y: 616, d: -1 } },
       TRAIN_EXIT,
     ],
     paintSky,
