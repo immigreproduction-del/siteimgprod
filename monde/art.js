@@ -1656,13 +1656,15 @@
     ctx.restore();
   }
 
-  // Penché face au vent (person.windLean, posé par une carte venteuse) : tout le perso tourne autour des pieds.
+  // Penché face au vent (person.windLean, posé par une carte venteuse) : tout le perso tourne autour des pieds,
+  // ou d'un point plus haut (person.windPivot, en px au-dessus des pieds : une roulade tourne autour du ventre).
   function drawCharacter(ctx, person, x, y, now) {
     if (!person.windLean) return drawBody(ctx, person, x, y, now);
+    const pivot = y - (person.windPivot || 0);
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, pivot);
     ctx.rotate(person.windLean);
-    ctx.translate(-x, -y);
+    ctx.translate(-x, -pivot);
     drawBody(ctx, person, x, y, now);
     ctx.restore();
   }

@@ -1399,7 +1399,8 @@
     // Ce que portent les joueurs : skis aux pieds ou sur l'épaule, luge sous eux ou derrière eux.
     for (const person of crowd) {
       const b = person.body;
-      person.windLean = leanOf(person, t);
+      tumble(person, t, dt);
+      person.windLean = rolls.get(person.id)?.on ? rolls.get(person.id).angle : leanOf(person, t);
       if (!b.gear) continue;
       const x = feetX(person);
       const y = feetY(person);
@@ -1425,6 +1426,88 @@
       breathe(person.id, feetX(person) + (b.d || 1) * 2, feetY(person) - topOf(person) * 0.52, b.d || 1, t, cold);
     }
     drawParts(ctx, ["snow", "cloud"]);
+  }
+
+  // Le roulé-boulé (physics.js, body.rolling) : à pied sur la piste, on tombe et on roule jusqu'en bas. Le perso
+  // tourne autour de son ventre, de la neige lui colle dessus et gicle, et en bas il reste un instant sonné.
+  const rolls = new Map();
+  const ROLL_LINES = ["Aaaah !", "Pas à pied !", "Je roule !", "Au secours !", "Ma tête !"];
+  const DIZZY_LINES = ["Ouf.", "Où est le haut ?", "Je voulais descendre. C'est fait.", "Plus jamais à pied.", "Il neige dans mon cou."];
+  function tumble(person, t, dt) {
+    const b = person.body;
+    let r = rolls.get(person.id);
+    const on = Boolean(b.rolling && !b.gear);
+    if (!r) {
+      r = { on: false, angle: 0, since: 0, dizzy: -99, clumps: 0 };
+      rolls.set(person.id, r);
+    }
+    const key = `spot-${person.id}`;
+    if (on && !r.on) {
+      r.since = t;
+      r.angle = 0;
+      r.clumps = 0;
+      sfx("gasp", b.x, b.y, person.isMe ? 0.5 : 0.2);
+      say(key, b.x, above(person), ROLL_LINES[hash(person.id + Math.floor(t)) % ROLL_LINES.length], t, { dur: 1.6 });
+    }
+    if (!on && r.on) {
+      // L'arrivée : un gros paquet de neige, les étoiles, et on reste sonné un moment.
+      r.dizzy = t;
+      spray(b.x, b.y, Math.sign(b.vx) || 1, 1.2, 22);
+      sfx("splat", b.x, b.y, person.isMe ? 0.6 : 0.25);
+      for (let i = 0; i < 5; i += 1) puff(b.x, b.y - topOf(person) - 6, { kind: "star", vx: 0, vy: 0, life: 1.6, r: 2.2, fall: 0 });
+      say(key, b.x, above(person), DIZZY_LINES[hash(person.id + Math.floor(t)) % DIZZY_LINES.length], t + 0.3, { dur: 2.2 });
+    }
+    r.on = on;
+    person.windPivot = on ? topOf(person) * 0.45 : 0;
+    if (!on) return;
+    // Un tour tous les ~ 2 × π × 22 px, dans le sens de la descente ; la neige colle (jusqu'à 6 paquets) et gicle.
+    r.angle += (b.vx * dt) / 22;
+    r.clumps = Math.min(6, (t - r.since) * 2.5);
+    if (b.ground && Math.random() < dt * 25) spray(b.x - Math.sign(b.vx) * 8, b.y, -Math.sign(b.vx), clamp(Math.abs(b.vx) / 500, 0.3, 0.9), 2);
+    if (b.ground && Math.random() < dt * 4) sfx("land", b.x, b.y, person.isMe ? 0.5 : 0.15);
+  }
+  // La neige qui colle à celui qui roule : des paquets blancs qui tournent avec lui.
+  function drawClumps(ctx, crowd) {
+    for (const person of crowd) {
+      const r = rolls.get(person.id);
+      if (!r?.on || r.clumps < 0.5) continue;
+      const cx = feetX(person);
+      const cy = feetY(person) - topOf(person) * 0.45;
+      const size = topOf(person) * 0.42;
+      for (let i = 0; i < Math.floor(r.clumps); i += 1) {
+        const a = r.angle + i * 2.4 + (hash(person.id) % 7);
+        const d = size * (0.75 + (i % 3) * 0.12);
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 5 + (i % 3) * 2.2, 0, TAU);
+        ctx.fillStyle = "#fbfdff";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(60, 70, 130, .75)";
+        ctx.stroke();
+      }
+    }
+  }
+  // Sonné : les étoiles tournent encore un peu au-dessus de la tête.
+  function drawDizzy(ctx, crowd, t) {
+    for (const person of crowd) {
+      const r = rolls.get(person.id);
+      const age = t - (r?.dizzy ?? -99);
+      if (!r || r.on || age < 0 || age > 2.2) continue;
+      const cx = feetX(person);
+      const cy = feetY(person) - topOf(person) - 8;
+      ctx.fillStyle = "#ffe066";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 3; i += 1) {
+        const a = t * 5 + (i * TAU) / 3;
+        ctx.globalAlpha = 1 - Math.max(0, age - 1.6) / 0.6;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * 16, cy + Math.sin(a) * 5, 3, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   // Les skis qui partent tout seuls pendant une chute.
@@ -1468,6 +1551,7 @@
       const y = b.y;
       const gliding = b.gear && b.ground.glide;
       if (gliding && Math.abs(b.vx) > 8) leaveMark(person.id, x, y, b.gear === "luge" ? "luge" : "ski", t);
+      else if (b.rolling) leaveMark(person.id, x, y, "luge", t);      // la trace large d'un roulé-boulé
       else if (!gliding && Math.abs(b.vx) > 30) {
         leaveMark(person.id, x, y, "pas", t);
       }
@@ -1609,6 +1693,8 @@
 
   function animateFront(ctx, t, crowd) {
     riderDiscs(ctx, crowd);
+    drawClumps(ctx, crowd);
+    drawDizzy(ctx, crowd, t);
     // Les fanions et les panneaux repassent devant les joueurs qui sont derrière (sur la perche, plus haut sur la piste).
     overFigures(ctx, t, figures(crowd, []));
     drawParts(ctx, ["breath", "star"]);
@@ -1663,7 +1749,11 @@
     breathAt.clear();
     lastMark.clear();
     pending.clear();
-    for (const person of lastCrowd) person.windLean = 0;
+    for (const person of lastCrowd) {
+      person.windLean = 0;
+      person.windPivot = 0;
+    }
+    rolls.clear();
     lastT = null;
   }
 
@@ -1681,7 +1771,7 @@
 
   Maps.define({
     id: "piste",
-    steps: (b) => (SNOWY.has(b.ground) ? "snow" : null),
+    steps: (b) => (SNOWY.has(b.ground) && !b.rolling ? "snow" : null),
     name: "Les Pistes",
     art: { decor: "/assets/monde/piste/piste.webp?v=1" },
     spawn: { x: 1236, y: ROAD_Y - 2, d: -1 },

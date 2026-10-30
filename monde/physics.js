@@ -32,7 +32,7 @@
    - hold (option de surface) : une plateforme qu'on ne rejoint ni en tombant ni en marchant : seulement si la carte
      nous y pose (body.ground = elle) ; on y reste ensuite comme sur une autre (une perche de tire-fesse).
    - slip (option de surface) : une pente qu'on ne remonte pas (au-delà de SLIP_MIN) : à pied, on glisse en arrière
-     (SLIP_BACK) en pédalant dans le vide, et sans bouger on glisse aussi jusqu'en bas ; à skis ou en luge, on ne peut plus pousser vers le haut ; en sautant, on
+     : à pied, on tombe et on roule (body.rolling, ROLL) jusqu'en bas, sans pouvoir se diriger ; à skis ou en luge, on ne peut plus pousser vers le haut ; en sautant, on
      ne gagne rien vers le haut (body.slipSlope garde la pente quittée).
    - ice (option de surface) : de la glace, où tout le monde glisse sans rien aux pieds (GEAR.glace) : on garde son
      élan, on dérape en faisant demi-tour (body.braking), on tombe si l'on fait demi-tour trop vite (tumble) ou si
@@ -172,7 +172,8 @@
   const slopeOf = (surface) => (surface.x2 > surface.x1 ? (surface.y2 - surface.y1) / (surface.x2 - surface.x1) : 0);
   // Les pentes qu'on ne remonte pas (surface slip) : à partir de quelle raideur, et à quelle vitesse on redescend.
   const SLIP_MIN = 0.12;
-  const SLIP_BACK = 120;
+  // À pied sur une pente slip : on tombe et on roule jusqu'en bas (roulé-boulé), de plus en plus vite.
+  const ROLL = { pull: 1100, friction: 110, max: 520 };
   const slipOf = (surface) => (surface?.slip && Math.abs(slopeOf(surface)) > SLIP_MIN ? slopeOf(surface) : 0);
 
   // Glisse sur la neige (surface glide, body.gear) : voir GEAR.
@@ -450,6 +451,10 @@
     body.sliding = Boolean(slide) || Boolean(gliding && body.gear === "luge");
     if (body.ground) body.slipSlope = slipOf(body.ground);
     const uphill = Boolean(dir && body.slipSlope && dir * body.slipSlope < 0);
+    // Roulé-boulé : à pied sur une pente slip, et en l'air juste après ; sur un replat de la même piste, on roule
+    // encore tant qu'il reste de l'élan.
+    const rollOn = body.ground && (body.slipSlope || (body.ground.slip && body.rolling && Math.abs(body.vx) > 40));
+    body.rolling = Boolean(!gliding && (body.ground ? rollOn : body.rolling));
     if (gliding && body.ground) glideStep(body, gear, dir, dt);
     else if (gliding) body.vx -= Math.sign(body.vx) * Math.min(Math.abs(body.vx), 30 * dt);
     else if (slide) {
@@ -462,9 +467,14 @@
         const max = slideSpeed / Math.hypot(1, (y2 - y1) / Math.max(1, x2 - x1));
         body.vx = Math.max(-max, Math.min(max, body.vx + slope * SLIDE_ACCEL * 0.35 * dt));
       } else body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
-    } else if (body.ground && body.slipSlope && (uphill || !dir)) {
-      // Une pente qu'on ne remonte pas : on pédale (ou on reste planté), et on glisse en arrière jusqu'en bas.
-      body.vx = Math.sign(body.slipSlope) * SLIP_BACK;
+    } else if (body.rolling) {
+      // On roule dans la neige : la pente entraîne, les touches ne servent plus à rien.
+      if (body.ground) {
+        const s = body.slipSlope;
+        body.vx += ROLL.pull * (s / (1 + s * s)) * dt;
+        body.vx -= Math.sign(body.vx) * Math.min(Math.abs(body.vx), ROLL.friction * dt);
+        body.vx = Math.max(-ROLL.max, Math.min(ROLL.max, body.vx));
+      } else body.vx -= Math.sign(body.vx) * Math.min(Math.abs(body.vx), 30 * dt);
     } else {
       const blow = map.wind ? map.wind(body.x, body.y, t) : 0;
       const target = (uphill ? 0 : dir) * WALK * (body.pace || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
@@ -525,7 +535,7 @@
     }
 
     // Mouvement horizontal, bloqué par les bords de la carte et les falaises.
-    const from = body.ground && gliding ? { x: body.x, y: body.y, s: slopeOf(body.ground) } : null;
+    const from = body.ground && (gliding || body.rolling) ? { x: body.x, y: body.y, s: slopeOf(body.ground) } : null;
     moveX(body, map, body.vx * dt, t);
 
     if (body.ground) {

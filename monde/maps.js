@@ -5,12 +5,13 @@
    - surfaces, climbs, waters, launchers : où l'on marche, grimpe, nage, est propulsé ;
    - wind(x, y, t) → px/s : le vent qui pousse les persos (physics.js), négatif vers la gauche, sur l'horloge commune ;
      une carte qui en a un peut pencher les persos en posant person.windLean (radians, + : la tête vers la droite),
-     qu'elle remet à 0 dans leave() ;
+     qu'elle remet à 0 dans leave() ; person.windPivot (px au-dessus des pieds) fait tourner autour d'un point plus haut ;
    - surfaces glide : la neige où l'on glisse si l'on porte body.gear ("ski" ou "luge", voir GEAR dans physics.js ; il voyage
      avec les drapeaux) : la pente accélère, ← / → freinent (body.braking), un rebord fait décoller, un atterrissage
      trop dur fait tomber (body.crash = body.time, CRASH_T secondes au sol) ; la carte pose et retire body.gear ;
-   - surfaces slip : une pente qu'on ne remonte ni à pied (on glisse en arrière) ni en poussant ; surfaces hold : une
-     plateforme où seule la carte nous pose (body.ground), jamais en tombant dessus (voir physics.js) ;
+   - surfaces slip : une pente qu'on ne remonte pas : à pied on y roule jusqu'en bas (body.rolling), équipé on ne pousse
+     pas vers le haut ; surfaces hold : une plateforme où seule la carte nous pose (body.ground), jamais en tombant
+     dessus (voir physics.js) ;
    - surfaces ice : la glace, où tout le monde glisse à pied (GEAR.glace de physics.js : élan, dérapage au demi-tour,
      chute si l'on fait demi-tour trop vite ou si l'on atterrit trop dur) ; rien à poser, la surface suffit ;
    - walls : [x min, x max], les bords que personne ne franchit (physics.js les impose à chaque pas, à toute hauteur,
