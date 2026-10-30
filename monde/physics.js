@@ -209,9 +209,10 @@
   function step(body, map, dt = STEP) {
     body.time += dt;
     const t = map.t || 0;
-    // Tombé à skis ou en luge : plus de touches le temps de se relever.
+    // Tombé à skis ou en luge : plus de touches le temps de se relever. Sur une plateforme hold (la perche), seul ↓
+    // compte (la carte s'en sert pour lâcher) : ← → et le saut feraient tomber de la perche.
     const fallen = body.time - (body.crash ?? -9) < CRASH_T;
-    const k = fallen ? 0 : body.k;
+    const k = fallen ? 0 : body.ground?.hold ? body.k & KEY.down : body.k;
     const dir = (k & KEY.right ? 1 : 0) - (k & KEY.left ? 1 : 0);
     const up = Boolean(k & KEY.up);
     const down = Boolean(k & KEY.down);
@@ -526,13 +527,17 @@
       body.launched = body.time;
     }
 
-    // Une plateforme mobile emporte ceux qui sont dessus.
+    // Une plateforme mobile emporte ceux qui sont dessus. Sur une plateforme hold, on suit exactement là où elle est
+    // allée depuis le pas d'avant, même après un saut d'horloge (image lente, onglet en arrière-plan), au lieu de
+    // la laisser filer sans nous.
     if (body.ground?.move) {
-      const [ax, ay] = body.ground.move(t - dt);
       const [bx, by] = body.ground.move(t);
+      const [ax, ay] = body.ground.hold && body.heldOn === body.ground ? body.heldAt : body.ground.move(t - dt);
       body.x += bx - ax;
       body.y += by - ay;
+      if (body.ground.hold) { body.heldOn = body.ground; body.heldAt = [bx, by]; }
     }
+    if (!body.ground?.hold) body.heldOn = null;
 
     // Mouvement horizontal, bloqué par les bords de la carte et les falaises.
     const from = body.ground && (gliding || body.rolling) ? { x: body.x, y: body.y, s: slopeOf(body.ground) } : null;

@@ -137,12 +137,13 @@
     return { x: TRACK[0][0], y: TRACK[0][1] };
   }
   const perchS = (i, t) => mod(t * SPEED + i * GAP, LOOP);
-  // La perche i comme plateforme : là où sont les pieds de son passager (moins SINK), loin au-dessus quand elle redescend.
+  // La perche i comme plateforme : là où sont les pieds de son passager (moins SINK) ; quand elle redescend, elle reste
+  // au bout de la montée (hold : personne d'autre n'y monte) pour que celui qui l'a gardée après un saut d'horloge soit
+  // lâché en haut.
   const PERCHES = Array.from({ length: COUNT }, (_, i) => ({
     x1: -14, x2: 14, y1: 0, y2: 0, keep: true, hold: true, sink: SINK, perch: i,
     move: (t) => {
       const s = perchS(i, t);
-      if (s > UP + RELEASE) return [-400, -5000];
       const p = trackAt(s);
       return [p.x, p.y - SINK];
     },
@@ -1275,6 +1276,7 @@
 
   const seen = new WeakMap();
   const pending = new Map();          // person → heure de la demande de perche, sur le quai
+  const hooked = new Map();           // person → heure où sa perche l'a pris
   const crashes = new Map();          // id → heure de la dernière chute vue
   let rescuerSpoke = -99;
   function uses(t, crowd) {
@@ -1288,8 +1290,12 @@
         pending.delete(person);
         const s = perchS(b.ground.perch, t);
         const pressed = was && now.down && !was.down;
-        if (s >= UP || pressed) {
-          const top = s >= UP;
+        // Plus long qu'une montée (onglet resté en arrière-plan) : la perche a fait un tour, on est arrivé quand même.
+        const late = t - (hooked.get(person) ?? t) > UP / SPEED + 1;
+        if (s >= UP || pressed || late) {
+          const top = s >= UP || late;
+          if (late) Object.assign(b, { x: TRACK[TRACK.length - 1][0], y: TRACK[TRACK.length - 1][1] });
+          hooked.delete(person);
           Object.assign(b, { ground: null, vy: top ? -140 : -60, vx: top ? -70 : 0, air: 1, y: b.y - 1 });
           if (top) b.d = -1;
           sfx(top ? "pop" : "whoosh", b.x, b.y, 0.4);
@@ -1307,6 +1313,7 @@
             person.offsetX = (person.offsetX || 0) + b.x - p.x;
             Object.assign(b, { x: p.x, y: p.y - SINK, vx: 0, vy: 0, ground: PERCHES[i], sit: false, d: -1 });
             pending.delete(person);
+            hooked.set(person, t);
             sfx("clac", p.x, p.y, 0.6);
             sfx("perche", p.x, p.y, 0.8);
             say(`spot-${person.id}`, p.x, above(person), lineFor("hook", person), t, { dur: 1.6 });
