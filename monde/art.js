@@ -1682,8 +1682,8 @@
     if (appear <= 0.01) return;
 
     // Posture du moment : grimpe, nage, assis, toboggan, ou rien de spécial.
-    // Dans une allée en profondeur (physics.js, walk), on marche, on ne grimpe pas.
-    const pose = body.climb && !body.aisle ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? "slide" : body.dance && grounded ? "dance" : "";
+    // Dans une allée en profondeur (physics.js, walk), on marche, on ne grimpe pas. En luge (body.gear), on y est assis.
+    const pose = body.climb && !body.aisle ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? (body.gear === "luge" ? "sit" : "slide") : body.dance && grounded ? "dance" : "";
     // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
     const beat = time * Math.PI * 4;
 

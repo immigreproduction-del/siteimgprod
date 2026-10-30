@@ -470,6 +470,17 @@
     },
     // Une vanne rouillée qu'on tourne : trois grincements.
     creak: (o) => { for (let i = 0; i < 3; i += 1) tone(o, { type: "sawtooth", f0: 190 + i * 35, f1: 150 + i * 50, t0: i * 0.22, dur: 0.2, vol: 0.05, attack: 0.03, filter: { type: "bandpass", freq: 900, q: 4 } }); },
+    // Les Pistes : un virage à skis (la neige qui chuinte sous les carres), un freinage qui racle, et la perche du
+    // tire-fesse qui se déroule d'un coup (son ressort).
+    carve: (o) => hiss(o, { dur: 0.38, vol: 0.13, freq: 900, f1: 2300, q: 1.1, attack: 0.06 }),
+    scrape: (o) => {
+      hiss(o, { dur: 0.45, vol: 0.14, type: "highpass", freq: 2200, attack: 0.02 });
+      hiss(o, { dur: 0.3, vol: 0.08, type: "bandpass", freq: 700, q: 0.8, attack: 0.01, brown: true });
+    },
+    perche: (o) => {
+      const osc = tone(o, { type: "triangle", f0: 220, f1: 140, dur: 0.5, vol: 0.07 });
+      wobble(osc.frequency, 18, 30, 0, 0.5);
+    },
     crunch: (o) => { for (let i = 0; i < 4; i += 1) hiss(o, { t0: i * 0.07, dur: 0.05, vol: 0.12, freq: 1800 + Math.random() * 1500, q: 0.9 }); },
     // Un pas dans la neige : le pied qui tasse (souffle sourd) et la neige qui craque en grains (crouch).
     // Jamais deux pas pareils ; k (0 à 1) : poudreuse légère → neige croûtée qui craque plus.
@@ -1219,7 +1230,7 @@
         every(0.08, 0.08, () => {
           const g = map()?.glide?.() || {};
           const speed = g.air ? 0 : Math.min(1, (g.speed || 0) / 700);
-          swish.gain.gain.setTargetAtTime((g.braking ? 0.09 : 0.05) * speed * (g.gear === "luge" ? 0.7 : 1), now(), 0.06);
+          swish.gain.gain.setTargetAtTime((g.braking ? 0.16 : 0.1) * Math.sqrt(speed) * (g.gear === "luge" ? 0.75 : 1), now(), 0.06);
           swish.filter.frequency.setTargetAtTime(g.braking ? 2600 : 900 + speed * 900, now(), 0.08);
           const tow = map()?.tow;
           if (!tow) return;
@@ -1229,7 +1240,11 @@
             lastPerch = n;
           }
         }),
-        every(9, 22, () => hiss(placed(out, 0.4), { dur: 2.4, vol: 0.04, type: "bandpass", freq: 650, f1: 1250, q: 1.5, attack: 1 }))];
+        every(9, 22, () => hiss(placed(out, 0.4), { dur: 2.4, vol: 0.04, type: "bandpass", freq: 650, f1: 1250, q: 1.5, attack: 1 })),
+        // La vie au loin : un skieur qui passe sur une autre piste, des enfants qui rient, un fanion qui claque.
+        every(7, 16, () => { const o = placed(out, 0.25); for (let i = 0; i < 3; i += 1) hiss(o, { t0: i * 0.45, dur: 0.4, vol: 0.06, freq: 1000, f1: 2000, q: 1, attack: 0.08 }); }),
+        every(18, 40, () => SFX.laugh(placed(out, 0.12))),
+        every(6, 14, () => SFX.flap(placed(out, 0.12)))];
     },
     // La forêt : le vent dans les feuilles, le ruisseau qui babille, les oiseaux.
     foret: (out) => {

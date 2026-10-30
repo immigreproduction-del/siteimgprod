@@ -69,7 +69,7 @@
   // ---------- Le décor où l'on marche (relevé sur l'illustration, en px de carte) ----------
 
   const ROAD_Y = 652;
-  const ROAD = span(0, W, ROAD_Y, { solid: true, glide: 8 });              // la route du bas : neige tassée, on y ralentit
+  const ROAD = span(0, W, ROAD_Y, { solid: true, glide: 16 });              // la route du bas : neige tassée, on y ralentit
   const PLATEAU = path([[14, 234], [100, 236], [150, 240]], { glide: true, keep: true });   // l'arrivée, devant la cabane
   // La piste : le mur du départ, la première bosse (on décolle de son bord), la table de la seconde (on décolle
   // encore), puis la longue pente jusqu'à la route.
@@ -79,7 +79,7 @@
     [505, 445], [512, 450], [520, 457], [532, 468], [546, 481], [560, 493], [576, 503], [595, 511], [640, 528], [700, 555],
     [760, 582], [820, 610], [870, 632], [900, 645], [925, ROAD_Y],
   ];
-  const LANE = path(LANE_PTS, { glide: true, keep: true });
+  const LANE = path(LANE_PTS, { glide: true, keep: true, slip: true });     // on ne la remonte pas : seulement en tire-fesse
   const laneY = (x) => lineY(LANE_PTS, x);
   const QUAI = span(842, 942, 541, { keep: true });                        // le quai du tire-fesse
   const LADDER = { x1: 926, x2: 942, y1: 541, y2: ROAD_Y };                // l'échelle du quai, depuis la route
@@ -131,7 +131,7 @@
   const perchS = (i, t) => mod(t * SPEED + i * GAP, LOOP);
   // La perche i comme plateforme : là où sont les pieds de son passager (moins SINK), loin au-dessus quand elle redescend.
   const PERCHES = Array.from({ length: COUNT }, (_, i) => ({
-    x1: -14, x2: 14, y1: 0, y2: 0, keep: true, sink: SINK, perch: i,
+    x1: -14, x2: 14, y1: 0, y2: 0, keep: true, hold: true, sink: SINK, perch: i,
     move: (t) => {
       const s = perchS(i, t);
       if (s > UP + RELEASE) return [-400, -5000];
@@ -833,6 +833,24 @@
     c.fillRect(-20, -10, 34, 1.4);
     c.restore();
   }
+  // Le support à luges, à côté du râtelier : trois luges debout contre une barre (celles qui sont prises manquent).
+  const LUGES = { x1: 1024, x2: 1074, base: 640, hit: -99 };
+  function drawLugeStand(c, t, taken) {
+    const { x1, x2, base } = LUGES;
+    const age = t - LUGES.hit;
+    const wob = age >= 0 && age < 1 ? Math.sin(age * 20) * 0.05 * (1 - age) : 0;
+    // La barre et son panneau, puis les luges debout devant, appuyées dessus.
+    post(c, x1, base - 58, base + 2);
+    post(c, x2, base - 58, base + 2);
+    plank(c, x1 - 4, base - 60, x2 - x1 + 8, 7, "#9a5a32");
+    snowCap(c, (x1 + x2) / 2, base - 60, x2 - x1 + 4);
+    plank(c, x1 - 4, base - 80, x2 - x1 + 8, 18, "#f4ecd8");
+    text(c, "LUGES ↓", (x1 + x2) / 2, base - 70.5, 12, "#3a2416", 700);
+    for (let i = 0; i < 3; i += 1) {
+      if (i < taken) continue;
+      drawLuge(c, x1 + 2 + i * 17, base, -1.25 + wob * (i % 2 ? 1 : -1), 1);
+    }
+  }
   const angleUnder = (b) => (b.ground && b.ground.x2 > b.ground.x1 ? Math.atan((b.ground.y2 - b.ground.y1) / (b.ground.x2 - b.ground.x1)) : 0);
 
   // ---------- Les gens du lieu ----------
@@ -1051,6 +1069,7 @@
     { id: "depart", x1: 846, x2: 906, on: [QUAI] },
     { id: "skis", x1: 940, x2: 1018, on: [ROAD] },
     { id: "secours", x1: 1128, x2: 1182, on: [ROAD] },
+    { id: "luge", x1: 1018, x2: 1080, on: [ROAD] },
     { id: "luge", x1: 1182, x2: 1228, on: [ROAD] },
     { id: "reverbere", x1: 1230, x2: 1266, on: [ROAD] },
     { id: "sommet", x1: 14, x2: 60, on: PLATEAU },
@@ -1105,6 +1124,7 @@
       say(key, b.x, above(person), lineFor(b.gear ? "skis" : "skisBack", person), t, { dur: 2.4 });
     } else {
       fx.luge = t;
+      LUGES.hit = t;
       sfx("thunk", b.x, b.y, 0.5);
       say(key, b.x, above(person), lineFor(b.gear ? "luge" : "lugeBack", person), t, { dur: 2.4 });
     }
@@ -1203,6 +1223,7 @@
             Object.assign(b, { x: p.x, y: p.y - SINK, vx: 0, vy: 0, ground: PERCHES[i], sit: false, d: -1 });
             pending.delete(person);
             sfx("clac", p.x, p.y, 0.6);
+            sfx("perche", p.x, p.y, 0.8);
             say(`spot-${person.id}`, p.x, above(person), lineFor("hook", person), t, { dur: 1.6 });
           }
         }
@@ -1359,6 +1380,7 @@
       ...FRONT.map((f) => ({ y: f.base, draw: () => f.draw(ctx, t) })),
       ...npcs.filter(Boolean).map((n) => ({ y: n.y, draw: n.draw })),
       { y: RACK.base, draw: () => drawRack(ctx, t, Math.min(5, crowd.filter((p) => p.body.gear === "ski").length)) },
+      { y: LUGES.base, draw: () => drawLugeStand(ctx, t, Math.min(3, crowd.filter((p) => p.body.gear === "luge").length)) },
     ].sort((a, b) => a.y - b.y);
     for (const layer of layers) layer.draw();
 
@@ -1376,7 +1398,7 @@
       if (onPerch(b)) {
         // Sur la perche : skis (ou luge) aux pieds, le long de la montée.
         if (b.gear === "ski") drawSkisOn(ctx, x, y, TOW_ANGLE, d, colors);
-        else drawLuge(ctx, x, y + 1, TOW_ANGLE, d);
+        else drawLuge(ctx, x, y, TOW_ANGLE, d, true);
       } else if (b.gear === "ski") {
         if (fallen) drawFlyingSkis(ctx, b, colors);
         else if (gliding) drawSkisOn(ctx, x, y, b.ground ? angleUnder(b) : clamp(Math.atan2(b.vy, Math.abs(b.vx) + 1) * d, -0.6, 0.6), d, colors, b.braking ? 1 : 0);
@@ -1424,6 +1446,8 @@
 
   // Les traces, la neige soulevée en freinant, le chuintement de la glisse.
   const glideState = { speed: 0, braking: false, air: false };
+  const braked = new Map();
+  const swished = new Map();
   function trails(crowd, t, dt) {
     for (const person of crowd) {
       const b = person.body;
@@ -1434,6 +1458,14 @@
       if (gliding && Math.abs(b.vx) > 8) leaveMark(person.id, x, y, b.gear === "luge" ? "luge" : "ski", t);
       else if (!gliding && Math.abs(b.vx) > 30) {
         leaveMark(person.id, x, y, "pas", t);
+      }
+      // Le freinage qui racle (au début de chaque coup de frein), et la glisse des autres, qu'on entend passer.
+      const braking = Boolean(gliding && b.braking);
+      if (braking && !braked.get(person.id)) sfx("scrape", x, y, person.isMe ? 0.6 : 0.25);
+      braked.set(person.id, braking);
+      if (!person.isMe && gliding && Math.abs(b.vx) > 200 && t - (swished.get(person.id) ?? -9) > 0.7) {
+        swished.set(person.id, t);
+        sfx("carve", x, y, 0.2);
       }
       if (gliding && b.braking && Math.random() < dt * 40) spray(x + Math.sign(b.vx) * 14, y, Math.sign(b.vx), clamp(Math.abs(b.vx) / 500, 0.3, 1), 3);
       else if (gliding && Math.abs(b.vx) > 420 && Math.random() < dt * 12) spray(x - Math.sign(b.vx) * 10, y, -Math.sign(b.vx), 0.3, 1);
@@ -1469,6 +1501,11 @@
       if (s.style.spin && at.air && at.vy > -200 && at.x > 600) lean += mod(at.k * 9, TAU);
       pose(n, { vx: at.vx, d: at.d, dt, ground: !at.air, lean, vy: at.vy });
       if (!at.air && at.brake && Math.random() < dt * 30) spray(at.x + 12, at.y, 1, 0.6, 2);
+      // Ce qu'on l'entend faire : chaque virage, le décollage et la réception.
+      if (at.turn && !s.heard?.turn) sfx("carve", at.x, at.y, 0.35);
+      if (at.air && !s.heard?.air) sfx("whoosh", at.x, at.y, 0.15);
+      if (!at.air && s.heard?.air) sfx("land", at.x, at.y, 0.5);
+      s.heard = { turn: at.turn, air: at.air };
       if (!at.air && Math.random() < dt * 20) leaveMark(id, at.x, at.y, "ski", t);
       return { x: at.x, y, s: 1, draw: () => {
         drawSkisOn(ctxRef, at.x, y, at.air ? clamp(at.angle, -0.6, 0.6) : at.angle, 1, s.skis, at.brake ? 1 : 0, 1, wave);
@@ -1515,12 +1552,20 @@
         const s = slot ? 0.66 : 1;
         const line = slot ? KID_LINES[beat % KID_LINES.length] : LESSON_LINES[beat % LESSON_LINES.length];
         say(`cours-${slot}`, at.x, at.y - 96 * s, line, t, { dur: 2.6 });
+        if (slot && frac(beat * 3.7) < 0.6) sfx("laugh", at.x, at.y, 0.25);
       }
+    }
+    // Le coup de sifflet du moniteur au départ de chaque descente.
+    const lesson = Math.floor(t / LESSON.period);
+    if (lesson !== lessonRun) {
+      if (lessonRun !== -1) sfx("sifflet", c0.x, c0.y, 0.35);
+      lessonRun = lesson;
     }
     void c0;
     return list;
   }
   let lessonBeat = -1;
+  let lessonRun = -1;
 
   // Le bout de la perche de celui qui monte : la tige passe entre ses jambes, le disque sous ses fesses (devant lui).
   function riderDiscs(ctx, crowd) {

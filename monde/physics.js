@@ -26,8 +26,13 @@
    - glide (option de surface) : de la neige où l'on glisse vraiment quand on est équipé (body.gear : "ski" ou
      "luge", posé par la carte, envoyé aux autres avec les drapeaux). La pente accélère, ← / → freinent (body.braking)
      ou poussent, un changement de pente franc à pleine vitesse fait décoller, un atterrissage trop dur fait tomber
-     (body.crash : l'heure de la chute ; on se relève au bout de CRASH_T). glide: 8 (un nombre > 1) : une neige tassée
-     où l'on ralentit d'autant plus vite. Sans équipement, c'est un sol ordinaire. */
+     (body.crash : l'heure de la chute ; on se relève au bout de CRASH_T). glide: 16 (un nombre > 1) : une neige tassée
+     où l'on ralentit d'autant plus vite. Sans équipement, c'est un sol ordinaire.
+   - hold (option de surface) : une plateforme qu'on ne rejoint ni en tombant ni en marchant : seulement si la carte
+     nous y pose (body.ground = elle) ; on y reste ensuite comme sur une autre (une perche de tire-fesse).
+   - slip (option de surface) : une pente qu'on ne remonte pas (au-delà de SLIP_MIN) : à pied, on glisse en arrière
+     (SLIP_BACK) en pédalant dans le vide ; à skis ou en luge, on ne peut plus pousser vers le haut ; en sautant, on
+     ne gagne rien vers le haut (body.slipSlope garde la pente quittée). */
 (() => {
   "use strict";
 
@@ -118,6 +123,7 @@
     let best = null;
     let bestY = Infinity;
     for (const surface of map.surfaces) {
+      if (surface.hold && body.ground !== surface) continue;
       const y = surfaceY(surface, body.x, t);
       if (y === null || y < body.y - STEP_UP || y > body.y + range || passing(body, surface, y)) continue;
       if (y < bestY) { best = surface; bestY = y; }
@@ -129,6 +135,7 @@
   function landing(body, map, before, t) {
     let best = null;
     for (const surface of map.surfaces) {
+      if (surface.hold) continue;
       const y = surfaceY(surface, body.x, t);
       // Un sol plein ne se traverse jamais : en tombant contre une pente raide, on remonte dessus.
       const lift = surface.solid ? STEP_UP : surface.move ? 6 : 1;
@@ -156,6 +163,10 @@
     bounce(body);
   }
   const slopeOf = (surface) => (surface.x2 > surface.x1 ? (surface.y2 - surface.y1) / (surface.x2 - surface.x1) : 0);
+  // Les pentes qu'on ne remonte pas (surface slip) : à partir de quelle raideur, et à quelle vitesse on redescend.
+  const SLIP_MIN = 0.12;
+  const SLIP_BACK = 120;
+  const slipOf = (surface) => (surface?.slip && Math.abs(slopeOf(surface)) > SLIP_MIN ? slopeOf(surface) : 0);
 
   // Glisse sur la neige (surface glide, body.gear) : voir GEAR.
   function glideStep(body, gear, dir, dt) {
@@ -166,7 +177,7 @@
     let hold = gear.friction * (body.ground.glide > 1 ? body.ground.glide : 1) + gear.drag * body.vx * body.vx;
     body.braking = Boolean(dir && sign && dir !== sign && Math.abs(body.vx) > 30);
     if (body.braking) hold += gear.brake;
-    else if (dir && body.vx * dir < gear.pushMax) {
+    else if (dir && body.vx * dir < gear.pushMax && !(dir * slipOf(body.ground) < 0)) {
       body.vx += dir * gear.push * dt;
       hold = dir === sign ? 0 : hold;
     }
@@ -428,6 +439,8 @@
     body.airGlide = Boolean(gliding);
     body.braking = false;
     body.sliding = Boolean(slide) || Boolean(gliding && body.gear === "luge");
+    if (body.ground) body.slipSlope = slipOf(body.ground);
+    const uphill = Boolean(dir && body.slipSlope && dir * body.slipSlope < 0);
     if (gliding && body.ground) glideStep(body, gear, dir, dt);
     else if (gliding) body.vx -= Math.sign(body.vx) * Math.min(Math.abs(body.vx), 30 * dt);
     else if (slide) {
@@ -440,9 +453,12 @@
         const max = slideSpeed / Math.hypot(1, (y2 - y1) / Math.max(1, x2 - x1));
         body.vx = Math.max(-max, Math.min(max, body.vx + slope * SLIDE_ACCEL * 0.35 * dt));
       } else body.vx = Math.max(-SLIDE_MAX, Math.min(SLIDE_MAX, body.vx + slope * SLIDE_ACCEL * dt));
+    } else if (uphill && body.ground) {
+      // Une pente qu'on ne remonte pas : on pédale, et on glisse en arrière.
+      body.vx = Math.sign(body.slipSlope) * SLIP_BACK;
     } else {
       const blow = map.wind ? map.wind(body.x, body.y, t) : 0;
-      const target = dir * WALK * (body.pace || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
+      const target = (uphill ? 0 : dir) * WALK * (body.pace || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
       const accel = body.ground ? ACCEL : AIR_ACCEL;
       // En l'air, on garde l'élan d'un toboggan ou d'un jet tant qu'on va dans le même sens.
       const keep = !body.ground && Math.abs(body.vx) > WALK && Math.sign(body.vx) === (dir || Math.sign(body.vx));

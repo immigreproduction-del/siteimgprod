@@ -9,6 +9,8 @@
    - surfaces glide : la neige où l'on glisse si l'on porte body.gear ("ski" ou "luge", voir GEAR dans physics.js ; il voyage
      avec les drapeaux) : la pente accélère, ← / → freinent (body.braking), un rebord fait décoller, un atterrissage
      trop dur fait tomber (body.crash = body.time, CRASH_T secondes au sol) ; la carte pose et retire body.gear ;
+   - surfaces slip : une pente qu'on ne remonte ni à pied (on glisse en arrière) ni en poussant ; surfaces hold : une
+     plateforme où seule la carte nous pose (body.ground), jamais en tombant dessus (voir physics.js) ;
    - exits : bords de l'écran (left/right/top/bottom) ou portes vers une autre carte ;
    - paintSky / paintBack / paintFront : décor dessiné une fois ;
    - animateSky / animate / animateFront : ce qui bouge, à chaque image (animate et animateFront
