@@ -1326,26 +1326,6 @@
     return { x, y, draw: () => {
       if (f.phase === "peche") drawFirminRod(ctxRef, t);
       drawPerson(ctxRef, FIRMIN, x, y, now);
-      // Le bonnet à pompon, par-dessus (c'est sa tête qu'on reconnaît de loin).
-      const head = y - topOf(FIRMIN.person) * (f.sit ? 0.82 : 1) + 4;
-      ctxRef.save();
-      ctxRef.translate(x, head);
-      ctxRef.rotate(FIRMIN.person.windLean || 0);
-      ctxRef.fillStyle = "#c8323a";
-      ctxRef.strokeStyle = INK;
-      ctxRef.lineWidth = 1.8;
-      ctxRef.beginPath();
-      ctxRef.arc(0, 2, 11, Math.PI, 0);
-      ctxRef.closePath();
-      ctxRef.fill();
-      ctxRef.stroke();
-      ctxRef.fillStyle = "#f4ecd8";
-      ctxRef.fillRect(-11, 0, 22, 4);
-      ctxRef.beginPath();
-      ctxRef.arc(0, -10, 3.6, 0, TAU);
-      ctxRef.fill();
-      ctxRef.stroke();
-      ctxRef.restore();
       breathe(FIRMIN.person.id, x + (f.d || -1) * 2, y - (f.sit ? 44 : 52), f.d || -1, t, cold);
     } };
   }
@@ -1450,25 +1430,53 @@
     { y: 70, h: 140, hue: [120, 220, 255], speed: 0.09, amp: 38, f: 0.0085, alpha: 0.35 },
     { y: 165, h: 120, hue: [190, 120, 255], speed: 0.17, amp: 30, f: 0.011, alpha: 0.3 },
   ];
+  // Peinte en petit (1 px de calque = 4 px de carte, colonnes jointives) puis agrandie en lissant : pas de couture.
+  const AURORA_K = 4;
+  const AURORA_H = 360;
+  let auroraCanvas = null;
+  const strips = new Map();
+  function strip([cr, cg, cb]) {
+    const key = `${cr},${cg},${cb}`;
+    if (strips.has(key)) return strips.get(key);
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 64;
+    const c = canvas.getContext("2d");
+    const g = c.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+    g.addColorStop(0.25, `rgba(${cr}, ${cg}, ${cb}, 1)`);
+    g.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 1, 64);
+    strips.set(key, canvas);
+    return canvas;
+  }
   function aurora(ctx, t, on) {
-    ctx.save();
-    ctx.globalCompositeOperation = "destination-over";
+    if (!auroraCanvas) {
+      auroraCanvas = document.createElement("canvas");
+      auroraCanvas.width = W / AURORA_K;
+      auroraCanvas.height = AURORA_H / AURORA_K;
+    }
+    const c = auroraCanvas.getContext("2d");
+    c.clearRect(0, 0, auroraCanvas.width, auroraCanvas.height);
     for (const r of RIBBONS) {
-      const [cr, cg, cb] = r.hue;
-      for (let x = 0; x < W; x += 5) {
+      const sprite = strip(r.hue);
+      for (let i = 0; i < auroraCanvas.width; i += 1) {
+        const x = i * AURORA_K;
         const wave = Math.sin(x * r.f + t * r.speed) * r.amp + Math.sin(x * r.f * 2.3 - t * r.speed * 1.7) * r.amp * 0.4;
-        const top = r.y + wave;
         const pulse = 0.55 + 0.45 * Math.sin(x * 0.02 + t * 0.6 + r.y) * Math.sin(x * 0.007 - t * 0.25);
         const a = on * r.alpha * Math.max(0, pulse);
-        if (a < 0.02) continue;
-        const g = ctx.createLinearGradient(0, top, 0, top + r.h);
-        g.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-        g.addColorStop(0.25, `rgba(${cr}, ${cg}, ${cb}, ${a})`);
-        g.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-        ctx.fillStyle = g;
-        ctx.fillRect(x, top, 5, r.h);
+        if (a < 0.01) continue;
+        c.globalAlpha = a;
+        c.drawImage(sprite, i, (r.y + wave) / AURORA_K, 1, r.h / AURORA_K);
       }
     }
+    c.globalAlpha = 1;
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(auroraCanvas, 0, 0, W, AURORA_H);
     ctx.restore();
   }
   function animateLight(ctx, t, sky) {
@@ -1499,15 +1507,15 @@
     const night = smooth(0.45, 0.85, dark);
     if (night > 0.01) {
       aurora(ctx, t, night);
-      // L'aurore se reflète sur la glace.
+      // L'aurore se reflète sur la glace : quelques lueurs douces qui dérivent lentement.
       ctx.save();
       polyPath(ctx, ICE_POLY);
       ctx.clip();
       ctx.globalCompositeOperation = "lighter";
-      for (let x = 60; x < 1000; x += 8) {
-        const a = night * 0.09 * (0.5 + 0.5 * Math.sin(x * 0.012 + t * 0.4));
-        ctx.fillStyle = `rgba(90, 255, 180, ${a})`;
-        ctx.fillRect(x, 556 + Math.sin(x * 0.03 + t) * 2, 6, 30);
+      for (let k = 0; k < 4; k += 1) {
+        const x = 160 + mod(k * 260 + t * (4 + k), 900);
+        const a = night * 0.14 * (0.6 + 0.4 * Math.sin(t * 0.5 + k * 2));
+        glow(ctx, x, 572, 150, a, k % 2 ? "120, 220, 255" : "90, 255, 180", 0.14);
       }
       ctx.restore();
     }
