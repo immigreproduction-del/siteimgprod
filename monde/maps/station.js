@@ -677,22 +677,24 @@
   // redescendent en télésiège (sur le siège 0, à l'heure : 216 s = 6 tours de télésiège).
   const CYCLE = 216;
   const G = -60;
+  // Attablés, on est assis sur les chaises de la terrasse : le buste au-dessus de la barrière.
+  const SEATED = 572;
   const crew = [
     {
-      ...npc("solene", "Solène", { c: 8, e: 1, h: 6, p: persoOf(4) }), skis: SKI_COLORS[2], face: 1, group: 0, off: 108, plant: 222,
+      ...npc("solene", "Solène", { c: 8, e: 1, h: 6, p: persoOf(4) }), skis: SKI_COLORS[2], face: -1, group: 0, off: 108, plant: 222,
       keys: journey([
         { to: [G, GROUND_Y] }, { to: [210, GROUND_Y], act: "walk", skis: "shoulder" }, { to: [210, GROUND_Y], act: "wait", dur: 1.4, skis: "plant" },
-        { to: [150, 588], act: "hop", dur: 0.7, skis: "planted" }, { to: [150, 588], act: "sit", until: 150, skis: "planted" },
+        { to: [196, SEATED], act: "hop", dur: 0.7, skis: "planted" }, { to: [196, SEATED], act: "sit", until: 150, skis: "planted" },
         { to: [210, GROUND_Y], act: "hop", dur: 0.7, skis: "planted" }, { to: [210, GROUND_Y], act: "wait", dur: 1.2, skis: "shoulder" },
         { to: [G, GROUND_Y], act: "walk", skis: "shoulder" }, { to: [G, GROUND_Y], act: "off", until: CYCLE },
       ]),
     },
     {
-      ...npc("bertrand", "Bertrand", { c: 4, e: 2, h: 3, p: persoOf(1), a: 2 }), skis: SKI_COLORS[1], face: -1, group: 0, off: 108, plant: 240,
+      ...npc("bertrand", "Bertrand", { c: 4, e: 2, h: 3, p: persoOf(1), a: 2 }), skis: SKI_COLORS[1], face: 1, group: 0, off: 108, plant: 240,
       keys: journey([
         { to: [G - 40, GROUND_Y] }, { to: [G - 40, GROUND_Y], act: "wait", dur: 0.6 }, { to: [232, GROUND_Y], act: "walk", skis: "shoulder" },
-        { to: [232, GROUND_Y], act: "wait", dur: 1.4, skis: "plant" }, { to: [104, 588], act: "hop", dur: 0.8, skis: "planted" },
-        { to: [104, 588], act: "sit", until: 150.4, skis: "planted" }, { to: [232, GROUND_Y], act: "hop", dur: 0.8, skis: "planted" },
+        { to: [232, GROUND_Y], act: "wait", dur: 1.4, skis: "plant" }, { to: [96, SEATED], act: "hop", dur: 0.8, skis: "planted" },
+        { to: [96, SEATED], act: "sit", until: 150.4, skis: "planted" }, { to: [232, GROUND_Y], act: "hop", dur: 0.8, skis: "planted" },
         { to: [232, GROUND_Y], act: "wait", dur: 1, skis: "shoulder" }, { to: [G, GROUND_Y], act: "walk", skis: "shoulder" },
         { to: [G, GROUND_Y], act: "off", until: CYCLE },
       ]),
@@ -701,7 +703,7 @@
       ...npc("jo", "Mamie Jo", { c: 11, e: 0, h: 9, p: persoOf(7), a: 3 }), skis: SKI_COLORS[5], face: 1, group: 1, off: 0, plant: 606,
       keys: journey([
         { to: [G, GROUND_Y] }, { to: [588, GROUND_Y], act: "walk", skis: "shoulder" }, { to: [588, GROUND_Y], act: "wait", dur: 1.2, skis: "plant" },
-        { to: [470, 588], act: "hop", dur: 0.8, skis: "planted" }, { to: [470, 588], act: "sit", until: 140, skis: "planted" },
+        { to: [440, SEATED], act: "hop", dur: 0.8, skis: "planted" }, { to: [440, SEATED], act: "sit", until: 140, skis: "planted" },
         { to: [596, GROUND_Y], act: "hop", dur: 0.8, skis: "planted" }, { to: [596, GROUND_Y], act: "wait", dur: 1, skis: "shoulder" },
         { to: [1150, GROUND_Y], act: "walk", skis: "shoulder" }, { to: [1042, 533], act: "walk", speed: 46, skis: "shoulder" },
         { to: [1012, 533], act: "walk", skis: "shoulder" }, { to: [1012, 533], act: "wait", until: 159.6, skis: "shoulder" },
@@ -713,8 +715,8 @@
       ...npc("kevin", "Kevin", { c: 2, e: 3, h: 1, p: persoOf(5) }), skis: SKI_COLORS[3], face: -1, group: 1, off: 0, plant: 622,
       keys: journey([
         { to: [G - 50, GROUND_Y] }, { to: [G - 50, GROUND_Y], act: "wait", dur: 0.8 }, { to: [606, GROUND_Y], act: "walk", skis: "shoulder" },
-        { to: [606, GROUND_Y], act: "wait", dur: 1.2, skis: "plant" }, { to: [524, 588], act: "hop", dur: 0.8, skis: "planted" },
-        { to: [524, 588], act: "sit", until: 140.5, skis: "planted" }, { to: [614, GROUND_Y], act: "hop", dur: 0.8, skis: "planted" },
+        { to: [606, GROUND_Y], act: "wait", dur: 1.2, skis: "plant" }, { to: [548, SEATED], act: "hop", dur: 0.8, skis: "planted" },
+        { to: [548, SEATED], act: "sit", until: 140.5, skis: "planted" }, { to: [614, GROUND_Y], act: "hop", dur: 0.8, skis: "planted" },
         { to: [614, GROUND_Y], act: "wait", dur: 0.8, skis: "shoulder" }, { to: [1150, GROUND_Y], act: "walk", skis: "shoulder" },
         { to: [1042, 533], act: "walk", speed: 46, skis: "shoulder" }, { to: [1036, 533], act: "walk", skis: "shoulder" },
         { to: [1036, 533], act: "wait", until: 159.6, skis: "shoulder" },
@@ -1282,8 +1284,8 @@
 
   // ---------- Le panneau des pistes et l'écriteau de la porte ----------
 
-  function signs(c) {
-    // Un poteau planté à gauche, une flèche vers les pistes.
+  // Un poteau planté à gauche, une flèche vers les pistes : devant les gens (on passe derrière).
+  function signpost(c) {
     c.save();
     c.lineJoin = "round";
     c.fillStyle = "#6b3f22";
@@ -1312,9 +1314,16 @@
     c.textBaseline = "middle";
     c.fillStyle = "#fff4dc";
     c.fillText("PISTES", 50, 576);
-    // L'écriteau pendu à la porte du chalet, tant qu'il est fermé.
+    c.restore();
+  }
+  // L'écriteau pendu à la porte du chalet (sous la vitre), tant qu'il est fermé.
+  function signs(c) {
+    c.save();
+    c.lineJoin = "round";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
     if (!Maps[CHALET_TO]?.name) {
-      c.translate(320, 538);
+      c.translate(320, 580);
       c.rotate(Math.sin((performance.now() / 1000) * 1.3) * 0.04);
       c.strokeStyle = "#3a2a1a";
       c.lineWidth = 1.2;
@@ -1477,7 +1486,7 @@
     for (const n of crew) if (!n.at.off && !(n.at.ride && (n.at.ride.part === "back" || n.at.ride.part === "down"))) drawCrew(ctx, n, now, t, cold);
     // Ceux qui sont derrière la roue, la barrière des terrasses devant ceux qui y sont assis.
     over(ctx, cuts?.lift, crew.filter((n) => n.at.ride && (n.at.ride.part === "back" || n.at.ride.part === "down")).map((n) => [n.at.x - 40, n.at.y - 90, 80, 100]));
-    over(ctx, cuts?.terraceRail, crew.filter((n) => n.at.sit && !n.at.ride).map((n) => [n.at.x - 40, n.at.y - 90, 80, 100]));
+    over(ctx, cuts?.terraceRail, crew.filter((n) => n.at.sit && !n.at.ride).map((n) => [n.at.x - 40, n.at.y - 90, 80, 120]));
     over(ctx, cuts?.deckRail, crew.filter((n) => !n.at.off && !n.at.ride && n.at.y === 533).map((n) => [n.at.x - 40, n.at.y - 90, 80, 100]));
 
     // La buée des joueurs (à hauteur de bouche).
@@ -1495,7 +1504,7 @@
     drawPerson(c, n, at.x, at.y, 1, now);
     breathe(n.person, at.x, at.y - topOf(n.person) * 0.52, body.d || 1, t, cold);
     // Une tasse fumante devant ceux qui sont attablés.
-    if (at.sit && !at.ride) mug(c, at.x + n.face * 16, 551, t + n.face, 1);
+    if (at.sit && !at.ride) mug(c, at.x + n.face * 20, 551, t + n.face, 1);
   }
   function animateFront(ctx, t, crowd) {
     inFront(ctx, t, crowd);
@@ -1505,6 +1514,7 @@
   // Ce qui repasse devant les gens : la roue et la cabine devant les passagers qui passent derrière, les barrières
   // devant ceux qui sont sur la plateforme (pas les passagers : on doit voir leur siège), l'escalier et les terrasses.
   function inFront(ctx, t, crowd) {
+    signpost(ctx);
     if (!cuts) return;
     const rects = (test) => crowd.filter((p) => test(p)).map(personRect);
     over(ctx, cuts.lift, rects((p) => behindWheel(p, t)));
@@ -1535,7 +1545,7 @@
     { x: 1016, y: 404, r: 56, at: 0.64, rgb: LAMP },       // les lampes sous la roue
     { x: 1082, y: 418, r: 50, at: 0.63, rgb: LAMP },
   ];
-  const WINDOWS = [[163, 360, 50], [327, 360, 56], [492, 360, 50], [145, 530, 50], [490, 530, 50], [320, 545, 46], [925, 470, 64]];
+  const WINDOWS = [[163, 360, 50], [327, 360, 56], [492, 360, 50], [145, 530, 50], [490, 530, 50], [925, 470, 64]];
   function lampLevel(l, i, light, t) {
     const k = smooth(l.at, l.at - 0.12, light);
     // Le raté : en s'allumant, elle clignote deux ou trois fois.
@@ -1561,6 +1571,7 @@
         const touched = l.lantern !== undefined && t - fx.lantern[l.lantern] < 1.2 ? 1.6 : 1;
         glow(ctx, l.x, l.y, l.r * touched, 0.55 * k * buzz * (0.92 + 0.08 * Math.sin(t * (7 + i))), l.rgb);
       });
+      doorGlass(ctx, on, t);
       // Les lampes sur la neige, le reflet des terrasses.
       glow(ctx, 663, GROUND_Y - 2, 110, 0.35 * lampLevel(LAMPS[0], 0, light, t), LAMP, 0.2);
       glow(ctx, 320, GROUND_Y - 4, 160, 0.3 * on, WARM, 0.16);
@@ -1579,6 +1590,31 @@
       bulbs(ctx, t, bulbOn);
     }
     overlay(ctx, t);
+  }
+
+  // La vitre de la porte : ses six carreaux remplis d'une lumière chaude (dessinés, pour ne pas allumer le bois),
+  // un halo doux autour, et la lumière qui tombe sur le perron.
+  const DOOR_PANES = [[300, 520, 16, 16.5], [321, 520, 17.5, 16.5], [300, 539.5, 16, 15.5], [321, 539.5, 17.5, 15.5]];
+  function doorGlass(ctx, on, t) {
+    ctx.globalAlpha = 1;
+    const a = on * (0.95 + 0.05 * Math.sin(t * 2.3));
+    const fill = ctx.createLinearGradient(0, 494, 0, 556);
+    fill.addColorStop(0, `rgba(255, 226, 140, ${0.9 * a})`);
+    fill.addColorStop(1, `rgba(255, 170, 70, ${0.8 * a})`);
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (const [x, y, w, h] of DOOR_PANES) ctx.roundRect(x, y, w, h, 1.5);
+    // L'imposte en demi-lune, coupée par son montant.
+    ctx.moveTo(296, 507.5);
+    ctx.ellipse(320, 507.5, 24, 13.5, 0, Math.PI, Math.PI * 1.47);
+    ctx.lineTo(317.5, 507.5);
+    ctx.closePath();
+    ctx.moveTo(322.5, 507.5);
+    ctx.ellipse(320, 507.5, 24, 13.5, 0, Math.PI * 1.53, 0);
+    ctx.closePath();
+    ctx.fill();
+    glow(ctx, 320, 528, 44, 0.22 * a, WARM);
+    glow(ctx, 320, 604, 52, 0.18 * a, WARM, 0.3);
   }
 
   // Les bulles et les flèches, au-dessus du voile de la nuit.
@@ -1627,7 +1663,7 @@
     art: {
       decor: "/assets/monde/station/station.webp?v=1",
       chair: "/assets/monde/station/siege.webp?v=1",
-      lights: "/assets/monde/station/lumieres.webp?v=1",
+      lights: "/assets/monde/station/lumieres.webp?v=2",
     },
     spawn: { x: 1100, y: 531, d: -1 },
     surfaces,
