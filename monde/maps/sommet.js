@@ -1456,6 +1456,8 @@
     climbs: [ZONE],
     depth: (y, body) => scaleAt(y ?? body.y),
     wind,
+    // Tout le sol est de la neige : les pas crissent (app.js).
+    steps: "snow",
     sky: { colors: ["#2a63d8", "#5d9ff0", "#c4e2ff", "#ffe6c4"], bottom: 460 },
     exits: [
       // Le sentier de crête, au premier plan à droite : retour au haut des Pistes.
