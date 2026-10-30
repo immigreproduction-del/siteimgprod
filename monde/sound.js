@@ -482,16 +482,37 @@
       wobble(osc.frequency, 18, 30, 0, 0.5);
     },
     crunch: (o) => { for (let i = 0; i < 4; i += 1) hiss(o, { t0: i * 0.07, dur: 0.05, vol: 0.12, freq: 1800 + Math.random() * 1500, q: 0.9 }); },
-    // Un pas dans la neige : le pied qui tasse (souffle sourd) et la neige qui craque en grains (crouch).
-    // Jamais deux pas pareils ; k (0 à 1) : poudreuse légère → neige croûtée qui craque plus.
+    // Un pas dans la neige, le « crouch » : la botte écrase la neige tassée en centaines de petits
+    // craquements serrés, talon puis plante, sur un souffle sourd. Chaque pas est tiré au sort ;
+    // k (0 à 1) : plus on va vite, plus le pas est court et sec.
     snowstep: (o, k = 0.5) => {
-      const len = 0.13 + Math.random() * 0.06;
-      hiss(o, { dur: len, vol: 0.05, type: "lowpass", freq: 700 + Math.random() * 300, q: 0.7, attack: 0.012, brown: true });
-      hiss(o, { dur: len * 0.9, vol: 0.035, freq: 1100 + Math.random() * 500, f1: 600, q: 1.2, attack: 0.008 });
-      const grains = 5 + Math.floor(Math.random() * 4 + k * 4);
-      for (let i = 0; i < grains; i += 1) {
-        hiss(o, { t0: (i / grains) * len * 0.85 + Math.random() * 0.012, dur: 0.012 + Math.random() * 0.012, vol: 0.03 + k * 0.03 + Math.random() * 0.02, freq: 1800 + Math.random() * 2600, q: 2.5, attack: 0.002 });
+      const rate = audio.sampleRate;
+      const len = (0.24 - k * 0.06) * (0.9 + Math.random() * 0.2);
+      const buffer = audio.createBuffer(1, Math.ceil(len * rate), rate);
+      const data = buffer.getChannelData(0);
+      const heel = 0.3 + Math.random() * 0.08;
+      const decay = Math.exp(-1 / (0.0025 * rate));
+      let click = 0;
+      for (let i = 0; i < data.length; i += 1) {
+        const t = i / data.length;
+        const env = t < heel ? 0.75 * Math.sin((t / heel) * Math.PI) : Math.sin(((t - heel) / (1 - heel)) * Math.PI) ** 0.6;
+        if (Math.random() < env * 900 / rate) click = Math.max(click, 0.35 + Math.random() * 0.65);
+        click *= decay;
+        data[i] = (Math.random() * 2 - 1) * (click + env * 0.12);
       }
+      const src = audio.createBufferSource();
+      src.buffer = buffer;
+      const band = audio.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = 1500 + Math.random() * 700;
+      band.Q.value = 0.6;
+      const gain = audio.createGain();
+      gain.gain.value = 0.32;
+      src.connect(band);
+      band.connect(gain);
+      gain.connect(o);
+      src.start(now());
+      hiss(o, { dur: len * 0.7, vol: 0.06, type: "lowpass", freq: 260 + Math.random() * 80, q: 0.7, attack: 0.01, brown: true });
     },
     spell: (o) => {
       [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(o, { type: "triangle", f0: f, t0: i * 0.06, dur: 0.35, vol: 0.06 }));

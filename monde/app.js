@@ -986,8 +986,8 @@
   }
 
   // Bruits de pas : une carte qui le dit (map.steps : "snow", ou (body) => "snow" | null selon l'endroit)
-  // fait craquer chaque pas de ceux qui marchent au sol. Un pas tous les STRIDE px parcourus.
-  const STRIDE = 34;
+  // fait craquer chaque pas de ceux qui marchent au sol. Un pas tous les STRIDE px parcourus (≈ 4 pas/s en marchant).
+  const STRIDE = 60;
   const STEP_SOUNDS = { snow: "snowstep" };
   function footsteps(person, vol) {
     const { body, anim } = person;
@@ -1002,7 +1002,7 @@
     anim.stride = (anim.stride || 0) + Math.abs(body.x - last);
     if (anim.stride < STRIDE) return;
     anim.stride = 0;
-    Sound.play(name, { x: body.x, vol: vol * 0.9, k: Math.min(1, Math.abs(body.vx) / 400) });
+    Sound.play(name, { x: body.x, vol: vol * 0.9, k: Math.min(1, Math.abs(body.vx) / 250) });
   }
 
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
