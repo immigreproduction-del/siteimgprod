@@ -202,7 +202,7 @@
   // précédent. L'annonce, la cloche, l'entrée en gare (il ralentit), l'arrêt, les portes, le sifflet, le départ.
   const PERIOD = 180;
   const OFFSET = 0;            // la navette part d'ici à chaque multiple de PERIOD (Armadillo : décalée)
-  const T = { announce: 130, bell: 142, arrive: 148, stop: 157, open: 158.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
+  const T = { announce: 127, bell: 142, arrive: 148, stop: 157, open: 158.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
   const RAIL_Y = 858;          // le rail de devant, où roulent les roues
   const LOCO = 360;
   const CAR = 430;
