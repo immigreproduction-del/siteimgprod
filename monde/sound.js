@@ -1083,6 +1083,17 @@
           if (g > 0.3) hiss(placed(out, 0.5), { dur: 1.2 + Math.random(), vol: 0.02 * g, type: "bandpass", freq: 1200 + Math.random() * 900, f1: 1800 + Math.random() * 1200, q: 6, attack: 0.4 });
         })];
     },
+    // Le Télésiège : le vent en altitude, qui enfle et retombe, un sifflement dans les câbles, le câble qui grince
+    // de temps en temps et, très loin, le ronron de la poulie motrice.
+    telesiege: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 420, q: 0.5, vol: 0.08 });
+      const whistle = loop(out, { brown: false, type: "bandpass", freq: 1500, q: 12, vol: 0.006 });
+      const hum = loop(out, { type: "lowpass", freq: 120, vol: 0.05 });
+      return [wind, whistle, hum, lfo(wind.gain.gain, 0.09, 0.05), lfo(wind.filter.frequency, 0.13, 140),
+        lfo(whistle.filter.frequency, 0.21, 300), lfo(whistle.gain.gain, 0.17, 0.005),
+        every(5, 11, () => SFX.creak(placed(out, 0.35))),
+        every(8, 18, () => hiss(placed(out, 0.4), { dur: 1.6, vol: 0.04, type: "bandpass", freq: 700, f1: 1300, q: 2, attack: 0.6 }))];
+    },
     // Le Grand Erg : le vent sur le sable, qui enfle à chaque rafale et rugit dans la tempête de sable (la même pour
     // tous : erg.js la calcule sur l'horloge commune), le sable qui crépite, un sifflement au loin, et la nuit,
     // les grillons.

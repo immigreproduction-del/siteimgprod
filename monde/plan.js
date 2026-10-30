@@ -87,8 +87,8 @@
     if (!isOpen()) return;
     const counts = options.counts();
     const friends = options.friends();
-    // Seulement les lieux (Maps porte aussi des outils, comme share).
-    const known = (id) => Boolean(Maps[id]?.name);
+    // Seulement les lieux (Maps porte aussi des outils, comme share), pas les trajets (le Télésiège : map.trip).
+    const known = (id) => Boolean(Maps[id]?.name) && !Maps[id].trip;
     const street = STREET.filter(known);
     const placed = new Set([...street, ...Object.keys(ABOVE), ...INSIDE]);
     const inside = [...INSIDE.filter(known), ...Object.keys(Maps).filter((id) => known(id) && !placed.has(id))];

@@ -862,11 +862,14 @@
       accumulator += dt;
       enterDoor(now);
       enterCounter();
-      world.me.body.k = world.leaving ? 0 : world.keys;
+      // Une carte immobile (le Télésiège) : on y est assis, ni touches ni physique ; la carte place les persos.
+      const still = Boolean(world.map.still);
+      world.me.body.k = world.leaving || still ? 0 : world.keys;
       let t = clock() - accumulator;
       while (accumulator >= STEP) {
         t += STEP;
         world.map.t = t;
+        if (still) { accumulator -= STEP; continue; }
         for (const person of world.people.values()) {
           person.body.prevX = person.body.x;
           person.body.prevY = person.body.y;
@@ -1221,7 +1224,8 @@
 
     // Les personnages, du fond vers l'avant (les plus bas devant).
     const list = crowd.sort((left, right) => left.body.y - right.body.y || (left.isMe ? 1 : 0) - (right.isMe ? 1 : 0));
-    for (const person of list) {
+    // Une carte qui les dessine elle-même (map.drawsPeople, dans animate) : seulement les pseudos et bulles ici.
+    for (const person of world.map.drawsPeople ? [] : list) {
       const body = person.body;
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
       // Sur la terre, les pieds s'enfoncent un peu dans l'herbe (en douceur, pour ne pas sauter au décollage).
