@@ -209,7 +209,7 @@
   // précédent. L'annonce, la cloche, l'entrée en gare (il ralentit), l'arrêt, les portes, le sifflet, le départ.
   const PERIOD = 180;
   const OFFSET = 0;            // la navette part d'ici à chaque multiple de PERIOD (Armadillo : décalée)
-  const T = { announce: 127, bell: 142, arrive: 148, stop: 157, open: 158.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
+  const T = { announce: 116, bell: 131, arrive: 137, stop: 146, open: 147.4, call: 169, whistle: 174, close: 176.4, shut: 177.4, horn: 178.6, leave: 10 };
   const RAIL_Y = 858;          // le rail de devant, où roulent les roues
   const LOCO = 360;
   const CAR = 430;
@@ -227,7 +227,12 @@
     for (let i = 0; i < CARS; i += 1) for (const o of DOOR_AT) list.push(carLeft(head, i) + o);
     return list;
   };
-  const DOORS = doorsOf(STOP);
+  // Le train roule de droite à gauche : il entre par la droite et repart vers la gauche. Son mouvement et ses
+  // sprites sont décrits comme s'il allait vers la droite (head : le nez de la loco), puis tout est retourné
+  // autour du milieu de la gare au dessin (MIR), les portes et les sons aussi.
+  const MIR = (x) => 1672 - x;
+  const mirrored = (c) => { c.translate(1672, 0); c.scale(-1, 1); };
+  const DOORS = doorsOf(STOP).map(MIR);
 
   function passenger(t) {
     const n = Math.floor(t / PERIOD);
@@ -488,6 +493,7 @@
 
   const RES = 1.6;
   const TOP = 548;             // le haut des sprites du train (illustration)
+  let backwardText = false;
   function sprite(w, h, draw) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(w * RES);
@@ -496,6 +502,14 @@
     c.scale(RES, RES);
     c.lineJoin = "round";
     c.lineCap = "round";
+    // Les sprites du train retourné : leurs inscriptions sont écrites à l'envers, pour se lire à l'endroit une
+    // fois le train retourné.
+    if (backwardText) {
+      for (const name of ["fillText", "strokeText"]) {
+        const write = c[name].bind(c);
+        c[name] = (text, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); write(text, 0, 0); c.restore(); };
+      }
+    }
     draw(c);
     return canvas;
   }
@@ -920,10 +934,15 @@
   let sprites = null;
   const trainSprites = () => {
     if (!sprites) {
+      backwardText = true;
+      const loco = locoSprite();
+      const cars = Array.from({ length: CARS }, (_, i) => carSprite(i));
+      const empty = Array.from({ length: CARS }, (_, i) => carSprite(i, true));
+      backwardText = false;
       sprites = {
-        loco: locoSprite(),
-        cars: Array.from({ length: CARS }, (_, i) => carSprite(i)),
-        empty: Array.from({ length: CARS }, (_, i) => carSprite(i, true)),
+        loco,
+        cars,
+        empty,
         floco: freightLocoSprite(),
         wagons: Object.fromEntries([...new Set(WAGONS)].map((kind) => [kind, wagonSprite(kind)])),
       };
@@ -954,6 +973,8 @@
 
   function drawPassengerTrain(c, train, t, crowd, mask) {
     const sp = trainSprites();
+    c.save();
+    mirrored(c);
     const head = train.head;
     const angle = (head / 32) % TAU;
     const shake = train.speed > 20 ? Math.sin(t * 40) * 0.8 : 0;
@@ -1008,6 +1029,7 @@
       const doorX = carLeft(head, ride.car) + DOOR_AT[ride.side];
       seated(c, person, doorX, shake, train);
     }
+    c.restore();
   }
 
   // Les deux battants d'une porte coulissante (open : 0 fermée, 1 ouverte), coupés au cadre.
@@ -2675,10 +2697,10 @@
     // En arrière-plan, le minuteur ne passe qu'une fois par seconde : les trois coups partent d'un bloc.
     if (away && passed(T.bell)) [0, 900, 1800].forEach((ms) => setTimeout(() => sfx("cloche", 702, 460, 0.9), ms));
     else if (!away) for (const at of [T.bell, T.bell + 0.9, T.bell + 1.8]) if (passed(at)) ring(t);
-    if (passed(T.arrive)) sfx("klaxon", 40, undefined, 0.8);
-    if (passed(T.arrive + 5.5)) sfx("freins", 1200, undefined, 0.7);
+    if (passed(T.arrive)) sfx("klaxon", MIR(40), undefined, 0.8);
+    if (passed(T.arrive + 5.5)) sfx("freins", MIR(1200), undefined, 0.7);
     if (passed(T.stop)) {
-      sfx("steam", 1500, undefined, 0.8);
+      sfx("steam", MIR(1500), undefined, 0.8);
       wake(t, "C'est mon train ?… Non.");
     }
     if (passed(T.open - 0.8)) sfx("portes", 836, undefined, 0.6);
@@ -2693,21 +2715,21 @@
       if (w) say("chef", w.x / K, w.y / K - 150, "PRRRT !", t, { dur: 1.6 });
     }
     if (passed(T.close)) sfx("portes", 836, undefined, 0.6);
-    if (passed(T.horn)) sfx("klaxon", 1600, undefined, 0.7);
+    if (passed(T.horn)) sfx("klaxon", MIR(1600), undefined, 0.7);
     // Le départ : un vrai enregistrement (pistons qui démarrent, sifflet), lancé 3 s avant que les roues
     // tournent : il commence par la mise en pression. La loco fume au rythme des pistons.
-    if (passed(PERIOD - 3)) sfx("depart", STOP - 50, undefined, 1);
+    if (passed(PERIOD - 3)) sfx("depart", MIR(STOP - 50), undefined, 1);
     if (train && train.state === "depart") {
       const beat = Math.floor(Math.sqrt(train.phase * 9));
       if (beat !== timeline.beat) {
         timeline.beat = beat;
-        puff(train.head - 46, 552, 2, t);
+        puff(MIR(train.head - 46), 552, 2, t, 1, 1);
       }
     }
-    if (train && train.speed > 20 && Math.floor(t * train.speed / 160) !== Math.floor((t - 0.016) * train.speed / 160)) sfx("clac", clamp(train.head - LENGTH / 2, 40, 1630), undefined, 0.35);
-    if (train && train.speed > 20 && Math.floor(t / 1.5) !== Math.floor((t - 0.016) / 1.5)) sfx("roulement", clamp(train.head - LENGTH / 2, 40, 1630), undefined, 0.5);
-    if (train && train.state === "arrive" && Math.floor(t / 0.7) !== Math.floor((t - 0.016) / 0.7)) puff(train.head - 46, 552, 1, t);
-    if (train && train.state === "quai" && Math.floor(t / 2.4) !== Math.floor((t - 0.016) / 2.4)) puff(train.head - 46, 556, 1, t, 0.5);
+    if (train && train.speed > 20 && Math.floor(t * train.speed / 160) !== Math.floor((t - 0.016) * train.speed / 160)) sfx("clac", clamp(MIR(train.head - LENGTH / 2), 40, 1630), undefined, 0.35);
+    if (train && train.speed > 20 && Math.floor(t / 1.5) !== Math.floor((t - 0.016) / 1.5)) sfx("roulement", clamp(MIR(train.head - LENGTH / 2), 40, 1630), undefined, 0.5);
+    if (train && train.state === "arrive" && Math.floor(t / 0.7) !== Math.floor((t - 0.016) / 0.7)) puff(MIR(train.head - 46), 552, 1, t, 1, 1);
+    if (train && train.state === "quai" && Math.floor(t / 2.4) !== Math.floor((t - 0.016) / 2.4)) puff(MIR(train.head - 46), 556, 1, t, 0.5, 1);
     // Le train de marchandises.
     if (freightRuns(n)) {
       if (passed(FREIGHT.call)) {
@@ -2737,10 +2759,10 @@
 
   // La fumée de la loco, la poussière et les feuilles du train de marchandises.
   const smoke = [];
-  function puff(x, y, n, t, size = 1) {
+  function puff(x, y, n, t, size = 1, dir = -1) {
     for (let i = 0; i < n; i += 1) {
       if (smoke.length > 60) smoke.shift();
-      smoke.push({ kind: "smoke", at: t, life: 2.4 + Math.random(), x: x + (Math.random() - 0.5) * 10, y, vx: -20 - Math.random() * 30, vy: -60 - Math.random() * 40, r: (12 + Math.random() * 8) * size });
+      smoke.push({ kind: "smoke", at: t, life: 2.4 + Math.random(), x: x + (Math.random() - 0.5) * 10, y, vx: dir * (20 + Math.random() * 30), vy: -60 - Math.random() * 40, r: (12 + Math.random() * 8) * size });
     }
   }
   function gust(t) {
@@ -2963,7 +2985,7 @@
     onImage(ctx, (c) => {
       // Ce qui s'allume dans la gare reste derrière le train qui stationne ou qui passe.
       c.save();
-      const hidden = train ? [carLeft(train.head, CARS - 1) - 6, train.head + 70] : goods ? [goods.head - 40, goods.head + F_LENGTH] : null;
+      const hidden = train ? [MIR(train.head + 70), MIR(carLeft(train.head, CARS - 1) - 6)] : goods ? [goods.head - 40, goods.head + F_LENGTH] : null;
       if (hidden) {
         c.beginPath();
         c.rect(-20, -20, 1720, 1000);
@@ -2996,6 +3018,8 @@
       c.globalAlpha = 1;
       // Le train la nuit : ses vitres éclairées, le phare de la loco.
       if (train) {
+        c.save();
+        mirrored(c);
         const head = train.head;
         for (let i = 0; i < CARS; i += 1) {
           const left = carLeft(head, i);
@@ -3012,6 +3036,7 @@
         c.closePath();
         c.fill();
         c.globalAlpha = 1;
+        c.restore();
       }
       if (goods) glow(c, goods.head - 4, 640, 80, 0.8 * on, [255, 240, 190]);
     });
