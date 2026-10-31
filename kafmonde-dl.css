@@ -1,0 +1,80 @@
+/* Fenêtre « Télécharge le Kafmonde » (kafmonde-dl.js) : un ciel de nuit, Kafville en bas, un gros bouton. */
+.kmdl { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 16px; }
+.kmdl[hidden] { display: none; }
+html.kmdl-open { overflow: hidden; }
+
+.kmdl-backdrop { position: absolute; inset: 0; background: rgba(8, 5, 18, .78); opacity: 0; transition: opacity .25s ease; }
+.kmdl.is-in .kmdl-backdrop { opacity: 1; }
+
+.kmdl-card {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid rgba(183, 124, 255, .35);
+  border-radius: 22px;
+  background: #120c22;
+  color: #f4f1fa;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .04) inset, 0 0 60px -20px rgba(255, 122, 61, .45);
+  opacity: 0;
+  transform: translateY(24px) scale(.96);
+  transition: opacity .25s ease, transform .4s cubic-bezier(.2, 1.2, .35, 1);
+  scrollbar-width: thin;
+}
+.kmdl.is-in .kmdl-card { opacity: 1; transform: none; }
+
+.kmdl-x { position: absolute; top: 12px; right: 12px; z-index: 2; display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 50%; background: rgba(13, 8, 26, .55); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; transition: background .2s, transform .2s; }
+.kmdl-x:hover { background: rgba(255, 122, 61, .9); transform: rotate(90deg); }
+
+/* En-tête : coucher de soleil violet, étoiles, lune, et le décor de Kafville posé en bas. */
+.kmdl-hero { position: relative; height: 210px; overflow: hidden; border-radius: 21px 21px 0 0; background: linear-gradient(180deg, #1b1040 0%, #4a1f6e 45%, #c2477a 78%, #ff9a5a 100%); }
+.kmdl-hero img { position: absolute; left: 50%; bottom: -40px; width: 118%; transform: translateX(-50%); animation: kmdl-drift 18s ease-in-out infinite alternate; }
+.kmdl-stars { position: absolute; inset: 0 0 45% 0; background: radial-gradient(1.4px 1.4px at 12% 30%, #fff, transparent), radial-gradient(1.2px 1.2px at 28% 12%, #fff, transparent), radial-gradient(1.6px 1.6px at 46% 26%, #fff, transparent), radial-gradient(1.1px 1.1px at 63% 9%, #fff, transparent), radial-gradient(1.4px 1.4px at 78% 34%, #fff, transparent), radial-gradient(1.2px 1.2px at 90% 15%, #fff, transparent), radial-gradient(1px 1px at 36% 44%, #fff, transparent); animation: kmdl-twinkle 3.2s ease-in-out infinite alternate; }
+.kmdl-moon { position: absolute; top: 22px; right: 70px; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 38% 36%, #fffbe8, #ffe08a 60%, #f0b44a); box-shadow: 0 0 30px 6px rgba(255, 224, 138, .45); }
+.kmdl-hero::after { position: absolute; inset: auto 0 0 0; height: 60px; content: ""; background: linear-gradient(transparent, #120c22); }
+@keyframes kmdl-drift { from { transform: translateX(-52%); } to { transform: translateX(-48%); } }
+@keyframes kmdl-twinkle { from { opacity: .55; } to { opacity: 1; } }
+
+.kmdl-body { position: relative; padding: 4px 28px 26px; }
+.kmdl-kicker { display: inline-flex; align-items: center; gap: 8px; color: #ffb36b; font-size: 12px; font-weight: 900; letter-spacing: .22em; }
+.kmdl-orb { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe08a 0 22%, #ff9a3d 45%, #7a3fc4 100%); box-shadow: 0 0 10px rgba(255, 170, 70, .7); }
+.kmdl-body h2 { margin: 8px 0 10px; font-size: clamp(30px, 6vw, 40px); font-weight: 900; line-height: 1.02; letter-spacing: -.02em; }
+.kmdl-body h2 b { background: linear-gradient(90deg, #ffd23e, #ff6a3d 45%, #b77cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kmdl-body > p { margin: 0; color: rgba(244, 241, 250, .78); font-size: 15px; line-height: 1.55; }
+
+.kmdl-perks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0 20px; padding: 0; list-style: none; }
+.kmdl-perks li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid rgba(183, 124, 255, .22); border-radius: 12px; background: rgba(255, 255, 255, .04); }
+.kmdl-perks strong { font-size: 14px; }
+.kmdl-perks span { color: rgba(244, 241, 250, .6); font-size: 12px; line-height: 1.35; }
+
+/* Le bouton : dégradé du logo, reflet qui passe, petite flèche qui sautille. */
+.kmdl-get { position: relative; display: flex; align-items: center; gap: 14px; overflow: hidden; padding: 16px 22px; border-radius: 16px; background: linear-gradient(100deg, #ffb52e, #ff6a3d 50%, #c04dff); color: #1a0d05; text-decoration: none; box-shadow: 0 16px 36px -14px rgba(255, 106, 61, .9); transition: transform .2s cubic-bezier(.2, 1.2, .35, 1), box-shadow .25s; isolation: isolate; }
+.kmdl-get::before { position: absolute; inset: 0; z-index: -1; content: ""; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); transform: translateX(-120%); animation: kmdl-shine 3.2s ease-in-out 1s infinite; }
+.kmdl-get svg { flex: none; animation: kmdl-hop 1.4s ease-in-out infinite; }
+.kmdl-get span { display: grid; gap: 2px; }
+.kmdl-get strong { font-size: 19px; font-weight: 900; letter-spacing: .01em; }
+.kmdl-get small { color: rgba(26, 13, 5, .72); font-size: 12.5px; font-weight: 700; }
+.kmdl-get:hover { transform: translateY(-2px) scale(1.015); box-shadow: 0 22px 44px -14px rgba(255, 106, 61, 1); }
+.kmdl-get:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.kmdl.is-downloading .kmdl-get { filter: saturate(.8); }
+@keyframes kmdl-shine { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes kmdl-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+
+.kmdl-done { margin: 12px 0 0; padding: 10px 14px; border: 1px solid rgba(110, 231, 160, .4); border-radius: 12px; background: rgba(40, 140, 90, .18); color: #c9f7dc; font-size: 14px; line-height: 1.45; }
+.kmdl-done[hidden] { display: none; }
+
+.kmdl-alt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.kmdl-alt a { color: #f4f1fa; font-size: 14px; font-weight: 800; text-decoration: none; border-bottom: 2px solid rgba(183, 124, 255, .6); padding-bottom: 1px; transition: border-color .2s, color .2s; }
+.kmdl-alt a:hover { color: #ffd23e; border-color: #ffd23e; }
+.kmdl-alt button { padding: 0; border: 0; background: none; color: rgba(244, 241, 250, .5); font: inherit; font-size: 12.5px; cursor: pointer; }
+.kmdl-alt button:hover { color: rgba(244, 241, 250, .85); text-decoration: underline; }
+
+@media (max-width: 520px) {
+  .kmdl-hero { height: 160px; }
+  .kmdl-body { padding: 2px 18px 20px; }
+  .kmdl-perks { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kmdl-card, .kmdl-backdrop { transition: none; }
+  .kmdl-hero img, .kmdl-stars, .kmdl-get::before, .kmdl-get svg { animation: none; }
+}
