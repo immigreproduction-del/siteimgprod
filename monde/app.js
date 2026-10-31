@@ -155,6 +155,11 @@
 
   // ---------- Personnages ----------
 
+  // Sur un sol en profondeur (2.5D : Armadillo, sa gare, le supermarché…), physics.js marque climb avec aisle : on y
+  // marche, on ne grimpe pas. deep : on y avance vers le fond ou vers l'avant (vy), ce que vx ne dit pas.
+  const climbing = (body) => body.climb && !body.aisle;
+  const deep = (body) => body.aisle && Math.abs(body.vy) > 20;
+
   function character(person, state) {
     const body = create(state);
     body.prevX = body.x;
@@ -921,7 +926,7 @@
     me.body.jumpPace = JUMP_PACE[level];
     const jumps = me.body.jumped !== world.lastJumped ? 1 : 0;
     world.lastJumped = me.body.jumped;
-    Needs?.tick(dt, { awake: (me.anim.still || 0) < ASLEEP_AFTER, moving: Math.abs(me.body.vx) > 20 || !me.body.ground || me.body.climb, jumps });
+    Needs?.tick(dt, { awake: (me.anim.still || 0) < ASLEEP_AFTER, moving: Math.abs(me.body.vx) > 20 || deep(me.body) || !me.body.ground || climbing(me.body), jumps });
   }
 
   function animate(dt, now) {
@@ -1052,12 +1057,12 @@
     // Trouvé déjà immobile en arrivant : il finit de glisser ou de retomber sans se réveiller,
     // jusqu'à ce qu'il touche vraiment une touche.
     if (anim.settling && body.k & (KEY.left | KEY.right | KEY.jump | KEY.up | KEY.down)) anim.settling = false;
-    const moving = !anim.settling && (Math.abs(body.vx) > 20 || !body.ground || body.climb);
+    const moving = !anim.settling && (Math.abs(body.vx) > 20 || deep(body) || !body.ground || climbing(body));
     const busy = person.bubbles.length || person.emote || person.gesture;
     anim.still = moving || busy ? 0 : (anim.still || 0) + dt;
     if (moving) {
       anim.gazeTX = body.d * 0.8;
-      anim.gazeTY = body.climb ? -0.6 : body.vy > 300 ? 0.5 : 0;
+      anim.gazeTY = climbing(body) ? -0.6 : body.vy > 300 ? 0.5 : 0;
       anim.gazeAt = now + 400;
     } else if (now > (anim.gazeAt || 0)) {
       let target = null;
@@ -1481,7 +1486,7 @@
     if (now > emote.until) return true;
     // 250 ms de grâce : la touche qui a lancé le smiley peut encore être enfoncée.
     if (now - emote.at < 250) return false;
-    return Boolean(body.k & (KEY.left | KEY.right | KEY.jump | KEY.up)) || body.climb
+    return Boolean(body.k & (KEY.left | KEY.right | KEY.jump | KEY.up)) || climbing(body)
       || Math.abs(body.x - emote.x) > 8 || Math.abs(body.y - emote.y) > 8;
   }
 
@@ -1519,7 +1524,7 @@
     target = target || nearestTo(me);
     if (target) {
       const d = target.body.x >= me.body.x ? 1 : -1;
-      if (me.body.d !== d && !me.body.climb) { me.body.d = d; world.sentKeys = -1; }
+      if (me.body.d !== d && !climbing(me.body)) { me.body.d = d; world.sentKeys = -1; }
       Chat.system([who(me), ` ${Gestes.LIST[index].to} `, who(target), "."], { icon: Gestes.LIST[index].short });
     }
     startGesture(me, index, target?.id, now);
@@ -1544,11 +1549,10 @@
     person.sound = { label: sound.label, at: now, until: now + SOUND_MS };
     Sound?.sample?.(sound.files, { x: person.body.x });
   }
-  // Danse : on danse jusqu'à ce qu'on bouge. Les autres le voient (et ceux qui arrivent aussi). Sur un sol en
-  // profondeur (2.5D : Armadillo, sa gare…), physics.js marque climb avec aisle : on y danse comme ailleurs.
+  // Danse : on danse jusqu'à ce qu'on bouge. Les autres le voient (et ceux qui arrivent aussi).
   function dance() {
     const body = world.me?.body;
-    if (!body || !world.online || !body.ground || (body.climb && !body.aisle) || body.swim) return;
+    if (!body || !world.online || !body.ground || climbing(body) || body.swim) return;
     body.dance = !body.dance;
     world.sentKeys = -1;
     if (body.dance) Sound?.play("pop", { x: body.x });
