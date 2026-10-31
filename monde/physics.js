@@ -529,10 +529,11 @@
 
     // Une plateforme mobile emporte ceux qui sont dessus. Sur une plateforme hold, on suit exactement là où elle est
     // allée depuis le pas d'avant, même après un saut d'horloge (image lente, onglet en arrière-plan), au lieu de
-    // la laisser filer sans nous.
+    // la laisser filer sans nous ; au premier pas, la carte vient de nous y poser : rien à suivre (une perche prise
+    // pile quand elle repasse au départ sautait sinon du haut de la boucle au bas, et nous jetait hors de la carte).
     if (body.ground?.move) {
       const [bx, by] = body.ground.move(t);
-      const [ax, ay] = body.ground.hold && body.heldOn === body.ground ? body.heldAt : body.ground.move(t - dt);
+      const [ax, ay] = !body.ground.hold ? body.ground.move(t - dt) : body.heldOn === body.ground ? body.heldAt : [bx, by];
       body.x += bx - ax;
       body.y += by - ay;
       if (body.ground.hold) { body.heldOn = body.ground; body.heldAt = [bx, by]; }
