@@ -1544,10 +1544,11 @@
     person.sound = { label: sound.label, at: now, until: now + SOUND_MS };
     Sound?.sample?.(sound.files, { x: person.body.x });
   }
-  // Danse : on danse jusqu'à ce qu'on bouge. Les autres le voient (et ceux qui arrivent aussi).
+  // Danse : on danse jusqu'à ce qu'on bouge. Les autres le voient (et ceux qui arrivent aussi). Sur un sol en
+  // profondeur (2.5D : Armadillo, sa gare…), physics.js marque climb avec aisle : on y danse comme ailleurs.
   function dance() {
     const body = world.me?.body;
-    if (!body || !world.online || !body.ground || body.climb || body.swim) return;
+    if (!body || !world.online || !body.ground || (body.climb && !body.aisle) || body.swim) return;
     body.dance = !body.dance;
     world.sentKeys = -1;
     if (body.dance) Sound?.play("pop", { x: body.x });
