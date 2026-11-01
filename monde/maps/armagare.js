@@ -1,7 +1,8 @@
 /* La gare d'Armadillo — à droite du dispensaire, au bout de la piste. On y arrive par le bord gauche, dans la terre au
    pied du château d'eau (le bord droit d'Armadillo, où la flèche GARE a remplacé le panneau « bientôt »).
    Le décor est une illustration (assets/monde/armadillo-gare/gare.webp, ciel détouré : le vrai ciel passe derrière) ;
-   la corde du château d'eau et la lanterne du poteau en sont découpées pour se balancer, l'horloge est repeinte.
+   la corde du château d'eau (une affiche WANTED pendue à son anneau) et la lanterne du poteau en sont découpées pour
+   se balancer, l'horloge est repeinte.
    Le quai est en 2,5D, comme à la Gare (physics.js, zone walk auto), de la terre de gauche à celle de droite :
    ← / → le longent, ↑ / ↓ vont vers la façade ou vers le bord, on rapetisse un peu au fond, on passe devant et
    derrière les autres. Les rails sont au train : on ne descend pas du quai. Sauter fait un petit bond, sauf au fond
@@ -138,6 +139,7 @@
   const walkwayS = span(16, 372, 262, { keep: true });
   const tankS = path([[44, 98], [212, 26], [366, 98]]);
   const spoutS = path([[340, 245], [420, 175], [490, 148]]);
+  spoutS[1].keep = true;   // le bout du bec : ↓ y touche l'affiche WANTED pendue dessous
   const SEATS = [benchTower, benchFront, cartS, boardS];
   const surfaces = [
     ...floors, hauteS,
@@ -1064,6 +1066,7 @@
     { id: "foinHaut", on: hayS, x1: 1540, x2: 1676 },
     { id: "caisseHaut", on: crateS, x1: 946, x2: 1004 },
     { id: "cuve", on: walkwayS, x1: 140, x2: 290 },
+    { id: "wanted", on: spoutS[1], x1: 420, x2: 490 },
   ];
   function spotFor(body) {
     if (!body.ground || body.hop || body.sit || body.climb || body.aisle) return null;
@@ -1102,6 +1105,7 @@
     fils: ["Les fils tremblent. Un message passe.", "Les corbeaux s'envolent. Ils râlent.", "Bzz. Le télégraphe a senti quelque chose."],
     trappe: ["La trappe du wagon. Fermée. Ça meugle dessous.", "Le toit est brûlant.", "Vue sur le désert. Il continue."],
     caisseHaut: ["Debout sur la dynamite. Courageux.", "La caisse craque. Ne bouge plus."],
+    wanted: ["« WANTED. 50 000 KP. » Il a une bonne tête, pourtant.", "Escroquerie, contrebande… Un CV chargé.", "Vivant ou mort. Vivant, c'est plus pratique.", "Tu tapes l'affiche. Elle se balance. Il sourit toujours.", "50 000 KP. Ça se tente."],
     cuve: ["La cuve résonne. Bong.", "De l'eau, beaucoup. Et un poisson ? Non.", "On entend clapoter."],
   };
   const lineIndex = new Map();
@@ -1178,6 +1182,7 @@
       case "fils": kick("fils", t); scareCrows(t); sfx("buzzer", x, 180, 0.3); tell("fils"); break;
       case "caisseHaut": sfx("creak", x, 690, 0.5); tell("caisseHaut"); break;
       case "cuve": sfx("thunk", x, 200, 0.6); tell("cuve"); break;
+      case "wanted": kick("wanted", t); sfx("creak", 481, 320, 0.5); tell("wanted"); break;
       default:
     }
   }
@@ -1294,6 +1299,7 @@
   function ropeAngle(t, train) {
     let a = Math.sin(t * 1.3) * 0.05 * windAt(t);
     if (since("vanne", t) < 4) a += Math.sin(since("vanne", t) * 6) * 0.2 * (1 - since("vanne", t) / 4);
+    if (since("wanted", t) < 4) a += Math.sin(since("wanted", t) * 5) * 0.14 * (1 - since("wanted", t) / 4);
     if (train && train.state !== "quai") a += Math.sin(t * 5) * 0.08;
     return a;
   }
@@ -1302,40 +1308,99 @@
     if (since("fils", t) < 3) a += Math.sin(since("fils", t) * 8) * 0.18 * (1 - since("fils", t) / 3);
     return a;
   }
-  function swing(c, img, { box: [x, y, w, h], pivot: [px, py] }, angle) {
+  // hung : ce qui pend au bout (dessiné en px de l'illustration, dans le même balancement).
+  function swing(c, img, { box: [x, y, w, h], pivot: [px, py] }, angle, hung) {
     c.save();
     c.translate(px, py);
     c.rotate(angle);
     c.drawImage(img, x - px, y - py, w, h);
+    if (hung) {
+      c.translate(-px, -py);
+      hung(c);
+    }
     c.restore();
   }
+
+  // L'affiche WANTED, pendue par deux cordelettes à l'anneau de la corde : elle se balance avec elle.
+  const WANTED = { x: 391, y: 352, w: 180, h: 240, ring: [481, 315] };
+  const wantedArt = new Image();
+  wantedArt.src = "/assets/monde/armadillo-gare/wanted.webp?v=1";
+  function drawWanted(c) {
+    if (!wantedArt.complete || !wantedArt.naturalWidth) return;
+    const { x, y, w, h, ring: [rx, ry] } = WANTED;
+    const hooks = [[x + 18, y + 4], [x + w - 18, y + 4]];
+    c.lineCap = "round";
+    c.strokeStyle = "#2a1712";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(...hooks[0]);
+    c.lineTo(rx, ry);
+    c.lineTo(...hooks[1]);
+    c.stroke();
+    c.strokeStyle = "#b98a52";
+    c.lineWidth = 2.5;
+    c.stroke();
+    // La planche où elle est clouée, puis l'affiche, puis les clous.
+    c.beginPath();
+    c.roundRect(x - 7, y - 7, w + 14, h + 14, 6);
+    inked(c, "#6b4425", 3);
+    c.drawImage(wantedArt, x, y, w, h);
+    c.lineWidth = 2;
+    c.strokeStyle = "#2a1712";
+    c.strokeRect(x, y, w, h);
+    for (const [hx, hy] of hooks) {
+      c.beginPath();
+      c.arc(hx, hy, 4, 0, TAU);
+      inked(c, "#8d8f96", 1.5);
+    }
+  }
   let lastDrop = 0;
-  // L'eau tombe sur les caisses sous le bec.
+  // L'eau tombe sur la planche de l'affiche, sous le bec, et en ruisselle jusqu'aux caisses.
   const CRATE_TOP = 684;
+  const BOARD_TOP = WANTED.y - 7;
+  const BOARD_BOTTOM = WANTED.y + WANTED.h + 7;
+  // Où la verticale x croise la planche balancée de angle : [haut, bas], ou null si elle passe à côté.
+  function boardAt(x, angle) {
+    const [px, py] = ROPE.pivot;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    const cross = (ly) => py + (ly - py + sin * (x - px)) / cos;
+    const top = cross(BOARD_TOP);
+    const lx = cos * (x - px) + sin * (top - py) + px;
+    return lx >= WANTED.x - 7 && lx <= WANTED.x + WANTED.w + 7 ? [top, cross(BOARD_BOTTOM)] : null;
+  }
   function water(c, t, train, dt) {
     // Le bec goutte tout le temps ; la vanne le fait couler.
     const pouring = since("vanne", t) < 3.5;
     const end = [490, 156];
     if (pouring) {
-      const floor = CRATE_TOP;
+      const stream = (from, to, width) => {
+        c.strokeStyle = "rgba(130, 200, 255, .85)";
+        c.lineWidth = width + Math.sin(t * 20) * 2;
+        c.beginPath();
+        c.moveTo(end[0], from);
+        for (let y = from; y < to; y += 24) c.lineTo(end[0] + 6 + Math.sin(t * 14 + y * 0.05) * 3, y);
+        c.lineTo(end[0] + 6, to);
+        c.stroke();
+        c.strokeStyle = "rgba(255, 255, 255, .6)";
+        c.lineWidth = 3;
+        c.stroke();
+      };
+      const board = boardAt(end[0] + 6, ropeAngle(t, train));
       c.save();
-      c.strokeStyle = "rgba(130, 200, 255, .85)";
-      c.lineWidth = 12 + Math.sin(t * 20) * 2;
-      c.beginPath();
-      c.moveTo(end[0], end[1]);
-      for (let y = end[1]; y < floor; y += 24) c.lineTo(end[0] + 6 + Math.sin(t * 14 + y * 0.05) * 3, y);
-      c.lineTo(end[0] + 6, floor);
-      c.stroke();
-      c.strokeStyle = "rgba(255, 255, 255, .6)";
-      c.lineWidth = 3;
-      c.stroke();
+      if (board) {
+        stream(end[1], board[0], 12);
+        stream(board[1], CRATE_TOP, 8);
+      } else stream(end[1], CRATE_TOP, 12);
       c.restore();
-      if (Math.random() < dt * 30) splashes.push({ x: end[0] + 6, y: floor, vx: (Math.random() - 0.5) * 220, vy: -160 - Math.random() * 120, life: 0.5 });
-      if (Math.random() < dt * 4) puff(end[0] + 6, floor - 4, 1, t, { size: 0.4, vy: -10, color: "220, 240, 255", life: 0.8 });
+      for (const [floor, power] of board ? [[board[0], 1], [CRATE_TOP, 0.7]] : [[CRATE_TOP, 1]]) {
+        if (Math.random() < dt * 30 * power) splashes.push({ x: end[0] + 6, y: floor, vx: (Math.random() - 0.5) * 220, vy: (-160 - Math.random() * 120) * power, life: 0.5 });
+      }
+      if (Math.random() < dt * 4) puff(end[0] + 6, CRATE_TOP - 4, 1, t, { size: 0.4, vy: -10, color: "220, 240, 255", life: 0.8 });
       if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) sfx("pour", 490, 600, 0.5);
     } else if (t - lastDrop > 2.6 + rand(Math.floor(t)) * 3) {
       lastDrop = t;
-      drops.push({ x: end[0] + 4, y: end[1] + 4, vx: 0, vy: 0, floor: CRATE_TOP });
+      drops.push({ x: end[0] + 4, y: end[1] + 4, vx: 0, vy: 0, floor: boardAt(end[0] + 4, ropeAngle(t, train))?.[0] ?? CRATE_TOP });
     }
   }
 
@@ -1991,7 +2056,7 @@
       clockHands(c, t);
       drawBoard(c, t, train);
       if (cut) {
-        swing(c, cut.rope, ROPE, ropeAngle(t, train));
+        swing(c, cut.rope, ROPE, ropeAngle(t, train), drawWanted);
         swing(c, cut.lantern, LANTERN, lanternAngle(t));
       }
       // Les lanternes du quai (↑) : un éclat qui tremble.
