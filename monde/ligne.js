@@ -1,9 +1,9 @@
 /* La ligne de train du Kafmonde : la Gare Kafville (à gauche) et la gare d'Armadillo (à droite). Un seul train,
    un seul horaire, sur l'horloge commune (tout le monde voit le même train au même moment). Le tour :
-   - l'aller : il arrive de nulle part par la gauche, s'arrête à Kafville, repart vers la droite ; 23 s après être
+   - l'aller : il arrive de nulle part par la gauche, s'arrête à Kafville, repart vers la droite ; 8 s après être
      sorti de l'écran, il entre à Armadillo par la gauche, s'arrête, repart vers la droite, vers nulle part ;
    - une pause sans train ;
-   - le retour : il arrive de nulle part par la droite à Armadillo, s'arrête, repart vers la gauche ; 23 s après,
+   - le retour : il arrive de nulle part par la droite à Armadillo, s'arrête, repart vers la gauche ; 8 s après,
      il entre à Kafville par la droite, s'arrête, repart vers la gauche, vers nulle part ;
    - une autre pause, et ça recommence.
    Le tour dure de 6 à 8 minutes, au hasard, mais le même hasard pour tout le monde : il est tiré de son numéro.
@@ -18,8 +18,8 @@
   const HOLD = 48;
   // Pour chaque gare : de l'entrée du train (T.arrive) à son départ, et le temps qu'il met à sortir de l'écran.
   const STOPS = { gare: { dwell: 29, leave: 10 }, armagare: { dwell: 31, leave: 12 } };
-  const TRAVEL = 23;           // d'une gare à l'autre, de l'écran quitté à l'entrée dans l'autre
-  const PAUSE = 75;            // la pause la plus courte, sans train, après le dernier arrêt d'un sens
+  const TRAVEL = 8;            // d'une gare à l'autre, de l'écran quitté à l'entrée dans l'autre
+  const PAUSE = 90;            // la pause la plus courte, sans train, après le dernier arrêt d'un sens
   const LONGEST = 480;         // le tour le plus long (le plus court, SHORTEST, fait 6 min avec ces réglages)
   const EPOCH = 1790812800;    // le début du tour 0 : le 1er octobre 2026, minuit UTC
   // dir : 1 vers la droite, -1 vers la gauche. null : la pause.

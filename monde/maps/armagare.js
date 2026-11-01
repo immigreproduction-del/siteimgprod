@@ -1920,8 +1920,8 @@
     }
     Object.assign(body, { x: P(DOORS[myRide.door]), y: P(FRONT), vx: 0, vy: 0, sit: true });
   }
-  // Ma porte d'arrivée, pour la gare d'où je pars : sur le quai, juste devant elle.
-  const trainDoor = (i) => ({ x: P(doorsFor(LINE.arriving("armagare"))[i % DOORS.length]), y: P(FRONT), d: -1 });
+  // Ma porte d'arrivée, pour la gare d'où je pars : sur le quai, juste devant elle, assis (encore dans le train).
+  const trainDoor = (i) => ({ x: P(doorsFor(LINE.arriving("armagare"))[i % DOORS.length]), y: P(FRONT), d: -1, sit: true });
 
   // ---------- Le déroulé du tour : annonces, cloche, sifflets, vapeur ----------
   // Des points de la loco, ici (x selon son nez) : le haut de la cheminée, les cylindres, le phare.

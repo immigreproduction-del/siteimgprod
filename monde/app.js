@@ -207,8 +207,17 @@
       const ground = nearestSurface(body.x, body.y);
       if (ground) { body.ground = ground.surface; body.y = ground.y; }
     }
+    // Assis au bord d'un sol en profondeur (dans le train qui entre en gare, devant sa porte) : pas de surface sous
+    // lui, mais le sol de la zone le porte ; sans lui, la physique le relèverait aussitôt ici.
+    if (body.sit && !body.ground) body.ground = zoneFloor(body);
     if (smooth) { person.offsetX = beforeX - body.x; person.offsetY = beforeY - body.y; }
     else { person.offsetX = 0; person.offsetY = 0; body.prevX = body.x; body.prevY = body.y; }
+  }
+
+  // Le sol de la zone en profondeur (walk + auto) où l'on est, ou null.
+  function zoneFloor(body) {
+    const zone = world.map.climbs?.find((z) => z.walk && z.auto && body.x >= z.x1 && body.x <= z.x2 && body.y >= z.y1 - 1 && body.y <= z.y2 + 1);
+    return zone?.floor || zone?.floors?.[0] || null;
   }
 
   function nearestSurface(x, y) {
@@ -272,6 +281,8 @@
     const before = world.me;
     world.me = character({ id: "me", name: before?.name, avatar: before?.avatar, look: world.look, xp: before?.xp }, { x: start.x, y: start.y, d: start.d || 1 });
     world.me.isMe = true;
+    // Un point d'arrivée peut nous poser assis (à la fenêtre du train qui entre en gare) : « hello » le dit déjà.
+    if (start.sit) Object.assign(world.me.body, { sit: true, ground: zoneFloor(start) });
     // Mon verre payé me suit d'un lieu à l'autre (le serveur le confirme avec le reçu, à l'arrivée).
     if (holding(before) && world.receipt?.until > Date.now()) world.me.drink = { ...before.drink, serve: 0, ready: 0 };
     // Mon sort d'Halloween aussi (tête de citrouille, fantôme…) : le lieu d'arrivée le montre aux autres.
@@ -381,6 +392,7 @@
         // mais sa réponse (XP exacte) ne nous trouve plus. On relit au site.
         if (Hud.state.pending) setTimeout(() => Hud.load(), 4000);
         world.sentKeys = me.body.k;
+        world.sentSit = Boolean(me.body.sit);
         world.lastSent = now;
         updateCount();
         break;
@@ -590,7 +602,8 @@
   function syncMe(now) {
     const body = world.me.body;
     const moving = Math.abs(body.vx) > 1 || !body.ground || body.ground.move;
-    const changed = body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier || (body.gear || null) !== world.sentGear;
+    // Assis ou relevé par la carte sans toucher (arriver en train, en descendre) : les autres le voient aussi.
+    const changed = body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier || (body.gear || null) !== world.sentGear || Boolean(body.sit) !== world.sentSit;
     // Arrêté (glissade finie, retombé) : un dernier envoi, pour que ceux qui arrivent me voient au
     // repos. Sinon ils rejouent ma glissade, et je ne dors plus pour eux même si je dors depuis longtemps.
     const settled = !moving && world.sentMoving;
@@ -600,6 +613,7 @@
       world.sentKeys = body.k;
       world.sentTier = body.tier || 0;
       world.sentGear = body.gear || null;
+      world.sentSit = Boolean(body.sit);
       world.lastSent = now;
       world.sentMoving = moving;
     }
