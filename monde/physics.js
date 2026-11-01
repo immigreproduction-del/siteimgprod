@@ -106,7 +106,10 @@
     };
   }
 
-  const inside = (zone, x, y) => x >= zone.x1 && x <= zone.x2 && y >= zone.y1 && y <= zone.y2;
+  // ROUND : les positions des autres arrivent arrondies au dixième (app.js, stateOf) ; posé au bord d'une zone (le bord
+  // d'un quai en profondeur), on y reste chez eux au lieu de tomber juste à côté.
+  const ROUND = 0.05;
+  const inside = (zone, x, y) => x >= zone.x1 - ROUND && x <= zone.x2 + ROUND && y >= zone.y1 - ROUND && y <= zone.y2 + ROUND;
   // Une allée en profondeur (walk) n'occupe que l'espace devant son fond (back(x)) ou entre ses bords à cette profondeur.
   // back(x, y) peut dépendre de la profondeur où l'on est : un sol à plusieurs niveaux (le plancher d'un porche
   // au-dessus de la terre, reliés par des marches), où le fond change selon qu'on est en haut ou en bas.
