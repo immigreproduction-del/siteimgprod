@@ -1322,13 +1322,14 @@
   }
 
   // L'affiche WANTED, pendue par deux cordelettes à l'anneau de la corde : elle se balance avec elle.
-  const WANTED = { x: 391, y: 352, w: 180, h: 240, ring: [481, 315] };
+  // L'affiche est celle du poteau d'Armadillo (armadillo.js).
+  const WANTED = { x: 421, y: 338, w: 120, h: 160, ring: [481, 315] };
   const wantedArt = new Image();
-  wantedArt.src = "/assets/monde/armadillo-gare/wanted.webp?v=1";
+  wantedArt.src = "/assets/monde/armadillo/wanted.webp?v=1";
   function drawWanted(c) {
     if (!wantedArt.complete || !wantedArt.naturalWidth) return;
     const { x, y, w, h, ring: [rx, ry] } = WANTED;
-    const hooks = [[x + 18, y + 4], [x + w - 18, y + 4]];
+    const hooks = [[x + 14, y + 6], [x + w - 14, y + 6]];
     c.lineCap = "round";
     c.strokeStyle = "#2a1712";
     c.lineWidth = 5;
@@ -1342,23 +1343,20 @@
     c.stroke();
     // La planche où elle est clouée, puis l'affiche, puis les clous.
     c.beginPath();
-    c.roundRect(x - 7, y - 7, w + 14, h + 14, 6);
+    c.roundRect(x - 6, y - 6, w + 12, h + 12, 5);
     inked(c, "#6b4425", 3);
     c.drawImage(wantedArt, x, y, w, h);
-    c.lineWidth = 2;
-    c.strokeStyle = "#2a1712";
-    c.strokeRect(x, y, w, h);
     for (const [hx, hy] of hooks) {
       c.beginPath();
-      c.arc(hx, hy, 4, 0, TAU);
+      c.arc(hx, hy, 3.5, 0, TAU);
       inked(c, "#8d8f96", 1.5);
     }
   }
   let lastDrop = 0;
   // L'eau tombe sur la planche de l'affiche, sous le bec, et en ruisselle jusqu'aux caisses.
   const CRATE_TOP = 684;
-  const BOARD_TOP = WANTED.y - 7;
-  const BOARD_BOTTOM = WANTED.y + WANTED.h + 7;
+  const BOARD_TOP = WANTED.y - 6;
+  const BOARD_BOTTOM = WANTED.y + WANTED.h + 6;
   // Où la verticale x croise la planche balancée de angle : [haut, bas], ou null si elle passe à côté.
   function boardAt(x, angle) {
     const [px, py] = ROPE.pivot;
@@ -1367,7 +1365,7 @@
     const cross = (ly) => py + (ly - py + sin * (x - px)) / cos;
     const top = cross(BOARD_TOP);
     const lx = cos * (x - px) + sin * (top - py) + px;
-    return lx >= WANTED.x - 7 && lx <= WANTED.x + WANTED.w + 7 ? [top, cross(BOARD_BOTTOM)] : null;
+    return lx >= WANTED.x - 6 && lx <= WANTED.x + WANTED.w + 6 ? [top, cross(BOARD_BOTTOM)] : null;
   }
   function water(c, t, train, dt) {
     // Le bec goutte tout le temps ; la vanne le fait couler.
