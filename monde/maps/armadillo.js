@@ -1639,7 +1639,7 @@
   // L'affiche WANTED, collée sur un panneau de trois planches cloué au poteau, deux lattes clouées en travers au-dessus
   // et au-dessous d'elle. Peinte une fois sur un calque (WANTED_R px par unité de l'illustration), posée à chaque image :
   // elle tremble quand on secoue le poteau.
-  const WANTED = { x: 1368, y: 420, w: 104, h: 138, m: 12 };
+  const WANTED = { x: 1368, y: 490, w: 104, h: 138, m: 12 };
   const WANTED_R = 4;
   let wantedCanvas = null;
   function wanted() {
