@@ -1636,10 +1636,10 @@
   }
 
   // ---------- L'avis de recherche du poteau ----------
-  // L'affiche WANTED, collée sur un panneau de trois planches cloué au poteau et tenue par deux lattes en travers, en
-  // haut et en bas. Peinte une fois sur un calque (WANTED_R px par unité de l'illustration), posée à chaque image :
+  // L'affiche WANTED, collée sur un panneau de trois planches cloué au poteau, deux lattes clouées en travers au-dessus
+  // et au-dessous d'elle. Peinte une fois sur un calque (WANTED_R px par unité de l'illustration), posée à chaque image :
   // elle tremble quand on secoue le poteau.
-  const WANTED = { x: 1368, y: 382, w: 104, h: 138, m: 12 };
+  const WANTED = { x: 1368, y: 420, w: 104, h: 138, m: 12 };
   const WANTED_R = 4;
   let wantedCanvas = null;
   function wanted() {
@@ -1704,35 +1704,97 @@
       c.lineWidth = 2;
       c.stroke();
     }
-    // L'affiche : vieillie (teinte chaude, bords plus sombres) sur un calque à part, son ombre portée, puis elle.
+    // L'affiche : teintée et vieillie pour se fondre dans le décor (bords plus sombres), le coin bas droit décollé et
+    // replié, puis gondolée comme un papier collé sur des planches (ondulée en largeur et en hauteur, ombrée dans les
+    // creux). Son ombre portée et un fin trait d'encre autour, comme le reste de l'illustration.
     const pw = 84;
     const ph = 112;
-    const sheet = document.createElement("canvas");
-    sheet.width = pw * WANTED_R;
-    sheet.height = ph * WANTED_R;
-    const s = sheet.getContext("2d");
-    s.drawImage(poster, 0, 0, sheet.width, sheet.height);
-    s.globalCompositeOperation = "source-atop";
-    s.fillStyle = "rgba(255, 205, 140, 0.18)";
-    s.fillRect(0, 0, sheet.width, sheet.height);
-    const age = s.createRadialGradient(sheet.width / 2, sheet.height / 2, sheet.width * 0.3, sheet.width / 2, sheet.height / 2, sheet.width * 0.78);
+    const R = WANTED_R;
+    const layer = (width, height) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      return [canvas, canvas.getContext("2d")];
+    };
+    const [flat, s] = layer(pw * R, ph * R);
+    const FW = flat.width;
+    const FH = flat.height;
+    s.drawImage(poster, 0, 0, FW, FH);
+    s.globalCompositeOperation = "multiply";
+    s.fillStyle = "rgb(238, 210, 172)";
+    s.fillRect(0, 0, FW, FH);
+    s.globalCompositeOperation = "source-over";
+    const age = s.createRadialGradient(FW / 2, FH / 2, FW * 0.3, FW / 2, FH / 2, FW * 0.78);
     age.addColorStop(0, "rgba(60, 30, 10, 0)");
-    age.addColorStop(1, "rgba(60, 30, 10, 0.4)");
+    age.addColorStop(1, "rgba(60, 30, 10, 0.42)");
     s.fillStyle = age;
-    s.fillRect(0, 0, sheet.width, sheet.height);
-    const shade = document.createElement("canvas");
-    shade.width = sheet.width;
-    shade.height = sheet.height;
-    const sh = shade.getContext("2d");
-    sh.drawImage(sheet, 0, 0);
-    sh.globalCompositeOperation = "source-in";
-    sh.fillStyle = "rgba(20, 8, 2, 0.5)";
-    sh.fillRect(0, 0, shade.width, shade.height);
+    s.fillRect(0, 0, FW, FH);
+    s.globalCompositeOperation = "destination-in";
+    s.drawImage(poster, 0, 0, FW, FH);
+    // Le coin décollé : on le découpe, et son revers replié vient par-dessus.
+    const F = 7 * R;
+    s.globalCompositeOperation = "destination-out";
+    s.beginPath();
+    s.moveTo(FW - F, FH);
+    s.lineTo(FW, FH - F);
+    s.lineTo(FW, FH);
+    s.closePath();
+    s.fill();
+    s.globalCompositeOperation = "source-over";
+    s.beginPath();
+    s.moveTo(FW - F, FH);
+    s.lineTo(FW, FH - F);
+    s.lineTo(FW - F, FH - F);
+    s.closePath();
+    const back = s.createLinearGradient(FW - F, FH - F, FW - F / 2, FH - F / 2);
+    back.addColorStop(0, "#b8935e");
+    back.addColorStop(1, "#e2c590");
+    s.fillStyle = back;
+    s.fill();
+    s.strokeStyle = "rgba(42, 26, 18, 0.8)";
+    s.lineWidth = 0.8 * R;
+    s.stroke();
+    // Gondolée : d'abord les lignes glissent de côté, puis les colonnes montent ou descendent.
+    const pad = 4 * R;
+    const [mid, md] = layer(FW + pad * 2, FH + pad * 2);
+    for (let y = 0; y < FH; y += R) {
+      const dx = 0.8 * R * Math.sin((y / FH) * Math.PI * 1.6 + 0.7);
+      md.drawImage(flat, 0, y, FW, R, pad + dx, pad + y, FW, R + 1);
+    }
+    const [sheet, sd] = layer(mid.width, mid.height);
+    const wave = (u) => u * Math.PI * 2.2 + 0.4;
+    for (let x = 0; x < mid.width; x += 3) {
+      const u = (x - pad) / FW;
+      const dy = 1.1 * R * Math.sin(wave(u));
+      const k = 1 + 0.012 * Math.cos(wave(u));
+      const hh = mid.height * k;
+      sd.drawImage(mid, x, 0, 3, mid.height, x, dy - (hh - mid.height) / 2, 4, hh);
+    }
+    // Le relief : plus clair là où le papier se tourne vers la lumière, plus sombre dans les creux.
+    sd.globalCompositeOperation = "source-atop";
+    for (let x = 0; x < sheet.width; x += 3) {
+      const slope = Math.cos(wave((x - pad) / FW));
+      sd.fillStyle = slope > 0 ? `rgba(255, 240, 210, ${0.1 * slope})` : `rgba(40, 18, 6, ${-0.16 * slope})`;
+      sd.fillRect(x, 0, 3, sheet.height);
+    }
+    const tinted = (color) => {
+      const [canvas, cx] = layer(sheet.width, sheet.height);
+      cx.drawImage(sheet, 0, 0);
+      cx.globalCompositeOperation = "source-in";
+      cx.fillStyle = color;
+      cx.fillRect(0, 0, canvas.width, canvas.height);
+      return canvas;
+    };
+    const shade = tinted("rgba(20, 8, 2, 0.5)");
+    const ink = tinted("rgba(42, 26, 18, 0.7)");
+    const sw = sheet.width / R;
+    const shh = sheet.height / R;
     c.save();
     c.translate(w / 2, 68);
-    c.rotate(-0.03);
-    c.drawImage(shade, -pw / 2 + 2.5, -ph / 2 + 3.5, pw, ph);
-    c.drawImage(sheet, -pw / 2, -ph / 2, pw, ph);
+    c.rotate(-0.025);
+    c.drawImage(shade, -sw / 2 + 2.5, -shh / 2 + 3.5, sw, shh);
+    for (const [ox, oy] of [[-0.6, 0], [0.6, 0], [0, -0.6], [0, 0.6]]) c.drawImage(ink, -sw / 2 + ox, -shh / 2 + oy, sw, shh);
+    c.drawImage(sheet, -sw / 2, -shh / 2, sw, shh);
     c.restore();
     // Les deux lattes en travers, bouts éclatés, chacune clouée aux deux bouts (et un peu de rouille sous les clous).
     const nail = (x, y) => {
@@ -1755,7 +1817,7 @@
       c.arc(x - 0.7, y - 0.7, 0.8, 0, TAU);
       c.fill();
     };
-    for (const [cy, len, thick, angle, color] of [[14, 124, 13, 0.035, "#8d5f3c"], [124, 118, 12, -0.045, "#83573a"]]) {
+    for (const [cy, len, thick, angle, color] of [[5, 124, 12, 0.03, "#8d5f3c"], [132, 118, 11, -0.04, "#83573a"]]) {
       c.save();
       c.translate(w / 2, cy);
       c.rotate(angle);
