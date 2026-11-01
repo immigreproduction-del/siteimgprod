@@ -1997,8 +1997,9 @@
   const armaSpawn = () => ({ x: 1000 * KP, y: 838 * KP, d: -1 });
   const ARMADILLO_NAME = "Armadillo";
   const trip = { departure: null, go: false, layer: null, raf: 0, started: 0 };
-  // Le trajet ne commence qu'une fois le train sorti de la gare (T.leave) : on le voit partir en entier.
-  const TRIP = { before: T.leave, length: 10 };
+  // Le trajet ne commence qu'une fois le train sorti de la gare (T.leave) : on le voit partir en entier. Il dure
+  // le temps que le train met à entrer à Armadillo (TRAVEL, ligne.js), moins le chargement : on y arrive avec lui.
+  const TRIP = { before: T.leave, length: LINE.TRAVEL - 1.5 };
   function planTrip(t, train) {
     if (trip.departure || !train) return;
     trip.departure = train.departure;

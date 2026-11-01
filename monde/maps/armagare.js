@@ -1688,7 +1688,9 @@
   // ---------- Le trajet jusqu'à la Gare (une scène par-dessus la toile, rien que pour moi) ----------
   const trip = { departure: null, go: false, layer: null, raf: 0, started: 0 };
   // Le trajet commence quand la queue du train a quitté l'écran (T.leave après le départ) : on le voit partir en entier.
-  const TRIP = { before: T.leave, length: 10 };
+  // Il dure le temps que le train met à entrer à la Gare Kafville (TRAVEL, ligne.js), moins le chargement : on y arrive
+  // avec lui.
+  const TRIP = { before: T.leave, length: LINE.TRAVEL - 1.5 };
   function tripLayer() {
     if (trip.layer) return trip.layer;
     const stage = document.getElementById("mondeStage");

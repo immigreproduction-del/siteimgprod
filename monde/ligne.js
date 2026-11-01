@@ -112,5 +112,5 @@
   // Le sens dans lequel arrive le train qui amène des voyageurs dans cette gare.
   const arriving = (id) => LEGS.find((leg, i) => leg?.[0] === id && LEGS[i - 1])?.[1] ?? 1;
 
-  window.KafLine = { PERIOD, STOPS, lapAt, visit, next, nearest, arriving };
+  window.KafLine = { PERIOD, STOPS, TRAVEL, lapAt, visit, next, nearest, arriving };
 })();
