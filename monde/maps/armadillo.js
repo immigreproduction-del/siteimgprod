@@ -11,7 +11,8 @@
    - la porte (fermée pour l'instant : on frappe, le docteur répond), les fenêtres, la lanterne, l'enseigne au caducée ;
    - le patient du banc ; sous le porche, quelque chose vit (un tatou) ;
    - sur la plateforme : le robinet de la citerne (on boit), la bâche, les caisses, le chariot (sa roue tourne), les tonneaux ;
-   - le poteau : un coup de pied, la cloche sonne, les fils tremblent, les corbeaux s'envolent.
+   - le poteau : un coup de pied, la cloche sonne, les fils tremblent, les corbeaux s'envolent, l'avis de recherche
+     cloué dessus (WANTED, 50 000 KP) tremble.
    On s'assoit (↓) sur les bancs et le chariot, et l'on s'assoit tout seul sur les marches en y restant un moment.
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : le docteur sort fumer sa pipe sur le porche,
    le patient attend en gémissant (et joue de l'harmonica la nuit), un cowboy passe en faisant sonner ses éperons, le tatou
@@ -399,7 +400,7 @@
         return;
       case "poteau":
         kickPole(t);
-        say(key, x, head, pick(["Ding.", "Les corbeaux n'ont pas aimé.", "Le télégraphe est en panne. Depuis 1899."], person, t), t, { dur: 2 });
+        say(key, x, head, pick(["Ding.", "Les corbeaux n'ont pas aimé.", "Le télégraphe est en panne. Depuis 1899.", "WANTED. 50 000 KP. Il a une bonne tête, pourtant.", "Mort ou vif. Il avait l'air plutôt vif.", "50 000 KP. Tu fais le calcul. Tu regardes autour."], person, t), t, { dur: 2 });
         return;
       default:
         sfx("pop", x, y, 0.4);
@@ -1092,6 +1093,7 @@
     const n = A.night();
     const day = 1 - n;
     people(crowd, t, dt);
+    onImage(ctx, (c) => drawWanted(c, t));
 
     // Le docteur.
     const doc = doctorAt(t);
@@ -1381,7 +1383,7 @@
     [1592, 875, 104, 94], [1210, 715, 41, 22], [1630, 722, 46, 28]];
   const COVERS = [
     ...[[232, 352, 263, 634], [519, 378, 549, 634], [741, 388, 769, 634], [954, 398, 983, 634]].map(([x1, y1, x2, y2]) => ({ x1, y1, x2, y2, base: 633 })),
-    { x1: 1352, y1: 28, x2: 1386, y2: 738, base: 736 },
+    { x1: 1352, y1: 28, x2: 1386, y2: 738, base: 736, pole: true },
     ...ELL.map(([cx, cy, rx, ry]) => ({ x1: cx - rx, y1: cy - ry, x2: cx + rx, y2: cy + ry, base: cy + ry * 0.55 })),
   ];
   // Qui est où, pour savoir qui est caché : joueurs (en profondeur, ou posés sur le porche et la plateforme) et
@@ -1410,12 +1412,18 @@
     if (!image) return;
     const s = (image.naturalWidth || image.width) / 1672;
     const all = figures(crowd, t);
+    let poster = false;
     for (const cv of COVERS) {
       const over = (f) => f.x + f.half > cv.x1 && f.x - f.half < cv.x2 && f.bottom > cv.y1 && f.top < cv.y2;
       const behind = all.some((f) => f.lane < cv.base && over(f));
       if (!behind || all.some((f) => f.lane >= cv.base && over(f))) continue;
       ctx.drawImage(image, cv.x1 * s, cv.y1 * s, (cv.x2 - cv.x1) * s, (cv.y2 - cv.y1) * s, P(cv.x1), P(cv.y1), P(cv.x2 - cv.x1), P(cv.y2 - cv.y1));
+      if (cv.pole) poster = true;
     }
+    // L'affiche du poteau, plus large que lui : elle repasse devant qui est derrière (et par-dessus le poteau redessiné).
+    const { x, y, w, h, m } = WANTED;
+    const onPoster = (f) => f.x + f.half > x - w / 2 - m && f.x - f.half < x + w / 2 + m && f.bottom > y - m && f.top < y + h + m;
+    if (poster || (all.some((f) => f.lane < 736 && onPoster(f)) && !all.some((f) => f.lane >= 736 && onPoster(f)))) onImage(ctx, (c) => drawWanted(c, t));
   }
 
   function animateFront(ctx, t, crowd) {
@@ -1627,6 +1635,223 @@
     });
   }
 
+  // ---------- L'avis de recherche du poteau ----------
+  // L'affiche WANTED, collée sur un panneau de trois planches cloué au poteau et tenue par deux lattes en travers, en
+  // haut et en bas. Peinte une fois sur un calque (WANTED_R px par unité de l'illustration), posée à chaque image :
+  // elle tremble quand on secoue le poteau.
+  const WANTED = { x: 1368, y: 382, w: 104, h: 138, m: 12 };
+  const WANTED_R = 4;
+  let wantedCanvas = null;
+  function wanted() {
+    if (wantedCanvas) return wantedCanvas;
+    const poster = art().wanted;
+    if (!poster || !(poster.naturalWidth || poster.width)) return null;
+    const { w, h, m } = WANTED;
+    const canvas = document.createElement("canvas");
+    canvas.width = (w + m * 2) * WANTED_R;
+    canvas.height = (h + m * 2) * WANTED_R;
+    const c = canvas.getContext("2d");
+    c.scale(WANTED_R, WANTED_R);
+    c.translate(m, m);
+    c.lineJoin = "round";
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const INK = "#2a1a12";
+    // L'ombre du panneau sur le poteau, juste sous lui.
+    const poleX = 1352 - (WANTED.x - w / 2);
+    c.fillStyle = "rgba(30, 14, 6, 0.45)";
+    c.fillRect(poleX, h - 4, 32, 9);
+    // Les trois planches, coupées de travers, chacune sa teinte.
+    const planks = [[0, 36, 5, 133, "#7b5134"], [36, 70, 0, 138, "#8a5c3b"], [70, 104, 7, 130, "#734a2f"]];
+    for (const [x1, x2, top, bottom, color] of planks) {
+      const lean = (rnd() - 0.5) * 4;
+      c.beginPath();
+      c.moveTo(x1, top + lean);
+      c.lineTo(x2, top - lean);
+      c.lineTo(x2, bottom + (rnd() - 0.5) * 3);
+      c.lineTo(x1 + (x2 - x1) * 0.55, bottom + 2);
+      c.lineTo(x1, bottom - (rnd() - 0.2) * 3);
+      c.closePath();
+      c.fillStyle = color;
+      c.fill();
+      c.save();
+      c.clip();
+      c.fillStyle = "rgba(255, 220, 170, 0.16)";
+      c.fillRect(x1, 0, 3, h);
+      c.fillStyle = "rgba(25, 10, 4, 0.28)";
+      c.fillRect(x2 - 5, 0, 5, h);
+      // Le fil du bois, et un nœud.
+      c.strokeStyle = "rgba(40, 20, 10, 0.4)";
+      c.lineWidth = 0.8;
+      for (let i = 0; i < 4; i += 1) {
+        const gx = x1 + 6 + i * (x2 - x1 - 10) / 3 + (rnd() - 0.5) * 3;
+        c.beginPath();
+        c.moveTo(gx, top);
+        c.bezierCurveTo(gx + (rnd() - 0.5) * 5, top + 40, gx + (rnd() - 0.5) * 5, bottom - 40, gx + (rnd() - 0.5) * 3, bottom);
+        c.stroke();
+      }
+      const ky = top + 20 + rnd() * (bottom - top - 40);
+      const kx = (x1 + x2) / 2 + (rnd() - 0.5) * 10;
+      c.fillStyle = "rgba(45, 22, 10, 0.55)";
+      c.beginPath();
+      c.ellipse(kx, ky, 2.6, 4.2, 0, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.ellipse(kx, ky, 4.4, 7.5, 0, 0, TAU);
+      c.stroke();
+      c.restore();
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    // L'affiche : vieillie (teinte chaude, bords plus sombres) sur un calque à part, son ombre portée, puis elle.
+    const pw = 84;
+    const ph = 112;
+    const sheet = document.createElement("canvas");
+    sheet.width = pw * WANTED_R;
+    sheet.height = ph * WANTED_R;
+    const s = sheet.getContext("2d");
+    s.drawImage(poster, 0, 0, sheet.width, sheet.height);
+    s.globalCompositeOperation = "source-atop";
+    s.fillStyle = "rgba(255, 205, 140, 0.18)";
+    s.fillRect(0, 0, sheet.width, sheet.height);
+    const age = s.createRadialGradient(sheet.width / 2, sheet.height / 2, sheet.width * 0.3, sheet.width / 2, sheet.height / 2, sheet.width * 0.78);
+    age.addColorStop(0, "rgba(60, 30, 10, 0)");
+    age.addColorStop(1, "rgba(60, 30, 10, 0.4)");
+    s.fillStyle = age;
+    s.fillRect(0, 0, sheet.width, sheet.height);
+    const shade = document.createElement("canvas");
+    shade.width = sheet.width;
+    shade.height = sheet.height;
+    const sh = shade.getContext("2d");
+    sh.drawImage(sheet, 0, 0);
+    sh.globalCompositeOperation = "source-in";
+    sh.fillStyle = "rgba(20, 8, 2, 0.5)";
+    sh.fillRect(0, 0, shade.width, shade.height);
+    c.save();
+    c.translate(w / 2, 68);
+    c.rotate(-0.03);
+    c.drawImage(shade, -pw / 2 + 2.5, -ph / 2 + 3.5, pw, ph);
+    c.drawImage(sheet, -pw / 2, -ph / 2, pw, ph);
+    c.restore();
+    // Les deux lattes en travers, bouts éclatés, chacune clouée aux deux bouts (et un peu de rouille sous les clous).
+    const nail = (x, y) => {
+      c.strokeStyle = "rgba(120, 50, 20, 0.35)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x, y + 2);
+      c.lineTo(x + 0.4, y + 7 + rnd() * 4);
+      c.stroke();
+      c.fillStyle = "rgba(130, 60, 25, 0.4)";
+      c.beginPath();
+      c.arc(x, y, 3.2, 0, TAU);
+      c.fill();
+      c.fillStyle = "#3a3430";
+      c.beginPath();
+      c.arc(x, y, 2.2, 0, TAU);
+      c.fill();
+      c.fillStyle = "rgba(255, 245, 225, 0.55)";
+      c.beginPath();
+      c.arc(x - 0.7, y - 0.7, 0.8, 0, TAU);
+      c.fill();
+    };
+    for (const [cy, len, thick, angle, color] of [[14, 124, 13, 0.035, "#8d5f3c"], [124, 118, 12, -0.045, "#83573a"]]) {
+      c.save();
+      c.translate(w / 2, cy);
+      c.rotate(angle);
+      const half = len / 2;
+      const outline = () => {
+        c.beginPath();
+        c.moveTo(-half, -thick / 2);
+        c.lineTo(half - 2, -thick / 2);
+        c.lineTo(half + 2, -thick / 4);
+        c.lineTo(half - 1, 0);
+        c.lineTo(half + 1, thick / 3);
+        c.lineTo(half - 3, thick / 2);
+        c.lineTo(-half + 3, thick / 2);
+        c.lineTo(-half - 2, thick / 5);
+        c.lineTo(-half + 1, -thick / 6);
+        c.closePath();
+      };
+      c.save();
+      c.translate(2, 3);
+      outline();
+      c.fillStyle = "rgba(20, 8, 2, 0.4)";
+      c.fill();
+      c.restore();
+      outline();
+      c.fillStyle = color;
+      c.fill();
+      c.save();
+      c.clip();
+      c.fillStyle = "rgba(255, 225, 180, 0.22)";
+      c.fillRect(-half - 4, -thick / 2, len + 8, 2.2);
+      c.fillStyle = "rgba(25, 10, 4, 0.3)";
+      c.fillRect(-half - 4, thick / 2 - 3, len + 8, 3);
+      c.strokeStyle = "rgba(40, 20, 10, 0.38)";
+      c.lineWidth = 0.8;
+      for (let i = 0; i < 2; i += 1) {
+        const gy = -thick / 4 + i * thick / 2.4;
+        c.beginPath();
+        c.moveTo(-half, gy);
+        c.bezierCurveTo(-half / 3, gy + (rnd() - 0.5) * 3, half / 3, gy + (rnd() - 0.5) * 3, half, gy);
+        c.stroke();
+      }
+      c.restore();
+      outline();
+      c.strokeStyle = INK;
+      c.lineWidth = 2;
+      c.stroke();
+      nail(-half + 9, 0);
+      nail(half - 9, 0);
+      c.restore();
+    }
+    wantedCanvas = canvas;
+    return canvas;
+  }
+  function drawWanted(c, t) {
+    const canvas = wanted();
+    if (!canvas) return;
+    const since = t - fx.bell;
+    const shake = since >= 0 && since < 1.2 ? Math.sin(since * 38) * 1.6 * Math.exp(-since * 4) : 0;
+    const { w, h, m } = WANTED;
+    c.save();
+    c.translate(WANTED.x + shake, WANTED.y);
+    c.rotate(shake * 0.006);
+    c.drawImage(canvas, -w / 2 - m, -m, w + m * 2, h + m * 2);
+    c.restore();
+  }
+
+  // « AH », gravé dans la terre devant le porche, en lettres western : à peine visible.
+  function engraved(c) {
+    const A_GLYPH = [[-6, 100], [26, 100], [26, 90], [20, 90], [24, 72], [52, 72], [56, 90], [50, 90], [50, 100], [82, 100],
+      [82, 90], [76, 90], [48, 0], [28, 0], [0, 90], [-6, 90]];
+    const A_HOLE = [[28, 58], [48, 58], [38, 24]];
+    const H_GLYPH = [[0, 0], [30, 0], [30, 10], [24, 10], [24, 42], [28, 46], [24, 50], [52, 50], [48, 46], [52, 42], [52, 10],
+      [46, 10], [46, 0], [76, 0], [76, 10], [70, 10], [70, 90], [76, 90], [76, 100], [46, 100], [46, 90], [52, 90], [52, 62],
+      [24, 62], [24, 90], [30, 90], [30, 100], [0, 100], [0, 90], [6, 90], [6, 10], [0, 10]];
+    const shape = () => {
+      c.beginPath();
+      for (const [points, dx] of [[A_GLYPH, 0], [A_HOLE, 0], [H_GLYPH, 96]]) {
+        points.forEach(([x, y], i) => (i ? c.lineTo(x + dx, y) : c.moveTo(x + dx, y)));
+        c.closePath();
+      }
+    };
+    c.save();
+    c.translate(282, 872);
+    // Couché sur le sol : écrasé en hauteur, un peu penché.
+    c.transform(0.27, -0.008, -0.07, 0.13, 0, 0);
+    c.translate(1.5, 4);
+    shape();
+    c.fillStyle = "rgba(255, 226, 170, 0.07)";
+    c.fill("evenodd");
+    c.translate(-1.5, -4);
+    shape();
+    c.fillStyle = "rgba(58, 34, 14, 0.13)";
+    c.fill("evenodd");
+    c.restore();
+  }
+
   // ---------- Le décor fixe ----------
   function paintBack(ctx) {
     const image = art().decor;
@@ -1691,6 +1916,7 @@
       c.globalAlpha = 0.75;
       Ink.signText(c, "FRAGILE", 0, 0, { size: 11, color: "#c23a2a", seed: 39 });
       c.restore();
+      engraved(c);
     });
   }
 
@@ -1703,6 +1929,7 @@
       cloche: "/assets/monde/armadillo/cloche.webp?v=1",
       enseigne: "/assets/monde/armadillo/enseigne.webp?v=1",
       vitres: "/assets/monde/armadillo/vitres.webp?v=1",
+      wanted: "/assets/monde/armadillo/wanted.webp?v=1",
     },
     spawn: { x: P(60), y: P(890), d: 1 },
     surfaces,
