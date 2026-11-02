@@ -12,7 +12,7 @@
    - le patient du banc ; sous le porche, quelque chose vit (un tatou) ;
    - sur la plateforme : le robinet de la citerne (on boit), la bâche, les caisses, le chariot (sa roue tourne), les tonneaux ;
    - le poteau : un coup de pied, la cloche sonne, les fils tremblent, les corbeaux s'envolent, l'avis de recherche
-     cloué dessus (WANTED, 50 000 KP) tremble.
+     cloué dessus (WANTED, 50 000 KP) tremble. Il se grimpe : caisses, latte de l'affiche, échelons, traverse, sommet.
    On s'assoit (↓) sur les bancs et le chariot, et l'on s'assoit tout seul sur les marches en y restant un moment.
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : le docteur sort fumer sa pipe sur le porche,
    le patient attend en gémissant (et joue de l'harmonica la nuit), un cowboy passe en faisant sonner ses éperons, le tatou
@@ -112,8 +112,13 @@
   const benchLeft = span(286, 482, 577, { seat: true });
   const benchRight = span(690, 870, 578, { seat: true });
   const wagonBed = span(1426, 1532, 590, { seat: true });
-  const crossarm = span(1302, 1418, 72);
-  const poleTop = span(1352, 1386, 36);
+  // Le poteau se grimpe : depuis les caisses, la latte de l'affiche, puis ses échelons de fer, à gauche et à droite,
+  // jusqu'à la traverse (penchée, comme sur l'illustration) et au sommet.
+  const crossarm = { x1: P(1302), y1: P(102), x2: P(1418), y2: P(72) };
+  const poleTop = span(1352, 1378, 33);
+  const posterSlat = span(1308, 1428, 489);
+  const RUNGS = [[1, 400], [-1, 320], [1, 240], [-1, 165]];
+  const rungs = RUNGS.map(([side, y]) => (side > 0 ? span(1378, 1408, y) : span(1324, 1354, y)));
   const annexTop = span(905, 1158, 347);
   const cone = path([[1050, 300], [1136, 258], [1222, 300]]);
   const balcony = span(1150, 1282, 408);
@@ -124,7 +129,7 @@
   const surfaces = [
     ...floors,
     span(PORCH.x1, PORCH.x2, PORCH.back + 1), span(DECK.x1, 1672, DECK.back + 1),
-    benchLeft, benchRight, ...roof, doctorSign, ...facade, annexTop, ...cone, balcony, crossarm, poleTop,
+    benchLeft, benchRight, ...roof, doctorSign, ...facade, annexTop, ...cone, balcony, crossarm, poleTop, posterSlat, ...rungs,
     // La plateforme : la bâche, les caisses, le chariot, l'auvent de la grange, les tonneaux. À gauche, la clôture.
     ...path([[1176, 628], [1196, 604], [1236, 596], [1266, 612]]), span(1294, 1356, 612), span(1356, 1400, 590), span(1380, 1432, 563),
     wagonBed, span(1500, 1590, 540), ...path([[1498, 468], [1672, 448]]), span(1622, 1672, 600),
@@ -317,7 +322,7 @@
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
   // Ce qui s'est passé, à l'heure commune (tout le monde voit la même chose).
-  const fx = { bell: -99, wires: -99, crows: -99, sign: -99, lantern: -99, wagon: -99, tarp: -99, drip: -99, door: -99, peek: -99, wheel: 0 };
+  const fx = { bell: -99, wires: -99, crows: -99, sign: -99, lantern: -99, wagon: -99, tarp: -99, drip: -99, door: -99, peek: -99, poster: -99, wheel: 0 };
   const puffs = [];
   function puff(kind, x, y, t, { n = 1, spread = 10, up = 20, r = 8, life = 1.2, vx = 0 } = {}) {
     if (puffs.length > 140) return;
@@ -441,6 +446,12 @@
       fx.crows = t;
       sfx("tintement", 1408, 130, 0.9);
       if (person.isMe) say(`pole-${person.id}`, x, 30, pick(["Vue imprenable.", "Le télégraphe, c'est moi.", "Je capte l'Erg."], person, t), t, { dur: 2 });
+    } else if (ground === posterSlat) {
+      fx.poster = t;
+      sfx("thunk", x, 490, 0.35);
+      if (person.isMe) say(`slat-${person.id}`, x, 400, pick(["50 000 KP sous tes pieds.", "Ça tient. Pour l'instant.", "Encore des échelons, au-dessus."], person, t), t, { dur: 2 });
+    } else if (rungs.includes(ground)) {
+      sfx("clink", x, ground.y1 / K, 0.35);
     } else if (cone.includes(ground) || ground === annexTop || ground === balcony) {
       if (t - fx.crows > 6) { fx.crows = t; sfx("corbeau", 1136, 270, 0.8); sfx("flap", 1136, 270, 0.6); }
     } else if (ground === doctorSign) {
@@ -1093,7 +1104,10 @@
     const n = A.night();
     const day = 1 - n;
     people(crowd, t, dt);
-    onImage(ctx, (c) => drawWanted(c, t));
+    onImage(ctx, (c) => {
+      drawRungs(c);
+      drawWanted(c, t);
+    });
 
     // Le docteur.
     const doc = doctorAt(t);
@@ -1423,7 +1437,12 @@
     // L'affiche du poteau, plus large que lui : elle repasse devant qui est derrière (et par-dessus le poteau redessiné).
     const { x, y, w, h, m } = WANTED;
     const onPoster = (f) => f.x + f.half > x - w / 2 - m && f.x - f.half < x + w / 2 + m && f.bottom > y - m && f.top < y + h + m;
-    if (poster || (all.some((f) => f.lane < 736 && onPoster(f)) && !all.some((f) => f.lane >= 736 && onPoster(f)))) onImage(ctx, (c) => drawWanted(c, t));
+    if (poster || (all.some((f) => f.lane < 736 && onPoster(f)) && !all.some((f) => f.lane >= 736 && onPoster(f)))) {
+      onImage(ctx, (c) => {
+        drawRungs(c);
+        drawWanted(c, t);
+      });
+    }
   }
 
   function animateFront(ctx, t, crowd) {
@@ -1874,13 +1893,51 @@
   function drawWanted(c, t) {
     const canvas = wanted();
     if (!canvas) return;
-    const since = t - fx.bell;
+    const since = t - Math.max(fx.bell, fx.poster);
     const shake = since >= 0 && since < 1.2 ? Math.sin(since * 38) * 1.6 * Math.exp(-since * 4) : 0;
     const { w, h, m } = WANTED;
     c.save();
     c.translate(WANTED.x + shake, WANTED.y);
     c.rotate(shake * 0.006);
     c.drawImage(canvas, -w / 2 - m, -m, w + m * 2, h + m * 2);
+    c.restore();
+  }
+
+  // Les échelons de fer du poteau : une tige, sa platine boulonnée, le bout relevé.
+  function drawRungs(c) {
+    c.save();
+    c.lineCap = "round";
+    for (const [side, y] of RUNGS) {
+      const base = side > 0 ? 1374 : 1358;
+      const tip = side > 0 ? 1406 : 1326;
+      c.fillStyle = "#2a2522";
+      c.strokeStyle = "#17110d";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.roundRect(base - 5, y - 2, 10, 13, 2);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = "#17110d";
+      c.lineWidth = 7;
+      c.beginPath();
+      c.moveTo(base, y + 4);
+      c.lineTo(tip, y + 4);
+      c.lineTo(tip, y - 2);
+      c.stroke();
+      c.strokeStyle = "#5b534c";
+      c.lineWidth = 3.5;
+      c.stroke();
+      c.strokeStyle = "rgba(235, 225, 205, 0.5)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(base, y + 3);
+      c.lineTo(tip - side * 2, y + 3);
+      c.stroke();
+      c.fillStyle = "#8a8078";
+      c.beginPath();
+      c.arc(base, y + 8, 1.3, 0, TAU);
+      c.fill();
+    }
     c.restore();
   }
 
