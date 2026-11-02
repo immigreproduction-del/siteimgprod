@@ -1119,7 +1119,22 @@
   const fx = {};
   const since = (key, t) => t - (fx[key] ?? -99);
   const kick = (key, t) => { fx[key] = t; };
-  let pumpAt = null;
+  // La pompe : ↓ fait couler l'eau (tout le monde la voit) ; on y boit 20 % de soif, une fois toutes les 30 min.
+  const PUMP = { x: 1687, top: 658, floor: 728, flow: 3 };
+  const PUMP_STORE = "monde-armagare-pompe";
+  const PUMP_EVERY = 30 * 60 * 1000;
+  function pumpDrink() {
+    const needs = window.WorldNeeds?.state;
+    if (!needs?.ready) return "La pompe grince. Un filet d'eau.";
+    if (needs.thirst >= 99) return "De l'eau fraîche. Tu n'as pas soif.";
+    let last = 0;
+    try { last = Number(localStorage.getItem(PUMP_STORE)) || 0; } catch {}
+    const left = PUMP_EVERY - (Date.now() - last);
+    if (left > 0) return `Tu as déjà bu. Reviens dans ${Math.ceil(left / 60000)} min.`;
+    try { localStorage.setItem(PUMP_STORE, String(Date.now())); } catch {}
+    Maps.nourish?.({ t: 20 });
+    return "Glou. L'eau a le goût du fer. Elle désaltère.";
+  }
   // Dans combien de temps part le prochain train, en mots.
   const inWords = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.floor(s / 60)} min${s % 60 >= 10 ? ` ${String(Math.floor(s % 60)).padStart(2, "0")}` : ""}`);
   function useSpot(person, spot, t, train) {
@@ -1160,12 +1175,8 @@
       case "pompe":
         kick("pompe", t);
         sfx("grince", 1710, 640, 0.6);
-        sfx("pour", 1710, 700, 0.6);
-        if (person.isMe && t - (pumpAt ?? -999) > 60) {
-          pumpAt = t;
-          Maps.nourish?.({ t: 16 });
-          say(key, x, y, "Glou. L'eau a le goût du fer. Elle désaltère.", t + 0.8, { dur: 2.6 });
-        } else say(key, x, y, "La pompe grince. Un filet d'eau.", t + 0.8, { dur: 2.2 });
+        sfx("pour", PUMP.x, PUMP.floor, 0.6);
+        say(key, x, y, person.isMe ? pumpDrink() : "La pompe grince. De l'eau coule.", t + 0.8, { dur: 2.6 });
         break;
       case "vanne":
         kick("vanne", t);
@@ -1351,6 +1362,29 @@
       c.arc(hx, hy, 3.5, 0, TAU);
       inked(c, "#8d8f96", 1.5);
     }
+  }
+  // L'eau de la pompe : du bec, à gauche, jusqu'aux planches de la plateforme.
+  function pumpWater(c, t, dt) {
+    const age = since("pompe", t);
+    if (age >= PUMP.flow) return;
+    const { x, top, floor } = PUMP;
+    const k = smooth(0, 0.25, age) * (1 - smooth(PUMP.flow - 0.5, PUMP.flow, age));
+    const wave = (y) => x + Math.sin(t * 14 + y * 0.08) * 1.5;
+    c.save();
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x, top);
+    for (let y = top; y < floor; y += 12) c.lineTo(wave(y), y);
+    c.lineTo(x, floor);
+    c.globalAlpha = k;
+    c.strokeStyle = "rgba(130, 200, 255, .9)";
+    c.lineWidth = 8 * k + Math.sin(t * 20);
+    c.stroke();
+    c.strokeStyle = "rgba(255, 255, 255, .65)";
+    c.lineWidth = 2.5;
+    c.stroke();
+    c.restore();
+    if (Math.random() < dt * 24 * k) splashes.push({ x, y: floor, vx: (Math.random() - 0.5) * 170, vy: -90 - Math.random() * 90, life: 0.4 });
   }
   let lastDrop = 0;
   // L'eau tombe sur la planche de l'affiche, sous le bec, et en ruisselle jusqu'aux caisses.
@@ -2094,6 +2128,7 @@
     for (const n of walkers()) if (inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
     onImage(ctx, (c) => {
       water(c, t, train, dt);
+      pumpWater(c, t, dt);
       drawDrops(c, dt);
       if (train) drawTrain(c, train, t, crowd);
       drawPuffs(c, t, dt);
