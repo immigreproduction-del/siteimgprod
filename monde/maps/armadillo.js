@@ -119,21 +119,27 @@
   const posterSlat = span(1308, 1428, 489);
   const RUNGS = [[1, 400], [-1, 320], [1, 240], [-1, 165]];
   const rungs = RUNGS.map(([side, y]) => (side > 0 ? span(1378, 1408, y) : span(1324, 1354, y)));
-  const annexTop = span(905, 1158, 347);
+  const annexTop = { x1: P(904), y1: P(348), x2: P(1162), y2: P(373) };
   const cone = path([[1050, 300], [1136, 258], [1222, 300]]);
   const balcony = span(1150, 1282, 408);
-  const roof = path([[160, 393], [575, 399], [990, 406]]);
-  const doctorSign = span(500, 732, 249);
+  // L'auvent : ses planches, à mi-pente. Le petit toit de côté, à sa gauche.
+  const roof = path([[225, 323], [985, 383]]);
+  const sideRoof = path([[145, 347], [212, 286]]);
+  const doctorSign = { x1: P(497), y1: P(247), x2: P(734), y2: P(275) };
+  // De quoi monter du porche à l'auvent : les appuis des fenêtres, l'enseigne E.J. Paulson.
+  const windowSill = span(341, 462, 537);
+  const windowSillRight = span(724, 826, 548);
+  const paulsonSign = { x1: P(324), y1: P(399), x2: P(483), y2: P(415) };
   const facade = path([[214, 140], [900, 230]]);
   const SEATS = [benchLeft, benchRight, wagonBed];
   const surfaces = [
     ...floors,
     span(PORCH.x1, PORCH.x2, PORCH.back + 1), span(DECK.x1, 1672, DECK.back + 1),
-    benchLeft, benchRight, ...roof, doctorSign, ...facade, annexTop, ...cone, balcony, crossarm, poleTop, posterSlat, ...rungs,
-    // La plateforme : la bâche, les caisses, le chariot, l'auvent de la grange, les tonneaux. À gauche, la clôture.
-    ...path([[1176, 628], [1196, 604], [1236, 596], [1266, 612]]), span(1294, 1356, 612), span(1356, 1400, 590), span(1380, 1432, 563),
-    wagonBed, span(1500, 1590, 540), ...path([[1498, 468], [1672, 448]]), span(1622, 1672, 600),
-    span(0, 106, 597),
+    benchLeft, benchRight, windowSill, windowSillRight, paulsonSign, ...roof, ...sideRoof, doctorSign, ...facade, annexTop, ...cone, balcony, crossarm, poleTop, posterSlat, ...rungs,
+    // La plateforme : la bâche, les caisses, le chariot, l'auvent et le toit de la grange, les tonneaux. À gauche, la clôture.
+    ...path([[1176, 628], [1196, 604], [1236, 596], [1266, 612]]), span(1294, 1356, 612), span(1344, 1430, 563),
+    wagonBed, span(1432, 1486, 556), span(1500, 1590, 540), ...path([[1510, 488], [1672, 466]]), ...path([[1437, 477], [1607, 370], [1672, 382]]), span(1622, 1672, 600),
+    span(0, 112, 609),
   ];
 
   // ---------- Petits outils de dessin ----------
