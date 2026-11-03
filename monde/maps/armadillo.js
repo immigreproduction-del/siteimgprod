@@ -2139,6 +2139,8 @@
     paintBack,
     animate,
     animateFront,
+    // Le soir, les joueurs repassent par-dessus les lumières : ce qui les cache est aussi effacé de ce calque.
+    hideFront: (ctx, t) => covers(ctx, lastCrowd, t),
     animateLight: light,
   });
 })();
