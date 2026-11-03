@@ -2248,39 +2248,12 @@
   // rythme, la même place pour tout le monde), trois de plus dans la tempête. Elles sautent par-dessus qui se
   // trouve sur leur chemin.
   const WEEDS = [
-    { speed: 62, gap: 1100, phase: 0, r: 14, seed: 11 },
-    { speed: 48, gap: 1700, phase: 900, r: 10, seed: 12 },
-    { speed: 150, gap: 300, phase: 300, r: 16, seed: 13, storm: true },
-    { speed: 190, gap: 500, phase: 820, r: 12, seed: 14, storm: true },
-    { speed: 170, gap: 700, phase: 1500, r: 18, seed: 15, storm: true },
+    { speed: 62, gap: 1100, phase: 0, r: 34, seed: 11 },
+    { speed: 48, gap: 1700, phase: 900, r: 26, seed: 12 },
+    { speed: 150, gap: 300, phase: 300, r: 36, seed: 13, storm: true },
+    { speed: 190, gap: 500, phase: 820, r: 28, seed: 14, storm: true },
+    { speed: 170, gap: 700, phase: 1500, r: 40, seed: 15, storm: true },
   ].map((weed) => ({ ...weed, hop: 0 }));
-  const weedSprites = new Map();
-  function weedSprite(r, seed) {
-    const key = `${r}:${seed}`;
-    let sprite = weedSprites.get(key);
-    if (!sprite) {
-      const size = r * 2 + 6;
-      sprite = canvasOf(size * 2, size * 2);
-      const g = sprite.getContext("2d");
-      g.scale(2, 2);
-      g.translate(size / 2, size / 2);
-      g.lineCap = "round";
-      for (const [width, color] of [[2.6, "rgba(42, 29, 51, .85)"], [1.3, "#b8834a"]]) {
-        const again = seeded(seed * 97);
-        g.strokeStyle = color;
-        g.lineWidth = width;
-        for (let i = 0; i < 16; i += 1) {
-          const a = again() * TAU;
-          const rr = r * (0.35 + again() * 0.6);
-          g.beginPath();
-          g.ellipse(Math.cos(a) * r * 0.2, Math.sin(a) * r * 0.2, rr, rr * (0.4 + again() * 0.5), again() * TAU, again() * TAU, again() * TAU + 2.4);
-          g.stroke();
-        }
-      }
-      weedSprites.set(key, sprite);
-    }
-    return sprite;
-  }
   function tumbleweeds(c, t, dt, crowd) {
     for (const weed of WEEDS) {
       const alpha = weed.storm ? smooth(0.2, 0.6, air.storm) : 1;
@@ -2288,23 +2261,19 @@
       const lap = 1672 + 200 + weed.gap;
       const d = (t * weed.speed + weed.phase) % lap;
       const x = 1672 + 100 - d;
-      if (x < -60 || x > 1740) continue;
+      if (x < -100 || x > 1780) continue;
       // Quelqu'un sur son chemin : elle saute par-dessus.
       const blocked = crowd.some((p) => p.body.ground && Math.abs(p.body.x / K - (x - 30)) < 26 && Math.abs(p.body.y / K - floorY(x)) < 30);
       weed.hop += ((blocked ? 1 : 0) - weed.hop) * Math.min(1, dt * 8);
       const bounce = Math.abs(Math.sin(d / (weed.r * 3.2))) * weed.r * 0.7 + weed.hop * 46;
       const y = floorY(clamp(x, 0, 1672)) - weed.r - bounce;
-      const sprite = weedSprite(weed.r, weed.seed);
-      const size = weed.r * 2 + 6;
       c.save();
       c.globalAlpha *= alpha;
       c.fillStyle = "rgba(120, 60, 20, .18)";
       c.beginPath();
       c.ellipse(x, floorY(clamp(x, 0, 1672)) - 1, weed.r * (1 - bounce / 120), 2.2, 0, 0, TAU);
       c.fill();
-      c.translate(x, y);
-      c.rotate(-d / weed.r);
-      c.drawImage(sprite, -size / 2, -size / 2, size, size);
+      window.Virevoltant.draw(c, x, y, weed.r, -d / weed.r, weed.seed);
       c.restore();
     }
   }

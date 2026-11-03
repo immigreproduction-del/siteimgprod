@@ -1,4 +1,4 @@
-/* Armadillo — le dispensaire du Dr E.J. Paulson, à la sortie du Sahara : on y arrive par le bord gauche (le bord
+/* Armadillo — le dispensaire du Dr Sky James, à la sortie du Sahara : on y arrive par le bord gauche (le bord
    droit du Sahara). Premier lieu de la région western.
    Le décor est une illustration (assets/monde/armadillo/armadillo.webp, ciel détouré : le vrai ciel passe derrière) ;
    la cloche, l'enseigne au caducée, les fils et tout ce qui vit sont posés par-dessus. devant.webp garde les poteaux du
@@ -126,7 +126,7 @@
   const roof = path([[225, 323], [985, 383]]);
   const sideRoof = path([[145, 347], [212, 286]]);
   const doctorSign = { x1: P(497), y1: P(247), x2: P(734), y2: P(275) };
-  // De quoi monter du porche à l'auvent : les appuis des fenêtres, l'enseigne E.J. Paulson.
+  // De quoi monter du porche à l'auvent : les appuis des fenêtres, l'enseigne du Dr Sky James.
   const windowSill = span(341, 462, 537);
   const windowSillRight = span(724, 826, 548);
   const paulsonSign = { x1: P(324), y1: P(399), x2: P(483), y2: P(415) };
@@ -188,7 +188,7 @@
       },
     };
   }
-  const DOCTOR = npc("docteur", "Dr E.J. Paulson", { c: 7, e: 2, h: 11, p: persoOf(1) });
+  const DOCTOR = npc("docteur", "Sky James", { c: 7, e: 2, h: 11, p: persoOf(1) });
   const PATIENT = npc("patient", "Le patient", { c: 3, e: 1, h: 0, p: persoOf(4) });
   const COWBOY = npc("cowboy", "Un cowboy", { c: 1, e: 0, h: 0, p: persoOf(3) });
   PATIENT.person.body.sit = true;
@@ -267,10 +267,11 @@
   const ARMA_SPEED = 42;
   let armaPeek = -99;          // quelqu'un a regardé sous le porche : il sort tout de suite
   let armaCurl = { at: -99, x: 0, y: 0 };
+  let armaPause = 0;           // le temps passé en boule : pendant ce temps, il ne bouge pas
   function armadilloAt(t) {
     const base = Math.floor(t / ARMA_PERIOD) * ARMA_PERIOD;
     const start = t - armaPeek < 30 && armaPeek > base ? armaPeek : base + 4;
-    const local = t - start;
+    const local = t - start - armaPause;
     let acc = 0;
     for (let i = 0; i < ARMA_PATH.length - 1; i += 1) {
       const [x1, y1, wait] = ARMA_PATH[i];
@@ -288,13 +289,13 @@
   }
 
   // Les boules d'herbe sèche : deux, poussées par le vent de droite à gauche, à une profondeur qui change à chaque tour.
-  const WEEDS = [{ period: 23, speed: 210, r: 22, seed: 3 }, { period: 37, speed: 165, r: 30, seed: 9 }];
+  const WEEDS = [{ period: 23, speed: 210, r: 40, seed: 3 }, { period: 37, speed: 165, r: 52, seed: 8 }];
   const weedHops = new Map();
   function weedAt(w, i, t) {
     const lap = Math.floor((t + i * 11) / w.period);
     const local = t + i * 11 - lap * w.period;
     const x = 1760 - local * w.speed;
-    if (x < -90) return null;
+    if (x < -120) return null;
     const lane = 770 + rand(lap * 7 + w.seed) * 150;
     const travelled = local * w.speed;
     const bounce = Math.abs(Math.sin(travelled / 70 + w.seed)) * (14 + rand(lap + w.seed) * 16);
@@ -421,7 +422,7 @@
   function kickPole(t) {
     fx.bell = t;
     fx.wires = t;
-    fx.crows = t;
+    scareBirds(t);
     sfx("thunk", 1369, 700, 0.6);
     sfx("tintement", 1408, 130, 1);
     sfx("corbeau", 1136, 270, 0.8);
@@ -449,7 +450,7 @@
     if (ground === crossarm || ground === poleTop) {
       fx.bell = t;
       fx.wires = t;
-      fx.crows = t;
+      scareBirds(t);
       sfx("tintement", 1408, 130, 0.9);
       if (person.isMe) say(`pole-${person.id}`, x, 30, pick(["Vue imprenable.", "Le télégraphe, c'est moi.", "Je capte l'Erg."], person, t), t, { dur: 2 });
     } else if (ground === posterSlat) {
@@ -459,7 +460,7 @@
     } else if (rungs.includes(ground)) {
       sfx("clink", x, ground.y1 / K, 0.35);
     } else if (cone.includes(ground) || ground === annexTop || ground === balcony) {
-      if (t - fx.crows > 6) { fx.crows = t; sfx("corbeau", 1136, 270, 0.8); sfx("flap", 1136, 270, 0.6); }
+      if (t - fx.crows > 16) { scareBirds(t); sfx("corbeau", 1136, 270, 0.8); sfx("flap", 1136, 270, 0.6); }
     } else if (ground === doctorSign) {
       sfx("thunk", x, 250, 0.4);
       say(`doctor-${person.id}`, x, 180, "Le DOCTOR tient bon.", t, { dur: 1.8 });
@@ -566,13 +567,20 @@
   // monte chez eux) et reviennent un peu plus tard.
   const PERCH = [{ wire: 1, u: 0.38 }, { wire: 1, u: 0.47 }, { wire: 2, u: 0.66 }];
   const CROWS = [[1098, 276, -1], [1137, 259, 1], [1182, 280, 1]];
-  function flight(age, i) {
-    // 0 posé ; pendant l'envol, la position s'éloigne vers le haut et la gauche, puis revient.
+  // Ils partent pour de bon, hors de l'écran (d'où qu'ils décollent), battent des ailes tout du long, et reviennent.
+  function flight(age, i, fromY) {
     if (age < 0 || age > 16) return null;
     const away = age < 3 ? smooth(0, 3, age) : age < 12 ? 1 : 1 - smooth(12, 16, age);
     const dx = (-260 - i * 70) * away + Math.sin(age * 2 + i) * 30 * away;
-    const dy = (-200 - i * 40) * away;
-    return { dx, dy, away, flap: age < 3 || age > 12 };
+    const dy = -(fromY + 120 + i * 40) * away;
+    return { dx, dy, away };
+  }
+  // Effrayer ceux qui volent déjà ne les ramène pas au fil : au loin ils y restent, au retour ils repartent d'où ils sont.
+  function scareBirds(t) {
+    const age = t - fx.crows;
+    if (age < 0 || age >= 16) fx.crows = t;
+    else if (age >= 12) fx.crows = t - (3 * (16 - age)) / 4;
+    else if (age >= 3) fx.crows = t - 3;
   }
   function bird(c, x, y, s, flap, t, crow = false) {
     c.save();
@@ -622,16 +630,16 @@
     PERCH.forEach((p, i) => {
       const curve = wireCurve(WIRES[p.wire], p.wire, t);
       const [x, y] = onCurve(curve, p.u);
-      const f = flight(age, i);
-      bird(c, x + (f?.dx || 0), y + (f?.dy || 0) + 1, 0.85, Boolean(f?.flap), t + i);
+      const f = flight(age, i, y);
+      bird(c, x + (f?.dx || 0), y + (f?.dy || 0) + 1, 0.85, Boolean(f), t + i);
     });
     CROWS.forEach(([x, y, d], i) => {
-      const f = flight(age - 0.15 * i, i + 1);
+      const f = flight(age - 0.15 * i, i + 1, y);
       const peck = !f && Math.sin(t * 0.9 + i * 2.3) > 0.93 ? 3 : 0;
       c.save();
       c.translate(x + (f?.dx || 0), y + (f?.dy || 0) + peck);
       c.scale(f ? 1 : d, 1);
-      bird(c, 0, 0, 1.25, Boolean(f?.flap), t + i * 0.3, true);
+      bird(c, 0, 0, 1.25, Boolean(f), t + i * 0.3, true);
       c.restore();
     });
   }
@@ -921,30 +929,6 @@
     c.fill();
   }
 
-  // Une boule d'herbe sèche (dessinée une fois, tournée ensuite).
-  const weedSprites = [];
-  function weedSprite(seed) {
-    if (weedSprites[seed]) return weedSprites[seed];
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 96;
-    const c = canvas.getContext("2d");
-    const random = Ink.seeded(seed * 17 + 3);
-    c.translate(48, 48);
-    c.lineCap = "round";
-    for (let i = 0; i < 46; i += 1) {
-      const a = random() * TAU;
-      const r1 = 10 + random() * 30;
-      const r2 = 12 + random() * 30;
-      c.strokeStyle = i % 3 ? "#9c7440" : i % 2 ? "#c69a58" : "#5a3d22";
-      c.lineWidth = 1.4 + random() * 1.6;
-      c.beginPath();
-      c.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
-      c.quadraticCurveTo(Math.cos(a + 1.2) * 40 * random(), Math.sin(a + 1.2) * 40 * random(), Math.cos(a + 2.1) * r2, Math.sin(a + 2.1) * r2);
-      c.stroke();
-    }
-    weedSprites[seed] = canvas;
-    return canvas;
-  }
   function drawWeed(c, wd, w, t) {
     const s = scaleAt(wd.lane);
     const hopAge = t - (weedHops.get(w.seed) ?? -9);
@@ -955,12 +939,7 @@
     c.beginPath();
     c.ellipse(wd.x, wd.lane, w.r * s * 0.9, 4 * s, 0, 0, TAU);
     c.fill();
-    c.save();
-    c.translate(wd.x, y - w.r * s);
-    c.rotate(wd.spin);
-    const d = w.r * 2.2 * s;
-    c.drawImage(weedSprite(w.seed), -d / 2, -d / 2, d, d);
-    c.restore();
+    window.Virevoltant.draw(c, wd.x, y - w.r * s, w.r * s, wd.spin, w.seed);
   }
 
   // Le tatou : carapace à bandes, long museau, grandes oreilles ; roulé en boule quand on l'approche.
@@ -976,19 +955,62 @@
     c.ellipse(0, 0, 26, 5, 0, 0, TAU);
     c.fill();
     if (curl > 0.5) {
-      // En boule : une sphère à bandes qui roule un peu.
-      c.rotate(curl * 3);
-      c.fillStyle = "#b9a090";
+      // En boule : immobile. La carapace à bandes qui se referme, la tête et la queue rentrées l'une contre l'autre.
+      const breath = 1 + Math.sin(t * 3) * 0.012;
+      c.translate(0, -16);
+      c.scale(breath, 1 / breath);
+      c.fillStyle = "#c2a898";
       c.beginPath();
-      c.arc(0, -15, 15, 0, TAU);
+      c.ellipse(0, 0, 19, 16.5, 0, 0, TAU);
       c.fill();
-      c.stroke();
-      c.strokeStyle = "rgba(60, 40, 40, .7)";
-      for (let i = -2; i <= 2; i += 1) {
+      c.save();
+      c.clip();
+      c.fillStyle = "rgba(70, 40, 40, .28)";
+      c.beginPath();
+      c.ellipse(-3, 9, 22, 12, 0, 0, TAU);
+      c.fill();
+      c.fillStyle = "rgba(255, 240, 215, .3)";
+      c.beginPath();
+      c.ellipse(-4, -9, 10, 4.5, -0.25, 0, TAU);
+      c.fill();
+      c.strokeStyle = "rgba(60, 38, 40, .8)";
+      c.lineWidth = 1.5;
+      for (const bx of [-13, -7, -1, 5]) {
         c.beginPath();
-        c.arc(i * 6, -15, 14, -1.2, 1.2);
+        c.ellipse(bx, 0, 7, 18, 0, -Math.PI / 2, Math.PI / 2);
         c.stroke();
       }
+      c.restore();
+      c.strokeStyle = "#2a1c22";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(0, 0, 19, 16.5, 0, 0, TAU);
+      c.stroke();
+      // La tête, en bouclier, et l'oreille ; la queue vient se loger dessous.
+      c.fillStyle = "#a88a7e";
+      c.beginPath();
+      c.moveTo(9, -7);
+      c.quadraticCurveTo(21, -3, 17, 9);
+      c.quadraticCurveTo(10, 15, 5, 9);
+      c.quadraticCurveTo(3, 0, 9, -7);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.ellipse(9, -8, 2.6, 4.6, -0.5, 0, TAU);
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#8c6e64";
+      c.beginPath();
+      c.moveTo(-8, 15);
+      c.quadraticCurveTo(0, 18, 6, 13);
+      c.quadraticCurveTo(0, 13, -6, 11);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#1a1018";
+      c.beginPath();
+      c.arc(12, 2, 1.3, 0, TAU);
+      c.fill();
       c.restore();
       return;
     }
@@ -1016,8 +1038,18 @@
     c.quadraticCurveTo(0, -3, -24, -6);
     c.fill();
     c.stroke();
+    c.save();
+    c.clip();
+    c.fillStyle = "rgba(90, 60, 55, .22)";
+    c.fillRect(-26, -32, 14, 30);
+    c.fillRect(8, -32, 14, 30);
+    c.fillStyle = "rgba(255, 240, 215, .22)";
+    c.beginPath();
+    c.ellipse(-2, -23, 15, 3, 0, 0, TAU);
+    c.fill();
+    c.restore();
     c.strokeStyle = "rgba(70, 45, 45, .65)";
-    for (let i = -14; i <= 10; i += 6) {
+    for (let i = -10; i <= 6; i += 4) {
       c.beginPath();
       c.moveTo(i, -26 + Math.abs(i) * 0.12);
       c.quadraticCurveTo(i + 2, -15, i, -5);
@@ -1174,14 +1206,18 @@
     // Le tatou (il se roule en boule si quelqu'un approche).
     const arma = armadilloAt(t);
     if (arma) {
+      if (t - armaCurl.at < 3.2) armaPause += dt;
       const near = crowd.find((p) => p.body.aisle && Math.abs(p.body.x / K - arma.x) < 60 && Math.abs(laneOf(p.body) / K - arma.y) < 34);
-      if (near && t - armaCurl.at > 4) {
+      if (near && t - armaCurl.at > 4 && armaPause < 9) {
         armaCurl = { at: t };
         sfx("pop", arma.x, arma.y, 0.5);
         say("tatou", arma.x, arma.y - 60, pick(["Le tatou se roule en boule.", "Boule. Pas touche.", "Le tatou boude."], near, t), t, { dur: 2 });
       }
       where.set("tatou", { ...arma, s: scaleAt(arma.y), curl: t - armaCurl.at < 3.2 ? 1 : 0 });
-    } else where.delete("tatou");
+    } else {
+      armaPause = 0;
+      where.delete("tatou");
+    }
 
     // Les boules d'herbe : elles sautent par-dessus qui elles croisent.
     WEEDS.forEach((w, i) => {
@@ -1947,33 +1983,50 @@
     c.restore();
   }
 
-  // « AH », gravé dans la terre devant le porche, en lettres western : à peine visible.
-  function engraved(c) {
-    const A_GLYPH = [[-6, 100], [26, 100], [26, 90], [20, 90], [24, 72], [52, 72], [56, 90], [50, 90], [50, 100], [82, 100],
-      [82, 90], [76, 90], [48, 0], [28, 0], [0, 90], [-6, 90]];
-    const A_HOLE = [[28, 58], [48, 58], [38, 24]];
-    const H_GLYPH = [[0, 0], [30, 0], [30, 10], [24, 10], [24, 42], [28, 46], [24, 50], [52, 50], [48, 46], [52, 42], [52, 10],
-      [46, 10], [46, 0], [76, 0], [76, 10], [70, 10], [70, 90], [76, 90], [76, 100], [46, 100], [46, 90], [52, 90], [52, 62],
-      [24, 62], [24, 90], [30, 90], [30, 100], [0, 100], [0, 90], [6, 90], [6, 10], [0, 10]];
-    const shape = () => {
-      c.beginPath();
-      for (const [points, dx] of [[A_GLYPH, 0], [A_HOLE, 0], [H_GLYPH, 96]]) {
-        points.forEach(([x, y], i) => (i ? c.lineTo(x + dx, y) : c.moveTo(x + dx, y)));
-        c.closePath();
-      }
-    };
+  // « AH » : des cailloux et quelques brins d'herbe sèche, posés comme par hasard. Vu de biais, il faut le chercher.
+  function pebbledAH(c) {
+    let seed = 41;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // Les traits de chaque lettre (largeur 40, hauteur 30, couchées sur le sol), empattements compris.
+    const strokes = [[0, 30, 16, 0], [16, 0, 32, 30], [7, 18, 25, 18], [-5, 30, 6, 30], [26, 30, 38, 30],
+      [52, 0, 52, 30], [80, 0, 80, 30], [52, 15, 80, 15], [46, 0, 58, 0], [74, 0, 86, 0], [46, 30, 58, 30], [74, 30, 86, 30]];
     c.save();
-    c.translate(282, 872);
-    // Couché sur le sol : écrasé en hauteur, un peu penché.
-    c.transform(0.27, -0.008, -0.07, 0.13, 0, 0);
-    c.translate(1.5, 4);
-    shape();
-    c.fillStyle = "rgba(255, 226, 170, 0.07)";
-    c.fill("evenodd");
-    c.translate(-1.5, -4);
-    shape();
-    c.fillStyle = "rgba(58, 34, 14, 0.13)";
-    c.fill("evenodd");
+    c.translate(238, 858);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    for (const [x1, y1, x2, y2] of strokes) {
+      const n = Math.max(2, Math.round(Math.hypot(x2 - x1, (y2 - y1) * 1.6) / 6.5));
+      for (let i = 0; i <= n; i += 1) {
+        const bar = y1 === y2 && x2 - x1 > 15;
+        if (!bar && rnd() < 0.1) continue;
+        const k = i / n;
+        const x = x1 + (x2 - x1) * k + (rnd() - 0.5) * 3;
+        const y = y1 + (y2 - y1) * k + (rnd() - 0.5) * 2;
+        if (!bar && rnd() < 0.2) {
+          c.strokeStyle = "#8d6a30";
+          c.lineWidth = 0.9;
+          for (let b = -1; b <= 1; b += 1) {
+            c.beginPath();
+            c.moveTo(x, y + 1);
+            c.quadraticCurveTo(x + b * 1.5, y - 3, x + b * 3.2, y - 5 - rnd() * 2);
+            c.stroke();
+          }
+          continue;
+        }
+        const r = 1.7 + rnd() * 1.5;
+        c.fillStyle = "rgba(90, 50, 20, .25)";
+        c.beginPath();
+        c.ellipse(x + 0.7, y + 1, r * 1.2, r * 0.45, 0, 0, TAU);
+        c.fill();
+        c.fillStyle = rnd() < 0.5 ? "#7f5f50" : "#94725c";
+        c.strokeStyle = "rgba(42, 28, 34, .5)";
+        c.lineWidth = 0.7;
+        c.beginPath();
+        c.ellipse(x, y, r, r * 0.65, rnd(), 0, TAU);
+        c.fill();
+        c.stroke();
+      }
+    }
     c.restore();
   }
 
@@ -2041,7 +2094,21 @@
       c.globalAlpha = 0.75;
       Ink.signText(c, "FRAGILE", 0, 0, { size: 11, color: "#c23a2a", seed: 39 });
       c.restore();
-      engraved(c);
+      // L'enseigne du porche porte son nom : l'ancien est repeint.
+      c.save();
+      c.translate(402, 419);
+      c.rotate(0.04);
+      c.fillStyle = "#7e5c54";
+      c.beginPath();
+      c.roundRect(-68, -11.5, 136, 22, 3);
+      c.fill();
+      c.font = 'bold 18px Georgia, "Times New Roman", serif';
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = "#241a1e";
+      c.fillText("SKY JAMES", 0, 0.5);
+      c.restore();
+      pebbledAH(c);
     });
   }
 

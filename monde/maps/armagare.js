@@ -764,7 +764,7 @@
   const windAt = (t) => 0.8 + 0.4 * Math.sin(t * 0.13) + 0.25 * Math.sin(t * 0.71 + 1) + (Math.sin(t * 0.05) > 0.85 ? 0.5 : 0);
 
   // Les virevoltants : trois, chacun sa traversée sur l'horloge commune (de droite à gauche, poussés par le vent).
-  const WEEDS = [{ lap: 47, off: 0, r: 26, y: GROUND - 4 }, { lap: 71, off: 23, r: 18, y: GROUND + 60 }, { lap: 89, off: 51, r: 34, y: GROUND + 36 }];
+  const WEEDS = [{ lap: 47, off: 0, r: 50, y: GROUND - 4 }, { lap: 71, off: 23, r: 40, y: GROUND + 60 }, { lap: 89, off: 51, r: 62, y: GROUND + 36 }];
   function drawWeeds(c, t) {
     for (const [i, w] of WEEDS.entries()) {
       const k = ((t + w.off) % w.lap) / 14;
@@ -772,24 +772,7 @@
       const x = 2080 - k * 2200;
       const hop = Math.abs(Math.sin(k * 26 + i)) * 46 * (1 - 0.3 * i);
       const y = w.y - w.r - hop;
-      c.save();
-      c.translate(x, y);
-      c.rotate(-k * 40);
-      c.strokeStyle = "#8a6232";
-      c.lineWidth = 2.2;
-      for (let j = 0; j < 9; j += 1) {
-        c.beginPath();
-        c.ellipse(0, 0, w.r, w.r * 0.55, (j * TAU) / 9, 0, TAU);
-        c.stroke();
-      }
-      c.strokeStyle = "#c79a52";
-      c.lineWidth = 1.4;
-      for (let j = 0; j < 6; j += 1) {
-        c.beginPath();
-        c.ellipse(0, 0, w.r * 0.8, w.r * 0.35, (j * TAU) / 6 + 0.3, 0, TAU);
-        c.stroke();
-      }
-      c.restore();
+      window.Virevoltant.draw(c, x, y, w.r, -k * 40, i);
       if (hop < 3 && Math.floor(t * 4) !== Math.floor((t - 0.02) * 4)) puff(x, w.y, 1, t, { size: 0.5, vy: -20, color: "230, 170, 100", life: 1 });
     }
   }
