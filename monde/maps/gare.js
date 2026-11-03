@@ -1921,7 +1921,7 @@
       if (!ids.has(id) || !person) { aboard.delete(id); continue; }
       if (ride.arriving) continue;
       // Onglet en arrière-plan pendant le départ : le jeu s'arrête, et au retour le train est déjà parti. On reste dedans.
-      if (ride.departure && t >= ride.departure - 2 && t < ride.departure + TRIP.before + TRIP.length + 30) continue;
+      if (ride.departure && t >= ride.departure - 2 && (person.isMe || t < ride.departure + TRIP.before + TRIP.length + 30)) continue;
       const moved = Math.abs(person.body.x - ride.x) > 2 || Math.abs(laneOf(person.body) - ride.lane) > 2;
       const open = train && train.state === "quai" && train.phase < T.close;
       const stale = t - ride.at > 70;

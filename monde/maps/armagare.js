@@ -64,7 +64,8 @@
   // Les voyageurs aux vitres du train : les mêmes qu'à la Gare (c'est le même train).
   const riding = (car, D) => !window.WorldSky?.asleep?.(`train-voiture${car}`, D);
   const bubbles = A.bubbles();
-  const say = (key, x, y, text, t, extra) => bubbles.say(key, P(x), P(y), text, t, extra);
+  let away = false;
+  const say = (key, x, y, text, t, extra) => { if (!away) bubbles.say(key, P(x), P(y), text, t, extra); };
   function rr(c, x, y, w, h, r) {
     c.beginPath();
     c.roundRect(x, y, w, h, r);
@@ -707,6 +708,7 @@
   // ---------- Fumée, vapeur, eau, poussière ----------
   const puffs = [];
   function puff(x, y, n, t, { size = 1, vx = 0, vy = -60, color = "255, 255, 255", life = 2.4 } = {}) {
+    if (away) return;
     for (let i = 0; i < n; i += 1) {
       if (puffs.length > 160) puffs.shift();
       puffs.push({ x: x + (Math.random() - 0.5) * 20, y, vx: vx + (Math.random() - 0.5) * 30, vy: vy * (0.7 + Math.random() * 0.6), r: (16 + Math.random() * 14) * size, at: t, life, color });
@@ -1669,7 +1671,7 @@
         return;
       }
       if (aboard.has(person.id)) return;
-      aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body) });
+      aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), departure: train.departure });
       person.vanish = performance.now();
       sfx("portes", DOORS[door], 800, 0.4);
       if (person.isMe) {
@@ -1690,6 +1692,9 @@
       const person = crowd.find((p) => p.id === id);
       if (!person) { aboard.delete(id); continue; }
       if (ride.arriving) continue;
+      // Onglet en arrière-plan pendant le départ : le jeu s'arrête, et au retour le train est déjà parti. On reste dedans,
+      // et moi aussi longtemps que je suis parti (le trajet démarre à mon retour).
+      if (ride.departure && t >= ride.departure - 2 && (person.isMe || t < ride.departure + TRIP.before + TRIP.length + 30)) continue;
       const moved = Math.abs(person.body.x - ride.x) > 2 || Math.abs(laneOf(person.body) - ride.lane) > 2;
       const open = train && train.state === "quai" && train.phase < T.close;
       if ((moved && open) || t - ride.at > 70 || (!train && !trip.departure && t - ride.at > 30)) {
@@ -1953,7 +1958,7 @@
     prevPhase = phase;
     if (prev === null) return;
     const wrapped = phase < prev;
-    if ((wrapped ? phase + PERIOD - prev : phase - prev) > 2) return;
+    if ((wrapped ? phase + PERIOD - prev : phase - prev) > (away ? 5 : 2)) return;
     const passed = (at) => (wrapped ? prev < at || phase >= at : prev < at && phase >= at);
     const chief = where.get(CHIEF.id);
     const cx = chief ? chief.x / K : 1000;
@@ -2011,9 +2016,27 @@
   const downHeld = new Map();
   const upHeld = new Map();
   const watch = A.watcher();
+  // Onglet en arrière-plan ou fenêtre réduite : le navigateur n'anime plus la carte, mais le son continue.
+  // Un minuteur reprend alors la frise du train (sans bulles ni fumée), pour qu'on entende l'annonce, la cloche, le
+  // départ. Les navigateurs le ralentissent à une fois par seconde : assez pour des sons à heure fixe.
+  let lastFrame = 0;
+  let skew = 0;
+  let here = false;
+  let awayTimer = 0;
+  function awayTick() {
+    if (!here || performance.now() - lastFrame < 600) return;
+    const t = Date.now() / 1000 + skew;
+    train = passenger(t);
+    away = true;
+    try { timeline(t, lastCrowd, train); } finally { away = false; }
+  }
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
+    lastFrame = performance.now();
+    skew = t - Date.now() / 1000;
+    here = true;
+    awayTimer ||= setInterval(awayTick, 500);
     lastCrowd = crowd;
     train = passenger(t);
     updateNpcs(t, dt);
@@ -2066,6 +2089,8 @@
     myArrival(me, t, train);
     updateArrivals(crowd, t, train);
     if (me && aboard.has(me.id) && train && !trip.departure && (train.state === "depart" || train.phase >= T.shut)) trip.departure = train.departure;
+    const boarded = me && aboard.get(me.id);
+    if (boarded?.departure && !trip.departure && t >= boarded.departure) trip.departure = boarded.departure;
     tripTick(t, me);
 
     const now = performance.now();
@@ -2208,6 +2233,7 @@
 
   // Partir de la gare : le trajet s'efface, ceux qu'on avait fait monter redeviennent visibles.
   function leave() {
+    here = false;
     endTrip(true);
     for (const id of aboard.keys()) {
       const person = lastCrowd.find((p) => p.id === id);
