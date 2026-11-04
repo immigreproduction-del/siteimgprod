@@ -1660,8 +1660,28 @@
       at += d;
     }
   }
-  let saloonTune = 0;
+  // Le piano suit l'horloge commune : tout le monde en est au même air, à la même mesure, quel que soit le moment où il entre.
+  // Depuis le dernier air demandé (n, à l'heure at), chaque air passe PIANO_REPEATS fois, puis le suivant, et ainsi de suite.
+  const PIANO_REPEATS = 4;
+  const ragLength = (rag) => rag.chords.length * rag.beats * 60 / rag.bpm;
+  const pianoRound = RAGS.reduce((sum, rag) => sum + ragLength(rag) * PIANO_REPEATS, 0);
+  let saloonTune = { n: 0, at: 0 };
   let saloonKick = null;
+  function pianoPlace(seconds) {
+    let left = (((seconds - saloonTune.at) % pianoRound) + pianoRound) % pianoRound;
+    for (let i = 0; i < RAGS.length; i += 1) {
+      const tune = (saloonTune.n + i) % RAGS.length;
+      const rag = RAGS[tune];
+      const whole = ragLength(rag) * PIANO_REPEATS;
+      if (left < whole || i === RAGS.length - 1) {
+        const length = rag.beats * 60 / rag.bpm;
+        const bar = Math.floor(left / length);
+        return { tune, rag, bar, length, start: seconds - (left - bar * length) };
+      }
+      left -= whole;
+    }
+    return null;
+  }
   function pianoNote(o, m, t0, dur, vol) {
     tone(o, { type: "triangle", f0: midi(m), t0, dur, vol, attack: 0.003, filter: { freq: 3000 } });
     tone(o, { type: "triangle", f0: midi(m) * 1.005, t0, dur, vol: vol * 0.7, attack: 0.003, filter: { freq: 2600 } });
@@ -1675,29 +1695,38 @@
     gain.gain.value = 0.9;
     lid.connect(gain);
     gain.connect(out);
-    let bar = 0;
+    const AHEAD = 0.2; // chaque mesure est programmée un peu à l'avance, pour tomber juste
+    let played = "";
     let alive = true;
     let timer = 0;
     const play = () => {
       if (!alive) return;
       clearTimeout(timer);
-      if (saloonTune < 0) return;
-      const rag = RAGS[saloonTune % RAGS.length];
+      if (!saloonTune) return;
+      const seconds = sharedNow() / 1000;
+      const place = pianoPlace(seconds + AHEAD);
+      const { tune, rag, bar, length, start } = place;
       const beat = 60 / rag.bpm;
-      if (audio.state === "running") {
+      const key = `${tune}-${bar}`; // l'heure exacte que renvoie le lieu ne fait pas rejouer la mesure
+      if (audio.state === "running" && key !== played) {
+        played = key;
         const n = bar % rag.chords.length;
         const [root, chord] = KEYS[rag.chords[n]];
+        // En arrivant au milieu d'une mesure, on n'en joue que la fin : ce qui devait déjà sonner ne se rattrape pas.
+        const note = (m, b, dur, vol) => {
+          const t0 = start + b * beat - seconds;
+          if (t0 > -0.06) pianoNote(lid, m, Math.max(0, t0), dur, vol);
+        };
         // La pompe : basse (la fondamentale, puis la quinte une mesure sur deux), puis l'accord sur les autres temps.
-        pianoNote(lid, root - (bar % 2 ? 7 : 0), 0, beat * 0.85, 0.055);
-        for (let b = 1; b < rag.beats; b += 1) chord.forEach((m) => pianoNote(lid, m, b * beat, beat * 0.4, 0.016));
+        note(root - (bar % 2 ? 7 : 0), 0, beat * 0.85, 0.055);
+        for (let b = 1; b < rag.beats; b += 1) chord.forEach((m) => note(m, b, beat * 0.4, 0.016));
         for (const [b, m, d] of rag.bars[n]) {
-          const at = b * beat + Math.random() * 0.01;
-          pianoNote(lid, m + 12, at, Math.max(d * beat, 0.22), 0.05);
-          pianoNote(lid, m, at, Math.max(d * beat, 0.22), 0.022);
+          const at = b + Math.random() * 0.01 / beat;
+          note(m + 12, at, Math.max(d * beat, 0.22), 0.05);
+          note(m, at, Math.max(d * beat, 0.22), 0.022);
         }
       }
-      bar += 1;
-      timer = setTimeout(play, beat * rag.beats * 1000);
+      timer = setTimeout(play, Math.max(0.02, start + length - AHEAD - seconds) * 1000);
     };
     play();
     saloonKick = play;
@@ -1710,11 +1739,15 @@
       },
     };
   }
-  function setPiano(n) {
-    if (n === saloonTune) return;
-    saloonTune = n;
+  // setPiano(n, at) : l'air n, demandé à l'heure at de l'horloge commune. setPiano(-1) : le pianiste dort.
+  function setPiano(n, at = 0) {
+    if (n === saloonTune?.n && at === saloonTune?.at) return;
+    if (n < 0 && !saloonTune) return;
+    saloonTune = n < 0 ? null : { n, at };
     saloonKick?.();
   }
+  // L'air qui passe en ce moment, à l'heure de l'horloge commune.
+  const pianoTune = (seconds) => (saloonTune ? pianoPlace(seconds).tune : -1);
   // Un autre disque : il part tout de suite (la mesure en cours finit sous le scratch).
   function setRecord(n) {
     if (n === kafeRecord) return;
@@ -2081,6 +2114,7 @@
     jingle,
     setRecord,
     setPiano,
+    pianoTune,
     onRadioTitle: (fn) => { radio.onTitle = fn; },
     get radioTitle() { return radio.playing ? radio.title : ""; },
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },

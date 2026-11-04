@@ -469,7 +469,7 @@
   }
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
-  const fx = { lustre: -99, wheel: -99, pendulum: -99, shot: -99, poker: -99, tune: 0, wheelAngle: 0, wheelSpeed: 0.05, upper: 0, barman: -99, wake: -99, orderX: 0 };
+  const fx = { lustre: -99, wheel: -99, pendulum: -99, shot: -99, poker: -99, wheelAngle: 0, wheelSpeed: 0.05, upper: 0, barman: -99, wake: -99, orderX: 0 };
   const seenServe = new WeakMap();
   const puffs = [];
   function puff(kind, x, y, t, { n = 1, spread = 10, up = 20, r = 8, life = 1.2, vx = 0 } = {}) {
@@ -496,12 +496,13 @@
     const head = y - topOf(person) * scaleAt(y) / K - 30;
     const key = `${spot.id}-${person.id}`;
     switch (spot.id) {
-      case "piano":
-        fx.tune += 1;
-        window.WorldSound?.setPiano?.(fx.tune % 3);
+      case "piano": {
+        const woken = pianistAsleep(t);
+        if (person.isMe) askTune(t);
         sfx("thunk", 240, 700, 0.3);
-        say("pianiste", 262, 610, pianistAsleep(t) ? "Mmh… Quoi ? Oui. Un air." : pick(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], person, t), t, { dur: 2.4 });
+        say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : pick(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], person, t), t, { dur: 2.4 });
         return;
+      }
       case "horloge": {
         fx.pendulum = t;
         const hour = window.WorldSky?.parisHour?.(Date.now() / 1000) ?? new Date().getHours();
@@ -687,15 +688,32 @@
   }
 
   // ---------- Le pianiste, le poker, le bras de fer, l'ivrogne ----------
-  const pianistAsleep = (t) => asleep("pianiste", Math.floor(t / 60) * 60);
-  let pianoPlaying = -2;
+  // Réveillé par une demande, il joue un moment. Tout vient de l'heure de la demande : le lieu la partage, et la redonne à qui entre.
+  const PIANO_AWAKE = 180;
+  let song = { n: 0, at: 0 };
+  const pianistAsleep = (t) => asleep("pianiste", Math.floor(t / 60) * 60) && !(t >= song.at && t - song.at < PIANO_AWAKE);
+  // L'air d'après : tout de suite ici, puis à l'heure du lieu quand il revient.
+  function askTune(t) {
+    const playing = window.WorldSound?.pianoTune?.(t) ?? -1;
+    const n = ((playing < 0 ? song.n : playing) + 1) % 3;
+    song = { n, at: t };
+    Maps.share?.("piano", { n }, true);
+  }
+  function setSong(s, at) {
+    if (Number.isInteger(s?.n) && s.n >= 0 && s.n < 3 && Number.isFinite(at)) song = { n: s.n, at };
+  }
+  function onShare(o, s, at) {
+    if (o === "piano") setSong(s, at);
+  }
+  // En arrivant, ou après une coupure : le lieu redonne le dernier air demandé.
+  function shared(props) {
+    song = { n: 0, at: 0 };
+    if (props.piano?.s) setSong(props.piano.s, props.piano.at / 1000);
+  }
   function drawPianist(ctx, t, dt, now) {
     const sleeping = pianistAsleep(t);
-    const want = sleeping ? -1 : fx.tune % 3;
-    if (want !== pianoPlaying) {
-      pianoPlaying = want;
-      window.WorldSound?.setPiano?.(want);
-    }
+    if (sleeping) window.WorldSound?.setPiano?.(-1);
+    else window.WorldSound?.setPiano?.(song.n, song.at);
     pose(PIANIST, false, -1, 0, dt);
     PIANIST.person.body.sit = true;
     const s = 1.02;
@@ -1404,7 +1422,7 @@
     indoor: true,
     art: {
       salle: "/assets/monde/saloon/salle.webp?v=1",
-      devant: "/assets/monde/saloon/devant.webp?v=2",
+      devant: "/assets/monde/saloon/devant.webp?v=3",
       tables: "/assets/monde/saloon/tables.webp?v=1",
       lustre: "/assets/monde/saloon/lustre.webp?v=1",
       roue: "/assets/monde/saloon/roue.webp?v=2",
@@ -1433,5 +1451,7 @@
     paintBack,
     animate,
     animateFront,
+    onShare,
+    shared,
   });
 })();
