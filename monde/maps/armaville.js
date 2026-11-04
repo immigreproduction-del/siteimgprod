@@ -1366,7 +1366,7 @@
     returns: RETURNS,
     exits: [
       // Le bord gauche : l'allée de la gare d'Armadillo.
-      { side: "left", to: "armagare", spawn: { x: 40, y: 535, d: 1 } },
+      { side: "left", to: "armagare", spawn: { x: 173, y: 416, d: -1 } },
       // Le bord droit : le bord droit du Dispensaire, en bas à droite de sa terre.
       { side: "right", to: "armadillo", spawn: { x: 1240, y: 612, d: -1 } },
       // Les portes (DOORS) : ces sorties ne jouent que pour qui vient de pousser la porte, si sa carte existe.
