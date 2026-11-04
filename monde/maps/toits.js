@@ -23,7 +23,7 @@
    - sans touche : les jets de vapeur (égout, clim du supermarché) propulsent ; monter sur le panneau allume tout le
      néon et fait pleuvoir des pièces ; monter à l'antenne passe ON AIR en direct (Immigré FM s'y entend) ;
      le store rebondit ; les pigeons s'envolent.
-   La nuit, les fenêtres, les vitrines, le réverbère, le néon, ON AIR et l'étoile s'allument, et le
+   La nuit, les fenêtres s'éteignent, le Kafé reste en veilleuse, le supermarché reste allumé ; le réverbère, le néon, ON AIR et l'étoile brillent, et le
    projecteur du Plateau balaie le ciel.
    Chemins : rue → benne → escalier de secours → toit → loge du Plateau, étoile, antenne râteau ;
    rue → corniche de la vitrine → enseigne SUPERMARCHÉ → toit du supermarché (ou l'échelle, ou la vapeur de
@@ -275,14 +275,17 @@
   // objets découpés qui font « boing ».
   const GLASS = (r, g, b) => r > 232 && g > 212 && b < 180;
   const SHOP = (r, g, b) => r > 222 && g > 120 && b < 150 && r - b > 100;
+  const UNLIT = (r, g, b) => r > 190 && g > 165 && b < 215 && r - b > 20;
   const warmer = (r, g, b) => [255, Math.min(255, g + 20), Math.min(210, b + 60)];
   let picked = null;
   function readArt(image) {
     const glass = (rect, keep = GLASS) => pickPixels(image, rect, keep, warmer);
     const cut = (item) => cutPiece(image, item);
     return {
-      windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS, [733, 693, 22, 36]].map((rect) => glass(rect)).filter(Boolean),
-      shops: CAFE_SHOPS.map((rect) => glass(rect, SHOP)).filter(Boolean),
+      // La nuit, seul le supermarché reste allumé : les fenêtres passent au noir, la vitrine du Kafé en veilleuse.
+      storeDoor: glass([733, 693, 22, 36]),
+      windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => pickPixels(image, rect, UNLIT, (r, g, b) => [r * 0.13, g * 0.15, b * 0.3 + 26])).filter(Boolean),
+      shops: CAFE_SHOPS.map((rect) => pickPixels(image, rect, SHOP, (r, g, b) => [r * 0.3, g * 0.2, b * 0.16])).filter(Boolean),
       tv: pickPixels(image, TV, GLASS, (r, g) => [90 + (g - 212) * 0.8, 170 + (g - 212) * 0.6, 255]),
       lampGlass: pickPixels(image, [1448, 562, 46, 44], GLASS),
       lampOff: pickPixels(image, [1448, 562, 46, 44], GLASS, (r, g, b) => [r * 0.42, g * 0.4, b * 0.5]),
@@ -600,7 +603,7 @@
   // La télé du vieux monsieur : QVGDK en boucle, lumière bleue qui saute. Elle s'affole quand on toque
   // chez lui, passe en neige quand on atterrit sur son antenne. La nuit, il dort (WorldSky.asleep) : télé
   // éteinte, sauf une minute quand on le réveille.
-  const oldAsleep = (t) => Boolean(window.WorldSky?.asleep("vieux monsieur", t));
+  const oldAsleep = (t) => Boolean(window.WorldSky?.asleep?.("vieux monsieur", t));
   let tvAt = -99;
   let snowAt = -99;
   let snowCanvas = null;
@@ -1565,14 +1568,12 @@
   // [x, y, rayon, couleur, force, étirement vertical], en coordonnées de l'image.
   const NIGHT_LIGHTS = [
     [LAMP.x, 650, 220, WARM_LIGHT, 0.34, 1.1],
-    [CAFE.shop, 720, 190, WARM_LIGHT, 0.32, 0.7],
-    [580, 690, 180, WARM_LIGHT, 0.26, 0.6],
+    [CAFE.shop, 725, 120, WARM_LIGHT, 0.07, 0.7],
+    [580, 700, 200, WARM_LIGHT, 0.34, 0.6],
     [1282, 370, 210, PINK_LIGHT, 0.22, 0.6],
     [ON_AIR.x, ON_AIR.y, 100, RED_LIGHT, 0.22, 1],
     [STAR.x, STAR.y, 110, GOLD_LIGHT, 0.24, 1],
-    [TV[0] + 23, TV[1] + 34, 90, BLUE_LIGHT, 0.24, 1],
     [30, 760, 80, WARM_LIGHT, 0.2, 1],
-    ...[...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map(([x, y, w, h]) => [x + w / 2, y + h / 2, 70, WARM_LIGHT, 0.16, 1]),
   ];
   let lightField = null;
   function buildLightField(image) {
@@ -1658,9 +1659,17 @@
         picked.windows.forEach((piece) => drawPicked(c, piece));
         picked.shops.forEach((piece) => drawPicked(c, piece));
         drawStore(c);
+        drawPicked(c, picked.storeDoor);
         if (lit > 0.5) drawPicked(c, picked.lampGlass);
       }
-      tv(c, t, on);
+      // La télé ne se rallume que si on réveille le vieux monsieur.
+      if (t - tvAt < 60 || t - snowAt < 2.4) {
+        c.save();
+        c.globalCompositeOperation = "screen";
+        glow(c, TV[0] + 23, TV[1] + 34, 80, 0.4 * on, BLUE_LIGHT);
+        c.restore();
+        tv(c, t, on);
+      }
       // Les enseignes restent lisibles dans le noir.
       c.globalAlpha = on * 0.75;
       signs(c);
