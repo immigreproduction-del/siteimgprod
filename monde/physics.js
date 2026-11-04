@@ -269,14 +269,12 @@
       const jumpNow = Boolean(k & KEY.jump) && !body.jumpHeld;
       const backY = backOf(climbZone, body.x, body.hop ? body.lane : body.y);
       const atBack = !body.hop && backY !== undefined && body.y <= backY + 1.5 && (!climbZone.leap || climbZone.leap(body.x, body.y));
-      // ↑ jusqu'au fond saute aussi, comme Espace : un saut par appui (relâcher ↑ pour ressauter), sinon
-      // ↑ tenu ferait rebondir sans fin à chaque retombée contre le fond.
-      if (!up) body.upLeapt = false;
+      // Un nouvel appui sur ↑ contre le fond saute, comme Espace. Arriver au fond en tenant ↑ ne fait jamais sauter :
+      // on s'y arrête, et il faut relâcher ↑ pour sauter.
       // upLeap(x, y) : une carte peut garder ↑ pour un objet du fond (frapper à une porte…) là où il y en a un.
-      const upLeap = up && !body.upLeapt && atBack && (!climbZone.upLeap || climbZone.upLeap(body.x, body.y));
+      const upLeap = upPressed && atBack && (!climbZone.upLeap || climbZone.upLeap(body.x, body.y));
       if ((jumpNow || upLeap) && atBack && climbZone.fallBack) {
         // Le saut part d'ici et tout de suite : le sol de cette zone n'est pas une surface sous les pieds.
-        if (upLeap) body.upLeapt = true;
         Object.assign(body, { fromLane: body.y, y: backY, vy: -JUMP * (body.jumpPace || 1), ground: null, climb: false, air: COYOTE, jumped: body.time, jumpBuffer: 0, jumpHeld: jumpKey });
         body.vx = dir * WALK * (body.pace || 1);
         body.y += body.vy * dt;
@@ -284,10 +282,7 @@
       }
       if ((jumpNow || upLeap) && atBack) {
         // Contre le fond : un vrai saut, depuis le sol du décor (la suite du pas s'en charge).
-        if (upLeap) {
-          body.upLeapt = true;
-          body.jumpBuffer = BUFFER;
-        }
+        if (upLeap) body.jumpBuffer = BUFFER;
         // Encore lancé vers le fond (↑ tenu) : le saut ne part que d'un perso posé.
         body.vy = Math.max(0, body.vy);
         body.climb = false;
