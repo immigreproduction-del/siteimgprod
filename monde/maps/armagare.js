@@ -21,7 +21,7 @@
    se voit à la vitre), et l'on arrive à la Gare. Le tableau des départs, sous l'auvent, donne l'heure du prochain train.
    Ce qui sert (↑ contre le décor ; ↓ sur ce qui sert là-haut ; la flèche jaune le dit) : le tableau, les lanternes, la
    porte (le télégraphiste répond), la fenêtre du télégraphe, la malle, les tuyaux, les caisses, les tonneaux, le
-   chariot, les sacs, le drap ; la pompe (↓ : on boit) ; là-haut la vanne de la passerelle (l'eau tombe du bec), la cuve,
+   chariot, les sacs, le drap ; le tonneau sous le bec (↓ à côté : l'eau tombe, on boit) ; là-haut la vanne de la passerelle (l'eau tombe aussi), la cuve,
    la cheminée, l'enseigne. ↓ au bord du quai sans train : on écoute le rail. Rentrer dans le chef de gare ou un voyageur :
    il parle (chacun a ses phrases, jamais deux fois de suite les mêmes).
    La vie : la fumée du poêle, la poussière et les virevoltants poussés par le vent, les corbeaux, un chien qui dort sous
@@ -80,7 +80,7 @@
   // ---------- Le quai, en profondeur ----------
   // Deux niveaux : les grandes planches, le plancher du porche (reliés par les marches). Le fond des planches suit le pied
   // du décor : la clôture de l'allée, le soubassement du porche, la rangée de tonneaux, le coin du fond (vers le
-  // dispensaire), les caisses, la grande caisse du château d'eau, le dessous de la cuve, la pompe. Sur les planches, des
+  // dispensaire), les caisses, la grande caisse du château d'eau, le dessous de la cuve. Sur les planches, des
   // îlots (le chariot, les tonneaux, les sacs, le drap) : on passe devant ou derrière, pas au travers.
   const FRONT = 858;
   const PORCH = { x1: 303, x2: 1090, back: 632, front: 652 };
@@ -1058,12 +1058,11 @@
     { id: "caisses", x1: 430, x2: 495, y1: 786, y2: 796 },
     { id: "sacs", x1: 655, x2: 730, y1: 822, y2: 832 },
     { id: "drap", x1: 1702, x2: 1855, y1: 816, y2: 826 },
-    { id: "pompe", x1: 1932, x2: 2000, y1: 745, y2: 760 },
   ];
   const backSpotFor = (x, lane) => (lane <= backAt(x, lane) + 1.5 ? BACK_SPOTS.find((s) => x >= s.x1 && x < s.x2 && lane >= s.y1 && lane < s.y2) || null : null);
   const backSpotAt = (body) => (atBack(body) && !body.hop ? backSpotFor(body.x / K, laneOf(body) / K) : null);
-  // La pompe : ↓ devant elle.
-  const nearPump = (body) => body.aisle && !body.hop && body.x / K >= 1925 && laneOf(body) / K <= 800;
+  // Le tonneau sous le bec du château d'eau : ↓ à côté.
+  const nearSpout = (body) => body.aisle && !body.hop && body.x / K >= 1925 && laneOf(body) / K <= 800;
   // Sur les plateformes et les toits, ↓ (debout dessus).
   const SPOTS = [
     { id: "vanne", on: walkwayS, x1: 1800, x2: 1925 },
@@ -1122,19 +1121,18 @@
   const fx = {};
   const since = (key, t) => t - (fx[key] ?? -99);
   const kick = (key, t) => { fx[key] = t; };
-  // La pompe : ↓ fait couler l'eau (tout le monde la voit) ; on y boit 20 % de soif, une fois toutes les 30 min.
-  const PUMP = { x: 1919, top: 680, floor: 735, flow: 3 };
-  const PUMP_STORE = "monde-armagare-pompe";
-  const PUMP_EVERY = 30 * 60 * 1000;
-  function pumpDrink() {
+  // Le bec : ↓ à côté du tonneau fait couler l'eau (tout le monde la voit) ; on y boit 20 % de soif, une fois toutes les 30 min.
+  const DRINK_STORE = "monde-armagare-pompe";
+  const DRINK_EVERY = 30 * 60 * 1000;
+  function spoutDrink() {
     const needs = window.WorldNeeds?.state;
-    if (!needs?.ready) return "La pompe grince. Un filet d'eau.";
+    if (!needs?.ready) return "Le bec crache. De l'eau, au fond du tonneau.";
     if (needs.thirst >= 99) return "De l'eau fraîche. Tu n'as pas soif.";
     let last = 0;
-    try { last = Number(localStorage.getItem(PUMP_STORE)) || 0; } catch {}
-    const left = PUMP_EVERY - (Date.now() - last);
+    try { last = Number(localStorage.getItem(DRINK_STORE)) || 0; } catch {}
+    const left = DRINK_EVERY - (Date.now() - last);
     if (left > 0) return `Tu as déjà bu. Reviens dans ${Math.ceil(left / 60000)} min.`;
-    try { localStorage.setItem(PUMP_STORE, String(Date.now())); } catch {}
+    try { localStorage.setItem(DRINK_STORE, String(Date.now())); } catch {}
     Maps.nourish?.({ t: 20 });
     return "Glou. L'eau a le goût du fer. Elle désaltère.";
   }
@@ -1176,11 +1174,10 @@
       case "saloon": if (!Maps.armaville) tell("saloon"); break;
       case "tonneau": kick("tonneau", t); sfx("thunk", x, 700, 0.6); tell("tonneau"); break;
       case "chariot": kick("chariot", t); sfx("squeak", x, 700, 0.6); tell("chariot"); break;
-      case "pompe":
-        kick("pompe", t);
-        sfx("grince", 1942, 662, 0.6);
-        sfx("pour", PUMP.x, PUMP.floor, 0.6);
-        say(key, x, y, person.isMe ? pumpDrink() : "La pompe grince. De l'eau coule.", t + 0.8, { dur: 2.6 });
+      case "boire":
+        kick("vanne", t);
+        sfx("pour", 1899, 500, 0.8);
+        say(key, x, y, person.isMe ? spoutDrink() : "L'eau tombe du bec.", t + 0.8, { dur: 2.6 });
         break;
       case "vanne":
         kick("vanne", t);
@@ -1393,29 +1390,6 @@
       c.arc(hx, hy, 3.5, 0, TAU);
       inked(c, "#8d8f96", 1.5);
     }
-  }
-  // L'eau de la pompe : du bec, à gauche, jusque dans le tonneau d'à côté.
-  function pumpWater(c, t, dt) {
-    const age = since("pompe", t);
-    if (age >= PUMP.flow) return;
-    const { x, top, floor } = PUMP;
-    const k = smooth(0, 0.25, age) * (1 - smooth(PUMP.flow - 0.5, PUMP.flow, age));
-    const wave = (y) => x + Math.sin(t * 14 + y * 0.08) * 1.5;
-    c.save();
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(x, top);
-    for (let y = top; y < floor; y += 12) c.lineTo(wave(y), y);
-    c.lineTo(x, floor);
-    c.globalAlpha = k;
-    c.strokeStyle = "rgba(130, 200, 255, .9)";
-    c.lineWidth = 8 * k + Math.sin(t * 20);
-    c.stroke();
-    c.strokeStyle = "rgba(255, 255, 255, .65)";
-    c.lineWidth = 2.5;
-    c.stroke();
-    c.restore();
-    if (Math.random() < dt * 24 * k) splashes.push({ x, y: floor, vx: (Math.random() - 0.5) * 170, vy: -90 - Math.random() * 90, life: 0.4 });
   }
   let lastDrop = 0;
   // L'eau tombe sur la planche de l'affiche, sous le bec, et en ruisselle jusqu'au tonneau.
@@ -2096,7 +2070,7 @@
       upHeld.set(person.id, up);
       const down = Boolean(body.k & KEY.down);
       const held = downHeld.get(person.id);
-      if (down && !held && nearPump(body)) useSpot(person, { id: "pompe" }, t, train);
+      if (down && !held && nearSpout(body)) useSpot(person, { id: "boire" }, t, train);
       if (down && atFront(body) && !body.hop) {
         const fresh = !held;
         const from = fresh ? t : held;
@@ -2218,7 +2192,6 @@
     saloonEnd(crowd, t);
     onImage(ctx, (c) => {
       water(c, t, train, dt);
-      pumpWater(c, t, dt);
       drawDrops(c, dt);
       if (train) drawTrain(c, train, t, crowd);
       drawPuffs(c, t, dt);
@@ -2247,7 +2220,7 @@
     const b = me.body;
     if (!b.aisle || b.hop || Math.abs(b.vx) > 30) return;
     const y = b.y - 92 * scaleAt(laneOf(b) / K) + Math.sin(t * 6) * 4;
-    if (doorFacing(b, train) >= 0 || nearPump(b)) A.chip(ctx, b.x, y, 1);
+    if (doorFacing(b, train) >= 0 || nearSpout(b)) A.chip(ctx, b.x, y, 1);
     else if (Math.abs(b.vy) < 30 && backSpotAt(b)) A.chip(ctx, b.x, y, -1);
   }
 
@@ -2335,7 +2308,7 @@
     trainDoor,
     name: "Gare d'Armadillo",
     art: {
-      decor: "/assets/monde/armadillo-gare/gare.webp?v=2",
+      decor: "/assets/monde/armadillo-gare/gare.webp?v=3",
       devant: "/assets/monde/armadillo-gare/devant.webp?v=1",
       lanterne: "/assets/monde/armadillo-gare/lanterne.webp?v=1",
     },
