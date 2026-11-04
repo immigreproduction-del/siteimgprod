@@ -4,9 +4,9 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const game = read("kafmillion-game.js");
-const html = read("social-app/index.html");
-const css = read("kafmillion-tv.css");
+const game = read("public/kafmillion-game.js");
+const html = read("public/social-app/index.html");
+const css = read("public/kafmillion-tv.css");
 
 const sounds = [
   "question-1000-kp.mp3",
@@ -15,7 +15,7 @@ const sounds = [
   "gagne-1000-kp.mp3",
 ];
 for (const sound of sounds) {
-  const file = path.join(root, "assets", "games", "kafmillion-media", sound);
+  const file = path.join(root, "public/assets", "games", "kafmillion-media", sound);
   assert.ok(fs.existsSync(file), `Missing final sound: ${sound}`);
   assert.ok(fs.statSync(file).size > 100_000, `Final sound looks truncated: ${sound}`);
   assert.match(game, new RegExp(sound.replaceAll(".", "\\.")), `Final sound is not wired: ${sound}`);

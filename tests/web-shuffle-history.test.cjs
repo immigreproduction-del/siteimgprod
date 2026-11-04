@@ -3,9 +3,9 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const shuffleCycle = require("../lib/shuffle-cycle.js");
+const shuffleCycle = require("../public/lib/shuffle-cycle.js");
 
-const script = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+const script = fs.readFileSync(path.join(__dirname, "..", "public/script.js"), "utf8");
 const adjacent = script.slice(script.indexOf("function playAdjacentTrack("), script.indexOf("function playRandomCatalogTrack("));
 
 assert.match(adjacent, /if \(globalPlayerShuffleEnabled\) \{[\s\S]*moveGlobalShuffleHistory\(direction\)/, "shuffle Previous/Next walk the shuffle history first");

@@ -4,9 +4,9 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const game = read("kafpoints-web/game.js");
-const html = read("kafpoints-web/index.html");
-const css = read("kafpoints-web/standalone.css");
+const game = read("public/kafpoints-web/game.js");
+const html = read("public/kafpoints-web/index.html");
+const css = read("public/kafpoints-web/standalone.css");
 
 assert.match(game, /function fetchWithTimeout\(/, "The standalone game must time out stalled network requests");
 assert.match(game, /QUESTION_BANK_TIMEOUT_MS = 9000/, "The question bank needs a bounded loading time");

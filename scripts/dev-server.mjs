@@ -2,10 +2,11 @@ import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const preferredPort = Number.parseInt(process.env.PORT || "5173", 10);
-const root = process.cwd();
-const preview = process.env.IMMIGRE_PREVIEW_V2 === "1" ? await import("./scripts/experience-preview-data.mjs") : null;
+const root = fileURLToPath(new URL("../public", import.meta.url));
+const preview = process.env.IMMIGRE_PREVIEW_V2 === "1" ? await import("./experience-preview-data.mjs") : null;
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",

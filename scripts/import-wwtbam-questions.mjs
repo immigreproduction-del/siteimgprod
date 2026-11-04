@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const sourcePath = process.argv[2];
-const outputPath = process.argv[3] || path.resolve("assets/data/kafmillion-questions-fr.json");
+const outputPath = process.argv[3] || path.resolve("public/assets/data/kafmillion-questions-fr.json");
 
 if (!sourcePath) {
   throw new Error("Usage: node scripts/import-wwtbam-questions.mjs <questions_library.json> [sortie.json]");

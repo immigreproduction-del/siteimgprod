@@ -4,9 +4,9 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const appScript = read("social-app.js");
-const appStyles = read("social-app.css");
-const appHtml = read("social-app/index.html");
+const appScript = read("public/social-app.js");
+const appStyles = read("public/social-app.css");
+const appHtml = read("public/social-app/index.html");
 
 assert.match(appScript, /function bindMediaZoom\(image\)/);
 assert.match(appScript, /function videoPosterUrl\(url\)/);

@@ -14,7 +14,7 @@ class Hls {
   recoverMediaError() { this.recovered = true; }
 }
 const window = { Hls };
-vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../audio-stream.js'), 'utf8'), { window, queueMicrotask, AbortController, fetch: async () => ({ ok: true, json: async () => ({ url: 'https://playback.media-streaming.soundcloud.cloud/song.m3u8' }) }) });
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../public/audio-stream.js'), 'utf8'), { window, queueMicrotask, AbortController, fetch: async () => ({ ok: true, json: async () => ({ url: 'https://playback.media-streaming.soundcloud.cloud/song.m3u8' }) }) });
 function audio(nativeHls = false) {
   const listeners = new Map();
   return { duration: 12, currentTime: 0, paused: true, volume: 1,

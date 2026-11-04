@@ -2,7 +2,7 @@
 
 ## 1. Initialiser D1
 
-Exécuter une seule fois `community-push.sql` dans la base D1 qui contient déjà les tables `community_*`.
+Exécuter une seule fois `db/community-push.sql` dans la base D1 qui contient déjà les tables `community_*`.
 
 ## 2. Générer les clés VAPID
 

@@ -4,9 +4,9 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const app = read("social-app.js");
-const serviceWorker = read("social-app-sw.js");
-const html = read("social-app/index.html");
+const app = read("public/social-app.js");
+const serviceWorker = read("public/social-app-sw.js");
+const html = read("public/social-app/index.html");
 
 const updateStart = app.indexOf("function setupAppUpdates()");
 const updateEnd = app.indexOf("function mentionContext", updateStart);

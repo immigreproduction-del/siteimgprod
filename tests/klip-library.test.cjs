@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const klipLibrary = require("../klip-library.js");
+const klipLibrary = require("../public/klip-library.js");
 
 const root = path.resolve(__dirname, "..");
 
@@ -19,9 +19,9 @@ test("the shared Klip catalogue is YouTube-only and contains unique entries", ()
 });
 
 test("the website and mobile app both load the shared Klip catalogue", () => {
-  const website = fs.readFileSync(path.join(root, "index.html"), "utf8");
-  const app = fs.readFileSync(path.join(root, "social-app", "index.html"), "utf8");
-  const hub = fs.readFileSync(path.join(root, "social-hub.js"), "utf8");
+  const website = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
+  const app = fs.readFileSync(path.join(root, "public/social-app", "index.html"), "utf8");
+  const hub = fs.readFileSync(path.join(root, "public/social-hub.js"), "utf8");
 
   assert.ok(website.indexOf("/klip-library.js") < website.indexOf("script.js?v="));
   assert.ok(app.indexOf("/klip-library.js") < app.indexOf("/social-hub.js?v="));

@@ -17,6 +17,8 @@
     "test:kafmillion-final": "node tests/kafmillion-final.test.cjs",
     "test:app-continuity": "node tests/app-continuity.test.cjs",
     "test:emotes": "node tests/emote-catalog.test.cjs",
+    "test:layout": "node tests/repo-layout.test.cjs",
+    "dev": "node scripts/dev-server.mjs",
     "preview:v2": "node scripts/preview-v2.mjs",
     "android:sync": "node scripts/prepare-android.mjs && cap sync android",
     "android:open": "cap open android",
@@ -26,7 +28,7 @@
     "android:release": "node scripts/build-android.mjs bundle",
     "ios:sync": "node scripts/prepare-android.mjs && node scripts/prepare-ios.mjs && cap sync ios",
     "ios:open": "cap open ios",
-    "passport:bundle": "esbuild ./scripts/browser-qrcode-entry.js --bundle --minify --format=iife --outfile=./assets/passport/qrcode-browser.js",
+    "passport:bundle": "esbuild ./scripts/browser-qrcode-entry.js --bundle --minify --format=iife --outfile=./public/assets/passport/qrcode-browser.js",
     "passport:preview": "node scripts/generate-passport-preview.mjs"
   },
   "dependencies": {

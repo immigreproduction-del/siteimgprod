@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../social-hub.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../public/social-hub.js'), 'utf8');
 const handlers = {};
 const mini = { hidden: false, addEventListener: (name, fn) => { handlers[name] = fn; } };
 const image = { src: 'cover.jpg', getBoundingClientRect: () => ({ width: 50, height: 50 }) };

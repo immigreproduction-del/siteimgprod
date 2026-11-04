@@ -7,7 +7,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 const community = read("functions/api/community.js");
 for (const client of ["social-v2.js", "experience-v2.js", "site-app-features.js"]) {
-  const source = read(client);
+  const source = read(`public/${client}`);
   assert.match(source, /ImmigreCommunityRecap\.load/, `${client} must use the shared recap request`);
   assert.doesNotMatch(source, /view=recent-activity/, `${client} must not load the full activity center for the home recap`);
 }
@@ -19,7 +19,7 @@ assert.doesNotMatch(community, /SELECT post_id, user_id FROM community_post_like
 assert.doesNotMatch(community, /SELECT post_id, user_id, reaction FROM community_post_reactions"\)\.all/);
 assert.match(community, /if \(pinnedSchemaReady\) return/);
 assert.match(community, /if \(commentReactionSchemaReady\) return/);
-assert.match(read("community-d1-optimization.sql"), /community_post_comments_created_idx/);
-assert.match(read("community-d1-optimization.sql"), /community_users_activity_seen_idx/);
+assert.match(read("db/community-d1-optimization.sql"), /community_post_comments_created_idx/);
+assert.match(read("db/community-d1-optimization.sql"), /community_users_activity_seen_idx/);
 
 console.log("D1 recap deduplication and activity indexes verified.");

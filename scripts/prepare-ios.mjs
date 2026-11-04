@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import sharp from "sharp";
 
-const icon = "assets/app-icons/social-512.png";
+const icon = "public/assets/app-icons/social-512.png";
 const iconTarget = "ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png";
 const splashFolder = "ios/App/App/Assets.xcassets/Splash.imageset";
 const splashNames = ["splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"];

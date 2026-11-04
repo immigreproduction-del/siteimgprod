@@ -50,7 +50,7 @@ if (process.platform === "win32") {
 mkdirSync(resolve("releases"), { recursive: true });
 copyFileSync(resolve(task.source), resolve(task.output));
 if (task.webOutput) {
-  mkdirSync(resolve("assets", "downloads"), { recursive: true });
+  mkdirSync(resolve("public", "assets", "downloads"), { recursive: true });
   copyFileSync(resolve(task.source), resolve(task.webOutput));
 }
 console.log(`\nBuild Android prêt : ${resolve(task.output)}`);

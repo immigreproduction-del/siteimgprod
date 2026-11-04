@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import Core from "../al-marj-core.js";
+import Core from "../public/al-marj-core.js";
 import { onRequestGet, onRequestPost } from "../functions/api/al-marj.js";
 
 // Same seed, same targets: the phone and the server agree on the whole game.

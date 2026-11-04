@@ -5,10 +5,10 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-const app = read("social-app.js");
+const app = read("public/social-app.js");
 const api = read("functions/api/community.js");
-const html = read("social-app/index.html");
-const css = read("social-app.css");
+const html = read("public/social-app/index.html");
+const css = read("public/social-app.css");
 
 assert.match(app, /async function openFeedPost\(postId, \{ commentId = "", returnFocus = null \} = \{\}\)/, "The app must have a focused post-opening flow");
 assert.match(

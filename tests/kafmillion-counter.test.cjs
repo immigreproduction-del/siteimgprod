@@ -12,7 +12,7 @@ const response = (data) => ({ ok: true, json: async () => data });
 const status = (used) => ({ rewardedGames: used, remaining: 3 - used, limit: 3, day: "2026-10-16" });
 
 async function check(file) {
-  const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+  const source = fs.readFileSync(path.join(__dirname, "..", "public", file), "utf8");
   const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
   const counter = { textContent: "", parentElement: null };
   const requests = [];

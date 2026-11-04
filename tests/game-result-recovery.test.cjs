@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require('node:path').join(__dirname, '../game-results.js'), 'utf8');
+const source = fs.readFileSync(require('node:path').join(__dirname, '../public/game-results.js'), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 async function run() {
   const values = new Map();

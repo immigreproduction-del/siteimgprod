@@ -337,7 +337,7 @@ assert.equal(signature.transformation, "c_limit,h_2048,w_2048,q_auto:good");
 assert.equal(signature.backup, "false");
 assert.equal(signature.signature, createHash("sha1").update(`backup=false&folder=immigre-social&format=jpg&timestamp=${signature.timestamp}&transformation=c_limit,h_2048,w_2048,q_auto:good${cloudEnv.CLOUDINARY_API_SECRET}`).digest("hex"), "The image signature must match every upload parameter sent to Cloudinary");
 
-const socialAppSource = await fs.readFile(path.join(root, "social-app.js"), "utf8");
+const socialAppSource = await fs.readFile(path.join(root, "public/social-app.js"), "utf8");
 assert.doesNotMatch(socialAppSource, /form\.append\(["']upload_preset["']/, "Signed uploads must not send an unsigned upload_preset");
 assert.match(socialAppSource, /invalid signature/i, "Invalid Cloudinary signatures must trigger the configured image fallback");
 

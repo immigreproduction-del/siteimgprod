@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "..");
 const service = fs.readFileSync(path.join(root, "android/app/src/main/java/fr/immigreproduction/app/audio/ImmigrePlaybackService.java"), "utf8");
 const plugin = fs.readFileSync(path.join(root, "android/app/src/main/java/fr/immigreproduction/app/audio/ImmigreAudioPlugin.java"), "utf8");
-const hub = fs.readFileSync(path.join(root, "social-hub.js"), "utf8");
+const hub = fs.readFileSync(path.join(root, "public/social-hub.js"), "utf8");
 const tracksApi = fs.readFileSync(path.join(root, "functions/api/tracks.js"), "utf8");
 
 assert.match(service, /current \+= Math\.max\(0L, SystemClock\.elapsedRealtime\(\) - positionUpdatedAt\)/);
