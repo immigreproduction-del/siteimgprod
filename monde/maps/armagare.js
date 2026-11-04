@@ -2350,7 +2350,7 @@
       // Le coin du fond : retour à Armadillo, là où était la bâche, sur sa plateforme.
       { side: "top", aisle: true, to: "armadillo", x1: P(1375), x2: P(1440), y: P(632), spawn: { x: 968, y: 511, d: 1 } },
       // Le bout de l'allée, le long de la clôture : le saloon (dès que la carte existe).
-      { side: "top", aisle: true, to: "armaville", x1: P(262), x2: P(297), y: P(636), spawn: { x: 40, y: 627, d: 1 } },
+      { side: "top", aisle: true, to: "armaville", x1: P(262), x2: P(297), y: P(636), spawn: { x: 40, y: 630, d: 1 } },
       TRAIN_EXIT,
     ],
     paintSky,
