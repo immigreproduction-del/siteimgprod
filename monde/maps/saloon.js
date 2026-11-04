@@ -249,6 +249,7 @@
   const seatsFree = [span(412, 498, 905, { seat: true, place: [500, 852] }), span(805, 905, 905, { seat: true, place: [925, 832] }), span(1095, 1195, 905, { seat: true, place: [1076, 832] }), span(1825, 1885, 738, { seat: true, place: [1790, 716] }), span(345, 470, 714, { seat: true })];
   const [, seatM1, seatM2, seatPoker, sofa] = seatsFree;
   const seatDrunk = span(585, 670, 905, { seat: true, place: [590, 852] });
+  [seatDrunk.x1, seatDrunk.x2] = [-9999, -9998];
   const NIGHT_SEATS = [span(1335, 1420, 905, { seat: true, place: [1428, 852] }), span(1520, 1605, 905, { seat: true, place: [1514, 852] })];
   const NIGHT_SEATS_X = NIGHT_SEATS.map((seat) => [seat.x1, seat.x2]);
   const counterTop = span(648, 1392, 680);
@@ -455,10 +456,31 @@
     // Il entre par la droite, passe devant la table et s'installe.
     const way = (k) => (k < 0.45 ? { x: mix(1985, 1660, k / 0.45), y: mix(930, 1010, k / 0.45) } : { x: mix(1660, 1260, (k - 0.45) / 0.55), y: mix(1010, 1005, (k - 0.45) / 0.55) });
     if (local < 7) return { ...way(local / 7), moving: true, d: -1, local };
-    if (local < 8) return { x: 1148, y: 905, moving: false, d: -1, seated: true, local };
-    if (local < 64) return { x: 1148, y: 905, moving: false, d: -1, seated: true, local };
+    if (local < 64) return { x: 1260, y: 1005, moving: false, d: -1, seated: true, local };
     if (local < 65) return { x: 1260, y: 1005, moving: false, d: 1, local };
     return { ...way(1 - (local - 65) / 7), moving: true, d: 1, local };
+  }
+
+  // Une chaise où un joueur est assis, ou debout, ne se donne pas à un PNJ. C'est sa place qui compte : chez qui vient
+  // d'arriver, la surface de la chaise n'est peut-être pas encore posée sous lui.
+  const chairTaken = (seat, [x1, x2]) => lastCrowd.some((p) => (p.body.sit || p.body.ground === seat) && p.body.x >= x1 && p.body.x <= x2 && Math.abs(p.body.y - seat.y1) < 8);
+  // Sa chaise à lui, ou l'autre de la table si un joueur y est. Celle qu'il occupe n'est plus un siège le temps qu'il y reste.
+  const SKY_CHAIRS = [{ seat: seatM2, span: [seatM2.x1, seatM2.x2], x: 1148, d: -1 }, { seat: seatM1, span: [seatM1.x1, seatM1.x2], x: 852, d: 1 }];
+  let skyChair = null;
+  let skyWarned = -1;
+  function placeSky(t) {
+    const doc = skyAt(t);
+    if (!doc?.seated) skyChair = null;
+    else if (!skyChair || chairTaken(skyChair.seat, skyChair.span)) {
+      skyChair = SKY_CHAIRS.find((chair) => !chairTaken(chair.seat, chair.span)) || null;
+      const lap = Math.floor(t / SKY_PERIOD);
+      if (skyChair !== SKY_CHAIRS[0] && skyWarned !== lap) {
+        skyWarned = lap;
+        if (skyChair) say("docteur", skyChair.x, 760, "Ma chaise. Bon. L'autre.", t, { dur: 2.4 });
+        else say("docteur", doc.x, 840, "Je boirai debout.", t, { dur: 2.4 });
+      }
+    }
+    for (const chair of SKY_CHAIRS) [chair.seat.x1, chair.seat.x2] = chair === skyChair ? [-9999, -9998] : chair.span;
   }
 
   // La bagarre : toutes les 5 minutes, neuf secondes de nuage, un coup de feu au plafond, un client jeté dehors.
@@ -569,9 +591,7 @@
     else if (ground === seatPoker) {
       fx.poker = t;
       say("poker", 1700, 560, pick(["On te sert.", "Mise. Perds. Reviens.", "Ne regarde pas mes manches."], person, t), t, { dur: 2.4 });
-    } else if (ground === seatDrunk) say("ivrogne", 455, 770, pick(["Mmh… T'es qui, toi ?", "Paie-moi un verre, frangin.", "Je t'ai vu. Dans le désert. Ou c'était un cactus."], person, t), t, { dur: 2.6 });
-    else if (ground === sofa) say(`canape-${person.id}`, x, head, pick(["Ça sent la poussière et le parfum.", "Le meilleur siège d'Armadillo.", "Il y a un ressort. Là."], person, t), t, { dur: 2.2 });
-    else if (ground === seatM2 && skyAt(t)?.seated) say("docteur", 1148, 760, "C'est pris. Enfin, moi.", t, { dur: 2.2 });
+    } else if (ground === sofa) say(`canape-${person.id}`, x, head, pick(["Ça sent la poussière et le parfum.", "Le meilleur siège d'Armadillo.", "Il y a un ressort. Là."], person, t), t, { dur: 2.2 });
     else if (ground === seatM1 || ground === seatM2) say(`chaise-${person.id}`, x, head, pick(["Elle boite.", "Ça tient.", "Une chaise, et rien à boire ?"], person, t), t, { dur: 2 });
   }
   function landedOn(person, ground, t) {
@@ -953,7 +973,7 @@
     const local = t - lap * WREST_PERIOD;
     const winner = hash(`bras${lap}`) % 2 ? 1 : -1;
     const seats = [{ x: 1378, y: 905, d: 1 }, { x: 1560, y: 905, d: -1 }];
-    const gone = asleep("costauds", lap * WREST_PERIOD);
+    const gone = asleep("costauds", lap * WREST_PERIOD) || NIGHT_SEATS.some((seat, i) => chairTaken(seat, NIGHT_SEATS_X[i]));
     NIGHT_SEATS.forEach((seat, i) => {
       [seat.x1, seat.x2] = gone ? NIGHT_SEATS_X[i] : [-9999, -9998];
     });
@@ -1268,7 +1288,7 @@
     const w2 = lap(WAITRESS_ROUTE, "serveuse", 40);
     if (w2) cast.push({ n: WAITRESS, ...w2, lane: w2.y, s: scaleAt(w2.y), tray: true });
     const doc = skyAt(t);
-    if (doc && !doc.seated) cast.push({ n: SKY, ...doc, lane: doc.y, s: scaleAt(doc.y) });
+    if (doc && !skyChair) cast.push({ n: SKY, ...doc, lane: doc.y, s: scaleAt(doc.y) });
     const pianist = pianistWalk(t);
     if (pianist) {
       PIANIST.person.body.sit = false;
@@ -1470,14 +1490,18 @@
     drawWrestlers(ctx, t, dt, now);
     drawDrunk(ctx, t, dt, now);
     // Le docteur, assis, sa bouteille devant lui.
+    placeSky(t);
     const doc = skyAt(t);
-    if (doc?.seated) {
+    if (doc?.seated && skyChair) {
+      const { x, d } = skyChair;
       SKY.person.body.sit = true;
-      pose(SKY, false, -1, 0, dt);
-      add(LANE.seated, 1060, 740, 1240, 915, (c) => drawPerson(c, SKY, doc.x, doc.y, SEATED, now));
-      const slot = Math.floor(doc.local / 15);
-      if (doc.local % 15 < 0.05) say("docteur", doc.x, 760, SKY_LINES[(slot + Math.floor(t / SKY_PERIOD)) % SKY_LINES.length], t, { dur: 2.8 });
+      pose(SKY, false, d, 0, dt);
+      add(LANE.seated, x - 88, 740, x + 92, 915, (c) => drawPerson(c, SKY, x, 905, SEATED, now));
     } else SKY.person.body.sit = false;
+    if (doc?.seated && doc.local % 15 < 0.05) {
+      const slot = Math.floor(doc.local / 15);
+      say("docteur", skyChair?.x ?? doc.x, skyChair ? 760 : 840, SKY_LINES[(slot + Math.floor(t / SKY_PERIOD)) % SKY_LINES.length], t, { dur: 2.8 });
+    }
     addCast(t, now);
     if (n > 0.02) onImage(ctx, (c) => floorShadows(c, crowd, n));
     paintScene(ctx);
