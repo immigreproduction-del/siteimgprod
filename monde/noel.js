@@ -741,18 +741,20 @@
     ctx.lineTo(12, 0);
     ctx.closePath();
   }
-  function cactus(ctx, item, t, now, indoor) {
+  function cactus(ctx, item, t, now, indoor, again) {
     const shake = reaction(item, now);
     ctx.save();
     const u = frame(ctx, item, shake);
     const line = clamp(2.6 * Math.sqrt(u), 1.6, 3.2) / u;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    // L'ombre et le petit tas de sable.
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 34, 4.5, 0, 0, TAU);
-    ctx.fillStyle = "rgba(10, 6, 24, .22)";
-    ctx.fill();
+    // L'ombre et le petit tas de sable (déjà au sol quand le cactus repasse devant quelqu'un : again).
+    if (!again) {
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 34, 4.5, 0, 0, TAU);
+      ctx.fillStyle = "rgba(10, 6, 24, .22)";
+      ctx.fill();
+    }
     cactusShape(ctx);
     const g = ctx.createLinearGradient(-41, 0, 37, 0);
     g.addColorStop(0, "#3f9e4c");
@@ -1443,6 +1445,10 @@
     if (tree && pressed) open(me, tree, now);
   }
 
+  // Une carte en 2,5D fait repasser ses cactus devant qui se tient derrière eux (back() les a posés plus tôt dans l'image).
+  const cactuses = () => (on() ? placed.list.filter((item) => item.kind === "cactus") : []);
+  const repaintCactus = (ctx, item, t, now) => cactus(ctx, item, t, now, false, true);
+
   // Dehors, après le voile du soir : la neige qui tombe, et le soir les guirlandes et les sapins s'allument.
   function light(ctx, t, now, map, sky) {
     if (!on() || !map || map.indoor) return;
@@ -1717,5 +1723,5 @@
     options = given || {};
   }
 
-  window.WorldNoel = { GIFTS, build, on, back, light, lightInside, person, labelY, over, top, cast, welcome };
+  window.WorldNoel = { GIFTS, build, on, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome };
 })();

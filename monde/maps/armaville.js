@@ -946,6 +946,8 @@
 
   let lastT = 0;
   let lastCrowd = [];
+  let stage = null;
+  let stageDt = 0;
   let lastShLine = null;
   let lastBarLine = null;
   let lastDrLap = null;
@@ -1073,11 +1075,8 @@
         if (Math.floor(t * 8) !== Math.floor((t - dt) * 8) && co.x > 1530 && co.x < 1840) puff("dust", co.x - co.d * 40, co.y, t, { n: 2, spread: 16, up: 10, r: 8, vx: -co.d * 30 });
       }
     });
-    drawLocals(ctx, t, now, (w) => !inFront(w, crowd));
-    onImage(ctx, (c) => {
-      notes(c, t);
-      drawPuffs(c, t, dt);
-    });
+    stage = ctx;
+    stageDt = dt;
   }
 
   function locals(t) {
@@ -1202,49 +1201,91 @@
     depths.set(person.id, depth);
     return depth;
   }
-  function figures(crowd, t) {
-    const list = [];
-    for (const p of crowd) {
-      const b = p.body;
-      const x = b.x / K;
-      const y = b.y / K;
-      const s = b.aisle ? scaleAt(x, laneOf(b) / K) : airScale(x, y);
-      list.push({ x, lane: depthOf(p), top: y - topOf(p) * s * 1.15 / K, bottom: y + 8, half: 34 * s / K });
-    }
-    for (const w of locals(t)) {
-      const tall = w.weed ? w.weed.r * 2 : 190;
-      list.push({ x: w.x, lane: w.lane, top: (w.y ?? w.lane) - tall * w.s, bottom: (w.y ?? w.lane) + 8, half: (w.weed ? w.weed.r : 54) * w.s });
-    }
-    const co = coachAt(t);
-    if (co) list.push({ x: co.x, lane: co.y, top: co.y - 60, bottom: co.y, half: 60 });
-    return list;
+  function figureOf(p) {
+    const b = p.body;
+    const x = b.x / K;
+    const y = b.y / K;
+    const s = b.aisle ? scaleAt(x, laneOf(b) / K) : airScale(x, y);
+    return { x, lane: depthOf(p), top: y - topOf(p) * s * 1.15 / K, bottom: y + 8, half: 34 * s / K };
+  }
+  function localFigure(w) {
+    const tall = w.weed ? w.weed.r * 2 : 190;
+    return { x: w.x, lane: w.lane, top: (w.y ?? w.lane) - tall * w.s, bottom: (w.y ?? w.lane) + 8, half: (w.weed ? w.weed.r : 54) * w.s };
   }
   const crosses = (a, b) => a.x + a.half > b.x - b.half && a.x - a.half < b.x + b.half && a.bottom > b.top && a.top < b.bottom;
-  // Un objet ne se repeint que sur qui est derrière lui, jamais sur qui se tient devant.
-  function covers(ctx, crowd, t) {
-    const image = art().devant;
-    if (!image) return;
-    const all = figures(crowd, t);
-    for (const cv of COVERS) {
-      const touches = (f) => f.x + f.half > cv.x && f.x - f.half < cv.x + cv.w && f.bottom > cv.y && f.top < cv.y + cv.h;
-      const near = all.filter(touches);
-      const behind = near.filter((f) => f.lane < cv.base);
-      if (!behind.length) continue;
+  const touches = (cv, f) => f.x + f.half > cv.x && f.x - f.half < cv.x + cv.w && f.bottom > cv.y && f.top < cv.y + cv.h;
+  function clipTo(ctx, boxes) {
+    ctx.beginPath();
+    for (const f of boxes) ctx.rect(P(f.x - f.half), P(f.top), P(f.half * 2), P(f.bottom - f.top));
+    ctx.clip();
+  }
+  // Ce qui repasse devant qui est derrière : les objets du décor, et le cactus de Noël, dont le pied décide de la même façon.
+  // Sa boîte va de l'étoile aux paquets.
+  function coverList() {
+    const list = art().devant ? [...COVERS] : [];
+    for (const tree of window.WorldNoel?.cactuses() || []) {
+      const u = tree.h / 100;
+      list.push({ tree, x: (tree.x - 62 * u) / K, y: (tree.y - 116 * u) / K, w: 124 * u / K, h: 122 * u / K, base: tree.y / K });
+    }
+    return list;
+  }
+  function paintCover(ctx, cv, t) {
+    if (cv.tree) window.WorldNoel.repaintCactus(ctx, cv.tree, t, performance.now());
+    else ctx.drawImage(art().devant, cv.sx, cv.sy, cv.sw, cv.sh, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
+  }
+  // Les habitants : un objet ne se repeint que sur ceux qui sont derrière lui, jamais sur qui se tient devant.
+  function coverLocals(ctx, group, others, t) {
+    if (!group.length) return;
+    const all = [...group, ...others];
+    for (const cv of coverList()) {
+      const near = all.filter((f) => touches(cv, f));
       const front = near.filter((f) => f.lane >= cv.base);
-      const hidden = behind.filter((f) => !front.some((g) => crosses(f, g)));
+      const hidden = near.filter((f) => group.includes(f) && f.lane < cv.base && !front.some((g) => crosses(f, g)));
       if (!hidden.length) continue;
       ctx.save();
-      ctx.beginPath();
-      for (const f of hidden) ctx.rect(P(f.x - f.half), P(f.top), P(f.half * 2), P(f.bottom - f.top));
-      ctx.clip();
-      ctx.drawImage(image, cv.sx, cv.sy, cv.sw, cv.sh, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
+      clipTo(ctx, hidden);
+      paintCover(ctx, cv, t);
       ctx.restore();
     }
   }
-  function animateFront(ctx, t, crowd) {
+  // Les joueurs, du fond vers l'avant : après chacun, les objets entre lui et le suivant repassent devant ceux déjà dessinés
+  // (peopleOrder, afterPerson). Le soir, les joueurs ont leur calque : on les y efface, et le décor en dessous réapparaît.
+  let drawn = [];
+  function peopleOrder(crowd) {
+    const t = lastT;
     const now = performance.now();
-    drawLocals(ctx, t, now, (w) => inFront(w, crowd));
-    covers(ctx, crowd, t);
+    const back = locals(t).filter((w) => !inFront(w, crowd));
+    drawLocals(stage, t, now, (w) => !inFront(w, crowd));
+    const co = coachAt(t);
+    coverLocals(stage, [...back.map(localFigure), ...(co ? [{ x: co.x, lane: co.y, top: co.y - 60, bottom: co.y, half: 60 }] : [])], [], t);
+    onImage(stage, (c) => {
+      notes(c, t);
+      drawPuffs(c, t, stageDt);
+    });
+    const sorted = crowd.map((person) => ({ person, figure: figureOf(person) }))
+      .sort((a, b) => a.figure.lane - b.figure.lane || a.person.body.y - b.person.body.y || (a.person.isMe ? 1 : 0) - (b.person.isMe ? 1 : 0));
+    drawn = sorted.map((entry) => entry.figure);
+    crowd.splice(0, crowd.length, ...sorted.map((entry) => entry.person));
+    return crowd;
+  }
+  function afterPerson(ctx, order) {
+    const lane = drawn[order]?.lane;
+    if (lane === undefined) return;
+    const next = drawn[order + 1]?.lane ?? Infinity;
+    if (next <= lane) return;
+    const done = drawn.slice(0, order + 1);
+    const items = coverList().filter((cv) => cv.base > lane && cv.base <= next && done.some((f) => touches(cv, f)));
+    if (!items.length) return;
+    ctx.save();
+    if (ctx !== stage) ctx.globalCompositeOperation = "destination-out";
+    clipTo(ctx, done);
+    for (const cv of items) paintCover(ctx, cv, lastT);
+    ctx.restore();
+  }
+  // Les habitants qui passent devant un joueur, et ce qui les cache à leur tour.
+  function frontLocals(ctx, t, crowd) {
+    drawLocals(ctx, t, performance.now(), (w) => inFront(w, crowd));
+    coverLocals(ctx, locals(t).filter((w) => inFront(w, crowd)).map(localFigure), drawn, t);
   }
 
   // Les bulles et les flèches, au-dessus du voile de la nuit.
@@ -1410,13 +1451,12 @@
     animateSky,
     paintBack,
     animate,
-    animateFront,
-    // Le soir, le moteur repeint les persos par-dessus les lumières : ce qui passe devant eux les efface de ce calque-là,
-    // sinon on les verrait à travers (un objet, ou un habitant du lieu devant eux).
-    hideFront: (ctx, t) => {
-      drawLocals(ctx, t, performance.now(), (w) => inFront(w, lastCrowd));
-      covers(ctx, lastCrowd, t);
-    },
+    peopleOrder,
+    afterPerson,
+    animateFront: frontLocals,
+    // Le soir, le moteur repeint les persos par-dessus les lumières : un habitant qui passe devant eux les efface de ce calque-là,
+    // sinon on les verrait à travers (les objets s'en sont occupés dans afterPerson).
+    hideFront: (ctx, t) => frontLocals(ctx, t, lastCrowd),
     animateLight: light,
     leave() { going = null; },
   });
