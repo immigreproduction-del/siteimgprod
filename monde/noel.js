@@ -77,6 +77,8 @@
     // Le Sahara : un cactus au creux des dunes, loin du panneau ensablé (↓ y sert de x 598 à 690), et un
     // petit sur la dune du fond.
     sahara: [{ x: 930, y: 483, h: 100, reach: 24, kind: "cactus" }, { x: 1004, y: 330, h: 44, decor: true, kind: "cactus" }],
+    // Le centre d'Armadillo : un cactus au pied du porche, à droite des marches, où rien d'autre ne sert.
+    armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true }],
     // La gare d'Armadillo : contre le fond du quai, entre les caisses et les sacs (↓ au bord du quai, c'est le train).
     armagare: [{ x: 395, y: 494, h: 104, reach: 24, kind: "cactus", open: true, fixed: true }],
     // La montagne : là où ↓ ne sert à rien d'autre. Le Pied des pistes : au pied de l'escalier du télésiège,
@@ -125,6 +127,7 @@
     // Le Supermarché : sous le store du frigo des boissons.
     supermarche: [{ at: [[4, 150], [120, 172], [244, 196]] }],
     // La gare d'Armadillo : sous l'auvent du quai, et sur la rambarde du château d'eau.
+    armaville: [{ at: [[212, 386], [420, 384], [620, 384], [812, 386]] }, { at: [[468, 178], [640, 186], [810, 198]] }],
     armagare: [{ at: [[345, 346], [470, 352], [585, 352], [700, 352], [815, 352], [900, 346]] }, { at: [[12, 140], [120, 146], [225, 140]] }],
     // Le Pied des pistes : le long du toit de la boutique, sous l'abri, et sur la rambarde du quai du télésiège.
     pistes: [{ at: [[548, 404], [650, 335], [750, 272], [850, 338], [958, 410]] }, { at: [[985, 480], [1080, 486], [1180, 480]] }, { at: [[90, 388], [300, 392], [540, 388]] }],
@@ -153,6 +156,7 @@
     armadillo: { melt: [170, 380] },
     gare: {},
     sahara: { melt: [140, 300] },
+    armaville: { melt: [170, 380] },
     armagare: { melt: [170, 380] },
     pistes: { snowy: true },
     sommet: { snowy: true },
@@ -1258,6 +1262,11 @@
       if (k >= 1) return;
       const x = W + 60 - k * (W + 120);
       hatOn(ctx, x, 474 + Math.sin(x * 0.012) * 18 - Math.abs(Math.sin(t * 4.2)) * 34, 30, -t * 5, t);
+    },
+    // Le centre d'Armadillo : une couronne sur la porte du balcon, un bonnet sur le réverbère.
+    armaville: (ctx, t) => {
+      wreath(ctx, 648, 300, 20, t);
+      hatOn(ctx, 942, 262, 26, 0.1, t);
     },
     // La gare d'Armadillo : une couronne autour de l'horloge, un bonnet sur le toit du château d'eau.
     armagare: (ctx, t) => {

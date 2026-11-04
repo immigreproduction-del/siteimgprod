@@ -282,7 +282,7 @@
         body.y = backY;
         body.ground = climbZone.floors?.find((f) => body.x >= f.x1 && body.x <= f.x2) || climbZone.floor;
       } else {
-        const s = climbZone.scale ? climbZone.scale(body.y) : 1;
+        const s = climbZone.scale ? climbZone.scale(body.y, body.x) : 1;
         const pace = body.pace || 1;
         body.climb = true;
         body.aisle = true;
@@ -292,7 +292,7 @@
         if (jumpNow && !body.hop && climbZone.auto) {
           body.hop = true;
           body.hopZ = 0;
-          body.hopV = JUMP * (body.jumpPace || 1);
+          body.hopV = JUMP * (body.jumpPace || 1) * (climbZone.hopScale?.(body.lane) ?? 1);
           body.jumped = body.time;
         }
         body.vx = dir * WALK * (climbZone.auto ? 1 : 0.7) * s * pace;

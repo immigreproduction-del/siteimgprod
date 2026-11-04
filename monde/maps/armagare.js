@@ -2261,7 +2261,7 @@
     sky: { colors: ["#3d8fe8", "#86c2f6", "#ffd6a6", "#ffeacc"], bottom: P(560) },
     exits: [
       // Le bord gauche : retour à Armadillo, sur la terre devant la plateforme de droite.
-      { side: "left", to: "armadillo", spawn: { x: 1240, y: 635, d: -1 } },
+      { side: "left", to: "armaville", spawn: { x: 40, y: 630, d: 1 } },
       TRAIN_EXIT,
     ],
     paintSky,

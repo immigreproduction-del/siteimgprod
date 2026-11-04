@@ -1193,6 +1193,34 @@
         every(30, 55, () => { if (isNight()) SFX.hurlement(placed(out, 0.2)); }),
         every(10, 22, () => hiss(placed(out, 0.4), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
     },
+    // Le centre d'Armadillo : le vent, les cigales, et le saloon : son piano mal accordé, des rires, des verres.
+    armaville: (out) => {
+      const wind = loop(out, { type: "bandpass", freq: 400, q: 0.6, vol: 0.06 });
+      const cicadas = loop(out, { brown: false, type: "bandpass", freq: 5100, q: 6, vol: 0 });
+      const isNight = () => (window.WorldSky?.state?.().light ?? 1) < 0.35;
+      const SCALE = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
+      return [wind, cicadas, lfo(wind.filter.frequency, 0.08, 140), lfo(wind.gain.gain, 0.05, 0.03),
+        every(0.5, 0.5, () => cicadas.gain.gain.setTargetAtTime(isNight() ? 0 : 0.01, now(), 0.8)),
+        // Quelques mesures de piano, derrière les battants : une basse, deux notes, légèrement fausses.
+        every(9, 22, () => {
+          const o = placed(out, 0.22);
+          let at = 0;
+          let step = Math.floor(Math.random() * SCALE.length);
+          for (let i = 0; i < 10 + Math.random() * 8; i += 1) {
+            step = (step + [1, 2, -1, -2, 3][Math.floor(Math.random() * 5)] + SCALE.length) % SCALE.length;
+            const f = SCALE[step] * (1 + (Math.random() - 0.5) * 0.012);
+            tone(o, { type: "triangle", f0: f, t0: at, dur: 0.26, vol: 0.05 });
+            tone(o, { type: "triangle", f0: f * 1.006, t0: at, dur: 0.2, vol: 0.022 });
+            if (i % 2 === 0) tone(o, { type: "triangle", f0: SCALE[i % 4 ? 0 : 3] / 2, t0: at, dur: 0.3, vol: 0.05 });
+            at += 0.19 + (i % 3 === 2 ? 0.08 : 0);
+          }
+        }),
+        every(18, 40, () => SFX.laugh(placed(out, 0.16))),
+        every(12, 28, () => SFX.clink(placed(out, 0.14))),
+        every(16, 34, () => { if (!isNight()) SFX.corbeau(placed(out, 0.25)); }),
+        every(30, 55, () => { if (isNight()) SFX.hurlement(placed(out, 0.18)); }),
+        every(10, 22, () => hiss(placed(out, 0.35), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
+    },
     // La gare d'Armadillo : le vent, les cigales, le télégraphe qui cliquette, la vapeur au loin, un corbeau.
     armagare: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 380, q: 0.6, vol: 0.07 });
@@ -1572,7 +1600,7 @@
   // ne peut pas sauter au milieu d'un long fichier. Elle est donc découpée en minutes (assets/monde/musique/western/
   // 000.m4a…, chacune déborde d'une seconde sur la suivante) : on ne charge que la minute en cours et la suivante, et on
   // les enchaîne en fondu sur cette seconde commune.
-  const ZONE_MUSIC = { armadillo: "western", armagare: "western" };
+  const ZONE_MUSIC = { armadillo: "western", armaville: "western", armagare: "western" };
   const ZONE_TRACKS = { western: { chunks: 116, chunk: 60, vol: 0.2 } };
   let zoneMusic = null;
   function setZoneMusic(place) {

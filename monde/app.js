@@ -1136,6 +1136,10 @@
   function leave(exit, now) {
     savePlace(now, true);
     world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
+    // Un passage qui fait demi-tour (on sort à droite, on arrive au bord droit de l'autre carte) : tant que la touche reste
+    // enfoncée, ce bord ne ramène pas en arrière.
+    const spawnX = exit.spawn?.x;
+    world.exitHold = exit.side === "left" && spawnX < 200 ? "left" : exit.side === "right" && spawnX > W - 200 ? "right" : null;
     Sound?.play("whoosh");
     Maps.loadArt(Maps[exit.to]);
     if (world.next?.mapId === exit.to) return;
@@ -1160,7 +1164,9 @@
       }
       return;
     }
+    if (world.exitHold && !(world.keys & (world.exitHold === "left" ? KEY.left : KEY.right))) world.exitHold = null;
     for (const exit of world.map.exits || []) {
+      if (exit.side === world.exitHold) continue;
       const inRange = (exit.x1 === undefined || body.x >= exit.x1) && (exit.x2 === undefined || body.x <= exit.x2);
       const atEdge = exit.side === "left" ? body.x <= world.map.walls[0] + 0.5 && body.k & KEY.left
         : exit.side === "right" ? body.x >= world.map.walls[1] - 0.5 && body.k & KEY.right

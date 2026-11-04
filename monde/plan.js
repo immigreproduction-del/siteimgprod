@@ -10,7 +10,7 @@
   // Le Kafmonde vu de loin : la grande rue dans l'ordre où on y marche (de gauche à droite), le Plateau
   // au-dessus des Toits, puis ce qui se visite à l'intérieur. Un lieu pas encore placé ici va avec
   // les intérieurs.
-  const STREET = ["pistes", "gare", "toits", "foret", "kafville", "plage", "oasis", "erg", "sahara", "armadillo", "armagare"];
+  const STREET = ["pistes", "gare", "toits", "foret", "kafville", "plage", "oasis", "erg", "sahara", "armadillo", "armaville", "armagare"];
   const ABOVE = { plateau: "toits" };
   // La montagne, en haut du télésiège (de gauche à droite) : une rangée à part, au-dessus de la rue.
   const MOUNTAIN = ["lac", "piste", "station", "sommet"];
