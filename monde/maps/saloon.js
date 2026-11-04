@@ -1,11 +1,12 @@
 /* Le saloon d'Armadillo : un intérieur, sur deux niveaux, en 2,5D. On y entre depuis le centre d'Armadillo :
-   - par la porte du bas : on arrive dans le coin bas droite, devant les portes battantes (les passer ramène dehors) ;
+   - par la porte du bas : on arrive à droite de la salle (continuer vers la droite ramène dehors) ;
    - par le haut : on arrive sur la galerie, par la porte du milieu (marcher dedans ramène dehors).
-   Le décor est une illustration (assets/monde/saloon/salle.webp) ; devant.webp garde tables, chaises, tonneaux, rampe,
-   balustrade, comptoir : ils repassent devant qui est derrière eux. lustre.webp et roue.webp bougent à part.
+   Le décor est une illustration (assets/monde/saloon/salle.webp) ; devant.webp garde chaises, tonneaux, rampe, balustrade,
+   comptoir, et tables.webp les tables : ils repassent devant qui est derrière eux, du fond vers l'avant, avec les personnages
+   du lieu (voir scene). lustre.webp et roue.webp bougent à part.
    Toute la carte est un sol en profondeur (physics.js, zone walk auto) : ← / → de côté, ↑ / ↓ en profondeur. On passe
    derrière les tables ; contre le fond ou juste devant une table, sauter fait un vrai saut (chaises, tables, comptoir,
-   étagères, piano, horloge, galerie, rambarde, lustre, poutres). L'escalier (STAIR) relie le sol à la galerie.
+   étagères, piano, horloge, galerie, rambarde, lustre, poutres). L'escalier (STAIR) relie le sol à la galerie : il se marche, ↑ ou →.
    Ce qui sert :
    - ↓ devant le comptoir : la carte du saloon (map.bar, menu « saloon » : whisky, bourbon, rhum, moonshine, bière tiède,
      salsepareille, kafé, ragoût, haricots, payés en Kafpoints) ; le barman va chercher la bouteille, le verre glisse ;
@@ -14,7 +15,7 @@
    - ↓ pour s'asseoir sur les chaises libres et le canapé ; ↓ derrière un tonneau ou une caisse : on y tape.
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : le barman essuie ses verres, deux serveurs
    font leur tournée (l'une monte à l'étage), le pianiste joue, on triche au poker, deux costauds font un bras de fer,
-   un ivrogne ronfle sur sa table, le Dr Sky James vient boire son remède, une boule d'herbe sèche entre par les portes,
+   un ivrogne ronfle sur sa table, le Dr Sky James vient boire son remède,
    et toutes les cinq minutes une bagarre finit par un client jeté dehors. La nuit, le monde dort : barman et pianiste
    s'assoupissent, les fenêtres sont noires, les lampes font tout.
    Le son : sound.js, ambiance « saloon » (salle, verres, jetons) et son piano mécanique.
@@ -52,12 +53,13 @@
   const asleep = (seed, t) => Boolean(window.WorldSky?.asleep?.(`saloon-${seed}`, t));
 
   // ---------- Géométrie ----------
-  const GAL = { x1: 110, x2: 1950, back: 441, front: 457, scale: 1.14 };
-  const DOOR = { x1: 955, x2: 1045, back: 434 };
+  const GAL = { x1: 150, x2: 1850, back: 408, front: 420, scale: 0.98 };
+  const DOOR = { x1: 955, x2: 1045, back: 402 };
   const FRONT = 1072;
-  const BATWING = { x1: 1430, x2: 1720 };
+  // La sortie vers la rue : le bord droit de la salle, devant le pilier.
+  const EXIT_LANE = 845;
   // Le pied du fond de la salle : escalier, piano, canapé, horloge, comptoir, poker, roue.
-  const BACK = [[0, 870], [85, 870], [90, 840], [145, 806], [160, 815], [315, 815], [370, 778], [525, 775], [535, 772], [620, 772], [628, 788], [650, 800], [1392, 800], [1420, 786], [1500, 775], [1525, 800], [1880, 800], [1900, 790], [1950, 840], [2000, 840]];
+  const BACK = [[0, 870], [125, 870], [145, 806], [160, 815], [315, 815], [370, 778], [525, 775], [535, 772], [620, 772], [628, 788], [650, 800], [1392, 800], [1420, 786], [1500, 775], [1525, 800], [1880, 800], [1900, 790], [1950, 840], [2000, 840]];
   // Les meubles posés dans la salle : on bute contre eux, on passe derrière (y1) ou devant (y2).
   const COLS = [
     { x1: 398, x2: 692, y1: 930, y2: 990 },
@@ -78,7 +80,7 @@
     return points[points.length - 1][1];
   };
   const inDoor = (x) => x >= DOOR.x1 && x <= DOOR.x2;
-  const onGallery = (x, lane) => lane <= GAL.front + 1 && x >= GAL.x1 - 1;
+  const onGallery = (x, lane) => lane <= GAL.front + 1 && x >= GAL.x1 - 1 && x <= GAL.x2 + 1;
   function backAt(x, lane) {
     if (onGallery(x, lane)) return inDoor(x) ? DOOR.back : GAL.back;
     for (const f of FEET) {
@@ -87,11 +89,15 @@
     return lerpLine(BACK, x);
   }
   const colAt = (x, margin = 0) => COLS.find((c) => x >= c.x1 - margin && x <= c.x2 + margin) || null;
-  // La taille : un peu moins sur la galerie, un peu plus grand contre le fond de la salle, grand tout devant (les meubles sont grands).
+  // La taille suit celle des meubles : la table du fond fait les trois quarts de celles de devant, la porte de la galerie un peu
+  // plus d'un personnage.
+  const FAR = 1.06;
+  const NEAR = 1.42;
   function scaleAt(y) {
-    if (y >= 800) return 1.18 + 0.42 * clamp((y - 800) / (FRONT - 800), 0, 1);
-    return mix(GAL.scale, 1.18, smooth(470, 800, y));
+    if (y >= 800) return FAR + (NEAR - FAR) * clamp((y - 800) / (FRONT - 800), 0, 1);
+    return mix(GAL.scale, FAR, smooth(470, 800, y));
   }
+  const SEATED = FAR + (NEAR - FAR) * ((985 - 800) / (FRONT - 800));
   // En l'air ou sur un meuble : à la profondeur de ce qu'il y a dessous.
   function airScale(x, y) {
     const col = colAt(x, 60);
@@ -132,22 +138,23 @@
     upLeap: (x, y) => !spotFor(x / K, y / K) && !(onGallery(x / K, y / K) && inDoor(x / K)),
     scale: (y) => scaleAt(y / K),
   };
-  // L'escalier : un sol en biais, de son pied à la galerie, derrière sa rampe.
-  const STAIR_Y = [456, 870];
-  const stairX = (y) => mix(140, 30, clamp((y - STAIR_Y[0]) / (STAIR_Y[1] - STAIR_Y[0]), 0, 1));
+  // L'escalier : un sol en biais, de son pied (juste à droite du poteau) à la galerie, derrière sa rampe. On y marche.
+  const STAIR_Y = [GAL.front + 1, 870];
+  const STAIR_TOP = 232;
+  const stairX = (y) => mix(200, 95, clamp((y - STAIR_Y[0]) / (STAIR_Y[1] - STAIR_Y[0]), 0, 1));
   const STAIR = {
-    x1: 14, x2: P(250), y1: P(GAL.back), y2: P(STAIR_Y[1]), walk: true, follow: true,
+    x1: 14, x2: P(STAIR_TOP), y1: P(GAL.back), y2: P(STAIR_Y[1]), walk: true, follow: true, floor: {},
+    ramp: (y) => y / K > GAL.front + 1,
     edges: (y) => {
       const v = y / K;
-      if (v <= GAL.front + 1) return [P(GAL.x1), P(262)];
+      if (v <= GAL.front + 1) return [P(GAL.x1), P(STAIR_TOP + 12)];
       const c = stairX(v);
-      return [P(c - 26), P(c + 26)];
+      return [P(c - 30), P(c + 30)];
     },
     scale: (y) => scaleAt(y / K),
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
-  const FROM_LOW = { x: P(1575), y: P(1040), d: -1 };
-  // On entre par le balcon avec ↑ encore enfoncé : la porte du haut ne ramène dehors qu'après l'avoir relâché.
+  const FROM_RIGHT = { x: P(1885), y: P(872), d: -1 };
 
   // Où l'on retombe d'un vrai saut.
   const seatsFree = [span(412, 498, 905, { seat: true }), span(805, 905, 905, { seat: true }), span(1095, 1195, 905, { seat: true }), span(1825, 1885, 738, { seat: true }), span(345, 470, 714, { seat: true })];
@@ -159,7 +166,7 @@
   const clockTop = span(532, 620, 530);
   const pokerTop = span(1600, 1810, 702);
   const tables = [span(452, 632, 858), span(868, 1132, 838), span(1380, 1560, 858)];
-  const rail = span(240, 1960, 372);
+  const rail = span(248, 1866, 372);
   const lustreTop = span(905, 1095, 190);
   const beams = [span(150, 560, 215), span(1430, 1860, 215)];
   const lintels = [span(250, 372, 265), span(930, 1072, 265), span(1635, 1752, 265)];
@@ -200,12 +207,12 @@
   const say = (key, x, y, text, t, extra) => bubbles.say(key, P(x), P(y), text, t, extra);
 
   // Un morceau du devant, repeint à sa place (un meuble repasse devant un personnage).
-  function front(ctx, x1, y1, x2, y2) {
-    const image = art().devant;
+  function front(ctx, x1, y1, x2, y2, image = art().devant) {
     if (!image || x2 <= x1 || y2 <= y1) return;
     const s = (image.naturalWidth || image.width) / 2000;
     ctx.drawImage(image, x1 * s, y1 * s, (x2 - x1) * s, (y2 - y1) * s, P(x1), P(y1), P(x2 - x1), P(y2 - y1));
   }
+  const tableFront = (ctx, x1, y1, x2, y2) => front(ctx, x1, y1, x2, y2, art().tables);
 
   // ---------- Les personnages du lieu ----------
   const LIST = window.WorldPersos?.LIST?.map((p) => p.value) || [0];
@@ -321,8 +328,8 @@
       },
     };
   }
-  const WAITER_ROUTE = route([[1420, 830, 4], [1500, 860, 0], [1540, 850, 5], [1460, 905, 0], [1300, 1010, 0], [1460, 1012, 4], [1000, 1022, 5], [540, 1020, 5], [340, 900, 4], [700, 870, 0]], 120);
-  const WAITRESS_ROUTE = route([[1395, 815, 5], [500, 860, 0], [150, 880, 0], [58, 862, 0], [140, 452, 0], [660, 450, 3], [1300, 450, 3], [1700, 452, 5], [140, 452, 0], [58, 862, 0], [150, 880, 0], [760, 900, 4]], 105);
+  const WAITER_ROUTE = route([[1420, 830, 4], [1500, 860, 0], [1540, 850, 5], [1640, 900, 0], [1640, 1005, 0], [1460, 1012, 4], [1000, 1022, 5], [540, 1020, 5], [360, 1010, 0], [340, 900, 4], [700, 870, 0]], 120);
+  const WAITRESS_ROUTE = route([[1395, 815, 5], [500, 860, 0], [150, 880, 0], [95, 868, 0], [200, 418, 0], [660, 414, 3], [1300, 414, 3], [1700, 414, 5], [200, 418, 0], [95, 868, 0], [150, 880, 0], [760, 900, 4]], 105);
   const WAITER_LINES = ["Chaud devant.", "Et deux bières tièdes.", "La 3 veut l'addition. Elle n'a pas de 3.", "On ne court pas avec un plateau.", "Pourboire ? Non ? D'accord."];
   const WAITRESS_LINES = ["Tu as les mains sales, cowboy.", "La chambre 2 ne paie pas.", "Le ragoût ? Je te le déconseille.", "Si ça tire, je me baisse.", "Encore un qui cherche le docteur."];
 
@@ -332,14 +339,13 @@
   function skyAt(t) {
     const local = ((t + 40) % SKY_PERIOD + SKY_PERIOD) % SKY_PERIOD;
     if (local > 72 || asleep("docteur", t - local)) return null;
-    const entry = [1600, 1050];
-    const seat = [1260, 1005];
-    if (local < 7) { const k = local / 7; return { x: mix(entry[0], seat[0], k), y: mix(entry[1], seat[1], k), moving: true, d: -1, local }; }
+    // Il entre par la droite, passe devant la table et s'installe.
+    const way = (k) => (k < 0.45 ? { x: mix(1985, 1660, k / 0.45), y: mix(930, 1010, k / 0.45) } : { x: mix(1660, 1260, (k - 0.45) / 0.55), y: mix(1010, 1005, (k - 0.45) / 0.55) });
+    if (local < 7) return { ...way(local / 7), moving: true, d: -1, local };
     if (local < 8) return { x: 1148, y: 905, moving: false, d: -1, seated: true, local };
     if (local < 64) return { x: 1148, y: 905, moving: false, d: -1, seated: true, local };
     if (local < 65) return { x: 1260, y: 1005, moving: false, d: 1, local };
-    const k = (local - 65) / 7;
-    return { x: mix(seat[0], entry[0], k), y: mix(seat[1], entry[1], k), moving: true, d: 1, local };
+    return { ...way(1 - (local - 65) / 7), moving: true, d: 1, local };
   }
 
   // La bagarre : toutes les 5 minutes, neuf secondes de nuage, un coup de feu au plafond, un client jeté dehors.
@@ -359,7 +365,7 @@
     { id: "fenetre2", level: "gal", x1: 1238, x2: 1342, lines: ["Un cheval attend. Depuis longtemps.", "Le dispensaire, là-bas. Toujours fermé.", "La poussière, et encore de la poussière."] },
     { id: "crane", level: "gal", x1: 1490, x2: 1600, lines: ["Il a l'air d'avoir bu ici aussi.", "Moo.", "Le dernier à ne pas avoir payé."] },
     { id: "chambre2", level: "gal", x1: 1644, x2: 1752, room: true, lines: ["Ça ronfle.", "Chambre deux. Payée en KP. Enfin, promis.", "Une voix : « Pas maintenant, je compte. »"] },
-    { id: "chambre3", level: "gal", x1: 1880, x2: 1950, room: true, lines: ["Fermé à clé. De l'intérieur.", "Quelqu'un chante. Mal.", "Ça sent la poudre. Et le pied."] },
+    { id: "chambre3", level: "gal", x1: 1790, x2: GAL.x2 + 2, room: true, lines: ["Fermé à clé. De l'intérieur.", "Quelqu'un chante. Mal.", "Ça sent la poudre. Et le pied."] },
     { id: "piano", level: "floor", x1: 165, x2: 328 },
     { id: "lampe", level: "floor", x1: 456, x2: 526, lines: ["Elle chauffe.", "Ne pas renverser. C'est du bois, ici.", "Une lampe. Rien à signaler."] },
     { id: "horloge", level: "floor", x1: 530, x2: 622 },
@@ -375,7 +381,7 @@
   }
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
-  const fx = { lustre: -99, wheel: -99, door: -99, pendulum: -99, shot: -99, poker: -99, tune: 0, wheelAngle: 0, wheelSpeed: 0.05, upper: 0, barman: -99, orderX: 0 };
+  const fx = { lustre: -99, wheel: -99, pendulum: -99, shot: -99, poker: -99, tune: 0, wheelAngle: 0, wheelSpeed: 0.05, upper: 0, barman: -99, orderX: 0 };
   const seenServe = new WeakMap();
   const puffs = [];
   function puff(kind, x, y, t, { n = 1, spread = 10, up = 20, r = 8, life = 1.2, vx = 0 } = {}) {
@@ -494,10 +500,9 @@
         }
       }
       downHeld.set(person.id, down);
-      // Les portes battantes : elles s'ouvrent à qui passe près d'elles.
-      if (body.aisle && x > BATWING.x1 - 20 && x < BATWING.x2 + 20 && lane > 1020 && Math.hypot(body.vx, body.vy) > 30 && t - fx.door > 0.5) {
-        if (t - fx.door > 1.5) sfx("grincement", x, 1070, 0.5);
-        fx.door = t;
+      if (person.isMe && body.aisle && !body.hop && x < STAIR_TOP && lane > GAL.front + 1 && lane < 870) {
+        if (up) body.d = 1;
+        else if (down) body.d = -1;
       }
       // Le serveur qu'on bouscule.
       if (body.aisle && t - (bumpAt.get("serveurs") ?? -9) > 6) {
@@ -543,7 +548,7 @@
     else if (rushing) barmanDir = -1;
     else if (!sleeping) barmanDir = r.d;
     pose(BARMAN, moving, barmanDir, moving ? 80 : 0, dt);
-    const s = 1.18;
+    const s = 1.02;
     drawPerson(ctx, BARMAN, barmanX, BAR_LANE + (sleeping ? 18 : 0), s, now);
     const head = P(BAR_LANE + (sleeping ? 18 : 0)) - topOf(BARMAN.person) * s;
     if (sleeping) snores(ctx, P(barmanX), head, s, now);
@@ -598,7 +603,7 @@
     }
     pose(PIANIST, false, -1, 0, dt);
     PIANIST.person.body.sit = true;
-    const s = 1.14;
+    const s = 1.02;
     const x = 268;
     const y = 748;
     const bob = sleeping ? 0 : Math.sin(t * 7.5) * 2;
@@ -664,11 +669,11 @@
         const seat = POKER_SEATS[i];
         pose(n, false, seat.d, 0, dt);
         n.person.body.sit = true;
-        drawPerson(ctx, n, seat.x, seat.y, 1.18, now);
-        hat(ctx, n, seat.x, seat.y, 1.08, seat.d, i === 1 ? "#3e3a34" : i === 2 ? "#a06a38" : "#8a5a32");
-        snores(ctx, P(seat.x), P(seat.y) - topOf(n.person) * 1.18, 1.18, now + i * 800);
+        drawPerson(ctx, n, seat.x, seat.y, FAR, now);
+        hat(ctx, n, seat.x, seat.y, FAR * 0.92, seat.d, i === 1 ? "#3e3a34" : i === 2 ? "#a06a38" : "#8a5a32");
+        snores(ctx, P(seat.x), P(seat.y) - topOf(n.person) * FAR, FAR, now + i * 800);
       });
-      front(ctx, 1592, 695, 1820, 800);
+      tableFront(ctx, 1590, 660, 1822, 802);
       return;
     }
     const local = t - lap * POKER_PERIOD;
@@ -679,11 +684,11 @@
       const seat = POKER_SEATS[i];
       pose(n, false, seat.d, 0, dt);
       n.person.body.sit = !(standing && i === hash(`qui${lap}`) % 3);
-      drawPerson(ctx, n, seat.x, seat.y - (n.person.body.sit ? 0 : 16), 1.18, now);
-      hat(ctx, n, seat.x, seat.y - (n.person.body.sit ? 0 : 16), 1.08, seat.d, i === 1 ? "#3e3a34" : i === 2 ? "#a06a38" : "#8a5a32");
+      drawPerson(ctx, n, seat.x, seat.y - (n.person.body.sit ? 0 : 16), FAR, now);
+      hat(ctx, n, seat.x, seat.y - (n.person.body.sit ? 0 : 16), FAR * 0.92, seat.d, i === 1 ? "#3e3a34" : i === 2 ? "#a06a38" : "#8a5a32");
     });
     // La table repasse devant eux ; les cartes et les jetons sont dessus.
-    front(ctx, 1592, 695, 1820, 800);
+    tableFront(ctx, 1590, 660, 1822, 802);
     onImage(ctx, (c) => {
       const deal = clamp(local / 3, 0, 1);
       for (let i = 0; i < 6; i += 1) {
@@ -737,31 +742,32 @@
     const winner = hash(`bras${lap}`) % 2 ? 1 : -1;
     const seats = [{ x: 1378, y: 905, d: 1 }, { x: 1560, y: 905, d: -1 }];
     const sleeping = asleep("costauds", lap * WREST_PERIOD);
-    WRESTLERS.forEach((n, i) => {
-      pose(n, false, seats[i].d, 0, dt);
-      drawPerson(ctx, n, seats[i].x, seats[i].y, 1.42, now);
-      hat(ctx, n, seats[i].x, seats[i].y, 1.3, seats[i].d, i ? "#5a3a24" : "#8a5a32");
-      if (sleeping) snores(ctx, P(seats[i].x), P(seats[i].y) - topOf(n.person) * 1.42, 1.42, now + i * 900);
+    WRESTLERS.forEach((n, i) => pose(n, false, seats[i].d, 0, dt));
+    add(LANE.seated, 1290, 740, 1650, 915, (ctx) => {
+      WRESTLERS.forEach((n, i) => {
+        drawPerson(ctx, n, seats[i].x, seats[i].y, SEATED, now);
+        hat(ctx, n, seats[i].x, seats[i].y, SEATED * 0.92, seats[i].d, i ? "#5a3a24" : "#8a5a32");
+        if (sleeping) snores(ctx, P(seats[i].x), P(seats[i].y) - topOf(n.person) * SEATED, SEATED, now + i * 900);
+      });
     });
-    front(ctx, 1376, 845, 1566, 992);
     if (sleeping) return;
     // Les bras : la main serrée oscille au-dessus de la table, puis tombe du côté du perdant.
     const tilt = local < 12 ? Math.sin(local * 1.7) * 0.28 * Math.sin(local * 0.33 + lap) : local < 13 ? winner * mix(0.3, 1, local - 12) : local < 15 ? winner : winner * (1 - (local - 15) / 3);
     const hx = 1468 + tilt * 34;
-    const hy = 838 + Math.abs(tilt) * 16;
-    onImage(ctx, (c) => {
+    const hy = 862 + Math.abs(tilt) * 10;
+    add(LANE.onTable, 1400, 840, 1540, 890, (ctx) => onImage(ctx, (c) => {
       c.lineCap = "round";
-      for (const [sx, col] of [[1418, "#6a4830"], [1520, "#7a3c28"]]) {
+      for (const [sx, col] of [[1414, "#8f99a3"], [1526, "#e4c23a"]]) {
         c.strokeStyle = "#1a1208";
-        c.lineWidth = 19;
+        c.lineWidth = 13;
         c.beginPath();
-        c.moveTo(sx, 826);
+        c.moveTo(sx, 866);
         c.lineTo(hx, hy);
         c.stroke();
         c.strokeStyle = col;
-        c.lineWidth = 13;
+        c.lineWidth = 8;
         c.beginPath();
-        c.moveTo(sx, 826);
+        c.moveTo(sx, 866);
         c.lineTo(hx, hy);
         c.stroke();
       }
@@ -769,10 +775,10 @@
       c.strokeStyle = "#1a1208";
       c.lineWidth = 3;
       c.beginPath();
-      c.arc(hx, hy, 11, 0, TAU);
+      c.arc(hx, hy, 9, 0, TAU);
       c.fill();
       c.stroke();
-    });
+    }));
     if (local > 13 && wrestSlot !== lap) {
       wrestSlot = lap;
       sfx("thunk", hx, 850, 0.9);
@@ -784,15 +790,16 @@
   const DRUNK_LINES = ["…et le cheval, il m'a dit…", "♪ Oh ma Kafkalina… ♪", "Une dernière. La dernière.", "C'est pas moi, c'est le tatou.", "Je connais le docteur… enfin… il me connaît.", "Elle tourne, la salle ?"];
   function drawDrunk(ctx, t, dt, now) {
     pose(DRUNK, false, 1, 0, dt);
-    const s = 1.42;
+    const s = SEATED;
     const x = 628;
     const y = 905;
-    drawPerson(ctx, DRUNK, x, y, s, now);
-    hat(ctx, DRUNK, x, y + 10, s * 0.95, -1, "#6a5a3a");
-    front(ctx, 448, 845, 640, 992);
-    snores(ctx, P(x), P(y) - topOf(DRUNK.person) * s, s, now);
+    add(LANE.seated, 540, 740, 720, 915, (ctx) => {
+      drawPerson(ctx, DRUNK, x, y, s, now);
+      hat(ctx, DRUNK, x, y + 10, s * 0.95, -1, "#6a5a3a");
+      snores(ctx, P(x), P(y) - topOf(DRUNK.person) * s, s, now);
+    });
     // Sa bouteille vide, couchée sur la table, qui roule un peu.
-    onImage(ctx, (c) => {
+    add(LANE.onTable, 490, 800, 560, 870, (ctx) => onImage(ctx, (c) => {
       c.save();
       c.translate(525 + Math.sin(t * 0.5) * 6, 840);
       c.rotate(1.4 + Math.sin(t * 0.5) * 0.25);
@@ -806,7 +813,7 @@
       c.fillRect(-3, -33, 6, 12);
       c.strokeRect(-3, -33, 6, 12);
       c.restore();
-    });
+    }));
     const slot = Math.floor(t / 23);
     if (t % 23 < 0.05) say("ivrogne", x, 770, DRUNK_LINES[hash(`d${slot}`) % DRUNK_LINES.length], t, { dur: 3 });
   }
@@ -825,15 +832,19 @@
     c.restore();
     return swing;
   }
+  // Vue de biais sur le mur de droite : un cercle écrasé (roue.webp est son visage, sans le rebord).
+  const WHEEL = { x: 1915.5, y: 582.5, rx: 30, ry: 49 };
   function drawWheel(c, t, dt) {
     const image = art().roue;
     if (!image) return;
     fx.wheelSpeed += (0.05 - fx.wheelSpeed) * Math.min(1, dt * 0.5);
     fx.wheelAngle += fx.wheelSpeed * dt;
     c.save();
-    c.translate(1918, 598);
+    c.translate(WHEEL.x, WHEEL.y);
+    c.scale(1, WHEEL.ry / WHEEL.rx);
     c.rotate(fx.wheelAngle);
-    c.drawImage(image, -40, -40, 80, 80);
+    c.scale(1, WHEEL.rx / WHEEL.ry);
+    c.drawImage(image, -36, -55, 72, 110);
     c.restore();
   }
   // L'horloge donne l'heure de Paris, le balancier bat.
@@ -903,7 +914,7 @@
     c.strokeRect(x, y, leaf, h);
     return true;
   }
-  const WINDOWS_BOX = { x: 640, y: 262, w: 710, h: 110 };
+  const WINDOWS_BOX = { x: 640, y: 262, w: 710, h: 188 };
   let nightPanes = null;
   function panes(image) {
     if (nightPanes || !image) return nightPanes;
@@ -918,69 +929,7 @@
     return nightPanes;
   }
 
-  // Les portes battantes du bas : elles donnent sur la rue, leurs battants s'agitent à chaque passage.
-  function drawBatwings(c, t) {
-    const age = Math.max(0, t - fx.door);
-    const swing = age < 5 ? Math.sin(age * 9) * Math.exp(-age * 1.15) : 0;
-    const { x1, x2 } = BATWING;
-    const mid = (x1 + x2) / 2;
-    c.fillStyle = "#6e4222";
-    c.strokeStyle = "#1f120a";
-    c.lineWidth = 4;
-    for (const px of [x1 - 16, x2]) {
-      c.beginPath();
-      c.roundRect(px, 1000, 16, 126, 3);
-      c.fill();
-      c.stroke();
-    }
-    for (const side of [-1, 1]) {
-      const hinge = side < 0 ? x1 : x2;
-      const open = 1 - Math.abs(swing) * 0.72;
-      const w = (mid - x1 - 4) * open;
-      c.save();
-      c.translate(hinge, 0);
-      c.scale(side < 0 ? 1 : -1, 1);
-      c.fillStyle = swing * side > 0 ? "#b4763c" : "#a2682f";
-      c.beginPath();
-      c.moveTo(0, 1046);
-      c.quadraticCurveTo(w * 0.6, 1032, w, 1060);
-      c.lineTo(w, 1126);
-      c.lineTo(0, 1126);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.lineWidth = 2.5;
-      for (let i = 1; i < 5; i += 1) {
-        c.beginPath();
-        c.moveTo((w * i) / 5, 1052);
-        c.lineTo((w * i) / 5, 1126);
-        c.stroke();
-      }
-      c.lineWidth = 4;
-      c.restore();
-    }
-  }
-  function drawOutside(c, t) {
-    const n = A.night();
-    const { x1, x2 } = BATWING;
-    c.fillStyle = n > 0.5 ? "#1a1f44" : "#ffdf9c";
-    c.fillRect(x1, 1072, x2 - x1, 54);
-    glow(c, (x1 + x2) / 2, 1060, 190, n > 0.5 ? 0.12 : 0.4, n > 0.5 ? "120, 140, 220" : "255, 230, 170", 0.34);
-  }
-
-  // Une boule d'herbe sèche entre par les portes, hésite, repart.
-  const WEED_PERIOD = 97;
-  function drawWeed(c, t) {
-    const local = ((t + 30) % WEED_PERIOD + WEED_PERIOD) % WEED_PERIOD;
-    if (local > 22) return;
-    const k = local < 10 ? local / 10 : local < 12 ? 1 : 1 - (local - 12) / 10;
-    const x = mix(1600, 1040, smooth(0, 1, k));
-    const y = 1058 - Math.abs(Math.sin(k * 16)) * 16;
-    window.Virevoltant?.draw(c, x, y - 28, 30, -x / 30, 1);
-    if (local < 0.1 || (local > 21.9 && local < 22)) fx.door = t;
-  }
-
-  // La bagarre : un nuage roule vers les portes, on en voit sortir des poings et des chapeaux.
+  // La bagarre : un nuage roule vers la droite, on en voit sortir des poings et des chapeaux.
   let brawlLap = -1;
   let brawlStage = 0;
   function drawBrawl(c, t) {
@@ -1002,16 +951,14 @@
     }
     if (brawlStage === 1 && local > 8.2) {
       brawlStage = 2;
-      fx.door = t;
-      sfx("grincement", 1575, 1070, 0.9);
-      sfx("thunk", 1575, 1070, 0.8);
+      sfx("thunk", 1900, 880, 0.8);
       say("barman", barmanX, 560, "Et ne reviens pas.", t + 0.5, { dur: 2.6 });
     }
     if (local < 8) {
       if (Math.floor(local * 3) !== Math.floor((local - 0.04) * 3)) sfx("coup", 1500, 980, 0.45);
       const k = smooth(0, 8, local);
-      const cx = mix(1180, 1560, k);
-      const cy = mix(1010, 1035, k);
+      const cx = mix(1180, 1700, k);
+      const cy = mix(1030, 1010, k);
       for (let i = 0; i < 7; i += 1) {
         const a = t * 5 + i * 1.3;
         const r = 42 + 16 * Math.sin(t * 7 + i);
@@ -1047,8 +994,8 @@
     } else if (local < BRAWL) {
       // Le client éjecté, en vol.
       const k = (local - 8) / (BRAWL - 8);
-      const x = mix(1560, 1610, k);
-      const y = mix(1020, 1180, k * k);
+      const x = mix(1700, 2080, k);
+      const y = mix(960, 870, k) - Math.sin(k * Math.PI) * 90;
       c.save();
       c.translate(x, y);
       c.rotate(k * 7);
@@ -1109,59 +1056,70 @@
     }
     ctx.restore();
   }
-  function drawCast(ctx, t, now, filter) {
+  // ---------- Qui passe devant qui ----------
+  // La scène, du fond vers l'avant : chaque chose a sa profondeur (lane, le pied) et sa boîte. Les meubles ne sont repeints
+  // que devant ce qui est derrière eux. Une chaise est derrière qui est assis dessus, et la table devant lui.
+  const LANE = { chairs: 975, seated: 978, table: 985, onTable: 986 };
+  const FURNITURE = [
+    { lane: LANE.chairs, x1: 388, y1: 808, x2: 700, y2: 994 },
+    { lane: LANE.table, x1: 388, y1: 784, x2: 700, y2: 994, tables: true },
+    { lane: LANE.chairs, x1: 785, y1: 800, x2: 1215, y2: 994 },
+    { lane: LANE.table, x1: 785, y1: 768, x2: 1215, y2: 994, tables: true },
+    { lane: LANE.chairs, x1: 1318, y1: 808, x2: 1625, y2: 994 },
+    { lane: LANE.table, x1: 1318, y1: 784, x2: 1625, y2: 994, tables: true },
+    { lane: 1072, x1: 1745, y1: 892, x2: 2000, y2: 1080 },
+    { lane: 1072, x1: 0, y1: 930, x2: 290, y2: 1080 },
+    { lane: 870, x1: 20, y1: 340, x2: 262, y2: 870 },
+    { lane: 459, x1: 240, y1: 345, x2: 1880, y2: 460 },
+  ].map((f) => ({ ...f, furniture: true, paint: (ctx) => (f.tables ? tableFront : front)(ctx, f.x1, f.y1, f.x2, f.y2) }));
+  let scene = [];
+  const add = (lane, x1, y1, x2, y2, paint) => scene.push({ lane, x1, y1, x2, y2, paint });
+  const touches = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+  function addCast(t, now) {
     for (const w of cast) {
-      if (!filter(w)) continue;
-      drawPerson(ctx, w.n, w.x, w.y, w.s, now);
-      if (w.tray) drawTray(ctx, w, t);
+      const half = 70 * w.s;
+      add(w.lane, w.x - half, w.y - (topOf(w.n.person) + 26) * w.s / K, w.x + half, w.y + 6, (ctx) => {
+        drawPerson(ctx, w.n, w.x, w.y, w.s, now);
+        if (w.tray) drawTray(ctx, w, t);
+      });
     }
   }
-  const inFront = (w, crowd) => crowd.some((p) => {
-    const lane = laneOf(p.body) / K;
-    return p.body.aisle && lane < w.lane - 2 && Math.abs(p.body.x / K - w.x) < 70;
-  });
-
-  // Ce qui passe devant qui : chaque personnage derrière un meuble est recouvert par le morceau du meuble qu'il touche.
-  const COVERS = [
-    { x1: 388, y1: 782, x2: 700, y2: 994, base: 985 },
-    { x1: 785, y1: 768, x2: 1215, y2: 994, base: 985 },
-    { x1: 1318, y1: 782, x2: 1625, y2: 994, base: 985 },
-    { x1: 1745, y1: 892, x2: 1995, y2: 1080, base: 1072 },
-    { x1: 0, y1: 930, x2: 290, y2: 1080, base: 1072 },
-    { x1: 28, y1: 340, x2: 250, y2: 868, base: 868 },
-    { x1: 238, y1: 370, x2: 1962, y2: 460, base: 459 },
-  ];
+  // Dans animate : les personnages du lieu et les meubles qui passent devant eux.
+  function paintScene(ctx) {
+    const moving = scene.slice();
+    const list = [...scene, ...FURNITURE.filter((f) => moving.some((m) => m.lane < f.lane && touches(m, f)))].sort((a, b) => a.lane - b.lane);
+    for (const item of list) item.paint(ctx);
+  }
+  // Les joueurs : la profondeur de leurs pieds, assis sur une chaise juste derrière sa table.
   function figures(crowd) {
-    const list = [];
-    for (const p of crowd) {
+    return crowd.map((p) => {
       const b = p.body;
       const x = b.x / K;
       const y = b.y / K;
-      let lane = null;
+      let lane;
       if (b.aisle) lane = laneOf(b) / K;
+      else if (SEATS.includes(b.ground)) lane = LANE.seated;
       else if (y < 470) lane = GAL.front;
-      else if (colAt(x, 60)) lane = colAt(x, 60).y2;
-      else lane = 800;
+      else lane = colAt(x, 60)?.y2 ?? lerpLine(BACK, x);
       const s = b.aisle ? scaleAt(lane) : airScale(x, y);
-      list.push({ x, lane, top: y - topOf(p) * s / K - 8, bottom: y + 4, half: 34 * s / K * K + 22 });
-    }
-    for (const w of cast) list.push({ x: w.x, lane: w.lane, top: w.y - 90 * w.s / 0.64, bottom: w.y + 4, half: 46 * w.s });
-    return list;
+      const half = 72 * s;
+      return { lane, x1: x - half, x2: x + half, y1: y - (topOf(p) + 34) * s / K, y2: y + 6 };
+    });
   }
-  function covers(ctx, crowd) {
+  // Dans animateFront, après les joueurs : devant chacun, ce qui est plus près que lui, du fond vers l'avant, limité à sa boîte.
+  function paintOver(ctx, crowd) {
     const all = figures(crowd);
-    for (const cv of COVERS) {
-      const over = (f) => f.x + f.half > cv.x1 && f.x - f.half < cv.x2 && f.bottom > cv.y1 && f.top < cv.y2;
-      for (const f of all) {
-        if (f.lane >= cv.base || !over(f)) continue;
-        const x1 = Math.max(cv.x1, f.x - f.half);
-        const x2 = Math.min(cv.x2, f.x + f.half);
-        const y1 = Math.max(cv.y1, f.top);
-        const y2 = Math.min(cv.y2, f.bottom);
-        // Quelqu'un de plus près au même endroit : il reste devant le meuble.
-        if (all.some((o) => o.lane >= cv.base && o.x + o.half > x1 && o.x - o.half < x2 && o.bottom > y1 && o.top < y2)) continue;
-        front(ctx, x1, y1, x2, y2);
-      }
+    const list = [...scene, ...FURNITURE].sort((a, b) => a.lane - b.lane);
+    for (const f of all) {
+      const near = list.filter((item) => item.lane > f.lane && touches(item, f)
+        && !all.some((g) => g !== f && g.lane >= item.lane && touches(g, f)));
+      if (!near.length) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(P(f.x1), P(f.y1), P(f.x2 - f.x1), P(f.y2 - f.y1));
+      ctx.clip();
+      for (const item of near) item.paint(ctx);
+      ctx.restore();
     }
   }
 
@@ -1175,6 +1133,7 @@
     const now = performance.now();
     locals(t, dt);
     people(crowd, t);
+    scene = [];
     const n = A.night();
     // Les fenêtres : noires la nuit.
     const glass = art().vitres;
@@ -1185,7 +1144,6 @@
     }
     let doorOpen = false;
     onImage(ctx, (c) => {
-      drawOutside(c, t);
       drawLustre(c, t);
       drawWheel(c, t, dt);
       drawClock(c, t);
@@ -1205,13 +1163,12 @@
     if (doc?.seated) {
       SKY.person.body.sit = true;
       pose(SKY, false, -1, 0, dt);
-      drawPerson(ctx, SKY, doc.x, doc.y, 1.42, now);
-      front(ctx, 862, 825, 1138, 992);
+      add(LANE.seated, 1060, 740, 1240, 915, (c) => drawPerson(c, SKY, doc.x, doc.y, SEATED, now));
       const slot = Math.floor(doc.local / 15);
       if (doc.local % 15 < 0.05) say("docteur", doc.x, 760, SKY_LINES[(slot + Math.floor(t / SKY_PERIOD)) % SKY_LINES.length], t, { dur: 2.8 });
     } else SKY.person.body.sit = false;
-    onImage(ctx, (c) => drawWeed(c, t));
-    drawCast(ctx, t, now, (w) => !inFront(w, crowd));
+    addCast(t, now);
+    paintScene(ctx);
     onImage(ctx, (c) => drawPuffs(c, t, dt));
   }
 
@@ -1256,11 +1213,8 @@
   }
 
   function animateFront(ctx, t, crowd) {
-    const now = performance.now();
-    drawCast(ctx, t, now, (w) => inFront(w, crowd));
-    covers(ctx, crowd);
+    paintOver(ctx, crowd);
     onImage(ctx, (c) => {
-      drawBatwings(c, t);
       drawBrawl(c, t);
       lights(c, t);
     });
@@ -1269,13 +1223,28 @@
     A.hints(ctx, t, crowd, [], (me) => SEATS.includes(me.body.ground) && !me.body.sit);
     const me = crowd.find((p) => p.isMe);
     const b = me?.body;
+    // L'escalier : la flèche au pied et sur le palier.
+    if (b && !b.hop && !b.sit && Math.abs(b.vx) < 30 && Math.abs(b.vy) < 30) {
+      const x = b.x / K;
+      const lane = laneOf(b) / K;
+      const y = b.y - 96 * scaleAt(lane) + Math.sin(t * 6) * 4;
+      if (x >= 65 && x <= 125 && lane >= 868 && lane <= 872) A.chip(ctx, b.x, y, -1);
+      else if (b.aisle && x >= 170 && x < STAIR_TOP && lane <= GAL.front + 1) A.chip(ctx, b.x, y, 1);
+    }
     if (b && !b.hop && b.aisle && Math.abs(b.vx) < 30 && Math.abs(b.vy) < 30 && !b.sit) {
       const x = b.x / K;
       const lane = laneOf(b) / K;
       const s = scaleAt(lane);
       const y = b.y - 96 * s + Math.sin(t * 6) * 4;
       if (spotAt(b) || (lane < 470 && inDoor(x))) A.chip(ctx, b.x, y, -1);
-      else if (lane > 1030 && x > BATWING.x1 && x < BATWING.x2) A.chip(ctx, b.x, y, 1);
+      else if (x > 1930 && lane >= EXIT_LANE) {
+        // La rue est par là : la flèche pointe à droite.
+        ctx.save();
+        ctx.translate(b.x, y);
+        ctx.rotate(-Math.PI / 2);
+        A.chip(ctx, 0, 0, 1);
+        ctx.restore();
+      }
     }
   }
 
@@ -1303,15 +1272,16 @@
     indoor: true,
     art: {
       salle: "/assets/monde/saloon/salle.webp?v=1",
-      devant: "/assets/monde/saloon/devant.webp?v=1",
+      devant: "/assets/monde/saloon/devant.webp?v=2",
+      tables: "/assets/monde/saloon/tables.webp?v=1",
       lustre: "/assets/monde/saloon/lustre.webp?v=1",
-      roue: "/assets/monde/saloon/roue.webp?v=1",
-      vitres: "/assets/monde/saloon/vitres.webp?v=1",
+      roue: "/assets/monde/saloon/roue.webp?v=2",
+      vitres: "/assets/monde/saloon/vitres.webp?v=2",
       wanted: "/assets/monde/armadillo/wanted.webp?v=1",
     },
-    spawn: FROM_LOW,
-    // Où armaville pose qui entre : par les battants du bas, dans le coin bas droite ; par le balcon, sur la galerie.
-    fromBas: FROM_LOW,
+    spawn: FROM_RIGHT,
+    // Où armaville pose qui entre : par les battants du bas, à droite de la salle ; par le balcon, sur la galerie.
+    fromBas: FROM_RIGHT,
     fromHaut: { x: P(1000), y: P(GAL.back + 6), d: 1 },
     surfaces,
     climbs: [STAIR, ZONE],
@@ -1321,8 +1291,8 @@
       reach: (body) => body.aisle && !body.hop && laneOf(body) <= P(880) && laneOf(body) > P(470),
     },
     exits: [
-      // Les portes battantes, en bas : la rue du centre d'Armadillo.
-      { side: "bottom", x1: P(BATWING.x1), x2: P(BATWING.x2), y: P(FRONT - 1), to: CENTRE, get spawn() { return Maps[CENTRE]?.returns?.bas; }, when: (body) => body.aisle },
+      // Le bord droit de la salle : la rue du centre d'Armadillo.
+      { side: "right", to: CENTRE, get spawn() { return Maps[CENTRE]?.returns?.bas; }, when: (body) => body.aisle && !body.hop && laneOf(body) >= P(EXIT_LANE) },
       // La porte du milieu, sur la galerie : le haut du centre d'Armadillo.
       { side: "top", x1: P(DOOR.x1), x2: P(DOOR.x2), y: P(DOOR.back + 1), to: CENTRE, get spawn() { return Maps[CENTRE]?.returns?.haut; }, maskUp: true, when: (body) => body.aisle },
     ],
