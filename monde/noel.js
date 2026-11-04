@@ -69,6 +69,8 @@
     kafe: [{ x: 1010, y: 617, h: 124, reach: 28 }],
     // Le saloon : contre le fond, entre le comptoir et l'avis de recherche (en 2,5D, comme à Armadillo).
     saloon: [{ x: 901, y: 508, h: 112, reach: 22, open: true, fixed: true }],
+    // Le bureau du shérif : entre la cellule et le banc, contre le mur (en 2,5D).
+    sherif: [{ x: 979, y: 505, h: 118, reach: 20, open: true, fixed: true }],
     // Le Grand Erg : un cactus, entre la clé enterrée et la jarre.
     erg: [{ x: 392, y: 535, h: 104, reach: 24, kind: "cactus", open: true }],
     // En 2,5D, contre le fond : Armadillo (devant le porche, à droite des marches), la Gare (devant la
@@ -122,6 +124,8 @@
     kafe: [{ at: [[836, 262], [990, 268], [1150, 262]] }],
     // Le saloon : le long de la balustrade, et sous le comptoir.
     saloon: [{ at: [[160, 240], [400, 248], [640, 240], [880, 248], [1120, 240]] }, { at: [[420, 438], [640, 444], [890, 438]] }],
+    // Le bureau du shérif : sur le dessus de la cellule.
+    sherif: [{ at: [[346, 186], [500, 194], [660, 186], [810, 194], [952, 186]] }],
     // Le Grand Erg : sur les deux branches de l'arbre mort, et sur la traverse du puits.
     erg: [{ at: [[968, 398], [1030, 404], [1088, 410]] }, { at: [[1120, 396], [1170, 392], [1214, 394]] }, { at: [[680, 416], [732, 420], [784, 416]] }],
     // Armadillo : sous l'auvent du porche, de poteau en poteau, et le long du fil télégraphique.
@@ -179,6 +183,7 @@
     // Le Kafé : la grande vitrine sur la rue, sous le store.
     kafe: [[130, 252], [240, 300], [240, 424], [130, 424]],
     saloon: [[418, 174], [484, 174], [484, 236], [418, 236]],
+    sherif: [[56, 182], [124, 182], [124, 378], [56, 378]],
     kafkuisine: [[252, 30], [498, 30], [488, 160], [262, 164]],
     oubliettes: [[582, 160], [598, 150], [622, 148], [640, 156], [642, 214], [582, 214]],
     studio: [[1078, 78], [1134, 78], [1134, 173], [1078, 173]],   // la fenêtre de la mezzanine
@@ -1256,6 +1261,12 @@
     saloon: (ctx, t) => {
       wreath(ctx, 640, 208, 16, t);
       hatOn(ctx, 74, 152, 24, -0.1, t);
+    },
+    // Le bureau du shérif : un bonnet sur le cerf, une chaussette aux barreaux de la cellule, une bûche sur le bureau.
+    sherif: (ctx, t) => {
+      hatOn(ctx, 218, 178, 26, -0.1, t);
+      stocking(ctx, 512, 232, t, 0.6, "#e0262f");
+      buche(ctx, 300, 432, t);
     },
     // Armadillo : une couronne sur la porte du docteur, un bonnet sur la cloche du poteau.
     armadillo: (ctx, t) => {

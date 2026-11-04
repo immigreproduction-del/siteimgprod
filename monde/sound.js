@@ -1186,6 +1186,17 @@
         }),
         every(9, 22, () => hiss(placed(out, 0.4), { dur: 1.8, vol: 0.03, type: "bandpass", freq: 1500, f1: 2200, q: 4, attack: 0.6 }))];
     },
+    // Le bureau du shérif : une pièce calme, le vent sous la porte, le plancher, les clés, l'harmonica du docteur en cellule.
+    sherif: (bus) => {
+      const out = audio.createGain();
+      out.gain.value = 1.1;
+      out.connect(bus);
+      const room = loop(out, { type: "bandpass", freq: 360, q: 0.6, vol: 0.04 });
+      return [room, lfo(room.gain.gain, 0.07, 0.015), hush(room, 0.04),
+        every(10, 24, () => SFX.grincement(placed(out, 0.14))),
+        every(14, 34, lively(() => SFX.clink(placed(out, 0.1)))),
+        every(30, 70, () => SFX.harmonica(placed(out, 0.2)))];
+    },
     // Le saloon : la salle pleine, les verres, les jetons, le plancher, et le piano mécanique.
     saloon: (bus) => {
       const out = audio.createGain();
@@ -1712,13 +1723,13 @@
   }
 
   // ---------- La musique d'une zone (plusieurs lieux voisins) ----------
-  // Toute la zone d'Armadillo (dispensaire, centre, gare, saloon) partage une musique western (1 h 56 en boucle) : elle continue d'un lieu à l'autre sans
+  // Toute la zone d'Armadillo (dispensaire, centre, gare, saloon, bureau du shérif) partage une musique western (1 h 56 en boucle) : elle continue d'un lieu à l'autre sans
   // couper, calée sur l'horloge commune (tout le monde en entend le même passage, dans toutes ces cartes), et reste basse,
   // en fond, sous les bruits du lieu. Le serveur du site ne sert pas les fichiers par morceaux (pas de « Range ») : on
   // ne peut pas sauter au milieu d'un long fichier. Elle est donc découpée en minutes (assets/monde/musique/western/
   // 000.m4a…, chacune déborde d'une seconde sur la suivante) : on ne charge que la minute en cours et la suivante, et on
   // les enchaîne en fondu sur cette seconde commune.
-  const ZONE_MUSIC = { armadillo: "western", armaville: "western", armagare: "western", saloon: "western" };
+  const ZONE_MUSIC = { armadillo: "western", armaville: "western", armagare: "western", saloon: "western", sherif: "western" };
   const ZONE_TRACKS = { western: { chunks: 116, chunk: 60, vol: 0.2 } };
   let zoneMusic = null;
   function setZoneMusic(place) {

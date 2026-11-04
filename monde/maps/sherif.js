@@ -1,0 +1,1062 @@
+/* Le bureau du shérif, à Armadillo : un intérieur en 2,5D. On y entre par la porte tout au fond de la grande rue du centre :
+   on arrive à droite de la pièce, et continuer vers la droite ramène dehors.
+   Le décor est une illustration (assets/monde/sherif/salle.webp, rallongée d'un plancher par le bas). En sont découpés, pour
+   repasser devant qui est derrière eux : le bureau (bureau.webp), la chaise, les barreaux, et pour bouger : la grille de la
+   cellule, la lanterne. La fenêtre donne sur un vrai dehors, qui suit l'heure ; les vitres de la cellule s'éteignent la nuit.
+   Toute la carte est un sol en profondeur (physics.js, zone walk auto) : ← / → de côté, ↑ / ↓ en profondeur. On passe derrière
+   le bureau et la chaise, et dans la cellule, où l'on est derrière les barreaux. Contre le fond ou juste devant le bureau, sauter
+   fait un vrai saut : bureau, chaise, affiches, bois de cerf, dessus de la cellule, lanterne ; banc, dossier, portemanteau, carte.
+   Dans la cellule, on ne fait que de petits bonds : les barreaux tiennent.
+   Ce qui sert :
+   - ↑ devant la grille l'ouvre, depuis la pièce ; ↓ tout contre elle, depuis la cellule. Elle se referme seule, et ne retient
+     personne : on ne peut enfermer que soi-même ;
+   - ↑ contre le fond : les barreaux, les affiches, la carte, les avis de recherche, le portemanteau, la fenêtre, le trophée ;
+     devant le bureau : la lampe, les livres, le papier, la plume, le coffret des pièces à conviction ;
+   - dans la cellule, ↑ contre le fond : le lit, le tabouret (on s'y assoit), la cruche, le règlement ;
+   - ↓ derrière le bureau : le fauteuil du shérif, s'il n'y est pas ; ↓ sur le banc : on s'y assoit.
+   La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : le Dr Sky James est en prison ; il va du lit au tabouret
+   et aux barreaux, et plaide son cas. Le shérif est à son bureau et n'arrive pas à lire ; il part faire sa ronde (on le voit
+   ensuite dans la rue du centre, sur la même horloge) et revient. La nuit, tout le monde dort.
+   Le son : sound.js, ambiance « sherif », sous l'air western de la zone.
+   Firefox : pas de shadowBlur ; les lueurs sont un calque fait une fois. */
+(() => {
+  "use strict";
+
+  const Maps = window.WorldMaps;
+  const Ink = window.Ink;
+  const A = window.Appartakaf;
+  const KEY = window.WorldPhysics.KEY;
+  const { W } = Maps;
+  const { TAU, clamp } = A;
+
+  // Le centre d'Armadillo : la carte voisine ; c'est elle qui dit où l'on ressort (armaville.returns.sherif).
+  const CENTRE = "armaville";
+
+  // Les positions sont relevées sur l'illustration (2000 × 1125) puis ramenées à la carte (1280 × 720).
+  const K = W / 2000;
+  const P = (v) => v * K;
+  const span = (x1, x2, y, extra = {}) => ({ x1: P(x1), x2: P(x2), y1: P(y), y2: P(y), ...extra });
+  const art = () => Maps.sherif?.img || {};
+  const onImage = (ctx, draw) => {
+    ctx.save();
+    ctx.scale(K, K);
+    draw(ctx);
+    ctx.restore();
+  };
+  const sfx = (name, x, y, vol = 1) => A.sfx(name, P(x), P(y), vol);
+  const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const mix = (a, b, k) => a + (b - a) * k;
+  const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+  const pick = (list, person, t) => list[(hash(person.id) + Math.floor(t / 2)) % list.length];
+  const rand = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const asleep = (seed, t) => Boolean(window.WorldSky?.asleep?.(`sherif-${seed}`, t));
+
+  // ---------- Géométrie ----------
+  const FRONT = 1112;
+  const EXIT_LANE = 860;
+  // Le pied du fond de la pièce : le pilier, le mur en biais, la cellule, le banc, le portemanteau, le pilier.
+  const BACK = [[0, 866], [58, 866], [64, 838], [150, 812], [250, 792], [540, 772], [1490, 772], [1500, 786], [1558, 786], [1566, 828], [1838, 828], [1848, 852], [1945, 852], [1952, 866], [2000, 866]];
+  // Le bureau, posé dans la pièce : on bute contre lui, on passe derrière (y1) ou devant (y2).
+  const DESK = { x1: 152, x2: 662, y1: 826, y2: 882 };
+  const CHAIR_LANE = 804;
+  // La cellule : son sol, entre le pied des meubles et les barreaux. La grille laisse passer sur GATE quand elle est ouverte.
+  const CELL = { x1: 672, x2: 1462, front: 738, lane: 716 };
+  const CELL_BACK = [[672, 716], [905, 716], [915, 696], [1232, 696], [1242, 716], [1462, 716]];
+  const GATE = { x1: 950, x2: 1088, hinge: 1141, x: 932, y: 355, w: 212, h: 403 };
+  const BARS_LANE = 748;
+  const lerpLine = (points, x) => {
+    if (x <= points[0][0]) return points[0][1];
+    for (let i = 1; i < points.length; i += 1) {
+      const [x1, y1] = points[i - 1];
+      const [x2, y2] = points[i];
+      if (x <= x2) return y1 + (y2 - y1) * clamp((x - x1) / (x2 - x1 || 1), 0, 1);
+    }
+    return points[points.length - 1][1];
+  };
+  const gate = { open: 0, until: -99, want: false };
+  const passable = () => gate.open > 0.7;
+  const inCell = (x) => x >= CELL.x1 && x <= CELL.x2;
+  const inGate = (x) => x >= GATE.x1 && x <= GATE.x2;
+  const inDesk = (x) => x >= DESK.x1 && x <= DESK.x2;
+  const cellBack = (x) => lerpLine(CELL_BACK, x);
+  function backAt(x, lane) {
+    if (inGate(x) && passable()) return cellBack(x);
+    if (inCell(x) && lane <= CELL.front + 1) return cellBack(x);
+    if (inDesk(x) && lane > DESK.y1 && lane <= DESK.y2 + 2) return DESK.y2;
+    return lerpLine(BACK, x);
+  }
+  // Moi, dans la cellule : on y reprend pied en quittant le lit ou le tabouret, et on n'y fait pas de vrai saut.
+  let meInCell = false;
+  const inCellLane = (x, lane) => inCell(x) && lane <= CELL.front + 1;
+  // La taille suit le décor : derrière le bureau, on ne voit plus que la tête dépasser.
+  const FAR_Y = 772;
+  const FAR = 2.25;
+  const NEAR = 2.75;
+  const scaleAt = (y) => FAR + (NEAR - FAR) * ((y - FAR_Y) / (FRONT - FAR_Y));
+  // En l'air ou sur un meuble : à la profondeur de ce qu'il y a dessous, un peu plus petit tout en haut.
+  function airScale(x, y) {
+    const below = inDesk(x) ? DESK.y2 : lerpLine(BACK, x);
+    return mix(1.2, scaleAt(below), smooth(300, 660, y));
+  }
+  // Le sol solide du fond, coupé sous le bureau.
+  function pieces() {
+    const out = [];
+    for (let i = 1; i < BACK.length; i += 1) {
+      const [a, b] = [BACK[i - 1], BACK[i]];
+      const cuts = [a[0], ...[DESK.x1, DESK.x2].filter((x) => x > a[0] && x < b[0]), b[0]].sort((u, v) => u - v);
+      for (let j = 1; j < cuts.length; j += 1) {
+        const [u, v] = [cuts[j - 1], cuts[j]];
+        if (inDesk((u + v) / 2)) continue;
+        out.push({ x1: P(u), x2: P(v), y1: P(lerpLine(BACK, u)), y2: P(lerpLine(BACK, v)), solid: true });
+      }
+    }
+    return out;
+  }
+  const floors = [...pieces(), span(DESK.x1, DESK.x2, DESK.y2, { hold: true })];
+  const ZONE = {
+    x1: 14, x2: W - 14, y1: P(CELL_BACK[1][1] - 20), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
+    back: (x, y) => P(backAt(x / K, y === undefined ? 9999 : y / K)),
+    // Retomber : à sa place dans la cellule, devant le bureau, ou contre le fond.
+    catchY: (x) => {
+      const v = x / K;
+      if (meInCell && inCell(v)) return P(CELL.lane);
+      if (inDesk(v)) return P(DESK.y2);
+      return P(lerpLine(BACK, v));
+    },
+    // Derrière le bureau et dans la cellule, sauter reste un petit bond : on ne passe pas à travers.
+    leap: (x, y) => {
+      const v = x / K;
+      const lane = y === undefined ? 9999 : y / K;
+      if (inCellLane(v, lane)) return false;
+      if (inGate(v) && lane < lerpLine(BACK, v) - 1) return false;
+      return !inDesk(v) || lane > DESK.y1;
+    },
+    upLeap: (x, y) => !spotFor(x / K, y / K),
+    // La vitesse : pas celle de la taille, qui est grande ici.
+    scale: (y) => mix(0.92, 1.3, clamp((y / K - CELL.lane) / (FRONT - CELL.lane), 0, 1)),
+  };
+  const laneOf = (body) => (body.hop ? body.lane : body.y);
+  const FROM_RIGHT = { x: P(1900), y: P(960), d: -1 };
+
+  // Où l'on retombe d'un vrai saut.
+  const bench = span(1572, 1834, 700, { seat: true });
+  const benchBack = span(1568, 1838, 598);
+  const deskTop = span(166, 655, 684);
+  const lanternTop = span(976, 1036, 132);
+  const surfaces = [
+    ...floors,
+    bench, benchBack, deskTop,
+    span(345, 470, 562), // le haut de la chaise
+    span(218, 282, 540), // la lampe
+    span(295, 378, 428), span(398, 516, 362), // les deux affiches
+    span(270, 410, 252), // les bois du trophée
+    span(70, 238, 262), // le haut de la fenêtre
+    span(536, 1496, 283), // le dessus de la cellule
+    span(1500, 1810, 240), // la poutre de droite
+    span(1578, 1768, 305), // le haut de la carte
+    span(1852, 1926, 372), // le portemanteau
+    lanternTop,
+  ];
+  // Les sièges de la cellule et le fauteuil : posés derrière quelque chose, on n'y arrive pas en sautant (hold) ; la carte nous y assoit.
+  const bedSeat = span(722, 880, 646, { hold: true, seat: true, keep: true, exit: CELL.lane, x: 840 });
+  const stoolSeat = span(1262, 1335, 640, { hold: true, seat: true, keep: true, exit: CELL.lane, x: 1298 });
+  const armchair = span(370, 450, 668, { hold: true, seat: true, keep: true, exit: CHAIR_LANE + 2, x: 408 });
+  const HELD = [bedSeat, stoolSeat, armchair];
+  surfaces.push(...HELD);
+
+  // ---------- Petits outils de dessin ----------
+  const sprites = new Map();
+  function glowSprite(rgb) {
+    if (sprites.has(rgb)) return sprites.get(rgb);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const c = canvas.getContext("2d");
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, `rgba(${rgb}, 1)`);
+    g.addColorStop(0.35, `rgba(${rgb}, .55)`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    sprites.set(rgb, canvas);
+    return canvas;
+  }
+  function glow(c, x, y, r, alpha, rgb, sy = 1) {
+    if (alpha < 0.01) return;
+    c.globalAlpha = Math.min(1, alpha);
+    c.drawImage(glowSprite(rgb), x - r, y - r * sy, r * 2, r * 2 * sy);
+    c.globalAlpha = 1;
+  }
+  const WARM = "255, 186, 92";
+  const FLAME = "255, 214, 130";
+
+  const bubbles = A.bubbles();
+  const say = (key, x, y, text, t, extra) => bubbles.say(key, P(x), P(y), text, t, extra);
+
+  // Un découpage, à sa place dans l'illustration.
+  const BOXES = {
+    bureau: { x: 140, y: 525, w: 530, h: 360 },
+    chaise: { x: 325, y: 555, w: 165, h: 105 },
+    barreaux: { x: 530, y: 275, w: 970, h: 497 },
+    lanterne: { x: 945, y: 88, w: 123, h: 210 },
+    fenetre: { x: 80, y: 280, w: 125, h: 315 },
+    carreaux: { x: 735, y: 410, w: 610, h: 135 },
+    taches1: { x: 50, y: 878, w: 300, h: 80 },
+    taches2: { x: 1425, y: 830, w: 360, h: 85 },
+  };
+  function cutout(ctx, name) {
+    const image = art()[name];
+    const b = BOXES[name];
+    if (image) ctx.drawImage(image, P(b.x), P(b.y), P(b.w), P(b.h));
+  }
+
+  // ---------- Les personnages du lieu ----------
+  const LIST = window.WorldPersos?.LIST?.map((p) => p.value) || [0];
+  const persoOf = (i) => LIST[i % LIST.length] || 0;
+  function npc(id, name, look, sit = false) {
+    const body = window.WorldPhysics.create({ x: 0, y: 0, d: 1 });
+    body.ground = {};
+    body.time = 0;
+    body.sit = sit;
+    return {
+      id, name, look,
+      person: {
+        id: `pnj-${id}`, name, look, body, offsetX: 0, offsetY: 0, bubbles: [], emote: null,
+        anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: Math.random() * 6, still: 0 },
+      },
+    };
+  }
+  // Les mêmes que dans la rue du centre et au saloon.
+  const SHERIFF = npc("sherif", "Le shérif", { c: 6, e: 0, h: 1, p: persoOf(6) });
+  const SKY = npc("docteur", "Sky James", { c: 7, e: 2, h: 11, p: persoOf(1) });
+  const topOf = (person) => window.WorldArt?.topOf?.(person) || 60;
+  function pose(n, moving, d, speed, dt) {
+    const { body, anim } = n.person;
+    body.vx = moving ? d * speed : 0;
+    body.d = d;
+    body.time += dt;
+    anim.walk += Math.abs(body.vx) * dt * 0.052;
+    anim.turn += (d - anim.turn) * Math.min(1, dt * 10);
+    anim.breath += dt;
+  }
+  function drawPerson(ctx, n, x, y, s, now) {
+    const Art = window.WorldArt;
+    if (!Art) return;
+    ctx.save();
+    ctx.translate(P(x), P(y));
+    ctx.scale(s, s);
+    Art.drawCharacter(ctx, n.person, 0, 0, now);
+    ctx.restore();
+  }
+  function hat(ctx, x, y, s, d, felt = "#3a2a22", band = "#c79a3a") {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s * d, s);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#2a1a12";
+    ctx.lineWidth = 2;
+    ctx.fillStyle = felt;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 25, 5.5, -0.06, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-13, -1);
+    ctx.bezierCurveTo(-14, -17, -6, -19, 0, -14);
+    ctx.bezierCurveTo(6, -19, 14, -17, 13, -1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = band;
+    ctx.fillRect(-12.5, -4.5, 25, 3.5);
+    ctx.restore();
+  }
+  function star(ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const r = i % 2 ? 2.6 : 6;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#ffd23e";
+    ctx.fill();
+    ctx.strokeStyle = "#2a1a12";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+  }
+  function snores(ctx, x, head, s, now) {
+    ctx.save();
+    ctx.font = `800 15px ${window.WorldArt?.FONT || "sans-serif"}`;
+    ctx.lineWidth = 3.5;
+    ctx.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = (now / 2400 + i / 3) % 1;
+      const size = (0.7 + p * 0.7) * s;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      ctx.translate(x + (14 + p * 20 + Math.sin(p * 6 + i) * 4) * s, head - (8 + p * 32) * s);
+      ctx.scale(size, size);
+      ctx.rotate(-0.2);
+      ctx.strokeStyle = Ink.INK;
+      ctx.strokeText("Z", 0, 0);
+      ctx.fillStyle = "#f2f6ff";
+      ctx.fillText("Z", 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Une tournée : des arrêts [x, y, attente, assis], parcourus à vitesse fixe, sur l'horloge commune.
+  function route(points, speed) {
+    const legs = points.map(([x, y, wait = 0, seated = false], i) => {
+      const [nx, ny] = points[(i + 1) % points.length];
+      return { x, y, wait, seated, nx, ny, go: Math.hypot(nx - x, ny - y) / speed };
+    });
+    const period = legs.reduce((sum, leg) => sum + leg.wait + leg.go, 0);
+    return {
+      period,
+      at(local) {
+        let acc = 0;
+        for (let i = 0; i < legs.length; i += 1) {
+          const leg = legs[i];
+          if (local < acc + leg.wait) return { x: leg.x, y: leg.y, moving: false, seated: leg.seated, d: leg.nx >= leg.x ? 1 : -1, stop: i, since: local - acc };
+          acc += leg.wait;
+          if (local < acc + leg.go) {
+            const k = (local - acc) / leg.go;
+            return { x: mix(leg.x, leg.nx, k), y: mix(leg.y, leg.ny, k), moving: true, d: leg.nx >= leg.x ? 1 : -1, stop: -1, since: 0 };
+          }
+          acc += leg.go;
+        }
+        return { x: legs[0].x, y: legs[0].y, moving: false, seated: legs[0].seated, d: 1, stop: 0, since: 0 };
+      },
+    };
+  }
+
+  // Le Dr Sky James, en cellule : le lit, les barreaux, le tabouret, les barreaux.
+  const SKY_ROUTE = route([[790, 646, 42, true], [800, 730, 0], [850, 734, 22], [1100, 716, 0], [1298, 716, 0], [1298, 640, 34, true], [1298, 716, 0], [1180, 734, 18], [800, 730, 0]], 120);
+  const skyHead = (doc) => doc.y - topOf(SKY.person) * scaleAt(doc.seated ? CELL.lane : doc.y) / K - 24;
+  const SKY_LINES = ["C'est un malentendu. Je suis médecin.", "Une seule ordonnance de complaisance. Enfin, cinquante mille.", "Mon patient m'attend. Enfin, il attendait.", "Tu veux une consultation ? À travers les barreaux, c'est moins cher.", "Le shérif ne sait pas lire. Je lui ai fait signer mes aveux pour un reçu.", "Deux fois par jour, avec de l'eau. Il n'y a que de l'eau.", "J'ai la clé. Je reste pour le lit.", "Je m'évade le soir pour le saloon. Ne le dis à personne."];
+  function skyAt(t) {
+    const lap = Math.floor(t / SKY_ROUTE.period);
+    if (asleep("docteur", Math.floor(t / 60) * 60)) return { x: 790, y: 646, seated: true, moving: false, d: 1, asleep: true, stop: 0, since: 0 };
+    return { ...SKY_ROUTE.at(t - lap * SKY_ROUTE.period), lap };
+  }
+
+  // Le shérif : la même ronde que dans la rue du centre (armaville.js : période 120 s, décalage 40 s, 25 s dehors). Avant de
+  // sortir et après être rentré, il traverse la pièce.
+  const SH_PERIOD = 120;
+  const SH_OUT = 25;
+  const SH_WALK = 9;
+  const SH_CHAIR = { x: 408, y: 704 };
+  const SH_ROUTE = [[408, CHAIR_LANE + 2], [700, 800], [1000, 900], [2030, 900]];
+  const SH_LINES = ["« W… A… N… » Wagon ?", "« Mort ou vif. » Non : « Mort ou neuf. »", "Je lis. Ne me dérange pas.", "Ce mot-là, je le connais. C'est… un mot.", "Qui a encore touché à mes papiers ?", "Tu as une tête à figurer sur mon mur."];
+  function pathAt(points, k) {
+    const legs = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+    let left = legs.reduce((a, b) => a + b, 0) * clamp(k, 0, 1);
+    for (let i = 0; i < legs.length; i += 1) {
+      if (left <= legs[i] || i === legs.length - 1) {
+        const u = clamp(left / (legs[i] || 1), 0, 1);
+        return { x: mix(points[i][0], points[i + 1][0], u), y: mix(points[i][1], points[i + 1][1], u) };
+      }
+      left -= legs[i];
+    }
+    return { x: points[0][0], y: points[0][1] };
+  }
+  function sheriffAt(t) {
+    const lap = Math.floor((t + 40) / SH_PERIOD);
+    const start = lap * SH_PERIOD - 40;
+    const local = t - start;
+    // Comme la rue : la nuit, il ne sort pas. Il dort à son bureau.
+    const sleeping = Boolean(window.WorldSky?.asleep?.("armaville-sherif", start));
+    if (sleeping) return { ...SH_CHAIR, seated: true, asleep: true, moving: false, d: 1, lap };
+    if (local < SH_OUT) return null;
+    if (local < SH_OUT + SH_WALK) return { ...pathAt(SH_ROUTE, 1 - (local - SH_OUT) / SH_WALK), moving: true, d: -1, lap };
+    if (local > SH_PERIOD - SH_WALK) return { ...pathAt(SH_ROUTE, (local - (SH_PERIOD - SH_WALK)) / SH_WALK), moving: true, d: 1, lap };
+    return { ...SH_CHAIR, seated: true, moving: false, d: 1, lap, since: local - SH_OUT - SH_WALK };
+  }
+
+  // ---------- Ce qu'on peut faire (↑ contre le fond) ----------
+  const SPOTS = [
+    { id: "fenetre", level: "floor", x1: 50, x2: 150, lines: ["Dehors, la rue. Le shérif t'y a vu.", "Une mouche. Elle a l'air de purger une peine.", "Les vitres sont propres. C'est le seul truc propre, ici."] },
+    { id: "fenetre", level: "floor", x1: 150, x2: 258, lines: ["La rue. Personne. C'est bon signe, ou c'est mauvais.", "Il y a un cheval. Il te regarde."] },
+    { id: "trophee", level: "floor", x1: 258, x2: 330, lines: ["Le cerf a l'air d'avoir compris. Trop tard.", "Il a des yeux en verre. Il te suit quand même.", "Coupable d'avoir traversé hors des clous."] },
+    { id: "note", level: "floor", x1: 330, x2: 396, lines: ["Une note de service, signée d'une croix.", "« Penser à apprendre à lire. » Écrit par quelqu'un d'autre.", "Une liste de courses. Ou un mandat d'arrêt."] },
+    { id: "affiche", level: "floor", x1: 396, x2: 530, lines: ["SHERIFF. Ça au moins, il le reconnaît. C'est la forme de l'étoile.", "Il l'a accrochée lui-même. À l'envers, au début.", "Une étoile, un mot. Le programme tient en ça."] },
+    { id: "barreaux", level: "floor", x1: 530, x2: 937 },
+    { id: "grille", level: "floor", x1: 937, x2: 1139 },
+    { id: "barreaux", level: "floor", x1: 1139, x2: 1496 },
+    { id: "mur", level: "floor", x1: 1496, x2: 1566, lines: ["Du bois. Un trou de balle. Bouché au chewing-gum.", "Quelqu'un a gravé un K."] },
+    { id: "avis1", level: "floor", x1: 1566, x2: 1652, lines: ["WANTED. Une silhouette. Le shérif a dessiné ce qu'il a vu.", "Il a un chapeau. Ça limite à toute la ville.", "50 000 KP. Il cherche encore à quoi il ressemble."] },
+    { id: "avis2", level: "floor", x1: 1652, x2: 1748, lines: ["WANTED. Le même. Ou son frère.", "On dirait toi, de dos.", "C'est peut-être le shérif. Il ne peut pas lire le nom."] },
+    { id: "carte", level: "floor", x1: 1748, x2: 1846, lines: ["La carte du coin. Le désert, à l'envers.", "Kafville est marquée d'une croix. Personne ne sait pourquoi.", "Une tache de café, sur Armadillo."] },
+    { id: "manteau", level: "floor", x1: 1846, x2: 1950 },
+    { id: "lampe", level: "desk", x1: DESK.x1, x2: 292 },
+    { id: "livres", level: "desk", x1: 292, x2: 372, lines: ["« Apprendre à lire en 30 jours. » Marque-page : page 1.", "« Le Code de l'Ouest. » Il sert à caler la table.", "Le tome 2 n'a jamais servi non plus."] },
+    { id: "papier", level: "desk", x1: 372, x2: 490, lines: ["Une feuille. Une seule croix en bas, très appliquée.", "Les aveux du docteur. Il y est écrit : « reçu ».", "C'est signé. C'est tout ce qu'on peut en dire."] },
+    { id: "plume", level: "desk", x1: 490, x2: 548, lines: ["La plume. Sèche. Comme l'instruction.", "Elle n'a jamais écrit qu'une croix."] },
+    { id: "coffret", level: "desk", x1: 548, x2: DESK.x2 + 2 },
+    { id: "lit", level: "cell", x1: CELL.x1, x2: 905 },
+    { id: "cellule", level: "cell", x1: 905, x2: 990, lines: ["Quelqu'un a compté les jours. Il s'est arrêté à 3.", "Le mur est froid. Pas toi ?"] },
+    { id: "reglement", level: "cell", x1: 990, x2: 1082, lines: ["Règlement : article 1, ne pas sortir. Article 2, voir article 1.", "Le shérif l'a fait écrire. Il le croit plus sévère.", "En bas, à la main : « le lit est au docteur »."] },
+    { id: "cellule", level: "cell", x1: 1082, x2: 1242, lines: ["Une fenêtre à barreaux. Par-dessus d'autres barreaux. On n'est jamais trop sûr.", "Ça sent le remède. Et le pied."] },
+    { id: "tabouret", level: "cell", x1: 1242, x2: 1350 },
+    { id: "cruche", level: "cell", x1: 1350, x2: CELL.x2 + 2 },
+  ];
+  function levelAt(x, lane) {
+    if (inCellLane(x, lane)) return "cell";
+    if (inDesk(x) && lane > DESK.y1 + 2) return "desk";
+    return "floor";
+  }
+  function spotFor(x, lane) {
+    const level = levelAt(x, lane);
+    if (lane > backAt(x, lane) + 1.5) return null;
+    return SPOTS.find((s) => s.level === level && x >= s.x1 && x < s.x2) || null;
+  }
+  const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
+
+  const fx = { lantern: -99, lamp: -99, bars: -99, barsX: 0, coffre: 0, bump: -99, skyTalk: -99 };
+
+  function openGate(t) {
+    if (!gate.want) sfx("grincement", 1040, 560, 0.8);
+    gate.want = true;
+    gate.until = t + 9;
+  }
+  function shakeBars(x, t) {
+    fx.bars = t;
+    fx.barsX = x;
+    sfx("clink", x, 560, 0.7);
+  }
+  function seatOn(person, seat) {
+    const b = person.body;
+    if (!person.isMe) return;
+    b.ground = seat;
+    b.climb = false;
+    b.aisle = false;
+    b.hop = false;
+    b.x = P(seat.x);
+    b.y = seat.y1;
+    b.vx = 0;
+    b.vy = 0;
+    b.sit = true;
+  }
+  // Se lever d'un siège posé : on reprend pied à la profondeur d'où l'on y est venu.
+  function leaveSeat(b) {
+    const seat = b.ground;
+    b.sit = false;
+    b.y = P(seat.exit);
+    b.lane = b.y;
+    b.climb = true;
+    b.aisle = true;
+    b.ground = floors[0];
+    b.vy = 0;
+  }
+  function useSpot(person, spot, t) {
+    const x = person.body.x / K;
+    const y = laneOf(person.body) / K;
+    const head = y - topOf(person) * scaleAt(y) / K - 30;
+    const key = `${spot.id}-${person.id}`;
+    const doc = skyAt(t);
+    const boss = sheriffAt(t);
+    switch (spot.id) {
+      case "grille":
+        openGate(t);
+        if (boss?.seated && !boss.asleep) say("sherif-pnj", 408, 410, pick(["Qui touche à ma grille ?", "C'est pas une porte de saloon.", "Tu entres, tu restes. C'est le principe."], person, t), t, { dur: 2.2 });
+        else say("docteur", doc.x, skyHead(doc), doc.asleep ? "Mmh… Ferme, il y a un courant d'air." : pick(["Trop aimable. Je reste, le lit est payé.", "Non merci. Dehors, il y a mes patients.", "Ferme derrière toi. On n'est pas à la grange."], person, t), t, { dur: 2.4 });
+        return;
+      case "barreaux":
+        shakeBars(x, t);
+        if (doc.asleep) say("docteur", doc.x, skyHead(doc), "Zzz… Prenez deux comprimés…", t, { dur: 2.2 });
+        else say("docteur", doc.x, skyHead(doc), SKY_LINES[(hash(person.id) + Math.floor(t / 3)) % SKY_LINES.length], t, { dur: 2.8 });
+        return;
+      case "lampe":
+        fx.lamp = t;
+        sfx("pop", 250, 620, 0.4);
+        say(key, x, head, pick(["Elle chauffe.", "Ne pas renverser. Tout est en bois, ici. Le shérif aussi.", "Elle éclaire. Il lit quand même pas."], person, t), t, { dur: 2.2 });
+        return;
+      case "coffret":
+        sfx("toctoc", 590, 640, 0.7);
+        fx.coffre += 1;
+        say(key, x, head, ["Pièces à conviction : une seringue, un dentier, une kafetière.", "Une carte à jouer. Un cinquième as.", "Une gourde de moonshine. Scellée. Enfin, ouverte.", "Une botte. Une seule. Affaire en cours."][fx.coffre % 4], t, { dur: 2.6 });
+        return;
+      case "manteau":
+        sfx("thunk", 1890, 560, 0.3);
+        say(key, x, head, boss?.seated ? pick(["Pas touche, c'est celui de rechange.", "Il sent le vieux cheval."], person, t) : pick(["Il n'est pas à ta taille.", "Il y a un trou de balle dans la manche. Et un mouchoir.", "Dans la poche : la clé de la cellule. Il la cherche depuis mars."], person, t), t, { dur: 2.4 });
+        return;
+      case "lit":
+        if (doc.seated && doc.stop === 0) { say("docteur", doc.x, skyHead(doc), doc.asleep ? "Zzz…" : "C'est pris. Mais pousse-toi, je te fais une place.", t, { dur: 2.2 }); }
+        seatOn(person, bedSeat);
+        sfx("thunk", 800, 640, 0.3);
+        return;
+      case "tabouret":
+        if (doc.seated && doc.x > 1200) { say("docteur", doc.x, skyHead(doc), "Occupé. Le seul siège qui ne grince pas.", t, { dur: 2.2 }); return; }
+        seatOn(person, stoolSeat);
+        sfx("thunk", 1298, 640, 0.3);
+        return;
+      case "cruche":
+        sfx("clink", 1410, 540, 0.5);
+        say(key, x, head, pick(["De l'eau. Tiède. Le docteur a prescrit pire.", "Tu bois. Ça a un goût de cuivre.", "Une mouche nage dedans. Elle a l'air d'y purger une peine."], person, t), t, { dur: 2.2 });
+        return;
+      default:
+        sfx("pop", x, y, 0.4);
+    }
+    if (spot.lines) say(key, x, head, pick(spot.lines, person, t), t, { dur: 2.6 });
+  }
+  function landedOn(person, ground, t) {
+    const x = person.body.x / K;
+    if (ground === lanternTop) {
+      fx.lantern = t;
+      sfx("tintement", x, 200, 0.6);
+      if (person.isMe) say(`lanterne-${person.id}`, x, 70, pick(["Elle tient. Pour l'instant.", "D'ici, tout le monde a l'air coupable.", "Ça balance."], person, t), t, { dur: 2.2 });
+    } else if (ground === deskTop) {
+      sfx("thunk", x, 684, 0.4);
+      if (sheriffAt(t)?.seated) say("sherif-pnj", 408, 410, pick(["Descends de là. C'est un meuble de l'État.", "Tes bottes sur mes dossiers.", "Tu marches sur la loi."], person, t), t, { dur: 2.4 });
+    } else if (ground === bench) sfx("thunk", x, 700, 0.3);
+  }
+
+  const watch = A.watcher();
+  const upHeld = new Map();
+  const downHeld = new Map();
+  const standing = new Map();
+  function people(crowd, t) {
+    watch(crowd, { land: (person, ground) => landedOn(person, ground, t) });
+    for (const person of crowd) {
+      const body = person.body;
+      const up = Boolean(body.k & KEY.up);
+      const down = Boolean(body.k & KEY.down);
+      const x = body.x / K;
+      const lane = laneOf(body) / K;
+      if (person.isMe) {
+        if (body.aisle) meInCell = inCellLane(x, lane);
+        if (body.sit && HELD.includes(body.ground) && (body.k & (KEY.left | KEY.right | KEY.up | KEY.jump))) {
+          if (!upHeld.get(person.id)) {
+            leaveSeat(body);
+            upHeld.set(person.id, up);
+            downHeld.set(person.id, down);
+            continue;
+          }
+        }
+      }
+      if (up && !upHeld.get(person.id) && !body.hop) {
+        const spot = spotAt(body);
+        if (spot) useSpot(person, spot, t);
+      }
+      upHeld.set(person.id, up);
+      if (down && !downHeld.get(person.id) && body.aisle && !body.hop) {
+        // ↓ tout contre les barreaux, depuis la cellule : on secoue ; contre la grille, elle s'ouvre.
+        if (inCell(x) && lane <= CELL.front + 1 && lane >= CELL.front - 3) {
+          if (inGate(x)) {
+            openGate(t);
+            say(`grille-${person.id}`, x, lane - 230, pick(["La serrure ne ferme pas. Elle n'a jamais fermé.", "Elle s'ouvre. C'est presque vexant.", "Un coup d'épaule. Ça suffit."], person, t), t, { dur: 2.2 });
+          } else {
+            shakeBars(x, t);
+            if (person.isMe) say(`barreaux-${person.id}`, x, lane - 230, pick(["Ça tient.", "Innocent ! Enfin, pas tout à fait.", "La grille, c'est plus loin."], person, t), t, { dur: 2 });
+          }
+        }
+        // ↓ derrière le bureau : le fauteuil.
+        if (x >= 370 && x <= 450 && lane >= DESK.y1 - 3 && lane <= DESK.y1 + 1) {
+          if (sheriffAt(t)?.seated) say("sherif-pnj", 408, 410, "Mon fauteuil. Mon bureau. Ma ville.", t, { dur: 2.2 });
+          else {
+            seatOn(person, armchair);
+            sfx("thunk", 408, 668, 0.3);
+            if (person.isMe) say(`fauteuil-${person.id}`, 408, 420, pick(["Encore chaud. Le pouvoir, ça tient chaud.", "Shérif par intérim. Tu ne sais pas lire non plus ?", "On voit bien la cellule, d'ici. Le docteur te fait coucou."], person, t), t, { dur: 2.4 });
+          }
+        }
+      }
+      downHeld.set(person.id, down);
+      // Rester planté sur l'étoile du tapis : quelque chose sonne creux.
+      const idle = body.aisle && !body.hop && Math.abs(body.vx) < 20 && Math.abs(lane - 880) < 28 && Math.abs(x - 1012) < 70;
+      const since = idle ? (standing.get(person.id) ?? t) : null;
+      if (since === null) standing.delete(person.id);
+      else {
+        standing.set(person.id, since);
+        if (person.isMe && t - since > 4) {
+          standing.set(person.id, t + 12);
+          sfx("toctoc", x, lane, 0.5);
+          say(`tapis-${person.id}`, x, lane - 260, pick(["Ça sonne creux, là-dessous.", "Une trappe, sous le tapis ? Non. Rien. Oublie.", "L'étoile a été lavée. Pas le reste."], person, t), t, { dur: 2.6 });
+        }
+      }
+      // Bousculer le docteur, de l'intérieur.
+      if (body.aisle && t - fx.skyTalk > 6) {
+        const doc = skyAt(t);
+        if (!doc.seated && inCellLane(x, lane) && Math.abs(doc.x - x) < 60 && Math.abs(doc.y - lane) < 30) {
+          fx.skyTalk = t;
+          say("docteur", doc.x, skyHead(doc), pick(["Ma cellule, mon patient. Tire la langue.", "Tu as mauvaise mine. C'est 50 KP.", "On ne pousse pas un médecin.", "Toi aussi, tu as signé un reçu ?"], person, t), t, { dur: 2.4 });
+        }
+      }
+      // Et le shérif, sur son chemin.
+      if (body.aisle && t - fx.bump > 7) {
+        const boss = sheriffAt(t);
+        if (boss && boss.moving && Math.abs(boss.x - x) < 60 && Math.abs(boss.y - lane) < 36) {
+          fx.bump = t;
+          say("sherif-pnj", boss.x, boss.y - 240, pick(["Attention où tu marches.", "Tes papiers. Non, je plaisante.", "Tu veux une cellule ?", "Je t'ai à l'œil. Le gauche."], person, t), t, { dur: 2.4 });
+        }
+      }
+    }
+  }
+
+  // ---------- La grille ----------
+  // Elle pivote vers l'intérieur de la cellule, sur ses charnières de droite. Dessinée en tranches : plus elle s'ouvre, plus le
+  // bord libre s'éloigne, donc rapetisse vers la ligne d'horizon de la pièce.
+  const HORIZON = 500;
+  function updateGate(crowd, t, dt) {
+    const blocked = crowd.some((p) => {
+      const x = p.body.x / K;
+      const lane = laneOf(p.body) / K;
+      return p.body.aisle && inGate(x) && lane > CELL.front - 4 && lane < lerpLine(BACK, x) + 2;
+    });
+    if (gate.want && blocked) gate.until = Math.max(gate.until, t + 1.5);
+    if (gate.want && t > gate.until) gate.want = false;
+    const was = gate.open;
+    gate.open = clamp(gate.open + (gate.want ? 1 : -1) * dt * 2.2, 0, 1);
+    if (was > 0 && gate.open === 0) {
+      sfx("thunk", 1040, 640, 0.9);
+      sfx("clink", 1040, 560, 0.7);
+      fx.bars = t;
+      fx.barsX = 1040;
+    }
+  }
+  function drawGate(ctx, t) {
+    const image = art().grille;
+    if (!image) return;
+    const shake = Math.max(0, 1 - (t - fx.bars) * 3) * Math.sin(t * 60) * (Math.abs(fx.barsX - 1040) < 110 ? 1.2 : 0);
+    const a = smooth(0, 1, gate.open) * 1.32;
+    const sw = image.naturalWidth || image.width;
+    const sh = image.naturalHeight || image.height;
+    if (a < 0.004) {
+      ctx.drawImage(image, P(GATE.x + shake), P(GATE.y), P(GATE.w), P(GATE.h));
+      return;
+    }
+    const N = 40;
+    const hinge = GATE.hinge;
+    const leaf = hinge - GATE.x;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    // Le morceau à droite des charnières ne bouge pas.
+    const fixedW = GATE.x + GATE.w - hinge;
+    const scale = sw / GATE.w;
+    ctx.drawImage(image, leaf * scale, 0, fixedW * scale, sh, P(hinge), P(GATE.y), P(fixedW), P(GATE.h));
+    for (let i = 0; i < N; i += 1) {
+      const u1 = i / N;
+      const u2 = (i + 1) / N;
+      const x2 = hinge - leaf * u1 * cos;
+      const x1 = hinge - leaf * u2 * cos;
+      const shrink = 1 - u1 * sin * 0.17;
+      const top = HORIZON + (GATE.y - HORIZON) * shrink;
+      const height = GATE.h * shrink;
+      const sx = (leaf * (1 - u2)) * scale;
+      const sx2 = (leaf * (1 - u1)) * scale;
+      ctx.drawImage(image, sx, 0, Math.max(1, sx2 - sx), sh, P(x1), P(top), P(x2 - x1) + 0.6, P(height));
+    }
+  }
+
+  // ---------- La lanterne, les lampes, la fenêtre ----------
+  // La lanterne balance un peu, toujours (courant d'air), plus fort si l'on vient de sauter dessus.
+  const PIVOT = [1005, 66];
+  function lanternAngle(t) {
+    const since = t - fx.lantern;
+    const hit = since >= 0 && since < 7 ? Math.exp(-since * 0.55) * 0.13 * Math.sin(since * 3.4) : 0;
+    return Math.sin(t * 0.7) * 0.016 + Math.sin(t * 0.29 + 1) * 0.012 + hit;
+  }
+  function drawLantern(ctx, t) {
+    const image = art().lanterne;
+    if (!image) return;
+    const b = BOXES.lanterne;
+    ctx.save();
+    ctx.translate(P(PIVOT[0]), P(PIVOT[1]));
+    ctx.rotate(lanternAngle(t));
+    ctx.translate(-P(PIVOT[0]), -P(PIVOT[1]));
+    ctx.drawImage(image, P(b.x), P(b.y), P(b.w), P(b.h));
+    ctx.restore();
+  }
+  // La position de la flamme : c'est d'elle que partent les ombres.
+  function flame(t) {
+    const a = lanternAngle(t);
+    const r = 150;
+    return [PIVOT[0] + Math.sin(-a) * r * -1, PIVOT[1] + Math.cos(a) * r];
+  }
+
+  // La fenêtre : le dehors, à l'heure qu'il est. Une petite toile, découpée par la forme du vitrage.
+  let viewCanvas = null;
+  function drawView(ctx, t, n) {
+    const shape = art().fenetre;
+    if (!shape) return;
+    const b = BOXES.fenetre;
+    if (!viewCanvas) {
+      viewCanvas = document.createElement("canvas");
+      viewCanvas.width = 160;
+      viewCanvas.height = 404;
+    }
+    const c = viewCanvas.getContext("2d");
+    const w = viewCanvas.width;
+    const h = viewCanvas.height;
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    const dusk = Math.sin(clamp(n * 1.25, 0, 1) * Math.PI);
+    const shade = (day, soir, nuit) => (n < 0.4 ? `rgb(${day.map((v, i) => mix(v, soir[i], n / 0.4)).join(",")})` : `rgb(${soir.map((v, i) => mix(v, nuit[i], (n - 0.4) / 0.6)).join(",")})`);
+    const sky = c.createLinearGradient(0, 0, 0, h * 0.7);
+    sky.addColorStop(0, shade([92, 168, 226], [78, 74, 142], [12, 18, 54]));
+    sky.addColorStop(1, shade([206, 232, 240], [244, 150, 104], [36, 34, 84]));
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, h);
+    // Les étoiles.
+    if (n > 0.5) {
+      c.fillStyle = "#fff";
+      for (let i = 0; i < 26; i += 1) {
+        c.globalAlpha = (n - 0.5) * 2 * (0.4 + 0.6 * Math.abs(Math.sin(t * 0.7 + i)));
+        c.fillRect(rand(i) * w, rand(i + 40) * h * 0.55, 2, 2);
+      }
+      c.globalAlpha = 1;
+    }
+    // Les nuages.
+    if (n < 0.8) {
+      c.globalAlpha = (1 - n / 0.8) * 0.8 + dusk * 0.1;
+      c.fillStyle = "#fff";
+      for (let i = 0; i < 3; i += 1) {
+        const x = ((t * (2.5 + i) + rand(i) * 400) % (w + 120)) - 60;
+        const y = 40 + i * 62;
+        c.beginPath();
+        c.ellipse(x, y, 40, 11, 0, 0, TAU);
+        c.ellipse(x + 22, y - 8, 24, 11, 0, 0, TAU);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+    }
+    // Les mesas, le sable.
+    c.fillStyle = shade([186, 104, 66], [108, 62, 88], [24, 22, 56]);
+    c.beginPath();
+    c.moveTo(0, h * 0.72);
+    c.lineTo(0, h * 0.54);
+    c.lineTo(26, h * 0.53);
+    c.lineTo(38, h * 0.6);
+    c.lineTo(84, h * 0.61);
+    c.lineTo(94, h * 0.48);
+    c.lineTo(140, h * 0.47);
+    c.lineTo(150, h * 0.6);
+    c.lineTo(w, h * 0.62);
+    c.lineTo(w, h * 0.72);
+    c.closePath();
+    c.fill();
+    c.fillStyle = shade([226, 176, 104], [140, 92, 96], [34, 28, 62]);
+    c.fillRect(0, h * 0.7, w, h * 0.3);
+    c.globalCompositeOperation = "destination-in";
+    c.drawImage(shape, 0, 0, w, h);
+    c.globalCompositeOperation = "source-over";
+    ctx.drawImage(viewCanvas, P(b.x), P(b.y), P(b.w), P(b.h));
+  }
+  // Les vitres de la cellule : noires la nuit.
+  let nightPanes = null;
+  function panes(image) {
+    if (nightPanes || !image) return nightPanes;
+    nightPanes = document.createElement("canvas");
+    nightPanes.width = image.naturalWidth || image.width;
+    nightPanes.height = image.naturalHeight || image.height;
+    const c = nightPanes.getContext("2d");
+    c.drawImage(image, 0, 0);
+    c.globalCompositeOperation = "source-in";
+    c.fillStyle = "#121a3e";
+    c.fillRect(0, 0, nightPanes.width, nightPanes.height);
+    return nightPanes;
+  }
+
+  // ---------- Les ombres ----------
+  // Chacun a son ombre au sol, tirée à l'opposé de la flamme : c'est elle qui colle les gens au plancher.
+  function shadow(ctx, x, lane, s, from, lift = 0, long = true) {
+    const dx = x - from[0];
+    const dy = Math.max(120, lane - from[1]);
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len;
+    const uy = dy / len;
+    // Sous la lanterne, l'ombre est courte ; elle s'allonge en s'en éloignant.
+    const reach = 34 * s * mix(0.5, 1.15, Math.abs(ux));
+    const fade = clamp(1 - lift / 170, 0, 1);
+    if (fade <= 0) return;
+    ctx.save();
+    ctx.translate(P(x), P(lane));
+    // Le contact, sous les pieds.
+    ctx.fillStyle = `rgba(30, 14, 8, ${0.34 * fade})`;
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 25 * s, 7 * s, 0, 0, TAU);
+    ctx.fill();
+    if (!long) { ctx.restore(); return; }
+    // L'ombre portée, écrasée par la perspective.
+    ctx.rotate(Math.atan2(uy * 0.34, ux));
+    ctx.fillStyle = `rgba(30, 14, 8, ${0.16 * fade})`;
+    ctx.beginPath();
+    ctx.ellipse(reach * 0.72, 0, reach, 11 * s, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------- Qui est où ----------
+  const cast = [];
+  function locals(t, dt) {
+    cast.length = 0;
+    const doc = skyAt(t);
+    const lane = doc.seated ? CELL.lane : doc.y;
+    SKY.person.body.sit = doc.seated;
+    pose(SKY, doc.moving, doc.d, doc.moving ? 60 : 0, dt);
+    cast.push({ n: SKY, ...doc, lane, s: scaleAt(lane) });
+    const boss = sheriffAt(t);
+    if (boss) {
+      const bossLane = boss.seated ? CHAIR_LANE + 2 : boss.y;
+      SHERIFF.person.body.sit = Boolean(boss.seated);
+      pose(SHERIFF, boss.moving, boss.d, boss.moving ? 100 : 0, dt);
+      cast.push({ n: SHERIFF, ...boss, lane: bossLane, s: scaleAt(bossLane) * 0.86 });
+    }
+    cast.sort((a, b) => a.lane - b.lane);
+  }
+  // Les bulles de la vie du lieu.
+  let lastSky = -1;
+  let lastBoss = -1;
+  function chatter(t) {
+    const doc = skyAt(t);
+    if (!doc.asleep && doc.stop >= 0) {
+      const slot = Math.floor(t / 13);
+      if (slot !== lastSky && !doc.moving && (doc.stop === 2 || doc.stop === 7)) {
+        lastSky = slot;
+        say("docteur", doc.x, skyHead(doc), SKY_LINES[slot % SKY_LINES.length], t, { dur: 3 });
+      }
+    }
+    const boss = sheriffAt(t);
+    if (boss?.seated && !boss.asleep) {
+      const slot = Math.floor(t / 17);
+      if (slot !== lastBoss) {
+        lastBoss = slot;
+        say("sherif-pnj", boss.x, 410, SH_LINES[slot % SH_LINES.length], t, { dur: 3 });
+      }
+    }
+  }
+
+  // ---------- Qui passe devant qui ----------
+  // La scène, du fond vers l'avant : chaque chose a sa profondeur (lane, le pied) et sa boîte. Le décor découpé n'est repeint
+  // que devant ce qui est derrière lui.
+  const FURNITURE = [
+    { lane: CHAIR_LANE, x1: 325, y1: 555, x2: 490, y2: 660, paint: (ctx) => cutout(ctx, "chaise") },
+    { lane: DESK.y2, x1: 140, y1: 525, x2: 670, y2: 885, paint: (ctx) => cutout(ctx, "bureau") },
+    { lane: BARS_LANE, x1: 530, y1: 275, x2: 1500, y2: 772, paint: (ctx) => cutout(ctx, "barreaux") },
+  ].map((f) => ({ ...f, furniture: true }));
+  let scene = [];
+  const add = (lane, x1, y1, x2, y2, paint) => scene.push({ lane, x1, y1, x2, y2, paint });
+  const touches = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+  function addCast(now) {
+    for (const w of cast) {
+      const half = 70 * w.s;
+      add(w.lane, w.x - half, w.y - (topOf(w.n.person) + 34) * w.s / K, w.x + half, w.y + 6, (ctx) => {
+        drawPerson(ctx, w.n, w.x, w.y, w.s, now);
+        const head = P(w.y) - topOf(w.n.person) * w.s;
+        if (w.n === SHERIFF) {
+          hat(ctx, P(w.x) + w.d * 1.5 * w.s, head + 8 * w.s, w.s, w.d);
+          star(ctx, P(w.x) + w.d * 7 * w.s, P(w.y) - 28 * w.s, w.s);
+        }
+        if (w.asleep) snores(ctx, P(w.x), head, w.s * 0.8, now);
+      });
+    }
+  }
+  function paintScene(ctx) {
+    const moving = scene.slice();
+    const list = [...scene, ...FURNITURE.filter((f) => moving.some((m) => m.lane < f.lane && touches(m, f)))].sort((a, b) => a.lane - b.lane);
+    for (const item of list) item.paint(ctx);
+  }
+  // Les joueurs : la profondeur de leurs pieds.
+  function figures(crowd) {
+    return crowd.map((p) => {
+      const b = p.body;
+      const x = b.x / K;
+      const y = b.y / K;
+      let lane;
+      if (b.aisle) lane = laneOf(b) / K;
+      else if (b.ground === armchair || (b.sit && x > 365 && x < 455 && y > 640 && y < 690)) lane = CHAIR_LANE + 2;
+      else if (HELD.includes(b.ground) || (b.sit && inCell(x) && y > 600 && y < 700)) lane = CELL.lane;
+      else if (meInCell && p.isMe && inCell(x) && y > 500) lane = CELL.lane;
+      else if (y < 300) lane = 790;
+      else lane = inDesk(x) ? DESK.y2 : lerpLine(BACK, x);
+      const s = b.aisle ? scaleAt(lane) : mapDepth(b);
+      const half = 72 * s;
+      return { lane, x1: x - half, x2: x + half, y1: y - (topOf(p) + 44) * s / K, y2: y + 8 };
+    });
+  }
+  // Dans animateFront, après les joueurs : devant chacun, ce qui est plus près que lui, du fond vers l'avant, limité à sa boîte.
+  function paintOver(ctx, crowd) {
+    const all = figures(crowd);
+    const list = [...scene, ...FURNITURE].sort((a, b) => a.lane - b.lane);
+    for (const f of all) {
+      const near = list.filter((item) => item.lane > f.lane && touches(item, f)
+        && !all.some((g) => g !== f && g.lane >= item.lane && touches(g, f)));
+      if (!near.length) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(P(f.x1), P(f.y1), P(f.x2 - f.x1), P(f.y2 - f.y1));
+      ctx.clip();
+      for (const item of near) item.paint(ctx);
+      ctx.restore();
+    }
+  }
+  function mapDepth(body) {
+    const x = body.x / K;
+    const y = body.y / K;
+    if (body.ground === armchair || (body.sit && x > 365 && x < 455 && y > 640 && y < 690)) return scaleAt(CHAIR_LANE + 2);
+    if (HELD.includes(body.ground) || (body.sit && inCell(x) && y > 600 && y < 700)) return scaleAt(CELL.lane);
+    return airScale(x, y);
+  }
+
+  // ---------- Le dessin ----------
+  let lastT = 0;
+  function animate(ctx, t, crowd) {
+    const dt = Math.min(0.1, Math.max(0, t - lastT));
+    lastT = t;
+    const now = performance.now();
+    locals(t, dt);
+    people(crowd, t);
+    chatter(t);
+    updateGate(crowd, t, dt);
+    const n = A.night();
+    drawView(ctx, t, n);
+    if (n > 0.02) {
+      const glass = art().carreaux;
+      if (glass) {
+        ctx.globalAlpha = Math.min(1, n * 1.2);
+        const b = BOXES.carreaux;
+        ctx.drawImage(panes(glass), P(b.x), P(b.y), P(b.w), P(b.h));
+        ctx.globalAlpha = 1;
+      }
+      // Les taches de soleil s'éteignent.
+      ctx.globalAlpha = Math.min(1, n * 1.6);
+      cutout(ctx, "taches1");
+      cutout(ctx, "taches2");
+      ctx.globalAlpha = 1;
+    }
+    // Les ombres, sur le plancher, sous tout le monde.
+    const from = flame(t);
+    for (const person of crowd) {
+      const b = person.body;
+      if (b.aisle) shadow(ctx, b.x / K, laneOf(b) / K, scaleAt(laneOf(b) / K), from, b.hop ? (b.hopZ || 0) / K : 0, !inCellLane(b.x / K, laneOf(b) / K));
+      else if (!b.sit && !b.ground) shadow(ctx, b.x / K, inDesk(b.x / K) ? DESK.y2 : lerpLine(BACK, b.x / K), scaleAt(lerpLine(BACK, b.x / K)), from, (lerpLine(BACK, b.x / K) - b.y / K));
+    }
+    // Dans la cellule, les ombres portées restent derrière les barreaux : seulement le contact.
+    for (const w of cast) if (!w.seated) shadow(ctx, w.x, w.lane, w.s, from, 0, w.lane > CELL.front + 1);
+    scene = [];
+    addCast(now);
+    // La grille : devant la cellule, fermée ; ouverte, elle est rabattue au fond, derrière qui entre.
+    add(gate.open > 0.5 ? 702 : BARS_LANE, 932, 355, 1144, 758, (c) => drawGate(c, t));
+    add(900, 945, 88, 1068, 298, (c) => drawLantern(c, t));
+    // Les barreaux tremblent quand on les secoue.
+    const since = t - fx.bars;
+    if (since >= 0 && since < 0.35 && Math.abs(fx.barsX - 1040) >= 110) {
+      const shake = (1 - since / 0.35) * Math.sin(t * 60) * 1.4;
+      add(BARS_LANE - 0.1, 530, 275, 1500, 772, (c) => { c.save(); c.translate(shake, 0); cutout(c, "barreaux"); c.restore(); });
+    }
+    paintScene(ctx);
+  }
+
+  // Le soir tombe aussi dedans : la pièce s'assombrit un peu, les lampes font le reste. Le jour, le soleil entre par la fenêtre.
+  function lights(c, t) {
+    const n = A.night();
+    if (n > 0.02) {
+      c.fillStyle = `rgba(20, 12, 46, ${0.3 * n})`;
+      c.fillRect(0, 0, 2000, 1125);
+    }
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    const base = 0.14 + 0.26 * n;
+    const [fx1, fy1] = flame(t);
+    const flick = 0.85 + 0.15 * Math.sin(t * 2.6) * Math.sin(t * 7.1);
+    glow(c, fx1, fy1, 300, (base + 0.1) * flick, WARM, 0.82);
+    glow(c, fx1, fy1, 60, 0.5 * flick, FLAME);
+    const lamp = Math.max(0, 1 - (t - fx.lamp) * 0.8);
+    glow(c, 252, 610, 110 + lamp * 40, (base + 0.04 + lamp * 0.3) * (0.9 + 0.1 * Math.sin(t * 5.3)), FLAME);
+    if (n < 0.6) {
+      const day = 1 - n / 0.6;
+      const ray = c.createLinearGradient(0, 292, 0, 952);
+      ray.addColorStop(0, `rgba(255, 238, 190, ${0.1 * day})`);
+      ray.addColorStop(1, "rgba(255, 238, 190, 0)");
+      c.fillStyle = ray;
+      c.beginPath();
+      c.moveTo(90, 292);
+      c.lineTo(198, 292);
+      c.lineTo(348, 952);
+      c.lineTo(56, 952);
+      c.closePath();
+      c.fill();
+      for (let i = 0; i < 12; i += 1) {
+        const p = (t * (0.012 + rand(i) * 0.012) + rand(i + 7)) % 1;
+        const mx = 90 + rand(i + 3) * 170 + p * 70 + Math.sin(t * 0.4 + i) * 10;
+        glow(c, mx, 320 + p * 580, 7, 0.45 * day * Math.sin(p * Math.PI), "255, 240, 200");
+      }
+    }
+    c.restore();
+  }
+
+  function animateFront(ctx, t, crowd) {
+    paintOver(ctx, crowd);
+    onImage(ctx, (c) => lights(c, t));
+    bubbles.draw(ctx, t);
+    A.hints(ctx, t, crowd, [], (me) => me.body.ground === bench && !me.body.sit);
+    const me = crowd.find((p) => p.isMe);
+    const b = me?.body;
+    if (b && !b.hop && b.aisle && Math.abs(b.vx) < 30 && Math.abs(b.vy) < 30 && !b.sit) {
+      const x = b.x / K;
+      const lane = laneOf(b) / K;
+      const y = b.y - (topOf(me) + 26) * scaleAt(lane) + Math.sin(t * 6) * 4;
+      const inner = inCellLane(x, lane);
+      if (spotAt(b)) A.chip(ctx, b.x, y, -1);
+      else if (inner && lane >= CELL.front - 3) A.chip(ctx, b.x, y, 1);
+      else if (x >= 370 && x <= 450 && lane >= DESK.y1 - 3 && lane <= DESK.y1 + 1 && !sheriffAt(t)?.seated) A.chip(ctx, b.x, y, 1);
+      else if (x > 1880 && lane >= EXIT_LANE) {
+        // La rue est par là : la flèche pointe à droite.
+        ctx.save();
+        ctx.translate(b.x, y);
+        ctx.rotate(-Math.PI / 2);
+        A.chip(ctx, 0, 0, 1);
+        ctx.restore();
+      }
+    }
+  }
+
+  function paintBack(ctx) {
+    const image = art().salle;
+    if (!image) {
+      ctx.fillStyle = "#8a5a34";
+      ctx.fillRect(0, P(772), W, Maps.H - P(772));
+      return;
+    }
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, W, Maps.H);
+  }
+
+  Maps.define({
+    id: "sherif",
+    name: "Le Bureau du shérif",
+    indoor: true,
+    art: {
+      salle: "/assets/monde/sherif/salle.webp?v=1",
+      bureau: "/assets/monde/sherif/bureau.webp?v=1",
+      chaise: "/assets/monde/sherif/chaise.webp?v=1",
+      barreaux: "/assets/monde/sherif/barreaux.webp?v=1",
+      grille: "/assets/monde/sherif/grille.webp?v=1",
+      lanterne: "/assets/monde/sherif/lanterne.webp?v=1",
+      fenetre: "/assets/monde/sherif/fenetre.webp?v=1",
+      carreaux: "/assets/monde/sherif/carreaux.webp?v=1",
+      taches1: "/assets/monde/sherif/taches1.webp?v=1",
+      taches2: "/assets/monde/sherif/taches2.webp?v=1",
+    },
+    spawn: FROM_RIGHT,
+    // Où armaville pose qui entre : à droite de la pièce.
+    fromCentre: FROM_RIGHT,
+    surfaces,
+    climbs: [ZONE],
+    depth: (y, body) => (y === null ? mapDepth(body) : scaleAt(y / K)),
+    exits: [
+      // Le bord droit de la pièce : la grande rue du centre d'Armadillo.
+      { side: "right", to: CENTRE, get spawn() { return Maps[CENTRE]?.returns?.sherif; }, when: (body) => body.aisle && !body.hop && laneOf(body) >= P(EXIT_LANE) },
+    ],
+    paintSky() {},
+    paintBack,
+    animate,
+    animateFront,
+  });
+
+})();
