@@ -1,0 +1,176 @@
+/* Armadillo en 3D — le plan de la ville, sans aucun dessin : d'où tout le reste est construit (scene.js pour ce qu'on
+   voit, solides() pour ce qui arrête les persos).
+   Les coordonnées sont des pixels d'un plan de 1080 × 664, le nord en haut (x vers l'est, y vers le sud). Chaque bâtiment
+   est un contour (poly) ; le reste décrit son volume. versMonde les change en mètres. */
+
+export const ECHELLE = 0.135;   // mètres par pixel du plan
+export const LARGEUR = 1080;
+export const HAUTEUR = 664;
+
+export const versMonde = (x, y) => [(x - LARGEUR / 2) * ECHELLE, (y - HAUTEUR / 2) * ECHELLE];
+export const rect = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+
+export const DEPART = { x: 225, y: 365 };
+
+const BOIS = "#8a6240", SOMBRE = "#5c4330", CLAIR = "#b08a5e", ROUGE = "#8e4a36", VERT = "#5f7350", GRIS = "#7b736a";
+
+/* poly : les murs. h : leur hauteur. toit : "pente" (faîtage nord-sud ou est-ouest selon faite) ou "plat".
+   face : le côté de la porte (dir : n, s, e ou o ; at : la coordonnée du mur ; de, a : son étendue).
+   fronton : la fausse façade au-dessus de la porte, en mètres. enseigne : ce qui est écrit dessus.
+   porche : le plancher devant, deckH sa hauteur, auvent : sa couverture en mètres (sinon pas de couverture).
+   marches : les marches, en contours, de la plus basse à la plus haute. */
+export const BATIMENTS = [
+  {
+    id: "saloon", nom: "Saloon", couleur: ROUGE, h: 7, toit: "plat",
+    poly: [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]],
+    face: { dir: "s", at: 282, de: 315, a: 382 }, fronton: 9.5, enseigne: "SALOON",
+    porche: [[249, 142], [264, 142], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], [298, 315], [249, 265]],
+    deckH: 0.44, auvent: 3.5,
+    marches: [{ poly: [[252, 286], [266, 277], [282, 297], [272, 308]], h: 0.22 }, { poly: rect(331, 315, 351, 322), h: 0.22 }],
+  },
+  {
+    id: "gare", nom: "Gare", couleur: VERT, h: 4.6, toit: "pente", faite: "ns",
+    poly: [[115, 232], [150, 232], [150, 248], [168, 248], [168, 350], [115, 350]],
+    face: { dir: "e", at: 168, de: 270, a: 330 }, fronton: 0, enseigne: "ARMADILLO STATION",
+    porche: [[83, 200], [150, 200], [150, 249], [183, 249], [183, 414], [83, 414]],
+    deckH: 0.44, auvent: 0,
+    marches: [{ poly: rect(183, 299, 191, 316), h: 0.22 }, { poly: rect(150, 414, 183, 423), h: 0.22 }],
+  },
+  {
+    id: "dispensaire", nom: "Dispensaire", couleur: VERT, h: 4.2, toit: "plat",
+    poly: rect(92, 436, 168, 520),
+    face: { dir: "e", at: 168, de: 452, a: 504 }, fronton: 7, enseigne: "DOCTOR",
+    porche: rect(168, 436, 188, 520), deckH: 0.6, auvent: 3.2,
+    marches: [{ poly: rect(196, 466, 203, 490), h: 0.2 }, { poly: rect(188, 466, 196, 490), h: 0.4 }],
+  },
+  { id: "annexe", nom: "Annexe du dispensaire", couleur: BOIS, h: 3.4, toit: "plat", poly: rect(92, 520, 158, 552) },
+  {
+    id: "boutiqueA", nom: "Boutique A", couleur: SOMBRE, h: 5, toit: "pente", faite: "ns", poly: rect(463, 182, 552, 283),
+    face: { dir: "s", at: 283, de: 463, a: 552 }, fronton: 6.5, porche: rect(465, 283, 550, 300), deckH: 0.2, auvent: 3,
+  },
+  {
+    id: "boutiqueB", nom: "Boutique B", couleur: CLAIR, h: 4.6, toit: "pente", faite: "ns", poly: rect(554, 182, 609, 283),
+    face: { dir: "s", at: 283, de: 554, a: 609 }, fronton: 5.8, porche: rect(554, 283, 609, 300), deckH: 0.2,
+  },
+  {
+    id: "maisonN", nom: "Maison", couleur: VERT, h: 4.6, toit: "pente", faite: "ns", poly: rect(612, 182, 667, 283),
+    face: { dir: "s", at: 283, de: 612, a: 667 }, porche: rect(615, 283, 665, 298), deckH: 0.2,
+  },
+  {
+    id: "pompes", nom: "Pompes funèbres", couleur: SOMBRE, h: 4.4, toit: "plat", poly: rect(680, 198, 732, 283),
+    face: { dir: "s", at: 283, de: 680, a: 732 }, porche: rect(682, 283, 732, 299), deckH: 0.2, enseigne: "UNDERTAKER",
+  },
+  {
+    id: "pompesHaut", nom: "Pompes funèbres, haut", couleur: SOMBRE, h: 5.4, toit: "pente", faite: "ns", poly: rect(729, 148, 783, 283),
+    face: { dir: "s", at: 283, de: 729, a: 783 }, porche: rect(732, 283, 780, 299), deckH: 0.2,
+  },
+  {
+    id: "batimentC", nom: "Bâtiment C", couleur: CLAIR, h: 5, toit: "plat",
+    poly: [[334, 430], [367, 430], [367, 599], [281, 599], [281, 480]],
+    face: { dir: "n", at: 430, de: 334, a: 367 },
+    porche: [[264, 498], [264, 463], [299, 416], [367, 416], [367, 430], [334, 430], [281, 480], [281, 498]], deckH: 0.2, auvent: 3,
+  },
+  {
+    id: "magasin", nom: "Magasin", couleur: VERT, h: 5, toit: "plat",
+    poly: [[399, 430], [430, 430], [483, 484], [483, 549], [381, 549], [381, 465], [399, 465]],
+    face: { dir: "n", at: 430, de: 399, a: 430 }, enseigne: "GENERAL STORE",
+    porche: [[399, 415], [455, 415], [499, 459], [499, 497], [483, 497], [483, 484], [430, 430], [399, 430]], deckH: 0.2, auvent: 3,
+  },
+  {
+    id: "banque", nom: "Banque", couleur: ROUGE, h: 5.6, toit: "plat",
+    poly: [[530, 430], [650, 430], [650, 515], [601, 515], [601, 582], [530, 582]],
+    face: { dir: "n", at: 430, de: 530, a: 650 }, enseigne: "BANK",
+    porche: rect(531, 415, 649, 430), deckH: 0.2,
+  },
+  {
+    id: "maisonS", nom: "Maison", couleur: GRIS, h: 4.6, toit: "pente", faite: "ns", poly: rect(663, 430, 750, 549),
+    face: { dir: "n", at: 430, de: 663, a: 750 }, porche: rect(663, 415, 749, 430), deckH: 0.2,
+  },
+  {
+    id: "sherif", nom: "Shérif", couleur: CLAIR, h: 4.4, toit: "plat", poly: rect(881, 231, 965, 315),
+    face: { dir: "o", at: 881, de: 231, a: 315 }, fronton: 6.2, enseigne: "SHERIFF",
+    porche: rect(863, 231, 881, 315), deckH: 0.44, auvent: 3,
+    marches: [{ poly: rect(855, 266, 863, 282), h: 0.22 }],
+  },
+  {
+    id: "maisonE1", nom: "Maison", couleur: ROUGE, h: 4.2, toit: "pente", faite: "ew", poly: rect(881, 330, 965, 383),
+    face: { dir: "o", at: 881, de: 330, a: 383 }, porche: rect(863, 332, 881, 382), deckH: 0.2,
+  },
+  {
+    id: "maisonE2", nom: "Maison", couleur: GRIS, h: 4.2, toit: "pente", faite: "ew", poly: rect(879, 397, 966, 450),
+    face: { dir: "o", at: 879, de: 397, a: 450 }, porche: rect(863, 397, 879, 448), deckH: 0.2,
+  },
+  { id: "forgeAbri", nom: "Forge", couleur: GRIS, h: 3, toit: "plat", poly: rect(252, 83, 312, 98) },
+  { id: "cabane", nom: "Cabane", couleur: ROUGE, h: 2.6, toit: "pente", faite: "ew", poly: rect(381, 82, 401, 102) },
+];
+
+// Clôtures et murets : des lignes de points, chacune avec sa hauteur.
+export const MURETS = [
+  { nom: "enclos de la forge", couleur: ROUGE, h: 2.2, e: 3, points: [[330, 100], [248, 100], [248, 15], [350, 15], [350, 100]] },
+  { nom: "stalle", couleur: SOMBRE, h: 2, e: 3, points: [[283, 18], [283, 48]] },
+  { nom: "stalle", couleur: SOMBRE, h: 2, e: 3, points: [[315, 18], [315, 48]] },
+  { nom: "clôture de la gare", couleur: BOIS, h: 1.1, e: 1.5, points: [[85, 200], [85, 66], [150, 66], [150, 200]] },
+  { nom: "ruine", couleur: GRIS, h: 1.4, e: 4, points: [[930, 497], [982, 547], [997, 532], [1047, 578], [980, 647], [937, 603], [878, 518]] },
+];
+export const RUINE = [[878, 518], [930, 497], [982, 547], [997, 532], [1047, 578], [980, 647], [937, 603]];
+
+export const CHATEAU = { x: 108, y: 390, r: 19, pied: 0.44, h: 8.5 };
+export const CITERNE = { x: 112, y: 575, r: 11, pied: 0.35, h: 6.5 };
+export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
+export const POTENCE = { poly: rect(888, 182, 943, 216), h: 1.8 };
+export const ESTRADES = [{ poly: rect(249, 499, 281, 532), h: 0.2, couleur: CLAIR }, { poly: rect(240, 533, 275, 575), h: 0.9, couleur: SOMBRE }];
+export const CHARIOTS = [{ x: 505, y: 110, a: 0.5 }, { x: 990, y: 475, a: 2.6 }, { x: 150, y: 577, a: 1.2 }];
+export const POTEAUX = [{ x: 205, y: 545 }, { x: 240, y: 330 }, { x: 390, y: 325 }, { x: 515, y: 405 }, { x: 640, y: 325 }, { x: 765, y: 405 }, { x: 850, y: 325 }];
+export const HAUT_POTEAU = 8;
+
+// Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
+export const CHEMINS = [
+  { l: 110, p: [[175, 365], [860, 365]] },
+  { l: 70, p: [[150, 0], [195, 150], [212, 300], [212, 420], [216, 500], [210, 570], [240, 620]] },
+  { l: 55, p: [[210, 570], [150, 664]] },
+  { l: 44, p: [[240, 620], [420, 610], [640, 603], [760, 590], [825, 520], [835, 420]] },
+  { l: 38, p: [[835, 420], [835, 300], [828, 150]] },
+  { l: 34, p: [[828, 150], [930, 90], [1080, 42]] },
+  { l: 28, p: [[372, 0], [440, 60], [470, 125], [560, 130], [700, 105], [800, 125], [828, 150]] },
+];
+export const HERBES = [
+  { x: 118, y: 133, rx: 32, ry: 62 }, { x: 355, y: 95, rx: 95, ry: 42 }, { x: 880, y: 625, rx: 85, ry: 45 },
+  { x: 1040, y: 430, rx: 26, ry: 50 }, { x: 1040, y: 290, rx: 16, ry: 16 }, { x: 465, y: 572, rx: 30, ry: 16 },
+];
+export const CAILLOUX = [
+  { x: 552, y: 172, r: 13 }, { x: 672, y: 240, r: 11 }, { x: 760, y: 142, r: 12 }, { x: 240, y: 60, r: 9 },
+  { x: 372, y: 480, r: 7 }, { x: 515, y: 470, r: 7 }, { x: 655, y: 470, r: 6 }, { x: 918, y: 322, r: 7 }, { x: 918, y: 390, r: 6 },
+];
+export const RAILS = [[28, 0], [42, 80], [55, 200], [58, 340], [50, 470], [38, 590], [25, 664]];
+
+// Tout ce qui arrête les persos ou les porte : des prismes (contour en mètres, y0 → y1).
+export function solides() {
+  const prisme = (poly, y0, y1, nom) => ({ poly: poly.map(([x, y]) => versMonde(x, y)), y0, y1, nom });
+  const out = [];
+  for (const b of BATIMENTS) {
+    out.push(prisme(b.poly, 0, Math.max(b.h, b.fronton || 0), b.id));
+    if (b.porche) out.push(prisme(b.porche, 0, b.deckH, `${b.id}-porche`));
+    for (const m of b.marches || []) out.push(prisme(m.poly, 0, m.h, `${b.id}-marche`));
+  }
+  for (const m of MURETS) {
+    for (let i = 1; i < m.points.length; i += 1) {
+      const [x1, y1] = m.points[i - 1], [x2, y2] = m.points[i];
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const nx = -(y2 - y1) / len * m.e / 2, ny = (x2 - x1) / len * m.e / 2;
+      out.push(prisme([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], 0, m.h, m.nom));
+    }
+  }
+  out.push(prisme(RUINE, 0, 0.12, "sol de la ruine"));
+  out.push(prisme(PLATEFORME.poly, 0, PLATEFORME.h, "plateforme"));
+  out.push(prisme(POTENCE.poly, 0, POTENCE.h, "potence"));
+  for (const e of ESTRADES) out.push(prisme(e.poly, 0, e.h, "estrade"));
+  for (const c of [CHATEAU, CITERNE]) {
+    const rond = Array.from({ length: 12 }, (_, i) => [c.x + Math.cos(i / 12 * Math.PI * 2) * c.r * 0.72, c.y + Math.sin(i / 12 * Math.PI * 2) * c.r * 0.72]);
+    out.push(prisme(rond, c.pied, c.pied + 3, c === CHATEAU ? "château d'eau" : "citerne"));
+  }
+  for (const c of CHARIOTS) {
+    const ca = Math.cos(c.a) * 12, sa = Math.sin(c.a) * 12, cb = -Math.sin(c.a) * 7, sb = Math.cos(c.a) * 7;
+    out.push(prisme([[c.x - ca - cb, c.y - sa - sb], [c.x + ca - cb, c.y + sa - sb], [c.x + ca + cb, c.y + sa + sb], [c.x - ca + cb, c.y - sa + sb]], 0, 1.1, "chariot"));
+  }
+  return out;
+}

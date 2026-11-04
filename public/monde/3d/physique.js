@@ -1,0 +1,137 @@
+/* Armadillo en 3D — comment un perso se déplace. Le monde est fait de prismes (un contour vu de dessus, de y0 à y1, voir
+   solides() dans plan.js). On marche sur le dessus de ceux qu'on peut enjamber, les autres arrêtent : une seule règle
+   pour le sol, les porches, les marches, les caisses et les toits. Rien ici ne dépend de Three.js ni de la page. */
+
+export const RAYON = 0.32;      // l'empreinte du perso, en mètres
+export const TAILLE = 1.7;      // sa hauteur
+export const ENJAMBE = 0.26;    // ce qu'on monte sans sauter : une marche
+export const MARCHE = 4.4;      // m/s
+export const SAUT = 6.6;        // m/s : environ un mètre de haut
+export const GRAVITE = 22;      // m/s²
+const ACCEL = 34;               // m/s² : on démarre et on s'arrête vite, comme dans le jeu en 2D
+const PAS = 1 / 120;
+
+export const creerCorps = (x = 0, z = 0) => ({ x, y: 0, z, vx: 0, vy: 0, vz: 0, sol: true, temps: 0, atterri: -9, saute: -9, chute: 0, sautDemande: false });
+
+// Le point (x, z) est-il dans le contour ?
+export function dedans(poly, x, z) {
+  let oui = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) oui = !oui;
+  }
+  return oui;
+}
+
+// Le point du bord du contour le plus proche de (x, z).
+function bordProche(poly, x, z) {
+  let best = null;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const [ax, az] = poly[j], [bx, bz] = poly[i];
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const px = ax + dx * t, pz = az + dz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (!best || d < best.d) best = { x: px, z: pz, d };
+  }
+  return best;
+}
+
+// Un cercle de rayon r touche-t-il le contour ?
+const touche = (poly, x, z, r) => dedans(poly, x, z) || bordProche(poly, x, z).d < r;
+
+// Pré-calcule un cadre par prisme : c'est lui qui écarte vite ceux qui sont loin.
+export function prepare(solides) {
+  return solides.map((s) => {
+    const xs = s.poly.map((p) => p[0]), zs = s.poly.map((p) => p[1]);
+    return { ...s, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+  });
+}
+const pres = (s, x, z, r) => x > s.minX - r && x < s.maxX + r && z > s.minZ - r && z < s.maxZ + r;
+
+// La hauteur du sol sous le perso : le plus haut dessus qu'il peut atteindre depuis y.
+export function solSous(solides, x, z, y, r = RAYON * 0.7) {
+  let h = 0;
+  for (const s of solides) {
+    if (s.y1 <= h || s.y1 > y + ENJAMBE || !pres(s, x, z, r)) continue;
+    if (touche(s.poly, x, z, r)) h = s.y1;
+  }
+  return h;
+}
+
+// Écarte le perso de ce qui l'arrête à sa hauteur, en le laissant glisser le long des murs.
+function repousse(solides, c) {
+  for (let tour = 0; tour < 3; tour += 1) {
+    let bouge = false;
+    for (const s of solides) {
+      if (s.y1 <= c.y + ENJAMBE || s.y0 >= c.y + TAILLE || !pres(s, c.x, c.z, RAYON)) continue;
+      const bord = bordProche(s.poly, c.x, c.z);
+      if (dedans(s.poly, c.x, c.z)) {
+        const d = bord.d || 1e-4;
+        c.x = bord.x + ((bord.x - c.x) / d) * RAYON;
+        c.z = bord.z + ((bord.z - c.z) / d) * RAYON;
+        bouge = true;
+      } else if (bord.d < RAYON) {
+        const d = bord.d || 1e-4;
+        c.x = bord.x + ((c.x - bord.x) / d) * RAYON;
+        c.z = bord.z + ((c.z - bord.z) / d) * RAYON;
+        bouge = true;
+      }
+    }
+    if (!bouge) break;
+  }
+}
+
+function petitPas(c, envie, solides, limites) {
+  const dt = PAS;
+  c.temps += dt;
+  // envie : la direction voulue, de longueur 0 à 1.
+  const vise = { x: envie.x * MARCHE, z: envie.z * MARCHE };
+  const dvx = vise.x - c.vx, dvz = vise.z - c.vz;
+  const d = Math.hypot(dvx, dvz);
+  const max = ACCEL * (c.sol ? 1 : 0.45) * dt;
+  if (d > max) { c.vx += (dvx / d) * max; c.vz += (dvz / d) * max; }
+  else { c.vx = vise.x; c.vz = vise.z; }
+
+  if (envie.saut && c.sol && !c.sautDemande) {
+    c.vy = SAUT;
+    c.sol = false;
+    c.saute = c.temps;
+  }
+  c.sautDemande = Boolean(envie.saut);
+
+  c.x += c.vx * dt;
+  c.z += c.vz * dt;
+  repousse(solides, c);
+  if (limites) {
+    c.x = Math.max(limites.minX, Math.min(limites.maxX, c.x));
+    c.z = Math.max(limites.minZ, Math.min(limites.maxZ, c.z));
+  }
+
+  c.vy -= GRAVITE * dt;
+  c.y += c.vy * dt;
+  // Un plafond (le dessous d'un auvent n'en est pas un : seuls les prismes comptent).
+  if (c.vy > 0) {
+    for (const s of solides) {
+      if (s.y0 > 0 && s.y0 < c.y + TAILLE && s.y0 > c.y + 0.5 && pres(s, c.x, c.z, RAYON) && touche(s.poly, c.x, c.z, RAYON * 0.7)) c.vy = 0;
+    }
+  }
+  const sol = solSous(solides, c.x, c.z, c.y);
+  if (c.y <= sol) {
+    if (!c.sol && c.vy < -2) { c.atterri = c.temps; c.chute = -c.vy; }
+    c.y = sol;
+    c.vy = 0;
+    c.sol = true;
+  } else if (c.sol && c.y - sol < ENJAMBE && c.vy <= 0) {
+    // On descend une marche sans décoller.
+    c.y = sol;
+    c.vy = 0;
+  } else {
+    c.sol = false;
+  }
+}
+
+export function pas(c, envie, solides, dt, limites = null) {
+  const n = Math.max(1, Math.min(24, Math.round(dt / PAS)));
+  for (let i = 0; i < n; i += 1) petitPas(c, envie, solides, limites);
+}

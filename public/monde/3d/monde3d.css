@@ -1,0 +1,12 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
+#monde { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+#monde:active { cursor: grabbing; }
+.aide {
+  position: fixed; left: 16px; top: 16px; display: grid; gap: 4px; padding: 10px 14px; border-radius: 10px;
+  background: rgba(35, 25, 18, 0.72); color: #f6ead6; font: 13px/1.5 system-ui, sans-serif; pointer-events: none;
+}
+.aide strong { font-size: 14px; }
+.aide kbd {
+  display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.16);
+  font: inherit; text-align: center;
+}
