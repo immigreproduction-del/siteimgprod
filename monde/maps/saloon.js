@@ -1716,8 +1716,10 @@
     }
     for (const w of cast) if (w.lane > 700) floorShadow(c, sprite, w.x, w.lane, w.s, n, lustre);
   }
+  // L'éclairage de nuit (la carte de lumière) n'arrive qu'au cœur de la nuit, quand les gens vont dormir.
+  const deep = () => window.WorldSky?.deepNight?.() ?? 0;
   function nightOver(c, t) {
-    const n = A.night();
+    const n = deep();
     if (n < 0.02) return;
     paintNightMap(t, n);
     c.save();
@@ -1777,7 +1779,7 @@
       nightOver(c, t);
       lights(c, t);
     });
-    window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.saloon, A.night());
+    window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.saloon, deep());
     // Les bulles et les flèches.
     bubbles.draw(ctx, t);
     A.hints(ctx, t, crowd, [], (me) => SEATS.includes(me.body.ground) && !me.body.sit);

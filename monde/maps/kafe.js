@@ -647,6 +647,8 @@
   // ---------- L'heure et le dehors ----------
 
   const night = () => A.night();
+  // L'éclairage de nuit (la carte de lumière) n'arrive qu'au cœur de la nuit, quand les gens vont dormir.
+  const deep = () => window.WorldSky?.deepNight?.() ?? 0;
   const warmth = () => window.WorldSky?.state().warm || 0;
   // L'heure du ciel (elle suit ?heure= quand on la force), sinon celle de l'appareil.
   const hourNow = () => {
@@ -2395,7 +2397,7 @@
       turntable(c, t);
       speaker(c, t);
       micWaves(c, t);
-      if (dark <= NIGHT_FRONT) spotlight(c, t, stageTargets(crowd, t));
+      if (deep() <= NIGHT_FRONT) spotlight(c, t, stageTargets(crowd, t));
     });
     drawBarista(ctx, now);
     drawRegular(ctx, now);
@@ -2405,7 +2407,7 @@
     // Les PNJ assis sur la banquette passent derrière la table et la chaise (les joueurs sont dessinés après).
     if (reg.state === "away" || poet.state === "seat") benchProps(ctx);
     // La nuit, les vapeurs et les mots flottants passent après la carte de lumière (animateFront).
-    if (dark <= NIGHT_FRONT) onImage(ctx, (c) => drawBits(c, t, dt));
+    if (deep() <= NIGHT_FRONT) onImage(ctx, (c) => drawBits(c, t, dt));
     frameDt = dt;
     firstFrame = false;
   }
@@ -2414,7 +2416,7 @@
   function animateFront(ctx, t, crowd) {
     benchFront(ctx, crowd);
     railFront(ctx);
-    const dark = night();
+    const dark = deep();
     if (dark > 0.01) {
       nightMap ||= buildNightMap();
       ctx.save();

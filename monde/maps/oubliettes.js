@@ -1245,7 +1245,8 @@
   // Une carte de lumière calculée une fois (coordonnées de l'image, demi-résolution) : un bleu profond partout, et chaque vraie
   // source y creuse sa flaque : les trois torches, la lune par la grille et par la petite fenêtre, le vert des Égouts, le trône au
   // fond de l'arche. Posée en « multiply » tout à la fin, sur le décor comme sur les personnages : le jour n'y passe jamais.
-  const night = () => A.night();
+  // L'éclairage de nuit (la carte de lumière) n'arrive qu'au cœur de la nuit, quand les gens vont dormir.
+  const night = () => window.WorldSky?.deepNight?.() ?? 0;
   const WARM = "255, 176, 96";
   const FLAME = "255, 214, 150";
   const MOON = "130, 160, 245";

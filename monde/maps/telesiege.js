@@ -881,6 +881,8 @@
   // de chaque pylône, qui éclaire le fût et une flaque de neige, et celle de l'avant-toit du chalet. Un passager entre
   // dans la flaque de lumière, puis retourne au bleu. Aucune fenêtre allumée : le chalet est fermé. Rien le jour.
   const lightNow = () => window.WorldSky?.state?.().light ?? 1;
+  // L'éclairage de nuit n'arrive qu'au cœur de la nuit, quand les gens vont dormir ; avant, c'est le voile du soir.
+  const deepNow = () => window.WorldSky?.deepNight?.() ?? 0;
   const WARM = "255, 186, 116";
   // [x, y de la lampe, taille, x, y du pied du pylône sur la neige]
   const LAMPS = [[251, 123, 1, 249, 262], [846, 396, 0.92, 846, 552], [1211, 594, 0.55, 1211, 655]];
@@ -959,7 +961,7 @@
   // dessiné, sinon elle boucherait le ciel.
   let nightLayer = null;
   function applyNight(ctx) {
-    const dark = 1 - lightNow();
+    const dark = deepNow();
     if (dark <= 0.01) return;
     nightMap ||= buildNightMap();
     const { width, height } = ctx.canvas;
@@ -1026,7 +1028,7 @@
     return { canvas, scale: W / image.width };
   }
   function drawUnlit(ctx) {
-    const off = clamp((0.55 - lightNow()) / 0.3, 0, 1);
+    const off = deepNow();
     if (off <= 0 || !decor()) return;
     unlit ||= buildUnlit(decor());
     ctx.save();
@@ -1102,8 +1104,8 @@
     // On ne bouge pas, et la carte dessine elle-même les passagers sur leurs sièges (app.js).
     still: true,
     drawsPeople: true,
-    // La nuit est à elle (applyNight) : pas de voile sombre par-dessus (app.js).
-    ownNight: true,
+    // Le cœur de la nuit est à elle (applyNight) : le voile sombre s'efface d'autant (app.js).
+    ownNight: deepNow,
     // Où les cartes voisines nous envoient : monter depuis le Pied des pistes, descendre depuis la Station.
     // (x = 640 n'est le code d'aucun départ : on n'a pas de siège avant d'en avoir pris un.)
     boardUp: { x: 640, y: 300, d: -1 },

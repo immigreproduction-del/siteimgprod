@@ -1105,6 +1105,8 @@
     c.fillRect(0, 960, 2000, 165);
     return canvas;
   }
+  // L'éclairage de nuit (la carte de lumière) n'arrive qu'au cœur de la nuit, quand les gens vont dormir.
+  const deep = () => window.WorldSky?.deepNight?.() ?? 0;
   function paintNight(ctx, n) {
     if (n <= 0.01) return;
     nightMap ||= buildNightMap();
@@ -1151,9 +1153,9 @@
   }
 
   function animateFront(ctx, t, crowd) {
-    paintNight(ctx, A.night());
+    paintNight(ctx, deep());
     // La nuit, le sapin et les guirlandes restent allumés.
-    window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.sherif, A.night());
+    window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.sherif, deep());
     onImage(ctx, (c) => lights(c, t));
     bubbles.draw(ctx, t);
     A.hints(ctx, t, crowd, [], (me) => me.body.ground === bench && !me.body.sit);

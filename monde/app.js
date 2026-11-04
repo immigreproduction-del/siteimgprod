@@ -1347,7 +1347,8 @@
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     // Heure réelle : voile du soir et de la nuit sur le décor, puis le ciel derrière tout (pas en intérieur).
     if (Sky && !world.map.indoor) {
-      Sky.veil(ctx, Boolean(world.map.ownNight));
+      const own = world.map.ownNight;
+      Sky.veil(ctx, typeof own === "function" ? own() : own);
       // Les persos tels qu'ils sont sous le voile, avant les lumières.
       const shade = lit ? spare("shade") : null;
       if (shade) {

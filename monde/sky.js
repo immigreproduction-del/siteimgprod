@@ -105,7 +105,8 @@
   // ---------- Dessin ----------
 
   // Le voile du soir et de la nuit, posé sur le décor seulement (source-atop).
-  function veil(ctx, ownNight = false) {
+  // ownNight : la part de la nuit que la carte peint elle-même (0 à 1, ou true pour toute).
+  function veil(ctx, ownNight = 0) {
     const s = state();
     ctx.save();
     ctx.globalCompositeOperation = "source-atop";
@@ -114,8 +115,9 @@
       ctx.fillRect(0, 0, W, H);
     }
     const dark = 1 - s.light;
-    if (dark > 0.01 && !ownNight) {
-      ctx.fillStyle = `rgba(10, 14, 46, ${0.6 * dark})`;
+    const veiled = dark * (1 - Number(ownNight));
+    if (veiled > 0.01) {
+      ctx.fillStyle = `rgba(10, 14, 46, ${0.6 * veiled})`;
       ctx.fillRect(0, 0, W, H);
     }
     ctx.restore();
@@ -346,6 +348,12 @@
     return h >= bed && h < up;
   }
   // Part des gens debout (1 le jour, 0,1 au cœur de la nuit), pour régler une foule ou un flux.
+  // Le cœur de la nuit, quand le monde dort : 0 tant qu'il est debout (même s'il fait noir dehors), 1 de 1 h à 8 h
+  // environ, heure de Paris, et 0 si le jour est déjà là. C'est lui qui commande l'éclairage de nuit des cartes.
+  function deepNight() {
+    const h = parisHour(Date.now() / 1000);
+    return smooth(0.75, 1.25, h) * (1 - smooth(7.75, 8.25, h)) * (1 - state().light);
+  }
   let bustleAt = { m: -1, k: 1 };
   function bustle(t) {
     const m = Math.floor(t / 60);
@@ -357,5 +365,5 @@
     return bustleAt.k;
   }
 
-  window.WorldSky = { state, veil, backdrop, asleep, bustle, parisHour };
+  window.WorldSky = { state, veil, backdrop, asleep, bustle, parisHour, deepNight };
 })();
