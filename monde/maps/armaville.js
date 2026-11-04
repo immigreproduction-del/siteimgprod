@@ -1,12 +1,13 @@
 /* Armadillo, le centre-ville (id armaville) : le saloon et la grande rue, carrefour de la région western.
    Le décor est une illustration (assets/monde/armaville/decor.webp, ciel détouré : le vrai ciel passe derrière) ;
-   devant.webp garde ce qui repasse devant les joueurs (poteaux, balustrades, rampes, tonneaux, caisses, buissons, rochers).
+   devant.webp est une planche : chaque objet qui repasse devant les joueurs (poteaux, balustrades, rampes, tonneaux, caisses,
+   buissons, rochers) y a son détourage, et ne se repeint que sur qui est derrière le pied de cet objet (COVERS).
    Les liaisons :
    - le bord gauche mène à la gare d'Armadillo, par son allée ; on en revient à gauche, au pied de la grange ;
    - le bord droit mène au bord droit du Dispensaire, et on en revient à droite, sur les ornières de la rue.
    Toute la carte est en 2,5D (physics.js, zone walk auto à deux niveaux) : sur la terre, ← / → vont de côté et ↑ / ↓ en
    profondeur ; les marches montent au porche, et la grande rue s'enfonce jusqu'au bureau du shérif, tout au fond (on y
-   rapetisse beaucoup). Un saut contre le fond retombe sur le porche, l'escalier extérieur (il se marche jusqu'au balcon),
+   rapetisse beaucoup). Un saut contre le fond retombe sur le porche, l'escalier extérieur (↑ à son pied, puis il se marche),
    les tonneaux, les caisses, les enseignes, les corniches, les toits, le réverbère…
    Les portes (↑ contre le fond, la flèche jaune le dit ; sur le balcon, ↑ devant la porte) :
    - les battants du saloon en bas, sa porte du balcon en haut, le bureau du shérif au fond. Leurs cartes viendront :
@@ -59,40 +60,51 @@
   // ---------- Géométrie ----------
   // Deux niveaux : la terre, le plancher du porche (reliés par les marches). La terre longe le porche, le coin du saloon,
   // le tonneau, puis s'enfonce jusqu'au pied du bureau du shérif, et revient par le trottoir de droite.
-  const PORCH = { x1: 138, x2: 1400, back: 900, front: 926 };
+  const PORCH = { x1: 138, x2: 1400, back: 898, front: 918, stepFront: 926 };
   const DOORWAY = { x1: 925, x2: 1115, back: 887 };
-  const STAIRS = { x1: 968, x2: 1150 };
+  const STAIRS = { x1: 962, x2: 1150 };
   const FRONT = 1120;
   const FAR = 815;
-  const DIRT = [[0, 905], [92, 908], [100, 950], [1300, 950], [1400, 938], [1432, 936], [1470, 908], [1500, 886], [1516, 866], [1568, 866], [1571, FAR],
+  // La terre contourne le pied de ce qui y est posé (tonneaux, caisses, rampes) : on ne peut pas se glisser dans un objet.
+  const DIRT = [[0, 905], [92, 908], [100, 950], [402, 950], [406, 984], [730, 984], [734, 950], [926, 950], [930, 987], [962, 987], [962, 950],
+    [1150, 950], [1150, 985], [1218, 985], [1222, 950], [1300, 950], [1400, 938], [1432, 936], [1470, 908], [1500, 886], [1516, 866], [1568, 866], [1571, FAR],
     [1830, FAR], [1836, 856], [1884, 858], [1948, 902], [2000, 904]];
   const dirtBack = (x) => lerpLine(DIRT, x);
   const inStairs = (x) => x >= STAIRS.x1 && x <= STAIRS.x2;
   const inPorch = (x) => x >= PORCH.x1 && x <= PORCH.x2;
   // Le renfoncement de la porte : le fond y recule en douceur, on le longe sans buter.
-  const porchBack = (x) => PORCH.back + (DOORWAY.back - PORCH.back) * smooth(DOORWAY.x1 - 30, DOORWAY.x1, x) * (1 - smooth(DOORWAY.x2, DOORWAY.x2 + 30, x));
+  // À droite du dernier poteau, le plancher remonte avec la perspective.
+  const porchRise = (x) => Math.max(0, x - 1290) * 0.17;
+  // La caisse haute occupe tout le plancher : on passe devant elle, pas entre elle et le mur.
+  const inCrate = (x) => x >= 648 && x <= 778;
+  const porchBack = (x) => (inCrate(x) ? 914 : PORCH.back + (DOORWAY.back - PORCH.back) * smooth(DOORWAY.x1 - 30, DOORWAY.x1, x) * (1 - smooth(DOORWAY.x2, DOORWAY.x2 + 30, x)) - porchRise(x));
+  // Le plancher s'arrête à sa balustrade ; devant la porte, il va jusqu'aux marches.
+  const porchFront = (x) => (x >= 940 && x <= 1170 ? PORCH.stepFront : x > 1290 ? 905 - (x - 1290) * 0.13 : PORCH.front - Math.max(0, x - 1240) * 0.26);
   function backAt(x, lane) {
     if (inStairs(x)) return porchBack(x);
-    if (inPorch(x) && lane <= PORCH.front + 1) return porchBack(x);
+    if (inPorch(x) && lane <= porchFront(x) + 1) return porchBack(x);
     return dirtBack(x);
   }
+  // Du plancher, on ne descend pas à travers ce qui est posé juste devant.
+  const BARRED = [[402, 734], [926, 962], [1150, 1222]];
+  const barred = (x) => BARRED.some(([a, b]) => x >= a && x <= b);
   const levelOf = (x, lane) => {
-    if (inPorch(x) && lane <= PORCH.front + 1) return "porch";
+    if (inPorch(x) && lane <= porchFront(x) + 1) return "porch";
     if (inStairs(x) && lane < dirtBack(x) + 36) return "stairs";
     return "dirt";
   };
   // La taille selon la profondeur : la vraie perspective de l'illustration, relevée sur ses tonneaux et ses portes.
-  const CURVE = [[FAR, 0.3], [860, 0.46], [900, 0.62], [950, 0.82], [985, 0.92], [FRONT, 1.18]];
+  const CURVE = [[FAR, 0.36], [860, 0.56], [900, 0.78], [950, 1], [985, 1.1], [FRONT, 1.3]];
   const curve = (y) => lerpLine(CURVE, y);
-  const PORCH_SCALE = 0.86;
+  const PORCH_SCALE = 1.02;
   function scaleAt(x, lane) {
     const level = levelOf(x, lane);
     if (level === "porch") return PORCH_SCALE;
-    if (level === "stairs") return PORCH_SCALE + (curve(985) - PORCH_SCALE) * smooth(PORCH.front, 985, lane);
+    if (level === "stairs") return PORCH_SCALE + (curve(985) - PORCH_SCALE) * smooth(PORCH.stepFront, 985, lane);
     return curve(lane);
   }
   // Là-haut (balcon, escalier, toits) : un peu plus loin que le porche ; dans la rue, la taille du pied du fond.
-  const airScale = (x, y) => (x > 1505 ? curve(dirtBack(x)) : 0.78 + (PORCH_SCALE - 0.78) * smooth(640, 900, y));
+  const airScale = (x, y) => (x > 1505 ? curve(dirtBack(x)) : 0.98 + (PORCH_SCALE - 0.98) * smooth(640, 900, y));
 
   const floors = path(DIRT, { solid: true });
   const ZONE = {
@@ -108,34 +120,36 @@
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
 
-  // L'escalier extérieur : une pente qu'on prend en sautant depuis le porche, jusqu'au balcon.
-  const stairway = path([[116, 892], [320, 596]]);
-  const balcony = path([[320, 596], [1268, 596], [1410, 622], [1492, 650]]);
+  // depth : la profondeur de qui se tient sur cette surface (voir COVERS). L'escalier extérieur suit ses marches : ↑ à son
+  // pied, sur le porche, y pose ; → monte, ← redescend. Il arrive devant les enseignes, puis le balcon passe derrière sa balustrade.
+  const STEP_DEPTH = 945;
+  const STAIR_LINE = [[172, 896], [372, 597]];
+  const stairway = path(STAIR_LINE, { depth: STEP_DEPTH });
+  const balcony = [...path([[372, 597], [507, 596]], { depth: STEP_DEPTH }), ...path([[507, 596], [1268, 596], [1410, 622], [1492, 650]], { depth: 870 })];
   const BALCONY_DOOR = { x1: P(932), x2: P(1098), y1: P(596) - 2, y2: P(596) + 2 };
-  const barrelTops = [span(416, 486, 852), span(490, 576, 852)];
-  const crateLow = span(622, 722, 884, { seat: true });
-  const crateHigh = span(664, 764, 814, { seat: true });
-  const streetBarrels = [span(1520, 1566, 798), span(1840, 1880, 796), span(1952, 2000, 822)];
-  const lampArm = path([[1438, 428], [1546, 420]]);
-  const lampTop = span(1462, 1484, 406);
-  const signs = [span(338, 478, 548), span(338, 478, 490), span(338, 476, 430), path([[345, 380], [470, 364]])[0]];
+  const barrelTops = [span(416, 486, 852, { depth: 990 }), span(490, 576, 852, { depth: 990 })];
+  const crateLow = span(622, 722, 884, { seat: true, depth: 990 });
+  const crateHigh = span(664, 764, 814, { seat: true, depth: 915 });
+  const streetBarrels = [span(1520, 1566, 798, { depth: 861 }), span(1840, 1880, 796, { depth: 853 }), span(1952, 2000, 822, { depth: 905 })];
+  const lampArm = path([[1438, 428], [1546, 420]], { depth: 915 });
+  const lampTop = span(1462, 1484, 406, { depth: 915 });
+  const signs = [span(338, 478, 548, { depth: STEP_DEPTH }), span(338, 478, 490, { depth: STEP_DEPTH }), span(338, 476, 430, { depth: STEP_DEPTH }), path([[345, 380], [470, 364]], { depth: STEP_DEPTH })[0]];
   const saloonSign = path([[888, 294], [1135, 308]]);
   const roofs = [
     ...path([[190, 402], [340, 372]]), ...path([[305, 340], [440, 190], [630, 300]]), ...path([[565, 334], [735, 304]]),
     ...path([[716, 272], [1270, 312]]), ...path([[770, 240], [860, 216]]), ...path([[822, 158], [1186, 190]]), ...path([[1150, 238], [1216, 258]]),
     ...path([[1215, 282], [1356, 232], [1428, 410]]),
   ];
-  const sills = [span(446, 532, 816), span(582, 662, 816), span(800, 860, 816), span(1282, 1322, 816), span(1346, 1388, 816),
+  const sills = [span(446, 532, 816, { depth: 905 }), span(582, 662, 816, { depth: 905 }), span(800, 860, 816, { depth: 905 }), span(1282, 1322, 816, { depth: 905 }), span(1346, 1388, 816, { depth: 905 }),
     span(624, 708, 378), span(786, 876, 376), span(922, 1102, 402), span(1140, 1224, 384)];
   const barnRoof = path([[0, 446], [200, 540]]);
   const fence = span(0, 98, 830);
   const awning = path([[1836, 700], [2000, 616]]);
   const rightRoof = path([[1940, 472], [1998, 398]]);
   const SEATS = [crateLow, crateHigh];
-  const UPPER = new Set([...balcony, ...stairway, ...roofs, ...signs, ...saloonSign, ...lampArm, lampTop, ...barnRoof]);
   const surfaces = [
     ...floors,
-    span(PORCH.x1, PORCH.x2, PORCH.back + 1),
+    span(PORCH.x1, PORCH.x2, PORCH.back + 1, { depth: 905 }),
     ...stairway, ...balcony, ...barrelTops, crateLow, crateHigh, ...streetBarrels, ...lampArm, lampTop,
     ...signs, ...saloonSign, ...roofs, ...sills, ...barnRoof, fence, ...awning, ...rightRoof,
   ];
@@ -318,7 +332,7 @@
   // Le tenancier : toutes les 83 s, il sort par les battants balayer le porche, puis rentre.
   const BAR_PERIOD = 83;
   const BAR_OUT = 6;
-  const BAR_ROUTE = legs([[1012, 890, 0.6], [1010, 908], [846, 908, 3, "sweep"], [700, 908, 5, "sweep"], [846, 908, 3, "sweep"], [1010, 908], [1012, 890, 0.3]], 118);
+  const BAR_ROUTE = legs([[1012, 890, 0.6], [1010, 908], [880, 908, 3, "sweep"], [800, 908, 5, "sweep"], [880, 908, 3, "sweep"], [1010, 908], [1012, 890, 0.3]], 118);
   const BAR_TOTAL = BAR_ROUTE[BAR_ROUTE.length - 1].leave;
   const BAR_LINES = ["Pas de bagarre sur mon parquet.", "Et ma poussière, elle se balaie toute seule ?", "On ne crache pas. Même toi.", "Tu consommes, ou tu décores ?", "Le piano est accordé. C'est le pianiste qui ne l'est pas."];
   function barmanAt(t) {
@@ -406,6 +420,7 @@
 
   // ---------- Ce qu'on peut faire contre le fond (↑) ----------
   const SPOTS = [
+    { id: "escalier", level: "porch", x1: 150, x2: 205 },
     { id: "cote", level: "porch", x1: 342, x2: 424, lines: ["La porte de service. Verrouillée.", "Ça sent la cave.", "Quelqu'un ronfle, derrière.", "Livraisons le mardi. Quel mardi ?"] },
     { id: "fenetre", level: "porch", x1: 446, x2: 536, lines: ["Une partie de cartes. Personne ne sourit.", "Un type te regarde. Il range un as.", "De la fumée. Beaucoup de fumée."] },
     { id: "fenetre", level: "porch", x1: 582, x2: 664, lines: ["Un billard. Il manque une boule.", "Quelqu'un dort sur le feutre.", "On te fait signe de partir."] },
@@ -417,7 +432,7 @@
     { id: "fenetre", level: "porch", x1: 1344, x2: 1392, lines: ["Un escalier, au fond. Ça monte aux chambres.", "Personne. Enfin, plus personne."] },
     { id: "forge", level: "dirt", x1: 0, x2: 96, lines: ["SHILLING & SONS. Fermé pour cause de Sons.", "Ça sent le fer et le cheval.", "Quelqu'un tape, de l'autre côté. Clang."] },
     { id: "tonneau", level: "dirt", x1: 410, x2: 582, lines: ["Bonk. Vide.", "Bonk. Plein. De quoi ?", "Ça sent le whisky. Ou le dissolvant."] },
-    { id: "caisse", level: "dirt", x1: 618, x2: 768, lines: ["BOUTEILLES. FRAGILE. Ça cliquette moins qu'hier.", "Expédié de Kafville. Enfin, de ce qu'il en reste.", "Ça sent la corde et l'ennui."] },
+    { id: "caisse", level: "dirt", x1: 618, x2: 734, lines: ["BOUTEILLES. FRAGILE. Ça cliquette moins qu'hier.", "Expédié de Kafville. Enfin, de ce qu'il en reste.", "Ça sent la corde et l'ennui."] },
     { id: "reverbere", level: "dirt", x1: 1440, x2: 1506 },
     { id: "tonneau", level: "dirt", x1: 1516, x2: 1570, lines: ["Bonk. Quelqu'un a gravé « KAF ».", "Plein de clous. Pourquoi ?"] },
     { id: "fenetreSherif", level: "dirt", x1: 1565, x2: 1612, lines: ["Une cellule. Un type joue de l'harmonica dedans.", "Des affiches. Il y a ta tête sur l'une d'elles."] },
@@ -461,6 +476,15 @@
     const head = person.body.y / K - topOf(person) * s / K - 30;
     const key = `${spot.id}-${person.id}`;
     switch (spot.id) {
+      case "escalier": {
+        if (!person.isMe) return;
+        const b = person.body;
+        const x0 = Math.max(x, 178);
+        b.x = b.prevX = P(x0);
+        b.y = b.prevY = P(lerpLine(STAIR_LINE, x0));
+        Object.assign(b, { ground: stairway[0], climb: false, aisle: false, hop: false, vx: 0, vy: 0, fromLane: undefined });
+        return;
+      }
       case "battants":
         swings.push = t;
         sfx("grincement", 1012, 800, 0.8);
@@ -545,7 +569,7 @@
     const body = person.body;
     const x = body.x / K;
     const lane = laneOf(body) / K;
-    const onStairs = body.aisle && !body.hop && inStairs(x) && lane > PORCH.front + 4 && lane < 982;
+    const onStairs = body.aisle && !body.hop && inStairs(x) && lane > PORCH.stepFront + 4 && lane < 982;
     const idle = !(body.k & (KEY.left | KEY.right | KEY.up | KEY.jump | KEY.down)) && Math.abs(body.vx) < 5 && Math.abs(body.vy) < 5;
     if (!onStairs || !idle) {
       stillSince.delete(person.id);
@@ -563,7 +587,26 @@
   const upHeld = new Map();
   const stepAt = new Map();
   const nearDoor = new Map();
+  let myLane = null;
+  // Sur le plancher, ↓ bute contre ce qui est posé devant (tonneaux, caisses, rampes) au lieu de passer à travers.
+  function holdOnPorch(me) {
+    const b = me?.body;
+    if (!b?.aisle || b.hop) { myLane = null; return; }
+    const x = b.x / K;
+    const edge = porchFront(x) + 1;
+    if (myLane !== null && myLane <= edge && b.y / K > edge && barred(x)) {
+      b.y = b.prevY = b.lane = P(edge - 1);
+      b.vy = 0;
+    }
+    // Là où le plancher remonte, on remonte avec lui en le longeant.
+    if (x > 1216 && inPorch(x) && b.y / K <= edge) {
+      const most = P(porchFront(x + 24));
+      if (b.y > most) b.y = b.lane = most;
+    }
+    myLane = b.y / K;
+  }
   function people(crowd, t) {
+    holdOnPorch(crowd.find((p) => p.isMe));
     watch(crowd, {
       sit: (person, ground) => sitOn(person, ground, t),
       land: (person, ground) => {
@@ -581,7 +624,7 @@
           const spot = spotAt(body);
           if (spot) useSpot(person, spot, t);
         }
-      }
+      } else if (up && !body.hop && spotAt(body)?.id === "escalier") useSpot(person, spotAt(body), t);
       upHeld.set(person.id, up);
       stairsSit(person, t);
       const x = body.x / K;
@@ -1112,52 +1155,92 @@
   }
 
   // ---------- Devant les personnages ----------
-  // Ce qui repasse devant qui est derrière (calque devant.webp) : { x1, y1, x2, y2, base } ; base, la profondeur à partir
-  // de laquelle on passe devant lui.
+  // Chaque objet qui repasse devant qui est derrière lui a son propre détourage sur la planche devant.webp :
+  // x, y, w, h sa place sur l'illustration ; sx, sy, sw, sh sa place sur la planche ; base, la profondeur de son pied.
   const COVERS = [
-    [98, 766, 142, 960, 958], [116, 532, 325, 908, 930], [300, 600, 342, 960, 958], [492, 600, 522, 860, 950], [765, 600, 812, 960, 958],
-    [1250, 600, 1294, 962, 960], [1400, 630, 1433, 936, 935], [800, 812, 912, 926, 928], [1190, 812, 1256, 926, 928], [1286, 806, 1404, 926, 928],
-    [905, 796, 968, 988, 986], [1153, 796, 1224, 984, 982], [405, 842, 590, 986, 975], [620, 878, 724, 982, 980], [660, 806, 768, 912, 930],
-    [748, 920, 842, 996, 985], [824, 966, 876, 992, 988], [0, 972, 86, 1069, 1058], [70, 1012, 285, 1090, 1080],
-    [330, 478, 1262, 600, 880], [1262, 500, 1500, 668, 880], [1436, 404, 1548, 906, 906],
-    [1512, 792, 1572, 866, 862], [1836, 790, 1886, 856, 852], [1950, 815, 2000, 906, 900],
-  ].map(([x1, y1, x2, y2, base]) => ({ x1, y1, x2, y2, base }));
+    { id: "poteau-escalier", base: 954, x: 97.66, y: 765.63, w: 35.94, h: 186.72, sx: 843, sy: 0, sw: 46, sh: 239 },
+    { id: "poteau-1", base: 960, x: 298.44, y: 519.53, w: 82.03, h: 439.84, sx: 485, sy: 0, sw: 105, sh: 563 },
+    { id: "poteau-2", base: 930, x: 445.31, y: 503.91, w: 127.34, h: 342.19, sx: 677, sy: 0, sw: 163, sh: 438 },
+    { id: "poteau-3", base: 958, x: 715.63, y: 485.94, w: 142.97, h: 472.66, sx: 144, sy: 0, sw: 183, sh: 605 },
+    { id: "poteau-balcon", base: 940, x: 1000.78, y: 495.31, w: 40.63, h: 96.88, sx: 1693, sy: 0, sw: 52, sh: 124 },
+    { id: "poteau-4", base: 962, x: 1203.91, y: 504.69, w: 118.75, h: 457.03, sx: 330, sy: 0, sw: 152, sh: 585 },
+    { id: "poteau-coin", base: 934, x: 1378.91, y: 540.63, w: 63.28, h: 392.97, sx: 593, sy: 0, sw: 81, sh: 503 },
+    { id: "reverbere", base: 910, x: 1435.94, y: 403.91, w: 110.16, h: 505.47, sx: 0, sy: 0, sw: 141, sh: 647 },
+    { id: "poutre", base: 940, x: 298.44, y: 585.94, w: 1174.22, h: 70.31, sx: 0, sy: 773, sw: 1503, sh: 90 },
+    { id: "balcon-1", base: 940, x: 521.88, y: 503.91, w: 246.09, h: 92.97, sx: 161, sy: 650, sw: 315, sh: 119 },
+    { id: "balcon-2", base: 940, x: 805.47, y: 503.91, w: 196.88, h: 86.72, sx: 1011, sy: 650, sw: 252, sh: 111 },
+    { id: "balcon-3", base: 940, x: 1040.63, y: 513.28, w: 209.38, h: 88.28, sx: 740, sy: 650, sw: 268, sh: 113 },
+    { id: "balcon-4", base: 940, x: 1286.72, y: 523.44, w: 118.75, h: 96.88, sx: 1748, sy: 0, sw: 152, sh: 124 },
+    { id: "balcon-5", base: 940, x: 1427.34, y: 545.31, w: 36.72, h: 90.63, sx: 479, sy: 650, sw: 47, sh: 116 },
+    { id: "porche-gauche", base: 930, x: 805.47, y: 814.84, w: 107.03, h: 98.44, sx: 1553, sy: 0, sw: 137, sh: 126 },
+    { id: "porche-droite", base: 930, x: 1180.47, y: 816.41, w: 78.13, h: 89.06, sx: 637, sy: 650, sw: 100, sh: 114 },
+    { id: "porche-angle", base: 930, x: 1286.72, y: 807.81, w: 123.44, h: 93.75, sx: 0, sy: 650, sw: 158, sh: 120 },
+    { id: "rampe-gauche", base: 986, x: 908.59, y: 800, w: 54.69, h: 184.38, sx: 892, sy: 0, sw: 70, sh: 236 },
+    { id: "rampe-droite", base: 982, x: 1152.34, y: 800, w: 67.97, h: 180.47, sx: 965, sy: 0, sw: 87, sh: 231 },
+    { id: "tonneaux", base: 982, x: 408.59, y: 844.53, w: 171.88, h: 136.72, sx: 1055, sy: 0, sw: 220, sh: 175 },
+    { id: "caisse-haute", base: 913, x: 661.72, y: 808.59, w: 104.69, h: 104.69, sx: 1416, sy: 0, sw: 134, sh: 134 },
+    { id: "caisse-basse", base: 982, x: 619.53, y: 873.44, w: 105.47, h: 107.81, sx: 1278, sy: 0, sw: 135, sh: 138 },
+    { id: "tonneau-rue-1", base: 860, x: 1514.84, y: 796.88, w: 50.78, h: 62.5, sx: 1786, sy: 773, sw: 65, sh: 80 },
+    { id: "tonneau-rue-2", base: 852, x: 1835.16, y: 792.97, w: 43.75, h: 58.59, sx: 1854, sy: 773, sw: 56, sh: 75 },
+    { id: "tonneau-rue-3", base: 904, x: 1944.53, y: 817.97, w: 55.47, h: 85.16, sx: 1266, sy: 650, sw: 71, sh: 109 },
+    { id: "buisson-porche", base: 986, x: 744.53, y: 918.75, w: 97.66, h: 66.41, sx: 1506, sy: 773, sw: 125, sh: 85 },
+    { id: "buisson-terre", base: 1060, x: 0, y: 972.66, w: 82.03, h: 89.84, sx: 529, sy: 650, sw: 105, sh: 115 },
+    { id: "rochers-porche", base: 992, x: 807.03, y: 968.75, w: 57.03, h: 21.88, sx: 94, sy: 866, sw: 73, sh: 28 },
+    { id: "rocher-1", base: 1076, x: 100, y: 1012.5, w: 116.41, h: 64.06, sx: 1634, sy: 773, sw: 149, sh: 82 },
+    { id: "rocher-2", base: 1088, x: 71.88, y: 1058.59, w: 71.09, h: 30.47, sx: 0, sy: 866, sw: 91, sh: 39 },
+    { id: "rocher-3", base: 1076, x: 206.25, y: 1040.63, w: 77.34, h: 35.94, sx: 1913, sy: 773, sw: 99, sh: 46 },
+    { id: "rocher-4", base: 1055, x: 575.78, y: 1036.72, w: 25.78, h: 19.53, sx: 170, sy: 866, sw: 33, sh: 25 },
+    { id: "rocher-5", base: 1102, x: 418.75, y: 1090.63, w: 36.72, h: 13.28, sx: 240, sy: 866, sw: 47, sh: 17 },
+    { id: "cailloux", base: 964, x: 1337.5, y: 948.44, w: 24.22, h: 14.84, sx: 206, sy: 866, sw: 31, sh: 19 },
+  ];
+  // La profondeur de chacun : celle de ses pieds au sol, celle de la surface où il se tient ; en l'air, celle d'où il est parti.
+  const depths = new Map();
+  function depthOf(person) {
+    const b = person.body;
+    let depth = depths.get(person.id);
+    if (b.aisle) depth = laneOf(b) / K;
+    else if (b.ground) depth = b.ground.depth ?? 880;
+    else if (depth === undefined) depth = (b.lane ?? P(950)) / K;
+    depths.set(person.id, depth);
+    return depth;
+  }
   function figures(crowd, t) {
     const list = [];
     for (const p of crowd) {
       const b = p.body;
       const x = b.x / K;
       const y = b.y / K;
-      let lane;
-      let s;
-      if (b.aisle) {
-        lane = laneOf(b) / K;
-        s = scaleAt(x, lane);
-      } else {
-        // Là-haut, on est derrière les balustrades ; ailleurs en l'air, à la profondeur d'où l'on a sauté.
-        lane = UPPER.has(b.ground) || y < 660 ? 870 : (b.lane ?? P(950)) / K;
-        s = airScale(x, y);
-      }
-      list.push({ x, lane, top: y - topOf(p) * s / K, bottom: y, half: 26 * s / K * 0.64 });
+      const s = b.aisle ? scaleAt(x, laneOf(b) / K) : airScale(x, y);
+      list.push({ x, lane: depthOf(p), top: y - topOf(p) * s * 1.15 / K, bottom: y + 8, half: 34 * s / K });
     }
     for (const w of locals(t)) {
       const tall = w.weed ? w.weed.r * 2 : 190;
-      list.push({ x: w.x, lane: w.lane, top: (w.y ?? w.lane) - tall * w.s, bottom: w.y ?? w.lane, half: (w.weed ? w.weed.r : 40) * w.s });
+      list.push({ x: w.x, lane: w.lane, top: (w.y ?? w.lane) - tall * w.s, bottom: (w.y ?? w.lane) + 8, half: (w.weed ? w.weed.r : 54) * w.s });
     }
     const co = coachAt(t);
     if (co) list.push({ x: co.x, lane: co.y, top: co.y - 60, bottom: co.y, half: 60 });
     return list;
   }
+  const crosses = (a, b) => a.x + a.half > b.x - b.half && a.x - a.half < b.x + b.half && a.bottom > b.top && a.top < b.bottom;
+  // Un objet ne se repeint que sur qui est derrière lui, jamais sur qui se tient devant.
   function covers(ctx, crowd, t) {
     const image = art().devant;
     if (!image) return;
-    const s = (image.naturalWidth || image.width) / 2000;
     const all = figures(crowd, t);
     for (const cv of COVERS) {
-      const over = (f) => f.x + f.half > cv.x1 && f.x - f.half < cv.x2 && f.bottom > cv.y1 && f.top < cv.y2;
-      const behind = all.some((f) => f.lane < cv.base && over(f));
-      if (!behind || all.some((f) => f.lane >= cv.base && over(f))) continue;
-      ctx.drawImage(image, cv.x1 * s, cv.y1 * s, (cv.x2 - cv.x1) * s, (cv.y2 - cv.y1) * s, P(cv.x1), P(cv.y1), P(cv.x2 - cv.x1), P(cv.y2 - cv.y1));
+      const touches = (f) => f.x + f.half > cv.x && f.x - f.half < cv.x + cv.w && f.bottom > cv.y && f.top < cv.y + cv.h;
+      const near = all.filter(touches);
+      const behind = near.filter((f) => f.lane < cv.base);
+      if (!behind.length) continue;
+      const front = near.filter((f) => f.lane >= cv.base);
+      const hidden = behind.filter((f) => !front.some((g) => crosses(f, g)));
+      if (!hidden.length) continue;
+      ctx.save();
+      ctx.beginPath();
+      for (const f of hidden) ctx.rect(P(f.x - f.half), P(f.top), P(f.half * 2), P(f.bottom - f.top));
+      ctx.clip();
+      ctx.drawImage(image, cv.sx, cv.sy, cv.sw, cv.sh, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
+      ctx.restore();
     }
   }
   function animateFront(ctx, t, crowd) {
@@ -1353,7 +1436,7 @@
     name: "Armadillo",
     art: {
       decor: "/assets/monde/armaville/decor.webp?v=1",
-      devant: "/assets/monde/armaville/devant.webp?v=1",
+      devant: "/assets/monde/armaville/devant.webp?v=2",
       lampe: "/assets/monde/armaville/lampe.webp?v=1",
       battants: "/assets/monde/armaville/battants.webp?v=1",
       vitres: "/assets/monde/armaville/vitres.webp?v=1",
@@ -1381,7 +1464,12 @@
     paintBack,
     animate,
     animateFront,
-    hideFront: (ctx, t) => covers(ctx, lastCrowd, t),
+    // Le soir, le moteur repeint les persos par-dessus les lumières : ce qui passe devant eux les efface de ce calque-là,
+    // sinon on les verrait à travers (un objet, ou un habitant du lieu devant eux).
+    hideFront: (ctx, t) => {
+      drawLocals(ctx, t, performance.now(), (w) => inFront(w, lastCrowd));
+      covers(ctx, lastCrowd, t);
+    },
     animateLight: light,
     leave() { going = null; },
   });
