@@ -535,6 +535,11 @@
       const osc = vocal(o, { dur: 1.1, f0: 300, f1: 220, from: [300, 700, 2400], to: [350, 650, 2300], vol: 0.14 });
       wobble(osc.frequency, 6, 18, 0, 1.1);
     },
+    // Une feuille qu'on prend, qu'on tourne, qu'on repose.
+    papier: (o) => {
+      hiss(o, { dur: 0.14, vol: 0.09, freq: 3200, f1: 5200, q: 0.7, attack: 0.01 });
+      hiss(o, { t0: 0.09, dur: 0.12, vol: 0.05, freq: 2400, f1: 1500, q: 0.6, attack: 0.01 });
+    },
     // Noël : le papier du paquet qu'on déchire, les grelots, le frisson, la boule de neige qui s'écrase.
     unwrap: (o) => {
       hiss(o, { dur: 0.22, vol: 0.12, freq: 2600, f1: 4200, q: 0.7, attack: 0.02 });
@@ -1186,7 +1191,7 @@
         }),
         every(9, 22, () => hiss(placed(out, 0.4), { dur: 1.8, vol: 0.03, type: "bandpass", freq: 1500, f1: 2200, q: 4, attack: 0.6 }))];
     },
-    // Le bureau du shérif : une pièce calme, le vent sous la porte, le plancher, les clés, l'harmonica du docteur en cellule.
+    // Le bureau du shérif : une pièce calme, le vent sous la porte, le plancher, les clés.
     sherif: (bus) => {
       const out = audio.createGain();
       out.gain.value = 1.1;
@@ -1194,8 +1199,7 @@
       const room = loop(out, { type: "bandpass", freq: 360, q: 0.6, vol: 0.04 });
       return [room, lfo(room.gain.gain, 0.07, 0.015), hush(room, 0.04),
         every(10, 24, () => SFX.grincement(placed(out, 0.14))),
-        every(14, 34, lively(() => SFX.clink(placed(out, 0.1)))),
-        every(30, 70, () => SFX.harmonica(placed(out, 0.2)))];
+        every(14, 34, lively(() => SFX.clink(placed(out, 0.1))))];
     },
     // Le saloon : la salle pleine, les verres, les jetons, le plancher, et le piano mécanique.
     saloon: (bus) => {

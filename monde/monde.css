@@ -672,3 +672,14 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Bureau du shérif : les lettres et les avis de recherche, lus en grand par-dessus la toile. */
+.monde-papier { position: absolute; top: 50%; left: 50%; z-index: 6; display: flex; width: var(--cw); height: var(--ch); flex-direction: column; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius); background: rgba(14, 8, 5, .68); cursor: pointer; transform: translate(-50%, -50%); }
+.monde-papier[hidden] { display: none; }
+.monde-papier img { display: block; min-height: 0; max-width: 90%; max-height: calc(100% - 44px); flex: 0 1 auto; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .6)); user-select: none; -webkit-user-drag: none; }
+.monde-papier-in { animation: monde-papier-in .24s cubic-bezier(.2, .9, .3, 1.15); }
+@keyframes monde-papier-in { from { opacity: 0; transform: translateY(16px) rotate(-2.2deg) scale(.95); } to { opacity: 1; transform: none; } }
+.monde-papier p { flex: none; margin: 8px 0 0; padding: 3px 12px; border-radius: 999px; background: rgba(20, 10, 6, .82); color: #f3dcae; font-size: 13px; font-weight: 700; white-space: nowrap; }
+/* Sur téléphone, la toile est trop petite pour lire : la feuille prend tout l'écran. */
+@media (max-width: 760px) { .monde-papier { position: fixed; inset: 0; z-index: 60; width: auto; height: auto; border-radius: 0; background: rgba(14, 8, 5, .9); transform: none; } .monde-papier img { max-width: 96%; } }
+@media (prefers-reduced-motion: reduce) { .monde-papier-in { animation: none; } }

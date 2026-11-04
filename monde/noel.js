@@ -1266,7 +1266,7 @@
     sherif: (ctx, t) => {
       hatOn(ctx, 218, 178, 26, -0.1, t);
       stocking(ctx, 512, 232, t, 0.6, "#e0262f");
-      buche(ctx, 300, 432, t);
+      buche(ctx, 372, 436, t);
     },
     // Armadillo : une couronne sur la porte du docteur, un bonnet sur la cloche du poteau.
     armadillo: (ctx, t) => {
