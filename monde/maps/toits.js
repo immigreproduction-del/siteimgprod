@@ -23,7 +23,7 @@
    - sans touche : les jets de vapeur (égout, clim du supermarché) propulsent ; monter sur le panneau allume tout le
      néon et fait pleuvoir des pièces ; monter à l'antenne passe ON AIR en direct (Immigré FM s'y entend) ;
      le store rebondit ; les pigeons s'envolent.
-   La nuit, les fenêtres s'éteignent, le Kafé reste en veilleuse, le supermarché reste allumé ; le réverbère, le néon, ON AIR et l'étoile brillent, et le
+   Le soir, les fenêtres et les vitrines s'allument ; vers 1 h, quand le quartier dort, les fenêtres s'éteignent, le Kafé passe en veilleuse et le supermarché reste allumé. Toute la nuit, le réverbère, le néon, ON AIR et l'étoile brillent, et le
    projecteur du Plateau balaie le ciel.
    Chemins : rue → benne → escalier de secours → toit → loge du Plateau, étoile, antenne râteau ;
    rue → corniche de la vitrine → enseigne SUPERMARCHÉ → toit du supermarché (ou l'échelle, ou la vapeur de
@@ -282,8 +282,10 @@
     const glass = (rect, keep = GLASS) => pickPixels(image, rect, keep, warmer);
     const cut = (item) => cutPiece(image, item);
     return {
-      // La nuit, seul le supermarché reste allumé : les fenêtres passent au noir, la vitrine du Kafé en veilleuse.
+      // Le soir, tout est allumé. Vers 1 h, seul le supermarché le reste : les fenêtres passent au noir, la vitrine du Kafé en veilleuse.
       storeDoor: glass([733, 693, 22, 36]),
+      windowsLit: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => glass(rect)).filter(Boolean),
+      shopsLit: CAFE_SHOPS.map((rect) => glass(rect, SHOP)).filter(Boolean),
       windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => pickPixels(image, rect, UNLIT, (r, g, b) => [r * 0.13, g * 0.15, b * 0.3 + 26])).filter(Boolean),
       shops: CAFE_SHOPS.map((rect) => pickPixels(image, rect, SHOP, (r, g, b) => [r * 0.3, g * 0.2, b * 0.16])).filter(Boolean),
       tv: pickPixels(image, TV, GLASS, (r, g) => [90 + (g - 212) * 0.8, 170 + (g - 212) * 0.6, 255]),
@@ -1566,7 +1568,20 @@
 
   const MOON = [50, 56, 84];
   // [x, y, rayon, couleur, force, étirement vertical], en coordonnées de l'image.
-  const NIGHT_LIGHTS = [
+  // Le soir, quand le quartier est debout.
+  const EVENING_LIGHTS = [
+    [LAMP.x, 650, 220, WARM_LIGHT, 0.34, 1.1],
+    [CAFE.shop, 720, 190, WARM_LIGHT, 0.32, 0.7],
+    [580, 690, 180, WARM_LIGHT, 0.26, 0.6],
+    [1282, 370, 210, PINK_LIGHT, 0.22, 0.6],
+    [ON_AIR.x, ON_AIR.y, 100, RED_LIGHT, 0.22, 1],
+    [STAR.x, STAR.y, 110, GOLD_LIGHT, 0.24, 1],
+    [TV[0] + 23, TV[1] + 34, 90, BLUE_LIGHT, 0.24, 1],
+    [30, 760, 80, WARM_LIGHT, 0.2, 1],
+    ...[...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map(([x, y, w, h]) => [x + w / 2, y + h / 2, 70, WARM_LIGHT, 0.16, 1]),
+  ];
+  // À partir de 1 h, quand il dort.
+  const DEEP_LIGHTS = [
     [LAMP.x, 650, 220, WARM_LIGHT, 0.34, 1.1],
     [CAFE.shop, 725, 120, WARM_LIGHT, 0.07, 0.7],
     [580, 700, 200, WARM_LIGHT, 0.34, 0.6],
@@ -1575,8 +1590,9 @@
     [STAR.x, STAR.y, 110, GOLD_LIGHT, 0.24, 1],
     [30, 760, 80, WARM_LIGHT, 0.2, 1],
   ];
-  let lightField = null;
-  function buildLightField(image) {
+  let eveningField = null;
+  let deepField = null;
+  function buildLightField(image, lights) {
     const field = document.createElement("canvas");
     field.width = W;
     field.height = Maps.H;
@@ -1585,7 +1601,7 @@
     g.fillRect(0, 0, W, Maps.H);
     g.scale(K, K);
     g.globalCompositeOperation = "lighter";
-    for (const [x, y, r, [red, green, blue], force, stretch] of NIGHT_LIGHTS) {
+    for (const [x, y, r, [red, green, blue], force, stretch] of lights) {
       g.save();
       g.translate(x, y);
       g.scale(1, stretch);
@@ -1634,12 +1650,19 @@
     nightOn = on;
     if (on < 0.01) return;
     const image = place();
-    if (image && !lightField) lightField = buildLightField(image);
-    if (lightField) {
+    if (image && !eveningField) {
+      eveningField = buildLightField(image, EVENING_LIGHTS);
+      deepField = buildLightField(image, DEEP_LIGHTS);
+    }
+    // Du soir au cœur de la nuit : le quartier s'éteint vers 1 h, quand il va dormir.
+    const deep = window.WorldSky?.deepNight?.() ?? 0;
+    if (eveningField) {
       ctx.save();
       ctx.globalCompositeOperation = "color-dodge";
-      ctx.globalAlpha = on;
-      ctx.drawImage(lightField, 0, 0, W, Maps.H);
+      ctx.globalAlpha = on * (1 - deep);
+      if (deep < 0.99) ctx.drawImage(eveningField, 0, 0, W, Maps.H);
+      ctx.globalAlpha = on * deep;
+      if (deep > 0.01) ctx.drawImage(deepField, 0, 0, W, Maps.H);
       ctx.restore();
     }
     searchlight(ctx, t, on);
@@ -1656,14 +1679,19 @@
       c.globalCompositeOperation = "source-over";
       c.globalAlpha = on;
       if (picked) {
+        c.globalAlpha = on * (1 - deep);
+        picked.windowsLit.forEach((piece) => drawPicked(c, piece));
+        picked.shopsLit.forEach((piece) => drawPicked(c, piece));
+        c.globalAlpha = on * deep;
         picked.windows.forEach((piece) => drawPicked(c, piece));
         picked.shops.forEach((piece) => drawPicked(c, piece));
+        c.globalAlpha = on;
         drawStore(c);
         drawPicked(c, picked.storeDoor);
         if (lit > 0.5) drawPicked(c, picked.lampGlass);
       }
-      // La télé ne se rallume que si on réveille le vieux monsieur.
-      if (t - tvAt < 60 || t - snowAt < 2.4) {
+      // Le soir, le vieux monsieur regarde sa télé. Une fois couché, elle ne se rallume que si on le réveille.
+      if ((deep < 0.5 && !oldAsleep(t)) || t - tvAt < 60 || t - snowAt < 2.4) {
         c.save();
         c.globalCompositeOperation = "screen";
         glow(c, TV[0] + 23, TV[1] + 34, 80, 0.4 * on, BLUE_LIGHT);
