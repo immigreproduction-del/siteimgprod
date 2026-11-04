@@ -46,7 +46,7 @@ Simulation locale avec `wrangler pages dev public` sur une copie de la branche, 
 - Les 829 fichiers du site sont identiques à ceux de `main`.
 - `functions/` compile depuis la racine, y compris l'import de `public/al-marj-core.js`, et les API répondent.
 - Les règles de `_headers` et `_redirects` sont lues dans `public/`.
-- 23 URL sur 24 sont identiques à la production, en-têtes compris. La dernière ne diffère que par le `nosniff` en double, qui vient de l'écriture du contrôle : la production l'envoie aussi en double.
+- 23 URL sur 24 sont identiques à la production, en-têtes compris. La dernière (`/assets/downloads/Immigre-App-latest.apk`) ne diffère que par l'en-tête `nosniff`, que la production envoie aussi en double.
 - Les fichiers privés ne sont plus servis, sauf `/_routes.json` en local. La production ne le sert pas aujourd'hui, à contrôler à l'étape 5.
 
 Cette simulation ne remplace pas le contrôle sur Cloudflare, ni une session réelle, ni les applications mobiles.
