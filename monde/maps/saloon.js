@@ -410,7 +410,7 @@
         return;
       case "horloge": {
         fx.pendulum = t;
-        const hour = window.WorldSky?.parisHour?.() ?? new Date().getHours();
+        const hour = window.WorldSky?.parisHour?.(Date.now() / 1000) ?? new Date().getHours();
         sfx("tintement", 577, 580, 0.5);
         say(key, x, head, `${Math.floor(hour) % 24} h ${String(Math.floor((hour % 1) * 60)).padStart(2, "0")}. Elle avance. Ou c'est toi qui retardes.`, t, { dur: 2.4 });
         return;
@@ -839,7 +839,7 @@
   // L'horloge donne l'heure de Paris, le balancier bat.
   const CLOCK = { x: 577, y: 580, r: 21 };
   function drawClock(c, t) {
-    const hour = window.WorldSky?.parisHour?.() ?? new Date().getHours() + new Date().getMinutes() / 60;
+    const hour = window.WorldSky?.parisHour?.(Date.now() / 1000) ?? new Date().getHours() + new Date().getMinutes() / 60;
     c.fillStyle = "#f4ead0";
     c.beginPath();
     c.arc(CLOCK.x, CLOCK.y, CLOCK.r - 3, 0, TAU);
