@@ -1291,9 +1291,10 @@
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
     // Les personnages, du fond vers l'avant (les plus bas devant).
-    const list = crowd.sort((left, right) => left.body.y - right.body.y || (left.isMe ? 1 : 0) - (right.isMe ? 1 : 0));
+    // Une carte en profondeur donne son ordre (map.peopleOrder), et repeint ses meubles entre deux joueurs (map.afterPerson).
+    const list = world.map.peopleOrder?.(crowd) || crowd.sort((left, right) => left.body.y - right.body.y || (left.isMe ? 1 : 0) - (right.isMe ? 1 : 0));
     // Une carte qui les dessine elle-même (map.drawsPeople, dans animate) : seulement les pseudos et bulles ici.
-    for (const person of world.map.drawsPeople ? [] : list) {
+    for (const [order, person] of (world.map.drawsPeople ? [] : list).entries()) {
       const body = person.body;
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
       // Sur la terre, les pieds s'enfoncent un peu dans l'herbe (en douceur, pour ne pas sauter au décollage).
@@ -1313,6 +1314,7 @@
       else Art.drawCharacter(peopleCtx, person, x, y, now);
       Arrosoir?.drawHeld(peopleCtx, person, x, y, now);
       if (depth !== 1) peopleCtx.restore();
+      world.map.afterPerson?.(peopleCtx, order);
     }
     if (lit) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -1188,21 +1188,31 @@
       return { lane, x1: x - half, x2: x + half, y1: y - (topOf(p) + 34) * s / K, y2: y + 6 };
     });
   }
-  // Dans animateFront, après les joueurs : devant chacun, ce qui est plus près que lui, du fond vers l'avant, limité à sa boîte.
-  function paintOver(ctx, crowd) {
-    const all = figures(crowd);
-    const list = [...scene, ...FURNITURE].sort((a, b) => a.lane - b.lane);
-    for (const f of all) {
-      const near = list.filter((item) => item.lane > f.lane && touches(item, f)
-        && !all.some((g) => g !== f && g.lane >= item.lane && touches(g, f)));
-      if (!near.length) continue;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(P(f.x1), P(f.y1), P(f.x2 - f.x1), P(f.y2 - f.y1));
-      ctx.clip();
-      for (const item of near) item.paint(ctx);
-      ctx.restore();
-    }
+  // Les joueurs et les meubles, du fond vers l'avant : les joueurs dans l'ordre de leur profondeur (peopleOrder) ; après chacun,
+  // ce qui est entre lui et le suivant repasse devant ceux déjà dessinés, et seulement là où ils sont (afterPerson).
+  let drawn = [];
+  function peopleOrder(crowd) {
+    const sorted = crowd.map((person, i) => ({ person, figure: figures([person])[0], i }))
+      .sort((a, b) => a.figure.lane - b.figure.lane || a.person.body.y - b.person.body.y || (a.person.isMe ? 1 : 0) - (b.person.isMe ? 1 : 0));
+    drawn = sorted.map((entry) => entry.figure);
+    crowd.splice(0, crowd.length, ...sorted.map((entry) => entry.person));
+    return crowd;
+  }
+  function afterPerson(ctx, order) {
+    const lane = drawn[order]?.lane;
+    if (lane === undefined) return;
+    const next = drawn[order + 1]?.lane ?? Infinity;
+    if (next <= lane) return;
+    const done = drawn.slice(0, order + 1);
+    const items = [...scene, ...FURNITURE].filter((item) => item.lane > lane && item.lane <= next && done.some((f) => touches(item, f)))
+      .sort((a, b) => a.lane - b.lane);
+    if (!items.length) return;
+    ctx.save();
+    ctx.beginPath();
+    for (const f of done) ctx.rect(P(f.x1), P(f.y1), P(f.x2 - f.x1), P(f.y2 - f.y1));
+    ctx.clip();
+    for (const item of items) item.paint(ctx);
+    ctx.restore();
   }
 
   // ---------- Le dessin ----------
@@ -1336,7 +1346,6 @@
   }
 
   function animateFront(ctx, t, crowd) {
-    paintOver(ctx, crowd);
     onImage(ctx, (c) => {
       drawBrawl(c, t);
       lights(c, t);
@@ -1410,6 +1419,8 @@
     climbs: [STAIR, ZONE],
     walls: [P(FOOT_X - 10), W - 14],
     keys: stairKeys,
+    peopleOrder,
+    afterPerson,
     depth: (y, body) => easedScale(body),
     bar: BAR,
     exits: [
