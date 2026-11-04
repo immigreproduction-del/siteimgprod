@@ -1446,9 +1446,9 @@
   // prochain train, où il en est, et dans combien de temps. Quand une ligne change, le chef l'efface et la réécrit à
   // la craie, lettre après lettre.
   const BOARD = { x: 174, y: 540, w: 194, h: 142 };
-  const SLATE = { x: 186, y: 578, w: 170, h: 92 };
+  const SLATE = { x: 178, y: 574, w: 186, h: 102 };
   // Dessiné dans son repère, puis posé ici, à l'échelle de la façade.
-  const BOARD_AT = { x: 488, y: 506, k: 0.78 };
+  const BOARD_AT = { x: 481, y: 502, k: 0.85 };
   const board = { canvas: null, rows: [], key: "" };
   function boardRows(t, train) {
     const next = nextDeparture(t, -1);
@@ -1456,10 +1456,10 @@
     let status = "À L'HEURE";
     // Le train de l'aller vient de Kafville : terminus, il ne prend personne.
     if (train && train.to !== "gare") {
-      status = train.state === "arrive" ? "ARRIVÉE DE KAFVILLE" : train.state === "quai" ? "TERMINUS" : "PARTI";
+      status = train.state === "arrive" ? "ARRIVÉE" : train.state === "quai" ? "TERMINUS" : "PARTI";
     } else if (train?.state === "quai") {
       time = hhmm(train.departure);
-      status = train.phase < T.close ? "À QUAI · EN VOITURE" : "DÉPART";
+      status = train.phase < T.close ? "EN VOITURE" : "DÉPART";
     } else if (train?.state === "arrive") {
       time = hhmm(train.departure);
       status = "ENTRE EN GARE";
@@ -1467,9 +1467,9 @@
     else if (next - t < PERIOD - T.announce) status = "EN APPROCHE";
     const left = (train?.to === "gare" && (train.state === "quai" || train.state === "arrive") ? train.departure : next) - t;
     const soon = train?.state === "depart" && train.to === "gare" ? "PROCHAIN : " + hhmm(next) : left < 60 ? `DANS ${Math.max(1, Math.ceil(left))} S` : `DANS ${Math.floor(left / 60)} MIN ${String(Math.floor(left % 60)).padStart(2, "0")}`;
-    return [{ left: (Maps.gare?.name || "Gare Kafville").toUpperCase(), right: time }, { mid: status }, { mid: soon, still: true }];
+    return [{ left: (Maps.gare?.name || "Gare Kafville").replace(/^Gare /, "").toUpperCase(), right: time }, { mid: status }, { mid: soon, still: true }];
   }
-  const CHALK = { "ARRIVÉE DE KAFVILLE": "#ffe27a", "TERMINUS": "#ff9a8a", "À QUAI · EN VOITURE": "#9dffb8", "ENTRE EN GARE": "#ffe27a", "EN APPROCHE": "#ffe27a", "DÉPART": "#ff9a8a", "PARTI": "#ffb4c8" };
+  const CHALK = { "ARRIVÉE": "#ffe27a", "TERMINUS": "#ff9a8a", "EN VOITURE": "#9dffb8", "ENTRE EN GARE": "#ffe27a", "EN APPROCHE": "#ffe27a", "DÉPART": "#ff9a8a", "PARTI": "#ffb4c8" };
   function drawBoard(c, t, train) {
     const now = performance.now();
     const rows = boardRows(t, train);
@@ -1495,7 +1495,7 @@
       board.rows.forEach((entry, i) => {
         const age = (now - entry.changed) / 1000;
         const { row } = entry;
-        const y = [19, 50, 75][i];
+        const y = [20, 55, 84][i];
         // Effacée, puis réécrite : une traînée d'éponge qui sèche, et les lettres qui arrivent une à une.
         if (age < 1.6) {
           g.fillStyle = `rgba(200, 210, 200, ${0.22 * (1 - age / 1.6)})`;
@@ -1503,30 +1503,33 @@
           g.fill();
         }
         const shown = (text) => (age >= 1.6 ? text : text.slice(0, Math.max(0, Math.floor((age - 0.35) * 22))));
-        g.shadowColor = "rgba(255, 255, 255, .35)";
-        g.shadowBlur = 1.5;
+        // La plus grosse taille qui rentre.
+        const fit = (text, size, room) => {
+          g.font = `700 ${size}px ${Maps.SIGN}`;
+          const wide = g.measureText(text).width;
+          if (wide > room) g.font = `700 ${size * room / wide}px ${Maps.SIGN}`;
+        };
         if (row.mid !== undefined) {
-          g.font = `700 ${i === 1 ? 13 : 11.5}px ${Maps.SIGN}`;
+          fit(row.mid, i === 1 ? 22 : 19, SLATE.w - 12);
           g.textAlign = "center";
-          g.fillStyle = i === 1 ? CHALK[row.mid] || "#f2f0e6" : "rgba(242, 240, 230, .75)";
+          g.fillStyle = i === 1 ? CHALK[row.mid] || "#f2f0e6" : "#f2f0e6";
           g.fillText(shown(row.mid), SLATE.w / 2, y);
         } else {
-          g.font = `700 16px ${Maps.SIGN}`;
+          fit(`${row.left} ${row.right}`, 25, SLATE.w - 16);
           g.textAlign = "left";
           g.fillStyle = "#f2f0e6";
-          g.fillText(shown(row.left), 9, y);
+          g.fillText(shown(row.left), 7, y);
           g.textAlign = "right";
           g.fillStyle = "#ffe27a";
-          g.fillText(shown(row.right), SLATE.w - 9, y);
+          g.fillText(shown(row.right), SLATE.w - 7, y);
         }
-        g.shadowBlur = 0;
       });
       // Le trait de craie sous la première ligne.
       g.strokeStyle = "rgba(242, 240, 230, .35)";
       g.lineWidth = 1;
       g.beginPath();
-      g.moveTo(9, 34);
-      g.lineTo(SLATE.w - 9, 34.6);
+      g.moveTo(7, 37);
+      g.lineTo(SLATE.w - 7, 37.6);
       g.stroke();
     }
     const knock = since("tableau", t) < 0.5 ? Math.sin(since("tableau", t) * 40) * 1.5 * (1 - since("tableau", t) / 0.5) : 0;
@@ -1548,7 +1551,7 @@
       c.stroke();
     }
     rr(c, SLATE.x, SLATE.y, SLATE.w, SLATE.h, 4);
-    inked(c, "#27342e", 2.6);
+    inked(c, "#141d19", 2.6);
     c.fillStyle = "rgba(255, 255, 255, .05)";
     rr(c, SLATE.x + 4, SLATE.y + 4, SLATE.w - 8, 10, 4);
     c.fill();
@@ -2133,11 +2136,14 @@
   // Ce qui repasse devant qui est derrière (calque devant.webp), sauf si quelqu'un d'autre est devant au même endroit.
   // [x1, y1, x2, y2] : la boîte ; base : la profondeur de son pied.
   const COVERS = [
-    { x1: 0, y1: 648, x2: 284, y2: 860, base: 735 },
-    { x1: 244, y1: 686, x2: 500, y2: 814, base: 768 },
-    { x1: 646, y1: 668, x2: 1108, y2: 850, base: 785 },
-    { x1: 1676, y1: 714, x2: 1862, y2: 830, base: 772 },
-    { x1: 1850, y1: 720, x2: 1938, y2: 826, base: 778 },
+    // Chaque objet jusqu'à son pied (le devant de son îlot) : qui se tient à côté, plus au fond que ce pied, reste derrière.
+    { x1: 0, y1: 648, x2: 284, y2: 860, base: 840 },
+    { x1: 244, y1: 686, x2: 428, y2: 814, base: 808 },
+    { x1: 428, y1: 686, x2: 500, y2: 814, base: 792 },
+    { x1: 646, y1: 668, x2: 856, y2: 850, base: 828 },
+    { x1: 856, y1: 700, x2: 1108, y2: 850, base: 846 },
+    { x1: 1676, y1: 714, x2: 1852, y2: 830, base: 822 },
+    { x1: 1852, y1: 720, x2: 1938, y2: 826, base: 824 },
     { x1: 300, y1: 500, x2: 325, y2: 652, base: PORCH.front },
     { x1: 459, y1: 500, x2: 478, y2: 652, base: PORCH.front },
     { x1: 648, y1: 500, x2: 668, y2: 652, base: PORCH.front },
@@ -2149,9 +2155,10 @@
     const list = [];
     for (const p of crowd) {
       const b = p.body;
-      if (!b.aisle || aboard.has(p.id)) continue;
-      const lane = laneOf(b) / K;
-      const s = scaleAt(lane);
+      if (aboard.has(p.id)) continue;
+      // Debout sur un objet ou en plein saut : devant tout ce qui repasse devant.
+      const lane = b.aisle ? laneOf(b) / K : Infinity;
+      const s = b.aisle ? scaleAt(lane) : 1;
       list.push({ x: b.x / K, lane, top: b.y / K - topOf(p) * s / K, bottom: b.y / K, half: 26 * s });
     }
     for (const n of walkers()) {
