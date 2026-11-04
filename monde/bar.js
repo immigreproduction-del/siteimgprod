@@ -31,7 +31,9 @@
 
   // Le verre en grand (la tournée : deux chopes qui trinquent).
   function icon(id) {
-    if (!icons.has(id)) {
+    // Un même verre peut changer d'allure d'un lieu à l'autre (art.js, localDrinks).
+    const key = `${options.map?.()}·${id}`;
+    if (!icons.has(key)) {
       const canvas = document.createElement("canvas");
       canvas.width = 80;
       canvas.height = 80;
@@ -46,9 +48,9 @@
         c.scale(3, 3);
         Art.drawDrink(c, id, 12.6, 24, 1, 0, 1);
       }
-      icons.set(id, canvas);
+      icons.set(key, canvas);
     }
-    return icons.get(id);
+    return icons.get(key);
   }
 
   // Les effets du DJ en petit : des confettis, un nuage, trois rayons.

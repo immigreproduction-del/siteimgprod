@@ -6,7 +6,7 @@
    du lieu (voir scene). lustre.webp et roue.webp bougent à part.
    Toute la carte est un sol en profondeur (physics.js, zone walk auto) : ← / → de côté, ↑ / ↓ en profondeur. On passe
    derrière les tables ; contre le fond ou juste devant une table, sauter fait un vrai saut (chaises, tables, comptoir,
-   étagères, piano, horloge, galerie, rambarde, lustre, poutres). L'escalier (STAIR) relie le sol à la galerie : il se marche, ↑ ou →.
+   étagères, piano, horloge, galerie, rambarde, lustre, poutres). L'escalier (STAIR, stairKeys) relie le sol à la galerie : ↑ au pied, ou ← jusqu'au bord de l'image ; ↓ sur le palier. On y marche tout seul, sur les vraies marches.
    Ce qui sert :
    - ↓ devant le comptoir : la carte du saloon (map.bar, menu « saloon » : whisky, bourbon, rhum, moonshine, bière tiède,
      salsepareille, kafé, ragoût, haricots, payés en Kafpoints) ; le barman va chercher la bouteille, le verre glisse ;
@@ -53,13 +53,15 @@
   const asleep = (seed, t) => Boolean(window.WorldSky?.asleep?.(`saloon-${seed}`, t));
 
   // ---------- Géométrie ----------
-  const GAL = { x1: 150, x2: 1850, back: 408, front: 420, scale: 0.98 };
-  const DOOR = { x1: 955, x2: 1045, back: 402 };
+  // Le pied de l'escalier est hors de l'image, à gauche : on sort de l'écran, et on revient sur les marches.
+  const FOOT_X = -58;
+  const GAL = { x1: 150, x2: 1850, back: 446, front: 454, scale: 0.98 };
+  const DOOR = { x1: 955, x2: 1045, back: 440 };
   const FRONT = 1072;
   // La sortie vers la rue : le bord droit de la salle, devant le pilier.
   const EXIT_LANE = 845;
   // Le pied du fond de la salle : escalier, piano, canapé, horloge, comptoir, poker, roue.
-  const BACK = [[0, 870], [125, 870], [145, 806], [160, 815], [315, 815], [370, 778], [525, 775], [535, 772], [620, 772], [628, 788], [650, 800], [1392, 800], [1420, 786], [1500, 775], [1525, 800], [1880, 800], [1900, 790], [1950, 840], [2000, 840]];
+  const BACK = [[FOOT_X - 2, 870], [125, 870], [145, 806], [160, 815], [315, 815], [370, 778], [525, 775], [535, 772], [620, 772], [628, 788], [650, 800], [1392, 800], [1420, 786], [1500, 775], [1525, 800], [1880, 800], [1900, 790], [1950, 840], [2000, 840]];
   // Les meubles posés dans la salle : on bute contre eux, on passe derrière (y1) ou devant (y2).
   const COLS = [
     { x1: 398, x2: 692, y1: 930, y2: 990 },
@@ -122,7 +124,7 @@
   const footSurfaces = COLS.map((c) => span(c.x1, c.x2, c.y2, { hold: true }));
   const floors = [...pieces(), ...footSurfaces];
   const ZONE = {
-    x1: 14, x2: W - 14, y1: P(DOOR.back), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
+    x1: P(FOOT_X - 2), x2: W - 14, y1: P(DOOR.back), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
     back: (x, y) => P(backAt(x / K, y === undefined ? 9999 : y / K)),
     // Retomber : devant la table sous laquelle on est, ou contre ce qu'on a en dessous.
     catchY: (x, y) => {
@@ -138,28 +140,73 @@
     upLeap: (x, y) => !spotFor(x / K, y / K) && !(onGallery(x / K, y / K) && inDoor(x / K)),
     scale: (y) => scaleAt(y / K),
   };
-  // L'escalier : un sol en biais, de son pied (juste à droite du poteau) à la galerie, derrière sa rampe. On y marche.
-  const STAIR_Y = [GAL.front + 1, 870];
+  // L'escalier : le milieu des vraies marches, derrière la rampe. Tout en bas, hors de l'image, on passe du sol à la première
+  // marche visible. Une fois lancé on y marche tout seul (stairKeys) : ↑ pour monter, ↓ pour descendre, c'est tout ce que voit la physique.
+  const STAIR_Y = [GAL.front + 1, 872];
   const STAIR_TOP = 232;
-  const stairX = (y) => mix(200, 95, clamp((y - STAIR_Y[0]) / (STAIR_Y[1] - STAIR_Y[0]), 0, 1));
+  const stairX = (y) => Math.max(FOOT_X, 160 - (y - 452) * 0.58);
   const STAIR = {
-    x1: 14, x2: P(STAIR_TOP), y1: P(GAL.back), y2: P(STAIR_Y[1]), walk: true, follow: true, floor: {},
-    ramp: (y) => y / K > GAL.front + 1,
+    x1: P(FOOT_X - 2), x2: P(STAIR_TOP), y1: P(GAL.back), y2: P(STAIR_Y[1]), walk: true, follow: true, floor: {},
     edges: (y) => {
       const v = y / K;
       if (v <= GAL.front + 1) return [P(GAL.x1), P(STAIR_TOP + 12)];
       const c = stairX(v);
-      return [P(c - 30), P(c + 30)];
+      return [P(c - 4), P(c + 4)];
     },
     scale: (y) => scaleAt(y / K),
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
+  const BAR = {
+    x1: P(660), x2: P(1390), top: P(680), tap: P(745), slide: [P(680), P(1380)], menu: "saloon",
+    reach: (body) => body.aisle && !body.hop && laneOf(body) <= P(880) && laneOf(body) > P(470),
+  };
+  let ride = 0; // -1 : on monte, 1 : on descend, 2 : on revient du pied de l'escalier
+  let rideSeen = 0;
+  function stairKeys(body, keys) {
+    const x = body.x / K;
+    const lane = laneOf(body) / K;
+    const clock = performance.now();
+    if (clock - rideSeen > 500) ride = 0;
+    rideSeen = clock;
+    const onFoot = !body.hop && lane >= 869 && lane <= 885 && x <= 125;
+    const onLanding = !body.hop && lane <= GAL.front + 1 && x < STAIR_TOP;
+    if (!ride) {
+      if (onFoot && (keys & KEY.up || (keys & KEY.left && x <= 20))) ride = -1;
+      else if (onLanding && (keys & KEY.down || (keys & KEY.left && x <= GAL.x1 + 2))) ride = 1;
+      else if (lane > GAL.front + 1 && lane < 869 && x < STAIR_TOP && body.climb) ride = keys & KEY.down ? 1 : -1;
+    } else if (ride < 0 && keys & KEY.down && lane < 869) ride = 1;
+    else if (ride === 1 && keys & KEY.up && lane < 869) ride = -1;
+    if (ride < 0) {
+      if (lane <= GAL.front + 1) { ride = 0; return keys; }
+      if (lane >= 869 && x > FOOT_X + 1) return lane > 871 ? KEY.left | KEY.up : KEY.left;
+      return KEY.up;
+    }
+    if (ride > 0) {
+      // Revenu au sol, hors de l'image : on rentre dans la salle.
+      if (lane >= 869 && !body.climb) ride = 2;
+      if (ride === 2) {
+        if (x >= 30) { ride = 0; return keys; }
+        return KEY.right;
+      }
+      if (lane <= GAL.front + 1) {
+        const c = stairX(lane);
+        if (Math.abs(x - c) > 1.5) return x > c ? KEY.left : KEY.right;
+      }
+      return KEY.down;
+    }
+    // Personne ne reste hors de l'image, et le bord n'est ouvert qu'au pied de l'escalier.
+    if (x < 10) return KEY.right;
+    if (x <= 16 && !onFoot) return keys & ~KEY.left;
+    return keys;
+  }
   const FROM_RIGHT = { x: P(1885), y: P(872), d: -1 };
 
   // Où l'on retombe d'un vrai saut.
-  const seatsFree = [span(412, 498, 905, { seat: true }), span(805, 905, 905, { seat: true }), span(1095, 1195, 905, { seat: true }), span(1825, 1885, 738, { seat: true }), span(345, 470, 714, { seat: true })];
+  const seatsFree = [span(412, 498, 905, { seat: true, place: [500, 852] }), span(805, 905, 905, { seat: true, place: [925, 832] }), span(1095, 1195, 905, { seat: true, place: [1076, 832] }), span(1825, 1885, 738, { seat: true, place: [1790, 716] }), span(345, 470, 714, { seat: true })];
   const [, seatM1, seatM2, seatPoker, sofa] = seatsFree;
-  const seatDrunk = span(585, 670, 905, { seat: true });
+  const seatDrunk = span(585, 670, 905, { seat: true, place: [590, 852] });
+  const NIGHT_SEATS = [span(1335, 1420, 905, { seat: true, place: [1428, 852] }), span(1520, 1605, 905, { seat: true, place: [1514, 852] })];
+  const NIGHT_SEATS_X = NIGHT_SEATS.map((seat) => [seat.x1, seat.x2]);
   const counterTop = span(648, 1392, 680);
   const shelves = [span(700, 870, 622), span(1170, 1330, 622)];
   const piano = span(165, 295, 618);
@@ -170,7 +217,7 @@
   const lustreTop = span(905, 1095, 190);
   const beams = [span(150, 560, 215), span(1430, 1860, 215)];
   const lintels = [span(250, 372, 265), span(930, 1072, 265), span(1635, 1752, 265)];
-  const SEATS = [...seatsFree, seatDrunk];
+  const SEATS = [...seatsFree, seatDrunk, ...NIGHT_SEATS];
   const surfaces = [
     ...floors,
     span(GAL.x1, GAL.x2, GAL.back + 1),
@@ -329,7 +376,7 @@
     };
   }
   const WAITER_ROUTE = route([[1420, 830, 4], [1500, 860, 0], [1540, 850, 5], [1640, 900, 0], [1640, 1005, 0], [1460, 1012, 4], [1000, 1022, 5], [540, 1020, 5], [360, 1010, 0], [340, 900, 4], [700, 870, 0]], 120);
-  const WAITRESS_ROUTE = route([[1395, 815, 5], [500, 860, 0], [150, 880, 0], [95, 868, 0], [200, 418, 0], [660, 414, 3], [1300, 414, 3], [1700, 414, 5], [200, 418, 0], [95, 868, 0], [150, 880, 0], [760, 900, 4]], 105);
+  const WAITRESS_ROUTE = route([[1395, 815, 5], [500, 860, 0], [150, 880, 0], [FOOT_X, 872, 0], [FOOT_X, 830, 0], [160, 452, 0], [660, 450, 3], [1300, 450, 3], [1700, 450, 5], [160, 452, 0], [FOOT_X, 830, 0], [FOOT_X, 872, 0], [150, 880, 0], [760, 900, 4]], 105);
   const WAITER_LINES = ["Chaud devant.", "Et deux bières tièdes.", "La 3 veut l'addition. Elle n'a pas de 3.", "On ne court pas avec un plateau.", "Pourboire ? Non ? D'accord."];
   const WAITRESS_LINES = ["Tu as les mains sales, cowboy.", "La chambre 2 ne paie pas.", "Le ragoût ? Je te le déconseille.", "Si ça tire, je me baisse.", "Encore un qui cherche le docteur."];
 
@@ -338,7 +385,7 @@
   const SKY_LINES = ["C'est médicinal.", "Trois gouttes. Ou la bouteille.", "Le patient attendra.", "Ne dites rien à mon patient.", "Je prescris. Je consomme."];
   function skyAt(t) {
     const local = ((t + 40) % SKY_PERIOD + SKY_PERIOD) % SKY_PERIOD;
-    if (local > 72 || asleep("docteur", t - local)) return null;
+    if (local > 72 || asleep("docteur-dort", t - local)) return null;
     // Il entre par la droite, passe devant la table et s'installe.
     const way = (k) => (k < 0.45 ? { x: mix(1985, 1660, k / 0.45), y: mix(930, 1010, k / 0.45) } : { x: mix(1660, 1260, (k - 0.45) / 0.55), y: mix(1010, 1005, (k - 0.45) / 0.55) });
     if (local < 7) return { ...way(local / 7), moving: true, d: -1, local };
@@ -381,7 +428,7 @@
   }
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
-  const fx = { lustre: -99, wheel: -99, pendulum: -99, shot: -99, poker: -99, tune: 0, wheelAngle: 0, wheelSpeed: 0.05, upper: 0, barman: -99, orderX: 0 };
+  const fx = { lustre: -99, wheel: -99, pendulum: -99, shot: -99, poker: -99, tune: 0, wheelAngle: 0, wheelSpeed: 0.05, upper: 0, barman: -99, wake: -99, orderX: 0 };
   const seenServe = new WeakMap();
   const puffs = [];
   function puff(kind, x, y, t, { n = 1, spread = 10, up = 20, r = 8, life = 1.2, vx = 0 } = {}) {
@@ -422,6 +469,7 @@
         return;
       }
       case "poker":
+        if (pokerAsleep(t)) { say(key, x, head, pick(["Personne. Les cartes sont restées.", "La partie reprend demain. Sans toi."], person, t), t, { dur: 2.2 }); return; }
         fx.poker = t;
         sfx("jetons", 1700, 720, 0.7);
         say("poker", 1700, 560, pick(["Tu paies pour voir ? Non. Tu paies.", "Assieds-toi. La chaise de droite est libre. Et chaude.", "Full aux Kafkalino. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes bottes, si."], person, t), t, { dur: 2.6 });
@@ -443,7 +491,8 @@
     const y = ground?.y1 / K || 900;
     sfx("thunk", x, y, 0.3);
     const head = y - 130;
-    if (ground === seatPoker) {
+    if (ground === seatPoker && pokerAsleep(t)) say(`chaise-${person.id}`, x, head, pick(["Plus personne. Les cartes sont restées.", "La chaise est encore chaude.", "Personne pour te plumer. Profite."], person, t), t, { dur: 2.2 });
+    else if (ground === seatPoker) {
       fx.poker = t;
       say("poker", 1700, 560, pick(["On te sert.", "Mise. Perds. Reviens.", "Ne regarde pas mes manches."], person, t), t, { dur: 2.4 });
     } else if (ground === seatDrunk) say("ivrogne", 455, 770, pick(["Mmh… T'es qui, toi ?", "Paie-moi un verre, frangin.", "Je t'ai vu. Dans le désert. Ou c'était un cactus."], person, t), t, { dur: 2.6 });
@@ -493,6 +542,10 @@
       }
       upHeld.set(person.id, up);
       if (down && !downHeld.get(person.id) && body.aisle && !body.hop) {
+        if (BAR.reach(body) && x >= 660 && x <= 1390) {
+          if (barmanAsleep(t) && t - fx.wake > WAKE_FOR && t - fx.barman > 8) say("barman", barmanX, 560, pick(["Mmh… Quoi ? On est fermé. Non. Bon.", "Mmh… Ouais, ouais. J'arrive.", "Qui c'est ? Ah. Un client. À cette heure.", "Je dormais pas. Je surveillais."], person, t), t, { dur: 2.4 });
+          fx.wake = t;
+        }
         const stuff = STUFF.find((s) => x >= s.x1 && x <= s.x2 && Math.abs(lane - s.y1) < 3);
         if (stuff) {
           sfx("thunk", stuff.at[0], stuff.at[1], 0.6);
@@ -500,7 +553,7 @@
         }
       }
       downHeld.set(person.id, down);
-      if (person.isMe && body.aisle && !body.hop && x < STAIR_TOP && lane > GAL.front + 1 && lane < 870) {
+      if (body.aisle && !body.hop && x < STAIR_TOP && lane > GAL.front + 1 && lane < 869) {
         if (up) body.d = 1;
         else if (down) body.d = -1;
       }
@@ -533,9 +586,10 @@
   const BAR_LINES = ["Un verre ? Ou tu regardes ?", "Pas d'ardoise. Plus depuis l'incident.", "Cette bouteille-là, je la garde pour l'enterrement.", "Essuyer. Toujours essuyer.", "L'eau, c'est pour les chevaux.", "Tu cherches quelqu'un ? Tout le monde cherche quelqu'un."];
   let barmanX = 1040;
   let barmanDir = 1;
-  const barmanAsleep = (t) => asleep("barman", Math.floor(t / 60) * 60);
+  const WAKE_FOR = 40;
+  const barmanAsleep = (t) => asleep("barman-dort", Math.floor(t / 60) * 60);
   function drawBarman(ctx, t, dt, now) {
-    const sleeping = barmanAsleep(t) && t - fx.barman > 8;
+    const sleeping = barmanAsleep(t) && t - fx.barman > 8 && t - fx.wake > WAKE_FOR;
     const local = ((t % BAR_ROUTE.period) + BAR_ROUTE.period) % BAR_ROUTE.period;
     const r = BAR_ROUTE.at(local);
     const rushing = t - fx.barman < 5;
@@ -661,21 +715,11 @@
     c.stroke();
     c.restore();
   }
+  const pokerAsleep = (t) => asleep("poker", Math.floor(t / POKER_PERIOD) * POKER_PERIOD);
   function drawPoker(ctx, t, dt, now) {
     const lap = Math.floor(t / POKER_PERIOD);
-    // La nuit, la partie s'arrête : les joueurs dorment sur leurs cartes.
-    if (asleep("poker", lap * POKER_PERIOD)) {
-      POKER.forEach((n, i) => {
-        const seat = POKER_SEATS[i];
-        pose(n, false, seat.d, 0, dt);
-        n.person.body.sit = true;
-        drawPerson(ctx, n, seat.x, seat.y, FAR, now);
-        hat(ctx, n, seat.x, seat.y, FAR * 0.92, seat.d, i === 1 ? "#3e3a34" : i === 2 ? "#a06a38" : "#8a5a32");
-        snores(ctx, P(seat.x), P(seat.y) - topOf(n.person) * FAR, FAR, now + i * 800);
-      });
-      tableFront(ctx, 1590, 660, 1822, 802);
-      return;
-    }
+    // La nuit, ils sont rentrés : il ne reste que la table.
+    if (pokerAsleep(t)) return;
     const local = t - lap * POKER_PERIOD;
     const cheat = hash(`triche${lap}`) % 4 === 0;
     const row = (x) => (x > 28 ? 1 : 0);
@@ -741,16 +785,18 @@
     const local = t - lap * WREST_PERIOD;
     const winner = hash(`bras${lap}`) % 2 ? 1 : -1;
     const seats = [{ x: 1378, y: 905, d: 1 }, { x: 1560, y: 905, d: -1 }];
-    const sleeping = asleep("costauds", lap * WREST_PERIOD);
+    const gone = asleep("costauds", lap * WREST_PERIOD);
+    NIGHT_SEATS.forEach((seat, i) => {
+      [seat.x1, seat.x2] = gone ? NIGHT_SEATS_X[i] : [-9999, -9998];
+    });
+    if (gone) return;
     WRESTLERS.forEach((n, i) => pose(n, false, seats[i].d, 0, dt));
     add(LANE.seated, 1290, 740, 1650, 915, (ctx) => {
       WRESTLERS.forEach((n, i) => {
         drawPerson(ctx, n, seats[i].x, seats[i].y, SEATED, now);
         hat(ctx, n, seats[i].x, seats[i].y, SEATED * 0.92, seats[i].d, i ? "#5a3a24" : "#8a5a32");
-        if (sleeping) snores(ctx, P(seats[i].x), P(seats[i].y) - topOf(n.person) * SEATED, SEATED, now + i * 900);
       });
     });
-    if (sleeping) return;
     // Les bras : la main serrée oscille au-dessus de la table, puis tombe du côté du perdant.
     const tilt = local < 12 ? Math.sin(local * 1.7) * 0.28 * Math.sin(local * 0.33 + lap) : local < 13 ? winner * mix(0.3, 1, local - 12) : local < 15 ? winner : winner * (1 - (local - 15) / 3);
     const hx = 1468 + tilt * 34;
@@ -1126,6 +1172,45 @@
   // ---------- Le dessin ----------
   let lastT = 0;
   let lastCrowd = [];
+  // Assis à une table : le verre ou le plat attend devant soi, et revient en main le temps d'une gorgée (art.js, drinking).
+  const tabledAt = new Map();
+  const REACH_MOVE = 0.15; // en phase de gorgée (1 = 1,7 s) : le trajet de la table à la main
+  function tableSeat(body) {
+    if (!body.sit) return null;
+    const x = body.x;
+    return SEATS.find((seat) => seat.place && x >= seat.x1 && x <= seat.x2 && Math.abs(body.y - seat.y1) < 8) || null;
+  }
+  function drinksOnTables(crowd, now) {
+    for (const person of crowd) {
+      const seat = tableSeat(person.body);
+      person.tabled = Boolean(seat);
+      if (!seat) { tabledAt.delete(person.id); continue; }
+      if (!tabledAt.has(person.id)) tabledAt.set(person.id, now);
+      const drink = person.drink;
+      if (!drink || now < (drink.ready || 0) || now >= drink.until) continue;
+      if (person.tchin && now - person.tchin < 900) continue;
+      const Art = window.WorldArt;
+      const p = Art.sipPhase(drink, now);
+      if (p > -Art.SIP_REACH && p < 1 + Art.SIP_REACH) continue;
+      // k : 1 sur la table, 0 dans la main.
+      const toHand = (-Art.SIP_REACH - p) / REACH_MOVE;
+      const fromHand = (p - 1 - Art.SIP_REACH) / REACH_MOVE;
+      const k = clamp(Math.min((now - tabledAt.get(person.id)) / 280, p < 0 ? toHand : fromHand), 0, 1);
+      const body = person.body;
+      const [tx, ty] = seat.place;
+      const x = mix(body.x + body.d * 16 * SEATED, P(tx), k);
+      const y = mix(body.y - 34 * SEATED, P(ty), k);
+      const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
+      add(LANE.onTable, tx - 40, ty - 50, tx + 40, ty + 8, (c) => {
+        c.save();
+        c.translate(x, y);
+        c.scale(SEATED, SEATED);
+        Art.drawDrink(c, drink.i, 0, 0, level, 0, tx > (seat.x1 + seat.x2) / 2 / K ? 1 : -1);
+        c.restore();
+      });
+    }
+  }
+
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
@@ -1134,6 +1219,7 @@
     locals(t, dt);
     people(crowd, t);
     scene = [];
+    drinksOnTables(crowd, now);
     const n = A.night();
     // Les fenêtres : noires la nuit.
     const glass = art().vitres;
@@ -1228,7 +1314,7 @@
       const x = b.x / K;
       const lane = laneOf(b) / K;
       const y = b.y - 96 * scaleAt(lane) + Math.sin(t * 6) * 4;
-      if (x >= 65 && x <= 125 && lane >= 868 && lane <= 872) A.chip(ctx, b.x, y, -1);
+      if (x >= 16 && x <= 125 && lane >= 869 && lane <= 885) A.chip(ctx, b.x, y, -1);
       else if (b.aisle && x >= 170 && x < STAIR_TOP && lane <= GAL.front + 1) A.chip(ctx, b.x, y, 1);
     }
     if (b && !b.hop && b.aisle && Math.abs(b.vx) < 30 && Math.abs(b.vy) < 30 && !b.sit) {
@@ -1285,11 +1371,10 @@
     fromHaut: { x: P(1000), y: P(GAL.back + 6), d: 1 },
     surfaces,
     climbs: [STAIR, ZONE],
+    walls: [P(FOOT_X - 2), W - 14],
+    keys: stairKeys,
     depth: (y, body) => (y === null ? airScale(body.x / K, body.y / K) : scaleAt(y / K)),
-    bar: {
-      x1: P(660), x2: P(1390), top: P(680), tap: P(745), slide: [P(680), P(1380)], menu: "saloon",
-      reach: (body) => body.aisle && !body.hop && laneOf(body) <= P(880) && laneOf(body) > P(470),
-    },
+    bar: BAR,
     exits: [
       // Le bord droit de la salle : la rue du centre d'Armadillo.
       { side: "right", to: CENTRE, get spawn() { return Maps[CENTRE]?.returns?.bas; }, when: (body) => body.aisle && !body.hop && laneOf(body) >= P(EXIT_LANE) },

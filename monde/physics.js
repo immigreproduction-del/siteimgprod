@@ -312,9 +312,7 @@
           body.jumped = body.time;
         }
         body.vx = dir * WALK * (climbZone.auto ? 1 : 0.7) * s * pace;
-        // ramp(lane) : à cette profondeur, un escalier vu de côté : → le monte et ← le descend, comme ↑ et ↓.
-        const along = climbZone.ramp?.(body.lane) ? dir : 0;
-        body.vy = (((down ? 1 : 0) - (up ? 1 : 0)) || -along) * CLIMB * (climbZone.auto ? 1.2 : 0.85) * s * pace;
+        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * (climbZone.auto ? 1.2 : 0.85) * s * pace;
         const lane = body.lane;
         let next = Math.max(climbZone.y1, Math.min(climbZone.stay ? climbZone.y2 : Infinity, lane + body.vy * dt));
         if (typeof climbZone.back === "function") {

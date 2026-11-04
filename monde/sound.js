@@ -1611,21 +1611,50 @@
       },
     };
   }
-  // Le piano mécanique du saloon : un ragtime, main gauche en pompe, main droite syncopée, légèrement faux (deux
-  // cordes par note, un peu désaccordées). Trois airs ; -1 : le couvercle est fermé (le pianiste dort).
+  // Le piano du saloon : de vrais airs de l'Ouest, du domaine public (Oh! Susanna, Camptown Races, Clementine), comme sur
+  // un piano droit mal accordé : main gauche en pompe (basse, puis accord), mélodie doublée à l'octave, trois cordes par
+  // note. melody : [note, durée en temps], 0 pour un silence ; chords : un accord par mesure. -1 : le pianiste dort.
+  const KEYS = { G: [43, [59, 62, 67]], C: [48, [60, 64, 67]], D: [50, [60, 62, 66]] };
+  const SUSANNA_A = [[71, 0.5], [74, 0.5], [74, 0.75], [76, 0.25], [74, 0.5], [71, 0.5], [67, 0.75], [69, 0.25]];
+  const CAMPTOWN_A = [[74, 0.5], [74, 0.5], [71, 0.5], [74, 0.5], [76, 0.5], [74, 0.5], [71, 1]];
   const RAGS = [
-    { bpm: 132, chords: [[43, [59, 62, 67]], [43, [59, 62, 67]], [48, [60, 64, 67]], [43, [59, 62, 67]], [50, [57, 62, 66]], [50, [57, 60, 66]], [43, [59, 62, 67]], [50, [57, 62, 66]]],
-      melody: [[0, 74], [0.5, 76], [1, 79], [1.5, 76], [2.5, 74], [3, 71]] },
-    { bpm: 118, chords: [[45, [60, 64, 69]], [40, [59, 64, 68]], [45, [60, 64, 69]], [52, [59, 62, 68]], [41, [60, 65, 69]], [48, [60, 64, 67]], [40, [59, 62, 68]], [45, [60, 64, 69]]],
-      melody: [[0, 76], [1, 72], [1.5, 74], [2, 76], [3, 81], [3.5, 79]] },
-    { bpm: 148, chords: [[41, [57, 60, 65]], [41, [57, 60, 65]], [46, [58, 62, 65]], [41, [57, 60, 65]], [48, [58, 60, 64]], [48, [58, 60, 64]], [41, [57, 60, 65]], [48, [58, 60, 64]]],
-      melody: [[0, 72], [0.5, 77], [1.5, 81], [2, 79], [2.5, 77], [3.5, 74]] },
+    { bpm: 116, beats: 2, chords: "G G G G D G G D G C C G D G G D G".split(" "), melody: [
+      [0, 1], [67, 0.5], [69, 0.5],
+      ...SUSANNA_A, [71, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [69, 1], [67, 0.5], [69, 0.5],
+      ...SUSANNA_A, [71, 0.5], [71, 0.5], [69, 0.5], [69, 0.5], [67, 2],
+      [72, 1], [72, 1], [76, 0.5], [76, 1.5], [74, 0.5], [74, 0.5], [71, 0.5], [67, 0.5], [69, 1.5], [67, 0.25], [69, 0.25],
+      ...SUSANNA_A, [71, 0.5], [71, 0.5], [69, 0.5], [69, 0.5], [67, 2],
+    ] },
+    { bpm: 132, beats: 2, chords: "G G D D G G D G G G C G G G D G".split(" "), melody: [
+      ...CAMPTOWN_A, [71, 0.5], [69, 1.5], [71, 0.5], [69, 1.5],
+      ...CAMPTOWN_A, [69, 0.5], [69, 0.5], [71, 0.5], [69, 0.5], [67, 1.5], [0, 0.5],
+      [67, 0.75], [67, 0.25], [71, 0.5], [74, 0.5], [79, 2], [76, 0.75], [76, 0.25], [79, 0.5], [76, 0.5], [74, 1.5], [71, 0.5],
+      [74, 0.5], [74, 0.5], [71, 0.25], [71, 0.25], [74, 0.25], [74, 0.25], [76, 0.5], [74, 0.5], [71, 0.5], [71, 0.25], [71, 0.25],
+      [69, 0.5], [69, 0.5], [71, 0.5], [69, 0.5], [67, 2],
+    ] },
+    { bpm: 138, beats: 3, chords: "G G G G D D G D G".split(" "), melody: [
+      [0, 2], [67, 0.75], [67, 0.25],
+      [67, 1], [62, 1], [71, 0.75], [71, 0.25], [71, 1], [67, 1], [67, 0.75], [71, 0.25],
+      [74, 1.5], [74, 0.5], [72, 0.5], [71, 0.5], [69, 2], [69, 0.75], [71, 0.25],
+      [72, 1], [72, 1], [71, 0.75], [69, 0.25], [71, 1], [67, 1], [67, 0.75], [71, 0.25],
+      [69, 1], [62, 1], [66, 0.75], [69, 0.25], [67, 3],
+    ] },
   ];
+  // La mélodie, rangée par mesure.
+  for (const rag of RAGS) {
+    rag.bars = rag.chords.map(() => []);
+    let at = 0;
+    for (const [m, d] of rag.melody) {
+      if (m) rag.bars[Math.floor(at / rag.beats + 1e-6)]?.push([at % rag.beats, m, d]);
+      at += d;
+    }
+  }
   let saloonTune = 0;
   let saloonKick = null;
   function pianoNote(o, m, t0, dur, vol) {
-    tone(o, { type: "triangle", f0: midi(m), t0, dur, vol, filter: { freq: 2600 } });
-    tone(o, { type: "triangle", f0: midi(m) * 1.006, t0, dur, vol: vol * 0.7, filter: { freq: 2200 } });
+    tone(o, { type: "triangle", f0: midi(m), t0, dur, vol, attack: 0.003, filter: { freq: 3000 } });
+    tone(o, { type: "triangle", f0: midi(m) * 1.005, t0, dur, vol: vol * 0.7, attack: 0.003, filter: { freq: 2600 } });
+    tone(o, { type: "square", f0: midi(m) * 0.996, t0, dur: dur * 0.5, vol: vol * 0.16, attack: 0.002, filter: { freq: 2200 } });
   }
   function saloonPiano(out) {
     const lid = audio.createBiquadFilter();
@@ -1645,14 +1674,19 @@
       const rag = RAGS[saloonTune % RAGS.length];
       const beat = 60 / rag.bpm;
       if (audio.state === "running") {
-        const [root, chord] = rag.chords[bar % rag.chords.length];
-        [0, 2].forEach((b) => pianoNote(lid, root - (b ? 7 : 0), b * beat, beat * 0.8, 0.06));
-        [1, 3].forEach((b) => chord.forEach((m) => pianoNote(lid, m, b * beat, beat * 0.45, 0.022)));
-        const shift = bar % 4 === 3 ? -2 : bar % 8 >= 4 ? 2 : 0;
-        rag.melody.forEach(([b, m]) => pianoNote(lid, m + shift, b * beat + Math.random() * 0.012, beat * 0.5, 0.035));
+        const n = bar % rag.chords.length;
+        const [root, chord] = KEYS[rag.chords[n]];
+        // La pompe : basse (la fondamentale, puis la quinte une mesure sur deux), puis l'accord sur les autres temps.
+        pianoNote(lid, root - (bar % 2 ? 7 : 0), 0, beat * 0.85, 0.055);
+        for (let b = 1; b < rag.beats; b += 1) chord.forEach((m) => pianoNote(lid, m, b * beat, beat * 0.4, 0.016));
+        for (const [b, m, d] of rag.bars[n]) {
+          const at = b * beat + Math.random() * 0.01;
+          pianoNote(lid, m + 12, at, Math.max(d * beat, 0.22), 0.05);
+          pianoNote(lid, m, at, Math.max(d * beat, 0.22), 0.022);
+        }
       }
       bar += 1;
-      timer = setTimeout(play, beat * 4 * 1000);
+      timer = setTimeout(play, beat * rag.beats * 1000);
     };
     play();
     saloonKick = play;

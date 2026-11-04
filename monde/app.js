@@ -897,6 +897,8 @@
       // maskUp : une porte prise en poussant ↑ ; à l'arrivée, ↑ encore tenu ne compte pas tant qu'il n'est pas relâché (sinon on repasserait aussitôt la porte d'en face).
       if (!(world.keys & KEY.up)) world.upMask = false;
       world.me.body.k = world.leaving || still ? 0 : world.upMask ? world.keys & ~KEY.up : world.keys;
+      // keys : une carte peut marcher à la place du joueur (l'escalier du saloon) ; ces touches partent en ligne comme les vraies.
+      if (world.map.keys && !world.leaving) world.me.body.k = world.map.keys(world.me.body, world.me.body.k);
       let t = clock() - accumulator;
       while (accumulator >= STEP) {
         t += STEP;
@@ -2150,6 +2152,7 @@
       },
     });
     Inventory?.build({ flash, sound: (name) => Sound?.play(name, { x: world.me?.body.x }) });
+    Art.place = () => world.mapId;
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));
     const watcher = new ResizeObserver(resize);

@@ -153,13 +153,16 @@
     Object.assign(DRINKS, styles);
     Object.assign(GLASSES, glasses);
   }
+  // localDrinks : un verre qui a une autre allure selon le lieu (le café du Far West n'est pas celui du Kafé).
+  let localDrink = null;
+  const localDrinks = (fn) => { localDrink = fn; };
   const GLASS = "rgba(220, 235, 255, .3)";
   const GLASS_LINE = "#1f1226";
 
   // Un verre, son pied posé en (x, y). level : ce qu'il reste à boire (0 à 1), tilt : penché (radians),
   // handle : côté de l'anse d'une chope (1 à droite, -1 à gauche).
   function drawDrink(ctx, item, x, y, level = 1, tilt = 0, handle = 1) {
-    const style = DRINKS[item] || DRINKS.pression;
+    const style = localDrink?.(item) || DRINKS[item] || DRINKS.pression;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(tilt);
@@ -1905,14 +1908,18 @@
 
   // Un verre en main (pas en grimpant, en nageant ni sur un toboggan). Une gorgée toutes les 9 s (le
   // verre se penche vers la bouche), bras levé quand on trinque.
+  const SIP_REACH = 0.2;
+  const sipPhase = (drink, now) => (((now - drink.at) / 1000) % 9 - 6.8) / 1.7;
   function drinking(person, now, pose) {
     const drink = person.drink && now >= (person.drink.ready || 0) && now < person.drink.until && pose !== "climb" && pose !== "swim" && pose !== "slide" ? person.drink : null;
     let sip = 0;
     let cheer = 0;
     if (drink) {
-      const p = (((now - drink.at) / 1000) % 9 - 6.8) / 1.7;
+      const p = sipPhase(drink, now);
       sip = p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0;
       if (person.tchin && now - person.tchin < 900) cheer = Math.sin(Math.PI * (now - person.tchin) / 900);
+      // Assis à une table (tabled, mis par la carte) : le verre attend sur la table, il ne revient en main que pour la gorgée.
+      if (person.tabled && !cheer && !(p > -SIP_REACH && p < 1 + SIP_REACH)) return { drink: null, sip: 0, cheer: 0, mug: false };
     }
     return { drink, sip, cheer, mug: DRINKS[drink?.i]?.glass === "mug" };
   }
@@ -2300,5 +2307,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
+  window.WorldArt = { sipPhase, SIP_REACH, localDrinks, topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
 })();
