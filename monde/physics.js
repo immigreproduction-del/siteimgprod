@@ -96,6 +96,14 @@
     return surface.y1 + (surface.y2 - surface.y1) * ((lx - surface.x1) / (surface.x2 - surface.x1)) + oy;
   }
 
+  // Contourner un coin : il avance de ROUND_CORNER au plus, et l'on peut descendre jusqu'à son pied sans rien traverser.
+  const ROUND_CORNER = 56;
+  function canRound(zone, x, from, to) {
+    if (to > from + ROUND_CORNER || to > zone.y2) return false;
+    for (let y = from; y < to; y += 4) if (zone.back(x, y) > y + 1 || !within(zone, x, y)) return false;
+    return zone.back(x, to) <= to + 1 && within(zone, x, to);
+  }
+
   function create(state = {}) {
     return {
       x: state.x ?? 0, y: state.y ?? 0, vx: state.vx ?? 0, vy: state.vy ?? 0,
@@ -304,7 +312,7 @@
           body.jumped = body.time;
         }
         body.vx = dir * WALK * (climbZone.auto ? 1 : 0.7) * s * pace;
-        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * 0.85 * s * pace;
+        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * (climbZone.auto ? 1.2 : 0.85) * s * pace;
         const lane = body.lane;
         let next = Math.max(climbZone.y1, Math.min(climbZone.stay ? climbZone.y2 : Infinity, lane + body.vy * dt));
         if (typeof climbZone.back === "function") {
@@ -315,8 +323,14 @@
           if (!within(climbZone, body.x, next)) next = lane;
           const nx = Math.max(climbZone.x1, Math.min(climbZone.x2, body.x + body.vx * dt));
           const wall = climbZone.back(nx, next);
-          if (wall > next + 4) body.vx = 0;
-          else {
+          if (wall > next + 4) {
+            // Un coin de meuble qui avance un peu : en poussant de côté, on le contourne tout seul par devant.
+            if (dir && !up && !body.hop && canRound(climbZone, body.x, next, wall)) {
+              body.vy = CLIMB * 1.2 * s * pace;
+              next = Math.min(wall, next + body.vy * dt);
+            }
+            body.vx = 0;
+          } else {
             body.x = nx;
             next = Math.max(next, wall);
           }
