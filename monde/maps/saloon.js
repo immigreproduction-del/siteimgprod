@@ -8,9 +8,9 @@
    derrière les tables ; contre le fond ou juste devant une table, sauter fait un vrai saut (chaises, tables, comptoir,
    étagères, piano, horloge, galerie, rambarde, lustre, poutres). L'escalier (STAIR, stairKeys) relie le sol à la galerie : ↑ au pied, ou ← jusqu'au bord de l'image ; ↓ sur le palier. On y marche tout seul, sur les vraies marches.
    Ce qui sert :
-   - ↓ devant le comptoir : la carte du saloon (map.bar, menu « saloon » : whisky, bourbon, rhum, moonshine, bière tiède,
+   - ↑ contre le comptoir : la carte du saloon (map.bar, menu « saloon » : whisky, bourbon, rhum, moonshine, bière tiède,
      salsepareille, kafé, ragoût, haricots, payés en Kafpoints) ; le barman va chercher la bouteille, le verre glisse ;
-   - ↑ contre le fond : le piano (un autre air), l'horloge, l'avis de recherche, les fusils, la table de poker (une main
+   - ↑ contre le fond : le piano (un autre air ; à la quatrième demande de suite, le pianiste s'en va, et ↑ fait s'asseoir sur son tabouret pour jouer), l'horloge, l'avis de recherche, les fusils, la table de poker (une main
      perdue d'avance), la roue (elle tourne), les portes des chambres, les fenêtres, le tableau, les crânes ;
    - ↓ pour s'asseoir sur les chaises libres et le canapé ; ↓ derrière un tonneau ou une caisse : on y tape.
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : le barman essuie ses verres, deux serveurs
@@ -179,11 +179,26 @@
   const BAR = {
     x1: P(660), x2: P(1390), top: P(680), tap: P(745), slide: [P(680), P(1380)], menu: "saloon",
     reach: (body) => body.aisle && !body.hop && laneOf(body) <= P(880) && laneOf(body) > P(470),
+    // ↑ contre le comptoir ouvre la carte.
+    up: (body) => atCounter(body),
+  };
+  const atCounter = (body) => {
+    if (!body.aisle || body.hop || body.sit) return false;
+    const x = body.x / K;
+    const lane = laneOf(body) / K;
+    return x >= 660 && x <= 1390 && lane > 470 && lane <= backAt(x, lane) + 1.5;
   };
   let ride = 0; // -1 : on monte, 1 : on descend, 2 : on revient du pied de l'escalier
   let rideSeen = 0;
   let rideFrom = 0;
+  let stoolUp = false;
   function stairKeys(body, keys) {
+    if (body.sit && body.ground === stool) {
+      if (keys & KEY.up && !stoolUp) nextTune(lastT);
+      stoolUp = Boolean(keys & KEY.up);
+      return keys & ~KEY.up;
+    }
+    stoolUp = false;
     const x = body.x / K;
     const lane = laneOf(body) / K;
     const clock = performance.now();
@@ -246,7 +261,10 @@
   const lustreTop = span(905, 1095, 190);
   const beams = [span(150, 560, 215), span(1430, 1860, 215)];
   const lintels = [span(250, 372, 265), span(930, 1072, 265), span(1635, 1752, 265)];
-  const SEATS = [...seatsFree, seatDrunk, ...NIGHT_SEATS];
+  const stool = span(238, 298, 748, { seat: true });
+  const STOOL_X = [stool.x1, stool.x2];
+  [stool.x1, stool.x2] = [-9999, -9998];
+  const SEATS = [...seatsFree, seatDrunk, ...NIGHT_SEATS, stool];
   // Ce qui est au fond de la salle, à la profondeur du fond ; les chaises et les tables, à la leur.
   const atLane = (lane, ...list) => list.forEach((surface) => { surface.lane = lane; });
   const gallery = span(GAL.x1, GAL.x2, GAL.back + 1);
@@ -254,7 +272,7 @@
   atLane(LANE.seated, seatsFree[0], seatM1, seatM2, seatDrunk, ...NIGHT_SEATS);
   atLane(LANE.table, ...tables);
   atLane(778, sofa, sideTable, clockTop);
-  atLane(812, piano);
+  atLane(812, piano, stool);
   atLane(790, seatPoker, pokerTop);
   atLane(738, counterTop);
   atLane(700, ...shelves);
@@ -398,21 +416,28 @@
       return { x, y, wait, nx, ny, go: Math.hypot(nx - x, (ny - y) * 1.3) / speed };
     });
     const period = legs.reduce((sum, leg) => sum + leg.wait + leg.go, 0);
+    const serves = legs.filter((leg, i) => i > 0 && leg.wait > 0).length;
     return {
       period,
+      serves,
       at(local) {
         let acc = 0;
+        let served = 0;
         for (let i = 0; i < legs.length; i += 1) {
           const leg = legs[i];
-          if (local < acc + leg.wait) return { x: leg.x, y: leg.y, moving: false, d: leg.nx >= leg.x ? 1 : -1, stop: i, since: local - acc };
+          if (local < acc + leg.wait) {
+            const since = local - acc;
+            return { x: leg.x, y: leg.y, moving: false, d: leg.nx >= leg.x ? 1 : -1, stop: i, since, served: served + (i > 0 && since > leg.wait / 2 ? 1 : 0), loaded: i ? 1 : since / leg.wait };
+          }
           acc += leg.wait;
+          if (i > 0 && leg.wait > 0) served += 1;
           if (local < acc + leg.go) {
             const k = (local - acc) / leg.go;
-            return { x: mix(leg.x, leg.nx, k), y: mix(leg.y, leg.ny, k), moving: true, d: leg.nx >= leg.x ? 1 : -1, stop: -1 };
+            return { x: mix(leg.x, leg.nx, k), y: mix(leg.y, leg.ny, k), moving: true, d: leg.nx >= leg.x ? 1 : -1, stop: -1, served, loaded: 1 };
           }
           acc += leg.go;
         }
-        return { x: legs[0].x, y: legs[0].y, moving: false, d: 1, stop: 0, since: 0 };
+        return { x: legs[0].x, y: legs[0].y, moving: false, d: 1, stop: 0, since: 0, served: 0, loaded: 0 };
       },
     };
   }
@@ -497,10 +522,17 @@
     const key = `${spot.id}-${person.id}`;
     switch (spot.id) {
       case "piano": {
+        if (song.left) {
+          if (!person.isMe) return;
+          if (stoolTaken()) say("tabouret", 262, 610, "C'est pris.", t, { dur: 2 });
+          else if (stoolOpen()) stoolAsked = true;
+          return;
+        }
         const woken = pianistAsleep(t);
-        if (person.isMe) askTune(t);
+        if (person.isMe && askTune(t)) return;
         sfx("thunk", 240, 700, 0.3);
-        say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : pick(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], person, t), t, { dur: 2.4 });
+        if (person.isMe && asks === 3) say("pianiste", 262, 610, "Encore une, et je m'en vais.", t, { dur: 2.4 });
+        else say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : pick(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], person, t), t, { dur: 2.4 });
         return;
       }
       case "horloge": {
@@ -581,13 +613,17 @@
       if (up && !upHeld.get(person.id) && !body.hop) {
         const spot = spotAt(body);
         if (spot) useSpot(person, spot, t);
-      }
-      upHeld.set(person.id, up);
-      if (down && !downHeld.get(person.id) && body.aisle && !body.hop) {
-        if (BAR.reach(body) && x >= 660 && x <= 1390) {
+        if (atCounter(body)) {
           if (barmanAsleep(t) && t - fx.wake > WAKE_FOR && t - fx.barman > 8) say("barman", barmanX, 560, pick(["Mmh… Quoi ? On est fermé. Non. Bon.", "Mmh… Ouais, ouais. J'arrive.", "Qui c'est ? Ah. Un client. À cette heure.", "Je dormais pas. Je surveillais."], person, t), t, { dur: 2.4 });
           fx.wake = t;
         }
+      }
+      upHeld.set(person.id, up);
+      if (person.isMe && stoolAsked && !up) {
+        stoolAsked = false;
+        if (stoolOpen() && !stoolTaken()) sitAtPiano(person, t);
+      }
+      if (down && !downHeld.get(person.id) && body.aisle && !body.hop) {
         const stuff = STUFF.find((s) => x >= s.x1 && x <= s.x2 && Math.abs(lane - s.y1) < 3);
         if (stuff) {
           sfx("thunk", stuff.at[0], stuff.at[1], 0.6);
@@ -693,35 +729,108 @@
   let song = { n: 0, at: 0 };
   const pianistAsleep = (t) => asleep("pianiste", Math.floor(t / 60) * 60) && !(t >= song.at && t - song.at < PIANO_AWAKE);
   // L'air d'après : tout de suite ici, puis à l'heure du lieu quand il revient.
-  function askTune(t) {
+  function nextTune(t) {
     const playing = window.WorldSound?.pianoTune?.(t) ?? -1;
     const n = ((playing < 0 ? song.n : playing) + 1) % 3;
-    song = { n, at: t };
-    Maps.share?.("piano", { n }, true);
+    playTune(n, t, song.left);
   }
-  function setSong(s, at) {
-    if (Number.isInteger(s?.n) && s.n >= 0 && s.n < 3 && Number.isFinite(at)) song = { n: s.n, at };
+  function playTune(n, t, left) {
+    song = { n, at: t, left };
+    Maps.share?.("piano", left ? { n, left } : { n }, true);
+  }
+  // L'option cachée : quatre demandes de suite, et il s'en va. Le tabouret est libre le temps qu'il revienne.
+  const PIANO_AWAY = 240;
+  const PIANO_WALK = 11;
+  let asks = 0;
+  let askAt = -99;
+  let stoolAsked = false;
+  let waited = false;
+  let backFrom = 0;
+  function askTune(t) {
+    asks = t - askAt < 60 ? asks + 1 : 1;
+    askAt = t;
+    if (asks < 4) {
+      nextTune(t);
+      return false;
+    }
+    asks = 0;
+    pianistLeaves(t);
+    playTune(song.n, t, t);
+    return true;
+  }
+  function pianistLeaves(t) {
+    backFrom = 0;
+    waited = false;
+    sfx("thunk", 240, 700, 0.3);
+    say("pianiste", 262, 610, ["Bon. Je vais prendre l'air.", "Joue, toi, si tu es si malin.", "Le tabouret est à toi. Ne casse rien."][Math.floor(t) % 3], t, { dur: 2.8 });
+  }
+  const stoolTaken = () => lastCrowd.some((p) => p.body.sit && Math.abs(p.body.x - P(268)) < 4 && Math.abs(p.body.y - P(748)) < 4);
+  const stoolOpen = () => Boolean(song.left) && !backFrom;
+  function sitAtPiano(person, t) {
+    const body = person.body;
+    const x = P(268);
+    const y = P(748);
+    Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: stool, x, y, prevX: x, prevY: y, vx: 0, vy: 0, d: -1 });
+    sfx("thunk", 268, 748, 0.3);
+    playTune(song.n, t, song.left);
+  }
+  function setSong(s, at, quiet) {
+    if (!Number.isInteger(s?.n) || s.n < 0 || s.n >= 3 || !Number.isFinite(at)) return;
+    const left = Number.isFinite(s.left) ? s.left : 0;
+    if (left && left !== song.left && !quiet) pianistLeaves(left);
+    song = { n: s.n, at, left };
   }
   function onShare(o, s, at) {
     if (o === "piano") setSong(s, at);
   }
-  // En arrivant, ou après une coupure : le lieu redonne le dernier air demandé.
+  // En arrivant, ou après une coupure : le lieu redonne le dernier air demandé, et si le pianiste est parti.
   function shared(props) {
-    song = { n: 0, at: 0 };
-    if (props.piano?.s) setSong(props.piano.s, props.piano.at / 1000);
+    song = { n: 0, at: 0, left: 0 };
+    backFrom = 0;
+    waited = false;
+    if (props.piano?.s) setSong(props.piano.s, props.piano.at / 1000, true);
+  }
+  // Où il en est : il traverse la salle jusqu'à la porte, et revient une fois le temps passé et le tabouret libre.
+  const pianistWay = (k) => ({ x: mix(268, 1985, k), y: mix(830, 930, k) });
+  function pianistWalk(t) {
+    if (!song.left) return null;
+    const away = t - song.left;
+    if (away < PIANO_WALK) return { ...pianistWay(Math.max(0, away) / PIANO_WALK), d: 1 };
+    if (away < PIANO_AWAY) return null;
+    if (stoolTaken()) {
+      waited = true;
+      backFrom = 0;
+      return null;
+    }
+    if (!backFrom) backFrom = waited ? t : song.left + PIANO_AWAY;
+    const k = (t - backFrom) / PIANO_WALK;
+    if (k >= 1) {
+      song = { ...song, left: 0 };
+      backFrom = 0;
+      waited = false;
+      return null;
+    }
+    return { ...pianistWay(1 - k), d: -1 };
   }
   function drawPianist(ctx, t, dt, now) {
-    const sleeping = pianistAsleep(t);
-    if (sleeping) window.WorldSound?.setPiano?.(-1);
-    else window.WorldSound?.setPiano?.(song.n, song.at);
-    pose(PIANIST, false, -1, 0, dt);
-    PIANIST.person.body.sit = true;
+    [stool.x1, stool.x2] = stoolOpen() || stoolTaken() ? STOOL_X : [-9999, -9998];
+    const taken = stoolTaken();
+    const here = !song.left && !taken;
+    const sleeping = here && pianistAsleep(t);
+    const playing = here ? !sleeping : taken;
+    if (playing) window.WorldSound?.setPiano?.(song.n, song.at);
+    else window.WorldSound?.setPiano?.(-1);
+    if (!here && !taken) return;
     const s = 1.02;
     const x = 268;
     const y = 748;
     const bob = sleeping ? 0 : Math.sin(t * 7.5) * 2;
-    drawPerson(ctx, PIANIST, x, y + bob, s, now);
-    hat(ctx, PIANIST, x, y + bob, s * 0.9, -1, "#3a2a4a");
+    if (here) {
+      pose(PIANIST, false, -1, 0, dt);
+      PIANIST.person.body.sit = true;
+      drawPerson(ctx, PIANIST, x, y + bob, s, now);
+      hat(ctx, PIANIST, x, y + bob, s * 0.9, -1, "#3a2a4a");
+    }
     onImage(ctx, (c) => {
       c.fillStyle = "#f2c9a0";
       c.strokeStyle = "#1a1208";
@@ -1152,7 +1261,7 @@
     const lap = (r, seed, shift = 0) => {
       const l = Math.floor((t + shift) / r.period);
       if (asleep(seed, l * r.period - shift)) return null;
-      return r.at(t + shift - l * r.period);
+      return { ...r.at(t + shift - l * r.period), lap: l, serves: r.serves };
     };
     const w1 = lap(WAITER_ROUTE, "serveur");
     if (w1) cast.push({ n: WAITER, ...w1, lane: w1.y, s: scaleAt(w1.y), tray: true });
@@ -1160,29 +1269,53 @@
     if (w2) cast.push({ n: WAITRESS, ...w2, lane: w2.y, s: scaleAt(w2.y), tray: true });
     const doc = skyAt(t);
     if (doc && !doc.seated) cast.push({ n: SKY, ...doc, lane: doc.y, s: scaleAt(doc.y) });
+    const pianist = pianistWalk(t);
+    if (pianist) {
+      PIANIST.person.body.sit = false;
+      cast.push({ n: PIANIST, ...pianist, moving: true, lane: pianist.y, s: scaleAt(pianist.y), hat: "#3a2a4a" });
+    }
     for (const w of cast) pose(w.n, w.moving, w.d, w.moving ? 70 : 0, dt);
     cast.sort((a, b) => a.lane - b.lane);
   }
+  // Ce que les serveurs portent : la carte du saloon, la bière et le whisky plus souvent que le reste.
+  const TRAY_ITEMS = ["biere-tiede", "whisky", "biere-tiede", "bourbon", "moonshine", "whisky", "salsepareille", "rhum", "biere-tiede", "ragout", "haricots"];
+  // Leurs places sur le plateau, du fond vers l'avant.
+  const TRAY_SPOTS = [[-10, -1], [10, -1], [-3.5, 2], [6, 2.4]];
   function drawTray(ctx, w, t) {
     const hand = P(w.x) + w.d * 22 * w.s;
     const y = P(w.y) - topOf(w.n.person) * w.s * 0.58;
     ctx.save();
     ctx.translate(hand, y + (w.moving ? Math.sin(t * 9) * 1.6 : 0));
     ctx.scale(w.s, w.s);
-    ctx.fillStyle = "#c4c9cf";
+    // L'étain : le dessous, le dessus, le rebord.
     ctx.strokeStyle = "#1a1208";
     ctx.lineWidth = 2;
+    ctx.fillStyle = "#7f858c";
     ctx.beginPath();
-    ctx.ellipse(0, 0, 18, 4, 0, 0, TAU);
+    ctx.ellipse(0, 1.8, 22, 6, 0, 0, TAU);
     ctx.fill();
     ctx.stroke();
-    const count = 1 + (hash(`${w.n.id}${Math.floor(t / 16)}`) % 3);
-    for (let i = 0; i < count; i += 1) {
-      ctx.fillStyle = i % 2 ? "#e8c04a" : "#b8762e";
-      ctx.beginPath();
-      ctx.roundRect(-12 + i * 9, -11, 7, 10, 1.5);
-      ctx.fill();
-      ctx.stroke();
+    ctx.fillStyle = "#c4c9cf";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 22, 6, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#dfe3e6";
+    ctx.beginPath();
+    ctx.ellipse(0, 0.3, 18, 4.2, 0, 0, TAU);
+    ctx.fill();
+    const drawDrink = window.WorldArt?.drawDrink;
+    if (drawDrink) {
+      const load = Math.min(TRAY_SPOTS.length, Math.max(1, w.serves));
+      const left = Math.max(0, Math.ceil(load * w.loaded) - w.served);
+      TRAY_SPOTS.slice(0, left).forEach(([x, y], i) => {
+        const item = TRAY_ITEMS[hash(`${w.n.id}-${w.lap}-${i}`) % TRAY_ITEMS.length];
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(0.86, 0.86);
+        drawDrink(ctx, item, 0, 0, 1, 0, x < 0 ? -1 : 1);
+        ctx.restore();
+      });
     }
     ctx.restore();
   }
@@ -1210,6 +1343,7 @@
       add(w.lane, w.x - half, w.y - (topOf(w.n.person) + 26) * w.s / K, w.x + half, w.y + 6, (ctx) => {
         drawPerson(ctx, w.n, w.x, w.y, w.s, now);
         if (w.tray) drawTray(ctx, w, t);
+        if (w.hat) hat(ctx, w.n, w.x, w.y, w.s * 0.9, w.d, w.hat);
       });
     }
   }
@@ -1638,7 +1772,7 @@
       const lane = laneOf(b) / K;
       const s = scaleAt(lane);
       const y = b.y - 96 * s + Math.sin(t * 6) * 4;
-      if (spotAt(b) || (lane < 470 && inDoor(x))) A.chip(ctx, b.x, y, -1);
+      if (spotAt(b) || atCounter(b) || (lane < 470 && inDoor(x))) A.chip(ctx, b.x, y, -1);
       else if (x > 1930 && lane >= EXIT_LANE) {
         // La rue est par là : la flèche pointe à droite.
         ctx.save();

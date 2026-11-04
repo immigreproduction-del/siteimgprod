@@ -1152,11 +1152,13 @@
   }
 
   // Comptoir du KafBar ou cabine du DJ : ↓ devant ouvre la carte, comme on entre par une porte.
+  // Sur un sol en profondeur, ↓ ramène dans la salle : la carte dit où ↑ l'ouvre, contre le comptoir (bar.up).
   function enterCounter() {
-    const down = Boolean(world.keys & KEY.down);
+    const up = world.map?.bar?.up;
+    const down = Boolean(world.keys & (up ? KEY.up : KEY.down));
     const pressed = down && !world.downHeld;
     world.downHeld = down;
-    if (pressed && !world.leaving && !Bar.isOpen() && (atBar(world.me) || atDj(world.me))) openBar();
+    if (pressed && !world.leaving && !Bar.isOpen() && (up ? atBar(world.me) && up(world.me.body) : atBar(world.me) || atDj(world.me))) openBar();
   }
 
   function checkExits(now) {
@@ -1416,7 +1418,7 @@
     const me = world.me;
     if (!me || world.leaving || me.body.climb) return;
     const door = (world.map.exits || []).find((exit) => exit.door && Maps[exit.to] && atDoor(me.body, exit.door))?.door;
-    const counter = !door && !Bar.isOpen() && now - world.actionAt < 5000 && (atBar(me) || atDj(me));
+    const counter = !door && !world.map.bar?.up && !Bar.isOpen() && now - world.actionAt < 5000 && (atBar(me) || atDj(me));
     if (!door && !counter) return;
     const x = door ? door.x : me.body.x;
     const y = me.body.y - 92 + Math.sin(now / 160) * 4;
