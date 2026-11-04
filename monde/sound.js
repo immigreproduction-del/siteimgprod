@@ -1227,7 +1227,7 @@
       return [wind, cicadas, lfo(wind.filter.frequency, 0.08, 140), lfo(wind.gain.gain, 0.05, 0.03),
         every(0.5, 0.5, () => cicadas.gain.gain.setTargetAtTime(isNight() ? 0 : 0.01, now(), 0.8)),
         // Quelques mesures de piano, derrière les battants : une basse, deux notes, légèrement fausses.
-        every(9, 22, () => {
+        every(9, 22, lively(() => {
           const o = placed(out, 0.22);
           let at = 0;
           let step = Math.floor(Math.random() * SCALE.length);
@@ -1239,9 +1239,9 @@
             if (i % 2 === 0) tone(o, { type: "triangle", f0: SCALE[i % 4 ? 0 : 3] / 2, t0: at, dur: 0.3, vol: 0.05 });
             at += 0.19 + (i % 3 === 2 ? 0.08 : 0);
           }
-        }),
-        every(18, 40, () => SFX.laugh(placed(out, 0.16))),
-        every(12, 28, () => SFX.clink(placed(out, 0.14))),
+        })),
+        every(18, 40, lively(() => SFX.laugh(placed(out, 0.16)))),
+        every(12, 28, lively(() => SFX.clink(placed(out, 0.14)))),
         every(16, 34, () => { if (!isNight()) SFX.corbeau(placed(out, 0.25)); }),
         every(30, 55, () => { if (isNight()) SFX.hurlement(placed(out, 0.18)); }),
         every(10, 22, () => hiss(placed(out, 0.35), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
@@ -1253,10 +1253,10 @@
       const isNight = () => (window.WorldSky?.state?.().light ?? 1) < 0.35;
       return [wind, cicadas, lfo(wind.filter.frequency, 0.09, 140), lfo(wind.gain.gain, 0.05, 0.03),
         every(0.5, 0.5, () => cicadas.gain.gain.setTargetAtTime(isNight() ? 0 : 0.011, now(), 0.8)),
-        every(7, 16, () => {
+        every(7, 16, lively(() => {
           const o = placed(out, 0.4);
           for (let i = 0; i < 7; i += 1) tone(o, { type: "square", f0: 900, t0: i * 0.11 + (i % 3 ? 0 : 0.05), dur: i % 2 ? 0.05 : 0.12, vol: 0.008 });
-        }),
+        })),
         every(18, 40, () => { if (!isNight()) SFX.corbeau(placed(out, 0.25)); }),
         every(26, 50, () => { if (isNight()) SFX.hurlement(placed(out, 0.15)); }),
         every(10, 22, () => hiss(placed(out, 0.4), { dur: 2.2, vol: 0.03, type: "bandpass", freq: 900, f1: 1400, q: 2, attack: 0.9 }))];
