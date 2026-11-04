@@ -28,11 +28,12 @@
     return { x1, y1, x2, y2, ...extra };
   });
 
-  // Le haut de la lampe boule : un arc de son cercle (centre 1215, 332 ; rayon 114). L'ampoule est dedans.
-  const LAMP = { x: 1215, y: 332, r: 114 };
-  const BULB = { x: 1208, y: 382 };
-  const lampTop = [1122, 1135, 1150, 1170, 1195, 1215, 1240, 1270, 1300]
-    .map((x) => [x, Math.round(LAMP.y - Math.sqrt(LAMP.r ** 2 - (x - LAMP.x) ** 2))]);
+  // Le haut de la lampe boule : un arc du bord de son verre, mesuré sur la photo (une ellipse, coupée à
+  // droite par l'image). L'ampoule est dedans.
+  const LAMP = { x: 1243, y: 347, rx: 146, ry: 130 };
+  const BULB = { x: 1232, y: 388 };
+  const lampTop = [1112, 1122, 1135, 1150, 1170, 1195, 1220, 1243, 1270, 1300]
+    .map((x) => [x, Math.round(LAMP.y - LAMP.ry * Math.sqrt(1 - ((x - LAMP.x) / LAMP.rx) ** 2))]);
 
   // ---------- Géométrie ----------
 
@@ -248,36 +249,56 @@
 
   function drawLamp(ctx, level, dark) {
     if (level < 0.01) return;
+    const image = photo();
     ctx.save();
-    ctx.globalCompositeOperation = "screen";
     // La lumière sur le mur, le canapé et le guéridon (surtout le soir).
-    const reach = 340;
-    const halo = ctx.createRadialGradient(BULB.x, BULB.y, 30, BULB.x, BULB.y, reach);
-    halo.addColorStop(0, `rgba(255, 170, 80, ${(0.18 + 0.3 * dark) * level})`);
+    ctx.globalCompositeOperation = "screen";
+    const reach = 400;
+    const halo = ctx.createRadialGradient(BULB.x, BULB.y, 40, BULB.x, BULB.y, reach);
+    halo.addColorStop(0, `rgba(255, 170, 80, ${(0.14 + 0.3 * dark) * level})`);
     halo.addColorStop(1, "rgba(255, 140, 40, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(BULB.x - reach, BULB.y - reach, reach * 2, reach * 2);
-    // Le verre orange qui s'illumine de l'intérieur.
+    // Le verre, exactement à sa place : la photo sans le voile du soir, éclairée de l'intérieur (ses
+    // reflets restent visibles).
+    ctx.globalCompositeOperation = "source-over";
     ctx.beginPath();
-    ctx.arc(LAMP.x, LAMP.y, LAMP.r - 1, 0, TAU);
+    ctx.ellipse(LAMP.x, LAMP.y, LAMP.rx, LAMP.ry, 0, 0, TAU);
     ctx.clip();
-    const glass = ctx.createRadialGradient(BULB.x, BULB.y, 0, BULB.x, BULB.y, LAMP.r * 1.4);
-    glass.addColorStop(0, `rgba(255, 246, 215, ${0.95 * level})`);
-    glass.addColorStop(0.22, `rgba(255, 196, 90, ${0.62 * level})`);
-    glass.addColorStop(1, `rgba(255, 140, 30, ${0.22 * level})`);
+    if (image) {
+      ctx.globalAlpha = level;
+      A.patch(ctx, image, CROP, LAMP.x - LAMP.rx, LAMP.y - LAMP.ry, W - LAMP.x + LAMP.rx, LAMP.ry * 2);
+      ctx.globalAlpha = 1;
+    }
+    const size = LAMP.rx * 1.25;
+    const left = BULB.x - size;
+    const top = BULB.y - size;
+    ctx.globalCompositeOperation = "color-dodge";
+    const glass = ctx.createRadialGradient(BULB.x, BULB.y, 0, BULB.x, BULB.y, size);
+    glass.addColorStop(0, `rgba(235, 175, 115, ${0.55 * level})`);
+    glass.addColorStop(0.45, `rgba(205, 115, 55, ${0.34 * level})`);
+    glass.addColorStop(1, `rgba(150, 70, 25, ${0.16 * level})`);
     ctx.fillStyle = glass;
-    ctx.fillRect(LAMP.x - LAMP.r, LAMP.y - LAMP.r, LAMP.r * 2, LAMP.r * 2);
+    ctx.fillRect(left, top, size * 2, size * 2);
+    // Le cœur de la lumière, autour de l'ampoule.
+    ctx.globalCompositeOperation = "screen";
+    const core = ctx.createRadialGradient(BULB.x, BULB.y, 0, BULB.x, BULB.y, 85);
+    core.addColorStop(0, `rgba(255, 244, 215, ${0.8 * level})`);
+    core.addColorStop(0.35, `rgba(255, 215, 140, ${0.32 * level})`);
+    core.addColorStop(1, "rgba(255, 190, 90, 0)");
+    ctx.fillStyle = core;
+    ctx.fillRect(BULB.x - 85, BULB.y - 85, 170, 170);
     ctx.restore();
     // L'ampoule, en forme de cœur.
     ctx.save();
     ctx.globalAlpha = level;
     ctx.shadowColor = "rgba(255, 200, 100, .95)";
-    ctx.shadowBlur = 16;
-    heart(ctx, BULB.x, BULB.y, 10);
-    ctx.fillStyle = "rgba(255, 236, 190, .55)";
+    ctx.shadowBlur = 18;
+    heart(ctx, BULB.x, BULB.y, 12);
+    ctx.fillStyle = "rgba(255, 236, 190, .4)";
     ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = "rgba(255, 252, 232, .95)";
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = "rgba(255, 252, 232, .98)";
     ctx.stroke();
     ctx.restore();
   }

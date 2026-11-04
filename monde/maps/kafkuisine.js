@@ -365,7 +365,13 @@
   }
 
   // Les plaques : ↓ dessus les allume (vingt secondes) ou les éteint ; elles rougissent, et ça grésille.
-  const ZONES = [{ x: 935, y: 645, rx: 62, ry: 40 }, { x: 1100, y: 600, rx: 74, ry: 44 }];
+  // Les foyers suivent les cercles imprimés sur le verre, mesurés sur la photo (en perspective, donc
+  // des ellipses penchées) ; le troisième est coupé par le bas de l'image.
+  const ZONES = [
+    { x: 967, y: 641, rx: 65, ry: 36, tilt: 0.24 },
+    { x: 1091, y: 615, rx: 64, ry: 33, tilt: 0.21 },
+    { x: 1200, y: 735, rx: 66, ry: 38, tilt: 0.21 },
+  ];
   const hob = { until: -99, level: 0 };
   const onHob = (body) => body.ground === hobLane && body.x >= 820;
 
@@ -374,30 +380,37 @@
     if (t < hob.until) A.sfx("steam", 1020, 630, 0.6);
   }
 
+  // Le rouge du verre chauffé, puis la spirale de la résistance, à peine plus vive, et la lueur autour.
   function drawHob(ctx, t) {
     if (hob.level < 0.01) return;
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     for (const [i, z] of ZONES.entries()) {
-      const pulse = 0.85 + 0.15 * Math.sin(t * 2.2 + i);
-      const g = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.rx);
-      g.addColorStop(0, `rgba(255, 60, 20, ${0.18 * hob.level * pulse})`);
-      g.addColorStop(0.75, `rgba(255, 40, 10, ${0.42 * hob.level * pulse})`);
-      g.addColorStop(1, "rgba(255, 30, 0, 0)");
+      const k = hob.level * (0.92 + 0.08 * Math.sin(t * 2.2 + i * 2));
       ctx.save();
       ctx.translate(z.x, z.y);
+      ctx.rotate(z.tilt);
       ctx.scale(1, z.ry / z.rx);
-      ctx.translate(-z.x, -z.y);
-      ctx.fillStyle = g;
-      ctx.fillRect(z.x - z.rx, z.y - z.rx, z.rx * 2, z.rx * 2);
-      ctx.restore();
-      ctx.strokeStyle = `rgba(255, 90, 40, ${0.75 * hob.level * pulse})`;
-      ctx.lineWidth = 2.4;
-      for (const k of [1, 0.66]) {
+      const around = ctx.createRadialGradient(0, 0, z.rx * 0.8, 0, 0, z.rx * 1.4);
+      around.addColorStop(0, `rgba(255, 50, 15, ${0.16 * k})`);
+      around.addColorStop(1, "rgba(255, 40, 10, 0)");
+      ctx.fillStyle = around;
+      ctx.fillRect(-z.rx * 1.4, -z.rx * 1.4, z.rx * 2.8, z.rx * 2.8);
+      const heat = ctx.createRadialGradient(0, 0, 0, 0, 0, z.rx);
+      heat.addColorStop(0, `rgba(255, 70, 20, ${0.5 * k})`);
+      heat.addColorStop(0.55, `rgba(255, 55, 12, ${0.72 * k})`);
+      heat.addColorStop(0.9, `rgba(240, 40, 8, ${0.6 * k})`);
+      heat.addColorStop(1, "rgba(220, 30, 0, 0)");
+      ctx.fillStyle = heat;
+      ctx.fillRect(-z.rx, -z.rx, z.rx * 2, z.rx * 2);
+      ctx.strokeStyle = `rgba(255, 135, 60, ${0.2 * k})`;
+      ctx.lineWidth = 3;
+      for (const r of [0.2, 0.38, 0.56, 0.74]) {
         ctx.beginPath();
-        ctx.ellipse(z.x, z.y, z.rx * k * 0.92, z.ry * k * 0.92, 0, 0, TAU);
+        ctx.arc(0, 0, z.rx * r, 0, TAU);
         ctx.stroke();
       }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -449,7 +462,7 @@
     const dark = A.night();
     veil(ctx, "#0f0e18", 0.55 * dark, [
       { x: 1080, y: 520, r: 380, k: 0.85 * hood.level },
-      { x: 1020, y: 625, r: 220, k: 0.5 * hob.level },
+      { x: 1080, y: 650, r: 270, k: 0.5 * hob.level },
     ]);
     drawHood(ctx, t, hoodOn);
     drawHob(ctx, t);
