@@ -22,7 +22,7 @@ export const DRINKS = Object.freeze([
   { id: "tournee", name: "Tournée générale", detail: "Une pression pour toute la salle.", cost: 60, round: true },
   // Le Kafkafé : la cafetière de la Kafkuisine, dans l'Appartakaf. also : les autres comptoirs qui le servent
   // aussi (le Kafé Chez Kaf, sur les Toits, sert le kafé et le thé).
-  { id: "cafe", name: "Kafé serré", detail: "Une tasse fumante, de quoi tenir toute la nuit.", cost: 5, bar: "kafkafe", also: ["kafe"] },
+  { id: "cafe", name: "Kafé serré", detail: "Une tasse fumante, de quoi tenir toute la nuit.", cost: 5, bar: "kafkafe", also: ["kafe", "saloon"] },
   { id: "soupe", name: "Soupe maison", detail: "Un bol bien chaud, tout droit de la soupière.", cost: 8, bar: "kafkafe" },
   // Le Kebab des Sables : l'échoppe de l'Oasis.
   { id: "kebab", name: "Kebab samouraï", detail: "Salade, tomate, oignon, et la sauce rose qui pique.", cost: 8, bar: "kafkebab" },
@@ -41,6 +41,15 @@ export const DRINKS = Object.freeze([
   { id: "muffin", name: "Muffin", detail: "Myrtilles, et le dessus qui craque.", cost: 3, bar: "kafevitrine" },
   { id: "fraisier", name: "Part de fraisier", detail: "Fraises, crème, et une fraise sur le dessus.", cost: 4, bar: "kafevitrine" },
   { id: "fondant", name: "Fondant au chocolat", detail: "Le cœur coule. Toujours.", cost: 4, bar: "kafevitrine" },
+  // Le saloon d'Armadillo : ce qui se boit sec, ce qui se boit quand même, et de quoi tenir jusqu'à la gare.
+  { id: "whisky", name: "Whisky d'Armadillo", detail: "Sec. Il n'y a pas de glace à cent lieues.", cost: 8, bar: "saloon" },
+  { id: "bourbon", name: "Bourbon du Docteur", detail: "Médicinal, à ce qu'il dit. Il en prend beaucoup.", cost: 12, bar: "saloon" },
+  { id: "rhum", name: "Rhum de contrebande", detail: "Arrivé par le train. Sous un siège.", cost: 10, bar: "saloon" },
+  { id: "moonshine", name: "Moonshine", detail: "Distillé derrière l'écurie. Ça pique les yeux.", cost: 15, bar: "saloon" },
+  { id: "biere-tiede", name: "Bière tiède", detail: "Elle a traversé le désert. Au soleil.", cost: 6, bar: "saloon" },
+  { id: "salsepareille", name: "Salsepareille", detail: "Sans alcool. Le barman te regarde, mais il sert.", cost: 4, bar: "saloon" },
+  { id: "ragout", name: "Ragoût de la maison", detail: "Ne demande pas ce qu'il y a dedans.", cost: 9, bar: "saloon" },
+  { id: "haricots", name: "Haricots au lard", detail: "Chauds. C'est déjà ça.", cost: 6, bar: "saloon" },
 ]);
 
 // La cabine du DJ de la Kafboîte : un effet payé une fois, pour toute la salle.

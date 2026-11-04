@@ -19,7 +19,8 @@
      auto : tout un sol en profondeur, où l'on est dès qu'on a les pieds sur floor ou l'un des floors (stay :
      on n'en sort pas par le bas). back : la profondeur du fond (un nombre, ou back(x) → y : le pied de chaque
      meuble ; on longe ce contour et on bute de côté contre un meuble qui avance). Sauter y saute sur place et
-     retombe à la même profondeur, sauf contre le fond (leap(x) le permet) : un vrai saut, vers les plateformes.
+     retombe à la même profondeur, sauf contre le fond (leap(x, y) le permet) : un vrai saut, vers les plateformes.
+     catchY(x, y) : où l'on reprend pied en retombant, si ce n'est pas le fond (devant une table posée dans la salle).
    - waters : zones d'eau où l'on nage.
    - launchers : jets (vapeur, geyser) qui propulsent vers le haut quand ils sont actifs.
    - wind(x, y, t) → px/s : un vent (négatif : vers la gauche) qui s'ajoute à la marche et aux sauts, sur
@@ -262,12 +263,12 @@
     // fond, on y reprend pied à la profondeur où l'on est.
     // fallBack : avec des objets posés au milieu du sol, on ne reprend pied qu'une fois revenu à la profondeur d'où l'on a
     // sauté (fromLane), pas derrière l'objet qu'on vient de sauter.
-    const caught = climbZone?.auto && !body.climb && body.vy >= 0 && body.y >= backOf(climbZone, body.x, body.y) + 0.5
+    const caught = climbZone?.auto && !body.climb && body.vy >= 0 && body.y >= (climbZone.catchY ? climbZone.catchY(body.x, body.y) : backOf(climbZone, body.x, body.y)) + 0.5
       && !(climbZone.fallBack && body.y < (body.fromLane ?? -Infinity) - 0.5);
     if (climbZone?.walk && (body.climb || onFloor || caught)) {
       const jumpNow = Boolean(k & KEY.jump) && !body.jumpHeld;
       const backY = backOf(climbZone, body.x, body.hop ? body.lane : body.y);
-      const atBack = !body.hop && backY !== undefined && body.y <= backY + 1.5 && (!climbZone.leap || climbZone.leap(body.x));
+      const atBack = !body.hop && backY !== undefined && body.y <= backY + 1.5 && (!climbZone.leap || climbZone.leap(body.x, body.y));
       // ↑ jusqu'au fond saute aussi, comme Espace : un saut par appui (relâcher ↑ pour ressauter), sinon
       // ↑ tenu ferait rebondir sans fin à chaque retombée contre le fond.
       if (!up) body.upLeapt = false;

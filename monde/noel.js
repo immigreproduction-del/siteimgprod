@@ -67,6 +67,8 @@
     egouts: [{ x: 70, y: 300, h: 56, decor: true }, { x: 1100, y: 300, h: 50, decor: true }],
     // Le Kafé : devant la scène, après le comptoir (↓ y sert jusqu'à x 922) et avant l'escalier.
     kafe: [{ x: 1010, y: 617, h: 124, reach: 28 }],
+    // Le saloon : contre le fond, entre le comptoir et l'avis de recherche (en 2,5D, comme à Armadillo).
+    saloon: [{ x: 901, y: 508, h: 112, reach: 22, open: true, fixed: true }],
     // Le Grand Erg : un cactus, entre la clé enterrée et la jarre.
     erg: [{ x: 392, y: 535, h: 104, reach: 24, kind: "cactus", open: true }],
     // En 2,5D, contre le fond : Armadillo (devant le porche, à droite des marches), la Gare (devant la
@@ -118,6 +120,8 @@
     egouts: [{ at: [[192, 332], [350, 336], [505, 330], [645, 334], [830, 330], [960, 334], [1040, 330]] }],
     // Le Kafé : sous le bord de la mezzanine.
     kafe: [{ at: [[836, 262], [990, 268], [1150, 262]] }],
+    // Le saloon : le long de la balustrade, et sous le comptoir.
+    saloon: [{ at: [[160, 240], [400, 248], [640, 240], [880, 248], [1120, 240]] }, { at: [[420, 438], [640, 444], [890, 438]] }],
     // Le Grand Erg : sur les deux branches de l'arbre mort, et sur la traverse du puits.
     erg: [{ at: [[968, 398], [1030, 404], [1088, 410]] }, { at: [[1120, 396], [1170, 392], [1214, 394]] }, { at: [[680, 416], [732, 420], [784, 416]] }],
     // Armadillo : sous l'auvent du porche, de poteau en poteau, et le long du fil télégraphique.
@@ -174,6 +178,7 @@
     egouts: [[[244, 34], [378, 34], [418, 292], [236, 292]], [[792, 44], [932, 44], [958, 328], [782, 328]]],
     // Le Kafé : la grande vitrine sur la rue, sous le store.
     kafe: [[130, 252], [240, 300], [240, 424], [130, 424]],
+    saloon: [[418, 174], [484, 174], [484, 236], [418, 236]],
     kafkuisine: [[252, 30], [498, 30], [488, 160], [262, 164]],
     oubliettes: [[582, 160], [598, 150], [622, 148], [640, 156], [642, 214], [582, 214]],
     studio: [[1078, 78], [1134, 78], [1134, 173], [1078, 173]],   // la fenêtre de la mezzanine
@@ -1246,6 +1251,11 @@
     kafe: (ctx, t) => {
       hatOn(ctx, 318, 334, 28, -0.15, t);
       buche(ctx, 306, 468, t);
+    },
+    // Le saloon : une couronne sur la porte du milieu, un bonnet sur l'élan.
+    saloon: (ctx, t) => {
+      wreath(ctx, 640, 208, 16, t);
+      hatOn(ctx, 74, 152, 24, -0.1, t);
     },
     // Armadillo : une couronne sur la porte du docteur, un bonnet sur la cloche du poteau.
     armadillo: (ctx, t) => {

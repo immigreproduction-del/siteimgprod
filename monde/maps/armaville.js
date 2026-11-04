@@ -1371,7 +1371,7 @@
       { side: "right", to: "armadillo", spawn: { x: 1240, y: 612, d: -1 } },
       // Les portes (DOORS) : ces sorties ne jouent que pour qui vient de pousser la porte, si sa carte existe.
       ...Object.entries(DOORS).map(([id, door]) => ({
-        side: "bottom", to: door.to,
+        side: "bottom", to: door.to, maskUp: id === "balcon",
         get spawn() { return door.spawn(); },
         get y() { return going === id ? -1e6 : 1e9; },
       })),

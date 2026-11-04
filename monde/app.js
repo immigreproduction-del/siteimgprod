@@ -894,7 +894,9 @@
       enterCounter();
       // Une carte immobile (le Télésiège) : on y est assis, ni touches ni physique ; la carte place les persos.
       const still = Boolean(world.map.still);
-      world.me.body.k = world.leaving || still ? 0 : world.keys;
+      // maskUp : une porte prise en poussant ↑ ; à l'arrivée, ↑ encore tenu ne compte pas tant qu'il n'est pas relâché (sinon on repasserait aussitôt la porte d'en face).
+      if (!(world.keys & KEY.up)) world.upMask = false;
+      world.me.body.k = world.leaving || still ? 0 : world.upMask ? world.keys & ~KEY.up : world.keys;
       let t = clock() - accumulator;
       while (accumulator >= STEP) {
         t += STEP;
@@ -1175,8 +1177,9 @@
         : exit.side === "bottom" ? inRange && body.y >= exit.y
         : exit.side === "top" ? inRange && body.y <= exit.y && (!exit.aisle || (body.aisle && !body.hop && world.keys & KEY.up && !world.upLock))
         : false;
-      if (atEdge && Maps[exit.to]) {
+      if (atEdge && Maps[exit.to] && (!exit.when || exit.when(body))) {
         if (exit.aisle) world.upLock = true;
+        if (exit.maskUp) world.upMask = true;
         return leave(exit, now);
       }
     }

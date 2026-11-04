@@ -327,6 +327,19 @@
     },
     whoosh: (o) => hiss(o, { dur: 0.7, vol: 0.16, freq: 380, f1: 2600, q: 0.8, attack: 0.2 }),
     // Deux verres qui se touchent : un « ting » clair, et son écho un poil plus grave.
+    // Le saloon : des jetons qu'on empile, un poing, un coup de feu en l'air.
+    jetons: (o) => {
+      for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i += 1) tone(o, { type: "triangle", f0: 2300 + Math.random() * 900, t0: i * 0.055, dur: 0.05, vol: 0.05 });
+    },
+    coup: (o) => {
+      tone(o, { f0: 150, f1: 55, dur: 0.14, vol: 0.34 });
+      hiss(o, { dur: 0.07, vol: 0.12, type: "bandpass", freq: 900, q: 0.8 });
+    },
+    coupdefeu: (o) => {
+      hiss(o, { dur: 0.1, vol: 0.5, type: "lowpass", freq: 3800, f1: 300 });
+      tone(o, { f0: 170, f1: 38, dur: 0.32, vol: 0.45 });
+      hiss(o, { t0: 0.06, dur: 0.9, vol: 0.07, type: "bandpass", freq: 600, f1: 240, q: 0.7, attack: 0.05 });
+    },
     clink: (o) => {
       [2637, 3951, 5274].forEach((f, i) => tone(o, { f0: f, dur: 0.5 - i * 0.12, vol: 0.07 / (1 + i) }));
       [2489, 3729].forEach((f, i) => tone(o, { f0: f, t0: 0.07, dur: 0.38 - i * 0.1, vol: 0.05 / (1 + i) }));
@@ -1173,6 +1186,18 @@
         }),
         every(9, 22, () => hiss(placed(out, 0.4), { dur: 1.8, vol: 0.03, type: "bandpass", freq: 1500, f1: 2200, q: 4, attack: 0.6 }))];
     },
+    // Le saloon : la salle pleine, les verres, les jetons, le plancher, et le piano mécanique.
+    saloon: (bus) => {
+      const out = audio.createGain();
+      out.gain.value = 1.2;
+      out.connect(bus);
+      const room = loop(out, { type: "bandpass", freq: 520, q: 0.7, vol: 0.055 });
+      return [room, saloonPiano(out), lfo(room.gain.gain, 0.09, 0.02), hush(room, 0.055),
+        every(2.5, 7, lively(() => SFX.chatter(placed(out, 0.4), Math.random() < 0.4 ? 2 : 1))),
+        every(3, 8, lively(() => SFX.clink(placed(out, 0.2)))),
+        every(6, 15, lively(() => SFX.jetons(placed(out, 0.3)))),
+        every(12, 26, () => SFX.grincement(placed(out, 0.22)))];
+    },
     // Armadillo : le vent chaud, les cigales le jour et les grillons la nuit, un harmonica au loin, une planche qui
     // craque, un corbeau, et la nuit le coyote.
     armadillo: (out) => {
@@ -1586,6 +1611,65 @@
       },
     };
   }
+  // Le piano mécanique du saloon : un ragtime, main gauche en pompe, main droite syncopée, légèrement faux (deux
+  // cordes par note, un peu désaccordées). Trois airs ; -1 : le couvercle est fermé (le pianiste dort).
+  const RAGS = [
+    { bpm: 132, chords: [[43, [59, 62, 67]], [43, [59, 62, 67]], [48, [60, 64, 67]], [43, [59, 62, 67]], [50, [57, 62, 66]], [50, [57, 60, 66]], [43, [59, 62, 67]], [50, [57, 62, 66]]],
+      melody: [[0, 74], [0.5, 76], [1, 79], [1.5, 76], [2.5, 74], [3, 71]] },
+    { bpm: 118, chords: [[45, [60, 64, 69]], [40, [59, 64, 68]], [45, [60, 64, 69]], [52, [59, 62, 68]], [41, [60, 65, 69]], [48, [60, 64, 67]], [40, [59, 62, 68]], [45, [60, 64, 69]]],
+      melody: [[0, 76], [1, 72], [1.5, 74], [2, 76], [3, 81], [3.5, 79]] },
+    { bpm: 148, chords: [[41, [57, 60, 65]], [41, [57, 60, 65]], [46, [58, 62, 65]], [41, [57, 60, 65]], [48, [58, 60, 64]], [48, [58, 60, 64]], [41, [57, 60, 65]], [48, [58, 60, 64]]],
+      melody: [[0, 72], [0.5, 77], [1.5, 81], [2, 79], [2.5, 77], [3.5, 74]] },
+  ];
+  let saloonTune = 0;
+  let saloonKick = null;
+  function pianoNote(o, m, t0, dur, vol) {
+    tone(o, { type: "triangle", f0: midi(m), t0, dur, vol, filter: { freq: 2600 } });
+    tone(o, { type: "triangle", f0: midi(m) * 1.006, t0, dur, vol: vol * 0.7, filter: { freq: 2200 } });
+  }
+  function saloonPiano(out) {
+    const lid = audio.createBiquadFilter();
+    lid.type = "lowpass";
+    lid.frequency.value = 3400;
+    const gain = audio.createGain();
+    gain.gain.value = 0.9;
+    lid.connect(gain);
+    gain.connect(out);
+    let bar = 0;
+    let alive = true;
+    let timer = 0;
+    const play = () => {
+      if (!alive) return;
+      clearTimeout(timer);
+      if (saloonTune < 0) return;
+      const rag = RAGS[saloonTune % RAGS.length];
+      const beat = 60 / rag.bpm;
+      if (audio.state === "running") {
+        const [root, chord] = rag.chords[bar % rag.chords.length];
+        [0, 2].forEach((b) => pianoNote(lid, root - (b ? 7 : 0), b * beat, beat * 0.8, 0.06));
+        [1, 3].forEach((b) => chord.forEach((m) => pianoNote(lid, m, b * beat, beat * 0.45, 0.022)));
+        const shift = bar % 4 === 3 ? -2 : bar % 8 >= 4 ? 2 : 0;
+        rag.melody.forEach(([b, m]) => pianoNote(lid, m + shift, b * beat + Math.random() * 0.012, beat * 0.5, 0.035));
+      }
+      bar += 1;
+      timer = setTimeout(play, beat * 4 * 1000);
+    };
+    play();
+    saloonKick = play;
+    return {
+      stop: () => {
+        alive = false;
+        clearTimeout(timer);
+        if (saloonKick === play) saloonKick = null;
+        gain.gain.setTargetAtTime(0, now(), 0.2);
+      },
+    };
+  }
+  function setPiano(n) {
+    if (n === saloonTune) return;
+    saloonTune = n;
+    saloonKick?.();
+  }
   // Un autre disque : il part tout de suite (la mesure en cours finit sous le scratch).
   function setRecord(n) {
     if (n === kafeRecord) return;
@@ -1951,6 +2035,7 @@
     gameMusic(name, startedAt) { gameWant = name ? { name, at: Number(startedAt) || sharedNow() } : null; themeCtl?.apply(); },
     jingle,
     setRecord,
+    setPiano,
     onRadioTitle: (fn) => { radio.onTitle = fn; },
     get radioTitle() { return radio.playing ? radio.title : ""; },
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },

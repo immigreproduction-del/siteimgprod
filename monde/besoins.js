@@ -26,6 +26,9 @@
     "cappu-pistache": { t: 22, f: 6 }, "cappu-vanille": { t: 22, f: 6 }, "cappu-noisette": { t: 22, f: 6 }, chocolat: { t: 20, f: 12 },
     macchiato: { t: 22, f: 6 }, "the-cannelle": { t: 35 },
     croissant: { f: 22 }, cookie: { f: 16 }, muffin: { f: 24 }, fraisier: { f: 28, t: 4 }, fondant: { f: 30 },
+    // Le saloon d'Armadillo.
+    whisky: { t: 12 }, bourbon: { t: 12 }, rhum: { t: 12 }, moonshine: { t: 8 }, "biere-tiede": { t: 26 }, salsepareille: { t: 38 },
+    ragout: { f: 45, t: 6 }, haricots: { f: 32 },
     soda0: { t: 25 }, soda1: { t: 25 }, soda2: { t: 25 }, soda3: { t: 25 }, soda4: { t: 25 },
   };
 
