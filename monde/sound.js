@@ -1678,13 +1678,13 @@
   }
 
   // ---------- La musique d'une zone (plusieurs lieux voisins) ----------
-  // Armadillo et sa gare partagent une musique western (1 h 56 en boucle) : elle continue d'un lieu à l'autre sans
-  // couper, calée sur l'horloge commune (tout le monde en entend le même passage, dans les deux cartes), et reste basse,
+  // Toute la zone d'Armadillo (dispensaire, centre, gare, saloon) partage une musique western (1 h 56 en boucle) : elle continue d'un lieu à l'autre sans
+  // couper, calée sur l'horloge commune (tout le monde en entend le même passage, dans toutes ces cartes), et reste basse,
   // en fond, sous les bruits du lieu. Le serveur du site ne sert pas les fichiers par morceaux (pas de « Range ») : on
   // ne peut pas sauter au milieu d'un long fichier. Elle est donc découpée en minutes (assets/monde/musique/western/
   // 000.m4a…, chacune déborde d'une seconde sur la suivante) : on ne charge que la minute en cours et la suivante, et on
   // les enchaîne en fondu sur cette seconde commune.
-  const ZONE_MUSIC = { armadillo: "western", armaville: "western", armagare: "western" };
+  const ZONE_MUSIC = { armadillo: "western", armaville: "western", armagare: "western", saloon: "western" };
   const ZONE_TRACKS = { western: { chunks: 116, chunk: 60, vol: 0.2 } };
   let zoneMusic = null;
   function setZoneMusic(place) {
