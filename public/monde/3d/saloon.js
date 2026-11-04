@@ -247,6 +247,7 @@ export function saloon() {
     for (const s of [-1, 1]) {
       const gond = new THREE.Group();
       gond.position.set(s * w / 2, y0 + 0.65, 0.09);
+      gond.userData.vivant = true;
       r.add(gond);
       const forme = new THREE.Shape();
       forme.moveTo(0, 0);

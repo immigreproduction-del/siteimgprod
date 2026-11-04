@@ -46,6 +46,7 @@ export function creerPerso(scene) {
     bubbles: [], emote: null, joinedAt: performance.now(),
   };
   const droite = new THREE.Vector3();
+  let tour = 0;
 
   return {
     person,
@@ -74,13 +75,17 @@ export function creerPerso(scene) {
         anim.blinkAt = now + (Math.random() < 0.22 ? 260 : 1800 + Math.random() * 4200);
       }
 
-      ctx.clearRect(0, 0, COTE, COTE);
-      ctx.save();
-      ctx.translate(COTE / 2, COTE - PIEDS);
-      ctx.scale(ZOOM, ZOOM);
-      window.WorldArt.drawCharacter(ctx, person, 0, 0, now);
-      ctx.restore();
-      texture.needsUpdate = true;
+      // Redessiner la toile et la renvoyer à la carte graphique coûte cher : une image sur deux suffit à l'œil, le déplacement reste fluide.
+      tour += 1;
+      if (tour % 2) {
+        ctx.clearRect(0, 0, COTE, COTE);
+        ctx.save();
+        ctx.translate(COTE / 2, COTE - PIEDS);
+        ctx.scale(ZOOM, ZOOM);
+        window.WorldArt.drawCharacter(ctx, person, 0, 0, now);
+        ctx.restore();
+        texture.needsUpdate = true;
+      }
 
       plan.material.color.setScalar(teinte);
       // Le dessin est plat : on l'avance jusqu'au bord du corps, côté caméra, pour qu'un montant de porte ne le coupe pas en deux.

@@ -55,7 +55,7 @@ export function creerCiel(scene, soleil, ambiance) {
   const a = new THREE.Color(), b = new THREE.Color();
   const melange = (i, j, k, cible) => cible.copy(a.set(CLES[i][j])).lerp(b.set(CLES[i + 1][j]), k);
   const etat = { nuit: 0, lampes: 0, fenetres: 0, teinte: 1 };
-  const direction = new THREE.Vector3();
+  const direction = new THREE.Vector3(), derniere = new THREE.Vector3();
 
   return {
     etat,
@@ -81,8 +81,12 @@ export function creerCiel(scene, soleil, ambiance) {
       const nocturne = (((h + 24 - 20.5) % 24) / 10.5) * Math.PI;
       const angle = jour > 0.5 ? course : nocturne;
       direction.set(jour > 0.5 ? Math.cos(angle) : -Math.cos(angle) * 0.8, Math.max(0.22, Math.sin(angle)), 0.42).normalize();
-      soleil.position.set(cible.x + direction.x * 140, direction.y * 140, cible.z + direction.z * 140);
-      soleil.target.position.set(cible.x, 0, cible.z);
+      soleil.position.set(direction.x * 150, direction.y * 150, direction.z * 150);
+      soleil.target.position.set(0, 0, 0);
+      if (direction.distanceToSquared(derniere) > 1e-5) {
+        derniere.copy(direction);
+        soleil.shadow.needsUpdate = true;
+      }
 
       const posCam = camera.position;
       dome.position.copy(posCam);

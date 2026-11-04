@@ -150,6 +150,59 @@ export function encrerInstances(inst, matEncre, e = 0.02) {
   return contour;
 }
 
+// Ce qui ne bouge pas n'a pas besoin d'être mille objets : on fond tout ce qui partage une matière en un seul, ce qui évite au
+// processeur mille appels de dessin par image. Restent à part : les instances, ce qui est marqué userData.vivant (ce qui s'anime)
+// et l'auvent du groupe, qui s'efface seul et se fusionne de son côté.
+const ATTRIBUTS = [["position", 3], ["normal", 3], ["uv", 2]];
+export function fusionner(racine) {
+  racine.updateMatrixWorld(true);
+  const inverse = new THREE.Matrix4().copy(racine.matrixWorld).invert();
+  const relatif = new THREE.Matrix4();
+  const lots = new Map(), retires = [];
+  const visite = (o) => {
+    if (o === racine.userData.auvent || o.userData.vivant) return;
+    if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material)) {
+      const cle = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder].join();
+      if (!lots.has(cle)) lots.set(cle, { exemple: o, geos: [] });
+      const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      geo.applyMatrix4(relatif.multiplyMatrices(inverse, o.matrixWorld));
+      lots.get(cle).geos.push(geo);
+      retires.push(o);
+    }
+    o.children.forEach(visite);
+  };
+  racine.children.forEach(visite);
+  for (const o of retires) o.parent?.remove(o);
+  for (const { exemple, geos } of lots.values()) {
+    const total = geos.reduce((n, g) => n + g.attributes.position.count, 0);
+    const geo = new THREE.BufferGeometry();
+    for (const [nom, taille] of ATTRIBUTS) {
+      const valeurs = new Float32Array(total * taille);
+      let ici = 0;
+      for (const g of geos) {
+        const a = g.attributes[nom];
+        if (a) for (let i = 0; i < a.count; i += 1) for (let k = 0; k < taille; k += 1) valeurs[ici + i * taille + k] = a.array[i * a.itemSize + k];
+        ici += g.attributes.position.count * taille;
+      }
+      geo.setAttribute(nom, new THREE.BufferAttribute(valeurs, taille));
+    }
+    const m = new THREE.Mesh(geo, exemple.material);
+    m.castShadow = exemple.castShadow;
+    m.receiveShadow = exemple.receiveShadow;
+    m.renderOrder = exemple.renderOrder;
+    m.matrixAutoUpdate = false;
+    racine.add(m);
+  }
+  // Les groupes vidés par la fusion ne servent plus à rien.
+  const vide = (o) => {
+    for (const c of [...o.children]) vide(c);
+    if (o !== racine && o.isGroup && o.children.length === 0 && !o.userData.vivant && o !== racine.userData.auvent) o.parent?.remove(o);
+  };
+  vide(racine);
+  return racine;
+}
+
 // Une lueur douce autour d'une lampe, pour la nuit.
 export function lueur(couleur, taille) {
   const c = document.createElement("canvas");

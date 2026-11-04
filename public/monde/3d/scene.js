@@ -367,14 +367,18 @@ export function construire(scene) {
   scene.add(ambiance);
   const soleil = new THREE.DirectionalLight("#fff0d6", 2.3);
   soleil.castShadow = true;
-  soleil.shadow.mapSize.set(2048, 2048);
-  Object.assign(soleil.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 260 });
+  // Une seule carte d'ombres pour toute la ville, refaite seulement quand le soleil a bougé (voir ciel.js).
+  soleil.shadow.mapSize.set(4096, 4096);
+  Object.assign(soleil.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 1, far: 300 });
   soleil.shadow.bias = -0.0006;
+  soleil.shadow.autoUpdate = false;
   scene.add(soleil, soleil.target);
 
-  scene.add(sol(), voie(), mesas(), cailloux());
+  scene.add(K.fusionner(sol()), K.fusionner(voie()), K.fusionner(mesas()), K.fusionner(cailloux()));
   const occultants = [];
   const ajoute = (groupe, poly, h) => {
+    if (groupe.userData.auvent) K.fusionner(groupe.userData.auvent);
+    K.fusionner(groupe);
     scene.add(groupe);
     if (poly) occultants.push({ groupe, poly: poly.map(([x, y]) => M(x, y)), h, opacite: 1, vise: 1 });
   };
@@ -393,20 +397,22 @@ export function construire(scene) {
   sols.add(prisme(P.RUINE, 0, 0.12, mat("#6f6a64")));
   sols.add(prisme(P.PLATEFORME.poly, 0, P.PLATEFORME.h, mat("#a07a52")));
   for (const e of P.ESTRADES) sols.add(prisme(e.poly, 0, e.h, mat(e.couleur)));
-  scene.add(sols, potence());
+  scene.add(K.fusionner(sols), K.fusionner(potence()));
   const eau = chateau(P.CHATEAU, P.CHATEAU.pied, mat("#8a6240"), mat("#5c4330"));
   ajoute(eau, null);
   ajoute(chateau(P.CITERNE, P.CITERNE.pied, mat("#6e5a48"), mat("#4a3b2e")), null);
-  for (const c of P.CHARIOTS) scene.add(chariot(c));
+  for (const c of P.CHARIOTS) scene.add(K.fusionner(chariot(c)));
   const bois = mat("#6b4e34");
+  const lesPoteaux = new THREE.Group();
   for (const p of P.POTEAUX) {
     const [px, pz] = M(p.x, p.y);
     const poteau = boite(0.24, P.HAUT_POTEAU, 0.24, bois);
     poteau.position.set(px, P.HAUT_POTEAU / 2, pz);
     const traverse = boite(1.8, 0.18, 0.18, bois);
     traverse.position.set(px, P.HAUT_POTEAU - 0.5, pz);
-    scene.add(poteau, traverse);
+    lesPoteaux.add(poteau, traverse);
   }
+  scene.add(K.fusionner(lesPoteaux));
 
   // Les matières de chaque bâtiment, pour les rendre transparentes d'un coup.
   for (const o of occultants) {
@@ -417,7 +423,7 @@ export function construire(scene) {
       if (!m.material || m.isSprite || o.matieres.includes(m.material) || auvent?.getObjectById(m.id)) return;
       o.matieres.push(m.material);
     });
-    for (const m of o.matieres) m.transparent = true;
+    for (const m of o.matieres) m.userData.transparente = m.transparent;
   }
   return { soleil, ambiance, occultants, leSaloon };
 }
@@ -448,10 +454,17 @@ export function efface(occultants, camera, cible, dt) {
     o.vise = coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0.16 : 1;
     const avant = o.opacite;
     o.opacite += (o.vise - o.opacite) * Math.min(1, dt * 8);
-    if (Math.abs(o.opacite - avant) < 0.001) continue;
+    if (Math.abs(o.vise - o.opacite) < 0.01) o.opacite = o.vise;
+    if (o.opacite === avant) continue;
     for (const m of o.matieres) {
       m.opacity = o.opacite;
       m.depthWrite = o.opacite > 0.95;
+      // Transparent seulement le temps de s'effacer : un objet opaque coûte bien moins cher à dessiner.
+      const transparente = o.opacite < 1 || m.userData.transparente;
+      if (m.transparent !== transparente) {
+        m.transparent = transparente;
+        m.needsUpdate = true;
+      }
       // L'encre ne fait que brouiller à travers un mur effacé.
       if (m.side === THREE.BackSide) m.visible = o.opacite > 0.6;
     }

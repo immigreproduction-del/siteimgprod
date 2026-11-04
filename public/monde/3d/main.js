@@ -119,18 +119,31 @@ function tic(dt, now) {
   renderer.render(scene, camera);
 }
 
-let avant = performance.now();
+// 60 images par seconde suffisent, même sur un écran plus rapide. Le compteur en bas de l'aide dit ce que ça coûte.
+const compteur = document.querySelector("#perf");
+let avant = performance.now(), prochaine = avant, images = 0, cumul = 0, depuis = avant;
 function image(now) {
+  requestAnimationFrame(image);
+  if (now < prochaine - 1) return;
+  prochaine = Math.max(prochaine + 1000 / 60, now);
   const dt = Math.min(0.05, (now - avant) / 1000);
   avant = now;
+  const debut = performance.now();
   tic(dt, now);
-  requestAnimationFrame(image);
+  cumul += performance.now() - debut;
+  images += 1;
+  if (now - depuis >= 1000) {
+    compteur.textContent = `${Math.round((images * 1000) / (now - depuis))} images/s · ${(cumul / images).toFixed(1)} ms · ${renderer.info.render.calls} dessins`;
+    images = 0;
+    cumul = 0;
+    depuis = now;
+  }
 }
 requestAnimationFrame(image);
 
 // Pour les essais : aller quelque part, tourner la caméra, lire la position.
 window.Armadillo3D = {
-  corps, vue, solides, occultants, camera, touches,
+  corps, vue, solides, occultants, camera, touches, renderer, scene, tic,
   regler(h) { heure = h; montrerHeure(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).
   avancer(secondes) {
