@@ -14,8 +14,8 @@
      DOORS dit où chacune mène, et la porte s'ouvre toute seule dès que la carte existe.
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : un ivrogne est jeté dehors à travers les
    battants, le tenancier balaie le porche, le shérif fait sa ronde depuis son bureau, une diligence passe tout au fond,
-   les virevoltants roulent, les corbeaux gardent les corniches, le réverbère se balance ; la nuit, les fenêtres et les
-   lanternes s'allument, et des ombres passent derrière les vitres.
+   les virevoltants roulent, les corbeaux gardent les corniches, le réverbère se balance ; la nuit, les lanternes et le
+   réverbère s'allument, et toutes les fenêtres de la ville restent éteintes.
    Le son : sound.js, ambiance « armaville » (vent, cigales, le piano du saloon, des rires et des verres). */
 (() => {
   "use strict";
@@ -960,7 +960,6 @@
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
-    maskCtx().clearRect(0, 0, W, Maps.H || 720);
     const now = performance.now();
     const n = A.night();
     const day = 1 - n;
@@ -1103,7 +1102,6 @@
       if (w.weed) { onImage(ctx, (c) => drawWeed(c, w.wd, w.weed, t)); continue; }
       const n = w.id === "sherif" ? SHERIFF : w.id === "tenancier" ? BARMAN : DRUNK;
       drawPerson(ctx, n, w.x, w.y, w.s, now, w.angle || 0);
-      if (w.id !== "ivrogne") drawPerson(maskCtx(), n, w.x, w.y, w.s * 1.04, now);
       if (w.angle && Math.abs(w.angle) > 0.2) continue;
       const head = P(w.y) - topOf(n.person) * w.s;
       if (w.id === "sherif") {
@@ -1262,68 +1260,18 @@
   }
 
   // ---------- La nuit ----------
-  // Les fenêtres et les lanternes s'allument ; des ombres passent derrière les vitres.
+  // Les lanternes et le réverbère s'allument ; les fenêtres restent éteintes.
   const WALL_LANTERNS = [[885, 696, 1], [1148, 696, 1], [897, 442, 0.7], [1122, 446, 0.7], [1533, 636, 0.5]];
-  const BIG_WINDOWS = [[490, 400, 70, 120], [625, 385, 85, 140], [790, 385, 85, 140], [1145, 395, 80, 130], [455, 690, 80, 132], [590, 690, 72, 132], [795, 690, 67, 132]];
-  const SHADOWS = [{ win: 2, period: 17, shift: 0 }, { win: 5, period: 23, shift: 7 }, { win: 3, period: 31, shift: 12 }];
-  let mask = null;
-  let lit = null;
-  function maskCtx() {
-    if (!mask) {
-      mask = document.createElement("canvas");
-      mask.width = W;
-      mask.height = Maps.H || 720;
-    }
-    return mask.getContext("2d");
-  }
   function light(ctx, t, sky) {
     const on = smooth(0.25, 0.65, 1 - sky.light);
     if (on < 0.01) {
       overlay(ctx, t);
       return;
     }
-    const glass = art().vitres;
     const flick = 0.9 + 0.1 * Math.sin(t * 2.3) * Math.sin(t * 0.9);
-    if (glass) {
-      // Sur un calque : le verre, les ombres, puis le trou des personnages du lieu.
-      if (!lit) {
-        lit = document.createElement("canvas");
-        lit.width = W;
-        lit.height = Maps.H;
-      }
-      const l = lit.getContext("2d");
-      l.setTransform(1, 0, 0, 1, 0, 0);
-      l.globalCompositeOperation = "source-over";
-      l.clearRect(0, 0, lit.width, lit.height);
-      l.drawImage(glass, 0, 0, W, Maps.H);
-      l.setTransform(K, 0, 0, K, 0, 0);
-      l.globalCompositeOperation = "source-atop";
-      l.fillStyle = "#3a1a0a";
-      for (const sh of SHADOWS) {
-        const [x, y, w, h] = BIG_WINDOWS[sh.win];
-        const local = (t + sh.shift) % sh.period;
-        if (local > 7) continue;
-        const px = x - 30 + (w + 60) * (local / 7);
-        const py = y + h * 0.55;
-        l.beginPath();
-        l.arc(px, py - 22, 15, 0, TAU);
-        l.fill();
-        l.beginPath();
-        l.roundRect(px - 18, py - 8, 36, 90, 10);
-        l.fill();
-      }
-      l.setTransform(1, 0, 0, 1, 0, 0);
-      l.globalCompositeOperation = "destination-out";
-      l.drawImage(maskCtx().canvas, 0, 0);
-      ctx.save();
-      ctx.globalAlpha = on * flick;
-      ctx.drawImage(lit, 0, 0, W, Maps.H);
-      ctx.restore();
-    }
     onImage(ctx, (c) => {
       c.save();
       c.globalCompositeOperation = "lighter";
-      for (const [x, y, w, h] of BIG_WINDOWS) glow(c, x + w / 2, y + h / 2, Math.max(w, h) * 0.9, 0.15 * on * flick, WARM);
       for (const [x, y, k] of WALL_LANTERNS) {
         const f = 0.85 + 0.15 * Math.sin(t * 7 + x);
         glow(c, x, y, 110 * k, 0.5 * on * f * k, FLAME);
@@ -1439,7 +1387,6 @@
       devant: "/assets/monde/armaville/devant.webp?v=2",
       lampe: "/assets/monde/armaville/lampe.webp?v=1",
       battants: "/assets/monde/armaville/battants.webp?v=1",
-      vitres: "/assets/monde/armaville/vitres.webp?v=1",
     },
     spawn: { x: 40, y: 630, d: 1 },
     surfaces,
