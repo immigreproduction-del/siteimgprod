@@ -1165,15 +1165,20 @@
       return;
     }
     if (world.exitHold && !(world.keys & (world.exitHold === "left" ? KEY.left : KEY.right))) world.exitHold = null;
+    // Une sortie en profondeur se prend en poussant ↑ ; arrivé par l'une d'elles, ↑ encore tenu, il faut d'abord le relâcher (sinon on repartirait aussitôt).
+    if (!(world.keys & KEY.up)) world.upLock = false;
     for (const exit of world.map.exits || []) {
       if (exit.side === world.exitHold) continue;
       const inRange = (exit.x1 === undefined || body.x >= exit.x1) && (exit.x2 === undefined || body.x <= exit.x2);
       const atEdge = exit.side === "left" ? body.x <= world.map.walls[0] + 0.5 && body.k & KEY.left
         : exit.side === "right" ? body.x >= world.map.walls[1] - 0.5 && body.k & KEY.right
         : exit.side === "bottom" ? inRange && body.y >= exit.y
-        : exit.side === "top" ? inRange && body.y <= exit.y
+        : exit.side === "top" ? inRange && body.y <= exit.y && (!exit.aisle || (body.aisle && !body.hop && world.keys & KEY.up && !world.upLock))
         : false;
-      if (atEdge && Maps[exit.to]) return leave(exit, now);
+      if (atEdge && Maps[exit.to]) {
+        if (exit.aisle) world.upLock = true;
+        return leave(exit, now);
+      }
     }
   }
 

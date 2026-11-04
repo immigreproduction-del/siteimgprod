@@ -10,7 +10,7 @@
    Ce qui sert (↑ contre le fond, la flèche jaune le dit) :
    - la porte (fermée pour l'instant : on frappe, le docteur répond), les fenêtres, la lanterne, l'enseigne au caducée ;
    - le patient du banc ; sous le porche, quelque chose vit (un tatou) ;
-   - sur la plateforme : le robinet de la citerne (on boit), la bâche, les caisses, le chariot (sa roue tourne), les tonneaux ;
+   - sur la plateforme : le robinet de la citerne (on boit), les caisses, le chariot (sa roue tourne), les tonneaux ;
    - le poteau : un coup de pied, la cloche sonne, les fils tremblent, les corbeaux s'envolent, l'avis de recherche
      cloué dessus (WANTED, 50 000 KP) tremble. Il se grimpe : caisses, latte de l'affiche, échelons, traverse, sommet.
    On s'assoit (↓) sur les bancs et le chariot, et l'on s'assoit tout seul sur les marches en y restant un moment.
@@ -19,6 +19,7 @@
    sort de sous le porche, les boules d'herbe sèche roulent avec le vent, les vautours tournent, les corbeaux gardent la
    citerne, la chaleur fait onduler les mesas ; la nuit, les fenêtres s'allument et un coyote hurle sur la mesa.
    Le bord droit mène au bord droit du centre-ville (armaville, la flèche CENTRE, au bout de la plateforme).
+   Le passage au fond de la plateforme, sous la citerne, mène à la gare d'Armadillo (la flèche GARE).
    Le son : sound.js, ambiance « armadillo » (vent, cigales ou grillons, harmonica au loin, coyote). */
 (() => {
   "use strict";
@@ -60,6 +61,8 @@
   const STAIRS = { x1: 562, x2: 806 };
   const DECK = { x1: 1158, x2: 1672, back: 664, front: 698 };
   const STEP = { x1: 1388, x2: 1454 };
+  // Le passage vers la gare, au fond de la plateforme : on la remonte (↑) et l'on arrive dans le coin de la gare.
+  const PASSAGE = { x1: 1240, x2: 1290, back: 630, exit: 640 };
   const FRONT = 936;
   // Le pied du soubassement, de la clôture, du poteau et de la plateforme : le fond de la terre.
   const DIRT = [[0, 694], [50, 700], [150, 748], [1110, 748], [1170, 724], [1320, 724], [1346, 738], [1394, 738], [1420, 724], [1672, 724]];
@@ -80,7 +83,7 @@
     if (inStairs(x)) return PORCH.back;
     if (inStep(x)) return DECK.back;
     if (inPorch(x) && lane <= PORCH.front + 1) return PORCH.back;
-    if (inDeck(x) && lane <= DECK.front + 1) return DECK.back;
+    if (inDeck(x) && lane <= DECK.front + 1) return x >= PASSAGE.x1 && x <= PASSAGE.x2 ? PASSAGE.back : DECK.back;
     return dirtBack(x);
   }
   // Le niveau d'une profondeur à cette abscisse.
@@ -136,8 +139,8 @@
     ...floors,
     span(PORCH.x1, PORCH.x2, PORCH.back + 1), span(DECK.x1, 1672, DECK.back + 1),
     benchLeft, benchRight, windowSill, windowSillRight, paulsonSign, ...roof, ...sideRoof, doctorSign, ...facade, annexTop, ...cone, balcony, crossarm, poleTop, posterSlat, ...rungs,
-    // La plateforme : la bâche, les caisses, le chariot, l'auvent et le toit de la grange, les tonneaux. À gauche, la clôture.
-    ...path([[1176, 628], [1196, 604], [1236, 596], [1266, 612]]), span(1294, 1356, 612), span(1344, 1430, 563),
+    // La plateforme : les caisses, le chariot, l'auvent et le toit de la grange, les tonneaux. À gauche, la clôture.
+    span(1294, 1356, 612), span(1344, 1430, 563),
     wagonBed, span(1432, 1486, 556), span(1500, 1590, 540), ...path([[1510, 488], [1672, 466]]), ...path([[1437, 477], [1607, 370], [1672, 382]]), span(1622, 1672, 600),
     span(0, 112, 609),
   ];
@@ -312,7 +315,6 @@
     { id: "enseigne", level: "porch", x1: 980, x2: 1052 },
     { id: "rideau", level: "porch", x1: 1052, x2: 1110, lines: ["Rideaux tirés. Le cabinet.", "On entend une scie. Ou un ronflement.", "Fermé pour cause de chaleur."] },
     { id: "citerne", level: "deck", x1: 1158, x2: 1182 },
-    { id: "bache", level: "deck", x1: 1182, x2: 1280, lines: ["Pas touche. Stock du docteur.", "Une caisse de whisky. Médicinal.", "Ça bouge, sous la bâche ? Non."] },
     { id: "caisses", level: "deck", x1: 1290, x2: 1430, lines: ["MÉDICAMENTS. FRAGILE.", "Ça cliquette. Des fioles.", "Expédié de Saint-Denis."] },
     { id: "chariot", level: "deck", x1: 1430, x2: 1605 },
     { id: "tonneaux", level: "deck", x1: 1605, x2: 1680, lines: ["Bonk. Vide.", "Bonk. Plein. De quoi ?", "Ça sent la poudre."] },
@@ -329,7 +331,7 @@
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
   // Ce qui s'est passé, à l'heure commune (tout le monde voit la même chose).
-  const fx = { bell: -99, wires: -99, crows: -99, sign: -99, lantern: -99, wagon: -99, tarp: -99, drip: -99, door: -99, peek: -99, poster: -99, wheel: 0 };
+  const fx = { bell: -99, wires: -99, crows: -99, sign: -99, lantern: -99, wagon: -99, drip: -99, door: -99, peek: -99, poster: -99, wheel: 0 };
   const puffs = [];
   function puff(kind, x, y, t, { n = 1, spread = 10, up = 20, r = 8, life = 1.2, vx = 0 } = {}) {
     if (puffs.length > 140) return;
@@ -388,10 +390,6 @@
         }
         return;
       }
-      case "bache":
-        fx.tarp = t;
-        sfx("flap", 1225, 600, 0.6);
-        break;
       case "caisses":
         sfx("thunk", 1340, 620, 0.5);
         sfx("tintement", 1340, 620, 0.2);
@@ -895,16 +893,6 @@
     c.restore();
   }
 
-  // La bâche qu'on soulève : elle gonfle un instant.
-  function tarp(c, t) {
-    const image = art().decor;
-    const age = t - fx.tarp;
-    if (!image || age < 0 || age > 1.4) return;
-    const s = (image.naturalWidth || image.width) / 1672;
-    const lift = Math.sin(age / 1.4 * Math.PI) * 10;
-    c.drawImage(image, 1170 * s, 590 * s, 104 * s, 74 * s, 1170 - lift * 0.2, 590 - lift, 104 + lift * 0.4, 74 + lift);
-  }
-
   // Les gouttes de la citerne, une toutes les 3 s, qui font une petite flaque sur la plateforme.
   function drips(c, t) {
     const period = 3.1;
@@ -1247,7 +1235,6 @@
       door(c, t, doc.door);
       lantern(c, t, n);
       wagon(c, t);
-      tarp(c, t);
       drips(c, t);
     });
     // Les personnages du lieu et ce qui roule, du fond vers l'avant, sous les joueurs.
@@ -2066,27 +2053,29 @@
       c.stroke();
       Ink.signText(c, "GRAND ERG", -6, 22, { size: 14, color: "#fff2c4", seed: 33 });
       c.restore();
-      // Au bout de la plateforme, à droite : la flèche vers le centre (c'était le panneau « bientôt », puis la gare).
-      c.save();
-      c.translate(1640, 728);
-      c.fillStyle = "#6a4426";
-      c.strokeStyle = "#2a1a12";
-      c.lineWidth = 3;
-      c.fillRect(-4, -78, 8, 78);
-      c.strokeRect(-4, -78, 8, 78);
-      c.rotate(0.05);
-      c.beginPath();
-      c.moveTo(-40, -86);
-      c.lineTo(24, -86);
-      c.lineTo(38, -72);
-      c.lineTo(24, -58);
-      c.lineTo(-40, -58);
-      c.closePath();
-      c.fillStyle = "#9a6438";
-      c.fill();
-      c.stroke();
-      Ink.signText(c, "CENTRE", -6, -72, { size: 15, color: "#fff2c4", seed: 37 });
-      c.restore();
+      // Les flèches : au pied du passage, la gare ; au bout de la plateforme, à droite, le centre.
+      for (const [x, y, word] of [[1206, 666, "GARE"], [1640, 728, "CENTRE"]]) {
+        c.save();
+        c.translate(x, y);
+        c.fillStyle = "#6a4426";
+        c.strokeStyle = "#2a1a12";
+        c.lineWidth = 3;
+        c.fillRect(-4, -78, 8, 78);
+        c.strokeRect(-4, -78, 8, 78);
+        c.rotate(0.05);
+        c.beginPath();
+        c.moveTo(-40, -86);
+        c.lineTo(24, -86);
+        c.lineTo(38, -72);
+        c.lineTo(24, -58);
+        c.lineTo(-40, -58);
+        c.closePath();
+        c.fillStyle = "#9a6438";
+        c.fill();
+        c.stroke();
+        Ink.signText(c, word, -6, -72, { size: 15, color: "#fff2c4", seed: 37 });
+        c.restore();
+      }
       // « FRAGILE » au pochoir sur la caisse.
       c.save();
       c.translate(1324, 640);
@@ -2116,7 +2105,7 @@
     id: "armadillo",
     name: "Le Dispensaire",
     art: {
-      decor: "/assets/monde/armadillo/armadillo.webp?v=2",
+      decor: "/assets/monde/armadillo/armadillo.webp?v=3",
       devant: "/assets/monde/armadillo/devant.webp?v=2",
       cloche: "/assets/monde/armadillo/cloche.webp?v=1",
       enseigne: "/assets/monde/armadillo/enseigne.webp?v=1",
@@ -2133,6 +2122,8 @@
       { side: "left", to: "sahara", spawn: { x: 1240, y: 518, d: -1 } },
       // Le bord droit : le centre d'Armadillo, sur les ornières de sa rue, à droite.
       { side: "right", to: "armaville", spawn: { x: 1240, y: 665, d: -1 } },
+      // Le passage : la gare d'Armadillo, dans son coin du fond.
+      { side: "top", aisle: true, to: "armagare", x1: P(PASSAGE.x1), x2: P(PASSAGE.x2), y: P(PASSAGE.exit), spawn: { x: 899, y: 428, d: -1 } },
     ],
     paintSky() {},
     animateSky,

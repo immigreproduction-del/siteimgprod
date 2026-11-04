@@ -1,32 +1,31 @@
-/* La gare d'Armadillo — à droite du dispensaire, au bout de la piste. On y arrive par le bord gauche, dans la terre au
-   pied du château d'eau (le bord droit d'Armadillo, où la flèche GARE a remplacé le panneau « bientôt »).
+/* La gare d'Armadillo (ARMADILLO STATION) — derrière le dispensaire : on y arrive du dispensaire par le coin du fond, à
+   droite (là où était la bâche, à Armadillo), entre les tonneaux et les caisses. Au bout de l'allée de gauche, le long de
+   la clôture : le saloon (la sortie est prête : elle s'ouvre le jour où la carte « saloon » existe).
    Le décor est une illustration (assets/monde/armadillo-gare/gare.webp, ciel détouré : le vrai ciel passe derrière) ;
-   la corde du château d'eau (une affiche WANTED pendue à son anneau) et la lanterne du poteau en sont découpées pour
-   se balancer, l'horloge est repeinte.
-   Le quai est en 2,5D, comme à la Gare (physics.js, zone walk auto), de la terre de gauche à celle de droite :
-   ← / → le longent, ↑ / ↓ vont vers la façade ou vers le bord, on rapetisse un peu au fond, on passe devant et
-   derrière les autres. Les rails sont au train : on ne descend pas du quai. Sauter fait un petit bond, sauf au fond
-   (Espace, ou ↑ là où rien ne sert) : un vrai saut, pour grimper.
-   Chemins (depuis le fond du quai) :
-   - caisses, bancs, chariot à bagages → auvent → enseigne ARMADILLO → toit de la gare → cheminée ; du faîte, un saut
-     vers la traverse du poteau télégraphique ;
-   - plateforme haute des bagages → bottes de foin → toit du wagon (ou l'échelle du wagon) ;
-   - tonneau, clôture, ou l'échelle du château d'eau → passerelle → poutre du pied, bec, toit de la cuve.
+   devant.webp garde ce qui repasse devant qui est derrière (le chariot, les tonneaux, les sacs, le drap, les poteaux du
+   porche). L'affiche WANTED pend au bec du château d'eau, les lanternes sous l'auvent.
+   Toute la carte est en 2,5D (physics.js, zone walk auto à plusieurs niveaux) : ← / → le long du quai, ↑ / ↓ en
+   profondeur, on rapetisse franchement au fond et l'on passe devant et derrière ce qui est posé sur les planches. Les
+   marches montent au porche, où l'on longe la façade. Les rails sont au train : on ne descend pas du quai. Sauter fait un
+   petit bond, sauf contre un fond ou un objet (Espace, ou ↑ là où rien ne sert) : un vrai saut, pour grimper.
+   Chemins :
+   - le banc, la malle → l'auvent → l'enseigne ARMADILLO STATION → les toits → le pignon vert → la cheminée ;
+   - les tonneaux et les caisses du quai, le fauteuil, le chariot ;
+   - la grande caisse → l'échelle du château d'eau → la passerelle → le toit de la cuve, le bec.
    Le train, le même qu'à la Gare (la loco verte KAF EXPRESS et ses trois voitures KAFRAIL), sur l'horaire de la
    ligne (ligne.js, l'heure commune, le même pour tout le monde) : il passe deux fois par tour. À l'aller, il vient
    de Kafville par la gauche : terminus, on descend, il repart vers la droite, vers nulle part. Au retour, il arrive
    de nulle part par la droite et repart vers la gauche, vers la Gare Kafville : c'est celui qu'on prend. À chaque
-   passage, le chef de gare annonce, la cloche sonne, il entre, freine, s'arrête la loco au bout du quai, on ouvre
-   les portes, des voyageurs descendent, d'autres montent ; le chef siffle, il repart. ↓ au bord du quai devant une porte ouverte : on monte (on se voit à la vitre), et l'on arrive à la
-   Gare. Le tableau des départs, cloué au pied du château d'eau, donne l'heure du prochain train.
-   Ce qui sert (↑ contre le décor au fond du quai ; ↓ sur les plateformes ; la flèche jaune le dit) : le tableau, les
-   lanternes, le guichet, la porte (le télégraphiste répond), la fenêtre du télégraphe, les sacs, les caisses, le
-   tonneau, le chariot, le wagon (quelqu'un meugle) ; là-haut la pompe (on boit), le foin, la vanne de la passerelle
-   (l'eau tombe du bec), l'horloge (depuis l'auvent), la cheminée, l'enseigne, la traverse du poteau (les fils
-   tremblent, les corbeaux partent) ; ↓ au bord du quai sans train : on écoute le rail. Rentrer dans le chef de gare
-   ou un voyageur : il parle (chacun a ses phrases, jamais deux fois de suite les mêmes).
-   La vie : la fumée du poêle, la poussière et les virevoltants poussés par le vent, les corbeaux sur les fils, un
-   chien qui dort sous le quai ; le soir, les lanternes et les fenêtres s'allument, le train a son phare.
+   passage, le chef de gare annonce, la cloche sonne, il entre, freine, s'arrête, on ouvre les portes, des voyageurs
+   descendent, d'autres montent ; le chef siffle, il repart. ↓ au bord du quai devant une porte ouverte : on monte (on
+   se voit à la vitre), et l'on arrive à la Gare. Le tableau des départs, sous l'auvent, donne l'heure du prochain train.
+   Ce qui sert (↑ contre le décor ; ↓ sur ce qui sert là-haut ; la flèche jaune le dit) : le tableau, les lanternes, la
+   porte (le télégraphiste répond), la fenêtre du télégraphe, la malle, les tuyaux, les caisses, les tonneaux, le
+   chariot, les sacs, le drap ; la pompe (↓ : on boit) ; là-haut la vanne de la passerelle (l'eau tombe du bec), la cuve,
+   la cheminée, l'enseigne. ↓ au bord du quai sans train : on écoute le rail. Rentrer dans le chef de gare ou un voyageur :
+   il parle (chacun a ses phrases, jamais deux fois de suite les mêmes).
+   La vie : la fumée du poêle, la poussière et les virevoltants poussés par le vent, les corbeaux, un chien qui dort sous
+   le quai ; le soir, les lanternes et les fenêtres s'allument, le train a son phare.
    Le son : l'air western de la zone d'Armadillo (sound.js), le même au même moment dans les deux cartes. */
 (() => {
   "use strict";
@@ -79,15 +78,26 @@
   }
 
   // ---------- Le quai, en profondeur ----------
-  // Le fond du quai suit le pied du décor (x, y de l'illustration) : la terre au pied du château d'eau (on y arrive),
-  // le banc, la clôture et les caisses, les sacs, le banc du guichet, la porte où l'on s'enfonce un peu, le chariot à
-  // bagages, la plateforme haute, puis la terre devant le wagon. Devant : le bord du quai, au-dessus des rails.
-  // Les angles sont en biais (moins d'un pour un) : en longeant le fond, on contourne au lieu d'y rester coincé.
-  const FRONT = 844;
-  const DEEP = 760;
-  const BACK_LINE = [
-    [0, 826], [118, 826], [150, 812], [282, 812], [306, 792], [428, 792], [450, 772], [1012, 772],
-    [1036, 762], [1146, 762], [1160, 768], [1380, 768], [1404, 790], [1862, 790], [1880, 804], [2000, 804],
+  // Deux niveaux : les grandes planches, le plancher du porche (reliés par les marches). Le fond des planches suit le pied
+  // du décor : la clôture de l'allée, le soubassement du porche, la rangée de tonneaux, le coin du fond (vers le
+  // dispensaire), les caisses, la grande caisse du château d'eau, le dessous de la cuve, la pompe. Sur les planches, des
+  // îlots (le chariot, les tonneaux, les sacs, le drap) : on passe devant ou derrière, pas au travers.
+  const FRONT = 858;
+  const PORCH = { x1: 303, x2: 1090, back: 632, front: 652 };
+  const STAIRS = { x1: 880, x2: 1072 };
+  const DECK_BACK = [
+    [0, 692], [47, 684], [296, 623], [298, 692], [1362, 692], [1368, 640], [1390, 622], [1424, 622], [1426, 652],
+    [1500, 652], [1502, 672], [1547, 672], [1548, 786], [1701, 786], [1702, 722], [1932, 722], [1933, 752], [2000, 752],
+  ];
+  const ISLANDS = [
+    [297, 312, 600, 692],      // le coin du porche : le bout de l'allée
+    [0, 272, 735, 840],        // le chariot
+    [272, 430, 768, 808],      // les deux tonneaux et le seau
+    [430, 495, 738, 792],      // la caisse
+    [655, 858, 775, 828],      // les sacs et les tonneaux couchés
+    [853, 1104, 785, 846],     // les trois tonneaux
+    [1702, 1855, 772, 822],    // le drap
+    [1855, 1932, 778, 824],    // le tonneau du château d'eau
   ];
   const lerpLine = (points, x) => {
     for (let i = 1; i < points.length; i += 1) {
@@ -97,64 +107,74 @@
     }
     return points[points.length - 1][1];
   };
-  const backAt = (x) => lerpLine(BACK_LINE, x);
-  // Un peu plus petit au fond (contre la façade), normal au bord du quai.
-  const scaleAt = (y) => 0.88 + 0.14 * clamp((y - DEEP) / (FRONT - DEEP), 0, 1.05);
-  const floors = path(BACK_LINE, { solid: true });
+  const inStairs = (x) => x >= STAIRS.x1 && x <= STAIRS.x2;
+  const inPorch = (x) => x >= PORCH.x1 && x <= PORCH.x2;
+  // Le fond à cette abscisse, pour qui est à cette profondeur : un îlot arrête à son pied, le porche et les marches
+  // sont plus au fond que les planches.
+  function backAt(x, lane) {
+    for (const [x1, x2, y1, y2] of ISLANDS) if (x >= x1 && x < x2 && lane >= y1 && lane <= y2 + 1) return y2;
+    if (inStairs(x)) return PORCH.back;
+    if (inPorch(x) && lane <= PORCH.front + 1) return PORCH.back;
+    return lerpLine(DECK_BACK, x);
+  }
+  // Nettement plus petit au fond : la perspective du dessin (un tonneau du fond fait les deux tiers de ceux du bord).
+  const scaleAt = (y) => 0.7 + 0.55 * clamp((y - 620) / (FRONT - 620), 0, 1.1);
+  // Le sol de la zone : personne n'y atterrit (fallBack : on retombe à la profondeur d'où l'on a sauté).
+  const floors = [span(0, 2000, FRONT, { solid: true })];
   const ZONE = {
-    x1: 14, x2: W - 14, y1: P(DEEP), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
-    back: (x) => P(backAt(x / K)),
+    x1: 14, x2: W - 14, y1: P(600), y2: P(FRONT), walk: true, auto: true, stay: true, fallBack: true, floors,
+    back: (x, y) => P(backAt(x / K, y === undefined ? 9999 : y / K)),
     scale: (y) => scaleAt(y / K),
-    // ↑ au fond sert l'objet devant soi (là où la flèche jaune le montre) : il n'y fait pas sauter. Ailleurs, si.
-    upLeap: (x) => !backSpotFor(x / K),
+    // ↑ contre le fond sert l'objet devant soi (là où la flèche jaune le montre) : il n'y fait pas sauter. Ailleurs, si.
+    upLeap: (x, y) => !backSpotFor(x / K, y / K),
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
-  const atBack = (body) => body.aisle && laneOf(body) <= P(backAt(body.x / K)) + 1.5;
+  const atBack = (body) => body.aisle && laneOf(body) <= P(backAt(body.x / K, laneOf(body) / K)) + 1.5;
   const atFront = (body) => body.aisle && laneOf(body) >= P(FRONT) - 1.5;
 
   // ---------- Le décor où l'on grimpe ----------
-  const HAUTE = 738;      // la plateforme des bagages, à droite
-  const GROUND = 1010;    // le ballast, entre les rails (au train, aux virevoltants et au cowboy)
-  const hauteS = span(1412, 1866, HAUTE, { keep: true });
-  const benchTower = span(306, 420, 756, { seat: true });
-  const barrelS = span(312, 378, 684);
-  const fenceS = span(386, 452, 650);
-  const cratesLeft = [span(452, 560, 686, { keep: true }), span(586, 668, 686, { keep: true })];
-  const sacksS = span(664, 744, 708, { keep: true });
-  const benchFront = span(760, 928, 730, { seat: true });
-  const crateS = span(946, 1004, 690, { keep: true });
-  const cartS = span(1170, 1332, 680, { seat: true });
-  const awningS = span(528, 1412, 515, { keep: true });
-  const signS = span(650, 1136, 420, { keep: true });
-  const roofS = path([[640, 470], [790, 398], [1240, 228], [1395, 420]]);
-  const chimneyS = span(1084, 1190, 178, { keep: true });
-  const clockS = span(1166, 1290, 342);
-  const crossarmS = span(1326, 1522, 174, { keep: true });
-  const lampArmS = span(1384, 1508, 255);
-  const poleTopS = span(1398, 1436, 124);
-  const hayS = span(1540, 1676, 626, { keep: true });
-  const pumpS = span(1686, 1730, 600);
-  const wagonS = span(1748, 2000, 440, { keep: true });
-  const boardS = span(166, 376, 538, { seat: true });   // le petit toit du tableau des départs
-  const beamS = span(96, 336, 490);
-  const walkwayS = span(16, 372, 262, { keep: true });
-  const tankS = path([[44, 98], [212, 26], [366, 98]]);
-  const spoutS = path([[340, 245], [420, 175], [490, 148]]);
+  const GROUND = 965;     // le ballast, entre les rails (au train, aux virevoltants et au cowboy)
+  // Les sièges.
+  const cartS = span(24, 250, 705, { seat: true });
+  const benchS = span(770, 846, 605, { seat: true });
+  const sofaS = span(1208, 1265, 655, { seat: true });
+  // Ce qui est posé sur les planches.
+  const barrelsLeft = span(287, 422, 712, { keep: true });
+  const crateLeft = span(430, 492, 722, { keep: true });
+  const sacksS = span(665, 725, 748);
+  const pileS = span(735, 832, 682, { keep: true });
+  const barrelsFront = [span(858, 935, 725), span(946, 1016, 736), span(1025, 1096, 747)];
+  const barrelsBack = [span(1100, 1200, 628), span(1268, 1360, 632)];
+  const chestS = span(682, 755, 586, { keep: true });
+  const cratesBack = [span(1424, 1500, 603), span(1502, 1560, 622)];
+  const crateBig = span(1550, 1700, 678, { keep: true });
+  const crateBox = span(1590, 1660, 648, { keep: true });
+  const tableS = span(1706, 1850, 726, { keep: true });
+  const barrelTower = span(1862, 1926, 733);
+  const fenceS = path([[0, 625], [300, 580]]);
+  // Le porche et les toits.
+  const awningS = span(290, 1094, 478, { keep: true });
+  const signS = span(822, 1072, 375, { keep: true });
+  const roofLeft = path([[306, 460], [355, 402], [644, 402]]);
+  const roofMain = path([[640, 458], [665, 352], [1165, 352], [1225, 458]]);
+  const roofBack = span(570, 880, 318);
+  const gableLeft = path([[360, 345], [460, 290], [565, 345]]);
+  const gableS = path([[895, 345], [1000, 258], [1115, 342]]);
+  const chimneyS = span(1108, 1136, 332, { keep: true });
+  // Le château d'eau.
+  const walkwayS = span(1522, 1925, 372, { keep: true });
+  const tankS = path([[1570, 232], [1714, 140], [1860, 232]]);
+  const spoutS = path([[1820, 245], [1870, 232], [1905, 226]]);
   spoutS[1].keep = true;   // le bout du bec : ↓ y touche l'affiche WANTED pendue dessous
-  const SEATS = [benchTower, benchFront, cartS, boardS];
+  const SEATS = [cartS, benchS, sofaS];
   const surfaces = [
-    ...floors, hauteS,
-    benchTower, barrelS, fenceS, ...cratesLeft, sacksS, benchFront, crateS, cartS,
-    awningS, signS, ...roofS, chimneyS, clockS,
-    crossarmS, lampArmS, poleTopS,
-    hayS, pumpS, wagonS, boardS,
-    beamS, walkwayS, ...tankS, ...spoutS,
+    cartS, benchS, sofaS,
+    barrelsLeft, crateLeft, sacksS, pileS, ...barrelsFront, ...barrelsBack, chestS, ...cratesBack, crateBig, crateBox, tableS, barrelTower,
+    ...fenceS, awningS, signS, ...roofLeft, ...roofMain, roofBack, ...gableLeft, ...gableS, chimneyS,
+    walkwayS, ...tankS, ...spoutS,
   ];
-  // L'échelle du château d'eau (de la terre à la passerelle) et celle du wagon : on y saute depuis le fond (↑).
-  const LADDERS = [
-    { x1: P(30), x2: P(96), y1: P(88), y2: P(826) - 1 },
-    { x1: P(1880), x2: P(1936), y1: P(440), y2: P(804) - 1 },
-  ];
+  // L'échelle du château d'eau : depuis la grande caisse, jusqu'à la passerelle.
+  const LADDERS = [{ x1: P(1556), x2: P(1592), y1: P(372), y2: P(680) }];
   const climbs = [ZONE, ...LADDERS];
 
   // ---------- L'heure ----------
@@ -183,7 +203,7 @@
   const PERIOD = LINE.PERIOD;
   const T = { announce: 137, whistleFar: 143, bell: 146, arrive: 149, stop: 160, open: 161.5, call: 166, whistle: 173, close: 176.4, shut: 177.4, cry: 178.6, leave: 12 };
   const G = 2000 / 1672;
-  const RAIL = 996;              // le rail de devant, ici (où roulent les roues)
+  const RAIL = 983;              // le rail de devant, ici (où roulent les roues)
   const RAIL_Y = 858;            // le même, à la Gare
   const TOP = 548;               // le haut des dessins du train (Gare)
   const LOCO = 360;
@@ -794,16 +814,11 @@
     c.globalAlpha = 1;
   }
 
-  // ---------- Les morceaux qui bougent (découpés dans l'image au premier dessin) ----------
-  // [x, y, w, h] en px de l'illustration ; pivot : là où ça pend.
-  const ROPE = { box: [462, 174, 44, 148], pivot: [484, 172] };
-  const LANTERN = { box: [1456, 266, 66, 98], pivot: [1488, 262] };
-  let cut = null;
-  function cutPieces(image) {
-    const s = (image.naturalWidth || image.width) / 2000;
-    const piece = ({ box: [x, y, w, h] }) => sprite(w, h, (c) => c.drawImage(image, x * s, y * s, w * s, h * s, 0, 0, w, h));
-    return { rope: piece(ROPE), lantern: piece(LANTERN) };
-  }
+  // ---------- Ce qui se balance ----------
+  // Une corde au bec du château d'eau (l'affiche WANTED au bout) ; deux lanternes sous l'auvent. pivot : là où ça pend.
+  const ROPE = { pivot: [1899, 240] };
+  const LANTERNS = [{ key: "lanterne1", x: 392, y: 496 }, { key: "lanterne2", x: 760, y: 496 }];
+  const LANTERN = { w: 54, h: 80 };
 
   // ---------- Les personnages de la gare ----------
   const LIST = window.WorldPersos?.LIST?.map((p) => p.value) || [0];
@@ -835,29 +850,29 @@
       "Il y a un chien sous le quai. Il a plus d'ancienneté que moi.",
       "Mon sifflet est en laiton. Le seul truc propre de la gare.",
       "Le docteur à côté ? Il soigne. Plus ou moins.",
-      "L'horaire est au tableau. Sous le château d'eau. Lis.",
+      "L'horaire est au tableau. Sous l'auvent. Lis.",
     ],
   });
   // Les profondeurs du quai où se tiennent les gens (y de l'illustration) : au bord, à mi-quai.
-  const EDGE = 840;
-  const MID = 816;
+  const EDGE = 852;
+  const MID = 780;
   // Les voyageurs : un trajet de points [τ, x, y, réglages] autour du départ (τ = phase du tour, en secondes),
   // seulement certains tours (when). pop : descend du train ; board : monte (il disparaît) ; say : ce qu'il dit
-  // en arrivant au point. Sur le quai, y est une profondeur (EDGE, MID…) ; sur la plateforme haute, son plancher.
+  // en arrivant au point. Sur le quai, y est une profondeur (EDGE, MID…), hors des îlots.
   const TRAVELERS = [
     npc("prospectrice", "La prospectrice", { c: 6, e: 1, h: 4, p: persoOf(3) }, {
       when: (n) => n % 2 === 0,
-      keys: [[162.2, DOORS[1], EDGE, { pop: true }], [163, DOORS[1] + 20, EDGE - 4], [169, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [175, 1560, 796], [179.5, 1610, HAUTE + 2]],
+      keys: [[162.2, DOORS[1], EDGE, { pop: true }], [163, DOORS[1] + 20, EDGE - 4], [167, 1230, EDGE - 6], [170, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [175, 1440, 700], [179.5, 1380, 640]],
       talk: ["J'ai trouvé une pépite. C'était une dent.", "Le désert, ça creuse.", "Mon pic a plus de vécu que toi.", "On m'a promis un filon. On m'a menti.", "Tu sens ? Ça sent la fortune. Ou le crottin.", "Je repars demain. Comme hier."],
     }),
     npc("joueur", "Le joueur de cartes", { c: 10, e: 2, h: 11, p: persoOf(4) }, {
       when: (n) => n % 2 === 1,
-      keys: [[162.6, DOORS[2], EDGE, { pop: true }], [163.4, DOORS[2] - 16, EDGE - 4], [168, 840, MID - 6, { say: "Quelqu'un pour une partie ? Non ?" }], [179.5, 840, MID - 6]],
+      keys: [[162.6, DOORS[2], EDGE, { pop: true }], [163.4, DOORS[2] - 16, EDGE - 4], [167, 1110, EDGE - 6], [169, 1240, 770, { say: "Quelqu'un pour une partie ? Non ?" }], [179.5, 1240, 770]],
       talk: ["Un as dans la manche. Deux, en fait.", "Je ne triche pas. Je devine fort.", "Tu as une tête à perdre au poker.", "Le shérif ne joue plus avec moi. Bizarre.", "Mise ta montre. Je plaisante. Ou pas.", "La chance, ça se travaille."],
     }),
     npc("dame", "La dame au carpetbag", { c: 1, e: 1, h: 9, p: persoOf(2) }, {
       when: () => true,
-      keys: [[84, -40, 832], [92, 230, 824, { say: "Il est en retard, ce train ?" }], [96, 230, 824], [106, 560, 806], [158, 560, 806], [163, DOORS[0], EDGE, { say: "Enfin. La civilisation." }], [164.5, DOORS[0], EDGE, { board: true }]],
+      keys: [[84, 280, 636], [92, 500, 715, { say: "Il est en retard, ce train ?" }], [96, 500, 715], [106, 575, 770], [158, 575, 770], [160, 600, 852], [163, DOORS[0], EDGE, { say: "Enfin. La civilisation." }], [164.5, DOORS[0], EDGE, { board: true }]],
       talk: ["Je vais voir ma sœur à Kafville. Elle déteste le sable.", "On m'a dit que le Kafé y était charmant.", "Mon sac pèse plus lourd que mes regrets.", "Ne me suivez pas.", "Le docteur m'a dit de partir. Loin.", "Vous avez de la poussière. Partout."],
     }),
     // Le cowboy longe la voie, sur le ballast, quand aucun train ne vient (lui, il a l'habitude).
@@ -901,13 +916,13 @@
     return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, moving, d: Math.sign(x1 - x0), speed: Math.hypot(x1 - x0, y1 - y0) / (t1 - t0 || 1) };
   }
   // Le chef de gare : devant la porte, puis au bord du quai pendant l'arrêt (en tête du train), puis il revient.
-  const CHIEF_KEYS = [[0, 1110, 790], [12, 1110, 790], [20, 960, 800], [60, 960, 800], [70, 1110, 790], [130, 1110, 790], [136, 900, 806], [148, 900, 806], [154, 720, 834], [172, 720, 834], [177, 980, 806], [180, 980, 806]];
+  const CHIEF_KEYS = [[0, 1190, 740], [12, 1190, 740], [20, 1330, 760], [60, 1330, 760], [70, 1190, 740], [130, 1190, 740], [136, 1240, 790], [148, 1240, 790], [154, 1190, 850], [172, 1190, 850], [177, 1240, 790], [180, 1240, 790]];
 
   // id → { x, y (px de carte), d, s (la taille, selon la profondeur) }
   const where = new Map();
   const topOf = (person) => Art()?.topOf?.(person) || 60;
   // La taille d'un personnage à une profondeur (y de l'illustration) : celle du quai, ou 1 hors du quai.
-  const sizeAt = (y) => (y >= DEEP && y <= FRONT + 4 ? scaleAt(y) : y > FRONT ? 1.04 : 0.9);
+  const sizeAt = (y) => scaleAt(y);
   function pose(n, moving, d, speed, dt) {
     const { body, anim } = n.person;
     body.vx = moving ? d * speed : 0;
@@ -1021,37 +1036,42 @@
   }
 
   // ---------- Ce qui sert ----------
-  // Au fond du quai, ↑ contre le décor (là où il y a quelque chose : sinon ↑ y fait sauter).
+  // ↑ contre le décor ou un objet (là où il y a quelque chose : sinon ↑ y fait sauter). y1, y2 : à quelles profondeurs.
+  const onPorch = { y1: 620, y2: PORCH.front + 1 };
+  const onDeck = { y1: PORCH.front + 1, y2: 720 };
   const BACK_SPOTS = [
-    { id: "tableau", x1: 150, x2: 306 },
-    { id: "tonneau", x1: 300, x2: 386 },
-    { id: "caisses", x1: 452, x2: 600 },
-    { id: "lanterne1", x1: 600, x2: 676 },
-    { id: "sacs", x1: 676, x2: 756 },
-    { id: "guichet", x1: 756, x2: 900 },
-    { id: "lanterne2", x1: 920, x2: 1000 },
-    { id: "porte", x1: 1040, x2: 1152 },
-    { id: "fenetre", x1: 1180, x2: 1290 },
-    { id: "chariot", x1: 1290, x2: 1380 },
-    { id: "wagon", x1: 1890, x2: 2000 },
+    { id: "tonneau", x1: 340, x2: 385, ...onPorch },
+    { id: "lanterne1", x1: 385, x2: 418, ...onPorch },
+    { id: "fenetre", x1: 418, x2: 472, ...onPorch },
+    { id: "tableau", x1: 482, x2: 648, ...onPorch },
+    { id: "malle", x1: 676, x2: 745, ...onPorch },
+    { id: "lanterne2", x1: 745, x2: 772, ...onPorch },
+    { id: "porte", x1: 925, x2: 1012, ...onPorch },
+    { id: "tuyaux", x1: 445, x2: 560, ...onDeck },
+    { id: "caisses", x1: 680, x2: 745, ...onDeck },
+    { id: "tonneau", x1: 1098, x2: 1205, ...onDeck },
+    { id: "tonneau", x1: 1268, x2: 1362, ...onDeck },
+    { id: "caisses", x1: 1426, x2: 1547, y1: 640, y2: 690 },
+    { id: "saloon", x1: 240, x2: 296, y1: 620, y2: 660 },
+    { id: "chariot", x1: 40, x2: 272, y1: 835, y2: 845 },
+    { id: "tonneau", x1: 272, x2: 430, y1: 800, y2: 812 },
+    { id: "caisses", x1: 430, x2: 495, y1: 786, y2: 796 },
+    { id: "sacs", x1: 655, x2: 730, y1: 822, y2: 832 },
+    { id: "drap", x1: 1702, x2: 1855, y1: 816, y2: 826 },
+    { id: "pompe", x1: 1932, x2: 2000, y1: 745, y2: 760 },
   ];
-  const backSpotFor = (x) => BACK_SPOTS.find((s) => x >= s.x1 && x < s.x2) || null;
-  const backSpotAt = (body) => (atBack(body) && !body.hop ? backSpotFor(body.x / K) : null);
+  const backSpotFor = (x, lane) => (lane <= backAt(x, lane) + 1.5 ? BACK_SPOTS.find((s) => x >= s.x1 && x < s.x2 && lane >= s.y1 && lane < s.y2) || null : null);
+  const backSpotAt = (body) => (atBack(body) && !body.hop ? backSpotFor(body.x / K, laneOf(body) / K) : null);
+  // La pompe : ↓ devant elle.
+  const nearPump = (body) => body.aisle && !body.hop && body.x / K >= 1925 && laneOf(body) / K <= 800;
   // Sur les plateformes et les toits, ↓ (debout dessus).
   const SPOTS = [
-    { id: "foin", on: hauteS, x1: 1530, x2: 1680 },
-    { id: "pompe", on: hauteS, x1: 1680, x2: 1750 },
-    { id: "wagon", on: hauteS, x1: 1750, x2: 1866 },
-    { id: "vanne", on: walkwayS, x1: 290, x2: 372 },
-    { id: "horloge", on: awningS, x1: 1160, x2: 1290 },
-    { id: "enseigne", on: signS, x1: 650, x2: 1136 },
-    { id: "cheminee", on: chimneyS, x1: 1084, x2: 1190 },
-    { id: "fils", on: crossarmS, x1: 1326, x2: 1522 },
-    { id: "trappe", on: wagonS, x1: 1748, x2: 2000 },
-    { id: "foinHaut", on: hayS, x1: 1540, x2: 1676 },
-    { id: "caisseHaut", on: crateS, x1: 946, x2: 1004 },
-    { id: "cuve", on: walkwayS, x1: 140, x2: 290 },
-    { id: "wanted", on: spoutS[1], x1: 420, x2: 490 },
+    { id: "vanne", on: walkwayS, x1: 1800, x2: 1925 },
+    { id: "enseigne", on: signS, x1: 822, x2: 1072 },
+    { id: "cheminee", on: chimneyS, x1: 1108, x2: 1136 },
+    { id: "caisseHaut", on: crateBig, x1: 1550, x2: 1700 },
+    { id: "cuve", on: walkwayS, x1: 1600, x2: 1800 },
+    { id: "wanted", on: spoutS[1], x1: 1870, x2: 1905 },
   ];
   function spotFor(body) {
     if (!body.ground || body.hop || body.sit || body.climb || body.aisle) return null;
@@ -1069,26 +1089,24 @@
   const lineAbove = (person) => person.body.y / K - topOf(person) * (person.body.aisle ? scaleAt(laneOf(person.body) / K) : 1) / K - 60;
   // Chaque objet a ses phrases, dites dans l'ordre (chacun son fil) : pas de répétition tant qu'on n'a pas tout lu.
   const LINES = {
+    saloon: ["La clôture. Derrière, le saloon. On entend un piano, presque.", "SALOON. Pas encore ouvert. Pas encore fini.", "Le saloon arrive. Le patron aussi, paraît-il."],
+    malle: ["Une malle marquée « NE PAS OUVRIR ». Noté.", "Les valises de quelqu'un. Elles attendent depuis des années.", "Fermée à clé. La clé est dedans.", "Ça cliquette, dedans."],
+    tuyaux: ["Des tuyaux. Personne ne sait pour quoi faire.", "Bong. Ça résonne jusqu'au guichet.", "Il y a un nid dedans. Il y avait.", "« NE PAS BOUCHER ». Il est bouché."],
+    drap: ["Un drap sur une table. Ne soulève pas.", "Dessous, des assiettes. Ou pire.", "Ça sent la lessive. C'est louche, ici.", "Le vent le soulève. Toi, non."],
     lanterne: ["Clink. Elle se balance.", "Chaude. Très chaude.", "Un papillon de nuit attend son tour.", "Le verre est fêlé. La flamme s'en fiche."],
     sacs: ["Du grain. Ou de l'or. Plutôt du grain.", "Le sac éternue de la farine.", "« A. ROSS ». Il ne viendra pas les chercher.", "Ça bouge dedans. Non. Si."],
-    guichet: ["Un billet pour Kafville ? C'est gratuit. Le Far West est généreux aujourd'hui.", "Le guichet est fermé. Les barreaux, c'est pour les bandits.", "« Revenez dans cinq minutes. » Depuis 1887.", "Un billet ? Montez, c'est tout."],
     porte: ["Toc toc. « C'EST FERMÉ. » — le télégraphiste", "Toc toc. « Si c'est encore le chien, non. »", "Toc toc. « Le télégraphe est occupé. Par moi. »", "Toc toc. Silence. Puis : « …non. »"],
     porteNuit: ["Toc toc. Rien. Un ronflement derrière la porte.", "Toc toc. « Mmh… demain. »", "Toc toc. Le télégraphiste dort. Le chien aussi."],
     fenetreNuit: ["Le télégraphiste dort, la joue sur sa machine.", "La lampe est basse. Il ronfle en morse.", "Personne au télégraphe. Les messages attendront."],
     fenetre: ["Le télégraphiste tape. Ti-ti-taa.", "Il lit un message. Il rit tout seul.", "« Pas de nouvelles. Bonnes nouvelles. »", "Il te fait signe de partir. Gentiment."],
     caisses: ["« DYNAMITE ». Ah. On marche doucement.", "Des boîtes de haricots. Le menu du soir.", "Ça cliquette. Des fers à cheval.", "« FRAGILE ». Écrit à la hache."],
     tonneau: ["Bonk. Vide.", "Bonk. Plein. De quoi ?", "Ça sent le whisky. Ou le pétrole.", "Une araignée en sort. Elle n'est pas contente."],
-    chariot: ["Les valises de quelqu'un. Elles attendent depuis des années.", "Une roue grince. Elle chante, presque.", "Une malle marquée « NE PAS OUVRIR ». Noté.", "Le chariot avance de trois centimètres. Bravo."],
-    foin: ["Atchoum.", "Du foin. Une aiguille quelque part, sans doute.", "Ça pique.", "Un chat dort dedans. Il ne te salue pas."],
-    wagon: ["« Meuuuh. »", "Le wagon meugle. Ce n'est pas normal.", "Quelqu'un tape de l'intérieur. Ou quelque chose.", "Ça sent l'étable. Et le mystère."],
+    chariot: ["Une roue grince. Elle chante, presque.", "Le chariot avance d'un rien. Il revient.", "Il a transporté des rails. Et un piano.", "Du foin coincé dans les rayons."],
     bord: ["Le vide, en bas. Et des rails.", "Les rails, c'est pour le train.", "On attend derrière le bord. Comme tout le monde."],
     rail: ["Tu tends l'oreille vers le rail. Rien. Le silence du désert.", "Rien sur la voie. Juste un lézard qui passe.", "Le rail brille. Personne ne vient."],
     railSoon: ["Le rail vibre. Le train arrive.", "Ça gronde, au loin. Il vient.", "Tutut, dit le rail. Recule."],
-    horloge: ["Il est {heure}. Comme partout.", "L'horloge fait tic. Puis tac. Fiable.", "Prochain train : {depart}."],
-    enseigne: ["ARMADILLO. Gravé au couteau.", "Un O a failli tomber. Il tient.", "Assis sur le nom de la ville. Ça se fait pas."],
+    enseigne: ["ARMADILLO STATION. Gravé au couteau.", "Un O a failli tomber. Il tient.", "Debout sur le nom de la gare. Ça se fait pas."],
     cheminee: ["De la fumée te monte au nez. Le poêle est allumé.", "Il fait chaud là-dedans. Toujours.", "On voit tout d'ici. Personne ne regarde en haut."],
-    fils: ["Les fils tremblent. Un message passe.", "Les corbeaux s'envolent. Ils râlent.", "Bzz. Le télégraphe a senti quelque chose."],
-    trappe: ["La trappe du wagon. Fermée. Ça meugle dessous.", "Le toit est brûlant.", "Vue sur le désert. Il continue."],
     caisseHaut: ["Debout sur la dynamite. Courageux.", "La caisse craque. Ne bouge plus."],
     wanted: ["« WANTED. 50 000 KP. » Il a une bonne tête, pourtant.", "Escroquerie, contrebande… Un CV chargé.", "Vivant ou mort. Vivant, c'est plus pratique.", "Tu tapes l'affiche. Elle se balance. Il sourit toujours.", "50 000 KP. Ça se tente."],
     cuve: ["La cuve résonne. Bong.", "De l'eau, beaucoup. Et un poisson ? Non.", "On entend clapoter."],
@@ -1105,7 +1123,7 @@
   const since = (key, t) => t - (fx[key] ?? -99);
   const kick = (key, t) => { fx[key] = t; };
   // La pompe : ↓ fait couler l'eau (tout le monde la voit) ; on y boit 20 % de soif, une fois toutes les 30 min.
-  const PUMP = { x: 1687, top: 658, floor: 728, flow: 3 };
+  const PUMP = { x: 1919, top: 680, floor: 735, flow: 3 };
   const PUMP_STORE = "monde-armagare-pompe";
   const PUMP_EVERY = 30 * 60 * 1000;
   function pumpDrink() {
@@ -1131,7 +1149,7 @@
     switch (spot.id) {
       case "tableau": {
         kick("tableau", t);
-        sfx("clac", 270, 600, 0.4);
+        sfx("clac", 565, 560, 0.4);
         const left = nextDeparture(t, -1) - t;
         const text = train?.to === "gare" && train.state === "quai" && train.phase < T.close ? "Le train est à quai. Il part à " + hhmm(train.departure) + ". Monte !"
           : `Prochain train pour la Gare Kafville : ${hhmm(nextDeparture(t, -1))}. Dans ${inWords(left)}.`;
@@ -1143,49 +1161,45 @@
         sfx("clink", x, 600, 0.6);
         tell("lanterne");
         break;
-      case "sacs": kick("sacs", t); puff(704, 720, 3, t, { size: 0.6, color: "250, 245, 230", vy: -40 }); sfx("thunk", x, 720, 0.4); tell("sacs"); break;
-      case "guichet": sfx("ticket", x, 640, 0.7); tell("guichet"); break;
+      case "sacs": kick("sacs", t); puff(690, 770, 3, t, { size: 0.6, color: "250, 245, 230", vy: -40 }); sfx("thunk", x, 770, 0.4); tell("sacs"); break;
       // La nuit, le télégraphiste dort : il ne répond plus, il ne tape plus.
-      case "porte": sfx("toctoc", x, 680, 0.8); say(key, x, y, nextLine(person, asleep("telegraphiste", t) ? "porteNuit" : "porte"), t + 0.6, { dur: 3 }); break;
+      case "porte": sfx("toctoc", x, 600, 0.8); say(key, x, y, nextLine(person, asleep("telegraphiste", t) ? "porteNuit" : "porte"), t + 0.6, { dur: 3 }); break;
       case "fenetre":
         if (asleep("telegraphiste", t)) { tell("fenetreNuit"); break; }
         kick("morse", t);
         tell("fenetre");
         break;
       case "caisses": kick("caisses", t); sfx("thunk", x, 700, 0.5); tell("caisses"); break;
+      case "malle": kick("malle", t); sfx("thunk", x, 610, 0.5); tell("malle"); break;
+      case "tuyaux": sfx("clink", x, 660, 0.7); tell("tuyaux"); break;
+      case "drap": kick("drap", t); sfx("flap", x, 770, 0.6); tell("drap"); break;
+      case "saloon": tell("saloon"); break;
       case "tonneau": kick("tonneau", t); sfx("thunk", x, 700, 0.6); tell("tonneau"); break;
       case "chariot": kick("chariot", t); sfx("squeak", x, 700, 0.6); tell("chariot"); break;
-      case "foin": case "foinHaut": kick("foin", t); puff(1608, 640, 4, t, { size: 0.5, color: "240, 210, 110", vy: -30 }); sfx("gasp", x, 640, 0.4); tell("foin"); break;
-      case "wagon": case "trappe": kick("wagon", t); sfx("toctoc", 1880, 600, 0.6); say(`meuh-${person.id}`, 1890, 520, "Meuuuh.", t + 0.7, { dur: 1.8 }); tell(spot.id === "wagon" ? "wagon" : "trappe"); break;
       case "pompe":
         kick("pompe", t);
-        sfx("grince", 1710, 640, 0.6);
+        sfx("grince", 1942, 662, 0.6);
         sfx("pour", PUMP.x, PUMP.floor, 0.6);
         say(key, x, y, person.isMe ? pumpDrink() : "La pompe grince. De l'eau coule.", t + 0.8, { dur: 2.6 });
         break;
       case "vanne":
         kick("vanne", t);
-        sfx("grince", 340, 260, 0.6);
-        sfx("pour", 490, 400, 0.8);
+        sfx("grince", 1860, 360, 0.6);
+        sfx("pour", 1899, 500, 0.8);
         say(key, x, y, "La vanne grince. L'eau tombe du bec.", t, { dur: 2.4 });
         break;
-      case "horloge":
-        say(key, x, y, nextLine(person, "horloge").replace("{heure}", hhmm(t)).replace("{depart}", hhmm(nextDeparture(t, -1))), t, { dur: 2.6 });
-        sfx("clac", 1222, 400, 0.4);
-        break;
       case "enseigne": sfx("thunk", x, 420, 0.4); tell("enseigne"); break;
-      case "cheminee": puff(1137, 170, 4, t, { size: 0.8, color: "120, 110, 110" }); tell("cheminee"); break;
-      case "fils": kick("fils", t); scareCrows(t); sfx("buzzer", x, 180, 0.3); tell("fils"); break;
-      case "caisseHaut": sfx("creak", x, 690, 0.5); tell("caisseHaut"); break;
-      case "cuve": sfx("thunk", x, 200, 0.6); tell("cuve"); break;
-      case "wanted": kick("wanted", t); sfx("creak", 481, 320, 0.5); tell("wanted"); break;
+      case "cheminee": puff(1122, 328, 4, t, { size: 0.8, color: "120, 110, 110" }); tell("cheminee"); break;
+      case "caisseHaut": sfx("creak", x, 678, 0.5); tell("caisseHaut"); break;
+      case "cuve": sfx("thunk", x, 300, 0.6); scareCrows(t); tell("cuve"); break;
+      case "wanted": kick("wanted", t); sfx("creak", 1899, 300, 0.5); tell("wanted"); break;
       default:
     }
   }
 
   // ---------- Les corbeaux et le chien ----------
-  // Sur les fils, à droite du poteau : posés, ou en vol quand on les dérange (ils reviennent).
-  const CROWS = [{ x: 1640, y: 222 }, { x: 1730, y: 232 }, { x: 1820, y: 246 }];
+  // Sur la passerelle du château d'eau et le faîte du pignon : posés, ou en vol quand on les dérange (ils reviennent).
+  const CROWS = [{ x: 1600, y: 372 }, { x: 1672, y: 372 }, { x: 1000, y: 258 }];
   let crowsUp = -99;
   function scareCrows(t) {
     if (t - crowsUp < 6) return;
@@ -1240,8 +1254,8 @@
   }
   // Le chien qui dort sous le quai, entre deux poteaux (il ouvre un œil quand le train arrive).
   function drawDog(c, t, train) {
-    const x = 1020;
-    const y = 952;
+    const x = 1010;
+    const y = 916;
     const awake = train && train.state !== "depart" && train.phase < T.stop + 4;
     c.save();
     c.translate(x, y);
@@ -1299,27 +1313,59 @@
     if (train && train.state !== "quai") a += Math.sin(t * 5) * 0.08;
     return a;
   }
-  function lanternAngle(t) {
-    let a = Math.sin(t * 1.1 + 1) * 0.06 * windAt(t);
-    if (since("fils", t) < 3) a += Math.sin(since("fils", t) * 8) * 0.18 * (1 - since("fils", t) / 3);
+  function lanternAngle(t, key) {
+    let a = Math.sin(t * 1.1 + key.length) * 0.05 * windAt(t);
+    if (since(key, t) < 3) a += Math.sin(since(key, t) * 8) * 0.2 * (1 - since(key, t) / 3);
     return a;
   }
-  // hung : ce qui pend au bout (dessiné en px de l'illustration, dans le même balancement).
-  function swing(c, img, { box: [x, y, w, h], pivot: [px, py] }, angle, hung) {
+  // La corde au bec et, au bout, l'affiche.
+  function hangWanted(c, angle) {
+    const [px, py] = ROPE.pivot;
+    const [rx, ry] = WANTED.ring;
     c.save();
     c.translate(px, py);
     c.rotate(angle);
-    c.drawImage(img, x - px, y - py, w, h);
-    if (hung) {
-      c.translate(-px, -py);
-      hung(c);
-    }
+    c.translate(-px, -py);
+    c.lineCap = "round";
+    c.strokeStyle = "#2a1712";
+    c.lineWidth = 7;
+    c.beginPath();
+    c.moveTo(px, py);
+    c.lineTo(rx, ry);
+    c.stroke();
+    c.strokeStyle = "#b98a52";
+    c.lineWidth = 3.5;
+    c.stroke();
+    drawWanted(c);
+    c.beginPath();
+    c.arc(rx, ry, 7, 0, TAU);
+    c.strokeStyle = "#2a1712";
+    c.lineWidth = 5;
+    c.stroke();
+    c.strokeStyle = "#8d8f96";
+    c.lineWidth = 2.5;
+    c.stroke();
     c.restore();
   }
-
+  // Une lanterne, pendue sous l'auvent.
+  function drawLantern(c, { key, x, y }, t) {
+    const image = art().lanterne;
+    if (!image) return;
+    c.save();
+    c.translate(x, y);
+    c.rotate(lanternAngle(t, key));
+    c.strokeStyle = "#2a1712";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(0, -6);
+    c.lineTo(0, 6);
+    c.stroke();
+    c.drawImage(image, -LANTERN.w / 2, 2, LANTERN.w, LANTERN.h);
+    c.restore();
+  }
   // L'affiche WANTED, pendue par deux cordelettes à l'anneau de la corde : elle se balance avec elle.
   // L'affiche est celle du poteau d'Armadillo (armadillo.js).
-  const WANTED = { x: 421, y: 338, w: 120, h: 160, ring: [481, 315] };
+  const WANTED = { x: 1839, y: 306, w: 120, h: 160, ring: [1899, 290] };
   const wantedArt = new Image();
   wantedArt.src = "/assets/monde/armadillo/wanted.webp?v=1";
   function drawWanted(c) {
@@ -1348,7 +1394,7 @@
       inked(c, "#8d8f96", 1.5);
     }
   }
-  // L'eau de la pompe : du bec, à gauche, jusqu'aux planches de la plateforme.
+  // L'eau de la pompe : du bec, à gauche, jusque dans le tonneau d'à côté.
   function pumpWater(c, t, dt) {
     const age = since("pompe", t);
     if (age >= PUMP.flow) return;
@@ -1372,8 +1418,8 @@
     if (Math.random() < dt * 24 * k) splashes.push({ x, y: floor, vx: (Math.random() - 0.5) * 170, vy: -90 - Math.random() * 90, life: 0.4 });
   }
   let lastDrop = 0;
-  // L'eau tombe sur la planche de l'affiche, sous le bec, et en ruisselle jusqu'aux caisses.
-  const CRATE_TOP = 684;
+  // L'eau tombe sur la planche de l'affiche, sous le bec, et en ruisselle jusqu'au tonneau.
+  const CRATE_TOP = 733;
   const BOARD_TOP = WANTED.y - 6;
   const BOARD_BOTTOM = WANTED.y + WANTED.h + 6;
   // Où la verticale x croise la planche balancée de angle : [haut, bas], ou null si elle passe à côté.
@@ -1389,7 +1435,7 @@
   function water(c, t, train, dt) {
     // Le bec goutte tout le temps ; la vanne le fait couler.
     const pouring = since("vanne", t) < 3.5;
-    const end = [490, 156];
+    const end = [1899, 246];
     if (pouring) {
       const stream = (from, to, width) => {
         c.strokeStyle = "rgba(130, 200, 255, .85)";
@@ -1414,61 +1460,21 @@
         if (Math.random() < dt * 30 * power) splashes.push({ x: end[0] + 6, y: floor, vx: (Math.random() - 0.5) * 220, vy: (-160 - Math.random() * 120) * power, life: 0.5 });
       }
       if (Math.random() < dt * 4) puff(end[0] + 6, CRATE_TOP - 4, 1, t, { size: 0.4, vy: -10, color: "220, 240, 255", life: 0.8 });
-      if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) sfx("pour", 490, 600, 0.5);
+      if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) sfx("pour", 1899, 600, 0.5);
     } else if (t - lastDrop > 2.6 + rand(Math.floor(t)) * 3) {
       lastDrop = t;
       drops.push({ x: end[0] + 4, y: end[1] + 4, vx: 0, vy: 0, floor: boardAt(end[0] + 4, ropeAngle(t, train))?.[0] ?? CRATE_TOP });
     }
   }
 
-  // ---------- L'horloge ----------
-  // Le cadran repeint une fois (les aiguilles de l'image en sont effacées), les aiguilles à chaque image.
-  const CLOCK = { x: 1224, y: 410, r: 54 };
-  function clockFace(c) {
-    c.save();
-    c.beginPath();
-    c.arc(CLOCK.x, CLOCK.y, CLOCK.r, 0, TAU);
-    c.fillStyle = "#f3e7cc";
-    c.fill();
-    c.fillStyle = "#2a1712";
-    for (let i = 0; i < 12; i += 1) {
-      const a = (i * TAU) / 12;
-      const big = i % 3 === 0;
-      c.save();
-      c.translate(CLOCK.x + Math.sin(a) * 43, CLOCK.y - Math.cos(a) * 43);
-      c.rotate(a);
-      rr(c, big ? -3 : -1.8, big ? -7 : -4, big ? 6 : 3.6, big ? 13 : 8, 1.5);
-      c.fill();
-      c.restore();
-    }
-    c.restore();
-  }
-  function clockHands(c, t) {
-    const { h, m, sec } = paris(t);
-    const hand = (angle, length, width, color) => {
-      c.save();
-      c.translate(CLOCK.x, CLOCK.y);
-      c.rotate(angle);
-      rr(c, -width / 2, -length, width, length + 7, width / 2);
-      c.fillStyle = color;
-      c.fill();
-      c.restore();
-    };
-    hand(((h % 12) + m / 60) * (TAU / 12), 25, 7, "#2a1712");
-    hand((m + sec / 60) * (TAU / 60), 37, 5, "#2a1712");
-    hand((sec + Math.min(1, (t % 1) * 6)) * (TAU / 60), 40, 1.8, "#c23a2a");
-    c.beginPath();
-    c.arc(CLOCK.x, CLOCK.y, 5, 0, TAU);
-    c.fillStyle = "#2a1712";
-    c.fill();
-  }
-
   // ---------- Le tableau des départs ----------
-  // Une ardoise sous un petit toit de bardeaux, clouée au pied du château d'eau : la destination et l'heure du
+  // Une ardoise sous un petit toit de bardeaux, clouée à la façade, sous l'auvent : la destination et l'heure du
   // prochain train, où il en est, et dans combien de temps. Quand une ligne change, le chef l'efface et la réécrit à
   // la craie, lettre après lettre.
   const BOARD = { x: 174, y: 540, w: 194, h: 142 };
   const SLATE = { x: 186, y: 578, w: 170, h: 92 };
+  // Dessiné dans son repère, puis posé ici, à l'échelle de la façade.
+  const BOARD_AT = { x: 488, y: 506, k: 0.78 };
   const board = { canvas: null, rows: [], key: "" };
   function boardRows(t, train) {
     const next = nextDeparture(t, -1);
@@ -1554,11 +1560,6 @@
     c.translate(BOARD.x + BOARD.w / 2, BOARD.y);
     c.rotate(knock * 0.01 + Math.sin(t * 0.9) * 0.004 * windAt(t));
     c.translate(-(BOARD.x + BOARD.w / 2), -BOARD.y);
-    // Les deux pattes de fer qui le tiennent au pied du château d'eau.
-    for (const x of [246, 296]) {
-      rr(c, x - 5, BOARD.y + 18, 10, BOARD.h - 30, 3);
-      inked(c, "#4a4a52", 2);
-    }
     // Le cadre en planches, l'enseigne DÉPARTS, l'ardoise.
     rr(c, BOARD.x + 4, BOARD.y + 14, BOARD.w - 8, BOARD.h - 18, 6);
     inked(c, "#8a5530", 3.4);
@@ -1617,21 +1618,47 @@
   }
 
   // ---------- Le décor fixe ----------
+  // Un panneau-flèche, comme à Armadillo : un poteau et une planche pointue. dir : 1 vers la droite, -1 vers la gauche.
+  function arrowSign(c, x, y, dir, text, sub, size = 1) {
+    c.save();
+    c.translate(x, y);
+    c.scale(size, size);
+    c.fillStyle = "#6a4426";
+    c.strokeStyle = "#2a1a12";
+    c.lineWidth = 3;
+    c.fillRect(-4, -78, 8, 78);
+    c.strokeRect(-4, -78, 8, 78);
+    c.rotate(0.04 * dir);
+    c.scale(dir, 1);
+    c.beginPath();
+    c.moveTo(-52, -86);
+    c.lineTo(34, -86);
+    c.lineTo(50, -70);
+    c.lineTo(34, -54);
+    c.lineTo(-52, -54);
+    c.closePath();
+    c.fillStyle = "#9a6438";
+    c.fill();
+    c.stroke();
+    c.scale(dir, 1);
+    Ink.signText(c, text, -4 * dir, sub ? -76 : -70, { size: 15, color: "#fff2c4", seed: 37 });
+    if (sub) Ink.signText(c, sub, -4 * dir, -62, { size: 10, color: "#ffd98a", seed: 38 });
+    c.restore();
+  }
   function paintBack(ctx) {
     const image = art().decor;
     if (!image) {
       // Sans l'image : de la terre et le quai, pour qu'on puisse quand même marcher.
-      ctx.fillStyle = "#e9a24e";
-      ctx.fillRect(0, P(760), W, H - P(760));
+      ctx.fillStyle = "#c98a4a";
+      ctx.fillRect(0, P(640), W, H - P(640));
       return;
     }
-    if (!cut) cut = cutPieces(image);
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, H);
     onImage(ctx, (c) => {
-      // La corde et la lanterne du poteau partent du décor (le ciel passe derrière) : elles se balancent à part.
-      for (const { box: [x, y, w, h] } of [ROPE, LANTERN]) c.clearRect(x, y, w, h);
-      clockFace(c);
+      // Au bout de l'allée, le saloon ; dans le coin du fond, le chemin du dispensaire.
+      arrowSign(c, 268, 628, 1, "SALOON", "bientôt", 1.1);
+      arrowSign(c, 1408, 622, -1, "ARMADILLO", null, 0.9);
     });
   }
 
@@ -2006,7 +2033,7 @@
       }
     }
     // Le poêle de la gare fume tranquillement.
-    if (Math.floor(phase / 1.4) !== Math.floor(prev / 1.4)) puff(1137, 168, 1, t, { size: 1.1, vy: -40, color: "200, 194, 194", life: 4 });
+    if (Math.floor(phase / 0.8) !== Math.floor(prev / 0.8)) puff(1122, 328, 1, t, { size: 1.2, vx: 14, vy: -46, color: "150, 132, 126", life: 4.6 });
   }
 
   // ---------- L'image par image ----------
@@ -2044,17 +2071,17 @@
     watch(crowd, {
       sit: (person, ground) => {
         const x = person.body.x / K;
-        const lines = ground === cartS ? ["Assis sur les bagages des autres.", "Le chariot roule. Un peu."] : ground === benchTower ? ["Le banc du château d'eau. Il goutte dessus."] : ground === boardS ? ["Assis sur l'horaire. Il est toujours juste."] : ["Un banc. Pour attendre. C'est le principe.", "On voit les rails d'ici. Rien ne vient."];
+        const lines = ground === cartS ? ["Assis dans le chariot.", "Le chariot roule. Un peu."] : ground === sofaS ? ["Un fauteuil sur un quai. Le grand luxe.", "Il sent le cheval. Mais il est doux."] : ["Un banc. Pour attendre. C'est le principe.", "On voit les rails d'ici. Rien ne vient."];
         say(`sit-${person.id}`, x, lineAbove(person), lines[hash(person.id + Math.floor(t)) % lines.length], t, { dur: 2.2 });
-        if (ground === cartS) { kick("chariot", t); sfx("squeak", x, 680, 0.5); }
+        if (ground === cartS) { kick("chariot", t); sfx("squeak", x, 700, 0.5); }
       },
       land: (person, ground) => {
         const x = person.body.x / K;
-        if (ground === crateS || cratesLeft.includes(ground)) { kick(ground === crateS ? "caisseHaut" : "caisses", t); sfx("thunk", x, 690, 0.4); } else if (ground === wagonS) sfx("thunk", x, 440, 0.6);
-        else if (ground === crossarmS || ground === lampArmS) kick("fils", t);
-        else if (ground === awningS && once(person, "awning", t, 3)) sfx("creak", x, 515, 0.4);
-        else if (ground === hayS) puff(x, 620, 2, t, { size: 0.5, color: "240, 210, 110", vy: -30 });
-        else if (ground === boardS) { kick("tableau", t); sfx("thunk", x, 550, 0.4); }
+        if (ground === crateBig || ground === crateBox || ground === crateLeft || cratesBack.includes(ground)) { kick("caisses", t); sfx("thunk", x, 690, 0.4); }
+        else if (barrelsFront.includes(ground) || barrelsBack.includes(ground) || ground === barrelsLeft || ground === barrelTower) sfx("thunk", x, 700, 0.5);
+        else if (ground === awningS && once(person, "awning", t, 3)) sfx("creak", x, 480, 0.4);
+        else if (ground === sacksS) puff(x, 745, 2, t, { size: 0.5, color: "250, 245, 230", vy: -30 });
+        else if (ground === tableS) { kick("drap", t); sfx("flap", x, 726, 0.4); }
       },
     });
     for (const person of crowd) {
@@ -2069,6 +2096,7 @@
       upHeld.set(person.id, up);
       const down = Boolean(body.k & KEY.down);
       const held = downHeld.get(person.id);
+      if (down && !held && nearPump(body)) useSpot(person, { id: "pompe" }, t, train);
       if (down && atFront(body) && !body.hop) {
         const fresh = !held;
         const from = fresh ? t : held;
@@ -2095,14 +2123,16 @@
 
     const now = performance.now();
     onImage(ctx, (c) => {
-      clockHands(c, t);
+      c.save();
+      c.translate(BOARD_AT.x, BOARD_AT.y);
+      c.scale(BOARD_AT.k, BOARD_AT.k);
+      c.translate(-BOARD.x, -BOARD.y);
       drawBoard(c, t, train);
-      if (cut) {
-        swing(c, cut.rope, ROPE, ropeAngle(t, train), drawWanted);
-        swing(c, cut.lantern, LANTERN, lanternAngle(t));
-      }
-      // Les lanternes du quai (↑) : un éclat qui tremble.
-      for (const [key, x, y] of [["lanterne1", 642, 600], ["lanterne2", 955, 600]]) {
+      c.restore();
+      hangWanted(c, ropeAngle(t, train));
+      for (const lantern of LANTERNS) drawLantern(c, lantern, t);
+      // Les lanternes (↑) : un éclat qui tremble.
+      for (const { key, x, y } of LANTERNS) {
         const s = since(key, t);
         if (s > 2) continue;
         c.save();
@@ -2110,15 +2140,15 @@
         c.globalAlpha = 0.5 * (1 - s / 2) * (0.7 + 0.3 * Math.sin(s * 30));
         c.fillStyle = "#ffd77a";
         c.beginPath();
-        c.arc(x, y, 34, 0, TAU);
+        c.arc(x, y + 50, 30, 0, TAU);
         c.fill();
         c.restore();
       }
-      // Le télégraphe : des points et des traits qui s'allument dans la fenêtre bleue (pas la nuit : il dort).
+      // Le télégraphe : des points et des traits qui s'allument dans la fenêtre (pas la nuit : il dort).
       const morse = since("morse", t) < 3 || (Math.sin(t * 0.21) > 0.93 && !asleep("telegraphiste", t));
       if (morse && Math.sin(t * 13) * Math.sin(t * 3.1) > 0.2) {
         c.fillStyle = "rgba(255, 230, 140, .55)";
-        c.fillRect(1214, 600, 52, 30);
+        c.fillRect(414, 524, 42, 40);
       }
       drawDog(c, t, train);
       drawCrows(c, t);
@@ -2126,14 +2156,66 @@
     for (const n of walkers()) if (!inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
   }
 
-  // Devant les personnages : les PNJ plus près du bord, l'eau, le train, la fumée, les virevoltants, la poussière,
-  // les bulles, les flèches.
+  // Ce qui repasse devant qui est derrière (calque devant.webp), sauf si quelqu'un d'autre est devant au même endroit.
+  // [x1, y1, x2, y2] : la boîte ; base : la profondeur de son pied.
+  const COVERS = [
+    { x1: 0, y1: 648, x2: 284, y2: 860, base: 735 },
+    { x1: 244, y1: 686, x2: 500, y2: 814, base: 768 },
+    { x1: 646, y1: 668, x2: 1108, y2: 850, base: 785 },
+    { x1: 1676, y1: 714, x2: 1862, y2: 830, base: 772 },
+    { x1: 1850, y1: 720, x2: 1938, y2: 826, base: 778 },
+    { x1: 300, y1: 500, x2: 325, y2: 652, base: PORCH.front },
+    { x1: 459, y1: 500, x2: 478, y2: 652, base: PORCH.front },
+    { x1: 648, y1: 500, x2: 668, y2: 652, base: PORCH.front },
+    { x1: 859, y1: 500, x2: 876, y2: 652, base: PORCH.front },
+    { x1: 1068, y1: 500, x2: 1086, y2: 652, base: PORCH.front },
+  ];
+  // Qui est où : les joueurs en profondeur et les personnages de la gare. { x, lane, top, bottom } en px de l'illustration.
+  function figures(crowd) {
+    const list = [];
+    for (const p of crowd) {
+      const b = p.body;
+      if (!b.aisle || aboard.has(p.id)) continue;
+      const lane = laneOf(b) / K;
+      const s = scaleAt(lane);
+      list.push({ x: b.x / K, lane, top: b.y / K - topOf(p) * s / K, bottom: b.y / K, half: 26 * s });
+    }
+    for (const n of walkers()) {
+      const w = where.get(n.id);
+      list.push({ x: w.x / K, lane: w.y / K, top: w.y / K - topOf(n.person) * w.s / K, bottom: w.y / K, half: 26 * w.s });
+    }
+    return list;
+  }
+  function covers(ctx, crowd) {
+    const image = art().devant;
+    if (!image) return;
+    const s = (image.naturalWidth || image.width) / 2000;
+    const all = figures(crowd);
+    for (const cv of COVERS) {
+      const over = (f) => f.x + f.half > cv.x1 && f.x - f.half < cv.x2 && f.bottom > cv.y1 && f.top < cv.y2;
+      if (!all.some((f) => f.lane < cv.base && over(f)) || all.some((f) => f.lane >= cv.base && over(f))) continue;
+      ctx.drawImage(image, cv.x1 * s, cv.y1 * s, (cv.x2 - cv.x1) * s, (cv.y2 - cv.y1) * s, P(cv.x1), P(cv.y1), P(cv.x2 - cv.x1), P(cv.y2 - cv.y1));
+    }
+  }
+  // Au bout de l'allée, tant que le saloon n'existe pas : on le dit, plutôt que de buter en silence.
+  function saloonEnd(crowd, t) {
+    if (Maps.saloon) return;
+    const me = crowd.find((p) => p.isMe);
+    if (!me?.body.aisle || me.body.hop || !(me.body.k & (KEY.up | KEY.right))) return;
+    if (me.body.x / K < 262 || laneOf(me.body) / K > 642) return;
+    if (once(me, "saloonFin", t, 6)) say("saloonFin", me.body.x / K, lineAbove(me), nextLine(me, "saloon"), t, { dur: 2.8 });
+  }
+
+  // Devant les personnages : ce qui les cache, les PNJ plus près du bord, l'eau, le train, la fumée, les virevoltants, la
+  // poussière, les bulles, les flèches.
   let frontT = 0;
   function animateFront(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
     const now = performance.now();
+    covers(ctx, crowd, t);
     for (const n of walkers()) if (inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
+    saloonEnd(crowd, t);
     onImage(ctx, (c) => {
       water(c, t, train, dt);
       pumpWater(c, t, dt);
@@ -2152,6 +2234,7 @@
   }
   // Le soir, le moteur repeint les persos par-dessus les lumières : le train les efface de ce calque-là.
   function hideFront(ctx) {
+    covers(ctx, lastCrowd);
     if (!train) return;
     onImage(ctx, (c) => drawTrain(c, train, lastT, [], true));
   }
@@ -2164,7 +2247,7 @@
     const b = me.body;
     if (!b.aisle || b.hop || Math.abs(b.vx) > 30) return;
     const y = b.y - 92 * scaleAt(laneOf(b) / K) + Math.sin(t * 6) * 4;
-    if (doorFacing(b, train) >= 0) A.chip(ctx, b.x, y, 1);
+    if (doorFacing(b, train) >= 0 || nearPump(b)) A.chip(ctx, b.x, y, 1);
     else if (Math.abs(b.vy) < 30 && backSpotAt(b)) A.chip(ctx, b.x, y, -1);
   }
 
@@ -2196,18 +2279,17 @@
     onImage(ctx, (c) => {
       c.save();
       c.globalCompositeOperation = "screen";
-      // Les lanternes (celle du poteau suit son balancement), les fenêtres, la porte, le tableau.
-      const la = lanternAngle(t);
-      const lx = LANTERN.pivot[0] - Math.sin(la) * 60;
-      const ly = LANTERN.pivot[1] + Math.cos(la) * 60;
-      glow(c, lx, ly, 120, 0.75 * on * flick(0));
-      glow(c, 642, 600, 120, 0.75 * on * flick(1));
-      glow(c, 955, 600, 120, 0.75 * on * flick(2));
-      glow(c, 820, 630, 80, 0.45 * on, "255, 170, 80");
-      glow(c, 1240, 615, 80, 0.5 * on, "255, 200, 120");
-      glow(c, 1108, 660, 70, 0.3 * on, "255, 170, 80");
-      glow(c, CLOCK.x, CLOCK.y, 70, 0.3 * on, "255, 230, 170");
-      glow(c, SLATE.x + SLATE.w / 2, SLATE.y + SLATE.h / 2, 110, 0.18 * on, "255, 220, 160");
+      // Les lanternes (elles suivent leur balancement), les fenêtres, la porte, le tableau, les granges du fond.
+      LANTERNS.forEach(({ key, x, y }, i) => {
+        const a = lanternAngle(t, key);
+        glow(c, x - Math.sin(a) * 46, y + Math.cos(a) * 46, 130, 0.75 * on * flick(i));
+      });
+      glow(c, 436, 545, 80, 0.5 * on, "255, 170, 80");
+      glow(c, 1138, 535, 90, 0.55 * on, "255, 200, 120");
+      glow(c, 968, 590, 70, 0.3 * on, "255, 170, 80");
+      glow(c, 94, 434, 40, 0.4 * on, "255, 190, 110");
+      glow(c, 1320, 505, 50, 0.3 * on, "255, 170, 80");
+      glow(c, BOARD_AT.x + BOARD.w * BOARD_AT.k / 2, BOARD_AT.y + BOARD.h * BOARD_AT.k / 2, 90, 0.18 * on, "255, 220, 160");
       // Le phare de la loco (son faisceau devant elle) et les vitres du train.
       if (train) {
         const [hx, hy] = lampAt(train.head);
@@ -2252,16 +2334,23 @@
     id: "armagare",
     trainDoor,
     name: "Gare d'Armadillo",
-    art: { decor: "/assets/monde/armadillo-gare/gare.webp?v=1" },
-    // On arrive à gauche, dans la terre au pied du château d'eau.
-    spawn: { x: P(60), y: P(836), d: 1 },
+    art: {
+      decor: "/assets/monde/armadillo-gare/gare.webp?v=2",
+      devant: "/assets/monde/armadillo-gare/devant.webp?v=1",
+      lanterne: "/assets/monde/armadillo-gare/lanterne.webp?v=1",
+    },
+    // On arrive dans le coin du fond, à droite, en venant du dispensaire.
+    spawn: { x: P(1405), y: P(668), d: -1 },
     surfaces,
     climbs,
-    depth: (y, body) => scaleAt(y === null ? backAt(body.x / K) : y / K),
-    sky: { colors: ["#3d8fe8", "#86c2f6", "#ffd6a6", "#ffeacc"], bottom: P(560) },
+    // En l'air ou sur le décor : la taille de la profondeur d'où l'on a sauté.
+    depth: (y, body) => scaleAt(y === null ? (body.fromLane ?? P(backAt(body.x / K, 9999))) / K : y / K),
+    sky: { colors: ["#3d8fe8", "#86c2f6", "#ffd6a6", "#ffeacc"], bottom: P(470) },
     exits: [
-      // Le bord gauche : retour à Armadillo, sur la terre devant la plateforme de droite.
-      { side: "left", to: "armaville", spawn: { x: 40, y: 630, d: 1 } },
+      // Le coin du fond : retour à Armadillo, là où était la bâche, sur sa plateforme.
+      { side: "top", aisle: true, to: "armadillo", x1: P(1375), x2: P(1440), y: P(632), spawn: { x: 968, y: 511, d: 1 } },
+      // Le bout de l'allée, le long de la clôture : le saloon (dès que la carte existe).
+      { side: "top", aisle: true, to: "saloon", x1: P(262), x2: P(297), y: P(636), spawn: { x: 60, y: 600, d: 1 } },
       TRAIN_EXIT,
     ],
     paintSky,

@@ -79,8 +79,8 @@
     sahara: [{ x: 930, y: 483, h: 100, reach: 24, kind: "cactus" }, { x: 1004, y: 330, h: 44, decor: true, kind: "cactus" }],
     // Le centre d'Armadillo : un cactus au pied du porche, à droite des marches, où rien d'autre ne sert.
     armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true }],
-    // La gare d'Armadillo : contre le fond du quai, entre les caisses et les sacs (↓ au bord du quai, c'est le train).
-    armagare: [{ x: 395, y: 494, h: 104, reach: 24, kind: "cactus", open: true, fixed: true }],
+    // La gare d'Armadillo : contre le soubassement du porche, à droite des tuyaux (↓ au bord du quai, c'est le train).
+    armagare: [{ x: 378, y: 444, h: 92, reach: 24, kind: "cactus", open: true, fixed: true }],
     // La montagne : là où ↓ ne sert à rien d'autre. Le Pied des pistes : au pied de l'escalier du télésiège,
     // avant les planches ; la Station : entre les marches de la porte et la terrasse de droite ; les Pistes :
     // sur la route, entre le panneau du Lac gelé et les sapins ; le Lac gelé : sur la berge, entre les
@@ -126,9 +126,9 @@
     gare: [{ at: [[768, 268], [838, 272], [905, 268], [972, 272], [1038, 268]] }, { at: [[128, 414], [214, 418], [300, 414]] }],
     // Le Supermarché : sous le store du frigo des boissons.
     supermarche: [{ at: [[4, 150], [120, 172], [244, 196]] }],
-    // La gare d'Armadillo : sous l'auvent du quai, et sur la rambarde du château d'eau.
     armaville: [{ at: [[212, 386], [420, 384], [620, 384], [812, 386]] }, { at: [[468, 178], [640, 186], [810, 198]] }],
-    armagare: [{ at: [[345, 346], [470, 352], [585, 352], [700, 352], [815, 352], [900, 346]] }, { at: [[12, 140], [120, 146], [225, 140]] }],
+    // La gare d'Armadillo : sous l'auvent du porche, et sur la passerelle du château d'eau.
+    armagare: [{ at: [[190, 318], [320, 322], [450, 322], [575, 322], [700, 318]] }, { at: [[980, 236], [1100, 240], [1230, 236]] }],
     // Le Pied des pistes : le long du toit de la boutique, sous l'abri, et sur la rambarde du quai du télésiège.
     pistes: [{ at: [[548, 404], [650, 335], [750, 272], [850, 338], [958, 410]] }, { at: [[985, 480], [1080, 486], [1180, 480]] }, { at: [[90, 388], [300, 392], [540, 388]] }],
     // La Station : sous le bord du grand toit, et le long de la rambarde du balcon.
@@ -1270,8 +1270,8 @@
     },
     // La gare d'Armadillo : une couronne autour de l'horloge, un bonnet sur le toit du château d'eau.
     armagare: (ctx, t) => {
-      wreath(ctx, 782, 262, 38, t);
-      hatOn(ctx, 140, 26, 56, -0.1, t);
+      wreath(ctx, 622, 360, 24, t);
+      hatOn(ctx, 1097, 88, 46, -0.1, t);
     },
     // Le Pied des pistes : une couronne sur la porte de la boutique, un bonnet sur la cabine du perchman.
     pistes: (ctx, t) => {

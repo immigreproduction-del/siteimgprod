@@ -232,7 +232,7 @@
     // ↑ fait sauter, sauf là où il sert à grimper. Dans l'eau aussi, comme Espace : on bondit hors de
     // l'eau près de la surface. Seul un nouvel appui compte : arrivé en haut d'une échelle en tenant ↑,
     // on ne saute pas tout seul.
-    const upJumps = !climbZone;
+    const upJumps = !climbZone || (climbZone.fallBack && body.fromLane !== undefined);
     const jumpKey = Boolean(k & KEY.jump) || (up && upJumps);
     const jumpPressed = (Boolean(k & KEY.jump) || (upPressed && upJumps)) && !body.jumpHeld;
 
@@ -260,7 +260,10 @@
     const onFloor = body.ground && (climbZone?.auto ? body.ground === climbZone.floor || climbZone.floors?.includes(body.ground) : up && !jumpKey);
     // Dans un sol en profondeur, on ne tombe jamais plus bas que lui : en retombant (ou en arrivant) devant le
     // fond, on y reprend pied à la profondeur où l'on est.
-    const caught = climbZone?.auto && !body.climb && body.vy >= 0 && body.y >= backOf(climbZone, body.x, body.y) + 0.5;
+    // fallBack : avec des objets posés au milieu du sol, on ne reprend pied qu'une fois revenu à la profondeur d'où l'on a
+    // sauté (fromLane), pas derrière l'objet qu'on vient de sauter.
+    const caught = climbZone?.auto && !body.climb && body.vy >= 0 && body.y >= backOf(climbZone, body.x, body.y) + 0.5
+      && !(climbZone.fallBack && body.y < (body.fromLane ?? -Infinity) - 0.5);
     if (climbZone?.walk && (body.climb || onFloor || caught)) {
       const jumpNow = Boolean(k & KEY.jump) && !body.jumpHeld;
       const backY = backOf(climbZone, body.x, body.hop ? body.lane : body.y);
@@ -270,6 +273,14 @@
       if (!up) body.upLeapt = false;
       // upLeap(x, y) : une carte peut garder ↑ pour un objet du fond (frapper à une porte…) là où il y en a un.
       const upLeap = up && !body.upLeapt && atBack && (!climbZone.upLeap || climbZone.upLeap(body.x, body.y));
+      if ((jumpNow || upLeap) && atBack && climbZone.fallBack) {
+        // Le saut part d'ici et tout de suite : le sol de cette zone n'est pas une surface sous les pieds.
+        if (upLeap) body.upLeapt = true;
+        Object.assign(body, { fromLane: body.y, y: backY, vy: -JUMP * (body.jumpPace || 1), ground: null, climb: false, air: COYOTE, jumped: body.time, jumpBuffer: 0, jumpHeld: jumpKey });
+        body.vx = dir * WALK * (body.pace || 1);
+        body.y += body.vy * dt;
+        return;
+      }
       if ((jumpNow || upLeap) && atBack) {
         // Contre le fond : un vrai saut, depuis le sol du décor (la suite du pas s'en charge).
         if (upLeap) {
@@ -287,6 +298,7 @@
         body.climb = true;
         body.aisle = true;
         body.sit = false;
+        body.fromLane = undefined;
         if (!body.hop) body.lane = body.y;
         // Sauter, ailleurs : un saut sur place, aussi haut qu'au sol (on retombe à la même profondeur).
         if (jumpNow && !body.hop && climbZone.auto) {
