@@ -807,11 +807,15 @@
           c.beginPath();
           w.pane(c);
           c.clip();
-          const g = c.createLinearGradient(0, w.y1, 0, w.y2);
-          g.addColorStop(0, `rgba(255, 222, 150, ${a})`);
-          g.addColorStop(1, `rgba(232, 140, 64, ${a})`);
-          c.fillStyle = g;
+          if (!w.fill) {
+            w.fill = c.createLinearGradient(0, w.y1, 0, w.y2);
+            w.fill.addColorStop(0, "rgb(255, 222, 150)");
+            w.fill.addColorStop(1, "rgb(232, 140, 64)");
+          }
+          c.fillStyle = w.fill;
+          c.globalAlpha = a;
           c.fillRect(w.x1, w.y1, w.x2 - w.x1, w.y2 - w.y1);
+          c.globalAlpha = 1;
           c.strokeStyle = `rgba(70, 44, 64, ${0.9 * dark})`;
           c.lineWidth = 1.6;
           c.beginPath();
@@ -828,6 +832,16 @@
         shine(c, "255, 214, 120", 289, 429, 26, 0.38 * dark * flick);
         shine(c, "255, 238, 190", 289, 429, 9, 0.7 * dark * flick);
         shine(c, "255, 200, 110", 289, 556, 28, 0.2 * dark * flick, 0.25);
+        // Un croissant de lune dans le carreau du haut de l'œil-de-bœuf.
+        shine(c, "190, 210, 255", 1233, 174, 22, 0.5 * dark);
+        c.globalAlpha = dark;
+        c.fillStyle = "rgb(246, 244, 220)";
+        c.beginPath();
+        c.arc(1233, 174, 7, 0.7, 0.7 + Math.PI * 1.25);
+        c.arc(1229, 171, 6.4, 0.7 + Math.PI * 1.25, 0.7, true);
+        c.closePath();
+        c.fill();
+        c.globalAlpha = 1;
         // Deux étoiles dans l'œil-de-bœuf.
         c.fillStyle = `rgba(255, 250, 220, ${0.8 * dark * (0.6 + 0.4 * Math.sin(t * 2.3))})`;
         c.fillRect(1203, 170, 2, 2);
@@ -2239,17 +2253,122 @@
     }
   }
 
-  // Le soir, la salle s'assombrit un peu, sauf sous les lampes.
-  const veil = A.veil();
-  const VEIL_LIGHTS = [
-    ...LAMPS.map((l) => ({ x: P(l.x), y: P(l.shade[1] + l.shade[3]), r: P(300), k: 0.85 })),
-    { x: P(220), y: P(432), r: P(200), k: 0.7 },
-    { x: P(1590), y: P(112), r: P(260), k: 0.8 },
-    { x: P(786), y: P(205), r: P(260), k: 0.75 },
-    { x: P(1327), y: P(560), r: P(220), k: 0.6 },
-    { x: P(620), y: P(560), r: P(160), k: 0.6 },
-  ];
+  // ---------- La nuit ----------
+  // Une carte de lumière calculée une fois (coordonnées de l'image, demi-résolution) : un bleu profond partout, et
+  // chaque vraie source du décor y creuse sa flaque chaude. Posée en « multiply » tout à la fin, sur le décor comme
+  // sur les personnages : rien n'est repeint, l'illustration garde tous ses traits, et le jour n'y passe jamais.
+  const NIGHT_AMBIENT = "rgb(60, 56, 110)";
+  const WARM = "255, 190, 122";
+  let nightMap = null;
+  function buildNightMap() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 836;
+    canvas.height = 471;
+    const c = canvas.getContext("2d");
+    c.scale(0.5, 0.5);
+    c.fillStyle = NIGHT_AMBIENT;
+    c.fillRect(0, 0, 1672, 941);
+    // La lune entre par la vitrine et par la porte : deux pans froids sur la banquette et le carrelage (peints tout
+    // petits puis agrandis, leurs bords s'adoucissent tout seuls).
+    const moon = document.createElement("canvas");
+    moon.width = 209;
+    moon.height = 118;
+    const m = moon.getContext("2d");
+    m.scale(0.125, 0.125);
+    m.fillStyle = "rgb(58, 76, 138)";
+    for (const shaft of [[[168, 300], [318, 320], [590, 830], [310, 830]], [[72, 450], [118, 450], [300, 830], [205, 830]]]) {
+      m.beginPath();
+      shaft.forEach(([x, y], i) => (i ? m.lineTo(x, y) : m.moveTo(x, y)));
+      m.fill();
+    }
+    c.globalCompositeOperation = "lighter";
+    c.drawImage(moon, 0, 0, 1672, 941);
+    // Dehors : la rue reste lisible, dans un bleu plus clair que la salle.
+    c.fillStyle = "rgb(84, 96, 112)";
+    c.beginPath();
+    glass(c);
+    DOOR_GLASS(c);
+    archPath(c);
+    c.fill();
+    // Les suspensions : le cône, la flaque sur ce qu'elles éclairent, le cœur autour de l'ampoule.
+    LAMPS.forEach((lamp) => {
+      const by = lamp.shade[1] + lamp.shade[3] - 10;
+      beam(c, WARM, lamp.x, by, 0, 620, 500, 0.26);
+      shine(c, WARM, lamp.x, by, 135, 0.75);
+      shine(c, "255, 236, 200", lamp.x, by - 14, 60, 1);
+    });
+    for (const [x, y, w] of [[337, 760, 300], [435, 770, 300], [1052, 625, 250], [1347, 650, 240]]) shine(c, WARM, x, y, w, 0.42, 0.3);
+    // La suspension de la vitrine, le lampadaire de la mezzanine, les appliques, l'ampoule du ventilateur.
+    for (const [x, y, w, k] of [[220, 425, 90, 0.8], [1590, 125, 240, 0.8], [1590, 125, 95, 1], [1103, 461, 95, 0.85], [1187, 489, 95, 0.85], [1523, 483, 110, 0.85], [1085, 85, 70, 0.8]]) shine(c, WARM, x, y, w, k);
+    shine(c, WARM, 1470, 270, 230, 0.3);
+    // L'enseigne éclaire les étagères et le comptoir.
+    shine(c, "255, 214, 150", 785, 340, 400, 0.36, 0.7);
+    shine(c, "255, 236, 200", 785, 205, 290, 0.6, 0.5);
+    c.globalAlpha = 1;
+    c.fillStyle = "rgb(255, 238, 206)";
+    c.fillRect(604, 152, 362, 110);
+    // La vitrine à gâteaux, la machine, le dessus du comptoir.
+    shine(c, "255, 214, 150", 615, 560, 190, 0.6, 0.7);
+    c.globalAlpha = 1;
+    c.fillRect(522, 512, 184, 92);
+    shine(c, WARM, 825, 530, 160, 0.36);
+    shine(c, WARM, 860, 622, 420, 0.42, 0.12);
+    // La bougie et le coin banquette.
+    shine(c, "255, 170, 96", 432, 595, 140, 0.7);
+    shine(c, "255, 170, 96", 340, 620, 250, 0.32, 0.6);
+    // Le projecteur sur le rideau et la scène.
+    beam(c, "255, 170, 130", 1313, 415, 0, 310, 400, 0.5);
+    shine(c, "255, 190, 150", 1340, 660, 240, 0.42, 0.3);
+    // Les fenêtres allumées d'en face et le réverbère restent à pleine lumière.
+    c.globalAlpha = 1;
+    c.fillStyle = "rgb(255, 255, 255)";
+    c.beginPath();
+    FACADE_WINDOWS.forEach((w) => w.pane(c));
+    c.fill();
+    shine(c, "255, 226, 170", 289, 432, 44, 1);
+    c.globalAlpha = 1;
+    // Les bords de la pièce et le sol du premier plan tombent dans le noir.
+    c.globalCompositeOperation = "multiply";
+    const round = c.createRadialGradient(836, 430, 480, 836, 430, 1040);
+    round.addColorStop(0, "rgb(255, 255, 255)");
+    round.addColorStop(1, "rgb(176, 170, 200)");
+    c.fillStyle = round;
+    c.fillRect(0, 0, 1672, 941);
+    const ground = c.createLinearGradient(0, 815, 0, 941);
+    ground.addColorStop(0, "rgb(255, 255, 255)");
+    ground.addColorStop(1, "rgb(120, 112, 150)");
+    c.fillStyle = ground;
+    c.fillRect(0, 815, 1672, 126);
+    return canvas;
+  }
+  // Après la carte de lumière : ce qui rayonne vraiment, en douceur, par-dessus tout le monde.
+  function nightBloom(c, t, dark) {
+    const breathe = 0.95 + 0.05 * Math.sin(t * 1.7);
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    LAMPS.forEach((lamp, i) => {
+      const flick = 0.95 + 0.05 * Math.sin(t * 7.3 + i * 2) * Math.sin(t * 2.1 + i);
+      shine(c, "255, 214, 150", lamp.x, lamp.shade[1] + lamp.shade[3] - 6, 62, 0.34 * dark * flick);
+    });
+    shine(c, "255, 214, 150", 785, 205, 250, 0.1 * dark * breathe, 0.55);
+    shine(c, "255, 214, 150", 615, 556, 120, 0.12 * dark * breathe, 0.6);
+    for (const [x, y, w] of [[220, 432, 44], [1590, 112, 90], [1103, 461, 34], [1187, 489, 34], [1523, 483, 38]]) shine(c, "255, 214, 150", x, y, w, 0.26 * dark * breathe);
+    shine(c, "255, 170, 96", 432, 590, 42, 0.3 * dark * (0.86 + 0.14 * Math.sin(t * 9) * Math.sin(t * 3.7)));
+    shine(c, "255, 226, 170", 289, 432, 40, 0.3 * dark * breathe);
+    c.restore();
+  }
+  // Le projecteur de la scène, sur qui tient le micro.
+  function stageTargets(crowd, t) {
+    const targets = [];
+    if (poet.state === "show") targets.push({ x: poet.x, y: poet.y, at: t - poet.since });
+    const holder = stage && crowd.find((p) => p.id === stage.id);
+    if (holder) targets.push({ x: holder.body.x / K, y: holder.body.y / K, at: stage.at });
+    return targets;
+  }
 
+  // Passé ce seuil, le projecteur et les petits effets se peignent après la carte de lumière.
+  const NIGHT_FRONT = 0.3;
+  let frameDt = 0;
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
@@ -2276,13 +2395,8 @@
       turntable(c, t);
       speaker(c, t);
       micWaves(c, t);
-      const targets = [];
-      if (poet.state === "show") targets.push({ x: poet.x, y: poet.y, at: t - poet.since });
-      const holder = stage && crowd.find((p) => p.id === stage.id);
-      if (holder) targets.push({ x: holder.body.x / K, y: holder.body.y / K, at: stage.at });
-      spotlight(c, t, targets);
+      if (dark <= NIGHT_FRONT) spotlight(c, t, stageTargets(crowd, t));
     });
-    veil(ctx, "#140c1e", 0.3 * dark, VEIL_LIGHTS);
     drawBarista(ctx, now);
     drawRegular(ctx, now);
     drawReader(ctx, t, now);
@@ -2290,7 +2404,9 @@
     drawPoet(ctx, now);
     // Les PNJ assis sur la banquette passent derrière la table et la chaise (les joueurs sont dessinés après).
     if (reg.state === "away" || poet.state === "seat") benchProps(ctx);
-    onImage(ctx, (c) => drawBits(c, t, dt));
+    // La nuit, les vapeurs et les mots flottants passent après la carte de lumière (animateFront).
+    if (dark <= NIGHT_FRONT) onImage(ctx, (c) => drawBits(c, t, dt));
+    frameDt = dt;
     firstFrame = false;
   }
 
@@ -2298,6 +2414,22 @@
   function animateFront(ctx, t, crowd) {
     benchFront(ctx, crowd);
     railFront(ctx);
+    const dark = night();
+    if (dark > 0.01) {
+      nightMap ||= buildNightMap();
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = dark;
+      ctx.drawImage(nightMap, 0, 0, W, Maps.H);
+      ctx.restore();
+      onImage(ctx, (c) => {
+        nightBloom(c, t, dark);
+        if (dark > NIGHT_FRONT) {
+          spotlight(c, t, stageTargets(crowd, t));
+          drawBits(c, t, frameDt);
+        }
+      });
+    }
     bubbles.draw(ctx, t);
     // ↓ sur un siège libre, un objet qui sert, ou devant un client (le comptoir et la vitrine ont la flèche du bar).
     A.hints(ctx, t, crowd, [], (me) => {
