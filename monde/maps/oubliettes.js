@@ -24,6 +24,7 @@
   const Maps = window.WorldMaps;
   const Ink = window.Ink;
   const Art = window.WorldArt;
+  const A = window.Appartakaf;
   const { sparkle } = window.Props;
   const { W, SIGN, IMG } = Maps;
   const { INK, seeded, lerp } = Ink;
@@ -1240,8 +1241,110 @@
     c.restore();
   }
 
+  // ---------- La nuit ----------
+  // Une carte de lumière calculée une fois (coordonnées de l'image, demi-résolution) : un bleu profond partout, et chaque vraie
+  // source y creuse sa flaque : les trois torches, la lune par la grille et par la petite fenêtre, le vert des Égouts, le trône au
+  // fond de l'arche. Posée en « multiply » tout à la fin, sur le décor comme sur les personnages : le jour n'y passe jamais.
+  const night = () => A.night();
+  const WARM = "255, 176, 96";
+  const FLAME = "255, 214, 150";
+  const MOON = "130, 160, 245";
+  function glow(c, x, y, r, a, rgb, flat = 1) {
+    c.save();
+    c.translate(x, y);
+    c.scale(1, flat);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(${rgb}, ${a})`);
+    g.addColorStop(0.5, `rgba(${rgb}, ${a * 0.42})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g;
+    c.fillRect(-r, -r, r * 2, r * 2);
+    c.restore();
+  }
+  let nightMap = null;
+  function buildNightMap() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 836;
+    canvas.height = 471;
+    const c = canvas.getContext("2d");
+    c.scale(0.5, 0.5);
+    c.fillStyle = "rgb(50, 48, 104)";
+    c.fillRect(0, 0, 1672, 941);
+    c.globalCompositeOperation = "lighter";
+    // Les rais de lune : peints tout petits puis agrandis, leurs bords s'adoucissent tout seuls.
+    const soft = document.createElement("canvas");
+    soft.width = 209;
+    soft.height = 118;
+    const s = soft.getContext("2d");
+    s.scale(0.125, 0.125);
+    const pan = (points, y1, y2, a) => {
+      const fill = s.createLinearGradient(0, y1, 0, y2);
+      fill.addColorStop(0, `rgba(${MOON}, ${a})`);
+      fill.addColorStop(1, `rgba(${MOON}, .03)`);
+      s.fillStyle = fill;
+      s.beginPath();
+      points.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+      s.fill();
+    };
+    pan([[GRATE.x - 80, GRATE.y + 10], [GRATE.x + 80, GRATE.y + 10], [GRATE.x + 170, FLOOR], [GRATE.x - 110, FLOOR]], GRATE.y, FLOOR, 0.42);
+    pan([[SKYLIGHT.x1, SKYLIGHT.y2 - 8], [SKYLIGHT.x2, SKYLIGHT.y2 - 8], [SKYLIGHT.x2 + 40, CELL.floor], [SKYLIGHT.x1 - 120, CELL.floor]], SKYLIGHT.y2, CELL.floor, 0.34);
+    c.drawImage(soft, 0, 0, 1672, 941);
+    // Les torches : le mur autour, le sol sous elles, leur cœur.
+    TORCHES.forEach(([x, y], i) => {
+      const k = i < 2 ? 0.68 : 1; // les deux de gauche s'additionnent
+      glow(c, x, y - 10, 340, 0.56 * k, WARM);
+      glow(c, x + 10, FLOOR - 40, 340, 0.6 * k, WARM, 0.5);
+      glow(c, x, y - 18, 90, 0.8 * k, FLAME);
+    });
+    // La grille et la petite fenêtre gardent leur dehors.
+    glow(c, GRATE.x, GRATE.y, 150, 0.5, MOON, 0.45);
+    c.fillStyle = "rgb(205, 207, 190)";
+    c.beginPath();
+    c.arc((SKYLIGHT.x1 + SKYLIGHT.x2) / 2, SKYLIGHT.y1 + 47, 47, Math.PI, 0);
+    c.lineTo(SKYLIGHT.x2, SKYLIGHT.y2);
+    c.lineTo(SKYLIGHT.x1, SKYLIGHT.y2);
+    c.fill();
+    // La cellule : ce qu'il reste de la torche de droite, pour voir encore le prisonnier.
+    glow(c, CELL.x1 + 340, CELL.floor - 90, 400, 0.36, WARM, 0.6);
+    // Le vert des Égouts, le trône au fond de l'arche, un reflet sur l'or du coffre.
+    glow(c, PIT.x, PIT.y - 6, 170, 0.5, "90, 230, 110", 0.42);
+    glow(c, ARCH.x, ARCH.top + 75, 130, 0.55, WARM);
+    glow(c, VAULT.x, VAULT.y, 210, 0.24, "255, 206, 110");
+    // Les bords de la pièce et le soubassement tombent dans le noir.
+    c.globalCompositeOperation = "multiply";
+    const round = c.createRadialGradient(836, 470, 480, 836, 470, 1030);
+    round.addColorStop(0, "rgb(255, 255, 255)");
+    round.addColorStop(1, "rgb(150, 146, 186)");
+    c.fillStyle = round;
+    c.fillRect(0, 0, 1672, 941);
+    const ground = c.createLinearGradient(0, FLOOR + 50, 0, 941);
+    ground.addColorStop(0, "rgb(255, 255, 255)");
+    ground.addColorStop(1, "rgb(116, 110, 150)");
+    c.fillStyle = ground;
+    c.fillRect(0, FLOOR + 50, 1672, 941 - FLOOR - 50);
+    return canvas;
+  }
+  function paintNight(ctx, n) {
+    if (n <= 0.01) return;
+    nightMap ||= buildNightMap();
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = n;
+    ctx.drawImage(nightMap, 0, 0, W, Maps.H);
+    ctx.restore();
+  }
+  // Les flammes vivent par-dessus la carte de lumière : elles dansent, et le halo avec elles.
+  function nightBloom(c, t, n) {
+    if (n <= 0.01) return;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    TORCHES.forEach(([x, y], i) => glow(c, x, y - 18, 120, 0.34 * n * flick(t, i), WARM));
+    glow(c, PIT.x, PIT.y, 120, (0.12 + 0.05 * Math.sin(t * 1.3)) * n, "90, 230, 110", 0.2);
+    c.restore();
+  }
+
   // Devant les personnages : qui tombe dans l'oubliette passe derrière son bord ; la lueur des torches
-  // les éclaire un peu ; puis les éclats, les bulles et la flèche ↓.
+  // les éclaire un peu ; puis la nuit, les éclats, les bulles et la flèche ↓.
   let frontT = 0;
   function animateFront(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - frontT));
@@ -1269,6 +1372,12 @@
         c.fillRect(x - 230, y - 190, 460, 460);
       });
       c.restore();
+    });
+    const n = night();
+    paintNight(ctx, n);
+    window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.oubliettes, n);
+    onImage(ctx, (c) => {
+      nightBloom(c, t, n);
       drawBits(c, t, dt);
     });
     drawNotes(ctx, t);
