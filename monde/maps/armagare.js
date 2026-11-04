@@ -1,6 +1,6 @@
 /* La gare d'Armadillo (ARMADILLO STATION) — derrière le dispensaire : on y arrive du dispensaire par le coin du fond, à
    droite (là où était la bâche, à Armadillo), entre les tonneaux et les caisses. Au bout de l'allée de gauche, le long de
-   la clôture : le saloon (la sortie est prête : elle s'ouvre le jour où la carte « saloon » existe).
+   la clôture : le saloon (la sortie est prête : elle s'ouvre le jour où la carte du centre d'Armadillo existe).
    Le décor est une illustration (assets/monde/armadillo-gare/gare.webp, ciel détouré : le vrai ciel passe derrière) ;
    devant.webp garde ce qui repasse devant qui est derrière (le chariot, les tonneaux, les sacs, le drap, les poteaux du
    porche). L'affiche WANTED pend au bec du château d'eau, les lanternes sous l'auvent.
@@ -1173,7 +1173,7 @@
       case "malle": kick("malle", t); sfx("thunk", x, 610, 0.5); tell("malle"); break;
       case "tuyaux": sfx("clink", x, 660, 0.7); tell("tuyaux"); break;
       case "drap": kick("drap", t); sfx("flap", x, 770, 0.6); tell("drap"); break;
-      case "saloon": tell("saloon"); break;
+      case "saloon": if (!Maps.armaville) tell("saloon"); break;
       case "tonneau": kick("tonneau", t); sfx("thunk", x, 700, 0.6); tell("tonneau"); break;
       case "chariot": kick("chariot", t); sfx("squeak", x, 700, 0.6); tell("chariot"); break;
       case "pompe":
@@ -1657,7 +1657,7 @@
     ctx.drawImage(image, 0, 0, W, H);
     onImage(ctx, (c) => {
       // Au bout de l'allée, le saloon ; dans le coin du fond, le chemin du dispensaire.
-      arrowSign(c, 268, 628, 1, "SALOON", "bientôt", 1.1);
+      arrowSign(c, 268, 628, 1, "SALOON", Maps.armaville ? "" : "bientôt", 1.1);
       arrowSign(c, 1408, 622, -1, "ARMADILLO", null, 0.9);
     });
   }
@@ -2199,7 +2199,7 @@
   }
   // Au bout de l'allée, tant que le saloon n'existe pas : on le dit, plutôt que de buter en silence.
   function saloonEnd(crowd, t) {
-    if (Maps.saloon) return;
+    if (Maps.armaville) return;
     const me = crowd.find((p) => p.isMe);
     if (!me?.body.aisle || me.body.hop || !(me.body.k & (KEY.up | KEY.right))) return;
     if (me.body.x / K < 262 || laneOf(me.body) / K > 642) return;
@@ -2350,7 +2350,7 @@
       // Le coin du fond : retour à Armadillo, là où était la bâche, sur sa plateforme.
       { side: "top", aisle: true, to: "armadillo", x1: P(1375), x2: P(1440), y: P(632), spawn: { x: 968, y: 511, d: 1 } },
       // Le bout de l'allée, le long de la clôture : le saloon (dès que la carte existe).
-      { side: "top", aisle: true, to: "saloon", x1: P(262), x2: P(297), y: P(636), spawn: { x: 60, y: 600, d: 1 } },
+      { side: "top", aisle: true, to: "armaville", x1: P(262), x2: P(297), y: P(636), spawn: { x: 40, y: 627, d: 1 } },
       TRAIN_EXIT,
     ],
     paintSky,
