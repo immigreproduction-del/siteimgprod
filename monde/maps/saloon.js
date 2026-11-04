@@ -935,6 +935,7 @@
     c.rotate(swing);
     c.drawImage(image, -165, 0, 330, 275);
     c.restore();
+    fx.swing = swing;
     return swing;
   }
   // Vue de biais sur le mur de droite : un cercle écrasé (roue.webp est son visage, sans le rebord).
@@ -1029,8 +1030,32 @@
     const c = nightPanes.getContext("2d");
     c.drawImage(image, 0, 0);
     c.globalCompositeOperation = "source-in";
-    c.fillStyle = "#121a3e";
+    const k = nightPanes.width / WINDOWS_BOX.w;
+    const sky = c.createLinearGradient(0, 0, 0, nightPanes.height);
+    sky.addColorStop(0, "#0c1436");
+    sky.addColorStop(0.55, "#1c2c66");
+    sky.addColorStop(1, "#33508f");
+    c.fillStyle = sky;
     c.fillRect(0, 0, nightPanes.width, nightPanes.height);
+    c.globalCompositeOperation = "source-atop";
+    for (let i = 0; i < 90; i += 1) {
+      c.globalAlpha = 0.35 + rand(i + 40) * 0.65;
+      c.fillStyle = "#eaf0ff";
+      c.fillRect(rand(i + 11) * nightPanes.width, rand(i + 23) * nightPanes.height * 0.7, 1.6, 1.6);
+    }
+    // La lune : un halo, puis le disque.
+    const mx = (1312 - WINDOWS_BOX.x) * k;
+    const my = 26 * k;
+    const halo = c.createRadialGradient(mx, my, 0, mx, my, 44 * k);
+    halo.addColorStop(0, "rgba(214, 228, 255, .75)");
+    halo.addColorStop(1, "rgba(214, 228, 255, 0)");
+    c.globalAlpha = 1;
+    c.fillStyle = halo;
+    c.fillRect(mx - 44 * k, my - 44 * k, 88 * k, 88 * k);
+    c.fillStyle = "#f4f2dc";
+    c.beginPath();
+    c.arc(mx, my, 13 * k, 0, Math.PI * 2);
+    c.fill();
     return nightPanes;
   }
 
@@ -1293,6 +1318,7 @@
       ctx.drawImage(panes(glass), P(WINDOWS_BOX.x), P(WINDOWS_BOX.y), P(WINDOWS_BOX.w), P(WINDOWS_BOX.h));
       ctx.globalAlpha = 1;
     }
+    if (n > 0.2) add(LANE.onTable, 970, 730, 1002, 780, (c) => onImage(c, (g) => drawCandle(g, t, smooth(0.2, 0.5, n))));
     let doorOpen = false;
     onImage(ctx, (c) => {
       drawLustre(c, t);
@@ -1319,6 +1345,7 @@
       if (doc.local % 15 < 0.05) say("docteur", doc.x, 760, SKY_LINES[(slot + Math.floor(t / SKY_PERIOD)) % SKY_LINES.length], t, { dur: 2.8 });
     } else SKY.person.body.sit = false;
     addCast(t, now);
+    if (n > 0.02) onImage(ctx, (c) => floorShadows(c, crowd, n));
     paintScene(ctx);
     onImage(ctx, (c) => drawPuffs(c, t, dt));
   }
@@ -1326,21 +1353,244 @@
   // Le soir tombe aussi dedans : la salle s'assombrit un peu, les lampes font le reste. Le jour, le soleil entre par les fenêtres.
   const LAMPS = [[507, 283, 70], [833, 286, 70], [1166, 286, 70], [312, 567, 74], [1688, 567, 74], [540, 835, 56], [1468, 835, 56], [488, 695, 44], [896, 648, 48], [1146, 648, 48]];
   const SHAFTS = [[652, 272, 756, 365], [1238, 272, 1342, 365]];
+
+  // ---------- La nuit ----------
+  // Une carte de lumière, recalculée à chaque image : la salle dans un bleu de nuit, et autour de chaque vraie lampe, le décor
+  // retrouve ses couleurs. Elle se pose en « multiply » sur tout, joueurs compris : rien n'est repeint, le jour n'y passe pas.
+  const NIGHT_AMBIENT = [56, 58, 112];
+  const awake = () => window.WorldSky?.bustle?.(lastT) ?? 1;
+  const MAP_W = 800;
+  const MAP_H = 450;
+  const MAP_K = MAP_W / 2000;
+  // x, y, rayon, force, écrasement.
+  const POOLS = [
+    { x: 507, y: 283, r: 300, a: 0.62 }, { x: 833, y: 286, r: 300, a: 0.62 }, { x: 1166, y: 286, r: 300, a: 0.62 },
+    { x: 312, y: 567, r: 400, a: 0.86 }, { x: 1688, y: 567, r: 420, a: 0.86 },
+    { x: 488, y: 695, r: 210, a: 0.7 },
+    { x: 896, y: 648, r: 320, a: 0.82 }, { x: 1146, y: 648, r: 320, a: 0.82 },
+    { x: 540, y: 835, r: 330, a: 0.9, sy: 0.72 }, { x: 1468, y: 835, r: 330, a: 0.9, sy: 0.72 },
+    { x: 986, y: 750, r: 300, a: 0.72, sy: 0.72 },
+  ];
+  const lampSprites = new Map();
+  // Une lumière douce : pleine au centre, qui s'éteint longuement, sans bord.
+  function lampSprite(rgb) {
+    if (lampSprites.has(rgb)) return lampSprites.get(rgb);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const c = canvas.getContext("2d");
+    const g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (const [at, alpha] of [[0, 1], [0.18, 0.82], [0.38, 0.5], [0.6, 0.22], [0.8, 0.07], [1, 0]]) g.addColorStop(at, `rgba(${rgb}, ${alpha})`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 256);
+    lampSprites.set(rgb, canvas);
+    return canvas;
+  }
+  // Ce que les lampes n'atteignent pas : sous la galerie, le haut de la charpente, les coins de la salle.
+  let mapShade = null;
+  function shadeCanvas() {
+    if (mapShade) return mapShade;
+    mapShade = document.createElement("canvas");
+    mapShade.width = MAP_W;
+    mapShade.height = MAP_H;
+    const c = mapShade.getContext("2d");
+    c.scale(MAP_K, MAP_K);
+    const under = c.createLinearGradient(0, 470, 0, 650);
+    under.addColorStop(0, "rgba(8, 8, 30, 0)");
+    under.addColorStop(0.16, "rgba(8, 8, 30, .46)");
+    under.addColorStop(1, "rgba(8, 8, 30, 0)");
+    c.fillStyle = under;
+    c.fillRect(0, 470, 2000, 180);
+    const roof = c.createLinearGradient(0, 0, 0, 130);
+    roof.addColorStop(0, "rgba(8, 8, 30, .45)");
+    roof.addColorStop(1, "rgba(8, 8, 30, 0)");
+    c.fillStyle = roof;
+    c.fillRect(0, 0, 2000, 130);
+    c.save();
+    c.translate(1000, 560);
+    c.scale(1, 0.58);
+    const corners = c.createRadialGradient(0, 0, 620, 0, 0, 1180);
+    corners.addColorStop(0, "rgba(8, 8, 30, 0)");
+    corners.addColorStop(1, "rgba(8, 8, 30, .4)");
+    c.fillStyle = corners;
+    c.fillRect(-1100, -1100, 2200, 2200);
+    c.restore();
+    return mapShade;
+  }
+  // La bougie plantée dans la bouteille.
+  function drawCandle(c, t, alpha) {
+    c.save();
+    c.globalAlpha = alpha;
+    c.lineWidth = 2.5;
+    c.strokeStyle = "#2a1408";
+    c.fillStyle = "#f3e6c4";
+    c.beginPath();
+    c.roundRect(980.5, 752, 10, 26, 2);
+    c.fill();
+    c.stroke();
+    const sway = Math.sin(t * 5) * 0.8 + Math.sin(t * 11.3) * 0.5;
+    c.fillStyle = "#ffb63e";
+    c.beginPath();
+    c.moveTo(985.5 + sway * 1.6, 734);
+    c.quadraticCurveTo(992, 745, 985.5, 751);
+    c.quadraticCurveTo(979, 745, 985.5 + sway * 1.6, 734);
+    c.fill();
+    c.lineWidth = 2;
+    c.stroke();
+    c.fillStyle = "#fff0b8";
+    c.beginPath();
+    c.ellipse(985.5, 746, 2.5, 4, 0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+  // Les carreaux gardent leur ciel : ils ne s'assombrissent pas avec la salle.
+  let paneLight = null;
+  function paneMask(image) {
+    if (paneLight || !image) return paneLight;
+    paneLight = document.createElement("canvas");
+    paneLight.width = image.naturalWidth || image.width;
+    paneLight.height = image.naturalHeight || image.height;
+    const c = paneLight.getContext("2d");
+    c.drawImage(image, 0, 0);
+    c.globalCompositeOperation = "source-in";
+    c.fillStyle = "rgb(205, 205, 190)";
+    c.fillRect(0, 0, paneLight.width, paneLight.height);
+    return paneLight;
+  }
+  let nightMap = null;
+  // Le souffle d'une flamme : presque rien, et jamais deux lampes ensemble.
+  const lampFlick = (t, i) => 0.95 + 0.05 * Math.sin(t * (3 + i * 0.7) + i) * Math.sin(t * 1.3 + i * 2);
+  function paintNightMap(t, n) {
+    if (!nightMap) {
+      nightMap = document.createElement("canvas");
+      nightMap.width = MAP_W;
+      nightMap.height = MAP_H;
+    }
+    const c = nightMap.getContext("2d");
+    const warm = lampSprite("255, 196, 128");
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    c.fillStyle = `rgb(${NIGHT_AMBIENT.map((v) => Math.round(255 + (v - 255) * n)).join(", ")})`;
+    c.fillRect(0, 0, MAP_W, MAP_H);
+    c.setTransform(MAP_K, 0, 0, MAP_K, 0, 0);
+    c.globalCompositeOperation = "lighter";
+    const pool = (x, y, r, a, sy = 1) => {
+      c.globalAlpha = Math.min(1, a * n);
+      c.drawImage(warm, x - r, y - r * sy, r * 2, r * 2 * sy);
+    };
+    POOLS.forEach((p, i) => pool(p.x, p.y, p.r, p.a * lampFlick(t, i), p.sy));
+    // Le lustre : il suit son balancement, et on le baisse quand le saloon dort.
+    const lustre = 0.3 + 0.7 * awake();
+    const lx = 1000 + Math.sin(fx.swing || 0) * 215;
+    pool(lx, 225, 720, 0.8 * lustre * lampFlick(t, 20), 0.86);
+    // La lune, par les deux fenêtres.
+    const moon = lampSprite("150, 178, 255");
+    c.globalAlpha = 0.34 * n;
+    for (const [x1, , x2] of SHAFTS) c.drawImage(moon, (x1 + x2) / 2 - 170, 150, 340, 340);
+    const glass = paneMask(art().vitres);
+    if (glass) {
+      c.globalAlpha = 0.9 * n;
+      c.drawImage(glass, WINDOWS_BOX.x, WINDOWS_BOX.y, WINDOWS_BOX.w, WINDOWS_BOX.h);
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = n;
+    c.drawImage(shadeCanvas(), 0, 0);
+    c.globalAlpha = 1;
+  }
+  // Le rayon de lune : fin, froid, et qui s'efface avant le sol.
+  const moonBeams = [];
+  function moonBeam(i) {
+    if (moonBeams[i]) return moonBeams[i];
+    const [x1, y1, x2] = SHAFTS[i];
+    const canvas = document.createElement("canvas");
+    canvas.width = 150;
+    canvas.height = 120;
+    const c = canvas.getContext("2d");
+    c.scale(0.25, 0.25);
+    c.translate(-(x1 - 300), -y1);
+    const g = c.createLinearGradient(0, y1, 0, y1 + 470);
+    g.addColorStop(0, "rgba(170, 196, 255, 1)");
+    g.addColorStop(0.5, "rgba(170, 196, 255, .35)");
+    g.addColorStop(1, "rgba(170, 196, 255, 0)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(x1, y1);
+    c.lineTo(x2, y1);
+    c.lineTo(x2 - 170, y1 + 470);
+    c.lineTo(x1 - 260, y1 + 470);
+    c.closePath();
+    c.fill();
+    moonBeams[i] = canvas;
+    return canvas;
+  }
+  // Les ombres au sol : une par lampe proche, à l'opposé d'elle, plus longue quand on s'en éloigne. Sous les personnages.
+  const SHADOW_LAMPS = [
+    { x: 312, lane: 870, r: 560, a: 0.8 }, { x: 1688, lane: 870, r: 560, a: 0.8 },
+    { x: 540, lane: 985, r: 440, a: 0.75 }, { x: 1468, lane: 985, r: 440, a: 0.75 }, { x: 986, lane: 985, r: 400, a: 0.55 },
+    { x: 896, lane: 745, r: 360, a: 0.5 }, { x: 1146, lane: 745, r: 360, a: 0.5 },
+  ];
+  function floorShadow(c, sprite, x, lane, size, n, lustre) {
+    const each = (lx, ll, r, a) => {
+      const dx = x - lx;
+      const dz = (lane - ll) * 1.6;
+      const dist = Math.hypot(dx, dz);
+      const power = a * (1 - dist / r);
+      if (power < 0.05) return;
+      const length = (46 + dist * 0.2) * size;
+      c.save();
+      c.translate(x, lane);
+      c.rotate(Math.atan2(dz * 0.42, dx || 0.01));
+      c.globalAlpha = Math.min(0.5, power * 0.8) * n;
+      c.drawImage(sprite, -14 * size, -13 * size, length + 28 * size, 26 * size);
+      c.restore();
+    };
+    for (const lamp of SHADOW_LAMPS) each(lamp.x, lamp.lane, lamp.r, lamp.a);
+    each(1000, 900, 860, 0.55 * lustre);
+  }
+  function floorShadows(c, crowd, n) {
+    const sprite = lampSprite("5, 5, 22");
+    const lustre = 0.3 + 0.7 * awake();
+    for (const person of crowd) {
+      const b = person.body;
+      const lane = b.y / K;
+      if (b.aisle && !b.hop && !b.sit && lane > 700) floorShadow(c, sprite, b.x / K, lane, scaleAt(lane), n, lustre);
+    }
+    for (const w of cast) if (w.lane > 700) floorShadow(c, sprite, w.x, w.lane, w.s, n, lustre);
+  }
+  function nightOver(c, t) {
+    const n = A.night();
+    if (n < 0.02) return;
+    paintNightMap(t, n);
+    c.save();
+    c.globalCompositeOperation = "multiply";
+    c.drawImage(nightMap, 0, 0, 2000, 1126);
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 0.17 * n;
+    SHAFTS.forEach(([x1, y1], i) => c.drawImage(moonBeam(i), x1 - 300, y1, 600, 480));
+    c.globalAlpha = 1;
+    // La poussière qui traverse le rayon.
+    for (let i = 0; i < 18; i += 1) {
+      const shaft = SHAFTS[i % 2];
+      const p = (t * (0.008 + rand(i + 60) * 0.01) + rand(i + 67)) % 1;
+      const mx = shaft[0] + 10 - p * 190 + (rand(i + 63) - 0.5) * 90 + Math.sin(t * 0.3 + i) * 10;
+      glow(c, mx, 290 + p * 370, 5, 0.42 * n * Math.sin(p * Math.PI), "196, 214, 255");
+    }
+    glow(c, 986, 744, 44, 0.42 * smooth(0.2, 0.5, n) * lampFlick(t, 9), FLAME);
+    c.restore();
+  }
+
   function lights(c, t) {
     const n = A.night();
-    if (n > 0.02) {
-      c.fillStyle = `rgba(20, 12, 46, ${0.3 * n})`;
-      c.fillRect(0, 0, 2000, 1126);
-    }
     c.save();
     c.globalCompositeOperation = "lighter";
-    const base = 0.16 + 0.26 * n;
+    const base = 0.16 + 0.1 * n;
     LAMPS.forEach(([x, y, r], i) => {
       const flick = 0.85 + 0.15 * Math.sin(t * (3 + i * 0.7) + i) * Math.sin(t * 1.3 + i * 2);
       glow(c, x, y, r * 2, base * flick, FLAME);
     });
     const flick = 0.85 + 0.15 * Math.sin(t * 2.6);
-    glow(c, 1000, 210, 240, (base + 0.08) * flick, WARM, 0.8);
+    glow(c, 1000 + Math.sin(fx.swing || 0) * 215 * n, 210, 240, (base + 0.08) * flick * (1 - n + n * (0.3 + 0.7 * awake())), WARM, 0.8);
     if (n < 0.6) {
       const day = 1 - n / 0.6;
       c.fillStyle = `rgba(255, 238, 190, ${0.075 * day})`;
@@ -1366,8 +1616,10 @@
   function animateFront(ctx, t, crowd) {
     onImage(ctx, (c) => {
       drawBrawl(c, t);
+      nightOver(c, t);
       lights(c, t);
     });
+    window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.saloon, A.night());
     // Les bulles et les flèches.
     bubbles.draw(ctx, t);
     A.hints(ctx, t, crowd, [], (me) => SEATS.includes(me.body.ground) && !me.body.sit);

@@ -1461,6 +1461,13 @@
     if (outside && outside.snow !== false) snowfall(ctx, t, { melt: outside.melt, light: sky.light });
   }
 
+  // Un lieu fermé qui fait sa propre nuit (le saloon) : ses guirlandes et son sapin s'allument par-dessus.
+  function lightInside(ctx, t, now, map, night) {
+    if (!on() || !map || placed.map !== map || night <= 0) return;
+    for (const garland of GARLANDS[placed.id] || []) lightGarland(ctx, garland, t, night);
+    for (const item of placed.list) if (!item.kind) lightSapin(ctx, item, t, now, night);
+  }
+
   // ---------- Les cadeaux sur les joueurs ----------
 
   // Un bonnet géant, le temps du cadeau : il pousse, puis rapetisse à la fin.
@@ -1710,5 +1717,5 @@
     options = given || {};
   }
 
-  window.WorldNoel = { GIFTS, build, on, back, light, person, labelY, over, top, cast, welcome };
+  window.WorldNoel = { GIFTS, build, on, back, light, lightInside, person, labelY, over, top, cast, welcome };
 })();
