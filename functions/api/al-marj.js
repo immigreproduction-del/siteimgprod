@@ -1,7 +1,7 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { linkedAvatarUrl } from "./_avatars.js";
 import { awardKafpoints, ensureKafpointsSchema, kafDayStart } from "./_kafpoints.js";
-import AlMarjCore from "../../al-marj-core.js";
+import AlMarjCore from "../../public/al-marj-core.js";
 
 const REWARDED_PER_DAY = 3;
 

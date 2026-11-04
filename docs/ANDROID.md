@@ -4,9 +4,9 @@ L'application Android utilise Capacitor pour l'interface. Le lecteur web stable 
 
 ## Choisir le bon type de mise à jour
 
-Les évolutions HTML, CSS, JavaScript, Social, musique et API sont publiées directement sur Cloudflare. Elles ne doivent pas déclencher de nouvelle APK. Pour informer les utilisateurs, modifier uniquement les champs `contentVersion`, `contentTitle`, `contentMessage` et `contentNotes` dans `app-update.json`. Une nouvelle `contentVersion` affiche les notes une seule fois dans l'application.
+Les évolutions HTML, CSS, JavaScript, Social, musique et API sont publiées directement sur Cloudflare. Elles ne doivent pas déclencher de nouvelle APK. Pour informer les utilisateurs, modifier uniquement les champs `contentVersion`, `contentTitle`, `contentMessage` et `contentNotes` dans `public/app-update.json`. Une nouvelle `contentVersion` affiche les notes une seule fois dans l'application.
 
-Une nouvelle APK est réservée aux changements indispensables du code Java Android, des permissions, du manifeste ou des plugins Capacitor. Dans ce cas seulement, augmenter `versionCode` et `versionName`, construire l'APK puis modifier les champs Android de `app-update.json`.
+Une nouvelle APK est réservée aux changements indispensables du code Java Android, des permissions, du manifeste ou des plugins Capacitor. Dans ce cas seulement, augmenter `versionCode` et `versionName`, construire l'APK puis modifier les champs Android de `public/app-update.json`.
 
 ## Construire l'APK
 
@@ -17,7 +17,7 @@ npm install
 npm run android:apk
 ```
 
-L'APK signé est copié dans `releases/Immigre-App-v2.0.0.apk` et dans `assets/downloads/Immigre-App-v2.0.0.apk` pour sa distribution par le site.
+L'APK signé est copié dans `releases/Immigre-App-v2.0.0.apk` et dans `public/assets/downloads/Immigre-App-v2.0.0.apk` pour sa distribution par le site.
 
 Pour Android Studio :
 

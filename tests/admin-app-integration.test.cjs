@@ -12,7 +12,7 @@ async function checkGate({ appMode, username, authorized = false, responseOk = t
   const gate = { hidden: false, textContent: "Vérification du compte Luigi…" };
   let requests = 0;
   let unlocks = 0;
-  vm.runInNewContext(read("admin-app-gate.js"), {
+  vm.runInNewContext(read("public/admin-app-gate.js"), {
     document: {
       documentElement: { classList: {
         contains: (name) => classes.has(name),
@@ -56,22 +56,22 @@ async function checkGate({ appMode, username, authorized = false, responseOk = t
   const site = await checkGate({ appMode: false, username: "Luigi" });
   assert.equal(site.requests, 0);
 
-  assert.doesNotMatch(read("_redirects"), /^\/social-app\/admin /m);
+  assert.doesNotMatch(read("public/_redirects"), /^\/social-app\/admin /m);
   const { onRequestGet } = await import(pathToFileURL(path.join(root, "functions/social-app/admin.js")));
   let assetPath = "";
   const response = await onRequestGet({
     request: new Request("https://immigreprod.pages.dev/social-app/admin"),
     env: { ASSETS: { fetch: async (request) => {
       assetPath = new URL(request.url).pathname;
-      return new Response(read("index.html"), { headers: { "Content-Type": "text/html" } });
+      return new Response(read("public/index.html"), { headers: { "Content-Type": "text/html" } });
     } } },
   });
   assert.equal(assetPath, "/", "The Function should fetch the canonical homepage asset");
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Location"), null, "The admin route must keep its URL");
   assert.match(await response.text(), /id="adminPanel"/);
-  assert.match(read("social-app.js"), /setView\("admin"\)/);
-  assert.match(read("social-app/index.html"), /id="appAdminView" data-app-screen="admin"/);
-  assert.equal(JSON.parse(read("social-app.webmanifest")).scope, "/social-app/");
+  assert.match(read("public/social-app.js"), /setView\("admin"\)/);
+  assert.match(read("public/social-app/index.html"), /id="appAdminView" data-app-screen="admin"/);
+  assert.equal(JSON.parse(read("public/social-app.webmanifest")).scope, "/social-app/");
   console.log("Luigi-only admin entry stays within the installed app and requires enrollment before single sign-on.");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

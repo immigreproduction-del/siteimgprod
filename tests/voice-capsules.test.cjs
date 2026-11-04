@@ -23,7 +23,7 @@ async function main() {
     setInterval: () => 1, clearInterval() {},
     setTimeout: (fn, ms) => { assert.equal(ms, 30000); deadline = fn; return 2; }, clearTimeout() {},
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../voice-capsules.js'), 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/voice-capsules.js'), 'utf8'), context);
   const Recording = context.window.ImmigreVoice.Recording;
   const recording = new Recording(() => {}, (blob, duration) => ready.push({ blob, duration }), error => errors.push(error));
   // A permission response arriving after the sheet was closed cannot reopen the microphone.

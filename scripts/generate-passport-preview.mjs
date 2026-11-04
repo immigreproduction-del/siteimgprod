@@ -11,7 +11,7 @@ const png = await generatePassport({
   createdAt: "2025-01-15T12:00:00.000Z",
   memberId: "preview-luigi-001",
   level: { level: 7, name: "Kafexpert" },
-  avatarUrl: resolve("assets/logos/immigre-production-logo.png"),
+  avatarUrl: resolve("public/assets/logos/immigre-production-logo.png"),
   signatureDataUrl: `data:image/svg+xml;base64,${Buffer.from(signatureSvg).toString("base64")}`,
   series,
 });

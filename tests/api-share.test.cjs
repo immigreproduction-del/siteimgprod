@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require('node:path').join(__dirname, '../social-app-bootstrap.js'), 'utf8');
+const source = fs.readFileSync(require('node:path').join(__dirname, '../public/social-app-bootstrap.js'), 'utf8');
 
 async function main() {
   const calls = []; let now = 1000; let status = 200;

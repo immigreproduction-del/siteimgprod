@@ -9,7 +9,7 @@ import { onRequestGet, onRequestPost } from "../functions/api/juste-kafpoint.js"
 const price = (id) => CATALOG.find((product) => product.id === id).price;
 assert.equal(new Set(CATALOG.map((product) => product.id)).size, CATALOG.length, "Unique product ids");
 for (const product of CATALOG.filter((item) => item.image)) {
-  const file = new URL(`..${product.image.split("?")[0]}`, import.meta.url);
+  const file = new URL(`../public${product.image.split("?")[0]}`, import.meta.url);
   assert.ok(existsSync(file), `Photo ${product.id}`);
 }
 

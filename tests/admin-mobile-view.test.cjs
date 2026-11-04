@@ -4,8 +4,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
-const script = fs.readFileSync(path.join(root, "app-admin.js"), "utf8");
-const markup = fs.readFileSync(path.join(root, "social-app/index.html"), "utf8");
+const script = fs.readFileSync(path.join(root, "public/app-admin.js"), "utf8");
+const markup = fs.readFileSync(path.join(root, "public/social-app/index.html"), "utf8");
 const ids = [...script.matchAll(/\$\("#(appAdmin[^" ]+)"\)/g)].map((match) => match[1]);
 for (const id of ids) assert.match(markup, new RegExp(`id="${id}"`), `${id} must exist in the mobile app`);
 

@@ -10,7 +10,7 @@ const block = (text, start, end) => {
   assert.ok(from >= 0 && to > from);
   return text.slice(from, to);
 };
-const app = source("social-app.js");
+const app = source("public/social-app.js");
 
 async function responseDeadlines() {
   const server = http.createServer((req, res) => {
@@ -24,7 +24,7 @@ async function responseDeadlines() {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   try {
-    for (const [text, end] of [[app, "  async function api("], [source("social-hub.js"), "  function readShuffleCycle("]]) {
+    for (const [text, end] of [[app, "  async function api("], [source("public/social-hub.js"), "  function readShuffleCycle("]]) {
       const activeReadRequests = new Map();
       const context = vm.createContext({ window: { setTimeout, clearTimeout }, fetch, AbortController, activeReadRequests });
       vm.runInContext(block(text, "  async function fetchWithTimeout(", end), context);

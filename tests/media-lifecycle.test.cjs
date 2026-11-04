@@ -5,8 +5,8 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-const hub = read("social-hub.js");
-const game = read("kafmillion-game.js");
+const hub = read("public/social-hub.js");
+const game = read("public/kafmillion-game.js");
 const service = read("android/app/src/main/java/fr/immigreproduction/app/audio/ImmigrePlaybackService.java");
 const plugin = read("android/app/src/main/java/fr/immigreproduction/app/audio/ImmigreAudioPlugin.java");
 

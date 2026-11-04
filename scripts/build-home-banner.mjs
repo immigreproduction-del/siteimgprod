@@ -2,8 +2,8 @@ import { resolve } from "node:path";
 import sharp from "sharp";
 
 const source = resolve(process.argv[2] || "");
-const desktopOutput = resolve("assets/app-preview/immigre-app-banner.webp");
-const mobileOutput = resolve("assets/app-preview/immigre-app-banner-mobile.webp");
+const desktopOutput = resolve("public/assets/app-preview/immigre-app-banner.webp");
+const mobileOutput = resolve("public/assets/app-preview/immigre-app-banner-mobile.webp");
 
 if (!process.argv[2]) throw new TypeError("Indique le chemin de la bannière source.");
 

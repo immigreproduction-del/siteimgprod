@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require('node:path').join(__dirname, '../social-hub.js'), 'utf8');
+const source = fs.readFileSync(require('node:path').join(__dirname, '../public/social-hub.js'), 'utf8');
 async function main() {
   const clones = []; let reduced = false, now = 0, clock = 0; let frames = [];
   const context = vm.createContext({

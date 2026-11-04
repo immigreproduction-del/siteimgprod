@@ -35,7 +35,7 @@ const db = {
   },
 };
 for (const file of ['community-schema.sql', 'community-social-feed.sql', 'community-social-upgrade.sql', 'community-social-v2.sql', 'community-notifications.sql', 'community-wrapped-upgrade.sql']) {
-  for (const statement of fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8').split(';')) {
+  for (const statement of fs.readFileSync(new URL('../db/' + file, import.meta.url), 'utf8').split(';')) {
     if (!statement.trim()) continue;
     try { sql.exec(statement); } catch (error) { if (!/duplicate column/.test(error.message)) throw error; }
   }
@@ -47,7 +47,7 @@ for (const id of ['alice', 'bob']) {
 }
 await ensureKafpointsSchema(db);
 await ensureCommunitySuiteSchema(db);
-const env = { IMMIGRE_DB: db, ASSETS: { fetch: async () => new Response(fs.readFileSync(new URL('../assets/data/kafmillion-questions-fr.json', import.meta.url))) } };
+const env = { IMMIGRE_DB: db, ASSETS: { fetch: async () => new Response(fs.readFileSync(new URL('../public/assets/data/kafmillion-questions-fr.json', import.meta.url))) } };
 const context = (endpoint, body, user = 'alice') => ({ env, request: new Request('https://example.com/api/' + endpoint, {
   method: body ? 'POST' : 'GET', headers: { Cookie: `immigre_session=${user}-token`, Origin: 'https://example.com', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
 }) });

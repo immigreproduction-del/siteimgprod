@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const shuffleCycle = require("../lib/shuffle-cycle.js");
+const shuffleCycle = require("../public/lib/shuffle-cycle.js");
 
 function fixedRandom() {
   const values = [0.73, 0.12, 0.91, 0.38, 0.56, 0.04, 0.82];
