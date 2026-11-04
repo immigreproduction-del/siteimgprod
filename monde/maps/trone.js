@@ -120,13 +120,17 @@
 
   // Les trois armures, dans leurs niches sous la galerie : le centre du casque, l'endroit où ↓ sert devant,
   // le socle, le dessus du casque, et la zone du casque et du panache (découpée pour tourner la tête).
+  // axis : la verticale autour de laquelle la tête tourne (le milieu du torse, pour qu'elle reste au-dessus).
+  const HELMET = [[1199, 478], [1212, 473], [1221, 477], [1231, 485], [1238, 496], [1241, 508], [1250, 512], [1248, 525], [1234, 530], [1228, 530], [1228, 541], [1224, 552], [1210, 558], [1201, 562], [1180, 565], [1173, 560], [1165, 547], [1162, 532], [1170, 517], [1181, 508], [1193, 503], [1191, 492], [1193, 483]];
+  const HEAD = 1195;
+  const NECK = { x: 1192, y: 556, rx: 17, ry: 9, top: 548 };
   const ARMORS = [0, 1, 2].map((i) => {
     const dx = i * 146.5;
     return {
-      i, x: 1192 + dx, use: 1201 + dx,
+      i, dx, x: 1192 + dx, use: 1201 + dx, axis: 1200 + dx, head: HEAD + dx,
       pedestal: span(1156 + dx, 1247 + dx, 677),
       helmet: span(1173 + dx, 1213 + dx, 508),
-      box: [1140 + dx, 474, 1249 + dx, 557],
+      box: [1140 + dx, 468, 1254 + dx, 570],
     };
   });
 
@@ -348,36 +352,66 @@
     return { w, h, cloth: layer(w, h, piece), behind: layer(w, h, behind) };
   }
 
-  // Un casque et son panache : ce qui n'est pas le fond violet de la niche ; le fond derrière, bouché ligne
-  // par ligne avec les couleurs de la niche de part et d'autre.
+  // Un casque et son panache : le contour relevé sur l'image (HELMET), sans le fond violet de la niche ni
+  // l'épaulette ; le fond derrière, bouché ligne par ligne avec les couleurs de part et d'autre, et un cou sombre
+  // pour ce que le casque laisse voir en tournant.
   function helmetCut(image, s, armor) {
+    const [bx, by] = armor.box;
     const { w, h, data: d } = grab(image, s, armor.box);
-    const back = (i) => d[i * 4 + 1] < 80 && d[i * 4 + 2] > 95 && d[i * 4] < 205;
+    const outline = canvasOf(w, h);
+    const pen = outline.getContext("2d", { willReadFrequently: true });
+    pen.scale(s, s);
+    pen.translate(-bx, -by);
+    pen.beginPath();
+    HELMET.forEach(([x, y], i) => (i ? pen.lineTo(x + armor.dx, y) : pen.moveTo(x + armor.dx, y)));
+    pen.closePath();
+    pen.fill();
+    const core = pen.getImageData(0, 0, w, h).data;
+    // Un peu plus large au-dessus des épaules, pour emporter tout le trait d'encre du panache.
+    pen.lineWidth = 8;
+    pen.lineJoin = "round";
+    pen.stroke();
+    const wide = pen.getImageData(0, 0, w, h).data;
+    const shoulder = Math.round((NECK.top - by) * s);
+    const inside = (i) => (i < shoulder * w ? wide : core)[i * 4 + 3] > 127;
+    const back = (i) => d[i * 4 + 1] < 85 && d[i * 4 + 2] > 90 && d[i * 4] < 225;
     const piece = new Uint8ClampedArray(w * h * 4);
     const behind = new Uint8ClampedArray(d);
     for (let y = 0; y < h; y += 1) {
       const row = y * w;
       let x = 0;
       while (x < w) {
-        if (back(row + x)) { x += 1; continue; }
+        if (!inside(row + x)) { x += 1; continue; }
         let end = x;
-        while (end < w && !back(row + end)) end += 1;
+        while (end < w && inside(row + end)) end += 1;
         const a = x > 0 ? row + x - 1 : -1;
-        const b = end < w ? row + end : -1;
+        // Au niveau des épaules, le bord droit touche l'épaulette : seule la couleur de gauche sert.
+        const b = end < w && y < shoulder ? row + end : -1;
         for (let k = x; k < end; k += 1) {
           const i = row + k;
-          for (let c = 0; c < 4; c += 1) piece[i * 4 + c] = d[i * 4 + c];
+          if (!back(i)) for (let c = 0; c < 4; c += 1) piece[i * 4 + c] = d[i * 4 + c];
           const f = (k - x + 1) / (end - x + 1);
           for (let c = 0; c < 3; c += 1) {
             const from = a >= 0 ? d[a * 4 + c] : d[b * 4 + c];
-            const to = b >= 0 ? d[b * 4 + c] : d[a * 4 + c];
+            const to = b >= 0 ? d[b * 4 + c] : from;
             behind[i * 4 + c] = from + (to - from) * f;
           }
         }
         x = end;
       }
     }
-    return { w, h, helmet: layer(w, h, piece), behind: layer(w, h, behind) };
+    const under = layer(w, h, behind);
+    const g = under.getContext("2d");
+    g.scale(s, s);
+    g.translate(-bx, -by);
+    g.beginPath();
+    g.ellipse(NECK.x + armor.dx, NECK.y, NECK.rx, NECK.ry, 0, 0, TAU);
+    g.fillStyle = "#2b2233";
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = INK;
+    g.stroke();
+    return { w, h, helmet: layer(w, h, piece), behind: under };
   }
 
   // ---------- Petits dessins ----------
@@ -916,17 +950,18 @@
         const part = parts[i];
         c.drawImage(part.behind, x1, y1, x2 - x1, y2 - y1);
         c.save();
-        c.translate(a.x + jolt, 0);
+        c.translate(a.axis + jolt, 0);
         c.scale(face, 1);
-        c.translate(-a.x, bonk);
+        c.translate(-a.axis, bonk);
         c.drawImage(part.helmet, x1, y1, x2 - x1, y2 - y1);
         c.restore();
       }
       // Halloween : une tête de citrouille ; Noël : un bonnet. Ils tournent avec le casque.
       if (halloween || noel) {
         c.save();
-        c.translate(a.x + jolt, (halloween ? 528 : 506) + bonk);
+        c.translate(a.axis + jolt, (halloween ? 528 : 506) + bonk);
         c.scale(face, 1);
+        c.translate(a.head - a.axis, 0);
         if (halloween) Art.pumpkin(c, 0, 0, 22, 1, night());
         else {
           c.rotate(-0.12);
