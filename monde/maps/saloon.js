@@ -61,7 +61,7 @@
   // La sortie vers la rue : le bord droit de la salle, devant le pilier.
   const EXIT_LANE = 845;
   // Le pied du fond de la salle : escalier, piano, canapé, horloge, comptoir, poker, roue.
-  const BACK = [[FOOT_X - 2, 870], [125, 870], [145, 806], [160, 815], [315, 815], [370, 778], [525, 775], [535, 772], [620, 772], [628, 788], [650, 800], [1392, 800], [1420, 786], [1500, 775], [1525, 800], [1880, 800], [1900, 790], [1950, 840], [2000, 840]];
+  const BACK = [[FOOT_X - 12, 870], [125, 870], [145, 806], [160, 815], [315, 815], [370, 778], [525, 775], [535, 772], [620, 772], [628, 788], [650, 800], [1392, 800], [1420, 786], [1500, 775], [1525, 800], [1880, 800], [1900, 790], [1950, 840], [2000, 840]];
   // Les meubles posés dans la salle : on bute contre eux, on passe derrière (y1) ou devant (y2).
   const COLS = [
     { x1: 398, x2: 692, y1: 930, y2: 990 },
@@ -100,11 +100,31 @@
     return mix(GAL.scale, FAR, smooth(470, 800, y));
   }
   const SEATED = FAR + (NEAR - FAR) * ((985 - 800) / (FRONT - 800));
-  // En l'air ou sur un meuble : à la profondeur de ce qu'il y a dessous.
-  function airScale(x, y) {
-    const col = colAt(x, 60);
-    const below = col ? col.y2 : lerpLine(BACK, x);
-    return mix(GAL.scale, scaleAt(below), smooth(470, 640, y));
+  // La profondeur où l'on est : celle de l'allée, celle du meuble sous les pieds (surface.lane, ou la hauteur du sol lui-même),
+  // et en l'air celle d'où l'on a sauté : sauter ne rapproche personne de l'écran.
+  const seenLane = new WeakMap();
+  function depthLane(body) {
+    let lane;
+    if (body.aisle) lane = (body.hop ? body.lane : body.y) / K;
+    else if (body.ground) lane = body.ground.lane ?? body.ground.y1 / K;
+    if (!Number.isFinite(lane)) lane = seenLane.get(body) ?? lerpLine(BACK, body.x / K);
+    seenLane.set(body, lane);
+    return lane;
+  }
+  // Très haut en l'air, on est à hauteur de la galerie.
+  function bodyScale(body) {
+    const size = scaleAt(depthLane(body));
+    return body.aisle || body.ground ? size : mix(GAL.scale, size, smooth(380, 470, body.y / K));
+  }
+  // Un changement de profondeur (poser le pied sur un meuble) se fait en douceur, sans à-coup.
+  const shown = new WeakMap();
+  function easedScale(body) {
+    const size = bodyScale(body);
+    const clock = performance.now();
+    const last = shown.get(body);
+    const value = last ? last.size + (size - last.size) * (1 - Math.exp(-(clock - last.at) / 70)) : size;
+    shown.set(body, { size: value, at: clock });
+    return value;
   }
   // Le sol solide du fond, coupé sous les tables : on doit pouvoir retomber sur elles, plus bas à l'écran.
   function pieces() {
@@ -124,11 +144,11 @@
   const footSurfaces = COLS.map((c) => span(c.x1, c.x2, c.y2, { hold: true }));
   const floors = [...pieces(), ...footSurfaces];
   const ZONE = {
-    x1: P(FOOT_X - 2), x2: W - 14, y1: P(DOOR.back), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
+    x1: P(FOOT_X - 10), x2: W - 14, y1: P(DOOR.back), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
     back: (x, y) => P(backAt(x / K, y === undefined ? 9999 : y / K)),
     // Retomber : devant la table sous laquelle on est, ou contre ce qu'on a en dessous.
     catchY: (x, y) => {
-      const col = colAt(x / K, 60);
+      const col = colAt(x / K);
       if (col && y / K > 470) return P(col.y2);
       return P(backAt(x / K, y / K));
     },
@@ -146,12 +166,12 @@
   const STAIR_TOP = 232;
   const stairX = (y) => Math.max(FOOT_X, 160 - (y - 452) * 0.58);
   const STAIR = {
-    x1: P(FOOT_X - 2), x2: P(STAIR_TOP), y1: P(GAL.back), y2: P(STAIR_Y[1]), walk: true, follow: true, floor: {},
+    x1: P(FOOT_X - 10), x2: P(STAIR_TOP), y1: P(GAL.back), y2: P(STAIR_Y[1]), walk: true, follow: true, floor: {},
     edges: (y) => {
       const v = y / K;
       if (v <= GAL.front + 1) return [P(GAL.x1), P(STAIR_TOP + 12)];
       const c = stairX(v);
-      return [P(c - 4), P(c + 4)];
+      return [P(c - 8), P(c + 8)];
     },
     scale: (y) => scaleAt(y / K),
   };
@@ -162,23 +182,31 @@
   };
   let ride = 0; // -1 : on monte, 1 : on descend, 2 : on revient du pied de l'escalier
   let rideSeen = 0;
+  let rideFrom = 0;
   function stairKeys(body, keys) {
     const x = body.x / K;
     const lane = laneOf(body) / K;
     const clock = performance.now();
-    if (clock - rideSeen > 500) ride = 0;
+    if (clock - rideSeen > 3000) ride = 0;
     rideSeen = clock;
+    const onSteps = lane > GAL.front + 1 && lane < 869 && Math.abs(x - stairX(lane)) <= 10;
+    // Garde-fous : hors des marches, ou trop long (une montée dure moins de 4 s), on rend la main au joueur.
+    const lost = lane > GAL.front + 1 && lane < 869 && !onSteps;
+    if (ride && (lost || lane > 875 && ride !== 2 && ride !== -1 || clock - rideFrom > 7000)) ride = 0;
+    const was = ride;
     const onFoot = !body.hop && lane >= 869 && lane <= 885 && x <= 125;
     const onLanding = !body.hop && lane <= GAL.front + 1 && x < STAIR_TOP;
     if (!ride) {
       if (onFoot && (keys & KEY.up || (keys & KEY.left && x <= 20))) ride = -1;
       else if (onLanding && (keys & KEY.down || (keys & KEY.left && x <= GAL.x1 + 2))) ride = 1;
-      else if (lane > GAL.front + 1 && lane < 869 && x < STAIR_TOP && body.climb) ride = keys & KEY.down ? 1 : -1;
-    } else if (ride < 0 && keys & KEY.down && lane < 869) ride = 1;
-    else if (ride === 1 && keys & KEY.up && lane < 869) ride = -1;
+      else if (onSteps && body.climb) ride = keys & KEY.down ? 1 : -1;
+    } else if (ride < 0 && keys & KEY.down && onSteps) ride = 1;
+    else if (ride === 1 && keys & KEY.up && onSteps) ride = -1;
+    if (ride && !was) rideFrom = clock;
     if (ride < 0) {
       if (lane <= GAL.front + 1) { ride = 0; return keys; }
-      if (lane >= 869 && x > FOOT_X + 1) return lane > 871 ? KEY.left | KEY.up : KEY.left;
+      if (lane >= 869 && x > FOOT_X + 6) return lane > 871 ? KEY.left | KEY.up : KEY.left;
+      if (lane >= 869 && x < FOOT_X - 6) return KEY.right;
       return KEY.up;
     }
     if (ride > 0) {
@@ -202,6 +230,7 @@
   const FROM_RIGHT = { x: P(1885), y: P(872), d: -1 };
 
   // Où l'on retombe d'un vrai saut.
+  const LANE = { chairs: 975, seated: 978, table: 985, onTable: 986 };
   const seatsFree = [span(412, 498, 905, { seat: true, place: [500, 852] }), span(805, 905, 905, { seat: true, place: [925, 832] }), span(1095, 1195, 905, { seat: true, place: [1076, 832] }), span(1825, 1885, 738, { seat: true, place: [1790, 716] }), span(345, 470, 714, { seat: true })];
   const [, seatM1, seatM2, seatPoker, sofa] = seatsFree;
   const seatDrunk = span(585, 670, 905, { seat: true, place: [590, 852] });
@@ -218,10 +247,22 @@
   const beams = [span(150, 560, 215), span(1430, 1860, 215)];
   const lintels = [span(250, 372, 265), span(930, 1072, 265), span(1635, 1752, 265)];
   const SEATS = [...seatsFree, seatDrunk, ...NIGHT_SEATS];
+  // Ce qui est au fond de la salle, à la profondeur du fond ; les chaises et les tables, à la leur.
+  const atLane = (lane, ...list) => list.forEach((surface) => { surface.lane = lane; });
+  const gallery = span(GAL.x1, GAL.x2, GAL.back + 1);
+  const sideTable = span(458, 520, 718);
+  atLane(LANE.seated, seatsFree[0], seatM1, seatM2, seatDrunk, ...NIGHT_SEATS);
+  atLane(LANE.table, ...tables);
+  atLane(778, sofa, sideTable, clockTop);
+  atLane(812, piano);
+  atLane(790, seatPoker, pokerTop);
+  atLane(738, counterTop);
+  atLane(700, ...shelves);
+  atLane(GAL.front, gallery, rail, lustreTop, ...beams, ...lintels);
   const surfaces = [
     ...floors,
-    span(GAL.x1, GAL.x2, GAL.back + 1),
-    ...SEATS, ...tables, counterTop, ...shelves, piano, span(458, 520, 718), clockTop, pokerTop, rail, lustreTop, ...beams, ...lintels,
+    gallery,
+    ...SEATS, ...tables, counterTop, ...shelves, piano, sideTable, clockTop, pokerTop, rail, lustreTop, ...beams, ...lintels,
   ];
 
   // ---------- Petits outils de dessin ----------
@@ -1105,7 +1146,6 @@
   // ---------- Qui passe devant qui ----------
   // La scène, du fond vers l'avant : chaque chose a sa profondeur (lane, le pied) et sa boîte. Les meubles ne sont repeints
   // que devant ce qui est derrière eux. Une chaise est derrière qui est assis dessus, et la table devant lui.
-  const LANE = { chairs: 975, seated: 978, table: 985, onTable: 986 };
   const FURNITURE = [
     { lane: LANE.chairs, x1: 388, y1: 808, x2: 700, y2: 994 },
     { lane: LANE.table, x1: 388, y1: 784, x2: 700, y2: 994, tables: true },
@@ -1142,12 +1182,8 @@
       const b = p.body;
       const x = b.x / K;
       const y = b.y / K;
-      let lane;
-      if (b.aisle) lane = laneOf(b) / K;
-      else if (SEATS.includes(b.ground)) lane = LANE.seated;
-      else if (y < 470) lane = GAL.front;
-      else lane = colAt(x, 60)?.y2 ?? lerpLine(BACK, x);
-      const s = b.aisle ? scaleAt(lane) : airScale(x, y);
+      const lane = !b.aisle && !b.ground && y < 470 ? GAL.front : depthLane(b);
+      const s = bodyScale(b);
       const half = 72 * s;
       return { lane, x1: x - half, x2: x + half, y1: y - (topOf(p) + 34) * s / K, y2: y + 6 };
     });
@@ -1198,13 +1234,14 @@
       const k = clamp(Math.min((now - tabledAt.get(person.id)) / 280, p < 0 ? toHand : fromHand), 0, 1);
       const body = person.body;
       const [tx, ty] = seat.place;
-      const x = mix(body.x + body.d * 16 * SEATED, P(tx), k);
-      const y = mix(body.y - 34 * SEATED, P(ty), k);
+      const size = scaleAt(seat.lane);
+      const x = mix(body.x + body.d * 16 * size, P(tx), k);
+      const y = mix(body.y - 34 * size, P(ty), k);
       const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
       add(LANE.onTable, tx - 40, ty - 50, tx + 40, ty + 8, (c) => {
         c.save();
         c.translate(x, y);
-        c.scale(SEATED, SEATED);
+        c.scale(size, size);
         Art.drawDrink(c, drink.i, 0, 0, level, 0, tx > (seat.x1 + seat.x2) / 2 / K ? 1 : -1);
         c.restore();
       });
@@ -1371,9 +1408,9 @@
     fromHaut: { x: P(1000), y: P(GAL.back + 6), d: 1 },
     surfaces,
     climbs: [STAIR, ZONE],
-    walls: [P(FOOT_X - 2), W - 14],
+    walls: [P(FOOT_X - 10), W - 14],
     keys: stairKeys,
-    depth: (y, body) => (y === null ? airScale(body.x / K, body.y / K) : scaleAt(y / K)),
+    depth: (y, body) => easedScale(body),
     bar: BAR,
     exits: [
       // Le bord droit de la salle : la rue du centre d'Armadillo.
