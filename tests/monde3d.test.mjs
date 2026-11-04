@@ -40,12 +40,12 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
   const parLesMarches = depuis(341, 335);
   marche(parLesMarches, 0, -1, 3);
   assert.ok(Math.abs(parLesMarches.y - 0.44) < 0.01, `les marches mènent au porche (y = ${parLesMarches.y})`);
-  const sansMarches = depuis(435, 308);
-  marche(sansMarches, -1, 0, 3);
+  const sansMarches = depuis(380, 335);
+  marche(sansMarches, 0, -1, 3);
   assert.equal(sansMarches.y, 0, "sans marches, le porche arrête");
-  const auSaut = depuis(435, 308);
-  marche(auSaut, -1, 0, 0.5);
-  marche(auSaut, -1, 0, 1, true);
+  const auSaut = depuis(380, 335);
+  marche(auSaut, 0, -1, 0.5);
+  marche(auSaut, 0, -1, 1, true);
   assert.ok(Math.abs(auSaut.y - 0.44) < 0.01, "un saut monte sur le porche");
 }
 
@@ -100,6 +100,17 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
   assert.ok(Math.abs(c.y - 0.44) < 0.01, `depuis le carrefour, on monte droit sur le porche (y = ${c.y})`);
   const [x, y] = enPlan(c);
   assert.ok(Math.hypot(x - P.SALOON.entree.x, y - P.SALOON.entree.y) < 8, `et on arrive aux battants (${x}, ${y})`);
+}
+
+// Les marches du bout est mènent au porche, et les portes de derrière ont les leurs.
+{
+  const est = depuis(440, 290);
+  marche(est, -1, 0, 3);
+  assert.ok(Math.abs(est.y - 0.44) < 0.01, `les marches du bout est mènent au porche (y = ${est.y})`);
+  const arriere = depuis(288, 110);
+  marche(arriere, 0, 1, 3);
+  assert.ok(Math.abs(arriere.y - 0.3) < 0.01, `on monte jusqu'à la porte de derrière (y = ${arriere.y})`);
+  assert.ok(enPlan(arriere)[1] < 131, "et le mur arrête");
 }
 
 // Personne ne sort du plan, tant que les sorties de la ville n'existent pas.

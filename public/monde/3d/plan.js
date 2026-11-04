@@ -35,8 +35,16 @@ export const BATIMENTS = [
     poly: [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]],
     porche: SALOON_DECK,
     deckH: 0.44,
-    // Trois volées : l'angle du carrefour, le milieu de la façade sud, le bout est.
-    marches: [{ poly: [[252.8, 273.5], [268.5, 301], [259.8, 305.95], [244.1, 278.45]], h: 0.22 }, { poly: rect(331, 315, 351, 322), h: 0.22 }, { poly: rect(415, 280, 423, 300), h: 0.22 }],
+    // Trois volées de trois marches (l'angle du carrefour, le milieu de la façade sud, le bout est), puis les deux portes de derrière.
+    marches: [
+      { poly: [[252.8, 273.5], [268.5, 301], [255.9, 308.18], [240.2, 280.68]], h: 0.11 },
+      { poly: [[252.8, 273.5], [268.5, 301], [259.38, 306.2], [243.68, 278.7]], h: 0.22 },
+      { poly: [[252.8, 273.5], [268.5, 301], [262.85, 304.22], [247.15, 276.72]], h: 0.33 },
+      { poly: rect(336.5, 315, 360.5, 327), h: 0.11 }, { poly: rect(336.5, 315, 360.5, 323), h: 0.22 }, { poly: rect(336.5, 315, 360.5, 319), h: 0.33 },
+      { poly: rect(415, 282, 427, 298), h: 0.11 }, { poly: rect(415, 282, 423, 298), h: 0.22 }, { poly: rect(415, 282, 419, 298), h: 0.33 },
+      { poly: rect(277, 119, 299, 131), h: 0.15 }, { poly: rect(277, 125, 299, 131), h: 0.3 },
+      { poly: rect(341, 119, 363, 131), h: 0.15 }, { poly: rect(341, 125, 363, 131), h: 0.3 },
+    ],
   },
   {
     id: "gare", nom: "Gare", couleur: VERT, h: 4.6, toit: "pente", faite: "ns",
@@ -121,27 +129,39 @@ const MARCHE_NO = [252.8, 273.5], MARCHE_SE = [268.5, 301];
 export const SALOON = {
   // face : le pan coupé, côté carrefour. C'est là que sont l'entrée, les battants et la fausse façade.
   murs: SALOON_MURS, deck: SALOON_DECK, face: 5, entree: { x: 289.5, y: 257 }, hDeck: 0.44, hRez: 3.5, hBalcon: 3.82, hEtage: 7.2,
-  // Le toit : un grand pignon nord-sud au milieu, deux ailes plus basses de chaque côté.
+  // Le toit : un grand pignon nord-sud au milieu, deux ailes presque plates de chaque côté, un petit pignon à l'ouest près de la fausse façade.
   pignon: { x1: 315, x2: 382, y1: 131, y2: 282, hAvantToit: 8.2, hFaitage: 10.9 },
+  petitPignon: { x: 264, y1: 178, y2: 228, hAvantToit: 7.45, hFaitage: 9.75, xFin: 335 },
   balcon: SALOON_DECK,
-  gardeBalcon: [[249, 205], ...ARC_SALOON, [415, 315], [415, 266], [388, 266]],
-  poteauxBalcon: [[249, 210], A0, MARCHE_NO, MARCHE_SE, A5, A6, [328, 315], [356, 315], [386, 315], [415, 315], [415, 290]],
-  poteaux: [[249, 210], A0, MARCHE_NO, MARCHE_SE, A5, A6, [328, 315], [356, 315], [386, 315], [415, 315], [415, 300], [415, 280], [415, 267]],
-  // Il part du sol, derrière le bâtiment, et longe le mur ouest jusqu'au balcon.
-  escalier: { x1: 250, x2: 263, y1: 140, y2: 200, marches: 16 },
-  // En bas : on passe par l'angle, par le milieu de la façade et par le bout est.
-  gardesBas: [[[351, 315], [415, 315]], [[331, 315], A6, A5, A4, MARCHE_SE], [MARCHE_NO, A1, A0, [249, 205]]],
+  // Le palier, en haut de l'escalier extérieur.
+  palier: [[246, 190], [264, 190], [264, 200], [249, 200], [249, 205], [246, 205]],
+  gardeBalcon: [[246, 190], [246, 205], [249, 205], ...ARC_SALOON, [415, 315], [415, 266], [388, 266]],
+  poteauxBalcon: [[249, 210], A0, MARCHE_NO, MARCHE_SE, A5, A6, [335, 315], [362, 315], [386, 315], [415, 315], [415, 290]],
+  // Par paires de chaque côté des marches.
+  poteaux: [[249, 210], A0, [250.8, 270], MARCHE_NO, MARCHE_SE, [271.7, 303.6], A5, A6, [331, 315], [335, 315], [362, 315], [366, 315], [386, 315], [415, 315], [415, 299], [415, 281], [415, 267]],
+  // Il part du sol, derrière le bâtiment, et longe le mur ouest jusqu'au palier.
+  escalier: { x1: 246, x2: 263, y1: 136, y2: 190, marches: 16 },
+  // En bas : sur l'arrondi et au bout est. La façade sud reste ouverte.
+  gardesBas: [[A6, A5, A4, MARCHE_SE], [MARCHE_NO, A1, A0, [249, 205]], [[386, 315], [415, 315], [415, 299]], [[415, 281], [415, 267]]],
+  // Les rampes qui descendent le long des marches.
+  rampesMarches: [[MARCHE_NO, [240.2, 280.68]], [MARCHE_SE, [255.9, 308.18]], [[415, 282], [427, 282]], [[415, 298], [427, 298]]],
   fenetresRez: [
     { x: 271.4, y: 239.3, i: 5 }, { x: 307.6, y: 274.7, i: 5 }, { x: 325, y: 282, i: 4 }, { x: 372, y: 282, i: 4 }, { x: 264, y: 205, i: 6 }, { x: 264, y: 170, i: 6 },
-    { x: 434, y: 170, i: 1 }, { x: 434, y: 225, i: 1 }, { x: 408, y: 266, i: 2 }, { x: 300, y: 131, i: 0 }, { x: 400, y: 131, i: 0 },
+    { x: 434, y: 155, i: 1 }, { x: 434, y: 241, i: 1 }, { x: 408, y: 266, i: 2 },
   ],
   fenetresEtage: [
-    { x: 271.4, y: 239.3, i: 5 }, { x: 307.6, y: 274.7, i: 5 }, { x: 325, y: 282, i: 4 }, { x: 348.5, y: 282, i: 4 }, { x: 372, y: 282, i: 4 }, { x: 264, y: 222, i: 6 }, { x: 264, y: 155, i: 6 },
-    { x: 434, y: 170, i: 1 }, { x: 434, y: 225, i: 1 }, { x: 408, y: 266, i: 2 }, { x: 300, y: 131, i: 0 }, { x: 350, y: 131, i: 0 }, { x: 400, y: 131, i: 0 },
+    { x: 271.4, y: 239.3, i: 5 }, { x: 307.6, y: 274.7, i: 5 }, { x: 333.5, y: 282, i: 4 }, { x: 363.5, y: 282, i: 4 }, { x: 264, y: 192, i: 6 }, { x: 264, y: 214, i: 6 }, { x: 264, y: 155, i: 6 },
+    { x: 434, y: 155, i: 1 }, { x: 434, y: 198, i: 1 }, { x: 434, y: 241, i: 1 }, { x: 300, y: 131, i: 0 }, { x: 350, y: 131, i: 0 }, { x: 400, y: 131, i: 0 },
   ],
-  enseignes: { x: 264, y: 190, i: 6, textes: ["BEER", "WHISKEY", "CARD GAMES", "BILLIARDS"] },
+  // Les portes pleines : façade sud, derrière, et sur le balcon de l'aile est.
+  portes: [{ x: 348.5, y: 282, i: 4, sol: 0.44 }, { x: 288, y: 131, i: 0, sol: 0.44 }, { x: 352, y: 131, i: 0, sol: 0.44 }, { x: 400, y: 266, i: 2, sol: 3.82 }],
+  fenetresCondamnees: [{ x: 400, y: 131, i: 0, sol: 0.44 }],
+  // Les montants qui rythment les murs est et nord.
+  montants: [{ x: 434, y: 176, i: 1 }, { x: 434, y: 220, i: 1 }, { x: 315, y: 131, i: 0 }, { x: 382, y: 131, i: 0 }],
+  // Les deux grands panneaux posés sur la rambarde du balcon, côté sud.
+  panneaux: [{ x1: 335, x2: 362, texte: "BEER · WHISKEY" }, { x1: 386, x2: 415, texte: "CARD GAMES · BILLIARDS" }],
   tonneaux: [{ x: 304, y: 306, sol: 0.44 }, { x: 311, y: 309, sol: 0.44 }, { x: 362, y: 309, sol: 0.44 }, { x: 407, y: 275, sol: 0.44 }],
-  caisses: [{ x: 322, y: 307, sol: 0.44, c: 1 }, { x: 322, y: 307, sol: 1.44, c: 0.7, a: 0.4 }, { x: 370, y: 309, sol: 0.44, c: 0.9, a: 0.2 }],
+  caisses: [{ x: 322, y: 307, sol: 0.44, c: 1 }, { x: 322, y: 307, sol: 1.44, c: 0.7, a: 0.4 }, { x: 374, y: 309, sol: 0.44, c: 0.9, a: 0.2 }],
   abreuvoirs: [{ x1: 301, y1: 319, x2: 327, y2: 326 }],
 };
 
@@ -161,7 +181,7 @@ export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
 export const POTENCE = { poly: rect(888, 182, 943, 216), h: 1.8 };
 export const ESTRADES = [{ poly: rect(249, 499, 281, 532), h: 0.2, couleur: CLAIR }, { poly: rect(240, 533, 275, 575), h: 0.9, couleur: SOMBRE }];
 export const CHARIOTS = [{ x: 505, y: 110, a: 0.5 }, { x: 990, y: 475, a: 2.6 }, { x: 150, y: 577, a: 1.2 }];
-export const POTEAUX = [{ x: 205, y: 545 }, { x: 190, y: 413 }, { x: 390, y: 325 }, { x: 515, y: 405 }, { x: 640, y: 325 }, { x: 765, y: 405 }, { x: 850, y: 325 }];
+export const POTEAUX = [{ x: 205, y: 545 }, { x: 190, y: 413 }, { x: 440, y: 325 }, { x: 515, y: 405 }, { x: 640, y: 325 }, { x: 765, y: 405 }, { x: 850, y: 325 }];
 export const HAUT_POTEAU = 8;
 
 // Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
@@ -213,12 +233,15 @@ export function solides() {
     out.push(prisme([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], y0, y1, nom));
   };
   out.push(prisme(S.balcon, S.hBalcon - 0.2, S.hBalcon, "balcon"));
+  out.push(prisme(S.palier, S.hBalcon - 0.2, S.hBalcon, "palier"));
   for (let i = 1; i < S.gardeBalcon.length; i += 1) bande(S.gardeBalcon[i - 1], S.gardeBalcon[i], 2, S.hBalcon - 0.2, S.hBalcon + 1, "garde-corps du balcon");
   const E = S.escalier;
   for (let i = 0; i < E.marches; i += 1) {
     const y1 = E.y1 + ((E.y2 - E.y1) * i) / E.marches, y2 = E.y1 + ((E.y2 - E.y1) * (i + 1)) / E.marches;
     out.push(prisme(rect(E.x1, y1, E.x2, y2), 0, (S.hBalcon * (i + 1)) / E.marches, "escalier"));
   }
+  bande([E.x1, E.y1], [E.x1, E.y2], 1.2, 0, S.hBalcon + 1, "rampe de l'escalier");
+  for (const [a, b] of S.rampesMarches) bande(a, b, 1.2, 0, S.hDeck + 0.9, "rampe");
   for (const g of S.gardesBas) for (let i = 1; i < g.length; i += 1) bande(g[i - 1], g[i], 1.6, 0, S.hDeck + 0.9, "garde-corps");
   for (const t of S.tonneaux) out.push(prisme(Array.from({ length: 10 }, (_, i) => [t.x + Math.cos(i * 0.628) * 3.2, t.y + Math.sin(i * 0.628) * 3.2]), 0, t.sol + 1, "tonneau"));
   for (const c of S.caisses) out.push(prisme(rect(c.x - c.c * 3.7, c.y - c.c * 3.7, c.x + c.c * 3.7, c.y + c.c * 3.7), 0, c.sol + c.c, "caisse"));
