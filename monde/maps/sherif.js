@@ -17,6 +17,7 @@
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : la cellule est vide. Le shérif est à son bureau et n'arrive pas à lire ; il part faire sa ronde (on le voit
    ensuite dans la rue du centre, sur la même horloge) et revient. La nuit, tout le monde dort.
    Le son : sound.js, ambiance « sherif », sous l'air western de la zone.
+   La nuit : une carte de lumière calculée une fois, posée en « multiply » sur tout (voir buildNightMap).
    Firefox : pas de shadowBlur ; les lueurs sont un calque fait une fois. */
 (() => {
   "use strict";
@@ -834,7 +835,7 @@
     const c = nightPanes.getContext("2d");
     c.drawImage(image, 0, 0);
     c.globalCompositeOperation = "source-in";
-    c.fillStyle = "#121a3e";
+    c.fillStyle = "#2c3c7c";
     c.fillRect(0, 0, nightPanes.width, nightPanes.height);
     return nightPanes;
   }
@@ -1024,16 +1025,103 @@
     paintScene(ctx);
   }
 
-  // Le soir tombe aussi dedans : la pièce s'assombrit un peu, les lampes font le reste. Le jour, le soleil entre par la fenêtre.
+  // ---------- La nuit ----------
+  // Une carte de lumière calculée une fois (coordonnées de l'image, demi-résolution) : un bleu profond partout, et chaque vraie
+  // source y creuse sa flaque : la lanterne, la lampe du bureau, la lune par les fenêtres. Posée en « multiply » tout à la fin, sur
+  // le décor comme sur les personnages : rien n'est repeint, et le jour n'y passe jamais.
+  const NIGHT_AMBIENT = "rgb(50, 48, 104)";
+  let nightMap = null;
+  function buildNightMap() {
+    const { fenetre, carreaux, taches1 } = art();
+    if (!fenetre || !carreaux || !taches1) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1000;
+    canvas.height = 563;
+    const c = canvas.getContext("2d");
+    c.scale(0.5, 0.5);
+    c.fillStyle = NIGHT_AMBIENT;
+    c.fillRect(0, 0, 2000, 1125);
+    c.globalCompositeOperation = "lighter";
+    // Les pans de lumière : peints tout petits puis agrandis, leurs bords s'adoucissent tout seuls.
+    const soft = document.createElement("canvas");
+    soft.width = 250;
+    soft.height = 141;
+    const s = soft.getContext("2d");
+    s.scale(0.125, 0.125);
+    const pan = (points, fill) => {
+      s.fillStyle = fill;
+      s.beginPath();
+      points.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+      s.fill();
+    };
+    // La lune, par la fenêtre du bureau et par celles de la cellule.
+    pan([[90, 292], [198, 292], [348, 952], [56, 952]], "rgb(36, 54, 118)");
+    pan([[745, 420], [866, 420], [900, 716], [716, 716]], "rgb(28, 40, 92)");
+    pan([[1238, 425], [1330, 425], [1362, 716], [1206, 716]], "rgb(28, 40, 92)");
+    // Le cône de la lanterne, jusqu'au tapis.
+    const cone = s.createLinearGradient(0, 230, 0, 1040);
+    cone.addColorStop(0, "rgba(255, 186, 110, .42)");
+    cone.addColorStop(1, "rgba(255, 186, 110, .02)");
+    pan([[980, 230], [1030, 230], [1600, 1040], [410, 1040]], cone);
+    c.drawImage(soft, 0, 0, 2000, 1125);
+    // La lanterne : le sol sous elle, les murs autour, son cœur.
+    glow(c, 1005, 880, 560, 0.5, WARM, 0.32);
+    glow(c, 1005, 500, 470, 0.36, WARM, 0.86);
+    glow(c, 1005, 216, 230, 0.85, WARM);
+    glow(c, 1005, 216, 100, 1, "255, 236, 200");
+    // La lampe du bureau : le plateau, le mur, le fauteuil et qui y dort.
+    glow(c, 252, 625, 360, 0.5, WARM, 0.72);
+    glow(c, 400, 680, 300, 0.45, WARM, 0.3);
+    glow(c, 252, 605, 140, 0.95, FLAME);
+    // Un reste de lanterne sur les avis de recherche.
+    glow(c, 1650, 420, 270, 0.16, WARM);
+    // Les vitres gardent leur dehors ; les carreaux de soleil du plancher deviennent des carreaux de lune.
+    const tinted = (name, image, color) => {
+      const b = BOXES[name];
+      const layer = document.createElement("canvas");
+      layer.width = b.w;
+      layer.height = b.h;
+      const l = layer.getContext("2d");
+      l.drawImage(image, 0, 0, b.w, b.h);
+      l.globalCompositeOperation = "source-in";
+      l.fillStyle = color;
+      l.fillRect(0, 0, b.w, b.h);
+      c.drawImage(layer, b.x, b.y);
+    };
+    tinted("fenetre", fenetre, "rgb(205, 207, 151)");
+    tinted("carreaux", carreaux, "rgb(205, 207, 151)");
+    tinted("taches1", taches1, "rgb(120, 150, 235)");
+    // Les bords de la pièce et le plancher de devant tombent dans le noir.
+    c.globalCompositeOperation = "multiply";
+    const round = c.createRadialGradient(1000, 560, 560, 1000, 560, 1230);
+    round.addColorStop(0, "rgb(255, 255, 255)");
+    round.addColorStop(1, "rgb(150, 146, 186)");
+    c.fillStyle = round;
+    c.fillRect(0, 0, 2000, 1125);
+    const ground = c.createLinearGradient(0, 960, 0, 1125);
+    ground.addColorStop(0, "rgb(255, 255, 255)");
+    ground.addColorStop(1, "rgb(116, 110, 150)");
+    c.fillStyle = ground;
+    c.fillRect(0, 960, 2000, 165);
+    return canvas;
+  }
+  function paintNight(ctx, n) {
+    if (n <= 0.01) return;
+    nightMap ||= buildNightMap();
+    if (!nightMap) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = n;
+    ctx.drawImage(nightMap, 0, 0, W, Maps.H);
+    ctx.restore();
+  }
+
+  // Les lampes vivent par-dessus la carte de lumière. Le jour, le soleil entre par la fenêtre.
   function lights(c, t) {
     const n = A.night();
-    if (n > 0.02) {
-      c.fillStyle = `rgba(20, 12, 46, ${0.3 * n})`;
-      c.fillRect(0, 0, 2000, 1125);
-    }
     c.save();
     c.globalCompositeOperation = "lighter";
-    const base = 0.14 + 0.26 * n;
+    const base = 0.14 + 0.08 * n;
     const [fx1, fy1] = flame(t);
     const flick = 0.85 + 0.15 * Math.sin(t * 2.6) * Math.sin(t * 7.1);
     glow(c, fx1, fy1, 300, (base + 0.1) * flick, WARM, 0.82);
@@ -1063,6 +1151,9 @@
   }
 
   function animateFront(ctx, t, crowd) {
+    paintNight(ctx, A.night());
+    // La nuit, le sapin et les guirlandes restent allumés.
+    window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.sherif, A.night());
     onImage(ctx, (c) => lights(c, t));
     bubbles.draw(ctx, t);
     A.hints(ctx, t, crowd, [], (me) => me.body.ground === bench && !me.body.sit);
