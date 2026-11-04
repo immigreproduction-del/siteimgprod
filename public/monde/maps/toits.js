@@ -23,7 +23,7 @@
    - sans touche : les jets de vapeur (égout, clim du supermarché) propulsent ; monter sur le panneau allume tout le
      néon et fait pleuvoir des pièces ; monter à l'antenne passe ON AIR en direct (Immigré FM s'y entend) ;
      le store rebondit ; les pigeons s'envolent.
-   Le soir, les fenêtres et les vitrines s'allument ; vers 1 h, quand le quartier dort, les fenêtres s'éteignent, le Kafé passe en veilleuse et le supermarché reste allumé. Toute la nuit, le réverbère, le néon, ON AIR et l'étoile brillent, et le
+   Le soir, les fenêtres et les vitrines s'allument ; à minuit, quand le quartier dort, les fenêtres s'éteignent, le Kafé passe en veilleuse et le supermarché reste allumé. Toute la nuit, le réverbère, le néon, ON AIR et l'étoile brillent, et le
    projecteur du Plateau balaie le ciel.
    Chemins : rue → benne → escalier de secours → toit → loge du Plateau, étoile, antenne râteau ;
    rue → corniche de la vitrine → enseigne SUPERMARCHÉ → toit du supermarché (ou l'échelle, ou la vapeur de
@@ -282,7 +282,7 @@
     const glass = (rect, keep = GLASS) => pickPixels(image, rect, keep, warmer);
     const cut = (item) => cutPiece(image, item);
     return {
-      // Le soir, tout est allumé. Vers 1 h, seul le supermarché le reste : les fenêtres passent au noir, la vitrine du Kafé en veilleuse.
+      // Le soir, tout est allumé. À minuit, seul le supermarché le reste : les fenêtres passent au noir, la vitrine du Kafé en veilleuse.
       storeDoor: glass([733, 693, 22, 36]),
       windowsLit: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => glass(rect)).filter(Boolean),
       shopsLit: CAFE_SHOPS.map((rect) => glass(rect, SHOP)).filter(Boolean),
@@ -1580,7 +1580,7 @@
     [30, 760, 80, WARM_LIGHT, 0.2, 1],
     ...[...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map(([x, y, w, h]) => [x + w / 2, y + h / 2, 70, WARM_LIGHT, 0.16, 1]),
   ];
-  // À partir de 1 h, quand il dort.
+  // À partir de minuit, quand il dort.
   const DEEP_LIGHTS = [
     [LAMP.x, 650, 220, WARM_LIGHT, 0.34, 1.1],
     [CAFE.shop, 725, 120, WARM_LIGHT, 0.07, 0.7],
@@ -1654,7 +1654,7 @@
       eveningField = buildLightField(image, EVENING_LIGHTS);
       deepField = buildLightField(image, DEEP_LIGHTS);
     }
-    // Du soir au cœur de la nuit : le quartier s'éteint vers 1 h, quand il va dormir.
+    // Du soir au cœur de la nuit : le quartier s'éteint à minuit, quand il va dormir.
     const deep = window.WorldSky?.deepNight?.() ?? 0;
     if (eveningField) {
       ctx.save();

@@ -318,8 +318,8 @@
   }
 
   // ---------- Le dodo du Kafmonde ----------
-  // De 1 h à 8 h (heure de Paris, sur l'horloge commune t, en secondes), presque tous les gens du décor dorment.
-  // Chacun a ses heures, tirées de son nom (seed) : couché entre 23 h 45 et 1 h 45, levé entre 7 h et 9 h,
+  // De 0 h à 8 h (heure de Paris, sur l'horloge commune t, en secondes), presque tous les gens du décor dorment.
+  // Chacun a ses heures, tirées de son nom (seed) : couché entre 0 h et 1 h, levé entre 7 h et 9 h,
   // pour que les lieux se vident et se remplissent peu à peu, pareil chez tout le monde. Un sur dix, couche-tard,
   // ne dort pas. ?heure= (voir plus haut) vaut aussi ici.
   const PARIS = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", minute: "numeric", hourCycle: "h23" });
@@ -341,18 +341,18 @@
   };
   function asleep(seed, t) {
     if (hash(`${seed}·tard`) < 0.1) return false;
-    const bed = 23.75 + hash(`${seed}·lit`) * 2;
+    const bed = 24 + hash(`${seed}·lit`);
     const up = 31 + hash(`${seed}·réveil`) * 2;
     let h = parisHour(t);
     if (h < 12) h += 24;
     return h >= bed && h < up;
   }
   // Part des gens debout (1 le jour, 0,1 au cœur de la nuit), pour régler une foule ou un flux.
-  // Le cœur de la nuit, quand le monde dort : 0 tant qu'il est debout (même s'il fait noir dehors), 1 de 1 h à 8 h
+  // Le cœur de la nuit, quand le monde dort : 0 tant qu'il est debout (même s'il fait noir dehors), 1 de minuit à 8 h
   // environ, heure de Paris, et 0 si le jour est déjà là. C'est lui qui commande l'éclairage de nuit des cartes.
   function deepNight() {
     const h = parisHour(Date.now() / 1000);
-    return smooth(0.75, 1.25, h) * (1 - smooth(7.75, 8.25, h)) * (1 - state().light);
+    return smooth(0, 0.5, h) * (1 - smooth(7.75, 8.25, h)) * (1 - state().light);
   }
   let bustleAt = { m: -1, k: 1 };
   function bustle(t) {

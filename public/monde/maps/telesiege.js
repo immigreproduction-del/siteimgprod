@@ -488,7 +488,7 @@
       const round = Math.floor((t + skier.off) / skier.period);
       const age = mod(t + skier.off, skier.period);
       if (age > skier.run) return;
-      // De 1 h à 8 h (heure de Paris), presque tout le monde dort (sky.js) : une descente sur dix, à peu près.
+      // De 0 h à 8 h (heure de Paris), presque tout le monde dort (sky.js) : une descente sur dix, à peu près.
       if (window.WorldSky?.asleep?.(`telesiege-skieur${i}-${round}`, t)) return;
       const lane = LANES[skier.lane];
       const u = age / skier.run;

@@ -1789,7 +1789,8 @@
     const image = salle();
     if (!image) return;
     const level = lights.level;
-    const dark = night();
+    // L'éclairage de nuit n'arrive qu'à minuit ; avant, la pièce garde sa lumière.
+    const dark = window.WorldSky?.deepNight?.() ?? 0;
     onImage(ctx, (c) => {
       windowLight(c);
       banners(c, image, t, crowd);
@@ -1802,7 +1803,7 @@
       floorCoins(c, t);
       chandelier(c, t, level);
     });
-    // Le soir : le voile, troué par les lumières.
+    // La nuit : le voile, troué par les lumières.
     veil(ctx, 0.52 * dark, [
       { x: P(LANTERN.x), y: P(LANTERN.y), r: P(300), k: 0.85 },
       { x: P(328), y: P(545), r: P(260), k: 0.9 * level },

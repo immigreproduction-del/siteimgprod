@@ -1553,8 +1553,8 @@
   // l'écran, le frigo, la cabine, ON AIR.
   let veilCanvas = null;
   function veil(ctx, t) {
-    const night = clamp(1 - (window.WorldSky?.state().light ?? 1), 0, 1);
-    const alpha = 0.58 * smooth(0.2, 0.75, night);
+    // L'éclairage de nuit n'arrive qu'à minuit ; avant, la pièce garde sa lumière.
+    const alpha = 0.58 * (window.WorldSky?.deepNight?.() ?? 0);
     if (alpha < 0.01) return;
     if (!veilCanvas) {
       veilCanvas = document.createElement("canvas");

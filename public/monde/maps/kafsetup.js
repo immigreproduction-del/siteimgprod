@@ -644,7 +644,8 @@
     bulb.level += ((bulbOn(t) ? 1 : 0) - bulb.level) * ease;
     lamp.level += ((lampOff(t) ? 0 : 1) - lamp.level) * ease;
     disco.level += ((t - disco.at < 20 ? 1 : 0) - disco.level) * (1 - Math.exp(-dt * 3));
-    dark += (Math.max(A.night(), 1 - lamp.level) - dark) * ease;
+    // L'éclairage de nuit n'arrive qu'à minuit ; avant, la pièce garde sa lumière.
+    dark += (Math.max(window.WorldSky?.deepNight?.() ?? 0, 1 - lamp.level) - dark) * ease;
     stepMeter(t, dt, crowd);
 
     drawKafki(ctx, t);

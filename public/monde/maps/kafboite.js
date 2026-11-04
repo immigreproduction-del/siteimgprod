@@ -575,7 +575,7 @@
 
   // ---------- La nuit ----------
   // Une boîte se couche tard : chacun a ici les heures du reste du Kafmonde, décalées d'une heure et demie
-  // (couché entre 1 h 15 et 3 h 15, levé vers 9 h). Après 3 h, la piste est presque vide.
+  // (couché entre 1 h 30 et 2 h 30, levé vers 9 h). Après 2 h 30, la piste est presque vide.
   const LATE = 5400;
   const asleep = (seed, t) => Boolean(window.WorldSky?.asleep(seed, t - LATE));
   const nap = (k, on, dt) => clamp((k || 0) + (on ? dt * 0.5 : -dt * 2), 0, 1);
