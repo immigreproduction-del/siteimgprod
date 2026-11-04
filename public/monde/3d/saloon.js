@@ -90,52 +90,97 @@ export function saloon() {
     coin.position.set(x, (D.hEtage + 0.1) / 2, z);
   }
 
-  // ---------------------------------------------------------------- le toit : quatre pans et un plat, sur le contour des murs
+  // ---------------------------------------------------------------- le toit : le grand pignon au milieu, une aile basse de chaque côté
   {
-    const contour = D.murs.map(([x, y]) => M(x, y));
-    const cx = contour.reduce((s, p) => s + p[0], 0) / n, cz = contour.reduce((s, p) => s + p[1], 0) / n;
-    const y0 = D.hEtage + 0.25, y1 = y0 + 2.5;
-    const bas = contour.map(([x, z]) => [cx + (x - cx) * 1.05, y0, cz + (z - cz) * 1.05]);
-    const haut = contour.map(([x, z]) => [cx + (x - cx) * 0.42, y1, cz + (z - cz) * 0.42]);
-    const tri = [];
-    for (let i = 0; i < n; i += 1) {
-      const j = (i + 1) % n;
-      tri.push(bas[i], haut[i], bas[j], bas[j], haut[i], haut[j]);
-      tri.push([cx, y1, cz], haut[j], haut[i]);
+    const P = D.pignon, H1 = P.hAvantToit, H2 = P.hFaitage, bas = D.hEtage + 0.25;
+    const pan = (points) => {
+      const coins = points.map(([x, y, h]) => { const [wx, wz] = M(x, y); return [wx, h, wz]; });
+      const tri = [];
+      for (let i = 1; i < coins.length - 1; i += 1) tri.push(coins[0], coins[i], coins[i + 1]);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(tri.flat(), 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(tri.flatMap(([x, y, z]) => [x, z + y]), 2));
+      geo.computeVertexNormals();
+      const toit = new THREE.Mesh(geo, m.toit);
+      toit.castShadow = toit.receiveShadow = true;
+      const dessous = new THREE.Mesh(geo, m.encre);
+      dessous.position.y = -0.05;
+      groupe.add(toit, dessous);
+    };
+    m.toit.side = THREE.DoubleSide;
+    const mx = (P.x1 + P.x2) / 2, y1 = P.y1 - 4, y2 = P.y2 + 4;
+    pan([[P.x1 - 4, y1, H1 - 0.22], [mx, y1, H2], [mx, y2, H2], [P.x1 - 4, y2, H1 - 0.22]]);
+    pan([[P.x2 + 4, y1, H1 - 0.22], [mx, y1, H2], [mx, y2, H2], [P.x2 + 4, y2, H1 - 0.22]]);
+    pan([[260, y1, bas], [P.x1, y1, H1 - 0.1], [P.x1, 287, H1 - 0.1], [260, 233, bas]]);
+    pan([[438, y1, bas], [P.x2, y1, H1 - 0.1], [P.x2, 270, H1 - 0.1], [438, 270, bas]]);
+
+    // Ce qui monte au-dessus de l'étage : les côtés du pignon, et le mur plat de l'arrière et de l'aile est.
+    for (const [a, b] of [[[P.x1, P.y1], [P.x1, P.y2]], [[P.x2, P.y1], [P.x2, P.y2]], [[264, 131], [P.x1, 131]], [[P.x2, 131], [434, 131]], [[P.x2, 266], [434, 266]]]) {
+      entre(a, b, D.hEtage, H1 - D.hEtage, 0.26, m.murHaut, groupe, m.encre, 0.02);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(tri.flat(), 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(tri.flatMap(([x, y, z]) => [x, z + y]), 2));
-    geo.computeVertexNormals();
-    const toit = new THREE.Mesh(geo, m.toit);
-    toit.material.side = THREE.DoubleSide;
-    toit.castShadow = toit.receiveShadow = true;
-    const contourToit = new THREE.Mesh(geo.clone().scale(1, 1, 1), m.encre);
-    contourToit.position.y = -0.04;
-    groupe.add(toit, contourToit);
+    for (const [a, b] of [[[264, 131], [P.x1, 131]], [[P.x2, 131], [434, 131]], [[P.x2, 266], [434, 266]]]) entre(a, b, H1 - 0.05, 0.22, 0.42, m.clair, groupe);
+
+    // Les deux pignons : celui de la rue porte sa ferme apparente et ses planches de rive.
+    const w = (P.x2 - P.x1) * S;
+    const forme = new THREE.Shape();
+    forme.moveTo(-w / 2, 0);
+    forme.lineTo(w / 2, 0);
+    forme.lineTo(w / 2, H1 - D.hEtage);
+    forme.lineTo(0, H2 - D.hEtage);
+    forme.lineTo(-w / 2, H1 - D.hEtage);
+    forme.closePath();
+    const geoPignon = new THREE.ExtrudeGeometry(forme, { depth: 0.26, bevelEnabled: false });
+    for (const r of [surMur(mx, P.y2, 4), surMur(mx, P.y1, 0)]) {
+      const g = new THREE.Mesh(geoPignon, m.murHaut);
+      g.position.set(0, D.hEtage, -0.26);
+      g.castShadow = true;
+      r.add(g);
+      const pente = Math.atan2(H2 - H1, w / 2);
+      const long = Math.hypot(H2 - H1, w / 2) + 0.55;
+      for (const s of [-1, 1]) {
+        const rive = boite(long, 0.26, 0.2, m.clair, r);
+        rive.position.set((s * w) / 4, (H1 + H2) / 2 + 0.08, 0.1);
+        rive.rotation.z = -s * pente;
+      }
+    }
+    const r = surMur(mx, P.y2, 4);
+    boite(w - 0.5, 0.2, 0.14, m.clair, r).position.set(0, H1 + 0.08, 0.07);
+    boite(0.2, H2 - H1 - 0.2, 0.14, m.clair, r).position.set(0, (H1 + H2) / 2, 0.07);
+    for (const s of [-1, 1]) {
+      const dx = w / 4, dy = (H2 - H1) / 2;
+      const jambe = boite(Math.hypot(dx, dy), 0.14, 0.12, m.clair, r);
+      jambe.position.set((s * dx) / 2, H1 + 0.12 + dy / 2, 0.07);
+      jambe.rotation.z = s * Math.atan2(dy, dx);
+    }
+    // Le tuyau du poêle, sur le faîtage.
+    const [tx, tz] = M(mx, 190);
+    const tuyau = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.6, 10), K.toon("#4a4a4e"));
+    tuyau.position.set(tx, H2 + 0.5, tz);
+    tuyau.castShadow = true;
+    groupe.add(tuyau);
   }
 
   // ---------------------------------------------------------------- la fausse façade, au-dessus de l'entrée
   {
-    const large = 11.4, base = D.hEtage - 0.05;
+    const large = 10, base = D.hEtage - 0.05;
     const f = new THREE.Shape();
     f.moveTo(-large / 2, 0);
     f.lineTo(-large / 2, 1.5);
-    f.lineTo(-large / 2 + 1, 1.7);
-    f.quadraticCurveTo(-large / 2 + 2, 1.8, -large / 2 + 2.1, 3.1);
-    f.lineTo(large / 2 - 2.1, 3.1);
-    f.quadraticCurveTo(large / 2 - 2, 1.8, large / 2 - 1, 1.7);
+    f.lineTo(-large / 2 + 0.7, 1.7);
+    f.quadraticCurveTo(-large / 2 + 1.4, 1.8, -large / 2 + 1.5, 3.1);
+    f.lineTo(large / 2 - 1.5, 3.1);
+    f.quadraticCurveTo(large / 2 - 1.4, 1.8, large / 2 - 0.7, 1.7);
     f.lineTo(large / 2, 1.5);
     f.lineTo(large / 2, 0);
     f.closePath();
-    const r = surMur(348.5, 282, D.face);
+    const r = surMur(D.entree.x, D.entree.y, D.face);
     const geo = new THREE.ExtrudeGeometry(f, { depth: 0.28, bevelEnabled: false });
     const facade = new THREE.Mesh(geo, m.murHaut);
     facade.position.set(0, base, -0.02);
     facade.castShadow = true;
     K.encrer(facade, m.encre, 0.05);
     r.add(facade);
-    const corniche = boite(large - 3.7, 0.3, 0.55, m.clair, r);
+    const corniche = boite(large - 2.5, 0.3, 0.55, m.clair, r);
     corniche.position.set(0, base + 3.2, 0.12);
     for (const s of [-1, 1]) {
       const epaule = boite(1.1, 0.2, 0.42, m.clair, r);
@@ -162,7 +207,7 @@ export function saloon() {
     });
     planPeint(6.5, 1.25, K.toon("#ffffff", { map: texte }), r, base + 1.75, 0.43);
     // La plaque, juste au-dessus des battants.
-    const r2 = surMur(341, 282, D.face);
+    const r2 = surMur(D.entree.x, D.entree.y, D.face);
     const plaque = K.peinture(512, 96, (g, w, h) => {
       g.fillStyle = "#b58a56";
       g.fillRect(0, 0, w, h);
@@ -173,8 +218,8 @@ export function saloon() {
       g.fillText("CHEZ DR SKY JAMES", w / 2, h / 2 + 3);
     });
     const support = boite(3, 0.56, 0.1, K.toon(CLAIR), r2);
-    support.position.set(0, 3.25, 0.06);
-    planPeint(2.9, 0.48, K.toon("#ffffff", { map: plaque }), r2, 3.25, 0.12);
+    support.position.set(0, 3.32, 0.06);
+    planPeint(2.9, 0.48, K.toon("#ffffff", { map: plaque }), r2, 3.32, 0.12);
   }
 
   // ---------------------------------------------------------------- fenêtres : un cadre, une vitre, des croisillons
@@ -193,8 +238,8 @@ export function saloon() {
   // ---------------------------------------------------------------- les portes : les battants en bas, une porte double au balcon
   const pivots = [];
   {
-    const r = surMur(341, 282, D.face);
-    const y0 = D.hDeck, w = 2.1, h = 2.65;
+    const r = surMur(D.entree.x, D.entree.y, D.face);
+    const y0 = D.hDeck, w = 2.1, h = 2.45;
     planPeint(w, h, noir, r, y0 + h / 2, 0.025);
     for (const s of [-1, 1]) boite(0.2, h + 0.1, 0.2, m.clair, r).position.set(s * (w / 2 + 0.1), y0 + (h + 0.1) / 2, 0.06);
     boite(w + 0.5, 0.22, 0.24, m.clair, r).position.set(0, y0 + h + 0.1, 0.08);
@@ -215,14 +260,17 @@ export function saloon() {
       gond.add(volet);
       pivots.push({ gond, s, angle: 0, vitesse: 0 });
     }
-    // La porte du balcon, à l'étage.
-    const h2 = 2.5, w2 = 2;
-    const c2 = D.hBalcon + h2 / 2;
+    // Les portes pleines : celle du balcon, à l'étage, et celle du milieu de la façade sud.
     const porte2 = K.planches("#e0cda6", { debout: true, nb: 5 });
-    planPeint(w2, h2, porte2, r, c2, 0.03);
-    boite(0.07, h2, 0.05, m.sombre, r, null).position.set(0, c2, 0.05);
-    for (const s of [-1, 1]) boite(0.2, h2 + 0.1, 0.18, m.clair, r).position.set(s * (w2 / 2 + 0.1), c2, 0.05);
-    boite(w2 + 0.5, 0.22, 0.22, m.clair, r).position.set(0, D.hBalcon + h2 + 0.1, 0.07);
+    const portePleine = (repere, sol) => {
+      const h2 = 2.5, w2 = 2, c2 = sol + h2 / 2;
+      planPeint(w2, h2, porte2, repere, c2, 0.03);
+      boite(0.07, h2, 0.05, m.sombre, repere, null).position.set(0, c2, 0.05);
+      for (const s of [-1, 1]) boite(0.2, h2 + 0.1, 0.18, m.clair, repere).position.set(s * (w2 / 2 + 0.1), c2, 0.05);
+      boite(w2 + 0.5, 0.22, 0.22, m.clair, repere).position.set(0, sol + h2 + 0.1, 0.07);
+    };
+    portePleine(r, D.hBalcon);
+    portePleine(surMur(348.5, 282, 4), D.hDeck);
 
     // Les lanternes de chaque côté des battants et leur lumière ; les affiches WANTED en dessous.
     const lumieres = [];
@@ -350,24 +398,29 @@ export function saloon() {
     const large = (e.x2 - e.x1) * S, cx = M((e.x1 + e.x2) / 2, 0)[0];
     for (let i = 0; i < e.marches; i += 1) {
       const y = e.y1 + ((e.y2 - e.y1) * (i + 0.5)) / e.marches;
-      const haut = D.hDeck + ((D.hBalcon - D.hDeck) * (i + 1)) / e.marches;
+      const haut = (D.hBalcon * (i + 1)) / e.marches;
       const [, z] = M(0, y);
       const marche = boite(large, 0.1, (e.y2 - e.y1) * S / e.marches + 0.04, m.plancher, groupe);
       marche.position.set(cx, haut - 0.05, z);
     }
     // Les limons et la rampe, côté dehors.
     const [, z1] = M(0, e.y1), [, z2] = M(0, e.y2);
-    const len = Math.hypot(z2 - z1, D.hBalcon - D.hDeck);
-    const pente = Math.atan2(D.hBalcon - D.hDeck, z2 - z1);
+    const len = Math.hypot(z2 - z1, D.hBalcon);
+    const pente = Math.atan2(D.hBalcon, z2 - z1);
     for (const [dx, dy, epais] of [[-large / 2, -0.12, 0.16], [large / 2, -0.12, 0.16], [-large / 2, 1, 0.1]]) {
       const l = boite(epais, epais === 0.1 ? 0.1 : 0.34, len, m.clair, groupe);
-      l.position.set(cx + dx, (D.hDeck + D.hBalcon) / 2 + dy, (z1 + z2) / 2);
+      l.position.set(cx + dx, D.hBalcon / 2 + dy, (z1 + z2) / 2);
       l.rotation.x = -pente;
     }
     for (let k = 0; k <= 4; k += 1) {
       const t = k / 4;
       const p = boite(0.12, 1.05, 0.12, m.clair, groupe);
-      p.position.set(cx - large / 2, D.hDeck + (D.hBalcon - D.hDeck) * t + 0.5, z1 + (z2 - z1) * t);
+      p.position.set(cx - large / 2, D.hBalcon * t + 0.5, z1 + (z2 - z1) * t);
+    }
+    // Les pieds qui le portent.
+    for (const t of [0.45, 0.8]) {
+      const haut = D.hBalcon * t - 0.1;
+      for (const dx of [-large / 2, large / 2]) boite(0.16, haut, 0.16, m.clair, groupe).position.set(cx + dx, haut / 2, z1 + (z2 - z1) * t);
     }
   }
 
@@ -420,7 +473,7 @@ export function saloon() {
     balcon,
     // Les battants s'ouvrent quand on approche, et reviennent en battant comme de vrais battants ; le soir, tout s'allume.
     maj(dt, corps, ciel) {
-      const [px, pz] = M(341, 283);
+      const [px, pz] = M(D.entree.x, D.entree.y);
       const pres = Math.hypot(corps.x - px, corps.z - pz) < 2.6 && Math.abs(corps.y - D.hDeck) < 0.6;
       for (const p of pivots) {
         const cible = pres ? 1.25 : 0;

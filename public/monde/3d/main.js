@@ -31,7 +31,7 @@ const limites = (() => {
 const perso = creerPerso(scene);
 
 // La caméra : elle tourne autour du perso. lacet 0 = on regarde vers le nord.
-const vue = { lacet: 0, tangage: 0.32, distance: 13, x: dx, y: 0, z: dz, lacetVise: 0 };
+const vue = { lacet: P.DEPART.lacet, tangage: 0.2, distance: 18, x: dx, y: 0, z: dz, lacetVise: P.DEPART.lacet };
 const dessus = parametres.get("vue") === "dessus";
 
 // L'heure : celle de Paris, comme dans le jeu, sauf si on la change avec le curseur ou la touche N.
@@ -130,7 +130,7 @@ requestAnimationFrame(image);
 
 // Pour les essais : aller quelque part, tourner la caméra, lire la position.
 window.Armadillo3D = {
-  corps, vue, solides, occultants, camera, touches, scene, THREE,
+  corps, vue, solides, occultants, camera, touches,
   regler(h) { heure = h; montrerHeure(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).
   avancer(secondes) {

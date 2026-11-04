@@ -40,12 +40,12 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
   const parLesMarches = depuis(341, 335);
   marche(parLesMarches, 0, -1, 3);
   assert.ok(Math.abs(parLesMarches.y - 0.44) < 0.01, `les marches mènent au porche (y = ${parLesMarches.y})`);
-  const sansMarches = depuis(405, 335);
-  marche(sansMarches, 0, -1, 3);
+  const sansMarches = depuis(435, 308);
+  marche(sansMarches, -1, 0, 3);
   assert.equal(sansMarches.y, 0, "sans marches, le porche arrête");
-  const auSaut = depuis(405, 335);
-  marche(auSaut, 0, -1, 0.5);
-  marche(auSaut, 0, -1, 1, true);
+  const auSaut = depuis(435, 308);
+  marche(auSaut, -1, 0, 0.5);
+  marche(auSaut, -1, 0, 1, true);
   assert.ok(Math.abs(auSaut.y - 0.44) < 0.01, "un saut monte sur le porche");
 }
 
@@ -75,10 +75,9 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
   assert.ok(Math.abs(devant.y - 0.6) < 0.01, `ses marches, côté est, mènent au porche (y = ${devant.y})`);
 }
 
-// L'escalier du saloon monte du porche au balcon, et le balcon se parcourt jusqu'à l'entrée, sans en tomber.
+// L'escalier du saloon monte du sol au balcon, et le balcon se parcourt jusqu'au bout, sans en tomber.
 {
-  const c = depuis(256, 143);
-  c.y = 0.44;
+  const c = depuis(256, 134);
   marche(c, 0, 1, 6);
   assert.ok(Math.abs(c.y - P.SALOON.hBalcon) < 0.01, `l'escalier mène au balcon (y = ${c.y})`);
   marche(c, 0.7, 0.7, 6);
@@ -87,6 +86,20 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
   assert.ok(enPlan(c)[0] > 400, "on longe le balcon jusqu'au bout est");
   marche(c, 0, 1, 2);
   assert.ok(enPlan(c)[1] < 315, "le garde-corps retient");
+}
+
+// Le saloon fait l'angle : son entrée est sur le pan coupé, tournée vers le carrefour, et ses marches y mènent.
+{
+  const pan = P.SALOON.murs[P.SALOON.face], suite = P.SALOON.murs[(P.SALOON.face + 1) % P.SALOON.murs.length];
+  const dx = suite[1] - pan[1], dy = -(suite[0] - pan[0]);
+  assert.ok(dx < 0 && dy > 0, "le pan coupé regarde vers le sud-ouest, côté carrefour");
+  const c = depuis(P.SALOON.entree.x - 49, P.SALOON.entree.y + 50);
+  const [ex, ez] = P.versMonde(P.SALOON.entree.x, P.SALOON.entree.y);
+  const n = Math.hypot(ex - c.x, ez - c.z);
+  marche(c, (ex - c.x) / n, (ez - c.z) / n, 6);
+  assert.ok(Math.abs(c.y - 0.44) < 0.01, `depuis le carrefour, on monte droit sur le porche (y = ${c.y})`);
+  const [x, y] = enPlan(c);
+  assert.ok(Math.hypot(x - P.SALOON.entree.x, y - P.SALOON.entree.y) < 8, `et on arrive aux battants (${x}, ${y})`);
 }
 
 // Personne ne sort du plan, tant que les sorties de la ville n'existent pas.

@@ -10,7 +10,16 @@ export const HAUTEUR = 664;
 export const versMonde = (x, y) => [(x - LARGEUR / 2) * ECHELLE, (y - HAUTEUR / 2) * ECHELLE];
 export const rect = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
 
-export const DEPART = { x: 341, y: 365 };
+// On arrive au carrefour, face à l'entrée du saloon.
+export const DEPART = { x: 240, y: 365, lacet: 0.43 };
+
+// Le porche du saloon s'arrondit autour du carrefour : A0 sur le côté ouest, A6 sur la façade sud.
+const ARC_SALOON = Array.from({ length: 7 }, (_, i) => {
+  const t = i / 6;
+  return [Math.round((249 + 61 * t * t) * 10) / 10, Math.round((315 - 70 * (1 - t) ** 2) * 10) / 10];
+});
+const SALOON_MURS = [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]];
+const SALOON_DECK = [[249, 200], [264, 200], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], ...[...ARC_SALOON].reverse()];
 
 const BOIS = "#8a6240", SOMBRE = "#5c4330", CLAIR = "#b08a5e", ROUGE = "#8e4a36", VERT = "#5f7350", GRIS = "#7b736a";
 
@@ -24,9 +33,10 @@ export const BATIMENTS = [
     // Le saloon est construit sur mesure (saloon.js, données dans SALOON) : ici, juste ce qui arrête les persos.
     id: "saloon", nom: "Saloon", surMesure: true, couleur: ROUGE, h: 7, toit: "plat", fronton: 10,
     poly: [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]],
-    porche: [[249, 142], [264, 142], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], [298, 315], [249, 265]],
+    porche: SALOON_DECK,
     deckH: 0.44,
-    marches: [{ poly: [[252, 286], [266, 277], [282, 297], [272, 308]], h: 0.22 }, { poly: rect(331, 315, 351, 322), h: 0.22 }],
+    // Trois volées : l'angle du carrefour, le milieu de la façade sud, le bout est.
+    marches: [{ poly: [[252.8, 273.5], [268.5, 301], [259.8, 305.95], [244.1, 278.45]], h: 0.22 }, { poly: rect(331, 315, 351, 322), h: 0.22 }, { poly: rect(415, 280, 423, 300), h: 0.22 }],
   },
   {
     id: "gare", nom: "Gare", couleur: VERT, h: 4.6, toit: "pente", faite: "ns",
@@ -104,29 +114,32 @@ export const BATIMENTS = [
   { id: "cabane", nom: "Cabane", couleur: ROUGE, h: 2.6, toit: "pente", faite: "ew", poly: rect(381, 82, 401, 102) },
 ];
 
-const SALOON_MURS = [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]];
-const SALOON_DECK = [[249, 142], [264, 142], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], [298, 315], [249, 265]];
 /* Les pièces du saloon. i : le numéro du mur, dans l'ordre de murs (0 nord, 1 est, 2 et 3 le décroché, 4 l'entrée au sud, 5 le pan coupé, 6 ouest). */
+const [A0, A1, , , A4, A5, A6] = ARC_SALOON;
+// Les deux bouts des marches de l'angle, sur l'arc du porche : elles tombent juste en face des battants.
+const MARCHE_NO = [252.8, 273.5], MARCHE_SE = [268.5, 301];
 export const SALOON = {
-  murs: SALOON_MURS, deck: SALOON_DECK, face: 4, hDeck: 0.44, hRez: 3.5, hBalcon: 3.82, hEtage: 7.2,
-  // Le balcon : le tour du porche, sans la bande de l'escalier.
-  balcon: [[249, 200], [264, 200], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], [298, 315], [249, 265]],
-  gardeBalcon: [[249, 205], [249, 265], [298, 315], [415, 315], [415, 266], [388, 266]],
-  poteauxBalcon: [[249, 225], [249, 265], [273, 290], [298, 315], [328, 315], [356, 315], [386, 315], [415, 315], [415, 290]],
-  poteaux: [[249, 225], [249, 265], [273, 290], [298, 315], [328, 315], [356, 315], [386, 315], [415, 315], [415, 290], [415, 267]],
-  // Il monte du coin nord du porche jusqu'au balcon.
-  escalier: { x1: 250, x2: 263, y1: 146, y2: 200, marches: 16 },
-  // En bas : on passe par les marches, par le pan coupé et par le bout est.
-  gardesBas: [[[351, 315], [395, 315]], [[331, 315], [298, 315], [286, 303]], [[249, 262], [249, 205]]],
+  // face : le pan coupé, côté carrefour. C'est là que sont l'entrée, les battants et la fausse façade.
+  murs: SALOON_MURS, deck: SALOON_DECK, face: 5, entree: { x: 289.5, y: 257 }, hDeck: 0.44, hRez: 3.5, hBalcon: 3.82, hEtage: 7.2,
+  // Le toit : un grand pignon nord-sud au milieu, deux ailes plus basses de chaque côté.
+  pignon: { x1: 315, x2: 382, y1: 131, y2: 282, hAvantToit: 8.2, hFaitage: 10.9 },
+  balcon: SALOON_DECK,
+  gardeBalcon: [[249, 205], ...ARC_SALOON, [415, 315], [415, 266], [388, 266]],
+  poteauxBalcon: [[249, 210], A0, MARCHE_NO, MARCHE_SE, A5, A6, [328, 315], [356, 315], [386, 315], [415, 315], [415, 290]],
+  poteaux: [[249, 210], A0, MARCHE_NO, MARCHE_SE, A5, A6, [328, 315], [356, 315], [386, 315], [415, 315], [415, 300], [415, 280], [415, 267]],
+  // Il part du sol, derrière le bâtiment, et longe le mur ouest jusqu'au balcon.
+  escalier: { x1: 250, x2: 263, y1: 140, y2: 200, marches: 16 },
+  // En bas : on passe par l'angle, par le milieu de la façade et par le bout est.
+  gardesBas: [[[351, 315], [415, 315]], [[331, 315], A6, A5, A4, MARCHE_SE], [MARCHE_NO, A1, A0, [249, 205]]],
   fenetresRez: [
-    { x: 325, y: 282, i: 4 }, { x: 368, y: 282, i: 4 }, { x: 278, y: 246, i: 5 }, { x: 301, y: 268, i: 5 }, { x: 264, y: 205, i: 6 }, { x: 264, y: 170, i: 6 },
+    { x: 271.4, y: 239.3, i: 5 }, { x: 307.6, y: 274.7, i: 5 }, { x: 325, y: 282, i: 4 }, { x: 372, y: 282, i: 4 }, { x: 264, y: 205, i: 6 }, { x: 264, y: 170, i: 6 },
     { x: 434, y: 170, i: 1 }, { x: 434, y: 225, i: 1 }, { x: 408, y: 266, i: 2 }, { x: 300, y: 131, i: 0 }, { x: 400, y: 131, i: 0 },
   ],
   fenetresEtage: [
-    { x: 325, y: 282, i: 4 }, { x: 368, y: 282, i: 4 }, { x: 306, y: 273, i: 5 }, { x: 264, y: 205, i: 6 }, { x: 264, y: 170, i: 6 },
+    { x: 271.4, y: 239.3, i: 5 }, { x: 307.6, y: 274.7, i: 5 }, { x: 325, y: 282, i: 4 }, { x: 348.5, y: 282, i: 4 }, { x: 372, y: 282, i: 4 }, { x: 264, y: 222, i: 6 }, { x: 264, y: 155, i: 6 },
     { x: 434, y: 170, i: 1 }, { x: 434, y: 225, i: 1 }, { x: 408, y: 266, i: 2 }, { x: 300, y: 131, i: 0 }, { x: 350, y: 131, i: 0 }, { x: 400, y: 131, i: 0 },
   ],
-  enseignes: { x: 282, y: 250, i: 5, textes: ["BEER", "WHISKEY", "CARD GAMES", "BILLIARDS"] },
+  enseignes: { x: 264, y: 190, i: 6, textes: ["BEER", "WHISKEY", "CARD GAMES", "BILLIARDS"] },
   tonneaux: [{ x: 304, y: 306, sol: 0.44 }, { x: 311, y: 309, sol: 0.44 }, { x: 362, y: 309, sol: 0.44 }, { x: 407, y: 275, sol: 0.44 }],
   caisses: [{ x: 322, y: 307, sol: 0.44, c: 1 }, { x: 322, y: 307, sol: 1.44, c: 0.7, a: 0.4 }, { x: 370, y: 309, sol: 0.44, c: 0.9, a: 0.2 }],
   abreuvoirs: [{ x1: 301, y1: 319, x2: 327, y2: 326 }],
@@ -148,7 +161,7 @@ export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
 export const POTENCE = { poly: rect(888, 182, 943, 216), h: 1.8 };
 export const ESTRADES = [{ poly: rect(249, 499, 281, 532), h: 0.2, couleur: CLAIR }, { poly: rect(240, 533, 275, 575), h: 0.9, couleur: SOMBRE }];
 export const CHARIOTS = [{ x: 505, y: 110, a: 0.5 }, { x: 990, y: 475, a: 2.6 }, { x: 150, y: 577, a: 1.2 }];
-export const POTEAUX = [{ x: 205, y: 545 }, { x: 240, y: 330 }, { x: 390, y: 325 }, { x: 515, y: 405 }, { x: 640, y: 325 }, { x: 765, y: 405 }, { x: 850, y: 325 }];
+export const POTEAUX = [{ x: 205, y: 545 }, { x: 190, y: 413 }, { x: 390, y: 325 }, { x: 515, y: 405 }, { x: 640, y: 325 }, { x: 765, y: 405 }, { x: 850, y: 325 }];
 export const HAUT_POTEAU = 8;
 
 // Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
@@ -204,7 +217,7 @@ export function solides() {
   const E = S.escalier;
   for (let i = 0; i < E.marches; i += 1) {
     const y1 = E.y1 + ((E.y2 - E.y1) * i) / E.marches, y2 = E.y1 + ((E.y2 - E.y1) * (i + 1)) / E.marches;
-    out.push(prisme(rect(E.x1, y1, E.x2, y2), 0, S.hDeck + ((S.hBalcon - S.hDeck) * (i + 1)) / E.marches, "escalier"));
+    out.push(prisme(rect(E.x1, y1, E.x2, y2), 0, (S.hBalcon * (i + 1)) / E.marches, "escalier"));
   }
   for (const g of S.gardesBas) for (let i = 1; i < g.length; i += 1) bande(g[i - 1], g[i], 1.6, 0, S.hDeck + 0.9, "garde-corps");
   for (const t of S.tonneaux) out.push(prisme(Array.from({ length: 10 }, (_, i) => [t.x + Math.cos(i * 0.628) * 3.2, t.y + Math.sin(i * 0.628) * 3.2]), 0, t.sol + 1, "tonneau"));
