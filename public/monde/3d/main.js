@@ -4,8 +4,11 @@ import * as P from "./plan.js";
 import { construire, efface } from "./scene.js";
 import { creerCorps, pas, prepare, solSous } from "./physique.js";
 import { creerPerso } from "./perso.js";
+import { creerCiel, heureDeParis } from "./ciel.js";
 
 const parametres = new URLSearchParams(location.search);
+// Les enseignes sont peintes avec la police du jeu : on l'attend pour les dessiner.
+await document.fonts.load('700 64px "Oswald"').catch(() => {});
 const toile = document.querySelector("#monde");
 const renderer = new THREE.WebGLRenderer({ canvas: toile, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -14,9 +17,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.3, 1400);
-const { soleil, occultants } = construire(scene);
+const { soleil, ambiance, occultants, leSaloon } = construire(scene);
+const ciel = creerCiel(scene, soleil, ambiance);
 const solides = prepare(P.solides());
-const SOLEIL = new THREE.Vector3(-70, 110, 60);
 
 const [dx, dz] = P.versMonde(P.DEPART.x, P.DEPART.y);
 const corps = creerCorps(dx, dz);
@@ -31,10 +34,21 @@ const perso = creerPerso(scene);
 const vue = { lacet: 0, tangage: 0.32, distance: 13, x: dx, y: 0, z: dz, lacetVise: 0 };
 const dessus = parametres.get("vue") === "dessus";
 
+// L'heure : celle de Paris, comme dans le jeu, sauf si on la change avec le curseur ou la touche N.
+const curseur = document.querySelector("#heure"), affiche = document.querySelector("#heure-texte");
+let heure = parametres.has("h") ? Number(parametres.get("h")) : heureDeParis();
+const montrerHeure = () => {
+  curseur.value = heure;
+  affiche.textContent = `${String(Math.floor(heure)).padStart(2, "0")} h ${String(Math.round((heure % 1) * 60)).padStart(2, "0")}`;
+};
+curseur.addEventListener("input", () => { heure = Number(curseur.value); montrerHeure(); curseur.blur(); });
+montrerHeure();
+
 const touches = new Set();
 const FLECHES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "]);
 addEventListener("keydown", (e) => {
   if (FLECHES.has(e.key)) e.preventDefault();
+  if (e.key.toLowerCase() === "n" && !e.repeat) { heure = (Math.floor(heure) + 3) % 24; montrerHeure(); }
   touches.add(e.key.toLowerCase());
 });
 addEventListener("keyup", (e) => touches.delete(e.key.toLowerCase()));
@@ -99,9 +113,9 @@ function tic(dt, now) {
   placerCamera(dt);
   if (!dessus) efface(occultants, camera, corps, dt);
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
-  perso.majour(corps, sol, camera, dt, now);
-  soleil.position.set(corps.x + SOLEIL.x, SOLEIL.y, corps.z + SOLEIL.z);
-  soleil.target.position.set(corps.x, 0, corps.z);
+  ciel.maj(heure, camera, corps);
+  leSaloon.maj(dt, corps, ciel.etat);
+  perso.majour(corps, sol, camera, dt, now, ciel.etat.teinte);
   renderer.render(scene, camera);
 }
 
@@ -116,7 +130,8 @@ requestAnimationFrame(image);
 
 // Pour les essais : aller quelque part, tourner la caméra, lire la position.
 window.Armadillo3D = {
-  corps, vue, solides, occultants, camera, touches,
+  corps, vue, solides, occultants, camera, touches, scene, THREE,
+  regler(h) { heure = h; montrerHeure(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).
   avancer(secondes) {
     for (let t = 0; t < secondes; t += 1 / 30) tic(1 / 30, performance.now());

@@ -1,0 +1,179 @@
+/* Armadillo en 3D — le kit de la région : les matières dessinées en code (planches, tuiles, sable) et les contours d'encre.
+   Tous les bâtiments d'Armadillo puiseront ici : c'est ce qui les fera se ressembler, sans image.
+   Les textures se répètent en mètres : uvMetres donne aux boîtes des coordonnées en mètres, comme ExtrudeGeometry. */
+import * as THREE from "./vendor/three.module.min.js";
+
+export const ENCRE = "#241610";
+
+// Les ombres tranchées du dessin animé : trois tons seulement.
+const degrade = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([120, 190, 255]), 3, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+})();
+
+export const toon = (couleur, opts = {}) => new THREE.MeshToonMaterial({ color: couleur, gradientMap: degrade, ...opts });
+export const encre = () => new THREE.MeshBasicMaterial({ color: ENCRE, side: THREE.BackSide });
+
+// Un hasard qui donne le même dessin à chaque chargement.
+function hasard(graine) {
+  let g = graine;
+  return () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+}
+const eclaircir = (hex, k) => {
+  const c = new THREE.Color(hex);
+  c.offsetHSL(0, 0, k);
+  return `#${c.getHexString()}`;
+};
+
+const caches = new Map();
+function texture(cle, largeurM, hauteurM, dessine) {
+  if (caches.has(cle)) return caches.get(cle);
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  dessine(c.getContext("2d"), 512);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / largeurM, 1 / hauteurM);
+  t.anisotropy = 8;
+  caches.set(cle, t);
+  return t;
+}
+
+// Des planches : les joints à l'encre, un ton par planche, du fil dans le bois, quelques clous.
+function texturePlanches(base, debout, nb) {
+  return texture(`planches-${base}-${debout}-${nb}`, debout ? 2 : 4, debout ? 4 : 2, (g, n) => {
+    const r = hasard(base.length * 977 + nb * 131 + (debout ? 7 : 3));
+    const pas = n / nb;
+    if (debout) { g.translate(n, 0); g.rotate(Math.PI / 2); }
+    for (let i = 0; i < nb; i += 1) {
+      g.fillStyle = eclaircir(base, (r() - 0.5) * 0.07);
+      g.fillRect(0, i * pas, n, pas);
+      g.strokeStyle = "rgba(30, 15, 8, 0.2)";
+      g.lineWidth = 1.5;
+      for (let k = 0; k < 5; k += 1) {
+        const y = i * pas + r() * pas, x = r() * n;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.bezierCurveTo(x + 40, y + 3, x + 90, y - 3, x + 60 + r() * 130, y + (r() - 0.5) * 4);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(255, 235, 200, 0.12)";
+      g.fillRect(0, i * pas + 2, n, 2);
+      g.fillStyle = ENCRE;
+      g.fillRect(0, i * pas - 1.5, n, 3);
+      const coupe = r() * n;
+      g.fillRect(coupe, i * pas, 3, pas);
+      g.fillStyle = "rgba(25, 12, 6, 0.75)";
+      for (const dx of [8, -8]) {
+        g.beginPath();
+        g.arc(coupe + dx, i * pas + pas * 0.3, 2, 0, Math.PI * 2);
+        g.arc(coupe + dx, i * pas + pas * 0.72, 2, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  });
+}
+
+export const planches = (base, { debout = false, nb = 8 } = {}) => toon("#ffffff", { map: texturePlanches(base, debout, nb) });
+
+export const tuiles = (base) => toon("#ffffff", {
+  map: texture(`tuiles-${base}`, 2.4, 2.4, (g, n) => {
+    const r = hasard(991);
+    const rangs = 8, cols = 7, h = n / rangs, w = n / cols;
+    for (let y = 0; y < rangs; y += 1) {
+      for (let x = -1; x < cols + 1; x += 1) {
+        const px = x * w + (y % 2) * w / 2;
+        g.fillStyle = eclaircir(base, (r() - 0.5) * 0.1);
+        g.fillRect(px, y * h, w, h);
+        g.strokeStyle = ENCRE;
+        g.lineWidth = 2.5;
+        g.strokeRect(px, y * h, w, h);
+      }
+    }
+  }),
+});
+
+export const sable = () => toon("#ffffff", {
+  map: texture("sable", 9, 9, (g, n) => {
+    const r = hasard(4242);
+    g.fillStyle = "#e6be82";
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 90; i += 1) {
+      g.fillStyle = r() > 0.5 ? "rgba(255, 228, 170, 0.5)" : "rgba(186, 136, 84, 0.42)";
+      g.beginPath();
+      g.ellipse(r() * n, r() * n, 3 + r() * 26, 2 + r() * 8, r() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (let i = 0; i < 70; i += 1) {
+      g.fillStyle = "rgba(92, 62, 40, 0.65)";
+      g.fillRect(r() * n, r() * n, 2 + r() * 2, 2 + r() * 2);
+    }
+  }),
+});
+
+// Donne à une boîte des coordonnées de texture en mètres (les planches gardent leur taille, quelle que soit la boîte).
+export function uvMetres(geo, w, h, d) {
+  const uv = geo.attributes.uv;
+  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f += 1) {
+    for (let v = 0; v < 4; v += 1) {
+      const i = f * 4 + v;
+      uv.setXY(i, uv.getX(i) * faces[f][0], uv.getY(i) * faces[f][1]);
+    }
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+// Le contour d'encre : la même forme un peu plus grande, retournée et toute sombre, autour de l'objet.
+function grossie(geo, e) {
+  const g = geo.clone();
+  g.computeBoundingBox();
+  const b = g.boundingBox, c = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3());
+  g.translate(-c.x, -c.y, -c.z);
+  g.scale(1 + 2 * e / Math.max(t.x, 1e-3), 1 + 2 * e / Math.max(t.y, 1e-3), 1 + 2 * e / Math.max(t.z, 1e-3));
+  g.translate(c.x, c.y, c.z);
+  return g;
+}
+export function encrer(mesh, matEncre, e = 0.035) {
+  const contour = new THREE.Mesh(grossie(mesh.geometry, e), matEncre);
+  mesh.add(contour);
+  return mesh;
+}
+export function encrerInstances(inst, matEncre, e = 0.02) {
+  const contour = new THREE.InstancedMesh(grossie(inst.geometry, e), matEncre, inst.count);
+  contour.instanceMatrix = inst.instanceMatrix;
+  inst.parent.add(contour);
+  return contour;
+}
+
+// Une lueur douce autour d'une lampe, pour la nuit.
+export function lueur(couleur, taille) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const d = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  d.addColorStop(0, couleur);
+  d.addColorStop(1, "rgba(255, 180, 90, 0)");
+  g.fillStyle = d;
+  g.fillRect(0, 0, 128, 128);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+  s.scale.setScalar(taille);
+  return s;
+}
+
+// Du texte peint, sur une planche ou sur une affiche.
+export function peinture(largeurPx, hauteurPx, dessine) {
+  const c = document.createElement("canvas");
+  c.width = largeurPx;
+  c.height = hauteurPx;
+  dessine(c.getContext("2d"), largeurPx, hauteurPx);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+export const POLICE = '"Oswald", Impact, "Arial Narrow", sans-serif';

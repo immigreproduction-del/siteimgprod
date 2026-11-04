@@ -1,7 +1,7 @@
 /* Armadillo en 3D — le perso reste en 2D : c'est le dessin du Kafmonde (art.js, persos.js), peint à chaque image sur une
    toile, elle-même posée debout dans la 3D et toujours tournée vers la caméra. */
 import * as THREE from "./vendor/three.module.min.js";
-import { MARCHE, SAUT } from "./physique.js";
+import { MARCHE, RAYON, SAUT } from "./physique.js";
 
 const COTE = 400;                 // la toile, en pixels
 const ZOOM = 2.6;                 // pixels de toile par pixel du jeu 2D
@@ -49,7 +49,7 @@ export function creerPerso(scene) {
 
   return {
     person,
-    majour(corps, sol, camera, dt, now) {
+    majour(corps, sol, camera, dt, now, teinte = 1) {
       const { anim } = person;
       // Ce que le dessin attend : la vitesse dans ses unités à lui (250 px/s pour la marche, 930 pour le saut).
       const vitesse = Math.hypot(corps.vx, corps.vz);
@@ -82,8 +82,11 @@ export function creerPerso(scene) {
       ctx.restore();
       texture.needsUpdate = true;
 
-      plan.position.set(corps.x, corps.y + decale, corps.z);
-      plan.rotation.y = Math.atan2(camera.position.x - corps.x, camera.position.z - corps.z);
+      plan.material.color.setScalar(teinte);
+      // Le dessin est plat : on l'avance jusqu'au bord du corps, côté caméra, pour qu'un montant de porte ne le coupe pas en deux.
+      const versCamera = Math.atan2(camera.position.x - corps.x, camera.position.z - corps.z);
+      plan.position.set(corps.x + Math.sin(versCamera) * RAYON, corps.y + decale, corps.z + Math.cos(versCamera) * RAYON);
+      plan.rotation.y = versCamera;
       ombre.position.set(corps.x, sol + 0.03, corps.z);
       const haut = Math.max(0, corps.y - sol);
       ombre.material.opacity = Math.max(0.08, 0.28 - haut * 0.12);

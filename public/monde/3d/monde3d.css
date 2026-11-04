@@ -1,3 +1,4 @@
+@font-face { font-family: "Oswald"; src: url("/assets/minigame/oswald-bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
 #monde { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
 #monde:active { cursor: grabbing; }
@@ -10,3 +11,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
   display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.16);
   font: inherit; text-align: center;
 }
+.aide .heure { display: grid; gap: 2px; margin-top: 4px; pointer-events: auto; }
+.aide .heure input { width: 100%; accent-color: #e0a860; }

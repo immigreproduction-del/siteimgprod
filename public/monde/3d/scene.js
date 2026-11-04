@@ -2,9 +2,11 @@
    Chaque bâtiment est un groupe avec ses propres matières, pour pouvoir s'effacer quand il cache le perso (voir efface). */
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
+import * as K from "./kit.js";
+import { saloon } from "./saloon.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
-const mat = (couleur, opts = {}) => new THREE.MeshLambertMaterial({ color: couleur, ...opts });
+const mat = (couleur, opts = {}) => K.toon(couleur, opts);
 
 function boite(w, h, d, matiere) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matiere);
@@ -75,7 +77,7 @@ function panneau(texte, largeurM, hauteurM) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(largeurM, hauteurM), new THREE.MeshLambertMaterial({ map: t }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(largeurM, hauteurM), K.toon("#ffffff", { map: t }));
 }
 
 const CAP = { n: Math.PI, s: 0, e: Math.PI / 2, o: -Math.PI / 2 };
@@ -173,7 +175,9 @@ function muret(m) {
 // Le sol : le sable, et par-dessus une toile où sont tracés chemins, herbes et ballast.
 function sol() {
   const g = new THREE.Group();
-  const sable = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), mat("#e0bb80"));
+  const fond = new THREE.PlaneGeometry(1600, 1600);
+  fond.attributes.uv.array.forEach((v, i, a) => { a[i] = v * 1600; });
+  const sable = new THREE.Mesh(fond, K.sable());
   sable.rotation.x = -Math.PI / 2;
   sable.receiveShadow = true;
   g.add(sable);
@@ -198,6 +202,15 @@ function sol() {
     ch.p.forEach(([x, y], i) => (i ? t.lineTo(x, y) : t.moveTo(x, y)));
     t.stroke();
   }
+  // Les ornières des chariots, dans la grande rue et sur les chemins.
+  t.strokeStyle = "rgba(92, 60, 40, 0.42)";
+  t.lineWidth = 1.2;
+  for (const [a, b] of [[[190, 340], [840, 348]], [[190, 352], [840, 360]], [[190, 382], [840, 376]], [[190, 394], [840, 388]], [[205, 300], [212, 430]], [[220, 300], [226, 430]]]) {
+    t.beginPath();
+    t.moveTo(...a);
+    t.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 6, ...b);
+    t.stroke();
+  }
   t.strokeStyle = "#6e6a62";
   t.lineWidth = 30;
   t.beginPath();
@@ -206,7 +219,7 @@ function sol() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  const dessus = new THREE.Mesh(new THREE.PlaneGeometry(LARGEUR * S, HAUTEUR * S), new THREE.MeshLambertMaterial({ map: tex, transparent: true }));
+  const dessus = new THREE.Mesh(new THREE.PlaneGeometry(LARGEUR * S, HAUTEUR * S), K.toon("#ffffff", { map: tex, transparent: true }));
   dessus.rotation.x = -Math.PI / 2;
   dessus.position.y = 0.01;
   dessus.receiveShadow = true;
@@ -305,13 +318,14 @@ function potence() {
 // Les mesas, loin autour de la ville : elles donnent les repères quand on tourne la caméra.
 function mesas() {
   const g = new THREE.Group();
-  const rouge = mat("#c9694c", { fog: false }), clair = mat("#d98a64", { fog: false });
+  // Assez loin et assez basses pour laisser le ciel : la brume les fond dans l'horizon, à toute heure.
+  const rouge = mat("#c9694c"), clair = mat("#d98a64");
   let graine = 7;
   const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
   for (let i = 0; i < 26; i += 1) {
     const a = (i / 26) * Math.PI * 2 + hasard() * 0.15;
-    const d = 300 + hasard() * 160;
-    const w = 60 + hasard() * 110, h = 22 + hasard() * 34, p = 40 + hasard() * 50;
+    const d = 520 + hasard() * 240;
+    const w = 70 + hasard() * 130, h = 18 + hasard() * 22, p = 40 + hasard() * 50;
     const base = boite(w, h, p, i % 2 ? rouge : clair);
     base.castShadow = false;
     base.position.set(Math.cos(a) * d, h / 2, Math.sin(a) * d);
@@ -348,9 +362,9 @@ function cailloux() {
 }
 
 export function construire(scene) {
-  scene.background = new THREE.Color("#a9d4ee");
-  scene.fog = new THREE.Fog("#e9d8b8", 170, 620);
-  scene.add(new THREE.HemisphereLight("#fff4df", "#b98a5e", 1.5));
+  scene.fog = new THREE.Fog("#e9d8b8", 170, 900);
+  const ambiance = new THREE.HemisphereLight("#fff4df", "#b98a5e", 1.5);
+  scene.add(ambiance);
   const soleil = new THREE.DirectionalLight("#fff0d6", 2.3);
   soleil.castShadow = true;
   soleil.shadow.mapSize.set(2048, 2048);
@@ -364,7 +378,12 @@ export function construire(scene) {
     scene.add(groupe);
     if (poly) occultants.push({ groupe, poly: poly.map(([x, y]) => M(x, y)), h, opacite: 1, vise: 1 });
   };
+  const leSaloon = saloon();
+  leSaloon.groupe.userData.auvent = leSaloon.balcon;
+  ajoute(leSaloon.groupe, P.SALOON.murs, 12);
+  occultants.push({ groupe: leSaloon.balcon, poly: P.SALOON.deck.map(([x, y]) => M(x, y)), h: P.SALOON.hBalcon + 1, opacite: 1, vise: 1 });
   for (const b of P.BATIMENTS) {
+    if (b.surMesure) continue;
     const g = batiment(b);
     ajoute(g, b.poly, Math.max(b.h, b.fronton || 0) + (b.toit === "pente" ? 2 : 0));
     if (g.userData.auvent) occultants.push({ groupe: g.userData.auvent, poly: b.porche.map(([x, y]) => M(x, y)), h: b.auvent + 0.2, opacite: 1, vise: 1 });
@@ -395,12 +414,12 @@ export function construire(scene) {
     o.matieres = [];
     const auvent = o.groupe.userData.auvent;
     o.groupe.traverse((m) => {
-      if (!m.material || o.matieres.includes(m.material) || auvent?.getObjectById(m.id)) return;
+      if (!m.material || m.isSprite || o.matieres.includes(m.material) || auvent?.getObjectById(m.id)) return;
       o.matieres.push(m.material);
     });
     for (const m of o.matieres) m.transparent = true;
   }
-  return { soleil, occultants };
+  return { soleil, ambiance, occultants, leSaloon };
 }
 
 // Le segment caméra → perso coupe-t-il le contour, plus bas que le bâtiment ?
@@ -421,14 +440,20 @@ export function efface(occultants, camera, cible, dt) {
   const { x: ax, y: ay, z: az } = camera.position;
   const raccourci = 0.92;
   const bx = ax + (cible.x - ax) * raccourci, by = ay + (cible.y + 1 - ay) * raccourci, bz = az + (cible.z - az) * raccourci;
+  // Le bas de l'écran aussi : on suit le regard jusqu'au sol, pour qu'un toit juste sous la caméra ne masque pas la rue.
+  const vers = Math.hypot(cible.x - ax, cible.z - az) || 1;
+  const basEcran = Math.min(vers, ay / Math.tan(Math.max(0.05, Math.atan2(ay - cible.y - 1, vers) + camera.fov * (Math.PI / 360) * 0.85)));
+  const sx = ax + ((cible.x - ax) / vers) * basEcran, sz = az + ((cible.z - az) / vers) * basEcran;
   for (const o of occultants) {
-    o.vise = coupe(o.poly, ax, ay, az, bx, by, bz, o.h) ? 0.16 : 1;
+    o.vise = coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0.16 : 1;
     const avant = o.opacite;
     o.opacite += (o.vise - o.opacite) * Math.min(1, dt * 8);
     if (Math.abs(o.opacite - avant) < 0.001) continue;
     for (const m of o.matieres) {
       m.opacity = o.opacite;
       m.depthWrite = o.opacite > 0.95;
+      // L'encre ne fait que brouiller à travers un mur effacé.
+      if (m.side === THREE.BackSide) m.visible = o.opacite > 0.6;
     }
   }
 }

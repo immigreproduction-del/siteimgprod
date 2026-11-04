@@ -40,10 +40,10 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
   const parLesMarches = depuis(341, 335);
   marche(parLesMarches, 0, -1, 3);
   assert.ok(Math.abs(parLesMarches.y - 0.44) < 0.01, `les marches mènent au porche (y = ${parLesMarches.y})`);
-  const sansMarches = depuis(400, 335);
+  const sansMarches = depuis(405, 335);
   marche(sansMarches, 0, -1, 3);
   assert.equal(sansMarches.y, 0, "sans marches, le porche arrête");
-  const auSaut = depuis(400, 335);
+  const auSaut = depuis(405, 335);
   marche(auSaut, 0, -1, 0.5);
   marche(auSaut, 0, -1, 1, true);
   assert.ok(Math.abs(auSaut.y - 0.44) < 0.01, "un saut monte sur le porche");
@@ -73,6 +73,20 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
   const devant = depuis(215, 478);
   marche(devant, -1, 0, 4);
   assert.ok(Math.abs(devant.y - 0.6) < 0.01, `ses marches, côté est, mènent au porche (y = ${devant.y})`);
+}
+
+// L'escalier du saloon monte du porche au balcon, et le balcon se parcourt jusqu'à l'entrée, sans en tomber.
+{
+  const c = depuis(256, 143);
+  c.y = 0.44;
+  marche(c, 0, 1, 6);
+  assert.ok(Math.abs(c.y - P.SALOON.hBalcon) < 0.01, `l'escalier mène au balcon (y = ${c.y})`);
+  marche(c, 0.7, 0.7, 6);
+  marche(c, 1, 0, 6);
+  assert.ok(Math.abs(c.y - P.SALOON.hBalcon) < 0.01, `on reste sur le balcon (y = ${c.y})`);
+  assert.ok(enPlan(c)[0] > 400, "on longe le balcon jusqu'au bout est");
+  marche(c, 0, 1, 2);
+  assert.ok(enPlan(c)[1] < 315, "le garde-corps retient");
 }
 
 // Personne ne sort du plan, tant que les sorties de la ville n'existent pas.

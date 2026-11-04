@@ -10,7 +10,7 @@ export const HAUTEUR = 664;
 export const versMonde = (x, y) => [(x - LARGEUR / 2) * ECHELLE, (y - HAUTEUR / 2) * ECHELLE];
 export const rect = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
 
-export const DEPART = { x: 225, y: 365 };
+export const DEPART = { x: 341, y: 365 };
 
 const BOIS = "#8a6240", SOMBRE = "#5c4330", CLAIR = "#b08a5e", ROUGE = "#8e4a36", VERT = "#5f7350", GRIS = "#7b736a";
 
@@ -21,11 +21,11 @@ const BOIS = "#8a6240", SOMBRE = "#5c4330", CLAIR = "#b08a5e", ROUGE = "#8e4a36"
    marches : les marches, en contours, de la plus basse à la plus haute. */
 export const BATIMENTS = [
   {
-    id: "saloon", nom: "Saloon", couleur: ROUGE, h: 7, toit: "plat",
+    // Le saloon est construit sur mesure (saloon.js, données dans SALOON) : ici, juste ce qui arrête les persos.
+    id: "saloon", nom: "Saloon", surMesure: true, couleur: ROUGE, h: 7, toit: "plat", fronton: 10,
     poly: [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]],
-    face: { dir: "s", at: 282, de: 315, a: 382 }, fronton: 9.5, enseigne: "SALOON",
     porche: [[249, 142], [264, 142], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], [298, 315], [249, 265]],
-    deckH: 0.44, auvent: 3.5,
+    deckH: 0.44,
     marches: [{ poly: [[252, 286], [266, 277], [282, 297], [272, 308]], h: 0.22 }, { poly: rect(331, 315, 351, 322), h: 0.22 }],
   },
   {
@@ -104,6 +104,34 @@ export const BATIMENTS = [
   { id: "cabane", nom: "Cabane", couleur: ROUGE, h: 2.6, toit: "pente", faite: "ew", poly: rect(381, 82, 401, 102) },
 ];
 
+const SALOON_MURS = [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]];
+const SALOON_DECK = [[249, 142], [264, 142], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], [298, 315], [249, 265]];
+/* Les pièces du saloon. i : le numéro du mur, dans l'ordre de murs (0 nord, 1 est, 2 et 3 le décroché, 4 l'entrée au sud, 5 le pan coupé, 6 ouest). */
+export const SALOON = {
+  murs: SALOON_MURS, deck: SALOON_DECK, face: 4, hDeck: 0.44, hRez: 3.5, hBalcon: 3.82, hEtage: 7.2,
+  // Le balcon : le tour du porche, sans la bande de l'escalier.
+  balcon: [[249, 200], [264, 200], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], [298, 315], [249, 265]],
+  gardeBalcon: [[249, 205], [249, 265], [298, 315], [415, 315], [415, 266], [388, 266]],
+  poteauxBalcon: [[249, 225], [249, 265], [273, 290], [298, 315], [328, 315], [356, 315], [386, 315], [415, 315], [415, 290]],
+  poteaux: [[249, 225], [249, 265], [273, 290], [298, 315], [328, 315], [356, 315], [386, 315], [415, 315], [415, 290], [415, 267]],
+  // Il monte du coin nord du porche jusqu'au balcon.
+  escalier: { x1: 250, x2: 263, y1: 146, y2: 200, marches: 16 },
+  // En bas : on passe par les marches, par le pan coupé et par le bout est.
+  gardesBas: [[[351, 315], [395, 315]], [[331, 315], [298, 315], [286, 303]], [[249, 262], [249, 205]]],
+  fenetresRez: [
+    { x: 325, y: 282, i: 4 }, { x: 368, y: 282, i: 4 }, { x: 278, y: 246, i: 5 }, { x: 301, y: 268, i: 5 }, { x: 264, y: 205, i: 6 }, { x: 264, y: 170, i: 6 },
+    { x: 434, y: 170, i: 1 }, { x: 434, y: 225, i: 1 }, { x: 408, y: 266, i: 2 }, { x: 300, y: 131, i: 0 }, { x: 400, y: 131, i: 0 },
+  ],
+  fenetresEtage: [
+    { x: 325, y: 282, i: 4 }, { x: 368, y: 282, i: 4 }, { x: 306, y: 273, i: 5 }, { x: 264, y: 205, i: 6 }, { x: 264, y: 170, i: 6 },
+    { x: 434, y: 170, i: 1 }, { x: 434, y: 225, i: 1 }, { x: 408, y: 266, i: 2 }, { x: 300, y: 131, i: 0 }, { x: 350, y: 131, i: 0 }, { x: 400, y: 131, i: 0 },
+  ],
+  enseignes: { x: 282, y: 250, i: 5, textes: ["BEER", "WHISKEY", "CARD GAMES", "BILLIARDS"] },
+  tonneaux: [{ x: 304, y: 306, sol: 0.44 }, { x: 311, y: 309, sol: 0.44 }, { x: 362, y: 309, sol: 0.44 }, { x: 407, y: 275, sol: 0.44 }],
+  caisses: [{ x: 322, y: 307, sol: 0.44, c: 1 }, { x: 322, y: 307, sol: 1.44, c: 0.7, a: 0.4 }, { x: 370, y: 309, sol: 0.44, c: 0.9, a: 0.2 }],
+  abreuvoirs: [{ x1: 301, y1: 319, x2: 327, y2: 326 }],
+};
+
 // Clôtures et murets : des lignes de points, chacune avec sa hauteur.
 export const MURETS = [
   { nom: "enclos de la forge", couleur: ROUGE, h: 2.2, e: 3, points: [[330, 100], [248, 100], [248, 15], [350, 15], [350, 100]] },
@@ -164,6 +192,24 @@ export function solides() {
   out.push(prisme(PLATEFORME.poly, 0, PLATEFORME.h, "plateforme"));
   out.push(prisme(POTENCE.poly, 0, POTENCE.h, "potence"));
   for (const e of ESTRADES) out.push(prisme(e.poly, 0, e.h, "estrade"));
+  // Le saloon : le balcon, son garde-corps, l'escalier, les garde-corps du bas, et ce qui est posé dessus.
+  const S = SALOON;
+  const bande = (a, b, e, y0, y1, nom) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / len * e / 2, ny = (b[0] - a[0]) / len * e / 2;
+    out.push(prisme([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], y0, y1, nom));
+  };
+  out.push(prisme(S.balcon, S.hBalcon - 0.2, S.hBalcon, "balcon"));
+  for (let i = 1; i < S.gardeBalcon.length; i += 1) bande(S.gardeBalcon[i - 1], S.gardeBalcon[i], 2, S.hBalcon - 0.2, S.hBalcon + 1, "garde-corps du balcon");
+  const E = S.escalier;
+  for (let i = 0; i < E.marches; i += 1) {
+    const y1 = E.y1 + ((E.y2 - E.y1) * i) / E.marches, y2 = E.y1 + ((E.y2 - E.y1) * (i + 1)) / E.marches;
+    out.push(prisme(rect(E.x1, y1, E.x2, y2), 0, S.hDeck + ((S.hBalcon - S.hDeck) * (i + 1)) / E.marches, "escalier"));
+  }
+  for (const g of S.gardesBas) for (let i = 1; i < g.length; i += 1) bande(g[i - 1], g[i], 1.6, 0, S.hDeck + 0.9, "garde-corps");
+  for (const t of S.tonneaux) out.push(prisme(Array.from({ length: 10 }, (_, i) => [t.x + Math.cos(i * 0.628) * 3.2, t.y + Math.sin(i * 0.628) * 3.2]), 0, t.sol + 1, "tonneau"));
+  for (const c of S.caisses) out.push(prisme(rect(c.x - c.c * 3.7, c.y - c.c * 3.7, c.x + c.c * 3.7, c.y + c.c * 3.7), 0, c.sol + c.c, "caisse"));
+  for (const a of S.abreuvoirs) out.push(prisme(rect(a.x1, a.y1, a.x2, a.y2), 0, 0.55, "abreuvoir"));
   for (const c of [CHATEAU, CITERNE]) {
     const rond = Array.from({ length: 12 }, (_, i) => [c.x + Math.cos(i / 12 * Math.PI * 2) * c.r * 0.72, c.y + Math.sin(i / 12 * Math.PI * 2) * c.r * 0.72]);
     out.push(prisme(rond, c.pied, c.pied + 3, c === CHATEAU ? "château d'eau" : "citerne"));
