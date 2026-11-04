@@ -628,6 +628,8 @@
     }
     const sx = image.width / 3344;
     ctx.drawImage(image, 0, 0, W, (image.height / sx) * K);
+    // Deux miettes de l'ancien dessin restées tout en haut du ciel.
+    ctx.clearRect(0, 0, W, 7);
   }
 
   // Un câble : un trait sombre, un reflet clair.
@@ -647,6 +649,12 @@
     ctx.lineWidth = 1;
     ctx.translate(0, -0.8);
     ctx.stroke();
+    // Un fil de lune, sinon les sièges pendent dans le vide la nuit.
+    const dark = 1 - lightNow();
+    if (dark > 0.01) {
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 * dark})`;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -724,6 +732,7 @@
       bySeat.set(seatOfDepart(a.j, a.up), [person]);
     }
 
+    drawUnlit(ctx);
     drawSnow(ctx, t, false);
     drawSkiers(ctx, t);
 
@@ -738,6 +747,7 @@
     for (const [k, seat] of down) drawSeat(ctx, k, seat, bySeat.get(k) || [], t, now);
     if (!occluders && decor()) occluders = makeOccluders(decor());
     for (const o of occluders || []) ctx.drawImage(o.canvas, o.x, o.y, o.w, o.h);
+    drawLamps(ctx);
     // La montée, devant.
     drawCable(ctx, UP);
     for (const [k, seat] of up.sort((a, b) => a[1].d - b[1].d)) drawSeat(ctx, k, seat, bySeat.get(k) || [], t, now);
@@ -780,12 +790,12 @@
           ride.said = t;
           sfx("pa", 60, 0.7);
         }
-        speaker(ctx, ANNOUNCES[ride.line % ANNOUNCES.length], clamp((t - ride.said) / 0.3, 0, 1) * clamp((RIDE + TURN + 4 - ph) / 0.6, 0, 1));
+        ride.speak = [ANNOUNCES[ride.line % ANNOUNCES.length], clamp((t - ride.said) / 0.3, 0, 1) * clamp((RIDE + TURN + 4 - ph) / 0.6, 0, 1)];
       }
     }
     // Mon siège n'est pas encore à l'écran (il arrive de la gare, hors champ) : on me le dit.
     const wait = Math.ceil(departAt(ride.j) + (ride.up ? 1.7 : 0.5) - t);
-    if (!me.onSeat && wait > 0) caption(ctx, wait > 1 ? `Ton siège arrive dans ${wait} s` : "Ton siège arrive…");
+    if (!me.onSeat && wait > 0) ride.note = wait > 1 ? `Ton siège arrive dans ${wait} s` : "Ton siège arrive…";
     if (!ride.go && t >= ride.end) ride.go = ride.to === "station" ? "station" : "bottom";
   }
 
@@ -857,20 +867,204 @@
 
   function animateFront(ctx, t) {
     drawSnow(ctx, t, true);
+    applyNight(ctx);
+    // Les messages, par-dessus la nuit.
+    if (ride.speak) speaker(ctx, ...ride.speak);
+    if (ride.note) caption(ctx, ride.note);
+    ride.speak = null;
+    ride.note = null;
   }
 
-  // Le soir : les fenêtres du chalet s'allument.
-  function animateLight(ctx, t, sky) {
-    const night = clamp((0.8 - sky.light) / 0.5, 0, 1);
-    if (night <= 0) return;
+  // ---------- La nuit ----------
+  // Comme au Kafé et au saloon : une carte de lumière posée en « multiply » tout à la fin, sur le décor, les sièges et
+  // les passagers. Un bleu de lune partout (les lointains plus sombres) ; les seules lumières sont les vraies : la lampe
+  // de chaque pylône, qui éclaire le fût et une flaque de neige, et celle de l'avant-toit du chalet. Un passager entre
+  // dans la flaque de lumière, puis retourne au bleu. Aucune fenêtre allumée : le chalet est fermé. Rien le jour.
+  const lightNow = () => window.WorldSky?.state?.().light ?? 1;
+  const WARM = "255, 186, 116";
+  // [x, y de la lampe, taille, x, y du pied du pylône sur la neige]
+  const LAMPS = [[251, 123, 1, 249, 262], [846, 396, 0.92, 846, 552], [1211, 594, 0.55, 1211, 655]];
+  const PORCH = [66, 91];
+  // La pente, pour coucher les flaques de lumière dessus.
+  const SLOPE = Math.atan(0.43);
+
+  function glowOn(c, rgb, x, y, rx, ry, alpha, angle = 0) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.scale(rx, ry);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    g.addColorStop(0.45, `rgba(${rgb}, ${alpha * 0.42})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, 1, 0, TAU);
+    c.fill();
+    c.restore();
+  }
+
+  let nightMap = null;
+  function buildNightMap() {
+    const canvas = document.createElement("canvas");
+    canvas.width = W / 2;
+    canvas.height = H / 2;
+    const c = canvas.getContext("2d");
+    c.scale(0.5, 0.5);
+    // La lune sur la neige : de plus en plus sombre et bleu vers le fond de la vallée.
+    const air = c.createLinearGradient(0, 0, W, H * 0.6);
+    air.addColorStop(0, "rgb(92, 108, 176)");
+    air.addColorStop(0.55, "rgb(72, 88, 158)");
+    air.addColorStop(1, "rgb(50, 62, 128)");
+    c.fillStyle = air;
+    c.fillRect(0, 0, W, H);
+    // Les lampes remplacent le bleu là où elles éclairent (au lieu de s'y ajouter, qui virerait au blanc).
+    for (const [x, y, s, fx, fy] of LAMPS) {
+      // Le faisceau, du pylône à la neige (un dégradé en largeur : pas de bord net).
+      c.save();
+      c.translate(x, y);
+      const fall = fy - y;
+      c.scale(90 * s, fall);
+      const beam = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      beam.addColorStop(0, `rgba(${WARM}, .26)`);
+      beam.addColorStop(1, `rgba(${WARM}, 0)`);
+      c.fillStyle = beam;
+      c.beginPath();
+      c.moveTo(-0.06, 0);
+      c.lineTo(0.06, 0);
+      c.lineTo(1, 1);
+      c.lineTo(-1, 1);
+      c.closePath();
+      c.fill();
+      c.restore();
+      // Autour de la lampe, puis la flaque sur la pente.
+      glowOn(c, WARM, x, y, 70 * s, 70 * s, 0.8);
+      glowOn(c, WARM, fx, fy + 8 * s, 215 * s, 66 * s, 0.82, SLOPE);
+      glowOn(c, "255, 224, 180", fx, fy + 6 * s, 90 * s, 26 * s, 0.5, SLOPE);
+    }
+    // L'avant-toit du chalet : le mur, la balustrade, la neige en dessous.
+    glowOn(c, WARM, PORCH[0], PORCH[1] + 8, 62, 50, 0.85);
+    glowOn(c, WARM, PORCH[0] + 6, PORCH[1] + 42, 92, 26, 0.5, SLOPE);
+    // Le premier plan tombe dans le noir, pour que le regard aille à la ligne.
+    c.globalCompositeOperation = "multiply";
+    const corner = c.createRadialGradient(640, 300, 520, 640, 300, 1000);
+    corner.addColorStop(0, "rgb(255, 255, 255)");
+    corner.addColorStop(1, "rgb(140, 140, 176)");
+    c.fillStyle = corner;
+    c.fillRect(0, 0, W, H);
+    return canvas;
+  }
+
+  // Le ciel est transparent à ce stade (il est peint derrière, à la fin) : la carte n'est posée que sur ce qui est déjà
+  // dessiné, sinon elle boucherait le ciel.
+  let nightLayer = null;
+  function applyNight(ctx) {
+    const dark = 1 - lightNow();
+    if (dark <= 0.01) return;
+    nightMap ||= buildNightMap();
+    const { width, height } = ctx.canvas;
+    nightLayer ||= document.createElement("canvas");
+    if (nightLayer.width !== width || nightLayer.height !== height) {
+      nightLayer.width = width;
+      nightLayer.height = height;
+    }
+    const n = nightLayer.getContext("2d");
+    n.globalCompositeOperation = "copy";
+    n.drawImage(nightMap, 0, 0, width, height);
+    n.globalCompositeOperation = "destination-in";
+    n.drawImage(ctx.canvas, 0, 0);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = dark;
+    ctx.drawImage(nightLayer, 0, 0);
+    ctx.restore();
+  }
+
+  // Les fenêtres du chalet, peintes allumées sur l'illustration : éteintes la nuit. Les pixels chauds et clairs de chaque
+  // zone (en px de l'image) deviennent de la vitre sombre, ou le bois du mur là où c'était la lueur. Calculé une fois.
+  const GLASS = [70, 92, 150];
+  const WOOD = [112, 52, 62];
+  const UNLIT = [
+    { x: 18, y: 132, w: 24, h: 18, to: GLASS },
+    { x: 66, y: 134, w: 21, h: 36, to: GLASS },
+    { x: 86, y: 148, w: 15, h: 24, to: WOOD },
+    { x: 60, y: 174, w: 18, h: 16, to: GLASS },
+    { x: 86, y: 176, w: 14, h: 18, to: WOOD },
+    { x: 146, y: 184, w: 12, h: 14, to: GLASS },
+  ];
+  const smooth = (a, b, v) => {
+    const u = clamp((v - a) / (b - a), 0, 1);
+    return u * u * (3 - 2 * u);
+  };
+  let unlit = null;
+  function buildUnlit(image) {
+    const k = image.width / 2000;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(170 * k);
+    canvas.height = Math.round(205 * k);
+    const c = canvas.getContext("2d", { willReadFrequently: true });
+    c.drawImage(image, 0, 0);
+    const data = c.getImageData(0, 0, canvas.width, canvas.height);
+    const px = data.data;
+    const out = new Uint8ClampedArray(px.length);
+    for (const zone of UNLIT) {
+      for (let y = Math.round(zone.y * k); y < (zone.y + zone.h) * k && y < canvas.height; y += 1) {
+        for (let x = Math.round(zone.x * k); x < (zone.x + zone.w) * k && x < canvas.width; x += 1) {
+          const i = (y * canvas.width + x) * 4;
+          const w = smooth(50, 110, px[i] - px[i + 2]) * smooth(90, 150, px[i + 1]);
+          if (w <= 0) continue;
+          out[i] = zone.to[0];
+          out[i + 1] = zone.to[1];
+          out[i + 2] = zone.to[2];
+          out[i + 3] = 255 * w;
+        }
+      }
+    }
+    data.data.set(out);
+    c.putImageData(data, 0, 0);
+    return { canvas, scale: W / image.width };
+  }
+  function drawUnlit(ctx) {
+    const off = clamp((0.55 - lightNow()) / 0.3, 0, 1);
+    if (off <= 0 || !decor()) return;
+    unlit ||= buildUnlit(decor());
+    ctx.save();
+    ctx.globalAlpha = off;
+    ctx.drawImage(unlit.canvas, 0, 0, unlit.canvas.width * unlit.scale, unlit.canvas.height * unlit.scale);
+    ctx.restore();
+  }
+
+  // Les lampes elles-mêmes : un petit projecteur sous la crosse de chaque pylône, un autre sous l'avant-toit.
+  function drawLamp(ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = STEEL;
+    ctx.beginPath();
+    ctx.roundRect(-6, -8, 12, 8, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = lightNow() < 0.75 ? "#ffe6b0" : "#aeb6c4";
+    ctx.beginPath();
+    ctx.roundRect(-4.5, -2, 9, 3, 1.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Dessinées avant la montée : un passager passe devant la lampe et la cache.
+  function drawLamps(ctx) {
+    for (const [x, y, s] of LAMPS) drawLamp(ctx, x, y, s);
+    drawLamp(ctx, PORCH[0], PORCH[1], 0.7);
+    const on = clamp((0.75 - lightNow()) / 0.5, 0, 1);
+    if (on <= 0) return;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    for (const [x, y, r] of [[18, 84, 22], [46, 92, 20]]) {
-      const glow = ctx.createRadialGradient(x, y, 1, x, y, r);
-      glow.addColorStop(0, `rgba(255, 196, 110, ${0.55 * night})`);
-      glow.addColorStop(1, "rgba(255, 160, 80, 0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    for (const [x, y, s] of [...LAMPS, [...PORCH, 0.7]]) {
+      glowOn(ctx, WARM, x, y, 26 * s, 26 * s, 0.5 * on);
+      glowOn(ctx, "255, 240, 214", x, y, 8 * s, 8 * s, 0.85 * on);
     }
     ctx.restore();
   }
@@ -908,6 +1102,8 @@
     // On ne bouge pas, et la carte dessine elle-même les passagers sur leurs sièges (app.js).
     still: true,
     drawsPeople: true,
+    // La nuit est à elle (applyNight) : pas de voile sombre par-dessus (app.js).
+    ownNight: true,
     // Où les cartes voisines nous envoient : monter depuis le Pied des pistes, descendre depuis la Station.
     // (x = 640 n'est le code d'aucun départ : on n'a pas de siège avant d'en avoir pris un.)
     boardUp: { x: 640, y: 300, d: -1 },
@@ -924,7 +1120,6 @@
     paintBack,
     animate,
     animateFront,
-    animateLight,
     leave,
   });
 })();

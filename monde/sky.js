@@ -105,7 +105,7 @@
   // ---------- Dessin ----------
 
   // Le voile du soir et de la nuit, posé sur le décor seulement (source-atop).
-  function veil(ctx) {
+  function veil(ctx, ownNight = false) {
     const s = state();
     ctx.save();
     ctx.globalCompositeOperation = "source-atop";
@@ -114,7 +114,7 @@
       ctx.fillRect(0, 0, W, H);
     }
     const dark = 1 - s.light;
-    if (dark > 0.01) {
+    if (dark > 0.01 && !ownNight) {
       ctx.fillStyle = `rgba(10, 14, 46, ${0.6 * dark})`;
       ctx.fillRect(0, 0, W, H);
     }
