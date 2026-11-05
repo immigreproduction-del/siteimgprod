@@ -380,11 +380,11 @@ export function commode(F, x, z, a, o = {}) {
   F.sors();
 }
 export function poeleVentru(F, x, z, o = {}) {
-  const { y = 0, tuyau = 3.4 } = o;
+  const { y = 0, tuyau = 3.4, fonte = FER } = o;
   F.dans(x, y, z);
   F.boite("fer", 0.72, 0.03, 0.72, { y: 0.015, c: "#4a4034", ch: 0.004 });
   for (let k = 0; k < 4; k += 1) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; F.tube("fer", lisser([[Math.cos(a) * 0.2, 0.2, Math.sin(a) * 0.2, 0.02], [Math.cos(a) * 0.27, 0.08, Math.sin(a) * 0.27, 0.016], [Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3, 0.02]], 2), { c: FER, cotes: 5 }); }
-  F.tour("fer", [[0.2, 0.18, FER, true], [0.28, 0.24, FER], [0.34, 0.5, FER], [0.3, 0.76, FER], [0.34, 0.8, "#4a4a50", true], [0.34, 0.84, "#4a4a50", true], [0.2, 0.86, FER], [0.17, 1, FER], [0.2, 1.06, "#4a4a50", true], [0.08, 1.1, FER, true]], { segs: 16 });
+  F.tour("fer", [[0.2, 0.18, fonte, true], [0.28, 0.24, fonte], [0.34, 0.5, fonte], [0.3, 0.76, fonte], [0.34, 0.8, "#4a4a50", true], [0.34, 0.84, "#4a4a50", true], [0.2, 0.86, FER], [0.17, 1, FER], [0.2, 1.06, "#4a4a50", true], [0.08, 1.1, FER, true]], { segs: 16 });
   // La porte rougeoyante, le tuyau.
   F.boite("lueur", 0.14, 0.12, 0.02, { y: 0.48, z: 0.33, c: "#ff8a3a", ch: 0.004 });
   F.boite("fer", 0.2, 0.18, 0.02, { y: 0.48, z: 0.31, c: "#3a3a3e", ch: 0.004 });

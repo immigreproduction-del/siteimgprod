@@ -178,7 +178,7 @@ export const SALOON = {
     murs: S_MURS, terrasse: S_TERRASSE, balcon: S_BALCON, marches: S_MARCHES,
     hCeinture: [3.34, 3.62], hHaut: 6.7,
     // ---- Les fenêtres : le trou fait 76 cm de large. p : l'endroit, i : le mur.
-    fenetresRez: [[-7.97, -4.23, 8], [-7.97, -0.57, 8], [11.65, -8.23, 3], [11.65, 0.95, 3], [-6.76, 3.2, 7], [-4.03, 5.95, 7], [-1.31, 6.81, 6], [2.75, 6.81, 6]],
+    fenetresRez: [[-7.97, -4.23, 8], [-7.97, -0.57, 8], [11.65, -8.23, 3], [11.65, 0.95, 3], [-6.76, 3.2, 7], [-4.03, 5.95, 7], [-1.31, 6.81, 6], [2.75, 6.81, 6], [7.38, -10.33, 2]],
     fenetresEtage: [[-7.97, -7.6, 8], [-7.97, -3.6, 8], [-7.97, 0.65, 8], [11.65, -8.24, 3], [11.65, -3.7, 3], [11.65, 0.95, 3], [-6.78, 3.19, 7], [-4.04, 5.95, 7], [-0.49, 6.81, 6], [2.29, 6.81, 6], [7.38, -10.33, 2]],
     // Celle de derrière, fermée de lattes, et celle du bas, condamnée de planches en travers.
     fenetreLattes: [3.35, -11.23, 0],
