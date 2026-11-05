@@ -25,11 +25,11 @@ export const geoPommeau = () => geoDe("pommeau", GROS_POTEAU.map(([y, w]) => [y,
 export const geoPoteauPorche = () => geoDe("porche", POTEAU_PORCHE);
 
 // Ce qui change avec l'heure, pour toute la ville : les vitres, le verre des lanternes, et où sont les lanternes.
-export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [] };
-const VITRE_NUIT = new THREE.Color("#ffc873"), VITRE_JOUR = new THREE.Color("#2b3b55");
+export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [] };
+const VITRE_NUIT = new THREE.Color("#ffc873").multiplyScalar(2.6), VITRE_JOUR = new THREE.Color("#2b3b55");
 const LAMPE_JOUR = new THREE.Color("#7a5a2c");
 export function majLumieres(ciel) {
-  for (const v of MONDE.vitres) v.color.copy(VITRE_JOUR).lerp(VITRE_NUIT, ciel.fenetres);
+  K.GLOB.uFenetres.value = ciel.fenetres;
   for (const l of MONDE.lampes) l.color.copy(LAMPE_JOUR).lerp(VITRE_NUIT, ciel.lampes);
 }
 
@@ -65,7 +65,7 @@ export function atelier(groupe, couleurs = {}) {
   const uni = (couleur) => garde_(`u${couleur}`, () => K.toon(couleur));
   const bois = (couleur, opts = {}) => garde_(`p${couleur}${opts.debout}${opts.nb}`, () => K.planches(couleur, opts));
   const noir = new THREE.MeshBasicMaterial({ color: "#150d08" });
-  const vitre = new THREE.MeshBasicMaterial({ color: VITRE_JOUR.clone() });
+  const vitre = K.verre();
   const lampe = new THREE.MeshBasicMaterial({ color: LAMPE_JOUR.clone() });
   const porteBois = bois(c.bois, { debout: true, nb: 6 });
   MONDE.vitres.push(vitre);
@@ -198,6 +198,12 @@ export function atelier(groupe, couleurs = {}) {
     const { u, l: w, y0, y1, style = "simple" } = t;
     const cy = (y0 + y1) / 2;
     const fond = style === "noire" || style === "lattes" || style === "condamnee" || style === "barreaux" ? noir : vitre;
+    if (fond === vitre) {
+      r.updateWorldMatrix(true, false);
+      const centre = new THREE.Vector3(u, t.arche ? cy - w / 4 : cy, 0).applyMatrix4(r.matrixWorld);
+      const n = new THREE.Vector3(0, 0, 1).transformDirection(r.matrixWorld);
+      MONDE.fenetres.push({ x: centre.x, y: centre.y, z: centre.z, n: [n.x, n.y, n.z], hl: w / 2, hh: (t.arche ? y1 - y0 - w / 2 : y1 - y0) / 2, nx: t.nx ?? 1, ny: t.ny ?? 2 });
+    }
     if (t.arche) {
       const pts = [[u - w / 2, y0], [u + w / 2, y0]];
       for (let k = 0; k <= 10; k += 1) { const a = (k / 10) * Math.PI; pts.push([u + Math.cos(a) * (w / 2), y1 - w / 2 + Math.sin(a) * (w / 2)]); }

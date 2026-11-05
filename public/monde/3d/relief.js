@@ -1,0 +1,282 @@
+/* Armadillo en 3D — le relief de Cholla Springs, sans aucun dessin (rien ici ne dépend de Three.js ni de la page).
+   La ville est posée à plat au fond d'un large bassin. x vers l'est, z vers le sud, en mètres. Autour, à la place que leur donnent les deux jeux :
+   au nord le désert plat et les Twin Rocks ; au nord-est Hanging Rock ; à l'est la route qui monte vers MacFarlane's Ranch ; au sud-est Coot's Chapel ; au sud Two Crows, puis Del Lobo Rock ;
+   au sud-ouest les collines, Jorge's Gap, Mercer Station et Fort Mercer sur sa butte ; à l'ouest Odd Fellow's Rest et Ridgewood Farm, puis le mur édenté de Gaptooth Ridge ; au nord-ouest les falaises de Rattlesnake Hollow.
+   Les distances sont resserrées, comme dans le jeu : tout se voit de la ville et tout peut s'atteindre à pied. */
+
+const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mel = (a, b, t) => a + (b - a) * t;
+
+// ---------------------------------------------------------------------------------------- le bruit
+const TABLE = new Float32Array(4096);
+{
+  let g = 271828;
+  for (let i = 0; i < 4096; i += 1) { g = (g * 16807) % 2147483647; TABLE[i] = g / 2147483647; }
+}
+const h2 = (i, j) => TABLE[((i * 73 + j * 179 + (i >> 3) * 31) & 4095 + 4096) & 4095];
+function bruit(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = h2(ix, iy), b = h2(ix + 1, iy), c = h2(ix, iy + 1), d = h2(ix + 1, iy + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+export function fbm(x, y, oct = 4) {
+  let s = 0, a = 0.5, n = 0;
+  for (let i = 0; i < oct; i += 1) {
+    s += bruit(x + i * 17.3, y - i * 9.1) * a;
+    n += a;
+    a *= 0.5;
+    x *= 2.03;
+    y *= 2.03;
+  }
+  return s / n;
+}
+
+// ---------------------------------------------------------------------------------------- les lieux
+export const LIEUX = {
+  chapelle: { x: 430, z: 330, nom: "Coot's Chapel" },
+  corbeaux: { x: -8, z: 590, nom: "Two Crows" },
+  mercer: { x: -560, z: 900, nom: "Mercer Station" },
+  cimetiere: { x: -420, z: -55, nom: "Odd Fellow's Rest" },
+  ferme: { x: -880, z: -190, nom: "Ridgewood Farm" },
+  fort: { x: -1750, z: 1500, nom: "Fort Mercer" },
+  pendu: { x: 590, z: -600, nom: "Hanging Rock" },
+  jumeauxA: { x: 60, z: -930, nom: "Twin Rocks" },
+  jumeauxB: { x: 300, z: -990, nom: "Twin Rocks" },
+};
+
+/* Les formes : x, z, demi-axes, hauteur, rotation. hard : la raideur de la falaise. talus : la largeur de l'éboulis. */
+const FORMES = [
+  // Les Twin Rocks : deux grands rochers de part et d'autre d'une brèche, au nord. La silhouette qu'on reconnaît de la ville.
+  { x: 60, z: -930, rx: 88, rz: 74, h: 158, rot: 0.2, talus: 0.6, cime: 0.34, s: 11 },
+  { x: 300, z: -990, rx: 104, rz: 82, h: 188, rot: -0.3, talus: 0.6, cime: 0.3, s: 23 },
+  // Les mesas à mi-distance, celles qu'on voit au bout des rues sur les dessins : rose saumon, sommet plat, un peu de maquis.
+  { x: -640, z: -600, rx: 240, rz: 118, h: 84, rot: 0.5, talus: 0.5, s: 3 },
+  { x: -180, z: -1400, rx: 340, rz: 140, h: 118, rot: -0.1, talus: 0.5, s: 7 },
+  { x: 900, z: -240, rx: 230, rz: 170, h: 100, rot: 0.35, talus: 0.55, s: 5 },
+  { x: 1320, z: -760, rx: 320, rz: 180, h: 142, rot: -0.5, talus: 0.5, s: 31 },
+  { x: 800, z: 800, rx: 190, rz: 126, h: 66, rot: 0.8, talus: 0.6, s: 13 },
+  { x: 1500, z: 420, rx: 280, rz: 190, h: 130, rot: 0.1, talus: 0.5, s: 17 },
+  // Hanging Rock : une arête basse et tourmentée.
+  { x: 610, z: -640, rx: 92, rz: 34, h: 30, rot: -0.7, talus: 0.7, cime: 0.5, s: 19 },
+  // Two Crows : un affleurement.
+  { x: 30, z: 640, rx: 56, rz: 30, h: 22, rot: 0.25, talus: 0.9, cime: 0.6, s: 29 },
+  // Le sud : Del Lobo Rock, le gros sommet en falaises, et ses voisines.
+  { x: 340, z: 2350, rx: 520, rz: 360, h: 340, rot: 0.3, talus: 0.5, cime: 0.36, s: 37 },
+  { x: -520, z: 2500, rx: 420, rz: 240, h: 190, rot: -0.2, talus: 0.5, s: 41 },
+  { x: 1400, z: 2200, rx: 500, rz: 240, h: 210, rot: 0.5, talus: 0.5, s: 43 },
+  // Le sud-ouest : les collines, puis la butte de Fort Mercer.
+  { x: -1750, z: 1500, rx: 190, rz: 150, h: 92, rot: 0.2, talus: 0.9, s: 47 },
+  { x: -1150, z: 1250, rx: 230, rz: 120, h: 54, rot: 0.7, talus: 0.9, s: 53 },
+  { x: -900, z: 1750, rx: 300, rz: 160, h: 80, rot: -0.3, talus: 0.8, s: 59 },
+  // Le nord-ouest : le mur de Rattlesnake Hollow.
+  { x: -1900, z: -1780, rx: 780, rz: 170, h: 196, rot: 0.75, talus: 0.5, s: 61 },
+  { x: -1100, z: -2300, rx: 520, rz: 150, h: 170, rot: 0.25, talus: 0.5, s: 67 },
+  // Le nord lointain.
+  { x: 500, z: -2650, rx: 760, rz: 190, h: 220, rot: -0.1, talus: 0.5, s: 71 },
+  { x: 2100, z: -2000, rx: 620, rz: 220, h: 280, rot: 0.6, talus: 0.5, s: 73 },
+  // L'est lointain.
+  { x: 3000, z: 200, rx: 520, rz: 900, h: 300, rot: 0.05, talus: 0.5, s: 79 },
+];
+// Gaptooth Ridge : une longue barre à l'ouest, et ses dents : des brèches régulières qui lui ont donné son nom.
+const GAPTOOTH = { x: -3100, z: -100, long: 2100, large: 300, h: 300, dents: 9 };
+
+// Le dessin d'une forme : le talus, puis la falaise, puis le plateau. Le bord est mangé par le bruit.
+function forme(f, x, z) {
+  const dx = x - f.x, dz = z - f.z;
+  if (Math.abs(dx) > f.rx * 3 + f.rz * 2 || Math.abs(dz) > f.rx * 2 + f.rz * 3) return 0;
+  const c = Math.cos(f.rot), s = Math.sin(f.rot);
+  const u = (dx * c + dz * s) / f.rx, v = (-dx * s + dz * c) / f.rz;
+  const a = Math.atan2(v, u);
+  const q = Math.hypot(u, v);
+  const talus = f.talus ?? 0.5;
+  if (q > 1.05 + talus * 1.6) return 0;
+  // Le contour : des lobes, des baies, des éperons.
+  const bord = 1 + (fbm(Math.cos(a) * 1.6 + f.s, Math.sin(a) * 1.6 - f.s, 4) - 0.5) * 0.85 + (fbm(x * 0.012 + f.s, z * 0.012, 3) - 0.5) * 0.45;
+  const r = q / bord;
+  const cime = f.cime ?? 0.92;
+  // Les couches : la falaise tombe par ressauts.
+  const hPied = f.h * 0.3 * lisse(1 + talus * 1.1, 1, r);
+  const fal = lisse(1, 0.9, r);
+  const ressauts = fal <= 0 ? 0 : Math.min(1, Math.floor(fal * 5) / 5 * 0.32 + fal * 0.68);
+  let y = hPied + (f.h - hPied) * ressauts;
+  if (r < 0.92) {
+    if (cime < 0.7) y = f.h * (0.92 + (1 - lisse(0, 0.92, r)) * 0.08 + (fbm(x * 0.03, z * 0.03, 3) - 0.5) * 0.4); // les rochers qui finissent en pointe
+    else y = f.h * (1 + (fbm(x * 0.012 + f.s, z * 0.012, 3) - 0.5) * 0.08);
+  }
+  return y;
+}
+function gaptooth(x, z) {
+  const g = GAPTOOTH;
+  const dz = (z - g.z) / g.long;
+  if (Math.abs(dz) > 1.2) return 0;
+  const ax = g.x + Math.sin(dz * 2.4) * 240;
+  const dx = Math.abs(x - ax) / (g.large * (1 + (fbm(z * 0.002, 3.1, 3) - 0.5) * 0.6));
+  if (dx > 2.3) return 0;
+  const fin = lisse(1.15, 0.95, Math.abs(dz));
+  const hPied = g.h * 0.3 * lisse(2.1, 1, dx);
+  const fal = lisse(1, 0.86, dx);
+  // Les dents : une brèche sur deux, plus ou moins profonde.
+  const t = (dz * 0.5 + 0.5) * g.dents;
+  const dent = lisse(0.34, 0.2, Math.abs((t % 1) - 0.5) * (fbm(Math.floor(t) * 3.1, 1.7, 2) * 0.6 + 0.8));
+  const hd = g.h * (1 - dent * 0.62) * (1 + (fbm(z * 0.006, 1.3, 3) - 0.5) * 0.4);
+  return (hPied + (hd - hPied) * fal) * fin;
+}
+
+// ---------------------------------------------------------------------------------------- les lignes : la voie, les routes, les lits de rivière à sec
+// La voie : elle longe la ville à l'ouest ; au nord, elle s'en va vers l'est (MacFarlane's Ranch) ; au sud, vers le sud-ouest (Two Crows, Mercer Station, Benedict Point).
+export const VOIE = [
+  [2600, -1050], [1900, -1130], [1250, -1090], [760, -950], [340, -740], [90, -560], [-34, -380], [-58, -240], [-66, -106], [-66, -60], [-66, -18], [-66, 19], [-66, 37], [-66, 60], [-67, 90], [-69, 127], [-74, 190], [-92, 300],
+  [-150, 460], [-250, 640], [-400, 790], [-560, 880], [-800, 980], [-1100, 1050], [-1500, 1180], [-2200, 1250],
+];
+export const ROUTES = [
+  // La route de l'est : elle sort de la grande rue et monte la grande côte vers MacFarlane's Ranch.
+  { l: 7, p: [[60, 3], [110, -18], [220, -30], [420, -60], [640, -30], [860, 70], [1100, 90], [1500, 130], [2400, 60]] },
+  // La route du nord-est, celle de la diligence.
+  { l: 5, p: [[73, -40], [120, -70], [240, -160], [420, -340], [600, -520], [820, -900], [1100, -1500]] },
+  // Vers Coot's Chapel, au sud-est.
+  { l: 4, p: [[40, 40], [90, 90], [200, 180], [330, 270], [410, 322]] },
+  // Vers le sud : Two Crows, puis le Rio Bravo.
+  { l: 4.5, p: [[-40, 45], [-46, 110], [-40, 240], [-30, 400], [-14, 560], [40, 760], [120, 1100], [170, 1700], [120, 2300]] },
+  // Vers l'ouest : Odd Fellow's Rest, puis Ridgewood Farm.
+  { l: 4, p: [[-68, -20], [-140, -28], [-280, -48], [-400, -60], [-640, -120], [-860, -190], [-1200, -240], [-2000, -180]] },
+];
+// Les lits de rivière à sec : Jorge's Gap au sud-ouest, un autre qui passe au sud et à l'est de la ville.
+export const ARROYOS = [
+  { l: 11, prof: 3.4, p: [[-1500, 1020], [-1180, 880], [-920, 720], [-690, 560], [-480, 470], [-310, 300], [-250, 170], [-300, 40], [-210, -120], [-260, -260], [-180, -470]] },
+  { l: 8, prof: 2.4, p: [[1200, 440], [960, 470], [720, 400], [540, 480], [380, 470], [210, 330], [120, 300], [10, 330], [-120, 300], [-250, 170]] },
+  { l: 6, prof: 1.8, p: [[640, -560], [500, -420], [360, -360], [260, -220], [190, -190], [150, -110]] },
+];
+function versSegment(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax, vz = bz - az;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz || 1)));
+  const dx = px - ax - vx * t, dz = pz - az - vz * t;
+  return dx * dx + dz * dz;
+}
+function versLigne(pts, x, z) {
+  let m = Infinity;
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1], b = pts[i];
+    const minx = Math.min(a[0], b[0]), maxx = Math.max(a[0], b[0]), minz = Math.min(a[1], b[1]), maxz = Math.max(a[1], b[1]);
+    const r = Math.sqrt(m);
+    if (x < minx - r || x > maxx + r || z < minz - r || z > maxz + r) continue;
+    const d = versSegment(x, z, a[0], a[1], b[0], b[1]);
+    if (d < m) m = d;
+  }
+  return Math.sqrt(m);
+}
+// Les méandres : un peu de bruit sur la distance fait onduler le lit.
+const distArroyo = (a, x, z) => versLigne(a.p, x + (fbm(x * 0.009, z * 0.009, 2) - 0.5) * 70, z + (fbm(z * 0.009, x * 0.009, 2) - 0.5) * 70);
+
+// ---------------------------------------------------------------------------------------- la hauteur
+// Le rectangle de la ville, où tout reste à plat. Passé cela, le terrain se met à vivre.
+const VILLE = { x: 92, z: 62 };
+export function masqueVille(x, z) {
+  const dx = Math.max(0, Math.abs(x) - VILLE.x), dz = Math.max(0, Math.abs(z) - VILLE.z);
+  return lisse(0, 125, Math.hypot(dx, dz));
+}
+function ondulations(x, z) {
+  // Au nord, le bassin reste presque plat. Au sud-ouest, les collines se lèvent ; à l'est, la grande côte.
+  const nord = lisse(-200, -700, z);
+  const sudOuest = lisse(150, 900, -x + z * 0.8);
+  const est = lisse(200, 750, x);
+  const ampleur = mel(1, 0.42, nord) + sudOuest * 1.5 + est * 1.1;
+  let y = (fbm(x * 0.0032 + 7, z * 0.0032, 4) - 0.5) * 44 * ampleur;
+  y += (fbm(x * 0.012, z * 0.012 + 3, 3) - 0.5) * 9 * ampleur;
+  y += (fbm(x * 0.05 + 11, z * 0.05, 2) - 0.5) * 1.5;
+  // Les dunes basses : du sable poussé par le vent d'ouest.
+  y += Math.sin((x + z * 0.4) * 0.05 + fbm(x * 0.01, z * 0.01, 2) * 8) * 0.28 * (1 - nord * 0.5);
+  // La grande côte de l'est, celle que descend la route.
+  y += est * 26 * lisse(450, 1100, x);
+  y -= 2;
+  return y;
+}
+
+export function hauteurBrute(x, z) {
+  const m = masqueVille(x, z);
+  let y = 0;
+  if (m > 0) {
+    y = ondulations(x, z);
+    let dessus = 0;
+    for (const f of FORMES) dessus = Math.max(dessus, forme(f, x, z));
+    if (x < -1600) dessus = Math.max(dessus, gaptooth(x, z));
+    // Les formes se posent sur le sol, sans s'y ajouter à plat.
+    y = Math.max(y, y * 0.5 + dessus) ;
+    // Les lits à sec.
+    for (const a of ARROYOS) {
+      const d = distArroyo(a, x, z);
+      if (d < a.l * 2.4) y -= a.prof * (1 - lisse(a.l * 0.45, a.l * 2.4, d));
+    }
+    y *= m;
+  }
+  // Les routes et la voie aplanissent ce qu'elles traversent.
+  return y;
+}
+
+// La voie et les routes : on adoucit ce qu'elles traversent. On lit la hauteur le long de la ligne, très lissée, puis on y ramène le terrain tout près.
+const lignesPlates = (() => {
+  const faire = (pts, largeur, lissage) => {
+    const hs = pts.map(([x, z]) => hauteurBrute(x, z));
+    const seg = [];
+    for (let i = 1; i < pts.length; i += 1) {
+      const ya = (hs[Math.max(0, i - 2)] + hs[i - 1] + hs[i]) / 3, yb = (hs[i - 1] + hs[i] + hs[Math.min(hs.length - 1, i + 1)]) / 3;
+      seg.push({ a: pts[i - 1], b: pts[i], ya, yb });
+    }
+    return { seg, largeur, lissage };
+  };
+  return [faire(VOIE, 7, 16), ...ROUTES.map((r) => faire(r.p, r.l * 1.3, r.l * 3.5))];
+})();
+function aplanir(x, z, y) {
+  let res = y;
+  for (const l of lignesPlates) {
+    for (const s of l.seg) {
+      const mx = Math.min(s.a[0], s.b[0]) - l.lissage - l.largeur, Mx = Math.max(s.a[0], s.b[0]) + l.lissage + l.largeur;
+      if (x < mx || x > Mx) continue;
+      const mz = Math.min(s.a[1], s.b[1]) - l.lissage - l.largeur, Mz = Math.max(s.a[1], s.b[1]) + l.lissage + l.largeur;
+      if (z < mz || z > Mz) continue;
+      const vx = s.b[0] - s.a[0], vz = s.b[1] - s.a[1];
+      const t = Math.max(0, Math.min(1, ((x - s.a[0]) * vx + (z - s.a[1]) * vz) / (vx * vx + vz * vz || 1)));
+      const d = Math.hypot(x - s.a[0] - vx * t, z - s.a[1] - vz * t);
+      const k = 1 - lisse(l.largeur, l.largeur + l.lissage, d);
+      if (k > 0) res = mel(res, mel(s.ya, s.yb, t), k);
+    }
+  }
+  return res;
+}
+export const hauteurPourMaillage = (x, z) => aplanir(x, z, hauteurBrute(x, z)) * masqueVille(x, z);
+
+// ---------------------------------------------------------------------------------------- la hauteur en jeu : une grille lue à la volée, pour le perso et ce qu'on pose au sol
+const N = 512, COTE = 3000; // ±1500 m
+let grille = null;
+function preparer() {
+  grille = new Float32Array((N + 1) * (N + 1));
+  for (let j = 0; j <= N; j += 1) {
+    for (let i = 0; i <= N; i += 1) {
+      grille[i + j * (N + 1)] = hauteurPourMaillage((i / N - 0.5) * COTE, (j / N - 0.5) * COTE);
+    }
+  }
+}
+export function hauteur(x, z) {
+  if (Math.abs(x) <= VILLE.x && Math.abs(z) <= VILLE.z) return 0;
+  if (!grille) preparer();
+  const u = (x / COTE + 0.5) * N, v = (z / COTE + 0.5) * N;
+  if (u < 0 || v < 0 || u >= N || v >= N) return hauteurPourMaillage(x, z);
+  const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+  const a = grille[i + j * (N + 1)], b = grille[i + 1 + j * (N + 1)], c = grille[i + (j + 1) * (N + 1)], d = grille[i + 1 + (j + 1) * (N + 1)];
+  return (a + (b - a) * fu + (c - a) * fv + (a - b - c + d) * fu * fv) * (masqueVille(x, z) > 0 ? 1 : 0);
+}
+// La pente, pour éviter de poser un cactus sur une falaise.
+export function pente(x, z, e = 4) {
+  return Math.hypot(hauteur(x + e, z) - hauteur(x - e, z), hauteur(x, z + e) - hauteur(x, z - e)) / (2 * e);
+}
+// À quel point on est dans un lit de rivière à sec (0 à 1) : sert au dessin du sol et à la flore.
+export function dansArroyo(x, z) {
+  let k = 0;
+  for (const a of ARROYOS) {
+    const d = distArroyo(a, x, z);
+    if (d < a.l * 1.5) k = Math.max(k, 1 - lisse(a.l * 0.5, a.l * 1.5, d));
+  }
+  return k;
+}
+export const LIGNES = { VOIE, ROUTES, ARROYOS, versLigne };

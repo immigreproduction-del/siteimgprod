@@ -10,20 +10,21 @@ import { decor } from "./decor.js";
 
 const { versMonde: M } = P;
 
-export function construire(scene) {
-  scene.fog = new THREE.Fog("#e9d8b8", 240, 1250);
+export function construire(scene, qualite = { ombre: 4096 }) {
   const ambiance = new THREE.HemisphereLight("#fff4df", "#b98a5e", 1.5);
   scene.add(ambiance);
   const soleil = new THREE.DirectionalLight("#fff0d6", 2.3);
   soleil.castShadow = true;
   // Une seule carte d'ombres pour toute la ville, refaite seulement quand le soleil a bougé (voir ciel.js).
-  soleil.shadow.mapSize.set(4096, 4096);
-  Object.assign(soleil.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 1, far: 300 });
-  soleil.shadow.bias = -0.0006;
+  soleil.shadow.mapSize.set(qualite.ombre, qualite.ombre);
+  Object.assign(soleil.shadow.camera, { left: -125, right: 125, top: 125, bottom: -125, near: 1, far: 520 });
+  soleil.shadow.bias = -0.0004;
+  soleil.shadow.normalBias = 0.03;
+  soleil.shadow.radius = 1.2;
   soleil.shadow.autoUpdate = false;
   scene.add(soleil, soleil.target);
 
-  const leDecor = decor(scene);
+  const leDecor = decor(scene, qualite);
   const occultants = [];
   const ajoute = (groupe, poly, h) => {
     if (groupe.userData.auvent) K.fusionner(groupe.userData.auvent);
@@ -77,12 +78,21 @@ export function efface(occultants, camera, cible, dt) {
   const bx = ax + (cible.x - ax) * raccourci, by = ay + (cible.y + 1 - ay) * raccourci, bz = az + (cible.z - az) * raccourci;
   // Le bas de l'écran aussi : on suit le regard jusqu'au sol, pour qu'un toit juste sous la caméra ne masque pas la rue.
   const vers = Math.hypot(cible.x - ax, cible.z - az) || 1;
-  const basEcran = Math.min(vers, ay / Math.tan(Math.max(0.05, Math.atan2(ay - cible.y - 1, vers) + camera.fov * (Math.PI / 360) * 0.85)));
+  const basAngle = camera.userData.basAngle ?? (Math.atan2(ay - cible.y - 1, vers) + camera.fov * (Math.PI / 360) * 0.85);
+  const basEcran = Math.min(vers, ay / Math.tan(Math.max(0.05, basAngle)));
   const sx = ax + ((cible.x - ax) / vers) * basEcran, sz = az + ((cible.z - az) / vers) * basEcran;
   for (const o of occultants) {
-    o.vise = coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0.16 : 1;
+    // Ce qui cache le perso s'en va tout à fait : sur un dessin, on n'aurait pas dessiné ce premier plan. Pas de fantôme.
+    o.vise = coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0 : 1;
     const avant = o.opacite;
-    o.opacite += (o.vise - o.opacite) * Math.min(1, dt * 8);
+    o.opacite += (o.vise - o.opacite) * Math.min(1, dt * 11);
+    if (o.groupe) {
+      const cache = o.opacite < 0.02;
+      for (const c of o.groupe.children) {
+        if (c === o.groupe.userData.auvent) continue;
+        c.visible = !cache;
+      }
+    }
     if (Math.abs(o.vise - o.opacite) < 0.01) o.opacite = o.vise;
     if (o.opacite === avant) continue;
     for (const m of o.matieres) {

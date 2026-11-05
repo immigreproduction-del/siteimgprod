@@ -14,12 +14,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
 .aide .heure { display: grid; gap: 2px; margin-top: 4px; pointer-events: auto; }
 .aide .heure input { width: 100%; accent-color: #e0a860; }
 
-/* Le voile du dessin : les bords de l'image plus chauds et un peu plus sombres. Rien à calculer pour la carte graphique. */
-body::after {
-  content: ""; position: fixed; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at center, rgba(120, 60, 20, 0) 58%, rgba(70, 28, 8, 0.2) 100%); /* vignette */
-}
-
 .voile { position: fixed; inset: 0; background: #120a06; opacity: 0; pointer-events: none; transition: opacity 0.16s linear; }
 .voile.noir { opacity: 1; }
 .nom-piece { position: fixed; right: 18px; top: 16px; color: #f6ead6; font: 700 22px "Oswald", Impact, sans-serif; letter-spacing: 0.04em; text-shadow: 0 2px 0 #241610, 0 0 12px rgba(0, 0, 0, 0.5); pointer-events: none; }
+
+.aide.cachee { display: none; }
+#ouvrir-reglages { pointer-events: auto; margin-top: 4px; padding: 3px 8px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.14); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#ouvrir-reglages:hover { background: rgba(255, 255, 255, 0.24); }
+#reglages { display: none; position: fixed; right: 16px; top: 52px; max-height: calc(100vh - 80px); overflow: auto; padding: 12px 14px; border-radius: 10px; background: rgba(35, 25, 18, 0.86); color: #f6ead6; font: 13px/1.4 system-ui, sans-serif; }
+#reglages.ouvert { display: grid; gap: 12px; }
+#reglages .bloc { display: grid; gap: 3px; }
+#reglages strong { font-size: 13px; margin-bottom: 2px; color: #e7c48c; }
+#reglages button { padding: 4px 9px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#reglages button:hover { background: rgba(255, 255, 255, 0.18); }
+#reglages button.choisi { background: #c98a44; color: #241610; font-weight: 600; }

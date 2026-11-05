@@ -2,10 +2,10 @@
    solides() dans plan.js). On marche sur le dessus de ceux qu'on peut enjamber, les autres arrêtent : une seule règle
    pour le sol, les porches, les marches, les caisses et les toits. Rien ici ne dépend de Three.js ni de la page. */
 
-export const RAYON = 0.32;      // l'empreinte du perso, en mètres
-export const TAILLE = 1.7;      // sa hauteur
+export const RAYON = 0.26;      // l'empreinte du perso, en mètres
+export const TAILLE = 1.3;      // sa hauteur : comme dans le jeu en 2D, il fait un peu plus de la moitié d'une porte
 export const ENJAMBE = 0.26;    // ce qu'on monte sans sauter : une marche
-export const MARCHE = 4.4;      // m/s
+export const MARCHE = 4;        // m/s ; en courant, un peu moins du double
 export const SAUT = 6.6;        // m/s : environ un mètre de haut
 export const GRAVITE = 22;      // m/s²
 const ACCEL = 34;               // m/s² : on démarre et on s'arrête vite, comme dans le jeu en 2D
@@ -51,7 +51,7 @@ const pres = (s, x, z, r) => x > s.minX - r && x < s.maxX + r && z > s.minZ - r 
 
 // La hauteur du sol sous le perso : le plus haut dessus qu'il peut atteindre depuis y.
 export function solSous(solides, x, z, y, r = RAYON * 0.7) {
-  let h = 0;
+  let h = solides.relief ? solides.relief(x, z) : 0;
   for (const s of solides) {
     if (s.y1 <= h || s.y1 > y + ENJAMBE || !pres(s, x, z, r)) continue;
     if (touche(s.poly, x, z, r)) h = s.y1;
@@ -86,7 +86,8 @@ function petitPas(c, envie, solides, limites) {
   const dt = PAS;
   c.temps += dt;
   // envie : la direction voulue, de longueur 0 à 1.
-  const vise = { x: envie.x * MARCHE, z: envie.z * MARCHE };
+  const allure = envie.course ? 1.85 : 1;
+  const vise = { x: envie.x * MARCHE * allure, z: envie.z * MARCHE * allure };
   const dvx = vise.x - c.vx, dvz = vise.z - c.vz;
   const d = Math.hypot(dvx, dvz);
   const max = ACCEL * (c.sol ? 1 : 0.45) * dt;
@@ -100,9 +101,16 @@ function petitPas(c, envie, solides, limites) {
   }
   c.sautDemande = Boolean(envie.saut);
 
+  const avantX = c.x, avantZ = c.z;
   c.x += c.vx * dt;
   c.z += c.vz * dt;
   repousse(solides, c);
+  // Une paroi trop raide arrête : on ne grimpe pas une falaise en marchant.
+  if (solides.relief) {
+    const ici = solides.relief(avantX, avantZ), la = solides.relief(c.x, c.z);
+    const d = Math.hypot(c.x - avantX, c.z - avantZ);
+    if (d > 0 && (la - ici) / d > 1.25) { c.x = avantX; c.z = avantZ; c.vx = 0; c.vz = 0; }
+  }
   if (limites) {
     c.x = Math.max(limites.minX, Math.min(limites.maxX, c.x));
     c.z = Math.max(limites.minZ, Math.min(limites.maxZ, c.z));

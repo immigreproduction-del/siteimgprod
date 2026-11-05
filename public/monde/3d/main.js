@@ -1,29 +1,54 @@
-/* Armadillo en 3D — la page d'essai : la boucle, le clavier, la caméra. On y marche seul, rien n'est envoyé au serveur. */
+/* Armadillo en 3D — la page d'essai : la boucle, le clavier, la caméra, les réglages. On y marche seul, rien n'est envoyé au serveur. */
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
+import * as K from "./kit.js";
 import { construire, efface } from "./scene.js";
-import { majLumieres } from "./pieces.js";
+import { majLumieres, MONDE } from "./pieces.js";
 import { creerVie } from "./vie.js";
 import { creerCorps, pas, prepare, solSous } from "./physique.js";
 import { creerPerso } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
 import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece } from "./interieurs-plan.js";
 import { construirePiece } from "./interieurs.js";
+import { creerRendu, STYLES, QUALITES } from "./rendu.js";
+import * as R from "./relief.js";
 
 const parametres = new URLSearchParams(location.search);
+const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
+const ecrireReglage = (cle, v) => { try { localStorage.setItem(`armadillo3d-${cle}`, v); } catch {} };
+
 // Les enseignes sont peintes avec la police du jeu : on l'attend pour les dessiner.
 await document.fonts.load('700 64px "Oswald"').catch(() => {});
 const toile = document.querySelector("#monde");
-const renderer = new THREE.WebGLRenderer({ canvas: toile, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: toile, antialias: false, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.info.autoReset = false;
+
+/* Les vues proposées. Celles marquées « droites » gardent les verticales droites, comme un dessinateur : la caméra reste à l'horizontale et l'image glisse (un objectif à décentrement).
+   C'est ce qui rapproche le plus la 3D des illustrations du Kafmonde. */
+const CAMERAS = {
+  illustration: { nom: "Illustration (verticales droites)", fov: 30, distance: 15.5, tangage: 0.13, droites: true, pied: -0.66, zoom: [7, 34], tangageMax: 0.75, tangageMin: 0.05 },
+  cote: { nom: "De côté, comme le jeu 2D", fov: 24, distance: 21, tangage: 0.1, droites: true, pied: -0.68, zoom: [10, 40], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.05, tangageMax: 0.4 },
+  oblique: { nom: "Vue plongeante 2D (type RPG)", fov: 18, distance: 44, tangage: 0.68, droites: true, pied: -0.25, zoom: [18, 80], tangageMin: 0.3, tangageMax: 1.1 },
+  iso: { nom: "Isométrique", fov: 6.5, distance: 150, tangage: 0.62, droites: false, zoom: [70, 280], pasLacet: Math.PI / 4, lacetFixe: Math.PI / 4, tangageMin: 0.5, tangageMax: 0.9 },
+  libre: { nom: "Perspective classique", fov: 40, distance: 15, tangage: 0.2, droites: false, zoom: [5, 34], tangageMin: 0.1, tangageMax: 1.2 },
+};
+let idCamera = parametres.get("camera") || lireReglage("camera", "illustration");
+if (!CAMERAS[idCamera]) idCamera = "illustration";
+let idStyle = parametres.get("style") || lireReglage("style", "kafmonde");
+if (!STYLES[idStyle]) idStyle = "kafmonde";
+let idQualite = parametres.get("qualite") || lireReglage("qualite", "haute");
+if (!QUALITES[idQualite]) idQualite = "haute";
+const rendu = creerRendu(renderer, idQualite, idStyle);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 0.3, 1400);
-const { soleil, ambiance, occultants, leSaloon, leDecor } = construire(scene);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 8000);
+const { soleil, ambiance, occultants, leSaloon, leDecor } = construire(scene, QUALITES[idQualite]);
 const ciel = creerCiel(scene, soleil, ambiance);
 const solides = prepare(P.solides());
+solides.relief = R.hauteur;
 
 const [dx, dz] = P.versMonde(P.DEPART.x, P.DEPART.y);
 const corps = creerCorps(dx, dz);
@@ -33,8 +58,19 @@ const perso = creerPerso(scene);
 const vie = creerVie(scene, leDecor, solides);
 
 // La caméra : elle tourne autour du perso. lacet 0 = on regarde vers le nord.
-const vue = { lacet: P.DEPART.lacet, tangage: 0.2, distance: 18, x: dx, y: 0, z: dz, lacetVise: P.DEPART.lacet };
+const vue = { lacet: P.DEPART.lacet, tangage: CAMERAS[idCamera].tangage, distance: CAMERAS[idCamera].distance, x: dx, y: 0, z: dz, lacetVise: P.DEPART.lacet };
 const dessus = parametres.get("vue") === "dessus";
+function choisirCamera(id) {
+  idCamera = id;
+  ecrireReglage("camera", id);
+  const c = CAMERAS[id];
+  vue.tangage = c.tangage;
+  vue.distance = c.distance;
+  if (c.lacetFixe !== undefined) vue.lacet = vue.lacetVise = c.lacetFixe;
+  camera.fov = c.fov;
+  taille();
+  marquerReglages();
+}
 
 // L'heure : celle de Paris, comme dans le jeu, sauf si on la change avec le curseur ou la touche N.
 const curseur = document.querySelector("#heure"), affiche = document.querySelector("#heure-texte");
@@ -46,12 +82,50 @@ const montrerHeure = () => {
 curseur.addEventListener("input", () => { heure = Number(curseur.value); montrerHeure(); curseur.blur(); });
 montrerHeure();
 
+// Le panneau des réglages : la vue, le style, la qualité.
+const panneau = document.querySelector("#reglages");
+function liste(titre, options, actuel, choisir) {
+  const bloc = document.createElement("div");
+  bloc.className = "bloc";
+  const h = document.createElement("strong");
+  h.textContent = titre;
+  bloc.append(h);
+  for (const [id, o] of Object.entries(options)) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = o.nom;
+    b.dataset.id = id;
+    b.addEventListener("click", () => { choisir(id); b.blur(); });
+    bloc.append(b);
+  }
+  panneau.append(bloc);
+  return bloc;
+}
+const blocCam = liste("La vue", CAMERAS, idCamera, (id) => choisirCamera(id));
+const blocStyle = liste("Le style", STYLES, idStyle, (id) => { idStyle = id; rendu.regler(id); ecrireReglage("style", id); marquerReglages(); });
+const blocQualite = liste("La qualité", QUALITES, idQualite, (id) => { idQualite = id; rendu.reglerQualite(id); ecrireReglage("qualite", id); taille(); marquerReglages(); });
+function marquerReglages() {
+  for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
+}
+document.querySelector("#ouvrir-reglages").addEventListener("click", (e) => { panneau.classList.toggle("ouvert"); e.currentTarget.blur(); });
+
 const touches = new Set();
 const FLECHES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "]);
+const suivant = (table, id) => { const k = Object.keys(table); return k[(k.indexOf(id) + 1) % k.length]; };
 addEventListener("keydown", (e) => {
   if (FLECHES.has(e.key)) e.preventDefault();
-  if (e.key.toLowerCase() === "n" && !e.repeat) { heure = (Math.floor(heure) + 3) % 24; montrerHeure(); }
-  touches.add(e.key.toLowerCase());
+  const k = e.key.toLowerCase();
+  if (!e.repeat) {
+    if (k === "n") { heure = (Math.floor(heure) + 3) % 24; montrerHeure(); }
+    if (k === "c") choisirCamera(suivant(CAMERAS, idCamera));
+    if (k === "v") { idStyle = suivant(STYLES, idStyle); rendu.regler(idStyle); ecrireReglage("style", idStyle); marquerReglages(); }
+    if (k === "r") panneau.classList.toggle("ouvert");
+    if (k === "h") document.querySelector(".aide").classList.toggle("cachee");
+    const pasLacet = CAMERAS[idCamera].pasLacet;
+    if (pasLacet && (k === "a" || k === "q")) vue.lacetVise -= pasLacet;
+    if (pasLacet && k === "e") vue.lacetVise += pasLacet;
+  }
+  touches.add(k);
 });
 addEventListener("keyup", (e) => touches.delete(e.key.toLowerCase()));
 addEventListener("blur", () => touches.clear());
@@ -61,26 +135,31 @@ toile.addEventListener("pointerdown", (e) => { tire = { x: e.clientX, y: e.clien
 toile.addEventListener("pointerup", () => { tire = null; });
 toile.addEventListener("pointermove", (e) => {
   if (!tire) return;
-  vue.lacetVise -= (e.clientX - tire.x) * 0.006;
-  vue.tangage = Math.max(0.14, Math.min(1.2, vue.tangage + (e.clientY - tire.y) * 0.004));
+  const c = CAMERAS[idCamera];
+  if (!c.pasLacet) vue.lacetVise -= (e.clientX - tire.x) * 0.006;
+  vue.tangage = Math.max(c.tangageMin, Math.min(c.tangageMax, vue.tangage + (e.clientY - tire.y) * 0.004));
   tire = { x: e.clientX, y: e.clientY };
 });
 toile.addEventListener("wheel", (e) => {
   e.preventDefault();
-  vue.distance = Math.max(6, Math.min(dedansPiece ? 16 : 34, vue.distance * (e.deltaY > 0 ? 1.08 : 0.92)));
+  const [a, b] = CAMERAS[idCamera].zoom;
+  vue.distance = Math.max(a, Math.min(dedansPiece ? Math.min(b, 20) : b, vue.distance * (e.deltaY > 0 ? 1.08 : 0.92)));
 }, { passive: false });
 
 function taille() {
   const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h, false);
+  rendu.redim(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
   camera.aspect = w / h;
+  camera.fov = CAMERAS[idCamera].fov;
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", taille);
-taille();
 
 function envie() {
-  const tourne = (touches.has("e") ? 1 : 0) - (touches.has("a") || touches.has("q") ? 1 : 0);
+  const pasLacet = CAMERAS[idCamera].pasLacet;
+  const tourne = pasLacet ? 0 : (touches.has("e") ? 1 : 0) - (touches.has("a") || touches.has("q") ? 1 : 0);
   if (tourne) vue.lacetVise += tourne * 0.03;
   const lat = (touches.has("arrowright") ? 1 : 0) - (touches.has("arrowleft") ? 1 : 0);
   const prof = (touches.has("arrowup") ? 1 : 0) - (touches.has("arrowdown") ? 1 : 0);
@@ -91,6 +170,7 @@ function envie() {
     x: ((lat * Math.cos(vue.lacet) + prof * sx) / n),
     z: ((lat * Math.sin(vue.lacet) + prof * cz) / n),
     saut: touches.has(" "),
+    course: touches.has("shift"),
   };
 }
 
@@ -101,13 +181,30 @@ function placerCamera(dt) {
   vue.z += (corps.z - vue.z) * lisse;
   vue.y += (corps.y - vue.y) * Math.min(1, dt * 4);
   if (dessus) {
+    camera.clearViewOffset();
     camera.position.set(0, 150, 0.01);
     camera.lookAt(0, 0, 0);
     return;
   }
+  const c = CAMERAS[idCamera];
+  // Dedans, on regarde de plus haut : les murs du devant s'effacent, et il faut voir le sol de la pièce.
   const horiz = Math.cos(vue.tangage) * vue.distance;
-  camera.position.set(vue.x - Math.sin(vue.lacet) * horiz, vue.y + 1 + Math.sin(vue.tangage) * vue.distance, vue.z + Math.cos(vue.lacet) * horiz);
-  camera.lookAt(vue.x, vue.y + 1.1, vue.z);
+  const hautCam = Math.sin(vue.tangage) * vue.distance + (c.droites ? 0.35 : 1);
+  camera.position.set(vue.x - Math.sin(vue.lacet) * horiz, vue.y + hautCam, vue.z + Math.cos(vue.lacet) * horiz);
+  if (c.droites) {
+    // La caméra reste à l'horizontale, et l'image glisse vers le haut : le perso se retrouve en bas de l'écran, l'horizon bas, les verticales droites.
+    camera.lookAt(vue.x, camera.position.y, vue.z);
+    const tanMoitie = Math.tan((camera.fov * Math.PI) / 360);
+    const angle = Math.atan2(hautCam, horiz);
+    const horizon = c.pied + Math.tan(angle) / tanMoitie;
+    const W = innerWidth, H = innerHeight;
+    camera.setViewOffset(W, H, 0, (horizon * H) / 2, W, H);
+    camera.userData.basAngle = Math.atan((horizon + 1) * tanMoitie);
+  } else {
+    if (camera.view && camera.view.enabled) camera.clearViewOffset();
+    camera.userData.basAngle = undefined;
+    camera.lookAt(vue.x, vue.y + 1.1, vue.z);
+  }
 }
 
 /* Dedans, dehors. Chaque pièce est une scène à part, construite la première fois qu'on y entre ; le passage se fait dans un court fondu au noir. */
@@ -134,10 +231,11 @@ function changerDeMonde(cible) {
     Object.assign(corps, { x, z, y: 0, vx: 0, vy: 0, vz: 0 });
     vue.dehors = { lacet: vue.lacet, tangage: vue.tangage, distance: vue.distance };
     vue.lacet = vue.lacetVise = 0;
-    vue.tangage = 0.72;
-    vue.distance = Math.max(9, Math.min(13, Math.max(piece.p.w, piece.p.d) * 1.05));
+    vue.tangage = 0.5;
+    vue.distance = Math.max(9, Math.min(14, Math.max(piece.p.w, piece.p.d) * 0.95));
     perso.mettreDans(piece.scene);
     nomPiece.textContent = PIECES[cible].nom;
+    lumieresDedans(piece);
   } else {
     const e = porteQuittee;
     const [x, z] = devantLaPorte(e);
@@ -147,11 +245,36 @@ function changerDeMonde(cible) {
     dedansPiece = null;
     perso.mettreDans(scene);
     nomPiece.textContent = "";
+    majLampesDehors(true);
   }
   vue.x = corps.x;
   vue.y = corps.y;
   vue.z = corps.z;
 }
+
+// Les lumières locales dehors : les lanternes, et les fenêtres allumées qui projettent leur forme devant elles.
+let dernierLampes = -1, dernierFen = -1;
+function majLampesDehors(forcer = false) {
+  const e = ciel.etat;
+  if (!forcer && Math.abs(e.lampes - dernierLampes) < 0.02 && Math.abs(e.fenetres - dernierFen) < 0.02) return;
+  dernierLampes = e.lampes;
+  dernierFen = e.fenetres;
+  const liste = [];
+  MONDE.lanternes.forEach((l, i) => { liste.push({ x: l.x, y: l.y, z: l.z, r: 10, c: [1, 0.64, 0.32], i: 3.3 * e.lampes, phase: (i % 17) + 1 }); });
+  if (e.fenetres > 0.01) {
+    MONDE.fenetres.forEach((f, i) => {
+      // Une fenêtre sur cinq est éteinte, comme dans le verre.
+      if ((i * 7) % 5 === 0) return;
+      liste.push({ ...f, r: 9, c: [1, 0.72, 0.42], i: 2.1 * e.fenetres, phase: 0, recul: 1.1 });
+    });
+  }
+  rendu.lumieres(liste);
+}
+function lumieresDedans(piece) {
+  rendu.lumieres(piece.lampes || []);
+}
+
+const etatDedans = { temps: 0, jour: 0, nuit: 0, nuages: 0, dehors: false, soleilDir: new THREE.Vector3(0, 1, 0), soleilC: new THREE.Color("#ffd8a0"), brume: new THREE.Color("#000"), brumeC: new THREE.Color("#000"), loin: 0, gain: 1.1, lampes: 1, rayons: 0, bloom: 0.5 };
 
 function tic(dt, now) {
   if (passage > 0) {
@@ -169,20 +292,26 @@ function tic(dt, now) {
     efface(monde.occultants, camera, corps, dt);
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
     monde.maj(dt, now, corps, camera, 1);
-    perso.majour(corps, sol, camera, dt, now, 1);
+    perso.majour(corps, sol, camera, dt, now, 1, null);
     if (sortDeLaPiece(monde.p, corps)) aller("");
-    renderer.render(monde.scene, camera);
+    etatDedans.temps += dt;
+    rendu.rendre(monde.scene, camera, etatDedans);
     return;
   }
   for (const id in PIECES) if (pousseLaPorte(PIECES[id].entree, corps)) { aller(id); break; }
   if (!dessus) efface(occultants, camera, corps, dt);
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
-  ciel.maj(heure, camera, corps);
-  leSaloon.maj(dt, corps, ciel.etat);
-  majLumieres(ciel.etat);
-  vie.maj(dt, now, corps, camera, ciel.etat, innerHeight);
-  perso.majour(corps, sol, camera, dt, now, ciel.etat.teinte);
-  renderer.render(scene, camera);
+  ciel.maj(heure, camera, dt);
+  const e = ciel.etat;
+  K.GLOB.uSoleilDirG.value.copy(e.soleilDir);
+  K.GLOB.uSoleilCG.value.copy(e.soleilC);
+  leSaloon.maj(dt, corps, e);
+  majLumieres(e);
+  majLampesDehors();
+  leDecor.plantes.maj(now / 1000);
+  vie.maj(dt, now, corps, camera, e, innerHeight);
+  perso.majour(corps, sol, camera, dt, now, e.teinte, e);
+  rendu.rendre(scene, camera, e);
 }
 
 // 60 images par seconde suffisent, même sur un écran plus rapide. Le compteur en bas de l'aide dit ce que ça coûte.
@@ -199,18 +328,23 @@ function image(now) {
   cumul += performance.now() - debut;
   images += 1;
   if (now - depuis >= 1000) {
-    compteur.textContent = `${Math.round((images * 1000) / (now - depuis))} images/s · ${(cumul / images).toFixed(1)} ms · ${renderer.info.render.calls} dessins`;
+    compteur.textContent = `${Math.round((images * 1000) / (now - depuis))} images/s · ${(cumul / images).toFixed(1)} ms · ${renderer.info.render.calls} dessins · ${Math.round(renderer.info.render.triangles / 1000)} k tri.`;
     images = 0;
     cumul = 0;
     depuis = now;
   }
 }
+
+taille();
+choisirCamera(idCamera);
+marquerReglages();
 requestAnimationFrame(image);
 
 // Pour les essais : aller quelque part, tourner la caméra, lire la position.
 window.Armadillo3D = {
-  corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, entrer: changerDeMonde, get dedans() { return dedansPiece; },
+  corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
   regler(h) { heure = h; montrerHeure(); },
+  style(id) { idStyle = id; rendu.regler(id); marquerReglages(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).
   avancer(secondes) {
     for (let t = 0; t < secondes; t += 1 / 30) tic(1 / 30, performance.now());
@@ -221,5 +355,23 @@ window.Armadillo3D = {
     corps.z = vue.z = wz;
     corps.y = solSous(solides, wx, wz, 50);
     corps.vx = corps.vz = corps.vy = 0;
+  },
+  allerM(wx, wz) {
+    corps.x = vue.x = wx;
+    corps.z = vue.z = wz;
+    corps.y = solSous(solides, wx, wz, 50);
+    corps.vx = corps.vz = corps.vy = 0;
+  },
+  // Ce que coûte vraiment une image : le processeur, puis la carte graphique (on attend qu'elle ait fini).
+  mesurer(n = 30) {
+    const gl = renderer.getContext();
+    const px = new Uint8Array(4);
+    const debut = performance.now();
+    for (let i = 0; i < n; i += 1) {
+      tic(1 / 60, performance.now());
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    }
+    const ms = (performance.now() - debut) / n;
+    return { ms: Number(ms.toFixed(1)), fps: Math.round(1000 / ms), dessins: renderer.info.render.calls, triangles: renderer.info.render.triangles, w: renderer.domElement.width, h: renderer.domElement.height };
   },
 };

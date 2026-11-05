@@ -345,41 +345,6 @@ export function creerVie(scene, decor, solides) {
   pointsHalo.renderOrder = 4;
   pointsHalo.frustumCulled = false;
   scene.add(pointsHalo);
-  const lumieres = [];
-  // Les lanternes les plus utiles, une par coin de la ville.
-  const place = [[345, 322], [590, 408], [505, 305], [860, 272], [183, 300], [190, 478], [445, 405]];
-  for (const [px, py] of place) {
-    const pl = new THREE.PointLight("#ffbe73", 0, 15, 1.6);
-    const [x, z] = M(px, py);
-    pl.position.set(x, 3, z);
-    scene.add(pl);
-    lumieres.push(pl);
-  }
-
-  // ---- Les nuages : des silhouettes plates, très haut, qui dérivent.
-  const texNuage = K.peinture(512, 200, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    const q = hasard(61);
-    const blobs = Array.from({ length: 11 }, (_, i) => [50 + (i / 10) * (w - 100), h * 0.62 - q() * h * 0.28 * Math.sin((i / 10) * Math.PI), 26 + q() * 34 * Math.sin((i / 10) * Math.PI + 0.25)]);
-    g.fillStyle = "#b8a0a0";
-    for (const [x, y, rr] of blobs) { g.beginPath(); g.arc(x, y + 7, rr + 3, 0, Math.PI * 2); g.fill(); }
-    g.fillRect(40, h * 0.62, w - 80, 14);
-    g.fillStyle = "#fbf1de";
-    for (const [x, y, rr] of blobs) { g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); }
-    g.fillRect(44, h * 0.56, w - 88, 12);
-  });
-  const matNuage = new THREE.MeshBasicMaterial({ map: texNuage, transparent: true, fog: false, depthWrite: false, alphaTest: 0.02 });
-  const nuages = [];
-  for (let i = 0; i < 11; i += 1) {
-    const n = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.39), matNuage);
-    const a = r() * Math.PI * 2, d = 760 + r() * 280;
-    const taille = 170 + r() * 240;
-    n.scale.set(taille, taille, 1);
-    n.position.set(Math.cos(a) * d, 130 + r() * 170, Math.sin(a) * d);
-    n.renderOrder = -7;
-    scene.add(n);
-    nuages.push(n);
-  }
 
   // ---- Les boules d'herbe qui roulent dans la rue et le désert.
   const geoBoule = (() => {
@@ -461,23 +426,20 @@ export function creerVie(scene, decor, solides) {
       if (e < mieux) { mieux = e; uArret = i / 400; }
     }
   }
-  const CYCLE = 150;
-  let tTrain = 118;
+  // Il arrive de loin, à bonne allure, freine, reste en gare une demi-minute, repart et s'éloigne.
+  const dArret = uArret * LVOIE, V = 19, LOIN = 1000;
+  const dDebut = Math.max(50, dArret - LOIN);
+  const tArrive = 6 + (dArret - dDebut - V * 7) / V + 14;
+  const tRepart = tArrive + 30;
+  const CYCLE = tRepart + 48 + 40;
+  let tTrain = tArrive - 22;
   const distTrain = (t) => {
-    // De -100 m avant le bout de la voie, vers l'arrêt, puis repart.
-    const dArret = uArret * LVOIE;
-    const dDebut = 0, V = 15;
-    const tArrive = 8 + (dArret - dDebut) / V; // le temps de venir à pleine vitesse
-    if (t < 8) return dDebut;
-    if (t < tArrive - 4) return dDebut + V * (t - 8);
-    if (t < tArrive + 4) {
-      // On ralentit en douceur jusqu'à l'arrêt.
-      const k = (tArrive + 4 - t) / 8;
-      return dArret - (V * 4) * k * k;
-    }
-    if (t < tArrive + 26) return dArret;
-    const k = t - (tArrive + 26);
-    return dArret + 0.8 * k * k + (k > 18 ? 0 : 0);
+    if (t < 6) return dDebut;
+    if (t < tArrive - 14) return dDebut + V * (t - 6);
+    if (t < tArrive) { const k = (tArrive - t) / 14; return dArret - V * 7 * k * k; }
+    if (t < tRepart) return dArret;
+    const k = t - tRepart;
+    return Math.min(dArret + LOIN, dArret + 0.42 * k * k);
   };
 
   // ---- Les passants.
@@ -515,15 +477,6 @@ export function creerVie(scene, decor, solides) {
 
       // Les lumières du soir.
       matHalo.opacity = etat.lampes * 0.72;
-      for (let i = 0; i < lumieres.length; i += 1) lumieres[i].intensity = etat.lampes * (20 + Math.sin(now * 0.004 + i * 2) * 2);
-      matNuage.color.setScalar(1 - etat.nuit * 0.76);
-
-      // Les nuages dérivent et restent tournés vers nous.
-      for (const n of nuages) {
-        n.position.x += dt * 1.3;
-        if (n.position.x > 1100) n.position.x = -1100;
-        n.lookAt(camera.position);
-      }
 
       // Le moulin.
       rotor.rotation.z += dt * 0.9;
@@ -611,7 +564,7 @@ export function creerVie(scene, decor, solides) {
         tTrain += dt;
         if (tTrain > CYCLE) tTrain = 0;
         const d = distTrain(tTrain);
-        const present = tTrain > 8 && d < LVOIE - 4;
+        const present = tTrain > 6 && d < dArret + LOIN - 4;
         const vite = present && d !== distTrain(tTrain - 0.2);
         const dPrec = distTrain(Math.max(0, tTrain - 0.05));
         const vitesse = (d - dPrec) / 0.05;
@@ -621,7 +574,7 @@ export function creerVie(scene, decor, solides) {
           if (!w.g.visible) continue;
           const u = dw / LVOIE;
           const p = courbe.getPointAt(u), t = courbe.getTangentAt(u);
-          w.g.position.set(p.x, 0.0, p.z);
+          w.g.position.set(p.x, p.y - 0.1, p.z);
           w.g.rotation.y = -Math.atan2(t.z, t.x);
         }
         for (const ru of train.rouleaux) ru.rotation.z -= (vitesse * dt) / 0.6;
@@ -630,7 +583,7 @@ export function creerVie(scene, decor, solides) {
           if (p.visible && Math.random() < dt * (vite ? 26 : 5)) {
             const t = courbe.getTangentAt(d / LVOIE);
             const x = p.position.x + t.x * 2.2, z = p.position.z + t.z * 2.2;
-            bouffees.emettre(x, 3.9, z, { duree: vite ? 3.4 : 5, vx: -t.x * vitesse * 0.4 + 0.3, vy: 1.7, vz: -t.z * vitesse * 0.4, t0: 0.5, t1: 3, a: 0.9, c: couleurVapeur });
+            bouffees.emettre(x, p.position.y + 3.9, z, { duree: vite ? 3.4 : 5, vx: -t.x * vitesse * 0.4 + 0.3, vy: 1.7, vz: -t.z * vitesse * 0.4, t0: 0.5, t1: 3, a: 0.9, c: couleurVapeur });
           }
         }
       }

@@ -6,7 +6,7 @@ import { MARCHE, RAYON, SAUT } from "./physique.js";
 const COTE = 400;                 // la toile, en pixels
 const ZOOM = 2.6;                 // pixels de toile par pixel du jeu 2D
 const PIEDS = 24;                 // marge sous les pieds, en pixels de toile
-const METRES_PAR_PIXEL = 0.0235;  // un pixel du jeu 2D, en mètres : le perso fait environ 1,7 m
+const METRES_PAR_PIXEL = 0.0178;  // un pixel du jeu 2D, en mètres : le perso fait environ 1,3 m, un peu plus de la moitié d'une porte, comme sur les dessins du Kafmonde
 
 function apparence() {
   try {
@@ -98,12 +98,18 @@ export function creerPerso(scene) {
   scene.add(plan);
 
   const ombre = new THREE.Mesh(
-    new THREE.CircleGeometry(0.42, 20),
-    new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.28, depthWrite: false }),
+    new THREE.CircleGeometry(0.34, 20),
+    new THREE.MeshBasicMaterial({ color: "#2a1508", transparent: true, opacity: 0.3, depthWrite: false }),
   );
   ombre.rotation.x = -Math.PI / 2;
   ombre.renderOrder = 1;
   scene.add(ombre);
+  // Sa vraie ombre : le dessin lui-même, couché au sol dans le sens du soleil. Il marche, son ombre aussi.
+  const ombreDessin = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), new THREE.MeshBasicMaterial({ map: texture, color: "#000000", transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, alphaTest: 0.04 }));
+  ombreDessin.renderOrder = 1;
+  ombreDessin.matrixAutoUpdate = false;
+  ombreDessin.frustumCulled = false;
+  scene.add(ombreDessin);
 
   const body = window.WorldPhysics.create({ x: 0, y: 0 });
   const person = {
@@ -117,8 +123,8 @@ export function creerPerso(scene) {
   return {
     person,
     // Passer d'une scène à l'autre : dehors, ou dans une pièce.
-    mettreDans(s) { s.add(plan, ombre); },
-    majour(corps, sol, camera, dt, now, teinte = 1) {
+    mettreDans(s) { s.add(plan, ombre, ombreDessin); },
+    majour(corps, sol, camera, dt, now, teinte = 1, ciel = null) {
       const { anim } = person;
       // Ce que le dessin attend : la vitesse dans ses unités à lui (250 px/s pour la marche, 930 pour le saut).
       const vitesse = Math.hypot(corps.vx, corps.vz);
@@ -164,6 +170,24 @@ export function creerPerso(scene) {
       const haut = Math.max(0, corps.y - sol);
       ombre.material.opacity = Math.max(0.08, 0.28 - haut * 0.12);
       ombre.scale.setScalar(Math.max(0.6, 1 - haut * 0.15));
+      if (ciel) {
+        // x : la largeur du dessin, en travers de l'ombre ; y : sa hauteur, couchée dans le sens de l'ombre.
+        let sx = ciel.ombreX, sz = ciel.ombreZ;
+        const long = Math.hypot(sx, sz);
+        if (long > 3.4) { sx *= 3.4 / long; sz *= 3.4 / long; }
+        const l = Math.hypot(sx, sz) || 1;
+        const rx = -sz / l, rz = sx / l;
+        const fx = corps.x + sx * haut, fz = corps.z + sz * haut;
+        ombreDessin.matrix.set(
+          rx, sx, 0, fx + sx * decale,
+          0, 0, 0, sol + 0.035,
+          rz, sz, 0, fz + sz * decale,
+          0, 0, 0, 1,
+        );
+        ombreDessin.matrixWorldNeedsUpdate = true;
+        ombreDessin.material.opacity = 0.42 * ciel.forceOmbre * Math.max(0.2, 1 - haut * 0.3);
+        ombreDessin.visible = true;
+      } else ombreDessin.visible = false;
     },
   };
 }

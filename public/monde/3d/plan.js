@@ -3,6 +3,8 @@
    Les coordonnées sont des pixels d'un plan de 1080 × 664, le nord en haut (x vers l'est, y vers le sud). Chaque bâtiment
    est un contour (poly) ; le reste décrit son volume. versMonde les change en mètres. */
 
+import { VOIE, ROUTES, hauteur, pente, fbm } from "./relief.js";
+
 export const ECHELLE = 0.135;   // mètres par pixel du plan
 export const LARGEUR = 1080;
 export const HAUTEUR = 664;
@@ -306,7 +308,7 @@ export const BARRES = [
   { points: [[850, 262], [850, 292]], cote: -1, chevaux: [0.5] },
   { points: [[475, 308], [505, 308]], cote: 1, chevaux: [0.6] },
 ];
-export const POTEAUX = [{ x: 205, y: 545 }, { x: 272, y: 404 }, { x: 385, y: 403 }, { x: 510, y: 405 }, { x: 640, y: 403 }, { x: 765, y: 405 }, { x: 852, y: 404 }];
+export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411 }, { x: 510, y: 411 }, { x: 640, y: 411 }, { x: 765, y: 411 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
 
 // Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
@@ -327,18 +329,16 @@ export const CAILLOUX = [
   { x: 552, y: 172, r: 13 }, { x: 672, y: 240, r: 11 }, { x: 760, y: 142, r: 12 }, { x: 240, y: 60, r: 9 },
   { x: 372, y: 480, r: 7 }, { x: 515, y: 470, r: 7 }, { x: 655, y: 470, r: 6 }, { x: 918, y: 322, r: 7 }, { x: 918, y: 390, r: 6 },
 ];
-export const RAILS = [[28, 0], [42, 80], [55, 200], [58, 340], [50, 470], [38, 590], [25, 664]];
+export const RAILS = [[51, -120], [51, 80], [51, 200], [51, 340], [51, 470], [49, 590], [46, 664]];
 
 // Jusqu'où l'on peut marcher : la ville et bien au-delà, en mètres.
-export const LIMITES = { minX: -190, maxX: 190, minZ: -150, maxZ: 150 };
+export const LIMITES = { minX: -1450, maxX: 1450, minZ: -1450, maxZ: 1450 };
 
 /* Le désert autour de la ville : tout est tiré au hasard, mais toujours le même. En mètres. Rien sur les routes ni les bâtiments ;
    ce qui arrête le perso (grands saguaros, gros rochers) reste hors du cœur de la ville. */
-let nature = null;
-export function plantes() {
-  if (nature) return nature;
-  let g = 90210;
-  const r = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+let nature = null, libreCache = null;
+export function libreDe() {
+  if (libreCache) return libreCache;
   const boites = BATIMENTS.flatMap((b) => [b.poly, b.porche, ...(b.marches || []).map((m) => m.poly)].filter(Boolean))
     .concat(MURETS.map((m) => m.points), [RUINE, PLATEFORME.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
     .map((poly) => {
@@ -349,52 +349,63 @@ export function plantes() {
   for (const ch of CHEMINS) {
     const p = [...ch.p];
     const [a, b] = [p[0], p[1]], [y, z] = [p.at(-2), p.at(-1)];
-    if (a[0] <= 0 || a[1] <= 0 || a[0] >= LARGEUR || a[1] >= HAUTEUR) p.unshift([a[0] + (a[0] - b[0]) * 12, a[1] + (a[1] - b[1]) * 12]);
-    if (z[0] <= 0 || z[1] <= 0 || z[0] >= LARGEUR || z[1] >= HAUTEUR) p.push([z[0] + (z[0] - y[0]) * 12, z[1] + (z[1] - y[1]) * 12]);
-    for (let i = 1; i < p.length; i += 1) segments.push([...versMonde(...p[i - 1]), ...versMonde(...p[i]), ch.l * ECHELLE * 0.5]);
+    if (a[0] <= 0 || a[1] <= 0 || a[0] >= LARGEUR || a[1] >= HAUTEUR) p.unshift([a[0] + (a[0] - b[0]) * 0.4, a[1] + (a[1] - b[1]) * 0.4]);
+    if (z[0] <= 0 || z[1] <= 0 || z[0] >= LARGEUR || z[1] >= HAUTEUR) p.push([z[0] + (z[0] - y[0]) * 0.4, z[1] + (z[1] - y[1]) * 0.4]);
+    for (let i = 1; i < p.length; i += 1) segments.push([...versMonde(...p[i - 1]), ...versMonde(...p[i]), ch.l * ECHELLE * 0.42]);
   }
-  const rails = RAILS.map(([x, y]) => versMonde(x, y));
-  const [dx, dy] = [rails[0][0] - rails[1][0], rails[0][1] - rails[1][1]], [ex, ey] = [rails.at(-1)[0] - rails.at(-2)[0], rails.at(-1)[1] - rails.at(-2)[1]];
-  const rl = [[rails[0][0] + dx * 14, rails[0][1] + dy * 14], ...rails, [rails.at(-1)[0] + ex * 12, rails.at(-1)[1] + ey * 12]];
-  for (let i = 1; i < rl.length; i += 1) segments.push([...rl[i - 1], ...rl[i], 4.2]);
+  for (let i = 1; i < VOIE.length; i += 1) segments.push([...VOIE[i - 1], ...VOIE[i], 3.6]);
+  for (const ro of ROUTES) for (let i = 1; i < ro.p.length; i += 1) segments.push([...ro.p[i - 1], ...ro.p[i], ro.l * 0.5]);
   const horsDeRoute = (x, z, marge) => segments.every(([ax, az, bx, bz, l]) => {
     const vx = bx - ax, vz = bz - az;
     const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
     return Math.hypot(x - ax - vx * t, z - az - vz * t) > l + marge;
   });
-  const libre = (x, z, marge) => boites.every(([x1, z1, x2, z2]) => x < x1 - marge || x > x2 + marge || z < z1 - marge || z > z2 + marge) && horsDeRoute(x, z, marge);
+  const lieux = LIEUX_LIBRES;
+  libreCache = (x, z, marge) => boites.every(([x1, z1, x2, z2]) => x < x1 - marge || x > x2 + marge || z < z1 - marge || z > z2 + marge) && horsDeRoute(x, z, marge) && lieux.every(([lx, lz, lr]) => Math.hypot(x - lx, z - lz) > lr + marge);
+  return libreCache;
+}
+// Les lieux construits, où rien ne pousse : Coot's Chapel, Two Crows, le cimetière, la ferme, Mercer Station.
+const LIEUX_LIBRES = [[430, 330, 34], [-8, 590, 24], [-420, -55, 30], [-880, -190, 70], [-560, 900, 22], [590, -640, 12]];
+export function plantes() {
+  if (nature) return nature;
+  let g = 90210;
+  const r = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+  const libre = libreDe();
   const [cx1, cz1] = versMonde(60, 0), [cx2, cz2] = versMonde(1010, 640);
   const auCoeur = (x, z) => x > cx1 && x < cx2 && z > cz1 && z < cz2;
-  const tire = (n, rayon, marge, fait) => {
+  const tire = (n, rMin, rMax, marge, test, fait) => {
     let faits = 0;
     for (let essai = 0; essai < n * 8 && faits < n; essai += 1) {
-      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rayon;
-      const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.85;
-      if (!libre(x, z, marge)) continue;
+      const a = r() * Math.PI * 2, d = rMin + (rMax - rMin) * r() ** 1.3;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!libre(x, z, marge) || pente(x, z) > 0.4) continue;
+      if (test && !test(x, z)) continue;
       fait(x, z);
       faits += 1;
     }
   };
-  const saguaros = [], buissons = [], touffes = [], rochers = [];
-  tire(170, 420, 2.2, (x, z) => {
-    const h = 3 + r() * 5;
-    saguaros.push({ x, z, h, a: r() * 6.28, v: Math.floor(r() * 3), solide: !auCoeur(x, z) });
+  const saguaros = [], josues = [], rochers = [];
+  // Les saguaros, en colonies, de plus en plus nombreux quand on s'éloigne : on en voit des milliers de haut, disent ceux qui y sont allés.
+  tire(1500, 92, 1600, 2.2, (x, z) => fbm(x * 0.007 + 3, z * 0.007, 3) > 0.47, (x, z) => {
+    saguaros.push({ x, z, h: 3.2 + r() * 4.8, v: Math.floor(r() * 4), solide: Math.hypot(x, z) < 520 });
   });
-  tire(440, 340, 1, (x, z) => buissons.push({ x, z, s: 0.7 + r() * 1.3, a: r() * 6.28, v: Math.floor(r() * 3) }));
-  tire(2200, 300, 0.25, (x, z) => touffes.push({ x, z, s: 0.5 + r() * 0.8, a: r() * 3.14 }));
-  tire(240, 380, 1.4, (x, z) => {
-    const s = 0.3 + r() ** 2 * 3;
-    rochers.push({ x, z, s, a: r() * 6.28, v: Math.floor(r() * 3), solide: s > 0.9 && !auCoeur(x, z) });
-  });
-  // Quelques cailloux là où le plan en met, dans la ville.
-  for (const c of CAILLOUX) {
-    for (let i = 0; i < c.r * 0.8; i += 1) {
-      const a = r() * 6.28, d = r() * c.r;
-      const [x, z] = versMonde(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d);
-      rochers.push({ x, z, s: 0.14 + r() * 0.25, a: r() * 6.28, v: Math.floor(r() * 3), solide: false });
-    }
+  // Trois tout près : on les voit depuis le dispensaire, comme sur le dessin.
+  for (const [px, py] of [[40, 440], [20, 500], [12, 395]]) {
+    const [x, z] = versMonde(px, py);
+    saguaros.push({ x, z, h: 3.6 + r() * 1.6, v: Math.floor(r() * 4), solide: true });
   }
-  nature = { saguaros, buissons, touffes, rochers };
+  // L'arbre de Josué : seulement au sud-ouest, vers Mercer Station et Gaptooth.
+  tire(170, 380, 1600, 3, (x, z) => x < -240 && z > 240, (x, z) => { josues.push({ x, z, h: 5 + r() * 4, v: Math.floor(r() * 3), solide: false }); });
+  // Les gros rochers, seuls ou en petits groupes.
+  tire(260, 88, 1000, 1.6, null, (x, z) => {
+    const n = 1 + Math.floor(r() * 4);
+    for (let i = 0; i < n; i += 1) {
+      const px = x + (r() - 0.5) * 5, pz = z + (r() - 0.5) * 5;
+      const s = 0.35 + r() ** 2.2 * 3.2;
+      if (libre(px, pz, s)) rochers.push({ x: px, z: pz, s, solide: s > 0.95 && Math.hypot(px, pz) < 560 && !auCoeur(px, pz) });
+    }
+  });
+  nature = { saguaros, josues, rochers };
   return nature;
 }
 
@@ -430,8 +441,8 @@ export function solides() {
     out.push(prisme([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], 0, 1.05, "barre d'attache"));
   }
   for (const p of POTEAUX) out.push(prisme(rect(p.x - 1.1, p.y - 1.1, p.x + 1.1, p.y + 1.1), 0, HAUT_POTEAU, "poteau du télégraphe"));
-  for (const s of plantes().saguaros) if (s.solide) out.push({ poly: rectM(s.x - s.h * 0.08, s.z - s.h * 0.08, s.x + s.h * 0.08, s.z + s.h * 0.08), y0: 0, y1: s.h, nom: "saguaro" });
-  for (const b of plantes().rochers) if (b.solide) out.push({ poly: rectM(b.x - b.s * 0.7, b.z - b.s * 0.55, b.x + b.s * 0.7, b.z + b.s * 0.55), y0: 0, y1: b.s * 0.8, nom: "rocher" });
+  for (const s of plantes().saguaros) if (s.solide) out.push({ poly: rectM(s.x - 0.32, s.z - 0.32, s.x + 0.32, s.z + 0.32), y0: hauteur(s.x, s.z) - 1, y1: hauteur(s.x, s.z) + s.h, nom: "saguaro" });
+  for (const b of plantes().rochers) if (b.solide) out.push({ poly: rectM(b.x - b.s * 0.7, b.z - b.s * 0.55, b.x + b.s * 0.7, b.z + b.s * 0.55), y0: hauteur(b.x, b.z) - 1, y1: hauteur(b.x, b.z) + b.s * 0.7, nom: "rocher" });
   for (const e of ESTRADES) out.push(prisme(e.poly, 0, e.h, "estrade"));
   // Le saloon : tout est en mètres, dans son repère. Ce qui est sous la terrasse et le plancher est déjà dans BATIMENTS.
   const D = SALOON.m;
