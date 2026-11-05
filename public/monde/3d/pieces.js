@@ -5,6 +5,7 @@
    Sur un mur, u est la distance au milieu du mur, vers la droite de qui le regarde de dehors. */
 import * as THREE from "./vendor/three.module.min.js";
 import * as K from "./kit.js";
+import { lamesMur, lamesPlancher, bardeaux } from "./lames.js";
 
 // Un fût tourné à section carrée : un profil [hauteur, largeur], tourné sur quatre faces. C'est la forme des barreaux et des poteaux du vrai.
 export function tourne(profil) {
@@ -41,6 +42,7 @@ const texMur = (nom, couleur) => {
   return K.planches(couleur);
 };
 
+let compteLames = 0;
 export function atelier(groupe, couleurs = {}) {
   const c = {
     mur: "#99482f", murHaut: null, clair: "#ad7f4e", plancher: "#8b6239", sombre: "#5c3f27", toit: "#5e4a3e", base: "#6d4a30", bois: "#8f6236", rampe: null,
@@ -107,7 +109,7 @@ export function atelier(groupe, couleurs = {}) {
   };
   const planPeint = (largeur, hauteur, matiere, parent, y, z = 0.02, x = 0) => {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(largeur, hauteur), matiere);
-    p.position.set(x, y, z);
+    p.position.set(x, y, z > 0 ? Math.max(z, 0.042) : z);
     parent.add(p);
     return p;
   };
@@ -136,8 +138,18 @@ export function atelier(groupe, couleurs = {}) {
     p.castShadow = p.receiveShadow = true;
     if (encreM) K.encrer(p, encreM, 0.012);
     parent.add(p);
+    if (matiere.userData?.lames) {
+      const g = lamesPlancher(poly, y1, dir, 0.2, ++compteLames);
+      if (g) {
+        const lames = new THREE.Mesh(g, K.matiereLame(matiere));
+        lames.userData.lames = true;
+        lames.receiveShadow = true;
+        parent.add(lames);
+      }
+    }
     return p;
   };
+  const mats_ok = () => true;
   // Un même fût posé cent fois : tout est fondu ensuite (K.fusionner). Points : [x, y, z, échelle en hauteur, angle].
   const series = (geo, points, matiere = m.rampe, encreM = m.encre, parent = groupe, e = 0.009) => {
     for (const [x, y, z, sy = 1, a = 0] of points) {
@@ -185,6 +197,17 @@ export function atelier(groupe, couleurs = {}) {
     mur.position.z = -e;
     mur.castShadow = mur.receiveShadow = true;
     rep.add(mur);
+    const l = matiere.userData?.lames;
+    if (l) {
+      const tTrous = trous.filter((t) => t.y1 > y0);
+      const geo = lamesMur(L, y0, haut, tTrous, l, ++compteLames);
+      if (geo) {
+        const lames = new THREE.Mesh(geo, K.matiereLame(matiere));
+        lames.userData.lames = true;
+        lames.receiveShadow = true;
+        rep.add(lames);
+      }
+    }
     return mur;
   };
 
@@ -353,8 +376,27 @@ export function atelier(groupe, couleurs = {}) {
     const toit = new THREE.Mesh(geo, matiere);
     toit.castShadow = toit.receiveShadow = true;
     parent.add(toit);
+    if (matiere.userData?.bardeaux) {
+      const gb = bardeaux(points, ++compteLames);
+      if (gb) {
+        const b = new THREE.Mesh(gb, K.matiereLame(matiere));
+        b.userData.lames = true;
+        b.receiveShadow = true;
+        parent.add(b);
+      }
+    }
     if (ep) {
-      const dessous = new THREE.Mesh(geo, m.encre);
+      const inverse = geo.clone();
+      const a = inverse.attributes.position.array, u = inverse.attributes.uv.array, no = inverse.attributes.normal.array;
+      for (let i = 0; i + 8 < a.length; i += 9) {
+        for (let k = 0; k < 3; k += 1) { const x = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = x; }
+      }
+      for (let i = 0; i + 5 < u.length; i += 6) {
+        for (let k = 0; k < 2; k += 1) { const x = u[i + 2 + k]; u[i + 2 + k] = u[i + 4 + k]; u[i + 4 + k] = x; }
+      }
+      inverse.computeVertexNormals();
+      void no;
+      const dessous = new THREE.Mesh(inverse, parent === groupe || mats_ok(parent) ? m.sombre : m.sombre);
       dessous.position.y = -ep;
       parent.add(dessous);
     }
@@ -537,7 +579,7 @@ export function atelier(groupe, couleurs = {}) {
     const faces = deuxFaces ? [1, -1] : [1];
     // La face avant regarde à droite du sens de a vers b, soit dehors si l'on suit le contour.
     for (const s of faces) {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(larg - 0.04, haut - 0.04), K.toon("#ffffff", { map: tex }));
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(larg - 0.04, haut - 0.04), K.toon("#ffffff", { map: tex, garde: 1, pied: 0 }));
       p.position.set(0, 0, s * 0.033);
       if (s < 0) p.rotation.y = Math.PI;
       support.add(p);

@@ -11,87 +11,103 @@ function hasard(graine) {
   return () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
 }
 
-// ---------------------------------------------------------------------------------------- ce qui est peint
-// Le grain du sable, en multiplication autour de 1 : des traînées de pinceau, des taches, des tirets d'encre, de tout petits cailloux, des gerçures. Il se répète, mais deux fois à deux échelles : ça ne se voit pas.
-function peintureGrain() {
-  const n = 2048;
-  const c = document.createElement("canvas");
-  c.width = c.height = n;
-  const g = c.getContext("2d");
-  const r = hasard(8821);
-  g.fillStyle = "#808080";
-  g.fillRect(0, 0, n, n);
-  const partout = (x, y, dessine) => {
-    // Pour que le motif se raccorde, chaque tache se dessine aussi de l'autre côté.
-    for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
-      if (x + ox < -220 || x + ox > n + 220 || y + oy < -220 || y + oy > n + 220) continue;
-      g.save();
-      g.translate(x + ox, y + oy);
-      dessine();
-      g.restore();
-    }
+// ---------------------------------------------------------------------------------------- la matière du sol
+/* Rien de peint à la main : des bruits qui se raccordent, rangés dans une seule image. Rouge : le relief fin. Vert : de grandes nappes. Bleu : les gerçures de la terre sèche. Alpha : les grains de sable.
+   Le shader en fait des aplats nets, et un vrai relief que la lumière accroche. */
+function bruitPeriodique(per, graine) {
+  const T = new Float32Array(per * per);
+  const r = hasard(graine);
+  for (let i = 0; i < T.length; i += 1) T[i] = r();
+  return (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const m = (a) => ((a % per) + per) % per;
+    const a = T[m(ix) + m(iy) * per], b = T[m(ix + 1) + m(iy) * per], c = T[m(ix) + m(iy + 1) * per], d = T[m(ix + 1) + m(iy + 1) * per];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   };
-  // De grandes taches très douces.
-  for (let i = 0; i < 90; i += 1) {
-    const x = r() * n, y = r() * n, rx = 80 + r() * 150, ry = 26 + r() * 60, a = r() * 0.5 - 0.25, v = r() > 0.5;
-    partout(x, y, () => {
-      g.rotate(a);
-      g.scale(1, ry / rx);
-      const d = g.createRadialGradient(0, 0, 0, 0, 0, rx);
-      d.addColorStop(0, v ? "rgba(255, 240, 215, 0.22)" : "rgba(70, 35, 15, 0.2)");
-      d.addColorStop(1, "rgba(128, 128, 128, 0)");
-      g.fillStyle = d;
-      g.fillRect(-rx, -rx, rx * 2, rx * 2);
-    });
+}
+function matiereSable() {
+  const n = 1024;
+  const d = new Uint8Array(n * n * 4);
+  const fbmP = (per, oct, graine) => {
+    const couches = [];
+    for (let o = 0; o < oct; o += 1) couches.push([bruitPeriodique(per << o, graine + o * 13), per << o, 0.5 ** o]);
+    let somme = 0;
+    for (const c of couches) somme += c[2];
+    return (u, v) => { let s = 0; for (const [f, p, a] of couches) s += f(u * p, v * p) * a; return s / somme; };
+  };
+  const relief = fbmP(14, 5, 4241), nappes = fbmP(5, 4, 907), grains = bruitPeriodique(256, 77);
+  // Les gerçures : la frontière entre les cellules de Voronoï.
+  const CEL = 22;
+  const r = hasard(551);
+  const pts = new Float32Array(CEL * CEL * 2);
+  for (let i = 0; i < pts.length; i += 1) pts[i] = r();
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const u = i / n, v = j / n, k = (i + j * n) * 4;
+      d[k] = Math.round(Math.min(1, Math.max(0, relief(u, v) * 1.6 - 0.3)) * 255);
+      d[k + 1] = Math.round(Math.min(1, Math.max(0, nappes(u, v) * 1.7 - 0.35)) * 255);
+      const cu = u * CEL, cv = v * CEL, ci = Math.floor(cu), cj = Math.floor(cv);
+      let f1 = 9, f2 = 9;
+      for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) {
+        const a = ((ci + x + CEL) % CEL) + ((cj + y + CEL) % CEL) * CEL;
+        const dx = ci + x + pts[a * 2] - cu, dy = cj + y + pts[a * 2 + 1] - cv;
+        const q = Math.hypot(dx, dy);
+        if (q < f1) { f2 = f1; f1 = q; } else if (q < f2) f2 = q;
+      }
+      d[k + 2] = Math.round(Math.min(1, (f2 - f1) * 3.4) * 255);
+      d[k + 3] = Math.round(grains(u * 256, v * 256) * 255);
+    }
   }
-  // Les coups de pinceau, longs et fins : le vent et la main.
-  g.lineCap = "round";
-  for (let i = 0; i < 620; i += 1) {
-    const x = r() * n, y = r() * n, l = 40 + r() * 190, a = (r() - 0.5) * 0.5, v = r(), e = 1.5 + r() * 7;
-    const c1 = v < 0.5 ? `rgba(255, 228, 185, ${0.05 + r() * 0.12})` : `rgba(82, 42, 18, ${0.05 + r() * 0.12})`;
-    partout(x, y, () => {
-      g.rotate(a);
-      g.strokeStyle = c1;
-      g.lineWidth = e;
-      g.beginPath();
-      g.moveTo(-l / 2, 0);
-      g.quadraticCurveTo(0, (v - 0.5) * 14, l / 2, 0);
-      g.stroke();
-    });
-  }
-  // Les petits tirets d'encre, ceux qu'on voit sur tous les dessins.
-  for (let i = 0; i < 520; i += 1) {
-    const x = r() * n, y = r() * n, l = 4 + r() * 22, a = (r() - 0.5) * 0.7, e = 1.2 + r() * 2;
-    partout(x, y, () => {
-      g.rotate(a);
-      g.strokeStyle = `rgba(52, 26, 12, ${0.28 + r() * 0.32})`;
-      g.lineWidth = e;
-      g.beginPath();
-      g.moveTo(-l / 2, 0);
-      g.lineTo(l / 2, (r() - 0.5) * 3);
-      g.stroke();
-    });
-  }
-  // Les points et le sable clair.
-  for (let i = 0; i < 3400; i += 1) {
-    const x = r() * n, y = r() * n, s = 0.7 + r() * 2.2, clair = r() > 0.45;
-    g.fillStyle = clair ? `rgba(255, 235, 200, ${0.2 + r() * 0.3})` : `rgba(56, 28, 14, ${0.2 + r() * 0.42})`;
-    g.fillRect(x, y, s, s * (0.6 + r() * 0.5));
-  }
-  for (let i = 0; i < 260; i += 1) {
-    const x = r() * n, y = r() * n, rx = 1.6 + r() * 5, ry = rx * (0.4 + r() * 0.3);
-    g.fillStyle = `rgba(44, 22, 12, ${0.25 + r() * 0.4})`;
-    g.beginPath();
-    g.ellipse(x, y, rx, ry, (r() - 0.5) * 0.4, 0, 7);
-    g.fill();
-    g.fillStyle = "rgba(255, 238, 210, 0.22)";
-    g.fillRect(x - rx * 0.4, y - ry - 1, rx * 0.9, 1.2);
-  }
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
   t.colorSpace = THREE.NoColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 12;
+  t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 12;
+  t.needsUpdate = true;
+  return t;
+}
+/* La coupe de la roche : la même pile de couches partout, comme dans la vraie vie, sur 160 m de haut. Couleur, et en alpha ce qui ressort (les bancs durs) et ce qui rentre (les couches tendres). */
+function pileDeStrates() {
+  const n = 1024;
+  const d = new Uint8Array(n * 4);
+  const r = hasard(1871);
+  const tons = [
+    { c: "#c75a3e", dur: 0.55 }, { c: "#e8926a", dur: 0.25 }, { c: "#a8432f", dur: 0.8 }, { c: "#efb48a", dur: 0.35 },
+    { c: "#d46e4c", dur: 0.45 }, { c: "#f3cfa2", dur: 0.95 }, { c: "#b34f3a", dur: 0.2 }, { c: "#8c3a30", dur: 0.7 },
+  ].map((x) => ({ ...x, v: new THREE.Color(x.c) }));
+  const bandes = [];
+  let y = 0;
+  let dernier = -1;
+  while (y < n) {
+    let k = Math.floor(r() * tons.length);
+    if (k === dernier) k = (k + 1) % tons.length;
+    dernier = k;
+    const dur = tons[k].dur;
+    // Les bancs durs sont plus minces et nets, les couches tendres plus épaisses.
+    const h = (dur > 0.6 ? 10 + r() * 22 : 22 + r() * 70);
+    bandes.push({ y0: y, y1: Math.min(n, y + h), k, ton: 0.94 + r() * 0.12 });
+    y += h;
+  }
+  for (const b of bandes) {
+    const ton = tons[b.k];
+    for (let i = Math.floor(b.y0); i < b.y1; i += 1) {
+      const fine = 1 + Math.sin(i * 0.92 + b.k) * 0.018 + Math.sin(i * 0.31 + b.y0) * 0.025;
+      d[i * 4] = Math.round(ton.v.r * b.ton * fine * 255);
+      d[i * 4 + 1] = Math.round(ton.v.g * b.ton * fine * 255);
+      d[i * 4 + 2] = Math.round(ton.v.b * b.ton * fine * 255);
+      d[i * 4 + 3] = Math.round(ton.dur * 255);
+    }
+  }
+  const t = new THREE.DataTexture(d, n, 1, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
   return t;
 }
 
@@ -130,30 +146,31 @@ function peintureVille() {
     chemin(ro.p, ro.l + 1, "rgba(120, 0, 0, 1)");
     t.filter = "none";
   }
-  // Les ornières : deux tirets parallèles, comme les traces de roues du dessin. On en met plusieurs, qui se croisent un peu.
+  // Les ornières : deux sillons parallèles qui ondulent, plusieurs passages qui se croisent. Le vert dit leur profondeur, le relief fait le reste.
   const traces = (pts, ecart, nb) => {
     for (let n = 0; n < nb; n += 1) {
       const dec = (r() - 0.5) * ecart * 2.6;
+      const ph = r() * 7, frq = 0.04 + r() * 0.05;
       for (const cote of [-1, 1]) {
+        t.beginPath();
+        let parcouru = 0, premier = true;
         for (let i = 1; i < pts.length; i += 1) {
           const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
           const L = Math.hypot(bx - ax, bz - az);
           const nx = -(bz - az) / L, nz = (bx - ax) / L;
-          const ph = r() * 7;
-          for (let s = 0; s < L; s += 0.42 + r() * 0.2) {
+          for (let s = 0; s < L; s += 1.2) {
             const u = s / L;
-            const ond = Math.sin(s * 0.09 + ph) * 0.55;
+            const ond = Math.sin((parcouru + s) * frq + ph) * 0.5 + Math.sin((parcouru + s) * frq * 2.7 + ph * 2) * 0.12;
             const x = ax + (bx - ax) * u + nx * (dec + ond + cote * 0.78), z = az + (bz - az) * u + nz * (dec + ond + cote * 0.78);
-            if (r() < 0.2) continue;
-            const a = Math.atan2(bz - az, bx - ax) + (r() - 0.5) * 0.5;
-            t.save();
-            t.translate(x, z);
-            t.rotate(a);
-            t.fillStyle = `rgba(0, ${Math.round(110 + r() * 110)}, 0, 1)`;
-            t.fillRect(-0.13, -0.05, 0.22 + r() * 0.12, 0.08 + r() * 0.05);
-            t.restore();
+            if (premier) { t.moveTo(x, z); premier = false; } else t.lineTo(x, z);
           }
+          parcouru += L;
         }
+        t.strokeStyle = `rgba(0, ${Math.round(90 + r() * 80)}, 0, 1)`;
+        t.lineWidth = 0.17 + r() * 0.1;
+        t.filter = "blur(1px)";
+        t.stroke();
+        t.filter = "none";
       }
     }
   };
@@ -162,18 +179,18 @@ function peintureVille() {
   traces(grande, 2.6, 5);
   for (let i = 1; i < chemins.length; i += 1) traces(chemins[i].p, chemins[i].l * 0.16, 2);
   for (const ro of R.LIGNES.ROUTES) traces(ro.p.filter(([x, z]) => Math.abs(x) < 170 && Math.abs(z) < 130), ro.l * 0.2, 2);
-  // Les sabots et les bottes, partout dans les rues.
+  // Les sabots et les bottes, partout dans les rues : de petits creux ronds.
   for (const ch of chemins) {
     for (let i = 1; i < ch.p.length; i += 1) {
       const [ax, az] = ch.p[i - 1], [bx, bz] = ch.p[i];
       const L = Math.hypot(bx - ax, bz - az);
-      for (let n = 0; n < L * ch.l * 0.34; n += 1) {
+      for (let n = 0; n < L * ch.l * 0.5; n += 1) {
         const u = r(), d = (r() - 0.5) * ch.l * 0.9;
         const nx = -(bz - az) / L, nz = (bx - ax) / L;
         const x = ax + (bx - ax) * u + nx * d, z = az + (bz - az) * u + nz * d;
-        t.fillStyle = `rgba(0, ${Math.round(60 + r() * 90)}, 0, 1)`;
+        t.fillStyle = `rgba(0, ${Math.round(50 + r() * 80)}, 0, 1)`;
         t.beginPath();
-        t.ellipse(x, z, 0.05 + r() * 0.06, 0.04 + r() * 0.04, r() * 3, 0, 7);
+        t.ellipse(x, z, 0.06 + r() * 0.06, 0.05 + r() * 0.04, r() * 3, 0, 7);
         t.fill();
       }
     }
@@ -236,18 +253,37 @@ function peintureCarte() {
   return tex;
 }
 
-// ---------------------------------------------------------------------------------------- la matière
-const SOL_VS = `
-  vec4 pMonde = vec4(transformed, 1.0);
-  vMonde = (modelMatrix * pMonde).xyz;
-  vNormM = normalize(mat3(modelMatrix) * objectNormal);
+// ---------------------------------------------------------------------------------------- le shader
+const SOL_DECL = /* glsl */`
+  uniform sampler2D tGrain, tVille, tCarte, tStrates;
+  uniform vec3 cOrange, cOcre, cRouge, cPale;
+  vec3 villeDe(vec2 xz) {
+    vec2 uvV = xz / vec2(320.0, 240.0) + 0.5;
+    if (uvV.x <= 0.0 || uvV.x >= 1.0 || uvV.y <= 0.0 || uvV.y >= 1.0) return vec3(0.0);
+    vec2 bordV = min(uvV, 1.0 - uvV) * 12.0;
+    return texture2D(tVille, vec2(uvV.x, 1.0 - uvV.y)).rgb * clamp(min(bordV.x, bordV.y), 0.0, 1.0);
+  }
+  // Le relief du sol, en mètres : des bosses à plusieurs échelles, de petites rides de vent, les ornières et les empreintes.
+  float solH(vec2 xz, float prochePres) {
+    vec2 q2 = vec2(xz.x * 0.82 - xz.y * 0.57, xz.x * 0.57 + xz.y * 0.82);
+    float a = texture2D(tGrain, xz / 7.0).r;
+    float b = texture2D(tGrain, q2 / 23.0 + 0.37).r;
+    float vent = sin((xz.x * 0.94 + xz.y * 0.34) * 7.0 + b * 16.0);
+    float rides = vent * vent * smoothstep(0.42, 0.62, texture2D(tGrain, q2 / 61.0).g);
+    return (a - 0.5) * 0.05 * prochePres + (b - 0.5) * 0.1 + rides * 0.008 * prochePres - villeDe(xz).g * 0.075;
+  }
 `;
 const SOL_FS = /* glsl */`
+  vec3 sNp = normalize(vNormM);
+  float sRoche = 0.0, sLoin = 0.0;
   {
     vec3 wp = vMonde;
     vec3 Nw = normalize(vNormM);
     vec2 xz = wp.xz;
     float d = length(wp - cameraPosition);
+    float det = mix(0.4, 1.0, uDetail);
+    float fonduPres = 1.0 - smoothstep(50.0, 240.0, d);
+    sLoin = smoothstep(150.0, 420.0, d);
     // Quatre nuages de couleur à quatre échelles, pour que le sable ne soit jamais d'un seul ton.
     float n1 = texture2D(tBruitG, xz * 0.0013).r;
     float n2 = texture2D(tBruitG, xz * 0.0061 + 0.31).g;
@@ -257,42 +293,45 @@ const SOL_FS = /* glsl */`
     c = mix(c, cRouge, smoothstep(0.52, 0.8, n2) * 0.55);
     c = mix(c, cPale, smoothstep(0.56, 0.8, n3 * 0.6 + n1 * 0.4) * 0.42);
 
-    // Le grain : le même dessin, deux fois, à deux tailles, tourné.
-    vec3 g1 = texture2D(tGrain, xz / 11.0).rgb;
+    // Les nappes : des aplats à bord net, comme un décor de bande dessinée. Trois niveaux, à trois tailles.
     vec2 q2 = vec2(xz.x * 0.82 - xz.y * 0.57, xz.x * 0.57 + xz.y * 0.82);
-    vec3 g2 = texture2D(tGrain, q2 / 27.0 + 0.37).rgb;
-    float fonduPres = 1.0 - smoothstep(60.0, 300.0, d);
-    vec3 grain = mix(g2 * 2.0, g1 * g2 * 4.0, fonduPres);
-    c *= mix(vec3(1.0), grain, 0.9);
+    float nap1 = texture2D(tGrain, q2 / 83.0).g, nap2 = texture2D(tGrain, xz / 31.0 + 0.21).g, nap3 = texture2D(tGrain, q2 / 11.0 + 0.53).g;
+    float bord1 = 0.012 + d * 0.0002;
+    c *= 1.0 + det * (mix(-0.035, 0.04, smoothstep(0.5 - bord1, 0.5 + bord1, nap1)) + mix(0.0, -0.045, smoothstep(0.56 - bord1, 0.56 + bord1, nap2)) + mix(0.0, 0.035, smoothstep(0.58 - bord1, 0.58 + bord1, nap3)) * fonduPres);
+    // Les grains de sable, à peine.
+    float gr = texture2D(tGrain, xz / 1.4).a;
+    c *= 1.0 + (gr - 0.5) * 0.16 * det * (1.0 - smoothstep(6.0, 30.0, d));
 
-    // Le creux et la bosse, éclairés selon le soleil : de faux reliefs, tout petits, sans aucun sommet de plus.
-    vec2 s2 = uSoleilDirG.xz * 0.05;
-    float b0 = dot(g1, vec3(0.33));
-    float b1 = dot(texture2D(tGrain, (xz + s2) / 11.0).rgb, vec3(0.33));
-    c *= 1.0 + clamp((b1 - b0) * 2.6, -0.16, 0.16) * fonduPres;
+    // Le relief : on le calcule ici, il sert deux fois.
+    float pr = 1.0 - smoothstep(14.0, 60.0, d);
+    float eH = max(0.035, d * 0.0016);
+    float h0 = solH(xz, pr), hX = solH(xz + vec2(eH, 0.0), pr), hZ = solH(xz + vec2(0.0, eH), pr);
+    vec2 gH = vec2(hX - h0, hZ - h0) / eH * fonduPres;
+    sNp = normalize(Nw - vec3(gH.x, 0.0, gH.y) * 1.2);
+    // Dans les styles à aplats, la lumière est tranchée et ne verrait pas ce relief : on l'inscrit donc dans la couleur, ce qu'il faut.
+    vec3 lumB = normalize(vec3(uSoleilDirG.x, uSoleilDirG.y * 0.3, uSoleilDirG.z));
+    float bosselage = dot(sNp - Nw, lumB);
+    float plat = smoothstep(-0.07, -0.03, bosselage) * 0.075 + smoothstep(0.035, 0.075, bosselage) * 0.075 - 0.08;
+    c *= 1.0 + mix(plat, clamp(bosselage * 1.4, -0.3, 0.3), uRelief) * (1.0 - uRelief * 0.55);
 
     // Dans la ville et le pays : les rues, les ornières, les routes, la voie, les lits à sec.
-    vec2 uvV = xz / vec2(320.0, 240.0) + 0.5;
-    vec3 v = vec3(0.0);
-    if (uvV.x > 0.0 && uvV.x < 1.0 && uvV.y > 0.0 && uvV.y < 1.0) {
-      v = texture2D(tVille, vec2(uvV.x, 1.0 - uvV.y)).rgb;
-      vec2 bordV = min(uvV, 1.0 - uvV) * 12.0;
-      v *= clamp(min(bordV.x, bordV.y), 0.0, 1.0);
-    }
+    vec3 v = villeDe(xz);
     vec3 ca = texture2D(tCarte, vec2(xz.x / 3000.0 + 0.5, 0.5 - xz.y / 3000.0)).rgb;
     float route = max(v.r, ca.r * 0.92);
     // La terre tassée : plus claire, moins rouge ; le bord un peu sale.
-    c = mix(c, c * vec3(0.9, 0.84, 0.76) + vec3(0.016, 0.012, 0.006), route * 0.72);
-    c *= 1.0 - smoothstep(0.05, 0.7, route) * (1.0 - smoothstep(0.7, 1.0, route)) * 0.1;
-    // Les traces de roues : de petits tirets très sombres, comme à l'encre.
-    c = mix(c, vec3(0.135, 0.06, 0.03), smoothstep(0.2, 0.85, v.g) * 0.78);
+    c = mix(c, c * vec3(0.93, 0.88, 0.8) + vec3(0.02, 0.016, 0.009), route * 0.72);
+    c *= 1.0 - smoothstep(0.05, 0.7, route) * (1.0 - smoothstep(0.7, 1.0, route)) * 0.08;
+    // Le fond des sillons, plus sombre et plus rouge ; pas d'encre ni de tirets.
+    c = mix(c, c * vec3(0.66, 0.52, 0.42), smoothstep(0.1, 0.5, v.g) * 0.72 * (1.0 - smoothstep(60.0, 220.0, d) * 0.6));
     // L'herbe rase.
     c = mix(c, c * vec3(0.8, 0.86, 0.48), v.b * (0.3 + n4 * 0.5));
-    // Le lit à sec : des galets clairs, du sable blanc.
+    // Le lit à sec : du sable blanc, de la terre craquelée sur les bords.
     float lit = ca.b;
     if (lit > 0.01) {
-      float galets = smoothstep(0.42, 0.62, texture2D(tBruitG, xz * 0.38).g);
-      c = mix(c, mix(cPale * 1.05, cPale * 0.68, galets), lit * 0.72);
+      vec3 clair = cPale * 1.06;
+      c = mix(c, clair, lit * 0.72);
+      float g = texture2D(tGrain, xz / 13.0).b;
+      c *= 1.0 - (1.0 - smoothstep(0.02, 0.09, g)) * smoothstep(0.1, 0.45, lit) * (1.0 - smoothstep(0.55, 0.9, lit)) * 0.5 * fonduPres;
     }
     // Le ballast : des cailloux gris dans le sable.
     float ballast = smoothstep(0.1, 0.5, ca.g);
@@ -301,32 +340,36 @@ const SOL_FS = /* glsl */`
       c = mix(c, mix(vec3(0.27, 0.22, 0.19), vec3(0.08, 0.055, 0.05), step(0.54, pierres)), ballast * 0.85);
     }
 
-    // Au loin, la terre se couvre de petits points de maquis : la flore s'arrête, pas l'impression.
+    // Au loin, là où la flore finit, la terre se couvre de maquis : l'impression continue jusqu'à l'horizon.
     float maquis = smoothstep(0.58, 0.68, texture2D(tBruitG, xz * 0.13).b * 0.65 + n3 * 0.35);
-    c = mix(c, vec3(0.18, 0.2, 0.07), maquis * smoothstep(240.0, 700.0, d) * 0.5 * (1.0 - route));
+    c = mix(c, vec3(0.2, 0.22, 0.09), maquis * smoothstep(700.0, 1700.0, d) * 0.5 * (1.0 - route));
 
-    // La roche, dès que ça monte raide. Des strates selon la hauteur, qui ondulent, coupées de fentes verticales.
-    float roche = smoothstep(0.86, 0.6, Nw.y + (n3 - 0.5) * 0.12);
-    if (roche > 0.001) {
-      // Les couches restent presque à plat : c'est ce qui fait une falaise de grès, pas un dessin de chevrons.
-      float y = wp.y + (texture2D(tBruitG, xz * 0.0028).r - 0.5) * 26.0 + (n3 - 0.5) * 1.1;
-      float bande = fract(y * 0.021);
-      float bande2 = fract(y * 0.067 + 0.3);
-      float bande3 = fract(y * 0.23);
-      vec3 st = mix(cStrate1, cStrate2, smoothstep(0.26, 0.3, bande) * (1.0 - smoothstep(0.62, 0.66, bande)));
-      st = mix(st, cStrate3, smoothstep(0.82, 0.86, bande) * 0.8);
-      st *= 0.88 + 0.24 * smoothstep(0.3, 0.34, bande2) * (1.0 - smoothstep(0.7, 0.74, bande2));
-      st *= 1.0 - 0.2 * smoothstep(0.0, 0.05, bande3) * (1.0 - smoothstep(0.05, 0.12, bande3)) * (1.0 - smoothstep(500.0, 1800.0, d));
-      // Les fentes : de longs traits verticaux, l'érosion.
-      vec2 qv = vec2((wp.x + wp.z) * 0.05, wp.y * 0.0032);
-      float fente = texture2D(tBruitG, qv).r * 0.7 + texture2D(tBruitG, qv * vec2(3.1, 1.4) + 0.2).g * 0.3;
-      st *= mix(0.62, 1.12, smoothstep(0.28, 0.58, fente));
-      st = mix(st, vec3(0.1, 0.035, 0.03), smoothstep(0.022, 0.0, abs(fente - 0.47)) * (1.0 - smoothstep(350.0, 1100.0, d)) * 0.75);
-      c = mix(c, st, roche);
+    // La roche, dès que ça monte raide. La même pile de couches partout, presque à plat, avec ce qui ressort et ce qui rentre : la lumière fait le reste.
+    sRoche = smoothstep(0.95, 0.8, Nw.y + (n3 - 0.5) * 0.05);
+    if (sRoche > 0.001) {
+      float y = wp.y + (texture2D(tBruitG, xz * 0.0019).r - 0.5) * 7.0 + (texture2D(tBruitG, xz * 0.03).g - 0.5) * 0.5;
+      vec4 co = texture2D(tStrates, vec2(y / 160.0 + 0.13, 0.5));
+      vec3 st = co.rgb;
+      // Les ravines, droites : l'érosion.
+      float u = abs(Nw.x) > abs(Nw.z) ? wp.z : wp.x;
+      float rav = texture2D(tBruitG, vec2(u * 0.031, wp.y * 0.0036)).r * 0.62 + texture2D(tBruitG, vec2(u * 0.13, wp.y * 0.014) + 0.3).g * 0.38;
+      st *= mix(0.78, 1.07, smoothstep(0.3, 0.62, rav));
+      // Le vernis du désert : de longues coulures sombres sous les bancs.
+      float vernis = smoothstep(0.6, 0.72, texture2D(tBruitG, vec2(u * 0.07, wp.y * 0.0021) + 0.61).b);
+      st = mix(st, st * vec3(0.66, 0.56, 0.56), vernis * 0.55 * (1.0 - smoothstep(600.0, 1600.0, d)));
+      c = mix(c, st, sRoche);
+      // Les bancs : ce qui ressort attrape le soleil dessus et fait de l'ombre dessous.
+      float eY = max(0.32, d * 0.0012);
+      float pA = texture2D(tStrates, vec2((y + eY) / 160.0 + 0.13, 0.5)).a, pB = texture2D(tStrates, vec2((y - eY) / 160.0 + 0.13, 0.5)).a;
+      float dp = (pA - pB) / (2.0 * eY) * 3.2;
+      float dRav = (texture2D(tBruitG, vec2((u + 1.5) * 0.031, wp.y * 0.0036)).r - texture2D(tBruitG, vec2((u - 1.5) * 0.031, wp.y * 0.0036)).r) * 4.0;
+      vec3 Tr = abs(Nw.x) > abs(Nw.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+      vec3 Nr = normalize(Nw - vec3(0.0, 1.0, 0.0) * clamp(dp, -1.6, 1.6) + Tr * dRav);
+      sNp = normalize(mix(sNp, Nr, sRoche));
     } else {
-      // Les éboulis et les pierres au pied des pentes.
+      // Les éboulis au pied des pentes : de la terre plus sombre et plus grise.
       float ebouli = smoothstep(0.98, 0.9, Nw.y);
-      if (ebouli > 0.0) c = mix(c, c * vec3(0.84, 0.72, 0.68), ebouli * smoothstep(0.42, 0.56, n4) * 0.75);
+      if (ebouli > 0.0) c = mix(c, c * vec3(0.86, 0.76, 0.72), ebouli * smoothstep(0.42, 0.56, n4) * 0.6);
     }
     // Le dessus des mesas : de la terre plus claire, tachée de maquis.
     float hautP = smoothstep(32.0, 58.0, wp.y) * smoothstep(0.9, 0.97, Nw.y);
@@ -338,25 +381,29 @@ const SOL_FS = /* glsl */`
     diffuseColor.rgb = c;
   }
 `;
+// La vraie normale pour les styles qui ont de la matière, toujours pour la roche. Moins d'encre sur ce qui est loin ou rocheux : seuls les grands contours restent (voir rendu.js).
+const SOL_NORMALE = /* glsl */`
+  Nf = normalize(mix(Ng, sNp, max(uRelief, sRoche)));
+  encreS = mix(1.0, 0.42, max(sRoche, sLoin));
+`;
 
 export function terrain(qualite = { nom: "Haute" }) {
   const g = new THREE.Group();
   g.name = "terrain";
   const U = {
-    tGrain: { value: peintureGrain() }, tVille: { value: peintureVille() }, tCarte: { value: peintureCarte() },
-    cOrange: { value: new THREE.Color("#dc8f4c") }, cOcre: { value: new THREE.Color("#e4a95a") }, cRouge: { value: new THREE.Color("#c9713e") }, cPale: { value: new THREE.Color("#e9c189") },
-    cStrate1: { value: new THREE.Color("#c9573c") }, cStrate2: { value: new THREE.Color("#e77f5e") }, cStrate3: { value: new THREE.Color("#a33f2e") },
+    tGrain: { value: matiereSable() }, tVille: { value: peintureVille() }, tCarte: { value: peintureCarte() }, tStrates: { value: pileDeStrates() },
+    cOrange: { value: new THREE.Color("#d99a60") }, cOcre: { value: new THREE.Color("#e2b273") }, cRouge: { value: new THREE.Color("#c98050") }, cPale: { value: new THREE.Color("#ebcda0") },
   };
   const uPatch = { value: new THREE.Vector3(0, 0, 0) };
-  const mat = K.toon("#ffffff");
+  const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+  mat.userData.g = { rugueux: { value: 0.92 }, pied: { value: 0 } };
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { tBruitG: K.GLOB.tBruitG, uSoleilDirG: K.GLOB.uSoleilDirG, uPatch });
-    s.vertexShader = `attribute float aDessous; uniform vec3 uPatch; varying vec3 vMonde; varying vec3 vNormM;\n${s.vertexShader}`
+    Object.assign(s.uniforms, U, { uPatch });
+    s.vertexShader = `attribute float aDessous; uniform vec3 uPatch;\n${s.vertexShader}`
       .replace("#include <begin_vertex>", `#include <begin_vertex>
       // Sous le morceau de terrain fin qui suit le perso, le terrain grossier s'efface vers le bas.
-      if (aDessous > 0.5 && max(abs(position.x - uPatch.x), abs(position.z - uPatch.y)) < uPatch.z) transformed.y -= 3.0;`)
-      .replace("#include <project_vertex>", `#include <project_vertex>\n${SOL_VS}`);
-    s.fragmentShader = `uniform sampler2D tBruitG, tGrain, tVille, tCarte; uniform vec3 uSoleilDirG, cOrange, cOcre, cRouge, cPale, cStrate1, cStrate2, cStrate3; varying vec3 vMonde; varying vec3 vNormM;\n${s.fragmentShader}`.replace("#include <map_fragment>", SOL_FS);
+      if (aDessous > 0.5 && max(abs(position.x - uPatch.x), abs(position.z - uPatch.y)) < uPatch.z) transformed.y -= 3.0;`);
+    K.preparerG(s, mat, { fs: SOL_FS, declFs: SOL_DECL, normaleFs: SOL_NORMALE });
   };
   mat.customProgramCacheKey = () => "sol-peint";
 

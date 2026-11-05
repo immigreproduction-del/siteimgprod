@@ -76,7 +76,7 @@ function voie(courbe) {
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(idx);
   geo.computeVertexNormals();
-  const ballast = new THREE.Mesh(geo, K.toon("#ffffff", { map: texBallast, side: THREE.DoubleSide }));
+  const ballast = new THREE.Mesh(geo, K.toon("#ffffff", { garde: 1, pied: 0, map: texBallast, side: THREE.DoubleSide }));
   ballast.receiveShadow = true;
   g.add(ballast);
   // Les rails.
@@ -449,7 +449,10 @@ export function decor(scene, qualite) {
   const libre = P.libreDe();
   scene.add(bazar());
   const plantes = flore(libre, qualite);
-  scene.add(plantes.inst, pierres(libre, qualite));
+  const cailloux = pierres(libre, qualite);
+  scene.add(plantes.inst, cailloux);
+  const majFlore = plantes.maj;
+  plantes.maj = (t, corps) => { majFlore(t, corps); if (corps) cailloux.userData.maj(corps); };
   const loin = environs();
   scene.add(loin.groupe);
   return { courbe, rotor: loin.rotor, plantes, sol };

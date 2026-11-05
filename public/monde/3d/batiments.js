@@ -71,7 +71,7 @@ function affiche(n) {
     g.lineWidth = 7;
     g.strokeRect(5, 5, w - 10, h - 10);
   });
-  return (AFFICHES[n] = K.toon("#ffffff", { map: t }));
+  return (AFFICHES[n] = K.toon("#ffffff", { garde: 1, pied: 0, map: t }));
 }
 function patiner(c, graine = 1) {
   const { A } = c;
@@ -96,7 +96,7 @@ function patiner(c, graine = 1) {
         if (!libre(u, l, y - 0.1, y + nbP * 0.23)) continue;
         for (let p = 0; p < nbP; p += 1) {
           const pl = boite(l + (q() - 0.5) * 0.25, 0.2, 0.035, reprises[Math.floor(q() * 3)], r, null);
-          pl.position.set(u + (q() - 0.5) * 0.12, y + p * 0.22, 0.03);
+          pl.position.set(u + (q() - 0.5) * 0.12, y + p * 0.22, 0.05);
           pl.rotation.z = (q() - 0.5) * 0.05;
         }
       }
@@ -105,7 +105,7 @@ function patiner(c, graine = 1) {
         const u = (q() - 0.5) * L * 0.8, y = 1.05 + q() * 0.3;
         if (libre(u, 0.55, y, y + 0.72)) {
           const f = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.7), affiche(Math.floor(q() * 7)));
-          f.position.set(u, y + 0.35, 0.05);
+          f.position.set(u, y + 0.35, 0.07);
           f.rotation.z = (q() - 0.5) * 0.08;
           r.add(f);
         }

@@ -1,510 +1,723 @@
-/* Armadillo en 3D — ce qui pousse et ce qui traîne par terre. Les plantes sont dessinées, à l'encre, comme sur les illustrations du Kafmonde, puis posées debout et toujours tournées vers nous, comme les persos : ça ne casse pas le dessin.
-   Toutes dans une seule planche et un seul appel de dessin. Elles projettent leur ombre : la silhouette dessinée, couchée dans le sens du soleil. Le vent les fait bouger un peu.
+/* Armadillo en 3D — ce qui pousse et ce qui traîne par terre. Plus aucune silhouette découpée : chaque plante a de vrais volumes, écrits en code, que la lumière modèle et que le moteur encre comme le reste de la ville.
+   Les saguaros ont leurs côtes, les figuiers leurs raquettes, la sauge ses feuilles, l'herbe ses brins. Le feuillage reçoit des normales « en boule » : il se modèle comme une masse, à la manière d'un décor peint, et non comme un tas de petits plans.
+   Chaque plante existe en deux finesses ; une seule liste par espèce, remplie selon la distance au joueur, un peu à chaque image.
    Ce qui pousse où suit le vrai Cholla Springs : saguaros, figuiers de Barbarie et maquis partout, cholla et chamisa par endroits, l'arbre de Josué seulement au sud-ouest, des genévriers sur les mesas. */
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import * as K from "./kit.js";
 import * as R from "./relief.js";
 
-const ENCRE = "#2a1910";
 function hasard(graine) {
   let g = graine;
   return () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
 }
+const mel = (a, b, t) => a + (b - a) * t;
+const hex = (s) => { const c = new THREE.Color(s); return [c.r, c.g, c.b]; };
+const melC = (a, b, t) => [mel(a[0], b[0], t), mel(a[1], b[1], t), mel(a[2], b[2], t)];
 
-// ---------------------------------------------------------------------------------------- les dessins
-// Une feuille pointue, de la base vers le bout, un peu courbée.
-function feuille(g, x, y, a, l, e, couleur, trait = 3) {
-  const fx = x + Math.cos(a) * l, fy = y + Math.sin(a) * l;
-  const nx = -Math.sin(a) * e, ny = Math.cos(a) * e;
-  const cx = x + Math.cos(a) * l * 0.5, cy = y + Math.sin(a) * l * 0.5;
-  g.beginPath();
-  g.moveTo(x, y);
-  g.quadraticCurveTo(cx + nx, cy + ny, fx, fy);
-  g.quadraticCurveTo(cx - nx, cy - ny, x, y);
-  g.fillStyle = couleur;
-  g.fill();
-  if (trait) {
-    g.strokeStyle = ENCRE;
-    g.lineWidth = trait;
-    g.lineJoin = "round";
-    g.stroke();
+// ---------------------------------------------------------------------------------------- une forme qu'on remplit
+class Forme {
+  constructor() { this.p = []; this.n = []; this.c = []; this.v = []; this.i = []; }
+  sommet(x, y, z, nx, ny, nz, c, vent = 0) {
+    this.p.push(x, y, z);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    this.n.push(nx / l, ny / l, nz / l);
+    this.c.push(c[0], c[1], c[2]);
+    this.v.push(vent);
+    return this.p.length / 3 - 1;
+  }
+  tri(a, b, c) { this.i.push(a, b, c); }
+  quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
+  geo() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.c, 3));
+    g.setAttribute("aVent", new THREE.Float32BufferAttribute(this.v, 1));
+    g.setIndex(this.i);
+    return g;
   }
 }
-/* La sauge du dessin de la gare : des feuilles pointues en éventail, sombres au fond, claires devant. */
-function buissonFeuilles(g, w, h, r, tons) {
-  const bx = w / 2, by = h * 0.97;
-  const couches = [[0.92, 22, tons[0]], [0.8, 22, tons[1]], [0.6, 18, tons[2]], [0.42, 12, tons[3]]];
-  for (const [k, nb, c] of couches) {
-    for (let i = 0; i < nb; i += 1) {
-      const t = (i + r() * 0.8) / nb;
-      const a = -Math.PI * (0.06 + 0.88 * t);
-      const l = h * k * (0.62 + r() * 0.38) * (0.75 + Math.sin(t * Math.PI) * 0.3);
-      feuille(g, bx + (t - 0.5) * w * 0.4, by, a, l, w * 0.042, c, 3.4);
+
+// Une chaîne de points, rendue lisse.
+function lisser(pts, n) {
+  const out = [];
+  const q = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  for (let s = 0; s <= n; s += 1) {
+    const f = (s / n) * (pts.length - 1);
+    const i = Math.min(pts.length - 2, Math.floor(f));
+    const t = f - i;
+    const [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)];
+    const v = [0, 1, 2].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t));
+    out.push(v);
+  }
+  return out;
+}
+/* Un tube le long d'un chemin. rayon(t) : le rayon à la position t (0 à 1) ; o.cotes : le nombre de côtes ; o.ampl : leur profondeur ; couleur(t, crete) : le ton, selon la position et si l'on est sur une côte ou dans un creux. */
+function tube(F, chemin, rayon, o = {}) {
+  const nb = o.rad ?? 8, cotes = o.cotes ?? 0, ampl = o.ampl ?? 0;
+  const couleur = o.couleur;
+  const n = chemin.length;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), N1 = new THREE.Vector3(0, 0, 1), N2 = new THREE.Vector3();
+  const base = F.p.length / 3;
+  let L = 0;
+  const longs = [0];
+  for (let i = 1; i < n; i += 1) { L += Math.hypot(chemin[i][0] - chemin[i - 1][0], chemin[i][1] - chemin[i - 1][1], chemin[i][2] - chemin[i - 1][2]); longs.push(L); }
+  for (let i = 0; i < n; i += 1) {
+    A.fromArray(chemin[Math.max(0, i - 1)]);
+    B.fromArray(chemin[Math.min(n - 1, i + 1)]);
+    T.subVectors(B, A).normalize();
+    // Un repère qui glisse sans tourner.
+    N1.addScaledVector(T, -N1.dot(T));
+    if (N1.lengthSq() < 1e-6) N1.set(1, 0, 0).addScaledVector(T, -T.x);
+    N1.normalize();
+    N2.crossVectors(T, N1);
+    const t = longs[i] / L;
+    const R0 = rayon(t);
+    const dt = 0.02;
+    const pente = (rayon(Math.min(1, t + dt)) - rayon(Math.max(0, t - dt))) / (Math.max(1e-4, (Math.min(1, t + dt) - Math.max(0, t - dt)) * L));
+    for (let k = 0; k <= nb; k += 1) {
+      const a = (k / nb) * Math.PI * 2;
+      const cr = cotes ? Math.cos(a * cotes) : 0;
+      const Rk = R0 * (1 + ampl * cr);
+      const dR = cotes ? -R0 * ampl * cotes * Math.sin(a * cotes) : 0;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const px = N1.x * ca + N2.x * sa, py = N1.y * ca + N2.y * sa, pz = N1.z * ca + N2.z * sa;
+      const qx = -N1.x * sa + N2.x * ca, qy = -N1.y * sa + N2.y * ca, qz = -N1.z * sa + N2.z * ca;
+      const k1 = dR / Math.max(Rk, 1e-4);
+      const nx = px * 1 - qx * k1 - T.x * pente, ny = py - qy * k1 - T.y * pente, nz = pz - qz * k1 - T.z * pente;
+      F.sommet(chemin[i][0] + px * Rk, chemin[i][1] + py * Rk, chemin[i][2] + pz * Rk, nx, ny, nz, couleur(t, cr * 0.5 + 0.5, a), o.vent ? o.vent(t) : 0);
+    }
+  }
+  for (let i = 0; i < n - 1; i += 1) {
+    for (let k = 0; k < nb; k += 1) {
+      const a = base + i * (nb + 1) + k, b = a + 1, c = a + nb + 1, d = c + 1;
+      F.tri(a, b, c);
+      F.tri(b, d, c);
     }
   }
 }
-/* Le maquis gris-vert du dessin du dispensaire : des lobes ronds et déchiquetés, plus clairs en haut. */
-function buissonLobes(g, w, h, r, sombre, moyen, clair) {
-  const lobes = [];
-  for (let i = 0; i < 16; i += 1) {
-    const t = r();
-    lobes.push([w * (0.14 + t * 0.72), h * (0.92 - r() * 0.62 * Math.sin(t * Math.PI)), w * (0.08 + r() * 0.1)]);
+// Une petite boule déformée, à plat ou en boule.
+const ICO = new THREE.IcosahedronGeometry(1, 1);
+const ICO_P = (() => {
+  const vus = new Map(), pts = [], idx = [];
+  const p = ICO.attributes.position;
+  for (let i = 0; i < p.count; i += 1) {
+    const cle = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+    if (!vus.has(cle)) { vus.set(cle, pts.length); pts.push([p.getX(i), p.getY(i), p.getZ(i)]); }
+    idx.push(vus.get(cle));
   }
-  lobes.sort((a, b) => a[1] - b[1]);
-  const lobe = (x, y, ra, c, trait) => {
-    g.beginPath();
-    const n = 13;
-    for (let k = 0; k <= n; k += 1) {
-      const a = (k / n) * Math.PI * 2, q = ra * (k % 2 ? 0.78 : 1.06 + r() * 0.2);
-      const px = x + Math.cos(a) * q, py = y + Math.sin(a) * q;
-      if (k) g.lineTo(px, py); else g.moveTo(px, py);
+  return { pts, idx };
+})();
+const ICO0 = new THREE.IcosahedronGeometry(1, 0);
+const ICO0_P = (() => {
+  const vus = new Map(), pts = [], idx = [];
+  const p = ICO0.attributes.position;
+  for (let i = 0; i < p.count; i += 1) {
+    const cle = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+    if (!vus.has(cle)) { vus.set(cle, pts.length); pts.push([p.getX(i), p.getY(i), p.getZ(i)]); }
+    idx.push(vus.get(cle));
+  }
+  return { pts, idx };
+})();
+function boule(F, cx, cy, cz, rx, ry, rz, couleur, o = {}) {
+  const src = o.fin === false ? ICO0_P : ICO_P;
+  const r = o.r, bosses = o.bosses ?? 0;
+  const base = F.p.length / 3;
+  for (const [x, y, z] of src.pts) {
+    const k = 1 + (r ? (r() - 0.5) * bosses : 0);
+    const nx = x / rx, ny = y / ry, nz = z / rz;
+    F.sommet(cx + x * rx * k, cy + y * ry * k, cz + z * rz * k, nx, ny, nz, couleur(x, y, z), o.vent ?? 0);
+  }
+  for (let i = 0; i < src.idx.length; i += 3) F.tri(base + src.idx[i], base + src.idx[i + 1], base + src.idx[i + 2]);
+}
+/* Une feuille ou un brin : un ruban qui part de a, dans la direction d, retombe selon « courbe », pointu au bout. n(x, y, z) dit la normale (par défaut, celle du ruban). */
+function lame(F, a, d, L, l, courbe, seg, cBase, cBout, o = {}) {
+  const dirX = d[0], dirY = d[1], dirZ = d[2];
+  const lg = Math.hypot(dirX, dirZ) || 1;
+  // La largeur est perpendiculaire au brin et horizontale.
+  const wx = -dirZ / lg, wz = dirX / lg;
+  const norm = o.normale;
+  const base = F.p.length / 3;
+  let x = a[0], y = a[1], z = a[2];
+  let vx = dirX, vy = dirY, vz = dirZ;
+  const pas = L / seg;
+  for (let i = 0; i <= seg; i += 1) {
+    const t = i / seg;
+    const e = l * (o.forme ? o.forme(t) : (1 - t ** 1.6)) * 0.5;
+    const c = melC(cBase, cBout, t);
+    const ventT = (o.vent ?? 1) * t * t;
+    // La face : perpendiculaire au brin.
+    const fx = vy * wz, fy = vz * wx - vx * wz, fz = -vy * wx;
+    const n0 = norm ? norm(x, y, z) : [fx, fy, fz];
+    if (i === seg) {
+      const s = F.sommet(x, y, z, n0[0], n0[1], n0[2], c, ventT);
+      const q = s - 2;
+      F.tri(q, q + 1, s);
+    } else {
+      const s = F.sommet(x + wx * e, y, z + wz * e, n0[0], n0[1], n0[2], c, ventT);
+      F.sommet(x - wx * e, y, z - wz * e, n0[0], n0[1], n0[2], c, ventT);
+      if (i > 0) {
+        F.tri(s - 2, s - 1, s);
+        F.tri(s - 1, s + 1, s);
+      }
     }
-    g.closePath();
-    g.fillStyle = c;
-    g.fill();
-    if (trait) {
-      g.strokeStyle = ENCRE;
-      g.lineWidth = trait;
-      g.lineJoin = "round";
-      g.stroke();
-    }
+    x += vx * pas;
+    y += vy * pas;
+    z += vz * pas;
+    vy -= courbe * pas;
+    const v = Math.hypot(vx, vy, vz);
+    vx /= v; vy /= v; vz /= v;
+  }
+  void base;
+}
+const enBoule = (cx, cy, cz, haut = 0.45) => (x, y, z) => {
+  const dx = x - cx, dy = y - cy, dz = z - cz;
+  const l = Math.hypot(dx, dy, dz) || 1;
+  return [dx / l, dy / l + haut, dz / l];
+};
+
+// ---------------------------------------------------------------------------------------- les espèces
+const SAG = { creux: hex("#2f4a24"), crete: hex("#6d8c42"), pointe: hex("#8aa04e"), pied: hex("#6a6a3a") };
+function saguaro(bras, fin) {
+  const F = new Forme();
+  const r = hasard(601 + bras.length * 7);
+  const tonDe = (t, cr) => {
+    const c = melC(SAG.creux, SAG.crete, cr);
+    return melC(melC(c, SAG.pied, (1 - Math.min(1, t * 7)) * 0.75), SAG.pointe, Math.max(0, t - 0.82) * 2.2);
   };
-  // Les branches, à peine.
-  g.strokeStyle = ENCRE;
-  g.lineWidth = 4;
-  for (let i = 0; i < 6; i += 1) {
-    g.beginPath();
-    g.moveTo(w * (0.4 + r() * 0.2), h);
-    g.lineTo(w * (0.2 + r() * 0.6), h * (0.5 + r() * 0.4));
-    g.stroke();
+  const rangs = fin ? 22 : 6, rad = fin ? 36 : 8;
+  const R0 = 0.082;
+  const chemin = lisser([[0, -0.02, 0], [0, 0.3, 0], [0.004, 0.65, 0], [0, 1, 0]], rangs);
+  const profil = (t) => R0 * (t > 0.93 ? Math.sqrt(Math.max(0.002, 1 - ((t - 0.93) / 0.07) ** 2)) : 1) * (1 - t * 0.12 + Math.sin(t * 9) * 0.008) * (t < 0.04 ? 1 + (0.04 - t) * 2 : 1);
+  tube(F, chemin, profil, { rad, cotes: fin ? 12 : 0, ampl: 0.075, couleur: tonDe });
+  for (const [az, y0, sortie, haut] of bras) {
+    const ax = Math.cos(az), az2 = Math.sin(az);
+    const pts = [[ax * R0 * 0.2, y0 - 0.012, az2 * R0 * 0.2], [ax * sortie * 0.55, y0 - 0.012, az2 * sortie * 0.55], [ax * sortie * 0.92, y0 + 0.012, az2 * sortie * 0.92], [ax * sortie, y0 + 0.07, az2 * sortie], [ax * sortie * 1.02, y0 + haut, az2 * sortie * 1.02]];
+    const rb = R0 * 0.66;
+    const prof = (t) => rb * (t > 0.88 ? Math.sqrt(Math.max(0.002, 1 - ((t - 0.88) / 0.12) ** 2)) : 1) * (0.86 + Math.min(1, t * 3) * 0.14);
+    tube(F, lisser(pts, fin ? 16 : 5), prof, { rad: fin ? 24 : 6, cotes: fin ? 8 : 0, ampl: 0.08, couleur: tonDe });
   }
-  for (const [x, y, ra] of lobes) lobe(x, y, ra * 1.06, sombre, 3.6);
-  for (const [x, y, ra] of lobes) lobe(x - ra * 0.12, y - ra * 0.18, ra * 0.72, moyen, 0);
-  for (const [x, y, ra] of lobes) if (r() > 0.25) lobe(x - ra * 0.24, y - ra * 0.34, ra * 0.36, clair, 0);
-  // Les petites feuilles qui dépassent.
-  g.fillStyle = sombre;
-  for (let i = 0; i < 40; i += 1) {
-    const [x, y, ra] = lobes[Math.floor(r() * lobes.length)];
-    const a = r() * 6.28;
-    feuille(g, x + Math.cos(a) * ra * 0.9, y + Math.sin(a) * ra * 0.9, a, ra * 0.42, ra * 0.09, r() > 0.5 ? clair : moyen, 2);
+  if (fin) {
+    // Les épines : de minuscules points pâles sur les côtes.
+    const pale = hex("#e7dcae");
+    for (let i = 0; i < 320; i += 1) {
+      const y = 0.02 + r() * 0.92, cote = Math.floor(r() * 12), a = (cote / 12) * Math.PI * 2;
+      const q = R0 * (1 - y * 0.12) * 1.08;
+      const x = Math.cos(a) * q, z = Math.sin(a) * q, e = 0.0028;
+      const s = F.sommet(x, y - e, z, Math.cos(a), 0, Math.sin(a), pale);
+      F.sommet(x + Math.sin(a) * e * 1.4, y + e, z - Math.cos(a) * e * 1.4, Math.cos(a), 0.2, Math.sin(a), pale);
+      F.sommet(x - Math.sin(a) * e * 1.4, y + e, z + Math.cos(a) * e * 1.4, Math.cos(a), 0.2, Math.sin(a), pale);
+      F.tri(s, s + 1, s + 2);
+    }
   }
+  return F.geo();
 }
-/* L'herbe sèche, en brins jaunes à l'encre. */
-function touffe(g, w, h, r, tons, nb = 16) {
-  g.lineCap = "round";
-  const brins = [];
-  for (let i = 0; i < nb; i += 1) {
-    const t = i / (nb - 1) - 0.5;
-    brins.push([w / 2 + t * w * 0.28 + (r() - 0.5) * w * 0.05, t * w * 0.9 + (r() - 0.5) * w * 0.12, h * (0.92 - Math.abs(t) * 0.75 - r() * 0.22), tons[Math.floor(r() * tons.length)]]);
-  }
-  for (let couche = 0; couche < 2; couche += 1) {
-    for (const [x0, dx, ht, c] of brins) {
-      g.strokeStyle = couche ? c : ENCRE;
-      g.lineWidth = couche ? w * 0.03 : w * 0.056;
-      g.beginPath();
-      g.moveTo(x0, h);
-      g.quadraticCurveTo(x0 + dx * 0.15, h - ht * 0.72, x0 + dx * 0.75, h - ht);
-      g.stroke();
+const BRAS = [
+  [[0.4, 0.5, 0.2, 0.26], [3.5, 0.6, 0.18, 0.2]],
+  [[1.2, 0.42, 0.22, 0.32]],
+  [[5.1, 0.46, 0.2, 0.22], [2.0, 0.6, 0.18, 0.18], [3.4, 0.36, 0.22, 0.14]],
+  [],
+];
+
+// Une raquette : un disque épais, ovale.
+function raquette(F, c, az, tilt, l, tons, fin, r, fruit) {
+  const u = [Math.cos(az) * Math.sin(tilt), Math.cos(tilt), Math.sin(az) * Math.sin(tilt)]; // l'axe de la raquette
+  const w = [-Math.sin(az), 0, Math.cos(az)]; // sa largeur
+  const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; // sa face
+  const larg = l * 0.66, epais = l * 0.1;
+  const seg = fin ? 16 : 8, anneaux = fin ? 3 : 1;
+  const ctr = [c[0] + u[0] * l, c[1] + u[1] * l, c[2] + u[2] * l];
+  for (const face of [1, -1]) {
+    const base = F.p.length / 3;
+    F.sommet(ctr[0] + n[0] * epais * face, ctr[1] + n[1] * epais * face, ctr[2] + n[2] * epais * face, n[0] * face, n[1] * face, n[2] * face, tons[1], 0);
+    for (let j = 1; j <= anneaux + 1; j += 1) {
+      const q = j / (anneaux + 1);
+      for (let k = 0; k < seg; k += 1) {
+        const a = (k / seg) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const bombe = Math.sqrt(Math.max(0, 1 - q * q));
+        const X = sa * larg * q, Y = ca * l * q;
+        const nf = bombe + 0.18;
+        const nX = sa * q / 0.66, nY = ca * q;
+        const ton = melC(tons[1], tons[0], q * q * 0.9);
+        F.sommet(ctr[0] + w[0] * X + u[0] * Y + n[0] * epais * bombe * face, ctr[1] + w[1] * X + u[1] * Y + n[1] * epais * bombe * face, ctr[2] + w[2] * X + u[2] * Y + n[2] * epais * bombe * face,
+          w[0] * nX + u[0] * nY + n[0] * nf * face, w[1] * nX + u[1] * nY + n[1] * nf * face, w[2] * nX + u[2] * nY + n[2] * nf * face, ton, 0);
+      }
+    }
+    for (let k = 0; k < seg; k += 1) {
+      const a = base + 1 + k, b = base + 1 + (k + 1) % seg;
+      if (face > 0) F.tri(base, a, b); else F.tri(base, b, a);
+      for (let j = 0; j < anneaux; j += 1) {
+        const a1 = a + j * seg, b1 = b + j * seg, a2 = a1 + seg, b2 = b1 + seg;
+        if (face > 0) { F.tri(a1, a2, b1); F.tri(b1, a2, b2); } else { F.tri(a1, b1, a2); F.tri(b1, b2, a2); }
+      }
     }
   }
-}
-/* Le saguaro : un tronc et ses bras arrondis, côtelés, l'ombre sur un côté, des épines. */
-function saguaro(g, w, h, r, bras) {
-  const tronc = w * 0.16;
-  const cx = w * 0.5;
-  // Une forme de bras : un chemin épais, tracé deux fois (encre, puis couleur, puis lumière).
-  const formes = [];
-  formes.push([[cx, h], [cx, h * 0.08]]);
-  for (const [s, y0, sortie, haut] of bras) {
-    const ax = cx + s * sortie;
-    formes.push([[cx, y0], [cx + s * sortie * 0.55, y0 + h * 0.012], [ax, y0 - h * 0.02], [ax, y0 - haut]]);
-  }
-  const trace = (pts) => {
-    g.beginPath();
-    g.moveTo(pts[0][0], pts[0][1]);
-    if (pts.length === 2) g.lineTo(pts[1][0], pts[1][1]);
-    else {
-      g.quadraticCurveTo(pts[1][0], pts[1][1], (pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2);
-      g.quadraticCurveTo(pts[2][0], pts[2][1], pts[2][0], pts[2][1] - h * 0.05);
-      g.lineTo(pts[3][0], pts[3][1]);
-    }
-    g.stroke();
-  };
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  const passes = [[ENCRE, 1.28, 0, 0], ["#47692f", 1, 0, 0], ["#6f8c3d", 0.74, -0.06, 0], ["#92a950", 0.32, -0.2, 0]];
-  for (const [c, k, dec] of passes) {
-    g.strokeStyle = c;
-    formes.forEach((f, i) => {
-      g.lineWidth = (i ? tronc * 0.7 : tronc) * k;
-      const de = (i ? tronc * 0.7 : tronc) * dec;
-      trace(f.map(([x, y]) => [x + de, y]));
-    });
-  }
-  // Les côtes : de fins traits verticaux, serrés.
-  g.lineWidth = 1.8;
-  g.strokeStyle = "rgba(38, 50, 16, 0.75)";
-  for (const k of [-0.3, -0.1, 0.1, 0.3]) {
-    g.beginPath();
-    g.moveTo(cx + k * tronc, h * 0.99);
-    g.lineTo(cx + k * tronc, h * 0.1);
-    g.stroke();
-  }
-  for (const [s, y0, sortie, haut] of bras) {
-    for (const k of [-0.2, 0.2]) {
-      g.beginPath();
-      g.moveTo(cx + s * sortie + k * tronc * 0.7, y0 - h * 0.05);
-      g.lineTo(cx + s * sortie + k * tronc * 0.7, y0 - haut);
-      g.stroke();
-    }
-  }
-  // Les épines.
-  g.fillStyle = "rgba(240, 225, 180, 0.8)";
-  for (let i = 0; i < 90; i += 1) g.fillRect(cx + (r() - 0.5) * tronc * 0.86, h * (0.1 + r() * 0.88), 1.6, 2.6);
-}
-/* Le figuier de Barbarie : des raquettes ovales empilées. */
-function figuier(g, w, h, r) {
-  const raquette = (x, y, a, l, c1, c2) => {
-    g.save();
-    g.translate(x, y);
-    g.rotate(a);
-    g.beginPath();
-    g.ellipse(0, -l, l * 0.68, l, 0, 0, 7);
-    g.fillStyle = c1;
-    g.fill();
-    g.strokeStyle = ENCRE;
-    g.lineWidth = 3.6;
-    g.stroke();
-    g.beginPath();
-    g.ellipse(-l * 0.14, -l * 1.08, l * 0.42, l * 0.66, 0, 0, 7);
-    g.fillStyle = c2;
-    g.fill();
-    g.fillStyle = "#e6d9a0";
-    for (let i = 0; i < 12; i += 1) {
-      const u = (r() - 0.5) * l * 1.05, v = -l + (r() - 0.5) * l * 1.5;
-      g.fillRect(u, v, 2, 2);
-    }
-    if (r() > 0.55) {
-      // Une figue rouge au bord.
-      g.fillStyle = "#b5392e";
-      g.beginPath();
-      g.ellipse(l * 0.28, -l * 1.92, l * 0.13, l * 0.18, 0, 0, 7);
-      g.fill();
-      g.strokeStyle = ENCRE;
-      g.lineWidth = 2;
-      g.stroke();
-    }
-    g.restore();
-  };
-  const l = h * 0.22;
-  const tons = [["#587a3a", "#7a9a48"], ["#4f7038", "#6e8f44"], ["#648442", "#8ba552"]];
-  const pose = (x, y, a, k = 1) => { const t = tons[Math.floor(r() * 3)]; raquette(x, y, a, l * k, t[0], t[1]); };
-  pose(w * 0.36, h * 0.98, -0.45);
-  pose(w * 0.64, h * 0.98, 0.5);
-  pose(w * 0.5, h * 0.98, 0.04, 1.1);
-  pose(w * 0.28, h * 0.62, -0.7, 0.85);
-  pose(w * 0.72, h * 0.6, 0.72, 0.85);
-  pose(w * 0.48, h * 0.55, -0.12, 0.92);
-  pose(w * 0.6, h * 0.34, 0.3, 0.7);
-}
-/* Le cholla : un petit arbuste de bras noueux, couverts d'épines pâles. */
-function cholla(g, w, h, r) {
-  const brins = [];
-  const pousse = (x, y, a, l, n) => {
-    const fx = x + Math.cos(a) * l, fy = y + Math.sin(a) * l;
-    brins.push([x, y, fx, fy, n]);
-    if (n > 0) for (let i = 0; i < 2 + (n > 1 ? 1 : 0); i += 1) pousse(fx, fy, a + (r() - 0.5) * 1.5, l * (0.62 + r() * 0.2), n - 1);
-  };
-  pousse(w / 2, h, -Math.PI / 2, h * 0.3, 3);
-  g.lineCap = "round";
-  const tracer = (c, k) => {
-    g.strokeStyle = c;
-    for (const [x, y, fx, fy, n] of brins) {
-      g.lineWidth = (w * 0.034 + n * w * 0.014) * k;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(fx, fy);
-      g.stroke();
-    }
-  };
-  tracer(ENCRE, 1.42);
-  tracer("#7c8a48", 1);
-  tracer("#adb56a", 0.5);
-  // Les épines, en poils pâles.
-  g.strokeStyle = "rgba(244, 232, 180, 0.9)";
-  g.lineWidth = 1.5;
-  for (const [x, y, fx, fy] of brins) {
+  if (fin) {
+    // Les aréoles : de petits points clairs, sur les deux faces.
+    const pale = hex("#e8dfaa");
     for (let i = 0; i < 14; i += 1) {
-      const u = r();
-      const a = r() * 6.28;
-      const px = x + (fx - x) * u, py = y + (fy - y) * u;
-      g.beginPath();
-      g.moveTo(px, py);
-      g.lineTo(px + Math.cos(a) * 9, py + Math.sin(a) * 9);
-      g.stroke();
+      const X = (r() - 0.5) * larg * 1.4, Y = (r() - 0.5) * l * 1.5;
+      const q2 = (X / larg) ** 2 + (Y / l) ** 2;
+      if (q2 > 0.8) continue;
+      const bombe = Math.sqrt(1 - q2) * epais * 1.03;
+      const f = r() > 0.5 ? 1 : -1;
+      const pX = ctr[0] + w[0] * X + u[0] * Y + n[0] * bombe * f, pY = ctr[1] + w[1] * X + u[1] * Y + n[1] * bombe * f, pZ = ctr[2] + w[2] * X + u[2] * Y + n[2] * bombe * f;
+      const e = l * 0.022;
+      const s = F.sommet(pX + u[0] * e, pY + u[1] * e, pZ + u[2] * e, n[0] * f, n[1] * f, n[2] * f, pale);
+      F.sommet(pX + w[0] * e, pY + w[1] * e, pZ + w[2] * e, n[0] * f, n[1] * f, n[2] * f, pale);
+      F.sommet(pX - w[0] * e, pY - w[1] * e, pZ - w[2] * e, n[0] * f, n[1] * f, n[2] * f, pale);
+      if (f > 0) F.tri(s, s + 1, s + 2); else F.tri(s, s + 2, s + 1);
     }
   }
-}
-/* La chamisa (rabbitbrush) : un buisson gris-vert couronné de fleurs jaunes. */
-function chamisa(g, w, h, r) {
-  buissonLobes(g, w, h * 0.95, r, "#5c6a3e", "#7f8b52", "#9aa362");
-  g.fillStyle = "#e9c63e";
-  g.strokeStyle = ENCRE;
-  g.lineWidth = 1.6;
-  for (let i = 0; i < 46; i += 1) {
-    const t = r();
-    const x = w * (0.16 + t * 0.68), y = h * (0.62 - r() * 0.46 * Math.sin(t * Math.PI)) - 4;
-    g.beginPath();
-    g.ellipse(x, y, 6 + r() * 7, 4 + r() * 4, r(), 0, 7);
-    g.fill();
-    g.stroke();
+  if (fruit) {
+    const rouge = hex(r() > 0.3 ? "#b5392e" : "#d7a93a");
+    const a = (r() - 0.5) * 1.3;
+    const fx = ctr[0] + w[0] * Math.sin(a) * larg + u[0] * Math.cos(a) * l, fy = ctr[1] + w[1] * Math.sin(a) * larg + u[1] * Math.cos(a) * l, fz = ctr[2] + w[2] * Math.sin(a) * larg + u[2] * Math.cos(a) * l;
+    boule(F, fx, fy + l * 0.06, fz, l * 0.11, l * 0.16, l * 0.11, () => rouge, { fin });
   }
+  // Le haut de la raquette, pour y poser la suivante.
+  return [ctr[0] + u[0] * l * 0.88, ctr[1] + u[1] * l * 0.88, ctr[2] + u[2] * l * 0.88];
 }
-/* Le yucca : une boule de longues feuilles fines, et sa hampe. */
-function yucca(g, w, h, r) {
-  g.lineCap = "round";
-  g.strokeStyle = ENCRE;
-  g.lineWidth = 5;
-  g.beginPath();
-  g.moveTo(w / 2, h * 0.6);
-  g.lineTo(w * 0.53, h * 0.12);
-  g.stroke();
-  g.strokeStyle = "#a07a3f";
-  g.lineWidth = 2.6;
-  g.stroke();
-  for (let i = 0; i < 14; i += 1) {
-    g.fillStyle = r() > 0.5 ? "#e8dcb0" : "#d2c292";
-    g.beginPath();
-    g.ellipse(w * 0.53 + (r() - 0.5) * 22, h * (0.12 + r() * 0.2), 7, 5, r(), 0, 7);
-    g.fill();
-    g.strokeStyle = ENCRE;
-    g.lineWidth = 1.5;
-    g.stroke();
+function figuier(graine, fin) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const tons = [[hex("#3f6a30"), hex("#7c9a48")], [hex("#47702f"), hex("#8ba552")], [hex("#4d7038"), hex("#6e9044")]];
+  const pousse = (c, az, tilt, l, n) => {
+    const t = tons[Math.floor(r() * 3)];
+    const fin2 = raquette(F, c, az, tilt, l, t, fin, r, fin && r() > 0.55);
+    if (n <= 0) return;
+    const nb = n > 1 ? 2 : 1 + Math.floor(r() * 2);
+    for (let i = 0; i < nb; i += 1) pousse(fin2, az + (r() - 0.5) * 1.8, Math.min(1.2, Math.max(-1.2, tilt + (r() - 0.5) * 1.4)), l * (0.8 + r() * 0.14), n - 1);
+  };
+  const nbp = 3 + Math.floor(r() * 2);
+  for (let i = 0; i < nbp; i += 1) {
+    const a = (i / nbp) * 6.28 + r();
+    pousse([Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08], a, 0.3 + r() * 0.55, 0.2, 2);
   }
-  for (let couche = 0; couche < 3; couche += 1) {
-    const n = 26 - couche * 7;
-    for (let i = 0; i < n; i += 1) {
-      const t = (i + 0.5) / n;
-      const a = -Math.PI * (0.02 + t * 0.96);
-      feuille(g, w / 2, h * 0.98, a, h * (0.5 - couche * 0.1) * (0.8 + r() * 0.3), w * 0.018, ["#5d7a3a", "#74914a", "#8fa858"][couche], 2.4);
-    }
-  }
+  return F.geo();
 }
-/* L'arbre de Josué : un tronc écailleux, des branches tordues, des pompons de feuilles. */
-function josue(g, w, h, r) {
-  const pompons = [];
-  const branche = (x, y, a, l, e, n) => {
-    const fx = x + Math.cos(a) * l, fy = y + Math.sin(a) * l;
-    const mx = (x + fx) / 2 + Math.cos(a + 1.57) * l * 0.1, my = (y + fy) / 2 + Math.sin(a + 1.57) * l * 0.1;
-    g.lineCap = "round";
-    for (const [c, k] of [[ENCRE, 1.3], ["#6c5438", 1], ["#8a7048", 0.45]]) {
-      g.strokeStyle = c;
-      g.lineWidth = e * k;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.quadraticCurveTo(mx, my, fx, fy);
-      g.stroke();
+function cholla(graine, fin) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const sombre = hex("#566238"), clair = hex("#a6ad66"), pale = hex("#efe6b6");
+  const pousse = (x, y, z, ax, ay, az, l, n) => {
+    const v = Math.hypot(ax, ay, az);
+    ax /= v; ay /= v; az /= v;
+    const fx = x + ax * l, fy = y + ay * l, fz = z + az * l;
+    const e = 0.026 + n * 0.012;
+    tube(F, [[x, y, z], [(x + fx) / 2, (y + fy) / 2 + 0.005, (z + fz) / 2], [fx, fy, fz]], (t) => e * (t > 0.86 && n === 0 ? 0.6 : 1) * (1 + Math.sin(t * 9.4) * 0.08), { rad: fin ? 8 : 4, cotes: fin ? 4 : 0, ampl: 0.12, couleur: (t, cr) => melC(sombre, clair, cr * 0.7 + 0.3 * t) });
+    if (fin) {
+      for (let i = 0; i < 20; i += 1) {
+        const u = r(), a = r() * 6.28, b = r() * 1.4 - 0.7;
+        const px = x + ax * l * u, py = y + ay * l * u, pz = z + az * l * u;
+        const dx = Math.cos(a) * Math.cos(b), dy = Math.sin(b), dz = Math.sin(a) * Math.cos(b);
+        const s = F.sommet(px + dz * 0.004, py, pz - dx * 0.004, dx, dy + 0.4, dz, pale);
+        F.sommet(px - dz * 0.004, py, pz + dx * 0.004, dx, dy + 0.4, dz, pale);
+        F.sommet(px + dx * 0.05, py + dy * 0.05, pz + dz * 0.05, dx, dy + 0.4, dz, pale);
+        F.tri(s, s + 1, s + 2);
+      }
     }
     if (n > 0) {
-      const nb = n > 1 ? 2 + Math.floor(r() * 2) : 2;
-      for (let i = 0; i < nb; i += 1) branche(fx, fy, a + (i - (nb - 1) / 2) * (0.75 + r() * 0.35), l * (0.66 + r() * 0.18), e * 0.72, n - 1);
-    } else pompons.push([fx, fy]);
+      const nb = 2 + (n > 1 ? 1 : 0);
+      for (let i = 0; i < nb; i += 1) pousse(fx, fy, fz, ax + (r() - 0.5) * 1.3, ay + (r() - 0.3) * 0.9, az + (r() - 0.5) * 1.3, l * (0.62 + r() * 0.2), n - 1);
+    }
   };
-  branche(w / 2, h, -Math.PI / 2, h * 0.3, w * 0.075, 3);
-  for (const [x, y] of pompons) {
-    for (let i = 0; i < 16; i += 1) feuille(g, x, y, -Math.PI * (0.02 + (i / 15) * 0.96), w * 0.1 * (0.8 + r() * 0.5), w * 0.012, i % 2 ? "#6b8444" : "#82994f", 1.8);
-    for (let i = 0; i < 6; i += 1) feuille(g, x, y, Math.PI * (0.2 + (i / 5) * 0.6), w * 0.07, w * 0.01, "#7a6a3e", 1.6);
+  pousse(0, 0, 0, 0, 1, 0, 0.3, fin ? 3 : 2);
+  return F.geo();
+}
+/* La sauge : des feuilles pointues en éventail, sombres au fond, claires devant, comme sur le dessin de la gare. */
+function sauge(graine, tons, nb, largeur = 0.085) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const c = enBoule(0, 0.2, 0, 0.5);
+  for (let i = 0; i < nb; i += 1) {
+    const az = r() * 6.28, ht = 0.25 + r() * 0.95;
+    const dir = [Math.cos(az) * (1.15 - ht * 0.75), ht, Math.sin(az) * (1.15 - ht * 0.75)];
+    const coin = Math.floor(r() * 3);
+    const L = 0.5 + r() * 0.5;
+    const ton = melC(tons[coin], tons[coin + 1], 0.3 + r() * 0.7);
+    lame(F, [(r() - 0.5) * 0.14, 0, (r() - 0.5) * 0.14], dir, L, largeur * (0.8 + r() * 0.5), 0.7 + r() * 0.5, 3, melC(tons[0], ton, 0.3), ton, { normale: c, forme: (t) => Math.sin(Math.min(1, t * 1.05 + 0.12) * Math.PI) ** 0.8, vent: 0.7 });
   }
+  return F.geo();
 }
-/* Le genévrier des mesas : une boule irrégulière, sombre dessous, jaune-vert dessus, posée sur un petit tronc. */
-function genevrier(g, w, h, r, sombre = "#4f6530", moyen = "#7a8c3c", clair = "#a8ac4a") {
-  g.strokeStyle = ENCRE;
-  g.lineWidth = w * 0.06;
-  g.beginPath();
-  g.moveTo(w / 2, h);
-  g.lineTo(w / 2, h * 0.7);
-  g.stroke();
-  g.strokeStyle = "#6e5236";
-  g.lineWidth = w * 0.028;
-  g.stroke();
-  buissonLobes(g, w, h * 0.85, r, sombre, moyen, clair);
+/* Le maquis : quelques masses rondes et sombres, cachées sous beaucoup de petites feuilles. */
+function maquis(graine, tons, lobes, feuilles, fin = true) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const L = [];
+  for (let i = 0; i < lobes; i += 1) {
+    const a = r() * 6.28, d = r() * 0.3;
+    L.push([Math.cos(a) * d, 0.2 + r() * 0.36, Math.sin(a) * d, 0.12 + r() * 0.14]);
+  }
+  const brindille = hex("#54402a");
+  for (let i = 0; i < (fin ? 7 : 2); i += 1) {
+    const [x, y, z] = L[i % L.length];
+    tube(F, [[(r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08], [x * 0.5, y * 0.55, z * 0.5], [x, y, z]], () => 0.012, { rad: 3, couleur: () => brindille });
+  }
+  for (const [x, y, z, ra] of L) {
+    const dessous = melC(tons[0], [0.08, 0.09, 0.05], 0.4);
+    boule(F, x, y, z, ra * 1.02, ra * 0.86, ra * 1.02, (u, v) => melC(dessous, fin ? tons[0] : tons[1], Math.min(1, Math.max(0, v * 0.5 + 0.5 + y - 0.3))), { r, bosses: 0.3, fin, vent: 0.25 });
+  }
+  for (let i = 0; i < feuilles; i += 1) {
+    const [x, y, z, ra] = L[Math.floor(r() * L.length)];
+    const az = r() * 6.28, el = r() * 1.7 - 0.35;
+    const nx = Math.cos(az) * Math.cos(el), ny = Math.sin(el), nz = Math.sin(az) * Math.cos(el);
+    const c = enBoule(0, 0.32, 0, 0.3);
+    const t = Math.min(1, Math.max(0, ny * 0.45 + 0.35 + (y - 0.35) * 0.9 + r() * 0.3));
+    const ton = t > 0.6 ? melC(tons[1], tons[2], (t - 0.6) * 2.5) : melC(tons[0], tons[1], t / 0.6);
+    lame(F, [x + nx * ra * 0.7, y + ny * ra * 0.62, z + nz * ra * 0.7], [nx, ny + 0.32, nz], 0.14 + r() * 0.1, 0.06 + r() * 0.035, 0.6, 2, ton, melC(ton, tons[2], 0.35), { normale: c, forme: (q) => Math.sin(Math.min(1, q + 0.1) * Math.PI) ** 0.7, vent: 0.6 });
+  }
+  return F.geo();
 }
-/* Les broussailles sèches, sans feuilles : un fouillis de brindilles. */
-function broussaille(g, w, h, r) {
-  g.lineCap = "round";
-  const brins = [];
-  const pousse = (x, y, a, l, n) => {
-    const fx = x + Math.cos(a) * l, fy = y + Math.sin(a) * l;
-    brins.push([x, y, fx, fy, n]);
-    if (n > 0) for (let i = 0; i < 3; i += 1) pousse(fx, fy, a + (r() - 0.5) * 1.5, l * 0.68, n - 1);
-  };
-  for (let i = 0; i < 5; i += 1) pousse(w / 2 + (r() - 0.5) * 20, h, -Math.PI * (0.2 + r() * 0.6), h * 0.3, 3);
-  for (const [c, k] of [[ENCRE, 1.6], ["#a07e50", 1]]) {
-    g.strokeStyle = c;
-    for (const [x, y, fx, fy, n] of brins) {
-      g.lineWidth = (1.6 + n * 1.2) * k;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(fx, fy);
-      g.stroke();
+function herbe(graine, tons, nb) {
+  const F = new Forme();
+  const r = hasard(graine);
+  for (let i = 0; i < nb; i += 1) {
+    const az = r() * 6.28, ec = r() * r() * 0.16;
+    const pen = 0.1 + r() * 0.5;
+    const ton = tons[Math.floor(r() * tons.length)];
+    const norm = () => [Math.cos(az) * 0.35, 1, Math.sin(az) * 0.35];
+    lame(F, [Math.cos(az) * ec, 0, Math.sin(az) * ec], [Math.cos(az) * pen, 1, Math.sin(az) * pen], 0.62 + r() * 0.5, 0.05, 0.6 + r() * 0.8, 3, melC(ton, hex("#6b5a2a"), 0.5), ton, { normale: norm });
+  }
+  return F.geo();
+}
+function yucca(graine, tons, fleurs, nb = 46, largeur = 0.06) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const c = enBoule(0, 0.25, 0, 0.35);
+  for (let i = 0; i < nb; i += 1) {
+    const az = (i * 2.39996) % 6.283, el = 0.1 + (i / nb) * 1.3;
+    const dir = [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)];
+    const ton = melC(tons[0], tons[1], 0.15 + (i / nb) * 0.85);
+    lame(F, [Math.cos(az) * 0.02, 0.03, Math.sin(az) * 0.02], dir, 0.55 + r() * 0.12, largeur, 0.25 + r() * 0.25, 2, melC(tons[0], ton, 0.4), ton, { normale: c, forme: (t) => 1 - t ** 3, vent: 0.18 });
+  }
+  if (fleurs) {
+    const b = hex("#8a6b3a");
+    const haut = 1.32;
+    tube(F, [[0, 0.1, 0], [0.01, haut * 0.6, 0.005], [0.03, haut, 0.01]], (t) => 0.013 * (1 - t * 0.5), { rad: 5, couleur: () => b, vent: (t) => t * t * 0.3 });
+    const pale1 = hex("#efe6c2"), pale2 = hex("#d9cc98");
+    for (let i = 0; i < 22; i += 1) {
+      const y = haut * (0.62 + r() * 0.36), a = r() * 6.28, d = 0.03 + (haut - y) * 0.18;
+      const ton = r() > 0.5 ? pale1 : pale2;
+      boule(F, Math.cos(a) * d + 0.02, y, Math.sin(a) * d, 0.024, 0.03, 0.024, () => ton, { fin: false, vent: 0.25 });
     }
   }
+  return F.geo();
 }
-/* Le cactus tonneau. */
-function barrique(g, w, h, r) {
-  const cx = w / 2, cy = h * 0.6, rx = w * 0.3, ry = h * 0.38;
-  g.fillStyle = "#567a3a";
-  g.beginPath();
-  g.ellipse(cx, cy, rx, ry, 0, 0, 7);
-  g.fill();
-  g.strokeStyle = ENCRE;
-  g.lineWidth = 5;
-  g.stroke();
-  g.lineWidth = 2.4;
-  g.strokeStyle = "rgba(30, 44, 14, 0.85)";
-  for (const k of [-0.75, -0.4, -0.1, 0.2, 0.5, 0.8]) {
-    g.beginPath();
-    g.ellipse(cx, cy, Math.abs(k) * rx, ry, 0, -Math.PI / 2, Math.PI / 2, k < 0);
-    g.stroke();
+function chamisa(graine, fin) {
+  const tons = [hex("#55633a"), hex("#7f8f52"), hex("#98a662"), hex("#b0b56e")];
+  const F = new Forme();
+  const r = hasard(graine);
+  const c = enBoule(0, 0.2, 0, 0.5);
+  const nb = fin ? 80 : 16;
+  for (let i = 0; i < nb; i += 1) {
+    const az = r() * 6.28, ht = 0.4 + r() * 0.9;
+    const k = Math.floor(r() * 3);
+    const ton = melC(tons[k], tons[k + 1], r());
+    lame(F, [(r() - 0.5) * 0.12, 0, (r() - 0.5) * 0.12], [Math.cos(az) * (1 - ht * 0.5), ht, Math.sin(az) * (1 - ht * 0.5)], 0.45 + r() * 0.35, fin ? 0.045 : 0.1, 0.5, fin ? 3 : 2, melC(tons[0], ton, 0.3), ton, { normale: c, vent: 0.7 });
   }
-  g.fillStyle = "rgba(150, 175, 90, 0.5)";
-  g.beginPath();
-  g.ellipse(cx - rx * 0.3, cy - ry * 0.25, rx * 0.25, ry * 0.5, 0.2, 0, 7);
-  g.fill();
-  g.fillStyle = "#e0523a";
-  for (let i = 0; i < 7; i += 1) {
-    g.beginPath();
-    g.arc(cx + (i - 3) * rx * 0.2, cy - ry + Math.abs(i - 3) * 4, 6, 0, 7);
-    g.fill();
-    g.strokeStyle = ENCRE;
-    g.lineWidth = 1.6;
-    g.stroke();
+  const j1 = hex("#eac83d"), j2 = hex("#d9a92c");
+  for (let i = 0; i < (fin ? 34 : 10); i += 1) {
+    const az = r() * 6.28, q = r() * 0.32;
+    const x = Math.cos(az) * q, z = Math.sin(az) * q, y = 0.6 + (0.34 - q) * 0.7 + r() * 0.08;
+    const ton = r() > 0.4 ? j1 : j2;
+    boule(F, x, y, z, 0.07 + r() * 0.03, 0.04 + r() * 0.02, 0.07 + r() * 0.03, (u, v) => melC(ton, [1, 0.9, 0.5], Math.max(0, v) * 0.35), { fin: false, r, bosses: 0.2, vent: 0.5 });
   }
-  void r;
+  return F.geo();
 }
-
-// La planche : chaque dessin a sa case, en cases de 256 px (un saguaro en prend deux de haut).
-const CASES = [];
-const CASE = 256, LARGEUR_P = 4096, HAUTEUR_P = 4096;
-function planche() {
-  const c = document.createElement("canvas");
-  c.width = LARGEUR_P;
-  c.height = HAUTEUR_P;
-  const g = c.getContext("2d");
-  let x = 0, y = 0, rangee = 0;
-  const ajoute = (nom, cw, ch, dessine) => {
-    const w = cw * CASE, h = ch * CASE;
-    if (x + w > LARGEUR_P) { x = 0; y += rangee; rangee = 0; }
-    rangee = Math.max(rangee, h);
-    g.save();
-    g.beginPath();
-    g.rect(x, y, w, h);
-    g.clip();
-    g.translate(x + 6, y + 6);
-    dessine(g, w - 12, h - 12);
-    g.restore();
-    CASES.push({ nom, u0: (x + 6) / LARGEUR_P, v0: 1 - (y + h - 6) / HAUTEUR_P, du: (w - 12) / LARGEUR_P, dv: (h - 12) / HAUTEUR_P, rapport: (w - 12) / (h - 12) });
-    x += w;
+function barrique(fin) {
+  const F = new Forme();
+  const sombre = hex("#2f5228"), clair = hex("#6f9140");
+  const chemin = [];
+  const n = fin ? 16 : 5;
+  for (let i = 0; i <= n; i += 1) chemin.push([0, (i / n) * 0.96, 0]);
+  tube(F, chemin, (t) => 0.46 * Math.sqrt(Math.max(0.004, 1 - (t * 2 - 1) ** 2 * 0.96)) * (t < 0.5 ? 0.96 : 1), { rad: fin ? 42 : 8, cotes: fin ? 14 : 0, ampl: 0.07, couleur: (t, cr) => melC(sombre, clair, cr) });
+  const rouge = hex("#df5438");
+  for (let i = 0; i < (fin ? 9 : 3); i += 1) {
+    const a = i * 2.4, q = 0.05 + (i % 3) * 0.05;
+    boule(F, Math.cos(a) * q, 0.98, Math.sin(a) * q, 0.05, 0.05, 0.05, (u, v) => melC(rouge, hex("#f6c85a"), Math.max(0, v) * 0.6), { fin: false });
+  }
+  return F.geo();
+}
+function josue(graine, fin) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const ecorce = [hex("#4c3a26"), hex("#7a6243")];
+  const f1 = hex("#3d5a2a"), f2 = hex("#8aa04f"), mort = hex("#7a6a3e");
+  const pousse = (x, y, z, ax, ay, az, l, e, n) => {
+    const v = Math.hypot(ax, ay, az);
+    ax /= v; ay /= v; az /= v;
+    const fx = x + ax * l, fy = y + ay * l, fz = z + az * l;
+    const m = [(x + fx) / 2 + (r() - 0.5) * l * 0.2, (y + fy) / 2 + l * 0.04, (z + fz) / 2 + (r() - 0.5) * l * 0.2];
+    tube(F, lisser([[x, y, z], m, [fx, fy, fz]], fin ? 6 : 2), (t) => e * (1 - t * 0.2), { rad: fin ? 7 : 4, couleur: (t, _, a) => melC(ecorce[0], ecorce[1], (Math.sin(a * 5 + t * 30 + y * 40) * 0.5 + 0.5)), cotes: 0 });
+    if (n > 0) {
+      const nb = n > 1 ? 2 + Math.floor(r() * 2) : 2;
+      for (let i = 0; i < nb; i += 1) pousse(fx, fy, fz, ax + (r() - 0.5) * 1.5, ay + 0.15, az + (r() - 0.5) * 1.5, l * (0.68 + r() * 0.14), e * 0.74, n - 1);
+    } else {
+      const c = enBoule(fx, fy, fz, 0.3);
+      const nbF = fin ? 70 : 12;
+      for (let i = 0; i < nbF; i += 1) {
+        const az2 = r() * 6.28, el = r() * 2.1 - 0.55;
+        const d = [Math.cos(az2) * Math.cos(el), Math.sin(el), Math.sin(az2) * Math.cos(el)];
+        const ton = el < -0.1 ? mort : melC(f1, f2, Math.min(1, el * 0.5 + 0.35 + r() * 0.3));
+        lame(F, [fx, fy, fz], d, 0.1 + r() * 0.03, fin ? 0.012 : 0.04, 0.1, 1, melC(f1, ton, 0.5), ton, { normale: c, forme: () => 1, vent: 0.3 });
+      }
+    }
   };
-  const tonsSauge = [["#3f5a24", "#587a30", "#7c9a3a", "#a8b84a"], ["#46602c", "#5f7f38", "#86a044", "#b4be52"], ["#54662e", "#76883c", "#9aa548", "#c4c45a"]];
-  tonsSauge.forEach((t, i) => ajoute(`sauge${i}`, 2, 2, (g2, w, h) => buissonFeuilles(g2, w, h, hasard(11 + i * 7), t)));
-  [["#55644a", "#7c8a64", "#a4ac82"], ["#4f5f40", "#6f8254", "#96a26a"], ["#5e6a4c", "#88906a", "#b0b48c"], ["#616a40", "#8f9456", "#b8b86a"]].forEach((t, i) => ajoute(`maquis${i}`, 2, 2, (g2, w, h) => buissonLobes(g2, w, h, hasard(211 + i * 9), t[0], t[1], t[2])));
-  const tonsHerbe = [["#e2c04e", "#c9a23a", "#f0d874"], ["#d8b444", "#b8922e", "#eacb60"], ["#c9ae56", "#a98e3e", "#e0cc7a"], ["#d9c26a", "#bea048", "#ece096"]];
-  tonsHerbe.forEach((t, i) => ajoute(`herbe${i}`, 1, 1, (g2, w, h) => touffe(g2, w, h, hasard(401 + i * 13), t, 14 + i * 2)));
-  tonsHerbe.slice(0, 2).forEach((t, i) => ajoute(`grande${i}`, 2, 1, (g2, w, h) => touffe(g2, w, h, hasard(451 + i * 13), t, 26)));
-  ajoute("broussaille0", 2, 2, (g2, w, h) => broussaille(g2, w, h, hasard(511)));
-  ajoute("broussaille1", 2, 2, (g2, w, h) => broussaille(g2, w, h, hasard(521)));
-  const brasSag = (h) => [
-    [[1, h * 0.52, 88, h * 0.22], [-1, h * 0.62, 78, h * 0.2]],
-    [[1, h * 0.42, 92, h * 0.26]],
-    [[-1, h * 0.46, 86, h * 0.2], [1, h * 0.6, 84, h * 0.17], [1, h * 0.36, 96, h * 0.14]],
-    [],
-  ];
-  for (let i = 0; i < 4; i += 1) ajoute(`saguaro${i}`, 2, 4, (g2, w, h) => saguaro(g2, w, h, hasard(601 + i * 7), brasSag(h)[i]));
-  for (let i = 0; i < 3; i += 1) ajoute(`figuier${i}`, 2, 2, (g2, w, h) => figuier(g2, w, h, hasard(701 + i * 11)));
-  for (let i = 0; i < 3; i += 1) ajoute(`cholla${i}`, 2, 2, (g2, w, h) => cholla(g2, w, h, hasard(801 + i * 17)));
-  for (let i = 0; i < 2; i += 1) ajoute(`chamisa${i}`, 2, 2, (g2, w, h) => chamisa(g2, w, h, hasard(901 + i * 19)));
-  for (let i = 0; i < 2; i += 1) ajoute(`yucca${i}`, 2, 2, (g2, w, h) => yucca(g2, w, h, hasard(1001 + i * 23)));
-  for (let i = 0; i < 3; i += 1) ajoute(`josue${i}`, 3, 4, (g2, w, h) => josue(g2, w, h, hasard(1101 + i * 29)));
-  for (let i = 0; i < 3; i += 1) ajoute(`genevrier${i}`, 2, 2, (g2, w, h) => genevrier(g2, w, h, hasard(1201 + i * 31)));
-  ajoute("barrique0", 1, 1, (g2, w, h) => barrique(g2, w, h, hasard(1301)));
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  t.generateMipmaps = true;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
+  pousse(0, 0, 0, 0, 1, 0, 0.32, 0.05, 3);
+  return F.geo();
+}
+function genevrier(graine, tons, fin) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const bois = hex("#5a4230");
+  tube(F, [[0, 0, 0], [0.01, 0.2, 0.01], [0, 0.34, 0]], (t) => 0.06 * (1 - t * 0.5), { rad: 5, couleur: () => bois });
+  const L = [];
+  const nbL = fin ? 11 : 6;
+  for (let i = 0; i < nbL; i += 1) {
+    const a = r() * 6.28, d = r() * 0.34;
+    L.push([Math.cos(a) * d, 0.42 + r() * 0.4 - d * 0.32, Math.sin(a) * d, 0.17 + r() * 0.12]);
+  }
+  for (const [x, y, z, ra] of L) {
+    boule(F, x, y, z, ra * 1.1, ra * 0.86, ra * 1.1, (u, v) => {
+      const hh = v * 0.5 + 0.5 + (y - 0.6) * 1.1;
+      return hh > 0.62 ? melC(tons[1], tons[2], (hh - 0.62) * 1.8) : melC(tons[0], tons[1], Math.max(0, hh) / 0.62);
+    }, { r, bosses: 0.26, fin, vent: 0.08 });
+  }
+  if (fin) {
+    for (let i = 0; i < 180; i += 1) {
+      const [x, y, z, ra] = L[Math.floor(r() * L.length)];
+      const az = r() * 6.28, el = r() * 1.6 - 0.3;
+      const nx = Math.cos(az) * Math.cos(el), ny = Math.sin(el), nz = Math.sin(az) * Math.cos(el);
+      const t = Math.min(1, Math.max(0, ny * 0.5 + 0.45));
+      const ton = melC(tons[0], tons[2], t);
+      lame(F, [x + nx * ra * 0.92, y + ny * ra * 0.74, z + nz * ra * 0.92], [nx, ny + 0.2, nz], 0.07, 0.04, 0.4, 1, ton, ton, { normale: enBoule(x, y, z, 0.2), forme: () => 1, vent: 0.1 });
+    }
+  }
+  return F.geo();
+}
+function broussaille(graine, fin) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const c1 = hex("#6e5230"), c2 = hex("#b39566");
+  const pousse = (x, y, z, ax, ay, az, l, n) => {
+    const v = Math.hypot(ax, ay, az);
+    ax /= v; ay /= v; az /= v;
+    const fx = x + ax * l, fy = y + ay * l, fz = z + az * l;
+    tube(F, [[x, y, z], [fx, fy, fz]], (t) => (0.004 + n * 0.005) * (1 - t * 0.3), { rad: 3, couleur: (t) => melC(c1, c2, 0.3 + (3 - n) * 0.2 + t * 0.1), vent: () => (3 - n) * 0.2 });
+    if (n > 0) for (let i = 0; i < 3; i += 1) pousse(fx, fy, fz, ax + (r() - 0.5) * 1.5, ay + (r() - 0.4) * 0.7, az + (r() - 0.5) * 1.5, l * 0.68, n - 1);
+  };
+  const nb = fin ? 6 : 3;
+  for (let i = 0; i < nb; i += 1) {
+    const a = r() * 6.28;
+    pousse((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06, Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6, 0.27, fin ? 3 : 1);
+  }
+  return F.geo();
+}
+function ocotillo(graine, fin) {
+  const F = new Forme();
+  const r = hasard(graine);
+  const b1 = hex("#4e4530"), b2 = hex("#7e7a4c"), rouge = hex("#c8452e"), feuille = hex("#7d9240");
+  const nb = fin ? 15 : 7;
+  for (let i = 0; i < nb; i += 1) {
+    const a = (i / nb) * 6.28 + r();
+    const ev = 0.04 + r() * 0.22, H = 0.74 + r() * 0.26;
+    const pts = lisser([[Math.cos(a) * 0.02, 0, Math.sin(a) * 0.02], [Math.cos(a) * ev * 0.4, H * 0.4, Math.sin(a) * ev * 0.4], [Math.cos(a) * ev, H, Math.sin(a) * ev]], fin ? 6 : 2);
+    tube(F, pts, (t) => 0.012 * (1 - t * 0.7), { rad: fin ? 5 : 3, cotes: 0, couleur: (t) => melC(b1, b2, t), vent: (t) => t * t * 0.5 });
+    if (fin) {
+      for (let k = 0; k < 16; k += 1) {
+        const t = 0.15 + r() * 0.72;
+        const p = pts[Math.floor(t * (pts.length - 1))];
+        const az = r() * 6.28;
+        lame(F, p, [Math.cos(az), 0.6, Math.sin(az)], 0.035, 0.018, 0.2, 1, feuille, feuille, { forme: () => 1, vent: 0.3 });
+      }
+    }
+    const fin3 = pts.at(-1);
+    boule(F, fin3[0], fin3[1] + 0.02, fin3[2], 0.012, 0.035, 0.012, () => rouge, { fin: false, vent: 0.5 });
+  }
+  return F.geo();
 }
 
-// ---------------------------------------------------------------------------------------- les plantes debout
+/* La boule d'herbe qui roule : un fouillis de brindilles courbes, enroulées dans une sphère. */
+export function boulePiquante() {
+  const F = new Forme();
+  const r = hasard(3331);
+  const c1 = hex("#7a5a30"), c2 = hex("#c2a26a");
+  for (let i = 0; i < 150; i += 1) {
+    const az = r() * 6.283, el = Math.asin(r() * 2 - 1), q = 0.3 + r() ** 0.5 * 0.68;
+    let x = Math.cos(az) * Math.cos(el) * q, y = Math.sin(el) * q, z = Math.sin(az) * Math.cos(el) * q;
+    // Une direction qui tourne autour du centre : la boule reste ronde.
+    let vx = -z + (r() - 0.5) * 0.9, vy = (r() - 0.5) * 1.2, vz = x + (r() - 0.5) * 0.9;
+    const pts = [[x, y, z]];
+    const nb = 3 + Math.floor(r() * 3);
+    for (let k = 0; k < nb; k += 1) {
+      const l = Math.hypot(vx, vy, vz) || 1;
+      x += (vx / l) * 0.17;
+      y += (vy / l) * 0.17;
+      z += (vz / l) * 0.17;
+      pts.push([x, y, z]);
+      vx += (r() - 0.5) * 0.8 - x * 0.5;
+      vy += (r() - 0.5) * 0.8 - y * 0.5;
+      vz += (r() - 0.5) * 0.8 - z * 0.5;
+    }
+    const e = 0.006 + r() * r() * 0.012;
+    const ton = 0.2 + r() * 0.8;
+    tube(F, pts, (t) => e * (1 - t * 0.5), { rad: 3, couleur: () => melC(c1, c2, ton) });
+  }
+  return F.geo();
+}
+
+// ---------------------------------------------------------------------------------------- les matières
 const uTemps = { value: 0 };
 const uPerso = { value: new THREE.Vector2() };
-const AFFICHE_VS = /* glsl */`
-  vec3 origine = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  vec2 versCam = normalize(cameraPosition.xz - origine.xz + vec2(1e-3));
-  float vent = sin(uTemps * 1.6 + origine.x * 0.31 + origine.z * 0.23) * 0.5 + sin(uTemps * 3.7 + origine.x * 0.8) * 0.2;
-  vec3 transformed = vec3(position.x * versCam.y, position.y, -position.x * versCam.x);
-  float souple = position.y * position.y * aSouple;
-  transformed.x += vent * souple * 0.09;
-  transformed.z += vent * souple * 0.05;
-`;
-function materiauAffiche(tex, ombrage) {
-  const pose = (s) => {
-    s.uniforms.uTemps = uTemps;
-    s.vertexShader = `attribute vec4 aCase; attribute float aSouple; uniform float uTemps;\n${s.vertexShader}`
-      .replace("#include <uv_vertex>", "#include <uv_vertex>\n  vMapUv = aCase.xy + uv * aCase.zw;")
-      .replace("#include <begin_vertex>", AFFICHE_VS);
-    if (s.vertexShader.includes("#include <beginnormal_vertex>")) {
-      s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", `
-        vec3 org0 = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        vec2 vc0 = normalize(cameraPosition.xz - org0.xz + vec2(1e-3));
-        vec3 objectNormal = normalize(vec3(vc0.x * 0.5, 1.0, vc0.y * 0.5));`);
-    }
-  };
-  if (ombrage) {
-    const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
-    m.onBeforeCompile = pose;
-    m.customProgramCacheKey = () => "affiche-ombre";
-    return m;
-  }
-  const m = new THREE.MeshToonMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, gradientMap: K.DEGRADE });
+function materiau(nom, o = {}) {
+  const m = new THREE.MeshBasicMaterial({ color: "#ffffff", vertexColors: true, side: o.deuxFaces ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
+  m.userData.g = { rugueux: { value: o.rugueux ?? 0.85 }, encre: { value: o.encre ?? 1 }, pied: { value: o.pied ?? 0 } };
+  if (o.boule) m.defines = { ...(m.defines || {}), SANS_RETOURNE: 1 };
   m.onBeforeCompile = (s) => {
-    pose(s);
-    // Un grand cactus entre la caméra et le perso n'est pas dessiné : son ombre reste au sol, comme pour un bâtiment.
+    s.uniforms.uTemps = uTemps;
     s.uniforms.uPerso = uPerso;
-    s.vertexShader = (`uniform vec2 uPerso;
-${s.vertexShader}`).replace("#include <project_vertex>", `#include <project_vertex>
-      {
-        float hPlante = length(instanceMatrix[1].xyz);
-        if (hPlante > 1.0) {
-          vec2 aP = cameraPosition.xz, bP = uPerso - aP;
-          float qP = clamp(dot(origine.xz - aP, bP) / max(dot(bP, bP), 0.001), 0.0, 1.0);
-          vec2 eP = origine.xz - aP - bP * qP;
-          float rP = 0.7 + hPlante * 0.14;
-          if (qP > 0.02 && qP < 0.97 && dot(eP, eP) < rP * rP) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        }
-      }`);
-    // Marquées : le rendu n'y repasse pas d'encre, elles ont déjà la leur.
-    s.fragmentShader = s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 0.5;");
+    s.vertexShader = `attribute float aVent; uniform float uTemps; uniform vec2 uPerso;\n${s.vertexShader}`
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vec3 oVent = instanceMatrix[3].xyz;
+        float vt = sin(uTemps * 1.6 + oVent.x * 0.31 + oVent.z * 0.23) * 0.5 + sin(uTemps * 3.7 + oVent.x * 0.8 + position.y * 3.0) * 0.2;
+        transformed.x += vt * aVent * 0.07;
+        transformed.z += vt * aVent * 0.04;`)
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        // Une grande plante entre la caméra et le perso s'efface : son ombre reste au sol, comme pour un bâtiment.
+        {
+          float hPlante = length(instanceMatrix[1].xyz);
+          if (hPlante > 1.0) {
+            vec2 aP = cameraPosition.xz, bP = uPerso - aP;
+            float qP = clamp(dot(oVent.xz - aP, bP) / max(dot(bP, bP), 0.001), 0.0, 1.0);
+            vec2 eP = oVent.xz - aP - bP * qP;
+            float rP = 0.7 + hPlante * 0.14;
+            if (qP > 0.02 && qP < 0.97 && dot(eP, eP) < rP * rP) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          }
+        }`);
+    K.preparerG(s, m);
   };
-  m.customProgramCacheKey = () => "affiche";
+  m.customProgramCacheKey = () => `plante-${nom}`;
   return m;
 }
 
+/* Une espèce : toutes ses instances, et deux listes qu'on remplit selon la distance. */
+class Espece {
+  constructor(haute, basse, mat, loinH, loinB, o = {}) {
+    this.liste = [];
+    this.haute = haute;
+    this.basse = basse;
+    this.mat = mat;
+    this.loinH = loinH;
+    this.loinB = loinB;
+    this.ombre = o.ombre ?? true;
+    this.dernier = [1e9, 1e9];
+  }
+  ajoute(x, y, z, s, a, ton) { this.liste.push(x, y, z, s, a, ton[0], ton[1], ton[2]); }
+  batir(groupe) {
+    const n = this.liste.length / 8;
+    this.n = n;
+    if (!n) return;
+    this.mats = new Float32Array(n * 16);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3(), haut = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < n; i += 1) {
+      const L = this.liste;
+      pos.set(L[i * 8], L[i * 8 + 1], L[i * 8 + 2]);
+      q.setFromAxisAngle(haut, L[i * 8 + 4]);
+      sc.setScalar(L[i * 8 + 3]);
+      m.compose(pos, q, sc);
+      m.toArray(this.mats, i * 16);
+    }
+    const creer = (geo) => {
+      const inst = new THREE.InstancedMesh(geo, this.mat, n);
+      inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      inst.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      inst.frustumCulled = false;
+      inst.castShadow = this.ombre;
+      inst.receiveShadow = true;
+      inst.count = 0;
+      groupe.add(inst);
+      return inst;
+    };
+    this.iH = creer(this.haute);
+    if (this.basse) this.iB = creer(this.basse);
+  }
+  remplir(cx, cz) {
+    if (!this.n) return;
+    this.dernier = [cx, cz];
+    const L = this.liste, H = this.iH.instanceMatrix.array, CH = this.iH.instanceColor.array, B = this.iB?.instanceMatrix.array, CB = this.iB?.instanceColor.array;
+    const r1 = this.loinH * this.loinH, r2 = this.loinB * this.loinB;
+    let nh = 0, nb = 0;
+    for (let i = 0; i < this.n; i += 1) {
+      const dx = L[i * 8] - cx, dz = L[i * 8 + 2] - cz, d = dx * dx + dz * dz;
+      if (d < r1) {
+        for (let k = 0; k < 16; k += 1) H[nh * 16 + k] = this.mats[i * 16 + k];
+        CH[nh * 3] = L[i * 8 + 5]; CH[nh * 3 + 1] = L[i * 8 + 6]; CH[nh * 3 + 2] = L[i * 8 + 7];
+        nh += 1;
+      } else if (B && d < r2) {
+        for (let k = 0; k < 16; k += 1) B[nb * 16 + k] = this.mats[i * 16 + k];
+        CB[nb * 3] = L[i * 8 + 5]; CB[nb * 3 + 1] = L[i * 8 + 6]; CB[nb * 3 + 2] = L[i * 8 + 7];
+        nb += 1;
+      }
+    }
+    const poser = (inst, c) => {
+      inst.count = c;
+      inst.visible = c > 0;
+      inst.instanceMatrix.clearUpdateRanges();
+      inst.instanceMatrix.addUpdateRange(0, c * 16);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.instanceColor.clearUpdateRanges();
+      inst.instanceColor.addUpdateRange(0, c * 3);
+      inst.instanceColor.needsUpdate = true;
+    };
+    poser(this.iH, nh);
+    if (this.iB) poser(this.iB, nb);
+  }
+}
+
+// ---------------------------------------------------------------------------------------- la population
 export function flore(libre, qualite = {}) {
-  const tex = planche();
-  const par = Object.fromEntries(CASES.map((c) => [c.nom, c]));
   const r = hasard(777);
-  const liste = [];
-  const pose = (nom, x, z, hauteur, souple = 1) => {
-    const c = par[nom];
-    if (!c) return;
-    const y = R.hauteurFine(x, z);
-    liste.push({ c, x, y: y - 0.03, z, h: hauteur, l: hauteur * c.rapport, s: souple * (r() > 0.5 ? 1 : -1) });
-  };
   const densite = qualite.ao === 0 ? 0.45 : qualite.ao >= 16 ? 1.5 : 1;
   const nb = (n) => Math.round(n * densite);
+  const mFeuille = materiau("feuille", { deuxFaces: true, boule: true, rugueux: 0.8, encre: 0.42 });
+  const mHerbe = materiau("herbe", { deuxFaces: true, boule: true, rugueux: 0.8, encre: 0.42 });
+  const mCactus = materiau("cactus", { rugueux: 0.55, encre: 1 });
+  const mBois = materiau("bois", { deuxFaces: true, rugueux: 0.9, encre: 0.8 });
+  const groupe = new THREE.Group();
+  groupe.name = "plantes";
+  const especes = {};
+  const E = (nom, haute, basse, mat, loinH, loinB, o) => { especes[nom] = new Espece(haute, basse, mat, loinH, loinB, o); };
+  const tonsS = [["#2e4a22", "#44652a", "#6a8a34", "#a6b84c"], ["#34501f", "#4f7230", "#7a9a3e", "#b3bf52"], ["#3b4f28", "#5c7838", "#8a9e46", "#c2c45c"]].map((t) => t.map(hex));
+  tonsS.forEach((t, i) => E(`sauge${i}`, sauge(11 + i * 7, t, 72), sauge(11 + i * 7, t, 12, 0.22), mFeuille, 110, 1600));
+  const tonsM = [["#3f5036", "#74845c", "#a9b288"], ["#3c4e30", "#6c7f50", "#9caa6c"], ["#465236", "#83896a", "#b8ba92"], ["#4a5230", "#8b9052", "#bdbd6e"]].map((t) => t.map(hex));
+  tonsM.forEach((t, i) => E(`maquis${i}`, maquis(211 + i * 9, t, 8, 300), maquis(211 + i * 9, t, 4, 14, false), mFeuille, 110, 1600));
+  const tonsH = [["#d8b646", "#c49c34", "#ecd26c"], ["#ceab40", "#b48f2c", "#e2c45a"], ["#c4a650", "#a58a3c", "#d9c672"], ["#d2bb64", "#b89a44", "#e6da90"]].map((t) => t.map(hex));
+  tonsH.forEach((t, i) => E(`herbe${i}`, herbe(401 + i * 13, t, 22 + i * 3), herbe(401 + i * 13, t, 7), mHerbe, 46, 240, { ombre: false }));
+  tonsH.slice(0, 2).forEach((t, i) => E(`grande${i}`, herbe(451 + i * 13, t, 44), herbe(451 + i * 13, t, 12), mHerbe, 46, 240, { ombre: false }));
+  [0, 1].forEach((i) => E(`broussaille${i}`, broussaille(511 + i * 10, true), broussaille(511 + i * 10, false), mBois, 60, 400));
+  BRAS.forEach((b, i) => E(`saguaro${i}`, saguaro(b, true), saguaro(b, false), mCactus, 170, 3000));
+  [0, 1, 2].forEach((i) => E(`figuier${i}`, figuier(701 + i * 11, true), figuier(701 + i * 11, false), mCactus, 90, 900));
+  [0, 1, 2].forEach((i) => E(`cholla${i}`, cholla(801 + i * 17, true), cholla(801 + i * 17, false), mCactus, 90, 900));
+  [0, 1].forEach((i) => E(`chamisa${i}`, chamisa(901 + i * 19, true), chamisa(901 + i * 19, false), mFeuille, 90, 800));
+  E("yucca0", yucca(1001, [hex("#35562e"), hex("#8fae58")], true), yucca(1001, [hex("#35562e"), hex("#8fae58")], false, 14, 0.13), mFeuille, 90, 900);
+  E("yucca1", yucca(1011, [hex("#2f5a3a"), hex("#7da463")], false, 40, 0.07), yucca(1011, [hex("#2f5a3a"), hex("#7da463")], false, 12, 0.14), mFeuille, 90, 900);
+  [0, 1, 2].forEach((i) => E(`josue${i}`, josue(1101 + i * 29, true), josue(1101 + i * 29, false), mBois, 180, 2000));
+  const tonsG = [["#2c4122", "#5f7434", "#a0a84a"], ["#30452a", "#68783c", "#a8ac52"], ["#364624", "#74803c", "#b4b458"]].map((t) => t.map(hex));
+  tonsG.forEach((t, i) => E(`genevrier${i}`, genevrier(1201 + i * 31, t, true), genevrier(1201 + i * 31, t, false), mFeuille, 200, 3200));
+  E("barrique0", barrique(true), barrique(false), mCactus, 70, 500);
+  [0, 1].forEach((i) => E(`ocotillo${i}`, ocotillo(1401 + i * 7, true), ocotillo(1401 + i * 7, false), mBois, 110, 1100));
+
+  const ton = () => { const k = 0.86 + r() * 0.28; return [k * (0.96 + r() * 0.08), k, k * (0.92 + r() * 0.12)]; };
+  const pose = (nom, x, z, hauteur) => {
+    const e = especes[nom];
+    if (!e) return;
+    const y = R.hauteurFine(x, z);
+    e.ajoute(x, y - 0.02, z, hauteur, r() * 6.283, ton());
+  };
   // Le sol décide : en plaques, jamais de manière uniforme.
   const plaques = (x, z, e, s) => R.fbm(x * e + 41, z * e - 17, 3) > s;
   const tirer = (n, rMin, rMax, marge, test, fait) => {
@@ -521,29 +734,31 @@ export function flore(libre, qualite = {}) {
   };
 
   // Le maquis et la sauge : le fond du paysage.
-  tirer(nb(5200), 70, 1600, 0.5, (x, z) => plaques(x, z, 0.012, 0.42), (x, z) => pose(r() < 0.45 ? `sauge${Math.floor(r() * 3)}` : `maquis${Math.floor(r() * 4)}`, x, z, 0.7 + r() * 1, 1));
+  tirer(nb(5200), 70, 1600, 0.5, (x, z) => plaques(x, z, 0.012, 0.42), (x, z) => pose(r() < 0.45 ? `sauge${Math.floor(r() * 3)}` : `maquis${Math.floor(r() * 4)}`, x, z, 0.75 + r() * 1.05));
   // L'herbe sèche, partout, très nombreuse.
-  tirer(nb(14000), 50, 900, 0.2, (x, z) => plaques(x, z, 0.03, 0.34), (x, z) => pose(r() < 0.75 ? `herbe${Math.floor(r() * 4)}` : `grande${Math.floor(r() * 2)}`, x, z, 0.35 + r() * 0.42, 1.4));
+  tirer(nb(16000), 50, 900, 0.2, (x, z) => plaques(x, z, 0.03, 0.34), (x, z) => pose(r() < 0.75 ? `herbe${Math.floor(r() * 4)}` : `grande${Math.floor(r() * 2)}`, x, z, 0.35 + r() * 0.42));
   // Les broussailles.
-  tirer(nb(900), 60, 800, 0.5, null, (x, z) => pose(`broussaille${Math.floor(r() * 2)}`, x, z, 0.6 + r() * 0.7, 0.6));
+  tirer(nb(900), 60, 800, 0.5, null, (x, z) => pose(`broussaille${Math.floor(r() * 2)}`, x, z, 0.7 + r() * 0.7));
   // Les saguaros : ils restent à distance des rues, de plus en plus nombreux quand on s'éloigne, et par colonies.
   const N = P.plantes();
-  for (const s of N.saguaros) pose(`saguaro${s.v}`, s.x, s.z, s.h, 0);
-  for (const s of N.josues) pose(`josue${s.v}`, s.x, s.z, s.h, 0.04);
+  for (const s of N.saguaros) pose(`saguaro${s.v}`, s.x, s.z, s.h);
+  for (const s of N.josues) pose(`josue${s.v}`, s.x, s.z, s.h);
   // Les figuiers de Barbarie, en colonies.
   tirer(nb(320), 85, 1300, 1, (x, z) => plaques(x, z, 0.008, 0.46), (x, z) => {
     const n = 2 + Math.floor(r() * 5);
     for (let i = 0; i < n; i += 1) {
       const a = r() * 6.28, d = r() * 3.6;
-      if (libre(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.6)) pose(`figuier${Math.floor(r() * 3)}`, x + Math.cos(a) * d, z + Math.sin(a) * d, 0.8 + r() * 0.7, 0.1);
+      if (libre(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.6)) pose(`figuier${Math.floor(r() * 3)}`, x + Math.cos(a) * d, z + Math.sin(a) * d, 1.15 + r() * 0.9);
     }
   });
   // Le cholla, plutôt au sud et à l'est.
-  tirer(nb(520), 85, 1300, 1, (x, z) => plaques(x + z * 0.5, z, 0.006, 0.47), (x, z) => pose(`cholla${Math.floor(r() * 3)}`, x, z, 1 + r() * 1.3, 0.1));
+  tirer(nb(520), 85, 1300, 1, (x, z) => plaques(x + z * 0.5, z, 0.006, 0.47), (x, z) => pose(`cholla${Math.floor(r() * 3)}`, x, z, 1.1 + r() * 1.4));
   // La chamisa, en tache jaune, surtout le long des lits à sec.
-  tirer(nb(520), 90, 1200, 0.6, (x, z) => R.dansArroyo(x, z) > 0.04 || r() < 0.12, (x, z) => pose(`chamisa${Math.floor(r() * 2)}`, x, z, 0.8 + r() * 0.7, 0.8));
-  tirer(nb(320), 100, 1200, 0.6, null, (x, z) => pose(`yucca${Math.floor(r() * 2)}`, x, z, 1 + r() * 1.1, 0.3));
-  tirer(nb(160), 100, 900, 0.6, null, (x, z) => pose("barrique0", x, z, 0.45 + r() * 0.35, 0));
+  tirer(nb(520), 90, 1200, 0.6, (x, z) => R.dansArroyo(x, z) > 0.04 || r() < 0.12, (x, z) => pose(`chamisa${Math.floor(r() * 2)}`, x, z, 0.9 + r() * 0.8));
+  tirer(nb(320), 100, 1200, 0.6, null, (x, z) => pose(`yucca${Math.floor(r() * 2)}`, x, z, 1 + r() * 1.1));
+  tirer(nb(160), 100, 900, 0.6, null, (x, z) => pose("barrique0", x, z, 0.45 + r() * 0.35));
+  // L'ocotillo : ses fouets et leur bout rouge.
+  tirer(nb(220), 110, 1100, 1, (x, z) => plaques(x, z + 400, 0.009, 0.5), (x, z) => pose(`ocotillo${Math.floor(r() * 2)}`, x, z, 2.6 + r() * 2.1));
   // Les genévriers, sur le haut des mesas, et quelques-uns en plaine vers le nord.
   for (let i = 0; i < nb(2600); i += 1) {
     const a = r() * Math.PI * 2, d = 260 + r() * 2500;
@@ -551,7 +766,7 @@ export function flore(libre, qualite = {}) {
     const y = R.hauteur(x, z);
     if (y < 34 || R.pente(x, z, 8) > 0.4) continue;
     if (!plaques(x, z, 0.01, 0.48)) continue;
-    pose(`genevrier${Math.floor(r() * 3)}`, x, z, 6 + r() * 7, 0.01);
+    pose(`genevrier${Math.floor(r() * 3)}`, x, z, 6 + r() * 7);
   }
 
   // Au pied des maisons, comme sur les dessins : des touffes et de petits buissons le long des murs et des planchers.
@@ -569,109 +784,138 @@ export function flore(libre, qualite = {}) {
           const x = ax + (bx - ax) * u + nx * dec * c, z = az + (bz - az) * u + nz * dec * c;
           if (!libre(x, z, 0.06)) continue;
           const t = r();
-          if (t < 0.72) pose(`herbe${Math.floor(r() * 4)}`, x, z, 0.26 + r() * 0.34, 1.4);
-          else if (t < 0.92) pose(`grande${Math.floor(r() * 2)}`, x, z, 0.3 + r() * 0.3, 1.4);
-          else pose(`sauge${Math.floor(r() * 3)}`, x, z, 0.45 + r() * 0.45, 1);
+          if (t < 0.72) pose(`herbe${Math.floor(r() * 4)}`, x, z, 0.26 + r() * 0.34);
+          else if (t < 0.92) pose(`grande${Math.floor(r() * 2)}`, x, z, 0.3 + r() * 0.3);
+          else pose(`sauge${Math.floor(r() * 3)}`, x, z, 0.45 + r() * 0.45);
         }
       }
     }
   }
-
-  const geo = new THREE.InstancedBufferGeometry();
-  const plan = new THREE.PlaneGeometry(1, 1);
-  plan.translate(0, 0.5, 0);
-  geo.index = plan.index;
-  geo.setAttribute("position", plan.attributes.position);
-  geo.setAttribute("normal", plan.attributes.normal);
-  geo.setAttribute("uv", plan.attributes.uv);
-  const aCase = new Float32Array(liste.length * 4), aSouple = new Float32Array(liste.length);
-  liste.forEach((p, i) => {
-    aCase.set([p.c.u0, p.c.v0, p.c.du, p.c.dv], i * 4);
-    aSouple[i] = p.s;
-  });
-  geo.setAttribute("aCase", new THREE.InstancedBufferAttribute(aCase, 4));
-  geo.setAttribute("aSouple", new THREE.InstancedBufferAttribute(aSouple, 1));
-  const inst = new THREE.InstancedMesh(geo, materiauAffiche(tex, false), liste.length);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3();
-  liste.forEach((p, i) => {
-    pos.set(p.x, p.y, p.z);
-    sc.set(p.l, p.h, 1);
-    m.compose(pos, q, sc);
-    inst.setMatrixAt(i, m);
-  });
-  inst.frustumCulled = false;
-  inst.castShadow = true;
-  inst.receiveShadow = true;
-  inst.customDepthMaterial = materiauAffiche(tex, true);
-  return { inst, nb: liste.length, maj(t, corps) { uTemps.value = t; if (corps) uPerso.value.set(corps.x, corps.z); } };
+  const liste = Object.values(especes);
+  let total = 0;
+  for (const e of liste) { e.batir(groupe); total += e.n || 0; }
+  // Un peu à chaque image : c'est invisible, et ça ne coûte rien.
+  let tour = 0, debut = true;
+  return {
+    inst: groupe,
+    nb: total,
+    maj(t, corps) {
+      uTemps.value = t;
+      if (!corps) return;
+      uPerso.value.set(corps.x, corps.z);
+      if (debut) {
+        for (const e of liste) e.remplir(corps.x, corps.z);
+        debut = false;
+        return;
+      }
+      for (let k = 0; k < 2; k += 1) {
+        const e = liste[tour];
+        tour = (tour + 1) % liste.length;
+        if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * 0.08) e.remplir(corps.x, corps.z);
+      }
+    },
+  };
 }
 
-// ---------------------------------------------------------------------------------------- les pierres : des vraies, en relief, que l'encre du rendu détoure
+// ---------------------------------------------------------------------------------------- les pierres : des vraies, taillées, que l'encre du rendu détoure
+/* Une pierre ne ressemble pas à une patate : on la taille par quelques plans, et elle garde des facettes franches que le soleil accroche. */
 function geoCaillou(graine, details = 2) {
   const g = new THREE.IcosahedronGeometry(1, details);
   const p = g.attributes.position;
   const r = hasard(graine);
-  const dep = [r() * 10, r() * 10, r() * 10];
-  const n3 = (x, y, z) => Math.sin(x * 2.1 + dep[0]) * Math.sin(y * 2.7 + dep[1]) * Math.sin(z * 1.9 + dep[2]);
-  const vu = new Map();
-  for (let i = 0; i < p.count; i += 1) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const cle = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
-    if (!vu.has(cle)) {
-      const k = 1 + n3(x, y, z) * 0.34 + Math.sin(x * 5 + dep[1]) * Math.sin(z * 5 + dep[2]) * 0.09;
-      vu.set(cle, [x * k, Math.max(y * k * 0.78, -0.3), z * k]);
-    }
-    p.setXYZ(i, ...vu.get(cle));
+  const plans = [];
+  for (let i = 0; i < 7; i += 1) {
+    const az = r() * 6.283, el = r() * 1.4 - 0.2;
+    plans.push([Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el), 0.56 + r() * 0.3]);
   }
+  const dep = [r() * 10, r() * 10, r() * 10];
+  for (let i = 0; i < p.count; i += 1) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 1 + Math.sin(x * 3.1 + dep[0]) * Math.sin(y * 3.7 + dep[1]) * Math.sin(z * 2.9 + dep[2]) * 0.14;
+    x *= k; y *= k; z *= k;
+    for (const [a, b, c, d] of plans) {
+      const t = x * a + y * b + z * c - d;
+      if (t > 0) { x -= a * t; y -= b * t; z -= c * t; }
+    }
+    p.setXYZ(i, x, Math.max(y * 0.8, -0.32), z);
+  }
+  // Les facettes : les sommets ne sont pas partagés (IcosahedronGeometry les duplique), la normale reste celle de la face, mais on l'adoucit un peu en la tirant vers le centre.
   g.computeVertexNormals();
+  const n = g.attributes.normal;
+  for (let i = 0; i < p.count; i += 1) {
+    const l = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) || 1;
+    const nx = n.getX(i) * 0.72 + (p.getX(i) / l) * 0.28, ny = n.getY(i) * 0.72 + (p.getY(i) / l) * 0.28, nz = n.getZ(i) * 0.72 + (p.getZ(i) / l) * 0.28;
+    const q = Math.hypot(nx, ny, nz) || 1;
+    n.setXYZ(i, nx / q, ny / q, nz / q);
+  }
+  const c = new Float32Array(p.count * 3).fill(1);
+  g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  g.setAttribute("aVent", new THREE.BufferAttribute(new Float32Array(p.count), 1));
   return g;
 }
 export function pierres(libre, qualite = {}) {
   const groupe = new THREE.Group();
   groupe.name = "pierres";
   const r = hasard(1999);
-  const tons = ["#7d5f60", "#93705f", "#6c5362", "#8a6a56"];
-  const N = P.plantes();
-  const lots = [[], [], [], []];
+  const tons = ["#8a6a60", "#a07a60", "#7b6168", "#96755a", "#b09072", "#6e5a58"].map(hex);
+  const ton = () => { const t = tons[Math.floor(r() * tons.length)]; const k = 0.82 + r() * 0.36; return [t[0] * k, t[1] * k, t[2] * k]; };
+  const mat = materiau("pierre", { rugueux: 0.9, encre: 1, pied: 0 });
   const densite = qualite.ao === 0 ? 0.5 : 1;
-  const ajoute = (x, z, s) => { lots[Math.floor(r() * 4)].push({ x, y: R.hauteur(x, z), z, s, a: r() * 6.28, b: r() }); };
-  // Les gros : ce sont aussi des obstacles (plan.js).
-  for (const b of N.rochers) ajoute(b.x, b.z, b.s);
-  // Le petit gravier, en grappes, en ville et au dehors.
+  // Les gros : ce sont aussi des obstacles (plan.js). Les moyens. Le gravier, qu'on ne voit que tout près.
+  const gros = [0, 1, 2].map((i) => new Espece(geoCaillou(31 + i * 19, 2), geoCaillou(31 + i * 19, 1), mat, 160, 2200));
+  const moyens = [0, 1, 2].map((i) => new Espece(geoCaillou(131 + i * 13, 1), geoCaillou(131 + i * 13, 0), mat, 70, 500));
+  const gravier = [0, 1].map((i) => new Espece(geoCaillou(231 + i * 17, 1), geoCaillou(231 + i * 17, 0), mat, 22, 64, { ombre: false }));
+  const ajoute = (x, z, s, lot) => {
+    const e = lot[Math.floor(r() * lot.length)];
+    e.ajoute(x, R.hauteur(x, z) + s * 0.1, z, s, r() * 6.283, ton());
+  };
+  const N = P.plantes();
+  for (const b of N.rochers) ajoute(b.x, b.z, b.s, gros);
   const grappe = (x, z, n, s) => {
     for (let i = 0; i < n; i += 1) {
       const a = r() * 6.28, d = r() * r() * s * 8;
       const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-      if (libre(px, pz, 0.05)) ajoute(px, pz, s * (0.3 + r() * r() * 1.2));
+      if (libre(px, pz, 0.05)) ajoute(px, pz, s * (0.3 + r() * r() * 1.2), s > 0.2 ? moyens : gravier);
     }
   };
-  for (let i = 0; i < 620 * densite; i += 1) {
+  for (let i = 0; i < 820 * densite; i += 1) {
     const a = r() * 6.28, d = 30 + r() ** 1.4 * 700;
     const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.9;
     if (!libre(x, z, 0.1)) continue;
     grappe(x, z, 2 + Math.floor(r() * 7), 0.12 + r() * r() * 0.55);
+  }
+  // Le gravier, en semis : dans toute la ville et autour, là où l'on marche.
+  for (let i = 0; i < 26000 * densite; i += 1) {
+    const a = r() * 6.28, d = 4 + r() ** 0.8 * 340;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.8;
+    if (R.fbm(x * 0.09 + 5, z * 0.09, 2) < 0.46) continue;
+    if (!libre(x, z, 0.03)) continue;
+    ajoute(x, z, 0.02 + r() * r() * 0.07, gravier);
+  }
+  // Les galets des lits à sec.
+  for (let i = 0; i < 6000 * densite; i += 1) {
+    const a = r() * 6.28, d = 60 + r() * 900;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (R.dansArroyo(x, z) < 0.25) continue;
+    if (libre(x, z, 0.05)) ajoute(x, z, 0.06 + r() * r() * 0.32, r() > 0.75 ? moyens : gravier);
   }
   // Au bord des rues.
   for (const c of P.CAILLOUX) {
     const [x, z] = P.versMonde(c.x, c.y);
     grappe(x, z, 6, 0.28);
   }
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), sc = new THREE.Vector3();
-  lots.forEach((lot, v) => {
-    if (!lot.length) return;
-    const inst = new THREE.InstancedMesh(geoCaillou(31 + v * 19), K.toon(tons[v]), lot.length);
-    lot.forEach((b, i) => {
-      pos.set(b.x, b.y + b.s * 0.14, b.z);
-      e.set(b.a * 0.08, b.a, b.b * 0.2);
-      q.setFromEuler(e);
-      sc.set(b.s * (0.85 + b.b * 0.5), b.s * (0.6 + b.b * 0.35), b.s);
-      m.compose(pos, q, sc);
-      inst.setMatrixAt(i, m);
-    });
-    inst.castShadow = true;
-    inst.receiveShadow = true;
-    inst.frustumCulled = false;
-    groupe.add(inst);
-  });
+  const liste = [...gros, ...moyens, ...gravier];
+  for (const e of liste) e.batir(groupe);
+  let tour = 0, debut = true;
+  groupe.userData.maj = (corps) => {
+    if (debut) {
+      for (const e of liste) e.remplir(corps.x, corps.z);
+      debut = false;
+      return;
+    }
+    const e = liste[tour];
+    tour = (tour + 1) % liste.length;
+    if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * 0.1) e.remplir(corps.x, corps.z);
+  };
   return groupe;
 }

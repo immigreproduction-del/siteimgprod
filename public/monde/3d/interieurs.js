@@ -400,7 +400,7 @@ export function construirePiece(p) {
           t.restore();
         }
       });
-      const p2 = new THREE.Mesh(new THREE.PlaneGeometry(me.w, me.d), K.toon("#ffffff", { map: tex }));
+      const p2 = new THREE.Mesh(new THREE.PlaneGeometry(me.w, me.d), K.toon("#ffffff", { garde: 1, pied: 0, map: tex }));
       p2.rotation.x = -Math.PI / 2;
       p2.position.y = 0.012;
       p2.receiveShadow = true;

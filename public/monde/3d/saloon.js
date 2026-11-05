@@ -165,7 +165,7 @@ export function saloon() {
         g.font = `400 22px ${K.POLICE}`;
         g.fillText("MORT OU VIF", w / 2, 306);
       });
-      planPeint(0.42, 0.56, K.toon("#ffffff", { map: affiche }), r, 1.75, 0.02, s * 1.3);
+      planPeint(0.42, 0.56, K.toon("#ffffff", { garde: 1, pied: 0, map: affiche }), r, 1.75, 0.02, s * 1.3);
     }
 
     // La plaque, au-dessus des battants.
@@ -179,7 +179,7 @@ export function saloon() {
       g.fillText("CHEZ DR SKY JAMES", w / 2, h / 2 + 3);
     });
     boite(2.1, 0.36, 0.06, A.uni(A.c.clair), r, m.encre, 0.01).position.set(0, 3.08, 0.03);
-    planPeint(2, 0.3, K.toon("#ffffff", { map: plaque }), r, 3.08, 0.065);
+    planPeint(2, 0.3, K.toon("#ffffff", { garde: 1, pied: 0, map: plaque }), r, 3.08, 0.065);
   }
 
   // ---------------------------------------------------------------- le haut du pan coupé : sa fausse façade en gradins, l'enseigne, les consoles
@@ -233,7 +233,7 @@ export function saloon() {
     });
     const u = 3.24;
     boite(3.18, 0.92, 0.08, A.uni(A.c.clair), r, m.encre, 0.015).position.set(X(u), 6.36, 0.05);
-    planPeint(3.04, 0.8, K.toon("#ffffff", { map: texte }), r, 6.36, 0.095, X(u));
+    planPeint(3.04, 0.8, K.toon("#ffffff", { garde: 1, pied: 0, map: texte }), r, 6.36, 0.095, X(u));
   }
 
   // ---------------------------------------------------------------- le toit : le grand, brisé ; deux ailes presque plates

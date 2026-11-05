@@ -133,7 +133,7 @@ export function sherif() {
     g.font = `700 36px ${K.POLICE}`;
     g.fillText("REWARD", w / 2, 268);
   });
-  const matAvis = K.toon("#ffffff", { map: avis });
+  const matAvis = K.toon("#ffffff", { garde: 1, pied: 0, map: avis });
   for (const [u, y, a] of [[-1.0, 1.72, 0.05], [0.88, 1.7, -0.06], [1.34, 1.66, 0.04]]) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), matAvis);
     p.position.set(u, y, 0.02);

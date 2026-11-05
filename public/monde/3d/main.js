@@ -23,7 +23,7 @@ const toile = document.querySelector("#monde");
 const renderer = new THREE.WebGLRenderer({ canvas: toile, antialias: false, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.BasicShadowMap;
 renderer.info.autoReset = false;
 
 /* Les vues proposées. Celles marquées « droites » gardent les verticales droites, comme un dessinateur : la caméra reste à l'horizontale et l'image glisse (un objectif à décentrement).
@@ -37,17 +37,18 @@ const CAMERAS = {
 };
 let idCamera = parametres.get("camera") || lireReglage("camera", "illustration");
 if (!CAMERAS[idCamera]) idCamera = "illustration";
-let idStyle = parametres.get("style") || lireReglage("style", "kafmonde");
-if (!STYLES[idStyle]) idStyle = "kafmonde";
+let idStyle = parametres.get("style") || lireReglage("style", "net");
+if (!STYLES[idStyle]) idStyle = "net";
 let idQualite = parametres.get("qualite") || lireReglage("qualite", "haute");
 if (!QUALITES[idQualite]) idQualite = "haute";
 const rendu = creerRendu(renderer, idQualite, idStyle);
+Object.assign(rendu.GLOB_STYLE, { uDetail: K.GLOB.uDetail, uRelief: K.GLOB.uRelief, uPatine: K.GLOB.uPatine });
 K.reglerResolution(idQualite === "basse" ? 512 : 1024);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
 const { soleil, ambiance, occultants, leSaloon, leDecor } = construire(scene, QUALITES[idQualite]);
-const ciel = creerCiel(scene, soleil, ambiance);
+const ciel = creerCiel(scene, soleil, ambiance, QUALITES[idQualite]);
 const solides = prepare(P.solides());
 solides.relief = R.hauteurFine;
 
@@ -57,6 +58,7 @@ const corps = creerCorps(dx, dz);
 const limites = P.LIMITES;
 const perso = creerPerso(scene);
 const vie = creerVie(scene, leDecor, solides);
+K.trierCouches(scene);
 
 // La caméra : elle tourne autour du perso. lacet 0 = on regarde vers le nord.
 const vue = { lacet: P.DEPART.lacet, tangage: CAMERAS[idCamera].tangage, distance: CAMERAS[idCamera].distance, x: dx, y: 0, z: dz, lacetVise: P.DEPART.lacet };
@@ -228,6 +230,7 @@ function aller(cible) {
 function changerDeMonde(cible) {
   if (cible) {
     const piece = pieces.get(cible) || pieces.set(cible, construirePiece(PIECES[cible])).get(cible);
+    K.trierCouches(piece.scene);
     porteQuittee = PIECES[cible].entree;
     dedansPiece = piece;
     const [x, z] = entreeDansLaPiece(PIECES[cible]);
@@ -237,6 +240,7 @@ function changerDeMonde(cible) {
     vue.tangage = 0.5;
     vue.distance = Math.max(13, Math.min(21, Math.max(piece.p.w, piece.p.d) * 1.35));
     perso.mettreDans(piece.scene);
+    K.trierCouches(piece.scene);
     nomPiece.textContent = PIECES[cible].nom;
     lumieresDedans(piece);
   } else {
@@ -247,6 +251,7 @@ function changerDeMonde(cible) {
     if (vue.dehors) Object.assign(vue, vue.dehors, { lacetVise: vue.dehors.lacet });
     dedansPiece = null;
     perso.mettreDans(scene);
+    rendu.oublierOmbres();
     nomPiece.textContent = "";
     majLampesDehors(true);
   }
@@ -258,6 +263,7 @@ function changerDeMonde(cible) {
 /* Les reflets des vitres : une prise de vue de la ville tout autour, depuis le carrefour, refaite quand l'heure a changé. Ce n'est pas exact, mais une vitre ondulée de 1880 ne l'est pas non plus. */
 const cibleReflets = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
 const prise = new THREE.CubeCamera(1, 3000, cibleReflets);
+prise.children.forEach((c) => c.layers.enable(2));
 prise.position.set(-20, 2.2, 3);
 scene.add(prise);
 let heureReflets = -100, faceReflet = 6, prete = false;
@@ -273,6 +279,10 @@ function majReflets(h) {
   const dome = domeCiel();
   const gardeDome = dome ? dome.position.clone() : null;
   if (dome) dome.position.copy(prise.position);
+  K.GLOB.uCapture.value = 1;
+  K.GLOB.uCapSoleil.value.copy(ciel.etat.soleilL);
+  K.GLOB.uCapCiel.value.copy(ciel.etat.ambCiel);
+  renderer.autoClear = true;
   if (!prete) {
     prise.update(renderer, scene);
     prete = true;
@@ -286,6 +296,7 @@ function majReflets(h) {
     renderer.setRenderTarget(null);
     faceReflet += 1;
   }
+  K.GLOB.uCapture.value = 0;
   if (dome) dome.position.copy(gardeDome);
 }
 
@@ -300,12 +311,12 @@ function majLampesDehors(forcer = false) {
   dernierX = corps.x;
   dernierZ = corps.z;
   const liste = [];
-  MONDE.lanternes.forEach((l, i) => { liste.push({ x: l.x, y: l.y, z: l.z, r: 14, c: [1, 0.62, 0.3], i: 6.5 * e.lampes, phase: (i % 17) + 1 }); });
+  MONDE.lanternes.forEach((l, i) => { liste.push({ x: l.x, y: l.y, z: l.z, r: 12, c: [1, 0.62, 0.3], i: 4.4 * e.lampes, phase: (i % 17) + 1 }); });
   if (e.fenetres > 0.01) {
     MONDE.fenetres.forEach((f, i) => {
       // Une fenêtre sur cinq est éteinte, comme dans le verre.
       if ((i * 7) % 5 === 0) return;
-      liste.push({ ...f, r: 13, c: [1, 0.7, 0.4], i: 5.5 * e.fenetres, phase: 0, recul: 1.1 });
+      liste.push({ ...f, r: 9, c: [1, 0.7, 0.4], i: 2.1 * e.fenetres, phase: 0, recul: 1.1 });
     });
   }
   // Seules les plus proches comptent : on ne dépense rien pour les fenêtres de l'autre bout du pays.
@@ -321,10 +332,15 @@ function lumieresDedans(piece) {
   const liste = (piece.lampes || []).map((l) => (l.phase === -1 ? { ...l, i: l.i * jour, c: [1, 0.86 - dore * 0.18, 0.66 - dore * 0.34] } : { ...l, i: l.i * (1 + e.nuit * 0.25) }));
   rendu.lumieres(liste);
   for (const m of piece.rais || []) m.opacity = 0.085 * jour;
+  K.GLOB.uCapture.value = 1;
+  K.GLOB.uCapCiel.value.setRGB(0.7, 0.58, 0.44);
+  K.GLOB.uCapSoleil.value.setRGB(0, 0, 0);
+  renderer.autoClear = true;
   piece.capturer?.(renderer);
+  K.GLOB.uCapture.value = 0;
 }
 
-const etatDedans = { temps: 0, jour: 0, nuit: 0, nuages: 0, dehors: false, soleilDir: new THREE.Vector3(0, 1, 0), soleilC: new THREE.Color("#ffd8a0"), brume: new THREE.Color("#000"), brumeC: new THREE.Color("#000"), loin: 0, gain: 1.75, lampes: 1, rayons: 0, bloom: 0.5 };
+const etatDedans = { temps: 0, jour: 0, nuit: 0, nuages: 0, dehors: false, soleilDir: new THREE.Vector3(0, 1, 0), soleilC: new THREE.Color("#ffd8a0"), soleilL: new THREE.Color(0, 0, 0), ambCiel: new THREE.Color(0.34, 0.28, 0.22), ambSol: new THREE.Color(0.2, 0.15, 0.1), rebond: new THREE.Color(0, 0, 0), brume: new THREE.Color("#000"), brumeC: new THREE.Color("#000"), loin: 0, lampes: 1, bloom: 0.5, focus: 15, bandeNette: 0.25 };
 
 function tic(dt, now) {
   if (passage > 0) {
@@ -345,12 +361,14 @@ function tic(dt, now) {
     perso.majour(corps, sol, camera, dt, now, 1, null);
     if (sortDeLaPiece(monde.p, corps)) aller("");
     etatDedans.temps += dt;
+    etatDedans.focus = vue.distance;
     rendu.rendre(monde.scene, camera, etatDedans);
     return;
   }
   for (const id in PIECES) if (pousseLaPorte(PIECES[id].entree, corps)) { aller(id); break; }
   if (!dessus) efface(occultants, camera, corps, dt);
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
+  ciel.regler(rendu.style);
   ciel.maj(heure, camera, dt);
   const e = ciel.etat;
   K.GLOB.uSoleilDirG.value.copy(e.soleilDir);
@@ -363,6 +381,8 @@ function tic(dt, now) {
   leDecor.sol.userData.maj(corps.x, corps.z);
   vie.maj(dt, now, corps, camera, e, innerHeight);
   perso.majour(corps, sol, camera, dt, now, e.teinte, e);
+  e.centre = corps;
+  e.focus = vue.distance;
   rendu.rendre(scene, camera, e);
 }
 

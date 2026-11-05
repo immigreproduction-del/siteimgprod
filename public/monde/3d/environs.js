@@ -393,7 +393,7 @@ function ferme(rotor) {
   });
   texChamp.wrapS = texChamp.wrapT = THREE.RepeatWrapping;
   const champ = (x1, z1, x2, z2, vert) => {
-    const m2 = K.toon("#ffffff", { map: texChamp.clone() });
+    const m2 = K.toon("#ffffff", { garde: 1, pied: 0, map: texChamp.clone() });
     m2.map.needsUpdate = true;
     m2.map.repeat.set((x2 - x1) / 8, (z2 - z1) / 8);
     const c = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), m2);

@@ -6,77 +6,187 @@ import { BRUIT } from "./rendu.js";
 
 export const ENCRE = "#241610";
 
-// Les ombres du dessin : quatre tons fondus, jamais le passage brutal d'un jeu de construction.
-export const DEGRADE = (() => {
-  const t = new THREE.DataTexture(new Uint8Array([96, 132, 205, 255]), 4, 1, THREE.RedFormat);
-  t.minFilter = t.magFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-})();
-
 // Ce que toutes les matières partagent et que le ciel met à jour.
 export const GLOB = {
   tBruitG: { value: BRUIT }, uFenetres: { value: 0 }, uLampesG: { value: 0 },
   uCielHaut: { value: new THREE.Color("#6db6ec") }, uCielBas: { value: new THREE.Color("#f6e4c0") }, uSolG: { value: new THREE.Color("#b98a5e") },
   uSoleilDirG: { value: new THREE.Vector3(0, 1, 0) }, uSoleilCG: { value: new THREE.Color("#fff0d6") }, tEnv: { value: null }, uEnvOk: { value: 0 },
+  // Le style : ce qu'on garde du dessin des matières, de leur relief, de leurs salissures. Et si l'on prend une photo pour les reflets : là, chaque matière s'éclaire elle-même, grossièrement.
+  uDetail: { value: 1 }, uRelief: { value: 1 }, uPatine: { value: 1 }, uCapture: { value: 0 },
+  uCapSoleil: { value: new THREE.Color("#fff0d6") }, uCapCiel: { value: new THREE.Color("#ffffff") },
 };
 
-/* La patine : rien n'est d'un seul ton. Des nuances qui ne se répètent pas, la poussière qui remonte au pied des murs, le bois plus clair où le soleil tape.
-   Écrit sur le monde et non sur l'objet : deux planches voisines se ressemblent, deux bâtiments non. */
-const PATINE_VS = `
+/* Les matières ne s'éclairent plus elles-mêmes : elles disent ce qu'elles sont, dans trois toiles (voir rendu.js). Tout ce qui est écrit pour three.js continue de marcher :
+   une matière simple écrit sa couleur dans la première toile (elle brille par elle-même), et dit « pas de lumière » dans les deux autres. */
+THREE.ShaderChunk.common = `${THREE.ShaderChunk.common}
+#ifdef gl_FragColor
+layout(location = 1) out highp vec4 gAlbedo;
+layout(location = 2) out highp vec4 gNormal;
+#endif
+`;
+THREE.ShaderChunk.opaque_fragment = `#ifdef OPAQUE
+if (diffuseColor.a < 0.999) { float trOp = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (trOp >= diffuseColor.a) discard; }
+#endif
+${THREE.ShaderChunk.opaque_fragment}
+gAlbedo = vec4(0.0);
+gNormal = vec4(0.0);
+`;
+
+const G_DECL_VS = "varying vec3 vMonde; varying vec3 vNormM;";
+const G_VS = `
   vec4 pMonde = vec4(transformed, 1.0);
+  vec3 nObj = normal;
   #ifdef USE_INSTANCING
     pMonde = instanceMatrix * pMonde;
+    vec3 ech = vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz));
+    nObj = mat3(instanceMatrix) * (nObj / max(ech, vec3(1e-6)));
   #endif
   vMonde = (modelMatrix * pMonde).xyz;
-  vNormM = normalize(mat3(modelMatrix) * objectNormal);
+  vNormM = normalize(mat3(modelMatrix) * nObj);
 `;
-const PATINE_FS = `
-  {
+const G_DECL_FS = `
+  uniform sampler2D tBruitG;
+  uniform float uDetail, uRelief, uPatine, uCapture, uPied, uIdM, uRugueux, uEncreOk, uGarde;
+  uniform vec3 uEmissif, uSoleilDirG, uCapSoleil, uCapCiel;
+  #ifdef A_RELIEF
+  uniform sampler2D tRelief;
+  #endif
+  varying vec3 vMonde; varying vec3 vNormM;
+`;
+/* La patine : rien n'est d'un seul ton. Des nuances qui ne se répètent pas, la poussière qui remonte au pied des murs, le bois plus clair où le soleil tape.
+   Écrit sur le monde et non sur l'objet : deux planches voisines se ressemblent, deux bâtiments non. */
+const G_PATINE = `
+  if (uPatine > 0.001) {
     vec3 wp = vMonde;
     vec2 q = wp.xz + wp.y * vec2(0.71, 0.37);
     float m1 = texture2D(tBruitG, q * 0.019).r;
     float m2 = texture2D(tBruitG, q * 0.12).g;
     float m3 = texture2D(tBruitG, q * 0.61).b;
     float v = m1 * 0.5 + m2 * 0.32 + m3 * 0.18;
-    diffuseColor.rgb *= 0.8 + v * 0.42;
-    diffuseColor.rgb *= mix(vec3(1.04, 0.99, 0.94), vec3(0.97, 1.0, 1.03), m2);
+    diffuseColor.rgb *= mix(1.0, 0.8 + v * 0.42, uPatine);
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.04, 0.99, 0.94), vec3(0.97, 1.0, 1.03), m2), uPatine);
     // La poussière au pied des choses, qui monte par endroits.
     float pied = 1.0 - smoothstep(0.02, 1.15, wp.y + (m3 - 0.5) * 1.1 + (m2 - 0.5) * 0.7);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.39, 0.235), pied * 0.42 * uPied);
-    // Ce qui regarde le ciel blanchit un peu au soleil.
-    float haut = smoothstep(0.55, 0.95, vNormM.y);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.06, 1.0) + vec3(0.012), haut * 0.6);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.39, 0.235), pied * 0.42 * uPied * uPatine);
   }
 `;
-function patiner(mat, pied = 1) {
-  const uPied = { value: pied };
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.tBruitG = GLOB.tBruitG;
-    s.uniforms.uPied = uPied;
-    s.vertexShader = `varying vec3 vMonde; varying vec3 vNormM;\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>\n${PATINE_VS}`);
-    s.fragmentShader = `uniform sampler2D tBruitG; uniform float uPied; varying vec3 vMonde; varying vec3 vNormM;\n${s.fragmentShader}`.replace("#include <map_fragment>", `#include <map_fragment>\n${PATINE_FS}`);
-  };
-  mat.customProgramCacheKey = () => "patine";
+// Le dessin de la matière : on peut en garder plus ou moins. Les toiles sont peintes autour de 0,77, ce qui donne la couleur de la matière.
+const G_CARTE = `
+  #ifdef USE_MAP
+    vec4 texM = texture2D(map, vMapUv);
+    diffuseColor.a *= texM.a;
+    diffuseColor.rgb *= mix(vec3(0.77), texM.rgb, max(uDetail, uGarde));
+  #endif
+`;
+const G_SORTIE = `
+  {
+    if (diffuseColor.a < 0.999) {
+      // S'effacer, sans jamais devenir transparent : quelques pixels en moins à chaque instant, l'image se recoud toute seule.
+      float tr = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      if (tr >= diffuseColor.a) discard;
+    }
+    vec3 Ng = normalize(vNormM);
+    #ifndef SANS_RETOURNE
+    if (!gl_FrontFacing) Ng = -Ng;
+    #endif
+    vec3 Nf = Ng;
+    float encreS = uEncreOk;
+    #ifdef A_RELIEF
+    if (uRelief > 0.001) {
+      vec3 q0 = dFdx(vMonde), q1 = dFdy(vMonde);
+      vec2 st0 = dFdx(vMapUv), st1 = dFdy(vMapUv);
+      vec3 q1p = cross(q1, Ng), q0p = cross(Ng, q0);
+      vec3 Tg = q1p * st0.x + q0p * st1.x;
+      vec3 Bg = q1p * st0.y + q0p * st1.y;
+      float inv = sqrt(max(dot(Tg, Tg), dot(Bg, Bg)));
+      if (inv > 1e-8) {
+        inv = 1.0 / inv;
+        vec3 nm = texture2D(tRelief, vMapUv).xyz * 2.0 - 1.0;
+        Nf = normalize(Tg * inv * nm.x * uRelief + Bg * inv * nm.y * uRelief + Ng * max(nm.z, 0.2));
+      }
+    }
+    #endif
+    /*CROCHET_NORMALE*/
+    gAlbedo = vec4(diffuseColor.rgb, uIdM);
+    gNormal = vec4(Nf, uRugueux);
+    if (uCapture > 0.5) {
+      vec3 ciel = mix(uCapCiel * 0.6, uCapCiel, Ng.y * 0.5 + 0.5);
+      gl_FragColor = vec4(diffuseColor.rgb * (ciel + uCapSoleil * max(dot(Ng, uSoleilDirG), 0.0)) + uEmissif, 1.0);
+    } else {
+      gl_FragColor = vec4(uEmissif, encreS);
+    }
+  }
+`;
+let prochainId = 1;
+const idSuivant = () => { prochainId += 1; return 0.04 + ((prochainId * 0.61803398875) % 1) * 0.95; };
+/* Pose la sortie des trois toiles sur le shader d'une matière MeshBasicMaterial. o : { fs (ce qui remplace le dessin de la carte), normale (le code qui fixe vNormM dans le vertex) }. */
+export function preparerG(s, m, o = {}) {
+  const u = s.uniforms;
+  u.tBruitG = GLOB.tBruitG;
+  u.uDetail = GLOB.uDetail;
+  u.uRelief = GLOB.uRelief;
+  u.uPatine = GLOB.uPatine;
+  u.uCapture = GLOB.uCapture;
+  u.uCapSoleil = GLOB.uCapSoleil;
+  u.uCapCiel = GLOB.uCapCiel;
+  u.uSoleilDirG = GLOB.uSoleilDirG;
+  const g = m.userData.g || (m.userData.g = {});
+  g.id = g.id ?? { value: idSuivant() };
+  g.rugueux = g.rugueux ?? { value: 0.72 };
+  g.encre = g.encre ?? { value: 1 };
+  g.emissif = g.emissif ?? { value: new THREE.Color(0, 0, 0) };
+  g.pied = g.pied ?? { value: 1 };
+  g.garde = g.garde ?? { value: 0 };
+  u.uGarde = g.garde;
+  u.uIdM = g.id;
+  u.uRugueux = g.rugueux;
+  u.uEncreOk = g.encre;
+  u.uEmissif = g.emissif;
+  u.uPied = g.pied;
+  if (m.userData.relief) u.tRelief = { value: m.userData.relief };
+  s.vertexShader = `${G_DECL_VS}\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>\n${G_VS}\n${o.normale || ""}`);
+  s.fragmentShader = `${G_DECL_FS}\n${o.declFs || ""}\n${s.fragmentShader}`
+    .replace("#include <map_fragment>", o.fs || `${G_CARTE}\n${G_PATINE}`)
+    .replace("#include <opaque_fragment>", `${o.avantSortie || ""}\n${G_SORTIE}`.replace("/*CROCHET_NORMALE*/", o.normaleFs || ""));
+}
+function patiner(mat, o = {}) {
+  mat.userData.g = { rugueux: { value: o.rugueux ?? 0.72 }, encre: { value: o.encre ?? 1 }, emissif: { value: new THREE.Color(o.emissif ?? 0x000000) }, pied: { value: o.pied ?? 1 }, garde: { value: o.garde ?? 0 } };
+  if (o.relief) { mat.userData.relief = o.relief; mat.defines = { ...(mat.defines || {}), A_RELIEF: 1 }; }
+  mat.onBeforeCompile = (s) => preparerG(s, mat);
+  mat.customProgramCacheKey = () => (o.relief ? "g-relief" : "g");
   return mat;
 }
-export const toon = (couleur, opts = {}) => patiner(new THREE.MeshToonMaterial({ color: couleur, gradientMap: DEGRADE, ...opts }));
+export const toon = (couleur, opts = {}) => {
+  const { rugueux, relief, emissif, encreOk, pied, garde, gradientMap, ...reste } = opts;
+  return patiner(new THREE.MeshBasicMaterial({ color: couleur, ...reste }), { rugueux, relief, emissif, encre: encreOk, pied, garde });
+};
 export const encre = () => new THREE.MeshBasicMaterial({ color: ENCRE, side: THREE.DoubleSide });
+
+/* Trie ce qui se dessine avec les matières (couche 0) et ce qui passe après la lumière (couche 1 : ce qui est transparent, les persos, la poussière). Le ciel a sa couche. */
+export function trierCouches(racine) {
+  racine.traverse((o) => {
+    if (o.name === "ciel") { o.layers.set(2); return; }
+    const m = o.material;
+    if (!m) return;
+    const mm = Array.isArray(m) ? m[0] : m;
+    if (o.isSprite || o.isPoints || o.isLine || mm.transparent) o.layers.set(1);
+  });
+}
 
 /* Le verre : une vitre reflète le ciel selon l'angle, et derrière elle on devine une vraie pièce (on calcule où le regard touche le fond), sombre le jour, chaude le soir, jamais toutes pareilles. */
 export function verre(couleurJour = "#2b3b55") {
   const m = new THREE.MeshBasicMaterial({ color: couleurJour });
   m.onBeforeCompile = (s) => {
-    for (const k of ["tBruitG", "uFenetres", "uCielHaut", "uCielBas", "uSolG", "uSoleilDirG", "uSoleilCG", "tEnv", "uEnvOk"]) s.uniforms[k] = GLOB[k];
+    for (const k of ["tBruitG", "uFenetres", "uCielHaut", "uCielBas", "uSolG", "uSoleilDirG", "uSoleilCG"]) s.uniforms[k] = GLOB[k];
     s.vertexShader = `varying vec3 vMonde; varying vec3 vNormM;\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>
       vMonde = (modelMatrix * vec4(transformed, 1.0)).xyz; vNormM = normalize(mat3(modelMatrix) * normal);`);
-    s.fragmentShader = `uniform sampler2D tBruitG; uniform samplerCube tEnv; uniform float uFenetres, uEnvOk; uniform vec3 uCielHaut, uCielBas, uSolG, uSoleilDirG, uSoleilCG; varying vec3 vMonde; varying vec3 vNormM;\n${s.fragmentShader}`.replace("#include <opaque_fragment>", `
+    s.fragmentShader = `uniform sampler2D tBruitG; uniform float uFenetres; uniform vec3 uCielHaut, uCielBas, uSolG, uSoleilDirG, uSoleilCG; varying vec3 vMonde; varying vec3 vNormM;\n${s.fragmentShader}`.replace("#include <opaque_fragment>", `
       {
         vec3 V = normalize(vMonde - cameraPosition);
         vec3 N = normalize(vNormM);
         if (dot(N, V) > 0.0) N = -N;
         vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
-        // Le fond : une pièce de 3,4 m de large et 3 m de haut, 4,2 m derrière la vitre.
+        // Le fond : une vraie pièce, 3,4 m de large, 3 m de haut, 4,2 m de profondeur. On calcule où le regard touche ses murs.
         vec3 rd = vec3(dot(V, T), V.y, dot(V, N));
         vec2 S = vec2(3.4, 3.0);
         vec2 cel = vec2(dot(vMonde, T), vMonde.y) / S;
@@ -87,24 +197,36 @@ export function verre(couleurJour = "#2b3b55") {
         float t = min(min(tt.x, tt.y), tz);
         vec3 h = ro + rd * t;
         float id = fract(sin(dot(idCel + floor(dot(vMonde, N)), vec2(12.9898, 78.233))) * 43758.5453);
-        vec3 fond = t == tz ? vec3(0.1, 0.09, 0.09) : t == tt.y ? (rd.y < 0.0 ? vec3(0.08, 0.055, 0.04) : vec3(0.05, 0.05, 0.055)) : vec3(0.075, 0.07, 0.075);
-        // Un soupçon de meuble ou de rideau au fond, selon la pièce.
-        fond *= 0.72 + 0.5 * texture2D(tBruitG, h.xy * 0.13 + id).r;
+        vec3 teint = mix(vec3(0.16, 0.1, 0.07), vec3(0.11, 0.1, 0.12), id);
+        vec3 fond = t == tz ? teint : t == tt.y ? (rd.y < 0.0 ? teint * vec3(0.8, 0.62, 0.48) : teint * 0.55) : teint * 0.78;
+        // Le jour qui entre : plus clair près de la vitre, sombre au fond.
+        fond *= mix(1.25, 0.62, clamp(t * max(-rd.z, 0.1) / 4.2, 0.0, 1.0));
         float allumee = step(0.2, id) * uFenetres;
         vec3 lampe = vec3(1.0, 0.62, 0.3) * (0.42 + 0.9 * exp(-length((h.xy - S * vec2(0.5, 0.74)) * 0.55)));
         vec3 piece = fond * (1.0 + (1.0 - uFenetres) * 0.2) + fond * lampe * allumee * 9.0 + lampe * allumee * 0.07;
-        // Le rideau : une bande claire de chaque côté.
-        float bord = smoothstep(0.34, 0.5, abs(fract(cel.x * 2.0 + id) - 0.5));
-        piece = mix(piece, (vec3(0.42, 0.36, 0.28) * (0.32 + allumee * 1.5)), bord * step(0.45, id) * 0.72);
-        // Ce qu'elle reflète : le ciel au-dessus, le sol en dessous, un éclat de soleil.
-        float F = 0.1 + 0.9 * pow(1.0 - max(dot(-V, N), 0.0), 3.5);
+        // Le rideau : une bande claire de chaque côté, pliée.
+        float bordR = smoothstep(0.34, 0.36, abs(fract(cel.x * 2.0 + id) - 0.5));
+        float plisR = 0.8 + 0.2 * sin(cel.x * 80.0 + id * 9.0);
+        piece = mix(piece, vec3(0.62, 0.54, 0.42) * plisR * (0.42 + allumee * 1.5), bordR * step(0.45, id) * 0.86);
+        // Ce qu'elle reflète : le ciel et ses nuages, la silhouette de la maison d'en face, la rue. En plages nettes, comme on dessine une vitre.
+        float F = 0.3 + 0.7 * pow(1.0 - max(dot(-V, N), 0.0), 3.0);
         vec3 R = reflect(V, N);
-        vec3 reflet = R.y > 0.0 ? mix(uCielBas, uCielHaut, pow(clamp(R.y, 0.0, 1.0), 0.55)) : uSolG * 0.8;
-        if (uEnvOk > 0.5) reflet = textureCube(tEnv, R).rgb;
-        reflet += uSoleilCG * pow(max(dot(R, uSoleilDirG), 0.0), 240.0) * 6.0;
-        // Le verre d'époque n'est pas plat : le reflet ondule.
-        float onde = (texture2D(tBruitG, vMonde.xy * 0.33 + vMonde.zz * 0.33).r - 0.5) * 0.34;
-        outgoingLight = mix(piece, reflet * (0.72 + onde), clamp(F + onde * 0.25, 0.0, 1.0) * (1.0 - allumee * 0.45));
+        float bosse = (texture2D(tBruitG, vMonde.xy * 0.37 + vMonde.zz * 0.37).r - 0.5) * 0.1;
+        vec2 rq = vec2(atan(R.x, R.z) * 1.4, R.y) + bosse;
+        vec3 ciel = mix(uCielBas, uCielHaut, smoothstep(0.02, 0.5, R.y));
+        float nuage = smoothstep(0.5, 0.56, texture2D(tBruitG, rq * vec2(0.33, 0.9) + 0.21).g);
+        ciel = mix(ciel, mix(uCielBas, vec3(1.0), 0.6) * max(uSoleilCG.g, 0.2), nuage * 0.8);
+        float enFace = 0.16 + 0.08 * step(0.5, fract(rq.x * 2.3)) + 0.05 * step(0.5, fract(rq.x * 7.1));
+        float sous = smoothstep(enFace - 0.012, enFace + 0.012, R.y);
+        vec3 maison = mix(uSolG * vec3(0.5, 0.42, 0.42), vec3(0.04), uFenetres * 0.8);
+        vec3 reflet = mix(R.y < -0.05 ? uSolG * 0.85 : maison, ciel, sous);
+        // La vitre d'époque : de longs éclats obliques.
+        float xO = dot(vMonde, T) * 0.92 + vMonde.y * 0.62;
+        float e1 = fract(xO * 0.5 + 0.17 * floor(dot(vMonde, N) * 3.0));
+        float eclat = smoothstep(0.0, 0.012, e1) * (1.0 - smoothstep(0.16, 0.172, e1)) + smoothstep(0.205, 0.215, e1) * (1.0 - smoothstep(0.255, 0.265, e1));
+        reflet += eclat * 0.22 * (1.0 - uFenetres) * ciel;
+        reflet += uSoleilCG * pow(max(dot(R, uSoleilDirG), 0.0), 300.0) * 7.0;
+        outgoingLight = mix(piece, reflet, clamp(F, 0.0, 1.0) * (1.0 - allumee * 0.5));
       }
       #include <opaque_fragment>`);
   };
@@ -123,267 +245,302 @@ const eclaircir = (hex, k) => {
   return `#${c.getHexString()}`;
 };
 
-/* Les matières sont peintes une seule fois, en neutre : la couleur vient ensuite de la matière. Dix toiles pour toute la ville, au lieu d'une par teinte. */
-export let RESOLUTION = 1024;
+/* Les matières sont peintes une seule fois, en neutre : la couleur vient ensuite de la matière. Le dessin reste net : pas de coup de pinceau, pas de trait tremblé.
+   Chaque toile a sa carte de relief, tirée d'une toile des hauteurs dessinée en même temps. */
+export let RESOLUTION = 2048;
 export const reglerResolution = (n) => { RESOLUTION = n; };
 const caches = new Map();
-function texture(cle, largeurM, hauteurM, dessine) {
+const NEUTRE = 196;
+function carteDesHauteurs(c, force, largeurM, hauteurM) {
+  // Le relief se lit dans la pente des hauteurs : on en tire une normale par pixel, le motif se raccorde sur ses bords.
+  const n = c.width;
+  const src = c.getContext("2d").getImageData(0, 0, n, n).data;
+  const dst = new Uint8Array(n * n * 4);
+  const fx = force * (n / largeurM) * 0.012, fy = force * (n / hauteurM) * 0.012;
+  const H = (x, y) => src[((((y + n) % n) * n + ((x + n) % n)) * 4)];
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; x += 1) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * fx / 255;
+      const dy = (H(x, y + 1) - H(x, y - 1)) * fy / 255;
+      const l = Math.hypot(dx, dy, 1);
+      const i = (y * n + x) * 4;
+      dst[i] = (-dx / l) * 127 + 128;
+      // Le canvas descend quand la texture monte.
+      dst[i + 1] = (dy / l) * 127 + 128;
+      dst[i + 2] = (1 / l) * 127 + 128;
+      dst[i + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(dst, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.flipY = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.repeat.set(1 / largeurM, 1 / hauteurM);
+  t.needsUpdate = true;
+  return t;
+}
+function texture(cle, largeurM, hauteurM, dessine, forceRelief = 1) {
   if (caches.has(cle)) return caches.get(cle);
-  const c = document.createElement("canvas");
-  c.width = c.height = RESOLUTION;
-  const g = c.getContext("2d");
+  const c = document.createElement("canvas"), ch = document.createElement("canvas");
+  c.width = c.height = ch.width = ch.height = RESOLUTION;
+  const g = c.getContext("2d"), gh = ch.getContext("2d", { willReadFrequently: true });
   const k = RESOLUTION / 1024;
   g.scale(k, k);
-  dessine(g, 1024);
+  gh.scale(k, k);
+  gh.fillStyle = "#808080";
+  gh.fillRect(0, 0, 1024, 1024);
+  dessine(g, gh, 1024);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(1 / largeurM, 1 / hauteurM);
-  t.anisotropy = 8;
-  caches.set(cle, t);
-  return t;
+  t.anisotropy = 12;
+  const res = { map: t, relief: carteDesHauteurs(ch, forceRelief, largeurM, hauteurM) };
+  caches.set(cle, res);
+  return res;
 }
 // Une teinte neutre, un peu chaude ou un peu froide, un peu claire ou un peu sombre.
-const neutre = (r, base = 216, ecart = 26, chaleur = 7) => {
+const neutre = (r, base = NEUTRE, ecart = 18, chaleur = 5) => {
   const l = base + (r() - 0.5) * ecart, ch = (r() - 0.5) * chaleur;
   return `rgb(${Math.round(l + ch)}, ${Math.round(l)}, ${Math.round(l - ch)})`;
 };
 const aFond = (hex) => { const c = new THREE.Color(hex); c.multiplyScalar(1.3); return c; };
-
-// Un trait d'encre pas tout à fait droit.
-function traitMain(g, r, x0, y0, x1, y1, e, couleur = ENCRE) {
-  g.strokeStyle = couleur;
-  g.lineWidth = e;
-  g.lineCap = "round";
-  g.beginPath();
-  g.moveTo(x0, y0);
-  const n = 6;
-  for (let i = 1; i <= n; i += 1) {
-    const t = i / n;
-    g.lineTo(x0 + (x1 - x0) * t + (r() - 0.5) * 2.4, y0 + (y1 - y0) * t + (r() - 0.5) * 2.4);
+const TRAIT = "rgba(38, 22, 14, 0.9)";
+// Dessine une forme aussi de l'autre côté des bords : le motif se raccorde.
+function partout(g, n, x, y, marge, dessine) {
+  for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+    if (x + ox < -marge || x + ox > n + marge || y + oy < -marge || y + oy > n + marge) continue;
+    g.save();
+    g.translate(x + ox, y + oy);
+    dessine();
+    g.restore();
   }
-  g.stroke();
 }
-// Le fil du bois : de longues fibres, deux ou trois nœuds, des griffures claires, des taches sombres.
-function filDuBois(g, r, y0, pas, n) {
-  for (let k = 0; k < 16; k += 1) {
-    const y = y0 + r() * pas, x = r() * n, l = 90 + r() * 420;
-    g.strokeStyle = r() > 0.28 ? `rgba(50, 28, 14, ${0.06 + r() * 0.16})` : `rgba(255, 244, 222, ${0.08 + r() * 0.15})`;
-    g.lineWidth = 0.9 + r() * 1.6;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.bezierCurveTo(x + l * 0.3, y + (r() - 0.5) * 7, x + l * 0.7, y + (r() - 0.5) * 7, x + l, y + (r() - 0.5) * 4);
-    g.stroke();
-  }
-  if (r() < 0.32) {
-    const x = r() * n, y = y0 + pas * (0.3 + r() * 0.4), rx = 7 + r() * 11, ry = Math.min(pas * 0.28, 3 + r() * 5);
-    g.fillStyle = "rgba(60, 32, 16, 0.55)";
-    g.beginPath();
-    g.ellipse(x, y, rx, ry, 0, 0, 7);
-    g.fill();
-    g.strokeStyle = "rgba(50, 26, 12, 0.45)";
-    g.lineWidth = 1.2;
-    for (const f of [1.5, 2.1, 2.8]) {
-      g.beginPath();
-      g.ellipse(x, y, rx * f, ry * f, 0, 0, 7);
-      g.stroke();
+// Le fil du bois : de longues fibres nettes, très fines. Elles suivent le sens de la texture (x). Quelques nœuds, autour desquels le fil s'écarte.
+function dessinerFil(g, gh, r, n, densite = 1, y0 = 0, y1 = n) {
+  const noeuds = [];
+  for (let k = 0; k < 8 * densite; k += 1) noeuds.push({ x: r() * n, y: y0 + r() * (y1 - y0), rx: 8 + r() * 14, ry: 3 + r() * 5 });
+  const nb = Math.round(760 * densite);
+  for (let k = 0; k < nb; k += 1) {
+    const x = r() * n, y = y0 + r() * (y1 - y0), l = 120 + r() * 620, a = 0.05 + r() * 0.2, e = 0.5 + r() * 0.9;
+    const pts = [];
+    const ph = r() * 7;
+    for (let s = 0; s <= 12; s += 1) {
+      const px = x + (s / 12) * l;
+      let py = y + Math.sin(px * 0.012 + ph) * 1.1;
+      for (const q of noeuds) {
+        const dx = (px - q.x) / (q.rx * 4), dy = py - q.y;
+        if (Math.abs(dy) < q.ry * 5) py += Math.sign(dy || 1) * Math.exp(-dx * dx) * q.ry * 1.6 * Math.exp(-Math.abs(dy) / (q.ry * 3));
+      }
+      pts.push([px, py]);
     }
+    const trace = (ctx, style, largeur) => {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = largeur;
+      ctx.beginPath();
+      pts.forEach(([a1, b1], i) => (i ? ctx.lineTo(a1, b1) : ctx.moveTo(a1, b1)));
+      ctx.stroke();
+      if (x + l > n) { ctx.beginPath(); pts.forEach(([a1, b1], i) => (i ? ctx.lineTo(a1 - n, b1) : ctx.moveTo(a1 - n, b1))); ctx.stroke(); }
+    };
+    trace(g, r() > 0.16 ? `rgba(70, 40, 22, ${a})` : `rgba(255, 244, 226, ${a * 0.7})`, e);
+    trace(gh, `rgba(40, 40, 40, ${a * 0.9})`, e);
   }
-  // Le bois gris à la longue, là où l'eau a coulé.
-  for (let k = 0; k < 2; k += 1) {
-    if (r() > 0.55) continue;
-    const x = r() * n, l = 50 + r() * 180;
-    const d = g.createLinearGradient(x, 0, x + l, 0);
-    const clair = r() > 0.5;
-    const c = clair ? "255, 245, 225" : "30, 16, 8";
-    d.addColorStop(0, `rgba(${c}, 0)`);
-    d.addColorStop(0.5, `rgba(${c}, ${clair ? 0.13 : 0.14})`);
-    d.addColorStop(1, `rgba(${c}, 0)`);
-    g.fillStyle = d;
-    g.fillRect(x, y0 + 2, l, pas - 4);
+  for (const q of noeuds) {
+    partout(g, n, q.x, q.y, 40, () => {
+      g.fillStyle = "rgba(66, 36, 18, 0.62)";
+      g.beginPath();
+      g.ellipse(0, 0, q.rx * 0.5, q.ry * 0.6, 0, 0, 7);
+      g.fill();
+      g.strokeStyle = "rgba(60, 32, 16, 0.42)";
+      g.lineWidth = 0.9;
+      for (const f of [0.85, 1.25, 1.75]) { g.beginPath(); g.ellipse(0, 0, q.rx * f * 0.7, q.ry * f, 0, 0, 7); g.stroke(); }
+    });
+    partout(gh, n, q.x, q.y, 40, () => {
+      gh.fillStyle = "rgba(30, 30, 30, 0.7)";
+      gh.beginPath();
+      gh.ellipse(0, 0, q.rx * 0.5, q.ry * 0.6, 0, 0, 7);
+      gh.fill();
+    });
   }
 }
+// Le bois nu, sans joint : ce qui couvre chaque planche taillée en géométrie (lames.js).
+export const grainBois = () => texture("grain", 4, 2, (g, gh, n) => {
+  const r = hasard(5501);
+  g.fillStyle = `rgb(${NEUTRE}, ${NEUTRE}, ${NEUTRE})`;
+  g.fillRect(0, 0, n, n);
+  dessinerFil(g, gh, r, n, 1);
+}, 0.7);
 
-// Des planches : un ton par planche, du fil dans le bois, les joints à l'encre, la lumière sur l'arête, quelques clous aux aboutements.
+// Des planches peintes sur une surface plate : pour tout ce qui reste une simple boîte (les montants, les caisses, les portes). Un joint net, un ton par planche.
 function texturePlanches(debout, nb) {
-  return texture(`planches-${debout}-${nb}`, debout ? 2 : 4, debout ? 4 : 2, (g, n) => {
+  return texture(`planches-${debout}-${nb}`, debout ? 2 : 4, debout ? 4 : 2, (g, gh, n) => {
     const r = hasard(nb * 131 + (debout ? 7 : 3));
     const pas = n / nb;
-    if (debout) { g.translate(n, 0); g.rotate(Math.PI / 2); }
+    if (debout) { g.translate(n, 0); g.rotate(Math.PI / 2); gh.translate(n, 0); gh.rotate(Math.PI / 2); }
     for (let i = 0; i < nb; i += 1) {
       const y0 = i * pas;
-      // Une planche est faite de deux ou trois longueurs, chacune son ton.
       const coupes = [0];
-      for (let k = 0, x = 120 + r() * 300; x < n - 60; k += 1, x += 280 + r() * 500) coupes.push(x);
+      for (let x = 120 + r() * 300; x < n - 60; x += 280 + r() * 500) coupes.push(x);
       coupes.push(n);
       for (let k = 1; k < coupes.length; k += 1) {
         g.fillStyle = neutre(r);
         g.fillRect(coupes[k - 1], y0, coupes[k] - coupes[k - 1], pas);
       }
-      filDuBois(g, r, y0, pas, n);
-      // L'arête du haut prend la lumière, le bas s'assombrit.
-      g.fillStyle = "rgba(255, 248, 232, 0.2)";
-      g.fillRect(0, y0 + 2, n, 2.5);
-      const d = g.createLinearGradient(0, y0 + pas * 0.62, 0, y0 + pas);
-      d.addColorStop(0, "rgba(30, 14, 6, 0)");
-      d.addColorStop(1, "rgba(30, 14, 6, 0.3)");
-      g.fillStyle = d;
-      g.fillRect(0, y0 + pas * 0.62, n, pas * 0.38);
-      traitMain(g, r, 0, y0, n, y0, 3.4 + r() * 2.2);
+      g.save();
+      g.beginPath();
+      g.rect(0, y0, n, pas);
+      g.clip();
+      gh.save();
+      gh.beginPath();
+      gh.rect(0, y0, n, pas);
+      gh.clip();
+      dessinerFil(g, gh, r, n, 0.32 / nb * 8, y0, y0 + pas);
+      gh.restore();
+      g.restore();
+      if (nb <= 2) continue;
+      g.fillStyle = TRAIT;
+      g.fillRect(0, y0 - 1, n, 2);
+      gh.fillStyle = "#101010";
+      gh.fillRect(0, y0 - 2, n, 4);
       for (let k = 1; k < coupes.length - 1; k += 1) {
         const x = coupes[k];
-        traitMain(g, r, x, y0, x + (r() - 0.5) * 3, y0 + pas, 2.6);
-        g.fillStyle = "rgba(22, 11, 6, 0.85)";
-        for (const dx of [11, -11]) for (const t of [0.26, 0.74]) {
-          g.beginPath();
-          g.arc(x + dx, y0 + pas * t, 2.4, 0, 7);
-          g.fill();
-        }
+        g.fillRect(x - 0.8, y0, 1.6, pas);
+        gh.fillRect(x - 1.2, y0, 2.4, pas);
       }
     }
-  });
+  }, 0.9);
 }
-export const planches = (base, { debout = false, nb = 8 } = {}) => toon(aFond(base), { map: texturePlanches(debout, nb) });
+export const planches = (base, { debout = false, nb = 8 } = {}) => {
+  const t = texturePlanches(debout, nb);
+  const m = toon(aFond(base), { map: t.map, relief: t.relief });
+  // Si c'est un mur, on le refera planche par planche (voir lames.js).
+  m.userData.lames = { sens: debout ? "v" : "h", pas: 2 / nb, clin: false, couleur: base };
+  return m;
+};
 
-// Des clins : des planches qui se recouvrent, l'ombre sous chacune, la peinture usée aux bords. La façade verte, la bleue, la blanche.
+// Des clins : des planches qui se recouvrent. La façade verte, la bleue, la blanche.
 function textureClins(nb) {
-  return texture(`clins-${nb}`, 3, 2, (g, n) => {
+  return texture(`clins-${nb}`, 3, 2, (g, gh, n) => {
     const r = hasard(613 + nb * 37);
     const pas = n / nb;
     for (let i = 0; i < nb; i += 1) {
       const y0 = i * pas;
-      g.fillStyle = neutre(r, 218, 14, 3);
+      g.fillStyle = neutre(r, NEUTRE, 10, 3);
       g.fillRect(0, y0, n, pas);
-      const d = g.createLinearGradient(0, y0, 0, y0 + pas);
-      d.addColorStop(0, "rgba(255, 250, 235, 0.26)");
-      d.addColorStop(0.2, "rgba(255, 250, 235, 0)");
-      d.addColorStop(0.72, "rgba(24, 12, 8, 0)");
-      d.addColorStop(1, "rgba(24, 12, 8, 0.46)");
-      g.fillStyle = d;
-      g.fillRect(0, y0, n, pas);
-      // Le coup de pinceau et le fil sous la peinture.
-      for (let k = 0; k < 7; k += 1) {
-        const y = y0 + r() * pas, x = r() * n, l = 70 + r() * 260;
-        g.strokeStyle = r() > 0.4 ? `rgba(40, 24, 14, ${0.05 + r() * 0.1})` : `rgba(255, 248, 230, ${0.05 + r() * 0.1})`;
-        g.lineWidth = 1 + r() * 2;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x + l, y + (r() - 0.5) * 3);
-        g.stroke();
-      }
-      // La peinture écaillée : le bois nu apparaît par plaques.
-      for (let k = 0; k < 3; k += 1) {
-        if (r() > 0.6) continue;
-        const x = r() * n, y = y0 + r() * pas * 0.7, w = 12 + r() * 60, h = 2 + r() * 7;
-        g.fillStyle = "rgba(92, 58, 34, 0.5)";
-        g.fillRect(x, y, w, h);
-      }
-      traitMain(g, r, 0, y0 + pas - 1, n, y0 + pas - 1, 3.2 + r() * 1.6);
-      if (r() < 0.65) {
-        const x = r() * n;
-        traitMain(g, r, x, y0, x, y0 + pas, 2.6);
-      }
+      g.fillStyle = TRAIT;
+      g.fillRect(0, y0 + pas - 1.2, n, 2.4);
+      const d = gh.createLinearGradient(0, y0, 0, y0 + pas);
+      d.addColorStop(0, "#606060");
+      d.addColorStop(1, "#a0a0a0");
+      gh.fillStyle = d;
+      gh.fillRect(0, y0, n, pas);
     }
-  });
+  }, 0.6);
 }
-export const clins = (base, { nb = 10 } = {}) => toon(aFond(base), { map: textureClins(nb) });
+export const clins = (base, { nb = 10 } = {}) => {
+  const t = textureClins(nb);
+  const m = toon(aFond(base), { map: t.map, relief: t.relief });
+  m.userData.lames = { sens: "h", pas: 2 / nb, clin: true, couleur: base };
+  return m;
+};
 
-// Des briques : un rang sur deux décalé, le mortier à l'encre pâle, des briques plus cuites que d'autres.
-export const briques = (base) => toon(aFond(base), {
-  map: texture("briques", 1.6, 1.2, (g, n) => {
+// Des briques : un rang sur deux décalé, le mortier en retrait, des briques plus cuites que d'autres.
+export const briques = (base) => {
+  const t = texture("briques", 1.6, 1.2, (g, gh, n) => {
     const r = hasard(271);
     const rangs = 16, cols = 8, h = n / rangs, w = n / cols;
-    g.fillStyle = "#6a5c50";
+    g.fillStyle = "#8d8074";
     g.fillRect(0, 0, n, n);
+    gh.fillStyle = "#282828";
+    gh.fillRect(0, 0, n, n);
     for (let y = 0; y < rangs; y += 1) {
       for (let x = -1; x < cols + 1; x += 1) {
         const px = x * w + (y % 2) * w / 2 + 2.5, py = y * h + 2.5;
-        g.fillStyle = neutre(r, 210, 52, 14);
+        g.fillStyle = neutre(r, NEUTRE, 40, 12);
         g.fillRect(px, py, w - 5, h - 5);
-        g.fillStyle = "rgba(255, 240, 220, 0.16)";
-        g.fillRect(px, py, w - 5, 2.2);
-        g.fillStyle = "rgba(30, 14, 8, 0.25)";
-        g.fillRect(px, py + h - 7.5, w - 5, 2.5);
-        if (r() > 0.6) {
-          g.fillStyle = `rgba(40, 20, 12, ${r() * 0.2})`;
-          g.fillRect(px + r() * w * 0.6, py + r() * h * 0.5, 5 + r() * 18, 2 + r() * 7);
-        }
+        gh.fillStyle = "#b0b0b0";
+        gh.fillRect(px + 1, py + 1, w - 7, h - 7);
       }
     }
-  }),
-});
+  }, 1.4);
+  return toon(aFond(base), { map: t.map, relief: t.relief });
+};
 
-// De l'enduit : une pâte claire, reprise à la truelle, fissurée, qui laisse voir sa brique par endroits.
-export const enduit = (base) => toon(aFond(base), {
-  map: texture("enduit", 4, 4, (g, n) => {
+// De l'enduit : une pâte claire, reprise à la truelle, à peine fissurée.
+export const enduit = (base) => {
+  const t = texture("enduit", 4, 4, (g, gh, n) => {
     const r = hasard(449);
-    g.fillStyle = "#d8d8d8";
+    g.fillStyle = `rgb(${NEUTRE}, ${NEUTRE}, ${NEUTRE})`;
     g.fillRect(0, 0, n, n);
-    for (let k = 0; k < 110; k += 1) {
-      g.fillStyle = `rgba(${r() > 0.5 ? "255, 250, 238" : "86, 64, 46"}, ${0.03 + r() * 0.09})`;
-      g.beginPath();
-      g.ellipse(r() * n, r() * n, 18 + r() * 110, 10 + r() * 60, r() * 3, 0, Math.PI * 2);
-      g.fill();
+    for (let k = 0; k < 240; k += 1) {
+      const x = r() * n, y = r() * n, rx = 18 + r() * 90, ry = 10 + r() * 46, a = r() * 3, clair = r() > 0.5, f = 0.03 + r() * 0.05;
+      partout(g, n, x, y, 120, () => {
+        g.rotate(a);
+        g.fillStyle = `rgba(${clair ? "255, 250, 238" : "96, 74, 56"}, ${f})`;
+        g.beginPath();
+        g.ellipse(0, 0, rx, ry, 0, 0, 7);
+        g.fill();
+      });
+      partout(gh, n, x, y, 120, () => {
+        gh.rotate(a);
+        gh.fillStyle = `rgba(${clair ? "255, 255, 255" : "0, 0, 0"}, ${f * 1.3})`;
+        gh.beginPath();
+        gh.ellipse(0, 0, rx, ry, 0, 0, 7);
+        gh.fill();
+      });
     }
-    g.lineCap = "round";
-    for (let k = 0; k < 8; k += 1) {
+    g.lineCap = gh.lineCap = "round";
+    for (let k = 0; k < 6; k += 1) {
       let x = r() * n, y = r() * n;
-      g.strokeStyle = "rgba(45, 28, 18, 0.62)";
-      g.lineWidth = 2 + r();
-      g.beginPath();
-      g.moveTo(x, y);
-      for (let s = 0; s < 7; s += 1) { x += (r() - 0.5) * 66; y += r() * 52; g.lineTo(x, y); }
-      g.stroke();
+      const pts = [[x, y]];
+      for (let s = 0; s < 6; s += 1) { x += (r() - 0.5) * 60; y += r() * 46; pts.push([x, y]); }
+      for (const [ctx, st, l] of [[g, "rgba(60, 40, 28, 0.55)", 1.2], [gh, "#202020", 1.6]]) {
+        ctx.strokeStyle = st;
+        ctx.lineWidth = l;
+        ctx.beginPath();
+        pts.forEach(([a1, b1], i) => (i ? ctx.lineTo(a1, b1) : ctx.moveTo(a1, b1)));
+        ctx.stroke();
+      }
     }
-    // Là où l'enduit est tombé, la brique apparaît.
-    for (let k = 0; k < 3; k += 1) {
-      const x = r() * n * 0.9, y = r() * n * 0.9, w = 46 + r() * 60, h = 24 + r() * 30;
-      g.fillStyle = "#b07a5c";
-      g.fillRect(x, y, w, h);
-      g.strokeStyle = ENCRE;
-      g.lineWidth = 2.6;
-      g.strokeRect(x, y, w, h);
-      g.lineWidth = 1.6;
-      g.beginPath();
-      for (let yy = y + 11; yy < y + h; yy += 11) { g.moveTo(x, yy); g.lineTo(x + w, yy); }
-      g.stroke();
-    }
-  }),
-});
+  }, 1);
+  return toon(aFond(base), { map: t.map, relief: t.relief });
+};
 
-// Des bardeaux : des rangs décalés, de largeurs inégales, un ton par bardeau, certains plus clairs, l'ombre sous chaque rang.
-export const tuiles = (base) => toon(aFond(base), {
-  map: texture("bardeaux", 2.4, 2.4, (g, n) => {
+// Des bardeaux : le fond du toit, sous les vrais bardeaux taillés en géométrie (lames.js).
+export const tuiles = (base) => {
+  const t = texture("bardeaux", 2.4, 2.4, (g, gh, n) => {
     const r = hasard(991);
-    const rangs = 11, h = n / rangs;
+    const rangs = 12, h = n / rangs;
     for (let y = 0; y < rangs; y += 1) {
       let x = -r() * 40;
       while (x < n) {
         const w = 42 + r() * 70;
-        const clair = r();
-        g.fillStyle = neutre(r, clair > 0.86 ? 248 : clair < 0.12 ? 150 : 205, 34, 8);
-        g.fillRect(x, y * h, w, h + 2);
-        for (let k = 0; k < 4; k += 1) {
-          const fx = x + r() * w;
-          g.strokeStyle = `rgba(30, 16, 10, ${0.1 + r() * 0.18})`;
-          g.lineWidth = 1 + r();
-          g.beginPath();
-          g.moveTo(fx, y * h);
-          g.lineTo(fx + (r() - 0.5) * 3, y * h + h);
-          g.stroke();
-        }
-        traitMain(g, r, x + w, y * h, x + w + (r() - 0.5) * 2, y * h + h, 2.6);
+        g.fillStyle = neutre(r, NEUTRE, 26, 6);
+        g.fillRect(x, y * h, w, h);
+        g.fillStyle = TRAIT;
+        g.fillRect(x + w - 1, y * h, 2, h);
         x += w;
       }
-      const d = g.createLinearGradient(0, y * h + h * 0.55, 0, y * h + h);
-      d.addColorStop(0, "rgba(20, 10, 6, 0)");
-      d.addColorStop(1, "rgba(20, 10, 6, 0.42)");
-      g.fillStyle = d;
-      g.fillRect(0, y * h + h * 0.55, n, h * 0.45);
-      traitMain(g, r, 0, y * h + h - 1, n, y * h + h - 1, 3.2);
+      g.fillStyle = TRAIT;
+      g.fillRect(0, y * h + h - 1.5, n, 3);
     }
-  }),
-});
+  }, 0.5);
+  const m = toon(aFond(base), { map: t.map, relief: t.relief, rugueux: 0.9 });
+  m.userData.bardeaux = { couleur: base };
+  return m;
+};
+// La matière d'une planche taillée : le fil du bois, et une teinte par planche.
+export function matiereLame(m) {
+  if (m.userData.matLame) return m.userData.matLame;
+  const t = grainBois();
+  const l = toon(m.color.clone(), { map: t.map, relief: t.relief, vertexColors: true, rugueux: m.userData.g?.rugueux?.value ?? 0.72 });
+  l.side = THREE.FrontSide;
+  m.userData.matLame = l;
+  return l;
+}
 
 export const sable = () => toon("#e6be82");
 
@@ -408,7 +565,7 @@ export function encrerInstances() { return {}; }
 // Ce qui ne bouge pas n'a pas besoin d'être mille objets : on fond tout ce qui partage une matière en un seul, ce qui évite au
 // processeur mille appels de dessin par image. Restent à part : les instances, ce qui est marqué userData.vivant (ce qui s'anime)
 // et l'auvent du groupe, qui s'efface seul et se fusionne de son côté.
-const ATTRIBUTS = [["position", 3], ["normal", 3], ["uv", 2]];
+const ATTRIBUTS = [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]];
 // Un bruit doux dans l'espace, pour tordre un peu ce qui est construit.
 function bruit3(x, y, z) {
   const h = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -445,6 +602,7 @@ export function fusionner(racine) {
     if (o === racine.userData.auvent || o.userData.vivant) return;
     if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material)) {
       const cle = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder].join();
+      // Les planches taillées n'ont que des faces : elles restent telles quelles, sans les gauchir une à une.
       if (!lots.has(cle)) lots.set(cle, { exemple: o, geos: [] });
       const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       if (!geo.attributes.normal) geo.computeVertexNormals();
@@ -453,7 +611,7 @@ export function fusionner(racine) {
         geo.computeBoundingBox();
         const bb = geo.boundingBox;
         const t = [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z].sort((a, b) => a - b);
-        if (t[2] < 7 && t[1] < 0.7 && t[2] > t[1] * 2.2) {
+        if (!o.userData.lames && t[2] < 7 && t[1] < 0.7 && t[2] > t[1] * 2.2) {
           o.getWorldPosition(axeG);
           const s = Math.sin(axeG.x * 12.9898 + axeG.y * 78.233 + axeG.z * 37.719) * 43758.5453;
           const h1 = s - Math.floor(s), h2 = (h1 * 7.13) % 1, h3 = (h1 * 13.7) % 1;
@@ -478,7 +636,9 @@ export function fusionner(racine) {
     const total = geos.reduce((n, g) => n + g.attributes.position.count, 0);
     const geo = new THREE.BufferGeometry();
     for (const [nom, taille] of ATTRIBUTS) {
+      if (nom === "color" && !geos.some((g) => g.attributes.color)) continue;
       const valeurs = new Float32Array(total * taille);
+      if (nom === "color") valeurs.fill(1);
       let ici = 0;
       for (const g of geos) {
         const a = g.attributes[nom];
@@ -526,7 +686,7 @@ export function peinture(largeurPx, hauteurPx, dessine) {
   dessine(c.getContext("2d"), largeurPx, hauteurPx);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 12;
   return t;
 }
 export const POLICE = '"Oswald", Impact, "Arial Narrow", sans-serif';

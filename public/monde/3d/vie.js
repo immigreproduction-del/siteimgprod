@@ -5,6 +5,8 @@ import * as P from "./plan.js";
 import * as K from "./kit.js";
 import { atelier, MONDE } from "./pieces.js";
 import { creerFigurant } from "./perso.js";
+import { creerChevaux } from "./cheval.js";
+import { boulePiquante } from "./flore.js";
 import { solSous } from "./physique.js";
 import { hauteurFine } from "./relief.js";
 
@@ -69,93 +71,6 @@ function creerBouffees(scene, n = 420) {
         alpha[i] = b.a;
       }
       geo.attributes.position.needsUpdate = geo.attributes.taille.needsUpdate = geo.attributes.alpha.needsUpdate = geo.attributes.teinte.needsUpdate = true;
-    },
-  };
-}
-
-// ---------------------------------------------------------------------------------------- les chevaux
-// Un cheval en deux formes instanciées : le corps (avec tête et queue), et une jambe qu'on pose quatre fois.
-function assemble(parts) {
-  const pos = [], nor = [], uv = [];
-  for (const p of parts) {
-    const b = p.index ? p.toNonIndexed() : p;
-    pos.push(...b.attributes.position.array);
-    nor.push(...b.attributes.normal.array);
-    uv.push(...b.attributes.uv.array);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  return g;
-}
-// Un fuseau entre deux points : rayon de départ, rayon d'arrivée.
-function fuseau(a, b, r1, r2, faces = 12) {
-  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-  const d = new THREE.Vector3().subVectors(B, A), L = d.length();
-  const g = new THREE.CylinderGeometry(r2, r1, L, faces, 1);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-  g.applyQuaternion(q);
-  g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
-  return g;
-}
-function boule(x, y, z, rx, ry, rz) {
-  const g = new THREE.SphereGeometry(1, 18, 12);
-  g.scale(rx, ry, rz);
-  g.computeVertexNormals();
-  g.translate(x, y, z);
-  return g;
-}
-function creerChevaux(scene, n) {
-  const encre = K.encre();
-  const corps = assemble([
-    boule(0, 1.28, 0, 0.82, 0.37, 0.31), // le tronc
-    boule(-0.56, 1.3, 0, 0.36, 0.42, 0.32), // la croupe
-    boule(0.54, 1.3, 0, 0.32, 0.4, 0.3), // le poitrail
-    fuseau([0.62, 1.42, 0], [1.08, 2, 0], 0.25, 0.14), // l'encolure
-    boule(1.2, 2.03, 0, 0.24, 0.15, 0.13), // le crâne
-    fuseau([1.28, 2.0, 0], [1.6, 1.82, 0], 0.13, 0.085), // le chanfrein
-    fuseau([1.12, 2.14, 0.07], [1.08, 2.32, 0.08], 0.05, 0.01, 4), fuseau([1.12, 2.14, -0.07], [1.08, 2.32, -0.08], 0.05, 0.01, 4), // les oreilles
-    fuseau([0.72, 1.58, 0], [1.08, 2.16, 0], 0.08, 0.06, 4), // la crinière
-    fuseau([-0.9, 1.5, 0], [-1.2, 1.1, 0], 0.08, 0.1, 5), fuseau([-1.2, 1.1, 0], [-1.2, 0.68, 0], 0.1, 0.03, 5), // la queue
-  ]);
-  const jambe = assemble([fuseau([0, 0.1, 0], [0, -0.48, 0], 0.14, 0.07, 6), fuseau([0, -0.48, 0], [0.02, -0.92, 0], 0.068, 0.06, 6), fuseau([0.02, -0.9, 0], [0.04, -1.03, 0], 0.08, 0.1, 6)]);
-  const matC = K.toon("#ffffff"), matJ = K.toon("#ffffff");
-  const iC = new THREE.InstancedMesh(corps, matC, n), iJ = new THREE.InstancedMesh(jambe, matJ, n * 4);
-  iC.frustumCulled = iJ.frustumCulled = false;
-  iC.castShadow = iJ.castShadow = true;
-  const g = new THREE.Group();
-  g.add(iC, iJ);
-  scene.add(g);
-  K.encrerInstances(iC, encre, 0.02).frustumCulled = false;
-  K.encrerInstances(iJ, encre, 0.03).frustumCulled = false;
-  const robes = ["#7a4a2e", "#54392a", "#a87744", "#d3c4a4", "#3f3028", "#8f5f3a", "#b98a58", "#6b4630"];
-  const coul = new THREE.Color();
-  for (let i = 0; i < n; i += 1) {
-    coul.set(robes[i % robes.length]);
-    iC.setColorAt(i, coul);
-    for (let k = 0; k < 4; k += 1) iJ.setColorAt(i * 4 + k, coul);
-  }
-  const o = new THREE.Object3D(), lp = new THREE.Object3D();
-  const haut = 1.05;
-  const POSES = [[0.58, 0.18], [0.58, -0.18], [-0.6, 0.18], [-0.6, -0.18]];
-  return {
-    // Le pose : position, cap (0 = vers +x), phase de marche, amplitude.
-    poser(i, x, y, z, a, phase = 0, ampl = 0) {
-      o.position.set(x, y + Math.abs(Math.sin(phase * 2)) * ampl * 0.1, z);
-      o.rotation.set(0, a, Math.sin(phase * 2) * ampl * 0.04);
-      o.scale.setScalar(0.88);
-      o.updateMatrix();
-      iC.setMatrixAt(i, o.matrix);
-      POSES.forEach(([dx, dz], k) => {
-        const decale = k === 0 || k === 3 ? 0 : Math.PI;
-        lp.position.set(dx, haut, dz);
-        lp.rotation.set(0, 0, Math.sin(phase + decale) * ampl * 0.55);
-        lp.updateMatrix();
-        lp.matrix.premultiply(o.matrix);
-        iJ.setMatrixAt(i * 4 + k, lp.matrix);
-      });
-      iC.instanceMatrix.needsUpdate = iJ.instanceMatrix.needsUpdate = true;
     },
   };
 }
@@ -350,24 +265,9 @@ export function creerVie(scene, decor, solides) {
   scene.add(pointsHalo);
 
   // ---- Les boules d'herbe qui roulent dans la rue et le désert.
-  const geoBoule = (() => {
-    const pos = [], nor = [], uv = [];
-    for (let i = 0; i < 12; i += 1) {
-      const t = new THREE.TorusGeometry(0.38 + r() * 0.1, 0.022, 3, 9).toNonIndexed();
-      t.rotateX(r() * 3.14);
-      t.rotateY(r() * 3.14);
-      pos.push(...t.attributes.position.array);
-      nor.push(...t.attributes.normal.array);
-      uv.push(...t.attributes.uv.array);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    return g;
-  })();
+  const geoBoule = boulePiquante();
   const roulantes = [[[880, 345], [180, 380]], [[860, 395], [200, 340]], [[213, 130], [214, 590]], [[1050, 60], [840, 130]], [[420, 610], [720, 598]]].map(([a, b], i) => {
-    const m = new THREE.Mesh(geoBoule, K.toon("#9c7a44"));
+    const m = new THREE.Mesh(geoBoule, K.toon("#ffffff", { vertexColors: true, pied: 0, encreOk: 0.42 }));
     m.castShadow = true;
     scene.add(m);
     return { m, a: M(...a), b: M(...b), t: (i * 0.23) % 1, v: 2.4 + i * 0.5, sp: 2.2 };
@@ -514,11 +414,11 @@ export function creerVie(scene, decor, solides) {
         if (b.t > 1) b.t = 0;
         const x = b.a[0] + (b.b[0] - b.a[0]) * b.t, z = b.a[1] + (b.b[1] - b.a[1]) * b.t;
         const bond = Math.abs(Math.sin(now * 0.0025 * b.sp + b.a[0])) * 0.45;
-        b.m.position.set(x, 0.42 + bond, z);
+        b.m.position.set(x, 0.48 + bond, z);
         b.m.rotation.z -= dt * b.v * 2.2;
         b.m.rotation.x += dt * 0.6;
         const fond = Math.min(1, b.t * 12, (1 - b.t) * 12);
-        b.m.scale.setScalar(Math.max(0.01, fond));
+        b.m.scale.setScalar(Math.max(0.01, fond) * 0.52);
       }
 
       // Les vautours.
@@ -554,7 +454,7 @@ export function creerVie(scene, decor, solides) {
         decale.forEach(([d, l], k) => {
           const u = Math.min(0.9999, dT + d / longueurChemin);
           const q = chemin.getPointAt(u), t = chemin.getTangentAt(u);
-          chevaux.poser(fixes.length + k, q.x + t.z * l, hauteurFine(q.x, q.z), q.z - t.x * l, -Math.atan2(t.z, t.x), phase + k, vitesseDili / 7.4);
+          chevaux.poser(fixes.length + k, q.x + t.z * l, hauteurFine(q.x, q.z), q.z - t.x * l, -Math.atan2(t.z, t.x), phase + k, vitesseDili / 7.4, now / 1000);
         });
         // Le cocher sur son siège, et la poussière derrière la diligence.
         cocher.maj(VA.x + VB.x * 1.35, yD + 2.2, VA.z + VB.z * 1.35, 0, 0, camera, now, dt, etat.teinte, false);
@@ -562,6 +462,8 @@ export function creerVie(scene, decor, solides) {
           bouffees.emettre(VA.x - VB.x * 2, yD + 0.2, VA.z - VB.z * 2, { duree: 2, vx: -VB.x * 0.6, vy: 0.4, vz: -VB.z * 0.6, t0: 0.5, t1: 1.9, a: 0.42, c: couleurPoussiere });
         }
       }
+
+      chevaux.vivre(now / 1000, corps.x, corps.z, fixes.length);
 
       // Le train.
       {
