@@ -22,6 +22,8 @@ const ANIM = () => ({ walk: 0, climb: 0, blinkAt: performance.now() + 2000 + Mat
 const TOILE_FIG = 180, ZOOM_FIG = TOILE_FIG / (COTE / ZOOM), PIEDS_FIG = (PIEDS / COTE) * TOILE_FIG;
 let tourDeToile = 0;
 /* Un passant : le dessin du Kafmonde, avec une apparence tirée de sa graine. Toile dessinée six fois par seconde, et seulement quand il est assez près. */
+// Le ciel du moment : le perso le reçoit à chaque image, les figurants s'en servent pour leur ombre.
+let cielCourant = null;
 export function creerFigurant(scene, graine) {
   const A = window.WorldArt;
   const toile = document.createElement("canvas");
@@ -37,6 +39,13 @@ export function creerFigurant(scene, graine) {
   ombre.rotation.x = -Math.PI / 2;
   ombre.renderOrder = 1;
   scene.add(ombre);
+  // Son ombre : son dessin couché au sol, comme celle du perso.
+  const ombreDessin = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), new THREE.MeshBasicMaterial({ map: texture, color: "#000000", transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, alphaTest: 0.04 }));
+  ombreDessin.renderOrder = 1;
+  ombreDessin.matrixAutoUpdate = false;
+  ombreDessin.frustumCulled = false;
+  ombreDessin.visible = false;
+  scene.add(ombreDessin);
   const decale = taille / 2 - (PIEDS_FIG / TOILE_FIG) * taille;
   const body = window.WorldPhysics.create({ x: 0, y: 0 });
   body.ground = {};
@@ -78,6 +87,23 @@ export function creerFigurant(scene, graine) {
       plan.position.set(x + Math.sin(a) * RAYON, y + decale, z + Math.cos(a) * RAYON);
       plan.rotation.y = a;
       ombre.position.set(x, y + 0.03, z);
+      const c = cielCourant;
+      if (c && (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < 8100) {
+        let sx = c.ombreX, sz = c.ombreZ;
+        const long = Math.hypot(sx, sz);
+        if (long > 3.4) { sx *= 3.4 / long; sz *= 3.4 / long; }
+        const l = Math.hypot(sx, sz) || 1;
+        const rx = -sz / l, rz = sx / l;
+        ombreDessin.matrix.set(
+          rx, sx, 0, x + sx * decale,
+          0, 0, 0, y + 0.035,
+          rz, sz, 0, z + sz * decale,
+          0, 0, 0, 1,
+        );
+        ombreDessin.matrixWorldNeedsUpdate = true;
+        ombreDessin.material.opacity = 0.42 * c.forceOmbre;
+        ombreDessin.visible = true;
+      } else ombreDessin.visible = false;
     },
   };
 }
@@ -166,6 +192,7 @@ export function creerPerso(scene) {
       const versCamera = Math.atan2(camera.position.x - corps.x, camera.position.z - corps.z);
       plan.position.set(corps.x + Math.sin(versCamera) * RAYON, corps.y + decale, corps.z + Math.cos(versCamera) * RAYON);
       plan.rotation.y = versCamera;
+      cielCourant = ciel || null;
       ombre.position.set(corps.x, sol + 0.03, corps.z);
       const haut = Math.max(0, corps.y - sol);
       ombre.material.opacity = Math.max(0.08, 0.28 - haut * 0.12);

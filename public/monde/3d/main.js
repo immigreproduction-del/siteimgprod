@@ -144,14 +144,16 @@ toile.addEventListener("pointermove", (e) => {
 toile.addEventListener("wheel", (e) => {
   e.preventDefault();
   const [a, b] = CAMERAS[idCamera].zoom;
-  vue.distance = Math.max(a, Math.min(dedansPiece ? Math.min(b, 20) : b, vue.distance * (e.deltaY > 0 ? 1.08 : 0.92)));
+  vue.distance = Math.max(a, Math.min(dedansPiece ? Math.min(b, 28) : b, vue.distance * (e.deltaY > 0 ? 1.08 : 0.92)));
 }, { passive: false });
 
+// La finesse de l'image s'adapte toute seule si la machine peine : le dessin reste le même, un peu moins net.
+let finesse = 1;
 function taille() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h, false);
-  rendu.redim(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+  rendu.redim(w * renderer.getPixelRatio() * finesse, h * renderer.getPixelRatio() * finesse);
   camera.aspect = w / h;
   camera.fov = CAMERAS[idCamera].fov;
   camera.updateProjectionMatrix();
@@ -233,7 +235,7 @@ function changerDeMonde(cible) {
     vue.dehors = { lacet: vue.lacet, tangage: vue.tangage, distance: vue.distance };
     vue.lacet = vue.lacetVise = 0;
     vue.tangage = 0.5;
-    vue.distance = Math.max(9, Math.min(14, Math.max(piece.p.w, piece.p.d) * 0.95));
+    vue.distance = Math.max(13, Math.min(21, Math.max(piece.p.w, piece.p.d) * 1.35));
     perso.mettreDans(piece.scene);
     nomPiece.textContent = PIECES[cible].nom;
     lumieresDedans(piece);
@@ -254,24 +256,37 @@ function changerDeMonde(cible) {
 }
 
 /* Les reflets des vitres : une prise de vue de la ville tout autour, depuis le carrefour, refaite quand l'heure a changé. Ce n'est pas exact, mais une vitre ondulée de 1880 ne l'est pas non plus. */
-const cibleReflets = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+const cibleReflets = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
 const prise = new THREE.CubeCamera(1, 3000, cibleReflets);
 prise.position.set(-20, 2.2, 3);
 scene.add(prise);
-let heureReflets = -100;
+let heureReflets = -100, faceReflet = 6, prete = false;
+const domeCiel = () => scene.getObjectByName("ciel");
 function majReflets(h) {
   if (idQualite === "basse" || dedansPiece) return;
-  if (Math.abs(h - heureReflets) < 0.4) return;
-  heureReflets = h;
-  const c = ciel.etat;
-  K.GLOB.uCielHaut.value.copy(c.brume);
-  const gardeLum = renderer.toneMapping;
-  const dome = scene.getObjectByName("ciel");
+  if (faceReflet >= 6) {
+    if (Math.abs(h - heureReflets) < 0.4) return;
+    heureReflets = h;
+    faceReflet = 0;
+  }
+  // Une face par image, pour ne jamais faire hoqueter le jeu. La toute première fois, tout d'un coup.
+  const dome = domeCiel();
+  const gardeDome = dome ? dome.position.clone() : null;
   if (dome) dome.position.copy(prise.position);
-  prise.update(renderer, scene);
-  renderer.toneMapping = gardeLum;
-  K.GLOB.tEnv.value = cibleReflets.texture;
-  K.GLOB.uEnvOk.value = 1;
+  if (!prete) {
+    prise.update(renderer, scene);
+    prete = true;
+    faceReflet = 6;
+    K.GLOB.tEnv.value = cibleReflets.texture;
+    K.GLOB.uEnvOk.value = 1;
+  } else {
+    prise.updateMatrixWorld(true);
+    renderer.setRenderTarget(cibleReflets, faceReflet);
+    renderer.render(scene, prise.children[faceReflet]);
+    renderer.setRenderTarget(null);
+    faceReflet += 1;
+  }
+  if (dome) dome.position.copy(gardeDome);
 }
 
 // Les lumières locales dehors : les lanternes, et les fenêtres allumées qui projettent leur forme devant elles.
@@ -353,7 +368,7 @@ function tic(dt, now) {
 
 // 60 images par seconde suffisent, même sur un écran plus rapide. Le compteur en bas de l'aide dit ce que ça coûte.
 const compteur = document.querySelector("#perf");
-let avant = performance.now(), prochaine = avant, images = 0, cumul = 0, depuis = avant;
+let avant = performance.now(), prochaine = avant, images = 0, cumul = 0, depuis = avant, lent = 0, aise = 0;
 function image(now) {
   requestAnimationFrame(image);
   if (now < prochaine - 1) return;
@@ -366,6 +381,14 @@ function image(now) {
   images += 1;
   if (now - depuis >= 1000) {
     compteur.textContent = `${Math.round((images * 1000) / (now - depuis))} images/s · ${(cumul / images).toFixed(1)} ms · ${renderer.info.render.calls} dessins · ${Math.round(renderer.info.render.triangles / 1000)} k tri.`;
+    // Trois secondes de suite sous 40 images/s : on baisse d'un cran. Dix secondes bien à l'aise : on remonte.
+    const ips = (images * 1000) / (now - depuis);
+    if (!document.hidden && document.hasFocus()) {
+      lent = ips < 40 ? lent + 1 : 0;
+      aise = ips > 57 && cumul / images < 9 ? aise + 1 : 0;
+      if (lent >= 3 && finesse > 0.6) { finesse = Math.max(0.6, finesse - 0.1); lent = 0; aise = 0; taille(); }
+      if (aise >= 10 && finesse < 1) { finesse = Math.min(1, finesse + 0.1); lent = 0; aise = 0; taille(); }
+    }
     images = 0;
     cumul = 0;
     depuis = now;
@@ -382,6 +405,7 @@ requestAnimationFrame(image);
   // Le voile de chargement se lève une fois la première image dessinée.
   const ecran = document.querySelector("#chargement");
   const tempsCharge = performance.now();
+  setTimeout(() => ecran?.remove(), 9000);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     ecran?.classList.add("fini");
     setTimeout(() => ecran?.remove(), 700);

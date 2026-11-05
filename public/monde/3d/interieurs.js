@@ -423,7 +423,7 @@ export function construirePiece(p) {
       halo.position.y = y;
       g.add(halo);
       halo.userData.vivant = true;
-      ajouteLampe(g, 0, y - 0.25, 0, { r: 12, c: [1, 0.74, 0.46], i: 2.1, phase: (lampes.length % 9) + 1 });
+      ajouteLampe(g, 0, y - 0.25, 0, { r: 10, c: [1, 0.74, 0.46], i: 2.5, phase: (lampes.length % 9) + 1 });
     },
     lampe(g, e, me) {
       const yy = me.y ?? 1;

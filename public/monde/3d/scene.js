@@ -74,7 +74,7 @@ function coupe(poly, ax, ay, az, bx, by, bz, h) {
 // Ce qui cache le perso s'efface doucement, et revient ensuite.
 export function efface(occultants, camera, cible, dt) {
   const { x: ax, y: ay, z: az } = camera.position;
-  const raccourci = 0.92;
+  const raccourci = 1 - Math.min(0.08, 0.5 / (Math.hypot(cible.x - ax, cible.z - az) || 1));
   const bx = ax + (cible.x - ax) * raccourci, by = ay + (cible.y + 1 - ay) * raccourci, bz = az + (cible.z - az) * raccourci;
   // Le bas de l'écran aussi : on suit le regard jusqu'au sol, pour qu'un toit juste sous la caméra ne masque pas la rue.
   const vers = Math.hypot(cible.x - ax, cible.z - az) || 1;

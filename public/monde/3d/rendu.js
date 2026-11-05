@@ -113,9 +113,11 @@ const LUMIERE_FS = /* glsl */`
     float k1 = clamp(1.0 - (dist * dist) / (R * R), 0.0, 1.0);
     float att = k1 * k1 / (1.0 + dist * dist * 0.1);
     float nl = smoothstep(-0.12, 0.55, dot(N, L));
+    if (att * nl * masque < 0.004) discard;
     float bruit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     float z0 = 1.0 / izDe(d);
-    float ombre = vFen.w > 0.0 ? 1.0 : occulte(P, Lp, bruit, z0);
+    // Les petites lampes ne marchent pas vers leur ombre : à leur échelle, elle ne se verrait pas.
+    float ombre = (vFen.w > 0.0 || R < 6.0) ? 1.0 : occulte(P, Lp, bruit, z0);
     // Ce qui brille déjà (une vitre allumée, le ciel) ne doit pas brûler sous la lampe.
     vec3 albedo = min(texture2D(tAlbedo, uv).rgb * uGain, vec3(0.92));
     gl_FragColor = vec4(albedo * vCoul.rgb * att * nl * flamme * masque * ombre, 1.0);
