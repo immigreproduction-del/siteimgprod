@@ -6,6 +6,7 @@ import * as K from "./kit.js";
 import { atelier, MONDE } from "./pieces.js";
 import { creerFigurant } from "./perso.js";
 import { solSous } from "./physique.js";
+import { hauteurFine } from "./relief.js";
 
 const M = P.versMonde;
 function hasard(graine) {
@@ -407,7 +408,7 @@ export function creerVie(scene, decor, solides) {
 
   // ---- La diligence : elle vient de l'est, traverse la grande rue, repart au nord. Elle s'arrête devant le perso plutôt que de l'écraser.
   const dili = creerDiligence(scene);
-  const chemin = new THREE.CatmullRomCurve3([[1400, -90], [1080, 42], [930, 90], [828, 150], [835, 300], [800, 362], [500, 368], [260, 366], [215, 330], [195, 150], [150, 0], [105, -160]].map(([x, y]) => { const [wx, wz] = M(x, y); return new THREE.Vector3(wx, 0, wz); }), false, "catmullrom", 0.3);
+  const chemin = new THREE.CatmullRomCurve3([[1400, -90], [1080, 42], [930, 90], [828, 150], [835, 300], [800, 362], [500, 368], [260, 366], [218, 330], [212, 150], [205, 0], [196, -160]].map(([x, y]) => { const [wx, wz] = M(x, y); return new THREE.Vector3(wx, 0, wz); }), false, "catmullrom", 0.3);
   const longueurChemin = chemin.getLength();
   let dT = 0.12;
   let vitesseDili = 7.4;
@@ -544,7 +545,8 @@ export function creerVie(scene, decor, solides) {
         dT += (vitesseDili * dt) / longueurChemin;
         if (dT >= 1) dT = 0;
         const a = -Math.atan2(VB.z, VB.x);
-        dili.g.position.set(VA.x, 0, VA.z);
+        const yD = hauteurFine(VA.x, VA.z);
+        dili.g.position.set(VA.x, yD, VA.z);
         dili.g.rotation.y = a;
         for (const roue of dili.roues) roue.rotation.z -= (vitesseDili * dt) / 0.65;
         const phase = (dT * longueurChemin) / 1.15;
@@ -552,12 +554,12 @@ export function creerVie(scene, decor, solides) {
         decale.forEach(([d, l], k) => {
           const u = Math.min(0.9999, dT + d / longueurChemin);
           const q = chemin.getPointAt(u), t = chemin.getTangentAt(u);
-          chevaux.poser(fixes.length + k, q.x + t.z * l, 0, q.z - t.x * l, -Math.atan2(t.z, t.x), phase + k, vitesseDili / 7.4);
+          chevaux.poser(fixes.length + k, q.x + t.z * l, hauteurFine(q.x, q.z), q.z - t.x * l, -Math.atan2(t.z, t.x), phase + k, vitesseDili / 7.4);
         });
         // Le cocher sur son siège, et la poussière derrière la diligence.
-        cocher.maj(VA.x + VB.x * 1.35, 2.2, VA.z + VB.z * 1.35, 0, 0, camera, now, dt, etat.teinte, false);
+        cocher.maj(VA.x + VB.x * 1.35, yD + 2.2, VA.z + VB.z * 1.35, 0, 0, camera, now, dt, etat.teinte, false);
         if (vitesseDili > 2 && Math.random() < dt * 9) {
-          bouffees.emettre(VA.x - VB.x * 2, 0.2, VA.z - VB.z * 2, { duree: 2, vx: -VB.x * 0.6, vy: 0.4, vz: -VB.z * 0.6, t0: 0.5, t1: 1.9, a: 0.42, c: couleurPoussiere });
+          bouffees.emettre(VA.x - VB.x * 2, yD + 0.2, VA.z - VB.z * 2, { duree: 2, vx: -VB.x * 0.6, vy: 0.4, vz: -VB.z * 0.6, t0: 0.5, t1: 1.9, a: 0.42, c: couleurPoussiere });
         }
       }
 

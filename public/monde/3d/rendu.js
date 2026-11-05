@@ -316,7 +316,7 @@ const FINAL_FS = /* glsl */`
     // L'ombre des recoins, tirée vers le brun plutôt que le noir.
     if (uAoOk > 0.5 && ciel < 0.5) {
       float ao = texture2D(tAO, uv).r;
-      ao = mix(1.0, ao, uAoF * uDehorsOuDedans(1.0));
+      ao = mix(1.0, ao, uAoF);
       c *= mix(vec3(0.34, 0.22, 0.2), vec3(1.0), ao);
     }
 
@@ -473,7 +473,7 @@ const FINAL_FS = /* glsl */`
     }
     gl_FragColor = vec4(fin, 1.0);
   }
-`.replace("uDehorsOuDedans(1.0)", "1.0");
+`;
 
 function bruitTexture() {
   // Du bruit doux qui se répète, quatre canaux différents. Sert au trait, aux nuages, au papier, au grain.

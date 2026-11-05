@@ -300,7 +300,7 @@ export const MURETS = [
 ];
 export const RUINE = [[878, 518], [930, 497], [982, 547], [997, 532], [1047, 578], [980, 647], [937, 603]];
 
-export const CHATEAU = { x: 86, y: 405, r: 17, pied: 0.6, h: 9.2 };
+export const CHATEAU = { x: 96, y: 405, r: 17, pied: 0.6, h: 9.2 };
 export const CITERNE = { x: 112, y: 575, r: 11, pied: 0.35, h: 6.5 };
 export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
 export const POTENCE = {
@@ -334,7 +334,7 @@ export const BAZAR = [
   { t: "tonneau", x: 76, y: 222, b: D_ }, { t: "tonneau", x: 76, y: 232, b: D_ }, { t: "tonneau", x: 84, y: 227, b: D_ },
   { t: "sacs", x: 90, y: 266, a: 0.3, b: D_ }, { t: "malle", x: 78, y: 286, a: 0.2, b: D_ }, { t: "petiteCaisse", x: 78, y: 276, a: 0.5, b: D_ },
   { t: "caisse", x: 74, y: 322, a: 0.1, b: D_ }, { t: "caisse", x: 74, y: 334, a: -0.2, b: D_ }, { t: "caisse", x: 74, y: 328, a: 0.4, b: D_ + 0.95, solide: false },
-  { t: "grandeCaisse", x: 118, y: 410, a: 0.05, b: D_ }, { t: "table", x: 140, y: 412, a: 0, b: D_ }, { t: "tonneau", x: 156, y: 414, b: D_ }, { t: "tonneau", x: 166, y: 410, b: D_ }, { t: "petiteCaisse", x: 119, y: 410, a: 0.4, b: D_ + 1.35, solide: false },
+  { t: "grandeCaisse", x: 124, y: 410, a: 0.05, b: D_ }, { t: "table", x: 142, y: 412, a: 0, b: D_ }, { t: "tonneau", x: 156, y: 414, b: D_ }, { t: "tonneau", x: 166, y: 410, b: D_ }, { t: "petiteCaisse", x: 125, y: 410, a: 0.4, b: D_ + 1.35, solide: false },
   { t: "bidon", x: 100, y: 234, b: D_ }, { t: "bidon", x: 103, y: 238, b: D_ }, { t: "bidon", x: 99, y: 240, b: D_ }, { t: "bidon", x: 105, y: 232, b: D_ },
   { t: "malle", x: 108, y: 340, a: 0.15, b: P_ }, { t: "petiteCaisse", x: 108, y: 330, a: 0.7, b: P_ },
   { t: "tonneau", x: 178, y: 410, b: D_ }, { t: "sacs", x: 176, y: 262, a: 1.1, b: D_ }, { t: "malle", x: 176, y: 342, a: 1.3, b: D_ }, { t: "tonneau", x: 178, y: 330, b: D_ },

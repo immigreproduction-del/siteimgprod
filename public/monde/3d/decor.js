@@ -167,9 +167,9 @@ function equipements() {
     echelle(x + r + 0.32, z, pied, haut + hCuve + 0.1, 1, 0);
     if (bec) {
       // Le bec verseur vers la voie.
-      poutre([x - r, haut + hCuve * 0.35, z], [x - r - 1.6, haut - 0.4, z], 0.22, 0.22, m.clair);
-      boite(0.26, 0.5, 0.26, fer).position.set(x - r - 1.6, haut - 0.65, z);
-      entre([x - r, z + 0.3], [x - r - 1.3, z + 0.3], haut + hCuve * 0.6, 0.04, 0.04, fer, groupe, null);
+      poutre([x - r, haut + hCuve * 0.35, z], [x - r - 2.5, haut - 0.3, z], 0.26, 0.26, m.clair);
+      boite(0.3, 0.6, 0.3, fer).position.set(x - r - 2.5, haut - 0.6, z);
+      entre([x - r, z + 0.3], [x - r - 2.2, z + 0.3], haut + hCuve * 0.6, 0.05, 0.05, fer, groupe, null);
     }
   };
   reservoir(P.CHATEAU, 4.6, 3.9, "#a36f3a", true);

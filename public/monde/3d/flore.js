@@ -485,7 +485,7 @@ export function flore(libre, qualite = {}) {
   const pose = (nom, x, z, hauteur, souple = 1) => {
     const c = par[nom];
     if (!c) return;
-    const y = R.hauteur(x, z);
+    const y = R.hauteurFine(x, z);
     liste.push({ c, x, y: y - 0.03, z, h: hauteur, l: hauteur * c.rapport, s: souple * (r() > 0.5 ? 1 : -1) });
   };
   const densite = qualite.ao === 0 ? 0.45 : qualite.ao >= 16 ? 1.5 : 1;

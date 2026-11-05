@@ -13,20 +13,17 @@ function hasard(graine) {
 }
 const lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// Un sac de grain : gros en bas, noué en haut, les plis qui tombent du nœud.
+// Un sac de grain : assis lourdement, le ventre plein, un col noué qui s'évase. Tourné, puis froissé.
 function geoSac() {
-  const g = new THREE.SphereGeometry(0.31, 14, 12);
+  const profil = [[0.001, 0], [0.24, 0], [0.31, 0.05], [0.335, 0.17], [0.32, 0.3], [0.27, 0.41], [0.16, 0.5], [0.075, 0.545], [0.07, 0.565], [0.115, 0.625], [0.13, 0.665], [0.08, 0.68], [0.001, 0.67]];
+  const g = new THREE.LatheGeometry(profil.map(([r, y]) => new THREE.Vector2(r, y)), 20);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i += 1) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const a = Math.atan2(z, x);
-    const t = (y + 0.31) / 0.62;
-    const pli = 1 + Math.sin(a * 7 + y * 6) * 0.05 * t + Math.sin(a * 3) * 0.05;
-    const taille = (1.08 - lisse(0.55, 0.95, t) * 0.8) * pli;
-    x *= taille * 1.02;
-    z *= taille * 0.86;
-    y = (t < 0.25 ? 0.05 + t * 0.5 : t * 0.72 + (t > 0.9 ? (t - 0.9) * 1.6 : 0)) - 0.0;
-    p.setXYZ(i, x, y, z);
+    const col = lisse(0.42, 0.6, y);
+    const pli = 1 + Math.sin(a * 5 + y * 8) * 0.035 * (1 - col) + Math.sin(a * 13) * (0.05 * col) + Math.sin(a * 2 + 1) * 0.05 * (1 - col);
+    p.setXYZ(i, x * pli * 1.06, y, z * pli * 0.82);
   }
   g.computeVertexNormals();
   return g;
@@ -129,15 +126,15 @@ export function bazar() {
       g.add(s);
       const lien = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.016, 5, 10), m.sombre);
       lien.rotation.x = Math.PI / 2;
-      lien.position.y = 0.61;
+      lien.position.y = 0.555;
       g.add(lien);
     },
     sacs: (g) => {
-      for (const [x, y, z, a, s] of [[-0.3, 0, 0.1, 0.4, 1], [0.3, 0, -0.05, 1.8, 1.05], [0.02, 0, -0.42, 3, 0.95], [0, 0.42, -0.08, 0.9, 0.95]]) {
+      for (const [x, y, z, a, s] of [[-0.3, 0, 0.1, 0.4, 1], [0.3, 0, -0.05, 1.8, 1.05], [0.02, 0, -0.42, 3, 0.95], [0, 0.34, -0.06, 0.9, 0.9]]) {
         const q = new THREE.Mesh(sacG, y ? toile : toileB);
         q.position.set(x, y, z);
         q.rotation.y = a;
-        q.rotation.z = y ? 0.4 : 0;
+        q.rotation.z = y ? 1.25 : 0;
         q.scale.setScalar(s);
         q.castShadow = true;
         g.add(q);

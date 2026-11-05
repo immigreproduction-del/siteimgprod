@@ -14,6 +14,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
 .aide .heure { display: grid; gap: 2px; margin-top: 4px; pointer-events: auto; }
 .aide .heure input { width: 100%; accent-color: #e0a860; }
 
+#chargement { position: fixed; inset: 0; display: grid; place-items: center; background: #1c100a; color: #e8d9b6; font: 600 20px/1.2 "Oswald", Impact, sans-serif; letter-spacing: 0.04em; transition: opacity 0.5s ease; pointer-events: none; }
+#chargement.fini { opacity: 0; }
 .voile { position: fixed; inset: 0; background: #120a06; opacity: 0; pointer-events: none; transition: opacity 0.16s linear; }
 .voile.noir { opacity: 1; }
 .nom-piece { position: fixed; right: 18px; top: 16px; color: #f6ead6; font: 700 22px "Oswald", Impact, sans-serif; letter-spacing: 0.04em; text-shadow: 0 2px 0 #241610, 0 0 12px rgba(0, 0, 0, 0.5); pointer-events: none; }

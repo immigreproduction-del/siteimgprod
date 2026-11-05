@@ -285,12 +285,12 @@ function majLampesDehors(forcer = false) {
   dernierX = corps.x;
   dernierZ = corps.z;
   const liste = [];
-  MONDE.lanternes.forEach((l, i) => { liste.push({ x: l.x, y: l.y, z: l.z, r: 11, c: [1, 0.62, 0.3], i: 4.6 * e.lampes, phase: (i % 17) + 1 }); });
+  MONDE.lanternes.forEach((l, i) => { liste.push({ x: l.x, y: l.y, z: l.z, r: 14, c: [1, 0.62, 0.3], i: 6.5 * e.lampes, phase: (i % 17) + 1 }); });
   if (e.fenetres > 0.01) {
     MONDE.fenetres.forEach((f, i) => {
       // Une fenêtre sur cinq est éteinte, comme dans le verre.
       if ((i * 7) % 5 === 0) return;
-      liste.push({ ...f, r: 10, c: [1, 0.7, 0.4], i: 3.4 * e.fenetres, phase: 0, recul: 1.1 });
+      liste.push({ ...f, r: 13, c: [1, 0.7, 0.4], i: 5.5 * e.fenetres, phase: 0, recul: 1.1 });
     });
   }
   // Seules les plus proches comptent : on ne dépense rien pour les fenêtres de l'autre bout du pays.
@@ -378,6 +378,16 @@ marquerReglages();
 requestAnimationFrame(image);
 
 // Pour les essais : aller quelque part, tourner la caméra, lire la position.
+{
+  // Le voile de chargement se lève une fois la première image dessinée.
+  const ecran = document.querySelector("#chargement");
+  const tempsCharge = performance.now();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    ecran?.classList.add("fini");
+    setTimeout(() => ecran?.remove(), 700);
+    window.Armadillo3D.tempsChargement = tempsCharge;
+  }));
+}
 window.Armadillo3D = {
   corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
   regler(h) { heure = h; montrerHeure(); },

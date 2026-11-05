@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 // Le code de la page est en modules de navigateur : on les charge tels quels.
-const charge = (nom) => import(`data:text/javascript,${encodeURIComponent(fs.readFileSync(new URL(`../public/monde/3d/${nom}.js`, import.meta.url), "utf8").replace(/^import .*$/gm, ""))}`);
+const source = (nom) => fs.readFileSync(new URL(`../public/monde/3d/${nom}.js`, import.meta.url), "utf8");
+// Le relief ne dépend de rien : on le lie tel quel. Les autres importations (Three.js, le dessin) sont retirées.
+const charge = (nom) => {
+  const relief = `data:text/javascript,${encodeURIComponent(source("relief"))}`;
+  const texte = source(nom).replace(/^import (.*) from "\.\/relief\.js";$/gm, (_, quoi) => `@@${quoi}@@`).replace(/^import .*$/gm, "").replace(/@@(.*)@@/g, (_, quoi) => `import ${quoi} from "${relief}";`);
+  return import(`data:text/javascript,${encodeURIComponent(texte)}`);
+};
 const P = await charge("plan");
 const F = await charge("physique");
 const solides = F.prepare(P.solides());
@@ -76,6 +82,34 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   const devant = depuis(215, 478);
   marche(devant, -1, 0, 4);
   assert.ok(Math.abs(devant.y - 0.6) < 0.01, `ses marches, côté est, mènent au porche (y = ${devant.y})`);
+}
+
+// La gare : on monte sur le grand quai par ses marches, puis sur le perron du hall ; le quai est long, et le train y tient en entier.
+{
+  const c = depuis(215, 299);
+  marche(c, -1, 0, 3);
+  assert.ok(Math.abs(c.y - P.BATIMENTS.find((b) => b.id === "gare").deckH) < 0.01, `les marches de la gare mènent au quai (y = ${c.y})`);
+  const cote = depuis(80, 299);
+  cote.y = 0.6;
+  marche(cote, 1, 0, 1.2);
+  assert.ok(Math.abs(cote.y - 0.84) < 0.01, `le perron se monte d'une marche (y = ${cote.y})`);
+  const gare = P.BATIMENTS.find((b) => b.id === "gare");
+  const ys = gare.porche.map((p) => p[1]);
+  const longueurQuai = (Math.max(...ys) - Math.min(...ys)) * P.ECHELLE;
+  assert.ok(longueurQuai >= 45, `le quai fait au moins la longueur du train (${longueurQuai} m)`);
+  const xs = gare.poly.map((p) => p[0]), ysB = gare.poly.map((p) => p[1]);
+  assert.ok((Math.max(...ysB) - Math.min(...ysB)) * P.ECHELLE >= 30, "la gare est aussi longue que le saloon");
+  assert.ok((Math.max(...xs) - Math.min(...xs)) * P.ECHELLE >= 6, "et profonde");
+}
+
+// Le bazar ne bouche ni la grande rue, ni les portes de la gare.
+{
+  const c = depuis(240, 365);
+  marche(c, 1, 0, 20);
+  assert.ok(Math.abs(enPlan(c)[1] - 365) < 1, "la grande rue reste libre");
+  const devantLaPorte = depuis(176, 299);
+  devantLaPorte.y = 0.6;
+  assert.ok(F.solSous(solides, devantLaPorte.x, devantLaPorte.z, 1) < 0.7, "rien devant la porte du hall");
 }
 
 // L'escalier du saloon monte du sol au balcon, et le balcon se parcourt jusqu'au bout, sans en tomber.

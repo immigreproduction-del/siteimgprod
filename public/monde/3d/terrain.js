@@ -308,12 +308,15 @@ const SOL_FS = /* glsl */`
     // La roche, dès que ça monte raide. Des strates selon la hauteur, qui ondulent, coupées de fentes verticales.
     float roche = smoothstep(0.86, 0.6, Nw.y + (n3 - 0.5) * 0.12);
     if (roche > 0.001) {
-      float y = wp.y + (texture2D(tBruitG, xz * 0.004).r - 0.5) * 34.0 + (n3 - 0.5) * 5.0;
+      // Les couches restent presque à plat : c'est ce qui fait une falaise de grès, pas un dessin de chevrons.
+      float y = wp.y + (texture2D(tBruitG, xz * 0.0028).r - 0.5) * 26.0 + (n3 - 0.5) * 1.1;
       float bande = fract(y * 0.021);
       float bande2 = fract(y * 0.067 + 0.3);
+      float bande3 = fract(y * 0.23);
       vec3 st = mix(cStrate1, cStrate2, smoothstep(0.26, 0.3, bande) * (1.0 - smoothstep(0.62, 0.66, bande)));
       st = mix(st, cStrate3, smoothstep(0.82, 0.86, bande) * 0.8);
       st *= 0.88 + 0.24 * smoothstep(0.3, 0.34, bande2) * (1.0 - smoothstep(0.7, 0.74, bande2));
+      st *= 1.0 - 0.2 * smoothstep(0.0, 0.05, bande3) * (1.0 - smoothstep(0.05, 0.12, bande3)) * (1.0 - smoothstep(500.0, 1800.0, d));
       // Les fentes : de longs traits verticaux, l'érosion.
       vec2 qv = vec2((wp.x + wp.z) * 0.05, wp.y * 0.0032);
       float fente = texture2D(tBruitG, qv).r * 0.7 + texture2D(tBruitG, qv * vec2(3.1, 1.4) + 0.2).g * 0.3;
