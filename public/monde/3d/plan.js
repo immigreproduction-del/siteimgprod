@@ -306,7 +306,7 @@ export const BARRES = [
   { points: [[850, 262], [850, 292]], cote: -1, chevaux: [0.5] },
   { points: [[475, 308], [505, 308]], cote: 1, chevaux: [0.6] },
 ];
-export const POTEAUX = [{ x: 205, y: 545 }, { x: 196, y: 430 }, { x: 385, y: 403 }, { x: 510, y: 405 }, { x: 640, y: 403 }, { x: 765, y: 405 }, { x: 852, y: 404 }];
+export const POTEAUX = [{ x: 205, y: 545 }, { x: 272, y: 404 }, { x: 385, y: 403 }, { x: 510, y: 405 }, { x: 640, y: 403 }, { x: 765, y: 405 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
 
 // Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
