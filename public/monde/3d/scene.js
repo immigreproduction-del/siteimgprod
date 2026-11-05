@@ -4,6 +4,8 @@ import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import * as K from "./kit.js";
 import { saloon } from "./saloon.js";
+import { sherif } from "./sherif.js";
+import { batiments } from "./batiments.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
 const mat = (couleur, opts = {}) => K.toon(couleur, opts);
@@ -31,131 +33,6 @@ function prisme(poly, y0, y1, matiere) {
   m.position.y = y0;
   m.castShadow = m.receiveShadow = true;
   return m;
-}
-
-// Un toit à deux pentes sur le cadre du contour, le faîtage le long de son axe.
-function toitPente(poly, h, faite, matiere) {
-  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
-  const [x1, z1] = M(Math.min(...xs), Math.min(...ys));
-  const [x2, z2] = M(Math.max(...xs), Math.max(...ys));
-  const debord = 0.3;
-  const a = x1 - debord, b = x2 + debord, c = z1 - debord, d = z2 + debord;
-  const haut = Math.min(2.6, (faite === "ns" ? b - a : d - c) * 0.3);
-  const y = h, t = h + haut;
-  const pts = faite === "ns"
-    ? [[a, y, c], [b, y, c], [b, y, d], [a, y, d], [(a + b) / 2, t, c], [(a + b) / 2, t, d]]
-    : [[a, y, c], [b, y, c], [b, y, d], [a, y, d], [a, t, (c + d) / 2], [b, t, (c + d) / 2]];
-  const faces = faite === "ns"
-    ? [[0, 4, 1], [3, 2, 5], [0, 3, 5], [0, 5, 4], [1, 4, 5], [1, 5, 2]]
-    : [[0, 3, 4], [1, 5, 2], [0, 4, 5], [0, 5, 1], [3, 2, 5], [3, 5, 4]];
-  const pos = faces.flat().flatMap((i) => pts[i]);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, matiere);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-function panneau(texte, largeurM, hauteurM) {
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = Math.max(64, Math.round(1024 * hauteurM / largeurM));
-  const g = c.getContext("2d");
-  g.fillStyle = "#c49a6a";
-  g.fillRect(0, 0, c.width, c.height);
-  g.strokeStyle = "#3a2a1c";
-  g.lineWidth = c.height * 0.08;
-  g.strokeRect(0, 0, c.width, c.height);
-  g.fillStyle = "#3a2a1c";
-  let taille = c.height * 0.68;
-  g.font = `700 ${taille}px "Oswald", Impact, "Arial Narrow", sans-serif`;
-  while (g.measureText(texte).width > c.width * 0.9) { taille *= 0.95; g.font = `700 ${taille}px "Oswald", Impact, "Arial Narrow", sans-serif`; }
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(texte, c.width / 2, c.height / 2);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(largeurM, hauteurM), K.toon("#ffffff", { map: t }));
-}
-
-const CAP = { n: Math.PI, s: 0, e: Math.PI / 2, o: -Math.PI / 2 };
-
-// Pose un objet à plat contre le mur de la façade, à la position u (0 à 1) le long du mur.
-function surFacade(objet, face, u, y, recul = 0.03) {
-  const le = face.de + (face.a - face.de) * u;
-  const [x, z] = face.dir === "n" || face.dir === "s" ? M(le, face.at) : M(face.at, le);
-  const sens = { n: [0, -1], s: [0, 1], e: [1, 0], o: [-1, 0] }[face.dir];
-  objet.position.set(x + sens[0] * recul, y, z + sens[1] * recul);
-  objet.rotation.y = CAP[face.dir];
-  return objet;
-}
-
-function poteaux(poly, deckH, hauteur, matiere, groupe) {
-  for (let i = 0; i < poly.length; i += 1) {
-    const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length];
-    const len = Math.hypot(bx - ax, by - ay) * S;
-    const n = Math.max(1, Math.round(len / 4));
-    for (let k = 0; k < n; k += 1) {
-      const [x, z] = M(ax + (bx - ax) * k / n, ay + (by - ay) * k / n);
-      const p = boite(0.2, hauteur - deckH, 0.2, matiere);
-      p.position.set(x, deckH + (hauteur - deckH) / 2, z);
-      groupe.add(p);
-    }
-  }
-}
-
-function batiment(b) {
-  const g = new THREE.Group();
-  g.name = b.id;
-  const mur = mat(b.couleur);
-  const toit = mat("#4d3c30");
-  const bois = mat("#a07a52");
-  const sombre = mat("#2a211a");
-  g.add(prisme(b.poly, 0, b.h, mur));
-  if (b.toit === "pente") g.add(toitPente(b.poly, b.h, b.faite, toit));
-  else g.add(prisme(b.poly, b.h, b.h + 0.18, toit));
-  if (b.porche) {
-    g.add(prisme(b.porche, 0, b.deckH, bois));
-    if (b.auvent) {
-      // À part : quand il cache le perso, seul l'auvent s'efface, pas tout le bâtiment.
-      const auvent = new THREE.Group();
-      auvent.name = `${b.id}-auvent`;
-      auvent.add(prisme(b.porche, b.auvent, b.auvent + 0.16, mat("#4d3c30")));
-      g.add(auvent);
-      g.userData.auvent = auvent;
-      const dedansPoly = b.porche;
-      const horsMur = dedansPoly.filter(([x, y]) => !b.poly.some(([px, py]) => Math.hypot(px - x, py - y) < 1));
-      poteaux(horsMur.length > 2 ? horsMur : dedansPoly, b.deckH, b.auvent, bois, g);
-    }
-  }
-  for (const m of b.marches || []) g.add(prisme(m.poly, 0, m.h, bois));
-  if (b.face) {
-    const f = b.face;
-    const horizontal = f.dir === "n" || f.dir === "s";
-    const longueur = Math.abs(f.a - f.de) * S;
-    const sol = b.deckH || 0;
-    const porte = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.3), sombre);
-    g.add(surFacade(porte, f, 0.5, sol + 1.15));
-    if (longueur > 5) {
-      for (const u of [0.18, 0.82]) {
-        const fenetre = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.4), sombre);
-        g.add(surFacade(fenetre, f, u, sol + 1.6));
-      }
-    }
-    if (b.fronton) {
-      const avant = boite(horizontal ? longueur : 0.2, b.fronton - b.h + 0.2, horizontal ? 0.2 : longueur, mur);
-      g.add(surFacade(avant, f, 0.5, b.h + (b.fronton - b.h) / 2, -0.1));
-      avant.rotation.y = 0;
-    }
-    if (b.enseigne) {
-      const haut = b.fronton ? b.h + (b.fronton - b.h) * 0.55 : Math.min(b.h - 0.5, sol + 3.5);
-      const large = Math.min(longueur * 0.8, b.enseigne.length * 0.62 + 0.6);
-      g.add(surFacade(panneau(b.enseigne, large, 0.95), f, 0.5, haut, 0.14));
-    }
-  }
-  return g;
 }
 
 function muret(m) {
@@ -386,11 +263,13 @@ export function construire(scene) {
   leSaloon.groupe.userData.auvent = leSaloon.balcon;
   ajoute(leSaloon.groupe, P.SALOON.murs, 12);
   occultants.push({ groupe: leSaloon.balcon, poly: P.SALOON.deck.map(([x, y]) => M(x, y)), h: P.SALOON.hBalcon + 1, opacite: 1, vise: 1 });
-  for (const b of P.BATIMENTS) {
-    if (b.surMesure) continue;
-    const g = batiment(b);
-    ajoute(g, b.poly, Math.max(b.h, b.fronton || 0) + (b.toit === "pente" ? 2 : 0));
-    if (g.userData.auvent) occultants.push({ groupe: g.userData.auvent, poly: b.porche.map(([x, y]) => M(x, y)), h: b.auvent + 0.2, opacite: 1, vise: 1 });
+  const leSherif = sherif();
+  const sherifB = P.BATIMENTS.find((b) => b.id === "sherif");
+  ajoute(leSherif.groupe, sherifB.poly, sherifB.fronton + 0.5);
+  occultants.push({ groupe: leSherif.auvent, poly: sherifB.porche.map(([x, y]) => M(x, y)), h: 3.7, opacite: 1, vise: 1 });
+  for (const c of batiments()) {
+    ajoute(c.groupe, c.b.poly, c.hOcc);
+    if (c.polyAuvent) occultants.push({ groupe: c.auvent, poly: c.polyAuvent.map(([x, y]) => M(x, y)), h: c.hAuvent, opacite: 1, vise: 1 });
   }
   for (const m of P.MURETS) ajoute(muret(m));
   const sols = new THREE.Group();

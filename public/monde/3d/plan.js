@@ -54,7 +54,16 @@ const S_MARCHES = [
 
 const BOIS = "#8a6240", SOMBRE = "#5c4330", CLAIR = "#b08a5e", ROUGE = "#8e4a36", VERT = "#5f7350", GRIS = "#7b736a";
 
-/* poly : les murs. h : leur hauteur. toit : "pente" (faîtage nord-sud ou est-ouest selon faite) ou "plat".
+// Une rangée de poteaux entre deux points du plan.
+const rang = ([x1, y1], [x2, y2], n) => Array.from({ length: n + 1 }, (_, k) => [x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n]);
+/* Le bureau du shérif est mesuré sur le vrai, façade au sud dans son repère : shérif x → z du monde, z → -x du monde. */
+export const ORIGINE_SHERIF = { x: 48.235, z: -7.725 };
+export const sherifVersPlan = ([x, z]) => [(ORIGINE_SHERIF.x - z) / ECHELLE + LARGEUR / 2, (ORIGINE_SHERIF.z + x) / ECHELLE + HAUTEUR / 2];
+const SP = sherifVersPlan;
+const SHERIF_PH = 0.55;
+
+/* poteaux : ce qui porte l'auvent, en points du plan ; gardes : les barrières, en segments. Tous arrêtent les persos.
+   poly : les murs. h : leur hauteur. toit : "pente" (faîtage nord-sud ou est-ouest selon faite) ou "plat".
    face : le côté de la porte (dir : n, s, e ou o ; at : la coordonnée du mur ; de, a : son étendue).
    fronton : la fausse façade au-dessus de la porte, en mètres. enseigne : ce qui est écrit dessus.
    porche : le plancher devant, deckH sa hauteur, auvent : sa couverture en mètres (sinon pas de couverture).
@@ -73,20 +82,20 @@ export const BATIMENTS = [
     poly: [[115, 232], [150, 232], [150, 248], [168, 248], [168, 350], [115, 350]],
     face: { dir: "e", at: 168, de: 270, a: 330 }, fronton: 0, enseigne: "ARMADILLO STATION",
     porche: [[83, 200], [150, 200], [150, 249], [183, 249], [183, 414], [83, 414]],
-    deckH: 0.44, auvent: 0,
+    deckH: 0.44, auvent: 0, poteaux: [[181.5, 251], [181.5, 275], [181.5, 297], [181.5, 318], [181.5, 348]],
     marches: [{ poly: rect(183, 299, 191, 316), h: 0.22 }, { poly: rect(150, 414, 183, 423), h: 0.22 }],
   },
   {
     id: "dispensaire", nom: "Dispensaire", couleur: VERT, h: 4.2, toit: "plat",
     poly: rect(92, 436, 168, 520),
     face: { dir: "e", at: 168, de: 452, a: 504 }, fronton: 7, enseigne: "DOCTOR",
-    porche: rect(168, 436, 188, 520), deckH: 0.6, auvent: 3.2,
+    porche: rect(168, 436, 188, 520), deckH: 0.6, auvent: 3.2, poteaux: rang([186.5, 438], [186.5, 518], 3),
     marches: [{ poly: rect(196, 466, 203, 490), h: 0.2 }, { poly: rect(188, 466, 196, 490), h: 0.4 }],
   },
   { id: "annexe", nom: "Annexe du dispensaire", couleur: BOIS, h: 3.4, toit: "plat", poly: rect(92, 520, 158, 552) },
   {
     id: "boutiqueA", nom: "Boutique A", couleur: SOMBRE, h: 5, toit: "pente", faite: "ns", poly: rect(463, 182, 552, 283),
-    face: { dir: "s", at: 283, de: 463, a: 552 }, fronton: 6.5, porche: rect(465, 283, 550, 300), deckH: 0.2, auvent: 3,
+    face: { dir: "s", at: 283, de: 463, a: 552 }, fronton: 6.5, porche: rect(465, 283, 550, 300), deckH: 0.2, auvent: 3, poteaux: rang([467, 298.5], [548, 298.5], 4),
   },
   {
     id: "boutiqueB", nom: "Boutique B", couleur: CLAIR, h: 4.6, toit: "pente", faite: "ns", poly: rect(554, 182, 609, 283),
@@ -94,53 +103,56 @@ export const BATIMENTS = [
   },
   {
     id: "maisonN", nom: "Maison", couleur: VERT, h: 4.6, toit: "pente", faite: "ns", poly: rect(612, 182, 667, 283),
-    face: { dir: "s", at: 283, de: 612, a: 667 }, porche: rect(615, 283, 665, 298), deckH: 0.2,
+    face: { dir: "s", at: 283, de: 612, a: 667 }, porche: rect(615, 283, 665, 298), deckH: 0.2, auvent: 3, poteaux: rang([617, 296.5], [663, 296.5], 2),
   },
   {
     id: "pompes", nom: "Pompes funèbres", couleur: SOMBRE, h: 4.4, toit: "plat", poly: rect(680, 198, 732, 283),
-    face: { dir: "s", at: 283, de: 680, a: 732 }, porche: rect(682, 283, 732, 299), deckH: 0.2, enseigne: "UNDERTAKER",
+    face: { dir: "s", at: 283, de: 680, a: 732 }, porche: rect(682, 283, 732, 299), deckH: 0.2, auvent: 3, poteaux: rang([684, 297.5], [730, 297.5], 2),
   },
   {
     id: "pompesHaut", nom: "Pompes funèbres, haut", couleur: SOMBRE, h: 5.4, toit: "pente", faite: "ns", poly: rect(729, 148, 783, 283),
-    face: { dir: "s", at: 283, de: 729, a: 783 }, porche: rect(732, 283, 780, 299), deckH: 0.2,
+    face: { dir: "s", at: 283, de: 729, a: 783 }, porche: rect(732, 283, 780, 299), deckH: 0.2, auvent: 3, enseigne: "UNDERTAKER", poteaux: rang([734, 297.5], [778, 297.5], 2),
   },
   {
     id: "batimentC", nom: "Bâtiment C", couleur: CLAIR, h: 5, toit: "plat",
     poly: [[334, 430], [367, 430], [367, 599], [281, 599], [281, 480]],
     face: { dir: "n", at: 430, de: 334, a: 367 },
-    porche: [[264, 498], [264, 463], [299, 416], [367, 416], [367, 430], [334, 430], [281, 480], [281, 498]], deckH: 0.2, auvent: 3,
+    porche: [[264, 498], [264, 463], [299, 416], [367, 416], [367, 430], [334, 430], [281, 480], [281, 498]], deckH: 0.2, auvent: 3, poteaux: [[265.5, 497], [265.5, 463], [276, 441], [300, 417.5], [333, 417.5], [365.5, 417.5]],
   },
   {
     id: "magasin", nom: "Magasin", couleur: VERT, h: 5, toit: "plat",
     poly: [[399, 430], [430, 430], [483, 484], [483, 549], [381, 549], [381, 465], [399, 465]],
     face: { dir: "n", at: 430, de: 399, a: 430 }, enseigne: "GENERAL STORE",
-    porche: [[399, 415], [455, 415], [499, 459], [499, 497], [483, 497], [483, 484], [430, 430], [399, 430]], deckH: 0.2, auvent: 3,
+    porche: [[399, 415], [455, 415], [499, 459], [499, 497], [483, 497], [483, 484], [430, 430], [399, 430]], deckH: 0.2, auvent: 3, poteaux: [[401, 416.5], [428, 416.5], [455, 416.5], [477, 438], [497.5, 459.5], [497.5, 496]],
   },
   {
     id: "banque", nom: "Banque", couleur: ROUGE, h: 5.6, toit: "plat",
     poly: [[530, 430], [650, 430], [650, 515], [601, 515], [601, 582], [530, 582]],
     face: { dir: "n", at: 430, de: 530, a: 650 }, enseigne: "BANK",
-    porche: rect(531, 415, 649, 430), deckH: 0.2,
+    porche: rect(531, 415, 649, 430), deckH: 0.2, auvent: 3, poteaux: rang([533, 416.5], [647, 416.5], 5),
   },
   {
     id: "maisonS", nom: "Maison", couleur: GRIS, h: 4.6, toit: "pente", faite: "ns", poly: rect(663, 430, 750, 549),
-    face: { dir: "n", at: 430, de: 663, a: 750 }, porche: rect(663, 415, 749, 430), deckH: 0.2,
+    face: { dir: "n", at: 430, de: 663, a: 750 }, porche: rect(663, 415, 749, 430), deckH: 0.2, auvent: 3.4, poteaux: rang([665, 416.5], [747, 416.5], 4),
   },
   {
-    id: "sherif", nom: "Shérif", couleur: CLAIR, h: 4.4, toit: "plat", poly: rect(881, 231, 965, 315),
-    face: { dir: "o", at: 881, de: 231, a: 315 }, fronton: 6.2, enseigne: "SHERIFF",
-    porche: rect(863, 231, 881, 315), deckH: 0.44, auvent: 3,
-    marches: [{ poly: rect(855, 266, 863, 282), h: 0.22 }],
+    id: "sherif", nom: "Shérif", surMesure: true, couleur: CLAIR, h: 3.7, fronton: 5.4, toit: "plat",
+    poly: [[-4.4, -6.85], [3.92, -6.85], [3.92, 2.2], [-4.4, 2.2]].map(SP).reverse(),
+    porche: [[-4.7, 2.2], [4.23, 2.2], [4.23, 5.35], [-4.7, 5.35]].map(SP).reverse(), deckH: SHERIF_PH,
+    marches: [{ poly: [[-1.31, 5.66], [0.84, 5.66], [0.84, 6.01], [-1.31, 6.01]].map(SP).reverse(), h: 0.24 }, { poly: [[-1.31, 5.33], [0.84, 5.33], [0.84, 5.67], [-1.31, 5.67]].map(SP).reverse(), h: 0.4 }],
+    poteaux: [[-4.58, 5.14], [-1.47, 5.14], [0.89, 5.14], [3.77, 5.14]].map(SP),
+    gardes: [[[-4.49, 5.15], [-1.54, 5.15]], [[0.96, 5.15], [3.69, 5.15]], [[3.83, 2.3], [3.83, 5.15]], [[-4.5, 2.3], [-4.5, 5.15]]].map(([a, b]) => [SP(a), SP(b)]),
   },
   {
     id: "maisonE1", nom: "Maison", couleur: ROUGE, h: 4.2, toit: "pente", faite: "ew", poly: rect(881, 330, 965, 383),
-    face: { dir: "o", at: 881, de: 330, a: 383 }, porche: rect(863, 332, 881, 382), deckH: 0.2,
+    face: { dir: "o", at: 881, de: 330, a: 383 }, porche: rect(863, 332, 881, 382), deckH: 0.2, auvent: 3, poteaux: rang([864.5, 334], [864.5, 380], 2),
   },
   {
     id: "maisonE2", nom: "Maison", couleur: GRIS, h: 4.2, toit: "pente", faite: "ew", poly: rect(879, 397, 966, 450),
-    face: { dir: "o", at: 879, de: 397, a: 450 }, porche: rect(863, 397, 879, 448), deckH: 0.2,
+    face: { dir: "o", at: 879, de: 397, a: 450 }, porche: rect(863, 397, 879, 448), deckH: 0.2, auvent: 3, poteaux: rang([864.5, 399], [864.5, 446], 2),
   },
   { id: "forgeAbri", nom: "Forge", couleur: GRIS, h: 3, toit: "plat", poly: rect(252, 83, 312, 98) },
+  { id: "remise", nom: "Remise des pompes funèbres", couleur: BOIS, h: 2.7, toit: "pente", faite: "ns", poly: rect(783, 205, 803, 262) },
   { id: "cabane", nom: "Cabane", couleur: ROUGE, h: 2.6, toit: "pente", faite: "ew", poly: rect(381, 82, 401, 102) },
 ];
 
@@ -199,13 +211,13 @@ export const SALOON = {
     panneaux: [
       { a: [-1.52, 10.06], b: [1.49, 10.06], y0: 3.74, y1: 4.54, texte: "BEER · WHISKEY" },
       { a: [4.03, 10.06], b: [6.28, 10.06], y0: 3.78, y1: 4.6, texte: "CARD GAMES · BILLIARDS" },
-      { a: [-10.93, 0.17], b: [-10.93, -1.95], y0: 3.74, y1: 4.52, texte: "SALOON" },
+      { a: [-10.93, 0.17], b: [-10.93, -1.95], y0: 3.74, y1: 4.52, texte: "BILLIARDS" },
       { a: [8.83, 9.35], b: [8.83, 7.23], y0: 3.82, y1: 4.62, texte: "ROOMS" },
     ],
     panneauxMur: [
       { a: [11.68, 3.29], b: [11.68, 0.9], y0: 3.62, y1: 4.37, texte: "SALOON" },
-      { a: [-8, -4.42], b: [-8, -6.35], y0: 4.96, y1: 5.62, texte: "CARD GAMES" },
-      { a: [-7.99, -4.19], b: [-7.99, -6.29], y0: 5.82, y1: 6.31, texte: "DRINKS" },
+      { a: [-8, -4.42], b: [-8, -6.35], y0: 4.96, y1: 5.62, texte: "WHISKEY" },
+      { a: [-7.99, -4.19], b: [-7.99, -6.29], y0: 5.82, y1: 6.31, texte: "BEER" },
       { a: [-4.41, -11.26], b: [-6.79, -11.26], y0: 3.4, y1: 4.09, texte: "SALOON" },
     ],
     // ---- En bas : les garde-corps et leurs barreaux.
@@ -312,6 +324,11 @@ export function solides() {
     out.push(prisme(b.poly, 0, Math.max(b.h, b.fronton || 0), b.id));
     if (b.porche) out.push(prisme(b.porche, 0, b.deckH, `${b.id}-porche`));
     for (const m of b.marches || []) out.push(prisme(m.poly, 0, m.h, `${b.id}-marche`));
+    for (const [x, y] of b.poteaux || []) out.push(prisme(rect(x - 0.9, y - 0.9, x + 0.9, y + 0.9), 0, b.auvent || 3, `${b.id}-poteau`));
+    for (const [[x1, y1], [x2, y2]] of b.gardes || []) {
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / len * 0.6, ny = (x2 - x1) / len * 0.6;
+      out.push(prisme([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], 0, b.deckH + 1.1, `${b.id}-garde`));
+    }
   }
   for (const m of MURETS) {
     for (let i = 1; i < m.points.length; i += 1) {

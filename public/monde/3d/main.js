@@ -2,6 +2,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import { construire, efface } from "./scene.js";
+import { majLumieres } from "./pieces.js";
 import { creerCorps, pas, prepare, solSous } from "./physique.js";
 import { creerPerso } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
@@ -115,6 +116,7 @@ function tic(dt, now) {
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
   ciel.maj(heure, camera, corps);
   leSaloon.maj(dt, corps, ciel.etat);
+  majLumieres(ciel.etat);
   perso.majour(corps, sol, camera, dt, now, ciel.etat.teinte);
   renderer.render(scene, camera);
 }

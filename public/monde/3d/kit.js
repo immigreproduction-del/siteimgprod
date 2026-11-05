@@ -79,6 +79,93 @@ function texturePlanches(base, debout, nb) {
 
 export const planches = (base, { debout = false, nb = 8 } = {}) => toon("#ffffff", { map: texturePlanches(base, debout, nb) });
 
+// Des clins : des planches qui se recouvrent, l'ombre sous chacune. La façade bleue, la blanche, la verte.
+function textureClins(base, nb) {
+  return texture(`clins-${base}-${nb}`, 3, 2, (g, n) => {
+    const r = hasard(base.length * 613 + nb * 37);
+    const pas = n / nb;
+    for (let i = 0; i < nb; i += 1) {
+      const dessus = i * pas;
+      g.fillStyle = eclaircir(base, (r() - 0.5) * 0.05);
+      g.fillRect(0, dessus, n, pas);
+      const d = g.createLinearGradient(0, dessus, 0, dessus + pas);
+      d.addColorStop(0, "rgba(255, 240, 215, 0.14)");
+      d.addColorStop(0.75, "rgba(0, 0, 0, 0)");
+      d.addColorStop(1, "rgba(25, 12, 8, 0.32)");
+      g.fillStyle = d;
+      g.fillRect(0, dessus, n, pas);
+      g.strokeStyle = "rgba(30, 15, 8, 0.14)";
+      g.lineWidth = 1.2;
+      for (let k = 0; k < 3; k += 1) {
+        const y = dessus + r() * pas, x = r() * n;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + 40 + r() * 120, y + (r() - 0.5) * 3);
+        g.stroke();
+      }
+      g.fillStyle = ENCRE;
+      g.fillRect(0, dessus + pas - 2, n, 2.5);
+      g.fillRect(r() * n, dessus, 2.5, pas);
+      // La peinture écaillée.
+      g.fillStyle = "rgba(95, 62, 38, 0.3)";
+      for (let k = 0; k < 2; k += 1) g.fillRect(r() * n, dessus + r() * pas * 0.7, 8 + r() * 36, 2 + r() * 4);
+    }
+  });
+}
+export const clins = (base, { nb = 10 } = {}) => toon("#ffffff", { map: textureClins(base, nb) });
+
+// Des briques : un rang sur deux décalé, le mortier à l'encre pâle.
+export const briques = (base) => toon("#ffffff", {
+  map: texture(`briques-${base}`, 1.6, 1.2, (g, n) => {
+    const r = hasard(base.length * 271);
+    const rangs = 16, cols = 8, h = n / rangs, w = n / cols;
+    g.fillStyle = "#5a4a3c";
+    g.fillRect(0, 0, n, n);
+    for (let y = 0; y < rangs; y += 1) {
+      for (let x = -1; x < cols + 1; x += 1) {
+        g.fillStyle = eclaircir(base, (r() - 0.5) * 0.11);
+        g.fillRect(x * w + (y % 2) * w / 2 + 1.5, y * h + 1.5, w - 3, h - 3);
+      }
+    }
+  }),
+});
+
+// De l'enduit : une pâte claire, fissurée, qui tombe par plaques.
+export const enduit = (base) => toon("#ffffff", {
+  map: texture(`enduit-${base}`, 4, 4, (g, n) => {
+    const r = hasard(base.length * 449);
+    g.fillStyle = base;
+    g.fillRect(0, 0, n, n);
+    for (let k = 0; k < 40; k += 1) {
+      g.fillStyle = `rgba(${r() > 0.5 ? "255, 245, 225" : "70, 45, 30"}, ${0.03 + r() * 0.07})`;
+      g.beginPath();
+      g.ellipse(r() * n, r() * n, 12 + r() * 60, 8 + r() * 34, r() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.strokeStyle = "rgba(45, 28, 18, 0.55)";
+    g.lineWidth = 1.5;
+    for (let k = 0; k < 4; k += 1) {
+      let x = r() * n, y = r() * n;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let s = 0; s < 6; s += 1) { x += (r() - 0.5) * 34; y += r() * 26; g.lineTo(x, y); }
+      g.stroke();
+    }
+    // Là où l'enduit est tombé, la brique apparaît.
+    for (let k = 0; k < 1; k += 1) {
+      const x = r() * n, y = r() * n, w = 28 + r() * 30, h = 16 + r() * 16;
+      g.fillStyle = "#94603f";
+      g.fillRect(x, y, w, h);
+      g.strokeStyle = ENCRE;
+      g.lineWidth = 1.5;
+      g.strokeRect(x, y, w, h);
+      g.beginPath();
+      for (let yy = y + 7; yy < y + h; yy += 7) { g.moveTo(x, yy); g.lineTo(x + w, yy); }
+      g.stroke();
+    }
+  }),
+});
+
 export const tuiles = (base) => toon("#ffffff", {
   map: texture(`tuiles-${base}`, 2.4, 2.4, (g, n) => {
     const r = hasard(991);
@@ -138,8 +225,15 @@ function grossie(geo, e) {
   g.translate(c.x, c.y, c.z);
   return g;
 }
+const grossies = new WeakMap();
+function grossieCache(geo, e) {
+  let parE = grossies.get(geo);
+  if (!parE) grossies.set(geo, (parE = new Map()));
+  if (!parE.has(e)) parE.set(e, grossie(geo, e));
+  return parE.get(e);
+}
 export function encrer(mesh, matEncre, e = 0.035) {
-  const contour = new THREE.Mesh(grossie(mesh.geometry, e), matEncre);
+  const contour = new THREE.Mesh(grossieCache(mesh.geometry, e), matEncre);
   mesh.add(contour);
   return mesh;
 }

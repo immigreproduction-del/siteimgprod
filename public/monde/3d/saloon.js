@@ -4,22 +4,9 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { ORIGINE_SALOON, SALOON } from "./plan.js";
 import * as K from "./kit.js";
+import { atelier, geoBarreau, geoGrosPoteau, geoPommeau, geoPoteauPorche } from "./pieces.js";
 
 const D = SALOON.m, PH = SALOON.hDeck, HB = SALOON.hBalcon;
-const ROUGE = "#99482f", ROUGE_HAUT = "#a2533a", CLAIR = "#ad7f4e", PLANCHER = "#8b6239", SOMBRE = "#5c3f27", TOIT = "#5e4a3e", BASE = "#6d4a30";
-const VITRE_NUIT = new THREE.Color("#ffc873"), VITRE_JOUR = new THREE.Color("#2b3b55");
-
-// Un fût tourné à section carrée : un profil [hauteur, largeur], tourné sur quatre faces. C'est la forme des barreaux et des poteaux du vrai.
-function tourne(profil) {
-  const geo = new THREE.LatheGeometry(profil.map(([y, w]) => new THREE.Vector2(w * Math.SQRT1_2, y)), 4).toNonIndexed();
-  geo.rotateY(Math.PI / 4);
-  geo.computeVertexNormals();
-  return geo;
-}
-const BARREAU = [[0, 0.001], [0, 0.085], [0.2, 0.085], [0.25, 0.045], [0.29, 0.035], [0.33, 0.075], [0.42, 0.085], [0.5, 0.07], [0.6, 0.05], [0.7, 0.03], [0.74, 0.025], [0.76, 0.07], [0.8, 0.07], [0.8, 0.001]];
-const GROS_POTEAU = [[0, 0.001], [0, 0.18], [0.26, 0.18], [0.3, 0.12], [0.36, 0.15], [0.55, 0.16], [0.72, 0.13], [0.77, 0.15], [0.82, 0.21], [0.95, 0.27], [1.03, 0.28], [1.1, 0.28], [1.1, 0.001]];
-// Le poteau du porche, tel quel, de la base à la tête.
-const POTEAU_PORCHE = [[-0.05, 0.001], [-0.05, 0.27], [0.62, 0.27], [0.68, 0.22], [0.72, 0.17], [0.8, 0.15], [2.72, 0.12], [2.8, 0.15], [2.86, 0.2], [3.03, 0.21], [3.1, 0.24], [3.22, 0.24], [3.24, 0.29], [3.52, 0.29], [3.52, 0.001]];
 
 export function saloon() {
   const groupe = new THREE.Group();
@@ -29,48 +16,13 @@ export function saloon() {
   balcon.name = "saloon-balcon";
   groupe.add(balcon);
 
-  // Ce qui s'efface avec le bâtiment et ce qui s'efface avec le balcon ont chacun leurs matières.
-  const matieres = () => {
-    const encre = K.encre();
-    return {
-      encre, mur: K.planches(ROUGE), murHaut: K.planches(ROUGE_HAUT), clair: K.planches(CLAIR, { nb: 2 }), sombre: K.planches(SOMBRE, { nb: 2 }), base: K.planches(BASE, { nb: 5 }),
-      plancher: K.planches(PLANCHER, { nb: 5 }), toit: K.tuiles(TOIT), rampe: K.toon(CLAIR),
-    };
-  };
-  const m = matieres(), mb = matieres();
-  m.toit.side = THREE.DoubleSide;
-  m.murHaut.side = THREE.DoubleSide;
-  const noir = new THREE.MeshBasicMaterial({ color: "#150d08" });
-  const vitre = new THREE.MeshBasicMaterial({ color: VITRE_JOUR.clone() });
-  const lampe = new THREE.MeshBasicMaterial({ color: "#7a5a2c" });
-  const porteBois = K.planches("#8f6236", { debout: true, nb: 6 });
-  const lueurs = [];
+  // Le rouge sombre du dessin du Kafmonde, plus clair à l'étage.
+  const A = atelier(groupe, { mur: "#8f4029", murHaut: "#a2533a", clair: "#b98a54", plancher: "#96683b", sombre: "#5c3f27", toit: "#5e4a3e", base: "#6d4a30", bois: "#8f6236" });
+  const { m, noir, boite, entre, poutre, planPeint, plancher, series } = A;
+  // Ce qui s'efface avec le balcon a ses matières à lui.
+  const mb = A.matieres();
+  const geoBarreauS = geoBarreau(), geoPoteau = geoGrosPoteau(), geoPommeauS = geoPommeau();
 
-  // ---------------------------------------------------------------- petits outils
-  const boite = (w, h, d, matiere, parent, encreM = m.encre, e = 0.018) => {
-    const b = new THREE.Mesh(K.uvMetres(new THREE.BoxGeometry(w, h, d), w, h, d), matiere);
-    b.castShadow = b.receiveShadow = true;
-    if (encreM) K.encrer(b, encreM, e);
-    parent.add(b);
-    return b;
-  };
-  // Une boîte longue d'un point à un autre, à la hauteur y.
-  const entre = (a, b, y, haut, epais, matiere, parent, encreM = m.encre, e = 0.015) => {
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const p = boite(len, haut, epais, matiere, parent, encreM, e);
-    p.position.set((a[0] + b[0]) / 2, y + haut / 2, (a[1] + b[1]) / 2);
-    p.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-    return p;
-  };
-  // Une poutre entre deux points de l'espace.
-  const poutre = (a, b, haut, epais, matiere, parent, encreM = m.encre) => {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const d = new THREE.Vector3().subVectors(B, A), len = d.length();
-    const p = boite(len, haut, epais, matiere, parent, encreM, 0.012);
-    p.position.copy(A).addScaledVector(d, 0.5);
-    p.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.normalize());
-    return p;
-  };
   // Un repère posé sur un mur : son +z sort du mur, son x le longe, son origine est au sol, au point donné.
   const normale = (i) => {
     const a = D.murs[i], b = D.murs[(i + 1) % D.murs.length];
@@ -85,70 +37,8 @@ export function saloon() {
     parent.add(r);
     return r;
   };
-  const planPeint = (largeur, hauteur, matiere, parent, y, z = 0.02, x = 0) => {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(largeur, hauteur), matiere);
-    p.position.set(x, y, z);
-    parent.add(p);
-    return p;
-  };
-  // Un plancher : ses planches vont dans le sens dir (en radians), et partent donc du mur.
-  const plancher = (poly, y0, y1, dir, matiere, parent, encreM) => {
-    const forme = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
-    const geo = new THREE.ExtrudeGeometry(forme, { depth: y1 - y0, bevelEnabled: false });
-    geo.rotateX(-Math.PI / 2);
-    const P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv;
-    const c = Math.cos(dir), s = Math.sin(dir);
-    for (let i = 0; i < P.count; i += 1) {
-      if (Math.abs(N.getY(i)) > 0.9) UV.setXY(i, P.getX(i) * c + P.getZ(i) * s, -P.getX(i) * s + P.getZ(i) * c);
-    }
-    const p = new THREE.Mesh(geo, matiere);
-    p.position.y = y0;
-    p.castShadow = p.receiveShadow = true;
-    if (encreM) K.encrer(p, encreM, 0.012);
-    parent.add(p);
-    return p;
-  };
-  // Le même objet, plusieurs fois : [x, y, z, échelle en hauteur, angle].
-  const series = (geo, points, matiere, encreM, parent, e = 0.009) => {
-    const inst = new THREE.InstancedMesh(geo, matiere, points.length);
-    const o = new THREE.Object3D();
-    points.forEach(([x, y, z, sy = 1, a = 0], i) => {
-      o.position.set(x, y, z);
-      o.scale.set(1, sy, 1);
-      o.rotation.y = a;
-      o.updateMatrix();
-      inst.setMatrixAt(i, o.matrix);
-    });
-    inst.castShadow = true;
-    parent.add(inst);
-    K.encrerInstances(inst, encreM, e);
-    return inst;
-  };
-  const geoBarreau = tourne(BARREAU), geoPoteau = tourne(GROS_POTEAU), geoPommeau = tourne(GROS_POTEAU.map(([y, w]) => [y, w * 0.72]));
   // Une planche peinte, avec son texte.
-  const panneauPeint = (a, b, y0, y1, texte, parent, mats) => {
-    const larg = Math.hypot(b[0] - a[0], b[1] - a[1]), haut = y1 - y0;
-    const fond = entre(a, b, y0, haut, 0.06, K.toon(CLAIR), parent, mats.encre, 0.012);
-    const tex = K.peinture(1024, Math.round((1024 * haut) / larg), (g, l, h) => {
-      g.fillStyle = "#e0cfa8";
-      g.fillRect(0, 0, l, h);
-      g.strokeStyle = K.ENCRE;
-      g.lineWidth = 12;
-      g.strokeRect(0, 0, l, h);
-      g.fillStyle = "#3a2112";
-      g.font = `700 ${Math.round(h * 0.52)}px ${K.POLICE}`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(texte, l / 2, h / 2 + 4, l - 50);
-    });
-    for (const s of [1, -1]) {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(larg - 0.04, haut - 0.04), K.toon("#ffffff", { map: tex }));
-      p.position.set(0, 0, s * 0.033);
-      if (s < 0) p.rotation.y = Math.PI;
-      fond.add(p);
-    }
-    return fond;
-  };
+  const panneauPeint = (a, b, y0, y1, texte, parent, mats, o = {}) => A.panneau(a, b, y0, y1, texte, { mats, parent, ...o });
 
   // ---------------------------------------------------------------- les murs, avec leurs vrais trous
   // Les trous de chaque mur, en largeur et en hauteur.
@@ -211,89 +101,22 @@ export function saloon() {
   for (const [x1, z1, x2, z2, y0, y1] of D.liteaux) entre([x1, z1], [x2, z2], y0, y1 - y0, 0.05, m.murHaut, groupe, m.encre, 0.008);
 
   // ---------------------------------------------------------------- les fenêtres
-  // Un cadre : deux montants, un seuil qui dépasse. Dans le trou, la vitre et ses croisillons.
-  const cadre = (r, y0, y1, lieu) => {
-    const w = 0.76, c = (y0 + y1) / 2;
-    planPeint(w, y1 - y0, lieu, r, c, -0.1);
-    for (const s of [-1, 1]) boite(0.06, y1 - y0 + 0.08, 0.25, m.clair, r).position.set(s * (w / 2 + 0.03), c, 0.02);
-    boite(w + 0.2, 0.09, 0.3, m.clair, r).position.set(0, y0 - 0.045, 0.03);
-    boite(w + 0.14, 0.08, 0.25, m.clair, r).position.set(0, y1 + 0.03, 0.02);
-    return { w, c };
-  };
-  const croisillons = (r, w, y0, y1) => {
-    const c = (y0 + y1) / 2;
-    boite(0.04, y1 - y0, 0.03, m.sombre, r, null).position.set(0, c, -0.07);
-    for (const dy of [-(y1 - y0) / 6, (y1 - y0) / 6]) boite(w, 0.04, 0.03, m.sombre, r, null).position.set(0, c + dy, -0.07);
-  };
-  for (const [x, z, i] of D.fenetresRez) {
-    const r = surMur(x, z, i);
-    const { w } = cadre(r, 1.5, 2.82, vitre);
-    croisillons(r, w, 1.5, 2.82);
-  }
-  // À l'étage, un linteau en biseau et un chapeau, posés au-dessus du cadre.
-  const chapeau = (r) => {
-    const f = new THREE.Shape([new THREE.Vector2(-0.31, 5.56), new THREE.Vector2(0.31, 5.56), new THREE.Vector2(0.4, 5.84), new THREE.Vector2(-0.4, 5.84)]);
-    const lin = new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: 0.07, bevelEnabled: false }), m.clair);
-    lin.position.z = 0;
-    lin.castShadow = true;
-    K.encrer(lin, m.encre, 0.012);
-    r.add(lin);
-    boite(0.92, 0.08, 0.14, m.clair, r).position.set(0, 5.86, 0.05);
-    // Le dessin en sablier du linteau.
-    for (const s of [-1, 1]) {
-      const b = boite(0.5, 0.03, 0.02, m.sombre, r, null);
-      b.position.set(0, 5.7, 0.08);
-      b.rotation.z = s * 0.45;
-    }
-  };
-  for (const [x, z, i] of D.fenetresEtage) {
-    const r = surMur(x, z, i);
-    const { w } = cadre(r, 4.52, 5.58, vitre);
-    croisillons(r, w, 4.52, 5.58);
-    chapeau(r);
-  }
-  // Derrière, en haut : fermée de lattes.
+  for (const [x, z, i] of D.fenetresRez) A.fenetre(surMur(x, z, i), { u: 0, l: 0.76, y0: 1.5, y1: 2.82 });
+  for (const [x, z, i] of D.fenetresEtage) A.fenetre(surMur(x, z, i), { u: 0, l: 0.76, y0: 4.52, y1: 5.58, style: "chapeau" });
   {
     const [x, z, i] = D.fenetreLattes;
-    const r = surMur(x, z, i);
-    cadre(r, 4.5, 5.56, noir);
-    chapeau(r);
-    for (let k = 0; k < 5; k += 1) boite(0.76, 0.1, 0.03, m.clair, r, m.encre, 0.008).position.set(0, 4.62 + k * 0.2, -0.04);
-    const b = boite(0.8, 0.07, 0.03, m.clair, r, m.encre, 0.008);
-    b.position.set(0, 5.32, -0.02);
-    b.rotation.z = 0.35;
-  }
-  // Derrière, en bas : condamnée, des planches clouées en travers.
-  {
-    const [x, z, i] = D.fenetreCondamnee;
-    const r = surMur(x, z, i);
-    cadre(r, 1.48, 2.78, noir);
-    const bois = K.planches("#8a6a44", { nb: 2 });
-    for (const [y, a] of [[1.72, 0.12], [1.86, -0.24], [2.08, 0.42], [2.3, -0.38], [2.42, 0.2], [2.58, -0.1]]) {
-      const b = boite(1.15, 0.13, 0.05, bois, r, m.encre, 0.01);
-      b.position.set(0, y, 0.15);
-      b.rotation.z = a;
-    }
+    A.fenetre(surMur(x, z, i), { u: 0, l: 0.76, y0: 4.5, y1: 5.56, style: "lattes" });
+    const [x2, z2, i2] = D.fenetreCondamnee;
+    A.fenetre(surMur(x2, z2, i2), { u: 0, l: 0.76, y0: 1.48, y1: 2.78 });
   }
 
   // ---------------------------------------------------------------- les portes
-  // Le cadre d'une porte : deux montants du seuil au linteau, un seuil, un linteau qui dépasse.
-  const cadrePorte = (r, l, y0, y1, montant = 0.14, prof = 0.25) => {
-    for (const s of [-1, 1]) boite(montant, y1 - y0 + 0.1, prof, m.clair, r).position.set(s * (l / 2 + montant / 2), (y0 + y1) / 2, 0);
-    boite(l + 2 * montant + 0.1, 0.12, prof + 0.02, m.clair, r).position.set(0, y1 + 0.06, 0);
-    boite(l, y0 > 3 ? 0.2 : 0.13, prof, m.clair, r).position.set(0, y0 - (y0 > 3 ? 0.1 : 0.065), 0);
-  };
-  const vantail = (r, l, y0, y1) => {
-    planPeint(l, y1 - y0, porteBois, r, (y0 + y1) / 2, -0.08);
-    boite(l - 0.12, 0.1, 0.03, m.sombre, r, null).position.set(0, y0 + (y1 - y0) * 0.28, -0.06);
-    boite(l - 0.12, 0.1, 0.03, m.sombre, r, null).position.set(0, y0 + (y1 - y0) * 0.72, -0.06);
-  };
   const pivots = [];
   {
     const p = P.battants;
     const r = surMur(p.x, p.z, p.i);
     planPeint(p.l, p.y1 - p.y0, noir, r, (p.y0 + p.y1) / 2, -0.1);
-    cadrePorte(r, p.l, p.y0, p.y1, 0.25, 0.3);
+    A.cadrePorte(r, 0, p.l, p.y0, p.y1, 0.25, 0.3);
     // Les battants : chacun tourne autour de son gond.
     for (const s of [-1, 1]) {
       const w = p.l;
@@ -313,39 +136,17 @@ export function saloon() {
       gond.add(volet);
       pivots.push({ gond, s, angle: 0, vitesse: 0 });
     }
-    // La porte du balcon, au-dessus : deux vantaux fermés.
+    // La porte du balcon, au-dessus : deux grands vantaux clairs, comme sur le dessin du Kafmonde.
     const q = P.balcon;
-    const rb = surMur(q.x, q.z, q.i);
-    
-    planPeint(q.l, q.y1 - q.y0, porteBois, rb, (q.y0 + q.y1) / 2, -0.08);
-    boite(0.05, q.y1 - q.y0, 0.03, m.sombre, rb, null).position.set(0, (q.y0 + q.y1) / 2, -0.06);
-    cadrePorte(rb, q.l, q.y0, q.y1, 0.2, 0.25);
+    A.porte(surMur(q.x, q.z, q.i), { u: 0, l: q.l, y0: q.y0, y1: q.y1, vantaux: 2, couleur: "#e4d6b4", montant: 0.2 });
     for (const k of ["sud", "derriere", "aile"]) {
       const c = P[k];
-      const rc = surMur(c.x, c.z, c.i);
-      vantail(rc, c.l, c.y0, c.y1);
-      cadrePorte(rc, c.l, c.y0, c.y1);
+      A.porte(surMur(c.x, c.z, c.i), { u: 0, l: c.l, y0: c.y0, y1: c.y1, vitree: k === "sud" });
     }
 
     // De part et d'autre des battants : les lanternes et leur lumière, les affiches WANTED en dessous.
-    const lumieres = [];
     for (const s of [-1, 1]) {
-      const l = new THREE.Group();
-      l.position.set(s * 1.3, 2.75, 0);
-      r.add(l);
-      boite(0.05, 0.05, 0.32, m.sombre, l, null).position.set(0, 0.24, 0.16);
-      const corps = boite(0.2, 0.32, 0.2, lampe, l, m.encre, 0.02);
-      corps.castShadow = false;
-      corps.position.set(0, 0, 0.28);
-      boite(0.27, 0.06, 0.27, m.sombre, l, null).position.set(0, 0.19, 0.28);
-      const halo = K.lueur("rgba(255, 196, 110, 1)", 3.2);
-      halo.position.set(0, 0, 0.36);
-      l.add(halo);
-      lueurs.push(halo);
-      const pt = new THREE.PointLight("#ffb46a", 0, 11, 1.8);
-      pt.position.set(0, -0.1, 0.8);
-      l.add(pt);
-      lumieres.push(pt);
+      A.lanterne(r, s * 1.3, 2.75, 0, { taille: 1.25 });
       const affiche = K.peinture(256, 340, (g, w, h) => {
         g.fillStyle = "#e6d6ae";
         g.fillRect(0, 0, w, h);
@@ -366,7 +167,6 @@ export function saloon() {
       });
       planPeint(0.42, 0.56, K.toon("#ffffff", { map: affiche }), r, 1.75, 0.02, s * 1.3);
     }
-    groupe.userData.lumieres = lumieres;
 
     // La plaque, au-dessus des battants.
     const plaque = K.peinture(512, 80, (g, w, h) => {
@@ -378,7 +178,7 @@ export function saloon() {
       g.textBaseline = "middle";
       g.fillText("CHEZ DR SKY JAMES", w / 2, h / 2 + 3);
     });
-    boite(2.1, 0.36, 0.06, K.toon(CLAIR), r, m.encre, 0.01).position.set(0, 3.08, 0.03);
+    boite(2.1, 0.36, 0.06, A.uni(A.c.clair), r, m.encre, 0.01).position.set(0, 3.08, 0.03);
     planPeint(2, 0.3, K.toon("#ffffff", { map: plaque }), r, 3.08, 0.065);
   }
 
@@ -432,7 +232,7 @@ export function saloon() {
       g.fillText("SALOON", w / 2 + 12, h / 2 + 8);
     });
     const u = 3.24;
-    boite(3.18, 0.92, 0.08, K.toon(CLAIR), r, m.encre, 0.015).position.set(X(u), 6.36, 0.05);
+    boite(3.18, 0.92, 0.08, A.uni(A.c.clair), r, m.encre, 0.015).position.set(X(u), 6.36, 0.05);
     planPeint(3.04, 0.8, K.toon("#ffffff", { map: texte }), r, 6.36, 0.095, X(u));
   }
 
@@ -505,20 +305,7 @@ export function saloon() {
       poutre([G.x - 0.03, y1, z1], [G.x - 0.03, y2, z2], 0.14, 0.32, m.clair, groupe);
     }
 
-    // Le tuyau du poêle : un fût, un collier, un chapeau sur quatre pattes.
-    const { x: tx, z: tz, y0, y1 } = T.tuyau;
-    const fer = K.toon("#4a4a4e");
-    const fut = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, y1 - y0, 10), fer);
-    fut.position.set(tx, (y0 + y1) / 2, tz);
-    fut.castShadow = true;
-    K.encrer(fut, m.encre, 0.012);
-    groupe.add(fut);
-    const collier = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.14, 10), fer);
-    collier.position.set(tx, y0 + 0.08, tz);
-    groupe.add(collier);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.09, 10), fer);
-    cap.position.set(tx, y1 + 0.1, tz);
-    groupe.add(cap);
+    A.tuyau(T.tuyau.x, T.tuyau.z, T.tuyau.y0, T.tuyau.y1);
 
     // Les bardeaux qui se soulèvent : des petites plaques éparpillées, et le bord du grand toit tout dentelé.
     let g = 7919;
@@ -543,7 +330,7 @@ export function saloon() {
       places.push([-2.72 - 0.05 * (hasard() - 0.5) - 0.1 * hasard(), hauteurToit(-2.72) + 0.03, z, 1, hasard() * 0.3 - 0.15]);
       places.push([5.72 + 0.1 * hasard(), hauteurToit(5.72) + 0.03, z, 1, hasard() * 0.3 - 0.15]);
     }
-    series(bardeau, places, K.tuiles(TOIT), m.encre, groupe, 0.012);
+    series(bardeau, places, m.toit, m.encre, groupe, 0.01);
   }
 
   // ---------------------------------------------------------------- la terrasse : ses planches, ses marches, le bandeau qui la ferme en dessous
@@ -563,7 +350,9 @@ export function saloon() {
   for (const [a, b] of [[[-8.57, 5.98], [-9.27, 6.63]], [[-6.97, 7.58], [-7.69, 8.2]]]) entre(a, b, -0.02, 0.36, 0.06, m.sombre, groupe, null);
 
   // ---------------------------------------------------------------- les poteaux du porche, doubles, de la pierre de base à la tête
-  series(tourne(POTEAU_PORCHE), D.poteaux.map((p) => [p.x, 0, p.z, 1, p.a]), m.clair, m.encre, groupe);
+  series(geoPoteauPorche(), D.poteaux.map((p) => [p.x, -0.05, p.z, 1, p.a]), m.clair, m.encre, groupe);
+  // Les pierres sous les poteaux, comme sur le dessin du Kafmonde.
+  for (const p of D.poteaux) { const b = boite(0.38, 0.3, 0.38, A.uni("#8f8378"), groupe); b.position.set(p.x, 0.14, p.z); b.rotation.y = p.a; }
 
   // ---------------------------------------------------------------- les garde-corps du bas
   {
@@ -577,12 +366,12 @@ export function saloon() {
     // L'escalier : onze barreaux de chaque côté.
     const E = D.escalier;
     for (const x of [E.xRampe1, E.xRampe2]) for (const [z, y] of E.barreaux) barreaux.push([x, y, z]);
-    series(geoBarreau, barreaux, m.rampe, m.encre, groupe);
+    series(geoBarreauS, barreaux, m.rampe, m.encre, groupe);
     for (const [x1, z1, y1, x2, z2, y2] of D.rampes) {
       poutre([x1, y1 + 0.8, z1], [x2, y2 + 0.8, z2], 0.09, 0.09, m.clair, groupe);
       poutre([x1, y1, z1], [x2, y2, z2], 0.07, 0.09, m.clair, groupe);
     }
-    series(geoPommeau, D.pommeaux.map(([x, z, y]) => [x, y, z, 1.02]), m.clair, m.encre, groupe);
+    series(geoPommeauS, D.pommeaux.map(([x, z, y]) => [x, y, z, 1.02]), m.clair, m.encre, groupe);
   }
 
   // ---------------------------------------------------------------- l'escalier extérieur
@@ -598,13 +387,13 @@ export function saloon() {
       poutre([x, 0.02, E.z1], [x, 3.5, E.z2], 0.2, 0.1, m.clair, groupe);
       poutre([x, 1.05, E.z1], [x, 4.56, E.z2], 0.09, 0.1, m.clair, groupe);
       // Le poteau du bas.
-      series(geoPommeau, [[x, 0, -10.11, 1.05]], m.clair, m.encre, groupe);
+      series(geoPommeauS, [[x, 0, -10.11, 1.05]], m.clair, m.encre, groupe);
       // Les pieds qui le portent.
       for (const [z, h] of E.pieds) boite(0.11, h + 0.05, 0.14, m.clair, groupe).position.set(x + (x < cx ? -0.02 : 0.02), (h - 0.05) / 2, z);
       poutre([x + (x < cx ? -0.05 : 0.05), 0.85, -7.8], [x + (x < cx ? -0.05 : 0.05), 1.82, -4.72], 0.12, 0.08, m.clair, groupe);
     }
     // Le mur de planches sous le haut de l'escalier, avec ses lisses.
-    const bois = K.planches(SOMBRE, { debout: true, nb: 6 });
+    const bois = K.planches("#5c3f27", { debout: true, nb: 6 });
     for (const [x1, x2, y1] of [[-10.09, -9.53, 2.76], [-9.48, -9.19, 2.74], [-9.16, -8.85, 2.76], [-8.82, -8.04, 2.79]]) {
       boite(x2 - x1, y1 - 0.18, 0.05, bois, groupe, m.encre, 0.008).position.set((x1 + x2) / 2, (y1 + 0.18) / 2, -4.74);
     }
@@ -627,46 +416,17 @@ export function saloon() {
     entre(a, b, 3.72, 0.08, 0.1, mb.clair, balcon, mb.encre);
     entre(a, b, 4.52, 0.1, 0.1, mb.clair, balcon, mb.encre);
   }
-  series(geoBarreau, D.barreauxBalcon.map(([x, z]) => [x, 3.78, z]), mb.rampe, mb.encre, balcon);
+  series(geoBarreauS, D.barreauxBalcon.map(([x, z]) => [x, 3.78, z]), mb.rampe, mb.encre, balcon);
   series(geoPoteau, D.poteauxBalcon.map(([x, z]) => [x, 3.64, z]), mb.clair, mb.encre, balcon);
   for (const p of D.panneaux) panneauPeint(p.a, p.b, p.y0, p.y1, p.texte, balcon, mb);
   for (const p of D.panneauxMur) panneauPeint(p.a, p.b, p.y0, p.y1, p.texte, groupe, m);
 
   // ---------------------------------------------------------------- les tonneaux, les caisses, l'abreuvoir
-  for (const t of D.tonneaux) {
-    const bois = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.9, 14, 3), K.planches("#9b6a3a", { debout: true, nb: 10 }));
-    const pos = bois.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i += 1) {
-      // Le ventre du tonneau.
-      const k = 1 + 0.14 * (1 - (2 * pos.getY(i) / 0.9) ** 2);
-      pos.setX(i, pos.getX(i) * k);
-      pos.setZ(i, pos.getZ(i) * k);
-    }
-    bois.geometry.computeVertexNormals();
-    bois.position.set(t.x, t.sol + 0.45, t.z);
-    bois.castShadow = bois.receiveShadow = true;
-    K.encrer(bois, m.encre, 0.02);
-    groupe.add(bois);
-    for (const dy of [-0.27, 0.27]) {
-      const cercle = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.022, 6, 22), K.toon("#4a4a4e"));
-      cercle.rotation.x = Math.PI / 2;
-      cercle.position.set(t.x, t.sol + 0.45 + dy, t.z);
-      groupe.add(cercle);
-    }
-  }
-  for (const c of D.caisses) {
-    const b = boite(c.c, c.c, c.c, K.planches("#a37a4a", { nb: 4 }), groupe);
-    b.position.set(c.x, c.sol + c.c / 2, c.z);
-    b.rotation.y = c.a || 0;
-    for (const s of [-1, 1]) {
-      const croix = boite(c.c * 1.3, 0.08, 0.04, m.clair, b, null);
-      croix.position.z = c.c / 2 + 0.025;
-      croix.rotation.z = s * Math.PI / 4;
-    }
-  }
+  for (const q of D.tonneaux) A.tonneau(q.x, q.sol, q.z);
+  for (const q of D.caisses) A.caisse(q.x, q.sol, q.z, q.c, q.a || 0);
   for (const a of D.abreuvoirs) {
     const w = a.x2 - a.x1, d = a.z2 - a.z1;
-    const bac = boite(w, 0.55, d, K.planches(SOMBRE, { nb: 3 }), groupe);
+    const bac = boite(w, 0.55, d, K.planches("#5c3f27", { nb: 3 }), groupe);
     bac.position.set((a.x1 + a.x2) / 2, 0.275, (a.z1 + a.z2) / 2);
     const eau = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.02, d - 0.16), K.toon("#5fb3bd"));
     eau.position.set((a.x1 + a.x2) / 2, 0.56, (a.z1 + a.z2) / 2);
@@ -679,7 +439,7 @@ export function saloon() {
     groupe,
     balcon,
     // Les battants s'ouvrent quand on approche, et reviennent en battant comme de vrais battants ; le soir, tout s'allume.
-    maj(dt, corps, ciel) {
+    maj(dt, corps) {
       const pres = Math.hypot(corps.x - px, corps.z - pz) < 2.6 && Math.abs(corps.y - PH) < 0.6;
       for (const p of pivots) {
         const cible = pres ? 1.25 : 0;
@@ -687,10 +447,6 @@ export function saloon() {
         p.angle += p.vitesse * dt;
         p.gond.rotation.y = -p.s * p.angle;
       }
-      vitre.color.copy(VITRE_JOUR).lerp(VITRE_NUIT, ciel.fenetres);
-      lampe.color.set("#7a5a2c").lerp(VITRE_NUIT, ciel.lampes);
-      for (const h of lueurs) h.material.opacity = ciel.lampes * 0.8;
-      for (const l of groupe.userData.lumieres) l.intensity = ciel.lampes * 11;
     },
   };
 }
