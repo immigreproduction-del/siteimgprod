@@ -56,7 +56,8 @@ export const bout = (F, x, y, z, s = 1, c = "#3f2a12") => {
 // ---------------------------------------------------------------------------------------- les sièges
 export function chaise(F, x, z, a, o = {}) {
   const { y = 0, c = BOIS3 } = o;
-  F.dans(x, y, z, 0, a, 0);
+  // Un peu plus grande que nature : à côté de ces personnages tout ronds, une chaise de 45 cm paraît une chaise d'enfant.
+  F.dans(x, y, z, 0, a, 0, 1.18);
   // L'assise ronde, les quatre pieds, le dossier cintré et ses barreaux : une chaise de bistrot, un peu fatiguée.
   F.tour("bois", [[0.2, 0.45, c, true], [0.21, 0.47, c], [0.19, 0.49, c, true], [0, 0.495, nuance(c, 1.1)]], { segs: 14 });
   for (const [dx, dz] of [[0.14, 0.14], [-0.14, 0.14], [0.14, -0.14], [-0.14, -0.14]]) F.tube("bois", [[dx * 0.86, 0.46, dz * 0.86, 0.016], [dx * 1.2, 0, dz * 1.2, 0.013]], { c, cotes: 5 });

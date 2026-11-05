@@ -26,6 +26,8 @@ export function construirePiece(p) {
   const { m, boite, poutre } = A;
   const fer = A.uni("#3a3a3e"), laiton = A.uni("#d8b24e"), sombre = A.bois("#54392a", { nb: 3 }), blanc = A.uni("#efe6d2");
   const { w, d, h, u, largeurPorte: lp } = p;
+  const ferLampe = A.uni("#3a3a3f"), laitonLampe = A.uni("#d8b24f");
+  ferLampe.userData.sansTrou = laitonLampe.userData.sansTrou = true;
 
   // Dehors, sous la pièce : un sol sombre plutôt que le vide.
   const dehors = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshBasicMaterial({ color: "#3a2618" }));
@@ -417,11 +419,12 @@ export function construirePiece(p) {
     },
     lustre(g, e, me) {
       const y = me.y ?? 3;
-      const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 20), fer);
+      const anneau = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 20), ferLampe);
       anneau.rotation.x = Math.PI / 2;
       anneau.position.y = y;
       g.add(anneau);
-      boite(0.03, h - y, 0.03, fer, g, null).position.y = y + (h - y) / 2;
+      const plafond = p.etage?.h ?? h;
+      boite(0.03, plafond - y, 0.03, ferLampe, g, null).position.y = y + (plafond - y) / 2;
       for (let k = 0; k < 6; k += 1) {
         const a = (k / 6) * Math.PI * 2;
         const v = boite(0.09, 0.15, 0.09, A.lampe, g, null);
@@ -436,7 +439,7 @@ export function construirePiece(p) {
     },
     lampe(g, e, me) {
       const yy = me.y ?? 1;
-      boite(0.16, 0.03, 0.16, laiton, g, null).position.y = yy + 0.02;
+      boite(0.16, 0.03, 0.16, laitonLampe, g, null).position.y = yy + 0.02;
       const v = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), A.lampe);
       v.position.y = yy + 0.16;
       g.add(v);

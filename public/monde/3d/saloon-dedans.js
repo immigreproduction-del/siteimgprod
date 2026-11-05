@@ -371,6 +371,12 @@ export function construireSaloon(p) {
     solidesL.push({ poly: [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], y0, y1, nom });
   };
   const lampe = (x, y, z, r, i, phase, c = [1, 0.7, 0.4]) => lampes.push({ x, y, z, r, c, i, phase });
+  // Une chaise : on peut monter dessus. Le dessus de son assise, une empreinte à sa mesure.
+  const chaiseS = (F, x, z, a, o = {}) => {
+    const y = o.y ?? 0;
+    Mo.chaise(F, x, z, a, o);
+    R(x - 0.2, z - 0.2, x + 0.2, z + 0.2, y, y + 0.585, "chaise");
+  };
   const tVert = papier("#7d7d52", "#5c5e3a"), tRouge = papier("#5a1c1a", "#7a2e28"), tMed = medaillon(), tTapis = motifTapis();
   const mTapis = () => K.toon("#ffffff", { map: tTapis, vertexColors: true, rugueux: 0.92, encreOk: 0.25, pied: 0, garde: 1 });
   const tDehors = leDehors();
@@ -407,7 +413,6 @@ export function construireSaloon(p) {
   };
   const Q = (nom) => groupes.find((g) => g.nom === nom);
   const socle = new Fabrique();    // ce qui ne s'efface jamais : le plancher, le bar, l'escalier, le mobilier
-  const centre = (poly) => [poly.reduce((s, v) => s + v[0], 0) / poly.length, poly.reduce((s, v) => s + v[1], 0) / poly.length];
   const polyBande = (a, b, e) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (-(b[1] - a[1]) / l) * e, nz = ((b[0] - a[0]) / l) * e;
     return [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]];
@@ -597,6 +602,8 @@ export function construireSaloon(p) {
     for (const [yy, hh] of [[h * 0.8, h * 0.2], [h * 0.52, h * 0.26], [h * 0.2, h * 0.28]]) for (const s of [0.28, 0.72]) F.boite("bois", l * 0.34, hh, 0.06, { x: l * s, y: yy, c: "#56606e", fil: "y", ch: 0.01 });
     F.tour("laiton", [[0.012, -0.03, "#c9a14e"], [0.028, 0, "#c9a14e"], [0.012, 0.03, "#c9a14e"]], { x: l - 0.08, y: h * 0.47, z: 0.05, segs: 8 });
     F.sors();
+    // Une porte ouverte arrête comme une autre.
+    bande([x, z], [x + Math.cos(ry) * l, z - Math.sin(ry) * l], 0.07, y, y + h, "porte");
   };
 
   // ---------------------------------------------------------------------------------------- le plancher
@@ -655,7 +662,7 @@ export function construireSaloon(p) {
       bande2(H1 + 0.94, H1 + 1.0, (c, d) => plat(c, d, 0.12, "#4a2c18"));
       bande2(H1 + 1.0, 5.98, (c, d) => remplir(c, d, "sombres"));
     } else {
-      bande2(2.92, H1, (c, d) => plat(c, d, 0.1, "#4a2c18"));
+      bande2(2.92, H1 - 0.01, (c, d) => plat(c, d, 0.1, "#4a2c18"));
       if (lambris(sHaut)) {
         bande2(H1, H1 + 0.94, (c, d) => panneaux(c, d, BOIS_L));
         bande2(H1 + 0.94, H1 + 1.0, (c, d) => plat(c, d, 0.07, "#6a4226"));
@@ -749,7 +756,7 @@ export function construireSaloon(p) {
       scene.add(mr);
     }
     // Ce qui arrête, à chaque niveau, en laissant les portes.
-    const ep = 0.32;
+    const ep = dehors ? 2 : 0.32;
     const seg = (ua, ub, y0, y1) => {
       if (ub - ua < 0.02) return;
       const ax = a[0] + ca * ua, az = a[1] + sa * ua, bx = a[0] + ca * ub, bz = a[1] + sa * ub;
@@ -763,6 +770,8 @@ export function construireSaloon(p) {
       let uu = 0;
       for (const t of po) { seg(uu, t.u - t.l / 2, y0, y1); uu = t.u + t.l / 2; }
       seg(uu, L, y0, y1);
+      // Au-dessus d'une porte, le mur continue : on ne passe pas par le linteau en sautant du comptoir.
+      for (const t of po) if (t.y1 < y1 - 0.02) seg(t.u - t.l / 2, t.u + t.l / 2, t.y1, y1);
     }
   };
   const polyMur = (a, b, e = 0.4) => {
@@ -807,7 +816,7 @@ export function construireSaloon(p) {
   mur(12, [2.7, -10.2], [2.7, ZN], [], qRes.F, 0, H1 - 0.04, false, true);
   qRes.F.boite("bois", 0.24, H1 - 2.24, 1.6, { x: 2.6, y: (H1 + 2.2) / 2, z: -9.42, c: "#3a2214", ch: 0.012 });
   qRes.F.boite("bois", 0.12, 2.2, 0.12, { x: 2.6, y: 1.1, z: GN - 0.06, c: "#3a2214", fil: "y", ch: 0.01 });
-  vantail(qRes.F, 2.58, 0, -10.16, Math.PI + 0.12, 1.05);
+  vantail(qRes.F, 2.58, 0, -10.16, Math.PI / 2 + 0.28, 1.05);
   // Au rez-de-chaussée de l'aile : la réserve à l'ouest, avec trois portes ; la chambre du barman à l'est ; le poker au sud.
   const qB = nouveau("cloisonBas", polyMur([5.24, -4], [11.65, -4]), H1);
   mur(13, [5.24, -4], [11.65, -4], [{ u: 2.32, l: 1.0, y0: 0, y1: 2.2, porte: true }], qB.F, 0, H1 - 0.04, false, true, true, { a: "rouge", b: (u) => (u < X84 - 5.24 ? "planches" : "vert"), coupes: [X84 - 5.24] });
@@ -891,19 +900,19 @@ export function construireSaloon(p) {
     lampe(3.2, 0.6, 4.5, 4, 1.3, 6, [1, 0.46, 0.2]);
     // Un tonneau au bout du bar, au nord.
     Mo.tonneauB(F, 4.5, 0, -5.5, {});
-    R(4.17, -5.83, 4.83, -5.17, 0, 1.6, "tonneau");
+    R(4.17, -5.83, 4.83, -5.17, 0, 0.84, "tonneau");
     // Le côté sud, derrière le comptoir : des caisses, un tonneau en perce.
     Mo.tonneauB(F, 4.45, 0, 5.9, {});
-    R(4.12, 5.57, 4.78, 6.23, 0, 1.6, "tonneau");
+    R(4.12, 5.57, 4.78, 6.23, 0, 0.84, "tonneau");
     Mo.tonneauB(F, 3.6, 0, 6.2, {});
-    R(3.27, 5.87, 3.93, 6.53, 0, 1.6, "tonneau");
+    R(3.27, 5.87, 3.93, 6.53, 0, 0.84, "tonneau");
     Mo.caisseB(F, 4.55, 0, 4.7, 0.62, 0.1);
-    R(4.24, 4.39, 4.86, 5.01, 0, 1.6, "caisse");
+    R(4.24, 4.39, 4.86, 5.01, 0, 0.66, "caisse");
   }
 
   // ---------------------------------------------------------------------------------------- l'arrière-bar : sur le mur de l'est, trois arches et le long miroir
   const gAB = nouveau("arriere-bar", rectM(4.2, -4.95, XE, 1.55), 2.95);
-  const CM = [XE - 0.1, Y(2.26), -1.71];
+  const CM = [XE - 0.112, Y(2.26), -1.71];
   {
     const F = gAB.F;
     F.dans(XE, 0, 0, 0, -Math.PI / 2, 0);
@@ -970,7 +979,7 @@ export function construireSaloon(p) {
   const gN = rectM(GO, ZN, XE, GN), gE = rectM(GX, GN, XE, GS);
   const gS = [[XO, GS], [XE, GS], [XE, ZS], [-3.25, ZS], [XO, 2.09]];
   const sectionG = (nom, poly, sens) => {
-    const q = nouveau(nom, poly, H1 - 0.02, true, { cote: centre(poly) });
+    const q = nouveau(nom, poly, H1 - 0.02, true);
     lames(q.F, poly, H1, [0.26, 0.15, 0.08], sens);
     for (let k = 1; k < poly.length - 1; k += 1) q.F.quad("bois", [poly[0][0], H1 - 0.12, poly[0][1]], [poly[k][0], H1 - 0.12, poly[k][1]], [poly[k + 1][0], H1 - 0.12, poly[k + 1][1]], [poly[k + 1][0], H1 - 0.12, poly[k + 1][1]], "#33200f");
     solidesL.push({ poly, y0: H1 - 0.25, y1: H1, nom: "galerie" });
@@ -992,16 +1001,16 @@ export function construireSaloon(p) {
   R(3.93, 6.21, 4.17, 6.45, H1, H1 + 2, "tuyau");
   // Le coin salon, au sud de la galerie : deux canapés rouges, un guéridon, un fauteuil vert.
   canape(qS.F, 4.6, 5.2, 4.6, 3.0, { y: H1 });
-  R(4.2, 3.0, XE, 5.2, H1, H1 + 1.2, "canapé");
+  R(4.2, 3.0, XE, 5.2, H1, H1 + 0.5, "canapé");
   canape(qS.F, 3.2, 6.38, 1.1, 6.38, { y: H1 });
-  R(1.1, 5.98, 3.2, ZS, H1, H1 + 1.2, "canapé");
+  R(1.1, 5.98, 3.2, ZS, H1, H1 + 0.5, "canapé");
   Mo.tablePoker(qS.F, 4.6, 6.2, { y: H1, r: 0.3, tapis: "#3a2214", c: "#3a2214" });
-  R(4.3, 5.9, 4.9, 6.5, H1, H1 + 1.2, "guéridon");
+  R(4.3, 5.9, 4.9, 6.5, H1, H1 + 0.78, "guéridon");
   lampeTable(qS.F, 4.6, H1 + 0.78, 6.2);
   fauteuil(qS.F, 0.1, 6.3, Math.PI - 0.3, { y: H1 });
-  R(-0.26, 5.94, 0.46, 6.66, H1, H1 + 1.2, "fauteuil");
+  R(-0.26, 5.94, 0.46, 6.66, H1, H1 + 0.5, "fauteuil");
   // Les poutres de rive, sur le vide.
-  const rive = (q, a, b) => q.F.poutre("bois", [a[0], H1 - 0.15, a[1]], [b[0], H1 - 0.15, b[1]], 0.24, 0.3, { c: "#4a2c18", ch: 0.02 });
+  const rive = (q, a, b) => q.F.poutre("bois", [a[0], H1 - 0.16, a[1]], [b[0], H1 - 0.16, b[1]], 0.24, 0.3, { c: "#4a2c18", ch: 0.02 });
   rive(qS, [XO, GS], [GX, GS]);
   rive(qE, [GX, GS], [GX, GN]);
   rive(qN, [GX, GN], [GO, GN]);
@@ -1012,7 +1021,7 @@ export function construireSaloon(p) {
     for (let k = 0; k + 1 < postes.length; k += 1) {
       const t0 = Math.min(postes[k], postes[k + 1]), t1 = Math.max(postes[k], postes[k + 1]);
       const a = pt(t0), b = pt(t1);
-      const q = nouveau("parapet", polyBande(a, b, 0.16), H1 + 1.1, false, { cote: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], siSous: plancher });
+      const q = nouveau("parapet", polyBande(a, b, 0.16), H1 + 1.1, false, { siSous: plancher });
       const F = q.F, tm = (t0 + t1) / 2, L = t1 - t0;
       bo(F, "bois", L, 0.15, 0.16, tm, H1 + 0.075, { c: "#4a2c18", ch: 0.012 });
       bo(F, "bois", L, 0.09, 0.14, tm, H1 + 0.955, { c: BD, ch: 0.022 });
@@ -1113,7 +1122,7 @@ export function construireSaloon(p) {
 
     // Du bas au palier : le premier poteau, le panneau, les fuseaux espacés.
     const A = [-5.38, -5.95], B = [-5.34, zE1], C = [-5.34, -8.6], D2 = [-4.84, -8.63], E = [-2.35, -8.6], G = [-1.44, GN];
-    const q1 = nouveau("rampe", polyBande(A, C, 0.2), 2.1, false, { cote: [-5.36, -7.3] });
+    const q1 = nouveau("rampe", polyBande(A, C, 0.2), 2.1);
     const haut1 = (z) => r1 * ((zE0 - z) / d1) + 0.08;
     pente(q1.F, A, B, haut1(A[1]), haut1(B[1]));
     q1.F.boite("bois", 0.05, hP + 0.06, C[1] - B[1] < 0 ? B[1] - C[1] : 0.01, { x: -5.34, y: (hP + 0.06) / 2, z: (B[1] + C[1]) / 2, c: BH, fil: "y", ch: 0.006 });
@@ -1130,7 +1139,7 @@ export function construireSaloon(p) {
     bande(B, C, 0.12, 0, 2.1, "rampe");
     bande(C, D2, 0.12, 0, 2.1, "rampe");
     // Le long vol : un mur plein dessous, une longue rampe à fuseaux espacés, un poteau juste avant l'arrivée.
-    const q2 = nouveau("rampe2", polyBande([-5.34, -8.62], G, 0.2), H1 + 1.1, false, { cote: [-3.4, -8.62] });
+    const q2 = nouveau("rampe2", polyBande([-5.34, -8.62], G, 0.2), H1 + 1.1);
     const haut2 = (x) => hP + r2 * Math.max(0, Math.min(n2, (x + 5) / d2)) + 0.1;
     pente(q2.F, [-5.34, -8.62], D2, hP + 0.06, haut2(D2[0]));
     pente(q2.F, D2, [GO, GN], haut2(D2[0]), haut2(GO));
@@ -1190,39 +1199,39 @@ export function construireSaloon(p) {
     for (const x of [5.32, 6.69, 8.38, 9.91, 11.46]) Fa.poutre("bois", [x, Y(3.4), -10.33], [x, Y(3.4), 3.55], 0.16, 0.16, { c: "#2f2018", ch: 0.014 });
     // Nord : deux lits étroits, une petite table, un tapis.
     litBois(Fa, 10.55, -9.5, -Math.PI / 2, { y: H1 });
-    R(9.5, -9.96, 11.6, -9.04, H1, H1 + 1.2, "lit");
+    R(9.5, -9.96, 11.6, -9.04, H1, H1 + 0.56, "lit");
     litBois(Fa, 10.55, -6.9, -Math.PI / 2, { y: H1, couv: "#7a6a4a" });
-    R(9.5, -7.36, 11.6, -6.44, H1, H1 + 1.2, "lit");
+    R(9.5, -7.36, 11.6, -6.44, H1, H1 + 0.56, "lit");
     Mo.tablePoker(Fa, 11.15, -8.2, { y: H1, r: 0.3, tapis: "#3a2214", c: "#3a2214" });
-    R(10.85, -8.5, 11.45, -7.9, H1, H1 + 1.2, "table");
+    R(10.85, -8.5, 11.45, -7.9, H1, H1 + 0.78, "table");
     Fa.boite("mat", 2.4, 0.012, 1.8, { x: 8.3, y: H1 + 0.009, z: -8.2, c: "#4a2a24", ch: 0.002 });
     lampe(8.4, H1 + 1.6, -8.1, 4.6, 1.3, 14);
     Mo.applique(Fa, XE + 0.26, H1 + 1.5, -6.7, 1, 0);
     // Milieu : pareil, les lits en équerre.
     litBois(Fa, 8.2, -1.72, Math.PI / 2, { y: H1 });
-    R(7.15, -2.18, 9.25, -1.26, H1, H1 + 1.2, "lit");
+    R(7.15, -2.18, 9.25, -1.26, H1, H1 + 0.56, "lit");
     Mo.tablePoker(Fa, 9.65, -1.75, { y: H1, r: 0.3, tapis: "#3a2214", c: "#3a2214" });
-    R(9.35, -2.05, 9.95, -1.45, H1, H1 + 1.2, "table");
+    R(9.35, -2.05, 9.95, -1.45, H1, H1 + 0.78, "table");
     litBois(Fa, 10.95, -2.6, 0, { y: H1, couv: "#7a6a4a" });
-    R(10.49, -3.65, 11.41, -1.55, H1, H1 + 1.2, "lit");
+    R(10.49, -3.65, 11.41, -1.55, H1, H1 + 0.56, "lit");
     Fa.boite("mat", 2.4, 0.012, 1.8, { x: 8.3, y: H1 + 0.009, z: -3.9, c: "#3f2a22", ch: 0.002 });
     lampe(8.3, H1 + 1.6, -3.6, 4.6, 1.3, 15);
     Mo.applique(Fa, XE + 0.26, H1 + 1.5, -2.4, 1, 0);
     // Sud, sur le balcon : la chambre qu'on peut louer. Un lit de fer, une commode, un coffre.
     Mo.lit(Fa, 10.2, -0.1, 0, { y: H1, couv: "#6a5a30" });
-    R(9.64, -1.2, 10.76, 1.0, H1, H1 + 1.2, "lit");
+    R(9.64, -1.2, 10.76, 1.0, H1, H1 + 0.56, "lit");
     Mo.commode(Fa, 7.2, -0.86, 0, { y: H1 });
-    R(6.68, -1.12, 7.72, -0.6, H1, H1 + 1.2, "commode");
+    R(6.68, -1.12, 7.72, -0.6, H1, H1 + 1.0, "commode");
     Fa.boite("mat", 1.7, 0.012, 1.15, { x: 8.0, y: H1 + 0.009, z: 1.0, c: "#7a3a2a", ch: 0.002 });
-    Mo.chaise(Fa, 6.2, 2.8, 2.2, { y: H1 });
+    chaiseS(Fa, 6.2, 2.8, 2.2, { y: H1 });
     Fa.boite("bois", 0.9, 0.5, 0.52, { x: 10.6, y: H1 + 0.25, z: 2.9, c: BM, ch: 0.02 });
     Fa.boite("fer", 0.92, 0.04, 0.54, { x: 10.6, y: H1 + 0.42, z: 2.9, c: "#2b2c30", ch: 0.004 });
-    R(10.15, 2.64, 11.05, 3.16, H1, H1 + 1.2, "coffre");
+    R(10.15, 2.64, 11.05, 3.16, H1, H1 + 0.52, "coffre");
     lampe(8.2, H1 + 1.6, 0.9, 4.6, 1.3, 16);
     Mo.applique(Fa, XE + 0.26, H1 + 1.5, 0, 1, 0);
     // Les portes qui donnent sur la galerie sont ouvertes, contre le mur de la chambre.
     for (const z of [-8.05, -3.8, 1.25]) vantail(qC.F, XE + 0.22, H1, z - 0.55, -0.12, 1.05);
-    vantail(qH1.F, 6.2, H1, -5.95 + 0.04, 0.2, 1.05);
+    vantail(qH1.F, 6.2, H1, -5.95 + 0.04, -Math.PI / 2 + 0.16, 1.05);
   }
 
   // ---------------------------------------------------------------------------------------- la salle : trois tables de bois, sans tapis ; le poker est dans l'arrière-salle
@@ -1232,8 +1241,8 @@ export function construireSaloon(p) {
   tables.forEach(([x, z, n], i) => {
     Mo.tablePoker(F, x, z, { tapis: "#3a2214", c: "#2f1a0d" });
     Mo.surLaTable(F, x, z, { cartes: false, joueurs: n, bouteille: true });
-    placer(x, z, n, 0.3 + i).forEach(([cx, cz, a]) => Mo.chaise(F, cx, cz, -a + Math.PI / 2 + Math.PI));
-    R(x - 0.7, z - 0.7, x + 0.7, z + 0.7, 0, 1.6, "table");
+    placer(x, z, n, 0.3 + i).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI));
+    R(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0, 0.78, "table");
     lampeTable(F, x + 0.18, 0.76, z - 0.12, 5.2, 1.7);
   });
   // La troisième, carrée, sous la galerie du sud, devant la fenêtre.
@@ -1241,23 +1250,25 @@ export function construireSaloon(p) {
     const x = -1.8, z = 4.2;
     F.boite("bois", 0.96, 0.05, 0.96, { x, y: 0.74, z, c: "#3a2214", ch: 0.012 });
     for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) F.boite("bois", 0.06, 0.72, 0.06, { x: x + dx, y: 0.36, z: z + dz, c: "#2f1a0d", fil: "y", ch: 0.008 });
-    Mo.chaise(F, x - 0.72, z, Math.PI / 2);
-    Mo.chaise(F, x + 0.72, z, -Math.PI / 2);
-    R(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 0, 1.6, "table");
+    chaiseS(F, x - 0.72, z, Math.PI / 2);
+    chaiseS(F, x + 0.72, z, -Math.PI / 2);
+    R(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 0, 0.77, "table");
     Mo.bout(F, x, 0.77, z, 0.86);
     Mo.verre(F, x - 0.2, 0.77, z + 0.12, 0.8);
     lampeTable(F, x + 0.22, 0.77, z - 0.2);
   }
   // Un tabouret oublié contre le mur de l'ouest.
   Mo.tabouret(F, -7.3, -1.7, {});
+  R(-7.47, -1.87, -7.13, -1.53, 0, 0.75, "tabouret");
   // Le piano dans l'angle de l'escalier, le dos au mur du long vol : il fait presque face aux battants.
   Mo.piano(F, -4.4, -8.13, 0, {});
-  R(-5.2, -8.5, -3.6, -7.83, 0, 1.7, "piano");
+  R(-5.2, -8.5, -3.6, -7.83, 0, 1.33, "piano");
   Mo.tabouret(F, -4.4, -7.45, {});
+  R(-4.57, -7.62, -4.23, -7.28, 0, 0.75, "tabouret");
   F.boite("toile", 0.38, 0.27, 0.006, { x: -4.4, y: 1.0, z: -8.118, rx: -0.08, c: "#d8cfb4", ch: 0.001 });
   // Sous le long vol, contre le mur : un fauteuil rouge.
   fauteuil(F, -2.6, -8.16, 0, { tissu: "#5a1c20", capiton: "#3a1014", bois: "#2a1410" });
-  R(-3, -8.52, -2.2, -7.8, 0, 1.3, "fauteuil");
+  R(-3, -8.52, -2.2, -7.8, 0, 0.5, "fauteuil");
   // Au bout du bar, un crachoir et un chapeau de paille tombé là ; plus loin, un autre crachoir renversé.
   {
     const crachoir = [[0.08, 0, "#1f1c18", true], [0.12, 0.05, "#26221c"], [0.09, 0.12, "#26221c"], [0.11, 0.16, "#2e2a22"], [0.08, 0.155, "#100e0a"], [0, 0.1, "#100e0a"]];
@@ -1324,9 +1335,9 @@ export function construireSaloon(p) {
   {
     // Derrière le bar, la réserve en planches : des tonneaux, une tablette, une peau clouée. Sa fenêtre est condamnée.
     Mo.tonneauB(F, 5.72, 0, -9.82, {});
-    R(5.39, -10.15, 6.05, -9.49, 0, 1.6, "tonneau");
+    R(5.39, -10.15, 6.05, -9.49, 0, 0.84, "tonneau");
     Mo.tonneauB(F, 5.72, 0, -4.68, {});
-    R(5.39, -5.01, 6.05, -4.35, 0, 1.6, "tonneau");
+    R(5.39, -5.01, 6.05, -4.35, 0, 0.84, "tonneau");
     qC.F.boite("bois", 0.3, 0.04, 1.3, { x: XE + 0.34, y: 1.5, z: -6.1, c: "#3a2214", ch: 0.006 });
     for (const z of [-6.5, -5.7]) qC.F.boite("bois", 0.26, 0.2, 0.04, { x: XE + 0.33, y: 1.38, z, c: "#2f1a0d", ch: 0.006 });
     qB.F.boite("mat", 0.9, 0.5, 0.03, { x: 6.1, y: 1.75, z: -4.28, rz: 0.04, c: "#7c6a4a", ch: 0.012 });
@@ -1334,33 +1345,33 @@ export function construireSaloon(p) {
     lampe(6.6, 2.3, -7.2, 5, 1.2, 11);
     // Les portes de la réserve sont ouvertes.
     vantail(qC.F, XE + 0.22, 0, -8.5, -0.1, 1);
-    vantail(qB.F, 7.06, 0, -4.24, 0.12, 1.0);
+    vantail(qB.F, 7.06, 0, -4.24, Math.PI / 2 + 0.2, 1.0);
     vantail(qB2.F, X84 - 0.22, 0, -8.55, Math.PI + 0.12, 1.05);
     // La chambre du barman : on ne la voit pas dans la visite ; c'est une chambre simple, imaginée.
     Mo.lit(F, 10.7, -9.1, 0, { couv: "#5a3a2a" });
-    R(10.14, -10.2, 11.26, -8.0, 0, 1.2, "lit");
+    R(10.14, -10.2, 11.26, -8.0, 0, 0.56, "lit");
     Mo.commode(F, 9.5, -4.5, Math.PI, {});
-    R(8.98, -4.76, 10.02, -4.24, 0, 1.2, "commode");
+    R(8.98, -4.76, 10.02, -4.24, 0, 1.0, "commode");
     F.boite("mat", 1.8, 0.012, 1.3, { x: 10, y: 0.009, z: -6.4, c: "#4a2a24", ch: 0.002 });
-    Mo.chaise(F, 9.2, -8.8, 1.2);
+    chaiseS(F, 9.2, -8.8, 1.2);
     lampe(10, 2.1, -6.6, 4.8, 1.3, 12);
     // Le poker : papier rouge, un grand tapis, la table verte ; des canapés autour pour ceux qui attendent.
     F.boite("mat", 4.2, 0.012, 4.4, { x: 8.45, y: 0.009, z: -0.2, c: "#33201c", ch: 0.002 });
     F.boite("mat", 3.8, 0.014, 4.0, { x: 8.45, y: 0.011, z: -0.2, c: "#4a2a24", ch: 0.002 });
     Mo.tablePoker(F, 8.45, -0.2, { tapis: "#1f4f3c" });
     Mo.surLaTable(F, 8.45, -0.2, { cartes: true, joueurs: 5, bouteille: true });
-    placer(8.45, -0.2, 5, 0.5).forEach(([cx, cz, a]) => Mo.chaise(F, cx, cz, -a + Math.PI / 2 + Math.PI));
-    R(7.75, -0.9, 9.15, 0.5, 0, 1.6, "table");
+    placer(8.45, -0.2, 5, 0.5).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI));
+    R(7.85, -0.8, 9.05, 0.4, 0, 0.78, "table");
     Mo.lampeSuspendue(F, 8.45, 1.95, -0.2, { abat: "#2d4a3a", haut: 0.86, large: 0.34 });
     lampe(8.45, 1.6, -0.2, 5.8, 3.0, 13);
     canape(F, 5.66, -1.4, 5.66, 1.6, {});
-    R(5.24, -1.4, 6.06, 1.6, 0, 1.3, "canapé");
+    R(5.24, -1.4, 6.06, 1.6, 0, 0.5, "canapé");
     canape(F, 9.2, 2.92, 6.9, 2.92, {});
-    R(6.9, 2.52, 9.2, 3.55, 0, 1.3, "canapé");
+    R(6.9, 2.52, 9.2, 3.55, 0, 0.5, "canapé");
     fauteuil(F, 10.75, 2.75, Math.PI + 0.5, {});
-    R(10.4, 2.4, 11.1, 3.1, 0, 1.3, "fauteuil");
+    R(10.4, 2.4, 11.1, 3.1, 0, 0.5, "fauteuil");
     Mo.tablePoker(F, 11.15, 1.85, { r: 0.28, tapis: "#3a2214", c: "#3a2214" });
-    R(10.87, 1.57, 11.43, 2.13, 0, 1.2, "guéridon");
+    R(10.87, 1.57, 11.43, 2.13, 0, 0.78, "guéridon");
     // Le portemanteau, le banc sous la fenêtre condamnée, le buffet.
     F.tube("bois", [[9.85, 0, 3.1, 0.03], [9.85, 1.85, 3.1, 0.022]], { c: "#2f1a0d", cotes: 6 });
     for (let k = 0; k < 4; k += 1) { const a = k * 1.57 + 0.4; F.tube("bois", [[9.85, 1.6, 3.1, 0.012], [9.85 + Math.cos(a) * 0.2, 1.74, 3.1 + Math.sin(a) * 0.2, 0.008]], { c: "#2f1a0d", cotes: 4 }); }
@@ -1371,7 +1382,7 @@ export function construireSaloon(p) {
     // La salle de bain, sous la galerie du nord : le tub, le panier, la table de toilette, l'armoire, les cabinets à réservoir haut.
     F.tour("toile", [[0.05, 0.02, "#b8b6a4"], [0.34, 0.05, "#c9c7b4"], [0.44, 0.34, "#c9c7b4"], [0.46, 0.5, "#d8d6c4"], [0.42, 0.52, "#c4c2b0"], [0.3, 0.2, "#b4b2a0"], [0, 0.12, "#a8a694"]], { x: 0.9, z: -9.26, segs: 18 });
     F.boite("toile", 0.74, 0.34, 0.1, { x: 0.9, y: 0.62, z: -8.92, rx: -0.2, c: "#d0cebc", ch: 0.04 });
-    R(0.46, -9.7, 1.34, -8.82, 0, 0.8, "baignoire");
+    R(0.46, -9.7, 1.34, -8.82, 0, 0.54, "baignoire");
     F.tour("mat", [[0.12, 0.01, "#6a4e30"], [0.22, 0.04, "#7a5c3a"], [0.26, 0.24, "#7a5c3a"], [0.2, 0.22, "#3a2a1a"], [0, 0.06, "#3a2a1a"]], { x: 0.1, z: -9.2, segs: 12 });
     F.boite("bois", 0.5, 0.05, 0.42, { x: -1.3, y: 0.86, z: -10.86, c: "#3a2214", ch: 0.008 });
     for (const [dx, dz] of [[-0.2, -0.16], [0.2, -0.16], [-0.2, 0.16], [0.2, 0.16]]) F.boite("bois", 0.04, 0.86, 0.04, { x: -1.3 + dx, y: 0.43, z: -10.86 + dz, c: "#2f1a0d", fil: "y", ch: 0.006 });
@@ -1453,7 +1464,7 @@ export function construireSaloon(p) {
   for (const q of groupes) {
     const gr = q.F.finir(null, q.mats);
     scene.add(gr);
-    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, auDessus: q.auDessus, dessusDe: q.dessusDe, cote: q.cote, siSous: q.siSous, opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
+    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, auDessus: q.auDessus, dessusDe: q.dessusDe, siSous: q.siSous, coupeMin: q.dessusDe !== undefined ? q.dessusDe + 0.5 : undefined, opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
   }
 
   // ---------------------------------------------------------------------------------------- les battants
@@ -1480,7 +1491,7 @@ export function construireSaloon(p) {
   }
 
   // ---------------------------------------------------------------------------------------- les gens
-  const assis = 0.16;
+  const assis = 0.24;
   const qui = [
     // Le barman, le long de son comptoir, côté est.
     { g: 2, x: 2.42, z: -1, chemin: [[2.42, 1.7, 5], [2.42, -4.9, 7], [2.42, -1.2, 4]], vit: 0.9, face: [0, -1] },
@@ -1502,7 +1513,10 @@ export function construireSaloon(p) {
   ];
   const gens = qui.map((q) => ({ f: creerFigurant(scene, q.g), ...q, xc: q.x, zc: q.z, yc: q.y ?? 0, etape: 0, attend: Math.random() * 3 }));
 
-  const solides = prepare(solidesL);
+  // Les murs en dernier : c'est eux qui ont le dernier mot quand un meuble nous pousse.
+  // Les murs en dernier : ils ont le dernier mot sur ce qu'un meuble aurait poussé. Et on ne marche pas sur leur haut.
+  const sommet = (s) => (s.y1 >= HT - 0.3 ? { ...s, y1: s.y1 + 30 } : s);
+  const solides = prepare([...solidesL.filter((s) => !s.nom?.startsWith("mur")), ...solidesL.filter((s) => s.nom?.startsWith("mur"))].map(sommet));
   const limites = { minX: -14, maxX: 14, minZ: -14, maxZ: 12 };
   // Le miroir : une prise de vue de la salle, depuis lui-même.
   let pris = false;
@@ -1522,7 +1536,7 @@ export function construireSaloon(p) {
     miroirMat.needsUpdate = true;
   };
   return {
-    lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52,
+    lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52, contour: MURS,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
         let vx = 0, vz = 0;

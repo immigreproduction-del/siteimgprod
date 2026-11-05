@@ -494,8 +494,25 @@ const LUMIERE_VS = /* glsl */`
     gl_Position = projectionMatrix * viewMatrix * vec4(position * aPos.w * 1.2 + aPos.xyz, 1.0);
   }
 `;
+/* La flamme. Elle respire lentement, ne frémit que par moments, et elle bouge : la source se déplace de quelques centimètres et sa lueur n'est pas la même dans toutes les directions.
+   La lumière ne pulse donc plus d'un bloc depuis un point fixe : la flaque change un peu de forme, les ombres remuent à peine. a : la phase propre à chaque lampe. */
+const FLAMME = /* glsl */`
+  float flammeForce(float t, float a) {
+    float lent = sin(t * 1.13 + a * 7.0) * 0.5 + sin(t * 2.27 + a * 3.0) * 0.3 + sin(t * 0.47 + a * 11.0) * 0.2;
+    float coup = smoothstep(0.62, 0.96, sin(t * 0.31 + a * 5.0) * 0.5 + 0.5);
+    float vif = sin(t * 6.1 + a * 2.0) * 0.6 + sin(t * 9.7 + a * 9.0) * 0.4;
+    return 0.975 + lent * 0.04 + coup * vif * 0.022;
+  }
+  vec3 flammeDecal(float t, float a) {
+    return vec3(sin(t * 1.31 + a * 2.1) + 0.5 * sin(t * 3.17 + a * 5.3), 0.8 * sin(t * 1.73 + a * 4.7) + 0.4 * sin(t * 4.1 + a * 1.3), sin(t * 1.57 + a * 3.7) + 0.5 * sin(t * 2.83 + a * 6.1)) * 0.022;
+  }
+  float flammeForme(vec3 L, float t, float a) {
+    return 1.0 + 0.055 * sin(dot(L, vec3(2.3, 1.1, -1.7)) * 2.6 + t * 0.9 + a * 1.7) + 0.035 * sin(dot(L, vec3(-1.3, 2.1, 1.9)) * 4.3 - t * 1.37 + a * 4.1);
+  }
+`;
 const LUMIERE_FS = /* glsl */`
   ${FONCTIONS}
+  ${FLAMME}
   uniform sampler2D tAlbedo, tNorm;
   uniform vec2 uRes;
   uniform vec3 uCam;
@@ -530,7 +547,10 @@ const LUMIERE_FS = /* glsl */`
     vec3 Lp = vPos.xyz;
     float R = vPos.w;
     float flamme = 1.0;
-    if (vCoul.a > 0.0) flamme = 0.86 + 0.09 * sin(uTemps * 9.0 + vCoul.a * 7.0) + 0.05 * sin(uTemps * 23.0 + vCoul.a * 3.0);
+    if (vCoul.a > 0.0) {
+      flamme = flammeForce(uTemps, vCoul.a);
+      Lp += flammeDecal(uTemps, vCoul.a);
+    }
     float masque = 1.0;
     if (vFen.w > 0.0) {
       // La fenêtre : on regarde par où passe le rayon, de la source au point éclairé.
@@ -557,6 +577,7 @@ const LUMIERE_FS = /* glsl */`
     float dist = length(Lv);
     if (dist > R * 1.1) discard;
     vec3 L = Lv / dist;
+    if (vCoul.a > 0.0) flamme *= flammeForme(L, uTemps, vCoul.a);
     float k1 = clamp(1.0 - (dist * dist) / (R * R), 0.0, 1.0);
     float att = k1 * k1 / (1.9 + dist * dist * 0.42);
     float nl = smoothstep(-0.12, 0.55, dot(N, L));
@@ -894,7 +915,7 @@ const TAA_FS = /* glsl */`
   ${FONCTIONS}
   uniform sampler2D tCourant, tHist;
   uniform vec2 uRes;
-  uniform mat4 uPVPrec;
+  uniform mat4 uPVPrec, uInvSans;
   uniform float uDebut, uMelange;
   varying vec2 vUv;
   vec3 vers(vec3 c) { return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b); }
@@ -932,18 +953,20 @@ const TAA_FS = /* glsl */`
     }
     m1 /= 9.0; m2 /= 9.0;
     vec3 sigma = sqrt(max(m2 - m1 * m1, vec3(0.0)));
-    vec3 bas = m1 - sigma * 1.15, hauts = m1 + sigma * 1.15;
-    vec3 P = mondeDe(vUv, dMin);
-    vec4 q = uPVPrec * vec4(P, 1.0);
+    vec4 pS = uInvSans * vec4(vUv * 2.0 - 1.0, dMin * 2.0 - 1.0, 1.0);
+    vec4 q = uPVPrec * vec4(pS.xyz / pS.w, 1.0);
     vec2 uvP = q.xy / q.w * 0.5 + 0.5;
+    // Caméra immobile : l'histoire a raison, on la bride moins. Sinon le décalage de chaque image la bouscule, et les traits fins grésillent.
+    float vitesse = length((uvP - vUv) * uRes);
+    float bride = mix(2.2, 1.15, smoothstep(0.0, 1.5, vitesse));
+    vec3 bas = m1 - sigma * bride, hauts = m1 + sigma * bride;
     if (uDebut > 0.5 || uvP.x < 0.0 || uvP.x > 1.0 || uvP.y < 0.0 || uvP.y > 1.0) {
       gl_FragColor = vec4(detasse(c), 1.0);
       return;
     }
     vec3 h = vers(tasse(histoire(uvP)));
     h = clamp(h, bas, hauts);
-    float vitesse = length((uvP - vUv) * uRes);
-    float k = mix(uMelange, min(uMelange * 2.4, 0.5), smoothstep(0.0, 22.0, vitesse));
+    float k = mix(uMelange * 0.5, min(uMelange * 2.4, 0.5), smoothstep(0.0, 14.0, vitesse));
     vec3 s = mix(h, vers(c), k);
     gl_FragColor = vec4(detasse(depuis(s)), 1.0);
   }
@@ -1293,7 +1316,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const mAir = plein(AIR_FS, uAir);
 
   // La reconstruction.
-  const uTaa = { ...communApres, tCourant: { value: rtAir.texture }, tHist: { value: rtHist[0].texture }, uRes: { value: new THREE.Vector2() }, uPVPrec: { value: new THREE.Matrix4() }, uDebut: { value: 1 }, uMelange: { value: 0.1 } };
+  const uTaa = { ...communApres, tCourant: { value: rtAir.texture }, tHist: { value: rtHist[0].texture }, uRes: { value: new THREE.Vector2() }, uPVPrec: { value: new THREE.Matrix4() }, uInvSans: { value: new THREE.Matrix4() }, uDebut: { value: 1 }, uMelange: { value: 0.1 } };
   const mTaa = plein(TAA_FS, uTaa);
   // La lumière qui rebondit, et les reflets : ce qu'on ajoute à la lumière du dessous, avant l'encre.
   const ajout = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, transparent: true };
@@ -1465,6 +1488,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       const v = camera.view;
       const bx = v.offsetX, by = v.offsetY;
       pvSans.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      uTaa.uInvSans.value.copy(pvSans).invert();
       jx = (dj[0] * v.fullWidth) / W;
       jy = (dj[1] * v.fullHeight) / H;
       v.offsetX = bx + jx;

@@ -671,6 +671,7 @@ export function atelier(groupe, couleurs = {}) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = a;
+    g.scale.setScalar(1.18);
     parent.add(g);
     boite(0.42, 0.05, 0.42, m.plancher, g, m.encre, 0.008).position.y = 0.46;
     for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) boite(0.05, dz < 0 ? 1 : 0.46, 0.05, m.sombre, g, null).position.set(dx * 0.18, dz < 0 ? 0.5 : 0.23, dz * 0.18);

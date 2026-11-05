@@ -14,6 +14,9 @@ export const GLOB = {
   // Le style : ce qu'on garde du dessin des matières, de leur relief, de leurs salissures. Et si l'on prend une photo pour les reflets : là, chaque matière s'éclaire elle-même, grossièrement.
   uDetail: { value: 1 }, uRelief: { value: 1 }, uPatine: { value: 1 }, uCapture: { value: 0 },
   uCapSoleil: { value: new THREE.Color("#fff0d6") }, uCapCiel: { value: new THREE.Color("#ffffff") },
+  /* Le trou : ce qui passe entre la caméra et le perso s'ouvre autour de lui, le reste ne bouge pas. C'est calculé dans le monde, pour chaque point de chaque matière : un poteau, un comptoir, une rampe.
+     A : la caméra, B : le perso. P : x allumé ou non, y où s'arrêter le long du trajet (1 : au perso), z la hauteur de ses pieds (rien en dessous : son sol reste), w la trame de l'image. */
+  uTrouA: { value: new THREE.Vector3() }, uTrouB: { value: new THREE.Vector3() }, uTrouP: { value: new THREE.Vector4() },
 };
 
 /* Les matières ne s'éclairent plus elles-mêmes : elles disent ce qu'elles sont, dans trois toiles (voir rendu.js). Tout ce qui est écrit pour three.js continue de marcher :
@@ -49,7 +52,9 @@ const G_VS = `
 `;
 const G_DECL_FS = `
   uniform sampler2D tBruitG;
-  uniform float uDetail, uRelief, uPatine, uCapture, uPied, uIdM, uRugueux, uEncreOk, uGarde;
+  uniform float uDetail, uRelief, uPatine, uCapture, uPied, uIdM, uRugueux, uEncreOk, uGarde, uTrouOk, uCoupe;
+  uniform vec3 uTrouA, uTrouB;
+  uniform vec4 uTrouP;
   uniform vec3 uEmissif, uSoleilDirG, uCapSoleil, uCapCiel;
   #ifdef A_RELIEF
   uniform sampler2D tRelief;
@@ -83,6 +88,18 @@ const G_CARTE = `
 `;
 const G_SORTIE = `
   {
+    // Ce qui cache le perso est coupé à hauteur de hanche : il reste le plan de la pièce.
+    if (vMonde.y > uCoupe && uCapture < 0.5) discard;
+    if (uTrouP.x > 0.5 && uTrouOk > 0.5 && uCapture < 0.5) {
+      vec3 trAB = uTrouB - uTrouA, trAP = vMonde - uTrouA;
+      float trT = dot(trAP, trAB) / dot(trAB, trAB);
+      float trD = length(trAP - trAB * clamp(trT, 0.0, 1.0));
+      // Un entonnoir : étroit à hauteur des meubles qui entourent le perso, large à hauteur du plancher qui passe au-dessus de lui. uTrouP.w : sa largeur en haut, plus grande quand on regarde de haut.
+      float trH = vMonde.y - uTrouP.z;
+      float trR = mix(0.6, uTrouP.w, smoothstep(1.5, 2.6, trH));
+      // Le bord est net, sans tramage : l'encre en fait un trait propre, pas une fumée sombre autour du trou. Tout contre l'objectif, on ne garde rien non plus.
+      if ((trD < trR && trT < uTrouP.y && trH > 0.0) || length(trAP) < 0.85) discard;
+    }
     if (diffuseColor.a < 0.999) {
       // S'effacer, sans jamais devenir transparent : quelques pixels en moins à chaque instant, l'image se recoud toute seule.
       float tr = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -133,6 +150,10 @@ export function preparerG(s, m, o = {}) {
   u.uCapSoleil = GLOB.uCapSoleil;
   u.uCapCiel = GLOB.uCapCiel;
   u.uSoleilDirG = GLOB.uSoleilDirG;
+  u.uTrouA = GLOB.uTrouA;
+  u.uTrouB = GLOB.uTrouB;
+  u.uTrouP = GLOB.uTrouP;
+  u.uTrouOk = { value: o.sansTrou || m.userData.sansTrou ? 0 : 1 };
   const g = m.userData.g || (m.userData.g = {});
   g.id = g.id ?? { value: idSuivant() };
   g.rugueux = g.rugueux ?? { value: 0.72 };
@@ -140,6 +161,8 @@ export function preparerG(s, m, o = {}) {
   g.emissif = g.emissif ?? { value: new THREE.Color(0, 0, 0) };
   g.pied = g.pied ?? { value: 1 };
   g.garde = g.garde ?? { value: 0 };
+  g.coupe = g.coupe ?? { value: 1e5 };
+  u.uCoupe = g.coupe;
   u.uGarde = g.garde;
   u.uIdM = g.id;
   u.uRugueux = g.rugueux;

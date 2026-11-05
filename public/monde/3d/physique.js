@@ -65,7 +65,7 @@ function repousse(solides, c) {
   for (let tour = 0; tour < 3; tour += 1) {
     let bouge = false;
     for (const s of solides) {
-      if (s.y1 <= c.y + ENJAMBE || s.y0 >= c.y + TAILLE || !pres(s, c.x, c.z, RAYON)) continue;
+      if (s.y1 <= c.y + ENJAMBE || s.y0 >= c.y + TAILLE || s.y0 > c.y + 0.5 || !pres(s, c.x, c.z, RAYON)) continue;
       const bord = bordProche(s.poly, c.x, c.z);
       if (dedans(s.poly, c.x, c.z)) {
         const d = bord.d || 1e-4;

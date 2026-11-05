@@ -28,14 +28,14 @@ export function construire(scene, qualite = { ombre: 4096 }) {
   const leSaloon = saloon();
   leSaloon.groupe.userData.auvent = leSaloon.balcon;
   ajoute(leSaloon.groupe, P.SALOON.murs, 12);
-  occultants.push({ groupe: leSaloon.balcon, poly: P.SALOON.deck.map(([x, y]) => M(x, y)), h: P.SALOON.hBalcon + 1, opacite: 1, vise: 1 });
+  occultants.push({ groupe: leSaloon.balcon, poly: P.SALOON.deck.map(([x, y]) => M(x, y)), h: P.SALOON.hBalcon + 1, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
   const leSherif = sherif();
   const sherifB = P.BATIMENTS.find((b) => b.id === "sherif");
   ajoute(leSherif.groupe, sherifB.poly, sherifB.fronton + 0.5);
-  occultants.push({ groupe: leSherif.auvent, poly: sherifB.porche.map(([x, y]) => M(x, y)), h: 3.7, opacite: 1, vise: 1 });
+  occultants.push({ groupe: leSherif.auvent, poly: sherifB.porche.map(([x, y]) => M(x, y)), h: 3.7, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
   for (const c of batiments()) {
     ajoute(c.groupe, c.b.poly, c.hOcc);
-    if (c.polyAuvent) occultants.push({ groupe: c.auvent, poly: c.polyAuvent.map(([x, y]) => M(x, y)), h: c.hAuvent, opacite: 1, vise: 1 });
+    if (c.polyAuvent) occultants.push({ groupe: c.auvent, poly: c.polyAuvent.map(([x, y]) => M(x, y)), h: c.hAuvent, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
   }
   occultants.push(...grange(scene));
   occultants.push(...(leDecor.occultants || []));
@@ -69,9 +69,27 @@ export function preparerOccultant(o) {
   });
 }
 
-// Ce qui cache le perso s'efface doucement, et revient ensuite. Son ombre, elle, reste : un mur effacé projette toujours la sienne.
+/* Ce qui cache le perso ne disparaît pas : on garde le plan des lieux, comme une maquette qu'on regarde par le dessus.
+   - Un mur, un bâtiment : coupé à hauteur de hanche, on sait où il passe.
+   - Un plancher, ce qu'il porte, un auvent (o.sous, o.siSous, o.garde) : rien ne bouge, c'est le trou autour du perso, dans kit.js, qui l'ouvre. La balustrade garde son sol.
+   - Un plafond, une charpente : ils sont au-dessus de la coupe, donc partis. Rien ne voile l'image.
+   o.coupeMin : la coupe ne descend pas plus bas (une cloison d'étage garde son pied, posé sur le plancher). */
+const COUPE = 0.72;
+function rangerLegers(o) {
+  o.rangee = true;
+  o.matieres = (o.matieres || []).filter(Boolean);
+  // Ce qui a été posé à part (un tableau, le miroir) se coupe avec le reste. Le jour derrière les fenêtres et ce qui brille se cachent, simplement.
+  o.legers = (o.legers || []).filter((l) => {
+    if (!l.material || l.isSprite || l.isPoints || l.isLine || l.material.transparent || l.userData.jour || Array.isArray(l.material) || !l.material.userData.g) return true;
+    if (!o.matieres.includes(l.material)) o.matieres.push(l.material);
+    return false;
+  });
+}
+
+// Ce qui cache le perso descend vite jusqu'à sa coupe, et remonte ensuite. Son ombre, elle, reste : un mur coupé projette toujours la sienne.
 export function efface(occultants, camera, cible, dt) {
   const { x: ax, y: ay, z: az } = camera.position;
+  const sol = cible.solVu ?? cible.y;
   const raccourci = 1 - Math.min(0.08, 0.5 / (Math.hypot(cible.x - ax, cible.z - az) || 1));
   const bx = ax + (cible.x - ax) * raccourci, by = ay + (cible.y + 1 - ay) * raccourci, bz = az + (cible.z - az) * raccourci;
   // Le bas de l'écran aussi : on suit le regard jusqu'au sol, pour qu'un toit juste sous la caméra ne masque pas la rue.
@@ -82,16 +100,14 @@ export function efface(occultants, camera, cible, dt) {
   const dirX = cible.x - ax, dirZ = cible.z - az, dirN = Math.hypot(dirX, dirZ) || 1;
   for (const o of occultants) {
     if (camera.userData.coupeRangee && !o.centre) o.centre = [o.poly.reduce((s, q) => s + q[0], 0) / o.poly.length, o.poly.reduce((s, q) => s + q[1], 0) / o.poly.length];
-    // Ce qui cache le perso s'en va tout à fait : sur un dessin, on n'aurait pas dessiné ce premier plan. Pas de fantôme.
-    // « sous » : un plancher d'étage. On est dessous : il disparaît, on voit le rez-de-chaussée. On monte : il revient.
-    const dessous = (o.sous && cible.y < o.h - 1.1 && dedans(o.poly, cible.x, cible.z)) || (o.siSous && cible.y < 2 && dedans(o.siSous, cible.x, cible.z));
+    if (!o.rangee) rangerLegers(o);
     // « dos » : un mur vu de l'extérieur, qui ne ferait que cacher la pièce. « auDessus » : une ferme de charpente, quand on regarde d'en haut. « dessusDe » : une cloison de l'étage, quand on n'y est pas.
     const deDos = o.dos && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (ax - o.dos.x) * o.dos.nx + (az - o.dos.z) * o.dos.nz < 0;
     if (o.auDessus !== undefined) o.vise = ay > o.auDessus ? 0 : 1;
+    else if (o.sous || o.siSous || o.garde) o.vise = o.lie?.vise === 0 ? 0 : 1;
     else if (o.dessusDe !== undefined && cible.y < o.dessusDe - 1) o.vise = 0;
     else if (camera.userData.coupeRangee && ((o.centre[0] - cible.x) * dirX + (o.centre[1] - cible.z) * dirZ) / dirN < -4) o.vise = 0;
-    else if (o.cote && cible.y < 2 && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (o.cote[0] - cible.x) * (ax - cible.x) + (o.cote[1] - cible.z) * (az - cible.z) > 0) o.vise = 0;
-    else o.vise = dessous || deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0 : 1;
+    else o.vise = deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0 : 1;
     const avant = o.opacite;
     o.opacite += (o.vise - o.opacite) * Math.min(1, dt * 11);
     if (o.legers) {
@@ -99,7 +115,14 @@ export function efface(occultants, camera, cible, dt) {
       for (const l of o.legers) l.visible = !cache;
     }
     if (Math.abs(o.vise - o.opacite) < 0.01) o.opacite = o.vise;
-    if (o.opacite === avant) continue;
-    for (const m of o.matieres) m.opacity = o.opacite;
+    if (o.opacite === 1 && avant === 1) continue;
+    // La coupe suit le perso : il monte l'escalier, elle monte avec lui.
+    const bas = Math.max(sol + COUPE, o.coupeMin ?? -99);
+    const y = o.opacite === 1 ? 1e5 : bas + (sol + 15 - bas) * o.opacite * o.opacite;
+    for (const m of o.matieres) {
+      const g = m.userData.g;
+      if (g) (g.coupe ??= { value: 1e5 }).value = y;
+      else m.opacity = o.opacite;
+    }
   }
 }

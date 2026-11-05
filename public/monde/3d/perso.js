@@ -2,6 +2,7 @@
    toile, elle-même posée debout dans la 3D et toujours tournée vers la caméra. */
 import * as THREE from "./vendor/three.module.min.js";
 import { MARCHE, RAYON, SAUT } from "./physique.js";
+import { GLOB } from "./kit.js";
 
 /* Ce que le décor dit aux dessins : la carte d'ombre la plus fine qui les couvre, la teinte de l'ombre, les lampes proches. */
 export const LUMIERE_2D = { tOmbre: { value: null }, mOmbre: { value: new THREE.Matrix4() }, ton: { value: new THREE.Color(1, 1, 1) }, ok: { value: 0 }, lampes: [] };
@@ -152,6 +153,20 @@ export function creerFigurant(scene, graine) {
       }
       plan.material.color.setScalar(teinte);
       lueurEn(x, y, z, plan.material.userData.uLampe.value);
+      {
+        // Trop près de l'objectif, ou juste entre lui et le perso : il s'allège plutôt que de boucher l'image.
+        const C = camera.position, B = GLOB.uTrouB.value, Pt = GLOB.uTrouP.value;
+        const wx = x - C.x, wy = y + 0.65 - C.y, wz = z - C.z;
+        const vx2 = B.x - C.x, vy2 = B.y - C.y, vz2 = B.z - C.z;
+        const t = (wx * vx2 + wy * vy2 + wz * vz2) / (vx2 * vx2 + vy2 * vy2 + vz2 * vz2 || 1);
+        let vise = 1;
+        if (Pt.x > 0.5 && t > 0 && t < Pt.y) {
+          const dd = Math.hypot(wx - vx2 * t, wy - vy2 * t, wz - vz2 * t);
+          vise = 0.28 + 0.72 * Math.min(1, Math.max(0, (dd - 0.55) / 0.5));
+        }
+        vise = Math.min(vise, 0.1 + 0.9 * Math.min(1, Math.max(0, (Math.hypot(wx, wy, wz) - 1.1) / 1.2)));
+        plan.material.opacity += (vise - plan.material.opacity) * Math.min(1, dt * 9);
+      }
       const a = Math.atan2(camera.position.x - x, camera.position.z - z);
       plan.position.set(x + Math.sin(a) * RAYON, y + decale, z + Math.cos(a) * RAYON);
       plan.rotation.y = a;

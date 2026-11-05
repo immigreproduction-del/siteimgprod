@@ -201,7 +201,7 @@ export function ajouterEtage(p, { scene, occultants, lampes }) {
   for (const q of groupes) {
     const gr = q.F.finir(null, q.mats);
     scene.add(gr);
-    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, dessusDe: q.dessusDe, opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
+    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, dessusDe: q.dessusDe, coupeMin: q.dessusDe !== undefined ? q.dessusDe + 0.5 : undefined, opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
   }
   void murHaut;
   return { jour, H };

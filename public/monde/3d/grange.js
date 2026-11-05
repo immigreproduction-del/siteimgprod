@@ -206,7 +206,7 @@ export function grange(scene) {
     socle.boite("toile", 0.2 + hasard() * 0.24, 0.006, 0.012, { x, y: 0.036 + hasard() * 0.012, z, ry: a, c: varie(FOIN[i % 4], 0.2), ch: 0 });
   }
   const qSt = {};
-  for (const s of [-1, 1]) qSt[s] = nouveau({ poly: s > 0 ? [[x0, zc + allee - 0.2], [x1, zc + allee - 0.2], [x1, z1], [x0, z1]] : [[x0, z0], [x1, z0], [x1, zc - allee + 0.2], [x0, zc - allee + 0.2]], h: 2.6, cote: [(x0 + x1) / 2, zc + s * 3.4], siDedans: poly });
+  for (const s of [-1, 1]) qSt[s] = nouveau({ poly: s > 0 ? [[x0, zc + allee - 0.2], [x1, zc + allee - 0.2], [x1, z1], [x0, z1]] : [[x0, z0], [x1, z0], [x1, zc - allee + 0.2], [x0, zc - allee + 0.2]], h: 2.6, siDedans: poly });
   // Les poteaux qui portent tout, de chaque côté de l'allée.
   const pas = (L - 1.6) / stalles.length;
   const repartition = [];
@@ -447,7 +447,7 @@ export function grange(scene) {
     const gr = q.F.finir(null, mats);
     if (q.groupeT) { gr.add(q.groupeT); K.fusionner(q.groupeT); }
     scene.add(gr);
-    const o = { groupe: gr, poly: q.poly, h: q.hS ?? q.h, sous: q.sous, dos: q.dos, siDedans: q.siDedans, auDessus: q.auDessus, cote: q.cote, opacite: 1, vise: 1 };
+    const o = { groupe: gr, poly: q.poly, h: q.hS ?? q.h, sous: q.hS ? false : q.sous, dos: q.dos, siDedans: q.siDedans, auDessus: q.auDessus, opacite: 1, vise: 1 };
     if (q.legers) for (const l of q.legers) gr.add(l);
     liste.push(o);
   }

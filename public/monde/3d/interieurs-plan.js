@@ -11,8 +11,10 @@ export const MEUBLES = {
 };
 // Ce qui ne gêne pas le passage.
 export const SANS_OBSTACLE = new Set(["tapis", "lustre", "miroir", "tableau", "fenetre", "rideau", "lampe", "tete"]);
-// Ce qu'on peut monter.
-const PLAT = new Set(["estrade"]);
+/* Ce sur quoi on peut sauter : la hauteur de ce qu'on a sous les pieds. On saute d'environ un mètre, et l'on enjambe 26 cm : tout ce qui fait moins de 1,25 m s'atteint.
+   Une chaise, un banc, un fauteuil : on monte sur l'assise, pas sur le dossier. Ce qui est trop haut pour qu'on y monte arrête jusqu'à 2 m au moins. */
+const ASSISE = { chaise: 0.585, banc: 0.52, fauteuil: 0.5, tabouret: 0.7, lit: 0.62, cercueil: 0.6, billard: 0.88 };
+const dessusMeuble = (t, h) => ASSISE[t] ?? (h <= 1.25 ? h : Math.max(h, 2));
 
 const M = (px, py) => versMonde(px, py);
 const entreeSaloon = (() => {
@@ -288,36 +290,36 @@ function solidesEtage(p) {
     const L = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / L, uz = (z2 - z1) / L;
     let u = 0;
     for (const t of [...portes].sort((a, b) => a - b)) {
-      if (t - 0.5 > u) bande([x1 + ux * u, z1 + uz * u], [x1 + ux * (t - 0.5), z1 + uz * (t - 0.5)], 0.16, H, HM, "cloison");
+      if (t - 0.5 > u) bande([x1 + ux * u, z1 + uz * u], [x1 + ux * (t - 0.5), z1 + uz * (t - 0.5)], 0.16, H, HM + 30, "cloison");
       u = t + 0.5;
     }
-    if (L > u) bande([x1 + ux * u, z1 + uz * u], [x2, z2], 0.16, H, HM, "cloison");
+    if (L > u) bande([x1 + ux * u, z1 + uz * u], [x2, z2], 0.16, H, HM + 30, "cloison");
   }
   for (const m of e.meubles) {
     const dim = DIM_ETAGE[m.t];
     if (!dim) continue;
     const tourne = Math.abs(Math.sin(m.a ?? 0)) > 0.7;
     const lx = (tourne ? dim[1] : dim[0]) / 2, lz = (tourne ? dim[0] : dim[1]) / 2;
-    out.push({ poly: rect(m.x - lx, m.z - lz, m.x + lx, m.z + lz), y0: H, y1: H + dim[2], nom: m.t });
+    out.push({ poly: rect(m.x - lx, m.z - lz, m.x + lx, m.z + lz), y0: H, y1: H + dessusMeuble(m.t, dim[2]), nom: m.t });
   }
   return out;
 }
 export function solidesPiece(p) {
   const { w, d, u, largeurPorte: l } = p;
-  const h = murHaut(p);
+  const h = murHaut(p), H_MUR = h + 30;
   const R = (x1, z1, x2, z2, y1, nom) => ({ poly: rect(x1, z1, x2, z2), y0: 0, y1, nom });
   const out = [
-    R(-w / 2 - EP, -d / 2 - EP, w / 2 + EP, -d / 2, h, "mur"), R(-w / 2 - EP, -d / 2, -w / 2, d / 2 + EP, h, "mur"), R(w / 2, -d / 2, w / 2 + EP, d / 2 + EP, h, "mur"),
-    R(-w / 2, d / 2, u - l / 2, d / 2 + EP, h, "mur"), R(u + l / 2, d / 2, w / 2, d / 2 + EP, h, "mur"),
+    R(-w / 2 - EP, -d / 2 - EP, w / 2 + EP, -d / 2, H_MUR, "mur"), R(-w / 2 - EP, -d / 2, -w / 2, d / 2 + EP, H_MUR, "mur"), R(w / 2, -d / 2, w / 2 + EP, d / 2 + EP, H_MUR, "mur"),
+    R(-w / 2, d / 2, u - l / 2, d / 2 + EP, H_MUR, "mur"), R(u + l / 2, d / 2, w / 2, d / 2 + EP, H_MUR, "mur"),
   ];
   if (p.etage) {
-    out.push({ poly: rect(u - l / 2, d / 2, u + l / 2, d / 2 + EP), y0: 2.7, y1: h, nom: "linteau" });
+    out.push({ poly: rect(u - l / 2, d / 2, u + l / 2, d / 2 + EP), y0: 2.7, y1: H_MUR, nom: "linteau" });
     out.push(...solidesEtage(p));
   }
   for (const m of p.meubles) {
     if (SANS_OBSTACLE.has(m.t)) continue;
     const e = emprise(m);
-    out.push(R(e.x1, e.z1, e.x2, e.z2, PLAT.has(m.t) ? e.h : Math.max(e.h, 2), m.t));
+    out.push(R(e.x1, e.z1, e.x2, e.z2, dessusMeuble(m.t, e.h), m.t));
   }
   return out;
 }
@@ -339,7 +341,7 @@ export const sortDeLaPiece = (p, corps) => {
     for (const e of p.entrees) {
       const dx = corps.x - e.lx, dz = corps.z - e.lz;
       const dedans = dx * e.nx + dz * e.nz, cote = Math.abs(dx * e.nz - dz * e.nx);
-      if (dedans < -0.16 && dedans > -1.2 && cote < e.l / 2 + 0.2 && Math.abs(corps.y - e.ly) < 1) return e;
+      if (dedans < -0.16 && dedans > -1.2 && cote < e.l / 2 + 0.2 && Math.abs(corps.y - e.ly) < 1.5) return e;
     }
     return null;
   }

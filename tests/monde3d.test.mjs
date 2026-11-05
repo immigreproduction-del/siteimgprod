@@ -231,4 +231,13 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(c.x <= limites.maxX, "la limite du monde arrête");
 }
 
+// Sauter sous un plancher : la tête s'arrête dessous, sans être poussée vers son bord (et à travers le mur d'à côté).
+{
+  const plancher = F.prepare([{ poly: [[0, 0], [8, 0], [8, 8], [0, 8]], y0: 1.45, y1: 1.7, nom: "plancher" }]);
+  const c = F.creerCorps(0.4, 4);
+  for (let i = 0; i < 90; i += 1) F.pas(c, { x: 0, z: 0, saut: i < 2 }, plancher, 1 / 60);
+  assert.ok(Math.abs(c.x - 0.4) < 1e-6 && Math.abs(c.z - 4) < 1e-6, "un plancher au-dessus de la tête ne doit pas pousser de côté");
+  assert.ok(c.y < 0.3, "et il arrête le saut");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

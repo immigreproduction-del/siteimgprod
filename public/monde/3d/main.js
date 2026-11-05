@@ -5,7 +5,7 @@ import * as K from "./kit.js";
 import { construire, efface } from "./scene.js";
 import { majLumieres, MONDE } from "./pieces.js";
 import { creerVie } from "./vie.js";
-import { creerCorps, pas, prepare, solSous, RAYON } from "./physique.js";
+import { creerCorps, dedans, pas, prepare, solSous, RAYON } from "./physique.js";
 import { creerPerso, LUMIERE_2D } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
 import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece } from "./interieurs-plan.js";
@@ -392,6 +392,20 @@ function aller(cible) {
   enAttente = cible;
   voile.classList.add("noir");
 }
+// Ce qui passe entre la caméra et le perso s'ouvre autour de lui (voir kit.js).
+function majTrou() {
+  const A = K.GLOB.uTrouA.value, B = K.GLOB.uTrouB.value;
+  const y = corps.yVu ?? corps.y;
+  A.copy(camera.position);
+  B.set(corps.x, y + 0.7, corps.z);
+  const L = A.distanceTo(B);
+  // Vu de plain-pied, il n'y a pas de plancher à ouvrir : le trou reste serré autour du perso.
+  const plonge = (A.y - B.y) / Math.max(L, 0.9);
+  const ouverture = 0.6 + 2 * Math.min(1, Math.max(0, (plonge - 0.28) / 0.24));
+  K.GLOB.uTrouP.value.set(abord || L < 0.9 ? 0 : 1, 1 - 0.3 / Math.max(L, 0.9), y + 0.1, ouverture);
+}
+let tempsHors = 0;
+const dernierSur = { monde: null, x: 0, y: 0, z: 0 };
 function changerDeMonde(cible) {
   // Sous l'heure du soleil, on passe d'un monde à l'autre comme dans la vraie vie.
   {
@@ -726,6 +740,7 @@ function tic(dt, now) {
   else pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
   placerCamera(dt);
   majInvite();
+  majTrou();
   if (monde) {
     efface(monde.occultants, camera, corps, dt);
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
@@ -735,6 +750,19 @@ function tic(dt, now) {
     {
       const s = sortDeLaPiece(monde.p, corps);
       if (s) { if (s !== true) porteQuittee = s; aller(""); }
+      else {
+        /* Le filet : si malgré tout on se retrouve hors de la pièce sans être passé par une porte, ou sous le plancher, on revient au dernier endroit sûr.
+           On laisse une demi-seconde : on est dehors un court instant juste avant de franchir vraiment une porte. */
+        const P0 = monde.p;
+        const hors = corps.y < -1.5 || (monde.contour ? !dedans(monde.contour, corps.x, corps.z) : Math.abs(corps.x) > P0.w / 2 + 0.2 || Math.abs(corps.z) > P0.d / 2 + 0.2);
+        if (!hors) {
+          tempsHors = 0;
+          if (corps.sol) { dernierSur.monde = monde; dernierSur.x = corps.x; dernierSur.y = corps.y; dernierSur.z = corps.z; }
+        } else if ((tempsHors += dt) > 0.5 && dernierSur.monde === monde) {
+          Object.assign(corps, { x: dernierSur.x, y: dernierSur.y, z: dernierSur.z, yVu: dernierSur.y, solVu: dernierSur.y, solY: dernierSur.y, vx: 0, vy: 0, vz: 0 });
+          tempsHors = 0;
+        }
+      }
     }
     etatDedans.temps += dt;
     etatDedans.focus = vue.distance;

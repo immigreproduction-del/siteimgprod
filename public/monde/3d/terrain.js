@@ -471,7 +471,7 @@ export function terrain(qualite = { nom: "Haute" }) {
       .replace("#include <begin_vertex>", `#include <begin_vertex>
       // Sous le morceau de terrain fin qui suit le perso, le terrain grossier s'efface vers le bas.
       if (aDessous > 0.5 && max(abs(position.x - uPatch.x), abs(position.z - uPatch.y)) < uPatch.z) transformed.y -= 3.0;`);
-    K.preparerG(s, mat, { fs: SOL_FS, declFs: SOL_DECL, normaleFs: SOL_NORMALE });
+    K.preparerG(s, mat, { fs: SOL_FS, declFs: SOL_DECL, normaleFs: SOL_NORMALE, sansTrou: true });
   };
   mat.customProgramCacheKey = () => "sol-peint";
 
