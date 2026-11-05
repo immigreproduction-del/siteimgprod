@@ -359,7 +359,7 @@ function tic(dt, now) {
   leSaloon.maj(dt, corps, e);
   majLumieres(e);
   majLampesDehors();
-  leDecor.plantes.maj(now / 1000);
+  leDecor.plantes.maj(now / 1000, corps);
   leDecor.sol.userData.maj(corps.x, corps.z);
   vie.maj(dt, now, corps, camera, e, innerHeight);
   perso.majour(corps, sol, camera, dt, now, e.teinte, e);

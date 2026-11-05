@@ -439,6 +439,7 @@ function planche() {
 
 // ---------------------------------------------------------------------------------------- les plantes debout
 const uTemps = { value: 0 };
+const uPerso = { value: new THREE.Vector2() };
 const AFFICHE_VS = /* glsl */`
   vec3 origine = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec2 versCam = normalize(cameraPosition.xz - origine.xz + vec2(1e-3));
@@ -470,6 +471,20 @@ function materiauAffiche(tex, ombrage) {
   const m = new THREE.MeshToonMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, gradientMap: K.DEGRADE });
   m.onBeforeCompile = (s) => {
     pose(s);
+    // Un grand cactus entre la caméra et le perso n'est pas dessiné : son ombre reste au sol, comme pour un bâtiment.
+    s.uniforms.uPerso = uPerso;
+    s.vertexShader = (`uniform vec2 uPerso;
+${s.vertexShader}`).replace("#include <project_vertex>", `#include <project_vertex>
+      {
+        float hPlante = length(instanceMatrix[1].xyz);
+        if (hPlante > 1.0) {
+          vec2 aP = cameraPosition.xz, bP = uPerso - aP;
+          float qP = clamp(dot(origine.xz - aP, bP) / max(dot(bP, bP), 0.001), 0.0, 1.0);
+          vec2 eP = origine.xz - aP - bP * qP;
+          float rP = 0.7 + hPlante * 0.14;
+          if (qP > 0.02 && qP < 0.97 && dot(eP, eP) < rP * rP) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        }
+      }`);
     // Marquées : le rendu n'y repasse pas d'encre, elles ont déjà la leur.
     s.fragmentShader = s.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 0.5;");
   };
@@ -588,7 +603,7 @@ export function flore(libre, qualite = {}) {
   inst.castShadow = true;
   inst.receiveShadow = true;
   inst.customDepthMaterial = materiauAffiche(tex, true);
-  return { inst, nb: liste.length, maj(t) { uTemps.value = t; } };
+  return { inst, nb: liste.length, maj(t, corps) { uTemps.value = t; if (corps) uPerso.value.set(corps.x, corps.z); } };
 }
 
 // ---------------------------------------------------------------------------------------- les pierres : des vraies, en relief, que l'encre du rendu détoure

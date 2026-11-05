@@ -422,7 +422,7 @@ export function libreDe() {
   return libreCache;
 }
 // Les lieux construits, où rien ne pousse : Coot's Chapel, Two Crows, le cimetière, la ferme, Mercer Station.
-const LIEUX_LIBRES = [[445, 330, 44], [-8, 590, 26], [-420, -55, 30], [-900, -190, 92], [-560, 900, 26], [590, -600, 12], [-1750, 1500, 90]];
+const LIEUX_LIBRES = [[445, 330, 44], [-8, 590, 26], [-420, -55, 30], [-900, -190, 78], [-560, 900, 26], [590, -600, 12], [-1750, 1500, 90]];
 const SOLIDES_ENVIRONS = [
   { nom: "chapelle", cx: 430, cz: 330, x1: -4.2, z1: -8, x2: 4.2, z2: 8, h: 8 }, { nom: "clocher", cx: 430, cz: 330, x1: -1.9, z1: -9.8, x2: 1.9, z2: -6, h: 12 },
   { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: -6.5, x2: 4.5, z2: -6, h: 4 }, { nom: "ruine", cx: -8, cz: 590, x1: 4.1, z1: -6.5, x2: 4.5, z2: 6.5, h: 4 }, { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: 6.1, x2: 4.5, z2: 6.5, h: 2 }, { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: -6.5, x2: -4.1, z2: 6.5, h: 4 },
