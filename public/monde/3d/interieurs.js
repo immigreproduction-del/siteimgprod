@@ -6,6 +6,9 @@ import { atelier, geoBarreau } from "./pieces.js";
 import { creerFigurant } from "./perso.js";
 import { prepare, solSous } from "./physique.js";
 import { emprise, limitesPiece, solidesPiece } from "./interieurs-plan.js";
+import { ajouterEtage } from "./etages.js";
+import { lames } from "./saloon-dedans.js";
+import { Fabrique } from "./fabrique.js";
 
 const couleurPlanches = (hex, k) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, k); return `#${c.getHexString()}`; };
 
@@ -30,7 +33,13 @@ export function construirePiece(p) {
   dehors.position.y = -0.13;
   scene.add(dehors);
   // Le plancher de la pièce.
-  A.plancher([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], -0.1, 0, Math.PI / 2);
+  {
+    // De vraies lames, coupées juste, de la couleur du sol de la pièce.
+    const Fs = new Fabrique(), g = K.grainBois();
+    const cs = new THREE.Color(p.sol);
+    lames(Fs, [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], 0, [cs.r * 0.92, cs.g * 0.92, cs.b * 0.92], "x");
+    scene.add(Fs.finir(null, { plancher: K.toon("#ffffff", { vertexColors: true, map: g.map, relief: g.relief, rugueux: 0.46, encreOk: 0.42, pied: 0 }) }));
+  }
 
   // ---- Les murs : chacun dans son groupe, avec ses matières, pour s'effacer seul devant la caméra.
   const occultants = [];
@@ -67,7 +76,7 @@ export function construirePiece(p) {
     K.fusionner(g);
     const ep = 0.32;
     const poly = [[md.a[0] - nx * ep, md.a[1] - nz * ep], [md.b[0] - nx * ep, md.b[1] - nz * ep], [md.b[0], md.b[1]], [md.a[0], md.a[1]]];
-    const o = { groupe: g, poly, h: h + 2, opacite: 1, vise: 1, matieres: [] };
+    const o = { groupe: g, poly, h: h + 2, opacite: 1, vise: 1, matieres: [], dos: { x: md.a[0], z: md.a[1], nx, nz } };
     g.traverse((c) => { if (c.material && !o.matieres.includes(c.material)) o.matieres.push(c.material); });
     for (const mt of o.matieres) mt.userData.transparente = mt.transparent;
     occultants.push(o);
@@ -524,6 +533,7 @@ export function construirePiece(p) {
     }
   }
 
+  const dessus = p.etage ? ajouterEtage(p, { scene, occultants, lampes }) : null;
   // ---- Les gens.
   const gens = (p.gens || []).map((q) => ({ f: creerFigurant(scene, q.g), ...q, x0: q.x, z0: q.z, xc: q.x, zc: q.z, cible: 1, attend: Math.random() * 3 }));
   const solides = prepare(solidesPiece(p));
@@ -551,7 +561,7 @@ export function construirePiece(p) {
   };
   return {
     lampes, rais, capturer,
-    p, scene, solides, limites, occultants,
+    p, scene, solides, limites, occultants, jour: dessus?.jour,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
         let vx = 0, vz = 0;
@@ -564,7 +574,10 @@ export function construirePiece(p) {
             else { vx = (dx / n) * 1.3; vz = (dz / n) * 1.3; q.xc += vx * dt; q.zc += vz * dt; }
           }
         }
-        q.f.maj(q.xc, q.y ?? solSous(solides, q.xc, q.zc, 1), q.zc, vx, vz, camera, now, dt, 1, true);
+        // Ceux d'en haut : on ne les voit que si le plancher qui les porte est là.
+        const vu = !(dessus && (q.y ?? 0) > 2) || corps.y > dessus.H - 1;
+        if (vu !== q.vu) { q.f.montrer(vu); q.vu = vu; }
+        if (vu) q.f.maj(q.xc, q.y ?? solSous(solides, q.xc, q.zc, 1), q.zc, vx, vz, camera, now, dt, 1, true);
       }
       for (const b of pivots) {
         const pres = Math.hypot(corps.x - u, corps.z - d / 2) < 1.9;

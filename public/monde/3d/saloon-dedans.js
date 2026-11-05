@@ -5,7 +5,7 @@ import * as K from "./kit.js";
 import { Fabrique, nouvellesMatieres } from "./fabrique.js";
 import * as Mo from "./mobilier.js";
 import { creerFigurant } from "./perso.js";
-import { prepare, solSous } from "./physique.js";
+import { prepare, solSous, dedans } from "./physique.js";
 import { SALOON } from "./plan.js";
 
 export const H1 = 3.12, HT = 6.2;    // le plancher de l'étage, le haut des murs
@@ -14,7 +14,7 @@ const MURS = D.murs;
 const rectM = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
 
 // Le papier peint : un damas sombre, peint une fois, qui se répète.
-const papier = (fond, motif) => {
+export const papier = (fond, motif) => {
   const t = K.peinture(512, 512, (g, W) => {
     g.fillStyle = fond;
     g.fillRect(0, 0, W, W);
@@ -56,7 +56,7 @@ const papier = (fond, motif) => {
 };
 
 // Ce qu'on voit par les fenêtres : la rue et le désert, à contre-jour, un peu brûlés.
-const leDehors = () => K.peinture(2048, 1024, (g, W, H) => {
+export const leDehors = () => K.peinture(2048, 1024, (g, W, H) => {
   const c = g.createLinearGradient(0, 0, 0, H * 0.72);
   c.addColorStop(0, "#8fb6cf");
   c.addColorStop(0.7, "#e4dcc4");
@@ -131,6 +131,55 @@ const affiche = (titre, lignes, fond = "#e6d8b6", encre = "#2a1a10") => K.peintu
   lignes.forEach((l, i) => g.fillText(l, W / 2, 140 + i * 42));
 });
 
+// Un plancher : des lames coupées juste sur le contour, leurs joints dessinés dans le plan.
+export const lames = (Fb, poly, y, c, sens = "x") => {
+    const P = sens === "x" ? poly : poly.map(([x, z]) => [z, x]);
+    const LL = 0.2, n = P.length;
+    const vs = P.map((q) => q[1]);
+    const v0 = Math.min(...vs), v1 = Math.max(...vs);
+    const coupes = (v) => {
+      const out = [];
+      for (let i = 0; i < n; i += 1) {
+        const a = P[i], b = P[(i + 1) % n];
+        if (a[1] > v !== b[1] > v) out.push(a[0] + ((b[0] - a[0]) * (v - a[1])) / (b[1] - a[1]));
+      }
+      return out.sort((p, q) => p - q);
+    };
+    const pose = (ua, ub, ud, uc, va, vb, couleur, yy) => {
+      const P3 = (u, v) => (sens === "x" ? [u, yy, v] : [v, yy, u]);
+      const q = [P3(ua, va), P3(ub, vb), P3(uc, vb), P3(ud, va)];
+      const U = [[ua, va], [ub, vb], [uc, vb], [ud, va]];
+      const cc = [couleur[0] * 1.6, couleur[1] * 1.6, couleur[2] * 1.6];
+      if (sens === "x") Fb.quad("plancher", q[0], q[1], q[2], q[3], cc, U);
+      else Fb.quad("plancher", q[0], q[3], q[2], q[1], cc, [U[0], U[3], U[2], U[1]]);
+    };
+    let r = 0;
+    const JOINT = 0.012, sombre = [c[0] * 0.42, c[1] * 0.4, c[2] * 0.38];
+    for (let v = v0; v < v1 - 0.01; v += LL, r += 1) {
+      const va = v + JOINT, vb = Math.min(v + LL, v1), vm = (va + vb) / 2;
+      const M = coupes(vm);
+      let A = coupes(va), B = coupes(vb - 0.001), Z = coupes(v + 0.001);
+      if (A.length !== M.length) A = M;
+      if (B.length !== M.length) B = M;
+      if (Z.length !== M.length) Z = A;
+      for (let i = 0; i + 1 < M.length; i += 2) {
+        pose(Z[i], A[i], Z[i + 1], A[i + 1], v, va, sombre, y);
+        const pas = 2.9 + ((r * 0.61) % 1) * 1.4, dec = ((r * 0.37) % 1) * pas;
+        const uMin = Math.min(A[i], B[i]), uMax = Math.max(A[i + 1], B[i + 1]);
+        for (let u = Math.floor((uMin - dec) / pas) * pas + dec, k = 0; u < uMax; u += pas, k += 1) {
+          const a0 = Math.max(A[i], u + 0.006), a1 = Math.min(A[i + 1], u + pas - 0.006);
+          const b0 = Math.max(B[i], u + 0.006), b1 = Math.min(B[i + 1], u + pas - 0.006);
+          if (a1 <= a0 && b1 <= b0) continue;
+          const hasard = ((Math.sin(r * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
+          const t = 0.8 + hasard * 0.34;
+          pose(a0, b0, Math.max(a0, a1), Math.max(b0, b1), va, vb, [c[0] * t, c[1] * t * (0.97 + hasard * 0.05), c[2] * t], y);
+          const j = u + pas;
+          if (j > uMin && j < uMax) pose(Math.min(A[i + 1], Math.max(A[i], j - 0.006)), Math.min(B[i + 1], Math.max(B[i], j - 0.006)), Math.max(A[i], Math.min(A[i + 1], j + 0.006)), Math.max(B[i], Math.min(B[i + 1], j + 0.006)), va, vb, sombre, y);
+        }
+      }
+    }
+  };
+
 export function construireSaloon(p) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#150c07");
@@ -180,53 +229,6 @@ export function construireSaloon(p) {
   const socle = new Fabrique();    // ce qui ne s'efface jamais : le plancher, le mobilier
 
   // ---------------------------------------------------------------------------------------- le plancher
-  const lames = (Fb, poly, y, c, sens = "x") => {
-    const P = sens === "x" ? poly : poly.map(([x, z]) => [z, x]);
-    const LL = 0.2, n = P.length;
-    const vs = P.map((q) => q[1]);
-    const v0 = Math.min(...vs), v1 = Math.max(...vs);
-    const coupes = (v) => {
-      const out = [];
-      for (let i = 0; i < n; i += 1) {
-        const a = P[i], b = P[(i + 1) % n];
-        if (a[1] > v !== b[1] > v) out.push(a[0] + ((b[0] - a[0]) * (v - a[1])) / (b[1] - a[1]));
-      }
-      return out.sort((p, q) => p - q);
-    };
-    const pose = (ua, ub, ud, uc, va, vb, couleur, yy) => {
-      const P3 = (u, v) => (sens === "x" ? [u, yy, v] : [v, yy, u]);
-      const q = [P3(ua, va), P3(ub, vb), P3(uc, vb), P3(ud, va)];
-      const U = [[ua, va], [ub, vb], [uc, vb], [ud, va]];
-      const cc = [couleur[0] * 1.6, couleur[1] * 1.6, couleur[2] * 1.6];
-      if (sens === "x") Fb.quad("plancher", q[0], q[1], q[2], q[3], cc, U);
-      else Fb.quad("plancher", q[0], q[3], q[2], q[1], cc, [U[0], U[3], U[2], U[1]]);
-    };
-    let r = 0;
-    const JOINT = 0.012, sombre = [c[0] * 0.42, c[1] * 0.4, c[2] * 0.38];
-    for (let v = v0; v < v1 - 0.01; v += LL, r += 1) {
-      const va = v + JOINT, vb = Math.min(v + LL, v1), vm = (va + vb) / 2;
-      const M = coupes(vm);
-      let A = coupes(va), B = coupes(vb - 0.001), Z = coupes(v + 0.001);
-      if (A.length !== M.length) A = M;
-      if (B.length !== M.length) B = M;
-      if (Z.length !== M.length) Z = A;
-      for (let i = 0; i + 1 < M.length; i += 2) {
-        pose(Z[i], A[i], Z[i + 1], A[i + 1], v, va, sombre, y);
-        const pas = 2.9 + ((r * 0.61) % 1) * 1.4, dec = ((r * 0.37) % 1) * pas;
-        const uMin = Math.min(A[i], B[i]), uMax = Math.max(A[i + 1], B[i + 1]);
-        for (let u = Math.floor((uMin - dec) / pas) * pas + dec, k = 0; u < uMax; u += pas, k += 1) {
-          const a0 = Math.max(A[i], u + 0.006), a1 = Math.min(A[i + 1], u + pas - 0.006);
-          const b0 = Math.max(B[i], u + 0.006), b1 = Math.min(B[i + 1], u + pas - 0.006);
-          if (a1 <= a0 && b1 <= b0) continue;
-          const hasard = ((Math.sin(r * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
-          const t = 0.8 + hasard * 0.34;
-          pose(a0, b0, Math.max(a0, a1), Math.max(b0, b1), va, vb, [c[0] * t, c[1] * t * (0.97 + hasard * 0.05), c[2] * t], y);
-          const j = u + pas;
-          if (j > uMin && j < uMax) pose(Math.min(A[i + 1], Math.max(A[i], j - 0.006)), Math.min(B[i + 1], Math.max(B[i], j - 0.006)), Math.max(A[i], Math.min(A[i + 1], j + 0.006)), Math.max(B[i], Math.min(B[i + 1], j + 0.006)), va, vb, sombre, y);
-        }
-      }
-    }
-  };
   lames(socle, MURS, 0, [0.3, 0.17, 0.09], "x");
 
   // ---------------------------------------------------------------------------------------- les murs, avec leurs ouvertures
@@ -746,7 +748,10 @@ export function construireSaloon(p) {
         const ex = corps.x - q.xc, ez = corps.z - q.zc;
         const proche = ex * ex + ez * ez < 7 && Math.abs(corps.y - q.yc) < 1;
         const fx = proche ? ex : q.face ? q.face[0] - q.xc : 0, fz = proche ? ez : q.face ? q.face[1] - q.zc : 0;
-        q.f.maj(q.xc, q.yc, q.zc, vx, vz, camera, now, dt, 1, true, fx, fz);
+        const sur = q.yc > 2 ? occultants.find((o) => o.sous && dedans(o.poly, q.xc, q.zc)) : null;
+        const vu = !(sur && sur.opacite < 0.5);
+        if (vu !== q.vu) { q.f.montrer(vu); q.vu = vu; }
+        if (vu) q.f.maj(q.xc, q.yc, q.zc, vx, vz, camera, now, dt, 1, true, fx, fz);
       }
       const po = D.portes.battants;
       for (const b of pivots) {

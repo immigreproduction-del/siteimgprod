@@ -813,32 +813,6 @@ function annexe() {
 }
 
 // ---------------------------------------------------------------------------------------- la forge et la cabane
-function forge() {
-  const c = chantier("forgeAbri", { texture: "planches", mur: "#54392c", clair: "#8a6a44", plancher: "#7e5a38", sombre: "#332318", toit: "#5e4a3e", base: "#47301f", bois: "#3f2a1e" });
-  const { A, contour, groupe } = c;
-  // L'abri : ouvert au sud, adossé au grand mur.
-  const [x1, z1] = M(252, 83), [x2, z2] = M(312, 98);
-  A.carreau([[x1 - 0.2, 3.5, z1 - 0.2], [x2 + 0.2, 3.5, z1 - 0.2], [x2 + 0.2, 3, z2 + 0.2], [x1 - 0.2, 3, z2 + 0.2]]);
-  for (const x of [x1, (x1 + x2) / 2, x2]) A.poteau(x, z2, 0, 3, { jambes: [[0, -1]], l: 0.22 });
-  for (const x of [x1, x2]) A.boite(0.1, 3, z2 - z1, A.m.mur, groupe).position.set(x, 1.5, (z1 + z2) / 2);
-  A.boite(x2 - x1, 3.2, 0.1, A.m.mur, groupe).position.set((x1 + x2) / 2, 1.6, z1);
-  // L'enclume sur son billot, le foyer de briques et son tuyau, le baquet.
-  const [ax, az] = M(272, 92);
-  const billot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.65, 10), A.bois("#6f4a2e", { debout: true, nb: 7 }));
-  billot.position.set(ax, 0.33, az);
-  billot.castShadow = true;
-  groupe.add(billot);
-  const fer = A.uni("#3a3a3e");
-  A.boite(0.56, 0.22, 0.2, fer, groupe).position.set(ax, 0.76, az);
-  A.boite(0.28, 0.14, 0.14, fer, groupe, null).position.set(ax + 0.28, 0.82, az);
-  A.boite(1.4, 1, 1.1, A.uni("#8c5a44"), groupe).position.set(x1 + 1.3, 0.5, z1 + 0.8);
-  A.tuyau(x1 + 1.3, z1 + 0.8, 1, 4.6);
-  A.tonneau(x2 - 1, 0, z2 - 0.6);
-  A.tonneau(x2 - 1.8, 0, z2 - 0.5);
-  c.hOcc = 3.6;
-  return c;
-}
-
 function cabane() {
   const c = chantier("cabane", { texture: "planches", mur: "#8e4a36", clair: "#c9a976", plancher: "#8b6239", sombre: "#4a3a2c", toit: "#5e4a3e", base: "#6d4a30", bois: "#6f5234" });
   const { A, contour } = c;
@@ -854,7 +828,7 @@ export function batiments() {
     hotel(), armurier(), barbier(), poste(), pompesFunebres(), remise(), bâtimentC(), magasin(), banque(), maisonBleue(),
     maisonEst("maisonE1", { texture: "clins", mur: "#7c3a2e", clair: "#d9c294", plancher: "#9a7043", sombre: "#4b3026", toit: "#5f5048", base: "#5e2c22", bois: "#3f4f58", volets: "#3a2c26", rampe: "#d9c294" }, "ASSAY OFFICE", 5.8),
     maisonEst("maisonE2", { texture: "clins", mur: "#8f877b", clair: "#e0d3b2", plancher: "#9a7043", sombre: "#4b4036", toit: "#6a5240", base: "#6f675c", bois: "#7a4a30", rampe: "#e0d3b2" }, "LAND OFFICE", 4.2),
-    gare(), docteur(), annexe(), forge(), cabane(),
+    gare(), docteur(), annexe(), cabane(),
   ];
   liste.forEach((c, i) => patiner(c, i + 1));
   return liste;

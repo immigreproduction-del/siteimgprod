@@ -170,7 +170,7 @@ export function bazar() {
       boite(0.1, 0.1, 0.03, A.uni("#c9a24c"), g, null).position.set(0, 0.42, 0.3);
     },
     foin: (g) => {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.85), K.toon("#ffffff", { garde: 1, pied: 0, map: paille() }));
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.85), K.toon("#cfc3a4", { garde: 1, pied: 0, map: paille() }));
       b.position.y = 0.35;
       b.castShadow = b.receiveShadow = true;
       g.add(b);
@@ -179,7 +179,7 @@ export function bazar() {
     tas: (g) => {
       // Un tas de ballots, comme sur le dessin : trois dessous, deux dessus.
       for (const [x, y, z, a] of [[-0.85, 0, 0, 0.05], [0.65, 0, 0.05, -0.04], [-0.05, 0.7, 0, 0.1]]) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.85), K.toon("#ffffff", { garde: 1, pied: 0, map: paille() }));
+        const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.85), K.toon("#cfc3a4", { garde: 1, pied: 0, map: paille() }));
         b.position.set(x, y + 0.35, z);
         b.rotation.y = a;
         b.castShadow = b.receiveShadow = true;

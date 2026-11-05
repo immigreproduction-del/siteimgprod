@@ -69,11 +69,26 @@ export const PIECES = {
     nom: "Hôtel", entree: { x: M(500, 283)[0], z: M(500, 283)[1], nx: 0, nz: -1, l: 1.6 }, w: 11, d: 10, h: 3.3, u: -1, largeurPorte: 1.5,
     mur: { texture: "clins", couleur: "#b98a55" }, sol: "#9a7043",
     meubles: [
-      { t: "comptoir", x: 2.6, z: -2.8, w: 4 }, { t: "etagere", x: 2.6, z: -4.6, w: 3.6, avec: "cles" }, { t: "escalier", x: -4.5, z: -2.5, d: 4 },
+      { t: "comptoir", x: 2.6, z: -2.8, w: 4 }, { t: "etagere", x: 2.6, z: -4.6, w: 3.6, avec: "cles" },
       { t: "tapis", x: 0, z: 1.2, w: 4.5, d: 3.2, couleur: "#3f5f6a" }, { t: "table", x: 0, z: 1.2, avec: "verres" }, { t: "chaise", x: -1.1, z: 1.2, q: 1 }, { t: "chaise", x: 1.1, z: 1.2, q: 3 },
       { t: "banc", x: 4.7, z: 2, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.6 }, { t: "tableau", x: -1.5, z: -4.95, w: 1.5, l: 1, y: 1.6, texte: "CHAMBRES\n5 KP LA NUIT" }, { t: "fenetre", x: 5.45, z: -1, q: 3 }, { t: "fenetre", x: -5.45, z: 2.5, q: 1 },
     ],
-    gens: [{ x: 2.6, z: -3.7, g: 7, va: [1.4, -3.7] }, { x: 1.1, z: 2.2, g: 12 }],
+    gens: [{ x: 2.6, z: -3.7, g: 7, va: [1.4, -3.7] }, { x: 1.1, z: 2.2, g: 12 }, { x: -2, z: -4.25, g: 61, y: 3.3, va: [4, -4.25] }, { x: 1.6, z: 0.8, g: 63, y: 3.3 }],
+    // Trois chambres sur le couloir, un escalier clos qui y mène.
+    etage: {
+      h: 3.3, papier: ["#4c2a24", "#68402f"], rideau: "#3f5a6a",
+      esc: { x1: -5.35, x2: -4, z0: 1.3, z1: -3.5, cotes: [0, 1] },
+      cloisons: [[-3.7, -3.5, 5.5, -3.5, [1.7, 4.9, 7.9]], [-3.7, -3.5, -3.7, 1.3, []], [-5.5, 1.3, -3.7, 1.3, []], [-0.2, -3.5, -0.2, 5, []], [2.8, -3.5, 2.8, 5, []]],
+      meubles: [
+        { t: "lit", x: -2.2, z: 3.8, a: Math.PI, couv: "#8a3a30" }, { t: "commode", x: -3, z: -3.15 }, { t: "chaise", x: -1, z: 1.2, a: 0.5 }, { t: "tapis", x: -2.2, z: 1.4, w: 1.8, d: 1.2, c: "#7a3a2a" },
+        { t: "coffre", x: -4.6, z: 4.5 },
+        { t: "lit", x: 1.3, z: 3.8, a: Math.PI, couv: "#3f5a6a" }, { t: "commode", x: 2, z: -3.15 }, { t: "chaise", x: 0.4, z: -0.5, a: -0.6 }, { t: "tapis", x: 1.3, z: 1.4, w: 1.8, d: 1.2, c: "#3f5a6a", c2: "#2f4450" },
+        { t: "lit", x: 4.15, z: 3.8, a: Math.PI, couv: "#6a5a30" }, { t: "commode", x: 3.6, z: -3.15 }, { t: "armoire", x: 5.2, z: 0.6, a: -Math.PI / 2 },
+        { t: "tapis", x: 1, z: -4.25, w: 8, d: 0.9, c: "#5a2a24", c2: "#6e3a2a" }, { t: "coffre", x: 4.8, z: -4.68 },
+      ],
+      fenetres: [[2, 7.7], [2, 4.2], [2, 1.35], [1, 0.75], [1, 6], [3, 2], [0, 1.6]],
+      lampes: [[-2.2, 0.5], [1.3, 0.5], [4.1, 0.5], [1, -4.25]],
+    },
   },
   armurier: {
     nom: "Armurier", entree: { x: M(581.5, 283)[0], z: M(581.5, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7, d: 10, h: 3.3, u: 0, largeurPorte: 1.2,
@@ -126,9 +141,24 @@ export const PIECES = {
     mur: { texture: "clins", couleur: "#c9a25a" }, sol: "#9a7043",
     meubles: [
       { t: "comptoir", x: -1, z: -2.4, w: 6 }, { t: "comptoir", x: -5.4, z: -0.2, q: 1, w: 3.4 }, { t: "etagere", x: -1, z: -4.65, w: 9, avec: "boites" }, { t: "etagere", x: -6.3, z: 0.6, q: 1, w: 3.6, avec: "bouteilles" }, { t: "etagere", x: 6.3, z: -1, q: 3, w: 6, avec: "boites" },
-      { t: "tonneau", x: 3, z: 0.2 }, { t: "tonneau", x: 4, z: 0.7 }, { t: "sacs", x: 4.8, z: -3.8 }, { t: "caisse", x: -3.2, z: 3.5 }, { t: "caisse", x: 3.5, z: 3.6 }, { t: "table2", x: 0.4, z: 1.2 }, { t: "mannequin", x: -2.2, z: 1.3 }, { t: "lustre", x: -1, z: 0, y: 2.8 },
+      { t: "tonneau", x: 3, z: 0.2 }, { t: "tonneau", x: 3.1, z: 1.3 }, { t: "sacs", x: 5.3, z: 2.6 }, { t: "caisse", x: -3.2, z: 3.5 }, { t: "caisse", x: 3.5, z: 3.6 }, { t: "table2", x: 0.4, z: 1.2 }, { t: "mannequin", x: -2.2, z: 1.3 }, { t: "lustre", x: -1, z: 0, y: 2.8 },
     ],
-    gens: [{ x: -1, z: -3.4, g: 19, va: [1.6, -3.4] }, { x: 2.8, z: 2, g: 24, va: [0.4, 2.3] }],
+    gens: [{ x: -1, z: -3.4, g: 19, va: [1.6, -3.4] }, { x: 2.8, z: 2, g: 24, va: [0.4, 2.3] }, { x: 0.5, z: 3, g: 69, y: 3.5, va: [2.5, -1.5] }],
+    etage: {
+      h: 3.5, papier: ["#57482c", "#6c5a36"], rideau: "#6a5a30",
+      esc: { x1: 4.4, x2: 5.75, z0: -4.2, z1: 0.3, cotes: [1, 0] },
+      gardes: [[[4.3, 0.3], [4.3, -4.2]], [[4.3, -4.2], [5.85, -4.2]], [[5.85, -4.2], [5.85, 0.3]]],
+      cloisons: [[-1, -5, -1, 5, [7]]],
+      meubles: [
+        { t: "rayons", x: 1.8, z: -4.7, w: 2.4 }, { t: "caisse", x: 0.2, z: 0.2, a: 0.2 }, { t: "caisse", x: 1.2, z: 0.3, s: 0.62, a: -0.2 }, { t: "caisse", x: 0.3, z: 1.3, s: 0.68, a: 0.5 },
+        { t: "tonneau", x: 3, z: 3.8 }, { t: "tonneau", x: 3.9, z: 3.9 }, { t: "tonneau", x: 3.4, z: 2.9 }, { t: "sacs", x: 0.9, z: 4 }, { t: "sacs", x: 5.3, z: 3.7 },
+        { t: "caisse", x: 2.8, z: -2.9, a: 0.1 }, { t: "caisse", x: 2.7, z: -1.8, s: 0.6, a: -0.3 },
+        { t: "lit", x: -3.8, z: 3.8, a: Math.PI, couv: "#6a4a3a" }, { t: "commode", x: -2.2, z: -4.7 }, { t: "armoire", x: -6.1, z: -0.5, a: Math.PI / 2 }, { t: "chaise", x: -2.2, z: 2, a: 0.8 }, { t: "tapis", x: -3.8, z: 1, w: 2.2, d: 1.5, c: "#6a4a3a", c2: "#54392a" },
+        { t: "table", x: -3.8, z: -2.4 }, { t: "chaise", x: -5, z: -2.4, a: Math.PI / 2 }, { t: "chaise", x: -2.6, z: -2.4, a: -Math.PI / 2 },
+      ],
+      fenetres: [[2, 4.5], [2, 10.3], [0, 2.7], [0, 7.5], [1, 7.5], [3, 4]],
+      lampes: [[1.5, 1], [-3.8, 0.5]],
+    },
   },
   banque: {
     nom: "Banque", entree: { x: M(590, 430)[0], z: M(590, 430)[1], nx: 0, nz: 1, l: 1.8 }, w: 15, d: 10, h: 4, u: 0, largeurPorte: 1.7,
@@ -138,7 +168,20 @@ export const PIECES = {
       { t: "tapis", x: 0, z: 2, w: 5, d: 4.4, couleur: "#3f6a4a" }, { t: "banc", x: -6.9, z: 2.6, q: 1 }, { t: "banc", x: 6.9, z: 2.6, q: 3 }, { t: "lustre", x: 0, z: 1.5, y: 3.1 }, { t: "lustre", x: 0, z: -3, y: 3.1 },
       { t: "tableau", x: -7.45, z: -3.5, q: 1, w: 1.6, l: 1, y: 1.8, texte: "BANK OF\nARMADILLO" },
     ],
-    gens: [{ x: -3, z: -2.2, g: 26, va: [-1.2, -2.2] }, { x: 3.2, z: -2.2, g: 28 }, { x: 0, z: 1, g: 31 }],
+    gens: [{ x: -3, z: -2.2, g: 26, va: [-1.2, -2.2] }, { x: 3.2, z: -2.2, g: 28 }, { x: 0, z: 1, g: 31 }, { x: 2, z: -3.6, g: 65, y: 4 }, { x: -3, z: -1.9, g: 67, y: 4, va: [-6, -1.9] }],
+    etage: {
+      h: 4, papier: ["#2c4034", "#3e5a48"], rideau: "#2f4a3a",
+      esc: { x1: 5.7, x2: 7.1, z0: -4.2, z1: 1, cotes: [1, 0] },
+      cloisons: [[5.5, -5, 5.5, 5, [8]], [-1.5, -5, -1.5, 5, [5]]],
+      meubles: [
+        { t: "bureau", x: 2, z: -2.6 }, { t: "chaise", x: 2, z: -3.5, a: Math.PI }, { t: "rayons", x: 2, z: -4.72, w: 2.4 }, { t: "chaise", x: 1.2, z: -1.4 }, { t: "chaise", x: 2.8, z: -1.4 },
+        { t: "tapis", x: 2, z: -1.8, w: 4, d: 3.2, c: "#3f6a4a", c2: "#2f5038" }, { t: "poele", x: 4.8, z: 3.8 }, { t: "armoire", x: -0.8, z: 4.6, a: Math.PI }, { t: "table", x: 2, z: 2.6 }, { t: "chaise", x: 0.9, z: 2.6, a: Math.PI / 2 }, { t: "chaise", x: 3.1, z: 2.6, a: -Math.PI / 2 },
+        { t: "rayons", x: -5.9, z: -3.4, w: 2.4 }, { t: "rayons", x: -3.3, z: -3.4, w: 2.4 }, { t: "rayons", x: -5.9, z: -0.6, w: 2.4 }, { t: "rayons", x: -3.3, z: -0.6, w: 2.4 }, { t: "rayons", x: -5.9, z: 2, w: 2.4 }, { t: "rayons", x: -3.3, z: 2, w: 2.4 },
+        { t: "caisse", x: -6.9, z: 4.3, s: 0.62 }, { t: "coffre", x: 6.5, z: 4.66 },
+      ],
+      fenetres: [[2, 5.5], [2, 12], [0, 9.5], [0, 3], [3, 5], [1, 8]],
+      lampes: [[2, -1], [2, 2.6], [-4.5, -1.9], [-4.5, 3.4], [6.5, 3]],
+    },
   },
   maisonBleue: {
     nom: "Rooms", entree: { x: M(733, 430)[0], z: M(733, 430)[1], nx: 0, nz: 1, l: 1.4 }, w: 9, d: 9, h: 3.2, u: 0, largeurPorte: 1.25,
@@ -146,7 +189,19 @@ export const PIECES = {
     meubles: [
       { t: "lit", x: -3.2, z: -3 }, { t: "lit", x: 3.2, z: -3 }, { t: "armoire", x: 0, z: -4.1 }, { t: "table", x: 0, z: 0.4, avec: "verres" }, { t: "chaise", x: -1.1, z: 0.4, q: 1 }, { t: "chaise", x: 1.1, z: 0.4, q: 3 }, { t: "tapis", x: 0, z: 0.4, w: 3, d: 2.6, couleur: "#8e3425" }, { t: "poele", x: -3.8, z: 2.2 }, { t: "fenetre", x: 4.45, z: 0, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.5 },
     ],
-    gens: [{ x: 1.1, z: 1.5, g: 33 }],
+    gens: [{ x: 1.1, z: 1.5, g: 33 }, { x: -1, z: 2, g: 71, y: 3.2 }],
+    etage: {
+      h: 3.2, papier: ["#39505c", "#4a6673"], rideau: "#5f4a30",
+      esc: { x1: 3, x2: 4.35, z0: 3.2, z1: -1.2, cotes: [1, 0] },
+      gardes: [[[2.9, -1.2], [2.9, 3.2]], [[2.9, 3.2], [4.5, 3.2]]],
+      cloisons: [[-4.5, 0, 2.9, 0, [6]]],
+      meubles: [
+        { t: "lit", x: -3.4, z: -3.3, couv: "#8a3a30" }, { t: "lit", x: 0.9, z: -3.3, couv: "#3f5a6a" }, { t: "commode", x: -1.2, z: -4.2 }, { t: "chaise", x: 0, z: -1, a: 0.7 }, { t: "tapis", x: -1.5, z: -1.8, w: 2, d: 1.4, c: "#7a3a2a" },
+        { t: "lit", x: -3.6, z: 3.3, a: Math.PI, couv: "#6a5a30" }, { t: "armoire", x: -4.15, z: 1, a: Math.PI / 2 }, { t: "table", x: 0.9, z: 2.6 }, { t: "chaise", x: -0.3, z: 2.6, a: Math.PI / 2 }, { t: "tapis", x: -1, z: 2.2, w: 2, d: 1.4, c: "#3f5a6a", c2: "#2f4450" },
+      ],
+      fenetres: [[0, 3.1], [2, 6.9], [2, 3.5], [3, 6.5], [3, 2.5], [1, 7.6]],
+      lampes: [[-1.5, -2], [-1, 2.4]],
+    },
   },
   essai: {
     nom: "Assay Office", entree: { x: M(881, 346)[0], z: M(881, 346)[1], nx: 1, nz: 0, l: 1.3 }, w: 7.5, d: 9, h: 3, u: 0, largeurPorte: 1.15,
@@ -195,13 +250,70 @@ export function emprise(m) {
 
 const EP = 0.5;
 // Ce qui arrête le perso dans une pièce : les quatre murs, la porte restant ouverte, et les meubles.
+export const nbMarches = (e) => Math.round(e.h / 0.18);
+// Le plancher du haut autour de sa trémie : quatre morceaux au plus.
+export function trouEtage(p) {
+  const { w, d, etage: e } = p, s = e.esc;
+  let x1 = s.x1 - 0.1, x2 = s.x2 + 0.1;
+  if (x1 + w / 2 < 0.4) x1 = -w / 2;
+  if (w / 2 - x2 < 0.4) x2 = w / 2;
+  const z1 = Math.min(s.z0, s.z1), z2 = Math.max(s.z0, s.z1);
+  const morceaux = [[-w / 2, -d / 2, x1, d / 2], [x2, -d / 2, w / 2, d / 2], [x1, -d / 2, x2, z1], [x1, z2, x2, d / 2]].filter(([a, b, c, f]) => c - a > 0.03 && f - b > 0.03);
+  return { x1, x2, z1, z2, morceaux };
+}
+export function marchesEtage(e) {
+  const n = nbMarches(e), s = e.esc, dz = (s.z1 - s.z0) / n, dy = e.h / n;
+  return Array.from({ length: n }, (_, k) => {
+    const za = s.z0 + k * dz, zb = za + dz;
+    return { poly: rect(s.x1, Math.min(za, zb), s.x2, Math.max(za, zb)), y0: 0, y1: (k + 1) * dy, nom: "marche" };
+  });
+}
+export const DIM_ETAGE = { lit: [1.1, 2.1, 1.2], commode: [1.05, 0.52, 1.2], chaise: [0.44, 0.44, 1], bureau: [1.7, 0.84, 1], armoire: [1.28, 0.58, 2.2], caisse: [0.8, 0.8, 1], tonneau: [0.7, 0.7, 1], rayons: [2.4, 0.45, 2.2], table: [1.24, 1.24, 1], poele: [0.72, 0.72, 2], sacs: [1.2, 0.9, 0.8], coffre: [0.92, 0.54, 0.7] };
+export const murHaut = (p) => (p.etage ? p.etage.h + 3.2 : p.h);
+function solidesEtage(p) {
+  const e = p.etage, H = e.h, HM = H + 3.2, s = e.esc, out = [];
+  const bande = (a, b, ep, y0, y1, nom) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (-(b[1] - a[1]) / L) * ep * 0.5, nz = ((b[0] - a[0]) / L) * ep * 0.5;
+    out.push({ poly: [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], y0, y1, nom });
+  };
+  out.push(...marchesEtage(e));
+  for (const [x1, z1, x2, z2] of trouEtage(p).morceaux) out.push({ poly: rect(x1, z1, x2, z2), y0: H - 0.25, y1: H, nom: "plancher" });
+  for (const [a, b] of e.gardes || []) bande(a, b, 0.14, H, H + 1.2, "balustrade");
+  (s.cotes || [1, 1]).forEach((c, k) => {
+    if (!c) return;
+    const x = k ? s.x2 + 0.03 : s.x1 - 0.03;
+    bande([x, s.z0], [x, s.z1], 0.1, 0, H + 1.1, "rampe");
+  });
+  for (const [x1, z1, x2, z2, portes] of e.cloisons || []) {
+    const L = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / L, uz = (z2 - z1) / L;
+    let u = 0;
+    for (const t of [...portes].sort((a, b) => a - b)) {
+      if (t - 0.5 > u) bande([x1 + ux * u, z1 + uz * u], [x1 + ux * (t - 0.5), z1 + uz * (t - 0.5)], 0.16, H, HM, "cloison");
+      u = t + 0.5;
+    }
+    if (L > u) bande([x1 + ux * u, z1 + uz * u], [x2, z2], 0.16, H, HM, "cloison");
+  }
+  for (const m of e.meubles) {
+    const dim = DIM_ETAGE[m.t];
+    if (!dim) continue;
+    const tourne = Math.abs(Math.sin(m.a ?? 0)) > 0.7;
+    const lx = (tourne ? dim[1] : dim[0]) / 2, lz = (tourne ? dim[0] : dim[1]) / 2;
+    out.push({ poly: rect(m.x - lx, m.z - lz, m.x + lx, m.z + lz), y0: H, y1: H + dim[2], nom: m.t });
+  }
+  return out;
+}
 export function solidesPiece(p) {
-  const { w, d, h, u, largeurPorte: l } = p;
+  const { w, d, u, largeurPorte: l } = p;
+  const h = murHaut(p);
   const R = (x1, z1, x2, z2, y1, nom) => ({ poly: rect(x1, z1, x2, z2), y0: 0, y1, nom });
   const out = [
     R(-w / 2 - EP, -d / 2 - EP, w / 2 + EP, -d / 2, h, "mur"), R(-w / 2 - EP, -d / 2, -w / 2, d / 2 + EP, h, "mur"), R(w / 2, -d / 2, w / 2 + EP, d / 2 + EP, h, "mur"),
     R(-w / 2, d / 2, u - l / 2, d / 2 + EP, h, "mur"), R(u + l / 2, d / 2, w / 2, d / 2 + EP, h, "mur"),
   ];
+  if (p.etage) {
+    out.push({ poly: rect(u - l / 2, d / 2, u + l / 2, d / 2 + EP), y0: 2.7, y1: h, nom: "linteau" });
+    out.push(...solidesEtage(p));
+  }
   for (const m of p.meubles) {
     if (SANS_OBSTACLE.has(m.t)) continue;
     const e = emprise(m);

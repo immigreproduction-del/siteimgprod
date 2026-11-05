@@ -311,6 +311,26 @@ export function creerVie(scene, decor, solides) {
     return { h, cible: null, attend: 3 + i * 6 };
   });
   const [ex1, ez1] = M(ENCLOS.x1, ENCLOS.y1), [ex2, ez2] = M(ENCLOS.x2, ENCLOS.y2);
+  // Ceux du paddock de la grange.
+  {
+    const E = P.ENCLOS_GRANGE, [a1, b1] = M(E.x1, E.y1), [a2, b2] = M(E.x2, E.y2);
+    [[212, 44, 1.2, 2], [230, 70, 3.6, 6]].forEach(([px, py, a, robe], i) => {
+      const h = troupeau.faire({ robe, tenue: "nue", mange: true, echelle: 0.93 });
+      const [x, z] = M(px, py);
+      h.poser(x, hauteurFine(x, z), z, a);
+      libres.push({ h, cible: null, attend: 6 + i * 9, enc: [a1, b1, a2, b2] });
+    });
+  }
+  // Ceux des stalles : le nez vers l'allée. On ne les dessine que si l'on passe par là, ils sont derrière de grands murs.
+  const enStalle = P.GRANGE.chevaux.map(([k, s], i) => {
+    const G = P.GRANGE;
+    const h = troupeau.faire({ robe: [4, 0, 7, 3][i], tenue: "nue", echelle: 0.92 });
+    // Il regarde vers l'allée, la tête au-dessus du portillon.
+    h.poser(G.stalles[k], 0.03, G.zc + s * (G.allee + 1.5), s > 0 ? Math.PI / 2 : -Math.PI / 2);
+    h.tenueCou = 0.4;
+    h.groupe.visible = false;
+    return h;
+  });
 
   // ---- La diligence : elle vient de l'est, s'arrête devant l'hôtel une bonne minute, repart au nord. Au pas en ville, au petit trot dehors.
   const pPoint = (l) => l.map(([x, y]) => { const [wx, wz] = M(x, y); return new THREE.Vector3(wx, 0, wz); });
@@ -418,6 +438,13 @@ export function creerVie(scene, decor, solides) {
     // Les lumières qui voyagent : la lanterne de la locomotive, les lampes des voitures, les lanternes de la diligence. Le soir seulement.
     lampesMobiles(etat) {
       const liste = [];
+      {
+        const [fx, fy, fz] = P.GRANGE.forge.feu;
+        liste.push({ x: fx, y: fy + 0.5, z: fz, r: 9, c: [1, 0.44, 0.16], i: 3.4, phase: 21 });
+        const G = P.GRANGE;
+        // Les lanternes de l'allée et de la grange : allumées même le jour, il y fait sombre.
+        for (const x of [G.x0 + (G.x1 - G.x0) * 0.35, G.x0 + (G.x1 - G.x0) * 0.72]) liste.push({ x, y: 2.95, z: G.zc, r: 8.5, c: [1, 0.68, 0.36], i: 2.6, phase: 7 + x });
+      }
       if (etat.lampes < 0.02) return liste;
       if (train.present) {
         const L = rame.loco.g.userData;
@@ -539,12 +566,19 @@ export function creerVie(scene, decor, solides) {
       {
         const T = now / 1000;
         for (const h of attaches) h.vivre(dt, T, corps.x, corps.z);
+        {
+          const G = P.GRANGE, pres = corps.x > G.x0 - 7 && corps.x < G.x1 + 1 && corps.z > G.z0 - 1 && corps.z < G.z1 + 1;
+          for (const h of enStalle) {
+            if (h.groupe.visible !== pres) h.groupe.visible = pres;
+            if (pres) h.vivre(dt, T, corps.x, corps.z);
+          }
+        }
         for (const l of libres) {
           const h = l.h;
           if (l.attend > 0) {
             l.attend -= dt;
             h.vitesse = Math.max(0, h.vitesse - dt * 1.4);
-            if (l.attend <= 0) l.cible = [ex1 + Math.random() * (ex2 - ex1), ez1 + Math.random() * (ez2 - ez1)];
+            if (l.attend <= 0) { const q = l.enc || [ex1, ez1, ex2, ez2]; l.cible = [q[0] + Math.random() * (q[2] - q[0]), q[1] + Math.random() * (q[3] - q[1])]; }
           } else if (l.cible) {
             const dx = l.cible[0] - h.x, dz = l.cible[1] - h.z, d = Math.hypot(dx, dz);
             if (d < 1) { l.cible = null; l.attend = 12 + Math.random() * 30; }

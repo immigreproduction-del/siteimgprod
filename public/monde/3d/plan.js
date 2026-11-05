@@ -163,7 +163,6 @@ export const BATIMENTS = [
     id: "maisonE2", nom: "Maison", couleur: GRIS, h: 4.2, toit: "pente", faite: "ew", poly: rect(879, 397, 966, 450),
     face: { dir: "o", at: 879, de: 397, a: 450 }, porche: rect(863, 397, 879, 448), deckH: 0.2, auvent: 3, poteaux: rang([864.5, 399], [864.5, 446], 2),
   },
-  { id: "forgeAbri", nom: "Forge", couleur: GRIS, h: 3, toit: "plat", poly: rect(252, 83, 312, 98) },
   { id: "remise", nom: "Remise des pompes funèbres", couleur: BOIS, h: 2.7, toit: "pente", faite: "ns", poly: rect(783, 205, 803, 262) },
   { id: "cabane", nom: "Cabane", couleur: ROUGE, h: 2.6, toit: "pente", faite: "ew", poly: rect(381, 82, 401, 102) },
 ];
@@ -291,9 +290,8 @@ export const SALOON = {
 
 // Clôtures et murets : des lignes de points, chacune avec sa hauteur.
 export const MURETS = [
-  { nom: "enclos de la forge", couleur: ROUGE, h: 2.2, e: 3, points: [[330, 100], [248, 100], [248, 15], [350, 15], [350, 100]] },
-  { nom: "stalle", couleur: SOMBRE, h: 2, e: 3, points: [[283, 18], [283, 48]] },
-  { nom: "stalle", couleur: SOMBRE, h: 2, e: 3, points: [[315, 18], [315, 48]] },
+  { nom: "paddock", couleur: BOIS, h: 1.1, e: 1.5, points: [[226, 98], [192, 98], [192, 18], [250, 18]] },
+  { nom: "paddock", couleur: BOIS, h: 1.1, e: 1.5, points: [[246, 98], [250, 98]] },
   { nom: "porcherie", couleur: BOIS, h: 1, e: 1.5, points: [[-34, 96], [-34, 170], [30, 170], [30, 96], [-34, 96]] },
   { nom: "clôture de la gare", couleur: BOIS, h: 1.1, e: 1.5, points: [[138, 34], [92, 34], [92, -60], [170, -60], [170, 34], [152, 34]] },
   { nom: "ruine", couleur: GRIS, h: 1.4, e: 4, points: [[930, 497], [982, 547], [997, 532], [1047, 578], [980, 647], [937, 603], [878, 518]] },
@@ -311,6 +309,21 @@ export const ECHELLES = [
   { nom: "château d'eau", x: CH_XZ[0] + COURSIVE.demi + 0.24, z: CH_XZ[1], nx: 1, nz: 0, y0: 0, y1: CH_Y, sx: CH_XZ[0] + COURSIVE.demi - 0.4, sz: CH_XZ[1] },
   { nom: "échafaudage", x: EF[0] - 1.6, z: EF[1] + 1.9, nx: -0.675, nz: 0.737, y0: 0, y1: ECHAFAUDAGE.y, sx: EF[0] - 1.12, sz: EF[1] + 1.38 },
 ];
+/* La grange du nord : tout en mètres de la ville. L'allée va d'ouest en est, les stalles de chaque côté, le fenil au-dessus. */
+export const GRANGE = (() => {
+  const [x0, z0] = versMonde(250, 15), [x1, z1] = versMonde(350, 100);
+  const L = x1 - x0, zc = (z0 + z1) / 2;
+  const stalles = [0, 1, 2, 3].map((k) => x0 + 0.8 + ((k + 0.5) * (L - 1.6)) / 4);
+  const large = 5.2, demi = 4.6;
+  return {
+    x0, z0, x1, z1, zc, hMur: 4.3, hFaite: 9.4, H: 3.1, allee: 1.75, demiPorte: 1.9, stalles, xEchelle: x0 + L * 0.5, xPont: x1 - 2.2, largePont: 1.3,
+    forge: { large, demi, hHaut: 3.9, hBas: 3, enclume: [x1 + 2.6, zc + 0.9], baquet: [x1 + 3.5, zc + 1.8], meule: [x1 + 1.1, zc + 3.1], feu: [x1 + large * 0.52, 1.1, zc - demi + 1.05] },
+    // Les chevaux dans leur stalle : [numéro de la stalle, côté].
+    chevaux: [[0, 1], [2, 1], [1, -1], [3, -1]],
+  };
+})();
+ECHELLES.push({ nom: "fenil", x: GRANGE.xEchelle, z: GRANGE.zc + GRANGE.allee - 0.42, nx: 0, nz: -1, y0: 0, y1: GRANGE.H, sx: GRANGE.xEchelle, sz: GRANGE.zc + GRANGE.allee + 0.55 });
+export const ENCLOS_GRANGE = { x1: 198, x2: 244, y1: 24, y2: 92 };
 export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
 export const POTENCE = {
   poly: rect(888, 182, 943, 216), h: 1.8,
@@ -385,7 +398,7 @@ export const BAZAR = [
   // La porcherie, à l'ouest.
   { t: "abreuvoir", x: 0, y: 106, a: 0.1 }, { t: "cochon", x: -14, y: 130, a: 0.5 }, { t: "cochon", x: 8, y: 145, a: 2.5 }, { t: "cochon", x: 16, y: 118, a: 4.1 }, { t: "cochon", x: -20, y: 152, a: 3 },
   // Près de la forge et de la grange.
-  { t: "planches", x: 360, y: 120, a: 0.1 }, { t: "tonneau", x: 356, y: 106 }, { t: "foin", x: 372, y: 62, a: 0.3 }, { t: "foin", x: 388, y: 70, a: -0.2 },
+  { t: "planches", x: 360, y: 120, a: 0.1 }, { t: "tonneau", x: 356, y: 106 }, { t: "foin", x: 408, y: 40, a: 0.3 }, { t: "foin", x: 416, y: 56, a: -0.2 },
 ];
 export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411 }, { x: 510, y: 411 }, { x: 640, y: 411 }, { x: 765, y: 411 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
@@ -419,7 +432,7 @@ let nature = null, libreCache = null;
 export function libreDe() {
   if (libreCache) return libreCache;
   const boites = BATIMENTS.flatMap((b) => [b.poly, b.porche, ...(b.marches || []).map((m) => m.poly)].filter(Boolean))
-    .concat(MURETS.map((m) => m.points), [RUINE, PLATEFORME.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
+    .concat(MURETS.map((m) => m.points), [rect(192, 12, 392, 102), RUINE, PLATEFORME.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
     .map((poly) => {
       const pts = poly.map(([x, y]) => versMonde(x, y));
       return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
@@ -515,6 +528,56 @@ export function solides() {
       const nx = -(y2 - y1) / len * m.e / 2, ny = (x2 - x1) / len * m.e / 2;
       out.push(prisme([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], 0, m.h, m.nom));
     }
+  }
+  {
+    const G = GRANGE, F0 = G.forge;
+    const R = (x1, z1, x2, z2, y0, y1, nom) => out.push({ poly: [[Math.min(x1, x2), Math.min(z1, z2)], [Math.max(x1, x2), Math.min(z1, z2)], [Math.max(x1, x2), Math.max(z1, z2)], [Math.min(x1, x2), Math.max(z1, z2)]], y0, y1, nom });
+    const { x0, z0, x1, z1, zc, hMur, hFaite, H, allee, demiPorte, xEchelle, xPont, largePont } = G;
+    const e = 0.16;
+    R(x0, z0 - e, x1, z0, 0, hMur, "grange");
+    R(x0, z1, x1, z1 + e, 0, hMur, "grange");
+    R(x0 - e, z0, x0, zc - demiPorte, 0, hFaite, "grange");
+    R(x0 - e, zc + demiPorte, x0, z1, 0, hFaite, "grange");
+    R(x0 - e, zc - demiPorte, x0, zc + demiPorte, 3.5, hFaite, "grange");
+    R(x1, z0, x1 + e, zc - 0.7, 0, hFaite, "grange");
+    R(x1, zc + 0.7, x1 + e, z1, 0, hFaite, "grange");
+    R(x1, zc - 0.7, x1 + e, zc + 0.7, 2.4, hFaite, "grange");
+    // Les vantaux poussés.
+    for (const s of [-1, 1]) R(x0 - 0.36, zc + s * demiPorte, x0 - 0.16, zc + s * (demiPorte + 2.1), 0, 3.5, "vantail");
+    // Les stalles : le devant, à mi-hauteur.
+    for (const s of [-1, 1]) R(x0 + 0.3, zc + s * allee, x1 - 0.3, zc + s * (allee + 0.14), 0, 1.5, "stalle");
+    // Le fenil et la passerelle.
+    R(x0, z0, x1, zc - allee, H - 0.25, H, "fenil");
+    R(x0, zc + allee, x1, z1, H - 0.25, H, "fenil");
+    R(xPont - largePont / 2, zc - allee, xPont + largePont / 2, zc + allee, H - 0.25, H, "passerelle");
+    for (const s of [-1, 1]) R(xPont + (s * largePont) / 2 - 0.05, zc - allee, xPont + (s * largePont) / 2 + 0.05, zc + allee, H, H + 1.2, "garde");
+    const garde = (xa, xb, z) => { if (xb > xa) R(xa, z - 0.05, xb, z + 0.05, H, H + 1.2, "garde"); };
+    garde(x0, xEchelle - 0.6, zc + allee);
+    garde(xEchelle + 0.6, xPont - largePont / 2, zc + allee);
+    garde(xPont + largePont / 2, x1, zc + allee);
+    garde(x0, xPont - largePont / 2, zc - allee);
+    garde(xPont + largePont / 2, x1, zc - allee);
+    // Les tas de foin, là-haut : on ne les traverse pas.
+    for (const s of [-1, 1]) {
+      const zh = (s > 0 ? z1 : z0) - s * 1.45;
+      R(x0 + (x1 - x0) * 0.25 - 2, zh - 0.9, x0 + (x1 - x0) * 0.25 + 2, zh + 0.9, H, H + 1.5, "foin");
+      R(x0 + (x1 - x0) * 0.66 - 2.3, zh - 0.9, x0 + (x1 - x0) * 0.66 + 2.3, zh + 0.9, H, H + 1.5, "foin");
+      R(x0 + 0.6, zc + s * (allee + 0.65), x0 + 2.9, zc + s * (allee + 1.25), H, H + 1, "bottes");
+    }
+    // Dans l'allée.
+    R(x1 - 2.9, zc - allee + 0.12, x1 - 0.55, zc - allee + 0.74, 0, 1, "bottes");
+    R(x0 + 1.7, zc - allee + 0.22, x0 + 2.7, zc - allee + 0.78, 0, 1.2, "chevalet");
+    // La forge.
+    const fx = x1 + F0.large;
+    for (const z of [zc - F0.demi, zc, zc + F0.demi]) R(fx - 0.14, z - 0.14, fx + 0.14, z + 0.14, 0, F0.hBas, "poteau");
+    R(x1, zc - F0.demi - 0.1, fx, zc - F0.demi, 0, F0.hBas, "mur de la forge");
+    const [hx, , hz] = F0.feu;
+    R(hx - 1.1, hz - 0.85, hx + 1.1, hz + 0.85, 0, 1.2, "foyer");
+    R(hx - 1.9, hz - 0.3, hx - 1.05, hz + 0.3, 0, 1, "soufflet");
+    R(F0.enclume[0] - 0.32, F0.enclume[1] - 0.32, F0.enclume[0] + 0.32, F0.enclume[1] + 0.32, 0, 1, "enclume");
+    R(F0.baquet[0] - 0.45, F0.baquet[1] - 0.45, F0.baquet[0] + 0.45, F0.baquet[1] + 0.45, 0, 0.7, "baquet");
+    R(F0.meule[0] - 0.36, F0.meule[1] - 0.38, F0.meule[0] + 0.36, F0.meule[1] + 0.38, 0, 1, "meule");
+    R(fx - 0.3, zc + F0.demi - 0.8, fx + 0.5, zc + F0.demi - 0.2, 0, 1.4, "roues");
   }
   out.push(prisme(RUINE, 0, 0.12, "sol de la ruine"));
   out.push(prisme(PLATEFORME.poly, 0, PLATEFORME.h, "plateforme"));

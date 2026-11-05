@@ -214,43 +214,23 @@ function equipements() {
   barriere(C(corral.points));
   barriere(C(P.MURETS.find((x) => x.nom === "porcherie").points));
 
-  // La forge et sa grange : les grands murs de planches sombres, le nom peint, le toit sur les stalles.
-  const enclos = P.MURETS.find((x) => x.nom === "enclos de la forge");
-  const murs = C(enclos.points);
-  const planchesForge = A.bois("#54392c", { debout: true, nb: 9 });
-  for (let i = 1; i < murs.length; i += 1) {
-    entre(murs[i - 1], murs[i], 0, 2.5, 0.12, planchesForge);
-    entre(murs[i - 1], murs[i], 2.42, 0.14, 0.2, m.clair);
-    const L = Math.hypot(murs[i][0] - murs[i - 1][0], murs[i][1] - murs[i - 1][1]);
-    for (let k = 0; k <= L / 3; k += 1) {
-      const t = (k * 3) / L;
-      boite(0.16, 2.6, 0.16, m.clair).position.set(murs[i - 1][0] + (murs[i][0] - murs[i - 1][0]) * t, 1.3, murs[i - 1][1] + (murs[i][1] - murs[i - 1][1]) * t);
-    }
+  // Le paddock de la grange, et sa barrière laissée ouverte.
+  for (const mu of P.MURETS.filter((x) => x.nom === "paddock")) barriere(C(mu.points));
+  {
+    const [gx, gz] = M(226, 98), [hx, hz] = M(226, 112);
+    entre([gx, gz], [hx, hz], 0.52, 0.08, 0.05, m.clair);
+    entre([gx, gz], [hx, hz], 0.98, 0.08, 0.05, m.clair);
+    entre([gx, gz + 0.1], [hx, hz - 0.1], 0.3, 0.07, 0.05, m.clair);
+    boite(0.13, 1.16, 0.13, m.clair).position.set(hx, 0.58, hz);
   }
-  // Le nom, en grand, sur le mur du sud, côté saloon.
-  A.panneau(M(250, 101.5), M(329, 101.5), 0.6, 2.2, "SHILLING & SONS\nBLACKSMITH", { deuxFaces: false, fond: "#54392c", couleur: "#e8d9b6", cadre: false, taille: 0.94 });
-  // La grange : le fond de l'enclos, couvert.
-  const [gx1, gz1] = M(248, 15), [gx2, gz2] = M(350, 50);
-  const grange = [[gx1, gz1], [gx2, gz1], [gx2, gz2], [gx1, gz2]];
-  A.volume({ contour: grange, h: 3.7, sauter: [2], poteaux: 0.22, base: 0, matMur: A.m.mur, ouvertures: [{ i: 0, u: 3, l: 2, y0: 0.05, y1: 2.6, type: "porte", vantaux: 2 }, { i: 1, u: 0, l: 0.9, y0: 2.3, y1: 3.3, type: "fenetre", style: "lattes" }] });
-  A.toit2p(gx1, gz1, gx2, gz2, "x", 3.7, 5.7, { d: 0.45, matPignon: A.m.mur });
-  entre([gx1, gz2], [gx2, gz2], 3.45, 0.26, 0.2, m.clair);
-  for (const px of [248, 283, 315, 350]) boite(0.22, 3.6, 0.22, m.clair).position.set(M(px, 0)[0], 1.8, gz2);
-  for (const px of [283, 315]) entre(M(px, 18), M(px, 48), 0, 2, 0.12, planchesForge);
-  // Du foin dans les stalles, une brouette, un abreuvoir dans la cour.
-  const foin = A.uni("#d9b45e");
-  const bale = (x, y, z, a = 0) => {
-    const b = boite(1.15, 0.58, 0.62, foin, groupe, m.encre, 0.012);
-    b.position.set(x, y + 0.29, z);
-    b.rotation.y = a;
-    for (const s of [-0.3, 0.3]) boite(0.03, 0.6, 0.64, fer, b, null).position.x = s;
-  };
-  for (const [px, py, h, a] of [[258, 30, 0, 0.1], [272, 32, 0, -0.2], [264, 30, 0.58, 0.3], [295, 28, 0, 0.5], [335, 30, 0, 0.2], [330, 40, 0, 1.2], [334, 34, 0.58, 0.6]]) bale(M(px, py)[0], h, M(px, py)[1], a);
-  const [ax, az] = M(340, 80);
-  boite(2.3, 0.55, 0.7, A.bois("#5c3f27", { nb: 3 })).position.set(ax, 0.28, az);
-  const eau = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.02, 0.52), A.uni("#5fb3bd"));
-  eau.position.set(ax, 0.56, az);
-  groupe.add(eau);
+  // Un abreuvoir dans le paddock, la grange le regarde.
+  {
+    const [ax, az] = M(236, 34);
+    boite(2.3, 0.55, 0.7, A.bois("#5c3f27", { nb: 3 })).position.set(ax, 0.28, az);
+    const eau = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.02, 0.52), A.uni("#5fb3bd"));
+    eau.position.set(ax, 0.56, az);
+    groupe.add(eau);
+  }
 
   // Le chantier : là où le plan a son grand muret. Une maison neuve monte : ses fondations, sa charpente, ses échafaudages, son bois empilé.
   const pierres = K.briques("#b0a18c");

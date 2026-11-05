@@ -327,7 +327,8 @@ export class Fabrique {
     const { x = 0, y = 0, z = 0, c = "#ffffff", sx = 1, sy = 1, sz = 1, segs = 12 } = o;
     const g = [];
     for (let i = 0; i <= segs; i += 1) {
-      const t = (i / segs) * Math.PI, ligne = [];
+      // Un rien à côté des pôles : une normale s'y calcule, pas de trou noir.
+      const t = Math.max(0.015, Math.min(Math.PI - 0.015, (i / segs) * Math.PI)), ligne = [];
       for (let j = 0; j < segs * 2; j += 1) {
         const a = (j / (segs * 2)) * Math.PI * 2;
         ligne.push([x + Math.cos(a) * Math.sin(t) * r * sx, y + Math.cos(t) * r * sy, z + Math.sin(a) * Math.sin(t) * r * sz]);

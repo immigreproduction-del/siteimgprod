@@ -170,11 +170,20 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
       pousse = IP.pousseLaPorte(e, c);
     }
     assert.ok(pousse, `${id} : on atteint sa porte de dehors (${c.x}, ${c.z})`);
+    // Le saloon a ses portes à lui, et sa pièce est faite sur mesure.
+    if (p.entrees) {
+      for (const q of p.entrees) {
+        const dehors = { x: q.lx - q.nx * 0.5, y: q.ly, z: q.lz - q.nz * 0.5 };
+        assert.equal(IP.sortDeLaPiece(p, dehors), q, `${id} : la porte (${q.lx}, ${q.lz}) mène dehors`);
+      }
+      assert.equal(IP.sortDeLaPiece(p, { x: -1, y: 0, z: 0 }), null, "et le milieu de la salle, non");
+      continue;
+    }
     // Dedans : du seuil, on peut faire demi-tour et ressortir.
     const sp = F.prepare(IP.solidesPiece(p));
     const [x, z] = IP.entreeDansLaPiece(p);
     const d = F.creerCorps(x, z);
-    for (const s of sp) assert.ok(!F.dedans(s.poly, x, z) || s.y1 <= 0.3, `${id} : le seuil n'est pas dans un meuble (${s.nom})`);
+    for (const s of sp) assert.ok(!F.dedans(s.poly, x, z) || s.y1 <= 0.3 || s.y0 >= 2.5, `${id} : le seuil n'est pas dans un meuble (${s.nom})`);
     for (let t = 0; t < 2 && !IP.sortDeLaPiece(p, d); t += 1 / 60) F.pas(d, { x: 0, z: 1, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
     assert.ok(IP.sortDeLaPiece(p, d), `${id} : on ressort par la porte`);
     // Et on peut faire quelques pas dans la pièce.
@@ -182,6 +191,35 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
     for (let t = 0; t < 0.4; t += 1 / 60) F.pas(m, { x: 0, z: -1, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
     assert.ok(z - m.z > 1, `${id} : on avance dans la pièce`);
   }
+}
+
+// Les étages : on monte l'escalier d'une traite, on arrive sur le plancher, et on redescend.
+{
+  const source = fs.readFileSync(new URL("../public/monde/3d/interieurs-plan.js", import.meta.url), "utf8").replace(/^import ({[^}]*}) from .*$/m, "const $1 = globalThis.__PLAN;");
+  const IP = await import(`data:text/javascript,${encodeURIComponent(source + " /* etages */")}`);
+  for (const [id, p] of Object.entries(IP.PIECES)) {
+    if (!p.etage) continue;
+    const e = p.etage, s = e.esc;
+    const sp = F.prepare(IP.solidesPiece(p));
+    const sens = Math.sign(s.z1 - s.z0), xm = (s.x1 + s.x2) / 2;
+    const c = F.creerCorps(xm, s.z0 - sens * 0.4);
+    for (let t = 0; t < 5 && c.y < e.h - 0.01; t += 1 / 60) F.pas(c, { x: 0, z: sens, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
+    assert.ok(Math.abs(c.y - e.h) < 0.05, `${id} : on arrive en haut (y = ${c.y})`);
+    for (let t = 0; t < 0.4; t += 1 / 60) F.pas(c, { x: 0, z: sens, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
+    assert.ok(Math.abs(c.y - e.h) < 0.05, `${id} : le palier porte (y = ${c.y})`);
+    for (let t = 0; t < 6 && c.y > 0.01; t += 1 / 60) F.pas(c, { x: 0, z: -sens, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
+    assert.ok(c.y < 0.05, `${id} : on redescend (y = ${c.y})`);
+  }
+}
+
+// Une échelle : on la saisit en la poussant, on monte, on arrive sur ce qu'elle dessert.
+{
+  const e = P.ECHELLES[0];
+  assert.ok(e, "il y a des échelles");
+  const c = F.creerCorps(e.x + e.nx * 0.6, e.z + e.nz * 0.6);
+  c.y = F.solSous(solides, c.x, c.z, e.y0 + 1);
+  for (let t = 0; t < 12 && c.y < e.y1 - 0.02; t += 1 / 60) F.pas(c, { x: -e.nx, z: -e.nz, saut: false, monte: 1 }, solides, 1 / 60, null, P.ECHELLES);
+  assert.ok(c.y > e.y1 - 0.2, `on monte à l'échelle (${e.nom} : y = ${c.y} pour ${e.y1})`);
 }
 
 // Personne ne sort du désert : on peut quitter la ville, pas le monde.

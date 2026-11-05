@@ -188,7 +188,7 @@ const LIEUX = {
   quai1: pl(76, 230, -1, 0), quai2: pl(76, 330, -1, 0), quai3: pl(76, 450, -1, 0), garePorche: pl(177, 300, 1, 0), gareQuaiPorte: pl(100, 300, -1, 0),
   docteurPorche: pl(178, 480, 1, 0), plateforme: pl(150, 560, 0, 1),
   carrefour: pl(240, 370), rue1: pl(320, 360), rue2: pl(480, 350), rue3: pl(620, 375), rue4: pl(760, 360), rue5: pl(835, 330), nord1: pl(212, 200), nord2: pl(208, 80), sud1: pl(214, 470),
-  forge: pl(240, 118, 0, -1), corral: pl(150, 42, 0, -1), corralEst: pl(178, 0, -1, 0), derriereHotel: pl(510, 170), potence: pl(915, 240, 0, -1), chantier: pl(905, 500, 0.5, 0.5), chantier2: pl(945, 560, -0.6, -0.5),
+  forge: pl(364, 64, 1, 0), grangePorte: pl(240, 104, 0, -1), corral: pl(150, 42, 0, -1), corralEst: pl(178, 0, -1, 0), derriereHotel: pl(510, 170), potence: pl(915, 240, 0, -1), chantier: pl(905, 500, 0.5, 0.5), chantier2: pl(945, 560, -0.6, -0.5),
   sortieEst: pl(1040, 60), sortieNord: pl(205, -100), sortieSud: pl(190, 640),
   chariot: pl(447, 412), rueDili: pl(486, 345, 0, 1),
 };
@@ -235,7 +235,7 @@ const HABITANTS = [
     [22, 7, [T("derriereHotel", "attendre", 2, 3), T("porte:saloon", "dedans", 300, 700)]],
   ] },
   { nom: "le palefrenier", g: 65, vit: 1.4, horaire: [
-    [6, 20, [T("corral", "travailler", 40, 90), T("corralEst", "attendre", 14, 30), T("forge", "parler", 12, 24), T("quai1", "attendre", 8, 16)]],
+    [6, 20, [T("corral", "travailler", 40, 90), T("corralEst", "attendre", 14, 30), T("grangePorte", "travailler", 30, 60), T("quai1", "attendre", 8, 16)]],
     [20, 6, [T("corralEst", "attendre", 200, 400)]],
   ] },
   { nom: "madame Finch", g: 72, vit: 1.05, horaire: [

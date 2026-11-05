@@ -7,6 +7,7 @@ import { saloon } from "./saloon.js";
 import { sherif } from "./sherif.js";
 import { batiments } from "./batiments.js";
 import { decor } from "./decor.js";
+import { grange } from "./grange.js";
 import { dedans } from "./physique.js";
 
 const { versMonde: M } = P;
@@ -36,6 +37,7 @@ export function construire(scene, qualite = { ombre: 4096 }) {
     ajoute(c.groupe, c.b.poly, c.hOcc);
     if (c.polyAuvent) occultants.push({ groupe: c.auvent, poly: c.polyAuvent.map(([x, y]) => M(x, y)), h: c.hAuvent, opacite: 1, vise: 1 });
   }
+  occultants.push(...grange(scene));
   for (const o of occultants) preparerOccultant(o);
   return { soleil, ambiance, occultants, leSaloon, leDecor };
 }
@@ -81,10 +83,10 @@ export function efface(occultants, camera, cible, dt) {
     // « sous » : un plancher d'étage. On est dessous : il disparaît, on voit le rez-de-chaussée. On monte : il revient.
     const dessous = o.sous && cible.y < o.h - 1.1 && dedans(o.poly, cible.x, cible.z);
     // « dos » : un mur vu de l'extérieur, qui ne ferait que cacher la pièce. « auDessus » : une ferme de charpente, quand on regarde d'en haut. « dessusDe » : une cloison de l'étage, quand on n'y est pas.
-    const deDos = o.dos && (ax - o.dos.x) * o.dos.nx + (az - o.dos.z) * o.dos.nz < 0;
+    const deDos = o.dos && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (ax - o.dos.x) * o.dos.nx + (az - o.dos.z) * o.dos.nz < 0;
     if (o.auDessus !== undefined) o.vise = ay > o.auDessus ? 0 : 1;
     else if (o.dessusDe !== undefined && cible.y < o.dessusDe - 1) o.vise = 0;
-    else if (o.cote && cible.y < 2 && (o.cote[0] - cible.x) * (ax - cible.x) + (o.cote[1] - cible.z) * (az - cible.z) > 0) o.vise = 0;
+    else if (o.cote && cible.y < 2 && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (o.cote[0] - cible.x) * (ax - cible.x) + (o.cote[1] - cible.z) * (az - cible.z) > 0) o.vise = 0;
     else o.vise = dessous || deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0 : 1;
     const avant = o.opacite;
     o.opacite += (o.vise - o.opacite) * Math.min(1, dt * 11);
