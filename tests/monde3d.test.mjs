@@ -120,13 +120,13 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(enSaloon(arriere)[1] < -11.23, "et le mur arrête");
 }
 
-// Personne ne sort du plan, tant que les sorties de la ville n'existent pas.
+// Personne ne sort du désert : on peut quitter la ville, pas le monde.
 {
-  const [minX, minZ] = P.versMonde(0, 0), [maxX, maxZ] = P.versMonde(P.LARGEUR, P.HAUTEUR);
-  const limites = { minX, minZ, maxX, maxZ };
-  const c = depuis(1070, 100);
+  const limites = P.LIMITES;
+  assert.ok(limites.minX < P.versMonde(0, 0)[0] && limites.maxX > P.versMonde(P.LARGEUR, 0)[0], "on peut sortir de la ville");
+  const c = F.creerCorps(limites.maxX - 3, -148);
   for (let t = 0; t < 3; t += 1 / 60) F.pas(c, { x: 1, z: 0, saut: false }, solides, 1 / 60, limites);
-  assert.ok(c.x <= maxX, "la limite du plan arrête");
+  assert.ok(c.x <= limites.maxX, "la limite du monde arrête");
 }
 
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

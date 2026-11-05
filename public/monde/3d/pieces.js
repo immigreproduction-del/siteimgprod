@@ -321,7 +321,7 @@ export function atelier(groupe, couleurs = {}) {
         else if (t.type === "fenetre") fenetre(r, t);
       }
       if (poteaux) {
-        const y1 = (Array.isArray(haut) ? Math.max(...haut.map((p) => p[1])) : haut) + 0.08;
+        const y1 = (Array.isArray(haut) ? Math.min(haut[0][1], haut.at(-1)[1]) : haut) + 0.08;
         boite(poteaux, y1, poteaux, m.clair, parent).position.set(a[0], y1 / 2, a[1]);
       }
     });
@@ -351,14 +351,17 @@ export function atelier(groupe, couleurs = {}) {
   };
   /* Un toit à deux pentes sur un rectangle [x1, z1, x2, z2] : faite "z" (le faîtage va du nord au sud) ou "x". Débord d. Avec les planches de rive et les pignons. */
   const toit2p = (x1, z1, x2, z2, faite, y1, y2, o = {}) => {
-    const { d = 0.35, pignons = true, rive = true, matPignon = m.murHaut, parent = groupe } = o;
+    const { d = 0.35, pignons = true, rive = true, matPignon = m.murHaut, parent = groupe, coupe = null } = o;
     const P = (a, b, y) => (faite === "z" ? [a, y, b] : [b, y, a]);
     const [a1, a2, b1, b2] = faite === "z" ? [x1, x2, z1, z2] : [z1, z2, x1, x2];
     const am = (a1 + a2) / 2, pente = (y2 - y1) / ((a2 - a1) / 2);
     const yb = y1 - pente * d;
-    carreau([P(a1 - d, b1 - d, yb), P(am, b1 - d, y2), P(am, b2 + d, y2), P(a1 - d, b2 + d, yb)], m.toit, parent);
-    carreau([P(a2 + d, b2 + d, yb), P(am, b2 + d, y2), P(am, b1 - d, y2), P(a2 + d, b1 - d, yb)], m.toit, parent);
+    // Du côté d'une fausse façade, le toit s'arrête derrière elle.
+    const B1 = coupe === "b1" ? b1 : b1 - d, B2 = coupe === "b2" ? b2 : b2 + d;
+    carreau([P(a1 - d, B1, yb), P(am, B1, y2), P(am, B2, y2), P(a1 - d, B2, yb)], m.toit, parent);
+    carreau([P(a2 + d, B2, yb), P(am, B2, y2), P(am, B1, y2), P(a2 + d, B1, yb)], m.toit, parent);
     for (const b of [b1, b2]) {
+      if ((coupe === "b1" && b === b1) || (coupe === "b2" && b === b2)) continue;
       if (pignons) {
         const r = new THREE.Group();
         r.position.set(...(faite === "z" ? [0, 0, b] : [b, 0, 0]));
@@ -373,7 +376,7 @@ export function atelier(groupe, couleurs = {}) {
       }
     }
     // La planche du faîtage.
-    poutre(P(am, b1 - d, y2 + 0.04), P(am, b2 + d, y2 + 0.04), 0.09, 0.2, m.clair, parent);
+    poutre(P(am, B1, y2 + 0.04), P(am, B2, y2 + 0.04), 0.09, 0.2, m.clair, parent);
     // Les bouts de chevrons sous les avant-toits.
     const n = Math.max(2, Math.round((b2 - b1) / 0.9));
     for (let k = 0; k <= n; k += 1) {
@@ -567,10 +570,13 @@ export function atelier(groupe, couleurs = {}) {
   // Un banc, le long d'un segment du plancher.
   const banc = (a, b, y, parent = groupe) => {
     entre(a, b, y + 0.42, 0.06, 0.34, m.plancher, parent);
-    entre(a, b, y + 0.86, 0.14, 0.05, m.plancher, parent).position.y += 0;
     const nx = -(b[1] - a[1]), nz = b[0] - a[0], n = Math.hypot(nx, nz);
+    const dx = (-nx / n) * 0.16, dz = (-nz / n) * 0.16;
+    entre([a[0] + dx, a[1] + dz], [b[0] + dx, b[1] + dz], y + 0.82, 0.14, 0.04, m.plancher, parent);
+    entre([a[0] + dx, a[1] + dz], [b[0] + dx, b[1] + dz], y + 0.62, 0.1, 0.04, m.plancher, parent);
     for (const t of [0.1, 0.9]) {
       const [px, pz] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      boite(0.06, 0.5, 0.05, m.sombre, parent, null).position.set(px + dx, y + 0.7, pz + dz);
       for (const s of [-1, 1]) boite(0.07, 0.42, 0.07, m.sombre, parent, m.encre, 0.008).position.set(px + (s * nx * 0.13) / n, y + 0.21, pz + (s * nz * 0.13) / n);
     }
   };

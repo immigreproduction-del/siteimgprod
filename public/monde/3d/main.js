@@ -24,11 +24,8 @@ const solides = prepare(P.solides());
 
 const [dx, dz] = P.versMonde(P.DEPART.x, P.DEPART.y);
 const corps = creerCorps(dx, dz);
-// On peut marcher jusqu'au bout du plan, pas au-delà : les sorties de la ville viendront plus tard.
-const limites = (() => {
-  const [minX, minZ] = P.versMonde(0, 0), [maxX, maxZ] = P.versMonde(P.LARGEUR, P.HAUTEUR);
-  return { minX, minZ, maxX, maxZ };
-})();
+// On peut quitter la ville et marcher dans le désert, jusqu'à ces limites.
+const limites = P.LIMITES;
 const perso = creerPerso(scene);
 
 // La caméra : elle tourne autour du perso. lacet 0 = on regarde vers le nord.

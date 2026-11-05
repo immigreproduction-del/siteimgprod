@@ -8,7 +8,6 @@ import { atelier, geoPoteauPorche } from "./pieces.js";
 const M = P.versMonde;
 const C = (poly) => poly.map(([x, y]) => M(x, y));
 const parId = Object.fromEntries(P.BATIMENTS.map((b) => [b.id, b]));
-const BROUILLE = 0.55;
 
 function chantier(id, couleurs) {
   const b = parId[id];
@@ -127,7 +126,7 @@ function hotel() {
   ouv.push({ i: 0, u: 1, l: 1, y0: 0.02, y1: 2.2, type: "porte" }, { i: 0, u: -2.5, l: 0.9, y0: 1.2, y1: 2.5, type: "fenetre" }, { i: 0, u: -2.5, l: 0.9, y0: 4, y1: 5.3, type: "fenetre" });
   A.volume({ contour, h: 6.2, hauts: { 2: haut }, ouvertures: ouv, ceinture: [3.34, 3.5], base: 0.4 });
   corniche(c, 2, haut);
-  toit(c, "z", 6.2, 8.1);
+  toit(c, "z", 6.2, 8.1, { coupe: "b2" });
   trottoir(c, Math.PI / 2);
   // Le balcon : un plancher sur les poteaux, son garde-corps tourné. Il s'efface avec l'auvent.
   const [x1, z0] = M(465, 283), [x2, z1] = M(550, 299.5);
@@ -169,7 +168,7 @@ function armurier() {
   ouv.push({ i: 0, u: 0, l: 1, y0: 0.02, y1: 2.2, type: "porte" });
   A.volume({ contour, h: 6, hauts: { 2: haut }, ouvertures: ouv, ceinture: [3.3, 3.44], base: 0.36 });
   corniche(c, 2, haut, { consoles: false });
-  toit(c, "z", 6, 7.4);
+  toit(c, "z", 6, 7.4, { coupe: "b2" });
   trottoir(c, Math.PI / 2);
   A.panneau(surMur(contour, 2, -1.9, 0.08), surMur(contour, 2, 1.9, 0.08), 2.9, 3.28, "GUNSMITH", { deuxFaces: false, fond: "#463c54", couleur: "#efe6d2", taille: 0.72 });
   const r = A.milieuMur(contour, 2);
@@ -192,7 +191,7 @@ function barbier() {
   for (const i of [1, 3]) for (const u of [-4, 0, 4]) ouv.push({ i, u, l: 0.85, y0: 1.2, y1: 2.5, type: "fenetre" });
   A.volume({ contour, h: 4.3, hauts: { 2: haut }, ouvertures: ouv, base: 0.36 });
   corniche(c, 2, haut, { consoles: false, h: 0.13 });
-  toit(c, "z", 4.3, 5.7);
+  toit(c, "z", 4.3, 5.7, { coupe: "b2" });
   trottoir(c, Math.PI / 2);
   auventRue(c, [[612, 283], [667, 283]], [[612, 298], [667, 298]], 3.6, 2.95);
   A.panneau(surMur(contour, 2, -1.8, 0.1), surMur(contour, 2, 1.8, 0.1), 3.08, 3.52, "BARBER", { deuxFaces: false, fond: "#d9c294", taille: 0.72 });
@@ -222,7 +221,7 @@ function poste() {
   for (const u of [-3, 2]) ouv.push({ i: 3, u, l: 0.85, y0: 1.2, y1: 2.4, type: "fenetre" });
   A.volume({ contour, h: 4, hauts: { 2: haut }, ouvertures: ouv, base: 0.36 });
   corniche(c, 2, haut, { consoles: false, h: 0.13 });
-  toit(c, "z", 4, 5);
+  toit(c, "z", 4, 5, { coupe: "b2" });
   trottoir(c, Math.PI / 2);
   auventRue(c, [[680, 283], [732, 283]], [[680, 299], [732, 299]], 3.5, 2.9);
   A.panneau(surMur(contour, 2, -1.9, 0.1), surMur(contour, 2, 1.9, 0.1), 3.6, 4.28, "POST OFFICE", { deuxFaces: false, fond: "#d9c294", taille: 0.56 });
@@ -252,7 +251,7 @@ function pompesFunebres() {
     else A.fenetre(r, t);
   }
   corniche(c, 2, haut, { consoles: false, h: 0.13 });
-  toit(c, "z", 4.3, 5.8);
+  toit(c, "z", 4.3, 5.8, { coupe: "b2" });
   trottoir(c, Math.PI / 2);
   auventRue(c, [[729, 283], [783, 283]], [[729, 299], [783, 299]], 3.6, 2.95);
   // L'enseigne, légèrement de travers comme sur le vrai.
@@ -347,7 +346,7 @@ function magasin() {
   A.tonneau(x + 0.9, 0.2, z + 0.2);
   A.caisse(x + 2.2, 0.2, z, 0.9, 0.3);
   A.caisse(x + 2.2, 1.1, z, 0.6, 0.7);
-  A.banc(M(447, 427), M(462, 441), 0.2);
+  A.banc(M(462, 441), M(447, 427), 0.2);
   c.hOcc = 7.4;
   return c;
 }
@@ -378,7 +377,7 @@ function banque() {
   const [x, z] = M(545, 423);
   A.chaise(x, 0.2, z, Math.PI);
   A.tonneau(x + 1.1, 0.2, z + 0.2);
-  A.banc(M(620, 428), M(640, 428), 0.2);
+  A.banc(M(640, 428), M(620, 428), 0.2);
   c.hOcc = 7;
   return c;
 }
@@ -421,7 +420,6 @@ function maisonBleue() {
 function maisonEst(id, couleurs, nom, hauteur) {
   const c = chantier(id, couleurs);
   const { A, contour, b } = c;
-  const L = longueur(contour, 3);
   const deux = hauteur > 5;
   const hauteurs = deux ? [1.2, 2.5, 3.95, 5.2] : [1.05, 2.45];
   const ouv = [
@@ -438,14 +436,11 @@ function maisonEst(id, couleurs, nom, hauteur) {
   A.volume({ contour, h: hauteur, ouvertures: ouv, base: 0.36, ceinture: deux ? [3.3, 3.44] : null });
   toit(c, "x", hauteur, hauteur + 2);
   trottoir(c, 0);
-  const [[ax, ay], , [bx, by], [dx, dy]] = b.porche;
-  const yb = b.porche.map((p) => p[1]);
+    const yb = b.porche.map((p) => p[1]);
   const y1 = Math.min(...yb), y2 = Math.max(...yb);
   const xf = Math.max(...b.porche.map((p) => p[0])), xo = Math.min(...b.porche.map((p) => p[0]));
   auventRue(c, [[xf, y2], [xf, y1]], [[xo, y2], [xo, y1]], 3.45, 2.9);
   A.panneau(surMur(contour, 3, -2.2, 0.08), surMur(contour, 3, 2.2, 0.08), 3.1, 3.42, nom, { deuxFaces: false, fond: couleurs.clair, taille: 0.7 });
-  void ax; void ay; void bx; void by; void dx; void dy;
-  void L;
   A.tuyau(c.bbox[2] - 3, c.bbox[1] + 1.5, hauteur + 0.5, hauteur + 2.6);
   c.hOcc = hauteur + 2.2;
   return c;
@@ -467,7 +462,7 @@ function gare() {
     { i: 0, u: 0, l: 1.1, y0: 1.1, y1: 2.7, type: "fenetre" },
   ];
   A.volume({ contour, h: 4.2, hauts: { 3: haut }, ouvertures: ouv, base: 0.75 });
-  corniche(c, 3, haut.slice(0, 2).concat(haut.slice(-2)).length ? [[-L3 / 2, 5.8], [L3 / 2, 5.8]] : haut, { consoles: true });
+  corniche(c, 3, [[-L3 / 2, 5.8], [L3 / 2, 5.8]]);
   const [x1, z1] = M(115, 248), [x2, z2] = M(168, 350);
   A.toit2p(x1, z1, x2, z2, "z", 4.2, 6.4, { d: 0.6 });
   // L'aile nord, plus basse.
@@ -481,9 +476,11 @@ function gare() {
   for (const [px, py] of [[83, 200], [83, 240], [83, 280], [83, 320], [83, 360], [83, 400], [83, 414], [150, 200], [183, 249], [183, 285], [183, 335], [183, 375], [183, 414], [117, 414], [150, 414], [117, 200]]) piles.push(M(px, py));
   for (const [x, z] of piles) A.boite(0.42, 0.34, 0.42, pile, groupe, A.m.encre, 0.012).position.set(x, 0.16, z);
   // Le bord du quai, côté rails.
-  A.entre(M(83, 200), M(83, 414), 0.3, 0.16, 0.1, A.m.sombre);
-  A.entre(M(183, 249), M(183, 299), 0.3, 0.16, 0.1, A.m.sombre);
-  A.entre(M(183, 316), M(183, 414), 0.3, 0.16, 0.1, A.m.sombre);
+  const rive = A.bois("#8f5f33", { nb: 2 });
+  A.entre(M(83, 200), M(83, 414), 0.14, 0.3, 0.07, rive);
+  A.entre(M(183, 249), M(183, 299), 0.14, 0.3, 0.07, rive);
+  A.entre(M(183, 316), M(183, 414), 0.14, 0.3, 0.07, rive);
+  A.entre(M(83, 414), M(183, 414), 0.14, 0.3, 0.07, rive);
   A.marches(b.marches.map((s) => ({ poly: C(s.poly), h: s.h })), Math.PI / 2);
   // L'auvent sur la ville, à lattes, avec ses jambes de force.
   auventRue(c, [[168, 350], [168, 248]], [[183, 350], [183, 248]], 3.75, 3.2, { style: "lattes" });
@@ -509,13 +506,13 @@ function gare() {
     const b2 = new THREE.Mesh(bidon, A.uni("#a8acae"));
     b2.position.set(q1 + dx, b.deckH + 0.28, q2 + dz);
     b2.castShadow = true;
-    A.m.encre && groupe.add(b2);
+    groupe.add(b2);
   }
   const malle = A.boite(1, 0.55, 0.58, A.bois("#6e3f2a", { nb: 3 }), groupe);
   malle.position.set(M(176, 395)[0], b.deckH + 0.28, M(176, 395)[1]);
   malle.rotation.y = 0.3;
   A.tonneau(M(176, 405)[0], b.deckH, M(176, 405)[1]);
-  A.banc(M(170, 356), M(170, 372), b.deckH);
+  A.banc(M(170, 372), M(170, 356), b.deckH);
   A.banc(M(118, 345), M(118, 330), b.deckH);
   const r = A.milieuMur(contour, 3);
   A.lanterne(r, -1.6, 3.05);
@@ -542,7 +539,7 @@ function docteur() {
   ];
   A.volume({ contour, h: 4.2, hauts: { 1: haut }, ouvertures: ouv, base: 0.6 });
   corniche(c, 1, haut);
-  toit(c, "x", 4.2, 5.2);
+  toit(c, "x", 4.2, 5.2, { coupe: "b2" });
   // Le plancher haut, sa jupe de bois, ses marches au milieu.
   trottoir(c, 0);
   const [xp1, zp1] = M(188, 436), [, zp2] = M(188, 520);
@@ -589,10 +586,9 @@ function docteur() {
   });
   const r = A.milieuMur(contour, 1);
   A.lanterne(r, 0.95, 3.05);
-  A.banc(M(170, 442), M(170, 458), b.deckH);
-  A.banc(M(170, 496), M(170, 512), b.deckH);
+  A.banc(M(170, 458), M(170, 442), b.deckH);
+  A.banc(M(170, 512), M(170, 496), b.deckH);
   A.tuyau(c.bbox[0] + 3.5, c.bbox[1] + 3, 5, 6.4);
-  void groupe;
   c.hOcc = 6.6;
   return c;
 }
@@ -630,7 +626,6 @@ function forge() {
   A.tuyau(x1 + 1.3, z1 + 0.8, 1, 4.6);
   A.tonneau(x2 - 1, 0, z2 - 0.6);
   A.tonneau(x2 - 1.8, 0, z2 - 0.5);
-  void contour;
   c.hOcc = 3.6;
   return c;
 }
@@ -646,7 +641,6 @@ function cabane() {
 
 /* Tous les bâtiments, chacun avec ce qu'il faut pour s'effacer. */
 export function batiments() {
-  void BROUILLE;
   return [
     hotel(), armurier(), barbier(), poste(), pompesFunebres(), remise(), bâtimentC(), magasin(), banque(), maisonBleue(),
     maisonEst("maisonE1", { texture: "clins", mur: "#7c3a2e", clair: "#d9c294", plancher: "#9a7043", sombre: "#4b3026", toit: "#5f5048", base: "#5e2c22", bois: "#3f4f58", volets: "#3a2c26", rampe: "#d9c294" }, "ASSAY OFFICE", 5.8),

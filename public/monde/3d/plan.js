@@ -290,10 +290,15 @@ export const RUINE = [[878, 518], [930, 497], [982, 547], [997, 532], [1047, 578
 export const CHATEAU = { x: 108, y: 390, r: 19, pied: 0.44, h: 8.5 };
 export const CITERNE = { x: 112, y: 575, r: 11, pied: 0.35, h: 6.5 };
 export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
-export const POTENCE = { poly: rect(888, 182, 943, 216), h: 1.8 };
+export const POTENCE = {
+  poly: rect(888, 182, 943, 216), h: 1.8,
+  // Sept marches sur le côté du sud, chacune assez basse pour se monter en marchant.
+  marches: Array.from({ length: 7 }, (_, k) => ({ poly: rect(905, 216 + (6 - k) * 2.4, 925, 216 + (7 - k) * 2.4 + 0.1), h: (1.8 / 8) * (k + 1) })),
+};
 export const ESTRADES = [{ poly: rect(249, 499, 281, 532), h: 0.2, couleur: CLAIR }, { poly: rect(240, 533, 275, 575), h: 0.9, couleur: SOMBRE }];
 export const CHARIOTS = [{ x: 505, y: 110, a: 0.5 }, { x: 990, y: 475, a: 2.6 }, { x: 150, y: 577, a: 1.2 }];
-export const POTEAUX = [{ x: 205, y: 545 }, { x: 190, y: 413 }, { x: 440, y: 325 }, { x: 515, y: 405 }, { x: 640, y: 325 }, { x: 765, y: 405 }, { x: 850, y: 325 }];
+// Une seule ligne, du docteur au bout de la grande rue, du côté sud.
+export const POTEAUX = [{ x: 205, y: 545 }, { x: 196, y: 430 }, { x: 250, y: 405 }, { x: 385, y: 403 }, { x: 510, y: 405 }, { x: 640, y: 403 }, { x: 765, y: 405 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
 
 // Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
@@ -315,6 +320,75 @@ export const CAILLOUX = [
   { x: 372, y: 480, r: 7 }, { x: 515, y: 470, r: 7 }, { x: 655, y: 470, r: 6 }, { x: 918, y: 322, r: 7 }, { x: 918, y: 390, r: 6 },
 ];
 export const RAILS = [[28, 0], [42, 80], [55, 200], [58, 340], [50, 470], [38, 590], [25, 664]];
+
+// Jusqu'où l'on peut marcher : la ville et bien au-delà, en mètres.
+export const LIMITES = { minX: -190, maxX: 190, minZ: -150, maxZ: 150 };
+
+/* Le désert autour de la ville : tout est tiré au hasard, mais toujours le même. En mètres. Rien sur les routes ni les bâtiments ;
+   ce qui arrête le perso (grands saguaros, gros rochers) reste hors du cœur de la ville. */
+let nature = null;
+export function plantes() {
+  if (nature) return nature;
+  let g = 90210;
+  const r = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+  const boites = BATIMENTS.flatMap((b) => [b.poly, b.porche, ...(b.marches || []).map((m) => m.poly)].filter(Boolean))
+    .concat(MURETS.map((m) => m.points), [RUINE, PLATEFORME.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
+    .map((poly) => {
+      const pts = poly.map(([x, y]) => versMonde(x, y));
+      return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+    });
+  const segments = [];
+  for (const ch of CHEMINS) {
+    const p = [...ch.p];
+    const [a, b] = [p[0], p[1]], [y, z] = [p.at(-2), p.at(-1)];
+    if (a[0] <= 0 || a[1] <= 0 || a[0] >= LARGEUR || a[1] >= HAUTEUR) p.unshift([a[0] + (a[0] - b[0]) * 12, a[1] + (a[1] - b[1]) * 12]);
+    if (z[0] <= 0 || z[1] <= 0 || z[0] >= LARGEUR || z[1] >= HAUTEUR) p.push([z[0] + (z[0] - y[0]) * 12, z[1] + (z[1] - y[1]) * 12]);
+    for (let i = 1; i < p.length; i += 1) segments.push([...versMonde(...p[i - 1]), ...versMonde(...p[i]), ch.l * ECHELLE * 0.5]);
+  }
+  const rails = RAILS.map(([x, y]) => versMonde(x, y));
+  const [dx, dy] = [rails[0][0] - rails[1][0], rails[0][1] - rails[1][1]], [ex, ey] = [rails.at(-1)[0] - rails.at(-2)[0], rails.at(-1)[1] - rails.at(-2)[1]];
+  const rl = [[rails[0][0] + dx * 14, rails[0][1] + dy * 14], ...rails, [rails.at(-1)[0] + ex * 12, rails.at(-1)[1] + ey * 12]];
+  for (let i = 1; i < rl.length; i += 1) segments.push([...rl[i - 1], ...rl[i], 4.2]);
+  const horsDeRoute = (x, z, marge) => segments.every(([ax, az, bx, bz, l]) => {
+    const vx = bx - ax, vz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    return Math.hypot(x - ax - vx * t, z - az - vz * t) > l + marge;
+  });
+  const libre = (x, z, marge) => boites.every(([x1, z1, x2, z2]) => x < x1 - marge || x > x2 + marge || z < z1 - marge || z > z2 + marge) && horsDeRoute(x, z, marge);
+  const [cx1, cz1] = versMonde(60, 0), [cx2, cz2] = versMonde(1010, 640);
+  const auCoeur = (x, z) => x > cx1 && x < cx2 && z > cz1 && z < cz2;
+  const tire = (n, rayon, marge, fait) => {
+    let faits = 0;
+    for (let essai = 0; essai < n * 8 && faits < n; essai += 1) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rayon;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.85;
+      if (!libre(x, z, marge)) continue;
+      fait(x, z);
+      faits += 1;
+    }
+  };
+  const saguaros = [], buissons = [], touffes = [], rochers = [];
+  tire(170, 420, 2.2, (x, z) => {
+    const h = 3 + r() * 5;
+    saguaros.push({ x, z, h, a: r() * 6.28, v: Math.floor(r() * 3), solide: !auCoeur(x, z) });
+  });
+  tire(440, 340, 1, (x, z) => buissons.push({ x, z, s: 0.7 + r() * 1.3, a: r() * 6.28, v: Math.floor(r() * 3) }));
+  tire(2200, 300, 0.25, (x, z) => touffes.push({ x, z, s: 0.5 + r() * 0.8, a: r() * 3.14 }));
+  tire(240, 380, 1.4, (x, z) => {
+    const s = 0.3 + r() ** 2 * 3;
+    rochers.push({ x, z, s, a: r() * 6.28, v: Math.floor(r() * 3), solide: s > 0.9 && !auCoeur(x, z) });
+  });
+  // Quelques cailloux là où le plan en met, dans la ville.
+  for (const c of CAILLOUX) {
+    for (let i = 0; i < c.r * 0.8; i += 1) {
+      const a = r() * 6.28, d = r() * c.r;
+      const [x, z] = versMonde(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d);
+      rochers.push({ x, z, s: 0.14 + r() * 0.25, a: r() * 6.28, v: Math.floor(r() * 3), solide: false });
+    }
+  }
+  nature = { saguaros, buissons, touffes, rochers };
+  return nature;
+}
 
 // Tout ce qui arrête les persos ou les porte : des prismes (contour en mètres, y0 → y1).
 export function solides() {
@@ -341,6 +415,10 @@ export function solides() {
   out.push(prisme(RUINE, 0, 0.12, "sol de la ruine"));
   out.push(prisme(PLATEFORME.poly, 0, PLATEFORME.h, "plateforme"));
   out.push(prisme(POTENCE.poly, 0, POTENCE.h, "potence"));
+  for (const m of POTENCE.marches) out.push(prisme(m.poly, 0, m.h, "marche de la potence"));
+  for (const p of POTEAUX) out.push(prisme(rect(p.x - 1.1, p.y - 1.1, p.x + 1.1, p.y + 1.1), 0, HAUT_POTEAU, "poteau du télégraphe"));
+  for (const s of plantes().saguaros) if (s.solide) out.push({ poly: rectM(s.x - s.h * 0.08, s.z - s.h * 0.08, s.x + s.h * 0.08, s.z + s.h * 0.08), y0: 0, y1: s.h, nom: "saguaro" });
+  for (const b of plantes().rochers) if (b.solide) out.push({ poly: rectM(b.x - b.s * 0.7, b.z - b.s * 0.55, b.x + b.s * 0.7, b.z + b.s * 0.55), y0: 0, y1: b.s * 0.8, nom: "rocher" });
   for (const e of ESTRADES) out.push(prisme(e.poly, 0, e.h, "estrade"));
   // Le saloon : tout est en mètres, dans son repère. Ce qui est sous la terrasse et le plancher est déjà dans BATIMENTS.
   const D = SALOON.m;
