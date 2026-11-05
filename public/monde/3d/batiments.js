@@ -255,7 +255,7 @@ function pompesFunebres() {
   trottoir(c, Math.PI / 2);
   auventRue(c, [[729, 283], [783, 283]], [[729, 299], [783, 299]], 3.6, 2.95);
   // L'enseigne, légèrement de travers comme sur le vrai.
-  const s = A.panneau(surMur(contour, 2, -2.9, 0.1), surMur(contour, 2, 2.9, 0.1), 3.82, 4.95, "UNDERTAKER\nELDIN GRUBB", { deuxFaces: false, fond: "#e0cfa8", taille: 0.8 });
+  const s = A.panneau(surMur(contour, 2, -2.9, 0.1), surMur(contour, 2, 2.9, 0.1), 3.82, 4.95, "UNDERTAKER\nELDIN GRUBB", { deuxFaces: false, fond: "#e0cfa8", taille: 0.6 });
   s.rotation.z = 0.025;
   A.lanterne(r, 1.15, 2.6);
   // La remise.
@@ -300,7 +300,7 @@ function bâtimentC() {
   // L'auvent qui suit la courbe de l'angle.
   trottoir(c, 0);
   auventRue(c, [[281, 498], [281, 480], [305, 455], [334, 430], [367, 430]], [[264, 498], [264, 463], [276, 440], [299, 416], [367, 416]], 3.6, 3);
-  A.panneau(surMur(contour, 4, -3, 0.1), surMur(contour, 4, 3, 0.1), 3.78, 4.72, "ARMADILLO\nFEED & SEED", { deuxFaces: false, fond: "#e5d3ac", taille: 0.8 });
+  A.panneau(surMur(contour, 4, -3, 0.1), surMur(contour, 4, 3, 0.1), 3.78, 4.72, "ARMADILLO\nFEED & SEED", { deuxFaces: false, fond: "#e5d3ac", taille: 0.6 });
   const r = A.milieuMur(contour, 4);
   A.lanterne(r, 1.15, 2.7);
   A.lanterne(r, -1.15, 2.7);
