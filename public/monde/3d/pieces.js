@@ -149,7 +149,6 @@ export function atelier(groupe, couleurs = {}) {
     }
     return p;
   };
-  const mats_ok = () => true;
   // Un même fût posé cent fois : tout est fondu ensuite (K.fusionner). Points : [x, y, z, échelle en hauteur, angle].
   const series = (geo, points, matiere = m.rampe, encreM = m.encre, parent = groupe, e = 0.009) => {
     for (const [x, y, z, sy = 1, a = 0] of points) {
@@ -395,8 +394,7 @@ export function atelier(groupe, couleurs = {}) {
         for (let k = 0; k < 2; k += 1) { const x = u[i + 2 + k]; u[i + 2 + k] = u[i + 4 + k]; u[i + 4 + k] = x; }
       }
       inverse.computeVertexNormals();
-      void no;
-      const dessous = new THREE.Mesh(inverse, parent === groupe || mats_ok(parent) ? m.sombre : m.sombre);
+      const dessous = new THREE.Mesh(inverse, m.sombre);
       dessous.position.y = -ep;
       parent.add(dessous);
     }

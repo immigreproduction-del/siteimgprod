@@ -84,7 +84,7 @@ export function construirePiece(p) {
     VEC.set(lx, ly, lz).applyMatrix4(g.matrixWorld);
     lampes.push({ x: VEC.x, y: VEC.y, z: VEC.z, ...o });
   };
-  const matRai = new THREE.MeshBasicMaterial({ color: "#ffdba6", transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const matRai = new THREE.MeshBasicMaterial({ color: "#ffdba6", transparent: true, opacity: 0.03, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   rais.push(matRai);
   const faire = {
     comptoir(g, e) {

@@ -6,7 +6,7 @@ import { construire, efface } from "./scene.js";
 import { majLumieres, MONDE } from "./pieces.js";
 import { creerVie } from "./vie.js";
 import { creerCorps, pas, prepare, solSous } from "./physique.js";
-import { creerPerso } from "./perso.js";
+import { creerPerso, LUMIERE_2D } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
 import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece } from "./interieurs-plan.js";
 import { construirePiece } from "./interieurs.js";
@@ -43,7 +43,7 @@ let idQualite = parametres.get("qualite") || lireReglage("qualite", "haute");
 if (!QUALITES[idQualite]) idQualite = "haute";
 const rendu = creerRendu(renderer, idQualite, idStyle);
 Object.assign(rendu.GLOB_STYLE, { uDetail: K.GLOB.uDetail, uRelief: K.GLOB.uRelief, uPatine: K.GLOB.uPatine });
-K.reglerResolution(idQualite === "basse" ? 512 : 1024);
+K.reglerResolution(idQualite === "basse" ? 512 : idQualite === "ultra" ? 2048 : 1024);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
@@ -105,12 +105,79 @@ function liste(titre, options, actuel, choisir) {
   return bloc;
 }
 const blocCam = liste("La vue", CAMERAS, idCamera, (id) => choisirCamera(id));
-const blocStyle = liste("Le style", STYLES, idStyle, (id) => { idStyle = id; rendu.regler(id); ecrireReglage("style", id); marquerReglages(); });
+const blocStyle = liste("Le style", STYLES, idStyle, (id) => choisirStyle(id));
+const resumeStyle = document.createElement("p");
+resumeStyle.className = "resume";
+blocStyle.append(resumeStyle);
+// Choisir une direction artistique : une courte phrase dit ce qu'elle cherche, et certaines ont leur propre façon de regarder.
+const bandeau = document.createElement("div");
+bandeau.className = "bandeau-style";
+document.body.append(bandeau);
+let tBandeau = 0;
+function dire(titre, texte) {
+  bandeau.innerHTML = "";
+  const a = document.createElement("strong"), b = document.createElement("span");
+  a.textContent = titre;
+  b.textContent = texte || "";
+  bandeau.append(a, b);
+  bandeau.classList.add("vu");
+  clearTimeout(tBandeau);
+  tBandeau = setTimeout(() => bandeau.classList.remove("vu"), 4200);
+}
+let vueAvantStyle = null;
+function choisirStyle(id) {
+  const s = STYLES[id];
+  if (!s) return;
+  idStyle = id;
+  rendu.regler(id);
+  ecrireReglage("style", id);
+  if (!dedansPiece) {
+    if (s.vue) {
+      vueAvantStyle = vueAvantStyle || { tangage: vue.tangage, distance: vue.distance };
+      Object.assign(vue, s.vue);
+    } else if (vueAvantStyle) {
+      Object.assign(vue, vueAvantStyle);
+      vueAvantStyle = null;
+    }
+  }
+  dire(s.nom, s.resume);
+  marquerReglages();
+}
 const blocQualite = liste("La qualité", QUALITES, idQualite, (id) => { idQualite = id; rendu.reglerQualite(id); ecrireReglage("qualite", id); taille(); marquerReglages(); });
 function marquerReglages() {
   for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
+  resumeStyle.textContent = STYLES[idStyle]?.resume || "";
 }
 document.querySelector("#ouvrir-reglages").addEventListener("click", (e) => { panneau.classList.toggle("ouvert"); e.currentTarget.blur(); });
+
+/* La visite : les plus beaux points de vue, chacun à son heure. T passe au suivant ; on peut ensuite marcher librement, et V montre le même instant dans une autre direction. */
+const VISITE = [
+  { nom: "La grande rue, le matin", x: 560, y: 350, lacet: 0.15, h: 9.5 },
+  { nom: "L'hôtel en fin d'après-midi", x: 470, y: 352, lacet: 0.55, h: 17 },
+  { nom: "La gare côté ville", x: 215, y: 300, lacet: -1.57, h: 11 },
+  { nom: "Le quai et la voie", x: 60, y: 300, lacet: 1.57, h: 15 },
+  { nom: "Le saloon au soir", x: 330, y: 380, lacet: 0, h: 19.6 },
+  { nom: "Le désert et la mesa", x: 960, y: 300, lacet: 1.3, h: 16.5 },
+  { nom: "La colonie de saguaros", x: 620, y: 600, lacet: 3.1, h: 18.1 },
+  { nom: "Le bureau du shérif au couchant", x: 640, y: 372, lacet: 0.9, h: 20.1 },
+  { nom: "La rue sous la lune", x: 470, y: 352, lacet: 0.55, h: 22.5 },
+  { nom: "Avant l'aube", x: 560, y: 350, lacet: 3.1, h: 6.6 },
+];
+let etape = -1;
+function visiteSuivante() {
+  if (dedansPiece) changerDeMonde("");
+  etape = (etape + 1) % VISITE.length;
+  const v = VISITE[etape];
+  const [wx, wz] = P.versMonde(v.x, v.y);
+  corps.x = vue.x = wx;
+  corps.z = vue.z = wz;
+  corps.y = solSous(solides, wx, wz, 50);
+  corps.vx = corps.vz = corps.vy = 0;
+  vue.lacet = vue.lacetVise = v.lacet;
+  heure = v.h;
+  montrerHeure();
+  dire(`${etape + 1} / ${VISITE.length} · ${v.nom}`, STYLES[idStyle]?.nom);
+}
 
 const touches = new Set();
 const FLECHES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "]);
@@ -121,7 +188,8 @@ addEventListener("keydown", (e) => {
   if (!e.repeat) {
     if (k === "n") { heure = (Math.floor(heure) + 3) % 24; montrerHeure(); }
     if (k === "c") choisirCamera(suivant(CAMERAS, idCamera));
-    if (k === "v") { idStyle = suivant(STYLES, idStyle); rendu.regler(idStyle); ecrireReglage("style", idStyle); marquerReglages(); }
+    if (k === "v") choisirStyle(suivant(STYLES, idStyle));
+    if (k === "t") visiteSuivante();
     if (k === "r") panneau.classList.toggle("ouvert");
     if (k === "h") document.querySelector(".aide").classList.toggle("cachee");
     const pasLacet = CAMERAS[idCamera].pasLacet;
@@ -323,6 +391,7 @@ function majLampesDehors(forcer = false) {
   const d2 = (l) => (l.x - corps.x) ** 2 + (l.z - corps.z) ** 2;
   if (liste.length > 240) liste.sort((a, b) => d2(a) - d2(b)).length = 240;
   rendu.lumieres(liste);
+  LUMIERE_2D.lampes = liste.filter((l) => d2(l) < 2500 && l.i > 0.01);
 }
 function lumieresDedans(piece) {
   // Le jour entre par les fenêtres selon l'heure ; le soir, ce sont les lampes.
@@ -331,7 +400,8 @@ function lumieresDedans(piece) {
   const dore = 1 - Math.min(1, Math.max(0, (e.hauteur - 0.05) / 0.4));
   const liste = (piece.lampes || []).map((l) => (l.phase === -1 ? { ...l, i: l.i * jour, c: [1, 0.86 - dore * 0.18, 0.66 - dore * 0.34] } : { ...l, i: l.i * (1 + e.nuit * 0.25) }));
   rendu.lumieres(liste);
-  for (const m of piece.rais || []) m.opacity = 0.085 * jour;
+  LUMIERE_2D.lampes = liste.filter((l) => l.i > 0.01 && l.phase !== -1).map((l) => ({ ...l, c: Array.isArray(l.c) ? l.c : [l.c.r, l.c.g, l.c.b] }));
+  for (const m of piece.rais || []) m.opacity = 0.03 * jour;
   K.GLOB.uCapture.value = 1;
   K.GLOB.uCapCiel.value.setRGB(0.7, 0.58, 0.44);
   K.GLOB.uCapSoleil.value.setRGB(0, 0, 0);
@@ -340,7 +410,7 @@ function lumieresDedans(piece) {
   K.GLOB.uCapture.value = 0;
 }
 
-const etatDedans = { temps: 0, jour: 0, nuit: 0, nuages: 0, dehors: false, soleilDir: new THREE.Vector3(0, 1, 0), soleilC: new THREE.Color("#ffd8a0"), soleilL: new THREE.Color(0, 0, 0), ambCiel: new THREE.Color(0.34, 0.28, 0.22), ambSol: new THREE.Color(0.2, 0.15, 0.1), rebond: new THREE.Color(0, 0, 0), brume: new THREE.Color("#000"), brumeC: new THREE.Color("#000"), loin: 0, lampes: 1, bloom: 0.5, focus: 15, bandeNette: 0.25 };
+const etatDedans = { temps: 0, jour: 0, nuit: 0, nuages: 0, dehors: false, soleilDir: new THREE.Vector3(0, 1, 0), soleilC: new THREE.Color("#ffd8a0"), soleilL: new THREE.Color(0, 0, 0), ambCiel: new THREE.Color(0.66, 0.56, 0.46), ambSol: new THREE.Color(0.4, 0.31, 0.24), rebond: new THREE.Color(0, 0, 0), brume: new THREE.Color("#000"), brumeC: new THREE.Color("#000"), loin: 0, lampes: 1, bloom: 0.5, focus: 15, bandeNette: 0.25 };
 
 function tic(dt, now) {
   if (passage > 0) {
@@ -358,6 +428,7 @@ function tic(dt, now) {
     efface(monde.occultants, camera, corps, dt);
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
     monde.maj(dt, now, corps, camera, 1);
+    LUMIERE_2D.ok.value = 0;
     perso.majour(corps, sol, camera, dt, now, 1, null);
     if (sortDeLaPiece(monde.p, corps)) aller("");
     etatDedans.temps += dt;
@@ -381,6 +452,17 @@ function tic(dt, now) {
   leDecor.sol.userData.maj(corps.x, corps.z);
   vie.maj(dt, now, corps, camera, e, innerHeight);
   perso.majour(corps, sol, camera, dt, now, e.teinte, e);
+  // L'ombre qui tombe sur les dessins : la deuxième carte du soleil, assez large pour tous ceux qu'on voit de près.
+  {
+    const carte = rendu.ombres?.cartes[1];
+    const tex = carte?.l.shadow.map?.texture;
+    LUMIERE_2D.ok.value = tex && carte.prete ? 1 : 0;
+    if (tex) { LUMIERE_2D.tOmbre.value = tex; LUMIERE_2D.mOmbre.value.copy(carte.matrice); }
+    // Le ton de l'ombre : ce qui reste quand le soleil ne vient plus. Le ciel seul, rapporté à la lumière totale.
+    const lu = e.ambCiel.r * 0.3 + e.ambCiel.g * 0.59 + e.ambCiel.b * 0.11, so = (e.soleilL.r * 0.3 + e.soleilL.g * 0.59 + e.soleilL.b * 0.11) * Math.max(0.3, e.dirOmbre.y);
+    const q = Math.max(0.62, Math.min(1, (lu * 1.9) / Math.max(0.001, lu + so)));
+    LUMIERE_2D.ton.value.setRGB(q * 0.94, q * 0.97, Math.min(1, q * 1.14));
+  }
   e.centre = corps;
   e.focus = vue.distance;
   rendu.rendre(scene, camera, e);

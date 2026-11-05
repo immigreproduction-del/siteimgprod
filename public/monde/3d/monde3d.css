@@ -30,3 +30,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
 #reglages button { padding: 4px 9px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 #reglages button:hover { background: rgba(255, 255, 255, 0.18); }
 #reglages button.choisi { background: #c98a44; color: #241610; font-weight: 600; }
+
+#reglages .resume { margin: 4px 0 0; max-width: 260px; font-size: 12px; line-height: 1.4; color: #e8d9b6; opacity: 0.85; }
+.bandeau-style { position: fixed; left: 50%; bottom: 34px; transform: translate(-50%, 10px); max-width: min(720px, calc(100vw - 32px)); display: grid; gap: 2px; padding: 10px 18px; border-radius: 10px; background: rgba(24, 16, 10, 0.78); color: #f6ead6; font: 13px/1.45 system-ui, sans-serif; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; }
+.bandeau-style strong { font: 700 19px/1.25 "Oswald", Impact, sans-serif; letter-spacing: 0.03em; color: #f4d7a6; }
+.bandeau-style.vu { opacity: 1; transform: translate(-50%, 0); }

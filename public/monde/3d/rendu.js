@@ -47,12 +47,12 @@ export const STYLES = {
   technicolor: S({
     nom: "Technicolor 1956 — le film", resume: "Plus un trait : la vraie lumière, la matière, la poussière dans les rayons, le grain et le format large de La Prisonnière du désert.",
     detail: 1, relief: 1, patine: 1, tan: 0.016, brille: 0.8, ao: 1, couvert: 1, rebond: 1.05, soleil: 1.22, ciel: 0.82, creux: 0.16,
-    vol: 0.6, brume: 0.85, chaleur: 0.6, cielSat: 1.25, expo: 1.02, film: 1, sat: 1.32, contraste: 1.12, vignette: 0.22, grain: 0.024, nettete: 0.25, ouverture: 0.1, bloom: 0.55, flare: 0.45, cadre: 2.39, ombresC: [0.92, 0.97, 1.14], clairsC: [1.04, 1.0, 0.94],
+    vol: 0.6, brume: 0.85, chaleur: 0.6, cielSat: 1.3, expo: 1, film: 1, sat: 1.06, contraste: 1.1, vignette: 0.22, grain: 0.024, nettete: 0.25, ouverture: 0.1, bloom: 0.55, flare: 0.45, cadre: 2.39, ombresC: [0.9, 0.97, 1.16], clairsC: [1.02, 1.0, 0.98],
   }),
   maquette: S({
-    nom: "La maquette — un diorama vivant", resume: "Une ville miniature sous une lampe : les persos 2D dans un décor précieux, le flou de l'objectif macro, des lumières qui bavent, façon HD-2D.",
+    nom: "La maquette — un diorama vivant", resume: "Une ville miniature sous une lampe : les persos 2D dans un décor précieux, le flou de l'objectif macro, des lumières qui bavent, façon HD-2D.", vue: { tangage: 0.62, distance: 26 },
     detail: 0.9, relief: 0.8, patine: 0.55, tan: 0.03, brille: 1, ao: 1, couvert: 0.9, rebond: 1.4, soleil: 1.05, ciel: 1.05, creux: 0.6,
-    vol: 0.5, brume: 0.4, chaleur: 0, expo: 1.0, film: 1, sat: 1.22, contraste: 1.05, vignette: 0.28, nettete: 0.3, tilt: 1, bloom: 0.9, ombresC: [0.96, 0.97, 1.1], clairsC: [1.03, 1.0, 0.97],
+    vol: 0.5, brume: 0.4, chaleur: 0, expo: 1.0, film: 1, sat: 1.05, contraste: 1.05, vignette: 0.28, nettete: 0.3, tilt: 1, bloom: 0.9, ombresC: [0.96, 0.97, 1.1], clairsC: [1.03, 1.0, 0.97],
   }),
   serigraphie: S({
     nom: "L'affiche — sérigraphie six encres", resume: "Une affiche de cinéma des années 60 : six encres, des trames, le papier, un calage imparfait. Chaque image est un poster.",
@@ -237,13 +237,13 @@ const LUM_FS = /* glsl */`
   ${FONCTIONS}
   ${OMBRE_GLSL}
   uniform sampler2D tEmis, tAlbedo, tNorm, tAO, tCiel, tBruit;
-  uniform vec3 uCam, uSoleilDir, uSoleilL, uAmbCiel, uAmbSol, uRebond;
+  uniform vec3 uCam, uSoleilDir, uSoleilL, uAmbCiel, uAmbSol, uRebond, uFond;
   uniform float uDehors, uNuages, uTemps, uJour;
   uniform float uCel, uSeuil, uDoux, uAplat, uChaud, uBrille, uAoF, uAoOk, uCouvertF, uRebondF, uSoleilF, uCielF, uNuit;
   varying vec2 vUv;
   void main() {
     float d = texture2D(tProf, vUv).r;
-    if (d >= 0.99999) { gl_FragColor = vec4(uDehors > 0.5 ? texture2D(tCiel, vUv).rgb : vec3(0.0), 0.0); return; }
+    if (d >= 0.99999) { gl_FragColor = vec4(uDehors > 0.5 ? texture2D(tCiel, vUv).rgb : uFond, 0.0); return; }
     vec4 emis = texture2D(tEmis, vUv);
     vec4 nr = texture2D(tNorm, vUv);
     if (dot(nr.xyz, nr.xyz) < 0.01) { gl_FragColor = vec4(emis.rgb, emis.a); return; }
@@ -474,7 +474,7 @@ const COMPOSE_FS = /* glsl */`
 
   // Une taille de gravure ancrée sur le monde : les traits collent aux murs, leur écart reste le même à l'écran (ils se dédoublent quand on s'éloigne).
   float taille(vec2 q, float pxM, float px, float tonFort) {
-    float large = px * pxM;
+    float large = px * max(max(abs(dFdx(q.x)), abs(dFdy(q.x))), pxM * 0.35);
     float oct = log2(max(large, 1e-4) / 0.012);
     float f = fract(oct);
     float w0 = 0.012 * pow(2.0, floor(oct));
@@ -930,7 +930,7 @@ const FINAL_FS = /* glsl */`
       float tache = smoothstep(0.8, 0.86, texture2D(tBruit, vUv * vec2(1.3, 0.9) + 0.3).g) * 0.035;
       fin += tache * vec3(0.8, 0.7, 0.5);
       // Les rayures de la plaque.
-      float rayure = smoothstep(0.93, 0.945, texture2D(tBruit, vec2(vUv.x * 13.0 + 0.13, vUv.y * 0.01 + 0.2)).r) * smoothstep(0.45, 0.62, texture2D(tBruit, vec2(vUv.x * 1.1, vUv.y * 0.9 + 0.4)).g);
+      float rayure = smoothstep(0.965, 0.975, texture2D(tBruit, vec2(vUv.x * 13.0 + 0.13, vUv.y * 0.01 + 0.2)).r) * smoothstep(0.45, 0.62, texture2D(tBruit, vec2(vUv.x * 1.1, vUv.y * 0.9 + 0.4)).g);
       fin = mix(fin, vec3(0.92, 0.86, 0.7), rayure * 0.22);
     }
     // Le papier.
@@ -1051,7 +1051,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const mAOFlou = plein(AO_FLOU_FS, { ...commun, tAO: { value: rtAO.texture }, uRes: { value: new THREE.Vector2() } });
 
   // Le soleil, le ciel, les ombres.
-  const uLum = {
+  const uLum = { uFond: { value: new THREE.Color(0, 0, 0) },
     ...commun, tEmis: { value: rtG.textures[0] }, tAlbedo: { value: rtG.textures[1] }, tNorm: { value: rtG.textures[2] }, tAO: { value: rtAO2.texture }, tCiel: { value: rtCiel.texture }, tBruit: { value: BRUIT },
     tO0: { value: null }, tO1: { value: null }, tO2: { value: null }, tO3: { value: null }, tCouv: { value: null },
     uOM0: { value: new THREE.Matrix4() }, uOM1: { value: new THREE.Matrix4() }, uOM2: { value: new THREE.Matrix4() }, uOM3: { value: new THREE.Matrix4() }, uCM: { value: new THREE.Matrix4() },
@@ -1205,6 +1205,10 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       G.uRelief.value = s.relief;
       G.uPatine.value = s.patine;
       const dehors = !!e.dehors;
+      // Une scène avec une couleur de fond se ferait effacer à chaque passage : le fond passe par la lumière, et seulement là où il n'y a rien.
+      const fondScene = scene.background;
+      scene.background = null;
+      if (fondScene && fondScene.isColor) uLum.uFond.value.copy(fondScene); else uLum.uFond.value.setRGB(0, 0, 0);
 
       // Les ombres d'abord : elles n'ont besoin d'aucun décalage.
       if (dehors) {
@@ -1305,6 +1309,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uLum.uTan.value = s.tan;
       passe(mLum, rtLum);
       if (geoL.instanceCount > 0 && e.lampes > 0.01) {
+        uL.uCel.value = dehors ? s.cel : s.cel * 0.45;
         uL.uCam.value.copy(camera.position);
         uL.uPV.value.copy(pvJ);
         volumes.material = mL;
@@ -1448,6 +1453,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       v.offsetY = by;
       camera.updateProjectionMatrix();
       renderer.autoClear = true;
+      scene.background = fondScene;
     },
     oublierOmbres() { ombres.gestion?.oublier(); debut = true; },
     get ombres() { return ombres.gestion; },

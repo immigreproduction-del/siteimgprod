@@ -196,8 +196,8 @@ export function lamesPlancher(poly, y, dir, pas = 0.2, graine = 1) {
         if (fin - u - l < 0.7) l = fin - u;
         const u1 = Math.min(u + l, fin);
         const ton = 0.88 + r() * 0.24 - (r() < 0.05 ? 0.1 : 0);
-        const h = y + 0.006 + r() * 0.005;
-        const dc = 0.005;
+        const h = y + 0.006 + r() * 0.0014;
+        const dc = 0.007;
         const vU = r() * 40, vV = r() * 2;
         const uv = (uu, vv) => [uu + vU, vv - v + vV];
         const v0 = v, v1 = v + w;
@@ -205,9 +205,9 @@ export function lamesPlancher(poly, y, dir, pas = 0.2, graine = 1) {
         const q = (a, b, c, d, n, tn) => T.quad(monde(a[0], a[1], a[2]), monde(b[0], b[1], b[2]), monde(c[0], c[1], c[2]), monde(d[0], d[1], d[2]), n, uv(a[0], a[1]), uv(b[0], b[1]), uv(c[0], c[1]), uv(d[0], d[1]), tn);
         // Sens de la face : on regarde vers le haut, donc de u0v1 à u1v1 à u1v0 à u0v0.
         q([u, v1 - dc, h], [u1, v1 - dc, h], [u1, v0 + dc, h], [u, v0 + dc, h], nH, ton);
-        const nP = [-si * 0.7, 0.71, co * 0.7], nM = [si * 0.7, 0.71, -co * 0.7];
-        q([u, v1, y], [u1, v1, y], [u1, v1 - dc, h], [u, v1 - dc, h], nP, ton * 0.8);
-        q([u, v0 + dc, h], [u1, v0 + dc, h], [u1, v0, y], [u, v0, y], nM, ton * 0.8);
+        const nP = [-si * 0.25, 0.97, co * 0.25], nM = [si * 0.25, 0.97, -co * 0.25];
+        q([u, v1, y], [u1, v1, y], [u1, v1 - dc, h], [u, v1 - dc, h], nP, ton * 0.5);
+        q([u, v0 + dc, h], [u1, v0 + dc, h], [u1, v0, y], [u, v0, y], nM, ton * 0.5);
         // Le bout de planche.
         q([u1, v1 - dc, h], [u1, v1 - dc, y], [u1, v0 + dc, y], [u1, v0 + dc, h], [co, 0, si], ton * 0.75);
         u = u1;

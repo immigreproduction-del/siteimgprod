@@ -3,6 +3,60 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { MARCHE, RAYON, SAUT } from "./physique.js";
 
+/* Ce que le décor dit aux dessins : la carte d'ombre la plus fine qui les couvre, la teinte de l'ombre, les lampes proches. */
+export const LUMIERE_2D = { tOmbre: { value: null }, mOmbre: { value: new THREE.Matrix4() }, ton: { value: new THREE.Color(1, 1, 1) }, ok: { value: 0 }, lampes: [] };
+function eclairerDessin(mat) {
+  const uLampe = { value: new THREE.Color(0, 0, 0) };
+  mat.userData.uLampe = uLampe;
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.tOmbreS = LUMIERE_2D.tOmbre;
+    s.uniforms.mOmbreS = LUMIERE_2D.mOmbre;
+    s.uniforms.uTonS = LUMIERE_2D.ton;
+    s.uniforms.uOkS = LUMIERE_2D.ok;
+    s.uniforms.uLampeS = uLampe;
+    s.vertexShader = `varying vec3 vMondeS;\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>\n vMondeS = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    s.fragmentShader = `#include <packing>
+      uniform sampler2D tOmbreS; uniform mat4 mOmbreS; uniform vec3 uTonS, uLampeS; uniform float uOkS; varying vec3 vMondeS;
+      ${s.fragmentShader}`.replace("#include <opaque_fragment>", `
+      {
+        float litS = 1.0;
+        if (uOkS > 0.5) {
+          vec4 cS = mOmbreS * vec4(vMondeS, 1.0);
+          vec3 qS = cS.xyz / cS.w;
+          if (qS.x > 0.002 && qS.x < 0.998 && qS.y > 0.002 && qS.y < 0.998 && qS.z < 1.0) {
+            litS = 0.0;
+            for (int k = 0; k < 4; k++) {
+              vec2 oS = vec2(k < 2 ? -0.00018 : 0.00018, (k == 0 || k == 2) ? -0.00018 : 0.00018);
+              litS += step(qS.z - 0.0007, unpackRGBAToDepth(texture2D(tOmbreS, qS.xy + oS)));
+            }
+            litS *= 0.25;
+          }
+        }
+        outgoingLight *= mix(uTonS, vec3(1.0), litS);
+        outgoingLight += outgoingLight * uLampeS;
+      }
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => "dessin-eclaire";
+  return mat;
+}
+// La lueur des lampes à cet endroit, à la même loi que dans le rendu. Un dessin n'a pas d'orientation : il prend tout.
+function lueurEn(x, y, z, sortie) {
+  sortie.setRGB(0, 0, 0);
+  for (const l of LUMIERE_2D.lampes) {
+    const dx = l.x - x, dy = l.y - y - 0.6, dz = l.z - z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    const r = l.r;
+    if (d2 > r * r) continue;
+    const k1 = 1 - d2 / (r * r);
+    const f = (k1 * k1 * l.i * 0.55) / (1.9 + d2 * 0.42);
+    const c = l.c;
+    sortie.r += c[0] * f;
+    sortie.g += c[1] * f;
+    sortie.b += c[2] * f;
+  }
+}
+
 const COTE = 400;                 // la toile, en pixels
 const ZOOM = 2.6;                 // pixels de toile par pixel du jeu 2D
 const PIEDS = 24;                 // marge sous les pieds, en pixels de toile
@@ -32,7 +86,7 @@ export function creerFigurant(scene, graine) {
   const texture = new THREE.CanvasTexture(toile);
   texture.colorSpace = THREE.SRGBColorSpace;
   const taille = (COTE / ZOOM) * METRES_PAR_PIXEL;
-  const plan = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide }));
+  const plan = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), eclairerDessin(new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide })));
   plan.renderOrder = 2;
   scene.add(plan);
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(0.4, 14), new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.25, depthWrite: false }));
@@ -83,6 +137,7 @@ export function creerFigurant(scene, graine) {
         texture.needsUpdate = true;
       }
       plan.material.color.setScalar(teinte);
+      lueurEn(x, y, z, plan.material.userData.uLampe.value);
       const a = Math.atan2(camera.position.x - x, camera.position.z - z);
       plan.position.set(x + Math.sin(a) * RAYON, y + decale, z + Math.cos(a) * RAYON);
       plan.rotation.y = a;
@@ -117,7 +172,7 @@ export function creerPerso(scene) {
   const taille = (COTE / ZOOM) * METRES_PAR_PIXEL;
   const plan = new THREE.Mesh(
     new THREE.PlaneGeometry(taille, taille),
-    new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide }),
+    eclairerDessin(new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide })),
   );
   plan.renderOrder = 2;
   const decale = taille / 2 - (PIEDS / COTE) * taille;
@@ -188,6 +243,7 @@ export function creerPerso(scene) {
       }
 
       plan.material.color.setScalar(teinte);
+      lueurEn(corps.x, corps.y, corps.z, plan.material.userData.uLampe.value);
       // Le dessin est plat : on l'avance jusqu'au bord du corps, côté caméra, pour qu'un montant de porte ne le coupe pas en deux.
       const versCamera = Math.atan2(camera.position.x - corps.x, camera.position.z - corps.z);
       plan.position.set(corps.x + Math.sin(versCamera) * RAYON, corps.y + decale, corps.z + Math.cos(versCamera) * RAYON);

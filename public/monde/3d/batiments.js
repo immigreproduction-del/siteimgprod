@@ -588,9 +588,9 @@ function gare() {
   const planche = { deuxFaces: false, fond: "#b4692c", couleur: "#37170a", taille: 0.66, cadre: true, usure: 0.5 };
   const [xo] = M(127.5, 0), [xe] = M(155.5, 0);
   const [, zs1] = M(0, 266), [, zs2] = M(0, 332);
-  A.panneau([xo, zs1], [xo, zs2], 5.7, 7.35, "ARMADILLO STATION", planche);
-  A.panneau([xe, zs2], [xe, zs1], 5.7, 7.35, "ARMADILLO STATION", planche);
-  for (const x of [xo, xe]) for (const z of [zs1 + 1, (zs1 + zs2) / 2, zs2 - 1]) A.boite(0.12, 1.7, 0.12, m.sombre, groupe, null).position.set(x + (x < hx1 + 2 ? 0.12 : -0.12), 6.5, z);
+  A.panneau([xo, zs1], [xo, zs2], 6.7, 8.3, "ARMADILLO STATION", planche);
+  A.panneau([xe, zs2], [xe, zs1], 6.7, 8.3, "ARMADILLO STATION", planche);
+  for (const x of [xo, xe]) for (const z of [zs1 + 1, (zs1 + zs2) / 2, zs2 - 1]) A.boite(0.12, 2.4, 0.12, m.sombre, groupe, null).position.set(x + (x < hx1 + 2 ? 0.12 : -0.12), 7, z);
 
   // ---- L'aile des marchandises, au nord : les planches orange, debout, la grande porte coulissante, le pignon.
   const nord = R(122, 128, 165, 246);   // 0 le nord, 1 l'est, 2 le sud, 3 l'ouest
@@ -690,7 +690,7 @@ function gare() {
   c.hAuvent = 4.4;
 
   // ---- Les enseignes de la ville, et ce qui est accroché aux murs.
-  A.panneau(M(168.1, 335), M(168.1, 263), hHall - 1.05, hHall - 0.25, "SOUTHWESTERN RAILROAD COMPANY", { deuxFaces: false, fond: "#2f3a2c", couleur: "#ecdcb0", taille: 0.56 });
+  A.panneau(M(168.1, 335), M(168.1, 263), hHall - 0.66, hHall - 0.06, "SOUTHWESTERN RAILROAD COMPANY", { deuxFaces: false, fond: "#2f3a2c", couleur: "#ecdcb0", taille: 0.56 });
   const rO = A.milieuMur(hall, 3), rE = A.milieuMur(hall, 1);
   A.lanterne(rO, 1.9, PERRON + 2.6);
   A.lanterne(rO, -1.6, PERRON + 2.6);

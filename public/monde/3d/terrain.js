@@ -322,7 +322,7 @@ const SOL_FS = /* glsl */`
     c = mix(c, c * vec3(0.93, 0.88, 0.8) + vec3(0.02, 0.016, 0.009), route * 0.72);
     c *= 1.0 - smoothstep(0.05, 0.7, route) * (1.0 - smoothstep(0.7, 1.0, route)) * 0.08;
     // Le fond des sillons, plus sombre et plus rouge ; pas d'encre ni de tirets.
-    c = mix(c, c * vec3(0.66, 0.52, 0.42), smoothstep(0.1, 0.5, v.g) * 0.72 * (1.0 - smoothstep(60.0, 220.0, d) * 0.6));
+    c = mix(c, c * vec3(0.72, 0.6, 0.5), smoothstep(0.1, 0.55, v.g) * mix(0.6, 0.34, uRelief) * (1.0 - smoothstep(30.0, 160.0, d) * 0.65));
     // L'herbe rase.
     c = mix(c, c * vec3(0.8, 0.86, 0.48), v.b * (0.3 + n4 * 0.5));
     // Le lit à sec : du sable blanc, de la terre craquelée sur les bords.
