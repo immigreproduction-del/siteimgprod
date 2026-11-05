@@ -42,9 +42,10 @@ if (!STYLES[idStyle]) idStyle = "kafmonde";
 let idQualite = parametres.get("qualite") || lireReglage("qualite", "haute");
 if (!QUALITES[idQualite]) idQualite = "haute";
 const rendu = creerRendu(renderer, idQualite, idStyle);
+K.reglerResolution(idQualite === "basse" ? 512 : 1024);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 8000);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
 const { soleil, ambiance, occultants, leSaloon, leDecor } = construire(scene, QUALITES[idQualite]);
 const ciel = creerCiel(scene, soleil, ambiance);
 const solides = prepare(P.solides());
@@ -182,7 +183,7 @@ function placerCamera(dt) {
   vue.y += (corps.y - vue.y) * Math.min(1, dt * 4);
   if (dessus) {
     camera.clearViewOffset();
-    camera.position.set(0, 150, 0.01);
+    camera.position.set(0, Number(parametres.get("haut")) || 150, 0.01);
     camera.lookAt(0, 0, 0);
     return;
   }

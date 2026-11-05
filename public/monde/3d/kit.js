@@ -123,12 +123,18 @@ const eclaircir = (hex, k) => {
   return `#${c.getHexString()}`;
 };
 
+/* Les matières sont peintes une seule fois, en neutre : la couleur vient ensuite de la matière. Dix toiles pour toute la ville, au lieu d'une par teinte. */
+export let RESOLUTION = 1024;
+export const reglerResolution = (n) => { RESOLUTION = n; };
 const caches = new Map();
 function texture(cle, largeurM, hauteurM, dessine) {
   if (caches.has(cle)) return caches.get(cle);
   const c = document.createElement("canvas");
-  c.width = c.height = 512;
-  dessine(c.getContext("2d"), 512);
+  c.width = c.height = RESOLUTION;
+  const g = c.getContext("2d");
+  const k = RESOLUTION / 1024;
+  g.scale(k, k);
+  dessine(g, 1024);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -137,165 +143,249 @@ function texture(cle, largeurM, hauteurM, dessine) {
   caches.set(cle, t);
   return t;
 }
+// Une teinte neutre, un peu chaude ou un peu froide, un peu claire ou un peu sombre.
+const neutre = (r, base = 216, ecart = 26, chaleur = 7) => {
+  const l = base + (r() - 0.5) * ecart, ch = (r() - 0.5) * chaleur;
+  return `rgb(${Math.round(l + ch)}, ${Math.round(l)}, ${Math.round(l - ch)})`;
+};
+const aFond = (hex) => { const c = new THREE.Color(hex); c.multiplyScalar(1.3); return c; };
 
-// Des planches : les joints à l'encre, un ton par planche, du fil dans le bois, quelques clous.
-function texturePlanches(base, debout, nb) {
-  return texture(`planches-${base}-${debout}-${nb}`, debout ? 2 : 4, debout ? 4 : 2, (g, n) => {
-    const r = hasard(base.length * 977 + nb * 131 + (debout ? 7 : 3));
+// Un trait d'encre pas tout à fait droit.
+function traitMain(g, r, x0, y0, x1, y1, e, couleur = ENCRE) {
+  g.strokeStyle = couleur;
+  g.lineWidth = e;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(x0, y0);
+  const n = 6;
+  for (let i = 1; i <= n; i += 1) {
+    const t = i / n;
+    g.lineTo(x0 + (x1 - x0) * t + (r() - 0.5) * 2.4, y0 + (y1 - y0) * t + (r() - 0.5) * 2.4);
+  }
+  g.stroke();
+}
+// Le fil du bois : de longues fibres, deux ou trois nœuds, des griffures claires, des taches sombres.
+function filDuBois(g, r, y0, pas, n) {
+  for (let k = 0; k < 16; k += 1) {
+    const y = y0 + r() * pas, x = r() * n, l = 90 + r() * 420;
+    g.strokeStyle = r() > 0.28 ? `rgba(50, 28, 14, ${0.06 + r() * 0.16})` : `rgba(255, 244, 222, ${0.08 + r() * 0.15})`;
+    g.lineWidth = 0.9 + r() * 1.6;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.bezierCurveTo(x + l * 0.3, y + (r() - 0.5) * 7, x + l * 0.7, y + (r() - 0.5) * 7, x + l, y + (r() - 0.5) * 4);
+    g.stroke();
+  }
+  if (r() < 0.32) {
+    const x = r() * n, y = y0 + pas * (0.3 + r() * 0.4), rx = 7 + r() * 11, ry = Math.min(pas * 0.28, 3 + r() * 5);
+    g.fillStyle = "rgba(60, 32, 16, 0.55)";
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, 0, 0, 7);
+    g.fill();
+    g.strokeStyle = "rgba(50, 26, 12, 0.45)";
+    g.lineWidth = 1.2;
+    for (const f of [1.5, 2.1, 2.8]) {
+      g.beginPath();
+      g.ellipse(x, y, rx * f, ry * f, 0, 0, 7);
+      g.stroke();
+    }
+  }
+  // Le bois gris à la longue, là où l'eau a coulé.
+  for (let k = 0; k < 2; k += 1) {
+    if (r() > 0.55) continue;
+    const x = r() * n, l = 50 + r() * 180;
+    const d = g.createLinearGradient(x, 0, x + l, 0);
+    const clair = r() > 0.5;
+    const c = clair ? "255, 245, 225" : "30, 16, 8";
+    d.addColorStop(0, `rgba(${c}, 0)`);
+    d.addColorStop(0.5, `rgba(${c}, ${clair ? 0.13 : 0.14})`);
+    d.addColorStop(1, `rgba(${c}, 0)`);
+    g.fillStyle = d;
+    g.fillRect(x, y0 + 2, l, pas - 4);
+  }
+}
+
+// Des planches : un ton par planche, du fil dans le bois, les joints à l'encre, la lumière sur l'arête, quelques clous aux aboutements.
+function texturePlanches(debout, nb) {
+  return texture(`planches-${debout}-${nb}`, debout ? 2 : 4, debout ? 4 : 2, (g, n) => {
+    const r = hasard(nb * 131 + (debout ? 7 : 3));
     const pas = n / nb;
     if (debout) { g.translate(n, 0); g.rotate(Math.PI / 2); }
     for (let i = 0; i < nb; i += 1) {
-      g.fillStyle = eclaircir(base, (r() - 0.5) * 0.07);
-      g.fillRect(0, i * pas, n, pas);
-      g.strokeStyle = "rgba(30, 15, 8, 0.2)";
-      g.lineWidth = 1.5;
-      for (let k = 0; k < 5; k += 1) {
-        const y = i * pas + r() * pas, x = r() * n;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.bezierCurveTo(x + 40, y + 3, x + 90, y - 3, x + 60 + r() * 130, y + (r() - 0.5) * 4);
-        g.stroke();
+      const y0 = i * pas;
+      // Une planche est faite de deux ou trois longueurs, chacune son ton.
+      const coupes = [0];
+      for (let k = 0, x = 120 + r() * 300; x < n - 60; k += 1, x += 280 + r() * 500) coupes.push(x);
+      coupes.push(n);
+      for (let k = 1; k < coupes.length; k += 1) {
+        g.fillStyle = neutre(r);
+        g.fillRect(coupes[k - 1], y0, coupes[k] - coupes[k - 1], pas);
       }
-      g.fillStyle = "rgba(255, 235, 200, 0.12)";
-      g.fillRect(0, i * pas + 2, n, 2);
-      g.fillStyle = ENCRE;
-      g.fillRect(0, i * pas - 1.5, n, 3);
-      const coupe = r() * n;
-      g.fillRect(coupe, i * pas, 3, pas);
-      g.fillStyle = "rgba(25, 12, 6, 0.75)";
-      for (const dx of [8, -8]) {
-        g.beginPath();
-        g.arc(coupe + dx, i * pas + pas * 0.3, 2, 0, Math.PI * 2);
-        g.arc(coupe + dx, i * pas + pas * 0.72, 2, 0, Math.PI * 2);
-        g.fill();
+      filDuBois(g, r, y0, pas, n);
+      // L'arête du haut prend la lumière, le bas s'assombrit.
+      g.fillStyle = "rgba(255, 248, 232, 0.2)";
+      g.fillRect(0, y0 + 2, n, 2.5);
+      const d = g.createLinearGradient(0, y0 + pas * 0.62, 0, y0 + pas);
+      d.addColorStop(0, "rgba(30, 14, 6, 0)");
+      d.addColorStop(1, "rgba(30, 14, 6, 0.3)");
+      g.fillStyle = d;
+      g.fillRect(0, y0 + pas * 0.62, n, pas * 0.38);
+      traitMain(g, r, 0, y0, n, y0, 3.4 + r() * 2.2);
+      for (let k = 1; k < coupes.length - 1; k += 1) {
+        const x = coupes[k];
+        traitMain(g, r, x, y0, x + (r() - 0.5) * 3, y0 + pas, 2.6);
+        g.fillStyle = "rgba(22, 11, 6, 0.85)";
+        for (const dx of [11, -11]) for (const t of [0.26, 0.74]) {
+          g.beginPath();
+          g.arc(x + dx, y0 + pas * t, 2.4, 0, 7);
+          g.fill();
+        }
       }
     }
   });
 }
+export const planches = (base, { debout = false, nb = 8 } = {}) => toon(aFond(base), { map: texturePlanches(debout, nb) });
 
-export const planches = (base, { debout = false, nb = 8 } = {}) => toon("#ffffff", { map: texturePlanches(base, debout, nb) });
-
-// Des clins : des planches qui se recouvrent, l'ombre sous chacune. La façade bleue, la blanche, la verte.
-function textureClins(base, nb) {
-  return texture(`clins-${base}-${nb}`, 3, 2, (g, n) => {
-    const r = hasard(base.length * 613 + nb * 37);
+// Des clins : des planches qui se recouvrent, l'ombre sous chacune, la peinture usée aux bords. La façade verte, la bleue, la blanche.
+function textureClins(nb) {
+  return texture(`clins-${nb}`, 3, 2, (g, n) => {
+    const r = hasard(613 + nb * 37);
     const pas = n / nb;
     for (let i = 0; i < nb; i += 1) {
-      const dessus = i * pas;
-      g.fillStyle = eclaircir(base, (r() - 0.5) * 0.05);
-      g.fillRect(0, dessus, n, pas);
-      const d = g.createLinearGradient(0, dessus, 0, dessus + pas);
-      d.addColorStop(0, "rgba(255, 240, 215, 0.14)");
-      d.addColorStop(0.75, "rgba(0, 0, 0, 0)");
-      d.addColorStop(1, "rgba(25, 12, 8, 0.32)");
+      const y0 = i * pas;
+      g.fillStyle = neutre(r, 218, 14, 3);
+      g.fillRect(0, y0, n, pas);
+      const d = g.createLinearGradient(0, y0, 0, y0 + pas);
+      d.addColorStop(0, "rgba(255, 250, 235, 0.26)");
+      d.addColorStop(0.2, "rgba(255, 250, 235, 0)");
+      d.addColorStop(0.72, "rgba(24, 12, 8, 0)");
+      d.addColorStop(1, "rgba(24, 12, 8, 0.46)");
       g.fillStyle = d;
-      g.fillRect(0, dessus, n, pas);
-      g.strokeStyle = "rgba(30, 15, 8, 0.14)";
-      g.lineWidth = 1.2;
-      for (let k = 0; k < 3; k += 1) {
-        const y = dessus + r() * pas, x = r() * n;
+      g.fillRect(0, y0, n, pas);
+      // Le coup de pinceau et le fil sous la peinture.
+      for (let k = 0; k < 7; k += 1) {
+        const y = y0 + r() * pas, x = r() * n, l = 70 + r() * 260;
+        g.strokeStyle = r() > 0.4 ? `rgba(40, 24, 14, ${0.05 + r() * 0.1})` : `rgba(255, 248, 230, ${0.05 + r() * 0.1})`;
+        g.lineWidth = 1 + r() * 2;
         g.beginPath();
         g.moveTo(x, y);
-        g.lineTo(x + 40 + r() * 120, y + (r() - 0.5) * 3);
+        g.lineTo(x + l, y + (r() - 0.5) * 3);
         g.stroke();
       }
-      g.fillStyle = ENCRE;
-      g.fillRect(0, dessus + pas - 2, n, 2.5);
-      g.fillRect(r() * n, dessus, 2.5, pas);
-      // La peinture écaillée.
-      g.fillStyle = "rgba(95, 62, 38, 0.3)";
-      for (let k = 0; k < 2; k += 1) g.fillRect(r() * n, dessus + r() * pas * 0.7, 8 + r() * 36, 2 + r() * 4);
+      // La peinture écaillée : le bois nu apparaît par plaques.
+      for (let k = 0; k < 3; k += 1) {
+        if (r() > 0.6) continue;
+        const x = r() * n, y = y0 + r() * pas * 0.7, w = 12 + r() * 60, h = 2 + r() * 7;
+        g.fillStyle = "rgba(92, 58, 34, 0.5)";
+        g.fillRect(x, y, w, h);
+      }
+      traitMain(g, r, 0, y0 + pas - 1, n, y0 + pas - 1, 3.2 + r() * 1.6);
+      if (r() < 0.65) {
+        const x = r() * n;
+        traitMain(g, r, x, y0, x, y0 + pas, 2.6);
+      }
     }
   });
 }
-export const clins = (base, { nb = 10 } = {}) => toon("#ffffff", { map: textureClins(base, nb) });
+export const clins = (base, { nb = 10 } = {}) => toon(aFond(base), { map: textureClins(nb) });
 
-// Des briques : un rang sur deux décalé, le mortier à l'encre pâle.
-export const briques = (base) => toon("#ffffff", {
-  map: texture(`briques-${base}`, 1.6, 1.2, (g, n) => {
-    const r = hasard(base.length * 271);
+// Des briques : un rang sur deux décalé, le mortier à l'encre pâle, des briques plus cuites que d'autres.
+export const briques = (base) => toon(aFond(base), {
+  map: texture("briques", 1.6, 1.2, (g, n) => {
+    const r = hasard(271);
     const rangs = 16, cols = 8, h = n / rangs, w = n / cols;
-    g.fillStyle = "#5a4a3c";
+    g.fillStyle = "#6a5c50";
     g.fillRect(0, 0, n, n);
     for (let y = 0; y < rangs; y += 1) {
       for (let x = -1; x < cols + 1; x += 1) {
-        g.fillStyle = eclaircir(base, (r() - 0.5) * 0.11);
-        g.fillRect(x * w + (y % 2) * w / 2 + 1.5, y * h + 1.5, w - 3, h - 3);
+        const px = x * w + (y % 2) * w / 2 + 2.5, py = y * h + 2.5;
+        g.fillStyle = neutre(r, 210, 52, 14);
+        g.fillRect(px, py, w - 5, h - 5);
+        g.fillStyle = "rgba(255, 240, 220, 0.16)";
+        g.fillRect(px, py, w - 5, 2.2);
+        g.fillStyle = "rgba(30, 14, 8, 0.25)";
+        g.fillRect(px, py + h - 7.5, w - 5, 2.5);
+        if (r() > 0.6) {
+          g.fillStyle = `rgba(40, 20, 12, ${r() * 0.2})`;
+          g.fillRect(px + r() * w * 0.6, py + r() * h * 0.5, 5 + r() * 18, 2 + r() * 7);
+        }
       }
     }
   }),
 });
 
-// De l'enduit : une pâte claire, fissurée, qui tombe par plaques.
-export const enduit = (base) => toon("#ffffff", {
-  map: texture(`enduit-${base}`, 4, 4, (g, n) => {
-    const r = hasard(base.length * 449);
-    g.fillStyle = base;
+// De l'enduit : une pâte claire, reprise à la truelle, fissurée, qui laisse voir sa brique par endroits.
+export const enduit = (base) => toon(aFond(base), {
+  map: texture("enduit", 4, 4, (g, n) => {
+    const r = hasard(449);
+    g.fillStyle = "#d8d8d8";
     g.fillRect(0, 0, n, n);
-    for (let k = 0; k < 40; k += 1) {
-      g.fillStyle = `rgba(${r() > 0.5 ? "255, 245, 225" : "70, 45, 30"}, ${0.03 + r() * 0.07})`;
+    for (let k = 0; k < 110; k += 1) {
+      g.fillStyle = `rgba(${r() > 0.5 ? "255, 250, 238" : "86, 64, 46"}, ${0.03 + r() * 0.09})`;
       g.beginPath();
-      g.ellipse(r() * n, r() * n, 12 + r() * 60, 8 + r() * 34, r() * 3, 0, Math.PI * 2);
+      g.ellipse(r() * n, r() * n, 18 + r() * 110, 10 + r() * 60, r() * 3, 0, Math.PI * 2);
       g.fill();
     }
-    g.strokeStyle = "rgba(45, 28, 18, 0.55)";
-    g.lineWidth = 1.5;
-    for (let k = 0; k < 4; k += 1) {
+    g.lineCap = "round";
+    for (let k = 0; k < 8; k += 1) {
       let x = r() * n, y = r() * n;
+      g.strokeStyle = "rgba(45, 28, 18, 0.62)";
+      g.lineWidth = 2 + r();
       g.beginPath();
       g.moveTo(x, y);
-      for (let s = 0; s < 6; s += 1) { x += (r() - 0.5) * 34; y += r() * 26; g.lineTo(x, y); }
+      for (let s = 0; s < 7; s += 1) { x += (r() - 0.5) * 66; y += r() * 52; g.lineTo(x, y); }
       g.stroke();
     }
     // Là où l'enduit est tombé, la brique apparaît.
-    for (let k = 0; k < 1; k += 1) {
-      const x = r() * n, y = r() * n, w = 28 + r() * 30, h = 16 + r() * 16;
-      g.fillStyle = "#94603f";
+    for (let k = 0; k < 3; k += 1) {
+      const x = r() * n * 0.9, y = r() * n * 0.9, w = 46 + r() * 60, h = 24 + r() * 30;
+      g.fillStyle = "#b07a5c";
       g.fillRect(x, y, w, h);
       g.strokeStyle = ENCRE;
-      g.lineWidth = 1.5;
+      g.lineWidth = 2.6;
       g.strokeRect(x, y, w, h);
+      g.lineWidth = 1.6;
       g.beginPath();
-      for (let yy = y + 7; yy < y + h; yy += 7) { g.moveTo(x, yy); g.lineTo(x + w, yy); }
+      for (let yy = y + 11; yy < y + h; yy += 11) { g.moveTo(x, yy); g.lineTo(x + w, yy); }
       g.stroke();
     }
   }),
 });
 
-export const tuiles = (base) => toon("#ffffff", {
-  map: texture(`tuiles-${base}`, 2.4, 2.4, (g, n) => {
+// Des bardeaux : des rangs décalés, de largeurs inégales, un ton par bardeau, certains plus clairs, l'ombre sous chaque rang.
+export const tuiles = (base) => toon(aFond(base), {
+  map: texture("bardeaux", 2.4, 2.4, (g, n) => {
     const r = hasard(991);
-    const rangs = 8, cols = 7, h = n / rangs, w = n / cols;
+    const rangs = 11, h = n / rangs;
     for (let y = 0; y < rangs; y += 1) {
-      for (let x = -1; x < cols + 1; x += 1) {
-        const px = x * w + (y % 2) * w / 2;
-        g.fillStyle = eclaircir(base, (r() - 0.5) * 0.1);
-        g.fillRect(px, y * h, w, h);
-        g.strokeStyle = ENCRE;
-        g.lineWidth = 2.5;
-        g.strokeRect(px, y * h, w, h);
+      let x = -r() * 40;
+      while (x < n) {
+        const w = 42 + r() * 70;
+        const clair = r();
+        g.fillStyle = neutre(r, clair > 0.86 ? 248 : clair < 0.12 ? 150 : 205, 34, 8);
+        g.fillRect(x, y * h, w, h + 2);
+        for (let k = 0; k < 4; k += 1) {
+          const fx = x + r() * w;
+          g.strokeStyle = `rgba(30, 16, 10, ${0.1 + r() * 0.18})`;
+          g.lineWidth = 1 + r();
+          g.beginPath();
+          g.moveTo(fx, y * h);
+          g.lineTo(fx + (r() - 0.5) * 3, y * h + h);
+          g.stroke();
+        }
+        traitMain(g, r, x + w, y * h, x + w + (r() - 0.5) * 2, y * h + h, 2.6);
+        x += w;
       }
+      const d = g.createLinearGradient(0, y * h + h * 0.55, 0, y * h + h);
+      d.addColorStop(0, "rgba(20, 10, 6, 0)");
+      d.addColorStop(1, "rgba(20, 10, 6, 0.42)");
+      g.fillStyle = d;
+      g.fillRect(0, y * h + h * 0.55, n, h * 0.45);
+      traitMain(g, r, 0, y * h + h - 1, n, y * h + h - 1, 3.2);
     }
   }),
 });
 
-export const sable = () => toon("#ffffff", {
-  map: texture("sable", 9, 9, (g, n) => {
-    const r = hasard(4242);
-    g.fillStyle = "#e6be82";
-    g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 90; i += 1) {
-      g.fillStyle = r() > 0.5 ? "rgba(255, 228, 170, 0.5)" : "rgba(186, 136, 84, 0.42)";
-      g.beginPath();
-      g.ellipse(r() * n, r() * n, 3 + r() * 26, 2 + r() * 8, r() * 3, 0, Math.PI * 2);
-      g.fill();
-    }
-    for (let i = 0; i < 70; i += 1) {
-      g.fillStyle = "rgba(92, 62, 40, 0.65)";
-      g.fillRect(r() * n, r() * n, 2 + r() * 2, 2 + r() * 2);
-    }
-  }),
-});
+export const sable = () => toon("#e6be82");
 
 // Donne à une boîte des coordonnées de texture en mètres (les planches gardent leur taille, quelle que soit la boîte).
 export function uvMetres(geo, w, h, d) {

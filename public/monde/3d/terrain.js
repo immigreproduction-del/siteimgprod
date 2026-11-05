@@ -78,26 +78,14 @@ function peintureGrain() {
     g.fillStyle = clair ? `rgba(255, 235, 200, ${0.2 + r() * 0.3})` : `rgba(56, 28, 14, ${0.2 + r() * 0.42})`;
     g.fillRect(x, y, s, s * (0.6 + r() * 0.5));
   }
-  // De tout petits cailloux dessinés : un côté clair, un côté sombre, un trait.
-  for (let i = 0; i < 90; i += 1) {
-    const x = r() * n, y = r() * n, rx = 3 + r() * 8, ry = rx * (0.5 + r() * 0.25), t = r();
-    partout(x, y, () => {
-      g.fillStyle = "rgba(40, 20, 10, 0.3)";
-      g.beginPath();
-      g.ellipse(2, ry * 0.6, rx * 1.1, ry * 0.7, 0, 0, 7);
-      g.fill();
-      g.fillStyle = t < 0.5 ? "#8a6d66" : t < 0.8 ? "#a98a70" : "#766067";
-      g.beginPath();
-      g.ellipse(0, 0, rx, ry, 0, 0, 7);
-      g.fill();
-      g.strokeStyle = "rgba(40, 20, 12, 0.85)";
-      g.lineWidth = 1.4;
-      g.stroke();
-      g.fillStyle = "rgba(255, 235, 215, 0.3)";
-      g.beginPath();
-      g.ellipse(-rx * 0.25, -ry * 0.3, rx * 0.45, ry * 0.3, 0, 0, 7);
-      g.fill();
-    });
+  for (let i = 0; i < 260; i += 1) {
+    const x = r() * n, y = r() * n, rx = 1.6 + r() * 5, ry = rx * (0.4 + r() * 0.3);
+    g.fillStyle = `rgba(44, 22, 12, ${0.25 + r() * 0.4})`;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, (r() - 0.5) * 0.4, 0, 7);
+    g.fill();
+    g.fillStyle = "rgba(255, 238, 210, 0.22)";
+    g.fillRect(x - rx * 0.4, y - ry - 1, rx * 0.9, 1.2);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.NoColorSpace;
@@ -436,7 +424,7 @@ export function terrain(qualite = { nom: "Haute" }) {
     const idx = [];
     for (let j = 0; j < m - 1; j += 1) for (let i = 0; i < n; i += 1) {
       const a = i + j * (n + 1), b = a + 1, c = a + n + 1, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      idx.push(a, b, c, b, d, c);
     }
     ajoute(p, idx);
   }

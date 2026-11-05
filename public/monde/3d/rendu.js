@@ -129,7 +129,8 @@ const AO_FS = /* glsl */`
   uniform mat4 uProj; uniform mat4 uInvProj;
   uniform float uRayon;
   varying vec2 vUv;
-  vec3 vuDe(vec2 uv) { float d = texture2D(tProf, uv).r; vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  uniform vec2 uResP;
+  vec3 vuDe(vec2 uv0) { vec2 uv = (floor(uv0 * uResP) + 0.5) / uResP; float d = texture2D(tProf, uv).r; vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
   void main() {
     float d0 = texture2D(tProf, vUv).r;
     if (d0 >= 0.99999) { gl_FragColor = vec4(1.0); return; }
@@ -429,7 +430,12 @@ const FINAL_FS = /* glsl */`
       c = pow(s, vec3(2.2));
     }
 
-    // La couleur.
+    // La couleur. Un soleil ambré sur tout le dessin : les ombres vers le brun chaud, les clairs vers le miel.
+    if (uMode < 0.5) {
+      float l0 = lum(c);
+      vec3 chaud = mix(vec3(1.05, 0.93, 0.8), vec3(1.05, 1.0, 0.9), smoothstep(0.1, 0.8, l0));
+      c *= mix(vec3(1.0), chaud, uJour * 0.85);
+    }
     float g = lum(c);
     c = mix(vec3(g), c, uSat);
     c = pow(max(c, vec3(0.0)), vec3(uContraste));
@@ -539,7 +545,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "kafmonde") 
 
   const commun = { tProf: { value: profondeur }, uInvPV: { value: new THREE.Matrix4() }, uNear: { value: 0.5 }, uFar: { value: 8000 } };
   const copie = plein("uniform sampler2D tCouleur; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tCouleur, vUv); }", { tCouleur: { value: rtScene.texture } });
-  const faireAO = (nb) => plein(AO_FS, { ...commun, tBruit: { value: BRUIT }, uRes: { value: new THREE.Vector2() }, uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uRayon: { value: 1.25 } }, { NB_AO: nb.toFixed(1) });
+  const faireAO = (nb) => plein(AO_FS, { ...commun, tBruit: { value: BRUIT }, uRes: { value: new THREE.Vector2() }, uResP: { value: new THREE.Vector2() }, uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uRayon: { value: 1.25 } }, { NB_AO: nb.toFixed(1) });
   let mAO = q.ao ? faireAO(q.ao) : null;
   const mAOFlou = plein(AO_FLOU_FS, { ...commun, tAO: { value: rtAO.texture }, uRes: { value: new THREE.Vector2() } });
   const mSeuil = plein(SEUIL_FS, { tCouleur: { value: rtLum.texture } });
@@ -584,6 +590,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "kafmonde") 
       mAO = q.ao ? faireAO(q.ao) : null;
       mRayons = q.rayons ? faireRayons(q.rayons) : null;
       uL.uPas.value = q.ssombres;
+      obj.echelleAvant = obj.echelleAvant || 1;
       this.redim(W / (obj.echelleAvant || 1), H / (obj.echelleAvant || 1));
     },
     redim(w, h) {
@@ -604,7 +611,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "kafmonde") 
       uF.uRes.value.set(W, H);
       uL.uRes.value.set(W, H);
       mAOFlou.uniforms.uRes.value.set(dw, dh);
-      if (mAO) mAO.uniforms.uRes.value.set(dw, dh);
+      if (mAO) { mAO.uniforms.uRes.value.set(dw, dh); mAO.uniforms.uResP.value.set(W, H); }
     },
     /* lampes : [{ x, y, z, r, c: Color ou [r, g, b], i, phase }] ; une fenêtre ajoute n: [x, y, z], hl, hh, nx, ny, recul. */
     lumieres(lampes) {
