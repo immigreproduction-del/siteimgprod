@@ -14,8 +14,8 @@ class Tampon {
     this.p.push(...a, ...b, ...c, ...a, ...c, ...d);
     for (let i = 0; i < 6; i += 1) this.n.push(...n);
     this.u.push(...uvA, ...uvB, ...uvC, ...uvA, ...uvC, ...uvD);
-    this.c.push(t, t, t, t, t, t, t, t, t);
-    if (t2 !== t) { const k = this.c.length; this.c[k - 13] = t2; }
+    // Une couleur par sommet, les six : a b c a c d.
+    this.c.push(t, t, t, t, t, t, t2, t2, t2, t, t, t, t2, t2, t2, t2, t2, t2);
   }
   geo() {
     const g = new THREE.BufferGeometry();

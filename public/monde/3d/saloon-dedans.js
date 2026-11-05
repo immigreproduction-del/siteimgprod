@@ -215,7 +215,7 @@ export function construireSaloon(p) {
   mRai.map.flipY = false;
 
   const grain = K.grainBois();
-  const mPlancher = () => K.toon("#ffffff", { vertexColors: true, map: grain.map, relief: grain.relief, rugueux: 0.46, encreOk: 0.42, pied: 0 });
+  const mPlancher = () => K.toon("#ffffff", { vertexColors: true, map: grain.map, relief: grain.relief, rugueux: 0.3, encreOk: 0.42, pied: 0 });
   // Un groupe qui s'efface d'un bloc, avec ses matières à lui.
   const groupes = [];
   const nouveau = (nom, poly, h, sous = false, extra = {}) => {
@@ -391,7 +391,7 @@ export function construireSaloon(p) {
   const enseigne = K.peinture(800, 110, (g, W, H) => {
     g.fillStyle = "#2c1a10";
     g.fillRect(0, 0, W, H);
-    g.fillStyle = "#e0b65a";
+    g.fillStyle = "#a88638";
     g.font = `700 80px ${K.POLICE}`;
     g.textAlign = "center";
     g.textBaseline = "middle";
@@ -513,7 +513,7 @@ export function construireSaloon(p) {
     R(x - 0.7, z - 0.7, x + 0.7, z + 0.7, 0, 1.6, "table");
     // La lampe au-dessus de la table, sur sa longue tige.
     Mo.lampeSuspendue(F, x, 2.36, z, { abat: "#2d4a3a", haut: 3.6, large: 0.28 });
-    lampes.push({ x, y: 1.92, z, r: 5.5, c: [1, 0.72, 0.42], i: 2.6, phase: 3 + i });
+    lampes.push({ x, y: 1.92, z, r: 5.5, c: [1, 0.72, 0.42], i: 1.9, phase: 3 + i });
   });
   Mo.poeleVentru(F, -1.1, -5.0, { tuyau: 5.2 });
   R(-1.45, -5.35, -0.75, -4.65, 0, 2, "poêle");
@@ -557,12 +557,12 @@ export function construireSaloon(p) {
   // Les lustres-roues, au milieu du vide.
   for (const [x, z] of [[-1.4, -3.4], [-1.4, 1.8]]) {
     Mo.lustreRoue(F, x, 4.5, z, { r: 1.1, n: 6, chaine: 1.0 });
-    lampes.push({ x, y: 4.2, z, r: 15, c: [1, 0.72, 0.42], i: 7.2, phase: 2 });
+    lampes.push({ x, y: 4.2, z, r: 15, c: [1, 0.72, 0.42], i: 5.2, phase: 2 });
   }
   // Les lampes au-dessus du comptoir, et les appliques sous la galerie.
   for (const x of [-5.2, -2.8, -0.4, 2]) {
     Mo.lampeSuspendue(F, x, 2.42, zC - 0.1, { abat: "#7a2a24", haut: 3.4, large: 0.2 });
-    lampes.push({ x, y: 2.05, z: zC - 0.1, r: 5, c: [1, 0.72, 0.42], i: 2.1, phase: 8 + x });
+    lampes.push({ x, y: 2.05, z: zC - 0.1, r: 5, c: [1, 0.72, 0.42], i: 1.5, phase: 8 + x });
   }
   for (const [x, z, nx, nz, m] of [[-7.86, -6.2, 1, 0, "mur8"], [-7.86, -2.4, 1, 0, "mur8"], [-7.86, -9, 1, 0, "mur8"], [-1.2, 6.72, 0, -1, "mur6"]]) {
     Mo.applique(Q(m).F, x, 2.35, z, nx, nz);
@@ -727,7 +727,7 @@ export function construireSaloon(p) {
     miroirMat.needsUpdate = true;
   };
   return {
-    lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.6,
+    lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
         let vx = 0, vz = 0;

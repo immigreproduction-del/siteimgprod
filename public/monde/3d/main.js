@@ -294,7 +294,7 @@ function placerCamera(dt) {
 
 /* Dedans, dehors. Chaque pièce est une scène à part, construite la première fois qu'on y entre ; le passage se fait dans un court fondu au noir. */
 const pieces = new Map();
-let dedansPiece = null, porteQuittee = null, passage = 0, enAttente = null, porteVisee = null;
+let dedansPiece = null, porteQuittee = null, passage = 0, enAttente = null, porteVisee = null, oeil = 1;
 const voile = document.createElement("div");
 voile.className = "voile";
 document.body.append(voile);
@@ -308,6 +308,11 @@ function aller(cible) {
   voile.classList.add("noir");
 }
 function changerDeMonde(cible) {
+  // Sous l'heure du soleil, on passe d'un monde à l'autre comme dans la vraie vie.
+  {
+    const j = Math.max(0, Math.min(1, (ciel.etat.hauteur ?? 0) * 3));
+    oeil = cible ? 1 - 0.55 * j : 1 + 1.3 * j;
+  }
   if (cible) {
     const P0 = PIECES[cible];
     const piece = pieces.get(cible) || pieces.set(cible, P0.surMesure ? construireSaloon(P0) : construirePiece(P0)).get(cible);
@@ -647,6 +652,8 @@ function tic(dt, now) {
     }
     etatDedans.temps += dt;
     etatDedans.focus = vue.distance;
+    oeil += (1 - oeil) * Math.min(1, dt * 1.3);
+    etatDedans.expoAuto = oeil;
     rendu.rendre(monde.scene, camera, etatDedans);
     return;
   }
@@ -706,6 +713,8 @@ function tic(dt, now) {
   }
   e.centre = corps;
   e.focus = vue.distance;
+  oeil += (1 - oeil) * Math.min(1, dt * 1.6);
+  e.expoAuto = oeil;
   rendu.rendre(scene, camera, e);
 }
 

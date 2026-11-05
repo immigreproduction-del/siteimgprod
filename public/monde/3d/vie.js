@@ -447,8 +447,6 @@ export function creerVie(scene, decor, solides) {
       }
       if (etat.lampes < 0.02) return liste;
       if (train.present) {
-        const L = rame.loco.g.userData;
-        void L;
         const q = rame.vehicules[0].g;
         const y = q.rotation.y, c = Math.cos(y), s = Math.sin(y);
         liste.push({ x: q.position.x + c * 5, y: q.position.y + 2.4, z: q.position.z - s * 5, r: 22, c: [1, 0.78, 0.46], i: 9 * etat.lampes, phase: 0 });

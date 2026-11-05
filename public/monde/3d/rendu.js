@@ -20,6 +20,8 @@ const BASE = {
   // La lumière. cel : combien elle est tranchée en aplats ; seuil et doux : où et comment ; tan : la largeur du soleil (0 : ombre franche) ;
   // aplat : le ciel éclaire pareil partout ; chaud : l'ombre tire vers le chaud ; brille : les reflets du soleil ; ao, couvert, rebond : les recoins, le dessous des auvents, la lumière renvoyée par le sol.
   cel: 0, seuil: 0.3, doux: 0.05, tan: 0.012, aplat: 0, chaud: 0, brille: 0.5, ao: 1, couvert: 1, rebond: 1, soleil: 1, ciel: 1,
+  // gi : la lumière qui rebondit d'une surface à l'autre, avec sa couleur ; reflet : les planchers vernis, les métaux, les vitres, qui renvoient ce qu'ils voient.
+  gi: 1, reflet: 1,
   // L'encre : force, épaisseur, épaisseur du contour, force des plis et des changements de matière ; teinte : le trait prend la couleur de ce qu'il borde.
   encre: 0, largeur: 1, contour: 1.6, plis: 0.8, idTrait: 0.7, teinte: 0, couleurEncre: "#1c100a", creux: 0.4, hach: 0, trame: 0, lames: 1,
   // L'air.
@@ -39,12 +41,14 @@ export const STYLES = {
     vol: 0.35, brume: 0.9, chaleur: 0, cielAplat: 0.85, cielSat: 1.05, expo: 1, sat: 1.1, contraste: 1.03, vignette: 0.05, nettete: 0.5, bloom: 0.34,
   }),
   ligneclaire: S({
+    gi: 0.6, reflet: 0.4,
     nom: "Ligne claire — l'album de 1955", resume: "Hergé, Jacobs : un seul trait, partout le même, des couleurs posées à plat, l'ombre réduite à sa plus simple forme. Tout se lit du premier coup d'œil.",
     detail: 0, relief: 0, patine: 0, cel: 1, seuil: 0.14, doux: 0.006, tan: 0.0008, aplat: 1, chaud: 0.3, brille: 0, ao: 0, couvert: 0.25, rebond: 0.25,
     encre: 1, largeur: 0.82, contour: 1.25, plis: 1, idTrait: 1, teinte: 0, couleurEncre: "#120f0d", creux: 0,
     vol: 0, brume: 0.55, chaleur: 0, cielAplat: 1, cielSat: 0.92, sat: 1.04, contraste: 1.02, nettete: 0.6, bloom: 0,
   }),
   papier: S({
+    gi: 0.5, reflet: 0,
     nom: "Papier découpé — le théâtre de carton", resume: "Plus aucun trait : la ville est faite de feuilles de couleur, chaque plan posé sur le suivant et lui jetant son ombre. Le 2D le plus franc, dans une vraie profondeur.",
     detail: 0, relief: 0, patine: 0, cel: 1, seuil: 0.14, doux: 0.01, tan: 0.0012, aplat: 0.9, chaud: 0.4, brille: 0, ao: 0, couvert: 0.5, rebond: 0.4, creux: 0,
     encre: 0, vol: 0, brume: 0.5, chaleur: 0, cielAplat: 1, cielSat: 0.9, sat: 1.02, contraste: 1, nettete: 0.3, bloom: 0, papier: 1, mode: 3,
@@ -66,6 +70,7 @@ export const STYLES = {
     vol: 0.5, brume: 0.4, chaleur: 0, expo: 1.0, film: 1, sat: 1.05, contraste: 1.05, vignette: 0.28, nettete: 0.3, tilt: 1, bloom: 0.9, ombresC: [0.96, 0.97, 1.1], clairsC: [1.03, 1.0, 0.97],
   }),
   serigraphie: S({
+    gi: 0.3, reflet: 0,
     nom: "L'affiche — sérigraphie six encres", resume: "Une affiche de cinéma des années 60 : six encres, des trames, le papier, un calage imparfait. Chaque image est un poster.",
     detail: 0.15, relief: 0, patine: 0, cel: 1, seuil: 0.2, doux: 0.03, tan: 0.002, aplat: 0.9, brille: 0, ao: 0.35, couvert: 0.4, rebond: 0.4, encre: 0.85, largeur: 1, contour: 1.8, idTrait: 0.8, creux: 0, couleurEncre: "#17131f",
     vol: 0, brume: 0.7, chaleur: 0, cielAplat: 1, sat: 1, nettete: 0.3, bloom: 0, papier: 1, mode: 5,
@@ -76,6 +81,7 @@ export const STYLES = {
     vol: 0, brume: 0, chaleur: 0, cielAplat: 1, sat: 1, nettete: 0.4, bloom: 0, mode: 2,
   }),
   gravure: S({
+    gi: 0.4, reflet: 0,
     nom: "Gravure 1880 — Harper's Weekly", resume: "Comme dans les journaux de l'époque : la ville gravée au burin, des tailles qui suivent les murs et s'enflent dans l'ombre, le papier jauni.",
     detail: 0.3, relief: 0.3, patine: 0.3, tan: 0.006, aplat: 0.3, brille: 0, ao: 1, couvert: 1, rebond: 0.8, encre: 1, largeur: 0.8, contour: 1.8, plis: 0.9, idTrait: 0.7, creux: 0, couleurEncre: "#231a12",
     vol: 0, brume: 1, chaleur: 0, cielAplat: 0.4, nettete: 0.4, bloom: 0, papier: 1, mode: 1,
@@ -85,6 +91,7 @@ export const STYLES = {
     detail: 1, relief: 1, patine: 1, tan: 0.02, brille: 0.5, ao: 1, couvert: 1, rebond: 0.9, vol: 0.5, brume: 1.3, chaleur: 0, expo: 1.15, film: 1, nettete: 0.1, ouverture: 0.08, bloom: 0.5, mode: 6,
   }),
   pixel: S({
+    gi: 0.7, reflet: 0,
     nom: "Pixel art 16 bits", resume: "La même ville, comme sur une console de 1994.",
     detail: 0.8, relief: 0, patine: 0.4, cel: 0.8, seuil: 0.22, doux: 0.05, tan: 0, aplat: 0.5, brille: 0, ao: 0.5, couvert: 0.5, encre: 0.9, largeur: 1, contour: 1.2, idTrait: 0.8, creux: 0.3, couleurEncre: "#1c1014", vol: 0, chaleur: 0, cielAplat: 1, sat: 1.15, contraste: 1.05, nettete: 0, bloom: 0, mode: 4,
   }),
@@ -92,9 +99,9 @@ export const STYLES = {
 
 /* La qualité : ce qu'une machine modeste peut retirer sans changer le dessin. */
 export const QUALITES = {
-  ultra: { nom: "Ultra", echelle: 1, ao: 20, ombre: 8192, ssombres: 8, pcf: 22, vol: 28, nuages: 40 },
-  haute: { nom: "Haute", echelle: 1, ao: 14, ombre: 4096, ssombres: 6, pcf: 14, vol: 18, nuages: 26 },
-  moyenne: { nom: "Moyenne", echelle: 0.8, ao: 8, ombre: 4096, ssombres: 3, pcf: 8, vol: 10, nuages: 14 },
+  ultra: { nom: "Ultra", echelle: 1, ao: 20, ombre: 8192, ssombres: 8, pcf: 22, vol: 28, nuages: 40, gi: [5, 10], ssr: 36 },
+  haute: { nom: "Haute", echelle: 1, ao: 14, ombre: 4096, ssombres: 6, pcf: 14, vol: 18, nuages: 26, gi: [3, 8], ssr: 24 },
+  moyenne: { nom: "Moyenne", echelle: 0.8, ao: 8, ombre: 4096, ssombres: 3, pcf: 8, vol: 10, nuages: 14, gi: [2, 6], ssr: 0 },
   basse: { nom: "Basse", echelle: 0.62, ao: 0, ombre: 2048, ssombres: 0, pcf: 4, vol: 0, nuages: 0 },
 };
 
@@ -244,6 +251,162 @@ const OMBRE_GLSL = /* glsl */`
     return 1.0 - s / 9.0;
   }
 `;
+// ---------------------------------------------------------------------------------------- la lumière qui rebondit : des rayons dans l'écran, qui ramènent la couleur de ce qu'ils touchent, moyennés dans le temps
+const GI_FS = /* glsl */`
+  ${FONCTIONS}
+  uniform sampler2D tNorm, tLum, tHist;
+  uniform mat4 uPV, uPVPrec;
+  uniform float uMelange, uDebut;
+  varying vec2 vUv;
+  void main() {
+    float d = texture2D(tProf, vUv).r;
+    vec4 nr = texture2D(tNorm, vUv);
+    if (d >= 0.99999 || dot(nr.xyz, nr.xyz) < 0.01) { gl_FragColor = vec4(0.0); return; }
+    vec3 N = normalize(nr.xyz);
+    vec3 P = mondeDe(vUv, d);
+    float zP = 1.0 / izDe(d);
+    float b0 = ign(gl_FragCoord.xy), b1 = ign(gl_FragCoord.yx + 17.0), b2 = ign(gl_FragCoord.xy + 41.0);
+    vec3 T = normalize(abs(N.y) < 0.9 ? cross(N, vec3(0.0, 1.0, 0.0)) : cross(N, vec3(1.0, 0.0, 0.0)));
+    vec3 B = cross(N, T);
+    vec3 cumul = vec3(0.0);
+    float loin = 1.0 - smoothstep(55.0, 110.0, zP);
+    float portee = max(4.5, zP * 0.14);
+    if (loin > 0.0) for (float r = 0.0; r < float(RAYONS); r += 1.0) {
+      // Une direction au hasard, plus souvent face à la surface.
+      float xi1 = fract(b0 + r * 0.6180339), xi2 = fract(b1 + r * 0.7548777);
+      float phi = xi1 * 6.2831853, sinT = sqrt(xi2), cosT = sqrt(1.0 - xi2);
+      vec3 D = T * cos(phi) * sinT + B * sin(phi) * sinT + N * cosT;
+      for (float s = 0.0; s < float(PAS); s += 1.0) {
+        float u = (s + 0.2 + 0.8 * b2) / float(PAS);
+        float t = 0.05 + portee * u * u;
+        vec3 Q = P + N * 0.04 + D * t;
+        vec4 c = uPV * vec4(Q, 1.0);
+        if (c.w <= 0.1) break;
+        vec2 q = c.xy / c.w * 0.5 + 0.5;
+        if (q.x < 0.002 || q.x > 0.998 || q.y < 0.002 || q.y > 0.998) break;
+        float zs = 1.0 / izDe(texture2D(tProf, q).r);
+        float ecart = c.w - zs;
+        if (ecart > 0.03 && ecart < 0.3 + t * 0.7) {
+          vec3 vu = texture2D(tLum, q).rgb;
+          // Une lampe ne doit pas tout brûler : on plafonne ce qu'un seul rayon ramène.
+          cumul += min(vu, vec3(3.2));
+          break;
+        }
+      }
+    }
+    cumul *= loin / float(RAYONS);
+    // Ce qu'on en savait l'image d'avant, à sa place d'alors.
+    vec4 c0 = uPVPrec * vec4(P, 1.0);
+    vec2 uvH = c0.xy / c0.w * 0.5 + 0.5;
+    vec4 h = texture2D(tHist, uvH);
+    bool ok = uDebut < 0.5 && uvH.x > 0.0 && uvH.x < 1.0 && uvH.y > 0.0 && uvH.y < 1.0 && h.a > 0.0 && abs(h.a - c0.w) < 0.02 * c0.w + 0.06;
+    gl_FragColor = vec4(mix(ok ? h.rgb : cumul, cumul, ok ? uMelange : 1.0), zP);
+  }
+`;
+const GI_PLUS_FS = /* glsl */`
+  ${FONCTIONS}
+  uniform sampler2D tGI, tAlbedo, tNorm;
+  uniform vec2 uResG;
+  uniform float uForce;
+  varying vec2 vUv;
+  void main() {
+    float d = texture2D(tProf, vUv).r;
+    if (d >= 0.99999) discard;
+    vec3 Nn = texture2D(tNorm, vUv).xyz;
+    if (dot(Nn, Nn) < 0.01) discard;
+    float z = 1.0 / izDe(d);
+    vec2 base = floor(vUv * uResG);
+    vec3 s = vec3(0.0);
+    float w = 0.0;
+    for (float j = -1.0; j <= 1.0; j += 1.0) for (float i = -1.0; i <= 1.0; i += 1.0) {
+      vec4 g = texture2D(tGI, (base + vec2(i, j) + 0.5) / uResG);
+      float pois = exp(-abs(g.a - z) / (0.015 * z + 0.03)) * (i == 0.0 && j == 0.0 ? 2.0 : 1.0);
+      s += g.rgb * pois;
+      w += pois;
+    }
+    if (w < 1e-3) discard;
+    gl_FragColor = vec4(texture2D(tAlbedo, vUv).rgb * (s / w) * uForce, 0.0);
+  }
+`;
+// ---------------------------------------------------------------------------------------- les reflets : ce que voit un plancher ciré, un métal, une vitre
+const SSR_FS = /* glsl */`
+  ${FONCTIONS}
+  uniform sampler2D tNorm, tLum, tCiel;
+  uniform mat4 uPV;
+  uniform vec3 uCam;
+  uniform float uDehors;
+  varying vec2 vUv;
+  void main() {
+    float d = texture2D(tProf, vUv).r;
+    vec4 nr = texture2D(tNorm, vUv);
+    float rg = abs(nr.a);
+    if (d >= 0.99999 || dot(nr.xyz, nr.xyz) < 0.01 || rg > 0.62) { gl_FragColor = vec4(0.0); return; }
+    vec3 N = normalize(nr.xyz);
+    vec3 P = mondeDe(vUv, d);
+    vec3 V = normalize(P - uCam);
+    float b0 = ign(gl_FragCoord.xy), b1 = ign(gl_FragCoord.yx + 9.0), b2 = ign(gl_FragCoord.xy + 23.0);
+    vec3 R = normalize(reflect(V, N) + (vec3(b0, b1, b2) - 0.5) * rg * rg * 0.5);
+    if (dot(R, N) <= 0.0) R = reflect(V, N);
+    vec3 col = vec3(0.0);
+    float pois = 0.0;
+    float zP = 1.0 / izDe(d);
+    float portee = max(9.0, zP * 0.9);
+    float avant = 0.05;
+    for (float s = 0.0; s < float(PAS_R); s += 1.0) {
+      float u = (s + 0.2 + 0.8 * b0) / float(PAS_R);
+      float t = 0.05 + portee * u * u;
+      vec3 Q = P + N * 0.02 + R * t;
+      vec4 c = uPV * vec4(Q, 1.0);
+      if (c.w <= 0.1) break;
+      vec2 q = c.xy / c.w * 0.5 + 0.5;
+      if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) break;
+      float zs = 1.0 / izDe(texture2D(tProf, q).r);
+      float ecart = c.w - zs;
+      if (ecart > 0.0 && ecart < 0.25 + (t - avant) * 1.2) {
+        // On resserre : trois coups entre le dernier point libre et celui-ci.
+        float a = avant, b = t;
+        for (int i = 0; i < 3; i += 1) {
+          float m = (a + b) * 0.5;
+          vec4 cm = uPV * vec4(P + N * 0.02 + R * m, 1.0);
+          vec2 qm = cm.xy / cm.w * 0.5 + 0.5;
+          if (cm.w > 1.0 / izDe(texture2D(tProf, qm).r)) { b = m; q = qm; } else a = m;
+        }
+        vec2 bord = min(q, 1.0 - q);
+        pois = smoothstep(0.0, 0.07, bord.x) * smoothstep(0.0, 0.07, bord.y) * (1.0 - smoothstep(0.6, 1.0, t / portee));
+        col = min(texture2D(tLum, q).rgb, vec3(3.0));
+        break;
+      }
+      avant = t;
+    }
+    gl_FragColor = vec4(col, pois);
+  }
+`;
+const SSR_PLUS_FS = /* glsl */`
+  ${FONCTIONS}
+  uniform sampler2D tSSR, tAlbedo, tNorm;
+  uniform vec3 uCam;
+  uniform vec2 uResG;
+  uniform float uForce;
+  varying vec2 vUv;
+  void main() {
+    vec4 nr = texture2D(tNorm, vUv);
+    float rg = abs(nr.a);
+    float d = texture2D(tProf, vUv).r;
+    if (rg > 0.62 || d >= 0.99999 || dot(nr.xyz, nr.xyz) < 0.01) discard;
+    vec3 N = normalize(nr.xyz);
+    vec3 V = normalize(uCam - mondeDe(vUv, d));
+    vec2 px = 1.0 / uResG;
+    vec4 s = texture2D(tSSR, vUv) * 0.4 + 0.15 * (texture2D(tSSR, vUv + vec2(px.x, 0.0)) + texture2D(tSSR, vUv - vec2(px.x, 0.0)) + texture2D(tSSR, vUv + vec2(0.0, px.y)) + texture2D(tSSR, vUv - vec2(0.0, px.y)));
+    if (s.a < 0.01) discard;
+    vec3 A = texture2D(tAlbedo, vUv).rgb;
+    float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
+    vec3 F0 = nr.a < 0.0 ? clamp(A * 1.6, 0.04, 1.0) : vec3(0.06);
+    vec3 F = F0 + (1.0 - F0) * fres;
+    float lisse = 1.0 - smoothstep(0.08, 0.62, rg);
+    gl_FragColor = vec4(s.rgb * F * lisse * lisse * s.a * uForce, 0.0);
+  }
+`;
+
 const LUM_FS = /* glsl */`
   ${FONCTIONS}
   ${OMBRE_GLSL}
@@ -1132,6 +1295,23 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   // La reconstruction.
   const uTaa = { ...communApres, tCourant: { value: rtAir.texture }, tHist: { value: rtHist[0].texture }, uRes: { value: new THREE.Vector2() }, uPVPrec: { value: new THREE.Matrix4() }, uDebut: { value: 1 }, uMelange: { value: 0.1 } };
   const mTaa = plein(TAA_FS, uTaa);
+  // La lumière qui rebondit, et les reflets : ce qu'on ajoute à la lumière du dessous, avant l'encre.
+  const ajout = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, transparent: true };
+  let rtGI = null, mGI = null, mGIPlus = null;
+  const uGI = { ...commun, tNorm: { value: rtG.textures[2] }, tLum: { value: rtLum.texture }, tHist: { value: null }, uPV: { value: new THREE.Matrix4() }, uPVPrec: uTaa.uPVPrec, uMelange: { value: 0.1 }, uDebut: { value: 1 } };
+  if (q.gi) {
+    rtGI = [flottant(2, 2), flottant(2, 2)];
+    mGI = plein(GI_FS, uGI, { RAYONS: q.gi[0], PAS: q.gi[1] });
+    mGIPlus = plein(GI_PLUS_FS, { ...commun, tGI: { value: null }, tAlbedo: { value: rtG.textures[1] }, tNorm: { value: rtG.textures[2] }, uResG: { value: new THREE.Vector2(1, 1) }, uForce: { value: 1 } });
+    Object.assign(mGIPlus, ajout);
+  }
+  let rtSSR = null, mSSR = null, mSSRPlus = null;
+  if (q.ssr) {
+    rtSSR = flottant(2, 2);
+    mSSR = plein(SSR_FS, { ...commun, tNorm: { value: rtG.textures[2] }, tLum: { value: rtLum.texture }, tCiel: { value: rtCiel.texture }, uPV: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uDehors: { value: 1 } }, { PAS_R: q.ssr });
+    mSSRPlus = plein(SSR_PLUS_FS, { ...commun, tSSR: { value: rtSSR.texture }, tAlbedo: { value: rtG.textures[1] }, tNorm: { value: rtG.textures[2] }, uCam: { value: new THREE.Vector3() }, uResG: { value: new THREE.Vector2(1, 1) }, uForce: { value: 1 } });
+    Object.assign(mSSRPlus, ajout);
+  }
 
   const mDof = plein(DOF_FS, { ...communApres, tImg: { value: null }, uRes: { value: new THREE.Vector2() }, uFocus: { value: 15 }, uOuverture: { value: 0 }, uTilt: { value: 0 }, uRayonMax: { value: 10 }, uBande: { value: 0.3 } });
   const mSeuil = plein(SEUIL_FS, { tCouleur: { value: null } });
@@ -1206,6 +1386,15 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       rtDof.setSize(dw, dh);
       rtAO.setSize(dw, dh);
       rtAO2.setSize(dw, dh);
+      if (rtGI) {
+        rtGI[0].setSize(dw, dh);
+        rtGI[1].setSize(dw, dh);
+        mGIPlus.uniforms.uResG.value.set(dw, dh);
+      }
+      if (rtSSR) {
+        rtSSR.setSize(dw, dh);
+        mSSRPlus.uniforms.uResG.value.set(dw, dh);
+      }
       rtFlare.setSize(Math.max(2, W >> 3), Math.max(2, H >> 3));
       for (let i = 0; i < niveaux; i += 1) {
         const k = 2 ** (i + 1);
@@ -1368,6 +1557,30 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         renderer.render(sceneL, camera);
       }
 
+      // La lumière renvoyée : les murs se teintent du sol qu'ils regardent, le dessous des auvents s'allume, les lampes débordent sur ce qu'elles touchent.
+      if (mGI && s.gi > 0.01) {
+        const [ga, gb] = rtGI;
+        uGI.uPV.value.copy(pvJ);
+        uGI.tHist.value = ga.texture;
+        uGI.uDebut.value = debut ? 1 : 0;
+        passe(mGI, gb);
+        rtGI[0] = gb;
+        rtGI[1] = ga;
+        mGIPlus.uniforms.tGI.value = gb.texture;
+        mGIPlus.uniforms.uForce.value = s.gi * (dehors ? 0.72 : 0.72) * (1 - s.cel * 0.18);
+        passe(mGIPlus, rtLum);
+      }
+      // Les reflets.
+      if (mSSR && s.reflet > 0.01) {
+        mSSR.uniforms.uPV.value.copy(pvJ);
+        mSSR.uniforms.uCam.value.copy(camera.position);
+        mSSR.uniforms.uDehors.value = dehors ? 1 : 0;
+        passe(mSSR, rtSSR);
+        mSSRPlus.uniforms.uCam.value.copy(camera.position);
+        mSSRPlus.uniforms.uForce.value = s.reflet * 1.7;
+        passe(mSSRPlus, rtLum);
+      }
+
       // L'encre.
       uComp.uCam.value.copy(camera.position);
       uComp.uEncre.value = s.encre;
@@ -1483,7 +1696,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
 
       uF.tImg.value = img.texture;
       uF.uBloom.value = s.bloom * (e.bloom ?? 0.5);
-      uF.uExpo.value = s.expo;
+      uF.uExpo.value = s.expo * (e.expoAuto ?? 1);
       uF.uFilm.value = s.film;
       uF.uSat.value = s.sat;
       uF.uContraste.value = s.contraste;
