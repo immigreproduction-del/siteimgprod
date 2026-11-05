@@ -3,6 +3,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import { construire, efface } from "./scene.js";
 import { majLumieres } from "./pieces.js";
+import { creerVie } from "./vie.js";
 import { creerCorps, pas, prepare, solSous } from "./physique.js";
 import { creerPerso } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
@@ -18,7 +19,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.3, 1400);
-const { soleil, ambiance, occultants, leSaloon } = construire(scene);
+const { soleil, ambiance, occultants, leSaloon, leDecor } = construire(scene);
 const ciel = creerCiel(scene, soleil, ambiance);
 const solides = prepare(P.solides());
 
@@ -27,6 +28,7 @@ const corps = creerCorps(dx, dz);
 // On peut quitter la ville et marcher dans le désert, jusqu'à ces limites.
 const limites = P.LIMITES;
 const perso = creerPerso(scene);
+const vie = creerVie(scene, leDecor, solides);
 
 // La caméra : elle tourne autour du perso. lacet 0 = on regarde vers le nord.
 const vue = { lacet: P.DEPART.lacet, tangage: 0.2, distance: 18, x: dx, y: 0, z: dz, lacetVise: P.DEPART.lacet };
@@ -114,6 +116,7 @@ function tic(dt, now) {
   ciel.maj(heure, camera, corps);
   leSaloon.maj(dt, corps, ciel.etat);
   majLumieres(ciel.etat);
+  vie.maj(dt, now, corps, camera, ciel.etat, innerHeight);
   perso.majour(corps, sol, camera, dt, now, ciel.etat.teinte);
   renderer.render(scene, camera);
 }
@@ -142,7 +145,7 @@ requestAnimationFrame(image);
 
 // Pour les essais : aller quelque part, tourner la caméra, lire la position.
 window.Armadillo3D = {
-  corps, vue, solides, occultants, camera, touches, renderer, scene, tic,
+  corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie,
   regler(h) { heure = h; montrerHeure(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).
   avancer(secondes) {

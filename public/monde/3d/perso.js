@@ -16,6 +16,70 @@ function apparence() {
   return { c: Math.floor(Math.random() * window.WorldArt.COLORS.length), e: 0, h: 0 };
 }
 
+const ANIM = () => ({ walk: 0, climb: 0, blinkAt: performance.now() + 2000 + Math.random() * 3000, blinkUntil: 0, turn: 1, breath: Math.random() * 3, still: 0, gazeX: 0, gazeY: 0 });
+const TOILE_FIG = 180, ZOOM_FIG = TOILE_FIG / (COTE / ZOOM), PIEDS_FIG = (PIEDS / COTE) * TOILE_FIG;
+let tourDeToile = 0;
+/* Un passant : le dessin du Kafmonde, avec une apparence tirée de sa graine. Toile dessinée six fois par seconde, et seulement quand il est assez près. */
+export function creerFigurant(scene, graine) {
+  const A = window.WorldArt;
+  const toile = document.createElement("canvas");
+  toile.width = toile.height = TOILE_FIG;
+  const ctx = toile.getContext("2d");
+  const texture = new THREE.CanvasTexture(toile);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const taille = (COTE / ZOOM) * METRES_PAR_PIXEL;
+  const plan = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide }));
+  plan.renderOrder = 2;
+  scene.add(plan);
+  const ombre = new THREE.Mesh(new THREE.CircleGeometry(0.4, 14), new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.25, depthWrite: false }));
+  ombre.rotation.x = -Math.PI / 2;
+  ombre.renderOrder = 1;
+  scene.add(ombre);
+  const decale = taille / 2 - (PIEDS_FIG / TOILE_FIG) * taille;
+  const body = window.WorldPhysics.create({ x: 0, y: 0 });
+  body.ground = {};
+  // Un chapeau presque toujours : on est dans l'Ouest.
+  const person = {
+    id: `figurant-${graine}`, name: "", avatar: "", xp: 0, drink: null, body, offsetX: 0, offsetY: 0,
+    look: { c: (graine * 7) % A.COLORS.length, e: 0, h: graine % 4 === 0 ? 0 : (graine * 3) % A.HATS.length },
+    anim: ANIM(), bubbles: [], emote: null, joinedAt: performance.now(),
+  };
+  const vd = new THREE.Vector3();
+  let compte = (tourDeToile += 1) * 3;
+  let dessine = false;
+  return {
+    maj(x, y, z, vx, vz, camera, now, dt, teinte, pres = true) {
+      const { anim } = person;
+      const vitesse = Math.hypot(vx, vz);
+      body.vx = (vitesse / MARCHE) * 250;
+      body.vy = 0;
+      camera.getWorldDirection(vd);
+      const lat = vx * -vd.z + vz * vd.x;
+      if (Math.abs(lat) > 0.2) body.d = lat > 0 ? 1 : -1;
+      anim.walk += body.vx * dt * 0.052;
+      anim.turn += (body.d - anim.turn) * Math.min(1, dt * 10);
+      anim.breath += dt;
+      if (now > anim.blinkAt) { anim.blinkUntil = now + 130; anim.blinkAt = now + 1800 + Math.random() * 4200; }
+      compte += 1;
+      if ((pres && compte % 10 === 0) || !dessine) {
+        dessine = true;
+        ctx.clearRect(0, 0, TOILE_FIG, TOILE_FIG);
+        ctx.save();
+        ctx.translate(TOILE_FIG / 2, TOILE_FIG - PIEDS_FIG);
+        ctx.scale(ZOOM_FIG, ZOOM_FIG);
+        A.drawCharacter(ctx, person, 0, 0, now);
+        ctx.restore();
+        texture.needsUpdate = true;
+      }
+      plan.material.color.setScalar(teinte);
+      const a = Math.atan2(camera.position.x - x, camera.position.z - z);
+      plan.position.set(x + Math.sin(a) * RAYON, y + decale, z + Math.cos(a) * RAYON);
+      plan.rotation.y = a;
+      ombre.position.set(x, y + 0.03, z);
+    },
+  };
+}
+
 export function creerPerso(scene) {
   const toile = document.createElement("canvas");
   toile.width = toile.height = COTE;

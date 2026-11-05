@@ -481,6 +481,22 @@ function equipements() {
     A.tonneau(0.5, 1, -0.2, g);
   }
 
+  // Les barres d'attache, et un abreuvoir à côté de chacune.
+  for (const b of P.BARRES) {
+    const [a, c] = C(b.points);
+    for (const p of [a, c]) A.boite(0.16, 1.1, 0.16, m.clair).position.set(p[0], 0.55, p[1]);
+    entre(a, c, 0.98, 0.11, 0.1, m.clair);
+    const ux = c[0] - a[0], uz = c[1] - a[1], L = Math.hypot(ux, uz);
+    const [tx, tz] = [c[0] + (ux / L) * 1.3, c[1] + (uz / L) * 1.3];
+    const bac = boite(1.5, 0.5, 0.6, A.bois("#5c3f27", { nb: 3 }));
+    bac.position.set(tx, 0.25, tz);
+    bac.rotation.y = -Math.atan2(uz, ux);
+    const ee = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.02, 0.44), A.uni("#5fb3bd"));
+    ee.position.set(tx, 0.51, tz);
+    ee.rotation.y = -Math.atan2(uz, ux);
+    groupe.add(ee);
+  }
+
   // Les poteaux du télégraphe de la grande rue, et ceux qui suivent la voie, reliés par leurs fils.
   const fils = [];
   const poteauTelegraphe = (x, z, a) => {

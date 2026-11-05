@@ -298,6 +298,14 @@ export const POTENCE = {
 export const ESTRADES = [{ poly: rect(249, 499, 281, 532), h: 0.2, couleur: CLAIR }, { poly: rect(240, 533, 275, 575), h: 0.9, couleur: SOMBRE }];
 export const CHARIOTS = [{ x: 505, y: 110, a: 0.5 }, { x: 990, y: 475, a: 2.6 }, { x: 150, y: 577, a: 1.2 }];
 // Une seule ligne, du docteur au bout de la grande rue, du côté sud.
+/* Les barres d'attache : leur place, le côté où sont les chevaux (1 ou -1, à gauche ou à droite du sens de la barre) et où ils sont le long d'elle. */
+export const BARRES = [
+  { points: [[397, 311], [427, 311]], cote: -1, chevaux: [0.25, 0.75] },
+  { points: [[560, 406], [590, 406]], cote: -1, chevaux: [0.3, 0.72] },
+  { points: [[410, 406], [432, 406]], cote: -1, chevaux: [0.5] },
+  { points: [[850, 262], [850, 292]], cote: -1, chevaux: [0.5] },
+  { points: [[475, 308], [505, 308]], cote: 1, chevaux: [0.6] },
+];
 export const POTEAUX = [{ x: 205, y: 545 }, { x: 196, y: 430 }, { x: 250, y: 405 }, { x: 385, y: 403 }, { x: 510, y: 405 }, { x: 640, y: 403 }, { x: 765, y: 405 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
 
@@ -416,6 +424,11 @@ export function solides() {
   out.push(prisme(PLATEFORME.poly, 0, PLATEFORME.h, "plateforme"));
   out.push(prisme(POTENCE.poly, 0, POTENCE.h, "potence"));
   for (const m of POTENCE.marches) out.push(prisme(m.poly, 0, m.h, "marche de la potence"));
+  for (const b of BARRES) {
+    const [[x1, y1], [x2, y2]] = b.points;
+    const len = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / len * 0.8, ny = (x2 - x1) / len * 0.8;
+    out.push(prisme([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], 0, 1.05, "barre d'attache"));
+  }
   for (const p of POTEAUX) out.push(prisme(rect(p.x - 1.1, p.y - 1.1, p.x + 1.1, p.y + 1.1), 0, HAUT_POTEAU, "poteau du télégraphe"));
   for (const s of plantes().saguaros) if (s.solide) out.push({ poly: rectM(s.x - s.h * 0.08, s.z - s.h * 0.08, s.x + s.h * 0.08, s.z + s.h * 0.08), y0: 0, y1: s.h, nom: "saguaro" });
   for (const b of plantes().rochers) if (b.solide) out.push({ poly: rectM(b.x - b.s * 0.7, b.z - b.s * 0.55, b.x + b.s * 0.7, b.z + b.s * 0.55), y0: 0, y1: b.s * 0.8, nom: "rocher" });
