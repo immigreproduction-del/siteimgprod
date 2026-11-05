@@ -83,13 +83,15 @@ const TETE = { x: 1.145, y: 2.0, a: -0.82 };
 const TU = [Math.cos(TETE.a), Math.sin(TETE.a)], TV = [-Math.sin(TETE.a), Math.cos(TETE.a)];
 const enTete = (x, y) => [(x - TETE.x) * TU[0] + (y - TETE.y) * TU[1], (x - TETE.x) * TV[0] + (y - TETE.y) * TV[1]];
 const horsTete = (X, Y) => [TETE.x + X * TU[0] + Y * TV[0], TETE.y + X * TU[1] + Y * TV[1]];
-// Dans ce repère : l'œil (sur le côté, sous l'arcade, au tiers de la tête) et le mors (à la commissure).
-const OEIL = [0.225, -0.09, 0.1], MORS = [0.47, -0.138, 0.064];
+/* Dans ce repère : l'œil et le mors (à la commissure).
+   L'œil est haut et en arrière : au tiers de la tête depuis la nuque, au bord du front, là où la tête est la plus large. Il saille sur le côté :
+   de face, on voit les deux yeux dépasser du contour ; de trois quarts, il est au coin du front, pas au milieu de la joue. */
+const OEIL = [0.196, -0.056, 0.11], MORS = [0.47, -0.138, 0.064];
 const teteBrute = (X, Y, z) => {
   let d = ov(X, Y, z, 0.115, -0.075, 0, 0.15, 0.09, 0.097);                     // le crâne
   d = fond(d, ov(X, Y, z, 0.2, -0.03, 0, 0.12, 0.05, 0.102), 0.05);             // le front, large et plat
-  d = fond(d, ov(X, Y, z, 0.215, -0.06, 0.086, 0.042, 0.032, 0.03), 0.03);      // l'arcade, au-dessus de l'œil
-  d = fond(d, ov(X, Y, z, 0.235, -0.1, 0.052, 0.065, 0.055, 0.048), 0.06);      // l'orbite : l'œil est sur le côté, mais on le voit de face
+  d = fond(d, ov(X, Y, z, 0.19, -0.018, 0.084, 0.046, 0.024, 0.026), 0.03);     // l'arcade, au-dessus de l'œil : le coin du front
+  d = fond(d, ov(X, Y, z, 0.2, -0.062, 0.056, 0.058, 0.05, 0.052), 0.05);       // l'orbite : l'œil est sur le côté, mais on le voit de face
   d = fond(d, ov(X, Y, z, 0.15, -0.23, 0, 0.14, 0.13, 0.078), 0.06);            // la ganache
   d = fond(d, ov(X, Y, z, 0.17, -0.22, 0.034, 0.122, 0.115, 0.058), 0.05);      // la joue, ronde
   d = fond(d, fu(X, Y, z, 0.22, -0.055, 0, 0.47, -0.05, 0, 0.062, 0.05, 0.85), 0.06);     // le chanfrein, droit
@@ -100,10 +102,10 @@ const teteBrute = (X, Y, z) => {
   d = fond(d, ov(X, Y, z, 0.543, -0.118, 0, 0.046, 0.036, 0.058), 0.025);       // la lèvre du haut, douce
   d = fond(d, ov(X, Y, z, 0.515, -0.157, 0, 0.045, 0.027, 0.045), 0.02);        // la lèvre du bas
   d = fond(d, ov(X, Y, z, 0.47, -0.172, 0, 0.04, 0.03, 0.037), 0.03);           // le menton
-  d = fond(d, fu(X, Y, z, 0.22, -0.13, 0.08, 0.38, -0.115, 0.06, 0.02, 0.012), 0.04);    // la crête de la joue, sous l'œil
+  d = fond(d, fu(X, Y, z, 0.2, -0.125, 0.082, 0.38, -0.115, 0.06, 0.02, 0.012), 0.04);    // la crête de la joue, sous l'œil
   d = creuse(d, ov(X, Y, z, 0.56, -0.062, 0.047, 0.018, 0.027, 0.014), 0.012);  // les naseaux, ouverts
   d = creuse(d, ov(X, Y, z, 0.53, -0.138, 0, 0.065, 0.006, 0.072), 0.008);      // la bouche
-  d = creuse(d, ov(X, Y, z, 0.14, -0.035, 0.1, 0.035, 0.025, 0.02), 0.02);      // la salière, au-dessus de l'œil
+  d = creuse(d, ov(X, Y, z, 0.12, -0.015, 0.096, 0.032, 0.022, 0.018), 0.02);   // la salière, au-dessus et en arrière de l'œil
   d = creuse(d, ov(X, Y, z, 0.25, -0.33, 0, 0.13, 0.045, 0.026), 0.03);         // l'auge, entre les ganaches
   return d;
 };
@@ -720,9 +722,12 @@ function modele(lod, tenue, numCouv) {
   for (const s of [-1, 1]) {
     const p = projeter(...horsTete(OEIL[0], OEIL[1]), s * OEIL[2], 0.004);
     const sg = lod === 0 ? 8 : 4;
-    F.boule("oeil", 0.027, { x: p[0], y: p[1], z: p[2], c: "#2a160c", sx: 1.1, sy: 0.92, sz: 0.62, segs: sg });
-    F.boule("oeil", 0.017, { x: p[0] + 0.002, y: p[1] - 0.001, z: p[2] + s * 0.007, c: "#060403", sx: 1.15, sy: 0.8, sz: 0.5, segs: sg });
-    F.boule("oeil", 0.0075, { x: p[0] + 0.01, y: p[1] + 0.011, z: p[2] + s * 0.014, c: "#f2f0ea", segs: 3 });
+    // Il regarde sur le côté et un peu vers l'avant : de face, on en voit le bord.
+    F.dans(p[0], p[1], p[2], 0, s * 0.38, 0);
+    F.boule("oeil", 0.027, { c: "#2a160c", sx: 1.15, sy: 0.86, sz: 0.62, segs: sg });
+    F.boule("oeil", 0.017, { x: 0.002, y: -0.001, z: s * 0.007, c: "#060403", sx: 1.2, sy: 0.76, sz: 0.5, segs: sg });
+    F.boule("oeil", 0.0075, { x: 0.01, y: 0.01, z: s * 0.014, c: "#f2f0ea", segs: 3 });
+    F.sors();
   }
   // On rassemble : la peau, puis le reste. Chaque sommet reçoit ses os.
   const n0 = peau.pos.length / 3;
