@@ -253,29 +253,63 @@ function changerDeMonde(cible) {
   vue.z = corps.z;
 }
 
+/* Les reflets des vitres : une prise de vue de la ville tout autour, depuis le carrefour, refaite quand l'heure a changé. Ce n'est pas exact, mais une vitre ondulée de 1880 ne l'est pas non plus. */
+const cibleReflets = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+const prise = new THREE.CubeCamera(1, 3000, cibleReflets);
+prise.position.set(-20, 2.2, 3);
+scene.add(prise);
+let heureReflets = -100;
+function majReflets(h) {
+  if (idQualite === "basse" || dedansPiece) return;
+  if (Math.abs(h - heureReflets) < 0.4) return;
+  heureReflets = h;
+  const c = ciel.etat;
+  K.GLOB.uCielHaut.value.copy(c.brume);
+  const gardeLum = renderer.toneMapping;
+  const dome = scene.getObjectByName("ciel");
+  if (dome) dome.position.copy(prise.position);
+  prise.update(renderer, scene);
+  renderer.toneMapping = gardeLum;
+  K.GLOB.tEnv.value = cibleReflets.texture;
+  K.GLOB.uEnvOk.value = 1;
+}
+
 // Les lumières locales dehors : les lanternes, et les fenêtres allumées qui projettent leur forme devant elles.
-let dernierLampes = -1, dernierFen = -1;
+let dernierLampes = -1, dernierFen = -1, dernierX = 1e9, dernierZ = 1e9;
 function majLampesDehors(forcer = false) {
   const e = ciel.etat;
-  if (!forcer && Math.abs(e.lampes - dernierLampes) < 0.02 && Math.abs(e.fenetres - dernierFen) < 0.02) return;
+  const bouge = Math.hypot(corps.x - dernierX, corps.z - dernierZ) > 15;
+  if (!forcer && !bouge && Math.abs(e.lampes - dernierLampes) < 0.02 && Math.abs(e.fenetres - dernierFen) < 0.02) return;
   dernierLampes = e.lampes;
   dernierFen = e.fenetres;
+  dernierX = corps.x;
+  dernierZ = corps.z;
   const liste = [];
-  MONDE.lanternes.forEach((l, i) => { liste.push({ x: l.x, y: l.y, z: l.z, r: 10, c: [1, 0.64, 0.32], i: 3.3 * e.lampes, phase: (i % 17) + 1 }); });
+  MONDE.lanternes.forEach((l, i) => { liste.push({ x: l.x, y: l.y, z: l.z, r: 11, c: [1, 0.62, 0.3], i: 4.6 * e.lampes, phase: (i % 17) + 1 }); });
   if (e.fenetres > 0.01) {
     MONDE.fenetres.forEach((f, i) => {
       // Une fenêtre sur cinq est éteinte, comme dans le verre.
       if ((i * 7) % 5 === 0) return;
-      liste.push({ ...f, r: 9, c: [1, 0.72, 0.42], i: 2.1 * e.fenetres, phase: 0, recul: 1.1 });
+      liste.push({ ...f, r: 10, c: [1, 0.7, 0.4], i: 3.4 * e.fenetres, phase: 0, recul: 1.1 });
     });
   }
+  // Seules les plus proches comptent : on ne dépense rien pour les fenêtres de l'autre bout du pays.
+  const d2 = (l) => (l.x - corps.x) ** 2 + (l.z - corps.z) ** 2;
+  if (liste.length > 240) liste.sort((a, b) => d2(a) - d2(b)).length = 240;
   rendu.lumieres(liste);
 }
 function lumieresDedans(piece) {
-  rendu.lumieres(piece.lampes || []);
+  // Le jour entre par les fenêtres selon l'heure ; le soir, ce sont les lampes.
+  const e = ciel.etat;
+  const jour = Math.max(0, Math.min(1, e.hauteur * 5));
+  const dore = 1 - Math.min(1, Math.max(0, (e.hauteur - 0.05) / 0.4));
+  const liste = (piece.lampes || []).map((l) => (l.phase === -1 ? { ...l, i: l.i * jour, c: [1, 0.86 - dore * 0.18, 0.66 - dore * 0.34] } : { ...l, i: l.i * (1 + e.nuit * 0.25) }));
+  rendu.lumieres(liste);
+  for (const m of piece.rais || []) m.opacity = 0.085 * jour;
+  piece.capturer?.(renderer);
 }
 
-const etatDedans = { temps: 0, jour: 0, nuit: 0, nuages: 0, dehors: false, soleilDir: new THREE.Vector3(0, 1, 0), soleilC: new THREE.Color("#ffd8a0"), brume: new THREE.Color("#000"), brumeC: new THREE.Color("#000"), loin: 0, gain: 1.1, lampes: 1, rayons: 0, bloom: 0.5 };
+const etatDedans = { temps: 0, jour: 0, nuit: 0, nuages: 0, dehors: false, soleilDir: new THREE.Vector3(0, 1, 0), soleilC: new THREE.Color("#ffd8a0"), brume: new THREE.Color("#000"), brumeC: new THREE.Color("#000"), loin: 0, gain: 1.75, lampes: 1, rayons: 0, bloom: 0.5 };
 
 function tic(dt, now) {
   if (passage > 0) {
@@ -306,6 +340,7 @@ function tic(dt, now) {
   const e = ciel.etat;
   K.GLOB.uSoleilDirG.value.copy(e.soleilDir);
   K.GLOB.uSoleilCG.value.copy(e.soleilC);
+  majReflets(heure);
   leSaloon.maj(dt, corps, e);
   majLumieres(e);
   majLampesDehors();

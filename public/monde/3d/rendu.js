@@ -92,7 +92,7 @@ const LUMIERE_FS = /* glsl */`
       float dehors = dot(P - W, n);
       if (dehors < 0.01) discard;
       float recul = vFen2.w;
-      Lp = W - n * recul;
+      Lp = W - n * recul + (vCoul.a < 0.0 ? vec3(0.25 * recul, recul * 1.15, 0.0) : vec3(0.0, -vFen2.x * 0.42, 0.0));
       vec3 rel = P - Lp;
       float k = recul / dot(rel, n);
       vec3 q = Lp + rel * k - W;
@@ -111,12 +111,13 @@ const LUMIERE_FS = /* glsl */`
     if (dist > R * 1.1) discard;
     vec3 L = Lv / dist;
     float k1 = clamp(1.0 - (dist * dist) / (R * R), 0.0, 1.0);
-    float att = k1 * k1 / (1.0 + dist * dist * 0.22);
+    float att = k1 * k1 / (1.0 + dist * dist * 0.1);
     float nl = smoothstep(-0.12, 0.55, dot(N, L));
     float bruit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     float z0 = 1.0 / izDe(d);
     float ombre = vFen.w > 0.0 ? 1.0 : occulte(P, Lp, bruit, z0);
-    vec3 albedo = texture2D(tAlbedo, uv).rgb * uGain;
+    // Ce qui brille déjà (une vitre allumée, le ciel) ne doit pas brûler sous la lampe.
+    vec3 albedo = min(texture2D(tAlbedo, uv).rgb * uGain, vec3(0.92));
     gl_FragColor = vec4(albedo * vCoul.rgb * att * nl * flamme * masque * ombre, 1.0);
   }
 `;

@@ -5,6 +5,8 @@ import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import { atelier, geoPoteauPorche, geoPommeau, geoBarreau } from "./pieces.js";
 
+import * as K from "./kit.js";
+
 const M = P.versMonde;
 const C = (poly) => poly.map(([x, y]) => M(x, y));
 const parId = Object.fromEntries(P.BATIMENTS.map((b) => [b.id, b]));
@@ -33,6 +35,106 @@ function surMur(contour, i, u, e = 0) {
   return [(a[0] + b[0]) / 2 - (u * dx) / L + (e * dz) / L, (a[1] + b[1]) / 2 - (u * dz) / L - (e * dx) / L];
 }
 const longueur = (contour, i) => { const a = contour[i], b = contour[(i + 1) % contour.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]); };
+
+/* Ce qui fait qu'un mur a vécu : des planches rajoutées, des affiches, un outil posé là, un clou et son fer à cheval. Tiré au sort, toujours le même, et jamais devant une ouverture. */
+const AFFICHES = [];
+function affiche(n) {
+  if (AFFICHES[n]) return AFFICHES[n];
+  const contenus = [
+    ["WANTED", "DEAD OR ALIVE", "$500"], ["REWARD", "FOR THE CAPTURE OF", "$100"], ["GRAND BALL", "SATURDAY", "AT THE SALOON"], ["CATTLE AUCTION", "ARMADILLO", "SEPT. 12"],
+    ["S.W.R.R.", "TIMETABLE", "EAST - WEST"], ["DR. BROWN'S", "SNAKE OIL", "CURES ALL"], ["LAND SALE", "CHOLLA SPRINGS", "ASK WITHIN"],
+  ];
+  const [a, b, c2] = contenus[n % contenus.length];
+  const t = K.peinture(256, 360, (g, w, h) => {
+    g.fillStyle = "#e0cfa2";
+    g.fillRect(0, 0, w, h);
+    let s = n * 91 + 17;
+    const q = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 90; i += 1) {
+      g.fillStyle = q() > 0.5 ? "rgba(120, 84, 44, 0.09)" : "rgba(255, 245, 215, 0.12)";
+      g.fillRect(q() * w, q() * h, 8 + q() * 50, 2 + q() * 18);
+    }
+    g.fillStyle = "#2a1a10";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const ajuste = (txt, taille, y) => { g.font = `700 ${taille}px ${K.POLICE}`; g.fillText(txt, w / 2, y, w - 26); };
+    ajuste(a, 58, 56);
+    g.fillRect(24, 92, w - 48, 4);
+    ajuste(b, 26, 124);
+    // Le portrait, ou le dessin, en hachures.
+    g.strokeStyle = "#3a2616";
+    g.lineWidth = 3;
+    g.strokeRect(62, 150, w - 124, 118);
+    for (let i = 0; i < 26; i += 1) { g.beginPath(); const x = 66 + q() * (w - 136); g.moveTo(x, 154 + q() * 30); g.lineTo(x + 8 - q() * 16, 264 - q() * 30); g.stroke(); }
+    ajuste(c2, 42, 312);
+    g.strokeStyle = "rgba(42, 26, 16, 0.75)";
+    g.lineWidth = 7;
+    g.strokeRect(5, 5, w - 10, h - 10);
+  });
+  return (AFFICHES[n] = K.toon("#ffffff", { map: t }));
+}
+function patiner(c, graine = 1) {
+  const { A } = c;
+  const { m, boite, poutre } = A;
+  let s = graine * 2971 + 113;
+  const q = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const reprises = [A.bois("#8d6b45", { nb: 2 }), A.bois("#a58357", { nb: 2 }), A.bois("#6d5238", { nb: 2 })];
+  const fer = A.uni("#35302c");
+  for (const v of A.volumes) {
+    v.contour.forEach((a, i) => {
+      if (v.sauter?.includes(i)) return;
+      const r = A.milieuMur(v.contour, i, v.parent);
+      const L = r.userData.L;
+      if (L < 2.5) return;
+      const hMur = Array.isArray(v.hauts?.[i]) ? Math.min(...v.hauts[i].map((p) => p[1])) : (v.hauts?.[i] ?? v.h);
+      const libre = (u, l, y0, y1) => Math.abs(u) + l / 2 < L / 2 - 0.15 && (v.parMur[i] || []).every((t) => Math.abs(u - t.u) > t.l / 2 + l / 2 + 0.22 || y1 < t.y0 - 0.1 || y0 > t.y1 + 0.28);
+      // Des planches clouées par-dessus : une réparation, jamais tout à fait droite.
+      const nb = Math.round(L / 3.4 * (0.5 + q()));
+      for (let k = 0; k < nb; k += 1) {
+        const u = (q() - 0.5) * L, l = 0.8 + q() * 1.5, y = q() < 0.6 ? 0.55 + q() * 0.9 : hMur - 0.5 - q() * 0.9;
+        const nbP = 2 + Math.floor(q() * 2);
+        if (!libre(u, l, y - 0.1, y + nbP * 0.23)) continue;
+        for (let p = 0; p < nbP; p += 1) {
+          const pl = boite(l + (q() - 0.5) * 0.25, 0.2, 0.035, reprises[Math.floor(q() * 3)], r, null);
+          pl.position.set(u + (q() - 0.5) * 0.12, y + p * 0.22, 0.03);
+          pl.rotation.z = (q() - 0.5) * 0.05;
+        }
+      }
+      // Les affiches, à hauteur d'homme.
+      if (q() < 0.42) {
+        const u = (q() - 0.5) * L * 0.8, y = 1.05 + q() * 0.3;
+        if (libre(u, 0.55, y, y + 0.72)) {
+          const f = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.7), affiche(Math.floor(q() * 7)));
+          f.position.set(u, y + 0.35, 0.05);
+          f.rotation.z = (q() - 0.5) * 0.08;
+          r.add(f);
+        }
+      }
+      // Une planche ou une pelle posée contre le mur, un fer à cheval.
+      if (q() < 0.26) {
+        const u = (q() - 0.5) * L * 0.85;
+        if (libre(u, 0.5, 0, 2)) {
+          const h0 = 1.7 + q() * 0.7;
+          if (q() < 0.5) {
+            poutre([u, h0, 0.05], [u + 0.1, 0.02, 0.62], 0.05, 0.05, m.sombre, r, null);
+            boite(0.24, 0.3, 0.03, fer, r, null).position.set(u + 0.1, 0.15, 0.62);
+          } else {
+            poutre([u, h0, 0.05], [u + 0.06, 0.02, 0.5], 0.03, 0.22, reprises[Math.floor(q() * 3)], r, null);
+          }
+        }
+      }
+      if (q() < 0.2) {
+        const u = (q() - 0.5) * L * 0.85, y = 1.7 + q() * 0.6;
+        if (libre(u, 0.24, y, y + 0.3)) {
+          const ferC = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.016, 5, 14, Math.PI * 1.45), fer);
+          ferC.position.set(u, y, 0.03);
+          ferC.rotation.z = -0.65;
+          r.add(ferC);
+        }
+      }
+    });
+  }
+}
 
 // Les profils du haut d'une fausse façade.
 const droit = (L, h) => [[-L / 2, h], [L / 2, h]];
@@ -335,7 +437,7 @@ function magasin() {
   A.carreau(contour.map(([x, z]) => [x, 5.15, z]));
   trottoir(c, 0);
   auventRue(c, [[399, 430], [430, 430], [483, 484], [483, 497]], [[399, 415], [455, 415], [499, 459], [499, 497]], 3.65, 3);
-  A.panneau(surMur(contour, 1, -4, 0.1), surMur(contour, 1, 4, 0.1), 3.95, 5.5, "GENERAL STORE\nARMADILLO", { deuxFaces: false, fond: "#efdfb8", taille: 0.6 });
+  A.panneau(surMur(contour, 1, -4, 0.1), surMur(contour, 1, 4, 0.1), 3.95, 5.5, "H.R. PUTNAN'S\nGENERAL MERCHANDISE", { deuxFaces: false, fond: "#efdfb8", taille: 0.6 });
   const r = A.milieuMur(contour, 1);
   A.lanterne(r, 1.5, 2.8);
   A.lanterne(r, -1.5, 2.8);
@@ -629,7 +731,23 @@ function docteur() {
     { i: 3, u: 0, l: 1, y0: 0.2, y1: 2.3, type: "porte" },
   ];
   A.volume({ contour, h: 4.2, hauts: { 1: haut }, ouvertures: ouv, base: 0.6 });
-  corniche(c, 1, haut);
+  {
+    // Pas de corniche ici : les planches montent et s'arrêtent chacune où elle veut.
+    const r0 = A.milieuMur(contour, 1);
+    const mat = A.m.mur;
+    let s = 977;
+    const q = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (const [a, e] of [[haut[0], haut[1]], [haut[2], haut[3]], [haut[4], haut[5]]]) {
+      for (let u = a[0]; u < e[0] - 0.05;) {
+        const l = 0.26 + q() * 0.22;
+        const dh = 0.06 + q() * q() * 0.5;
+        const y0 = a[1] - 0.02;
+        const pl = A.boite(Math.min(l, e[0] - u), dh, 0.1, mat, r0, null);
+        pl.position.set(u + l / 2, y0 + dh / 2, -0.04);
+        u += l;
+      }
+    }
+  }
   toit(c, "x", 4.2, 5.2, { coupe: "b2" });
   // Le plancher haut, sa jupe de bois, ses marches au milieu.
   trottoir(c, 0);
@@ -732,10 +850,12 @@ function cabane() {
 
 /* Tous les bâtiments, chacun avec ce qu'il faut pour s'effacer. */
 export function batiments() {
-  return [
+  const liste = [
     hotel(), armurier(), barbier(), poste(), pompesFunebres(), remise(), bâtimentC(), magasin(), banque(), maisonBleue(),
     maisonEst("maisonE1", { texture: "clins", mur: "#7c3a2e", clair: "#d9c294", plancher: "#9a7043", sombre: "#4b3026", toit: "#5f5048", base: "#5e2c22", bois: "#3f4f58", volets: "#3a2c26", rampe: "#d9c294" }, "ASSAY OFFICE", 5.8),
     maisonEst("maisonE2", { texture: "clins", mur: "#8f877b", clair: "#e0d3b2", plancher: "#9a7043", sombre: "#4b4036", toit: "#6a5240", base: "#6f675c", bois: "#7a4a30", rampe: "#e0d3b2" }, "LAND OFFICE", 4.2),
     gare(), docteur(), annexe(), forge(), cabane(),
   ];
+  liste.forEach((c, i) => patiner(c, i + 1));
+  return liste;
 }

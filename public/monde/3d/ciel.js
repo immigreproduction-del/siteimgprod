@@ -20,8 +20,8 @@ export function heureDeParis() {
 
 /* [hauteur du soleil (sinus), sa couleur, sa force, ciel ambiant, sol ambiant, force ambiante, teinte des persos] */
 const LUMIERES = [
-  [-0.3, "#8aa6e0", 0.62, "#465a9c", "#23253e", 0.95, 0.52],
-  [-0.06, "#8a90d8", 0.5, "#6a60a8", "#3a3048", 1.0, 0.6],
+  [-0.3, "#8aa6e0", 0.85, "#465a9c", "#23253e", 1.05, 0.56],
+  [-0.06, "#8a90d8", 0.6, "#6a60a8", "#3a3048", 1.05, 0.62],
   [0.03, "#ff8250", 1.5, "#d09aa8", "#7a5450", 1.1, 0.8],
   [0.14, "#ffa862", 2.5, "#f2c8a4", "#a8785a", 1.3, 0.94],
   [0.38, "#ffe2b4", 2.75, "#ffeed6", "#c4966a", 1.42, 1],
@@ -116,6 +116,7 @@ export function creerCiel(scene, soleil, ambiance) {
     tBruit: { value: BRUIT }, temps: { value: 0 }, nuit: { value: 0 }, jour: { value: 1 }, hauteurSoleil: { value: 1 },
   };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms, vertexShader: CIEL_VS, fragmentShader: CIEL_FS, toneMapped: false }));
+  dome.name = "ciel";
   dome.renderOrder = -10;
   dome.frustumCulled = false;
   scene.add(dome);
@@ -200,8 +201,8 @@ export function creerCiel(scene, soleil, ambiance) {
       // Les rayons : forts au ras du soleil, absents à midi.
       etat.rayons = lisse(-0.02, 0.05, hs) * (1 - lisse(0.22, 0.55, hs)) * 0.9;
       // La nuit, les couleurs de la scène sont très assombries : on les remonte pour retrouver la matière sous la lampe.
-      etat.gain = 1 + nuit * 2.3;
-      etat.bloom = 0.42 + nuit * 0.26;
+      etat.gain = 1 + nuit * 5.5;
+      etat.bloom = 0.42 + nuit * 0.1;
 
       dome.position.copy(camera.position);
       dome.scale.setScalar(1);

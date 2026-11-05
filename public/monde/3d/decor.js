@@ -192,6 +192,7 @@ function equipements() {
   };
   const corral = P.MURETS.find((x) => x.nom === "clôture de la gare");
   barriere(C(corral.points));
+  barriere(C(P.MURETS.find((x) => x.nom === "porcherie").points));
 
   // La forge et sa grange : les grands murs de planches sombres, le nom peint, le toit sur les stalles.
   const enclos = P.MURETS.find((x) => x.nom === "enclos de la forge");

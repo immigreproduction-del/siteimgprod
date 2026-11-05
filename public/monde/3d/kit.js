@@ -92,10 +92,10 @@ export function verre(couleurJour = "#2b3b55") {
         fond *= 0.72 + 0.5 * texture2D(tBruitG, h.xy * 0.13 + id).r;
         float allumee = step(0.2, id) * uFenetres;
         vec3 lampe = vec3(1.0, 0.62, 0.3) * (0.42 + 0.9 * exp(-length((h.xy - S * vec2(0.5, 0.74)) * 0.55)));
-        vec3 piece = fond * (1.0 + (1.0 - uFenetres) * 0.2) + fond * lampe * allumee * 26.0 + lampe * allumee * 0.14;
+        vec3 piece = fond * (1.0 + (1.0 - uFenetres) * 0.2) + fond * lampe * allumee * 9.0 + lampe * allumee * 0.07;
         // Le rideau : une bande claire de chaque côté.
         float bord = smoothstep(0.34, 0.5, abs(fract(cel.x * 2.0 + id) - 0.5));
-        piece = mix(piece, (vec3(0.42, 0.36, 0.28) * (0.32 + allumee * 2.6)), bord * step(0.45, id) * 0.72);
+        piece = mix(piece, (vec3(0.42, 0.36, 0.28) * (0.32 + allumee * 1.5)), bord * step(0.45, id) * 0.72);
         // Ce qu'elle reflète : le ciel au-dessus, le sol en dessous, un éclat de soleil.
         float F = 0.1 + 0.9 * pow(1.0 - max(dot(-V, N), 0.0), 3.5);
         vec3 R = reflect(V, N);

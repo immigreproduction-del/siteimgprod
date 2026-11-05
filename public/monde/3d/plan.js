@@ -294,6 +294,7 @@ export const MURETS = [
   { nom: "enclos de la forge", couleur: ROUGE, h: 2.2, e: 3, points: [[330, 100], [248, 100], [248, 15], [350, 15], [350, 100]] },
   { nom: "stalle", couleur: SOMBRE, h: 2, e: 3, points: [[283, 18], [283, 48]] },
   { nom: "stalle", couleur: SOMBRE, h: 2, e: 3, points: [[315, 18], [315, 48]] },
+  { nom: "porcherie", couleur: BOIS, h: 1, e: 1.5, points: [[-34, 96], [-34, 170], [30, 170], [30, 96], [-34, 96]] },
   { nom: "clôture de la gare", couleur: BOIS, h: 1.1, e: 1.5, points: [[138, 34], [92, 34], [92, -60], [170, -60], [170, 34], [152, 34]] },
   { nom: "ruine", couleur: GRIS, h: 1.4, e: 4, points: [[930, 497], [982, 547], [997, 532], [1047, 578], [980, 647], [937, 603], [878, 518]] },
 ];
@@ -321,7 +322,7 @@ export const BARRES = [
 /* Le bazar : tout ce qui traîne, posé une fois pour toutes. t la sorte, x et y sur le plan, a l'angle, b la hauteur de ce sur quoi c'est posé. */
 export const TAILLES = {
   tonneau: [0.38, 0.95], couche: [0.5, 0.78], sac: [0.32, 0.55], sacs: [0.62, 0.8], caisse: [0.48, 0.95], grandeCaisse: [0.7, 1.35], petiteCaisse: [0.32, 0.62], table: [0.72, 0.86],
-  bidon: [0.18, 0.6], charrette: [1.35, 1.4], malle: [0.52, 0.58], foin: [0.7, 0.9], planches: [1.1, 0.5], brouette: [0.7, 0.75], abreuvoir: [0.95, 0.65], seau: [0.15, 0.3], tas: [0.9, 0.9],
+  latrines: [0.85, 2.5], tasBois: [1.1, 1], cage: [0.8, 1], ech: [0.3, 0.1], cochon: [0.5, 0.6], poule: [0.1, 0.1], linge: [0.1, 0.1], bidon: [0.18, 0.6], charrette: [1.35, 1.4], malle: [0.52, 0.58], foin: [0.7, 0.9], planches: [1.1, 0.5], brouette: [0.7, 0.75], abreuvoir: [0.95, 0.65], seau: [0.15, 0.3], tas: [0.9, 0.9],
 };
 const D_ = 0.6, P_ = 0.84;
 export const BAZAR = [
@@ -338,6 +339,31 @@ export const BAZAR = [
   { t: "malle", x: 108, y: 340, a: 0.15, b: P_ }, { t: "petiteCaisse", x: 108, y: 330, a: 0.7, b: P_ },
   { t: "tonneau", x: 178, y: 410, b: D_ }, { t: "sacs", x: 176, y: 262, a: 1.1, b: D_ }, { t: "malle", x: 176, y: 342, a: 1.3, b: D_ }, { t: "tonneau", x: 178, y: 330, b: D_ },
   { t: "tonneau", x: 70, y: 520, b: D_ }, { t: "tonneau", x: 80, y: 515, b: D_ }, { t: "planches", x: 78, y: 490, a: 1.55, b: D_ },
+  // La ruelle entre le saloon et l'hôtel.
+  { t: "caisse", x: 430, y: 205, a: 0.15 }, { t: "caisse", x: 442, y: 200, a: -0.3 }, { t: "petiteCaisse", x: 435, y: 203, a: 0.6, b: 0.95, solide: false }, { t: "tonneau", x: 423, y: 232 }, { t: "tonneau", x: 431, y: 240 },
+  { t: "planches", x: 447, y: 262, a: 1.5 }, { t: "sacs", x: 425, y: 268, a: 0.8 }, { t: "seau", x: 438, y: 226 }, { t: "brouette", x: 452, y: 225, a: 2.1 },
+  // Derrière les maisons du nord : le bois, les latrines, le linge, les poules.
+  { t: "latrines", x: 505, y: 150, a: 0.15 }, { t: "latrines", x: 598, y: 160, a: -0.2 }, { t: "latrines", x: 700, y: 128, a: 0.3 },
+  { t: "tasBois", x: 535, y: 166, a: 0 }, { t: "tasBois", x: 642, y: 170, a: 0.08 }, { t: "cage", x: 480, y: 150, a: 0.2 }, { t: "abreuvoir", x: 650, y: 140, a: 0.5 },
+  { t: "linge", x: 560, y: 128, x2: 618, y2: 138 }, { t: "linge", x: 660, y: 165, x2: 672, y2: 118 },
+  { t: "poule", x: 470, y: 165 }, { t: "poule", x: 486, y: 172 }, { t: "poule", x: 460, y: 160 }, { t: "poule", x: 496, y: 158 }, { t: "poule", x: 475, y: 138 },
+  // La grande rue : ce qui attend sur les planches.
+  { t: "tonneau", x: 469, y: 289, b: 0.2 }, { t: "tonneau", x: 477, y: 293, b: 0.2 }, { t: "petiteCaisse", x: 546, y: 291, a: 0.3, b: 0.2 }, { t: "sac", x: 556, y: 292, a: 1.1, b: 0.2 },
+  { t: "caisse", x: 405, y: 423, a: 0.2, b: 0.2 }, { t: "caisse", x: 416, y: 421, a: -0.2, b: 0.2 }, { t: "tonneau", x: 427, y: 422, b: 0.2 }, { t: "sacs", x: 445, y: 424, a: 0.4, b: 0.2 }, { t: "bidon", x: 437, y: 420, b: 0.2 }, { t: "bidon", x: 439, y: 424, b: 0.2 },
+  { t: "tonneau", x: 637, y: 421, b: 0.2 }, { t: "tonneau", x: 643, y: 425, b: 0.2 },
+  // La ruelle du sud, le linge entre le magasin et la banque, les latrines.
+  { t: "tonneau", x: 495, y: 506 }, { t: "tonneau", x: 503, y: 513 }, { t: "caisse", x: 516, y: 500, a: 0.5 }, { t: "linge", x: 490, y: 540, x2: 526, y2: 548 }, { t: "seau", x: 508, y: 526 },
+  { t: "latrines", x: 430, y: 580, a: -0.15 }, { t: "latrines", x: 620, y: 608, a: 0.2 }, { t: "tasBois", x: 560, y: 598, a: 0.05 }, { t: "planches", x: 700, y: 575, a: 0.1 },
+  { t: "tonneau", x: 655, y: 460 }, { t: "caisse", x: 656, y: 480, a: 0.3 },
+  // Au bout de la rue, du côté des maisons.
+  { t: "charrette", x: 858, y: 468, a: 2.2 }, { t: "foin", x: 830, y: 490, a: 0.4 }, { t: "foin", x: 842, y: 498, a: -0.1 }, { t: "abreuvoir", x: 858, y: 318, a: 1.5 }, { t: "tasBois", x: 975, y: 362, a: 1.5 }, { t: "latrines", x: 985, y: 425, a: 1.4 },
+  { t: "linge", x: 870, y: 390, x2: 960, y2: 392 }, { t: "brouette", x: 870, y: 462, a: 0.5 },
+  // Le long de la voie.
+  { t: "caisse", x: 42, y: 40, a: 0.3 }, { t: "planches", x: 30, y: 60, a: 1.5 }, { t: "tonneau", x: 34, y: 76 },
+  // La porcherie, à l'ouest.
+  { t: "abreuvoir", x: 0, y: 106, a: 0.1 }, { t: "cochon", x: -14, y: 130, a: 0.5 }, { t: "cochon", x: 8, y: 145, a: 2.5 }, { t: "cochon", x: 16, y: 118, a: 4.1 }, { t: "cochon", x: -20, y: 152, a: 3 },
+  // Près de la forge et de la grange.
+  { t: "planches", x: 360, y: 120, a: 0.1 }, { t: "tonneau", x: 356, y: 106 }, { t: "foin", x: 372, y: 62, a: 0.3 }, { t: "foin", x: 388, y: 70, a: -0.2 },
 ];
 export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411 }, { x: 510, y: 411 }, { x: 640, y: 411 }, { x: 765, y: 411 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;

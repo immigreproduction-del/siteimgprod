@@ -26,7 +26,7 @@ export const geoPoteauPorche = () => geoDe("porche", POTEAU_PORCHE);
 
 // Ce qui change avec l'heure, pour toute la ville : les vitres, le verre des lanternes, et où sont les lanternes.
 export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [] };
-const VITRE_NUIT = new THREE.Color("#ffc873").multiplyScalar(2.6), VITRE_JOUR = new THREE.Color("#2b3b55");
+const VITRE_NUIT = new THREE.Color("#ffbe68").multiplyScalar(1.15), VITRE_JOUR = new THREE.Color("#2b3b55");
 const LAMPE_JOUR = new THREE.Color("#7a5a2c");
 export function majLumieres(ciel) {
   K.GLOB.uFenetres.value = ciel.fenetres;
@@ -60,6 +60,7 @@ export function atelier(groupe, couleurs = {}) {
   };
   const m = matieres();
   // Une matière de chaque sorte par bâtiment : c'est ce qui garde peu d'appels de dessin une fois tout fondu.
+  const volumes = [];
   const memoire = new Map();
   const garde_ = (cle, faire) => { if (!memoire.has(cle)) memoire.set(cle, faire()); return memoire.get(cle); };
   const uni = (couleur) => garde_(`u${couleur}`, () => K.toon(couleur));
@@ -305,6 +306,7 @@ export function atelier(groupe, couleurs = {}) {
     const { contour, h, ouvertures = [], etage = null, hauts = {}, ceinture = null, base = 0.5, frise = null, poteaux = 0.2, matMur = m.mur, matHaut = m.murHaut, parent = groupe, sauter = [] } = o;
     const parMur = contour.map(() => []);
     for (const t of ouvertures) parMur[t.i].push(t);
+    volumes.push({ contour, h, hauts, parMur, parent, sauter, matMur });
     contour.forEach((a, i) => {
       if (sauter.includes(i)) return;
       const r = milieuMur(contour, i, parent);
@@ -636,7 +638,7 @@ export function atelier(groupe, couleurs = {}) {
   };
 
   return {
-    m, c, uni, bois, matieres, noir, vitre, lampe, boite, entre, poutre, repere, planPeint, plaque, plancher, series, milieuMur, panMur, fenetre, porte, cadrePorte, croisillons, volume, carreau, toit2p, toitCroupe, auvent,
+    volumes, m, c, uni, bois, matieres, noir, vitre, lampe, boite, entre, poutre, repere, planPeint, plaque, plancher, series, milieuMur, panMur, fenetre, porte, cadrePorte, croisillons, volume, carreau, toit2p, toitCroupe, auvent,
     poteau, garde, marches, panneau, lanterne, tuyau, fumee, tonneau, caisse, banc, chaise,
   };
 }

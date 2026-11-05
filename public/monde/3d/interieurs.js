@@ -12,8 +12,9 @@ const couleurPlanches = (hex, k) => { const c = new THREE.Color(hex); c.offsetHS
 export function construirePiece(p) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#20130c");
-  scene.add(new THREE.HemisphereLight("#fff1d8", "#7d5536", 1.75));
-  const dir = new THREE.DirectionalLight("#ffe3b8", 1.1);
+  // Une pénombre chaude : ce sont les lampes et les fenêtres qui font la lumière (voir lampes, plus bas).
+  scene.add(new THREE.HemisphereLight("#fff1d8", "#7d5536", 1.12));
+  const dir = new THREE.DirectionalLight("#ffe3b8", 0.42);
   dir.position.set(3, 10, 5);
   scene.add(dir);
   const groupe = new THREE.Group();
@@ -76,7 +77,15 @@ export function construirePiece(p) {
   seuil.position.set(u, 0.02, d / 2 + 0.14);
 
   // ---- Les meubles.
-  const lumieres = [];
+  const lampes = [], rais = [], miroirs = [];
+  const VEC = new THREE.Vector3();
+  const ajouteLampe = (g, lx, ly, lz, o) => {
+    g.updateWorldMatrix(true, false);
+    VEC.set(lx, ly, lz).applyMatrix4(g.matrixWorld);
+    lampes.push({ x: VEC.x, y: VEC.y, z: VEC.z, ...o });
+  };
+  const matRai = new THREE.MeshBasicMaterial({ color: "#ffdba6", transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  rais.push(matRai);
   const faire = {
     comptoir(g, e) {
       boite(e.w, e.h - 0.08, e.d - 0.12, A.bois("#6f4426", { debout: true, nb: 7 }), g).position.set(0, (e.h - 0.08) / 2, 0.02);
@@ -211,9 +220,7 @@ export function construirePiece(p) {
       const tuyau = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, h, 8), fer);
       tuyau.position.y = h / 2 + 0.2;
       g.add(tuyau);
-      const pl = new THREE.PointLight("#ff9d4a", 5, 5, 1.8);
-      pl.position.set(0, 0.6, 0.6);
-      g.add(pl);
+      ajouteLampe(g, 0, 0.6, 0.6, { r: 6, c: [1, 0.5, 0.2], i: 3.2, phase: 5 });
     },
     lit(g, e) {
       boite(e.w, 0.24, e.d, A.bois("#6f4426", { nb: 3 }), g).position.y = 0.3;
@@ -416,12 +423,7 @@ export function construirePiece(p) {
       halo.position.y = y;
       g.add(halo);
       halo.userData.vivant = true;
-      if (lumieres.length < 2) {
-        const pl = new THREE.PointLight("#ffcf8f", 16, 11, 1.5);
-        pl.position.set(0, y - 0.2, 0);
-        g.add(pl);
-        lumieres.push(pl);
-      }
+      ajouteLampe(g, 0, y - 0.25, 0, { r: 12, c: [1, 0.74, 0.46], i: 2.1, phase: (lampes.length % 9) + 1 });
     },
     lampe(g, e, me) {
       const yy = me.y ?? 1;
@@ -433,13 +435,17 @@ export function construirePiece(p) {
       halo.position.y = yy + 0.2;
       g.add(halo);
       halo.userData.vivant = true;
+      ajouteLampe(g, 0, yy + 0.25, 0, { r: 5, c: [1, 0.68, 0.36], i: 1.9, phase: (lampes.length % 11) + 2 });
     },
     miroir(g, e, me) {
       const yy = me.y ?? 1, l = me.l ?? 1;
       boite(me.w + 0.2, l + 0.2, 0.05, A.uni("#8c6236"), g).position.set(0, yy + l / 2, 0.02);
-      const v = new THREE.Mesh(new THREE.PlaneGeometry(me.w, l), A.uni("#a9cfd4"));
+      const matMiroir = new THREE.MeshBasicMaterial({ color: "#c9d6d4" });
+      const v = new THREE.Mesh(new THREE.PlaneGeometry(me.w, l), matMiroir);
       v.position.set(0, yy + l / 2, 0.05);
+      v.userData.vivant = true;
       g.add(v);
+      miroirs.push({ v, mat: matMiroir });
       for (const dx of [-me.w * 0.3, me.w * 0.1]) {
         const reflet = boite(0.1, l * 0.8, 0.002, A.uni("#d7ecec"), g, null);
         reflet.position.set(dx, yy + l / 2, 0.052);
@@ -452,8 +458,31 @@ export function construirePiece(p) {
     },
     fenetre(g, e, me) {
       boite(1.1, 1.5, 0.05, A.uni("#b98a54"), g).position.set(0, 1.85, 0.03);
-      const v = boite(0.92, 1.32, 0.02, A.uni("#a8d8e8"), g, null);
+      const jourVitre = new THREE.MeshBasicMaterial({ color: new THREE.Color("#e6f2f5").multiplyScalar(1.25) });
+      const v = boite(0.92, 1.32, 0.02, jourVitre, g, null);
       v.position.set(0, 1.85, 0.06);
+      {
+        g.updateWorldMatrix(true, false);
+        VEC.set(0, 1.85, 0.08).applyMatrix4(g.matrixWorld);
+        const nW = new THREE.Vector3(0, 0, 1).transformDirection(g.matrixWorld);
+        lampes.push({ x: VEC.x, y: VEC.y, z: VEC.z, n: [nW.x, nW.y, nW.z], hl: 0.46, hh: 0.66, nx: 1, ny: 1, recul: 2.4, r: 9, c: [1, 0.84, 0.6], i: 3.4, phase: -1 });
+        // Le rai : un prisme penché de la vitre au plancher.
+        const R0 = (x, y) => [x, y, 0.09];
+        const pente = 1 / 1.15, decale = 0.25 / 1.15;
+        const R1 = (x, y) => [x - y * decale, 0.01, 0.09 + y * pente];
+        const coins = [[-0.46, 1.19], [0.46, 1.19], [0.46, 2.51], [-0.46, 2.51]];
+        const tri = [];
+        for (let k = 0; k < 4; k += 1) {
+          const a = coins[k], b = coins[(k + 1) % 4];
+          tri.push(...R0(...a), ...R0(...b), ...R1(...b), ...R0(...a), ...R1(...b), ...R1(...a));
+        }
+        const geoRai = new THREE.BufferGeometry();
+        geoRai.setAttribute("position", new THREE.Float32BufferAttribute(tri, 3));
+        geoRai.computeVertexNormals();
+        const rai = new THREE.Mesh(geoRai, matRai);
+        rai.renderOrder = 4;
+        g.add(rai);
+      }
       boite(0.03, 1.32, 0.03, sombre, g, null).position.set(0, 1.85, 0.075);
       boite(0.92, 0.03, 0.03, sombre, g, null).position.set(0, 1.85, 0.075);
       if (me.barreaux) for (let k = -2; k <= 2; k += 1) boite(0.025, 1.3, 0.025, fer, g, null).position.set(k * 0.18, 1.85, 0.09);
@@ -499,7 +528,29 @@ export function construirePiece(p) {
   const gens = (p.gens || []).map((q) => ({ f: creerFigurant(scene, q.g), ...q, x0: q.x, z0: q.z, xc: q.x, zc: q.z, cible: 1, attend: Math.random() * 3 }));
   const solides = prepare(solidesPiece(p));
   const limites = limitesPiece(p);
+  // Les miroirs : une prise de vue de la pièce, une fois, depuis chacun d'eux.
+  let pris = false;
+  const capturer = (renderer) => {
+    if (pris || !miroirs.length) return;
+    pris = true;
+    for (const { v, mat } of miroirs) {
+      const cible = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+      const cam = new THREE.CubeCamera(0.1, 80, cible);
+      v.getWorldPosition(cam.position);
+      const nW = new THREE.Vector3(0, 0, 1).transformDirection(v.matrixWorld);
+      cam.position.addScaledVector(nW, 0.1);
+      scene.add(cam);
+      v.visible = false;
+      cam.update(renderer, scene);
+      v.visible = true;
+      scene.remove(cam);
+      mat.envMap = cible.texture;
+      mat.reflectivity = 0.92;
+      mat.needsUpdate = true;
+    }
+  };
   return {
+    lampes, rais, capturer,
     p, scene, solides, limites, occultants,
     maj(dt, now, corps, camera) {
       for (const q of gens) {

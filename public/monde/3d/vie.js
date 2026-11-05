@@ -89,7 +89,7 @@ function assemble(parts) {
   return g;
 }
 // Un fuseau entre deux points : rayon de départ, rayon d'arrivée.
-function fuseau(a, b, r1, r2, faces = 7) {
+function fuseau(a, b, r1, r2, faces = 12) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
   const d = new THREE.Vector3().subVectors(B, A), L = d.length();
   const g = new THREE.CylinderGeometry(r2, r1, L, faces, 1);
@@ -99,8 +99,9 @@ function fuseau(a, b, r1, r2, faces = 7) {
   return g;
 }
 function boule(x, y, z, rx, ry, rz) {
-  const g = new THREE.SphereGeometry(1, 9, 6);
+  const g = new THREE.SphereGeometry(1, 18, 12);
   g.scale(rx, ry, rz);
+  g.computeVertexNormals();
   g.translate(x, y, z);
   return g;
 }
@@ -142,6 +143,7 @@ function creerChevaux(scene, n) {
     poser(i, x, y, z, a, phase = 0, ampl = 0) {
       o.position.set(x, y + Math.abs(Math.sin(phase * 2)) * ampl * 0.1, z);
       o.rotation.set(0, a, Math.sin(phase * 2) * ampl * 0.04);
+      o.scale.setScalar(0.88);
       o.updateMatrix();
       iC.setMatrixAt(i, o.matrix);
       POSES.forEach(([dx, dz], k) => {
@@ -467,7 +469,7 @@ export function creerVie(scene, decor, solides) {
   let aFumer = 0, tFumee = 0;
   let tPoussiere = 0, tPas = 0;
   const qq = hasard(321);
-  const couleurFumee = [0.9, 0.88, 0.84], couleurVapeur = [0.96, 0.96, 0.94], couleurPoussiere = [0.86, 0.68, 0.48];
+  const couleurFumee = [0.9, 0.88, 0.84], couleurVapeur = [0.96, 0.96, 0.94], couleurPoussiere = [0.66, 0.4, 0.2];
 
   return {
     // Pour les essais : à quel moment du passage du train, et où en est la diligence (0 à 1).
@@ -502,7 +504,7 @@ export function creerVie(scene, decor, solides) {
       tPas -= dt;
       if (corps.sol && vit > 3 && tPas <= 0 && corps.y < 0.05) {
         tPas = 0.22;
-        bouffees.emettre(corps.x + (qq() - 0.5) * 0.3, 0.12, corps.z + (qq() - 0.5) * 0.3, { duree: 0.8, vy: 0.3, t0: 0.14, t1: 0.5, a: 0.5, c: couleurPoussiere });
+        bouffees.emettre(corps.x + (qq() - 0.5) * 0.3, 0.12, corps.z + (qq() - 0.5) * 0.3, { duree: 0.7, vy: 0.3, t0: 0.12, t1: 0.42, a: 0.3, c: couleurPoussiere });
       }
 
       // Les boules d'herbe.
@@ -576,6 +578,10 @@ export function creerVie(scene, decor, solides) {
           const p = courbe.getPointAt(u), t = courbe.getTangentAt(u);
           w.g.position.set(p.x, p.y - 0.1, p.z);
           w.g.rotation.y = -Math.atan2(t.z, t.x);
+          const ax = camera.position.x, az = camera.position.z, bx = corps.x - ax, bz = corps.z - az;
+          const q = Math.max(0, Math.min(1, ((p.x - ax) * bx + (p.z - az) * bz) / (bx * bx + bz * bz || 1)));
+          // Le perso reste devant : le wagon s'efface s'il se trouve entre les deux, jamais s'il est derrière.
+          if (q > 0.02 && q < 0.97 && Math.hypot(p.x - ax - bx * q, p.z - az - bz * q) < 5.6) w.g.visible = false;
         }
         for (const ru of train.rouleaux) ru.rotation.z -= (vitesse * dt) / 0.6;
         if (present) {

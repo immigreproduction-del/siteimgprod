@@ -227,6 +227,102 @@ export function bazar() {
       const w = roue(g, -0.62, 0.22, 0, 0.22);
       w.scale.z = 0.5;
     },
+    latrines: (g) => {
+      const bL = A.bois("#7f6143", { debout: true, nb: 6 });
+      for (const [dx, dz, w, d] of [[0, -0.72, 1.45, 0.06], [0.72, 0, 0.06, 1.45], [-0.72, 0, 0.06, 1.45]]) boite(w, 2.3, d, bL, g).position.set(dx, 1.15, dz);
+      const po = boite(1.3, 2.1, 0.05, A.bois("#6c5136", { debout: true, nb: 5 }), g);
+      po.position.set(0, 1.1, 0.72);
+      const lune = new THREE.Mesh(new THREE.CircleGeometry(0.075, 12), A.noir);
+      lune.position.set(0, 1.85, 0.75);
+      g.add(lune);
+      boite(0.12, 0.06, 0.06, fer, g, null).position.set(0.45, 1.1, 0.76);
+      const dessus = boite(1.8, 0.09, 1.9, m.toit, g);
+      dessus.position.set(0, 2.43, 0);
+      dessus.rotation.x = -0.16;
+    },
+    tasBois: (g) => {
+      const q = hasard(173);
+      const buche = new THREE.CylinderGeometry(0.1, 0.11, 0.8, 7);
+      const t = [A.uni("#8e6a42"), A.uni("#70522f"), A.uni("#a07a4c")];
+      for (let y = 0; y < 5; y += 1) for (let k = 0; k < 11 - y; k += 1) {
+        const b = new THREE.Mesh(buche, t[Math.floor(q() * 3)]);
+        b.rotation.x = Math.PI / 2;
+        b.rotation.y = (q() - 0.5) * 0.14;
+        b.position.set((k - (10 - y) / 2) * 0.2 + (q() - 0.5) * 0.02, 0.11 + y * 0.18, (q() - 0.5) * 0.18);
+        b.castShadow = true;
+        g.add(b);
+      }
+      for (const s of [-1, 1]) boite(0.08, 1.1, 0.08, m.sombre, g, null).position.set(s * 1.2, 0.55, 0);
+      // La hache plantée dans le billot.
+      const billot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.5, 9), t[1]);
+      billot.position.set(0.5, 0.25, 1);
+      billot.castShadow = true;
+      g.add(billot);
+      poutre([0.5, 0.56, 1], [0.95, 0.98, 1.1], 0.04, 0.04, m.sombre, g, null);
+      boite(0.05, 0.18, 0.13, fer, g, null).position.set(0.5, 0.56, 1);
+    },
+    cage: (g) => {
+      // Le poulailler : une caisse sur pattes, un petit toit, une rampe.
+      for (const [x, z] of [[-0.6, -0.5], [0.6, -0.5], [0.6, 0.5], [-0.6, 0.5]]) boite(0.08, 0.5, 0.08, m.sombre, g, null).position.set(x, 0.25, z);
+      boite(1.4, 0.65, 1.1, A.bois("#8f6d48", { nb: 4 }), g).position.set(0, 0.8, 0);
+      const t = boite(1.6, 0.06, 1.35, m.toit, g);
+      t.position.set(0, 1.2, 0);
+      t.rotation.x = 0.13;
+      const tr = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.32), A.noir);
+      tr.position.set(0.2, 0.7, 0.56);
+      g.add(tr);
+      poutre([0.2, 0.52, 0.58], [0.2, 0.02, 1.25], 0.03, 0.26, bois3, g, null);
+    },
+    poule: (g) => {
+      const couleurs = [A.uni("#d9c7a1"), A.uni("#8b5a33"), A.uni("#3a2f28")];
+      const c = couleurs[Math.floor((g.position.x * 7 + 100) % 3)];
+      const co = new THREE.Mesh(new THREE.SphereGeometry(0.11, 9, 7), c);
+      co.scale.set(1.4, 1, 0.9);
+      co.position.y = 0.18;
+      co.castShadow = true;
+      g.add(co);
+      const te = new THREE.Mesh(new THREE.SphereGeometry(0.058, 7, 6), c);
+      te.position.set(0.15, 0.3, 0);
+      g.add(te);
+      const qu = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 6), c);
+      qu.position.set(-0.17, 0.26, 0);
+      qu.rotation.z = 0.7;
+      g.add(qu);
+      const be = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 5), A.uni("#c28a2c"));
+      be.position.set(0.21, 0.3, 0);
+      be.rotation.z = -Math.PI / 2;
+      g.add(be);
+      const cr = new THREE.Mesh(new THREE.SphereGeometry(0.02, 5, 4), A.uni("#a8312a"));
+      cr.position.set(0.15, 0.36, 0);
+      g.add(cr);
+      for (const s of [-1, 1]) boite(0.015, 0.1, 0.015, A.uni("#c28a2c"), g, null).position.set(0.01, 0.05, s * 0.04);
+    },
+    cochon: (g) => {
+      const rose = K.toon("#c8927a");
+      const co = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), rose);
+      co.scale.set(1.75, 1, 1);
+      co.position.y = 0.42;
+      co.castShadow = true;
+      g.add(co);
+      const te = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 9), rose);
+      te.position.set(0.55, 0.42, 0);
+      te.scale.set(1.1, 1, 1);
+      g.add(te);
+      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.1, 10), rose);
+      gr.rotation.z = Math.PI / 2;
+      gr.position.set(0.76, 0.4, 0);
+      g.add(gr);
+      for (const s of [-1, 1]) {
+        const o = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 5), rose);
+        o.position.set(0.5, 0.62, s * 0.11);
+        g.add(o);
+        for (const x of [-0.3, 0.3]) boite(0.08, 0.2, 0.08, rose, g, null).position.set(x, 0.1, s * 0.15);
+      }
+      const q = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 5, 10, 4), rose);
+      q.position.set(-0.54, 0.5, 0);
+      g.add(q);
+    },
+    linge: () => {},
     charrette: (g) => {
       // La charrette à bras du quai : le plateau, les ridelles ajourées, deux grandes roues, les brancards.
       boite(2.4, 0.09, 1.3, bois2, g).position.set(0, 0.66, 0);
@@ -241,6 +337,44 @@ export function bazar() {
       boite(0.1, 0.1, 1.9, m.sombre, g, null).position.set(-0.1, 0.58, 0);
     },
   };
+  // Le linge : une corde, deux poteaux, ce qui sèche. Des toiles légèrement bombées.
+  const tissus = [K.toon("#e4dcc6"), K.toon("#c5b89c"), K.toon("#a8584a"), K.toon("#6e7f8e"), K.toon("#d9cdb0")];
+  for (const t of tissus) t.side = THREE.DoubleSide;
+  const toileG = (l, h) => {
+    const p = new THREE.PlaneGeometry(l, h, 6, 4);
+    const q = p.attributes.position;
+    for (let i = 0; i < q.count; i += 1) q.setZ(i, Math.sin(q.getX(i) * 5 + q.getY(i) * 2) * 0.03 + Math.sin(q.getX(i) * 11) * 0.015);
+    p.computeVertexNormals();
+    return p;
+  };
+  for (const c of P.BAZAR) {
+    if (c.t !== "linge") continue;
+    const a = M(c.x, c.y), b = M(c.x2, c.y2);
+    const hC = 2.15;
+    for (const p of [a, b]) {
+      boite(0.1, hC + 0.1, 0.1, m.sombre, groupe, null).position.set(p[0], (hC + 0.1) / 2, p[1]);
+      boite(0.42, 0.07, 0.07, m.sombre, groupe, null).position.set(p[0], hC, p[1]);
+    }
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = 12;
+    const fl = (t) => hC - Math.sin(t * Math.PI) * L * 0.012 - 0.01;
+    const cordeM = A.uni("#6a5a42");
+    for (let k = 0; k < n; k += 1) {
+      const t0 = k / n, t1 = (k + 1) / n;
+      poutre([a[0] + (b[0] - a[0]) * t0, fl(t0), a[1] + (b[1] - a[1]) * t0], [a[0] + (b[0] - a[0]) * t1, fl(t1), a[1] + (b[1] - a[1]) * t1], 0.015, 0.015, cordeM, groupe, null);
+    }
+    const q = hasard(Math.round(c.x * 13 + c.y));
+    const angle = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    for (let t = 0.1; t < 0.9;) {
+      const l = 0.5 + q() * 0.6, h = 0.55 + q() * 0.45;
+      const f = new THREE.Mesh(toileG(l, h), tissus[Math.floor(q() * tissus.length)]);
+      f.position.set(a[0] + (b[0] - a[0]) * t, fl(t) - h / 2 - 0.01, a[1] + (b[1] - a[1]) * t);
+      f.rotation.y = angle;
+      f.castShadow = true;
+      groupe.add(f);
+      t += (l + 0.2 + q() * 0.6) / L;
+    }
+  }
   for (const c of P.BAZAR) {
     const faire = TYPES[c.t];
     if (!faire) continue;
