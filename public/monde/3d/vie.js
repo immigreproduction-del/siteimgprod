@@ -269,21 +269,62 @@ export function creerVie(scene, decor, solides) {
   let tPap = 0;
 
   // ---- Les boules d'herbe (virevoltants), dans la rue et le désert. Le vent les pousse (il souffle vers l'ouest, comme la poussière), elles roulent sans glisser,
-  // sautent aux rafales, suivent le relief et butent sur les murs. Elles naissent toujours hors de vue, loin sous le vent du perso, et s'éteignent hors de vue.
+  // sautent aux rafales, suivent le relief, butent sur les murs et les longent (une rafale les fait passer par-dessus un perron). Pas tout à fait rondes, elles se dandinent ; elles alternent roulés et petits bonds, rebondissent en soulevant
+  // un peu de poussière, s'arrêtent quand le vent tombe (ses brindilles accrochent le sol) et frémissent avant de repartir à la rafale.
+  // Elles naissent toujours hors de vue, loin sous le vent du perso, et s'éteignent hors de vue.
   const G_BOULE = 9.8;
   const VARIANTES_BOULE = [3331, 4177, 5209, 6151].map((g) => ({ haute: boulePiquante(g, true), basse: boulePiquante(g, false) }));
+  // Le trait de la boule : un brin ne devient jamais plus fin qu'un trait de plume (uPxMin pixels), quelle que soit la distance. Il s'épaissit autour de son axe (aEp, voir flore.js) :
+  // de loin, la boule garde sa trame et sa masse au lieu de s'émietter en pixels qui scintillent.
+  const EPAISSIR_BOULE = `{
+      vec3 axeB = transformed - aEp;
+      float dB = length((modelMatrix * vec4(axeB, 1.0)).xyz - cameraPosition);
+      float eB = length(mat3(modelMatrix) * aEp);
+      float pxB = 2.0 * dB / (projectionMatrix[1][1] * uHautPx);
+      transformed = axeB + aEp * clamp(uPxMin * pxB / max(2.0 * eB, 1e-5), 1.0, 5.0);
+    }`;
+  const uHautBoule = { value: 900 }, tailleBoule = new THREE.Vector2();
+  const matiereBoule = () => {
+    const m = K.toon("#ffffff", { vertexColors: true, pied: 0, encreOk: 0.3 });
+    const avant = m.onBeforeCompile;
+    m.userData.pxMin = { value: 2 };
+    m.onBeforeCompile = (s, rendu) => {
+      avant.call(m, s, rendu);
+      s.uniforms.uHautPx = uHautBoule;
+      s.uniforms.uPxMin = m.userData.pxMin;
+      // La patine est écrite sur le monde : sur une boule qui roule, elle glisserait. Les tons sont dans les sommets.
+      s.uniforms.uPatine = { value: 0 };
+      s.vertexShader = `attribute vec3 aEp; uniform float uHautPx, uPxMin;\n${s.vertexShader}`.replace("#include <begin_vertex>", `#include <begin_vertex>\n${EPAISSIR_BOULE}`);
+    };
+    m.customProgramCacheKey = () => "g-boule";
+    return m;
+  };
+  // L'ombre : les brins s'y épaississent jusqu'à un texel de la carte la plus fine (un peu plus d'un centimètre) ; elle reste ajourée sans s'émietter.
+  const ombreBoule = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  ombreBoule.onBeforeCompile = (s) => {
+    s.vertexShader = `attribute vec3 aEp;\n${s.vertexShader}`.replace("#include <begin_vertex>", `#include <begin_vertex>
+      { float eO = length(mat3(modelMatrix) * aEp); transformed = transformed - aEp + aEp * clamp(0.0062 / max(eO, 1e-5), 1.0, 4.0); }`);
+  };
   const roulantes = Array.from({ length: 6 }, (_, i) => {
     const R = 0.31 + Math.random() * 0.19;
     const sx = R * (0.95 + Math.random() * 0.12), sy = R * (0.78 + Math.random() * 0.12), sz = R * (0.9 + Math.random() * 0.12);
     const v = VARIANTES_BOULE[i % VARIANTES_BOULE.length];
-    const m = new THREE.Mesh(v.haute, K.toon("#ffffff", { vertexColors: true, pied: 0, encreOk: 0.3 }));
+    const m = new THREE.Mesh(v.haute, matiereBoule());
+    m.customDepthMaterial = ombreBoule;
+    // La taille de l'image où l'on dessine : c'est elle qui dit ce que vaut un pixel.
+    m.onBeforeRender = (rendu) => { const t = rendu.getRenderTarget(); uHautBoule.value = t ? t.height : rendu.getDrawingBufferSize(tailleBoule).y; };
     m.castShadow = true;
     m.visible = false;
     scene.add(m);
     // sx, sy, sz : les demi-axes (la boule est un peu aplatie) ; R : le rayon moyen, celui du roulement. w : la rotation (rad/s, dans le monde).
+    // seuil : le vent qu'il lui faut pour partir (une grosse boule bien accrochée en demande plus). pas, prochain : le chemin roulé depuis le dernier bond, et celui qui mènera au prochain.
+    // phase, dph : où elle en est de son tour, pour son dandinement. dir : sa dernière direction. proche : assez près de l'objectif pour soulever de la poussière.
+    // coince : depuis combien de temps le vent la plaque contre un obstacle ; longe, cote : le temps qu'elle passe à le longer, et de quel côté.
     return {
       m, v, actif: false, attente: 0.5 + i * 1.7, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, q: new THREE.Quaternion(),
-      sx, sy, sz, R: (sx + sy + sz) / 3, seuil: 0.9 + Math.random() * 1.1, sol: false, age: 0, bloque: 0, saut: 0, debut: i < 4,
+      sx, sy, sz, R: (sx + sy + sz) / 3, seuil: 1 + Math.random() * 1.4, sol: false, age: 0, bloque: 0, saut: 0, debut: i < 4,
+      pas: 0, prochain: 2, phase: 0, dph: Math.random() * 6.283, dirx: -1, dirz: 0, tFrem: 0, tPous: 0, proche: false, fine: true,
+      coince: 0, longe: 0, cote: 1,
     };
   });
   const ventBoule = { dx: -1, dz: 0, v: 2, rafale: 0, montee: false, t: 40 };
@@ -301,9 +342,9 @@ export function creerVie(scene, decor, solides) {
     W.v = 1.4 + 2.6 * lent + 7 * raf;
   };
   const frustumBoule = new THREE.Frustum(), mVueBoule = new THREE.Matrix4(), sphBoule = new THREE.Sphere(), vABoule = new THREE.Vector3(), vBBoule = new THREE.Vector3(), qABoule = new THREE.Quaternion(), qIBoule = new THREE.Quaternion();
-  // La hauteur du centre quand la boule repose sur le sol, vu son orientation : un ellipsoïde posé sur le plan, d'où son léger tangage quand elle roule.
-  const hautCentreBoule = (b) => {
-    vABoule.set(0, 1, 0).applyQuaternion(qIBoule.copy(b.q).invert());
+  // La hauteur du centre quand la boule repose sur le sol, vu son orientation (la sienne, ou une autre q) : un ellipsoïde posé sur le plan, d'où son léger tangage quand elle roule.
+  const hautCentreBoule = (b, q = b.q) => {
+    vABoule.set(0, 1, 0).applyQuaternion(qIBoule.copy(q).invert());
     return Math.sqrt((b.sx * vABoule.x) ** 2 + (b.sy * vABoule.y) ** 2 + (b.sz * vABoule.z) ** 2);
   };
   // Le point du bord d'un contour le plus proche de (x, z), et si (x, z) est dedans.
@@ -330,38 +371,85 @@ export function creerVie(scene, decor, solides) {
     }
     return false;
   };
-  // Ce qu'un pas de temps fait à une boule : le vent, la pente, la pesanteur, les murs, le sol, le perso, et le roulement.
+  // La pente de ses bosses : de combien son centre monte quand elle roule d'un rien vers l'avant.
+  const qBBoule = new THREE.Quaternion();
+  const penteBosseBoule = (b, h0) => {
+    qBBoule.setFromAxisAngle(vBBoule.set(b.dirz, 0, -b.dirx), 0.04).multiply(b.q);
+    return (hautCentreBoule(b, qBBoule) - h0) / (b.R * 0.04);
+  };
+  // Un bond : on dit sa hauteur, la vitesse suit. Il dérègle un peu son axe de rotation.
+  const bondirBoule = (b, h, repos) => {
+    b.vy = Math.sqrt(2 * G_BOULE * Math.min(1.1, h));
+    b.sol = false;
+    b.saut = repos;
+    b.wy += (Math.random() - 0.5) * 2.4;
+  };
+  // Un petit nuage de poussière là où elle touche : rien de loin, rien pour un frôlement. Il part avec le vent.
+  const poussiereBoule = (b, force, ySol, combien = 0) => {
+    if (!b.proche || force < 1.1) return;
+    const W = ventBoule, n = combien || (force > 3.2 ? 4 : force > 2.1 ? 3 : 2);
+    for (let i = 0; i < n; i += 1) {
+      const a = Math.random() * 6.283, r0 = b.R * (0.25 + 0.55 * Math.random());
+      bouffees.emettre(b.x + Math.cos(a) * r0, ySol + 0.06, b.z + Math.sin(a) * r0, {
+        duree: 1 + Math.random() * 0.7, vx: Math.cos(a) * 0.55 + W.dx * W.v * 0.22, vy: 0.2 + 0.08 * force, vz: Math.sin(a) * 0.55 + W.dz * W.v * 0.22,
+        t0: 0.12 + b.R * 0.35, t1: 0.45 + 0.14 * force, a: Math.min(0.5, 0.2 + 0.08 * force), c: couleurPoussiere,
+      });
+    }
+  };
+  // Ce qu'un pas de temps fait à une boule : le vent, la pente, ses bosses, la pesanteur, les murs, le sol, le perso, et le roulement.
   const pasBoule = (b, dt, corps) => {
     const W = ventBoule;
-    // Ce que le vent voudrait d'elle : un peu moins vite que lui, et rien du tout s'il est trop faible pour cette boule-là.
-    const cible = Math.max(0, W.v - b.seuil) * 0.85;
-    const tx = W.dx * cible, tz = W.dz * cible;
-    const v = Math.hypot(b.vx, b.vz);
+    // La prise au vent, et la résistance au roulement : ses brindilles accrochent le sol. Sous son seuil, le vent ne la décolle pas ; au-dessus, elle file un peu moins vite que lui.
+    const KV = 1.1, frein = KV * b.seuil * 0.85, cible = Math.max(0, W.v - b.seuil * 0.85);
+    let v = Math.hypot(b.vx, b.vz);
+    if (v > 0.05) { b.dirx = b.vx / v; b.dirz = b.vz / v; }
     b.saut -= dt;
     if (b.sol) {
-      const k = Math.min(1, (cible > v ? 1 : 0.55) * dt);
-      b.vx += (tx - b.vx) * k;
-      b.vz += (tz - b.vz) * k;
-      if (cible < 0.3 && v > 0) { const f = Math.max(0, v - 0.3 * dt) / v; b.vx *= f; b.vz *= f; }
+      b.vx += KV * (W.dx * W.v - b.vx) * dt;
+      b.vz += KV * (W.dz * W.v - b.vz) * dt;
       // La pente : elle dévale un peu plus vite qu'elle ne remonte.
       const gx = hauteurFine(b.x + 0.5, b.z) - hauteurFine(b.x - 0.5, b.z), gz = hauteurFine(b.x, b.z + 0.5) - hauteurFine(b.x, b.z - 0.5);
       b.vx -= Math.max(-0.8, Math.min(0.8, gx)) * G_BOULE * 0.45 * dt;
       b.vz -= Math.max(-0.8, Math.min(0.8, gz)) * G_BOULE * 0.45 * dt;
-      // Un coup de vent la fait sauter ; sinon, vite, ses bosses la font sautiller un peu.
-      if (W.rafale > 0.2 && W.montee && b.saut <= 0 && Math.random() < dt * 3) {
-        b.vy = 1.8 + (0.4 + 0.6 * Math.random()) * W.rafale * 3.4;
-        b.sol = false;
-        b.saut = 0.9;
-      } else if (v > 1.6 && b.saut <= 0 && Math.random() < dt * 0.8) {
-        b.vy = 1.2 + Math.random() * 1.3;
-        b.sol = false;
-        b.saut = 0.4;
+      // Ses bosses : elle n'est pas ronde. Elle peine à se hisser sur son grand axe, repart en retombant sur un méplat : un roulé qui boite un peu, et à l'arrêt, elle se recale dans son creux.
+      const pente = penteBosseBoule(b, hautCentreBoule(b));
+      b.vx -= b.dirx * pente * G_BOULE * 0.8 * dt;
+      b.vz -= b.dirz * pente * G_BOULE * 0.8 * dt;
+      v = Math.hypot(b.vx, b.vz);
+      if (v > 0) { const f = Math.max(0, v - frein * dt) / v; b.vx *= f; b.vz *= f; v *= f; }
+      // Plaquée contre un mur ou un perron par le vent, elle ne reste pas là : elle le longe, d'un côté, puis de l'autre si elle bute encore, jusqu'à ce que le vent la reprenne.
+      if (cible > 0.6 && v < 0.25) b.coince += dt;
+      else b.coince = Math.max(0, b.coince - dt);
+      if (b.coince > 1.2) {
+        b.cote = b.longe > 0 ? -b.cote : (Math.random() < 0.5 ? -1 : 1);
+        b.longe = 2.5;
+        b.coince = 0;
+      }
+      if (b.longe > 0) {
+        b.longe -= dt;
+        const lx = -W.dz * b.cote, lz = W.dx * b.cote, vl = b.vx * lx + b.vz * lz;
+        const a = frein + KV * 1.5 * (0.4 + cible * 0.5 - vl);
+        b.vx += lx * a * dt;
+        b.vz += lz * a * dt;
+        v = Math.hypot(b.vx, b.vz);
+      }
+      b.pas += v * dt;
+      // Les bonds. Une rafale qui se lève l'arrache du sol ; sinon, de loin en loin, une motte ou une bosse la fait sauter, plus ou moins haut : des roulés et des sauts irréguliers.
+      if (b.saut <= 0) {
+        // Contre un obstacle, une rafale la fait sauter plus volontiers, et plus haut : par-dessus un perron, une barrière basse.
+        const contre = b.longe > 0 || b.coince > 0.5;
+        if (W.montee && W.rafale > (contre ? 0.15 : 0.25) && W.v > b.seuil * 1.3 && Math.random() < dt * (contre ? 4 : 2.2)) {
+          bondirBoule(b, 0.2 + W.rafale * (0.25 + 0.55 * Math.random()) + (contre ? 0.25 : 0), 1.2);
+          b.vx += W.dx * W.rafale * 1.5; b.vz += W.dz * W.rafale * 1.5;
+        } else if (v > 0.9 && b.pas > b.prochain) {
+          const r = Math.random();
+          bondirBoule(b, (0.05 + 0.2 * r * r) * Math.min(1.6, 0.4 + v / 4) + (Math.random() < 0.25 ? 0.14 + 0.26 * Math.random() : 0), 0.25);
+        }
       }
     } else {
-      // En l'air, le vent l'emporte encore un peu.
-      const k = Math.min(1, 0.35 * dt);
-      b.vx += (tx * 1.1 - b.vx) * k;
-      b.vz += (tz * 1.1 - b.vz) * k;
+      // En l'air, plus rien ne la freine : le vent l'emporte.
+      b.vx += KV * 0.6 * (W.dx * W.v - b.vx) * dt;
+      b.vz += KV * 0.6 * (W.dz * W.v - b.vz) * dt;
     }
     b.vy -= G_BOULE * dt;
     b.x += b.vx * dt;
@@ -411,12 +499,18 @@ export function creerVie(scene, decor, solides) {
     // Le sol : le relief et ce que la boule peut monter. Elle retombe, rebondit de moins en moins, puis roule.
     const hs = solSous(solides, b.x, b.z, b.y - haut, b.R * 0.6);
     const but = hs + haut;
+    const etaitAuSol = b.sol;
     if (b.y <= but) {
       b.y = but;
-      if (b.vy < -1.2) {
-        b.vy = -b.vy * 0.4;
-        b.vx += (Math.random() - 0.5) * 0.6;
-        b.vz += (Math.random() - 0.5) * 0.6;
+      if (b.vy < -1.1) {
+        // Le rebond : elle repart moins haut, un peu de travers, sa rotation se dérègle. Et un peu de poussière.
+        const choc = -b.vy;
+        poussiereBoule(b, choc, hs);
+        b.vy = choc * (0.38 + 0.2 * Math.random());
+        b.vx *= 0.9; b.vz *= 0.9;
+        const lat = (Math.random() - 0.5) * 0.6;
+        b.vx -= b.dirz * lat; b.vz += b.dirx * lat;
+        b.wy += (Math.random() - 0.5) * 2;
         b.sol = false;
       } else {
         b.vy = Math.max(0, b.vy);
@@ -427,12 +521,28 @@ export function creerVie(scene, decor, solides) {
       b.y = but;
       b.vy = 0;
     } else b.sol = false;
+    // Elle se pose : la prochaine motte viendra après quelques pas, plus ou moins loin.
+    if (b.sol && !etaitAuSol) { b.pas = 0; const r = Math.random(); b.prochain = 0.5 + r * r * 4.5; }
     // Le roulement : sans glisser quand elle touche (w = haut × v / R), librement en l'air.
+    // Pas ronde, elle se dandine : son axe penche d'un côté puis de l'autre à chaque tour, et dérive un peu.
     if (b.sol) {
-      const k = Math.min(1, 14 * dt);
-      b.wx += (b.vz / b.R - b.wx) * k;
-      b.wy -= b.wy * k;
-      b.wz += (-b.vx / b.R - b.wz) * k;
+      v = Math.hypot(b.vx, b.vz);
+      b.phase += (v / b.R) * dt;
+      const k = Math.min(1, 14 * dt), wv = v / b.R;
+      const dand = Math.sin(b.phase + b.dph) * 0.16 * wv, lacet = Math.sin(b.phase * 0.37 + b.dph * 2) * 0.12 * wv;
+      // Au repos, quand le vent approche de son seuil, ses brindilles frémissent : elle tremble sur place avant de partir.
+      let frem = 0;
+      if (v < 0.15) {
+        const presque = Math.max(0, Math.min(1, (W.v / (b.seuil * 0.85) - 0.55) / 0.45));
+        b.tFrem += dt * (11 + 5 * W.rafale);
+        frem = Math.cos(b.tFrem) * presque * (0.35 + W.rafale) * 1.4;
+      }
+      b.wx += (b.vz / b.R + b.dirx * dand + b.dirz * frem - b.wx) * k;
+      b.wy += (lacet - b.wy) * k;
+      b.wz += (-b.vx / b.R + b.dirz * dand - b.dirx * frem - b.wz) * k;
+      // Quand elle roule vite, elle soulève un peu de poussière derrière elle.
+      b.tPous -= dt;
+      if (v > 3.2 && b.tPous <= 0) { b.tPous = 0.3 + Math.random() * 0.35; poussiereBoule(b, 1.1 + v * 0.05, hs, 1); }
     } else {
       const f = Math.exp(-0.4 * dt);
       b.wx *= f; b.wy *= f; b.wz *= f;
@@ -468,15 +578,21 @@ export function creerVie(scene, decor, solides) {
       b.actif = true;
       b.age = 0;
       b.bloque = 0;
+      b.coince = 0;
+      b.longe = 0;
       b.saut = 0;
       b.x = x;
       b.z = z;
       b.q.setFromEuler(new THREE.Euler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28));
       b.y = solSous(solides, x, z, yg + 0.3, b.R * 0.6) + hautCentreBoule(b);
-      const v0 = Math.max(0, W.v - b.seuil) * 0.8;
+      const v0 = Math.max(0, W.v - b.seuil * 0.85) * 0.85;
       b.vx = W.dx * v0;
       b.vz = W.dz * v0;
       b.vy = 0;
+      b.dirx = W.dx;
+      b.dirz = W.dz;
+      b.pas = 0;
+      b.prochain = 1 + Math.random() * 3;
       b.wx = b.vz / b.R;
       b.wy = 0;
       b.wz = -b.vx / b.R;
@@ -511,12 +627,15 @@ export function creerVie(scene, decor, solides) {
         b.attente = 4 + Math.random() * 16;
         continue;
       }
-      // Le dessin : de près, toutes les tiges ; de loin, la version légère (plus épaisse), un trait d'encre plus léger (le fil de paille doit se voir, pas son contour), et plus d'ombre portée.
+      // Le dessin : de près, toutes les brindilles ; de loin, la version légère (le trait garde sa largeur, voir EPAISSIR_BOULE). Le passage de l'une à l'autre a un peu de marge, pour ne pas battre.
+      // L'encre : un fil léger de près, qui dessine les brins ; presque rien de loin, où une encre pleine ferait une pelote noire. La boule se lit alors par ses valeurs : la paille claire, le cœur sombre.
       const dc = Math.hypot(b.x - camera.position.x, b.y - camera.position.y, b.z - camera.position.z);
-      const lod = dc < 16 ? b.v.haute : b.v.basse;
+      b.fine = dc < (b.fine ? 17 : 15);
+      const lod = b.fine ? b.v.haute : b.v.basse;
       if (b.m.geometry !== lod) b.m.geometry = lod;
       b.m.castShadow = dc < 60;
-      b.m.material.userData.g.encre.value = 0.3 - 0.06 * Math.min(1, Math.max(0, (dc - 8) / 18));
+      b.proche = dc < 45;
+      b.m.material.userData.g.encre.value = 0.28 - 0.045 * Math.min(1, Math.max(0, (dc - 4) / 10));
       const f = Math.min(1, b.age * 1.5) * 0.95;
       b.m.position.set(b.x, b.y, b.z);
       b.m.quaternion.copy(b.q);

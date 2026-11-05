@@ -39,9 +39,49 @@ export function construire(scene, qualite = { ombre: 4096 }) {
   }
   occultants.push(...grange(scene));
   occultants.push(...(leDecor.occultants || []));
+  separerMatieres(scene, occultants);
   for (const o of occultants) preparerOccultant(o);
   return { soleil, ambiance, occultants, leSaloon, leDecor };
 }
+
+/* Une matière partagée entre un bâtiment et son auvent, ou avec le décor : la coupe de l'un coupait l'autre (les croisillons de l'étage
+   partaient avec l'auvent du dessous). Chaque occultant qui la partage reçoit sa jumelle. */
+function separerMatieres(scene, occultants) {
+  const proprio = new Map();
+  for (const o of occultants) {
+    if (!o.groupe) continue;
+    const auvent = o.groupe.userData.auvent;
+    o.groupe.traverse((m) => { if (m.isMesh && !auvent?.getObjectById(m.id)) proprio.set(m, o); });
+  }
+  const usages = new Map();
+  scene.traverse((m) => {
+    if (!m.isMesh || !m.material || Array.isArray(m.material) || !m.material.userData.g) return;
+    if (!usages.has(m.material)) usages.set(m.material, new Set());
+    usages.get(m.material).add(proprio.get(m) || null);
+  });
+  for (const [m, o] of proprio) {
+    const mat = m.material;
+    if (!mat || Array.isArray(mat) || !mat.userData.g || usages.get(mat).size < 2) continue;
+    o.jumelles ??= new Map();
+    if (!o.jumelles.has(mat)) o.jumelles.set(mat, K.jumelle(mat));
+    m.material = o.jumelles.get(mat);
+  }
+}
+// La hauteur du haut d'un occultant (son faîte), pour que la coupe parte de là : partie de 15 m, elle passait le plus clair de son temps dans le vide.
+const boite = new THREE.Box3();
+function hautDe(o) {
+  if (!o.groupe) return o.h ?? 6;
+  o.groupe.updateMatrixWorld(true);
+  boite.setFromObject(o.groupe);
+  return boite.isEmpty() ? o.h ?? 6 : boite.max.y;
+}
+// Le milieu de hauteur d'un objet : la coupe qui descend le cache quand elle passe dessous.
+function milieuDe(m) {
+  boite.setFromObject(m);
+  return boite.isEmpty() ? 0 : (boite.min.y + boite.max.y) / 2;
+}
+// Le temps que met la coupe pour descendre du faîte à la hanche, ou pour remonter.
+const DUREE_COUPE = 0.4;
 
 // Le segment caméra → perso coupe-t-il le contour, plus bas que le bâtiment ?
 function coupe(poly, ax, ay, az, bx, by, bz, h) {
@@ -96,6 +136,17 @@ function rangerLegers(o) {
     if (!o.matieres.includes(l.material)) o.matieres.push(l.material);
     return false;
   });
+  // Ce qui ne sait pas se couper (une lueur, une vitre, un objet sans la coupe) se cache quand la coupe passe sous son milieu.
+  o.legersY = o.legers.map((l) => milieuDe(l));
+  o.entiers = [];
+  if (o.groupe) {
+    const auvent = o.groupe.userData.auvent;
+    o.groupe.traverse((m) => {
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || m.material.userData.g || o.legers.includes(m) || auvent?.getObjectById(m.id)) return;
+      o.entiers.push({ m, y: milieuDe(m) });
+    });
+  }
+  o.haut = hautDe(o);
 }
 
 // Ce qui cache le perso descend vite jusqu'à sa coupe, et remonte ensuite. Son ombre, elle, reste : un mur coupé projette toujours la sienne.
@@ -157,22 +208,26 @@ export function efface(occultants, camera, cible, dt) {
     else if (camera.userData.coupeRangee && ((o.centre[0] - cible.x) * dirX + (o.centre[1] - cible.z) * dirZ) / dirN < -4) o.vise = 0;
     else o.vise = deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0 : 1;
     const avant = o.opacite;
-    o.opacite += (o.vise - o.opacite) * Math.min(1, dt * 11);
-    if (o.legers) {
-      const cache = o.opacite < 0.5;
-      for (const l of o.legers) l.visible = !cache;
+    // Toujours le même temps, à vitesse égale : descendre du faîte à la hanche, ou remonter. Ni coup sec, ni traîne.
+    const pasC = dt / DUREE_COUPE;
+    o.opacite = o.vise > o.opacite ? Math.min(o.vise, o.opacite + pasC) : Math.max(o.vise, o.opacite - pasC);
+    if (o.opacite === 1 && avant === 1) {
+      if (o.legers) for (const l of o.legers) l.visible = true;
+      continue;
     }
-    if (Math.abs(o.vise - o.opacite) < 0.01) o.opacite = o.vise;
-    if (o.opacite === 1 && avant === 1) continue;
-    // La coupe suit le perso : il monte l'escalier, elle monte avec lui.
+    // La coupe suit le perso : il monte l'escalier, elle monte avec lui, en glissant.
     if (o.vise === 0) o.coupeY = coupeY ?? Math.max(sol + COUPE, o.coupeMin ?? -99);
-    const bas = o.coupeY ?? Math.max(sol + COUPE, o.coupeMin ?? -99);
-    const y = o.opacite === 1 ? 1e5 : bas + (sol + 15 - bas) * o.opacite * o.opacite;
+    const basVise = o.coupeY ?? Math.max(sol + COUPE, o.coupeMin ?? -99);
+    o.basVu = avant === 1 || o.basVu === undefined ? basVise : o.basVu + (basVise - o.basVu) * Math.min(1, dt * 8);
+    const bas = o.basVu;
+    const haut = Math.max(o.haut ?? o.h ?? 6, bas + 0.5) + 0.05;
+    const e = o.opacite * o.opacite * (3 - 2 * o.opacite);
+    const y = o.opacite === 1 ? 1e5 : bas + (haut - bas) * e;
+    if (o.legers) o.legers.forEach((l, i) => { l.visible = y > (o.legersY?.[i] ?? -1e5); });
+    if (o.entiers) for (const q of o.entiers) q.m.visible = y > q.y;
     for (const m of o.matieres) {
       const g = m.userData.g;
       if (g) (g.coupe ??= { value: 1e5 }).value = y;
-      // Sans coupe possible : il disparaît d'un coup, à mi-chemin. Un fondu tramé laisserait une traîne.
-      else m.visible = o.opacite > 0.5;
     }
   }
 }

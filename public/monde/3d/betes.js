@@ -53,7 +53,73 @@ const troncon = (g, c, A, B, z = 0) => {
 };
 // Décale des pièces (et les fonctions de couleur avec elles) : on dessine une tête autour de son centre, puis on la pose au bout du cou.
 const decale = (liste, ox, oy) => liste.map(([g, c, [x, y, z], ...reste]) => [g, typeof c === "function" ? (a, b, d) => c(a - ox, b - oy, d) : c, [x + ox, y + oy, z], ...reste]);
-const cap = (dx, dz) => Math.atan2(-dz, dx);
+// Une courbe douce qui passe par des repères sans jamais les dépasser (Hermite monotone) : entre deux repères, pas de bosse qui gonfle.
+const douce = (xs, ys) => {
+  const n = xs.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i += 1) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+  for (let i = 0; i < n; i += 1) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] > 0 ? (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]) : 0);
+  return (x) => {
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 0;
+    while (x > xs[i + 1]) i += 1;
+    const h = xs[i + 1] - xs[i], t = (x - xs[i]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * m[i] + (3 * t2 - 2 * t3) * ys[i + 1] + (t3 - t2) * h * m[i + 1];
+  };
+};
+// Un fuseau : des sections elliptiques le long de x, chacune [x, y, haut, bas, demi-largeur] (y : la hauteur où la section est la plus large ; haut et bas : ce qui monte et ce qui descend de là).
+// Tout varie en douceur d'une section à l'autre, les deux bouts se ferment en dôme (ca, cb : leur longueur) : une seule peau, lisse, que l'encre ne borde qu'au contour. sec(x) rend la section en x, pour peindre le pelage.
+// plat (0 à 1) aplatit les normales dans le plan du profil : un membre fin ne se coupe plus en long en une face claire et une face sombre (ce qui le ferait lire comme un prisme),
+// chaque côté prend un seul ton et la limite de l'ombre se range au bord, sous le trait du contour.
+const fuseau = (S, { n = 20, m = 14, ca = 0.02, cb = 0.02, plat = 0 } = {}) => {
+  const xs = S.map((s) => s[0]), F = [1, 2, 3, 4].map((k) => douce(xs, S.map((s) => s[k])));
+  const x0 = xs[0], x1 = xs[xs.length - 1], xa = x0 - ca, xb = x1 + cb;
+  const sec = (x) => {
+    const u = Math.min(x1, Math.max(x0, x)), r = x < x0 ? Math.sqrt(Math.max(0, 1 - ((x0 - x) / ca) ** 2)) : x > x1 ? Math.sqrt(Math.max(0, 1 - ((x - x1) / cb) ** 2)) : 1;
+    return [F[0](u), F[1](u) * r, F[2](u) * r, F[3](u) * r];
+  };
+  const pos = [xa, F[0](x0), 0], idx = [];
+  for (let i = 1; i < n; i += 1) {
+    const x = xa + ((xb - xa) * (1 - Math.cos((Math.PI * i) / n))) / 2, [y, h, b, w] = sec(x);
+    for (let j = 0; j < m; j += 1) {
+      const a = (2 * Math.PI * j) / m, s = Math.sin(a);
+      pos.push(x, y + s * (s > 0 ? h : b), Math.cos(a) * w);
+    }
+  }
+  pos.push(xb, F[0](x1), 0);
+  const v = (i, j) => 1 + (i - 1) * m + (j % m), fin = 1 + (n - 1) * m;
+  for (let j = 0; j < m; j += 1) idx.push(0, v(1, j), v(1, j + 1), v(n - 1, j), fin, v(n - 1, j + 1));
+  for (let i = 1; i < n - 1; i += 1) for (let j = 0; j < m; j += 1) idx.push(v(i, j), v(i + 1, j), v(i + 1, j + 1), v(i, j), v(i + 1, j + 1), v(i, j + 1));
+  const G = new THREE.BufferGeometry();
+  G.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  G.setIndex(idx);
+  G.computeVertexNormals();
+  if (plat) {
+    const N = G.attributes.normal;
+    for (let i = 0; i < N.count; i += 1) {
+      const x = N.getX(i), y = N.getY(i) * (1 - plat), z = N.getZ(i), l = Math.hypot(x, y, z) || 1;
+      N.setXYZ(i, x / l, y / l, z / l);
+    }
+  }
+  // Pour peindre par aplats nets : un point est ramené au milieu de sa case (entre deux anneaux, entre deux côtés). Les deux triangles d'une case prennent ainsi la même couleur,
+  // et les limites du pelage suivent les lignes du maillage au lieu de faire des dents de scie. Rend [x, ny, nz] : ny de -1 (dessous) à 1 (dessus), nz de 0 (milieu) à 1 (flanc).
+  const caseDe = (x, y, z) => {
+    const u = (Math.acos(Math.max(-1, Math.min(1, 1 - (2 * (x - xa)) / (xb - xa)))) / Math.PI) * n, i = Math.max(0, Math.min(n - 1, Math.floor(u)));
+    const xq = xa + ((xb - xa) * (1 - Math.cos((Math.PI * (i + 0.5)) / n))) / 2;
+    const [yc, h, b, w] = sec(x), s = (y - yc) / ((y > yc ? h : b) || 1e-6), c = z / (w || 1e-6);
+    const j = Math.floor(((((Math.atan2(s, c) / (2 * Math.PI)) * m) % m) + m) % m), a = ((j + 0.5) * 2 * Math.PI) / m;
+    return [xq, Math.sin(a), Math.abs(Math.cos(a))];
+  };
+  return { geo: G, sec, caseDe };
+};
+// Un segment de membre : un fuseau tendu de A vers B dans le plan du profil. Sections [t, décalage, devant, derrière, demi-largeur], t allant de 0 (en A) à 1 (en B) ;
+// « devant » est le côté à gauche de la marche de A vers B (pour un segment qui descend, c'est l'avant du chien). Une couleur peut dépendre de (t, ny, nz), par cases entières.
+const segment = (A, B, S, c, o) => {
+  const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, F = fuseau(S.map(([t, ...r]) => [t * L, ...r]), o);
+  const peint = typeof c === "function" ? (x, y, z) => { const [xq, ny, nz] = F.caseDe((x - A[0]) * ux + (y - A[1]) * uy, -(x - A[0]) * uy + (y - A[1]) * ux, z); return c(xq / L, ny, nz); } : c;
+  return [F.geo, peint, [A[0], A[1], 0], [0, 0, Math.atan2(dy, dx)]];
+};
+const cap =(dx, dz) => Math.atan2(-dz, dx);
 const versAngle = (a, b, k) => {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -327,9 +393,41 @@ export function creerBetes(scene, solides) {
   };
 
   // ---------------------------------------------------------------- les chiens
-  // Un chien de ville : poitrail profond, ventre remonté, garrot, cou, crâne avec son stop et son museau, oreilles qui parlent, langue, queue en deux tronçons,
-  // pattes à articulations (épaule et coude devant ; hanche, genou et jarret derrière). Les marques du pelage sont peintes par aplats.
-  // Repère : le chien regarde vers +x, le haut est +y. Une rotation en z positive fait avancer une patte qui pend.
+  // Un chien de ranch, sec et vif (bouvier australien, kelpie, un peu de coyote) : poitrine haute et étroite, ventre remonté, taille fine, dos droit, pattes longues et sèches,
+  // tête fine au museau un peu plus court que le crâne, oreilles qui parlent, langue, queue qui pend jusqu'au jarret.
+  // Le tronc, le cou, la tête et chaque segment de patte sont des fuseaux d'un seul tenant, pas des boules qui gonflent : la silhouette reste lisse et l'encre n'en trace que le contour.
+  // Les marques du pelage sont peintes par aplats.
+  // Repère : le chien regarde vers +x, le haut est +y, le sol est à 0. Une rotation en z positive fait avancer une patte qui pend.
+  // Les mesures, pour 0,54 m au garrot (H) : corps 1,1 H de la pointe de l'épaule à la fesse ; poitrine profonde de 0,5 H (le coude à mi-hauteur) et large de 0,18 m ;
+  // taille de 0,13 m vue de dessus ; ventre remonté à 0,66 H au flanc ; tête de 0,4 H dont 45 % de museau ; cou large de 0,1 m ; jarret à 0,26 H ; queue de 0,6 H.
+  const EPAULE = [0.2, 0.44], HANCHE = [-0.2, 0.43], FESSE = [-0.262, 0.37], BASE_COU = [0.215, 0.465], PENTE_COU = 0.8, LONG_COU = 0.155;
+  // Les patrons des pattes : [coude ou grasset, carpe ou jarret, milieu du pied], chacun par rapport à l'articulation d'au-dessus.
+  const AV = [[-0.045, -0.17], [0.004, -0.19], [0.024, -0.056]], AR = [[0.075, -0.165], [-0.09, -0.125], [0.026, -0.12]];
+  const ang = (v) => Math.atan2(v[1], v[0]);
+  // Les poses. Assis : la fesse se pose au sol et le tronc se relève jusqu'à ce que les pattes avant, restées droites, touchent terre. Couché : le tronc descend jusqu'à poser la poitrine.
+  // Pour chaque patte, on dit dans quelle direction va chaque segment (dans le repère du sol), et l'on en tire l'angle de chaque articulation.
+  const poses = (() => {
+    const SOL = 0.045, BAS = 0.235;
+    let th = 0.9;
+    for (let lo = 0.3, hi = 1.4, i = 0; i < 30; i += 1) {
+      th = (lo + hi) / 2;
+      if (SOL + Math.sin(th) * (EPAULE[0] - FESSE[0]) + Math.cos(th) * (EPAULE[1] - FESSE[1]) > EPAULE[1]) hi = th; else lo = th;
+    }
+    const angles = (V, d1, d2, d3, t) => { const a = d1 - ang(V[0]) - t, k = d2 - ang(V[1]) - t - a; return [a, k, d3 - ang(V[2]) - t - a - k]; };
+    // La patte arrière repliée : la cuisse part de la hanche dans la direction phi, le jarret se pose au sol derrière le grasset, le pied à plat devant.
+    const replie = (yHanche, phi, t) => {
+      const L1 = Math.hypot(...AR[0]), L2 = Math.hypot(...AR[1]), dy = Math.max(0, Math.min(L2 * 0.98, yHanche + L1 * Math.sin(phi) - 0.032));
+      return angles(AR, phi, Math.atan2(-dy, -Math.sqrt(L2 * L2 - dy * dy)), -0.08, t);
+    };
+    const yHancheAssis = SOL + Math.sin(th) * (HANCHE[0] - FESSE[0]) + Math.cos(th) * (HANCHE[1] - FESSE[1]);
+    // Couché : le coude au sol juste derrière l'épaule, l'avant-bras à plat vers l'avant.
+    const L1 = Math.hypot(...AV[0]), dyc = EPAULE[1] - BAS - 0.034;
+    return {
+      assis: { th, sol: SOL, cou: -0.55, j: [[-th, 0, 0], replie(yHancheAssis, 0.12, th)] },
+      couche: { bas: BAS, j: [angles(AV, Math.atan2(-dyc, -Math.sqrt(Math.max(0, L1 * L1 - dyc * dyc))), -0.02, -0.15, 0), replie(HANCHE[1] - BAS, -0.55, 0)] },
+    };
+  })();
+  const PYR = new THREE.ConeGeometry(1, 1, 4), CONE = new THREE.ConeGeometry(1, 1, 12);
   const faireChien = (pal, chaine, sx = 1) => {
     const g = new THREE.Group();
     const b = new THREE.Group();
@@ -337,122 +435,180 @@ export function creerBetes(scene, solides) {
     g.scale.setScalar(sx);
     const { pelage, ventre, museau, patte, chaussette, nez, oreille } = pal;
     const OEIL = "#17110d";
-    // Le tronc : poitrail clair, ventre clair, selle plus sombre sur le dos.
-    const tronc = (x, y) => (y < 0.345 ? ventre : pelage);
-    const troncMesh = piece(fondre([
-      [BF, tronc, [0.13, 0.4, 0], [0, 0, 0], [0.18, 0.165, 0.115]],
-      [BF, tronc, [-0.01, 0.42, 0], [0, 0, 0], [0.27, 0.125, 0.105]],
-      [BF, tronc, [-0.2, 0.4, 0], [0, 0, 0], [0.14, 0.14, 0.11]],
-      [BF, pal.selle || tronc, [-0.02, 0.47, 0], [0, 0, 0], [0.3, 0.085, 0.08]],
-      ...(pal.poitrail ? [[BL, pal.poitrail, [0.243, 0.375, 0], [0, 0, 0.1], [0.075, 0.105, 0.07]]] : []),
-    ]), b);
-    // Les pattes : chaque articulation est un groupe qui tourne, la pièce qui la suit pend dessous.
-    const geoEpaule = fondre([
-      [BL, pelage, [0.005, -0.01, 0], [0, 0, 0], [0.062, 0.085, 0.048]],
-      troncon(cyl(0.038, 0.03), pelage, [0, -0.02], [-0.02, -0.15]),
-    ]);
+    // Le tronc : [x, y, haut, bas, demi-largeur]. Garrot à 0,54, fond de poitrine à 0,27, flanc remonté à 0,35, croupe à 0,52 ; du poitrail (0,30) à la fesse (-0,30).
+    // Sec mais pas lévrier : le rein garde de l'épaisseur, la côte descend en pente douce vers le flanc.
+    const T = fuseau([
+      [-0.27, 0.44, 0.068, 0.065, 0.06],
+      [-0.24, 0.443, 0.078, 0.08, 0.068],
+      [-0.18, 0.447, 0.08, 0.09, 0.068],
+      [-0.11, 0.45, 0.08, 0.1, 0.065],
+      [-0.04, 0.436, 0.097, 0.124, 0.075],
+      [0.04, 0.42, 0.116, 0.14, 0.085],
+      [0.13, 0.415, 0.125, 0.145, 0.09],
+      [0.21, 0.42, 0.115, 0.13, 0.082],
+      [0.27, 0.425, 0.085, 0.08, 0.064],
+    ], { n: 44, m: 28, ca: 0.026, cb: 0.032 });
+    // Assez de côtés pour que la lumière tranchée suive une courbe et non les arêtes des triangles : seul le contour reste encré, sans plans facettés.
+    // Le pelage du tronc, case par case : ny de -1 (dessous) à 1 (dessus), nz de 0 (milieu) à 1 (flanc). Le grand plastron clair descend du poitrail entre les pattes,
+    // ou bien il n'y a qu'une tache blanche au milieu du poitrail (et, si on les veut, deux marques feu de part et d'autre) ; la selle couvre le dos.
+    const peauTronc = (X, Y, Z) => {
+      const [x, ny, nz] = T.caseDe(X, Y, Z);
+      if (pal.plastron === "tache") {
+        if (x > 0.255 && nz < 0.4 && ny < 0.3 && ny > -0.75) return pal.poitrail;
+        if (pal.marques && x > 0.19 && ny < 0.1 && ny > -0.9 && nz > 0.4 && nz < 0.9) return pal.marques;
+      } else if (pal.poitrail && ((x > 0.235 && nz < 0.7 && ny < 0.6) || (x > 0.17 && ny < -0.4 && nz < 0.7) || (x > 0.05 && ny < -0.85 && nz < 0.5))) return pal.poitrail;
+      if (pal.selle && ny > 0.6 && x < 0.19 && x > -0.27) return pal.selle;
+      if (ny < -0.6 && x < 0.06) return ventre;
+      return pelage;
+    };
+    // Le tronc est centré sur lui-même pour respirer sans bouger.
+    const troncMesh = piece(fondre(decale([[T.geo, peauTronc, [0, 0, 0]]], 0, -0.42)), b);
+    troncMesh.position.y = 0.42;
+    // Les pattes : chaque articulation est un groupe qui tourne, le segment qui la suit pend dessous. Devant : épaule, coude, carpe ; derrière : hanche, grasset, jarret.
+    // Des segments secs mais d'os solide, assez épais pour se lire de loin ; le noir et feu a le bas des pattes feu, la couleur change d'un anneau à l'autre (t : de 0 en haut à 1 en bas du segment).
+    const basFeu = (t0) => (t) => (t > t0 ? patte : pelage);
+    const MB = { n: 18, m: 18, plat: 0.6 };
+    const geoBras = fondre([segment([0.07, -0.04], AV[0], [[0, 0, 0.052, 0.052, 0.03], [0.5, 0, 0.046, 0.045, 0.029], [1, 0, 0.032, 0.033, 0.025]], pelage, { ...MB, ca: 0.025, cb: 0.02 })]);
+    // L'avant-bras porte la pointe du coude en arrière, en haut.
     const geoAvantBras = fondre([
-      [BL, pelage, [0, 0, 0], [0, 0, 0], [0.03, 0.03, 0.03]],
-      troncon(cyl(0.03, 0.022), patte, [0, 0], [0.012, -0.158]),
-      [BL, chaussette, [0.03, -0.178, 0], [0, 0, 0], [0.042, 0.024, 0.03]],
+      segment([0, 0], AV[1], [[0, 0, 0.033, 0.035, 0.029], [0.3, 0, 0.027, 0.028, 0.025], [1, 0, 0.021, 0.021, 0.02]], basFeu(0.42), { ...MB, ca: 0.02, cb: 0.014 }),
+      [BL, pelage, [-0.02, -0.004, 0], [0, 0, 0], [0.02, 0.025, 0.019]],
     ]);
-    const geoCuisse = fondre([
-      [BL, pelage, [0.015, -0.07, 0], [0, 0, 0.4], [0.07, 0.115, 0.058]],
-      [BL, pelage, [0.062, -0.165, 0], [0, 0, 0], [0.03, 0.03, 0.03]],
+    // Le carpe se lit comme un nœud au poignet ; le pied est rond et serré (pied de chat) : la plante et le bourrelet des doigts devant.
+    const piedDeChat = (c, P) => [
+      [BL, c, [P[0] - 0.002, P[1], 0], [0, 0, 0], [0.026, 0.019, 0.025]],
+      [BL, c, [P[0] + 0.016, P[1] - 0.005, 0], [0, 0, 0], [0.016, 0.014, 0.023]],
+    ];
+    const geoPiedAv = fondre([
+      [BL, patte, [0.001, -0.003, 0], [0, 0, 0], [0.022, 0.021, 0.021]],
+      segment([0, 0], [0.012, -0.045], [[0, 0, 0.02, 0.02, 0.019], [1, 0, 0.018, 0.018, 0.018]], chaussette, { n: 8, m: 16, ca: 0.012, cb: 0.01, plat: 0.6 }),
+      ...piedDeChat(chaussette, [AV[2][0], AV[2][1] - 0.001]),
     ]);
+    // La cuisse est large de profil, plate de face, sa masse en arrière du fémur : de dos, c'est elle qui dessine la fesse, et la culotte de poil en bas, derrière.
+    // La jambe porte le mollet en haut et la pointe du jarret en bas.
+    const geoCuisse = fondre([segment([0, 0.02], AR[0], [[0, -0.035, 0.072, 0.12, 0.042], [0.45, -0.035, 0.062, 0.108, 0.04], [0.8, -0.022, 0.044, 0.078, 0.034], [1, 0, 0.031, 0.033, 0.026]], pelage, { n: 20, m: 20, ca: 0.03, cb: 0.015, plat: 0.55 })]);
     const geoJambe = fondre([
-      troncon(cyl(0.034, 0.024), pelage, [0, 0], [-0.055, -0.105]),
-      [BL, pelage, [-0.055, -0.105, 0], [0, 0, 0], [0.024, 0.024, 0.024]],
+      segment([0, 0], AR[1], [[0, 0, 0.036, 0.056, 0.03], [0.35, 0, 0.028, 0.043, 0.026], [1, 0, 0.02, 0.021, 0.019]], basFeu(0.6), { ...MB, ca: 0.02, cb: 0.012 }),
+      [BL, patte, [AR[1][0] - 0.017, AR[1][1] + 0.01, 0], [0, 0, 0], [0.016, 0.019, 0.015]],
     ]);
-    const geoPied = fondre([
-      troncon(cyl(0.024, 0.019), patte, [0, 0], [0.015, -0.07]),
-      [BL, chaussette, [0.03, -0.075, 0], [0, 0, 0], [0.045, 0.02, 0.03]],
+    const geoPiedAr = fondre([
+      segment([0, 0], [0.008, -0.105], [[0, 0, 0.021, 0.021, 0.02], [1, 0, 0.018, 0.018, 0.018]], (t) => (t > 0.45 ? chaussette : patte), { n: 12, m: 16, ca: 0.012, cb: 0.01, plat: 0.6 }),
+      ...piedDeChat(chaussette, AR[2]),
     ]);
-    const jambe = (x, y, z, haut, bas, pied, genou, jarret) => {
+    const jambe = (P, z, haut, bas, pied, V) => {
       const a = new THREE.Group();
-      a.position.set(x, y, z);
+      a.position.set(P[0], P[1], z);
       b.add(a);
       piece(haut, a);
       const k = new THREE.Group();
-      k.position.set(...genou);
+      k.position.set(V[0][0], V[0][1], 0);
       a.add(k);
       piece(bas, k);
-      let o = null;
-      if (pied) {
-        o = new THREE.Group();
-        o.position.set(...jarret);
-        k.add(o);
-        piece(pied, o);
-      }
+      const o = new THREE.Group();
+      o.position.set(V[1][0], V[1][1], 0);
+      k.add(o);
+      piece(pied, o);
       return { a, k, o };
     };
     const jambes = [
-      jambe(0.15, 0.352, 0.078, geoEpaule, geoAvantBras, null, [-0.02, -0.15, 0]),
-      jambe(0.15, 0.352, -0.078, geoEpaule, geoAvantBras, null, [-0.02, -0.15, 0]),
-      jambe(-0.2, 0.37, 0.088, geoCuisse, geoJambe, geoPied, [0.062, -0.165, 0], [-0.055, -0.105, 0]),
-      jambe(-0.2, 0.37, -0.088, geoCuisse, geoJambe, geoPied, [0.062, -0.165, 0], [-0.055, -0.105, 0]),
+      jambe(EPAULE, 0.056, geoBras, geoAvantBras, geoPiedAv, AV),
+      jambe(EPAULE, -0.056, geoBras, geoAvantBras, geoPiedAv, AV),
+      jambe(HANCHE, 0.054, geoCuisse, geoJambe, geoPiedAr, AR),
+      jambe(HANCHE, -0.054, geoCuisse, geoJambe, geoPiedAr, AR),
     ];
-    // La tête, cou compris, dessinée autour du crâne puis posée au bout du cou. Le groupe tourne à la base du cou.
-    const tete = new THREE.Group();
-    tete.position.set(0.2, 0.44, 0);
-    tete.scale.setScalar(1.1);
-    b.add(tete);
-    piece(fondre(decale([
-      [BL, (x, y) => (y < -0.075 ? ventre : pelage), [-0.09, -0.035, 0], [0, 0, 0.5], [0.13, 0.08, 0.075]],
-      [BF, pelage, [0, 0, 0], [0, 0, 0], [0.085, 0.072, 0.07]],
-      ...(pal.liste ? [[BL, pal.poitrail, [0.045, 0.062, 0], [0, 0, -0.2], [0.05, 0.012, 0.011]]] : []),
-      ...(pal.joue ? [1, -1].map((s) => [BL, pal.joue, [0.03, -0.032, 0.046 * s], [0, 0, 0], [0.05, 0.03, 0.022]]) : []),
-      [BL, museau, [0.1, -0.026, 0], [0, 0, -0.08], [0.078, 0.04, 0.04]],
-      [BL, ventre, [0.092, -0.062, 0], [0, 0, -0.05], [0.066, 0.021, 0.03]],
-      [BL, nez, [0.172, -0.018, 0], [0, 0, 0], [0.017, 0.015, 0.021]],
-      ...[1, -1].flatMap((s) => [
-        [BL, OEIL, [0.056, 0.026, 0.053 * s], [0, 0, 0], [0.014, 0.016, 0.012]],
-        [BL, "#ffffff", [0.065, 0.034, 0.058 * s], [0, 0, 0], [0.005, 0.005, 0.005]],
-      ]),
-      ...(pal.sourcil ? [1, -1].map((s) => [BL, pal.sourcil, [0.055, 0.056, 0.047 * s], [0, 0, 0], [0.02, 0.012, 0.014]]) : []),
+    // Le cou : un fuseau qui part du fond du poitrail et monte en biais jusqu'à la nuque, sans fanon. Une collerette légère : le poil gonfle un peu la gorge et les côtés vers la base.
+    // Le groupe tourne à sa base (dans le poitrail) et porte la tête au bout.
+    const cou = new THREE.Group();
+    cou.position.set(BASE_COU[0], BASE_COU[1], 0);
+    cou.rotation.z = PENTE_COU;
+    b.add(cou);
+    const Cc = fuseau([[-0.05, -0.008, 0.09, 0.105, 0.07], [0.03, -0.008, 0.078, 0.094, 0.062], [0.09, -0.004, 0.064, 0.074, 0.05], [0.135, 0, 0.056, 0.06, 0.045], [0.165, 0, 0.048, 0.05, 0.04]], { n: 20, m: 24, ca: 0.03, cb: 0.02 });
+    const peauCou = (X, Y, Z) => (pal.gorge && Cc.caseDe(X, Y, Z)[1] < -0.35 ? pal.poitrail : pelage);
+    // Le foulard noué : une bande autour du cou, la pointe qui tombe sur le poitrail. Le collier : une bande de cuir et sa plaque.
+    // La pointe tombe vers le bas du monde, un peu en avant, le long du poitrail : cette direction, ramenée dans le repère du cou.
+    const [, hC, , wC] = Cc.sec(0.045), cP = Math.cos(PENTE_COU), sP = Math.sin(PENTE_COU), chute = [cP * 0.24 - sP * 0.97, -sP * 0.24 - cP * 0.97];
+    const parure = [
       ...(pal.foulard ? [
-        [cyl(1, 1, 10), pal.foulard, [-0.11, -0.045, 0], [0, 0, -1.07], [0.085, 0.035, 0.08]],
-        [CO, pal.foulard, [-0.075, -0.105, 0], [0, 0, Math.PI], [0.014, 0.09, 0.075]],
+        [cyl(1, 1, 16), pal.foulard, [0.045, 0, 0], [0, 0, -Math.PI / 2], [hC + 0.008, 0.034, wC + 0.008]],
+        [PYR, pal.foulard, [0.045 + chute[0] * 0.042, -hC - 0.004 + chute[1] * 0.042, 0], [0, 0, ang(chute) - Math.PI / 2], [0.012, 0.085, 0.048]],
       ] : []),
       ...(pal.collier ? [
-        [cyl(1, 1, 10), pal.collier, [-0.11, -0.045, 0], [0, 0, -1.07], [0.083, 0.02, 0.078]],
-        [BL, "#d6aa45", [-0.046, -0.095, 0], [0, 0, 0], [0.012, 0.016, 0.006]],
+        [cyl(1, 1, 16), pal.collier, [0.06, 0, 0], [0, 0, -Math.PI / 2], [hC + 0.005, 0.022, wC + 0.005]],
+        [BL, "#d6aa45", [0.058, -hC - 0.013, 0], [0, 0, 0], [0.011, 0.005, 0.011]],
       ] : []),
-    ], 0.17, 0.075)), tete);
-    // Les oreilles : debout (avec la pointe qui plie) ou pendantes. Chacune tourne à sa base.
+    ];
+    piece(fondre([[Cc.geo, peauCou], ...parure]), cou);
+    // La tête : front plein, crâne large et plat entre les oreilles, stop léger, museau un peu plus court que le crâne, parallèle à lui et bien rempli (un bouvier, pas un lévrier) ;
+    // la mâchoire dessous, la truffe au bout. Le groupe tourne à la nuque.
+    const tete = new THREE.Group();
+    tete.position.set(LONG_COU, 0, 0);
+    tete.rotation.order = "ZYX";
+    tete.rotation.z = -PENTE_COU;
+    cou.add(tete);
+    const Tt = fuseau([
+      [-0.03, 0.032, 0.05, 0.047, 0.04],
+      [0.0, 0.032, 0.064, 0.06, 0.052],
+      [0.04, 0.032, 0.066, 0.062, 0.057],
+      [0.07, 0.028, 0.056, 0.056, 0.049],
+      [0.092, 0.018, 0.041, 0.05, 0.037],
+      [0.13, 0.016, 0.034, 0.042, 0.031],
+      [0.152, 0.016, 0.029, 0.034, 0.026],
+    ], { n: 28, m: 24, ca: 0.012, cb: 0.012 });
+    const levre = pal.levre || ventre;
+    // Le pelage de la tête, case par case : la liste blanche sur le front, le museau (son chanfrein parfois sombre) et les lèvres, les joues feu.
+    const peauTete = (X, Y, Z) => {
+      const [x, ny, nz] = Tt.caseDe(X, Y, Z);
+      if (pal.liste && x > 0.0 && x < 0.105 && nz < 0.4 && ny > 0.6) return pal.poitrail;
+      if (x > 0.085) return ny < -0.3 ? levre : pal.chanfrein && ny > 0.75 && x < 0.14 ? pal.chanfrein : museau;
+      if (pal.joue && ny < 0.15 && x > 0.02) return pal.joue;
+      return pelage;
+    };
+    const Tm = fuseau([[0.035, -0.022, 0.012, 0.016, 0.03], [0.09, -0.026, 0.011, 0.012, 0.024], [0.135, -0.022, 0.009, 0.009, 0.017]], { n: 14, m: 16, ca: 0.01, cb: 0.012 });
+    piece(fondre([
+      [Tt.geo, peauTete],
+      [Tm.geo, levre],
+      [BL, nez, [0.16, 0.036, 0], [0, 0, 0], [0.017, 0.015, 0.021]],
+      ...[1, -1].flatMap((s) => [
+        [SP, OEIL, [0.068, 0.056, 0.04 * s], [0, 0.5 * s, 0], [0.011, 0.012, 0.009]],
+        [SP, "#ffffff", [0.075, 0.061, 0.044 * s], [0, 0, 0], [0.0035, 0.0035, 0.0035]],
+        ...(pal.sourcil ? [[SP, pal.sourcil, [0.064, 0.077, 0.035 * s], [0, 0.4 * s, 0], [0.012, 0.007, 0.009]]] : []),
+      ]),
+    ]), tete);
+    // Les oreilles : dressées (moyennes, larges à la base, la conque tournée vers l'avant) ou tombantes (dressées aux deux tiers, la pointe repliée vers l'avant). Chacune tourne à sa base.
     const geoOreille = pal.oreilles === "tombantes"
-      ? fondre([[BL, oreille, [-0.01, -0.048, 0], [0, 0, 0.08], [0.032, 0.066, 0.013]]])
-      : fondre([[CO, oreille, [0, 0.045, 0], [0, 0, 0], [0.038, 0.09, 0.016]], [CO, oreille, [0.018, 0.088, 0], [0, 0, -1.2], [0.016, 0.03, 0.012]]]);
+      ? fondre([[CONE, oreille, [0, 0.03, 0], [0, 0, 0], [0.013, 0.06, 0.034]], [CONE, oreille, [0.02, 0.046, 0], [0, 0, -2.0], [0.008, 0.032, 0.026]]])
+      : fondre([[CONE, oreille, [0, 0.036, 0], [0, 0, 0], [0.014, 0.072, 0.04]], [CONE, pal.conque || ventre, [0.009, 0.029, 0], [0, 0, 0], [0.006, 0.055, 0.027]]]);
     const oreilles = [1, -1].map((s) => {
       const o = piece(geoOreille, tete, false);
-      o.position.set(0.17 + 0.0, 0.075 + 0.06, 0.05 * s);
+      o.position.set(-0.002, 0.07, 0.04 * s);
       return o;
     });
-    const langue = piece(fondre([[BL, "#d96b7c", [0, 0, 0], [0, 0, 0], [0.032, 0.007, 0.014]]]), tete, false);
-    langue.position.set(0.17 + 0.13, 0.075 - 0.07, 0);
+    const langue = piece(fondre([[BL, "#d96b7c", [0, 0, 0], [0, 0, -0.35], [0.03, 0.006, 0.014]]]), tete, false);
+    langue.position.set(0.115, -0.038, 0);
     langue.visible = false;
-    // La queue : deux tronçons ; le premier balaie, le second se courbe.
+    // La queue : deux tronçons en fuseau, fine à l'attache puis fournie en vraie brosse (le poil plus long dessous), en pointe au bout ; le premier balaie, le second se courbe.
+    // Les deux bouts qui se touchent sont des dômes profonds : la jointure reste ronde quand elle plie. Elle descend jusqu'au jarret.
     const queue = new THREE.Group();
-    queue.position.set(-0.31, 0.47, 0);
+    queue.position.set(-0.282, 0.497, 0);
     b.add(queue);
-    piece(fondre([troncon(cyl(0.03, 0.024), pelage, [0.01, 0], [-0.16, -0.01])]), queue, false);
+    piece(fondre([segment([0, 0], [-0.15, 0], [[0, 0, 0.02, 0.02, 0.019], [0.5, 0, 0.03, 0.028, 0.026], [1, 0, 0.037, 0.033, 0.03]], pelage, { n: 14, m: 14, ca: 0.015, cb: 0.034, plat: 0.4 })]), queue, false);
     const queue2 = new THREE.Group();
-    queue2.position.set(-0.16, -0.01, 0);
+    queue2.position.set(-0.15, 0, 0);
     queue.add(queue2);
-    piece(fondre([troncon(cyl(0.024, 0.016), pelage, [0.005, 0], [-0.1, 0]), troncon(cyl(0.016, 0.007), pal.bout || pelage, [-0.1, 0], [-0.18, 0])]), queue2, false);
+    piece(fondre([segment([0, 0], [-0.15, 0], [[0, 0, 0.037, 0.033, 0.03], [0.4, 0, 0.036, 0.031, 0.029], [0.78, 0, 0.024, 0.021, 0.02], [1, 0, 0.012, 0.011, 0.011]], (t) => (t > 0.72 ? pal.bout || pelage : pelage), { n: 16, m: 14, ca: 0.034, cb: 0.03, plat: 0.4 })]), queue2, false);
     racine.add(g);
     const nodes = chaine.map(([x, y]) => M(x, y));
     const [x, z] = nodes[0];
     const corps = creerCorps(x, z);
     corps.y = hauteurFine(x, z);
-    return { g, b, tronc: troncMesh, tete, oreilles, langue, queue, queue2, jambes, pal, c: corps, nodes, i: 0, sens: 1, a: 0, etat: "assis", temps: 2 + r() * 6, marche: 0, envie: { x: 0, z: 0, saut: false, course: false, monte: 0 }, tenu: 0, xAv: x, zAv: z, suivi: 0, posture: 0, couche: 0, repu: 0, sx, vit: 0, calme: 0, rang: null, ph: r() * 6.28, flaire: 0 };
+    return { g, b, tronc: troncMesh, cou, tete, oreilles, langue, queue, queue2, jambes, pal, c: corps, nodes, i: 0, sens: 1, a: 0, etat: "assis", temps: 2 + r() * 6, marche: 0, envie: { x: 0, z: 0, saut: false, course: false, monte: 0 }, tenu: 0, xAv: x, zAv: z, suivi: 0, posture: 0, couche: 0, repu: 0, sx, vit: 0, calme: 0, rang: null, ph: r() * 6.28, flaire: 0, regard: 0 };
   };
   const chiens = [
-    // Le roux : chien de ferme, selle brune, poitrail blanc, queue en faucille, foulard rouge.
-    faireChien({ pelage: "#b97b45", ventre: "#ecd5a6", selle: "#93602f", poitrail: "#f3e5c6", museau: "#5f4430", nez: "#1f1712", patte: "#b97b45", chaussette: "#f1e3c2", oreille: "#6d4629", foulard: "#b5342b", oreilles: "dressees", queue: "faucille", bout: "#f3e5c6", liste: true },
+    // Le roux : chien de ranch, selle brune, plastron blanc de la gorge au poitrail, liste blanche, chaussettes blanches, queue en faucille, foulard rouge.
+    faireChien({ pelage: "#b97b45", ventre: "#ecd5a6", selle: "#93602f", poitrail: "#f3e5c6", gorge: true, museau: "#8c5a33", levre: "#ecd5a6", nez: "#1f1712", patte: "#b97b45", chaussette: "#f1e3c2", oreille: "#8a5530", conque: "#e3c49a", foulard: "#b5342b", oreilles: "dressees", queue: "faucille", bout: "#f3e5c6", liste: true },
       [[700, 372], [640, 376], [560, 352], [470, 352], [400, 362], [330, 372], [262, 345], [215, 306]]),
-    // Le noir et feu : oreilles pendantes, joues et sourcils feu, collier de cuir avec sa plaque.
-    faireChien({ pelage: "#2f2823", ventre: "#2f2823", poitrail: "#eadcc0", museau: "#bc844d", nez: "#14100d", patte: "#bc844d", chaussette: "#bc844d", oreille: "#231d19", joue: "#bc844d", sourcil: "#bc844d", collier: "#6c4a29", oreilles: "tombantes", queue: "droite", bout: "#eadcc0" },
+    // Le noir et feu, façon kelpie : oreilles à pointe repliée, joues, sourcils, museau et bas des pattes feu, une petite tache blanche au poitrail, collier de cuir avec sa plaque.
+    faireChien({ pelage: "#2f2823", ventre: "#2f2823", poitrail: "#eadcc0", plastron: "tache", museau: "#bc844d", chanfrein: "#3a2c22", levre: "#bc844d", nez: "#14100d", patte: "#bc844d", chaussette: "#bc844d", oreille: "#231d19", joue: "#bc844d", sourcil: "#bc844d", collier: "#6c4a29", oreilles: "tombantes", queue: "droite", bout: "#eadcc0" },
       [[296, 128], [360, 122], [420, 170], [470, 240], [520, 320], [580, 346]], 0.88),
   ];
   // Le perso vu par les chiens : où il est, à quelle vitesse il va, vers où il va. Sert à donner à chaque chien sa place derrière lui.
@@ -580,43 +736,41 @@ export function creerBetes(scene, solides) {
     const bouge = Math.min(1, q.vit * 1.5), A = bouge * ss;
     const os = Math.sin(q.marche);
     const pres = dj < 9;
-    // Le tronc : assis, il se redresse en gardant la croupe au sol ; couché, il se pose sur le ventre ; au trot, il tangue et rebondit.
-    const th = 0.8 * pp, co = Math.cos(th), si = Math.sin(th);
-    q.b.rotation.set(0, os * 0.035 * A, th + Math.sin(q.marche * 2) * 0.025 * A);
-    q.b.position.set(-0.2 - (-0.2 * co - 0.27 * si), 0.27 - pp * 0.235 - (-0.2 * si + 0.27 * co) - ll * 0.2 + Math.abs(os) * 0.022 * A, 0);
-    q.tronc.scale.y = 1 + Math.sin(t * (pres ? 3.4 : 2.1) + q.ph) * 0.012 * (1 + pp + ll);
-    // Les pattes : au trot, en diagonale. Le coude et le genou se plient quand la patte revient ; assis ou couché, chaque articulation prend sa place.
+    const { assis, couche } = poses;
+    // Le tronc : assis, il bascule autour de la fesse posée au sol ; couché, il descend sur la poitrine ; au trot, il tangue à peine et rebondit à chaque appui. Il respire.
+    const th = assis.th * pp, co = Math.cos(th), si = Math.sin(th), [fx, fy] = FESSE;
+    q.b.rotation.set(0, os * 0.03 * A, th + Math.sin(q.marche * 2) * 0.02 * A);
+    q.b.position.set(fx - (fx * co - fy * si), fy - (fy - assis.sol) * pp - (fx * si + fy * co) - couche.bas * ll + Math.abs(os) * 0.016 * A, 0);
+    const souffle = Math.sin(t * (pres ? 3.4 : 2.1) + q.ph) * 0.012 * (1 + pp + ll);
+    q.tronc.scale.set(1, 1 + souffle, 1 + souffle * 0.7);
+    // Les pattes : au trot, en diagonale. Devant, le carpe se replie quand la patte revient ; derrière, le grasset et le jarret se plient. Assis ou couché, chaque articulation prend sa place.
     for (let i = 0; i < 4; i += 1) {
       const j = q.jambes[i], devant = i < 2, ph = q.marche + (i === 0 || i === 3 ? 0 : Math.PI) + (devant ? 0 : 0.35), sn = Math.sin(ph), cs = Math.max(0, Math.cos(ph));
-      if (devant) {
-        j.a.rotation.z = sn * 0.55 * A - 0.8 * pp + 0.45 * ll;
-        j.k.rotation.z = -cs * 0.95 * A + 0.97 * ll;
-      } else {
-        j.a.rotation.z = sn * 0.5 * A + 0.14 * pp + 0.28 * ll;
-        j.k.rotation.z = -cs * 0.8 * A - 1.75 * pp - 1.3 * ll;
-        j.o.rotation.z = -cs * 0.9 * A + 2.1 * pp + 2.31 * ll;
-      }
+      const pa = assis.j[devant ? 0 : 1], pc = couche.j[devant ? 0 : 1];
+      j.a.rotation.z = sn * (devant ? 0.5 : 0.45) * A + pa[0] * pp + pc[0] * ll;
+      j.k.rotation.z = (devant ? cs * 0.25 : -cs * 0.5) * A + pa[1] * pp + pc[1] * ll;
+      j.o.rotation.z = (devant ? -cs * 1.0 : cs * 0.5) * A + pa[2] * pp + pc[2] * ll;
     }
-    // Il regarde celui qui passe ; il flaire le sol quand il s'arrête ; sa queue et ses oreilles disent le reste.
+    // Il regarde celui qui passe ; il flaire le sol quand il s'arrête ; sa queue et ses oreilles disent le reste. Le cou porte le gros du geste, la tête le finit.
     q.flaire += (((q.etat === "debout" || (q.etat === "trotte" && bouge < 0.3)) && !pres ? Math.max(0, Math.sin(t * 0.9 + q.ph)) ** 0.6 : 0) - q.flaire) * Math.min(1, dt * 4);
     const veut = pres ? ecart(cap(corps.x - q.c.x, corps.z - q.c.z) - q.a) : Math.sin(t * 0.3 + q.sx) * 0.3 + Math.sin(t * 0.77 + q.ph) * 0.2;
-    const bride = Math.max(-1.1, Math.min(1.1, veut));
-    q.tete.rotation.y += (bride - q.tete.rotation.y) * Math.min(1, dt * 5);
-    const dors = 0.5 + 0.5 * Math.sin(t * 0.07 + q.ph);
-    q.tete.rotation.z = ss * (-0.08 - 0.1 * bouge - 0.7 * q.flaire + Math.sin(t * 1.3) * 0.02) - 0.7 * pp + ll * (0.2 - 0.5 * dors * dors);
-    q.tete.rotation.x = pres ? Math.sin(t * 0.8 + q.ph) * 0.12 : 0;
-    const vif = pres ? 1 : 0;
-    q.queue.rotation.y = Math.sin(t * (vif ? 14 : bouge > 0.2 ? 6 : 2) + q.ph) * (vif ? 0.55 : bouge > 0.2 ? 0.2 : 0.1);
-    q.queue.rotation.z = ss * (vif ? -0.35 : 0.35 - 0.55 * bouge) - 0.2 * pp + 0.6 * ll;
-    q.queue2.rotation.z = (q.pal.queue === "faucille" ? -0.7 : -0.12) * (ss + 0.3 * pp) + Math.sin(t * 5 + q.ph) * 0.06 * vif;
-    // Les oreilles : dressées quand on les regarde, couchées au trot, pendantes qui ballottent.
+    q.regard += (Math.max(-1.1, Math.min(1.1, veut)) - q.regard) * Math.min(1, dt * 5);
+    const dors = 0.5 + 0.5 * Math.sin(t * 0.07 + q.ph), fl = q.flaire * ss;
+    // n : le cou se lève (+) ou s'abaisse (-) ; h : où pointe le nez, par rapport à l'horizontale du sol (assis, la tête reste droite quand le tronc bascule).
+    const n = -0.1 * bouge * ss - 1.45 * fl + assis.cou * pp + ll * (-0.3 - 0.5 * dors * dors);
+    const h = ss * (-0.1 - 0.06 * bouge + Math.sin(t * 1.3) * 0.02) - 0.75 * fl - th + ll * (0.05 - 0.35 * dors * dors);
+    q.cou.rotation.set(0, q.regard * 0.6, PENTE_COU + n);
+    q.tete.rotation.set(pres ? Math.sin(t * 0.8 + q.ph) * 0.12 : 0, q.regard * 0.4, h - PENTE_COU - n);
+    const vif = pres ? 1 : 0, fau = q.pal.queue === "faucille";
+    // La queue pend au repos en légère courbe, se tient à mi-hauteur au trot, se relève et bat quand il est content ; la faucille du roux se recourbe vers le haut. Couché, elle s'enroule sur le côté.
+    q.queue.rotation.y = Math.sin(t * (vif ? 14 : bouge > 0.2 ? 6 : 2) + q.ph) * (vif ? 0.55 : bouge > 0.2 ? 0.2 : 0.08) * (1 - ll) + 0.8 * ll;
+    q.queue.rotation.z = ss * (vif ? (fau ? 0.1 : 0.4) : 1.05 - 0.4 * bouge) - 0.62 * pp + 0.75 * ll;
+    q.queue2.rotation.z = ss * (vif && fau ? -0.75 : -0.25) + Math.sin(t * 5 + q.ph) * 0.06 * vif - 0.45 * ll - 0.1 * pp;
+    // Les oreilles : dressées quand on les regarde, couchées en arrière au trot ; les tombantes ballottent.
     for (let i = 0; i < 2; i += 1) {
       const s = i === 0 ? 1 : -1, o = q.oreilles[i];
-      if (q.pal.oreilles === "tombantes") {
-        o.rotation.set(s * (0.32 + (vif ? 0.12 : 0)), 0, 0.1 + Math.sin(q.marche + i) * 0.18 * A + (vif ? -0.25 : 0));
-      } else {
-        o.rotation.set(s * (0.38 - (vif ? 0.2 : 0)), 0, (vif ? 0.1 : 0.3) + 0.55 * A + 0.15 * ll);
-      }
+      if (q.pal.oreilles === "tombantes") o.rotation.set(s * (0.35 + 0.1 * vif), 0, 0.05 + Math.sin(q.marche + i) * 0.15 * A - 0.2 * vif);
+      else o.rotation.set(s * (0.28 - 0.1 * vif), 0, 0.15 - 0.15 * vif + 0.45 * A + 0.15 * ll);
     }
     q.langue.visible = bouge > 0.45 || (q.etat === "suit" && dj < 8);
     if (q.langue.visible) q.langue.scale.set(1, 1 + Math.sin(t * 13) * 0.35, 1);

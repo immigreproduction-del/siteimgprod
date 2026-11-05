@@ -174,6 +174,20 @@ function patiner(mat, o = {}) {
   mat.customProgramCacheKey = () => (o.relief ? "g-relief" : "g");
   return mat;
 }
+/* La jumelle d'une matière : même dessin, mêmes réglages partagés (encre, reflets, lueur), mais sa propre coupe.
+   La coupe est réglée sur la matière : un auvent et la façade qui partagent leurs boiseries se couperaient ensemble. */
+export function jumelle(mat) {
+  const ud = mat.userData;
+  mat.userData = {};
+  const j = mat.clone();
+  mat.userData = ud;
+  j.userData = { ...ud, g: { ...ud.g, coupe: { value: 1e5 } } };
+  if (mat.defines) j.defines = { ...mat.defines };
+  const avant = mat.onBeforeCompile;
+  j.onBeforeCompile = (s, r) => { avant.call(j, s, r); s.uniforms.uCoupe = j.userData.g.coupe; };
+  j.customProgramCacheKey = mat.customProgramCacheKey;
+  return j;
+}
 export const toon = (couleur, opts = {}) => {
   const { rugueux, relief, emissif, encreOk, pied, garde, gradientMap, ...reste } = opts;
   return patiner(new THREE.MeshBasicMaterial({ color: couleur, ...reste }), { rugueux, relief, emissif, encre: encreOk, pied, garde });

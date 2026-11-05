@@ -540,104 +540,184 @@ function ocotillo(graine, fin) {
   return F.geo();
 }
 
-/* Le virevoltant (Salsola) : une boule irrégulière de tiges fines. Elles partent d'un point près du centre, se ramifient en s'ouvrant comme un parapluie,
-   se recourbent le long de la sphère et se croisent ; on voit à travers, surtout sur les bords. Rayon 1 : la taille et l'aplatissement se règlent sur l'instance.
-   fin = false donne une version à bon marché pour les boules lointaines : la même boule (le hasard est tiré dans le même ordre), sans les brindilles ni la moitié des arceaux, aux tiges plus épaisses pour qu'elles se lisent. */
+/* Le virevoltant (Salsola, la soude roulante) : une boule aérée mais dense de tiges sèches, courtes, cassées en zigzag, ramifiées et entrelacées, hérissées de piquants.
+   Comme la vraie plante : un pied court, cassé net au ras du sol ; la tige mère monte dans la boule et lâche, à des hauteurs différentes, les tiges qui gagnent la coque
+   et la longent en zigzag. À chaque nœud, du côté opposé à la cassure, une branche ; sur les branches, des ramilles raides ; sur le pourtour, des piquants.
+   Pas de longues boucles lisses (elles faisaient cage, ou ressort) ; pas de départs en étoile autour du pied. Au fond, un fouillis serré de brins cassés.
+   Le cœur est brun sombre, le pourtour clair et fin : de loin, la boule se lit par ses valeurs ; de près, par ses brins.
+   Rayon 1 : la taille et l'aplatissement se règlent sur l'instance. Chaque sommet garde son écart à l'axe de son brin (aEp) : le dessin épaissit un brin qui deviendrait
+   plus fin qu'un trait (vie.js), l'ombre aussi. fin = false : la version lointaine. Le hasard est tiré dans le même ordre : c'est la même boule, sans les piquants,
+   avec une ramille sur deux et un nœud sur deux, mais tout son fond (le cœur garde sa valeur, la boule ne s'éclaircit pas de loin). */
 export function boulePiquante(graine = 3331, fin = true) {
-  const F = new Forme();
-  const r = hasard(graine);
-  // Les tons de la paille : du blond au gris-beige, un peu de brun sec. Le cœur est plus sombre, comme dans l'ombre des tiges.
-  const TONS = [hex("#c4ab74"), hex("#b3a074"), hex("#9d8e70"), hex("#928a77"), hex("#8c6f45"), hex("#baa97e")];
-  const coeur = hex("#5a4528"), pointe = hex("#d8c89a");
+  const r = hasard(graine), r2 = hasard(graine * 7 + 13);
+  const P = [], N = [], C = [], E = [], I = [];
+  // Les tons : de la paille au beige grisé, un peu de brun roux. Le fond est brun sombre, les pointes presque blanches.
+  const TONS = ["#c4ae80", "#b5a582", "#aa9d84", "#a09582", "#bea173", "#ae9670", "#cbbc92"].map(hex);
+  const coeur = hex("#38291a"), pointe = hex("#f2e8c8"), roux = hex("#946446");
   const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // La boule n'est jamais tout à fait ronde : des bosses et des méplats, qui font aussi son roulis. Le 1,05 : la coque des brins affleure le rayon 1, là où elle touche le sol ; les piquants s'enfoncent à peine.
+  const ph = [r() * 6.283, r() * 6.283, r() * 6.283, r() * 6.283];
+  const gonfle = (p) => {
+    const k = 1.05 + 0.084 * Math.sin(p[0] * 2.1 + p[1] * 1.3 + ph[0]) * Math.cos(p[2] * 2.3 + ph[1]) + 0.05 * Math.sin(p[1] * 3.4 + p[2] * 1.8 + ph[2]) * Math.sin(p[0] * 2.7 + ph[3]);
+    return [p[0] * k, p[1] * k, p[2] * k];
+  };
   const nrm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
   const alea = () => nrm([r() - 0.5, r() - 0.5, r() - 0.5]);
   const croix = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  // Un relief doux : la boule n'est jamais ronde, elle a des creux et des bosses.
-  const ph = Array.from({ length: 6 }, () => r() * 6.283);
-  const gonfle = (p) => {
-    const k = 1 + 0.12 * Math.sin(p[0] * 2.2 + p[1] * 1.3 + ph[0]) * Math.cos(p[2] * 2.4 + ph[1]) + 0.07 * Math.sin(p[1] * 3.6 + p[2] * 1.9 + ph[2]) * Math.sin(p[0] * 2.9 + ph[3]);
-    return [p[0] * k, p[1] * k, p[2] * k];
+  const scal = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // Tourner v autour de l'axe unitaire k.
+  const tourner = (v, k, a) => {
+    const c = Math.cos(a), s = Math.sin(a), kv = croix(k, v), d = scal(k, v) * (1 - c);
+    return [v[0] * c + kv[0] * s + k[0] * d, v[1] * c + kv[1] * s + k[1] * d, v[2] * c + kv[2] * s + k[2] * d];
   };
-  // Une tige : un tube fin qui s'amincit. Sombre près du cœur, claire à la pointe ; chaque tige a son ton.
-  const tige = (pts, e, ton, nSeg, garde = true) => {
-    if (!fin && !garde) return;
-    const ch = lisser(pts.map(gonfle), nSeg ?? (fin ? pts.length + 1 : Math.max(3, pts.length - 1)));
-    tube(F, ch, (t) => e * (fin ? 1 : 1.7) * (1 - t * 0.6), {
-      rad: 3,
-      couleur: (t) => {
-        const q = ch[Math.round(t * (ch.length - 1))];
-        const prof = lisse(0.1, 0.95, Math.hypot(q[0], q[1], q[2]));
-        return melC(melC(coeur, ton, 0.3 + 0.7 * prof), pointe, lisse(0.55, 1, t) * 0.4 * prof);
-      },
-    });
-  };
-  // Une branche qui se ramifie : elle se recourbe de côté, la sphère la retient, et elle fait partir des cadettes.
-  const branche = (p0, d0, L, niv, e, ton) => {
-    const nb = niv === 0 ? 4 : 3;
-    let p = p0.slice(), d = nrm(d0);
-    const w = nrm(croix(d, alea()));
-    const courbe = (0.5 + r() * 0.9) * (r() < 0.5 ? -1 : 1);
-    const pts = [p.slice()], fourches = [];
-    for (let k = 1; k <= nb; k += 1) {
-      const rr = Math.hypot(p[0], p[1], p[2]);
-      const ret = rr > 0.74 ? (rr - 0.74) * 2.6 / rr : 0;
-      d = nrm([d[0] + w[0] * courbe * 0.42 + (r() - 0.5) * 0.3 - p[0] * ret, d[1] + w[1] * courbe * 0.42 + (r() - 0.5) * 0.3 - p[1] * ret, d[2] + w[2] * courbe * 0.42 + (r() - 0.5) * 0.3 - p[2] * ret]);
-      p = [p[0] + d[0] * L / nb, p[1] + d[1] * L / nb, p[2] + d[2] * L / nb];
+  // Une tige de soude : des segments droits et courts, cassés à chaque nœud d'un angle qui change de côté ; c'est au nœud, du côté opposé, que part la branche.
+  // Elle revient vers sa coque (rho) sans s'y lisser et tremble un peu : loin dedans, elle va droit où elle vise (rho < 0 : jamais rappelée).
+  // Elle rend ses nœuds, et de quel côté elle a cassé à chacun.
+  const zigzag = (p0, d0, n, ds, rho, casse, tremble) => {
+    let p = p0.slice(), d = nrm(d0), cote = r() < 0.5 ? -1 : 1;
+    const pts = [p.slice()], cotes = [0];
+    for (let k = 0; k < n; k += 1) {
+      const rr = Math.hypot(p[0], p[1], p[2]) || 1e-4, u = [p[0] / rr, p[1] / rr, p[2] / rr];
+      if (k > 0) { d = tourner(d, u, cote * casse * (0.55 + r() * 0.9)); cotes[k] = cote; cote = -cote; }
+      const rad = scal(d, u), cible = Math.max(-0.8, Math.min(0.8, (rho - rr) * 2.4)), t = tremble;
+      const w = rho < 0 ? 0 : 0.6 * Math.max(0, Math.min(1, (rr - rho * 0.5) / (rho * 0.35 + 1e-3)));
+      d = nrm([d[0] + u[0] * (cible - rad) * w + (r() - 0.5) * t, d[1] + u[1] * (cible - rad) * w + (r() - 0.5) * t, d[2] + u[2] * (cible - rad) * w + (r() - 0.5) * t]);
+      // Des entre-nœuds inégaux : un filet régulier ferait panier.
+      const l = ds * (0.5 + r() * 1.0);
+      p = [p[0] + d[0] * l, p[1] + d[1] * l, p[2] + d[2] * l];
       const rp = Math.hypot(p[0], p[1], p[2]);
-      if (rp > 1.0) p = [p[0] / rp, p[1] / rp, p[2] / rp];
+      if (rp > 1.1) p = [p[0] * 1.1 / rp, p[1] * 1.1 / rp, p[2] * 1.1 / rp];
       pts.push(p.slice());
-      if (k >= 2 && k <= (niv === 0 ? 3 : 2)) fourches.push([p.slice(), d.slice()]);
     }
-    tige(pts, e, ton, undefined, niv < 2);
-    if (niv < 2) {
-      for (const [fp, fd] of fourches) {
-        const nf = niv === 0 ? 2 : (r() < 0.5 ? 2 : 1);
-        for (let j = 0; j < nf; j += 1) {
-          // La cadette part de côté, et plutôt vers l'extérieur.
-          const a = alea();
-          const sortie = nrm(fp);
-          branche(fp, [fd[0] * 0.8 + a[0] * 1.0 + sortie[0] * 0.5, fd[1] * 0.8 + a[1] * 1.0 + sortie[1] * 0.5, fd[2] * 0.8 + a[2] * 1.0 + sortie[2] * 0.5], L * (0.6 + r() * 0.12), niv + 1, e * 0.68, ton);
-        }
+    cotes[n] = cote;
+    return { pts, cotes };
+  };
+  // La version lointaine garde un nœud sur deux : le zigzag (un ou deux pixels à cette distance) se perd, la trame reste.
+  const garde = (pts) => (fin ? pts : pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1));
+  // Un brin : un tube fin le long du chemin, qui s'amincit de e0 à e1. Sombre au fond de la boule, clair près du bord, plus clair encore à la pointe.
+  // Sa normale penche vers celle de la boule : la boule se modèle comme une masse (une face au soleil, une face à l'ombre), pas comme un tas de bâtons.
+  const brin = (chemin, e0, e1, ton, rad, dore = 0.3) => {
+    const pts = chemin.map(gonfle), n = pts.length, base = P.length / 3;
+    let L = 0;
+    const lg = [0];
+    for (let i = 1; i < n; i += 1) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); lg.push(L); }
+    // Le tour de la section se tire à part : la version lointaine saute des brins sans décaler le hasard de la forme.
+    let N1 = nrm([r2() - 0.5, r2() - 0.5, r2() - 0.5]);
+    const phase = r2() * 6.283;
+    for (let i = 0; i < n; i += 1) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      const T = nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+      const pr = scal(N1, T);
+      N1 = [N1[0] - T[0] * pr, N1[1] - T[1] * pr, N1[2] - T[2] * pr];
+      if (Math.hypot(N1[0], N1[1], N1[2]) < 1e-4) N1 = nrm(croix(T, [0.3, 1, 0.2]));
+      N1 = nrm(N1);
+      const N2 = croix(T, N1);
+      const t = lg[i] / (L || 1), e = e0 + (e1 - e0) * t;
+      const p = pts[i], rr = Math.hypot(p[0], p[1], p[2]) || 1e-4;
+      const prof = lisse(0.08, 0.95, rr);
+      const c = melC(melC(coeur, ton, 0.08 + 0.92 * prof ** 1.3), pointe, lisse(0.5, 1, t) * dore * prof * prof);
+      const sx = p[0] / rr, sy = p[1] / rr, sz = p[2] / rr;
+      for (let k = 0; k < rad; k += 1) {
+        const ang = phase + (k / rad) * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang);
+        const ox = N1[0] * ca + N2[0] * sa, oy = N1[1] * ca + N2[1] * sa, oz = N1[2] * ca + N2[2] * sa;
+        P.push(p[0] + ox * e, p[1] + oy * e, p[2] + oz * e);
+        E.push(ox * e, oy * e, oz * e);
+        const nx = ox * 0.3 + sx * 0.7, ny = oy * 0.3 + sy * 0.7, nz = oz * 0.3 + sz * 0.7, m = Math.hypot(nx, ny, nz) || 1;
+        N.push(nx / m, ny / m, nz / m);
+        C.push(c[0], c[1], c[2]);
+      }
+    }
+    for (let i = 0; i < n - 1; i += 1) {
+      for (let k = 0; k < rad; k += 1) {
+        const a = base + i * rad + k, b = base + i * rad + ((k + 1) % rad), c = a + rad, d = b + rad;
+        I.push(a, b, c, b, d, c);
       }
     }
   };
-  // Les maîtresses : réparties sur la sphère, elles partent toutes d'un point voisin du centre.
-  const nm = 9;
-  const base = [(r() - 0.5) * 0.14, (r() - 0.5) * 0.14, (r() - 0.5) * 0.14];
-  for (let i = 0; i < nm; i += 1) {
-    const y = 1 - (2 * (i + 0.5)) / nm, ra = Math.sqrt(1 - y * y), phi = i * 2.39996 + r() * 0.5;
-    const d = nrm([Math.cos(phi) * ra + (r() - 0.5) * 0.3, y + (r() - 0.5) * 0.3, Math.sin(phi) * ra + (r() - 0.5) * 0.3]);
-    branche(base, d, 0.62 + r() * 0.1, 0, 0.04, TONS[Math.floor(r() * TONS.length)]);
-  }
-  // Les arceaux : de longues tiges qui font le tour d'un bout de sphère et croisent les autres. C'est eux qui font la boule.
-  const na = 26;
-  for (let i = 0; i < na; i += 1) {
-    const rho = 0.56 + Math.sqrt(r()) * 0.44;
-    const p = alea(), t = nrm(croix(p, alea()));
-    const ang = 1.0 + r() * 1.5, n = 7, dec = r() * 6.283;
-    const pts = [];
-    for (let k = 0; k <= n; k += 1) {
-      const th = (ang * k) / n;
-      const rk = rho * (1 + 0.07 * Math.sin(k * 1.7 + dec)) + (r() - 0.5) * 0.04;
-      pts.push([(p[0] * Math.cos(th) + t[0] * Math.sin(th)) * rk, (p[1] * Math.cos(th) + t[1] * Math.sin(th)) * rk, (p[2] * Math.cos(th) + t[2] * Math.sin(th)) * rk]);
-    }
-    tige(pts, 0.019 + r() * 0.008, TONS[Math.floor(r() * TONS.length)], fin ? 12 : 6, i % 2 === 0);
-  }
-  // Les normales en boule : la boule se modèle comme une masse (une face claire, une face à l'ombre), pas comme un tas de bâtons.
-  for (let i = 0; i < F.p.length; i += 3) {
-    const x = F.p[i], y = F.p[i + 1], z = F.p[i + 2], l = Math.hypot(x, y, z) || 1;
-    const nx = F.n[i] * 0.35 + (x / l) * 0.65, ny = F.n[i + 1] * 0.35 + (y / l) * 0.65, nz = F.n[i + 2] * 0.35 + (z / l) * 0.65, m = Math.hypot(nx, ny, nz) || 1;
-    F.n[i] = nx / m; F.n[i + 1] = ny / m; F.n[i + 2] = nz / m;
-  }
-  // Une petite tige cassée dépasse, plus épaisse, claire à la cassure.
+  const ton = () => TONS[Math.floor(r() * TONS.length)];
+
+  // Le pied : la tige mère, courte et plus grosse, cassée au ras du sol ; elle dépasse à peine, à peine plus claire à la cassure (pas un piquet blanc).
+  const pied = [(r() - 0.5) * 0.08, -0.7, (r() - 0.5) * 0.08];
   {
-    const d = nrm([r() - 0.5, -0.2 - r() * 0.5, r() - 0.5]);
-    const a = [d[0] * 0.5, d[1] * 0.5, d[2] * 0.5], b = [d[0] * 1.13, d[1] * 1.13, d[2] * 1.13];
-    const c = [(a[0] + b[0]) / 2 + (r() - 0.5) * 0.05, (a[1] + b[1]) / 2 + 0.03, (a[2] + b[2]) / 2 + (r() - 0.5) * 0.05];
-    tube(F, lisser([a, c, b], 3), (t) => 0.034 - t * 0.008, { rad: 4, couleur: (t) => melC(hex("#a99a78"), hex("#efe6cc"), lisse(0.8, 1, t)) });
+    const d = nrm([(r() - 0.5) * 0.5, -1, (r() - 0.5) * 0.5]);
+    const bout = [pied[0] + d[0] * 0.3, pied[1] + d[1] * 0.3, pied[2] + d[2] * 0.3];
+    const milieu = [(pied[0] + bout[0]) / 2 + (r() - 0.5) * 0.04, (pied[1] + bout[1]) / 2, (pied[2] + bout[2]) / 2 + (r() - 0.5) * 0.04];
+    brin(lisser([[pied[0], pied[1] + 0.08, pied[2]], milieu, bout], fin ? 4 : 2), 0.045, 0.038, hex("#97866a"), fin ? 6 : 4, 0.3);
   }
-  return F.geo();
+  // Le tronc : la tige mère continue du pied et monte dans la boule, en zigzag, jusqu'au-dessus du centre. Les tiges en partent à des hauteurs différentes :
+  // rien ne rayonne d'un seul point, il n'y a pas d'étoile au ras du sol. Au fond de la boule, il est sombre.
+  const tronc = zigzag([pied[0], pied[1] + 0.06, pied[2]], [(r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3], 4, 0.24, -1, 0.6, 0.12).pts;
+  brin(tronc, 0.024, 0.014, melC(ton(), coeur, 0.5), fin ? 4 : 3, 0);
+  // Les points d'où sortiront les piquants : les nœuds du pourtour.
+  const ancres = [];
+  // Les tiges : chacune sort du tronc vers son coin de sphère (une spirale régulière, un peu dérangée : la calotte est aussi pleine que le reste),
+  // gagne la coque et la longe en zigzag. À chaque nœud, du côté opposé à la cassure, une branche ; sur les branches, des ramilles.
+  // On ne dessine la tige qu'à partir de la coque : ses départs, droits et sombres, feraient une étoile au milieu ; le fouillis du fond en tient lieu.
+  const nt = 14, rot = r() * 6.283;
+  for (let i = 0; i < nt; i += 1) {
+    // (Un peu plus de tiges vers le bas : elles partent du haut du tronc et ont plus de chemin à faire pour y aller.)
+    const y = 1 - 2 * ((i + 0.2 + r() * 0.6) / nt) ** 0.8, rh = Math.sqrt(Math.max(0, 1 - y * y)), az = rot + i * 2.39996 + (r() - 0.5) * 0.5;
+    const vise = [Math.cos(az) * rh, y, Math.sin(az) * rh];
+    const s = (0.3 + (((i * 3) % nt + r()) / nt) * 0.7) * (tronc.length - 1), s0 = Math.min(tronc.length - 2, Math.floor(s)), f0 = s - s0;
+    const o = [0, 1, 2].map((c) => tronc[s0][c] * (1 - f0) + tronc[s0 + 1][c] * f0);
+    const cote0 = nrm(croix(vise, [r() - 0.5, r() - 0.5, r() - 0.5]));
+    const d0 = [vise[0] * 0.85 - o[0] + cote0[0] * 0.45, vise[1] * 0.85 - o[1] + cote0[1] * 0.45, vise[2] * 0.85 - o[2] + cote0[2] * 0.45];
+    const tige = zigzag(o, d0, 9, 0.21, 0.84 + r() * 0.12, 0.42, 0.25);
+    const tm = ton();
+    const dehors = Math.max(0, tige.pts.findIndex((p) => Math.hypot(p[0], p[1], p[2]) > 0.5));
+    brin(garde(tige.pts.slice(dehors)), 0.022, 0.01, tm, 3);
+    for (let k = 1; k < tige.pts.length - 1; k += 1) {
+      const p = tige.pts[k];
+      if (Math.hypot(p[0], p[1], p[2]) < 0.6) continue;
+      const u = nrm(p), pa = tige.pts[k - 1];
+      const din = nrm([p[0] - pa[0], p[1] - pa[1], p[2] - pa[2]]);
+      const db = tourner(din, u, -(tige.cotes[k] || 1) * (0.5 + r() * 0.6)), leve = (r() - 0.35) * 0.8;
+      // Chaque branche a sa profondeur, du milieu au bord (plus souvent près du bord) : l'entrelacs se fait dans l'épaisseur, sans vide entre le cœur et la coque.
+      const rho = 0.48 + 0.52 * Math.sqrt(r());
+      const tb = r() < 0.15 ? melC(tm, roux, 0.5) : (r() < 0.5 ? tm : ton());
+      const br = zigzag(p, [db[0] + u[0] * leve, db[1] + u[1] * leve, db[2] + u[2] * leve], 5, 0.15, rho, 0.5, 0.3);
+      brin(garde(br.pts), 0.015, 0.006, tb, 3);
+      let premiere = true;
+      for (let j = 1; j < br.pts.length; j += 1) {
+        const q = br.pts[j], u2 = nrm(q), rq = Math.hypot(q[0], q[1], q[2]);
+        if (rq > 0.72) ancres.push(q);
+        if (j === br.pts.length - 1 || r() > 0.55) continue;
+        // Une ramille : deux segments courts et raides, qui sortent vers le bord.
+        const qa = br.pts[j - 1], dq = nrm([q[0] - qa[0], q[1] - qa[1], q[2] - qa[2]]);
+        const dr = tourner(dq, u2, -(br.cotes[j] || 1) * (0.6 + r() * 0.7)), so = 0.35 + r() * 0.65;
+        const ra = zigzag(q, [dr[0] + u2[0] * so, dr[1] + u2[1] * so, dr[2] + u2[2] * so], 2, 0.09, rq + 0.08 + r() * 0.12, 0.7, 0.35);
+        const tt = r() < 0.5 ? tb : ton();
+        if (fin || premiere) brin(garde(ra.pts), 0.0085, 0.0035, tt, 3, 0.5);
+        premiere = false;
+        if (rq > 0.6) ancres.push(ra.pts[1], ra.pts[2]);
+      }
+    }
+  }
+  // Le fond : un fouillis serré de brins courts et cassés, plus gros. C'est lui qui fait le cœur sombre, et le plein de l'ombre ; la version lointaine le garde tout entier.
+  for (let i = 0; i < 62; i += 1) {
+    const a = alea(), r0 = 0.08 + r() * 0.62;
+    const p0 = [a[0] * r0, a[1] * r0 * 0.9 - 0.06, a[2] * r0];
+    const f = zigzag(p0, alea(), 3, 0.13, 0.25 + r() * 0.5, 0.6, 0.3);
+    brin(garde(f.pts), fin ? 0.013 : 0.016, 0.007, ton(), 3, 0);
+  }
+  // Les piquants : de tout petits brins raides sur les nœuds du pourtour, tournés vers dehors. Le bord est un hérissement, pas un cerceau.
+  // Tirés en dernier : la version lointaine, qui n'en a pas, garde exactement la même boule.
+  if (fin) {
+    for (const q of ancres) {
+      if (r() > 0.41) continue;
+      const u = nrm(q), dp = nrm([u[0] * 0.8 + (r() - 0.5) * 1.3, u[1] * 0.8 + (r() - 0.5) * 1.3, u[2] * 0.8 + (r() - 0.5) * 1.3]), l = 0.045 + r() * 0.065;
+      brin([q, [q[0] + dp[0] * l, q[1] + dp[1] * l, q[2] + dp[2] * l]], 0.0045, 0.0018, ton(), 3, 0.8);
+    }
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute("aEp", new THREE.Float32BufferAttribute(E, 3));
+  g.setIndex(I);
+  g.computeBoundingSphere();
+  return g;
 }
 
 // ---------------------------------------------------------------------------------------- les matières
@@ -684,6 +764,8 @@ class Espece {
     this.loinH = loinH;
     this.loinB = loinB;
     this.ombre = o.ombre ?? true;
+    // largeur(h) : l'échelle en travers pour une plante de hauteur h. Un saguaro deux fois plus haut n'est pas deux fois plus gros.
+    this.largeur = o.largeur || null;
     this.dernier = [1e9, 1e9];
   }
   ajoute(x, y, z, s, a, ton) { this.liste.push(x, y, z, s, a, ton[0], ton[1], ton[2]); }
@@ -698,6 +780,7 @@ class Espece {
       pos.set(L[i * 8], L[i * 8 + 1], L[i * 8 + 2]);
       q.setFromAxisAngle(haut, L[i * 8 + 4]);
       sc.setScalar(L[i * 8 + 3]);
+      if (this.largeur) sc.x = sc.z = this.largeur(L[i * 8 + 3]);
       m.compose(pos, q, sc);
       m.toArray(this.mats, i * 16);
     }
@@ -770,7 +853,7 @@ export function flore(libre, qualite = {}) {
   tonsH.forEach((t, i) => E(`herbe${i}`, herbe(401 + i * 13, t, 22 + i * 3), herbe(401 + i * 13, t, 7), mHerbe, 46, 240, { ombre: false }));
   tonsH.slice(0, 2).forEach((t, i) => E(`grande${i}`, herbe(451 + i * 13, t, 44), herbe(451 + i * 13, t, 12), mHerbe, 46, 240, { ombre: false }));
   [0, 1].forEach((i) => E(`broussaille${i}`, broussaille(511 + i * 10, true), broussaille(511 + i * 10, false), mBois, 60, 400));
-  BRAS.forEach((b, i) => E(`saguaro${i}`, saguaro(b, true), saguaro(b, false), mCactus, 170, 3000));
+  BRAS.forEach((b, i) => E(`saguaro${i}`, saguaro(b, true), saguaro(b, false), mCactus, 170, 3000, { largeur: (h) => (0.15 + 0.026 * h) / 0.082 }));
   [0, 1, 2].forEach((i) => E(`figuier${i}`, figuier(701 + i * 11, true), figuier(701 + i * 11, false), mCactus, 90, 900));
   [0, 1, 2].forEach((i) => E(`cholla${i}`, cholla(801 + i * 17, true), cholla(801 + i * 17, false), mCactus, 90, 900));
   [0, 1].forEach((i) => E(`chamisa${i}`, chamisa(901 + i * 19, true), chamisa(901 + i * 19, false), mFeuille, 90, 800));

@@ -518,7 +518,7 @@ export function plantes() {
   const saguaros = [], josues = [], rochers = [];
   // Les saguaros, en colonies, de plus en plus nombreux quand on s'éloigne : on en voit des milliers de haut, disent ceux qui y sont allés.
   tire(1500, 92, 1600, 2.2, (x, z) => fbm(x * 0.007 + 3, z * 0.007, 3) > 0.47, (x, z) => {
-    saguaros.push({ x, z, h: 3.2 + r() * 4.8, v: Math.floor(r() * 4), solide: Math.hypot(x, z) < 520 });
+    saguaros.push({ x, z, h: 2.6 + r() * 3.4, v: Math.floor(r() * 4), solide: Math.hypot(x, z) < 520 });
   });
   // Trois tout près : on les voit depuis le dispensaire, comme sur le dessin.
   for (const [px, py] of [[40, 440], [20, 500], [12, 395]]) {

@@ -6,86 +6,126 @@ import * as K from "./kit.js";
 import { Fabrique, lisser, peauVolume, fond, creuse, ovoide as ov, fuseau as fu } from "./fabrique.js";
 
 // ---------------------------------------------------------------------------------------- l'anatomie, en mètres : les pieds à y = 0, la tête vers +x
+/* Les membres d'un cheval de selle de l'Ouest : des avant-bras musclés qui s'affinent vers un genou plat et large, des canons courts et secs
+   (l'os devant, le tendon derrière, aplatis sur les côtés), un boulet bien dessiné avec son ergot, un paturon incliné, un sabot net. */
 const jambesAvant = (x, y, z) => {
-  let d = fu(x, y, z, 0.6, 1.12, 0.17, 0.485, 0.9, 0.17, 0.125, 0.098);        // le bras
-  d = fond(d, ov(x, y, z, 0.49, 0.78, 0.168, 0.092, 0.17, 0.078), 0.05);        // l'avant-bras, musclé
-  d = fond(d, fu(x, y, z, 0.485, 0.9, 0.165, 0.505, 0.54, 0.155, 0.078, 0.042), 0.04);
-  d = fond(d, ov(x, y, z, 0.508, 0.5, 0.155, 0.056, 0.062, 0.05), 0.03);        // le genou
-  d = fond(d, fu(x, y, z, 0.508, 0.45, 0.155, 0.508, 0.2, 0.155, 0.031, 0.029), 0.02);  // le canon
-  d = fond(d, fu(x, y, z, 0.484, 0.43, 0.155, 0.48, 0.19, 0.155, 0.019, 0.021), 0.016); // le tendon derrière
-  d = fond(d, ov(x, y, z, 0.5, 0.163, 0.155, 0.048, 0.048, 0.04), 0.02);        // le boulet
-  d = fond(d, fu(x, y, z, 0.507, 0.155, 0.155, 0.545, 0.08, 0.155, 0.034, 0.043), 0.014); // le paturon
+  let d = fu(x, y, z, 0.625, 1.125, 0.138, 0.49, 0.9, 0.145, 0.085, 0.078);     // le bras, de la pointe de l'épaule au coude
+  d = fond(d, ov(x, y, z, 0.432, 0.895, 0.148, 0.05, 0.055, 0.045), 0.04);      // la pointe du coude
+  d = fond(d, ov(x, y, z, 0.497, 0.775, 0.148, 0.074, 0.13, 0.062), 0.05);      // l'avant-bras : ses muscles, en haut
+  d = fond(d, fu(x, y, z, 0.49, 0.86, 0.146, 0.508, 0.5, 0.134, 0.066, 0.037, 1.12), 0.045);
+  d = fond(d, ov(x, y, z, 0.51, 0.455, 0.133, 0.047, 0.052, 0.044), 0.025);     // le genou, plat devant
+  d = fond(d, ov(x, y, z, 0.468, 0.468, 0.133, 0.024, 0.032, 0.024), 0.02);     // l'os crochu, derrière le genou
+  d = fond(d, fu(x, y, z, 0.513, 0.42, 0.131, 0.511, 0.2, 0.128, 0.03, 0.027, 1.22), 0.018);    // le canon
+  d = fond(d, fu(x, y, z, 0.478, 0.4, 0.131, 0.474, 0.19, 0.128, 0.018, 0.021, 1.3), 0.014);    // le tendon derrière
+  d = fond(d, ov(x, y, z, 0.502, 0.163, 0.128, 0.05, 0.046, 0.041), 0.018);     // le boulet
+  d = fond(d, ov(x, y, z, 0.462, 0.148, 0.128, 0.024, 0.028, 0.024), 0.014);    // l'ergot
+  d = fond(d, fu(x, y, z, 0.51, 0.155, 0.128, 0.545, 0.085, 0.128, 0.033, 0.042), 0.012); // le paturon, incliné
   // Le sabot : un cône tronqué, coupé net au sol et en haut.
-  const sabot = Math.max(fu(x, y, z, 0.55, 0.09, 0.155, 0.566, 0, 0.155, 0.052, 0.079), -y);
+  const sabot = Math.max(fu(x, y, z, 0.55, 0.092, 0.128, 0.567, 0, 0.128, 0.05, 0.077), -y);
   return fond(d, sabot, 0.006);
 };
 const jambesArriere = (x, y, z) => {
-  let d = ov(x, y, z, -0.5, 0.97, 0.175, 0.225, 0.3, 0.128);                    // la cuisse
-  d = fond(d, ov(x, y, z, -0.43, 0.91, 0.19, 0.088, 0.1, 0.085), 0.05);         // le grasset
-  d = fond(d, fu(x, y, z, -0.48, 0.9, 0.175, -0.68, 0.59, 0.158, 0.112, 0.05), 0.05);   // la jambe
-  d = fond(d, fu(x, y, z, -0.62, 0.8, 0.158, -0.765, 0.61, 0.158, 0.03, 0.02), 0.03);   // le tendon d'Achille
-  d = fond(d, ov(x, y, z, -0.7, 0.555, 0.158, 0.07, 0.078, 0.05), 0.03);        // le jarret
-  d = fond(d, ov(x, y, z, -0.768, 0.6, 0.158, 0.03, 0.036, 0.026), 0.022);      // sa pointe
-  d = fond(d, fu(x, y, z, -0.69, 0.5, 0.158, -0.657, 0.2, 0.158, 0.035, 0.03), 0.02);   // le canon
-  d = fond(d, fu(x, y, z, -0.712, 0.48, 0.158, -0.68, 0.19, 0.158, 0.019, 0.021), 0.016);
-  d = fond(d, ov(x, y, z, -0.664, 0.163, 0.158, 0.049, 0.048, 0.041), 0.02);    // le boulet
-  d = fond(d, fu(x, y, z, -0.655, 0.155, 0.158, -0.62, 0.08, 0.158, 0.035, 0.043), 0.014);
-  const sabot = Math.max(fu(x, y, z, -0.615, 0.09, 0.158, -0.6, 0, 0.158, 0.052, 0.076), -y);
+  let d = ov(x, y, z, -0.52, 0.98, 0.17, 0.22, 0.3, 0.125);                     // la cuisse
+  d = fond(d, ov(x, y, z, -0.42, 0.925, 0.185, 0.08, 0.095, 0.078), 0.05);      // le grasset
+  d = fond(d, fu(x, y, z, -0.48, 0.9, 0.168, -0.69, 0.575, 0.145, 0.108, 0.046), 0.05); // la jambe (le gigot)
+  d = fond(d, ov(x, y, z, -0.6, 0.78, 0.152, 0.075, 0.12, 0.058), 0.05);        // ses muscles, derrière
+  d = fond(d, fu(x, y, z, -0.63, 0.81, 0.15, -0.77, 0.595, 0.142, 0.028, 0.02), 0.03);  // la corde du jarret
+  d = fond(d, ov(x, y, z, -0.7, 0.535, 0.14, 0.066, 0.072, 0.048), 0.03);       // le jarret
+  d = fond(d, ov(x, y, z, -0.772, 0.588, 0.142, 0.03, 0.036, 0.026), 0.022);    // sa pointe
+  d = fond(d, fu(x, y, z, -0.692, 0.48, 0.136, -0.661, 0.2, 0.13, 0.032, 0.028, 1.2), 0.02);   // le canon
+  d = fond(d, fu(x, y, z, -0.718, 0.47, 0.136, -0.69, 0.19, 0.13, 0.018, 0.021, 1.3), 0.016);  // le tendon
+  d = fond(d, ov(x, y, z, -0.664, 0.163, 0.13, 0.05, 0.047, 0.042), 0.018);     // le boulet
+  d = fond(d, ov(x, y, z, -0.705, 0.148, 0.13, 0.024, 0.028, 0.024), 0.014);    // l'ergot
+  d = fond(d, fu(x, y, z, -0.656, 0.155, 0.13, -0.62, 0.085, 0.13, 0.034, 0.042), 0.012);
+  const sabot = Math.max(fu(x, y, z, -0.615, 0.092, 0.13, -0.6, 0, 0.13, 0.05, 0.074), -y);
   return fond(d, sabot, 0.006);
 };
+/* Le tronc d'un quarter horse : un garrot marqué, un dos court qui plonge à peine, un rein solide, une croupe ronde en deux masses ;
+   un coffre profond mais un poitrail étroit entre les bras, des épaules plates et couchées. */
 const cheveDuCorps = (x, y, z) => {
-  let d = ov(x, y, z, 0.1, 1.17, 0, 0.56, 0.335, 0.305);                        // le coffre
-  d = fond(d, ov(x, y, z, 0.46, 1.12, 0, 0.3, 0.345, 0.26), 0.09);              // le poitrail
-  d = fond(d, ov(x, y, z, -0.04, 1.07, 0, 0.5, 0.25, 0.29), 0.1);               // le ventre
-  d = fond(d, ov(x, y, z, -0.5, 1.21, 0, 0.375, 0.335, 0.3), 0.1);              // l'arrière-main
-  d = fond(d, ov(x, y, z, -0.47, 1.36, 0.075, 0.3, 0.145, 0.15), 0.09);         // la croupe, en deux masses
-  d = fond(d, fu(x, y, z, 0.3, 1.39, 0, -0.32, 1.39, 0, 0.13, 0.15, 1.15), 0.09);       // le dos
-  d = fond(d, fu(x, y, z, 0.18, 1.41, 0, 0.47, 1.45, 0, 0.1, 0.075, 1.7), 0.07);        // le garrot
-  d = fond(d, ov(x, y, z, 0.46, 1.22, 0.205, 0.17, 0.3, 0.07), 0.06);           // l'épaule
-  d = fond(d, ov(x, y, z, 0.71, 1.06, 0.085, 0.095, 0.145, 0.085), 0.05);       // les pectoraux
-  d = fond(d, ov(x, y, z, -0.79, 1.2, 0.09, 0.09, 0.16, 0.1), 0.06);            // la fesse
-  // Le creux du flanc et la gouttière entre les pectoraux.
-  d = creuse(d, ov(x, y, z, -0.2, 0.98, 0.33, 0.11, 0.09, 0.05), 0.08);
-  d = creuse(d, ov(x, y, z, 0.8, 1.06, 0, 0.09, 0.14, 0.018), 0.04);
+  let d = ov(x, y, z, 0.05, 1.165, 0, 0.56, 0.345, 0.278);                      // le coffre
+  d = fond(d, ov(x, y, z, 0.5, 1.14, 0, 0.27, 0.3, 0.19), 0.1);                 // le poitrail, étroit
+  d = fond(d, ov(x, y, z, -0.08, 1.05, 0, 0.45, 0.24, 0.268), 0.1);             // le ventre
+  d = fond(d, ov(x, y, z, -0.5, 1.22, 0, 0.36, 0.33, 0.27), 0.1);               // l'arrière-main
+  d = fond(d, ov(x, y, z, -0.47, 1.385, 0.082, 0.3, 0.165, 0.145), 0.09);       // la croupe, en deux masses
+  d = fond(d, ov(x, y, z, -0.76, 1.23, 0.092, 0.11, 0.18, 0.1), 0.06);          // la fesse
+  d = fond(d, fu(x, y, z, 0.22, 1.385, 0, -0.32, 1.39, 0, 0.135, 0.15, 1.15), 0.09);    // le dos, court
+  d = fond(d, fu(x, y, z, 0.06, 1.42, 0, 0.31, 1.5, 0, 0.1, 0.1, 2.4), 0.06);           // le garrot : une arête étroite, le point le plus haut du dos
+  d = fond(d, fu(x, y, z, 0.36, 1.43, 0.15, 0.6, 1.19, 0.162, 0.085, 0.075, 2.1), 0.09);   // l'épaule, plate et couchée
+  d = fond(d, ov(x, y, z, 0.41, 1.02, 0.17, 0.11, 0.13, 0.075), 0.06);          // le triceps, au-dessus du coude
+  d = fond(d, ov(x, y, z, 0.72, 1.065, 0.07, 0.075, 0.125, 0.07), 0.06);        // les pectoraux
+  d = fond(d, ov(x, y, z, 0.74, 1.14, 0, 0.055, 0.06, 0.07), 0.06);             // la pointe du poitrail
+  // Le creux du flanc, le passage de sangle derrière le coude. Pas de gouttière entre les pectoraux : de face, elle faisait une tache d'encre.
+  d = creuse(d, ov(x, y, z, -0.24, 0.98, 0.31, 0.11, 0.09, 0.05), 0.08);
+  d = creuse(d, ov(x, y, z, 0.33, 0.86, 0.2, 0.06, 0.05, 0.1), 0.05);
   // Le flanc remonte vers l'arrière : un cheval n'a pas le ventre plat d'un tonneau.
-  d = creuse(d, ov(x, y, z, -0.43, 0.82, 0, 0.27, 0.15, 0.34), 0.1);
+  d = creuse(d, ov(x, y, z, -0.45, 0.82, 0, 0.27, 0.15, 0.34), 0.1);
   return d;
 };
+/* L'encolure : large à la base, fondue dans les épaules ; rouée sur le dessus (la crête bombe au-dessus de la droite garrot-nuque) ; plus fine à la gorge.
+   Aplatie sur les côtés, comme une vraie encolure, et non un tuyau. */
 const encolure = (x, y, z) => {
-  let d = fu(x, y, z, 0.58, 1.3, 0, 1.06, 1.8, 0, 0.238, 0.115, 1.5);
-  d = fond(d, fu(x, y, z, 0.45, 1.48, 0, 1.05, 1.95, 0, 0.075, 0.05, 2.2), 0.06);       // le bord supérieur
-  d = fond(d, fu(x, y, z, 0.72, 1.14, 0, 1.03, 1.68, 0, 0.09, 0.05, 1.8), 0.07);        // la gorge
+  // La base est assez fine pour que le collier, qui l'entoure, garde sa taille : c'est l'épaule qui l'élargit, pas l'encolure.
+  let d = fu(x, y, z, 0.49, 1.33, 0, 0.78, 1.62, 0, 0.22, 0.16, 1.5);
+  d = fond(d, fu(x, y, z, 0.78, 1.62, 0, 1.02, 1.86, 0, 0.16, 0.115, 1.6), 0.08);
+  // La crête : elle sort du garrot plus bas que lui (le garrot se détache), monte vite, puis s'arrondit vers la nuque.
+  d = fond(d, fu(x, y, z, 0.52, 1.515, 0, 0.66, 1.67, 0, 0.042, 0.07, 2.3), 0.07);
+  d = fond(d, fu(x, y, z, 0.66, 1.67, 0, 0.86, 1.81, 0, 0.07, 0.065, 2.3), 0.07);
+  d = fond(d, fu(x, y, z, 0.86, 1.81, 0, 1.0, 1.89, 0, 0.065, 0.058, 2.25), 0.06);
+  d = fond(d, fu(x, y, z, 1.0, 1.89, 0, 1.14, 1.955, 0, 0.058, 0.05, 2.2), 0.06);
+  d = fond(d, fu(x, y, z, 0.765, 1.245, 0, 0.98, 1.67, 0, 0.056, 0.055, 1.6), 0.07);      // la gorge, le dessous : fine là où pose le collier
   return d;
 };
-// La tête est un peu raccourcie (un cheval a la tête plus courte qu'on ne la dessine d'instinct) : on la calcule à l'échelle, autour de la nuque.
-const TETE_E = 0.935, TETE_X = 1.1, TETE_Y = 1.95;
-const teteBrute = (x, y, z) => {
-  let d = ov(x, y, z, 1.145, 1.87, 0, 0.15, 0.122, 0.102);                      // le crâne
-  d = fond(d, ov(x, y, z, 1.125, 1.755, 0, 0.13, 0.13, 0.085), 0.05);           // la ganache, pleine et ronde au bas de la joue
-  d = fond(d, fu(x, y, z, 1.17, 1.88, 0, 1.51, 1.53, 0, 0.083, 0.052, 1.22), 0.05);     // le chanfrein, plus fin vers le nez
-  d = fond(d, fu(x, y, z, 1.19, 1.73, 0, 1.46, 1.47, 0, 0.052, 0.044, 1.5), 0.05);      // le dessous de la mâchoire
-  d = fond(d, ov(x, y, z, 1.53, 1.49, 0, 0.078, 0.082, 0.07), 0.035);           // le bout du nez
-  d = fond(d, ov(x, y, z, 1.53, 1.43, 0, 0.06, 0.034, 0.052), 0.016);           // les lèvres
-  d = fond(d, ov(x, y, z, 1.195, 1.885, 0.094, 0.044, 0.032, 0.026), 0.03);     // l'arcade
-  d = fond(d, ov(x, y, z, 1.3, 1.69, 0.062, 0.1, 0.045, 0.03), 0.04);           // l'os de la joue, qui court de l'œil vers le nez
-  d = fond(d, ov(x, y, z, 1.562, 1.508, 0.05, 0.026, 0.03, 0.02), 0.012);       // les ailes du nez
-  d = creuse(d, ov(x, y, z, 1.585, 1.51, 0.052, 0.013, 0.02, 0.011), 0.01);     // les naseaux, ouverts
-  d = creuse(d, ov(x, y, z, 1.526, 1.455, 0, 0.06, 0.006, 0.07), 0.01);         // la commissure des lèvres
-  // Les oreilles : en feuille, larges au tiers du bas, la pointe un peu rentrée vers l'avant.
-  d = fond(d, ov(x, y, z, 1.066, 2.03, 0.058, 0.026, 0.052, 0.036), 0.02);
-  d = fond(d, ov(x, y, z, 1.054, 2.085, 0.062, 0.019, 0.05, 0.027), 0.02);
-  d = fond(d, ov(x, y, z, 1.046, 2.135, 0.062, 0.011, 0.035, 0.015), 0.015);
+/* La tête est dessinée dans son propre repère : X le long du chanfrein, de la nuque vers le bout du nez ; Y vers le front (le dessus) ; z sur le côté.
+   C'est un coin : une ganache pleine et ronde, un chanfrein droit, un bout du nez large et épais, des naseaux évasés, un menton.
+   La nuque est en TETE, le chanfrein descend de 47° : la commissure (le mors) tombe là où vie.js attache les rênes. */
+const TETE = { x: 1.145, y: 2.0, a: -0.82 };
+const TU = [Math.cos(TETE.a), Math.sin(TETE.a)], TV = [-Math.sin(TETE.a), Math.cos(TETE.a)];
+const enTete = (x, y) => [(x - TETE.x) * TU[0] + (y - TETE.y) * TU[1], (x - TETE.x) * TV[0] + (y - TETE.y) * TV[1]];
+const horsTete = (X, Y) => [TETE.x + X * TU[0] + Y * TV[0], TETE.y + X * TU[1] + Y * TV[1]];
+// Dans ce repère : l'œil (sur le côté, sous l'arcade, au tiers de la tête) et le mors (à la commissure).
+const OEIL = [0.225, -0.09, 0.1], MORS = [0.47, -0.138, 0.064];
+const teteBrute = (X, Y, z) => {
+  let d = ov(X, Y, z, 0.115, -0.075, 0, 0.15, 0.09, 0.097);                     // le crâne
+  d = fond(d, ov(X, Y, z, 0.2, -0.03, 0, 0.12, 0.05, 0.102), 0.05);             // le front, large et plat
+  d = fond(d, ov(X, Y, z, 0.215, -0.06, 0.086, 0.042, 0.032, 0.03), 0.03);      // l'arcade, au-dessus de l'œil
+  d = fond(d, ov(X, Y, z, 0.235, -0.1, 0.052, 0.065, 0.055, 0.048), 0.06);      // l'orbite : l'œil est sur le côté, mais on le voit de face
+  d = fond(d, ov(X, Y, z, 0.15, -0.23, 0, 0.14, 0.13, 0.078), 0.06);            // la ganache
+  d = fond(d, ov(X, Y, z, 0.17, -0.22, 0.034, 0.122, 0.115, 0.058), 0.05);      // la joue, ronde
+  d = fond(d, fu(X, Y, z, 0.22, -0.055, 0, 0.47, -0.05, 0, 0.062, 0.05, 0.85), 0.06);     // le chanfrein, droit
+  d = fond(d, fu(X, Y, z, 0.24, -0.16, 0, 0.47, -0.105, 0, 0.08, 0.05, 1.15), 0.06);      // la mâchoire du haut
+  d = fond(d, fu(X, Y, z, 0.2, -0.27, 0, 0.47, -0.158, 0, 0.065, 0.03, 1.25), 0.06);      // la mâchoire du bas
+  d = fond(d, ov(X, Y, z, 0.505, -0.085, 0, 0.075, 0.072, 0.07), 0.04);         // le bout du nez, large
+  d = fond(d, ov(X, Y, z, 0.535, -0.058, 0.044, 0.035, 0.04, 0.03), 0.02);      // les ailes du nez
+  d = fond(d, ov(X, Y, z, 0.543, -0.118, 0, 0.046, 0.036, 0.058), 0.025);       // la lèvre du haut, douce
+  d = fond(d, ov(X, Y, z, 0.515, -0.157, 0, 0.045, 0.027, 0.045), 0.02);        // la lèvre du bas
+  d = fond(d, ov(X, Y, z, 0.47, -0.172, 0, 0.04, 0.03, 0.037), 0.03);           // le menton
+  d = fond(d, fu(X, Y, z, 0.22, -0.13, 0.08, 0.38, -0.115, 0.06, 0.02, 0.012), 0.04);    // la crête de la joue, sous l'œil
+  d = creuse(d, ov(X, Y, z, 0.56, -0.062, 0.047, 0.018, 0.027, 0.014), 0.012);  // les naseaux, ouverts
+  d = creuse(d, ov(X, Y, z, 0.53, -0.138, 0, 0.065, 0.006, 0.072), 0.008);      // la bouche
+  d = creuse(d, ov(X, Y, z, 0.14, -0.035, 0.1, 0.035, 0.025, 0.02), 0.02);      // la salière, au-dessus de l'œil
+  d = creuse(d, ov(X, Y, z, 0.25, -0.33, 0, 0.13, 0.045, 0.026), 0.03);         // l'auge, entre les ganaches
   return d;
 };
-const tete = (x, y, z) => teteBrute(TETE_X + (x - TETE_X) / TETE_E, TETE_Y + (y - TETE_Y) / TETE_E, z / TETE_E) * TETE_E;
+// Les oreilles : en feuille, larges au tiers du bas, la pointe un peu rentrée vers l'avant. Dans le repère du cheval.
+const oreilles = (x, y, z) => {
+  let d = ov(x, y, z, 1.13, 2.04, 0.058, 0.026, 0.05, 0.034);
+  d = fond(d, ov(x, y, z, 1.119, 2.093, 0.062, 0.019, 0.048, 0.026), 0.02);
+  return fond(d, ov(x, y, z, 1.112, 2.143, 0.062, 0.011, 0.034, 0.015), 0.015);
+};
+const tete = (x, y, z) => { const [X, Y] = enTete(x, y); return fond(teteBrute(X, Y, z), oreilles(x, y, z), 0.025); };
 const dock = (x, y, z) => fu(x, y, z, -0.8, 1.41, 0, -0.93, 1.2, 0, 0.056, 0.036);
+// La distance à un segment : chaque partie n'est calculée que si la capsule qui l'englobe est assez près pour compter (bien plus rapide, même peau).
+const capsule = (x, y, z, ax, ay, az, bx, by, bz) => fu(x, y, z, ax, ay, az, bx, by, bz, 0, 0);
 const toutCheval = (x, y, zz) => {
   const z = Math.abs(zz);
-  let d = cheveDuCorps(x, y, z);
-  if (x > 0.25) d = fond(d, jambesAvant(x, y, z), 0.05);
-  if (x < 0.02) d = fond(d, jambesArriere(x, y, z), 0.05);
-  if (x > 0.3) d = fond(d, encolure(x, y, z), 0.09);
-  if (x > 0.9) d = fond(d, tete(x, y, z), 0.05);
+  // Loin du tronc (la tête, le bas des jambes), sa capsule suffit : elle ne fondra avec rien.
+  const tronc = capsule(x, y, z, -0.62, 1.2, 0, 0.55, 1.2, 0) - 0.45;
+  let d = tronc > 0.3 ? tronc : cheveDuCorps(x, y, z);
+  if (x > 0.25 && capsule(x, y, z, 0.56, 1.15, 0.14, 0.54, 0, 0.13) - 0.2 < d + 0.12) d = fond(d, jambesAvant(x, y, z), 0.065);
+  if (x < 0.02 && capsule(x, y, z, -0.52, 1.1, 0.16, -0.64, 0, 0.13) - 0.3 < d + 0.12) d = fond(d, jambesArriere(x, y, z), 0.05);
+  if (x > 0.12 && capsule(x, y, z, 0.45, 1.35, 0, 1.05, 1.86, 0) - 0.38 < d + 0.15) d = fond(d, encolure(x, y, z), 0.09);
+  if (x > 0.82 && Math.hypot(x - 1.212, y - 1.679, z) - 0.5 < d + 0.1) d = fond(d, tete(x, y, z), 0.045);
   if (x < -0.6) d = fond(d, dock(x, y, z), 0.04);
   return d;
 };
@@ -96,17 +136,18 @@ const OS = [
   ["racine", null, 0, 1.2, 0, [0.15, 1.2, 0]],
   ["avant", "racine", 0.15, 1.25, 0, [0.55, 1.25, 0]],
   ["arriere", "racine", -0.15, 1.25, 0, [-0.65, 1.25, 0]],
-  ["cou0", "avant", 0.62, 1.35, 0, [0.85, 1.62, 0]],
-  ["cou1", "cou0", 0.85, 1.62, 0, [1.08, 1.9, 0]],
-  ["tete", "cou1", 1.08, 1.9, 0, [1.5, 1.5, 0]],
-  ["oreilleG", "tete", 1.07, 1.98, 0.058, [1.04, 2.17, 0.066]],
-  ["oreilleD", "tete", 1.07, 1.98, -0.058, [1.04, 2.17, -0.066]],
+  // L'os de la tête part du haut de l'encolure, juste derrière la nuque : vie.js prend la bouche à (0.42, -0.42) de lui.
+  ["cou0", "avant", 0.56, 1.37, 0, [0.78, 1.67, 0]],
+  ["cou1", "cou0", 0.78, 1.67, 0, [0.945, 1.982, 0]],
+  ["tete", "cou1", 0.945, 1.982, 0, [1.42, 1.56, 0]],
+  ["oreilleG", "tete", 1.13, 2.005, 0.058, [1.11, 2.175, 0.066]],
+  ["oreilleD", "tete", 1.13, 2.005, -0.058, [1.11, 2.175, -0.066]],
   ["queue0", "arriere", -0.8, 1.41, 0, [-0.95, 1.14, 0]],
   ["queue1", "queue0", -0.95, 1.14, 0, [-1.0, 0.72, 0]],
   ["queue2", "queue1", -1.0, 0.72, 0, [-0.98, 0.2, 0]],
 ];
-const JOINTS_AV = { E: [0.6, 1.14, 0.17], C: [0.485, 0.9, 0.165], G: [0.508, 0.5, 0.155], B: [0.505, 0.165, 0.155], F: [0.56, 0.02, 0.155] };
-const JOINTS_AR = { E: [-0.5, 1.24, 0.17], C: [-0.44, 0.91, 0.175], G: [-0.697, 0.555, 0.158], B: [-0.662, 0.165, 0.158], F: [-0.6, 0.02, 0.158] };
+const JOINTS_AV = { E: [0.61, 1.14, 0.142], C: [0.487, 0.885, 0.146], G: [0.51, 0.455, 0.133], B: [0.505, 0.165, 0.128], F: [0.56, 0.02, 0.128] };
+const JOINTS_AR = { E: [-0.5, 1.24, 0.165], C: [-0.43, 0.925, 0.175], G: [-0.7, 0.535, 0.14], B: [-0.664, 0.165, 0.13], F: [-0.6, 0.02, 0.13] };
 for (const [c, s] of [["G", 1], ["D", -1]]) {
   for (const [l, J, parent] of [["A", JOINTS_AV, "avant"], ["R", JOINTS_AR, "arriere"]]) {
     const p = (q) => [q[0], q[1], q[2] * s];
@@ -132,8 +173,8 @@ function poidsDe(x, y, z) {
   for (let i = 0; i < OS.length; i += 1) {
     const o = OS[i];
     const n = o[0];
-    if (n === "oreilleG" && !(z > 0.02 && y > 1.96)) continue;
-    if (n === "oreilleD" && !(z < -0.02 && y > 1.96)) continue;
+    if (n === "oreilleG" && !(z > 0.03 && y > 2.0 && x > 1.06)) continue;
+    if (n === "oreilleD" && !(z < -0.03 && y > 2.0 && x > 1.06)) continue;
     if (/^[ECGB][AR]/.test(n) && n[2] !== cote) continue;
     // Le haut d'un membre tire moins sur le tronc que le tronc sur lui.
     let d = dSeg(x, y, z, o);
@@ -205,8 +246,9 @@ function couleurPeau(r, x, y, zz, ao, fin = 1) {
   const ton = 1 + dents(x, y, zz, 5.5) * 0.045;
   c = [c[0] * ton, c[1] * ton, c[2] * ton];
   if (r.raie) c = melange(c, r.crins, pasDouce(0.035, 0.012, z) * pasDouce(1.34, 1.4, y) * (x < 0.5 ? 1 : 0));
-  // Le corps proprement dit : ni les jambes ni la tête ni le haut du cou ne portent les mêmes marques.
-  const corps = pasDouce(0.72, 0.98, y) * (1 - pasDouce(0.68, 1.0, x) * 0.6) * (1 - pasDouce(1.0, 1.08, x));
+  // Le corps proprement dit : ni les jambes ni la tête ni le haut du cou ne portent les mêmes marques. La tête se reconnaît dans son repère.
+  const T = x > 0.82 && y > 1.25 ? enTete(x, y) : null;
+  const corps = pasDouce(0.72, 0.98, y) * (1 - pasDouce(0.68, 1.0, x) * 0.6) * (1 - (T ? pasDouce(-0.08, 0, T[0]) : 0));
   if (r.pommele) {
     // Le gris pommelé : des anneaux sombres autour de taches plus claires. Plus on est loin, plus les anneaux sont gros et doux.
     const f = 15 / fin;
@@ -246,26 +288,27 @@ function couleurPeau(r, x, y, zz, ao, fin = 1) {
     c = b ? [0.3, 0.22, 0.14] : [0.06, 0.05, 0.045];
     c = melange(c, [c[0] * 1.5 + 0.02, c[1] * 1.5 + 0.02, c[2] * 1.5 + 0.02], pasDouce(0.075, 0.098, y) * 0.6);
   }
-  // La tête : la liste, le bout du nez, le dedans des oreilles.
-  if (x > 1.03) {
+  // La tête, dans son repère : la liste, le bout du nez, le tour de l'œil, les naseaux, le dedans des oreilles.
+  if (T && T[0] > -0.06) {
+    const [X, Y] = T;
     if (r.liste > 0) {
-      const u = (x - 1.1) / 0.45;
-      const large = r.liste >= 1 ? 0.016 + (u > 0.75 ? 0.02 : 0) : (u < 0.28 ? 0.024 : -1);
-      if (z < large && y > 1.5 - (x - 1.5) * 0.4 && x < 1.55) c = melange(c, BLANC, 1);
+      // Une liste qui court sur le chanfrein et s'élargit entre les naseaux ; une simple étoile au front si elle est courte.
+      const large = r.liste >= 1 ? 0.017 + pasDouce(0.42, 0.52, X) * 0.024 : (X > 0.15 && X < 0.26 ? 0.024 : -1);
+      if (z < large && X > 0.12 && Y > -0.06 - pasDouce(0.47, 0.56, X) * 0.07) c = melange(c, BLANC, 1);
     }
-    // Le museau plus sombre.
-    const nez = pasDouce(1.44, 1.52, x);
-    c = melange(c, [0.05, 0.04, 0.04], nez * 0.82);
+    // Le museau plus sombre, la peau fine et sans poil des lèvres et des naseaux.
+    c = melange(c, [0.06, 0.045, 0.04], pasDouce(0.455, 0.535, X) * 0.78);
     // Le tour de l'œil : la paupière et le creux sous l'œil sont plus foncés.
-    const oeil = Math.hypot(x - 1.194, (y - 1.842) * 1.1, (z - 0.085) * 0.8);
-    c = melange(c, [c[0] * 0.45, c[1] * 0.42, c[2] * 0.42], pasDouce(0.045, 0.024, oeil) * 0.6);
+    const oeil = Math.hypot(X - OEIL[0], (Y - OEIL[1]) * 1.1, (z - OEIL[2]) * 0.8);
+    c = melange(c, [c[0] * 0.45, c[1] * 0.42, c[2] * 0.42], pasDouce(0.048, 0.026, oeil) * 0.6);
     // Les naseaux, la bouche : de petites ombres nettes.
-    if (x > 1.545 && Math.abs(y - 1.508) < 0.024 && z > 0.032) c = [0.008, 0.006, 0.006];
-    if (x > 1.45 && y < 1.43 && z < 0.05) c = melange(c, [0.05, 0.04, 0.04], 0.5);
-    if (y > 1.99) c = melange(c, [c[0] * 0.5, c[1] * 0.48, c[2] * 0.48], 0.6);
+    if (Math.hypot((X - 0.562) / 0.02, (Y + 0.062) / 0.03, (z - 0.047) / 0.017) < 1.15) c = [0.008, 0.006, 0.006];
+    if (X > 0.43 && Y < -0.14) c = melange(c, [0.05, 0.04, 0.04], 0.5);
   }
-  // Les creux des muscles restent sombres : on les lit sans dépendre de la lumière.
-  const k = 0.68 + 0.32 * ao;
+  if (y > 2.02 && z > 0.03 && x > 1.06) c = melange(c, [c[0] * 0.5, c[1] * 0.48, c[2] * 0.48], 0.6);
+  // Les creux des muscles restent sombres : on les lit sans dépendre de la lumière. Sur la tête, à peine : ses creux sont petits, ils feraient des taches.
+  const surTete = T ? pasDouce(-0.1, 0.02, T[0]) : 0;
+  const k = 0.68 + 0.32 * ao + surTete * 0.2 * (1 - ao);
   return [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)];
 }
 // ---------------------------------------------------------------------------------------- crins, bride, selle, harnais : tout ce qui n'est pas de la peau
@@ -275,35 +318,77 @@ const alea = (i, k) => { const n = Math.sin(i * 12.9898 + k * 78.233) * 43758.54
 const degrade = (n, a, b, tonalite) => Array.from({ length: n }, (_, k) => { const g = tonalite * (a + (b - a) * (k / (n - 1))); return [g, g, g]; });
 function crins(F, projeter, lod, court = false) {
   const grand = lod === 0;
-  // La crinière : des mèches plates qui partent de la crête, retombent sur le côté de l'encolure en s'y collant, et se lèvent un peu au bout.
-  // Elles se recouvrent comme des tuiles, du garrot à la nuque, avec des longueurs et des teintes qui varient.
-  const N = grand ? 56 : 30;
-  for (let i = 0; i < N; i += 1) {
-    const t = i / (N - 1);
-    const cote = i % 8 === 5 ? -1 : 1;
-    const L = (0.34 - 0.15 * t) * (0.8 + 0.4 * alea(i, 1)) * (court ? 0.4 + 0.6 * pasDouce(0, 0.5, t) : 1);
-    const x = 0.5 + t * 0.55 + (alea(i, 2) - 0.5) * 0.01, y = 1.58 + t * 0.42;
-    const h = projeter(x, y + 0.14, 0, 0);
-    const ond = (alea(i, 3) - 0.5) * 0.05, dec = 0.012 + alea(i, 4) * 0.014;
-    const lar = (grand ? 0.027 : 0.042) * (0.85 + 0.35 * alea(i, 5));
+  /* La crinière : des mèches effilées, chacune faite de crins fins qui partent côte à côte d'un bout de la crête et se rejoignent en pointe.
+     Elles passent par-dessus la crête, tombent sur le côté gauche de l'encolure en s'y couchant et se recouvrent ; leurs pointes s'en écartent un peu.
+     Dessous, une nappe de crins plus larges et plus sombres : de loin, c'est elle qu'on lit, une seule masse ; de près, les mèches. */
+  const CRETE = [0.833, 0.553];   // le long de la crête, vers la nuque
+  const longueur = (t, a) => (0.37 - 0.16 * t) * (0.76 + 0.48 * a) * (court ? 0.4 + 0.6 * pasDouce(0, 0.5, t) : 1);
+  // Le chemin d'une mèche : de la crête (t : 0 au garrot, 1 à la nuque) à sa pointe, sur le côté s. o la décale le long de la crête,
+  // à la racine plus qu'à la pointe (les crins d'une mèche se rejoignent) ; couche l'écarte de la peau (les mèches se posent les unes sur les autres).
+  // Un point du dessus de la crête. On s'arrête un peu avant la nuque : plus loin, la projection accrochait l'intérieur des oreilles.
+  const crete = (t, marge) => projeter(0.4 + t * 0.66, 1.65 + t * 0.35, 0, marge);
+  const meche = (t, s, L, recul, o, couche) => {
+    const h = crete(t, 0);
     const brut = [
-      [h[0], h[1] + 0.01, 0, 0.0, lar * 0.7],
-      [h[0] - 0.02, h[1] - L * 0.2, cote * 0.07, 0.014 + dec * 0.5, lar],
-      [h[0] - 0.03 + ond * 0.5, h[1] - L * 0.55, cote * 0.16, 0.022 + dec, lar * 1.05],
-      [h[0] - 0.035 + ond, h[1] - L * 0.85, cote * 0.2, 0.024 + dec, lar * 0.85],
-      [h[0] - 0.03 + ond * 1.4, h[1] - L, cote * 0.22, 0.03 + dec, lar * 0.22],
+      [0, 0.006, -s * 0.008, 0],
+      [-0.008, -0.018, s * 0.06, 0.012],
+      [-0.02 - recul * 0.3, -L * 0.32, s * 0.17, 0.013],
+      [-0.03 - recul * 0.6, -L * 0.62, s * 0.2, 0.015],
+      [-0.04 - recul * 0.85, -L * 0.86, s * 0.22, 0.021],
+      [-0.045 - recul, -L, s * 0.24, 0.032],
     ];
-    const pts = brut.map(([bx, by, bz, m, r], k) => (k === 0 ? [bx, by, bz, r] : [...projeter(bx, by, bz, m), r]));
-    const lisse = lisser(pts, grand ? 3 : 2);
-    F.tube("crin", lisse, { cotes: grand ? 5 : 3, ecr: grand ? 0.42 : 0.6, bouts: false, haut: [0, 0, 1], couleurs: degrade(lisse.length, 0.72, 1.16, 0.82 + 0.34 * alea(i, 6)) });
+    return brut.map(([dx, dy, z, m], k) => {
+      const f = (1 - k / 5) ** 1.3 * o, x = h[0] + dx + CRETE[0] * f, y = h[1] + dy + CRETE[1] * f;
+      return k === 0 ? [x, y, z] : projeter(x, y, z, m + couche * pasDouce(0, 2, k));
+    });
+  };
+  // La nappe, contre l'encolure.
+  const NB = grand ? 18 : 9;
+  for (let i = 0; i < NB; i += 1) {
+    const t = (i + 0.5) / NB, L = longueur(t, 0.35) * 0.8;
+    const R = grand ? [0.016, 0.022, 0.025, 0.021, 0.012, 0.003] : [0.03, 0.04, 0.042, 0.034, 0.018, 0.004];
+    const lisse = lisser(meche(t, 1, L, 0.04, 0, -0.005).map((p, k) => [...p, R[k]]), grand ? 3 : 2);
+    F.tube("crin", lisse, { cotes: grand ? 4 : 3, ecr: 0.3, bouts: false, haut: [0, 0, 1], couleurs: degrade(lisse.length, 0.55, 0.78, 0.86 + 0.1 * alea(i, 13)) });
   }
-  // Le toupet : une touffe entre les oreilles, qui retombe sur le front.
-  const NT = grand ? 14 : 6;
-  for (let i = 0; i < NT; i += 1) {
-    const z0 = ((i / (NT - 1)) - 0.5) * 0.085;
-    const long = 0.5 + 0.5 * alea(i, 7);
-    const lisse = lisser([[1.085, 1.99, z0, 0.013], [1.135, 2.0, z0 * 0.85, 0.016], [1.2, 1.94, z0 * 0.8 + (alea(i, 8) - 0.5) * 0.02, 0.013], [1.25, 1.84 - 0.05 * long, z0 * 0.55, 0.003]], grand ? 2 : 1);
-    F.tube("crin", lisse, { cotes: 4, ecr: 0.6, bouts: false, couleurs: degrade(lisse.length, 0.8, 1.12, 0.85 + 0.3 * alea(i, 9)) });
+  // La racine, le long de la crête : un bourrelet de crins d'où partent les mèches. Vue de l'autre côté, la crête reste nette.
+  const racine = [];
+  for (let k = 0; k <= 12; k += 1) {
+    const t = k / 12, p = crete(t, 0.002);
+    racine.push([p[0], p[1], 0.006, (grand ? 0.013 : 0.02) * (1 - 0.25 * t)]);
+  }
+  const lr = lisser(racine, grand ? 3 : 1);
+  F.tube("crin", lr, { cotes: grand ? 6 : 4, ecr: 1.5, bouts: true, haut: [0, 0, 1], couleurs: degrade(lr.length, 0.7, 0.76, 0.9) });
+  // Les mèches, du garrot à la nuque, toutes du même côté. Le désordre est dans les crins : un sur cinq s'écarte de sa mèche et file vers la voisine.
+  const NM = grand ? 26 : 13, PAR = grand ? 4 : 2;
+  const r0 = grand ? 0.0095 : 0.017, RM = [r0 * 0.8, r0, r0 * 1.05, r0 * 0.9, r0 * 0.55, 0.0012];
+  for (let m = 0; m < NM; m += 1) {
+    const t = Math.min(1, (m + 0.3 + 0.4 * alea(m, 1)) / NM);
+    const L = longueur(t, alea(m, 2)), recul = 0.02 + 0.06 * alea(m, 3), ton = 0.82 + 0.3 * alea(m, 4);
+    for (let j = 0; j < PAR; j += 1) {
+      const q = m * 7 + j;
+      const fou = alea(q, 9) < 0.2 ? (alea(q, 10) - 0.5) * 0.06 : 0;
+      const o = (j - (PAR - 1) / 2) * (grand ? 0.017 : 0.032) + (alea(q, 5) - 0.5) * 0.008;
+      const pts = meche(t, 1, L * (0.9 + 0.2 * alea(q, 6)), recul + (alea(q, 7) - 0.5) * 0.02 + fou, o, 0.003 * (j % 2) + 0.005 * (m % 2));
+      const lisse = lisser(pts.map((p, k) => [...p, RM[k]]), grand ? 3 : 2);
+      F.tube("crin", lisse, { cotes: grand ? 4 : 3, ecr: 0.5, bouts: false, haut: [0, 0, 1], couleurs: degrade(lisse.length, 0.74, 1.14, ton * (0.92 + 0.16 * alea(q, 8))) });
+    }
+  }
+  // Le toupet : quatre mèches effilées qui partent d'entre les oreilles et retombent sur le front, un peu de côté, de longueurs inégales.
+  // La racine est prise sur la nuque, au milieu : projetée de trop près des oreilles, une mèche y grimpait.
+  const NT = grand ? 4 : 2, PT = grand ? 4 : 2;
+  const nuque = projeter(...horsTete(-0.02, 0.07), 0, 0);
+  for (let m = 0; m < NT; m += 1) {
+    const zc = (m - (NT - 1) / 2) * (grand ? 0.016 : 0.026), L = [0.2, 0.25, 0.22, 0.16][m % 4], cote = 0.01 + 0.008 * m;
+    for (let j = 0; j < PT; j += 1) {
+      const o = (j - (PT - 1) / 2) * (grand ? 0.008 : 0.014) + (alea(m * 5 + j, 14) - 0.5) * 0.004;
+      const Lj = L * (0.9 + 0.2 * alea(m * 5 + j, 15)), r = grand ? 0.0105 : 0.016;
+      const ecart = (alea(m * 5 + j, 16) - 0.5) * 0.02;
+      const brut = [[0.01, 0.05, (zc + o) * 0.95, 0.007, r], [Lj * 0.42, 0.04, (zc + o) * 0.8 + cote * 0.4, 0.01, r * 1.05], [Lj * 0.76, 0.04, (zc + o) * 0.75 + cote * 0.8 + ecart * 0.5, 0.012, r * 0.6], [Lj, 0.04, zc * 0.6 + cote + ecart, 0.018, 0.0012]];
+      // Une touffe serrée à la racine, qui s'ouvre en descendant sur le front.
+      const lisse = lisser([[nuque[0], nuque[1] + 0.004, (zc + o) * 0.6, r * 0.8], ...brut.map(([X, Y, z, mg, rr]) => [...projeter(...horsTete(X, Y), z, mg), rr])], grand ? 3 : 2);
+      // À plat sur le front : larges de côté, minces vers le dehors.
+      F.tube("crin", lisse, { cotes: grand ? 4 : 3, ecr: 0.5, bouts: false, haut: [TV[0], TV[1], 0], couleurs: degrade(lisse.length, 0.78, 1.12, 0.85 + 0.3 * alea(m * 5 + j, 9)) });
+    }
   }
   // La queue : un bouquet fourni qui part du tronçon de la queue, tombe droit, s'évase un peu et finit en pointes inégales.
   const NQ = grand ? 92 : 40;
@@ -324,33 +409,36 @@ function crins(F, projeter, lod, court = false) {
   }
 }
 const CUIR = "#3a2115", CUIR2 = "#5c3a22", BOUCLE = "#b09a68";
+/* La bride, dessinée dans le repère de la tête puis collée à la peau : la têtière derrière les oreilles, le montant qui descend sur la joue
+   jusqu'au mors, le frontal devant les oreilles, la muserolle autour du nez, la sous-gorge derrière la ganache. */
 function bride(F, projeter, lod, oeilleres = false) {
   const t = 0.0085, ep = 0.45;
+  const sur = (pts, marge, r) => pts.map(([X, Y, z]) => [...projeter(...horsTete(X, Y), z, marge), r]);
   for (const s of [-1, 1]) {
-    // La têtière, le montant, la gourmette.
-    const montant = [[1.085, 2.015, 0.03], [1.095, 1.93, 0.1], [1.15, 1.76, 0.095], [1.3, 1.6, 0.078], [1.405, 1.495, 0.066]].map(([x, y, z]) => [...projeter(x, y, z * s, 0.008), t]);
-    F.tube("cuir", lisser(montant, lod === 0 ? 3 : 1), { c: CUIR, cotes: 5, ecr: ep, bouts: false });
+    // La têtière et le montant.
+    F.tube("cuir", lisser(sur([[-0.04, 0.012, 0.03 * s], [-0.012, -0.06, 0.095 * s], [0.06, -0.15, 0.1 * s], [0.2, -0.19, 0.095 * s], [0.36, -0.18, 0.08 * s], [MORS[0] - 0.012, MORS[1], MORS[2] * s]], 0.008, t), lod === 0 ? 3 : 1), { c: CUIR, cotes: 5, ecr: ep, bouts: false });
     // Le frontal et la muserolle, par moitié.
-    F.tube("cuir", lisser([[1.195, 1.965, 0], [1.17, 1.93, 0.075], [1.125, 1.9, 0.103]].map(([x, y, z]) => [...projeter(x, y, z * s, 0.008), t]), 2), { c: CUIR, cotes: 5, ecr: ep, bouts: false });
-    F.tube("cuir", lisser([[1.415, 1.635, 0], [1.42, 1.59, 0.06], [1.38, 1.5, 0.07], [1.33, 1.46, 0]].map(([x, y, z]) => [...projeter(x, y, z * s, 0.008), t]), 3), { c: CUIR, cotes: 5, ecr: ep, bouts: false });
+    F.tube("cuir", lisser(sur([[0.035, 0.035, 0], [0.025, 0.02, 0.065 * s], [0.0, -0.035, 0.098 * s]], 0.008, t), 2), { c: CUIR, cotes: 5, ecr: ep, bouts: false });
+    F.tube("cuir", lisser(sur([[0.355, 0.03, 0], [0.365, -0.03, 0.08 * s], [0.375, -0.14, 0.078 * s], [0.37, -0.28, 0]], 0.008, t), 3), { c: CUIR, cotes: 5, ecr: ep, bouts: false });
     // La sous-gorge.
-    F.tube("cuir", lisser([[1.1, 1.97, 0.095], [1.07, 1.8, 0.09], [1.09, 1.68, 0]].map(([x, y, z]) => [...projeter(x, y, z * s, 0.006), t * 0.8]), 2), { c: CUIR, cotes: 4, ecr: ep, bouts: false });
-    // Le mors : un anneau.
-    const [bx, by, bz] = projeter(1.42, 1.485, 0.066 * s, 0.012);
-    F.dans(bx, by, bz);
+    F.tube("cuir", lisser(sur([[-0.035, -0.02, 0.09 * s], [-0.045, -0.16, 0.085 * s], [-0.02, -0.31, 0]], 0.006, t * 0.8), 2), { c: CUIR, cotes: 4, ecr: ep, bouts: false });
+    // Le mors : un anneau, à la commissure des lèvres.
+    const [bx, by, bz] = projeter(...horsTete(MORS[0], MORS[1]), MORS[2] * s, 0.012);
+    F.dans(bx, by, bz, 0, 0, TETE.a + Math.PI / 2);
     F.tube("fer", lisser([[0, 0.022, 0, 0.0045], [0.022, 0, 0, 0.0045], [0, -0.022, 0, 0.0045], [-0.022, 0, 0, 0.0045], [0, 0.022, 0, 0.0045]], 2), { c: BOUCLE, cotes: 4, bouts: false });
     F.sors();
-    // Les œillères : deux petites lentilles de cuir sur la joue, derrière l'œil.
+    // Les œillères : deux lentilles de cuir sur le côté de l'œil, qui lui cachent l'arrière.
     if (oeilleres) {
-      const o = projeter(1.18, 1.84, s * 0.1, 0.01);
-      F.boule("cuir", 0.046, { x: o[0], y: o[1], z: o[2] + s * 0.012, c: "#33200f", sx: 1.05, sy: 0.8, sz: 0.3, segs: lod === 0 ? 8 : 4 });
+      const o = projeter(...horsTete(OEIL[0] - 0.012, OEIL[1] + 0.006), s * OEIL[2], 0.012);
+      F.boule("cuir", 0.046, { x: o[0], y: o[1], z: o[2] + s * 0.014, c: "#33200f", sx: 1.05, sy: 0.85, sz: 0.3, segs: lod === 0 ? 8 : 4 });
     }
   }
 }
 // Les rênes : du mors au pommeau, ou jusqu'au garrot.
+const BOUCHE = horsTete(MORS[0], MORS[1]);
 function renes(F, lod, vers) {
   for (const s of [-1, 1]) {
-    F.tube("cuir", lisser([[1.42, 1.485, s * 0.08, 0.007], [1.2, 1.58, s * 0.17, 0.007], [0.9, 1.56, s * 0.2, 0.007], [0.62, 1.52, s * 0.18, 0.007], vers(s)], lod === 0 ? 4 : 2), { c: CUIR, cotes: 4, ecr: 0.5, bouts: false });
+    F.tube("cuir", lisser([[BOUCHE[0], BOUCHE[1], s * 0.082, 0.007], [1.15, 1.6, s * 0.16, 0.007], [0.9, 1.62, s * 0.18, 0.007], [0.62, 1.6, s * 0.2, 0.007], vers(s)], lod === 0 ? 4 : 2), { c: CUIR, cotes: 4, ecr: 0.5, bouts: false });
   }
 }
 const couverture = (x, y, zz) => {
@@ -415,60 +503,97 @@ function anneauLaiton(F, x, y, z, r, fil, ry = 0, cotes = 4) {
   F.tube("laiton", pts, { c: LAITON, cotes, bouts: false });
   F.sors();
 }
-/* Le collier de trait : un gros boudin de cuir bourré, en œuf (large en bas, étroit sur la nuque), posé à la base de l'encolure et appuyé sur les épaules.
-   Ses points sont collés à la peau (projeter) : il épouse le cou. Les attelles, en fer, courent sur son dehors ; elles se rejoignent en haut par une courroie.
+/* Le collier de trait : un anneau ovale rembourré, serré autour de la base de l'encolure et posé sur les épaules — le haut juste devant le garrot,
+   le bas sur la pointe du poitrail, à peine plus large que l'encolure. Devant, le boudin de cuir sombre, rond ; derrière, le corps du collier,
+   plus clair et plat, qui appuie sur les épaules. Les attelles le suivent sur les côtés, de leur pointe au-dessus de l'encolure jusqu'au bas ;
+   les traits s'y accrochent à la hauteur de la pointe de l'épaule.
+   Il est dessiné dans son plan, couché comme l'épaule ; un point qui entrerait dans la peau en est repoussé (dehors).
    Renvoie le crochet d'attelage de chaque côté, où s'accrochent les traits. */
-function collier(F, projeter, lod) {
+const COL = { x: 0.664, y: 1.405, pente: 0.72, demiH: 0.29, demiL: 0.172, r: 0.046 };
+// Un cuir fauve et gras : le boudin brille sur sa face avant, s'assombrit dessous ; le corps, derrière, est d'un brun plus sourd.
+const COLLIER = "#462c19", COLLIER_REFLET = "#a8784b", COLLIER_OMBRE = "#2a190d", COLLIER2 = "#5a3920", ATTELLE = "#8a6038";
+function collier(F, dehors, lod) {
   const grand = lod === 0;
-  const N = grand ? 30 : 16;
-  // Un point du collier : phi fait le tour (0 = le haut, sur la nuque), k élargit, marge est la distance à la peau.
-  const P = (phi, marge, k = 1, s = 1) => {
-    const v = Math.cos(phi), w = Math.sin(phi);
-    return projeter(0.672 - 0.125 * v, 1.265 + 0.3 * v, s * w * (0.172 - 0.05 * v) * k, marge);
+  const W = [-Math.sin(COL.pente), Math.cos(COL.pente)], Nf = [W[1], -W[0]];
+  // Un point du collier : phi fait le tour (0 en haut, sur l'encolure ; PI en bas, sur le poitrail), en œuf étroit en haut.
+  // ecart l'éloigne du milieu du boudin dans son plan, avance le pousse vers la tête.
+  const P = (phi, ecart = 0, avance = 0, s = 1) => {
+    // Le bas est rond et plein (il pose sur le poitrail), le haut serré sur la crête.
+    const v = Math.cos(phi), w = Math.sin(phi), ww = v < 0 ? Math.sign(w) * Math.abs(w) ** (1 - 0.45 * v * v) : w;
+    const h = COL.demiH * v, l = (COL.demiL - 0.05 * v) * ww;
+    // La direction qui s'éloigne du milieu de l'anneau, dans son plan.
+    const nh = h / COL.demiH ** 2, nl = l / (COL.demiL ** 2), nn = Math.hypot(nh, nl) || 1;
+    const hh = h + (nh / nn) * ecart, ll = l + (nl / nn) * ecart;
+    return [COL.x + W[0] * hh + Nf[0] * avance, COL.y + W[1] * hh + Nf[1] * avance, s * ll];
   };
+  const N = grand ? 40 : 18;
+  // Le boudin : on le pousse hors de la peau là où l'encolure le toucherait ; on garde ces poussées pour tout le reste.
+  const pousse = [];
   const boudin = [];
   for (let i = 0; i <= N; i += 1) {
-    const phi = (i / N) * Math.PI * 2, v = Math.cos(phi);
-    // Plus gros en bas, sur le poitrail, où il porte l'effort ; plus mince sur la nuque.
-    boudin.push([...P(phi, 0.052), 0.06 - 0.011 * v]);
+    // Plus mince sur l'encolure, plus plein en bas, où il porte l'effort.
+    const phi = (i / N) * Math.PI * 2, r = COL.r * (1 - 0.12 * Math.cos(phi));
+    const p = P(phi), q = dehors(p[0], p[1], p[2], r + 0.004);
+    pousse.push([q[0] - p[0], q[1] - p[1], q[2] - p[2]]);
+    boudin.push([...q, r]);
   }
-  F.tube("cuir", lisser(boudin, grand ? 2 : 1), { c: HARNAIS, cotes: grand ? 10 : 6, bouts: false });
-  // La couture du boudin, une fine ligne claire sur le devant.
-  if (grand) {
-    const couture = [];
-    for (let i = 0; i <= N; i += 1) {
-      const phi = (i / N) * Math.PI * 2;
-      couture.push([...P(phi, 0.106, 0.97), 0.0048]);
+  const suit = (phi, ecart, avance, s = 1) => {
+    const k = ((((phi / (Math.PI * 2)) % 1) + 1) % 1) * N, i = Math.floor(k), f = k - i, a = pousse[i], b = pousse[Math.min(N, i + 1)];
+    const p = P(phi, ecart, avance, s);
+    return [p[0] + a[0] + (b[0] - a[0]) * f, p[1] + a[1] + (b[1] - a[1]) * f, p[2] + s * (a[2] + (b[2] - a[2]) * f)];
+  };
+  const lot = F.lot("cuir"), v0 = lot.p.length / 3;
+  F.tube("cuir", lisser(boudin, grand ? 2 : 1), { c: COLLIER, cotes: grand ? 10 : 6, bouts: false });
+  // Le reflet, peint sur le boudin : une bande claire là où il regarde vers l'avant et un peu vers le haut et le dehors ; le dessous reste dans l'ombre.
+  // Il se lit ainsi comme un objet rembourré, rond, et non comme une tache sombre autour du poitrail.
+  {
+    const base = rgbDe(COLLIER), clair = rgbDe(COLLIER_REFLET), sombre = rgbDe(COLLIER_OMBRE);
+    const R = [Nf[0] * 0.78 + W[0] * 0.25, Nf[1] * 0.78 + W[1] * 0.25], Rl = Math.hypot(R[0], R[1], 0.45);
+    for (let v = v0; v < lot.p.length / 3; v += 1) {
+      const nx = lot.n[v * 3], ny = lot.n[v * 3 + 1], nz = lot.n[v * 3 + 2];
+      const d = (nx * R[0] + ny * R[1] + Math.abs(nz) * 0.45) / Rl;
+      let c = melange(base, clair, pasDouce(0.62, 0.97, d));
+      c = melange(c, sombre, pasDouce(-0.1, -0.6, d) * 0.8);
+      lot.c[v * 3] = c[0]; lot.c[v * 3 + 1] = c[1]; lot.c[v * 3 + 2] = c[2];
     }
-    F.tube("cuir", lisser(couture, 2), { c: HARNAIS2, cotes: 4, bouts: false });
   }
+  // Le corps du collier : une bande plate et plus claire, derrière le boudin, contre les épaules.
+  const corps = [];
+  for (let i = 0; i <= N; i += 1) {
+    const phi = (i / N) * Math.PI * 2;
+    corps.push([...suit(phi, -0.004, -0.056), 0.054]);
+  }
+  F.tube("cuir", lisser(corps, grand ? 2 : 1), { c: COLLIER2, cotes: grand ? 8 : 5, ecr: 0.5, haut: [Nf[0], Nf[1], 0], bouts: false });
   const crochets = [];
   for (const s of [-1, 1]) {
-    // L'attelle : une barre de fer qui suit le dehors du collier, du haut jusqu'au bas du boudin.
-    const a0 = 0.16, a1 = Math.PI - 0.32, n = grand ? 16 : 8;
+    // L'attelle : une barre qui court dans la gorge entre le boudin et le corps, du haut jusqu'aux deux tiers du bas.
+    const a0 = 0.2, a1 = 2.62, n = grand ? 18 : 8;
     const barre = [];
+    // Elle dépasse au-dessus de l'encolure, et finit par une boule de laiton.
+    const t0 = suit(a0, COL.r * 0.9, -0.02, s);
+    barre.push([t0[0] + W[0] * 0.075, t0[1] + W[1] * 0.075, t0[2] - s * 0.012, 0.011]);
     for (let i = 0; i <= n; i += 1) {
       const phi = a0 + ((a1 - a0) * i) / n;
-      barre.push([...P(phi, 0.118, 1, s), 0.0135]);
+      barre.push([...suit(phi, COL.r * 0.92, -0.022, s), 0.0135]);
     }
-    F.tube("fer", lisser(barre, grand ? 2 : 1), { c: FER, cotes: 5, ecr: 0.7, bouts: true });
-    // Le sommet : une boule de laiton et le terret des guides.
-    const haut = P(a0 - 0.05, 0.122, 1, s);
-    F.boule("laiton", 0.02, { x: haut[0], y: haut[1] + 0.006, z: haut[2], c: LAITON, segs: grand ? 6 : 4 });
-    if (grand) anneauLaiton(F, haut[0] + 0.005, haut[1] + 0.045, haut[2], 0.02, 0.0055, Math.PI / 2);
-    // Le crochet de trait, à mi-hauteur, là où le collier est le plus large.
-    const cr = P(1.95, 0.122, 1, s);
-    F.boule("laiton", 0.019, { x: cr[0], y: cr[1], z: cr[2], c: LAITON, segs: grand ? 6 : 4 });
-    F.tube("laiton", [[cr[0] - 0.004, cr[1], cr[2], 0.007], [cr[0] + 0.012, cr[1] - 0.02, cr[2] + s * 0.012, 0.007], [cr[0] - 0.01, cr[1] - 0.038, cr[2] + s * 0.016, 0.006]], { c: LAITON, cotes: 4, bouts: true });
-    crochets.push([cr[0] - 0.01, cr[1] - 0.034, cr[2] + s * 0.016]);
+    F.tube("fer", lisser(barre, grand ? 2 : 1), { c: ATTELLE, cotes: 5, ecr: 0.75, bouts: true });
+    F.boule("laiton", 0.018, { x: barre[0][0] + W[0] * 0.012, y: barre[0][1] + W[1] * 0.012, z: barre[0][2], c: LAITON, segs: grand ? 6 : 4 });
+    // Le terret des guides, sur l'attelle, un peu sous la boule.
+    if (grand) anneauLaiton(F, t0[0] + W[0] * 0.02, t0[1] + W[1] * 0.02 + 0.005, t0[2] + s * 0.012, 0.019, 0.005, Math.PI / 2);
+    // Le crochet de trait, à la hauteur de la pointe de l'épaule : une plaque, un anneau.
+    let phiT = Math.PI / 2;
+    for (let k = 0; k < 30; k += 1) { const q = suit(phiT, 0, 0, s); phiT += (q[1] - 1.235) * 0.8; }
+    const cr = suit(phiT, COL.r + 0.012, -0.02, s);
+    F.boite("laiton", 0.05, 0.03, 0.01, { x: cr[0], y: cr[1], z: cr[2], c: LAITON, ch: 0.003, rz: COL.pente, ry: s * 0.25 });
+    anneauLaiton(F, cr[0] - 0.02, cr[1] - 0.004, cr[2] + s * 0.012, 0.016, 0.005, s * 0.25 + Math.PI / 2, grand ? 5 : 4);
+    crochets.push([cr[0] - 0.034, cr[1] - 0.006, cr[2] + s * 0.014]);
   }
-  // La courroie du dessus, d'une attelle à l'autre par-dessus l'encolure, et la chaîne du dessous.
-  const dessus = [];
-  for (let i = -5; i <= 5; i += 1) dessus.push([...P(i * 0.045, 0.082, 1, 1), 0.013]);
-  F.tube("cuir", lisser(dessus, 2), { c: HARNAIS2, cotes: 5, ecr: 0.55, bouts: false });
-  const dessous = [];
-  for (let i = -4; i <= 4; i += 1) dessous.push([...P(Math.PI + i * 0.05, 0.112, 1, 1), 0.01]);
-  F.tube("fer", lisser(dessous, 2), { c: FER, cotes: 4, bouts: false });
+  // La courroie du dessus, d'une attelle à l'autre par-dessus l'encolure ; la courroie du dessous, sous le collier.
+  const dessus = [], dessous = [];
+  for (let i = -4; i <= 4; i += 1) dessus.push([...suit(i * 0.05, COL.r + 0.006, -0.02), 0.011]);
+  for (let i = -4; i <= 4; i += 1) dessous.push([...suit(Math.PI + i * 0.11, COL.r + 0.004, -0.02), 0.01]);
+  F.tube("cuir", lisser(dessus, 2), { c: HARNAIS2, cotes: 5, ecr: 0.5, bouts: false });
+  F.tube("cuir", lisser(dessous, 2), { c: HARNAIS, cotes: 5, ecr: 0.5, bouts: false });
   return crochets;
 }
 // Un chemin collé à la peau : on le densifie d'abord, puis chaque point est ramené sur la peau (sinon la sangle traverse les rondeurs en ligne droite).
@@ -476,8 +601,8 @@ function collee(projeter, pts, marge, rayon, n = 5) {
   return lisser(pts.map(([x, y, z]) => [x, y, z, rayon]), n).map(([x, y, z, r]) => [...projeter(x, y, z, marge), r]);
 }
 /* Le harnais d'un cheval attelé : le collier, la sellette sur le dos avec ses terrets, la sous-ventrière, l'avaloire, les traits. Renvoie le terret où passent les guides. */
-function harnais(F, projeter, lod) {
-  const crochets = collier(F, projeter, lod);
+function harnais(F, projeter, dehors, lod) {
+  const crochets = collier(F, dehors, lod);
   const haut = projeter(0.12, 1.7, 0, 0)[1];
   // La sellette : un coussin de cuir sur le dos, plus large que la dossière, qui porte les terrets.
   const pas = lod === 0 ? 0.02 : 0.035;
@@ -490,8 +615,10 @@ function harnais(F, projeter, lod) {
   for (let i = 0; i < 2; i += 1) {
     const s = i ? 1 : -1;
     // Les traits : du crochet du collier jusqu'à la voiture, tendus le long du flanc.
+    // Ils frôlent l'épaule et le coude : là où ils y entreraient, on les en écarte.
     const c = crochets[i];
-    F.tube("cuir", lisser([[...c, 0.0145], [0.35, 1.07, s * 0.31, 0.0155], [0.1, 1.04, s * 0.335, 0.0155], [-0.9, 0.94, s * 0.335, 0.0135], [-1.45, 0.9, s * 0.3, 0.0125]], 3), { c: HARNAIS, cotes: 5, ecr: 0.72, bouts: false });
+    const trait = lisser([[...c, 0.0145], [0.44, 1.17, s * 0.285, 0.0155], [0.28, 1.1, s * 0.305, 0.0155], [0.1, 1.06, s * 0.315, 0.0155], [-0.9, 0.95, s * 0.32, 0.0135], [-1.45, 0.9, s * 0.3, 0.0125]], 3);
+    F.tube("cuir", trait.map(([x, y, z, r], k) => (k && x > -0.6 ? [...dehors(x, y, z, r + 0.008), r] : [x, y, z, r])), { c: HARNAIS, cotes: 5, ecr: 0.72, bouts: false });
     // La sous-ventrière : une sangle plate qui descend du flanc de la sellette et passe sous le ventre.
     const sous = collee(projeter, [[0.14, 1.44, 0.2], [0.14, 1.3, 0.3], [0.14, 1.04, 0.29], [0.14, 0.88, 0.1], [0.14, 0.855, 0]].map(([x, y, z]) => [x, y, z * s]), 0.012, 0.027);
     F.tube("cuir", sous, { c: HARNAIS, cotes: 5, ecr: 0.2, bouts: false });
@@ -542,6 +669,23 @@ function modele(lod, tenue, numCouv) {
       const b = Math.max(0, toutCheval(x + nx * 0.12, y + ny * 0.12, z + nz * 0.12)) / (0.12 * pente);
       peau.ao[i] = Math.min(1, a * 0.5 + b * 0.5);
     }
+    /* Sur la tête, la lumière lit les normales d'un volume simple, comme le font les dessinateurs : un fuseau à section ovale, plus haut que large,
+       qui va de la ganache au bout du nez. Les creux sous l'œil, au bord de l'orbite et de la joue, regardaient vers le bas et l'arrière ;
+       le toon y coupait l'ombre en taches nettes. La forme ne change pas, seulement son éclairage : le côté de la tête est éclairé d'un seul tenant,
+       et seul le dessous de la ganache passe à l'ombre. Le bout du nez, le dessous et les oreilles gardent leurs normales. */
+    for (let i = 0; i < n; i += 1) {
+      const x = peau.pos[i * 3], y = peau.pos[i * 3 + 1], z = peau.pos[i * 3 + 2];
+      if (x < 0.8 || y < 1.2) continue;
+      const [X, Y] = enTete(x, y);
+      const dy = Y - (-0.17 + (X - 0.15) * 0.25), ay = 0.19 - (X - 0.15) * 0.3, az = 0.12 - (X - 0.15) * 0.15;
+      const w = 0.85 * pasDouce(0.0, 0.1, X) * (1 - pasDouce(0.38, 0.47, X)) * pasDouce(-0.2, -0.1, dy / ay * 0.19) * (1 - pasDouce(1.985, 2.03, y));
+      if (w <= 0) continue;
+      const pY = dy / (ay * ay), pz = z / (az * az), pl = Math.hypot(pY, pz) || 1;
+      const px = (pY / pl) * TV[0], py = (pY / pl) * TV[1], qz = pz / pl;
+      const nx = peau.nor[i * 3] * (1 - w) + px * w, ny = peau.nor[i * 3 + 1] * (1 - w) + py * w, nz = peau.nor[i * 3 + 2] * (1 - w) + qz * w;
+      const nn = Math.hypot(nx, ny, nz) || 1;
+      peau.nor[i * 3] = nx / nn; peau.nor[i * 3 + 1] = ny / nn; peau.nor[i * 3 + 2] = nz / nn;
+    }
     cacheModeles.set(`peau${lod}`, peau);
   }
   // Coller une pièce à la peau : on descend le long de la pente du volume.
@@ -556,6 +700,8 @@ function modele(lod, tenue, numCouv) {
     }
     return p;
   };
+  // Écarter de la peau ce qui y entrerait, sans rien changer à ce qui est déjà dehors.
+  const dehors = (x, y, z, marge) => (toutCheval(x, y, z) < marge ? projeter(x, y, z, marge) : [x, y, z]);
   const F = new Fabrique();
   // Sous le collier, la crinière reste courte : elle ne passe pas à travers.
   crins(F, projeter, lod, tenue === "attele");
@@ -564,7 +710,7 @@ function modele(lod, tenue, numCouv) {
     selle(F, projeter, lod, COUVERTURES[numCouv % COUVERTURES.length]);
     renes(F, lod, (s) => [0.27, 1.76, s * 0.03, 0.007]);
   } else if (tenue === "attele") {
-    const [tx, ty] = harnais(F, projeter, lod);
+    const [tx, ty] = harnais(F, projeter, dehors, lod);
     renes(F, lod, (s) => [tx, ty, s * 0.052, 0.007]);
     F.tube("cuir", lisser([[tx, ty, 0.052, 0.007], [-0.3, ty + 0.14, 0.14, 0.007], [-0.9, ty + 0.08, 0.2, 0.007], [-1.5, ty, 0.16, 0.007]], 2), { c: CUIR, cotes: 4, ecr: 0.5, bouts: false });
   } else {
@@ -572,7 +718,7 @@ function modele(lod, tenue, numCouv) {
   }
   // Les yeux : un globe brun foncé légèrement saillant, une pupille horizontale, un reflet ; la paupière est peinte sur la peau tout autour.
   for (const s of [-1, 1]) {
-    const p = projeter(1.194, 1.842, s * 0.084, 0.004);
+    const p = projeter(...horsTete(OEIL[0], OEIL[1]), s * OEIL[2], 0.004);
     const sg = lod === 0 ? 8 : 4;
     F.boule("oeil", 0.027, { x: p[0], y: p[1], z: p[2], c: "#2a160c", sx: 1.1, sy: 0.92, sz: 0.62, segs: sg });
     F.boule("oeil", 0.017, { x: p[0] + 0.002, y: p[1] - 0.001, z: p[2] + s * 0.007, c: "#060403", sx: 1.15, sy: 0.8, sz: 0.5, segs: sg });
@@ -782,6 +928,8 @@ function animer(c, A, dt, t, cx, cz) {
     // Le postérieur relâché : pointe du sabot au sol, boulet en avant.
     const seRelache = !av && ((c.reposPied === 0) === (lac === "G"));
     if (seRelache) { fx = fx + relache * 0.15; fy += relache * 0.07; flex += -relache * 0.9; }
+    // Quand il broute, il avance un antérieur, pour descendre le nez jusqu'à l'herbe.
+    if (av && (lac === "G") === (c.reposPied === 1)) fx += c.baisse * c.repos * 0.13;
     // Le pied arrière se pose sous le ventre : c'est de là qu'un cheval pousse.
     fx += (av ? 0.02 : 0.11) * amp;
     const pieds = J.B;
@@ -831,9 +979,10 @@ function animer(c, A, dt, t, cx, cz) {
   const hoche = amp * Math.sin(u * 2 + 0.6) * (trotte ? 0.02 : 0.045);
   const tenu = c.tenueCou ?? 0;
   const bouge = auRepos ? Math.sin(t * 0.37 + c.seed) * 0.012 : 0;
-  A("cou0").rotation.set(0, c.regard * 0.35, -c.baisse * 0.62 - hoche * 0.6 + bouge - tenu * 0.1);
-  A("cou1").rotation.set(0, c.regard * 0.4, -c.baisse * 0.52 - hoche * 0.4 + bouge - tenu * 0.2);
-  A("tete").rotation.set(Math.sin(t * 0.5 + c.seed) * 0.018 * c.repos, c.regard * 0.35, c.baisse * 0.28 + hoche * 0.7 + tenu * 0.28 + (c.baisse > 0.6 ? Math.sin(t * 6 + c.seed) * 0.02 : 0));
+  // Pour brouter, l'encolure plonge depuis sa base et la tête se met d'aplomb, le nez vers l'herbe.
+  A("cou0").rotation.set(0, c.regard * 0.35, -c.baisse * 0.85 - hoche * 0.6 + bouge - tenu * 0.1);
+  A("cou1").rotation.set(0, c.regard * 0.4, -c.baisse * 0.5 - hoche * 0.4 + bouge - tenu * 0.2);
+  A("tete").rotation.set(Math.sin(t * 0.5 + c.seed) * 0.018 * c.repos, c.regard * 0.35, c.baisse * 0.5 + hoche * 0.7 + tenu * 0.28 + (c.baisse > 0.6 ? Math.sin(t * 6 + c.seed) * 0.02 : 0));
   // Les oreilles, indépendantes, et la queue qui chasse les mouches.
   c.tOreille -= dt;
   if (c.tOreille <= 0) { c.tOreille = 0.8 + Math.random() * 5; c.oreille = Math.floor(Math.random() * 3); }
