@@ -49,7 +49,7 @@ export const PIECES = {
       { t: "cellule", x: -2.2, z: -1.6, w: 3.8 }, { t: "cellule", x: 2.2, z: -1.6, w: 3.8 }, { t: "cellule", x: 0, z: -3, q: 1, w: 2.8, sansPorte: true },
       { t: "lit", x: -3.3, z: -3.2, d: 1.9 }, { t: "lit", x: 3.3, z: -3.2, d: 1.9 },
       { t: "bureau", x: -2.3, z: 1.6, q: 2 }, { t: "chaise", x: -2.3, z: 0.75 }, { t: "lampe", x: -2.7, z: 1.6, y: 0.82 }, { t: "poele", x: 3.3, z: 0.4 }, { t: "armoire", x: 3.6, z: 2.6, q: 3, avec: "fusils" },
-      { t: "tableau", x: -2.3, z: 4.45, q: 2, w: 2, l: 1, y: 1.5, texte: "WANTED\nMORT OU VIF" }, { t: "fenetre", x: -4.05, z: 1.6, q: 1, barreaux: true }, { t: "fenetre", x: 4.05, z: -3.5, q: 3, barreaux: true },
+      { t: "tableau", x: -4.05, z: 3.2, q: 1, w: 1.6, l: 1, y: 1.5, texte: "WANTED\nMORT OU VIF" }, { t: "fenetre", x: -4.05, z: 1.6, q: 1, barreaux: true }, { t: "fenetre", x: 4.05, z: -3.5, q: 3, barreaux: true },
       { t: "chaise", x: -3.6, z: 2.6, q: 1 },
     ],
     gens: [{ x: -2.3, z: 0.2, g: 4 }, { x: 3.2, z: -3.9, g: 17 }],
@@ -79,7 +79,7 @@ export const PIECES = {
     meubles: [
       { t: "fauteuil", x: -1.7, z: -2.6 }, { t: "fauteuil", x: 1.7, z: -2.6 }, { t: "miroir", x: -1.7, z: -4.4, w: 1.5, y: 1, l: 1.2 }, { t: "miroir", x: 1.7, z: -4.4, w: 1.5, y: 1, l: 1.2 },
       { t: "etagere", x: 0, z: -4.25, w: 1.2, h: 1.8, avec: "bouteilles" }, { t: "banc", x: -3.15, z: 1.8, q: 1 }, { t: "banc", x: 3.15, z: 1.8, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.5 },
-      { t: "tableau", x: 0, z: 4.45, q: 2, w: 1.1, l: 0.7, y: 1.7, texte: "COUPE 1 KP" },
+      { t: "tableau", x: 3.45, z: -1, q: 3, w: 1.1, l: 0.7, y: 1.7, texte: "COUPE 1 KP" },
     ],
     gens: [{ x: 1.7, z: -1.7, g: 9, va: [-1.7, -1.7] }, { x: -1.7, z: -2.6, g: 22, y: 0.42 }],
   },
@@ -125,7 +125,7 @@ export const PIECES = {
     meubles: [
       { t: "guichet", x: -1.2, z: -1.4, w: 12.4 }, { t: "coffre", x: 0, z: -4.5 }, { t: "bureau", x: -4.6, z: -3.5 }, { t: "chaise", x: -4.6, z: -2.7, q: 2 }, { t: "bureau", x: 4.2, z: -3.5 }, { t: "chaise", x: 4.2, z: -2.7, q: 2 },
       { t: "tapis", x: 0, z: 2, w: 5, d: 4.4, couleur: "#3f6a4a" }, { t: "banc", x: -6.9, z: 2.6, q: 1 }, { t: "banc", x: 6.9, z: 2.6, q: 3 }, { t: "lustre", x: 0, z: 1.5, y: 3.1 }, { t: "lustre", x: 0, z: -3, y: 3.1 },
-      { t: "tableau", x: -7.45, z: -3.5, q: 1, w: 1.6, l: 1, y: 1.8, texte: "BANK OF\nARMADILLO" }, { t: "fenetre", x: -3.2, z: 4.95, q: 2 }, { t: "fenetre", x: 3.2, z: 4.95, q: 2 },
+      { t: "tableau", x: -7.45, z: -3.5, q: 1, w: 1.6, l: 1, y: 1.8, texte: "BANK OF\nARMADILLO" },
     ],
     gens: [{ x: -3, z: -2.2, g: 26, va: [-1.2, -2.2] }, { x: 3.2, z: -2.2, g: 28 }, { x: 0, z: 1, g: 31 }],
   },

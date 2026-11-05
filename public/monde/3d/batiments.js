@@ -330,10 +330,9 @@ function magasin() {
   corniche(c, 1, haut1);
   corniche(c, 0, haut0, { consoles: false });
   // Derrière la fausse façade, un toit à deux pentes.
-  const [x1, z1] = M(381, 465), [x2, z2] = M(483, 549);
-  A.toit2p(x1, z1, x2, z2, "x", 5.2, 7, { d: 0.35 });
-  const z0 = M(0, 430)[1], xa = M(399, 0)[0], xb = M(483, 0)[0];
-  A.carreau([[xa, 5.3, z0], [xb, 5.3, z0], [xb, 5.3, z1], [xa, 5.3, z1]]);
+  const [x1, z1] = M(381, 492), [x2, z2] = M(483, 549);
+  A.toit2p(x1, z1, x2, z2, "x", 5.2, 6.9, { d: 0.3 });
+  A.carreau(contour.map(([x, z]) => [x, 5.15, z]));
   trottoir(c, 0);
   auventRue(c, [[399, 430], [430, 430], [483, 484], [483, 497]], [[399, 415], [455, 415], [499, 459], [499, 497]], 3.65, 3);
   A.panneau(surMur(contour, 1, -4, 0.1), surMur(contour, 1, 4, 0.1), 3.95, 5.5, "GENERAL STORE\nARMADILLO", { deuxFaces: false, fond: "#efdfb8", taille: 0.82 });

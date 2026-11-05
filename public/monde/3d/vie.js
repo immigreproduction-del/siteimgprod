@@ -184,9 +184,9 @@ function creerDiligence(scene) {
   for (const s of [-1, 1]) {
     entre([-1.1, s * 0.72], [1.1, s * 0.72], 2.42, 0.1, 0.04, m.clair, g);
     // Le châssis.
-    poutre([-1.5, 0.95, s * 0.4], [1.8, 0.95, s * 0.4], 0.1, 0.09, m.sombre, g, null);
+    poutre([-1.5, 0.95, s * 0.4], [1.8, 0.95, s * 0.4], 0.08, 0.07, A.bois("#6f4a2e", { nb: 2 }), g, null);
   }
-  poutre([1.8, 0.75, 0], [4.6, 0.8, 0], 0.09, 0.09, m.sombre, g, null);
+  poutre([1.8, 0.75, 0], [4.6, 0.8, 0], 0.06, 0.06, A.bois("#6f4a2e", { nb: 2 }), g, null);
   K.fusionner(g);
   // Les roues tournent : à part.
   const j = new THREE.TorusGeometry(0.62, 0.05, 6, 22);
@@ -490,7 +490,7 @@ export function creerVie(scene, decor, solides) {
     { p: [[120, 250], [120, 400]], pause: 6 },
     { p: [[178, 455], [178, 505]], pause: 9 },
     { p: [[860, 262], [860, 300], [850, 350], [870, 355]], pause: 6 },
-    { p: [[235, 365], [300, 345], [355, 308]], pause: 5 },
+    { p: [[272, 352], [310, 340], [355, 308]], pause: 5 },
     { p: [[290, 80], [320, 88], [300, 90]], pause: 5 },
     { p: [[272, 455], [272, 420], [340, 423]], pause: 6 },
     { p: [[960, 500], [905, 490], [895, 465]], pause: 9 },
@@ -602,7 +602,7 @@ export function creerVie(scene, decor, solides) {
         // Le cocher sur son siège, et la poussière derrière la diligence.
         cocher.maj(VA.x + VB.x * 1.35, 2.2, VA.z + VB.z * 1.35, 0, 0, camera, now, dt, etat.teinte, false);
         if (vitesseDili > 2 && Math.random() < dt * 9) {
-          bouffees.emettre(VA.x - VB.x * 2, 0.2, VA.z - VB.z * 2, { duree: 2, vx: -VB.x * 0.6, vy: 0.4, vz: -VB.z * 0.6, t0: 0.5, t1: 1.9, a: 0.55, c: couleurPoussiere });
+          bouffees.emettre(VA.x - VB.x * 2, 0.2, VA.z - VB.z * 2, { duree: 2, vx: -VB.x * 0.6, vy: 0.4, vz: -VB.z * 0.6, t0: 0.5, t1: 1.9, a: 0.42, c: couleurPoussiere });
         }
       }
 
