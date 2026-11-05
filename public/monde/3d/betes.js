@@ -375,7 +375,7 @@ export function creerBetes(scene, solides) {
     q.tourne -= dt;
     if (q.tourne <= 0) { q.tourne = 1.2 + r() * 6; q.a += (r() - 0.5) * 2.4; q.g.rotation.y = q.a; }
     const dj = Math.hypot(corps.x - q.p[0], corps.z - q.p[2]);
-    if (q.attend <= 0 || (dj < 5 && corps.y > q.p[1] - 7)) {
+    if (q.attend <= 0 || (dj < 5 && corps.y > q.p[1] - 10)) {
       const libres = perchoirs.filter((p) => p !== q.p && !corbeaux.some((c) => c.p === p || c.vers === p));
       if (!libres.length) { q.attend = 20; return; }
       const v = libres[Math.floor(r() * libres.length)];
