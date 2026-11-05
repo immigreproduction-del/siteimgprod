@@ -3,7 +3,7 @@
    Les coordonnées sont des pixels d'un plan de 1080 × 664, le nord en haut (x vers l'est, y vers le sud). Chaque bâtiment
    est un contour (poly) ; le reste décrit son volume. versMonde les change en mètres. */
 
-import { VOIE, ROUTES, hauteur, pente, fbm } from "./relief.js";
+import { VOIE_FINE, ROUTES, hauteur, pente, fbm } from "./relief.js";
 
 export const ECHELLE = 0.135;   // mètres par pixel du plan
 export const LARGEUR = 1080;
@@ -445,24 +445,48 @@ export function libreDe() {
     if (z[0] <= 0 || z[1] <= 0 || z[0] >= LARGEUR || z[1] >= HAUTEUR) p.push([z[0] + (z[0] - y[0]) * 0.4, z[1] + (z[1] - y[1]) * 0.4]);
     for (let i = 1; i < p.length; i += 1) segments.push([...versMonde(...p[i - 1]), ...versMonde(...p[i]), ch.l * ECHELLE * 0.42]);
   }
-  for (let i = 1; i < VOIE.length; i += 1) segments.push([...VOIE[i - 1], ...VOIE[i], 3.6]);
+  for (let i = 1; i < VOIE_FINE.length; i += 1) segments.push([...VOIE_FINE[i - 1], ...VOIE_FINE[i], 8]);
   for (const ro of ROUTES) for (let i = 1; i < ro.p.length; i += 1) segments.push([...ro.p[i - 1], ...ro.p[i], ro.l * 0.5]);
-  const horsDeRoute = (x, z, marge) => segments.every(([ax, az, bx, bz, l]) => {
-    const vx = bx - ax, vz = bz - az;
-    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
-    return Math.hypot(x - ax - vx * t, z - az - vz * t) > l + marge;
-  });
+  // Les routes sont faites de centaines de petits bouts : on ne regarde que ceux de la case où l'on est.
+  const CASE = 64, cases = new Map(), cle = (i, j) => (i + 4000) * 10000 + j + 4000;
+  for (const s of segments) {
+    const [ax, az, bx, bz, l] = s, m = l + 10;
+    const i0 = Math.floor((Math.min(ax, bx) - m) / CASE), i1 = Math.floor((Math.max(ax, bx) + m) / CASE);
+    const j0 = Math.floor((Math.min(az, bz) - m) / CASE), j1 = Math.floor((Math.max(az, bz) + m) / CASE);
+    for (let i = i0; i <= i1; i += 1) for (let j = j0; j <= j1; j += 1) {
+      const c = cle(i, j);
+      if (!cases.has(c)) cases.set(c, []);
+      cases.get(c).push(s);
+    }
+  }
+  const horsDeRoute = (x, z, marge) => {
+    const liste = cases.get(cle(Math.floor(x / CASE), Math.floor(z / CASE)));
+    if (!liste) return true;
+    return liste.every(([ax, az, bx, bz, l]) => {
+      const vx = bx - ax, vz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+      return Math.hypot(x - ax - vx * t, z - az - vz * t) > l + marge;
+    });
+  };
   const lieux = LIEUX_LIBRES;
   libreCache = (x, z, marge) => boites.every(([x1, z1, x2, z2]) => x < x1 - marge || x > x2 + marge || z < z1 - marge || z > z2 + marge) && horsDeRoute(x, z, marge) && lieux.every(([lx, lz, lr]) => Math.hypot(x - lx, z - lz) > lr + marge);
   return libreCache;
 }
 // Les lieux construits, où rien ne pousse : Coot's Chapel, Two Crows, le cimetière, la ferme, Mercer Station.
-const LIEUX_LIBRES = [[445, 330, 44], [-8, 590, 26], [-420, -55, 30], [-900, -190, 78], [-560, 900, 26], [590, -600, 12], [-1750, 1500, 90]];
+const LIEUX_LIBRES = [[445, 330, 44], [-8, 590, 26], [-420, -55, 30], [-900, -190, 78], [-560, 890, 52], [1290, 175, 72], [590, -600, 12], [-1750, 1500, 90]];
 const SOLIDES_ENVIRONS = [
   { nom: "chapelle", cx: 430, cz: 330, x1: -4.2, z1: -8, x2: 4.2, z2: 8, h: 8 }, { nom: "clocher", cx: 430, cz: 330, x1: -1.9, z1: -9.8, x2: 1.9, z2: -6, h: 12 },
   { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: -6.5, x2: 4.5, z2: -6, h: 4 }, { nom: "ruine", cx: -8, cz: 590, x1: 4.1, z1: -6.5, x2: 4.5, z2: 6.5, h: 4 }, { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: 6.1, x2: 4.5, z2: 6.5, h: 2 }, { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: -6.5, x2: -4.1, z2: 6.5, h: 4 },
   { nom: "maison", cx: -880, cz: -190, x1: -30, z1: -22, x2: -18, z2: -12, h: 9 }, { nom: "grange", cx: -880, cz: -190, x1: 8, z1: -28, x2: 28, z2: -12, h: 11 }, { nom: "cuve", cx: -880, cz: -190, x1: -3.3, z1: 8, x2: 0, z2: 11.5, h: 2 },
-  { nom: "gare de Mercer", cx: -560, cz: 900, x1: -6, z1: 3, x2: 6, z2: 10, h: 6 },
+  { nom: "gare de Mercer", cx: -560, cz: 887.9, x1: -6, z1: 3, x2: 6, z2: 10, h: 6 },
+  { nom: "quai de Mercer", cx: -560, cz: 887.9, x1: -30, z1: -1, x2: 40, z2: 3, h: 0.5 },
+  { nom: "marche du quai", cx: -560, cz: 887.9, x1: -30, z1: 3, x2: -6, z2: 3.7, h: 0.25 },
+  { nom: "marche du quai", cx: -560, cz: 887.9, x1: 6, z1: 3, x2: 40, z2: 3.7, h: 0.25 },
+  { nom: "marche du quai", cx: -560, cz: 887.9, x1: -30.7, z1: -1, x2: -30, z2: 3.7, h: 0.25 },
+  { nom: "marche du quai", cx: -560, cz: 887.9, x1: 40, z1: -1, x2: 40.7, z2: 3.7, h: 0.25 },
+  { nom: "maison du ranch", cx: 1290, cz: 175, x1: -12, z1: -8, x2: 12, z2: 6, h: 9 },
+  { nom: "grange du ranch", cx: 1290, cz: 175, x1: 22, z1: -14, x2: 44, z2: 4, h: 11 },
+  { nom: "écurie du ranch", cx: 1290, cz: 175, x1: -36, z1: -6, x2: -20, z2: 2, h: 5 },
 ];
 export function plantes() {
   if (nature) return nature;

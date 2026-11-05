@@ -737,6 +737,25 @@ export function flore(libre, qualite = {}) {
   tirer(nb(5200), 70, 1600, 0.5, (x, z) => plaques(x, z, 0.012, 0.42), (x, z) => pose(r() < 0.45 ? `sauge${Math.floor(r() * 3)}` : `maquis${Math.floor(r() * 4)}`, x, z, 0.75 + r() * 1.05));
   // L'herbe sèche, partout, très nombreuse.
   tirer(nb(16000), 50, 900, 0.2, (x, z) => plaques(x, z, 0.03, 0.34), (x, z) => pose(r() < 0.75 ? `herbe${Math.floor(r() * 4)}` : `grande${Math.floor(r() * 2)}`, x, z, 0.35 + r() * 0.42));
+  // Le long des routes : ce que les roues épargnent, en touffes au bord, et le maquis qui revient juste derrière. Ça dessine la route de loin.
+  for (const ro of R.LIGNES.ROUTES) {
+    for (let k = 1; k < ro.p.length; k += 1) {
+      const a = ro.p[k - 1], b = ro.p[k];
+      if (Math.hypot(a[0], a[1]) < 125) continue;
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+      for (let s = 0; s < L; s += 2.4 + r() * 4.2) {
+        const c = r() < 0.5 ? -1 : 1, dec = (ro.l * 0.5 + 1 + r() * r() * 6) * c;
+        const x = a[0] + (b[0] - a[0]) * (s / L) + nx * dec, z = a[1] + (b[1] - a[1]) * (s / L) + nz * dec;
+        if (!libre(x, z, 0.05)) continue;
+        const t = r();
+        if (t < 0.62) pose(`herbe${Math.floor(r() * 4)}`, x, z, 0.3 + r() * 0.42);
+        else if (t < 0.84) pose(`sauge${Math.floor(r() * 3)}`, x, z, 0.5 + r() * 0.6);
+        else pose(`maquis${Math.floor(r() * 4)}`, x, z, 0.6 + r() * 0.7);
+      }
+    }
+  }
+  // Plus loin, le maquis continue : le pays ne se vide pas passé le premier kilomètre.
+  tirer(nb(4200), 480, 2300, 1, (x, z) => plaques(x, z, 0.008, 0.44), (x, z) => pose(r() < 0.4 ? `sauge${Math.floor(r() * 3)}` : `maquis${Math.floor(r() * 4)}`, x, z, 1 + r() * 1.3));
   // Les broussailles.
   tirer(nb(900), 60, 800, 0.5, null, (x, z) => pose(`broussaille${Math.floor(r() * 2)}`, x, z, 0.7 + r() * 0.7));
   // Les saguaros : ils restent à distance des rues, de plus en plus nombreux quand on s'éloigne, et par colonies.

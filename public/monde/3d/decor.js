@@ -23,9 +23,9 @@ function hasard(graine) {
 const courbeDeLaVoie = () => {
   const pts = R.LIGNES.VOIE.map(([x, z]) => new THREE.Vector3(x, R.hauteur(x, z) + 0.1, z));
   const brut = new THREE.CatmullRomCurve3(pts, false, "centripetal");
-  const n = 90;
+  const n = 180;
   const ech = brut.getSpacedPoints(n).map((p) => { p.y = R.hauteur(p.x, p.z) + 0.1; return p; });
-  const lisse = ech.map((p, i) => { let s = 0, c = 0; for (let k = -3; k <= 3; k += 1) { const q = ech[i + k]; if (q) { s += q.y; c += 1; } } return new THREE.Vector3(p.x, s / c, p.z); });
+  const lisse = ech.map((p, i) => { let s = 0, c = 0; for (let k = -1; k <= 1; k += 1) { const q = ech[i + k]; if (q) { s += q.y; c += 1; } } return new THREE.Vector3(p.x, s / c, p.z); });
   return new THREE.CatmullRomCurve3(lisse, false, "centripetal");
 };
 function voie(courbe) {
@@ -424,5 +424,5 @@ export function decor(scene, qualite) {
   plantes.maj = (t, corps) => { majFlore(t, corps); if (corps) cailloux.userData.maj(corps); };
   const loin = environs();
   scene.add(loin.groupe);
-  return { courbe, rotor: loin.rotor, plantes, sol };
+  return { courbe, rotor: loin.rotor, plantes, sol, occultants: loin.occultants };
 }

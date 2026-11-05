@@ -271,55 +271,9 @@ export function bazar() {
       g.add(tr);
       poutre([0.2, 0.52, 0.58], [0.2, 0.02, 1.25], 0.03, 0.26, bois3, g, null);
     },
-    poule: (g) => {
-      const couleurs = [A.uni("#d9c7a1"), A.uni("#8b5a33"), A.uni("#3a2f28")];
-      const c = couleurs[Math.floor((g.position.x * 7 + 100) % 3)];
-      const co = new THREE.Mesh(new THREE.SphereGeometry(0.11, 9, 7), c);
-      co.scale.set(1.4, 1, 0.9);
-      co.position.y = 0.18;
-      co.castShadow = true;
-      g.add(co);
-      const te = new THREE.Mesh(new THREE.SphereGeometry(0.058, 7, 6), c);
-      te.position.set(0.15, 0.3, 0);
-      g.add(te);
-      const qu = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 6), c);
-      qu.position.set(-0.17, 0.26, 0);
-      qu.rotation.z = 0.7;
-      g.add(qu);
-      const be = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 5), A.uni("#c28a2c"));
-      be.position.set(0.21, 0.3, 0);
-      be.rotation.z = -Math.PI / 2;
-      g.add(be);
-      const cr = new THREE.Mesh(new THREE.SphereGeometry(0.02, 5, 4), A.uni("#a8312a"));
-      cr.position.set(0.15, 0.36, 0);
-      g.add(cr);
-      for (const s of [-1, 1]) boite(0.015, 0.1, 0.015, A.uni("#c28a2c"), g, null).position.set(0.01, 0.05, s * 0.04);
-    },
-    cochon: (g) => {
-      const rose = K.toon("#c8927a");
-      const co = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), rose);
-      co.scale.set(1.75, 1, 1);
-      co.position.y = 0.42;
-      co.castShadow = true;
-      g.add(co);
-      const te = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 9), rose);
-      te.position.set(0.55, 0.42, 0);
-      te.scale.set(1.1, 1, 1);
-      g.add(te);
-      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.1, 10), rose);
-      gr.rotation.z = Math.PI / 2;
-      gr.position.set(0.76, 0.4, 0);
-      g.add(gr);
-      for (const s of [-1, 1]) {
-        const o = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 5), rose);
-        o.position.set(0.5, 0.62, s * 0.11);
-        g.add(o);
-        for (const x of [-0.3, 0.3]) boite(0.08, 0.2, 0.08, rose, g, null).position.set(x, 0.1, s * 0.15);
-      }
-      const q = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 5, 10, 4), rose);
-      q.position.set(-0.54, 0.5, 0);
-      g.add(q);
-    },
+    // Les poules et les cochons sont vivants : voir betes.js.
+    poule: () => {},
+    cochon: () => {},
     linge: () => {},
     charrette: (g) => {
       // La charrette à bras du quai : assemblée comme une vraie.
@@ -330,7 +284,7 @@ export function bazar() {
   const tissus = [K.toon("#e4dcc6"), K.toon("#c5b89c"), K.toon("#a8584a"), K.toon("#6e7f8e"), K.toon("#d9cdb0")];
   for (const t of tissus) t.side = THREE.DoubleSide;
   const toileG = (l, h) => {
-    const p = new THREE.PlaneGeometry(l, h, 6, 4);
+    const p = new THREE.PlaneGeometry(l, h, 8, 6);
     const q = p.attributes.position;
     for (let i = 0; i < q.count; i += 1) q.setZ(i, Math.sin(q.getX(i) * 5 + q.getY(i) * 2) * 0.03 + Math.sin(q.getX(i) * 11) * 0.015);
     p.computeVertexNormals();
@@ -360,6 +314,9 @@ export function bazar() {
       f.position.set(a[0] + (b[0] - a[0]) * t, fl(t) - h / 2 - 0.01, a[1] + (b[1] - a[1]) * t);
       f.rotation.y = angle;
       f.castShadow = true;
+      // Elle reste à part : le vent la travaille (voir betes.js).
+      f.userData.vivant = true;
+      f.userData.toile = { l, h };
       groupe.add(f);
       t += (l + 0.2 + q() * 0.6) / L;
     }

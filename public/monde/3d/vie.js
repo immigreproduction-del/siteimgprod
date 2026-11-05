@@ -10,6 +10,7 @@ import { diligence, chariot } from "./attelages.js";
 import { creerRame, VOITURE } from "./train.js";
 import { boulePiquante } from "./flore.js";
 import { creerGens } from "./gens.js";
+import { creerBetes } from "./betes.js";
 import { solSous } from "./physique.js";
 import { hauteurFine } from "./relief.js";
 
@@ -302,6 +303,34 @@ export function creerVie(scene, decor, solides) {
       numero += 1;
     }
   }
+  // Les rênes : de la bouche à la barre, deux brins qui pendent un peu, et qui suivent la tête quand elle bouge.
+  const renes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.018, 0.018), K.toon("#2a1c12", { rugueux: 0.7, encreOk: 0 }), attaches.length * 2);
+  renes.frustumCulled = false;
+  scene.add(renes);
+  const oR = new THREE.Object3D(), vB = new THREE.Vector3(), vM = new THREE.Vector3(), vF = new THREE.Vector3(), vD = new THREE.Vector3(), AXE_X = new THREE.Vector3(1, 0, 0);
+  const brin = (i, a, b) => {
+    vD.subVectors(b, a);
+    const l = vD.length() || 0.001;
+    oR.position.copy(a).add(b).multiplyScalar(0.5);
+    oR.quaternion.setFromUnitVectors(AXE_X, vD.multiplyScalar(1 / l));
+    oR.scale.set(l, 1, 1);
+    oR.updateMatrix();
+    renes.setMatrixAt(i, oR.matrix);
+  };
+  const majRenes = (cx, cz) => {
+    attaches.forEach((h, i) => {
+      if (Math.hypot(h.x - cx, h.z - cz) > 60) return;
+      vB.set(0.42, -0.42, 0);
+      h.os("tete").localToWorld(vB);
+      const f = 1.25;
+      vF.set(h.x + Math.cos(h.cap) * f, 1.04, h.z - Math.sin(h.cap) * f);
+      vM.copy(vB).add(vF).multiplyScalar(0.5);
+      vM.y -= 0.14;
+      brin(i * 2, vB, vM);
+      brin(i * 2 + 1, vM, vF);
+    });
+    renes.instanceMatrix.needsUpdate = true;
+  };
   // Au corral : ils broutent, marchent un peu, changent de coin. Ils ne sortent jamais de leur enclos.
   const ENCLOS = { x1: 98, x2: 164, y1: -54, y2: 28 };
   const libres = [[118, -22, 0.6], [140, 2, 2.4], [112, 12, 4.1], [152, -34, 5.3]].map(([px, py, a], i) => {
@@ -382,7 +411,7 @@ export function creerVie(scene, decor, solides) {
   };
   // Le nez de la locomotive s'arrête au bout du quai : tout le train est le long des planches.
   const dArmadillo = dDe(...M(51, 548));
-  const dMercer = dDe(-562, 905);
+  const dMercer = dDe(-586, 885);
   const V_TRAIN = 15, A_TRAIN = 0.55;
   const dEntree = Math.max(rame.longueurTotale + 10, dArmadillo - 720), dSortie = Math.min(LVOIE - 5, dMercer + 900);
   const train = {
@@ -425,6 +454,7 @@ export function creerVie(scene, decor, solides) {
 
   // ---- Les passants : voir gens.js.
   const gensLa = creerGens(scene, solides, () => ({ train, coche, charretier }));
+  const betes = creerBetes(scene, solides);
 
   // Où s'élèvent les fumées : pas toutes à la fois, juste celles qui se voient.
   const fumees = MONDE.fumees.slice();
@@ -434,7 +464,7 @@ export function creerVie(scene, decor, solides) {
   const couleurFumee = [0.9, 0.88, 0.84], couleurVapeur = [0.96, 0.96, 0.94], couleurPoussiere = [0.66, 0.4, 0.2];
 
   return {
-    bouffees, train, troupeau, attelages, attaches, gens: gensLa, VOITURE,
+    bouffees, train, troupeau, attelages, attaches, gens: gensLa, betes, VOITURE,
     // Les lumières qui voyagent : la lanterne de la locomotive, les lampes des voitures, les lanternes de la diligence. Le soir seulement.
     lampesMobiles(etat) {
       const liste = [];
@@ -564,6 +594,7 @@ export function creerVie(scene, decor, solides) {
       {
         const T = now / 1000;
         for (const h of attaches) h.vivre(dt, T, corps.x, corps.z);
+        majRenes(corps.x, corps.z);
         {
           const G = P.GRANGE, pres = corps.x > G.x0 - 7 && corps.x < G.x1 + 1 && corps.z > G.z0 - 1 && corps.z < G.z1 + 1;
           for (const h of enStalle) {
@@ -693,6 +724,7 @@ export function creerVie(scene, decor, solides) {
 
       // Les passants.
       gensLa.maj(dt, now, corps, camera, etat);
+      betes.maj(dt, now, corps);
 
       {
         const U = bouffees.uniforms;

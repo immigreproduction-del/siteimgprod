@@ -243,8 +243,9 @@ function peintureCarte() {
     t.stroke();
     t.filter = "none";
   };
-  for (const ro of R.LIGNES.ROUTES) trace(ro.p, ro.l, "rgb(200, 0, 0)");
-  trace(R.LIGNES.VOIE, 7, "rgb(0, 220, 0)");
+  // Autour de la voie, le vert dit aussi « ici, pas de roche » : un talus n'est pas une falaise.
+  trace(R.LIGNES.VOIE_FINE, 100, "rgb(0, 14, 0)", 4);
+  trace(R.LIGNES.VOIE_FINE, 5.6, "rgb(0, 206, 0)");
   for (const a of R.LIGNES.ARROYOS) trace(a.p, a.l * 2.4, "rgb(0, 0, 200)", 2);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.NoColorSpace;
@@ -253,15 +254,56 @@ function peintureCarte() {
   return tex;
 }
 
+/* Les routes : pas une tache, une distance. Chaque point sait à combien de mètres il est du milieu de la route, sur 16 m ; c'est ce qui permet au shader de dessiner net, de tout près, les ornières, la crête d'herbe et les bords, avec un texel de 73 cm. Une route étroite part simplement de plus loin. */
+function peintureRoutes() {
+  const n = 4096, RAMPE = 16, k = n / (CARTE * 2);
+  const buf = new Uint8Array(n * n);
+  for (const ro of R.LIGNES.ROUTES) {
+    const delta = Math.max(0, (7 - ro.l) * 0.4), m = RAMPE - delta;
+    for (let s = 1; s < ro.p.length; s += 1) {
+      const [ax, az] = ro.p[s - 1], [bx, bz] = ro.p[s];
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - m + CARTE) * k)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + m + CARTE) * k));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - m + CARTE) * k)), j1 = Math.min(n - 1, Math.ceil((Math.max(az, bz) + m + CARTE) * k));
+      const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;
+      for (let j = j0; j <= j1; j += 1) {
+        const z = (j + 0.5) / k - CARTE;
+        for (let i = i0; i <= i1; i += 1) {
+          const x = (i + 0.5) / k - CARTE;
+          const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
+          const d = Math.hypot(x - ax - vx * t, z - az - vz * t) + delta;
+          if (d >= RAMPE) continue;
+          const v = Math.round(255 * (1 - d / RAMPE)), q = i + j * n;
+          if (v > buf[q]) buf[q] = v;
+        }
+      }
+    }
+  }
+  const tex = new THREE.DataTexture(buf, n, n, THREE.RedFormat, THREE.UnsignedByteType);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 // ---------------------------------------------------------------------------------------- le shader
 const SOL_DECL = /* glsl */`
-  uniform sampler2D tGrain, tVille, tCarte, tStrates;
+  uniform sampler2D tGrain, tVille, tCarte, tStrates, tRoutes;
   uniform vec3 cOrange, cOcre, cRouge, cPale;
   vec3 villeDe(vec2 xz) {
     vec2 uvV = xz / vec2(320.0, 240.0) + 0.5;
     if (uvV.x <= 0.0 || uvV.x >= 1.0 || uvV.y <= 0.0 || uvV.y >= 1.0) return vec3(0.0);
     vec2 bordV = min(uvV, 1.0 - uvV) * 12.0;
     return texture2D(tVille, vec2(uvV.x, 1.0 - uvV.y)).rgb * clamp(min(bordV.x, bordV.y), 0.0, 1.0);
+  }
+  // Le creux des ornières sur les routes du pays.
+  float sillonRoute(vec2 xz) {
+    float r = texture2D(tRoutes, xz / 3000.0 + 0.5).r;
+    if (r < 0.5) return 0.0;
+    float dR = (1.0 - r) * 16.0;
+    return (1.0 - smoothstep(0.1, 0.42, abs(dR - 1.0))) * 0.07 + (1.0 - smoothstep(0.1, 0.5, abs(dR - 2.35))) * 0.05;
   }
   // Le relief du sol, en mètres : des bosses à plusieurs échelles, de petites rides de vent, les ornières et les empreintes.
   float solH(vec2 xz, float prochePres) {
@@ -270,12 +312,12 @@ const SOL_DECL = /* glsl */`
     float b = texture2D(tGrain, q2 / 23.0 + 0.37).r;
     float vent = sin((xz.x * 0.94 + xz.y * 0.34) * 7.0 + b * 16.0);
     float rides = vent * vent * smoothstep(0.42, 0.62, texture2D(tGrain, q2 / 61.0).g);
-    return (a - 0.5) * 0.05 * prochePres + (b - 0.5) * 0.1 + rides * 0.008 * prochePres - villeDe(xz).g * 0.075;
+    return (a - 0.5) * 0.05 * prochePres + (b - 0.5) * 0.1 + rides * 0.008 * prochePres - villeDe(xz).g * 0.075 - sillonRoute(xz);
   }
 `;
 const SOL_FS = /* glsl */`
   vec3 sNp = normalize(vNormM);
-  float sRoche = 0.0, sLoin = 0.0;
+  float sRoche = 0.0, sLoin = 0.0, sHors = 0.0;
   {
     vec3 wp = vMonde;
     vec3 Nw = normalize(vNormM);
@@ -292,6 +334,14 @@ const SOL_FS = /* glsl */`
     vec3 c = mix(cOrange, cOcre, smoothstep(0.32, 0.68, n1));
     c = mix(c, cRouge, smoothstep(0.52, 0.8, n2) * 0.55);
     c = mix(c, cPale, smoothstep(0.56, 0.8, n3 * 0.6 + n1 * 0.4) * 0.42);
+    // Hors de la ville, le pays n'est pas d'une seule terre : le gravier sombre du désert, le caliche pâle. Et un peu moins d'orange partout.
+    float hors = smoothstep(0.0, 45.0, max(abs(xz.x) - 96.0, abs(xz.y) - 66.0));
+    sHors = hors;
+    float zA = texture2D(tBruitG, xz * 0.0027 + 0.5).g * 0.62 + n3 * 0.38;
+    float zB = texture2D(tBruitG, xz * 0.0041 + 0.2).r * 0.7 + n3 * 0.3;
+    c = mix(c, c * vec3(0.93, 0.98, 1.06), hors * 0.7);
+    c = mix(c, c * vec3(0.72, 0.7, 0.66) + vec3(0.015, 0.016, 0.018), hors * smoothstep(0.5, 0.72, zA) * 0.42);
+    c = mix(c, mix(cPale, vec3(0.82, 0.74, 0.6), 0.5), hors * smoothstep(0.5, 0.78, zB) * 0.26);
 
     // Les nappes : des aplats à bord net, comme un décor de bande dessinée. Trois niveaux, à trois tailles.
     vec2 q2 = vec2(xz.x * 0.82 - xz.y * 0.57, xz.x * 0.57 + xz.y * 0.82);
@@ -317,10 +367,26 @@ const SOL_FS = /* glsl */`
     // Dans la ville et le pays : les rues, les ornières, les routes, la voie, les lits à sec.
     vec3 v = villeDe(xz);
     vec3 ca = texture2D(tCarte, vec2(xz.x / 3000.0 + 0.5, 0.5 - xz.y / 3000.0)).rgb;
-    float route = max(v.r, ca.r * 0.92);
+    float rR = texture2D(tRoutes, xz / 3000.0 + 0.5).r;
+    float dR = (1.0 - rR) * 16.0;
+    float largeR = 2.7 + texture2D(tBruitG, xz * 0.017).g * 2.0;
+    float routeD = rR > 0.004 ? (1.0 - smoothstep(largeR - 0.9, largeR + 0.5 + n4 * 1.6, dR)) * hors : 0.0;
+    float route = max(v.r, routeD);
     // La terre tassée : plus claire, moins rouge ; le bord un peu sale.
     c = mix(c, c * vec3(0.93, 0.88, 0.8) + vec3(0.02, 0.016, 0.009), route * 0.72);
     c *= 1.0 - smoothstep(0.05, 0.7, route) * (1.0 - smoothstep(0.7, 1.0, route)) * 0.08;
+    // Sur les routes du pays : de la terre battue pâle et poudreuse, deux paires d'ornières, une crête d'herbe rase au milieu, un bord plus sombre.
+    if (routeD > 0.0) {
+      c = mix(c, mix(cPale, c, 0.25) * vec3(0.96, 0.91, 0.82), routeD * 0.8);
+      float fR = 1.0 - smoothstep(40.0, 320.0, d);
+      float mouv = (texture2D(tBruitG, xz * 0.011).r - 0.5) * 0.7;
+      float rut1 = 1.0 - smoothstep(0.1, 0.42, abs(dR - 1.0 - mouv * 0.5));
+      float rut2 = 1.0 - smoothstep(0.1, 0.5, abs(dR - 2.35 + mouv));
+      c = mix(c, c * vec3(0.7, 0.58, 0.48), max(rut1 * 0.8, rut2 * 0.55) * routeD * fR);
+      c = mix(c, c * vec3(0.8, 0.84, 0.5), (1.0 - smoothstep(0.2, 0.62, dR)) * smoothstep(0.35, 0.7, n4) * 0.5 * fR);
+      float berme = smoothstep(largeR - 0.5, largeR + 0.2, dR) * (1.0 - smoothstep(largeR + 0.2, largeR + 1.8, dR));
+      c *= 1.0 - berme * 0.16 * (1.0 - smoothstep(120.0, 500.0, d));
+    }
     // Le fond des sillons, plus sombre et plus rouge ; pas d'encre ni de tirets.
     c = mix(c, c * vec3(0.72, 0.6, 0.5), smoothstep(0.1, 0.55, v.g) * mix(0.6, 0.34, uRelief) * (1.0 - smoothstep(30.0, 160.0, d) * 0.65));
     // L'herbe rase.
@@ -336,16 +402,17 @@ const SOL_FS = /* glsl */`
     // Le ballast : des cailloux gris dans le sable.
     float ballast = smoothstep(0.1, 0.5, ca.g);
     if (ballast > 0.0) {
-      float pierres = texture2D(tBruitG, xz * 1.9).r;
-      c = mix(c, mix(vec3(0.27, 0.22, 0.19), vec3(0.08, 0.055, 0.05), step(0.54, pierres)), ballast * 0.85);
+      float pierres = texture2D(tGrain, xz / 1.1).r;
+      c = mix(c, mix(vec3(0.42, 0.37, 0.31), vec3(0.24, 0.2, 0.17), smoothstep(0.46, 0.58, pierres)), ballast * 0.85);
     }
 
     // Au loin, là où la flore finit, la terre se couvre de maquis : l'impression continue jusqu'à l'horizon.
     float maquis = smoothstep(0.58, 0.68, texture2D(tBruitG, xz * 0.13).b * 0.65 + n3 * 0.35);
-    c = mix(c, vec3(0.2, 0.22, 0.09), maquis * smoothstep(700.0, 1700.0, d) * 0.5 * (1.0 - route));
+    c = mix(c, vec3(0.2, 0.22, 0.09), maquis * smoothstep(420.0, 1400.0, d) * 0.5 * (1.0 - route));
 
     // La roche, dès que ça monte raide. La même pile de couches partout, presque à plat, avec ce qui ressort et ce qui rentre : la lumière fait le reste.
-    sRoche = smoothstep(0.95, 0.8, Nw.y + (n3 - 0.5) * 0.05);
+    // Mais un talus de voie ou de route, ou le bord d'un lit à sec, ça reste de la terre.
+    sRoche = smoothstep(0.88, 0.74, Nw.y + (n3 - 0.5) * 0.05) * (1.0 - smoothstep(0.012, 0.05, ca.g)) * (1.0 - smoothstep(0.02, 0.2, rR));
     if (sRoche > 0.001) {
       float y = wp.y + (texture2D(tBruitG, xz * 0.0019).r - 0.5) * 7.0 + (texture2D(tBruitG, xz * 0.03).g - 0.5) * 0.5;
       vec4 co = texture2D(tStrates, vec2(y / 160.0 + 0.13, 0.5));
@@ -384,14 +451,15 @@ const SOL_FS = /* glsl */`
 // La vraie normale pour les styles qui ont de la matière, toujours pour la roche. Moins d'encre sur ce qui est loin ou rocheux : seuls les grands contours restent (voir rendu.js).
 const SOL_NORMALE = /* glsl */`
   Nf = normalize(mix(Ng, sNp, max(uRelief, sRoche)));
-  encreS = mix(1.0, 0.42, max(sRoche, sLoin));
+  // Hors de la ville, la terre n'a pas de trait : une dune n'est pas dessinée à l'encre.
+  encreS = mix(mix(1.0, 0.42, max(sRoche, sLoin)), sRoche * 0.42, sHors);
 `;
 
 export function terrain(qualite = { nom: "Haute" }) {
   const g = new THREE.Group();
   g.name = "terrain";
   const U = {
-    tGrain: { value: matiereSable() }, tVille: { value: peintureVille() }, tCarte: { value: peintureCarte() }, tStrates: { value: pileDeStrates() },
+    tGrain: { value: matiereSable() }, tVille: { value: peintureVille() }, tCarte: { value: peintureCarte() }, tRoutes: { value: peintureRoutes() }, tStrates: { value: pileDeStrates() },
     cOrange: { value: new THREE.Color("#d99a60") }, cOcre: { value: new THREE.Color("#e2b273") }, cRouge: { value: new THREE.Color("#c98050") }, cPale: { value: new THREE.Color("#ebcda0") },
   };
   const uPatch = { value: new THREE.Vector3(0, 0, 0) };

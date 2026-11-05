@@ -455,9 +455,34 @@ function mercer() {
   const { g, A, m } = lieu("mercer", { texture: "planches", mur: "#8b6a44", clair: "#b0844a", plancher: "#9a7043", sombre: "#54392a", toit: "#5e4e42", base: "#5f5244", bois: "#5a3a24", rampe: "#b0844a" }, x, z);
   const { boite, entre } = A;
   const b = rectC(-6, 3, 6, 10);
-  A.volume({ contour: b, h: 4.2, base: 0.55, ouvertures: [{ i: 0, u: 0, l: 1.5, y0: 0.55, y1: 3.1, type: "porte", couleur: "#6a4630" }, { i: 0, u: -3.4, l: 1.2, y0: 1.3, y1: 3, type: "fenetre" }, { i: 0, u: 3.4, l: 1.2, y0: 1.3, y1: 3, type: "fenetre" }, { i: 1, u: 0, l: 1.2, y0: 1.3, y1: 3, type: "fenetre" }] });
-  A.toit2p(-6, 3, 6, 10, "x", 4.2, 6.2, { d: 0.5 });
-  A.plancher(rectC(-14, -1, 14, 3), 0.1, 0.5, Math.PI / 2);
+  // Le bâtiment est à part : il s'efface quand la caméra passe derrière lui, le quai reste.
+  const coulGare = { texture: "planches", mur: "#8b6a44", clair: "#b0844a", plancher: "#9a7043", sombre: "#54392a", toit: "#5e4e42", base: "#5f5244", bois: "#5a3a24", rampe: "#b0844a" };
+  const gare = lieu("mercer-gare", coulGare, x, z);
+  g.userData.gare = gare.g;
+  gare.A.volume({ contour: b, h: 4.2, base: 0.55, ouvertures: [{ i: 0, u: 0, l: 1.5, y0: 0.55, y1: 3.1, type: "porte", couleur: "#6a4630" }, { i: 0, u: -3.4, l: 1.2, y0: 1.3, y1: 3, type: "fenetre" }, { i: 0, u: 3.4, l: 1.2, y0: 1.3, y1: 3, type: "fenetre" }, { i: 1, u: 0, l: 1.2, y0: 1.3, y1: 3, type: "fenetre" }] });
+  gare.A.toit2p(-6, 3, 6, 10, "x", 4.2, 6.2, { d: 0.5 });
+  A.plancher(rectC(-30, -1, 40, 3), 0.1, 0.5, Math.PI / 2);
+  const planche = A.bois("#6f5236", { nb: 3 });
+  // Sa bordure, ses marches, derrière et aux deux bouts.
+  boite(70, 0.44, 0.1, m.sombre, g, null).position.set(5, 0.24, -1);
+  boite(70, 0.44, 0.1, m.sombre, g, null).position.set(5, 0.24, 3);
+  boite(24, 0.25, 0.7, planche, g, null).position.set(-18, 0.125, 3.35);
+  boite(34, 0.25, 0.7, planche, g, null).position.set(23, 0.125, 3.35);
+  boite(0.7, 0.25, 4.7, planche, g, null).position.set(-30.35, 0.125, 1.35);
+  boite(0.7, 0.25, 4.7, planche, g, null).position.set(40.35, 0.125, 1.35);
+  // Les bancs, les malles, le nom de la gare aux deux bouts du quai.
+  for (const bx of [-20, 18]) {
+    boite(2.4, 0.08, 0.5, planche, g, null).position.set(bx, 0.98, 2.2);
+    boite(2.4, 0.5, 0.06, planche, g, null).position.set(bx, 1.3, 2.46);
+    for (const s of [-1, 1]) boite(0.08, 0.5, 0.5, m.sombre, g, null).position.set(bx + s, 0.74, 2.2);
+  }
+  A.caisse(-16, 0.5, 1.2, 0.9, 0.2);
+  A.caisse(-15.2, 0.5, 1.6, 0.7, -0.3);
+  A.caisse(24, 0.5, 1.8, 1.1, 0.5);
+  for (const [nx, sens] of [[-26, 1], [34, -1]]) {
+    for (const s of [-1.9, 1.9]) boite(0.12, 3, 0.12, m.sombre, g, null).position.set(nx + s, 2, 2.4);
+    A.panneau([nx - 2.1 * sens, 2.36], [nx + 2.1 * sens, 2.36], 2.5, 3.1, "MERCER STATION", { deuxFaces: true, fond: "#e4d6b4", taille: 0.66, cadre: true });
+  }
   A.auvent([[-6, 3], [6, 3]], [[-6, 0.4], [6, 0.4]], 3.5, 3, { style: "lattes" });
   for (const px of [-6, 0, 6]) A.poteau(px, 0.5, 0.5, 3, { jambes: [[0, 1]], l: 0.18 });
   A.panneau([-4.2, 2.9], [4.2, 2.9], 3.05, 3.5, "MERCER STATION", { deuxFaces: false, fond: "#e4d6b4", taille: 0.68 });
@@ -597,6 +622,197 @@ function poteaux() {
   un(66, 8, [["MACFARLANE'S RANCH", [1200, 80]], ["TWIN ROCKS", [120, -700]]]);
   un(48, 50, [["COOT'S CHAPEL", v(L.chapelle)]]);
   un(78, -50, [["HANGING ROCK", v(L.pendu)], ["RATTLESNAKE HOLLOW", [-300, -1000]]]);
+  // Plus loin, aux embranchements, au bord de la route : celui qui les lit vient d'où il vient.
+  const auBord = (i, x, z, c = 1) => {
+    const ro = R.LIGNES.ROUTES[i];
+    let m = 0, md = Infinity;
+    ro.p.forEach((q, k) => { const e = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (e < md) { md = e; m = k; } });
+    const a = ro.p[Math.max(0, m - 1)], b = ro.p[Math.min(ro.p.length - 1, m + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [ro.p[m][0] - ((b[1] - a[1]) / n) * (ro.l * 0.5 + 3.4) * c, ro.p[m][1] + ((b[0] - a[0]) / n) * (ro.l * 0.5 + 3.4) * c];
+  };
+  const ville = [0, 0];
+  un(...auBord(3, -40, 240), [["ARMADILLO", ville], ["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)]]);
+  un(...auBord(3, 40, 760), [["TWO CROWS", v(L.corbeaux)], ["PLAINVIEW", [150, 1500]], ["RIO BRAVO", [120, 2300]]]);
+  un(...auBord(4, -470, 893), [["MERCER STATION", v(L.mercer)], ["FORT MERCER", v(L.fort)], ["ARMADILLO", ville]]);
+  un(...auBord(7, -400, -60), [["ODD FELLOW'S REST", v(L.cimetiere)], ["RIDGEWOOD FARM", v(L.ferme)], ["ARMADILLO", ville]]);
+  un(...auBord(0, 640, -30), [["MACFARLANE'S RANCH", v(L.ranch)], ["ARMADILLO", ville]]);
+  un(...auBord(1, 240, -160), [["HANGING ROCK", v(L.pendu)], ["ARMADILLO", ville]]);
+  un(...auBord(2, 200, 180), [["COOT'S CHAPEL", v(L.chapelle)], ["ARMADILLO", ville]]);
+  un(...auBord(5, 86, -300), [["TWIN ROCKS", v(L.jumeauxA)], ["ARMADILLO", ville]]);
+  return K.fusionner(racine);
+}
+
+// ---------------------------------------------------------------------------------------- MacFarlane's Ranch, au bout de la route de l'est
+function ranch() {
+  const { x, z } = R.LIEUX.ranch;
+  const { g, A, m } = lieu("macfarlane", { texture: "clins", mur: "#d8cdb4", murHaut: "#d8cdb4", clair: "#9a7a4e", plancher: "#8b6239", sombre: "#4b3a2a", toit: "#6a5344", base: "#6b5a4a", bois: "#6a4630", rampe: "#b89a68" }, x, z);
+  const { boite, poutre } = A;
+  // La grande maison blanche : deux niveaux, une galerie sur toute la façade, tournée vers la route.
+  const fen = (i, u, y0, y1) => ({ i, u, l: 1.3, y0, y1, type: "fenetre" });
+  A.volume({ contour: rectC(-12, -8, 12, 6), h: 7, base: 0.6, etage: null, ouvertures: [
+    { i: 0, u: 0, l: 1.6, y0: 0.6, y1: 3.1, type: "porte", vitree: true, couleur: "#5b3f2a" }, fen(0, -7.5, 1.3, 3), fen(0, -3.8, 1.3, 3), fen(0, 3.8, 1.3, 3), fen(0, 7.5, 1.3, 3),
+    fen(0, -7.5, 4.4, 6.1), fen(0, -3.8, 4.4, 6.1), fen(0, 0, 4.4, 6.1), fen(0, 3.8, 4.4, 6.1), fen(0, 7.5, 4.4, 6.1),
+    fen(1, 3, 1.3, 3), fen(1, -3, 1.3, 3), fen(1, 0, 4.4, 6.1), fen(3, 3, 1.3, 3), fen(3, -3, 1.3, 3), fen(3, 0, 4.4, 6.1), fen(2, -5, 1.3, 3), fen(2, 5, 1.3, 3), fen(2, 0, 4.4, 6.1),
+  ] });
+  A.toit2p(-12, -8, 12, 6, "x", 7, 10.4, { d: 0.5 });
+  A.plancher(rectC(-12.4, -11, 12.4, -8), 0.1, 0.55, 0);
+  A.auvent([[-12.4, -8], [12.4, -8]], [[-12.4, -11], [12.4, -11]], 3.8, 3.2, {});
+  for (const px of [-12.2, -7.3, -2.4, 2.4, 7.3, 12.2]) A.poteau(px, -10.8, 0.55, 3.2, { jambes: px < -12 ? [[1, 0]] : px > 12 ? [[-1, 0]] : [[1, 0], [-1, 0]], l: 0.2 });
+  A.marches([{ poly: rectC(-1.4, -11.7, 1.4, -11), h: 0.28 }], 0);
+  const brique = K.briques("#8f5a40");
+  boite(1.1, 3.6, 0.9, brique, g).position.set(-8, 9.6, -1);
+  boite(1.1, 3.6, 0.9, brique, g).position.set(8, 9.6, -1);
+  // La grange, l'écurie.
+  const rouge = A.bois("#7c3a2a", { debout: true, nb: 11 });
+  A.volume({ contour: rectC(22, -14, 44, 4), h: 6.6, base: 0, matMur: rouge, ouvertures: [
+    { i: 3, u: 0, l: 5, y0: 0.05, y1: 4.6, type: "porte", vantaux: 2, couleur: "#642a20", montant: 0.26 }, { i: 3, u: -6.5, l: 1.2, y0: 1.4, y1: 2.9, type: "fenetre" }, { i: 3, u: 6.5, l: 1.2, y0: 1.4, y1: 2.9, type: "fenetre" }, { i: 0, u: 0, l: 3.4, y0: 0.05, y1: 3.8, type: "porte", vantaux: 2, couleur: "#642a20" },
+  ] });
+  A.toit2p(22, -14, 44, 4, "x", 6.6, 11.4, { d: 0.6, matPignon: rouge });
+  A.volume({ contour: rectC(-36, -6, -20, 2), h: 3.2, base: 0, matMur: A.bois("#7d6244", { debout: true, nb: 9 }), ouvertures: [0, 1, 2, 3].map((k) => ({ i: 0, u: -5.4 + k * 3.6, l: 1.5, y0: 0.05, y1: 2.5, type: "porte", couleur: "#54392a" })) });
+  A.toit2p(-36, -6, -20, 2, "x", 3.2, 4.9, { d: 0.5 });
+  // Les corrals.
+  const lisses = A.bois("#7d6244", { nb: 2 });
+  barriere(A, g, [[-58, -34], [-22, -34], [-22, -11], [-58, -11], [-58, -34]], lisses);
+  barriere(A, g, [[22, -40], [58, -40], [58, -18], [22, -18], [22, -40]], lisses);
+  barriere(A, g, [[-58, -11], [-58, 22], [-22, 22]], lisses);
+  // La citerne.
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.35, 3, 16), A.bois("#8a6240", { debout: true, nb: 16 }));
+  c.position.set(-15, 5.4, 16);
+  c.castShadow = true;
+  g.add(c);
+  const ch = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1, 16), m.toit);
+  ch.position.set(-15, 7.4, 16);
+  g.add(ch);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) poutre([-15 + sx * 2.3, 0, 16 + sz * 2.3], [-15 + sx * 1.6, 3.9, 16 + sz * 1.6], 0.24, 0.24, m.clair);
+  A.tonneau(14, 0.55, -9.4);
+  A.tonneau(15, 0.55, -9.2);
+  A.caisse(-10, 0.55, -9.6, 0.9, 0.3);
+  // Le portique, au bout de l'allée.
+  const pq = A.bois("#54392a", { debout: true, nb: 2 });
+  for (const s of [-4.8, 4.8]) boite(0.42, 6.4, 0.42, pq, g, null).position.set(s, 3.2, -44);
+  boite(11.2, 0.36, 0.36, pq, g, null).position.set(0, 6.1, -44);
+  A.panneau([-4, -44.22], [4, -44.22], 4.5, 5.75, "MACFARLANE'S RANCH", { deuxFaces: true, fond: "#c4ab7f", taille: 0.7, cadre: true, usure: 0.3 });
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------- ce qu'on croise au bord des routes
+function abords() {
+  const racine = new THREE.Group();
+  racine.name = "abords";
+  const A = atelier(racine, { texture: "planches", mur: "#7a5636", clair: "#94744a", plancher: "#7a5636", sombre: "#4a3323", toit: "#54443a", base: "#6d4a30", bois: "#5a3a24", rampe: "#94744a" });
+  const r = hasard(4242);
+  const bois = A.bois("#6c5136", { nb: 2 }), gris = A.bois("#8d7e68", { nb: 3 }), pierre = K.toon("#9b8c78", { rugueux: 0.95 }), blanc = K.toon("#d9d0ba", { rugueux: 0.9 }), fer = K.toon("#4d4640", { rugueux: 0.6 }), terre = K.toon("#a5764c", { rugueux: 1 });
+  const GP = new THREE.IcosahedronGeometry(1, 0);
+  const caillou = (x, y, z, s, mat = pierre) => {
+    const c = new THREE.Mesh(GP, mat);
+    c.scale.set(s * (0.8 + r() * 0.5), s * (0.55 + r() * 0.4), s * (0.8 + r() * 0.5));
+    c.rotation.set(r() * 3, r() * 3, r() * 3);
+    c.position.set(x, y, z);
+    c.castShadow = true;
+    racine.add(c);
+  };
+  // Les bornes : un piquet au bout blanc. Les cairns : ceux qui sont passés avant ont empilé des pierres.
+  const borne = (x, z) => {
+    const y = R.hauteur(x, z);
+    A.boite(0.14, 1.1, 0.14, bois, racine, null).position.set(x, y + 0.5, z);
+    A.boite(0.16, 0.26, 0.16, blanc, racine, null).position.set(x, y + 1.1, z);
+    caillou(x + 0.16, y + 0.08, z + 0.1, 0.17);
+  };
+  const cairn = (x, z) => {
+    const y = R.hauteur(x, z);
+    for (let i = 0; i < 6; i += 1) caillou(x + (r() - 0.5) * 0.8, y + 0.14, z + (r() - 0.5) * 0.8, 0.2 + r() * 0.16);
+    caillou(x, y + 0.42, z, 0.22);
+    caillou(x + 0.04, y + 0.66, z - 0.03, 0.14, blanc);
+  };
+  const croix = (x, z) => {
+    const gT = new THREE.Group();
+    gT.position.set(x, R.hauteur(x, z), z);
+    gT.rotation.y = r() * 6.28;
+    racine.add(gT);
+    tombe(A, gT, 0, 0, r, terre, gris, pierre);
+  };
+  R.LIGNES.ROUTES.forEach((ro) => {
+    let s = 0, suite = 110 + r() * 110;
+    for (let k = 1; k < ro.p.length; k += 1) {
+      const a = ro.p[k - 1], b = ro.p[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      s += L;
+      if (s < suite) continue;
+      suite = s + 210 + r() * 260;
+      if (Math.hypot(a[0], a[1]) < 130 || Math.abs(a[0]) > 1480 || Math.abs(a[1]) > 1480) continue;
+      const c = r() < 0.5 ? 1 : -1, dec = (ro.l * 0.5 + 2.2 + r() * 1.4) * c;
+      const x = a[0] - ((b[1] - a[1]) / L) * dec, z = a[1] + ((b[0] - a[0]) / L) * dec;
+      const t = r();
+      if (t < 0.52) borne(x, z);
+      else if (t < 0.86) cairn(x, z);
+      else croix(x, z);
+    }
+  });
+  // Les clôtures, quand on approche des terres de quelqu'un.
+  const cloture = (ro, test, cote) => {
+    const pts = [];
+    for (let k = 1; k < ro.p.length; k += 1) {
+      const a = ro.p[k - 1], b = ro.p[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      if (!test(a[0], a[1])) { if (pts.length) pts.length = 0; continue; }
+      const dec = (ro.l * 0.5 + 4.2) * cote;
+      const n = Math.max(1, Math.round(L / 9));
+      for (let q = 0; q <= n; q += 1) {
+        const u = q / n, x = a[0] + (b[0] - a[0]) * u - ((b[1] - a[1]) / L) * dec, z = a[1] + (b[1] - a[1]) * u + ((b[0] - a[0]) / L) * dec;
+        if (pts.length) {
+          const p = pts[pts.length - 1];
+          if (Math.hypot(p[0] - x, p[1] - z) < 2) continue;
+          barriere(A, racine, [p, [x, z]], gris, Math.min(R.hauteur(p[0], p[1]), R.hauteur(x, z)) + 0.02);
+        }
+        pts.push([x, z]);
+      }
+    }
+  };
+  const [est, , , , , , , ouest] = R.LIGNES.ROUTES;
+  cloture(est, (x) => x > 1130 && x < 1270, 1);
+  cloture(est, (x) => x > 1310 && x < 1450, 1);
+  cloture(est, (x) => x > 1180 && x < 1420, -1);
+  cloture(ouest, (x) => x < -780 && x > -1010, 1);
+  cloture(ouest, (x) => x < -700 && x > -830, -1);
+  // Une charrette qui n'a pas fini le voyage, trois fois au bord du chemin.
+  const roue = (gg, x, y, z, ry, rx) => {
+    const w = new THREE.Group();
+    w.position.set(x, y, z);
+    w.rotation.set(rx, ry, 0);
+    gg.add(w);
+    const t = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.042, 6, 22), fer);
+    w.add(t);
+    const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 8), gris);
+    moyeu.rotation.x = Math.PI / 2;
+    w.add(moyeu);
+    for (let k = 0; k < 10; k += 1) {
+      const a = (k / 10) * 6.283;
+      A.poutre([0, 0, 0], [Math.cos(a) * 0.56, Math.sin(a) * 0.56, 0], 0.035, 0.035, gris, w, null);
+    }
+  };
+  const epave = (x, z, a) => {
+    const gg = new THREE.Group();
+    gg.position.set(x, R.hauteur(x, z), z);
+    gg.rotation.y = a;
+    racine.add(gg);
+    const incline = (b, px, py, pz) => { b.position.set(px, py, pz); b.rotation.z = 0.17; b.rotation.x = -0.1; return b; };
+    incline(A.boite(3.4, 0.1, 1.4, gris, gg, null), 0, 0.56, 0);
+    incline(A.boite(3.4, 0.48, 0.06, gris, gg, null), 0, 0.84, -0.68);
+    incline(A.boite(2.2, 0.48, 0.06, gris, gg, null), 0.5, 0.84, 0.68);
+    A.boite(0.1, 0.1, 1.5, bois, gg, null).position.set(1.1, 0.46, 0);
+    roue(gg, 1.3, 0.58, -0.8, 0, 0);
+    roue(gg, -1.6, 0.06, 1.4, 0.4, Math.PI / 2 - 0.03);
+    A.poutre([1.8, 0.62, 0], [4.1, 0.05, 0.3], 0.07, 0.07, bois, gg, null);
+    for (let k = 0; k < 4; k += 1) caillou(-1 + r() * 2.4, 0.08, -1.3 + r() * 2.6, 0.12 + r() * 0.1);
+  };
+  const bord = (i, x, z, d) => {
+    const ro = R.LIGNES.ROUTES[i];
+    let m = 0, md = Infinity;
+    ro.p.forEach((q, k) => { const e = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (e < md) { md = e; m = k; } });
+    const a = ro.p[Math.max(0, m - 1)], b = ro.p[Math.min(ro.p.length - 1, m + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [ro.p[m][0] - ((b[1] - a[1]) / n) * d, ro.p[m][1] + ((b[0] - a[0]) / n) * d];
+  };
+  epave(...bord(0, 300, -38, 7.5), 0.5);
+  epave(...bord(3, -30, 400, -7), 2);
+  epave(...bord(4, -300, 730, 7), 4.1);
   return K.fusionner(racine);
 }
 
@@ -605,7 +821,12 @@ export function environs() {
   groupe.name = "environs";
   const rotor = new THREE.Group();
   groupe.add(rotor);
-  for (const g of [chapelle(), deuxCorbeaux(), cimetiere(), ferme(rotor), mercer(), fort(), pendu()]) groupe.add(K.fusionner(g));
-  groupe.add(derricks(), poteaux());
-  return { groupe, rotor };
+  const laGare = mercer();
+  const gareM = K.fusionner(laGare.userData.gare);
+  groupe.add(gareM);
+  for (const g of [chapelle(), deuxCorbeaux(), cimetiere(), ferme(rotor), laGare, fort(), pendu(), ranch()]) groupe.add(K.fusionner(g));
+  const { x: gx, z: gz } = R.LIEUX.mercer, gy = R.hauteur(gx, gz);
+  const occultants = [{ groupe: gareM, poly: [[gx - 6, gz + 3], [gx + 6, gz + 3], [gx + 6, gz + 10], [gx - 6, gz + 10]], h: gy + 6.3, opacite: 1, vise: 1 }];
+  groupe.add(derricks(), poteaux(), abords());
+  return { groupe, rotor, occultants };
 }

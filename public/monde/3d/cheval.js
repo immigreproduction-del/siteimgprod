@@ -219,14 +219,16 @@ function crins(F, lod) {
     const x = 0.5 + t * 0.56, y = 1.545 + t * 0.44 + Math.sin(t * 3.14) * 0.012;
     const cote = i % 7 === 0 ? -1 : 1;
     const L = (0.24 + (1 - t) * 0.12) * (0.82 + ((i * 0.618) % 1) * 0.36);
-    const r0 = 0.022 * (0.8 + ((i * 0.37) % 1) * 0.5);
+    const r0 = (lod === 0 ? 0.026 : 0.036) * (0.8 + ((i * 0.37) % 1) * 0.5);
+    // Elles restent bien posées sur l'encolure, qui s'élargit vers le garrot : enfoncées dedans, elles ne sortaient qu'une sur trois et faisaient des rayures.
+    const large = 0.102 + (1 - t) * 0.062;
     const ond = ((i * 0.77) % 1) * 0.03;
     const pts = lisser([
       [x - 0.012, y - 0.012, 0, r0 * 0.75],
       [x + 0.012, y + 0.018, cote * 0.032, r0],
-      [x + 0.03 - t * 0.02, y - L * 0.32, cote * (0.086 - t * 0.02 + ond), r0 * 0.9],
-      [x + 0.04 - t * 0.04, y - L * 0.72, cote * (0.097 - t * 0.02 + ond), r0 * 0.6],
-      [x + 0.05 - t * 0.06, y - L, cote * (0.094 - t * 0.02 + ond * 1.4), r0 * 0.15],
+      [x + 0.03 - t * 0.02, y - L * 0.32, cote * (large * 0.98 + ond), r0 * 1.3],
+      [x + 0.04 - t * 0.04, y - L * 0.72, cote * (large * 1.28 + ond), r0 * 1],
+      [x + 0.05 - t * 0.06, y - L, cote * (large * 1.42 + ond * 1.4), r0 * 0.15],
     ], lod === 0 ? 2 : 1);
     F.tube("crin", pts, { cotes: lod === 0 ? 4 : 3, ecr: 0.55, bouts: false });
   }
@@ -535,7 +537,7 @@ export function creerTroupeau(scene, qualite = {}) {
     if (lod.length === 2) lod[0].visible = false;
     const A = (n) => os[NUM[n]];
     const c = {
-      groupe: g, x: 0, y: 0, z: 0, cap: 0, vitesse: 0, cycle: Math.random(), robe, tenue, echelle: e, vu: true,
+      groupe: g, os: A, x: 0, y: 0, z: 0, cap: 0, vitesse: 0, cycle: Math.random(), robe, tenue, echelle: e, vu: true,
       // Ce qu'il fait au repos : quel postérieur est relâché, la tête basse, les oreilles, la queue. Chacun à son rythme.
       seed: Math.random() * 100, reposPied: Math.random() < 0.5 ? 0 : 1, repos: 0, baisse: 0, baisseVise: 0, tTete: 2 + Math.random() * 6, tMouche: Math.random() * 5, mouche: 0, oreille: 0, tOreille: 1 + Math.random() * 4,
       mange: o.mange || false, regard: 0, regardVise: 0, avecDe: 0, tourneTete: 0,

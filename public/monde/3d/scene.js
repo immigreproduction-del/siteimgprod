@@ -38,6 +38,7 @@ export function construire(scene, qualite = { ombre: 4096 }) {
     if (c.polyAuvent) occultants.push({ groupe: c.auvent, poly: c.polyAuvent.map(([x, y]) => M(x, y)), h: c.hAuvent, opacite: 1, vise: 1 });
   }
   occultants.push(...grange(scene));
+  occultants.push(...(leDecor.occultants || []));
   for (const o of occultants) preparerOccultant(o);
   return { soleil, ambiance, occultants, leSaloon, leDecor };
 }

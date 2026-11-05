@@ -440,8 +440,10 @@ export function saloon() {
     groupe,
     balcon,
     // Les battants s'ouvrent quand on approche, et reviennent en battant comme de vrais battants ; le soir, tout s'allume.
-    maj(dt, corps) {
-      const pres = Math.hypot(corps.x - px, corps.z - pz) < 2.6 && Math.abs(corps.y - PH) < 0.6;
+    maj(dt, corps, e, passants) {
+      let pres = Math.hypot(corps.x - px, corps.z - pz) < 2.6 && Math.abs(corps.y - PH) < 0.6;
+      // Ils s'ouvrent aussi pour ceux qui entrent et sortent.
+      if (!pres && passants) for (const q of passants) if (!q.cache && Math.hypot(q.x - px, q.z - pz) < 1.9 && Math.abs(q.y - PH) < 0.6) { pres = true; break; }
       for (const p of pivots) {
         const cible = pres ? 1.25 : 0;
         p.vitesse += ((cible - p.angle) * 46 - p.vitesse * 3.4) * dt;

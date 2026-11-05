@@ -612,7 +612,7 @@ function descendre() {
   let meilleur = 1;
   if (gare) {
     const [ax, , az] = versMondeVoiture(w, ex * (lv / 2 + 0.43), 0, 4), [bx, , bz] = versMondeVoiture(w, ex * (lv / 2 + 0.43), 0, -4);
-    const ya = solSous(solides, ax, az, 3), yb = solSous(solides, bx, bz, 3);
+    const ya = solSous(solides, ax, az, w.g.position.y + 3), yb = solSous(solides, bx, bz, w.g.position.y + 3);
     meilleur = ya >= yb ? 1 : -1;
   }
   const [x, , z] = versMondeVoiture(w, ex * (lv / 2 + 0.43), 0, meilleur * (vie.VOITURE.ZV + 1.05));
@@ -759,7 +759,7 @@ function tic(dt, now) {
   K.GLOB.uSoleilDirG.value.copy(e.soleilDir);
   K.GLOB.uSoleilCG.value.copy(e.soleilC);
   majReflets(heure);
-  leSaloon.maj(dt, corps, e);
+  leSaloon.maj(dt, corps, e, vie.gens.liste);
   majLumieres(e);
   majLampesDehors();
   leDecor.plantes.maj(now / 1000, corps);

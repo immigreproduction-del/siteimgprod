@@ -765,7 +765,15 @@ function docteur() {
   const fer = A.uni("#3a3a3e");
   A.poutre([px, 3, pz], [px + 1.1, 3, pz], 0.05, 0.05, fer);
   A.poutre([px, 2.3, pz], [px + 0.8, 3, pz], 0.04, 0.04, fer);
-  A.panneau([px + 0.2, pz], [px + 1.1, pz], 2.1, 2.9, "+", {
+  // L'enseigne pend à deux anneaux, à part : le vent la balance.
+  const pivotE = new THREE.Group();
+  pivotE.position.set(px + 0.65, 2.97, pz);
+  pivotE.userData.vivant = true;
+  pivotE.userData.balance = true;
+  groupe.add(pivotE);
+  for (const s of [-0.34, 0.34]) A.boite(0.014, 0.08, 0.014, fer, pivotE, null).position.set(s, -0.03, 0);
+  A.panneau([-0.45, 0], [0.45, 0], -0.86, -0.06, "+", {
+    parent: pivotE,
     fond: "#efe3c6", couleur: "#2f6b57", taille: 0.1,
     deco: (g, l, h) => {
       g.strokeStyle = "#2f6b57";
