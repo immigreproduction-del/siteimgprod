@@ -16,6 +16,8 @@ function apparence() {
   return { c: Math.floor(Math.random() * window.WorldArt.COLORS.length), e: 0, h: 0 };
 }
 
+// Les couvre-chefs du Kafmonde qui vont dans l'Ouest : casquette, bob, haut-de-forme.
+const CHAPEAUX_OUEST = [2, 4, 11, 4, 2];
 const ANIM = () => ({ walk: 0, climb: 0, blinkAt: performance.now() + 2000 + Math.random() * 3000, blinkUntil: 0, turn: 1, breath: Math.random() * 3, still: 0, gazeX: 0, gazeY: 0 });
 const TOILE_FIG = 180, ZOOM_FIG = TOILE_FIG / (COTE / ZOOM), PIEDS_FIG = (PIEDS / COTE) * TOILE_FIG;
 let tourDeToile = 0;
@@ -41,7 +43,7 @@ export function creerFigurant(scene, graine) {
   // Un chapeau presque toujours : on est dans l'Ouest.
   const person = {
     id: `figurant-${graine}`, name: "", avatar: "", xp: 0, drink: null, body, offsetX: 0, offsetY: 0,
-    look: { c: (graine * 7) % A.COLORS.length, e: 0, h: graine % 4 === 0 ? 0 : (graine * 3) % A.HATS.length },
+    look: { c: (graine * 7) % A.COLORS.length, e: 0, h: graine % 3 === 0 ? 0 : CHAPEAUX_OUEST[graine % CHAPEAUX_OUEST.length] },
     anim: ANIM(), bubbles: [], emote: null, joinedAt: performance.now(),
   };
   const vd = new THREE.Vector3();
@@ -114,6 +116,8 @@ export function creerPerso(scene) {
 
   return {
     person,
+    // Passer d'une scène à l'autre : dehors, ou dans une pièce.
+    mettreDans(s) { s.add(plan, ombre); },
     majour(corps, sol, camera, dt, now, teinte = 1) {
       const { anim } = person;
       // Ce que le dessin attend : la vitesse dans ses unités à lui (250 px/s pour la marche, 930 pour le saut).

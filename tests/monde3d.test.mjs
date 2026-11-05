@@ -120,6 +120,36 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(enSaloon(arriere)[1] < -11.23, "et le mur arrête");
 }
 
+// Chaque pièce : la porte se pousse de dehors, on entre sans buter, et le chemin du retour est libre.
+{
+  globalThis.__PLAN = P;
+  const source = fs.readFileSync(new URL("../public/monde/3d/interieurs-plan.js", import.meta.url), "utf8").replace(/^import ({[^}]*}) from .*$/m, "const $1 = globalThis.__PLAN;");
+  const IP = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+  for (const [id, p] of Object.entries(IP.PIECES)) {
+    const e = p.entree;
+    // Dehors : on part de trois mètres devant la porte, et on marche droit vers elle.
+    const c = F.creerCorps(e.x - e.nx * 3, e.z - e.nz * 3);
+    c.y = F.solSous(solides, c.x, c.z, 3);
+    let pousse = false;
+    for (let t = 0; t < 2.5 && !pousse; t += 1 / 60) {
+      F.pas(c, { x: e.nx, z: e.nz, saut: false }, solides, 1 / 60, null);
+      pousse = IP.pousseLaPorte(e, c);
+    }
+    assert.ok(pousse, `${id} : on atteint sa porte de dehors (${c.x}, ${c.z})`);
+    // Dedans : du seuil, on peut faire demi-tour et ressortir.
+    const sp = F.prepare(IP.solidesPiece(p));
+    const [x, z] = IP.entreeDansLaPiece(p);
+    const d = F.creerCorps(x, z);
+    for (const s of sp) assert.ok(!F.dedans(s.poly, x, z) || s.y1 <= 0.3, `${id} : le seuil n'est pas dans un meuble (${s.nom})`);
+    for (let t = 0; t < 2 && !IP.sortDeLaPiece(p, d); t += 1 / 60) F.pas(d, { x: 0, z: 1, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
+    assert.ok(IP.sortDeLaPiece(p, d), `${id} : on ressort par la porte`);
+    // Et on peut faire quelques pas dans la pièce.
+    const m = F.creerCorps(x, z);
+    for (let t = 0; t < 0.4; t += 1 / 60) F.pas(m, { x: 0, z: -1, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
+    assert.ok(z - m.z > 1, `${id} : on avance dans la pièce`);
+  }
+}
+
 // Personne ne sort du désert : on peut quitter la ville, pas le monde.
 {
   const limites = P.LIMITES;

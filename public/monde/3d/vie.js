@@ -29,8 +29,8 @@ function creerBouffees(scene, n = 420) {
     // Une bouffée de dessin animé : un disque plein, un trait sombre au bord, un côté plus clair.
     fragmentShader: `varying float a; varying vec3 c; uniform float jour;
       void main(){ vec2 p = gl_PointCoord - 0.5; float r = length(p); if (r > 0.5 || a < 0.01) discard;
-        float bord = smoothstep(0.42, 0.47, r); float reflet = smoothstep(0.1, -0.25, p.x + p.y);
-        vec3 couleur = mix(c * (0.86 + 0.14 * reflet), c * 0.45, bord) * jour;
+        float bord = smoothstep(0.42, 0.47, r) * step(0.5, a); float reflet = smoothstep(0.1, -0.25, p.x + p.y);
+        vec3 couleur = mix(c * (0.84 + 0.16 * reflet), c * 0.5, bord) * jour;
         gl_FragColor = vec4(couleur, a * (1.0 - smoothstep(0.47, 0.5, r))); }`,
   });
   const points = new THREE.Points(geo, mat);
@@ -64,8 +64,8 @@ function creerBouffees(scene, n = 420) {
         pos[i * 3] = b.x;
         pos[i * 3 + 1] = b.y;
         pos[i * 3 + 2] = b.z;
-        taille[i] = b.t0 + (b.t1 - b.t0) * t;
-        alpha[i] = b.a * (t < 0.1 ? t / 0.1 : 1 - (t - 0.1) / 0.9);
+        taille[i] = (b.t0 + (b.t1 - b.t0) * t) * (t > 0.72 ? (1 - t) / 0.28 : 1);
+        alpha[i] = b.a;
       }
       geo.attributes.position.needsUpdate = geo.attributes.taille.needsUpdate = geo.attributes.alpha.needsUpdate = geo.attributes.teinte.needsUpdate = true;
     },
@@ -74,13 +74,10 @@ function creerBouffees(scene, n = 420) {
 
 // ---------------------------------------------------------------------------------------- les chevaux
 // Un cheval en deux formes instanciées : le corps (avec tête et queue), et une jambe qu'on pose quatre fois.
-function geoDeBoites(liste) {
+function assemble(parts) {
   const pos = [], nor = [], uv = [];
-  for (const [w, h, d, x, y, z, rx = 0, rz = 0] of liste) {
-    const b = new THREE.BoxGeometry(w, h, d).toNonIndexed();
-    b.rotateX(rx);
-    b.rotateZ(rz);
-    b.translate(x, y, z);
+  for (const p of parts) {
+    const b = p.index ? p.toNonIndexed() : p;
     pos.push(...b.attributes.position.array);
     nor.push(...b.attributes.normal.array);
     uv.push(...b.attributes.uv.array);
@@ -91,20 +88,36 @@ function geoDeBoites(liste) {
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   return g;
 }
+// Un fuseau entre deux points : rayon de départ, rayon d'arrivée.
+function fuseau(a, b, r1, r2, faces = 7) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const d = new THREE.Vector3().subVectors(B, A), L = d.length();
+  const g = new THREE.CylinderGeometry(r2, r1, L, faces, 1);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  g.applyQuaternion(q);
+  g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+  return g;
+}
+function boule(x, y, z, rx, ry, rz) {
+  const g = new THREE.SphereGeometry(1, 9, 6);
+  g.scale(rx, ry, rz);
+  g.translate(x, y, z);
+  return g;
+}
 function creerChevaux(scene, n) {
   const encre = K.encre();
-  const corps = geoDeBoites([
-    [1.45, 0.62, 0.52, 0, 1.25, 0], // le tronc
-    [0.5, 0.72, 0.5, -0.6, 1.2, 0], // la croupe
-    [0.5, 0.7, 0.5, 0.58, 1.26, 0], // le poitrail
-    [0.34, 0.9, 0.3, 0.88, 1.66, 0, 0, -0.55], // l'encolure
-    [0.62, 0.26, 0.26, 1.28, 1.98, 0, 0, -0.42], // la tête
-    [0.09, 0.2, 0.05, 1.14, 2.2, 0.08], [0.09, 0.2, 0.05, 1.14, 2.2, -0.08], // les oreilles
-    [0.08, 0.8, 0.09, 0.78, 1.84, 0, 0, -0.55], // la crinière
-    [0.12, 0.85, 0.12, -0.92, 1.14, 0, 0, 0.22], // la queue
-    [0.9, 0.05, 0.56, 0, 1.58, 0], // la couverture
+  const corps = assemble([
+    boule(0, 1.28, 0, 0.82, 0.37, 0.31), // le tronc
+    boule(-0.56, 1.3, 0, 0.36, 0.42, 0.32), // la croupe
+    boule(0.54, 1.3, 0, 0.32, 0.4, 0.3), // le poitrail
+    fuseau([0.62, 1.42, 0], [1.08, 2, 0], 0.25, 0.14), // l'encolure
+    boule(1.2, 2.03, 0, 0.24, 0.15, 0.13), // le crâne
+    fuseau([1.28, 2.0, 0], [1.6, 1.82, 0], 0.13, 0.085), // le chanfrein
+    fuseau([1.12, 2.14, 0.07], [1.08, 2.32, 0.08], 0.05, 0.01, 4), fuseau([1.12, 2.14, -0.07], [1.08, 2.32, -0.08], 0.05, 0.01, 4), // les oreilles
+    fuseau([0.72, 1.58, 0], [1.08, 2.16, 0], 0.08, 0.06, 4), // la crinière
+    fuseau([-0.9, 1.5, 0], [-1.2, 1.1, 0], 0.08, 0.1, 5), fuseau([-1.2, 1.1, 0], [-1.2, 0.68, 0], 0.1, 0.03, 5), // la queue
   ]);
-  const jambe = geoDeBoites([[0.17, 0.5, 0.17, 0, -0.25, 0], [0.13, 0.48, 0.13, 0, -0.72, 0], [0.18, 0.1, 0.2, 0.02, -0.98, 0]]);
+  const jambe = assemble([fuseau([0, 0.1, 0], [0, -0.48, 0], 0.14, 0.07, 6), fuseau([0, -0.48, 0], [0.02, -0.92, 0], 0.068, 0.06, 6), fuseau([0.02, -0.9, 0], [0.04, -1.03, 0], 0.08, 0.1, 6)]);
   const matC = K.toon("#ffffff"), matJ = K.toon("#ffffff");
   const iC = new THREE.InstancedMesh(corps, matC, n), iJ = new THREE.InstancedMesh(jambe, matJ, n * 4);
   iC.frustumCulled = iJ.frustumCulled = false;
@@ -503,7 +516,7 @@ export function creerVie(scene, decor, solides) {
       // Les lumières du soir.
       matHalo.opacity = etat.lampes * 0.72;
       for (let i = 0; i < lumieres.length; i += 1) lumieres[i].intensity = etat.lampes * (20 + Math.sin(now * 0.004 + i * 2) * 2);
-      if (matNuage) matNuage.color.setScalar(0.3 + 0.7 * etat.teinte);
+      matNuage.color.setScalar(1 - etat.nuit * 0.76);
 
       // Les nuages dérivent et restent tournés vers nous.
       for (const n of nuages) {

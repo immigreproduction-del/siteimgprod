@@ -7,6 +7,8 @@ import { creerVie } from "./vie.js";
 import { creerCorps, pas, prepare, solSous } from "./physique.js";
 import { creerPerso } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
+import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece } from "./interieurs-plan.js";
+import { construirePiece } from "./interieurs.js";
 
 const parametres = new URLSearchParams(location.search);
 // Les enseignes sont peintes avec la police du jeu : on l'attend pour les dessiner.
@@ -65,7 +67,7 @@ toile.addEventListener("pointermove", (e) => {
 });
 toile.addEventListener("wheel", (e) => {
   e.preventDefault();
-  vue.distance = Math.max(6, Math.min(34, vue.distance * (e.deltaY > 0 ? 1.08 : 0.92)));
+  vue.distance = Math.max(6, Math.min(dedansPiece ? 16 : 34, vue.distance * (e.deltaY > 0 ? 1.08 : 0.92)));
 }, { passive: false });
 
 function taille() {
@@ -108,9 +110,71 @@ function placerCamera(dt) {
   camera.lookAt(vue.x, vue.y + 1.1, vue.z);
 }
 
+/* Dedans, dehors. Chaque pièce est une scène à part, construite la première fois qu'on y entre ; le passage se fait dans un court fondu au noir. */
+const pieces = new Map();
+let dedansPiece = null, porteQuittee = null, passage = 0, enAttente = null;
+const voile = document.createElement("div");
+voile.className = "voile";
+document.body.append(voile);
+const nomPiece = document.createElement("div");
+nomPiece.className = "nom-piece";
+document.body.append(nomPiece);
+function aller(cible) {
+  if (passage > 0) return;
+  passage = 0.34;
+  enAttente = cible;
+  voile.classList.add("noir");
+}
+function changerDeMonde(cible) {
+  if (cible) {
+    const piece = pieces.get(cible) || pieces.set(cible, construirePiece(PIECES[cible])).get(cible);
+    porteQuittee = PIECES[cible].entree;
+    dedansPiece = piece;
+    const [x, z] = entreeDansLaPiece(PIECES[cible]);
+    Object.assign(corps, { x, z, y: 0, vx: 0, vy: 0, vz: 0 });
+    vue.dehors = { lacet: vue.lacet, tangage: vue.tangage, distance: vue.distance };
+    vue.lacet = vue.lacetVise = 0;
+    vue.tangage = 0.72;
+    vue.distance = Math.max(9, Math.min(13, Math.max(piece.p.w, piece.p.d) * 1.05));
+    perso.mettreDans(piece.scene);
+    nomPiece.textContent = PIECES[cible].nom;
+  } else {
+    const e = porteQuittee;
+    const [x, z] = devantLaPorte(e);
+    const y = solSous(solides, x, z, 2);
+    Object.assign(corps, { x, z, y, vx: 0, vy: 0, vz: 0 });
+    if (vue.dehors) Object.assign(vue, vue.dehors, { lacetVise: vue.dehors.lacet });
+    dedansPiece = null;
+    perso.mettreDans(scene);
+    nomPiece.textContent = "";
+  }
+  vue.x = corps.x;
+  vue.y = corps.y;
+  vue.z = corps.z;
+}
+
 function tic(dt, now) {
-  pas(corps, envie(), solides, dt, limites);
+  if (passage > 0) {
+    passage -= dt;
+    if (enAttente !== null && passage < 0.17) {
+      changerDeMonde(enAttente || null);
+      enAttente = null;
+      voile.classList.remove("noir");
+    }
+  }
+  const monde = dedansPiece;
+  pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites);
   placerCamera(dt);
+  if (monde) {
+    efface(monde.occultants, camera, corps, dt);
+    const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
+    monde.maj(dt, now, corps, camera, 1);
+    perso.majour(corps, sol, camera, dt, now, 1);
+    if (sortDeLaPiece(monde.p, corps)) aller("");
+    renderer.render(monde.scene, camera);
+    return;
+  }
+  for (const id in PIECES) if (pousseLaPorte(PIECES[id].entree, corps)) { aller(id); break; }
   if (!dessus) efface(occultants, camera, corps, dt);
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
   ciel.maj(heure, camera, corps);
@@ -145,7 +209,7 @@ requestAnimationFrame(image);
 
 // Pour les essais : aller quelque part, tourner la caméra, lire la position.
 window.Armadillo3D = {
-  corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie,
+  corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, entrer: changerDeMonde, get dedans() { return dedansPiece; },
   regler(h) { heure = h; montrerHeure(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).
   avancer(secondes) {

@@ -98,7 +98,7 @@ export function saloon() {
     const b = sens === "x" ? boite(0.2, y1 - y0, 0.09, m.clair, groupe) : boite(0.09, y1 - y0, 0.2, m.clair, groupe);
     b.position.set(x, (y0 + y1) / 2, z);
   }
-  for (const [x1, z1, x2, z2, y0, y1] of D.liteaux) entre([x1, z1], [x2, z2], y0, y1 - y0, 0.05, m.murHaut, groupe, m.encre, 0.008);
+  for (const [x1, z1, x2, z2, y0, y1] of D.liteaux) if (!(y0 > 4.6 && Math.abs(x1 - z1 + 10.06) < 0.5)) entre([x1, z1], [x2, z2], y0, y1 - y0, 0.05, m.murHaut, groupe, m.encre, 0.008);
 
   // ---------------------------------------------------------------- les fenêtres
   for (const [x, z, i] of D.fenetresRez) A.fenetre(surMur(x, z, i), { u: 0, l: 0.76, y0: 1.5, y1: 2.82 });

@@ -634,6 +634,12 @@ function nature() {
   g.name = "nature";
   const N = P.plantes();
   const encre = K.encre();
+  const RAYON_ENCRE = 150;
+  const parDistance = (liste, poser, matiere, geo, o = {}) => {
+    const pres = liste.filter((p) => Math.hypot(p.x, p.z) < RAYON_ENCRE), loin = liste.filter((p) => Math.hypot(p.x, p.z) >= RAYON_ENCRE);
+    if (pres.length) g.add(instances(geo, matiere, pres, poser, { ...o, encre }));
+    if (loin.length) g.add(instances(geo, matiere, loin, poser, { ...o, encre: null }));
+  };
 
   // Les saguaros : le vert du dessin, avec ses côtes.
   const cotes = K.peinture(128, 64, (t, w, h) => {
@@ -651,11 +657,11 @@ function nature() {
   for (let v = 0; v < 3; v += 1) {
     const liste = N.saguaros.filter((s) => s.v === v);
     if (!liste.length) continue;
-    g.add(instances(geoSaguaro(v), matCactus, liste, (s, o) => {
+    parDistance(liste, (s, o) => {
       o.position.set(s.x, -0.05, s.z);
       o.rotation.y = s.a;
       o.scale.setScalar(s.h);
-    }, { ombre: true, encre, e: 0.011 }));
+    }, matCactus, geoSaguaro(v), { ombre: true, e: 0.011 });
   }
 
   // La sauge : deux boules vert-gris qui se chevauchent.
@@ -670,11 +676,11 @@ function nature() {
   const couleursB = ["#8ea070", "#a2ad7a", "#74905f"];
   couleursB.forEach((cc, v) => {
     const liste = N.buissons.filter((b) => b.v === v);
-    g.add(instances(geoB, K.toon(cc), liste, (b, o) => {
+    parDistance(liste, (b, o) => {
       o.position.set(b.x, b.s * 0.28, b.z);
       o.rotation.set(0, b.a, 0);
       o.scale.set(b.s, b.s * 0.72, b.s);
-    }, { ombre: false, encre, e: 0.035 }));
+    }, K.toon(cc), geoB, { ombre: false, e: 0.035 });
   });
 
   // Les touffes d'herbe sèche : deux plans croisés, un dessin à l'encre.
@@ -722,11 +728,11 @@ function nature() {
   const couleursR = ["#8a6a6e", "#9c7360", "#76586a"];
   couleursR.forEach((cc, v) => {
     const liste = N.rochers.filter((b) => b.v === v);
-    g.add(instances(geoR, K.toon(cc, { flatShading: true }), liste, (b, o) => {
+    parDistance(liste, (b, o) => {
       o.position.set(b.x, b.s * 0.28, b.z);
       o.rotation.set(b.a * 0.2, b.a, b.a * 0.13);
       o.scale.set(b.s, b.s * 0.62, b.s * 0.82);
-    }, { ombre: true, encre, e: 0.03 }));
+    }, K.toon(cc, { flatShading: true }), geoR, { ombre: true, e: 0.03 });
   });
   return g;
 }

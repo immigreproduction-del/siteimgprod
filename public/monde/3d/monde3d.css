@@ -19,3 +19,7 @@ body::after {
   content: ""; position: fixed; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(120, 60, 20, 0) 58%, rgba(70, 28, 8, 0.2) 100%); /* vignette */
 }
+
+.voile { position: fixed; inset: 0; background: #120a06; opacity: 0; pointer-events: none; transition: opacity 0.16s linear; }
+.voile.noir { opacity: 1; }
+.nom-piece { position: fixed; right: 18px; top: 16px; color: #f6ead6; font: 700 22px "Oswald", Impact, sans-serif; letter-spacing: 0.04em; text-shadow: 0 2px 0 #241610, 0 0 12px rgba(0, 0, 0, 0.5); pointer-events: none; }

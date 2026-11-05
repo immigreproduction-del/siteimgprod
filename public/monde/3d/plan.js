@@ -103,15 +103,15 @@ export const BATIMENTS = [
   },
   {
     id: "maisonN", nom: "Maison", couleur: VERT, h: 4.6, toit: "pente", faite: "ns", poly: rect(612, 182, 667, 283),
-    face: { dir: "s", at: 283, de: 612, a: 667 }, porche: rect(615, 283, 665, 298), deckH: 0.2, auvent: 3, poteaux: rang([617, 296.5], [663, 296.5], 2),
+    face: { dir: "s", at: 283, de: 612, a: 667 }, porche: rect(615, 283, 665, 298), deckH: 0.2, auvent: 3, poteaux: rang([617, 296.5], [663, 296.5], 3),
   },
   {
     id: "pompes", nom: "Pompes funèbres", couleur: SOMBRE, h: 4.4, toit: "plat", poly: rect(680, 198, 732, 283),
-    face: { dir: "s", at: 283, de: 680, a: 732 }, porche: rect(682, 283, 732, 299), deckH: 0.2, auvent: 3, poteaux: rang([684, 297.5], [730, 297.5], 2),
+    face: { dir: "s", at: 283, de: 680, a: 732 }, porche: rect(682, 283, 732, 299), deckH: 0.2, auvent: 3, poteaux: rang([684, 297.5], [730, 297.5], 3),
   },
   {
     id: "pompesHaut", nom: "Pompes funèbres, haut", couleur: SOMBRE, h: 5.4, toit: "pente", faite: "ns", poly: rect(729, 148, 783, 283),
-    face: { dir: "s", at: 283, de: 729, a: 783 }, porche: rect(732, 283, 780, 299), deckH: 0.2, auvent: 3, enseigne: "UNDERTAKER", poteaux: rang([734, 297.5], [778, 297.5], 2),
+    face: { dir: "s", at: 283, de: 729, a: 783 }, porche: rect(732, 283, 780, 299), deckH: 0.2, auvent: 3, enseigne: "UNDERTAKER", poteaux: rang([734, 297.5], [778, 297.5], 3),
   },
   {
     id: "batimentC", nom: "Bâtiment C", couleur: CLAIR, h: 5, toit: "plat",
