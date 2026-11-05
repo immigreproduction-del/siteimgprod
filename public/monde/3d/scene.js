@@ -78,7 +78,9 @@ export function efface(occultants, camera, cible, dt) {
   const basAngle = camera.userData.basAngle ?? (Math.atan2(ay - cible.y - 1, vers) + camera.fov * (Math.PI / 360) * 0.85);
   const basEcran = Math.min(vers, ay / Math.tan(Math.max(0.05, basAngle)));
   const sx = ax + ((cible.x - ax) / vers) * basEcran, sz = az + ((cible.z - az) / vers) * basEcran;
+  const dirX = cible.x - ax, dirZ = cible.z - az, dirN = Math.hypot(dirX, dirZ) || 1;
   for (const o of occultants) {
+    if (camera.userData.coupeRangee && !o.centre) o.centre = [o.poly.reduce((s, q) => s + q[0], 0) / o.poly.length, o.poly.reduce((s, q) => s + q[1], 0) / o.poly.length];
     // Ce qui cache le perso s'en va tout à fait : sur un dessin, on n'aurait pas dessiné ce premier plan. Pas de fantôme.
     // « sous » : un plancher d'étage. On est dessous : il disparaît, on voit le rez-de-chaussée. On monte : il revient.
     const dessous = o.sous && cible.y < o.h - 1.1 && dedans(o.poly, cible.x, cible.z);
@@ -86,6 +88,7 @@ export function efface(occultants, camera, cible, dt) {
     const deDos = o.dos && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (ax - o.dos.x) * o.dos.nx + (az - o.dos.z) * o.dos.nz < 0;
     if (o.auDessus !== undefined) o.vise = ay > o.auDessus ? 0 : 1;
     else if (o.dessusDe !== undefined && cible.y < o.dessusDe - 1) o.vise = 0;
+    else if (camera.userData.coupeRangee && ((o.centre[0] - cible.x) * dirX + (o.centre[1] - cible.z) * dirZ) / dirN < -4) o.vise = 0;
     else if (o.cote && cible.y < 2 && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (o.cote[0] - cible.x) * (ax - cible.x) + (o.cote[1] - cible.z) * (az - cible.z) > 0) o.vise = 0;
     else o.vise = dessous || deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0 : 1;
     const avant = o.opacite;

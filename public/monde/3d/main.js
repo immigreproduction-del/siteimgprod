@@ -12,6 +12,7 @@ import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece 
 import { construirePiece } from "./interieurs.js";
 import { construireSaloon } from "./saloon-dedans.js";
 import { creerRendu, STYLES, QUALITES } from "./rendu.js";
+import { creerAvantPlans } from "./avantplans.js";
 import * as R from "./relief.js";
 
 const parametres = new URLSearchParams(location.search);
@@ -35,6 +36,10 @@ const CAMERAS = {
   oblique: { nom: "Vue plongeante 2D (type RPG)", fov: 18, distance: 44, tangage: 0.68, droites: true, pied: -0.25, zoom: [18, 80], tangageMin: 0.3, tangageMax: 1.1 },
   iso: { nom: "Isométrique", fov: 6.5, distance: 150, tangage: 0.62, droites: false, zoom: [70, 280], pasLacet: Math.PI / 4, lacetFixe: Math.PI / 4, tangageMin: 0.5, tangageMax: 0.9 },
   libre: { nom: "Perspective classique", fov: 40, distance: 15, tangage: 0.2, droites: false, zoom: [5, 34], tangageMin: 0.1, tangageMax: 1.2 },
+  plans: { nom: "Plans de film (cadres fixes, on coupe)", resume: "Chaque lieu a son cadre composé, comme une planche de décor peinte. La caméra ne suit pas : elle coupe au plan suivant quand on change de lieu.", plans: true, fov: 34, distance: 15.5, tangage: 0.13, droites: true, pied: -0.66, zoom: [7, 34], tangageMin: 0.05, tangageMax: 0.75 },
+  profil: { nom: "Profil au téléobjectif (théâtre de papier)", resume: "Tout s'aplatit : les façades deviennent des décors de théâtre, un plan devant l'autre, et la rangée qui nous cache s'efface.", fov: 7.5, distance: 84, tangage: 0.045, droites: true, pied: -0.56, zoom: [40, 150], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.02, tangageMax: 0.16, rail: true, coupeRangee: true },
+  cavaliere: { nom: "Cavalière (RPG 16 bits)", resume: "Les façades restent des rectangles parfaits vues de face, les toits s'étalent au-dessus : la projection des grands RPG en 2D.", fov: 6.5, distance: 270, tangage: 0.5, droites: true, pied: -0.12, zoom: [120, 430], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.3, tangageMax: 1 },
+  multiplan: { nom: "Multiplan (premiers plans découpés)", resume: "Comme sous la caméra d'un dessin animé : des silhouettes découpées défilent devant l'objectif, plus vite que la scène.", fov: 13, distance: 42, tangage: 0.05, droites: true, pied: -0.5, zoom: [22, 70], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.02, tangageMax: 0.2, rail: true, coupeRangee: true, avantPlans: true },
   // À bord du train : la voiture coupée en deux, le pays qui défile derrière ses fenêtres.
   abord: { nom: "À bord", cache: true, fov: 26, distance: 11, tangage: 0.05, droites: true, pied: -0.55, zoom: [7, 22], tangageMin: 0.02, tangageMax: 0.25, pasLacet: Math.PI },
 };
@@ -61,15 +66,49 @@ const corps = creerCorps(dx, dz);
 const limites = P.LIMITES;
 const perso = creerPerso(scene);
 const vie = creerVie(scene, leDecor, solides);
+const avantPlans = creerAvantPlans(scene);
+let anime12 = lireReglage("anime12", "0") === "1", cumul12 = 0;
 K.trierCouches(scene);
 
 // La caméra : elle tourne autour du perso. lacet 0 = on regarde vers le nord.
 const vue = { lacet: P.DEPART.lacet, tangage: CAMERAS[idCamera].tangage, distance: CAMERAS[idCamera].distance, x: dx, y: 0, z: dz, lacetVise: P.DEPART.lacet };
 const dessus = parametres.get("vue") === "dessus";
+/* Les plans de film : zx, zy, le lieu qu'il couvre ; x, y, h, d'où on regarde ; vx, vy, ce qu'on regarde ; fov, sa focale ; hz, où tombe l'horizon dans le cadre. Tout en pixels du plan, sauf h. */
+const PLANS = [
+  { zx: 270, zy: 340, x: 168, y: 432, h: 2.2, vx: 345, vy: 232, fov: 38, hz: -0.42 },
+  { zx: 430, zy: 362, x: 620, y: 392, h: 2, vx: 330, vy: 330, fov: 34, hz: -0.46 },
+  { zx: 530, zy: 345, x: 665, y: 400, h: 2.1, vx: 455, vy: 272, fov: 34, hz: -0.46 },
+  { zx: 650, zy: 365, x: 500, y: 398, h: 2.1, vx: 760, vy: 318, fov: 32, hz: -0.46 },
+  { zx: 790, zy: 330, x: 700, y: 388, h: 2.1, vx: 868, vy: 262, fov: 32, hz: -0.46 },
+  { zx: 590, zy: 410, x: 510, y: 345, h: 2.2, vx: 640, vy: 445, fov: 34, hz: -0.46 },
+  { zx: 205, zy: 300, x: 262, y: 262, h: 2, vx: 166, vy: 320, fov: 38, hz: -0.44 },
+  { zx: 60, zy: 310, x: 38, y: 208, h: 1.9, vx: 96, vy: 345, fov: 34, hz: -0.46 },
+  { zx: 300, zy: 125, x: 268, y: 172, h: 2, vx: 318, vy: 70, fov: 40, hz: -0.5 },
+  { zx: 215, zy: 62, x: 158, y: 110, h: 2, vx: 262, vy: 56, fov: 38, hz: -0.46 },
+  { zx: 385, zy: 70, x: 442, y: 118, h: 1.9, vx: 362, vy: 58, fov: 36, hz: -0.46 },
+  { zx: 205, zy: 480, x: 256, y: 520, h: 2, vx: 168, vy: 470, fov: 36, hz: -0.44 },
+  { zx: 900, zy: 225, x: 835, y: 268, h: 1.9, vx: 918, vy: 200, fov: 36, hz: -0.42 },
+  { zx: 930, zy: 530, x: 845, y: 588, h: 2, vx: 950, vy: 525, fov: 36, hz: -0.44 },
+  { zx: 140, zy: 0, x: 200, y: 60, h: 1.9, vx: 130, vy: -14, fov: 36, hz: -0.46 },
+];
+let planActif = null, planPrecedent = null, planHz = 0;
+function choisirPlan() {
+  let mieux = null, md = 1e9;
+  for (const q of PLANS) {
+    const [zx, zz] = P.versMonde(q.zx, q.zy);
+    let d = Math.hypot(corps.x - zx, corps.z - zz);
+    // On ne change pas de plan pour un pas : le plan en cours a un peu d'avance.
+    if (q === planActif) d *= 0.8;
+    if (d < md) { md = d; mieux = q; }
+  }
+  return md < 24 ? mieux : null;
+}
 function choisirCamera(id) {
   idCamera = id;
   ecrireReglage("camera", id);
   const c = CAMERAS[id];
+  if (c.resume && typeof dire === "function") dire(c.nom, c.resume);
+  planActif = null;
   vue.tangage = c.tangage;
   vue.distance = c.distance;
   if (c.lacetFixe !== undefined) vue.lacet = vue.lacetVise = c.lacetFixe;
@@ -119,6 +158,7 @@ bandeau.className = "bandeau-style";
 document.body.append(bandeau);
 let tBandeau = 0;
 function dire(titre, texte) {
+  if (!bandeau) return;
   bandeau.innerHTML = "";
   const a = document.createElement("strong"), b = document.createElement("span");
   a.textContent = titre;
@@ -191,7 +231,12 @@ addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (!e.repeat) {
     if (k === "n") { heure = (Math.floor(heure) + 3) % 24; montrerHeure(); }
-    if (k === "c") choisirCamera(suivant(CAMERAS, idCamera));
+    if (k === "c") { let n = suivant(CAMERAS, idCamera); if (CAMERAS[n].cache) n = suivant(CAMERAS, n); choisirCamera(n); }
+    if (k === "g") {
+      anime12 = !anime12;
+      ecrireReglage("anime12", anime12 ? "1" : "0");
+      dire(anime12 ? "Animé à 12 images par seconde" : "Animation fluide", anime12 ? "Les gens, les chevaux, le train bougent comme dans un dessin animé ; la caméra reste fluide." : "Tout bouge à la cadence de l'écran.");
+    }
     if (k === "v") choisirStyle(suivant(STYLES, idStyle));
     if (k === "t") visiteSuivante();
     if (k === "r") panneau.classList.toggle("ouvert");
@@ -243,10 +288,14 @@ function envie() {
   const prof = (touches.has("arrowup") ? 1 : 0) - (touches.has("arrowdown") ? 1 : 0);
   const n = Math.hypot(lat, prof) || 1;
   // Devant et à droite, vus de la caméra.
-  const sx = Math.sin(vue.lacet), cz = -Math.cos(vue.lacet);
+  // Dans un plan fixe, les directions restent celles d'avant la coupe tant qu'on n'a pas lâché la touche : on ne fait pas demi-tour malgré soi.
+  if (!lat && !prof) vue.lacetC = null;
+  if (vue.lacetC === null || vue.lacetC === undefined) vue.lacetC = vue.lacet;
+  const base = CAMERAS[idCamera].plans ? vue.lacetC : vue.lacet;
+  const sx = Math.sin(base), cz = -Math.cos(base);
   return {
-    x: ((lat * Math.cos(vue.lacet) + prof * sx) / n),
-    z: ((lat * Math.sin(vue.lacet) + prof * cz) / n),
+    x: ((lat * Math.cos(base) + prof * sx) / n),
+    z: ((lat * Math.sin(base) + prof * cz) / n),
     monte: prof,
     saut: touches.has(" "),
     course: touches.has("shift"),
@@ -272,6 +321,41 @@ function placerCamera(dt) {
     return;
   }
   const c = CAMERAS[idCamera];
+  // Le plan de film : la caméra est posée. Elle pivote à peine vers le perso, et coupe quand il change de lieu.
+  camera.userData.coupeRangee = Boolean(c.coupeRangee) && !dedansPiece;
+  if (c.plans && !dedansPiece && !corps.abord) {
+    const q = choisirPlan();
+    if (q) {
+      planActif = q;
+      const [cx, cz] = P.versMonde(q.x, q.y), [tx, tz] = P.versMonde(q.vx, q.vy);
+      const px = tx + (vue.x - tx) * 0.22, pz = tz + (vue.z - tz) * 0.22;
+      const yC = R.hauteurFine(cx, cz) + q.h;
+      camera.position.set(cx, yC, cz);
+      if (camera.fov !== q.fov) { camera.fov = q.fov; camera.updateProjectionMatrix(); }
+      camera.lookAt(px, yC, pz);
+      const W = innerWidth, H = innerHeight;
+      // Si le perso s'approche trop de l'objectif, le cadre remonte juste assez pour garder ses pieds à l'image.
+      const fx = Math.sin(vue.lacet), fz = -Math.cos(vue.lacet);
+      const profond = Math.max(1.5, (corps.x - cx) * fx + (corps.z - cz) * fz);
+      const piedNdc = ((vue.y - yC) / profond) / Math.tan((camera.fov * Math.PI) / 360) + q.hz;
+      const hz = q.hz + Math.max(0, -0.8 - piedNdc);
+      planHz += (hz - planHz) * Math.min(1, dt * 5);
+      if (planPrecedent !== q) { planPrecedent = q; planHz = hz; }
+      camera.setViewOffset(W, H, 0, (planHz * H) / 2, W, H);
+      camera.userData.horizon = planHz;
+      camera.userData.basAngle = undefined;
+      vue.lacet = vue.lacetVise = Math.atan2(px - cx, -(pz - cz));
+      return;
+    }
+    planActif = null;
+    if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+  }
+  // Sur le rail : dans la ville, la caméra de profil garde sa distance à la rue ; le perso monte et descend dans le cadre.
+  if (c.rail && !dedansPiece && !corps.abord) {
+    const [, zr] = P.versMonde(0, 368), s = Math.abs(Math.sin(vue.lacet));
+    const dansVille = corps.x > P.versMonde(170, 0)[0] && corps.x < P.versMonde(880, 0)[0] && corps.z > P.versMonde(0, 240)[1] && corps.z < P.versMonde(0, 500)[1];
+    if (s < 0.05 && dansVille) vue.z = zr + (corps.z - zr) * 0.3;
+  }
   // Dedans, on regarde de plus haut : les murs du devant s'effacent, et il faut voir le sol de la pièce.
   const horiz = Math.cos(vue.tangage) * vue.distance;
   const hautCam = Math.sin(vue.tangage) * vue.distance + (c.droites ? 0.35 : 1);
@@ -284,6 +368,7 @@ function placerCamera(dt) {
     const horizon = c.pied + Math.tan(angle) / tanMoitie;
     const W = innerWidth, H = innerHeight;
     camera.setViewOffset(W, H, 0, (horizon * H) / 2, W, H);
+    camera.userData.horizon = horizon;
     camera.userData.basAngle = Math.atan((horizon + 1) * tanMoitie);
   } else {
     if (camera.view && camera.view.enabled) camera.clearViewOffset();
@@ -679,7 +764,12 @@ function tic(dt, now) {
   majLampesDehors();
   leDecor.plantes.maj(now / 1000, corps);
   leDecor.sol.userData.maj(corps.x, corps.z);
-  vie.maj(dt, now, corps, camera, e, innerHeight);
+  if (anime12) {
+    // Le monde s'anime à douze images par seconde, comme un dessin animé ; le regard, lui, reste fluide.
+    cumul12 += dt;
+    if (cumul12 >= 1 / 12) { vie.maj(cumul12, now, corps, camera, e, innerHeight); cumul12 = 0; }
+  } else vie.maj(dt, now, corps, camera, e, innerHeight);
+  avantPlans.maj(camera, Boolean(CAMERAS[idCamera].avantPlans) && !corps.abord, ciel.etat);
   if (abord) {
     majAbordMonde();
     placerCamera(0);
