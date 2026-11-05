@@ -3,6 +3,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import * as K from "./kit.js";
+import { chariot } from "./attelages.js";
 import { atelier } from "./pieces.js";
 import * as R from "./relief.js";
 import { terrain } from "./terrain.js";
@@ -163,8 +164,27 @@ function equipements() {
     const boule = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), fer);
     boule.position.set(x, haut + 0.14 + hCuve + r * 0.55 + 0.04, z);
     groupe.add(boule);
-    // Le contour de la cuve : un cercle d'encre haut et bas, et l'échelle.
-    echelle(x + r + 0.32, z, pied, haut + hCuve + 0.1, 1, 0);
+    // La coursive et sa balustrade, et l'échelle pour y monter. Il y a de quoi voir toute la ville.
+    if (bec) {
+      const C = P.COURSIVE, d = C.demi;
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(d * 2, 0.14, d * 2), m.plancher);
+      pl.position.set(x, C.y - 0.07, z);
+      pl.castShadow = true;
+      groupe.add(pl);
+      for (const [dx, dz] of [[-d, -d], [d, -d], [d, d], [-d, d], [0, -d], [-d, 0], [0, d], [d, -0.42], [d, 0.42]]) {
+        boite(0.09, 1.05, 0.09, m.clair).position.set(x + dx, C.y + 0.52, z + dz);
+        if (Math.abs(dx) + Math.abs(dz) >= d * 2 - 0.5) poutre([x + dx, C.y - 0.9, z + dz], [x + dx * 0.72, C.y - 0.1, z + dz * 0.72], 0.12, 0.12, m.clair);
+      }
+      const liss = (a, b) => { for (const y of [0.52, 1.02]) entre(a, b, C.y + y, 0.06, 0.07, m.clair); };
+      liss([x - d, z - d], [x + d, z - d]);
+      liss([x - d, z + d], [x + d, z + d]);
+      liss([x - d, z - d], [x - d, z + d]);
+      liss([x + d, z - d], [x + d, z - 0.42]);
+      liss([x + d, z + 0.42], [x + d, z + d]);
+      echelle(x + d + 0.24, z, 0, C.y + 0.95, 1, 0);
+      // Deux contrefiches qui tiennent l'échelle.
+      for (const y of [1.6, 3.6]) poutre([x + d + 0.24, y, z], [x + j, y + 0.3, z], 0.07, 0.07, m.clair);
+    }
     if (bec) {
       // Le bec verseur vers la voie.
       poutre([x - r, haut + hCuve * 0.35, z], [x - r - 2.5, haut - 0.3, z], 0.26, 0.26, m.clair);
@@ -261,8 +281,8 @@ function equipements() {
   // L'échafaudage sur le côté.
   const [ex, ez] = M(925, 480);
   for (const [dx, dz] of [[0, 0], [2.4, 2.2], [-1.2, 1.3], [1.2, 3.5]]) boite(0.13, 5.2, 0.13, m.clair).position.set(ex + dx, 2.6, ez + dz);
-  entre([ex - 1.2, ez + 1.3], [ex + 1.2, ez + 3.5], 2.7, 0.08, 0.7, m.plancher);
-  entre([ex, ez], [ex + 2.4, ez + 2.2], 2.7, 0.08, 0.7, m.plancher);
+  entre([ex - 1.2, ez + 1.3], [ex + 1.2, ez + 3.5], 2.7, 0.08, 0.76, m.plancher);
+  entre([ex, ez], [ex + 2.4, ez + 2.2], 2.7, 0.08, 0.76, m.plancher);
   echelle(ex - 1.6, ez + 1.9, 0, 3.4, 0.7, 0.7);
   // Le bois empilé.
   const [lx, lz] = M(900, 470);
@@ -307,53 +327,22 @@ function equipements() {
   for (const [x, z] of C(P.PLATEFORME.poly)) boite(0.34, 0.34, 0.34, pierre).position.set(x, 0.17, z);
   for (const [px2, py2, s, a] of [[165, 560, 1, 0.1], [156, 562, 0.8, 0.4], [168, 572, 0.9, 0.2]]) A.caisse(M(px2, py2)[0], P.PLATEFORME.h, M(px2, py2)[1], s, a);
 
-  // Les chariots : le plateau, les ridelles, les roues rouges et leurs rayons, le timon.
-  const planche = A.bois("#a0733f", { nb: 4 });
-  const rouge = A.uni("#b0432e");
-  const roue = (parent, x, z, r) => {
-    const g = new THREE.Group();
-    g.position.set(x, r, z);
-    parent.add(g);
-    const j = new THREE.Mesh(new THREE.TorusGeometry(r - 0.03, 0.045, 6, 22), rouge);
-    j.castShadow = true;
-    g.add(j);
-    const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 10), rouge);
-    moyeu.rotation.x = Math.PI / 2;
-    g.add(moyeu);
-    for (let k = 0; k < 6; k += 1) {
-      const a = (k / 6) * Math.PI;
-      const s = boite(0.035, 2 * r - 0.08, 0.035, rouge, g, null);
-      s.rotation.z = a;
-    }
-  };
-  for (const c of P.CHARIOTS) {
-    const g = new THREE.Group();
+  // Les chariots : chacun a son métier.
+  const SORTES = [{ charge: "foin", couleur: "#6f8a62", roue: "#b0432e" }, { bache: true, charge: "", couleur: "#7c6a4c", roue: "#7c5430" }, { charge: "bazar", couleur: "#6b7f8c", roue: "#b8862f" }];
+  P.CHARIOTS.forEach((c, i) => {
+    const g = chariot(SORTES[i % SORTES.length]);
     const [x, z] = M(c.x, c.y);
-    g.position.set(x, 0, z);
+    g.position.set(x, R.hauteur(x, z), z);
     g.rotation.y = -c.a;
     groupe.add(g);
-    boite(3.2, 0.14, 1.4, planche, g).position.y = 0.92;
-    for (const s of [-1, 1]) {
-      boite(3.2, 0.42, 0.06, planche, g).position.set(0, 1.2, s * 0.7);
-      boite(0.06, 0.42, 1.4, planche, g).position.set(s * 1.6, 1.2, 0);
-      for (const t of [-1.2, 1.2]) boite(0.07, 0.62, 0.08, m.clair, g, null).position.set(t, 1.1, s * 0.72);
-    }
-    for (const dx of [-1.05, 1.05]) {
-      const e = boite(0.1, 0.1, 1.8, m.sombre, g, null);
-      e.position.set(dx, dx > 0 ? 0.55 : 0.68, 0);
-      for (const s of [-1, 1]) roue(g, dx, s * 0.9, dx > 0 ? 0.55 : 0.68);
-    }
-    poutre([1.6, 0.6, 0], [3.5, 0.34, 0], 0.08, 0.08, m.sombre, g);
-    // Son chargement.
-    A.caisse(-0.7, 1, 0.1, 0.8, 0.2, g);
-    A.tonneau(0.5, 1, -0.2, g);
-  }
+  });
 
   // Les barres d'attache, et un abreuvoir à côté de chacune.
   for (const b of P.BARRES) {
     const [a, c] = C(b.points);
     for (const p of [a, c]) A.boite(0.16, 1.1, 0.16, m.clair).position.set(p[0], 0.55, p[1]);
     entre(a, c, 0.98, 0.11, 0.1, m.clair);
+    if (b.auge === false) continue;
     const ux = c[0] - a[0], uz = c[1] - a[1], L = Math.hypot(ux, uz);
     const [tx, tz] = [c[0] + (ux / L) * 1.3, c[1] + (uz / L) * 1.3];
     const bac = boite(1.5, 0.5, 0.6, A.bois("#5c3f27", { nb: 3 }));

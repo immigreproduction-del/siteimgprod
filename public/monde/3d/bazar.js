@@ -3,6 +3,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import * as K from "./kit.js";
+import { charrette } from "./attelages.js";
 import { atelier } from "./pieces.js";
 
 const { versMonde: M } = P;
@@ -321,17 +322,8 @@ export function bazar() {
     },
     linge: () => {},
     charrette: (g) => {
-      // La charrette à bras du quai : le plateau, les ridelles ajourées, deux grandes roues, les brancards.
-      boite(2.4, 0.09, 1.3, bois2, g).position.set(0, 0.66, 0);
-      for (const s of [-1, 1]) {
-        for (const y of [0.92, 1.2]) boite(2.4, 0.11, 0.06, bois2, g).position.set(0, y, s * 0.62);
-        for (const x of [-1.1, -0.36, 0.36, 1.1]) boite(0.09, 0.72, 0.09, bois3, g).position.set(x, 0.98, s * 0.62);
-        roue(g, -0.1, 0.6, s * 0.86, 0.6);
-        poutre([1.1, 0.62, s * 0.5], [2.35, 0.08, s * 0.44], 0.1, 0.08, bois3, g);
-        boite(0.1, 0.56, 0.1, m.sombre, g, null).position.set(-1, 0.3, s * 0.5);
-      }
-      for (const y of [0.92, 1.2]) boite(0.06, 0.11, 1.3, bois2, g).position.set(-1.18, y, 0);
-      boite(0.1, 0.1, 1.9, m.sombre, g, null).position.set(-0.1, 0.58, 0);
+      // La charrette à bras du quai : assemblée comme une vraie.
+      g.add(charrette());
     },
   };
   // Le linge : une corde, deux poteaux, ce qui sèche. Des toiles légèrement bombées.

@@ -20,11 +20,22 @@ const entreeSaloon = (() => {
   return [p.x + ORIGINE_SALOON.x, p.z + ORIGINE_SALOON.z];
 })();
 
+// Les portes du saloon : x, z dans la ville ; lx, lz, ly dans la pièce ; yMin, yMax : à quel étage elle se trouve, dehors.
+const PS = SALOON.m.portes;
+const porteS = (q, nx, nz, l, ly, yMin, yMax) => ({ x: q.x + ORIGINE_SALOON.x, z: q.z + ORIGINE_SALOON.z, nx, nz, l, lx: q.x, lz: q.z, ly, yMin, yMax });
+const PORTES_SALOON = [
+  porteS(PS.battants, Math.SQRT1_2, -Math.SQRT1_2, 1.9, 0, -9, 2),
+  porteS(PS.sud, 0, -1, 1.2, 0, -9, 2),
+  porteS(PS.derriere, 0, 1, 1.2, 0, -9, 2),
+  porteS(PS.balcon, Math.SQRT1_2, -Math.SQRT1_2, 1.9, 3.12, 2.6, 9),
+  porteS(PS.aile, 0, -1, 1.2, 3.12, 2.6, 9),
+];
 /* entree : où est la porte dehors (x, z en mètres), vers où l'on pousse pour entrer (nx, nz), sa largeur et le sol devant elle.
    gens : ceux qui sont là ; { x, z, g : la graine de leur apparence, va: [x, z] s'ils font des allers-retours }. */
 export const PIECES = {
   saloon: {
-    nom: "Saloon", entree: { x: entreeSaloon[0], z: entreeSaloon[1], nx: Math.SQRT1_2, nz: -Math.SQRT1_2, l: 2 }, w: 17, d: 14, h: 4, u: -3.5, largeurPorte: 1.7,
+    nom: "Saloon", surMesure: true, camera: { tangage: 0.64, distance: 19 }, entrees: PORTES_SALOON,
+    entree: { x: entreeSaloon[0], z: entreeSaloon[1], nx: Math.SQRT1_2, nz: -Math.SQRT1_2, l: 2 }, w: 17, d: 14, h: 4, u: -3.5, largeurPorte: 1.7,
     mur: { texture: "planches", couleur: "#8f4029", haut: "#a2533a" }, sol: "#96683b", battants: true,
     meubles: [
       { t: "comptoir", x: 1.5, z: -5.2, w: 9 }, { t: "etagere", x: 1.5, z: -6.75, w: 8.6, avec: "bouteilles" }, { t: "miroir", x: 1.5, z: -6.9, w: 3.6, y: 1.1, l: 1.4 },
@@ -210,7 +221,18 @@ export function pousseLaPorte(e, corps) {
 // Et où il réapparaît en ressortant : devant la porte, sur le plancher.
 export const devantLaPorte = (e) => [e.x - e.nx * 1.25, e.z - e.nz * 1.25];
 // Dans la pièce, sort-il par le mur du sud ?
-export const sortDeLaPiece = (p, corps) => corps.z > p.d / 2 + 0.05 && Math.abs(corps.x - p.u) < p.largeurPorte / 2 + 0.3;
+export const sortDeLaPiece = (p, corps) => {
+  if (p.entrees) {
+    // Plusieurs portes : est-on passé de l'autre côté de l'une d'elles, à son étage ?
+    for (const e of p.entrees) {
+      const dx = corps.x - e.lx, dz = corps.z - e.lz;
+      const dedans = dx * e.nx + dz * e.nz, cote = Math.abs(dx * e.nz - dz * e.nx);
+      if (dedans < -0.16 && dedans > -1.2 && cote < e.l / 2 + 0.2 && Math.abs(corps.y - e.ly) < 1) return e;
+    }
+    return null;
+  }
+  return corps.z > p.d / 2 + 0.05 && Math.abs(corps.x - p.u) < p.largeurPorte / 2 + 0.3;
+};
 export const entreeDansLaPiece = (p) => [p.u, p.d / 2 - 0.9];
 // Une scène vide n'a pas de limites propres : les murs suffisent, mais on borne pour rester à côté de la porte.
 export const limitesPiece = (p) => ({ minX: -p.w / 2 - 0.5, maxX: p.w / 2 + 0.5, minZ: -p.d / 2 - 0.5, maxZ: p.d / 2 + 1.5 });

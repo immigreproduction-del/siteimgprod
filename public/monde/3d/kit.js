@@ -36,6 +36,9 @@ const G_DECL_VS = "varying vec3 vMonde; varying vec3 vNormM;";
 const G_VS = `
   vec4 pMonde = vec4(transformed, 1.0);
   vec3 nObj = normal;
+  #ifdef USE_SKINNING
+    nObj = objectNormal;
+  #endif
   #ifdef USE_INSTANCING
     pMonde = instanceMatrix * pMonde;
     vec3 ech = vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz));

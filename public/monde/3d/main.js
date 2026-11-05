@@ -5,11 +5,12 @@ import * as K from "./kit.js";
 import { construire, efface } from "./scene.js";
 import { majLumieres, MONDE } from "./pieces.js";
 import { creerVie } from "./vie.js";
-import { creerCorps, pas, prepare, solSous } from "./physique.js";
+import { creerCorps, pas, prepare, solSous, RAYON } from "./physique.js";
 import { creerPerso, LUMIERE_2D } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
 import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece } from "./interieurs-plan.js";
 import { construirePiece } from "./interieurs.js";
+import { construireSaloon } from "./saloon-dedans.js";
 import { creerRendu, STYLES, QUALITES } from "./rendu.js";
 import * as R from "./relief.js";
 
@@ -34,6 +35,8 @@ const CAMERAS = {
   oblique: { nom: "Vue plongeante 2D (type RPG)", fov: 18, distance: 44, tangage: 0.68, droites: true, pied: -0.25, zoom: [18, 80], tangageMin: 0.3, tangageMax: 1.1 },
   iso: { nom: "Isométrique", fov: 6.5, distance: 150, tangage: 0.62, droites: false, zoom: [70, 280], pasLacet: Math.PI / 4, lacetFixe: Math.PI / 4, tangageMin: 0.5, tangageMax: 0.9 },
   libre: { nom: "Perspective classique", fov: 40, distance: 15, tangage: 0.2, droites: false, zoom: [5, 34], tangageMin: 0.1, tangageMax: 1.2 },
+  // À bord du train : la voiture coupée en deux, le pays qui défile derrière ses fenêtres.
+  abord: { nom: "À bord", cache: true, fov: 26, distance: 11, tangage: 0.05, droites: true, pied: -0.55, zoom: [7, 22], tangageMin: 0.02, tangageMax: 0.25, pasLacet: Math.PI },
 };
 let idCamera = parametres.get("camera") || lireReglage("camera", "illustration");
 if (!CAMERAS[idCamera]) idCamera = "illustration";
@@ -94,6 +97,7 @@ function liste(titre, options, actuel, choisir) {
   h.textContent = titre;
   bloc.append(h);
   for (const [id, o] of Object.entries(options)) {
+    if (o.cache) continue;
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = o.nom;
@@ -192,6 +196,7 @@ addEventListener("keydown", (e) => {
     if (k === "t") visiteSuivante();
     if (k === "r") panneau.classList.toggle("ouvert");
     if (k === "h") document.querySelector(".aide").classList.toggle("cachee");
+    if (k === "f" || k === "enter") action();
     const pasLacet = CAMERAS[idCamera].pasLacet;
     if (pasLacet && (k === "a" || k === "q")) vue.lacetVise -= pasLacet;
     if (pasLacet && k === "e") vue.lacetVise += pasLacet;
@@ -242,6 +247,7 @@ function envie() {
   return {
     x: ((lat * Math.cos(vue.lacet) + prof * sx) / n),
     z: ((lat * Math.sin(vue.lacet) + prof * cz) / n),
+    monte: prof,
     saut: touches.has(" "),
     course: touches.has("shift"),
   };
@@ -252,7 +258,13 @@ function placerCamera(dt) {
   const lisse = Math.min(1, dt * 7);
   vue.x += (corps.x - vue.x) * lisse;
   vue.z += (corps.z - vue.z) * lisse;
-  vue.y += (corps.y - vue.y) * Math.min(1, dt * 4);
+  vue.y += ((corps.yVu ?? corps.y) - vue.y) * Math.min(1, dt * 4);
+  if (corps.abord) {
+    // À bord, la caméra voyage avec le train : elle ne le suit pas, elle est dedans.
+    vue.x = corps.x;
+    vue.z = corps.z;
+    vue.y = corps.y;
+  }
   if (dessus) {
     camera.clearViewOffset();
     camera.position.set(0, Number(parametres.get("haut")) || 150, 0.01);
@@ -282,7 +294,7 @@ function placerCamera(dt) {
 
 /* Dedans, dehors. Chaque pièce est une scène à part, construite la première fois qu'on y entre ; le passage se fait dans un court fondu au noir. */
 const pieces = new Map();
-let dedansPiece = null, porteQuittee = null, passage = 0, enAttente = null;
+let dedansPiece = null, porteQuittee = null, passage = 0, enAttente = null, porteVisee = null;
 const voile = document.createElement("div");
 voile.className = "voile";
 document.body.append(voile);
@@ -297,16 +309,24 @@ function aller(cible) {
 }
 function changerDeMonde(cible) {
   if (cible) {
-    const piece = pieces.get(cible) || pieces.set(cible, construirePiece(PIECES[cible])).get(cible);
+    const P0 = PIECES[cible];
+    const piece = pieces.get(cible) || pieces.set(cible, P0.surMesure ? construireSaloon(P0) : construirePiece(P0)).get(cible);
     K.trierCouches(piece.scene);
-    porteQuittee = PIECES[cible].entree;
+    porteQuittee = P0.entree;
     dedansPiece = piece;
-    const [x, z] = entreeDansLaPiece(PIECES[cible]);
-    Object.assign(corps, { x, z, y: 0, vx: 0, vy: 0, vz: 0 });
+    if (P0.entrees) {
+      // Par la porte qu'on a poussée, et à son étage.
+      const e = porteVisee || P0.entrees[0];
+      porteQuittee = e;
+      Object.assign(corps, { x: e.lx + e.nx * 1.0, z: e.lz + e.nz * 1.0, y: e.ly, yVu: e.ly, solVu: e.ly, solY: e.ly, vx: 0, vy: 0, vz: 0, ox: 0, oz: 0 });
+    } else {
+      const [x, z] = entreeDansLaPiece(P0);
+      Object.assign(corps, { x, z, y: 0, yVu: 0, solVu: 0, solY: 0, vx: 0, vy: 0, vz: 0 });
+    }
     vue.dehors = { lacet: vue.lacet, tangage: vue.tangage, distance: vue.distance };
     vue.lacet = vue.lacetVise = 0;
-    vue.tangage = 0.5;
-    vue.distance = Math.max(13, Math.min(21, Math.max(piece.p.w, piece.p.d) * 1.35));
+    vue.tangage = P0.camera?.tangage ?? 0.5;
+    vue.distance = P0.camera?.distance ?? Math.max(13, Math.min(21, Math.max(piece.p.w, piece.p.d) * 1.35));
     perso.mettreDans(piece.scene);
     K.trierCouches(piece.scene);
     nomPiece.textContent = PIECES[cible].nom;
@@ -314,8 +334,8 @@ function changerDeMonde(cible) {
   } else {
     const e = porteQuittee;
     const [x, z] = devantLaPorte(e);
-    const y = solSous(solides, x, z, 2);
-    Object.assign(corps, { x, z, y, vx: 0, vy: 0, vz: 0 });
+    const y = solSous(solides, x, z, (e.yMin ?? 0) > 1 ? e.yMin + 2 : 2);
+    Object.assign(corps, { x, z, y, yVu: y, solVu: y, solY: y, vx: 0, vy: 0, vz: 0, ox: 0, oz: 0 });
     if (vue.dehors) Object.assign(vue, vue.dehors, { lacetVise: vue.dehors.lacet });
     dedansPiece = null;
     perso.mettreDans(scene);
@@ -389,8 +409,19 @@ function majLampesDehors(forcer = false) {
   }
   // Seules les plus proches comptent : on ne dépense rien pour les fenêtres de l'autre bout du pays.
   const d2 = (l) => (l.x - corps.x) ** 2 + (l.z - corps.z) ** 2;
-  if (liste.length > 240) liste.sort((a, b) => d2(a) - d2(b)).length = 240;
+  if (liste.length > 200) liste.sort((a, b) => d2(a) - d2(b)).length = 200;
+  listeFixe = liste;
   rendu.lumieres(liste);
+  LUMIERE_2D.lampes = liste.filter((l) => d2(l) < 2500 && l.i > 0.01);
+}
+// Ce qui se déplace et éclaire : le train, la diligence, le shérif et sa lanterne.
+let listeFixe = [];
+function majLampesMobiles() {
+  const e = ciel.etat;
+  if (e.lampes < 0.02) return;
+  const liste = [...listeFixe, ...vie.lampesMobiles(e), ...vie.gens.lampes(e)];
+  const d2 = (l) => (l.x - corps.x) ** 2 + (l.z - corps.z) ** 2;
+  rendu.lumieres(liste.filter((l) => d2(l) < 90000));
   LUMIERE_2D.lampes = liste.filter((l) => d2(l) < 2500 && l.i > 0.01);
 }
 function lumieresDedans(piece) {
@@ -401,7 +432,10 @@ function lumieresDedans(piece) {
   const liste = (piece.lampes || []).map((l) => (l.phase === -1 ? { ...l, i: l.i * jour, c: [1, 0.86 - dore * 0.18, 0.66 - dore * 0.34] } : { ...l, i: l.i * (1 + e.nuit * 0.25) }));
   rendu.lumieres(liste);
   LUMIERE_2D.lampes = liste.filter((l) => l.i > 0.01 && l.phase !== -1).map((l) => ({ ...l, c: Array.isArray(l.c) ? l.c : [l.c.r, l.c.g, l.c.b] }));
-  for (const m of piece.rais || []) m.opacity = 0.03 * jour;
+  for (const m of piece.rais || []) m.opacity = (m.userData.fort ?? 0.03) * jour;
+  if (piece.jour) piece.jour.color.setRGB(0.05 + 1.0 * jour, 0.06 + 1.0 * jour, 0.1 + 0.98 * jour);
+  etatDedans.ambCiel.setRGB(0.66, 0.56, 0.46).multiplyScalar(piece.ambiance ?? 1);
+  etatDedans.ambSol.setRGB(0.4, 0.31, 0.24).multiplyScalar(piece.ambiance ?? 1);
   K.GLOB.uCapture.value = 1;
   K.GLOB.uCapCiel.value.setRGB(0.7, 0.58, 0.44);
   K.GLOB.uCapSoleil.value.setRGB(0, 0, 0);
@@ -411,6 +445,181 @@ function lumieresDedans(piece) {
 }
 
 const etatDedans = { temps: 0, jour: 0, nuit: 0, nuages: 0, dehors: false, soleilDir: new THREE.Vector3(0, 1, 0), soleilC: new THREE.Color("#ffd8a0"), soleilL: new THREE.Color(0, 0, 0), ambCiel: new THREE.Color(0.66, 0.56, 0.46), ambSol: new THREE.Color(0.4, 0.31, 0.24), rebond: new THREE.Color(0, 0, 0), brume: new THREE.Color("#000"), brumeC: new THREE.Color("#000"), loin: 0, lampes: 1, bloom: 0.5, focus: 15, bandeNette: 0.25 };
+
+/* ---- À bord du train. Le perso marche dans le repère de la voiture ; c'est le train qui l'emmène à travers le vrai pays. La voiture est coupée du côté de la caméra, comme une maison de poupée. */
+const invite = document.createElement("div");
+invite.className = "invite";
+document.body.append(invite);
+let texteInvite = "";
+function inviter(t) {
+  if (t === texteInvite) return;
+  texteInvite = t;
+  invite.textContent = t;
+  invite.classList.toggle("vu", Boolean(t));
+}
+let abord = null, cameraAvantTrain = null, gareVue = "";
+const solidesVoiture = new Map();
+function solidesDe(w) {
+  if (!solidesVoiture.has(w)) {
+    const s = prepare(w.g.userData.solides);
+    s.relief = () => w.g.userData.YP + 0.03;
+    solidesVoiture.set(w, s);
+  }
+  return solidesVoiture.get(w);
+}
+function versMondeVoiture(w, lx, ly, lz) {
+  const c = Math.cos(w.yaw), s = Math.sin(w.yaw);
+  return [w.g.position.x + c * lx + s * lz, w.g.position.y + ly + Math.sin(w.pente) * lx, w.g.position.z - s * lx + c * lz];
+}
+// La porte la plus proche : celle d'une voiture de voyageurs, à portée du perso.
+function porteProche() {
+  const t = vie.train;
+  if (!t.present) return null;
+  let mieux = null, md = 5;
+  for (const w of t.rame.vehicules) {
+    if (w.type !== "voiture") continue;
+    const lv = vie.VOITURE.LV;
+    for (const ex of [1, -1]) for (const s of [1, -1]) {
+      const [x, , z] = versMondeVoiture(w, ex * (lv / 2 + 0.43), 0, s * (vie.VOITURE.ZV + 0.3));
+      const d = Math.hypot(x - corps.x, z - corps.z);
+      if (d < md) { md = d; mieux = { w, ex, s, d }; }
+    }
+  }
+  return md < 2.3 ? mieux : null;
+}
+function monter(p) {
+  const { w, ex } = p;
+  const lv = vie.VOITURE.LV, ud = w.g.userData;
+  const c = creerCorps(ex * (lv / 2 + 0.3), 0);
+  c.y = c.yVu = c.solVu = ud.YP + 0.03;
+  c.solY = c.y;
+  const cote = camera.position ? (() => {
+    // Du côté où se trouve déjà la caméra : on ne la fait pas sauter de l'autre côté du train.
+    const dz = -Math.sin(w.yaw) * 0;
+    void dz;
+    const lz = Math.sin(w.yaw) * (camera.position.x - w.g.position.x) + Math.cos(w.yaw) * (camera.position.z - w.g.position.z);
+    return lz >= 0 ? 1 : -1;
+  })() : 1;
+  abord = { w, c, cote };
+  corps.abord = abord;
+  corps.vx = corps.vz = 0;
+  cameraAvantTrain = { id: idCamera, tangage: vue.tangage, distance: vue.distance, lacet: vue.lacetVise };
+  choisirCamera("abord");
+  ud.couper(cote);
+  nomPiece.textContent = "";
+  gareVue = vie.train.gare;
+  majAbordMonde();
+  vue.lacet = vue.lacetVise = -w.yaw + (cote < 0 ? Math.PI : 0);
+  vue.x = corps.x; vue.y = corps.y; vue.z = corps.z;
+}
+function descendre() {
+  const { w, c } = abord;
+  const lv = vie.VOITURE.LV;
+  // Par le marchepied le plus proche, du côté du quai.
+  const ex = c.x >= 0 ? 1 : -1;
+  const t = vie.train;
+  const gare = t.arrets[t.cible];
+  let meilleur = 1;
+  if (gare) {
+    const [ax, , az] = versMondeVoiture(w, ex * (lv / 2 + 0.43), 0, 4), [bx, , bz] = versMondeVoiture(w, ex * (lv / 2 + 0.43), 0, -4);
+    const ya = solSous(solides, ax, az, 3), yb = solSous(solides, bx, bz, 3);
+    meilleur = ya >= yb ? 1 : -1;
+  }
+  const [x, , z] = versMondeVoiture(w, ex * (lv / 2 + 0.43), 0, meilleur * (vie.VOITURE.ZV + 1.05));
+  w.g.userData.couper(0);
+  abord = null;
+  corps.abord = null;
+  const y = solSous(solides, x, z, w.g.position.y + 1.6);
+  Object.assign(corps, { x, z, y, vx: 0, vy: 0, vz: 0, yVu: y, solVu: y, sol: true });
+  if (cameraAvantTrain) {
+    const a = cameraAvantTrain;
+    choisirCamera(a.id);
+    vue.tangage = a.tangage;
+    vue.distance = a.distance;
+    vue.lacet = vue.lacetVise = Math.atan2(-Math.sin(0), 1) * 0 + a.lacet;
+    cameraAvantTrain = null;
+  }
+  vue.x = x; vue.y = y; vue.z = z;
+}
+function action() {
+  if (abord) {
+    if (vie.train.etat === "arret") descendre();
+    else dire("Le train roule", "On descend à la prochaine gare.");
+    return;
+  }
+  if (dedansPiece) return;
+  const p = porteProche();
+  if (p && vie.train.etat === "arret") monter(p);
+}
+// Du repère de la voiture à la ville : à chaque image, après que le train a bougé.
+function majAbordMonde() {
+  const { w, c } = abord;
+  const [x, y, z] = versMondeVoiture(w, c.x, c.y, c.z);
+  corps.x = x;
+  corps.y = y;
+  corps.z = z;
+  const [, yv] = versMondeVoiture(w, c.x, c.yVu ?? c.y, c.z);
+  corps.yVu = yv;
+  corps.solVu = yv;
+  corps.sol = true;
+  corps.temps = c.temps;
+  const cy = Math.cos(w.yaw), sy = Math.sin(w.yaw);
+  corps.vx = c.vx * cy + c.vz * sy;
+  corps.vz = -c.vx * sy + c.vz * cy;
+  // La caméra reste du même côté du train, même dans les courbes.
+  const cible = -w.yaw + (abord.cote < 0 ? Math.PI : 0);
+  let e = cible - vue.lacetVise;
+  e = Math.atan2(Math.sin(e), Math.cos(e));
+  vue.lacetVise += e;
+  vue.lacet = vue.lacetVise;
+}
+function pasAbord(dt) {
+  const { w, c } = abord;
+  const e = envie();
+  const cy = Math.cos(w.yaw), sy = Math.sin(w.yaw);
+  const local = { x: e.x * cy - e.z * sy, z: e.x * sy + e.z * cy, saut: e.saut, course: e.course };
+  const ud = w.g.userData;
+  pas(c, local, solidesDe(w), dt, ud.limites);
+  // D'une voiture à l'autre : on passe par les plateformes.
+  const t = vie.train.rame.vehicules;
+  const i = t.indexOf(w);
+  const passe = (autre, nx) => {
+    ud.couper(0);
+    abord.w = autre;
+    c.x = nx;
+    autre.g.userData.couper(abord.cote);
+  };
+  if (local.x > 0.3 && c.x >= ud.limites.maxX - 0.02 && t[i - 1]?.type === "voiture") passe(t[i - 1], t[i - 1].g.userData.limites.minX + 0.06);
+  else if (local.x < -0.3 && c.x <= ud.limites.minX + 0.02 && t[i + 1]?.type === "voiture") passe(t[i + 1], t[i + 1].g.userData.limites.maxX - 0.06);
+}
+// Ce que dit le jeu au bon moment : montez, descendez, ici on grimpe.
+function majInvite() {
+  const t = vie.train;
+  if (abord) {
+    if (t.etat === "arret") inviter(`${t.gare} — F pour descendre · ← → pour marcher`);
+    else inviter(t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
+    return;
+  }
+  if (dedansPiece) { inviter(""); return; }
+  const p = t.present ? porteProche() : null;
+  if (p && t.etat === "arret") { inviter("F pour monter à bord"); return; }
+  if (corps.echelle) { inviter("↑ ↓ pour grimper · Espace pour sauter"); return; }
+  for (const e of P.ECHELLES) if ((corps.x - e.x) ** 2 + (corps.z - e.z) ** 2 < 2.2 && corps.y < e.y1 - 0.5) { inviter("Pousse vers l'échelle pour grimper"); return; }
+  inviter("");
+}
+// Pour le jour où le Kafmonde mènera ici : on arrive en train, dans une voiture, à l'approche de la gare.
+function arriverEnTrain() {
+  const t = vie.train;
+  t.etat = "roule";
+  t.cible = 0;
+  t.present = true;
+  t.d = t.arrets[0].d - 420;
+  t.v = 14;
+  vie.maj(1 / 60, performance.now(), corps, camera, ciel.etat, innerHeight);
+  monter({ w: t.rame.vehicules[3], ex: 1 });
+  abord.c.x = 0;
+  abord.c.z = 0;
+}
 
 function tic(dt, now) {
   if (passage > 0) {
@@ -422,26 +631,39 @@ function tic(dt, now) {
     }
   }
   const monde = dedansPiece;
-  pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites);
+  if (abord) pasAbord(dt);
+  else pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
   placerCamera(dt);
+  majInvite();
   if (monde) {
     efface(monde.occultants, camera, corps, dt);
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
     monde.maj(dt, now, corps, camera, 1);
     LUMIERE_2D.ok.value = 0;
     perso.majour(corps, sol, camera, dt, now, 1, null);
-    if (sortDeLaPiece(monde.p, corps)) aller("");
+    {
+      const s = sortDeLaPiece(monde.p, corps);
+      if (s) { if (s !== true) porteQuittee = s; aller(""); }
+    }
     etatDedans.temps += dt;
     etatDedans.focus = vue.distance;
     rendu.rendre(monde.scene, camera, etatDedans);
     return;
   }
-  for (const id in PIECES) if (pousseLaPorte(PIECES[id].entree, corps)) { aller(id); break; }
+  if (!abord) {
+    trouve: for (const id in PIECES) {
+      const P0 = PIECES[id];
+      for (const e of P0.entrees || [P0.entree]) {
+        if ((e.yMin === undefined || (corps.y >= e.yMin && corps.y <= e.yMax)) && pousseLaPorte(e, corps)) { porteVisee = e; aller(id); break trouve; }
+      }
+    }
+  }
   if (!dessus) efface(occultants, camera, corps, dt);
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
   ciel.regler(rendu.style);
   ciel.maj(heure, camera, dt);
   const e = ciel.etat;
+  e.heure = heure;
   K.GLOB.uSoleilDirG.value.copy(e.soleilDir);
   K.GLOB.uSoleilCG.value.copy(e.soleilC);
   majReflets(heure);
@@ -451,6 +673,19 @@ function tic(dt, now) {
   leDecor.plantes.maj(now / 1000, corps);
   leDecor.sol.userData.maj(corps.x, corps.z);
   vie.maj(dt, now, corps, camera, e, innerHeight);
+  if (abord) {
+    majAbordMonde();
+    placerCamera(0);
+    if (vie.train.bouclage) {
+      vie.train.bouclage = false;
+      rendu.oublierOmbres();
+      dire("Quelques heures plus tard…", "Le train revient vers Armadillo.");
+    }
+    if (vie.train.gare && vie.train.gare !== gareVue) dire(vie.train.gare, "F pour descendre.");
+    gareVue = vie.train.gare;
+    // Les lampes de la voiture voyagent avec elle.
+  }
+  majLampesMobiles();
   {
     const U = vie.bouffees.uniforms;
     U.tProfS.value = rendu.profondeurDecor;
@@ -520,8 +755,9 @@ requestAnimationFrame(image);
     window.Armadillo3D.tempsChargement = tempsCharge;
   }));
 }
+if (parametres.get("arrivee") === "train") setTimeout(arriverEnTrain, 200);
 window.Armadillo3D = {
-  corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
+  arriverEnTrain, monter, descendre, action, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
   regler(h) { heure = h; montrerHeure(); },
   style(id) { idStyle = id; rendu.regler(id); marquerReglages(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).

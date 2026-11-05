@@ -55,6 +55,8 @@ function lueurEn(x, y, z, sortie) {
     sortie.g += c[1] * f;
     sortie.b += c[2] * f;
   }
+  const m = Math.max(sortie.r, sortie.g, sortie.b);
+  if (m > 0.2) sortie.multiplyScalar((0.2 + 0.12 * (1 - Math.exp(-(m - 0.2) / 0.5))) / m);
 }
 
 const COTE = 400;                 // la toile, en pixels
@@ -113,14 +115,26 @@ export function creerFigurant(scene, graine) {
   let compte = (tourDeToile += 1) * 3;
   let dessine = false;
   return {
-    maj(x, y, z, vx, vz, camera, now, dt, teinte, pres = true) {
+    montrer(oui) {
+      plan.visible = oui;
+      ombre.visible = oui;
+      if (!oui) ombreDessin.visible = false;
+    },
+    cacher() { this.montrer(false); },
+    maj(x, y, z, vx, vz, camera, now, dt, teinte, pres = true, faceX = 0, faceZ = 0) {
       const { anim } = person;
+      if (!plan.visible) { plan.visible = true; ombre.visible = true; }
       const vitesse = Math.hypot(vx, vz);
       body.vx = (vitesse / MARCHE) * 250;
       body.vy = 0;
       camera.getWorldDirection(vd);
       const lat = vx * -vd.z + vz * vd.x;
       if (Math.abs(lat) > 0.2) body.d = lat > 0 ? 1 : -1;
+      else if (vitesse < 0.1 && (faceX || faceZ)) {
+        // Immobile : il regarde vers ce qui l'occupe.
+        const lf = faceX * -vd.z + faceZ * vd.x;
+        if (Math.abs(lf) > 0.05) body.d = lf > 0 ? 1 : -1;
+      }
       anim.walk += body.vx * dt * 0.052;
       anim.turn += (body.d - anim.turn) * Math.min(1, dt * 10);
       anim.breath += dt;
@@ -211,7 +225,9 @@ export function creerPerso(scene) {
       const vitesse = Math.hypot(corps.vx, corps.vz);
       body.vx = (vitesse / MARCHE) * 250;
       body.vy = (corps.vy / SAUT) * -930;
-      body.ground = corps.sol ? {} : null;
+      body.climb = Boolean(corps.echelle);
+      body.ground = corps.sol || corps.echelle ? {} : null;
+      if (corps.echelle) { anim.climb += Math.abs(body.vy) * dt * 0.06; body.vy = (corps.vy / SAUT) * -930; }
       body.time = corps.temps;
       body.jumped = corps.saute;
       body.landed = corps.atterri;
@@ -246,11 +262,13 @@ export function creerPerso(scene) {
       lueurEn(corps.x, corps.y, corps.z, plan.material.userData.uLampe.value);
       // Le dessin est plat : on l'avance jusqu'au bord du corps, côté caméra, pour qu'un montant de porte ne le coupe pas en deux.
       const versCamera = Math.atan2(camera.position.x - corps.x, camera.position.z - corps.z);
-      plan.position.set(corps.x + Math.sin(versCamera) * RAYON, corps.y + decale, corps.z + Math.cos(versCamera) * RAYON);
+      const yv = corps.yVu ?? corps.y, xv = corps.x + (corps.ox || 0), zv = corps.z + (corps.oz || 0);
+      plan.position.set(xv + Math.sin(versCamera) * RAYON, yv + decale, zv + Math.cos(versCamera) * RAYON);
       plan.rotation.y = versCamera;
       cielCourant = ciel || null;
-      ombre.position.set(corps.x, sol + 0.03, corps.z);
-      const haut = Math.max(0, corps.y - sol);
+      const solV = corps.solVu ?? sol;
+      ombre.position.set(xv, solV + 0.03, zv);
+      const haut = Math.max(0, yv - solV);
       ombre.material.opacity = Math.max(0.08, 0.28 - haut * 0.12);
       ombre.scale.setScalar(Math.max(0.6, 1 - haut * 0.15));
       if (ciel) {
@@ -260,10 +278,10 @@ export function creerPerso(scene) {
         if (long > 3.4) { sx *= 3.4 / long; sz *= 3.4 / long; }
         const l = Math.hypot(sx, sz) || 1;
         const rx = -sz / l, rz = sx / l;
-        const fx = corps.x + sx * haut, fz = corps.z + sz * haut;
+        const fx = xv + sx * haut, fz = zv + sz * haut;
         ombreDessin.matrix.set(
           rx, sx, 0, fx + sx * decale,
-          0, 0, 0, sol + 0.035,
+          0, 0, 0, solV + 0.035,
           rz, sz, 0, fz + sz * decale,
           0, 0, 0, 1,
         );

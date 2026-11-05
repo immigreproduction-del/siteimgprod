@@ -5,8 +5,11 @@ import * as P from "./plan.js";
 import * as K from "./kit.js";
 import { atelier, MONDE } from "./pieces.js";
 import { creerFigurant } from "./perso.js";
-import { creerChevaux } from "./cheval.js";
+import { creerTroupeau } from "./cheval.js";
+import { diligence, chariot } from "./attelages.js";
+import { creerRame, VOITURE } from "./train.js";
 import { boulePiquante } from "./flore.js";
+import { creerGens } from "./gens.js";
 import { solSous } from "./physique.js";
 import { hauteurFine } from "./relief.js";
 
@@ -97,172 +100,138 @@ function creerBouffees(scene, n = 420) {
   };
 }
 
-// ---------------------------------------------------------------------------------------- la diligence
-function creerDiligence(scene) {
-  const g = new THREE.Group();
-  g.name = "diligence";
-  const A = atelier(g, { texture: "planches", mur: "#8e3425", clair: "#e0b64e", plancher: "#7e5a38", sombre: "#2f2318", toit: "#3f3028", base: "#54392a", bois: "#54392a" });
-  const { m, boite, entre, poutre } = A;
-  const caisse = A.bois("#8e3425", { nb: 5 });
-  boite(2.2, 1.2, 1.3, caisse, g, m.encre, 0.02).position.set(0, 1.75, 0);
-  boite(2.3, 0.1, 1.4, m.clair, g).position.set(0, 2.38, 0);
-  boite(2.3, 0.08, 1.38, m.clair, g).position.set(0, 1.15, 0);
-  for (const s of [-1, 1]) {
-    // Les fenêtres et la porte, de chaque côté.
-    boite(0.56, 0.5, 0.03, A.noir, g, null).position.set(-0.5, 2, s * 0.66);
-    boite(0.56, 0.5, 0.03, A.noir, g, null).position.set(0.5, 2, s * 0.66);
-    boite(0.1, 1.1, 0.04, m.clair, g, null).position.set(0, 1.75, s * 0.67);
-    boite(0.1, 0.1, 0.06, A.uni("#e0b64e"), g, null).position.set(0.02, 1.7, s * 0.69);
+/* ---------------------------------------------------------------------------------------- un attelage : une voiture, ses chevaux, sa route et ses haltes.
+   Il va au pas en ville et au trot sur la route, s'arrête où il doit, et s'arrête aussi pour ne pas écraser le perso. Sa voiture a ses deux essieux sur la route : elle tourne pour de vrai. */
+class Attelage {
+  constructor(scene, modele, troupeau, chemin, o) {
+    this.g = modele;
+    this.d = modele.userData;
+    scene.add(modele);
+    this.chemin = chemin;
+    chemin.arcLengthDivisions = 800;
+    chemin.updateArcLengths();
+    this.L = chemin.getLength();
+    this.s = o.depart ?? 0;
+    this.v = 0;
+    this.o = o;
+    this.haltes = o.haltes;       // [{ s, duree, nom }]
+    this.prochaine = 0;
+    this.attend = o.attente ?? 0;
+    this.pause = 0;
+    this.chevaux = o.chevaux.map(([d, l], i) => ({ d, l, c: troupeau.faire({ robe: o.robes[i % o.robes.length], tenue: "attele", echelle: 0.92 }) }));
+    this.solide = { poly: [[0, 0], [0, 0], [0, 0], [0, 0]], y0: 0, y1: 3.2, nom: "attelage", minX: 1e9, maxX: 1e9, minZ: 1e9, maxZ: 1e9 };
+    this.P = new THREE.Vector3();
+    this.Q = new THREE.Vector3();
+    this.T = new THREE.Vector3();
+    this.vaut = 0;
+    this.yaw = 0;
   }
-  // Le siège du cocher, le coffre arrière, les malles sur le toit.
-  boite(0.7, 0.08, 1.3, m.plancher, g).position.set(1.35, 2.15, 0);
-  boite(0.08, 0.5, 1.3, m.plancher, g).position.set(1.03, 2.4, 0);
-  poutre([1.15, 1.2, 0], [1.75, 2.1, 0], 0.5, 0.9, caisse, g);
-  poutre([-1.15, 1.25, 0], [-1.75, 1.8, 0], 0.6, 1.1, A.bois("#2f2318", { nb: 3 }), g);
-  A.caisse(-0.4, 2.42, 0.05, 0.6, 0.15, g);
-  A.boite(0.8, 0.36, 0.5, A.bois("#6e3f2a", { nb: 2 }), g).position.set(0.42, 2.6, 0);
-  for (const s of [-1, 1]) {
-    entre([-1.1, s * 0.72], [1.1, s * 0.72], 2.42, 0.1, 0.04, m.clair, g);
-    // Le châssis.
-    poutre([-1.5, 0.95, s * 0.4], [1.8, 0.95, s * 0.4], 0.08, 0.07, A.bois("#6f4a2e", { nb: 2 }), g, null);
-  }
-  poutre([1.8, 0.75, 0], [4.6, 0.8, 0], 0.06, 0.06, A.bois("#6f4a2e", { nb: 2 }), g, null);
-  K.fusionner(g);
-  // Les roues tournent : à part.
-  const j = new THREE.TorusGeometry(0.62, 0.05, 6, 22);
-  const rouge = A.uni("#e0b64e");
-  const roues = [];
-  const faire = (x, z, r) => {
-    const roue = new THREE.Group();
-    roue.position.set(x, r, z);
-    roue.scale.setScalar(r / 0.65);
-    roue.userData.vivant = true;
-    const piece = new THREE.Mesh(j, rouge);
-    roue.add(piece);
-    for (let k = 0; k < 6; k += 1) {
-      const s = new THREE.Mesh(RAYON, rouge);
-      s.rotation.z = (k / 6) * Math.PI;
-      roue.add(s);
+  pointA(s, sortie) { return this.chemin.getPointAt(Math.max(0, Math.min(0.9999, s / this.L)), sortie); }
+  placer() {
+    const { xAv, xAr } = this.d;
+    this.pointA(this.s + xAv, this.P);
+    this.pointA(this.s + xAr, this.Q);
+    this.P.y = hauteurFine(this.P.x, this.P.z);
+    this.Q.y = hauteurFine(this.Q.x, this.Q.z);
+    const dx = this.P.x - this.Q.x, dz = this.P.z - this.Q.z, dy = this.P.y - this.Q.y, l = Math.hypot(dx, dz) || 1;
+    const k = -xAr / (xAv - xAr);
+    const x = this.Q.x + dx * k, y = this.Q.y + dy * k, z = this.Q.z + dz * k;
+    this.yaw = -Math.atan2(dz, dx);
+    this.g.position.set(x, y, z);
+    this.g.rotation.set(0, this.yaw, Math.atan2(dy, l));
+    this.dirX = dx / l;
+    this.dirZ = dz / l;
+    for (const q of this.chevaux) {
+      const u = this.s + q.d;
+      this.pointA(u, this.T);
+      const a = this.chemin.getTangentAt(Math.max(0, Math.min(0.9999, u / this.L)));
+      const hx = this.T.x + a.z * q.l, hz = this.T.z - a.x * q.l;
+      q.c.poser(hx, hauteurFine(hx, hz), hz, -Math.atan2(a.z, a.x));
     }
-    g.add(roue);
-    roues.push(roue);
-  };
-  for (const s of [-1, 1]) { faire(-1.05, s * 0.86, 0.72); faire(1.2, s * 0.86, 0.56); }
-  scene.add(g);
-  return { g, roues };
-}
-const RAYON = new THREE.BoxGeometry(0.05, 1.22, 0.05);
-
-// ---------------------------------------------------------------------------------------- le train
-function creerTrain(scene) {
-  const wagon = (nom) => {
-    const g = new THREE.Group();
-    g.name = nom;
-    scene.add(g);
-    return g;
-  };
-  // La locomotive : la chaudière, la cheminée, le dôme, la cabine, le chasse-pierres.
-  const loco = wagon("locomotive");
-  const A = atelier(loco, { texture: "planches", mur: "#2f3a33", clair: "#c9a24a", plancher: "#54392a", sombre: "#2a211a", toit: "#2a211a", base: "#2a211a", bois: "#54392a" });
-  const { boite, m } = A;
-  const fer = A.uni("#2f3a33"), rouge = A.uni("#b0432e"), laiton = A.uni("#d8b24e");
-  const cyl = (r1, r2, h, x, y, z, mat, axeX = true) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 14), mat);
-    if (axeX) c.rotation.z = Math.PI / 2;
-    c.position.set(x, y, z);
-    c.castShadow = true;
-    K.encrer(c, m.encre, 0.022);
-    loco.add(c);
-    return c;
-  };
-  cyl(0.72, 0.72, 4.2, 0.6, 1.95, 0, fer);
-  for (const x of [-1.2, 0, 1.2, 2.45]) cyl(0.75, 0.75, 0.1, x, 1.95, 0, laiton);
-  cyl(0.74, 0.74, 0.3, 2.75, 1.95, 0, rouge);
-  cyl(0.3, 0.2, 1, 2.2, 3, 0, fer, false);
-  cyl(0.46, 0.3, 0.42, 2.2, 3.58, 0, fer, false);
-  cyl(0.28, 0.36, 0.5, 0.8, 2.86, 0, laiton, false);
-  cyl(0.18, 0.2, 0.34, -0.4, 2.78, 0, laiton, false);
-  const phare = boite(0.46, 0.46, 0.46, laiton);
-  phare.position.set(2.86, 2.86, 0);
-  // La cabine.
-  boite(1.7, 1.8, 2, A.bois("#a2432f", { nb: 6 }), loco).position.set(-2.05, 2.5, 0);
-  boite(2.1, 0.12, 2.3, m.sombre, loco).position.set(-2.05, 3.46, 0);
-  for (const s of [-1, 1]) boite(0.7, 0.7, 0.03, A.noir, loco, null).position.set(-2.05, 2.8, s * 1.01);
-  // Le plateau et le chasse-pierres.
-  boite(6.4, 0.2, 2, m.sombre, loco).position.set(0, 1.02, 0);
-  const [nx] = [3.4];
-  const chasse = new THREE.Mesh(new THREE.ConeGeometry(1.06, 1.3, 4), rouge);
-  chasse.rotation.set(0, Math.PI / 4, -Math.PI / 2);
-  chasse.scale.set(1, 1, 0.8);
-  chasse.position.set(nx + 0.42, 0.72, 0);
-  K.encrer(chasse, m.encre, 0.03);
-  loco.add(chasse);
-  // Son nom.
-  A.panneau([-2.86, 1.03], [-1.26, 1.03], 2.16, 2.52, "KAF EXPRESS", { deuxFaces: false, fond: "#a2432f", couleur: "#f2e2b6", taille: 0.72, cadre: false, parent: loco, mats: m });
-  A.panneau([-1.26, -1.03], [-2.86, -1.03], 2.16, 2.52, "KAF EXPRESS", { deuxFaces: false, fond: "#a2432f", couleur: "#f2e2b6", taille: 0.72, cadre: false, parent: loco, mats: m });
-  // Le tender.
-  const tender = wagon("tender");
-  const T = atelier(tender, { texture: "planches", mur: "#2f3a33", clair: "#c9a24a", plancher: "#54392a", sombre: "#2a211a", toit: "#2a211a", base: "#2a211a", bois: "#54392a" });
-  T.boite(3.4, 1.2, 2, T.bois("#2f3a33", { nb: 5 }), tender).position.set(0, 1.75, 0);
-  T.boite(3.4, 0.2, 2, T.m.sombre, tender).position.set(0, 1.02, 0);
-  T.boite(3.1, 0.4, 1.8, T.uni("#1e1a1a"), tender).position.set(0, 2.42, 0);
-  // Les voitures : vertes et crème, avec leurs fenêtres allumées le soir.
-  const voitures = [];
-  for (let n = 0; n < 3; n += 1) {
-    const v = wagon(`voiture-${n}`);
-    const W = atelier(v, { texture: "clins", mur: n === 1 ? "#a2432f" : "#5d7a4f", clair: "#e0cfa8", plancher: "#54392a", sombre: "#2a211a", toit: "#3f3028", base: "#2a211a", bois: "#54392a" });
-    const L = 9.4;
-    const ctr = [[-L / 2, -1.15], [L / 2, -1.15], [L / 2, 1.15], [-L / 2, 1.15]];
-    const ouv = [];
-    for (const u of [-3.4, -2.2, -1, 0.2, 1.4, 2.6, 3.7]) for (const i of [0, 2]) ouv.push({ i, u, l: 0.72, y0: 2.05, y1: 2.8, type: "fenetre", nx: 0, ny: 0 });
-    // Le corps est posé à hauteur de plateau.
-    const haut = new THREE.Group();
-    haut.position.y = 0;
-    v.add(haut);
-    W.volume({ contour: ctr, h: 3.3, base: 0, poteaux: 0.1, ouvertures: ouv, ceinture: [1.84, 1.98], frise: [3.08, 3.22], parent: haut });
-    W.boite(L, 1.15, 2.22, W.m.mur, v, null).position.set(0, 1.55, 0);
-    W.boite(L + 1, 0.2, 2.1, W.m.sombre, v).position.set(0, 1.02, 0);
-    W.carreau([[-L / 2 - 0.6, 3.3, -1.3], [L / 2 + 0.6, 3.3, -1.3], [L / 2 + 0.6, 3.72, 0], [-L / 2 - 0.6, 3.72, 0]], W.m.toit, v);
-    W.carreau([[L / 2 + 0.6, 3.3, 1.3], [-L / 2 - 0.6, 3.3, 1.3], [-L / 2 - 0.6, 3.72, 0], [L / 2 + 0.6, 3.72, 0]], W.m.toit, v);
-    W.panneau([-2.2, 1.17], [2.2, 1.17], 1.25, 1.75, "KAF EXPRESS", { deuxFaces: false, fond: W.c.mur, couleur: "#f2e2b6", cadre: false, taille: 0.78, parent: v, mats: W.m });
-    W.panneau([2.2, -1.17], [-2.2, -1.17], 1.25, 1.75, "KAF EXPRESS", { deuxFaces: false, fond: W.c.mur, couleur: "#f2e2b6", cadre: false, taille: 0.78, parent: v, mats: W.m });
-    voitures.push({ g: v, A: W, L });
+    // Ce qui arrête le perso : la voiture et ses chevaux, d'un bloc.
+    const avant = (this.chevaux.reduce((m, q) => Math.max(m, q.d), 0)) + 1.5;
+    const nx = -this.dirZ * 1.05, nz = this.dirX * 1.05;
+    const ax = x - this.dirX * 2.1, az = z - this.dirZ * 2.1, bx = x + this.dirX * avant, bz = z + this.dirZ * avant;
+    const p = this.solide;
+    p.poly = [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]];
+    p.minX = Math.min(ax, bx) - 1.1;
+    p.maxX = Math.max(ax, bx) + 1.1;
+    p.minZ = Math.min(az, bz) - 1.1;
+    p.maxZ = Math.max(az, bz) + 1.1;
+    p.y0 = y - 1;
+    p.y1 = y + 3.2;
   }
-  // Les roues rouges, partout : une forme, instanciée, tournant avec le train.
-  const liste = [loco, tender, ...voitures.map((v) => v.g)];
-  for (const g of liste) K.fusionner(g);
-  const essieux = [[loco, [-1.9, 0, 1.5, 2.55]], [tender, [-1.1, 1.1]], ...voitures.map((v) => [v.g, [-3.2, -2.1, 2.1, 3.2]])];
-  const rouleaux = [];
-  const matRoue = K.toon("#b0432e");
-  const encre = K.encre();
-  const geoR = new THREE.CylinderGeometry(0.5, 0.5, 0.1, 12);
-  geoR.rotateX(Math.PI / 2);
-  for (const [g, xs] of essieux) {
-    for (const x of xs) for (const s of [-0.72, 0.72]) {
-      const r = new THREE.Mesh(geoR, matRoue);
-      r.position.set(x, 0.92, s);
-      r.scale.setScalar(g === loco && x < 1.5 ? 1.5 : 1);
-      r.position.y = 0.42 + 0.5 * r.scale.x;
-      r.userData.vivant = true;
-      K.encrer(r, encre, 0.02);
-      g.add(r);
-      rouleaux.push(r);
+  // Marche-t-on sur quelqu'un ? Le perso, un passant, ou l'autre attelage juste devant.
+  bloque(corps, autres) {
+    const px = corps.x - (this.g.position.x + this.dirX * 8), pz = corps.z - (this.g.position.z + this.dirZ * 8);
+    if (px * px + pz * pz < 42 && !corps.abord) return true;
+    for (const a of autres) {
+      if (a === this || a.attend > 0) continue;
+      const dx = a.g.position.x - this.g.position.x, dz = a.g.position.z - this.g.position.z;
+      if (dx * this.dirX + dz * this.dirZ > 0 && dx * dx + dz * dz < 220) return true;
     }
+    return false;
   }
-  // Longueurs depuis le nez de la locomotive, pour les poser sur la courbe.
-  const rame = [
-    { g: loco, d: 0 },
-    { g: tender, d: -5.8 },
-    { g: voitures[0].g, d: -13.2 },
-    { g: voitures[1].g, d: -23.8 },
-    { g: voitures[2].g, d: -34.4 },
-  ];
-  return { rame, rouleaux, cheminee: loco };
+  maj(dt, t, corps, camera, autres, bouffees, couleurPoussiere) {
+    if (this.attend > 0) {
+      this.attend -= dt;
+      this.g.visible = false;
+      for (const q of this.chevaux) q.c.groupe.visible = false;
+      this.solide.minX = this.solide.maxX = 1e9;
+      if (this.attend <= 0) { this.s = this.o.depart ?? 0; this.prochaine = 0; this.v = 0; }
+      return false;
+    }
+    this.g.visible = true;
+    const devantHalte = this.haltes[this.prochaine];
+    let cible = this.vitesseIci(this.s);
+    if (this.pause > 0) {
+      this.pause -= dt;
+      cible = 0;
+      if (this.pause <= 0) this.prochaine += 1;
+    } else if (devantHalte) {
+      const reste = devantHalte.s - this.s;
+      if (reste <= 0.03) {
+        this.pause = devantHalte.duree;
+        this.o.enHalte?.(devantHalte);
+        cible = 0;
+      } else cible = Math.min(cible, Math.max(0.35, Math.sqrt(2 * 0.5 * reste)));
+    }
+    if (this.placeFaite && this.bloque(corps, autres)) cible = 0;
+    const acc = cible > this.v ? 0.65 : 1.1;
+    this.v = Math.abs(cible - this.v) < acc * dt ? cible : this.v + Math.sign(cible - this.v) * acc * dt;
+    this.s += this.v * dt;
+    if (this.s >= this.L - this.d.xAv - (this.chevaux[this.chevaux.length - 1]?.d ?? 0) - 5) {
+      this.attend = this.o.attenteFin ?? 60;
+      return true;
+    }
+    this.placer();
+    this.placeFaite = true;
+    for (const w of this.d.roues) w.rotation.z -= (this.v * dt) / w.userData.rayon;
+    for (const q of this.chevaux) { q.c.vitesse = this.v; q.c.tenueCou = 0.5; q.c.vivre(dt, t, corps.x, corps.z); }
+    if (this.d.caisse) {
+      // La caisse se balance sur ses soupentes : d'avant en arrière, d'un côté à l'autre, plus ou moins selon l'allure.
+      const a = Math.min(1, this.v / 2.8);
+      this.d.caisse.rotation.z = Math.sin(t * 1.9) * 0.018 * a - (this.acc ?? 0) * 0.02;
+      this.d.caisse.rotation.x = Math.sin(t * 1.35 + 0.7) * 0.022 * a;
+    }
+    if (this.v > 0.9 && Math.random() < dt * this.v * 2.4) {
+      const dos = this.g.position;
+      bouffees.emettre(dos.x - this.dirX * 1.6 + (Math.random() - 0.5) * 1.4, dos.y + 0.15, dos.z - this.dirZ * 1.6 + (Math.random() - 0.5) * 1.4, { duree: 2.4, vx: -this.dirX * 0.3, vy: 0.3, vz: -this.dirZ * 0.3, t0: 0.4, t1: 1.8, a: 0.3, c: couleurPoussiere });
+    }
+    return false;
+  }
+  // Au pas en ville (la grande rue), au petit trot ailleurs.
+  vitesseIci(s) {
+    this.pointA(s, this.T);
+    const enVille = Math.abs(this.T.x) < 82 && Math.abs(this.T.z) < 62;
+    return enVille ? this.o.pas : this.o.trot;
+  }
 }
 
 // ---------------------------------------------------------------------------------------- l'ensemble
 export function creerVie(scene, decor, solides) {
   const { courbe, rotor } = decor;
+  void K;
   const bouffees = creerBouffees(scene);
   const r = hasard(4807);
 
@@ -320,84 +289,122 @@ export function creerVie(scene, decor, solides) {
   const cercles = Array.from({ length: 7 }, (_, i) => ({ x: i < 3 ? 30 + r() * 30 : -80 + r() * 160, z: i < 3 ? -30 + r() * 20 : -60 + r() * 120, R: 22 + r() * 34, h: 44 + r() * 30, v: (0.13 + r() * 0.1) * (i % 2 ? 1 : -1), t: r() * 6.28 }));
   const oV = new THREE.Object3D();
 
-  // ---- Les chevaux : aux barres d'attache, au corral, et les quatre de la diligence (les derniers).
-  const fixes = [];
+  // ---- Les chevaux : aux barres d'attache, le nez sur la barre ; au corral, en liberté.
+  const troupeau = creerTroupeau(scene, decor.qualite || {});
+  const attaches = [];
+  let numero = 0;
   for (const b of P.BARRES) {
-    const [[ax, ay], [bx, by]] = b.points;
-    const [x1, z1] = M(ax, ay), [x2, z2] = M(bx, by);
-    const nx = -(z2 - z1), nz = x2 - x1, n = Math.hypot(nx, nz);
-    b.chevaux.forEach((t) => {
-      const px = x1 + (x2 - x1) * t, pz = z1 + (z2 - z1) * t;
-      // Le cheval a le nez contre la barre.
-      fixes.push({ x: px + (b.cote * nx / n) * 1.5, z: pz + (b.cote * nz / n) * 1.5, a: Math.atan2(b.cote * nz, -b.cote * nx) + Math.PI });
-    });
-  }
-  for (const [px, py, a] of [[118, -22, 0.6], [140, 2, 2.4], [112, 12, 4.1], [152, -34, 5.3], [300, 75, 1.2]]) {
-    const [x, z] = M(px, py);
-    fixes.push({ x, z, a });
-  }
-  const NCOCHE = 4;
-  const chevaux = creerChevaux(scene, fixes.length + NCOCHE);
-  fixes.forEach((c, i) => chevaux.poser(i, c.x, 0, c.z, c.a));
-
-  // ---- La diligence : elle vient de l'est, traverse la grande rue, repart au nord. Elle s'arrête devant le perso plutôt que de l'écraser.
-  const dili = creerDiligence(scene);
-  const chemin = new THREE.CatmullRomCurve3([[1400, -90], [1080, 42], [930, 90], [828, 150], [835, 300], [800, 362], [500, 368], [260, 366], [218, 330], [212, 150], [205, 0], [196, -160]].map(([x, y]) => { const [wx, wz] = M(x, y); return new THREE.Vector3(wx, 0, wz); }), false, "catmullrom", 0.3);
-  const longueurChemin = chemin.getLength();
-  let dT = 0.12;
-  let vitesseDili = 7.4;
-  const cocher = creerFigurant(scene, 3);
-  const VA = new THREE.Vector3(), VB = new THREE.Vector3();
-
-  // ---- Le train : il arrive du nord, s'arrête à la gare, repart vers le sud, et revient une autre fois.
-  const train = creerTrain(scene);
-  const LVOIE = courbe.getLength();
-  // Le nez de la locomotive s'arrête au bout du quai.
-  let uArret = 0.5;
-  {
-    const [, cible] = M(0, 415);
-    let mieux = 1e9;
-    for (let i = 0; i <= 400; i += 1) {
-      const p = courbe.getPointAt(i / 400);
-      const e = Math.abs(p.z - cible);
-      if (e < mieux) { mieux = e; uArret = i / 400; }
+    for (const c of P.chevauxDeLaBarre(b)) {
+      const h = troupeau.faire({ robe: [0, 2, 1, 5, 3, 6, 4, 7][numero % 8], tenue: "selle", couv: numero, echelle: 0.88 + ((numero * 0.37) % 1) * 0.06 });
+      h.poser(c.x, 0, c.z, c.a);
+      h.tenueCou = 0.3;
+      attaches.push(h);
+      numero += 1;
     }
   }
-  // Il arrive de loin, à bonne allure, freine, reste en gare une demi-minute, repart et s'éloigne.
-  const dArret = uArret * LVOIE, V = 19, LOIN = 1000;
-  const dDebut = Math.max(50, dArret - LOIN);
-  const tArrive = 6 + (dArret - dDebut - V * 7) / V + 14;
-  const tRepart = tArrive + 30;
-  const CYCLE = tRepart + 48 + 40;
-  let tTrain = tArrive - 22;
-  const distTrain = (t) => {
-    if (t < 6) return dDebut;
-    if (t < tArrive - 14) return dDebut + V * (t - 6);
-    if (t < tArrive) { const k = (tArrive - t) / 14; return dArret - V * 7 * k * k; }
-    if (t < tRepart) return dArret;
-    const k = t - tRepart;
-    return Math.min(dArret + LOIN, dArret + 0.42 * k * k);
-  };
-
-  // ---- Les passants.
-  const trajets = [
-    { p: [[470, 292], [780, 292]], pause: 4 },
-    { p: [[770, 292], [560, 292], [560, 350], [600, 423], [740, 423]], pause: 6 },
-    { p: [[545, 423], [640, 423]], pause: 7 },
-    { p: [[405, 424], [450, 424], [490, 468]], pause: 5 },
-    { p: [[175, 280], [175, 350]], pause: 8 },
-    { p: [[86, 150], [86, 380]], pause: 6 },
-    { p: [[178, 455], [178, 505]], pause: 9 },
-    { p: [[860, 262], [860, 300], [850, 350], [870, 355]], pause: 6 },
-    { p: [[272, 352], [310, 340], [355, 308]], pause: 5 },
-    { p: [[290, 80], [320, 88], [300, 90]], pause: 5 },
-    { p: [[272, 455], [272, 420], [340, 423]], pause: 6 },
-    { p: [[960, 500], [905, 490], [895, 465]], pause: 9 },
-  ];
-  const passants = trajets.map((t, i) => {
-    const pts = t.p.map(([x, y]) => M(x, y));
-    return { f: creerFigurant(scene, 10 + i * 7), pts, pause: t.pause, i: 0, sens: 1, x: pts[0][0], z: pts[0][1], attend: r() * t.pause, vit: 1.5 + r() * 0.5, vx: 0, vz: 0 };
+  // Au corral : ils broutent, marchent un peu, changent de coin. Ils ne sortent jamais de leur enclos.
+  const ENCLOS = { x1: 98, x2: 164, y1: -54, y2: 28 };
+  const libres = [[118, -22, 0.6], [140, 2, 2.4], [112, 12, 4.1], [152, -34, 5.3]].map(([px, py, a], i) => {
+    const h = troupeau.faire({ robe: [1, 3, 7, 5][i], tenue: "nue", mange: true, echelle: 0.92 });
+    const [x, z] = M(px, py);
+    h.poser(x, hauteurFine(x, z), z, a);
+    return { h, cible: null, attend: 3 + i * 6 };
   });
+  const [ex1, ez1] = M(ENCLOS.x1, ENCLOS.y1), [ex2, ez2] = M(ENCLOS.x2, ENCLOS.y2);
+
+  // ---- La diligence : elle vient de l'est, s'arrête devant l'hôtel une bonne minute, repart au nord. Au pas en ville, au petit trot dehors.
+  const pPoint = (l) => l.map(([x, y]) => { const [wx, wz] = M(x, y); return new THREE.Vector3(wx, 0, wz); });
+  const cheminDili = new THREE.CatmullRomCurve3(pPoint([[1400, -90], [1080, 42], [930, 90], [828, 150], [835, 300], [800, 362], [500, 368], [260, 366], [218, 330], [212, 150], [205, 0], [196, -160], [190, -420]]), false, "catmullrom", 0.3);
+  const coche = new Attelage(scene, diligence(), troupeau, cheminDili, {
+    chevaux: [[3.55, 0.56], [3.55, -0.56], [5.95, 0.56], [5.95, -0.56]], robes: [0, 0, 4, 0], depart: 20, pas: 1.55, trot: 3.2, attente: 12, attenteFin: 95,
+    haltes: [{ s: 0, duree: 70, nom: "hôtel" }],
+  });
+  // La halte : on cherche sur la route le point le plus près de la porte de l'hôtel.
+  {
+    const [cx, cz] = M(485, 368);
+    let mieux = 1e9;
+    for (let i = 0; i < 800; i += 1) {
+      const q = cheminDili.getPointAt(i / 800), e = (q.x - cx) ** 2 + (q.z - cz) ** 2;
+      if (e < mieux) { mieux = e; coche.haltes[0].s = (i / 800) * coche.L; }
+    }
+  }
+  // Un chariot de foin et de tonneaux : il vient livrer le magasin général, reste le temps qu'on décharge, et repart vers la gare.
+  const cheminChariot = new THREE.CatmullRomCurve3(pPoint([[1250, 95], [1100, 110], [930, 200], [860, 340], [780, 384], [600, 392], [445, 394], [340, 380], [240, 372], [214, 300], [212, 150], [205, 0], [196, -160], [190, -420]]), false, "catmullrom", 0.3);
+  const charretier = new Attelage(scene, chariot({ mobile: true, charge: "tonneaux", couleur: "#6f8a62", roue: "#b0432e" }), troupeau, cheminChariot, {
+    chevaux: [[3.1, 0.54], [3.1, -0.54]], robes: [2, 7], depart: 5, pas: 1.35, trot: 2.0, attente: 80, attenteFin: 140,
+    haltes: [{ s: 0, duree: 55, nom: "magasin" }],
+  });
+  {
+    const [cx, cz] = M(445, 394);
+    let mieux = 1e9;
+    for (let i = 0; i < 800; i += 1) {
+      const q = cheminChariot.getPointAt(i / 800), e = (q.x - cx) ** 2 + (q.z - cz) ** 2;
+      if (e < mieux) { mieux = e; charretier.haltes[0].s = (i / 800) * charretier.L; }
+    }
+  }
+  const attelages = [coche, charretier];
+  for (const a of attelages) solides.push(a.solide);
+  coche.s = coche.o.depart;
+  const cocher = creerFigurant(scene, 3), conducteur = creerFigurant(scene, 41);
+
+  // ---- Le train. Il vient du nord-est, s'arrête longuement à Armadillo, repart vers Mercer Station, s'y arrête, s'éloigne vers le sud-ouest. Puis un autre revient : la ligne ne s'interrompt jamais.
+  const rame = creerRame(scene);
+  courbe.arcLengthDivisions = 3000;
+  courbe.updateArcLengths();
+  const LVOIE = courbe.getLength();
+  const dDe = (wx, wz) => {
+    let mieux = 1e9, u = 0.5;
+    for (let i = 0; i <= 1200; i += 1) {
+      const q = courbe.getPointAt(i / 1200), e = (q.x - wx) ** 2 + (q.z - wz) ** 2;
+      if (e < mieux) { mieux = e; u = i / 1200; }
+    }
+    return u * LVOIE;
+  };
+  // Le nez de la locomotive s'arrête au bout du quai : tout le train est le long des planches.
+  const dArmadillo = dDe(...M(51, 548));
+  const dMercer = dDe(-562, 905);
+  const V_TRAIN = 15, A_TRAIN = 0.55;
+  const dEntree = Math.max(rame.longueurTotale + 10, dArmadillo - 720), dSortie = Math.min(LVOIE - 5, dMercer + 900);
+  const train = {
+    d: dArmadillo - 240, v: 0, etat: "roule", cible: 0, attend: 0, arrets: [{ nom: "Armadillo", d: dArmadillo, duree: 75 }, { nom: "Mercer Station", d: dMercer, duree: 45 }], present: true, rame, angle: 0,
+    aEnQuai: () => train.etat === "arret",
+    // Où en est l'arrêt : le nom de la gare où l'on se trouve.
+    get gare() { return train.etat === "arret" ? train.arrets[train.cible].nom : ""; },
+    aller(i) { train.cible = i; train.etat = "arret"; train.v = 0; train.d = train.arrets[i].d; train.attend = train.arrets[i].duree; train.present = true; },
+  };
+  const placerTrain = () => {
+    for (const w of rame.vehicules) {
+      const dw = train.d + w.d;
+      const demi = w.type === "voiture" || w.type === "fourgon" ? 4.4 : w.type === "tender" ? 1.55 : 1.7;
+      const a = courbe.getPointAt(Math.max(0, Math.min(1, (dw + demi) / LVOIE))), b = courbe.getPointAt(Math.max(0, Math.min(1, (dw - demi) / LVOIE)));
+      const dx = a.x - b.x, dz = a.z - b.z, dy = a.y - b.y, l = Math.hypot(dx, dz) || 1;
+      w.yaw = -Math.atan2(dz, dx);
+      w.pente = Math.atan2(dy, l);
+      w.g.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 + 0.305, (a.z + b.z) / 2);
+      w.g.rotation.set(0, w.yaw, w.pente);
+      w.dirX = dx / l;
+      w.dirZ = dz / l;
+    }
+  };
+  // Ce qui arrête le perso sur le quai : les flancs du train.
+  for (const w of rame.vehicules) {
+    w.solide = { poly: [[0, 0], [0, 0], [0, 0], [0, 0]], y0: -1, y1: 8, nom: "train", minX: 1e9, maxX: 1e9, minZ: 1e9, maxZ: 1e9 };
+    solides.push(w.solide);
+  }
+  placerTrain();
+  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord.
+  const passagers = [];
+  for (const w of rame.vehicules) {
+    if (w.type !== "voiture") continue;
+    for (const [lx, lz, g] of [[-4.2, 0.72, 151], [-2.0, -0.72, 158], [-0.1, 0.72, 165], [1.8, -0.72, 172], [3.7, 0.72, 179], [4.6, -0.72, 186]]) {
+      const f = creerFigurant(scene, g + w.d * 3);
+      f.montrer(false);
+      passagers.push({ w, lx, lz, f });
+    }
+  }
+
+  // ---- Les passants : voir gens.js.
+  const gensLa = creerGens(scene, solides, () => ({ train, coche, charretier }));
 
   // Où s'élèvent les fumées : pas toutes à la fois, juste celles qui se voient.
   const fumees = MONDE.fumees.slice();
@@ -407,9 +414,32 @@ export function creerVie(scene, decor, solides) {
   const couleurFumee = [0.9, 0.88, 0.84], couleurVapeur = [0.96, 0.96, 0.94], couleurPoussiere = [0.66, 0.4, 0.2];
 
   return {
-    // Pour les essais : à quel moment du passage du train, et où en est la diligence (0 à 1).
-    regler(o) { if (o.train !== undefined) tTrain = o.train; if (o.diligence !== undefined) dT = o.diligence; },
-    bouffees,
+    bouffees, train, troupeau, attelages, attaches, gens: gensLa, VOITURE,
+    // Les lumières qui voyagent : la lanterne de la locomotive, les lampes des voitures, les lanternes de la diligence. Le soir seulement.
+    lampesMobiles(etat) {
+      const liste = [];
+      if (etat.lampes < 0.02) return liste;
+      if (train.present) {
+        const L = rame.loco.g.userData;
+        void L;
+        const q = rame.vehicules[0].g;
+        const y = q.rotation.y, c = Math.cos(y), s = Math.sin(y);
+        liste.push({ x: q.position.x + c * 5, y: q.position.y + 2.4, z: q.position.z - s * 5, r: 22, c: [1, 0.78, 0.46], i: 9 * etat.lampes, phase: 0 });
+        for (const w of rame.vehicules) {
+          if (w.type !== "voiture") continue;
+          for (const l of w.g.userData.lampes) {
+            const ca = Math.cos(w.yaw), sa = Math.sin(w.yaw);
+            liste.push({ x: w.g.position.x + ca * l.x, y: w.g.position.y + l.y, z: w.g.position.z - sa * l.x, r: 8, c: [1, 0.68, 0.36], i: 3.2 * etat.lampes, phase: 0 });
+          }
+        }
+      }
+      for (const a of attelages) {
+        if (a.attend > 0 || !a.d.caisse) continue;
+        const y = a.yaw, c = Math.cos(y), s = Math.sin(y);
+        for (const lat of [-0.6, 0.6]) liste.push({ x: a.g.position.x + c * 1.1 + s * lat, y: a.g.position.y + 2.05, z: a.g.position.z - s * 1.1 + c * lat, r: 7, c: [1, 0.66, 0.34], i: 2.4 * etat.lampes, phase: 0 });
+      }
+      return liste;
+    },
     maj(dt, now, corps, camera, etat, hauteurEcran) {
       const jour = 0.35 + 0.65 * etat.teinte;
 
@@ -493,91 +523,144 @@ export function creerVie(scene, decor, solides) {
       });
       vols.instanceMatrix.needsUpdate = true;
 
-      // La diligence.
+      // Les attelages, et ceux qui les conduisent.
       {
-        chemin.getPointAt(dT, VA);
-        chemin.getTangentAt(dT, VB);
-        const devant = (corps.x - VA.x - VB.x * 7) ** 2 + (corps.z - VA.z - VB.z * 7) ** 2;
-        const cible = devant < 25 ? 0 : 7.4;
-        vitesseDili += (cible - vitesseDili) * Math.min(1, dt * 2.2);
-        dT += (vitesseDili * dt) / longueurChemin;
-        if (dT >= 1) dT = 0;
-        const a = -Math.atan2(VB.z, VB.x);
-        const yD = hauteurFine(VA.x, VA.z);
-        dili.g.position.set(VA.x, yD, VA.z);
-        dili.g.rotation.y = a;
-        for (const roue of dili.roues) roue.rotation.z -= (vitesseDili * dt) / 0.65;
-        const phase = (dT * longueurChemin) / 1.15;
-        const decale = [[5.3, 0.65], [5.3, -0.65], [8, 0.65], [8, -0.65]];
-        decale.forEach(([d, l], k) => {
-          const u = Math.min(0.9999, dT + d / longueurChemin);
-          const q = chemin.getPointAt(u), t = chemin.getTangentAt(u);
-          chevaux.poser(fixes.length + k, q.x + t.z * l, hauteurFine(q.x, q.z), q.z - t.x * l, -Math.atan2(t.z, t.x), phase + k, vitesseDili / 7.4, now / 1000);
-        });
-        // Le cocher sur son siège, et la poussière derrière la diligence.
-        cocher.maj(VA.x + VB.x * 1.35, yD + 2.2, VA.z + VB.z * 1.35, 0, 0, camera, now, dt, etat.teinte, false);
-        if (vitesseDili > 2 && Math.random() < dt * 9) {
-          bouffees.emettre(VA.x - VB.x * 2, yD + 0.2, VA.z - VB.z * 2, { duree: 2, vx: -VB.x * 0.6, vy: 0.4, vz: -VB.z * 0.6, t0: 0.5, t1: 1.9, a: 0.42, c: couleurPoussiere });
+        const T = now / 1000;
+        for (const a of attelages) a.maj(dt, T, corps, camera, attelages, bouffees, couleurPoussiere);
+        const q = coche.g, c = Math.cos(q.rotation.y), s = Math.sin(q.rotation.y);
+        if (coche.attend <= 0) cocher.maj(q.position.x + c * 1.25, q.position.y + 1.95, q.position.z - s * 1.25, 0, 0, camera, now, dt, etat.teinte, (q.position.x - corps.x) ** 2 + (q.position.z - corps.z) ** 2 < 6400);
+        else cocher.cacher?.();
+        const w = charretier.g, c2 = Math.cos(w.rotation.y), s2 = Math.sin(w.rotation.y);
+        if (charretier.attend <= 0) conducteur.maj(w.position.x + c2 * 0.92, w.position.y + 1.62, w.position.z - s2 * 0.92, 0, 0, camera, now, dt, etat.teinte, (w.position.x - corps.x) ** 2 + (w.position.z - corps.z) ** 2 < 6400);
+        else conducteur.cacher?.();
+      }
+
+      // Les chevaux à la barre, ceux du corral.
+      {
+        const T = now / 1000;
+        for (const h of attaches) h.vivre(dt, T, corps.x, corps.z);
+        for (const l of libres) {
+          const h = l.h;
+          if (l.attend > 0) {
+            l.attend -= dt;
+            h.vitesse = Math.max(0, h.vitesse - dt * 1.4);
+            if (l.attend <= 0) l.cible = [ex1 + Math.random() * (ex2 - ex1), ez1 + Math.random() * (ez2 - ez1)];
+          } else if (l.cible) {
+            const dx = l.cible[0] - h.x, dz = l.cible[1] - h.z, d = Math.hypot(dx, dz);
+            if (d < 1) { l.cible = null; l.attend = 12 + Math.random() * 30; }
+            else {
+              // Il tourne doucement, en marchant.
+              const vise = Math.atan2(-dz, dx);
+              let e = vise - h.cap;
+              e = Math.atan2(Math.sin(e), Math.cos(e));
+              h.cap += Math.sign(e) * Math.min(Math.abs(e), dt * 0.9);
+              const alignee = Math.max(0, Math.cos(e));
+              h.vitesse += (1.05 * alignee + 0.25 - h.vitesse) * Math.min(1, dt * 1.2);
+              const nx = h.x + Math.cos(h.cap) * h.vitesse * dt, nz = h.z - Math.sin(h.cap) * h.vitesse * dt;
+              h.poser(nx, hauteurFine(nx, nz), nz, h.cap);
+            }
+          }
+          h.vivre(dt, T, corps.x, corps.z);
         }
       }
 
-      chevaux.vivre(now / 1000, corps.x, corps.z, fixes.length);
-
       // Le train.
       {
-        tTrain += dt;
-        if (tTrain > CYCLE) tTrain = 0;
-        const d = distTrain(tTrain);
-        const present = tTrain > 6 && d < dArret + LOIN - 4;
-        const vite = present && d !== distTrain(tTrain - 0.2);
-        const dPrec = distTrain(Math.max(0, tTrain - 0.05));
-        const vitesse = (d - dPrec) / 0.05;
-        for (const w of train.rame) {
-          const dw = d + w.d;
-          w.g.visible = present && dw > 0 && dw < LVOIE;
-          if (!w.g.visible) continue;
-          const u = dw / LVOIE;
-          const p = courbe.getPointAt(u), t = courbe.getTangentAt(u);
-          w.g.position.set(p.x, p.y - 0.1, p.z);
-          w.g.rotation.y = -Math.atan2(t.z, t.x);
-          const ax = camera.position.x, az = camera.position.z, bx = corps.x - ax, bz = corps.z - az;
-          const q = Math.max(0, Math.min(1, ((p.x - ax) * bx + (p.z - az) * bz) / (bx * bx + bz * bz || 1)));
-          // Le perso reste devant : le wagon s'efface s'il se trouve entre les deux, jamais s'il est derrière.
-          if (q > 0.02 && q < 0.97 && Math.hypot(p.x - ax - bx * q, p.z - az - bz * q) < 5.6) w.g.visible = false;
+        const avant = train.d;
+        if (train.etat === "attente") {
+          train.attend -= dt;
+          train.present = false;
+          if (train.attend <= 0) { train.d = dEntree; train.v = V_TRAIN * 0.7; train.etat = "roule"; train.cible = 0; train.present = true; }
+        } else if (train.etat === "arret") {
+          train.attend -= dt;
+          train.v = 0;
+          if (train.attend <= 0) {
+            train.etat = "roule";
+            train.cible += 1;
+          }
+        } else {
+          const arret = train.arrets[train.cible];
+          const finLigne = !arret;
+          const cibleD = arret ? arret.d : dSortie;
+          const reste = cibleD - train.d;
+          // Le frein : juste ce qu'il faut pour s'arrêter pile. Le départ : doucement, la rame se tend.
+          let vise = V_TRAIN;
+          if (!finLigne) vise = Math.min(vise, Math.sqrt(Math.max(0.0025, 2 * A_TRAIN * 0.72 * Math.max(0, reste))));
+          const acc = vise > train.v ? 0.42 : 0.9;
+          train.v += Math.max(-acc * dt, Math.min(acc * dt, vise - train.v));
+          train.d += train.v * dt;
+          if (!finLigne && reste < 0.06) {
+            train.d = cibleD;
+            train.v = 0;
+            train.etat = "arret";
+            train.attend = arret.duree;
+          } else if (finLigne && train.d >= dSortie) {
+            // La fin du voyage : celui qui est à bord arrive directement à Armadillo (le voyage reprend au nord-est).
+            train.etat = corps.abord ? "roule" : "attente";
+            train.attend = 40;
+            if (corps.abord) { train.d = dEntree; train.v = V_TRAIN * 0.7; train.cible = 0; train.bouclage = true; }
+            else train.present = false;
+          }
         }
-        for (const ru of train.rouleaux) ru.rotation.z -= (vitesse * dt) / 0.6;
-        if (present) {
-          const p = train.cheminee;
-          if (p.visible && Math.random() < dt * (vite ? 26 : 5)) {
-            const t = courbe.getTangentAt(d / LVOIE);
-            const x = p.position.x + t.x * 2.2, z = p.position.z + t.z * 2.2;
-            bouffees.emettre(x, p.position.y + 3.9, z, { duree: vite ? 3.4 : 5, vx: -t.x * vitesse * 0.4 + 0.3, vy: 1.7, vz: -t.z * vitesse * 0.4, t0: 0.5, t1: 3, a: 0.9, c: couleurVapeur });
+        // Les voyageurs à bord de la voiture où l'on est, du côté qu'on voit.
+        for (const q of passagers) {
+          const a = corps.abord;
+          const vu = a && a.w === q.w && q.lz * a.cote < 0;
+          if (!vu) { if (q.vu) { q.f.montrer(false); q.vu = false; } continue; }
+          q.vu = true;
+          const c = Math.cos(q.w.yaw), s = Math.sin(q.w.yaw), g = q.w.g.position;
+          const yl = q.w.g.userData.YP + 0.22;
+          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + yl + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, true, q.lx > 0 ? c : -c, q.lx > 0 ? -s : s);
+        }
+        // La marche du train : tout ce qui bouge suit la distance parcourue.
+        const pas2 = train.d - avant;
+        train.angle += pas2 < -100 ? 0 : pas2;
+        for (const w of rame.vehicules) w.g.visible = train.present;
+        if (train.present) {
+          const dessus = corps.abord != null;
+          placerTrain();
+          for (const ru of rame.roues) ru.rotation.z = -train.angle / ru.userData.rayon;
+          rame.loco.userData.maj(-train.angle / rame.loco.userData.RM);
+          for (const w of rame.vehicules) {
+            // Le perso reste devant : un wagon s'efface s'il se trouve entre lui et la caméra, jamais s'il est derrière. Sauf si l'on est à bord.
+            const p = w.g.position;
+            if (!dessus) {
+              const ax = camera.position.x, az = camera.position.z, bx = corps.x - ax, bz = corps.z - az;
+              const q = Math.max(0, Math.min(1, ((p.x - ax) * bx + (p.z - az) * bz) / (bx * bx + bz * bz || 1)));
+              if (q > 0.02 && q < 0.97 && Math.hypot(p.x - ax - bx * q, p.z - az - bz * q) < (w.longueur / 2 + 2)) w.g.visible = false;
+            }
+            // Ce qui arrête : seulement si l'on est tout près, et jamais pour celui qui est à bord.
+            const s = w.solide;
+            if (dessus || Math.hypot(p.x - corps.x, p.z - corps.z) > 40) { s.minX = s.maxX = 1e9; continue; }
+            const dem = w.longueur / 2, nx = -w.dirZ * 1.45, nz = w.dirX * 1.45;
+            const ax = p.x - w.dirX * dem, az = p.z - w.dirZ * dem, bx = p.x + w.dirX * dem, bz = p.z + w.dirZ * dem;
+            s.poly = [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]];
+            s.minX = Math.min(ax, bx) - 1.5;
+            s.maxX = Math.max(ax, bx) + 1.5;
+            s.minZ = Math.min(az, bz) - 1.5;
+            s.maxZ = Math.max(az, bz) + 1.5;
+            s.y0 = p.y - 1;
+            s.y1 = p.y + 6;
+          }
+          // La fumée de la cheminée, la vapeur au départ.
+          const q = rame.vehicules[0].g;
+          const c = Math.cos(q.rotation.y), s = Math.sin(q.rotation.y);
+          const roule = train.v > 0.3;
+          if (Math.random() < dt * (roule ? 18 + train.v * 1.2 : 2.6)) {
+            const x = q.position.x + c * 2.62, z = q.position.z - s * 2.62;
+            bouffees.emettre(x, q.position.y + 4.85, z, { duree: roule ? 3.8 : 5.5, vx: -c * train.v * 0.42 + 0.3, vy: 1.3 + train.v * 0.05, vz: s * train.v * 0.42, t0: 0.55, t1: 3.1, a: 0.82, c: [0.54, 0.51, 0.48] });
+          }
+          if (train.etat === "arret" ? Math.random() < dt * 2.4 : (train.v > 0.1 && train.v < 2.4 && Math.random() < dt * 26)) {
+            for (const lat of [-1, 1]) {
+              const x = q.position.x + c * 3 + s * lat * 1.1, z = q.position.z - s * 3 + c * lat * 1.1;
+              bouffees.emettre(x, q.position.y + 0.72, z, { duree: 1.1, vx: s * lat * 0.9, vy: 0.25, vz: c * lat * 0.9, t0: 0.12, t1: 0.62, a: 0.45, c: couleurVapeur });
+            }
           }
         }
       }
 
       // Les passants.
-      for (const q of passants) {
-        const vue = (q.x - corps.x) ** 2 + (q.z - corps.z) ** 2 < 6400;
-        if (q.attend > 0) {
-          q.attend -= dt;
-          q.vx = q.vz = 0;
-        } else {
-          const cible = q.pts[q.i];
-          const dx = cible[0] - q.x, dz = cible[1] - q.z, d = Math.hypot(dx, dz);
-          if (d < 0.2) {
-            if (q.i + q.sens >= q.pts.length || q.i + q.sens < 0) { q.sens *= -1; q.attend = q.pause * (0.6 + qq() * 0.8); }
-            q.i += q.sens;
-          } else {
-            q.vx = (dx / d) * q.vit;
-            q.vz = (dz / d) * q.vit;
-            q.x += q.vx * dt;
-            q.z += q.vz * dt;
-          }
-        }
-        const y = vue ? solSous(solides, q.x, q.z, 5) : 0;
-        q.f.maj(q.x, y, q.z, q.vx, q.vz, camera, now, dt, etat.teinte, vue);
-      }
+      gensLa.maj(dt, now, corps, camera, etat);
 
       {
         const U = bouffees.uniforms;

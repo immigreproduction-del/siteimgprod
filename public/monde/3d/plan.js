@@ -302,6 +302,15 @@ export const RUINE = [[878, 518], [930, 497], [982, 547], [997, 532], [1047, 578
 
 export const CHATEAU = { x: 96, y: 405, r: 17, pied: 0.6, h: 9.2 };
 export const CITERNE = { x: 112, y: 575, r: 11, pied: 0.35, h: 6.5 };
+/* Les échelles qu'on peut monter. x, z : le pied ; nx, nz : d'où l'on vient (la normale qui sort de ce qu'elle dessert) ; y0, y1 ; sx, sz : où l'on prend pied en haut. */
+const CH_XZ = versMonde(CHATEAU.x, CHATEAU.y), CH_Y = CHATEAU.pied + 4.6 + 0.18;
+export const COURSIVE = { x: CH_XZ[0], z: CH_XZ[1], y: CH_Y, demi: 3.15, rCuve: CHATEAU.r * ECHELLE };
+const EF = versMonde(925, 480);
+export const ECHAFAUDAGE = { x: EF[0], z: EF[1], y: 2.74 };
+export const ECHELLES = [
+  { nom: "château d'eau", x: CH_XZ[0] + COURSIVE.demi + 0.24, z: CH_XZ[1], nx: 1, nz: 0, y0: 0, y1: CH_Y, sx: CH_XZ[0] + COURSIVE.demi - 0.4, sz: CH_XZ[1] },
+  { nom: "échafaudage", x: EF[0] - 1.6, z: EF[1] + 1.9, nx: -0.675, nz: 0.737, y0: 0, y1: ECHAFAUDAGE.y, sx: EF[0] - 1.12, sz: EF[1] + 1.38 },
+];
 export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
 export const POTENCE = {
   poly: rect(888, 182, 943, 216), h: 1.8,
@@ -311,14 +320,27 @@ export const POTENCE = {
 export const ESTRADES = [{ poly: rect(249, 499, 281, 532), h: 0.2, couleur: CLAIR }, { poly: rect(240, 533, 275, 575), h: 0.9, couleur: SOMBRE }];
 export const CHARIOTS = [{ x: 505, y: 110, a: 0.5 }, { x: 990, y: 475, a: 2.6 }, { x: 150, y: 577, a: 1.2 }];
 // Une seule ligne, du docteur au bout de la grande rue, du côté sud.
-/* Les barres d'attache : leur place, le côté où sont les chevaux (1 ou -1, à gauche ou à droite du sens de la barre) et où ils sont le long d'elle. */
+/* Les barres d'attache, le long de la rue. cote : le côté où sont les chevaux, toujours celui de la rue (1 ou -1, à gauche ou à droite du sens de la barre) ; le cheval a le nez sur la barre et la croupe vers la chaussée.
+   chevaux : où ils sont le long d'elle. Devant le shérif, deux courtes barres encadrent les marches : l'entrée reste dégagée. */
 export const BARRES = [
-  { points: [[397, 311], [427, 311]], cote: -1, chevaux: [0.25, 0.75] },
+  { points: [[397, 311], [427, 311]], cote: 1, chevaux: [0.25, 0.75] },
   { points: [[560, 406], [590, 406]], cote: -1, chevaux: [0.3, 0.72] },
   { points: [[410, 406], [432, 406]], cote: -1, chevaux: [0.5] },
-  { points: [[850, 262], [850, 292]], cote: -1, chevaux: [0.5] },
+  { points: [[850, 241], [850, 259]], cote: 1, chevaux: [], auge: false },
+  { points: [[850, 288], [850, 306]], cote: 1, chevaux: [0.5] },
   { points: [[475, 308], [505, 308]], cote: 1, chevaux: [0.6] },
 ];
+/* Où se tient un cheval à une barre : le milieu de son corps, et vers où il regarde (angle de rotation autour de la verticale, sa tête est vers +x de son repère). */
+export function chevauxDeLaBarre(b) {
+  const [x1, z1] = versMonde(...b.points[0]), [x2, z2] = versMonde(...b.points[1]);
+  const nx = -(z2 - z1), nz = x2 - x1, n = Math.hypot(nx, nz);
+  const ux = (b.cote * nx) / n, uz = (b.cote * nz) / n;    // de la barre vers la rue
+  return b.chevaux.map((t) => {
+    const px = x1 + (x2 - x1) * t, pz = z1 + (z2 - z1) * t;
+    // Le poitrail à soixante centimètres de la barre ; il regarde la barre, donc la direction opposée à la rue.
+    return { x: px + ux * 1.25, z: pz + uz * 1.25, a: Math.atan2(uz, -ux), ux, uz, barreX: px, barreZ: pz };
+  });
+}
 /* Le bazar : tout ce qui traîne, posé une fois pour toutes. t la sorte, x et y sur le plan, a l'angle, b la hauteur de ce sur quoi c'est posé. */
 export const TAILLES = {
   tonneau: [0.38, 0.95], couche: [0.5, 0.78], sac: [0.32, 0.55], sacs: [0.62, 0.8], caisse: [0.48, 0.95], grandeCaisse: [0.7, 1.35], petiteCaisse: [0.32, 0.62], table: [0.72, 0.86],
@@ -503,6 +525,11 @@ export function solides() {
     const len = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / len * 0.8, ny = (x2 - x1) / len * 0.8;
     out.push(prisme([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], 0, 1.05, "barre d'attache"));
   }
+  // Les chevaux à la barre arrêtent aussi : on les contourne.
+  for (const b of BARRES) for (const c of chevauxDeLaBarre(b)) {
+    const tx = -c.uz * 0.36, tz = c.ux * 0.36, l0 = -0.4, l1 = 2.05;
+    out.push({ poly: [[c.barreX + c.ux * l0 + tx, c.barreZ + c.uz * l0 + tz], [c.barreX + c.ux * l1 + tx, c.barreZ + c.uz * l1 + tz], [c.barreX + c.ux * l1 - tx, c.barreZ + c.uz * l1 - tz], [c.barreX + c.ux * l0 - tx, c.barreZ + c.uz * l0 - tz]], y0: 0, y1: 1.5, nom: "cheval" });
+  }
   for (const c of BAZAR) {
     if (c.solide === false) continue;
     const [m, h] = TAILLES[c.t] || [0.4, 0.9];
@@ -542,6 +569,26 @@ export function solides() {
   for (const c of [CHATEAU, CITERNE]) {
     const rond = Array.from({ length: 12 }, (_, i) => [c.x + Math.cos(i / 12 * Math.PI * 2) * c.r * 0.72, c.y + Math.sin(i / 12 * Math.PI * 2) * c.r * 0.72]);
     out.push(prisme(rond, c.pied, c.pied + 3, c === CHATEAU ? "château d'eau" : "citerne"));
+  }
+  // La coursive du château d'eau : son plancher, sa cuve, sa balustrade, ouverte sur l'échelle.
+  {
+    const { x, z, y, demi, rCuve } = COURSIVE;
+    out.push({ poly: rectM(x - demi, z - demi, x + demi, z + demi), y0: y - 0.3, y1: y, nom: "coursive" });
+    out.push({ poly: Array.from({ length: 16 }, (_, i) => [x + Math.cos((i / 16) * Math.PI * 2) * rCuve, z + Math.sin((i / 16) * Math.PI * 2) * rCuve]), y0: y, y1: y + 4.2, nom: "cuve" });
+    const garde = (x1, z1, x2, z2) => out.push({ poly: rectM(Math.min(x1, x2) - 0.04, Math.min(z1, z2) - 0.04, Math.max(x1, x2) + 0.04, Math.max(z1, z2) + 0.04), y0: y, y1: y + 1.05, nom: "balustrade" });
+    garde(x - demi, z - demi, x + demi, z - demi);
+    garde(x - demi, z + demi, x + demi, z + demi);
+    garde(x - demi, z - demi, x - demi, z + demi);
+    garde(x + demi, z - demi, x + demi, z - 0.42);
+    garde(x + demi, z + 0.42, x + demi, z + demi);
+    // L'échafaudage : ses deux planches.
+    const E = ECHAFAUDAGE;
+    const planche = (ax, az, bx, bz) => {
+      const l = Math.hypot(bx - ax, bz - az), nx = (-(bz - az) / l) * 0.38, nz = ((bx - ax) / l) * 0.38;
+      out.push({ poly: [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]], y0: E.y - 0.2, y1: E.y, nom: "planche de l'échafaudage" });
+    };
+    planche(E.x - 1.2, E.z + 1.3, E.x + 1.2, E.z + 3.5);
+    planche(E.x, E.z, E.x + 2.4, E.z + 2.2);
   }
   for (const c of CHARIOTS) {
     const ca = Math.cos(c.a) * 12, sa = Math.sin(c.a) * 12, cb = -Math.sin(c.a) * 7, sb = Math.cos(c.a) * 7;

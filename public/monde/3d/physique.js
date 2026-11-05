@@ -9,6 +9,7 @@ export const MARCHE = 4;        // m/s ; en courant, un peu moins du double
 export const SAUT = 6.6;        // m/s : environ un mètre de haut
 export const GRAVITE = 22;      // m/s²
 const ACCEL = 34;               // m/s² : on démarre et on s'arrête vite, comme dans le jeu en 2D
+export const ECHELLE_V = 1.9;   // m/s : la vitesse sur une échelle
 const PAS = 1 / 120;
 
 export const creerCorps = (x = 0, z = 0) => ({ x, y: 0, z, vx: 0, vy: 0, vz: 0, sol: true, temps: 0, atterri: -9, saute: -9, chute: 0, sautDemande: false });
@@ -82,8 +83,67 @@ function repousse(solides, c) {
   }
 }
 
-function petitPas(c, envie, solides, limites) {
+/* Une échelle : un point au pied (x, z), une normale qui en sort (nx, nz), deux hauteurs, et le point où l'on prend pied en haut (sx, sz). On s'y accroche en poussant vers elle, on monte et on descend avec les flèches, Espace pour sauter à terre. */
+function surLEchelle(c, envie, solides, dt) {
+  const e = c.echelle;
+  c.temps += dt;
+  const vers = -(envie.x * e.nx + envie.z * e.nz);
+  const v = envie.monte ? Math.sign(envie.monte) : Math.abs(vers) > 0.3 ? Math.sign(vers) : 0;
+  c.vy = v * ECHELLE_V * (envie.course ? 1.6 : 1);
+  c.y += c.vy * dt;
+  c.vx = c.vz = 0;
+  const px = e.x + e.nx * 0.2, pz = e.z + e.nz * 0.2;
+  c.x += (px - c.x) * Math.min(1, dt * 14);
+  c.z += (pz - c.z) * Math.min(1, dt * 14);
+  c.sol = false;
+  if (envie.saut && !c.sautDemande) {
+    c.echelle = null;
+    c.vy = 2.6;
+    c.vx = e.nx * 2.6;
+    c.vz = e.nz * 2.6;
+  }
+  c.sautDemande = Boolean(envie.saut);
+  if (!c.echelle) return;
+  if (c.y >= e.y1) {
+    // En haut : un dernier pas, on prend pied sur le plancher.
+    c.ox = c.x - e.sx;
+    c.oz = c.z - e.sz;
+    c.x = e.sx;
+    c.z = e.sz;
+    c.y = e.y1;
+    c.vy = 0;
+    c.sol = true;
+    c.echelle = null;
+    c.quitte = c.temps;
+    return;
+  }
+  const bas = Math.max(e.y0, solSous(solides, c.x, c.z, e.y0 + 0.3));
+  if (c.y <= bas && v <= 0) {
+    c.y = bas;
+    c.vy = 0;
+    c.sol = true;
+    c.echelle = null;
+    c.quitte = c.temps;
+  }
+}
+function saisirEchelle(c, envie, echelles) {
+  if (c.temps - (c.quitte ?? -9) < 0.35) return;
+  for (const e of echelles) {
+    const d2 = (c.x - e.x) ** 2 + (c.z - e.z) ** 2;
+    const vers = -(envie.x * e.nx + envie.z * e.nz);
+    // Par le bas : on est au pied, on pousse vers l'échelle.
+    if (d2 < 0.5 && c.y >= e.y0 - 0.4 && c.y < e.y1 - 0.5 && (vers > 0.5 || (envie.monte > 0 && d2 < 0.3))) { c.echelle = e; c.vx = c.vz = 0; return; }
+    // Par le haut : on est au bord, on pousse vers le vide.
+    const dh = (c.x - e.sx) ** 2 + (c.z - e.sz) ** 2;
+    if (dh < 0.5 && Math.abs(c.y - e.y1) < 0.3 && vers < -0.5) { c.echelle = e; c.y = e.y1 - 0.12; c.vx = c.vz = 0; return; }
+  }
+}
+
+function petitPas(c, envie, solides, limites, echelles) {
   const dt = PAS;
+  if (c.echelle) { surLEchelle(c, envie, solides, dt); return; }
+  if (echelles) saisirEchelle(c, envie, echelles);
+  if (c.echelle) return;
   c.temps += dt;
   // envie : la direction voulue, de longueur 0 à 1.
   const allure = envie.course ? 1.85 : 1;
@@ -125,6 +185,7 @@ function petitPas(c, envie, solides, limites) {
     }
   }
   const sol = solSous(solides, c.x, c.z, c.y);
+  c.solY = sol;
   if (c.y <= sol) {
     if (!c.sol && c.vy < -2) { c.atterri = c.temps; c.chute = -c.vy; }
     c.y = sol;
@@ -139,7 +200,19 @@ function petitPas(c, envie, solides, limites) {
   }
 }
 
-export function pas(c, envie, solides, dt, limites = null) {
+export function pas(c, envie, solides, dt, limites = null, echelles = null) {
   const n = Math.max(1, Math.min(24, Math.round(dt / PAS)));
-  for (let i = 0; i < n; i += 1) petitPas(c, envie, solides, limites);
+  for (let i = 0; i < n; i += 1) petitPas(c, envie, solides, limites, echelles);
+  // Pour l'œil : le corps rejoint la marche d'un mouvement souple, l'ombre aussi. La vraie hauteur reste la vraie (celle de la physique).
+  if (c.yVu === undefined) { c.yVu = c.y; c.solVu = c.solY ?? c.y; }
+  if (c.echelle || !c.sol) c.yVu += (c.y - c.yVu) * (1 - Math.exp(-dt * 40));
+  else c.yVu += (c.y - c.yVu) * (1 - Math.exp(-dt * 15));
+  c.solVu += ((c.solY ?? c.y) - c.solVu) * (1 - Math.exp(-dt * 15));
+  // Le pas de côté en quittant une échelle se fond aussi.
+  if (c.ox || c.oz) {
+    const k = Math.exp(-dt * 12);
+    c.ox *= k;
+    c.oz *= k;
+    if (Math.abs(c.ox) + Math.abs(c.oz) < 0.003) c.ox = c.oz = 0;
+  }
 }
