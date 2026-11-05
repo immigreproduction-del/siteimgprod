@@ -414,7 +414,8 @@ function changerDeMonde(cible) {
       Object.assign(corps, { x, z, y: 0, yVu: 0, solVu: 0, solY: 0, vx: 0, vy: 0, vz: 0 });
     }
     vue.dehors = { lacet: vue.lacet, tangage: vue.tangage, distance: vue.distance };
-    vue.lacet = vue.lacetVise = 0;
+    // On regarde la pièce dans le sens où l'on vient d'y entrer.
+    vue.lacet = vue.lacetVise = P0.entrees ? Math.atan2(porteQuittee.nx, -porteQuittee.nz) : 0;
     vue.tangage = P0.camera?.tangage ?? 0.5;
     vue.distance = P0.camera?.distance ?? Math.max(13, Math.min(21, Math.max(piece.p.w, piece.p.d) * 1.35));
     perso.mettreDans(piece.scene);

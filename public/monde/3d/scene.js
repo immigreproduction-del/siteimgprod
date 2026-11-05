@@ -84,7 +84,7 @@ export function efface(occultants, camera, cible, dt) {
     if (camera.userData.coupeRangee && !o.centre) o.centre = [o.poly.reduce((s, q) => s + q[0], 0) / o.poly.length, o.poly.reduce((s, q) => s + q[1], 0) / o.poly.length];
     // Ce qui cache le perso s'en va tout à fait : sur un dessin, on n'aurait pas dessiné ce premier plan. Pas de fantôme.
     // « sous » : un plancher d'étage. On est dessous : il disparaît, on voit le rez-de-chaussée. On monte : il revient.
-    const dessous = o.sous && cible.y < o.h - 1.1 && dedans(o.poly, cible.x, cible.z);
+    const dessous = (o.sous && cible.y < o.h - 1.1 && dedans(o.poly, cible.x, cible.z)) || (o.siSous && cible.y < 2 && dedans(o.siSous, cible.x, cible.z));
     // « dos » : un mur vu de l'extérieur, qui ne ferait que cacher la pièce. « auDessus » : une ferme de charpente, quand on regarde d'en haut. « dessusDe » : une cloison de l'étage, quand on n'y est pas.
     const deDos = o.dos && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (ax - o.dos.x) * o.dos.nx + (az - o.dos.z) * o.dos.nz < 0;
     if (o.auDessus !== undefined) o.vise = ay > o.auDessus ? 0 : 1;
