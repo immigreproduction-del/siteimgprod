@@ -350,28 +350,29 @@ export function saloon() {
   for (const [a, b] of [[[-8.57, 5.98], [-9.27, 6.63]], [[-6.97, 7.58], [-7.69, 8.2]]]) entre(a, b, -0.02, 0.36, 0.06, m.sombre, groupe, null);
 
   // ---------------------------------------------------------------- les poteaux du porche, doubles, de la pierre de base à la tête
-  series(geoPoteauPorche(), D.poteaux.map((p) => [p.x, -0.05, p.z, 1, p.a]), m.clair, m.encre, groupe);
+  series(geoPoteauPorche(), D.poteaux.map((p) => [p.x, -0.05, p.z, 1, p.a]), mb.clair, mb.encre, balcon);
   // Les pierres sous les poteaux, comme sur le dessin du Kafmonde.
-  for (const p of D.poteaux) { const b = boite(0.38, 0.3, 0.38, A.uni("#8f8378"), groupe); b.position.set(p.x, 0.14, p.z); b.rotation.y = p.a; }
+  for (const p of D.poteaux) { const b = boite(0.38, 0.3, 0.38, (mb.pierre ||= mb.rampe.clone()), balcon, mb.encre); b.material.color?.set("#8f8378"); b.position.set(p.x, 0.14, p.z); b.rotation.y = p.a; }
 
+  // Tout ce qui borde le porche et l'escalier s'efface avec le balcon : rien de ce premier plan ne reste entre la caméra et le perso.
   // ---------------------------------------------------------------- les garde-corps du bas
   {
     const barreaux = [];
     for (const [a, b] of D.gardesBas) {
-      entre(a, b, PH + 0.14, 0.08, 0.09, m.clair, groupe);
-      entre(a, b, PH + 0.96, 0.1, 0.09, m.clair, groupe);
+      entre(a, b, PH + 0.14, 0.08, 0.09, mb.clair, balcon, mb.encre);
+      entre(a, b, PH + 0.96, 0.1, 0.09, mb.clair, balcon, mb.encre);
     }
     for (const [x, z] of D.barreauxBas) barreaux.push([x, 0.7, z]);
     for (const [x, z, y] of D.barreauxMarches) barreaux.push([x, y, z]);
     // L'escalier : onze barreaux de chaque côté.
     const E = D.escalier;
     for (const x of [E.xRampe1, E.xRampe2]) for (const [z, y] of E.barreaux) barreaux.push([x, y, z]);
-    series(geoBarreauS, barreaux, m.rampe, m.encre, groupe);
+    series(geoBarreauS, barreaux, mb.rampe, mb.encre, balcon);
     for (const [x1, z1, y1, x2, z2, y2] of D.rampes) {
-      poutre([x1, y1 + 0.8, z1], [x2, y2 + 0.8, z2], 0.09, 0.09, m.clair, groupe);
-      poutre([x1, y1, z1], [x2, y2, z2], 0.07, 0.09, m.clair, groupe);
+      poutre([x1, y1 + 0.8, z1], [x2, y2 + 0.8, z2], 0.09, 0.09, mb.clair, balcon, mb.encre);
+      poutre([x1, y1, z1], [x2, y2, z2], 0.07, 0.09, mb.clair, balcon, mb.encre);
     }
-    series(geoPommeauS, D.pommeaux.map(([x, z, y]) => [x, y, z, 1.02]), m.clair, m.encre, groupe);
+    series(geoPommeauS, D.pommeaux.map(([x, z, y]) => [x, y, z, 1.02]), mb.clair, mb.encre, balcon);
   }
 
   // ---------------------------------------------------------------- l'escalier extérieur
@@ -379,29 +380,29 @@ export function saloon() {
     const E = D.escalier;
     const large = E.x2 - E.x1, cx = (E.x1 + E.x2) / 2;
     for (const [h, z1, z2] of E.marches) {
-      const t = boite(large, 0.06, z2 - z1, m.plancher, groupe, m.encre, 0.008);
+      const t = boite(large, 0.06, z2 - z1, mb.plancher, balcon, mb.encre, 0.008);
       t.position.set(cx, h - 0.03, (z1 + z2) / 2);
     }
     // Les limons et les rampes, de chaque côté.
     for (const x of [E.xRampe1, E.xRampe2]) {
-      poutre([x, 0.02, E.z1], [x, 3.5, E.z2], 0.2, 0.1, m.clair, groupe);
-      poutre([x, 1.05, E.z1], [x, 4.56, E.z2], 0.09, 0.1, m.clair, groupe);
+      poutre([x, 0.02, E.z1], [x, 3.5, E.z2], 0.2, 0.1, mb.clair, balcon, mb.encre);
+      poutre([x, 1.05, E.z1], [x, 4.56, E.z2], 0.09, 0.1, mb.clair, balcon, mb.encre);
       // Le poteau du bas.
-      series(geoPommeauS, [[x, 0, -10.11, 1.05]], m.clair, m.encre, groupe);
+      series(geoPommeauS, [[x, 0, -10.11, 1.05]], mb.clair, mb.encre, balcon);
       // Les pieds qui le portent.
-      for (const [z, h] of E.pieds) boite(0.11, h + 0.05, 0.14, m.clair, groupe).position.set(x + (x < cx ? -0.02 : 0.02), (h - 0.05) / 2, z);
-      poutre([x + (x < cx ? -0.05 : 0.05), 0.85, -7.8], [x + (x < cx ? -0.05 : 0.05), 1.82, -4.72], 0.12, 0.08, m.clair, groupe);
+      for (const [z, h] of E.pieds) boite(0.11, h + 0.05, 0.14, mb.clair, balcon, mb.encre).position.set(x + (x < cx ? -0.02 : 0.02), (h - 0.05) / 2, z);
+      poutre([x + (x < cx ? -0.05 : 0.05), 0.85, -7.8], [x + (x < cx ? -0.05 : 0.05), 1.82, -4.72], 0.12, 0.08, mb.clair, balcon, mb.encre);
     }
     // Le mur de planches sous le haut de l'escalier, avec ses lisses.
     const bois = K.planches("#5c3f27", { debout: true, nb: 6 });
     for (const [x1, x2, y1] of [[-10.09, -9.53, 2.76], [-9.48, -9.19, 2.74], [-9.16, -8.85, 2.76], [-8.82, -8.04, 2.79]]) {
-      boite(x2 - x1, y1 - 0.18, 0.05, bois, groupe, m.encre, 0.008).position.set((x1 + x2) / 2, (y1 + 0.18) / 2, -4.74);
+      boite(x2 - x1, y1 - 0.18, 0.05, bois, balcon, mb.encre, 0.008).position.set((x1 + x2) / 2, (y1 + 0.18) / 2, -4.74);
     }
     for (const [x1, x2, y0, h] of [[-10.24, -8.02, 0.38, 0.14], [-10.29, -8.04, 2.16, 0.18]]) {
-      boite(x2 - x1, h, 0.08, m.clair, groupe, m.encre, 0.008).position.set((x1 + x2) / 2, y0 + h / 2, -4.79);
+      boite(x2 - x1, h, 0.08, mb.clair, balcon, mb.encre, 0.008).position.set((x1 + x2) / 2, y0 + h / 2, -4.79);
     }
     for (const [a, b] of [[[-9.96, 0.95], [-8.3, 1.66]], [[-9.92, 1.96], [-8.1, 1.03]], [[-9.93, 2.22], [-8.2, 2.5]]]) {
-      poutre([a[0], a[1], -4.71], [b[0], b[1], -4.71], 0.13, 0.05, m.clair, groupe);
+      poutre([a[0], a[1], -4.71], [b[0], b[1], -4.71], 0.13, 0.05, mb.clair, balcon, mb.encre);
     }
   }
 

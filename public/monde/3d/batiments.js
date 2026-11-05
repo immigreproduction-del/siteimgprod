@@ -188,7 +188,7 @@ function auventRue(c, dedans, dehors, yIn, yOut, o = {}) {
     const [x, z] = M(px, py);
     if (tourne) {
       const hauteur = yOut - 0.2 - b.deckH;
-      A.series(geoPoteauPorche(), [[x, b.deckH, z, hauteur / 3.57]], A.m.clair, A.m.encre);
+      A.series(geoPoteauPorche(), [[x, b.deckH, z, hauteur / 3.57]], ma.clair, ma.encre, auvent);
     } else {
       // Les jambes de force partent vers les voisins, le long du bord.
       const js = [];
@@ -197,7 +197,7 @@ function auventRue(c, dedans, dehors, yIn, yOut, o = {}) {
         const proches = voisins.sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z)).slice(0, 2);
         for (const [qx, qz] of proches) js.push([qx - x, qz - z]);
       }
-      A.poteau(x, z, b.deckH, yOut - 0.1, { l: 0.2, jambes: js, pierre: b.deckH > 0.3 });
+      A.poteau(x, z, b.deckH, yOut - 0.1, { l: 0.2, jambes: js, pierre: b.deckH > 0.3, mats: ma, parent: auvent });
     }
   }
   c.polyAuvent = b.porche;
@@ -239,7 +239,7 @@ function hotel() {
   A.garde([x2, z1 - 0.05], [x2, z0 + 0.05], 3.48, { mats: ma, parent: auvent, h: 1, pas: 0.32, sans: 0.1 });
   for (const [px, py] of b.poteaux) {
     const [x, z] = M(px, py);
-    A.series(geoPoteauPorche(), [[x, 0.2, z, 3.2 / 3.57]], A.m.clair, A.m.encre);
+    A.series(geoPoteauPorche(), [[x, 0.2, z, 3.2 / 3.57]], ma.clair, ma.encre, auvent);
   }
   c.polyAuvent = b.porche;
   c.hAuvent = 4.5;
@@ -506,7 +506,7 @@ function maisonBleue() {
   A.auvent([[x1, z0], [x2, z0]], [[x1, z1 - 0.1], [x2, z1 - 0.1]], 6, 5.3, { parent: auvent, mats: ma });
   for (const [px, py] of b.poteaux) {
     const [x, z] = M(px, py);
-    A.series(geoPoteauPorche(), [[x, 0.2, z, 3.26 / 3.57], [x, 3.56, z, 1.75 / 3.57]], A.m.clair, A.m.encre);
+    A.series(geoPoteauPorche(), [[x, 0.2, z, 3.26 / 3.57], [x, 3.56, z, 1.75 / 3.57]], ma.clair, ma.encre, auvent);
   }
   c.polyAuvent = b.porche;
   c.hAuvent = 6.2;
@@ -668,24 +668,24 @@ function gare() {
   for (const py of pOuest) {
     const [x, z] = M(97, py);
     const y0 = py > 246 ? PERRON : H;
-    A.boite(0.3, yBord - y0, 0.3, m.clair, groupe).position.set(x, (yBord + y0) / 2, z);
+    A.boite(0.3, yBord - y0, 0.3, c.ma.clair, auvent, c.ma.encre).position.set(x, (yBord + y0) / 2, z);
     // Les jambes de force, vers les voisins et vers le mur.
-    for (const dz of py === 160 ? [1] : py === 352 ? [-1] : [1, -1]) A.poutre([x, yBord - 1, z], [x, yBord - 0.06, z + dz * 1], 0.17, 0.13, m.clair);
-    A.poutre([x, yBord - 0.95, z], [x + 1, yBord + 0.04, z], 0.17, 0.13, m.clair);
-    A.boite(0.48, 0.2, 0.48, m.sombre, groupe).position.set(x, y0 + 0.1, z);
+    for (const dz of py === 160 ? [1] : py === 352 ? [-1] : [1, -1]) A.poutre([x, yBord - 1, z], [x, yBord - 0.06, z + dz * 1], 0.17, 0.13, c.ma.clair, auvent, c.ma.encre);
+    A.poutre([x, yBord - 0.95, z], [x + 1, yBord + 0.04, z], 0.17, 0.13, c.ma.clair, auvent, c.ma.encre);
+    A.boite(0.48, 0.2, 0.48, c.ma.sombre, auvent, c.ma.encre).position.set(x, y0 + 0.1, z);
   }
-  A.entre(M(97, 158), M(97, 352), yBord - 0.34, 0.22, 0.16, m.clair);
+  A.entre(M(97, 158), M(97, 352), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
 
   // L'auvent sur la ville, large, à lattes lui aussi.
   A.auvent(C([[168, 246], [168, 352]]), C([[184.5, 246], [184.5, 352]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
   for (const py of [250, 277, 321, 349]) {
     const [x, z] = M(184, py);
-    A.boite(0.28, yBord - H, 0.28, m.clair, groupe).position.set(x, (yBord + H) / 2, z);
-    for (const dz of py < 260 ? [1] : py > 340 ? [-1] : [1, -1]) A.poutre([x, yBord - 0.95, z], [x, yBord - 0.06, z + dz * 0.95], 0.16, 0.12, m.clair);
-    A.poutre([x, yBord - 0.95, z], [x - 0.95, yBord + 0.04, z], 0.16, 0.12, m.clair);
-    A.boite(0.44, 0.18, 0.44, m.sombre, groupe).position.set(x, H + 0.09, z);
+    A.boite(0.28, yBord - H, 0.28, c.ma.clair, auvent, c.ma.encre).position.set(x, (yBord + H) / 2, z);
+    for (const dz of py < 260 ? [1] : py > 340 ? [-1] : [1, -1]) A.poutre([x, yBord - 0.95, z], [x, yBord - 0.06, z + dz * 0.95], 0.16, 0.12, c.ma.clair, auvent, c.ma.encre);
+    A.poutre([x, yBord - 0.95, z], [x - 0.95, yBord + 0.04, z], 0.16, 0.12, c.ma.clair, auvent, c.ma.encre);
+    A.boite(0.44, 0.18, 0.44, c.ma.sombre, auvent, c.ma.encre).position.set(x, H + 0.09, z);
   }
-  A.entre(M(184, 246), M(184, 352), yBord - 0.34, 0.22, 0.16, m.clair);
+  A.entre(M(184, 246), M(184, 352), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
   c.polyAuvent = [[90, 150], [191, 150], [191, 360], [90, 360]];
   c.hAuvent = 4.4;
 

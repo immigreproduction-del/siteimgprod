@@ -111,7 +111,7 @@ const LUMIERE_FS = /* glsl */`
     if (dist > R * 1.1) discard;
     vec3 L = Lv / dist;
     float k1 = clamp(1.0 - (dist * dist) / (R * R), 0.0, 1.0);
-    float att = k1 * k1 / (1.0 + dist * dist * 0.1);
+    float att = k1 * k1 / (1.7 + dist * dist * 0.1);
     float nl = smoothstep(-0.12, 0.55, dot(N, L));
     if (att * nl * masque < 0.004) discard;
     float bruit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -119,7 +119,10 @@ const LUMIERE_FS = /* glsl */`
     // Les petites lampes ne marchent pas vers leur ombre : à leur échelle, elle ne se verrait pas.
     float ombre = (vFen.w > 0.0 || R < 6.0) ? 1.0 : occulte(P, Lp, bruit, z0);
     // Ce qui brille déjà (une vitre allumée, le ciel) ne doit pas brûler sous la lampe.
-    vec3 albedo = min(texture2D(tAlbedo, uv).rgb * uGain, vec3(0.92));
+    // Ce qui brille déjà par soi-même (une vitre allumée, le verre d'une lanterne) ne reçoit pas en plus la lumière des voisins : sinon, il brûle en blanc.
+    vec3 scenePx = texture2D(tAlbedo, uv).rgb;
+    float parSoi = smoothstep(1.2, 2.6, max(scenePx.r, max(scenePx.g, scenePx.b)) * uGain);
+    vec3 albedo = min(scenePx * uGain, vec3(0.92)) * (1.0 - parSoi);
     gl_FragColor = vec4(albedo * vCoul.rgb * att * nl * flamme * masque * ombre, 1.0);
   }
 `;

@@ -67,13 +67,13 @@ export function sherif() {
   A.plancher([[-4.7, 2.2], [4.23, 2.2], [4.23, 5.35], [-4.7, 5.35]], 0.04, PH, Math.PI / 2);
   for (const [x, l] of [[-3.1, 1.6], [2.6, 2.4]]) boite(l, 0.35, 0.06, m.base).position.set(x, 0.18, 5.36);
   for (const x of [-4.58, -1.47, 0.89, 3.77]) {
-    boite(0.24, 1.02, 0.24, m.clair).position.set(x, 0.57, 5.14);
-    boite(0.19, 1.8, 0.19, m.clair).position.set(x, 1.95, 5.14);
-    boite(0.32, 0.26, 0.32, A.uni("#8f8378")).position.set(x, 0.12, 5.14);
+    boite(0.24, 1.02, 0.24, ma.clair, auvent, ma.encre).position.set(x, 0.57, 5.14);
+    boite(0.19, 1.8, 0.19, ma.clair, auvent, ma.encre).position.set(x, 1.95, 5.14);
+    boite(0.32, 0.26, 0.32, ma.base, auvent, ma.encre).position.set(x, 0.12, 5.14);
   }
-  for (const s of [[-4.58, 1], [-1.47, -1], [0.89, 1], [3.77, -1]]) poutre([s[0], 2.15, 5.14], [s[0] + s[1] * 0.56, 2.76, 5.14], 0.09, 0.08, m.clair);
-  entre([-4.72, 5.18], [4.08, 5.18], 2.77, 0.28, 0.21, m.clair);
-  for (const x of [3.89, -4.46]) entre([x, 2.2], [x, 5.24], 2.81, 0.45, 0.14, m.clair);
+  for (const s of [[-4.58, 1], [-1.47, -1], [0.89, 1], [3.77, -1]]) poutre([s[0], 2.15, 5.14], [s[0] + s[1] * 0.56, 2.76, 5.14], 0.09, 0.08, ma.clair, auvent, ma.encre);
+  entre([-4.72, 5.18], [4.08, 5.18], 2.77, 0.28, 0.21, ma.clair, auvent, ma.encre);
+  for (const x of [3.89, -4.46]) entre([x, 2.2], [x, 5.24], 2.81, 0.45, 0.14, ma.clair, auvent, ma.encre);
   A.auvent([[-4.7, 2.2], [4.2, 2.2]], [[-4.7, 5.65], [4.2, 5.65]], 3.65, 2.95, { style: "lattes", parent: auvent, mats: ma });
 
   // Les barrières : la lisse, le bas, les barreaux bruts, comme des branches à peine équarries.

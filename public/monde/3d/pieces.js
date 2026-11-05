@@ -467,7 +467,7 @@ export function atelier(groupe, couleurs = {}) {
       const n = Math.hypot(dx, dz);
       poutre([x, y1 - 0.75, z], [x + (dx / n) * 0.65, y1 - 0.08, z + (dz / n) * 0.65], 0.1, 0.08, mats.clair, parent, mats.encre);
     }
-    if (pierre) boite(l + 0.14, 0.34, l + 0.14, uni("#8f8378"), parent, mats.encre).position.set(x, 0.16, z);
+    if (pierre) boite(l + 0.14, 0.34, l + 0.14, mats === m ? uni("#8f8378") : (mats.pierre ||= K.toon("#8f8378")), parent, mats.encre).position.set(x, 0.16, z);
   };
   // Un garde-corps d'un point à un autre : la lisse du bas, celle du haut, les barreaux tournés ou plats.
   const garde = (a, b, y0, o = {}) => {
