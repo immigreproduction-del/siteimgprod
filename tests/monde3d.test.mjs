@@ -12,6 +12,10 @@ const marche = (corps, x, z, secondes, saut = false) => {
 };
 const depuis = (x, y) => F.creerCorps(...P.versMonde(x, y));
 const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUTEUR / 2];
+// Le saloon est mesuré dans son propre repère, en mètres.
+const auSaloon = (x, z) => F.creerCorps(x + P.ORIGINE_SALOON.x, z + P.ORIGINE_SALOON.z);
+const enSaloon = (c) => [c.x - P.ORIGINE_SALOON.x, c.z - P.ORIGINE_SALOON.z];
+const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
 
 // Le départ est sur la terre, et la grande rue se traverse d'un bout à l'autre sans rien heurter.
 {
@@ -25,28 +29,27 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
 
 // Les murs arrêtent : on bute contre le saloon sans le traverser, et on glisse le long du mur en biais.
 {
-  const c = depuis(350, 345);
+  const c = auSaloon(0.9, 14);
   marche(c, 0, -1, 6);
-  const [, y] = enPlan(c);
-  assert.ok(y > 282, `on ne doit pas entrer dans le saloon (y = ${y})`);
-  assert.ok(c.y > 0.3, "le porche du saloon doit porter le perso une fois les marches montées");
+  assert.ok(enSaloon(c)[1] > 6.81, `on ne doit pas entrer dans le saloon (z = ${enSaloon(c)[1]})`);
+  assert.ok(Math.abs(c.y - HP) < 0.01, "la terrasse du saloon doit porter le perso une fois les marches montées");
   const avant = c.x;
-  marche(c, 0.7, -0.7, 1);
-  assert.ok(c.x > avant + 1, "un mur abordé en biais laisse glisser");
+  marche(c, 0.7, -0.7, 0.5);
+  assert.ok(c.x > avant + 0.5, "un mur abordé en biais laisse glisser");
 }
 
-// Une marche se monte en marchant ; un porche haut sans marches demande de sauter.
+// Une marche se monte en marchant ; une terrasse haute sans marches demande de sauter.
 {
-  const parLesMarches = depuis(341, 335);
+  const parLesMarches = auSaloon(0.9, 12.5);
   marche(parLesMarches, 0, -1, 3);
-  assert.ok(Math.abs(parLesMarches.y - 0.44) < 0.01, `les marches mènent au porche (y = ${parLesMarches.y})`);
-  const sansMarches = depuis(380, 335);
+  assert.ok(Math.abs(parLesMarches.y - HP) < 0.01, `les marches mènent à la terrasse (y = ${parLesMarches.y})`);
+  const sansMarches = auSaloon(5, 12.5);
   marche(sansMarches, 0, -1, 3);
-  assert.equal(sansMarches.y, 0, "sans marches, le porche arrête");
-  const auSaut = depuis(380, 335);
-  marche(auSaut, 0, -1, 0.5);
+  assert.equal(sansMarches.y, 0, "sans marches, la terrasse arrête");
+  const auSaut = auSaloon(5, 11);
+  marche(auSaut, 0, -1, 0.4);
   marche(auSaut, 0, -1, 1, true);
-  assert.ok(Math.abs(auSaut.y - 0.44) < 0.01, "un saut monte sur le porche");
+  assert.ok(Math.abs(auSaut.y - HP) < 0.01, "un saut monte sur la terrasse");
 }
 
 // Le saut retombe, et ne repart pas tant qu'on tient la touche.
@@ -77,15 +80,16 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
 
 // L'escalier du saloon monte du sol au balcon, et le balcon se parcourt jusqu'au bout, sans en tomber.
 {
-  const c = depuis(256, 134);
-  marche(c, 0, 1, 6);
-  assert.ok(Math.abs(c.y - P.SALOON.hBalcon) < 0.01, `l'escalier mène au balcon (y = ${c.y})`);
-  marche(c, 0.7, 0.7, 6);
+  const c = auSaloon(-9.1, -11.2);
+  marche(c, 0, 1, 2.2);
+  assert.ok(Math.abs(c.y - HB) < 0.01, `l'escalier mène au balcon (y = ${c.y})`);
+  marche(c, 0, 1, 2.5);
+  marche(c, 0.7, 0.7, 3);
   marche(c, 1, 0, 6);
-  assert.ok(Math.abs(c.y - P.SALOON.hBalcon) < 0.01, `on reste sur le balcon (y = ${c.y})`);
-  assert.ok(enPlan(c)[0] > 400, "on longe le balcon jusqu'au bout est");
+  assert.ok(Math.abs(c.y - HB) < 0.01, `on reste sur le balcon (y = ${c.y})`);
+  assert.ok(enSaloon(c)[0] > 7, `on longe le balcon jusqu'au bout est (x = ${enSaloon(c)[0]})`);
   marche(c, 0, 1, 2);
-  assert.ok(enPlan(c)[1] < 315, "le garde-corps retient");
+  assert.ok(enSaloon(c)[1] < 10, "le garde-corps retient");
 }
 
 // Le saloon fait l'angle : son entrée est sur le pan coupé, tournée vers le carrefour, et ses marches y mènent.
@@ -93,24 +97,27 @@ const enPlan = (c) => [c.x / P.ECHELLE + P.LARGEUR / 2, c.z / P.ECHELLE + P.HAUT
   const pan = P.SALOON.murs[P.SALOON.face], suite = P.SALOON.murs[(P.SALOON.face + 1) % P.SALOON.murs.length];
   const dx = suite[1] - pan[1], dy = -(suite[0] - pan[0]);
   assert.ok(dx < 0 && dy > 0, "le pan coupé regarde vers le sud-ouest, côté carrefour");
-  const c = depuis(P.SALOON.entree.x - 49, P.SALOON.entree.y + 50);
+  const c = depuis(P.SALOON.entree.x - 49, P.SALOON.entree.y + 49);
   const [ex, ez] = P.versMonde(P.SALOON.entree.x, P.SALOON.entree.y);
   const n = Math.hypot(ex - c.x, ez - c.z);
   marche(c, (ex - c.x) / n, (ez - c.z) / n, 6);
-  assert.ok(Math.abs(c.y - 0.44) < 0.01, `depuis le carrefour, on monte droit sur le porche (y = ${c.y})`);
+  assert.ok(Math.abs(c.y - HP) < 0.01, `depuis le carrefour, on monte droit sur la terrasse (y = ${c.y})`);
   const [x, y] = enPlan(c);
   assert.ok(Math.hypot(x - P.SALOON.entree.x, y - P.SALOON.entree.y) < 8, `et on arrive aux battants (${x}, ${y})`);
 }
 
-// Les marches du bout est mènent au porche, et les portes de derrière ont les leurs.
+// Les marches de l'ouest et du bout est mènent à la terrasse, et la porte de derrière a les siennes.
 {
-  const est = depuis(440, 290);
+  const ouest = auSaloon(-13, -1.7);
+  marche(ouest, 1, 0, 3);
+  assert.ok(Math.abs(ouest.y - HP) < 0.01, `les marches de l'ouest mènent à la terrasse (y = ${ouest.y})`);
+  const est = auSaloon(13.5, 5);
   marche(est, -1, 0, 3);
-  assert.ok(Math.abs(est.y - 0.44) < 0.01, `les marches du bout est mènent au porche (y = ${est.y})`);
-  const arriere = depuis(288, 110);
+  assert.ok(Math.abs(est.y - HP) < 0.01, `les marches du bout est mènent à la terrasse (y = ${est.y})`);
+  const arriere = auSaloon(3.85, -14);
   marche(arriere, 0, 1, 3);
-  assert.ok(Math.abs(arriere.y - 0.3) < 0.01, `on monte jusqu'à la porte de derrière (y = ${arriere.y})`);
-  assert.ok(enPlan(arriere)[1] < 131, "et le mur arrête");
+  assert.ok(Math.abs(arriere.y - 0.4) < 0.01, `on monte jusqu'à la porte de derrière (y = ${arriere.y})`);
+  assert.ok(enSaloon(arriere)[1] < -11.23, "et le mur arrête");
 }
 
 // Personne ne sort du plan, tant que les sorties de la ville n'existent pas.

@@ -13,13 +13,44 @@ export const rect = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]
 // On arrive au carrefour, face à l'entrée du saloon.
 export const DEPART = { x: 240, y: 365, lacet: 0.43 };
 
-// Le porche du saloon s'arrondit autour du carrefour : A0 sur le côté ouest, A6 sur la façade sud.
-const ARC_SALOON = Array.from({ length: 7 }, (_, i) => {
-  const t = i / 6;
-  return [Math.round((249 + 61 * t * t) * 10) / 10, Math.round((315 - 70 * (1 - t) ** 2) * 10) / 10];
-});
-const SALOON_MURS = [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]];
-const SALOON_DECK = [[249, 200], [264, 200], [264, 232], [315, 282], [382, 282], [382, 266], [415, 266], [415, 315], ...[...ARC_SALOON].reverse()];
+/* Le saloon est mesuré sur le vrai : ses données sont en mètres, dans son propre repère (x vers l'est, z vers le sud, y vers le haut).
+   ORIGINE_SALOON le pose sur la ville : l'angle de sa terrasse tombe sur l'angle du carrefour. */
+export const ORIGINE_SALOON = { x: -28.3, z: -12.35 };
+export const saloonVersPlan = ([x, z]) => [(x + ORIGINE_SALOON.x) / ECHELLE + LARGEUR / 2, (z + ORIGINE_SALOON.z) / ECHELLE + HAUTEUR / 2];
+const PH = 0.5;       // le dessus de la terrasse
+// Les murs, dans l'ordre : 0 derrière, 1 le décroché, 2 derrière l'aile est, 3 l'est, 4 le sud de l'aile est, 5 l'est du pignon, 6 le sud, 7 le pan coupé, 8 l'ouest.
+const S_MURS = [[-7.97, -11.23], [5.17, -11.23], [5.17, -10.33], [11.65, -10.33], [11.65, 3.55], [5.17, 3.55], [5.17, 6.81], [-3.25, 6.81], [-7.97, 2.09]];
+// La terrasse et le balcon, en trois parties : les planches n'y vont pas dans le même sens (elles partent toujours du mur).
+const S_TERRASSE = {
+  ouest: [[-7.97, -4.73], [-10.92, -4.73], [-10.92, -3.25], [-10.16, -3.25], [-10.16, -0.11], [-10.88, -0.11], [-10.85, 1.13], [-10.76, 2.28], [-7.97, 2.09]],
+  pan: [[-7.97, 2.09], [-10.76, 2.28], [-10.62, 2.91], [-10.45, 3.6], [-10.2, 4.35], [-9.95, 4.9], [-6.25, 8.6], [-5.3, 9.3], [-4.1, 9.85], [-3.25, 6.81]],
+  sud: [[-3.25, 6.81], [-4.1, 9.85], [-3.18, 9.95], [-2, 10.03], [-0.6, 10.03], [-0.6, 9.86], [2.4, 9.86], [2.4, 10.05], [8.32, 10.05], [8.32, 6.81], [10.97, 6.81], [10.97, 3.55], [5.17, 3.55], [5.17, 6.81]],
+};
+const S_BALCON = {
+  ouest: [[-7.97, -4.69], [-11.24, -4.69], [-11.3, -3.1], [-11.1, -0.7], [-11.07, 1.45], [-10.99, 2.1], [-7.97, 2.09]],
+  pan: [[-7.97, 2.09], [-10.99, 2.1], [-10.87, 2.6], [-10.6, 3.4], [-10.37, 4.3], [-9.5, 5.8], [-6.3, 9], [-4.8, 9.85], [-3.25, 6.81]],
+  sud: [[-3.25, 6.81], [-4.8, 9.85], [-3.9, 10.15], [-2.5, 10.24], [8.89, 10.26], [8.89, 7.15], [11.04, 7.15], [11.04, 3.55], [5.17, 3.55], [5.17, 6.81]],
+};
+// Le contour d'un seul tenant : l'extérieur des trois parties, puis le pied des murs.
+const contourPlancher = ({ ouest, pan, sud }) => [...ouest.slice(1, -1), ...pan.slice(2, -1), ...sud.slice(2, -1), [5.17, 3.55], [5.17, 6.81], [-3.25, 6.81], [-7.97, 2.09], ouest[0]];
+// Une marche en biais, sur l'angle : son centre, sa longueur le long du pan coupé, sa profondeur.
+const enBiais = (cx, cz, l, d) => {
+  const u = Math.SQRT1_2 * l / 2, n = Math.SQRT1_2 * d / 2;
+  return [[cx - u + n, cz - u - n], [cx + u + n, cz + u - n], [cx + u - n, cz + u + n], [cx - u - n, cz - u + n]];
+};
+const rectM = (x1, z1, x2, z2) => [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
+const S_MARCHES = [
+  // À l'ouest, encastrées entre deux paires de poteaux.
+  { poly: rectM(-10.91, -3.26, -10.54, -0.11), h: 0.23 }, { poly: rectM(-10.54, -3.26, -10.16, -0.11), h: 0.39 },
+  // À l'angle, face aux battants.
+  { poly: enBiais(-8.555, 7.49, 2.33, 0.37), h: 0.17 }, { poly: enBiais(-8.295, 7.225, 2.33, 0.37), h: 0.34 }, { poly: enBiais(-8.035, 6.96, 2.33, 0.37), h: PH - 0.01 },
+  // Au milieu de la façade sud.
+  { poly: rectM(-0.54, 10.56, 2.35, 10.88), h: 0.2 }, { poly: rectM(-0.54, 10.18, 2.35, 10.55), h: 0.37 }, { poly: rectM(-0.54, 9.86, 2.35, 10.19), h: PH - 0.01 },
+  // Au bout est.
+  { poly: rectM(11.71, 3.87, 12.03, 6.27), h: 0.21 }, { poly: rectM(11.33, 3.87, 11.7, 6.27), h: 0.37 }, { poly: rectM(10.97, 3.87, 11.34, 6.27), h: PH - 0.01 },
+  // La porte de derrière.
+  { poly: rectM(3.27, -12.27, 4.45, -11.96), h: 0.09 }, { poly: rectM(3.27, -11.95, 4.45, -11.58), h: 0.26 }, { poly: rectM(3.27, -11.59, 4.45, -11.2), h: 0.4 },
+];
 
 const BOIS = "#8a6240", SOMBRE = "#5c4330", CLAIR = "#b08a5e", ROUGE = "#8e4a36", VERT = "#5f7350", GRIS = "#7b736a";
 
@@ -31,20 +62,11 @@ const BOIS = "#8a6240", SOMBRE = "#5c4330", CLAIR = "#b08a5e", ROUGE = "#8e4a36"
 export const BATIMENTS = [
   {
     // Le saloon est construit sur mesure (saloon.js, données dans SALOON) : ici, juste ce qui arrête les persos.
-    id: "saloon", nom: "Saloon", surMesure: true, couleur: ROUGE, h: 7, toit: "plat", fronton: 10,
-    poly: [[264, 131], [434, 131], [434, 266], [382, 266], [382, 282], [315, 282], [264, 232]],
-    porche: SALOON_DECK,
-    deckH: 0.44,
-    // Trois volées de trois marches (l'angle du carrefour, le milieu de la façade sud, le bout est), puis les deux portes de derrière.
-    marches: [
-      { poly: [[252.8, 273.5], [268.5, 301], [255.9, 308.18], [240.2, 280.68]], h: 0.11 },
-      { poly: [[252.8, 273.5], [268.5, 301], [259.38, 306.2], [243.68, 278.7]], h: 0.22 },
-      { poly: [[252.8, 273.5], [268.5, 301], [262.85, 304.22], [247.15, 276.72]], h: 0.33 },
-      { poly: rect(336.5, 315, 360.5, 327), h: 0.11 }, { poly: rect(336.5, 315, 360.5, 323), h: 0.22 }, { poly: rect(336.5, 315, 360.5, 319), h: 0.33 },
-      { poly: rect(415, 282, 427, 298), h: 0.11 }, { poly: rect(415, 282, 423, 298), h: 0.22 }, { poly: rect(415, 282, 419, 298), h: 0.33 },
-      { poly: rect(277, 119, 299, 131), h: 0.15 }, { poly: rect(277, 125, 299, 131), h: 0.3 },
-      { poly: rect(341, 119, 363, 131), h: 0.15 }, { poly: rect(341, 125, 363, 131), h: 0.3 },
-    ],
+    id: "saloon", nom: "Saloon", surMesure: true, couleur: ROUGE, h: 9.2, toit: "plat",
+    poly: S_MURS.map(saloonVersPlan),
+    porche: contourPlancher(S_TERRASSE).map(saloonVersPlan),
+    deckH: PH,
+    marches: S_MARCHES.map((m) => ({ poly: m.poly.map(saloonVersPlan), h: m.h })),
   },
   {
     id: "gare", nom: "Gare", couleur: VERT, h: 4.6, toit: "pente", faite: "ns",
@@ -122,47 +144,125 @@ export const BATIMENTS = [
   { id: "cabane", nom: "Cabane", couleur: ROUGE, h: 2.6, toit: "pente", faite: "ew", poly: rect(381, 82, 401, 102) },
 ];
 
-/* Les pièces du saloon. i : le numéro du mur, dans l'ordre de murs (0 nord, 1 est, 2 et 3 le décroché, 4 l'entrée au sud, 5 le pan coupé, 6 ouest). */
-const [A0, A1, , , A4, A5, A6] = ARC_SALOON;
-// Les deux bouts des marches de l'angle, sur l'arc du porche : elles tombent juste en face des battants.
-const MARCHE_NO = [252.8, 273.5], MARCHE_SE = [268.5, 301];
+/* Le saloon, pièce par pièce, tel que mesuré. Tout est en mètres dans son repère. i : le numéro du mur (voir S_MURS). */
+const POTEAU = (x, z, a = 0) => ({ x, z, a });
 export const SALOON = {
-  // face : le pan coupé, côté carrefour. C'est là que sont l'entrée, les battants et la fausse façade.
-  murs: SALOON_MURS, deck: SALOON_DECK, face: 5, entree: { x: 289.5, y: 257 }, hDeck: 0.44, hRez: 3.5, hBalcon: 3.82, hEtage: 7.2,
-  // Le toit : un grand pignon nord-sud au milieu, deux ailes presque plates de chaque côté, un petit pignon à l'ouest près de la fausse façade.
-  pignon: { x1: 315, x2: 382, y1: 131, y2: 282, hAvantToit: 8.2, hFaitage: 10.9 },
-  petitPignon: { x: 264, y1: 178, y2: 228, hAvantToit: 7.45, hFaitage: 9.75, xFin: 335 },
-  balcon: SALOON_DECK,
-  // Le palier, en haut de l'escalier extérieur.
-  palier: [[246, 190], [264, 190], [264, 200], [249, 200], [249, 205], [246, 205]],
-  gardeBalcon: [[246, 190], [246, 205], [249, 205], ...ARC_SALOON, [415, 315], [415, 266], [388, 266]],
-  poteauxBalcon: [[249, 210], A0, MARCHE_NO, MARCHE_SE, A5, A6, [335, 315], [362, 315], [386, 315], [415, 315], [415, 290]],
-  // Par paires de chaque côté des marches.
-  poteaux: [[249, 210], A0, [250.8, 270], MARCHE_NO, MARCHE_SE, [271.7, 303.6], A5, A6, [331, 315], [335, 315], [362, 315], [366, 315], [386, 315], [415, 315], [415, 299], [415, 281], [415, 267]],
-  // Il part du sol, derrière le bâtiment, et longe le mur ouest jusqu'au palier.
-  escalier: { x1: 246, x2: 263, y1: 136, y2: 190, marches: 16 },
-  // En bas : sur l'arrondi et au bout est. La façade sud reste ouverte.
-  gardesBas: [[A6, A5, A4, MARCHE_SE], [MARCHE_NO, A1, A0, [249, 205]], [[386, 315], [415, 315], [415, 299]], [[415, 281], [415, 267]]],
-  // Les rampes qui descendent le long des marches.
-  rampesMarches: [[MARCHE_NO, [240.2, 280.68]], [MARCHE_SE, [255.9, 308.18]], [[415, 282], [427, 282]], [[415, 298], [427, 298]]],
-  fenetresRez: [
-    { x: 271.4, y: 239.3, i: 5 }, { x: 307.6, y: 274.7, i: 5 }, { x: 325, y: 282, i: 4 }, { x: 372, y: 282, i: 4 }, { x: 264, y: 205, i: 6 }, { x: 264, y: 170, i: 6 },
-    { x: 434, y: 155, i: 1 }, { x: 434, y: 241, i: 1 }, { x: 408, y: 266, i: 2 },
-  ],
-  fenetresEtage: [
-    { x: 271.4, y: 239.3, i: 5 }, { x: 307.6, y: 274.7, i: 5 }, { x: 333.5, y: 282, i: 4 }, { x: 363.5, y: 282, i: 4 }, { x: 264, y: 192, i: 6 }, { x: 264, y: 214, i: 6 }, { x: 264, y: 155, i: 6 },
-    { x: 434, y: 155, i: 1 }, { x: 434, y: 198, i: 1 }, { x: 434, y: 241, i: 1 }, { x: 300, y: 131, i: 0 }, { x: 350, y: 131, i: 0 }, { x: 400, y: 131, i: 0 },
-  ],
-  // Les portes pleines : façade sud, derrière, et sur le balcon de l'aile est.
-  portes: [{ x: 348.5, y: 282, i: 4, sol: 0.44 }, { x: 288, y: 131, i: 0, sol: 0.44 }, { x: 352, y: 131, i: 0, sol: 0.44 }, { x: 400, y: 266, i: 2, sol: 3.82 }],
-  fenetresCondamnees: [{ x: 400, y: 131, i: 0, sol: 0.44 }],
-  // Les montants qui rythment les murs est et nord.
-  montants: [{ x: 434, y: 176, i: 1 }, { x: 434, y: 220, i: 1 }, { x: 315, y: 131, i: 0 }, { x: 382, y: 131, i: 0 }],
-  // Les deux grands panneaux posés sur la rambarde du balcon, côté sud.
-  panneaux: [{ x1: 335, x2: 362, texte: "BEER · WHISKEY" }, { x1: 386, x2: 415, texte: "CARD GAMES · BILLIARDS" }],
-  tonneaux: [{ x: 304, y: 306, sol: 0.44 }, { x: 311, y: 309, sol: 0.44 }, { x: 362, y: 309, sol: 0.44 }, { x: 407, y: 275, sol: 0.44 }],
-  caisses: [{ x: 322, y: 307, sol: 0.44, c: 1 }, { x: 322, y: 307, sol: 1.44, c: 0.7, a: 0.4 }, { x: 374, y: 309, sol: 0.44, c: 0.9, a: 0.2 }],
-  abreuvoirs: [{ x1: 301, y1: 319, x2: 327, y2: 326 }],
+  // Ce que le reste de la ville utilise, en pixels du plan.
+  murs: S_MURS.map(saloonVersPlan), deck: contourPlancher(S_TERRASSE).map(saloonVersPlan), face: 7, entree: (() => { const [x, y] = saloonVersPlan([-5.36, 4.62]); return { x, y }; })(),
+  hDeck: PH, hBalcon: 3.62,
+  // La suite, en mètres.
+  m: {
+    murs: S_MURS, terrasse: S_TERRASSE, balcon: S_BALCON, marches: S_MARCHES,
+    hCeinture: [3.34, 3.62], hHaut: 6.7,
+    // ---- Les fenêtres : le trou fait 76 cm de large. p : l'endroit, i : le mur.
+    fenetresRez: [[-7.97, -4.23, 8], [-7.97, -0.57, 8], [11.65, -8.23, 3], [11.65, 0.95, 3], [-6.76, 3.2, 7], [-4.03, 5.95, 7], [-1.31, 6.81, 6], [2.75, 6.81, 6]],
+    fenetresEtage: [[-7.97, -7.6, 8], [-7.97, -3.6, 8], [-7.97, 0.65, 8], [11.65, -8.24, 3], [11.65, -3.7, 3], [11.65, 0.95, 3], [-6.78, 3.19, 7], [-4.04, 5.95, 7], [-0.49, 6.81, 6], [2.29, 6.81, 6], [7.38, -10.33, 2]],
+    // Celle de derrière, fermée de lattes, et celle du bas, condamnée de planches en travers.
+    fenetreLattes: [3.35, -11.23, 0],
+    fenetreCondamnee: [7.41, -10.33, 2],
+    // ---- Les portes. y0, y1 : le trou. l : sa largeur. c : sa largeur avec le cadre.
+    portes: {
+      battants: { x: -5.36, z: 4.62, i: 7, l: 1.64, y0: 0.56, y1: 2.72 },
+      balcon: { x: -5.33, z: 4.65, i: 7, l: 1.84, y0: 3.64, y1: 5.84 },
+      sud: { x: 0.72, z: 6.81, i: 6, l: 0.96, y0: 0.56, y1: 2.76 },
+      derriere: { x: 3.85, z: -11.23, i: 0, l: 0.96, y0: 0.44, y1: 2.68 },
+      aile: { x: 8.38, z: 3.55, i: 4, l: 1, y0: 3.6, y1: 5.76 },
+    },
+    // ---- Les poteaux doubles du porche : du sol au balcon, posés par paires.
+    poteaux: [
+      POTEAU(-10.78, -3.72), POTEAU(-10.78, -3.42), POTEAU(-10.78, 0.03), POTEAU(-10.78, 0.33),
+      POTEAU(-9.81, 4.67, Math.PI / 4), POTEAU(-9.61, 4.88, Math.PI / 4), POTEAU(-6.39, 8.09, Math.PI / 4), POTEAU(-6.18, 8.31, Math.PI / 4),
+      POTEAU(-4.22, 9.63, 0.42), POTEAU(-3.95, 9.75, 0.42), POTEAU(-1.01, 9.9), POTEAU(-0.71, 9.9), POTEAU(2.52, 9.9), POTEAU(2.82, 9.9),
+      POTEAU(8.16, 9.9), POTEAU(8.16, 6.63), POTEAU(10.57, 6.64), POTEAU(10.87, 6.64),
+    ],
+    // ---- Sous le balcon : les solives qui partent du mur, et les grandes poutres qui les portent. [x1, z1, x2, z2]
+    solives: [
+      [-10.68, -3.72, -7.86, -3.72], [-10.68, -3.43, -7.86, -3.43], [-10.68, 0.03, -7.86, 0.03], [-10.68, 0.32, -7.86, 0.32],
+      [-9.77, 4.64, -7.58, 2.42], [-9.57, 4.85, -7.38, 2.63], [-6.35, 8.06, -4.16, 5.84], [-6.14, 8.27, -3.96, 6.05],
+      [-4.22, 9.56, -2.99, 6.72], [-3.95, 9.67, -2.72, 6.83], [-1, 9.8, -1, 6.78], [-0.71, 9.8, -0.71, 6.78], [2.53, 9.8, 2.53, 6.78], [2.82, 9.8, 2.82, 6.78],
+      [8.16, 6.56, 8.16, 3.48], [10.58, 6.53, 10.58, 3.51], [10.87, 6.53, 10.87, 3.52], [8.16, 9.8, 8.16, 6.72], [5.04, 6.62, 8.06, 6.62], [8.25, 6.62, 10.5, 6.62],
+    ],
+    poutres: [
+      [-10.95, -4.87, -10.95, 0.25], [-10.97, 0.25, -9.97, 4.98], [-9.85, 4.86, -6.36, 8.35], [-6.44, 8.33, -4.19, 9.89], [-4.24, 9.9, -0.87, 10.1], [-0.85, 10.07, 8.96, 10.07],
+      [-9.45, -4.69, -9.45, 4.5], [-9.15, 3.05, -3.32, 8.88], [-3.57, 8.5, 8.34, 8.5], [5.16, 5.19, 11.14, 5.19], [5.25, 6.84, 11.14, 6.84], [5.25, 3.52, 11.61, 3.52],
+    ],
+    // ---- Le garde-corps du balcon : d'un gros poteau au suivant.
+    poteauxBalcon: [[-8.13, -4.55], [-10.06, -4.55], [-10.81, -4.55], [-10.82, -1.97], [-10.82, 0.12], [-10.76, 2.15], [-9.96, 4.44], [-8.39, 6.23], [-6.25, 8.29], [-3.9, 9.84], [-1.38, 9.95], [1.35, 9.95], [3.97, 9.95], [6.36, 9.95], [8.74, 9.95], [8.75, 6.79], [10.79, 6.79], [10.79, 3.71]],
+    gardeBalcon: [[-10.06, -4.55], [-10.81, -4.55], [-10.82, -1.97], [-10.82, 0.12], [-10.76, 2.15], [-9.96, 4.44], [-8.39, 6.23], [-6.25, 8.29], [-3.9, 9.84], [-1.38, 9.95], [1.35, 9.95], [3.97, 9.95], [6.36, 9.95], [8.74, 9.95], [8.75, 6.79], [10.79, 6.79], [10.79, 3.71]],
+    barreauxBalcon: [
+      [-10.43, -4.55], [-10.82, -4.02], [-10.82, -3.42], [-10.82, -2.39], [-10.82, 0.46], [-10.79, 1.27], [-10.77, 1.8], [-10.62, 2.65], [-10.47, 3.04], [-10.31, 3.47], [-10.14, 3.94],
+      [-9.63, 4.84], [-9.35, 5.15], [-9.02, 5.51], [-8.68, 5.89], [-8, 6.59], [-7.67, 6.91], [-6.96, 7.59], [-6.61, 7.93], [-5.84, 8.57], [-5.48, 8.8], [-5.09, 9.05], [-4.62, 9.36], [-4.26, 9.6],
+      [-3.33, 9.9], [-2.82, 9.91], [-2.36, 9.93], [-1.89, 9.95], [1.91, 9.96], [2.42, 9.96], [2.93, 9.96], [3.5, 9.95], [6.84, 9.95], [7.69, 9.95], [8.22, 9.95],
+      [9.3, 6.8], [9.68, 6.8], [10.31, 6.8], [10.8, 4.1], [10.8, 5.96], [10.8, 6.44],
+    ],
+    // ---- Les planches peintes : sur la rambarde, et sur les murs. a, b : les bouts ; y0, y1 ; texte : ce qui y est écrit (le modèle n'en a pas).
+    panneaux: [
+      { a: [-1.52, 10.06], b: [1.49, 10.06], y0: 3.74, y1: 4.54, texte: "BEER · WHISKEY" },
+      { a: [4.03, 10.06], b: [6.28, 10.06], y0: 3.78, y1: 4.6, texte: "CARD GAMES · BILLIARDS" },
+      { a: [-10.93, 0.17], b: [-10.93, -1.95], y0: 3.74, y1: 4.52, texte: "SALOON" },
+      { a: [8.83, 9.35], b: [8.83, 7.23], y0: 3.82, y1: 4.62, texte: "ROOMS" },
+    ],
+    panneauxMur: [
+      { a: [11.68, 3.29], b: [11.68, 0.9], y0: 3.62, y1: 4.37, texte: "SALOON" },
+      { a: [-8, -4.42], b: [-8, -6.35], y0: 4.96, y1: 5.62, texte: "CARD GAMES" },
+      { a: [-7.99, -4.19], b: [-7.99, -6.29], y0: 5.82, y1: 6.31, texte: "DRINKS" },
+      { a: [-4.41, -11.26], b: [-6.79, -11.26], y0: 3.4, y1: 4.09, texte: "SALOON" },
+    ],
+    // ---- En bas : les garde-corps et leurs barreaux.
+    gardesBas: [[[-9.6, 4.88], [-8.75, 5.75]], [[-6.87, 7.6], [-6.4, 8.1]], [[-6.18, 8.3], [-4.23, 9.63]], [[8.15, 6.69], [8.15, 9.9]], [[8.22, 6.64], [10.52, 6.64]]],
+    barreauxBas: [
+      [-9.34, 5.12], [-8.99, 5.47], [-8.71, 5.8], [-6.86, 7.63], [-6.61, 7.84], [-5.83, 8.55], [-5.43, 8.81], [-5.02, 9.1], [-4.61, 9.37],
+      [8.15, 7.2], [8.15, 7.76], [8.15, 8.29], [8.15, 8.88], [8.15, 9.4], [8.56, 6.65], [9.08, 6.65], [9.69, 6.65], [10.24, 6.65],
+    ],
+    // Les rampes des marches : du haut (sur la terrasse) au bas. [x1, z1, y1, x2, z2, y2]
+    rampes: [[-8.72, 5.82, 0.72, -9.42, 6.49, 0.25], [-6.88, 7.65, 0.72, -7.58, 8.33, 0.25], [10.94, 3.77, 0.72, 12.1, 3.77, 0.2], [10.94, 6.37, 0.72, 12.1, 6.37, 0.2]],
+    pommeaux: [[-9.42, 6.49, 0.28], [-7.58, 8.32, 0.28], [-8.72, 5.82, 0.5], [-6.88, 7.65, 0.5], [12.1, 3.77, 0.16], [12.11, 6.37, 0.18], [10.85, 3.77, 0.5], [10.86, 6.37, 0.5]],
+    barreauxMarches: [[-9.01, 6.09, 0.53], [-9.3, 6.39, 0.33], [-7.14, 7.9, 0.59], [-7.43, 8.2, 0.37], [11.26, 3.77, 0.54], [11.67, 3.77, 0.36], [11.26, 6.38, 0.55], [11.72, 6.38, 0.35]],
+    // ---- L'escalier extérieur : 18 marches, deux rampes, onze barreaux de chaque côté.
+    escalier: {
+      x1: -10.02, x2: -8.21, xRampe1: -10.07, xRampe2: -8.15, z1: -10.05, z2: -4.62,
+      marches: [[0.13, -10.04, -9.74], [0.29, -9.72, -9.42], [0.48, -9.44, -9.15], [0.66, -9.17, -8.87], [0.88, -8.85, -8.55], [1.07, -8.57, -8.29], [1.27, -8.24, -7.93], [1.48, -7.92, -7.62], [1.68, -7.62, -7.34], [1.88, -7.31, -7], [2.09, -6.98, -6.69], [2.29, -6.69, -6.4], [2.49, -6.41, -6.11], [2.71, -6.09, -5.79], [2.9, -5.8, -5.51], [3.08, -5.57, -5.27], [3.27, -5.25, -4.96], [3.46, -4.96, -4.67]],
+      barreaux: [[-9.57, 0.5], [-9.19, 0.81], [-8.63, 1.1], [-8.2, 1.4], [-7.74, 1.65], [-7.27, 1.99], [-6.81, 2.29], [-6.36, 2.62], [-5.89, 2.93], [-5.44, 3.23], [-5, 3.57]],
+      pieds: [[-7.62, 1.44], [-5.77, 2.85], [-4.89, 3.48]],
+    },
+    // ---- Le toit. Le grand : brisé, plus raide vers le faîtage. Les deux ailes sont presque plates.
+    toit: {
+      profil: [[-2.88, 6.85], [-0.22, 8.08], [1.46, 9.18], [3.35, 8.2], [5.88, 7.02]], z1: -11.56, z2: 7.09,
+      ouest: { poly: [[-8.1, -11.3], [-2, -11.3], [-2, 6.9], [-3.25, 6.92], [-8.08, 2.09]], y: 6.76 },
+      est: { poly: [[5.17, -10.5], [11.8, -10.5], [11.8, 3.62], [5.17, 3.62]], y: 6.79 },
+      tuyau: { x: 4.2, z: 6.09, y0: 7.75, y1: 8.8 },
+    },
+    // ---- Le haut du pan coupé : sa fausse façade en gradins. u : la distance le long du pan coupé, depuis l'ouest.
+    fausseFacade: { a: [-7.97, 2.09], b: [-3.25, 6.81], profil: [[0, 6.65], [0, 7], [0.64, 7], [0.64, 7.27], [1.22, 7.27], [1.22, 8.17], [5.4, 8.17], [5.4, 7.29], [6, 7.29], [6, 7.03], [6.68, 7.03], [6.68, 6.65]] },
+    // Le faux pignon de l'ouest : un mur en pointe, sans toit derrière.
+    fauxPignon: { x: -7.93, profil: [[-6.67, 6.6], [-6.67, 7.15], [-5.35, 7.7], [-4.03, 8.5], [-2.6, 7.69], [-1.4, 7.23], [-1.4, 6.63]], rive: [[-6.98, 7], [-4.03, 8.57], [-1.05, 7.05]] },
+    // ---- Les poteaux plaqués sur les murs. [x, z, largeur, y1]
+    pilastres: [
+      [-8, -11.24, 0.22, 6.94], [-8, -10.37, 0.17, 6.94], [-7.97, -6.55, 0.24, 7.11], [-7.94, -1.45, 0.23, 7.21], [-8.04, 2.04, 0.2, 6.94], [-7.88, 2.2, 0.2, 6.94], [-7.03, -11.24, 0.18, 6.94], [-1.98, -11.27, 0.2, 7.11],
+      [5.21, -11.24, 0.2, 7.11], [5.22, -10.41, 0.17, 7.08], [-3.27, 6.8, 0.35, 6.96], [-2.05, 6.85, 0.22, 7.22], [5.22, 6.86, 0.2, 7.21], [5.23, 3.6, 0.17, 7.12],
+      [11.68, -10.41, 0.2, 6.58], [11.68, -5.94, 0.16, 6.6], [11.68, -1.12, 0.16, 6.63], [11.68, 3.55, 0.16, 6.66],
+    ],
+    // Les couvre-joints : des planches debout. [x, z, y0, y1] ; le long du sud de l'aile est, et à l'est.
+    couvreJoints: [
+      ...[5.59, 6.53, 6.91, 8.44, 9.16, 11.27].map((x) => [x, 3.57, 0.05, 3.34, "x"]), ...[5.96, 7.3, 10.12].map((x) => [x, 3.55, 3.62, 6.58, "x"]),
+      ...[-9.27, -6.61, -4.13, -3.58, -1.67, 2.09].map((z) => [11.67, z, 0, 3.05, "z"]), ...[-7.01, -5.48, -2.84].map((z) => [11.67, z, 3.12, 6.52, "z"]),
+    ],
+    // Les planches de réparation, posées à plat sur les murs. [x1, z1, x2, z2, y0, y1]
+    liteaux: [
+      [1.28, 6.84, 5.17, 6.84, 0.93, 1.1], [-3.27, 6.84, -2.04, 6.84, 1.06, 1.26], [-3.27, 6.84, -2.04, 6.84, 1.41, 1.6], [-0.88, 6.82, 0.13, 6.82, 1.86, 2.06], [1.32, 6.82, 2.33, 6.82, 2.35, 2.56], [-3.27, 6.84, -2.04, 6.84, 2.51, 2.71],
+      [-3.3, 6.83, 5.17, 6.83, 3.95, 4.16], [-3.27, 6.83, -2.04, 6.83, 4.43, 4.6], [2.72, 6.83, 5.17, 6.83, 4.43, 4.62], [-0.07, 6.82, 1.89, 6.82, 5.24, 5.41], [2.72, 6.82, 5.17, 6.82, 5.38, 5.58], [-3.27, 6.82, -2.04, 6.82, 6.17, 6.36],
+      [-4.63, 5.46, -3.36, 6.73, 3.78, 3.97], [-7.93, 2.18, -7.1, 2.98, 1.71, 1.89], [-7.93, 2.18, -7.1, 2.97, 2.63, 2.81], [-7.93, 2.17, -7.1, 2.96, 4.59, 4.77], [-7.93, 2.16, -7.1, 2.96, 5.03, 5.21], [-4.63, 5.53, -3.37, 6.79, 6.19, 6.39],
+      [-7.98, -11.28, -7.98, -10.34, 0.81, 0.99], [-7.98, -11.28, -7.98, -10.34, 1.14, 1.32], [-7.98, -11.29, -7.98, -10.34, 2.08, 2.26], [-7.98, -11.3, -7.98, -10.35, 4, 4.18], [-7.98, -11.31, -7.98, -10.37, 5.92, 6.11],
+      [-7.97, -10.27, -7.97, -8.02, 4.66, 4.83], [-7.97, -10.27, -7.97, -8.03, 4.97, 5.14], [-7.98, 1.06, -7.98, 2, 5.03, 5.22], [-7.97, -1.48, -7.97, 2.01, 5.81, 6.02], [-7.99, -10.25, -7.99, -6.65, 5.93, 6.11],
+      [-7, -11.23, -1.98, -11.23, 0.2, 0.36], [-6.99, -11.24, -2.01, -11.24, 1.79, 1.97], [-6.96, -11.24, -1.97, -11.24, 2.11, 2.28], [-2.01, -11.23, 3.25, -11.23, 2.43, 2.6], [-6.95, -11.25, -1.95, -11.25, 4, 4.18], [-2.02, -11.26, 2.92, -11.26, 4.82, 4.99], [-2.07, -11.33, 5.19, -11.33, 5.78, 5.95],
+      [5.2, 3.65, 5.2, 6.86, 0.6, 0.8], [5.21, 3.6, 5.21, 6.87, 1.39, 1.59], [5.21, 3.56, 5.21, 6.77, 2.82, 3.03], [5.2, 3.63, 5.2, 6.84, 3.81, 4.01], [5.22, 3.58, 5.22, 6.86, 4.28, 4.48], [5.21, 3.54, 5.21, 6.75, 6.19, 6.4],
+      [5.18, -11.15, 5.18, -10.46, 0.35, 0.55], [5.18, -11.15, 5.18, -10.46, 0.8, 1], [5.18, -11.17, 5.18, -10.48, 4.02, 4.22], [5.19, -11.19, 5.19, -10.5, 6.11, 6.3],
+    ],
+    // ---- Ce qui traîne : le modèle n'en a pas, ils viennent du plan de la ville.
+    tonneaux: [{ x: -2.75, z: 7.45, sol: PH }, { x: -1.9, z: 7.65, sol: PH }, { x: 3.7, z: 7.5, sol: PH }, { x: 10.05, z: 4.2, sol: PH }],
+    caisses: [{ x: 4.65, z: 7.5, sol: PH, c: 1 }, { x: 4.65, z: 7.5, sol: PH + 1, c: 0.7, a: 0.4 }, { x: 6.6, z: 4.3, sol: PH, c: 0.9, a: 0.2 }],
+    abreuvoirs: [{ x1: -3.97, z1: 10.55, x2: -1.05, z2: 11.45 }],
+  },
 };
 
 // Clôtures et murets : des lignes de points, chacune avec sa hauteur.
@@ -225,27 +325,27 @@ export function solides() {
   out.push(prisme(PLATEFORME.poly, 0, PLATEFORME.h, "plateforme"));
   out.push(prisme(POTENCE.poly, 0, POTENCE.h, "potence"));
   for (const e of ESTRADES) out.push(prisme(e.poly, 0, e.h, "estrade"));
-  // Le saloon : le balcon, son garde-corps, l'escalier, les garde-corps du bas, et ce qui est posé dessus.
-  const S = SALOON;
+  // Le saloon : tout est en mètres, dans son repère. Ce qui est sous la terrasse et le plancher est déjà dans BATIMENTS.
+  const D = SALOON.m;
+  const monde = ([x, z]) => [x + ORIGINE_SALOON.x, z + ORIGINE_SALOON.z];
+  const prismeM = (poly, y0, y1, nom) => out.push({ poly: poly.map(monde), y0, y1, nom });
   const bande = (a, b, e, y0, y1, nom) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const nx = -(b[1] - a[1]) / len * e / 2, ny = (b[0] - a[0]) / len * e / 2;
-    out.push(prisme([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], y0, y1, nom));
+    const nx = -(b[1] - a[1]) / len * e / 2, nz = (b[0] - a[0]) / len * e / 2;
+    prismeM([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], y0, y1, nom);
   };
-  out.push(prisme(S.balcon, S.hBalcon - 0.2, S.hBalcon, "balcon"));
-  out.push(prisme(S.palier, S.hBalcon - 0.2, S.hBalcon, "palier"));
-  for (let i = 1; i < S.gardeBalcon.length; i += 1) bande(S.gardeBalcon[i - 1], S.gardeBalcon[i], 2, S.hBalcon - 0.2, S.hBalcon + 1, "garde-corps du balcon");
-  const E = S.escalier;
-  for (let i = 0; i < E.marches; i += 1) {
-    const y1 = E.y1 + ((E.y2 - E.y1) * i) / E.marches, y2 = E.y1 + ((E.y2 - E.y1) * (i + 1)) / E.marches;
-    out.push(prisme(rect(E.x1, y1, E.x2, y2), 0, (S.hBalcon * (i + 1)) / E.marches, "escalier"));
-  }
-  bande([E.x1, E.y1], [E.x1, E.y2], 1.2, 0, S.hBalcon + 1, "rampe de l'escalier");
-  for (const [a, b] of S.rampesMarches) bande(a, b, 1.2, 0, S.hDeck + 0.9, "rampe");
-  for (const g of S.gardesBas) for (let i = 1; i < g.length; i += 1) bande(g[i - 1], g[i], 1.6, 0, S.hDeck + 0.9, "garde-corps");
-  for (const t of S.tonneaux) out.push(prisme(Array.from({ length: 10 }, (_, i) => [t.x + Math.cos(i * 0.628) * 3.2, t.y + Math.sin(i * 0.628) * 3.2]), 0, t.sol + 1, "tonneau"));
-  for (const c of S.caisses) out.push(prisme(rect(c.x - c.c * 3.7, c.y - c.c * 3.7, c.x + c.c * 3.7, c.y + c.c * 3.7), 0, c.sol + c.c, "caisse"));
-  for (const a of S.abreuvoirs) out.push(prisme(rect(a.x1, a.y1, a.x2, a.y2), 0, 0.55, "abreuvoir"));
+  const HB = SALOON.hBalcon;
+  prismeM(contourPlancher(D.balcon), HB - 0.2, HB, "balcon");
+  for (let i = 1; i < D.gardeBalcon.length; i += 1) bande(D.gardeBalcon[i - 1], D.gardeBalcon[i], 0.2, HB - 0.2, HB + 1.1, "garde-corps du balcon");
+  const E = D.escalier;
+  for (const [h, z1, z2] of E.marches) prismeM(rectM(E.x1, z1, E.x2, z2 + 0.02), 0, h, "escalier");
+  for (const x of [E.xRampe1, E.xRampe2]) bande([x, E.z1], [x, E.z2], 0.14, 0, HB + 1.1, "rampe de l'escalier");
+  for (const g of D.gardesBas) bande(g[0], g[1], 0.16, 0, PH + 1, "garde-corps");
+  for (const [x1, z1, , x2, z2] of D.rampes) bande([x1, z1], [x2, z2], 0.14, 0, PH + 1, "rampe");
+  for (const p of D.poteaux) prismeM(rectM(p.x - 0.13, p.z - 0.13, p.x + 0.13, p.z + 0.13), 0, HB - 0.2, "poteau");
+  for (const t of D.tonneaux) prismeM(Array.from({ length: 10 }, (_, i) => [t.x + Math.cos(i * 0.628) * 0.43, t.z + Math.sin(i * 0.628) * 0.43]), 0, t.sol + 1, "tonneau");
+  for (const c of D.caisses) prismeM(rectM(c.x - c.c / 2, c.z - c.c / 2, c.x + c.c / 2, c.z + c.c / 2), 0, c.sol + c.c, "caisse");
+  for (const a of D.abreuvoirs) prismeM(rectM(a.x1, a.z1, a.x2, a.z2), 0, 0.55, "abreuvoir");
   for (const c of [CHATEAU, CITERNE]) {
     const rond = Array.from({ length: 12 }, (_, i) => [c.x + Math.cos(i / 12 * Math.PI * 2) * c.r * 0.72, c.y + Math.sin(i / 12 * Math.PI * 2) * c.r * 0.72]);
     out.push(prisme(rond, c.pied, c.pied + 3, c === CHATEAU ? "château d'eau" : "citerne"));
